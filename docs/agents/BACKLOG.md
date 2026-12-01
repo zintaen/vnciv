@@ -61,6 +61,14 @@ Handoff 2026-12-01 (previous session):
   - The city reads as hexagon-shaped clusters at s12, with gaps between the hex cells (the owner complained about "lục
     giác" before). Make it a rule if feasible: no visible tile-shape outline in built-up density (render/art/city.js).
 
+- From main's review of round 6 shot 03 (HCM s12, 2026-12-02), worked locally in round 7:
+  - (a) each city sub-tile was a hex-shaped stack of blocks (a honeycomb over the carpet): its built-up edge now wavers
+    by a fixed draw per tile (render/art/city.js gridLayout EDGE_WOBBLE);
+  - (b) pale round patches on the open land round TP.HCM: the suburb cells' ground (paintSuburbGround), on the hex
+    lattice: now a few faint lobes, not one opaque disc;
+  - (c) District 1's street square as a round disc: its fade mask is now a centre disc and seven lobes by a fixed draw
+    (ext/world fadeDisc).
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

@@ -154,8 +154,9 @@ export function start(app) {
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m0 = modelFor(sheet, id, v);
     if (!m0) return false;
-    // (not the regions' sheet "r": its regional figures are map symbols at the national and region views, main 2026-12-01)
-    const m = m0.unit !== "h" && sheet !== "r" && isTrue(m0.asset) ? { ...m0, unit: "true" } : m0;
+    // (not the regions' sheet "r" below the street zoom: its regional figures are map symbols at the national and region
+    // views, main 2026-12-01; from FLOOR_RPX its food stall stood 30 px among the true-size houses of TP.HCM)
+    const m = m0.unit !== "h" && (sheet !== "r" || Rpx(app.cam) >= FLOOR_RPX) && isTrue(m0.asset) ? { ...m0, unit: "true" } : m0;
     // (under TRUE_MIN_PX tall at its true size: not drawn; but a prop, street furniture or a stall, from the street zoom
     // FLOOR_RPX keeps a FLOOR_PX marker: the lamps, signs and stalls the owner liked there stay visible, small)
     let tup = 1;

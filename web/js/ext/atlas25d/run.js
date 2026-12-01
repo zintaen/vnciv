@@ -86,7 +86,8 @@ export function start(app) {
     if (W) { W.stream.dispose(); W.scene.clear(); W = null; }
     L?.setGround?.(null);
     app.twofive?.hold("atlas25d", false);
-    readyAt = 0; times.length = 0; stats.mode = "off";
+    readyAt = 0; times.length = 0; stats.mode = "off"; stats.q = 0;
+    if (app.lift) { app.lift = null; liftSig = ""; app.invalidate?.(); }
     unmax();
   }
   // the zoom past the old max, only while the world can draw (the 2D map's limit otherwise, as before)
@@ -107,6 +108,18 @@ export function start(app) {
     if (!W || W.base == null) return 0;
     const h = W.stream.heightAt((x - W.frame.x) * M, (W.frame.y - y) * M);
     return h == null ? 0 : h - W.base;
+  }
+
+  // the one lift helper (app.lift): how far up the screen the drawn ground at map point (x, y) is, in map units; the
+  // static map's labels and icons (render/map.js toScreen) stand on it, and its hit test (main.js hitLayer) asks
+  // ground(): the map point whose lifted label is under the pointer (a fixed point: the lift varies slowly)
+  const lift = (x, y) => (stats.q > 0 ? liftOf(heightAt(x, y), stats.q) : 0);
+  lift.ground = (x, y) => { let g = y; if (stats.q > 0) for (let i = 0; i < 4; i++) g = y + lift(x, g); return [x, g]; };
+  let liftSig = "";
+  function relabel(cam) { // the static map's labels again once the tilt or the base settled somewhere new
+    const sig = stats.q > 0 ? `${stats.q.toFixed(2)},${Math.round(stats.base / 5)}` : "";
+    if (sig === liftSig || cam.moving) return;
+    liftSig = sig; app.lift = sig ? lift : null; app.invalidate?.();
   }
 
   // a device too slow, the role-play or A1 opening, an idle half-minute: the world goes (the layer's renderer stays
@@ -143,8 +156,9 @@ export function start(app) {
       stats.base = W.base ?? 0;
       const q = tiltOf(cam.scale), a = alphaOf(cam.scale) * Math.min(1, (tn - readyAt) / 600);
       if (tn - readyAt < 600) kick();
-      if (a <= 0.01 || W.base == null) return;
+      if (a <= 0.01 || W.base == null) { relabel(cam); return; }
       stats.q = q; stats.alpha = a;
+      relabel(cam);
       for (const g of st.root.children) for (const m of g.children) { const p = m.userData.part; if (p) m.visible = v[p] !== false; }
       W.holder.position.y = -W.base;
       // the camera: the map's view, plan-oblique

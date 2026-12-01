@@ -1621,7 +1621,7 @@ async function main() {
     for (let k = staticLayers.length - 1; k >= 0; k--) {
       const l = staticLayers[k];
       if (typeof l.hit !== "function" || !layerActive(l, Rpx)) continue;
-      xy ??= cam.toWorld(mx, my);
+      xy ??= app.lift?.ground(...cam.toWorld(mx, my)) ?? cam.toWorld(mx, my); // (the 2.5D atlas: the map point whose lifted label or icon is under the pointer)
       let item = null;
       try {
         item = l.hit(xy[0], xy[1], Rpx);

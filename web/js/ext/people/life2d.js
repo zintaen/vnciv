@@ -34,9 +34,27 @@ export function createLife2D(H) {
   let LP = null, lpLoading = null, VM = null;
   const SKIP2D = new Set(["stroll", "streetfood"]); // (drawn by nightLife: one owner each)
   const MARKET2D = new Set(["weekly", "flowers", "lanternstall", "liondance"]); // (a marketplace's daily crowd is markets()'s)
-  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, , cat]) => {
+  // Life at a place by the people who live round it (owner: Côn Đảo, ~10k residents on a ~76 km² island, showed
+  // hundreds of figures at its beaches, school and harbour): the nearest commune's density (communes.json, the 2025
+  // official population and area) over POP_REF, square-rooted, is both the share of the place's groups drawn and how
+  // much of each; a city commune (POP_REF a km² or more) keeps every group whole. No commune data: everything.
+  const POP_REF = 2000, PG = 20; // people a km²; the index's cell (map units)
+  let popGrid = null;
+  function popIndex(C) {
+    if (!C?.communes) return;
+    popGrid = new Map();
+    for (const c of C.communes) if (c.density != null) { const k = Math.floor(c.x / PG) * 4096 + Math.floor(c.y / PG); (popGrid.get(k) || popGrid.set(k, []).get(k)).push(c); }
+  }
+  function popK(x, y) {
+    if (!popGrid) return 1;
+    let best = null, bd = Infinity;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of popGrid.get((Math.floor(x / PG) + i) * 4096 + Math.floor(y / PG) + j) || []) { const d = (c.x - x) ** 2 + (c.y - y) ** 2; if (d < bd) { bd = d; best = c; } }
+    return best ? Math.min(1, Math.sqrt(best.density / POP_REF)) : 1;
+  }
+  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools", "communes"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, Cm, , cat]) => {
     if ((!P || !cat) && !navigator.onLine) { addEventListener("online", () => { lpLoading = null; }, { once: true }); return; }
     VM = vm;
+    popIndex(Cm);
     const L0 = [], add = (x, y, kind, name, o = {}) => { if (x != null) L0.push({ x, y, kind, name: name || "", ...o }); };
     const chr = (P?.religions || []).indexOf("christian");
     for (const r of P?.points?.worship || []) add(r[0], r[1], r[4] === chr ? "church" : "pagoda", r[2]);
@@ -88,10 +106,14 @@ export function createLife2D(H) {
       }
       for (const g of o.sc) {
         if (SKIP2D.has(g.act) || (o.kind === "market" && !MARKET2D.has(g.act))) continue;
-        lifeN += g.n; lifeActs.add(g.act);
         const q = g.q, a = ACT[q.act], ai = ACTS.indexOf(a), ref = o.i * 64 + ai, al = g.alpha;
+        // (by the people living there: a fixed share of the groups, each that much smaller, popK)
+        const pk = (o.pk ??= popK(o.x, o.y));
+        if (pk < 1 && hash(ref, q.g + 907) >= pk) continue;
+        const gn = pk < 1 ? Math.max(1, Math.round(g.n * pk)) : g.n;
+        lifeN += gn; lifeActs.add(g.act);
         const gx = o.x + q.x * k1, gy = o.y - q.y * k1;
-        const ps0 = (j) => memberAt(q, j, g.n, ms, SP); // (strollers on their loop, the rest milling round their spot)
+        const ps0 = (j) => memberAt(q, j, gn, ms, SP); // (strollers on their loop, the rest milling round their spot)
         // the group's things under the people: a table, a stall, a mat, a brazier, incense, a boat at the quay
         const f = a.form;
         if (f === "table") { rect(gx - 0.45 * k1, gy - 0.35 * k1, 0.9 * k1, 0.7 * k1, WARM, al); }
@@ -106,7 +128,7 @@ export function createLife2D(H) {
         if (q.act === "drying") rect(gx - 2.4 * k1, gy - 1.2 * k1, 4.8 * k1, 2.4 * k1, o.place.region === "highlands" ? HULL : GOLD, 0.85 * al);
         if (q.act === "brazier" || q.act === "votive") { glow(gx, gy, 2.2 * k1, 0.6 * al); rect(gx - 0.2 * k1, gy - 0.2 * k1, 0.4 * k1, 0.4 * k1, ORANGE, al); }
         if (q.act === "incense" || q.act === "offering") { const sx = gx + Math.cos(q.phi) * 1.2 * k1, sy = gy - Math.sin(q.phi) * 1.2 * k1; for (let s2 = 0; s2 < 3; s2++) { const u = (tm * 0.25 + s2 / 3) % 1; rect(sx + Math.sin(tm + s2) * 0.15 * k1, sy - u * 2 * k1, V.px * 1.2, V.px * 1.2, GREY, al * (1 - u) * 0.8); } glow(sx, sy, k1, 0.3 * al); }
-        for (let j = 0; j < g.n; j++) {
+        for (let j = 0; j < gn; j++) {
           const m = ps0(j), x = o.x + m.x * k1, y = o.y - m.y * k1, fx = Math.cos(m.face), fy = -Math.sin(m.face);
           const sd = memberSeed(o.plan, q, j), ck = `${q.act}|${q.g}|${j}`;
           let ka = null;
@@ -125,12 +147,12 @@ export function createLife2D(H) {
           if (q.act === "lanterns" || (q.act === "liondance" && j === 0)) { glow(x, y - 0.9 * k1, 0.9 * k1, 0.5 * al); rect(x + 0.25 * k1, y - 0.95 * k1, 0.3 * k1, 0.35 * k1, j % 3 ? LRED : YEL, al); }
         }
         // the play: a shuttlecock over the net or round the ring, a kite on its string
-        if ((q.act === "badminton" || q.act === "volley") && g.n >= 2) {
+        if ((q.act === "badminton" || q.act === "volley") && gn >= 2) {
           const u = (tm * 0.6 + q.rank * 3) % 2, p = u < 1 ? u : 2 - u, A0 = q.slots[0], B0 = q.slots[1];
           const sx = A0.x + (B0.x - A0.x) * p, sy = A0.y + (B0.y - A0.y) * p;
           rect(o.x + (q.x + sx) * k1, o.y - (q.y + sy) * k1 - (1.6 + 2.2 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
-        } else if (q.act === "dacau" && g.n) {
-          const u = tm * 0.9 + q.rank * 9, j0 = Math.floor(u) % g.n, j1 = (j0 + 2) % g.n, p = u % 1, A0 = q.slots[j0], B0 = q.slots[j1];
+        } else if (q.act === "dacau" && gn) {
+          const u = tm * 0.9 + q.rank * 9, j0 = Math.floor(u) % gn, j1 = (j0 + 2) % gn, p = u % 1, A0 = q.slots[j0], B0 = q.slots[j1];
           rect(o.x + (q.x + A0.x + (B0.x - A0.x) * p) * k1, o.y - (q.y + A0.y + (B0.y - A0.y) * p) * k1 - (0.6 + 1.6 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
         } else if (q.act === "kites") {
           const kx = gx + (3 + Math.sin(tm * 0.7 + q.rank * 5)) * k1, ky = gy - (7 + Math.cos(tm * 0.5) ) * k1;

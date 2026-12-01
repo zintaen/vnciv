@@ -66,6 +66,13 @@ CHECKS = [
          steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
                 ("until", "!!window.__WC", 240000)],
          expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
+    # life by the people who live there (ext/people life2d.js popK: the commune's density; the country's life by mapped
+    # houses): Côn Đảo (~10k residents, 86 a km²) at s 8 at 16:30 draws a few dozen figures a frame, not hundreds, while
+    # TP.HCM's and Hà Nội's cores keep their crowds (loop 2D, owner: 609 figures a frame over the island)
+    dict(name="rules 2D: life follows population: Côn Đảo sparse, the big cities full (16:30, figures a frame)",
+         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { Date.now = () => Date.parse('2026-06-15T09:30:00Z'); const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
+                ("until", "!!window.__PD", 180000)],
+         expect="__PD[0] <= 200 && __PD[1] >= 1000 && __PD[2] >= 1200 || (console.log(JSON.stringify(__PD)), false)"),
     # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
     # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)

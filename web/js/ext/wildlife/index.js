@@ -21,6 +21,7 @@ import { clock, inSeason, flywayPhase, visitPhase, inHours, smoothPath, measure,
 import { wildReady, drawWild } from "./sprites.js";
 import { createCard, nameOf, GROUP_ICON } from "./card.js";
 import { glowSprite } from "../flows/pulse.js";
+import { landAt } from "../../render/art/water.js";
 import { stroll, strolling } from "../../core/util.js";
 
 const TAU = Math.PI * 2;
@@ -147,6 +148,8 @@ export function install(app) {
       }
       default: break;
     }
+    // (a swimmer or a school only in water: a dugong's round from a coastal anchor crossed Côn Đảo's plain, loop 2D)
+    if ((sp.act === "swim" || sp.act === "school") && landAt(app.w, fx, fy)) return [fx, fy];
     if (!(spr && drawWild(ctx, k, v, dx, dy, time, fx, fy, S * FRAME, frame))) glyph(ctx, sp, fx, fy, S);
     return [fx, fy];
   }

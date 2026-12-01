@@ -1,8 +1,0 @@
-{
- "order": 245,
- "late": "[#&]a25=",
- "budget": {
-  "feature": 760,
-  "note": "735 (2026-12-01, T1): a late wake item (0.5 kB, not at startup); past zoom 30 run.js and, shared with ext/twofive and the role-play (same modules, nothing twice on the wire), three.js, the country stream (game/stream.js and its tile systems) and the C14 street tiles"
- }
-}

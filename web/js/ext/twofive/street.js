@@ -21,11 +21,10 @@ html.no-motion .tf-street .tf-hint{transition:none}
 `;
 
 /**
- * openStreet(app, {layer, sc (ext/world scene), x, y (local m: the anchor), phone, onState(t; −1 closed), pitch0 (rad: the
- * flight's first pitch; ext/atlas25d's tilt when the map was in 2.5D)}) → a promise of the view, or null
+ * openStreet(app, {layer, sc (ext/world scene), x, y (local m: the anchor), phone, onState(t; −1 closed)}) → a promise of the view, or null
  * when the city could not load (the map stays). view: {id, close(animate), get t}
  */
-export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 = START.pitch }) {
+export async function openStreet(app, { layer, sc, x, y, phone, onState }) {
   const [K, A, LM, W] = await Promise.all([import("../game/cities.js"), import("../game/assets.js"), import("../game/landmarks.js"), import("../game/world.js")]);
   A.setLite?.(phone);
   const id = sc.id, man = await K.listCities(), entry = man?.cities.find((c) => c.id === id);
@@ -77,7 +76,7 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
   const reduced = !app.motion?.userEnabled;
   function pose() {
     const u = ease(Math.max(0, Math.min(1, S.t))), fov = START.fov + (END.fov - START.fov) * u;
-    const pitch = pitch0 + (S.pitch - pitch0) * u, dist = Math.exp(Math.log(D0) + (Math.log(S.dist) - Math.log(D0)) * u);
+    const pitch = START.pitch + (S.pitch - START.pitch) * u, dist = Math.exp(Math.log(D0) + (Math.log(S.dist) - Math.log(D0)) * u);
     const g = world.ground(S.x, S.y), tx = S.x, ty = g, tz = -S.y;
     cam.fov = fov;
     cam.far = Math.max(far0, dist * 2.5); cam.near = Math.max(near0, dist / 400);
@@ -107,15 +106,14 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
     world.draw(S.dist);
     onState?.(S.t);
     if (!document.hidden && document.hasFocus?.() !== false) raf = requestAnimationFrame(frame);
-    else addEventListener("focus", kick, { once: true, signal: ac.signal });
+    else addEventListener("focus", kick, { once: true });
   }
   const kick = () => { if (!raf && !closed) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   // --- input: drag pans the ground, shift/right drag or two fingers turn, wheel/pinch zooms; Esc / back leaves ---------
-  const ac = new AbortController(), on = { signal: ac.signal }; // (every listener goes at close: the canvas outlives the view, it is the 2.5D layer's)
   const ptrs = new Map();
   let pinch0 = 0;
   const cv = layer.canvas;
-  cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY, e.button === 2 || e.shiftKey]); pinch0 = 0; }, on);
+  cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY, e.button === 2 || e.shiftKey]); pinch0 = 0; });
   cv.addEventListener("pointermove", (e) => {
     const p = ptrs.get(e.pointerId);
     if (!p || S.t < 1) return;
@@ -133,32 +131,32 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
       S.y = Math.max(-half, Math.min(half, S.y + (s * dx + (c * dy) / sp) * k));
     }
     kick();
-  }, on);
+  });
   const up = (e) => { ptrs.delete(e.pointerId); pinch0 = 0; };
-  cv.addEventListener("pointerup", up, on); cv.addEventListener("pointercancel", up, on);
-  cv.addEventListener("contextmenu", (e) => e.preventDefault(), on);
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
   function zoom(f) {
     if (S.t < 1 || S.dir < 0) return;
     const d = S.dist * f;
     if (d > FAR_EXIT) { close(); return; }
     S.dist = Math.max(NEAR_D, d); kick();
   }
-  el.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * 0.0022)); }, { passive: false, signal: ac.signal });
+  el.addEventListener("wheel", (e) => { e.preventDefault(); zoom(Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * 0.0022)); }, { passive: false });
   el.addEventListener("keydown", (e) => {
     const st = 0.08 * S.dist, c = Math.cos(S.yaw), s = Math.sin(S.yaw);
     const mv = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
     if (mv) { S.x = Math.max(-half, Math.min(half, S.x + (mv[0] * c + mv[1] * s) * st)); S.y = Math.max(-half, Math.min(half, S.y + (-mv[0] * s + mv[1] * c) * st)); kick(); e.preventDefault(); }
     else if (e.key === "+" || e.key === "=") zoom(1 / 1.3);
     else if (e.key === "-" || e.key === "_") zoom(1.3);
-  }, on);
-  el.querySelector(".tf-back").addEventListener("click", () => close(), on);
+  });
+  el.querySelector(".tf-back").addEventListener("click", () => close());
   const esc = app.ui?.esc?.register?.({ id: "twofive-street", isOpen: () => !closed, close: () => close(), el });
   esc?.opened?.();
   setTimeout(() => { const h = el.querySelector(".tf-hint"); if (h) h.style.opacity = "0"; }, 6000);
   function close(anim = true) { if (closed) return; if (!anim) { finish(); return; } if (S.dir < 0) return; S.dir = -1; S.t = Math.min(S.t, 1); kick(); }
   function finish() {
     closed = true;
-    cancelAnimationFrame(raf); clearInterval(dayT); ro.disconnect(); ac.abort(); // (its listeners: a waiting focus one, and the canvas's, which the 2.5D layer's renderer keeps, held the whole street world)
+    cancelAnimationFrame(raf); clearInterval(dayT); ro.disconnect();
     // the map comes back where the view ended (its camera never moved otherwise)
     const a = sc.art.aff;
     mapCam.stop?.(); mapCam.x = a[0] * S.x + a[1] * S.y + a[4]; mapCam.y = a[2] * S.x + a[3] * S.y + a[5]; mapCam.clamp?.();

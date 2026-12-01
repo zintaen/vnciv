@@ -513,7 +513,7 @@ async function main() {
   }
   function runWarm(deadline) {
     warm.handle = 0;
-    if (document.hidden || cam.moving || gestureZoom || motion.paused() || warm.sig !== warmSig()) { warm.jobs = []; return; }
+    if (document.hidden || cam.moving || gestureZoom || warm.sig !== warmSig()) { warm.jobs = []; return; }
     if (!warm.cv) {
       warm.cv = document.createElement("canvas");
       warm.cv.width = warm.cv.height = 8; // stamps land off-canvas; only the sprite caches get painted
@@ -1621,7 +1621,7 @@ async function main() {
     for (let k = staticLayers.length - 1; k >= 0; k--) {
       const l = staticLayers[k];
       if (typeof l.hit !== "function" || !layerActive(l, Rpx)) continue;
-      xy ??= app.lift?.ground(...cam.toWorld(mx, my)) ?? cam.toWorld(mx, my);
+      xy ??= cam.toWorld(mx, my);
       let item = null;
       try {
         item = l.hit(xy[0], xy[1], Rpx);

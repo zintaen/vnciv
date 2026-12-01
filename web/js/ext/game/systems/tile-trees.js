@@ -23,7 +23,7 @@ export function put(tile, st, geo0, src, at, f, grey = false) {
   for (const list of cells.values()) {
     const im = new InstancedMesh(geo0, m, list.length);
     for (let i = 0; i < list.length; i++) { f(src, list[i]); im.setMatrixAt(i, tM); }
-    im.computeBoundingSphere(); im.instanceMatrix.onUpload(st.gone); im.userData.part = geo0 === st.houseG ? "houses" : "trees"; g.add(im); // (part: ext/atlas25d shows it by the map's toggles) // (placed once: the matrices live on the GPU)
+    im.computeBoundingSphere(); im.instanceMatrix.onUpload(st.gone); g.add(im); // (placed once: the matrices live on the GPU)
   }
 }
 

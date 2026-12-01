@@ -32,9 +32,7 @@ export function createLife2D(H) {
   let LP = null, lpLoading = null, VM = null;
   const SKIP2D = new Set(["stroll", "streetfood"]); // (drawn by nightLife: one owner each)
   const MARKET2D = new Set(["weekly", "flowers", "lanternstall", "liondance"]); // (a marketplace's daily crowd is markets()'s)
-  let had = null; // (covered: what was in, below; nothing loads again until the map is back)
-  const ensureLife = () => had ? Promise.resolve() : (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, , cat]) => {
-    if (had) { lpLoading = null; return; } // (covered meanwhile)
+  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, , cat]) => {
     if ((!P || !cat) && !navigator.onLine) { addEventListener("online", () => { lpLoading = null; }, { once: true }); return; }
     VM = vm;
     const L0 = [], add = (x, y, kind, name, o = {}) => { if (x != null) L0.push({ x, y, kind, name: name || "", ...o }); };
@@ -154,7 +152,6 @@ export function createLife2D(H) {
     plans.set(key, null);
     while (plans.size > 12) plans.delete(plans.keys().next().value);
     CC.K.getTile(9, tx, ty).then((t) => {
-      if (had) { plans.delete(key); return; } // (covered meanwhile)
       if (!t) { plans.set(key, []); return; }
       const s9 = CC.K.side(9), x0 = tx * s9, y0 = ty * s9, M = CC.K.M_PER_UNIT, ms = bucket * 6e5, items = [];
       const P = CC.CL.planTile(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
@@ -176,11 +173,9 @@ export function createLife2D(H) {
     }).catch(() => plans.set(key, [])); // (asked again at the next bucket, not every frame)
     return null;
   }
-  const loadCC = () => (ccP ||= Promise.all([import("../game/countrylife.js"), import("../game/country.js"), fetch(new URL("assets/game/kit.json", document.baseURI)).then((r) => r.json())])
-    .then(async ([CL, K, kit]) => { if (had) { ccP = null; return; } const env = await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }); if (had) { ccP = null; return; } CC = { CL, K, env }; }).catch(() => { ccP = null; })); // (covered meanwhile: nothing kept, nothing planned)
   function country(v, inV) {
-    if (had) return;
-    loadCC();
+    ccP ||= Promise.all([import("../game/countrylife.js"), import("../game/country.js"), fetch(new URL("assets/game/kit.json", document.baseURI)).then((r) => r.json())])
+      .then(async ([CL, K, kit]) => { CC = { CL, K, env: await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }) }; }).catch(() => { ccP = null; });
     if (!CC) return;
     const s9 = CC.K.side(9), bucket = Math.floor(now() / 6e5), k1 = V.ps * M_U, vis = [];
     // the C_TILES tiles nearest the view's centre (fewer than the plans kept: a pending one is never evicted and asked again)
@@ -220,7 +215,6 @@ export function createLife2D(H) {
     tilePts.set(k, null);
     while (tilePts.size > 2 * S_TILES) tilePts.delete(tilePts.keys().next().value);
     SD.getTile(q.x, q.y).then((T) => {
-      if (had) { tilePts.delete(k); return; } // (covered meanwhile)
       const out = [], s = SD.TILE_UNITS, M = SD.M_PER_UNIT;
       for (const [a, x, y, hd] of T?.things?.pts || []) {
         const id = a >= 0 ? T.things.arch[a] : null, vis = id && S_DRAW.test(id) ? visualOf(id) : null;
@@ -236,7 +230,6 @@ export function createLife2D(H) {
     return null;
   }
   function street(v, inV) {
-    if (had) return;
     if (R / V.px < S_RPX) return;
     sdP ||= Promise.all([import("../game/detail/tiles.js"), loadCatalog(), loadDomain("structure")]).then(([D]) => { SD = D; }).catch(() => { sdP = null; });
     if (!SD) return;
@@ -253,28 +246,6 @@ export function createLife2D(H) {
       }
     }
   }
-
-  // covered by the role-play or A1 (app.motion releasable): the places, the country plans and the street things go
-  // (~25 MB on a phone at village zoom: the plans of 12 tiles); back, the places and the plans of the tiles that were in
-  // view are made again before the map draws (its last frame held meanwhile)
-  app.motion?.releasable?.({
-    id: "people-life",
-    release() {
-      had = { lp: !!LP, keys: [...plans.keys()].filter((k) => plans.get(k)).slice(-C_TILES).map((k) => k.split("/").map(Number)) }; // (the last view's tiles only)
-      const freed = !!(LP || plans.size || CC || tilePts.size);
-      LP = null; lpLoading = null; plans.clear(); CC = null; ccP = null; SD = null; sdP = null; tilePts.clear();
-      return freed;
-    },
-    restore() {
-      const h = had; had = null;
-      if (!h) return null;
-      const waits = [];
-      if (h.lp) waits.push(ensureLife());
-      if (h.keys.length) waits.push(loadCC().then(async () => { for (const [x, y] of h.keys) { const b = Math.floor(now() / 6e5); planOf(x, y, b); await waitPlan(`${x}/${y}/${b}`); } })); // (one tile at a time: no spike of six plans at once)
-      return Promise.all(waits);
-    },
-  });
-  const waitPlan = (key) => new Promise((r) => { const t0 = performance.now(), f = () => (plans.get(key) != null || performance.now() - t0 > 2000 ? r() : setTimeout(f, 30)); f(); });
 
   return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
 }

@@ -95,8 +95,6 @@ export function roadMesh(xyz, base, w = 9) {
  * how), heightAt(X, Y), setFrame(frame, base, half), setColors({class id: colour}), dispose(), stats,
  * attribution: Promise<string|null>}. how: "walk" | "fast" | "air". hour: () => the fixed hour or null (the clock:
  * the regional life's time, countrylife.js); kick: () => draw frames again (an idle mode draws none).
- * life / cover / detail: false leaves that part out; rings: one fixed ring set instead of ringFor (ext/atlas25d, the
- * map's 2.5D view: its 2D layers decide the life).
  */
 export function createStream(world, o) {
   let W = world; // (attach: the world whose diorama ground is used near its square)
@@ -126,7 +124,7 @@ export function createStream(world, o) {
   // the sea (and any missing tile) at 0 m under everything, following the eye
   const seaR = phone ? 9000 : 30000;
   const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
-  sea.position.y = -base - 0.6; sea.renderOrder = -2; sea.userData.part = "sea"; root.add(sea); // (part: ext/atlas25d leaves it out: the 2D map shows where no tile is)
+  sea.position.y = -base - 0.6; sea.renderOrder = -2; root.add(sea);
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
   const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0, life: 0, vessels: 0 };
@@ -236,8 +234,8 @@ export function createStream(world, o) {
     try {
       await attribution; gdoc ??= await loadGroundDoc();
       const [plx, ply] = F.toL((mx - frame.x) * M, (frame.y - my) * M), deep = half && Math.max(Math.abs(plx), Math.abs(ply)) < half + 560 - (LD ? LD.lifeR : phone ? 900 : 3000); // (divworld: the life zone wholly under the diorama: none planned)
-      if (how === "walk" && o.life !== false && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
-      const R = o.rings || ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
+      if (how === "walk" && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
+      const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
@@ -280,7 +278,7 @@ export function createStream(world, o) {
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
-    if (how === "walk" && o.cover !== false && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half, kick: () => o.kick?.() }); cover.setStage(stageNow); cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); } }).catch((e) => console.warn("game: cover", e));
+    if (how === "walk" && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half, kick: () => o.kick?.() }); cover.setStage(stageNow); cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); } }).catch((e) => console.warn("game: cover", e));
     if (cover) { if (how === "walk") cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); cover.root.visible = how === "walk"; }
     const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn; GROUND.uTime.value = tn % 600; // (ground.js: the water's ripples)
     air(mx, my, how, dt);

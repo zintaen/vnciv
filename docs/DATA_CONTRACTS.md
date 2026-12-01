@@ -1245,15 +1245,6 @@ registered item's `active()` is true, and only while motion is enabled.
   points; static z order wonders 65 → forts 66 → hubs 67 is their claim order), icon 70 (regional icons), crowd 50
   (people claim each figure), moving 30 (vehicles, boats, flows: left out while under something). Soft effects (glows,
   smoke, mist) do not claim.
-* **Covered** (`app.motion.pause(true, who)`: the role-play, A1's street view): the map draws nothing. A layer that holds
-  close-zoom memory registers `app.motion.releasable({id, release(), restore()})` once: `release()` runs as the first
-  view covers the map, `restore()` as the last one leaves; the map draws again once every promise `restore()` returned
-  has settled (at most 2.5 s), its last frame held on the canvas meanwhile, so nothing pops in. `release(who)` gets the
-  covering view's pause name and returns whether it freed anything; then `app.motion.settled()` (awaited by the
-  role-play before its world build and by A1 before its city) resolves 800 ms later at an idle moment, so the collector
-  takes the map's dead buffers first; at once otherwise. (ext/people life2d: the places and the country plans, ~25 MB on
-  a phone at village zoom; ext/world: the squares' road docs and sims; ext/sacred: the decoded canals and streams;
-  ext/atlas25d: its world.)
 * `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
   alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
   follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads

@@ -284,11 +284,11 @@ export function start(app) {
 
   // the models of the catalog's archetypes in WORLD_DOMAINS (the catalog registers its domains as layers load them)
   // (the domains registered here too: a layer may place a catalog model without having loaded its domain's rows)
-  loadCatalog().then(() => Promise.all(WORLD_DOMAINS.map((d) => loadDomain(d).catch(() => null)))).catch(() => {});
   let still = new Set(), stillAt = 0;
+  loadCatalog().then(() => Promise.all(WORLD_DOMAINS.map((d) => loadDomain(d).catch(() => null)))).then(() => { stillAt = 0; app.requestDraw?.(); }).catch(() => {});
   const stillSet = () => {
     const tn = performance.now();
-    if (tn - stillAt > 1000) { stillAt = tn; still = new Set(WORLD_DOMAINS.flatMap((d) => archetypesOf(d)).map((a) => visualOf(a.id)?.model).filter(Boolean)); }
+    if (tn - stillAt > 1000) { stillAt = tn; still = new Set(WORLD_DOMAINS.flatMap((d) => archetypesOf(d)).flatMap((a) => [a.visual?.model ?? visualOf(a.id)?.model].flat()).filter(Boolean)); } // (every variant a kind's model list holds)
     return still;
   };
   /** twofive's sticker seam: should this figure ({asset, unit}, models.js) step aside for the world? Map-symbol

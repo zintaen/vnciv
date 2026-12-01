@@ -16,8 +16,9 @@ CHECKS = [
          expect="S.w0 === false && S.c === 'vinh' && !document.querySelector('.gm') || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button",
          url="#game=dn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn', pos: {city: 'hn', x: -125, y: -137, yaw: 1}}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1500),
-                ("save", "c", "[__game.cityId, Math.round(__game.px), Math.round(__game.py)]"), ("save", "note", "document.querySelector('.gm-toast').innerText"),
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),  # (the scene's build under load: 180 s, as camera3d)
+                ("until", "/Đà Nẵng/.test(window.__note = document.querySelector('.gm-toast')?.innerText || '')", 30000),  # (the trip's note, read when it shows: a fixed 1.5 s wait read it too early or too late under load)
+                ("save", "c", "[__game.cityId, Math.round(__game.px), Math.round(__game.py)]"), ("save", "note", "window.__note"),
                 ("save", "btn", "!!document.querySelector('.gm [data-act=city]')"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.c[0] === 'hn' && Math.abs(S.c[1] + 125) < 3 && Math.abs(S.c[2] + 137) < 3 && /Đà Nẵng/.test(S.note) && S.btn === false || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: no frames while the window is unfocused, frames again on focus; walking 4 s never ends inside a building",

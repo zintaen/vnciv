@@ -217,14 +217,18 @@ vec3 grime(vec3 c, vec3 w) {
 const LEAFY = `
 bool leaf = false; vec3 lw = vWp * 2.1;
 #ifndef FLAT_SHADED
-if (vColor.g > vColor.r * 1.1 && vColor.g > vColor.b * 1.1) {
+if (vLeaf > 0.5) {
   leaf = true;
   float lc = gmN(lw.xz + lw.y * 1.7) * 0.55 + gmN(lw.zy * 1.9 + lw.x) * 0.45;
   diffuseColor.rgb *= 0.72 + 0.5 * lc;
   float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
   if (gmN(vWp.xy * 3.7 + vWp.z * 2.3) * 0.5 + lc * 0.5 < rim * rim * rim * 0.9 - 0.1) discard;
 }
-#endif`;
+#endif
+if (vLeaf > 0.5) { // a crown near the eye dissolves (dithered, gone within 2.5 m): the camera arm never sits in a solid crown
+  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
+  if (smoothstep(2.5, 7.0, distance(vWp, uEye)) < (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
+}`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane)
 const LEAFN = `
@@ -247,7 +251,11 @@ function holed(m, tag = "", leafy = false) {
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
     }
-    if (leafy) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN);
+    if (leafy) { // (a leaf: the green of the vertex colour itself, before an instance's tint: a red bàng crown stays leafy)
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;")
+        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\nvLeaf = float(color.g > color.r * 1.1 && color.g > color.b * 1.1);\n#else\nvLeaf = 0.0;\n#endif");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN);
+    }
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
       .replace("#include <project_vertex>", "#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" + GRIME)

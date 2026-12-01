@@ -5,7 +5,7 @@
 import { CapsuleGeometry, ConeGeometry, MeshLambertMaterial, SphereGeometry } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { zebraSpots, hex3 } from "../geom.js";
-import { getAsset } from "../assets.js";
+import { getAsset, needLevel } from "../assets.js";
 import { LOOK } from "../logic.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, out3, M, merge, tinted } from "../world/materials.js";
 import { box } from "../world/meshes.js";
@@ -52,7 +52,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
   // far: the procedural figures (every fourth with a nón lá); near: the kit's walkers by kind (nón lá, áo dài, áo bà ba…)
   const WALKER_FOOT = 0.05; // m: the procedural figure's soles above its origin (the legs' boxes)
   const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
-  const WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
+  let WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
   const wpool = new Map(); // (kitLife())
   const trou = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45"];
   const wpaint = crowd.map((_, i) => [hex3(LOOK.colour[i % LOOK.colour.length]), hex3(trou[(i * 3) % trou.length])]);
@@ -84,7 +84,9 @@ register("scene", { id: "walkers", order: 950, build(w) {
       for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
     },
     kitLife() {
-      for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
+      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); } // (needLevel: a kind's pack, people2, loads on first need)
     },
+    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) WK = list; }, // (divlife: the catalog's sidewalk kinds for this scene's region, month and hour; WK until then)
+    levels: () => WK.some((n) => !wpool.has(n)),
   };
 } });

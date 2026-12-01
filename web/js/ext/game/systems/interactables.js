@@ -37,11 +37,12 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
       paint(cm, k, ["#c0392b", "#e67e22", "#2e86c1", "#27ae60", "#f4f1e8"][i % 5]); paint(tm, k, "#d8483a", ["#2e86c1", "#c0392b", "#e9c547", "#3d9a5b"][k % 4]);
     });
     scene.add(cm, tm);
+    farSet(cm, 0.3); farSet(tm, 0.3);
   } else if (stalls.length) { // a table under a striped umbrella
     const sm = instanced(merge([[box(1.8, 0.8, 1.2), "#c9a46a", M(0, 0.4, 0)], [new CylinderGeometry(0.04, 0.04, 2.4, 5), "#5f5a52", M(0, 1.2, 0)], [new ConeGeometry(1.5, 0.6, 8), "#ffffff", M(0, 2.5, 0), 1], [box(1.4, 0.25, 0.9), "#ffffff", M(0, 0.92, 0), 2]]), tinted(), stalls.length);
     stalls.forEach(([x, y, a, i], k) => { tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, a), tmpS.set(1, 1, 1)); sm.setMatrixAt(k, tmpM); paint(sm, k, ["#c0392b", "#e67e22", "#2e86c1", "#27ae60", "#f4f1e8"][i % 5], ["#e8c35a", "#7bbf6a", "#d8483a", "#f2efe6"][k % 4]); });
     scene.add(sm);
-    farSet(cm, 0.3); farSet(tm, 0.3); farSet(sm, 0.3);
+    farSet(sm, 0.3);
   }
   farSet(w.lampM); // (the lamp heads and their light pools stay: the night's lights far off)
   for (const s of C.stations || []) {

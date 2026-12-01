@@ -46,4 +46,12 @@ CHECKS = [
                        " for (const o of [-1.2, 1.2]) { const [sx, sy] = cam.toScreen(x + nx * o, y + ny * o); if (sx < 20 || sy < 60 || sx > cam.w - 20 || sy > cam.h - 20) continue; out.push(px(sx, sy)); } }"
                        " let worst = 0; for (const u of out) for (const v of out) worst = Math.max(worst, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])); window.__RV = { n: out.length, worst: Math.round(worst), sample: out.slice(0, 6) }; })()")],
          expect="__RV.n >= 8 && __RV.worst < 16 || (console.log(JSON.stringify(__RV)), false)"),
+    # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
+    # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
+    # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)
+    dict(name="rules 2D: boats only on water the map draws (Cần Thơ, a highway view, the Mekong)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
+                ("until", "!!window.__BT", 180000)],
+         expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
 ]

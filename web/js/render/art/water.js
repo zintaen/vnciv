@@ -997,6 +997,24 @@ function ribbon(P, p, halfWidth) {
   P.closePath();
 }
 
+/** Is (x, y) on water the map draws at scale s (css px per map unit): off the land (the sea, a lake's cells) or on a river's
+ *  ribbon (its widest measured water, else its class width at s), within pad map units? (Vessels go only there: core/rules
+ *  vesselOnWater; the 2D probe asks the same.) */
+export function waterDrawnAt(w, x, y, s, pad = 0) {
+  if (!landAt(w, x, y)) return true;
+  const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000;
+  for (const rv of prepRivers(w)) {
+    const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
+    if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
+    const p = rv.pts;
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+      if (Math.hypot(x - ax - u * dx, y - ay - u * dy) <= r) return true;
+    }
+  }
+  return false;
+}
+
 export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const R = w.grid?.R ?? (Rpx && s ? Rpx / s : 25);
   Rpx = Rpx ?? R * s;

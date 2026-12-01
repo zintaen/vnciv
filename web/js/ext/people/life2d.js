@@ -5,6 +5,7 @@ import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, mem
 import { loadCatalog, loadDomain, archetype, visualOf } from "../../core/entities.js";
 import { noStacked, habitatOk } from "../../core/rules.js";
 import { cityArtAt, CITY_COVER } from "../../render/art/city.js";
+import { waterDrawnAt } from "../../render/art/water.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame } from "./plan.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
@@ -107,9 +108,11 @@ export function createLife2D(H) {
         for (let j = 0; j < g.n; j++) {
           const m = ps0(j), x = o.x + m.x * k1, y = o.y - m.y * k1, fx = Math.cos(m.face), fy = -Math.sin(m.face);
           const sd = memberSeed(o.plan, q, j), ck = `${q.act}|${q.g}|${j}`;
-          let kv = null;
-          if (V.spr) { kv = o.kc.get(ck); if (kv === undefined) o.kc.set(ck, (kv = archetype(memberKind(o.plan, q, j, o.ctx))?.visual || null)); }
+          let ka = null;
+          if (V.spr) { ka = o.kc.get(ck); if (ka === undefined) o.kc.set(ck, (ka = archetype(memberKind(o.plan, q, j, o.ctx)) || null)); }
+          const kv = ka?.visual;
           if (kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale)
+            if (ka.domain === "vessel" && !waterDrawnAt(w, x, y, 1 / V.px, 2 * V.px)) continue; // (a boat only on water the map draws)
             qp(`kit:${kv.model}`, 0, fx, fy, NaN, x, y + V.ps * 0.9, k1, al * V.sprU);
             H.hit(x, y, LIFE_K, ref);
             continue;
@@ -188,7 +191,8 @@ export function createLife2D(H) {
       let best = -1;
       for (let i = 0; i < vis.length; i++) { while (at[i] < vis[i].length && !inV(vis[i][at[i]][1], vis[i][at[i]][2])) at[i]++; if (at[i] < vis[i].length && vis[i][at[i]][7] < keep[i] && (best < 0 || vis[i][at[i]][7] < vis[best][at[best]][7])) best = i; }
       if (best < 0) break;
-      const [model, x, y, dx, dy, s] = vis[best][at[best]++];
+      const [model, x, y, dx, dy, s, dom] = vis[best][at[best]++];
+      if (dom === "vessel" && !waterDrawnAt(w, x, y, 1 / V.px, 2 * V.px)) continue; // (a boat only on water the map draws: the 3D tile's canals are not all drawn in 2D)
       qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1 * s, V.sprU); n++;
     }
   }

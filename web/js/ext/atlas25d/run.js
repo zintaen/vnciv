@@ -42,7 +42,7 @@ const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: nu
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)
 // the catalog's domains the world itself draws (its houses, structures and plants): their map symbols step aside in
 // the band (the moving and living figures stay)
-const WORLD_DOMAINS = ["building", "structure", "flora", "vessel"]; // (vessel: its boats would float over drawn land; the world's own water shows)
+const WORLD_DOMAINS = ["building", "structure", "flora", "vessel", "prop"]; // (vessel: its boats would float over drawn land; prop: stalls, benches, lamps at symbol size read as white billboards beside true-size houses; the street tiles draw their own things)
 
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** Band position 0..1 of a zoom (css px per map unit). */
@@ -241,7 +241,7 @@ export function start(app) {
       // the world shows only where it is in: its alpha follows the share of the view's land with a tile under it (an
       // unloaded world never shows; the 2D map stays meanwhile), eased so it never pops
       if (tn - coverAt > 250) { coverAt = tn; stats.cover = coverage(cam); }
-      const want = stats.cover >= COVER_MIN ? 1 : 0;
+      const want = stats.cover >= COVER_MIN || (ready > 0.5 && stats.cover >= 0.7) ? 1 : 0; // (hysteresis: a finer tile replacing a coarser one leaves a brief gap; the shown world does not flicker out for it)
       ready += (want - ready) * Math.min(1, dt * 5); if (Math.abs(want - ready) > 0.01) kick(); else ready = want;
       const q = tiltOf(cam.scale), a = alphaOf(cam.scale) * ready;
       if (a <= 0.01 || W.base == null) { relabel(cam); return; }

@@ -218,7 +218,31 @@ export function createMotion({ requestDraw }) {
   // settle. Each view pauses under its own name: the map runs again only once none covers it (the game left over 3D).
   const pausedBy = new Set();
   let paused = false;
-  motion.pause = (v, who = "") => { if (v) pausedBy.add(who); else pausedBy.delete(who); paused = pausedBy.size > 0; if (!paused) requestDraw(); };
+  // Covered, the map's layers let go of what only their close zooms need (motion.releasable: one hook each, release()
+  // as the first view covers the map, restore() as the last one leaves); the map draws again once every restore() has
+  // settled (≤ RESTORE_MS): meanwhile its last frame stays on the canvas, so nothing pops in.
+  const covers = new Set(), RESTORE_MS = 2500;
+  let restoring = null;
+  motion.pause = (v, who = "") => {
+    const was = pausedBy.size > 0;
+    if (v) pausedBy.add(who); else pausedBy.delete(who);
+    const now = pausedBy.size > 0;
+    if (now && !was && !restoring) for (const h of covers) { try { h.release(); } catch (err) { console.warn(`motion: release ${h.id}`, err); } }
+    if (now) { paused = true; return; }
+    if (!was) return;
+    const all = [...covers].map((h) => { try { return h.restore?.(); } catch (err) { console.warn(`motion: restore ${h.id}`, err); return null; } }).filter((r) => typeof r?.then === "function");
+    if (!all.length) { paused = false; requestDraw(); return; }
+    const tok = (restoring = {});
+    Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(r, RESTORE_MS))]).then(() => {
+      if (restoring !== tok) return;
+      restoring = null;
+      if (pausedBy.size) return;
+      paused = false; requestDraw();
+    });
+  };
+  /** A layer's close-zoom memory, released while a view covers the map (the role-play, A1): {id, release(), restore()
+   *  → Promise | void (the map draws again once it settles)} → unregister. */
+  motion.releasable = (h) => { covers.add(h); return () => covers.delete(h); };
   /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */
   motion.paused = () => paused;
   motion._wants = () => {

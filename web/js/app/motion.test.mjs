@@ -65,3 +65,20 @@ assert.equal(done, 1, "effects off ends the running tween");
   assert.equal(clips.length, 1, "no clip path (far zoom), no clip");
 }
 console.log("motion ok");
+// Covered, the layers let go of their close-zoom memory (motion.releasable); the map draws again only once their
+// restore() settled (its last frame held meanwhile).
+{
+  const log = [];
+  let done;
+  const off = M.releasable({ id: "t", release: () => log.push("release"), restore: () => { log.push("restore"); return new Promise((r) => { done = r; }); } });
+  M.pause(true, "game"); M.pause(true, "a1");
+  assert.deepEqual(log, ["release"], "released once, as the first view covers the map");
+  M.pause(false, "a1"); M.pause(false, "game");
+  assert.deepEqual(log, ["release", "restore"]);
+  assert.ok(M.paused(), "held until restored");
+  done();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(!M.paused(), "drawn again once restored");
+  off();
+}
+console.log("motion release ok");

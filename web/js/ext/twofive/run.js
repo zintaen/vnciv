@@ -337,13 +337,14 @@ export function start(app) {
     const sc = ready, [mx, my] = cam0.toWorld(sx, sy), [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
     if (Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M) return; // (the city is built inside the square only)
     opening = true; stats.a1 = "loading";
+    M.pause(true, "twofive-street"); // (covered from the start: the map's last frame holds while the city builds, its layers' close-zoom memory let go)
     document.body.style.cursor = "progress";
     const layer = L;
     import("./street.js").then((m) => m.openStreet(app, { layer, sc, x, y, phone, pitch0: app.atlas25d?.pitch() ?? undefined, onState(t) {
       stats.a1 = t === -1 ? "" : t;
       if (t !== -1) return;
       street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)
-    } })).then((v) => { street = v; M.pause(true, "twofive-street"); }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; })
+    } })).then((v) => { street = v; if (!v) { stats.a1 = "failed"; M.pause(false, "twofive-street"); } }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; M.pause(false, "twofive-street"); })
       .finally(() => { opening = false; document.body.style.cursor = ""; });
   }
   for (const k of ["zoomBy", "zoomAt"]) {

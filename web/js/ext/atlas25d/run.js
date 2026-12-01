@@ -111,13 +111,6 @@ export function start(app) {
     return h == null ? 0 : h - W.base;
   }
 
-  let snap = null;
-  function blitSnap(ctx, cam) {
-    const [x, y, sc, a] = snap.at, k = ctx.canvas.width / cam.w, dx = (x - cam.x) * cam.scale * k, dy = (y - cam.y) * cam.scale * k, z = cam.scale / sc;
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a;
-    ctx.drawImage(snap, dx + (ctx.canvas.width * (1 - z)) / 2, dy + (ctx.canvas.height * (1 - z)) / 2, ctx.canvas.width * z, ctx.canvas.height * z);
-    ctx.restore();
-  }
   // the one lift helper (app.lift): how far up the screen the drawn ground at map point (x, y) is, in map units; the
   // static map's labels and icons (render/map.js toScreen) stand on it, and its hit test (main.js hitLayer) asks
   // ground(): the map point whose lifted label is under the pointer (a fixed point: the lift varies slowly)
@@ -135,9 +128,10 @@ export function start(app) {
   const poll = setInterval(() => {
     const tf = app.twofive;
     if (!W) return;
-    const a1 = !!tf?.street; // (while A1 loads the world stays drawn: no step back to the flat map under the flight's start)
+    const a1 = !!tf?.street || tf?.stats.a1 === "loading";
     const idle = performance.now() - usedAt;
-    if (a1 || Mo.paused() || idle > IDLE_MS || (cam0.scale < 30 && idle > 3000)) drop(a1);
+    if (a1 || Mo.paused()) drop(true); // (covered: the map's last frame holds; back at this zoom, built again)
+    else if (idle > IDLE_MS || (cam0.scale < 30 && idle > 3000)) drop();
   }, 1000);
   void poll;
 
@@ -147,11 +141,7 @@ export function start(app) {
     draw(ctx, cam, _app, f) {
       const tf = app.twofive, layer = tf?.layer ?? null, tn = performance.now();
       stats.q = 0; stats.alpha = 0;
-      if (stats.why === "slow" || !tf || tf.street) { if (W) drop(true); snap = null; return; }
-      // a phone while A1 loads its city: the last frame of the world held (a picture, moved with the map), the world
-      // itself let go, so the two worlds are never in a phone's heap together
-      if (phone && tf.stats.a1 === "loading" && (snap || !W)) { if (snap) blitSnap(ctx, cam); return; }
-      if (!tf.stats.a1) snap = null;
+      if (stats.why === "slow" || !tf || tf.street || tf.stats.a1 === "loading") { if (W) drop(true); return; }
       if (layer !== L) { drop(true); L = layer; } // (A1 closed, or a lost context: built again on the new one)
       if (W || maxOld == null) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world for a while: the 2D map's limit)
       if (!L || cam.scale < 30) return; // (out of the band: the world goes after a few seconds, the poll above)
@@ -202,11 +192,6 @@ export function start(app) {
       ctx.globalAlpha = a;
       ctx.drawImage(L.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.restore();
-      if (phone && tf.stats.a1 === "loading") { // (see above: this frame kept, then the world goes)
-        snap = Object.assign(document.createElement("canvas"), { width: ctx.canvas.width, height: ctx.canvas.height });
-        snap.getContext("2d")?.drawImage(L.canvas, 0, 0); snap.at = [cam.x, cam.y, cam.scale, a]; snap.dataset.composite = "1";
-        drop(true); return;
-      }
       stats.ms = performance.now() - t0; stats.mode = "world";
       // a device too slow for it: the 2D map (and its own zoom limit) for the rest of the visit
       times.push(stats.ms); if (times.length > SLOW_N) times.shift();

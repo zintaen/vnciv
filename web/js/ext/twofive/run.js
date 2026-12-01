@@ -15,6 +15,7 @@ import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, CARRIER } from "./hook.js";
+import { archetypesOf } from "../../core/entities.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
@@ -136,9 +137,21 @@ export function start(app) {
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
   // most 0.8 of the lane or river drawn under it)
   const figPx = (size) => Math.min(carrierFit(uprightFit(lawPx(), size), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
+  // The catalog's buildings, structures and stalls (market stalls, food carts, a row of parked motorbikes) at their true
+  // size, never on the figures' law: a 2.5 m market stall on it stood 50 px wide over TP.HCM's markets, larger than the
+  // houses beside it (loop 2D). By model, refreshed while the catalog's domains land.
+  const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, TRUE_MIN_PX = 4;
+  let trueSet = new Set(), trueAt = -1e9;
+  const isTrue = (asset) => {
+    const now = performance.now();
+    if (now - trueAt > 2000) { trueAt = now; trueSet = new Set(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id)) for (const n of [a.visual?.model].flat()) if (n) trueSet.add(n); }
+    return trueSet.has(asset);
+  };
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
-    const m = modelFor(sheet, id, v);
-    if (!m) return false;
+    const m0 = modelFor(sheet, id, v);
+    if (!m0) return false;
+    const m = m0.unit !== "h" && isTrue(m0.asset) ? { ...m0, unit: "true" } : m0;
+    if (m.unit === "true") { const ks = (L?.info(m.asset) ?? atlas?.index.models[m.asset])?.size; if (((ks?.[1] ?? 2) * app.cam.scale) / M_PER_U < TRUE_MIN_PX) return true; } // (under TRUE_MIN_PX tall at its true size: not drawn)
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn) {
@@ -146,7 +159,7 @@ export function start(app) {
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const ks = L.info(m.asset)?.size, size = m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
+        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? 1 / M_PER_U : m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
         if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0)]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
@@ -157,7 +170,7 @@ export function start(app) {
       // (its level is on the way: its baked sprite meanwhile)
     }
     if (!needAtlas()) return false;
-    const as = atlas.index.models[m.asset]?.size, pxm = m.unit !== "h" ? figPx(as) : 0;
+    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? app.cam.scale / M_PER_U : m.unit !== "h" ? figPx(as) : 0;
     const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)

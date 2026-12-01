@@ -15,7 +15,7 @@ import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, CARRIER } from "./hook.js";
-import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX } from "../../core/scale.js";
+import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
@@ -132,9 +132,10 @@ export function start(app) {
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
   const lawPx = () => BOOST.m * symbolPxPerM((app.w?.grid?.R ?? 25) * app.cam.scale);
-  // a figure's css px per model metre: the law, fitted to its carrier when it has one (core/scale.js carrierFit: its
-  // width, the model's size[0], at most 0.8 of the lane or river drawn under it)
-  const figPx = (size) => Math.min(carrierFit(lawPx(), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
+  // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
+  // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
+  // most 0.8 of the lane or river drawn under it)
+  const figPx = (size) => Math.min(carrierFit(uprightFit(lawPx(), size), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;

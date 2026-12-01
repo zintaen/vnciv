@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run one heavy command at a time across all agent sessions (regress, perf_heap, full validate_world, sweeps,
+# Run one heavy command at a time across the agent sessions on this machine (CI and other machines have their own) (regress, perf_heap, full validate_world, sweeps,
 # Blender, big builds): wait for the shared lock and for the 5-minute load to be <= 12, then run it with nice -n 10.
 #   sh tools/heavy.sh uv run --with playwright python tools/regress.py
 L=/tmp/vnciv-heavy.lock

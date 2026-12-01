@@ -148,6 +148,9 @@ export function createLife2D(H) {
   // one thing a spot (core/rules.js noStacked), about one a drawn footprint (C_FOOT). Lazy (its chunk, the catalog).
   let CC = null, ccP = null;
   const plans = new Map(); // "x/y/bucket" → [[model, x, y, dx, dy, s, pr]…] by priority, or null while it plans
+  // C_HOME residents a mapped house (Vietnam's census 2019: 3.5 a household; ponytail: one figure for every house type, a
+  // per-region household size when the census table is in the plan's env), C_OUT of them outdoors at once
+  const C_HOME = 3.5, C_OUT = 0.15, C_REP = 0.75, LIVING = /^(person|animal)$/;
   const C_CAP = 700, C_TILES = 6, C_FOOT = 4, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
@@ -172,6 +175,11 @@ export function createLife2D(H) {
       const kept = items.filter((_, k) => !drop.has(k)).map((q) => (q.push(CC.CL.hash(Math.round(q[1] * M), Math.round(q[2] * M), 13, 0)), q));
       kept.sort((a, b) => a[7] - b[7]);
       kept.dens = kept.length / Math.min(s9 * s9, Math.PI * (CC.CL.LIFE_R.desk / M) ** 2); // (figures per map unit² over the life disc)
+      // the tile's people and animals outdoors by its residents: its mapped houses × C_HOME, C_OUT of them out (null: a
+      // tile with no house mapped keeps only the footprint rule)
+      const nh = t.houses?.x?.length || 0;
+      kept.out = nh ? nh * C_HOME * C_OUT : null;
+      kept.living = kept.filter((q) => LIVING.test(q[6])).length;
       plans.set(key, kept);
     }).catch(() => plans.set(key, [])); // (asked again at the next bucket, not every frame)
     return null;
@@ -190,11 +198,17 @@ export function createLife2D(H) {
     // priority is under its share, so zooming in only adds figures (no swaps, no sizes jumping) and from the region zoom
     // on a tile's whole 3 km life disc of herds and ponds no longer piles into one grey blob
     const at = vis.map(() => 0), keep = vis.map((p) => Math.min(1, 1 / ((p.dens || 0) * (C_FOOT * k1) ** 2)));
+    // people and animals by the tile's residents outdoors, a drawn figure standing for rep of them: how much bigger than
+    // true the size law draws a figure, to the C_REP power (1 at true size, ~30 at the region zoom), so a sparse island's
+    // few thousand people read as a few dozen figures, not a crowd on every footprint (loop 2D: Côn Đảo, ~10k residents,
+    // 300+ figures in view), while a city stays at one a footprint; a closer zoom only adds (rep falls)
+    const rep = Math.max(1, k1 * CC.K.M_PER_UNIT) ** C_REP, keepL = vis.map((p) => (p.out == null ? 1 : Math.min(1, p.out / rep / Math.max(1, p.living))));
     for (let n = 0; n < C_CAP;) {
       let best = -1;
       for (let i = 0; i < vis.length; i++) { while (at[i] < vis[i].length && !inV(vis[i][at[i]][1], vis[i][at[i]][2])) at[i]++; if (at[i] < vis[i].length && vis[i][at[i]][7] < keep[i] && (best < 0 || vis[i][at[i]][7] < vis[best][at[best]][7])) best = i; }
       if (best < 0) break;
       const it = vis[best][at[best]++], [model, x, y, dx, dy, s, dom] = it;
+      if (it[7] >= keepL[best] && LIVING.test(dom)) continue;
       if (dom === "vessel" && !waterDrawnAt(w, x, y, 1 / V.px, 2 * V.px)) continue; // (a boat only on water the map draws: the 3D tile's canals are not all drawn in 2D)
       if (it.hu !== undefined) { if (it.hu / V.px >= S_PX) { qp(`kith:${model}`, 0, dx, dy, NaN, x, y, it.hu, V.sprU); n++; } continue; } // (true size; under S_PX tall: not drawn)
       qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1 * s, V.sprU); n++;

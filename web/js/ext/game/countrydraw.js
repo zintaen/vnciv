@@ -11,6 +11,7 @@ import { visualOf } from "../../core/entities.js";
 import { free } from "../../core/util.js";
 
 function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
+const CELL = 6400 / 6; // m: the regional life's LOD cells (a z9 tile is 6.4 km: one level for all of it kept LOD0 trees 3 km off)
 const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** o: {root (the layer's group), phone, elevAt (mx, my) → m, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
@@ -34,34 +35,37 @@ export function createLifeDraw(o) {
 
   /** Draw tile t's life into group g (tile-local three space: x east, z south from its corner). free(X, Y north) =
    *  outside the scene square and the landmark sites. → {skipHouse (Set of the layer's house indices drawn as models),
-   *  zone ([x, y, r] where the plain trees step aside) or null, movers, mats}. */
+   *  zone ([x, y, r] where the plain trees step aside) or null, movers, mats, cells ([{kit, lv, x0, y0, side}] map units: stream.js relevels each)}. */
   function tile(g, t, key, near, x0, y0, free) {
-    const plan = CL.planTile(t, env, { ms: o.nowMs(), phone, near }), groups = new Map(), need = new Set(), skipHouse = new Set(), movers = [], mats = [];
+    const plan = CL.planTile(t, env, { ms: o.nowMs(), phone, near }), groups = new Map(), need = new Set(), skipHouse = new Set(), movers = [], mats = [], cells = new Map();
     for (const it of plan.items) {
       if (!free(it.x, -it.y)) continue;
       if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.add(p); continue; }
-      if (!groups.has(it.model)) groups.set(it.model, []);
-      groups.get(it.model).push(it);
+      const c = it.cat === "road" || phone ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell; a phone keeps the lite level, one group a model)
+      if (!groups.has(gk)) groups.set(gk, []);
+      groups.get(gk).push(it);
       if (it.house != null) skipHouse.add(it.house);
     }
     if (need.size) Promise.all([...need].map(loadPack)).then(() => o.onPack(key));
     if (groups.size) {
       const km = kitMat(); mats.push(km);
-      for (const [model, list] of groups) {
-        const im = new InstancedMesh(painted(model, list.map((it) => [it.id, CL.hash(Math.round(it.x), Math.round(it.y), 5, 0)])), km, list.length);
+      for (const [gk, list] of groups) {
+        const [model, c] = gk.split("|"), im = new InstancedMesh(painted(model, list.map((it) => [it.id, CL.hash(Math.round(it.x), Math.round(it.y), 5, 0)])), km, list.length);
         { const fm = dress(im); if (!mats.includes(fm)) mats.push(fm); } // (a plant: its wind / leaf-card variant fades with the tile)
         im.castShadow = !phone && list.length < 400;
         list.forEach((it, i) => {
           im.setMatrixAt(i, tM.compose(tP.set(it.x, it.z, it.y), tQ.setFromAxisAngle(UP, it.yaw), tS.set(it.s[0], it.s[1], it.s[2])));
           if (it.cat === "road") movers.push({ im, i, it, v: 6 + 8 * ((i * 0.618) % 1) });
         });
-        im.computeBoundingSphere(); g.add(im);
+        im.computeBoundingSphere(); g.add(im); im.userData.model = model;
+        if (!cells.has(c)) { const [i, j] = c === "road" ? [0, 0] : c.split(",").map(Number); cells.set(c, { kit: [], lv: -1, x0: x0 + (i * CELL) / M, y0: y0 + (j * CELL) / M, side: (c === "road" ? 6400 : CELL) / M }); } // (the traffic moves: its cell is the tile)
+        cells.get(c).kit.push(im); // (stream.js relevels each cell by its distance: assets.js relevel)
         im.geometry.attributes.paintA.onUpload(gone); im.geometry.attributes.paintB.onUpload(gone); // (painted once: on the GPU only)
         if (!list.some((it) => it.cat === "road")) im.instanceMatrix.onUpload(gone); // (the traffic's move each frame)
       }
       o.stats.life += plan.items.length;
     }
-    return { skipHouse, zone: need.size ? null : [(near[0] - x0) * M, (near[1] - y0) * M, lifeR], movers, mats };
+    return { skipHouse, zone: need.size ? null : [(near[0] - x0) * M, (near[1] - y0) * M, lifeR], movers, mats, cells: [...cells.values()] };
   }
 
   /** Traffic on the country roads: each vehicle along its tile's line, on its side, wrapping at the line's end. */

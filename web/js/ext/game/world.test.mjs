@@ -20,6 +20,15 @@ assert.ok(ST.needSelect(null, 0, 0, 0, "walk"));
 const last = { x: 0, y: 0, at: 0, how: "walk" };
 assert.ok(!ST.needSelect(last, 1, 1, 100, "walk"), "walking: by distance only");
 assert.ok(ST.needSelect(last, 5, 0, 1, "walk")); assert.ok(ST.needSelect(last, 0, 0, 1, "fast"), "a new way of travel");
+// a tile rebuilt three times: only the newest copy lives (no twin of key#n left alive at a seam, loop3d)
+{ const T = new Map(), put = (n) => { T.set(ST.twinKey(T, "9/1/2", n, n), { key: "9/1/2", died: null }); if (n === 3) T.delete("9/1/2"); }; // (the first fades out meanwhile)
+  for (const n of [1, 2, 3, 4]) put(n);
+  assert.equal([...T.values()].filter((v) => v.died == null).length, 1); }
+// the sidewalk crowd's kinds come from the catalog (spawn.json slots.person.walker → life3d.js → systems/walkers.js): every
+// one a person archetype with a kit walker model, so a new walker is a catalog entry, not a renderer list (loop3d)
+{ const sl = JSON.parse(readFileSync(new URL("../../../data/catalog/spawn.json", import.meta.url))).slots.person.walker, P = JSON.parse(readFileSync(new URL("../../../data/catalog/person.json", import.meta.url)));
+  const byId = new Map((Array.isArray(P) ? P : P.archetypes).map((a) => [a.id, a]));
+  assert.ok(sl.prefixes.length >= 20 && sl.prefixes.every((id) => /^walker_/.test(byId.get(id)?.visual?.model || "")), "walker slot: catalog walkers only"); }
 // the stream's tile systems (systems/tile-*.js, loaded by stream.js through the generated systems/index.js), by order
 assert.deepEqual(registered("tile").map((e) => [e.id, e.order]), [["ground", 10], ["lines", 20], ["life", 30], ["trees", 40], ["houses", 50]]);
 assert.ok(registered("tile").every((e) => typeof e.build === "function"));

@@ -574,7 +574,7 @@
    "sprite": "rain_bike"
   }
  },
- "slots": {
+ "slots": {"person": {"walker": {"place": "street", "prefixes": ["person.elder.elderly", "person.elder.old_man", "person.ethnic.cham_f", "person.ethnic.dao_f", "person.ethnic.dao_m", "person.ethnic.ede_f", "person.ethnic.giarai_f", "person.ethnic.hmong_f", "person.ethnic.hmong_m", "person.ethnic.tay_f", "person.ethnic.thai_f", "person.everyday.aodai", "person.everyday.base", "person.everyday.heavy", "person.everyday.mother_baby", "person.everyday.pyjama", "person.everyday.shorts", "person.everyday.sporty", "person.everyday.tourist", "person.religious.monk", "person.religious.monk_khmer", "person.rural.aobaba", "person.rural.buffalo_herder", "person.rural.farmer_hoe", "person.rural.fisherman", "person.rural.nonla", "person.weather.coat_wool", "person.weather.raincoat", "person.weather.sunjacket", "person.weather.umbrella", "person.weather.winter", "person.work.construction", "person.work.guard", "person.work.hivis", "person.work.lottery", "person.work.office", "person.work.porter", "person.work.vendor_basket", "person.work.xeom_driver", "person.young.child", "person.young.child_girl", "person.young.school", "person.young.school_ao_trang", "person.young.school_boy", "person.young.student_aodai", "person.young.teen"]}}, 
   "animal": {
    "dog": {
     "place": "street",

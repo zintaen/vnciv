@@ -21,7 +21,7 @@ import * as K from "./country.js";
 import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
-import { loadPack, manifest as kitManifest, relevel } from "./assets.js";
+import { loadPack, manifest as kitManifest, relevel, dropPainted } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
 import { setStage as groundStage, loadGroundDoc, weightsAt, regionOf as regionOfG, GROUND } from "./ground.js";
 import { setMaskFrame } from "./detail/mask.js";
@@ -401,7 +401,7 @@ export function createStream(world, o) {
     g.traverse((n) => {
       if (!n.isMesh) return;
       if (n.isInstancedMesh) free(n.instanceMatrix.array);
-      if (n.geometry.userData.painted) { n.geometry.dispose(); return; } // (divworld: its paints only are its own)
+      if (n.geometry.userData.painted) { dropPainted(n.geometry); return; } // (divworld: its paints only are its own)
       if (st.keep.has(n.geometry) || n.geometry.userData.shared) return;
       n.geometry.dispose(); free(n.geometry.index?.array); for (const a of Object.values(n.geometry.attributes)) free(a.array);
     });

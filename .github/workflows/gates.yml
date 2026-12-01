@@ -163,7 +163,8 @@ jobs:
       matrix:
         # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), round robin over
         # the shards (REGRESS_SHARD): ~47 min of checks on these runners, ~6 min a shard. A check that fails and then
-        # passes on its retry is reported FLAKY in the log and does not fail the gate.
+        # passes on its retry is reported FLAKY in the log and does not fail the gate; one listed in
+        # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
         shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

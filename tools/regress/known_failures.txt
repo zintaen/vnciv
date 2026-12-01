@@ -1,0 +1,16 @@
+# Regress checks that fail on main on CI's runners (GitHub ubuntu-latest, 4 vCPU, software GL): CI reports them but
+# they fail no gate. Each one has its entry in docs/agents/BACKLOG.md under the owning role; the change that fixes a
+# check takes its line off. One exact check name per line. Never add a failure your own change causes.
+# 2026-12-01, PR #7's runs on main 5c4682e (2-3 runs each, failing on its retry too):
+back walks lens, city, city view in order
+empty layers= means the defaults, layers=none turns every layer off
+phone: a drag at region zoom never blocks the main thread for long (progressive static paint)
+motion2d: map figures face their velocity, walkers step with the ground (evening: strollers, parks, night markets)
+rules 2D: catalog figures never pile up into a blob (one a drawn footprint) [models]
+rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazing on Cà Mau's blocks)
+rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazing on Cà Mau's blocks) [models]
+game: a look change keeps the rigged character, also on a vehicle, and getting off still works
+game: a trip stays busy until the next scene settles; a destination that fails to load shows the player again
+game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button
+motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed
+notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook)

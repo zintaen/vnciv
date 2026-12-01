@@ -30,7 +30,9 @@ and with the web/dev archives, every node test, i18n untranslated 0, `regen.py -
 payload budgets, full `validate_world`, the regress suite in shards by checks file (rules-2D in sprites and models mode
 included), and the memory gate measured on the PR head and on main side by side (`tools/ci_memory.py`). Main is
 protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here
-depends on one machine's lock.
+depends on one machine's lock. A regress check that fails and then passes on its one retry is logged FLAKY. A check
+that already fails on main is listed in `tools/regress/known_failures.txt` with its BACKLOG entry: it is reported
+but fails no gate, and the change that fixes it takes it off the list. Never list a failure your own change causes.
 1. `git fetch && git merge origin/main`, then `uv run python tools/store.py pull --web` (and `pull --dev` if you keep
    local archives), then `uv run python tools/regen.py --check`.
 2. Local quick checks only: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated

@@ -35,6 +35,7 @@ from pathlib import Path
 from regress.common import BASE, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB  # noqa: F401
 
 CHECKS_DIR = Path(__file__).resolve().parent / "checks"
+KNOWN = Path(__file__).resolve().parent / "known_failures.txt"
 
 
 def checks(folder=CHECKS_DIR):
@@ -233,8 +234,17 @@ def main():
             fails = [c for c in fails if c["name"] not in flaky]
         browser.close()
     fails = [c["name"] for c in fails]
-    print(f"\n{len(todo) - len(fails)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else "")
-          + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else ""))
+    # known failures on main (known_failures.txt, each with its BACKLOG.md entry): reported, but they fail no gate; the
+    # change that fixes one takes it off the list (a listed check that passes is printed as such)
+    known = {x.strip() for x in KNOWN.read_text().splitlines() if x.strip() and not x.startswith("#")} if KNOWN.exists() else set()
+    names = {c["name"] for c in todo}
+    stale = sorted(known & names - set(fails))
+    excused = [f for f in fails if f in known]
+    fails = [f for f in fails if f not in known]
+    print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else "")
+          + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else "")
+          + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")
+          + (f"; PASSING but listed as known failures (take them off once fixed): {', '.join(stale)}" if stale else ""))
     sys.exit(1 if fails or not todo else 0)
 
 

@@ -177,10 +177,31 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
  * the baked sprites) is followed from frame to frame (same kind, nearest on the ground, unambiguous) with the size it
  * is drawn at (css px). → {frames, followed, bad: [violations]}
  */
+/** Wait until the figures drawn a frame stop changing: the figure count of 4 frames within 2% of the last such sample,
+ *  twice running (plans and models that load late on a slow machine: a fixed wait left the country's plan out of a
+ *  gesture's first frames on CI and in it at rest, read as 14 people "lost"), or until maxMs. */
+export async function settled(maxMs = 20000) {
+  // (rounds, not performance.now: a check may hold the clock while it waits)
+  const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
+  let last = -1, calm = 0;
+  for (let round = 0; round < maxMs / 500; round++) {
+    let n = 0;
+    H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
+    for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
+    H.setProbe(null);
+    calm = last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0;
+    if (calm >= 2) return true;
+    last = n;
+    await sleep(400);
+  }
+  return false;
+}
+
 export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   const cam = A.cam, cv = document.getElementById("map");
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
   await sleep(4000);
+  await settled();
   const frames = [];
   let cur = null;
   H.setProbe((sheet, ctx, id, v, dx, dy, px, py, unit) => {
@@ -230,9 +251,15 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   }
   await sleep(150);
   phase = 2.5; // (the settle: its frames count as neither)
-  await sleep(ms - 600);
+  // (until the camera has come to rest, up to 15 s: a slow machine's zoom tween ran past a fixed window, and read as a
+  // zoom of 0.9 -> 0.98; then at least 40 frames at rest, not a fixed time: CI's slow frames followed 288 figures)
+  await sleep(Math.max(0, ms - 600));
+  for (let i = 0, sc = -1, calm = 0; calm < 3 && i < 75; i++) { await sleep(200); calm = cam.scale === sc && !cam.moving ? calm + 1 : 0; sc = cam.scale; } // (rounds: the clock may be held)
   phase = 2;
-  await sleep(600);
+  const sEnd = cam.scale; // (where the gesture took the camera, once at rest: the views at rest below move it again)
+  const nf = frames.length;
+  for (let i = 0; frames.length - nf < 40 && i < 600; i++) { A.requestDraw(); await frame(); }
+  await sleep(300);
   go = false;
   H.setProbe(null);
   Pr.drawImage = di;
@@ -249,6 +276,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
     for (let k = 0; k <= 4; k++) {
       cam.scale = z0 * (z1 / z0) ** (k / 4); cam.x = x; cam.y = y; A.requestDraw();
       await sleep(1500);
+      await settled(8000);
       const got = [];
       let cur2 = null;
       H.setProbe((sh, ctx, id, v) => { if (ctx.canvas === cv) (cur2 ||= []).push({ k: `${sh}:${id}:${v}` }); });
@@ -289,8 +317,8 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   }
   const bad = [];
   for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
-  return { frames: frames.length, s0: s, s1: +cam.scale.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8),
-    still: still.map((r) => [+r.s.toFixed(2), Math.round(Object.values(r.c).reduce((a, b) => a + b, 0))]), nLost: kept.length, lostShare: +lostShare.toFixed(3), lost: kept.slice(0, 5) };
+  return { frames: frames.length, s0: s, s1: +sEnd.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8),
+    still: still.map((r) => [+r.s.toFixed(2), Math.round(Object.values(r.c).reduce((a, b) => a + b, 0))]),  nLost: kept.length, lostShare: +lostShare.toFixed(3), lost: kept.slice(0, 5) };
 }
 
 /**

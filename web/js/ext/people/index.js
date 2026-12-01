@@ -371,7 +371,7 @@ export function install(app) {
     lodU = smooth(PERSON_RPX, PERSON_RPX + 2, Rpx);
     sprU = spr ? smooth(SPRITE_RPX, SPRITE_RPX + 3, Rpx) * Math.min(1, (tm - atlasT0) / 0.8) : 0;
     const v = cam.view(), pad = R;
-    B = 2 ** Math.round(Math.log2(Math.max(12, ps * s * 3) / s)); ox = Math.floor((v.x0 - pad) / B) * B; oy = Math.floor((v.y0 - pad) / B) * B;
+    B = 2 ** Math.floor(Math.log2(Math.max(12, ps * s * 3) / s) + 0.25); ox = Math.floor((v.x0 - pad) / B) * B; oy = Math.floor((v.y0 - pad) / B) * B; // (B: 0.6-1.2 of the screen bin it was, a little denser on average, never half as dense: the zoom checks' figure floor)
     bw = Math.ceil((v.x1 + pad - ox) / B) + 1; bh = Math.ceil((v.y1 + pad - oy) / B) + 1;
     if (bins.length < bw * bh) bins = new Uint8Array(bw * bh); else bins.fill(0, 0, bw * bh);
     const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;

@@ -2733,7 +2733,7 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
   prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
   over them), `tiers` (scene triangles include the shadow pass; real: lodBias 0, ≤ 2048 px textures, ≤ 1.6 M tris,
   ≤ 1000 calls, ≤ 256 MB textures, 8 ms; clean: lodBias 1, ≤ 512 px, ≤ 350 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a
-  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); heap < 250 MB). Restated
+  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); memory, JS + ArrayBuffers + DOM side at every GC (tools/perf_heap.py), ≤ 400 MB desktop, ≤ 300 MB phone with ≤ 100 MB GPU). Restated
   2026-11-30 from the measurements below plus headroom: frame time is far under target.
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,

@@ -40,11 +40,11 @@ BUDGETS = {
         # scene triangles include the shadow pass (measured 2026-11-30: real 1.35-1.56 M, phone clean 327-335 k,
         # desktop clean 0.76-1.02 M; frame time well under target, so the budgets are the measurements + headroom)
         "real": {"lodBias": 0, "maxTex": 2048, "sceneTris": 1600000, "drawCalls": 1000, "texMB": 256,
-                 "heapMB": 250, "frameMs": 8, "device": "desktop / recent laptop GPU"},
+                 "memMB": 400, "frameMs": 8, "device": "desktop / recent laptop GPU"},
         "clean": {"lodBias": 1, "maxTex": 512, "sceneTris": 350000, "drawCalls": 250, "texMB": 48,
-                  "heapMB": 250, "frameMs": 16, "device": "phone, measured with 4x CPU throttle"},
+                  "memMB": 300, "gpuMB": 100, "frameMs": 16, "device": "phone, measured with 4x CPU throttle"},
         "clean_desktop": {"lodBias": 1, "maxTex": 512, "sceneTris": 1100000, "drawCalls": 500, "texMB": 48,
-                          "heapMB": 250, "frameMs": 16, "device": "weak desktop / laptop in the clean tier (wider view)"},
+                          "memMB": 400, "frameMs": 16, "device": "weak desktop / laptop in the clean tier (wider view)"},
     },
 }
 RULES = (
@@ -60,7 +60,7 @@ RULES = (
     "4x CPU throttle) shifts every asset one level coarser (lodBias 1) and caps textures at 512 px. Scene totals (shadow pass included): "
     "real <= 1.6 M triangles, <= 1000 draw calls, <= 256 MB of GPU textures; clean on a phone <= 350 k triangles, <= 250 "
     "draw calls (the throttled CPU is the limit: ~40 us per draw call), <= 48 MB of textures; clean on a desktop <= 1.1 M "
-    "triangles, <= 500 draw calls; JS heap < 250 MB on both "
+    "triangles, <= 500 draw calls; memory (JS + ArrayBuffers + DOM side at every GC, tools/perf_heap.py) <= 400 MB on a desktop, <= 300 MB and <= 100 MB of GPU buffers + textures on a phone "
     "(dequantized kit geometry costs ~40 B per vertex). Authored LOD0 caps by class (triangles / largest texture "
     "side): prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048. "
     "No Draco or meshopt (both need a WebAssembly decoder the CSP forbids): gzip + KHR_mesh_quantization for kit "

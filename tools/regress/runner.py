@@ -8,7 +8,7 @@ one JS assertion; any page error or console error/warning also fails it.
 
 If nothing answers at REGRESS_BASE, the suite serves web/ itself on a free local port. Needs Playwright's Chromium
 (`uv run --with playwright playwright install chromium` once). Takes a few minutes; exits 1 if any check fails.
-Not run in CI (CI has no browser).
+CI runs it in shards by checks file (.github/workflows/gates.yml).
 
 The checks live in tools/regress/checks/<NNN>_<feature>.py, one file per feature, each a CHECKS list (run in file-name
 order); the helpers they share (READY, CLOCK, idle(), overlaps(), sweep(), …) are in tools/regress/common.py. A new
@@ -38,13 +38,17 @@ CHECKS_DIR = Path(__file__).resolve().parent / "checks"
 
 
 def checks(folder=CHECKS_DIR):
-    """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file)."""
-    out = []
+    """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
+    REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
+    that are their own script (the memory gate, which CI runs on its own against main)."""
+    out, only = [], [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
     for f in sorted(folder.glob("*.py")):
+        if only and not f.name.startswith(tuple(only)):
+            continue
         spec = importlib.util.spec_from_file_location(f"regress.checks.{f.stem}", f)
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
-        out += m.CHECKS
+        out += [c for c in m.CHECKS if not (c.get("cmd") and os.environ.get("REGRESS_NO_CMD"))]
     return out
 
 

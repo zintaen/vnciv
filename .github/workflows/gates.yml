@@ -1,0 +1,243 @@
+name: Gates
+
+# The landing gates (docs/agents/COMMON.md "Landing on main") on every pull request to main, as parallel jobs. Branch
+# protection requires the single job "gates" at the end, which fails unless every gate passed: shards can be added or
+# moved without touching the repository settings. A PR lands by auto-merge once "gates" is green and the branch is up
+# to date with main. Deploy stays in pages.yml (push to main).
+# Data: the large web binaries (tools/store.py pull --web) and the tile archives the site reads from web/dev/ on
+# localhost (pull --dev: h3, game scenes, country, streets; ~700 MB from the public tiles CDN, hash-checked, cached by
+# their hashes). Nothing here reads data/raw or data/interim: the tests that need them skip. No secrets are used.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PW: playwright==1.65.2
+
+jobs:
+  unit:
+    name: unit tests (clean, no data) + JS syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - name: Unit tests (data checks that need data/raw or web/dev skip)
+        run: uv run python -m unittest discover -s tests
+      - name: JS syntax (every file is an ES module)
+        run: |
+          for f in $(find web/js -name '*.js'); do node --input-type=module --check < "$f" || { echo "syntax error in $f"; exit 1; }; done
+      - name: Tree scan (no symlink committed)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch -q --no-tags origin "$BASE" "$HEAD"
+          for c in $(git rev-list "$BASE..$HEAD"); do git ls-tree -r "$c" | grep '^120000' && exit 1; done; true
+
+  i18n:
+    name: i18n + generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: i18n, untranslated 0
+        run: python3 tools/i18n/gen.py
+      - name: i18n checks
+        run: |
+          node tools/i18n/check_dups.mjs
+          node tools/check_format.mjs vi
+          node tools/check_format.mjs en
+      - name: Generated files match their sources
+        run: uv run python tools/regen.py --check
+
+  build:
+    name: build + smoke + payload
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - name: Pack the data, build the site
+        run: |
+          python3 -c "from pipeline.build.pack import pack, pack_world; pack(); pack_world()"
+          python3 tools/build.py dist
+      - name: Feature budgets on the built site (when the test exists)
+        run: if [ -f tests/test_payload_built.py ]; then PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v; fi
+      - name: Smoke test the build in Chromium
+        run: |
+          uv run --no-project --with $PW playwright install --with-deps chromium
+          uv run --no-project --with $PW python tools/smoke_built.py dist
+
+  data:
+    name: unit + node tests with web/dev data
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - run: python3 tools/store.py pull --dev
+      - name: Unit tests with the archives (validate_world has its own job)
+        run: SKIP_VALIDATE_WORLD=1 uv run python -m unittest discover -s tests
+      - name: Every node test (*.test.mjs)
+        run: |
+          python3 -c "from pipeline.build.pack import ensure; ensure()"
+          for f in $(find web/js tests tools -name '*.test.mjs' | sort); do node "$f" > /dev/null || { echo "::error::$f failed"; exit 1; }; done
+
+  validate-world:
+    name: validate_world (full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - run: python3 tools/store.py pull --dev
+      - run: python3 -m unittest -v tests.test_validate_world
+
+  regress:
+    name: regress ${{ matrix.files }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # by checks file (tools/regress/checks/NNN_*.py, prefixes); the rules-2D checks run in sprites and models mode
+        # inside 020 and 210_loop2d. A new checks file whose prefix is in no shard fails the "shards" step below.
+        files: ["010,020", "030,040,050,060,070,080,090,100", "110,120,130", "140,150,160,170,180,190,200", "210,220"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: Shards cover every checks file
+        if: matrix.files == '010,020'
+        run: |
+          for f in tools/regress/checks/*.py; do n=$(basename "$f" | cut -c1-3)
+            echo '010,020,030,040,050,060,070,080,090,100,110,120,130,140,150,160,170,180,190,200,210,220' | tr , '\n' | grep -qx "$n" || { echo "::error::$f is in no regress shard (gates.yml)"; exit 1; }; done
+      - run: python3 tools/store.py pull --web
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - run: python3 tools/store.py pull --dev
+      - run: uv run --with $PW playwright install --with-deps chromium
+      - name: Regress (the memory checks run in the memory job)
+        env:
+          REGRESS_FILES: ${{ matrix.files }}
+          REGRESS_NO_CMD: "1"
+        run: uv run --with $PW python tools/regress.py
+
+  memory:
+    name: memory (head vs main)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+          path: .main
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: Web binaries (head and main)
+        run: |
+          python3 tools/store.py pull --web
+          (cd .main && python3 tools/store.py pull --web)
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - name: Tile archives (main's share head's files where they match)
+        run: |
+          python3 tools/store.py pull --dev
+          mkdir -p .main/web/dev && cp -al web/dev/h3 web/dev/game web/dev/country web/dev/streets .main/web/dev/
+          python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import store; store.dev_pull(Path('.main').resolve())"
+          for t in . .main; do (cd $t && python3 -c "from pipeline.build.pack import ensure; ensure()"); done
+      - run: uv run --no-project --with $PW playwright install --with-deps chromium
+      - name: perf_heap, head and main side by side
+        run: uv run --no-project --with $PW python tools/ci_memory.py . .main --runs 3
+
+  gates:
+    name: gates
+    if: always()
+    needs: [unit, i18n, build, data, validate-world, regress, memory]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every gate passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

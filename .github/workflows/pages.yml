@@ -3,7 +3,6 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -49,7 +48,7 @@ jobs:
           for f in $(find web/js -name '*.js'); do node --input-type=module --check < "$f" || { echo "syntax error in $f"; exit 1; }; done
 
   # The site is a build (tools/build.py: esbuild bundles + minifies js/, CSS minified and inlined) checked in Chromium
-  # before the upload. Pull requests build and smoke-test too; only pushes to main upload and deploy.
+  # before the upload. Pull requests run gates.yml instead; pushes to main build, upload and deploy.
   build:
     needs: test
     runs-on: ubuntu-latest

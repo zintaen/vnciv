@@ -5,9 +5,8 @@ import { rng, haversineKm, stroll, strolling } from "../../core/util.js";
 export { rng };
 
 export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
-/** A scene id as the manifest writes them (a slug); checked against the manifest before use. */
-export const cityId = (v) => (typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(v) ? v : null);
-export const STORE = "vnciv-game";
+import { cityId } from "../../core/gamestate.js";
+export { cityId }; // (the save is core/gamestate.js: one versioned GameState)
 
 // --- the avatar look: 6 hex digits [hair, outfit, hat, skin, colour, build] ----------------------------------------
 export const LOOK = {
@@ -35,26 +34,6 @@ export function nameOk(s) {
   if (typeof s !== "string") return false;
   const n = s.normalize("NFC").replace(/\s+/g, " ").trim(), len = [...n].length;
   return len >= 2 && len <= 20 && /^[\p{L}\p{M}\p{N} .'_-]+$/u.test(n) && !/https?|www\.|\.(com|net|vn|org)\b/i.test(n);
-}
-
-// --- local save (character, stamps): localStorage only; the server never sees age, generation or old home ---------
-export function loadSave(storage) {
-  try {
-    const s = JSON.parse(storage?.getItem(STORE) || "null");
-    if (s && s.v === 1) return { char: s.char || null, stamps: s.stamps || {}, city: cityId(s.city), pos: posOk(s.pos, cityId(s.city)) };
-  } catch { /* blocked or broken: start fresh */ }
-  return { char: null, stamps: {}, city: null, pos: null };
-}
-/** Where the player stood in their scene ({x, y, yaw} in local metres), kept only when it belongs to `city`. */
-const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5 ? { city, x: p.x, y: p.y, yaw: p.yaw } : null);
-export function saveSave(storage, s) {
-  try { storage?.setItem(STORE, JSON.stringify({ v: 1, char: s.char, stamps: s.stamps, city: s.city, pos: s.pos || null })); } catch { /* private mode */ }
-}
-/** Stamp key k once; true when it is new. */
-export function stamp(save, k, now = Date.now()) {
-  if (save.stamps[k]) return false;
-  save.stamps[k] = now;
-  return true;
 }
 
 // --- random and paths ---------------------------------------------------------------------------------------------

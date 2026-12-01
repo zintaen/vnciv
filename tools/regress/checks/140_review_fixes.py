@@ -25,7 +25,7 @@ CHECKS = [
                 ("wait", 2600), ("save", "end", "[!!__game.riding, __game.me.visible, __game.cityId]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.rode && S.mid === true && S.dlg === false && S.end.join() === 'false,true,hn' || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: signing in on a new device closes the forced character dialog and opens the home city with the account's look",
-         steps=[("js", "localStorage.removeItem('vnciv-game')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
+         steps=[("js", "localStorage.removeItem('vnciv-game'); localStorage.removeItem('vnciv-save')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
                 ("js", "__game.signedIn({name: 'Lan', home: 'HN', look: '121050', email: 'lan@example.com'}, false)"),
                 ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"),
                 ("save", "s", "[document.querySelector('.gm-dialog').hidden, __game.save.char.look, !!__game.mustCreate]"), ("js", "__game.exit()"), ("wait", 800)],

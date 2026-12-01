@@ -25,18 +25,6 @@ assert.match(L.encodeLook({ hair: 99 }), /^[0-9a-f]{1,6}$/); // what the worker 
 const { cleanName } = await import("../../../../worker/presence.js");
 for (const n of ["Lan", "Nguyễn Văn A", "a", "x".repeat(21), "<b>", "www.x", "Anh_12", " Mai  "]) assert.equal(L.nameOk(n), cleanName(n) !== null, n);
 
-// save / stamps
-const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-const s = L.loadSave(store);
-assert.deepEqual(s, { char: null, stamps: {}, city: null, pos: null });
-assert.ok(L.stamp(s, "city:hn", 1)); assert.ok(!L.stamp(s, "city:hn", 2));
-s.city = "hn"; L.saveSave(store, s);
-assert.deepEqual(L.loadSave(store).stamps, { "city:hn": 1 });
-s.pos = { city: "hn", x: 12.5, y: -3, yaw: 1 }; L.saveSave(store, s); assert.deepEqual(L.loadSave(store).pos, s.pos);
-s.pos = { city: "dn", x: 1, y: 2, yaw: 0 }; L.saveSave(store, s); assert.equal(L.loadSave(store).pos, null, "a position in another scene is dropped");
-assert.equal(L.loadSave({ getItem: () => "{bad" }).city, null);
-assert.equal(L.loadSave({ getItem: () => { throw new Error("blocked"); } }).city, null);
-
 // paths and moving things are deterministic functions of time
 const p = L.pathOf([9, 0, 0, 100, 0, 100, 50], 1);
 assert.equal(p.len, 150);
@@ -72,8 +60,7 @@ assert.equal(L.step(0, 0, [0, 0], 0, 6, 1, 1500), null);
 m = L.step(2300, -1800, [0, 1], 0, 1.4, 0.1, 1500); near(m[0], 2300); near(m[1], -1800 + 0.14);
 m = L.step(2300, 0, [0, 1], Math.PI / 2, 1.4, 0.1, 1500); assert.equal(m[0], 2300, "no further out");
 m = L.step(2300, 0, [0, 1], -Math.PI / 2, 1.4, 0.1, 1500); near(m[0], 2300 - 0.14);
-// …and that spot is what a resume reads back (local metres of its scene)
-s.pos = { city: "hn", x: 2300, y: -1799.9, yaw: 0.5 }; L.saveSave(store, s); assert.deepEqual(L.loadSave(store).pos, s.pos, "an off-square spot round-trips");
+// (that spot round-trips through the save: core/gamestate.test.mjs)
 m = L.step(0, 0, [1, 1], 0, 6, 1, 1500); near(Math.hypot(m[0], m[1]), 6); // diagonal not faster
 assert.equal(L.nearest([{ x: 0, y: 5 }, { x: 0, y: 2 }], 0, 0, 10).y, 2);
 assert.equal(L.nearest([{ x: 0, y: 50 }], 0, 0, 10), null);

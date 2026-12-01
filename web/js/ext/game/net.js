@@ -11,17 +11,19 @@ export const cellOf = (mx, my) => `c${Math.floor(mx / CELL)}-${Math.floor(my / C
 export const cellCentre = (mx, my) => [(Math.floor(mx / CELL) + 0.5) * CELL, (Math.floor(my / CELL) + 0.5) * CELL];
 export const apiUrl = (p) => new URL(BASE + p, document.baseURI).href;
 
-/** JSON call to /api/auth/<action>. → {ok, status, body} (body null on a non-JSON answer: no API on this host). */
-export async function auth(action, body) {
+/** JSON call to /api/<path> (a body is sent as JSON). → {ok, status, body} (body null on a non-JSON answer: no API on this host). */
+export async function api(path, { method = "GET", body } = {}) {
   try {
-    const res = await fetch(apiUrl(`auth/${action}`), body === undefined
-      ? { credentials: "same-origin" }
-      : { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetch(apiUrl(path), body === undefined
+      ? { method, credentials: "same-origin" }
+      : { method, credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const isJson = (res.headers.get("Content-Type") || "").includes("application/json");
     const data = isJson ? await res.json() : null;
     return { ok: res.ok && !!data?.ok, status: res.status, body: data };
   } catch { return { ok: false, status: 0, body: null }; }
 }
+/** /api/auth/<action>: GET without a body, else POST. */
+export const auth = (action, body) => api(`auth/${action}`, body === undefined ? {} : { method: "POST", body });
 
 /** Is the API on this host? (a JSON answer from /api/auth/me, even "accounts off") */
 export async function available() {

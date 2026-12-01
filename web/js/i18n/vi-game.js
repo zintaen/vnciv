@@ -122,8 +122,6 @@ export default {
   "Signed in as {name} ({email}).": "Đã đăng nhập: {name} ({email}).",
   "Sign out": "Đăng xuất",
   "Delete my account": "Xoá tài khoản của tôi",
-  "Removes your email, PIN hash, name, home province and look from the server at once. Your character stays in this browser.":
-    "Xoá ngay email, bản băm PIN, tên, tỉnh quê và ngoại hình của bạn khỏi máy chủ. Nhân vật vẫn còn trong trình duyệt này.",
   "Your PIN, to confirm": "Mã PIN của bạn, để xác nhận",
   "Signed out.": "Đã đăng xuất.",
   "Your account was deleted.": "Tài khoản của bạn đã bị xoá.",

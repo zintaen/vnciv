@@ -42,8 +42,8 @@ Guests can play without an account; then nothing about them is stored on the ser
 - reset codes: an HMAC of the code, valid 10 minutes;
 - rate limits: counters keyed by an HMAC of the IP or email (never the raw value), purged daily once their window has passed.
 
-**Never stored on the server:** age, gender, former home province or anything else picked in the character
-dialog: those stay in your browser. (The optional "generation" field went with the generation journey on 30 November
+**Never stored on the server in a readable form:** age, gender, former home province or anything else picked in the
+character dialog: those stay in your browser (and, only if you turn on the cloud save, inside its encrypted copy). (The optional "generation" field went with the generation journey on 30 November
 2026; a value saved before is deleted from your browser the next time the role-play opens.) Sign-up asks for consent (Decree 13/2023/NĐ-CP).
 
 **Progress and leaderboard** (`worker/progress.js`, `worker/migrations/0002_progress.sql`): for signed-in players, the
@@ -58,6 +58,20 @@ leave. The public count (`/api/presence/count`) is numbers per room and per home
 
 **Co-op parties** (`worker/party.js`): members see each other's name, home province, avatar and scene while the party
 exists; nothing is stored.
+
+**Game save** (`web/js/core/gamestate.js`): your character, scene and spot, passport stamps, quests done, trips and
+what the locals remember of you, as one versioned object in this browser (localStorage `vnciv-save`; older pages kept
+it in three keys, `vnciv-game`, `vnciv-game-play` and `vnciv-game-npc`, which are moved into it and removed).
+
+**Cloud save** (optional, signed-in players; a box on the sign-in forms; `web/js/ext/game/cloud.js`, `worker/save.js`,
+`worker/migrations/0004_save.sql`): the game save is encrypted on your device before it is sent, with AES-GCM and a key
+derived from your PIN (PBKDF2-SHA256, 600,000 rounds, a random salt per account, and a per-account value from the
+server so that a copy of the database alone is not enough to guess PINs). The key stays on your device (IndexedDB,
+not exportable) until you sign out. The server stores only the encrypted copy, its salt, a format version, a revision
+number and the time of the last write; it cannot read your save. When two devices write, the copy written last wins
+and the device whose copy was replaced keeps it as a local backup (`vnciv-save-backup`), which Account can put back.
+Account → Delete the cloud copy removes it at once; a PIN reset removes it (the new PIN cannot open it); deleting the
+account removes it. If you forget your PIN, the cloud copy cannot be opened by anyone.
 
 **Journal, photos and stamps** (`web/js/ext/game/journal.js`): kept in this browser only; nothing is uploaded unless
 you share a card yourself. A photo keeps where in the scene and when it was taken and the live weather there then
@@ -83,7 +97,7 @@ you share a card yourself. A photo keeps where in the scene and when it was take
 **"Hỏi thêm" AI guide** (`worker/ask.js`): switched off; it answers "not enabled" and receives no free text.
 
 **Delete my account** (Account → Delete my account, confirmed with your PIN) removes your player row, sessions, reset
-code, progress and scores at once (`worker/auth.js`). Expired sessions and codes are purged daily.
+code, progress, scores and cloud save at once (`worker/auth.js`). Expired sessions and codes are purged daily.
 
 On failures the Worker logs the request path and an error name (for a failed reset email, the mail service's error
 message with addresses masked); never emails, PINs, codes or tokens.

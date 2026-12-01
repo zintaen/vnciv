@@ -26,7 +26,7 @@ const IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
 const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
-  phone: null, // (the role-play's phone rings: a phone's view at the band's start is ~10 × 21 map units)
+  phone: { far: 12, split5: 7, split7: 4, treeRange: 4, houseRange: 4, fine: 0 }, // (a phone's view at the band's start is ~10 × 21 map units, at 160 ~2.4 × 5.3; heap ≤ 240 across the switches)
 };
 // the world's parts and the map switch that shows each (the ground and its tree cover are the base map: always)
 const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: "rivers", line4: "waterways" };

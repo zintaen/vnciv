@@ -227,7 +227,7 @@ export function createMotion({ requestDraw }) {
     const was = pausedBy.size > 0;
     if (v) pausedBy.add(who); else pausedBy.delete(who);
     const now = pausedBy.size > 0;
-    if (now && !was && !restoring) for (const h of covers) { try { h.release(); } catch (err) { console.warn(`motion: release ${h.id}`, err); } }
+    if (now && !was && !restoring) for (const h of covers) { try { h.release(who); } catch (err) { console.warn(`motion: release ${h.id}`, err); } }
     if (now) { paused = true; return; }
     if (!was) return;
     const all = [...covers].map((h) => { try { return h.restore?.(); } catch (err) { console.warn(`motion: restore ${h.id}`, err); return null; } }).filter((r) => typeof r?.then === "function");
@@ -240,7 +240,8 @@ export function createMotion({ requestDraw }) {
       paused = false; requestDraw();
     });
   };
-  /** A layer's close-zoom memory, released while a view covers the map (the role-play, A1): {id, release(), restore()
+  /** A layer's close-zoom memory, released while a view covers the map (the role-play, A1): {id, release(who: the
+   *  covering view's pause name), restore()
    *  → Promise | void (the map draws again once it settles)} → unregister. */
   motion.releasable = (h) => { covers.add(h); return () => covers.delete(h); };
   /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */

@@ -179,9 +179,23 @@ export async function install(app) {
     }
     app.requestDraw?.();
   });
+  // covered by the role-play or A1 (app.motion releasable): the squares' road docs, their drawing and their shared sims
+  // go; back, the ones that were in are fetched again (the browser's cache) before the map draws
+  let had = null;
+  app.motion?.releasable?.({
+    id: "streets",
+    release(who) { // (A1's own square stays: its view reads it)
+      had = [];
+      for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
+      if (had.length) ver++;
+    },
+    restore() { const h = had || []; had = null; return Promise.all(h.map((sc) => (sc.state === 0 ? load(sc) : null))); },
+  });
   function load(sc) {
+    if (had) return null; // (covered: nothing loads)
     sc.state = 1;
-    fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base)).then((r) => (r.ok ? r.json() : null)).then((doc) => {
+    return fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base)).then((r) => (r.ok ? r.json() : null)).then((doc) => {
+      if (had) { sc.state = 0; return; } // (covered meanwhile)
       if (!doc) { sc.state = 3; return; }
       sc.art = prepare(sc, decodeRoads(doc));
       sc.doc = doc;

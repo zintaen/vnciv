@@ -47,6 +47,23 @@ CHECKS = [
                        " for (const o of [-1.2, 1.2]) { const [sx, sy] = cam.toScreen(x + nx * o, y + ny * o); if (sx < 20 || sy < 60 || sx > cam.w - 20 || sy > cam.h - 20) continue; out.push(px(sx, sy)); } }"
                        " let worst = 0; for (const u of out) for (const v of out) worst = Math.max(worst, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])); window.__RV = { n: out.length, worst: Math.round(worst), sample: out.slice(0, 6) }; })()")],
          expect="__RV.n >= 8 && __RV.worst < 16 || (console.log(JSON.stringify(__RV)), false)"),
+    # through a wheel zoom and a pinch the figures stay where they stand and who is drawn stays drawn (probe2d.js
+    # gestureChurn): every layer's figures on the map's own camera (anchorDrift <= 1 px), and per layer the share of
+    # figures that came or went a frame, over what the layer churns at rest, <= 1.5% (loop 2D "sliding": the people's
+    # one-a-bin grid sat on the screen and re-picked 1% of the crowd a frame; the traffic hid under the moving crowds'
+    # boxes, 3-5% a frame, 9% through a pinch; its density followed last frame's count)
+    dict(name="rules 2D: figures stay put through a wheel zoom and a pinch (drift <= 1 px, churn over rest <= 1.5% a frame)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4575, 7222], [4131, 1511]]) { const o = {}; for (const how of ['rest', 'wheel', 'pinch']) o[how] = await m.gestureChurn({ x, y, s: 3, how }); R.push(o); } window.__GC = R; })"),
+                ("until", "!!window.__GC", 240000)],
+         expect="__GC.every((r) => ['wheel', 'pinch'].every((h) => r[h].drift.max <= 1 && Object.entries(r[h].churn).every(([l, c]) => c.n < 50 || c.in + c.out - (r.rest.churn[l] ? r.rest.churn[l].in + r.rest.churn[l].out : 0) <= 0.015))) || (console.log(JSON.stringify(__GC.map((r) => Object.fromEntries(Object.entries(r).map(([h, v]) => [h, [v.drift.max, Object.fromEntries(Object.entries(v.churn).filter(([, c]) => c.n >= 50).map(([l, c]) => [l, +(c.in + c.out).toFixed(3)]))]]))))), false)"),
+    # waterways by class and size, under the roads (ext/sacred "sacred-waterways", a static layer with the rivers): the
+    # canals and streams cover <= 8% of the map at Cần Thơ and Long An from the region zoom to 5 m/px (loop 2D: every
+    # canal from Rpx 10 as a 2.5 px line over the roads, 14-15% of the view at s 3.2)
+    dict(name="2D water: canals and streams cover at most 8% of the map round Cần Thơ and Long An (s 3.2, 10, 40)",
+         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
+                ("until", "!!window.__WC", 240000)],
+         expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
     # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
     # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)

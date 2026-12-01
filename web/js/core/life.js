@@ -183,32 +183,57 @@ export function planPlace(place, ok = null) {
  *  at one speed, so they never meet each other. */
 export function strollAt(q, j, n, ms, out = {}) {
   const ang = q.phi + (j / n) * 2 * Math.PI + (q.dir * q.v * (ms / 1000)) / q.loop;
-  out.x = Math.cos(ang) * q.loop; out.y = Math.sin(ang) * q.loop; out.face = ang + q.dir * Math.PI / 2;
+  out.x = Math.cos(ang) * q.loop; out.y = Math.sin(ang) * q.loop; out.face = ang + q.dir * Math.PI / 2; out.v = q.v;
   return out;
 }
 
 /** How far a standing member mills round its spot (m): a slow sway, out of step with the others; a seated one only
  *  fidgets. Two members' spots are at least 2 × BODY + 2 × MILL apart (formOf), so millers never touch. */
 export const MILL = { stand: 0.1, seat: 0.03 };
+/** Milling walkers' pace (m/s): the catalog's slowest walker (person motion speed_mps [0.6, 1.6]); a queue's or a
+ *  stall's member steps out MILL_OUT m beside the others to walk round them. */
+export const MILL_V = 0.6, MILL_OUT = 1.0;
 /**
  * Where member j of group q (of n) stands at ms: into out {x, y, face} (the place's local metres). Strollers walk their
- * loop (strollAt); the others mill round their form's spot: a ring loosened by a fixed draw per member (as much as its
- * neighbours leave room for), then each sways on a small circle at its own pace (3.5-6 s a turn, a slow walker's
- * speed), facing the group's way. The 2D and 3D crowds stood frozen in perfect rings (loop 2D, owner 2026-12-01).
+ * loop (strollAt); the others mill (the 2D and 3D crowds stood frozen in perfect rings, loop 2D, owner 2026-12-01):
+ *   ring    loosened by a fixed draw per member (as much as its neighbours leave room for); every few tens of seconds
+ *           the whole ring walks round a few metres together, so no two ever close in
+ *   line, stall (its buyers)  a queue that moves up: each cycle the one in front steps out MILL_OUT m, walks back past
+ *           the others and joins the end while the rest step up one place
+ *   rows, table, pair  stay at their spots (a ceremony, a table, a game)
+ * and everyone sways on a small circle at their own pace (seated ones only fidget). Walking at MILL_V, facing the way
+ * (out.v: MILL_V while walking, else 0; strollers: q.v).
  */
 export function memberAt(q, j, n, ms, out = {}) {
   if (q.loop) return strollAt(q, j, n, ms, out);
   const o = q.slots[j], h = (((q.g + 1) * 73856093) ^ ((j + 1) * 19349663) ^ Math.round(q.rank * 1e6)) >>> 0;
   const s1 = (h % 1009) / 1009, s2 = ((h >>> 10) % 997) / 997, s3 = ((h >>> 20) % 991) / 991;
-  let x = o.x, y = o.y;
-  const ring = ACT[q.act]?.form === "ring" && q.slots.length > 1;
-  if (ring) { // (loosened along the ring by up to the room its neighbours leave)
+  const form = ACT[q.act]?.form, t = ms / 1000, gs = (Math.round(q.rank * 1e6) % 997) / 997; // (gs: the group's own draw)
+  const C = 12 + 18 * gs, k = Math.floor((t + gs * C) / C), u = t + gs * C - k * C; // (the group's cycle: k, and u s into it)
+  let x = o.x, y = o.y, face = o.face, v = 0;
+  if (form === "ring" && q.slots.length > 1) {
     const r = Math.hypot(x, y), a = Math.atan2(y, x), chord = 2 * r * Math.sin(Math.PI / q.slots.length);
-    const d = (s1 - 0.5) * Math.max(0, chord - 2 * BODY - 2 * MILL.stand) / r;
+    const W = 4, D = (W * MILL_V) / r, walk = Math.min(u, W) / W; // (W s of walking a cycle, D radians round)
+    const d = (s1 - 0.5) * Math.max(0, chord - 2 * BODY - 2 * MILL.stand) / r + (k + walk) * D * (q.g % 2 ? 1 : -1);
     x = Math.cos(a + d) * r; y = Math.sin(a + d) * r;
+    if (walk < 1) { face = a + d + (q.g % 2 ? 1 : -1) * Math.PI / 2; v = MILL_V; }
+  } else if ((form === "line" || form === "stall") && n > (form === "stall" ? 2 : 1)) {
+    const c0 = form === "stall" ? 1 : 0, m = n - c0;
+    if (j >= c0) { // (P: the chain's spots in queue order, front first; dir: beside it, away from the group's middle or the vendor)
+      const P = (i) => q.slots[c0 + i], A = P(0), Z = P(m - 1), L = Math.hypot(Z.x - A.x, Z.y - A.y) || 1;
+      let ox = -(Z.y - A.y) / L, oy = (Z.x - A.x) / L;
+      if (form === "stall" && ox * (A.x - q.slots[0].x) + oy * (A.y - q.slots[0].y) < 0) { ox = -ox; oy = -oy; }
+      const T1 = MILL_OUT / MILL_V, Ta = L / MILL_V, Cq = Math.max(C, 2 * T1 + Ta + 1), kq = Math.floor((t + gs * Cq) / Cq), uq = t + gs * Cq - kq * Cq;
+      const p = (((j - c0 - kq) % m) + m) % m; // (its place in the queue this cycle)
+      const go = (ax, ay, bx, by, f) => { x = ax + (bx - ax) * f; y = ay + (by - ay) * f; if (f > 0 && f < 1) { face = Math.atan2(by - ay, bx - ax); v = MILL_V; } };
+      if (p > 0) { const B = P(p), F = P(p - 1), Ts = Math.hypot(F.x - B.x, F.y - B.y) / MILL_V; go(B.x, B.y, F.x, F.y, Math.max(0, Math.min(1, (uq - T1) / Ts))); }
+      else if (uq < T1) go(A.x, A.y, A.x + ox * MILL_OUT, A.y + oy * MILL_OUT, uq / T1);
+      else if (uq < T1 + Ta) go(A.x + ox * MILL_OUT, A.y + oy * MILL_OUT, Z.x + ox * MILL_OUT, Z.y + oy * MILL_OUT, (uq - T1) / Ta);
+      else go(Z.x + ox * MILL_OUT, Z.y + oy * MILL_OUT, Z.x, Z.y, Math.min(1, (uq - T1 - Ta) / T1));
+    }
   }
-  const w = o.seat ? MILL.seat : MILL.stand, per = 3.5 + 2.5 * s2, t = (2 * Math.PI * (ms / 1000)) / per + 2 * Math.PI * s3;
-  out.x = q.x + x + Math.cos(t) * w; out.y = q.y + y + Math.sin(t) * w; out.face = o.face;
+  const w = o.seat ? MILL.seat : MILL.stand, per = 3.5 + 2.5 * s2, ts = (2 * Math.PI * t) / per + 2 * Math.PI * s3;
+  out.x = q.x + x + Math.cos(ts) * w; out.y = q.y + y + Math.sin(ts) * w; out.face = face; out.v = v;
   return out;
 }
 

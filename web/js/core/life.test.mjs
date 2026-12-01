@@ -105,18 +105,20 @@ for (const pl of places) {
   }
 }
 assert.ok(active > 5000 && members > 30000, `the scenes are alive (${active} groups, ${members} people)`);
-// milling (loop 2D, owner: frozen crowds in rings): >= 60% of the place-bound members move >= 0.1 m within 5 s, and no
+// milling (loop 2D, owner: frozen crowds in rings): >= 60% of the place-bound members move >= 0.1 m and >= 30% a body
+// length (2 BODY) within 10 s, and no
 // ring is drawn as a perfect circle (the spread of its members' angular gaps over the mean gap >= 0.03)
 {
-  let n = 0, moved = 0, rings = 0, perfect = 0;
+  let n = 0, moved = 0, walked = 0, rings = 0, perfect = 0;
   for (const pl of places) {
     const plan = planPlace(pl);
     for (const q of plan.groups) {
       if (q.loop) continue;
       const N = q.slots.length;
       for (let j = 0; j < N; j++) {
-        const a = memberAt(q, j, N, 1e6, {}), path = [0, 1, 2, 3, 4, 5].map((k) => memberAt(q, j, N, 1e6 + k * 1000, {}));
+        const a = memberAt(q, j, N, 1e6, {}), path = [...Array(11)].map((_, k) => memberAt(q, j, N, 1e6 + k * 1000, {}));
         n++; if (path.some((p) => Math.hypot(p.x - a.x, p.y - a.y) >= 0.1)) moved++;
+        if (path.some((p) => Math.hypot(p.x - a.x, p.y - a.y) >= 2 * BODY)) walked++;
       }
       if (ACT[q.act].form === "ring" && N >= 4) {
         rings++;
@@ -126,7 +128,8 @@ assert.ok(active > 5000 && members > 30000, `the scenes are alive (${active} gro
       }
     }
   }
-  assert.ok(moved / n >= 0.6, `members milling: ${moved}/${n} moved within 5 s`);
+  assert.ok(moved / n >= 0.6, `members milling: ${moved}/${n} moved within 10 s`);
+  assert.ok(walked / n >= 0.3, `members walking: ${walked}/${n} moved a body length (0.7 m) within 10 s`);
   assert.ok(rings > 50 && perfect / rings <= 0.1, `rings drawn as perfect circles: ${perfect}/${rings}`);
 }
 // a 3D test (ok) leaves out spots that fail it
@@ -184,4 +187,25 @@ for (const a of ACTS) {
   assert.ok(acts("2026-12-01T06:55:00").includes("schoolrun") && acts("2026-12-01T16:40:00").includes("parents") && acts("2026-12-01T16:40:00").includes("gatefood"));
   assert.ok(acts("2026-11-30T07:15:00").includes("flag") && !acts("2026-12-01T07:15:00").includes("flag"), "Monday flag ceremony");
   assert.deepEqual(acts("2026-12-06T16:40:00"), [], "Sunday: no school");
+}
+
+// the millers never touch while they walk: every place's scene at 10:00 and 16:30 of a weekday, every 0.25 s for 60 s
+{
+  let checked = 0;
+  for (const pl of places.slice(0, 120)) {
+    const plan = planPlace(pl);
+    for (const hh of ["10:00", "16:30"]) {
+      const ms0 = at(`2026-12-01T${hh}:00`), sc = sceneAt(plan, ms0, { day: dayOf(ms0), mood: calm });
+      for (let k = 0; k < 240; k++) {
+        const ms = ms0 + k * 250, pts = [];
+        for (const g of sc) for (let j = 0; j < g.n; j++) { const p = memberAt(g.q, j, g.n, ms, {}); pts.push([p.x, p.y, g.q.act, j]); }
+        for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) {
+          const d = Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]);
+          assert.ok(d >= 2 * BODY - 1e-6, `${pl.id} ${hh} +${k / 4}s: ${pts[a][2]}#${pts[a][3]} and ${pts[b][2]}#${pts[b][3]} ${d.toFixed(2)} m apart`);
+        }
+        checked += pts.length;
+      }
+    }
+  }
+  assert.ok(checked > 10000, `millers checked: ${checked}`);
 }

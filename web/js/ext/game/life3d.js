@@ -187,7 +187,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     const { p, q, g, j, m } = s;
     memberAt(q, j, g.n, ms, P); // (core/life: strollers on their loop, the rest milling round their spot)
     const x = p.x + P.x, y = p.y + P.y;
-    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = P.face + Math.PI / 2; m.speed = q.loop ? q.v : 0;
+    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = P.face + Math.PI / 2; m.speed = P.v;
   }
   return {
     /** Each frame: (re)build the groups once a second or after 15 m, then move the strollers. S: the mode (hour, clock, rainFix). */

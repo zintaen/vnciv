@@ -8,6 +8,7 @@ import { cityArtAt, CITY_COVER } from "../../render/art/city.js";
 import { waterDrawnAt } from "../../render/art/water.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame } from "./plan.js";
+import { gaitT } from "../../core/util.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
 export { dayOf };
 
@@ -113,14 +114,14 @@ export function createLife2D(H) {
           const kv = ka?.visual;
           if (kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale)
             if (ka.domain === "vessel" && !waterDrawnAt(w, x, y, 1 / V.px, 2 * V.px)) continue; // (a boat only on water the map draws)
-            qp(`kit:${kv.model}`, 0, fx, fy, NaN, x, y + V.ps * 0.9, k1, al * V.sprU);
+            qp(`kit:${kv.model}`, 0, fx, fy, m.v ? gaitT((m.v * ms) / 1000) : NaN, x, y + V.ps * 0.9, k1, al * V.sprU); // (walking: its gait clock by the ground covered)
             H.hit(x, y, LIFE_K, ref);
             continue;
           }
           if (a.who === "animal") continue; // (an animal only as its model)
           const lk = lookOf(a.who, sd, (sd * 7.31) % 1, x, y, o);
           const pose = a.pose === "farm" ? "plant" : null;
-          person(x, y, lk, sd, al, LIFE_K, ref, true, fx, fy, q.loop ? (q.v * ms / 1000) * k1 : NaN, pose, pose ? workFrame(tm, sd) : 0); // (gd: ground walked round the loop, the gait clock: core/util.js gaitT)
+          person(x, y, lk, sd, al, LIFE_K, ref, true, fx, fy, m.v ? (m.v * ms / 1000) * k1 : NaN, pose, pose ? workFrame(tm, sd) : 0); // (gd: ground walked round the loop, the gait clock: core/util.js gaitT)
           if (q.act === "lanterns" || (q.act === "liondance" && j === 0)) { glow(x, y - 0.9 * k1, 0.9 * k1, 0.5 * al); rect(x + 0.25 * k1, y - 0.95 * k1, 0.3 * k1, 0.35 * k1, j % 3 ? LRED : YEL, al); }
         }
         // the play: a shuttlecock over the net or round the ring, a kite on its string

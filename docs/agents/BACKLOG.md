@@ -110,18 +110,25 @@ Handoff 2026-12-01 (previous session):
   - If the catalog fetch takes over 1.5 s, the trees can still swap.
   - The game built cap has about 2 kB of headroom.
 
-- Handoff 2026-12-01 (this session), branch `wt/loop3d`, not landed yet. The heavy gates were cancelled at main's
-  request (landing queue). On top of 2d2ff1c:
-  - e0763e0: free orbit (drag or Z / X; V re-centres; follows again 4 s after the last look-around; Q stays the
-    quests key) and the leaf fade (2.5–5 m plus the sightline).
-  - 80f3d3f: one occupancy of the ground (place.js), parked vehicles at the kerb sized by the catalog, the validate
-    `occupied` gate, walking people always rigged in life groups, the xe ôm standing driver, `lod_far` / `lod_k`, and
-    junction plates naming the crossing streets.
+- Handoff 2026-12-01 (this session): branch `wt/loop3d` at fc1052e, pushed, not landed. The heavy gates were
+  cancelled at main's request while the landing queue cleared.
+  - e0763e0: free orbit (drag or Z / X; V re-centres; follows again 4 s after the last look-around; Q stays quests);
+    leaves fade only within 2.5–5 m and on the sightline.
+  - 80f3d3f: one occupancy of the ground (place.js); parked vehicles at the kerb sized by the catalog; the validate
+    `occupied` gate; walking people always rigged; the xe ôm as the standing driver; `lod_far` / `lod_k` (school
+    1.35 m); junction plates name the crossing streets.
   - 23f17e6: perf_heap GPU counts KTX2 and array textures.
-  - Gates done: unit tests, the static validate over all 65 scenes (`occupied` 0, props 0), regress 210 hn/dn/hcm/hue.
-  - Still to run: the orbit check, the full validate, a full regress with perf_heap ×5 on both paths (re-baseline
-    direct-entry GPU with the new count), and the build plus payload (game cap 662, about 2 kB of headroom before
-    this branch).
+  - 50803c7: an endless loop in planParked where the graph's street is not drawn.
+  - efa4b4b: motion3d follows the fixed hour (also alone as wt/loop3d-motion 151103a, queued by main).
+  - a67144e: no standing group on a stroll loop.
+  - fc1052e: the player never passes through a thing (world.solid).
+  - Gates done: unit and JS tests, i18n, regen; validate --no-sim over 65 scenes (`occupied` 0); regress 210 city
+    checks.
+  - Still to run: the 210 orbit check, the full validate, a full regress (perf_heap ×5 both paths; re-baseline GPU
+    with the new count), and build + payload. Main's ruling: if the game built cap fails by ≤ 3 kB, raise it by the
+    overage + 0.5 kB in its own commit ("lazy only; occupancy/parking/orbit").
+  - Open: the street tiles' things (off the square) are not in the occupancy, so the player passes their trees. The
+    sidewalk walkers are not solid to the player.
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

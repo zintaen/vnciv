@@ -56,6 +56,7 @@ export function start(app) {
   const Mo = app.motion, cam0 = app.cam;
   if (!Mo || !cam0 || app.atlas25d) return;
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
+  const forced = new URLSearchParams(location.search).get("twofive") === "1"; // (?twofive=1, as twofive: the world even where it is slow; tests)
   const stats = { mode: "off", why: "", tiles: 0, queued: 0, detail: 0, ms: 0, q: 0, alpha: 0, base: 0, max: cam0.maxScale };
   let W = null, noW = 0, building = null, L = null, usedAt = 0, kickUntil = 0, lastT = 0, readyAt = 0, opts = "", maxOld = null;
   const times = [];
@@ -195,7 +196,7 @@ export function start(app) {
       stats.ms = performance.now() - t0; stats.mode = "world";
       // a device too slow for it: the 2D map (and its own zoom limit) for the rest of the visit
       times.push(stats.ms); if (times.length > SLOW_N) times.shift();
-      if (phone && times.length === SLOW_N && [...times].sort((x, y) => x - y)[SLOW_N >> 1] > SLOW_MS) { stats.why = "slow"; drop(); }
+      if (phone && !forced && times.length === SLOW_N && [...times].sort((x, y) => x - y)[SLOW_N >> 1] > SLOW_MS) { stats.why = "slow"; drop(); }
       void f;
     },
   });

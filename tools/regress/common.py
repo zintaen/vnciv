@@ -17,6 +17,10 @@ CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
 CLOCK = ("(()=>{const r=requestAnimationFrame.bind(window);window.__rafN=0;window.requestAnimationFrame=cb=>r(t=>{__rafN++;cb(t)});"
          "const pn=performance.now.bind(performance);let off=0;performance.now=()=>pn()+off;window.__skip=ms=>{off+=ms}})()")
 FRAMES = "(ms) => new Promise((ok) => { const a = __rafN; setTimeout(() => ok(__rafN - a), ms); })"
+# frames drawn from now until n of them or ms have passed (polled by timers, not frames): drawing is shown by n frames
+# however slow the machine, instead of a count in a fixed window (CI's runners draw fewer frames a second)
+NFRAMES = ("(n, ms) => new Promise((ok) => { const a = __rafN, t0 = Date.now();"
+           " const f = () => (__rafN - a >= n || Date.now() - t0 > ms) ? ok(__rafN - a) : setTimeout(f, 50); f(); })")
 
 FEET = ("(() => { const G = __game, W = G.world, v = new G.me.position.constructor(), d = []; W.scene.updateMatrixWorld(true);"
         " const roots = new Set([G.me]); W.scene.traverse((o) => { if (o.isSkinnedMesh) { let r = o; while (r.parent && !r.parent.isScene) r = r.parent; roots.add(r); } });"
@@ -28,11 +32,11 @@ def idle(name, url):
     """Ambient motion runs while the page is looked at; with the window unfocused no frames are drawn; focus wakes it."""
     return dict(name=name, url=url, init=CLOCK, steps=[
         ("mouse", 700, 450), ("mouse", 705, 452), ("wait", 2000),
-        ("js", f"({FRAMES})(2000).then((n) => window.__A = n)"), ("wait", 2100),
+        ("js", f"({NFRAMES})(20, 15000).then((n) => window.__A = n)"),
         ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 1500),
         ("js", f"({FRAMES})(3000).then((n) => window.__I = n)"), ("wait", 3100),
         ("js", "window.dispatchEvent(new Event('focus'))"), ("mouse", 600, 400), ("wait", 300),
-        ("js", f"({FRAMES})(2000).then((n) => window.__W = n)"), ("wait", 2100)],
+        ("js", f"({NFRAMES})(20, 15000).then((n) => window.__W = n)")],
         expect="window.__I <= 1 && window.__A >= 20 && window.__W >= 20 || (console.log('frames', __A, __I, __W), false)")
 
 

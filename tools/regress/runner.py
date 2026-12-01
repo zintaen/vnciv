@@ -82,6 +82,12 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 256  # the default 5 resets connections when the page asks for its ~100 modules at once
     daemon_threads = True
 
+    def handle_error(self, request, client_address):
+        # a page that navigates away mid-response closes its socket: a BrokenPipeError per aborted file, printed as a
+        # traceback in the log (seen in CI's shards), not a failure of anything
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
+
 
 class SlowHandler(http.server.SimpleHTTPRequestHandler):
     """Serves web/, answering paths that end with one of SLOW's keys that many seconds late (in its own thread, so the

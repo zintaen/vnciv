@@ -14,7 +14,7 @@ import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.j
 import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
-import { setModelDraw, CARRIER } from "./hook.js";
+import { setModelDraw, setAside, CARRIER } from "./hook.js";
 import { archetypesOf } from "../../core/entities.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
 
@@ -25,7 +25,7 @@ const TAU = 2 * Math.PI;
 /** Starts the layer (ext/twofive/index.js loads this module the first time the map asks for a model). */
 export function start(app) {
   const M = app.motion, S = app.streets;
-  if (!M) return;
+  if (!M || app.twofive) return; // (ext/atlas25d may start it first)
   const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
@@ -56,7 +56,8 @@ export function start(app) {
       app.requestDraw?.();
     }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
   }
-  function release() { if (street || opening) return; L?.dispose(); L = null; loading = null; ready = null; frame.on = false; }
+  const holds = new Set(); // (ext/atlas25d draws the 2.5D world with this renderer: kept while it does)
+  function release() { if (street || opening || holds.size) return; L?.dispose(); L = null; loading = null; ready = null; frame.on = false; }
   const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
 
   // the sprites baked from the same models (assets/twofive/sprites.json + .webp): the weak devices' figures, and every
@@ -133,7 +134,8 @@ export function start(app) {
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m,
   // carrier px, width m, length m, unit ("true": at true size, off the law), height m].
-  const lawPx = () => BOOST.m * symbolPxPerM((app.w?.grid?.R ?? 25) * app.cam.scale);
+  const lawAt = (r) => BOOST.m * symbolPxPerM(r); // (the law's band fade is already the fastest core/rules scaleContinuity allows)
+  const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
   // most 0.8 of the lane or river drawn under it)
@@ -200,6 +202,7 @@ export function start(app) {
     return true;
   }
   setModelDraw(viaModel);
+  setAside((sheet, id, v) => { const a = app.atlas25d; if (!a?.stats.alpha) return false; const m = modelFor(sheet, id, v); return !!m && a.aside(m); }); // (the 2.5D atlas's world draws the real houses, plants and boats: their map symbols step aside)
 
   // landmarks.json (the role-play's registry of famous places): read once a square is drawn close up
   let lmRows = null, lmLoad = null;
@@ -254,9 +257,10 @@ export function start(app) {
       const mx = A[0] * o.x + A[1] * o.y + A[4], my = A[2] * o.x + A[3] * o.y + A[5], r = (gl ? L.radius(o.name) : 300) * k;
       if (mx + r < v.x0 || mx - r > v.x1 || my + r < v.y0 || my - r > v.y1 + 300 * k) continue;
       if (gl) {
-        const rad = L.radius(o.name), px = 2 * rad * pxPerM, want = px > 90 ? 1 : px > 40 ? 2 : 3, lit = frame.night > 0.05 && !!L.info(o.name)?.night;
+        const rad = L.radius(o.name), px = 2 * rad * pxPerM, top = app.atlas25d?.stats.alpha > 0.5 ? 2 : 3; // (in the 2.5D atlas's world no card level: a solid model beside its houses)
+        const want = Math.min(top, px > 90 ? 1 : px > 40 ? 2 : 3), lit = frame.night > 0.05 && !!L.info(o.name)?.night;
         let got = false;
-        for (let l = want; l <= 3 && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
+        for (let l = want; l <= top && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
         if (!got && L.need(o.name, 0)) got = L.put(o.name, 0, mx, my, 0, k, null, lit);
         if (got) stats.sites++;
       } else if (atlas) {
@@ -278,7 +282,7 @@ export function start(app) {
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
-      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(BOOST.m * symbolPxPerM(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
       if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
@@ -360,13 +364,15 @@ export function start(app) {
     const sc = ready, [mx, my] = cam0.toWorld(sx, sy), [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
     if (Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M) return; // (the city is built inside the square only)
     opening = true; stats.a1 = "loading";
+    const pitch0 = app.atlas25d?.pitch() ?? undefined; // (taken before the cover drops the 2.5D atlas's world; the city builds once what the cover let go is collected: M.settled)
+    M.pause(true, "twofive-street"); // (covered from the start: the map's last frame holds while the city builds, its layers' close-zoom memory let go)
     document.body.style.cursor = "progress";
     const layer = L;
-    import("./street.js").then((m) => m.openStreet(app, { layer, sc, x, y, phone, onState(t) {
+    (M.settled?.() ?? Promise.resolve()).then(() => import("./street.js")).then((m) => m.openStreet(app, { layer, sc, x, y, phone, pitch0, onState(t) {
       stats.a1 = t === -1 ? "" : t;
       if (t !== -1) return;
       street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)
-    } })).then((v) => { street = v; M.pause(true, "twofive-street"); }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; })
+    } })).then((v) => { street = v; if (!v) { stats.a1 = "failed"; M.pause(false, "twofive-street"); } }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; M.pause(false, "twofive-street"); })
       .finally(() => { opening = false; document.body.style.cursor = ""; });
   }
   for (const k of ["zoomBy", "zoomAt"]) {
@@ -374,5 +380,6 @@ export function start(app) {
     if (typeof fn === "function") cam0[k] = function (sx, sy, f) { try { overzoom(sx, sy, f); } catch (e) { console.warn(e); } return fn.call(this, sx, sy, f); };
   }
 
-  app.twofive = { owns, stats, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
+  const hold = (who, on) => { if (on) holds.add(who); else { holds.delete(who); scheduleFree(); } };
+  app.twofive = { owns, stats, hold, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
 }

@@ -332,7 +332,7 @@ export function createEscStack() {
   function scan() {
     for (const L of layers) {
       const o = openOf(L);
-      if (o && !L.was) { L.at = ++seq; L.from = recent.findLast((el) => !L.el?.contains(el)) || null; }
+      if (o && !L.was) { L.at = ++seq; L.from = recent.map((r) => r.deref()).findLast((el) => el?.isConnected && !L.el?.contains(el)) || null; }
       // closed some other way than Esc while focus was inside its element (its ✕ from the keyboard: the province panel's
       // left focus on <body>): the same hand-back
       const ae = typeof document !== "undefined" ? document.activeElement : null;
@@ -369,7 +369,7 @@ export function createEscStack() {
     // after the handler that opened something has run (and once more for cards that flip in a moment later)
     const later = () => { setTimeout(scan, 0); setTimeout(scan, 450); };
     for (const ev of ["click", "keyup", "focusin"]) document.addEventListener(ev, later, true);
-    document.addEventListener("focusin", (e) => { recent.push(e.target); if (recent.length > 8) recent.shift(); }, true);
+    document.addEventListener("focusin", (e) => { recent.push(new WeakRef(e.target)); if (recent.length > 8) recent.shift(); }, true);
   }
   return { register, top, escape, scan, list: () => (scan(), layers.filter((L) => L.was).sort((a, b) => a.at - b.at).map((L) => L.id)) };
 }

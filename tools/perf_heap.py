@@ -2,6 +2,8 @@
 the player enters a scene, switches scenes and rides a travel leg. Prints one line per step and the peak.
 
     uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot] [--no-streets] [--from-map x,y,z]
+    ... tools/perf_heap.py [base] --atlas25d   the map's view switch instead: 2D → the 2.5D atlas (ext/atlas25d) at
+        phố cổ, a pan, out to 2D, in again, the A1 street view and back (the world released and built again)
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
 layer read web/dev/game and web/dev/country on localhost). Budget: 250 MB on the phone profile (the peak after GC).
@@ -18,6 +20,11 @@ opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa:
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
+ATLAS = "--atlas25d" in args
+# the 2.5D atlas's own figures (its world: the country stream's tiles and street tiles, the layer's renderer)
+INFO25 = """(() => { const a = __app.atlas25d, r = __app.twofive?.layer?.renderer, m = r?.info.memory;
+  return { scale: __app.cam.scale, mode: a?.stats.mode ?? null, tiles: a?.stats.tiles ?? null, streets: a?.stats.detail ?? null, q: a?.stats.q ?? null,
+    geo: m?.geometries ?? null, tex: m?.textures ?? null, a1: __app.twofive?.stats.a1 ?? null }; })()"""
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
 INFO = """(() => { const g = window.__game; if (!g?.world) return {}; const m = g.world.renderer.info.memory;
@@ -44,10 +51,12 @@ def main():
             cdp.send("HeapProfiler.collectGarbage")
             h = cdp.send("Runtime.getHeapUsage")
             used, ext = h["usedSize"] / 2**20, h.get("backingStorageSize", 0) / 2**20
-            info = pg.evaluate(INFO)
+            info = pg.evaluate(INFO25 if ATLAS else INFO)
             rows.append((step, used + ext, info, pm[1] / 2**20))
             print(f"{step:<30} gc'd heap {used:5.1f} + buffers {ext:5.1f} MB | step peak used {pm[0] / 2**20:5.1f} total {pm[1] / 2**20:5.1f}  {json.dumps(info)}", flush=True)
 
+        if ATLAS:
+            return atlas(pg, heap, rows, errs, b)
         t0 = time.time()
         if MAP:  # the path most players take: the 2D map at village zoom near Hà Nội, then the role-play from it
             pg.goto(BASE + "#at=" + MAP)
@@ -103,6 +112,54 @@ def main():
         print(f"PEAK heap (total, sampled) {peak:.1f} MB · after GC {held:.1f} MB (budget 250 for the peak)  errors: {errs[:3]}")
         b.close()
         return 0 if peak < 250 else 1
+
+
+def atlas(pg, heap, rows, errs, b):
+    """--atlas25d: the map's 2D ↔ 2.5D ↔ A1 switches on the phone profile (?twofive=1: the models and the world even
+    on the test's software GL, as a phone's GPU draws them)."""
+    pg.goto(BASE + "?twofive=1#at=4131.5,1511,1000")
+    pg.wait_for_function("window.__app && __app.cam && __app.cam.scale >= 39", timeout=180000)
+    pg.wait_for_timeout(6000)
+    heap("2D at the old max (40)")
+    go = lambda lon, lat: pg.evaluate(f"import('./js/core/util.js').then((u) => {{ const [x, y] = u.lonLatToMap({lon}, {lat}); __app.cam.stop?.(); __app.cam.x = x; __app.cam.y = y; __app.requestDraw(); }})")  # noqa: E731
+    zoom = lambda s: pg.evaluate(f"(() => {{ __app.cam.stop?.(); __app.cam.scale = Math.min(__app.cam.maxScale, {s}); __app.requestDraw(); }})()")  # noqa: E731
+    settle = "__app.atlas25d?.stats.max >= 160 && __app.atlas25d.stats.queued === 0"
+    go(105.8510, 21.0345)
+    pg.wait_for_function(settle, timeout=480000)
+    zoom(160)
+    pg.wait_for_function(settle + " && __app.atlas25d.stats.mode === 'world'", timeout=480000)
+    pg.wait_for_timeout(9000)
+    heap("2.5D phố cổ (160)")
+    for k, (lon, lat) in enumerate([(105.8560, 21.0290), (105.8440, 21.0300)]):
+        go(lon, lat)
+        pg.wait_for_timeout(12000)
+        heap(f"2.5D pan {k + 1}")
+    zoom(20)
+    pg.wait_for_timeout(9000)
+    heap("out to 2D (20)")
+    zoom(40)
+    pg.wait_for_function(settle, timeout=480000)
+    zoom(160)
+    pg.wait_for_function(settle + " && __app.atlas25d.stats.mode === 'world'", timeout=480000)
+    pg.wait_for_timeout(9000)
+    heap("in again (160)")
+    # A1: past the closest zoom over the role-play square (twofive.overzoom, the wheel's path), then back to the map
+    go(105.8525, 21.0300)
+    pg.wait_for_timeout(9000)
+    pg.wait_for_function("__app.twofive?.owns(__app.streets.inView(__app.cam.view()))", timeout=480000)
+    pg.evaluate("(() => { for (let i = 0; i < 4; i++) __app.cam.zoomAt(__app.cam.w / 2, __app.cam.h / 2, 1.5); })()")
+    pg.wait_for_function("__app.twofive?.street && __app.twofive.street.t >= 1", timeout=300000)
+    pg.wait_for_timeout(9000)
+    heap("A1 street view")
+    pg.evaluate("__app.twofive.closeStreet(false)")
+    pg.wait_for_timeout(3000)
+    pg.wait_for_function(settle + " && __app.atlas25d.stats.mode === 'world'", timeout=480000)
+    pg.wait_for_timeout(9000)
+    heap("back to 2.5D")
+    peak, held = max(r[3] for r in rows), max(r[1] for r in rows)
+    print(f"PEAK heap (total, sampled) {peak:.1f} MB · after GC {held:.1f} MB (budget 250 for the peak)  errors: {errs[:3]}")
+    b.close()
+    return 0 if peak < 250 else 1
 
 
 if __name__ == "__main__":

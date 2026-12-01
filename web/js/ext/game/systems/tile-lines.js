@@ -23,8 +23,8 @@ register("tile", {
     }
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-      if (+k === 1) masked(m, "frag"); // (C14: the street tiles draw the roads where they are)
-      mats.push(m); g.add(new Mesh(st.uploadOnce(st.stripGeo(list)), m));
+      if (+k === 1 || +k >= 3) masked(m, "frag"); // (C14: the street tiles draw the roads, rivers and canals where they are)
+      mats.push(m); const mesh = new Mesh(st.uploadOnce(st.stripGeo(list)), m); mesh.userData.part = `line${k}`; g.add(mesh); // (part: ext/atlas25d shows it by the map's toggles)
     }
   },
 });

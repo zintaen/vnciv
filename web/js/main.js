@@ -534,7 +534,7 @@ async function main() {
   }
   function runWarm(deadline) {
     warm.handle = 0;
-    if (document.hidden || cam.moving || gestureZoom || warm.sig !== warmSig()) { warm.jobs = []; return; }
+    if (document.hidden || cam.moving || gestureZoom || motion.paused() || warm.sig !== warmSig()) { warm.jobs = []; return; }
     if (!warm.cv) {
       warm.cv = document.createElement("canvas");
       warm.cv.width = warm.cv.height = 8; // stamps land off-canvas; only the sprite caches get painted
@@ -857,6 +857,7 @@ async function main() {
 
   function moved() {
     linkAt = null;
+    cam.linkScale = 0;
     userMoved = true;
     dockFramed = false;
     hideTooltip();
@@ -1269,6 +1270,10 @@ async function main() {
           cam.scale = s;
           cam.clamp();
           linkAt = { at: p.at, x: cam.x, y: cam.y, s: cam.scale };
+          // a link closer than the map's limit (past 40: the 2.5D atlas's band, which raises the limit once its world
+          // is in): the zoom it asked for, taken up by ext/atlas25d while the camera is still where the link put it
+          const want = fitScale() * 2 ** z;
+          cam.linkScale = want > s ? want : 0;
         } else flyLinkAt(p.at, 650);
         userMoved = true;
       } else if (!initial && !city && sIdx < 0) {
@@ -1642,7 +1647,7 @@ async function main() {
     for (let k = staticLayers.length - 1; k >= 0; k--) {
       const l = staticLayers[k];
       if (typeof l.hit !== "function" || !layerActive(l, Rpx)) continue;
-      xy ??= cam.toWorld(mx, my);
+      xy ??= app.lift?.ground(...cam.toWorld(mx, my)) ?? cam.toWorld(mx, my);
       let item = null;
       try {
         item = l.hit(xy[0], xy[1], Rpx);

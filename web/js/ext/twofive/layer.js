@@ -68,11 +68,13 @@ export function createLayer({ phone = false, shadows = true } = {}) {
     p.cap = cap;
   }
   const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
-  let drawn = 0;
+  let drawn = 0, ground = null;
   return {
     canvas, renderer, ready,
     get landed() { return landed; },
     get tableIn() { return tableIn; },
+    /** ext/atlas25d: fn(x, y) → the drawn ground's height (map units) under map point (x, y), or null: figures stand on it. */
+    setGround(fn) { ground = fn; },
     kitPlaces,
     /** kit.json's entry of an asset (size, night…), loaded or not. */
     info: kitInfo,
@@ -118,7 +120,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       if (!p) return false;
       if (p.n >= p.cap) grow(p, p.cap * 2);
       if (pitch || roll) tmpQ.setFromEuler(tmpE.set(pitch, yaw, roll)); else tmpQ.setFromAxisAngle(UP, yaw);
-      tmpM.compose(tmpP.set(x, lift * scale, y), tmpQ, tmpS.set(scale, scale, scale));
+      tmpM.compose(tmpP.set(x, lift * scale + (ground !== null ? ground(x, y) : 0), y), tmpQ, tmpS.set(scale, scale, scale));
       p.mesh.setMatrixAt(p.n, tmpM);
       if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
       else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }

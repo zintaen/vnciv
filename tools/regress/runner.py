@@ -261,11 +261,14 @@ def main():
           + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")
           + (f"; PASSING but listed as known failures (take them off once fixed): {', '.join(stale)}" if stale else ""))
     print(f"known_failures.txt lists {len(known)} checks; {len(excused)} of them failed here")
+    for x in excused:  # (an annotation on the run's page; it does not fail the job)
+        if known[x].startswith("REAL BUG") and os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title=REAL BUG, non-blocking by owner exception::{x}: {known[x]}")
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(f"### Regress {os.environ.get('REGRESS_SHARD', '')}: {len(todo) - len(fails) - len(excused)}/{len(todo)} passed\n\n"
                     + "".join(f"- FAIL {x}\n" for x in fails) + "".join(f"- FLAKY (passed on retry) {x}\n" for x in flaky)
-                    + "".join(f"- KNOWN (non-blocking) {x}: {known[x]}\n" for x in excused)
+                    + "".join(f"- {'RED, REAL BUG' if known[x].startswith('REAL BUG') else 'KNOWN'} (non-blocking) {x}: {known[x]}\n" for x in excused)
                     + "".join(f"- PASSING but listed as known {x}\n" for x in stale)
                     + f"\nknown_failures.txt lists {len(known)} checks\n")
     sys.exit(1 if fails or not todo else 0)

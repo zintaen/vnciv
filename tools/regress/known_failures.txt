@@ -15,3 +15,4 @@ game: a look change keeps the rigged character, also on a vehicle, and getting o
 game: a trip stays busy until the next scene settles; a destination that fails to load shows the player again | reads the trip's step before the slower runner has started it (undefined 'step')
 game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button | the trip note is read before the slower runner writes it (note empty)
 notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook) | a save lands after the check's fixed wait on the slower runner (passed on retry in run 3)
+motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed | REAL BUG until 2026-12-04 (owner exception, time-boxed): fails locally on a GPU too (am 0, tbad > 4 %); loop3d HIGH in BACKLOG, the fix removes this line and lowers MAX

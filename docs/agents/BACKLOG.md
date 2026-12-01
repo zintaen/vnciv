@@ -106,7 +106,7 @@ Handoff 2026-12-01 (previous session):
   - start.js's cover model assumes the default camera (dist 16, pitch 0.34, 1440×900).
   - If the catalog fetch takes over 1.5 s, the trees can still swap.
   - The game built cap has about 2 kB of headroom.
-- **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too: am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3, so it blocks PRs until fixed. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
+- **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too: am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3. Owner exception: listed in tools/regress/known_failures.txt as REAL BUG until 2026-12-04 (shown red in the job summary, non-blocking); after that date tests/test_regress_known.py fails every PR, so the fix must remove the line and lower MAX. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

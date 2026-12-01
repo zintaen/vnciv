@@ -52,9 +52,9 @@ Handoff 2026-12-01 (previous session):
   - Two people styles are mixed at odd sizes: the big-headed low-poly figures next to the rigged MakeHuman people.
     One archetype should have one model source and one height range (catalog true_m).
   - Group members interpenetrate.
-  - Owner ruling: the player, people and vehicles may go anywhere (grass, parks, sidewalks) as long as they never
-    pass through another entity or a solid. Don't add strict "road only" limits on movement. The offCarriageway rule
-    only covers where simulated traffic is spawned and routed.
+  - Owner ruling: only the character or vehicle the player controls may go anywhere (grass, parks), and it may not
+    pass through entities or solids. NPC vehicles stay on carriageways (offCarriageway); NPC people on walkable
+    ground.
   - The street-name sign shows only the current road. At a T-junction or crossroads it must also show the crossing
     roads' names.
 Handoff 2026-12-01 (previous session):

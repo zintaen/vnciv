@@ -119,7 +119,7 @@ export function createStream(world, o) {
   // the sea (and any missing tile) at 0 m under everything, following the eye
   const seaR = phone ? 9000 : 30000;
   const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
-  sea.position.y = -base - 0.6; sea.renderOrder = -2; root.add(sea);
+  sea.position.y = -base - 0.6; sea.renderOrder = -2; sea.userData.part = "sea"; root.add(sea); // (part: ext/atlas25d leaves it out: the 2D map shows where no tile is)
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
   const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0, life: 0, vessels: 0 };

@@ -10,10 +10,11 @@
 // at z 94, under the map's labels (belowLabels) and the 2.5D figures (z 95), which stand on its ground (layer.setGround).
 // The map's switches decide what shows (PARTS). Nothing of it exists below the band, on a device without WebGL 2 or
 // one the 2.5D layer found too slow (its baked sprites then, and the 2D map's own zoom limit): the 2D map as it was.
-import { Scene, Group, Camera, DirectionalLight, HemisphereLight, Color } from "../../vendor/three/three.module.js";
+import { Scene, Group, Camera, DirectionalLight, HemisphereLight, Color, Mesh, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { obliqueMatrix, sunDir, azimuthAt, OBLIQUE } from "../twofive/proj.js";
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
-import { archetypesOf, visualOf } from "../../core/entities.js";
+import { archetypesOf, visualOf, loadCatalog, loadDomain } from "../../core/entities.js";
+import { decodePath } from "../sacred/plan.js";
 
 export const OLD_MAX = 40, MAX_25 = 160; // css px per map unit (200 m): the 2D map's closest zoom, the 2.5D band's
 export const BAND = [OLD_MAX, 100]; // the tilt eases in over this zoom range (log scale), full past it
@@ -22,18 +23,26 @@ const H_SPAN = 4000; // m: the depth range above and below the base (Fansipan 3,
 const EYE = 3000; // m: the eye's distance up the view's ray (shading only: an orthographic view)
 const REFRAME = 60;
 const LINE_LIFT = 3; // m: the country layer's roads, rail and rivers over its ground (an orthographic depth has no near-camera bias) // map units: a new frame of reference past this (small float32 numbers on the GPU)
-const QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
+const COVER_MIN = 0.95, QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
 const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
   phone: { far: 12, split5: 7, split7: 4, treeRange: 4, houseRange: 4, fine: 0 }, // (a phone's view at the band's start is ~10 × 21 map units, at 160 ~2.4 × 5.3; heap ≤ 240 across the switches)
 };
+// the land-use classes (game/country.json) in the 2D map's own terrain tones, so the world cross-fades into the map at
+// zoom 40 without a colour step (the role-play keeps its own; the sea, rivers, ponds and salt fields as they are)
+const GROUND_2D = { 2: "#8fa86c", 3: "#a4a676", 4: "#56744f", 5: "#6f8a5c", 6: "#82996a", 7: "#878f74", 8: "#8f8c8c", 11: "#6a8a6a", 12: "#4b6e56", 13: "#b5a988", 14: "#8f9480", 15: "#8c9378" };
+// the atlas's own waterways (data/sacred_rivers*.json, OSM: the 2D map's rivers, canals and streams) as water ribbons
+// draped on the ground, smoothed, at a width by class (OSM has no width for most: an illustrative one, about a typical
+// channel's), replacing the country layer's coarse river strokes; where a street tile is in, its OSM water areas and
+// waterways at their mapped width draw too (game/detail/draw.js)
+const WATERWAY_M = { river: 40, canal: 12, stream: 5 }, WATERWAY_ON = { river: "rivers", canal: "waterways", stream: "waterways" };
 // the world's parts and the map switch that shows each (the ground and its tree cover are the base map: always)
-const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: "rivers", line4: "waterways" };
+const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: null, line4: null, sea: null }; // (the sea plane never: where no tile is yet, the 2D map shows, not a blank)
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)
 // the catalog's domains the world itself draws (its houses, structures and plants): their map symbols step aside in
 // the band (the moving and living figures stay)
-const WORLD_DOMAINS = ["building", "structure", "flora"];
+const WORLD_DOMAINS = ["building", "structure", "flora", "vessel"]; // (vessel: its boats would float over drawn land; the world's own water shows)
 
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** Band position 0..1 of a zoom (css px per map unit). */
@@ -57,8 +66,8 @@ export function start(app) {
   if (!Mo || !cam0 || app.atlas25d) return;
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   const forced = new URLSearchParams(location.search).get("twofive") === "1"; // (?twofive=1, as twofive: the world even where it is slow; tests)
-  const stats = { mode: "off", why: "", tiles: 0, queued: 0, detail: 0, ms: 0, q: 0, alpha: 0, base: 0, max: cam0.maxScale };
-  let W = null, noW = 0, building = null, L = null, usedAt = 0, kickUntil = 0, lastT = 0, readyAt = 0, opts = "", maxOld = null;
+  const stats = { cover: 0, mode: "off", why: "", tiles: 0, queued: 0, detail: 0, ms: 0, q: 0, alpha: 0, base: 0, max: cam0.maxScale };
+  let ready = 0, coverAt = 0, W = null, noW = 0, building = null, L = null, usedAt = 0, kickUntil = 0, lastT = 0, readyAt = 0, opts = "", maxOld = null;
   const times = [];
   const kick = () => { kickUntil = performance.now() + 1000; app.requestDraw?.(); };
   if (!app.twofive) import("../twofive/run.js").then((m) => { m.start(app); app.requestDraw?.(); }).catch((e) => { stats.why = "no 2.5D layer"; console.warn("atlas25d", e); });
@@ -67,7 +76,7 @@ export function start(app) {
   let vis = {}, visAt = 0;
   function switches(tn) {
     if (tn - visAt < 500) return vis;
-    visAt = tn; vis = Object.fromEntries(Object.entries(PARTS).map(([p, id]) => [p, on(id)])); vis.streets = on(STREETS);
+    visAt = tn; vis = Object.fromEntries(Object.entries(PARTS).map(([p, id]) => [p, !!id && on(id)])); vis.streets = on(STREETS); vis.rivers = on("rivers"); vis.waterways = on("waterways");
     return vis;
   }
 
@@ -75,20 +84,23 @@ export function start(app) {
     const S = await import("../game/stream.js");
     if (L !== layer || W) return;
     const scene = new Scene(), holder = new Group(), camera = new Camera();
-    const sun = new DirectionalLight(0xffffff, 2.4), hemi = new HemisphereLight(0xdfe8f2, 0x8c8270, 1.1);
+    const sun = new DirectionalLight(0xffffff, 2.4), hemi = new HemisphereLight(0xf2efe6, 0x8c8270, 1.1); // (a neutral sky light: the map's own colours, no blue cast)
     scene.add(holder, sun, sun.target, hemi);
     const frame = { x: cam0.x, y: cam0.y }, v = switches(performance.now());
     opts = `${v.streets}`;
     const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] || undefined });
-    W = { scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
+    stream.setColors(GROUND_2D);
+    for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (never drawn here)
+    W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: "#4a8db0", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);
     app.twofive?.hold("atlas25d", true);
   }
   function drop(keepMax = false) {
-    if (W) { W.stream.dispose(); W.scene.clear(); W = null; }
+    if (W) { W.stream.dispose(); W.ww?.geometry.dispose(); W.wwMat.dispose(); W.scene.clear(); W = null; }
+    wwKey = "";
     L?.setGround?.(null);
     app.twofive?.hold("atlas25d", false);
-    readyAt = 0; times.length = 0; stats.mode = "off"; stats.q = 0; stats.tiles = stats.queued = stats.detail = 0;
+    readyAt = 0; ready = 0; times.length = 0; stats.mode = "off"; stats.q = 0; stats.tiles = stats.queued = stats.detail = 0;
     if (app.lift) { app.lift = null; liftSig = ""; app.invalidate?.(); }
     if (!keepMax) unmax(); // (A1 opening: the map stays at its zoom under the street view, and comes back there)
   }
@@ -98,6 +110,65 @@ export function start(app) {
     if (maxOld == null) return;
     cam0.maxScale = maxOld; maxOld = null; stats.max = cam0.maxScale;
     if (cam0.scale > cam0.maxScale) { cam0.stop?.(); cam0.scale = cam0.maxScale; cam0.clamp?.(); app.requestDraw?.(); }
+  }
+  // the waterways around the view, rebuilt as the view moves on or finer ground comes in
+  let wwData = null, wwLoad = null, wwKey = "", wwAt = 0;
+  const WW_R = 14; // map units around the view's centre
+  function waterways(cam, v, tn) {
+    if (!W) return;
+    if (!wwData) {
+      wwLoad ??= app.loadData("sacred_rivers").then(async (R) => {
+        if (!R) return;
+        const parts = await Promise.all(Object.entries(R.parts || {}).map(([c, f]) => app.loadData(f.replace(/\.json$/, "")).then((d) => [c, d?.lines || []], () => [c, []])));
+        wwData = { ...R.lines, ...Object.fromEntries(parts) };
+      }).catch(() => { wwLoad = null; });
+      return;
+    }
+    const key = `${Math.round(cam.x / 4)},${Math.round(cam.y / 4)},${W.stream.stats.tiles},${v.rivers},${v.waterways}`;
+    if (key === wwKey || tn - wwAt < 1500) return;
+    wwKey = key; wwAt = tn;
+    const S = W.stream, fx = W.frame.x, fy = W.frame.y, list = [];
+    for (const [cls, lines] of Object.entries(wwData)) {
+      if (!WATERWAY_M[cls] || !v[WATERWAY_ON[cls]]) continue;
+      for (const l of lines) {
+        const p = decodePath(l, 1);
+        let near = false;
+        for (let i = 0; i < p.length && !near; i += 2) near = Math.abs(p[i] - cam.x) < WW_R && Math.abs(p[i + 1] - cam.y) < WW_R;
+        if (!near) continue;
+        // smoothed (two corner-cutting passes: the data's 100 m steps read as a channel's bends), then laid every ≤ 40 m
+        let q = Array.from(p);
+        for (let k = 0; k < 2; k++) { const o = [q[0], q[1]]; for (let i = 0; i + 3 < q.length; i += 2) o.push(0.75 * q[i] + 0.25 * q[i + 2], 0.75 * q[i + 1] + 0.25 * q[i + 3], 0.25 * q[i] + 0.75 * q[i + 2], 0.25 * q[i + 1] + 0.75 * q[i + 3]); o.push(q[q.length - 2], q[q.length - 1]); q = o; }
+        const P = [];
+        for (let i = 0; i + 1 < q.length; i += 2) {
+          const n = i + 3 < q.length ? Math.max(1, Math.ceil((Math.hypot(q[i + 2] - q[i], q[i + 3] - q[i + 1]) * M) / 40)) : 1;
+          for (let k = 0; k < n; k++) {
+            const x = q[i] + ((q[i + 2] ?? q[i]) - q[i]) * (k / n), y = q[i + 1] + ((q[i + 3] ?? q[i + 1]) - q[i + 1]) * (k / n);
+            const h = S.heightAt((x - fx) * M, (fy - y) * M);
+            if (h == null) { if (P.length > 5) list.push([Float32Array.from(P), WATERWAY_M[cls], LINE_LIFT]); P.length = 0; continue; }
+            P.push((x - fx) * M, h, (y - fy) * M);
+          }
+        }
+        if (P.length > 5) list.push([Float32Array.from(P), WATERWAY_M[cls], LINE_LIFT]);
+      }
+    }
+    if (W.ww) { W.holder.remove(W.ww); W.ww.geometry.dispose(); W.ww = null; }
+    if (!list.length) return;
+    W.ww = new Mesh(W.stripGeo(list), W.wwMat);
+    W.ww.renderOrder = 1; W.holder.add(W.ww);
+    kick();
+  }
+  /** The share (0..1) of the view's own land (the country's hexes; the sea and abroad show the 2D map) with a built
+   *  tile under it, on a 12 × 8 grid of points (ascending the screen too: what rises into view from below). */
+  function coverage(cam) {
+    const w = app.w, g = w?.grid, own = w?.raw?.owner;
+    if (!W || !g || !own) return 0;
+    let n = 0, k = 0;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) {
+      const x = cam.x + ((i + 0.5) / 12 - 0.5) * (cam.w / cam.scale), y = cam.y + ((j + 0.5) / 8 - 0.5) * (cam.h / cam.scale), c = g.cellAt(x, y);
+      if (!(c >= 0 && own[c] >= 0)) continue;
+      n++; if (W.stream.heightAt((x - W.frame.x) * M, (W.frame.y - y) * M) != null) k++;
+    }
+    return n ? k / n : 1;
   }
   /** The base-relative height (map units, × the tilt) of the drawn ground under map point (x, y): the figures' lift. */
   function groundUnits(x, y) {
@@ -156,8 +227,9 @@ export function start(app) {
       const v = switches(tn);
       if (`${v.streets}` !== opts) { drop(true); return; } // (the street tiles' switch: built again with or without them)
       const st = W.stream, dt = Math.min(0.1, (tn - (lastT || tn)) / 1000); lastT = tn;
-      if (Math.hypot(cam.x - W.frame.x, cam.y - W.frame.y) > REFRAME) { W.frame = { x: cam.x, y: cam.y }; st.setFrame(W.frame, 0, 0); W.A[4] = W.frame.x; W.A[5] = W.frame.y; }
+      if (Math.hypot(cam.x - W.frame.x, cam.y - W.frame.y) > REFRAME) { W.frame = { x: cam.x, y: cam.y }; st.setFrame(W.frame, 0, 0); W.A[4] = W.frame.x; W.A[5] = W.frame.y; wwKey = ""; wwAt = 0; }
       st.update(cam.x, cam.y, "walk");
+      waterways(cam, switches(tn), tn);
       stats.tiles = st.stats.tiles; stats.queued = st.stats.queued; stats.detail = st.detail?.count ?? 0;
       if (!readyAt && stats.tiles && !stats.queued) readyAt = tn;
       if (!readyAt) { kick(); return; }
@@ -166,12 +238,16 @@ export function start(app) {
       const h = st.heightAt((cam.x - W.frame.x) * M, (W.frame.y - cam.y) * M);
       if (h != null) { W.base = W.base == null ? h : W.base + (h - W.base) * Math.min(1, dt * 4); if (Math.abs(h - W.base) > 0.5) kick(); }
       stats.base = W.base ?? 0;
-      const q = tiltOf(cam.scale), a = alphaOf(cam.scale) * Math.min(1, (tn - readyAt) / 600);
-      if (tn - readyAt < 600) kick();
+      // the world shows only where it is in: its alpha follows the share of the view's land with a tile under it (an
+      // unloaded world never shows; the 2D map stays meanwhile), eased so it never pops
+      if (tn - coverAt > 250) { coverAt = tn; stats.cover = coverage(cam); }
+      const want = stats.cover >= COVER_MIN ? 1 : 0;
+      ready += (want - ready) * Math.min(1, dt * 5); if (Math.abs(want - ready) > 0.01) kick(); else ready = want;
+      const q = tiltOf(cam.scale), a = alphaOf(cam.scale) * ready;
       if (a <= 0.01 || W.base == null) { relabel(cam); return; }
       stats.q = q; stats.alpha = a;
       relabel(cam);
-      for (const g of st.root.children) for (const m of g.children) {
+      for (const g of st.root.children) for (const m of g.isMesh ? [g] : g.children) {
         const p = m.userData.part;
         if (!p) continue;
         m.visible = v[p] !== false;
@@ -207,6 +283,8 @@ export function start(app) {
   });
 
   // the models of the catalog's archetypes in WORLD_DOMAINS (the catalog registers its domains as layers load them)
+  // (the domains registered here too: a layer may place a catalog model without having loaded its domain's rows)
+  loadCatalog().then(() => Promise.all(WORLD_DOMAINS.map((d) => loadDomain(d).catch(() => null)))).catch(() => {});
   let still = new Set(), stillAt = 0;
   const stillSet = () => {
     const tn = performance.now();

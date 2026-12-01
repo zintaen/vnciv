@@ -14,7 +14,7 @@ import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.j
 import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
-import { setModelDraw, CARRIER } from "./hook.js";
+import { setModelDraw, setAside, CARRIER } from "./hook.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX } from "../../core/scale.js";
 
 const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
@@ -133,14 +133,17 @@ export function start(app) {
   // The one size law for every figure any layer hands the seam (core/scale.js, the catalog's scale.symbol_px_by_zoom):
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
-  const lawPx = () => BOOST.m * symbolPxPerM((app.w?.grid?.R ?? 25) * app.cam.scale);
+  // (BOOST fades with the law's exaggeration: at the 2.5D atlas's closest zoom a figure is its true size, beside the
+  // world's true-size houses)
+  const E0 = Math.log(symbolPxPerM(1000) / trueScale(1000));
+  const lawAt = (r) => { const p = symbolPxPerM(r); return p * BOOST.m ** Math.min(1, Math.log(p / trueScale(r)) / E0); };
+  const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law, fitted to its carrier when it has one (core/scale.js carrierFit: its
   // width, the model's size[0], at most 0.8 of the lane or river drawn under it)
   const figPx = (size) => Math.min(carrierFit(lawPx(), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;
-    if (app.atlas25d?.aside(m)) return true; // (the 2.5D atlas's world draws the real houses and trees: the map symbols step aside)
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn) {
@@ -177,6 +180,7 @@ export function start(app) {
     return true;
   }
   setModelDraw(viaModel);
+  setAside((sheet, id, v) => { const a = app.atlas25d; if (!a?.stats.alpha) return false; const m = modelFor(sheet, id, v); return !!m && a.aside(m); }); // (the 2.5D atlas's world draws the real houses, plants and boats: their map symbols step aside)
 
   // landmarks.json (the role-play's registry of famous places): read once a square is drawn close up
   let lmRows = null, lmLoad = null;
@@ -255,7 +259,7 @@ export function start(app) {
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
-      const len = SIM_LEN[a.kind] ?? 4.5, m = carrierFit(BOOST.m * symbolPxPerM(rpx), SIM_WID[a.kind] ?? 1.8, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      const len = SIM_LEN[a.kind] ?? 4.5, m = carrierFit(lawAt(rpx), SIM_WID[a.kind] ?? 1.8, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
       if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), SIM_WID[a.kind] ?? 1.8, len]);

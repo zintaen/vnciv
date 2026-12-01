@@ -30,4 +30,16 @@ CHECKS = [
          expect="S.on.s === 160 && Math.abs(S.on.q - 0.8) < 1e-9 && S.on.mode === 'world' && S.on.tiles > 4 && S.on.streets > 2 && S.on.lift && S.on.ground < 1e-3"
                 " && (S.on.parts.line1 || 0) > 0 && S.off[0] > 0 && S.off[1] === 0 && S.out[0] === 40 && !S.out[1] && S.out[2] === 0"
                 " || (console.log(JSON.stringify(S)), false)"),
+    # the world shows only on loaded ground: through the band's first frames and a fast zoom-in to a place it has not
+    # loaded, the drawn world's share of the view without a tile under it stays ≤ 5 % (the 2D map shows meanwhile), and
+    # the blank sea plane never draws
+    dict(name="atlas25d: an unloaded world never shows (band entry and a fast zoom-in to new ground: ≤ 5 % of the view without a tile)",
+         url="?twofive=1#at=4131.5,1511,1000",
+         steps=[("js", GO), ("until", SETTLED, 240000), ("js", ZOOM % 40), ("wait", 1500),
+                ("js", "import('./js/core/util.js').then(async (u) => { const A = __app, a = A.atlas25d, [x, y] = u.lonLatToMap(105.80, 21.06); let worst = 0, n = 0, sea = 0;"
+                       " A.cam.x = x; A.cam.y = y; for (let k = 0; k <= 30; k++) { A.cam.stop?.(); A.cam.scale = Math.min(A.cam.maxScale, 40 * 4 ** (k / 30)); A.requestDraw();"
+                       " await new Promise((r) => setTimeout(r, 150)); if (a.stats.alpha > 0.05) { n++; worst = Math.max(worst, 1 - a.stats.cover); }"
+                       " for (const g of a.world?.stream.root.children || []) if (g.userData.part === 'sea' && g.visible) sea++; } window.__AZ = { worst, n, sea }; })"),
+                ("until", "!!window.__AZ", 120000), ("save", "z", "window.__AZ")],
+         expect="S.z.worst <= 0.05 && S.z.sea === 0 || (console.log(JSON.stringify(S.z)), false)"),
 ]

@@ -145,7 +145,7 @@ export function start(app) {
       stats.q = 0; stats.alpha = 0;
       if (stats.why === "slow" || !tf || tf.street || tf.stats.a1 === "loading") { if (W) drop(true); return; }
       if (layer !== L) { drop(true); L = layer; } // (A1 closed, or a lost context: built again on the new one)
-      if (W || maxOld == null) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world for a while: the 2D map's limit)
+      if (W || maxOld == null || !(stats.why || tf.stats.why)) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world to come back, a weak or failed renderer: the 2D map's limit)
       if (!L || cam.scale < 30) return; // (out of the band: the world goes after a few seconds, the poll above)
       usedAt = tn;
       if (!W) { building ??= build(L).catch((e) => { stats.why = "failed"; console.warn("atlas25d: world", e); }).finally(() => { building = null; }); return; }

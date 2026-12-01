@@ -100,8 +100,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const veh = F.filter((f) => f.a?.domain === "vehicle");
   const open = veh.filter((f) => !veiled(f.x, f.y)), inSq = veh.filter((f) => veiled(f.x, f.y));
   const offRoad = [...Rl.offRoad(open, [...hex, ...streets], tol), ...Rl.offRoad(inSq, streets, tol)];
-  // land-based: every catalog kind but vessels, water and air animals and the ones whose lanes are water or air
-  const landBased = F.filter((f) => f.a && f.a.domain !== "vessel" && !(f.a.domain === "animal" && f.a.class !== "land" && !/buffalo|cow|pig|goat|horse|dog|chicken/.test(f.a.id))
+  // land-based (by catalog class and lanes, no kind list): every catalog kind but vessels, water and air animals and the ones whose lanes are water or air
+  const landBased = F.filter((f) => f.a && f.a.domain !== "vessel" && !(f.a.domain === "animal" && f.a.class !== "land")
     && !(f.a.motion?.lanes || []).every((l) => l === "river" || l === "sea" || l === "air") && f.sheet !== "w");
   const infra = await A.loadData("infrastructure"), road = IMP.roadGround(w, infra?.bridges); // (a vehicle on a real bridge is not at sea)
   const nearF = (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? 3 / cam.scale : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; };

@@ -18,6 +18,13 @@ Builds new features and the diversity and quality waves, while the two loop sess
 - Big features can run in parallel as helper agents in their own worktrees. The feature session lands them one at a
   time (COMMON.md "Landing on main").
 
+## Priorities inside the feature session
+- P0: a live regression the owner reports. Revert or hotfix first, before anything else lands.
+- P1: the 2.5D atlas. P2: owner-visible 2D/3D fixes that aren't loop work (e.g. the city view on real communes).
+- P3: foundations (types, CI tests, parity gate, accuracy gate, KTX2). P4: big refactors that touch shared files
+  (GameState wiring into mode.js). These wait until P1 and the loops' mode.js work have landed.
+- Heavy-run order across the session's helpers: landing > P1 > P2 > P3 > P4. At most 5 helpers at a time.
+
 ## Current plan (owner decisions)
 1. **2.5D atlas** (`wt/atlas25d`).
    - The map stays flat up to zoom 40, then tilts into a plan-oblique view of the shared 3D world, up to zoom 160,

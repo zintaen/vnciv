@@ -381,7 +381,8 @@ class Session {
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
       }
       if (typing) return;
-      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run", h: "honk" }[e.key.toLowerCase()];
+      if (e.type === "keydown" && e.key.toLowerCase() === "v") { this.yaw = this.ph; this.orbitT = -Infinity; this.kick(); return; } // (V: the view behind the player again)
+      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run", h: "honk", z: "ol", x: "or" }[e.key.toLowerCase()];
       if (!code) return;
       if (code !== "run" && e.target.closest?.("button") && e.target !== this.canvas) return;
       if (e.type === "keydown") this.keys.add(code); else this.keys.delete(code);
@@ -413,7 +414,8 @@ class Session {
         pinch = 1;
       } else {
         this.yaw += (e.clientX - p[0]) * 0.006;
-        this.pitch = Math.max(0.08, Math.min(1.35, this.pitch + (e.clientY - p[1]) * 0.004));
+        this.pitch = Math.max(0.02, Math.min(1.45, this.pitch + (e.clientY - p[1]) * 0.004));
+        this.orbitT = performance.now() / 1000; // (the view stays where it was turned: no swing back while dragging or soon after)
         ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       }
       this.kick();
@@ -467,18 +469,21 @@ class Session {
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
     const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
+    const orb = (k.has("or") ? 1 : 0) - (k.has("ol") ? 1 : 0); // (Z / X: orbit the view round the player, as a drag does)
+    if (orb) { this.yaw += orb * dt * 1.8; this.orbitT = ts; }
+    const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
       if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
       this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
-      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s)
+      if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
       g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
       if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
-      if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
+      if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
         this.ph = s[2]; this.fresh = false;
@@ -740,7 +745,7 @@ class Session {
       // (occupier_built, Hoàng Sa: plain shapes only, no facades, signs, poles or lamps)
       { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
       { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
-        : t("Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas."), src: null },
+        : t("Walk with WASD or the arrow keys (Shift runs), drag or Z / X to look around, V to look ahead again, E to interact, Esc to go back to the atlas."), src: null },
     ]);
   }
   /** Hoàng Sa (scene occupied_since + occupier_built, game_city.py OCCUPIED): its structures, built by a foreign force during the occupation, are drawn plain; this note sits on the note line and in the prompt near each of them. */

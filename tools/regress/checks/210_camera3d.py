@@ -15,10 +15,21 @@ _CROWN = ("(async () => { const T = await import('./js/vendor/three/three.module
           " const lm = (G.C.landmarks || []).some((l) => { const v = new T.Vector3(l.x, w.ground ? w.ground(l.x, l.y) + 8 : 8, -l.y).project(w.camera); return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && /Rùa|Ngọc Sơn|Thê Húc|Hòa Phong/.test(l.name); });"
           " return [G.world.start.sc, Math.round(m * 10) / 10, Math.round(hit / n * 1000) / 10, lm, Math.round(w.space.clear(G.world.start.x, G.world.start.y) * 10) / 10]; })()")
 CHECKS = [
-    dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot, near crowns ≤ 10 % of the view{' with the lake in frame' if city == 'hn' else ''}",
+    *[dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot, near crowns ≤ 10 % of the view{' with the lake in frame' if city == 'hn' else ''}",
          url=f"#game={city}", init=f"localStorage.setItem('vnciv-game', JSON.stringify({{v: 1, char: {{name: 'Lan', home: 'HN', look: '021050'}}, stamps: {{}}, city: '{city}'}}))",
          ready="!!window.__app", steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500),  # (a scene build on a loaded machine)
                 ("save", "r", _CROWN), ("js", "__game.exit()"), ("wait", 800)],
          expect=f"S.r[0] > 0 && S.r[2] <= 10 && S.r[4] > 0 {'&& S.r[3] ' if city == 'hn' else ''}|| (console.log(JSON.stringify(S.r)), false)")
-    for city in ("hn", "dn", "hcm", "hue")
+    for city in ("hn", "dn", "hcm", "hue")],
+    # the view stays where the player turned it: Z / X orbit, and walking (forward and a side) no longer swings it back
+    # behind for 4 s after the last look-around (thresholds for a loaded machine's few frames a second) (the owner: "the camera can't rotate 360°"); V brings it behind again
+    dict(name="camera3d: orbit with Z, then walk forward-left: the view keeps its turn; V puts it behind the player",
+         url="#game=hn", ready="!!window.__app",
+         init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500),
+                ("js", "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); window.__y0 = __game.yaw; __k('keydown', 'z')"), ("wait", 1500),
+                ("js", "__k('keyup', 'z'); window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a')"), ("wait", 1500),
+                ("js", "__k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1]); __k('keydown', 'v'); __k('keyup', 'v')"), ("wait", 300),
+                ("save", "r", "[__y0, __y1, __y2, __moved, __game.yaw, __game.ph]"), ("js", "__game.exit()"), ("wait", 800)],
+         expect="Math.abs(S.r[1] - S.r[0]) > 0.15 && Math.abs(S.r[2] - S.r[1]) < 0.05 && S.r[3] > 0.5 && Math.abs(S.r[4] - S.r[5]) < 0.01 || (console.log(JSON.stringify(S.r)), false)"),
 ]

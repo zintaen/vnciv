@@ -225,9 +225,14 @@ if (vLeaf > 0.5) {
   if (gmN(vWp.xy * 3.7 + vWp.z * 2.3) * 0.5 + lc * 0.5 < rim * rim * rim * 0.9 - 0.1) discard;
 }
 #endif
-if (vLeaf > 0.5) { // a crown near the eye dissolves (dithered from 9 m, gone within 3 m): the camera never sits in, or under, a solid crown
+if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 m, whole from 5 m) and on the sightline to
+  // the player (the building hole's uniforms), so the camera never sits in a crown nor looks through one at the player;
+  // every other crown keeps its leaves (a 9 m fade round the eye stripped whole near trees to their branches)
+  vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
+  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(2.2 + 0.08 * tp, 1.2 + 0.05 * tp, length(vWp - uEye - d * tp)) : 0.0;
+  float gone = max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line);
   vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
-  if (smoothstep(3.0, 9.0, distance(vWp, uEye)) < (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
+  if (gone > (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
 }`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane)

@@ -49,7 +49,7 @@ assert.ok(full(A)); assert.ok(A.agents.filter((a) => a.alpha < 1).length < A.max
 // overlapping (> 0.15 m; other layers meet only by a shared node), nobody the wrong way, nobody over a stop line on
 // red while it could have stopped comfortably (not committed on yellow, not clearing a reserved cluster), nobody
 // removed from the traffic (only off the map)
-for (const id of ["hcm", "hn", "dn"]) {
+for (const id of ["hcm", "hn", "dn", "can-tho"]) { // (can-tho: a move onto the next way is guarded on that way's layer, a car turning off Hùng Vương onto the Nhị Kiều bridge ended inside a motorbike on it, loop 2D)
   const R = JSON.parse(readFileSync(new URL(`../../data/core/roads/${id}.json`, import.meta.url)));
   const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { scene: id }), prev = new Map();
   let overlap = 0, wrong = 0, red = 0, n = 0, removed = 0, last = new Map();

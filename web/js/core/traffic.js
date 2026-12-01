@@ -104,7 +104,7 @@ const startNode = (e, dir) => (dir > 0 ? e.a : e.b);
 export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null, tourist = false, maxDt = 0.1 } = {}) {
   const r = rng(seed), cum = mixFor(year, { tourist }), agents = [];
   let nextId = 1, cand = null, candAt = null;
-  const tmp = [0, 0, 0], probe = { x: 0, y: 0, h: 0, len: 0, w: 0 }, was = { x: 0, y: 0, h: 0, len: 0, w: 0 };
+  const tmp = [0, 0, 0], probe = { x: 0, y: 0, h: 0, len: 0, w: 0, e: null }, was = { x: 0, y: 0, h: 0, len: 0, w: 0 };
   const cells = new Map(), usedC = [], CELL = 10, REACH = Math.max(...VEH.map((k) => (k.lenM + k.wM) / 2)); // (REACH: the largest body's half-extent bound, a container truck's)
   const cellOf = (a) => { const k = Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL); let l = cells.get(k); if (!l) cells.set(k, (l = [])); if (!l.length) usedC.push(l); l.push(a); a.ck = k; };
   const recell = (a) => { if (Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL) === a.ck) return; const l = cells.get(a.ck), i = l.indexOf(a); l[i] = l[l.length - 1]; l.pop(); cellOf(a); };
@@ -114,13 +114,14 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
    *  kept as they move)? → the one in the way, or null. Bodies on other layers (a bridge) count only next to a shared node. */
   function blocked(a) {
     was.x = a.x; was.y = a.y; was.h = a.h; was.len = probe.len = a.len; was.w = probe.w = a.w;
+    const pe = probe.e || a.e; // (a move onto the next way meets on that way's layer: a car turning onto a bridge from the road)
     const rr = (a.len + a.w) / 2 + REACH;
     for (let i = Math.floor((probe.x - rr) / CELL), i1 = Math.floor((probe.x + rr) / CELL); i <= i1; i++) for (let j = Math.floor((probe.y - rr) / CELL), j1 = Math.floor((probe.y + rr) / CELL); j <= j1; j++) {
       const l = cells.get(i * 65536 + j);
       // (bodies on other layers meet near a node they share: where either of the two stands there; and one already touching
       // is let on only if they met where it stood: loop 2D, dn, a motorbike coming off Lê Duẩn's flyover ramp drove into
       // one standing on it, the overlap begun where only the mover was farther than 15 m from the shared node)
-      if (l) for (const q of l) if (q !== a && (meets(q.e, a.e, probe.x, probe.y) || meets(q.e, a.e, q.x, q.y)) && boxesOverlap(probe, q, GAP) && !(boxesOverlap(was, q, GAP) && (meets(q.e, a.e, was.x, was.y) || meets(q.e, a.e, q.x, q.y)))) return q;
+      if (l) for (const q of l) if (q !== a && (meets(q.e, pe, probe.x, probe.y) || meets(q.e, pe, q.x, q.y)) && boxesOverlap(probe, q, GAP) && !(boxesOverlap(was, q, GAP) && (meets(q.e, a.e, was.x, was.y) || meets(q.e, a.e, q.x, q.y)))) return q;
     }
     // without a reservation: never into a path reserved through a junction (but its own approach or exit lane's)
     if (!a.rs.length && resList.length) {
@@ -519,8 +520,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         if (!nx) posAt(a, e, a.dir, s1, a.off, tmp);
         else if (nx.e) posAt(a, nx.e, nx.dir, s1 - e.len, laneOff(nx.e, nx.dir, outLane(a, nx)), tmp);
         else posAt(a, e, a.dir, e.len, a.off, tmp);
-        probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
-        if (blocked(a)) a.v = 0; else { okX = tmp[0]; okY = tmp[1]; okH = tmp[2]; }
+        probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.e = nx?.e || e; // (the way the move ends on: its layer)
+        const hit = blocked(a);
+        probe.e = null;
+        if (hit) a.v = 0; else { okX = tmp[0]; okY = tmp[1]; okH = tmp[2]; }
       }
       const sOld = a.s, was0 = [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go];
       let shifted;

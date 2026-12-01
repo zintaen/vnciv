@@ -92,8 +92,10 @@ function layerOpts(ctx, vp, w, opts, extra) {
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
     toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
-    label: opts.labelBoxes ? (x0, y0, x1, y1) => {
+    label: opts.labelBoxes ? (x0, y0, x1, y1, poly = null) => {
       const b = [x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0];
+      // (poly: [x, y, …] css px, the outline of a name set along a line; main.js labelClipPath clips that, not its box)
+      if (poly) b.poly = poly.map((v, i) => v / s + (i % 2 ? vp.y0 : vp.x0));
       opts.labelBoxes.push(b);
       dc.claim(b[0], b[1], b[2], b[3], PRIORITY.label, "label");
     } : null,

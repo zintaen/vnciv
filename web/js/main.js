@@ -384,7 +384,12 @@ async function main() {
   const LABEL_CLIP_RPX = 5;
   function labelClipPath(boxes) {
     const out = [];
+    // (overlapping boxes merge into their bounding box, or the evenodd clip would open a hole where they overlap; a
+    // name set along a slanted line is clipped by its own outline (b.poly): its bounding box was a big rectangle where
+    // the trees and the layers under the labels went missing, a light patch round "Sông Đồng Nai" (loop 2D M4))
+    const polys = [];
     for (let b of boxes) {
+      if (b.poly) { polys.push(b.poly); continue; }
       for (let i = out.length - 1; i >= 0; i--) {
         const p = out[i];
         if (b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) {
@@ -395,10 +400,11 @@ async function main() {
       }
       out.push(b);
     }
-    if (!out.length) return null;
+    if (!out.length && !polys.length) return null;
     const path = new Path2D();
     path.rect(-1e6, -1e6, 2e6, 2e6);
     for (const b of out) path.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    for (const q of polys) { path.moveTo(q[0], q[1]); for (let k = 2; k < q.length; k += 2) path.lineTo(q[k], q[k + 1]); path.closePath(); }
     return path;
   }
   function renderStatic(lead = null) {

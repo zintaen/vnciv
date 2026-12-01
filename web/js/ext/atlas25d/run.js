@@ -126,6 +126,7 @@ export function start(app) {
 
   // a device too slow, the role-play or A1 opening, an idle half-minute: the world goes (the layer's renderer stays
   // twofive's; A1 builds into it, then twofive releases it)
+  Mo.releasable?.({ id: "atlas25d", release: () => drop(true) }); // (covered: at once, before the role-play or A1 builds)
   const poll = setInterval(() => {
     const tf = app.twofive;
     if (!W) return;

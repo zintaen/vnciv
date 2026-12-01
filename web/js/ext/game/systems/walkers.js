@@ -59,6 +59,16 @@ register("scene", { id: "walkers", order: 950, build(w) {
   const wpaint = crowd.map((_, i) => [hex3(LOOK.colour[i % LOOK.colour.length]), hex3(trou[(i * 3) % trou.length])]);
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
   /** Where walker i is now (for "talk to a local"). */
+  /** A sidewalk walker (where it was last drawn) within r + its body of (x, y) that a step from (fx, fy) comes closer to
+   *  (world.js solid: the player never walks through one; one that walks into the player does not trap it). */
+  w.walkerAt = (x, y, r, fx = x, fy = y) => {
+    const R = r + 0.3;
+    for (let i = 0; i < crowd.length; i++) {
+      const dx = WP[2 * i] - x, dy = WP[2 * i + 1] - y;
+      if (Math.abs(dx) < R && Math.abs(dy) < R && Math.hypot(dx, dy) < R && Math.hypot(dx, dy) < Math.hypot(WP[2 * i] - fx, WP[2 * i + 1] - fy) - 1e-6) return true;
+    }
+    return false;
+  };
   w.walkers = (t) => { walkPos(t); return crowd.map((o, i) => ({ kind: "local", i, x: WP[2 * i], y: WP[2 * i + 1], h: WH[i], v: WV[i] })); };
   Object.assign(w, { crossers, setObstacles: (list) => { obstacles = list || []; }, setSignals: (f) => { pedSig = f; }, cutCrowd: (r) => { cutR = r; } });
   return {

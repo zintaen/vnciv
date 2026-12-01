@@ -18,6 +18,8 @@ import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
 import { dress, relevel, dropPainted } from "../assets.js";
+import { occupancy } from "../world/place.js";
+import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
@@ -377,6 +379,16 @@ export function createDetail(o) {
     for (const e of at(X, Y, r)) { e.grid ??= polyGrid(e.plan.all, 2); if (e.grid.touch(X - e.ox, Y - e.oy, r)) return true; }
     return false;
   }
+  /** A street tile's thing (a trunk, a post, a stall: its plan's things, world/place.js occupancy discs) within r of scene
+   *  point (x, y): the player's way off the square (world.js solid). */
+  function solid(x, y, r = 0.4) {
+    const [X, Y] = F().toM(x, y);
+    for (const e of at(X, Y, r)) {
+      if (!e.occ) { e.occ = occupancy(); e.occ.set("things", e.plan.things.pts.map(([shape, tx, ty]) => [tx, ty, thingRadius(shape)]).filter((d) => d[2])); }
+      if (e.occ.hit(X - e.ox, Y - e.oy, r)) return true;
+    }
+    return false;
+  }
   /** The camera arm against the street tiles' building volumes (logic.js blocker ray; z above the ground, scene metres):
    *  the share of the segment (ax, ay, az) → (bx, by, bz) before it enters a building, 1 when clear. */
   function ray(ax, ay, az, bx, by, bz) {
@@ -438,7 +450,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, ray, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, ray, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

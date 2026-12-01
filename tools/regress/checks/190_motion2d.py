@@ -14,7 +14,10 @@ CHECKS = [
           ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],
     dict(name="motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 60000), ("wait", 1500),
+         # (at 10:00: the catalog's animals by the hour; at night only a still heron stands by the lake, the moving ones
+         # sleep, and the check failed whenever the run fell at night: am 0)
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 60000),
+                ("js", "__game.setHour(10)"), ("until", "__game.world.life().animals.filter((o) => o.pose && o.pose[3] > 0.1).length >= 3", 60000), ("wait", 1500),
                 ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe steps the scene at 30 fps itself)
                 ("js", "fetch('assets/game/chars/chars.json').then((r) => r.json()).then((m) => { window.__cm = m; const T = [], A = [], G = __game, eye = G.world.camera.position, c0 = (Date.now() / 1000) % 86400;"
                        " for (let k = 0; k <= 120; k++) { const t = k / 30; G.world.tick(c0 + t); G.live.frame(1 / 30, c0 + t, eye);"

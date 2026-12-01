@@ -15,8 +15,10 @@ import json
 import os
 import shutil
 import statistics
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 from playwright.sync_api import sync_playwright
@@ -55,6 +57,18 @@ def run_once():
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         cdp = ctx.new_cdp_session(pg)
+        # the renderer process's resident memory, sampled from outside every 100 ms (never blocked by a long task: what
+        # the OS sees, JS heap, ArrayBuffers alive or dead-but-unfreed, DOM, decoded images)
+        rss, bcdp = {"peak": 0, "on": True, "pids": []}, b.new_browser_cdp_session()
+        renderers = lambda: rss.__setitem__("pids", [int(x["id"]) for x in bcdp.send("SystemInfo.getProcessInfo")["processInfo"] if x["type"] == "renderer"])  # noqa: E731 (refreshed at each step: a navigation may swap the process)
+        renderers()
+        def watch():
+            while rss["on"]:
+                for pid in list(rss["pids"]):
+                    o = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+                    if o: rss["peak"] = max(rss["peak"], int(o) / 1024)
+                time.sleep(0.1)
+        threading.Thread(target=watch, daemon=True).start()
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
         pg.add_init_script(SAVE)
         pg.add_init_script(GPU)
@@ -63,6 +77,7 @@ def run_once():
         rows = []
 
         def heap(step):
+            renderers()
             pm = pg.evaluate("(() => { const r = __pk; window.__pk = [0, 0]; return r; })()")
             cdp.send("HeapProfiler.collectGarbage")
             h = cdp.send("Runtime.getHeapUsage")
@@ -74,6 +89,7 @@ def run_once():
         t0 = time.time()
         if MAP:  # the path most players take: the 2D map at village zoom near Hà Nội, then the role-play from it
             pg.goto(BASE + "#at=" + MAP)
+            renderers()
             pg.wait_for_function("!!(window.__app && __app.game && !document.getElementById('loading'))", timeout=180000)
             pg.wait_for_timeout(opt("--map-wait", 8) * 1000)
             heap(f"map at {MAP}")
@@ -81,6 +97,7 @@ def run_once():
             pg.evaluate("__app.game.open()")
         else:
             pg.goto(BASE + "#game=hn")
+            renderers()
         pg.wait_for_function(READY, timeout=180000)
         print(f"first entry {time.time() - t0:.1f} s (firstMs {pg.evaluate('__game.firstMs')})")
         pg.wait_for_timeout(8000)  # the late packs, textures and the country stream
@@ -124,13 +141,15 @@ def run_once():
             print("snapshot", SNAP)
         peak, held = max(r[3] for r in rows), max(r[1] for r in rows)
         b.stop_tracing()
+        rss["on"] = False
         true_peak, true_global = true_used(trace)
         shutil.rmtree(os.path.dirname(trace), ignore_errors=True)
         gpu = max((r[2].get("gpuMB") or 0) for r in rows)
         print(f"TRUE PEAK heap (used before a GC, any task) {true_peak:.1f} MB · JS + ArrayBuffers (V8 global consumed at a GC) {true_global:.1f} MB · GPU buffers + textures (max at a step) {gpu} MB")
+        print(f"RENDERER RSS peak (sampled from outside, 100 ms) {rss['peak']:.1f} MB")
         print(f"PEAK heap (total, sampled, for reference) {peak:.1f} MB · after GC {held:.1f} MB  errors: {errs[:3]}")
         b.close()
-        return {"global": true_global, "gpu": gpu, "used": true_peak, "sampled": peak, "errs": errs}
+        return {"global": true_global, "gpu": gpu, "used": true_peak, "sampled": peak, "rss": rss["peak"], "errs": errs}
 
 
 def main():
@@ -140,11 +159,11 @@ def main():
     for i in range(RUNS):
         r = run_once()
         out.append(r)
-        print(f"run {i + 1}/{RUNS}: JS+buffers {r['global']:.1f} · GPU {r['gpu']} · true JS {r['used']:.1f} · sampled {r['sampled']:.1f} MB", flush=True)
+        print(f"run {i + 1}/{RUNS}: JS+buffers {r['global']:.1f} · GPU {r['gpu']} · true JS {r['used']:.1f} · renderer RSS {r['rss']:.1f} · sampled {r['sampled']:.1f} MB", flush=True)
     med = lambda k: statistics.median(r[k] for r in out)  # noqa: E731
     ok = med("global") <= BUDGET and med("gpu") <= GPU_BUDGET and not any(r["errs"] for r in out)
     print(f"MEDIAN of {RUNS}: JS + ArrayBuffers {med('global'):.1f} MB (budget {BUDGET:g}) · GPU {med('gpu'):.0f} MB (budget {GPU_BUDGET:g}) · "
-          f"true JS {med('used'):.1f} · sampled total {med('sampled'):.1f} MB (reference) → {'ok' if ok else 'OVER'}")
+          f"true JS {med('used'):.1f} · renderer RSS {med('rss'):.1f} · sampled total {med('sampled'):.1f} MB (reference) → {'ok' if ok else 'OVER'}")
     return 0 if ok else 1
 
 

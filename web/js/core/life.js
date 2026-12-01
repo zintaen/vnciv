@@ -111,7 +111,7 @@ export function formOf(f, n, phi) {
   const out = [], c = Math.cos(phi), s = Math.sin(phi);
   const put = (u, v, face, seat = false) => out.push({ x: u * c - v * s, y: u * s + v * c, face, seat });
   if (f === "ring") {
-    const r = Math.max(0.75, (n * 0.95) / (2 * Math.PI));
+    const r = Math.max(0.95, (n * 1.15) / (2 * Math.PI)); // (room to mill: memberAt)
     for (let j = 0; j < n; j++) { const a = phi + (j / n) * 2 * Math.PI; out.push({ x: Math.cos(a) * r, y: Math.sin(a) * r, face: a + Math.PI, seat: false }); }
     return { slots: out, ext: r + BODY };
   }
@@ -184,6 +184,31 @@ export function planPlace(place, ok = null) {
 export function strollAt(q, j, n, ms, out = {}) {
   const ang = q.phi + (j / n) * 2 * Math.PI + (q.dir * q.v * (ms / 1000)) / q.loop;
   out.x = Math.cos(ang) * q.loop; out.y = Math.sin(ang) * q.loop; out.face = ang + q.dir * Math.PI / 2;
+  return out;
+}
+
+/** How far a standing member mills round its spot (m): a slow sway, out of step with the others; a seated one only
+ *  fidgets. Two members' spots are at least 2 × BODY + 2 × MILL apart (formOf), so millers never touch. */
+export const MILL = { stand: 0.1, seat: 0.03 };
+/**
+ * Where member j of group q (of n) stands at ms: into out {x, y, face} (the place's local metres). Strollers walk their
+ * loop (strollAt); the others mill round their form's spot: a ring loosened by a fixed draw per member (as much as its
+ * neighbours leave room for), then each sways on a small circle at its own pace (3.5-6 s a turn, a slow walker's
+ * speed), facing the group's way. The 2D and 3D crowds stood frozen in perfect rings (loop 2D, owner 2026-12-01).
+ */
+export function memberAt(q, j, n, ms, out = {}) {
+  if (q.loop) return strollAt(q, j, n, ms, out);
+  const o = q.slots[j], h = (((q.g + 1) * 73856093) ^ ((j + 1) * 19349663) ^ Math.round(q.rank * 1e6)) >>> 0;
+  const s1 = (h % 1009) / 1009, s2 = ((h >>> 10) % 997) / 997, s3 = ((h >>> 20) % 991) / 991;
+  let x = o.x, y = o.y;
+  const ring = ACT[q.act]?.form === "ring" && q.slots.length > 1;
+  if (ring) { // (loosened along the ring by up to the room its neighbours leave)
+    const r = Math.hypot(x, y), a = Math.atan2(y, x), chord = 2 * r * Math.sin(Math.PI / q.slots.length);
+    const d = (s1 - 0.5) * Math.max(0, chord - 2 * BODY - 2 * MILL.stand) / r;
+    x = Math.cos(a + d) * r; y = Math.sin(a + d) * r;
+  }
+  const w = o.seat ? MILL.seat : MILL.stand, per = 3.5 + 2.5 * s2, t = (2 * Math.PI * (ms / 1000)) / per + 2 * Math.PI * s3;
+  out.x = q.x + x + Math.cos(t) * w; out.y = q.y + y + Math.sin(t) * w; out.face = o.face;
   return out;
 }
 

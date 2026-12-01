@@ -1,7 +1,7 @@
 // Life at places on the atlas (ext/people's "Life at places" switch), loaded on first need (not at startup): the groups
 // of core/life.js drawn with ext/people's own figure, rect and glow helpers (H). See index.js for the drawing rules.
 import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
-import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
 import { loadCatalog, loadDomain, archetype, visualOf } from "../../core/entities.js";
 import { noStacked, habitatOk } from "../../core/rules.js";
 import { cityArtAt, CITY_COVER } from "../../render/art/city.js";
@@ -90,7 +90,7 @@ export function createLife2D(H) {
         lifeN += g.n; lifeActs.add(g.act);
         const q = g.q, a = ACT[q.act], ai = ACTS.indexOf(a), ref = o.i * 64 + ai, al = g.alpha;
         const gx = o.x + q.x * k1, gy = o.y - q.y * k1;
-        const ps0 = (j) => (q.loop ? (strollAt(q, j, g.n, ms, SP), SP) : (SP.x = q.x + q.slots[j].x, SP.y = q.y + q.slots[j].y, SP.face = q.slots[j].face, SP));
+        const ps0 = (j) => memberAt(q, j, g.n, ms, SP); // (strollers on their loop, the rest milling round their spot)
         // the group's things under the people: a table, a stall, a mat, a brazier, incense, a boat at the quay
         const f = a.form;
         if (f === "table") { rect(gx - 0.45 * k1, gy - 0.35 * k1, 0.9 * k1, 0.7 * k1, WARM, al); }

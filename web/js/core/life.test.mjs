@@ -1,7 +1,7 @@
 // node web/js/core/life.test.mjs — daily life: schedule determinism, regional mixes, no-overlap invariants.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R, memberKind, propsOf } from "./life.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, memberAt, BODY, formOf, PLACE_R, memberKind, propsOf } from "./life.js";
 import { stepRound } from "../ext/game/world/place.js";
 import { useCatalog, query as kindsFor, pick as pickKind, registerArchetypes, visualOf } from "./entities.js";
 
@@ -94,7 +94,7 @@ for (const pl of places) {
     for (const g of sc) {
       active++;
       for (let j = 0; j < g.n; j++) {
-        if (g.q.loop) { strollAt(g.q, j, g.n, ms, P); pts.push([P.x, P.y]); } else pts.push([g.q.x + g.q.slots[j].x, g.q.y + g.q.slots[j].y]);
+        memberAt(g.q, j, g.n, ms + h * 997, P); pts.push([P.x, P.y]); // (milling: any instant)
       }
     }
     members += pts.length;
@@ -105,6 +105,30 @@ for (const pl of places) {
   }
 }
 assert.ok(active > 5000 && members > 30000, `the scenes are alive (${active} groups, ${members} people)`);
+// milling (loop 2D, owner: frozen crowds in rings): >= 60% of the place-bound members move >= 0.1 m within 5 s, and no
+// ring is drawn as a perfect circle (the spread of its members' angular gaps over the mean gap >= 0.03)
+{
+  let n = 0, moved = 0, rings = 0, perfect = 0;
+  for (const pl of places) {
+    const plan = planPlace(pl);
+    for (const q of plan.groups) {
+      if (q.loop) continue;
+      const N = q.slots.length;
+      for (let j = 0; j < N; j++) {
+        const a = memberAt(q, j, N, 1e6, {}), path = [0, 1, 2, 3, 4, 5].map((k) => memberAt(q, j, N, 1e6 + k * 1000, {}));
+        n++; if (path.some((p) => Math.hypot(p.x - a.x, p.y - a.y) >= 0.1)) moved++;
+      }
+      if (ACT[q.act].form === "ring" && N >= 4) {
+        rings++;
+        const an = q.slots.map((_, j) => { const p = memberAt(q, j, N, 1e6, {}); return Math.atan2(p.y - q.y, p.x - q.x); }).sort((u, v) => u - v);
+        const gaps = an.map((u, k) => (k ? u - an[k - 1] : u + 2 * Math.PI - an.at(-1))), m = (2 * Math.PI) / N;
+        if (Math.sqrt(gaps.reduce((s, g) => s + (g - m) ** 2, 0) / N) / m < 0.03) perfect++;
+      }
+    }
+  }
+  assert.ok(moved / n >= 0.6, `members milling: ${moved}/${n} moved within 5 s`);
+  assert.ok(rings > 50 && perfect / rings <= 0.1, `rings drawn as perfect circles: ${perfect}/${rings}`);
+}
 // a 3D test (ok) leaves out spots that fail it
 const blocked = planPlace({ id: "p", kind: "park" }, (x) => x < 0);
 assert.ok(blocked.groups.every((q) => q.loop || q.slots.every((o) => q.x + o.x < 0)) && blocked.groups.every((q) => !q.loop));

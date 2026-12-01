@@ -33,4 +33,17 @@ CHECKS = [
     sweep("no traffic icon over a city plate at the national and country zooms",
           [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=5583.8, s=0.3), dict(x=7786.3, y=5583.8, s=0.3)],
           "F.every((f) => !f.error && f.overlaps.markers.length === 0)"),
+    # one river, one colour, one edge: the Hậu at Cần Thơ's square edge (s 40) sampled across and along its ribbon, inside
+    # the square and out (loop 2D round 5: the provinces' colour bands, drawn over the rivers, tinted each half of a
+    # border river by its province, and the square's veil faded the half inside it; now the bands go under the rivers and
+    # the veil leaves them out)
+    dict(name="2D water: one river reads as one colour across a province border and a scene square's edge (the Hậu at Cần Thơ)",
+         url="#at=4098.7,7635.8,40",
+         steps=[("wait", 8000),
+                ("js", "(() => { const cam = __app.cam, w = __app.w, cv = document.getElementById('map'), d = cv.width / cam.w, img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), px = (x, y) => { const i = (Math.round(y * d) * cv.width + Math.round(x * d)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };"
+                       " const r = w.raw.rivers.find((q) => q.name === 'Sông Hậu' && q.pts.some((v, k) => !(k % 2) && Math.hypot(v - cam.x, q.pts[k + 1] - cam.y) < 15)); const p = r.pts, out = [];"
+                       " for (let k = 0; k + 3 < p.length; k += 2) for (const f of [0.25, 0.5, 0.75]) { const x = p[k] + (p[k + 2] - p[k]) * f, y = p[k + 1] + (p[k + 3] - p[k + 1]) * f, L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, nx = -(p[k + 3] - p[k + 1]) / L, ny = (p[k + 2] - p[k]) / L;"
+                       " for (const o of [-1.2, 1.2]) { const [sx, sy] = cam.toScreen(x + nx * o, y + ny * o); if (sx < 20 || sy < 60 || sx > cam.w - 20 || sy > cam.h - 20) continue; out.push(px(sx, sy)); } }"
+                       " let worst = 0; for (const u of out) for (const v of out) worst = Math.max(worst, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])); window.__RV = { n: out.length, worst: Math.round(worst), sample: out.slice(0, 6) }; })()")],
+         expect="__RV.n >= 8 && __RV.worst < 16 || (console.log(JSON.stringify(__RV)), false)"),
 ]

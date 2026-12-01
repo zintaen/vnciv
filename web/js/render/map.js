@@ -240,8 +240,11 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
+  // (the provinces' colour bands go under the rivers: a band runs along a border, and a river is often one, so at the
+  // close zooms each half of it took its province's tint and one river read as two; loop 2D, the Hậu at Cần Thơ)
+  drawBorders(ctx, w, s, Rpx, !!opts.lens, "bands");
   drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens });
-  drawBorders(ctx, w, s, Rpx, !!opts.lens);
+  drawBorders(ctx, w, s, Rpx, !!opts.lens, "lines");
   ctx.restore();
 
   // 6. City tiles.
@@ -519,14 +522,14 @@ function drawLensUnits(ctx, w, lens) {
 
 // Borders on the real outlines (ext/basemap loaded admin_geo.json and the map shows the 34 or the 63): a colour band
 // inside each unit along its land borders (no band on the coast), the inner borders and the national land border.
-function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
+function drawAdminBorders(ctx, w, A, s, Rpx, lens, part) {
   const bandColor = w.bandColor || w.stateColor;
   const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
   const band = Math.max(1.4 / s, w.grid.R * 0.15) * 2; // stroked on the outline, clipped inside: half shows
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.lineWidth = band;
-  for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
+  if (part !== "lines") for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
     const col = bandColor[u];
     if (!col) continue;
     ctx.save();
@@ -535,6 +538,7 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
     ctx.stroke(E);
     ctx.restore();
   }
+  if (part === "bands") return;
   ctx.strokeStyle = "rgba(15,10,5,.55)";
   ctx.lineWidth = Math.max(0.8, Math.min(2, Rpx * 0.08)) / s;
   ctx.stroke(A.inner);
@@ -543,9 +547,11 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
   ctx.stroke(A.nation);
 }
 
-function drawBorders(ctx, w, s, Rpx, lens) {
+/** part: "bands" (the colour bands only), "lines" (the border lines only) or both (undefined). */
+function drawBorders(ctx, w, s, Rpx, lens, part) {
   const level = w.admin ? adminLevel(w) : null;
-  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens);
+  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens, part);
+  if (part === "bands") return; // (the hex-edge fallback draws both with its lines)
   // (Before admin_geo.json is in, or a historical frame of ext/borders: the hex-edge borders.)
   // Inner colour band per state (Civ-style), then the edge lines.
   const bandColor = w.bandColor || w.stateColor; // world.js adminBorders: the 63 former provinces have their own

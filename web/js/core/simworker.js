@@ -31,5 +31,5 @@ export function handle(m) {
 }
 
 if (globalThis.WorkerGlobalScope && globalThis instanceof globalThis.WorkerGlobalScope) {
-  globalThis.onmessage = (e) => { const r = handle(e.data); if (r) globalThis.postMessage(r, [r.buf.buffer]); };
+  globalThis.onmessage = (e) => { const r = handle(e.data); if (r) /** @type {any} */ (globalThis).postMessage(r, [r.buf.buffer]); };
 }

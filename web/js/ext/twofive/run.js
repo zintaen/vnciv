@@ -16,7 +16,7 @@ import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, CARRIER } from "./hook.js";
 import { archetypesOf } from "../../core/entities.js";
-import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit } from "../../core/scale.js";
+import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
@@ -139,12 +139,15 @@ export function start(app) {
   const figPx = (size) => Math.min(carrierFit(uprightFit(lawPx(), size), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
   // The catalog's buildings, structures and stalls (market stalls, food carts, a row of parked motorbikes) at their true
   // size, never on the figures' law: a 2.5 m market stall on it stood 50 px wide over TP.HCM's markets, larger than the
-  // houses beside it (loop 2D). By model, refreshed while the catalog's domains land.
+  // houses beside it (loop 2D); and whatever the catalog itself sizes by its true height (scale.unit "h": a village
+  // well, road signs), the well stood 58 px as a dark blob over TP.HCM at night. By model, refreshed while the domains land.
   const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, TRUE_MIN_PX = 4;
+  // (a fixed pole of a prop, upright and taller than UPRIGHT_MAX_M: a street lamp, a flag; a structure, never a figure)
+  const pole = (a) => { const m = a.visual?.scale?.true_m; return a.domain === "prop" && a.motion?.mover === "static" && Array.isArray(m) && m[1] > UPRIGHT_MAX_M && m[1] > Math.max(m[0], m[2]); };
   let trueSet = new Set(), trueAt = -1e9;
   const isTrue = (asset) => {
     const now = performance.now();
-    if (now - trueAt > 2000) { trueAt = now; trueSet = new Set(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id)) for (const n of [a.visual?.model].flat()) if (n) trueSet.add(n); }
+    if (now - trueAt > 2000) { trueAt = now; trueSet = new Set(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id) || a.visual?.scale?.unit === "h" || pole(a)) for (const n of [a.visual?.model].flat()) if (n) trueSet.add(n); }
     return trueSet.has(asset);
   };
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {

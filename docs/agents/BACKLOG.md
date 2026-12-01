@@ -114,6 +114,11 @@ Handoff 2026-12-01 (previous session):
 - W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
   hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in
   twofive/kinds.js.
+  - Done (loop2d 5e9ba16): hexlife's painted stand-ins.
+  - Out of scope (main, 2026-12-01): the regional glyphs at the national and region views in regions/index.js are map
+    symbols, not entity figures; they stay.
+  - Waiting: models.js MODELS and kinds.js PATTERN/R_MODELS move to catalog queries after the 3D loop's
+    `visual.lod_far` accessor lands in models.js (loop2d does it then).
 - W2: walkers.js WK (8 kinds while the catalog has 25 walker_*), flora TREEK, vessels BOATK, detail/draw.js TREE/SMALL
   and detail/tiles.js OLD_TREE should all come from the catalog (setLifeKinds).
 - W3: missing LOD levels. house_cap4 has only LOD0–1 and tree_bach_dan only LOD0–2 (about 6 M triangles a frame on

@@ -141,20 +141,26 @@ export function start(app) {
   // size, never on the figures' law: a 2.5 m market stall on it stood 50 px wide over TP.HCM's markets, larger than the
   // houses beside it (loop 2D); and whatever the catalog itself sizes by its true height (scale.unit "h": a village
   // well, road signs), the well stood 58 px as a dark blob over TP.HCM at night. By model, refreshed while the domains land.
-  const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, TRUE_MIN_PX = 4;
+  const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, TRUE_MIN_PX = 4, FLOOR_RPX = 110, FLOOR_PX = 6;
   // (a fixed pole of a prop, upright and taller than UPRIGHT_MAX_M: a street lamp, a flag; a structure, never a figure)
   const pole = (a) => { const m = a.visual?.scale?.true_m; return a.domain === "prop" && a.motion?.mover === "static" && Array.isArray(m) && m[1] > UPRIGHT_MAX_M && m[1] > Math.max(m[0], m[2]); };
-  let trueSet = new Set(), trueAt = -1e9;
+  let trueSet = new Map(), trueAt = -1e9; // model → a prop (street furniture, a stall)?
   const isTrue = (asset) => {
     const now = performance.now();
-    if (now - trueAt > 2000) { trueAt = now; trueSet = new Set(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id) || a.visual?.scale?.unit === "h" || pole(a)) for (const n of [a.visual?.model].flat()) if (n) trueSet.add(n); }
+    if (now - trueAt > 2000) { trueAt = now; trueSet = new Map(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id) || a.visual?.scale?.unit === "h" || pole(a)) for (const n of [a.visual?.model].flat()) if (n) trueSet.set(n, a.domain === "prop"); }
     return trueSet.has(asset);
   };
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m0 = modelFor(sheet, id, v);
     if (!m0) return false;
     const m = m0.unit !== "h" && isTrue(m0.asset) ? { ...m0, unit: "true" } : m0;
-    if (m.unit === "true") { const ks = (L?.info(m.asset) ?? atlas?.index.models[m.asset])?.size; if (((ks?.[1] ?? 2) * app.cam.scale) / M_PER_U < TRUE_MIN_PX) return true; } // (under TRUE_MIN_PX tall at its true size: not drawn)
+    // (under TRUE_MIN_PX tall at its true size: not drawn; but a prop, street furniture or a stall, from the street zoom
+    // FLOOR_RPX keeps a FLOOR_PX marker: the lamps, signs and stalls the owner liked there stay visible, small)
+    let tup = 1;
+    if (m.unit === "true") {
+      const ks = (L?.info(m.asset) ?? atlas?.index.models[m.asset])?.size, hpx = ((ks?.[1] ?? 2) * app.cam.scale) / M_PER_U;
+      if (hpx < TRUE_MIN_PX) { if (!(trueSet.get(m.asset) && Rpx(app.cam) >= FLOOR_RPX)) return true; tup = FLOOR_PX / hpx; }
+    }
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn) {
@@ -162,7 +168,7 @@ export function start(app) {
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? 1 / M_PER_U : m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
+        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
         if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0)]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
@@ -173,7 +179,7 @@ export function start(app) {
       // (its level is on the way: its baked sprite meanwhile)
     }
     if (!needAtlas()) return false;
-    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? app.cam.scale / M_PER_U : m.unit !== "h" ? figPx(as) : 0;
+    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? (tup * app.cam.scale) / M_PER_U : m.unit !== "h" ? figPx(as) : 0;
     const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)

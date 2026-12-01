@@ -3,8 +3,8 @@
 ## Worktrees
 - Never work in the main checkout. Each role works in its own worktree: `.worktrees/<role>` on branch `wt/<role>`, or
   `wt/<role>-<topic>` for a side branch. Link the untracked inputs, never commit them:
-  `ln -s ../../data/raw data/raw; ln -s ../../data/interim data/interim; ln -s ../../.venv .venv;` and
-  `web/dev/{h3,game,country,streets}` the same way. `tests/test_repo_hygiene.py` fails on a committed symlink or an
+  `R=$(git rev-parse --path-format=absolute --git-common-dir)/..;
+  for d in data/raw data/interim .venv web/dev/h3 web/dev/game web/dev/country web/dev/streets; do ln -s "$R/$d" "$d"; done`. `tests/test_repo_hygiene.py` fails on a committed symlink or an
   absolute home path.
 - At start: `git status`, `git log origin/main..HEAD` and any `HANDOFF.patch` in the worktree show what the previous
   session left.

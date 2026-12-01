@@ -21,7 +21,7 @@ import * as K from "./country.js";
 import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
-import { loadPack, manifest as kitManifest } from "./assets.js";
+import { loadPack, manifest as kitManifest, relevel } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
 import { setStage as groundStage, loadGroundDoc, weightsAt, regionOf as regionOfG, GROUND } from "./ground.js";
 import { setMaskFrame } from "./detail/mask.js";
@@ -51,6 +51,13 @@ export const needSelect = (last, mx, my, now, how) => !last || last.how !== how 
 /** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
 
+/** A tile built again (trees, life, fine heights): every live copy of `key` (the first under `key`, rebuilds under
+ *  `key#n`) starts fading out; → the map key for the new one. */
+export function twinKey(tiles, key, at, n) {
+  let twin = false;
+  for (const v of tiles.values()) if (v.key === key) { v.died ??= at; twin = true; }
+  return twin ? `${key}#${n}` : key;
+}
 function gone() { free(this.array); this.array = null; } // (an attribute's array once uploaded: core/util.js free)
 /** Strips of width w along point lists [P, w, lift] → one geometry; P: [[x, y, z]…] or a flat x, y, z… array (three
  *  space). Sized up front, typed: no number arrays (tiles stream while moving: the phone's heap). */
@@ -197,8 +204,7 @@ export function createStream(world, o) {
     const { mats, life } = tile, movers = life?.movers || [], pos = b.mesh.positions;
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
-    const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
+    tiles.set(twinKey(tiles, key, now(), stats.builds), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers, cells: life?.cells?.length ? life.cells : null }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
     if (t.z === 9) cover?.again(x0, y0, s); // (real3: the plants on the ground that just came in, when it is under them)
   }
@@ -265,6 +271,7 @@ export function createStream(world, o) {
     // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
     // LIVE_MAX (a slow phone's queue is seldom empty: old scenes' tiles piled up to 130+, ~30 MB, tools/perf_heap.py)
     if (!queue.length || tiles.size > (phone ? 64 : 160)) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
+    if (!phone) for (const v of tiles.values()) if (v.cells && v.died == null) for (const c of v.cells) relevel(c, phone, Math.hypot(Math.max(c.x0 - mx, 0, mx - c.x0 - c.side), Math.max(c.y0 - my, 0, my - c.y0 - c.side))); // (the regional life's kit models cell by cell, as the street tiles': phones keep the lite level)
     for (const [k, v] of tiles) {
       const f = fadeAt(v.born, v.died, tn);
       for (const m of v.mats) { m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; }

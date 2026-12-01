@@ -311,7 +311,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const rc0 = tag?.roofColour ? hex3(tag.roofColour) : st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
       const base = b.n;
       for (const p of pts) b.v(p.x, top0, -p.y, rc0);
-      for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
+      if (opts.far) idx[MAT.ROOF].push(base, base + 1, base + 2, base, base + 2, base + 3); // (the box's roof: as farRow)
+      else for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
       if (detail && (st === "mid" || st === "tower" || st === "tube" || st === "house")) { // a parapet: outer and inner faces
         const ph = st === "tube" || st === "house" ? 0.7 : 1.1, pc = [paint[0] * 0.93, paint[1] * 0.93, paint[2] * 0.93];
         for (let i = 0; i < m; i++) {
@@ -387,8 +388,10 @@ function pack(b, idx) {
 }
 /** One building as buildings() draws it with opts.far: the oriented box with a flat roof, no details (the same numbers:
  *  buildings(withFar).far equals buildings({far, detail: false, blocks: false}), game.test.mjs). */
+const BOX4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]], FAR4 = BOX4.map(() => new Vector2()); // (farRow's scratch corners: read at once, one set per module)
 function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
-  const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => new Vector2(box.cx + (box.ux * a * box.L - box.uy * c * box.W) / 2, box.cy + (box.uy * a * box.L + box.ux * c * box.W) / 2));
+  const pts = FAR4;
+  BOX4.forEach(([a, c], i) => pts[i].set(box.cx + (box.ux * a * box.L - box.uy * c * box.W) / 2, box.cy + (box.uy * a * box.L + box.ux * c * box.W) / 2));
   let cx = 0, cy = 0;
   for (const p of pts) { cx += p.x; cy += p.y; }
   cx /= 4; cy /= 4;
@@ -412,7 +415,7 @@ function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
   const top0 = g + h, rc0 = st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
   const base = b.n;
   for (const p of pts) b.v(p.x, top0, -p.y, rc0);
-  for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
+  idx[MAT.ROOF].push(base, base + 1, base + 2, base, base + 2, base + 3); // (a box's roof: two triangles, no earcut per building)
 }
 
 /** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */
@@ -490,7 +493,7 @@ export function zebras(roads, width, ground = () => 0) {
 /** Where zebras() draws its crossings: [{x, y (the crossing's middle), ux, uy (the street's direction), w (the
  *  carriageway's width, m), cls, row}]; width(cls, row) → m (0: none). Pedestrians cross there (world/place.js). */
 export function zebraSpots(roads, width) {
-  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [];
+  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [], cells = new Map();
   for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) n.set(key(r[i], r[i + 1]), (n.get(key(r[i], r[i + 1])) || 0) + 1);
   for (const r of roads || []) {
     if (r[0] > 3 || r.length < 5) continue;
@@ -499,8 +502,12 @@ export function zebraSpots(roads, width) {
     for (const [i, s] of [[1, 6 + w * 0.4], [r.length - 2, p.len - 6 - w * 0.4]]) {
       if ((n.get(key(r[i], r[i + 1])) || 0) < 2) continue;
       const a = along(p, s, [0, 0, 0]), ux = Math.cos(a[2]), uy = Math.sin(a[2]);
-      if (out.some((z) => Math.hypot(z.x - a[0], z.y - a[1]) < 14)) continue; // one crossing per spot
-      out.push({ x: a[0], y: a[1], ux, uy, w, cls: r[0], row: r });
+      const ci = Math.floor(a[0] / 14), cj = Math.floor(a[1] / 14);
+      let taken = false;
+      for (let di = -1; di <= 1 && !taken; di++) for (let dj = -1; dj <= 1 && !taken; dj++) for (const z of cells.get((ci + di) * 65536 + cj + dj) || []) if ((z.x - a[0]) ** 2 + (z.y - a[1]) ** 2 < 196) { taken = true; break; }
+      if (taken) continue; // one crossing per spot (a 14 m grid: the scan over every crossing was quadratic)
+      const z = { x: a[0], y: a[1], ux, uy, w, cls: r[0], row: r };
+      out.push(z); const ck = ci * 65536 + cj; (cells.get(ck) || cells.set(ck, []).get(ck)).push(z);
     }
   }
   return out;

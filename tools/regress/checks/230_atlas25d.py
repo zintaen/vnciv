@@ -42,4 +42,13 @@ CHECKS = [
                        " for (const g of a.world?.stream.root.children || []) if (g.userData.part === 'sea' && g.visible) sea++; } window.__AZ = { worst, n, sea }; })"),
                 ("until", "!!window.__AZ", 120000), ("save", "z", "window.__AZ")],
          expect="S.z.worst <= 0.05 && S.z.sea === 0 || (console.log(JSON.stringify(S.z)), false)"),
+    # a deep link (or a reload) past the old max: at load the map's limit is still 40; the view waits there with a cue
+    # and its progress ("Đang tải góc nhìn 2.5D… n%"), then takes up the link's zoom once the world is in (the live
+    # report of 2026-12-02: #at=…,160 at phố cổ stayed on the 2D map at 40 with no sign)
+    dict(name="atlas25d: a deep link past the old max waits at 40 with a loading cue, then opens at the link's zoom (160)",
+         url="?twofive=1#at=4124,1513.5,160",
+         init="window.__CUE = ''; setInterval(() => { const c = window.__app?.atlas25dCue?.(); if (c) window.__CUE = c; }, 100)",
+         steps=[("until", "__app.cam.scale >= 150 && __app.atlas25d?.stats.mode === 'world'", 240000), ("wait", 1000),
+                ("save", "r", "({ s: __app.cam.scale, cue: window.__CUE, now: __app.atlas25dCue(), mode: __app.atlas25d.stats.mode })")],
+         expect="S.r.s === 160 && S.r.cue.includes('2.5D') && S.r.cue.includes('%') && S.r.now === '' && S.r.mode === 'world' || (console.log(JSON.stringify(S.r)), false)"),
 ]

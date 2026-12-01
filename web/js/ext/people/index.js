@@ -352,7 +352,7 @@ export function install(app) {
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
   // (land figures on land only; wet: boats, ducks, birds)
-  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0, under = false) => { if (a > 0.03 && (wet || landAt(w, x, y)) && (under || clear(x, y - ps))) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); }; // (under: street furniture, drawn under the labels and icons rather than left out: the layer's label clip hides what a label covers)
+  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0) => { if (a > 0.03 && (wet || landAt(w, x, y)) && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); };
   function frame(ctx, cam, f, tm) {
     F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;

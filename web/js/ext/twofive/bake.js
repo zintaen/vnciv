@@ -29,7 +29,7 @@ export function paintsOf(kind) {
 
 /** The models a map figure can be (models.js: every sheet; the shared-sim vehicle kinds) and the scene landmark models:
  *  [{name, headings, paints, pxPerM}]. */
-export function bakeList(landmarks = [], street = []) {
+export function bakeList(landmarks = []) {
   const out = new Map();
   const add = (name, o) => { const e = out.get(name); if (!e) out.set(name, { name, ...o }); else e.law ||= o.law; };
   VEH.forEach((k, kind) => add(`veh_${k.id}`, { headings: HEADINGS, paints: paintsOf(kind), pxPerM: VEH_PX_M, law: true }));
@@ -39,8 +39,6 @@ export function bakeList(landmarks = [], street = []) {
     if (m.unit === "h" || m.still) add(name, { headings: 1, paints, paintB, pxPerM: H_PX_M, law: m.unit !== "h" });
     else add(name, { headings: HEADINGS, paints, paintB, pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M, law: true });
   }
-  // the street tiles' things (ext/people/life2d.js street(): lamps, poles, signs …, still, on the figures' size law)
-  for (const name of street) if (kitInfo(name)) add(name, { headings: 1, paints: [kitInfo(name)?.life?.paints?.[0]?.[0] ?? null], pxPerM: H_PX_M, law: true });
   for (const name of landmarks) add(name, { headings: 1, paints: [null], pxPerM: LM_PX_M, landmark: true });
   return [...out.values()];
 }
@@ -48,22 +46,14 @@ export function bakeList(landmarks = [], street = []) {
 /** mip: bake only the figures (not buildings, plants or landmarks) at `mip` device px per metre, for the closer zooms
  *  (the figures' size law outgrows the base cells: run.js picks a level by drawn size); prev: the next coarser mip's px
  *  per metre (0: none, the base sheet is next). */
-/** The models of the catalog's street-thing archetypes (life2d.js STREET_DOMAINS). */
-async function streetModels() {
-  const { STREET_DOMAINS } = await import("../people/life2d.js"), out = new Set();
-  for (const d of STREET_DOMAINS) for (const a of (await fetch(new URL(`../../../data/catalog/${d}.json`, import.meta.url)).then((r) => r.json()).catch(() => null))?.archetypes || []) for (const m of [a.visual?.model].flat()) if (m) out.add(m);
-  return [...out];
-}
-
 export async function bake({ landmarks = [], mip = 0, prev = 0 } = {}) {
   await manifest(); await lodTable();
-  const street = await streetModels();
   // (every figure on the size law: people, animals, boats, vehicles, still craftspeople and icons of any layer; not
   // buildings, plants or landmarks, unit "h", which keep their map-symbol size)
   // (and only those the size law can draw big enough to need this sheet: no figure is drawn longer than FIGURE_MAX_PX,
   // so a long boat never needs more than the next coarser one; a figure the next coarser sheet already covers is left out)
   const need = (o) => { const z = kitInfo(o.name)?.size || [1, 1, 1]; return FIGURE_MAX_PX / Math.max(z[0], z[2]) / 1.5; };
-  const list = mip ? bakeList([], street).filter((o) => o.law && !o.landmark && need(o) > Math.max(o.pxPerM, prev)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks, street);
+  const list = mip ? bakeList([]).filter((o) => o.law && !o.landmark && need(o) > Math.max(o.pxPerM, prev)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks);
   const atlasW = mip ? 4096 : ATLAS_W;
   const lvOf = (n) => Math.max(...levelsOf(n).filter((l) => l !== lodFull(n)?.impostor?.level)); // (the coarsest level: what the map draws; 0 = the pack itself; not a plant's impostor, crossed cards that read as a cross from above)
   for (const o of list) needLevel(o.name, lvOf(o.name));

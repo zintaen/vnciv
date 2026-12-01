@@ -411,7 +411,7 @@ async function main() {
     cache.sym = symbols;
     cache.hits = { resources: hitsOut.resources || [] };
     cache.labelClip = labelClipPath(boxes);
-    cache.seeds = Object.assign([boxes, icons], { s: vp.s }); // (the static map's labels and icons: every frame's motion declutter starts with them; s: the scale they were measured at)
+    cache.seeds = [boxes, icons]; // (the static map's labels and icons: every frame's motion declutter starts with them)
     cache.vp = vp;
     cache.key = cacheKey();
     cache.fonts = fontsIn;
@@ -470,7 +470,7 @@ async function main() {
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
     cache.labelClip = labelClipPath(soon.boxes);
-    cache.seeds = Object.assign([soon.boxes, soon.icons], { s: soon.vp.s });
+    cache.seeds = [soon.boxes, soon.icons];
     cache.sym = soon.symbols;
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)

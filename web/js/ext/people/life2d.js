@@ -12,10 +12,6 @@ export { dayOf };
 
 /** H: {app, w, grid, R, cities, core, parks(), ensureParks, env, person, rect, glow, qp, now, T, LIFE_K, SOUTH_LAT, M_U, C: colour ids,
  *  v: {ps, px, spr, sprU} (this frame)} → {ensureLife, life(inV, tm), get LP, stats}. */
-/** The catalog domains of the street tiles' things the map draws (lamps, poles, signs, …: street()); twofive/bake.js
- *  bakes their models as figures on the size law, mips included. */
-export const STREET_DOMAINS = ["prop", "structure"];
-
 export function createLife2D(H) {
   const { app, w, grid, R, cities, core, env, person, rect, glow, qp, now, T, LIFE_K, SOUTH_LAT, M_U } = H;
   const { WARM, HULL, LRED, ORANGE, GOLD, GREY, YEL, BLUE, WHITE } = H.C, AODAI = LOOK_IDS.indexOf("aodai"), V = H.v;
@@ -197,36 +193,31 @@ export function createLife2D(H) {
   // of the role-play's street tiles (game/detail/tiles.js getTile: the full-tag store's things, measured), each its
   // catalog archetype's model through the 2.5D layer's kit seam, once the model is S_PX tall on screen (its zoom); trees
   // stay the nature layer's. Lazy (the tiles' chunk); the tiles in view, again when the view leaves them.
-  // Each tile's things are kept once read (tilePts), and a frame draws the loaded tiles of a selection that does not depend
-  // on the zoom (the S_TILES tiles within S_R of the view's centre, in a fixed order): a zoom gesture about one point
-  // draws the very things the same view at rest does (core/rules.js countKept; it rebuilt the set from a view-sized
-  // selection, so the things of a pinch were the old view's until it ended, then popped in)
-  let SD = null, sdP = null;
-  const S_CAP = 600, S_PX = 4, S_R = 8, S_TILES = 9, S_DRAW = new RegExp(`^(${STREET_DOMAINS.join("|")})\\.`), tilePts = new Map();
-  function ptsOf(q) {
-    const k = `${q.x}/${q.y}`;
-    if (tilePts.has(k)) return tilePts.get(k);
-    tilePts.set(k, null);
-    while (tilePts.size > 4 * S_TILES) tilePts.delete(tilePts.keys().next().value);
-    SD.getTile(q.x, q.y).then((T) => {
-      const out = [], s = SD.TILE_UNITS, M = SD.M_PER_UNIT;
-      for (const [a, x, y, hd] of T?.things?.pts || []) {
-        const id = a >= 0 ? T.things.arch[a] : null, vis = id && S_DRAW.test(id) ? visualOf(id) : null;
-        if (!vis?.model) continue;
-        const tm = archetype(id)?.visual?.scale?.true_m;
-        out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2]);
-      }
-      tilePts.set(k, out); app.requestDraw?.();
-    }, () => tilePts.set(k, []));
-    return null;
-  }
+  let SD = null, sdP = null, sPts = null, sKey = "", sBusy = false;
+  const S_CAP = 600, S_PX = 4, S_DRAW = /^(prop|structure)\./;
   function street(v, inV) {
     sdP ||= Promise.all([import("../game/detail/tiles.js"), loadCatalog(), loadDomain("structure")]).then(([D]) => { SD = D; }).catch(() => { sdP = null; });
     if (!SD) return;
-    const sel = SD.select((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, S_R).slice(0, S_TILES).sort((a, b) => a.x - b.x || a.y - b.y);
+    const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2, r = Math.min(8, Math.hypot(v.x1 - v.x0, v.y1 - v.y0) / 2), sel = SD.select(cx, cy, r).slice(0, 9);
+    const key = sel.map((q) => `${q.x}/${q.y}`).join(",");
+    if (key !== sKey && !sBusy) {
+      sBusy = true;
+      Promise.all(sel.map((q) => SD.getTile(q.x, q.y).then((T) => [q, T], () => [q, null]))).then((ts) => {
+        sKey = key; sBusy = false;
+        const out = [], s = SD.TILE_UNITS, M = SD.M_PER_UNIT;
+        for (const [q, T] of ts) for (const [a, x, y, hd] of T?.things?.pts || []) {
+          const id = a >= 0 ? T.things.arch[a] : null, vis = id && S_DRAW.test(id) ? visualOf(id) : null;
+          if (!vis?.model) continue;
+          const tm = archetype(id)?.visual?.scale?.true_m;
+          out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2]);
+        }
+        sPts = out;
+      }).catch(() => { sBusy = false; });
+    }
+    if (!sPts) return;
     const k1 = V.ps * M_U;
     let n = 0;
-    for (const q of sel) for (const [model, x, y, dx, dy, m] of ptsOf(q) || []) { if (n >= S_CAP || (m * k1) / V.px < S_PX || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true); }
+    for (const [model, x, y, dx, dy, m] of sPts) { if (n >= S_CAP || (m * k1) / V.px < S_PX || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU); }
   }
 
   return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };

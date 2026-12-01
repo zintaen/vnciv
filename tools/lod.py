@@ -60,7 +60,7 @@ RULES = (
     "4x CPU throttle) shifts every asset one level coarser (lodBias 1) and caps textures at 512 px. Scene totals (shadow pass included): "
     "real <= 1.6 M triangles, <= 1000 draw calls, <= 256 MB of GPU textures; clean on a phone <= 350 k triangles, <= 250 "
     "draw calls (the throttled CPU is the limit: ~40 us per draw call), <= 48 MB of textures; clean on a desktop <= 1.1 M "
-    "triangles, <= 500 draw calls; memory (JS + ArrayBuffers + DOM side at every GC, tools/perf_heap.py) <= 400 MB on a desktop, <= 300 MB and <= 100 MB of GPU buffers + textures on a phone "
+    "triangles, <= 500 draw calls; memory B (true JS peak + ArrayBuffers held + DOM side, tools/perf_heap.py) <= 400 MB on a desktop, <= 300 MB and <= 100 MB of GPU buffers + textures on a phone "
     "(dequantized kit geometry costs ~40 B per vertex). Authored LOD0 caps by class (triangles / largest texture "
     "side): prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048. "
     "No Draco or meshopt (both need a WebAssembly decoder the CSP forbids): gzip + KHR_mesh_quantization for kit "

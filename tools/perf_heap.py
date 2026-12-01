@@ -6,10 +6,13 @@
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
 layer read web/dev/game and web/dev/country on localhost). The budget (owner, 2026-12-01), medians of --runs journeys:
-  JS + ArrayBuffers + DOM-side memory ≤ 300 MB: V8's "global consumed" at each garbage collection, from the page's GC
-    trace events, which fire inside long tasks too (a 100 ms sampler sees only the gaps between them);
-  GPU ≤ 100 MB: the scene's vertex and index buffers and textures, counted at each step.
-Printed for reference: the true JS peak (used heap before a GC on the main thread) and the old sampled total heap.
+  memory B ≤ 300 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
+    events, which fire inside long tasks too) + the ArrayBuffers held (read at every yield of a scene build and at each
+    step) + the DOM side (the trace's embedder size);
+  GPU ≤ 100 MB: the scene's vertex and index buffers and textures, counted at each step;
+  --churn N: V8's "global consumed" (c) no worse than N, a ratchet on allocation volume. (c) is V8's trigger for a full
+    GC (ArrayBuffer bytes allocated since the last one, freed or not), not memory held.
+Printed for reference: the renderer's resident memory (sampled from outside) and the old sampled total heap.
 """
 import json
 import os
@@ -27,7 +30,7 @@ args = sys.argv[1:]
 BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
-RUNS, BUDGET, GPU_BUDGET = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0)  # (medians of RUNS journeys)
+RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
@@ -76,8 +79,20 @@ def run_once():
         pg.add_init_script("window.__pk=[0,0];setInterval(()=>{const m=performance.memory;if(m){__pk[0]=Math.max(__pk[0],m.usedJSHeapSize);__pk[1]=Math.max(__pk[1],m.totalJSHeapSize)}},100)")
         rows = []
 
+        abuf = {"max": 0.0}
+        def ab_poll():
+            h = cdp.send("Runtime.getHeapUsage")  # (answered at the page's next yield: between the build's phases)
+            abuf["max"] = max(abuf["max"], h.get("backingStorageSize", 0) / 2**20)
+        def wait_ready(expr, timeout):
+            """Wait for expr, reading the ArrayBuffers held at every yield meanwhile (after houses, after placement …)."""
+            t_end = time.time() + timeout / 1000
+            while not pg.evaluate(f"!!({expr})"):
+                if time.time() > t_end: raise TimeoutError(expr)
+                ab_poll()
+                time.sleep(0.05)
         def heap(step):
             renderers()
+            ab_poll()
             pm = pg.evaluate("(() => { const r = __pk; window.__pk = [0, 0]; return r; })()")
             cdp.send("HeapProfiler.collectGarbage")
             h = cdp.send("Runtime.getHeapUsage")
@@ -98,7 +113,7 @@ def run_once():
         else:
             pg.goto(BASE + "#game=hn")
             renderers()
-        pg.wait_for_function(READY, timeout=180000)
+        wait_ready(READY, 180000)
         print(f"first entry {time.time() - t0:.1f} s (firstMs {pg.evaluate('__game.firstMs')})")
         pg.wait_for_timeout(8000)  # the late packs, textures and the country stream
         heap("enter hn" + (" from the map" if MAP else ""))
@@ -116,7 +131,7 @@ def run_once():
         for i in range(SWITCHES):
             to = order[(i + 1) % len(order)]
             pg.evaluate(f"__game.enter('{to}')")
-            pg.wait_for_function(READY + f" && __game.cityId === '{to}'", timeout=180000)
+            wait_ready(READY + f" && __game.cityId === '{to}'", 180000)
             pg.wait_for_timeout(6000)
             heap(f"switch {i + 1} → {to}")
         for i in range(RIDES):
@@ -130,7 +145,7 @@ def run_once():
             pg.wait_for_function("__game.riding", timeout=60000)
             pg.wait_for_timeout(15000)
             heap(f"ride {i + 1} {frm} → {ok} (mid)")
-            pg.wait_for_function(READY + f" && __game.cityId === '{ok}'", timeout=300000)
+            wait_ready(READY + f" && __game.cityId === '{ok}'", 300000)
             pg.wait_for_timeout(6000)
             heap(f"ride {i + 1} arrived {ok}")
         if SNAP:
@@ -142,28 +157,30 @@ def run_once():
         peak, held = max(r[3] for r in rows), max(r[1] for r in rows)
         b.stop_tracing()
         rss["on"] = False
-        true_peak, true_global = true_used(trace)
+        true_peak, true_global, dom = true_used(trace)
+        bmem = true_peak + abuf["max"] + dom  # B, the gate: what the tab holds at its worst (each part's own peak)
         shutil.rmtree(os.path.dirname(trace), ignore_errors=True)
         gpu = max((r[2].get("gpuMB") or 0) for r in rows)
-        print(f"TRUE PEAK heap (used before a GC, any task) {true_peak:.1f} MB · JS + ArrayBuffers (V8 global consumed at a GC) {true_global:.1f} MB · GPU buffers + textures (max at a step) {gpu} MB")
+        print(f"MEMORY (B) {bmem:.1f} MB = true JS peak {true_peak:.1f} (used before a GC, any task) + ArrayBuffers held {abuf['max']:.1f} (at every yield and step) + DOM side {dom:.1f} · GPU buffers + textures {gpu} MB (max at a step) · churn (c) {true_global:.1f} MB (V8's GC trigger: ArrayBuffer bytes allocated since the last full GC, not held memory)")
         print(f"RENDERER RSS peak (sampled from outside, 100 ms) {rss['peak']:.1f} MB")
         print(f"PEAK heap (total, sampled, for reference) {peak:.1f} MB · after GC {held:.1f} MB  errors: {errs[:3]}")
         b.close()
-        return {"global": true_global, "gpu": gpu, "used": true_peak, "sampled": peak, "rss": rss["peak"], "errs": errs}
+        return {"mem": bmem, "global": true_global, "gpu": gpu, "used": true_peak, "sampled": peak, "rss": rss["peak"], "errs": errs}
 
 
 def main():
-    """The budget (owner, 2026-12-01): JS + ArrayBuffers + DOM-side memory at a GC ≤ --budget (300 MB) and GPU buffers +
-    textures ≤ --gpu-budget (100 MB), medians of --runs journeys (5 for the gate: ±20–40 MB from run to run)."""
+    """The budget (owner, 2026-12-01; the measure, main's call): memory B (true JS peak + ArrayBuffers held + DOM side) ≤
+    --budget (300) and GPU buffers + textures ≤ --gpu-budget (100), medians of --runs journeys (5 for the gate: ±20–40 MB
+    from run to run); with --churn, V8's (c) no worse than that ratchet (allocation-volume regressions)."""
     out = []
     for i in range(RUNS):
         r = run_once()
         out.append(r)
-        print(f"run {i + 1}/{RUNS}: JS+buffers {r['global']:.1f} · GPU {r['gpu']} · true JS {r['used']:.1f} · renderer RSS {r['rss']:.1f} · sampled {r['sampled']:.1f} MB", flush=True)
+        print(f"run {i + 1}/{RUNS}: memory B {r['mem']:.1f} · GPU {r['gpu']} · churn (c) {r['global']:.1f} · true JS {r['used']:.1f} · renderer RSS {r['rss']:.1f} · sampled {r['sampled']:.1f} MB", flush=True)
     med = lambda k: statistics.median(r[k] for r in out)  # noqa: E731
-    ok = med("global") <= BUDGET and med("gpu") <= GPU_BUDGET and not any(r["errs"] for r in out)
-    print(f"MEDIAN of {RUNS}: JS + ArrayBuffers {med('global'):.1f} MB (budget {BUDGET:g}) · GPU {med('gpu'):.0f} MB (budget {GPU_BUDGET:g}) · "
-          f"true JS {med('used'):.1f} · renderer RSS {med('rss'):.1f} · sampled total {med('sampled'):.1f} MB (reference) → {'ok' if ok else 'OVER'}")
+    ok = med("mem") <= BUDGET and med("gpu") <= GPU_BUDGET and (not CHURN or med("global") <= CHURN) and not any(r["errs"] for r in out)
+    print(f"MEDIAN of {RUNS}: memory B {med('mem'):.1f} MB (budget {BUDGET:g}) · GPU {med('gpu'):.0f} MB (budget {GPU_BUDGET:g}) · churn (c) {med('global'):.1f} MB"
+          f"{f' (ratchet {CHURN:g})' if CHURN else ''} · true JS {med('used'):.1f} · renderer RSS {med('rss'):.1f} · sampled total {med('sampled'):.1f} MB (reference) → {'ok' if ok else 'OVER'}")
     return 0 if ok else 1
 
 
@@ -177,7 +194,9 @@ def true_used(path):
                 and "usedHeapSizeBefore" in e.get("args", {})), default=0)
     glob = max((e["args"]["value"]["global_consumed_bytes"] for e in ev if e.get("pid") in pids and isinstance(e.get("args", {}).get("value"), dict)
                 and "global_consumed_bytes" in e["args"]["value"]), default=0)
-    return used / 2**20, glob / 2**20
+    dom = max((e["args"]["value"]["embedder_size_at_last_gc"] for e in ev if e.get("pid") in pids and isinstance(e.get("args", {}).get("value"), dict)
+               and "embedder_size_at_last_gc" in e["args"]["value"]), default=0)
+    return used / 2**20, glob / 2**20, dom / 2**20
 
 if __name__ == "__main__":
     sys.exit(main())

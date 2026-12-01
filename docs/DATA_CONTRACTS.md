@@ -86,6 +86,15 @@
 >     `note` says what the shares count.
 >   * **world.json** `tables.cover` entries have no `color`/`nlcd`; `tables.notes: {water, relief, cover, provinces}`.
 > * **Vietnam-only files** (all optional, `version: 1`, built by `pipeline/build/ext_*.py`, `places.py`, `timeline.py`):
+>   * **communes_land.json** (lazy, ~57 kB gzipped; pipeline/build/ext_communes_land.py, reads only web/data): the map's
+>     hex statistics carried onto the real units by area-weighted overlap (each ring clipped to each 5 km hex).
+>     `{version, as_of, sources, years: {land: 2021, wp: 2025}, freshness: {max_age_years, rule}, groups: [built, farm,
+>     forest, open], wet_note, rules, fields: [px, py, wp, land, wet], ids (communes.json order), units: [[px, py (pole
+>     of inaccessibility, map units), wp (WorldPop 2025 estimate, people), land ([4] % of the classified land, ESA
+>     WorldCover 2021), wet (share of the outline on hexes the map draws as water)]], provinces: {abbr: {i, units, pop
+>     (official 2025 populations summed), pop_units, land, wet (of the admin_geo.json 34 outline)}}}`. A figure older
+>     than the freshness rule is null (client: web/js/ext/communes/land.js applies it again at run time). Read by the
+>     City View (badges, the units note) and the commune card (land use, the water note).
 >   * **communes.json** (lazy): `{year, as_of (date of the NSO register the types match), sources, vintage, rules,
 >     kinds: [Xã, Phường, Đặc khu], q, unit_km, count, official_2025: {total, communes, wards, special}, official_now
 >     (same, NSO register), changes: [{id (resolution), by, province, adopted, effective, kind_from, kind_to, source,
@@ -1665,6 +1674,15 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   `lensLevel(w, lens)`, `unitColours`). ext/basemap sets `w.admin`, fills world.js stateOutline's cache
   (`w.stateOutlines`, the selection glow on the real border) and `w.provinceAt(x, y)` (main.js click: the province
   whose outline holds the point, else the hex owner).
+- Land only (owner, 2026-12-01: real units, one boundary system, drawn on land): every admin outline and fill is cut
+  to the drawn shore (render/art/water.js `strokeOnLand(ctx, w, path, draw)`: the unit's border clipped to the land,
+  then the shore clipped to the unit, so the line is the border of unit ∩ land; fills clip to `shoreRegions(w).land`).
+  Used by the selected province (render/map.js, whose dimming also covers the unit's own waters), the admin borders,
+  the search highlight, the province hover (ext/hexlife), story stages, the communes layers and the City View. The
+  City View shows the city's 2025 province (ext/cityView/unit.js: states.json figures with the 5-year rule, citizens
+  and districts added up over its former provinces) on the same outline a click on the province shows, with its
+  communes and wards (communes.json) and their badges (communes_land.json); no hexes. Gate: tools/regress/checks/
+  230_cityview_units.py (no bright pixel over the sea, every sea pixel dimmed, the same outline).
 - Island outlines (stream map2d): web/data/islands2d.json (pipeline/build/ext_islands2d.py; sources map2d_osm_islands
   — an Overpass extract of every natural=coastline way of Hoàng Sa and Trường Sa, pipeline/sources_map2d.py — and
   h3_osm_vietnam through data/interim/country/osm.pkl when present; ODbL; 339 kB, 108 kB gzipped, lazy from hex

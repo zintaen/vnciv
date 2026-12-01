@@ -88,7 +88,7 @@ export function createLive(S) {
     let L3;
     [vehmix, schools, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
     if (my !== gen) return;
-    life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools, ms: S.hourMs?.() ?? null }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing

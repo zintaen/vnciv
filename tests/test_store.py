@@ -202,7 +202,9 @@ class WebBinariesTest(unittest.TestCase):
         import subprocess
         tracked = subprocess.run(["git", "ls-files", "web/assets"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
         big = [f for f in tracked if store.web_kind(f) and (ROOT / f).stat().st_size >= store.WEB_MIN]
-        self.assertEqual(sorted(set(big) - set(man)), [], "run tools/store.py web-scan")
+        self.assertEqual(big, [], "a lazy web binary of 200 kB or more lives on the CDN, not in git: add its path to "
+                                  ".gitignore (CDN binaries block), git rm --cached it, run tools/store.py web-scan, "
+                                  "and the owner runs web-push + web-verify before the merge")
 
 
 if __name__ == "__main__":

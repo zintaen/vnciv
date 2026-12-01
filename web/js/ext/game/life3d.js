@@ -73,7 +73,7 @@ export function schoolPlaces(C, doc) {
 }
 
 /** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
-export function createLife({ world, C, crowd, phone, vehmix = null, schools = null }) {
+export function createLife({ world, C, crowd, phone, vehmix = null, schools = null, ms = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
   const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
   const landcover = (C.buildings?.length || 0) > 6000 ? "city" : "town"; // (the catalog's habitat.landcover of the scene)
@@ -88,8 +88,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); else worldKinds(); }));
   // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
   // street trees) filled with the catalog's kinds for this region, month and hour (spawn.json slots)
+  let kindsMs = ms; // (the scene's fixed hour as a time, mode.setHour; null: the clock)
   function worldKinds() {
-    const now = Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day, landcover };
+    const now = kindsMs ?? Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day, landcover };
     const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
     world.setLifeKinds?.({
       animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
@@ -218,6 +219,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
       for (const e of c.values()) if (!best || e.n > best.n) best = e;
       return best;
     },
+    /** The hour was fixed (mode.setHour; ms: that time, null: the clock again): the animals, boats and street trees of
+     *  that hour (a heron at night, dogs and chickens by day). */
+    rekind(ms) { kindsMs = ms; if (ready) worldKinds(); },
     /** Plans made so far: [[kind, groups placed]] (why a spot stays empty). */
     plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y)]),
     stats: () => ({ places: fixed.length + shops.length, members: shown.size, acts: [...new Set([...shown.values()].map((s) => s.q.act))] }),

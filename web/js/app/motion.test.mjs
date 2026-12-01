@@ -82,3 +82,20 @@ console.log("motion ok");
   off();
 }
 console.log("motion release ok");
+// A cover that let go of something gives the collector a moment before the covering view builds (motion.settled).
+{
+  const off = M.releasable({ id: "s", release: () => true });
+  M.pause(true, "game");
+  let done = false;
+  M.settled().then(() => { done = true; });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(!done, "waits after a release that freed something");
+  M.pause(false, "game"); off();
+  const off2 = M.releasable({ id: "n", release: () => false });
+  await new Promise((r) => setTimeout(r, 900));
+  M.pause(true, "x");
+  let at = false; await M.settled().then(() => { at = true; });
+  assert.ok(at, "at once when nothing was freed");
+  M.pause(false, "x"); off2();
+}
+console.log("motion settled ok");

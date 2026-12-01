@@ -91,7 +91,7 @@ export function mount(app, on) {
   // the icons (claimed in the shared declutter), worship crowds, lighthouse glows and ferry boats. Both draw only on
   // frames the map draws anyway; active() asks for frames only while a light flashes or a boat crosses in view.
   const dec = {}; // waterway class → {lines: [{p, b, n, cls}], tiles: Map(key → Path2D)}
-  app.motion?.releasable?.({ id: "sacred-lines", release() { for (const k in dec) delete dec[k]; } }); // (covered: decoded again, in step, on the next draw)
+  app.motion?.releasable?.({ id: "sacred-lines", release() { const n = Object.keys(dec).length; for (const k in dec) delete dec[k]; return n > 0; } }); // (covered: decoded again, in step, on the next draw)
   const TILE = 400;
   let get = null, fRoutes = null;
   const tiles = (lines) => {

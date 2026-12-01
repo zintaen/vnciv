@@ -188,6 +188,7 @@ export async function install(app) {
       had = [];
       for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
       if (had.length) ver++;
+      return had.length > 0;
     },
     restore() { const h = had || []; had = null; return Promise.all(h.map((sc) => (sc.state === 0 ? load(sc) : null))); },
   });

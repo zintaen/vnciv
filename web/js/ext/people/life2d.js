@@ -233,7 +233,9 @@ export function createLife2D(H) {
     id: "people-life",
     release() {
       had = { lp: !!LP, keys: [...plans.keys()].filter((k) => plans.get(k)).slice(-C_TILES).map((k) => k.split("/").map(Number)) }; // (the last view's tiles only)
+      const freed = !!(LP || plans.size || CC || sPts);
       LP = null; lpLoading = null; plans.clear(); CC = null; ccP = null; SD = null; sdP = null; sPts = null; sKey = "";
+      return freed;
     },
     restore() {
       const h = had; had = null;

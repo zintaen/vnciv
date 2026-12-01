@@ -221,13 +221,17 @@ export function createMotion({ requestDraw }) {
   // Covered, the map's layers let go of what only their close zooms need (motion.releasable: one hook each, release()
   // as the first view covers the map, restore() as the last one leaves); the map draws again once every restore() has
   // settled (≤ RESTORE_MS): meanwhile its last frame stays on the canvas, so nothing pops in.
-  const covers = new Set(), RESTORE_MS = 2500;
-  let restoring = null;
+  const covers = new Set(), RESTORE_MS = 2500, SETTLE_MS = 800;
+  let restoring = null, releasedAt = -1e9;
   motion.pause = (v, who = "") => {
     const was = pausedBy.size > 0;
     if (v) pausedBy.add(who); else pausedBy.delete(who);
     const now = pausedBy.size > 0;
-    if (now && !was && !restoring) for (const h of covers) { try { h.release(who); } catch (err) { console.warn(`motion: release ${h.id}`, err); } }
+    if (now && !was && !restoring) {
+      let freed = false;
+      for (const h of covers) { try { freed = !!h.release(who) || freed; } catch (err) { console.warn(`motion: release ${h.id}`, err); } }
+      if (freed) releasedAt = performance.now();
+    }
     if (now) { paused = true; return; }
     if (!was) return;
     const all = [...covers].map((h) => { try { return h.restore?.(); } catch (err) { console.warn(`motion: restore ${h.id}`, err); return null; } }).filter((r) => typeof r?.then === "function");
@@ -244,6 +248,14 @@ export function createMotion({ requestDraw }) {
    *  covering view's pause name), restore()
    *  → Promise | void (the map draws again once it settles)} → unregister. */
   motion.releasable = (h) => { covers.add(h); return () => covers.delete(h); };
+  /** A covering view's first big allocation waits on this: when the cover let go of something (a release() returned
+   *  true), SETTLE_MS after it and an idle moment, so the collector takes the map's dead buffers before the build; at once
+   *  otherwise. */
+  motion.settled = () => {
+    const wait = releasedAt + SETTLE_MS - performance.now();
+    if (wait <= 0) return Promise.resolve();
+    return new Promise((r) => setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 400 }) : r()), wait));
+  };
   /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */
   motion.paused = () => paused;
   motion._wants = () => {

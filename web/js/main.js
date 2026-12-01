@@ -513,7 +513,7 @@ async function main() {
   }
   function runWarm(deadline) {
     warm.handle = 0;
-    if (document.hidden || cam.moving || gestureZoom || warm.sig !== warmSig()) { warm.jobs = []; return; }
+    if (document.hidden || cam.moving || gestureZoom || motion.paused() || warm.sig !== warmSig()) { warm.jobs = []; return; } // (covered: no sprite caches built under the role-play)
     if (!warm.cv) {
       warm.cv = document.createElement("canvas");
       warm.cv.width = warm.cv.height = 8; // stamps land off-canvas; only the sprite caches get painted

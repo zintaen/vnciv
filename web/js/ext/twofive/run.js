@@ -337,11 +337,11 @@ export function start(app) {
     const sc = ready, [mx, my] = cam0.toWorld(sx, sy), [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
     if (Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M) return; // (the city is built inside the square only)
     opening = true; stats.a1 = "loading";
-    const had25 = !!app.atlas25d?.world, pitch0 = app.atlas25d?.pitch() ?? undefined; // (the 2.5D atlas's world, let go as the map is covered below: a moment for the collector before the city builds, so the two never add up)
+    const pitch0 = app.atlas25d?.pitch() ?? undefined; // (taken before the cover drops the 2.5D atlas's world; the city builds once what the cover let go is collected: M.settled)
     M.pause(true, "twofive-street"); // (covered from the start: the map's last frame holds while the city builds, its layers' close-zoom memory let go)
     document.body.style.cursor = "progress";
     const layer = L;
-    new Promise((r) => setTimeout(r, had25 ? 1500 : 0)).then(() => import("./street.js")).then((m) => m.openStreet(app, { layer, sc, x, y, phone, pitch0, onState(t) {
+    (M.settled?.() ?? Promise.resolve()).then(() => import("./street.js")).then((m) => m.openStreet(app, { layer, sc, x, y, phone, pitch0, onState(t) {
       stats.a1 = t === -1 ? "" : t;
       if (t !== -1) return;
       street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)

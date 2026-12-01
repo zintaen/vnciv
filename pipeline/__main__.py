@@ -25,17 +25,25 @@ def cmd_refresh(*args):
     sys.exit(main(list(args)))
 
 
+TILES_CDN = "https://tiles.atlasvn.online/"  # the public tile archives (web/data/h3.json, game/*.json: each "url")
+
+
 def _range_handler():
     import http.server
     import os
     import re
 
     class RangeHandler(http.server.SimpleHTTPRequestHandler):
-        """SimpleHTTPRequestHandler plus single byte ranges (the detailed grid reads its PMTiles archive by range)."""
+        """SimpleHTTPRequestHandler plus single byte ranges (the detailed grid reads its PMTiles archive by range). A
+        tile archive under dev/ with no local copy (a fresh clone, a CI runner) is read from the tiles CDN, where the
+        live site reads it (the same file name), and relayed: same origin, so the CDN's CORS list doesn't matter."""
 
         def send_head(self):
             m = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
             path = self.translate_path(self.path)
+            rel = self.path.split("?")[0]
+            if rel.startswith("/dev/") and rel.endswith(".pmtiles") and not os.path.isfile(path):
+                return self.from_cdn(TILES_CDN + rel.rsplit("/", 1)[1])
             if not m or not os.path.isfile(path):
                 return super().send_head()
             f = open(path, "rb")
@@ -55,6 +63,26 @@ def _range_handler():
             self.send_header("Accept-Ranges", "bytes")
             self.end_headers()
             return f
+
+        def from_cdn(self, url):
+            import urllib.error
+            import urllib.request
+            head = {"User-Agent": "vnciv-dev"} | ({"Range": self.headers["Range"]} if self.headers.get("Range") else {})
+            try:
+                r = urllib.request.urlopen(urllib.request.Request(url, headers=head, method=self.command), timeout=60)
+            except urllib.error.HTTPError as e:
+                self.send_error(e.code)
+                return None
+            except OSError:
+                self.send_error(502, "tiles CDN unreachable")
+                return None
+            self.send_response(r.status)
+            for k in ("Content-Type", "Content-Range", "Content-Length", "Accept-Ranges"):
+                if r.headers.get(k):
+                    self.send_header(k, r.headers[k])
+            self.end_headers()
+            self._left = int(r.headers.get("Content-Length") or 0)
+            return r
 
         def copyfile(self, source, outputfile):
             left = getattr(self, "_left", None)

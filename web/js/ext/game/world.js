@@ -16,6 +16,7 @@ import { deckLift, densify } from "./landmarks.js";
 import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome } from "./world/materials.js";
+import { setKtxRenderer } from "./world/ktx2.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -89,6 +90,7 @@ export async function buildWorld(C, opts) {
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
   const renderer = shared || (gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }));
+  setKtxRenderer(renderer); // (the KTX2 textures' GPU formats: world/ktx2.js; the WebGPU path keeps the WebP ones)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;

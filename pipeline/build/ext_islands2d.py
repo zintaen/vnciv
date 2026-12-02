@@ -96,6 +96,46 @@ def rings_of(ways):
     return out
 
 
+def chains_of(ways):
+    """Join ways sharing end points into the longest chains, starting from the ways nothing leads into; closed rings are
+    left to rings_of. Pure: tests/test_islands2d.py."""
+    key = lambda p: (round(p[0], 7), round(p[1], 7))
+    starts, ends = {}, {key(w[-1]) for w in ways}
+    for k, w in enumerate(ways):
+        starts.setdefault(key(w[0]), []).append(k)
+    order = [k for k, w in enumerate(ways) if key(w[0]) not in ends] + list(range(len(ways)))
+    used, out = set(), []
+    for k in order:
+        if k in used:
+            continue
+        used.add(k)
+        c = list(ways[k])
+        while (nxt := next((j for j in starts.get(key(c[-1]), []) if j not in used), None)) is not None:
+            used.add(nxt)
+            c += ways[nxt][1:]
+        if key(c[0]) != key(c[-1]):
+            out.append(c)
+    return out
+
+
+def _side(W, xy):
+    """+1 when the land is on the left of the chain's direction in map units (x right, y as W.proj gives it), -1 on the
+    right: the majority of points a quarter hex either side."""
+    R, votes = W.grid.radius, 0
+    for k in range(1, len(xy) - 1, max(1, len(xy) // 400)):
+        t = xy[k + 1] - xy[k - 1]
+        n = np.array([-t[1], t[0]]) / (np.hypot(*t) or 1) * 0.25 * R
+        for sgn in (1, -1):
+            c = W.grid.cell_at(float(xy[k][0] + sgn * n[0]), float(xy[k][1] + sgn * n[1]))
+            votes += sgn if c >= 0 and W.land(c) else 0
+    return 1 if votes >= 0 else -1
+
+
+# the mainland coast, OSM, for the 2D map from the zoom where the grid's smoothed coast reads off (loop 2D, owner
+# 2026-12-02: the full mainland coast): two levels of simplification, both lazy (ext/islands2d)
+COAST_TOLS = {"100": 0.5, "10": 0.05}  # file suffix (m) → Douglas–Peucker tolerance, map units
+
+
 def _on_vietnam(W, xy):
     """Does the ring touch Vietnam's land as the grid has it (one of its vertices, or its middle, on a hex the grid gives
     to Vietnam)? (Cát Bà's middle falls on a sea hex; the neighbours' islands touch none.)"""
@@ -141,6 +181,16 @@ def build():
         big.append({"a": round(km2, 2), "p": d.ravel().tolist()})
     big.sort(key=lambda o: -o["a"])
     write_web("islands2d_big.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": f"Coastline rings of {MAX_KM2} to {BIG_MAX_KM2} km² whose middle is on Vietnam's land (the big islands; the small ones are islands2d.json)."}, "sources": srcs, "islands": big})
+    main = [np.array([W.proj(lon, lat) for lon, lat in c], dtype=np.float64) for c in chains_of(ways)]
+    main = [xy for xy in main if _on_vietnam(W, xy)]
+    for suf, tol in COAST_TOLS.items():
+        ch = []
+        for xy in main:
+            q = np.round(xy[dp(xy, tol)] * Q).astype(np.int64)
+            d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64))
+            ch.append({"side": _side(W, xy), "p": d.ravel().tolist()})
+        write_web(f"coast2d_{suf}.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": "The open coastline chains that touch Vietnam's land: the mainland coast, Hà Tiên to Móng Cái (owner 2026-12-02).", "geometry": f"Projected to map units, simplified (Douglas–Peucker, {tol * 200:.0f} m), integers of map units × {Q}, delta-encoded; side: +1 land on the left of the chain in map units, -1 on the right."}, "sources": srcs, "chains": ch})
+        print(f"    coast2d_{suf}: {len(ch)} chains, {sum(len(o['p']) // 2 for o in ch):,} vertices")
     print(f"    islands2d_big: {len(big)} big islands, {sum(len(o['p']) // 2 for o in big):,} vertices")
     print(f"    islands2d: {len(rings):,} closed coastline rings, {kept:,} kept, {sum(len(o['p']) // 2 for o in out):,} vertices")
 

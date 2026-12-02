@@ -301,7 +301,7 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
   if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
   const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
   const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
-  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}`;
+  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}|${w.coastV || 0}`; // (coastV: the OSM coast's land mask, ext/islands2d)
   const cellsAround = (ix, iy) => {
     const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
     const cells = [];

@@ -1,5 +1,5 @@
 // core/scale: the 2D figures' size law, one for every layer (the catalog's scale; scale.test.mjs keeps them equal).
-export const SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14], [2000, 13.365], [5000, 12.569], [15000, 11.678], [53613, 10.723]];
+export const SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14], [1500, 9.333], [2000, 7], [2500, 5.6], [3000, 4.667], [4000, 3.5], [15000, 6.19], [53613, 10.723]]; // (1000 → 4000: the 2.5D band, constant on-screen size)
 export const A1_END_RPX = 53613; // (the A1 street view's end: true scale)
 /** True scale (css px per metre) at hex radius Rpx. */
 export const trueScale = (Rpx) => Rpx / 5000;
@@ -16,6 +16,12 @@ export function symbolPxPerM(Rpx, t = SYMBOL_PX_BY_ZOOM) {
 }
 /** The longest a figure is drawn (css px). */
 export const FIGURE_MAX_PX = 120;
+/** The tallest an upright thing (taller than it is long or wide: a lamp post, a flag, a pole) stands on the size law, in
+ *  model metres: a person's law with a 7.5 m lamp on it stood 110 px tall over the city, a black spindle mid-scroll (loop
+ *  2D). A thing lower than this, or longer than tall, keeps the law. */
+export const UPRIGHT_MAX_M = 2.2;
+/** The law's px per metre for a model of size [w, h, l] m: an upright one scaled down to UPRIGHT_MAX_M tall. */
+export const uprightFit = (pxPerM, size) => { const h = size?.[1] ?? 0; return h > UPRIGHT_MAX_M && h > Math.max(size[0], size[2] ?? 0) ? (pxPerM * UPRIGHT_MAX_M) / h : pxPerM; };
 /** A mover on a carrier (lane, river): its width at most 0.8 of the carrier's drawn width. */
 export const carrierFit = (pxPerM, widthM, carrierPx) => (carrierPx > 0 && widthM > 0 ? Math.min(pxPerM, (0.8 * carrierPx) / widthM) : pxPerM);
 /** The drawn roads widen with the zoom: 1 to 2 from hex radius 40 to 300. */

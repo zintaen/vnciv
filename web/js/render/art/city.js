@@ -84,7 +84,9 @@ export function metroSpill(w) {
 }
 
 /** Is (x, y) (map units) on a hex the map draws as a city tile (a city's own hex or a metro's spill)? The ground the 2D
- *  figures stand on there is the city's art (core/rules.js habitatOk: cover "city"). */
+ *  figures stand on there is the city's art: CITY_COVER, the catalog land covers it stands for (core/rules.js habitatOk;
+ *  every city of the map, a provincial town too, is drawn this way). */
+export const CITY_COVER = ["city", "town"];
 export const cityArtAt = (w, x, y) => { const c = w.grid.cellAt(x, y); return c >= 0 && (w.cityByCell.has(c) || metroSpill(w).has(c)); };
 
 /** Zoomed far out only the big cities show at all. */
@@ -709,6 +711,7 @@ function paintVillage(p, seed, Rpx) {
 
 /** Blocks of the tile: {L (pitch), sw (street width), bh (block half size), lots: [{x, y, u, v, c, id, type}],
  *  fringe: [{x, y, id}]} (km). */
+const EDGE_WOBBLE = 0.22;
 function gridLayout(cls, seed, R, Rpx, capital, old) {
   const L = Math.max(cls.lot * R, (LOT_MIN_PX / Rpx) * R);
   const sw = Math.max(L * 0.19, (1.3 / Rpx) * R);
@@ -721,8 +724,11 @@ function gridLayout(cls, seed, R, Rpx, capital, old) {
     for (let v = -n; v <= n; v++) {
       const [x, y] = iso(u * L, v * L);
       const id = (u + 64) * 131 + (v + 64);
-      const rho = Math.max(...foot(x, y, half, half).map((q) => hexRho(q[0], q[1], R)));
-      const rc = hexRho(x, y, R);
+      // (the built-up edge wavers with the angle by a fixed draw per tile, ± EDGE_WOBBLE: a stack of blocks cut at one
+      // hex radius read as a little hexagon, repeated over a city carpet as a honeycomb, loop 2D)
+      const th = Math.atan2(y, x), wob = 1 + EDGE_WOBBLE * (0.6 * Math.sin(2 * th + H(0, 31) * 6.283) + 0.4 * Math.sin(3 * th + H(0, 32) * 6.283));
+      const rho = Math.max(...foot(x, y, half, half).map((q) => hexRho(q[0], q[1], R))) / wob;
+      const rc = hexRho(x, y, R) / wob;
       const reserved = capR && reservedBySquare(u * L, v * L, L, capR);
       const cut = !reserved && rc > cls.extent * 0.68 && H(id, 10) < cls.ragged;
       if (rho <= cls.extent && !cut) {
@@ -1336,12 +1342,21 @@ function paintSuburbGround(g, upx, v, kind) {
   // Ground: a soft round patch fading into the land around it (phase K, seamless base map: a hex-shaped plate showed
   // the grid again), overlapping its urban neighbours so built-up land merges; then soft tone variation.
   const r1 = Math.min(0.92, small ? plan.lim + 0.12 : 0.92); // the sprite box is ±0.92 across
-  const gg = g.createRadialGradient(0, 0, 0, 0, 0, r1);
-  gg.addColorStop(0, css(plan.ground, 0.9));
-  gg.addColorStop(small ? 0.7 : 0.62, css(plan.ground, 0.88));
-  gg.addColorStop(1, css(plan.ground, 0));
-  g.fillStyle = gg;
-  g.fillRect(-r1, -r1, 2 * r1, 2 * r1);
+  // (a few overlapping soft lobes by a fixed draw, not one disc: one round patch a cell read as pale circles on the
+  // open land round TP.HCM, loop 2D)
+  const lr = rng(v * 977 + 3);
+  for (let k = 0; k < 4; k++) {
+    const a = lr() * 6.283, d = r1 * (k ? 0.18 + 0.22 * lr() : 0.12 * lr()), rk = r1 * (k ? 0.55 + 0.25 * lr() : 0.72);
+    const ox = Math.cos(a) * d, oy = Math.sin(a) * d;
+    const gg = g.createRadialGradient(ox, oy, 0, ox, oy, rk);
+    // (lighter than the opaque plate it was: the cells' patches sat on a regular lattice and read as rows of pale
+    // circles; a fainter tone lets the land show through and the lattice fade)
+    gg.addColorStop(0, css(plan.ground, k ? 0.3 : 0.5));
+    gg.addColorStop(small ? 0.7 : 0.6, css(plan.ground, k ? 0.25 : 0.42));
+    gg.addColorStop(1, css(plan.ground, 0));
+    g.fillStyle = gg;
+    g.fillRect(-r1, -r1, 2 * r1, 2 * r1);
+  }
   g.save();
   g.beginPath();
   g.arc(0, 0, small ? plan.lim + 0.04 : 0.86, 0, Math.PI * 2);

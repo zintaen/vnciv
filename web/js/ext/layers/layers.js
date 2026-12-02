@@ -54,12 +54,44 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   // While a lens colours the map, roads and rail fade so the data stays readable.
   const lensAlpha = (o) => (o.lens ? 0.55 : 1);
 
+  // From BORDER_CLIP_RPX the roads stop at the national border: a hex road runs between the centres of hexes the grid
+  // gives to Vietnam, and a border hex's centre can lie abroad (QL.22 drawn ~1.5 km into Cambodia, loop 2D L3). The clip:
+  // the provinces' real outlines (ext/basemap) and the water hexes (a causeway over a bay stays). Cached per outline set.
+  const BORDER_CLIP_RPX = 30;
+  let clipOf = null, clipPath = null;
+  function nationClip(w) {
+    const A = w.admin?.["34"];
+    if (!A) return null;
+    if (clipOf === A) return clipPath;
+    // (every ring wound the same way, so the nonzero fill is their union: a province ring and a water hex wound
+    // against each other would cut a hole where they overlap)
+    const P = new Path2D(), g = w.grid;
+    const ring = (pts) => {
+      let a = 0;
+      for (let k = 0, n = pts.length; k < n; k += 2) { const j = (k + 2) % n; a += pts[k] * pts[j + 1] - pts[j] * pts[k + 1]; }
+      const n = pts.length >> 1, at = (k) => (a >= 0 ? k : n - 1 - k);
+      P.moveTo(pts[2 * at(0)], pts[2 * at(0) + 1]);
+      for (let k = 1; k < n; k++) P.lineTo(pts[2 * at(k)], pts[2 * at(k) + 1]);
+      P.closePath();
+    };
+    for (const L of A.loops.values()) for (const pts of L) ring(pts);
+    const hex = g.corners.flat(), q = new Float64Array(12);
+    for (let i = 0; i < g.size; i++) {
+      if (!w.water[i]) continue;
+      const x = g.cx(i), y = g.cy(i);
+      for (let k = 0; k < 12; k += 2) { q[k] = x + hex[k]; q[k + 1] = y + hex[k + 1]; }
+      ring(q);
+    }
+    clipOf = A; clipPath = P;
+    return P;
+  }
   const roads = {
     id: "roads", z: 55, minRpx: ROAD_MIN_RPX,
     visible: () => !!on.roads && !!m.net,
     sig: ver,
     draw(ctx, vp, w, o) {
       ctx.globalAlpha = lensAlpha(o);
+      if (o.Rpx >= BORDER_CLIP_RPX) { const c = nationClip(w); if (c) ctx.clip(c); } // (the layer's own save/restore: map.js)
       drawRoads(ctx, m.net, vp, o);
     },
   };
@@ -187,7 +219,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     const city = cv?.city;
     if (!city) return "";
     const mm = cv.model;
-    return `${city.id}:${(mm?.placed || []).length}:${(mm?.inCity || []).length}`;
+    return `${city.id}:${(mm?.placed || []).length}:${(mm?.inCity || []).length}:${(mm?.units || []).length}`;
   };
   const plates = {
     id: "plates", z: 68, minRpx: 30,
@@ -232,10 +264,10 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     o.screen();
     const busy = districtCells();
     const placed = bannerRects(o, vp);
-    // In the City View, the open metro's hexes carry district plaques, yield chips and site labels (drawn over the
+    // In the City View, the open province's communes carry district plaques, badges and site labels (drawn over the
     // map each frame), so no fort or wonder plate may stand on them: the dock lists those sites instead.
     const mm = app?.cityView?.city ? app.cityView.model : null;
-    for (const t of mm?.tiles || []) {
+    for (const t of mm?.units || []) {
       if (t?.x == null || t?.y == null) continue;
       const [hx, hy] = o.toScreen(t.x, t.y);
       placed.push([hx - o.Rpx * 0.95, hy - o.Rpx, hx + o.Rpx * 0.95, hy + o.Rpx * 1.05]);

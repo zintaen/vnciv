@@ -43,7 +43,9 @@ Handoff 2026-12-01 (previous session):
 - **L3 root cause:** hex-cell ownership vs the real border. QL.22 is drawn about 1.5 km into Cambodia. Clip national
   roads to the national outline at close zoom.
 - **Lower:**
-  - 3–9 delta road vehicles 2–4 px off-road at s 10 (street/index, one hex-road end).
+  - CLOSED 2026-12-02: the "delta road vehicles off-road" class. Its cause was hex-road traffic under a scene square's
+    veil (fixed: ext/world veiledAt). A survey at s 3/10 over HCM, Hà Nội, Cần Thơ, the Mekong, Đà Nẵng, Vinh, Huế and
+    Quy Nhơn found 0 off-road of 160-7200 vehicles in both modes.
   - Habitat counts are higher in models mode at Hà Nội; recheck the place-bound exemption there.
   - The sweep2d "Infinity" oversize and the 1760 px glyph blits are tool artefacts.
   - Living layer icons overlap traffic at L2.
@@ -53,6 +55,66 @@ Handoff 2026-12-01 (previous session):
     measure (hn ~43, hcm ~86; main 39 / 89).
   - Any console warning fails a regress check.
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
+- CI-only regress failures (software GL, slower runner; pass locally on a GPU), in tools/regress/known_failures.txt with their causes: empty layers=, phone drag long task, motion2d (evening), pile up [models], city-tile habitat share (both modes). Make them wait on conditions (frames drawn, figures counted) rather than fixed frames or times, then take the lines off and lower MAX in tests/test_regress_known.py.
+
+- From main's review of HCM s12 21:30 models (2026-12-02):
+  - (fixed locally, next PR) a dense white speckle cloud over District 1: the 2.5D square traffic's lamp glows on
+    vehicles a tenth of a pixel long.
+  - The city reads as hexagon-shaped clusters at s12, with gaps between the hex cells (the owner complained about "lục
+    giác" before). Make it a rule if feasible: no visible tile-shape outline in built-up density (render/art/city.js).
+
+- From main's review of round 6 shot 03 (HCM s12, 2026-12-02), worked locally in round 7:
+  - (a) each city sub-tile was a hex-shaped stack of blocks (a honeycomb over the carpet): its built-up edge now wavers
+    by a fixed draw per tile (render/art/city.js gridLayout EDGE_WOBBLE);
+  - (b) pale round patches on the open land round TP.HCM: the suburb cells' ground (paintSuburbGround), on the hex
+    lattice: now a few faint lobes, not one opaque disc;
+  - (c) District 1's street square as a round disc: its fade mask is now a centre disc and seven lobes by a fixed draw
+    (ext/world fadeDisc).
+
+- Audit 2026-12-02 (local tip, models mode, s 6, 10:00; shots in the loop's scratchpad audit/):
+  - MEDIUM: Đà Nẵng, hex-road stubs run out over the bay (three short tan pieces off the shore at s 6). Likely cause:
+    render/art/improvements.js roadGround allows water within 0.5 R (2.5 km) of any long bridge (Thuận Phước). Tighten
+    the bridge reach and check that the real bridges still connect.
+  - LOW: Đà Lạt, the place crowds round the market and the scene square read dense at s 6 (crowd 25 in one 32 px cell,
+    at the gate's bound); street traffic 3 off-road at s 12, once, not reproduced.
+  - LOW: pale suburb-ground patches still faintly visible round Đà Nẵng and Hà Nội (after round 7's lighter lobes).
+
+- LOW (round 8 review): two hex-road stubs on Đà Nẵng's beach run past the drawn coastline: render/art/water.js landAt
+  (the smoothed shore the roads are cut by) and the coast the map draws disagree there by a few hundred metres.
+  Dropping the spoke whole (LOW batch) left the movers on a link the map no longer drew (test_flows onroad), so it was
+  reverted to the cut. The root fix is the OSM mainland coast PR, where landAt and the drawn coast are one line.
+
+- Sweep 2026-12-02 (highland towns, islands, sea; both modes): invariants all 0 at Pleiku s6, Kon Tum s12, Hà Giang s6,
+  Điện Biên s6, Phú Quốc s3/s12, Côn Đảo s12 (crowd <= 18).
+  - MEDIUM: Phú Quốc (589 km²) draws as a smooth oval: islands2d.json keeps OSM coastline rings of 0.0005-60 km² only,
+    so the big islands come from the hex grid's smoothed shore. Raise the cap (pipeline/build islands2d, the OSM
+    extract) and let the map draw a big island's real outline instead of its hex cells; check Cát Bà too.
+  - LOW: at Trường Sa, "Đảo Sinh Tồn"'s label stands ~650 m off its islet at s 12 (the place point vs the OSM outline).
+
+- MEDIUM (main's review of islands v2, 2026-12-02): Cát Bà still the grid's smoothed coast. Its real outline is in
+  islands2d_big.json; ext/islands2d CLAIM (off) lets it claim the hexes inside it, but (a) its west edge meets Hải
+  Phòng's hexes on a straight cut (the grid has no mainland coastline there: take that stretch of OSM coast, lazy) and
+  (b) the land it adds gets the land field but not the hexes' figures and trees (the life layers place by hex land), so
+  it reads two-tone at s 12. Turn CLAIM on once both are seamless.
+
+- Sweep 2026-12-02 (central coast, both modes): Vinh, Thanh Hóa, Lý Sơn and Huế s6/s12 clean. LOW: Quy Nhơn s6, 1-7
+  street-layer motorbikes 2-3 px past the drawn road's edge near the city (the known "delta road vehicles off-road"
+  class: street/index chain ends at a hex road's end).
+
+- (from loop3d, 2026-12-01) One height per person archetype: 9 kit walkers are now a rigged figure's `visual.lod_far`
+  with `scale.lod_k` (catalog). life2d draws them at that scale. The map's sticker sheets (twofive/models.js `school:
+  P("walker_school")` and the others in run.js's figure size) still draw the kit model at its own height:
+  walker_school at 1.52 m, where the archetype is 1.35 m. To fix, read the catalog's lod_k there.
+- Sweep 2026-12-02 (south and far north, both modes): Rạch Giá, Vũng Tàu, Lào Cai, Phan Thiết, Cà Mau s6/s12 clean.
+  CLOSED (OSM coastline runs within 3 km there: the hex is real coastal water, an estuary the 5 km grid isolates;
+  left as is, main's rule). Was LOW: Cà Mau (≈3597, 8325), one isolated "coastal water" hex (water code 2) inside the land draws as a perfectly round
+  pond with a shore ring at s6: the grid's lone sea cell. Either the world build reclassifies a lone sea hex inside land
+  as land or lake, or the shore smoothing drops one-hex water lobes.
+
+- LOW (Đà Nẵng s6, after the LOW batch): the short tan piece on the bay's west side by the railway is the Nam Ô bridge's
+  real span (infrastructure.json, both ends on land), drawn by bridgeSpans on QL1's link; its approach roads on the 5 km
+  grid run off it, so it reads as a lone piece. Needs the approach roads snapped to the span's ends (a road-geometry
+  change), not a drawing rule.
 
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
@@ -99,13 +161,37 @@ Handoff 2026-12-01 (previous session):
   - main map 256.6 / 75 / 395.5; branch map 242.9 / 76 / 388.3.
 - **LOW:** street-tile water is asymmetric. Tile 1142/401 plants trees in its neighbour's water (clip_ring in
   pipeline/build/game_streets.py). Fixing it needs an archive rebuild and an owner upload.
+- **Fails on main too (2026-12-01, 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity"
+  needs `am > 50`, but #game=hn has only 2 animals, and their moving windows come out at 0, 10 or 50 from run to run
+  (main twice: am 50 then 0; walkers pass). The floor depends on the clock. Scale it by the animal count, or seed the
+  animals.
 - **Fragile:**
   - The hn lake start depends on start.js heuristics: the central-landmark weight, the 0.5 preference and the 8%
     share. Re-run 210 after any crown or landmark change.
   - start.js's cover model assumes the default camera (dist 16, pitch 0.34, 1440×900).
   - If the catalog fetch takes over 1.5 s, the trees can still swap.
   - The game built cap has about 2 kB of headroom.
+- **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too: am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3. Owner exception: listed in tools/regress/known_failures.txt as REAL BUG until 2026-12-04 (shown red in the job summary, non-blocking); after that date tests/test_regress_known.py fails every PR, so the fix must remove the line and lower MAX. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
 
+- Handoff 2026-12-01 (this session): branch `wt/loop3d` at fc1052e, pushed, not landed. The heavy gates were
+  cancelled at main's request while the landing queue cleared.
+  - e0763e0: free orbit (drag or Z / X; V re-centres; follows again 4 s after the last look-around; Q stays quests);
+    leaves fade only within 2.5–5 m and on the sightline.
+  - 80f3d3f: one occupancy of the ground (place.js); parked vehicles at the kerb sized by the catalog; the validate
+    `occupied` gate; walking people always rigged; the xe ôm as the standing driver; `lod_far` / `lod_k` (school
+    1.35 m); junction plates name the crossing streets.
+  - 23f17e6: perf_heap GPU counts KTX2 and array textures.
+  - 50803c7: an endless loop in planParked where the graph's street is not drawn.
+  - efa4b4b: motion3d follows the fixed hour (also alone as wt/loop3d-motion 151103a, queued by main).
+  - a67144e: no standing group on a stroll loop.
+  - fc1052e: the player never passes through a thing (world.solid).
+  - Gates done: unit and JS tests, i18n, regen; validate --no-sim over 65 scenes (`occupied` 0); regress 210 city
+    checks.
+  - Still to run: the 210 orbit check, the full validate, a full regress (perf_heap ×5 both paths; re-baseline GPU
+    with the new count), and build + payload. Main's ruling: if the game built cap fails by ≤ 3 kB, raise it by the
+    overage + 0.5 kB in its own commit ("lazy only; occupancy/parking/orbit").
+  - Open: the street tiles' things (off the square) are not in the occupancy, so the player passes their trees. The
+    sidewalk walkers are not solid to the player.
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
@@ -114,6 +200,11 @@ Handoff 2026-12-01 (previous session):
 - W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
   hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in
   twofive/kinds.js.
+  - Done (loop2d 5e9ba16): hexlife's painted stand-ins.
+  - Out of scope (main, 2026-12-01): the regional glyphs at the national and region views in regions/index.js are map
+    symbols, not entity figures; they stay.
+  - Waiting: models.js MODELS and kinds.js PATTERN/R_MODELS move to catalog queries after the 3D loop's
+    `visual.lod_far` accessor lands in models.js (loop2d does it then).
 - W2: walkers.js WK (8 kinds while the catalog has 25 walker_*), flora TREEK, vessels BOATK, detail/draw.js TREE/SMALL
   and detail/tiles.js OLD_TREE should all come from the catalog (setLifeKinds).
 - W3: missing LOD levels. house_cap4 has only LOD0–1 and tree_bach_dan only LOD0–2 (about 6 M triangles a frame on
@@ -121,3 +212,4 @@ Handoff 2026-12-01 (previous session):
 - W4 trees (blob crowns, winter models), W5 facades (flat box buildings), W6 characters (low-poly people). Each must
   state its GPU cost against the 100 MB cap.
 - 2.5D follow-up: animals in the band handed to the 3D world's own life at true size, where memory allows.
+- CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.

@@ -19,12 +19,14 @@ import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { symbolPxPerM } from "../../core/scale.js";
 import { stateOutline } from "../../world.js";
-import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
+import { strokeOnLand } from "../../render/art/water.js";
 import { hash01 } from "../../hex.js";
 import { gaitT } from "../../core/util.js";
-import { atlasReady, drawSprite as drawAtlas } from "../street/atlas.js";
+import { drawSprite as drawAtlas } from "../street/atlas.js";
+import { CARRIER } from "../twofive/hook.js";
+import { riverHalfWidthAt } from "../../render/art/water.js";
 import { grazeState, grazeWalk, pingPong, workFrame } from "../people/plan.js";
-import { lifeAt, riverSpots, LIFE_SPRITES } from "./life.js";
+import { lifeAt, riverSpots } from "./life.js";
 
 const LIFE_MIN_RPX = 44, RING_MS = 750;
 const PCT = [["forest", "Forest"], ["crop", "Cropland"], ["pasture", "Pasture"], ["grass", "Grassland"], ["shrub", "Shrubland"],
@@ -61,8 +63,10 @@ export function install(app) {
     const o = stateOutline(w, hv.prov), s = cam.scale;
     ctx.save();
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(40,26,10,.3)"; ctx.lineWidth = 3.6 / s; ctx.stroke(o.path); // (a thin shade under it: it reads on the pale fields too)
-    ctx.strokeStyle = "rgba(255,248,226,.85)"; ctx.lineWidth = 1.5 / s; ctx.stroke(o.path);
+    strokeOnLand(ctx, w, o.path, (P, k) => { // on the province's land only (owner, 2026-12-01)
+      ctx.strokeStyle = "rgba(40,26,10,.3)"; ctx.lineWidth = (k * 3.6) / s; ctx.stroke(P); // (a thin shade under it: it reads on the pale fields too)
+      ctx.strokeStyle = "rgba(255,248,226,.85)"; ctx.lineWidth = (k * 1.5) / s; ctx.stroke(P);
+    });
     ctx.restore();
   }
 
@@ -270,25 +274,13 @@ export function install(app) {
       if (it) { it.ph = hash01(i, 820) * 6.283; life.push(it); }
     }
   }
-  function drawLife(ctx, cam, dpr, tt, f = null) {
-    const u = symbolPxPerM(R * cam.scale) / cam.scale, k = u / 0.12;
-    const upx = bucketPx(k * dpr * cam.scale, { min: 6, max: 256 });
-    const spr = (kind) => getSprite(`hexlife:${kind}`, upx, LIFE_SPRITES[kind].box, LIFE_SPRITES[kind].paint);
-    const h = 0.25 * k; // (the map's shared declutter: a buffalo or a boat is left out under an icon, a label or a crowd)
-    // the rendered figures (street/atlas.js, so the 2.5D layer's models): each faces the way it goes and steps with the
-    // ground it covers; until the atlas is in, the painted ones stand still (a painted figure has one facing)
-    const at = atlasReady(app); // (the painted buffalo, 2.6 m, is 0.32 k long)
+  function drawLife(ctx, cam, tt, f = null) {
+    const u = symbolPxPerM(R * cam.scale) / cam.scale, h = 0.25 * (u / 0.12); // (the map's shared declutter: a buffalo or a boat is left out under an icon, a label or a crowd)
+    // the catalog's figures only (street/atlas.js, so the 2.5D layer's models or their baked sprites): each faces the way it
+    // goes and steps with the ground it covers; no painted stand-ins (W1: one definition per entity)
     for (const it of life) {
-      const p = it.ph, x = it.x, y = it.y;
-      if (f?.claim && !f.claim(x - h, y - 1.5 * h, x + h, y + 0.5 * h, f.PRIORITY.crowd)) continue;
-      if (at && lifeFig(ctx, it, tt, u)) continue;
-      if (it.kind === "buffalo") drawSprite(ctx, spr("buffalo"), x, y, k);
-      else if (it.kind === "farmer") drawSprite(ctx, spr("farmer"), x, y, k);
-      else if (it.kind === "boat") drawSprite(ctx, spr("boat"), x, y, k);
-      else {
-        const d = spr("duck");
-        for (let q = 0; q < 4; q++) drawSprite(ctx, d, x + Math.cos(p + q * 1.7) * 0.07 * R, y + Math.sin(p + q * 1.7) * 0.03 * R, k);
-      }
+      if (f?.claim && !f.claim(it.x - h, it.y - 1.5 * h, it.x + h, it.y + 0.5 * h, f.PRIORITY.crowd)) continue;
+      lifeFig(ctx, it, tt, u);
     }
   }
   const PP = { p: 0, d: 1 };
@@ -305,7 +297,14 @@ export function install(app) {
     if (it.kind === "farmer") return drawAtlas(ctx, "plant", 0, p < 3.14 ? 1 : -1, 0, workFrame(tt, p) + 0.5, x, y, u);
     if (it.kind === "boat") { // up and down its stretch, bow first both ways
       const c = Math.cos(it.ang), sn = Math.sin(it.ang), th = tt * 0.16 + p, d = Math.sin(th) * 0.12 * R, go = Math.cos(th) >= 0 ? 1 : -1;
-      return drawAtlas(ctx, "sampan", 0, c * go, sn * go, tt + p, x + c * d, y + sn * d, 2.5 * u); // (unit: the boat's length, 0.3 k)
+      // (only on the river the map draws there, and no wider than 0.8 of it, core/scale.js carrierFit: its straight
+      // stretch left a bend's water, and a 5.8 m sampan on the size law stood 120 px over Hà Nội's old quarter, loop 2D)
+      const bx = x + c * d, by = y + sn * d, hw = riverHalfWidthAt(w, bx, by, app.cam.scale);
+      if (!hw) return true;
+      CARRIER.px = 2 * hw * app.cam.scale;
+      const ok = drawAtlas(ctx, "sampan", 0, c * go, sn * go, tt + p, bx, by, 2.5 * u); // (unit: the boat's length, 0.3 k)
+      CARRIER.px = 0;
+      return ok;
     }
     const a = tt * 0.3 + p; // (ducks: the flock paddles round, on the water)
     return drawAtlas(ctx, "ducks", 0, -Math.sin(a), Math.cos(a) * 0.43, tt + p, x + Math.cos(a) * 0.07 * R, y + Math.sin(a) * 0.03 * R, u);
@@ -329,7 +328,7 @@ export function install(app) {
       if (animate) { clock += clockAt ? Math.min(t0 - clockAt, 250) : 0; clockAt = t0; cap.drew(); } else clockAt = 0;
       const tt = clock / 1000;
       collectLife(cam); // (a gesture too: never hidden)
-      if (life.length && !lensOn()) drawLife(ctx, cam, f.dpr, tt, f);
+      if (life.length && !lensOn()) drawLife(ctx, cam, tt, f);
       if (!phone) drawHover(ctx, cam);
       if (!still && ringing(t0)) drawRing(ctx, cam, (t0 - ring.at) / RING_MS);
       if (perf.push(performance.now() - t0) > 120) perf.shift();

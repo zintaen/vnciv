@@ -3,6 +3,7 @@
 // clockwise), as roads.js. Handling numbers are game tuning (illustrative), not vehicle data; fuel-free; a collision
 // is a bump (the vehicle bounces and slows, nothing breaks, nobody is hurt).
 import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
+import { bodyDiscs as bodyAt } from "../world/place.js";
 
 /** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes). vmax m/s, accel m/s²,
  * brake m/s², wb wheelbase m, steer max rad, alat the lateral grip (m/s²) that caps the lock at speed, grip 1/s (how fast the motion follows the nose), r collision radius m. */
@@ -119,28 +120,47 @@ export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, 
 
 // --- parked vehicles, enter / exit ----------------------------------------------------------------------------------
 /**
- * Parked vehicles at the kerb of secondary, tertiary and residential scene roads (an illustrative rule): one every
- * `every` m on the right of each direction, 0.9 lane width outside the outer lane, not within 15 m of a junction nor in any road's lanes.
- * Kinds: motorbikes 3 in 4, else sedan / SUV. Deterministic for a seed. → [{id, kind, x, y, h}]
+ * Parked vehicles along secondary, tertiary and residential scene roads (an illustrative rule): one every `every` m on
+ * the right of each direction, not within 15 m of a junction nor in any road's lanes. Kinds: motorbikes 3 in 4, else
+ * sedan / SUV. Deterministic for a seed. → [{id, kind, x, y, h}]
+ * With `space` (core/space.js createSpace + world/place.js occupancy as space.occ) each stands just off the drawn
+ * carriageway (0.3 m behind the kerb, its whole body: `size(kind)` → [width, length], the catalog's true_m), and only
+ * where its body takes no ground another thing holds (a trunk, a post, a shop's bikes, a stall, another parked one):
+ * the ones placed take theirs ("parked"). Without it: 0.9 lane outside the outer lane (the 2D's and the tests' plan).
  */
-export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, radius = Infinity, ok = null } = {}) {
+export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, radius = Infinity, ok = null, space = null, size = null } = {}) {
   let a = seed >>> 0;
   const r = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
-  const out = [], tmp = [0, 0, 0];
+  const out = [], tmp = [0, 0, 0], occ = space?.occ, taken = [];
   for (const e of g.edges) {
     if (!e.urban || e.cls < 2 || e.len < 40) continue;
     for (const dir of [1, -1]) {
       for (let s = 15 + r() * every; s < e.len - 15 && out.length < cap; s += every * (0.6 + 0.8 * r())) {
-        pointAt(e, s, dir, laneOffset(e.lanes - 1) + LANE_W * 0.9, tmp);
+        const u = r(), kind = u < 0.4 ? "scooter" : u < 0.75 ? "underbone" : u < 0.9 ? "sedan" : "suv";
+        const off0 = laneOffset(e.lanes - 1);
+        pointAt(e, s, dir, off0 + LANE_W * 0.9, tmp);
         if (near && Math.hypot(tmp[0] - near.x, tmp[1] - near.y) > radius) continue;
-        const nr = g.near(tmp[0], tmp[1], 10);
-        if (nr && nr.d < laneOffset(nr.e.lanes - 1) + LANE_W * 0.6) continue; // in some road's lanes (another road close by)
+        let discs = null;
+        if (space) { // the body's inner side 0.3 m behind the drawn kerb (the graph's lanes and the drawn width may differ)
+          const [W, L] = size?.(kind) || [KINDS[kind].bike ? 0.7 : 1.9, KINDS[kind].bike ? 2 : 4.6];
+          pointAt(e, s, dir, off0, tmp);
+          const c0 = space.clear(tmp[0], tmp[1], 12);
+          if (!(c0 > -12 && c0 < 12)) continue; // (no drawn carriageway there: the graph's road is not drawn)
+          pointAt(e, s, dir, off0 - c0 + W / 2 + 0.3, tmp);
+          if (space.clear(tmp[0], tmp[1]) < W / 2 + 0.2) continue; // (another carriageway close by)
+          discs = bodyAt(tmp[0], tmp[1], tmp[2], W, L);
+          if (discs.some(([x, y, rr]) => space.hit(x, y, rr) || space.wet(x, y)) || occ?.hits(discs, (k) => k !== "parked") || taken.some((d) => discs.some((q) => Math.hypot(d[0] - q[0], d[1] - q[1]) < d[2] + q[2]))) continue;
+        } else {
+          const nr = g.near(tmp[0], tmp[1], 10);
+          if (nr && nr.d < laneOffset(nr.e.lanes - 1) + LANE_W * 0.6) continue; // in some road's lanes (another road close by)
+        }
         if (ok && !ok(tmp[0], tmp[1])) continue; // (ok(x, y): the caller's ground check — not in a building)
-        const u = r();
-        out.push({ id: `p${out.length}`, kind: u < 0.4 ? "scooter" : u < 0.75 ? "underbone" : u < 0.9 ? "sedan" : "suv", x: tmp[0], y: tmp[1], h: tmp[2] });
+        if (discs) taken.push(...discs);
+        out.push({ id: `p${out.length}`, kind, x: tmp[0], y: tmp[1], h: tmp[2] });
       }
     }
   }
+  occ?.set("parked", taken);
   return out;
 }
 /** The parked vehicle within `maxD` m of a player on foot, or null. */

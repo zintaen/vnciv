@@ -4,6 +4,7 @@
 // (30 fps) and holds still while the window is unfocused, when Effects are off or with reduced motion
 // (a still ring, the same information). Public as app.highlight(spec) / app.highlight(null) (main.js).
 import { stateOutline } from "../world.js";
+import { strokeOnLand } from "../render/art/water.js";
 
 const PERIOD_S = 1.8;
 const LABEL_FONT = '600 14px AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
@@ -94,18 +95,21 @@ export function createSearchHighlight({ motion, cam, w, isMobile, requestDraw, b
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       const outline = h.state != null ? stateOutline(w, h.state).path : h.path;
-      if (outline) {
+      const glowLines = (P, k) => {
         // A wide soft glow under a crisp bright line (in world km; widths in screen px / scale).
         ctx.strokeStyle = `rgba(255,190,70,${0.22 * glow})`;
-        ctx.lineWidth = 16 / s;
-        ctx.stroke(outline);
+        ctx.lineWidth = (k * 16) / s;
+        ctx.stroke(P);
         ctx.strokeStyle = `rgba(255,214,120,${0.45 * glow + 0.1})`;
-        ctx.lineWidth = 7 / s;
-        ctx.stroke(outline);
+        ctx.lineWidth = (k * 7) / s;
+        ctx.stroke(P);
         ctx.strokeStyle = h.path ? "#bfe8ff" : "#fff1c4";
-        ctx.lineWidth = (h.path ? 3 : 2.4) / s;
-        ctx.stroke(outline);
-      }
+        ctx.lineWidth = (k * (h.path ? 3 : 2.4)) / s;
+        ctx.stroke(P);
+      };
+      // a province on its land only (render/art/water.js strokeOnLand); a line (a road, a river) as it is
+      if (outline && h.state != null) strokeOnLand(ctx, w, outline, glowLines);
+      else if (outline) glowLines(outline, 1);
       // Screen space for the ring, pin and name.
       const [sx, sy] = camera.toScreen(h.x, h.y);
       if (sx < -80 || sy < -80 || sx > f.cssW + 80 || sy > f.cssH + 80) return;

@@ -65,3 +65,37 @@ assert.equal(done, 1, "effects off ends the running tween");
   assert.equal(clips.length, 1, "no clip path (far zoom), no clip");
 }
 console.log("motion ok");
+// Covered, the layers let go of their close-zoom memory (motion.releasable); the map draws again only once their
+// restore() settled (its last frame held meanwhile).
+{
+  const log = [];
+  let done;
+  const off = M.releasable({ id: "t", release: () => log.push("release"), restore: () => { log.push("restore"); return new Promise((r) => { done = r; }); } });
+  M.pause(true, "game"); M.pause(true, "a1");
+  assert.deepEqual(log, ["release"], "released once, as the first view covers the map");
+  M.pause(false, "a1"); M.pause(false, "game");
+  assert.deepEqual(log, ["release", "restore"]);
+  assert.ok(M.paused(), "held until restored");
+  done();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(!M.paused(), "drawn again once restored");
+  off();
+}
+console.log("motion release ok");
+// A cover that let go of something gives the collector a moment before the covering view builds (motion.settled).
+{
+  const off = M.releasable({ id: "s", release: () => true });
+  M.pause(true, "game");
+  let done = false;
+  M.settled().then(() => { done = true; });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(!done, "waits after a release that freed something");
+  M.pause(false, "game"); off();
+  const off2 = M.releasable({ id: "n", release: () => false });
+  await new Promise((r) => setTimeout(r, 900));
+  M.pause(true, "x");
+  let at = false; await M.settled().then(() => { at = true; });
+  assert.ok(at, "at once when nothing was freed");
+  M.pause(false, "x"); off2();
+}
+console.log("motion settled ok");

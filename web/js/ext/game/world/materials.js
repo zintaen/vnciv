@@ -226,9 +226,14 @@ if (vLeaf > 0.5) {
   if (gmN(vWp.xy * 3.7 + vWp.z * 2.3) * 0.5 + lc * 0.5 < rim * rim * rim * 0.9 - 0.1) discard;
 }
 #endif
-if (vLeaf > 0.5) { // a crown near the eye dissolves (dithered, gone within 2.5 m): the camera arm never sits in a solid crown
+if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 m, whole from 5 m) and on the sightline to
+  // the player (the building hole's uniforms), so the camera never sits in a crown nor looks through one at the player;
+  // every other crown keeps its leaves (a 9 m fade round the eye stripped whole near trees to their branches)
+  vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
+  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(2.2 + 0.08 * tp, 1.2 + 0.05 * tp, length(vWp - uEye - d * tp)) : 0.0;
+  float gone = max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line);
   vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
-  if (smoothstep(2.5, 7.0, distance(vWp, uEye)) < (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
+  if (gone > (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
 }`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane)
@@ -252,9 +257,10 @@ function holed(m, tag = "", leafy = false) {
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
     }
-    if (leafy) { // (a leaf: the green of the vertex colour itself, before an instance's tint: a red bàng crown stays leafy)
+    if (leafy) { // (a leaf: the green of the vertex colour itself, before an instance's tint: a red bàng crown stays leafy, and its tint
+      // (flora.js redBang) turns its leaves rust red at their own shade instead of multiplying the green into olive brown)
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;")
-        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\nvLeaf = float(color.g > color.r * 1.1 && color.g > color.b * 1.1);\n#else\nvLeaf = 0.0;\n#endif");
+        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\nvLeaf = float(color.g > color.r * 1.1 && color.g > color.b * 1.1);\n#ifdef USE_INSTANCING_COLOR\nif (vLeaf > 0.5 && instanceColor.r > instanceColor.g * 1.3) vColor.rgb = vec3(0.62, 0.2, 0.07) * (0.6 + 2.2 * dot(color.rgb, vec3(0.3, 0.59, 0.11)));\n#endif\n#else\nvLeaf = 0.0;\n#endif");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN);
     }
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")

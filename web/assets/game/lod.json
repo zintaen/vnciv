@@ -1,7 +1,7 @@
 {
  "version": 1,
  "format": "LOD0..LOD3 per asset, made by tools/lod.py from one authored asset. kit: gzip of a GLB (KHR_mesh_quantization, COLOR_0 rgb = colour × baked AO, alpha = tint code / 2), one node per asset, LOD0 = the kit pack; textured: gzip of a GLB without images plus texture tiers (WebP, optional KTX2) per map; paths relative to web/assets/game/",
- "rules": "One authored high-detail asset per model; LOD1..LOD3 are made from it at build time (Blender collapse decimation to 50 % / 20 % / 6 % of LOD0's triangles after dropping connected parts smaller than 2 % / 5 % / 10 % of the asset's extent, never under 12 triangles per part left, since forcing a box below that makes spikes; a level that does not drop below the level before is left out, in triangles or, for a kit pack, in gzip bytes). Levels are fetched one file per pack and level, when an instance first falls in that level's band (assets.js needLevel), never all up front. Levels switch by the asset's projected size: LOD0 while its bounding-sphere diameter covers >= 25 % of the view height, LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view; smaller views scale the fraction down by viewH / 1080, so phones switch sooner). At 4 % of a 1080 px view an asset is ~43 px tall, where 6 % of its triangles still keep the silhouette. Tier 'real' (near-photoreal PBR, desktop, <= 8 ms/frame) uses the levels as they are and textures up to 2048 px; tier 'clean' (light, weak devices, <= 16 ms/frame on a phone with 4x CPU throttle) shifts every asset one level coarser (lodBias 1) and caps textures at 512 px. Scene totals (shadow pass included): real <= 1.6 M triangles, <= 1000 draw calls, <= 256 MB of GPU textures; clean on a phone <= 350 k triangles, <= 250 draw calls (the throttled CPU is the limit: ~40 us per draw call), <= 48 MB of textures; clean on a desktop <= 1.1 M triangles, <= 500 draw calls; JS heap < 250 MB on both (dequantized kit geometry costs ~40 B per vertex). Authored LOD0 caps by class (triangles / largest texture side): prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048. No Draco or meshopt (both need a WebAssembly decoder the CSP forbids): gzip + KHR_mesh_quantization for kit packs, gzip for textured GLBs; textures as WebP tiers (the GPU makes their mipmaps) and, when encoded, KTX2 with a full mip chain for pages that allow the Basis transcoder. Plants with leaf cards (TEXCOORD_0 + _WIND, tools/blender/vnkit_c_foliage.py): the cards are thinned, not collapsed (crossed partners first, one card per clump or rice hill, then whole clumps by a seeded hash, leaf blades such as palm fronds down to 30 % at most, the kept ones grown up to x1.5 so the crown keeps its cover); a plant 3 m or taller ends in an impostor: its last level is two crossed cards textured from orthographic renders of LOD0 (front and side) in a small atlas per pack, lod/<pack>-imp.webp (tools/blender/impostor.py).",
+ "rules": "One authored high-detail asset per model; LOD1..LOD3 are made from it at build time (Blender collapse decimation to 50 % / 20 % / 6 % of LOD0's triangles after dropping connected parts smaller than 2 % / 5 % / 10 % of the asset's extent, never under 12 triangles per part left, since forcing a box below that makes spikes; a level that does not drop below the level before is left out, in triangles or, for a kit pack, in gzip bytes). Levels are fetched one file per pack and level, when an instance first falls in that level's band (assets.js needLevel), never all up front. Levels switch by the asset's projected size: LOD0 while its bounding-sphere diameter covers >= 25 % of the view height, LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view; smaller views scale the fraction down by viewH / 1080, so phones switch sooner). At 4 % of a 1080 px view an asset is ~43 px tall, where 6 % of its triangles still keep the silhouette. Tier 'real' (near-photoreal PBR, desktop, <= 8 ms/frame) uses the levels as they are and textures up to 2048 px; tier 'clean' (light, weak devices, <= 16 ms/frame on a phone with 4x CPU throttle) shifts every asset one level coarser (lodBias 1) and caps textures at 512 px. Scene totals (shadow pass included): real <= 1.6 M triangles, <= 1000 draw calls, <= 256 MB of GPU textures; clean on a phone <= 350 k triangles, <= 250 draw calls (the throttled CPU is the limit: ~40 us per draw call), <= 48 MB of textures; clean on a desktop <= 1.1 M triangles, <= 500 draw calls; memory B (true JS peak + ArrayBuffers held + DOM side, tools/perf_heap.py) <= 400 MB on a desktop, <= 300 MB and <= 100 MB of GPU buffers + textures on a phone (dequantized kit geometry costs ~40 B per vertex). Authored LOD0 caps by class (triangles / largest texture side): prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048. No Draco or meshopt (both need a WebAssembly decoder the CSP forbids): gzip + KHR_mesh_quantization for kit packs, gzip for textured GLBs; textures as WebP tiers (the GPU makes their mipmaps) and, when encoded, KTX2 with a full mip chain for pages that allow the Basis transcoder. Plants with leaf cards (TEXCOORD_0 + _WIND, tools/blender/vnkit_c_foliage.py): the cards are thinned, not collapsed (crossed partners first, one card per clump or rice hill, then whole clumps by a seeded hash, leaf blades such as palm fronds down to 30 % at most, the kept ones grown up to x1.5 so the crown keeps its cover); a plant 3 m or taller ends in an impostor: its last level is two crossed cards textured from orthographic renders of LOD0 (front and side) in a small atlas per pack, lod/<pack>-imp.webp (tools/blender/impostor.py).",
  "budgets": {
   "lod": [
    {
@@ -62,7 +62,7 @@
     "sceneTris": 1600000,
     "drawCalls": 1000,
     "texMB": 256,
-    "heapMB": 250,
+    "memMB": 400,
     "frameMs": 8,
     "device": "desktop / recent laptop GPU"
    },
@@ -72,7 +72,8 @@
     "sceneTris": 350000,
     "drawCalls": 250,
     "texMB": 48,
-    "heapMB": 250,
+    "memMB": 300,
+    "gpuMB": 100,
     "frameMs": 16,
     "device": "phone, measured with 4x CPU throttle"
    },
@@ -82,7 +83,7 @@
     "sceneTris": 1100000,
     "drawCalls": 500,
     "texMB": 48,
-    "heapMB": 250,
+    "memMB": 400,
     "frameMs": 16,
     "device": "weak desktop / laptop in the clean tier (wider view)"
    }

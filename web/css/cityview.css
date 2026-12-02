@@ -357,12 +357,12 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
 .cv-maplegend {
   /* placed by app/layout.js: top left, below the status chips and a History card */
   position: fixed; z-index: 11; top: calc(var(--topbar-h) + 46px); left: calc(12px + var(--dock-left, 0px));
-  width: max-content; max-width: 250px; padding: 5px 6px 5px 9px; font-size: 11px; color: var(--ink); pointer-events: none;
+  width: max-content; max-width: 340px; padding: 5px 6px 5px 9px; font-size: 11px; color: var(--ink); pointer-events: none;
 }
 .cv-ml-t { display: flex; align-items: center; gap: 6px; font-size: 11px; white-space: nowrap; min-width: 0; }
 .cv-ml-t b {
   font: normal 13px var(--serif); letter-spacing: .06em; text-transform: uppercase; color: var(--gold-bright);
-  overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 150px;
+  overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 230px; letter-spacing: .03em;
 }
 .cv-ml-k { color: var(--ink-dim); flex: none; }
 .cv-ml-sw { flex: none; width: 11px; height: 11px; border-radius: 2px; background: var(--sc); box-shadow: 0 0 0 1px #120d06, 0 0 6px var(--sc); }

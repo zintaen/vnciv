@@ -51,7 +51,7 @@ export function bakeList(landmarks = [], street = []) {
 /** The models of the catalog's street-thing archetypes (life2d.js STREET_DOMAINS). */
 async function streetModels() {
   const { STREET_DOMAINS } = await import("../people/life2d.js"), out = new Set();
-  for (const d of STREET_DOMAINS) for (const a of (await fetch(new URL(`../../../data/catalog/${d}.json`, import.meta.url)).then((r) => r.json()).catch(() => null))?.archetypes || []) for (const m of [a.visual?.model].flat()) if (m) out.add(m);
+  for (const d of STREET_DOMAINS) for (const a of (await fetch(new URL(`../../../data/catalog/${d}.json`, import.meta.url)).then((r) => r.json()).catch(() => null))?.archetypes || []) for (const m of [a.visual?.lod_far ?? a.visual?.model].flat()) if (m) out.add(m);
   return [...out];
 }
 

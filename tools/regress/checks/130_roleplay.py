@@ -16,8 +16,9 @@ CHECKS = [
          expect="S.w0 === false && S.c === 'vinh' && !document.querySelector('.gm') || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button",
          url="#game=dn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn', pos: {city: 'hn', x: -125, y: -137, yaw: 1}}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1500),
-                ("save", "c", "[__game.cityId, Math.round(__game.px), Math.round(__game.py)]"), ("save", "note", "document.querySelector('.gm-toast').innerText"),
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),  # (the scene's build under load: 180 s, as camera3d)
+                ("until", "/Đà Nẵng/.test(window.__note = document.querySelector('.gm-toast')?.innerText || '')", 30000),  # (the trip's note, read when it shows: a fixed 1.5 s wait read it too early or too late under load)
+                ("save", "c", "[__game.cityId, Math.round(__game.px), Math.round(__game.py)]"), ("save", "note", "window.__note"),
                 ("save", "btn", "!!document.querySelector('.gm [data-act=city]')"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.c[0] === 'hn' && Math.abs(S.c[1] + 125) < 3 && Math.abs(S.c[2] + 137) < 3 && /Đà Nẵng/.test(S.note) && S.btn === false || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: no frames while the window is unfocused, frames again on focus; walking 4 s never ends inside a building",
@@ -27,21 +28,27 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("wait", 1600),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
+    # (the speaker is pressed by its own click(): CI's runners timed Playwright's pointer click out now and then, on main
+    # too (dependabot's run), while the sound logic is what this checks)
     dict(name="game: sound switch (3D-5): a restored 'on' is shown off until a press, the speaker's one click starts it (not off), "
               "a second click stops it; the atlas's own ambient sound is quiet under the game",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-sound', 'on')",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.snd"),
                 ("save", "r0", "[__game.snd.on, __game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed')]"),
-                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("js", "document.querySelector('.gm [data-act=sound]').click()"), ("wait", 400),
                 ("save", "r1", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').textContent, localStorage.getItem('vnciv-game-sound')]"),
-                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("js", "document.querySelector('.gm [data-act=sound]').click()"), ("wait", 400),
                 ("save", "r2", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed'), localStorage.getItem('vnciv-game-sound')]"),
                 ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
                 ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
          expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
-    # the phone's memory budget (ARCHITECTURE: ≤ ~250 MB): tools/perf_heap.py's journey (enter, street tiles, 4 switches,
-    # 2 rides) on the 4×-throttled phone profile; it exits 1 when the sampled heap peak reaches 250 MB (~6 min)
-    dict(name="game: phone heap peak under 250 MB (tools/perf_heap.py)", cmd=["tools/perf_heap.py"]),
+    # the phone's memory budget (ARCHITECTURE, owner 2026-12-01): memory B (true JS peak + ArrayBuffers held + DOM side)
+    # <= 300 MB and GPU <= 100 MB, medians of 5 journeys of tools/perf_heap.py on the 4x-throttled phone profile (~25 min),
+    # on direct entry (street tiles, 4 switches, 2 rides) and entering from the 2D map at village zoom; churn (c), V8's
+    # full-GC trigger, as a ratchet at main's median + noise (2026-12-01: direct 213, 190-220; map 395, 370-430)
+    dict(name="game: phone memory within budget, direct entry (tools/perf_heap.py, median of 5)", cmd=["tools/perf_heap.py", "--runs", "5", "--churn", "250"]),
+    dict(name="game: phone memory within budget, entering from the 2D map (tools/perf_heap.py --from-map, median of 5)",
+         cmd=["tools/perf_heap.py", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--rides", "0", "--no-streets", "--churn", "430"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],

@@ -86,6 +86,15 @@
 >     `note` says what the shares count.
 >   * **world.json** `tables.cover` entries have no `color`/`nlcd`; `tables.notes: {water, relief, cover, provinces}`.
 > * **Vietnam-only files** (all optional, `version: 1`, built by `pipeline/build/ext_*.py`, `places.py`, `timeline.py`):
+>   * **communes_land.json** (lazy, ~57 kB gzipped; pipeline/build/ext_communes_land.py, reads only web/data): the map's
+>     hex statistics carried onto the real units by area-weighted overlap (each ring clipped to each 5 km hex).
+>     `{version, as_of, sources, years: {land: 2021, wp: 2025}, freshness: {max_age_years, rule}, groups: [built, farm,
+>     forest, open], wet_note, rules, fields: [px, py, wp, land, wet], ids (communes.json order), units: [[px, py (pole
+>     of inaccessibility, map units), wp (WorldPop 2025 estimate, people), land ([4] % of the classified land, ESA
+>     WorldCover 2021), wet (share of the outline on hexes the map draws as water)]], provinces: {abbr: {i, units, pop
+>     (official 2025 populations summed), pop_units, land, wet (of the admin_geo.json 34 outline)}}}`. A figure older
+>     than the freshness rule is null (client: web/js/ext/communes/land.js applies it again at run time). Read by the
+>     City View (badges, the units note) and the commune card (land use, the water note).
 >   * **communes.json** (lazy): `{year, as_of (date of the NSO register the types match), sources, vintage, rules,
 >     kinds: [Xã, Phường, Đặc khu], q, unit_km, count, official_2025: {total, communes, wards, special}, official_now
 >     (same, NSO register), changes: [{id (resolution), by, province, adopted, effective, kind_from, kind_to, source,
@@ -1236,6 +1245,15 @@ registered item's `active()` is true, and only while motion is enabled.
   points; static z order wonders 65 → forts 66 → hubs 67 is their claim order), icon 70 (regional icons), crowd 50
   (people claim each figure), moving 30 (vehicles, boats, flows: left out while under something). Soft effects (glows,
   smoke, mist) do not claim.
+* **Covered** (`app.motion.pause(true, who)`: the role-play, A1's street view): the map draws nothing. A layer that holds
+  close-zoom memory registers `app.motion.releasable({id, release(), restore()})` once: `release()` runs as the first
+  view covers the map, `restore()` as the last one leaves; the map draws again once every promise `restore()` returned
+  has settled (at most 2.5 s), its last frame held on the canvas meanwhile, so nothing pops in. `release(who)` gets the
+  covering view's pause name and returns whether it freed anything; then `app.motion.settled()` (awaited by the
+  role-play before its world build and by A1 before its city) resolves 800 ms later at an idle moment, so the collector
+  takes the map's dead buffers first; at once otherwise. (ext/people life2d: the places and the country plans, ~25 MB on
+  a phone at village zoom; ext/world: the squares' road docs and sims; ext/sacred: the decoded canals and streams;
+  ext/atlas25d: its world.)
 * `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
   alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
   follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads
@@ -1656,6 +1674,15 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   `lensLevel(w, lens)`, `unitColours`). ext/basemap sets `w.admin`, fills world.js stateOutline's cache
   (`w.stateOutlines`, the selection glow on the real border) and `w.provinceAt(x, y)` (main.js click: the province
   whose outline holds the point, else the hex owner).
+- Land only (owner, 2026-12-01: real units, one boundary system, drawn on land): every admin outline and fill is cut
+  to the drawn shore (render/art/water.js `strokeOnLand(ctx, w, path, draw)`: the unit's border clipped to the land,
+  then the shore clipped to the unit, so the line is the border of unit ∩ land; fills clip to `shoreRegions(w).land`).
+  Used by the selected province (render/map.js, whose dimming also covers the unit's own waters), the admin borders,
+  the search highlight, the province hover (ext/hexlife), story stages, the communes layers and the City View. The
+  City View shows the city's 2025 province (ext/cityView/unit.js: states.json figures with the 5-year rule, citizens
+  and districts added up over its former provinces) on the same outline a click on the province shows, with its
+  communes and wards (communes.json) and their badges (communes_land.json); no hexes. Gate: tools/regress/checks/
+  230_cityview_units.py (no bright pixel over the sea, every sea pixel dimmed, the same outline).
 - Island outlines (stream map2d): web/data/islands2d.json (pipeline/build/ext_islands2d.py; sources map2d_osm_islands
   — an Overpass extract of every natural=coastline way of Hoàng Sa and Trường Sa, pipeline/sources_map2d.py — and
   h3_osm_vietnam through data/interim/country/osm.pkl when present; ODbL; 339 kB, 108 kB gzipped, lazy from hex
@@ -2733,7 +2760,7 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
   prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
   over them), `tiers` (scene triangles include the shadow pass; real: lodBias 0, ≤ 2048 px textures, ≤ 1.6 M tris,
   ≤ 1000 calls, ≤ 256 MB textures, 8 ms; clean: lodBias 1, ≤ 512 px, ≤ 350 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a
-  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); heap < 250 MB). Restated
+  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); memory B, the true JS peak + ArrayBuffers held + DOM side (tools/perf_heap.py), ≤ 400 MB desktop, ≤ 300 MB phone with ≤ 100 MB GPU). Restated
   2026-11-30 from the measurements below plus headroom: frame time is far under target.
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
@@ -3337,12 +3364,14 @@ Generated by tools/docs.py from `web/data/catalog/schema.json#/$defs/archetype`;
 | `visual.pack` | string \| null |  | kit pack holding the model (assets.js loadPack, by need) |
 | `visual.lods` | [integer] |  |  |
 | `visual.chars` | string \| null |  | chars.json character id: the rigged figure the role-play uses near the camera |
+| `visual.lod_far` | string \| null |  | kit model drawn far from the camera and on the 2D map for an archetype whose source is its rigged figure (chars; model is then null); scaled to true_m's height |
 | `visual.sprite` | string \| null |  | baked 2.5D sprite id (assets/twofive/sprites.json models key; = model) |
 | `visual.stickers` | [array] |  | the map's sticker calls this archetype answers: [sheet main\|v\|r\|n\|w, kind, variant] |
 | `visual.scale` | object |  |  |
 | `visual.scale.true_m` | [number] |  | model size x, y (height), z (length) in metres |
 | `visual.scale.unit` | `m` \| `moto` \| `len` \| `h` \| `dim` |  | how the map sizes its symbol (twofive/models.js) |
 | `visual.scale.symbol_boost` | number |  |  |
+| `visual.scale.lod_k` | number |  | scale of visual.lod_far (its modelled height to true_m's) |
 | `visual.paints` | [[hex]] |  | [paint A, paint B] choices for tinted parts; [0] = default |
 | `visual.tint` | [`1` \| `2`] |  |  |
 | `visual.tris` | integer |  |  |

@@ -129,6 +129,13 @@ class UploadCap(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
+class QuakePlace(unittest.TestCase):
+    def test_vietnamese(self):  # web/js/ext/now/place.test.mjs: "73 km NNW of X" -> "73 km phía bắc tây bắc X"
+        out = subprocess.run(["node", str(ROOT / "web/js/ext/now/place.test.mjs")], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
 class Pwa(unittest.TestCase):
     def test_service_worker(self):  # tests/sw.mjs: install, cache rules, live files offline, the update flow
         out = subprocess.run(["node", str(ROOT / "tests/sw.mjs")], cwd=ROOT, capture_output=True, text=True)

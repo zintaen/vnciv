@@ -93,6 +93,10 @@ Handoff 2026-12-01 (previous session):
   (b) the land it adds gets the land field but not the hexes' figures and trees (the life layers place by hex land), so
   it reads two-tone at s 12. Turn CLAIM on once both are seamless.
 
+- Sweep 2026-12-02 (central coast, both modes): Vinh, Thanh Hóa, Lý Sơn and Huế s6/s12 clean. LOW: Quy Nhơn s6, 1-7
+  street-layer motorbikes 2-3 px past the drawn road's edge near the city (the known "delta road vehicles off-road"
+  class: street/index chain ends at a hex road's end).
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

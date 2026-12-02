@@ -116,6 +116,24 @@ Handoff 2026-12-01 (previous session):
   grid run off it, so it reads as a lone piece. Needs the approach roads snapped to the span's ends (a road-geometry
   change), not a drawing rule.
 
+- OSM coast (wt/loop2d-coast, 2026-12-02), open items for the next loop2d session:
+  - LOW: Tam Giang (and the other OSM lagoons): ext/water2d's lagoons layer draws water that render/art/water.js
+    landAt does not know (pre-existing, not the coast's). Trees and houses can stand on it. landAt needs the lagoon
+    polygons (the same index the layer draws from).
+  - LOW: Nha Trang's seaport point (flows.json 5960.3, 6391.7) is about 3 km off the OSM coast. The cranes draw on the
+    sea. It's a seaport-area point, not a quay, so it's a data decision (owner). Options: (a) move the point to the
+    Cầu Đá quay in ext_flows (exact; changes data, so it needs the owner); (b) leave it and hide the cranes where landAt
+    is false (no data change, but the port loses its cranes); (c) raise the pier reach to 3 km (no data change, but it
+    draws a 3 km false pier). Recommended: (a). The pier rule (pipeline/build/ext_islands2d.py piers, reach 1 km)
+    covers Sơn Dương and Cà Ná only.
+  - LOW: thin straight surf wash lines off Nha Trang at s6/s12 (5958, 6385): the wash offset fans out at sharp bends of
+    the smoothed OSM surf copy (ext/islands2d/coast.js surf). Cap the wash reach by local curvature or split runs at
+    sharp turns.
+  - Check: pixel vs landAt agreement script (drawn colour against landAt on a 20 px grid, symbols off). Off the
+    shoreline 0.1–3% at Hạ Long, Đà Nẵng, the Mekong, Vũng Tàu and Cà Mau. Not yet a regress gate in 210_loop2d.py.
+  - CI-only flake: the Hậu river check failed twice on CI for #13 and passed on re-run. It didn't reproduce locally
+    (plain, SW GL, CDN tiles).
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

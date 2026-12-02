@@ -68,10 +68,11 @@ export function createLive(S) {
 
   /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
    * figure(code) can make it. → true when ready. */
-  async function init(code) {
+  async function init(code, again = true) {
     ready ??= Promise.all([loadChars(), fetch(new URL("data/game/npc.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)])
       .then(([lib, n]) => { N = n; if (!lib) ready = null; return !!lib; }); // (a failed load is tried again on the next call)
     const ok = await ready;
+    if (!ok && again) return init(code, false); // (a call can join an attempt that began before the network came back: one fresh try)
     return ok && (code == null || loadChar(lookChar(code).id));
   }
   /** A new scene: crowd, road graph (idle), traffic, parked vehicles. */

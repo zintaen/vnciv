@@ -69,7 +69,7 @@ function f32(a, n = a.itemSize, from = 0) {
 }
 
 /** A float attribute as a normalized 8-bit one (values in [-1, 1] × s). */
-function q8(a, T, s) {
+export function q8(a, T, s) { // (a float attribute → normalized int8 / uint8: T Int8Array with s 127, Uint8Array with s 255)
   const f = a.array, out = new T(f.length);
   for (let i = 0; i < f.length; i++) out[i] = Math.max(-s, Math.min(s, Math.round(f[i] * s)));
   return new BufferAttribute(out, a.itemSize, true);

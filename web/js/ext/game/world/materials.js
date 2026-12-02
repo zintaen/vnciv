@@ -7,7 +7,7 @@ import { postChain } from "../post.js";
 import { ktxOK, loadKTX2 } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
-import { getAsset, kitMaterial, kitPatch, lodPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, lodPatch, q8 } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
@@ -20,13 +20,14 @@ const out3 = [0, 0, 0];
 function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (normal: given, C14's sliced builds)
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
-  g.setAttribute("color", new BufferAttribute(color, 3));
+  g.setAttribute("color", packColor(color));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
   g.setIndex(new BufferAttribute(index, 1));
-  if (normal) g.setAttribute("normal", new BufferAttribute(normal, 3));
-  else if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
-  else g.computeVertexNormals();
+  // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
+  if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+  else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
+  else { g.computeVertexNormals(); g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
   // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost
   // WebGL context rebuilds the scene (mode.js)
@@ -34,6 +35,16 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   for (const k in g.attributes) g.attributes[k].onUpload(drop);
   g.index?.onUpload(drop);
   return g;
+}
+/** Vertex colours packed for the GPU, the role-play's largest share (a float colour is 12 bytes a vertex): 8 bits when
+ * every value is an 8-bit one (geom.js hex3 paints: exact), else 16 bits (shaded paints: within 1e-5, so the shaders'
+ * colour tests, the lit night glass, see the same values); floats past [0, 1] stay floats. */
+function packColor(c) {
+  let u8 = true;
+  for (const v of c) { if (!(v >= 0 && v <= 1)) return new BufferAttribute(c, 3); if (u8 && Math.abs(v * 255 - Math.round(v * 255)) > 1e-3) u8 = false; }
+  if (u8) return q8({ array: c, itemSize: 3 }, Uint8Array, 255);
+  const o = new Uint16Array(c.length); for (let i = 0; i < c.length; i++) o[i] = Math.round(c[i] * 65535);
+  return new BufferAttribute(o, 3, true);
 }
 function drop() { free(this.array); this.array = null; } // (detached now, not at the next major GC: core/util.js free)
 /** A matrix from position, rotation (x, y, z) and scale. */

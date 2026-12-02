@@ -35,6 +35,9 @@ PROBE = """async () => { const race = (p) => Promise.race([p, new Promise((r) =>
   const k = await race(crypto.subtle.importKey('raw', new TextEncoder().encode('1'), 'PBKDF2', false, ['deriveBits']).then((b) => crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(16), iterations: 600000}, b, 256)).then(() => 'ok', (e) => String(e)));
   const t1 = performance.now(), i = await race(new Promise((ok) => { const r = indexedDB.open('vnciv-save', 1); r.onsuccess = () => { r.result.close(); ok('ok'); }; r.onerror = () => ok('err'); r.onblocked = () => ok('blocked'); }));
   return `pbkdf2 ${k} ${Math.round(t1 - t0)}ms, idb ${i} ${Math.round(performance.now() - t1)}ms, cloud ${!!window.__game?.cloud}`; }"""
+# the scene stops drawing once it is up: this check is about the account flow, and on CI's software GL the city's frames
+# starved the page (PBKDF2 took 6 s, an IndexedDB open 20 s, a form fill timed out)
+FREEZE = "__game.stop(); __game.kick = () => {}"
 pages = []  # the flow's pages, newest last
 codes = []  # the API answers of the current flow ("GET auth/me 200"), shown when it fails
 
@@ -89,6 +92,7 @@ def flow(b, base, name, opts, shots):
         pg.on("response", lambda r: codes.append(f"{r.request.method} {r.url.split('/api/')[1]} {r.status}") if "/api/" in r.url else None)
         pg.goto(base + "?api=1&lang=en#game=hn")
         pg.wait_for_function("window.__game && __game.world && __game.cityId && __game.online === true", timeout=90000)
+        pg.evaluate(FREEZE)
         return ctx, pg
 
     def shot(pg, tag):
@@ -149,6 +153,7 @@ def flow(b, base, name, opts, shots):
     rev = server(a)["save"]["rev"]
     a.reload()
     a.wait_for_function("window.__game && __game.world && __game.player && __game.cloud && __game.cloud.html().includes('data-cloud')", timeout=90000)
+    a.evaluate(FREEZE)
     assert a.evaluate("!!__game.save.stamps['ps:e2e']"), f"{name}: kept after reload"
     assert server(a)["save"]["rev"] >= rev and not a.evaluate("localStorage.getItem('vnciv-save-backup')"), f"{name}: a reload pulls nothing over its own copy"
     # device B: another browser, another character; signing in with the box ticked restores A's game

@@ -20,6 +20,12 @@ SEED = ("localStorage.getItem('vnciv-save') || localStorage.setItem('vnciv-save'
         " city: 'hn', pos: null, stamps: %s, done: {}, trips: [], npcs: {}}))")
 
 
+# the toasts (mode.js toast) never cover a button of the top rows: [toast text, button label] of each overlap
+TOAST_CLEAR = """[...document.querySelectorAll('.gm-toast > div')].flatMap((t) => { const r = t.getBoundingClientRect();
+  return [...document.querySelectorAll('.gm-top button, .gm-top a, .gm-speed:not([hidden])')].filter((b) => { const q = b.getBoundingClientRect();
+  return q.width && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom; }).map((b) => [t.textContent, b.textContent.trim()]); })"""
+
+
 def arg(name, default=None):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
@@ -93,6 +99,9 @@ def flow(b, base, name, opts, shots):
     form(a, "login", True)
     shot(a, "2-optin-on")
     a.click(".gm-dialog form button[type=submit]")
+    a.wait_for_function("document.querySelector('.gm-toast > div')", timeout=30000)
+    hit = a.evaluate(TOAST_CLEAR)
+    assert hit == [], f"{name}: a toast covers the top buttons {hit}"
     a.wait_for_function("__game.player && __game.cloud && __game.cloud.html().includes('data-cloud=\"push\"')", timeout=30000)
     row = server(a)["save"]
     assert row and row["rev"] >= 1 and row["v"] == 2, f"{name}: saved {row}"

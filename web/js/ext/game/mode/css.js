@@ -43,7 +43,7 @@ const CSS = `
 .gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
 .gm-touch .gm-stick { display: block; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
-.gm-toast { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
+.gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
 .gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
 .gm-note { position: absolute; left: 8px; right: 8px; bottom: 4px; margin: 0; font-size: 10.5px; color: #f3ead2; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .gm-note a { pointer-events: auto; }
@@ -85,6 +85,7 @@ const CSS = `
   .gm-actions .gm-btn span { display: none; }
   .gm-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; } /* (G5d: 📔 and 📸 joined the row) */
   .gm-speed { bottom: auto; top: calc(var(--gm-top, 140px) + 4px); right: 8px; font-size: 13px; }
+  .gm-toast { top: calc(var(--gm-top, 140px) + 4px); max-width: calc(100% - 150px); } /* (beside the speed chip, not over it) */
   .gm-char { grid-template-columns: 1fr; gap: 6px; }
   .gm-prev { position: static; }
   .gm-pv { height: 170px; }

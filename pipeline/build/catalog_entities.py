@@ -281,8 +281,12 @@ def build():
     by_model = {r["visual"]["model"]: r for r in recs}
     for cid, c in chars.items():  # rigged figures: on their map model's archetype, else their own
         model = CHAR_MODEL.get(cid) or (c.get("life") or {}).get("model")
-        if model in by_model:
-            by_model[model]["visual"]["chars"] = cid
+        if model in by_model:  # one source: the rigged figure; the kit model is its far LOD (the 3D crowd past the rigged
+            # ring, the 2D sprite), drawn at the figure's height (one height per archetype)
+            v = by_model[model]["visual"]
+            v["chars"], v["lod_far"], v["model"] = cid, v["model"], None
+            h0, v["scale"]["true_m"][1] = v["scale"]["true_m"][1], round(1.66 * c.get("scale", 1), 2)
+            v["scale"]["lod_k"] = round(v["scale"]["true_m"][1] / h0, 3)  # (the far LOD's scale: its own height → the figure's)
             by_model[model].setdefault("anim", {"clips": {"idle": "idle", "move": "walk"}, "speed_ref_mps": 1.3})
         else:
             r = char_archetype(cid, c, by_model)
@@ -309,8 +313,8 @@ def build():
         (OUT / f"{dom}.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
         index["domains"][dom] = {"file": f"{dom}.json", "count": len(rows), "classes": sorted({r["class"] for r in rows})}
         for r in rows:
-            if r["visual"]["model"]:
-                index["models"][r["visual"]["model"]] = r["id"]
+            if m := r["visual"]["model"] or r["visual"].get("lod_far"):  # (a far LOD model maps to its archetype too)
+                index["models"][m] = r["id"]
     index["scale"] = {"symbol_px_by_zoom": SYMBOL_PX_BY_ZOOM, "rule": SYMBOL_RULE}
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"catalog: {len(recs)} archetypes in {len(out)} domains " + ", ".join(f"{d} {len(v)}" for d, v in sorted(out.items())))

@@ -35,7 +35,7 @@ export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
 export function drawArchetype(ctx, a, v, dx, dy, t, x, y, unit) {
   const st = a.visual?.stickers?.[0];
   if (st) return viaModel(st[0], ctx, st[1], st[2] || v, dx, dy, x, y, unit, t);
-  const m = a.visual?.model;
+  const m = a.visual?.lod_far ?? a.visual?.model; // (a rigged figure's far LOD)
   return viaModel("kitv", ctx, Array.isArray(m) ? m[v % m.length] : m, v, dx, dy, x, y, unit, t);
 }
 

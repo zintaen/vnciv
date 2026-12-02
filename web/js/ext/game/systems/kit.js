@@ -7,7 +7,8 @@ import { register } from "../registry.js";
 import { lodBands, lodFade } from "../look/lod.js";
 import { getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed } from "../world/materials.js";
-import { kitHouse, kitBlock, blockCost } from "./houses.js";
+import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
+import { frontProps, frontKey, frontOrder } from "../world/place.js";
 
 register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   const { phone, gpu, scene, camera, renderer, sun, SH, bgeo, poles, surface } = w;
@@ -191,6 +192,14 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       done() { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (A) A.needsUpdate = B.needsUpdate = true; if (n) m.computeBoundingSphere(); },
     };
   }
+  // the shops' front things take their ground (world/place.js occupancy) when something asks near them, drawn or not:
+  // a parked vehicle or a life group never stands in a row of the shop's bikes beyond the relay's reach
+  const fronts = new Map(), FC = 16;
+  for (const o of kitHouses) { const k = Math.floor(o.x / FC) * 100003 + Math.floor(o.y / FC); (fronts.get(k) || fronts.set(k, []).get(k)).push(o); }
+  const near = (x, y, R, f) => { for (let i = Math.floor((x - R) / FC); i <= Math.floor((x + R) / FC); i++) for (let j = Math.floor((y - R) / FC); j <= Math.floor((y + R) / FC); j++) for (const o of fronts.get(i * 100003 + j) || []) f(o); };
+  /** House o's front things on the ground, its earlier neighbours' first (world/place.js frontProps keeps off those). */
+  const fill = (o) => { if (w.sp.occ.has(frontKey(o))) return; near(o.x, o.y, 30, (q) => { if (frontOrder(q, o) < 0 && Math.hypot(q.x - o.x, q.y - o.y) < 30) fill(q); }); frontProps(o, w.sp, hk, FRONT_P); };
+  if (w.sp?.occ) { w.sp.occ.need = (x, y, R) => near(x, y, R + 14, fill); w.fillFront = fill; }
   Object.assign(w, { hasMid, kitHouses, kitBlocks, kput, wedgeNow, inShadow, inWedge, turned, farSet, pool, kitStats });
   return {
     draw: kbucket,

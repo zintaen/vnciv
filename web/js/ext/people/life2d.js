@@ -136,9 +136,9 @@ export function createLife2D(H) {
           let ka = null;
           if (V.spr) { ka = o.kc.get(ck); if (ka === undefined) o.kc.set(ck, (ka = archetype(memberKind(o.plan, q, j, o.ctx)) || null)); }
           const kv = ka?.visual;
-          if (kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale)
+          if (kv?.lod_far ?? kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale; a rigged figure's far LOD)
             if (ka.domain === "vessel" && !waterDrawnAt(w, x, y, 1 / V.px, 2 * V.px)) continue; // (a boat only on water the map draws)
-            qp(`kit:${kv.model}`, 0, fx, fy, m.v ? gaitT((m.v * ms) / 1000) : NaN, x, y + V.ps * 0.9, k1, al * V.sprU); // (walking: its gait clock by the ground covered)
+            qp(`kit:${kv.lod_far ?? kv.model}`, 0, fx, fy, m.v ? gaitT((m.v * ms) / 1000) : NaN, x, y + V.ps * 0.9, k1 * (kv.scale?.lod_k || 1), al * V.sprU); // (walking: its gait clock by the ground covered; a far LOD at the figure's height)
             H.hit(x, y, LIFE_K, ref);
             continue;
           }

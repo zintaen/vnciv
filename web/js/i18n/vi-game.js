@@ -64,8 +64,8 @@ export default {
   "{p}: population {n} ({y}), {d} people per km².": "{p}: dân số {n} ({y}), {d} người/km².",
   "This square: {b} buildings, {r} road pieces, {m} markets and {l} landmarks from OpenStreetMap.":
     "Ô vuông này: {b} toà nhà, {r} đoạn đường, {m} chợ và {l} địa danh từ OpenStreetMap.",
-  "Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas.":
-    "Đi bằng WASD hoặc phím mũi tên (giữ Shift để chạy), kéo để nhìn, E để tương tác, Esc để về bản đồ.",
+  "Walk with WASD or the arrow keys (Shift runs), drag or Z / X to look around, V to look ahead again, E to interact, Esc to go back to the atlas.":
+    "Đi bằng WASD hoặc phím mũi tên (giữ Shift để chạy), kéo chuột hoặc Z / X để xoay nhìn quanh, V để nhìn lại phía trước, E để tương tác, Esc để về bản đồ.",
   "Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.":
     "Đi bằng cần điều khiển tròn (đẩy ra sát mép để chạy), kéo để nhìn, chụm hai ngón để thu phóng, chạm nút hiện ra gần một địa điểm để tương tác, ← Bản đồ hoặc nút Quay lại để về.",
   "Create your character": "Tạo nhân vật",

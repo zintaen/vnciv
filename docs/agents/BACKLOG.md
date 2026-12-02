@@ -97,6 +97,10 @@ Handoff 2026-12-01 (previous session):
   street-layer motorbikes 2-3 px past the drawn road's edge near the city (the known "delta road vehicles off-road"
   class: street/index chain ends at a hex road's end).
 
+- (from loop3d, 2026-12-01) One height per person archetype: 9 kit walkers are now a rigged figure's `visual.lod_far`
+  with `scale.lod_k` (catalog). life2d draws them at that scale. The map's sticker sheets (twofive/models.js `school:
+  P("walker_school")` and the others in run.js's figure size) still draw the kit model at its own height:
+  walker_school at 1.52 m, where the archetype is 1.35 m. To fix, read the catalog's lod_k there.
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.
@@ -154,6 +158,25 @@ Handoff 2026-12-01 (previous session):
   - The game built cap has about 2 kB of headroom.
 - **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too: am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3. Owner exception: listed in tools/regress/known_failures.txt as REAL BUG until 2026-12-04 (shown red in the job summary, non-blocking); after that date tests/test_regress_known.py fails every PR, so the fix must remove the line and lower MAX. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
 
+- Handoff 2026-12-01 (this session): branch `wt/loop3d` at fc1052e, pushed, not landed. The heavy gates were
+  cancelled at main's request while the landing queue cleared.
+  - e0763e0: free orbit (drag or Z / X; V re-centres; follows again 4 s after the last look-around; Q stays quests);
+    leaves fade only within 2.5–5 m and on the sightline.
+  - 80f3d3f: one occupancy of the ground (place.js); parked vehicles at the kerb sized by the catalog; the validate
+    `occupied` gate; walking people always rigged; the xe ôm as the standing driver; `lod_far` / `lod_k` (school
+    1.35 m); junction plates name the crossing streets.
+  - 23f17e6: perf_heap GPU counts KTX2 and array textures.
+  - 50803c7: an endless loop in planParked where the graph's street is not drawn.
+  - efa4b4b: motion3d follows the fixed hour (also alone as wt/loop3d-motion 151103a, queued by main).
+  - a67144e: no standing group on a stroll loop.
+  - fc1052e: the player never passes through a thing (world.solid).
+  - Gates done: unit and JS tests, i18n, regen; validate --no-sim over 65 scenes (`occupied` 0); regress 210 city
+    checks.
+  - Still to run: the 210 orbit check, the full validate, a full regress (perf_heap ×5 both paths; re-baseline GPU
+    with the new count), and build + payload. Main's ruling: if the game built cap fails by ≤ 3 kB, raise it by the
+    overage + 0.5 kB in its own commit ("lazy only; occupancy/parking/orbit").
+  - Open: the street tiles' things (off the square) are not in the occupancy, so the player passes their trees. The
+    sidewalk walkers are not solid to the player.
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

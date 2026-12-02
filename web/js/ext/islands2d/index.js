@@ -8,6 +8,9 @@
 import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
 import { drawOceanTexture, shoreRegions } from "../../render/art/water.js";
 
+// CLAIM: a big island the grid joined to the mainland (Cát Bà) claims its hexes; off until its edge with the mainland
+// and its added land's figures are seamless (main's review, 2026-12-02)
+const CLAIM = false;
 const MIN_RPX = 3, SMALL = 4, BIG = 80; // (hexes: an island group drawn from its outlines; the mainland is thousands)
 const LAND = [176, 184, 128];
 
@@ -36,7 +39,7 @@ export function install(app) {
       // a big island the grid joined to the mainland (Cát Bà with Hải Phòng): it claims the land hexes whose centre lies
       // inside its outline, and only those (the mainland's own hexes round the channel stay as the grid draws them)
       const pip = (it, x, y) => { let c = false; const xs = it.xs, ys = it.ys; for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) if ((ys[k] > y) !== (ys[j] > y) && x < ((xs[j] - xs[k]) * (y - ys[k])) / (ys[j] - ys[k]) + xs[k]) c = !c; return c; };
-      for (const it of bigs) {
+      for (const it of CLAIM ? bigs : []) { // (off: Cát Bà is not seamless yet, BACKLOG loop2d MEDIUM)
         if (groups.of.has(it.cell)) continue;
         const cells = [], seen = new Set(), b = it.box;
         for (let y = b[1]; y <= b[3]; y += R / 3) for (let x = b[0]; x <= b[2]; x += R / 3) {

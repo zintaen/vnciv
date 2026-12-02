@@ -87,6 +87,12 @@ Handoff 2026-12-01 (previous session):
     extract) and let the map draw a big island's real outline instead of its hex cells; check Cát Bà too.
   - LOW: at Trường Sa, "Đảo Sinh Tồn"'s label stands ~650 m off its islet at s 12 (the place point vs the OSM outline).
 
+- MEDIUM (main's review of islands v2, 2026-12-02): Cát Bà still the grid's smoothed coast. Its real outline is in
+  islands2d_big.json; ext/islands2d CLAIM (off) lets it claim the hexes inside it, but (a) its west edge meets Hải
+  Phòng's hexes on a straight cut (the grid has no mainland coastline there: take that stretch of OSM coast, lazy) and
+  (b) the land it adds gets the land field but not the hexes' figures and trees (the life layers place by hex land), so
+  it reads two-tone at s 12. Turn CLAIM on once both are seamless.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

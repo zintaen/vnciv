@@ -177,8 +177,6 @@ Handoff 2026-12-01 (previous session):
 - **Baselines** (B / GPU / churn):
   - main direct 195.4 / 96 / 213.5; branch direct 205.1 / 96 / 199.5;
   - main map 256.6 / 75 / 395.5; branch map 242.9 / 76 / 388.3.
-- **LOW:** street-tile water is asymmetric. Tile 1142/401 plants trees in its neighbour's water (clip_ring in
-  pipeline/build/game_streets.py). Fixing it needs an archive rebuild and an owner upload.
 - **Fails on main too (2026-12-01, 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity"
   needs `am > 50`, but #game=hn has only 2 animals, and their moving windows come out at 0, 10 or 50 from run to run
   (main twice: am 50 then 0; walkers pass). The floor depends on the clock. Scale it by the animal count, or seed the
@@ -208,30 +206,24 @@ Handoff 2026-12-01 (previous session):
   - Still to run: the 210 orbit check, the full validate, a full regress (perf_heap ×5 both paths; re-baseline GPU
     with the new count), and build + payload. Main's ruling: if the game built cap fails by ≤ 3 kB, raise it by the
     overage + 0.5 kB in its own commit ("lazy only; occupancy/parking/orbit").
-  - Open: the street tiles' things (off the square) are not in the occupancy, so the player passes their trees. The
-    sidewalk walkers are not solid to the player.
+  - Done in #20: the street tiles' things and the sidewalk walkers are solid to the player.
 - GPU watch (2026-12-02, perf_heap with the KTX2 / array count, direct entry, medians of 5): 97 of 100 MB, single runs
   up to 99. A new texture or pack must come with a GPU saving first.
-- Street-tile water asymmetry (tile 1142/401 plants trees in its neighbour's water).
-  - Evidence (validate_world --only-streets, 2026-12-02): pWater 28 (26 in water rings, 2 in rivers). The builder is
-    OK. Rebuilt from its own cache, the lake ring holding tile 1142/401's wet trees (ring 1983) is in both 1142/401's
-    and its west neighbour 1141/401's data, and it holds the tree point in both frames. Suspect: the client planner
-    (detail/tiles.js plan) tests wetness differently from the validator's 3 × 3 block (islands as holes, the tile's
-    own space). loop3d is making the two use one wet test. An archive rebuild may not be needed.
-  - loop3d first lands the code fix and a check that fails without it. The owner then rebuilds and uploads; the
-    upload needs the R2 key, which only the owner has.
-  - Owner steps, after loop3d's fix is on main:
-    1. `git pull` on main, then `uv sync --all-groups`.
-    2. `uv run --group h3 python -m pipeline.build.game_streets`. About 6 min warm, 7 min the first time. It ends with
-       a line naming `web/dev/streets/vnciv_streets_<hash>.pmtiles`, and web/data/game/streets.json now names that
-       file.
-    3. `uv run python tools/tiles_upload.py --streets --dry-run`. It should list exactly one upload, the new
-       archive.
-    4. `uv run python tools/tiles_upload.py --streets` (wrangler login, or CLOUDFLARE_API_TOKEN in the environment).
-    5. `uv run python tools/tiles_upload.py --streets --check`. It should report the archive answering with the
-       manifest's hash.
-    6. Commit web/data/game/streets.json (only that file changes) on a branch, open a PR with auto-merge, and let CI
-       pass. CI's validate_world reads the new archive.
+- Street-tile water asymmetry: fixed on the client, no archive rebuild or upload needed (the owner steps that were
+  here are dropped). Each tile plants and draws only its own square's water and land (detail/tiles.js ownRings), plus
+  core/space dry(). validate --only-streets: props in water 28 -> 0, gated at 0 in tests/test_validate_world.py.
+- Open, 2026-12-02 (the loop paused for features; pick these up when loop3d resumes):
+  - The stroller step of regress 210 needs an hn park group at 19:00 (G.setHour(19), -757/-1385). A change to life
+    plans or the hn parks can leave it with no stroller (`S.r[3]` null): re-pick the spot, don't drop the step.
+  - Regress 210's off-square street-tile tree is searched after a fixed 20 s for the tiles. On a slow CI runner it
+    can come back null (PR #20's run after main's #13 merge: `[2.5, null, ...]` twice; it passed locally on the same
+    tip). If it recurs, wait on the condition (poll until a solid thing is found) instead of the fixed time.
+  - The crown fade's fine dither (interleaved gradient noise) has only been checked on screenshots, with no check
+    that measures it.
+  - GPU watch: 97 of 100 MB (see above).
+  - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
+    change.
+
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

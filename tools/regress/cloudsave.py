@@ -2,7 +2,8 @@
 node:sqlite). A regress check of its own (checks/230_gamestate.py); BASE (argv[1], the suite's static server) serves
 the page's files through the local Worker ("-": the Worker reads web/ itself). Checks, desktop and phone: the opt-in box is off on every sign-in form; signing up without it stores no
 save; no request ever carries the raw PIN; with it ticked the save goes up as ciphertext only; a reload keeps it in
-sync; a second device that signs in with the box ticked gets it back. --shots DIR writes the Account dialog's shots.
+sync; a second device that signs in with the box ticked gets it back; a fresh browser signs in from the character
+creation's "Sign in to restore" link and gets its character back with no second creation. --shots DIR writes the Account dialog's shots.
 
     uv run --with playwright python tools/regress/cloudsave.py - [--shots DIR] [--port 8783]
 """
@@ -82,17 +83,19 @@ def flow(b, base, name, opts, shots):
     sent = []
     codes.clear()
 
-    def device(seed):
+    def device(seed, ready="__game.world && __game.cityId && __game.online === true"):
         ctx = b.new_context(**opts, bypass_csp=True)
-        ctx.add_init_script(seed)
+        if seed:
+            ctx.add_init_script(seed)
         pg = ctx.new_page()
         pg.on("request", lambda r: sent.append(r.post_data or "") if "/api/" in r.url else None)
         pages.append(pg)
         pg.on("request", lambda r: codes.append(f"> {r.method} {r.url.split('/api/')[1]}") if "/api/" in r.url and "game/" not in r.url else None)
         pg.on("response", lambda r: codes.append(f"{r.request.method} {r.url.split('/api/')[1]} {r.status}") if "/api/" in r.url else None)
         pg.goto(base + "?api=1&lang=en#game=hn")
-        pg.wait_for_function("window.__game && __game.world && __game.cityId && __game.online === true", timeout=90000)
-        pg.evaluate(FREEZE)
+        pg.wait_for_function(f"window.__game && {ready}", timeout=90000)
+        if seed:
+            pg.evaluate(FREEZE)
         return ctx, pg
 
     def shot(pg, tag):
@@ -169,8 +172,30 @@ def flow(b, base, name, opts, shots):
     # the page's GameState as loaded from this browser (the scene need not be built for it: on CI that took > 90 s)
     d.wait_for_function("window.__game && __game.save", timeout=180000)
     assert d.evaluate("!!__game.save.stamps['ps:e2e'] && __game.save.char.former === 'Huế'"), f"{name}: restored copy kept after reload"
+    # device C: a fresh browser, no character: the creation's link opens the account dialog (Close goes back to the
+    # creation), and signing in there brings the character back, no second creation
+    c_ctx, c = device(None, "__game.mustCreate && __game.online === true && document.querySelector('.gm-dialog [data-x=restore]')")
+    assert c.locator(".gm-online").text_content() == "", f"{name}: no 'Offline' pill before there is a character"
+    shot(c, "5-create-restore-link")
+    c.dispatch_event(".gm-dialog [data-x=restore]", "click")
+    assert c.locator(".gm-dialog form input[name=pin]").count() == 1, f"{name}: the link opens the sign-in"
+    c.dispatch_event(".gm-dialog [data-act=close-dialog]", "click")
+    assert c.locator(".gm-dialog [data-x=restore]").count() == 1, f"{name}: Close goes back to the creation"
+    c.dispatch_event(".gm-dialog [data-x=restore]", "click")
+    box = c.locator(".gm-dialog form input[name=cloud]")
+    assert not box.is_checked(), f"{name}: the opt-in box is off from the link too"
+    box.dispatch_event("click")
+    c.fill(".gm-dialog form input[name=email]", email)
+    c.fill(".gm-dialog form input[name=pin]", PIN)
+    c.dispatch_event(".gm-dialog form button[type=submit]", "click")
+    c.wait_for_function("__game.player && !__game.mustCreate && __game.$('.gm-dialog').hidden", timeout=90000)
+    assert c.evaluate("__game.save.char.name === 'Lan' && __game.save.char.former === 'Huế' && !!__game.save.stamps['ps:e2e']"), f"{name}: the character came back"
+    c.wait_for_function("__game.world && __game.cityId", timeout=180000)
+    c.evaluate(FREEZE)
+    shot(c, "6-restored")
     a_ctx.close()
     b_ctx.close()
+    c_ctx.close()
     leaks = [x for x in sent if PIN in x]
     assert not leaks, f"{name}: the raw PIN was sent: {json.dumps(leaks)[:200]}"
     print(f"cloudsave {name}: ok ({len(sent)} API requests, none with the PIN)")

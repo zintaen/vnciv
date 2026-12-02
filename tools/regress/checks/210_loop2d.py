@@ -73,6 +73,14 @@ CHECKS = [
          steps=[("js", "import('./dev/probe2d.js').then(async (m) => { Date.now = () => Date.parse('2026-06-15T09:30:00Z'); const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
                 ("until", "!!window.__PD", 180000)],
          expect="__PD[0] <= 200 && __PD[1] >= 1000 && __PD[2] >= 1200 || (console.log(JSON.stringify(__PD)), false)"),
+    # no road over water but on a mapped bridge (render/art/improvements.js roadGround: land, or within BRIDGE_REACH of a
+    # long bridge's span; bridgeSpans draws the span itself on the road it carries): every hex road chain sampled, the
+    # water points the map draws road on all lie on a bridge, and the bay off Đà Nẵng is not road ground (loop 2D: half a
+    # hex round any bridge ran the hex roads out over the bay beside the Nam Ô bridge)
+    dict(name="rules 2D: no road over water but on a mapped bridge (every hex road; the bay off Đà Nẵng)",
+         steps=[("js", "Promise.all(['render/art/improvements.js', 'render/art/water.js', 'ext/street/geom.js', 'core/util.js'].map((p) => import('./js/' + p))).then(async ([IMP, WT, G, U]) => { const infra = await __app.loadData('infrastructure'), B = infra.bridges || [], w = __app.w, gr = IMP.roadGround(w, B), reach = IMP.BRIDGE_REACH * w.grid.R; let n = 0, bad = 0; for (const c of [0, 1]) for (const pl of G.chainRoads(w.grid, infra.roads, c)) { const xy = pl.xy; for (let k = 0; k + 3 < xy.length; k += 2) for (let t = 0; t < 8; t++) { const x = xy[k] + (xy[k + 2] - xy[k]) * t / 8, y = xy[k + 1] + (xy[k + 3] - xy[k + 1]) * t / 8; if (WT.landAt(w, x, y) || !gr(x, y)) continue; n++; if (!B.some((b) => U.segDist(x, y, b[0], b[1], b[2], b[3]) <= reach + 1e-9)) bad++; } } window.__BR = { n, bad, bay: gr(5343.4, 4233.2), bridges: B.length }; })"),
+                ("until", "!!window.__BR", 60000)],
+         expect="__BR.bridges > 100 && __BR.bad === 0 && __BR.bay === false || (console.log(JSON.stringify(__BR)), false)"),
     # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
     # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)

@@ -247,7 +247,7 @@ export function createLive(S) {
     if (opts.ground) ground = opts.ground;
     const off = graph && S.stream?.detail && (Math.abs(car.st.x) > C.half_m || Math.abs(car.st.y) > C.half_m); // C14: off the square, the street tiles' roads too
     const own = world.occupant?.(car.st.x, car.st.y, KINDS[car.st.kind].r * 0.6); // (never into a thing; out of one it is in)
-    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked")), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked", car.st.x, car.st.y)), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
     place();
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;

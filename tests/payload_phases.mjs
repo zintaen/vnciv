@@ -36,7 +36,8 @@ const reg = JSON.parse(readFileSync(fileURLToPath(new URL("data/game/landmarks.j
 const kit = JSON.parse(readFileSync(fileURLToPath(new URL("assets/game/kit.json", WEB))));
 const html = readFileSync(fileURLToPath(new URL("index.html", WEB)), "utf8");
 const csp = html.match(/Content-Security-Policy" content="([^"]*)/)?.[1] || "";
-const ktx = !csp || (/wasm-unsafe-eval/.test(csp) && /worker-src[^;]*blob:/.test(csp)); // (world/materials.js loadTextures' test)
+const ktx = !csp || (/script-src[^;]*'wasm-unsafe-eval'/.test(csp) && /worker-src[^;]*blob:/.test(csp)); // (world/ktx2.js ktxOK's test)
+const LMD = ["albedo", "normal"].map((k) => `assets/game/tex/lm_detail_${k}.${ktx ? "ktx2" : "webp"}`); // (lmdraw.js loadDetail)
 const DEV = { desktop: { lite: false, tier: "real", viewH: 1080, tex: "m" }, phone: { lite: true, tier: "clean", viewH: 740, tex: "s" } };
 const fovY = (50 * Math.PI) / 180; // world.js camera
 
@@ -66,7 +67,7 @@ for (const dev of Object.keys(DEV)) {
     const plan = await A.scenePlan(scene, LM.buildModels(rows));
     await A.loadKit(plan.first);
     const anyLm = plan.first.some((p) => p.startsWith("lma-"));
-    const first = [...take(), ...P.first, ...(anyLm ? ["assets/game/tex/lm_detail_albedo.webp", "assets/game/tex/lm_detail_normal.webp"] : [])];
+    const first = [...take(), ...P.first, ...(anyLm ? LMD : [])];
     await A.loadKit(plan.late);
     const late = [...take(), ...detailFiles(dev === "phone", ktx).map(([, , f]) => `assets/game/tex/${f}`), ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
     // tier-A models: the levels lmLod asks for from the worst spot (most bytes) of a 100 m grid over the scene
@@ -86,7 +87,7 @@ for (const dev of Object.keys(DEV)) {
     }
     for (const k of worst) { const [n, l] = k.split("|"); if (+l) A.needLevel(n, +l); else await A.loadPack(A.packOf(n)); }
     await A.levelsIdle();
-    const landmarks = [...take(), ...(anyLm ? [] : ["assets/game/tex/lm_detail_albedo.webp", "assets/game/tex/lm_detail_normal.webp"])];
+    const landmarks = [...take(), ...(anyLm ? [] : LMD)];
     for (const p of [...plan.first, ...plan.late]) for (const n of kit.packs[p].assets) for (const l of A.levelsOf(n)) A.needLevel(n, l);
     await A.levelsIdle();
     const levels = take();

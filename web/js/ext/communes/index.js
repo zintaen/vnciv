@@ -11,7 +11,7 @@
 // app.search.addEntries(entries) when main provides it (see the stream report for the proposed hook).
 import { t, lang } from "../../i18n.js";
 import { airportName, esc, fixed, int } from "../../format.js";
-import { shoreRegions, strokeOnLand } from "../../render/art/water.js";
+import { clipLand, strokeOnLand } from "../../render/art/water.js";
 import { indexLand, landLines, unitLand } from "./land.js";
 
 const KIND_EN = ["Commune", "Ward", "Special zone"];
@@ -265,7 +265,7 @@ export function install(app) {
       const paths = state.model._fills?.[key]; // built when the switch goes on (~0.1 s once), never inside a cache render
       if (!paths) return;
       ctx.save();
-      ctx.clip(shoreRegions(app.w).land, "evenodd"); // on land only (owner, 2026-12-01)
+      clipLand(ctx, app.w); // on land only (owner, 2026-12-01)
       paths.forEach((p, k) => {
         const col = k < f.colours.length ? f.colours[k] : f.none;
         if (!col) return;
@@ -286,7 +286,7 @@ export function install(app) {
       const t0 = performance.now();
       const m = state.model;
       ctx.save();
-      ctx.clip(shoreRegions(w).land, "evenodd"); // on land only (owner, 2026-12-01)
+      clipLand(ctx, w); // on land only (owner, 2026-12-01)
       ctx.beginPath();
       for (const a of m.arcs) {
         if (a.x1 < vp.x0 || a.x0 > vp.x1 || a.y1 < vp.y0 || a.y0 > vp.y1) continue;

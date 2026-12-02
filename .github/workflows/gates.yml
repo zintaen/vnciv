@@ -34,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - run: python3 tools/store.py pull --web
@@ -61,7 +61,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - name: i18n, untranslated 0
@@ -83,7 +83,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - run: python3 tools/store.py pull --web
@@ -107,7 +107,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - run: python3 tools/store.py pull --web
@@ -137,7 +137,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - run: python3 tools/store.py pull --web
@@ -193,12 +193,13 @@ jobs:
   memory:
     name: memory ${{ matrix.tree }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55  # (3 journeys of the direct entry: ~8 min each on a runner)
     strategy:
       fail-fast: false
       matrix:
         # head's perf_heap.py on head's web/ and on main's web/, each on its own runner (both on one runner at once timed
-        # out a ride); the regress memory checks (one per path) split by index. memory-compare gates on the pair.
+        # out a ride); the regress memory checks (one per path) split by index. memory-compare gates on the pair. Each
+        # figure is the median of 3 journeys: one journey's churn (c) spread 167-220 MB on one tree (GC timing), over the ratchet's 10 %.
         tree: [head, main]
         shard: ["0/2", "1/2"]
     steps:
@@ -246,7 +247,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           TREE: ${{ matrix.tree }}
           DIR: ${{ steps.t.outputs.dir }}
-        run: uv run --no-project --with $PW python tools/ci_memory.py measure . "$DIR" "$TREE-${SHARD%/*}.json" --runs 1 --shard "$SHARD"
+        run: uv run --no-project --with $PW python tools/ci_memory.py measure . "$DIR" "$TREE-${SHARD%/*}.json" --runs 3 --shard "$SHARD"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: memory-${{ matrix.tree }}-${{ strategy.job-index }}

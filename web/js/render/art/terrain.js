@@ -89,7 +89,7 @@ const WARM = [255, 241, 196], COOL = [38, 52, 86];
 // --- entry point -------------------------------------------------------------------------------------------------
 
 const RIVER_FREE_RPX = 60;
-export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) {
+export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor = null } = {}) {
   const R = w.grid.R;
   s = s ?? Rpx / R;
   Rpx = Rpx ?? R * s;
@@ -98,13 +98,13 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
   const dpr = dev / s || 1;
   const upx = bucketPx(R * dev, { min: 6, max: 256 });
   ctx.save();
-  drawTextures(ctx, cells, w, s, dpr, lod, Rpx);
-  drawFields(ctx, cells, w, s, dpr, lod, Rpx);
+  drawTextures(ctx, cells, w, s, dpr, lod, Rpx, donor);
+  if (!donor) drawFields(ctx, cells, w, s, dpr, lod, Rpx);
   const ground = [], upright = [];
   // Bridges join relief across neighbouring hexes; a lone specimen hex (the dev gallery) is drawn without them.
   bridges = bridges ?? !(Array.isArray(cells) && cells.length === 1);
-  const env = { w, R, Rpx, lod, upx, bridges, ground: null, upright: null, memo: new Map() };
-  const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}`);
+  const env = { w, R, Rpx, lod, upx, bridges, donor, ground: null, upright: null, memo: new Map() };
+  const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}|${donor ? 1 : 0}`);
   // Denser planting at street zoom: past GROW_RPX the upright stamps stop growing (below), so a cell's composition
   // would thin out to a few small stamps in a big hex. From GROW_RPX to twice that it cross-fades into a lattice of
   // copies of the cell scaled by PLANT_SUB, fixed on the map (jittered; each copy leaves out a different few), so
@@ -233,8 +233,13 @@ function texFamily(w, i) {
   }
 }
 
-function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
+function drawTextures(ctx, cells, w, s, dpr, lod, Rpx, donor = null) {
   const owner = w.raw.owner;
+  if (donor) { // (water cells the OSM coast puts land in: each in its donor's family, as hexes; the caller clips)
+    const groups = new Map();
+    for (const i of cells) { const d = donor[i] ?? -1; if (d < 0) continue; const key = texFamily(w, d) + (owner[d] === FOREIGN ? "|f" : ""); (groups.get(key) || groups.set(key, []).get(key)).push(i); }
+    return fillTextures(ctx, groups, w, s, dpr, lod, null);
+  }
   const groups = new Map(); // family key → cells
   // Seamless base (render/art/base.js, terrain view): each family is one region with a soft curved outline, the same
   // for every view, instead of the visible hexes' outlines (phase K).
@@ -252,6 +257,10 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
       list.push(i);
     }
   }
+  fillTextures(ctx, groups, w, s, dpr, lod, smooth);
+}
+
+function fillTextures(ctx, groups, w, s, dpr, lod, smooth) {
   // Pattern pixels are device pixels at the nearest power-of-two zoom, so brush strokes keep roughly the same
   // screen size at every zoom while staying anchored to the ground.
   const sb = 2 ** Math.round(Math.log2(s));
@@ -846,14 +855,17 @@ const RIDGE_BIAS = 0.45;
 
 function planCell(env, i) {
   const { w, R, lod } = env;
-  if (w.water[i]) return;
+  // src: the cell whose ground this one is planned from: itself, or for a water cell the OSM coast puts land in, its
+  // nearest land neighbour (env.donor: ext/islands2d, drawn clipped to that land; position and hashes stay this cell's)
+  const src = w.water[i] ? env.donor?.[i] ?? -1 : i;
+  if (src < 0) return;
   const city = w.cityByCell.get(i);
   const spill = metroSpill(w).get(i);
   const tiled = (city && !cityIsDot(city, env.Rpx)) || (spill && !cityIsDot(spill, env.Rpx) && !cityIsDot(spill.of, env.Rpx));
   const x = w.grid.cx(i), y = w.grid.cy(i);
-  const a = w.raw.owner[i] === FOREIGN ? FOREIGN_ALPHA : 1;
-  const rel = w.relief[i], cv = w.cover[i];
-  const elev = w.raw.elev[i];
+  const a = w.raw.owner[src] === FOREIGN ? FOREIGN_ALPHA : 1;
+  const rel = w.relief[src], cv = w.cover[src];
+  const elev = w.raw.elev[src];
   const h = (salt) => hash01(i, salt);
   const vary = (salt, n) => Math.floor(h(salt) * n) % n;
   // Vegetation and rocks are scattered a little further (phase K, no hex look): up to ~0.4 R off their slot, so the
@@ -882,11 +894,11 @@ function planCell(env, i) {
   }
 
   const isForest = cv === COVER.DECIDUOUS || cv === COVER.EVERGREEN || cv === COVER.MIXED;
-  const forestPct = w.pct?.forest ? w.pct.forest[i] || 0 : isForest ? 70 : 0;
+  const forestPct = w.pct?.forest ? w.pct.forest[src] || 0 : isForest ? 70 : 0;
   const desert = cv === COVER.SCRUB || cv === COVER.BARREN;
   // Snow from absolute height: the highest sample in the hex (world.json elev_max) catches peaks whose mean is held
   // down by their valleys. Arid ranges stay bare below ~3200 m.
-  const emax = w.raw.elev_max ? w.raw.elev_max[i] : elev;
+  const emax = w.raw.elev_max ? w.raw.elev_max[src] : elev;
   const snowy = cv === COVER.ICE || rel === 3 || (desert ? elev > 3000 || emax > 3200 : elev > 2400 || emax > 3000);
   const alpine = rel === 3 || (rel === 2 && emax > 3500); // the tallest summits get the big snow-capped peak
   const near = atLeast(lod, "near"), mid = atLeast(lod, "mid"), close = lod === "close";
@@ -897,13 +909,13 @@ function planCell(env, i) {
   // the northern uplands or on the Central Highlands' edges, often with a stilt house; coffee / pepper rows on flat
   // highland-plateau hexes with at least 15% cropland.
   if (mid && !city && cv !== COVER.CROP && w.pct?.crop) {
-    const crop = w.pct.crop[i] || 0;
-    if (crop >= 5 && terraceLand(w, i)) {
+    const crop = w.pct.crop[src] || 0;
+    if (crop >= 5 && terraceLand(w, src)) {
       // upright, sorted in front of the massifs: the steps are cut into the near slope
       const tx = (h(500) - 0.5) * 0.5, ty = rel === 2 ? 0.5 : 0.44;
       up("terraces", "", vary(501, 6), tx, ty + (h(502) - 0.5) * 0.08, 1 + h(503) * 0.3, 0.62);
       if (near && h(504) < 0.4) up("stilt", "", vary(505, 4), tx + (h(506) < 0.5 ? -0.46 : 0.46), ty + 0.16, 1.05, 0.66);
-    } else if (crop >= 15 && coffeeLand(w, i)) {
+    } else if (crop >= 15 && coffeeLand(w, src)) {
       flat("coffee", "", vary(510, 6), (h(511) - 0.5) * 0.6, 0.3 + (h(512) - 0.5) * 0.3, 0.8 + h(513) * 0.3);
     }
   }
@@ -949,15 +961,15 @@ function planCell(env, i) {
   //   fish ponds (ao) on 40% of the delta hexes from mid zoom, shrimp ponds on the Mekong delta's coast;
   //   1–3 coconut palms on 55% of the hexes in the Mekong delta and on the south-central coast.
   const farm = (chance) => {
-    const pd = !onHill && pondSpot(w, i);
+    const pd = !onHill && pondSpot(w, src);
     if (pd) flat("pond", pd.shrimp ? "shrimp" : "", vary(151, 6), pd.x, pd.y, pd.f);
     if (!near) return;
     if (h(101) < chance) {
-      const kind = uplandHome(w, i) ? "stilt" : "village", f = kind === "village" ? 1.3 : 1.15;
+      const kind = uplandHome(w, src) ? "stilt" : "village", f = kind === "village" ? 1.3 : 1.15;
       if (onHill) onTops(1, 115, (px, py, z) => up(kind, "", vary(102, 4), px, py, f * 0.8, z));
       else up(kind, "", vary(102, 4), (h(103) - 0.5) * 0.6, 0.1 + (h(104) - 0.5) * 0.45, f);
     }
-    if (!onHill && palmLand(w, i) && h(160) < 0.55) {
+    if (!onHill && palmLand(w, src) && h(160) < 0.55) {
       spots(1 + vary(161, 3), 162, 1).forEach(([px, py], k) => up("palm", "", vary(163 + k, 6), px, py, 0.85 + h(166 + k) * 0.3));
     }
   };
@@ -999,7 +1011,7 @@ function planCell(env, i) {
         break;
       }
       // Dunes and cactus only on the dry Ninh Thuận – Bình Thuận coast; shrubs and boulders elsewhere.
-      const low = elev < 800 && dryCoast(w, i);
+      const low = elev < 800 && dryCoast(w, src);
       const n = lod === "mid" ? 3 : lod === "near" ? 5 : 8;
       if (low && h(190) < 0.35) up("dune", "", vary(191, 6), (h(192) - 0.5) * 0.3, 0.3 + (h(193) - 0.5) * 0.3, 1);
       spots(n, 200).forEach(([px, py], k) => {

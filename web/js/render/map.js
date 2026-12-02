@@ -19,7 +19,7 @@ import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
-import { shoreRegions, strokeOnLand } from "./art/water.js";
+import { clipLand, fillWater, strokeOnLand } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
@@ -301,7 +301,7 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
   if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
   const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
   const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
-  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}`;
+  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}|${w.coastV || 0}`; // (coastV: the OSM coast's land mask, ext/islands2d)
   const cellsAround = (ix, iy) => {
     const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
     const cells = [];
@@ -544,7 +544,7 @@ function drawLensUnits(ctx, w, lens) {
   let c = unitFills.get(w.rgb);
   if (!c || c.level !== level) unitFills.set(w.rgb, (c = { level, cols: unitColours(w, level) }));
   ctx.save();
-  ctx.clip(shoreRegions(w).land, "evenodd");
+  clipLand(ctx, w);
   for (const [u, P] of A.unitPath) {
     const col = c.cols.get(u);
     if (!col) continue;
@@ -559,7 +559,7 @@ function drawLensUnits(ctx, w, lens) {
 function drawAdminBorders(ctx, w, A, s, Rpx, lens, part) {
   // On land only (owner, 2026-12-01): an inner border that runs out over a bay or the sea is cut at the drawn shore.
   ctx.save();
-  ctx.clip(shoreRegions(w).land, "evenodd");
+  clipLand(ctx, w);
   const bandColor = w.bandColor || w.stateColor;
   const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
   const band = Math.max(1.4 / s, w.grid.R * 0.15) * 2; // stroked on the outline, clipped inside: half shows
@@ -985,7 +985,7 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   // The unit's waters (bays, sea inside its official outline) step back with the rest: only its land is in focus.
   ctx.save();
   ctx.clip(o.path, "evenodd");
-  ctx.fill(shoreRegions(w).water, "evenodd");
+  fillWater(ctx, w);
   ctx.restore();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";

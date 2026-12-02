@@ -152,7 +152,17 @@ function riversLayer(app, st) {
               if (!inVietnam(app, mid[1] / o.s + vp.x0, mid[2] / o.s + vp.y0)) continue; // label the river in Vietnam
               if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H || !free(b)) continue;
               placed.push(b);
-              o.label?.(...b);
+              // (its outline along the line: the box round a slanted name was a big rectangle where the layers under the
+              // labels went missing, loop 2D M4)
+              if (o.label) {
+                const h = px * 0.62, G = pl.glyphs, L = [], Rr = [];
+                G.forEach(([, gx, gy, an], i) => {
+                  const c = Math.cos(an), sn = Math.sin(an), e = i === 0 ? -0.4 * px : i === G.length - 1 ? 0.4 * px : 0; // (the ends half a letter past)
+                  L.push(gx + c * e + sn * h, gy + sn * e - c * h); Rr.unshift(gx + c * e - sn * h, gy + sn * e + c * h);
+                });
+                for (let k = 0; k < Rr.length; k += 2) L.push(Rr[k], Rr[k + 1]);
+                o.label(...b, L);
+              }
               for (const [ch, x, y, ang] of pl.glyphs) {
                 ctx.save();
                 ctx.translate(x, y);

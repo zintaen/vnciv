@@ -18,7 +18,7 @@ const VCAT = new Map(JSON.parse(readFileSync(new URL("../web/data/catalog/vehicl
 /** The parked vehicles the 3D plans (sized by the catalog, on the occupancy of sp). */
 export const parkedPlan = (g, sp) => planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2), space: sp, size: SIZE });
 export const SIZE = (k) => { const t = VCAT.get(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`); return t ? [t[0], t[2]] : null; };
-import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
+import { boxesOverlap, stopLine, layersMeet } from "../web/js/core/traffic.js";
 
 export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
 const WID = { bike: 0.7, car: 1.8, big: 2.5 };
@@ -50,7 +50,7 @@ export async function spawnChecks(C, core, rows, sp, kit, feet = () => {}) {
   for (const a of ws.agents) {
     counts.vehicles++; feet("vehicle", a.x, a.y);
     const e = ws.sim.agents.find((q) => q.id === a.id % 1e5)?.e;
-    if (sp.hit(a.x, a.y, WID[a.group] / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
+    if (sp.hit(a.x, a.y, a.w / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
     if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
   }
   // walkers (world/place.js, the 3D's plan: circling crowds at markets and landmarks, sidewalk walkers and zebra
@@ -123,7 +123,7 @@ export function simChecks(C, core, rows, sp, args) {
   const g = graphOf(C, core), ws = createWorldSim(g, { scene: C.id });
   const counts = { samples: 0, overlap: 0, wrongWay: 0, redRun: 0, removed: 0, stuck: 0 }, worst = [];
   const prev = new Map(), still = new Map(), B = { bike: 3, car: 3, big: 2.5 }; // (comfortable braking, m/s²: traffic.js IDM b)
-  const layer = (e) => e.layer || 0, meets = (e, f, x, y) => layer(e) === layer(f) || [e.a, e.b].some((n) => (n === f.a || n === f.b) && Math.hypot(g.nodes[n].x - x, g.nodes[n].y - y) < 15);
+  const meets = (e, f, x, y) => layersMeet(g, e, f, x, y); // (core/traffic.js: one rule for the sim and the validator)
   let last = new Map(), win = null;
   const t1 = performance.now();
   for (let t = T0 + DT; t < T0 + mins * 60 - 1e-6; t += DT) { // (ends before the next window's population)
@@ -138,7 +138,7 @@ export function simChecks(C, core, rows, sp, args) {
       if (a.alpha < 0.99) continue; // (fading in or out at the scene's edge: drawn translucent)
       counts.samples++;
       if (!allowed(a.e, a.dir)) { counts.wrongWay++; worst.push({ what: "wrongWay", x: Math.round(a.x), y: Math.round(a.y) }); }
-      items.push({ x: a.x, y: a.y, h: a.h, len: a.len, w: WID[a.group], a });
+      items.push({ x: a.x, y: a.y, h: a.h, len: a.len, w: a.w, a });
       const rem = a.e.len - a.s, p = prev.get(a.id), n = a.dir > 0 ? a.e.b : a.e.a, SL = rem < 45 ? stopLine(g, n) : 0;
       if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(g, n, a.e.id, t) === "red") {
         const could = (p.v * p.v) / (2 * B[a.group]) <= p.rem - SL, committed = a.go === n || a.rs?.some((q) => q.n === n && q.chain);

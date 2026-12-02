@@ -1019,6 +1019,43 @@ function ribbon(P, p, halfWidth) {
   P.closePath();
 }
 
+/** Is (x, y) on water the map draws at scale s (css px per map unit): off the land (the sea, a lake's cells) or on a river's
+ *  ribbon (its widest measured water, else its class width at s), within pad map units? (Vessels go only there: core/rules
+ *  vesselOnWater; the 2D probe asks the same.) */
+export function waterDrawnAt(w, x, y, s, pad = 0) {
+  return !landAt(w, x, y) || riverHalfWidthAt(w, x, y, s, pad) > 0;
+}
+/** The half width (map units) of the drawn river ribbon (x, y) is on within pad, the widest there; 0 off every river. */
+const RIX_G = 8, RIX_PAD = 3; // (the index's cell and the reach it covers round each river's box, map units)
+function riverIndex(prep, mPerUnit) {
+  if (prep.ix) return prep.ix;
+  const ix = new Map();
+  for (const rv of prep) {
+    const e = Math.max(RIX_PAD, rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0), b = rv.bbox;
+    for (let gx = Math.floor((b[0] - e) / RIX_G); gx <= Math.floor((b[2] + e) / RIX_G); gx++) for (let gy = Math.floor((b[1] - e) / RIX_G); gy <= Math.floor((b[3] + e) / RIX_G); gy++) {
+      const k = gx * 65536 + gy, a = ix.get(k);
+      if (a) a.push(rv); else ix.set(k, [rv]);
+    }
+  }
+  return (prep.ix = ix);
+}
+export function riverHalfWidthAt(w, x, y, s, pad = 0) {
+  const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000, prep = prepRivers(w);
+  // (the rivers near (x, y) from a grid index, when what is asked stays within its reach; else every river)
+  const near = pad + Math.max(0.4, 9 * 0.12 * Math.sqrt(s / 0.25)) / s <= RIX_PAD ? riverIndex(prep, mPerUnit).get(Math.floor(x / RIX_G) * 65536 + Math.floor(y / RIX_G)) || [] : prep;
+  let best = 0;
+  for (const rv of near) {
+    const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
+    if (hw <= best || x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
+    const p = rv.pts;
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+      if (Math.hypot(x - ax - u * dx, y - ay - u * dy) <= r) { best = hw; break; }
+    }
+  }
+  return best;
+}
+
 export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const R = w.grid?.R ?? (Rpx && s ? Rpx / s : 25);
   Rpx = Rpx ?? R * s;

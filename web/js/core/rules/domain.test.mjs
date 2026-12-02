@@ -13,5 +13,6 @@ registerArchetypes([{ id: "animal.land.fixture_buffalo", domain: "animal", habit
 assert.equal(R.habitatOk({ id: "animal.land.fixture_buffalo", cover: "field" }), null);
 assert.equal(R.habitatOk({ id: "animal.land.fixture_buffalo", cover: "city" })?.rule, "habitatOk");
 assert.equal(R.habitatOk({ id: "animal.land.fixture_buffalo" }), null);
+assert.equal(R.habitatOk({ id: "animal.land.fixture_buffalo", cover: ["city", "village"] }), null); // (any of the covers a drawn ground stands for)
 assert.equal(R.habitatOk({ id: "prop.fixture.bin", cover: "city" }), null);
 console.log("rules/domain ok");

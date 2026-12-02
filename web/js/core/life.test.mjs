@@ -1,7 +1,7 @@
 // node web/js/core/life.test.mjs — daily life: schedule determinism, regional mixes, no-overlap invariants.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R, memberKind, propsOf } from "./life.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, memberAt, BODY, formOf, PLACE_R, memberKind, propsOf } from "./life.js";
 import { stepRound } from "../ext/game/world/place.js";
 import { useCatalog, query as kindsFor, pick as pickKind, registerArchetypes, visualOf } from "./entities.js";
 
@@ -95,7 +95,7 @@ for (const pl of places) {
     for (const g of sc) {
       active++;
       for (let j = 0; j < g.n; j++) {
-        if (g.q.loop) { strollAt(g.q, j, g.n, ms, P); pts.push([P.x, P.y]); } else pts.push([g.q.x + g.q.slots[j].x, g.q.y + g.q.slots[j].y]);
+        memberAt(g.q, j, g.n, ms + h * 997, P); pts.push([P.x, P.y]); // (milling: any instant)
       }
     }
     members += pts.length;
@@ -106,6 +106,33 @@ for (const pl of places) {
   }
 }
 assert.ok(active > 5000 && members > 30000, `the scenes are alive (${active} groups, ${members} people)`);
+// milling (loop 2D, owner: frozen crowds in rings): >= 60% of the place-bound members move >= 0.1 m and >= 30% a body
+// length (2 BODY) within 10 s, and no
+// ring is drawn as a perfect circle (the spread of its members' angular gaps over the mean gap >= 0.03)
+{
+  let n = 0, moved = 0, walked = 0, rings = 0, perfect = 0;
+  for (const pl of places) {
+    const plan = planPlace(pl);
+    for (const q of plan.groups) {
+      if (q.loop) continue;
+      const N = q.slots.length;
+      for (let j = 0; j < N; j++) {
+        const a = memberAt(q, j, N, 1e6, {}), path = [...Array(11)].map((_, k) => memberAt(q, j, N, 1e6 + k * 1000, {}));
+        n++; if (path.some((p) => Math.hypot(p.x - a.x, p.y - a.y) >= 0.1)) moved++;
+        if (path.some((p) => Math.hypot(p.x - a.x, p.y - a.y) >= 2 * BODY)) walked++;
+      }
+      if (ACT[q.act].form === "ring" && N >= 4) {
+        rings++;
+        const an = q.slots.map((_, j) => { const p = memberAt(q, j, N, 1e6, {}); return Math.atan2(p.y - q.y, p.x - q.x); }).sort((u, v) => u - v);
+        const gaps = an.map((u, k) => (k ? u - an[k - 1] : u + 2 * Math.PI - an.at(-1))), m = (2 * Math.PI) / N;
+        if (Math.sqrt(gaps.reduce((s, g) => s + (g - m) ** 2, 0) / N) / m < 0.03) perfect++;
+      }
+    }
+  }
+  assert.ok(moved / n >= 0.6, `members milling: ${moved}/${n} moved within 10 s`);
+  assert.ok(walked / n >= 0.3, `members walking: ${walked}/${n} moved a body length (0.7 m) within 10 s`);
+  assert.ok(rings > 50 && perfect / rings <= 0.1, `rings drawn as perfect circles: ${perfect}/${rings}`);
+}
 // a 3D test (ok) leaves out spots that fail it
 const blocked = planPlace({ id: "p", kind: "park" }, (x) => x < 0);
 assert.ok(blocked.groups.every((q) => q.loop || q.slots.every((o) => q.x + o.x < 0)) && blocked.groups.every((q) => !q.loop));
@@ -161,4 +188,25 @@ for (const a of ACTS) {
   assert.ok(acts("2026-12-01T06:55:00").includes("schoolrun") && acts("2026-12-01T16:40:00").includes("parents") && acts("2026-12-01T16:40:00").includes("gatefood"));
   assert.ok(acts("2026-11-30T07:15:00").includes("flag") && !acts("2026-12-01T07:15:00").includes("flag"), "Monday flag ceremony");
   assert.deepEqual(acts("2026-12-06T16:40:00"), [], "Sunday: no school");
+}
+
+// the millers never touch while they walk: every place's scene at 10:00 and 16:30 of a weekday, every 0.25 s for 60 s
+{
+  let checked = 0;
+  for (const pl of places.slice(0, 120)) {
+    const plan = planPlace(pl);
+    for (const hh of ["10:00", "16:30"]) {
+      const ms0 = at(`2026-12-01T${hh}:00`), sc = sceneAt(plan, ms0, { day: dayOf(ms0), mood: calm });
+      for (let k = 0; k < 240; k++) {
+        const ms = ms0 + k * 250, pts = [];
+        for (const g of sc) for (let j = 0; j < g.n; j++) { const p = memberAt(g.q, j, g.n, ms, {}); pts.push([p.x, p.y, g.q.act, j]); }
+        for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) {
+          const d = Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1]);
+          assert.ok(d >= 2 * BODY - 1e-6, `${pl.id} ${hh} +${k / 4}s: ${pts[a][2]}#${pts[a][3]} and ${pts[b][2]}#${pts[b][3]} ${d.toFixed(2)} m apart`);
+        }
+        checked += pts.length;
+      }
+    }
+  }
+  assert.ok(checked > 10000, `millers checked: ${checked}`);
 }

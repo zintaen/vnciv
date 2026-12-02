@@ -11,7 +11,7 @@ import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 import { baseField, blitField, drawGrain } from "../../render/art/base.js";
-import { shoreRegions } from "../../render/art/water.js";
+import { shoreRegions, drawRivers } from "../../render/art/water.js";
 import { symbolPxPerM, carrierFit, trueScale } from "../../core/scale.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
@@ -137,6 +137,12 @@ function veilOf(sc, w, cols) {
   g.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k);
   g.clip(shoreRegions(w).land, "evenodd");
   blitField(g, F, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] });
+  // the rivers show through: the veil is land only, so one river keeps one colour and one edge across the square's
+  // boundary (loop 2D: the Hậu at Cần Thơ read as two rivers, the map's ribbon outside, its veiled half inside; ribbons as
+  // drawn where the veil is whole, VEIL_RPX1)
+  g.globalCompositeOperation = "destination-out";
+  const sv = VEIL_RPX1 / w.grid.R;
+  drawRivers(g, w, { s: sv, Rpx: VEIL_RPX1 });
   sc.veil = c; sc.veilFor = cols;
   return c;
 }
@@ -153,13 +159,27 @@ function scratch(w, h) {
   return g;
 }
 /** Keep what g drew at full alpha within r0 of (cx, cy) (device px), fading to 0 at r1. */
-function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch) {
+// (the mask is the union of a centre disc and LOBES soft lobes round it, each a fixed draw of the square: one round fade
+// read as a circle of street-level detail inside the coarser city carpet, loop 2D; the lobes stay within r1)
+const LOBES = 7;
+let maskCv = null;
+function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch, seed = 1) {
+  maskCv ||= document.createElement("canvas");
+  if (maskCv.width < cw || maskCv.height < ch) { maskCv.width = Math.max(maskCv.width, cw); maskCv.height = Math.max(maskCv.height, ch); }
+  const m = maskCv.getContext("2d");
+  m.setTransform(1, 0, 0, 1, 0, 0); m.globalCompositeOperation = "source-over"; m.clearRect(0, 0, maskCv.width, maskCv.height);
+  m.setTransform(1, 0, 0, 1, -x0, -y0); // (the mask in g's own frame: (x0, y0) at its corner)
+  const lobe = (x, y, a, b) => { const gr = m.createRadialGradient(x, y, a, x, y, b); for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, `rgba(0,0,0,${smoothstep(1 - i / 6).toFixed(3)})`); m.fillStyle = gr; m.fillRect(x0, y0, cw, ch); };
+  const rr = (k) => { const v = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const rc = r0 + (r1 - r0) * 0.55;
+  lobe(cx, cy, r0 * 0.8, rc);
+  for (let k = 0; k < LOBES; k++) {
+    const a = ((k + rr(k) * 0.6) / LOBES) * 2 * Math.PI, d = (r1 - r0) * (0.15 + 0.3 * rr(k + 9)) + r0 * 0.55, rl = Math.min(r1 - d, r0 * (0.55 + 0.35 * rr(k + 21)));
+    if (rl > 0) lobe(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rl * 0.35, rl);
+  }
   g.globalAlpha = 1;
   g.globalCompositeOperation = "destination-in";
-  const gr = g.createRadialGradient(cx, cy, r0, cx, cy, r1);
-  for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, `rgba(0,0,0,${smoothstep(1 - i / 6).toFixed(3)})`);
-  g.fillStyle = gr;
-  g.fillRect(x0, y0, cw, ch);
+  g.drawImage(maskCv, 0, 0, cw, ch, x0, y0, cw, ch);
   g.globalCompositeOperation = "source-over";
 }
 
@@ -267,7 +287,7 @@ export async function install(app) {
         }
         ctx.setTransform(1, 0, 0, 1, -cx0, -cy0);
         const D = sc.disc;
-        fadeDisc(ctx, m.a * D[0] + m.e, m.d * D[1] + m.f, D[2] * m.a, D[3] * m.a, cx0, cy0, cw, ch);
+        fadeDisc(ctx, m.a * D[0] + m.e, m.d * D[1] + m.f, D[2] * m.a, D[3] * m.a, cx0, cy0, cw, ch, D[0] + D[1]);
         cache.save();
         cache.setTransform(1, 0, 0, 1, 0, 0);
         cache.drawImage(ctx.canvas, 0, 0, cw, ch, cx0, cy0, cw, ch);
@@ -346,5 +366,8 @@ export async function install(app) {
   });
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
-    get on() { return on; }, inView, simFor, keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE };
+    get on() { return on; }, inView, simFor, keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
+    // how much a square's veil covers (x, y) at this zoom, 0..1: the hex roads under it are hidden by that much (the
+    // ambient traffic on them steps aside, ext/street; the 2D probe's veiled test is this > 0.5)
+    veiledAt: (x, y, Rpx) => { const va = veilAlpha(Rpx); if (!va) return 0; let m = 0; for (const sc of scenes.values()) if (sc.state === 2) { const b = sc.box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) m = Math.max(m, va * edgeFade(sc, x, y)); } return m; } };
 }

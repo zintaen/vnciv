@@ -15,11 +15,11 @@ import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, setAside, CARRIER } from "./hook.js";
-import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX } from "../../core/scale.js";
+import { archetypesOf } from "../../core/entities.js";
+import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
 
-const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
-const SIM_WID = VEH.map((k) => ({ bike: 0.75, car: 1.8, big: 2.5 })[k.cls]), LANE_M = 3.5; // m: a vehicle's width, a lane's
-const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
+const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
+const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000, LAMP_MIN_PX = 0.8;
 const TAU = 2 * Math.PI;
 
 /** Starts the layer (ext/twofive/index.js loads this module the first time the map asks for a model). */
@@ -83,8 +83,25 @@ export function start(app) {
   const MAX_UP = 1.8; // css px per baked cell px
   // (while the camera moves, nearest-pixel: a weak phone's software canvas spends most of a pinch frame filtering the
   // law-sized figures; filtered again once it settles)
+  // At night the baked figures are drawn from a dimmed copy of their sheet, as the models light themselves (layer.js: a
+  // bluish key at NIGHT_SPRITE of the day's): the day-lit sheet over the map's night shade read as bright white ghosts
+  // (loop 2D, sprites mode at 21:30). One copy a sheet, made the first night it is used.
+  const NIGHT_SPRITE = [150, 160, 195], nightCopy = new WeakMap();
+  const nightOf = (img) => {
+    let c = nightCopy.get(img);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.dataset.composite = "1";
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = "multiply"; g.fillStyle = `rgb(${NIGHT_SPRITE})`; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = "destination-in"; g.drawImage(img, 0, 0); // (its own alpha back)
+      nightCopy.set(img, c);
+    }
+    return c;
+  };
   const stamp = (ctx, c, x, y, u, img = atlas.img) => {
     if (frame.moving) ctx.imageSmoothingEnabled = false;
+    if (frame.night > 0.5) img = nightOf(img);
     ctx.drawImage(img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
     ctx.imageSmoothingEnabled = true;
   };
@@ -132,15 +149,40 @@ export function start(app) {
   const CUE = [0, 0, 0];
   // The one size law for every figure any layer hands the seam (core/scale.js, the catalog's scale.symbol_px_by_zoom):
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
-  // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
+  // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m,
+  // carrier px, width m, length m, unit ("true": at true size, off the law), height m].
   const lawAt = (r) => BOOST.m * symbolPxPerM(r); // (the law's band fade is already the fastest core/rules scaleContinuity allows)
   const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
-  // a figure's css px per model metre: the law, fitted to its carrier when it has one (core/scale.js carrierFit: its
-  // width, the model's size[0], at most 0.8 of the lane or river drawn under it)
-  const figPx = (size) => Math.min(carrierFit(lawPx(), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
+  // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
+  // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
+  // most 0.8 of the lane or river drawn under it)
+  const figPx = (size) => Math.min(carrierFit(uprightFit(lawPx(), size), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
+  // The catalog's buildings, structures and stalls (market stalls, food carts, a row of parked motorbikes) at their true
+  // size, never on the figures' law: a 2.5 m market stall on it stood 50 px wide over TP.HCM's markets, larger than the
+  // houses beside it (loop 2D); and whatever the catalog itself sizes by its true height (scale.unit "h": a village
+  // well, road signs), the well stood 58 px as a dark blob over TP.HCM at night. By model, refreshed while the domains land.
+  const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, TRUE_MIN_PX = 4, FLOOR_RPX = 110, FLOOR_PX = 6;
+  // (a fixed pole of a prop, upright and taller than UPRIGHT_MAX_M: a street lamp, a flag; a structure, never a figure)
+  const pole = (a) => { const m = a.visual?.scale?.true_m; return a.domain === "prop" && a.motion?.mover === "static" && Array.isArray(m) && m[1] > UPRIGHT_MAX_M && m[1] > Math.max(m[0], m[2]); };
+  let trueSet = new Map(), trueAt = -1e9; // model → a prop (street furniture, a stall)?
+  const isTrue = (asset) => {
+    const now = performance.now();
+    if (now - trueAt > 2000) { trueAt = now; trueSet = new Map(); for (const d of ["building", "structure", "prop"]) for (const a of archetypesOf(d)) if (TRUE_RE.test(a.id) || a.visual?.scale?.unit === "h" || pole(a)) for (const n of [a.visual?.model].flat()) if (n) trueSet.set(n, a.domain === "prop"); }
+    return trueSet.has(asset);
+  };
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
-    const m = modelFor(sheet, id, v);
-    if (!m) return false;
+    const m0 = modelFor(sheet, id, v);
+    if (!m0) return false;
+    // (not the regions' sheet "r" below the street zoom: its regional figures are map symbols at the national and region
+    // views, main 2026-12-01; from FLOOR_RPX its food stall stood 30 px among the true-size houses of TP.HCM)
+    const m = m0.unit !== "h" && (sheet !== "r" || Rpx(app.cam) >= FLOOR_RPX) && isTrue(m0.asset) ? { ...m0, unit: "true" } : m0;
+    // (under TRUE_MIN_PX tall at its true size: not drawn; but a prop, street furniture or a stall, from the street zoom
+    // FLOOR_RPX keeps a FLOOR_PX marker: the lamps, signs and stalls the owner liked there stay visible, small)
+    let tup = 1;
+    if (m.unit === "true") {
+      const ks = (L?.info(m.asset) ?? atlas?.index.models[m.asset])?.size, hpx = ((ks?.[1] ?? 2) * app.cam.scale) / M_PER_U;
+      if (hpx < TRUE_MIN_PX) { if (!(trueSet.get(m.asset) && Rpx(app.cam) >= FLOOR_RPX)) { stats.trace?.push([sheet, id, 0, 0, 0, 0, "true", 0]); return true; } tup = FLOOR_PX / hpx; }
+    }
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn) {
@@ -148,8 +190,8 @@ export function start(app) {
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const ks = L.info(m.asset)?.size, size = m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
-        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0)]);
+        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
+        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0), m.unit, ks?.[1] ?? 0]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
         L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
@@ -159,7 +201,7 @@ export function start(app) {
       // (its level is on the way: its baked sprite meanwhile)
     }
     if (!needAtlas()) return false;
-    const as = atlas.index.models[m.asset]?.size, pxm = m.unit !== "h" ? figPx(as) : 0;
+    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? (tup * app.cam.scale) / M_PER_U : m.unit !== "h" ? figPx(as) : 0;
     const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
@@ -168,7 +210,7 @@ export function start(app) {
     // plant asked bigger than that is drawn at MAX_UP: a little smaller, still sharp)
     const T = ctx.getTransform(), d = ctx.canvas.width / app.cam.w, hy = Math.hypot(T.a, T.b);
     const k = m.unit !== "h" ? (pxm * d) / hy / c.ppm : (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * hy) / d; // (up: css px per cell px)
-    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d, CARRIER.px, as?.[0] ?? 0, Math.max(as?.[0] ?? 0, as?.[2] ?? 0)]);
+    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d, CARRIER.px, as?.[0] ?? 0, Math.max(as?.[0] ?? 0, as?.[2] ?? 0), m.unit, as?.[1] ?? 0]);
     const u = up > MAX_UP && m.unit === "h" ? (k * MAX_UP) / up : k, q = c.c, X = T.a * x + T.c * y + T.e - q[4] * u * hy, Y = T.b * x + T.d * y + T.f - q[5] * u * hy;
     // (culled off the canvas: an unseen stamp still costs a software canvas its draw call)
     if (X > ctx.canvas.width || Y > ctx.canvas.height || X + q[2] * u * hy < 0 || Y + q[3] * u * hy < 0) return true;
@@ -257,15 +299,17 @@ export function start(app) {
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
-      const len = SIM_LEN[a.kind] ?? 4.5, m = carrierFit(lawAt(rpx), SIM_WID[a.kind] ?? 1.8, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), SIM_WID[a.kind] ?? 1.8, len]);
+      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
       else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm, cl.img); }
-      lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+      // (lamps only on a vehicle drawn at least LAMP_MIN_PX long: at s 12 the square's true-size traffic is a tenth of a pixel
+      // and its lamps' glows, each held at 1.2 css px, piled into a white speckle cloud over District 1 at night, loop 2D)
+      if (2 * hl * (sc3 / m) * cam.scale >= LAMP_MIN_PX) lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
       shown++;
     }
   }

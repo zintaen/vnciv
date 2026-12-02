@@ -135,6 +135,8 @@ Handoff 2026-12-01 (previous session):
     overage + 0.5 kB in its own commit ("lazy only; occupancy/parking/orbit").
   - Open: the street tiles' things (off the square) are not in the occupancy, so the player passes their trees. The
     sidewalk walkers are not solid to the player.
+- GPU watch (2026-12-02, perf_heap with the KTX2 / array count, direct entry, medians of 5): 97 of 100 MB, single runs
+  up to 99. A new texture or pack must come with a GPU saving first.
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

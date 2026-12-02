@@ -1,7 +1,9 @@
 // The Worker on this machine without wrangler (tests and the cloud-save regress check): D1 as node:sqlite in memory with
 // worker/migrations applied as written, web/ as the static assets, no Durable Objects (presence answers 400: the game
 // plays solo). A throwaway pepper per run; nothing leaves the process.
-// Run: node worker/local.mjs [port]   (then open http://127.0.0.1:<port>/?api=1#game=hn)
+// Run: node worker/local.mjs [port] [static base URL]   (then open http://127.0.0.1:<port>/?api=1#game=hn). With a base
+// URL (the regress suite's server: byte ranges, dev/ tile archives relayed from the CDN) every non-/api path is fetched
+// from it; without one, web/ is read from disk whole (no ranges: the detailed tiles then stay coarse).
 import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
@@ -36,7 +38,9 @@ const ASSETS = {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { default: worker } = await import("./index.js");
-  const env = { DB: d1(), PIN_PEPPER: randomBytes(32).toString("hex"), ASSETS };
+  const up = process.argv[3];
+  const relay = { fetch: (req) => { const u = new URL(req.url), r = req.headers.get("Range"); return fetch(new URL(u.pathname.slice(1) + u.search, up), { headers: r ? { Range: r } : {} }); } };
+  const env = { DB: d1(), PIN_PEPPER: randomBytes(32).toString("hex"), ASSETS: up ? relay : ASSETS };
   const port = +(process.argv[2] || 8781);
   createServer(async (req, res) => {
     const chunks = [];

@@ -1,6 +1,6 @@
 """The cloud save end to end, against the Worker on this machine (worker/local.mjs: the real worker/index.js, D1 as
-node:sqlite). A regress check of its own (checks/230_gamestate.py); BASE (argv[1]) is not used: the local Worker serves
-web/ itself. Checks, desktop and phone: the opt-in box is off on every sign-in form; signing up without it stores no
+node:sqlite). A regress check of its own (checks/230_gamestate.py); BASE (argv[1], the suite's static server) serves
+the page's files through the local Worker ("-": the Worker reads web/ itself). Checks, desktop and phone: the opt-in box is off on every sign-in form; signing up without it stores no
 save; no request ever carries the raw PIN; with it ticked the save goes up as ciphertext only; a reload keeps it in
 sync; a second device that signs in with the box ticked gets it back. --shots DIR writes the Account dialog's shots.
 
@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,10 +21,14 @@ SEED = ("localStorage.getItem('vnciv-save') || localStorage.setItem('vnciv-save'
         " city: 'hn', pos: null, stamps: %s, done: {}, trips: [], npcs: {}}))")
 
 
-# the toasts (mode.js toast) never cover a button of the top rows: [toast text, button label] of each overlap
-TOAST_CLEAR = """[...document.querySelectorAll('.gm-toast > div')].flatMap((t) => { const r = t.getBoundingClientRect();
-  return [...document.querySelectorAll('.gm-top button, .gm-top a, .gm-speed:not([hidden])')].filter((b) => { const q = b.getBoundingClientRect();
-  return q.width && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom; }).map((b) => [t.textContent, b.textContent.trim()]); })"""
+# the toasts (mode.js toast) never cover a button of the top rows: each toast is measured as it is added (a slow software-GL
+# frame can outlast its 3.5 s on screen), into window.__toasts [text, [button labels it overlaps]]
+TOAST_WATCH = """window.__toasts = []; new MutationObserver((ms) => { for (const m of ms) for (const t of m.addedNodes) { const r = t.getBoundingClientRect();
+  window.__toasts.push([t.textContent, [...document.querySelectorAll('.gm-top button, .gm-top a, .gm-speed:not([hidden])')].filter((b) => { const q = b.getBoundingClientRect();
+  return q.width && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom; }).map((b) => b.textContent.trim())]); } }).observe(document.querySelector('.gm-toast'), {childList: true})"""
+
+
+codes = []  # the API answers of the current flow ("GET auth/me 200"), shown when it fails
 
 
 def arg(name, default=None):
@@ -35,7 +40,8 @@ def main():
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", port)) == 0:
             sys.exit(f"port {port} is in use")
-    srv = subprocess.Popen(["node", str(ROOT / "worker/local.mjs"), str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    up = [sys.argv[1]] if sys.argv[1:] and sys.argv[1].startswith("http") else []
+    srv = subprocess.Popen(["node", str(ROOT / "worker/local.mjs"), str(port), *up], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
         srv.stdout.readline()
         from playwright.sync_api import sync_playwright
@@ -43,7 +49,12 @@ def main():
             b = p.chromium.launch()
             for name, opts in (("desktop", dict(viewport={"width": 1440, "height": 900})),
                                ("phone", dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3))):
-                flow(b, f"http://127.0.0.1:{port}/", name, opts, shots)
+                try:
+                    flow(b, f"http://127.0.0.1:{port}/", name, opts, shots)
+                except Exception as e:  # one line that names the step (the suite shows a cmd check's last line only)
+                    at = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == __file__][-1]
+                    api = [c for c in codes if "game/" not in c and "presence" not in c][-8:]
+                    sys.exit(f"cloudsave {name} line {at.lineno}: API {api}; {(str(e).strip().splitlines() or [type(e).__name__])[0][:120]}")
             b.close()
     finally:
         srv.terminate()
@@ -53,12 +64,14 @@ def main():
 def flow(b, base, name, opts, shots):
     email = f"lan.{name}@example.com"
     sent = []
+    codes.clear()
 
     def device(seed):
         ctx = b.new_context(**opts, bypass_csp=True)
         ctx.add_init_script(seed)
         pg = ctx.new_page()
         pg.on("request", lambda r: sent.append(r.post_data or "") if "/api/" in r.url else None)
+        pg.on("response", lambda r: codes.append(f"{r.request.method} {r.url.split('/api/')[1]} {r.status}") if "/api/" in r.url else None)
         pg.goto(base + "?api=1&lang=en#game=hn")
         pg.wait_for_function("window.__game && __game.world && __game.cityId && __game.online === true", timeout=90000)
         return ctx, pg
@@ -90,7 +103,7 @@ def flow(b, base, name, opts, shots):
     a.fill(".gm-dialog form input[name=pin2]", PIN)
     a.check(".gm-dialog form input[name=consent]")
     a.click(".gm-dialog form button[type=submit]")
-    a.wait_for_function("__game.player", timeout=20000)
+    a.wait_for_function("__game.player", timeout=60000)
     assert server(a)["save"] is None, f"{name}: no consent, no save"
     # sign out, sign in with the box ticked: the save goes up sealed
     a.evaluate("__game.accountDialog()")
@@ -98,20 +111,21 @@ def flow(b, base, name, opts, shots):
     a.wait_for_function("!__game.player")
     form(a, "login", True)
     shot(a, "2-optin-on")
+    a.evaluate(TOAST_WATCH)
     a.click(".gm-dialog form button[type=submit]")
-    a.wait_for_function("document.querySelector('.gm-toast > div')", timeout=30000)
-    hit = a.evaluate(TOAST_CLEAR)
+    a.wait_for_function("__game.player && window.__toasts.length", timeout=90000)
+    hit = a.evaluate("__toasts.filter((t) => t[1].length)")
     assert hit == [], f"{name}: a toast covers the top buttons {hit}"
-    a.wait_for_function("__game.player && __game.cloud && __game.cloud.html().includes('data-cloud=\"push\"')", timeout=30000)
+    a.wait_for_function("__game.player && __game.cloud && __game.cloud.html().includes('data-cloud=\"push\"')", timeout=90000)
     row = server(a)["save"]
     assert row and row["rev"] >= 1 and row["v"] == 2, f"{name}: saved {row}"
     raw = base64.b64decode(row["data"])
-    assert b"Lan" not in raw and b"city:hn" not in raw and "Hu" not in row["data"], f"{name}: ciphertext only"
+    assert b"Lan" not in raw and b"city:hn" not in raw and "Huế".encode() not in raw, f"{name}: ciphertext only"
     # a change, saved from the Account dialog
     a.evaluate("__game.gs.dispatch({t: 'stamp', k: 'ps:e2e'})")
     a.evaluate("__game.accountDialog()")
     a.click("[data-cloud=push]")
-    a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=20000)
+    a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=60000)
     a.evaluate("__game.accountDialog()")
     shot(a, "3-save-done")
     # reload: still signed in, the key kept on this device, nothing pulled over the newer local copy
@@ -124,7 +138,7 @@ def flow(b, base, name, opts, shots):
     b_ctx, d = device(SEED % ("Binh", "{'city:dn': 1}"))
     form(d, "login", True)
     d.click(".gm-dialog form button[type=submit]")
-    d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=30000)
+    d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=90000)
     assert d.evaluate("__game.save.char.former") == "Huế", f"{name}: the sealed former home came back"
     d.evaluate("__game.accountDialog()")
     assert d.locator("[data-cloud=restore]").count() == 1, f"{name}: B's own copy is kept as a backup"

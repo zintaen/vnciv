@@ -706,8 +706,8 @@ export function drawShore(ctx, w, cells, opts = {}) {
       if (kd !== cur) { if (P) P.lineTo(x, y); cur = kd; P = kinds2.get(kd) || kinds2.set(kd, new Path2D()).get(kd); P.moveTo(x, y); } else P.lineTo(x, y);
     }
   }
-  if (n2) paintShore(ctx, { sea: sea2, lake: null, ripple: null, byKind: kinds2, nSea: n2, nLake: 0 }, (c) => { c.clip(CO.bandPath); c.clip(CO.sea, "evenodd"); },
-    (c) => { c.clip(CO.bandPath); c.clip(CO.land, "evenodd"); }, { R, px, lens, close, near });
+  if (n2) paintShore(ctx, { sea: sea2, lake: null, ripple: null, byKind: kinds2, nSea: n2, nLake: 0 }, (c) => { c.clip(CO.bandPath); c.clip(CO.sea); c.clip(CO.notIsl, "evenodd"); },
+    (c) => { c.clip(CO.bandPath); c.clip(CO.land); }, { R, px, lens, close, near });
 }
 
 /** Split shore chunks where they enter the OSM coast's band (inBand(x, y)): the runs outside it, as chunks. */

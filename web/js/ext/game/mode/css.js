@@ -31,6 +31,9 @@ const CSS = `
 .gm-prompt kbd { background: #ecd08e; color: #1a1408; border-radius: 4px; padding: 0 5px; margin-right: 4px; }
 .gm-card { position: absolute; top: 60px; left: 8px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 200px); overflow: auto; background: var(--panel, #101923f5); border: 1px solid var(--line, #c9a45c88); border-radius: 10px; padding: 10px 12px; }
 .gm-card h3 { margin: 0 24px 4px 0; font: 600 16px var(--serif, Georgia); color: var(--gold-bright, #ecd08e); }
+.gm-card.gm-compact { padding: 6px 10px; min-height: 0 !important; } .gm-card summary { cursor: pointer; list-style: none; } .gm-card summary::-webkit-details-marker { display: none; }
+.gm-card summary::after { content: "▾"; color: var(--gold-bright, #ecd08e); font-size: 12px; } .gm-card details[open] summary::after { content: "▴"; }
+.gm-card.gm-compact h3 { font-size: 15px; margin-bottom: 0; } .gm-card.gm-compact .gm-sub { margin: 0; display: inline; }
 .gm-card ul { margin: 6px 0 0; padding-left: 16px; } .gm-card li { margin: 4px 0; line-height: 1.4; }
 .gm-sub, .gm-muted { color: var(--ink-dim, #b9ab88); margin: 2px 0 6px; }
 .gm-src { color: var(--ink-dim, #b9ab88); font-size: 11px; } .gm a { color: #9fd3ff; }
@@ -47,6 +50,7 @@ const CSS = `
 .gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
 .gm-note { position: absolute; left: 8px; right: 8px; bottom: 4px; margin: 0; font-size: 10.5px; color: #f3ead2; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .gm-note a { pointer-events: auto; }
+.gm-srcbtn { display: none; }
 .gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .gm-dialog[hidden], .gm-card[hidden], .gm-prompt[hidden], .gm-greets[hidden], .gm-loading[hidden], .gm-former[hidden] { display: none; }
 .gm-dbox { background: var(--panel, #101923f8); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 14px 16px; width: min(460px, 100%); max-height: 100%; overflow: auto; }
@@ -90,6 +94,9 @@ const CSS = `
   .gm-pv { height: 170px; }
   .gm-title { font-size: 12px; } .gm-title b { display: none; }
   .gm-card { top: 150px; max-height: calc(100% - 420px); min-height: 120px; font-size: 12px; }
+  /* the sources: one line under the joystick, the full note one tap away (the licences ask for it to be reachable) */
+  .gm-srcbtn { display: block; position: absolute; left: 8px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 2px 8px; font-size: 11px; }
+  .gm-note { display: none; } .gm-note.gm-open { display: block; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); max-height: 45%; overflow: auto; pointer-events: auto; background: rgba(16,25,35,.94); border: 1px solid #c9a45c88; border-radius: 8px; padding: 6px 8px; z-index: 5; }
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 200px; }
   .gm-social { bottom: 64px; }

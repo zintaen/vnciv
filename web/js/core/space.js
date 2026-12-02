@@ -168,6 +168,10 @@ export function createSpace(C, { roads = C.roads || [], reuse = null } = {}) {
     clear: (x, y, look) => road.clear(x, y, look), road, walkway, rivers,
     hit: (x, y, r = 0.4) => buildings.touch(x, y, r), buildings,
     wet, rail: (x, y) => rail.clear(x, y), railGrid: rail, inputs,
+    /** Dry ground with m metres of it all round (the point and 8 around it): neighbouring street tiles keep the same
+     *  shore within ~1-2 m of each other (each simplifies its own copy of a lake), so a thing a tile plants on its shore
+     *  never stands in the next tile's water. */
+    dry: (x, y, m = 2) => !wet(x, y) && ![0, 1, 2, 3, 4, 5, 6, 7].some((k) => wet(x + Math.cos(k * 0.7854) * m, y + Math.sin(k * 0.7854) * m)),
   };
 }
 // (sea scene: the ground is sea, islands are land)

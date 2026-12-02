@@ -2,15 +2,14 @@
 // half: tools/regress/checks/230_parity.py through web/dev/parity.js). For Hà Nội, TP.HCM and Cần Thơ at a morning and
 // an evening time:
 // - the drive graph the 2D map's sim builds (core/simworker.js graphFor: the core roads doc) and the one the role-play
-//   builds (ext/game/live.js: decodeRoads(doc, cls ≤ 4) into buildGraph with the scene's own rows, which a core doc
+//   builds (ext/game/live.js: the doc decoded once with DRIVEN, into the same graphFor with the scene's own rows, which a core doc
 //   overrides) give the very same agents;
 // - a view joining at t and one that has run frame by frame since earlier in the window agree at t;
 // - every kind the sim can spawn names a vehicle model (veh_<VEH id>, what both views draw) that exactly one catalog
 //   archetype owns: the same archetype on the map and in the role-play.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decodeRoads } from "./roads.js";
-import { buildGraph } from "./graph.js";
+import { decodeRoads, DRIVEN } from "./roads.js";
 import { graphFor } from "./simworker.js";
 import { createWorldSim, WINDOW, FADE } from "./sim.js";
 import { VEH } from "../ext/street/mix.js";
@@ -25,7 +24,7 @@ for (const t of TIMES) assert.ok(t % WINDOW > FADE + 1);
 for (const scene of ["hn", "hcm", "can-tho"]) {
   const doc = json(`../../data/core/roads/${scene}.json`), tourist = scene === "hn";
   const g2 = graphFor({ doc: structuredClone(doc), half: doc.half_m });
-  const g3 = buildGraph([[3, -50, 0, 50, 0]], { half: doc.half_m, core: decodeRoads(structuredClone(doc), (cls) => cls <= 4) });
+  const g3 = graphFor({ core: decodeRoads(structuredClone(doc), DRIVEN), roads: [[3, -50, 0, 50, 0]], half: doc.half_m }); // (live.js: decoded once, the scene rows overridden)
   for (const t of TIMES) {
     const A = createWorldSim(g2, { scene, tourist }), B = createWorldSim(g3, { scene, tourist });
     A.advance(t); B.advance(t);

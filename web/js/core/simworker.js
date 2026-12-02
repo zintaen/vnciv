@@ -6,15 +6,16 @@
 //     FIELDS per agent (id, kind, group, x, y, h, alpha, v; kind / group as indexes into strings), transferred;
 //   {type: "close", key}.
 import { buildGraph } from "./graph.js";
-import { decodeRoads } from "./roads.js";
+import { decodeRoads, DRIVEN } from "./roads.js";
 import { createWorldSim } from "./sim.js";
 
 export const FIELDS = 8;
 const sims = new Map(), strings = [], sIdx = new Map();
 const si = (s) => { let i = sIdx.get(s); if (i === undefined) { i = strings.length; strings.push(s); sIdx.set(s, i); } return i; };
 
-/** The drive graph both views use for a scene. */
-export const graphFor = ({ doc = null, roads = [], half }) => buildGraph(roads, { half, core: doc ? decodeRoads(doc, (c) => c <= 4) : null });
+/** The drive graph both views use for a scene: the core roads doc (or that doc already decoded with DRIVEN: core), else
+ *  the scene's own rows. */
+export const graphFor = ({ doc = null, core = doc ? decodeRoads(doc, DRIVEN) : null, roads = [], half }) => buildGraph(roads, { half, core });
 
 export function handle(m) {
   if (m.type === "open") { sims.set(m.key, createWorldSim(graphFor(m), { scene: m.scene, tourist: !!m.tourist })); return null; }

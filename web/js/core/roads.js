@@ -66,6 +66,10 @@ export function decodeRoads(doc, keep = () => true) {
   return { nodes, edges, restr, signs, plates, strings: S, doc };
 }
 
+/** The road classes vehicles drive (0–4): the one filter every drive graph decodes with (core/simworker.js graphFor,
+ *  the role-play's live.js and its detail tiles). */
+export const DRIVEN = (cls) => cls <= 4;
+
 /** May a vehicle travel edge e in direction dir (+1 a→b, −1 b→a)? */
 export const allowed = (e, dir) => !e.oneway || e.oneway === dir;
 

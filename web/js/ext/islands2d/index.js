@@ -7,16 +7,18 @@
 // the mainland's or a big island's hexes are left to the grid. Drawing only: the province of a place stays the grid's.
 import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
 import { drawOceanTexture, shoreRegions } from "../../render/art/water.js";
+import { installCoast } from "./coast.js";
 
-// CLAIM: a big island the grid joined to the mainland (Cát Bà) claims its hexes; off until its edge with the mainland
-// and its added land's figures are seamless (main's review, 2026-12-02)
-const CLAIM = false;
+// CLAIM: a big island the grid joined to the mainland (Cát Bà) claims its hexes (its edge with the mainland is the OSM
+// coast, ./coast.js; its land in the grid's sea hexes gets their donors' ground and trees)
+const CLAIM = true;
 const MIN_RPX = 3, SMALL = 4, BIG = 80; // (hexes: an island group drawn from its outlines; the mainland is thousands)
 const LAND = [176, 184, 128];
 
 export function install(app) {
   const w = app.w, grid = w.grid, R = grid.R;
-  let isl = null, groups = null, loading = null;
+  let isl = null, groups = null, loading = null, rings = [];
+  installCoast(app, () => rings); // (the OSM mainland coast: every ring here is land in its band)
 
   function load() {
     loading ??= Promise.all([app.loadData("islands2d"), app.loadData("islands2d_big").catch(() => null)]).then(([d, db]) => {
@@ -35,6 +37,7 @@ export function install(app) {
       };
       isl = d.islands.map(ring(false));
       const bigs = (db?.islands || []).map(ring(true));
+      rings = isl.concat(bigs);
       groups = smallGroups(new Set(bigs.map((it) => it.cell)));
       // a big island the grid joined to the mainland (Cát Bà with Hải Phòng): it claims the land hexes whose centre lies
       // inside its outline, and only those (the mainland's own hexes round the channel stay as the grid draws them)
@@ -154,16 +157,17 @@ export function install(app) {
   app.registerStaticLayer({
     id: "islands2d", z: 55, minRpx: MIN_RPX,
     visible: () => { if (!isl) load(); return !!isl; },
-    sig: () => (isl ? "i1" : "i0"),
+    sig: () => (isl ? "i1" : "i0") + (w.coastV || 0),
     draw(ctx, vp, _w, o) {
       if (o.lens) return; // (a lens colours the provinces' hexes: the grid's islands stay)
       const s = vp.s, K = grid.corners, gr = 1.5; // (grown over the lobes' beach, shallows and surf lines)
+      const band = w.coastShore?.(o.Rpx)?.band, inBand = (c) => !!band && c >= 0 && band[c] === 1; // (./coast.js draws these)
       // 1. the sea back over the small groups' hexes (grown a little over their shore lines)
       const sea = new Path2D();
       let any = false;
       const bigsIn = [];
       for (const g of groups.list) {
-        if (!inView(g.box, vp, R)) continue;
+        if (!inView(g.box, vp, R) || g.cells.some(inBand)) continue;
         if (g.big) { bigsIn.push(g); continue; } // (below: its own hexes keep their terrain inside its outline)
         for (const c of g.cells) {
           const x = grid.cx(c), y = grid.cy(c);
@@ -229,6 +233,7 @@ export function install(app) {
           continue;
         }
         const g = groups.of.get(it.cell), col = css(g ? g.rgb : LAND);
+        if (inBand(grid.cellAt((it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2))) { rim.moveTo(it.xs[0], it.ys[0]); for (let k = 1; k < it.xs.length; k++) rim.lineTo(it.xs[k], it.ys[k]); rim.closePath(); continue; } // (its ground: ./coast.js)
         let P = land.get(col);
         if (!P) land.set(col, (P = new Path2D()));
         for (const T of it.big ? [rim] : [P, rim]) { // (a big island: its terrain stays, only its shore lines)

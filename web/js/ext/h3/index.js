@@ -6,7 +6,7 @@
 // old one out (app.motion, 350 ms), a missing tile shows its coarser parent meanwhile. Hover: a tooltip; tap (touch):
 // the same as a small card (app.layout "h3-card"). Theme ("Mật độ chi tiết"): a radio row; hash keys layers=h3, h3t.
 // Archive: tiles.atlasvn.online (Cloudflare R2); on localhost the local build (web/dev/h3/), `?h3=r2|dev` overrides.
-import { shoreRegions } from "../../render/art/water.js";
+import { clipLand } from "../../render/art/water.js";
 import { t } from "../../i18n.js";
 import { esc, int, fixed, pct } from "../../format.js";
 import { h3Index } from "./decode.js";
@@ -209,7 +209,7 @@ export function install(app) {
     if (!o.snapshot) st.drawnRes = lv.res;
     const box = [vp.x0, vp.y0, vp.x1, vp.y1];
     ctx.save();
-    ctx.clip(shoreRegions(w).land, "evenodd"); // the heatmap's soft edge stays on the map's land
+    clipLand(ctx, w); // the heatmap's soft edge stays on the map's land
     ctx.globalAlpha = ALPHA;
     const edges = false; // (no cell outlines: a smooth heatmap)
     for (const [z, x, y, s] of visibleTiles(lv, vp)) {

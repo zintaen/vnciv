@@ -8,7 +8,7 @@ import { fixed } from "../../format.js";
 import { css } from "../../color.js";
 import { LAND, resourceValue } from "./model.js";
 import { stateOutline } from "../../world.js";
-import { shoreRegions, strokeOnLand } from "../../render/art/water.js";
+import { clipLand, fillWater, strokeOnLand } from "../../render/art/water.js";
 import { communePath } from "../communes/index.js";
 import { t } from "../../i18n.js";
 
@@ -95,7 +95,6 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
       const P = unitPath(m);
       if (!P) return;
       const col = m.stateRGB;
-      const land = shoreRegions(w).land;
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
@@ -109,12 +108,12 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
       }
       ctx.fill(view.dim.d, "evenodd");
       ctx.clip(P, "evenodd");
-      ctx.fill(shoreRegions(w).water, "evenodd");
+      fillWater(ctx, w);
       ctx.restore();
       ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      ctx.clip(land, "evenodd");
+      clipLand(ctx, w);
       ctx.clip(P, "evenodd");
       ctx.fillStyle = css(col, 0.07);
       ctx.fill(P, "evenodd");

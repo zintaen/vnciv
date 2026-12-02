@@ -3,7 +3,7 @@
 // The textures go to the GPU compressed (ASTC / BC7 / ETC2 / BC1: 0.5-1 byte a texel in place of 4). Where the page's
 // CSP or the browser forbids the transcoder (no 'wasm-unsafe-eval' or no blob: workers, an old browser, the WebGPU
 // path), ktxOK() is false and every caller loads its WebP twin as before; a KTX2 load that fails falls back the same way.
-let R = null, ok = null, ld = null, busy = 0, idle = 0;
+let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null;
 
 /** The WebGL renderer the transcoder picks its GPU formats for (world.js, once it is made). */
 export function setKtxRenderer(r) { R = r?.isWebGLRenderer ? r : null; ok = null; }
@@ -25,11 +25,15 @@ export async function loadKTX2(url) {
   try {
     ld ??= import("../../../vendor/three/addons/loaders/KTX2Loader.js").then(({ KTX2Loader }) =>
       new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).setWorkerLimit(1).detectSupport(R));
-    // a transcoder that never starts (its worker failing under the CSP: three's KTX2Loader then never settles) gives up
-    // after 20 s, and every later load goes straight to the WebP twins
-    let late;
-    const stall = new Promise((_, no) => { late = setTimeout(() => { ok = false; no(new Error("KTX2: the transcoder did not start")); }, 20000); });
-    return await Promise.race([(await ld).loadAsync(url), stall]).finally(() => clearTimeout(late));
+    // a transcoder that never starts (its worker failing under the CSP: three's KTX2Loader then never settles): when no
+    // load has finished 60 s after the first was asked, the pending loads take their WebP twins and later ones skip KTX2.
+    // Once one has finished the transcoder works, and slow loads are waited for: one worker, its replies queued behind
+    // the scene build's long tasks (a per-load 20 s limit gave a desktop's ground arrays up to WebP for that)
+    if (!works) dead ??= new Promise((_, no) => setTimeout(() => { if (!works) { ok = false; no(new Error("KTX2: the transcoder did not start")); } }, 60000));
+    dead?.catch(() => {}); // (handled here too: it may fire with nothing pending)
+    const t = await (works ? (await ld).loadAsync(url) : Promise.race([(await ld).loadAsync(url), dead]));
+    works = true;
+    return t;
   } finally {
     // the worker and its wasm memory go once nothing is pending (the textures arrive in a few bursts after the first frame)
     if (!--busy) idle = setTimeout(() => { if (!busy && ld) { ld.then((l) => l.dispose()); ld = null; } }, 3000);

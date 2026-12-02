@@ -231,3 +231,5 @@ Handoff 2026-12-01 (previous session):
   state its GPU cost against the 100 MB cap.
 - 2.5D follow-up: animals in the band handed to the 3D world's own life at true size, where memory allows.
 - CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.
+- LOW (F3 live check, 2026-12-02): on the phone (390×844) the role-play welcome card covers the Tết countdown pill at
+  the top; the pill should sit clear of the card, or the card start below it. Seen at #game=hn.

@@ -249,10 +249,23 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     /** The hour was fixed (mode.setHour; ms: that time, null: the clock again): the animals, boats and street trees of
      *  that hour (a heron at night, dogs and chickens by day). */
     rekind(ms) { kindsMs = ms; if (ready) worldKinds(); },
+    /** A group's member who walks (a stroller on its loop: the static groups' ground is in the occupancy) within r + a
+     *  body of (x, y) that a step from (fx, fy) comes closer to (world.js solid: the player never walks through one). */
+    /** Where the strollers are now: [[x, y]] (scene metres; regress 210). */
+    strollers: () => [...shown.values()].filter((s) => s.q.loop).map((s) => [s.m.x, -s.m.z]),
+    strollerAt(x, y, r, fx = x, fy = y) {
+      const R = r + 0.3;
+      for (const s of shown.values()) {
+        if (!s.q.loop) continue;
+        const mx = s.m.x, my = -s.m.z, d = Math.hypot(mx - x, my - y);
+        if (d < R && d < Math.hypot(mx - fx, my - fy) - 1e-6) return true;
+      }
+      return false;
+    },
     /** A catalog archetype's body [width, length] (m, its true_m), or null before the catalog is in. */
     trueSize: (id) => { const t = archetype(id)?.visual?.scale?.true_m; return t ? [t[0], t[2]] : null; },
     /** Plans made so far: [[kind, groups placed]] (why a spot stays empty). */
-    plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y)]),
+    plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y), p.groups.filter((q) => q.loop).length]),
     stats: () => ({ places: fixed.length + shops.length, members: shown.size, acts: [...new Set([...shown.values()].map((s) => s.q.act))] }),
   };
 }

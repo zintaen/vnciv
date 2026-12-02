@@ -80,6 +80,13 @@ Handoff 2026-12-01 (previous session):
 - LOW (round 8 review): two hex-road stubs on Đà Nẵng's beach run past the drawn coastline: render/art/water.js landAt
   (the smoothed shore the roads are cut by) and the coast the map draws disagree there by a few hundred metres.
 
+- Sweep 2026-12-02 (highland towns, islands, sea; both modes): invariants all 0 at Pleiku s6, Kon Tum s12, Hà Giang s6,
+  Điện Biên s6, Phú Quốc s3/s12, Côn Đảo s12 (crowd <= 18).
+  - MEDIUM: Phú Quốc (589 km²) draws as a smooth oval: islands2d.json keeps OSM coastline rings of 0.0005-60 km² only,
+    so the big islands come from the hex grid's smoothed shore. Raise the cap (pipeline/build islands2d, the OSM
+    extract) and let the map draw a big island's real outline instead of its hex cells; check Cát Bà too.
+  - LOW: at Trường Sa, "Đảo Sinh Tồn"'s label stands ~650 m off its islet at s 12 (the place point vs the OSM outline).
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

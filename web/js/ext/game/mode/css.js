@@ -50,6 +50,7 @@ const CSS = `
 .gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
 .gm-note { position: absolute; left: 8px; right: 8px; bottom: 4px; margin: 0; font-size: 10.5px; color: #f3ead2; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .gm-note a { pointer-events: auto; }
+.gm-srcbtn { display: none; }
 .gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .gm-dialog[hidden], .gm-card[hidden], .gm-prompt[hidden], .gm-greets[hidden], .gm-loading[hidden], .gm-former[hidden] { display: none; }
 .gm-dbox { background: var(--panel, #101923f8); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 14px 16px; width: min(460px, 100%); max-height: 100%; overflow: auto; }
@@ -93,6 +94,9 @@ const CSS = `
   .gm-pv { height: 170px; }
   .gm-title { font-size: 12px; } .gm-title b { display: none; }
   .gm-card { top: 150px; max-height: calc(100% - 420px); min-height: 120px; font-size: 12px; }
+  /* the sources: one line under the joystick, the full note one tap away (the licences ask for it to be reachable) */
+  .gm-srcbtn { display: block; position: absolute; left: 8px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 2px 8px; font-size: 11px; }
+  .gm-note { display: none; } .gm-note.gm-open { display: block; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); max-height: 45%; overflow: auto; pointer-events: auto; background: rgba(16,25,35,.94); border: 1px solid #c9a45c88; border-radius: 8px; padding: 6px 8px; z-index: 5; }
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 200px; }
   .gm-social { bottom: 64px; }

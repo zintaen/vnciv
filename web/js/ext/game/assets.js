@@ -280,7 +280,9 @@ const WIND_V = `{ mat4 wm = modelMatrix;
 export function windPatch(s) {
   Object.assign(s.uniforms, WIND);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V);
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));" : ""));
+  // (a leaf is what flutters, wind.y, whatever its colour: a phượng's or a sấu's winter crown is not green, and the
+  // crown fade round the camera, world/materials.js holed, missed it: the camera sat inside a beige canopy)
   // leaf cards are two-sided and carry normals out of the crown: the back face keeps the front's normal
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif");
   // impostors (KIT_IMP, tools/blender/impostor.py): the render is tint-neutral and its alpha the tint code per texel

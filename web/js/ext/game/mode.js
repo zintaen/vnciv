@@ -124,7 +124,8 @@ class Session {
       </div>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
-      <p class="gm-note"></p>
+      <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© ${esc(t("Sources"))} ▾</button>
+      <p class="gm-note" id="gm-note"></p>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -361,6 +362,7 @@ class Session {
       else if (a === "settings") this.settingsDialog();
       else if (a === "use") this.use();
       else if (a === "greets") this.toggleGreets();
+      else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();
       else this.answer("act", a); // (a feature's button: features/*.js act)

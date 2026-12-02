@@ -120,7 +120,7 @@ Handoff 2026-12-01 (previous session):
   - LOW: Tam Giang (and the other OSM lagoons): ext/water2d's lagoons layer draws water that render/art/water.js
     landAt does not know (pre-existing, not the coast's). Trees and houses can stand on it. landAt needs the lagoon
     polygons (the same index the layer draws from).
-  - LOW: Nha Trang's seaport point (flows.json 5960.3, 6391.7) is about 3 km off the OSM coast. The cranes draw on the
+  - DONE (Nha Trang port PR): Nha Trang's seaport point (flows.json 5960.3, 6391.7) is about 3 km off the OSM coast. The cranes draw on the
     sea. It's a seaport-area point, not a quay, so it's a data decision (owner). Options: (a) move the point to the
     Cầu Đá quay in ext_flows (exact; changes data, so it needs the owner); (b) leave it and hide the cranes where landAt
     is false (no data change, but the port loses its cranes); (c) raise the pier reach to 3 km (no data change, but it
@@ -133,6 +133,10 @@ Handoff 2026-12-01 (previous session):
     shoreline 0.1–3% at Hạ Long, Đà Nẵng, the Mekong, Vũng Tàu and Cà Mau. Not yet a regress gate in 210_loop2d.py.
   - CI-only flake: the Hậu river check failed twice on CI for #13 and passed on re-run. It didn't reproduce locally
     (plain, SW GL, CDN tiles).
+
+- LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
+  (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
+  name is meant and commit the rebuild (left out of the Nha Trang port PR).
 
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):

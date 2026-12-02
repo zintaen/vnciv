@@ -1,5 +1,7 @@
 basis_transcoder.js / basis_transcoder.wasm — Basis Universal transcoder (WebAssembly build),
-vendored unmodified from the npm package three@0.187.0 (examples/jsm/libs/basis/).
+vendored from the npm package three@0.187.0 (examples/jsm/libs/basis/). basis_transcoder.js is patched in two places
+(embind's craftInvokerFunction and __emval_get_method_caller) to call the same code directly in place of building it with
+new Function: the page's CSP allows WebAssembly but not eval. The .wasm is unchanged; the output was checked identical.
 
 Basis Universal(TM) Supercompressed GPU Texture Compression Library
 Copyright (C) 2016-2026 Binomial LLC. https://github.com/BinomialLLC/basis_universal

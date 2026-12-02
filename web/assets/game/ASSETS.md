@@ -27,8 +27,8 @@ Rules kept: original designs (no recreation of an existing game's look), no bran
   KTX2). `COLOR_0.rgb` = the palette colour (sRGB-coded values, as world.js `merge()` uses them) × ambient occlusion
   baked offline (20 BVH rays per corner against the model and, for things standing on the ground, a ground plane);
   `COLOR_0.a` = tint code / 2 (0 keep, 1 instance paint A, 2 paint B). Gzip and quantization stand in for meshopt or
-  Draco: both need a WebAssembly decoder (Draco also a blob: worker), which the site's CSP (`script-src 'self'`,
-  `worker-src 'self'`) does not allow; DecompressionStream is native. `gunzip -c pack.glb.gz > pack.glb` opens in any
+  Draco: both need a WebAssembly decoder (the CSP allows our own since 2026-12-01, for KTX2; not adopted for meshes
+  yet); DecompressionStream is native. `gunzip -c pack.glb.gz > pack.glb` opens in any
   glTF viewer.
 * `kit.json`: packs (file, bytes, assets), every asset's size, min corner, vertex/triangle counts, paints and a note;
   `core` (packs every scene loads), `scenes` (landmark packs per scene id), `total_bytes`.

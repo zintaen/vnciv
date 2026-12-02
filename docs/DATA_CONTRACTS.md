@@ -2797,7 +2797,17 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
 - Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
   LOD files in their accessor format (glb.py `read_kit` → `attrs`, `write_glb(records[].attrs)`).
 - Now: every kit pack and every tier-A model (5.2 MB of LOD files, fetched per level on demand). No Draco/meshopt
-  (the CSP forbids their WebAssembly).
+  yet (the CSP allows our own wasm since 2026-12-01: "KTX2 textures").
+
+### KTX2 textures (world/ktx2.js, tools/ktx2_twins.py)
+
+The CSP allows WebAssembly for our own wasm only (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`;
+owner 2026-12-01): the Basis transcoder (`assets/game/basis/`, same origin) runs in three's KTX2Loader blob: worker, one
+for the game, dropped 3 s after the last pending load. The ground layer arrays (one 8-layer KTX2 per kind and tier),
+the leaf atlases, the landmark detail atlas and the detail textures go to the GPU compressed (ETC1S transcoded to ASTC /
+BC7 / ETC2 / BC1: 0.5–1 byte a texel in place of 4). Each has its WebP twin, loaded when `ktxOK()` is false (a CSP
+without both sources, a browser that does not know 'wasm-unsafe-eval', the WebGPU path) or when its KTX2 load fails.
+Rows are stored as each WebP is drawn (KTX2 is never flipped). Regenerate: `tools/ktx2_twins.py` (ktx2-encoder 0.6.0).
 
 ### Game asset streaming (assets.js scenePlan / needLevel, world.js lmLod, chars.js loadChar; tests/payload_phases.mjs)
 
@@ -2817,8 +2827,8 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 Budgets (tests/test_payload_budget.py, measured through the loaders with a recording fetch, `node
 tests/payload_phases.mjs`, for hn, hcm, dn × desktop real 1080 px / phone clean lite 740 px): first entry ≤ 3,780 kB
 (3,029, hn desktop; 6,608 when every pack, level and the whole people file came up front); each file fetched before a
-first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560: only for pages whose
-CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
+first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560 and the desktop ground
+arrays' KTX2 700 / 550: see "KTX2 textures" below); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
 (1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
 scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
 view); the people ≤ 3.3 MB (every LOD0 + hair + the face tier); everything served ≤ 30 MB (every data and game

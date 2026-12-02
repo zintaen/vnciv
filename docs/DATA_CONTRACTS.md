@@ -1952,7 +1952,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 
 ### The mode (G1: web/js/ext/game/mode.js, world.js, geom.js, logic.js)
 
-* **Start (no teleport, Anh 2026-11-29)**: a returning player resumes their saved scene and spot (`vnciv-game` save:
+* **Start (no teleport, Anh 2026-11-29)**: a returning player resumes their saved scene and spot (the GameState below:
   `city`, `pos: {city, x, y, yaw}`, kept on exit, when the tab is hidden and on arrival); a new player creates the
   character first (live rotating preview) and starts in the home province's centre (manifest `kind: "centre"`, any of
   the 34). A `game=<scene id>` link never moves the player: the mode opens on their own scene (the id written on the
@@ -2094,6 +2094,26 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * **Worker**: rooms = the manifest's scene ids (bundled); a daily cron (`triggers.crons`) runs `auth.purge`: expired
   sessions and reset codes, spent rate-limit windows.
 
+### GameState and the cloud save (web/js/core/gamestate.js, web/js/ext/game/cloud.js, worker/save.js)
+
+* **GameState v2** (localStorage `vnciv-save`): `{v: 2, at (last change, ms), char: {name, home, former, look} | null,
+  city, pos: {city, x, y, yaw} | null, stamps: {key: ms}, done: {quest id: ms}, trips: [{at, mode, to, state}] (≤ 300),
+  npcs: {id: {met, days, day, last, topics (≤ 40)}} (≤ 300 most recent)}`. Changed only by `reduce(state, event, now)`
+  (events `char`, `city`, `pos`, `stamp`, `quest`, `trip`, `meet`, `heard`; an event that changes nothing returns the
+  same object); the Session reads it as `s.save` and writes through `s.gs.dispatch`.
+* **v1 → v2**: the three v1 keys `vnciv-game` `{v: 1, char, stamps, city, pos}`, `vnciv-game-play` `{v: 1, done,
+  trips}`, `vnciv-game-npc` `{v: 1, npcs}`: a key found on load replaces its part of the v2 state, then is removed
+  (`fromV1`); `toV1` gives them back. `migrate(o)`: the current version is shaped field by field, a newer one is refused.
+* **Cloud save** (signed in; turned on by the box on the sign-in forms): `GET /api/save` → `{save: {data, salt, v, rev,
+  at} | null, share}`; `PUT /api/save {data, salt, v, base}` → `{rev, at}` or 409 `{rev}` when `base` is not the stored
+  revision; `DELETE /api/save`. `data` = base64(IV 12 B ‖ AES-GCM-256 ciphertext of the GameState JSON), key =
+  PBKDF2-SHA256(`vnciv-save|<PIN>|<share>`, salt 16 B, 600,000 rounds); `share` = HMAC(pepper, `save|<player id>`). ≤ 512 kB of
+  data; rate limits `save` 60 / h per player, `save_ip` 300 / h. D1 `vnciv_save(player_id, data, salt, v, rev, at)`
+  (migration `0004_save.sql`); deleted with the account and by a PIN reset.
+* **Sync**: on sign-in (with the PIN) and on later visits (the key kept in IndexedDB `vnciv-save`), on each scene
+  entered, when the tab is hidden and on exit. A server copy newer than this device's last sync is taken and this
+  device's copy goes to localStorage `vnciv-save-backup` (Account can put it back); otherwise a changed copy is written.
+
 ### Gameplay loops (G3: web/js/ext/game/quests.js, events.js, play.js, cards.js; worker/progress.js)
 
 * **quests.json** (`web/data/game/quests.json`, ~42 kB, `uv run python -m pipeline.build.game_quests` after the three
@@ -2113,8 +2133,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   its sources (`src`, keys of source_info) and shows a fact from them. Points: daily 20, weekly 50, trip 10, stamp 5.
 * **Achievements** (local only): first city, 5 / 17 / 34 provinces, 3 / all in-scene landmark stamps, both
   archipelagos, 10 trips, all four modes, 10 / 50 quests, 7-day streak, a festival quest, a dusk quest.
-* **Local progress**: `localStorage["vnciv-game-play"] = {v: 1, done: {quest id: ms}, trips: [{at, mode, to, state}]
-  (last 300)}`. Guests play fully locally; only signed-in players' events reach the Worker.
+* **Local progress**: the GameState's `done: {quest id: ms}` and `trips: [{at, mode, to, state}]` (last 300). Guests play fully locally; only signed-in players' events reach the Worker.
 * **Worker API** (`worker/progress.js`, D1 migration `0002_progress.sql`: `vnciv_where(player_id, city, at, seq)`,
   `vnciv_score(player_id, week, key, kind, pts, home, at)`; deleted with the account; purged after 12 weeks):
   `POST /api/game/start` → `{key, seq, week, pts, now}` (signed in); `POST /api/game/event` `{seq, at, kind: arrive|
@@ -2550,9 +2569,8 @@ job never leave the page.
   work | market | school | leisure; `WORK_KIND[job]` = field | harbour | shop | factory | office | school | clinic |
   street | campus (where G5d spawns "work"). School hours from hcmc_school_hours, market/field from people/plan.js,
   boats from dusk; the rest illustrative.
-* **memory.js** `localStorage["vnciv-game-npc"] = {v: 1, npcs: {id: {met, days, day, last, topics}}}` (300 most recent);
-  `meet`, `heard`, `recall`, `relation` (= distinct days talked, ≤ 5; ≥ 2 opens the "where do you like to go" tip),
-  `forgetAll`.
+* **memory.js** over the GameState's `npcs: {id: {met, days, day, last, topics}}` (300 most recent): `meet`, `heard`,
+  `recall`, `relation` (= distinct days talked, ≤ 5; ≥ 2 opens the "where do you like to go" tip).
 * **dialogue.js** `createTalk({persona, N, D?, idx, Q?, C?, scene?, now?, storage?, cityName?(id), questText?(q)})` →
   `{start(), choose(id)}` (async) → turn `{lines: [{text, src: {label, url}}], choices: [{id, label, icon, asked}],
   action?, end?}`. `D` = what ext/npc/lines.js reads (states, sources; + raw, grid, seasons, living, history, disasters
@@ -2677,7 +2695,7 @@ One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="not
   in" only from `former[i][5]` (sole); a split unit lists the units with resident shares (w, a, p, r) and asks the reader
   to pick by address; unmatched = not said. "What changed since" the place's last year: `living_roads.json` links opened
   after it within 25 km (names from `infrastructure.json` roads) and the 2025 unit's population and area.
-* **A2**: `vnciv-game` stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
+* **A2**: the GameState's stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
   named from `game/passport.json`) + the journal; the share card is `journal.js` drawJournal.
 * **P3**: from journal photos; `drawCard` 1200 × 800 (stamp, postmark: solar date, lunar day/month and can–chi year from
   core/clock lunarDate, the weather stored with the photo). Link `#pc=<base64url JSON {v: 1, p, c, x, y, t, w: [°C, mm/h,

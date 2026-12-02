@@ -6,7 +6,7 @@
 // icon, label(ctx), when(ctx), answer(ctx)}) — see docs/DATA_CONTRACTS.md "Role-play locals". answer returns
 // lines [{text, src: {label, url}}] or {lines, follow: [{id, label, action?}]} (sync or a Promise).
 //
-//   const talk = createTalk({persona, N, D, idx, Q, C, scene, now, storage, cityName, questText});
+//   const talk = createTalk({persona, N, D, idx, Q, C, scene, now, gs, cityName, questText});
 //   let turn = await talk.start();          // {lines, choices: [{id, label, icon, asked}], action?, end?}
 //   turn = await talk.choose(choices[0].id);
 import { t } from "../../../i18n.js";
@@ -138,7 +138,7 @@ function greeting(ctx) {
 /**
  * opts = {persona (makePersona), N (npc.json), D? ({states, sources, raw, grid, seasons, living, history, disasters,
  * relics, geo} as ext/npc/lines.js reads them), idx (states.json index of the province), Q? (quests.json), C? (scene
- * JSON: landmarks, markets), scene? (scene id), now? (ms), storage? (localStorage), cityName?(id), questText?(q)}.
+ * JSON: landmarks, markets), scene? (scene id), now? (ms), gs? (the GameState store: npc/memory.js), cityName?(id), questText?(q)}.
  */
 export function createTalk(opts) {
   const p = opts.persona, P = opts.N?.provinces?.[p?.province];
@@ -152,7 +152,7 @@ export function createTalk(opts) {
   return {
     persona: p, ctx,
     async start() {
-      ctx.rec = meet(opts.storage, p.id, ctx.now); ctx.rel = relation(ctx.rec);
+      ctx.rec = meet(opts.gs, p.id, ctx.now); ctx.rel = relation(ctx.rec);
       return { lines: greeting(ctx), choices: [...menu(), bye] };
     },
     async choose(id) {
@@ -167,7 +167,7 @@ export function createTalk(opts) {
       try { res = await tp.answer(ctx); } catch (e) { console.warn("npc topic", id, e); res = []; }
       const lines = (Array.isArray(res) ? res : res?.lines || []).filter((l) => l?.text && l.src?.label);
       follow = Array.isArray(res?.follow) ? res.follow : [];
-      asked.add(id); heard(opts.storage, p.id, id, ctx.now); ctx.rec.topics.includes(id) || ctx.rec.topics.push(id);
+      asked.add(id); heard(opts.gs, p.id, id, ctx.now); ctx.rec.topics.includes(id) || ctx.rec.topics.push(id);
       return { lines: lines.length ? lines : [say(t("I don't know much about that, sorry."))], choices: [...follow.map((x) => ({ id: x.id, label: x.label, icon: "➡️" })), { id: "menu", label: t("Ask something else"), icon: "💬" }, bye] };
     },
   };

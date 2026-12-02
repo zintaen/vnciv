@@ -10,7 +10,7 @@ CHECKS = [
                 ("js", "history.back()"), ("wait", 1200), ("save", "out", "[!!document.querySelector('.gm'), location.hash.includes('game=')]")],
          expect="/game=hn/.test(S.h) && S.card === true && S.out.join() === 'false,false' || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: a first visit asks for the character before any city, then opens the home province centre (Nghệ An → Vinh)",
-         steps=[("js", "localStorage.removeItem('vnciv-game')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
+         steps=[("js", "localStorage.removeItem('vnciv-game'); localStorage.removeItem('vnciv-save')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
                 ("save", "w0", "!!__game.world"), ("js", "const f = document.querySelector('.gm-form'); f.name.value = 'Lan'; f.home.value = 'NAN'; f.requestSubmit()"),
                 ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"), ("save", "c", "__game.cityId"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.w0 === false && S.c === 'vinh' && !document.querySelector('.gm') || (console.log(JSON.stringify(S)), false)"),

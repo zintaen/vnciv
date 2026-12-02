@@ -13,7 +13,7 @@ import { readExif } from "./exif.js";
 import { memIndex, roadsSince } from "./mem.js";
 import { plan as planRoute } from "./plan.js";
 import { loadJ, counts, drawJournal, KINDS as JKINDS } from "../game/journal.js";
-import { loadSave } from "../game/logic.js";
+import { load as loadSave } from "../../core/gamestate.js"; // (the game save: stamps, character)
 
 const MODE = "notebook";
 const TABS = [["places", "📍", "My places"], ["trail", "🧭", "Trail"], ["cards", "💌", "Postcards"], ["photos", "🖼️", "My photos"], ["plan", "🗓️", "Itinerary"], ["food", "🍜", "Dishes"]];

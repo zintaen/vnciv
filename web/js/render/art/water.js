@@ -836,6 +836,21 @@ export function shoreRegions(w) {
   const G = shoreGeom(w);
   return { water: G.waterRegion, land: G.landRegion };
 }
+export const shoreLoops = (w) => shoreGeom(w).loops; // (ext/islands2d coast.js: the grid's land as a nonzero path)
+
+/** Clip to the land as landAt has it: the grid's smoothed shore, and inside the OSM coast's band that coast
+ *  (ext/islands2d w.coastClip: two nonzero paths whose intersection is that land). For every "on land only" layer. */
+export function clipLand(ctx, w) {
+  const K = w.coastClip;
+  if (!K) return ctx.clip(shoreGeom(w).landRegion, "evenodd");
+  ctx.clip(K.x); ctx.clip(K.y);
+}
+/** Fill the water as landAt has it (the complement of clipLand's land) in the current fill style. */
+export function fillWater(ctx, w) {
+  const K = w.coastClip;
+  if (!K) return ctx.fill(shoreGeom(w).waterRegion, "evenodd");
+  ctx.save(); ctx.clip(K.xw); ctx.fill(K.yw); ctx.restore();
+}
 
 /** Admin outlines on land only (owner, 2026-12-01: real units, drawn on land, never over the sea). draw(p, k) strokes
  *  p with its line widths × k, and is called twice: with the unit's own border cut to the land (k = 1), then with
@@ -851,11 +866,16 @@ export function strokeOnLand(ctx, w, path, draw) {
       G.shoreLine.closePath();
     }
   }
+  const K = w.coastClip;
   ctx.save();
-  ctx.clip(G.landRegion, "evenodd");
+  clipLand(ctx, w);
   draw(path, 1);
   ctx.clip(path, "evenodd");
-  draw(G.shoreLine, 2);
+  if (!K) draw(G.shoreLine, 2);
+  else { // (the grid's shore off the OSM coast's band, that coast's line in it)
+    ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(G.shoreLine, 2); ctx.restore();
+    ctx.save(); ctx.clip(K.band); draw(K.line, 2); ctx.restore();
+  }
   ctx.restore();
 }
 

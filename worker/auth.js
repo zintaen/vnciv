@@ -9,8 +9,7 @@
 // rate-limited per IP and per email (keys are HMACs, never the raw address); every failure answers with one generic
 // message, and an unknown email costs the same PBKDF2 work as a known one. Sessions: a random 256-bit token in an
 // HttpOnly Secure SameSite=Lax cookie (90 days); the database keeps only its SHA-256. Reset: a 6-digit code by email
-// (Resend), valid 10 minutes, 5 tries. Nothing here logs an email, a PIN, a code or a token. Accounts made before the
-// key (their hash is over the raw PIN) no longer match: they set a new PIN once with "Forgot PIN".
+// (Resend), valid 10 minutes, 5 tries. Nothing here logs an email, a PIN, a code or a token.
 import { cleanName, cleanHome, cleanLook } from "./presence.js";
 
 export const ITER = 100000;
@@ -40,7 +39,7 @@ export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
 export const COOKIE = "vnciv_s";
 const enc = new TextEncoder();
 const MSG = {
-  login: "Sign-in failed. Check the email and PIN, or try again in 15 minutes. An account made before December 2026 needs a new PIN once: use Forgot PIN.",
+  login: "Sign-in failed. Check the email and PIN, try again in 15 minutes, or use Forgot PIN.",
   code: "The code is wrong or has expired. Ask for a new one.",
   input: "Check the email (name@example.com) and the PIN (6 digits).",
   consent: "Tick the box to agree to how your details are kept.",

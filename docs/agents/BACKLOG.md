@@ -121,8 +121,11 @@ Handoff 2026-12-01 (previous session):
     landAt does not know (pre-existing, not the coast's). Trees and houses can stand on it. landAt needs the lagoon
     polygons (the same index the layer draws from).
   - LOW: Nha Trang's seaport point (flows.json 5960.3, 6391.7) is about 3 km off the OSM coast. The cranes draw on the
-    sea. It's a seaport-area point, not a quay, so it's a data decision (owner): move the point or accept it. The
-    pier rule (pipeline/build/ext_islands2d.py piers, reach 1 km) covers Sơn Dương and Cà Ná only.
+    sea. It's a seaport-area point, not a quay, so it's a data decision (owner). Options: (a) move the point to the
+    Cầu Đá quay in ext_flows (exact; changes data, so it needs the owner); (b) leave it and hide the cranes where landAt
+    is false (no data change, but the port loses its cranes); (c) raise the pier reach to 3 km (no data change, but it
+    draws a 3 km false pier). Recommended: (a). The pier rule (pipeline/build/ext_islands2d.py piers, reach 1 km)
+    covers Sơn Dương and Cà Ná only.
   - LOW: thin straight surf wash lines off Nha Trang at s6/s12 (5958, 6385): the wash offset fans out at sharp bends of
     the smoothed OSM surf copy (ext/islands2d/coast.js surf). Cap the wash reach by local curvature or split runs at
     sharp turns.

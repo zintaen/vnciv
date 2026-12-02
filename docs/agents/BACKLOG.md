@@ -107,6 +107,11 @@ Handoff 2026-12-01 (previous session):
   pond with a shore ring at s6: the grid's lone sea cell. Either the world build reclassifies a lone sea hex inside land
   as land or lake, or the shore smoothing drops one-hex water lobes.
 
+- LOW (Đà Nẵng s6, after the LOW batch): the short tan piece on the bay's west side by the railway is the Nam Ô bridge's
+  real span (infrastructure.json, both ends on land), drawn by bridgeSpans on QL1's link; its approach roads on the 5 km
+  grid run off it, so it reads as a lone piece. Needs the approach roads snapped to the span's ends (a road-geometry
+  change), not a drawing rule.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

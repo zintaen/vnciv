@@ -43,7 +43,9 @@ Handoff 2026-12-01 (previous session):
 - **L3 root cause:** hex-cell ownership vs the real border. QL.22 is drawn about 1.5 km into Cambodia. Clip national
   roads to the national outline at close zoom.
 - **Lower:**
-  - 3–9 delta road vehicles 2–4 px off-road at s 10 (street/index, one hex-road end).
+  - CLOSED 2026-12-02: the "delta road vehicles off-road" class. Its cause was hex-road traffic under a scene square's
+    veil (fixed: ext/world veiledAt). A survey at s 3/10 over HCM, Hà Nội, Cần Thơ, the Mekong, Đà Nẵng, Vinh, Huế and
+    Quy Nhơn found 0 off-road of 160-7200 vehicles in both modes.
   - Habitat counts are higher in models mode at Hà Nội; recheck the place-bound exemption there.
   - The sweep2d "Infinity" oversize and the 1760 px glyph blits are tool artefacts.
   - Living layer icons overlap traffic at L2.

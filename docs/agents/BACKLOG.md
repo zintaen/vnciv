@@ -101,6 +101,11 @@ Handoff 2026-12-01 (previous session):
   with `scale.lod_k` (catalog). life2d draws them at that scale. The map's sticker sheets (twofive/models.js `school:
   P("walker_school")` and the others in run.js's figure size) still draw the kit model at its own height:
   walker_school at 1.52 m, where the archetype is 1.35 m. To fix, read the catalog's lod_k there.
+- Sweep 2026-12-02 (south and far north, both modes): Rạch Giá, Vũng Tàu, Lào Cai, Phan Thiết, Cà Mau s6/s12 clean.
+  LOW: Cà Mau (≈3597, 8325), one isolated "coastal water" hex (water code 2) inside the land draws as a perfectly round
+  pond with a shore ring at s6: the grid's lone sea cell. Either the world build reclassifies a lone sea hex inside land
+  as land or lake, or the shore smoothing drops one-hex water lobes.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

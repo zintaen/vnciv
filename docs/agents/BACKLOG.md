@@ -81,6 +81,8 @@ Handoff 2026-12-01 (previous session):
 
 - LOW (round 8 review): two hex-road stubs on Đà Nẵng's beach run past the drawn coastline: render/art/water.js landAt
   (the smoothed shore the roads are cut by) and the coast the map draws disagree there by a few hundred metres.
+  Dropping the spoke whole (LOW batch) left the movers on a link the map no longer drew (test_flows onroad), so it was
+  reverted to the cut. The root fix is the OSM mainland coast PR, where landAt and the drawn coast are one line.
 
 - Sweep 2026-12-02 (highland towns, islands, sea; both modes): invariants all 0 at Pleiku s6, Kon Tum s12, Hà Giang s6,
   Điện Biên s6, Phú Quốc s3/s12, Côn Đảo s12 (crowd <= 18).

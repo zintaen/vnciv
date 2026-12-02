@@ -366,5 +366,8 @@ export async function install(app) {
   });
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
-    get on() { return on; }, inView, simFor, keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE };
+    get on() { return on; }, inView, simFor, keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
+    // how much a square's veil covers (x, y) at this zoom, 0..1: the hex roads under it are hidden by that much (the
+    // ambient traffic on them steps aside, ext/street; the 2D probe's veiled test is this > 0.5)
+    veiledAt: (x, y, Rpx) => { const va = veilAlpha(Rpx); if (!va) return 0; let m = 0; for (const sc of scenes.values()) if (sc.state === 2) { const b = sc.box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) m = Math.max(m, va * edgeFade(sc, x, y)); } return m; } };
 }

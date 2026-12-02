@@ -117,7 +117,9 @@ function buildPieces(w, links, classes, offsetOf = null, ground = null) {
       } else {
         for (const e of ends) {
           if (ground) for (let k = 0; k <= N; k++) { px[k] = hx + ((e[0] - hx) * k) / N; py[k] = hy + ((e[1] - hy) * k) / N; }
-          if (ground && !allOn()) cut(p);
+          // (a spoke off a junction that leaves the ground leads to water only: left out whole, not cut into a stub that
+          // ran across the beach to the waterline, loop 2D at Đà Nẵng; a through road keeps its cut curve)
+          if (ground && !allOn()) continue;
           else { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
         }
       }

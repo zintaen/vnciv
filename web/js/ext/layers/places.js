@@ -94,7 +94,9 @@ export function placesLayer(getData, on) {
       const prio = { coastal: 0, tourist: 1, arch_island: 2, town: 3 };
       items.sort((a, b) => prio[a.kind] - prio[b.kind] || (b.population || 0) - (a.population || 0));
       for (const it of items) {
-        const [x, y] = o.toScreen(it.x, it.y);
+        // (an island's name on its OSM islet when one is near, ext/islands2d: Sinh Tồn's point stood ~650 m off it)
+        const at = (it.kind === "coastal" || it.kind === "arch_island") && o.app?.islands2d?.near?.(it.x, it.y);
+        const [x, y] = o.toScreen(at ? at[0] : it.x, at ? at[1] : it.y);
         if (!onScreen(x, y, 40)) continue;
         const island = it.kind === "coastal" || it.kind === "arch_island";
         const px = clamp(o.Rpx * (island ? 0.62 : 0.55), 10, 15);

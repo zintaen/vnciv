@@ -81,6 +81,13 @@ CHECKS = [
          steps=[("js", "Promise.all(['render/art/improvements.js', 'render/art/water.js', 'ext/street/geom.js', 'core/util.js'].map((p) => import('./js/' + p))).then(async ([IMP, WT, G, U]) => { const infra = await __app.loadData('infrastructure'), B = infra.bridges || [], w = __app.w, gr = IMP.roadGround(w, B), reach = IMP.BRIDGE_REACH * w.grid.R; let n = 0, bad = 0; for (const c of [0, 1]) for (const pl of G.chainRoads(w.grid, infra.roads, c)) { const xy = pl.xy; for (let k = 0; k + 3 < xy.length; k += 2) for (let t = 0; t < 8; t++) { const x = xy[k] + (xy[k + 2] - xy[k]) * t / 8, y = xy[k + 1] + (xy[k + 3] - xy[k + 1]) * t / 8; if (WT.landAt(w, x, y) || !gr(x, y)) continue; n++; if (!B.some((b) => U.segDist(x, y, b[0], b[1], b[2], b[3]) <= reach + 1e-9)) bad++; } } window.__BR = { n, bad, bay: gr(5343.4, 4233.2), bridges: B.length }; })"),
                 ("until", "!!window.__BR", 60000)],
          expect="__BR.bridges > 100 && __BR.bad === 0 && __BR.bay === false || (console.log(JSON.stringify(__BR)), false)"),
+    # the ambient hex-road traffic steps aside where a scene square's veil hides the hex road (ext/world veiledAt; the
+    # square's own streets carry it there): Quy Nhơn at s 6 (loop 2D: hex-road motorbikes through the veiled middle)
+    dict(name="rules 2D: no road vehicle off the drawn roads under a scene square's veil (Quy Nhơn, s 6)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { window.__QN = await m.check({ x: 5820, y: 5600, s: 6, ms: 900, glyphs: false }); })"),
+                ("until", "!!window.__QN", 120000)],
+         expect="__QN.vehicles > 20 && __QN.offRoad === 0 || (console.log(JSON.stringify([__QN.vehicles, __QN.offRoad, __QN.offRoadAt.slice(0, 3)])), false)"),
     # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
     # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)

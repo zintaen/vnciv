@@ -105,7 +105,20 @@ export function install(app) {
     for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && groups.of.has(j)) return true; }
     return false;
   };
-  app.islands2d = { covers, get count() { return isl?.length ?? 0; } };
+  // the islet a point names (a place's label point a few hundred metres off its OpenStreetMap islet): the middle of the
+  // nearest outline within reach map units, or null (ext/layers places.js puts an island's name there)
+  const near = (x, y, reach = 6) => {
+    if (!isl) return null;
+    let best = null, bd = reach;
+    for (const it of isl) {
+      const b = it.box;
+      if (x < b[0] - reach || x > b[2] + reach || y < b[1] - reach || y > b[3] + reach) continue;
+      const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, d = Math.max(0, Math.hypot(x - cx, y - cy) - Math.hypot(b[2] - b[0], b[3] - b[1]) / 2);
+      if (d < bd) { bd = d; best = [cx, cy]; }
+    }
+    return best;
+  };
+  app.islands2d = { covers, near, get count() { return isl?.length ?? 0; } };
   // the land mask over these groups (water.js landAt)
   const inside = (it, x, y) => {
     const b = it.box, xs = it.xs, ys = it.ys;

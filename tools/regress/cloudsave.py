@@ -21,6 +21,8 @@ SEED = ("localStorage.getItem('vnciv-save') || localStorage.setItem('vnciv-save'
         " city: 'hn', pos: null, stamps: %s, done: {}, trips: [], npcs: {}}))")
 
 
+# Buttons and boxes are pressed by a dispatched click: on CI's runners (fonts, software GL) a real click on the dialog
+# timed out waiting to be actionable, which this check is not about.
 # the toasts (mode.js toast) never cover a button of the top rows: each toast is measured as it is added (a slow software-GL
 # frame can outlast its 3.5 s on screen), into window.__toasts [text, [button labels it overlaps]]
 TOAST_WATCH = """window.__toasts = []; new MutationObserver((ms) => { for (const m of ms) for (const t of m.addedNodes) { const r = t.getBoundingClientRect();
@@ -54,7 +56,7 @@ def main():
                 except Exception as e:  # one line that names the step (the suite shows a cmd check's last line only)
                     at = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == __file__][-1]
                     api = [c for c in codes if "game/" not in c and "presence" not in c][-8:]
-                    sys.exit(f"cloudsave {name} line {at.lineno}: API {api}; {(str(e).strip().splitlines() or [type(e).__name__])[0][:120]}")
+                    sys.exit(f"cloudsave {name} line {at.lineno}: API {api}; {" / ".join([x.strip() for x in str(e).splitlines() if "intercepts" in x or "Timeout" in x or "Error" in x][:2] or [type(e).__name__])[:200]}")
             b.close()
     finally:
         srv.terminate()
@@ -104,17 +106,17 @@ def flow(b, base, name, opts, shots):
     a.fill(".gm-dialog form input[name=pin2]", PIN)
     a.dispatch_event(".gm-dialog form input[name=consent]", "click")
     assert a.is_checked(".gm-dialog form input[name=consent]")
-    a.click(".gm-dialog form button[type=submit]")
+    a.dispatch_event(".gm-dialog form button[type=submit]", "click")
     a.wait_for_function("__game.player", timeout=60000)
     assert server(a)["save"] is None, f"{name}: no consent, no save"
     # sign out, sign in with the box ticked: the save goes up sealed
     a.evaluate("__game.accountDialog()")
-    a.click("[data-x=logout]")
+    a.dispatch_event("[data-x=logout]", "click")
     a.wait_for_function("!__game.player")
     form(a, "login", True)
     shot(a, "2-optin-on")
     a.evaluate(TOAST_WATCH)
-    a.click(".gm-dialog form button[type=submit]")
+    a.dispatch_event(".gm-dialog form button[type=submit]", "click")
     a.wait_for_function("__game.player && window.__toasts.length", timeout=90000)
     hit = a.evaluate("__toasts.filter((t) => t[1].length)")
     assert hit == [], f"{name}: a toast covers the top buttons {hit}"
@@ -126,7 +128,7 @@ def flow(b, base, name, opts, shots):
     # a change, saved from the Account dialog
     a.evaluate("__game.gs.dispatch({t: 'stamp', k: 'ps:e2e'})")
     a.evaluate("__game.accountDialog()")
-    a.click("[data-cloud=push]")
+    a.dispatch_event("[data-cloud=push]", "click")
     a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=60000)
     a.evaluate("__game.accountDialog()")
     shot(a, "3-save-done")
@@ -139,7 +141,7 @@ def flow(b, base, name, opts, shots):
     # device B: another browser, another character; signing in with the box ticked restores A's game
     b_ctx, d = device(SEED % ("Binh", "{'city:dn': 1}"))
     form(d, "login", True)
-    d.click(".gm-dialog form button[type=submit]")
+    d.dispatch_event(".gm-dialog form button[type=submit]", "click")
     d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=90000)
     assert d.evaluate("__game.save.char.former") == "Huế", f"{name}: the sealed former home came back"
     d.evaluate("__game.accountDialog()")

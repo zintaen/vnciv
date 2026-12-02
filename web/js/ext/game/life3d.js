@@ -265,7 +265,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     /** A catalog archetype's body [width, length] (m, its true_m), or null before the catalog is in. */
     trueSize: (id) => { const t = archetype(id)?.visual?.scale?.true_m; return t ? [t[0], t[2]] : null; },
     /** Plans made so far: [[kind, groups placed]] (why a spot stays empty). */
-    plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y)]),
+    plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y), p.groups.filter((q) => q.loop).length]),
     stats: () => ({ places: fixed.length + shops.length, members: shown.size, acts: [...new Set([...shown.values()].map((s) => s.q.act))] }),
   };
 }

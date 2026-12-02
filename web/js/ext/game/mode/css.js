@@ -31,6 +31,9 @@ const CSS = `
 .gm-prompt kbd { background: #ecd08e; color: #1a1408; border-radius: 4px; padding: 0 5px; margin-right: 4px; }
 .gm-card { position: absolute; top: 60px; left: 8px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 200px); overflow: auto; background: var(--panel, #101923f5); border: 1px solid var(--line, #c9a45c88); border-radius: 10px; padding: 10px 12px; }
 .gm-card h3 { margin: 0 24px 4px 0; font: 600 16px var(--serif, Georgia); color: var(--gold-bright, #ecd08e); }
+.gm-card.gm-compact { padding: 6px 10px; min-height: 0 !important; } .gm-card summary { cursor: pointer; list-style: none; } .gm-card summary::-webkit-details-marker { display: none; }
+.gm-card summary::after { content: "▾"; color: var(--gold-bright, #ecd08e); font-size: 12px; } .gm-card details[open] summary::after { content: "▴"; }
+.gm-card.gm-compact h3 { font-size: 15px; margin-bottom: 0; } .gm-card.gm-compact .gm-sub { margin: 0; display: inline; }
 .gm-card ul { margin: 6px 0 0; padding-left: 16px; } .gm-card li { margin: 4px 0; line-height: 1.4; }
 .gm-sub, .gm-muted { color: var(--ink-dim, #b9ab88); margin: 2px 0 6px; }
 .gm-src { color: var(--ink-dim, #b9ab88); font-size: 11px; } .gm a { color: #9fd3ff; }

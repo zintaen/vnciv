@@ -212,6 +212,24 @@ Handoff 2026-12-01 (previous session):
     sidewalk walkers are not solid to the player.
 - GPU watch (2026-12-02, perf_heap with the KTX2 / array count, direct entry, medians of 5): 97 of 100 MB, single runs
   up to 99. A new texture or pack must come with a GPU saving first.
+- Street-tile water asymmetry (tile 1142/401 plants trees in its neighbour's water).
+  - Likely cause, not yet confirmed: game_streets.py tile(). A tile takes the water rings that cross it (water_t) and
+    a whole-tile ring only when the tile lies inside water (water_in). A neighbour's water inside this tile's 40 m pad
+    is never seen, so its planner puts trees there.
+  - loop3d first lands the code fix and a check that fails without it. The owner then rebuilds and uploads; the
+    upload needs the R2 key, which only the owner has.
+  - Owner steps, after loop3d's fix is on main:
+    1. `git pull` on main, then `uv sync --all-groups`.
+    2. `uv run --group h3 python -m pipeline.build.game_streets`. About 6 min warm, 7 min the first time. It ends with
+       a line naming `web/dev/streets/vnciv_streets_<hash>.pmtiles`, and web/data/game/streets.json now names that
+       file.
+    3. `uv run python tools/tiles_upload.py --streets --dry-run`. It should list exactly one upload, the new
+       archive.
+    4. `uv run python tools/tiles_upload.py --streets` (wrangler login, or CLOUDFLARE_API_TOKEN in the environment).
+    5. `uv run python tools/tiles_upload.py --streets --check`. It should report the archive answering with the
+       manifest's hash.
+    6. Commit web/data/game/streets.json (only that file changes) on a branch, open a PR with auto-merge, and let CI
+       pass. CI's validate_world reads the new archive.
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

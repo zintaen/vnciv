@@ -44,7 +44,7 @@
    "game/hn.json": "345",
    "game/hcm.json": "188"
   },
-  "built": 666.3,
-  "built_note": "665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
+  "built": 671.6,
+  "built_note": "671.1 (2026-12-02, F4 cloud save: cloud.js lazy chunk (sealing, sync, the Account section), net.js pinKey and weakPin, gamestate.js; measured 671.1 + 0.5 = +5.3 kB, 0.8 %, within the +1 % a lazy feature may take; lazy only); 665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
  }
 }

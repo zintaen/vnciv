@@ -86,6 +86,7 @@ for (const pl of places) {
   const plan = planPlace(pl);
   assert.deepEqual(planPlace(pl), plan, "same place → same plan");
   for (const q of plan.groups) if (!q.loop) assert.ok(Math.hypot(q.x, q.y) + q.ext <= (PLACE_R[pl.kind]) * 0.8 + 1e-9 || pl.kind === "street", `${pl.id}: inside`);
+  for (const q of plan.groups) if (!q.loop) for (const L of plan.groups) if (L.loop) assert.ok(Math.abs(Math.hypot(q.x, q.y) - L.loop) >= q.ext + BODY, `${pl.id}: ${q.act} stands on the strollers' loop`);
   for (const dd of days) for (let h = 0; h < 24; h += 0.5) {
     const ms = at(`${dd}T${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}:00`), mood = moods[(h * 2) % moods.length];
     const ctx = { day: dayOf(ms), mood }, sc = sceneAt(plan, ms, ctx);

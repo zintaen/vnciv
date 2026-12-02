@@ -2,7 +2,7 @@
 // kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther, crossfaded.
 import { Color, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { getAsset, needLevel, dress } from "../assets.js";
+import { getAsset, needLevel, dress, kitInfo } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, holed } from "../world/materials.js";
 import { lowTrees } from "../world/meshes.js";
 import { vnParts, now as clockNow } from "../../../core/clock.js";
@@ -14,6 +14,28 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
   // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
   const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
+  // the crowns near a point: the one query of where the crowns are (systems/start.js's first view, mode.js's label pass,
+  // regress 210's measure). Each street and park tree as the crown of the model its tile draws near (the catalog's pick,
+  // setLifeKinds, else the kind's kit tree; kit.json size: as round as its width, its top at its height; the procedural
+  // shape's bounds where the kit has none), on 24 m cells. → [[x, z (height), y, r, kind]] within R of (x, y), scene m.
+  const crownOf = new Map(), crown = (model, k) => {
+    if (!crownOf.has(model)) {
+      const sz = kitInfo(model)?.size, b = sz ? null : (tgs[k].computeBoundingBox(), tgs[k].boundingBox), r = sz ? Math.max(sz[0], sz[2]) / 2 : Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+      crownOf.set(model, [(sz ? sz[1] : b.max.y) - r, r]);
+    }
+    return crownOf.get(model);
+  };
+  const crownG = new Map(), ck = (i, j) => i * 65536 + j, tileOf = new Map();
+  treeAt.forEach((all, k) => { for (const [x, y] of all) { const q = ck(Math.floor(x / 24), Math.floor(y / 24)); (crownG.get(q) || crownG.set(q, []).get(q)).push([x, y, k]); } });
+  w.crowns = (x, y, R) => {
+    const out = [], n = Math.ceil(R / 24), i0 = Math.floor(x / 24), j0 = Math.floor(y / 24);
+    for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) for (const [cx, cy, k] of crownG.get(ck(i, j)) || []) {
+      if (Math.hypot(cx - x, cy - y) >= R) continue;
+      const tt = tileOf.get(`${Math.floor(cx / tile)},${Math.floor(cy / tile)}|${k}`), [h, r] = w.lifeKinds ? crown(tt?.model || TREEK[k], k) : [6.7, 6]; // (no catalog yet: any kind may come, so a crown at the camera's height)
+      out.push([cx, ground(cx, cy) + h, cy, r, k]);
+    }
+    return out;
+  };
   treeAt.forEach((all, k) => {
     const byTile = new Map();
     for (const p of all) { const key = `${Math.floor(p[0] / tile)},${Math.floor(p[1] / tile)}`; (byTile.get(key) || byTile.set(key, []).get(key)).push(p); }
@@ -28,6 +50,8 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       for (const m of ms) { m.computeBoundingSphere(); disposables.push(m); } // (data only, not in the scene: treePools draw them)
       const [i0, j0] = key.split(",").map(Number);
       treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: null, nearOn: false, k });
+      tileOf.set(`${key}|${k}`, treeTiles[treeTiles.length - 1]);
+      treeTiles[treeTiles.length - 1].model = w.lifeKinds?.tree?.(k, (i0 + 0.5) * tile, (j0 + 0.5) * tile) || null; // (the catalog's street tree, when entry had it: drawn so from the first frame)
     }
   });
   // the procedural trees outside the near kit tiles, per kind: "mid" (the full shapes) within TREE_D of the camera,

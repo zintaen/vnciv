@@ -12,11 +12,17 @@ import { createSpace } from "../web/js/core/space.js";
 const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
 import { widthOf, ROAD_W, surfaceOf, polyGrid, PAVE, SIDEWALK } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
-import { planParked } from "../web/js/ext/game/drive/vehicle.js";
+import { planParked, KINDS } from "../web/js/ext/game/drive/vehicle.js";
+const VCAT = new Map(JSON.parse(readFileSync(new URL("../web/data/catalog/vehicle.json", import.meta.url))).archetypes.map((a) => [a.id, a.visual?.scale?.true_m]));
+/** A parked kind's body [width, length]: the catalog's true_m (live.js asks the loaded catalog alike). */
+/** The parked vehicles the 3D plans (sized by the catalog, on the occupancy of sp). */
+export const parkedPlan = (g, sp) => planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2), space: sp, size: SIZE });
+export const SIZE = (k) => { const t = VCAT.get(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`); return t ? [t[0], t[2]] : null; };
 import { boxesOverlap, stopLine, layersMeet } from "../web/js/core/traffic.js";
 
 export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
-const graphOf = (C, core) => (core ? buildGraph([], { core: { ...core, edges: core.edges.filter((e) => e.cls <= 4) }, half: C.half_m }) : buildGraph(C.roads || [], { half: C.half_m }));
+const WID = { bike: 0.7, car: 1.8, big: 2.5 };
+export const graphOf = (C, core) => (core ? buildGraph([], { core: { ...core, edges: core.edges.filter((e) => e.cls <= 4) }, half: C.half_m }) : buildGraph(C.roads || [], { half: C.half_m }));
 
 export { boxesOverlap }; // (the sim's own test: core/traffic.js)
 /** Pairs of overlapping boxes among items [{x, y, h, len, w}] (grid of 8 m). */
@@ -101,7 +107,7 @@ export async function spawnChecks(C, core, rows, sp, kit, feet = () => {}) {
     vehicleAt(v, t, o3); counts.ftVehicles++; feet("ftVehicle", o3[0], o3[1]);
     if (sp.hit(o3[0], o3[1], 0.9)) { counts.ftInBuilding++; worst.push({ what: "ftVehicle", why: "building", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
   }
-  for (const p of planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2) })) {
+  for (const p of parkedPlan(g, sp)) {
     counts.parked++; feet("parked", p.x, p.y);
     if (sp.hit(p.x, p.y, 0.5)) { counts.pInBuilding++; worst.push({ what: "parked", why: "building", x: Math.round(p.x), y: Math.round(p.y) }); }
   }

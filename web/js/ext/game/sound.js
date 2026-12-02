@@ -63,7 +63,7 @@ export function createSound({ state, onChange = () => {} }) {
             src.buffer = buf; src.loop = true; g.gain.value = 0; src.connect(g).connect(master); src.start();
             rec[x.id] = { buf, g };
           } else rec[x.id] = { buf };
-        } catch (e) { console.warn("sound: using the synthesised", x.id, e?.name); }
+        } catch (e) { console.info("sound: using the synthesised", x.id, e?.name); } // (by design, not a fault: a browser without that codec, CI's headless shell)
       }));
     } catch (e) { console.warn("sound: no recordings", e?.name); }
   }

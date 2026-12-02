@@ -38,6 +38,26 @@ export function noStacked(points, minD) {
   return out;
 }
 
+/** Bodies [x, y, r, owner, what] (discs: world/place.js bodyDiscs) of different owners reaching into each other by more
+ *  than tol: two things on one piece of ground (a car in a row of bikes, a bike in a trunk). → {n, worst} */
+export function noOverlap(discs, tol = TOL, cell = 4) {
+  const g = new Map(), worst = [], seen = new Set();
+  let n = 0;
+  discs.forEach((d, i) => { const k = `${Math.floor(d[0] / cell)},${Math.floor(d[1] / cell)}`; (g.get(k) || g.set(k, []).get(k)).push(i); });
+  discs.forEach((a, i) => {
+    const ci = Math.floor(a[0] / cell), cj = Math.floor(a[1] / cell);
+    for (let u = ci - 1; u <= ci + 1; u++) for (let v = cj - 1; v <= cj + 1; v++) for (const j of g.get(`${u},${v}`) || []) {
+      const b = discs[j];
+      if (j <= i || a[3] === b[3]) continue;
+      const depth = a[2] + b[2] - Math.hypot(a[0] - b[0], a[1] - b[1]), pair = a[3] < b[3] ? `${a[3]}|${b[3]}` : `${b[3]}|${a[3]}`;
+      if (depth <= tol || seen.has(pair)) continue;
+      seen.add(pair); n++;
+      worst.push({ what: `${a[4]}+${b[4]}`, why: "overlap", depth: +depth.toFixed(2), x: Math.round(a[0]), y: Math.round(a[1]) });
+    }
+  });
+  return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
+}
+
 const TREES = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamboo"]);
 const POSTS = new Set(["pole", "pole_tx", "lamp", "signal", "stop", "sign", "hydrant", "bin", "bench", "bollard"]);
 const WALL = new Set(["shopfront", "shrine", "kiosk"]);

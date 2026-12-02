@@ -1,4 +1,5 @@
-"""tools/regress checks: the role-play's GameState (core/gamestate.js): an old three-key save is migrated in the page."""
+"""tools/regress checks: the role-play's GameState (core/gamestate.js): an old three-key save is migrated in the page; the
+end-to-end encrypted cloud save against the Worker on this machine (tools/regress/cloudsave.py, worker/local.mjs)."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 V1 = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050', gen: 2}, stamps: {'city:hn': 1}, city: 'hn'}));"
@@ -12,4 +13,6 @@ CHECKS = [
                               " ['vnciv-game', 'vnciv-game-play', 'vnciv-game-npc'].map((k) => localStorage.getItem(k)).join()]; })()"),
                 ("js", "__game.exit()"), ("wait", 600)],
          expect="S.s.join() === 'hn,2,Lan,false,2,true,true,,,' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="cloud save: opt-in off by default; ciphertext only, never the raw PIN; save, reload, restore on a second device (desktop + phone)",
+         cmd=["tools/regress/cloudsave.py"], ci=True),
 ]

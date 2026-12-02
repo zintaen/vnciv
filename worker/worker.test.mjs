@@ -2,32 +2,24 @@
 // written), the presence rooms with fake sockets, message validation, rate limits and origin checks.
 // Run: node worker/worker.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import * as A from "./auth.js";
 import * as P from "./presence.js";
 import worker from "./index.js";
 import * as PF from "./perf.js";
 import * as S from "./save.js";
+import { d1 } from "./local.mjs";
 
-// --- a D1-shaped wrapper over node:sqlite ---------------------------------------------------------------------------
-function d1() {
-  const db = new DatabaseSync(":memory:");
-  for (const f of readdirSync(new URL("./migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) db.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), "utf8"));
-  const stmt = (sql, args = []) => ({
-    bind: (...a) => stmt(sql, a),
-    first: async () => db.prepare(sql).get(...args) ?? null,
-    run: async () => db.prepare(sql).run(...args),
-    all: async () => ({ results: db.prepare(sql).all(...args) }),
-  });
-  return { db, prepare: (sql) => stmt(sql), batch: async (list) => { for (const s of list) await s.run(); } };
-}
 const ORIGIN = "https://atlasvn.online";
 let clock = Date.UTC(2026, 10, 29);
 function env0() { return { DB: d1(), PIN_PEPPER: "pepper-for-tests-0123456789abcdef", RESEND_API_KEY: "k", GAME_MAIL_FROM: "a@b.c" }; }
 const mails = [];
 globalThis.fetch = async (url, init) => { mails.push({ url, body: JSON.parse(init.body) }); return new Response("{}"); };
-async function call(env, action, body, { cookie = "", ip = "1.1.1.1", method = "POST" } = {}) {
+// the page sends a derived key, never the PIN (net.js pinKey, 600,000 rounds: too slow here; the Worker sees 64 hex only)
+export const keyOf = (pin) => createHash("sha256").update(`test|${pin}`).digest("hex");
+async function call(env, action, body, { cookie = "", ip = "1.1.1.1", method = "POST", raw = false } = {}) {
+  if (body && "pin" in body && !raw) { const { pin, ...rest } = body; body = { ...rest, key: keyOf(pin) }; }
   const req = new Request(`${ORIGIN}/api/auth/${action}`, {
     method, headers: { "Content-Type": "application/json", Origin: ORIGIN, Cookie: cookie, "CF-Connecting-IP": ip },
     body: method === "POST" ? JSON.stringify(body) : undefined,
@@ -41,10 +33,8 @@ const look = "1a2b3", profile = { name: "Lan Anh", home: "DNA", look, consent: t
 // --- validation ---------------------------------------------------------------------------------------------------
 assert.equal(A.cleanEmail("  Ab.C@Example.COM "), "ab.c@example.com");
 for (const bad of ["", "a@b", "a b@c.de", "x".repeat(250) + "@a.com", 5, null]) assert.equal(A.cleanEmail(bad), null);
-assert.equal(A.cleanPin("012345"), "012345");
-for (const bad of ["12345", "1234567", "12a456", 123456]) assert.equal(A.cleanPin(bad), null);
-for (const w of ["000000", "123456", "987654", "456789"]) assert.ok(A.weakPin(w), w);
-for (const s of ["135790", "202611", "120934"]) assert.ok(!A.weakPin(s), s);
+assert.equal(A.cleanKey("ab".repeat(32)), "ab".repeat(32));
+for (const bad of ["012345", "AB".repeat(32), "ab".repeat(31), 123456, null]) assert.equal(A.cleanKey(bad), null);
 assert.equal(A.maskEmail("lan.anh@gmail.com"), "l•••@gmail.com");
 assert.ok(A.sameHex("ab12", "ab12") && !A.sameHex("ab12", "ab13") && !A.sameHex("ab", "abcd"));
 assert.equal(P.cleanName("  Lan   Anh "), "Lan Anh");
@@ -76,7 +66,10 @@ assert.notEqual(h1, await A.hashPin("135790", s1, "q"));
   const row = env.DB.db.prepare("SELECT * FROM vnciv_players").get();
   assert.equal(row.email_lc, "lan@example.com");
   assert.notEqual(row.pin_hash, "135790"); assert.equal(row.pin_salt.length, 32);
-  assert.equal(row.pin_hash, await A.hashPin("135790", row.pin_salt, env.PIN_PEPPER));
+  assert.equal(row.pin_hash, await A.hashPin(keyOf("135790"), row.pin_salt, env.PIN_PEPPER));
+  // the raw PIN is refused (owner: it never leaves the device), at sign-in, sign-up, reset and delete alike
+  for (const [a, b] of [["login", {}], ["signup", profile], ["reset-confirm", { code: "123456" }]]) assert.equal((await call(env, a, { email: "lan@example.com", pin: "135790", ...b }, { raw: true })).status, 400, a);
+  assert.equal((await call(env, "delete", { pin: "135790" }, { raw: true, cookie: r.cookie })).status, 400, "delete");
   // the session row holds only a hash of the token
   const tok = r.cookie.split("=")[1];
   const srow = env.DB.db.prepare("SELECT * FROM vnciv_sessions").get();
@@ -96,8 +89,7 @@ assert.notEqual(h1, await A.hashPin("135790", s1, "q"));
   clock += A.LOCK_MS + 1000;
   r = await call(env, "login", { email: "lan@example.com", pin: "135790" }, { ip: "3.3.3.4" });
   assert.equal(r.status, 200, "unlocked after 15 minutes");
-  // weak PIN and missing consent at sign-up
-  assert.equal((await call(env, "signup", { email: "b@example.com", pin: "123456", ...profile })).status, 400);
+  // missing consent at sign-up (a weak PIN is the page's check: net.js weakPin)
   assert.equal((await call(env, "signup", { email: "b@example.com", pin: "135790", ...profile, consent: false })).body.error, (await call(env, "signup", { email: "c@example.com", pin: "135790", ...profile, consent: "yes" })).body.error);
   // bad profile
   assert.equal((await call(env, "signup", { email: "d@example.com", pin: "135790", ...profile, home: "ZZ" })).status, 400);
@@ -274,12 +266,10 @@ function sock(state) {
   const code = mails.at(-1).body.text.match(/\d{6}/)[0], bad = code === "000001" ? "000002" : "000001";
   await Promise.all(Array.from({ length: 8 }, (_, i) => call(env2, "reset-confirm", { email: "rc@example.com", code: bad, pin: "246813" }, { ip: `8.9.1.${i}` })));
   assert.equal((await call(env2, "reset-confirm", { email: "rc@example.com", code, pin: "246813" }, { ip: "8.9.2.1" })).status, 400, "parallel bad codes use up the tries");
-  // a weak new PIN does not use up a try
   mails.length = 0;
   clock += 3600e3; // past the hourly reset limits
   await call(env2, "reset-request", { email: "rc@example.com" }, { ip: "8.9.3.1" });
   const code2 = mails.at(-1).body.text.match(/\d{6}/)[0];
-  for (let i = 0; i < 6; i++) assert.equal((await call(env2, "reset-confirm", { email: "rc@example.com", code: code2, pin: "111111" }, { ip: `8.9.4.${i}` })).body.error, "Pick a PIN that is not a run or a repeat (like 123456 or 111111).");
   assert.equal((await call(env2, "reset-confirm", { email: "rc@example.com", code: code2, pin: "246813" }, { ip: "8.9.5.1" })).status, 200);
 }
 
@@ -309,7 +299,7 @@ function sock(state) {
 {
   const env = env0();
   await call(env, "signup", { email: "known@example.com", pin: "135790", ...profile }, { ip: "8.7.0.1" });
-  for (const [body, err] of [[{ pin: "246813" }, "consent"], [{ pin: "111111", consent: true }, "weak"], [{ pin: "246813", consent: true, name: "x" }, "profile"]]) {
+  for (const [body, err] of [[{ pin: "246813" }, "consent"], [{ pin: "246813", consent: true, name: "x" }, "profile"]]) {
     const a = await call(env, "signup", { email: "known@example.com", ...body }, { ip: "8.7.1.1" });
     const b = await call(env, "signup", { email: "free@example.com", ...body }, { ip: "8.7.1.2" });
     assert.deepEqual([a.status, a.body], [b.status, b.body], err);

@@ -1,11 +1,16 @@
 // Optional player accounts for the role-play mode (phase G0). Guests can play without one.
-// Login = email + a 6-digit PIN. The PIN is stored as PBKDF2-SHA256 (WebCrypto, 100,000 iterations: the Workers
-// maximum) over pepper + PIN with a random 16-byte salt per player; the pepper is a Worker secret (PIN_PEPPER), so a
-// copy of the database alone is not enough to test PINs. 5 wrong PINs lock the account for 15 minutes; requests are
+// Login = email + a 6-digit PIN. The raw PIN never leaves the device (owner, 2026-12-01): the page sends `key`, a slow
+// KDF of it (web/js/ext/game/net.js pinKey: PBKDF2-SHA256, 600,000 rounds, salt = SHA-256 of the account's email),
+// and the PIN rules (6 digits, not a run or a repeat) are checked there. Here the key is hashed again as PBKDF2-SHA256
+// (WebCrypto, 100,000 iterations: the Workers maximum) over pepper + key with a random 16-byte salt per player; the
+// pepper is a Worker secret (PIN_PEPPER), so a copy of the database alone is not enough to test PINs. Known limit: a
+// 6-digit PIN has 10^6 values, so whoever holds both the database and the pepper can try them all offline. 5 wrong
+// PINs lock the account for 15 minutes; requests are
 // rate-limited per IP and per email (keys are HMACs, never the raw address); every failure answers with one generic
 // message, and an unknown email costs the same PBKDF2 work as a known one. Sessions: a random 256-bit token in an
 // HttpOnly Secure SameSite=Lax cookie (90 days); the database keeps only its SHA-256. Reset: a 6-digit code by email
-// (Resend), valid 10 minutes, 5 tries. Nothing here logs an email, a PIN, a code or a token.
+// (Resend), valid 10 minutes, 5 tries. Nothing here logs an email, a PIN, a code or a token. Accounts made before the
+// key (their hash is over the raw PIN) no longer match: they set a new PIN once with "Forgot PIN".
 import { cleanName, cleanHome, cleanLook } from "./presence.js";
 
 export const ITER = 100000;
@@ -35,10 +40,9 @@ export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
 export const COOKIE = "vnciv_s";
 const enc = new TextEncoder();
 const MSG = {
-  login: "Sign-in failed. Check the email and PIN, or try again in 15 minutes.",
+  login: "Sign-in failed. Check the email and PIN, or try again in 15 minutes. An account made before December 2026 needs a new PIN once: use Forgot PIN.",
   code: "The code is wrong or has expired. Ask for a new one.",
   input: "Check the email (name@example.com) and the PIN (6 digits).",
-  weak: "Pick a PIN that is not a run or a repeat (like 123456 or 111111).",
   consent: "Tick the box to agree to how your details are kept.",
   profile: "Check the display name (2–20 letters or digits) and home province.",
   slow: "Too many tries. Wait a few minutes and try again.",
@@ -75,14 +79,8 @@ export function cleanEmail(s) {
   const e = s.trim().toLowerCase();
   return e.length <= 254 && /^[^\s@]{1,64}@[^\s@]+\.[a-z0-9-]{2,}$/.test(e) ? e : null;
 }
-export const cleanPin = (s) => (typeof s === "string" && /^\d{6}$/.test(s) ? s : null);
-/** A run (123456, 987654) or a single repeated digit (000000) is refused at sign-up and reset. */
-export function weakPin(p) {
-  if (/^(\d)\1{5}$/.test(p)) return true;
-  const d = [...p].map(Number);
-  const step = d[1] - d[0];
-  return Math.abs(step) === 1 && d.every((v, i) => i === 0 || v - d[i - 1] === step);
-}
+/** The PIN's derived key from the page (net.js pinKey: 64 hex digits); a raw PIN is refused. */
+export const cleanKey = (s) => (typeof s === "string" && /^[0-9a-f]{64}$/.test(s) ? s : null);
 /** "a•••@gmail.com": the account panel shows this, never the whole address. */
 export const maskEmail = (e) => e.replace(/^(.)[^@]*/, "$1•••");
 
@@ -176,11 +174,11 @@ const pub = (p) => ({ name: p.display_name, home: p.home, look: p.look, email: m
 // The attempt is counted BEFORE the PIN is checked, in one atomic UPDATE that also refuses a locked account: parallel
 // requests cannot all read "0 failures" and each get a guess (a read-then-write let 8+ guesses through at once).
 // The 5th attempt sets the lock; a right PIN clears the count and the lock.
-async function verify(env, email, pin, now) {
+async function verify(env, email, key, now) {
   const p = await env.DB.prepare(
     "UPDATE vnciv_players SET failed_count = CASE WHEN failed_count + 1 >= ?3 THEN 0 ELSE failed_count + 1 END, locked_until = CASE WHEN failed_count + 1 >= ?3 THEN ?2 ELSE locked_until END WHERE email_lc = ?1 AND locked_until <= ?4 RETURNING *",
   ).bind(email, now + LOCK_MS, LOCK_AFTER, now).first();
-  const h = await hashPin(pin, p?.pin_salt || "00".repeat(16), env.PIN_PEPPER);
+  const h = await hashPin(key, p?.pin_salt || "00".repeat(16), env.PIN_PEPPER);
   if (!p) { // unknown or locked: callers only need to know whether the address has an account
     const known = await env.DB.prepare("SELECT 1 AS k FROM vnciv_players WHERE email_lc = ?1").bind(email).first();
     return { p: known, ok: false };
@@ -247,12 +245,12 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
     return json({ ok: true, player: pub({ ...p, display_name: name, home, look }) });
   }
 
-  if (action === "delete") { // "delete my account": the signed-in player re-enters the PIN; the row goes, nothing is kept
-    const cur = await currentPlayer(env, req, now), pin = cleanPin(b.pin);
+  if (action === "delete") { // "delete my account": the signed-in player re-enters email + PIN (the key); the row goes, nothing is kept
+    const cur = await currentPlayer(env, req, now), key = cleanKey(b.key);
     if (!cur) return fail("auth", 401);
-    if (!pin) return fail("input");
+    if (!key) return fail("input");
     if (!(await hit(env, "email", cur.email_lc, now))) return fail("slow", 429);
-    const { ok } = await verify(env, cur.email_lc, pin, now);
+    const { ok } = await verify(env, cur.email_lc, key, now);
     if (!ok) return fail("login", 401);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM vnciv_sessions WHERE player_id = ?1").bind(cur.id),
@@ -284,14 +282,13 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
     return json({ ok: true });
   }
 
-  const pin = cleanPin(b.pin);
-  if (!email || !pin) return fail("input");
+  const key = cleanKey(b.key);
+  if (!email || !key) return fail("input");
   if (!(await hit(env, "email", email, now))) return fail("slow", 429);
 
   if (action === "reset-confirm") {
     const code = typeof b.code === "string" && /^\d{6}$/.test(b.code) ? b.code : "";
     if (!code) return fail("code");
-    if (weakPin(pin)) return fail("weak"); // before the code is tried, so a weak PIN does not use up a try
     // take one try atomically before comparing (as verify): parallel guesses cannot all see "0 tries used"
     const r = await env.DB.prepare("UPDATE vnciv_resets SET tries = tries + 1 WHERE player_id = (SELECT id FROM vnciv_players WHERE email_lc = ?1) AND tries < ?2 AND expires > ?3 RETURNING player_id, code_hash")
       .bind(email, CODE_TRIES, now).first();
@@ -300,7 +297,7 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
     const p = await env.DB.prepare("SELECT id, email_lc, display_name, home, look FROM vnciv_players WHERE id = ?1").bind(r.player_id).first();
     const salt = randHex(16);
     await env.DB.batch([
-      env.DB.prepare("UPDATE vnciv_players SET pin_hash = ?1, pin_salt = ?2, failed_count = 0, locked_until = 0 WHERE id = ?3").bind(await hashPin(pin, salt, env.PIN_PEPPER), salt, p.id),
+      env.DB.prepare("UPDATE vnciv_players SET pin_hash = ?1, pin_salt = ?2, failed_count = 0, locked_until = 0 WHERE id = ?3").bind(await hashPin(key, salt, env.PIN_PEPPER), salt, p.id),
       env.DB.prepare("DELETE FROM vnciv_resets WHERE player_id = ?1").bind(p.id),
       env.DB.prepare("DELETE FROM vnciv_sessions WHERE player_id = ?1").bind(p.id), // sign out every other device
     ]);
@@ -309,15 +306,14 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
   }
 
   if (action === "login" || action === "signup") {
-    // sign-up form checks come first, before the address is looked up: answering "consent" / "weak" / "profile" only
+    // sign-up form checks come first, before the address is looked up: answering "consent" / "profile" only
     // for a free address would tell which addresses are registered without creating anything
     const name = cleanName(b.name), home = cleanHome(b.home), look = cleanLook(b.look);
     if (action === "signup") {
       if (b.consent !== true) return fail("consent");
-      if (weakPin(pin)) return fail("weak");
       if (!name || !home || !look) return fail("profile");
     }
-    const { p, ok } = await verify(env, email, pin, now);
+    const { p, ok } = await verify(env, email, key, now);
     if (ok) return json({ ok: true, player: pub(p) }, 200, { "Set-Cookie": await startSession(env, req, p.id, now) });
     // sign-up on an address that has an account behaves exactly like a failed sign-in (no "already registered")
     if (p || action === "login") return fail("login", 401);
@@ -325,7 +321,7 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
     const id = crypto.randomUUID(), salt = randHex(16);
     try {
       await env.DB.prepare("INSERT INTO vnciv_players (id, email_lc, pin_hash, pin_salt, created, failed_count, locked_until, display_name, home, look) VALUES (?1, ?2, ?3, ?4, ?5, 0, 0, ?6, ?7, ?8)")
-        .bind(id, email, await hashPin(pin, salt, env.PIN_PEPPER), salt, now, name, home, look).run();
+        .bind(id, email, await hashPin(key, salt, env.PIN_PEPPER), salt, now, name, home, look).run();
     } catch { return fail("login", 401); } // a race on the same address
     return json({ ok: true, created: true, player: { name, home, look, email: maskEmail(email) } }, 200, { "Set-Cookie": await startSession(env, req, id, now) });
   }

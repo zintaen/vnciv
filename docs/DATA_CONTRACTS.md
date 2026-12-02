@@ -2107,7 +2107,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * **Cloud save** (signed in; turned on by the box on the sign-in forms): `GET /api/save` → `{save: {data, salt, v, rev,
   at} | null, share}`; `PUT /api/save {data, salt, v, base}` → `{rev, at}` or 409 `{rev}` when `base` is not the stored
   revision; `DELETE /api/save`. `data` = base64(IV 12 B ‖ AES-GCM-256 ciphertext of the GameState JSON), key =
-  PBKDF2-SHA256(`<PIN>:<share>`, salt 16 B, 600,000 rounds); `share` = HMAC(pepper, `save|<player id>`). ≤ 512 kB of
+  PBKDF2-SHA256(`vnciv-save|<PIN>|<share>`, salt 16 B, 600,000 rounds); `share` = HMAC(pepper, `save|<player id>`). ≤ 512 kB of
   data; rate limits `save` 60 / h per player, `save_ip` 300 / h. D1 `vnciv_save(player_id, data, salt, v, rev, at)`
   (migration `0004_save.sql`); deleted with the account and by a PIN reset.
 * **Sync**: on sign-in (with the PIN) and on later visits (the key kept in IndexedDB `vnciv-save`), on each scene

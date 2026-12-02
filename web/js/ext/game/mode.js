@@ -47,11 +47,12 @@ const store = () => { try { return localStorage; } catch { return null; } };
  * choice, else a phone, else this device's stored tier verdict (look/tier.js) being the clean one. */
 const liteStart = (phone) => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; if (phone) return true; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
-  t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
+  t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
   t("While you play online, other players see your display name, home province and avatar. There is no chat; only emotes and preset greetings."),
   t("Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time."),
   t("Cloud save (a box when you sign in): your game (character, passport, quests, the locals you met) is encrypted on your device with a key made from your PIN before it is sent; the server keeps only that encrypted copy and cannot read it. If you forget the PIN, it cannot be opened."),
+  t("Known limit: a 6-digit PIN has only a million values. Someone who held both our database and the server's secret could try them all and open your account and your cloud save. Use a PIN you use nowhere else."),
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
@@ -897,13 +898,13 @@ class Session {
         <p>${esc(t("Signed in as {name} ({email}).", { name: this.player.name, email: this.player.email }))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-x="logout">${esc(t("Sign out"))}</button>${close}</div>
         ${this.answer("accountHtml") ?? ""}<form class="gm-form gm-danger" novalidate><h3>${esc(t("Delete my account"))}</h3><p class="gm-muted">${esc(t("Removes your email, PIN hash, name, home province, look and cloud save from the server at once. Your character stays in this browser."))}</p>
-        ${pin("pin", "current-password", t("Your PIN, to confirm"))}<p class="gm-err" role="alert"></p><button type="submit" class="gm-btn gm-warn">${esc(t("Delete my account"))}</button></form>${privacy}`);
+        ${email}${pin("pin", "current-password", t("Your PIN, to confirm"))}<p class="gm-err" role="alert"></p><button type="submit" class="gm-btn gm-warn">${esc(t("Delete my account"))}</button></form>${privacy}`);
       d.querySelector("[data-x=logout]").addEventListener("click", async () => { await this.cloud?.push(); await net.auth("logout", {}); this.player = null; this.hooks("signedOut"); this.toast(t("Signed out.")); this.closeDialog(); });
       this.hooks("account", d); // (features/cloud.js: its section's buttons)
       const f = d.querySelector("form");
       f.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const r = await net.auth("delete", { pin: f.pin.value });
+        const r = await net.auth("delete", { key: await net.pinKey(f.email.value, f.pin.value) });
         if (!r.ok) { f.querySelector(".gm-err").textContent = errText(r); return; }
         this.player = null; this.hooks("signedOut"); this.closeDialog(); this.toast(t("Your account was deleted."));
       });
@@ -913,7 +914,7 @@ class Session {
     const tabs = `<div class="gm-tabs" role="tablist">${[["login", t("Sign in")], ["signup", t("Create account")], ["reset", t("Forgot PIN")]].map(([v, l]) => `<button type="button" role="tab" class="gm-btn" aria-selected="${v === view}" data-view="${v}">${esc(l)}</button>`).join("")}</div>`;
     const intro = `<p class="gm-muted">${esc(t("Optional: an account keeps your character on any device. Guests can play without one."))}</p>`;
     // features/cloud.js: the end-to-end encrypted cloud save is turned on here, where the server has just checked the PIN
-    const keep = net.apiHost() ? `<label class="gm-check"><input type="checkbox" name="cloud" checked> <span>☁️ ${esc(t("Keep an encrypted copy of my game on the server, so I can go on from another device (only my PIN opens it)."))}</span></label>` : "";
+    const keep = net.apiHost() ? `<label class="gm-check"><input type="checkbox" name="cloud"> <span>☁️ ${esc(t("Keep an encrypted copy of my game on the server, so I can go on from another device (only my PIN opens it)."))}</span></label>` : "";
     let body;
     if (view === "login") body = `<form class="gm-form" novalidate>${email}${pin("pin", "current-password")}${keep}<p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(t("Sign in"))}</button>${close}</div></form>`;
     else if (view === "signup") body = `<form class="gm-form" novalidate>${email}${pin("pin", "new-password", t("Choose a PIN (6 digits)"))}${pin("pin2", "new-password", t("The PIN again"))}
@@ -932,15 +933,17 @@ class Session {
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!/^\d{6}$/.test(f.pin.value)) return err(t("Check the email (name@example.com) and the PIN (6 digits)."));
+      if (view !== "login" && net.weakPin(f.pin.value)) return err(t("Pick a PIN that is not a run or a repeat (like 123456 or 111111)."));
       let r;
-      if (view === "login") r = await net.auth("login", { email: f.email.value, pin: f.pin.value });
+      const key = await net.pinKey(f.email.value, f.pin.value); // (the raw PIN never leaves this device)
+      if (view === "login") r = await net.auth("login", { email: f.email.value, key });
       else if (view === "signup") {
         if (f.pin.value !== f.pin2.value) return err(t("The two PINs differ."));
         if (!f.consent.checked) return err(t("Tick the box to agree to how your details are kept."));
         const c = this.save.char;
         if (!c) return err(t("Create your character first."));
-        r = await net.auth("signup", { email: f.email.value, pin: f.pin.value, consent: true, name: c.name, home: c.home, look: c.look });
-      } else r = await net.auth("reset-confirm", { email: f.email.value, code: f.code.value, pin: f.pin.value });
+        r = await net.auth("signup", { email: f.email.value, key, consent: true, name: c.name, home: c.home, look: c.look });
+      } else r = await net.auth("reset-confirm", { email: f.email.value, code: f.code.value, key });
       if (!r.ok) return err(errText(r));
       if (f.cloud?.checked) await this.answer("unlock", f.pin.value); // (before signedIn: a new device takes the cloud copy first)
       this.signedIn(r.body.player, true);

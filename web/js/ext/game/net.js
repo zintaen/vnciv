@@ -25,6 +25,25 @@ export async function api(path, { method = "GET", body } = {}) {
 /** /api/auth/<action>: GET without a body, else POST. */
 export const auth = (action, body) => api(`auth/${action}`, body === undefined ? {} : { method: "POST", body });
 
+/** A run (123456, 987654) or one repeated digit (000000): refused at sign-up and reset. Checked here only: the Worker
+ *  never sees the PIN. */
+export function weakPin(p) {
+  if (/^(\d)\1{5}$/.test(p)) return true;
+  const d = [...p].map(Number), step = d[1] - d[0];
+  return Math.abs(step) === 1 && d.every((v, i) => i === 0 || v - d[i - 1] === step);
+}
+export const PIN_ITER = 600000;
+/** What a sign-in sends in place of the PIN (the raw PIN never leaves the device): hex PBKDF2-SHA256(PIN, salt =
+ *  SHA-256("vnciv-pin|" + the lower-case email), PIN_ITER rounds). The Worker hashes it again with its pepper and a
+ *  random per-account salt (worker/auth.js). The cloud save's key is a separate derivation (cloud.js deriveKey). */
+export async function pinKey(email, pin, iter = PIN_ITER) {
+  const enc = new TextEncoder();
+  const salt = await crypto.subtle.digest("SHA-256", enc.encode(`vnciv-pin|${String(email).trim().toLowerCase()}`));
+  const base = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iter }, base, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** Is the API on this host? (a JSON answer from /api/auth/me, even "accounts off") */
 export async function available() {
   const r = await auth("me");

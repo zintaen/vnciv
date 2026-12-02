@@ -1,0 +1,134 @@
+"""The cloud save end to end, against the Worker on this machine (worker/local.mjs: the real worker/index.js, D1 as
+node:sqlite). A regress check of its own (checks/230_gamestate.py); BASE (argv[1]) is not used: the local Worker serves
+web/ itself. Checks, desktop and phone: the opt-in box is off on every sign-in form; signing up without it stores no
+save; no request ever carries the raw PIN; with it ticked the save goes up as ciphertext only; a reload keeps it in
+sync; a second device that signs in with the box ticked gets it back. --shots DIR writes the Account dialog's shots.
+
+    uv run --with playwright python tools/regress/cloudsave.py - [--shots DIR] [--port 8783]
+"""
+import base64
+import json
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PIN = "135790"
+SEED = ("localStorage.getItem('vnciv-save') || localStorage.setItem('vnciv-save', JSON.stringify({v: 2, at: 1, char: {name: '%s', home: 'HN', former: 'Huế', look: '021050'},"
+        " city: 'hn', pos: null, stamps: %s, done: {}, trips: [], npcs: {}}))")
+
+
+def arg(name, default=None):
+    return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
+
+
+def main():
+    port, shots = int(arg("--port", 8783)), arg("--shots")
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", port)) == 0:
+            sys.exit(f"port {port} is in use")
+    srv = subprocess.Popen(["node", str(ROOT / "worker/local.mjs"), str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        srv.stdout.readline()
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            for name, opts in (("desktop", dict(viewport={"width": 1440, "height": 900})),
+                               ("phone", dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3))):
+                flow(b, f"http://127.0.0.1:{port}/", name, opts, shots)
+            b.close()
+    finally:
+        srv.terminate()
+    print("cloudsave ok")
+
+
+def flow(b, base, name, opts, shots):
+    email = f"lan.{name}@example.com"
+    sent = []
+
+    def device(seed):
+        ctx = b.new_context(**opts, bypass_csp=True)
+        ctx.add_init_script(seed)
+        pg = ctx.new_page()
+        pg.on("request", lambda r: sent.append(r.post_data or "") if "/api/" in r.url else None)
+        pg.goto(base + "?api=1&lang=en#game=hn")
+        pg.wait_for_function("window.__game && __game.world && __game.cityId && __game.online === true", timeout=90000)
+        return ctx, pg
+
+    def shot(pg, tag):
+        if shots:
+            Path(shots).mkdir(parents=True, exist_ok=True)
+            pg.wait_for_timeout(400)
+            pg.screenshot(path=f"{shots}/{name}-{tag}.png")
+
+    def server(pg):  # the stored row as the signed-in page sees it (GET /api/save)
+        return pg.evaluate("fetch('api/save').then((r) => r.json())")
+
+    def form(pg, view, cloud):
+        pg.evaluate(f"__game.accountDialog('{view}')")
+        box = pg.locator(".gm-dialog form input[name=cloud]")
+        assert box.count() == 1 and not box.is_checked(), f"{name} {view}: the opt-in box is off by default"
+        if cloud:
+            box.check()
+        pg.fill(".gm-dialog form input[name=email]", email)
+        pg.fill(".gm-dialog form input[name=pin]", PIN)
+
+    # device A: sign up without the box: no save on the server
+    a_ctx, a = device(SEED % ("Lan", "{'city:hn': 1}"))
+    form(a, "login", False)
+    shot(a, "1-optin-off")
+    form(a, "reset", False)
+    form(a, "signup", False)
+    a.fill(".gm-dialog form input[name=pin2]", PIN)
+    a.check(".gm-dialog form input[name=consent]")
+    a.click(".gm-dialog form button[type=submit]")
+    a.wait_for_function("__game.player", timeout=20000)
+    assert server(a)["save"] is None, f"{name}: no consent, no save"
+    # sign out, sign in with the box ticked: the save goes up sealed
+    a.evaluate("__game.accountDialog()")
+    a.click("[data-x=logout]")
+    a.wait_for_function("!__game.player")
+    form(a, "login", True)
+    shot(a, "2-optin-on")
+    a.click(".gm-dialog form button[type=submit]")
+    a.wait_for_function("__game.player && __game.cloud && __game.cloud.html().includes('data-cloud=\"push\"')", timeout=30000)
+    row = server(a)["save"]
+    assert row and row["rev"] >= 1 and row["v"] == 2, f"{name}: saved {row}"
+    raw = base64.b64decode(row["data"])
+    assert b"Lan" not in raw and b"city:hn" not in raw and "Hu" not in row["data"], f"{name}: ciphertext only"
+    # a change, saved from the Account dialog
+    a.evaluate("__game.gs.dispatch({t: 'stamp', k: 'ps:e2e'})")
+    a.evaluate("__game.accountDialog()")
+    a.click("[data-cloud=push]")
+    a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=20000)
+    a.evaluate("__game.accountDialog()")
+    shot(a, "3-save-done")
+    # reload: still signed in, the key kept on this device, nothing pulled over the newer local copy
+    rev = server(a)["save"]["rev"]
+    a.reload()
+    a.wait_for_function("window.__game && __game.world && __game.player && __game.cloud && __game.cloud.html().includes('data-cloud')", timeout=90000)
+    assert a.evaluate("!!__game.save.stamps['ps:e2e']"), f"{name}: kept after reload"
+    assert server(a)["save"]["rev"] >= rev and not a.evaluate("localStorage.getItem('vnciv-save-backup')"), f"{name}: a reload pulls nothing over its own copy"
+    # device B: another browser, another character; signing in with the box ticked restores A's game
+    b_ctx, d = device(SEED % ("Binh", "{'city:dn': 1}"))
+    form(d, "login", True)
+    d.click(".gm-dialog form button[type=submit]")
+    d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=30000)
+    assert d.evaluate("__game.save.char.former") == "Huế", f"{name}: the sealed former home came back"
+    d.evaluate("__game.accountDialog()")
+    assert d.locator("[data-cloud=restore]").count() == 1, f"{name}: B's own copy is kept as a backup"
+    shot(d, "4-restore")
+    d.reload()
+    d.wait_for_function("window.__game && __game.world && __game.player", timeout=90000)
+    assert d.evaluate("!!__game.save.stamps['ps:e2e']"), f"{name}: restored copy kept after reload"
+    a_ctx.close()
+    b_ctx.close()
+    leaks = [x for x in sent if PIN in x]
+    assert not leaks, f"{name}: the raw PIN was sent: {json.dumps(leaks)[:200]}"
+    print(f"cloudsave {name}: ok ({len(sent)} API requests, none with the PIN)")
+
+
+if __name__ == "__main__":
+    main()

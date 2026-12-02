@@ -1,7 +1,9 @@
 // Cloud save, end to end encrypted (owner decision 2026-12-01; worker/save.js keeps only what this file sends).
-// The GameState (core/gamestate.js) is sealed on the device: key = PBKDF2-SHA256(PIN + the account's server share,
-// the account's random salt, ITER rounds) → AES-GCM-256, a fresh 12-byte IV per write. The PIN never leaves the sign-in
-// form for this; the derived key is kept on this device only (IndexedDB, non-extractable: scripts can use it, not read
+// The GameState (core/gamestate.js) is sealed on the device (WebCrypto only): key = PBKDF2-SHA256("vnciv-save|" + PIN +
+// the account's server share, the account's random 16-byte salt, ITER rounds) → AES-GCM-256 (authenticated), a fresh
+// random 12-byte IV per write. A separate path from the sign-in's key (net.js pinKey: another salt and input), and the
+// PIN never leaves the device for either. Known limit: 10^6 PINs, so whoever holds the database and the pepper (the
+// share) can try them all. The derived key is kept on this device only (IndexedDB, non-extractable: scripts can use it, not read
 // it), so the save keeps syncing until sign-out. Personal fields (generation, former home, NPC memories) are inside the
 // ciphertext; the server sees its size and times only.
 // Conflicts: the copy written last to the server wins. A write names the server revision it follows (worker/save.js);
@@ -20,7 +22,7 @@ const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export const newSalt = () => hex(crypto.getRandomValues(new Uint8Array(16)));
 /** The save key (non-extractable AES-GCM) from the PIN, the account's server share and its salt (hex). */
 export async function deriveKey(pin, share, salt, iter = ITER) {
-  const base = await crypto.subtle.importKey("raw", enc.encode(`${pin}:${share}`), "PBKDF2", false, ["deriveKey"]);
+  const base = await crypto.subtle.importKey("raw", enc.encode(`vnciv-save|${pin}|${share}`), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unhex(salt), iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 /** state → base64(iv ‖ ciphertext ‖ tag). */
@@ -62,7 +64,9 @@ export function createCloud({ gs, call, keep = idbKeep, storage = globalThis.loc
   const ready = keep.get().then((v) => { if (!k && v?.key) k = v; });
   const setK = async (v) => { k = v; await (v ? keep.put(v) : keep.drop()); };
   async function push(base) {
-    const s = gs.get(), r = await call("PUT", { data: await seal(k.key, s), salt: k.salt, v: GS.V, base });
+    const s = gs.get();
+    await setK({ ...k, sent: s.at }); // (kept first: a reload can lose the answer, not this)
+    const r = await call("PUT", { data: await seal(k.key, s), salt: k.salt, v: GS.V, base });
     if (r.ok) { await setK({ ...k, rev: r.body.rev, at: s.at }); return "pushed"; }
     return r.status === 409 ? "conflict" : "error";
   }
@@ -76,6 +80,10 @@ export function createCloud({ gs, call, keep = idbKeep, storage = globalThis.loc
     if (row && row.v > GS.V) return "newer";
     if (row && (row.salt !== k.salt || row.rev !== k.rev)) { // another device wrote (or this one never synced)
       const s = row.salt === k.salt ? GS.migrate(await unseal(k.key, row.data)) : null;
+      if (s && (s.at === gs.get().at || s.at === k.sent)) { // this device's own write, its answer lost to a reload
+        await setK({ ...k, rev: row.rev, at: s.at });
+        return s.at === gs.get().at ? "same" : push(row.rev);
+      }
       if (s) {
         backup(gs.get());
         gs.replace(s);
@@ -87,6 +95,8 @@ export function createCloud({ gs, call, keep = idbKeep, storage = globalThis.loc
     if (row && row.rev === k.rev && gs.get().at === k.at) return "same";
     return push(row?.rev ?? 0);
   }
+  let q = Promise.resolve(); // one call at a time: two pushes over the same revision would conflict with each other
+  const one = (fn) => (...a) => (q = q.then(() => fn(...a), () => fn(...a)));
   function backup(s) { if (s.at || s.char) try { storage?.setItem(BACKUP, JSON.stringify({ at: Date.now(), state: s })); } catch { /* full: no backup */ } }
   const readBackup = () => { try { const b = JSON.parse(storage?.getItem(BACKUP) || "null"); return b && GS.migrate(b.state) ? b : null; } catch { return null; } };
   return {
@@ -95,25 +105,25 @@ export function createCloud({ gs, call, keep = idbKeep, storage = globalThis.loc
     /** {at (ms of the last sync), rev} or null. */
     info: () => (k ? { at: k.at, rev: k.rev } : null),
     /** Make this device's key from the PIN (just checked by a sign-in) and sync. */
-    async unlock(pin) {
+    unlock: one(async (pin) => {
       const r = await call("GET");
       if (!r.ok) return "error";
       const salt = r.body.save?.salt || newSalt();
       await setK({ key: await deriveKey(pin, r.body.share, salt), salt, rev: -1, at: -1 });
       return sync(r, true);
-    },
-    sync: () => sync(null),
+    }),
+    sync: one(() => sync(null)),
     /** After a change: write when this copy moved since the last sync; a conflict takes the server copy. */
-    async push() {
+    push: one(async () => {
       await ready;
       if (!k || gs.get().at === k.at) return k ? "same" : "off";
       const r = await push(k.rev < 0 ? 0 : k.rev);
       return r === "conflict" ? sync(null) : r;
-    },
+    }),
     /** Sign-out: the key leaves this device (the copies stay). */
     forget: () => setK(null),
     /** Delete the server copy; this device stops syncing until the next sign-in. */
-    async remove() { const r = await call("DELETE"); if (r.ok) await setK(null); return r.ok ? "removed" : "error"; },
+    remove: one(async () => { const r = await call("DELETE"); if (r.ok) await setK(null); return r.ok ? "removed" : "error"; }),
     backup: () => readBackup(),
     /** Put the backup back (the current copy becomes the backup in its place). */
     restore() { const b = readBackup(); if (!b) return false; const cur = gs.get(); gs.replace(b.state); backup(cur); return true; },

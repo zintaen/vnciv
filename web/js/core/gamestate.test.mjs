@@ -24,6 +24,12 @@ const seeded = () => mem({ ...Object.fromEntries(Object.entries(V1).map(([k, v])
   assert.deepEqual([...st.m.keys()], [GS.KEY], "only the v2 key is left");
   assert.deepEqual(GS.load(st), s, "and it reads back the same");
 }
+// unknown fields are dropped by design (clean() shapes field by field): a v2 save carries only what this page knows
+{
+  const s = GS.clean({ ...GS.empty(), at: 1, extra: "x", char: { name: "Lan", home: "HN", former: "", look: "021050", age: 30, gender: "f" }, npcs: { a: { met: 1, mood: 2 } } });
+  assert.ok(!("extra" in s)); assert.deepEqual(Object.keys(s.char).sort(), ["former", "home", "look", "name"]); assert.ok(!("mood" in s.npcs.a));
+  assert.equal(GS.migrate({ ...GS.empty(), v: 1 }), null, "a v1 object is not a v2 one (v1 comes in by its three keys)");
+}
 // down: v2 → the v1 keys, which migrate up to the same state (both ways on the fixture)
 {
   const s = GS.load(seeded()), down = GS.toV1(s);

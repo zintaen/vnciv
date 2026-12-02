@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import * as C from "./cloud.js";
 import * as GS from "../../core/gamestate.js";
+import * as N from "./net.js";
 
 const share = "5e".repeat(32), salt = C.newSalt();
 assert.match(salt, /^[0-9a-f]{32}$/); assert.notEqual(salt, C.newSalt());
@@ -75,4 +76,25 @@ server.row.salt = C.newSalt(); assert.equal(await A.c.sync(), "locked"); server.
 assert.equal(await A.c.remove(), "removed"); assert.equal(server.row, null); assert.equal(await A.c.push(), "off");
 // no server: errors, never throws
 assert.equal(await C.createCloud({ gs: A.gs, call: async () => ({ ok: false, status: 0, body: null }), keep: keepMem() }).unlock("246813"), "error");
+// --- the sign-in's key (net.js): the raw PIN never leaves the device; per account (the email); not the save key -------
+{
+  const k = await N.pinKey(" Lan@Example.com ", "246813", 1000);
+  assert.match(k, /^[0-9a-f]{64}$/); assert.ok(!k.includes("246813"));
+  assert.equal(k, await N.pinKey("lan@example.com", "246813", 1000), "the same account (email as the Worker cleans it)");
+  assert.notEqual(k, await N.pinKey("an@example.com", "246813", 1000), "another account: another salt");
+  assert.notEqual(k, await N.pinKey("lan@example.com", "246814", 1000));
+  assert.ok(N.PIN_ITER >= 600000);
+  for (const w of ["000000", "123456", "987654", "456789"]) assert.ok(N.weakPin(w), w);
+  for (const s of ["135790", "202611", "120934"]) assert.ok(!N.weakPin(s), s);
+}
+// one device: two pushes at once do not conflict with each other; a lost answer (a reload) is not "another device"
+{
+  const D = device(); assert.equal(await D.c.unlock("246813"), "pushed");
+  D.gs.dispatch({ t: "stamp", k: "ps:a" }, 200); const p1 = D.c.push(); D.gs.dispatch({ t: "stamp", k: "ps:b" }, 201);
+  assert.deepEqual([await p1, await D.c.push()], ["pushed", "same"], "the queued push wrote both"); assert.equal(D.c.backup(), null);
+  const k = await D.keep.get(); await D.keep.put({ ...k, rev: k.rev - 1 }); // the PUT landed, its answer did not
+  assert.equal(await C.createCloud({ gs: D.gs, call, keep: D.keep, storage: D.storage }).sync(), "same"); assert.equal(D.c.backup(), null);
+  const k2 = await D.keep.get(); await D.keep.put({ ...k2, rev: k2.rev - 1 }); D.gs.dispatch({ t: "stamp", k: "ps:c" }, 300); // and a change after it
+  assert.equal(await C.createCloud({ gs: D.gs, call, keep: D.keep, storage: D.storage }).sync(), "pushed"); assert.equal(D.c.backup(), null);
+}
 console.log("cloud tests ok");

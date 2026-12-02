@@ -236,8 +236,9 @@ if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 
   // crown filled the top of the view with half-dissolved leaves (main's review, riding under a tree-lined street)
   float over = vWp.y > uEye.y - 0.5 ? 1.0 - smoothstep(7.0, 8.5, length(vWp.xz - uEye.xz)) : 0.0;
   float gone = max(max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line), over);
-  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
-  if (gone > (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
+  // (interleaved gradient noise, Jimenez 2014: a fine grain instead of the 4 × 4 ordered pattern's coarse stipple; no
+  // texture, no GPU memory)
+  if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 }`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane)

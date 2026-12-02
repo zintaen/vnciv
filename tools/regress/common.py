@@ -28,12 +28,24 @@ FEET = ("(() => { const G = __game, W = G.world, v = new G.me.position.construct
         " return { n: d.length, bad: d.filter((x) => x < -0.03 || x > 0.1).length, min: Math.min(...d), max: Math.max(...d) }; })()")
 
 
+# Lazy loads (landmarks, sprite atlas, coast data ...) finish after READY, and each one's done-handler asks for one
+# redraw. On a slow runner they land late, so a frame can come after the blur that no pause bug made. The check settles
+# first: LOADED waits (before anything is counted) until no resource has finished for 3 s (max 30 s); QUIET, after the
+# blur, until no frame has run and no resource has loaded for 1 s (max 20 s), which also covers a frame that was
+# already queued. A loop that never pauses never goes quiet and keeps counting, so the <= 1 limit still catches it.
+_SEEN = "const seen = (r) => performance.getEntriesByType('resource').length + (r ? __rafN : 0);"
+QUIET = ("new Promise((ok) => { " + _SEEN + " let n = seen(1), t = Date.now(), end = t + 20000;"
+         " const k = setInterval(() => { if (seen(1) !== n) { n = seen(1); t = Date.now(); }"
+         " if (Date.now() - t >= 1000 || Date.now() > end) { clearInterval(k); ok(); } }, 50); })")
+LOADED = QUIET.replace("seen(1)", "seen(0)").replace(">= 1000", ">= 3000").replace("20000", "30000")
+
+
 def idle(name, url):
     """Ambient motion runs while the page is looked at; with the window unfocused no frames are drawn; focus wakes it."""
     return dict(name=name, url=url, init=CLOCK, steps=[
-        ("mouse", 700, 450), ("mouse", 705, 452), ("wait", 2000),
+        ("mouse", 700, 450), ("mouse", 705, 452), ("wait", 2000), ("js", LOADED),
         ("js", f"({NFRAMES})(20, 15000).then((n) => window.__A = n)"),
-        ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 1500),
+        ("js", "window.dispatchEvent(new Event('blur'))"), ("js", QUIET),
         ("js", f"({FRAMES})(3000).then((n) => window.__I = n)"), ("wait", 3100),
         ("js", "window.dispatchEvent(new Event('focus'))"), ("mouse", 600, 400), ("wait", 300),
         ("js", f"({NFRAMES})(20, 15000).then((n) => window.__W = n)")],

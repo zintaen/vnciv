@@ -477,7 +477,7 @@ def web_scan(root: Path = ROOT, files=None) -> dict:
     man = {}
     for rel in sorted(files):
         p = root / rel
-        if web_kind(rel) and p.is_file() and not p.is_symlink() and p.stat().st_size >= WEB_MIN:
+        if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old):  # (a listed file stays listed under WEB_MIN: the limit is when a file must leave git)
             sha = sha256_file(p)
             man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
     for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back)

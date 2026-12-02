@@ -19,9 +19,9 @@ EXCEPT = {"web/data/lenses.json": 24 * MB}
 # fetched only when a figure of it is near, and the 2.5D baked sprites of every map model (they replaced 1.9 MB of sheets)
 DIV = [(f"web/assets/game/{p}.glb.gz", 400 << 10) for p in ("regional", "trees2")]  # (the others split to ≤ 320 kB)
 BUDGETS = DIV + [("web/assets/twofive/sprites.webp", 800 << 10), ("web/assets/game/vehicles.glb.gz", 400 << 10), ("web/assets/game/vehicles2.glb.gz", 550 << 10), ("web/assets/game/lma-vn-vanmieu.glb.gz", 450 << 10),
-           ("web/assets/game/lod/vehicles2-l1.glb.gz", 400 << 10), ("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
+           ("web/assets/game/lod/vehicles2-l1.glb.gz", 400 << 10), ("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("web/assets/game/tex/ground/*.ktx2", 200 << 10), ("web/assets/game/tex/foliage-*.ktx2", 200 << 10), ("web/assets/game/tex/lm_detail_*.ktx2", 200 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
            ("*.jpg", 1 * MB), ("*.wasm", 800 << 10), ("*.opus", 256 << 10), ("*.m4a", 256 << 10)]
-BINARY_TOTAL = 18 * MB  # 2026-12-01: the 38 lazy binaries of 200 kB+ (11.4 MB) left git for the CDN (data/web-assets.json, tools/store.py pull --web); 17.2 MB tracked after (30 MB before, owner-approved 2026-11-30)
+BINARY_TOTAL = 18 * MB  # 2026-12-01 KTX2 on (tools/ktx2_twins.py): +0.7 MB of KTX2 twins under 200 kB (the phone ground arrays, the 512 leaf atlas, the landmark detail atlas; the desktop ones on the CDN); 2026-12-01: the 38 lazy binaries of 200 kB+ (11.4 MB) left git for the CDN (data/web-assets.json, tools/store.py pull --web); 17.2 MB tracked after (30 MB before, owner-approved 2026-11-30)
 # (was 26 MB). 22.1 MB after divassets (+8 lazy everyday-life packs with LOD levels, +9 characters, the
 # old sticker sheets removed). All of the above together: 4.6 MB early in November 2026, 16.5 MB at its end with the
 # culture3d packs and their LOD levels, the MakeHuman people (split per character and LOD) and the 30 tier-A landmark

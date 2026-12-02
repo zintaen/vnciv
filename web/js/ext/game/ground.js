@@ -6,6 +6,7 @@
 // blended per vertex by the touching 100 m cells' classes and the region's soil; paddy water and ponds that mirror the
 // hour's sky with ripples. The real look (MeshStandardMaterial twin) reads albedo, normals and roughness; the clean look
 // (Lambert) reads the albedo only: the same data, albedo-forward. Illustrative surface over the measured land use.
+import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
 
 const NL = 8; // layers in the arrays (ground.json layers, in order)
@@ -102,7 +103,11 @@ export function loadGroundTextures(G, phone) {
       if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
       return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
     };
-    const one = async (k, srgb) => { // (two files of 4 layers each, stacked into one strip: one bitmap, sliced by texImage3D)
+    const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`).then((t) => { // (one 8-layer array, GPU-compressed)
+      t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = phone ? 2 : 8;
+      return t;
+    }) : Promise.reject(new Error("no KTX2"))).catch(() => webp(k, srgb));
+    const webp = async (k, srgb) => { // (two files of 4 layers each, stacked into one strip: one bitmap, sliced by texImage3D)
       const [a, b] = await Promise.all([half(`${k}_${N}_a.webp`), half(`${k}_${N}_b.webp`)]);
       const cv = new OffscreenCanvas(N, N * NL), x = cv.getContext("2d");
       x.drawImage(a, 0, 0); x.drawImage(b, 0, N * 4); a.close(); b.close();

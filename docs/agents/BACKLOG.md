@@ -69,6 +69,14 @@ Handoff 2026-12-01 (previous session):
   - (c) District 1's street square as a round disc: its fade mask is now a centre disc and seven lobes by a fixed draw
     (ext/world fadeDisc).
 
+- Audit 2026-12-02 (local tip, models mode, s 6, 10:00; shots in the loop's scratchpad audit/):
+  - MEDIUM: Đà Nẵng, hex-road stubs run out over the bay (three short tan pieces off the shore at s 6). Likely cause:
+    render/art/improvements.js roadGround allows water within 0.5 R (2.5 km) of any long bridge (Thuận Phước). Tighten
+    the bridge reach and check that the real bridges still connect.
+  - LOW: Đà Lạt, the place crowds round the market and the scene square read dense at s 6 (crowd 25 in one 32 px cell,
+    at the gate's bound); street traffic 3 off-road at s 12, once, not reproduced.
+  - LOW: pale suburb-ground patches still faintly visible round Đà Nẵng and Hà Nội (after round 7's lighter lobes).
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

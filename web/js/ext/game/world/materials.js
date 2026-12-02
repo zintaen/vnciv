@@ -238,13 +238,18 @@ if (vLeaf > 0.5) {
 }
 #endif
 if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 m, whole from 5 m) and on the sightline to
-  // the player (the building hole's uniforms), so the camera never sits in a crown nor looks through one at the player;
+  // the player (the building hole's uniforms; a 2.6 m tube growing to ~4 m at the player, so a wide canopy never hangs
+  // over the rider), so the camera never sits in a crown nor looks through one at the player;
   // every other crown keeps its leaves (a 9 m fade round the eye stripped whole near trees to their branches)
   vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
-  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(2.2 + 0.08 * tp, 1.2 + 0.05 * tp, length(vWp - uEye - d * tp)) : 0.0;
-  float gone = max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line);
-  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
-  if (gone > (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
+  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(3.6 + 0.1 * tp, 2.6 + 0.08 * tp, length(vWp - uEye - d * tp)) : 0.0;
+  // and a canopy over the camera (leaves above the eye within 7 m of it, whole again by 8.5 m): seen from under it, a
+  // crown filled the top of the view with half-dissolved leaves (main's review, riding under a tree-lined street)
+  float over = vWp.y > uEye.y - 0.5 ? 1.0 - smoothstep(7.0, 8.5, length(vWp.xz - uEye.xz)) : 0.0;
+  float gone = max(max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line), over);
+  // (interleaved gradient noise, Jimenez 2014: a fine grain instead of the 4 × 4 ordered pattern's coarse stipple; no
+  // texture, no GPU memory)
+  if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 }`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane)

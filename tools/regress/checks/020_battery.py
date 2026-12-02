@@ -19,7 +19,7 @@ CHECKS = [
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
     idle("idle: wildlife (close, migrating flocks) stops drawing when unfocused and wakes on focus", "#layers=wildlife&at=4480,1940,3"),
-    idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000"),
+    idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000", live="__app.streets.shown > 1"),
     dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
          url="#at=4131.5,1511,1000",
          steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100"),  # (past the sim's catch-up, when one placeholder counts)

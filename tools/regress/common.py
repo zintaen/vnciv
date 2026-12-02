@@ -40,16 +40,18 @@ QUIET = ("new Promise((ok) => { " + _SEEN + " let n = seen(1), t = Date.now(), e
 LOADED = QUIET.replace("seen(1)", "seen(0)").replace(">= 1000", ">= 3000").replace("20000", "30000")
 
 
-def idle(name, url):
+def idle(name, url, live=None):
     """Ambient motion runs while the page is looked at; with the window unfocused no frames are drawn; focus wakes it."""
     return dict(name=name, url=url, init=CLOCK, steps=[
         ("mouse", 700, 450), ("mouse", 705, 452), ("wait", 2000), ("js", LOADED),
+        # live: an expression true while the thing under test is drawing; without it the check could pass on nothing
+        ("js", "window.__S = true" if not live else f"new Promise((ok) => {{ const e = Date.now() + 20000, k = setInterval(() => {{ let v = false; try {{ v = !!({live}); }} catch {{}} if (v || Date.now() > e) {{ clearInterval(k); window.__S = v; ok(); }} }}, 100); }})"),
         ("js", f"({NFRAMES})(20, 15000).then((n) => window.__A = n)"),
         ("js", "window.dispatchEvent(new Event('blur'))"), ("js", QUIET),
         ("js", f"({FRAMES})(3000).then((n) => window.__I = n)"), ("wait", 3100),
         ("js", "window.dispatchEvent(new Event('focus'))"), ("mouse", 600, 400), ("wait", 300),
         ("js", f"({NFRAMES})(20, 15000).then((n) => window.__W = n)")],
-        expect="window.__I <= 1 && window.__A >= 20 && window.__W >= 20 || (console.log('frames', __A, __I, __W), false)")
+        expect="(window.__S || (console.log('nothing was drawing before the blur: the check would pass on nothing'), false)) && window.__I <= 1 && window.__A >= 20 && window.__W >= 20 || (console.log('frames', __A, __I, __W), false)")
 
 
 AT = "'#at=3119,7510,5.05'"

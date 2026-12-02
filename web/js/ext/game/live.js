@@ -68,10 +68,14 @@ export function createLive(S) {
 
   /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
    * figure(code) can make it. → true when ready. */
-  async function init(code) {
+  async function init(code, again = false) {
+    const joined = !!ready;
     ready ??= Promise.all([loadChars(), fetch(new URL("data/game/npc.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)])
       .then(([lib, n]) => { N = n; if (!lib) ready = null; return !!lib; }); // (a failed load is tried again on the next call)
     const ok = await ready;
+    // a call that joined a load which then failed (asked while it was still pending, e.g. once the network is back)
+    // tries once on its own instead of returning that load's false
+    if (!ok && joined && !again) return init(code, true);
     return ok && (code == null || loadChar(lookChar(code).id));
   }
   /** A new scene: crowd, road graph (idle), traffic, parked vehicles. */
@@ -89,6 +93,7 @@ export function createLive(S) {
     [vehmix, schools, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
     if (my !== gen) return;
     life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools, ms: S.hourMs?.() ?? null }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    w.setPeopleSolid?.(life ? (x, y, r, fx, fy) => life.strollerAt(x, y, r, fx, fy) : null); // (the groups' strollers: solid to the player)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing
@@ -243,7 +248,7 @@ export function createLive(S) {
     if (opts.ground) ground = opts.ground;
     const off = graph && S.stream?.detail && (Math.abs(car.st.x) > C.half_m || Math.abs(car.st.y) > C.half_m); // C14: off the square, the street tiles' roads too
     const own = world.occupant?.(car.st.x, car.st.y, KINDS[car.st.kind].r * 0.6); // (never into a thing; out of one it is in)
-    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked")), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked", car.st.x, car.st.y)), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
     place();
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;

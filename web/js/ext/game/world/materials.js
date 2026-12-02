@@ -7,7 +7,7 @@ import { postChain } from "../post.js";
 import { ktxOK, loadKTX2 } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
-import { getAsset, kitMaterial, kitPatch, lodPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, lodPatch, q8 } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
@@ -20,13 +20,14 @@ const out3 = [0, 0, 0];
 function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (normal: given, C14's sliced builds)
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
-  g.setAttribute("color", new BufferAttribute(color, 3));
+  g.setAttribute("color", packColor(color));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
   g.setIndex(new BufferAttribute(index, 1));
-  if (normal) g.setAttribute("normal", new BufferAttribute(normal, 3));
-  else if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
-  else g.computeVertexNormals();
+  // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
+  if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+  else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
+  else { g.computeVertexNormals(); g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
   // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost
   // WebGL context rebuilds the scene (mode.js)
@@ -34,6 +35,16 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   for (const k in g.attributes) g.attributes[k].onUpload(drop);
   g.index?.onUpload(drop);
   return g;
+}
+/** Vertex colours packed for the GPU, the role-play's largest share (a float colour is 12 bytes a vertex): 8 bits when
+ * every value is an 8-bit one (geom.js hex3 paints: exact), else 16 bits (shaded paints: within 1e-5, so the shaders'
+ * colour tests, the lit night glass, see the same values); floats past [0, 1] stay floats. */
+function packColor(c) {
+  let u8 = true;
+  for (const v of c) { if (!(v >= 0 && v <= 1)) return new BufferAttribute(c, 3); if (u8 && Math.abs(v * 255 - Math.round(v * 255)) > 1e-3) u8 = false; }
+  if (u8) return q8({ array: c, itemSize: 3 }, Uint8Array, 255);
+  const o = new Uint16Array(c.length); for (let i = 0; i < c.length; i++) o[i] = Math.round(c[i] * 65535);
+  return new BufferAttribute(o, 3, true);
 }
 function drop() { free(this.array); this.array = null; } // (detached now, not at the next major GC: core/util.js free)
 /** A matrix from position, rotation (x, y, z) and scale. */
@@ -227,13 +238,18 @@ if (vLeaf > 0.5) {
 }
 #endif
 if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 m, whole from 5 m) and on the sightline to
-  // the player (the building hole's uniforms), so the camera never sits in a crown nor looks through one at the player;
+  // the player (the building hole's uniforms; a 2.6 m tube growing to ~4 m at the player, so a wide canopy never hangs
+  // over the rider), so the camera never sits in a crown nor looks through one at the player;
   // every other crown keeps its leaves (a 9 m fade round the eye stripped whole near trees to their branches)
   vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
-  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(2.2 + 0.08 * tp, 1.2 + 0.05 * tp, length(vWp - uEye - d * tp)) : 0.0;
-  float gone = max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line);
-  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);
-  if (gone > (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y, 2.0) * 2.0 + mod(q.x, 2.0) + 0.5) / 16.0) discard;
+  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(3.6 + 0.1 * tp, 2.6 + 0.08 * tp, length(vWp - uEye - d * tp)) : 0.0;
+  // and a canopy over the camera (leaves above the eye within 7 m of it, whole again by 8.5 m): seen from under it, a
+  // crown filled the top of the view with half-dissolved leaves (main's review, riding under a tree-lined street)
+  float over = vWp.y > uEye.y - 0.5 ? 1.0 - smoothstep(7.0, 8.5, length(vWp.xz - uEye.xz)) : 0.0;
+  float gone = max(max(1.0 - smoothstep(2.5, 5.0, distance(vWp, uEye)), line), over);
+  // (interleaved gradient noise, Jimenez 2014: a fine grain instead of the 4 × 4 ordered pattern's coarse stipple; no
+  // texture, no GPU memory)
+  if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 }`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane)

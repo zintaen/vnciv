@@ -47,7 +47,7 @@
    "assets/game/tex/ground/albedo_512.ktx2": "647: the desktop ground layer array (8 layers × 512², albedo + roughness), one file in place of the two WebP strips (617 kB); after the first tiles, desktop only; 4× less GPU memory than the WebP's RGBA",
    "assets/game/tex/ground/normal_512.ktx2": "500: the desktop ground normals array, in place of the two WebP strips (465 kB); as above"
   },
-  "built": 666.9,
-  "built_note": "666.4 (2026-12-02, f3 KTX2: world/ktx2.js, the shared Basis transcoder loader for the ground arrays, the leaf atlas and the landmark and detail textures, +0.6; measured + 0.5, lazy only); 665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
+  "built": 668.4,
+  "built_note": "667.9 (2026-12-02, loop3d batches 2-5 #32: strollers solid and the park loops, the street tiles' ownRings and dry, the crown and limb fade, the phone sources pill, +1.0; measured + 0.5, lazy only); 666.4 (2026-12-02, f3 KTX2: world/ktx2.js, the shared Basis transcoder loader for the ground arrays, the leaf atlas and the landmark and detail textures, +0.6; measured + 0.5, lazy only); 665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
  }
 }

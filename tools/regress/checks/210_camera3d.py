@@ -35,3 +35,23 @@ CHECKS = [
                 ("save", "r", "[__y0, __y1, __y2, __moved, __game.yaw, __game.ph]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="Math.abs(S.r[1] - S.r[0]) > 0.15 && Math.abs(S.r[2] - S.r[1]) < 0.2 && S.r[3] > 0.1 && Math.abs(S.r[4] - S.r[5]) < 0.01 || (console.log(JSON.stringify(S.r)), false)"),
 ]
+# The player never passes through a thing (owner 2026-12-01): walking north into a street tree on the square (world/place.js
+# occupancy) and into one on a street tile off the square (detail/draw.js solid) stops short of its trunk; a sidewalk walker
+# (systems/walkers.js walkerAt) and a group's stroller (life3d strollerAt: a park's evening loop, hn at 19:00) block a
+# step toward them
+_INTO = ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), keys = (d) => dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { key: 'w', bubbles: true }));"
+         " const walkInto = async (x, y) => { G.px = x; G.py = y - 3; G.yaw = G.ph = 0; await T(400); keys(true); await T(2500); keys(false); await T(200); return Math.round(Math.hypot(G.px - x, G.py - y) * 100) / 100; };"
+         " const c = W.crowns(G.px, G.py, 60).map((k) => [Math.hypot(k[0] - G.px, k[2] - G.py), k]).sort((a, b) => a[0] - b[0])[0][1];"
+         " const sq = await walkInto(c[0], c[2]);"
+         " const hs = G.C.half_m; G.px = hs + 160; G.py = 0; await T(8000);"
+         " let off = null; for (let t0 = Date.now(); !off && Date.now() - t0 < 60000; await T(off ? 0 : 3000)) for (let dx = -300; dx <= 300 && !off; dx += 2) for (let dy = -300; dy <= 300 && !off; dy += 2) { const x = hs + 160 + dx, y = dy; if (!W.solid(x, y, 0.3) || W.block.hit(x, y, 0.6)) continue; let c = null; for (let a = -0.4; a <= 0.4 && !c; a += 0.1) for (let b = -0.4; b <= 0.4 && !c; b += 0.1) if (W.solid(x + a, y + b, 0.02)) c = [x + a, y + b]; if (c && !W.solid(c[0], c[1] - 3, 0.6) && !W.block.hit(c[0], c[1] - 1.5, 0.6)) off = c; }"
+         " const tile = off ? await walkInto(off[0], off[1]) : null;"
+         " G.px = 0; G.py = 0; await T(3000); const L = W.walkers(Date.now() / 1000)[5], wk = [W.solid(L.x, L.y - 0.5, 0.4, null, null, L.x, L.y - 2), W.solid(L.x, L.y - 0.6, 0.4, null, null, L.x, L.y - 0.5)];"
+         " G.setHour(19); G.px = -757; G.py = -1385; await T(4000); const st = (G.live.life?.strollers?.() || [])[0], sw = st ? [W.solid(st[0], st[1] - 0.5, 0.4, null, null, st[0], st[1] - 2), W.solid(st[0], st[1] - 0.6, 0.4, null, null, st[0], st[1] - 0.5)] : null;"
+         " return [sq, tile, wk, sw]; })()")
+CHECKS.append(dict(name="camera3d: the player stops at a street tree on the square and off it, and a step into a sidewalk walker or a group's stroller is blocked",
+                   url="#game=hn", ready="!!window.__app",
+                   init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500),
+                          ("save", "r", _INTO), ("js", "__game.exit()"), ("wait", 800)],
+                   expect="S.r[0] >= 0.6 && S.r[1] !== null && S.r[1] >= 0.4 && S.r[2][0] === true && S.r[2][1] === false && S.r[3] && S.r[3][0] === true && S.r[3][1] === false || (console.log(JSON.stringify(S.r)), false)"))

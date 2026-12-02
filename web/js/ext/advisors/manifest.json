@@ -2,6 +2,8 @@
  "order": 40,
  "budget": {
   "feature": 90,
-  "note": "78"
+  "note": "78",
+  "built": 71,
+  "built_note": "60 (2026-12-01, first built measure; source 77.1 of 90, same ratio)"
  }
 }

@@ -25,7 +25,7 @@ CHECKS = [
                 ("wait", 2600), ("save", "end", "[!!__game.riding, __game.me.visible, __game.cityId]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.rode && S.mid === true && S.dlg === false && S.end.join() === 'false,true,hn' || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: signing in on a new device closes the forced character dialog and opens the home city with the account's look",
-         steps=[("js", "localStorage.removeItem('vnciv-game')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
+         steps=[("js", "localStorage.removeItem('vnciv-game'); localStorage.removeItem('vnciv-save')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
                 ("js", "__game.signedIn({name: 'Lan', home: 'HN', look: '121050', email: 'lan@example.com'}, false)"),
                 ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"),
                 ("save", "s", "[document.querySelector('.gm-dialog').hidden, __game.save.char.look, !!__game.mustCreate]"), ("js", "__game.exit()"), ("wait", 800)],
@@ -39,4 +39,15 @@ CHECKS = [
                 ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("until", "!!__game.me.userData.char", 30000), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
+    # (the first download hangs until __allow, then fails: an init() asked meanwhile joins that load and must not return
+    # its false; the race CI hit when the retry came before the first failing load had settled)
+    dict(name="game: a character load asked while a failing one is still pending tries again on its own",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
+                              "(() => { const f = window.fetch, w = console.warn; let held = false; window.fetch = (u, ...a) => (/chars\\/people-base\\.glb\\.gz/.test(String(u)) && !held && (held = true)"
+                              " ? new Promise((ok) => { const t = setInterval(() => { if (window.__allow) { clearInterval(t); ok(new Response(null, {status: 503})); } }, 50); }) : f(u, ...a));"
+                              " console.warn = (...a) => (/^game chars/.test(String(a[0])) ? 0 : w(...a)); })()",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"),
+                ("save", "first", "!!__game.me.userData.char"), ("js", "__game.live.init().then((ok) => { window.__ok = ok; }); window.__allow = true"),
+                ("until", "window.__ok !== undefined", 60000), ("save", "ok", "window.__ok")],
+         expect="S.first === false && S.ok === true || (console.log(JSON.stringify(S)), false)"),
 ]

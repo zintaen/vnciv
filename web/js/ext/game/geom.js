@@ -39,7 +39,7 @@ export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
 class Grow {
   constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
   push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
-    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); this.a = b; }
+    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); free(this.a); this.a = b; } // (the outgrown one goes now: dead ArrayBuffers count against a phone until the next full GC)
     const a = this.a;
     a[this.length++] = p;
     if (q !== undefined) a[this.length++] = q;

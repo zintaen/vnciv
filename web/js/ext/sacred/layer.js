@@ -8,7 +8,7 @@ import { esc } from "../../format.js";
 import { lunarToSolar } from "../../core/clock.js";
 import { PRIORITY } from "../../app/declutter.js";
 import { drawIcon } from "../../icons.js";
-import { decodePath, bbox, riverLoader, riverWidth, lightCycle, lightOn, lightColour, beamUnits, ruleOn, vnDate,
+import { decodePath, bbox, riverLoader, lightCycle, lightOn, lightColour, beamUnits, ruleOn, vnDate,
   nightTouch, clockTable, SPRITES } from "./plan.js";
 import { sheetReady, drawN } from "../nature/sheet.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
@@ -87,11 +87,20 @@ export function mount(app, on) {
   }
 
   // --- drawing: all in two motion items (the cached map's static layers sit under the living tiles at close zoom).
-  // "sacred-lines" (z 45, above the living land, under traffic): canals, streams and ferry routes. "sacred" (z 94):
+  // "sacred-lines" (z 45, above the living land, under traffic): the ferry routes; the canals and streams are the static
+  // layer "sacred-waterways" (z 50, with the rivers: under the roads). "sacred" (z 94):
   // the icons (claimed in the shared declutter), worship crowds, lighthouse glows and ferry boats. Both draw only on
   // frames the map draws anyway; active() asks for frames only while a light flashes or a boat crosses in view.
   const dec = {}; // waterway class → {lines: [{p, b, n, cls}], tiles: Map(key → Path2D)}
+  app.motion?.releasable?.({ id: "sacred-lines", release() { const n = Object.keys(dec).length; for (const k in dec) delete dec[k]; return n > 0; } }); // (covered: decoded again, in step, on the next draw)
   const TILE = 400;
+  // per class, its tiers: [from Rpx, which lines (named; longer than km; the rest), stroke colour, min px, max px, px per Rpx]
+  // (widening toward street zoom, so the Mekong still reads as canal country at L4/L5 under the 8% cover gate)
+  const WW = {
+    canal: [[10, "named", "rgba(44,110,168,.9)", 0.8, 5, 0.02], [60, 6, "rgba(52,120,176,.82)", 0.7, 4, 0.008], [150, 0, "rgba(70,134,188,.7)", 0.6, 2.5, 0.004]],
+    stream: [[18, "named", "rgba(60,126,182,.82)", 0.7, 3.5, 0.015], [120, 8, "rgba(72,136,190,.7)", 0.6, 2.6, 0.005], [250, 0, "rgba(90,150,198,.6)", 0.5, 1.8, 0.0025]],
+  };
+  const tierOf = (cls, n, km) => WW[cls].findIndex(([, w]) => (w === "named" ? n >= 0 : km >= w));
   let get = null, fRoutes = null;
   const tiles = (lines) => {
     const m = new Map();
@@ -107,6 +116,37 @@ export function mount(app, on) {
     return [...m.values()];
   };
   const inView = (b, v) => !(b[2] < v.x0 || b[0] > v.x1 || b[3] < v.y0 || b[1] > v.y1);
+  // The canals and streams, in the cached map with the rivers (z 50: under the roads, a canal never over a road). Each
+  // line by its class and size (WW): the named canals from the region zoom, the long ones from village zoom, the rest
+  // and the small streams only closer in; the smaller, the thinner and paler
+  // (loop 2D: the Mekong's 8 840 canals all drawn from Rpx 10 as 2.5 px lines, a blue net over Cần Thơ and Long An).
+  let RV = null, rvLoad = null;
+  const lineKm = (p) => { let d = 0; for (let i = 2; i < p.length; i += 2) d += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return d * 0.2; };
+  app.registerStaticLayer({
+    id: "sacred-waterways", z: 50, minRpx: WW.canal[0][0], snapshot: true,
+    visible: () => !!on.waterways,
+    draw(ctx, vp) {
+      const s = vp.s, Rpx = R * s, v = { x0: vp.x0, y0: vp.y0, x1: vp.x1, y1: vp.y1 };
+      if (!RV) { rvLoad ??= app.loadData("sacred_rivers").then((d) => { RV = d; app.invalidate?.(); }, () => { rvLoad = null; }); return; }
+      get ||= riverLoader({ rpx: { canal: RV.rpx.canal, stream: RV.rpx.stream }, lines: {}, parts: RV.parts },
+        (f) => app.loadData(f.replace(/\.json$/, "")).then((d) => d || Promise.reject(new Error(f))), () => app.invalidate?.());
+      const L = get(Rpx);
+      ctx.lineJoin = ctx.lineCap = "round";
+      for (const cls of ["canal", "stream"]) {
+        if (!L[cls]) continue;
+        if (!dec[cls]) {
+          const lines = L[cls].map((l) => { const p = decodePath(l, 1); return { p, b: bbox(p), n: l[0], cls, tier: tierOf(cls, l[0], lineKm(p)) }; });
+          dec[cls] = { lines, tiers: WW[cls].map((_, k) => tiles(lines.filter((l) => l.tier === k))) };
+        }
+        WW[cls].forEach(([z, , col, lo, hi, k], i) => {
+          if (Rpx < z) return;
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(lo, Math.min(hi, k * Rpx)) / s;
+          for (const T of dec[cls].tiers[i]) if (inView(T.b, v)) ctx.stroke(T.p);
+        });
+      }
+    },
+  });
   M.register({
     id: "sacred-lines", z: 45, belowLabels: true,
     active: () => false,
@@ -114,22 +154,6 @@ export function mount(app, on) {
       const s = cam.scale, Rpx = R * s, v = cam.view(), t0 = performance.now();
       let any = false;
       ctx.lineJoin = ctx.lineCap = "round";
-      if (on.waterways && Rpx >= 10) {
-        const RV = need("sacred_rivers");
-        if (RV) {
-          get ||= riverLoader({ rpx: { canal: RV.rpx.canal, stream: RV.rpx.stream }, lines: {}, parts: RV.parts },
-            (f) => app.loadData(f.replace(/\.json$/, "")).then((d) => d || Promise.reject(new Error(f))), () => app.requestDraw());
-          const L = get(Rpx);
-          for (const cls of ["canal", "stream"]) {
-            if (!L[cls]) continue;
-            if (!dec[cls]) { const lines = L[cls].map((l) => { const p = decodePath(l, 1); return { p, b: bbox(p), n: l[0], cls }; }); dec[cls] = { lines, tiles: tiles(lines) }; }
-            ctx.strokeStyle = cls === "canal" ? "rgba(52,118,172,.85)" : "rgba(70,135,190,.7)";
-            ctx.lineWidth = Math.max(1, riverWidth(cls, Rpx)) / s;
-            for (const T of dec[cls].tiles) if (inView(T.b, v)) ctx.stroke(T.p);
-            any = true;
-          }
-        }
-      }
       if (on.ferries && Rpx >= 6) {
         const list = ferries();
         if (list) {
@@ -257,9 +281,9 @@ export function mount(app, on) {
       const r = 5 * R / Rpx;
       if (on.ferries && Rpx >= 6 && ferries(false)) { const f = nearLine(ferries(false), x, y, r); if (f) return f; }
       if (on.waterways) for (const cls of ["canal", "stream"]) {
-        if (!dec[cls] || Rpx < D.sacred_rivers.rpx[cls]) continue;
-        const it = nearLine(dec[cls].lines, x, y, r);
-        if (it) return { tip: () => { const nm = it.n >= 0 ? D.sacred_rivers.names[it.n] : "", k = t(cls === "canal" ? "Canal" : "Stream"); return tipHtml(nm || k, k); } };
+        if (!dec[cls] || !RV || Rpx < WW[cls][0][0]) continue;
+        const it = nearLine(dec[cls].lines.filter((l) => Rpx >= WW[cls][l.tier][0]), x, y, r);
+        if (it) return { tip: () => { const nm = it.n >= 0 ? RV.names[it.n] : "", k = t(cls === "canal" ? "Canal" : "Stream"); return tipHtml(nm || k, k); } };
       }
       return null;
     },

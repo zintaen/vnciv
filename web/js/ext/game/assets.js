@@ -13,6 +13,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, TextureLoader } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
+import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -279,7 +280,13 @@ const WIND_V = `{ mat4 wm = modelMatrix;
 export function windPatch(s) {
   Object.assign(s.uniforms, WIND);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V);
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
+  if (s.vertexShader.includes("varying float vLeaf;")) { // a plant's limbs and trunk too fade with its leaves round the eye and on the sightline to the player
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vPlant;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPlant;").replace("if (vLeaf > 0.5) { // leaves dissolve", "if (vLeaf > 0.5 || vPlant > 0.5) { // leaves dissolve");
+  }
+  // (a leaf is what flutters, wind.y, whatever its colour: a phượng's or a sấu's winter crown is not green, and the
+  // crown fade round the camera, world/materials.js holed, missed it: the camera sat inside a beige canopy)
   // leaf cards are two-sided and carry normals out of the crown: the back face keeps the front's normal
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif");
   // impostors (KIT_IMP, tools/blender/impostor.py): the render is tint-neutral and its alpha the tint code per texel
@@ -304,7 +311,9 @@ function texOf(key) {
       const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.[lite ? "clean" : "real"]?.maxTex || 512;
       f = "tex/" + m.albedo.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0].file;
     }
-    const x = await new TextureLoader().loadAsync(url(f));
+    // the leaf atlas compressed where the transcoder may run (world/ktx2.js: tools/ktx2_twins.py, rows as the WebP's)
+    const webp = () => new TextureLoader().loadAsync(url(f));
+    const x = key === "fol" && ktxOK() ? await loadKTX2(url(f.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
     x.flipY = false; x.anisotropy = lite ? 2 : 4; // (glTF UVs; values used as they are, like the vertex colours)
     t.tex = x;
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }
@@ -379,6 +388,15 @@ export function relevel(e, phone, d) {
   }
   for (const im of e.kit) im.castShadow = !phone && lv === 0;
   e.lv = lv;
+}
+
+/** A painted kit geometry off the GPU: only its own paints (paintA / paintB). Its other attributes and index are the kit
+ *  level's, shared with every other tile drawing that model: three's dispose would delete their GL buffers under the
+ *  other tiles' vertex array objects ("no buffer is bound to enabled attribute", regress 220_country3d). */
+export function dropPainted(g) {
+  for (const k of Object.keys(g.attributes)) if (k !== "paintA" && k !== "paintB") g.deleteAttribute(k);
+  g.setIndex(null);
+  g.dispose();
 }
 
 /** The kit.json entry of a loaded asset (size, min, landmark, night…), else null. */

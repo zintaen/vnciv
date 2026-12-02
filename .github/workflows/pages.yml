@@ -3,7 +3,6 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -22,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       # the large lazy web binaries listed in data/web-assets.json, from the tiles CDN by content hash (tools/store.py);
@@ -49,7 +48,7 @@ jobs:
           for f in $(find web/js -name '*.js'); do node --input-type=module --check < "$f" || { echo "syntax error in $f"; exit 1; }; done
 
   # The site is a build (tools/build.py: esbuild bundles + minifies js/, CSS minified and inlined) checked in Chromium
-  # before the upload. Pull requests build and smoke-test too; only pushes to main upload and deploy.
+  # before the upload. Pull requests run gates.yml instead; pushes to main build, upload and deploy.
   build:
     needs: test
     runs-on: ubuntu-latest
@@ -60,7 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -79,6 +78,9 @@ jobs:
       # web/dev (developer pages) and data/lenses.json.
       - name: Build the site
         run: python3 tools/build.py dist
+      # each lazy feature's budget on the wire: gzip of the minified chunks it adds (its manifest's budget.built)
+      - name: Feature budgets on the built site
+        run: PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v
       - name: Smoke test the build in Chromium
         run: |
           uv run --no-project --with playwright==1.65.2 playwright install --with-deps chromium

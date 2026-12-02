@@ -32,7 +32,9 @@ export function createBannerFocus(app) {
     const b = m.bbox;
     const inside = (c) => c.cell != null && (m.mask.has(c.cell)
       || (b && g.cx(c.cell) >= b.x0 && g.cx(c.cell) <= b.x1 && g.cy(c.cell) >= b.y0 && g.cy(c.cell) <= b.y1));
-    saved.narrowed = saved.cities.filter((c) => c === m.city || !inside(c));
+    // The open city's banner stands for its province (unit.js: the province's name and figures, at the seat).
+    saved.narrowed = saved.cities.filter((c) => c !== m.seat && !inside(c)).concat(m.city)
+      .sort((a, b) => (b.population || 0) - (a.population || 0));
     st.cities = saved.narrowed;
     st.bannerFocus = m.city;
   }

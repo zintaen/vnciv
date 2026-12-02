@@ -38,6 +38,26 @@ export function noStacked(points, minD) {
   return out;
 }
 
+/** Bodies [x, y, r, owner, what] (discs: world/place.js bodyDiscs) of different owners reaching into each other by more
+ *  than tol: two things on one piece of ground (a car in a row of bikes, a bike in a trunk). → {n, worst} */
+export function noOverlap(discs, tol = TOL, cell = 4) {
+  const g = new Map(), worst = [], seen = new Set();
+  let n = 0;
+  discs.forEach((d, i) => { const k = `${Math.floor(d[0] / cell)},${Math.floor(d[1] / cell)}`; (g.get(k) || g.set(k, []).get(k)).push(i); });
+  discs.forEach((a, i) => {
+    const ci = Math.floor(a[0] / cell), cj = Math.floor(a[1] / cell);
+    for (let u = ci - 1; u <= ci + 1; u++) for (let v = cj - 1; v <= cj + 1; v++) for (const j of g.get(`${u},${v}`) || []) {
+      const b = discs[j];
+      if (j <= i || a[3] === b[3]) continue;
+      const depth = a[2] + b[2] - Math.hypot(a[0] - b[0], a[1] - b[1]), pair = a[3] < b[3] ? `${a[3]}|${b[3]}` : `${b[3]}|${a[3]}`;
+      if (depth <= tol || seen.has(pair)) continue;
+      seen.add(pair); n++;
+      worst.push({ what: `${a[4]}+${b[4]}`, why: "overlap", depth: +depth.toFixed(2), x: Math.round(a[0]), y: Math.round(a[1]) });
+    }
+  });
+  return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
+}
+
 const TREES = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamboo"]);
 const POSTS = new Set(["pole", "pole_tx", "lamp", "signal", "stop", "sign", "hydrant", "bin", "bench", "bollard"]);
 const WALL = new Set(["shopfront", "shrine", "kiosk"]);
@@ -45,10 +65,13 @@ const WALL = new Set(["shopfront", "shrine", "kiosk"]);
  *  sp (core/space.js createSpace) → a per-entity e for check(): its footprint radius (a trunk 0.35 m, a post 0.2 m)
  *  reaching into a carriageway or a building; a sign on a wall hangs 3 m up (no ground contact: only a free-standing one
  *  on the carriageway counts); a lamp may light a bridge (not wet). */
+/** A street tile thing's footprint radius on the ground (m): a trunk 0.35, a post 0.2, the rest 0.3; null for a thing on
+ *  a wall (it hangs above the sidewalk). */
+export const thingRadius = (shape) => (WALL.has(shape) ? null : TREES.has(shape) ? 0.35 : POSTS.has(shape) ? 0.2 : 0.3);
 export function thingProbe([shape, x, y, , nature, id], sp) {
   const e = { id: id || "prop.standin." + shape, nature, post: POSTS.has(shape), kerb: sp.clear(x, y), x, y };
   if (WALL.has(shape)) { e.road = sp.hit(x, y, 0.5) ? 0 : Math.max(0, TOL + 0.1 - e.kerb); return e; }
-  const r = TREES.has(shape) ? 0.35 : POSTS.has(shape) ? 0.2 : 0.3;
+  const r = thingRadius(shape);
   e.road = Math.max(0, r + TOL - e.kerb); // (> TOL: the footprint reaches the carriageway)
   e.house = sp.hit(x, y, r * (TREES.has(shape) ? 0.6 : 1)) ? TOL + 0.01 : 0;
   e.wet = shape !== "lamp" && sp.wet(x, y);

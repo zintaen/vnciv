@@ -63,11 +63,13 @@ export function attach(s) { const p = new Play(s); p.init(); return p; }
 
 class Play {
   constructor(s) {
-    this.s = s; this.Q = null; this.play = QS.loadPlay(globalThis.localStorage);
+    this.s = s; this.Q = null;
     this.here = { city: null, at: 0 }; this.srvEvents = null; this.localEvents = []; this.feed = null;
     this.key = null; this.seq = 0; this.total = null; this.chain = Promise.resolve(); this.syncing = false; this.retry = {};
     this.sent = new Set(Object.keys(s.save.stamps).filter((k) => k.startsWith("ps:"))); // stamps from before: not re-sent
   }
+  /** The progress (quests done, trips): the GameState itself (core/gamestate.js done, trips). */
+  get play() { return this.s.save; }
   async init() {
     const s = this.s;
     injectCss();
@@ -112,7 +114,7 @@ class Play {
     const now = Date.now();
     this.here = { city: id, at: now };
     const leg = via && this.Q?.legs.find((l) => l[0] === via);
-    if (leg) { this.play.trips.push({ at: now, mode: leg[1], to: id, state: this.Q.scenes[id]?.state }); QS.savePlay(globalThis.localStorage, this.play); }
+    if (leg) this.s.gs.dispatch({ t: "trip", mode: leg[1], to: id, state: this.Q.scenes[id]?.state ?? null }, now);
     if (this.key) this.send("arrive", id, via || "");
   }
   /** A presence room's {t: "events", list}. */
@@ -140,8 +142,7 @@ class Play {
   }
   achDone() { return new Set(QS.achievements(this.Q, this.s.save, this.play, this.s.pass).filter((a) => a.done).map((a) => a.id)); }
   complete(q) {
-    this.play.done[q.id] = Date.now();
-    QS.savePlay(globalThis.localStorage, this.play);
+    this.s.gs.dispatch({ t: "quest", id: q.id });
     this.s.toast(`🎯 ${t("Quest done: {name} (+{n})", { name: this.text(q).title, n: int(q.pts) })}`);
     this.send("quest", q.id);
   }

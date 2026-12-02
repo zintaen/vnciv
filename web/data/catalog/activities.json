@@ -2336,7 +2336,7 @@
    "participants": [
     "person.artisan",
     "person.work.lottery",
-    "person.work.xeom_queue",
+    "person.work.xeom_driver",
     "person.work.vendor_basket",
     "person.vendor"
    ],
@@ -2631,7 +2631,7 @@
   "trade": [
    "person.artisan",
    "person.work.lottery",
-   "person.work.xeom_queue",
+   "person.work.xeom_driver",
    "person.work.vendor_basket",
    "person.vendor"
   ],

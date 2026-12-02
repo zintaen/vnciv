@@ -11,6 +11,8 @@
 // app.search.addEntries(entries) when main provides it (see the stream report for the proposed hook).
 import { t, lang } from "../../i18n.js";
 import { airportName, esc, fixed, int } from "../../format.js";
+import { clipLand, strokeOnLand } from "../../render/art/water.js";
+import { indexLand, landLines, unitLand } from "./land.js";
 
 const KIND_EN = ["Commune", "Ward", "Special zone"];
 const BORDER_MIN_RPX = 12; // hex radius in css px from which borders are drawn (communes are ~2 hexes across)
@@ -78,7 +80,7 @@ function decode(d) {
 }
 
 // Ring coordinates of a commune (arcs joined in order, reversed where the ref is negative), cached.
-function rings(m, c) {
+export function rings(m, c) {
   if (c._rings) return c._rings;
   c._rings = c.r.map((ring) => {
     const out = [];
@@ -105,14 +107,16 @@ function contains(m, c, x, y) {
   return inside;
 }
 
-function strokeRings(ctx, m, c) {
-  ctx.beginPath();
+/** A commune's outline as one Path2D (world units; fill or clip with "evenodd"), cached. */
+export function communePath(m, c) {
+  if (c._path) return c._path;
+  const P = new Path2D();
   for (const p of rings(m, c)) {
-    ctx.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-    ctx.closePath();
+    P.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) P.lineTo(p[i], p[i + 1]);
+    P.closePath();
   }
-  ctx.stroke();
+  return (c._path = P);
 }
 
 // Names: biggest communes first, only where the name fits inside the commune's box, never overlapping.
@@ -168,8 +172,10 @@ function statsHtml(c) {
   return `${esc(t("Population (2025)"))}: ${c.population != null ? `<b>${esc(int(c.population))}</b> ${esc(t("people"))}` : `${esc(t("no figure"))}${why}`}<br>`
     + (c.area_km2 != null ? `${esc(t("Area"))}: ${esc(km2(c.area_km2))}<br>` : c.population != null ? "" : `${esc(t("Area"))}: ${esc(t("no figure"))}<br>`)
     + (c.density != null ? `${esc(t("Density"))}: <b>${esc(perKm2(c.density))}</b><br>` : "")
-    + `<span class="muted">${esc(t("Outline area"))}: ${esc(km2(c.a))}${reef ? ` ${esc(t("(includes reefs and lagoons, not only land)"))}` : ""}</span><br>`;
+    + `<span class="muted">${esc(t("Outline area"))}: ${esc(km2(c.a))}${reef ? ` ${esc(t("(includes reefs and lagoons, not only land)"))}` : ""}</span><br>`
+    + landLines(unitLand(LAND, c.id), esc);
 }
+let LAND = null; // communes_land.json, indexed (land use, water share): loaded with communes.json
 
 // The resolution the source cites for the unit, linked to its text on vanban.chinhphu.vn (only that host is linked).
 function resHtml(m, c) {
@@ -217,6 +223,7 @@ export function install(app) {
 
   function load() {
     if (!state.loading) {
+      app.loadData("communes_land").then((d) => { LAND = indexLand(d); }, () => {});
       state.loading = app.loadData("communes").then((d) => {
         if (d && d.communes) {
           state.model = decode(d);
@@ -257,12 +264,15 @@ export function install(app) {
       const key = fillKey(), f = FILLS[key];
       const paths = state.model._fills?.[key]; // built when the switch goes on (~0.1 s once), never inside a cache render
       if (!paths) return;
+      ctx.save();
+      clipLand(ctx, app.w); // on land only (owner, 2026-12-01)
       paths.forEach((p, k) => {
         const col = k < f.colours.length ? f.colours[k] : f.none;
         if (!col) return;
         ctx.fillStyle = col + FILL_ALPHA;
         ctx.fill(p);
       });
+      ctx.restore();
       state.msDensity = performance.now() - t0;
     },
     hit: hitCommune, tooltip, click,
@@ -275,6 +285,8 @@ export function install(app) {
     draw(ctx, vp, w, o) {
       const t0 = performance.now();
       const m = state.model;
+      ctx.save();
+      clipLand(ctx, w); // on land only (owner, 2026-12-01)
       ctx.beginPath();
       for (const a of m.arcs) {
         if (a.x1 < vp.x0 || a.x0 > vp.x1 || a.y1 < vp.y0 || a.y0 > vp.y1) continue;
@@ -293,6 +305,7 @@ export function install(app) {
       ctx.lineWidth = px;
       ctx.stroke();
       ctx.setLineDash([]);
+      ctx.restore();
       state.ms = performance.now() - t0;
     },
     hit: hitCommune, tooltip, click,
@@ -315,12 +328,14 @@ export function install(app) {
     draw(ctx, cam) {
       if (!state.sel || !state.model) return;
       ctx.lineJoin = "round";
-      ctx.strokeStyle = "#fff8e6";
-      ctx.lineWidth = 5 / cam.scale;
-      strokeRings(ctx, state.model, state.sel);
-      ctx.strokeStyle = STYLE.sel;
-      ctx.lineWidth = 2.5 / cam.scale;
-      strokeRings(ctx, state.model, state.sel);
+      strokeOnLand(ctx, app.w, communePath(state.model, state.sel), (P, k) => { // on its land only (owner, 2026-12-01)
+        ctx.strokeStyle = "#fff8e6";
+        ctx.lineWidth = (k * 5) / cam.scale;
+        ctx.stroke(P);
+        ctx.strokeStyle = STYLE.sel;
+        ctx.lineWidth = (k * 2.5) / cam.scale;
+        ctx.stroke(P);
+      });
     },
   });
   // Esc (app.ui.esc, one layer per press): the commune card, then the selected commune's outline
@@ -538,5 +553,6 @@ export function install(app) {
     document.getElementById("search-input")?.addEventListener("focus", load, { once: true });
   }
 
-  app.communes = { state, load, pick: pickCommune }; // (pick: ext/timeseek's former names)
+  // (pick: ext/timeseek's former names; at, card: the City View's commune click; land: communes_land.json indexed)
+  app.communes = { state, load, pick: pickCommune, at: hitCommune, card: showCard, get land() { return LAND; } };
 }

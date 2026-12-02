@@ -3,20 +3,23 @@
 //   * Clicking a city on the map opens it directly; the quick city panel (search, reports, state lists) gets an
 //     "Open City View" button. Esc or the ✕ leaves it and flies back to the camera from before.
 //   * URL: #city=<id>&view=city round-trips (the "view" hash key); Back leaves the view.
-//   * Map: the footprint (the city's whole former province) is outlined in its province colour with a glow, the rest
-//     is dimmed; each hex shows estimated residents and its main land use; its resource sites are labelled; its
-//     real districts (districts.json) stand on nearby hexes at schematic positions.
+//   * Map (owner, 2026-12-01: real units, one boundary system, land only): the city's 2025 province is outlined on
+//     the very outline a click on the province shows (admin_geo.json), cut to the land, the rest dimmed; its
+//     communes and wards (communes.json) are drawn inside, each with a badge at its pole of inaccessibility
+//     (population 2025, main land use: communes_land.json); a click on one opens its card (ext/communes). Its
+//     resource sites are labelled; its real districts (districts.json) stand on nearby communes at schematic places.
 //   * Screen: a right-hand dock (a bottom sheet on phones), see screen.js.
 //   * Banners: zoomed in, the banners that show their yield row also carry the city-type badge (districts.json),
 //     handed to render/banners.js as app.state.cityBadges; districts.json loads the first time the map is zoomed in
 //     that far (or a City View opens).
-import { buildModel, placeDistricts } from "./model.js";
+import { attachUnits, buildModel, placeDistricts } from "./model.js";
+import { indexLand } from "../communes/land.js";
+import { seatOf, unitCitizens, unitCity, unitDistricts } from "./unit.js";
 import { badgeOf } from "./districts.js";
 import { createMapLayer } from "./mapLayer.js";
 import { createBannerFocus } from "./bannerFocus.js";
-import { render, goToSection } from "./screen.js";
+import { render, goToSection, updateUnitNote } from "./screen.js";
 import { icon } from "../../ui/icon.js";
-import { fullName } from "../../ui/infoPanel.js";
 import { esc } from "../../format.js";
 import { t } from "../../i18n.js";
 
@@ -55,13 +58,12 @@ export async function install(app) {
     const panel = app.panels.element;
     const head = panel?.querySelector(".cp-head");
     if (!head || head.querySelector(".cv-open")) return;
-    app.lensValues?.("density"); // the City View's residents per hex: fetch the lens's values before it opens
     const b = document.createElement("button");
     b.type = "button";
     b.className = "cv-open";
     b.dataset.opens = "cityview";
     b.innerHTML = `<span class="cv-open-ic" aria-hidden="true">${icon("layers", "▦", { size: 15 })}</span><span>${t("Open City View")}</span><span class="cv-open-go" aria-hidden="true">›</span>`;
-    b.title = t("Open {name} in the City View: its former province on the map, citizens, districts, economy, workforce, resources and peers", { name: city.name });
+    b.title = t("Open {name} in the City View: its province's communes and wards on the map, citizens, districts, economy, workforce, resources and peers", { name: city.name });
     b.onclick = () => openCityView(city);
     head.appendChild(b);
   }
@@ -92,6 +94,10 @@ export async function install(app) {
     else app.setMode(MODE, { id: city.id });
   }
 
+  // ext/communes' decoded communes.json (that extension installs after this one: a #view=city link waits for it).
+  let unitList = null;
+  const communes = (n = 0) => app.communes?.load() ?? (n < 100 ? new Promise((r) => setTimeout(r, 100)).then(() => communes(n + 1)) : null);
+
   // --- showing a city -------------------------------------------------------------------------------------------
   function dockWidth() {
     const w = innerWidth;
@@ -103,16 +109,17 @@ export async function install(app) {
     const same = cv.city === city && cv.dock && !cv.dock.hidden;
     cv.city = city;
     const m = buildModel(app, city);
-    // Opened before the density lens's values arrived (a #view=city link): fill the hexes' residents when they land.
-    // ponytail: the dock's "together about N people" line stays out until the next show(); re-render it if that matters.
-    if (!app.lensById?.get("density")?.values) app.lensValues?.("density").then((v) => {
-      if (!v || cv.model !== m) return;
-      const fresh = buildModel(app, city);
-      m.tiles.forEach((t, k) => { t.residents = fresh.tiles[k]?.residents ?? null; });
-      m.residentsSum = fresh.residentsSum;
+    // The communes and wards with their figures (lazy files): attached when both are in, then drawn and listed.
+    Promise.all([communes(), app.loadData("communes_land")]).then(([cm, land]) => {
+      if (!cm || cv.model !== m) return;
+      attachUnits(app, m, cm, indexLand(land));
+      updateLegend(m);
+      updateUnitNote(cv.dock, m);
       app.requestDraw();
-    });
-    m.cityList = app.data.cities;
+    }, (err) => console.warn("cityView: communes failed to load", err));
+    // Ranks, meters and peers among the 34 provinces (unit.js), each as the record its City View shows.
+    unitList ??= (app.data.states || []).map((_, i) => seatOf(app, i)).map((c, i) => (c ? unitCity(app, c, i) : null)).filter(Boolean);
+    m.cityList = unitList;
     m.landColor = layer.landColor;
     cv.model = m;
     layer.set(m); // a new model restarts the border animation
@@ -142,7 +149,9 @@ export async function install(app) {
         onSite: (s) => flyToSite(s),
         onSiteHover: (s) => layer.focus(s ? s.item.cell ?? -1 : cv.pinned),
         loadCounties: () => app.loadCounties(),
-        loadData: (name) => app.loadData(name),
+        // the per-city files, with the province's entry added up over its former provinces (unit.js)
+        loadData: (name) => app.loadData(name).then((d) => (name === "citizens" ? unitCitizens(d, m.city, app.data.cities)
+          : name === "districts" ? unitDistricts(d, m.city) : d)),
         onDistricts: (list) => {
           if (cv.model !== m) return;
           placeDistricts(m, list);
@@ -156,10 +165,8 @@ export async function install(app) {
       cv.section = null;
     }
 
-    cv.highlight = {
-      cells: new Set(m.footprint),
+    cv.highlight = { // the sites' rings (the province's outline and dimming are the map layer's)
       resources: new Set(m.sites.map((s) => s.index)),
-      dimOthers: true,
       color: `rgb(${m.stateRGB.map((v) => v | 0).join(",")})`,
     };
     app.setHighlight(cv.highlight);
@@ -223,14 +230,14 @@ export async function install(app) {
       document.body.appendChild(cv.legend);
     }
     const col = `rgb(${m.stateRGB.map((v) => v | 0).join(",")})`;
-    const n = m.footprint.length;
-    cv.legend.setAttribute("aria-label", t("{name} (former province) on the map", { name: m.city.name }));
+    const n = m.units.length;
+    cv.legend.setAttribute("aria-label", t("{name} (2025 province) on the map", { name: m.unit.name }));
     cv.legend.innerHTML = `
-      <div class="cv-ml-t"><i class="cv-ml-sw" style="--sc:${col}"></i><b title="${esc(fullName(m.city))}">${esc(m.city.name)}</b><span class="cv-ml-k">· ${n === 1 ? t("1 hex") : t("{n} hexes", { n })}</span><button type="button" class="cv-ml-i" aria-controls="cv-ml-body" title="${t("Map key")}">i</button></div>
+      <div class="cv-ml-t"><i class="cv-ml-sw" style="--sc:${col}"></i><b title="${esc(m.unit.name)}">${esc(m.unit.name)}</b><span class="cv-ml-k">· ${n ? t("{n} communes and wards", { n }) : t("Loading communes…")}</span><button type="button" class="cv-ml-i" aria-controls="cv-ml-body" title="${t("Map key")}">i</button></div>
       <div class="cv-ml-sch">${icon("layers", "▦", { size: 11 })}${t("District positions are schematic")}</div>
       <div class="cv-ml-body" id="cv-ml-body">
-        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("pop", "👥", { size: 11 })}≈</span>${t("residents per hex")} <small>(${t("WorldPop density × {a} km²", { a: Math.round(m.hexArea) })})</small></div>
-        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("l-developed", "▦", { size: 11 })}%</span>${t("main land use")} <small>(ESA WorldCover)</small></div>
+        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("pop", "👥", { size: 11 })}</span>${t("population 2025 of each commune or ward")} <small>(${t("official merger map; ≈ WorldPop estimate where it gives none")})</small></div>
+        <div class="cv-ml-r"><span class="cv-ml-pill">${icon("l-developed", "▦", { size: 11 })}%</span>${t("main land use")} <small>(${t("ESA WorldCover 2021, by area overlap")})</small></div>
         <div class="cv-ml-r"><span class="cv-ml-hex" aria-hidden="true"></span>${t("districts: what it stands out for")} <small>(${t("NSO, mapped sites")})</small></div>
         <p class="cv-ml-n">${t("The districts are real (a figure per resident well above Vietnam's, or a mapped site), but their positions are schematic: they are not where it happens.")}</p>
       </div>`;
@@ -406,7 +413,7 @@ export async function install(app) {
       return true;
     }
     const m = cv.model;
-    if (e.resource && m && e.resource.cbsa === m.city.id) {
+    if (e.resource && m && (m.city.members || [m.city.id]).includes(e.resource.cbsa)) {
       const s = m.sites.find((x) => x.item === e.resource);
       if (s) {
         cv.pinned = s.item.cell ?? -1;
@@ -418,12 +425,29 @@ export async function install(app) {
       }
       return true;
     }
-    if (m && m.mask.has(e.cell)) return true;
+    if (m && m.mask.has(e.cell)) {
+      // A commune or ward inside the province: its card (figures, land use, its outline on the map).
+      const [x, y] = app.cam.toWorld(e.x, e.y);
+      const c = m.units.length ? app.communes?.at(x, y) : null;
+      if (c && c.p === m.unit.abbr) app.communes.card(c);
+      return true;
+    }
     // Outside the footprint: the click only closes the City View (the camera stays where the user is looking).
     cv.restoreCam = false;
     app.setMode(null);
     return true;
   });
+
+  // The commune or ward under the pointer is lit (mouse and pen; a tap opens its card, see "mapclick").
+  const mapEl = document.getElementById("map");
+  mapEl?.addEventListener("pointermove", (e) => {
+    const m = cv.model;
+    if (app.mode !== MODE || !m?.units.length || e.pointerType === "touch") return;
+    const [x, y] = app.cam.toWorld(e.clientX, e.clientY);
+    const c = app.communes?.at(x, y);
+    layer.hover(c && c.p === m.unit.abbr ? c : null);
+  });
+  mapEl?.addEventListener("pointerleave", () => layer.hover(null));
 
   // URL: #city=<id>&view=city
   app.hash.register("view", {
@@ -479,5 +503,5 @@ export async function install(app) {
   if (app.data.districts) setBadges(app.data.districts);
   else wantBadges(app.w.grid.R * app.cam.scale);
 
-  app.cityView = { open: openCityView, close: () => leave(true), get city() { return cv.city; }, get model() { return cv.model; } };
+  app.cityView = { open: openCityView, close: () => leave(true), get city() { return cv.city; }, get model() { return cv.model; }, layer };
 }

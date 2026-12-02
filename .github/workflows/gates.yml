@@ -1,0 +1,287 @@
+name: Gates
+
+# The landing gates (docs/agents/COMMON.md "Landing on main") on every pull request to main, as parallel jobs. Branch
+# protection requires the single job "gates" at the end, which fails unless every gate passed: shards can be added or
+# moved without touching the repository settings. A PR lands by auto-merge once "gates" is green and the branch is up
+# to date with main. Deploy stays in pages.yml (push to main).
+# Data: the large web binaries (tools/store.py pull --web). The browser jobs read the tile archives through the test
+# server, which relays them from the tiles CDN when web/dev/ has no copy; the jobs that read the archive files
+# themselves (unit/node tests with data, validate_world) and main's tree in the memory job fetch them (pull --dev,
+# ~700 MB, hash-checked, cached by their hashes). Nothing reads data/raw or data/interim: the tests that need them
+# skip. No secrets are used.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gates-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PW: playwright==1.65.2
+
+jobs:
+  unit:
+    name: unit tests (clean, no data) + JS syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - name: Unit tests (data checks that need data/raw or web/dev skip)
+        run: uv run python -m unittest discover -s tests
+      - name: JS syntax (every file is an ES module)
+        run: |
+          for f in $(find web/js -name '*.js'); do node --input-type=module --check < "$f" || { echo "syntax error in $f"; exit 1; }; done
+      - name: Tree scan (no symlink committed)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch -q --no-tags origin "$BASE" "$HEAD"
+          for c in $(git rev-list "$BASE..$HEAD"); do git ls-tree -r "$c" | grep '^120000' && exit 1; done; true
+
+  i18n:
+    name: i18n + generated files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: i18n, untranslated 0
+        run: python3 tools/i18n/gen.py
+      - name: i18n checks
+        run: |
+          node tools/i18n/check_dups.mjs
+          node tools/check_format.mjs vi
+          node tools/check_format.mjs en
+      - name: Generated files match their sources
+        run: uv run python tools/regen.py --check
+
+  build:
+    name: build + smoke + payload
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - name: Pack the data, build the site
+        run: |
+          python3 -c "from pipeline.build.pack import pack, pack_world; pack(); pack_world()"
+          python3 tools/build.py dist
+      - name: Feature budgets on the built site (when the test exists)
+        run: if [ -f tests/test_payload_built.py ]; then PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v; fi
+      - name: Smoke test the build in Chromium
+        run: |
+          sh tools/ci_browser.sh
+          uv run --no-project --with $PW python tools/smoke_built.py dist
+
+  data:
+    name: unit + node tests with web/dev data
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - run: python3 tools/store.py pull --dev
+      - name: Unit tests with the archives (validate_world has its own job)
+        run: SKIP_VALIDATE_WORLD=1 uv run --group h3 python -m unittest discover -s tests
+      - name: Every node test (*.test.mjs)
+        run: |
+          python3 -c "from pipeline.build.pack import ensure; ensure()"
+          for f in $(find web/js tests tools -name '*.test.mjs' | sort); do node "$f" > /dev/null || { echo "::error::$f failed"; exit 1; }; done
+
+  validate-world:
+    name: validate_world (full)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: python3 tools/store.py pull --web
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - run: python3 tools/store.py pull --dev
+      - run: python3 -m unittest -v tests.test_validate_world
+
+  regress:
+    name: regress ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), round robin over
+        # the shards (REGRESS_SHARD): ~47 min of checks on these runners, ~6 min a shard. A failed check runs once more
+        # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
+        # the regress-flakes-* artifact) for the loops to harden; one listed in
+        # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
+        shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: python3 tools/store.py pull --web
+      - run: sh tools/ci_browser.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22 # the cloud-save check runs the Worker locally (worker/local.mjs: node:sqlite)
+      # no web/dev archives here: the test server relays the tile archives from the tiles CDN (pipeline/__main__.py)
+      - name: Regress (the memory checks run in the memory job)
+        env:
+          REGRESS_SHARD: ${{ matrix.shard }}
+          REGRESS_NO_CMD: "1"
+          REGRESS_RETRY: "1"
+          REGRESS_FLAKES: regress-flakes.json
+        run: uv run --with $PW python tools/regress.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: regress-flakes-${{ strategy.job-index }}
+          path: regress-flakes.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  memory:
+    name: memory ${{ matrix.tree }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55  # (3 journeys of the direct entry: ~8 min each on a runner)
+    strategy:
+      fail-fast: false
+      matrix:
+        # head's perf_heap.py on head's web/ and on main's web/, each on its own runner (both on one runner at once timed
+        # out a ride); the regress memory checks (one per path) split by index. memory-compare gates on the pair. Each
+        # figure is the median of 3 journeys: one journey's churn (c) spread 167-220 MB on one tree (GC timing), over the ratchet's 10 %.
+        tree: [head, main]
+        shard: ["0/2", "1/2"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.tree == 'main'
+        with:
+          persist-credentials: false
+          ref: main
+          path: .main
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: The tree to measure
+        id: t
+        run: echo "dir=$([ '${{ matrix.tree }}' = main ] && echo .main || echo .)" >> "$GITHUB_OUTPUT"
+      - name: Web binaries, packed data
+        working-directory: ${{ steps.t.outputs.dir }}
+        run: |
+          python3 tools/store.py pull --web
+          python3 -c "from pipeline.build.pack import ensure; ensure()"
+      # (main's pipeline serve may not relay the archives from the CDN yet: its tree gets local copies)
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - name: Tile archives
+        env:
+          DIR: ${{ steps.t.outputs.dir }}
+        run: |
+          python3 tools/store.py pull --dev
+          if [ "$DIR" != . ]; then
+            mkdir -p "$DIR/web/dev" && cp -al web/dev/h3 web/dev/game web/dev/country web/dev/streets "$DIR/web/dev/"
+            python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import store; store.dev_pull(Path('$DIR').resolve())"
+          fi
+      - run: sh tools/ci_browser.sh
+      - name: perf_heap (head's script) on ${{ matrix.tree }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          TREE: ${{ matrix.tree }}
+          DIR: ${{ steps.t.outputs.dir }}
+        run: uv run --no-project --with $PW python tools/ci_memory.py measure . "$DIR" "$TREE-${SHARD%/*}.json" --runs 3 --shard "$SHARD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memory-${{ matrix.tree }}-${{ strategy.job-index }}
+          path: ${{ matrix.tree }}-*.json
+          retention-days: 7
+
+  memory-compare:
+    name: memory (head vs main)
+    needs: memory
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: memory-*
+          merge-multiple: true
+          path: mem
+      - run: python3 tools/ci_memory.py compare mem/*.json
+
+  gates:
+    name: gates
+    if: always()
+    needs: [unit, i18n, build, data, validate-world, regress, memory, memory-compare]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every gate passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do [ "$r" = success ] || exit 1; done

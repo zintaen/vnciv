@@ -18,6 +18,12 @@ sha256, bytes, name). The site keeps its paths: `pull --web` puts each file in p
     uv run python tools/store.py web-verify            # every CDN copy answers with the manifest's hash
     uv run python tools/store.py pull --web            # fetch missing or changed ones (a match is left alone)
 
+The tile archives the site reads from web/dev/ on localhost (h3, game scenes, country, streets; the regress suite, the
+memory gate and validate_world read them) are named in web/data/h3.json and web/data/game/*.json (file, url, dev_url,
+sha256). `pull --dev` downloads the ones missing or changed from the tiles CDN, verified by hash (~700 MB); `dev-key`
+prints one hash of their sha256s (CI's cache key).
+    uv run python tools/store.py pull --dev
+
 Bucket layout: objects/<sha[:2]>/<sha> (".pK" suffixes when split into 256 MiB parts, wrangler's limit is 300 MiB),
 index.json ({sha: [bytes, stored bytes, encoding, parts]} plus the list of snapshots), snapshots/<UTC time>.json
 (the manifest at each push: the vintages gc chooses from). Identical files are stored once; renames cost nothing.
@@ -471,7 +477,7 @@ def web_scan(root: Path = ROOT, files=None) -> dict:
     man = {}
     for rel in sorted(files):
         p = root / rel
-        if web_kind(rel) and p.is_file() and not p.is_symlink() and p.stat().st_size >= WEB_MIN:
+        if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old):  # (a listed file stays listed under WEB_MIN: the limit is when a file must leave git)
             sha = sha256_file(p)
             man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
     for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back)
@@ -547,6 +553,49 @@ def web_pull(root: Path = ROOT, get=fetch) -> int:
     return n
 
 
+def dev_archives(root: Path = ROOT) -> list[dict]:
+    """Every {file, url, dev_url, sha256, bytes} the site's tile manifests name (h3.json, game/*.json), by dev_url."""
+    out = {}
+
+    def walk(o):
+        if isinstance(o, dict):
+            if {"url", "dev_url", "sha256"} <= o.keys():
+                out[o["dev_url"]] = o
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for p in [root / "web/data/h3.json", *sorted((root / "web/data/game").glob("*.json"))]:
+        if p.exists():
+            walk(json.loads(p.read_text()))
+    return [out[k] for k in sorted(out)]
+
+
+def dev_pull(root: Path = ROOT) -> int:
+    """Put every tile archive at web/<dev_url> from the CDN (streamed, hash-checked); a matching file is left alone."""
+    n = 0
+    for a in dev_archives(root):
+        p = root / "web" / a["dev_url"]
+        if p.is_file() and p.stat().st_size == a.get("bytes", p.stat().st_size) and sha256_file(p) == a["sha256"]:
+            continue
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp, h = p.with_suffix(".part"), hashlib.sha256()
+        req = urllib.request.Request(a["url"], headers={"User-Agent": "vnciv-store"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+            while chunk := r.read(1 << 20):
+                h.update(chunk)
+                f.write(chunk)
+        if h.hexdigest() != a["sha256"]:
+            tmp.unlink()
+            sys.exit(f"pull --dev: {a['url']} does not match its sha256 in the manifest")
+        tmp.replace(p)
+        n += 1
+        print(f"pull --dev: {a['dev_url']} ({p.stat().st_size >> 20} MB)", flush=True)
+    print(f"pull --dev: {n} fetched, {len(dev_archives(root)) - n} already in place")
+    return n
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         sys.exit(__doc__)
@@ -569,6 +618,10 @@ def main(argv):
         sys.exit(1 if bad else 0)
     elif cmd == "pull" and "--web" in args:
         web_pull()
+    elif cmd == "pull" and "--dev" in args:
+        dev_pull()
+    elif cmd == "dev-key":
+        print(hashlib.sha256(" ".join(a["sha256"] for a in dev_archives()).encode()).hexdigest()[:16])
     elif cmd == "pull":
         dest = None
         if "--to" in args:

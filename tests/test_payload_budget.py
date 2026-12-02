@@ -63,7 +63,7 @@ LAZY_FILE = 450  # 405: any other game file: streamed after the first frame, on 
 #   or culture pack, a coarser level, a character, the face tier)
 LAZY_FILE_X = {k: v for b in BUDGET.values() for k, v in b.get("assets", {}).items()}  # documented exceptions (manifests)
 STEADY_MODELS, STEADY_LEVELS, PEOPLE = GAME["steady_models"], GAME["steady_levels"], GAME["people"]  # (ext/game/manifest.json)
-TOTAL = 29000  # 26,195 (2026-11-30, present: -683 kB of history data: timeline.json 347 → indicators.json 31, forest_loss 131, storm_tracks 101, history 58, borders_history 26, merger 2, living_built; was 30,000 at 26,878); 25,818 (divassets: +2.3 MB of lazy kit packs and their LOD levels for the varied map and role-play life,
+TOTAL = 32000  # 30,841 (2026-12-01, KTX2 on: +2.3 MB of KTX2 twins of the ground arrays, leaf and landmark atlases, each fetched in place of its WebP, never both); 26,195 (2026-11-30, present: -683 kB of history data: timeline.json 347 → indicators.json 31, forest_loss 131, storm_tracks 101, history 58, borders_history 26, merger 2, living_built; was 30,000 at 26,878); 25,818 (divassets: +2.3 MB of lazy kit packs and their LOD levels for the varied map and role-play life,
 #   the old sticker sheets -1.9 MB; owner 2026-11-30: totals may rise, per-user loading stays lazy). Was 22,500 (20,723): every data file and game file a curious visitor could pull (lens/*.json included). Raised
 #   from 7,000 (11,089 by then, over it): the count now takes every game file, not only the top-level packs (the LOD
 #   levels 5.2 MB, the people 2.3 MB, sounds 1.0 MB, textures and their KTX2 twins, the Basis transcoder) and the content
@@ -197,10 +197,8 @@ class PayloadBudget(unittest.TestCase):
     def test_startup_extensions(self):
         self.assertLess(payload().startup_ext, STARTUP_EXT)
 
-    def test_features(self):
-        for name, v in payload().features.items():
-            with self.subTest(feature=name):
-                self.assertLess(v, FEATURE.get(name, FEATURE_DEFAULT), f"ext/{name} lazy payload over budget")
+    # (a feature's lazy payload is budgeted on the wire, the minified build: tests/test_payload_built.py, "built" in its
+    # manifest; the source measure below stays printed, and the role-play's first entry still adds it up)
 
     def test_lazy_chunks(self):
         for c, v in payload().chunks.items():

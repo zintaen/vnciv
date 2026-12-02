@@ -8,7 +8,7 @@ one JS assertion; any page error or console error/warning also fails it.
 
 If nothing answers at REGRESS_BASE, the suite serves web/ itself on a free local port. Needs Playwright's Chromium
 (`uv run --with playwright playwright install chromium` once). Takes a few minutes; exits 1 if any check fails.
-Not run in CI (CI has no browser).
+CI runs it in shards by checks file (.github/workflows/gates.yml).
 
 The checks live in tools/regress/checks/<NNN>_<feature>.py, one file per feature, each a CHECKS list (run in file-name
 order); the helpers they share (READY, CLOCK, idle(), overlaps(), sweep(), …) are in tools/regress/common.py. A new
@@ -35,17 +35,34 @@ from pathlib import Path
 from regress.common import BASE, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB  # noqa: F401
 
 CHECKS_DIR = Path(__file__).resolve().parent / "checks"
+KNOWN = Path(__file__).resolve().parent / "known_failures.txt"
+
+
+def known_failures(path=KNOWN):
+    """{check name: cause} from known_failures.txt ("<exact check name> | <cause>" per line, # comments)."""
+    out = {}
+    for line in (path.read_text().splitlines() if path.exists() else []):
+        if line.strip() and not line.startswith("#"):
+            name, _, cause = line.partition(" | ")
+            out[name.strip()] = cause.strip()
+    return out
 
 
 def checks(folder=CHECKS_DIR):
-    """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file)."""
-    out = []
+    """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
+    REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
+    that are their own script (the memory gate, which CI runs on its own against main), except those marked ci=True; REGRESS_SHARD=i/n keeps every
+    n-th check from the i-th (round robin: the slow files spread over the shards)."""
+    out, only = [], [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
     for f in sorted(folder.glob("*.py")):
+        if only and not f.name.startswith(tuple(only)):
+            continue
         spec = importlib.util.spec_from_file_location(f"regress.checks.{f.stem}", f)
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
-        out += m.CHECKS
-    return out
+        out += [c for c in m.CHECKS if not (c.get("cmd") and os.environ.get("REGRESS_NO_CMD") and not c.get("ci"))]
+    i, n = map(int, os.environ.get("REGRESS_SHARD", "0/1").split("/"))
+    return out[i::n]
 
 
 def serve_if_needed():
@@ -64,6 +81,12 @@ def serve_if_needed():
 class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 256  # the default 5 resets connections when the page asks for its ~100 modules at once
     daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # a page that navigates away mid-response closes its socket: a BrokenPipeError per aborted file, printed as a
+        # traceback in the log (seen in CI's shards), not a failure of anything
+        if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+            super().handle_error(request, client_address)
 
 
 class SlowHandler(http.server.SimpleHTTPRequestHandler):
@@ -190,6 +213,11 @@ def run(browser, c):
         ctx.close()
 
 
+def verdict(names, fails, known):
+    """(failures that fail the run, listed known failures, listed checks that passed here) for the checks run."""
+    return [f for f in fails if f not in known], [f for f in fails if f in known], sorted(set(known) & set(names) - set(fails))
+
+
 def run_cmd(c):
     """A check that is its own script (cmd: [path, args…], run with BASE first): fails on a non-zero exit, with its last line."""
     import subprocess
@@ -204,22 +232,57 @@ def main():
     serve_if_needed()
     sel = [a.lower() for a in sys.argv[1:]]
     todo = [c for c in checks() if not sel or any(s in c["name"].lower() for s in sel)]
-    fails = []
+    fails, flaky = [], []
     t0 = time.time()
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        for c in todo:
+        # REGRESS_SW_GL=1: software GL (SwiftShader, as tools/perf_heap.py) on a machine with a GPU, to see whether a
+        # failure is the GPU's. (Forced on CI's runners it made every shard 3x slower: they keep Chromium's default.)
+        sw = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if os.environ.get("REGRESS_SW_GL") else []
+        browser = p.chromium.launch(args=sw)
+
+        def one(c):
             t = time.time()
             try:
                 err = run_cmd(c) if c.get("cmd") else run(browser, c)
             except Exception as e:  # a timeout or a selector that no longer exists
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
-            if err:
-                fails.append(c["name"])
-            print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""))
+            print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""), flush=True)
+            return err
+        first = {}  # every first-try failure: name → its error (the values the expect logged)
+        for c in todo:
+            if err := one(c):
+                fails.append(c)
+                first[c["name"]] = err
+        if fails and os.environ.get("REGRESS_RETRY"):  # CI: a failed check runs once more; it fails the run only if it
+            print("\nretrying the failed checks once")  # fails twice (passing then: FLAKY, reported, not blocking)
+            flaky = [c["name"] for c in fails if not one(c)]
+            fails = [c for c in fails if c["name"] not in flaky]
+        if os.environ.get("REGRESS_FLAKES"):  # the flake report (CI's artifact): which checks to harden, with values
+            Path(os.environ["REGRESS_FLAKES"]).write_text(json.dumps(
+                [{"name": n, "error": e, "passed_on_retry": n in flaky} for n, e in first.items()], ensure_ascii=False, indent=1))
         browser.close()
-    print(f"\n{len(todo) - len(fails)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else ""))
+    fails = [c["name"] for c in fails]
+    # runner-environment failures (known_failures.txt: each passes on main locally, its cause written next to it): they
+    # run and are reported, but fail no gate; the fix takes the line off (a listed check that passes is printed as such)
+    known = known_failures()
+    fails, excused, stale = verdict({c["name"] for c in todo}, fails, known)
+    print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else "")
+          + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else "")
+          + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")
+          + (f"; PASSING but listed as known failures (take them off once fixed): {', '.join(stale)}" if stale else ""))
+    print(f"known_failures.txt lists {len(known)} checks; {len(excused)} of them failed here")
+    for x in excused:  # (an annotation on the run's page; it does not fail the job)
+        if known[x].startswith("REAL BUG") and os.environ.get("GITHUB_ACTIONS"):
+            print(f"::error title=REAL BUG, non-blocking by owner exception::{x}: {known[x]}")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(f"### Regress {os.environ.get('REGRESS_SHARD', '')}: {len(todo) - len(fails) - len(excused)}/{len(todo)} passed\n\n"
+                    + "".join(f"- FAIL {x}\n" for x in fails)
+                    + "".join(f"- FLAKY (failed, then passed on retry; harden it) {x}: `{first[x][:300]}`\n" for x in flaky)
+                    + "".join(f"- {'RED, REAL BUG' if known[x].startswith('REAL BUG') else 'KNOWN'} (non-blocking) {x}: {known[x]}\n" for x in excused)
+                    + "".join(f"- PASSING but listed as known {x}\n" for x in stale)
+                    + f"\nknown_failures.txt lists {len(known)} checks\n")
     sys.exit(1 if fails or not todo else 0)
 
 

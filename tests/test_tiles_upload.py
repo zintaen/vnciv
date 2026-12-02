@@ -18,7 +18,7 @@ MAN = ROOT / "web" / "data" / "game" / "streets.json"
 class Promote(unittest.TestCase):
     def test_promote_leaves_the_licence_catalog_current(self):
         man = json.loads(MAN.read_text())
-        pend = man.get("pending") or {**man, "sources": man["sources"] + ["game_google_buildings"]}
+        pend = man.get("pending") or {**man, "sources": [s for s in man["sources"] if s != "game_google_buildings"] + ["game_google_buildings"]}  # (once promoted, no pending: a pretend one, the Google source last and once)
         with tempfile.TemporaryDirectory() as d:
             web = Path(d) / "data"
             (web / "game").mkdir(parents=True)

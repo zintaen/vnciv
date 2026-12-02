@@ -186,6 +186,30 @@ const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.
  * drawn), space (core/space over everything the tile knows: the checks), furniture {trees, poles, lamps}, trees
  * [[x, y, kind 0 broadleaf | 1 tall | 2 round]], look (the tile's look rows), core (its road graph doc), stats}.
  */
+/** A tile's water or land rings (flat [x, y, …]) cut to its own square [-H, H]² (Sutherland-Hodgman). The archive keeps
+ *  each tile's rings to its 40 m pad, and a coastal tile's sea there can fall on its neighbour's land (the side of a coast
+ *  that leaves the pad box): each tile answers for its own square only, so two tiles never disagree on a shore (trees
+ *  planted in a neighbour's water, the validator's street blocks). */
+export function ownRings(rings, H) {
+  const out = [];
+  for (const r of rings || []) {
+    let P = [];
+    for (let i = 0; i + 1 < r.length; i += 2) P.push([r[i], r[i + 1]]);
+    for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {
+      const inn = (p) => sg * p[ax] <= H, Q = [];
+      for (let i = 0; i < P.length; i++) {
+        const c = P[i], p = P[(i + P.length - 1) % P.length];
+        if (inn(c) !== inn(p)) { const t = (sg * H - p[ax]) / (c[ax] - p[ax]); Q.push([p[0] + t * (c[0] - p[0]), p[1] + t * (c[1] - p[1])]); }
+        if (inn(c)) Q.push(c);
+      }
+      P = Q;
+      if (P.length < 3) break;
+    }
+    if (P.length >= 3) out.push(P.flat());
+  }
+  return out;
+}
+
 export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules = null } = {}) {
   const hole = holeOf(hole0), inBox = (_, x, y) => !!hole && hole.inside(x, y), stitch = { n: 0, max: 0 };
   const H = T.half_m, ms0 = T.buildings_ms || [], [nb, nm] = T.ctx || [(T.buildings || []).length, ms0.length];
@@ -194,6 +218,9 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
   const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [] };
   const fit = fitScene(C);
+  // (the fit keeps the pad's water: a footprint across the tile's edge into a neighbour's lake; what the tile plants and
+  // draws is its own square's: ownRings)
+  C.water = ownRings(C.water, H); C.land = ownRings(C.land, H);
   const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: fit.buildings_ms }, { roads: fit.roads });
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
@@ -264,13 +291,13 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
     const n = Math.floor(d) + (h01(T.x * 8 + i, T.y * 8 + j, 1) < d % 1 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const x = x0 + h01(i, j, k * 2 + seed) * 100, y = y0 + h01(j, i, k * 2 + 1 + seed) * 100;
-      if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => space.wet(x + a, y + b))) continue; // (2 m off the water: a shore one tile clips a little differently from the next)
+      if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || !space.dry(x, y, 2.5)) continue; // (off the water all round: a shore one tile clips a little differently from the next)
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
     const L = LIFE[c];
     if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.25 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
       const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
-      if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || [[0, 0], [r + 2, 0], [-r - 2, 0], [0, r + 2], [0, -r - 2]].some(([a, b]) => space.wet(x + a, y + b))) continue;
+      if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || !space.dry(x, y, r + 2)) continue;
       life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
     }
   }
@@ -280,7 +307,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   // core/rules.js has the last word (the validator's probe)
   things.pts = things.pts.filter((t) => { if (!check(thingProbe(t, space)).length) return true; dropped[t[0]] = (dropped[t[0]] || 0) + 1; nature[t[4]]--; return false; });
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
-  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
+  return { T, half: H, water: C.water, land: C.land, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
     stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
 }
 
@@ -298,7 +325,7 @@ export function shiftDoc(doc, f, dy) {
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
   return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, settlement: p.T.settlement }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
-    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+    buildings: p.buildings, ms: p.ms, water: p.water || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */

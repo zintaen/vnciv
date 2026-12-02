@@ -86,6 +86,15 @@
 >     `note` says what the shares count.
 >   * **world.json** `tables.cover` entries have no `color`/`nlcd`; `tables.notes: {water, relief, cover, provinces}`.
 > * **Vietnam-only files** (all optional, `version: 1`, built by `pipeline/build/ext_*.py`, `places.py`, `timeline.py`):
+>   * **communes_land.json** (lazy, ~57 kB gzipped; pipeline/build/ext_communes_land.py, reads only web/data): the map's
+>     hex statistics carried onto the real units by area-weighted overlap (each ring clipped to each 5 km hex).
+>     `{version, as_of, sources, years: {land: 2021, wp: 2025}, freshness: {max_age_years, rule}, groups: [built, farm,
+>     forest, open], wet_note, rules, fields: [px, py, wp, land, wet], ids (communes.json order), units: [[px, py (pole
+>     of inaccessibility, map units), wp (WorldPop 2025 estimate, people), land ([4] % of the classified land, ESA
+>     WorldCover 2021), wet (share of the outline on hexes the map draws as water)]], provinces: {abbr: {i, units, pop
+>     (official 2025 populations summed), pop_units, land, wet (of the admin_geo.json 34 outline)}}}`. A figure older
+>     than the freshness rule is null (client: web/js/ext/communes/land.js applies it again at run time). Read by the
+>     City View (badges, the units note) and the commune card (land use, the water note).
 >   * **communes.json** (lazy): `{year, as_of (date of the NSO register the types match), sources, vintage, rules,
 >     kinds: [Xã, Phường, Đặc khu], q, unit_km, count, official_2025: {total, communes, wards, special}, official_now
 >     (same, NSO register), changes: [{id (resolution), by, province, adopted, effective, kind_from, kind_to, source,
@@ -1236,6 +1245,15 @@ registered item's `active()` is true, and only while motion is enabled.
   points; static z order wonders 65 → forts 66 → hubs 67 is their claim order), icon 70 (regional icons), crowd 50
   (people claim each figure), moving 30 (vehicles, boats, flows: left out while under something). Soft effects (glows,
   smoke, mist) do not claim.
+* **Covered** (`app.motion.pause(true, who)`: the role-play, A1's street view): the map draws nothing. A layer that holds
+  close-zoom memory registers `app.motion.releasable({id, release(), restore()})` once: `release()` runs as the first
+  view covers the map, `restore()` as the last one leaves; the map draws again once every promise `restore()` returned
+  has settled (at most 2.5 s), its last frame held on the canvas meanwhile, so nothing pops in. `release(who)` gets the
+  covering view's pause name and returns whether it freed anything; then `app.motion.settled()` (awaited by the
+  role-play before its world build and by A1 before its city) resolves 800 ms later at an idle moment, so the collector
+  takes the map's dead buffers first; at once otherwise. (ext/people life2d: the places and the country plans, ~25 MB on
+  a phone at village zoom; ext/world: the squares' road docs and sims; ext/sacred: the decoded canals and streams;
+  ext/atlas25d: its world.)
 * `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
   alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
   follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads
@@ -1656,6 +1674,15 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   `lensLevel(w, lens)`, `unitColours`). ext/basemap sets `w.admin`, fills world.js stateOutline's cache
   (`w.stateOutlines`, the selection glow on the real border) and `w.provinceAt(x, y)` (main.js click: the province
   whose outline holds the point, else the hex owner).
+- Land only (owner, 2026-12-01: real units, one boundary system, drawn on land): every admin outline and fill is cut
+  to the drawn shore (render/art/water.js `strokeOnLand(ctx, w, path, draw)`: the unit's border clipped to the land,
+  then the shore clipped to the unit, so the line is the border of unit ∩ land; fills clip to `shoreRegions(w).land`).
+  Used by the selected province (render/map.js, whose dimming also covers the unit's own waters), the admin borders,
+  the search highlight, the province hover (ext/hexlife), story stages, the communes layers and the City View. The
+  City View shows the city's 2025 province (ext/cityView/unit.js: states.json figures with the 5-year rule, citizens
+  and districts added up over its former provinces) on the same outline a click on the province shows, with its
+  communes and wards (communes.json) and their badges (communes_land.json); no hexes. Gate: tools/regress/checks/
+  230_cityview_units.py (no bright pixel over the sea, every sea pixel dimmed, the same outline).
 - Island outlines (stream map2d): web/data/islands2d.json (pipeline/build/ext_islands2d.py; sources map2d_osm_islands
   — an Overpass extract of every natural=coastline way of Hoàng Sa and Trường Sa, pipeline/sources_map2d.py — and
   h3_osm_vietnam through data/interim/country/osm.pkl when present; ODbL; 339 kB, 108 kB gzipped, lazy from hex
@@ -1925,7 +1952,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 
 ### The mode (G1: web/js/ext/game/mode.js, world.js, geom.js, logic.js)
 
-* **Start (no teleport, Anh 2026-11-29)**: a returning player resumes their saved scene and spot (`vnciv-game` save:
+* **Start (no teleport, Anh 2026-11-29)**: a returning player resumes their saved scene and spot (the GameState below:
   `city`, `pos: {city, x, y, yaw}`, kept on exit, when the tab is hidden and on arrival); a new player creates the
   character first (live rotating preview) and starts in the home province's centre (manifest `kind: "centre"`, any of
   the 34). A `game=<scene id>` link never moves the player: the mode opens on their own scene (the id written on the
@@ -2067,6 +2094,26 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * **Worker**: rooms = the manifest's scene ids (bundled); a daily cron (`triggers.crons`) runs `auth.purge`: expired
   sessions and reset codes, spent rate-limit windows.
 
+### GameState and the cloud save (web/js/core/gamestate.js, web/js/ext/game/cloud.js, worker/save.js)
+
+* **GameState v2** (localStorage `vnciv-save`): `{v: 2, at (last change, ms), char: {name, home, former, look} | null,
+  city, pos: {city, x, y, yaw} | null, stamps: {key: ms}, done: {quest id: ms}, trips: [{at, mode, to, state}] (≤ 300),
+  npcs: {id: {met, days, day, last, topics (≤ 40)}} (≤ 300 most recent)}`. Changed only by `reduce(state, event, now)`
+  (events `char`, `city`, `pos`, `stamp`, `quest`, `trip`, `meet`, `heard`; an event that changes nothing returns the
+  same object); the Session reads it as `s.save` and writes through `s.gs.dispatch`.
+* **v1 → v2**: the three v1 keys `vnciv-game` `{v: 1, char, stamps, city, pos}`, `vnciv-game-play` `{v: 1, done,
+  trips}`, `vnciv-game-npc` `{v: 1, npcs}`: a key found on load replaces its part of the v2 state, then is removed
+  (`fromV1`); `toV1` gives them back. `migrate(o)`: the current version is shaped field by field, a newer one is refused.
+* **Cloud save** (signed in; turned on by the box on the sign-in forms): `GET /api/save` → `{save: {data, salt, v, rev,
+  at} | null, share}`; `PUT /api/save {data, salt, v, base}` → `{rev, at}` or 409 `{rev}` when `base` is not the stored
+  revision; `DELETE /api/save`. `data` = base64(IV 12 B ‖ AES-GCM-256 ciphertext of the GameState JSON), key =
+  PBKDF2-SHA256(`vnciv-save|<PIN>|<share>`, salt 16 B, 600,000 rounds); `share` = HMAC(pepper, `save|<player id>`). ≤ 512 kB of
+  data; rate limits `save` 60 / h per player, `save_ip` 300 / h. D1 `vnciv_save(player_id, data, salt, v, rev, at)`
+  (migration `0004_save.sql`); deleted with the account and by a PIN reset.
+* **Sync**: on sign-in (with the PIN) and on later visits (the key kept in IndexedDB `vnciv-save`), on each scene
+  entered, when the tab is hidden and on exit. A server copy newer than this device's last sync is taken and this
+  device's copy goes to localStorage `vnciv-save-backup` (Account can put it back); otherwise a changed copy is written.
+
 ### Gameplay loops (G3: web/js/ext/game/quests.js, events.js, play.js, cards.js; worker/progress.js)
 
 * **quests.json** (`web/data/game/quests.json`, ~42 kB, `uv run python -m pipeline.build.game_quests` after the three
@@ -2086,8 +2133,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   its sources (`src`, keys of source_info) and shows a fact from them. Points: daily 20, weekly 50, trip 10, stamp 5.
 * **Achievements** (local only): first city, 5 / 17 / 34 provinces, 3 / all in-scene landmark stamps, both
   archipelagos, 10 trips, all four modes, 10 / 50 quests, 7-day streak, a festival quest, a dusk quest.
-* **Local progress**: `localStorage["vnciv-game-play"] = {v: 1, done: {quest id: ms}, trips: [{at, mode, to, state}]
-  (last 300)}`. Guests play fully locally; only signed-in players' events reach the Worker.
+* **Local progress**: the GameState's `done: {quest id: ms}` and `trips: [{at, mode, to, state}]` (last 300). Guests play fully locally; only signed-in players' events reach the Worker.
 * **Worker API** (`worker/progress.js`, D1 migration `0002_progress.sql`: `vnciv_where(player_id, city, at, seq)`,
   `vnciv_score(player_id, week, key, kind, pts, home, at)`; deleted with the account; purged after 12 weeks):
   `POST /api/game/start` → `{key, seq, week, pts, now}` (signed in); `POST /api/game/event` `{seq, at, kind: arrive|
@@ -2523,9 +2569,8 @@ job never leave the page.
   work | market | school | leisure; `WORK_KIND[job]` = field | harbour | shop | factory | office | school | clinic |
   street | campus (where G5d spawns "work"). School hours from hcmc_school_hours, market/field from people/plan.js,
   boats from dusk; the rest illustrative.
-* **memory.js** `localStorage["vnciv-game-npc"] = {v: 1, npcs: {id: {met, days, day, last, topics}}}` (300 most recent);
-  `meet`, `heard`, `recall`, `relation` (= distinct days talked, ≤ 5; ≥ 2 opens the "where do you like to go" tip),
-  `forgetAll`.
+* **memory.js** over the GameState's `npcs: {id: {met, days, day, last, topics}}` (300 most recent): `meet`, `heard`,
+  `recall`, `relation` (= distinct days talked, ≤ 5; ≥ 2 opens the "where do you like to go" tip).
 * **dialogue.js** `createTalk({persona, N, D?, idx, Q?, C?, scene?, now?, storage?, cityName?(id), questText?(q)})` →
   `{start(), choose(id)}` (async) → turn `{lines: [{text, src: {label, url}}], choices: [{id, label, icon, asked}],
   action?, end?}`. `D` = what ext/npc/lines.js reads (states, sources; + raw, grid, seasons, living, history, disasters
@@ -2650,7 +2695,7 @@ One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="not
   in" only from `former[i][5]` (sole); a split unit lists the units with resident shares (w, a, p, r) and asks the reader
   to pick by address; unmatched = not said. "What changed since" the place's last year: `living_roads.json` links opened
   after it within 25 km (names from `infrastructure.json` roads) and the 2025 unit's population and area.
-* **A2**: `vnciv-game` stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
+* **A2**: the GameState's stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
   named from `game/passport.json`) + the journal; the share card is `journal.js` drawJournal.
 * **P3**: from journal photos; `drawCard` 1200 × 800 (stamp, postmark: solar date, lunar day/month and can–chi year from
   core/clock lunarDate, the weather stored with the photo). Link `#pc=<base64url JSON {v: 1, p, c, x, y, t, w: [°C, mm/h,
@@ -2733,7 +2778,7 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
   prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
   over them), `tiers` (scene triangles include the shadow pass; real: lodBias 0, ≤ 2048 px textures, ≤ 1.6 M tris,
   ≤ 1000 calls, ≤ 256 MB textures, 8 ms; clean: lodBias 1, ≤ 512 px, ≤ 350 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a
-  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); heap < 250 MB). Restated
+  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); memory B, the true JS peak + ArrayBuffers held + DOM side (tools/perf_heap.py), ≤ 400 MB desktop, ≤ 300 MB phone with ≤ 100 MB GPU). Restated
   2026-11-30 from the measurements below plus headroom: frame time is far under target.
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
@@ -2752,7 +2797,17 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
 - Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
   LOD files in their accessor format (glb.py `read_kit` → `attrs`, `write_glb(records[].attrs)`).
 - Now: every kit pack and every tier-A model (5.2 MB of LOD files, fetched per level on demand). No Draco/meshopt
-  (the CSP forbids their WebAssembly).
+  yet (the CSP allows our own wasm since 2026-12-01: "KTX2 textures").
+
+### KTX2 textures (world/ktx2.js, tools/ktx2_twins.py)
+
+The CSP allows WebAssembly for our own wasm only (`script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`;
+owner 2026-12-01): the Basis transcoder (`assets/game/basis/`, same origin) runs in three's KTX2Loader blob: worker, one
+for the game, dropped 3 s after the last pending load. The ground layer arrays (one 8-layer KTX2 per kind and tier),
+the leaf atlases, the landmark detail atlas and the detail textures go to the GPU compressed (ETC1S transcoded to ASTC /
+BC7 / ETC2 / BC1: 0.5–1 byte a texel in place of 4). Each has its WebP twin, loaded when `ktxOK()` is false (a CSP
+without both sources, a browser that does not know 'wasm-unsafe-eval', the WebGPU path) or when its KTX2 load fails.
+Rows are stored as each WebP is drawn (KTX2 is never flipped). Regenerate: `tools/ktx2_twins.py` (ktx2-encoder 0.6.0).
 
 ### Game asset streaming (assets.js scenePlan / needLevel, world.js lmLod, chars.js loadChar; tests/payload_phases.mjs)
 
@@ -2772,8 +2827,8 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 Budgets (tests/test_payload_budget.py, measured through the loaders with a recording fetch, `node
 tests/payload_phases.mjs`, for hn, hcm, dn × desktop real 1080 px / phone clean lite 740 px): first entry ≤ 3,780 kB
 (3,029, hn desktop; 6,608 when every pack, level and the whole people file came up front); each file fetched before a
-first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560: only for pages whose
-CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
+first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560 and the desktop ground
+arrays' KTX2 700 / 550: see "KTX2 textures" below); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
 (1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
 scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
 view); the people ≤ 3.3 MB (every LOD0 + hair + the face tier); everything served ≤ 30 MB (every data and game
@@ -3327,12 +3382,14 @@ Generated by tools/docs.py from `web/data/catalog/schema.json#/$defs/archetype`;
 | `visual.pack` | string \| null |  | kit pack holding the model (assets.js loadPack, by need) |
 | `visual.lods` | [integer] |  |  |
 | `visual.chars` | string \| null |  | chars.json character id: the rigged figure the role-play uses near the camera |
+| `visual.lod_far` | string \| null |  | kit model drawn far from the camera and on the 2D map for an archetype whose source is its rigged figure (chars; model is then null); scaled to true_m's height |
 | `visual.sprite` | string \| null |  | baked 2.5D sprite id (assets/twofive/sprites.json models key; = model) |
 | `visual.stickers` | [array] |  | the map's sticker calls this archetype answers: [sheet main\|v\|r\|n\|w, kind, variant] |
 | `visual.scale` | object |  |  |
 | `visual.scale.true_m` | [number] |  | model size x, y (height), z (length) in metres |
 | `visual.scale.unit` | `m` \| `moto` \| `len` \| `h` \| `dim` |  | how the map sizes its symbol (twofive/models.js) |
 | `visual.scale.symbol_boost` | number |  |  |
+| `visual.scale.lod_k` | number |  | scale of visual.lod_far (its modelled height to true_m's) |
 | `visual.paints` | [[hex]] |  | [paint A, paint B] choices for tinted parts; [0] = default |
 | `visual.tint` | [`1` \| `2`] |  |  |
 | `visual.tris` | integer |  |  |

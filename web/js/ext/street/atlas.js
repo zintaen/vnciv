@@ -25,6 +25,7 @@ export function frameOf(f, fps, t) {
  *  context's coordinates (1 m for people and animals, a motorbike's length for road vehicles, the boat's length for
  *  boats: twofive/models.js). t is the layers' animation time (the models animate in the 2.5D layer). False = not drawn. */
 export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
+  if (id.startsWith("kith:")) return viaModel("kith", ctx, id.slice(5), v, dx, dy, x, y, unit, t); // (a structure at its true size: unit = its height)
   if (id.startsWith("kit:")) return viaModel("kit", ctx, id.slice(4), v, dx, dy, x, y, unit, t); // (an entity-catalog model by its kit name, 1 m units)
   return viaModel("main", ctx, id, v, dx, dy, x, y, unit, t);
 }
@@ -34,7 +35,7 @@ export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
 export function drawArchetype(ctx, a, v, dx, dy, t, x, y, unit) {
   const st = a.visual?.stickers?.[0];
   if (st) return viaModel(st[0], ctx, st[1], st[2] || v, dx, dy, x, y, unit, t);
-  const m = a.visual?.model;
+  const m = a.visual?.lod_far ?? a.visual?.model; // (a rigged figure's far LOD)
   return viaModel("kitv", ctx, Array.isArray(m) ? m[v % m.length] : m, v, dx, dy, x, y, unit, t);
 }
 

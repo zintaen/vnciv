@@ -19,7 +19,7 @@ import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
-import { shoreRegions } from "./art/water.js";
+import { clipLand, fillWater, strokeOnLand } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
@@ -78,10 +78,11 @@ function layerOpts(ctx, vp, w, opts, extra) {
         const k = [b[0] / s + vp.x0, b[1] / s + vp.y0, b[2] / s + vp.x0, b[3] / s + vp.y0];
         banners.push(k);
         dc.claim(k[0], k[1], k[2], k[3], PRIORITY.label, "banner");
+        opts.labelBoxes?.push(k); // (and every frame's motion declutter: planes and ships no longer pass over a city's plate)
       }
     } catch (err) { console.warn("banner boxes", err); }
   }
-  const Rpx = w.grid.R * s;
+  const Rpx = w.grid.R * s, lift = !opts.snapshot && opts.app?.lift;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
     lens: opts.lens || null, selectedCity: opts.selectedCity || null, showResources: !!opts.showResources,
@@ -89,10 +90,12 @@ function layerOpts(ctx, vp, w, opts, extra) {
     // ctx back to world units (km, the default when draw() is called) or to screen css px of this canvas
     world: () => ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s),
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
-    toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
+    toScreen: (x, y) => [(x - vp.x0) * s, (y - (lift ? lift(x, y) : 0) - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
-    label: opts.labelBoxes ? (x0, y0, x1, y1) => {
+    label: opts.labelBoxes ? (x0, y0, x1, y1, poly = null) => {
       const b = [x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0];
+      // (poly: [x, y, …] css px, the outline of a name set along a line; main.js labelClipPath clips that, not its box)
+      if (poly) b.poly = poly.map((v, i) => v / s + (i % 2 ? vp.y0 : vp.x0));
       opts.labelBoxes.push(b);
       dc.claim(b[0], b[1], b[2], b[3], PRIORITY.label, "label");
     } : null,
@@ -239,8 +242,11 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
+  // (the provinces' colour bands go under the rivers: a band runs along a border, and a river is often one, so at the
+  // close zooms each half of it took its province's tint and one river read as two; loop 2D, the Hậu at Cần Thơ)
+  drawBorders(ctx, w, s, Rpx, !!opts.lens, "bands");
   drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens });
-  drawBorders(ctx, w, s, Rpx, !!opts.lens);
+  drawBorders(ctx, w, s, Rpx, !!opts.lens, "lines");
   ctx.restore();
 
   // 6. City tiles.
@@ -295,7 +301,7 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
   if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
   const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
   const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
-  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}`;
+  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}|${w.coastV || 0}`; // (coastV: the OSM coast's land mask, ext/islands2d)
   const cellsAround = (ix, iy) => {
     const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
     const cells = [];
@@ -345,7 +351,7 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
 // Past CITY_GROW_RPX a city hex cross-fades (to 1.75× that) into a lattice of tiles a quarter its size, fixed on the
 // map (the middle one the city, the others mid-rise in three variants that stay cached): at street zoom buildings keep
 // a believable size instead of 2,000 px towers, and the lattice never moves with the zoom (no pops).
-const CITY_GROW_RPX = 200, CITY_SUB = 0.25;
+const CITY_GROW_RPX = 200, CITY_SUB = 0.25, LATTICE_K = 0.72;
 function cityLattice(ctx, city, x, y, R, o) {
   const u = smoothstep(0, 1, (o.Rpx - CITY_GROW_RPX) / (0.75 * CITY_GROW_RPX));
   const a0 = ctx.globalAlpha;
@@ -356,12 +362,38 @@ function cityLattice(ctx, city, x, y, R, o) {
   }
   if (u <= 0) return;
   ctx.globalAlpha = a0 * u;
-  const r = R * CITY_SUB, dx = r * Math.sqrt(3) * 0.86, dy = r * 1.5 * 0.86, n = Math.ceil(1.2 / CITY_SUB); // (a little closer than touching hexes: the tile art stops short of its hex)
+  // (a little closer than touching hexes, the tile art stops short of its hex: on the map-fixed lattice of built-up
+  // hexes closer still, LATTICE_K, so a sub-tile's art meets its neighbours' and no small hexagon shows)
+  const G0 = o.grid && o.built && o.cell != null, k = G0 ? LATTICE_K : 0.86;
+  const r = R * CITY_SUB, dx = r * Math.sqrt(3) * k, dy = r * 1.5 * k, n = Math.ceil(1.2 / CITY_SUB);
   // (the ring: mid-rise in two densities, towers only in the middle tile)
   const rings = [{ ...city, population: Math.min(city.population, 4e5) }, { ...city, population: Math.min(city.population, 1.6e5) }];
   const sub = { ...o, Rpx: o.Rpx * CITY_SUB };
   const list = [];
-  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+  // The lattice is fixed on the map, not on the hex: a hex takes the lattice's slots whose centre falls in it, so two
+  // built-up hexes side by side meet with no gap and no hex-shaped cluster (owner: "lục giác"; loop 2D: the city read
+  // as hexagons with gaps between the cells at s 12). Against a hex that is not built up its edge slots thin out by a
+  // fixed draw, a ragged edge rather than the hex's outline. Without the grid (a tool's call): the hex's own disc.
+  const G = o.grid, built = o.built;
+  if (G && built && o.cell != null) {
+    const j0 = Math.floor((y - R) / dy), j1 = Math.ceil((y + R) / dy);
+    for (let j = j0; j <= j1; j++) {
+      const i0 = Math.floor((x - R) / dx - j / 2), i1 = Math.ceil((x + R) / dx - j / 2);
+      for (let i = i0; i <= i1; i++) {
+        const px = dx * (i + j / 2), py = dy * j;
+        if (G.cellAt(px, py) !== o.cell) continue;
+        const d = Math.hypot(px - x, py - y) / R;
+        if (d > 0.62) { // (near the edge: the hex across it built up? else thinned by a fixed draw)
+          const nb = G.cellAt(x + (px - x) * 1.6, y + (py - y) * 1.6);
+          if (!built.has(nb) && hash01((i + 4096) * 8191 + j + 4096, 41) > 1.6 - d) continue;
+        }
+        list.push([py, px, i, j, d]);
+      }
+    }
+    let c = null; // (the city's own tile on the slot nearest the hex's centre)
+    for (const q of list) if (!c || q[4] < c[4]) c = q;
+    if (c) { c[2] = 0; c[3] = 0; }
+  } else for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
     const px = x + dx * (i + j / 2), py = y + dy * j;
     if (Math.hypot(px - x, py - y) > R * 0.92 - r * 0.5) continue;
     list.push([py, px, i, j]);
@@ -371,7 +403,7 @@ function cityLattice(ctx, city, x, y, R, o) {
   // enough distinct sprites to stay cached while the map pans (render/art/city.js)
   for (const [py, px, i, j] of list) {
     if (!i && !j) { drawCityTile(ctx, city, px, py, r, { ...sub, seed: o.seed }); continue; }
-    const h = hash01((o.seed ?? 0) * 977 + (i + 64) * 131 + j + 64, 37);
+    const h = G && built ? hash01((i + 4096) * 8191 + j + 4096, 37) : hash01((o.seed ?? 0) * 977 + (i + 64) * 131 + j + 64, 37);
     drawCityTile(ctx, rings[h < 0.35 ? 1 : 0], px, py, r, { ...sub, seed: (o.seed ?? 0) * 7 + 1 + Math.floor(h * 1e4) % 4 });
   }
   ctx.globalAlpha = a0;
@@ -385,6 +417,12 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   // new zoom is what made the first render at each zoom slow. 3R covers the tallest skyline and the capital dome.
   const m = 3 * R;
   const D = globalThis.__mapDebug;
+  // (the hexes drawn built up at this zoom: their lattices meet across their shared edges, cityLattice)
+  const built = new Set();
+  if (Rpx > CITY_GROW_RPX) {
+    for (const [cell, city] of w.cityByCell) if (cityTileVisible(city, Rpx) && !cityIsDot(city, Rpx)) built.add(cell);
+    for (const [cell, spill] of metroSpill(w)) if (!cityIsDot(spill, Rpx) && cityTileVisible(spill.of, Rpx) && !cityIsDot(spill.of, Rpx)) built.add(cell);
+  }
   for (const [cell, city] of w.cityByCell) {
     if (D) D.layer = "step:60";
     if (!cityTileVisible(city, Rpx)) continue;
@@ -393,7 +431,7 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
       if (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m) continue;
     }
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    cityLattice(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    cityLattice(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity, grid, built, cell });
     if (Rpx > CITY_GROW_RPX) yield;
   }
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
@@ -404,7 +442,7 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
     const x = grid.cx(cell), y = grid.cy(cell);
     if (vp && (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m)) continue;
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    cityLattice(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell });
+    cityLattice(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell, grid, built, cell });
     if (Rpx > CITY_GROW_RPX) yield;
   }
 }
@@ -506,7 +544,7 @@ function drawLensUnits(ctx, w, lens) {
   let c = unitFills.get(w.rgb);
   if (!c || c.level !== level) unitFills.set(w.rgb, (c = { level, cols: unitColours(w, level) }));
   ctx.save();
-  ctx.clip(shoreRegions(w).land, "evenodd");
+  clipLand(ctx, w);
   for (const [u, P] of A.unitPath) {
     const col = c.cols.get(u);
     if (!col) continue;
@@ -518,14 +556,17 @@ function drawLensUnits(ctx, w, lens) {
 
 // Borders on the real outlines (ext/basemap loaded admin_geo.json and the map shows the 34 or the 63): a colour band
 // inside each unit along its land borders (no band on the coast), the inner borders and the national land border.
-function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
+function drawAdminBorders(ctx, w, A, s, Rpx, lens, part) {
+  // On land only (owner, 2026-12-01): an inner border that runs out over a bay or the sea is cut at the drawn shore.
+  ctx.save();
+  clipLand(ctx, w);
   const bandColor = w.bandColor || w.stateColor;
   const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
   const band = Math.max(1.4 / s, w.grid.R * 0.15) * 2; // stroked on the outline, clipped inside: half shows
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.lineWidth = band;
-  for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
+  if (part !== "lines") for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
     const col = bandColor[u];
     if (!col) continue;
     ctx.save();
@@ -534,17 +575,21 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
     ctx.stroke(E);
     ctx.restore();
   }
+  if (part === "bands") { ctx.restore(); return; }
   ctx.strokeStyle = "rgba(15,10,5,.55)";
   ctx.lineWidth = Math.max(0.8, Math.min(2, Rpx * 0.08)) / s;
   ctx.stroke(A.inner);
   ctx.strokeStyle = "rgba(255,232,160,.85)";
   ctx.lineWidth = Math.max(1.2, Math.min(3, Rpx * 0.12)) / s;
   ctx.stroke(A.nation);
+  ctx.restore();
 }
 
-function drawBorders(ctx, w, s, Rpx, lens) {
+/** part: "bands" (the colour bands only), "lines" (the border lines only) or both (undefined). */
+function drawBorders(ctx, w, s, Rpx, lens, part) {
   const level = w.admin ? adminLevel(w) : null;
-  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens);
+  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens, part);
+  if (part === "bands") return; // (the hex-edge fallback draws both with its lines)
   // (Before admin_geo.json is in, or a historical frame of ext/borders: the hex-edge borders.)
   // Inner colour band per state (Civ-style), then the edge lines.
   const bandColor = w.bandColor || w.stateColor; // world.js adminBorders: the 63 former provinces have their own
@@ -924,51 +969,63 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   const s = cam.scale;
   const o = stateOutline(w, si);
   // Everything outside the state, as one even-odd path: a big rectangle with the state's loops cut out.
-  if (dimFor !== si || dimWorld !== w) {
+  // Keyed on the outline itself: a province selected before admin_geo.json arrived had the hex-edge outline, and a
+  // cache keyed on the index kept dimming around those hexes after the real outline came in (hex-shaped light
+  // patches over the sea along the coast).
+  if (dimFor !== o.path || dimWorld !== w) {
     dimPath = new Path2D();
     dimPath.rect(-1e5, -1e5, 2e5 + w.raw.width, 2e5 + w.raw.height);
     dimPath.addPath(o.path);
-    dimFor = si;
+    dimFor = o.path;
     dimWorld = w;
   }
   ctx.save();
   ctx.fillStyle = "rgba(6,10,18,.4)";
   ctx.fill(dimPath, "evenodd");
+  // The unit's waters (bays, sea inside its official outline) step back with the rest: only its land is in focus.
+  ctx.save();
+  ctx.clip(o.path, "evenodd");
+  fillWater(ctx, w);
+  ctx.restore();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line.
-  ctx.strokeStyle = "rgba(255,200,90,.18)";
-  ctx.lineWidth = 11 / s;
-  ctx.stroke(o.path);
-  ctx.strokeStyle = "rgba(255,214,120,.36)";
-  ctx.lineWidth = 5.5 / s;
-  ctx.stroke(o.path);
-  ctx.strokeStyle = "#ffe7a3";
-  ctx.lineWidth = 2 / s;
-  ctx.stroke(o.path);
-  if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
-    ctx.setLineDash([10 / s, 14 / s]);
-    ctx.lineDashOffset = -((flow / 1000) * 24) / s;
-    ctx.strokeStyle = "rgba(255,252,236,.9)";
-    ctx.lineWidth = 2 / s;
-    ctx.stroke(o.path);
-    ctx.setLineDash([]);
-  }
-  if (t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function") {
-    // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
-    const p = t / SELECT_ANIM_MS, b = (o.mainBox ??= mainLoopBox(o.loops));
-    const env = Math.min(1, p / 0.12, (1 - p) / 0.2);
-    const WEDGE = 60 / 360;
-    const g = ctx.createConicGradient(-Math.PI / 2 + easeInOut(p) * Math.PI * 2 - WEDGE * Math.PI * 2, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
-    g.addColorStop(0, "rgba(255,244,200,0)");
-    g.addColorStop(WEDGE, `rgba(255,244,200,${0.95 * env})`);
-    g.addColorStop(WEDGE + 0.004, "rgba(255,244,200,0)");
-    g.addColorStop(1, "rgba(255,244,200,0)");
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 6 / s;
-    ctx.stroke(o.path);
-    ctx.lineWidth = 2.5 / s;
-    ctx.stroke(o.path);
-  }
+  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line, on the
+  // border of the unit's land (owner, 2026-12-01: never over the sea; render/art/water.js strokeOnLand).
+  const b = t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function" ? (o.mainBox ??= mainLoopBox(o.loops)) : null;
+  strokeOnLand(ctx, w, o.path, (P, k) => {
+    ctx.strokeStyle = "rgba(255,200,90,.18)";
+    ctx.lineWidth = (k * 11) / s;
+    ctx.stroke(P);
+    ctx.strokeStyle = "rgba(255,214,120,.36)";
+    ctx.lineWidth = (k * 5.5) / s;
+    ctx.stroke(P);
+    ctx.strokeStyle = "#ffe7a3";
+    ctx.lineWidth = (k * 2) / s;
+    ctx.stroke(P);
+    if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
+      ctx.setLineDash([10 / s, 14 / s]);
+      ctx.lineDashOffset = -((flow / 1000) * 24) / s;
+      ctx.strokeStyle = "rgba(255,252,236,.9)";
+      ctx.lineWidth = (k * 2) / s;
+      ctx.stroke(P);
+      ctx.setLineDash([]);
+    }
+    if (b) {
+      // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
+      const p = t / SELECT_ANIM_MS;
+      const env = Math.min(1, p / 0.12, (1 - p) / 0.2);
+      const WEDGE = 60 / 360;
+      const g = ctx.createConicGradient(-Math.PI / 2 + easeInOut(p) * Math.PI * 2 - WEDGE * Math.PI * 2, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+      g.addColorStop(0, "rgba(255,244,200,0)");
+      g.addColorStop(WEDGE, `rgba(255,244,200,${0.95 * env})`);
+      g.addColorStop(WEDGE + 0.004, "rgba(255,244,200,0)");
+      g.addColorStop(1, "rgba(255,244,200,0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = (k * 6) / s;
+      ctx.stroke(P);
+      ctx.lineWidth = (k * 2.5) / s;
+      ctx.stroke(P);
+    }
+  });
   ctx.restore();
 }

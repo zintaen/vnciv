@@ -382,9 +382,29 @@ async function main() {
   // zoom; 5 px: the country view too, where the regional icons sat on the town names), so the labels read on top of
   // them. Farther out (the national view) nothing is clipped.
   const LABEL_CLIP_RPX = 5;
+  // The labels' boxes the motion declutter starts from: a name set along a slanted line (b.poly: its outline, left edge
+  // then right edge back) as one small box a letter's stretch, not its bounding box (figures went missing all over it)
+  function seedBoxes(boxes) {
+    if (!boxes.some((b) => b.poly)) return boxes;
+    const out = [];
+    for (const b of boxes) {
+      if (!b.poly) { out.push(b); continue; }
+      const q = b.poly, n = q.length >> 2;
+      for (let i = 0; i + 1 < n; i++) {
+        const xs = [q[2 * i], q[2 * i + 2], q[2 * (2 * n - 1 - i)], q[2 * (2 * n - 2 - i)]], ys = [q[2 * i + 1], q[2 * i + 3], q[2 * (2 * n - 1 - i) + 1], q[2 * (2 * n - 2 - i) + 1]];
+        out.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
+      }
+    }
+    return out;
+  }
   function labelClipPath(boxes) {
     const out = [];
+    // (overlapping boxes merge into their bounding box, or the evenodd clip would open a hole where they overlap; a
+    // name set along a slanted line is clipped by its own outline (b.poly): its bounding box was a big rectangle where
+    // the trees and the layers under the labels went missing, a light patch round "Sông Đồng Nai" (loop 2D M4))
+    const polys = [];
     for (let b of boxes) {
+      if (b.poly) { polys.push(b.poly); continue; }
       for (let i = out.length - 1; i >= 0; i--) {
         const p = out[i];
         if (b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) {
@@ -395,10 +415,11 @@ async function main() {
       }
       out.push(b);
     }
-    if (!out.length) return null;
+    if (!out.length && !polys.length) return null;
     const path = new Path2D();
     path.rect(-1e6, -1e6, 2e6, 2e6);
     for (const b of out) path.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    for (const q of polys) { path.moveTo(q[0], q[1]); for (let k = 2; k < q.length; k += 2) path.lineTo(q[k], q[k + 1]); path.closePath(); }
     return path;
   }
   function renderStatic(lead = null) {
@@ -411,7 +432,7 @@ async function main() {
     cache.sym = symbols;
     cache.hits = { resources: hitsOut.resources || [] };
     cache.labelClip = labelClipPath(boxes);
-    cache.seeds = [boxes, icons]; // (the static map's labels and icons: every frame's motion declutter starts with them)
+    cache.seeds = Object.assign([seedBoxes(boxes), icons], { s: vp.s }); // (the static map's labels and icons: every frame's motion declutter starts with them; s: the scale they were measured at)
     cache.vp = vp;
     cache.key = cacheKey();
     cache.fonts = fontsIn;
@@ -470,7 +491,7 @@ async function main() {
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
     cache.labelClip = labelClipPath(soon.boxes);
-    cache.seeds = [soon.boxes, soon.icons];
+    cache.seeds = Object.assign([seedBoxes(soon.boxes), soon.icons], { s: soon.vp.s });
     cache.sym = soon.symbols;
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
@@ -513,7 +534,7 @@ async function main() {
   }
   function runWarm(deadline) {
     warm.handle = 0;
-    if (document.hidden || cam.moving || gestureZoom || warm.sig !== warmSig()) { warm.jobs = []; return; }
+    if (document.hidden || cam.moving || gestureZoom || motion.paused() || warm.sig !== warmSig()) { warm.jobs = []; return; }
     if (!warm.cv) {
       warm.cv = document.createElement("canvas");
       warm.cv.width = warm.cv.height = 8; // stamps land off-canvas; only the sprite caches get painted
@@ -836,6 +857,7 @@ async function main() {
 
   function moved() {
     linkAt = null;
+    cam.link = null;
     userMoved = true;
     dockFramed = false;
     hideTooltip();
@@ -1248,6 +1270,10 @@ async function main() {
           cam.scale = s;
           cam.clamp();
           linkAt = { at: p.at, x: cam.x, y: cam.y, s: cam.scale };
+          // a link closer than the map's limit (past 40: the 2.5D atlas's band, which raises the limit once its world
+          // is in): the zoom it asked for, taken up by ext/atlas25d while the camera is still where the link put it
+          const want = fitScale() * 2 ** z;
+          cam.link = want > s ? { x: cam.x, y: cam.y, s: want } : null;
         } else flyLinkAt(p.at, 650);
         userMoved = true;
       } else if (!initial && !city && sIdx < 0) {
@@ -1621,7 +1647,7 @@ async function main() {
     for (let k = staticLayers.length - 1; k >= 0; k--) {
       const l = staticLayers[k];
       if (typeof l.hit !== "function" || !layerActive(l, Rpx)) continue;
-      xy ??= cam.toWorld(mx, my);
+      xy ??= app.lift?.ground(...cam.toWorld(mx, my)) ?? cam.toWorld(mx, my);
       let item = null;
       try {
         item = l.hit(xy[0], xy[1], Rpx);
@@ -1966,6 +1992,8 @@ async function main() {
     invalidate() { cache.key = null; invalidateHighlight(); requestDraw(); },
     /** The cached map's symbol-scale stamps drawn live over it (drawSymbols; tools: web/dev/probe2d.js zoomCheck). */
     mapSymbols: () => cache.sym || [],
+    /** Is the map on screen the current one (no static render pending or under way)? (tools: tools/regress waits on it) */
+    mapCurrent: () => !!cache.vp && cache.key === cacheKey() && !soon.gen && !holdTimer,
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);

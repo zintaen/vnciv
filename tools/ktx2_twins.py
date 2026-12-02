@@ -1,0 +1,76 @@
+"""KTX2 (Basis ETC1S) twins of the game's largest WebP textures: the ground layer arrays, the leaf atlas and the
+landmark detail atlas. The game uploads them compressed (ASTC / BC7 / ETC2 / BC1 on the GPU, 0.5-1 byte a texel in
+place of 4) where the page and the browser allow the Basis transcoder (world/ktx2.js), else the WebP files as before.
+
+  npm i --prefix X ktx2-encoder@0.6.0      # the same pinned encoder as tools/game_textures.py
+  uv run --with numpy --with pillow python tools/ktx2_twins.py --encoder X/node_modules/ktx2-encoder
+
+Made from the shipped WebP files (no other inputs). Rows go in the order each WebP is drawn: KTX2 textures are never
+flipped, so a WebP read with flipY (the landmark atlas) is written bottom row first. Each ground array is one file of
+eight layers (Basis 2D array: mipmaps per layer, no bleeding across layers)."""
+import argparse
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+TEX = ROOT / "web/assets/game/tex"
+ALBEDO = {"isUASTC": False, "qualityLevel": 200, "compressionLevel": 4, "isPerceptual": True, "isSetKTX2SRGBTransferFunc": True}
+LINEAR = {**ALBEDO, "isPerceptual": False, "isSetKTX2SRGBTransferFunc": False}
+NORMAL = {**LINEAR, "isNormalMap": True, "qualityLevel": 255}
+
+ENCODE_JS = """
+import { readFileSync, writeFileSync } from 'node:fs';
+const { NodeBasisEncoder } = await import(process.argv[1] + '/dist/node/index.js');
+const { encodeWithModule } = await import(process.argv[1] + '/dist/encodeCore.js');
+const mod = await new NodeBasisEncoder().init(), set = mod.BasisEncoder.prototype.setTexType;
+let tex = 0; // (the wrapper only knows 2D and cube maps: a 2D array is texture type 1)
+mod.BasisEncoder.prototype.setTexType = function () { return set.call(this, tex); };
+for (const job of JSON.parse(readFileSync(process.argv[2], 'utf8'))) {
+  tex = job.raws.length > 1 ? 1 : 0;
+  const out = await encodeWithModule(mod, job.raws.map((f) => new Uint8Array(readFileSync(f))), { ...job.opts, generateMipmap: true,
+    imageDecoder: async (b) => ({ data: b, width: job.w, height: job.h }) });
+  writeFileSync(job.out, out);
+}
+"""
+
+
+def jobs(tmp: Path):
+    """[(output, [rgba layers], opts)]"""
+    rgba = lambda f: np.asarray(Image.open(TEX / f).convert("RGBA"))  # noqa: E731
+    for kind in ("albedo", "normal"):
+        for n in (256, 512):  # ground.json sizes: phone, desk; the two strips of four layers, top layer first
+            strip = np.concatenate([rgba(f"ground/{kind}_{n}_{h}.webp") for h in "ab"])
+            yield f"ground/{kind}_{n}.ktx2", [strip[i * n:(i + 1) * n] for i in range(8)], ALBEDO if kind == "albedo" else NORMAL
+    for n in (512, 1024):  # foliage.json: values as they are, flipY false
+        yield f"foliage-{n}.ktx2", [rgba(f"foliage-{n}.webp")], LINEAR
+    yield "lm_detail_albedo.ktx2", [rgba("lm_detail_albedo.webp")[::-1]], ALBEDO  # (flipY: bottom row first)
+    # (B = roughness: linear; a little lower quality keeps it under the 200 kB of a file fetched before a first frame)
+    yield "lm_detail_normal.ktx2", [rgba("lm_detail_normal.webp")[::-1]], {**NORMAL, "qualityLevel": 180}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--encoder", required=True)
+    a = ap.parse_args()
+    tmp, todo = Path(tempfile.mkdtemp()), []
+    for i, (out, layers, opts) in enumerate(jobs(tmp)):
+        raws = []
+        for j, im in enumerate(layers):
+            (tmp / f"{i}_{j}.rgba").write_bytes(np.ascontiguousarray(im).tobytes())
+            raws.append(str(tmp / f"{i}_{j}.rgba"))
+        todo.append({"out": str(TEX / out), "raws": raws, "w": layers[0].shape[1], "h": layers[0].shape[0], "opts": opts})
+    (tmp / "jobs.json").write_text(json.dumps(todo))
+    subprocess.run(["node", "--input-type=module", "-e", ENCODE_JS, os.path.abspath(a.encoder), str(tmp / "jobs.json")],
+                   check=True, stdout=subprocess.DEVNULL)  # (the WASM build prints its encode log)
+    for j in todo:
+        print(f"{Path(j['out']).relative_to(ROOT)}\t{Path(j['out']).stat().st_size}")
+
+
+if __name__ == "__main__":
+    main()

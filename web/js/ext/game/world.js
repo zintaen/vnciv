@@ -16,6 +16,7 @@ import { deckLift, densify } from "./landmarks.js";
 import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome } from "./world/materials.js";
+import { setKtxRenderer } from "./world/ktx2.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -89,6 +90,7 @@ export async function buildWorld(C, opts) {
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
   const renderer = shared || (gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }));
+  setKtxRenderer(renderer); // (the KTX2 textures' GPU formats: world/ktx2.js; the WebGPU path keeps the WebP ones)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -111,7 +113,7 @@ export async function buildWorld(C, opts) {
   // the build; lodTier: the look's tier, setLodTier; kitAt: where the kit was last laid, systems/kit.js; lastView: the
   // last view(); lifeKinds: divlife's picks, setLifeKinds; ext: the shared traffic sim's agents, systems/traffic.js)
   Object.assign(w, { groundAll, surface, gpu, renderer, aniso, scene, sky, camera, disposables, keep, on, view, setDay, kitLife,
-    levelsOn: false, disposed: false, lodTier: "real", kitAt: null, lastView: null, lifeKinds: null, nowT: 0, ext: null, chain: null, signs: null });
+    levelsOn: false, disposed: false, lodTier: "real", kitAt: null, lastView: null, lifeKinds: opts.lifeKinds || null, nowT: 0, ext: null, chain: null, signs: null });
   for (const s of registered("scene")) {
     if (s.pause) await pause();
     built.push([s, s.build?.(w) || s]);
@@ -213,7 +215,14 @@ export async function buildWorld(C, opts) {
     ray: (ax, ay, az, bx, by, bz) => Math.min(block.ray(ax, ay, az, bx, by, bz), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz) : 1) }; // (the camera arm: the street tiles' buildings too)
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun: w.sun, hemi: w.hemi, env: w.env, chain: () => w.chain, facadeMats: w.facadeMats };
-  return { space: w.sp, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  /** The player's way (owner 2026-12-01: anywhere, never through a thing): a building, water or a far wall (block) or the
+   *  ground a thing holds (world/place.js occupancy: trunks, posts, the shops' things, stalls, parked vehicles, life
+   *  groups), except `skip` (the owner the player stands in already: it walks out) and `only` (a filter of owners). */
+  // and a sidewalk walker the step comes closer to (from (fx, fy): one that walks into the player does not trap it); off
+  // the square the street tiles' things (detail/draw.js solid)
+  const solid = (x, y, r, skip = null, only = null, fx = x, fy = y) => walk.hit(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && (!only || only(k))) ||
+    (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)) || !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy);
+  return { crowns: (x, y, R) => w.crowns?.(x, y, R) || [], space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
 }
 
 // The lifecycle's own stage between the systems that build the scene and those that wait for its first frame (the

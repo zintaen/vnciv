@@ -97,16 +97,21 @@ SPEED = {"pedal": [2, 5], "three_wheel": [3, 9], "car": [5, 22], "bus": [4, 20],
 SYMBOL_CURVE = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14]]  # the 2D zooms (map symbols)
 A1_PX_PER_M = 900 / (2 * 90 * math.tan(math.radians(25)))  # the A1 street view's end camera (90 m, fov 50°, 900 css px)
 A1_END_RPX = round(A1_PX_PER_M * 5000)  # (true scale: a hex radius is 25 map units of 200 m, so px/m = Rpx / 5000)
+BAND_END_RPX = 4000  # the 2.5D atlas's closest zoom (ext/atlas25d MAX_25: 160 css px per map unit × hex radius 25)
 
 
 def symbol_px_by_zoom():
-    """The law's rows: the 2D symbol curve, then the A1 descent, where the exaggeration over true scale fades
-    geometrically from the curve's last row to 1x at the street view's end (px/m = max(true, symbol))."""
+    """The law's rows: the 2D symbol curve; then the 2.5D atlas's band (zoom 40 → 160), where a figure keeps its
+    on-screen size while the world grows under it (px/m ∝ 1 / zoom: the fastest shrink core/rules scaleContinuity
+    allows, a figure never shrinking faster than the map grows), so its exaggeration over true scale falls 16×; then
+    the A1 descent, fading the rest geometrically to 1x at the street view's end (px/m = max(true, symbol))."""
     true = lambda r: r / 5000  # noqa: E731
-    e0, rows = SYMBOL_CURVE[-1][1] / true(SYMBOL_CURVE[-1][0]), [list(r) for r in SYMBOL_CURVE]
-    for r in [2000, 5000, 15000, A1_END_RPX]:
-        u = math.log(r / SYMBOL_CURVE[-1][0]) / math.log(A1_END_RPX / SYMBOL_CURVE[-1][0])
-        rows.append([r, round(max(true(r), true(r) * e0 ** (1 - u)), 3)])
+    r0, p0 = SYMBOL_CURVE[-1]
+    rows = [list(r) for r in SYMBOL_CURVE] + [[r, round(p0 * r0 / r, 3)] for r in (1500, 2000, 2500, 3000, BAND_END_RPX)]
+    e1 = p0 * r0 / BAND_END_RPX / true(BAND_END_RPX)
+    for r in [15000, A1_END_RPX]:
+        u = math.log(r / BAND_END_RPX) / math.log(A1_END_RPX / BAND_END_RPX)
+        rows.append([r, round(max(true(r), true(r) * e1 ** (1 - u)), 3)])
     return rows
 
 
@@ -114,8 +119,9 @@ SYMBOL_PX_BY_ZOOM = symbol_px_by_zoom()
 SYMBOL_RULE = ("2D figure size: css px per true metre at a hex radius (css px), interpolated log-log between the rows, never "
                "below true scale (hex radius / 5000); a free figure is its true size (visual.scale.true_m) times it, a mover "
                "on a carrier (a vehicle on its lane, a boat on its river) at most 0.8 of the carrier's drawn width. The 2D "
-               "rows are map symbols far larger than life; past hex radius 1000 the A1 descent fades them to true scale at "
-               "the 3D street view's end. Illustrative.")
+               "rows are map symbols far larger than life; past hex radius 1000 (zoom 40) a figure keeps its on-screen size "
+               "through the 2.5D atlas's band while the world grows under it (its exaggeration falls 16x by hex radius 4000), "
+               "and the A1 descent fades the rest to true scale at the 3D street view's end. Illustrative.")
 # road vehicles allowed on an expressway (cao tốc): cars, buses and trucks only; motorbikes, bicycles, three-wheelers and
 # farm vehicles are not (Luật Trật tự, an toàn giao thông đường bộ 2024, art. 26)
 EXPRESSWAY = {"car", "bus", "truck"}
@@ -275,8 +281,12 @@ def build():
     by_model = {r["visual"]["model"]: r for r in recs}
     for cid, c in chars.items():  # rigged figures: on their map model's archetype, else their own
         model = CHAR_MODEL.get(cid) or (c.get("life") or {}).get("model")
-        if model in by_model:
-            by_model[model]["visual"]["chars"] = cid
+        if model in by_model:  # one source: the rigged figure; the kit model is its far LOD (the 3D crowd past the rigged
+            # ring, the 2D sprite), drawn at the figure's height (one height per archetype)
+            v = by_model[model]["visual"]
+            v["chars"], v["lod_far"], v["model"] = cid, v["model"], None
+            h0, v["scale"]["true_m"][1] = v["scale"]["true_m"][1], round(1.66 * c.get("scale", 1), 2)
+            v["scale"]["lod_k"] = round(v["scale"]["true_m"][1] / h0, 3)  # (the far LOD's scale: its own height → the figure's)
             by_model[model].setdefault("anim", {"clips": {"idle": "idle", "move": "walk"}, "speed_ref_mps": 1.3})
         else:
             r = char_archetype(cid, c, by_model)
@@ -303,8 +313,8 @@ def build():
         (OUT / f"{dom}.json").write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
         index["domains"][dom] = {"file": f"{dom}.json", "count": len(rows), "classes": sorted({r["class"] for r in rows})}
         for r in rows:
-            if r["visual"]["model"]:
-                index["models"][r["visual"]["model"]] = r["id"]
+            if m := r["visual"]["model"] or r["visual"].get("lod_far"):  # (a far LOD model maps to its archetype too)
+                index["models"][m] = r["id"]
     index["scale"] = {"symbol_px_by_zoom": SYMBOL_PX_BY_ZOOM, "rule": SYMBOL_RULE}
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"catalog: {len(recs)} archetypes in {len(out)} domains " + ", ".join(f"{d} {len(v)}" for d, v in sorted(out.items())))

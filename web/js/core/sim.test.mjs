@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
 import { buildGraph } from "./graph.js";
 import { createWorldSim, populationOf, WINDOW, DT, MAX_AGENTS } from "./sim.js";
-import { boxesOverlap, stopLine, createTraffic, WIDTH } from "./traffic.js";
+import { boxesOverlap, stopLine, createTraffic, layersMeet } from "./traffic.js";
 import { VEH } from "../ext/street/mix.js";
 import { lightAt } from "./graph.js";
 
@@ -37,7 +37,7 @@ for (const a of A.agents) assert.ok(allowed(a.e, a.dir), "one-way kept");
 const lanes = new Map();
 for (const a of A.agents) { const k = `${a.e.id}:${a.dir}:${a.lane}`; (lanes.get(k) || lanes.set(k, []).get(k)).push(a); }
 let close = 0;
-for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap({ ...l[i], w: WIDTH[l[i].group] }, { ...l[j], w: WIDTH[l[j].group] }, 0.15)) close++; // (bodies: a filtering motorbike rides beside a car)
+for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap(l[i], l[j], 0.15)) close++; // (bodies: a filtering motorbike rides beside a car)
 assert.equal(close, 0, "no overlaps in a lane");
 // a window change: the new population fades in while the old fades out, then only the new
 A.advance(T0 + WINDOW + 1);
@@ -49,11 +49,11 @@ assert.ok(full(A)); assert.ok(A.agents.filter((a) => a.alpha < 1).length < A.max
 // overlapping (> 0.15 m; other layers meet only by a shared node), nobody the wrong way, nobody over a stop line on
 // red while it could have stopped comfortably (not committed on yellow, not clearing a reserved cluster), nobody
 // removed from the traffic (only off the map)
-for (const id of ["hcm", "hn", "dn"]) {
+for (const id of ["hcm", "hn", "dn", "can-tho"]) { // (can-tho: a move onto the next way is guarded on that way's layer, a car turning off Hùng Vương onto the Nhị Kiều bridge ended inside a motorbike on it, loop 2D)
   const R = JSON.parse(readFileSync(new URL(`../../data/core/roads/${id}.json`, import.meta.url)));
   const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { scene: id }), prev = new Map();
   let overlap = 0, wrong = 0, red = 0, n = 0, removed = 0, last = new Map();
-  const meets = (e, f, x, y) => (e.layer || 0) === (f.layer || 0) || [e.a, e.b].some((k) => (k === f.a || k === f.b) && Math.hypot(gg.nodes[k].x - x, gg.nodes[k].y - y) < 15);
+  const meets = (e, f, x, y) => layersMeet(gg, e, f, x, y);
   for (let t = T0 + DT; t < T0 + 2 * 60 - 1e-6; t += DT) {
     ws.advance(t);
     const cells = new Map(), now = new Map(ws.sim.agents.map((a) => [a.id, a]));
@@ -132,5 +132,22 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   }
   assert.equal(laneAtLine, 0, "in the inner lane at the line");
   assert.ok(aT !== null && bT !== null && bT < aT, `the oncoming car first (${bT} < ${aT})`);
+}
+// bodies on two layers meet near the node they share where either stands (loop 2D: on Đà Nẵng's Lê Duẩn a motorbike
+// heading east on the ground way 8682 drove into one standing on the flyover ramp 8683, 14 m from their shared node,
+// while the mover was still 16 m out: the guard judged the meeting by the mover's place only, then let it on deeper)
+{
+  const R = JSON.parse(readFileSync(new URL("../../data/core/roads/dn.json", import.meta.url)));
+  const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), sim = createTraffic(gg, { seed: 1, max: 0 });
+  const bike = VEH.findIndex((k) => k.id === "scooter"), [E0, E1] = [8682, 8683].map((id) => gg.edges[id]);
+  assert.ok(E0.layer !== E1.layer && (E0.b === E1.a), "the fixture: a ground way and a ramp sharing node " + E0.b);
+  const still = sim.add({ e: E1, dir: 1, s: 16.09, kind: bike, v: 0, lane: 0 }), mover = sim.add({ e: E0, dir: 1, s: 7.28, kind: bike, v: 9.2, lane: 0 });
+  still.drv = 0; // (it waits there: no wish to move)
+  let worst = 0;
+  for (let k = 0; k < 24; k++) {
+    sim.step(0.5, k * 0.5, { x: still.x, y: still.y });
+    if (boxesOverlap(mover, still, 0.15)) worst++;
+  }
+  assert.equal(worst, 0, "the mover never drives into the body standing on the ramp");
 }
 console.log("core/sim ok");

@@ -12,12 +12,14 @@ import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   LineSegments, LineBasicMaterial,
 } from "../../../vendor/three/three.module.js";
-import { geo, ROAD, WALK, KERB, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
-import { buildings as geomBuildings, ribbons, markings, MAT, roadIndex } from "../geom.js";
+import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
+import { buildings as geomBuildings, ribbons, markings, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
-import { dress, relevel } from "../assets.js";
+import { dress, relevel, dropPainted } from "../assets.js";
+import { occupancy } from "../world/place.js";
+import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
@@ -56,7 +58,7 @@ export function createDetail(o) {
     fac[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide, ...fadeOpt }));
     fac[MAT.DETAIL] = fac[MAT.ROOF];
     const flat = (u) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: u, ...fadeOpt });
-    const layer = { walk: flat(-2), kerb: flat(-3), road: flat(-4), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
+    const layer = { water: flat(-1), walk: flat(-2), kerb: flat(-3), road: flat(-4), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
     const wire = new LineBasicMaterial({ vertexColors: true, ...fadeOpt }), fence = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt });
     return { fac, layer, thing, wire, fence, all: [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence] };
   };
@@ -124,6 +126,12 @@ export function createDetail(o) {
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
     const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: D.widthOf(row) });
     const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = !phone; g.add(x); } };
+    // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
+    // river strokes step aside under the tile: mask.js)
+    if (p.water?.length) add(polygons(p.water, WATER, 0.12, gr), mats.layer.water);
+    const rv = (p.rivers || []).filter((r) => r[0] > 0);
+    if (rv.length) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), gr), mats.layer.water);
+    yield "water";
     const RS = phone ? 150 : 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
@@ -287,7 +295,7 @@ export function createDetail(o) {
   }
   function drop(e) {
     if (e.g) {
-      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.own) n.geometry.dispose(); });
+      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.painted) dropPainted(n.geometry); else if (n.geometry.userData.own) n.geometry.dispose(); });
       e.g.removeFromParent(); e.g = null;
     }
     e.mats?.all.forEach((m) => m.dispose()); e.mats = null;
@@ -371,6 +379,16 @@ export function createDetail(o) {
     for (const e of at(X, Y, r)) { e.grid ??= polyGrid(e.plan.all, 2); if (e.grid.touch(X - e.ox, Y - e.oy, r)) return true; }
     return false;
   }
+  /** A street tile's thing (a trunk, a post, a stall: its plan's things, world/place.js occupancy discs) within r of scene
+   *  point (x, y): the player's way off the square (world.js solid). */
+  function solid(x, y, r = 0.4) {
+    const [X, Y] = F().toM(x, y);
+    for (const e of at(X, Y, r)) {
+      if (!e.occ) { e.occ = occupancy(); e.occ.set("things", e.plan.things.pts.map(([shape, tx, ty]) => [tx, ty, thingRadius(shape)]).filter((d) => d[2])); }
+      if (e.occ.hit(X - e.ox, Y - e.oy, r)) return true;
+    }
+    return false;
+  }
   /** The camera arm against the street tiles' building volumes (logic.js blocker ray; z above the ground, scene metres):
    *  the share of the segment (ax, ay, az) → (bx, by, bz) before it enters a building, 1 when clear. */
   function ray(ax, ay, az, bx, by, bz) {
@@ -432,7 +450,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, ray, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, ray, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

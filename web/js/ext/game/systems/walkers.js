@@ -54,10 +54,21 @@ register("scene", { id: "walkers", order: 950, build(w) {
   const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
   let WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
   const wpool = new Map(); // (kitLife())
+  let WS = null; // kit walker → its scale (a rigged figure's far LOD at the archetype's height: life3d.js kindsFor)
   const trou = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45"];
   const wpaint = crowd.map((_, i) => [hex3(LOOK.colour[i % LOOK.colour.length]), hex3(trou[(i * 3) % trou.length])]);
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
   /** Where walker i is now (for "talk to a local"). */
+  /** A sidewalk walker (where it was last drawn) within r + its body of (x, y) that a step from (fx, fy) comes closer to
+   *  (world.js solid: the player never walks through one; one that walks into the player does not trap it). */
+  w.walkerAt = (x, y, r, fx = x, fy = y) => {
+    const R = r + 0.3;
+    for (let i = 0; i < crowd.length; i++) {
+      const dx = WP[2 * i] - x, dy = WP[2 * i + 1] - y;
+      if (Math.abs(dx) < R && Math.abs(dy) < R && Math.hypot(dx, dy) < R && Math.hypot(dx, dy) < Math.hypot(WP[2 * i] - fx, WP[2 * i + 1] - fy) - 1e-6) return true;
+    }
+    return false;
+  };
   w.walkers = (t) => { walkPos(t); return crowd.map((o, i) => ({ kind: "local", i, x: WP[2 * i], y: WP[2 * i + 1], h: WH[i], v: WV[i] })); };
   Object.assign(w, { crossers, setObstacles: (list) => { obstacles = list || []; }, setSignals: (f) => { pedSig = f; }, cutCrowd: (r) => { cutR = r; } });
   return {
@@ -71,8 +82,8 @@ register("scene", { id: "walkers", order: 950, build(w) {
         // (a step bob only while walking, two a stride: its cadence follows the walker's own speed, as a clip would)
         const g = surface(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-        const kp = wpool.get(WK[i % WK.length]), kit = kp?.ok() && near(out3[0], out3[1], NEAR_W);
-        tmpM.compose(tmpP.set(out3[0], g + bob - (kit ? 0 : WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc)); // (the kit's soles are at 0, the procedural legs end WALKER_FOOT up)
+        const kn = WK[i % WK.length], kp = wpool.get(kn), kit = kp?.ok() && near(out3[0], out3[1], NEAR_W), ks = kit ? sc * (WS?.get(kn) || 1) : sc;
+        tmpM.compose(tmpP.set(out3[0], g + bob - (kit ? 0 : WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS.set(ks, ks, ks)); // (the kit's soles are at 0, the procedural legs end WALKER_FOOT up)
         if (kit) { kp.put(tmpM, wpaint[i]); return; }
         body.put(tmpM, wpaint[i]);
         if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + bob + (1.42 - WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
@@ -84,9 +95,9 @@ register("scene", { id: "walkers", order: 950, build(w) {
       for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
     },
     kitLife() {
-      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); } // (needLevel: a kind's pack, people2, loads on first need)
+      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     },
-    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) WK = list; }, // (divlife: the catalog's sidewalk kinds for this scene's region, month and hour; WK until then)
+    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) { WK = list; WS = list.scale || null; } }, // (divlife: the catalog's sidewalk kinds for this scene's region, month and hour; WK until then)
     levels: () => WK.some((n) => !wpool.has(n)),
   };
 } });

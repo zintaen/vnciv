@@ -11,7 +11,7 @@ import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 import { baseField, blitField, drawGrain } from "../../render/art/base.js";
-import { shoreRegions } from "../../render/art/water.js";
+import { shoreRegions, drawRivers } from "../../render/art/water.js";
 import { symbolPxPerM, carrierFit, trueScale } from "../../core/scale.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
@@ -137,6 +137,12 @@ function veilOf(sc, w, cols) {
   g.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k);
   g.clip(shoreRegions(w).land, "evenodd");
   blitField(g, F, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] });
+  // the rivers show through: the veil is land only, so one river keeps one colour and one edge across the square's
+  // boundary (loop 2D: the Hậu at Cần Thơ read as two rivers, the map's ribbon outside, its veiled half inside; ribbons as
+  // drawn where the veil is whole, VEIL_RPX1)
+  g.globalCompositeOperation = "destination-out";
+  const sv = VEIL_RPX1 / w.grid.R;
+  drawRivers(g, w, { s: sv, Rpx: VEIL_RPX1 });
   sc.veil = c; sc.veilFor = cols;
   return c;
 }

@@ -202,12 +202,30 @@ export function pointAt(e, s, dir = 1, off = 0, out = [0, 0, 0]) {
   let d = Math.max(0, Math.min(len, dir > 0 ? s : len - s));
   let lo = 0, hi = cum.length - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= d) lo = m; else hi = m; }
+  // an interior vertex within its rounding reach r: a quadratic Bézier from r before to r after it (corner cut, heading
+  // and lane offset turning smoothly: no heading snap, no lane point swinging round the corner in one step)
+  const v = d - cum[lo] < cum[hi] - d ? lo : hi, nv = cum.length - 1;
+  if (v > 0 && v < nv) {
+    const r = Math.min(ROUND_M, (cum[v] - cum[v - 1]) / 2, (cum[v + 1] - cum[v]) / 2);
+    if (r > 0 && Math.abs(d - cum[v]) < r) {
+      const u = (d - cum[v] + r) / (2 * r), px = pts[2 * v], py = pts[2 * v + 1];
+      const ax = px + ((pts[2 * v - 2] - px) * r) / (cum[v] - cum[v - 1]), ay = py + ((pts[2 * v - 1] - py) * r) / (cum[v] - cum[v - 1]);
+      const bx = px + ((pts[2 * v + 2] - px) * r) / (cum[v + 1] - cum[v]), by = py + ((pts[2 * v + 3] - py) * r) / (cum[v + 1] - cum[v]);
+      const w0 = (1 - u) * (1 - u), w1 = 2 * u * (1 - u), w2 = u * u;
+      let h = Math.atan2((1 - u) * (py - ay) + u * (by - py), (1 - u) * (px - ax) + u * (bx - px));
+      if (dir < 0) h += Math.PI;
+      out[0] = w0 * ax + w1 * px + w2 * bx + Math.sin(h) * off; out[1] = w0 * ay + w1 * py + w2 * by - Math.cos(h) * off; out[2] = h;
+      return out;
+    }
+  }
   const f = (d - cum[lo]) / (cum[hi] - cum[lo] || 1), x0 = pts[2 * lo], y0 = pts[2 * lo + 1], x1 = pts[2 * hi], y1 = pts[2 * hi + 1];
   let h = Math.atan2(y1 - y0, x1 - x0);
   if (dir < 0) h += Math.PI;
   out[0] = x0 + (x1 - x0) * f + Math.sin(h) * off; out[1] = y0 + (y1 - y0) * f - Math.cos(h) * off; out[2] = h;
   return out;
 }
+/** m: how far before and after an interior vertex pointAt rounds the corner (at most half of either segment). */
+export const ROUND_M = 6;
 /** Lateral offset (m, right of the centre line) of lane i (0 = next to the centre line). */
 export const laneOffset = (i) => (i + 0.5) * LANE_W;
 /** Lanes of edge e in direction dir (+1 a→b), at least 1. */

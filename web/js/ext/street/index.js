@@ -35,7 +35,8 @@ export function install(app) {
   const sx = new Float32Array(MAX), sy = new Float32Array(MAX), hx = new Float32Array(MAX), hy = new Float32Array(MAX);
   const arch = new Array(MAX).fill(null), boat = new Int8Array(MAX), col = new Uint8Array(MAX), al = new Float32Array(MAX);
   const ln = new Float32Array(MAX), wd = new Float32Array(MAX), cw = new Float32Array(MAX);
-  let n = 0, hitR = 0, capK = 1, lightBl = 0, lightOl = 0; // capK: the density scale that keeps the view under MAX
+  let n = 0, hitR = 0, lightBl = 0, lightOl = 0;
+  const HB = 64, hist = new Float32Array(HB);
 
   // Road movers in platoons: along each chain's loop (up and back, 2 × its length) platoons of 1–5 at a few vehicle
   // lengths apart, gaps between platoons drawn from an exponential law; a platoon shares its speed and its rank (so a
@@ -168,6 +169,31 @@ export function install(app) {
     return true;
   }
 
+  // The density that keeps the view under MAX, from the view alone: the movers' ranks on the lines in view, each line by
+  // the share of its box in view (not where its movers happen to be, nor last frame's count: a feedback that re-picked
+  // 2-5% of the traffic every frame through a zoom, loop 2D "sliding"). A smaller view only raises it: zooming in adds.
+  function capDensity(d0, v, pad, Rpx, roadsOn) {
+    hist.fill(0);
+    let tot = 0;
+    const X0 = v.x0 - pad, X1 = v.x1 + pad, Y0 = v.y0 - pad, Y1 = v.y1 + pad;
+    const count = (m) => {
+      for (let i = 0; i < m.lines.length; i++) {
+        const pl = m.lines[i];
+        if (pl.x1 < X0 || pl.x0 > X1 || pl.y1 < Y0 || pl.y0 > Y1) continue;
+        const wx = pl.x1 - pl.x0, wy = pl.y1 - pl.y0, ox = Math.min(pl.x1, X1) - Math.max(pl.x0, X0), oy = Math.min(pl.y1, Y1) - Math.max(pl.y0, Y0);
+        const f = (wx > 1e-6 ? ox / wx : 1) * (wy > 1e-6 ? oy / wy : 1);
+        for (let k = m.first[i], e = m.first[i + 1]; k < e; k++) if (m.rank[k] < d0) { hist[Math.floor(m.rank[k] * HB)] += f; tot += f; }
+      }
+    };
+    for (const m of model.roads) if (roadDrawn(roadsOn, m.cls, Rpx)) count(m);
+    if (Rpx >= BOAT_RPX) count(model.boats);
+    const cap = MAX * 0.7;
+    if (tot <= cap) return d0;
+    let acc = 0;
+    for (let b = 0; b < HB; b++) { if (acc + hist[b] > cap) return Math.min(d0, (b + (cap - acc) / hist[b]) / HB); acc += hist[b]; }
+    return d0;
+  }
+
   const Q = spriteQueue(MAX);
   let era = "motorbike";
   function draw(ctx, cam, f, tm) {
@@ -181,8 +207,8 @@ export function install(app) {
     const s = cam.scale, v = cam.view(), pad = 20 / s;
     sky(cam);
     // the hour's traffic (roadLevel: rush hours, quiet nights, Tết), scaled down for all when the view is full
-    const density = Math.min(1, 0.3 + 0.7 * (Rpx - BIKE_RPX) / (FULL_RPX - BIKE_RPX)) * Math.min(1, 0.25 + 0.75 * level) * capK;
     const { inter, major } = roadWidths(Rpx), roadsOn = app.mapArt?.on?.roads;
+    const density = capDensity(Math.min(1, 0.3 + 0.7 * (Rpx - BIKE_RPX) / (FULL_RPX - BIKE_RPX)) * Math.min(1, 0.25 + 0.75 * level), v, pad, Rpx, roadsOn);
     let full = false;
     for (const m of model.roads) { // (only where the road layer draws that class: roadDrawn)
       if (full || !roadDrawn(roadsOn, m.cls, Rpx)) continue;
@@ -190,7 +216,6 @@ export function install(app) {
       full = !place(m, v, pad, density, BIKE_SPEED * R * (m.cls ? 1 : EXP_SPEED), hw * 0.5, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 12), (2 * hw * s) / roadLanes(m.cls));
     }
     if (Rpx >= BOAT_RPX && n < MAX) full = !place(model.boats, v, pad, density, BOAT_SPEED * R, 0, tm, true, s, Rpx, ramp(Rpx, BOAT_RPX, BOAT_RPX + 12)) || full;
-    capK = full ? capK * 0.85 : n < MAX * 0.8 ? Math.min(1, capK * 1.03) : capK;
     if (!n) return;
     seen = true;
     // sizes in css px → world: a motorbike's length, a boat's length
@@ -199,8 +224,12 @@ export function install(app) {
     const PR = f.PRIORITY?.moving ?? 0;
     for (let k = 0; k < n; k++) {
       const isB = boat[k] >= 0, u = isB ? ol : bl;
-      // (the map's shared declutter: a vehicle or boat passing under an icon or a label is left out while it does)
-      if (f.claim) { const h = u * 0.5; if (!f.claim(sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h, PR)) continue; }
+      // (the map's shared declutter: a vehicle or boat passing under an icon or a label is left out while it does; the
+      // crowds' figures, drawn over the traffic, do not hide it: their boxes move every frame, and the traffic under
+      // them came and went, 3-5% of it a frame and twice that through a pinch, loop 2D "sliding"); nor do the labels:
+      // the layer draws under them (belowLabels: the label clip, from Rpx 5) and slides under a name instead of
+      // blinking out at its box's edge (a third of the traffic, every frame, at rest)
+      if (f.free) { const h = u * 0.5, b = [sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h]; if (!f.free(b[0], b[1], b[2], b[3], f.PRIORITY.crowd + 1, f.PRIORITY.site)) continue; f.declutter.seed([b], PR, "street"); }
       Q.push(isB ? BOAT_SPRITE[boat[k]] : arch[k], col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], isB ? ol * ln[k] : bl, Math.round(al[k] * 16) / 16, cw[k]);
     }
     Q.flush(ctx);

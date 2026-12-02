@@ -24,6 +24,7 @@ import { sunState, elevationAt } from "../daynight/sun.js";
 import { atlasReady } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
 import { gaitT, swayDist } from "../../core/util.js";
+import { waterDrawnAt } from "../../render/art/water.js";
 import { clock, marketLevel, steamLevel, dayLevel, pickLevel, stageOf, iconPx, MID_RPX, NEAR_RPX, hash01, declutter, smooth, inSeason } from "./plan.js";
 import { regionsReady, hasKind, queue } from "./sprites.js";
 import { createCard, itemName, kindLabel } from "./card.js";
@@ -334,13 +335,13 @@ export function install(app) {
       const ph = it.ph * TAU + j * 2.1, tt = still ? 0 : tm;
       if (it.kind === "thung") { // basket boats turning slowly on the water
         const a = ph + tt * 0.2, bx = it.x + Math.cos(ph) * S * 0.4, by = it.y + Math.sin(ph) * S * 0.25;
-        Q.push(false, "thung", j, Math.cos(a), Math.sin(a), NaN, bx, by, u * 2.4, lv);
+        if (waterDrawnAt(w, bx, by, s, 3 / s)) Q.push(false, "thung", j, Math.cos(a), Math.sin(a), NaN, bx, by, u * 2.4, lv); // (a boat only on water the map draws)
       } else if (it.kind === "ghe") { // gliding up and down a reach
         const p = Math.sin(tt * 0.15 + ph), dx = Math.cos(it.ph * 6), dy = Math.sin(it.ph * 6) * 0.5;
-        Q.push(false, j % 2 ? "ghe" : "sampan", j, dx * Math.cos(tt * 0.15 + ph), dy * Math.cos(tt * 0.15 + ph), NaN, it.x + dx * p * S * 0.8 + j * S * 0.2, it.y + dy * p * S * 0.8 + j * S * 0.15, u, lv);
-      } else if (it.kind === "xichlo") { // round the old streets
-        const a = ph + tt * 0.25, r = S * 0.45;
-        Q.push(false, "xichlo", j, -Math.sin(a), Math.cos(a) * 0.6, still ? NaN : tt + j, it.x + Math.cos(a) * r, it.y + Math.sin(a) * r * 0.6, u * 1.9 * 1.25, lv);
+        const gx = it.x + dx * p * S * 0.8 + j * S * 0.2, gy = it.y + dy * p * S * 0.8 + j * S * 0.15;
+        if (waterDrawnAt(w, gx, gy, s, 3 / s)) Q.push(false, j % 2 ? "ghe" : "sampan", j, dx * Math.cos(tt * 0.15 + ph), dy * Math.cos(tt * 0.15 + ph), NaN, gx, gy, u, lv); // (a boat only on water the map draws)
+      } else if (it.kind === "xichlo") { // (from MID_RPX on the street layer's VEH mix drives the cyclos on the drawn roads: a ring here ran
+        continue; // over blocks, core/rules offRoad; the far glyph above still marks the old quarter)
       } else if (it.kind === "horse") {
         const p = Math.sin(tt * 0.12 + ph), dir = Math.cos(tt * 0.12 + ph), own = hasKind("horse");
         const hx0 = it.x + p * S * 0.6, hy0 = it.y + j * S * 0.25;

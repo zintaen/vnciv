@@ -16,6 +16,7 @@ import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
 import { lonLatToMap } from "../atmos/geo.js";
 import { FEED_BASE, loadFeed } from "../../core/clock.js";
+import { quakePlace } from "./place.js";
 
 const BASE = FEED_BASE;
 const GROUP = "now";
@@ -177,7 +178,7 @@ export function install(app) {
     }
     if (p.layer === "now-quakes") {
       const depth = p.depth == null ? "" : ` · ${esc(t("depth {km} km", { km: fixed(p.depth, 0) }))}`;
-      return `<b>${esc(t("Earthquake M {mag}", { mag: fixed(p.mag, 1) }))}</b>${depth}<br>${esc(p.place)}<br>`
+      return `<b>${esc(t("Earthquake M {mag}", { mag: fixed(p.mag, 1) }))}</b>${depth}<br>${esc(quakePlace(p.place, lang === "vi"))}<br>`
         + `<span class="muted">${esc(t("{time} (Vietnam time) · USGS, public domain", { time: fmt(p.time) }))}</span>`;
     }
     return `<b>${esc(t("Tropical cyclone {name}", { name: p.name || p.id }))}</b> <span class="muted">${esc(p.number || "")}</span><br>`
@@ -227,7 +228,7 @@ export function install(app) {
     if (alert.hidden) { alert.replaceChildren(); return; }
     const txt = [
       storms.length ? t("Active storm: {name}", { name: storms.map((p) => p.name || p.number || p.id).join(", ") }) : "",
-      ...quakes.map((p) => t("Strong earthquake M {mag}: {place}", { mag: fixed(p.mag, 1), place: p.place || "" })),
+      ...quakes.map((p) => t("Strong earthquake M {mag}: {place}", { mag: fixed(p.mag, 1), place: quakePlace(p.place, lang === "vi") })), // (USGS writes "73 km NNW of X": in Vietnamese "73 km phía bắc tây bắc X")
     ].filter(Boolean).join(" · ");
     alert.innerHTML = `<span class="na-txt"><span class="na-ic" aria-hidden="true">${storms.length ? "🌀" : "〰️"}</span>${esc(txt)}</span>`
       + `<button type="button" class="na-fly">${esc(t("Fly to it"))}</button>`

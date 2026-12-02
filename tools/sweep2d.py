@@ -6,7 +6,7 @@ abroad), slow static renders, and pop-ins between neighbouring zoom steps. Per f
 
     uv run --with playwright --with pillow python tools/sweep2d.py                 # full sweep (~15–25 min)
     uv run --with playwright --with pillow python tools/sweep2d.py --quick         # a few frames per zoom (~3 min)
-    ... --out DIR --workers 3 --base http://127.0.0.1:8788/ --pop-only --no-pop
+    ... --out DIR --workers 3 --base http://127.0.0.1:8788/ --pop-only --no-pop --twofive (models mode)
 
 Writes DIR/report.md, DIR/report.json (metrics per category and level), DIR/frames.jsonl, DIR/frames/*.jpg and
 contact sheets of the worst cases (DIR/sheet-<category>.jpg). If nothing answers at --base, web/ is served on a free
@@ -367,6 +367,7 @@ def main():
     ap.add_argument("--base", default=os.environ.get("REGRESS_BASE", "http://127.0.0.1:8765/"))
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--twofive", action="store_true", help="models mode (?twofive=1: the 3D models, the owner's machine)")
     ap.add_argument("--no-pop", action="store_true")
     ap.add_argument("--pop-only", action="store_true")
     ap.add_argument("--analyse-only", action="store_true", help="re-read DIR/frames.jsonl and DIR/pops.json")
@@ -380,7 +381,7 @@ def main():
     else:
         from pipeline.build import pack
         pack.ensure()
-        base = serve(a.base)
+        base = serve(a.base) + ("?twofive=1" if a.twofive else "")
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             br = p.chromium.launch()

@@ -21,7 +21,9 @@ SAMPLE = """async (fn) => {
   for (let y = 1; y < cv.height; y += 3) for (let x = 1; x < cv.width; x += 3) {
     const k = 4 * (y * cv.width + x), a = d[k + 3], bright = a > 24 && d[k] + d[k + 1] + d[k + 2] > 180;
     const [wx, wy] = cam.toWorld(x + 0.5, y + 0.5), land = landAt(w, wx, wy);
-    if (bright) { r.painted++; if (!land) r.paintedSea++; }
+    // (a bright pixel on the sea within 2 px of the land is the outline's antialiased edge along the coast: the OSM
+    // coast, ext/islands2d, is longer and more detailed than the grid's smoothed shore; 97 of 98 at Bà Rịa)
+    if (bright) { r.painted++; if (!land && ![[-2, 0], [2, 0], [0, -2], [0, 2]].some(([a, b]) => landAt(w, wx + a / s, wy + b / s))) r.paintedSea++; }
     if (!land) { r.sea++; if (a < 60) r.seaLit++; }
   }
   return r;

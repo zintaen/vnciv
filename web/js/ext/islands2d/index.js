@@ -5,8 +5,8 @@
 // the OpenStreetMap coastline of every small island (web/data/islands2d.json, pipeline/build/ext_islands2d.py) whose
 // middle is on such a group or at sea: land in the cell's terrain colour, a sand rim and a pale waterline. Islands on
 // the mainland's or a big island's hexes are left to the grid. Drawing only: the province of a place stays the grid's.
-import { seaField, blitField } from "../../render/art/base.js";
-import { drawOceanTexture } from "../../render/art/water.js";
+import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
+import { drawOceanTexture, shoreRegions } from "../../render/art/water.js";
 
 const MIN_RPX = 3, SMALL = 4, BIG = 80; // (hexes: an island group drawn from its outlines; the mainland is thousands)
 const LAND = [176, 184, 128];
@@ -33,11 +33,29 @@ export function install(app) {
       isl = d.islands.map(ring(false));
       const bigs = (db?.islands || []).map(ring(true));
       groups = smallGroups(new Set(bigs.map((it) => it.cell)));
+      // a big island the grid joined to the mainland (Cát Bà with Hải Phòng): it claims the land hexes whose centre lies
+      // inside its outline, and only those (the mainland's own hexes round the channel stay as the grid draws them)
+      const pip = (it, x, y) => { let c = false; const xs = it.xs, ys = it.ys; for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) if ((ys[k] > y) !== (ys[j] > y) && x < ((xs[j] - xs[k]) * (y - ys[k])) / (ys[j] - ys[k]) + xs[k]) c = !c; return c; };
+      for (const it of bigs) {
+        if (groups.of.has(it.cell)) continue;
+        const cells = [], seen = new Set(), b = it.box;
+        for (let y = b[1]; y <= b[3]; y += R / 3) for (let x = b[0]; x <= b[2]; x += R / 3) {
+          const c = grid.cellAt(x, y);
+          if (c < 0 || seen.has(c)) continue;
+          seen.add(c);
+          if (!w.water[c] && !groups.of.has(c) && pip(it, grid.cx(c), grid.cy(c))) cells.push(c);
+        }
+        if (!cells.length) continue;
+        it.cell = cells[0];
+        const g = { cells, box: [b[0] - R, b[1] - R, b[2] + R, b[3] + R], rgb: w.terrainColors?.[cells[0]] || LAND, claimed: true };
+        for (const c of cells) groups.of.set(c, g);
+        groups.list.push(g);
+      }
       isl = isl.concat(bigs.filter((it) => groups.of.has(it.cell)));
       isl = isl.filter((it) => it.cell < 0 || w.water[it.cell] || groups.of.has(it.cell));
       for (const it of isl) if (it.big) groups.of.get(it.cell).big = it; // (a big island's group: drawn from its outline over its own hexes)
       const m = new Uint8Array(grid.size);
-      for (const c of groups.of.keys()) { m[c] = 1; for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0) m[j] = 1; } }
+      for (const [c, g] of groups.of) { m[c] = 1; if (!g.claimed) for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0) m[j] = 1; } } // (a claimed group: its own hexes only, its neighbours are the mainland's)
       w.isletCells = m;
       app.requestDraw?.();
     }).catch(() => { loading = null; });
@@ -115,6 +133,7 @@ export function install(app) {
   };
   const inView = (b, vp, pad) => b[2] > vp.x0 - pad && b[0] < vp.x1 + pad && b[3] > vp.y0 - pad && b[1] < vp.y1 + pad;
   const css = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const meanRgb = (cells) => { const m = [0, 0, 0]; for (const c of cells) { const v = w.terrainColors?.[c] || LAND; m[0] += v[0]; m[1] += v[1]; m[2] += v[2]; } return m.map((v) => v / Math.max(1, cells.length)); };
 
   app.registerStaticLayer({
     id: "islands2d", z: 55, minRpx: MIN_RPX,
@@ -158,16 +177,29 @@ export function install(app) {
           for (const [P, f] of [[hexes, gr], [inner, 1]]) { P.moveTo(x + K[0][0] * f, y + K[0][1] * f); for (let k = 1; k < 6; k++) P.lineTo(x + K[k][0] * f, y + K[k][1] * f); P.closePath(); }
         }
         const F = seaField(w);
+        const SR = shoreRegions(w);
         ctx.save();
-        ctx.clip(hexes); ctx.clip(out, "evenodd");
+        ctx.clip(hexes); ctx.clip(out, "evenodd"); // (these hexes' lobes and their shore lines, outside the real coast)
         if (F) blitField(ctx, F, vp);
         drawOceanTexture(ctx, vp, { Rpx: o.Rpx });
         ctx.restore();
         o.world();
-        const fill = new Path2D();
-        fill.rect(vp.x0 - R2, vp.y0 - R2, 3 * R2, 3 * R2); fill.addPath(inner);
         const ring = new Path2D(); ring.moveTo(it.xs[0], it.ys[0]); for (let k = 1; k < it.xs.length; k++) ring.lineTo(it.xs[k], it.ys[k]); ring.closePath();
-        ctx.save(); ctx.clip(ring); ctx.fillStyle = css(g.rgb); ctx.fill(fill, "evenodd"); ctx.restore();
+        // (inside the real coast where the grid drew water, its smoothed shore and shallows included: the island's own
+        // ground, the map's land field, which runs a hex out from the land, and its grain; a flat colour, and the old
+        // oval's shallows left between it and the hexes, read as a paler band along the old shore, main's review)
+        const fill = SR.water;
+        ctx.save(); ctx.clip(ring); ctx.clip(fill, "evenodd");
+        const LF = baseField(w);
+        // (under it the group's mean ground colour: the field reaches only a hex out, and a tail of the island runs farther)
+        ctx.fillStyle = css(g.mean ??= meanRgb(g.cells)); ctx.fill(fill, "evenodd");
+        ctx.restore(); o.world();
+        // (the old smoothed shore's sand and surf lines straddle its edge: covered inside the real coast too)
+        ctx.save(); ctx.clip(ring);
+        ctx.strokeStyle = css(g.mean); ctx.lineWidth = 7 / vp.s; ctx.lineJoin = "round"; ctx.stroke(fill);
+        ctx.clip(fill, "evenodd");
+        if (LF) { blitField(ctx, LF, vp); drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1); }
+        ctx.restore(); o.world();
       }
       // 2. the islands: land, a sand rim, a pale waterline
       const px = 1 / s;

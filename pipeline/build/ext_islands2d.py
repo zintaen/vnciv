@@ -97,9 +97,10 @@ def rings_of(ways):
 
 
 def _on_vietnam(W, xy):
-    """Is the ring's middle (its vertices' mean) on a hex of Vietnam's land (the grid's owner)?"""
-    x, y = xy.mean(0)
-    return W.land(W.grid.cell_at(float(x), float(y)))
+    """Does the ring touch Vietnam's land as the grid has it (one of its vertices, or its middle, on a hex the grid gives
+    to Vietnam)? (Cát Bà's middle falls on a sea hex; the neighbours' islands touch none.)"""
+    pts = list(xy[:: max(1, len(xy) // 64)]) + [xy.mean(0)]
+    return any(W.land(W.grid.cell_at(float(x), float(y))) for x, y in pts)
 
 
 def area(xy):

@@ -138,7 +138,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const fillTanks = (x = 0, y = 0, r = 0, far = Infinity) => {
     if (!tankM) return;
     let n = 0;
-    const r2 = r * r, f2 = far * far; // (squared: no Math.hypot per tank and call)
+    const r2 = r * r, f2 = far * far;
     for (let i = 0; i < nt; i++) {
       if (r && (TK[i * 5 + 3] - x) ** 2 + (TK[i * 5 + 4] - y) ** 2 < r2) continue;
       if ((TK[i * 5] - x) ** 2 + (TK[i * 5 + 2] + y) ** 2 > f2) continue; // (a tank is a few pixels farther off)
@@ -164,6 +164,7 @@ export const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 405
 const P3 = (a) => a.map(hex3);
 const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#9a5638", "#2e5f9a", "#b06a42", "#3b6f52", "#7a5238", "#c8c0b0"]);
 const SIGNC = P3(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]), STOOLC = P3(["#c8402f", "#2d6fb0", "#d9b53e", "#3b8a52"]), GREY = hex3("#9a9a96");
+export const FRONT_P = { get POTC() { return POTC; }, get SIGNC() { return SIGNC; }, get STOOLC() { return STOOLC; }, get MOTOC() { return MOTOC; } }; // (world/place.js frontProps' paints)
 const MOTOC = P3(["#1c1d20", "#e4e2dc", "#8c1f22", "#9ea2a6", "#23345a", "#5a5e63", "#c8c2b4", "#2a2c30", "#6e1a1c", "#d8d6d0"]); // (parked bikes: black, pearl, wine, silver, navy …)
 /** The bays of a block's walls (about 4 m each): f(x, z (three), yaw, sx, bay number). */
 function bays(o, f) {
@@ -232,5 +233,6 @@ export function kitHouse(w, o) {
   if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
   if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
   // on the sidewalk in front of the shop (never on a carriageway, in water or in a building: world/place.js)
-  for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC, MOTOC })) kput(name, x, surface(x, y) + kitDy(name), -y, yaw, 1, 1, 1, pa, pb);
+  w.fillFront?.(o); // (its earlier neighbours' things first: one layout however the houses come in)
+  for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, FRONT_P)) kput(name, x, surface(x, y) + kitDy(name), -y, yaw, 1, 1, 1, pa, pb);
 }

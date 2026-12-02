@@ -49,8 +49,13 @@ export function signSpots(core, sp) {
     const dx = Math.cos(p.h * deg), dy = Math.sin(p.h * deg), cx = p.x - dy * 6, cy = p.y + dx * 6; // (back to the centre line)
     const q = kerb(cx, cy, dx, dy, 1, 2.5);
     if (!q) continue;
-    const model = p.name.length > 24 ? "sign_post_plate" : "sign_street", yaw = yawOf(dx, dy);
-    out.push({ kind: "plate", model, x: q[0], y: q[1], yaw, face: p.name }, { kind: "plate", model, x: q[0], y: q[1], yaw: yaw + Math.PI, face: p.name });
+    // the junction's other streets (the builder's plate is 7 m out along its street from the node): their names on the
+    // same post, one board above another, each across its own street (a T-junction or crossroads names every way)
+    const names = [[p.name, dx, dy], ...crossing(core, cx - dx * 7, cy - dy * 7, p.name)];
+    names.forEach(([name, ex, ey], lift) => {
+      const model = name.length > 24 ? "sign_post_plate" : "sign_street", yaw = yawOf(ex, ey);
+      out.push({ kind: "plate", model, x: q[0], y: q[1], yaw, face: name, lift }, { kind: "plate", model, x: q[0], y: q[1], yaw: yaw + Math.PI, face: name, lift });
+    });
   }
   for (const s of core.signs || []) {
     const model = signModel(s);
@@ -67,6 +72,23 @@ export function signSpots(core, sp) {
       q = kerb(cx, cy, dx, dy, ban ? -1 : 1, 3); nx = ban ? dx : -dx; ny = ban ? dy : -dy;
     }
     if (q) out.push({ kind: "sign", model, x: q[0], y: q[1], yaw: yawOf(nx, ny), face: signFace(s) });
+  }
+  return out;
+}
+
+/** The other named streets at the junction node nearest (x, y) (within 4 m): [[name, dx, dy (its way out of the node)]],
+ *  one each, not `own`'s, footways aside. */
+export function crossing(core, x, y, own) {
+  let v = null, bd = 4;
+  core.nodes.forEach((n, i) => { const d = Math.abs(n.x - x) < bd && Math.abs(n.y - y) < bd ? Math.hypot(n.x - x, n.y - y) : Infinity; if (d < bd && n.e.length >= 3) { bd = d; v = i; } });
+  if (v === null) return [];
+  const out = [], seen = new Set([own]);
+  for (const id of core.nodes[v].e) {
+    const e = core.edges[id];
+    if (!e.name || e.cls === 7 || seen.has(e.name)) continue;
+    seen.add(e.name);
+    const P = e.pts, at = e.a === v, i = at ? 0 : P.length - 2, j = at ? 2 : P.length - 4, L = Math.hypot(P[j] - P[i], P[j + 1] - P[i + 1]) || 1;
+    out.push([e.name, (P[j] - P[i]) / L, (P[j + 1] - P[i + 1]) / L]);
   }
   return out;
 }
@@ -131,7 +153,7 @@ export function createSigns(core, sp, surface, scene, phone, again) {
     if (near.length && !getAsset(near[0][1].model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
     const faces = [];
     for (const [d, s] of near) {
-      const g = surface(s.x, s.y);
+      const g = surface(s.x, s.y) + (s.lift ? s.lift * ((kitInfo(s.model)?.plates?.face?.size[1] ?? 0.3) + 0.06) : 0); // (a crossing street's board above the first)
       kput(s.model, s.x, g, -s.y, s.yaw, 1, 1, 1);
       if (s.face && d < T.r && getAsset(s.model)) faces.push([d, s, g]);
     }

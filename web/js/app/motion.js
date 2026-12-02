@@ -46,7 +46,7 @@ export function createMotion({ requestDraw }) {
   let owner = "";
   const f = { t: 0, dt: 0, dpr: 1, w: null, raw: null, cssW: 0, cssH: 0, lowPower: false, moving: false, still: false, active: false,
     claim: (x0, y0, x1, y1, p = PRIORITY.icon) => dc.claim(x0, y0, x1, y1, p, owner),
-    free: (x0, y0, x1, y1, p = PRIORITY.icon) => dc.free(x0, y0, x1, y1, p, owner),
+    free: (x0, y0, x1, y1, p = PRIORITY.icon, pmax = Infinity) => dc.free(x0, y0, x1, y1, p, owner, pmax),
     declutter: dc, PRIORITY };
 
   const enabled = () => user && !document.hidden;
@@ -214,11 +214,25 @@ export function createMotion({ requestDraw }) {
     }
   };
   /** 0 = nothing to animate, 1 = full rate (tweens, non-ambient items), 2 = ambient items only (half rate if lowPower). */
-  // pause(true) stops the loop's frame requests while another view covers the map (ext/game); tweens still
-  // settle. Each view pauses under its own name: the map runs again only once none covers it (the game left over 3D).
+  // pause(true, who) while a view covers the map: DATA_CONTRACTS "Motion"
   const pausedBy = new Set();
   let paused = false;
-  motion.pause = (v, who = "") => { if (v) pausedBy.add(who); else pausedBy.delete(who); paused = pausedBy.size > 0; if (!paused) requestDraw(); };
+  const covers = new Set();
+  let freedAt = 0;
+  const each = (f) => [...covers].map((h) => { try { return f(h); } catch (e) { console.warn(e); } });
+  motion.pause = (v, who = "") => {
+    const was = pausedBy.size > 0;
+    if (v) pausedBy.add(who); else pausedBy.delete(who);
+    paused = pausedBy.size > 0;
+    if (paused) { if (!was && each((h) => h.release(who)).some(Boolean)) freedAt = performance.now(); return; }
+    if (!was) return;
+    paused = true;
+    const go = () => { if (!pausedBy.size) { paused = false; requestDraw(); } };
+    const all = each((h) => h.restore?.()).filter((r) => r?.then);
+    if (!all.length) go(); else Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(r, 2500))]).then(go);
+  };
+  motion.releasable = (h) => { covers.add(h); return () => covers.delete(h); };
+  motion.settled = (w = freedAt && freedAt + 800 - performance.now()) => new Promise((r) => (w > 0 ? setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : r()), w) : r()));
   /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */
   motion.paused = () => paused;
   motion._wants = () => {
@@ -235,9 +249,17 @@ export function createMotion({ requestDraw }) {
     if (zMin === -Infinity) { // a new frame: the declutter starts from the static map's labels and icons in view
       const s0 = cam.scale;
       dc.reset(48 / s0);
-      const v = seeds && cam.view();
+      // (labels and icons keep their css px size: while a gesture shows the cached map stretched, their boxes are taken
+      // at the size the settled map will draw them, so a figure drawn through a pinch is the one drawn at rest there,
+      // core/rules.js countKept; loop 2D: the v2 street tiles' lamps and signs along named streets, 40% hidden mid-pinch)
+      const v = seeds && cam.view(), k = seeds?.s ? seeds.s / s0 : 1;
       for (const [list, p] of [[seeds?.[0], PRIORITY.label], [seeds?.[1], PRIORITY.site]]) {
-        for (const b of list || []) if (b[2] > v.x0 && b[0] < v.x1 && b[3] > v.y0 && b[1] < v.y1) dc.claim(b[0], b[1], b[2], b[3], p, "static");
+        for (const b of list || []) {
+          if (!(b[2] > v.x0 && b[0] < v.x1 && b[3] > v.y0 && b[1] < v.y1)) continue;
+          if (k === 1) { dc.claim(b[0], b[1], b[2], b[3], p, "static"); continue; }
+          const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, hx = ((b[2] - b[0]) / 2) * k, hy = ((b[3] - b[1]) / 2) * k;
+          dc.claim(cx - hx, cy - hy, cx + hx, cy + hy, p, "static");
+        }
       }
     }
     const on = enabled();

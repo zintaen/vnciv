@@ -598,7 +598,10 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation, r
   const scale = t ? Math.max(0.5, Math.round(Math.hypot(t.a, t.b) * 4) / 4) : 1;
   const placed = [];
   const hits = [];
-  const sel = state.selectedCity || null;
+  // The City View's banner is its province's (ext/cityView/unit.js: bannerFocus is the province record, with the
+  // seat city's id and place): it stands in for the selected seat city.
+  const sel0 = state.selectedCity || null;
+  const sel = sel0 && state.bannerFocus?.unit && state.bannerFocus.id === sel0.id ? state.bannerFocus : sel0;
   const hov = state.hoverCell >= 0 ? w.cityByCell?.get(state.hoverCell) ?? null : null;
   const focus = state.bannerFocus || null;
   const cities = state.cities;

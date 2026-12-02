@@ -28,7 +28,7 @@ assert.ok(ST.needSelect(last, 5, 0, 1, "walk")); assert.ok(ST.needSelect(last, 0
 // one a person archetype with a kit walker model, so a new walker is a catalog entry, not a renderer list (loop3d)
 { const sl = JSON.parse(readFileSync(new URL("../../../data/catalog/spawn.json", import.meta.url))).slots.person.walker, P = JSON.parse(readFileSync(new URL("../../../data/catalog/person.json", import.meta.url)));
   const byId = new Map((Array.isArray(P) ? P : P.archetypes).map((a) => [a.id, a]));
-  assert.ok(sl.prefixes.length >= 20 && sl.prefixes.every((id) => /^walker_/.test(byId.get(id)?.visual?.model || "")), "walker slot: catalog walkers only"); }
+  assert.ok(sl.prefixes.length >= 20 && sl.prefixes.every((id) => /^walker_/.test(byId.get(id)?.visual?.lod_far ?? byId.get(id)?.visual?.model ?? "")), "walker slot: catalog walkers only"); }
 // the stream's tile systems (systems/tile-*.js, loaded by stream.js through the generated systems/index.js), by order
 assert.deepEqual(registered("tile").map((e) => [e.id, e.order]), [["ground", 10], ["lines", 20], ["life", 30], ["trees", 40], ["houses", 50]]);
 assert.ok(registered("tile").every((e) => typeof e.build === "function"));
@@ -105,3 +105,16 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
 }
 // the elder walks at most 1.6 m/s and never runs (walk_old is a 0.7 m/s stoop); everyone else WALK / RUN
 assert.deepEqual(paceOf("elder"), [1.6, 1.6]); assert.deepEqual(paceOf("man"), [WALK, RUN]);
+// one occupancy of the ground (world/place.js, loop3d): the shop-front bodies are the catalog's true_m; a body's discs
+// cover its length; a disc in another owner's ground is a hit, its own owner's after set() replaces is not
+{ const PL = await import("./world/place.js"), cat = (d) => new Map(JSON.parse(readFileSync(new URL(`../../../data/catalog/${d}.json`, import.meta.url))).archetypes.map((a) => [a.visual?.model, a.visual?.scale?.true_m]));
+  const C = new Map([...cat("prop"), ...cat("vehicle")]), alias = { moto_park_scooter: "veh_scooter", moto_park_underbone: "veh_underbone" };
+  for (const [name, [W, L]] of Object.entries(PL.FRONT_BODY)) { const t = C.get(alias[name] || name); assert.ok(t && Math.abs(t[0] - W) < 0.01 && Math.abs(t[2] - L) < 0.01, `${name}: FRONT_BODY ${W} x ${L} vs catalog ${t}`); }
+  const b = PL.bodyDiscs(0, 0, 0, 1.9, 4.6); assert.ok(b.length === 3 && Math.abs(b[2][0] + b[2][2] - 2.3) < 1e-9 && b.every((d) => d[1] === 0), "a car's discs run along its heading, end to end");
+  const o = PL.occupancy(); o.set("street", [[0, 0, 0.35]]); o.set("parked", PL.bodyDiscs(1.5, 0, Math.PI / 2, 0.7, 2));
+  assert.equal(o.hit(0.5, 0, 0.3), "street"); assert.equal(o.hit(1.5, 0.9, 0.3), "parked"); assert.equal(o.hit(3, 3, 0.3), null);
+  o.set("parked", []); assert.equal(o.hit(1.5, 0.9, 0.3), null, "set() replaces the owner's ground"); }
+// a junction's plate post names every street that meets there (world/signs.js crossing, the owner's park report)
+{ const { crossing } = await import("./world/signs.js"), e = (id, a, b, name, pts) => ({ id, a, b, name, cls: 3, pts: Float64Array.from(pts) });
+  const core = { nodes: [{ x: 0, y: 0, e: [0, 1, 2] }, { x: 50, y: 0, e: [0] }, { x: -50, y: 0, e: [1] }, { x: 0, y: 50, e: [2] }], edges: [e(0, 0, 1, "Hàng Bài", [0, 0, 50, 0]), e(1, 2, 0, "Hàng Bài", [-50, 0, 0, 0]), e(2, 0, 3, "Tràng Tiền", [0, 0, 0, 50])] };
+  assert.deepEqual(crossing(core, 1, 1, "Hàng Bài"), [["Tràng Tiền", 0, 1]]); assert.deepEqual(crossing(core, 30, 30, "Hàng Bài"), []); }

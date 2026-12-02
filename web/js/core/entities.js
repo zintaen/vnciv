@@ -69,11 +69,12 @@ export function registerArchetypes(rows) {
 export const archetype = (id) => ARCH.get(id) || null;
 /** Every archetype of a domain the catalog has registered (e.g. the wildlife with habitat.sites). */
 export const archetypesOf = (domain) => [...ARCH.values()].filter((a) => a.domain === domain);
-/** {model, sprite} of an archetype: the catalog's visual, else spawn.json's interim stub, else null. */
+/** {model, sprite} of an archetype: the catalog's visual, else spawn.json's interim stub, else null. model: the kit model
+ *  that draws it (a rigged figure's far LOD, visual.lod_far, where its source is the figure). */
 export function visualOf(id) {
   const v = ARCH.get(id)?.visual, s = STUB[id];
   if (!v && !s) return null;
-  const m = v?.model;
+  const m = v?.lod_far ?? v?.model;
   return { model: (Array.isArray(m) ? m[0] : m) ?? s?.model ?? null, sprite: v?.sprite ?? s?.sprite ?? null };
 }
 

@@ -3,6 +3,7 @@ export default {
   "Street view in 3D (a view only: zoom out or Esc to go back to the map)": "Phố 3D (chỉ để xem: thu nhỏ hoặc Esc để về bản đồ)",
   "Back to the map (Esc, or zoom out)": "Về bản đồ (Esc, hoặc thu nhỏ)",
   "Map": "Bản đồ",
+  "Loading the 2.5D view… {pct}%": "Đang tải góc nhìn 2.5D… {pct}%",
   "Drag to move, scroll or pinch to come closer; zoom out to go back to the map. 🎮 Role-play starts where you last stopped.":
     "Kéo để di chuyển, cuộn hoặc chụm hai ngón để lại gần; thu nhỏ để về bản đồ. 🎮 Nhập vai bắt đầu từ chỗ bạn dừng lần trước.",
   "3D city from OpenStreetMap footprints (heights from OSM or GHSL); traffic is the shared illustrative simulation.":

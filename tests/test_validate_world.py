@@ -4,6 +4,7 @@ houses over water, towers on their podiums mapped as two buildings, a few sim ve
 against a mapped wall) stays under a cap at today's count. Skipped without the local archives (web/dev/, built by
 pipeline/build/game_city.py and game_country.py)."""
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -14,7 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 ZERO = ["bRoad", "props.road", "props.building", "props.water", "spawn.wOnRoad", "spawn.wInBuilding", "spawn.wInWater",
         "spawn.boatDry", "spawn.pInBuilding", "spawn.pedOverlap", "spawn.boatOverlap", "spawn.trainOffRail",
         "spawn.trainOverlap", "spawn.ferryDry", "spawn.pedAgainstSignal", "sim.overlap", "sim.wrongWay", "sim.redRun",
-        "feet.low", "feet.high"]  # 0 in every scene (feet: no foot or wheel > 3 cm under or > 10 cm over the drawn surface)
+        "feet.low", "feet.high", "occupied"]  # 0 in every scene (occupied: two things on one piece of ground, world/place.js occupancy)
+        # (feet: no foot or wheel > 3 cm under or > 10 cm over the drawn surface)
 CAP = {  # totals over the 65 scenes: data left as mapped (2026-11-30 counts, a little headroom)
     "bRail": 40, "bWater": 200, "bB": 900, "spawn.vInBuilding": 220, "spawn.ftInBuilding": 60,
     "spawn.vInWater": 230,  # (sim roads over a mapped water polygon without a bridge tag: causeways, coarse lagoons)
@@ -32,6 +34,7 @@ def get(s, key):
     return s[head]["n"]
 
 
+@unittest.skipIf(os.environ.get("SKIP_VALIDATE_WORLD"), "CI runs it in its own job")
 @unittest.skipUnless(shutil.which("node") and list((ROOT / "web/dev/game").glob("*.pmtiles")), "node or the local scene archive missing")
 class ValidateWorld(unittest.TestCase):
     @classmethod

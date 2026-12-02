@@ -13,7 +13,7 @@ import { obliqueMatrix, groundView, sunDir } from "./proj.js";
 
 export const A_MAP = [1, 0, 0, -1, 0, 0]; // (proj.js's local frame = map units, y north = −map y)
 const UP = new Vector3(0, 1, 0), tmpE = new Euler(0, 0, 0, "YXZ"), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
-const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0;
+const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0, NIGHT_FLOOR = 0.6;
 const hexCache = new Map();
 const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
 
@@ -68,11 +68,13 @@ export function createLayer({ phone = false, shadows = true } = {}) {
     p.cap = cap;
   }
   const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
-  let drawn = 0;
+  let drawn = 0, ground = null;
   return {
     canvas, renderer, ready,
     get landed() { return landed; },
     get tableIn() { return tableIn; },
+    /** ext/atlas25d: fn(x, y) → the drawn ground's height (map units) under map point (x, y), or null: figures stand on it. */
+    setGround(fn) { ground = fn; },
     kitPlaces,
     /** kit.json's entry of an asset (size, night…), loaded or not. */
     info: kitInfo,
@@ -93,8 +95,10 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       // (this layer draws above the map's night shade: it darkens itself)
       const [elev, az] = o.sun, d = sunDir(elev, az), day = Math.max(0, Math.min(1, (elev + 4) / 10)), low = Math.max(0, Math.min(1, 1 - elev / 25));
       sun.color.setRGB(1, 1 - 0.22 * low * day, 1 - 0.45 * low * day).lerp(NIGHT_KEY, 1 - day);
+      // (never below NIGHT_FLOOR of the day's sky light: at 0.28 of it the people, stalls and trucks read as black
+      // silhouettes on the night map, loop 2D; the map's own night shade stays lighter than that)
       const dark = 1 - 0.72 * (o.night || 0);
-      sun.intensity = (0.45 + 1.35 * day) * dark; hemi.intensity = (0.7 + 0.25 * day) * dark;
+      sun.intensity = (0.45 + 1.35 * day) * dark; hemi.intensity = Math.max(NIGHT_FLOOR, (0.7 + 0.25 * day) * dark);
       litMat.emissiveIntensity = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
       const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);
       const cx = (g[0] + g[2]) / 2, cz = -(g[1] + g[3]) / 2, hw = (g[2] - g[0]) / 2, hh = (g[3] - g[1]) / 2, R = Math.hypot(hw, hh);
@@ -116,7 +120,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       if (!p) return false;
       if (p.n >= p.cap) grow(p, p.cap * 2);
       if (pitch || roll) tmpQ.setFromEuler(tmpE.set(pitch, yaw, roll)); else tmpQ.setFromAxisAngle(UP, yaw);
-      tmpM.compose(tmpP.set(x, lift * scale, y), tmpQ, tmpS.set(scale, scale, scale));
+      tmpM.compose(tmpP.set(x, lift * scale + (ground !== null ? ground(x, y) : 0), y), tmpQ, tmpS.set(scale, scale, scale));
       p.mesh.setMatrixAt(p.n, tmpM);
       if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
       else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }

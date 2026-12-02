@@ -41,7 +41,9 @@ CHECKS = [
     # the veil leaves them out)
     dict(name="2D water: one river reads as one colour across a province border and a scene square's edge (the Hậu at Cần Thơ)",
          url="#at=4098.7,7635.8,40",
-         steps=[("wait", 8000),
+         # (read once the map on screen is the current one, main.js mapCurrent: on a slow runner, CI's SwiftShader, the
+         # picture before the startup batch's render stood for 8 s and more, a land field without the river ribbon yet)
+         steps=[("until", "__app.mapCurrent()", 90000), ("wait", 500), ("until", "__app.mapCurrent()", 90000),
                 ("js", "(() => { const cam = __app.cam, w = __app.w, cv = document.getElementById('map'), d = cv.width / cam.w, img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), px = (x, y) => { const i = (Math.round(y * d) * cv.width + Math.round(x * d)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };"
                        " const r = w.raw.rivers.find((q) => q.name === 'Sông Hậu' && q.pts.some((v, k) => !(k % 2) && Math.hypot(v - cam.x, q.pts[k + 1] - cam.y) < 15)); const p = r.pts, out = [];"
                        " for (let k = 0; k + 3 < p.length; k += 2) for (const f of [0.25, 0.5, 0.75]) { const x = p[k] + (p[k + 2] - p[k]) * f, y = p[k + 1] + (p[k + 3] - p[k + 1]) * f, L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, nx = -(p[k + 3] - p[k + 1]) / L, ny = (p[k + 2] - p[k]) / L;"

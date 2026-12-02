@@ -40,7 +40,7 @@ async function game(action, body, cookie, { ip = "2.2.2.2", method = "POST" } = 
 }
 /** A signed-in player with a signer for its events. */
 async function player(email, name, home, ip) {
-  const r = await auth("signup", { email, pin: "135790", consent: true, name, home, look: "1a2b3" }, "", ip);
+  const r = await auth("signup", { email, key: "ab".repeat(32), consent: true, name, home, look: "1a2b3" }, "", ip);
   assert.equal(r.status, 200);
   const s = await game("start", {}, r.cookie);
   assert.equal(s.status, 200); assert.match(s.body.key, /^[0-9a-f]{64}$/);
@@ -250,7 +250,7 @@ assert.equal(G.minTripMs({ km: 5, mode: "road" }), G.TRIP_MIN_MS);
   assert.deepEqual(Object.keys(r.body.top[0]).sort(), ["home", "name", "pts"]);
   assert.ok(!JSON.stringify(r.body).includes("@"), "no email");
   assert.equal((await game("board", "", "", { method: "POST" })).status, 405);
-  const del = await auth("delete", { pin: "135790" }, an.cookie, "3.0.0.9");
+  const del = await auth("delete", { key: "ab".repeat(32) }, an.cookie, "3.0.0.9");
   assert.equal(del.status, 200);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM vnciv_score s WHERE NOT EXISTS (SELECT 1 FROM vnciv_players p WHERE p.id = s.player_id)").get().n, 0);
   assert.equal(env.DB.db.prepare("SELECT COUNT(*) AS n FROM vnciv_where w WHERE NOT EXISTS (SELECT 1 FROM vnciv_players p WHERE p.id = w.player_id)").get().n, 0);

@@ -272,7 +272,7 @@ export function createLive(S) {
     if (!p) return false;
     const [{ createTalk }, { mountTalk }] = await Promise.all([import("./npc/dialogue.js"), import("./npc/ui.js")]);
     talk?.close();
-    const tk = createTalk({ persona: p, N, idx: S.stateIdx, Q: S.play?.Q, C: S.C, scene: S.cityId, storage: globalThis.localStorage, cityName: (id) => S.cityName(id), questText: S.play ? (q) => S.play.text(q) : undefined, D: opts.D });
+    const tk = createTalk({ persona: p, N, idx: S.stateIdx, Q: S.play?.Q, C: S.C, scene: S.cityId, gs: S.gs, cityName: (id) => S.cityName(id), questText: S.play ? (q) => S.play.text(q) : undefined, D: opts.D });
     const ui = mountTalk(S.el, tk, { onAction: opts.onAction, onClose: () => { if (talk?.ui === ui) talk = null; opts.onClose?.(); } });
     talk = { i: it.i, x: it.x, y: it.y, ui, persona: p, close: () => ui.close() };
     return p;

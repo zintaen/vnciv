@@ -15,7 +15,7 @@ CHECKS = [
     dict(name="notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook)",
          url="?lang=en#pc=eyJ2IjoxLCJwIjoiSOG7kyBHxrDGoW0iLCJjIjoiaG4iLCJ4Ijo0MTIwLjUsInkiOjE1MTAuMiwidCI6MTc3MTI5MzYwMDAwMCwidyI6WzE4LjQsMCw4MF0sIm4iOiJDaMO6YyBt4burbmcgbsSDbSBt4bubaSEifQ",
          steps=[("settle",), ("until", "!!document.querySelector('.nb-root canvas')", 20000), ("wait", 800),
-                ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
+                ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game') ?? localStorage.getItem('vnciv-save'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
                 ("key", "Escape"), ("wait", 600), ("save", "after", "[__app.mode, /pc=/.test(location.hash)]")],
          expect="S.v[0] === 'notebook' && /postcard/i.test(S.v[1]) && S.v[2] && S.v[3] === null && S.v[4] === null && S.v[5] && S.after.join() === ',false' || (console.log(JSON.stringify(S)), false)"),
 ]

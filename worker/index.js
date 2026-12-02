@@ -7,6 +7,7 @@
 //   GET  /api/presence/count            {total, rooms, provinces}: aggregated numbers only (cached 20 s per colo)
 //   /api/auth/{me,signup,login,logout,profile,delete,reset-request,reset-confirm}   worker/auth.js
 //   /api/game/{start,event} (POST, signed in), /api/game/board (GET, public)   worker/progress.js (G3 competition)
+//   GET|PUT|DELETE /api/save           the end-to-end encrypted cloud save (signed in): worker/save.js
 //   POST /api/perf (one beacon of coarse performance buckets), GET /api/perf (owner, PERF_KEY)   worker/perf.js
 //   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
@@ -16,6 +17,7 @@ import { handleAsk } from "./ask.js";
 import { handleAuth, purge, hit } from "./auth.js";
 import { handleGame } from "./progress.js";
 import { handlePerf } from "./perf.js";
+import { handleSave } from "./save.js";
 
 export { Room, Counter, Party };
 
@@ -50,6 +52,7 @@ export default {
       }
       if (url.pathname === "/api/party") return joinParty(req, env, url); // (a 101 answer is passed on as it is)
       if (url.pathname === "/api/perf") return withSec(await handlePerf(req, env));
+      if (url.pathname === "/api/save") return withSec(await handleSave(req, env));
       if (url.pathname === "/api/ask") return withSec(await handleAsk(req, env, ctx));
       const m = url.pathname.match(/^\/api\/auth\/([a-z-]{2,16})$/);
       if (m) return withSec(await handleAuth(req, env, ctx, m[1]));

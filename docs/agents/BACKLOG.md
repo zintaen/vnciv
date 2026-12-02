@@ -234,6 +234,8 @@ Handoff 2026-12-01 (previous session):
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
 - live.js copies the drive-graph filter (`cls <= 4`) instead of calling `graphFor`. Share the function.
+  - Done (F1, wt/f1-ci): core/roads.js `DRIVEN` is the one filter; live.js builds through `graphFor` (detail/draw.js
+    uses `DRIVEN` too).
 - W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
   hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in
   twofive/kinds.js.

@@ -2,6 +2,8 @@
  "order": 240,
  "budget": {
   "feature": 721,
-  "note": "700 (2026-12-01, seams S1: the world modules split into systems, +20.5 kB source gzip; built +4.74 kB, 564.18 -> 568.92; lazy, at the 3D street zoom); 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom; the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)"
+  "note": "700 (2026-12-01, seams S1: the world modules split into systems, +20.5 kB source gzip; built +4.74 kB, 564.18 -> 568.92; lazy, at the 3D street zoom); 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom; the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)",
+  "built": 358,
+  "built_note": "348 (2026-12-01, first built measure; source 701.8 of 721, same ratio)"
  }
 }

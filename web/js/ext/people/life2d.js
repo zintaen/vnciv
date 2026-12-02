@@ -111,8 +111,8 @@ export function createLife2D(H) {
           const sd = memberSeed(o.plan, q, j), ck = `${q.act}|${q.g}|${j}`;
           let kv = null;
           if (V.spr) { kv = o.kc.get(ck); if (kv === undefined) o.kc.set(ck, (kv = archetype(memberKind(o.plan, q, j, o.ctx))?.visual || null)); }
-          if (kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale)
-            qp(`kit:${kv.model}`, 0, fx, fy, NaN, x, y + V.ps * 0.9, k1, al * V.sprU);
+          if (kv?.lod_far ?? kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale; a rigged figure's far LOD)
+            qp(`kit:${kv.lod_far ?? kv.model}`, 0, fx, fy, NaN, x, y + V.ps * 0.9, k1 * (kv.scale?.lod_k || 1), al * V.sprU); // (a far LOD at the figure's height)
             H.hit(x, y, LIFE_K, ref);
             continue;
           }

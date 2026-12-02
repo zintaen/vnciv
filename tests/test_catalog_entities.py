@@ -33,8 +33,14 @@ class Catalog(unittest.TestCase):
         chars = json.loads((WEB / "assets/game/chars/chars.json").read_text())["characters"]
         for doc in self.docs.values():
             for a in doc["archetypes"]:
-                m, c = a["visual"]["model"], a["visual"]["chars"]
+                m, c = a["visual"]["model"] or a["visual"].get("lod_far"), a["visual"]["chars"]
                 self.assertTrue(m or c, a["id"])
+                self.assertFalse(a["visual"]["model"] and c, f"{a['id']}: one source (a rigged figure's kit model is its lod_far)")
+                if a["visual"].get("lod_far"):
+                    self.assertTrue(c and not a["visual"]["model"], a["id"])
+                    self.assertAlmostEqual(a["visual"]["scale"]["true_m"][1], round(1.66 * chars[c].get("scale", 1), 2), 2, a["id"])  # (one height)
+                    h0 = self.kit["assets"][a["visual"]["lod_far"]]["size"][1]  # the far LOD drawn at it
+                    self.assertAlmostEqual(h0 * a["visual"]["scale"]["lod_k"], a["visual"]["scale"]["true_m"][1], delta=0.01, msg=a["id"])
                 if m:
                     self.assertIn(m, self.kit["assets"], a["id"])
                     self.assertEqual(self.index["models"][m], a["id"])

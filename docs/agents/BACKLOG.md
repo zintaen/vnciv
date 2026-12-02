@@ -215,9 +215,10 @@ Handoff 2026-12-01 (previous session):
 - Open, 2026-12-02 (the loop paused for features; pick these up when loop3d resumes):
   - The stroller step of regress 210 needs an hn park group at 19:00 (G.setHour(19), -757/-1385). A change to life
     plans or the hn parks can leave it with no stroller (`S.r[3]` null): re-pick the spot, don't drop the step.
-  - Regress 210's off-square street-tile tree is searched after a fixed 20 s for the tiles. On a slow CI runner it
-    can come back null (PR #20's run after main's #13 merge: `[2.5, null, ...]` twice; it passed locally on the same
-    tip). If it recurs, wait on the condition (poll until a solid thing is found) instead of the fixed time.
+  - Regress 210's off-square street-tile tree is now searched until the tiles are in (it polls for up to 60 s; it
+    came back null on CI after a fixed 20 s). If it fails, read the saved `S.r[1]` first.
+  - perf_heap needs a server that answers byte ranges (PMTiles). A plain `python -m http.server` hangs the from-map path
+    and holds the heavy lock. Use the regress runner's server (it serves itself), or wrap the run in `timeout`.
   - The crown fade's fine dither (interleaved gradient noise) has only been checked on screenshots, with no check
     that measures it.
   - GPU watch: 97 of 100 MB (see above).

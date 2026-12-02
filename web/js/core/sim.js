@@ -29,7 +29,7 @@ export function populationOf(g) {
 /**
  * createWorldSim(graph, {scene, year, tourist, max}) → {
  *   advance(t, budgetMs = Infinity, obstacles = []) → true when caught up with t (false: call again; warm-up in slices),
- *   agents (after advance): [{id, kind, group, x, y, h, alpha, e, dir, lane, len}] interpolated at t,
+ *   agents (after advance): [{id, kind, group, x, y, h, alpha, e, dir, lane, len, w (m: the kind's catalog size)}] interpolated at t,
  *   window, max, steps (total sim steps run) }.
  * `id`s are stable within a window and unique across windows (window × 1e5 + the agent's id).
  */
@@ -58,7 +58,7 @@ export function createWorldSim(g, { scene, year = null, tourist = false, max = p
       }
       const o = pool[out.length] || (pool[out.length] = {}); // (reused objects: no garbage per frame)
       o.id = w.k * 1e5 + a.id; o.kind = a.kind; o.group = a.group; o.x = x; o.y = y; o.h = h; o.alpha = alpha * a.alpha;
-      o.e = a.e; o.dir = a.dir; o.lane = a.lane; o.len = a.len; o.v = a.v;
+      o.e = a.e; o.dir = a.dir; o.lane = a.lane; o.len = a.len; o.w = a.w; o.v = a.v;
       out.push(o);
     }
   }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as R from "./rules.js";
 
 // per-entity rules (one list, one check): a crop plot on a road, a buffalo in water, a boat ashore, a floating tree
-assert.equal(R.RULES.length, 10); // (+ onSidewalk, natureKnown: the street tiles' things, osmfull; habitatOk)
+assert.equal(R.RULES.length, 11); // (+ onSidewalk, natureKnown: the street tiles' things, osmfull; speedOk: kinematics; habitatOk)
 assert.deepEqual(R.check({ id: "flora.crop.rice_paddy_patch_green", cat: "land", road: 0.1, wet: false, house: 0, ground: 0.02 }), []);
 assert.deepEqual(R.check({ id: "flora.crop.rice_paddy_patch_green", cat: "land", road: 1.2 }).map((v) => v.rule), ["offCarriageway"]);
 assert.deepEqual(R.check({ id: "x.y.z", cat: "water", wet: false }).map((v) => v.rule), ["vesselOnWater"]);
@@ -16,7 +16,7 @@ assert.ok(R.RULES.includes(R.onSidewalk) && R.RULES.includes(R.natureKnown), "on
 // no edit to this list; a fixture family's rule lands between its neighbours and the shipped list is unchanged
 const fixture = (e) => (e.fixture ? { rule: "fixture", id: e.id, depth: 0 } : null);
 const withFixture = R.collect({ ...R.FAMILIES, fixture: { RULES: [[55, fixture]] } });
-assert.deepEqual(withFixture.map((r) => r.name), ["offCarriageway", "offBuildings", "landOnLand", "habitatOk", "vesselOnWater", "inSeason", "fixture", "laneOk", "groundContact", "onSidewalk", "natureKnown"]);
+assert.deepEqual(withFixture.map((r) => r.name), ["offCarriageway", "offBuildings", "landOnLand", "habitatOk", "vesselOnWater", "inSeason", "fixture", "laneOk", "speedOk", "groundContact", "onSidewalk", "natureKnown"]);
 assert.deepEqual(R.check({ id: "x.y.z", cat: "land", fixture: 1 }, withFixture).map((v) => v.rule), ["fixture"]);
 assert.deepEqual(R.RULES.map((r) => r.name), withFixture.filter((r) => r !== fixture).map((r) => r.name));
 // every family's per-entity rules are in the one list, once

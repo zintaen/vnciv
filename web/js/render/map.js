@@ -78,6 +78,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
         const k = [b[0] / s + vp.x0, b[1] / s + vp.y0, b[2] / s + vp.x0, b[3] / s + vp.y0];
         banners.push(k);
         dc.claim(k[0], k[1], k[2], k[3], PRIORITY.label, "banner");
+        opts.labelBoxes?.push(k); // (and every frame's motion declutter: planes and ships no longer pass over a city's plate)
       }
     } catch (err) { console.warn("banner boxes", err); }
   }
@@ -91,8 +92,10 @@ function layerOpts(ctx, vp, w, opts, extra) {
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
     toScreen: (x, y) => [(x - vp.x0) * s, (y - (lift ? lift(x, y) : 0) - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
-    label: opts.labelBoxes ? (x0, y0, x1, y1) => {
+    label: opts.labelBoxes ? (x0, y0, x1, y1, poly = null) => {
       const b = [x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0];
+      // (poly: [x, y, …] css px, the outline of a name set along a line; main.js labelClipPath clips that, not its box)
+      if (poly) b.poly = poly.map((v, i) => v / s + (i % 2 ? vp.y0 : vp.x0));
       opts.labelBoxes.push(b);
       dc.claim(b[0], b[1], b[2], b[3], PRIORITY.label, "label");
     } : null,
@@ -239,8 +242,11 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
   ctx.clip();
+  // (the provinces' colour bands go under the rivers: a band runs along a border, and a river is often one, so at the
+  // close zooms each half of it took its province's tint and one river read as two; loop 2D, the Hậu at Cần Thơ)
+  drawBorders(ctx, w, s, Rpx, !!opts.lens, "bands");
   drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens });
-  drawBorders(ctx, w, s, Rpx, !!opts.lens);
+  drawBorders(ctx, w, s, Rpx, !!opts.lens, "lines");
   ctx.restore();
 
   // 6. City tiles.
@@ -518,7 +524,7 @@ function drawLensUnits(ctx, w, lens) {
 
 // Borders on the real outlines (ext/basemap loaded admin_geo.json and the map shows the 34 or the 63): a colour band
 // inside each unit along its land borders (no band on the coast), the inner borders and the national land border.
-function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
+function drawAdminBorders(ctx, w, A, s, Rpx, lens, part) {
   // On land only (owner, 2026-12-01): an inner border that runs out over a bay or the sea is cut at the drawn shore.
   ctx.save();
   ctx.clip(shoreRegions(w).land, "evenodd");
@@ -528,7 +534,7 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.lineWidth = band;
-  for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
+  if (part !== "lines") for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
     const col = bandColor[u];
     if (!col) continue;
     ctx.save();
@@ -537,6 +543,7 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
     ctx.stroke(E);
     ctx.restore();
   }
+  if (part === "bands") { ctx.restore(); return; }
   ctx.strokeStyle = "rgba(15,10,5,.55)";
   ctx.lineWidth = Math.max(0.8, Math.min(2, Rpx * 0.08)) / s;
   ctx.stroke(A.inner);
@@ -546,9 +553,11 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
   ctx.restore();
 }
 
-function drawBorders(ctx, w, s, Rpx, lens) {
+/** part: "bands" (the colour bands only), "lines" (the border lines only) or both (undefined). */
+function drawBorders(ctx, w, s, Rpx, lens, part) {
   const level = w.admin ? adminLevel(w) : null;
-  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens);
+  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens, part);
+  if (part === "bands") return; // (the hex-edge fallback draws both with its lines)
   // (Before admin_geo.json is in, or a historical frame of ext/borders: the hex-edge borders.)
   // Inner colour band per state (Civ-style), then the edge lines.
   const bandColor = w.bandColor || w.stateColor; // world.js adminBorders: the 63 former provinces have their own

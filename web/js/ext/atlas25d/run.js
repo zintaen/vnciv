@@ -109,9 +109,11 @@ export function start(app) {
   function max() {
     if (maxOld == null) { maxOld = cam0.maxScale; cam0.maxScale = Math.max(maxOld, MAX_25); }
     stats.max = cam0.maxScale;
-    // a link's zoom past the old limit (#at=…: main.js clamped it at load): taken up now, unless the user moved since
-    if (cam0.linkScale > cam0.scale) { cam0.stop?.(); cam0.scale = Math.min(cam0.linkScale, cam0.maxScale); cam0.clamp?.(); app.requestDraw?.(); }
-    cam0.linkScale = 0;
+    // a link's zoom past the old limit (#at=…: main.js clamped it at load): taken up whenever the limit opens while the
+    // camera is still where the link put it (the user moving forgets it; a world let go and built again, on a slow
+    // device or after an idle drop, comes back to it rather than staying at 40)
+    const k = cam0.link;
+    if (k && k.s > cam0.scale && Math.abs(cam0.x - k.x) + Math.abs(cam0.y - k.y) < 1e-6) { cam0.stop?.(); cam0.scale = Math.min(k.s, cam0.maxScale); cam0.clamp?.(); app.requestDraw?.(); }
   }
   function unmax() {
     if (maxOld == null) return;

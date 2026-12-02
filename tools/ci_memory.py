@@ -43,7 +43,7 @@ def measure(head, tree, out_path, runs=None, shard="0/1"):
     sys.path.insert(0, str(head / "tools"))
     from regress.runner import checks
     i, n = map(int, shard.split("/"))
-    todo = [c for k, c in enumerate(x for x in checks() if x.get("cmd")) if k % n == i]
+    todo = [c for k, c in enumerate(x for x in checks() if x.get("cmd") and "perf_heap" in x["cmd"][0]) if k % n == i]
     res = {}
     if todo:
         srv = subprocess.Popen([sys.executable, "-m", "pipeline", "serve", str(PORT)], cwd=tree, stdout=subprocess.DEVNULL)

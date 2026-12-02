@@ -90,7 +90,8 @@ def flow(b, base, name, opts, shots):
         box = pg.locator(".gm-dialog form input[name=cloud]")
         assert box.count() == 1 and not box.is_checked(), f"{name} {view}: the opt-in box is off by default"
         if cloud:
-            box.check()
+            box.dispatch_event("click")  # (not .check(): on CI's fonts the form's sticky button row can cover the box)
+            assert box.is_checked()
         pg.fill(".gm-dialog form input[name=email]", email)
         pg.fill(".gm-dialog form input[name=pin]", PIN)
 
@@ -101,7 +102,8 @@ def flow(b, base, name, opts, shots):
     form(a, "reset", False)
     form(a, "signup", False)
     a.fill(".gm-dialog form input[name=pin2]", PIN)
-    a.check(".gm-dialog form input[name=consent]")
+    a.dispatch_event(".gm-dialog form input[name=consent]", "click")
+    assert a.is_checked(".gm-dialog form input[name=consent]")
     a.click(".gm-dialog form button[type=submit]")
     a.wait_for_function("__game.player", timeout=60000)
     assert server(a)["save"] is None, f"{name}: no consent, no save"

@@ -19,7 +19,7 @@ import { archetypesOf } from "../../core/entities.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
-const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
+const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000, LAMP_MIN_PX = 0.8;
 const TAU = 2 * Math.PI;
 
 /** Starts the layer (ext/twofive/index.js loads this module the first time the map asks for a model). */
@@ -83,8 +83,25 @@ export function start(app) {
   const MAX_UP = 1.8; // css px per baked cell px
   // (while the camera moves, nearest-pixel: a weak phone's software canvas spends most of a pinch frame filtering the
   // law-sized figures; filtered again once it settles)
+  // At night the baked figures are drawn from a dimmed copy of their sheet, as the models light themselves (layer.js: a
+  // bluish key at NIGHT_SPRITE of the day's): the day-lit sheet over the map's night shade read as bright white ghosts
+  // (loop 2D, sprites mode at 21:30). One copy a sheet, made the first night it is used.
+  const NIGHT_SPRITE = [150, 160, 195], nightCopy = new WeakMap();
+  const nightOf = (img) => {
+    let c = nightCopy.get(img);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.dataset.composite = "1";
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      g.globalCompositeOperation = "multiply"; g.fillStyle = `rgb(${NIGHT_SPRITE})`; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = "destination-in"; g.drawImage(img, 0, 0); // (its own alpha back)
+      nightCopy.set(img, c);
+    }
+    return c;
+  };
   const stamp = (ctx, c, x, y, u, img = atlas.img) => {
     if (frame.moving) ctx.imageSmoothingEnabled = false;
+    if (frame.night > 0.5) img = nightOf(img);
     ctx.drawImage(img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
     ctx.imageSmoothingEnabled = true;
   };
@@ -290,7 +307,9 @@ export function start(app) {
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
       else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm, cl.img); }
-      lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+      // (lamps only on a vehicle drawn at least LAMP_MIN_PX long: at s 12 the square's true-size traffic is a tenth of a pixel
+      // and its lamps' glows, each held at 1.2 css px, piled into a white speckle cloud over District 1 at night, loop 2D)
+      if (2 * hl * (sc3 / m) * cam.scale >= LAMP_MIN_PX) lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
       shown++;
     }
   }

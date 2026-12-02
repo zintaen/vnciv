@@ -110,7 +110,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const streets = scs.flatMap(streetsOf), tol = 2 / cam.scale;
   const veh = F.filter((f) => f.a?.domain === "vehicle");
   const open = veh.filter((f) => !veiled(f.x, f.y)), inSq = veh.filter((f) => veiled(f.x, f.y));
-  const offRoad = [...Rl.offRoad(open, [...hex, ...streets], tol), ...Rl.offRoad(inSq, streets, tol)];
+  const offRoad = [...Rl.offRoad(open, [...hex, ...streets], tol), ...(streets.length ? Rl.offRoad(inSq, streets, tol) : [])]; // (under a veil with the square's streets not decoded yet: nothing to hold them to, not off-road; a d-null reading in a frozen-clock run)
   // land-based (by catalog class and lanes, no kind list): every catalog kind but vessels, water and air animals and the ones whose lanes are water or air
   const landBased = F.filter((f) => f.a && f.a.domain !== "vessel" && !(f.a.domain === "animal" && f.a.class !== "land")
     && !(f.a.motion?.lanes || []).every((l) => l === "river" || l === "sea" || l === "air") && f.sheet !== "w");

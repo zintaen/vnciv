@@ -159,6 +159,9 @@ export function install(app) {
         const x = P.x, y = P.y;
         if (x < v.x0 - pad || x > v.x1 + pad || y < v.y0 - pad || y > v.y1 + pad) continue;
         if (!isBoat && (!ground(x, y) || !ground(x + P.dy * side, y - P.dx * side))) continue; // (its lane and the road's middle on the road's ground: improvements.js roadGround)
+        // (not on a hex road a scene square's veil hides: there the square's own streets and shared sim carry the traffic;
+        // a hex-road motorbike drove on through the veiled middle of Quy Nhơn, off every drawn street, loop 2D)
+        if (!isBoat && Rpx >= 110 && (app.streets?.veiledAt?.(x, y, Rpx) ?? 0) > 0.5) continue;
         sx[n] = x; sy[n] = y; hx[n] = P.dx; hy[n] = P.dy; col[n] = m.col[k]; cw[n] = car;
         if (isBoat) { boat[n] = Math.floor(m.kr[k] * BOAT_SPRITE.length); arch[n] = null; ln[n] = BOAT_LEN[boat[n]]; wd[n] = 0.3; }
         else { boat[n] = -1; arch[n] = a; const d = dims(a); ln[n] = d[0]; wd[n] = d[1]; }

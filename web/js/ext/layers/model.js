@@ -84,14 +84,18 @@ export const SITE_RULES = {
 export function createModel(w) {
   const m = {
     w, version: 0, data: {},
-    net: null, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
+    get net() {
+      const d = m.data.infrastructure;
+      if (d && (!m._net || m._netV !== w.coastV)) { m._netV = w.coastV; m._net = prepareNetwork(w, d); }
+      return d ? m._net : null;
+    }, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
     rangeById: new Map(),
     _vis: new Map(),
   };
   m.setData = (name, data) => {
     m.data[name] = data || null;
     if (name === "infrastructure") {
-      m.net = data ? prepareNetwork(w, data) : null;
+      m._net = null; // (built on first use, and again when the OSM coast changes the land mask: ext/islands2d coastV)
       m.ports = (data?.ports || []).filter(okCell(w)).map((p) => ({
         kind: "port", data: p, cell: p.cell, tier: PORT_TIER[p.class] ?? portTier(p), prio: 300 + (p.rank || 999),
         minRpx: SITE_RULES.port.minRpx(p), pref: waterAngle(w, p),

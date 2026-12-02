@@ -140,23 +140,24 @@ COAST_TOLS = {"100": 0.5, "10": 0.05}  # file suffix (m) → Douglas–Peucker t
 PIER_HW, PIER_OUT, PIER_REACH = 0.6, 0.75, 5.0  # (120 m, 150 m, 1 km)
 
 
-def inland(xy, p):
+def inland(xy, p, closed=False):
     """Is p on the land side of the open chain? The chain closed over the top of the map, as the 2D map closes it
-    (ext/islands2d/coast.js winding: the land is north and west of the mainland coast); even-odd, a ray to +x."""
-    ring = np.vstack([xy, [[xy[-1, 0], xy[:, 1].min() - 1], [xy[0, 0], xy[:, 1].min() - 1]]])
+    (ext/islands2d/coast.js winding: the land is north and west of the mainland coast); even-odd, a ray to +x. closed:
+    xy is an island's ring, p inside it."""
+    ring = xy if closed else np.vstack([xy, [[xy[-1, 0], xy[:, 1].min() - 1], [xy[0, 0], xy[:, 1].min() - 1]]])
     a, b = ring, np.roll(ring, -1, axis=0)
     cross = (a[:, 1] > p[1]) != (b[:, 1] > p[1])
     x = a[:, 0] + (p[1] - a[:, 1]) * (b[:, 0] - a[:, 0]) / np.where(b[:, 1] == a[:, 1], 1, b[:, 1] - a[:, 1])
     return bool(np.count_nonzero(cross & (x > p[0])) % 2)
 
 
-def piers(xy, pts, reach=PIER_REACH):
+def piers(xy, pts, reach=PIER_REACH, closed=False):
     """The chain with a pier out to each point that falls on its sea side within reach (a seaport area's point off the
     drawn coast: the map never stands a port on the sea, and never moves one, main 2026-12-02): from the nearest point
     of the chain, straight out past the point, as land. Pure: tests/test_islands2d.py."""
     xy = np.asarray(xy, dtype=np.float64)
     for p in np.asarray(pts, dtype=np.float64).reshape(-1, 2):
-        if inland(xy, p):
+        if inland(xy, p, closed):
             continue
         a, ab = xy[:-1], np.diff(xy, axis=0)
         t = np.clip(((p - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-12), 0, 1)
@@ -170,6 +171,27 @@ def piers(xy, pts, reach=PIER_REACH):
         ins = np.array([P - u * PIER_HW, P - u * PIER_HW + n * L, P + u * PIER_HW + n * L, P + u * PIER_HW])
         xy = np.concatenate([xy[: k + 1], ins, xy[k + 1:]])
     return xy
+
+
+def _seg_dist(xy, p):
+    a, ab = xy[:-1], np.diff(xy, axis=0)
+    t = np.clip(((p - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-12), 0, 1)
+    return float(np.hypot(*(a + ab * t[:, None] - p).T).min())
+
+
+def pier_owners(points, pieces, reach=PIER_REACH):
+    """{piece index: [points]}: each seaport point that is on no piece's land (pieces: (xy, closed), the mainland chain
+    open, the islands closed) goes to the nearest piece, within reach; so a port on an island never gets a pier from the
+    mainland nor from an islet beside it. Pure: tests/test_islands2d.py."""
+    out = {}
+    for p in np.asarray(points, dtype=np.float64).reshape(-1, 2):
+        if any(inland(xy, p, closed) for xy, closed in pieces if not closed or (xy.min(0) <= p).all() and (p <= xy.max(0)).all()):
+            continue
+        d = [_seg_dist(xy, p) for xy, _ in pieces]
+        k = int(np.argmin(d))
+        if d[k] <= reach:
+            out.setdefault(k, []).append((float(p[0]), float(p[1])))
+    return out
 
 
 def _keep_points():
@@ -196,43 +218,43 @@ def build():
     W = World()
     ways, srcs = coast_ways()
     rings = rings_of(ways)
-    out, kept = [], 0
+    small, bigs = [], []
     for r in rings:
         xy = np.array([W.proj(lon, lat) for lon, lat in r], dtype=np.float64)
         km2 = area(xy) * 0.04  # (map unit = 0.2 km)
-        if not (MIN_KM2 <= km2 <= MAX_KM2):
-            continue
-        keep = dp(xy, TOL)
-        if len(keep) < 4:
-            keep = list(range(0, len(xy), max(1, len(xy) // 4)))[:4] + [len(xy) - 1]
-        q = np.round(xy[keep] * Q).astype(np.int64)
+        if MIN_KM2 <= km2 <= MAX_KM2:
+            small.append((xy, km2))
+        elif MAX_KM2 < km2 <= BIG_MAX_KM2 and _on_vietnam(W, xy):
+            bigs.append((xy, km2))
+    main = [np.array([W.proj(lon, lat) for lon, lat in c], dtype=np.float64) for c in chains_of(ways)]
+    main = [xy for xy in main if _on_vietnam(W, xy)]
+    pieces = [(xy, False) for xy in main] + [(xy, True) for xy, _ in small + bigs]
+    owners = pier_owners(_keep_points(), pieces)
+    at = lambda k: owners.get(k, [])  # (the seaport points a piece's pier reaches)
+    out = []
+    for k, (xy, km2) in enumerate(small, len(main)):
+        ix = dp(xy, TOL)
+        if len(ix) < 4:
+            ix = list(range(0, len(xy), max(1, len(xy) // 4)))[:4] + [len(xy) - 1]
+        q = np.round(piers(xy[ix], at(k), closed=True) * Q).astype(np.int64)
         d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64))
         out.append({"a": round(km2, 4), "p": d.ravel().tolist()})
-        kept += 1
+    kept = len(out)
     out.sort(key=lambda o: -o["a"])
     doc = {"version": 1, "q": Q, "rules": RULES, "sources": srcs, "islands": out}
     write_web("islands2d.json", doc)
     big = []
-    for r in rings:
-        xy = np.array([W.proj(lon, lat) for lon, lat in r], dtype=np.float64)
-        km2 = area(xy) * 0.04
-        if not (MAX_KM2 < km2 <= BIG_MAX_KM2):
-            continue
-        if not _on_vietnam(W, xy):
-            continue
-        q = np.round(xy[dp(xy, TOL)] * Q).astype(np.int64)
+    for k, (xy, km2) in enumerate(bigs, len(main) + len(small)):
+        q = np.round(piers(xy[dp(xy, TOL)], at(k), closed=True) * Q).astype(np.int64)
         d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64))
         big.append({"a": round(km2, 2), "p": d.ravel().tolist()})
     big.sort(key=lambda o: -o["a"])
     write_web("islands2d_big.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": f"Coastline rings of {MAX_KM2} to {BIG_MAX_KM2} km² whose middle is on Vietnam's land (the big islands; the small ones are islands2d.json)."}, "sources": srcs, "islands": big})
-    main = [np.array([W.proj(lon, lat) for lon, lat in c], dtype=np.float64) for c in chains_of(ways)]
-    main = [xy for xy in main if _on_vietnam(W, xy)]
-    keep = _keep_points()
     for suf, tol in COAST_TOLS.items():
         ch = []
-        for xy in main:
+        for k, xy in enumerate(main):
             side = _side(W, xy)
-            q = np.round(piers(xy[dp(xy, tol)], keep) * Q).astype(np.int64)
+            q = np.round(piers(xy[dp(xy, tol)], at(k)) * Q).astype(np.int64)
             d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64))
             ch.append({"side": side, "p": d.ravel().tolist()})
         write_web(f"coast2d_{suf}.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": "The open coastline chains that touch Vietnam's land: the mainland coast, Hà Tiên to Móng Cái (owner 2026-12-02).", "geometry": f"Projected to map units, simplified (Douglas–Peucker, {tol * 200:.0f} m), integers of map units × {Q}, delta-encoded; side: +1 land on the left of the chain in map units, -1 on the right.", "piers": f"A seaport's point (flows.json) on the sea side of the coast gets a pier out to it, {PIER_HW * 400:.0f} m wide, running {PIER_OUT * 200:.0f} m past it (the map never stands a port on the sea, nor moves one)."}, "sources": srcs, "chains": ch})

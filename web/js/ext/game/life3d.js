@@ -10,7 +10,7 @@
 // dialogue and the Map panel notes like the atlas's).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { loadCatalog, visualOf, archetype, pick, slotOf, seedOf } from "../../core/entities.js";
-import { dayOf, moodOf, regionOf, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
+import { dayOf, moodOf, regionOf, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
 import { charIds } from "./chars.js";
 import { freshWeather, VN_MS } from "../../core/clock.js";
 import { getAsset, needLevel } from "./assets.js";
@@ -213,9 +213,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   const P = { x: 0, y: 0, face: 0 };
   function place(s, ms) {
     const { p, q, g, j, m } = s;
-    if (q.loop) strollAt(q, j, g.n, ms, P); else { const o = q.slots[j]; P.x = q.x + o.x; P.y = q.y + o.y; P.face = o.face; }
+    memberAt(q, j, g.n, ms, P); // (core/life: strollers on their loop, the rest milling round their spot)
     const x = p.x + P.x, y = p.y + P.y;
-    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = P.face + Math.PI / 2; m.speed = q.loop ? q.v : 0;
+    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = P.face + Math.PI / 2; m.speed = P.v;
   }
   return {
     /** Each frame: (re)build the groups once a second or after 15 m, then move the strollers. S: the mode (hour, clock, rainFix). */

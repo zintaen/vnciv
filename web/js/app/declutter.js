@@ -6,7 +6,7 @@
 //   d.reset(cell)                     a new frame (or a new static render); cell = grid size in the box units
 //   d.seed(boxes, p, owner)           boxes [[x0, y0, x1, y1], …] already on the map (labels, static icons)
 //   d.claim(x0, y0, x1, y1, p, owner) → true: free, recorded (draw it); false: hide it (or count it into a badge)
-//   d.free(x0, y0, x1, y1, p, owner)  the same test without recording
+//   d.free(x0, y0, x1, y1, p, owner, pmax)  the same test without recording (pmax: boxes above it ignored)
 //
 // Units are the caller's (the atlas uses map units, so static boxes seed the frame unchanged). A box only collides
 // with boxes of another owner (a crowd's figures may touch each other; a layer declutters within itself as it likes)
@@ -34,14 +34,14 @@ export function createDeclutter() {
       }
     }
   }
-  function hits(T, x0, y0, x1, y1, p, o, strict) {
+  function hits(T, x0, y0, x1, y1, p, o, strict, pmax = Infinity) {
     for (let gx = Math.floor(x0 / cell), gx1 = Math.floor(x1 / cell); gx <= gx1; gx++) {
       for (let gy = Math.floor(y0 / cell), gy1 = Math.floor(y1 / cell); gy <= gy1; gy++) {
         const a = T.g.get(key(gx, gy));
         if (!a) continue;
         for (const i of a) {
           const q = T.b[i];
-          if (q[5] === o || (strict ? q[4] <= p : q[4] < p)) continue;
+          if (q[5] === o || (strict ? q[4] <= p : q[4] < p) || q[4] > pmax) continue;
           if (x0 < q[2] && q[0] < x1 && y0 < q[3] && q[1] < y1) return true;
         }
       }
@@ -66,7 +66,7 @@ export function createDeclutter() {
     seed(boxes, p = PRIORITY.label, owner = "static") {
       for (const q of boxes || []) add(cur, q[0], q[1], q[2], q[3], p, owner);
     },
-    free: (x0, y0, x1, y1, p = 0, owner = "") => !hits(cur, x0, y0, x1, y1, p, owner, false) && !hits(prev, x0, y0, x1, y1, p, owner, true),
+    free: (x0, y0, x1, y1, p = 0, owner = "", pmax = Infinity) => !hits(cur, x0, y0, x1, y1, p, owner, false, pmax) && !hits(prev, x0, y0, x1, y1, p, owner, true, pmax),
     claim(x0, y0, x1, y1, p = 0, owner = "") {
       if (!d.free(x0, y0, x1, y1, p, owner)) return false;
       add(cur, x0, y0, x1, y1, p, owner);

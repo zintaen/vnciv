@@ -35,12 +35,15 @@ export const RAIL2_MIN_RPX = 18;
 const DETAIL_RPX = 30; // cobbles, centre dashes, sleepers
 
 const grounds = new WeakMap(); // bridges array → predicate
-/** Where a road may run: land, or within half a hex of a real long bridge (infrastructure.json bridges). */
+/** Where a road may run: land, or on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span.
+ *  (Half a hex round any bridge let the hex roads run out over Đà Nẵng's bay beside the Nam Ô bridge, loop 2D: no road
+ *  over water but on a mapped bridge.) */
+export const BRIDGE_REACH = 0.12; // hex radii
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
   let f = grounds.get(key);
   if (!f) {
-    const r = 0.5 * w.grid.R, B = bridges || [];
+    const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
     f = (x, y) => landAt(w, x, y) || B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
     grounds.set(key, f);
   }
@@ -114,7 +117,7 @@ function buildPieces(w, links, classes, offsetOf = null, ground = null) {
       } else {
         for (const e of ends) {
           if (ground) for (let k = 0; k <= N; k++) { px[k] = hx + ((e[0] - hx) * k) / N; py[k] = hy + ((e[1] - hy) * k) / N; }
-          if (ground && !allOn()) cut(p);
+          if (ground && !allOn()) cut(p); // (cut, not left out: the movers run every link, street/geom chainRoads)
           else { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
         }
       }
@@ -135,12 +138,34 @@ export function prepareNetwork(w, infra) {
   const R = w.grid.R;
   // Rail on a road link runs alongside it (a fifth of a hex to the side); elsewhere on the centre line.
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
+  const roadTiles = buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges));
+  bridgeSpans(w, roads, infra?.bridges || [], roadTiles);
   return {
-    roads: buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges)),
+    roads: roadTiles,
     rail: buildPieces(w, rail, [1, 0], railOff),
     roadLinks,
     counts: { roads: roads.length, rail: rail.length },
   };
+}
+
+// The real span of each long bridge a road link crosses water by (its midpoint within half a hex of the link): drawn
+// as that link's road, so a crossing stays connected now that a hex road over water is cut a short reach off the span
+// (roadGround). A bridge no drawn road reaches is left to the bridges layer (ext/poi).
+function bridgeSpans(w, links, bridges, tiles) {
+  if (!bridges.length || !links.length) return;
+  const g = w.grid, R = g.R, byKey = new Map(tiles.map((t) => [`${Math.floor((t.x0 + R) / TILE_KM)},${Math.floor((t.y0 + R) / TILE_KM)}`, t]));
+  for (const b of bridges) {
+    const mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
+    let cls = -1, bd = 0.5 * R;
+    for (const [a, c, k] of links) { const d = segDist(mx, my, g.cx(a), g.cy(a), g.cx(c), g.cy(c)); if (d < bd) { bd = d; cls = k; } }
+    if (cls < 0) continue;
+    const key = `${Math.floor(mx / TILE_KM)},${Math.floor(my / TILE_KM)}`;
+    let t = byKey.get(key);
+    if (!t) { t = { x0: mx - R, y0: my - R, x1: mx + R, y1: my + R, paths: {} }; tiles.push(t); byKey.set(key, t); }
+    t.x0 = Math.min(t.x0, b[0], b[2]); t.y0 = Math.min(t.y0, b[1], b[3]); t.x1 = Math.max(t.x1, b[0], b[2]); t.y1 = Math.max(t.y1, b[1], b[3]);
+    const p = t.paths[cls] || (t.paths[cls] = new Path2D());
+    p.moveTo(b[0], b[1]); p.lineTo(b[2], b[3]);
+  }
 }
 
 function visibleTiles(tiles, vp, pad) {

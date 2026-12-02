@@ -5,7 +5,8 @@ CHECKS = [
     # the country's regional life (ext/people/life2d.js country(): the role-play's plan per z9 tile) never stands a kind on
     # a hex the map draws as a city tile when its catalog habitat leaves cities out (core/rules.js habitatOk; loop 2D
     # round 1: buffalo, herders and village houses on Cà Mau's and Hà Nội's city blocks, a third of the catalog figures
-    # drawn there). What remains is the life at places (markets, streets: picked by place, not by land cover).
+    # drawn there). Life at places is exempt (markets, streets: an activity's members, picked by place); a city tile
+    # stands for the catalog's "city" and "town" (render/art/city.js CITY_COVER).
     dict(name="rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazing on Cà Mau's blocks)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[3731.6, 8112, 40], [4131, 1511, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__HB = R; })"),
@@ -13,12 +14,88 @@ CHECKS = [
          expect="__HB.every((r) => r.figures > 300 && r.habitat <= 0.13 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
     # the country's regional life is thinned to one figure a drawn footprint (life2d.js C_FOOT): from the region zoom on,
     # a tile's whole 3 km life disc of herds and ponds no longer piles into one grey blob (loop 2D round 1: Vinh at
-    # s=3.2, 37 catalog figures in one 32 px cell; s=1, 272)
+    # s=3.2, 37 catalog figures in one 32 px cell; s=1, 272); the v2 street tiles' things too (round 5: Hà Nội's mapped
+    # stalls, lamps and signs, 315 in one cell at s 3.2); the precondition (the page drew figures) at a floor models mode
+    # meets under load too (it draws fewer a frame: 3000 failed it)
     dict(name="rules 2D: catalog figures never pile up into a blob (one a drawn footprint)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4005, 2663, 3.2], [4005, 2663, 1], [4250, 1700, 2.6]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__CR = R; })"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4005, 2663, 3.2], [4005, 2663, 1], [4250, 1700, 2.6], [4131, 1511, 3.2], [4131, 1511, 2]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__CR = R; })"),
                 ("until", "!!window.__CR", 180000)],
-         expect="__CR.every((r) => r.figures > 3000) && __CR[0].crowd <= 20 && __CR[1].crowd <= 60 && __CR[2].crowd <= 25 || (console.log(JSON.stringify(__CR.map((r) => [r.figures, r.crowd]))), false)"),
+         expect="__CR.every((r) => r.figures > 300) && __CR[0].crowd <= 20 && __CR[1].crowd <= 60 && __CR[2].crowd <= 25 && __CR[3].crowd <= 25 && __CR[4].crowd <= 25 || (console.log(JSON.stringify(__CR.map((r) => [r.figures, r.crowd]))), false)"),
+    # road vehicles on drawn roads at the zooms between the hex roads and the square's streets too (loop 2D round 2: the
+    # regional layer's cyclos circled a ring over Hà Nội's blocks at s=10–12, outside the scene square; from MID_RPX on
+    # they come from the street layer's VEH mix on the drawn roads)
+    dict(name="rules 2D: no road vehicle off the drawn roads round Hà Nội's old quarter (s 10, 12)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [10, 12]) R.push(await m.check({ x: 4131, y: 1511, s, ms: 900, glyphs: false })); window.__OQ = R; })"),
+                ("until", "!!window.__OQ", 120000)],
+         expect="__OQ.every((r) => r.vehicles > 50 && r.offRoad === 0) || (console.log(JSON.stringify(__OQ.map((r) => [r.vehicles, r.offRoad, r.offRoadAt.slice(0, 3)]))), false)"),
+    # planes and ships pass under the city plates too (render/map.js seeds every frame's motion declutter with the plates'
+    # boxes; loop 2D round 3: traffic icons over the plates at the national and country zooms, 13 in a sweep)
+    sweep("no traffic icon over a city plate at the national and country zooms",
+          [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=5583.8, s=0.3), dict(x=7786.3, y=5583.8, s=0.3)],
+          "F.every((f) => !f.error && f.overlaps.markers.length === 0)"),
+    # one river, one colour, one edge: the Hậu at Cần Thơ's square edge (s 40) sampled across and along its ribbon, inside
+    # the square and out (loop 2D round 5: the provinces' colour bands, drawn over the rivers, tinted each half of a
+    # border river by its province, and the square's veil faded the half inside it; now the bands go under the rivers and
+    # the veil leaves them out)
+    dict(name="2D water: one river reads as one colour across a province border and a scene square's edge (the Hậu at Cần Thơ)",
+         url="#at=4098.7,7635.8,40",
+         steps=[("wait", 8000),
+                ("js", "(() => { const cam = __app.cam, w = __app.w, cv = document.getElementById('map'), d = cv.width / cam.w, img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), px = (x, y) => { const i = (Math.round(y * d) * cv.width + Math.round(x * d)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };"
+                       " const r = w.raw.rivers.find((q) => q.name === 'Sông Hậu' && q.pts.some((v, k) => !(k % 2) && Math.hypot(v - cam.x, q.pts[k + 1] - cam.y) < 15)); const p = r.pts, out = [];"
+                       " for (let k = 0; k + 3 < p.length; k += 2) for (const f of [0.25, 0.5, 0.75]) { const x = p[k] + (p[k + 2] - p[k]) * f, y = p[k + 1] + (p[k + 3] - p[k + 1]) * f, L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, nx = -(p[k + 3] - p[k + 1]) / L, ny = (p[k + 2] - p[k]) / L;"
+                       " for (const o of [-1.2, 1.2]) { const [sx, sy] = cam.toScreen(x + nx * o, y + ny * o); if (sx < 20 || sy < 60 || sx > cam.w - 20 || sy > cam.h - 20) continue; out.push(px(sx, sy)); } }"
+                       " let worst = 0; for (const u of out) for (const v of out) worst = Math.max(worst, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])); window.__RV = { n: out.length, worst: Math.round(worst), sample: out.slice(0, 6) }; })()")],
+         expect="__RV.n >= 8 && __RV.worst < 16 || (console.log(JSON.stringify(__RV)), false)"),
+    # through a wheel zoom and a pinch the figures stay where they stand and who is drawn stays drawn (probe2d.js
+    # gestureChurn): every layer's figures on the map's own camera (anchorDrift <= 1 px), and per layer the share of
+    # figures that came or went a frame, over what the layer churns at rest, <= 1.5% (loop 2D "sliding": the people's
+    # one-a-bin grid sat on the screen and re-picked 1% of the crowd a frame; the traffic hid under the moving crowds'
+    # boxes, 3-5% a frame, 9% through a pinch; its density followed last frame's count; at rest it blinked out at the
+    # labels' box edges, a third of it every frame, instead of sliding under them)
+    dict(name="rules 2D: figures stay put at rest and through a wheel zoom and a pinch (drift <= 1 px, churn <= 2.5% at rest, over rest <= 1.5% a frame)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4575, 7222], [4131, 1511]]) { const o = {}; for (const how of ['rest', 'wheel', 'pinch']) o[how] = await m.gestureChurn({ x, y, s: 3, how }); R.push(o); } window.__GC = R; })"),
+                ("until", "!!window.__GC", 240000)],
+         expect="__GC.every((r) => Object.values(r.rest.churn).every((c) => c.n < 50 || c.in + c.out <= 0.025) && ['wheel', 'pinch'].every((h) => r[h].drift.max <= 1 && Object.entries(r[h].churn).every(([l, c]) => c.n < 50 || c.in + c.out - (r.rest.churn[l] ? r.rest.churn[l].in + r.rest.churn[l].out : 0) <= 0.015))) || (console.log(JSON.stringify(__GC.map((r) => Object.fromEntries(Object.entries(r).map(([h, v]) => [h, [v.drift.max, Object.fromEntries(Object.entries(v.churn).filter(([, c]) => c.n >= 50).map(([l, c]) => [l, +(c.in + c.out).toFixed(3)]))]]))))), false)"),
+    # waterways by class and size, under the roads (ext/sacred "sacred-waterways", a static layer with the rivers): the
+    # canals and streams cover <= 8% of the map at Cần Thơ and Long An from the region zoom to 5 m/px (loop 2D: every
+    # canal from Rpx 10 as a 2.5 px line over the roads, 14-15% of the view at s 3.2)
+    dict(name="2D water: canals and streams cover at most 8% of the map round Cần Thơ and Long An (s 3.2, 10, 40)",
+         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
+                ("until", "!!window.__WC", 240000)],
+         expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
+    # life by the people who live there (ext/people life2d.js popK: the commune's density; the country's life by mapped
+    # houses): Côn Đảo (~10k residents, 86 a km²) at s 8 at 16:30 draws a few dozen figures a frame, not hundreds, while
+    # TP.HCM's and Hà Nội's cores keep their crowds (loop 2D, owner: 609 figures a frame over the island)
+    dict(name="rules 2D: life follows population: Côn Đảo sparse, the big cities full (16:30, figures a frame)",
+         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { Date.now = () => Date.parse('2026-06-15T09:30:00Z'); const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
+                ("until", "!!window.__PD", 180000)],
+         expect="__PD[0] <= 200 && __PD[1] >= 1000 && __PD[2] >= 1200 || (console.log(JSON.stringify(__PD)), false)"),
+    # no road over water but on a mapped bridge (render/art/improvements.js roadGround: land, or within BRIDGE_REACH of a
+    # long bridge's span; bridgeSpans draws the span itself on the road it carries): every hex road chain sampled, the
+    # water points the map draws road on all lie on a bridge, and the bay off Đà Nẵng is not road ground (loop 2D: half a
+    # hex round any bridge ran the hex roads out over the bay beside the Nam Ô bridge)
+    dict(name="rules 2D: no road over water but on a mapped bridge (every hex road; the bay off Đà Nẵng)",
+         steps=[("js", "Promise.all(['render/art/improvements.js', 'render/art/water.js', 'ext/street/geom.js', 'core/util.js'].map((p) => import('./js/' + p))).then(async ([IMP, WT, G, U]) => { const infra = await __app.loadData('infrastructure'), B = infra.bridges || [], w = __app.w, gr = IMP.roadGround(w, B), reach = IMP.BRIDGE_REACH * w.grid.R; let n = 0, bad = 0; for (const c of [0, 1]) for (const pl of G.chainRoads(w.grid, infra.roads, c)) { const xy = pl.xy; for (let k = 0; k + 3 < xy.length; k += 2) for (let t = 0; t < 8; t++) { const x = xy[k] + (xy[k + 2] - xy[k]) * t / 8, y = xy[k + 1] + (xy[k + 3] - xy[k + 1]) * t / 8; if (WT.landAt(w, x, y) || !gr(x, y)) continue; n++; if (!B.some((b) => U.segDist(x, y, b[0], b[1], b[2], b[3]) <= reach + 1e-9)) bad++; } } window.__BR = { n, bad, bay: gr(5343.4, 4233.2), bridges: B.length }; })"),
+                ("until", "!!window.__BR", 60000)],
+         expect="__BR.bridges > 100 && __BR.bad === 0 && __BR.bay === false || (console.log(JSON.stringify(__BR)), false)"),
+    # the ambient hex-road traffic steps aside where a scene square's veil hides the hex road (ext/world veiledAt; the
+    # square's own streets carry it there): Quy Nhơn at s 6 (loop 2D: hex-road motorbikes through the veiled middle)
+    dict(name="rules 2D: no road vehicle off the drawn roads under a scene square's veil (Quy Nhơn, s 6)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { window.__QN = await m.check({ x: 5820, y: 5600, s: 6, ms: 900, glyphs: false }); })"),
+                ("until", "!!window.__QN", 120000)],
+         expect="__QN.vehicles > 20 && __QN.offRoad === 0 || (console.log(JSON.stringify([__QN.vehicles, __QN.offRoad, __QN.offRoadAt.slice(0, 3)])), false)"),
+    # vessels only on water the map draws (render/art/water.js waterDrawnAt: the sea, a lake's cells, a river's ribbon):
+    # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
+    # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)
+    dict(name="rules 2D: boats only on water the map draws (Cần Thơ, a highway view, the Mekong)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1], [4797.7, 7449.5, 1], [4190, 7878.4, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
+                ("until", "!!window.__BT", 180000)],
+         expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
     # buildings and structures never above their true size, in models mode (the owner's machine runs it; the headless
     # default is the baked sprites, where these models are not baked and nothing showed): over TP.HCM and Hà Nội from the
     # region zoom in, through wheel steps and a pan (loop 2D hotfix: the country plan's tube houses on the figures' size

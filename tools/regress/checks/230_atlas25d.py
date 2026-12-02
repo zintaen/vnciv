@@ -49,6 +49,11 @@ CHECKS = [
          url="?twofive=1#at=4124,1513.5,160",
          init="window.__CUE = ''; setInterval(() => { const c = window.__app?.atlas25dCue?.(); if (c) window.__CUE = c; }, 100)",
          steps=[("until", "__app.cam.scale >= 150 && __app.atlas25d?.stats.mode === 'world'", 240000), ("wait", 1000),
-                ("save", "r", "({ s: __app.cam.scale, cue: window.__CUE, now: __app.atlas25dCue(), mode: __app.atlas25d.stats.mode })")],
-         expect="S.r.s === 160 && S.r.cue.includes('2.5D') && S.r.cue.includes('%') && S.r.now === '' && S.r.mode === 'world' || (console.log(JSON.stringify(S.r)), false)"),
+                ("save", "r", "({ s: __app.cam.scale, cue: window.__CUE, now: __app.atlas25dCue(), mode: __app.atlas25d.stats.mode })"),
+                # the world let go (an idle drop, a slow device: the limit back to 40) and built again: the link's zoom again
+                # (the deploy smoke of fdfa678 on a slow runner stayed at 40 after such a drop)
+                ("js", "__app.atlas25d.drop()"), ("wait", 500), ("save", "dropped", "__app.cam.scale"),
+                ("until", "__app.cam.scale >= 150 && __app.atlas25d.stats.mode === 'world'", 240000), ("save", "back", "__app.cam.scale")],
+         expect="S.r.s === 160 && S.r.cue.includes('2.5D') && S.r.cue.includes('%') && S.r.now === '' && S.r.mode === 'world' && S.dropped === 40 && S.back === 160"
+                " || (console.log(JSON.stringify(S)), false)"),
 ]

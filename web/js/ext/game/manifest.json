@@ -2,7 +2,7 @@
  "order": 450,
  "late": "[#&]game=",
  "budget": {
-  "feature": 1344,
+  "feature": 1352,
   "note": "1341 (2026-12-01, seams S1: world.js into 19 scene systems, stream.js into 5 tile systems, mode.js hooks into 7 features, logic/frame.js + logic/collide.js, core/rules/<family>.js, registry.js: +23.3 kB source gzip from per-file gzip context and imports; built and minified the role-play's chunks grow 879.96 -> 884.84 kB (+4.88); lazy, the mode only); 1317 (2026-12-01, osmfull: core/rules.js thingProbe and the per-set street checks +1.4 kB, geom.js roof shares and building parts +0.3, place.js infer spacing +0.2, the camera arm over the roofs +0.5; lazy, the mode only); 1305 (2026-11-30, real3: cover.js 2.5 kB lazy chunk, ground.js PBR layers +3 kB, assets.js leaf cards + wind +2 kB, squid lamps; lazy, the mode only); 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts",
   "chunks": {
    "js/ext/game/life/interior.js": 30,
@@ -43,7 +43,7 @@
    "game/hn.json": "345",
    "game/hcm.json": "188"
   },
-  "built": 664.5,
-  "built_note": "660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
+  "built": 666.3,
+  "built_note": "665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
  }
 }

@@ -28,3 +28,11 @@ const len = (re) => { const a = rows.find((r) => re.test(r.id)); const t = a?.vi
 const buffalo = len(/buffalo/), person = len(/^person\./), duck = len(/duck/);
 assert.ok(buffalo > person && person > duck, JSON.stringify({ buffalo, person, duck }));
 console.log("scale ok");
+
+// an upright thing (a 7.5 m lamp post) stands at most UPRIGHT_MAX_M tall on the law; a person, a bus (longer than tall) keep it
+{
+  const { uprightFit, UPRIGHT_MAX_M } = await import("./scale.js");
+  assert.equal(uprightFit(10, [0.36, 7.54, 2.42]) * 7.54, 10 * UPRIGHT_MAX_M);
+  assert.equal(uprightFit(10, [0.5, 1.7, 0.3]), 10);
+  assert.equal(uprightFit(10, [2.5, 3.2, 11]), 10);
+}

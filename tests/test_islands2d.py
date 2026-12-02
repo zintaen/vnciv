@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from pipeline.build.ext_islands2d import MAX_KM2, MIN_KM2, rings_of
+from pipeline.build.ext_islands2d import BIG_MAX_KM2, MAX_KM2, MIN_KM2, rings_of
 from pipeline.sources import SOURCES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +50,17 @@ class Data(unittest.TestCase):
 
     def test_size(self):
         self.assertLess(len(gzip.compress(DOC.read_bytes())), 1_500_000)
+
+
+class Big(unittest.TestCase):
+    """islands2d_big.json: the big islands drawn from their real outline (loop 2D: Phú Quốc read as an oval)."""
+    def test_big_islands(self):
+        doc = json.loads((ROOT / "web/data/islands2d_big.json").read_text())
+        q = doc["q"]
+        self.assertTrue(all(MAX_KM2 < o["a"] <= BIG_MAX_KM2 for o in doc["islands"]))
+        mids = [(sum(o["p"][0::2][:1]) / q, o["a"]) for o in doc["islands"]]
+        self.assertTrue(any(3000 < x < 3200 and a > 400 for x, a in mids), "Phú Quốc's outline is in")
+        self.assertLess(len(gzip.compress((ROOT / "web/data/islands2d_big.json").read_bytes())), 60_000, "a small lazy file")
 
 
 if __name__ == "__main__":

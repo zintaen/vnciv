@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeRoads, allowed, forbidden, signInfo } from "./roads.js";
 import { buildGraph, lightAt } from "./graph.js";
-import { createTraffic } from "./traffic.js";
+import { createTraffic, boxesOverlap } from "./traffic.js";
 
 const DIR = new URL("../../data/core/roads/", import.meta.url);
 const doc = (id) => JSON.parse(readFileSync(new URL(`${id}.json`, DIR)));
@@ -54,10 +54,10 @@ function run(seed) {
     }
     if (k % 100 === 0) trace.push(sim.agents.map((a) => `${a.id}:${a.x.toFixed(2)},${a.y.toFixed(2)}`).join(";"));
   }
-  // no two agents in one lane closer than their half lengths
+  // no two bodies of one lane overlapping (as sim.test.mjs: a motorbike that filtered past a car stands beside it)
   const lanes = new Map();
   for (const a of sim.agents) { const k = `${a.e.id}:${a.dir}:${a.lane}`; (lanes.get(k) || lanes.set(k, []).get(k)).push(a); }
-  for (const l of lanes.values()) { l.sort((p, q) => p.s - q.s); for (let i = 1; i < l.length; i++) assert.ok(l[i].s - l[i - 1].s >= (l[i].len + l[i - 1].len) / 2 - 0.5, "overlap"); }
+  for (const l of lanes.values()) { l.sort((p, q) => p.s - q.s); for (let i = 1; i < l.length; i++) assert.ok(!boxesOverlap(l[i], l[i - 1], 0.15), "overlap"); }
   return trace.join("|");
 }
 assert.equal(run(7), run(7), "same seed ⇒ same traffic");

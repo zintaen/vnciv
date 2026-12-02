@@ -43,7 +43,9 @@ Handoff 2026-12-01 (previous session):
 - **L3 root cause:** hex-cell ownership vs the real border. QL.22 is drawn about 1.5 km into Cambodia. Clip national
   roads to the national outline at close zoom.
 - **Lower:**
-  - 3–9 delta road vehicles 2–4 px off-road at s 10 (street/index, one hex-road end).
+  - CLOSED 2026-12-02: the "delta road vehicles off-road" class. Its cause was hex-road traffic under a scene square's
+    veil (fixed: ext/world veiledAt). A survey at s 3/10 over HCM, Hà Nội, Cần Thơ, the Mekong, Đà Nẵng, Vinh, Huế and
+    Quy Nhơn found 0 off-road of 160-7200 vehicles in both modes.
   - Habitat counts are higher in models mode at Hà Nội; recheck the place-bound exemption there.
   - The sweep2d "Infinity" oversize and the 1760 px glyph blits are tool artefacts.
   - Living layer icons overlap traffic at L2.
@@ -55,10 +57,65 @@ Handoff 2026-12-01 (previous session):
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
 - CI-only regress failures (software GL, slower runner; pass locally on a GPU), in tools/regress/known_failures.txt with their causes: empty layers=, phone drag long task, motion2d (evening), pile up [models], city-tile habitat share (both modes). Make them wait on conditions (frames drawn, figures counted) rather than fixed frames or times, then take the lines off and lower MAX in tests/test_regress_known.py.
 
+- From main's review of HCM s12 21:30 models (2026-12-02):
+  - (fixed locally, next PR) a dense white speckle cloud over District 1: the 2.5D square traffic's lamp glows on
+    vehicles a tenth of a pixel long.
+  - The city reads as hexagon-shaped clusters at s12, with gaps between the hex cells (the owner complained about "lục
+    giác" before). Make it a rule if feasible: no visible tile-shape outline in built-up density (render/art/city.js).
+
+- From main's review of round 6 shot 03 (HCM s12, 2026-12-02), worked locally in round 7:
+  - (a) each city sub-tile was a hex-shaped stack of blocks (a honeycomb over the carpet): its built-up edge now wavers
+    by a fixed draw per tile (render/art/city.js gridLayout EDGE_WOBBLE);
+  - (b) pale round patches on the open land round TP.HCM: the suburb cells' ground (paintSuburbGround), on the hex
+    lattice: now a few faint lobes, not one opaque disc;
+  - (c) District 1's street square as a round disc: its fade mask is now a centre disc and seven lobes by a fixed draw
+    (ext/world fadeDisc).
+
+- Audit 2026-12-02 (local tip, models mode, s 6, 10:00; shots in the loop's scratchpad audit/):
+  - MEDIUM: Đà Nẵng, hex-road stubs run out over the bay (three short tan pieces off the shore at s 6). Likely cause:
+    render/art/improvements.js roadGround allows water within 0.5 R (2.5 km) of any long bridge (Thuận Phước). Tighten
+    the bridge reach and check that the real bridges still connect.
+  - LOW: Đà Lạt, the place crowds round the market and the scene square read dense at s 6 (crowd 25 in one 32 px cell,
+    at the gate's bound); street traffic 3 off-road at s 12, once, not reproduced.
+  - LOW: pale suburb-ground patches still faintly visible round Đà Nẵng and Hà Nội (after round 7's lighter lobes).
+
+- LOW (round 8 review): two hex-road stubs on Đà Nẵng's beach run past the drawn coastline: render/art/water.js landAt
+  (the smoothed shore the roads are cut by) and the coast the map draws disagree there by a few hundred metres.
+  Dropping the spoke whole (LOW batch) left the movers on a link the map no longer drew (test_flows onroad), so it was
+  reverted to the cut. The root fix is the OSM mainland coast PR, where landAt and the drawn coast are one line.
+
+- Sweep 2026-12-02 (highland towns, islands, sea; both modes): invariants all 0 at Pleiku s6, Kon Tum s12, Hà Giang s6,
+  Điện Biên s6, Phú Quốc s3/s12, Côn Đảo s12 (crowd <= 18).
+  - MEDIUM: Phú Quốc (589 km²) draws as a smooth oval: islands2d.json keeps OSM coastline rings of 0.0005-60 km² only,
+    so the big islands come from the hex grid's smoothed shore. Raise the cap (pipeline/build islands2d, the OSM
+    extract) and let the map draw a big island's real outline instead of its hex cells; check Cát Bà too.
+  - LOW: at Trường Sa, "Đảo Sinh Tồn"'s label stands ~650 m off its islet at s 12 (the place point vs the OSM outline).
+
+- MEDIUM (main's review of islands v2, 2026-12-02): Cát Bà still the grid's smoothed coast. Its real outline is in
+  islands2d_big.json; ext/islands2d CLAIM (off) lets it claim the hexes inside it, but (a) its west edge meets Hải
+  Phòng's hexes on a straight cut (the grid has no mainland coastline there: take that stretch of OSM coast, lazy) and
+  (b) the land it adds gets the land field but not the hexes' figures and trees (the life layers place by hex land), so
+  it reads two-tone at s 12. Turn CLAIM on once both are seamless.
+
+- Sweep 2026-12-02 (central coast, both modes): Vinh, Thanh Hóa, Lý Sơn and Huế s6/s12 clean. LOW: Quy Nhơn s6, 1-7
+  street-layer motorbikes 2-3 px past the drawn road's edge near the city (the known "delta road vehicles off-road"
+  class: street/index chain ends at a hex road's end).
+
 - (from loop3d, 2026-12-01) One height per person archetype: 9 kit walkers are now a rigged figure's `visual.lod_far`
   with `scale.lod_k` (catalog). life2d draws them at that scale. The map's sticker sheets (twofive/models.js `school:
   P("walker_school")` and the others in run.js's figure size) still draw the kit model at its own height:
   walker_school at 1.52 m, where the archetype is 1.35 m. To fix, read the catalog's lod_k there.
+- Sweep 2026-12-02 (south and far north, both modes): Rạch Giá, Vũng Tàu, Lào Cai, Phan Thiết, Cà Mau s6/s12 clean.
+  CLOSED (OSM coastline runs within 3 km there: the hex is real coastal water, an estuary the 5 km grid isolates;
+  left as is, main's rule). Was LOW: Cà Mau (≈3597, 8325), one isolated "coastal water" hex (water code 2) inside the land draws as a perfectly round
+  pond with a shore ring at s6: the grid's lone sea cell. Either the world build reclassifies a lone sea hex inside land
+  as land or lake, or the shore smoothing drops one-hex water lobes.
+
+- LOW (Đà Nẵng s6, after the LOW batch): the short tan piece on the bay's west side by the railway is the Nam Ô bridge's
+  real span (infrastructure.json, both ends on land), drawn by bridgeSpans on QL1's link; its approach roads on the 5 km
+  grid run off it, so it reads as a lone piece. Needs the approach roads snapped to the span's ends (a road-geometry
+  change), not a drawing rule.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

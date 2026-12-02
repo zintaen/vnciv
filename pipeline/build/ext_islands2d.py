@@ -21,6 +21,10 @@ from .common import World
 from .ext_communes import dp
 
 MIN_KM2, MAX_KM2 = 0.0005, 60.0
+# the big islands (Phú Quốc, Cát Bà, Cái Bầu, Quan Lạn): their own lazy file, islands2d_big.json, fetched where one is in
+# view; the map draws their real outline over the grid's smoothed hex lobes (loop 2D: Phú Quốc read as an oval). The
+# mainland is far above BIG_MAX_KM2; a ring whose middle is not on Vietnam's land is left out (the neighbours' islands).
+BIG_MAX_KM2 = 5000.0
 TOL = 0.05  # Douglas–Peucker tolerance, map units (10 m)
 Q = 20      # stored coordinates: integers of map units × Q (1 cm of map unit = 10 m)
 
@@ -92,6 +96,13 @@ def rings_of(ways):
     return out
 
 
+def _on_vietnam(W, xy):
+    """Does the ring touch Vietnam's land as the grid has it (one of its vertices, or its middle, on a hex the grid gives
+    to Vietnam)? (Cát Bà's middle falls on a sea hex; the neighbours' islands touch none.)"""
+    pts = list(xy[:: max(1, len(xy) // 64)]) + [xy.mean(0)]
+    return any(W.land(W.grid.cell_at(float(x), float(y))) for x, y in pts)
+
+
 def area(xy):
     x, y = xy[:, 0], xy[:, 1]
     return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
@@ -117,6 +128,20 @@ def build():
     out.sort(key=lambda o: -o["a"])
     doc = {"version": 1, "q": Q, "rules": RULES, "sources": srcs, "islands": out}
     write_web("islands2d.json", doc)
+    big = []
+    for r in rings:
+        xy = np.array([W.proj(lon, lat) for lon, lat in r], dtype=np.float64)
+        km2 = area(xy) * 0.04
+        if not (MAX_KM2 < km2 <= BIG_MAX_KM2):
+            continue
+        if not _on_vietnam(W, xy):
+            continue
+        q = np.round(xy[dp(xy, TOL)] * Q).astype(np.int64)
+        d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64))
+        big.append({"a": round(km2, 2), "p": d.ravel().tolist()})
+    big.sort(key=lambda o: -o["a"])
+    write_web("islands2d_big.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": f"Coastline rings of {MAX_KM2} to {BIG_MAX_KM2} km² whose middle is on Vietnam's land (the big islands; the small ones are islands2d.json)."}, "sources": srcs, "islands": big})
+    print(f"    islands2d_big: {len(big)} big islands, {sum(len(o['p']) // 2 for o in big):,} vertices")
     print(f"    islands2d: {len(rings):,} closed coastline rings, {kept:,} kept, {sum(len(o['p']) // 2 for o in out):,} vertices")
 
 

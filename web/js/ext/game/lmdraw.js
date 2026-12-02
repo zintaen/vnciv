@@ -5,6 +5,7 @@
 // clean look). The scene's diorama (world.js) and the country layer (stream.js) both draw with it.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
+import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo } from "./assets.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
@@ -26,9 +27,10 @@ const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 }
 let texP = null;
 function loadDetail() {
   if (texP || !globalThis.document) return;
-  const ld = new TextureLoader();
-  texP = Promise.all(["albedo", "normal"].map((k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)))).then(([a, n]) => {
-    a.colorSpace = SRGBColorSpace; a.anisotropy = n.anisotropy = 8;
+  const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
+  const webp = (k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)).then((t) => { if (k === "albedo") t.colorSpace = SRGBColorSpace; return t; });
+  texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
+    a.anisotropy = n.anisotropy = 8;
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
 }

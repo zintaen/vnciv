@@ -13,6 +13,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, TextureLoader } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
+import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -304,7 +305,9 @@ function texOf(key) {
       const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.[lite ? "clean" : "real"]?.maxTex || 512;
       f = "tex/" + m.albedo.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0].file;
     }
-    const x = await new TextureLoader().loadAsync(url(f));
+    // the leaf atlas compressed where the transcoder may run (world/ktx2.js: tools/ktx2_twins.py, rows as the WebP's)
+    const webp = () => new TextureLoader().loadAsync(url(f));
+    const x = key === "fol" && ktxOK() ? await loadKTX2(url(f.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
     x.flipY = false; x.anisotropy = lite ? 2 : 4; // (glTF UVs; values used as they are, like the vertex colours)
     t.tex = x;
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }

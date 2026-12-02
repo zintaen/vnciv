@@ -152,7 +152,7 @@ def flow(b, base, name, opts, shots):
     # reload: still signed in, the key kept on this device, nothing pulled over the newer local copy
     rev = server(a)["save"]["rev"]
     a.reload()
-    a.wait_for_function("window.__game && __game.world && __game.player && __game.cloud && __game.cloud.html().includes('data-cloud')", timeout=90000)
+    a.wait_for_function("window.__game && __game.player && __game.cloud && __game.cloud.html().includes('data-cloud')", timeout=180000)
     a.evaluate(FREEZE)
     assert a.evaluate("!!__game.save.stamps['ps:e2e']"), f"{name}: kept after reload"
     assert server(a)["save"]["rev"] >= rev and not a.evaluate("localStorage.getItem('vnciv-save-backup')"), f"{name}: a reload pulls nothing over its own copy"
@@ -166,8 +166,9 @@ def flow(b, base, name, opts, shots):
     assert d.locator("[data-cloud=restore]").count() == 1, f"{name}: B's own copy is kept as a backup"
     shot(d, "4-restore")
     d.reload()
-    d.wait_for_function("window.__game && __game.world && __game.player", timeout=90000)
-    assert d.evaluate("!!__game.save.stamps['ps:e2e']"), f"{name}: restored copy kept after reload"
+    # the page's GameState as loaded from this browser (the scene need not be built for it: on CI that took > 90 s)
+    d.wait_for_function("window.__game && __game.save", timeout=180000)
+    assert d.evaluate("!!__game.save.stamps['ps:e2e'] && __game.save.char.former === 'Huế'"), f"{name}: restored copy kept after reload"
     a_ctx.close()
     b_ctx.close()
     leaks = [x for x in sent if PIN in x]

@@ -4,7 +4,9 @@ import json
 import unittest
 from pathlib import Path
 
-from pipeline.build.ext_islands2d import BIG_MAX_KM2, MAX_KM2, MIN_KM2, rings_of
+import numpy as np
+
+from pipeline.build.ext_islands2d import BIG_MAX_KM2, MAX_KM2, MIN_KM2, chains_of, inland, piers, rings_of
 from pipeline.sources import SOURCES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +20,30 @@ class Rings(unittest.TestCase):
         rings = rings_of([a, b, open_way, list(reversed(b))[::-1]])
         self.assertEqual(len(rings), 1, "the duplicate of the same island is dropped, the open chain too")
         self.assertEqual(rings[0][0], rings[0][-1])
+
+
+class Coast(unittest.TestCase):
+    """coast2d_*.json: the OSM mainland coast (ext/islands2d/coast.js), one open chain, a pier to a port off it."""
+    def test_ways_join_into_one_open_chain(self):
+        a, b, ring = [(0, 0), (1, 0)], [(1, 0), (2, 1), (3, 1)], [(5, 5), (6, 5), (5, 6), (5, 5)]
+        self.assertEqual(chains_of([b, ring, a]), [[(0, 0), (1, 0), (2, 1), (3, 1)]])
+
+    def test_pier_keeps_a_port_on_land(self):
+        xy = np.array([[0.0, 10], [10, 10], [20, 10]])  # land north (y down: above the chain), sea south
+        self.assertTrue(inland(xy, (5, 9)))
+        self.assertFalse(inland(xy, (5, 11)))
+        out = piers(xy, [(5, 11), (5, 9), (5, 40)])
+        self.assertEqual(len(out), len(xy) + 4, "one pier: the port inland and the one 30 units out get none")
+        self.assertTrue(inland(out, (5, 11)))
+        self.assertFalse(inland(out, (8, 11)), "the pier is narrow")
+
+    def test_files(self):
+        for suf, kb in (("100", 30_000), ("10", 80_000)):
+            doc = json.loads((ROOT / f"web/data/coast2d_{suf}.json").read_text())
+            self.assertEqual(len(doc["chains"]), 1, "Hà Tiên to Móng Cái")
+            xy = np.cumsum(np.array(doc["chains"][0]["p"]).reshape(-1, 2), 0) / doc["q"]
+            self.assertLess(xy[0, 0], xy[-1, 0], "from the west (Hà Tiên) to the north-east (Móng Cái)")
+            self.assertLess(len(gzip.compress((ROOT / f"web/data/coast2d_{suf}.json").read_bytes())), kb, "a small lazy file")
 
 
 class Data(unittest.TestCase):

@@ -136,6 +136,50 @@ def _side(W, xy):
 COAST_TOLS = {"100": 0.5, "10": 0.05}  # file suffix (m) → Douglas–Peucker tolerance, map units
 
 
+# a pier's half width, how far it runs past its point, and the farthest point off the coast that gets one, map units
+PIER_HW, PIER_OUT, PIER_REACH = 0.6, 0.75, 5.0  # (120 m, 150 m, 1 km)
+
+
+def inland(xy, p):
+    """Is p on the land side of the open chain? The chain closed over the top of the map, as the 2D map closes it
+    (ext/islands2d/coast.js winding: the land is north and west of the mainland coast); even-odd, a ray to +x."""
+    ring = np.vstack([xy, [[xy[-1, 0], xy[:, 1].min() - 1], [xy[0, 0], xy[:, 1].min() - 1]]])
+    a, b = ring, np.roll(ring, -1, axis=0)
+    cross = (a[:, 1] > p[1]) != (b[:, 1] > p[1])
+    x = a[:, 0] + (p[1] - a[:, 1]) * (b[:, 0] - a[:, 0]) / np.where(b[:, 1] == a[:, 1], 1, b[:, 1] - a[:, 1])
+    return bool(np.count_nonzero(cross & (x > p[0])) % 2)
+
+
+def piers(xy, pts, reach=PIER_REACH):
+    """The chain with a pier out to each point that falls on its sea side within reach (a seaport area's point off the
+    drawn coast: the map never stands a port on the sea, and never moves one, main 2026-12-02): from the nearest point
+    of the chain, straight out past the point, as land. Pure: tests/test_islands2d.py."""
+    xy = np.asarray(xy, dtype=np.float64)
+    for p in np.asarray(pts, dtype=np.float64).reshape(-1, 2):
+        if inland(xy, p):
+            continue
+        a, ab = xy[:-1], np.diff(xy, axis=0)
+        t = np.clip(((p - a) * ab).sum(1) / np.maximum((ab * ab).sum(1), 1e-12), 0, 1)
+        near = a + ab * t[:, None]
+        k = int(np.argmin(((near - p) ** 2).sum(1)))
+        P, d = near[k], float(np.hypot(*(p - near[k])))
+        if d > reach:
+            continue
+        u, n = ab[k] / (np.hypot(*ab[k]) or 1), (p - P) / (d or 1)
+        L = d + PIER_OUT
+        ins = np.array([P - u * PIER_HW, P - u * PIER_HW + n * L, P + u * PIER_HW + n * L, P + u * PIER_HW])
+        xy = np.concatenate([xy[: k + 1], ins, xy[k + 1:]])
+    return xy
+
+
+def _keep_points():
+    """The seaports' points (web/data/flows.json, ext_flows: built first): the map's coast must keep them on land."""
+    import json
+    from ..store import WEB
+    f = WEB / "flows.json"
+    return [(p["x"], p["y"]) for p in json.loads(f.read_text()).get("ports", [])] if f.exists() else []
+
+
 def _on_vietnam(W, xy):
     """Does the ring touch Vietnam's land as the grid has it (one of its vertices, or its middle, on a hex the grid gives
     to Vietnam)? (Cát Bà's middle falls on a sea hex; the neighbours' islands touch none.)"""
@@ -183,13 +227,15 @@ def build():
     write_web("islands2d_big.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": f"Coastline rings of {MAX_KM2} to {BIG_MAX_KM2} km² whose middle is on Vietnam's land (the big islands; the small ones are islands2d.json)."}, "sources": srcs, "islands": big})
     main = [np.array([W.proj(lon, lat) for lon, lat in c], dtype=np.float64) for c in chains_of(ways)]
     main = [xy for xy in main if _on_vietnam(W, xy)]
+    keep = _keep_points()
     for suf, tol in COAST_TOLS.items():
         ch = []
         for xy in main:
-            q = np.round(xy[dp(xy, tol)] * Q).astype(np.int64)
+            side = _side(W, xy)
+            q = np.round(piers(xy[dp(xy, tol)], keep) * Q).astype(np.int64)
             d = np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64))
-            ch.append({"side": _side(W, xy), "p": d.ravel().tolist()})
-        write_web(f"coast2d_{suf}.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": "The open coastline chains that touch Vietnam's land: the mainland coast, Hà Tiên to Móng Cái (owner 2026-12-02).", "geometry": f"Projected to map units, simplified (Douglas–Peucker, {tol * 200:.0f} m), integers of map units × {Q}, delta-encoded; side: +1 land on the left of the chain in map units, -1 on the right."}, "sources": srcs, "chains": ch})
+            ch.append({"side": side, "p": d.ravel().tolist()})
+        write_web(f"coast2d_{suf}.json", {"version": 1, "q": Q, "rules": {**RULES, "selection": "The open coastline chains that touch Vietnam's land: the mainland coast, Hà Tiên to Móng Cái (owner 2026-12-02).", "geometry": f"Projected to map units, simplified (Douglas–Peucker, {tol * 200:.0f} m), integers of map units × {Q}, delta-encoded; side: +1 land on the left of the chain in map units, -1 on the right.", "piers": f"A seaport's point (flows.json) on the sea side of the coast gets a pier out to it, {PIER_HW * 400:.0f} m wide, running {PIER_OUT * 200:.0f} m past it (the map never stands a port on the sea, nor moves one)."}, "sources": srcs, "chains": ch})
         print(f"    coast2d_{suf}: {len(ch)} chains, {sum(len(o['p']) // 2 for o in ch):,} vertices")
     print(f"    islands2d_big: {len(big)} big islands, {sum(len(o['p']) // 2 for o in big):,} vertices")
     print(f"    islands2d: {len(rings):,} closed coastline rings, {kept:,} kept, {sum(len(o['p']) // 2 for o in out):,} vertices")

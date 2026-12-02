@@ -213,9 +213,13 @@ Handoff 2026-12-01 (previous session):
 - GPU watch (2026-12-02, perf_heap with the KTX2 / array count, direct entry, medians of 5): 97 of 100 MB, single runs
   up to 99. A new texture or pack must come with a GPU saving first.
 - Street-tile water asymmetry (tile 1142/401 plants trees in its neighbour's water).
-  - Likely cause, not yet confirmed: game_streets.py tile(). A tile takes the water rings that cross it (water_t) and
-    a whole-tile ring only when the tile lies inside water (water_in). A neighbour's water inside this tile's 40 m pad
-    is never seen, so its planner puts trees there.
+  - Evidence (validate_world --only-streets, 2026-12-02): pWater 28 (tree 7, land tree 18, life slot 1, pole 2), 26
+    of them in a water ring, not a river. Tile 1142/401's trees at local x ≈ −367 (y 182, 293) are dry by its own
+    water, but inside a 19-vertex ring of its west neighbour 1141/401. That ring runs to the neighbour's pad edge (local
+    x 440, so 40 m into 1142/401). So 1142/401's own tile() never got that lake ring, while the neighbour did. Ruled
+    out: the whole-tile ring (water_in; a validator emulation of an H-sized ring changed nothing) and rivers (2 of 28).
+    Still to find, with the builder's caches: why by_lines (water_t) or clip_ring + simplify_ring drop the ring for
+    1142/401. Same pattern in 1192/388–389, 1193/389, 1502/1481, 1041/445, 1362/1106, 1483/1378.
   - loop3d first lands the code fix and a check that fails without it. The owner then rebuilds and uploads; the
     upload needs the R2 key, which only the owner has.
   - Owner steps, after loop3d's fix is on main:

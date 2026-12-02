@@ -30,6 +30,12 @@ TOAST_WATCH = """window.__toasts = []; new MutationObserver((ms) => { for (const
   return q.width && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom; }).map((b) => b.textContent.trim())]); } }).observe(document.querySelector('.gm-toast'), {childList: true})"""
 
 
+# on a failure, what the page's crypto and storage do now (a hang in either stops the unlock)
+PROBE = """async () => { const race = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r('hang'), 20000))]), t0 = performance.now();
+  const k = await race(crypto.subtle.importKey('raw', new TextEncoder().encode('1'), 'PBKDF2', false, ['deriveBits']).then((b) => crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(16), iterations: 600000}, b, 256)).then(() => 'ok', (e) => String(e)));
+  const t1 = performance.now(), i = await race(new Promise((ok) => { const r = indexedDB.open('vnciv-save', 1); r.onsuccess = () => { r.result.close(); ok('ok'); }; r.onerror = () => ok('err'); r.onblocked = () => ok('blocked'); }));
+  return `pbkdf2 ${k} ${Math.round(t1 - t0)}ms, idb ${i} ${Math.round(performance.now() - t1)}ms, cloud ${!!window.__game?.cloud}`; }"""
+pages = []  # the flow's pages, newest last
 codes = []  # the API answers of the current flow ("GET auth/me 200"), shown when it fails
 
 
@@ -55,8 +61,13 @@ def main():
                     flow(b, f"http://127.0.0.1:{port}/", name, opts, shots)
                 except Exception as e:  # one line that names the step (the suite shows a cmd check's last line only)
                     at = [f for f in traceback.extract_tb(e.__traceback__) if f.filename == __file__][-1]
-                    api = [c for c in codes if "game/" not in c and "presence" not in c][-8:]
-                    sys.exit(f"cloudsave {name} line {at.lineno}: API {api}; {" / ".join([x.strip() for x in str(e).splitlines() if "intercepts" in x or "Timeout" in x or "Error" in x][:2] or [type(e).__name__])[:200]}")
+                    api = [c for c in codes if "game/" not in c and "presence" not in c][-5:]
+                    try:
+                        probe = pages[-1].evaluate(PROBE)
+                    except Exception as pe:  # noqa: BLE001
+                        probe = f"probe failed: {str(pe)[:60]}"
+                    print(f"cloudsave {name}: {probe}; API {codes[-15:]}")
+                    sys.exit(f"cloudsave {name} line {at.lineno}: API {api}; {" / ".join([x.strip() for x in str(e).splitlines() if "intercepts" in x or "Timeout" in x or "Error" in x][:2] or [type(e).__name__])[:90]}; {probe}")
             b.close()
     finally:
         srv.terminate()
@@ -73,6 +84,8 @@ def flow(b, base, name, opts, shots):
         ctx.add_init_script(seed)
         pg = ctx.new_page()
         pg.on("request", lambda r: sent.append(r.post_data or "") if "/api/" in r.url else None)
+        pages.append(pg)
+        pg.on("request", lambda r: codes.append(f"> {r.method} {r.url.split('/api/')[1]}") if "/api/" in r.url and "game/" not in r.url else None)
         pg.on("response", lambda r: codes.append(f"{r.request.method} {r.url.split('/api/')[1]} {r.status}") if "/api/" in r.url else None)
         pg.goto(base + "?api=1&lang=en#game=hn")
         pg.wait_for_function("window.__game && __game.world && __game.cityId && __game.online === true", timeout=90000)

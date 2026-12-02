@@ -77,6 +77,9 @@ Handoff 2026-12-01 (previous session):
     at the gate's bound); street traffic 3 off-road at s 12, once, not reproduced.
   - LOW: pale suburb-ground patches still faintly visible round Đà Nẵng and Hà Nội (after round 7's lighter lobes).
 
+- LOW (round 8 review): two hex-road stubs on Đà Nẵng's beach run past the drawn coastline: render/art/water.js landAt
+  (the smoothed shore the roads are cut by) and the coast the map draws disagree there by a few hundred metres.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

@@ -86,7 +86,8 @@ export function createModel(w) {
     w, version: 0, data: {},
     get net() {
       const d = m.data.infrastructure;
-      if (d && (!m._net || m._netV !== w.coastV)) { m._netV = w.coastV; m._net = prepareNetwork(w, d); }
+      // (again on the OSM coast's land mask, ext/islands2d coastV, and the rivers' measured widths: riverBankAt)
+      if (d && (!m._net || m._netV !== w.coastV || m._netW !== w.riverWidths)) { m._netV = w.coastV; m._netW = w.riverWidths; m._net = prepareNetwork(w, d); }
       return d ? m._net : null;
     }, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
     rangeById: new Map(),

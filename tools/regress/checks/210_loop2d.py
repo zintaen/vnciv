@@ -128,6 +128,20 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4575, 7222, 3], [4575, 7222, 6], [4575, 7222, 12], [4600, 7240, 12], [4131, 1511, 6], [4131, 1511, 40], [4150, 1530, 40]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BG = R; })"),
                 ("until", "!!window.__BG", 240000)],
          expect="__BG.every((r) => r.lawBuild === 0 && r.bigTrue <= 3) || (console.log(JSON.stringify(__BG.map((r) => [r.Rpx, r.lawBuild, r.bigTrue]))), false)"),
+    # the surf follows the coast (ext/islands2d coast.js: the wash's smoothed copy of the OSM coast; motion/ambient.js and
+    # land/index.js: its reach): along the whole mainland coast, every wash point in the coast's band lies within 0.1 R
+    # (500 m) of the 10 m coast, and the reach stays a surf zone's (owner, Vũng Tàu and Cần Giờ at s 6: white zig-zag
+    # lines 2-5 km out over open water, the average cutting across bays and estuaries, pushed out 1.5-3 km)
+    dict(name="rules 2D: the surf stays on the coast: every wash point in the OSM coast's band within 500 m of it (whole mainland coast)",
+         steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4760; c.y = 7445; __app.requestDraw(); })()"),
+                ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000),
+                ("js", "Promise.all([import('./js/render/art/water.js'), __app.loadData('coast2d_10')]).then(([W, d]) => { const w = __app.w, R = w.grid.R, q = d.q || 20, B = new Map(), K = 10, key = (i, j) => i * 65536 + j, segs = [];"
+                       " for (const o of d.chains) { let x = 0, y = 0, px = null, py = null; for (let k = 0; k < o.p.length; k += 2) { x += o.p[k]; y += o.p[k + 1]; const X = x / q, Y = y / q; if (px != null) { const s = segs.length; segs.push(px, py, X, Y); for (let i = Math.floor(Math.min(px, X) / K); i <= Math.floor(Math.max(px, X) / K); i++) for (let j = Math.floor(Math.min(py, Y) / K); j <= Math.floor(Math.max(py, Y) / K); j++) (B.get(key(i, j)) || B.set(key(i, j), []).get(key(i, j))).push(s); } px = X; py = Y; } }"
+                       " const dist = (x, y) => { let bd = Infinity; const bi = Math.floor(x / K), bj = Math.floor(y / K); for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++) for (const s of B.get(key(i, j)) || []) { const ax = segs[s], ay = segs[s + 1], dx = segs[s + 2] - ax, dy = segs[s + 3] - ay, l2 = dx * dx + dy * dy, u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0; bd = Math.min(bd, Math.hypot(x - ax - u * dx, y - ay - u * dy)); } return bd; };"
+                       " const A = W.surfArcs(w); let n = 0, far = 0, worst = 0, at = null; for (let p = 0; p < A.x.length; p++) { const c = w.grid.cellAt(A.x[p], A.y[p]); if (c < 0 || !w.coastCells[c]) continue; n++; const dd = dist(A.x[p], A.y[p]); if (dd > 0.1 * R + 0.5) { far++; if (dd > worst) { worst = dd; at = [Math.round(A.x[p]), Math.round(A.y[p])]; } } }"
+                       " window.__SF = { n, far, worst: +(worst * 0.2).toFixed(2), at }; })"),
+                ("until", "!!window.__SF", 60000)],
+         expect="__SF.n > 2000 && __SF.far === 0 || (console.log(JSON.stringify(__SF)), false)"),
     # hover: a figure under the pointer wins over the thin line or area under it (main.js hitLayer asks the static layers
     # from the top z down; the canals' and ferry routes' hit sits at z 50 with the waterways, under the figure layers):
     # every person and animal the people layer drew, hovered at its own point, answers as a point thing (a figure, an

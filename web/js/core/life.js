@@ -66,6 +66,36 @@ export function vehRegionAt(doc, x, y) {
   return best;
 }
 
+// --- one place, one identity (F1 parity: the same place at the same time is the same scene in both views) ---------------
+/** A place's id: its kind and its position in map units on its file's 0.1 grid. Both views compute it from the same
+ *  record (the atlas's files; the role-play's copy of them, data/life_places.json), so the seeds (planPlace,
+ *  memberSeed, propsOf) are the same. */
+export const placeId = (kind, x, y) => `${kind}:${Math.round(x * 10)}:${Math.round(y * 10)}`;
+/** The catalog land cover of a place by its commune's people per km² (ILLUSTRATIVE thresholds, not a survey): city
+ *  ≥ 4000, town ≥ 1000, else village; null (unknown) leaves the catalog's land-cover filter off. */
+export const landcoverOf = (density) => (density == null ? null : density >= 4000 ? "city" : density >= 1000 ? "town" : "village");
+/** flat [x, y, density, …] (map units; data/life_places.json density, from communes.json) → (x, y) → the nearest
+ *  commune's density, or null when none lies within 2 cells (cell: map units). */
+export function densityIndex(flat, cell = 20) {
+  const grid = new Map(), key = (i, j) => i * 4096 + j;
+  for (let k = 0; k + 2 < (flat?.length || 0); k += 3) { const g = key(Math.floor(flat[k] / cell), Math.floor(flat[k + 1] / cell)); (grid.get(g) || grid.set(g, []).get(g)).push(k); }
+  return (x, y) => {
+    let best = null, bd = Infinity;
+    const ci = Math.floor(x / cell), cj = Math.floor(y / cell);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const k of grid.get(key(ci + i, cj + j)) || []) {
+      const d = (flat[k] - x) ** 2 + (flat[k + 1] - y) ** 2;
+      if (d < bd) { bd = d; best = flat[k + 2]; }
+    }
+    return best;
+  };
+}
+/** The place both views hand to planPlace, from the atlas's record of it (x, y in map units): {id, kind, weekday,
+ *  region, landcover}. o: {weekday, vehmix, lat, elev, coast, density (densityIndex)}. elev only matters in the northern
+ *  mountains (regionOf); each view passes its own ground height there (the atlas its hex, the role-play its scene). */
+export function lifePlace(kind, x, y, { weekday, vehmix = null, lat = 16, elev = 0, coast = false, density = null } = {}) {
+  return { id: placeId(kind, x, y), kind, weekday, region: regionOf({ vr: vehRegionAt(vehmix, x, y), lat, elev, coast }), landcover: landcoverOf(density ? density(x, y) : null) };
+}
+
 // --- activities (data/catalog/activities.json, flattened by core/entities.js) ----------------------------------------------
 // at: place kinds; hours: [[a, b, c, d, peak]] (trap windows, peak 0..1, default 1), wkHours replacing them at weekends;
 // form: how the group stands (FORMS); n: [min, max] people; g: groups at most per place; who: the people (elder adult child
@@ -158,7 +188,9 @@ export function planPlace(place, ok = null) {
     if (!a.at.includes(place.kind) || (a.night && !place.night) || (a.regions && !a.regions.includes(place.region)) || (a.weekly && place.weekday == null)) continue;
     const G = place.kind === "street" ? 1 : a.g;
     for (let g = 0; g < G; g++) {
-      const rank = (g + 0.15 + 0.7 * rr()) / G, phi = rr() * 2 * Math.PI;
+      // who is out (rank) and the group's facing (phi) by the place, activity and group alone, so a view whose ground or
+      // radius places the groups differently (the role-play's park polygon, its buildings) still has the same groups
+      const rg = rng(hashStr(`life:${place.id}:${a.id}:${g}`)), rank = (g + 0.15 + 0.7 * rg()) / G, phi = rg() * 2 * Math.PI;
       if (a.form === "stroll") {
         // the loop at 0.9 r (+ 1.2 m a loop), else the nearest ring within 6 m that is clear all round (a park's trees stand
         // on the ground record: the path goes between them), never through a standing group
@@ -265,13 +297,13 @@ export function sceneAt(plan, ms, { day = dayOf(ms), mood = moodOf(null) } = {})
 export const memberSeed = (plan, q, j) => (hashStr(`${plan.place.id}:${q.act}:${q.g}:${j}`) % 100003) / 100003;
 
 /** The catalog archetype of member j of group q (core/entities pick among the activity's participant prefixes, by the
- *  place, region and ctx {month, h, day, mood}), or null (no catalog / no fit: the views' own figure). Stable per member. */
+ *  place, its region and land cover, and ctx {month, h, day, mood}), or null (no catalog / no fit: the views' own figure). Stable per member. */
 export function memberKind(plan, q, j, ctx) {
   const a = ACT[q.act];
   if (!a.participants) return null;
-  return pick(a.who === "animal" ? "animal" : "person", { ...ctx, place: plan.place.kind, region: plan.place.region, prefixes: a.participants }, memberSeed(plan, q, j));
+  return pick(a.who === "animal" ? "animal" : "person", { ...ctx, place: plan.place.kind, region: plan.place.region, landcover: plan.place.landcover ?? ctx?.landcover ?? null, prefixes: a.participants }, memberSeed(plan, q, j));
 }
 /** The group's props as catalog ids: "?a|b" entries picked among those prefixes (stable per group), the rest as given. */
 export function propsOf(plan, q, ctx) {
-  return ACT[q.act].props.map((p, k) => (p[0] === "?" ? pick("prop", { ...ctx, place: null, region: plan.place.region, prefixes: p.slice(1).split("|") }, seedOf(plan.place.id, q.act, q.g, k)) : p)).filter(Boolean);
+  return ACT[q.act].props.map((p, k) => (p[0] === "?" ? pick("prop", { ...ctx, place: null, region: plan.place.region, landcover: plan.place.landcover ?? ctx?.landcover ?? null, prefixes: p.slice(1).split("|") }, seedOf(plan.place.id, q.act, q.g, k)) : p)).filter(Boolean);
 }

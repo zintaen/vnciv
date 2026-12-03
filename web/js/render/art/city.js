@@ -752,6 +752,8 @@ export function latticeSlots(city, cell, x, y, R, grid, built) {
       list.push({ x: px, y: py, i, j, d });
     }
   }
+  // (a smaller city's inner rings get fewer towers: c0 scaled by its class, a regional city ~0.85 of a megalopolis)
+  const pop = (city.of || city).population, f = pop >= 5e6 ? 1 : pop >= 1.5e6 ? 0.92 : 0.85;
   let c = null; // (the city's own tile on the slot nearest the hex's centre)
   if (!spill) for (const q of list) if (!c || q.d < c.d) c = q;
   for (const q of list) {
@@ -761,7 +763,7 @@ export function latticeSlots(city, cell, x, y, R, grid, built) {
     const h = hash01((q.i + 4096) * 8191 + q.j + 4096, 37);
     q.city = { ...city, capital: false, population: band === 2 ? 1.6e5 : 4e5 };
     q.seed = 0x51ce + band * 16 + Math.floor(h * LAT_VARIANTS);
-    q.lay = { lat: true, c0: LAT_BANDS[band] };
+    q.lay = { lat: true, c0: +(LAT_BANDS[band] * f).toFixed(3) };
   }
   return list.sort((a, b) => a.y - b.y);
 }

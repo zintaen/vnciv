@@ -107,7 +107,7 @@ CHECKS = [
     # (16:14 on a school day: the school run, the busiest hour; before: swarm 28-61, 35-70 people per 100k px²)
     dict(name="rules 2D: people read as a scene, not a swarm, and stand on no drawn water (TP.HCM, Vũng Tàu, Cần Thơ, Hà Nội)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:14:00Z')"),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 14], [4660, 7230, 25], [4835, 7465, 20], [4098.7, 7635.8, 12], [4098.7, 7635.8, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__SW = R; })"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 14], [4660, 7230, 25], [4805, 7452, 20], [4098.7, 7635.8, 12], [4098.7, 7635.8, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__SW = R; })"),
                 ("until", "!!window.__SW", 240000)],
          expect="__SW.some((r) => r.people > 20) && __SW.every((r) => r.swarm <= 20 && r.peopleDens <= 25 && r.overWater === 0) || (console.log(JSON.stringify(__SW.map((r) => [r.Rpx, r.people, r.swarm, r.peopleDens, r.overWater, r.overWaterAt.slice(0, 2)]))), false)"),
     # buildings and structures never above their true size, in models mode (the owner's machine runs it; the headless

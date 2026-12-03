@@ -44,6 +44,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -516,10 +517,26 @@ def web_push(root: Path = ROOT, dry=True):
         print("\n".join(" ".join(f"'{a}'" if " " in a else a for a in cmd) for _, _, cmd in cmds))
 
 
+def retried(do, tries: int = 4):
+    """Run do() again after a network error (timeout, reset, TLS handshake), waiting 5, 15, 45 s; HTTP errors are final."""
+    for i in range(tries):
+        try:
+            return do()
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            if i == tries - 1:
+                raise
+            print(f"store: network error ({e}); retry {i + 1}/{tries - 1}", file=sys.stderr, flush=True)
+            time.sleep(5 * 3 ** i)
+
+
 def fetch(url: str) -> bytes | None:
-    try:
+    def get():
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "vnciv-store"}), timeout=60) as r:
             return r.read()
+    try:
+        return retried(get)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -580,12 +597,17 @@ def dev_pull(root: Path = ROOT) -> int:
         if p.is_file() and p.stat().st_size == a.get("bytes", p.stat().st_size) and sha256_file(p) == a["sha256"]:
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp, h = p.with_suffix(".part"), hashlib.sha256()
+        tmp = p.with_suffix(".part")
         req = urllib.request.Request(a["url"], headers={"User-Agent": "vnciv-store"})
-        with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-            while chunk := r.read(1 << 20):
-                h.update(chunk)
-                f.write(chunk)
+
+        def get():
+            h = hashlib.sha256()
+            with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+                while chunk := r.read(1 << 20):
+                    h.update(chunk)
+                    f.write(chunk)
+            return h
+        h = retried(get)
         if h.hexdigest() != a["sha256"]:
             tmp.unlink()
             sys.exit(f"pull --dev: {a['url']} does not match its sha256 in the manifest")

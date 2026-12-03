@@ -9,13 +9,14 @@
 //     stays away while app.homeToday.today). ✕ hides it until tomorrow (Vietnam date). Never in embed mode, on a link with a
 //     view (a hash) or under navigator.webdriver (QA shows it with app.homeToday.show()).
 // Storage (on this device only): localStorage "vnciv-home" = {p: states abbr, asked: 1, hid: "YYYY-MM-DD"}. The
-// role-play character's home province (localStorage "vnciv-game") counts when none is set here. The card itself
+// role-play character's home province (localStorage "vnciv-save") counts when none is set here. The card itself
 // (card.js, today.js) loads on first need: most visits show none.
 import { vnParts, isoDate } from "../../core/clock.js";
 
 const KEY = "vnciv-home";
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch { return {}; } };
-const gameHome = () => { try { return JSON.parse(localStorage.getItem("vnciv-game") || "null")?.char?.home || null; } catch { return null; } };
+// (core/gamestate.js KEY, or its v1 key before the game first migrates it; not imported: this file loads with the page)
+const gameHome = () => { try { return ["vnciv-save", "vnciv-game"].map((k) => JSON.parse(localStorage.getItem(k) || "null")?.char?.home).find(Boolean) || null; } catch { return null; } };
 
 export function install(app) {
   const mem = load();

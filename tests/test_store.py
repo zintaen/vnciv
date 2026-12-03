@@ -219,5 +219,36 @@ class WebBinariesTest(unittest.TestCase):
                                   "and the owner runs web-push + web-verify before the merge")
 
 
+class RetryTest(unittest.TestCase):
+    def test_network_errors_retry_http_errors_do_not(self):
+        import urllib.error
+        sleep, store.time.sleep = store.time.sleep, lambda s: None
+        try:
+            n = [0]
+
+            def flaky():
+                n[0] += 1
+                if n[0] < 3:
+                    raise TimeoutError("read timed out")
+                return "ok"
+            self.assertEqual(store.retried(flaky), "ok")
+            self.assertEqual(n[0], 3)
+
+            def gone():
+                n[0] += 1
+                raise urllib.error.HTTPError("u", 404, "nf", None, None)
+            n[0] = 0
+            with self.assertRaises(urllib.error.HTTPError):
+                store.retried(gone)
+            self.assertEqual(n[0], 1)
+
+            def down():
+                raise urllib.error.URLError("handshake timed out")
+            with self.assertRaises(urllib.error.URLError):
+                store.retried(down)
+        finally:
+            store.time.sleep = sleep
+
+
 if __name__ == "__main__":
     unittest.main()

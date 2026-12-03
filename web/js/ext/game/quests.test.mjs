@@ -5,20 +5,7 @@ import * as QS from "./quests.js";
 
 const Q = JSON.parse(readFileSync(new URL("../../../data/game/quests.json", import.meta.url), "utf8"));
 const P = JSON.parse(readFileSync(new URL("../../../data/game/passport.json", import.meta.url), "utf8"));
-const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const now = Date.parse("2026-11-29T03:00:00Z");
-
-// storage: round trip, broken or blocked storage starts fresh, the log is capped
-const st = mem();
-assert.deepEqual(QS.loadPlay(st), { v: 1, done: {}, trips: [] });
-const play = QS.loadPlay(st);
-play.trips = Array.from({ length: 400 }, (_, i) => ({ at: now - i, mode: "rail", to: "hn", state: "HN" }));
-QS.savePlay(st, play);
-assert.equal(QS.loadPlay(st).trips.length, 300);
-st.setItem(QS.PLAY_STORE, "{broken");
-assert.deepEqual(QS.loadPlay(st).done, {});
-assert.deepEqual(QS.loadPlay({ getItem() { throw new Error("blocked"); } }).trips, []);
-QS.savePlay({ setItem() { throw new Error("full"); } }, play); // never throws
 
 // this week's counts: only trips since Monday 00:00 Vietnam time
 const p2 = { done: {}, trips: [{ at: now, mode: "rail", to: "hn", state: "HN" }, { at: now - 1, mode: "air", to: "dn", state: "DNA" }, { at: QS.weekStart(now) - 1, mode: "road", to: "hue", state: "HUE" }] };

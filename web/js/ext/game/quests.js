@@ -128,18 +128,7 @@ export function questMet(Q, q, ctx) {
   }
 }
 
-// --- local progress (guests and signed-in players alike; the server keeps its own count for the leaderboard) ----------
-export const PLAY_STORE = "vnciv-game-play";
-export function loadPlay(storage) {
-  try {
-    const p = JSON.parse(storage?.getItem(PLAY_STORE) || "null");
-    if (p && p.v === 1) return { v: 1, done: p.done || {}, trips: Array.isArray(p.trips) ? p.trips.slice(-300) : [] };
-  } catch { /* blocked or broken */ }
-  return { v: 1, done: {}, trips: [] };
-}
-export function savePlay(storage, p) {
-  try { storage?.setItem(PLAY_STORE, JSON.stringify({ v: 1, done: p.done, trips: p.trips.slice(-300) })); } catch { /* private mode */ }
-}
+// --- local progress: the GameState's done and trips (core/gamestate.js); the server keeps its own count for the leaderboard
 /** Trips and distinct provinces reached by travel this week (local log: [{at, mode, to, state}]). */
 export function weekCounts(play, ms) {
   const w0 = weekStart(ms), list = play.trips.filter((x) => x.at >= w0);

@@ -3497,3 +3497,37 @@ The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.
   LIFE_R desk 3 km / phone 0.9 km (the street tiles, detail/, draw their own within 1.2 / 0.6 km); per-tile stand budget 9,000 / 1,500 kit instances; a life rule with `phone: false` is left out on phones. Densities and layouts are
   illustrative; the kinds, regions, months, rice stage and elevation are the catalog's. Every placement passes
   core/rules.js (tools/validate_world.mjs `country.life`).
+
+## Accuracy against the sources (tools/accuracy.py; web/data/catalog/signature_landmarks.json)
+
+How closely the 3D world matches OpenStreetMap, measured and gated (owner, 2026-12-01: roads ≤ 3 m mean offset from
+their OSM centre lines in the scenes and the street tiles, widths may be stylised; signature landmarks ≤ 2 m and ≤ 5°
+from their OSM footprints where one exists). `uv run --group h3 python tools/accuracy.py [--gate] [--json out]`
+(needs the local archives and `data/interim/osmfull/osm.sqlite`); `tools/regress/checks/230_accuracy.py` runs `--gate`;
+`tests/test_accuracy.py` proves the measures on synthetic shapes and checks the catalog's form (no data needed).
+
+* **Roads**: every drawn row (world/streets.js fitScene keeps a row's centre line, fitting only its width) sampled
+  every 2 m inside its square, against the OSM highway ways of the drawn classes (the full-tag store; the archipelago
+  scenes their own extract) in the same frame. Build of 2026-11-30: 65 scenes, 2.95 M samples: mean per scene 0.58 m
+  (median; max 0.71), sample p95 1.89 m, max 3.48 m; 601 street tiles (1 in 100), 1.05 M samples: mean per tile 0.62
+  (max 1.27), p95 1.97, max 3.49; OSM length with a drawn line within 3 m: 100 %. What is left is the builders'
+  Douglas–Peucker at 3 m plus integer metres (game_city.py, game_streets.py); the country layer (game_country.py, 10 m
+  at z9) is coarser by design and lies under the street tiles near the player.
+* **Landmarks** (the 40 kit models, each unturned at its anchor): the mean strip of its OSM footprint left outside
+  everything the model draws (its GLB's vertices; max 0.58 m, the farthest vertex reported: 2.2 m, Hồ Con Rùa's OSM
+  octagon around a round basin); where the body (kit.json foot) has the footprint's extent (26 models): centroid offset
+  (median 0.58 m, max 1.95 m, Bitexco's helipad), angle (max 4.5°), IoU (median 0.94); bridge decks and rail across the
+  OSM bridge's centre line (max 0.35 m); outside the scenes the recorded anchor against its OSM way today (max 0.19 m).
+  Models built along their OSM ways and outlines (tools/blender/lm/*.py) sit on them by construction; parametric places
+  are their OSM outlines. Not corrected: the grid convergence of the map frame for the models outside the scenes (they
+  are built true-north and placed unturned in the Albers map frame: ≤ 0.9° on the mainland sites, Nha Trang).
+* **`web/data/catalog/signature_landmarks.json`** (tools/accuracy.py `--catalog`, curated list `CATALOG`; Wikidata
+  cached in data/interim/accuracy): `{version, osm_date, built, rules, stats {entries, verified, position_checked,
+  needs_review, modelled, needs_model}, landmarks: [{id (the registry's, else vn:<wikidata>), name, name_en, wikidata,
+  osm ("way/…" | "node/…" | "relation/…" | null), lon, lat (the element's area centroid, else its point), footprint
+  (outline | multipolygon | line | point), area_m2, osm_wikidata_tag, wikidata_offset_m (to Wikidata's P625), registry
+  (landmarks.json id), scene, drawn (modelled | parametric | pending | listed | none), models (kit assets), needs_model
+  (no hand-built model yet: the art wave's list), status (verified | position_checked | needs_review), sources}]}`.
+  58 places: 41 verified, 14 position-checked, 3 to review (Phố cổ Hội An and Đền Hùng: no footprint element in the
+  store; Kỳ Đài Huế: no Wikidata coordinate); 27 modelled, 31 need a model. Open sources only (OSM ODbL, Wikidata
+  CC0). The gate fails when an entry's OSM element is gone, has moved more than 2 m, or lost its wikidata tag.

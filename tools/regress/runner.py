@@ -141,6 +141,9 @@ def run(browser, c):
     saved = {}
     try:
         pg = ctx.new_page()
+        if os.environ.get("REGRESS_THROTTLE"):  # N: CDP CPU throttle (rate N), to reproduce a slow CI runner
+            cdp = ctx.new_cdp_session(pg)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": float(os.environ["REGRESS_THROTTLE"])})
         errs = []
         pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
         # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it

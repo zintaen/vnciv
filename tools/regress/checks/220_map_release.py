@@ -8,6 +8,7 @@ CHECKS = [
     dict(name="map release: the people's life at places goes while the role-play covers the map and is back when it closes",
          url="#at=4588,7227,6", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", LIFE + " > 0", 120000), ("save", "before", LIFE),
+                ("until", "__app.game"),  # (the game extension installs on its own time: the life at places can come first)
                 ("js", "__app.game.open()"),
                 ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                 ("save", "covered", "[__app.motion.paused(), " + LIFE + "]"),

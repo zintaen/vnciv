@@ -2,6 +2,26 @@
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 CHECKS = [
+    # the land border up close is one geometry (ext/islands2d/border.js, owner 2026-12-03 Trảng Bàng): the line drawn
+    # (border2d_*.json) is the edge of the land's fill, and nothing of Vietnam's life stands beyond it, though the layers
+    # place their figures, houses and trees by the grid's 5 km hexes (whose Natural Earth border can lie hexes off the
+    # line). Views along the whole land border (every ~1/7 of its length, from the 100 m file) and Trảng Bàng, at s 4
+    # (both levels in): no figure drawn through the 2.5D seam and no terrain stamp on the neighbour's side (probe2d.js
+    # beyondBorder), and the map strokes the fine line (w.borderFine), not admin_geo's 0.3 km one.
+    dict(name="rules 2D: nothing of Vietnam's life beyond the land border's line (views along the whole land border, s 4)",
+         steps=[("js", "Date.now = () => Date.parse('2026-12-03T09:14:00Z')"),
+                ("js", "(async () => { const d = await fetch('data/border2d_100.json').then((r) => r.json()), q = d.q, xy = []; let x = 0, y = 0;"
+                       " for (let k = 0; k < d.ring.length; k += 2) { x += d.ring[k]; y += d.ring[k + 1]; xy.push([x / q, y / q]); }"
+                       " const land = d.land.flatMap(([a, b]) => xy.slice(a, b + 1)), V = [[4360, 7085]];"
+                       " for (let k = 1; k < 7; k++) V.push(land[Math.floor((k * land.length) / 7)]);"
+                       " const c = __app.cam; c.stop?.(); c.scale = 4; [c.x, c.y] = V[0]; __app.requestDraw();"
+                       " for (let i = 0; i < 100 && (__app.w.borderV || 0) < 2; i++) await new Promise((r) => setTimeout(r, 300));"
+                       " const m = await import('./dev/probe2d.js'), R = [];"
+                       " for (const [vx, vy] of V) R.push({ ...(await m.check({ x: vx, y: vy, s: 4, ms: 900 })), at: [Math.round(vx), Math.round(vy)] });"
+                       " window.__BB = { R, fine: !!__app.w.borderFine, v: __app.w.borderV }; })()"),
+                ("until", "!!window.__BB", 300000)],
+         expect="__BB.fine && __BB.v >= 2 && __BB.R.every((r) => r.beyondBorder === 0) && __BB.R.reduce((a, r) => a + r.figures + r.stamps, 0) > 200"
+                " || (console.log(JSON.stringify({ fine: __BB.fine, v: __BB.v, R: __BB.R.map((r) => ({ at: r.at, n: r.beyondBorder, f: r.figures, st: r.stamps, a: r.beyondBorderAt.slice(0, 3) })) })), false)"),
     # the country's regional life (ext/people/life2d.js country(): the role-play's plan per z9 tile) never stands a kind on
     # a hex the map draws as a city tile when its catalog habitat leaves cities out (core/rules.js habitatOk; loop 2D
     # round 1: buffalo, herders and village houses on Cà Mau's and Hà Nội's city blocks, a third of the catalog figures
@@ -122,6 +142,22 @@ CHECKS = [
                        " window.__SF = { n, far, worst: +(worst * 0.2).toFixed(2), at }; })"),
                 ("until", "!!window.__SF", 60000)],
          expect="__SF.n > 2000 && __SF.far === 0 || (console.log(JSON.stringify(__SF)), false)"),
+    # hover: a figure under the pointer wins over the thin line or area under it (main.js hitLayer asks the static layers
+    # from the top z down; the canals' and ferry routes' hit sits at z 50 with the waterways, under the figure layers):
+    # every person and animal the people layer drew, hovered at its own point, answers as a point thing (a figure, an
+    # icon), never as a line or an area (owner, Mekong rice fields: a person's hover read "Canal / Canal", 26 of 26
+    # figures standing on a canal at Cần Thơ s 12)
+    dict(name="rules 2D: hover: figures win over the canal, stream, ferry or area under them (Cần Thơ, the Mekong, TP.HCM, Hà Nội)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "(async () => { const A = __app, cam = A.cam, POINT = new Set(['people', 'traffic', 'regions', 'wildlife', 'now', 'sacred']), lines = () => A.staticLayers().find((l) => l.id === 'sacred-lines-hit'), out = [];"
+                       " for (const [x, y, s] of [[4098.7, 7635.8, 12], [4000, 7500, 25], [4575, 7222, 12], [4131, 1511, 40]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();"
+                       " for (let i = 0, last = -1, calm = 0; calm < 3 && i < 40; i++) { await new Promise((r) => setTimeout(r, 400)); const h = A.people.state.hits; calm = h > 0 && h === last ? calm + 1 : 0; last = h; }"
+                       " const Rpx = A.w.grid.R * cam.scale, st = A.people.state, L = lines(); let n = 0, onLine = 0, bad = 0, ex = null;"
+                       " for (let k = 0; k < st.hits; k++) { const p = A.people.at(k); if (!p) continue; const [sx, sy] = cam.toScreen(p.x, p.y); if (sx < 10 || sy < 70 || sx > cam.w - 10 || sy > cam.h - 10) continue; n++;"
+                       " if (L && L.visible() && L.hit(p.x, p.y, Rpx)) onLine++; const g = A.hitLayer(sx, sy); if (g && !(POINT.has(g.layer) && (g.layer !== 'sacred' || g.item.x != null))) { bad++; ex ??= [Math.round(sx), Math.round(sy), g.layer]; } }"
+                       " out.push({ n, onLine, bad, ex }); } window.__HV = out; })()"),
+                ("until", "!!window.__HV", 180000)],
+         expect="__HV.every((r) => r.n > 20 && r.bad === 0) && __HV[0].onLine > 3 || (console.log(JSON.stringify(__HV)), false)"),
 ]
 
 # Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the

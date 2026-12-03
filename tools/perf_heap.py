@@ -2,7 +2,7 @@
 2D map with --from-map), walks onto the street tiles, switches scenes and rides a travel leg.
 
     uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 300] [--gpu-budget 100]
-        [--rides N] [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot]
+        [--rides N] [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot] [--desktop]
     ... tools/perf_heap.py [base] --atlas25d   the map's view switch instead: 2D → the 2.5D atlas (ext/atlas25d) at
         phố cổ, a pan, out to 2D, in again, the A1 street view and back (the world released and built again)
 
@@ -11,7 +11,8 @@ layer read web/dev/game and web/dev/country on localhost). The budget (owner, 20
   memory B ≤ 300 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
     events, which fire inside long tasks too) + the ArrayBuffers held (read at every yield of a scene build and at each
     step) + the DOM side (the trace's embedder size);
-  GPU ≤ 100 MB: the scene's vertex and index buffers and textures, counted at each step;
+  GPU ≤ 100 MB: the tab's textures (every mip, compressed at their own bytes), buffers and render targets, counted at
+    the WebGL calls (GPU below), read at each step;
   --churn N: V8's "global consumed" (c) no worse than N, a ratchet on allocation volume. (c) is V8's trigger for a full
     GC (ArrayBuffer bytes allocated since the last one, freed or not), not memory held.
 Printed for reference: the renderer's resident memory (sampled from outside) and the old sampled total heap.
@@ -36,32 +37,69 @@ RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt(
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
 ATLAS = "--atlas25d" in args
+DESKTOP = "--desktop" in args  # the desktop profile (1440×900, no throttle) in place of the phone
 # the 2.5D atlas's own figures (its world: the country stream's tiles and street tiles, the layer's renderer)
 INFO25 = """(() => { const a = __app.atlas25d, r = __app.twofive?.layer?.renderer, m = r?.info.memory;
   return { scale: __app.cam.scale, mode: a?.stats.mode ?? null, tiles: a?.stats.tiles ?? null, streets: a?.stats.detail ?? null, q: a?.stats.q ?? null,
-    geo: m?.geometries ?? null, tex: m?.textures ?? null, a1: __app.twofive?.stats.a1 ?? null }; })()"""
+    geo: m?.geometries ?? null, tex: m?.textures ?? null, a1: __app.twofive?.stats.a1 ?? null, gpuMB: gpuMB() }; })()"""
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
 INFO = """(() => { const g = window.__game; if (!g?.world) return {}; const m = g.world.renderer.info.memory;
   return { city: g.cityId, geo: m.geometries, tex: m.textures, prog: g.world.renderer.info.programs?.length | 0,
-    tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null, gpuMB: gpuMB(g.world.scene) }; })()"""
-# the GPU side (a phone tab's limit covers it too): vertex and index buffers of every geometry in the scene (counted once,
-# from their sizes: the arrays are gone once uploaded) plus textures at 4 bytes a texel and a third more for mips (every layer of an array texture; a compressed one at its
-# own mip bytes, so KTX2 savings show)
-GPU = """window.gpuMB = (scene) => { const seen = new Set(); let n = 0;
-  const buf = (a) => { if (!a || seen.has(a)) return; seen.add(a); n += a.count * a.itemSize * (a.array?.BYTES_PER_ELEMENT || 4); };
-  const tex = (t) => { if (!t?.isTexture || seen.has(t)) return; seen.add(t); const i = t.image; if (!i?.width) return;
-    if (t.isCompressedTexture || t.isCompressedArrayTexture) { let b = 0; for (const m of t.mipmaps || []) b += m.data?.byteLength || 0; n += b || i.width * i.height * (i.depth || 1) * 0.5; return; } // (KTX2: its own bytes, mips included)
-    n += i.width * i.height * (i.depth || 1) * 4 * (t.generateMipmaps === false ? 1 : 4 / 3); }; // (an array texture: every layer)
-  scene.traverse((o) => { const g = o.geometry; if (g) { for (const k in g.attributes) buf(g.attributes[k]); buf(g.index); if (o.isInstancedMesh) { buf(o.instanceMatrix); buf(o.instanceColor); } }
-    for (const m of [].concat(o.material || [])) for (const k of ["map", "emissiveMap", "normalMap", "roughnessMap", "aoMap", "alphaMap"]) tex(m[k]); });
-  return Math.round(n / 1048576); };"""
+    tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null, gpuMB: gpuMB() }; })()"""
+# the GPU side (a phone tab's limit covers it too): what the page allocates on the GPU, counted at the WebGL calls
+# themselves (every context of the tab: the role-play's, the 2.5D layer's, the map's): textures by their internal format
+# and every mip level (a compressed one at its own bytes: KTX2 savings show), uniform-bound arrays included (the ground's
+# layers, bound in onBeforeCompile, which a walk of the scene's material slots never saw), vertex and index buffers,
+# render targets; a texture, buffer or renderbuffer counts until deleted, a context until lost. The canvas's own drawing
+# buffer is left out (the browser's, as before).
+GPU = r"""(() => {
+  const BPP = { 0x1908: 4, 0x1907: 4, 0x8058: 4, 0x8051: 4, 0x8C43: 4, 0x8C41: 4, 0x1909: 1, 0x1906: 1, 0x190A: 2, 0x8229: 1, 0x822B: 2,
+    0x822D: 2, 0x822E: 4, 0x822F: 4, 0x8230: 8, 0x881A: 8, 0x881B: 8, 0x8814: 16, 0x8815: 16, 0x8C3A: 4, 0x8C3D: 4, 0x8D62: 2, 0x8056: 2, 0x8057: 2, 0x8059: 4,
+    0x81A5: 2, 0x81A6: 4, 0x8CAC: 4, 0x88F0: 4, 0x8CAD: 8, 0x8D48: 1, 0x84F9: 4,
+    0x9270: 0.5, 0x9271: 0.5, 0x9272: 1, 0x9273: 1, 0x9274: 0.5, 0x9275: 0.5, 0x9276: 0.5, 0x9277: 0.5, 0x9278: 1, 0x9279: 1, 0x8D64: 0.5,
+    0x83F0: 0.5, 0x83F1: 0.5, 0x83F2: 1, 0x83F3: 1, 0x8C4C: 0.5, 0x8C4D: 0.5, 0x8C4E: 1, 0x8C4F: 1, 0x8E8C: 1, 0x8E8D: 1, 0x93B0: 1, 0x93D0: 1,
+    0x8C00: 0.5, 0x8C01: 0.25, 0x8C02: 0.5, 0x8C03: 0.25 };
+  const bpp = (f) => BPP[f] ?? 4, S = new Map(); // (context → its allocations)
+  const st = (gl) => { let s = S.get(gl); if (!s) S.set(gl, s = { t: new Map(), b: new Map(), r: new Map(), u: 0, bt: {}, bb: {}, rb: null }); return s; };
+  const tex = (gl, target) => { const s = st(gl), t = s.bt[s.u + ":" + (target >= 0x8515 && target <= 0x851A ? 0x8513 : target)]; if (!t) return null;
+    let m = s.t.get(t); if (!m) s.t.set(t, m = new Map()); return m; };
+  const chain = (w, h, d, lv, f, faces, d3) => { let n = 0; for (let i = 0; i < lv; i++) n += Math.max(1, w >> i) * Math.max(1, h >> i) * (d3 ? Math.max(1, d >> i) : d); return n * bpp(f) * faces; }; // (an array's layers stay at every level; a 3D texture's depth halves)
+  const wrap = (P, name, f) => { const o = P[name]; if (o) P[name] = function (...a) { const r = o.apply(this, a); try { f(this, a, r); } catch {} return r; }; };
+  for (const P of [globalThis.WebGL2RenderingContext?.prototype, globalThis.WebGLRenderingContext?.prototype].filter(Boolean)) {
+    wrap(P, "activeTexture", (gl, a) => { st(gl).u = a[0]; });
+    wrap(P, "bindTexture", (gl, a) => { const s = st(gl); s.bt[s.u + ":" + a[0]] = a[1]; });
+    wrap(P, "bindBuffer", (gl, a) => { st(gl).bb[a[0]] = a[1]; });
+    wrap(P, "bindRenderbuffer", (gl, a) => { st(gl).rb = a[1]; });
+    wrap(P, "deleteTexture", (gl, a) => { st(gl).t.delete(a[0]); });
+    wrap(P, "deleteBuffer", (gl, a) => { st(gl).b.delete(a[0]); });
+    wrap(P, "deleteRenderbuffer", (gl, a) => { st(gl).r.delete(a[0]); });
+    // storage: the whole chain at once (array textures: every layer at every level; cube maps: 6 faces)
+    wrap(P, "texStorage2D", (gl, a) => tex(gl, a[0])?.set("S", chain(a[3], a[4], 1, a[1], a[2], a[0] === 0x8513 ? 6 : 1, false)));
+    wrap(P, "texStorage3D", (gl, a) => tex(gl, a[0])?.set("S", chain(a[3], a[4], a[5], a[1], a[2], 1, a[0] === 0x806F)));
+    // one level (of one face) at a time: re-uploads replace, never add
+    wrap(P, "texImage2D", (gl, a) => { const [w, h] = a.length >= 8 ? [a[3], a[4]] : [a[5]?.width || a[5]?.videoWidth || 0, a[5]?.height || a[5]?.videoHeight || 0];
+      tex(gl, a[0])?.set(a[0] + ":" + a[1], w * h * bpp(a[2])); });
+    wrap(P, "texImage3D", (gl, a) => tex(gl, a[0])?.set("3:" + a[1], a[3] * a[4] * a[5] * bpp(a[2])));
+    wrap(P, "compressedTexImage2D", (gl, a) => tex(gl, a[0])?.set(a[0] + ":" + a[1], typeof a[6] === "object" ? a[6].byteLength : 0));
+    wrap(P, "compressedTexImage3D", (gl, a) => tex(gl, a[0])?.set("3:" + a[1], typeof a[7] === "object" ? a[7].byteLength : 0));
+    wrap(P, "generateMipmap", (gl, a) => { const m = tex(gl, a[0]); if (m && !m.has("S")) { let b = 0; for (const [k, v] of m) if (/:0$/.test(k)) b += v; m.set("mips", b / 3); } });
+    wrap(P, "bufferData", (gl, a) => { const s = st(gl), b = s.bb[a[0]]; if (b) s.b.set(b, typeof a[1] === "number" ? a[1] : ((a[4] || 0) ? a[4] * (a[1].BYTES_PER_ELEMENT || 1) : (a[1]?.byteLength || 0) - (a[3] || 0) * (a[1]?.BYTES_PER_ELEMENT || 1))); });
+    wrap(P, "renderbufferStorage", (gl, a) => { const s = st(gl); if (s.rb) s.r.set(s.rb, a[2] * a[3] * bpp(a[1])); });
+    wrap(P, "renderbufferStorageMultisample", (gl, a) => { const s = st(gl); if (s.rb) s.r.set(s.rb, Math.max(1, a[1]) * a[3] * a[4] * bpp(a[2])); });
+    wrap(P, "getExtension", (gl, a, ext) => { if (a[0] === "WEBGL_lose_context" && ext && !ext.__w) { ext.__w = 1; const o = ext.loseContext; ext.loseContext = function () { S.delete(gl); return o.call(this); }; } });
+  }
+  window.gpuMB = () => { let n = 0; for (const [gl, s] of S) { if (gl.isContextLost()) { S.delete(gl); continue; }
+    for (const m of s.t.values()) for (const v of m.values()) n += v; for (const v of s.b.values()) n += v; for (const v of s.r.values()) n += v; }
+    return Math.round(n / 1048576); };
+})();"""
 
 
 def run_once():
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-precise-memory-info", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True)
+        ctx = (b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True) if DESKTOP else  # (--desktop: for reference; the gate is the phone)
+               b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True))
         pg = ctx.new_page()
         # the true peak: V8's own GC trace events (MinorGC / MajorGC: the used heap just before each collection) fire
         # inside long tasks too, where the 100 ms sampler below never runs (a scene build's houses pass)
@@ -82,7 +120,7 @@ def run_once():
                     if o: rss["peak"] = max(rss["peak"], int(o) / 1024)
                 time.sleep(0.1)
         threading.Thread(target=watch, daemon=True).start()
-        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1 if DESKTOP else 4})
         pg.add_init_script(SAVE)
         pg.add_init_script(GPU)
         # the peak a phone feels: performance.memory sampled every 100 ms (garbage included), reset after each step

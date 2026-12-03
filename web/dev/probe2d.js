@@ -15,6 +15,7 @@
 //             catalog figures only (sheet kit: the sticker sheets' people are looks, not archetypes), life at places exempt
 //   crowd     the most catalog figures (sheet kit) in one 32 css px cell of one frame (a herd drawn as a blob)
 //   overWater people and land animals standing on a drawn river ribbon (1.5 css px inside its edge), not on a bridge (vehicles: offRoad)
+//   onBuilt   people and land animals standing on a city-art block (render/art/city.js cityGroundAt 2)
 //   boatsOnLand vessels neither over the sea or a water cell nor on a drawn river (its line, half its widest measured
 //             water + 3 css px)
 //   swarm     the most people in one 128 css px cell of one frame; people, peopleDens: people a frame, and per 100k css px²
@@ -123,6 +124,9 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // one predicate the layers use), not on a road or a bridge over it (loop 2D, owner 2026-12-03: a group burning incense
   // on the Hậu at Cần Thơ, life at places laid out at the figures' 134x)
   const br = IMP.BRIDGE_REACH * w.grid.R, onBridge = (px, py) => (infra?.bridges || []).some((q) => { const dx = q[2] - q[0], dy = q[3] - q[1], u = Math.max(0, Math.min(1, ((px - q[0]) * dx + (py - q[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - q[0] - u * dx, py - q[1] - u * dy) <= br; });
+  // on a built block: people and land animals standing inside a city-art block (render/art/city.js cityGroundAt 2), not
+  // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
+  const built = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2);
   const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
   // vessels on land: not over the sea, a lake's or the delta's water cells, nor within a drawn river's half width + 3 css px
   // of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
@@ -179,8 +183,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, swarm, people, peopleDens, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), overWater: river.length, overWaterAt: brief(river), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
-    stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { perSrc: F.filter((f) => f.t === F[0]?.t).reduce((o, f) => ((o[f.src] = (o[f.src] || 0) + 1), o), {}), bySrc: [...offRoad, ...sea, ...habitat, ...river].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
+    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, swarm, people, peopleDens, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), overWater: river.length, overWaterAt: brief(river), onBuilt: built.length, onBuiltAt: brief(built), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
+    stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { perSrc: F.filter((f) => f.t === F[0]?.t).reduce((o, f) => ((o[f.src] = (o[f.src] || 0) + 1), o), {}), bySrc: [...offRoad, ...sea, ...habitat, ...river, ...built].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }
 
 /**

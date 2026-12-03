@@ -44,6 +44,7 @@ import { patternVariant } from "../twofive/kinds.js";
 import { atLen, P as AT, roadDrawn } from "../street/geom.js";
 import { roadWidths, onBridge } from "../../render/art/improvements.js";
 import { landAt, riverHalfWidthAt } from "../../render/art/water.js";
+import { cityGroundAt } from "../../render/art/city.js";
 import { symbolPxPerM } from "../../core/scale.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
@@ -357,10 +358,11 @@ export function install(app) {
   // (land figures on land only; wet: boats, ducks, birds)
   // Where a land figure (every sub-layer's: life at places, the country's plans, fields, markets, commuters) may stand:
   // land the map draws, off its river ribbons (render/art/water.js riverHalfWidthAt, 1 css px inside their edge) but on a
-  // mapped bridge (loop 2D, owner 2026-12-03: people burning incense on the Hậu at Cần Thơ, herders on the Sài Gòn)
+  // mapped bridge, and off the city art's built blocks (render/art/city.js cityGroundAt 2: streets, parks and squares
+  // only) (loop 2D, owner 2026-12-03: people burning incense on the Hậu at Cần Thơ, figures on Vũng Tàu's houses)
   let bridgeAt = null;
   const ground = (x, y) => {
-    if (!landAt(w, x, y)) return false;
+    if (!landAt(w, x, y) || cityGroundAt(w, x, y, Rpx) === 2) return false;
     if (!(riverHalfWidthAt(w, x, y, s, -px) > 0)) return true;
     if (!bridgeAt) { bridgeAt = () => false; app.loadData("infrastructure").then((d) => { bridgeAt = onBridge(w, d?.bridges); }).catch(() => {}); }
     return bridgeAt(x, y);

@@ -108,6 +108,22 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4575, 7222, 3], [4575, 7222, 6], [4575, 7222, 12], [4600, 7240, 12], [4131, 1511, 6], [4131, 1511, 40], [4150, 1530, 40]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BG = R; })"),
                 ("until", "!!window.__BG", 240000)],
          expect="__BG.every((r) => r.lawBuild === 0 && r.bigTrue <= 3) || (console.log(JSON.stringify(__BG.map((r) => [r.Rpx, r.lawBuild, r.bigTrue]))), false)"),
+    # hover: a figure under the pointer wins over the thin line or area under it (main.js hitLayer asks the static layers
+    # from the top z down; the canals' and ferry routes' hit sits at z 50 with the waterways, under the figure layers):
+    # every person and animal the people layer drew, hovered at its own point, answers as a point thing (a figure, an
+    # icon), never as a line or an area (owner, Mekong rice fields: a person's hover read "Canal / Canal", 26 of 26
+    # figures standing on a canal at Cần Thơ s 12)
+    dict(name="rules 2D: hover: figures win over the canal, stream, ferry or area under them (Cần Thơ, the Mekong, TP.HCM, Hà Nội)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "(async () => { const A = __app, cam = A.cam, POINT = new Set(['people', 'traffic', 'regions', 'wildlife', 'now', 'sacred']), lines = () => A.staticLayers().find((l) => l.id === 'sacred-lines-hit'), out = [];"
+                       " for (const [x, y, s] of [[4098.7, 7635.8, 12], [4000, 7500, 25], [4575, 7222, 12], [4131, 1511, 40]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();"
+                       " for (let i = 0, last = -1, calm = 0; calm < 3 && i < 40; i++) { await new Promise((r) => setTimeout(r, 400)); const h = A.people.state.hits; calm = h > 0 && h === last ? calm + 1 : 0; last = h; }"
+                       " const Rpx = A.w.grid.R * cam.scale, st = A.people.state, L = lines(); let n = 0, onLine = 0, bad = 0, ex = null;"
+                       " for (let k = 0; k < st.hits; k++) { const p = A.people.at(k); if (!p) continue; const [sx, sy] = cam.toScreen(p.x, p.y); if (sx < 10 || sy < 70 || sx > cam.w - 10 || sy > cam.h - 10) continue; n++;"
+                       " if (L && L.visible() && L.hit(p.x, p.y, Rpx)) onLine++; const g = A.hitLayer(sx, sy); if (g && !(POINT.has(g.layer) && (g.layer !== 'sacred' || g.item.x != null))) { bad++; ex ??= [Math.round(sx), Math.round(sy), g.layer]; } }"
+                       " out.push({ n, onLine, bad, ex }); } window.__HV = out; })()"),
+                ("until", "!!window.__HV", 180000)],
+         expect="__HV.every((r) => r.n > 20 && r.bad === 0) && __HV[0].onLine > 3 || (console.log(JSON.stringify(__HV)), false)"),
 ]
 
 # Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the

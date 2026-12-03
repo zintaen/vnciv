@@ -867,14 +867,26 @@ export function strokeOnLand(ctx, w, path, draw) {
     }
   }
   const K = w.coastClip;
+  const body = (fine) => {
+    draw(path, 1);
+    ctx.save();
+    ctx.clip(path, "evenodd");
+    if (!K) draw(G.shoreLine, 2);
+    else { // (the grid's shore off the OSM coast's band, that coast's line in it)
+      ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(G.shoreLine, 2); ctx.restore();
+      ctx.save(); ctx.clip(K.band); draw(K.line, 2); ctx.restore();
+    }
+    if (fine) draw(fine, 2);
+    ctx.restore();
+  };
+  // where the map draws the fine land border (ext/islands2d/border.js), its band cut to Vietnam and that line drawn
+  const B = w.borderClip, T = B && ctx.getTransform();
   ctx.save();
   clipLand(ctx, w);
-  draw(path, 1);
-  ctx.clip(path, "evenodd");
-  if (!K) draw(G.shoreLine, 2);
-  else { // (the grid's shore off the OSM coast's band, that coast's line in it)
-    ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(G.shoreLine, 2); ctx.restore();
-    ctx.save(); ctx.clip(K.band); draw(K.line, 2); ctx.restore();
+  if (!B || (Math.hypot(T.a, T.b) / (globalThis.devicePixelRatio || 1)) * w.grid.R < B.minRpx) body(null);
+  else {
+    ctx.save(); ctx.clip(B.notBand, "evenodd"); body(null); ctx.restore();
+    ctx.clip(B.band); ctx.clip(B.vn); body(B.line);
   }
   ctx.restore();
 }

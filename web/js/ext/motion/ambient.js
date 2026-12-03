@@ -6,7 +6,7 @@
 //   clouds       a few faint soft shadows drifting east over the land, fading out at night (illustrative; off on phones)
 // Everything is culled to the view and drawn with reused paths (no allocation per frame).
 import { hash01 } from "../../hex.js";
-import { surfArcs, traceSurfArc } from "../../render/art/water.js";
+import { surfArcs, traceSurfArc, riverLines } from "../../render/art/water.js";
 
 const GLINTS = 260; // most glints drawn in a frame (halved in lowPower)
 const CLOUDS = 10;
@@ -16,27 +16,8 @@ export function createAmbient(app) {
   const W = w.raw.width, H = w.raw.height;
 
 
-  // Rivers, oriented source → mouth (the lower end is the mouth), as in render/art/water.js.
-  const height = (x, y) => {
-    const c = grid.cellAt(x, y);
-    return c < 0 ? null : water[c] ? -1e4 : w.raw.elev[c];
-  };
-  const rivers = [];
-  for (const rv of w.raw.rivers || []) {
-    let p = rv.pts;
-    if (!p || p.length < 4) continue;
-    const n = p.length, h0 = height(p[0], p[1]), h1 = height(p[n - 2], p[n - 1]);
-    if (h0 != null && h1 != null && h0 < h1) {
-      const q = [];
-      for (let k = n - 2; k >= 0; k -= 2) q.push(p[k], p[k + 1]);
-      p = q;
-    }
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let k = 0; k < n; k += 2) {
-      x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]);
-    }
-    rivers.push({ pts: p, bbox: [x0, y0, x1, y1], rank: rv.rank ?? 9 });
-  }
+  // Rivers as the map draws them (render/art/water.js riverLines: source → mouth, smoothed), so the dashes stay on the ribbon.
+  const rivers = riverLines(w).map((r) => ({ pts: r.pts, bbox: r.bbox, rank: r.rank ?? 9 }));
   const ranks = [...new Set(rivers.map((r) => r.rank))].sort((a, b) => a - b);
 
   // One soft cloud-shadow sprite (a few overlapping blobs), stretched per cloud.

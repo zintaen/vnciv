@@ -1003,7 +1003,7 @@ function prepRivers(w) {
   rivers.forEach((rv, idx) => {
     let p = rv.pts;
     if (!p || p.length < 4) return;
-    const n = p.length;
+    let n = p.length;
     let wm = widths?.[idx]?.length === n / 2 ? Float32Array.from(widths[idx]) : null;
     // pts run in either direction in world.json; make them run source → mouth.
     const h0 = height(p[0], p[1]), h1 = height(p[n - 2], p[n - 1]);
@@ -1015,6 +1015,8 @@ function prepRivers(w) {
     }
     if (wm && !wm.some((v) => v > 0)) wm = null;
     if (wm) fillGaps(wm, 6);
+    [p, wm] = smoothLine(p, wm); // (the line's ~900 m vertices drew a wide river as straight runs and sharp corners)
+    n = p.length;
     const cum = new Float64Array(n / 2);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < n; k += 2) {
@@ -1022,10 +1024,46 @@ function prepRivers(w) {
       x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]);
       y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]);
     }
-    prep.push({ pts: p, cum, len: cum[cum.length - 1], bbox: [x0, y0, x1, y1], rank: rv.rank, wm });
+    prep.push({ pts: p, cum, len: cum[cum.length - 1], bbox: [x0, y0, x1, y1], rank: rv.rank, wm, wmax: wm ? Math.max(...wm) : 0 });
   });
   riverCache.set(rivers, prep);
   return prep;
+}
+
+/** The world.json rivers as drawn (smoothed, source → mouth): [{pts, cum, len, bbox, rank, wm}]; one geometry for the
+ *  ribbons, the flow dashes (ext/motion/ambient.js) and the water tests (waterDrawnAt). */
+export const riverLines = (w) => prepRivers(w);
+
+const SMOOTH_TURN = (12 * Math.PI) / 180; // (a bend sharper than this is rounded, in pieces of about this much turn)
+/** Round a polyline's bends (flat x,y pairs): each vertex that turns more than SMOOTH_TURN becomes a quadratic curve
+ *  from a point before it to one after it (up to just under half of either segment away), with the vertex as its
+ *  control point; a straight run stays as it is, and the ends are kept, so joined pieces still join. vals (one per
+ *  vertex, or null) follow along: blended where both are > 0, else the nearer one. → [pts, vals]. */
+export function smoothLine(p, vals = null) {
+  const n = p.length / 2;
+  if (n < 3) return [p, vals];
+  const out = [p[0], p[1]], ov = vals ? [vals[0]] : null;
+  const mix = (a, b, f) => (a > 0 && b > 0 ? a + (b - a) * f : f < 0.5 ? a : b);
+  const push = (x, y, v) => {
+    if (Math.hypot(x - out[out.length - 2], y - out[out.length - 1]) < 1e-6) return;
+    out.push(x, y);
+    ov?.push(v);
+  };
+  for (let i = 1; i < n - 1; i++) {
+    const x = p[2 * i], y = p[2 * i + 1], ix = x - p[2 * i - 2], iy = y - p[2 * i - 1], ox = p[2 * i + 2] - x, oy = p[2 * i + 3] - y;
+    const li = Math.hypot(ix, iy), lo = Math.hypot(ox, oy);
+    let turn = li > 1e-6 && lo > 1e-6 ? Math.acos(Math.max(-1, Math.min(1, (ix * ox + iy * oy) / (li * lo)))) : 0;
+    if (turn <= SMOOTH_TURN) { push(x, y, vals?.[i]); continue; }
+    const d = 0.49 * Math.min(li, lo), ax = x - (ix / li) * d, ay = y - (iy / li) * d, bx = x + (ox / lo) * d, by = y + (oy / lo) * d;
+    const m = Math.min(8, Math.ceil(turn / SMOOTH_TURN));
+    for (let j = 0; j <= m; j++) {
+      const t = j / m, u = 1 - t;
+      push(u * u * ax + 2 * u * t * x + t * t * bx, u * u * ay + 2 * u * t * y + t * t * by,
+        vals && (j === 0 ? mix(vals[i - 1], vals[i], 1 - d / li) : j === m ? mix(vals[i], vals[i + 1], d / lo) : vals[i]));
+    }
+  }
+  push(p[2 * n - 2], p[2 * n - 1], vals?.[n - 1]);
+  return [out, ov && Float32Array.from(ov)];
 }
 
 /** Fill runs of unmeasured (≤ 0) widths of at most `max` vertices between two measured ones, linearly. */
@@ -1095,7 +1133,7 @@ function riverIndex(prep, mPerUnit) {
   if (prep.ix) return prep.ix;
   const ix = new Map();
   for (const rv of prep) {
-    const e = Math.max(RIX_PAD, rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0), b = rv.bbox;
+    const e = Math.max(RIX_PAD, rv.wm ? rv.wmax / 2 / mPerUnit : 0), b = rv.bbox;
     for (let gx = Math.floor((b[0] - e) / RIX_G); gx <= Math.floor((b[2] + e) / RIX_G); gx++) for (let gy = Math.floor((b[1] - e) / RIX_G); gy <= Math.floor((b[3] + e) / RIX_G); gy++) {
       const k = gx * 65536 + gy, a = ix.get(k);
       if (a) a.push(rv); else ix.set(k, [rv]);
@@ -1109,10 +1147,11 @@ export function riverHalfWidthAt(w, x, y, s, pad = 0) {
   const near = pad + Math.max(0.4, 9 * 0.12 * Math.sqrt(s / 0.25)) / s <= RIX_PAD ? riverIndex(prep, mPerUnit).get(Math.floor(x / RIX_G) * 65536 + Math.floor(y / RIX_G)) || [] : prep;
   let best = 0;
   for (const rv of near) {
-    const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
+    const hw = (rv.wm ? rv.wmax / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
     if (hw <= best || x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     const p = rv.pts;
     for (let k = 0; k + 3 < p.length; k += 2) {
+      if ((x < p[k] - r && x < p[k + 2] - r) || (x > p[k] + r && x > p[k + 2] + r) || (y < p[k + 1] - r && y < p[k + 3] - r) || (y > p[k + 1] + r && y > p[k + 3] + r)) continue; // (off the piece's box)
       const ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
       if (Math.hypot(x - ax - u * dx, y - ay - u * dy) <= r) { best = hw; break; }
     }

@@ -8,6 +8,7 @@
 // texture and trees: terrain.js donor cells). One geometry: the line drawn is the edge of the fill.
 import { blitField, buildField, drawGrain } from "../../render/art/base.js";
 import { drawTerrainGlyphs } from "../../render/art/terrain.js";
+import { linePieces } from "../../render/art/water.js";
 import { FOREIGN } from "../../world.js";
 import { COAST_RPX, FINE_RPX, segIndex } from "./coast.js";
 
@@ -24,8 +25,8 @@ export function installBorder(app) {
     const ring = xy(d.ring), vn = new Path2D(), nation = new Path2D(), inner = new Path2D();
     vn.moveTo(ring[0], ring[1]); for (let k = 2; k < ring.length; k += 2) vn.lineTo(ring[k], ring[k + 1]); vn.closePath();
     for (const [a, b] of d.land) { nation.moveTo(ring[2 * a], ring[2 * a + 1]); for (let k = a + 1; k <= b; k++) nation.lineTo(ring[2 * k], ring[2 * k + 1]); }
-    for (const p of d.inner) { const o = xy(p); inner.moveTo(o[0], o[1]); for (let k = 2; k < o.length; k += 2) inner.lineTo(o[k], o[k + 1]); }
-    return { ring, land: d.land, vn, nation, inner };
+    const pieces = linePieces(d.land.map(([a, b]) => { const x = [], y = []; for (let k = a; k <= b; k++) { x.push(ring[2 * k]); y.push(ring[2 * k + 1]); } return { x, y }; }), false);
+    return { ring, land: d.land, vn, nation, inner, pieces };
   }
 
   // the band and its donors, from the first level in: every hex within BAND_HEXES of the land border's line or of a hex
@@ -91,7 +92,20 @@ export function installBorder(app) {
     w.borderAt = (x, y) => { const c = grid.cellAt(x, y); return c < 0 || !S.band[c] || F.side(x, y) !== false; };
     w.borderFine = { nation: F.nation, inner: F.inner, minRpx: COAST_RPX }; // (render/map.js drawAdminBorders, the 34)
     w.borderBand = S.band;
-    w.borderClip = { band: S.exact, notBand: S.notBand, vn: F.vn, out: F.out, line: F.nation, minRpx: COAST_RPX }; // (water.js strokeOnLand)
+    // an outline on land (water.js strokeOnLand) from this zoom on, with the band in view: in the band the unit is cut
+    // to Vietnam by the line, and the line's part inside it drawn (where admin_geo's line runs inside Vietnam, that
+    // line stays the edge); body(line) draws the outline, inView(pieces) the pieces of a line in view
+    w.borderStroke = (ctx, T, body, inView, seen) => {
+      if ((Math.hypot(T.a, T.b) / (globalThis.devicePixelRatio || 1)) * R < COAST_RPX || !F.pieces.some((p) => seen(p.box, 8 * R))) return false;
+      ctx.save(); ctx.clip(S.notBand, "evenodd"); body(null); ctx.restore();
+      ctx.save(); ctx.clip(S.exact); ctx.clip(F.vn); body(inView(F.pieces)); ctx.restore();
+      return true;
+    };
+    // a focused province's part beyond the line steps back with the rest (render/map.js drawSelectedState)
+    w.borderDim = (ctx, s, path) => {
+      if (s * R < COAST_RPX) return;
+      ctx.save(); ctx.clip(S.exact); ctx.clip(F.out, "evenodd"); ctx.clip(path, "evenodd"); ctx.fill(S.exact); ctx.restore();
+    };
     w.borderV = (w.borderV || 0) + 1;
     app.requestDraw?.();
   }

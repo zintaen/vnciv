@@ -985,10 +985,7 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   ctx.save();
   ctx.fillStyle = "rgba(6,10,18,.4)";
   ctx.fill(dimPath, "evenodd");
-  // and its part beyond the fine land border, where the map draws it (ext/islands2d/border.js; strokeOnLand cuts the
-  // outline there too)
-  const B = w.borderClip;
-  if (B && s * w.grid.R >= B.minRpx) { ctx.save(); ctx.clip(B.band); ctx.clip(B.out, "evenodd"); ctx.clip(o.path, "evenodd"); ctx.fill(B.band); ctx.restore(); }
+  w.borderDim?.(ctx, s, o.path);
   // The unit's waters (bays, sea inside its official outline) step back with the rest: only its land is in focus.
   ctx.save();
   ctx.clip(o.path, "evenodd");

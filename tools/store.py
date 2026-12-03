@@ -56,6 +56,7 @@ WRANGLER = ["npx", "--yes", "wrangler@4.169.0"]  # same pin as tools/tiles_uploa
 TREES = ["data/raw", "data/interim", "tools/blender"]
 # derived caches the builders rebuild from data/raw in minutes (7.1 GB): not worth the bucket space
 SKIP = ("data/interim/country/", "data/interim/h3/", "data/interim/osmfull/")  # (osmfull: the full-tag store, ~7 min, and the street caches, ~5 min: 5.8 GB)
+KEEP = ("data/interim/osmfull/accuracy.sqlite",)  # (but the accuracy gate's extract of it: CI has no full-tag store)
 PART = 256 << 20
 PACKED = {".gz", ".zip", ".png", ".jpg", ".jpeg", ".webp", ".pbf", ".xlsx", ".docx", ".pdf", ".npz", ".blend", ".7z",
           ".bz2", ".xz", ".zst", ".mp3", ".opus", ".m4a", ".ktx2", ".jp2", ".pmtiles", ".parquet"}
@@ -66,7 +67,7 @@ LICENCE = {"blender": "MIT (the project's own models, like the repository)",
 
 def wanted(rel: str) -> bool:
     name = rel.rsplit("/", 1)[-1]
-    if name.startswith(".") or name.endswith((".part", ".tmp", ".blend1")) or rel.startswith(SKIP):
+    if name.startswith(".") or name.endswith((".part", ".tmp", ".blend1")) or (rel.startswith(SKIP) and rel not in KEEP):
         return False
     return not rel.startswith("tools/blender/") or rel.endswith(".blend")
 

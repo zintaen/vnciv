@@ -64,6 +64,32 @@ class Measures(unittest.TestCase):
         self.assertAlmostEqual(off["across_m"], 3, delta=0.1)
 
 
+class Extract(unittest.TestCase):
+    def test_covered(self):
+        """The extract serves what it holds; asked for more, the gate reads the full store, or stops without one."""
+        import sqlite3
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            ext, full = Path(d) / "accuracy.sqlite", Path(d) / "osm.sqlite"
+            db = sqlite3.connect(ext)
+            db.execute("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)")
+            db.execute("INSERT INTO meta VALUES ('ways', '[1, 2]')")
+            db.commit()
+            db.close()
+            old = A.EXTRACT, A.FULL, A.STORE
+            try:
+                A.EXTRACT, A.FULL, A.STORE = ext, full, ext
+                A.covered("ways", [2])
+                self.assertEqual(A.STORE, ext)
+                with self.assertRaises(SystemExit):
+                    A.covered("ways", [2, 3])
+                full.touch()
+                A.covered("ways", [3])
+                self.assertEqual(A.STORE, full)
+            finally:
+                A.EXTRACT, A.FULL, A.STORE = old
+
+
 class Catalog(unittest.TestCase):
     def test_catalog(self):
         doc = json.loads(A.CATALOG.read_text())

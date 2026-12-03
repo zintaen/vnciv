@@ -8,7 +8,7 @@ name: Gates
 # server, which relays them from the tiles CDN when web/dev/ has no copy; the jobs that read the archive files
 # themselves (unit/node tests with data, validate_world) and main's tree in the memory job fetch them (pull --dev,
 # ~700 MB, hash-checked, cached by their hashes). Nothing reads data/raw or data/interim: the tests that need them
-# skip. No secrets are used.
+# skip. The one secret: the accuracy job's read key for the private store (its extract step alone).
 on:
   pull_request:
     branches: [main]
@@ -154,6 +154,52 @@ jobs:
       - run: python3 tools/store.py pull --dev
       - run: python3 -m unittest -v tests.test_validate_world
 
+  accuracy:
+    name: accuracy (roads and landmarks against OSM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # tools/accuracy.py --gate (tools/regress/checks/230_accuracy.py) on the game and streets archives and the OSM
+    # extract it reads (data/interim/osmfull/accuracy.sqlite, ~39 MB) from the private store vnciv-raw. Its read key is
+    # given to this step alone; without it (a fork's pull request, or before the owner adds the secrets) the gate is
+    # skipped with a warning.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: The OSM extract (private store)
+        id: osm
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::accuracy gate skipped: no read key for the private store (secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY)"
+            exit 0
+          fi
+          python3 tools/store.py pull data/interim/osmfull/accuracy.sqlite
+          echo "ok=1" >> "$GITHUB_OUTPUT"
+      - if: steps.osm.outputs.ok
+        run: python3 tools/store.py pull --web
+      - id: dev
+        if: steps.osm.outputs.ok
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.osm.outputs.ok
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - if: steps.osm.outputs.ok
+        run: python3 tools/store.py pull --dev
+      - name: Accuracy gate
+        if: steps.osm.outputs.ok
+        run: uv run --group h3 python tools/accuracy.py --gate
+
   regress:
     name: regress ${{ matrix.shard }}
     runs-on: ubuntu-latest
@@ -276,7 +322,7 @@ jobs:
   gates:
     name: gates
     if: always()
-    needs: [unit, i18n, build, data, validate-world, regress, memory, memory-compare]
+    needs: [unit, i18n, build, data, validate-world, accuracy, regress, memory, memory-compare]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate passed

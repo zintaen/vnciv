@@ -3503,7 +3503,8 @@ The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.
 How closely the 3D world matches OpenStreetMap, measured and gated (owner, 2026-12-01: roads ≤ 3 m mean offset from
 their OSM centre lines in the scenes and the street tiles, widths may be stylised; signature landmarks ≤ 2 m and ≤ 5°
 from their OSM footprints where one exists). `uv run --group h3 python tools/accuracy.py [--gate] [--json out]`
-(needs the local archives and `data/interim/osmfull/osm.sqlite`); `tools/regress/checks/230_accuracy.py` runs `--gate`;
+(needs the local archives and `data/interim/osmfull/osm.sqlite`, or its extract `accuracy.sqlite`: `--extract` builds it,
+`tools/store.py` backs it up in the private store, CI's accuracy job pulls it; identical numbers); `tools/regress/checks/230_accuracy.py` runs `--gate`;
 `tests/test_accuracy.py` proves the measures on synthetic shapes and checks the catalog's form (no data needed).
 
 * **Roads**: every drawn row (world/streets.js fitScene keeps a row's centre line, fitting only its width) sampled

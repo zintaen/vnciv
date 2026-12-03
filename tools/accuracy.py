@@ -29,7 +29,15 @@ gate checks that each one's OSM element is still where the catalog says.
 
 Tolerances (owner, 2026-12-01): roads ≤ 3 m mean offset per scene and per tile (widths are stylised, centre lines
 not); landmarks ≤ 2 m position and ≤ 5° orientation where an OSM footprint exists. tools/regress/checks/230_accuracy.py
-runs --gate. Needs the local archives (web/dev/game, web/dev/streets) and the full-tag store.
+runs --gate. Needs the local archives (web/dev/game, web/dev/streets) and the full-tag store, or its extract:
+
+    uv run --group h3 python tools/accuracy.py --extract       # build data/interim/osmfull/accuracy.sqlite from the store
+
+The extract (39 MB, backed up in the private store: tools/store.py pull data/interim/osmfull/accuracy.sqlite) holds only
+what the gate reads: the store's rows of every highway way that reaches a scene or a street tile sampled every
+EXTRACT_EVERY, the landmark ways and the catalog's elements (same table, same rows in the same order: the gate's numbers
+are identical), the archipelago scenes' highway ways and the place footprints of data/interim/game_landmarks. The gate
+reads it when it is there and holds what is asked (covered), else the full store (--full: always).
 """
 import argparse
 import gzip
@@ -48,7 +56,28 @@ from pipeline.build import game_landmarks as GL  # noqa: E402
 from pipeline.build import game_streets as GS  # noqa: E402
 from pipeline.build.h3grid import to_map  # noqa: E402
 
-STORE = ROOT / "data/interim/osmfull/osm.sqlite"
+FULL = ROOT / "data/interim/osmfull/osm.sqlite"
+EXTRACT = ROOT / "data/interim/osmfull/accuracy.sqlite"
+EXTRACT_EVERY = 100  # the street tiles the extract covers: the gate's default sample
+STORE = EXTRACT if EXTRACT.exists() else FULL
+
+
+def covered(what, items):
+    """Reading the extract: does it hold every one of `items` (its meta `what`: the road regions, the landmark way ids,
+    the catalog's elements)? If not (a scene moved, a model or catalog entry added since it was built), read the full
+    store from here on, or stop when there is none."""
+    global STORE
+    if STORE != EXTRACT:
+        return
+    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    have = {json.dumps(x) for x in json.loads(db.execute("SELECT v FROM meta WHERE k = ?", (what,)).fetchone()[0])}
+    miss = [x for x in items if json.dumps(x) not in have]
+    if miss:
+        if not FULL.exists():
+            sys.exit(f"{EXTRACT.name} lacks {len(miss)} of the {what} (first {miss[0]}): rebuild it where the "
+                     f"full-tag store is (tools/accuracy.py --extract), then back it up (tools/store.py push)")
+        print(f"OSM: the extract lacks {len(miss)} of the {what}: reading {FULL.name}")
+        STORE = FULL
 ROAD_MEAN_M, LM_POS_M, LM_DEG = 3.0, 2.0, 5.0
 STEP = 2.0    # m between road samples
 REACH = 10.0  # m: farther than this from any OSM line counts as 10 (no source near)
@@ -117,11 +146,10 @@ def samples(lines, H):
 
 
 # --- the OSM reference --------------------------------------------------------------------------------------------------
-def osm_roads(regions, classes):
-    """regions [(lon, lat, radius m)] → per region [(cls, n×2 lon/lat)] of the store's highway ways of `classes`
-    (highway → cls) that come within the radius. One pass over the road rows: a way's point (lon, lat) lies within its
-    length of every vertex, so a way farther than radius + length from a region's centre cannot reach it."""
-    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+def road_rows(db, regions, classes):
+    """{rowid: [region index…]} of the store's highway ways of `classes` that may come within a region's radius. One
+    pass over the road rows: a way's point (lon, lat) lies within its length of every vertex, so a way farther than
+    radius + length from a region's centre cannot reach it."""
     rows = db.execute("SELECT rowid, lon, lat, len_m, json_extract(tags, '$.highway') FROM feat WHERE fam = 'road' OR "
                       "(otype = 'w' AND instr(tags, '\"highway\"'))").fetchall()  # (a highway with another family's tag first)
     rid = np.array([r[0] for r in rows])
@@ -133,6 +161,15 @@ def osm_roads(regions, classes):
         dx = np.abs(lon - lo) * 111_195 * math.cos(math.radians(la))
         for i in np.nonzero((cls >= 0) & (np.maximum(dx, dy) <= rad + ln + 50))[0]:
             want.setdefault(int(rid[i]), []).append(k)
+    return want
+
+
+def osm_roads(regions, classes):
+    """regions [(lon, lat, radius m)] → per region [(cls, n×2 lon/lat)] of the store's highway ways of `classes`
+    (highway → cls) that come within the radius (road_rows)."""
+    covered("regions", [list(r) for r in regions])
+    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    want = road_rows(db, regions, classes)
     out = [[] for _ in regions]
     ids = list(want)
     for s in range(0, len(ids), 5000):
@@ -156,7 +193,12 @@ def closed(ring, len_m):
 
 
 def island_roads(sid, classes):
-    """The highway ways of an archipelago scene's own OSM extract (data/raw/big/game_osm_islands/<id>.osm)."""
+    """The highway ways of an archipelago scene's own OSM extract (data/raw/big/game_osm_islands/<id>.osm; the
+    accuracy extract keeps them as rows of `island`)."""
+    if STORE == EXTRACT:
+        db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+        return [(classes[h], np.array(json.loads(g), float))
+                for h, g in db.execute("SELECT hw, geom FROM island WHERE sid = ? ORDER BY n", (sid,)) if h in classes]
     import osmium
     out = []
     for o in osmium.FileProcessor(str(ROOT / f"data/raw/big/game_osm_islands/{sid}.osm")).with_locations():
@@ -213,18 +255,26 @@ def street_tiles(every):
             yield f"{x}/{y}", json.loads(gzip.decompress(b))
 
 
-def measure_roads(only=None, every=100):
-    sc = [(sid, C) for sid, C in scenes(only) if C.get("roads")]
-    ts = list(street_tiles(every)) if every else []
+ROAD_CLASSES = {**GC.ROAD_CLS, "service": 6}
+
+
+def road_regions(sc, ts):
+    """The scenes' and tiles' squares as (lon, lat, radius m), with room for the ways that cross into them."""
     inv = GC.MapProjection(GC.FRAME["min_x"], GC.FRAME["max_y"], GC.MARGIN).inverse
     regions = [(C["origin"]["lon"], C["origin"]["lat"], C["half_m"] * 1.5) for _, C in sc]
     for _, T in ts:
         lo, la = inv(T["map"]["x"], T["map"]["y"])
         regions.append((lo, la, T["half_m"] * 1.5 + T["pad_m"]))
-    ref = osm_roads(regions, {**GC.ROAD_CLS, "service": 6})
+    return regions
+
+
+def measure_roads(only=None, every=100):
+    sc = [(sid, C) for sid, C in scenes(only) if C.get("roads")]
+    ts = list(street_tiles(every)) if every else []
+    ref = osm_roads(road_regions(sc, ts), ROAD_CLASSES)
     for k, (sid, C) in enumerate(sc):  # (the two archipelago scenes come from their own extract, not the store's)
         if "game_osm_islands" in C.get("sources", []):
-            ref[k] = island_roads(sid, {**GC.ROAD_CLS, "service": 6})
+            ref[k] = island_roads(sid, ROAD_CLASSES)
     out = dict(scenes={}, tiles={})
     for k, (sid, C) in enumerate(sc):
         lo, la = C["origin"]["lon"], C["origin"]["lat"]
@@ -436,6 +486,7 @@ def store_ways(ids):
     """OSM way ids → {"way/<id>": [n×2 lon/lat…]} from the full-tag store (any family; outlines closed)."""
     if not ids:
         return {}
+    covered("ways", sorted(ids))
     db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
     q = sorted(ids)
     out = {}
@@ -450,6 +501,22 @@ def site_ids(lm):
     return [int(m) for m in re.findall(r"way/(\d+)", str((lm.get("site") or [""])[0]))]
 
 
+def landmark_models():
+    kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())["assets"]
+    return {n: a for n, a in sorted(kit.items()) if (a.get("landmark") or a.get("place")) and a.get("foot")}
+
+
+def landmark_way_ids(models):
+    """The OSM way ids the landmark models are measured against (their anchor ways and kit.json sites)."""
+    want = set()
+    for a in models.values():
+        lm = a.get("landmark") or {}
+        want.update(site_ids(lm))
+        if lm.get("osm", "").startswith("way/"):
+            want.add(int(lm["osm"][4:]))
+    return want
+
+
 def measure_landmarks():
     """Every kit model with a landmark (or place) key, against its OSM footprint in the frame it is drawn in (module
     docstring). Footprint: in a scene, the row's outline with its parts (a building), its buildings (a compound: the
@@ -457,17 +524,10 @@ def measure_landmarks():
     model about its centroid), or the row's buildings when that way is a compound; a bridge: its OSM bridge outline, or
     for a rail deck the track (kit.json site), else its way. Outside the scenes the anchor itself is also checked: the
     lon/lat the module recorded against the anchor way's centroid in today's extract (the model is placed there)."""
-    kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())["assets"]
     reg = {r["id"]: r for r in json.loads((ROOT / "web/data/game/landmarks.json").read_text())["landmarks"]}
     origin = {c["id"]: c for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]}
-    models = {n: a for n, a in sorted(kit.items()) if (a.get("landmark") or a.get("place")) and a.get("foot")}
-    want = set()
-    for a in models.values():
-        lm = a.get("landmark") or {}
-        want.update(site_ids(lm))
-        if lm.get("osm", "").startswith("way/"):
-            want.add(int(lm["osm"][4:]))
-    ways = store_ways(want)
+    models = landmark_models()
+    ways = store_ways(landmark_way_ids(models))
     out = []
     for name, a in models.items():
         lm, pl = a.get("landmark"), a.get("place")
@@ -547,7 +607,11 @@ def measure_landmarks():
 
 
 def places_osm():
-    """The landmark builder's OSM extract per scene (data/interim/game_landmarks/osm.json.gz: features with rings)."""
+    """The landmark builder's OSM extract per scene (data/interim/game_landmarks/osm.json.gz: features with rings; the
+    accuracy extract keeps the place models' own)."""
+    if STORE == EXTRACT:
+        db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+        return json.loads(db.execute("SELECT v FROM meta WHERE k = 'places'").fetchone()[0])
     f = ROOT / "data/interim/game_landmarks/osm.json.gz"
     return json.loads(gzip.decompress(f.read_bytes())) if f.exists() else {}
 
@@ -612,6 +676,7 @@ DRIFT_M = 2.0     # the gate: today's OSM centroid this close to the catalog's
 
 def store_elements(refs):
     """["way/1", "node/2", "relation/3"] → {ref: (lon, lat (area centroid, else vertex mean), tags, kind, area m²)}."""
+    covered("elements", [r for r in refs if r])
     db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
     out = {}
     for t in ("n", "w", "r"):
@@ -727,6 +792,60 @@ def check_catalog():
     return bad
 
 
+# --- the extract (module docstring) ----------------------------------------------------------------------------------
+def build_extract():
+    """data/interim/osmfull/accuracy.sqlite from the full-tag store: the gate's rows of `feat` (rowids and order kept),
+    the archipelago scenes' highway ways (`island`) and the place models' footprints (meta 'places')."""
+    global STORE
+    STORE = FULL
+    src = sqlite3.connect(f"file:{FULL}?mode=ro", uri=True)
+    sc = [(sid, C) for sid, C in scenes() if C.get("roads")]
+    regions = road_regions(sc, list(street_tiles(EXTRACT_EVERY)))
+    roads = set(road_rows(src, regions, ROAD_CLASSES))
+    rows = set(roads)
+    models = landmark_models()
+    ways = sorted(landmark_way_ids(models))
+    refs = [r["osm"] for r in json.loads(CATALOG.read_text())["landmarks"] if r["osm"]]
+    for k, (t, ids) in enumerate([("w", ways)] + [(t, [int(r.split("/")[1]) for r in refs if r[0] == t]) for t in "nwr"]):
+        if ids:
+            got = {r for (r,) in src.execute(f"SELECT rowid FROM feat WHERE otype = ? AND oid IN ({','.join('?' * len(ids))})", [t, *ids])}
+            rows |= got
+            if k:  # (the catalog's elements keep every tag: their wikidata, name)
+                roads -= got
+    tmp = EXTRACT.with_suffix(".tmp")
+    tmp.unlink(missing_ok=True)
+    db = sqlite3.connect(tmp)
+    db.executescript(src.execute("SELECT group_concat(sql, ';') FROM sqlite_master WHERE type = 'table' AND name IN ('feat', 'meta')").fetchone()[0]
+                     + "; CREATE TABLE island(sid TEXT, n INT, hw TEXT, geom TEXT);")
+    cols = ", ".join(r[1] for r in src.execute("PRAGMA table_info(feat)"))
+    ids = sorted(rows)
+    for s in range(0, len(ids), 5000):
+        q = ids[s:s + 5000]
+        db.executemany(f"INSERT INTO feat(rowid, {cols}) VALUES ({','.join('?' * (cols.count(',') + 2))})",
+                       src.execute(f"SELECT rowid, {cols} FROM feat WHERE rowid IN ({','.join('?' * len(q))}) ORDER BY rowid", q))
+    db.execute("CREATE TEMP TABLE road(r INTEGER PRIMARY KEY)")
+    db.executemany("INSERT INTO road VALUES (?)", [(r,) for r in roads])
+    db.execute("UPDATE feat SET tags = json_object('highway', json_extract(tags, '$.highway')) WHERE rowid IN (SELECT r FROM road)")  # (the gate reads only a road row's highway tag)
+    db.executemany("INSERT INTO meta VALUES (?, ?)", src.execute("SELECT k, v FROM meta"))
+    for sid, C in sc:
+        if "game_osm_islands" in C.get("sources", []):
+            for n, (cls, q) in enumerate(island_roads(sid, {h: h for h in ROAD_CLASSES})):
+                db.execute("INSERT INTO island VALUES (?, ?, ?, ?)", (sid, n, cls, json.dumps(q.tolist())))
+    places, allp = {}, places_osm()
+    for a in models.values():
+        pl = a.get("place")
+        if pl:
+            fs = [f for f in allp.get(pl["scene"], {}).get("features", []) if f["tags"].get("name") == pl["key"]]
+            places.setdefault(pl["scene"], {"features": []})["features"] += fs
+    db.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [("places", json.dumps(places)), ("regions", json.dumps(regions)),
+                                                            ("ways", json.dumps(ways)), ("elements", json.dumps(refs))])
+    db.commit()
+    db.execute("VACUUM")
+    db.close()
+    tmp.replace(EXTRACT)
+    print(f"{EXTRACT.relative_to(ROOT)}: {len(ids)} rows, {EXTRACT.stat().st_size / 1e6:.1f} MB")
+
+
 # --- report -------------------------------------------------------------------------------------------------------------
 def dist(v):
     v = np.asarray([x for x in v if x is not None], float)
@@ -746,7 +865,15 @@ def main(argv=None):
     ap.add_argument("--only", choices=("roads", "landmarks"))
     ap.add_argument("--catalog", action="store_true", help="rebuild web/data/catalog/signature_landmarks.json (Wikidata over the network, cached)")
     ap.add_argument("--refresh", action="store_true", help="with --catalog: fetch Wikidata again")
+    ap.add_argument("--extract", action="store_true", help="build data/interim/osmfull/accuracy.sqlite from the full-tag store")
+    ap.add_argument("--full", action="store_true", help="read the full-tag store even when the extract is there")
     a = ap.parse_args(argv)
+    if a.extract:
+        build_extract()
+        return 0
+    global STORE
+    STORE = FULL if a.full else STORE
+    print(f"OSM: {STORE.relative_to(ROOT)}")
     fails, report = [], {}
     if a.catalog:
         st = build_catalog(a.refresh)["stats"]

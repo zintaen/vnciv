@@ -1277,7 +1277,8 @@
   "data/interim/nso_dc/NGTK2022.txt": ["01b751e52b0b266ff6e34cbd8b759f62916d5c766a0b83e72c4ad98d1199681c", 2413915, 1795841462, null],
   "data/interim/nso_dc/NGTK2023.txt": ["4844d990278a32e3d518378b2110edff7564475c986d2c93c1e00e5d1d42b3f9", 2355531, 1795840816, null],
   "data/interim/nso_dc/NGTK2024.txt": ["3b83d2bfc689747aac3411a3926568be75ff9400b831ffa46ca056d75a3695d9", 2332207, 1795840819, null],
-  "data/interim/nso_dc/NGTK2025.txt": ["54a9f3194386f4683fbd4e7b5d6c9c5835bdad436414fbf5139c6ad96f20f53f", 2706454, 1795841120, null]}},
+  "data/interim/nso_dc/NGTK2025.txt": ["54a9f3194386f4683fbd4e7b5d6c9c5835bdad436414fbf5139c6ad96f20f53f", 2706454, 1795841120, null],
+  "data/interim/osmfull/accuracy.sqlite": ["4ec0462e6f0e4f444672528ee8e954ec5abea6709334f2372781a020194d5ac5", 38924288, 1796328308, null]}},
  "jetro_vn_car_bodytypes": {"licence": "JETRO terms of use (cited)", "files": {
   "data/raw/jetro_vn_car_bodytypes/jetro_2025_vn-auto-2024-bodytype.html": ["8ca20aa3299b1f8b48add2e78d1097946c1f6188c04b8e0833ed5653dd8283ad", 210190, 1795924592, null],
   "data/raw/jetro_vn_car_bodytypes/jetro_2025_vn-auto-2024-bodytype.txt": ["a11c202c5eb802f6b360c74750088eb5526dc5da9ed0cb23d91104cf43aa82e7", 23105, 1795924592, null]}},

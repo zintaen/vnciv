@@ -39,12 +39,17 @@ const grounds = new WeakMap(); // bridges array → predicate
  *  (Half a hex round any bridge let the hex roads run out over Đà Nẵng's bay beside the Nam Ô bridge, loop 2D: no road
  *  over water but on a mapped bridge.) */
 export const BRIDGE_REACH = 0.12; // hex radii
+/** (x, y) on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span: a predicate. */
+export function onBridge(w, bridges) {
+  const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
+  return (x, y) => B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+}
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
   let f = grounds.get(key);
   if (!f) {
-    const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
-    f = (x, y) => landAt(w, x, y) || B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+    const on = onBridge(w, bridges);
+    f = (x, y) => landAt(w, x, y) || on(x, y);
     grounds.set(key, f);
   }
   return f;

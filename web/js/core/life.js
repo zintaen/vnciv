@@ -91,7 +91,9 @@ export function densityIndex(flat, cell = 20) {
 }
 /** The place both views hand to planPlace, from the atlas's record of it (x, y in map units): {id, kind, weekday,
  *  region, landcover}. o: {weekday, vehmix, lat, elev, coast, density (densityIndex)}. elev only matters in the northern
- *  mountains (regionOf); each view passes its own ground height there (the atlas its hex, the role-play its scene). */
+ *  mountains (regionOf); each view passes its own ground height there (the atlas its hex, the role-play its scene).
+ * @param {string} kind @param {number} x @param {number} y
+ * @param {{weekday?: number, vehmix?: any, lat?: number, elev?: number, coast?: boolean, density?: ((x: number, y: number) => number | null) | null}} [o] */
 export function lifePlace(kind, x, y, { weekday, vehmix = null, lat = 16, elev = 0, coast = false, density = null } = {}) {
   return { id: placeId(kind, x, y), kind, weekday, region: regionOf({ vr: vehRegionAt(vehmix, x, y), lat, elev, coast }), landcover: landcoverOf(density ? density(x, y) : null) };
 }

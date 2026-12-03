@@ -125,4 +125,73 @@ console.log("alpha: city art at full opacity at scales 6–40");
   }
   console.log(`cityGroundAt: ${checked} block middles agree with the layout`);
 }
+
+// The lots of every city hex (its own and its metro spills) as the map draws them at hex radius Rpx (css px): whole-hex
+// tiles (hexLay) below LATTICE_RPX, the street-zoom lattice above, in map units: [{x, y, type, city}].
+const W = await import("./water.js");
+function lotsAt(Rpx, only = null) {
+  const H = C.cityHexes(w, Rpx), s = Rpx / R, out = [];
+  for (const cell of H.built) {
+    const city = H.all.get(cell), real = city.of || city;
+    if (only && !only.includes(real.id)) continue;
+    const tiles = Rpx <= C.LATTICE_RPX ? [{ x: grid.cx(cell), y: grid.cy(cell), city, seed: cell, lay: C.hexLay(w, cell, city, s), R, Rpx }]
+      : C.latticeSlots(city, cell, grid.cx(cell), grid.cy(cell), R, grid, H.built, w, s).map((q) => ({ ...q, R: r, Rpx: Rpx * C.CITY_SUB }));
+    for (const t of tiles) {
+      const L = C.cityLayout(t.city, t.seed, t.R, t.Rpx, t.lay), e = [[0, 0], [0, -L.bh], [0, L.bh], [-1.732 * L.bh, 0], [1.732 * L.bh, 0]]; // (the block's middle and corners)
+      for (const l of L.lots) out.push({ x: t.x + l.x, y: t.y + l.y, type: l.type, city: real, pts: e.map(([a, b]) => [t.x + l.x + a, t.y + l.y + b]) });
+    }
+  }
+  return out;
+}
+
+// 6. Towers stand in a city's real core and thin out to tube houses toward its edge (owner: TP.HCM and Cần Thơ read as
+//    hexagons of towers): over every city, at hex and street zoom, the share of tower blocks by the distance from the
+//    city's core (coreK, in its class's reach) falls ring by ring, and the outer ring holds almost none.
+{
+  const rows = [];
+  for (const Rpx of [150, 250, 350, 625, 1000]) {
+    const ring = [[0, 0], [0, 0], [0, 0]]; // [towers, blocks] at < 0.25, < 0.5, ≥ 0.5 of the reach
+    for (const l of lotsAt(Rpx)) {
+      if (!["core", "mid", "res", "old"].includes(l.type)) continue;
+      const k = C.coreK(l.city, l.x, l.y, R), b = k > 0.5625 ? 0 : k > 0.25 ? 1 : 2; // ((1 - d)² at d 0.25, 0.5)
+      ring[b][1]++;
+      if (l.type === "core") ring[b][0]++;
+    }
+    const share = ring.map(([t, n]) => t / Math.max(1, n));
+    rows.push(`Rpx ${Rpx}: ${share.map((v, k) => `${(100 * v).toFixed(1)}% of ${ring[k][1]}`).join(" → ")}`);
+    assert.ok(share[0] > 1.5 * share[1] && share[1] > 2 * share[2] && share[2] <= 0.03, `towers do not thin out at Rpx ${Rpx}: ${share}`);
+  }
+  console.log(`towers by distance from the core (inner → middle → outer ring):\n  ${rows.join("\n  ")}`);
+}
+
+// 7. No city block on drawn water (render/art/water.js waterDrawnAt: Sông Hồng through Hà Nội and Sông Sài Gòn went
+//    under the blocks): at every zoom band, every lot of every city hex stays off the drawn rivers, the sea and the
+//    lakes, and along every river ribbon through a city hex the city art answers 0 (no block, no street).
+{
+  w.riverWidths = read("water2d.json").rivers; // (the measured widths, as the page has them after its first frame)
+  let lots = 0, wet = 0, pts = 0, onArt = 0;
+  const at = [];
+  for (const Rpx of [30, 60, 150, 250, 350, 625, 1000]) {
+    const s = Rpx / R;
+    for (const l of lotsAt(Rpx)) {
+      if (l.type === "reserved") continue;
+      lots++;
+      if (l.pts.some(([x, y]) => W.waterDrawnAt(w, x, y, s))) { wet++; at.push([Rpx, l.city.id, +l.x.toFixed(1), +l.y.toFixed(1)]); }
+    }
+    const H = C.cityHexes(w, Rpx);
+    for (const rv of w.raw.rivers) {
+      const p = rv.pts;
+      for (let k = 0; k + 3 < p.length; k += 2) for (let t = 0; t < 1; t += 0.1) {
+        const x = p[k] + (p[k + 2] - p[k]) * t, y = p[k + 1] + (p[k + 3] - p[k + 1]) * t;
+        if (!H.built.has(grid.cellAt(x, y)) || !(W.riverHalfWidthAt(w, x, y, s) > 0)) continue;
+        pts++;
+        if (C.cityGroundAt(w, x, y, Rpx) !== 0) { onArt++; at.push([Rpx, "ribbon", +x.toFixed(1), +y.toFixed(1)]); }
+      }
+    }
+  }
+  console.log(`water: ${lots} lots, ${wet} on drawn water; ${pts} river points in city hexes, ${onArt} under city art ${JSON.stringify(at.slice(0, 4))}`);
+  assert.ok(lots > 10000 && pts > 300, `too few samples: ${lots} lots, ${pts} river points`);
+  assert.equal(wet + onArt, 0, `city art on drawn water: ${JSON.stringify(at.slice(0, 6))}`);
+  delete w.riverWidths;
+}
 console.log("city.test ok");

@@ -1,0 +1,1413 @@
+{
+ "version": 1,
+ "osm_date": "2026-11-27",
+ "built": "2026-12-01",
+ "sources": [
+  "h3_osm_vietnam",
+  "wikidata"
+ ],
+ "rules": {
+  "what": "The signature landmarks nationwide, curated by hand (tools/accuracy.py CATALOG): famous built places and cultural sites, from the role-play registry's fame ranking (web/data/game/landmarks.json) plus national icons it lacks. Open sources only: OpenStreetMap (ODbL) for the footprint and position, Wikidata (CC0) for the identity and a second coordinate; no proprietary 3D tiles or imagery.",
+  "position": "lon, lat: the OSM element's area centroid (an outline), else its point; wikidata_offset_m: from Wikidata's coordinate (P625).",
+  "status": "verified: the OSM element carries the item's wikidata tag and lies within 1000 m of its Wikidata coordinate; position_checked: no tag, but within 1000 m; needs_review: no Wikidata item, no coordinate, no OSM element or farther.",
+  "drawn": "the registry row's status in the 3D (modelled: a kit model; parametric: shaped from its OSM outline; pending / listed / none: not drawn as itself yet).",
+  "needs_model": "true where no hand-built kit model stands for it (the art wave's list).",
+  "gate": "tools/accuracy.py --gate: each entry's OSM element still in the extract within 2.0 m of lon, lat; each model within the landmark tolerances."
+ },
+ "stats": {
+  "entries": 58,
+  "verified": 41,
+  "position_checked": 14,
+  "needs_review": 3,
+  "modelled": 27,
+  "needs_model": 31
+ },
+ "landmarks": [
+  {
+   "id": "vn:q391406",
+   "name": "Thánh địa Mỹ Sơn",
+   "name_en": "My Son Sanctuary",
+   "wikidata": "Q391406",
+   "osm": "way/198804483",
+   "lon": 108.1230037,
+   "lat": 15.7653121,
+   "footprint": "outline",
+   "area_m2": 226800,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 277,
+   "registry": "vn:q391406",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_myson"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q190060",
+   "name": "Thành nhà Hồ",
+   "name_en": "Citadel of the Hồ Dynasty",
+   "wikidata": "Q190060",
+   "osm": "way/242169982",
+   "lon": 105.6044649,
+   "lat": 20.0780008,
+   "footprint": "outline",
+   "area_m2": 756291,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 28,
+   "registry": "vn:q190060",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q206219",
+   "name": "Hoàng thành Thăng Long",
+   "name_en": "Imperial Citadel of Thang Long",
+   "wikidata": "Q206219",
+   "osm": "way/1582902152",
+   "lon": 105.8403711,
+   "lat": 21.0366112,
+   "footprint": "outline",
+   "area_m2": 160755,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 462,
+   "registry": "hn:q206219",
+   "scene": "hn",
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q192721",
+   "name": "Địa đạo Củ Chi",
+   "name_en": "Củ Chi tunnels",
+   "wikidata": "Q192721",
+   "osm": "node/1388480068",
+   "lon": 106.5291244,
+   "lat": 11.0630436,
+   "footprint": "point",
+   "area_m2": null,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 410,
+   "registry": "vn:q192721",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q5965459",
+   "name": "Phố cổ Hội An",
+   "name_en": "Hoi An Ancient Town",
+   "wikidata": "Q5965459",
+   "osm": null,
+   "lon": null,
+   "lat": null,
+   "footprint": null,
+   "area_m2": null,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": null,
+   "registry": "vn:q5965459",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "needs_review",
+   "sources": [
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q1202019",
+   "name": "Văn Miếu – Quốc Tử Giám",
+   "name_en": "Temple of Literature",
+   "wikidata": "Q1202019",
+   "osm": "way/1582902103",
+   "lon": 105.8360005,
+   "lat": 21.0288668,
+   "footprint": "outline",
+   "area_m2": 23456,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 54,
+   "registry": "vn:q1202019",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_vanmieu"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q18640924",
+   "name": "Landmark 81",
+   "name_en": "Landmark 81",
+   "wikidata": "Q18640924",
+   "osm": "way/622296615",
+   "lon": 106.721754,
+   "lat": 10.7948403,
+   "footprint": "outline",
+   "area_m2": 9329,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 27,
+   "registry": "vn:q18640924",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q933384",
+   "name": "Dinh Độc Lập",
+   "name_en": "Independence Palace",
+   "wikidata": "Q933384",
+   "osm": "way/39598493",
+   "lon": 106.6953717,
+   "lat": 10.7769983,
+   "footprint": "outline",
+   "area_m2": 3604,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 6,
+   "registry": "hcm:q933384",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_dinhdoclap"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q874234",
+   "name": "Lăng Chủ tịch Hồ Chí Minh",
+   "name_en": "Ho Chi Minh Mausoleum",
+   "wikidata": "Q874234",
+   "osm": "way/37625751",
+   "lon": 105.8346951,
+   "lat": 21.036779,
+   "footprint": "outline",
+   "area_m2": 1262,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 13,
+   "registry": "vn:q874234",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_lang_hcm"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q10783781",
+   "name": "Kỳ Đài",
+   "name_en": "Flag Tower",
+   "wikidata": "Q10783781",
+   "osm": "way/218427614",
+   "lon": 107.5802707,
+   "lat": 16.4663291,
+   "footprint": "outline",
+   "area_m2": 3385,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": null,
+   "registry": null,
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_kydai"
+   ],
+   "needs_model": false,
+   "status": "needs_review",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q55954790",
+   "name": "Cầu Vàng",
+   "name_en": "Golden Bridge",
+   "wikidata": "Q55954790",
+   "osm": "way/683416736",
+   "lon": 107.9963774,
+   "lat": 15.9949607,
+   "footprint": "line",
+   "area_m2": null,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 18,
+   "registry": "vn:q55954790",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_cauvang"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q5964889",
+   "name": "Đền Hùng",
+   "name_en": "Hùng Temple",
+   "wikidata": "Q5964889",
+   "osm": null,
+   "lon": null,
+   "lat": null,
+   "footprint": null,
+   "area_m2": null,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": null,
+   "registry": "vn:q5964889",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "needs_review",
+   "sources": [
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q1069757",
+   "name": "Tháp Pô Klong Garai",
+   "name_en": "Po Klong Garai towers",
+   "wikidata": "Q1069757",
+   "osm": "way/804729100",
+   "lon": 108.9464206,
+   "lat": 11.60183,
+   "footprint": "outline",
+   "area_m2": 1259,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 12,
+   "registry": "vn:q1069757",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q1186292",
+   "name": "Chùa Một Cột",
+   "name_en": "One Pillar Pagoda",
+   "wikidata": "Q1186292",
+   "osm": "way/697326496",
+   "lon": 105.8336143,
+   "lat": 21.0358555,
+   "footprint": "outline",
+   "area_m2": 27,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 4,
+   "registry": "vn:q1186292",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_motcot"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q2670019",
+   "name": "Cầu Long Biên",
+   "name_en": "Long Bien Bridge",
+   "wikidata": "Q2670019",
+   "osm": "way/874082896",
+   "lon": 105.8580241,
+   "lat": 21.0430939,
+   "footprint": "outline",
+   "area_m2": 21158,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 94,
+   "registry": "hn:q2670019",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_longbien"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q10825850",
+   "name": "Tháp Nhạn",
+   "name_en": "Nhạn Tower",
+   "wikidata": "Q10825850",
+   "osm": "node/4674771389",
+   "lon": 109.3015984,
+   "lat": 13.0823143,
+   "footprint": "point",
+   "area_m2": null,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 28,
+   "registry": "vn:q10825850",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q10825842",
+   "name": "Tháp Hòa Lai",
+   "name_en": "Hòa Lai towers",
+   "wikidata": "Q10825842",
+   "osm": "node/2990412626",
+   "lon": 109.0361048,
+   "lat": 11.6763981,
+   "footprint": "point",
+   "area_m2": null,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 6,
+   "registry": "vn:q10825842",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q28197259",
+   "name": "Cột cờ Lũng Cú",
+   "name_en": "Lung Cu Flag Tower",
+   "wikidata": "Q28197259",
+   "osm": "way/504649258",
+   "lon": 105.3163338,
+   "lat": 23.3634585,
+   "footprint": "outline",
+   "area_m2": 266,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 30,
+   "registry": "vn:q28197259",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q798059",
+   "name": "Cổ Loa",
+   "name_en": "Co Loa Citadel",
+   "wikidata": "Q798059",
+   "osm": "way/776437155",
+   "lon": 105.8735221,
+   "lat": 21.1140023,
+   "footprint": "outline",
+   "area_m2": 6159,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 74,
+   "registry": "vn:q798059",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q2879088",
+   "name": "Nhà tù Côn Đảo",
+   "name_en": "Côn Đảo Prison",
+   "wikidata": "Q2879088",
+   "osm": "way/715077456",
+   "lon": 106.6148485,
+   "lat": 8.6890078,
+   "footprint": "outline",
+   "area_m2": 39857,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 13,
+   "registry": "vn:q2879088",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q7168306",
+   "name": "Quần thể Hương Sơn (Chùa Hương)",
+   "name_en": "Perfume Pagoda",
+   "wikidata": "Q7168306",
+   "osm": "node/2089305124",
+   "lon": 105.7463786,
+   "lat": 20.617877,
+   "footprint": "point",
+   "area_m2": null,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 127,
+   "registry": "vn:q7168306",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q6755207",
+   "name": "Ngũ Hành Sơn",
+   "name_en": "Ngũ Hành Sơn",
+   "wikidata": "Q6755207",
+   "osm": "relation/8552348",
+   "lon": 108.256034,
+   "lat": 16.0045499,
+   "footprint": "multipolygon",
+   "area_m2": 238159,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 660,
+   "registry": "vn:q6755207",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q8079932",
+   "name": "Đình Bảng",
+   "name_en": "Đình Bảng Communal House",
+   "wikidata": "Q8079932",
+   "osm": "way/576742563",
+   "lon": 105.9517466,
+   "lat": 21.1082527,
+   "footprint": "outline",
+   "area_m2": 3238,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 27,
+   "registry": "vn:q8079932",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q1091048",
+   "name": "Chùa Bút Tháp",
+   "name_en": "Bút Tháp Temple",
+   "wikidata": "Q1091048",
+   "osm": "way/500751368",
+   "lon": 106.0222054,
+   "lat": 21.0610314,
+   "footprint": "outline",
+   "area_m2": 11911,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 22,
+   "registry": "vn:q1091048",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q600269",
+   "name": "Tháp Po Nagar",
+   "name_en": "Po Nagar towers",
+   "wikidata": "Q600269",
+   "osm": "way/146780347",
+   "lon": 109.1951795,
+   "lat": 12.265265,
+   "footprint": "outline",
+   "area_m2": 17269,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 41,
+   "registry": "vn:q600269",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_ponagar"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q7799949",
+   "name": "Chùa Thầy và khu núi đá Sài Sơn, Hoàng Xá, Phượng Cách",
+   "name_en": "Thiên Phúc Pagoda",
+   "wikidata": "Q7799949",
+   "osm": "way/550537567",
+   "lon": 105.6454591,
+   "lat": 21.0229533,
+   "footprint": "outline",
+   "area_m2": 4409,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 26,
+   "registry": "vn:q7799949",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q180566",
+   "name": "Khu lăng mộ và đền thờ các vị vua triều Lý",
+   "name_en": "Lý Bát Đế Shrine",
+   "wikidata": "Q180566",
+   "osm": "way/576742550",
+   "lon": 105.9597726,
+   "lat": 21.1069699,
+   "footprint": "outline",
+   "area_m2": 30011,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 50,
+   "registry": "vn:q180566",
+   "scene": null,
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q5370392",
+   "name": "Khu lưu niệm Chủ tịch Hồ Chí Minh tại Phủ Chủ tịch",
+   "name_en": "Presidential Palace Historical Site",
+   "wikidata": "Q5370392",
+   "osm": "relation/21404732",
+   "lon": 105.8341043,
+   "lat": 21.03925,
+   "footprint": "multipolygon",
+   "area_m2": 141658,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 161,
+   "registry": "vn:q5370392",
+   "scene": null,
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q1134533",
+   "name": "Tháp Rùa",
+   "name_en": "Turtle Tower",
+   "wikidata": "Q1134533",
+   "osm": "way/178995269",
+   "lon": 105.8522929,
+   "lat": 21.027873,
+   "footprint": "outline",
+   "area_m2": 29,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 3,
+   "registry": "hn:q1134533",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_thaprua"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q864752",
+   "name": "Cột cờ Hà Nội",
+   "name_en": "Flag Tower of Hanoi",
+   "wikidata": "Q864752",
+   "osm": "way/184959290",
+   "lon": 105.8398246,
+   "lat": 21.0325907,
+   "footprint": "outline",
+   "area_m2": 1670,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 7,
+   "registry": "hn:q864752",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_cotco_hn"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q1923783",
+   "name": "Nhà thờ Lớn",
+   "name_en": "Saint Joseph Cathedral",
+   "wikidata": "Q1923783",
+   "osm": "way/28912942",
+   "lon": 105.8488499,
+   "lat": 21.0286445,
+   "footprint": "outline",
+   "area_m2": 1271,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 16,
+   "registry": "hn:q1923783",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_nhatholon"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q864770",
+   "name": "Chùa Trấn Quốc",
+   "name_en": "Tran Quoc Pagoda",
+   "wikidata": "Q864770",
+   "osm": "way/220302249",
+   "lon": 105.8368029,
+   "lat": 21.0478571,
+   "footprint": "outline",
+   "area_m2": 4212,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 21,
+   "registry": null,
+   "scene": null,
+   "drawn": "none",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q5370148",
+   "name": "Đền Quán Thánh",
+   "name_en": "Quan Thanh Temple",
+   "wikidata": "Q5370148",
+   "osm": "way/207178320",
+   "lon": 105.8365882,
+   "lat": 21.0430302,
+   "footprint": "outline",
+   "area_m2": 354,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 12,
+   "registry": null,
+   "scene": null,
+   "drawn": "none",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q1186043",
+   "name": "Nhà hát Lớn",
+   "name_en": "Opera House",
+   "wikidata": "Q1186043",
+   "osm": "way/37933050",
+   "lon": 105.8578242,
+   "lat": 21.0241829,
+   "footprint": "outline",
+   "area_m2": 2503,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 5,
+   "registry": "hn:q1186043",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_nhahatlon"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q3517494",
+   "name": "Đền Ngọc Sơn",
+   "name_en": "Ngoc Son Temple",
+   "wikidata": "Q3517494",
+   "osm": "way/178995262",
+   "lon": 105.8523758,
+   "lat": 21.0307255,
+   "footprint": "outline",
+   "area_m2": 515,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 4,
+   "registry": "hn:q3517494",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_ngocson"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q10752403",
+   "name": "Cầu Thê Húc",
+   "name_en": "The Huc Bridge",
+   "wikidata": "Q10752403",
+   "osm": "way/9566542",
+   "lon": 105.8527822,
+   "lat": 21.0307694,
+   "footprint": "line",
+   "area_m2": null,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 3,
+   "registry": "hn:q10752403",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_thehuc"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hn:q1359941",
+   "name": "Nhà tù Hoả Lò",
+   "name_en": "Hoa Lo Prison",
+   "wikidata": "Q1359941",
+   "osm": "way/340128580",
+   "lon": 105.8464716,
+   "lat": 21.0253399,
+   "footprint": "outline",
+   "area_m2": 1567,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 11,
+   "registry": "hn:q1359941",
+   "scene": "hn",
+   "drawn": "modelled",
+   "models": [
+    "lma_hoalo"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q428129",
+   "name": "Nhà thờ Đức Bà Sài Gòn",
+   "name_en": "Saigon Notre Dame Cathedral",
+   "wikidata": "Q428129",
+   "osm": "way/801950766",
+   "lon": 106.6990304,
+   "lat": 10.7797544,
+   "footprint": "outline",
+   "area_m2": 2365,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 15,
+   "registry": "hcm:q428129",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_ducba"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q2227270",
+   "name": "Bưu điện Trung tâm Sài Gòn",
+   "name_en": "Saigon Central Post Office",
+   "wikidata": "Q2227270",
+   "osm": "way/39514793",
+   "lon": 106.7000434,
+   "lat": 10.7799977,
+   "footprint": "outline",
+   "area_m2": 2735,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 5,
+   "registry": "hcm:q2227270",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_buudien"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q3232879",
+   "name": "Chợ Bến Thành",
+   "name_en": "Ben Thanh Market",
+   "wikidata": "Q3232879",
+   "osm": "way/39514795",
+   "lon": 106.6980147,
+   "lat": 10.7725658,
+   "footprint": "outline",
+   "area_m2": 13376,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 5,
+   "registry": "hcm:q3232879",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_benthanh"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q1949129",
+   "name": "Nhà hát Thành phố",
+   "name_en": "Saigon Opera House",
+   "wikidata": "Q1949129",
+   "osm": "way/801710792",
+   "lon": 106.7032105,
+   "lat": 10.7767024,
+   "footprint": "outline",
+   "area_m2": 2019,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 58,
+   "registry": "hcm:q1949129",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_nhahat"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q2227195",
+   "name": "Trụ sở Ủy ban nhân dân Thành phố Hồ Chí Minh",
+   "name_en": "Ho Chi Minh City Hall",
+   "wikidata": "Q2227195",
+   "osm": "way/341504305",
+   "lon": 106.7009599,
+   "lat": 10.7765951,
+   "footprint": "outline",
+   "area_m2": 5049,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 14,
+   "registry": "hcm:q2227195",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_ubnd"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hcm:q638512",
+   "name": "Tháp Tài chính Bitexco",
+   "name_en": "Bitexco Financial Tower",
+   "wikidata": "Q638512",
+   "osm": "way/804073951",
+   "lon": 106.7044358,
+   "lat": 10.7718557,
+   "footprint": "outline",
+   "area_m2": 3872,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 21,
+   "registry": "hcm:q638512",
+   "scene": "hcm",
+   "drawn": "modelled",
+   "models": [
+    "lma_bitexco"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q975568",
+   "name": "Chùa Thiên Mụ",
+   "name_en": "Thiên Mụ Pagoda",
+   "wikidata": "Q975568",
+   "osm": "way/205794912",
+   "lon": 107.5446515,
+   "lat": 16.4535997,
+   "footprint": "outline",
+   "area_m2": 26794,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 17,
+   "registry": "vn:q975568",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_thienmu"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q7023311",
+   "name": "Ngọ Môn",
+   "name_en": "Meridian Gate",
+   "wikidata": "Q7023311",
+   "osm": "way/172657562",
+   "lon": 107.5791653,
+   "lat": 16.4677071,
+   "footprint": "outline",
+   "area_m2": 1077,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 339,
+   "registry": null,
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_ngomon"
+   ],
+   "needs_model": false,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "dn:q5305270",
+   "name": "Cầu Rồng",
+   "name_en": "Dragon Bridge",
+   "wikidata": "Q5305270",
+   "osm": "way/694831926",
+   "lon": 108.2279155,
+   "lat": 16.0611667,
+   "footprint": "outline",
+   "area_m2": 27932,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 134,
+   "registry": "dn:q5305270",
+   "scene": "dn",
+   "drawn": "modelled",
+   "models": [
+    "lma_caurong"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "dn:q10752400",
+   "name": "Cầu Sông Hàn",
+   "name_en": "Han River Bridge",
+   "wikidata": "Q10752400",
+   "osm": "way/1369549706",
+   "lon": 108.2267725,
+   "lat": 16.0721437,
+   "footprint": "outline",
+   "area_m2": 6670,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 16,
+   "registry": "dn:q10752400",
+   "scene": "dn",
+   "drawn": "modelled",
+   "models": [
+    "lma_causonghan"
+   ],
+   "needs_model": false,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q1091054",
+   "name": "Chùa Cầu",
+   "name_en": "Japanese Covered Bridge",
+   "wikidata": "Q1091054",
+   "osm": "way/631074476",
+   "lon": 108.3260254,
+   "lat": 15.8771458,
+   "footprint": "outline",
+   "area_m2": 182,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 8,
+   "registry": "vn:q1091054",
+   "scene": null,
+   "drawn": "modelled",
+   "models": [
+    "lma_chuacau"
+   ],
+   "needs_model": false,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "hue:q10752407",
+   "name": "Cầu Trường Tiền",
+   "name_en": "Trang Tien Bridge",
+   "wikidata": "Q10752407",
+   "osm": "way/1431129413",
+   "lon": 107.588783,
+   "lat": 16.468953,
+   "footprint": "outline",
+   "area_m2": 4397,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 20,
+   "registry": "hue:q10752407",
+   "scene": "hue",
+   "drawn": "pending",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q7818621",
+   "name": "Lăng Khải Định",
+   "name_en": "Tomb of Khai Dinh",
+   "wikidata": "Q7818621",
+   "osm": "way/175035807",
+   "lon": 107.5903392,
+   "lat": 16.3990174,
+   "footprint": "outline",
+   "area_m2": 5164,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 254,
+   "registry": "vn:q7818621",
+   "scene": null,
+   "drawn": "listed",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q7481171",
+   "name": "Lăng Tự Đức",
+   "name_en": "Tomb of Tự Đức",
+   "wikidata": "Q7481171",
+   "osm": "relation/18005954",
+   "lon": 107.5656723,
+   "lat": 16.4329902,
+   "footprint": "multipolygon",
+   "area_m2": 128994,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 65,
+   "registry": "vn:q7481171",
+   "scene": null,
+   "drawn": "listed",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q7481070",
+   "name": "Lăng Minh Mạng",
+   "name_en": "Tomb of Emperor Minh Mang",
+   "wikidata": "Q7481070",
+   "osm": "relation/18005955",
+   "lon": 107.568071,
+   "lat": 16.3877991,
+   "footprint": "multipolygon",
+   "area_m2": 232685,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 31,
+   "registry": "vn:q7481070",
+   "scene": null,
+   "drawn": "listed",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q10825609",
+   "name": "Thành cổ Quảng Trị và những địa điểm lưu niệm sự kiện 81 ngày đêm năm 1972",
+   "name_en": "Citadel of Quảng Trị",
+   "wikidata": "Q10825609",
+   "osm": "way/1189797496",
+   "lon": 107.1895225,
+   "lat": 16.7539183,
+   "footprint": "outline",
+   "area_m2": 179106,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 1,
+   "registry": "vn:q10825609",
+   "scene": null,
+   "drawn": "listed",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q10825825",
+   "name": "Tháp Bánh Ít",
+   "name_en": "Bánh Ít towers",
+   "wikidata": "Q10825825",
+   "osm": "way/677227553",
+   "lon": 109.1351846,
+   "lat": 13.868433,
+   "footprint": "outline",
+   "area_m2": 310,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 0,
+   "registry": "vn:q10825825",
+   "scene": null,
+   "drawn": "listed",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q782099",
+   "name": "Nhà thờ chính tòa Phát Diệm",
+   "name_en": "Phat Diem Cathedral",
+   "wikidata": "Q782099",
+   "osm": "way/161664822",
+   "lon": 106.0794722,
+   "lat": 20.0930035,
+   "footprint": "outline",
+   "area_m2": 1440,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 36,
+   "registry": null,
+   "scene": null,
+   "drawn": "none",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q3096348",
+   "name": "Ga Đà Lạt",
+   "name_en": "Da Lat Railway Station",
+   "wikidata": "Q3096348",
+   "osm": "relation/17877171",
+   "lon": 108.4544545,
+   "lat": 11.9415794,
+   "footprint": "multipolygon",
+   "area_m2": 770,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 76,
+   "registry": null,
+   "scene": null,
+   "drawn": "none",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "vn:q2857598",
+   "name": "Chùa Dâu",
+   "name_en": "Dâu pagoda",
+   "wikidata": "Q2857598",
+   "osm": "way/1365782460",
+   "lon": 106.0423989,
+   "lat": 21.0357746,
+   "footprint": "outline",
+   "area_m2": 13834,
+   "osm_wikidata_tag": true,
+   "wikidata_offset_m": 177,
+   "registry": "vn:q2857598",
+   "scene": null,
+   "drawn": "listed",
+   "models": [],
+   "needs_model": true,
+   "status": "verified",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  },
+  {
+   "id": "my-tho:q7932540",
+   "name": "Chùa Vĩnh Tràng",
+   "name_en": "Vinh Trang Pagoda",
+   "wikidata": "Q7932540",
+   "osm": "way/695981299",
+   "lon": 106.373569,
+   "lat": 10.3628403,
+   "footprint": "outline",
+   "area_m2": 1753,
+   "osm_wikidata_tag": false,
+   "wikidata_offset_m": 20,
+   "registry": "my-tho:q7932540",
+   "scene": "my-tho",
+   "drawn": "parametric",
+   "models": [],
+   "needs_model": true,
+   "status": "position_checked",
+   "sources": [
+    "OpenStreetMap contributors (ODbL), extract 2026-11-27",
+    "Wikidata (CC0)"
+   ]
+  }
+ ]
+}

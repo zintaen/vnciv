@@ -1,0 +1,88 @@
+"""tools/accuracy.py: its measures catch what they are for (synthetic shapes, no data), and the signature landmarks
+catalog (web/data/catalog/signature_landmarks.json) is well formed. The measured gate itself needs the local archives
+and the full-tag store: tools/regress/checks/230_accuracy.py."""
+import json
+import math
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import accuracy as A  # noqa: E402
+
+
+def rect(w, h, cx=0.0, cy=0.0, deg=0.0):
+    t = math.radians(deg)
+    return [(cx + x * math.cos(t) + y * math.sin(t), cy - x * math.sin(t) + y * math.cos(t))
+            for x, y in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
+
+
+class Measures(unittest.TestCase):
+    def test_nearest(self):
+        """Grid search = brute force (points to segments), capped at the reach."""
+        rng = np.random.default_rng(1)
+        S = rng.uniform(-50, 50, (200, 4))
+        P = rng.uniform(-60, 60, (500, 2))
+        a, d = S[:, :2], S[:, 2:] - S[:, :2]
+        t = np.clip(((P[:, None] - a) * d).sum(2) / (d ** 2).sum(1), 0, 1)
+        brute = np.minimum(np.hypot(*(a + d * t[..., None] - P[:, None]).transpose(2, 0, 1)).min(1), A.REACH)
+        self.assertTrue(np.allclose(A.nearest(P, S), brute))
+
+    def test_compare(self):
+        """A body on its footprint passes; shifted 3 m or turned 7° it fails; a model larger than its footprint (a
+        terrace) is not 'off' as long as it covers it."""
+        fp = rect(40, 20, deg=30)
+        self.assertEqual(A.lm_fails(A.compare(fp, fp, fp)), [])
+        moved = rect(40, 20, 3, 0, 30)
+        self.assertTrue(A.lm_fails(A.compare(moved, fp, moved)))
+        turned = rect(40, 20, deg=37)
+        r = A.compare(turned, fp, turned)
+        self.assertAlmostEqual(r["angle_deg"], 7, delta=0.2)
+        self.assertTrue(A.lm_fails(r))
+        big = rect(70, 50, deg=30)
+        self.assertEqual(A.lm_fails(A.compare(big, fp, big)), [])
+
+    def test_round_plan(self):
+        """An octagon mapped around a round basin: its corners overshoot the circle (reported), the strip it leaves
+        outside is thin (gated), and its orientation is not read."""
+        octa = [(28.6 * math.cos(k * math.pi / 4 + 0.39), 28.6 * math.sin(k * math.pi / 4 + 0.39)) for k in range(8)]
+        circle = [(26.6 * math.cos(k * math.pi / 32), 26.6 * math.sin(k * math.pi / 32)) for k in range(64)]
+        r = A.compare(circle, octa, circle)
+        self.assertGreater(r["outside_max_m"], 1.9)
+        self.assertLess(r["outside_m"], 1.0)
+        self.assertIsNone(r["angle_deg"])
+
+    def test_bridge(self):
+        """A deck line 3 m off its OSM bridge outline's axis fails; on it, it passes."""
+        outline = rect(300, 20, deg=80)
+        on = A.compare_bridge(outline, outline, ((0, 0), math.radians(170) % math.pi), False, outline)
+        off = A.compare_bridge(outline, outline, ((3 * math.sin(math.radians(80)), 3 * math.cos(math.radians(80))), math.radians(170) % math.pi), False, outline)
+        self.assertLess(on["across_m"], 0.1)
+        self.assertAlmostEqual(off["across_m"], 3, delta=0.1)
+
+
+class Catalog(unittest.TestCase):
+    def test_catalog(self):
+        doc = json.loads(A.CATALOG.read_text())
+        rows = doc["landmarks"]
+        self.assertGreaterEqual(len(rows), 50)
+        self.assertEqual(len({r["id"] for r in rows}), len(rows))
+        self.assertEqual(len({r["wikidata"] for r in rows if r["wikidata"]}), sum(bool(r["wikidata"]) for r in rows))
+        for r in rows:
+            self.assertIn(r["status"], ("verified", "position_checked", "needs_review"), r["name"])
+            if r["status"] == "verified":
+                self.assertTrue(r["osm_wikidata_tag"] and r["wikidata_offset_m"] <= A.WD_NEAR_M, r["name"])
+            if r["osm"]:
+                self.assertRegex(r["osm"], r"^(node|way|relation)/\d+$")
+                self.assertTrue(8 < r["lat"] < 24 and 102 < r["lon"] < 118, r["name"])
+            self.assertEqual(r["needs_model"], not r["models"], r["name"])
+            for s in r["sources"]:  # open sources only (no proprietary 3D tiles or imagery)
+                self.assertTrue(s.startswith(("OpenStreetMap", "Wikidata")), s)
+        self.assertEqual(doc["stats"]["entries"], len(rows))
+
+
+if __name__ == "__main__":
+    unittest.main()

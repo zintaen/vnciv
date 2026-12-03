@@ -51,7 +51,7 @@ def known_failures(path=KNOWN):
 def checks(folder=CHECKS_DIR):
     """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
     REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
-    that are their own script (the memory gate, which CI runs on its own against main); REGRESS_SHARD=i/n keeps every
+    that are their own script (the memory gate, which CI runs on its own against main), except those marked ci=True; REGRESS_SHARD=i/n keeps every
     n-th check from the i-th (round robin: the slow files spread over the shards)."""
     out, only = [], [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
     for f in sorted(folder.glob("*.py")):
@@ -60,7 +60,7 @@ def checks(folder=CHECKS_DIR):
         spec = importlib.util.spec_from_file_location(f"regress.checks.{f.stem}", f)
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
-        out += [c for c in m.CHECKS if not (c.get("cmd") and os.environ.get("REGRESS_NO_CMD"))]
+        out += [c for c in m.CHECKS if not (c.get("cmd") and os.environ.get("REGRESS_NO_CMD") and not c.get("ci"))]
     i, n = map(int, os.environ.get("REGRESS_SHARD", "0/1").split("/"))
     return out[i::n]
 
@@ -141,6 +141,9 @@ def run(browser, c):
     saved = {}
     try:
         pg = ctx.new_page()
+        if os.environ.get("REGRESS_THROTTLE"):  # N: CDP CPU throttle (rate N), to reproduce a slow CI runner
+            cdp = ctx.new_cdp_session(pg)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": float(os.environ["REGRESS_THROTTLE"])})
         errs = []
         pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
         # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it

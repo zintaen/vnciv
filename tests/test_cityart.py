@@ -3,6 +3,8 @@ ext/layers/model.js) stay in step with the data."""
 import json
 import math
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -19,6 +21,13 @@ def js_object_keys(src, name):
 
 
 class CityArt(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_city_node(self):
+        """node render/art/city.test.mjs: the street-zoom lattice (one tile per lot, ground before buildings), no city art
+        left at partial alpha at rest, block variety between neighbouring tiles, and cityGroundAt."""
+        out = subprocess.run(["node", "web/js/render/art/city.test.mjs"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
     def test_old_quarter_rule(self):
         """OLD_QUARTER = cities whose hex or a neighbouring hex holds a UNESCO cultural World Heritage site."""
         world = json.loads((WEB / "data/world.json").read_text(encoding="utf-8"))

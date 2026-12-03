@@ -233,6 +233,9 @@ Handoff 2026-12-01 (previous session):
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
+  - Done (F1, wt/f1-life): core/life lifePlace (id, kind, weekday, region, land cover by commune density) from the
+    atlas's records; life3d.js matches its places to data/life_places.json; core/lifeparity.test.mjs. Still apart: a
+    group whose spot the role-play's ground rejects is left out there (Nhà thờ Lớn's mass: its point is inside the church).
 - live.js copies the drive-graph filter (`cls <= 4`) instead of calling `graphFor`. Share the function.
 - W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
   hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in

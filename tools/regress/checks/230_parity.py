@@ -14,13 +14,14 @@ RUNS = ", ".join(f"['{s}', {t}]" for s in SCENES for t in TIMES)
 MAP2D = ("import('./dev/parity.js').then(async (m) => { const R = []; for (const [scene, t] of [" + RUNS + "]) "
          "R.push({ scene, t, ...(await m.map2d({ scene, t })) }); window.__PA = R; })")
 # every agent of the map's sim is core's, in place; then by who draws them: sprites mode, ext/world's flat vehicles,
-# exactly the agents the zoom rule shows; models mode, the 2.5D layer, only shown agents of each kind (enough of them;
-# its declutter may drop some), each model on one
+# exactly the agents the zoom rule shows; models mode, the 2.5D layer, only shown agents of each kind, each model on one,
+# and every shown agent drawn or given up to a label or icon (run.js "sim-": the shared declutter; can-tho at s 420
+# gives up 3 in 4, so a fixed share drawn was no rule)
 SIM_OK = "r.sim && r.sim.n > 50 && r.sim.miss + r.sim.extra + r.sim.kind + r.sim.far === 0"
 EXPECT_SPRITES = ("__PA.length === 6 && __PA.every((r) => " + SIM_OK + " && !r.owns && r.shown > 20 && r.flat === r.shown)"
                   " || (console.log(JSON.stringify(__PA)), false)")
 EXPECT_MODELS = ("__PA.length === 6 && __PA.every((r) => " + SIM_OK + " && r.owns && r.drawn > 20 && r.overKind.length === 0"
-                 " && r.drawn >= 0.6 * r.shown && r.models > 0 && r.modelsOff === 0) || (console.log(JSON.stringify(__PA)), false)")
+                 " && r.drawn + r.declined >= 0.95 * r.shown && r.models > 0 && r.modelsOff === 0) || (console.log(JSON.stringify(__PA)), false)")
 GAME = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: '%s'}))"
 
 

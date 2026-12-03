@@ -48,7 +48,9 @@ export async function map2d({ scene, t, rpx = 420 }) {
   const sc = S.scenes.get(scene), b = sc.box;
   cam.stop?.(); cam.scale = rpx / A.w.grid.R; cam.x = (b[0] + b[2]) / 2; cam.y = (b[1] + b[3]) / 2; cam.clamp?.(); A.requestDraw();
   const t0 = performance.now();
-  while (performance.now() - t0 < 60000 && !(sc.state === 2 && sc.art && sc.sim?.advance(t, 50))) { A.requestDraw(); await sleep(250); }
+  // (the reply for t itself: a jump of hours makes the worker run the new window from its start, seconds on a slow CI
+  // runner, and until then the handle holds the last reply, for the time before)
+  while (performance.now() - t0 < 120000 && !(sc.state === 2 && sc.art && sc.sim?.advance(t, 50) && [null, t].includes(sc.sim.at?.() ?? null))) { A.requestDraw(); await sleep(250); }
   await sleep(2500); // (every reply since asks for t)
   if (!sc.sim) return { error: `no sim for ${scene}`, state: sc.state };
   const R = await ref(scene, t), V = sc.sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y }));
@@ -75,13 +77,15 @@ export async function map2d({ scene, t, rpx = 420 }) {
   const st = A.twofive?.stats, L = A.twofive?.layer, VEH = (await imp("ext/street/mix.js")).VEH, puts = [];
   if (st && out.owns) {
     const put = L?.put;
-    if (put) L.put = function (asset, lvl, x, y, ...rest) { if (lvl === 3 && /^veh_/.test(asset)) puts.push({ asset, x, y }); return put.call(this, asset, lvl, x, y, ...rest); };
+    // one frame (traffic animates every frame: two rafs could hold two draws), and only the square sim's models (a put
+    // right after its "sim" trace entry: run.js's other figures, the hex roads' vehicles, use veh_ models too)
+    if (put) L.put = function (asset, lvl, x, y, ...rest) { const e = st.trace?.at(-1); if (lvl === 3 && /^veh_/.test(asset) && e?.[0] === "sim" && !e.put) { e.put = 1; puts.push({ asset, x, y }); } return put.call(this, asset, lvl, x, y, ...rest); };
     let tr = null;
-    for (let k = 0; k < 20 && !(tr && tr.some((e) => e[0] === "sim")); k++) { await raf(); st.trace = []; puts.length = 0; A.requestDraw(); await raf(); await raf(); tr = st.trace; }
+    for (let k = 0; k < 20 && !(tr && tr.some((e) => e[0] === "sim")); k++) { await raf(); st.trace = []; puts.length = 0; A.requestDraw(); await raf(); tr = st.trace; }
     st.trace = null;
     if (put) L.put = put;
     const drawn = tally((tr || []).filter((e) => e[0] === "sim").map((e) => e[1])), exp = tally(want.map((a) => VEH[a.kind].id));
-    out.drawn = Object.values(drawn).reduce((p, q) => p + q, 0); out.shown = want.length;
+    out.drawn = Object.values(drawn).reduce((p, q) => p + q, 0); out.shown = want.length; out.declined = (tr || []).filter((e) => e[0] === "sim-").length;
     out.overKind = Object.entries(drawn).filter(([k, n]) => n > (exp[k] || 0)).map(([k, n]) => [k, n, exp[k] || 0]);
     if (puts.length) { // each model at a shown agent of the same kind (map units: within 0.5 m)
       const tol = 0.5 * Math.hypot(Af[0], Af[2]);
@@ -96,10 +100,18 @@ export async function map2d({ scene, t, rpx = 420 }) {
 }
 
 export async function game3d({ t, settle = 4000 }) {
-  const G = globalThis.__game, live = G.live;
+  const G = globalThis.__game, live = G.live, sim = live.sim, adv = sim?.advance;
+  // the role-play's sim brakes for the player and the zebra crossers (core/sim.js: obstacles, stated: the state then
+  // differs from the map's until the next window), and a catch-up from the window's start carries that through queues and
+  // spawns well past 60 m of the player (hcm and can-tho, on a 4x-throttled SwiftShader run: up to 134 m, one kind). The
+  // check is about the rest, the same scene + time ⇒ the same agents, so the steps it measures go without obstacles
+  if (sim) sim.advance = (tt, b) => adv(tt, b, []);
+  try { return await game3dAt(G, live, t, settle); } finally { if (sim) sim.advance = adv; }
+}
+async function game3dAt(G, live, t, settle) {
   Date.now = () => t * 1000;
   const t0 = performance.now();
-  while (performance.now() - t0 < 60000 && !(live.sim && live.sim.advance(t, 50))) await sleep(250);
+  while (performance.now() - t0 < 120000 && !(live.sim && live.sim.advance(t, 50) && [null, t].includes(live.sim.at?.() ?? null))) await sleep(250); // (the reply for t itself: map2d)
   await sleep(settle);
   if (!live.sim) return { error: "no sim" };
   const R = await ref(G.cityId, t), px = G.px, py = G.py, DRAW_R = G.phone ? 260 : 450;

@@ -798,6 +798,7 @@ class Session {
     return d;
   }
   closeDialog() {
+    if (this.restoring) { this.restoring = false; if (this.mustCreate) return this.charDialog(true); } // (Close on the sign-in opened from the creation: back to it)
     if (!this.canClose()) return;
     this.dropPreview();
     this.$(".gm-dialog").hidden = true;
@@ -813,6 +814,7 @@ class Session {
     const sel = (k, opts) => `<label>${esc(t({ hair: "Hair", outfit: "Outfit", hat: "Hat", skin: "Skin tone", colour: "Clothes colour", build: "Build" }[k]))}<select data-look="${k}">${opts.map((o, i) => `<option value="${i}"${look[k] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
     const d = this.dialog(`<h2>${esc(first ? t("Create your character") : t("Your character"))}</h2>
       <p class="gm-muted">${esc(t("Kept in this browser. Online, others see only the name, home province and look."))}</p>
+      ${first && net.apiHost() ? `<p><button type="button" class="gm-btn gm-restore" data-x="restore">🔑 ${esc(t("Sign in to restore your character"))}</button></p>` : ""}
       <div class="gm-char"><figure class="gm-prev"><canvas class="gm-pv" role="img" aria-label="${esc(t("Preview of your character, turning"))}"></canvas><figcaption class="gm-muted">${esc(t("Your character (live preview)"))}</figcaption></figure>
       <form class="gm-form" novalidate>
         <label>${esc(t("Display name"))}<input name="name" required maxlength="20" autocomplete="nickname" value="${esc(c.name)}" placeholder="${esc(t("2–20 letters or digits"))}"></label>
@@ -826,6 +828,7 @@ class Session {
         <div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(first ? t("Start exploring") : t("Save"))}</button>${first ? leave : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Cancel"))}</button>`}</div>
       </form></div>`, "input[name=name]");
     try { this.pv = this.W.preview(d.querySelector(".gm-pv"), (code) => this.figure(code)); } catch (err) { console.warn("game: no preview", err); this.pv = null; d.querySelector(".gm-prev").hidden = true; }
+    d.querySelector("[data-x=restore]")?.addEventListener("click", () => { this.restoring = true; this.accountDialog("login"); }); // (the one account dialog; signedIn closes the creation)
     const f = d.querySelector("form");
     const fillFormer = () => {
       const st = this.app.data.states.find((s) => s.abbr === f.home.value), list = st?.former || [];
@@ -959,6 +962,7 @@ class Session {
   }
   signedIn(p, say) {
     this.player = p;
+    this.restoring = false;
     // the account's name, home and look win; generation and former home stay local
     const c = this.save.char || {};
     this.gs.dispatch({ t: "char", char: { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "" } });
@@ -1028,14 +1032,14 @@ class Session {
   hud() {
     const el = this.$(".gm-online");
     if (!el) return;
-    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null ? "" : this.netState === "on" ? `👥 ${t("{n} nearby", { n: int(this.inRoom) })}` : t("Offline");
+    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null || !this.save.char ? "" : this.netState === "on" ? `👥 ${t("{n} nearby", { n: int(this.inRoom) })}` : t("Offline");
   }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
   back() { // Esc: the topmost thing first
     if (this.answer("back")) return; // (features/journal.js: photo mode)
     if (!this.$(".gm-greets").hidden) return this.toggleGreets(false);
-    if (this.dialogOpen() && this.canClose()) return this.closeDialog();
+    if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
     if (this.inside) return this.inside.leave();
     this.exit();

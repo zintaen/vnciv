@@ -14,7 +14,7 @@ import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.j
 import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
-import { setModelDraw, setAside, CARRIER } from "./hook.js";
+import { setModelDraw, setAside, setOut, CARRIER } from "./hook.js";
 import { archetypesOf } from "../../core/entities.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
 
@@ -219,6 +219,15 @@ export function start(app) {
     return true;
   }
   setModelDraw(viaModel);
+  // (beyond the land border's line, up close, nothing of Vietnam's life is drawn: ext/islands2d/border.js, the line the
+  // land is clipped to; the layers place it by the grid's 5 km hexes. The canvas's camera: this frame's while it is
+  // open, as L.put reads it; else the map's)
+  setOut((ctx, x, y) => {
+    const bAt = app.w.borderAt;
+    if (!bAt) return false;
+    const T = ctx.getTransform(), c = frame.on ? frame.cam : app.cam, d = frame.on ? frame.dpr : ctx.canvas.width / c.w, s = c.scale;
+    return !bAt(c.x + ((T.a * x + T.c * y + T.e) / d - ctx.canvas.width / d / 2) / s, c.y + ((T.b * x + T.d * y + T.f) / d - ctx.canvas.height / d / 2) / s);
+  });
   setAside((sheet, id, v) => { const a = app.atlas25d; if (!a?.stats.alpha) return false; const m = modelFor(sheet, id, v); return !!m && a.aside(m); }); // (the 2.5D atlas's world draws the real houses, plants and boats: their map symbols step aside)
 
   // landmarks.json (the role-play's registry of famous places): read once a square is drawn close up

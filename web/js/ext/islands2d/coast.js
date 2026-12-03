@@ -12,6 +12,7 @@ import { drawTerrainGlyphs } from "../../render/art/terrain.js";
 import { FOREIGN } from "../../world.js";
 
 export const COAST_RPX = 20, FINE_RPX = 60;
+const SURF_DEV = 0.1; // the surf copy may stray this many R (500 m) off the coast
 const OCEAN = "#2f6b9a"; // (a band hex with no sea hex beside it: rare)
 
 export function installCoast(app, islandRings) {
@@ -207,6 +208,7 @@ export function installCoast(app, islandRings) {
     // the surf's copy: smoothed at the wash's own reach (up to ~R: ext/motion, ext/land), a moving average over ±8
     // points ×3, and none where that runs onto the land, so the wash's offset lines neither loop round a jagged headland
     // nor start on the land; the waterline and the rims keep the exact coast
+    const near = index(chains); // (the nearest stretch of the exact coast)
     const surf = loops.map((L) => {
       const m = L.x.length, W = 8;
       let x = Array.from(L.x), y = Array.from(L.y);
@@ -219,7 +221,9 @@ export function installCoast(app, islandRings) {
       for (let k = 0; k < m; k++) {
         const a = Math.max(0, k - 2), b = Math.min(m - 1, k + 2), tx = o.x[b] - o.x[a], ty = o.y[b] - o.y[a], tl = Math.hypot(tx, ty) || 1;
         [o.nx[k], o.ny[k]] = chains[0].side < 0 ? [-ty / tl, tx / tl] : [ty / tl, -tx / tl];
-        if (sideAt(o.x[k], o.y[k])) o.at[k] = 1; // (smoothed onto the land, a headland's tip: no wash there)
+        // (smoothed onto the land, a headland's tip, or more than SURF_DEV from the exact coast, across a bay or an estuary
+        // the average cut: no wash there; else its offset crest ran out over open water as a zig-zag, owner 2026-12-03)
+        if (sideAt(o.x[k], o.y[k]) || (near(o.x[k], o.y[k], "d2") ?? Infinity) > (SURF_DEV * R) ** 2) o.at[k] = 1;
       }
       return o;
     });

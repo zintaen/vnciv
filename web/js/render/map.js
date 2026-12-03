@@ -15,7 +15,7 @@ import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js
 import { drawIcon, hasIcon } from "../icons.js";
 import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX } from "./art/terrain.js";
 import { SYM } from "./art/sprites.js";
-import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
+import { drawCityTile, latticeSlots, cityHexes, LATTICE_RPX, CITY_SUB } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
@@ -23,7 +23,6 @@ import { clipLand, fillWater, strokeOnLand } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
-import { hash01 } from "../core/util.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 export { cityIsDot } from "./art/city.js";
@@ -348,68 +347,8 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
   }
 }
 
-// Past CITY_GROW_RPX a city hex cross-fades (to 1.75× that) into a lattice of tiles a quarter its size, fixed on the
-// map (the middle one the city, the others mid-rise in three variants that stay cached): at street zoom buildings keep
-// a believable size instead of 2,000 px towers, and the lattice never moves with the zoom (no pops).
-const CITY_GROW_RPX = 200, CITY_SUB = 0.25, LATTICE_K = 0.72;
-function cityLattice(ctx, city, x, y, R, o) {
-  const u = smoothstep(0, 1, (o.Rpx - CITY_GROW_RPX) / (0.75 * CITY_GROW_RPX));
-  const a0 = ctx.globalAlpha;
-  if (u < 1) {
-    if (u > 0) ctx.globalAlpha = a0 * (1 - u);
-    drawCityTile(ctx, city, x, y, R, o);
-    ctx.globalAlpha = a0;
-  }
-  if (u <= 0) return;
-  ctx.globalAlpha = a0 * u;
-  // (a little closer than touching hexes, the tile art stops short of its hex: on the map-fixed lattice of built-up
-  // hexes closer still, LATTICE_K, so a sub-tile's art meets its neighbours' and no small hexagon shows)
-  const G0 = o.grid && o.built && o.cell != null, k = G0 ? LATTICE_K : 0.86;
-  const r = R * CITY_SUB, dx = r * Math.sqrt(3) * k, dy = r * 1.5 * k, n = Math.ceil(1.2 / CITY_SUB);
-  // (the ring: mid-rise in two densities, towers only in the middle tile)
-  const rings = [{ ...city, population: Math.min(city.population, 4e5) }, { ...city, population: Math.min(city.population, 1.6e5) }];
-  const sub = { ...o, Rpx: o.Rpx * CITY_SUB };
-  const list = [];
-  // The lattice is fixed on the map, not on the hex: a hex takes the lattice's slots whose centre falls in it, so two
-  // built-up hexes side by side meet with no gap and no hex-shaped cluster (owner: "lục giác"; loop 2D: the city read
-  // as hexagons with gaps between the cells at s 12). Against a hex that is not built up its edge slots thin out by a
-  // fixed draw, a ragged edge rather than the hex's outline. Without the grid (a tool's call): the hex's own disc.
-  const G = o.grid, built = o.built;
-  if (G && built && o.cell != null) {
-    const j0 = Math.floor((y - R) / dy), j1 = Math.ceil((y + R) / dy);
-    for (let j = j0; j <= j1; j++) {
-      const i0 = Math.floor((x - R) / dx - j / 2), i1 = Math.ceil((x + R) / dx - j / 2);
-      for (let i = i0; i <= i1; i++) {
-        const px = dx * (i + j / 2), py = dy * j;
-        if (G.cellAt(px, py) !== o.cell) continue;
-        const d = Math.hypot(px - x, py - y) / R;
-        if (d > 0.62) { // (near the edge: the hex across it built up? else thinned by a fixed draw)
-          const nb = G.cellAt(x + (px - x) * 1.6, y + (py - y) * 1.6);
-          if (!built.has(nb) && hash01((i + 4096) * 8191 + j + 4096, 41) > 1.6 - d) continue;
-        }
-        list.push([py, px, i, j, d]);
-      }
-    }
-    let c = null; // (the city's own tile on the slot nearest the hex's centre)
-    for (const q of list) if (!c || q[4] < c[4]) c = q;
-    if (c) { c[2] = 0; c[3] = 0; }
-  } else for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
-    const px = x + dx * (i + j / 2), py = y + dy * j;
-    if (Math.hypot(px - x, py - y) > R * 0.92 - r * 0.5) continue;
-    list.push([py, px, i, j]);
-  }
-  list.sort((a, b) => a[0] - b[0]); // back to front
-  // eight ring variants (two densities × four seeds) picked by a hash of the slot, so no pattern repeats in rows; few
-  // enough distinct sprites to stay cached while the map pans (render/art/city.js)
-  for (const [py, px, i, j] of list) {
-    if (!i && !j) { drawCityTile(ctx, city, px, py, r, { ...sub, seed: o.seed }); continue; }
-    const h = G && built ? hash01((i + 4096) * 8191 + j + 4096, 37) : hash01((o.seed ?? 0) * 977 + (i + 64) * 131 + j + 64, 37);
-    drawCityTile(ctx, rings[h < 0.35 ? 1 : 0], px, py, r, { ...sub, seed: (o.seed ?? 0) * 7 + 1 + Math.floor(h * 1e4) % 4 });
-  }
-  ctx.globalAlpha = a0;
-}
-
-// (a generator: at street zoom a city hex is a lattice of tiles, so the step yields after each city hex)
+// (a generator: past LATTICE_RPX a city hex is a lattice of tiles a quarter its size, fixed on the map (render/art/city.js
+// latticeSlots), so the step yields every few tiles)
 function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   const { grid } = w;
   const R = grid.R;
@@ -417,37 +356,39 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   // new zoom is what made the first render at each zoom slow. 3R covers the tallest skyline and the capital dome.
   const m = 3 * R;
   const D = globalThis.__mapDebug;
-  // (the hexes drawn built up at this zoom: their lattices meet across their shared edges, cityLattice)
-  const built = new Set();
-  if (Rpx > CITY_GROW_RPX) {
-    for (const [cell, city] of w.cityByCell) if (cityTileVisible(city, Rpx) && !cityIsDot(city, Rpx)) built.add(cell);
-    for (const [cell, spill] of metroSpill(w)) if (!cityIsDot(spill, Rpx) && cityTileVisible(spill.of, Rpx) && !cityIsDot(spill.of, Rpx)) built.add(cell);
-  }
-  for (const [cell, city] of w.cityByCell) {
-    if (D) D.layer = "step:60";
-    if (!cityTileVisible(city, Rpx)) continue;
-    if (vp) {
-      const x = grid.cx(cell), y = grid.cy(cell);
-      if (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m) continue;
+  const near = (x, y) => !vp || !(x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m);
+  // The hexes drawn: each city's own, then the big metros' spills into their most built-up neighbours (a skyline reads
+  // as a cluster across several hexes rather than one tower hex in a ring of suburbs).
+  const H = cityHexes(w, Rpx), hexes = [];
+  for (const [cell, city] of H.all) if (near(grid.cx(cell), grid.cy(cell))) hexes.push([cell, city]);
+  hexes.sort((a, b) => grid.cy(a[0]) - grid.cy(b[0])); // back to front: a skyline rises over the hex behind it
+  const opts = (cell, city) => ({ Rpx, s, lod, stateColor: w.stateColor[w.raw.owner[cell]] || [200, 200, 200], seed: cell, selected: city === selectedCity });
+  if (Rpx <= LATTICE_RPX) {
+    for (const [cell, city] of hexes) {
+      if (D) D.layer = "step:60";
+      drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, opts(cell, city));
     }
-    const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    cityLattice(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity, grid, built, cell });
-    if (Rpx > CITY_GROW_RPX) yield;
+    return;
   }
-  // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
-  // cluster across several hexes rather than one tower hex in a ring of suburbs.
-  for (const [cell, spill] of metroSpill(w)) {
-    if (D) D.layer = "step:60";
-    if (cityIsDot(spill, Rpx) || !cityTileVisible(spill.of, Rpx) || cityIsDot(spill.of, Rpx)) continue;
-    const x = grid.cx(cell), y = grid.cy(cell);
-    if (vp && (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m)) continue;
-    const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    cityLattice(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell, grid, built, cell });
-    if (Rpx > CITY_GROW_RPX) yield;
+  // Street zoom: every hex's lattice (the hexes drawn built up meet across their shared edges), all tiles' ground first,
+  // then all their buildings back to front: a tile's streets drawn over the towers of the tile behind it read as
+  // ghosted, half-transparent towers (loop 2D).
+  const r = R * CITY_SUB, slots = [];
+  for (const [cell, city] of hexes) {
+    const o = opts(cell, city), sub = { ...o, Rpx: Rpx * CITY_SUB };
+    for (const q of latticeSlots(city, cell, grid.cx(cell), grid.cy(cell), R, grid, H.built)) slots.push([q, sub]);
+  }
+  slots.sort((a, b) => a[0].y - b[0].y);
+  for (const part of ["ground", "build"]) {
+    for (let n = 0; n < slots.length; n++) {
+      if (D) D.layer = "step:60";
+      const [q, sub] = slots[n];
+      drawCityTile(ctx, q.city, q.x, q.y, r, { ...sub, seed: q.seed, lay: q.lay, part });
+      if (n % 24 === 23) yield;
+    }
+    yield;
   }
 }
-
-
 
 /**
  * Warm the sprite caches for a render of `vp` without drawing anything that matters: paints the terrain-glyph and

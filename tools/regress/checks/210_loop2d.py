@@ -123,6 +123,15 @@ CHECKS = [
                        " R.push({ s, n, blue }); } window.__RW = R; })"),
                 ("until", "!!window.__RW", 240000)],
          expect="__RW.every((r) => r.n >= 20 && r.blue >= 0.75 * r.n) || (console.log(JSON.stringify(__RW)), false)"),
+    # the city art never hides a landmark (ext/layers places sites off city tiles and metro spills, so a spill choice moves
+    # them: render/art/city.js metroSpill takes the real core's hex first, then the most developed; coordinator review of
+    # the core-nearest rule: Chùa Một Cột and Cầu Long Biên left Hà Nội's s 25 view): the site labels drawn round Hà Nội,
+    # TP.HCM and Cần Thơ at s 10, 25 and 40 are the ones drawn before the change
+    dict(name="2D sites: the landmarks round Hà Nội, TP.HCM and Cần Thơ stay drawn over the city art (s 10, 25, 40)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const A = __app, cam = A.cam, P = CanvasRenderingContext2D.prototype, ft = P.fillText, R = []; const names = new Set(); for (const n of ['wonders', 'military', 'infrastructure']) { const d = await A.loadData(n); for (const k of ['wonders', 'installations', 'ports', 'airports']) for (const x of d?.[k] || []) { if (x.name) names.add(x.name); if (x.short) names.add(x.short); } } for (const [x, y, s] of [[4131, 1511, 10], [4131, 1511, 25], [4131, 1511, 40], [4586, 7224, 10], [4586, 7224, 25], [4586, 7224, 40], [4090, 7636, 10], [4090, 7636, 25], [4090, 7636, 40]]) { const seen = new Set(); P.fillText = function (t, ...a) { if (names.has(String(t))) seen.add(String(t)); return ft.call(this, t, ...a); }; cam.stop?.(); cam.scale = cam.clampScale(s); cam.x = x; cam.y = y; cam.clamp?.(); A.invalidate(); await new Promise((r) => setTimeout(r, 1500)); await m.settled(); await new Promise((r) => setTimeout(r, 400)); P.fillText = ft; R.push([s, x, [...seen].sort()]); } window.__LM = R; })"),
+                ("until", "!!window.__LM", 240000)],
+         expect="(() => { const want = [[10, ['Chùa Một Cột', 'Cầu Long Biên', 'Hoàng thành Thăng Long', 'Lăng Chủ tịch Hồ Chí Minh', 'Văn Miếu – Quốc Tử Giám', 'ĐHQG Hà Nội']], [25, ['Chùa Một Cột', 'Cầu Long Biên', 'Hoàng thành Thăng Long']], [40, ['Chùa Một Cột']], [10, ['Dinh Độc Lập', 'Landmark 81']], [25, ['Dinh Độc Lập']], [40, []], [10, ['Đại học Cần Thơ']], [25, ['Đại học Cần Thơ']], [40, []]]; return __LM.every((r, k) => want[k][1].every((n) => r[2].includes(n))); })() || (console.log(JSON.stringify(__LM)), false)"),
     # buildings and structures never above their true size, in models mode (the owner's machine runs it; the headless
     # default is the baked sprites, where these models are not baked and nothing showed): over TP.HCM and Hà Nội from the
     # region zoom in, through wheel steps and a pan (loop 2D hotfix: the country plan's tube houses on the figures' size

@@ -14,6 +14,41 @@ import { FOREIGN } from "../../world.js";
 export const COAST_RPX = 20, FINE_RPX = 60;
 const OCEAN = "#2f6b9a"; // (a band hex with no sea hex beside it: rare)
 
+/** Segment buckets of BK map units over chains ([{xs, ys, side}]): (x, y) → is the point on the land side of the nearest
+ *  stretch (null: none within 2 buckets); (x, y, "d2") → its squared distance. (ext/islands2d coast.js, border.js) */
+export function segIndex(chains, BK) {
+  const B = new Map(), key = (i, j) => i * 65536 + j;
+  chains.forEach((ch, c) => {
+    for (let k = 0; k + 1 < ch.xs.length; k++) {
+      const i0 = Math.floor(Math.min(ch.xs[k], ch.xs[k + 1]) / BK), i1 = Math.floor(Math.max(ch.xs[k], ch.xs[k + 1]) / BK);
+      const j0 = Math.floor(Math.min(ch.ys[k], ch.ys[k + 1]) / BK), j1 = Math.floor(Math.max(ch.ys[k], ch.ys[k + 1]) / BK);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) (B.get(key(i, j)) || B.set(key(i, j), []).get(key(i, j))).push(c, k);
+    }
+  });
+  return (x, y, mode) => {
+    const bi = Math.floor(x / BK), bj = Math.floor(y / BK);
+    let bd = Infinity, bc = -1, bk = 0, bu = 0;
+    for (let i = bi - 2; i <= bi + 2; i++) for (let j = bj - 2; j <= bj + 2; j++) {
+      const a = B.get(key(i, j));
+      if (a) for (let q = 0; q < a.length; q += 2) {
+        const ch = chains[a[q]], k = a[q + 1], ax = ch.xs[k], ay = ch.ys[k], dx = ch.xs[k + 1] - ax, dy = ch.ys[k + 1] - ay, l2 = dx * dx + dy * dy;
+        const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
+        const d = (x - ax - u * dx) ** 2 + (y - ay - u * dy) ** 2;
+        if (d < bd) { bd = d; bc = a[q]; bk = k; bu = u; }
+      }
+    }
+    if (bc < 0) return null;
+    if (mode === "d2") return bd; // (the squared distance to the coast)
+    const ch = chains[bc], n = ch.xs.length;
+    // the water side's normal there: the segment's, or at a vertex the sum of its two segments' (pseudo-normal)
+    const nrm = (k) => { const dx = ch.xs[k + 1] - ch.xs[k], dy = ch.ys[k + 1] - ch.ys[k], l = Math.hypot(dx, dy) || 1; return ch.side < 0 ? [-dy / l, dx / l] : [dy / l, -dx / l]; };
+    let [nx, ny] = nrm(bk), px = ch.xs[bk] + bu * (ch.xs[bk + 1] - ch.xs[bk]), py = ch.ys[bk] + bu * (ch.ys[bk + 1] - ch.ys[bk]);
+    const v = bu <= 0 ? bk : bu >= 1 ? bk + 1 : -1;
+    if (v >= 0) { const o = v === bk ? v - 1 : v; if (o >= 0 && o + 1 < n && o !== bk) { const m = nrm(o); nx += m[0]; ny += m[1]; } }
+    return (x - px) * nx + (y - py) * ny <= 0;
+  };
+}
+
 export function installCoast(app, islandRings) {
   const w = app.w, grid = w.grid, R = grid.R, BK = 3 * R; // (buckets: a side test reaches 6 R, the band's far edge)
   const levels = {}; // "100" | "10" → coast
@@ -29,39 +64,7 @@ export function installCoast(app, islandRings) {
     });
   }
 
-  // segment buckets of BK map units: the nearest stretch of coast to a point, and its land side
-  function index(chains) {
-    const B = new Map(), key = (i, j) => i * 65536 + j;
-    chains.forEach((ch, c) => {
-      for (let k = 0; k + 1 < ch.xs.length; k++) {
-        const i0 = Math.floor(Math.min(ch.xs[k], ch.xs[k + 1]) / BK), i1 = Math.floor(Math.max(ch.xs[k], ch.xs[k + 1]) / BK);
-        const j0 = Math.floor(Math.min(ch.ys[k], ch.ys[k + 1]) / BK), j1 = Math.floor(Math.max(ch.ys[k], ch.ys[k + 1]) / BK);
-        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) (B.get(key(i, j)) || B.set(key(i, j), []).get(key(i, j))).push(c, k);
-      }
-    });
-    return (x, y, mode) => {
-      const bi = Math.floor(x / BK), bj = Math.floor(y / BK);
-      let bd = Infinity, bc = -1, bk = 0, bu = 0;
-      for (let i = bi - 2; i <= bi + 2; i++) for (let j = bj - 2; j <= bj + 2; j++) {
-        const a = B.get(key(i, j));
-        if (a) for (let q = 0; q < a.length; q += 2) {
-          const ch = chains[a[q]], k = a[q + 1], ax = ch.xs[k], ay = ch.ys[k], dx = ch.xs[k + 1] - ax, dy = ch.ys[k + 1] - ay, l2 = dx * dx + dy * dy;
-          const u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0;
-          const d = (x - ax - u * dx) ** 2 + (y - ay - u * dy) ** 2;
-          if (d < bd) { bd = d; bc = a[q]; bk = k; bu = u; }
-        }
-      }
-      if (bc < 0) return null;
-      if (mode === "d2") return bd; // (the squared distance to the coast)
-      const ch = chains[bc], n = ch.xs.length;
-      // the water side's normal there: the segment's, or at a vertex the sum of its two segments' (pseudo-normal)
-      const nrm = (k) => { const dx = ch.xs[k + 1] - ch.xs[k], dy = ch.ys[k + 1] - ch.ys[k], l = Math.hypot(dx, dy) || 1; return ch.side < 0 ? [-dy / l, dx / l] : [dy / l, -dx / l]; };
-      let [nx, ny] = nrm(bk), px = ch.xs[bk] + bu * (ch.xs[bk + 1] - ch.xs[bk]), py = ch.ys[bk] + bu * (ch.ys[bk + 1] - ch.ys[bk]);
-      const v = bu <= 0 ? bk : bu >= 1 ? bk + 1 : -1;
-      if (v >= 0) { const o = v === bk ? v - 1 : v; if (o >= 0 && o + 1 < n && o !== bk) { const m = nrm(o); nx += m[0]; ny += m[1]; } }
-      return (x - px) * nx + (y - py) * ny <= 0;
-    };
-  }
+  const index = (chains) => segIndex(chains, BK);
 
   // a ring added to P wound one way (positive shoelace area in map units): the mainland's clips fill nonzero, so a
   // chain that crosses itself at an estuary stays land, where even-odd cut it back out as sea (landAt: winding())

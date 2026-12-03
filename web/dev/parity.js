@@ -80,12 +80,12 @@ export async function map2d({ scene, t, rpx = 420 }) {
     // one frame (traffic animates every frame: two rafs could hold two draws), and only the square sim's models (a put
     // right after its "sim" trace entry: run.js's other figures, the hex roads' vehicles, use veh_ models too)
     if (put) L.put = function (asset, lvl, x, y, ...rest) { const e = st.trace?.at(-1); if (lvl === 3 && /^veh_/.test(asset) && e?.[0] === "sim" && !e.put) { e.put = 1; puts.push({ asset, x, y }); } return put.call(this, asset, lvl, x, y, ...rest); };
-    let tr = null;
-    for (let k = 0; k < 20 && !(tr && tr.some((e) => e[0] === "sim")); k++) { await raf(); st.trace = []; puts.length = 0; A.requestDraw(); await raf(); tr = st.trace; }
+    let tr = null, dec = 0;
+    for (let k = 0; k < 20 && !(tr && tr.some((e) => e[0] === "sim")); k++) { await raf(); st.trace = []; st.declined = 0; puts.length = 0; A.requestDraw(); await raf(); tr = st.trace; dec = st.declined; }
     st.trace = null;
     if (put) L.put = put;
     const drawn = tally((tr || []).filter((e) => e[0] === "sim").map((e) => e[1])), exp = tally(want.map((a) => VEH[a.kind].id));
-    out.drawn = Object.values(drawn).reduce((p, q) => p + q, 0); out.shown = want.length; out.declined = (tr || []).filter((e) => e[0] === "sim-").length;
+    out.drawn = Object.values(drawn).reduce((p, q) => p + q, 0); out.shown = want.length; out.declined = dec;
     out.overKind = Object.entries(drawn).filter(([k, n]) => n > (exp[k] || 0)).map(([k, n]) => [k, n, exp[k] || 0]);
     if (puts.length) { // each model at a shown agent of the same kind (map units: within 0.5 m)
       const tol = 0.5 * Math.hypot(Af[0], Af[2]);

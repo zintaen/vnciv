@@ -15,7 +15,7 @@ MAP2D = ("import('./dev/parity.js').then(async (m) => { const R = []; for (const
          "R.push({ scene, t, ...(await m.map2d({ scene, t })) }); window.__PA = R; })")
 # every agent of the map's sim is core's, in place; then by who draws them: sprites mode, ext/world's flat vehicles,
 # exactly the agents the zoom rule shows; models mode, the 2.5D layer, only shown agents of each kind, each model on one,
-# and every shown agent drawn or given up to a label or icon (run.js "sim-": the shared declutter; can-tho at s 420
+# and every shown agent drawn or given up to a label or icon (run.js stats.declined: the shared declutter; can-tho at s 420
 # gives up 3 in 4, so a fixed share drawn was no rule)
 SIM_OK = "r.sim && r.sim.n > 50 && r.sim.miss + r.sim.extra + r.sim.kind + r.sim.far === 0"
 EXPECT_SPRITES = ("__PA.length === 6 && __PA.every((r) => " + SIM_OK + " && !r.owns && r.shown > 20 && r.flat === r.shown)"

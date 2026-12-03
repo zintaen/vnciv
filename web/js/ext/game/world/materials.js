@@ -22,7 +22,9 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", packColor(color));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
-  if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
+  if (kitc) { const k = new Int16Array(kitc.length); for (let i = 0; i < k.length; i++) k[i] = Math.max(-32767, Math.min(32767, Math.round((kitc[i] / KITC_M) * 32767))); g.setAttribute("kitc", new BufferAttribute(k, 2, true)); } // (16 bits, 0.125 m: NO_KIT lands at the edge, KITC_M away)
+  // (16-bit indices when every vertex fits: half the index, on the CPU until the upload and on the GPU)
+  if (index instanceof Uint32Array && position.length / 3 <= 65536) index = Uint16Array.from(index); // (a copy: a caller may read its own, topOf)
   g.setIndex(new BufferAttribute(index, 1));
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
   if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
@@ -212,6 +214,8 @@ const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() },
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
 const KITU = { uKit: { value: new Vector3(0, 0, 0) } };
+// kitc's range (m): normalized int16 on the CPU and the GPU (geo(): half a float pair); a scene's half is <= 2500 m
+export const KITC_M = 4096;
 // weathering in world space (no texture, a few ALU): rain streaks down the walls, broad damp blotches and a slight
 // brown-grey cast, strongest on light walls; a lime wash in Hà Nội or Sài Gòn is never one clean colour
 const GRIME = `float gmH(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -271,7 +275,7 @@ function holed(m, tag = "", leafy = false) {
     if (tag === "box") {
       Object.assign(s.uniforms, KITU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
-        .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
+        .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc * " + KITC_M.toFixed(1) + ", uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
     }
     if (leafy) { // (a leaf: the green of the vertex colour itself, before an instance's tint: a red bàng crown stays leafy, and its tint
       // (flora.js redBang) turns its leaves rust red at their own shade instead of multiplying the green into olive brown)

@@ -2,7 +2,7 @@
 // call asks viaModel first; the layer (ext/twofive/index.js) answers true when it draws that figure as its role-play
 // model (queued for this frame's 3D pass, at the sticker's own size), so the sticker is left out.
 // t: the figure's clock (a walker's gait clock, core/util.js gaitT: it advances with the ground covered; NaN = standing).
-let f = null, probe = null, aside = null;
+let f = null, probe = null, aside = null, out = null;
 /** The drawn width (css px) of the next figure's carrier (lane, river; 0: free): core/scale.js carrierFit. */
 export const CARRIER = { px: 0 };
 /** The 2.5D layer installs its handler (null: stickers only). */
@@ -12,8 +12,12 @@ export const setProbe = (fn) => { probe = fn; };
 /** sheet "main" | "v" | "r" | "n" | "w" (wild: divassets' pack "wild"), then the sticker call's own arguments, and its clock t. */
 /** The 2.5D atlas's world draws this figure's kind itself (its houses, plants, boats): fn(sheet, id, v) → skip it. */
 export const setAside = (fn) => { aside = fn; };
+/** fn(ctx, x, y) → true: the figure stands where the map draws no Vietnamese ground (beyond the land border's line, up
+ *  close: ext/islands2d/border.js), so nothing is drawn, neither the model nor the sticker. */
+export const setOut = (fn) => { out = fn; };
 export const viaModel = (sheet, ctx, id, v, dx, dy, x, y, unit, t = NaN) => {
   if (aside !== null && aside(sheet, id, v)) return true;
+  if (out !== null && out(ctx, x, y)) return true;
   if (probe !== null) probe(sheet, ctx, id, v, dx, dy, x, y, unit, t);
   return f !== null && f(sheet, ctx, id, v, dx, dy, x, y, unit, t);
 };

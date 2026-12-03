@@ -22,6 +22,7 @@ export default {
   "Could not make the video in this browser.": "Không tạo được video trên trình duyệt này.",
   "Source: {s}": "Nguồn: {s}",
   "by CyberSkill": "bởi CyberSkill",
+  "A strategy-map atlas of the real economy": "Bản đồ chiến lược của nền kinh tế thực",
   "Resolution 202/2025/QH15": "Nghị quyết 202/2025/QH15",
   // phase G: Share becomes "Chia sẻ & tải về" (link, image, video, embed, data)
   "Share & download": "Chia sẻ & tải về",

@@ -35,6 +35,8 @@ const D = {
   "Tomb": "Lăng mộ",
   "Old well": "Giếng cổ",
   "Light character": "Đặc tính đèn",
+  "Canal": "Kênh",
+  "Stream": "Suối",
   // --- livelihood (ext/livelihood: market days, fishing effort, crafts at work)
   "{n} apparent fishing hours this month (0.5° cell)": "{n} giờ đánh bắt ước tính trong tháng này (ô 0,5°)",
   "{n} apparent fishing hours in 2024 (0.1° cell)": "{n} giờ đánh bắt ước tính năm 2024 (ô 0,1°)",

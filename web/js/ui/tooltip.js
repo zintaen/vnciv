@@ -78,6 +78,9 @@ export function showCityTooltip(mx, my, city) {
 function show(mx, my, html) {
   const t = el();
   t.innerHTML = html;
+  // a tip never repeats its title as the line under it (an unnamed thing: "Canal" over "Canal"): that line goes
+  const b = t.firstElementChild, br = b?.tagName === "B" ? b.nextElementSibling : null, sub = br?.tagName === "BR" ? br.nextElementSibling : null;
+  if (sub && sub.textContent.trim() === b.textContent.trim()) { br.remove(); sub.remove(); }
   t.hidden = false;
   const r = t.getBoundingClientRect();
   const x = Math.max(4, Math.min(window.innerWidth - r.width - 8, mx + 16));

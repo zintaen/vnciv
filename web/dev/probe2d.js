@@ -191,9 +191,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
  *  archives: the country's plan for a new view is read from the tiles CDN through the test server, and a count steady
  *  while that read was on its way let a pinch start before its 14 people came: lost through the gesture, there at rest),
  *  or until maxMs. */
-let inflight = 0;
+const inflight = new Set(); // start times (performance.now) of fetches still on their way
+const busy = () => { const t = performance.now(); for (const s of inflight) if (t - s < 8000) return true; return false; }; // (a fetch open over 8 s, a stream or a stalled read, no longer holds a view: it made every settle wait its whole maxMs and a CI shard ran past its time)
 const fetch0 = window.fetch;
-window.fetch = function (...a) { inflight++; return fetch0.apply(this, a).finally(() => inflight--); };
+window.fetch = function (...a) { const k = performance.now() + Math.random() * 1e-6; inflight.add(k); return fetch0.apply(this, a).finally(() => inflight.delete(k)); };
 export async function settled(maxMs = 20000) {
   // (rounds, not performance.now: a check may hold the clock while it waits)
   const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -203,7 +204,7 @@ export async function settled(maxMs = 20000) {
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
     for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = !inflight && n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
+    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
     last = n;
     await sleep(400);

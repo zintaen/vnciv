@@ -126,7 +126,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const br = IMP.BRIDGE_REACH * w.grid.R, onBridge = (px, py) => (infra?.bridges || []).some((q) => { const dx = q[2] - q[0], dy = q[3] - q[1], u = Math.max(0, Math.min(1, ((px - q[0]) * dx + (py - q[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - q[0] - u * dx, py - q[1] - u * dy) <= br; });
   // on a built block: people and land animals standing inside a city-art block (render/art/city.js cityGroundAt 2), not
   // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
-  const built = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2);
+  const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2) : [];
   const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
   // vessels on land: not over the sea, a lake's or the delta's water cells, nor within a drawn river's half width + 3 css px
   // of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)

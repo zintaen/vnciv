@@ -23,6 +23,8 @@ const E = () => env || { fetch: (...a) => fetch(...a), base: document.baseURI, s
 const url = (p) => new URL(p, E().base).href;
 
 /** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */
+/** Let the parsed tiles go (A1 opening over the 2.5D atlas: twofive/run.js); the next use fetches them again. */
+export function forget() { cache.clear(); }
 export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rulesP = null; cache.clear(); }
 
 /** → Promise<{infer, map}>: web/data/catalog/infer.json (the illustrative rules) and osm_map.json (archetype → stand-in

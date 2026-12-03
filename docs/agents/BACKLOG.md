@@ -232,6 +232,10 @@ Handoff 2026-12-01 (previous session):
   run to run with the same code, frozen clock and seeded Math.random (none, a brown block, a grey slab or a glass
   tower: 1.2 M px between two runs). Likely street-tile load order. It makes before/after shots there unreliable;
   compare two runs of one build first.
+- MEDIUM (F3, 2026-12-03): drop CPU copies of shared kit/asset geometries in A1, up to −25 MB B (perf_heap
+  --atlas25d). At the A1 step 24.6 MB of attribute arrays stay on the CPU after every mesh is uploaded: the kit and
+  asset packs keep theirs for reuse (game/assets.js). Candidate too: the 2D map's own ~65 MB of heap stays resident
+  while A1 covers it.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

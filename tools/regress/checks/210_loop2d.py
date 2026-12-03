@@ -63,7 +63,7 @@ CHECKS = [
          url="#at=4098.7,7635.8,40",
          # (read once the map on screen is the current one, main.js mapCurrent: on a slow runner, CI's SwiftShader, the
          # picture before the startup batch's render stood for 8 s and more, a land field without the river ribbon yet)
-         steps=[("until", "__app.mapCurrent()", 90000), ("wait", 500), ("until", "__app.mapCurrent()", 90000),
+         steps=[DAY, ("until", "__app.mapCurrent()", 90000), ("wait", 500), ("until", "__app.mapCurrent()", 90000),
                 ("js", "(() => { const cam = __app.cam, w = __app.w, cv = document.getElementById('map'), d = cv.width / cam.w, img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), px = (x, y) => { const i = (Math.round(y * d) * cv.width + Math.round(x * d)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };"
                        " const r = w.raw.rivers.find((q) => q.name === 'Sông Hậu' && q.pts.some((v, k) => !(k % 2) && Math.hypot(v - cam.x, q.pts[k + 1] - cam.y) < 15)); const p = r.pts, out = [];"
                        " for (let k = 0; k + 3 < p.length; k += 2) for (const f of [0.25, 0.5, 0.75]) { const x = p[k] + (p[k + 2] - p[k]) * f, y = p[k + 1] + (p[k + 3] - p[k + 1]) * f, L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, nx = -(p[k + 3] - p[k + 1]) / L, ny = (p[k + 2] - p[k]) / L;"
@@ -85,14 +85,14 @@ CHECKS = [
     # canals and streams cover <= 8% of the map at Cần Thơ and Long An from the region zoom to 5 m/px (loop 2D: every
     # canal from Rpx 10 as a 2.5 px line over the roads, 14-15% of the view at s 3.2)
     dict(name="2D water: canals and streams cover at most 8% of the map round Cần Thơ and Long An (s 3.2, 10, 40)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
+         steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
                 ("until", "!!window.__WC", 240000)],
          expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
     # life by the people who live there (ext/people life2d.js popK: the commune's density; the country's life by mapped
     # houses): Côn Đảo (~10k residents, 86 a km²) at s 8 at 16:30 draws a few dozen figures a frame, not hundreds, while
     # TP.HCM's and Hà Nội's cores keep their crowds (loop 2D, owner: 609 figures a frame over the island)
     dict(name="rules 2D: life follows population: Côn Đảo sparse, the big cities full (16:30, figures a frame)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { Date.now = () => Date.parse('2026-06-15T09:30:00Z'); const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:30:00Z')"), ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
                 ("until", "!!window.__PD", 180000)],
          expect="__PD[0] <= 200 && __PD[1] >= 1000 && __PD[2] >= 1200 || (console.log(JSON.stringify(__PD)), false)"),
     # no road over water but on a mapped bridge (render/art/improvements.js roadGround: land, or within BRIDGE_REACH of a

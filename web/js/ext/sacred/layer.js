@@ -278,13 +278,24 @@ export function mount(app, on) {
     hit(x, y, Rpx) {
       let best = null, bd = Infinity;
       for (const it of hits) { const d = (it.x - x) ** 2 + (it.y - y) ** 2; if (d < it.r * it.r && d < bd) { bd = d; best = it; } }
-      if (best) return best;
-      const r = 5 * R / Rpx;
+      return best;
+    },
+    tooltip: (it) => it.tip(),
+  });
+  // the lines (ferry routes, canals, streams) are hit from under every figure layer (people 95, wildlife and regions 96):
+  // a person or a buffalo standing on a 1-2 px canal is what the pointer is on, the canal only within 3 px of its stroke
+  const KIND = { canal: () => t("Canal"), stream: () => t("Stream") };
+  app.registerStaticLayer({
+    id: "sacred-lines-hit", z: 50, snapshot: false,
+    visible: () => !!(on.ferries || on.waterways),
+    draw() {},
+    hit(x, y, Rpx) {
+      const r = 3 * R / Rpx;
       if (on.ferries && Rpx >= 6 && ferries(false)) { const f = nearLine(ferries(false), x, y, r); if (f) return f; }
       if (on.waterways) for (const cls of ["canal", "stream"]) {
         if (!dec[cls] || !RV || Rpx < WW[cls][0][0]) continue;
         const it = nearLine(dec[cls].lines.filter((l) => Rpx >= WW[cls][l.tier][0]), x, y, r);
-        if (it) return { tip: () => { const nm = it.n >= 0 ? RV.names[it.n] : "", k = t(cls === "canal" ? "Canal" : "Stream"); return tipHtml(nm || k, k); } };
+        if (it) return { tip: () => { const nm = it.n >= 0 ? RV.names[it.n] : "", k = KIND[cls](); return tipHtml(nm || k, k); } };
       }
       return null;
     },

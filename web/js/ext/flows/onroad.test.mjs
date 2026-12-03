@@ -90,6 +90,15 @@ function check(name, ok, x, y, d = 0) {
 }
 const near = (x, y, hx, hy, r = R) => Math.hypot(x - hx, y - hy) <= r;
 
+// --- the drawn land lines themselves: no road or railway piece over open water off a real bridge (roadGround; loop 2D,
+// owner: the railway ran out over Đà Nẵng's bay, 208 rail samples over the sea along the coast) ----------------------
+{
+  for (const [name, tiles] of [["drawn roads on land or a bridge", net.roads], ["drawn rail on land or a bridge", net.rail]]) {
+    const B = { add(x0, y0, x1, y1) { for (const u of [0, 0.5, 1]) { const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; check(name, ground(x, y), x, y); } } };
+    for (const t of tiles) for (const cls of [0, 1]) if (t.paths[cls]) addPath(B, t.paths[cls]);
+  }
+}
+
 // --- flows: road lights (dashes slide along every chain: every point of it is a light at some moment) --------------
 for (const cls of [0, 1]) {
   for (const pl of chainRoads(grid, infra.roads, cls)) {
@@ -148,6 +157,7 @@ for (const b of flows.barges) {
     const pl = polyline(railLine(grid, r.cells, rn));
     for (let s = 0; s <= pl.len; s += R / 8) {
       atLen(pl, s);
+      if (!ground(P.x, P.y)) continue; // (off the land, where the rail layer is cut: ext/traffic draws no car there)
       const d = rail.dist(P.x, P.y);
       check("traffic trains", d <= TOL, P.x, P.y, d);
     }

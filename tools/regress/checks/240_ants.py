@@ -28,4 +28,14 @@ CHECKS = [
          steps=[("js", ANTS + "(true)"), ("until", "!!window.__ANTS", 60000)],
          expect="__ANTS.sel && __ANTS.P.d > 0 && __ANTS.C.d > 0 && [__ANTS.P.o0, __ANTS.P.o1, __ANTS.C.o0, __ANTS.C.o1].every((o) => o === 0)"
                 " && __ANTS.none === 0" + SHOW),
+    # the width eases with the zoom (owner, 2026-12-04): 2.5 css px at the country and region zooms, 1.5 close up
+    dict(name="2D focus: the outline is 2.5 css px at the country and region zooms, easing to 1.5 px close up",
+         steps=[("js", "(async () => { const A = __app, a = (await import('./js/render/art/ants.js')).ants, w = A.w, cam = A.cam, X = 4360, Y = 7085;"
+                       " const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};"
+                       " A.selectState(w.raw.owner[w.grid.cellAt(X, Y)], { fly: false });"
+                       " for (const s of [0.7, 3, 6, 20]) { cam.stop?.(); cam.scale = s; cam.x = X; cam.y = Y; a.width = 0; A.requestDraw(); await sleep(500); out[s] = +a.width.toFixed(2); }"
+                       " A.clearSelection(); window.__AW = out; })()"),
+                ("until", "!!window.__AW", 60000)],
+         expect="__AW[0.7] === 2.5 && __AW[3] === 2.5 && __AW[6] > 1.6 && __AW[6] < 2.4 && __AW[20] === 1.5"
+                " || (console.log(JSON.stringify(__AW)), false)"),
 ]

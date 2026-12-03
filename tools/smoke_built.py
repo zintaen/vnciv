@@ -99,8 +99,12 @@ def check_world(browser, base, phone):
     # the CDN answers CORS for the live origin only (checked in main()): the same archives and bytes, with the header
     # this local origin needs
     def cors(route):
-        r = route.fetch()
-        route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
+        try:
+            r = route.fetch()
+            route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
+        except Exception as e:  # a range read still in flight when the check closes its context (deploy of f04b37e)
+            if "disposed" not in str(e) and "closed" not in str(e).lower():
+                raise
     ctx.route("https://tiles.atlasvn.online/**", cors)
     pg = ctx.new_page()
     errs, bad = [], []
@@ -125,6 +129,7 @@ def check_world(browser, base, phone):
     ok = st.get("s", 0) >= 150 and a.get("mode") == "world" and a.get("alpha", 0) > 0 and cdn and not errs
     print(f"{'PASS' if ok else 'FAIL'} 2.5D world from a deep link at 160, CDN archives ({'phone' if phone else 'desktop'}): scale {st.get('s')}, "
           f"{ {k: a.get(k) for k in ('mode', 'alpha', 'tiles', 'detail', 'max')} }, CDN read {cdn}, {time.time() - t0:.1f} s (software GL)" + "".join(f"\n     {e}" for e in (errs + bad)[:5]))
+    ctx.unroute_all(behavior="ignoreErrors")
     ctx.close()
     return ok
 

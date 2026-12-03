@@ -117,9 +117,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const infra = await A.loadData("infrastructure"), road = IMP.roadGround(w, infra?.bridges); // (a vehicle on a real bridge is not at sea)
   const nearF = (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? 3 / cam.scale : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; };
   const sea = Rl.overSea(landBased, (px, py) => nearF(px, py) || road(px, py)); // (3 css px: a figure's ground point is its own)
-  // vessels on land: not over the sea, a lake's or the delta's water cells, nor within a drawn river's half width + 3 css px
-  // of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
-  const boats = F.filter((f) => f.a?.domain === "vessel" && !WT.waterDrawnAt(w, f.x, f.y, cam.scale, 3 / cam.scale)).map((f) => ({ ...f, d: Infinity })); // (render/art/water.js: the one predicate the layers use)
+  // vessels on land (a catalog vessel, or a sheet's boat: models.js unit "len"; the ships, fishing boats and ferries of
+  // ext/flows and ext/sacred are sheet stickers, no archetype): not over the sea, a lake's or the delta's water cells,
+  // nor within a drawn river's half width + 3 css px of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
+  const boats = F.filter((f) => (f.a?.domain === "vessel" || f.unitKind === "len") && !WT.waterDrawnAt(w, f.x, f.y, cam.scale, 3 / cam.scale)).map((f) => ({ ...f, d: Infinity })); // (render/art/water.js: the one predicate the layers use)
   let stamps = [];
   if (glyphs) { // the terrain stamps of one re-render (dev/sweep.js), at their ground point
     const SW = await import(new URL("dev/sweep.js", document.baseURI));

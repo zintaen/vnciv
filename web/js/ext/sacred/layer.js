@@ -13,6 +13,7 @@ import { decodePath, bbox, riverLoader, lightCycle, lightOn, lightColour, beamUn
 import { sheetReady, drawN } from "../nature/sheet.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
+import { waterDrawnAt } from "../../render/art/water.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const isNight = (h) => h >= 18 || h < 6; // lamps lit (illustrative hours)
@@ -255,7 +256,7 @@ export function mount(app, on) {
           const dx = (p[2 * i] - p[2 * i - 2]) * (back ? -1 : 1), dy = (p[2 * i + 1] - p[2 * i - 1]) * (back ? -1 : 1);
           const x = p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * a, y = p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * a;
           anim = true;
-          if (f.claim && !f.claim(x - h, y - h, x + h, y + h, PRIORITY.moving)) continue;
+          if (!waterDrawnAt(app.w, x, y, s, 3 / s) || (f.claim && !f.claim(x - h, y - h, x + h, y + h, PRIORITY.moving))) continue; // (a ferry only on drawn water: its route ends on the quays)
           if (!(spr && drawSprite(ctx, BOAT[it.kind] || "ghe", 0, dx, dy, f.t, x, y, u))) { ctx.fillStyle = "#3b2a1a"; ctx.beginPath(); ctx.arc(x, y, 2.5 / s, 0, 7); ctx.fill(); }
           n++;
         }

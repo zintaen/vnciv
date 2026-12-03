@@ -98,9 +98,24 @@ def check_world(browser, base, phone):
                               device_scale_factor=2 if phone else 1, is_mobile=phone, has_touch=phone, service_workers="block")
     # the CDN answers CORS for the live origin only (checked in main()): the same archives and bytes, with the header
     # this local origin needs
+    # The relay never raises out of the callback (that crashes the whole smoke run even after the check passed):
+    # a reset or timeout from the CDN is tried twice more, then the request is aborted and the app's own retry and
+    # the check's verdict decide; a read still in flight when the check closes its context is dropped (deploy of
+    # f04b37e: TargetClosedError; #30: ECONNRESET).
     def cors(route):
-        r = route.fetch()
-        route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
+        for i in range(3):
+            try:
+                r = route.fetch()
+                route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
+                return
+            except Exception as e:
+                if "disposed" in str(e) or "closed" in str(e).lower():
+                    return
+                time.sleep(1 + 2 * i)
+        try:
+            route.abort()
+        except Exception:
+            pass
     ctx.route("https://tiles.atlasvn.online/**", cors)
     pg = ctx.new_page()
     errs, bad = [], []
@@ -125,6 +140,7 @@ def check_world(browser, base, phone):
     ok = st.get("s", 0) >= 150 and a.get("mode") == "world" and a.get("alpha", 0) > 0 and cdn and not errs
     print(f"{'PASS' if ok else 'FAIL'} 2.5D world from a deep link at 160, CDN archives ({'phone' if phone else 'desktop'}): scale {st.get('s')}, "
           f"{ {k: a.get(k) for k in ('mode', 'alpha', 'tiles', 'detail', 'max')} }, CDN read {cdn}, {time.time() - t0:.1f} s (software GL)" + "".join(f"\n     {e}" for e in (errs + bad)[:5]))
+    ctx.unroute_all(behavior="ignoreErrors")
     ctx.close()
     return ok
 

@@ -98,6 +98,18 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1], [4797.7, 7449.5, 1], [4190, 7878.4, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
                 ("until", "!!window.__BT", 180000)],
          expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
+    # people read as a scene, not a swarm, and never stand on drawn water (loop 2D, owner 2026-12-03: at TP.HCM's zoom 14
+    # rings of thirty schoolchildren a block wide and figures as tall as 3-4 storey houses; at Vũng Tàu "people like a
+    # dense swarm of ants among the houses"; at Cần Thơ a group burning incense on the Hậu): the size law keeps a person
+    # about a storey of the city art (core/scale.js), a drawn figure stands for figureRep people, life at places is laid
+    # out round its own point, and every land figure of the people layer stands off the river ribbons but on a bridge
+    # (people/index.js ground). swarm: the most people in a 128 px cell; peopleDens: people a frame per 100k px².
+    # (16:14 on a school day: the school run, the busiest hour; before: swarm 28-61, 35-70 people per 100k px²)
+    dict(name="rules 2D: people read as a scene, not a swarm, and stand on no drawn water (TP.HCM, Vũng Tàu, Cần Thơ, Hà Nội)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:14:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 14], [4660, 7230, 25], [4835, 7465, 20], [4098.7, 7635.8, 12], [4098.7, 7635.8, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__SW = R; })"),
+                ("until", "!!window.__SW", 240000)],
+         expect="__SW.some((r) => r.people > 20) && __SW.every((r) => r.swarm <= 20 && r.peopleDens <= 25 && r.overWater === 0) || (console.log(JSON.stringify(__SW.map((r) => [r.Rpx, r.people, r.swarm, r.peopleDens, r.overWater, r.overWaterAt.slice(0, 2)]))), false)"),
     # buildings and structures never above their true size, in models mode (the owner's machine runs it; the headless
     # default is the baked sprites, where these models are not baked and nothing showed): over TP.HCM and Hà Nội from the
     # region zoom in, through wheel steps and a pan (loop 2D hotfix: the country plan's tube houses on the figures' size

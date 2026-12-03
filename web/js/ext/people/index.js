@@ -42,8 +42,8 @@ import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exe
 import { atlasReady, spriteQueue } from "../street/atlas.js";
 import { patternVariant } from "../twofive/kinds.js";
 import { atLen, P as AT, roadDrawn } from "../street/geom.js";
-import { roadWidths } from "../../render/art/improvements.js";
-import { landAt } from "../../render/art/water.js";
+import { roadWidths, onBridge } from "../../render/art/improvements.js";
+import { landAt, riverHalfWidthAt } from "../../render/art/water.js";
 import { symbolPxPerM } from "../../core/scale.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
@@ -321,7 +321,7 @@ export function install(app) {
   // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
   // 12–15 px.
   function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, gd = NaN, pose = null, pf = 0) { // gd: ground walked (map units; NaN = standing)
-    if (!landAt(w, x, y + ps * 0.9)) return;
+    if (!ground(x, y + ps * 0.9)) return;
     if (lodU < 1) {
       rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
       if (lodU <= 0) return;
@@ -355,7 +355,17 @@ export function install(app) {
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
   // (land figures on land only; wet: boats, ducks, birds)
-  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0, under = false) => { if (a > 0.03 && (wet || landAt(w, x, y)) && (under || clear(x, y - ps))) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); }; // (under: street furniture, drawn under the labels and icons rather than left out: the layer's label clip hides what a label covers)
+  // Where a land figure (every sub-layer's: life at places, the country's plans, fields, markets, commuters) may stand:
+  // land the map draws, off its river ribbons (render/art/water.js riverHalfWidthAt, 1 css px inside their edge) but on a
+  // mapped bridge (loop 2D, owner 2026-12-03: people burning incense on the Hậu at Cần Thơ, herders on the Sài Gòn)
+  let bridgeAt = null;
+  const ground = (x, y) => {
+    if (!landAt(w, x, y)) return false;
+    if (!(riverHalfWidthAt(w, x, y, s, -px) > 0)) return true;
+    if (!bridgeAt) { bridgeAt = () => false; app.loadData("infrastructure").then((d) => { bridgeAt = onBridge(w, d?.bridges); }).catch(() => {}); }
+    return bridgeAt(x, y);
+  };
+  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0, under = false) => { if (a > 0.03 && (wet || ground(x, y)) && (under || clear(x, y - ps))) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); }; // (under: street furniture, drawn under the labels and icons rather than left out: the layer's label clip hides what a label covers)
   function frame(ctx, cam, f, tm) {
     F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
@@ -692,7 +702,7 @@ export function install(app) {
   let L2 = null, l2Loading = null;
   const LV = { ps: 1, px: 1, spr: false, sprU: 0 };
   const ensureL2 = () => (l2Loading ||= import("./life2d.js").then((m) => {
-    L2 = m.createLife2D({ app, w, grid, R, cities, core, parks: () => parks, ensureParks, env, person, rect, glow, qp, hit, now, T, LIFE_K, SOUTH_LAT, M_U, v: LV,
+    L2 = m.createLife2D({ app, w, grid, R, cities, core, parks: () => parks, ensureParks, env, person, rect, glow, qp, hit, ground, now, T, LIFE_K, SOUTH_LAT, M_U, v: LV,
       C: { WARM, HULL, LRED, ORANGE, GOLD, GREY, YEL, BLUE, WHITE } });
     dayOf = m.dayOf; key = NaN;
   }, () => { l2Loading = null; }));

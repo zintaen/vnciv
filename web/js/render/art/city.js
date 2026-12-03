@@ -52,6 +52,9 @@ import { COVER } from "../../terrain.js";
 import { lodFor } from "./lod.js";
 import { rng } from "./sprites.js";
 
+/** A storey of the city art's tube houses (css px) at hex radius Rpx (tubeRow): the figures' size law keeps a person
+ *  about this tall (core/scale.js, its test). */
+export const storeyPx = (Rpx) => Math.max(1.5, 0.014 * Rpx);
 /** Cities draw as a dot (on top of the terrain) rather than a full tile when hexes are small. */
 export const cityIsDot = (city, Rpx) =>
   Rpx < 9 || (Rpx < 18 && city.population < 2.5e5) || (Rpx < 26 && city.population < 1e5);
@@ -532,7 +535,7 @@ function tubeHouse(p, x, y, a, b, h, wall, old, r) {
 /** A row of tube houses along A on a parcel (half sizes a, b): items for the depth sort. */
 function tubeRow(p, x, y, a, b, floors, r, salt, old) {
   const items = [];
-  const fh = Math.max(p.px(1.5), p.R * 0.014);
+  const fh = storeyPx(p.R * p.s) / p.s; // (a storey)
   const n = Math.max(1, Math.round((2 * a) / Math.max(p.px(old ? 3.4 : 2.6), p.R * (old ? 0.05 : 0.036))));
   const w = (2 * a) / n;
   for (let i = 0; i < n; i++) {

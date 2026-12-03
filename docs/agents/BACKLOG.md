@@ -228,6 +228,10 @@ Handoff 2026-12-01 (previous session):
   - GPU watch: 97 of 100 MB (see above).
   - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
     change.
+- LOW (F3, 2026-12-03): hn phone, player at the lake (0, -1850), camera yaw 0: the building nearest the camera differs
+  run to run with the same code, frozen clock and seeded Math.random (none, a brown block, a grey slab or a glass
+  tower: 1.2 M px between two runs). Likely street-tile load order. It makes before/after shots there unreliable;
+  compare two runs of one build first.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

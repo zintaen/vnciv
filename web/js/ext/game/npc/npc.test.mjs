@@ -10,13 +10,14 @@ globalThis.localStorage = { getItem: () => L, setItem() {} };
 const { makePersona, FIELDS, JOBS, rng } = await import("./persona.js");
 const { daySchedule, whereAt, PLACES } = await import("./schedule.js");
 const M = await import("./memory.js");
+const GS = await import("../../../core/gamestate.js");
 const { createTalk, registerTopic, registerGreeting, listTopics } = await import("./dialogue.js");
 const { makeGrid } = await import("../../../hex.js");
 const load = (n) => JSON.parse(readFileSync(new URL(`../../../../data/${n}.json`, import.meta.url)));
 const N = load("game/npc"), Q = load("game/quests"), raw = load("world");
 const D = { states: load("states"), raw, grid: makeGrid(raw.grid), seasons: load("seasons"), living: load("living"), disasters: load("disasters"),
   relics: load("relics"), geo: load("geo"), sources: load("sources") };
-const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
+const mem = () => { const m = new Map(); return GS.store({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }); };
 const now = Date.parse("2026-11-29T03:00:00Z");
 
 // --- personas -------------------------------------------------------------------------------------------------------------
@@ -72,10 +73,8 @@ assert.notEqual(whereAt(pupil, Date.parse("2026-11-29T02:00:00Z")).place, "schoo
   const r = M.recall(st, "a"); assert.equal(r.met, 3); assert.equal(r.days, 2); assert.equal(M.relation(r), 2);
   M.heard(st, "a", "me", now); assert.deepEqual(M.recall(st, "a").topics, ["me"]);
   for (let i = 0; i < 320; i++) M.meet(st, `n${i}`, now + 2e5 + i);
-  assert.equal(Object.keys(M.loadMem(st).npcs).length, M.CAP);
-  st.setItem(M.NPC_STORE, "{broken"); assert.deepEqual(M.loadMem(st).npcs, {});
-  assert.deepEqual(M.loadMem({ getItem() { throw new Error("blocked"); } }).npcs, {});
-  M.meet({ getItem: () => null, setItem() { throw new Error("full"); } }, "z", now); // never throws
+  assert.equal(Object.keys(st.get().npcs).length, GS.NPCS);
+  M.meet(GS.store({ getItem: () => null, setItem() { throw new Error("full"); } }), "z", now); // never throws
 }
 
 // --- dialogue: walk every reachable turn for 3 locals in each province ----------------------------------------------------
@@ -92,7 +91,7 @@ for (const [ab, P] of Object.entries(N.provinces)) {
     const persona = makePersona(N, ab, `${sc}:${k}`), st = mem();
     for (let day = 0; day < 3; day++) M.meet(st, persona.id, now - (day + 1) * 864e5); // met on 3 earlier days → the tip opens
     const C = { landmarks: [{ name: "Chùa Z", kind: "place_of_worship" }, { name: "Bảo tàng X", wiki: "Q1", kind: "museum" }], markets: [{ name: "Chợ Y" }] };
-    const talk = createTalk({ persona, N, D, idx, Q, C, scene: sc, now, storage: st });
+    const talk = createTalk({ persona, N, D, idx, Q, C, scene: sc, now, gs: st });
     const first = await talk.start(); turns++;
     first.lines.forEach((l) => { checkLine(`${ab} hello`, l); lines++; });
     const ids = first.choices.map((c) => c.id);
@@ -111,13 +110,13 @@ for (const [ab, P] of Object.entries(N.provinces)) {
       }
     }
     assert.ok(M.recall(st, persona.id).topics.includes("economy"));
-    const again = await createTalk({ persona, N, D, idx, Q, C, scene: sc, now, storage: st }).start();
+    const again = await createTalk({ persona, N, D, idx, Q, C, scene: sc, now, gs: st }).start();
     assert.ok(again.choices.find((c) => c.id === "me").asked, "remembers what was asked");
   }
 }
 // without the atlas's data: only the persona's own topics, still sourced
 {
-  const persona = makePersona(N, "HN", "bare"), talk = createTalk({ persona, N, now, storage: mem() });
+  const persona = makePersona(N, "HN", "bare"), talk = createTalk({ persona, N, now, gs: mem() });
   const t0 = await talk.start();
   assert.deepEqual(t0.choices.map((c) => c.id), ["me", "day", "bye"]);
   for (const id of ["me", "day"]) (await talk.choose(id)).lines.forEach((l) => checkLine(`bare ${id}`, l));
@@ -129,7 +128,7 @@ for (const [ab, P] of Object.entries(N.provinces)) {
     answer: async () => ({ lines: [{ text: "Try phở.", src: { label: "Test source", url: null } }, { text: "no source" }], follow: [{ id: "try", label: "Try it", action: { type: "journal", what: "dish" } }] }) });
   const offBad = registerTopic({ id: "bad", label: () => "Bad", answer: () => { throw new Error("x"); } });
   const offG = registerGreeting(() => ({ text: "Xin chào!", src: { label: "Test greeting", url: null } }));
-  const talk = createTalk({ persona: makePersona(N, "HN", "plug"), N, now, storage: mem() });
+  const talk = createTalk({ persona: makePersona(N, "HN", "plug"), N, now, gs: mem() });
   const s0 = await talk.start();
   assert.equal(s0.lines[1].text, "Xin chào!");
   assert.deepEqual(s0.choices.slice(0, 3).map((c) => c.id), ["me", "food", "day"]);
@@ -137,7 +136,7 @@ for (const [ab, P] of Object.entries(N.provinces)) {
   assert.equal(f.lines.length, 1, "lines without a source are dropped");
   assert.deepEqual((await talk.choose("try")).action, { type: "journal", what: "dish" });
   assert.equal((await talk.choose("bad")).lines.length, 1);
-  assert.ok(!(await createTalk({ persona: makePersona(N, "HCM", "plug"), N, now, storage: mem() }).start()).choices.some((c) => c.id === "food"), "when() hides it");
+  assert.ok(!(await createTalk({ persona: makePersona(N, "HCM", "plug"), N, now, gs: mem() }).start()).choices.some((c) => c.id === "food"), "when() hides it");
   off(); offBad(); offG();
   assert.ok(!listTopics().some((x) => x.id === "food" || x.id === "bad"));
   assert.throws(() => registerTopic({ id: "x" }));

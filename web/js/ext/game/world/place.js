@@ -19,7 +19,7 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
       along(p, s, out);
       for (const sd of side) {
         const x = out[0] + Math.sin(out[2]) * (w + gap) * sd, y = out[1] - Math.cos(out[2]) * (w + gap) * sd;
-        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || sp.clear(x, y) < r || (dry && sp.wet(x, y))) continue;
+        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || sp.clear(x, y) < r || (dry && !(sp.dry ? sp.dry(x, y, 1.5) : !sp.wet(x, y)))) continue;
         fn(x, y, out[2], sd); n++;
       }
     }

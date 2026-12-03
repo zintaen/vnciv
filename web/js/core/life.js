@@ -160,9 +160,11 @@ export function planPlace(place, ok = null) {
     for (let g = 0; g < G; g++) {
       const rank = (g + 0.15 + 0.7 * rr()) / G, phi = rr() * 2 * Math.PI;
       if (a.form === "stroll") {
-        const lr = r * 0.9 + 1.2 * loops;
-        if (ok && ![...Array(24)].every((_, k) => ok(Math.cos(k * 0.2618) * lr, Math.sin(k * 0.2618) * lr, BODY))) continue;
-        if (groups.some((q) => !q.loop && Math.abs(Math.hypot(q.x, q.y) - lr) < q.ext + BODY + 0.3)) continue; // (strollers never walk through a standing group)
+        // the loop at 0.9 r (+ 1.2 m a loop), else the nearest ring within 6 m that is clear all round (a park's trees stand
+        // on the ground record: the path goes between them), never through a standing group
+        const clear = (lr) => !(ok && ![...Array(24)].every((_, k) => ok(Math.cos(k * 0.2618) * lr, Math.sin(k * 0.2618) * lr, BODY))) && !groups.some((q) => !q.loop && Math.abs(Math.hypot(q.x, q.y) - lr) < q.ext + BODY + 0.3);
+        const lr = [0, -1.5, 1.5, -3, 3, -4.5, 4.5, -6, 6].map((d) => r * 0.9 + 1.2 * loops + d).find((v) => v > 3 && clear(v));
+        if (lr === undefined) continue;
         loops++;
         groups.push({ act: a.id, g, rank, x: 0, y: 0, phi, ext: 0, loop: lr, dir: rr() < 0.5 ? 1 : -1, v: 0.9 + 0.4 * rr(), slots: [] });
         continue;

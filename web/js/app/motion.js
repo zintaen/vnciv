@@ -160,6 +160,7 @@ export function createMotion({ requestDraw }) {
         if (timer) return;
         timer = setTimeout(() => {
           timer = 0;
+          if (focused === false) return; // unfocused: no frame (wake() on focus draws again, and due() re-arms)
           const w = last + gap - performance.now();
           if (w <= 9) request(); else arm(w);
         }, Math.max(0, wait - 8));

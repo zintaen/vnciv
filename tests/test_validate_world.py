@@ -90,10 +90,10 @@ class ValidateWorld(unittest.TestCase):
         if not st:
             self.skipTest("no local street archive")
         self.assertGreater(st["tiles"], 1000)
-        self.assertEqual((st["bRoad"], st["pRoad"]), (0, 0))
+        self.assertEqual((st["bRoad"], st["pRoad"], st["pWater"]), (0, 0, 0))  # (pWater: each tile's own square's water, detail/tiles.js ownRings)
         self.assertGreater(st.get("feet", 0), 10_000)  # street furniture and the centre tiles' sim agents on the drawn street layer
         self.assertEqual((st["feetLow"], st["feetHigh"]), (0, 0))
-        for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "pWater": 40, "vInBuilding": 40, "vInWater": 50}.items():
+        for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "vInBuilding": 40, "vInWater": 50}.items():
             with self.subTest(k):
                 self.assertLessEqual(st[k], cap)
         # osmfull: core/rules.js over the tiles' things (OSM and illustrative): every thing's nature known, the rest

@@ -64,7 +64,7 @@ export { SHIRTS };
 export function agentPaint(kind, id) {
   const c = VEH[kind]?.cls, v = VEH[kind]?.id, car = [1, 1, 1, 2, 2, 5, 3, 4, 6, 7], bike = [2, 14, 3, 16, 4, 5];
   return [c === "car" ? (v === "taxi" ? "#f4f1e8" : PAL[car[id % car.length]]) : c === "big" ? (v === "bus" ? "#2f7f8f" : "#f4f1e8") : PAL[bike[id % bike.length]],
-    PAL[SHIRTS[(id * 3) % SHIRTS.length]]];
+    PAL[SHIRTS[((id * 3) % SHIRTS.length + (c !== "car" && c !== "big" && [1, 16].includes(bike[id % bike.length]) && SHIRTS[(id * 3) % SHIRTS.length] === 13 ? 1 : 0)) % SHIRTS.length]]]; // (a white shirt never on a white bike: the rider stands out)
 }
 
 // --- the mix -----------------------------------------------------------------------------------------------------------

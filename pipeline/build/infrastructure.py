@@ -22,6 +22,10 @@ HUBS = {"L": "Major hub (10M+ passengers)", "M": "Medium hub (2–10M)", "S": "S
 # their main port areas (khu bến) from the seaport master plan (Quyết định 1579/QĐ-TTg, 2021), each with a folded-name
 # pattern that finds it in OpenStreetMap, GeoNames or Wikidata. The first area found is the seaport's main marker.
 UNPLACED = []  # seaports of the list with no port area found (filled by ports())
+# port areas whose name finds only a town's or a city's point (off the water, or out at sea on the map's coast): placed
+# at their mapped OpenStreetMap quay instead, (lon, lat) of the way's centre (owner 2026-12-02: Nha Trang's name found
+# Wikidata's city point, 3 km out at sea on the OSM coast)
+PINNED = {"Nha Trang": (109.21588, 12.20768)}  # OSM way 1241245405: the Cầu Đá port's pier
 SEAPORTS = [
     ("Quảng Ninh", "I", [("Cái Lân", r"cai lan|port of ha long|^hon gai$"), ("Cẩm Phả", r"cam pha")]),
     ("Hải Phòng", "special", [("Lạch Huyện", r"lach huyen|hict|tan cang hai phong"), ("Đình Vũ", r"dinh vu|tan vu|hai an port"),
@@ -218,19 +222,22 @@ def build_ports(W):
     names = {fold(u["name"]): W.counties.index(u["iso"]) for u in old_units()}
     ports, rank = [], 0
     order = {c["id"]: k for k, c in enumerate(PORT_CLASSES)}
+    def at(k_sea, lon, lat, src):
+        x, y = W.proj(lon, lat)
+        cell = site_cell(W, x, y, 2, county=k_sea)  # in (or within two hexes of) the seaport's province
+        if cell is not None:
+            iso = W.counties[k_sea]
+            return {"x": round(x, 1), "y": round(y, 1), "cell": cell, "county": iso, "cbsa": iso,
+                    "state": W.states[W.old_new[k_sea]], "placed": src}
+
     def find(k_sea, match):
         for n, lon, lat, src in cands:
-            if match(n, src):
-                x, y = W.proj(lon, lat)
-                cell = site_cell(W, x, y, 2, county=k_sea)  # in (or within two hexes of) the seaport's province
-                if cell is not None:
-                    iso = W.counties[k_sea]
-                    return {"x": round(x, 1), "y": round(y, 1), "cell": cell, "county": iso, "cbsa": iso,
-                            "state": W.states[W.old_new[k_sea]], "placed": src}
+            if match(n, src) and (hit := at(k_sea, lon, lat, src)):
+                return hit
 
     for seaport, cls, areas in sorted(SEAPORTS, key=lambda s: order[s[1]]):
         k_sea = names[fold(seaport)]
-        hits = [(label, find(k_sea, lambda n, src: src != "town" and re.search(pat, n))) for label, pat in areas]
+        hits = [(label, at(k_sea, *PINNED[label], "osm") if label in PINNED else find(k_sea, lambda n, src: src != "town" and re.search(pat, n))) for label, pat in areas]
         hits = [(label, h) for label, h in hits if h]
         if not hits:  # no area mapped: the town or commune the main area is named after
             label = areas[0][0]

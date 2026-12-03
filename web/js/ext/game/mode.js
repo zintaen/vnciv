@@ -10,6 +10,7 @@
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as L from "./logic.js";
+import * as GS from "../../core/gamestate.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
@@ -46,10 +47,12 @@ const store = () => { try { return localStorage; } catch { return null; } };
  * choice, else a phone, else this device's stored tier verdict (look/tier.js) being the clean one. */
 const liteStart = (phone) => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; if (phone) return true; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
-  t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
+  t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
   t("While you play online, other players see your display name, home province and avatar. There is no chat; only emotes and preset greetings."),
   t("Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time."),
+  t("Cloud save (a box when you sign in): your game (character, passport, quests, the locals you met) is encrypted on your device with a key made from your PIN before it is sent; the server keeps only that encrypted copy and cannot read it. If you forget the PIN, it cannot be opened."),
+  t("Known limit: a 6-digit PIN has only a million values. Someone who held both our database and the server's secret could try them all and open your account and your cloud save. Use a PIN you use nowhere else."),
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
@@ -76,9 +79,7 @@ function alertBox(msg) { const d = document.createElement("div"); d.className = 
 class Session {
   constructor(app, opts) {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
-    this.save = L.loadSave(globalThis.localStorage);
-    // the removed generation journey (2026-11-30): its "generation" field and its own key go, once (age-like data no longer used)
-    try { if (this.save.char && "gen" in this.save.char) { delete this.save.char.gen; L.saveSave(globalThis.localStorage, this.save); } globalThis.localStorage?.removeItem("vnciv-game-journey"); } catch { /* storage blocked */ }
+    this.gs = GS.store(store()); // the GameState (core/gamestate.js): read through this.save, changed only by this.gs.dispatch
     this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
     this.yaw = 0; this.pitch = 0.34; this.dist = 16; // a diorama view over the player's shoulder, above the shop signs; wheel or pinch to come closer
     this.px = 0; this.py = 0; this.ph = 0;
@@ -89,6 +90,9 @@ class Session {
     this.stats = {}; this.cellOff = [0, 0];
     window.__game = this;
   }
+
+  /** The GameState (read-only: changes go through this.gs.dispatch). */
+  get save() { return this.gs.get(); }
 
   // --- shell ---------------------------------------------------------------------------------------------------------
   async start() {
@@ -124,7 +128,8 @@ class Session {
       </div>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
-      <p class="gm-note"></p>
+      <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© ${esc(t("Sources"))} ▾</button>
+      <p class="gm-note" id="gm-note"></p>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -181,7 +186,7 @@ class Session {
     }
     (net.apiHost() ? net.available() : Promise.resolve(null)).then((r) => {
       this.online = !!r;
-      if (r?.body?.player) this.signedIn(r.body.player, false);
+      if (r?.body?.player) { this.signedIn(r.body.player, false); this.hooks("player"); } // (features/cloud.js: sync)
       this.connect();
       this.hud();
     });
@@ -212,8 +217,7 @@ class Session {
   keepPos() {
     if (!this.world || !this.cityId || this.ride || this.cruise) return; // (a trip under way: the last spot stands)
     // (local metres of the saved scene, also off the square: enter() resumes exactly there, logic.js posOk)
-    this.save.pos = { city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100 };
-    L.saveSave(globalThis.localStorage, this.save);
+    if (this.save.city === this.cityId) this.gs.dispatch({ t: "pos", x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100 });
   }
   /** This page's URL with game=<id> in the hash (or without it). */
   url(id) { return location.pathname + location.search + L.withGame(location.hash, id); }
@@ -292,10 +296,9 @@ class Session {
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
-    this.save.city = id; this.save.pos = null; this.keepPos();
-    if (L.stamp(this.save, `city:${id}`)) this.toast(`🛂 ${t("Stamped: {place}", { place: this.cityName() })}`);
+    this.gs.dispatch({ t: "city", id }); this.keepPos();
+    if (this.gs.dispatch({ t: "stamp", k: `city:${id}` })) this.toast(`🛂 ${t("Stamped: {place}", { place: this.cityName() })}`);
     this.hooks("entered", id); // (features/play.js: the travel leg of a trip, else a switch)
-    L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
     this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft Building Footprints (ODbL)" : ""}${C.buildings_ms?.length || this.stream?.detail ? ` · Google Open Buildings (ODbL) · ${esc(t("Street trees, lamps, poles and shop signs: OpenStreetMap where mapped, elsewhere placed by rule for illustration."))}` : ""}${this.stream?.detail?.stats?.sources?.includes("mapillary_points") ? ' · <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0)' : ""}`; // (C14: the street tiles draw them off the square; osmfull: their gap fill and things)
@@ -361,6 +364,7 @@ class Session {
       else if (a === "settings") this.settingsDialog();
       else if (a === "use") this.use();
       else if (a === "greets") this.toggleGreets();
+      else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();
       else this.answer("act", a); // (a feature's button: features/*.js act)
@@ -394,7 +398,7 @@ class Session {
     addEventListener("keyup", this.onKey, true);
     this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
-    this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); } else this.kick(); }; // (a closed tab resumes where it stood)
+    this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); this.hooks("hidden"); } else this.kick(); }; // (a closed tab resumes where it stood)
     this.onResize = () => { this.resize(); this.render(); };
     addEventListener("blur", this.onBlur);
     addEventListener("focus", this.onFocus);
@@ -487,7 +491,8 @@ class Session {
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
-        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own) : W.block.hit);
+        const fx = this.px, fy = this.py;
+        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy) : W.block.hit);
         this.ph = s[2]; this.fresh = false;
       } else if ((this.inT = (this.inT || 0) + dt) > 0.5) { // standing still: inside a footprint, or a spawn the street tiles drew walls around? out to the nearest free spot
         this.inT = 0;
@@ -647,11 +652,9 @@ class Session {
       const d = Math.hypot(it.x - this.px, it.y - this.py);
       if (it.lab) it.lab.visible = d < (it.kind === "landmark" ? 260 : 160); // only what is near: no wall of names on the skyline
       if (d < it.r && d < bd) { best = it; bd = d; }
-      if (it.kind === "landmark" && d < it.r && it.data.stamp && L.stamp(this.save, `ps:${it.data.stamp.stamp}`)) {
-        L.saveSave(globalThis.localStorage, this.save);
+      if (it.kind === "landmark" && d < it.r && it.data.stamp && this.gs.dispatch({ t: "stamp", k: `ps:${it.data.stamp.stamp}` })) {
         this.toast(`🛂 ${t("Stamped: {place}", { place: it.data.stamp.short || it.data.stamp.name })}`);
-      } else if (it.kind === "landmark" && d < it.r && !it.data.stamp && L.stamp(this.save, `lm:${this.cityId}:${it.data.name}`)) {
-        L.saveSave(globalThis.localStorage, this.save);
+      } else if (it.kind === "landmark" && d < it.r && !it.data.stamp && this.gs.dispatch({ t: "stamp", k: `lm:${this.cityId}:${it.data.name}` })) {
         this.toast(`🛂 ${t("Stamped: {place}", { place: it.data.name })}`);
       }
     }
@@ -750,7 +753,7 @@ class Session {
       { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
       { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
         : t("Walk with WASD or the arrow keys (Shift runs), drag or Z / X to look around, V to look ahead again, E to interact, Esc to go back to the atlas."), src: null },
-    ]);
+    ], this.phone || this.el.classList.contains("gm-touch")); // (on a phone: compact, one tap to read)
   }
   /** Hoàng Sa (scene occupied_since + occupier_built, game_city.py OCCUPIED): its structures, built by a foreign force during the occupation, are drawn plain; this note sits on the note line and in the prompt near each of them. */
   /** On the streamed country layer: the same sovereignty note while over an occupied area's tiles (Hoàng Sa). */
@@ -762,9 +765,13 @@ class Session {
     if (occ) this.$(".gm-note")?.insertAdjacentHTML("afterbegin", `<b class="gm-occ">${esc(this.occupiedNote(occ))} · </b>`);
   }
   occupiedNote(year = this.C.occupied_since) { return t("Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).", { year }); }
-  card(title, sub, rows) {
+  /** compact: the title and subtitle only, the rows one tap away (a native disclosure; the phone's first view stays the
+   *  city's, main's review 2026-12-02). */
+  card(title, sub, rows, compact = false) {
     const c = this.$(".gm-card");
-    c.innerHTML = `<button type="button" class="gm-x" data-act="close-card" aria-label="${esc(t("Close"))}">✕</button><h3>${esc(title)}</h3>${sub ? `<p class="gm-sub">${esc(sub)}</p>` : ""}<ul>${rows.map((r) => `<li>${esc(r.text)}${r.src ? ` <span class="gm-src">— ${/^https?:\/\//.test(r.src.url || "") ? `<a href="${esc(r.src.url)}" target="_blank" rel="noopener">${esc(r.src.label)}</a>` : esc(r.src.label)}</span>` : ""}</li>`).join("")}</ul>`;
+    c.classList.toggle("gm-compact", compact);
+    const head = `<h3>${esc(title)}</h3>${sub ? `<p class="gm-sub">${esc(sub)}</p>` : ""}`;
+    c.innerHTML = `<button type="button" class="gm-x" data-act="close-card" aria-label="${esc(t("Close"))}">✕</button>${compact ? `<details><summary>${head}</summary>` : head}<ul>${rows.map((r) => `<li>${esc(r.text)}${r.src ? ` <span class="gm-src">— ${/^https?:\/\//.test(r.src.url || "") ? `<a href="${esc(r.src.url)}" target="_blank" rel="noopener">${esc(r.src.label)}</a>` : esc(r.src.label)}</span>` : ""}</li>`).join("")}</ul>${compact ? "</details>" : ""}`;
     c.hidden = false;
   }
   closeCard() { this.$(".gm-card").hidden = true; this.canvas.focus({ preventScroll: true }); }
@@ -791,6 +798,7 @@ class Session {
     return d;
   }
   closeDialog() {
+    if (this.restoring) { this.restoring = false; if (this.mustCreate) return this.charDialog(true); } // (Close on the sign-in opened from the creation: back to it)
     if (!this.canClose()) return;
     this.dropPreview();
     this.$(".gm-dialog").hidden = true;
@@ -806,6 +814,7 @@ class Session {
     const sel = (k, opts) => `<label>${esc(t({ hair: "Hair", outfit: "Outfit", hat: "Hat", skin: "Skin tone", colour: "Clothes colour", build: "Build" }[k]))}<select data-look="${k}">${opts.map((o, i) => `<option value="${i}"${look[k] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
     const d = this.dialog(`<h2>${esc(first ? t("Create your character") : t("Your character"))}</h2>
       <p class="gm-muted">${esc(t("Kept in this browser. Online, others see only the name, home province and look."))}</p>
+      ${first && net.apiHost() ? `<p><button type="button" class="gm-btn gm-restore" data-x="restore">🔑 ${esc(t("Sign in to restore your character"))}</button></p>` : ""}
       <div class="gm-char"><figure class="gm-prev"><canvas class="gm-pv" role="img" aria-label="${esc(t("Preview of your character, turning"))}"></canvas><figcaption class="gm-muted">${esc(t("Your character (live preview)"))}</figcaption></figure>
       <form class="gm-form" novalidate>
         <label>${esc(t("Display name"))}<input name="name" required maxlength="20" autocomplete="nickname" value="${esc(c.name)}" placeholder="${esc(t("2–20 letters or digits"))}"></label>
@@ -819,6 +828,7 @@ class Session {
         <div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(first ? t("Start exploring") : t("Save"))}</button>${first ? leave : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Cancel"))}</button>`}</div>
       </form></div>`, "input[name=name]");
     try { this.pv = this.W.preview(d.querySelector(".gm-pv"), (code) => this.figure(code)); } catch (err) { console.warn("game: no preview", err); this.pv = null; d.querySelector(".gm-prev").hidden = true; }
+    d.querySelector("[data-x=restore]")?.addEventListener("click", () => { this.restoring = true; this.accountDialog("login"); }); // (the one account dialog; signedIn closes the creation)
     const f = d.querySelector("form");
     const fillFormer = () => {
       const st = this.app.data.states.find((s) => s.abbr === f.home.value), list = st?.former || [];
@@ -835,8 +845,7 @@ class Session {
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       if (!L.nameOk(f.name.value)) { d.querySelector(".gm-err").textContent = t("Check the display name (2–20 letters or digits)."); f.name.focus(); return; }
-      this.save.char = { name: f.name.value.normalize("NFC").replace(/\s+/g, " ").trim(), home: f.home.value, former: f.former.value, look: lookNow() };
-      L.saveSave(globalThis.localStorage, this.save);
+      this.gs.dispatch({ t: "char", char: { name: f.name.value.normalize("NFC").replace(/\s+/g, " ").trim(), home: f.home.value, former: f.former.value, look: lookNow() } });
       this.mustCreate = false;
       this.setLook(this.save.char.look);
       if (!this.world) return this.firstEnter();
@@ -848,7 +857,7 @@ class Session {
   dropPreview() { if (this.pv) { this.pv.dispose(); this.pv = null; } }
   /** A first visit (no scene yet): the forced dialog closes and the home province's centre opens (all 34 have a scene). */
   firstEnter() {
-    const home = L.homeCity(this.man.cities, this.save.char.home);
+    const home = L.startCity({ save: this.save, cities: this.man.cities }); // (the home province's, or a cloud save's scene)
     this.mustCreate = false;
     this.dropPreview(); this.$(".gm-dialog").hidden = true; for (const n of this.el.children) n.inert = false;
     if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
@@ -898,28 +907,31 @@ class Session {
       const d = this.dialog(`<h2>🔑 ${esc(t("Account"))}</h2>
         <p>${esc(t("Signed in as {name} ({email}).", { name: this.player.name, email: this.player.email }))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-x="logout">${esc(t("Sign out"))}</button>${close}</div>
-        <form class="gm-form gm-danger" novalidate><h3>${esc(t("Delete my account"))}</h3><p class="gm-muted">${esc(t("Removes your email, PIN hash, name, home province and look from the server at once. Your character stays in this browser."))}</p>
-        ${pin("pin", "current-password", t("Your PIN, to confirm"))}<p class="gm-err" role="alert"></p><button type="submit" class="gm-btn gm-warn">${esc(t("Delete my account"))}</button></form>${privacy}`);
-      d.querySelector("[data-x=logout]").addEventListener("click", async () => { await net.auth("logout", {}); this.player = null; this.toast(t("Signed out.")); this.closeDialog(); });
+        ${this.answer("accountHtml") ?? ""}<form class="gm-form gm-danger" novalidate><h3>${esc(t("Delete my account"))}</h3><p class="gm-muted">${esc(t("Removes your email, PIN hash, name, home province, look and cloud save from the server at once. Your character stays in this browser."))}</p>
+        ${email}${pin("pin", "current-password", t("Your PIN, to confirm"))}<p class="gm-err" role="alert"></p><button type="submit" class="gm-btn gm-warn">${esc(t("Delete my account"))}</button></form>${privacy}`);
+      d.querySelector("[data-x=logout]").addEventListener("click", async () => { await this.cloud?.push(); await net.auth("logout", {}); this.player = null; this.hooks("signedOut"); this.toast(t("Signed out.")); this.closeDialog(); });
+      this.hooks("account", d); // (features/cloud.js: its section's buttons)
       const f = d.querySelector("form");
       f.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const r = await net.auth("delete", { pin: f.pin.value });
+        const r = await net.auth("delete", { key: await net.pinKey(f.email.value, f.pin.value) });
         if (!r.ok) { f.querySelector(".gm-err").textContent = errText(r); return; }
-        this.player = null; this.closeDialog(); this.toast(t("Your account was deleted."));
+        this.player = null; this.hooks("signedOut"); this.closeDialog(); this.toast(t("Your account was deleted."));
       });
       return;
     }
     view ||= "login";
     const tabs = `<div class="gm-tabs" role="tablist">${[["login", t("Sign in")], ["signup", t("Create account")], ["reset", t("Forgot PIN")]].map(([v, l]) => `<button type="button" role="tab" class="gm-btn" aria-selected="${v === view}" data-view="${v}">${esc(l)}</button>`).join("")}</div>`;
     const intro = `<p class="gm-muted">${esc(t("Optional: an account keeps your character on any device. Guests can play without one."))}</p>`;
+    // features/cloud.js: the end-to-end encrypted cloud save is turned on here, where the server has just checked the PIN
+    const keep = net.apiHost() ? `<label class="gm-check"><input type="checkbox" name="cloud"> <span>☁️ ${esc(t("Keep an encrypted copy of my game on the server, so I can go on from another device (only my PIN opens it)."))}</span></label>` : "";
     let body;
-    if (view === "login") body = `<form class="gm-form" novalidate>${email}${pin("pin", "current-password")}<p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(t("Sign in"))}</button>${close}</div></form>`;
+    if (view === "login") body = `<form class="gm-form" novalidate>${email}${pin("pin", "current-password")}${keep}<p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(t("Sign in"))}</button>${close}</div></form>`;
     else if (view === "signup") body = `<form class="gm-form" novalidate>${email}${pin("pin", "new-password", t("Choose a PIN (6 digits)"))}${pin("pin2", "new-password", t("The PIN again"))}
-      <label class="gm-check"><input type="checkbox" name="consent"> <span>${esc(t("I agree that atlasvn keeps my email, a hash of my PIN, my display name, home province and look, as the privacy note below says."))}</span></label>
+      <label class="gm-check"><input type="checkbox" name="consent"> <span>${esc(t("I agree that atlasvn keeps my email, a hash of my PIN, my display name, home province and look, as the privacy note below says."))}</span></label>${keep}
       <p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(t("Create account"))}</button>${close}</div></form>`;
     else body = `<form class="gm-form" novalidate>${email}<div class="gm-row"><button type="button" class="gm-btn" data-x="code">${esc(t("Email me a code"))}</button></div>
-      <label>${esc(t("Code from the email"))}<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>${pin("pin", "new-password", t("New PIN (6 digits)"))}
+      <label>${esc(t("Code from the email"))}<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>${pin("pin", "new-password", t("New PIN (6 digits)"))}${keep}
       <p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(t("Set the new PIN"))}</button>${close}</div></form>`;
     const d = this.dialog(`<h2>🔑 ${esc(t("Account"))}</h2>${intro}${tabs}${body}${privacy}`, "input[name=email]");
     d.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => this.accountDialog(b.dataset.view)));
@@ -931,26 +943,29 @@ class Session {
     f.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!/^\d{6}$/.test(f.pin.value)) return err(t("Check the email (name@example.com) and the PIN (6 digits)."));
+      if (view !== "login" && net.weakPin(f.pin.value)) return err(t("Pick a PIN that is not a run or a repeat (like 123456 or 111111)."));
       let r;
-      if (view === "login") r = await net.auth("login", { email: f.email.value, pin: f.pin.value });
+      const key = await net.pinKey(f.email.value, f.pin.value); // (the raw PIN never leaves this device)
+      if (view === "login") r = await net.auth("login", { email: f.email.value, key });
       else if (view === "signup") {
         if (f.pin.value !== f.pin2.value) return err(t("The two PINs differ."));
         if (!f.consent.checked) return err(t("Tick the box to agree to how your details are kept."));
         const c = this.save.char;
         if (!c) return err(t("Create your character first."));
-        r = await net.auth("signup", { email: f.email.value, pin: f.pin.value, consent: true, name: c.name, home: c.home, look: c.look });
-      } else r = await net.auth("reset-confirm", { email: f.email.value, code: f.code.value, pin: f.pin.value });
+        r = await net.auth("signup", { email: f.email.value, key, consent: true, name: c.name, home: c.home, look: c.look });
+      } else r = await net.auth("reset-confirm", { email: f.email.value, code: f.code.value, key });
       if (!r.ok) return err(errText(r));
+      if (f.cloud?.checked) await this.answer("unlock", f.pin.value); // (before signedIn: a new device takes the cloud copy first)
       this.signedIn(r.body.player, true);
       this.closeDialog();
     });
   }
   signedIn(p, say) {
     this.player = p;
+    this.restoring = false;
     // the account's name, home and look win; generation and former home stay local
     const c = this.save.char || {};
-    this.save.char = { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "" };
-    L.saveSave(globalThis.localStorage, this.save);
+    this.gs.dispatch({ t: "char", char: { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "" } });
     this.setLook(p.look);
     if (this.mustCreate) { if (this.world) { this.mustCreate = false; this.closeDialog(); } else this.firstEnter(); } // (a new device: the account's character, no second creation)
     this.room?.rehello();
@@ -1017,14 +1032,14 @@ class Session {
   hud() {
     const el = this.$(".gm-online");
     if (!el) return;
-    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null ? "" : this.netState === "on" ? `👥 ${t("{n} nearby", { n: int(this.inRoom) })}` : t("Offline");
+    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null || !this.save.char ? "" : this.netState === "on" ? `👥 ${t("{n} nearby", { n: int(this.inRoom) })}` : t("Offline");
   }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
   back() { // Esc: the topmost thing first
     if (this.answer("back")) return; // (features/journal.js: photo mode)
     if (!this.$(".gm-greets").hidden) return this.toggleGreets(false);
-    if (this.dialogOpen() && this.canClose()) return this.closeDialog();
+    if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
     if (this.inside) return this.inside.leave();
     this.exit();

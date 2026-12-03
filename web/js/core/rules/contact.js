@@ -65,10 +65,13 @@ const WALL = new Set(["shopfront", "shrine", "kiosk"]);
  *  sp (core/space.js createSpace) → a per-entity e for check(): its footprint radius (a trunk 0.35 m, a post 0.2 m)
  *  reaching into a carriageway or a building; a sign on a wall hangs 3 m up (no ground contact: only a free-standing one
  *  on the carriageway counts); a lamp may light a bridge (not wet). */
+/** A street tile thing's footprint radius on the ground (m): a trunk 0.35, a post 0.2, the rest 0.3; null for a thing on
+ *  a wall (it hangs above the sidewalk). */
+export const thingRadius = (shape) => (WALL.has(shape) ? null : TREES.has(shape) ? 0.35 : POSTS.has(shape) ? 0.2 : 0.3);
 export function thingProbe([shape, x, y, , nature, id], sp) {
   const e = { id: id || "prop.standin." + shape, nature, post: POSTS.has(shape), kerb: sp.clear(x, y), x, y };
   if (WALL.has(shape)) { e.road = sp.hit(x, y, 0.5) ? 0 : Math.max(0, TOL + 0.1 - e.kerb); return e; }
-  const r = TREES.has(shape) ? 0.35 : POSTS.has(shape) ? 0.2 : 0.3;
+  const r = thingRadius(shape);
   e.road = Math.max(0, r + TOL - e.kerb); // (> TOL: the footprint reaches the carriageway)
   e.house = sp.hit(x, y, r * (TREES.has(shape) ? 0.6 : 1)) ? TOL + 0.01 : 0;
   e.wet = shape !== "lamp" && sp.wet(x, y);

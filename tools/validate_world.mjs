@@ -339,8 +339,8 @@ async function streets(man) {
       o.tiles++; o.buildings += p.buildings.length + p.ms.length; o.ms += p.ms.length; o.km += p.stats.km;
       for (const r of p.buildings.concat(p.ms)) B.buildings.push(sh(r, 2, dx, dy));
       for (const r of p.roads) roads.push(sh(r, 1, dx, dy));
-      for (const r of T.water || []) B.water.push(sh(r, 0, dx, dy));
-      for (const r of T.land || []) B.land.push(sh(r, 0, dx, dy));
+      for (const r of p.water || []) B.water.push(sh(r, 0, dx, dy)); // (each tile's own square: detail/tiles.js ownRings, as the 3D draws and plants)
+      for (const r of p.land || []) B.land.push(sh(r, 0, dx, dy));
       for (const r of T.rivers || []) B.rivers.push(sh(r, 1, dx, dy));
       for (const r of T.rail || []) B.rail.push(sh(r, 1, dx, dy));
       for (const [x, y] of p.furniture.trees) pts.push([x + dx, y + dy, 0.3, "tree"]);

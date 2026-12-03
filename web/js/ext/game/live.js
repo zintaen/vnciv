@@ -93,6 +93,7 @@ export function createLive(S) {
     [vehmix, schools, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
     if (my !== gen) return;
     life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools, ms: S.hourMs?.() ?? null }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    w.setPeopleSolid?.(life ? (x, y, r, fx, fy) => life.strollerAt(x, y, r, fx, fy) : null); // (the groups' strollers: solid to the player)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing
@@ -247,7 +248,7 @@ export function createLive(S) {
     if (opts.ground) ground = opts.ground;
     const off = graph && S.stream?.detail && (Math.abs(car.st.x) > C.half_m || Math.abs(car.st.y) > C.half_m); // C14: off the square, the street tiles' roads too
     const own = world.occupant?.(car.st.x, car.st.y, KINDS[car.st.kind].r * 0.6); // (never into a thing; out of one it is in)
-    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked")), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked", car.st.x, car.st.y)), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
     place();
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;
@@ -271,7 +272,7 @@ export function createLive(S) {
     if (!p) return false;
     const [{ createTalk }, { mountTalk }] = await Promise.all([import("./npc/dialogue.js"), import("./npc/ui.js")]);
     talk?.close();
-    const tk = createTalk({ persona: p, N, idx: S.stateIdx, Q: S.play?.Q, C: S.C, scene: S.cityId, storage: globalThis.localStorage, cityName: (id) => S.cityName(id), questText: S.play ? (q) => S.play.text(q) : undefined, D: opts.D });
+    const tk = createTalk({ persona: p, N, idx: S.stateIdx, Q: S.play?.Q, C: S.C, scene: S.cityId, gs: S.gs, cityName: (id) => S.cityName(id), questText: S.play ? (q) => S.play.text(q) : undefined, D: opts.D });
     const ui = mountTalk(S.el, tk, { onAction: opts.onAction, onClose: () => { if (talk?.ui === ui) talk = null; opts.onClose?.(); } });
     talk = { i: it.i, x: it.x, y: it.y, ui, persona: p, close: () => ui.close() };
     return p;

@@ -98,13 +98,24 @@ def check_world(browser, base, phone):
                               device_scale_factor=2 if phone else 1, is_mobile=phone, has_touch=phone, service_workers="block")
     # the CDN answers CORS for the live origin only (checked in main()): the same archives and bytes, with the header
     # this local origin needs
+    # The relay never raises out of the callback (that crashes the whole smoke run even after the check passed):
+    # a reset or timeout from the CDN is tried twice more, then the request is aborted and the app's own retry and
+    # the check's verdict decide; a read still in flight when the check closes its context is dropped (deploy of
+    # f04b37e: TargetClosedError; #30: ECONNRESET).
     def cors(route):
+        for i in range(3):
+            try:
+                r = route.fetch()
+                route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
+                return
+            except Exception as e:
+                if "disposed" in str(e) or "closed" in str(e).lower():
+                    return
+                time.sleep(1 + 2 * i)
         try:
-            r = route.fetch()
-            route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
-        except Exception as e:  # a range read still in flight when the check closes its context (deploy of f04b37e)
-            if "disposed" not in str(e) and "closed" not in str(e).lower():
-                raise
+            route.abort()
+        except Exception:
+            pass
     ctx.route("https://tiles.atlasvn.online/**", cors)
     pg = ctx.new_page()
     errs, bad = [], []

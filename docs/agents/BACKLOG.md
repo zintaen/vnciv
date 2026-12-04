@@ -228,6 +228,12 @@ Handoff 2026-12-01 (previous session):
   - GPU watch: 97 of 100 MB (see above).
   - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
     change.
+- Slow devices (feature, 2026-12-04, from the cloud-save flake): at CPU throttle 6 (desktop GPU) one of the city
+  scene's first frames held the main thread ~19 s at #game=hn, so the page did not answer input for that long. Repro:
+  open `?api=1&lang=en#game=hn` with `Emulation.setCPUThrottlingRate` 6, wait for `__game.world`, then time
+  `requestAnimationFrame` round trips from Playwright `evaluate`. Probably shader linking on the first draw;
+  `compileAsync` before the first frame or splitting the first frames would fix it. The cloud-save check no longer
+  draws frames, so it does not cover this.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

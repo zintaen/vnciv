@@ -9,6 +9,7 @@ creation's "Sign in to restore" link and gets its character back with no second 
 """
 import base64
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -35,10 +36,13 @@ TOAST_WATCH = """window.__toasts = []; new MutationObserver((ms) => { for (const
 PROBE = """async () => { const race = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r('hang'), 20000))]), t0 = performance.now();
   const k = await race(crypto.subtle.importKey('raw', new TextEncoder().encode('1'), 'PBKDF2', false, ['deriveBits']).then((b) => crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: new Uint8Array(16), iterations: 600000}, b, 256)).then(() => 'ok', (e) => String(e)));
   const t1 = performance.now(), i = await race(new Promise((ok) => { const r = indexedDB.open('vnciv-save', 1); r.onsuccess = () => { r.result.close(); ok('ok'); }; r.onerror = () => ok('err'); r.onblocked = () => ok('blocked'); }));
-  return `pbkdf2 ${k} ${Math.round(t1 - t0)}ms, idb ${i} ${Math.round(performance.now() - t1)}ms, cloud ${!!window.__game?.cloud}`; }"""
-# the scene stops drawing once it is up: this check is about the account flow, and on CI's software GL the city's frames
-# starved the page (PBKDF2 took 6 s, an IndexedDB open 20 s, a form fill timed out)
-FREEZE = "__game.stop(); __game.kick = () => {}"
+  return `pbkdf2 ${k} ${Math.round(t1 - t0)}ms, idb ${i} ${Math.round(performance.now() - t1)}ms, cloud ${!!window.__game?.cloud}, drawing ${!!window.__game?.raf}, dialog ${(() => { const d = document.querySelector('.gm-dialog'), e = d?.querySelector('input[name=email]');
+  return d ? `${d.hidden ? 'hidden' : 'open'} ${d.querySelector('h2')?.textContent.slice(0, 20)} email ${e ? (e.getClientRects().length ? 'shown' : 'unrendered') + (e.disabled || e.readOnly ? ' locked' : '') : 'none'} el ${window.__game?.el?.className}` : 'none'; })()}`; }"""
+# the scene draws no frames: this check is about the account flow, and on CI's loaded runners (and here at CPU throttle 6)
+# one frame of the scene held the main thread for ~20 s, so a fill or a wait timed out. Through the page's own idle gate
+# (mode.js kick: no frames while the window is not looked at): a window blur, with the focus handler unhooked so
+# nothing wakes it. (Overriding __game.kick was not enough: the tile stream holds a bound kick and kept drawing.)
+FREEZE = "removeEventListener('focus', __game.onFocus); dispatchEvent(new Event('blur'))"
 pages = []  # the flow's pages, newest last
 codes = []  # the API answers of the current flow ("GET auth/me 200"), shown when it fails
 
@@ -58,7 +62,8 @@ def main():
         srv.stdout.readline()
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
-            b = p.chromium.launch()
+            # REGRESS_SW_GL=1: software GL (SwiftShader), as runner.py, to reproduce a runner without a GPU
+            b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if os.environ.get("REGRESS_SW_GL") else [])
             for name, opts in (("desktop", dict(viewport={"width": 1440, "height": 900})),
                                ("phone", dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3))):
                 try:
@@ -70,7 +75,7 @@ def main():
                         probe = pages[-1].evaluate(PROBE)
                     except Exception as pe:  # noqa: BLE001
                         probe = f"probe failed: {str(pe)[:60]}"
-                    print(f"cloudsave {name}: {probe}; API {codes[-15:]}")
+                    print(f"cloudsave {name}: {probe}; API {codes[-15:]}; {str(e)[:1500]}")  # (with Playwright's call log)
                     sys.exit(f"cloudsave {name} line {at.lineno}: API {api}; {" / ".join([x.strip() for x in str(e).splitlines() if "intercepts" in x or "Timeout" in x or "Error" in x][:2] or [type(e).__name__])[:90]}; {probe}")
             b.close()
     finally:
@@ -88,15 +93,20 @@ def flow(b, base, name, opts, shots):
         if seed:
             ctx.add_init_script(seed)
         pg = ctx.new_page()
+        if os.environ.get("REGRESS_THROTTLE"):  # N: CDP CPU throttle (rate N), to reproduce a slow CI runner (as runner.py)
+            ctx.new_cdp_session(pg).send("Emulation.setCPUThrottlingRate", {"rate": float(os.environ["REGRESS_THROTTLE"])})
         pg.on("request", lambda r: sent.append(r.post_data or "") if "/api/" in r.url else None)
         pages.append(pg)
         pg.on("request", lambda r: codes.append(f"> {r.method} {r.url.split('/api/')[1]}") if "/api/" in r.url and "game/" not in r.url else None)
         pg.on("response", lambda r: codes.append(f"{r.request.method} {r.url.split('/api/')[1]} {r.status}") if "/api/" in r.url else None)
         pg.goto(base + "?api=1&lang=en#game=hn")
-        pg.wait_for_function(f"window.__game && {ready}", timeout=90000)
-        if seed:
-            pg.evaluate(FREEZE)
+        freeze(pg)
+        pg.wait_for_function(f"window.__game && {ready}", timeout=90000, polling=250)
         return ctx, pg
+
+    def freeze(pg):
+        pg.wait_for_function("!!(window.__game && __game.onFocus)", timeout=90000, polling=100)
+        pg.evaluate(FREEZE)
 
     def shot(pg, tag):
         if shots:
@@ -127,20 +137,20 @@ def flow(b, base, name, opts, shots):
     a.dispatch_event(".gm-dialog form input[name=consent]", "click")
     assert a.is_checked(".gm-dialog form input[name=consent]")
     a.dispatch_event(".gm-dialog form button[type=submit]", "click")
-    a.wait_for_function("__game.player", timeout=60000)
+    a.wait_for_function("__game.player", timeout=60000, polling=250)
     assert server(a)["save"] is None, f"{name}: no consent, no save"
     # sign out, sign in with the box ticked: the save goes up sealed
     a.evaluate("__game.accountDialog()")
     a.dispatch_event("[data-x=logout]", "click")
-    a.wait_for_function("!__game.player")
+    a.wait_for_function("!__game.player", polling=250)
     form(a, "login", True)
     shot(a, "2-optin-on")
     a.evaluate(TOAST_WATCH)
     a.dispatch_event(".gm-dialog form button[type=submit]", "click")
-    a.wait_for_function("__game.player && window.__toasts.length", timeout=90000)
+    a.wait_for_function("__game.player && window.__toasts.length", timeout=90000, polling=250)
     hit = a.evaluate("__toasts.filter((t) => t[1].length)")
     assert hit == [], f"{name}: a toast covers the top buttons {hit}"
-    a.wait_for_function("__game.player && __game.cloud && __game.cloud.html().includes('data-cloud=\"push\"')", timeout=90000)
+    a.wait_for_function("__game.player && __game.cloud && __game.cloud.html().includes('data-cloud=\"push\"')", timeout=90000, polling=250)
     row = server(a)["save"]
     assert row and row["rev"] >= 1 and row["v"] == 2, f"{name}: saved {row}"
     raw = base64.b64decode(row["data"])
@@ -149,28 +159,29 @@ def flow(b, base, name, opts, shots):
     a.evaluate("__game.gs.dispatch({t: 'stamp', k: 'ps:e2e'})")
     a.evaluate("__game.accountDialog()")
     a.dispatch_event("[data-cloud=push]", "click")
-    a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=60000)
+    a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=60000, polling=500)
     a.evaluate("__game.accountDialog()")
     shot(a, "3-save-done")
     # reload: still signed in, the key kept on this device, nothing pulled over the newer local copy
     rev = server(a)["save"]["rev"]
     a.reload()
-    a.wait_for_function("window.__game && __game.player && __game.cloud && __game.cloud.html().includes('data-cloud')", timeout=180000)
-    a.evaluate(FREEZE)
+    freeze(a)
+    a.wait_for_function("window.__game && __game.player && __game.cloud && __game.cloud.html().includes('data-cloud')", timeout=180000, polling=250)
     assert a.evaluate("!!__game.save.stamps['ps:e2e']"), f"{name}: kept after reload"
     assert server(a)["save"]["rev"] >= rev and not a.evaluate("localStorage.getItem('vnciv-save-backup')"), f"{name}: a reload pulls nothing over its own copy"
     # device B: another browser, another character; signing in with the box ticked restores A's game
     b_ctx, d = device(SEED % ("Binh", "{'city:dn': 1}"))
     form(d, "login", True)
     d.dispatch_event(".gm-dialog form button[type=submit]", "click")
-    d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=90000)
+    d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=90000, polling=250)
     assert d.evaluate("__game.save.char.former") == "Huế", f"{name}: the sealed former home came back"
     d.evaluate("__game.accountDialog()")
     assert d.locator("[data-cloud=restore]").count() == 1, f"{name}: B's own copy is kept as a backup"
     shot(d, "4-restore")
     d.reload()
+    freeze(d)
     # the page's GameState as loaded from this browser (the scene need not be built for it: on CI that took > 90 s)
-    d.wait_for_function("window.__game && __game.save", timeout=180000)
+    d.wait_for_function("window.__game && __game.save", timeout=180000, polling=250)
     assert d.evaluate("!!__game.save.stamps['ps:e2e'] && __game.save.char.former === 'Huế'"), f"{name}: restored copy kept after reload"
     # device C: a fresh browser, no character: the creation's link opens the account dialog (Close goes back to the
     # creation), and signing in there brings the character back, no second creation
@@ -188,10 +199,9 @@ def flow(b, base, name, opts, shots):
     c.fill(".gm-dialog form input[name=email]", email)
     c.fill(".gm-dialog form input[name=pin]", PIN)
     c.dispatch_event(".gm-dialog form button[type=submit]", "click")
-    c.wait_for_function("__game.player && !__game.mustCreate && __game.$('.gm-dialog').hidden", timeout=90000)
+    c.wait_for_function("__game.player && !__game.mustCreate && __game.$('.gm-dialog').hidden", timeout=90000, polling=250)
     assert c.evaluate("__game.save.char.name === 'Lan' && __game.save.char.former === 'Huế' && !!__game.save.stamps['ps:e2e']"), f"{name}: the character came back"
-    c.wait_for_function("__game.world && __game.cityId", timeout=180000)
-    c.evaluate(FREEZE)
+    c.wait_for_function("__game.world && __game.cityId", timeout=180000, polling=250)
     shot(c, "6-restored")
     a_ctx.close()
     b_ctx.close()

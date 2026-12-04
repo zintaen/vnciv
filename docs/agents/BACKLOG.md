@@ -134,6 +134,15 @@ Handoff 2026-12-01 (previous session):
   - CI-only flake: the Hậu river check failed twice on CI for #13 and passed on re-run. It didn't reproduce locally
     (plain, SW GL, CDN tiles).
 
+- MEDIUM (2026-12-04, wt/loop2d-sites): sites now stand at their true point, which shows that render/art/city.js
+  draws the capital's Ba Đình square (drawCapitalLandmark, reservedBySquare) at Hà Nội's hex centre (4113.6, 1500),
+  1.9 km NW of the real Lăng (wonders.json 4120.7, 1506.6). The mausoleum reads twice at s 25-40: the square's hall and
+  the Lăng glyph. Fix: lay the square out round the Lăng's true point (an offset in the tile's u, v; at lattice zoom, on
+  the slot that holds the point). Same class: any city-art landmark placed by hex, not by coordinate.
+- NOTE (2026-12-04): Cố đô Huế's point (wonders.json 5043.8, 4067.8) is the mean of the serial site's components
+  (pipeline/build/wonders.py rule, tombs included), about 3 km SSW of the citadel, so the glyph stands in the fields
+  south of the city art. A data decision (owner): the citadel's own point, or keep the published mean.
+
 - LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).

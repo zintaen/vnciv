@@ -766,11 +766,12 @@ export function latticeSlots(city, cell, x, y, R, grid, built, w = null, s = 0) 
   return list;
 }
 
-// No block on drawn water (water.js waterDrawnAt): a tile near water gets lay {wet, key}, its wet lots left out.
+// No block on drawn water (water.js waterDrawnAt) or under a map site's base (w.siteAt, ext/layers/model.js: sites stand
+// at their true point and the blocks yield): a tile near either gets lay {wet, site, key}, those lots left out.
 const RING6 = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
-const wetNear = (w, x, y, s, rad) => riverHalfWidthAt(w, x, y, s, rad) > 0 || !landAt(w, x, y) || RING6.some(([a, b]) => !landAt(w, x + a * rad, y + b * rad));
-const waterV = (w) => `${w.riverWidths ? 1 : 0}${w.coastCells ? 1 : 0}${w.isletCells ? 1 : 0}`;
-const wetLay = (w, X, Y) => ({ wet: (x, y, s, pad) => waterDrawnAt(w, X + x, Y + y, s, pad), key: `${X.toFixed(2)},${Y.toFixed(2)},${waterV(w)}` });
+const wetNear = (w, x, y, s, rad) => riverHalfWidthAt(w, x, y, s, rad) > 0 || !landAt(w, x, y) || RING6.some(([a, b]) => !landAt(w, x + a * rad, y + b * rad)) || !!w.siteAt?.(x, y, s, rad);
+const waterV = (w) => `${w.riverWidths ? 1 : 0}${w.coastCells ? 1 : 0}${w.isletCells ? 1 : 0}${w.sitesV || 0}`;
+const wetLay = (w, X, Y) => ({ wet: (x, y, s, pad) => waterDrawnAt(w, X + x, Y + y, s, pad), site: (x, y, s, pad) => !!w.siteAt?.(X + x, Y + y, s, pad), key: `${X.toFixed(2)},${Y.toFixed(2)},${waterV(w)}` });
 /** A whole-hex tile's layout options: its core (coreK) and drawn water (wetLay). */
 const hexLays = new Map();
 export function hexLay(w, cell, city, s) {
@@ -873,7 +874,8 @@ const EDGE_WOBBLE = 0.22;
 function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
   const lat = !!lay?.lat, c0 = lay?.c0 ?? null, core = lay?.core, wetAt = lay?.wet, s = Rpx / R;
   const kAt = (x, y) => Math.max(0, 1 - Math.hypot(x - core[0], y - core[1]) / core[2]) ** 2;
-  const wet = (x, y) => wetAt && [[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0]].some(([a, b]) => wetAt(x + a, y + b, s, half));
+  // (a site's base: the block's middle within its half pitch, ponytail: a disc test on a diamond block, fine at lot scale)
+  const wet = (x, y) => wetAt && ([[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0]].some(([a, b]) => wetAt(x + a, y + b, s, half)) || lay.site?.(x, y, s, half));
   const L = lat ? (R * LATTICE_K) / LAT_LOTS : Math.max(cls.lot * R, (LOT_MIN_PX / Rpx) * R);
   const sw = Math.max(L * 0.19, (1.3 / Rpx) * R);
   const half = L / 2, bh = half - sw / 2;

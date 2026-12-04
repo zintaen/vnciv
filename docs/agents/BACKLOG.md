@@ -4,6 +4,16 @@ Append under the owning role. This file merges as a union, so two sessions can a
 item when its fix is on main.
 
 ## loop2d
+- Round r2 (2026-12-04), open:
+  - LOW → owner: the scene squares (Hoàn Kiếm, Huế, Nha Trang, Cần Thơ, TP.HCM D1) at s >= 7 (veilAlpha from Rpx 110)
+    veil the city art and draw the real OSM streets, but in sprites mode nothing draws their buildings: the real centre
+    reads as bare streets on grass inside a ring of city blocks (r1's "Cần Thơ s 40 street mesh beside the city art"
+    is this). Models mode fills them only once the 2.5D view loads (headless: still 70% after 30 s).
+  - MEDIUM → owner (payload): no city lake is drawn in 2D: lakes are Natural Earth hex cells only (terrain.js id 3), so
+    Hồ Tây (5.3 km², geo.json lakes) and Hồ Hoàn Kiếm are dry land at s 6-40, and inside Hoàn Kiếm's square the lake is
+    a ring of roads. OSM lake rings would go in ext/water2d (like the lagoons), which grows its lazy payload.
+  - NOTE: the terrain "fields" region (render/art/terrain.js smoothFieldKey) still smooths a lone hex to a soft disc
+    (e.g. a field hex in Tây Ninh's forest); a real land-use patch, left as is.
 - After hotfix 2ff4dae (models mode, HCM s 6 mid-scroll; see the queue's hotfix screenshots):
   - **HIGH:** an upright dark slab (~25×70 px) near Dinh Độc Lập and an upright "spindle" at the lower right appear
     during a wheel zoom. These are probably vessel or vehicle models drawn at the wrong orientation or size mid-gesture.

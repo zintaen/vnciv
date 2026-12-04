@@ -213,18 +213,23 @@ CHECKS = [
     # from the top z down; the canals' and ferry routes' hit sits at z 50 with the waterways, under the figure layers):
     # every person and animal the people layer drew, hovered at its own point, answers as a point thing (a figure, an
     # icon), never as a line or an area (owner, Mekong rice fields: a person's hover read "Canal / Canal", 26 of 26
-    # figures standing on a canal at Cần Thơ s 12)
+    # figures standing on a canal at Cần Thơ s 12). The sample: the floor of 20 figures a view was set when life at places
+    # drew every member; since #48 (core/scale.js figureRep, owner-approved) a group of n draws every S-th member, S =
+    # figureRep(exaggeration) rounded to a power of two (life2d.js; 16 at s 12-40), so the same view hovers ~S times fewer
+    # (measured 11-15 at the Mekong s 25 and Hà Nội s 40). Each view keeps the old floor's share, ceil(20 / S) figures, and
+    # the four views together at least 60: 0 bad of 60 bounds the share of figures a line or area steals below 5% (95%,
+    # the rule of three). bad stays 0 everywhere.
     dict(name="rules 2D: hover: figures win over the canal, stream, ferry or area under them (Cần Thơ, the Mekong, TP.HCM, Hà Nội)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
-                ("js", "(async () => { const A = __app, cam = A.cam, POINT = new Set(['people', 'traffic', 'regions', 'wildlife', 'now', 'sacred']), lines = () => A.staticLayers().find((l) => l.id === 'sacred-lines-hit'), out = [];"
+                ("js", "(async () => { const Sc = await import('./js/core/scale.js'), A = __app, cam = A.cam, POINT = new Set(['people', 'traffic', 'regions', 'wildlife', 'now', 'sacred']), lines = () => A.staticLayers().find((l) => l.id === 'sacred-lines-hit'), out = [];"
                        " for (const [x, y, s] of [[4098.7, 7635.8, 12], [4000, 7500, 25], [4575, 7222, 12], [4131, 1511, 40]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();"
                        " for (let i = 0, last = -1, calm = 0; calm < 3 && i < 40; i++) { await new Promise((r) => setTimeout(r, 400)); const h = A.people.state.hits; calm = h > 0 && h === last ? calm + 1 : 0; last = h; }"
                        " const Rpx = A.w.grid.R * cam.scale, st = A.people.state, L = lines(); let n = 0, onLine = 0, bad = 0, ex = null;"
                        " for (let k = 0; k < st.hits; k++) { const p = A.people.at(k); if (!p) continue; const [sx, sy] = cam.toScreen(p.x, p.y); if (sx < 10 || sy < 70 || sx > cam.w - 10 || sy > cam.h - 10) continue; n++;"
                        " if (L && L.visible() && L.hit(p.x, p.y, Rpx)) onLine++; const g = A.hitLayer(sx, sy); if (g && !(POINT.has(g.layer) && (g.layer !== 'sacred' || g.item.x != null))) { bad++; ex ??= [Math.round(sx), Math.round(sy), g.layer]; } }"
-                       " out.push({ n, onLine, bad, ex }); } window.__HV = out; })()"),
+                       " out.push({ n, S: 2 ** Math.max(0, Math.round(Math.log2(Sc.figureRep(Sc.exaggeration(Rpx))))), onLine, bad, ex }); } window.__HV = out; })()"),
                 ("until", "!!window.__HV", 180000)],
-         expect="__HV.every((r) => r.n > 20 && r.bad === 0) && __HV[0].onLine > 3 || (console.log(JSON.stringify(__HV)), false)"),
+         expect="__HV.every((r) => r.n >= Math.ceil(20 / r.S) && r.bad === 0) && __HV.reduce((a, r) => a + r.n, 0) >= 60 && __HV[0].onLine > 3 || (console.log(JSON.stringify(__HV)), false)"),
 ]
 
 # Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the

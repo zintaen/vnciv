@@ -13,6 +13,7 @@
 import { prepareNetwork, prepareRoutes, portTier, airportTier } from "../../render/art/improvements.js";
 import { prepareCellSet, fortKind, isAirfieldName } from "../../render/art/sites.js";
 import { hashStr } from "../../core/util.js";
+import { coastLive } from "../../render/art/water.js";
 
 /** International arcs of trade.json (in-frame routes marked drawn): the same arc art as the domestic routes, in their
  * own colour, never "top" (thinner and lighter than the domestic ones). */
@@ -78,16 +79,19 @@ export function createModel(w) {
     w, version: 0, data: {},
     get net() {
       const d = m.data.infrastructure;
-      if (d && (!m._net || m._netV !== w.coastV)) { m._netV = w.coastV; m._net = prepareNetwork(w, d); }
-      return d ? m._net : null;
-    }, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
+      if (!d) return null;
+      // (built per land mask: the OSM coast's version and whether this zoom draws it, render/art/water.js coastLive)
+      const k = `${w.coastV || 0}${coastLive(w) ? "c" : "g"}`;
+      if (!m._net || m._net.k !== k) { if (m._net?.v !== w.coastV) m._nets = {}; m._net = m._nets[k] ??= { k, v: w.coastV, net: prepareNetwork(w, d) }; }
+      return m._net.net;
+    }, _nets: {}, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
     rangeById: new Map(),
     _vis: new Map(),
   };
   m.setData = (name, data) => {
     m.data[name] = data || null;
     if (name === "infrastructure") {
-      m._net = null; // (built on first use, and again when the OSM coast changes the land mask: ext/islands2d coastV)
+      m._net = null; m._nets = {}; // (built on first use, and again when the OSM coast changes the land mask: ext/islands2d coastV)
       m.ports = (data?.ports || []).filter(okCell(w)).map((p) => ({
         kind: "port", data: p, cell: p.cell, tier: PORT_TIER[p.class] ?? portTier(p), prio: 300 + (p.rank || 999),
         minRpx: SITE_RULES.port.minRpx(p),

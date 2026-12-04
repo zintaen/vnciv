@@ -193,6 +193,24 @@ CHECKS = [
                        " window.__SF = { n, far, worst: +(worst * 0.2).toFixed(2), at }; })"),
                 ("until", "!!window.__SF", 60000)],
          expect="__SF.n > 2000 && __SF.far === 0 || (console.log(JSON.stringify(__SF)), false)"),
+    # one coast a zoom (render/art/water.js coastLive): below COAST_RPX the map draws the grid's smoothed shore and every
+    # layer's land (landAt, the land clips, the surf) is that shore's; from it on, the OSM coast's in its band. Every
+    # band hex of the whole mainland coast sampled at both zooms after the OSM coast has loaded, and the grid's own
+    # shore drawn beside the OSM coast (within 1.5 R of it, outside the band) at most 2 short stretches, where the
+    # OSM coast ends at the land borders (owner, Cần Giờ: TP.HCM's outline on the OSM coast and the drawn shore 2 km
+    # out at the country zoom; Hà Tiên and Móng Cái: the neighbours' shores cut in hex steps)
+    dict(name="rules 2D: one coast a zoom: below the OSM coast's zoom every layer follows the drawn grid shore, from it the OSM coast (whole mainland coast)",
+         steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4710; c.y = 7425; __app.requestDraw(); })()"),
+                ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000), ("wait", 1500),
+                ("js", "Promise.all([import('./js/render/art/water.js'), import('./js/ext/islands2d/coast.js'), __app.loadData('coast2d_10')]).then(([W, CO, d]) => { const A = __app, w = A.w, g = w.grid, R = g.R, c = A.cam, q = d.q || 20;"
+                       " const chains = d.chains.map((o) => { const n = o.p.length / 2, xs = new Float64Array(n), ys = new Float64Array(n); let x = 0, y = 0; for (let k = 0; k < n; k++) { x += o.p[2 * k]; y += o.p[2 * k + 1]; xs[k] = x / q; ys[k] = y / q; } return { xs, ys, side: o.side }; }), near = CO.segIndex(chains, 3 * R);"
+                       " const ctx = new OffscreenCanvas(1, 1).getContext('2d'), GL = W.shoreRegions(w).land, P = [];"
+                       " for (let i = 0; i < g.size; i++) if (w.coastCells[i] && !w.isletCells?.[i]) for (const [u, v] of [[0, 0], [0.4, 0.2], [-0.3, 0.35], [0.1, -0.45]]) P.push([g.cx(i) + u * R, g.cy(i) + v * R]);"
+                       " const out = { n: P.length }; c.scale = 0.7; out.liveFar = W.coastLive(w); out.offGrid = P.filter(([x, y]) => W.landAt(w, x, y) !== ctx.isPointInPath(GL, x, y, 'evenodd')).length;"
+                       " c.scale = 4; out.liveNear = W.coastLive(w); out.offCoast = P.filter(([x, y]) => W.landAt(w, x, y) !== (w.coastAt(x, y))).length;"
+                       " const CS = w.coastShore(4 * R); let dup = 0; for (const ch of CS.chunks || []) { let k = 0; for (const qq of ch.ix) if ((near(ch.L.x[qq], ch.L.y[qq], 'd2') ?? Infinity) < (1.5 * R) ** 2) k++; if (k >= 3) dup++; } out.dup = dup; out.chunks = !!CS.chunks; window.__OC = out; })"),
+                ("until", "!!window.__OC", 60000)],
+         expect="__OC.n > 2000 && __OC.liveFar === false && __OC.liveNear === true && __OC.offGrid === 0 && __OC.offCoast === 0 && __OC.chunks && __OC.dup <= 2 || (console.log(JSON.stringify(__OC)), false)"),
     # the commune borders the layer draws are its own (ext/communes decode: an arc between two communes of one province):
     # none runs along the province borders or the land border, which the map draws from border2d's 10 m lines, so the
     # 120 m commune line never zig-zags across the fine one; every arc of the country, an arc on that line when 80% of its

@@ -30,7 +30,7 @@ export function start(app) {
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
   const times = [];
-  const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0 };
+  const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0, declined: 0 };
   const cap = M.frameCap?.(1000 / 30);
   let shown = 0;
   const lamps = []; // [x, y (map units), dx, dy (unit heading), half length, car?] of the shared-sim vehicles drawn
@@ -317,7 +317,7 @@ export function start(app) {
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
       const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
-      if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
+      if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) { if (stats.trace) stats.declined++; continue; } // (stats.declined, while tracing: given up to a label or icon, the shared declutter; the trace holds drawn figures only)
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
       if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);

@@ -143,6 +143,19 @@ function layerOpts(ctx, vp, w, opts, extra) {
  * render over several tasks (main.js re-renders the startup batch that way while the old cache stays on screen).
  * The canvas must not be used by anything else until it is done. */
 export function* drawStaticSteps(ctx, vp, w, opts) {
+  // w.drawRpx: the zoom being drawn, while each slice of it runs (render/art/water.js coastLive: the one coast of this
+  // zoom for every layer's land clip, also for a share image or a video frame at another zoom than the camera's)
+  const it = staticSteps(ctx, vp, w, opts), Rpx = w.grid.R * vp.s;
+  for (;;) {
+    let r;
+    w.drawRpx = Rpx;
+    try { r = it.next(); } finally { w.drawRpx = undefined; }
+    if (r.done) return;
+    yield r.value;
+  }
+}
+
+function* staticSteps(ctx, vp, w, opts) {
   const { grid } = w;
   const { s, dpr } = vp;
   const R = grid.R;

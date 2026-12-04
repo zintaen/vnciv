@@ -181,6 +181,12 @@ Handoff 2026-12-01 (previous session):
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).
 
+- LOW (2026-12-04): a site on a city hex is drawn on the nearest hex off the city tiles (ext/layers/model.js `place`,
+  highest priority first), so in Huế both Cố đô Huế (now at Ngọ Môn) and Đại học Huế share cell 28521 and are pushed
+  out west of the city: Cố đô Huế takes the near hex, Đại học Huế lands ~4 km south-west, far from its true point.
+  Repro: the default 2D map with __app.cam scale 12, x 5040, y 4060 (shots in the f5-hue PR). Decide whether sites may stand on city hexes or
+  sit on the nearest free hex by distance to their own point.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.
@@ -283,6 +289,8 @@ Handoff 2026-12-01 (previous session):
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
 - live.js copies the drive-graph filter (`cls <= 4`) instead of calling `graphFor`. Share the function.
+  - Done (F1, wt/f1-ci): core/roads.js `DRIVEN` is the one filter; live.js builds through `graphFor` (detail/draw.js
+    uses `DRIVEN` too).
 - W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
   hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in
   twofive/kinds.js.
@@ -301,3 +309,10 @@ Handoff 2026-12-01 (previous session):
 - CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.
 - LOW (F3 live check, 2026-12-02): on the phone (390×844) the role-play welcome card covers the Tết countdown pill at
   the top; the pill should sit clear of the card, or the card start below it. Seen at #game=hn.
+
+- MED (2026-12-04, from the f5-hue sweep): 9 of 31 national parks with an OSM outline (osm_protected) have their
+  Wikidata point outside it: Chư Yang Sin 40.6 km, Lò Gò–Xa Mát 12.4 km, Tà Đùng 3.2 km, Sông Thanh 2.1 km, Xuân Thủy
+  1.7 km, Côn Đảo 1.0 km; Phú Quốc 145 m, Hoàng Liên 24 m, Mũi Cà Mau 21 m (edge noise). And 4 protected-area points of
+  poi.json (vertex mean of the largest ring, ext_poi.outline) fall outside their own ring: Tiền Hải, Thái Thụy, Bình
+  Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
+  so it needs a GBIF refetch.

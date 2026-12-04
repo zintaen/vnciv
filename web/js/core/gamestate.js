@@ -102,7 +102,7 @@ export function reduce(s, e, now) {
     case "trip": return { ...s, ...at, trips: [...s.trips, tripOk({ ...e, at: now })].slice(-TRIPS) };
     case "meet": {
       const r = s.npcs[e.id] || recOk(null), day = vnDay(now);
-      return { ...s, ...at, npcs: capNpcs({ ...s.npcs, [e.id]: { ...r, met: r.met + 1, days: r.days + (r.day !== day), day, last: now } }) };
+      return { ...s, ...at, npcs: capNpcs({ ...s.npcs, [e.id]: { ...r, met: r.met + 1, days: r.days + +(r.day !== day), day, last: now } }) };
     }
     case "heard": {
       const r = s.npcs[e.id];

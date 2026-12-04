@@ -255,4 +255,27 @@ function lotsAt(Rpx, only = null) {
   assert.deepEqual(twice, [], `a named site drawn twice: ${twice.slice(0, 6)}`);
   console.log(`landmarks: 0 city-art signature pieces; ${all.length} named sites, none drawn twice`);
 }
+// 11. The old quarter stands where the real one is (loop 2D: OLD_QUARTER styled a seed-chosen quadrant of each Hà Nội
+//     and Huế tile, wherever that fell): its points come from the data (Hà Nội: regions.json's Khu phố cổ Hà Nội in
+//     Hoàn Kiếm; Huế: Ngọ Môn, Cố đô Huế's model in landmarks.json, inside the Kinh thành), and at every zoom every
+//     "old" lot lies within OLD_R (or the lot holding the point) of its city's point, and each city shows some.
+{
+  const { lonLatToMap } = await import("../../core/util.js");
+  const hn = read("regions.json").items.find((i) => i.id === "ha_noi_old"), hue = read("game/landmarks.json").landmarks.flatMap((l) => l.models || []).find((m) => m.asset === "lma_ngomon");
+  const want = { HN: lonLatToMap(hn.lon, hn.lat), "26": hue.map };
+  for (const [id, p] of Object.entries(want)) assert.ok(Math.hypot(C.OLD_QUARTER[id][0] - p[0], C.OLD_QUARTER[id][1] - p[1]) < 0.05, `OLD_QUARTER ${id} ${C.OLD_QUARTER[id]} is not the data's ${p}`);
+  assert.deepEqual(Object.keys(C.OLD_QUARTER).sort(), Object.keys(want).sort());
+  const far = [], seen = {};
+  for (const Rpx of [30, 60, 150, 250, 350, 625, 1000]) {
+    for (const l of lotsAt(Rpx)) {
+      if (l.type !== "old") continue;
+      const p = C.OLD_QUARTER[l.city.id], d = p ? Math.hypot(l.x - p[0], l.y - p[1]) : Infinity;
+      seen[`${l.city.id}@${Rpx}`] = (seen[`${l.city.id}@${Rpx}`] || 0) + 1;
+      if (!(d < C.OLD_R + (Rpx > C.LATTICE_RPX ? 0.6 : 2.5))) far.push([Rpx, l.city.name, +d.toFixed(1)]); // (its block reaches the 1 km disc: half a lot, ~2.3 map units on a whole-hex tile)
+    }
+  }
+  assert.deepEqual(far.slice(0, 6), [], "an old-quarter block away from the real old quarter");
+  for (const id of Object.keys(want)) assert.ok([150, 350, 1000].every((Rpx) => seen[`${id}@${Rpx}`] > 0), `${id}: no old-quarter block at its point ${JSON.stringify(seen)}`);
+  console.log(`old quarter: at its real point ${JSON.stringify(seen)}`);
+}
 console.log("city.test ok");

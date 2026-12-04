@@ -278,4 +278,38 @@ function lotsAt(Rpx, only = null) {
   for (const id of Object.keys(want)) assert.ok([150, 350, 1000].every((Rpx) => seen[`${id}@${Rpx}`] > 0), `${id}: no old-quarter block at its point ${JSON.stringify(seen)}`);
   console.log(`old quarter: at its real point ${JSON.stringify(seen)}`);
 }
+
+// 9. water.js riverHalfWidthAt through its grid index answers as a scan of every river would, at every reach (the city
+//    art asks with a lot's half width as its pad: that reach once fell back to the scan, 1.5 s of the first frames at Hà
+//    Nội s 3, loop 2D)
+{
+  w.riverWidths = read("water2d.json").rivers;
+  const mU = (w.raw.km_per_unit ?? 0.2) * 1000, Ws = w.riverWidths;
+  const scan = (x, y, s, pad) => {
+    let best = 0;
+    w.raw.rivers.forEach((rv, idx) => {
+      const p = rv.pts, wm = Ws?.[idx]?.length === p.length / 2 && Ws[idx].some((v) => v > 0) ? Math.max(...Ws[idx]) / 2 / mU : 0;
+      const hw = wm || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s;
+      if (hw <= best) return;
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+        if (Math.hypot(x - ax - u * dx, y - ay - u * dy) <= hw + pad) { best = hw; break; }
+      }
+    });
+    return best;
+  };
+  let n = 0, hits = 0, seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (const rv of w.raw.rivers.filter((_, i) => i % 7 === 0)) {
+    const p = rv.pts, k = 2 * Math.floor((rnd() * p.length) / 2);
+    for (const s of [0.05, 0.3, 3, 12, 40]) for (const pad of [-0.3, 0, 0.5, 2, 6]) {
+      const x = p[k] + (rnd() - 0.5) * 12, y = p[k + 1] + (rnd() - 0.5) * 12, a = W.riverHalfWidthAt(w, x, y, s, pad), b = scan(x, y, s, pad);
+      n++; if (b > 0) hits++;
+      assert.ok(Math.abs(a - b) < 1e-9, `riverHalfWidthAt(${x}, ${y}, s ${s}, pad ${pad}) = ${a}, a scan of every river ${b}`);
+    }
+  }
+  assert.ok(n > 500 && hits > 100, `too few samples: ${n}, ${hits} on a river`);
+  console.log(`river index: ${n} points, ${hits} on a river, as a scan of every river`);
+  delete w.riverWidths;
+}
 console.log("city.test ok");

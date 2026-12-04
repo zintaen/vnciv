@@ -162,6 +162,21 @@ Handoff 2026-12-01 (previous session):
   (pipeline/build/wonders.py rule, tombs included), about 3 km SSW of the citadel, so the glyph stands in the fields
   south of the city art. A data decision (owner): the citadel's own point, or keep the published mean.
 
+- MEDIUM (2026-12-04, motion2d probe, on main too): web/dev/motion.js matches a figure to the nearest one of the same
+  key a few frames back, so two figures of one kind swap identities: a grazing buffalo (which stands still) read as
+  moving sideways when its herd mate turned from walking to grazing ("faces off its way" 70-110 deg), and a motorbike
+  matched to one in the other lane ("moves backwards" 177-180 deg: underbone, pickup, scooter, v:moto_tet). Main and
+  PR #47 alike: ~0.1% of moving figures at 30 fps (sprites), ~1% at ~20 fps (models mode: main mv 1750, bad 20; #47
+  2082, 20), so the check fails in models mode and whenever CI's frames are slow. Fix in the probe's matching (a
+  figure's own id through setProbe, or mutual nearest plus the previous step's velocity), not the 0.3% bound; then add
+  a models variant of motion2d.
+
+- LOW (2026-12-04, PR #47's onBuilt gate): "people read as a scene ... no drawn water or building" (sprites) fails 1 run
+  in 3 with onBuilt 1 at Vũng Tàu s 14 or Hà Nội s 12 (person.vendor.ganh_fruit 4142.8,1530.8; person.rural.aobaba
+  4586.1,7199.8), with the old and the new water.js alike: one figure whose drawn ground point lands inside a block
+  edge that people/index.js ground() passed at its own point. Look for a sub-layer whose qp point differs from the drawn
+  anchor (y + 0.9 ps).
+
 - LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).

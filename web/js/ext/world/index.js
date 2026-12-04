@@ -66,8 +66,8 @@ function lightSprite(d) {
 }
 // The drawn lines are simplified to SIMPLIFY_M (Douglas–Peucker; at the closest zoom 1 m ≈ 0.2 css px, so 2.5 m stays
 // under a pixel): fewer segments to rasterise, the same picture. (The data and the drive graph keep their 1 m.)
-const SIMPLIFY_M = 2.5;
-function simplify(pts, eps) {
+export const SIMPLIFY_M = 2.5;
+export function simplify(pts, eps) {
   if (pts.length < 3) return pts;
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
   const st = [[0, pts.length - 1]];
@@ -188,38 +188,11 @@ function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch, seed = 1) {
 }
 
 
-// --- the squares' building footprints (the street tiles' own rows; tile frame: metres from the tile's centre, y north)
-const ROOFS = ["#b05036", "#9e4630", "#bc6840", "#4e7092", "#5c8064", "#a03e34"]; // (render/art/city.js P.roofs)
+// the squares' building footprints (./footprints.js, lazy: the street tiles' reader and the rings' paths)
 const SHADOW = "rgba(70,52,40,0.55)", LENS_ROOF = "#8c8478";
-let TA = null; // game/detail/archive.js once a square's footprints are first wanted (lazy, small: no planner)
-const bldTiles = new Map(); // "x/y" → {box, paths: [Path2D per roof colour], n} | null while loading; LRU, BLD_KEEP
-const BLD_KEEP = 160; // (derived paths only, ~ a few kB each; the tile JSON itself is the reader's LRU, not held here)
-/** A street tile's own footprints (not its neighbours' context rows) → {box, paths, n} in map units, each ring
- *  simplified at SIMPLIFY_M (the streets' rule) and filled in one of ROOFS by a stable hash of its first vertex; one whose
- *  vertex mean the map draws as water (dry(x, y) false: boats an ML model read as roofs, on the Hậu) is left out. */
-export function footprints(T, tx, ty, U = 4, dry = () => true) {
-  const cx = T?.map?.x ?? (tx + 0.5) * U, cy = T?.map?.y ?? (ty + 0.5) * U, paths = ROOFS.map(() => new Path2D()), c = [];
-  const own = (rows, n) => (rows || []).slice(0, n ?? rows?.length ?? 0);
-  let n = 0;
-  for (const r of [...own(T?.buildings, T?.ctx?.[0]), ...own(T?.buildings_ms, T?.ctx?.[1])]) {
-    const pts = [];
-    for (let k = 2; k + 1 < r.length; k += 2) pts.push([r[k], r[k + 1]]);
-    if (pts.length < 3) continue;
-    const q = simplify([...pts, pts[0]], SIMPLIFY_M).slice(0, -1);
-    if (q.length < 3) continue;
-    let mx = 0, my = 0;
-    for (const [x, y] of q) { mx += x; my += y; }
-    mx = cx + mx / q.length / M_PER_UNIT; my = cy - my / q.length / M_PER_UNIT;
-    if (!dry(mx, my)) continue;
-    const P = paths[(Math.abs(Math.imul(r[2] | 0, 73856093) ^ Math.imul(r[3] | 0, 19349663)) >>> 0) % ROOFS.length];
-    P.moveTo(cx + q[0][0] / M_PER_UNIT, cy - q[0][1] / M_PER_UNIT);
-    for (let i = 1; i < q.length; i++) P.lineTo(cx + q[i][0] / M_PER_UNIT, cy - q[i][1] / M_PER_UNIT);
-    P.closePath();
-    c.push(mx, my);
-    n++;
-  }
-  return { box: [cx - U / 2 - 0.25, cy - U / 2 - 0.25, cx + U / 2 + 0.25, cy + U / 2 + 0.25], paths, n, c: Float32Array.from(c) }; // (c: each footprint's vertex mean, for web/dev/squares2d.js)
-}
+let FP = null;
+const bldTiles = new Map(); // "x/y" → {box, paths: [Path2D per roof colour], n, c} | null while loading; LRU, BLD_KEEP
+const BLD_KEEP = 160; // (derived paths only, a few kB each; the tile JSON itself is the reader's LRU, not held here)
 
 export async function install(app) {
   // one registry of places for both views (ids as the role-play's passport and journal store them)
@@ -268,15 +241,15 @@ export async function install(app) {
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
   function bldOf(sc) {
     if (had) return [];
-    if (!TA) { TA = import("../game/detail/archive.js").then((m) => { TA = m; app.requestDraw?.(); }).catch(() => { TA = null; }); return []; }
-    if (TA instanceof Promise) return [];
-    const b = sc.box, U = TA.TILE_UNITS, out = [];
+    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; app.requestDraw?.(); }).catch(() => { FP = null; }); return []; }
+    if (FP instanceof Promise) return [];
+    const b = sc.box, U = FP.TILE_UNITS, out = [];
     for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
       const k = `${x}/${y}`;
       if (bldTiles.has(k)) { const e = bldTiles.get(k); bldTiles.delete(k); bldTiles.set(k, e); if (e) out.push(e); continue; } // (most recent last)
       bldTiles.set(k, null);
       while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
-      TA.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { bldTiles.set(k, footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40))); ver++; app.requestDraw?.(); } },
+      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { bldTiles.set(k, FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40))); ver++; app.requestDraw?.(); } },
         () => bldTiles.delete(k)); // (offline: asked again next time)
     }
     return out;
@@ -328,7 +301,7 @@ export async function install(app) {
             ctx.fillStyle = SHADOW;
             for (const e of B) for (const P of e.paths) ctx.fill(P);
             ctx.translate(-d, -d);
-            B.forEach((e) => e.paths.forEach((P, c) => { ctx.fillStyle = o.lens ? LENS_ROOF : ROOFS[c]; ctx.fill(P); }));
+            B.forEach((e) => e.paths.forEach((P, c) => { ctx.fillStyle = o.lens ? LENS_ROOF : FP.ROOFS[c]; ctx.fill(P); }));
             ctx.restore();
           }
         }

@@ -138,6 +138,12 @@ Handoff 2026-12-01 (previous session):
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).
 
+- LOW (2026-12-04): a site on a city hex is drawn on the nearest hex off the city tiles (ext/layers/model.js `place`,
+  highest priority first), so in Huế both Cố đô Huế (now at Ngọ Môn) and Đại học Huế share cell 28521 and are pushed
+  out west of the city: Cố đô Huế takes the near hex, Đại học Huế lands ~4 km south-west, far from its true point.
+  Repro: the default 2D map with __app.cam scale 12, x 5040, y 4060 (shots in the f5-hue PR). Decide whether sites may stand on city hexes or
+  sit on the nearest free hex by distance to their own point.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.
@@ -228,6 +234,12 @@ Handoff 2026-12-01 (previous session):
   - GPU watch: 97 of 100 MB (see above).
   - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
     change.
+- Slow devices (feature, 2026-12-04, from the cloud-save flake): at CPU throttle 6 (desktop GPU) one of the city
+  scene's first frames held the main thread ~19 s at #game=hn, so the page did not answer input for that long. Repro:
+  open `?api=1&lang=en#game=hn` with `Emulation.setCPUThrottlingRate` 6, wait for `__game.world`, then time
+  `requestAnimationFrame` round trips from Playwright `evaluate`. Probably shader linking on the first draw;
+  `compileAsync` before the first frame or splitting the first frames would fix it. The cloud-save check no longer
+  draws frames, so it does not cover this.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
@@ -252,3 +264,10 @@ Handoff 2026-12-01 (previous session):
 - CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.
 - LOW (F3 live check, 2026-12-02): on the phone (390×844) the role-play welcome card covers the Tết countdown pill at
   the top; the pill should sit clear of the card, or the card start below it. Seen at #game=hn.
+
+- MED (2026-12-04, from the f5-hue sweep): 9 of 31 national parks with an OSM outline (osm_protected) have their
+  Wikidata point outside it: Chư Yang Sin 40.6 km, Lò Gò–Xa Mát 12.4 km, Tà Đùng 3.2 km, Sông Thanh 2.1 km, Xuân Thủy
+  1.7 km, Côn Đảo 1.0 km; Phú Quốc 145 m, Hoàng Liên 24 m, Mũi Cà Mau 21 m (edge noise). And 4 protected-area points of
+  poi.json (vertex mean of the largest ring, ext_poi.outline) fall outside their own ring: Tiền Hải, Thái Thụy, Bình
+  Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
+  so it needs a GBIF refetch.

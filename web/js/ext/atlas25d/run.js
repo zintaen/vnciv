@@ -325,7 +325,7 @@ export function start(app) {
   const aside = (m) => stats.alpha > 0.5 && (m.unit === "h" || stillSet().has(m.asset));
 
   app.atlas25d = {
-    stats, heightAt, tiltOf, bandOf, aside,
+    stats, heightAt, tiltOf, bandOf, alphaOf, aside,
     /** The tilt now (0 off the band or with no world drawn). */
     get q() { return stats.q; },
     /** A1's first pitch for this tilt (rad): a perspective camera pitched atan(1 / q) shows heights q × the ground. */

@@ -120,5 +120,22 @@ class Big(unittest.TestCase):
         self.assertLess(len(gzip.compress((ROOT / "web/data/islands2d_big.json").read_bytes())), 60_000, "a small lazy file")
 
 
+class Border(unittest.TestCase):
+    """border2d_*.json: the land border and the provinces' borders up close (ext/islands2d/border.js), one geometry with
+    the land's fill (pipeline/build/ext_islands2d_border.py)."""
+
+    def test_files(self):
+        for suf, kb in (("100", 60_000), ("10", 130_000)):
+            path = ROOT / f"web/data/border2d_{suf}.json"
+            doc = json.loads(path.read_text())
+            xy = np.cumsum(np.array(doc["ring"]).reshape(-1, 2), 0) / doc["q"]
+            km = sorted((np.hypot(*np.diff(xy[a:b + 1], axis=0).T).sum() * 0.2 for a, b in doc["land"]), reverse=True)
+            self.assertTrue(4500 < km[0] < 5200, f"one land border, China to Cambodia (~4,800 km): {km[0]:.0f} km at {suf}")
+            self.assertLess(sum(km[1:]), 50, "the rest: a few short stretches, no coast taken for land border")
+            self.assertTrue(all(0 <= a < b < len(xy) for a, b in doc["land"]))
+            self.assertGreater(len(doc["inner"]), 60, "the 34 provinces' shared borders")
+            self.assertLess(len(gzip.compress(path.read_bytes())), kb, "a lazy file, loaded with the coast's zooms")
+
+
 if __name__ == "__main__":
     unittest.main()

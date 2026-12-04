@@ -28,7 +28,7 @@ import urllib.parse
 from ..fetch import RAW, download, manifest
 from ..sources_wildlife import NEWS, wiki_file
 from ..store import load_web, write_web
-from .common import World
+from .common import OUTSIDE_MAX_M, World
 
 GB = "https://api.gbif.org/v1/"
 LIC = "&license=CC0_1_0&license=CC_BY_4_0&occurrenceStatus=PRESENT"
@@ -350,7 +350,7 @@ def build():
             w = wonders[s.get("wonder") or f"np-{s['wd']}"]
             x, y = w["x"], w["y"]
             area = (w.get("metrics") or {}).get("area_km2")
-            how = "wonders.json (Wikidata coordinates, moved just inside the park's OpenStreetMap outline when more than 1 km outside it)"
+            how = f"wonders.json (Wikidata coordinates, moved just inside the park's OpenStreetMap outline when more than {OUTSIDE_MAX_M / 1000:g} km outside it)"
         elif s["pos"] == "wd":
             pts = [(c["longitude"], c["latitude"]) for c in claims(e, "P625")]
             best = None
@@ -572,7 +572,7 @@ def build():
         sources=["wikipedia_wildlife", "wikidata_wildlife", "gbif_wildlife", "gbif_iucn", "vnexpress_condao_turtles",
                  "vnexpress_tramchim_sarus", "hcmue_flood_2016", "fao_mrc_flood", "osm_poi"],
         rules=dict(
-            places="Protected areas named by the sources of the species below: national parks at the atlas's point for them (wonders.json: Wikidata coordinates, moved just inside the park's OpenStreetMap outline when more than 1 km outside it), other places at their Wikidata coordinates (the first one on land), Tiền Hải at its OpenStreetMap outline's point (poi.json). r_km: the radius of a circle of the place's area (Wikidata P2046 or the listed area, 3–25 km), used for the GBIF queries.",
+            places=f"Protected areas named by the sources of the species below: national parks at the atlas's point for them (wonders.json: Wikidata coordinates, moved just inside the park's OpenStreetMap outline when more than {OUTSIDE_MAX_M / 1000:g} km outside it), other places at their Wikidata coordinates (the first one on land), Tiền Hải at its OpenStreetMap outline's point (poi.json). r_km: the radius of a circle of the place's area (Wikidata P2046 or the listed area, 3–25 km), used for the GBIF queries.",
             ebird="eBird data are not used: the records of the eBird Observation Dataset (GBIF dataset 4fa7b334-ce0d-4e88-aaae-2e0c138d049e) are subtracted from every GBIF count and month profile.",
             links="A species is shown at a place when a sentence of a Wikipedia article or of a news page interviewing the park names it there (quoted word for word; the build checks it), or, for a species that is not sensitive, when GBIF has at least %d occurrence records of it inside the place's circle from CC0 or CC BY datasets (country VN, occurrence status present)." % GBIF_MIN,
             sensitive="Sensitive = IUCN Critically Endangered or Endangered (global category from the GBIF species API). A sensitive species is never placed from GBIF records, only where a published source names the protected area, and only at the protected area's reference point (never finer). The saola and the Tonkin snub-nosed monkey, not on view at any public site, are generalised to the provinces their source names (GBIF: Chapman 2020, Current Best Practices for Generalizing Sensitive Species Occurrence Data). No occurrence coordinates are kept in this file.",

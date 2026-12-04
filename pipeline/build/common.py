@@ -135,7 +135,7 @@ def rings(e):
             stitch([pts(m) for m in mem if m.get("role") == "inner"]))
 
 
-OUTSIDE_MAX_M = 1000  # a park or protected-area point may lie this far outside its own outline (edge noise)
+OUTSIDE_MAX_M = 1500  # a park or protected-area point may lie this far outside its own outline (edge noise)
 INSIDE_M = (200, 100, 400, 800)  # a moved point stands this far inside the edge (the first step that is inside)
 
 

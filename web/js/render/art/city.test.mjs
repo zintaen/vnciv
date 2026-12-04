@@ -194,4 +194,30 @@ function lotsAt(Rpx, only = null) {
   assert.equal(wet + onArt, 0, `city art on drawn water: ${JSON.stringify(at.slice(0, 6))}`);
   delete w.riverWidths;
 }
+// 9. Map sites stand at their true point and the city art yields (ext/layers/model.js, w.siteAt; loop 2D: sites were
+//    pushed off city hexes, Chùa Một Cột drawn across Sông Hồng in Long Biên ~5 km away, 488 of 489 sites > 300 m off):
+//    every wonder, fort, port and airport is drawn within 300 m of its true x, y (0.2 km a map unit), and no built block
+//    stands under a site's point at the zooms it shows, over every built city hex.
+{
+  const { createModel } = await import("../../ext/layers/model.js");
+  const m = createModel(w);
+  for (const n of ["infrastructure", "military", "wonders"]) m.setData(n, read(`${n}.json`));
+  const all = [...m.wonders, ...m.installations, ...m.ports, ...m.airports];
+  const off = all.filter((it) => Math.hypot(it.x - it.data.x, it.y - it.data.y) * 0.2 > 0.3).map((it) => it.data.name);
+  assert.ok(all.length > 400, `too few sites: ${all.length}`);
+  assert.deepEqual(off, [], `sites drawn > 300 m from their true point: ${off.slice(0, 6)}`);
+  let n = 0;
+  const under = [];
+  for (const Rpx of [30, 60, 150, 250, 350, 625, 1000]) {
+    const H = C.cityHexes(w, Rpx);
+    for (const it of all) {
+      if (Rpx < it.minRpx || !H.built.has(grid.cellAt(it.x, it.y))) continue;
+      n++;
+      if (C.cityGroundAt(w, it.x, it.y, Rpx) === 2) under.push([Rpx, it.data.name]);
+    }
+  }
+  console.log(`sites: ${all.length} at their true point; ${n} on city art, ${under.length} under a block ${JSON.stringify(under.slice(0, 4))}`);
+  assert.ok(n > 100, `too few sites on city art: ${n}`);
+  assert.equal(under.length, 0, `a block over a site: ${JSON.stringify(under.slice(0, 6))}`);
+}
 console.log("city.test ok");

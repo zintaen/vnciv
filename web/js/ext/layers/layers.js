@@ -40,15 +40,6 @@ const shown = (list, hidden) => (hidden.size ? list.filter((it) => !hidden.has(i
 
 export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   const m = model;
-  // A site moved off its city tile says so under its tooltip (the numbers are always the true site's).
-  const moved = (it, html) => {
-    if (!html || !it.nudged || typeof html !== "string") return html;
-    const b = m.blockedBy?.get(it.cell);
-    const note = b?.banner ? t("Drawn on the next hex so it stays visible; its true location is under the name banner of {name}.", { name: esc(b.city.name) })
-      : b?.city ? t("Drawn on the next hex so it stays visible; its true location falls in the city hex of {name}.", { name: esc(b.city.name) })
-      : t("Drawn on the next hex so it stays visible; its true location falls in a city hex.");
-    return `${html}<br><span class="muted">${note}</span>`;
-  };
   const ver = () => `v${m.version}`;
   const grid = () => m.w.grid;
   // While a lens colours the map, roads and rail fade so the data stays readable.
@@ -151,7 +142,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     warm(ctx, vp, w, o) { hubs.draw(ctx, vp, w, o); },
     hidden: new Set(),
     hit: (x, y, Rpx) => hitSites(shown(hubs.list(Rpx), hubs.hidden), x, y, Rpx, grid()),
-    tooltip: (it) => moved(it, (it.kind === "port" ? tips.port?.(it.data, m) : tips.airport?.(it.data, m)) ?? null),
+    tooltip: (it) => (it.kind === "port" ? tips.port?.(it.data, m) : tips.airport?.(it.data, m)) ?? null,
   };
   const forts = {
     id: "forts", z: 66, minRpx: 8,
@@ -166,7 +157,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     warm(ctx, vp, w, o) { forts.draw(ctx, vp, w, o); },
     hidden: new Set(),
     hit: (x, y, Rpx) => hitSites(shown(forts.list(Rpx), forts.hidden), x, y, Rpx, grid()),
-    tooltip: (it) => moved(it, tips.fort?.(it.data, m) ?? null),
+    tooltip: (it) => tips.fort?.(it.data, m) ?? null,
   };
   const wonders = {
     id: "wonders", z: 65, minRpx: 2.4,
@@ -181,7 +172,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     warm(ctx, vp, w, o) { wonders.draw(ctx, vp, w, o); },
     hidden: new Set(),
     hit: (x, y, Rpx) => hitSites(shown(wonders.list(Rpx), wonders.hidden), x, y, Rpx, grid()),
-    tooltip: (it) => moved(it, tips.wonder?.(it.data, m) ?? null),
+    tooltip: (it) => tips.wonder?.(it.data, m) ?? null,
   };
   const trade = {
     id: "trade", z: 85, minRpx: 2,
@@ -276,7 +267,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     const g = m.w.grid;
     for (const it of list) {
       if (!inVp(it, vp, 0)) continue;
-      if (busy.size && (busy.has(it.drawCell) || busy.has(g.cellAt(it.x, it.y)))) continue;
+      if (busy.size && (busy.has(g.cellAt(it.x, it.y)))) continue;
       const [sx, sy] = o.toScreen(it.x, it.y);
       const size = siteSize(it, o.Rpx);
       const text = (lang !== "vi" && it.data.short_en) || it.data.short || it.data.name || ""; // short_en: "VNU Hà Nội" for "ĐHQG Hà Nội"

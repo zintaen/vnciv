@@ -3,10 +3,8 @@
 //
 //   makeLayers(model, on, {tips}) → [layer, …]   on = {roads, rail, hubs, military, wonders, trade} (booleans, read live)
 //
-// z slots (render/map.js Z): roads 55 and rail 56 (above rivers and borders, under city tiles), protected land 57 and
-// restricted ground 58 (hatching on hexes), ports & airports 65, forts 66, wonders 67 (above city tiles, under the fog),
-// name plates 68 (forts and wonders laid out together, clear of city banners and City View district plaques), trade
-// routes 85 (above resources, under state names). Everything is drawn into the cached static map; nothing animates.
+// z (render/map.js Z): roads 55, rail 56, protected 57, restricted 58, hubs 65, forts 66, wonders 67, plates 68, trade
+// 85. All in the cached static map; nothing animates.
 import { drawRoads, drawRail, drawPort, drawAirport, drawTradeRoutes, hitRoute, ROAD_MIN_RPX } from "../../render/art/improvements.js";
 import { drawFort, drawRestricted, drawProtected, drawWonder, drawPlaque } from "../../render/art/sites.js";
 import { visibleSites, siteSize, hitSites } from "./model.js";
@@ -36,6 +34,7 @@ function drawSites(ctx, vp, o, list, paint, hidden) {
     ctx.globalAlpha = 1;
   }
 }
+const wdOf = (it) => /-(Q\d+)$/.exec(it.data.id)?.[1]; // (lm-Q2670019)
 const shown = (list, hidden) => (hidden.size ? list.filter((it) => !hidden.has(it)) : list);
 
 export function makeLayers(model, on, { tips = {}, app = null } = {}) {
@@ -162,10 +161,12 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   const wonders = {
     id: "wonders", z: 65, minRpx: 2.4,
     visible: () => !!on.wonders && m.wonders.length > 0,
-    sig: ver,
+    sig: () => ver() + (m.w.modelledV || ""),
     list: (Rpx) => visibleSites(m, "wonders", m.wonders, Rpx),
     draw(ctx, vp, w, o) {
-      drawSites(ctx, vp, o, wonders.list(o.Rpx), (it, size) => {
+      // (a site the 2.5D layer draws as a model, w.modelled by Wikidata id: no glyph, its plate stays)
+      const mod = m.w.modelled, list = wonders.drawn = wonders.list(o.Rpx).filter((it) => !mod?.has(wdOf(it)));
+      drawSites(ctx, vp, o, list, (it, size) => {
         drawWonder(ctx, it.wkind, it.x, it.y, size, { variant: it.variant, motif: it.motif, rank: it.data.rank });
       }, wonders.hidden);
     },
@@ -224,8 +225,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     },
   };
 
-  // Screen rects (css px) where banner plates stand: a box above each sizeable city tile. Banners are drawn over the
-  // static map every frame and depend on hover, so this is a conservative stand-in rather than their exact boxes.
+  // Screen rects (css px) where banner plates stand, a box above each sizeable city tile (a stand-in: banners follow hover).
   function bannerRects(o, vp) {
     const out = [];
     const floor = o.Rpx < 40 ? 1e5 : o.Rpx < 70 ? 4e4 : 0;
@@ -255,8 +255,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     o.screen();
     const busy = districtCells();
     const placed = bannerRects(o, vp);
-    // In the City View, the open province's communes carry district plaques, badges and site labels (drawn over the
-    // map each frame), so no fort or wonder plate may stand on them: the dock lists those sites instead.
+    // (City View: no plate on the open province's district plaques; the dock lists those sites)
     const mm = app?.cityView?.city ? app.cityView.model : null;
     for (const t of mm?.units || []) {
       if (t?.x == null || t?.y == null) continue;

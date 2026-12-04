@@ -174,7 +174,6 @@ function lotsAt(Rpx, only = null) {
   for (const Rpx of [30, 60, 150, 250, 350, 625, 1000]) {
     const s = Rpx / R;
     for (const l of lotsAt(Rpx)) {
-      if (l.type === "reserved") continue;
       lots++;
       if (l.pts.some(([x, y]) => W.waterDrawnAt(w, x, y, s))) { wet++; at.push([Rpx, l.city.id, +l.x.toFixed(1), +l.y.toFixed(1)]); }
     }
@@ -219,5 +218,41 @@ function lotsAt(Rpx, only = null) {
   console.log(`sites: ${all.length} at their true point; ${n} on city art, ${under.length} under a block ${JSON.stringify(under.slice(0, 4))}`);
   assert.ok(n > 100, `too few sites on city art: ${n}`);
   assert.equal(under.length, 0, `a block over a site: ${JSON.stringify(under.slice(0, 6))}`);
+}
+// 10. A real landmark is drawn once, at its true point (loop 2D: the city art drew Hà Nội's Ba Đình square and hall at
+//     the hex centre, 1.9 km from Lăng Chủ tịch Hồ Chí Minh, which the site layer draws at its true point: the mausoleum
+//     twice at s 25-40). The city art draws no signature piece of its own, so none can stand off its real point: every
+//     lot of every city tile, at hex and street zoom, is a generic block type, and a city's layout is its anonymous twin's
+//     (same population and id, no name, not the capital). A named place belongs to the map sites (ext/layers/model.js),
+//     each within 300 m of its true point (section 9), and no name is drawn twice within 1 km.
+{
+  const GENERIC = new Set(["old", "park", "market", "civic", "core", "mid", "res"]);
+  const odd = [], diff = [];
+  for (const Rpx of [30, 60, 150, 250, 350, 625, 1000]) {
+    const H = C.cityHexes(w, Rpx), s = Rpx / R;
+    for (const cell of H.built) {
+      const city = H.all.get(cell);
+      const tiles = Rpx <= C.LATTICE_RPX ? [{ city, seed: cell, lay: C.hexLay(w, cell, city, s), R, Rpx }]
+        : C.latticeSlots(city, cell, grid.cx(cell), grid.cy(cell), R, grid, H.built, w, s).map((q) => ({ ...q, R: r, Rpx: Rpx * C.CITY_SUB }));
+      for (const t of tiles) {
+        const L = C.cityLayout(t.city, t.seed, t.R, t.Rpx, t.lay);
+        for (const l of L.lots) if (!GENERIC.has(l.type)) odd.push([Rpx, t.city.name, l.type]);
+        const twin = C.cityLayout({ id: t.city.id, population: t.city.population, capital: false }, t.seed, t.R, t.Rpx, t.lay);
+        if (JSON.stringify(twin.lots) !== JSON.stringify(L.lots)) diff.push([Rpx, t.city.name]);
+      }
+    }
+  }
+  assert.deepEqual(odd.slice(0, 6), [], "a city-art lot that is not a generic block: a named landmark belongs to the map sites, at its true point");
+  assert.deepEqual(diff.slice(0, 6), [], "a city's layout differs from its anonymous twin's: the city art keys a piece to one city (draw it as a map site)");
+  const { createModel } = await import("../../ext/layers/model.js");
+  const m = createModel(w);
+  for (const n of ["infrastructure", "military", "wonders"]) m.setData(n, read(`${n}.json`));
+  const all = [...m.wonders, ...m.installations, ...m.ports, ...m.airports], twice = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const a = all[i], b = all[j];
+    if (a.data.name && a.data.name === b.data.name && Math.hypot(a.x - b.x, a.y - b.y) * 0.2 < 1) twice.push(a.data.name);
+  }
+  assert.deepEqual(twice, [], `a named site drawn twice: ${twice.slice(0, 6)}`);
+  console.log(`landmarks: 0 city-art signature pieces; ${all.length} named sites, none drawn twice`);
 }
 console.log("city.test ok");

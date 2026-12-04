@@ -74,12 +74,15 @@ class Extract(unittest.TestCase):
             db = sqlite3.connect(ext)
             db.execute("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)")
             db.execute("INSERT INTO meta VALUES ('ways', '[1, 2]')")
+            db.execute("INSERT INTO meta VALUES ('regions', '[[105.6478018443024, 19.2194014, 640.0]]')")
             db.commit()
             db.close()
             old = A.EXTRACT, A.FULL, A.STORE
             try:
                 A.EXTRACT, A.FULL, A.STORE = ext, full, ext
                 A.covered("ways", [2])
+                self.assertEqual(A.STORE, ext)
+                A.covered("regions", [[105.6478018443024 + 1e-13, 19.2194014, 640.0]])  # (another platform's last bits)
                 self.assertEqual(A.STORE, ext)
                 with self.assertRaises(SystemExit):
                     A.covered("ways", [2, 3])

@@ -99,8 +99,11 @@ def covered(what, items):
     if STORE != EXTRACT:
         return
     db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
-    have = {json.dumps(x) for x in json.loads(db.execute("SELECT v FROM meta WHERE k = ?", (what,)).fetchone()[0])}
-    miss = [x for x in items if json.dumps(x) not in have]
+    # (a region's lon/lat comes through the map projection's inverse: its last bits differ between platforms' libm, so
+    # regions match to 1e-6° and 1 cm)
+    key = lambda x: json.dumps([round(v, 6) if isinstance(v, float) else v for v in x] if isinstance(x, list) else x)  # noqa: E731
+    have = {key(x) for x in json.loads(db.execute("SELECT v FROM meta WHERE k = ?", (what,)).fetchone()[0])}
+    miss = [x for x in items if key(x) not in have]
     if miss:
         if not FULL.exists():
             sys.exit(f"{EXTRACT.name} lacks {len(miss)} of the {what} (first {miss[0]}): rebuild it where the "

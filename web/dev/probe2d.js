@@ -524,7 +524,8 @@ export async function borderSea({ x, y, s, ms = 6000 }) {
     const [mx, my] = cam.toWorld(sx, sy), c = w.grid.cellAt(mx, my);
     if (c >= 0 && w.borderBand?.[c] && !WT.landAt(w, mx, my)) pts.push([sx, sy]);
   }
-  const grab = () => { const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
+  const sc = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height }).getContext("2d", { willReadFrequently: true }); // (read back from a copy: the map's own canvas warns on a second read)
+  const grab = () => { sc.clearRect(0, 0, cv.width, cv.height); sc.drawImage(cv, 0, 0); const d = sc.getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
   const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
   L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await sleep(2500);
   const off = grab();

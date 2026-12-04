@@ -69,12 +69,19 @@ CHECKS = [
                 ("until", "!!window.__WC", 240000)],
          expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
     # life by the people who live there (ext/people life2d.js popK: the commune's density; the country's life by mapped
-    # houses): Côn Đảo (~10k residents, 86 a km²) at s 8 at 16:30 draws a few dozen figures a frame, not hundreds, while
-    # TP.HCM's and Hà Nội's cores keep their crowds (loop 2D, owner: 609 figures a frame over the island)
+    # houses), each drawn figure standing for figureRep people (core/scale.js, #48: exaggeration^0.75, ~16-18 at these
+    # zooms) and at most one a 14 px footprint over the C_TILES nearest life discs, C_CAP (700) things a frame. The targets
+    # follow from the population in view (communes.json, the 2025 census, communes whose centre is in view) and that rule:
+    # outdoors C_OUT (0.15) of them, one figure per rep, so P * 0.15 / rep figures, until the footprint rule saturates at
+    # C_CAP. Côn Đảo (6 502 residents, rep 17.5 at s 8: ~56 people-figures, plus its boats, props and animals) stays
+    # sparse, at most 200 a frame; TP.HCM's and Hà Nội's cores (millions in view: the rule saturates) draw at least 40%
+    # of min(C_CAP, P * 0.15 / rep) (the discs' water, the view's edge and the true-size houses take the rest; measured
+    # 53-75%) and at least 3 times the island's. (The targets before were 1000 / 1200 a frame, set on 2026-12-01 when
+    # life at places drew every member; #48's rep rule, owner-approved, made that ~16 times sparser: 374 / 524 at low load.)
     dict(name="rules 2D: life follows population: Côn Đảo sparse, the big cities full (16:30, figures a frame)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { Date.now = () => Date.parse('2026-06-15T09:30:00Z'); const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:30:00Z')"), ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/core/scale.js'), __app.loadData('communes')]).then(async ([m, S, C]) => { const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }), v = __app.cam.view(), P = C.communes.filter((q) => q.x > v.x0 && q.x < v.x1 && q.y > v.y0 && q.y < v.y1).reduce((a, q) => a + (q.population || 0), 0), rep = S.figureRep(S.exaggeration(__app.w.grid.R * __app.cam.scale)); R.push({ n: Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0), P, rep: +rep.toFixed(1), want: Math.round(0.4 * Math.min(700, P * 0.15 / rep)) }); } window.__PD = R; })"),
                 ("until", "!!window.__PD", 180000)],
-         expect="__PD[0] <= 200 && __PD[1] >= 1000 && __PD[2] >= 1200 || (console.log(JSON.stringify(__PD)), false)"),
+         expect="__PD[0].n <= 200 && __PD[0].P < 2e4 && __PD.slice(1).every((r) => r.P > 1e6 && r.n >= r.want && r.n >= 3 * __PD[0].n) || (console.log(JSON.stringify(__PD)), false)"),
     # no road over water but on a mapped bridge (render/art/improvements.js roadGround: land, or within BRIDGE_REACH of a
     # long bridge's span; bridgeSpans draws the span itself on the road it carries): every hex road chain sampled, the
     # water points the map draws road on all lie on a bridge, and the bay off Đà Nẵng is not road ground (loop 2D: half a

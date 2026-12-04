@@ -81,6 +81,14 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4575, 7222], [4131, 1511]]) { const o = {}; for (const how of ['rest', 'wheel', 'pinch']) o[how] = await m.gestureChurn({ x, y, s: 3, how }); R.push(o); } window.__GC = R; })"),
                 ("until", "!!window.__GC", 240000)],
          expect="__GC.every((r) => Object.values(r.rest.churn).every((c) => c.n < 50 || c.in + c.out <= 0.025) && ['wheel', 'pinch'].every((h) => r[h].drift.max <= 1 && Object.entries(r[h].churn).every(([l, c]) => c.n < 50 || c.in + c.out - (r.rest.churn[l] ? r.rest.churn[l].in + r.rest.churn[l].out : 0) <= 0.015))) || (console.log(JSON.stringify(__GC.map((r) => Object.fromEntries(Object.entries(r).map(([h, v]) => [h, [v.drift.max, Object.fromEntries(Object.entries(v.churn).filter(([, c]) => c.n >= 50).map(([l, c]) => [l, +(c.in + c.out).toFixed(3)]))]]))))), false)"),
+    # the same for the few: the migrations' animals on their routes (ext/wildlife; loop 2D r3: their spacing and phase
+    # were functions of the zoom, and Côn Đảo's turtles all jumped at each wheel step, 10-16% a frame, under the gate
+    # above's 50-figure floor): wildlife's churn through a wheel zoom at s 3 and 10 <= 3% a frame
+    dict(name="rules 2D: the migrations' animals stay put through a wheel zoom (Côn Đảo's turtles)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [3, 10]) R.push(await m.gestureChurn({ x: 4541.9, y: 8385, s, how: 'wheel' })); window.__WT = R; })"),
+                ("until", "!!window.__WT", 180000)],
+         expect="__WT.some((r) => Object.keys(r.churn).some((l) => l.startsWith('wildlife/'))) && __WT.every((r) => Object.entries(r.churn).every(([l, c]) => !l.startsWith('wildlife/') || c.in + c.out <= 0.03)) || (console.log(JSON.stringify(__WT.map((r) => r.churn))), false)"),
     # waterways by class and size, under the roads (ext/sacred "sacred-waterways", a static layer with the rivers): the
     # canals and streams cover <= 8% of the map at Cần Thơ and Long An from the region zoom to 5 m/px (loop 2D: every
     # canal from Rpx 10 as a 2.5 px line over the roads, 14-15% of the view at s 3.2)

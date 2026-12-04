@@ -23,8 +23,8 @@ SEED = ("localStorage.getItem('vnciv-save') || localStorage.setItem('vnciv-save'
         " city: 'hn', pos: null, stamps: %s, done: {}, trips: [], npcs: {}}))")
 
 
-# Buttons and boxes are pressed by a dispatched click: on CI's runners (fonts, software GL) a real click on the dialog
-# timed out waiting to be actionable, which this check is not about.
+# Buttons and boxes are pressed from the page (dom() below): on CI's runners (fonts, software GL) a real click on the
+# dialog timed out waiting to be actionable, which this check is not about.
 # the toasts (mode.js toast) never cover a button of the top rows: each toast is measured as it is added (a slow software-GL
 # frame can outlast its 3.5 s on screen), into window.__toasts [text, [button labels it overlaps]]
 TOAST_WATCH = """window.__toasts = []; new MutationObserver((ms) => { for (const m of ms) for (const t of m.addedNodes) { const r = t.getBoundingClientRect();
@@ -43,6 +43,21 @@ PROBE = """async () => { const race = (p) => Promise.race([p, new Promise((r) =>
 # (mode.js kick: no frames while the window is not looked at): a window blur, with the focus handler unhooked so
 # nothing wakes it. (Overriding __game.kick was not enough: the tile stream holds a bound kick and kept drawing.)
 FREEZE = "removeEventListener('focus', __game.onFocus); dispatchEvent(new Event('blur'))"
+# the form steps read and set the DOM from evaluate: on a loaded runner Playwright's locator polls (fill, is_checked)
+# stalled for 30 s while the page answered evaluate at once (here at CPU throttle 4, the scene not drawing).
+# ops: count, click (activation, as a dispatched click: on CI's fonts the form's sticky button row can cover a box),
+# fill (value + input/change events), checked, text. One match is required, except for count.
+DOM = """([s, op, v]) => { const all = document.querySelectorAll(s); if (op === 'count') return all.length;
+  if (all.length !== 1) throw new Error(`${all.length} x ${s}`); const e = all[0];
+  if (op === 'click') return void e.click();
+  if (op === 'fill') { e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return; }
+  return op === 'checked' ? e.checked : e.textContent; }"""
+
+
+def dom(pg, sel, op="click", v=None):
+    return pg.evaluate(DOM, [sel, op, v])
+
+
 pages = []  # the flow's pages, newest last
 codes = []  # the API answers of the current flow ("GET auth/me 200"), shown when it fails
 
@@ -119,13 +134,13 @@ def flow(b, base, name, opts, shots):
 
     def form(pg, view, cloud):
         pg.evaluate(f"__game.accountDialog('{view}')")
-        box = pg.locator(".gm-dialog form input[name=cloud]")
-        assert box.count() == 1 and not box.is_checked(), f"{name} {view}: the opt-in box is off by default"
+        box = ".gm-dialog form input[name=cloud]"
+        assert not dom(pg, box, "checked"), f"{name} {view}: the opt-in box is off by default"
         if cloud:
-            box.dispatch_event("click")  # (not .check(): on CI's fonts the form's sticky button row can cover the box)
-            assert box.is_checked()
-        pg.fill(".gm-dialog form input[name=email]", email)
-        pg.fill(".gm-dialog form input[name=pin]", PIN)
+            dom(pg, box)
+            assert dom(pg, box, "checked")
+        dom(pg, ".gm-dialog form input[name=email]", "fill", email)
+        dom(pg, ".gm-dialog form input[name=pin]", "fill", PIN)
 
     # device A: sign up without the box: no save on the server
     a_ctx, a = device(SEED % ("Lan", "{'city:hn': 1}"))
@@ -133,20 +148,20 @@ def flow(b, base, name, opts, shots):
     shot(a, "1-optin-off")
     form(a, "reset", False)
     form(a, "signup", False)
-    a.fill(".gm-dialog form input[name=pin2]", PIN)
-    a.dispatch_event(".gm-dialog form input[name=consent]", "click")
-    assert a.is_checked(".gm-dialog form input[name=consent]")
-    a.dispatch_event(".gm-dialog form button[type=submit]", "click")
+    dom(a, ".gm-dialog form input[name=pin2]", "fill", PIN)
+    dom(a, ".gm-dialog form input[name=consent]")
+    assert dom(a, ".gm-dialog form input[name=consent]", "checked")
+    dom(a, ".gm-dialog form button[type=submit]")
     a.wait_for_function("__game.player", timeout=60000, polling=250)
     assert server(a)["save"] is None, f"{name}: no consent, no save"
     # sign out, sign in with the box ticked: the save goes up sealed
     a.evaluate("__game.accountDialog()")
-    a.dispatch_event("[data-x=logout]", "click")
+    dom(a, "[data-x=logout]")
     a.wait_for_function("!__game.player", polling=250)
     form(a, "login", True)
     shot(a, "2-optin-on")
     a.evaluate(TOAST_WATCH)
-    a.dispatch_event(".gm-dialog form button[type=submit]", "click")
+    dom(a, ".gm-dialog form button[type=submit]")
     a.wait_for_function("__game.player && window.__toasts.length", timeout=90000, polling=250)
     hit = a.evaluate("__toasts.filter((t) => t[1].length)")
     assert hit == [], f"{name}: a toast covers the top buttons {hit}"
@@ -158,7 +173,7 @@ def flow(b, base, name, opts, shots):
     # a change, saved from the Account dialog
     a.evaluate("__game.gs.dispatch({t: 'stamp', k: 'ps:e2e'})")
     a.evaluate("__game.accountDialog()")
-    a.dispatch_event("[data-cloud=push]", "click")
+    dom(a, "[data-cloud=push]")
     a.wait_for_function("(r) => fetch('api/save').then((x) => x.json()).then((j) => j.save.rev > r)", arg=row["rev"], timeout=60000, polling=500)
     a.evaluate("__game.accountDialog()")
     shot(a, "3-save-done")
@@ -172,11 +187,11 @@ def flow(b, base, name, opts, shots):
     # device B: another browser, another character; signing in with the box ticked restores A's game
     b_ctx, d = device(SEED % ("Binh", "{'city:dn': 1}"))
     form(d, "login", True)
-    d.dispatch_event(".gm-dialog form button[type=submit]", "click")
+    dom(d, ".gm-dialog form button[type=submit]")
     d.wait_for_function("__game.player && __game.save.stamps['ps:e2e']", timeout=90000, polling=250)
     assert d.evaluate("__game.save.char.former") == "Huế", f"{name}: the sealed former home came back"
     d.evaluate("__game.accountDialog()")
-    assert d.locator("[data-cloud=restore]").count() == 1, f"{name}: B's own copy is kept as a backup"
+    assert dom(d, "[data-cloud=restore]", "count") == 1, f"{name}: B's own copy is kept as a backup"
     shot(d, "4-restore")
     d.reload()
     freeze(d)
@@ -186,19 +201,19 @@ def flow(b, base, name, opts, shots):
     # device C: a fresh browser, no character: the creation's link opens the account dialog (Close goes back to the
     # creation), and signing in there brings the character back, no second creation
     c_ctx, c = device(None, "__game.mustCreate && __game.online === true && document.querySelector('.gm-dialog [data-x=restore]')")
-    assert c.locator(".gm-online").text_content() == "", f"{name}: no 'Offline' pill before there is a character"
+    assert dom(c, ".gm-online", "text") == "", f"{name}: no 'Offline' pill before there is a character"
     shot(c, "5-create-restore-link")
-    c.dispatch_event(".gm-dialog [data-x=restore]", "click")
-    assert c.locator(".gm-dialog form input[name=pin]").count() == 1, f"{name}: the link opens the sign-in"
-    c.dispatch_event(".gm-dialog [data-act=close-dialog]", "click")
-    assert c.locator(".gm-dialog [data-x=restore]").count() == 1, f"{name}: Close goes back to the creation"
-    c.dispatch_event(".gm-dialog [data-x=restore]", "click")
-    box = c.locator(".gm-dialog form input[name=cloud]")
-    assert not box.is_checked(), f"{name}: the opt-in box is off from the link too"
-    box.dispatch_event("click")
-    c.fill(".gm-dialog form input[name=email]", email)
-    c.fill(".gm-dialog form input[name=pin]", PIN)
-    c.dispatch_event(".gm-dialog form button[type=submit]", "click")
+    dom(c, ".gm-dialog [data-x=restore]")
+    assert dom(c, ".gm-dialog form input[name=pin]", "count") == 1, f"{name}: the link opens the sign-in"
+    dom(c, ".gm-dialog [data-act=close-dialog]")
+    assert dom(c, ".gm-dialog [data-x=restore]", "count") == 1, f"{name}: Close goes back to the creation"
+    dom(c, ".gm-dialog [data-x=restore]")
+    box = ".gm-dialog form input[name=cloud]"
+    assert not dom(c, box, "checked"), f"{name}: the opt-in box is off from the link too"
+    dom(c, box)
+    dom(c, ".gm-dialog form input[name=email]", "fill", email)
+    dom(c, ".gm-dialog form input[name=pin]", "fill", PIN)
+    dom(c, ".gm-dialog form button[type=submit]")
     c.wait_for_function("__game.player && !__game.mustCreate && __game.$('.gm-dialog').hidden", timeout=90000, polling=250)
     assert c.evaluate("__game.save.char.name === 'Lan' && __game.save.char.former === 'Huế' && !!__game.save.stamps['ps:e2e']"), f"{name}: the character came back"
     c.wait_for_function("__game.world && __game.cityId", timeout=180000, polling=250)

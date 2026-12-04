@@ -144,6 +144,19 @@ function layerOpts(ctx, vp, w, opts, extra) {
  * render over several tasks (main.js re-renders the startup batch that way while the old cache stays on screen).
  * The canvas must not be used by anything else until it is done. */
 export function* drawStaticSteps(ctx, vp, w, opts) {
+  // w.drawRpx: the zoom being drawn, while each slice of it runs (render/art/water.js coastLive: the one coast of this
+  // zoom for every layer's land clip, also for a share image or a video frame at another zoom than the camera's)
+  const it = staticSteps(ctx, vp, w, opts), Rpx = w.grid.R * vp.s;
+  for (;;) {
+    let r;
+    w.drawRpx = Rpx;
+    try { r = it.next(); } finally { w.drawRpx = undefined; }
+    if (r.done) return;
+    yield r.value;
+  }
+}
+
+function* staticSteps(ctx, vp, w, opts) {
   const { grid } = w;
   const { s, dpr } = vp;
   const R = grid.R;
@@ -576,12 +589,14 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens, part) {
     ctx.restore();
   }
   if (part === "bands") { ctx.restore(); return; }
+  // (from the coast zoom, the 34's lines at 100 m / 10 m, the line the land is clipped to: ext/islands2d/border.js)
+  const B = w.borderFine && A === w.admin?.["34"] && Rpx >= w.borderFine.minRpx ? w.borderFine : A;
   ctx.strokeStyle = "rgba(15,10,5,.55)";
   ctx.lineWidth = Math.max(0.8, Math.min(2, Rpx * 0.08)) / s;
-  ctx.stroke(A.inner);
+  ctx.stroke(B.inner);
   ctx.strokeStyle = "rgba(255,232,160,.85)";
   ctx.lineWidth = Math.max(1.2, Math.min(3, Rpx * 0.12)) / s;
-  ctx.stroke(A.nation);
+  ctx.stroke(B.nation);
   ctx.restore();
 }
 

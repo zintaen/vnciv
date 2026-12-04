@@ -8,6 +8,7 @@
 import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
 import { drawOceanTexture, shoreRegions } from "../../render/art/water.js";
 import { installCoast } from "./coast.js";
+import { installBorder } from "./border.js";
 
 // CLAIM: a big island the grid joined to the mainland (Cát Bà) claims its hexes (its edge with the mainland is the OSM
 // coast, ./coast.js; its land in the grid's sea hexes gets their donors' ground and trees)
@@ -19,6 +20,7 @@ export function install(app) {
   const w = app.w, grid = w.grid, R = grid.R;
   let isl = null, groups = null, loading = null, rings = [];
   installCoast(app, () => rings); // (the OSM mainland coast: every ring here is land in its band)
+  installBorder(app); // (the land border and the provinces' borders at the same zooms, the land clipped to the line)
 
   function load() {
     loading ??= Promise.all([app.loadData("islands2d"), app.loadData("islands2d_big").catch(() => null)]).then(([d, db]) => {

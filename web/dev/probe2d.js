@@ -16,6 +16,7 @@
 //   crowd     the most catalog figures (sheet kit) in one 32 css px cell of one frame (a herd drawn as a blob)
 //   boatsOnLand vessels neither over the sea or a water cell nor on a drawn river (its line, half its widest measured
 //             water + 3 css px)
+//   beyondBorder figures and terrain stamps beyond the land border's line where the map clips the land to it (w.borderAt)
 //   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.9 css px per cell px (a blurred block)
 const A = globalThis.__app;
 const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
@@ -130,6 +131,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // (a stamp's ground point is estimated from its box, and art is not centred in it: within 4 css px or a fifth of its
   // width of land counts as land)
   const seaStamps = stamps.filter((p) => Rl.overSea([p], (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? p.e : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; }).length);
+  // beyond the land border's line (ext/islands2d/border.js w.borderAt, up close): figures and terrain stamps whose ground
+  // point and every point within 3 css px (a stamp: its estimated ground point's slack) lie on the neighbour's side
+  const bAt = w.borderAt, beyondAt = (p, e) => { for (let k = 0; k <= 8; k++) { const r = k ? e : 0, a = k * 0.785; if (bAt(p.x + r * Math.cos(a), p.y + r * Math.sin(a))) return false; } return true; };
+  const beyond = bAt ? [...F.filter((f) => beyondAt(f, 3 / cam.scale)), ...stamps.filter((p) => beyondAt(p, p.e))] : [];
   // (place-bound life is exempt: a market's piglets or a street's vendors are its activity's members, picked by place,
   // core/life; each stands just below its "life" hit point on the people layer, by up to a figure's height)
   const P0 = A.people, hitsX = new Map(), fig = (await imp("core/scale.js")).symbolPxPerM(Rpx) * 2.5; // (css px: a figure's height and some)
@@ -165,7 +170,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
+    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length, beyondBorder: beyond.length, beyondBorderAt: brief(beyond),
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea, ...habitat].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }
 
@@ -182,7 +187,14 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 /** Wait until the figures drawn a frame stop changing: the figure count of 4 frames within 2% of the last such sample,
  *  twice running (plans and models that load late on a slow machine: a fixed wait left the country's plan out of a
  *  gesture's first frames on CI and in it at rest, read as 14 people "lost"; software GL drew 0 figures in a fixed
- *  window right after a jump, so a size-law or a population check read nothing), or until maxMs. */
+ *  window right after a jump, so a size-law or a population check read nothing), and no fetch in flight (CI has no tile
+ *  archives: the country's plan for a new view is read from the tiles CDN through the test server, and a count steady
+ *  while that read was on its way let a pinch start before its 14 people came: lost through the gesture, there at rest),
+ *  or until maxMs. */
+const inflight = new Set(); // start times (performance.now) of fetches still on their way
+const busy = () => { const t = performance.now(); for (const s of inflight) if (t - s < 8000) return true; return false; }; // (a fetch open over 8 s, a stream or a stalled read, no longer holds a view: it made every settle wait its whole maxMs and a CI shard ran past its time)
+const fetch0 = window.fetch;
+window.fetch = function (...a) { const k = performance.now() + Math.random() * 1e-6; inflight.add(k); return fetch0.apply(this, a).finally(() => inflight.delete(k)); };
 export async function settled(maxMs = 20000) {
   // (rounds, not performance.now: a check may hold the clock while it waits)
   const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -192,7 +204,7 @@ export async function settled(maxMs = 20000) {
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
     for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
+    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
     last = n;
     await sleep(400);

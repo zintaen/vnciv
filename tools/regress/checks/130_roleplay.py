@@ -71,4 +71,17 @@ CHECKS = [
                 ("js", "__app.setLens('income')"), ("until", "__app.state.lens"), ("wait", 1500),
                 ("mouse", 722, 450), ("mouse", 721, 451), ("wait", 400), ("save", "lens", "document.getElementById('tooltip')?.innerText || ''")],
          expect="/Cát Tiên/.test(S.tip) && !/Cát Tiên/.test(S.lens) || (console.log(JSON.stringify(S)), false)"),
+    # (KTX2 on, ground.js: the desktop ground layer arrays arrive after the first tiles, behind the detail textures in the
+    # one transcoder worker and the scene build's long tasks; they must not fall back to WebP for being slow. The
+    # transcoder's wasm is held 25 s here, as a busy main thread held its replies: a per-load 20 s limit gave them up)
+    dict(name="game: the ground layer arrays load as KTX2 after a slow first burst (no WebP fallback for a busy transcoder)",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
+                              "(() => { const f = window.fetch; window.fetch = (u, ...a) => (/basis_transcoder\\.wasm/.test(String(u?.url || u)) ? new Promise((ok) => setTimeout(ok, 25000)).then(() => f(u, ...a)) : f(u, ...a)); })()",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
+                ("js", "import('./js/ext/game/ground.js').then((m) => { window.__G = m.GROUND; }); import('./js/ext/game/world/ktx2.js').then((m) => { window.__K = m; })"),
+                # (300 s: CI's 4-vCPU software-GL runner took 150-160 s here after the 25 s hold, locally 4x-throttled ~35 s;
+                # the check is about the format, not the speed)
+                ("until", "window.__G && __G.uGA.value", 300000), ("save", "g", "[!!__G.uGA.value.isCompressedArrayTexture, !!__G.uGN.value.isCompressedArrayTexture, __K.ktxOK()]"),
+                ("js", "__game.exit()"), ("wait", 800)],
+         expect="S.g.join() === 'true,true,true' || (console.log(JSON.stringify(S)), false)"),
 ]

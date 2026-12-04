@@ -63,7 +63,7 @@ CHECKS = [
          url="#at=4098.7,7635.8,40",
          # (read once the map on screen is the current one, main.js mapCurrent: on a slow runner, CI's SwiftShader, the
          # picture before the startup batch's render stood for 8 s and more, a land field without the river ribbon yet)
-         steps=[("until", "__app.mapCurrent()", 90000), ("wait", 500), ("until", "__app.mapCurrent()", 90000),
+         steps=[DAY, ("until", "__app.mapCurrent()", 90000), ("wait", 500), ("until", "__app.mapCurrent()", 90000),
                 ("js", "(() => { const cam = __app.cam, w = __app.w, cv = document.getElementById('map'), d = cv.width / cam.w, img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), px = (x, y) => { const i = (Math.round(y * d) * cv.width + Math.round(x * d)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };"
                        " const r = w.raw.rivers.find((q) => q.name === 'Sông Hậu' && q.pts.some((v, k) => !(k % 2) && Math.hypot(v - cam.x, q.pts[k + 1] - cam.y) < 15)); const p = r.pts, out = [];"
                        " for (let k = 0; k + 3 < p.length; k += 2) for (const f of [0.25, 0.5, 0.75]) { const x = p[k] + (p[k + 2] - p[k]) * f, y = p[k + 1] + (p[k + 3] - p[k + 1]) * f, L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, nx = -(p[k + 3] - p[k + 1]) / L, ny = (p[k + 2] - p[k]) / L;"
@@ -85,14 +85,14 @@ CHECKS = [
     # canals and streams cover <= 8% of the map at Cần Thơ and Long An from the region zoom to 5 m/px (loop 2D: every
     # canal from Rpx 10 as a 2.5 px line over the roads, 14-15% of the view at s 3.2)
     dict(name="2D water: canals and streams cover at most 8% of the map round Cần Thơ and Long An (s 3.2, 10, 40)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
+         steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
                 ("until", "!!window.__WC", 240000)],
          expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
     # life by the people who live there (ext/people life2d.js popK: the commune's density; the country's life by mapped
     # houses): Côn Đảo (~10k residents, 86 a km²) at s 8 at 16:30 draws a few dozen figures a frame, not hundreds, while
     # TP.HCM's and Hà Nội's cores keep their crowds (loop 2D, owner: 609 figures a frame over the island)
     dict(name="rules 2D: life follows population: Côn Đảo sparse, the big cities full (16:30, figures a frame)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { Date.now = () => Date.parse('2026-06-15T09:30:00Z'); const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:30:00Z')"), ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }); R.push(Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0)); } window.__PD = R; })"),
                 ("until", "!!window.__PD", 180000)],
          expect="__PD[0] <= 200 && __PD[1] >= 1000 && __PD[2] >= 1200 || (console.log(JSON.stringify(__PD)), false)"),
     # no road over water but on a mapped bridge (render/art/improvements.js roadGround: land, or within BRIDGE_REACH of a
@@ -142,6 +142,40 @@ CHECKS = [
                        " window.__SF = { n, far, worst: +(worst * 0.2).toFixed(2), at }; })"),
                 ("until", "!!window.__SF", 60000)],
          expect="__SF.n > 2000 && __SF.far === 0 || (console.log(JSON.stringify(__SF)), false)"),
+    # one coast a zoom (render/art/water.js coastLive): below COAST_RPX the map draws the grid's smoothed shore and every
+    # layer's land (landAt, the land clips, the surf) is that shore's; from it on, the OSM coast's in its band. Every
+    # band hex of the whole mainland coast sampled at both zooms after the OSM coast has loaded, and the grid's own
+    # shore drawn beside the OSM coast (within 1.5 R of it, outside the band) at most 2 short stretches, where the
+    # OSM coast ends at the land borders (owner, Cần Giờ: TP.HCM's outline on the OSM coast and the drawn shore 2 km
+    # out at the country zoom; Hà Tiên and Móng Cái: the neighbours' shores cut in hex steps)
+    dict(name="rules 2D: one coast a zoom: below the OSM coast's zoom every layer follows the drawn grid shore, from it the OSM coast (whole mainland coast)",
+         steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4710; c.y = 7425; __app.requestDraw(); })()"),
+                ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000), ("wait", 1500),
+                ("js", "Promise.all([import('./js/render/art/water.js'), import('./js/ext/islands2d/coast.js'), __app.loadData('coast2d_10')]).then(([W, CO, d]) => { const A = __app, w = A.w, g = w.grid, R = g.R, c = A.cam, q = d.q || 20;"
+                       " const chains = d.chains.map((o) => { const n = o.p.length / 2, xs = new Float64Array(n), ys = new Float64Array(n); let x = 0, y = 0; for (let k = 0; k < n; k++) { x += o.p[2 * k]; y += o.p[2 * k + 1]; xs[k] = x / q; ys[k] = y / q; } return { xs, ys, side: o.side }; }), near = CO.segIndex(chains, 3 * R);"
+                       " const ctx = new OffscreenCanvas(1, 1).getContext('2d'), GL = W.shoreRegions(w).land, P = [];"
+                       " for (let i = 0; i < g.size; i++) if (w.coastCells[i] && !w.isletCells?.[i]) for (const [u, v] of [[0, 0], [0.4, 0.2], [-0.3, 0.35], [0.1, -0.45]]) P.push([g.cx(i) + u * R, g.cy(i) + v * R]);"
+                       " const out = { n: P.length }; c.scale = 0.7; out.liveFar = W.coastLive(w); out.offGrid = P.filter(([x, y]) => W.landAt(w, x, y) !== ctx.isPointInPath(GL, x, y, 'evenodd')).length;"
+                       " c.scale = 4; out.liveNear = W.coastLive(w); out.offCoast = P.filter(([x, y]) => W.landAt(w, x, y) !== (w.coastAt(x, y))).length;"
+                       " const CS = w.coastShore(4 * R); let dup = 0; for (const ch of CS.chunks || []) { let k = 0; for (const qq of ch.ix) if ((near(ch.L.x[qq], ch.L.y[qq], 'd2') ?? Infinity) < (1.5 * R) ** 2) k++; if (k >= 3) dup++; } out.dup = dup; out.chunks = !!CS.chunks; window.__OC = out; })"),
+                ("until", "!!window.__OC", 60000)],
+         expect="__OC.n > 2000 && __OC.liveFar === false && __OC.liveNear === true && __OC.offGrid === 0 && __OC.offCoast === 0 && __OC.chunks && __OC.dup <= 2 || (console.log(JSON.stringify(__OC)), false)"),
+    # the commune borders the layer draws are its own (ext/communes decode: an arc between two communes of one province):
+    # none runs along the province borders or the land border, which the map draws from border2d's 10 m lines, so the
+    # 120 m commune line never zig-zags across the fine one; every arc of the country, an arc on that line when 80% of its
+    # middle lies within 160 m of it (owner: commune borders zig-zag at close zoom against the fine geometry)
+    dict(name="rules 2D: commune borders never redraw the fine province or land border (every commune arc)",
+         steps=[("js", "__app.ui.setMapToggle('communes', true); __app.communes.load?.()"), ("until", "!!__app.communes.state.model", 60000),
+                ("js", "fetch('data/border2d_10.json').then((r) => r.json()).then((d) => { const q = d.q, K = 4, B = new Map(), key = (i, j) => i * 65536 + j, segs = [];"
+                       " const dec = (p) => { const o = []; let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) { x += p[k]; y += p[k + 1]; o.push(x / q, y / q); } return o; }, ring = dec(d.ring);"
+                       " const add = (o) => { for (let k = 0; k + 3 < o.length; k += 2) { const s = segs.length; segs.push(o[k], o[k + 1], o[k + 2], o[k + 3]); for (let i = Math.floor(Math.min(o[k], o[k + 2]) / K); i <= Math.floor(Math.max(o[k], o[k + 2]) / K); i++) for (let j = Math.floor(Math.min(o[k + 1], o[k + 3]) / K); j <= Math.floor(Math.max(o[k + 1], o[k + 3]) / K); j++) (B.get(key(i, j)) || B.set(key(i, j), []).get(key(i, j))).push(s); } };"
+                       " for (const p of d.inner) add(dec(p)); for (const [a, b] of d.land) add(ring.slice(2 * a, 2 * b + 2));"
+                       " const near = (x, y) => { const bi = Math.floor(x / K), bj = Math.floor(y / K); for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++) for (const s of B.get(key(i, j)) || []) { const ax = segs[s], ay = segs[s + 1], dx = segs[s + 2] - ax, dy = segs[s + 3] - ay, l2 = dx * dx + dy * dy, u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0; if (Math.hypot(x - ax - u * dx, y - ay - u * dy) < 0.8) return true; } return false; };"
+                       " const m = __app.communes.state.model; let drawn = 0, on = 0; const at = [];"
+                       " for (const a of m.arcs) { if (!a.inner) continue; drawn++; const p = a.pts, n = p.length / 2; if (n < 4) continue; let k = 0, t = 0; for (let i = 1; i < n - 1; i++) { t++; if (near(p[2 * i], p[2 * i + 1])) k++; } if (t >= 3 && k >= 0.8 * t) { on++; if (at.length < 5) at.push([Math.round(p[2]), Math.round(p[3])]); } }"
+                       " window.__CB = { arcs: m.arcs.length, drawn, on, at }; })"),
+                ("until", "!!window.__CB", 60000)],
+         expect="__CB.drawn > 5000 && __CB.on <= 3 || (console.log(JSON.stringify(__CB)), false)"),
     # hover: a figure under the pointer wins over the thin line or area under it (main.js hitLayer asks the static layers
     # from the top z down; the canals' and ferry routes' hit sits at z 50 with the waterways, under the figure layers):
     # every person and animal the people layer drew, hovered at its own point, answers as a point thing (a figure, an

@@ -228,7 +228,7 @@ export function install(app) {
       ctx.lineWidth = (F.w + 0.4) / s;
       for (let g = 0; g < 4; g++) {
         const p = frac(tm / F.T + g / 4); // 0: far out → 1: on the shore
-        const d = Math.max(R * (0.3 + F.reach), (4 + 14 * F.reach) / s) * (1 - p);
+        const d = Math.max(R * (0.08 + 0.1 * F.reach), (4 + 14 * F.reach) / s) * (1 - p); // (crests within the surf zone, ~0.4-1 km: 1.5-3 km out ran over open water at close zoom)
         ctx.globalAlpha = F.a * Math.sin(p * Math.PI) * 0.9;
         path(b, g, d);
       }

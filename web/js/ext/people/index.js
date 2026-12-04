@@ -255,7 +255,7 @@ export function install(app) {
   const head = new Int32Array(NB);
   let n = 0;
   function rect(x, y, ww, hh, c, a = 1) {
-    if (n >= CAP || a < 0.08) return;
+    if (n >= CAP || a < 0.08 || (w.borderAt && !w.borderAt(x + ww / 2, y + hh / 2))) return; // (a speck beyond the land border's line: its anchor in Vietnam, the speck thrown over)
     const b = c * 4 + Math.min(3, Math.floor(a * 4 - 0.01));
     rx[n] = x; ry[n] = y; rw[n] = ww; rh[n] = hh; nxt[n] = head[b]; head[b] = n++;
   }
@@ -386,7 +386,8 @@ export function install(app) {
     B = 2 ** Math.floor(Math.log2(Math.max(12, ps * s * 3) / s) + 0.25); ox = Math.floor((v.x0 - pad) / B) * B; oy = Math.floor((v.y0 - pad) / B) * B; // (B: 0.6-1.2 of the screen bin it was, a little denser on average, never half as dense: the zoom checks' figure floor)
     bw = Math.ceil((v.x1 + pad - ox) / B) + 1; bh = Math.ceil((v.y1 + pad - oy) / B) + 1;
     if (bins.length < bw * bh) bins = new Uint8Array(bw * bh); else bins.fill(0, 0, bw * bh);
-    const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
+    // (in view, and not beyond the land border's line up close: ext/islands2d/border.js, the line the land is clipped to)
+    const bAt = w.borderAt, inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad && (!bAt || bAt(x, y));
     const lp = 1; // (never thinned: the frame rate halves instead)
     const still = f.still;
     const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral, no rain gear (core/clock.js)

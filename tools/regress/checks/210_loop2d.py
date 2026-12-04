@@ -218,7 +218,8 @@ CHECKS = [
     # figureRep(exaggeration) rounded to a power of two (life2d.js; 16 at s 12-40), so the same view hovers ~S times fewer
     # (measured 11-15 at the Mekong s 25 and Hà Nội s 40). Each view keeps the old floor's share, ceil(20 / S) figures, and
     # the four views together at least 60: 0 bad of 60 bounds the share of figures a line or area steals below 5% (95%,
-    # the rule of three). bad stays 0 everywhere.
+    # the rule of three). The figures standing on a line likewise: Cần Thơ s 12 had 26 before #48, ~26 / S now (0-4
+    # measured), so more than 3 over the four views (TP.HCM s 12 adds its canals: 4-7). bad stays 0 everywhere.
     dict(name="rules 2D: hover: figures win over the canal, stream, ferry or area under them (Cần Thơ, the Mekong, TP.HCM, Hà Nội)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
                 ("js", "(async () => { const Sc = await import('./js/core/scale.js'), A = __app, cam = A.cam, POINT = new Set(['people', 'traffic', 'regions', 'wildlife', 'now', 'sacred']), lines = () => A.staticLayers().find((l) => l.id === 'sacred-lines-hit'), out = [];"
@@ -229,7 +230,7 @@ CHECKS = [
                        " if (L && L.visible() && L.hit(p.x, p.y, Rpx)) onLine++; const g = A.hitLayer(sx, sy); if (g && !(POINT.has(g.layer) && (g.layer !== 'sacred' || g.item.x != null))) { bad++; ex ??= [Math.round(sx), Math.round(sy), g.layer]; } }"
                        " out.push({ n, S: 2 ** Math.max(0, Math.round(Math.log2(Sc.figureRep(Sc.exaggeration(Rpx))))), onLine, bad, ex }); } window.__HV = out; })()"),
                 ("until", "!!window.__HV", 180000)],
-         expect="__HV.every((r) => r.n >= Math.ceil(20 / r.S) && r.bad === 0) && __HV.reduce((a, r) => a + r.n, 0) >= 60 && __HV[0].onLine > 3 || (console.log(JSON.stringify(__HV)), false)"),
+         expect="__HV.every((r) => r.n >= Math.ceil(20 / r.S) && r.bad === 0) && __HV.reduce((a, r) => a + r.n, 0) >= 60 && __HV.reduce((a, r) => a + r.onLine, 0) > 3 || (console.log(JSON.stringify(__HV)), false)"),
 ]
 
 # Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the

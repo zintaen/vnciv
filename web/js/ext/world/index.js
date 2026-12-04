@@ -5,13 +5,17 @@
 // MIN_RPX: every street, alley and footway at its class width, one-way streets with a centre arrow, mapped traffic
 // lights. Outside the squares the national hex roads (layers/) stay the map's roads. Files load when a square first
 // comes into view at that zoom (index.json first, ~5 kB).
+// Inside the squares the real buildings come in with the veil (owner 2026-12-04): every footprint of the role-play's
+// street tiles (game/detail/archive.js: OSM outlines, then the Microsoft and Google footprints where OSM has none: the
+// rows the role-play and the 2.5D atlas build their buildings from, one source), filled flat in the city art's roof
+// colours, so the real centre no longer reads as bare streets inside a ring of illustrative blocks.
 import { t } from "../../i18n.js";
 import { decodeRoads } from "../../core/roads.js";
 import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 import { baseField, blitField, drawGrain } from "../../render/art/base.js";
-import { clipLand, drawRivers } from "../../render/art/water.js";
+import { clipLand, drawRivers, waterDrawnAt } from "../../render/art/water.js";
 import { symbolPxPerM, carrierFit, trueScale } from "../../core/scale.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
@@ -183,10 +187,44 @@ function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch, seed = 1) {
   g.globalCompositeOperation = "source-over";
 }
 
+
+// --- the squares' building footprints (the street tiles' own rows; tile frame: metres from the tile's centre, y north)
+const ROOFS = ["#b05036", "#9e4630", "#bc6840", "#4e7092", "#5c8064", "#a03e34"]; // (render/art/city.js P.roofs)
+const SHADOW = "rgba(70,52,40,0.55)", LENS_ROOF = "#8c8478";
+let TA = null; // game/detail/archive.js once a square's footprints are first wanted (lazy, small: no planner)
+const bldTiles = new Map(); // "x/y" → {box, paths: [Path2D per roof colour], n} | null while loading; LRU, BLD_KEEP
+const BLD_KEEP = 160; // (derived paths only, ~ a few kB each; the tile JSON itself is the reader's LRU, not held here)
+/** A street tile's own footprints (not its neighbours' context rows) → {box, paths, n} in map units, each ring
+ *  simplified at SIMPLIFY_M (the streets' rule) and filled in one of ROOFS by a stable hash of its first vertex; one whose
+ *  vertex mean the map draws as water (dry(x, y) false: boats an ML model read as roofs, on the Hậu) is left out. */
+export function footprints(T, tx, ty, U = 4, dry = () => true) {
+  const cx = T?.map?.x ?? (tx + 0.5) * U, cy = T?.map?.y ?? (ty + 0.5) * U, paths = ROOFS.map(() => new Path2D()), c = [];
+  const own = (rows, n) => (rows || []).slice(0, n ?? rows?.length ?? 0);
+  let n = 0;
+  for (const r of [...own(T?.buildings, T?.ctx?.[0]), ...own(T?.buildings_ms, T?.ctx?.[1])]) {
+    const pts = [];
+    for (let k = 2; k + 1 < r.length; k += 2) pts.push([r[k], r[k + 1]]);
+    if (pts.length < 3) continue;
+    const q = simplify([...pts, pts[0]], SIMPLIFY_M).slice(0, -1);
+    if (q.length < 3) continue;
+    let mx = 0, my = 0;
+    for (const [x, y] of q) { mx += x; my += y; }
+    mx = cx + mx / q.length / M_PER_UNIT; my = cy - my / q.length / M_PER_UNIT;
+    if (!dry(mx, my)) continue;
+    const P = paths[(Math.abs(Math.imul(r[2] | 0, 73856093) ^ Math.imul(r[3] | 0, 19349663)) >>> 0) % ROOFS.length];
+    P.moveTo(cx + q[0][0] / M_PER_UNIT, cy - q[0][1] / M_PER_UNIT);
+    for (let i = 1; i < q.length; i++) P.lineTo(cx + q[i][0] / M_PER_UNIT, cy - q[i][1] / M_PER_UNIT);
+    P.closePath();
+    c.push(mx, my);
+    n++;
+  }
+  return { box: [cx - U / 2 - 0.25, cy - U / 2 - 0.25, cx + U / 2 + 0.25, cy + U / 2 + 0.25], paths, n, c: Float32Array.from(c) }; // (c: each footprint's vertex mean, for web/dev/squares2d.js)
+}
+
 export async function install(app) {
   // one registry of places for both views (ids as the role-play's passport and journal store them)
   app.places = createPlaces((file) => (/^[a-z0-9_-]+$/.test(file) ? app.loadData(file) : fetch(new URL(`data/${file}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null))));
-  let on = true, index = null, ver = 0;
+  let on = true, index = null, ver = 0, bldOn = true;
   const base = new URL("data/core/roads/", document.baseURI);
   const scenes = new Map(); // id → {id, lon, lat, box, state: 0 idle | 1 loading | 2 ready | 3 missing, art}
   const ready = fetch(new URL("index.json", base)).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
@@ -207,8 +245,10 @@ export async function install(app) {
     release(who) { // (A1's own square stays: its view reads it)
       had = [];
       for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
-      if (had.length) ver++;
-      return had.length > 0;
+      const freed = had.length > 0 || bldTiles.size > 0;
+      bldTiles.clear();
+      if (freed) ver++;
+      return freed;
     },
     restore() { const h = had || []; had = null; return Promise.all(h.map((sc) => (sc.state === 0 ? load(sc) : null))); },
   });
@@ -225,10 +265,30 @@ export async function install(app) {
     }).catch(() => { sc.state = 0; }); // offline: ask again next time it is in view
   }
 
+  // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
+  function bldOf(sc) {
+    if (had) return [];
+    if (!TA) { TA = import("../game/detail/archive.js").then((m) => { TA = m; app.requestDraw?.(); }).catch(() => { TA = null; }); return []; }
+    if (TA instanceof Promise) return [];
+    const b = sc.box, U = TA.TILE_UNITS, out = [];
+    for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
+      const k = `${x}/${y}`;
+      if (bldTiles.has(k)) { const e = bldTiles.get(k); bldTiles.delete(k); bldTiles.set(k, e); if (e) out.push(e); continue; } // (most recent last)
+      bldTiles.set(k, null);
+      while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
+      TA.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { bldTiles.set(k, footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40))); ver++; app.requestDraw?.(); } },
+        () => bldTiles.delete(k)); // (offline: asked again next time)
+    }
+    return out;
+  }
+  // how much of the 2.5D atlas's world stands over the map at zoom s (models mode, past the old closest zoom): the flat
+  // footprints step aside for its buildings by that much (never both)
+  const worldAlpha = (s) => (app.atlas25d?.world ? app.atlas25d.alphaOf?.(s) ?? 0 : 0);
+
   app.registerStaticLayer({
     id: "streets", z: 61, minRpx: MIN_RPX, // (above the city tiles, z 60: the veil covers them inside the squares)
     visible: () => on && !!index,
-    sig: () => `${ver}`, // (the cache re-renders whenever the zoom settles: the veil follows o.Rpx there)
+    sig: () => `${ver}|${app.atlas25d?.world ? 1 : 0}`, // (the cache re-renders whenever the zoom settles: the veil follows o.Rpx there)
     draw(ctx, vp, w, o) {
       const s = vp.s, k = s / M_PER_UNIT; // css px per metre
       const va = veilAlpha(o.Rpx) * VEIL_MAX;
@@ -254,6 +314,23 @@ export async function install(app) {
           ctx.globalCompositeOperation = "source-atop";
           drawGrain(ctx, vp, b[0], b[1], b[2], b[3]);
           ctx.restore();
+        }
+        // the real buildings where the veil hides the illustrative blocks: as much as the veil, less the 2.5D world's
+        // share (its own buildings, models mode past zoom 40); a darker copy one css px down-right first, as a shadow
+        const fa = veilAlpha(o.Rpx) * (1 - worldAlpha(s));
+        if (fa > 0 && bldOn) {
+          const B = bldOf(sc).filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
+          if (B.length) {
+            ctx.save();
+            ctx.globalAlpha = fa;
+            const d = 1 / s;
+            ctx.translate(d, d);
+            ctx.fillStyle = SHADOW;
+            for (const e of B) for (const P of e.paths) ctx.fill(P);
+            ctx.translate(-d, -d);
+            B.forEach((e) => e.paths.forEach((P, c) => { ctx.fillStyle = o.lens ? LENS_ROOF : ROOFS[c]; ctx.fill(P); }));
+            ctx.restore();
+          }
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
         // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
@@ -366,7 +443,9 @@ export async function install(app) {
   });
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
-    get on() { return on; }, inView, simFor, keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
+    get on() { return on; }, inView, simFor, bldOf, bldTiles,
+    get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
+    keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
     // how much a square's veil covers (x, y) at this zoom, 0..1: the hex roads under it are hidden by that much (the
     // ambient traffic on them steps aside, ext/street; the 2D probe's veiled test is this > 0.5)
     veiledAt: (x, y, Rpx) => { const va = veilAlpha(Rpx); if (!va) return 0; let m = 0; for (const sc of scenes.values()) if (sc.state === 2) { const b = sc.box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) m = Math.max(m, va * edgeFade(sc, x, y)); } return m; } };

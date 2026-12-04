@@ -48,7 +48,7 @@ if (!P.__swept) {
       if (a.length === 2) [dx, dy, dw, dh] = [a[0], a[1], img.width, img.height];
       else if (a.length === 4) [dx, dy, dw, dh] = a;
       else [dx, dy, dw, dh] = a.slice(4);
-      const k = D.layer === "step:40" && STAMP_KIND.get(img);
+      const k = STAMP_KIND.get(img); // (a terrain stamp whichever layer draws it: the coast and border bands redraw them, ext/islands2d)
       D.rec.push({ c: this.canvas, op: "i", src: img, l: k ? `step:40:${k}` : D.layer, cl: !!D.clipped, b: box(this, dx, dy, dx + dw, dy + dh) });
     }
     return di.call(this, img, ...a);
@@ -254,7 +254,7 @@ async function frame1(o) {
   const onScreen = (b) => b[2] > 0 && b[3] > 0 && b[0] < cam.w && b[1] < cam.h;
   const texts = [], sprites = [], large = [], seenT = new Set();
   const take = (r, b, where) => {
-    if (!onScreen(b)) return;
+    if (!onScreen(b) || !b.every(Number.isFinite)) return; // (a draw at an infinite size paints nothing; its box hung pairs())
     if (r.op === "i") {
       const a = (b[2] - b[0]) * (b[3] - b[1]);
       if (a < 1) return;

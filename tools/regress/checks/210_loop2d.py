@@ -118,6 +118,13 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1], [4797.7, 7449.5, 1], [4190, 7878.4, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
                 ("until", "!!window.__BT", 180000)],
          expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
+    # the same in the evening (loop 2D r3: Cái Răng's night-market sampans circled the market's point on land, 72 at s 10;
+    # the day views above never saw them): people/index.js markets() puts a sampan only on drawn water
+    dict(name="rules 2D: boats only on water the map draws in the evening too (Cần Thơ 21:30, s 3, 10)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T14:30:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [3, 10]) R.push(await m.check({ x: 4098.7, y: 7635.8, s, ms: 1500, glyphs: false })); window.__BN = R; })"),
+                ("until", "!!window.__BN", 180000)],
+         expect="__BN.every((r) => r.figures > 500 && r.boatsOnLand === 0) || (console.log(JSON.stringify(__BN.map((r) => [r.figures, r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
     # buildings and structures never above their true size, in models mode (the owner's machine runs it; the headless
     # default is the baked sprites, where these models are not baked and nothing showed): over TP.HCM and Hà Nội from the
     # region zoom in, through wheel steps and a pan (loop 2D hotfix: the country plan's tube houses on the figures' size
@@ -174,6 +181,22 @@ CHECKS = [
                        " out.push({ n, onLine, bad, ex }); } window.__HV = out; })()"),
                 ("until", "!!window.__HV", 180000)],
          expect="__HV.every((r) => r.n > 20 && r.bad === 0) && __HV[0].onLine > 3 || (console.log(JSON.stringify(__HV)), false)"),
+    # every islet the map draws from its OpenStreetMap outline is land, filled (ext/islands2d coast.js takes the islands
+    # its band brings in, Cát Bà's box included; loop 2D r3: 37 of the 133 islets of Lan Hạ in view were sea-filled
+    # rings, 27 of 39 up close) — probe2d.js islets: a point inside each ring in view, render/art/water.js landAt
+    dict(name="rules 2D: Lan Hạ's and Hạ Long's islets are land, not sea-filled rings (s 6, 10, 40)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4752.2, 1675.7, 10], [4752.2, 1675.7, 40], [4803.7, 1580.9, 6]]) R.push(await m.islets({ x, y, s })); window.__IS = R; })"),
+                ("until", "!!window.__IS", 180000)],
+         expect="__IS.every((r) => r.n > 30 && r.unfilled <= 0.02 * r.n) || (console.log(JSON.stringify(__IS)), false)"),
+    # the land border's band paints the neighbour's ground beyond the line on land only (ext/islands2d border.js; loop 2D
+    # r3: Móng Cái's and Hà Tiên's bays took it in the hexes' shapes, 282 of 448 sea points at Móng Cái s 10) —
+    # probe2d.js borderSea: the band's sea points drawn with the layer and without it
+    dict(name="rules 2D: the land border's band leaves the sea alone (Móng Cái, Hà Tiên)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[5226.3, 1233.2, 10], [5226.3, 1233.2, 4], [3374.4, 7442.4, 10]]) R.push(await m.borderSea({ x, y, s })); window.__BS = R; })"),
+                ("until", "!!window.__BS", 180000)],
+         expect="__BS.every((r) => r.n > 50 && r.notSea <= 0.02 * r.n) || (console.log(JSON.stringify(__BS)), false)"),
 ]
 
 # Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the

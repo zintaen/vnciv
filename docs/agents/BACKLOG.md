@@ -12,6 +12,20 @@ item when its fix is on main.
   - Dark whale-like shapes in Côn Đảo's bay: check that the marine life is plausible (kind, size, count).
   - The "catalog figures never pile up [models]" check fails its precondition (figures > 3000 on view 0) under load.
     Use a floor that suits models mode.
+- Round r3 (2026-12-04) findings left open, each with its view (`#at=x,y,s`; sprites unless "models"):
+  - **Owner decision:** the regions layer's architecture icons (ext/regions drawArch: phố cổ, stilt house, nhà rông)
+    are buildings drawn as symbols: probe2d bigTrue 30.4 at Hà Nội s 3 (3933.6,1440.8), 9.1 at Phố cổ Đồng Văn s 10
+    (3866,274.6), 2.3 at s 40. The law says a building is never larger than its true size; at true size they vanish
+    from the region zoom.
+  - **Owner decision:** snow caps on Hoàng Liên's peaks all year (render/art/terrain.js snowy: relief class 3 or
+    elevation), June included (Sa Pa, 3093,779.8,10).
+  - Lý Sơn (5872.7,4647.6,10 and 40) is one flat tan fill: the islet is drawn from its outline in islands2d's default
+    LAND colour, with no grain, fields or trees, and its life stands on it.
+  - Phú Quốc s 3 (3088.9,7528.8,3): a flat grey polygon over the north of the island, inside VQG Phú Quốc.
+  - Móng Cái s 10 (5226.3,1233.2,10): cream bridge bands along the roads over land west of the town.
+  - Lào Cai s 40 (3155.8,686.2,40, models): the river ribbons are straight segments with a filled triangle at the
+    Nậm Thi confluence.
+  - Night 21:30: Phú Quốc's towns and Sa Pa show no lights.
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:

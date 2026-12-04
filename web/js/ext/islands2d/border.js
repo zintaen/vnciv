@@ -114,8 +114,11 @@ export function installBorder(app) {
         if (w.raw.owner[i] === FOREIGN && vd >= 0) { const t = w.terrainColors?.[vd] || [176, 184, 128]; put(inn, `rgb(${t[0] | 0},${t[1] | 0},${t[2] | 0})`, i); cells.push(i); }
       }
       if (!out.size) return;
-      // 1. beyond the line: the neighbour's ground over the band (the Vietnamese hexes' land, fields and trees there)
-      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.out, "evenodd");
+      // 1. beyond the line: the neighbour's ground over the band (the Vietnamese hexes' land, fields and trees there), on
+      // land only: the ring is the land's outline, so beyond it is the sea too (Móng Cái's and Hà Tiên's bays took the
+      // neighbour's ground in the hexes' shapes; the coast's land, ./coast.js, is the mainland closed over the map's top)
+      const CO = w.coastShore?.(o.Rpx);
+      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.out, "evenodd"); if (CO) ctx.clip(CO.land);
       for (const [col, P] of out) { ctx.fillStyle = col; ctx.fill(P); }
       ctx.restore(); o.world();
       if (!cells.length) return;

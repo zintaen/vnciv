@@ -147,10 +147,11 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const crowd = Math.max(0, ...cells.values());
   // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
   // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
-  let bigTrue = 0, lawBuild = 0;
+  let bigTrue = 0, lawBuild = 0, bigTrueAt = null;
   for (const f of F) if (f.a && (f.a.domain === "building" || f.a.domain === "structure")) {
     if (f.unitKind !== "h") { lawBuild++; continue; }
-    const th = f.a.visual?.scale?.true_m?.[1]; if (th > 0) bigTrue = Math.max(bigTrue, f.u / ((th * cam.scale) / 200));
+    const th = f.a.visual?.scale?.true_m?.[1], k = th > 0 ? f.u / ((th * cam.scale) / 200) : 0;
+    if (k > bigTrue) { bigTrue = k; bigTrueAt = { id: f.a.id, sheet: f.sheet, x: +f.x.toFixed(1), y: +f.y.toFixed(1) }; }
   }
   const mix = {};
   for (const f of veh) mix[f.a.id] = (mix[f.a.id] || 0) + 1;
@@ -170,7 +171,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length, beyondBorder: beyond.length, beyondBorderAt: brief(beyond),
+    blurred, bigTrue: +bigTrue.toFixed(2), bigTrueAt, lawBuild, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length, beyondBorder: beyond.length, beyondBorderAt: brief(beyond),
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea, ...habitat].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }
 
@@ -484,4 +485,51 @@ export async function strokeCover({ x, y, s, layer = "sacred-waterways", ms = 60
   let k = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] > 64) k++;
   return { cover: +(k / (d.length / 4)).toFixed(4), strokes: n };
+}
+
+/** The islets the map draws from their OpenStreetMap outline (ext/islands2d) in view at (x, y, s) that are not land by
+ *  render/art/water.js landAt at a point inside them (loop 2D r3: 37 of Lan Hạ's 132 a sea-filled ring, coast.js took
+ *  only the islands whose hexes were in the coast's band before Cát Bà's box grew it). → {n, unfilled, at} */
+export async function islets({ x, y, s, ms = 6000 }) {
+  const cam = A.cam;
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  await sleep(ms);
+  const w = A.w, d = await A.loadData("islands2d"), q = d.q || 20, hw = cam.w / 2 / s, hh = cam.h / 2 / s, at = [];
+  let n = 0;
+  for (const o of d.islands) {
+    const xs = [], ys = [];
+    for (let k = 0, px = 0, py = 0; k < o.p.length; k += 2) { px += o.p[k]; py += o.p[k + 1]; xs.push(px / q); ys.push(py / q); }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    if (x1 < x - hw || x0 > x + hw || y1 < y - hh || y0 > y + hh || (x1 - x0) * s < 6) continue; // (6 css px wide and up)
+    const my = (y0 + y1) / 2, X = []; // (inside: the middle of the first span of the ring's middle row)
+    for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) if ((ys[k] > my) !== (ys[j] > my)) X.push(((xs[j] - xs[k]) * (my - ys[k])) / (ys[j] - ys[k]) + xs[k]);
+    if (X.length < 2) continue;
+    X.sort((a, b) => a - b);
+    n++;
+    const mx = (X[0] + X[1]) / 2;
+    if (!WT.landAt(w, mx, my)) at.push([+mx.toFixed(1), +my.toFixed(1)]);
+  }
+  return { n, unfilled: at.length, at: at.slice(0, 8) };
+}
+
+/** What the land border's layer (ext/islands2d/border.js) paints over the sea at (x, y, s): screen points every 24 css px
+ *  over water (landAt) in its band of hexes, drawn with the layer and without it; notSea counts those it changes (loop 2D
+ *  r3: it painted the neighbour's ground over Móng Cái's and Hà Tiên's bays in its hexes' shapes). → {n, notSea, at} */
+export async function borderSea({ x, y, s, ms = 6000 }) {
+  const cam = A.cam;
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  await sleep(ms);
+  const w = A.w, cv = document.getElementById("map"), k = cv.width / cam.w, pts = [];
+  for (let sy = 60; sy < cam.h - 20; sy += 24) for (let sx = 12; sx < cam.w; sx += 24) {
+    const [mx, my] = cam.toWorld(sx, sy), c = w.grid.cellAt(mx, my);
+    if (c >= 0 && w.borderBand?.[c] && !WT.landAt(w, mx, my)) pts.push([sx, sy]);
+  }
+  const grab = () => { const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
+  const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
+  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await sleep(2500);
+  const off = grab();
+  L.draw = draw; L.sig = sig; A.requestDraw();
+  const at = [];
+  pts.forEach((p, j) => { if (Math.abs(on[j][0] - off[j][0]) + Math.abs(on[j][1] - off[j][1]) + Math.abs(on[j][2] - off[j][2]) > 30) at.push([...p, ...on[j], ...off[j]]); });
+  return { n: pts.length, notSea: at.length, at: at.slice(0, 8) };
 }

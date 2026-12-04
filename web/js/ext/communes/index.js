@@ -66,6 +66,15 @@ function decode(d) {
     }
     return { pts, x0, y0, x1, y1 };
   });
+  // an arc between two communes of one province is a commune border of its own; one on a province border, the land
+  // border or the coast (one commune's, or two provinces') is drawn by the map from its finer line (render/map.js
+  // drawAdminBorders: border2d's 10 m inner and national borders, the drawn shore), so the layer leaves it out (owner:
+  // the 120 m commune line zig-zagged across the fine province border at close zoom)
+  const prov = arcs.map(() => null);
+  for (const c of d.communes) for (const ring of c.r) for (const r of ring) {
+    const k = r < 0 ? ~r : r;
+    prov[k] = prov[k] === null ? c.p : prov[k] === c.p && !arcs[k].inner ? (arcs[k].inner = true, c.p) : "";
+  }
   const chg = new Map((d.changes || []).flatMap((r) => r.ids.map((id) => [id, r])));
   const communes = d.communes.map((c) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -289,6 +298,7 @@ export function install(app) {
       clipLand(ctx, w); // on land only (owner, 2026-12-01)
       ctx.beginPath();
       for (const a of m.arcs) {
+        if (!a.inner) continue; // (a province border, the land border or the coast: the map's finer line, decode)
         if (a.x1 < vp.x0 || a.x0 > vp.x1 || a.y1 < vp.y0 || a.y0 > vp.y1) continue;
         const p = a.pts;
         ctx.moveTo(p[0], p[1]);

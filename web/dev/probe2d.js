@@ -188,7 +188,14 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 /** Wait until the figures drawn a frame stop changing: the figure count of 4 frames within 2% of the last such sample,
  *  twice running (plans and models that load late on a slow machine: a fixed wait left the country's plan out of a
  *  gesture's first frames on CI and in it at rest, read as 14 people "lost"; software GL drew 0 figures in a fixed
- *  window right after a jump, so a size-law or a population check read nothing), or until maxMs. */
+ *  window right after a jump, so a size-law or a population check read nothing), and no fetch in flight (CI has no tile
+ *  archives: the country's plan for a new view is read from the tiles CDN through the test server, and a count steady
+ *  while that read was on its way let a pinch start before its 14 people came: lost through the gesture, there at rest),
+ *  or until maxMs. */
+const inflight = new Set(); // start times (performance.now) of fetches still on their way
+const busy = () => { const t = performance.now(); for (const s of inflight) if (t - s < 8000) return true; return false; }; // (a fetch open over 8 s, a stream or a stalled read, no longer holds a view: it made every settle wait its whole maxMs and a CI shard ran past its time)
+const fetch0 = window.fetch;
+window.fetch = function (...a) { const k = performance.now() + Math.random() * 1e-6; inflight.add(k); return fetch0.apply(this, a).finally(() => inflight.delete(k)); };
 export async function settled(maxMs = 20000) {
   // (rounds, not performance.now: a check may hold the clock while it waits)
   const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -198,7 +205,7 @@ export async function settled(maxMs = 20000) {
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
     for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
+    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
     last = n;
     await sleep(400);

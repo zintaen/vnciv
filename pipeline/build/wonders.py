@@ -24,9 +24,12 @@ UNI_SHORT = {"Đại học Quốc gia Hà Nội": ("ĐHQG Hà Nội", "VNU Hà N
              "Đại học Quốc gia Thành phố Hồ Chí Minh": ("ĐHQG TP.HCM", "VNU TP.HCM")}
 RULES = [
     {"id": "world_heritage", "kind": "landmark", "kinds": ["natural", "landmark"], "year": 2025,
-     "text": "Every UNESCO World Heritage site in Vietnam (World Heritage list as of 2025), at its Wikidata coordinates; "
-             "a serial site without its own coordinates (the Complex of Huế Monuments) is placed at the mean of its "
-             "components. Ranked by year of inscription."},
+     "text": "Every UNESCO World Heritage site in Vietnam (World Heritage list as of 2025), at its Wikidata coordinates, "
+             "except two sites made of many places, which are placed at the centre of one OpenStreetMap feature of their "
+             "core: the Complex of Huế Monuments at Ngọ Môn, the citadel's main gate (way 172657562; Wikidata gives the "
+             "complex no point of its own, and the mean of its components fell among the tombs, 3.6 km south-southwest of the "
+             "citadel), and Yên Tử – Vĩnh Nghiêm – Côn Sơn, Kiếp Bạc at Chùa Hoa Yên on Yên Tử (way 1579506026; "
+             "Wikidata's point lies 8 km south of it, at none of the site's places). Ranked by year of inscription."},
     {"id": "national_park", "kind": "natural", "kinds": ["natural"], "year": 2026,
      "text": "Every national park (vườn quốc gia) in the Vietnamese Wikipedia list of national parks (each park is "
              "established by a Government or Prime Minister decision), placed at its Wikidata coordinates (OpenStreetMap's "
@@ -54,6 +57,9 @@ PARK_IN_WH = {"Q1537215", "Q23513"}  # Cát Bà; Phong Nha–Kẻ Bàng is itsel
 # Củ Chi tunnels are in TP. Hồ Chí Minh (the old geoBoundaries border put the point in Bình Dương; kept as a guard)
 WONDER_PROVINCE = {"Q192721": "SG",
                    "Q10779404": "21"}  # Xuân Liên (Thanh Hóa): its OSM outline's centre falls just over the Nghệ An line
+# sites made of many places, placed at one OpenStreetMap feature of their core (osm_poi; centre of the way)
+WH_CORE = {"678": ("historic.json", "way", 172657562),   # Ngọ Môn, the main gate of the Huế citadel
+           "1732": ("worship.json", "way", 1579506026)}  # Chùa Hoa Yên, Yên Tử
 NATURAL_WH = {"672", "951", "1438"}  # Hạ Long Bay–Cát Bà, Phong Nha–Kẻ Bàng, Tràng An (mixed)
 SHORT = {"672": "Vịnh Hạ Long", "951": "Phong Nha–Kẻ Bàng", "1438": "Tràng An", "678": "Cố đô Huế", "948": "Phố cổ Hội An",
          "949": "Mỹ Sơn", "1328": "Hoàng thành Thăng Long", "1358": "Thành nhà Hồ", "1732": "Yên Tử"}
@@ -136,8 +142,9 @@ def build():
                         "county": W.counties[k], "cbsa": W.counties[k], "state": W.states[W.old_new[k]],
                         "curated": curated, **({"short_en": short_en} if short_en else {})})
 
-    # World Heritage: main entries have a plain numeric ref; components "678-005" place a site without coordinates
-    sites, parts = {}, {}
+    # World Heritage: main entries have a plain numeric ref (components such as "678-005" are not placed: a mean of
+    # scattered components falls outside the site's core, so a site made of many places takes WH_CORE's feature)
+    sites = {}
     for r in bindings("heritage.json"):
         ref = r["ref"]["value"]
         m = re.fullmatch(r"(\d+)(bis)?", ref)
@@ -153,12 +160,17 @@ def build():
                 d = r["year"]["value"][:10]
                 if not d.endswith("-01-01") and (s["date"] is None or d < s["date"]):
                     s["date"] = d
-        elif "-" in ref and r.get("c"):
-            parts.setdefault(ref.split("-")[0], []).append(wkt_point(r["c"]["value"]))
     for ref, s in sites.items():
-        c = s["c"] or (tuple(sum(v) / len(v) for v in zip(*parts[ref])) if ref in parts else None)
+        c = s["c"]
+        if ref in WH_CORE:
+            f, typ, oid = WH_CORE[ref]
+            el = next((e for e in json.loads((RAW / "osm_poi" / f).read_text())["elements"]
+                       if e["type"] == typ and e["id"] == oid and "center" in e), None)
+            if not el:
+                raise SystemExit(f"wonders: osm_poi/{f} has no {typ} {oid} with a centre (World Heritage {ref})")
+            c = (el["center"]["lon"], el["center"]["lat"])
         if not c:
-            continue
+            raise SystemExit(f"wonders: World Heritage {ref} has no Wikidata point: add its core feature to WH_CORE")
         add(f"wh-{ref}", s["name"], SHORT.get(ref, s["name"]), "natural" if ref in NATURAL_WH else "landmark",
             "world_heritage", *c, {"inscribed": s["year"] or INSCRIBED.get(ref),
              "inscribed_date": s["date"] if s["date"] and int(s["date"][:4]) == s["year"] else None, "whc_ref": ref}, en=s["en"])

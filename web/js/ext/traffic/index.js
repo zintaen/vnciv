@@ -14,6 +14,7 @@ import { atLen as atLenP, P, polyline, ramp } from "../street/geom.js";
 import { SPEED_TRAIN, railNet, railLine, seaLane, seaShips, shipAt } from "./routes.js";
 import { glowSprite } from "../flows/pulse.js";
 import { waterDrawnAt } from "../../render/art/water.js";
+import { roadGround } from "../../render/art/improvements.js";
 
 const MAX = 200;
 const FAR_AIRLINES = 4; // out to the region view (hex radius < 6 px): planes only on routes flown by at least this many airlines
@@ -139,7 +140,7 @@ export function install(app) {
     for (const r of d.air || []) box([r.p0[0], r.c[0], r.p1[0]], [r.p0[1], r.c[1], r.p1[1]]);
     for (const r of [...(d.sea || []), ...(d.rail || [])]) box(r.pts.map((p) => p[0]), r.pts.map((p) => p[1]));
     makeSprites();
-    return { sprites, boxes: new Float64Array(boxes) };
+    return { sprites, boxes: new Float64Array(boxes), ground: roadGround(app.w, infra?.bridges) };
   }
   function ensure() {
     if (model || loading) return;
@@ -233,6 +234,7 @@ export function install(app) {
           const ak = k < 2 ? a : a * cz;
           if (ak <= 0) continue;
           atLen(pl, head - sgn * (k + 0.5) * carW * 1.05);
+          if (!model.ground(PX, PY)) continue; // (where the rail layer cuts the line off the land: no car over the sea)
           stamp(ctx, k ? car : SPR.loco, PX, PY, sgn * DX, sgn * DY, CAR_PX * zoom * 1.05, cam, dpr, ak);
         }
         atLen(pl, head + sgn * carW * 0.4);

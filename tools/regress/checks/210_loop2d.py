@@ -142,6 +142,22 @@ CHECKS = [
                        " window.__SF = { n, far, worst: +(worst * 0.2).toFixed(2), at }; })"),
                 ("until", "!!window.__SF", 60000)],
          expect="__SF.n > 2000 && __SF.far === 0 || (console.log(JSON.stringify(__SF)), false)"),
+    # the commune borders the layer draws are its own (ext/communes decode: an arc between two communes of one province):
+    # none runs along the province borders or the land border, which the map draws from border2d's 10 m lines, so the
+    # 120 m commune line never zig-zags across the fine one; every arc of the country, an arc on that line when 80% of its
+    # middle lies within 160 m of it (owner: commune borders zig-zag at close zoom against the fine geometry)
+    dict(name="rules 2D: commune borders never redraw the fine province or land border (every commune arc)",
+         steps=[("js", "__app.ui.setMapToggle('communes', true); __app.communes.load?.()"), ("until", "!!__app.communes.state.model", 60000),
+                ("js", "fetch('data/border2d_10.json').then((r) => r.json()).then((d) => { const q = d.q, K = 4, B = new Map(), key = (i, j) => i * 65536 + j, segs = [];"
+                       " const dec = (p) => { const o = []; let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) { x += p[k]; y += p[k + 1]; o.push(x / q, y / q); } return o; }, ring = dec(d.ring);"
+                       " const add = (o) => { for (let k = 0; k + 3 < o.length; k += 2) { const s = segs.length; segs.push(o[k], o[k + 1], o[k + 2], o[k + 3]); for (let i = Math.floor(Math.min(o[k], o[k + 2]) / K); i <= Math.floor(Math.max(o[k], o[k + 2]) / K); i++) for (let j = Math.floor(Math.min(o[k + 1], o[k + 3]) / K); j <= Math.floor(Math.max(o[k + 1], o[k + 3]) / K); j++) (B.get(key(i, j)) || B.set(key(i, j), []).get(key(i, j))).push(s); } };"
+                       " for (const p of d.inner) add(dec(p)); for (const [a, b] of d.land) add(ring.slice(2 * a, 2 * b + 2));"
+                       " const near = (x, y) => { const bi = Math.floor(x / K), bj = Math.floor(y / K); for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++) for (const s of B.get(key(i, j)) || []) { const ax = segs[s], ay = segs[s + 1], dx = segs[s + 2] - ax, dy = segs[s + 3] - ay, l2 = dx * dx + dy * dy, u = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0; if (Math.hypot(x - ax - u * dx, y - ay - u * dy) < 0.8) return true; } return false; };"
+                       " const m = __app.communes.state.model; let drawn = 0, on = 0; const at = [];"
+                       " for (const a of m.arcs) { if (!a.inner) continue; drawn++; const p = a.pts, n = p.length / 2; if (n < 4) continue; let k = 0, t = 0; for (let i = 1; i < n - 1; i++) { t++; if (near(p[2 * i], p[2 * i + 1])) k++; } if (t >= 3 && k >= 0.8 * t) { on++; if (at.length < 5) at.push([Math.round(p[2]), Math.round(p[3])]); } }"
+                       " window.__CB = { arcs: m.arcs.length, drawn, on, at }; })"),
+                ("until", "!!window.__CB", 60000)],
+         expect="__CB.drawn > 5000 && __CB.on <= 3 || (console.log(JSON.stringify(__CB)), false)"),
     # hover: a figure under the pointer wins over the thin line or area under it (main.js hitLayer asks the static layers
     # from the top z down; the canals' and ferry routes' hit sits at z 50 with the waterways, under the figure layers):
     # every person and animal the people layer drew, hovered at its own point, answers as a point thing (a figure, an

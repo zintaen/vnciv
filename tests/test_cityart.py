@@ -29,7 +29,8 @@ class CityArt(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
     def test_old_quarter_rule(self):
-        """OLD_QUARTER = cities whose hex or a neighbouring hex holds a UNESCO cultural World Heritage site."""
+        """OLD_QUARTER's cities = those whose hex or a neighbouring hex holds a UNESCO cultural World Heritage site (their
+        points: node render/art/city.test.mjs)."""
         world = json.loads((WEB / "data/world.json").read_text(encoding="utf-8"))
         R, cols = world["grid"]["radius"], world["grid"]["cols"]
         W, H = math.sqrt(3) * R, 1.5 * R
@@ -39,7 +40,7 @@ class CityArt(unittest.TestCase):
         wonders = json.loads((WEB / "data/wonders.json").read_text(encoding="utf-8"))["wonders"]
         sites = [w["cell"] for w in wonders if w.get("rule") == "world_heritage" and w.get("kind") == "landmark"]
         want = {c["id"] for c in cities for s in sites if math.hypot(cx(s) - cx(c["cell"]), cy(s) - cy(c["cell"])) <= W * 1.01}
-        have = set(re.findall(r'"([^"]+)"', re.search(r"export const OLD_QUARTER = new Set\(\[(.*?)\]\)", CITY).group(1)))
+        have = set(re.findall(r'"?(\w+)"?\s*:', re.search(r"export const OLD_QUARTER = \{(.*?)\};", CITY).group(1)))
         self.assertEqual(have, want)
 
     def test_industrial_cells_rule(self):

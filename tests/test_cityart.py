@@ -63,6 +63,27 @@ class CityArt(unittest.TestCase):
         body = re.search(r"export const INDUSTRIAL_CELLS = new Set\(\[(.*?)\]\)", CITY, re.S).group(1)
         self.assertEqual({int(x) for x in re.findall(r"\d+", body)}, want)
 
+    def test_city_core_rule(self):
+        """CITY_CORE = each city's local maximum of OSM POI density (hospitals, markets, universities, places of worship;
+        a Gaussian of σ 10 map units = 2 km), climbed from its seat in 2-unit steps, where it lies more than 2 km off."""
+        poi = json.loads((WEB / "data/poi.json").read_text(encoding="utf-8"))["points"]
+        pts = [(r[0], r[1]) for k in ("hospital", "market", "university", "worship") for r in poi[k]]
+        want = {}
+        for c in json.loads((WEB / "data/cities.json").read_text(encoding="utf-8")):
+            near = [(a, b) for a, b in pts if abs(a - c["x"]) < 200 and abs(b - c["y"]) < 200]
+            dens = lambda x, y: sum(math.exp(-((x - a) ** 2 + (y - b) ** 2) / 200) for a, b in near)  # noqa: E731
+            x, y = round(c["x"]), round(c["y"])
+            while True:
+                best = max((dens(x + dx, y + dy), x + dx, y + dy) for dx in (-2, 0, 2) for dy in (-2, 0, 2))
+                if best[1:] == (x, y):
+                    break
+                x, y = best[1:]
+            if math.hypot(x - c["x"], y - c["y"]) > 10:
+                want[c["id"]] = [x, y]
+        body = re.search(r"export const CITY_CORE = \{(.*?)\n\};", CITY, re.S).group(1)
+        have = {k: [int(a), int(b)] for k, a, b in re.findall(r'"?(\w+)"?: \[(\d+), (\d+)\]', body)}
+        self.assertEqual(have, want)
+
     def test_no_us_landmarks_left(self):
         for word in ("drawChurch", "drawWaterTower", "steeple", "obelisk", "capitol dome", "cul-de-sac", "Cul-de-sac", "capitol", "Capitol"):
             self.assertNotIn(word, CITY, word)

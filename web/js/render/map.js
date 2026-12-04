@@ -15,7 +15,7 @@ import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js
 import { drawIcon, hasIcon } from "../icons.js";
 import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX } from "./art/terrain.js";
 import { SYM } from "./art/sprites.js";
-import { drawCityTile, latticeSlots, cityHexes, LATTICE_RPX, CITY_SUB } from "./art/city.js";
+import { drawCityTile, latticeSlots, cityHexes, hexLay, LATTICE_RPX, CITY_SUB } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
@@ -366,7 +366,7 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   if (Rpx <= LATTICE_RPX) {
     for (const [cell, city] of hexes) {
       if (D) D.layer = "step:60";
-      drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, opts(cell, city));
+      drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { ...opts(cell, city), lay: hexLay(w, cell, city, s) });
     }
     return;
   }
@@ -376,7 +376,7 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   const r = R * CITY_SUB, slots = [];
   for (const [cell, city] of hexes) {
     const o = opts(cell, city), sub = { ...o, Rpx: Rpx * CITY_SUB };
-    for (const q of latticeSlots(city, cell, grid.cx(cell), grid.cy(cell), R, grid, H.built)) slots.push([q, sub]);
+    for (const q of latticeSlots(city, cell, grid.cx(cell), grid.cy(cell), R, grid, H.built, w, s)) slots.push([q, sub]);
   }
   slots.sort((a, b) => a[0].y - b[0].y);
   for (const part of ["ground", "build"]) {

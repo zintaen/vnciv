@@ -10,6 +10,7 @@
 //   metroSpill(w) → Map(cell → pseudo-city)  urban neighbours of 1.5M+ metros drawn as smaller city tiles (map.js);
 //                                         terrain.js leaves them bare like real city cells
 //   OLD_QUARTER                           city ids that get an old quarter (see the rule there)
+//   CITY_CORE, coreK, hexLay              a city's real core, the centrality round it, a hex tile's layout options
 //   drawCityTile(ctx, city, x, y, R, {Rpx, s, lod, selected, stateColor, seed})
 //     ctx        2D context in WORLD transform (km; s css px per km applied)
 //     city       a cities.json record (uses population, id, capital via world.js isCapital)
@@ -19,31 +20,14 @@
 //     stateColor [r, g, b] of the owning state (crowns on towers, a few roofs, the hairline rim at close zoom)
 //     seed       per-city integer for deterministic variation (map.js passes city.cell)
 //   Draws a dot or a tile according to cityIsDot(); the caller checks cityTileVisible() first.
-//   SUBURB_ART = {ground, build}: sprite definitions {box, paint(g, upx, v, kind)} in R units (1 unit = the hex
-//     radius, kind "", "small" or "factory"), the same shape as terrain.js SPRITES entries. Urban cells (kind ""), by
-//     variant v (0-7): 0-4 townhouse rows (nhà phố liền kề) on a straight street grid, 5-7 a new urban area (khu đô
-//     thị: apartment slabs, townhouse rows, a small park); "small" (on hills) is one street of houses; "factory" is
-//     a factory estate (sheds with corrugated roofs on concrete yards, an office by the gate) on a patch of the cell,
-//     stamped on the INDUSTRIAL_CELLS hexes.
+//   SUBURB_ART = {ground, build}: sprites {box, paint(g, upx, v, kind)} in R units (terrain.js SPRITES' shape) for urban
+//     cells: v 0-4 townhouse rows, 5-7 a khu đô thị; kind "small" one street on hills, "factory" an industrial estate.
 //   INDUSTRIAL_CELLS                      hexes that hold an industrial park (see the rule there)
 //
-// How a city tile is made (the Vietnamese townscape is illustrative, drawn from the population class and a seed):
-//   village      6-10 tiled-roof houses along one or two roads, a đình (communal house) or a small chùa, garden
-//                trees and a few fields around it, straight on the terrain, within ~45% of the hex.
-//   town+        the hex gets a pale base; the built-up area is a paved pad (an asphalt street grid with a lighter
-//                kerb and a short soft feather) made of iso blocks packed edge to edge. Each block has a sidewalk
-//                and becomes: core (a podium with one or two modern towers: only the city class and up), mid
-//                (taller tube-house rows, or a modern mid-rise block), residential (rows of tube houses, nhà ống:
-//                narrow, 2-6 storeys, each its own façade colour, flat roofs with a water tank, a few small tiled
-//                roofs, laundry and balconies up close), a park (paths, trees, a pond), a market (chợ: a hall with
-//                a corrugated roof, coloured awnings round its yard) or a pagoda / đình in its courtyard. Old-quarter
-//                blocks (OLD_QUARTER cities) are rows of low, deep shophouses under dark tiled roofs. Motorbikes
-//                line the streets at close zoom. Bigger classes have smaller blocks, a bigger pad and taller towers;
-//                outside the pad the hex has scattered houses and trees.
-//   Buildings are boxes with a lit top, a half-lit south-west face and a shaded south-east face (light from the
-//   upper left), cast shadows to the lower right (one fill, so overlaps don't darken twice), crowns in the state
-//   colour, a spire on the tallest tower, windows at close zoom. The capital gets a Ba Đình-style complex: a pale
-//   stone hall with a colonnade and a stepped flat roof at the head of a square of lawn plots, with the flag.
+// How a city tile is made (illustrative, from the population class and a seed): a village is a few tiled-roof houses,
+// a đình or chùa and fields; a town+ is a paved street grid of iso blocks, each a tower podium (core), mid-rise, tube
+// houses (nhà ống), a park, a market (chợ), a pagoda / đình or old-quarter shophouses, by its centrality (coreK).
+// Boxes lit from the upper left with one shadow fill; the capital gets a Ba Đình-style hall and square.
 //
 import { hash01 } from "../../hex.js";
 import { css, mix, shade } from "../../color.js";
@@ -51,6 +35,7 @@ import { isCapital } from "../../world.js";
 import { COVER } from "../../terrain.js";
 import { lodFor } from "./lod.js";
 import { rng } from "./sprites.js";
+import { landAt, riverHalfWidthAt, waterDrawnAt } from "./water.js";
 
 /** A storey of the city art's tube houses (css px) at hex radius Rpx (tubeRow): the figures' size law keeps a person
  *  about this tall (core/scale.js, its test). */
@@ -62,19 +47,19 @@ export const cityIsDot = (city, Rpx) =>
 // --- metro spill ----------------------------------------------------------------------------------------------
 const SPILL_MIN_POP = 1.5e6;
 const spills = new WeakMap(); // world → Map(cell → pseudo-city)
-/** Neighbour hexes of big metros drawn as smaller city tiles: 1 for 1.5M+, 2 for 5M+, the most developed urban ones. */
+/** Neighbour hexes of big metros drawn as smaller city tiles: 1 for 1.5M+, 2 for 5M+; the real core's hex first. */
 export function metroSpill(w) {
   let out = spills.get(w);
   if (out) return out;
   out = new Map();
-  const { grid } = w, dev = w.pct?.developed;
+  const { grid } = w;
   for (const [cell, city] of w.cityByCell) {
     if (!(city.population >= SPILL_MIN_POP)) continue;
-    const cand = [];
+    const cc = grid.cellAt(...coreOf(city)), dev = w.pct?.developed, cand = [];
     for (let d = 0; d < 6; d++) {
       const j = grid.neighbour(cell, d);
       if (j < 0 || w.water[j] || w.cityByCell.has(j) || out.has(j) || w.cover[j] !== COVER.URBAN) continue;
-      cand.push([j, dev ? dev[j] || 0 : 50]);
+      cand.push([j, j === cc ? 1e9 : dev ? dev[j] || 0 : 50]);
     }
     cand.sort((a, b) => b[1] - a[1]);
     const n = city.population >= 5e6 ? 2 : 1;
@@ -86,9 +71,7 @@ export function metroSpill(w) {
   return out;
 }
 
-/** Is (x, y) (map units) on a hex the map draws as a city tile (a city's own hex or a metro's spill)? The ground the 2D
- *  figures stand on there is the city's art: CITY_COVER, the catalog land covers it stands for (core/rules.js habitatOk;
- *  every city of the map, a provincial town too, is drawn this way). */
+/** Is (x, y) on a city tile (a city's hex or a spill)? Its ground stands for the catalog covers CITY_COVER (habitatOk). */
 export const CITY_COVER = ["city", "town"];
 export const cityArtAt = (w, x, y) => { const c = w.grid.cellAt(x, y); return c >= 0 && (w.cityByCell.has(c) || metroSpill(w).has(c)); };
 
@@ -98,7 +81,8 @@ export const cityTileVisible = (city, Rpx) => !(Rpx < 9 && city.population < (Rp
 // --- size classes --------------------------------------------------------------------------------------------------
 //   extent   how far (hex apothem = 1) the paved pad reaches
 //   lot      block pitch in R at full zoom (never smaller than LOT_MIN_PX css px)
-//   core     centrality (0 edge … 1 centre) above which blocks get towers; mid likewise for mid-rise blocks
+//   core     centrality (coreK) above which blocks get towers; mid likewise for mid-rise
+//   reach    how far (hex radii) the centrality reaches from the core
 //   height   tallest tower in R
 //   park     share of blocks that are parks
 //   ragged   chance that an outer block is left out (an irregular edge)
@@ -107,12 +91,24 @@ export const cityTileVisible = (city, Rpx) => !(Rpx < 9 && city.population < (Rp
 //   civic    one block becomes a pagoda or a đình in its courtyard (every class but the capital, which has Ba Đình)
 export const CITY_CLASSES = [
   { id: "village", min: 0, village: true },
-  { id: "town", min: 1.5e5, extent: 0.66, lot: 0.2, core: 1.01, mid: 0.55, height: 0.2, park: 0.05, ragged: 0.4, grey: 0.08, fringe: true, civic: true },
-  { id: "city", min: 4e5, extent: 0.8, lot: 0.18, core: 0.8, mid: 0.33, height: 0.44, park: 0.06, ragged: 0.32, grey: 0.14, fringe: true, civic: true },
-  { id: "metropolis", min: 1.5e6, extent: 0.9, lot: 0.16, core: 0.5, mid: 0.18, height: 0.58, park: 0.06, ragged: 0.25, grey: 0.2, fringe: true, civic: true },
-  { id: "megalopolis", min: 5e6, extent: 0.96, lot: 0.145, core: 0.36, mid: 0.08, height: 0.68, park: 0.05, ragged: 0.12, grey: 0.26, fringe: false, civic: true },
+  { id: "town", min: 1.5e5, extent: 0.66, lot: 0.2, core: 1.01, mid: 0.55, reach: 1, height: 0.2, park: 0.05, ragged: 0.4, grey: 0.08, fringe: true, civic: true },
+  { id: "city", min: 4e5, extent: 0.8, lot: 0.18, core: 0.75, mid: 0.45, reach: 1.2, height: 0.44, park: 0.06, ragged: 0.32, grey: 0.14, fringe: true, civic: true },
+  { id: "metropolis", min: 1.5e6, extent: 0.9, lot: 0.16, core: 0.6, mid: 0.38, reach: 1.6, height: 0.58, park: 0.06, ragged: 0.25, grey: 0.2, fringe: true, civic: true },
+  { id: "megalopolis", min: 5e6, extent: 0.96, lot: 0.145, core: 0.45, mid: 0.3, reach: 2.4, height: 0.68, park: 0.05, ragged: 0.12, grey: 0.26, fringe: false, civic: true },
 ];
 const LOT_MIN_PX = 5.5;
+
+/** A city's real core, where > 2 km from its seat: the OSM POI density peak climbed from the seat (test_cityart.py). */
+export const CITY_CORE = {
+  "05": [3124, 1329], "13": [4774, 1549], "21": [4089, 2209], "22": [4041, 2812], "25": [4790, 3867], "37": [4276, 6934], "39": [4668, 7127],
+  "43": [4860, 7381], "58": [4701, 6802], "69": [4114, 1201], "73": [3904, 7782], HP: [4564, 1612], SG: [4578, 7227],
+};
+const coreOf = (city) => CITY_CORE[(city.of || city).id] ?? [(city.of || city).x, (city.of || city).y];
+/** Centrality at (x, y) of a city: 1 at its real core, 0 at its class's reach (towers thin out to tube houses). */
+export function coreK(city, x, y, R) {
+  const [kx, ky] = coreOf(city), reach = cityClass((city.of || city).population).reach ?? 1;
+  return Math.max(0, 1 - Math.hypot(x - kx, y - ky) / (reach * R)) ** 2;
+}
 
 /**
  * Cities with an old quarter (Phố Cổ-style rows of low shophouses under dark tiled roofs). Rule: the city's hex or
@@ -711,11 +707,9 @@ function paintVillage(p, seed, Rpx) {
 }
 
 // --- the street-zoom lattice ---------------------------------------------------------------------------------------
-// Past LATTICE_RPX a city hex is drawn as a lattice of tiles a quarter its size (CITY_SUB), fixed on the map: tile
-// (i, j) sits at (dx·(i + j/2), dy·j) with dx = √3·r·LATTICE_K, dy = 1.5·r·LATTICE_K (r = R·CITY_SUB), and a hex takes
-// the slots whose centre falls in it. At street zoom buildings keep a believable size instead of 2,000 px towers, and
-// the lattice never moves with the zoom. One switch, no cross-fade: the map is drawn at rest, so a cross-fade band
-// showed both arts at half alpha for good (owner: ghosted towers at scale 8–14). render/map.js draws it.
+// Past LATTICE_RPX a city hex is a lattice of tiles a quarter its size (CITY_SUB), fixed on the map: tile (i, j) at
+// (dx·(i + j/2), dy·j), dx = √3·r·LATTICE_K, dy = 1.5·r·LATTICE_K; a hex takes the slots whose centre falls in it. One
+// switch, no cross-fade (owner: ghosted towers at scale 8–14). render/map.js draws it.
 export const LATTICE_RPX = 275, CITY_SUB = 0.25;
 const LATTICE_K = 0.72, LAT_LOTS = 4; // (lots per lattice step: the lot grid of every tile lines up, gridLayout)
 // the slot's neighbours (screen offsets in r·LATTICE_K) and, for a lot equally near two slots, the half that keeps it
@@ -730,15 +724,16 @@ export function latticeOwns(x, y, R) {
   }
   return true;
 }
-const LAT_BANDS = [0.75, 0.58, 0.3], LAT_VARIANTS = 6;
+const LAT_BANDS = [0.8, 0.6, 0.42, 0.25], LAT_K = [0.6, 0.35, 0.15, -1], LAT_VARIANTS = 6;
 /**
  * The lattice tiles of a city hex (cell, centre x, y, hex radius R; grid; built: the Set of hexes drawn built up at
- * this zoom), back to front: [{x, y, i, j, d, city, seed, lay}] — what drawCityTile draws at (x, y) with radius
- * R·CITY_SUB and {seed, lay}. Against a hex that is not built up the edge slots thin out by a fixed draw (a ragged
- * edge, not the hex's outline). The city's own tile takes the slot nearest the centre (none on a metro spill); the
- * others are mid-rise rings in LAT_BANDS × LAT_VARIANTS shared sprites, towers thinning out from the city's centre.
+ * this zoom; w, s for the water), back to front: [{x, y, i, j, d, city, seed, lay}]. Slots thin out toward the edge and
+ * the suburbs; each is a LAT_BANDS band by coreK (shared sprites), a wet one its own sprite.
  */
-export function latticeSlots(city, cell, x, y, R, grid, built) {
+const slotMemo = new Map();
+export function latticeSlots(city, cell, x, y, R, grid, built, w = null, s = 0) {
+  const mk = w && `${cell}|${s}|${waterV(w)}`, m = mk && slotMemo.get(mk); // (the water tests cost ~2 ms a hex: once a zoom)
+  if (m?.built === built && m.city === city) return m.list;
   const r = R * CITY_SUB, dx = r * Math.sqrt(3) * LATTICE_K, dy = r * 1.5 * LATTICE_K;
   const spill = !!city.of, list = [];
   const j0 = Math.floor((y - R) / dy), j1 = Math.ceil((y + R) / dy);
@@ -747,12 +742,10 @@ export function latticeSlots(city, cell, x, y, R, grid, built) {
     for (let i = i0; i <= i1; i++) {
       const px = dx * (i + j / 2), py = dy * j;
       if (grid.cellAt(px, py) !== cell) continue;
-      const d = Math.hypot(px - x, py - y) / R;
-      if (d > 0.62) { // (near the edge: the hex across it built up? else thinned by a fixed draw)
-        const nb = grid.cellAt(x + (px - x) * 1.6, y + (py - y) * 1.6);
-        if (!built.has(nb) && hash01((i + 4096) * 8191 + j + 4096, 41) > 1.6 - d) continue;
-      }
-      list.push({ x: px, y: py, i, j, d });
+      const d = Math.hypot(px - x, py - y) / R, k = coreK(city, px, py, R), h = hash01((i + 4096) * 8191 + j + 4096, 41);
+      if (d > 0.5 && !built.has(grid.cellAt(x + (px - x) * 1.6, y + (py - y) * 1.6)) && h > 1.5 - d - 0.6 * (1 - k)) continue;
+      if (h < 0.35 * (1 - k) ** 3) continue;
+      list.push({ x: px, y: py, i, j, d, k });
     }
   }
   // (a smaller city's inner rings get fewer towers: c0 scaled by its class, a regional city ~0.85 of a megalopolis)
@@ -760,15 +753,35 @@ export function latticeSlots(city, cell, x, y, R, grid, built) {
   let c = null; // (the city's own tile on the slot nearest the hex's centre)
   if (!spill) for (const q of list) if (!c || q.d < c.d) c = q;
   for (const q of list) {
-    if (q === c) { Object.assign(q, { city, seed: cell, lay: { lat: true } }); continue; }
-    // (a spill hex is a step further from the city's centre than its own hex)
-    const band = Math.min(2, Math.floor((spill ? 0.5 + q.d * 0.6 : q.d) * 2.2));
+    const band = LAT_K.findIndex((t) => q.k >= t), c0 = +(LAT_BANDS[band] * f).toFixed(3);
+    const wet = w && wetNear(w, q.x, q.y, s, r) ? wetLay(w, q.x, q.y) : null;
+    if (q === c) { Object.assign(q, { city, seed: cell, lay: { lat: true, c0: +(c0 - 0.75 + cityClass(city.population).core).toFixed(3), ...wet } }); continue; }
     const h = hash01((q.i + 4096) * 8191 + q.j + 4096, 37);
-    q.city = { ...city, capital: false, population: band === 2 ? 1.6e5 : 4e5 };
+    q.city = { ...city, capital: false, population: band === 3 ? 1.6e5 : 4e5 };
     q.seed = 0x51ce + band * 16 + Math.floor(h * LAT_VARIANTS);
-    q.lay = { lat: true, c0: +(LAT_BANDS[band] * f).toFixed(3) };
+    q.lay = { lat: true, c0, ...wet };
   }
-  return list.sort((a, b) => a.y - b.y);
+  list.sort((a, b) => a.y - b.y);
+  if (mk) { if (slotMemo.size > 64) slotMemo.clear(); slotMemo.set(mk, { built, city, list }); }
+  return list;
+}
+
+// No block on drawn water (water.js waterDrawnAt): a tile near water gets lay {wet, key}, its wet lots left out.
+const RING6 = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
+const wetNear = (w, x, y, s, rad) => riverHalfWidthAt(w, x, y, s, rad) > 0 || !landAt(w, x, y) || RING6.some(([a, b]) => !landAt(w, x + a * rad, y + b * rad));
+const waterV = (w) => `${w.riverWidths ? 1 : 0}${w.coastCells ? 1 : 0}${w.isletCells ? 1 : 0}`;
+const wetLay = (w, X, Y) => ({ wet: (x, y, s, pad) => waterDrawnAt(w, X + x, Y + y, s, pad), key: `${X.toFixed(2)},${Y.toFixed(2)},${waterV(w)}` });
+/** A whole-hex tile's layout options: its core (coreK) and drawn water (wetLay). */
+const hexLays = new Map();
+export function hexLay(w, cell, city, s) {
+  const R = w.grid.R, X = w.grid.cx(cell), Y = w.grid.cy(cell), key = `${cell}|${bucket(s, 4)}|${waterV(w)}`;
+  let lay = hexLays.get(key);
+  if (lay?.w === w) return lay;
+  if (hexLays.size > 256) hexLays.clear();
+  const [kx, ky] = coreOf(city);
+  lay = { w, core: [kx - X, ky - Y, (cityClass((city.of || city).population).reach ?? 1) * R], ...(wetNear(w, X, Y, s, R * 1.1) ? wetLay(w, X, Y) : null) };
+  hexLays.set(key, lay);
+  return lay;
 }
 
 /** The hexes drawn as city art at this zoom: Map(cell → city), a city's own hex or a big metro's spill (a dot below
@@ -790,10 +803,8 @@ export function cityHexes(w, Rpx) {
 }
 
 /**
- * What the city art draws at map point (x, y) at hex radius Rpx (css px): 0 no city art here (or open ground round
- * it), 1 a street, sidewalk, park, plaza or square (somewhere to stand), 2 a block that is built on (no one stands
- * there). It reads the same layout the painter draws (gridLayout, latticeSlots), the hex tile or the lattice tile that
- * covers the point. Villages and the urban fringe stamps (terrain.js) answer 0. Cached per tile and zoom bucket.
+ * What the city art draws at (x, y) at hex radius Rpx: 0 nothing (villages, fringe stamps too), 1 somewhere to stand
+ * (street, sidewalk, park, square), 2 a built block. Reads the painter's own layout; cached per tile and zoom bucket.
  */
 const groundSlots = new Map(), groundLots = new Map();
 export function cityGroundAt(w, x, y, Rpx) {
@@ -803,7 +814,7 @@ export function cityGroundAt(w, x, y, Rpx) {
   if (Rpx <= LATTICE_RPX) {
     if (!H.built.has(cell)) return 0;
     const city = H.all.get(cell);
-    tile = { x: grid.cx(cell), y: grid.cy(cell), R: grid.R, city, seed: cell, lay: city.of ? SPILL_LAY : null, Rpx };
+    tile = { x: grid.cx(cell), y: grid.cy(cell), R: grid.R, city, seed: cell, lay: hexLay(w, cell, city, Rpx / grid.R), Rpx };
   } else {
     // the slot whose cell holds the point (latticeOwns: the nearest lattice centre, ties as the painter breaks them)
     const r = grid.R * CITY_SUB, dx = r * Math.sqrt(3) * LATTICE_K, dy = r * 1.5 * LATTICE_K;
@@ -816,10 +827,12 @@ export function cityGroundAt(w, x, y, Rpx) {
     const sc = grid.cellAt(dx * (bi + bj / 2), dy * bj);
     if (!H.built.has(sc)) return 0;
     let slots = groundSlots.get(sc);
-    if (!slots || slots.w !== w) {
+    if (!slots || slots.w !== w || slots.Rpx !== Rpx || slots.v !== waterV(w)) {
       if (groundSlots.size > 256) groundSlots.clear();
-      slots = new Map(latticeSlots(H.all.get(sc), sc, grid.cx(sc), grid.cy(sc), grid.R, grid, H.built).map((q) => [`${q.i},${q.j}`, q]));
+      slots = new Map(latticeSlots(H.all.get(sc), sc, grid.cx(sc), grid.cy(sc), grid.R, grid, H.built, w, Rpx / grid.R).map((q) => [`${q.i},${q.j}`, q]));
       slots.w = w;
+      slots.Rpx = Rpx;
+      slots.v = waterV(w);
       groundSlots.set(sc, slots);
     }
     const q = slots.get(`${bi},${bj}`);
@@ -829,7 +842,7 @@ export function cityGroundAt(w, x, y, Rpx) {
   const cls = cityClass(tile.city.population);
   if (cls.village) return 0;
   const RpxB = bucket(tile.Rpx, 4), lay = tile.lay;
-  const key = `${tile.seed}|${cls.id}|${isCapital(tile.city) ? 1 : 0}|${RpxB.toFixed(3)}|${tile.R}|${lay ? `${lay.lat ? 1 : 0}/${lay.c0}` : ""}|${tile.city.id}`;
+  const key = `${tile.seed}|${cls.id}|${isCapital(tile.city) ? 1 : 0}|${RpxB.toFixed(3)}|${tile.R}|${layKey(lay)}|${tile.city.id}`;
   let G = groundLots.get(key);
   if (!G) {
     if (groundLots.size > 512) groundLots.clear();
@@ -853,21 +866,19 @@ export function cityGroundAt(w, x, y, Rpx) {
 export const cityLayout = (city, seed, R, Rpx, lay = null) => gridLayout(cityClass(city.population), seed, R, Rpx, isCapital(city), OLD_QUARTER.has(city.id), lay);
 
 /** Blocks of the tile: {L (pitch), sw (street width), bh (block half size), lots: [{x, y, u, v, c, id, type}],
- *  fringe: [{x, y, id}]} (km). */
+ *  fringe: [{x, y, id}], holes: [{x, y}] (wet cells)} (km). */
 const EDGE_WOBBLE = 0.22;
-// lay (optional): {lat, c0}. lat: a street-zoom lattice tile (LATTICE): the lots sit on one grid shared by every tile of
-// the lattice (pitch LAT_LOTS per lattice step) and a tile keeps only the lots nearest to it, so neighbouring tiles meet
-// street to street with no block drawn twice (loop 2D: overlapping tiles drew one tile's ground over the next one's
-// towers, which read as ghosted, half-transparent towers). c0: the blocks' centrality comes from where the tile sits in
-// its city (scattered round c0 by a fixed draw per lot), not from the tile's own centre: every tile peaking in the
-// middle drew the same little downtown on every lattice step and every spill hex (owner: one stamp repeated on a grid).
+// lay (optional): {lat, c0, core: [dx, dy, reach], wet(x, y, s, pad)}. lat: a lattice tile, its lots on the grid shared by
+// every tile, keeping those nearest to it (no block drawn twice). c0: a flat centrality (scattered per lot); core: coreK.
 function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
-  const lat = !!lay?.lat, c0 = lay?.c0 ?? null;
+  const lat = !!lay?.lat, c0 = lay?.c0 ?? null, core = lay?.core, wetAt = lay?.wet, s = Rpx / R;
+  const kAt = (x, y) => Math.max(0, 1 - Math.hypot(x - core[0], y - core[1]) / core[2]) ** 2;
+  const wet = (x, y) => wetAt && [[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0]].some(([a, b]) => wetAt(x + a, y + b, s, half));
   const L = lat ? (R * LATTICE_K) / LAT_LOTS : Math.max(cls.lot * R, (LOT_MIN_PX / Rpx) * R);
   const sw = Math.max(L * 0.19, (1.3 / Rpx) * R);
   const half = L / 2, bh = half - sw / 2;
   const n = Math.ceil((R * 1.2) / L) + 1;
-  const lots = [], fringe = [];
+  const lots = [], fringe = [], holes = [];
   const H = (id, salt) => hash01(seed * 7919 + id, salt);
   const capR = capital ? squareExtent(R, Rpx, lat) : null;
   for (let u = -n; u <= n; u++) {
@@ -877,6 +888,7 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
       const reserved = capR && reservedBySquare(u * L, v * L, L, capR);
       if (lat) {
         if (!latticeOwns(x, y, R)) continue;
+        if (wet(x, y)) { holes.push({ x, y }); continue; }
         const c = Math.max(0, Math.min(1, (c0 ?? 1 - hexRho(x, y, R) / 0.9) + (H(id, 11) - 0.5) * (c0 == null ? 0.16 : 0.6)));
         lots.push({ x, y, u, v, c, id, type: reserved ? "reserved" : null });
         continue;
@@ -885,10 +897,11 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
       // hex radius read as a little hexagon, repeated over a city carpet as a honeycomb, loop 2D)
       const th = Math.atan2(y, x), wob = 1 + EDGE_WOBBLE * (0.6 * Math.sin(2 * th + H(0, 31) * 6.283) + 0.4 * Math.sin(3 * th + H(0, 32) * 6.283));
       const rho = Math.max(...foot(x, y, half, half).map((q) => hexRho(q[0], q[1], R))) / wob;
-      const rc = hexRho(x, y, R) / wob;
-      const cut = !reserved && rc > cls.extent * 0.68 && H(id, 10) < cls.ragged;
+      const rc = hexRho(x, y, R) / wob, k = core ? kAt(x, y) : null;
+      const cut = !reserved && (rc > cls.extent * 0.68 && H(id, 10) < cls.ragged || core && H(id, 9) < (1 - k) ** 2 * Math.max(0, rc / cls.extent - 0.45) * 1.6);
+      if (rho <= 0.97 && wet(x, y)) { holes.push({ x, y }); continue; }
       if (rho <= cls.extent && !cut) {
-        const c = Math.max(0, Math.min(1, (c0 ?? 1 - rc / cls.extent) + (H(id, 11) - 0.5) * (c0 == null ? 0.16 : 0.6)));
+        const c = Math.max(0, Math.min(1, (k ?? c0 ?? 1 - rc / cls.extent) + (H(id, 11) - 0.5) * (c0 == null && k == null ? 0.16 : 0.6)));
         lots.push({ x, y, u, v, c, id, type: reserved ? "reserved" : null });
       } else if (cls.fringe && rho <= 0.86) {
         fringe.push({ x, y, id });
@@ -930,7 +943,7 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
     else if (l.c > cls.mid) l.type = "mid";
     else l.type = "res";
   }
-  return { L, sw, half, bh, lots, fringe };
+  return { L, sw, half, bh, lots, fringe, holes };
 }
 
 // --- the Ba Đình complex --------------------------------------------------------------------------------------
@@ -1079,6 +1092,12 @@ function paintGrid(p, cls, seed, Rpx, capital, old, lay0 = null) {
     g.save();
     hexPath(g, 0, 0, R, 0.97);
     g.clip();
+    if (lay.holes.length) { // (not over drawn water: the river shows through)
+      const hp = new Path2D();
+      hp.rect(-2 * R, -2 * R, 4 * R, 4 * R);
+      for (const hl of lay.holes) poly(hp, foot(hl.x, hl.y, half, half));
+      g.clip(hp, "evenodd");
+    }
     const lawn = mix(mix(P.lawn, [150, 142, 100], 0.4), P.concrete, 0.2 + cls.grey * 0.7);
     const lg = g.createRadialGradient(-R * 0.08, -R * 0.1, 0, 0, 0, R * 0.97);
     lg.addColorStop(0, css(shade(lawn, 0.04)));
@@ -1737,6 +1756,7 @@ const bucket = (v, steps) => 2 ** (Math.ceil(Math.log2(v) * steps - 1e-9) / step
 
 // (a metro spill hex: towers scattered over the hex, not a second downtown in its middle; gridLayout c0)
 const SPILL_LAY = { c0: 0.62 };
+const layKey = (lay) => (lay ? `${lay.lat ? 1 : 0}/${lay.c0}/${lay.core ? 1 : 0}/${lay.key ?? ""}` : "");
 /** opts: {Rpx, s, stateColor, seed, lod, part ("ground" | "build" | null: both, paintTile), lay (gridLayout)}. */
 export function drawCityTile(ctx, city, x, y, R, opts = {}) {
   const { Rpx = R, s = 1, stateColor = [200, 200, 200] } = opts;
@@ -1770,7 +1790,7 @@ export function drawCityTile(ctx, city, x, y, R, opts = {}) {
   const kS = isBig ? kDev : kB;
   let sp = null;
   if (flat && R * kS <= MAX_BIG_RPX) {
-    const key = `${seed}|${cityClass(city.population).id}|${col.join(",")}|${capital ? 1 : 0}|${RpxB.toFixed(3)}|${detail}|${kS.toFixed(4)}|${R}|${part}|${lay ? `${lay.lat ? 1 : 0}/${lay.c0}` : ""}`;
+    const key = `${seed}|${cityClass(city.population).id}|${col.join(",")}|${capital ? 1 : 0}|${RpxB.toFixed(3)}|${detail}|${kS.toFixed(4)}|${R}|${part}|${layKey(lay)}`;
     const paint = (g, k) => paintTile(g, city, R, RpxB, k, detail, col, seed, capital, old, part, lay);
     sp = isBig ? getSprite(bigSpriteCache, key, kS, R, paint, BIG_KEEP_MS) : getSprite(spriteCache, key, kS, R, paint);
   }

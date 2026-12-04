@@ -19,7 +19,7 @@ import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
-import { clipLand, fillWater, strokeOnLand } from "./art/water.js";
+import { clipLand, clipOutLakes, fillWater, strokeOnLand } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
@@ -252,7 +252,10 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 6. City tiles.
   lap("rivers+borders"); yield;
   yield* upTo(Z.CITIES);
+  ctx.save();
+  clipOutLakes(ctx, w); // (no city block over a lake: Hồ Tây sits in Hà Nội's tiles; ext/water2d)
   yield* cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
+  ctx.restore();
   lap("cities"); yield;
 
   // 7. Sea mist around the edges of the known world.

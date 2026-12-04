@@ -842,12 +842,19 @@ export const shoreLoops = (w) => shoreGeom(w).loops; // (ext/islands2d coast.js:
  *  (ext/islands2d w.coastClip: two nonzero paths whose intersection is that land). For every "on land only" layer. */
 export function clipLand(ctx, w) {
   const K = w.coastClip;
-  if (!K) return ctx.clip(shoreGeom(w).landRegion, "evenodd");
-  ctx.clip(K.x); ctx.clip(K.y);
+  if (!K) ctx.clip(shoreGeom(w).landRegion, "evenodd");
+  else { ctx.clip(K.x); ctx.clip(K.y); }
+  clipOutLakes(ctx, w);
+}
+/** Clip the OpenStreetMap lakes out (ext/water2d w.lakePaths: the lakes in view; their islands stay in). */
+export function clipOutLakes(ctx, w) {
+  const L = w.lakePaths?.(ctx);
+  if (L) ctx.clip(L.out, "evenodd");
 }
 /** Fill the water as landAt has it (the complement of clipLand's land) in the current fill style. */
 export function fillWater(ctx, w) {
-  const K = w.coastClip;
+  const K = w.coastClip, L = w.lakePaths?.(ctx);
+  if (L) ctx.fill(L.lakes, "evenodd");
   if (!K) return ctx.fill(shoreGeom(w).waterRegion, "evenodd");
   ctx.save(); ctx.clip(K.xw); ctx.fill(K.yw); ctx.restore();
 }
@@ -879,11 +886,13 @@ export function strokeOnLand(ctx, w, path, draw) {
   ctx.restore();
 }
 
-/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
- *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water), islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt) and water2d's OpenStreetMap lakes (w.lakeAt, once loaded). The one land mask of
+ *  every land layer; a bucket lookup, cheap per frame. */
 export function landAt(w, x, y) {
   const grid = w.grid, c = grid.cellAt(x, y);
   if (c < 0) return false;
+  if (w.lakeAt?.(x, y)) return false;
   if (w.coastCells?.[c]) return w.coastAt(x, y); // (the OSM mainland coast's band, once loaded: ext/islands2d)
   if (w.isletCells?.[c]) return w.isletAt(x, y);
   const G = shoreGeom(w), R = grid.R;

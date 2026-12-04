@@ -134,11 +134,20 @@ Handoff 2026-12-01 (previous session):
   - CI-only flake: the Hậu river check failed twice on CI for #13 and passed on re-run. It didn't reproduce locally
     (plain, SW GL, CDN tiles).
 
-- MEDIUM (2026-12-04, wt/loop2d-sites): sites now stand at their true point, which shows that render/art/city.js
+- FIXED (2026-12-04, wt/loop2d-square): MEDIUM, sites now stand at their true point, which shows that render/art/city.js
   draws the capital's Ba Đình square (drawCapitalLandmark, reservedBySquare) at Hà Nội's hex centre (4113.6, 1500),
   1.9 km NW of the real Lăng (wonders.json 4120.7, 1506.6). The mausoleum reads twice at s 25-40: the square's hall and
   the Lăng glyph. Fix: lay the square out round the Lăng's true point (an offset in the tile's u, v; at lattice zoom, on
   the slot that holds the point). Same class: any city-art landmark placed by hex, not by coordinate.
+  Fix: the city art draws no named piece (the square, hall and mall are gone; the Lăng site is the one definition). Swept
+  HN, HCM, ĐN, HP, Huế, CT: found 1 (the Ba Đình complex), fixed 1. Check: city.test.mjs section 10.
+- QUESTION (2026-12-04, owner): in models mode at street zoom (s >= 6.4) a role-play square draws its modelled landmarks
+  (ext/twofive/run.js, landmarks.json, tier A/B with an asset) and the site layer draws its glyph at its true point. Two
+  share a Wikidata id with a site: Cầu Long Biên (hn) and Dinh Độc Lập (hcm). Not yet checked by eye whether the model
+  shows under the glyph (headless 2.5D loads slowly). If the owner counts glyph over model as drawn twice, the glyph
+  could step aside where the model is drawn and keep its label.
+- NOTE (2026-12-04): OLD_QUARTER styles a seed-chosen quadrant of each Hà Nội / Huế tile, not the real Phố cổ's place.
+  It is a block style, not a named landmark, so section 10 leaves it out.
 - NOTE (2026-12-04): Cố đô Huế's point (wonders.json 5043.8, 4067.8) is the mean of the serial site's components
   (pipeline/build/wonders.py rule, tombs included), about 3 km SSW of the citadel, so the glyph stands in the fields
   south of the city art. A data decision (owner): the citadel's own point, or keep the published mean.

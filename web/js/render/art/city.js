@@ -1,6 +1,7 @@
 // City-tile art: the city-centre hex (a village, or a pseudo-isometric street grid that grows from a small town into
-// a dense skyline), the capital's Ba Đình square and hall, the small marker used for cities when hexes are too small
-// for a tile, and the urban-fringe art that terrain.js stamps on urban cells.
+// a dense skyline), the small marker used for cities when hexes are too small for a tile, and the urban-fringe art that
+// terrain.js stamps on urban cells. It draws no named landmark: a real one (Lăng Chủ tịch Hồ Chí Minh, Dinh Độc Lập…)
+// is a map site, drawn once at its true point (ext/layers/model.js; its lots left out here, w.siteAt).
 //
 // Interface (used by render/map.js, render/art/terrain.js and web/dev/gallery.js):
 //
@@ -27,7 +28,7 @@
 // How a city tile is made (illustrative, from the population class and a seed): a village is a few tiled-roof houses,
 // a đình or chùa and fields; a town+ is a paved street grid of iso blocks, each a tower podium (core), mid-rise, tube
 // houses (nhà ống), a park, a market (chợ), a pagoda / đình or old-quarter shophouses, by its centrality (coreK).
-// Boxes lit from the upper left with one shadow fill; the capital gets a Ba Đình-style hall and square.
+// Boxes lit from the upper left with one shadow fill.
 //
 import { hash01 } from "../../hex.js";
 import { css, mix, shade } from "../../color.js";
@@ -88,7 +89,7 @@ export const cityTileVisible = (city, Rpx) => !(Rpx < 9 && city.population < (Rp
 //   ragged   chance that an outer block is left out (an irregular edge)
 //   grey     how grey the base of the hex is (0 green … 1 concrete)
 //   fringe   houses and trees on the unpaved rest of the hex
-//   civic    one block becomes a pagoda or a đình in its courtyard (every class but the capital, which has Ba Đình)
+//   civic    one block becomes a pagoda or a đình in its courtyard
 export const CITY_CLASSES = [
   { id: "village", min: 0, village: true },
   { id: "town", min: 1.5e5, extent: 0.66, lot: 0.2, core: 1.01, mid: 0.55, reach: 1, height: 0.2, park: 0.05, ragged: 0.4, grey: 0.08, fringe: true, civic: true },
@@ -843,7 +844,7 @@ export function cityGroundAt(w, x, y, Rpx) {
   const cls = cityClass(tile.city.population);
   if (cls.village) return 0;
   const RpxB = bucket(tile.Rpx, 4), lay = tile.lay;
-  const key = `${tile.seed}|${cls.id}|${isCapital(tile.city) ? 1 : 0}|${RpxB.toFixed(3)}|${tile.R}|${layKey(lay)}|${tile.city.id}`;
+  const key = `${tile.seed}|${cls.id}|${RpxB.toFixed(3)}|${tile.R}|${layKey(lay)}|${tile.city.id}`;
   let G = groundLots.get(key);
   if (!G) {
     if (groundLots.size > 512) groundLots.clear();
@@ -857,21 +858,21 @@ export function cityGroundAt(w, x, y, Rpx) {
   if (!l) return 0;
   const m = Math.max(Math.abs(u - lu * G.L), Math.abs(v - lv * G.L)); // (0 at the block's middle, bh at its kerb)
   if (m > G.bh - G.L * 0.035) return 1; // (the street round the block, or its sidewalk)
-  if (l.type === "park" || l.type === "reserved") return 1;
+  if (l.type === "park") return 1;
   return l.type === "civic" && m > G.bh * 0.6 ? 1 : 2; // (a pagoda stands in the middle of its paved courtyard)
 }
 
 // --- street-grid layout ----------------------------------------------------------------------------------------------
 
 /** The blocks a town or city tile lays out (gridLayout; tests and cityGroundAt read the painter's own layout). */
-export const cityLayout = (city, seed, R, Rpx, lay = null) => gridLayout(cityClass(city.population), seed, R, Rpx, isCapital(city), OLD_QUARTER.has(city.id), lay);
+export const cityLayout = (city, seed, R, Rpx, lay = null) => gridLayout(cityClass(city.population), seed, R, Rpx, OLD_QUARTER.has(city.id), lay);
 
 /** Blocks of the tile: {L (pitch), sw (street width), bh (block half size), lots: [{x, y, u, v, c, id, type}],
  *  fringe: [{x, y, id}], holes: [{x, y}] (wet cells)} (km). */
 const EDGE_WOBBLE = 0.22;
 // lay (optional): {lat, c0, core: [dx, dy, reach], wet(x, y, s, pad)}. lat: a lattice tile, its lots on the grid shared by
 // every tile, keeping those nearest to it (no block drawn twice). c0: a flat centrality (scattered per lot); core: coreK.
-function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
+function gridLayout(cls, seed, R, Rpx, old, lay = null) {
   const lat = !!lay?.lat, c0 = lay?.c0 ?? null, core = lay?.core, wetAt = lay?.wet, s = Rpx / R;
   const kAt = (x, y) => Math.max(0, 1 - Math.hypot(x - core[0], y - core[1]) / core[2]) ** 2;
   // (a site's base: the block's middle within its half pitch, ponytail: a disc test on a diamond block, fine at lot scale)
@@ -882,17 +883,15 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
   const n = Math.ceil((R * 1.2) / L) + 1;
   const lots = [], fringe = [], holes = [];
   const H = (id, salt) => hash01(seed * 7919 + id, salt);
-  const capR = capital ? squareExtent(R, Rpx, lat) : null;
   for (let u = -n; u <= n; u++) {
     for (let v = -n; v <= n; v++) {
       const [x, y] = iso(u * L, v * L);
       const id = (u + 64) * 131 + (v + 64);
-      const reserved = capR && reservedBySquare(u * L, v * L, L, capR);
       if (lat) {
         if (!latticeOwns(x, y, R)) continue;
         if (wet(x, y)) { holes.push({ x, y }); continue; }
         const c = Math.max(0, Math.min(1, (c0 ?? 1 - hexRho(x, y, R) / 0.9) + (H(id, 11) - 0.5) * (c0 == null ? 0.16 : 0.6)));
-        lots.push({ x, y, u, v, c, id, type: reserved ? "reserved" : null });
+        lots.push({ x, y, u, v, c, id, type: null });
         continue;
       }
       // (the built-up edge wavers with the angle by a fixed draw per tile, ± EDGE_WOBBLE: a stack of blocks cut at one
@@ -900,11 +899,11 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
       const th = Math.atan2(y, x), wob = 1 + EDGE_WOBBLE * (0.6 * Math.sin(2 * th + H(0, 31) * 6.283) + 0.4 * Math.sin(3 * th + H(0, 32) * 6.283));
       const rho = Math.max(...foot(x, y, half, half).map((q) => hexRho(q[0], q[1], R))) / wob;
       const rc = hexRho(x, y, R) / wob, k = core ? kAt(x, y) : null;
-      const cut = !reserved && (rc > cls.extent * 0.68 && H(id, 10) < cls.ragged || core && H(id, 9) < (1 - k) ** 2 * Math.max(0, rc / cls.extent - 0.45) * 1.6);
+      const cut = rc > cls.extent * 0.68 && H(id, 10) < cls.ragged || core && H(id, 9) < (1 - k) ** 2 * Math.max(0, rc / cls.extent - 0.45) * 1.6;
       if (rho <= 0.97 && wet(x, y)) { holes.push({ x, y }); continue; }
       if (rho <= cls.extent && !cut) {
         const c = Math.max(0, Math.min(1, (k ?? c0 ?? 1 - rc / cls.extent) + (H(id, 11) - 0.5) * (c0 == null && k == null ? 0.16 : 0.6)));
-        lots.push({ x, y, u, v, c, id, type: reserved ? "reserved" : null });
+        lots.push({ x, y, u, v, c, id, type: null });
       } else if (cls.fringe && rho <= 0.86) {
         fringe.push({ x, y, id });
       }
@@ -934,7 +933,7 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
     const market = best((l) => l.c > 0.45 && l.c < 0.82, 14);
     if (market) market.type = "market";
   }
-  if (cls.civic && free.length >= 8 && !capital) {
+  if (cls.civic && free.length >= 8) {
     const civ = best((l) => l.c > 0.3 && l.c < 0.75, 16);
     if (civ) civ.type = "civic";
   }
@@ -946,108 +945,6 @@ function gridLayout(cls, seed, R, Rpx, capital, old, lay = null) {
     else l.type = "res";
   }
   return { L, sw, half, bh, lots, fringe, holes };
-}
-
-// --- the Ba Đình complex --------------------------------------------------------------------------------------
-
-function squareExtent(R, Rpx, lat = false) {
-  const q = R * 0.1 * Math.max(1, Math.min(1.5, 26 / Rpx)); // grows a bit when zoomed out, to stay legible
-  // (a lattice tile: the mall stays inside the tile's own cell, LATTICE)
-  return { q, half: q * 2.9, mallFrom: q * 2.9, mallTo: Math.min(R * (lat ? 0.6 : 0.78), q * 8.5), mallHalf: q * 1.05 };
-}
-function reservedBySquare(u, v, L, C) {
-  const h = L * 0.5;
-  const inSq = Math.abs(u) - h < C.half && Math.abs(v) - h < C.half;
-  const inMall = u + h > C.mallFrom && u - h < C.mallTo && Math.abs(v) - h < C.mallHalf;
-  return inSq || inMall;
-}
-
-/** Ba Đình square: a stone forecourt round the hall, then a long square of lawn plots between paved walks. */
-function paintSquareGround(p, C) {
-  const g = p.g;
-  fillPoly(g, foot(0, 0, C.half, C.half), css(P.plaza));
-  fillPoly(g, foot(0, 0, C.half * 0.82, C.half * 0.82), css(P.plazaInner));
-  const mu = (C.mallFrom + C.mallTo) / 2, mh = (C.mallTo - C.mallFrom) / 2;
-  fillPoly(g, foot(...iso(mu, 0), mh, C.mallHalf), css(P.plazaInner));
-  // lawn plots in a grid (the square's grass squares), 2 across and as many along as fit
-  const nu = Math.max(3, Math.round(mh / (C.mallHalf * 0.55))), du = (2 * mh) / nu, dv = C.mallHalf;
-  const plots = new Path2D();
-  for (let i = 0; i < nu; i++) {
-    for (const sv of [-0.5, 0.5]) poly(plots, foot(...iso(C.mallFrom + du * (i + 0.5), sv * dv), du * 0.4, dv * 0.4));
-  }
-  g.fillStyle = css(P.lawn);
-  g.fill(plots);
-}
-
-/** Items to draw in depth order for the Ba Đình complex: [{y, draw()}]. */
-function squareItems(p, C) {
-  const items = [];
-  const q = C.q;
-  // tree rows along the square
-  if (p.detail >= 1) {
-    const nT = Math.max(2, Math.floor((C.mallTo - C.mallFrom - q) / Math.max(q * 0.9, p.px(5))));
-    for (let k = 0; k <= nT; k++) {
-      const u = C.mallFrom + q * 0.5 + ((C.mallTo - C.mallFrom - q * 1.6) * k) / nT;
-      for (const sv of [-1.08, 1.08]) {
-        const [tx, ty] = iso(u, sv * C.mallHalf);
-        items.push({ y: ty, draw: () => p.tree(tx, ty, Math.max(q * 0.22, p.px(1.6))) });
-      }
-    }
-  }
-  // the flagpole in the middle of the square
-  const [fx, fy] = iso(C.mallFrom + (C.mallTo - C.mallFrom) * 0.42, 0);
-  items.push({ y: fy, draw: () => flagpole(p, fx, fy, q * 2.4, q) });
-  // the hall: a long pale-stone block (long axis along B) on a stepped base, a colonnade of square pillars facing the
-  // square (the south-east face), a stepped flat roof and the flag
-  items.push({
-    y: 0,
-    draw: () => {
-      const g = p.g, stone = [206, 204, 196];
-      const base = q * 0.14, wallH = q * 0.6;
-      const F0 = foot(0, 0, q * 1.1, q * 2.65), F = foot(0, 0, q * 0.95, q * 2.5);
-      p.shadow(F0, base + wallH + q * 0.3);
-      p.box(F0, 0, base, shade(stone, -0.12));
-      p.box(F, base, wallH, stone);
-      // the colonnade: a dark loggia behind square pillars on the face toward the square
-      const [, E, S] = F.map((v) => up(v, base));
-      const pt = (t, z) => [S[0] + (E[0] - S[0]) * t, S[1] + (E[1] - S[1]) * t - z];
-      fillPoly(g, [pt(0.04, wallH * 0.08), pt(0.96, wallH * 0.08), pt(0.96, wallH * 0.82), pt(0.04, wallH * 0.82)], "rgba(52,52,50,.85)");
-      const n = p.detail >= 1 ? 14 : 8, pw = 0.42 / n;
-      for (let k = 0; k < n; k++) {
-        const t = (k + 0.5) / n;
-        fillPoly(g, [pt(t - pw, wallH * 0.04), pt(t + pw, wallH * 0.04), pt(t + pw, wallH * 0.86), pt(t - pw, wallH * 0.86)], css(shade(stone, 0.06)));
-      }
-      // stepped flat roof
-      p.box(foot(0, -(base + wallH), q * 0.8, q * 2.3), 0, q * 0.14, shade(stone, -0.04));
-      p.box(foot(0, -(base + wallH + q * 0.14), q * 0.55, q * 1.6), 0, q * 0.12, shade(stone, 0.02));
-      flagpole(p, 0, -(base + wallH + q * 0.26), q * 0.9, q * 0.6);
-    },
-  });
-  return items;
-}
-
-/** A flagpole at (x, y) of height h with the national flag (red, gold star) of width ~fw. */
-function flagpole(p, x, y, h, fw) {
-  const g = p.g;
-  g.beginPath();
-  g.moveTo(x, y);
-  g.lineTo(x, y - h);
-  g.strokeStyle = "rgba(230,230,226,.95)";
-  g.lineWidth = Math.max(p.px(0.7), fw * 0.05);
-  g.stroke();
-  const w = Math.max(p.px(4), fw * 0.7), fh = w * 0.66, y0 = y - h;
-  g.beginPath();
-  g.moveTo(x, y0);
-  g.quadraticCurveTo(x + w * 0.5, y0 - fh * 0.12, x + w, y0 + fh * 0.05);
-  g.lineTo(x + w, y0 + fh * 1.05);
-  g.quadraticCurveTo(x + w * 0.5, y0 + fh * 0.88, x, y0 + fh);
-  g.closePath();
-  g.fillStyle = "#da251d";
-  g.fill();
-  g.beginPath();
-  star(g, x + w * 0.5, y0 + fh * 0.52, fh * 0.3);
-  g.fillStyle = "#ffcd00";
-  g.fill();
 }
 
 // --- painting a whole tile ---------------------------------------------------------------------------------------
@@ -1080,7 +977,7 @@ function paintTile(g, city, R, Rpx, dev, detail, col, seed, capital, old, part =
 /** Town and bigger: pale base, paved street grid, block fills; returns the standing items. */
 function paintGrid(p, cls, seed, Rpx, capital, old, lay0 = null) {
   const g = p.g, R = p.R;
-  const lay = gridLayout(cls, seed, R, Rpx, capital, old, lay0);
+  const lay = gridLayout(cls, seed, R, Rpx, old, lay0);
   const lat = !!lay0?.lat;
   const { L, half, bh, lots, fringe } = lay;
   const ci = CITY_CLASSES.indexOf(cls);
@@ -1141,7 +1038,6 @@ function paintGrid(p, cls, seed, Rpx, capital, old, lay0 = null) {
   const paths = { walk: new Path2D(), paved: new Path2D(), park: new Path2D(), plaza: new Path2D() };
   const parkWalks = new Path2D();
   for (const l of lots) {
-    if (l.type === "reserved") continue;
     poly(paths.walk, foot(l.x, l.y, bh, bh));
     const kind = l.type === "park" ? "park" : l.type === "civic" ? "plaza" : "paved";
     const F = foot(l.x, l.y, bh - swk, bh - swk);
@@ -1193,7 +1089,7 @@ function paintGrid(p, cls, seed, Rpx, capital, old, lay0 = null) {
     const bikes = P.bikes.map(() => new Path2D());
     const br = Math.max(p.px(0.55), L * 0.02);
     for (const l of lots) {
-      if (l.type === "reserved" || l.type === "park") continue;
+      if (l.type === "park") continue;
       for (let k = 0; k < 5; k++) {
         const t = (r0(l.id, 300 + k) - 0.5) * 1.7 * bh, side = k % 2 ? iso(t, bh + br * 1.4) : iso(bh + br * 1.4, t);
         const bx = l.x + side[0], by = l.y + side[1];
@@ -1207,8 +1103,6 @@ function paintGrid(p, cls, seed, Rpx, capital, old, lay0 = null) {
       g.fill(bikes[k]);
     });
   }
-  const C = capital ? squareExtent(R, Rpx, lat) : null;
-  if (C) paintSquareGround(p, C);
 
   // 6. Everything that stands up.
   const items = [];
@@ -1292,7 +1186,6 @@ function paintGrid(p, cls, seed, Rpx, capital, old, lay0 = null) {
       }
     }
   }
-  if (C) items.push(...squareItems(p, C));
   return items;
 }
 
@@ -1838,7 +1731,7 @@ export function drawCityDot(ctx, x, y, R, { Rpx, s, capital = false, population 
   if (capital) drawCapitalLandmark(ctx, x, y - r * 0.05, r * 4.2, { s });
 }
 
-/** The capital marker used with dots: a small gold star (the full tile has the Ba Đình hall and square instead). */
+/** The capital marker used with dots: a small gold star. */
 export function drawCapitalLandmark(ctx, x, y, R, { s = 1 } = {}) {
   ctx.beginPath();
   star(ctx, x, y, Math.max(R * 0.2, 3.2 / s));

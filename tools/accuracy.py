@@ -32,8 +32,11 @@ not); landmarks ≤ 2 m position and ≤ 5° orientation where an OSM footprint 
 runs --gate. Needs the local archives (web/dev/game, web/dev/streets) and the full-tag store, or its extract:
 
     uv run --group h3 python tools/accuracy.py --extract       # build data/interim/osmfull/accuracy.sqlite from the store
+    uv run --group h3 python tools/accuracy.py --publish       # owner: put it (gzip) on the tiles CDN, as PUBLISHED names
+    python3 tools/accuracy.py --fetch                          # CI, a fresh clone: fetch it from the CDN (hash-checked)
 
-The extract (39 MB, backed up in the private store: tools/store.py pull data/interim/osmfull/accuracy.sqlite) holds only
+The extract (39 MB, 24 MB gzip; OSM, ODbL) is on the public tiles CDN under its content hash (data/accuracy-extract.json)
+and backed up in the private store (tools/store.py pull data/interim/osmfull/accuracy.sqlite). It holds only
 what the gate reads: the store's rows of every highway way that reaches a scene or a street tile sampled every
 EXTRACT_EVERY, the landmark ways and the catalog's elements (same table, same rows in the same order: the gate's numbers
 are identical), the archipelago scenes' highway ways and the place footprints of data/interim/game_landmarks. The gate
@@ -47,17 +50,43 @@ import sqlite3
 import sys
 from pathlib import Path
 
-import numpy as np
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+PUBLISHED = ROOT / "data/accuracy-extract.json"
+EXTRACT = ROOT / "data/interim/osmfull/accuracy.sqlite"
+
+
+def fetch_extract():
+    """The published extract (PUBLISHED: url, sha256 of the gzip, sha256 of the sqlite) into EXTRACT, unless it is
+    already there. Standard library only: CI runs it before installing anything."""
+    import hashlib
+    import urllib.request
+    pub = json.loads(PUBLISHED.read_text())
+    if EXTRACT.exists() and hashlib.sha256(EXTRACT.read_bytes()).hexdigest() == pub["sqlite_sha256"]:
+        print(f"{EXTRACT.relative_to(ROOT)}: already in place")
+        return
+    req = urllib.request.Request(pub["url"], headers={"User-Agent": "vnciv-accuracy"})
+    b = urllib.request.urlopen(req, timeout=120).read()
+    if hashlib.sha256(b).hexdigest() != pub["sha256"]:
+        sys.exit(f"--fetch: {pub['url']} does not match its sha256 in {PUBLISHED.name}")
+    EXTRACT.parent.mkdir(parents=True, exist_ok=True)
+    tmp = EXTRACT.with_suffix(".part")
+    tmp.write_bytes(gzip.decompress(b))
+    tmp.replace(EXTRACT)
+    print(f"{EXTRACT.relative_to(ROOT)}: fetched {len(b) / 1e6:.1f} MB from {pub['url']}")
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--fetch"]:  # (before numpy and the pipeline: CI has neither yet)
+    fetch_extract()
+    sys.exit(0)
+
+import numpy as np  # noqa: E402
 from pipeline.build import game_city as GC  # noqa: E402
 from pipeline.build import game_landmarks as GL  # noqa: E402
 from pipeline.build import game_streets as GS  # noqa: E402
 from pipeline.build.h3grid import to_map  # noqa: E402
 
 FULL = ROOT / "data/interim/osmfull/osm.sqlite"
-EXTRACT = ROOT / "data/interim/osmfull/accuracy.sqlite"
 EXTRACT_EVERY = 100  # the street tiles the extract covers: the gate's default sample
 STORE = EXTRACT if EXTRACT.exists() else FULL
 
@@ -844,6 +873,52 @@ def build_extract():
     db.close()
     tmp.replace(EXTRACT)
     print(f"{EXTRACT.relative_to(ROOT)}: {len(ids)} rows, {EXTRACT.stat().st_size / 1e6:.1f} MB")
+    record_extract()
+
+
+def gz_extract():
+    """EXTRACT gzipped with mtime 0 (the same bytes every time) → (bytes, sha256, the CDN url its hash names)."""
+    import hashlib
+    gz = gzip.compress(EXTRACT.read_bytes(), 9, mtime=0)
+    sha = hashlib.sha256(gz).hexdigest()
+    return gz, sha, f"https://tiles.atlasvn.online/osm/accuracy-{sha[:20]}.sqlite.gz"
+
+
+def record_extract():
+    """PUBLISHED: where --publish puts the extract and --fetch finds it (committed)."""
+    import hashlib
+    gz, sha, url = gz_extract()
+    PUBLISHED.write_text(json.dumps(dict(
+        what="The accuracy gate's OSM extract (tools/accuracy.py --extract; OpenStreetMap contributors, ODbL), gzipped "
+             "on the tiles CDN under its content hash (--publish): tools/accuracy.py --fetch puts it at "
+             + str(EXTRACT.relative_to(ROOT)),
+        url=url, sha256=sha, bytes=len(gz), sqlite_sha256=hashlib.sha256(EXTRACT.read_bytes()).hexdigest(),
+        osm_date=GC.OSM_DATE), indent=1) + "\n")
+    print(f"{PUBLISHED.relative_to(ROOT)}: {url} ({len(gz) / 1e6:.1f} MB)")
+
+
+def publish_extract():
+    """Owner: the extract PUBLISHED names, to the tiles CDN (bucket and upload of tools/store.py web-push: wrangler,
+    logged in), then checked through the CDN."""
+    import hashlib
+    import subprocess
+    import tempfile
+    sys.path.insert(0, str(ROOT / "tools"))
+    import store
+    gz, sha, url = gz_extract()
+    if json.loads(PUBLISHED.read_text())["sha256"] != sha:
+        sys.exit(f"{EXTRACT.name} is not the one {PUBLISHED.name} names: run --extract, commit {PUBLISHED.name}")
+    if store.fetch(url) is None:
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.gz"
+            f.write_bytes(gz)
+            subprocess.run(store.WRANGLER + ["r2", "object", "put", f"{store.WEB_BUCKET}/{url.split('/', 3)[3]}",
+                                             "--file", str(f), "--content-type", "application/gzip",
+                                             "--cache-control", store.IMMUTABLE, "--remote"], cwd=ROOT, check=True)
+    b = store.fetch(url)
+    if b is None or hashlib.sha256(b).hexdigest() != sha:
+        sys.exit(f"--publish: {url} does not answer with the extract's bytes")
+    print(f"{url}: on the CDN, {len(gz) / 1e6:.1f} MB")
 
 
 # --- report -------------------------------------------------------------------------------------------------------------
@@ -867,9 +942,13 @@ def main(argv=None):
     ap.add_argument("--refresh", action="store_true", help="with --catalog: fetch Wikidata again")
     ap.add_argument("--extract", action="store_true", help="build data/interim/osmfull/accuracy.sqlite from the full-tag store")
     ap.add_argument("--full", action="store_true", help="read the full-tag store even when the extract is there")
+    ap.add_argument("--publish", action="store_true", help="put the extract on the tiles CDN (owner: wrangler login)")
     a = ap.parse_args(argv)
-    if a.extract:
-        build_extract()
+    if a.extract or a.publish:
+        if a.extract:
+            build_extract()
+        if a.publish:
+            publish_extract()
         return 0
     global STORE
     STORE = FULL if a.full else STORE

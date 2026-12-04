@@ -76,8 +76,7 @@ class G3Data(unittest.TestCase):
     def test_mode_hooks_and_lazy(self):
         mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), *sorted((GAME / "features").glob("*.js"))])  # (mode.js, its split-out parts and its features)
         self.assertIn('import("../play.js")', mode)
-        for hook in ("S.play?.entered(id, S.via)", "this.via = o.leg.id", "S.play?.events(m)", "S.play?.detach()"):
-            self.assertIn(hook, mode)
+        self.assertIn("this.via = o.leg.id", mode)  # (the hooks themselves: web/js/ext/game/features.test.mjs, by behaviour)
         self.assertNotRegex((GAME / "index.js").read_text(), r'^import .*(play|quests|cards|events)\.js', "lazy")
         # the pure modules stay importable by the Worker: no DOM or i18n imports
         for f in ("quests.js", "events.js"):

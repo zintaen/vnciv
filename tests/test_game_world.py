@@ -23,7 +23,7 @@ class WorldWiring(unittest.TestCase):
         self.mode = "\n".join(p.read_text(encoding="utf-8") for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js"))])  # (and its split-out parts)
 
     def test_no_old_speeds_or_cutscene(self):
-        self.assertNotIn("WALK = 6", self.mode)
+        # (the walking pace: web/js/ext/game/features.test.mjs reads live.js WALK / RUN)
         self.assertNotIn("R.ride(", self.mode)  # (the G1.5 vignettes are gone: ride.js createRide in the world)
         self.assertIn("createRide(", self.mode)
         self.assertIn("createStream(", self.mode)

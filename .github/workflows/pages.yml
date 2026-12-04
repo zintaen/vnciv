@@ -42,6 +42,10 @@ jobs:
       # part are committed; they must be exactly what their sources give (a merge regenerates them: .gitattributes)
       - name: Generated files match their sources
         run: uv run python tools/regen.py --check
+      # TypeScript as a checker only (no build, no .ts): tsconfig.check.json lists the folders it covers (web/js/core
+      # first); a new type error fails here. Pinned: a TypeScript release changes what it reports.
+      - name: Type check (tsc --checkJs)
+        run: npx --yes -p typescript@7.0.2 tsc -p tsconfig.check.json
       - name: JS syntax
         # every file is an ES module; plain `node --check` parses .js as a script and misses module-only errors
         run: |

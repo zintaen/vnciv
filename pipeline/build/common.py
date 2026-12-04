@@ -95,3 +95,71 @@ def wkt_point(s):
     """'Point(lon lat)' → (lon, lat)."""
     a, b = s[s.index("(") + 1: s.index(")")].split()
     return float(a), float(b)
+
+
+def stitch(ways):
+    """Join way segments ([(lon, lat)...]) into closed rings by matching end points."""
+    segs = [list(w) for w in ways if len(w) >= 2]
+    rings = []
+    while segs:
+        ring = segs.pop()
+        changed = True
+        while ring[0] != ring[-1] and changed:
+            changed = False
+            for k, s in enumerate(segs):
+                if s[0] == ring[-1]:
+                    ring += s[1:]
+                elif s[-1] == ring[-1]:
+                    ring += s[-2::-1]
+                elif s[-1] == ring[0]:
+                    ring = s[:-1] + ring
+                elif s[0] == ring[0]:
+                    ring = s[:0:-1] + ring
+                else:
+                    continue
+                segs.pop(k)
+                changed = True
+                break
+        if ring[0] == ring[-1] and len(ring) >= 4:
+            rings.append(ring)
+    return rings
+
+
+def rings(e):
+    """(outer rings, inner rings) [[(lon, lat)…]…] of a way or multipolygon relation, stitched closed."""
+    if e["type"] == "way":
+        return stitch([[(p["lon"], p["lat"]) for p in e.get("geometry", []) if p]]), []
+    mem = [m for m in e.get("members", []) if m.get("type") == "way" and m.get("geometry")]
+    pts = lambda m: [(p["lon"], p["lat"]) for p in m["geometry"] if p]
+    return (stitch([pts(m) for m in mem if m.get("role") != "inner"]),
+            stitch([pts(m) for m in mem if m.get("role") == "inner"]))
+
+
+OUTSIDE_MAX_M = 1000  # a park or protected-area point may lie this far outside its own outline (edge noise)
+INSIDE_M = (200, 100, 400, 800)  # a moved point stands this far inside the edge (the first step that is inside)
+
+
+def into_outline(W: World, rings, lon, lat):
+    """(lon, lat, metres the point lay outside) for a site with closed outline rings [[(lon, lat)…]…] (even-odd): a point
+    more than OUTSIDE_MAX_M outside moves across the outline's nearest edge, just inside it (INSIDE_M in)."""
+    from ..geo import Shape
+    shape = Shape([[W.proj(*p) for p in r] for r in rings])
+    px, py = W.proj(lon, lat)
+    if not shape.rings or shape.contains(px, py):
+        return lon, lat, 0.0
+
+    def near(a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((px - a[0]) * dx + (py - a[1]) * dy) / ((dx * dx + dy * dy) or 1)))
+        x, y = a[0] + t * dx, a[1] + t * dy
+        return math.hypot(x - px, y - py), x, y
+    d, ex, ey = min(near(a, b) for r in shape.rings for a, b in zip(r, r[1:] + r[:1]))
+    out_m = d / UNIT * 1000
+    if out_m <= OUTSIDE_MAX_M:
+        return lon, lat, out_m
+    ux, uy = (ex - px) / d, (ey - py) / d
+    for m in INSIDE_M:  # past the edge along the same line; a thin spot of the outline may need a longer step
+        x, y = ex + ux * m / 1000 * UNIT, ey + uy * m / 1000 * UNIT
+        if shape.contains(x, y):
+            return (*W.proj.inverse(x, y), out_m)
+    return lon, lat, out_m  # no inside point on that line: left as it is

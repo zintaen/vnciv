@@ -838,16 +838,25 @@ export function shoreRegions(w) {
 }
 export const shoreLoops = (w) => shoreGeom(w).loops; // (ext/islands2d coast.js: the grid's land as a nonzero path)
 
+/** Does the map draw the OSM mainland coast now (ext/islands2d: loaded, and the zoom at or past its COAST_RPX)? One
+ *  coast a zoom: below it the map draws the grid's smoothed shore, and every layer that follows the shore (clipLand,
+ *  fillWater, strokeOnLand, landAt, surfArcs) follows that one, not the OSM line kilometres off it (owner, Cần Giờ:
+ *  TP.HCM's outline on the OSM coast and the drawn shore 2 km out, two parallel coastlines at the country zoom). The
+ *  zoom is the static render's in progress (render/map.js w.drawRpx), else the camera's. */
+export function coastLive(w) {
+  return !!w.coastClip && (w.drawRpx ?? w.camRpx?.() ?? Infinity) >= (w.coastMinRpx ?? 0);
+}
+
 /** Clip to the land as landAt has it: the grid's smoothed shore, and inside the OSM coast's band that coast
  *  (ext/islands2d w.coastClip: two nonzero paths whose intersection is that land). For every "on land only" layer. */
 export function clipLand(ctx, w) {
-  const K = w.coastClip;
+  const K = coastLive(w) && w.coastClip;
   if (!K) return ctx.clip(shoreGeom(w).landRegion, "evenodd");
   ctx.clip(K.x); ctx.clip(K.y);
 }
 /** Fill the water as landAt has it (the complement of clipLand's land) in the current fill style. */
 export function fillWater(ctx, w) {
-  const K = w.coastClip;
+  const K = coastLive(w) && w.coastClip;
   if (!K) return ctx.fill(shoreGeom(w).waterRegion, "evenodd");
   ctx.save(); ctx.clip(K.xw); ctx.fill(K.yw); ctx.restore();
 }
@@ -866,7 +875,7 @@ export function strokeOnLand(ctx, w, path, draw) {
       G.shoreLine.closePath();
     }
   }
-  const K = w.coastClip;
+  const K = coastLive(w) && w.coastClip;
   ctx.save();
   clipLand(ctx, w);
   draw(path, 1);
@@ -884,7 +893,7 @@ export function strokeOnLand(ctx, w, path, draw) {
 export function landAt(w, x, y) {
   const grid = w.grid, c = grid.cellAt(x, y);
   if (c < 0) return false;
-  if (w.coastCells?.[c]) return w.coastAt(x, y); // (the OSM mainland coast's band, once loaded: ext/islands2d)
+  if (w.coastCells?.[c] && coastLive(w)) return w.coastAt(x, y); // (the OSM mainland coast's band, where drawn: ext/islands2d)
   if (w.isletCells?.[c]) return w.isletAt(x, y);
   const G = shoreGeom(w), R = grid.R;
   if (!G.near) { // shore points bucketed by R, and per cell whether one is within 1.5 R (else its water code decides)
@@ -920,11 +929,14 @@ export function landAt(w, x, y) {
 export function surfArcs(w) {
   const G = shoreGeom(w);
   const kinds = loopKinds(w, G);
-  if (G.arcs && G.arcsKinds === kinds && G.arcsCoast === w.coastLoops) return G.arcs;
-  const band = w.coastLoops ? w.coastCells : null, grid = w.grid;
+  const coast = coastLive(w) ? w.coastLoops : null; // (the shore the map draws at this zoom: one surf, one coast)
+  G.arcsBy ??= new Map();
+  const hit = G.arcsBy.get(coast);
+  if (hit && hit.kinds === kinds) return hit.arcs;
+  const band = coast ? w.coastCells : null, grid = w.grid;
   const X = [], Y = [], NX = [], NY = [], PH = [], start = [], len = [], group = [], bbox = [];
   let g = 0;
-  for (const L of band ? G.loops.concat(w.coastLoops) : G.loops) {
+  for (const L of band ? G.loops.concat(coast) : G.loops) {
     const m = L.x.length, ka = L.kinds || kinds?.get(L), own = !L.kinds;
     // (lake shore, grid edge, calm shore: no surf; a grid loop's points in the OSM coast's band: that coast's instead)
     const ok = (q) => !L.at[q] && !(ka && CALM.has(ka[q])) && !(own && band && band[grid.cellAt(L.x[q], L.y[q])]);
@@ -957,13 +969,14 @@ export function surfArcs(w) {
       q = e + 1;
     }
   }
-  G.arcsKinds = kinds; G.arcsCoast = w.coastLoops;
-  G.arcs = {
+  const arcs = {
     n: start.length, x: Float32Array.from(X), y: Float32Array.from(Y), nx: Float32Array.from(NX), ny: Float32Array.from(NY),
     ph: Float32Array.from(PH), start: Uint32Array.from(start), len: Uint8Array.from(len), group: Uint8Array.from(group),
     bbox: Float32Array.from(bbox),
   };
-  return G.arcs;
+  if (G.arcsBy.size > 3) G.arcsBy.clear(); // (the grid's and the coast's levels in: a few at most)
+  G.arcsBy.set(coast, { kinds, arcs });
+  return arcs;
 }
 
 /** Add run k of the wash to the current path of ctx, pushed up to d toward the water: its reach wanders along the

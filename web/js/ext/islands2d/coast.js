@@ -12,6 +12,7 @@ import { drawTerrainGlyphs } from "../../render/art/terrain.js";
 import { FOREIGN } from "../../world.js";
 
 export const COAST_RPX = 20, FINE_RPX = 60;
+const SURF_DEV = 0.1; // the surf copy may stray this many R (500 m) off the coast
 const OCEAN = "#2f6b9a"; // (a band hex with no sea hex beside it: rare)
 
 /** Segment buckets of BK map units over chains ([{xs, ys, side}]): (x, y) → is the point on the land side of the nearest
@@ -130,6 +131,13 @@ export function installCoast(app, islandRings) {
       if (!on || (owner && !water[c] && owner[c] === FOREIGN)) continue;
       let lake = water[c] === WATER_LAKE;
       for (let d = 0; d < 6 && !lake; d++) { const j = grid.neighbour(c, d); lake = j >= 0 && water[j] === WATER_LAKE; }
+      // (a sea hex on a neighbour's shore only: that shore is the grid's, drawn whole; in the band its sea was painted over
+      // the neighbour's land in hex steps and its shore cut short beside the OSM coast's end, Hà Tiên and Móng Cái)
+      if (owner && water[c] && !lake) {
+        let fo = false, vn = false;
+        for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !water[j]) owner[j] === FOREIGN ? (fo = true) : (vn = true); }
+        lake = fo && !vn;
+      }
       if (!lake) band[c] = 1; // (a lake, a lagoon and the hexes round it: the grid's, BACKLOG residue where OSM differs)
     }
     // the islands in the band (every islands2d ring, the ones the grid joined to the mainland included)
@@ -210,6 +218,7 @@ export function installCoast(app, islandRings) {
     // the surf's copy: smoothed at the wash's own reach (up to ~R: ext/motion, ext/land), a moving average over ±8
     // points ×3, and none where that runs onto the land, so the wash's offset lines neither loop round a jagged headland
     // nor start on the land; the waterline and the rims keep the exact coast
+    const near = index(chains); // (the nearest stretch of the exact coast)
     const surf = loops.map((L) => {
       const m = L.x.length, W = 8;
       let x = Array.from(L.x), y = Array.from(L.y);
@@ -222,7 +231,9 @@ export function installCoast(app, islandRings) {
       for (let k = 0; k < m; k++) {
         const a = Math.max(0, k - 2), b = Math.min(m - 1, k + 2), tx = o.x[b] - o.x[a], ty = o.y[b] - o.y[a], tl = Math.hypot(tx, ty) || 1;
         [o.nx[k], o.ny[k]] = chains[0].side < 0 ? [-ty / tl, tx / tl] : [ty / tl, -tx / tl];
-        if (sideAt(o.x[k], o.y[k])) o.at[k] = 1; // (smoothed onto the land, a headland's tip: no wash there)
+        // (smoothed onto the land, a headland's tip, or more than SURF_DEV from the exact coast, across a bay or an estuary
+        // the average cut: no wash there; else its offset crest ran out over open water as a zig-zag, owner 2026-12-03)
+        if (sideAt(o.x[k], o.y[k]) || (near(o.x[k], o.y[k], "d2") ?? Infinity) > (SURF_DEV * R) ** 2) o.at[k] = 1;
       }
       return o;
     });
@@ -260,6 +271,8 @@ export function installCoast(app, islandRings) {
     levels[lvl] = level(chains, S);
     C = levels["10"] || levels["100"];
     w.coastCells = S.band;
+    w.coastMinRpx = COAST_RPX; // (water.js coastLive: below it the map draws the grid's shore, and so does every layer)
+    w.camRpx ??= () => app.cam.scale * R;
     w.coastAt = (x, y) => S.isleAt(x, y) || C.sideAt(x, y);
     w.coastLoops = C.surf; // (water.js surfArcs: rebuilt once per level)
     w.coastClip = clips(C);

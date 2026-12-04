@@ -101,7 +101,7 @@ export function createAmbient(app) {
     ctx.lineJoin = "round";
     for (let gph = 0; gph < 4; gph++) {
       const p = (Math.sin(f.t * 0.9 + gph * 1.571) + 1) / 2; // 0 → 1 → 0, ~7 s a cycle
-      const d = R * (0.06 + 0.22 * p);
+      const d = Math.max(R * (0.02 + 0.06 * p), (0.6 + 1.6 * p) / s); // (a surf zone's reach, ~100-400 m, at least a few css px: in km it ran far out at close zoom)
       ctx.beginPath();
       let any = false;
       for (let k = 0; k < A.n; k++) {

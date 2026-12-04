@@ -54,6 +54,12 @@ def idle(name, url, live=None):
         expect="(window.__S || (console.log('nothing was drawing before the blur: the check would pass on nothing'), false)) && window.__I <= 1 && window.__A >= 20 && window.__W >= 20 || (console.log('frames', __A, __I, __W), false)")
 
 
+# A daytime clock for checks that measure the 2D map's living layers (web/dev/probe2d.js, web/dev/sweep.js, pixels of the
+# map): the regions' and wildlife's figures draw nothing at night, people and traffic follow the hour, so a check run in
+# the evening measured an empty layer (loop 2D: the size-law check failed after dusk). tests/test_regress_clock.py keeps
+# every such check pinned. Date.now only: performance.now still runs, so frames and waits go on.
+DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')")
+
 AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
@@ -190,7 +196,7 @@ def sweep(name, frames, expect, vp=(1440, 900)):
     stamp of frame f, css px)."""
     frames_js = json.dumps(frames)
     return dict(name=f"sweep: {name}", vp=vp,
-                steps=[("js", f"import('./dev/sweep.js').then(async (m) => {{ const F = []; for (const o of {frames_js}) F.push(await m.frame(o)); window.__SW = F; }})"),
+                steps=[DAY, ("js", f"import('./dev/sweep.js').then(async (m) => {{ const F = []; for (const o of {frames_js}) F.push(await m.frame(o)); window.__SW = F; }})"),
                        ("until", "!!window.__SW", 120000)],
                 expect=f"((F) => {{ const G = (f) => Math.max(0, ...Object.entries(f.biggest || {{}}).filter(([k]) => /^step:40:/.test(k) && !/:(coffee|cracks|ice|marsh|meadow|pasture|pond|suburbGround|suburbBuild)$/.test(k)).map(([, v]) => v));"
                        f" return ({expect}) || (console.log(JSON.stringify(F.map((f) => ({{cam: f.cam, err: f.error, seams: f.seams?.length, flat: f.holes?.flat, labels: f.overlaps?.labels.length, big: f.biggest, ms: f.staticMs}})))), false); }})(window.__SW)")

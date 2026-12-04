@@ -12,6 +12,20 @@ item when its fix is on main.
   - Dark whale-like shapes in Côn Đảo's bay: check that the marine life is plausible (kind, size, count).
   - The "catalog figures never pile up [models]" check fails its precondition (figures > 3000 on view 0) under load.
     Use a floor that suits models mode.
+- Round r1 (2026-12-04, on the #63 stack), open items:
+  - MEDIUM: regress "hover: figures win over the canal…" (sprites and [models]) fails its sample floor: n 11-15
+    figures at the Mekong s 25 and Hà Nội s 40 (floor > 20); bad = 0 everywhere, so hover itself is right. Probably
+    #48's sparser life (figureRep), as with "life follows population". Confirm on main, then re-derive the floor from
+    the population in view and the rep rule (or sum n over the four spots); do not just lower it.
+  - LOW: the rice-season tint (ext/living seasons.drawRice, smoothFill on w.smoothBase) draws isolated rice hexes as
+    hard round discs (sweep frame Vinh coast s 3.2; Cambodian border s 40). Fade the field's edge or skip lone hexes.
+  - LOW: Cần Thơ s 40: the OSM street mesh of the old centre floats in plain fields beside the city-art blocks
+    (the blocks and the drawn streets do not line up).
+  - The river-name repeats (one per bank, 32 pairs in 38 views in r1's sweep) are fixed by #51 (600 px apart); r1 did
+    not open a second fix.
+  - Owner decision: the OSM rivers (#68) are drawn as lines in the waterways layer (on by default). Wide ones
+    (Hương at Huế) are lines, not water areas. Options: (a) keep lines (now); (b) add their OSM water areas to the
+    lazy layer (more data, lazy); (c) move them into world.json (eager growth, owner only).
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:

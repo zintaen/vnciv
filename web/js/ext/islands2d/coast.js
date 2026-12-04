@@ -131,6 +131,13 @@ export function installCoast(app, islandRings) {
       if (!on || (owner && !water[c] && owner[c] === FOREIGN)) continue;
       let lake = water[c] === WATER_LAKE;
       for (let d = 0; d < 6 && !lake; d++) { const j = grid.neighbour(c, d); lake = j >= 0 && water[j] === WATER_LAKE; }
+      // (a sea hex on a neighbour's shore only: that shore is the grid's, drawn whole; in the band its sea was painted over
+      // the neighbour's land in hex steps and its shore cut short beside the OSM coast's end, Hà Tiên and Móng Cái)
+      if (owner && water[c] && !lake) {
+        let fo = false, vn = false;
+        for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !water[j]) owner[j] === FOREIGN ? (fo = true) : (vn = true); }
+        lake = fo && !vn;
+      }
       if (!lake) band[c] = 1; // (a lake, a lagoon and the hexes round it: the grid's, BACKLOG residue where OSM differs)
     }
     // the islands in the band (every islands2d ring, the ones the grid joined to the mainland included). One ring per
@@ -271,6 +278,8 @@ export function installCoast(app, islandRings) {
     levels[lvl] = level(chains, S);
     C = levels["10"] || levels["100"];
     w.coastCells = S.band;
+    w.coastMinRpx = COAST_RPX; // (water.js coastLive: below it the map draws the grid's shore, and so does every layer)
+    w.camRpx ??= () => app.cam.scale * R;
     w.coastAt = (x, y) => S.isleAt(x, y) || C.sideAt(x, y);
     w.coastLoops = C.surf; // (water.js surfArcs: rebuilt once per level)
     w.coastClip = clips(C);

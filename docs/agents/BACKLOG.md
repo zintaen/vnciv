@@ -4,6 +4,16 @@ Append under the owning role. This file merges as a union, so two sessions can a
 item when its fix is on main.
 
 ## loop2d
+- Round r2 (2026-12-04), open:
+  - LOW → owner: the scene squares (Hoàn Kiếm, Huế, Nha Trang, Cần Thơ, TP.HCM D1) at s >= 7 (veilAlpha from Rpx 110)
+    veil the city art and draw the real OSM streets, but in sprites mode nothing draws their buildings: the real centre
+    reads as bare streets on grass inside a ring of city blocks (r1's "Cần Thơ s 40 street mesh beside the city art"
+    is this). Models mode fills them only once the 2.5D view loads (headless: still 70% after 30 s).
+  - MEDIUM → owner (payload): no city lake is drawn in 2D: lakes are Natural Earth hex cells only (terrain.js id 3), so
+    Hồ Tây (5.3 km², geo.json lakes) and Hồ Hoàn Kiếm are dry land at s 6-40, and inside Hoàn Kiếm's square the lake is
+    a ring of roads. OSM lake rings would go in ext/water2d (like the lagoons), which grows its lazy payload.
+  - NOTE: the terrain "fields" region (render/art/terrain.js smoothFieldKey) still smooths a lone hex to a soft disc
+    (e.g. a field hex in Tây Ninh's forest); a real land-use patch, left as is.
 - After hotfix 2ff4dae (models mode, HCM s 6 mid-scroll; see the queue's hotfix screenshots):
   - **HIGH:** an upright dark slab (~25×70 px) near Dinh Độc Lập and an upright "spindle" at the lower right appear
     during a wheel zoom. These are probably vessel or vehicle models drawn at the wrong orientation or size mid-gesture.
@@ -134,6 +144,39 @@ Handoff 2026-12-01 (previous session):
   - CI-only flake: the Hậu river check failed twice on CI for #13 and passed on re-run. It didn't reproduce locally
     (plain, SW GL, CDN tiles).
 
+- FIXED (2026-12-04, wt/loop2d-square): MEDIUM, sites now stand at their true point, which shows that render/art/city.js
+  draws the capital's Ba Đình square (drawCapitalLandmark, reservedBySquare) at Hà Nội's hex centre (4113.6, 1500),
+  1.9 km NW of the real Lăng (wonders.json 4120.7, 1506.6). The mausoleum reads twice at s 25-40: the square's hall and
+  the Lăng glyph. Fix: lay the square out round the Lăng's true point (an offset in the tile's u, v; at lattice zoom, on
+  the slot that holds the point). Same class: any city-art landmark placed by hex, not by coordinate.
+  Fix: the city art draws no named piece (the square, hall and mall are gone; the Lăng site is the one definition). Swept
+  HN, HCM, ĐN, HP, Huế, CT: found 1 (the Ba Đình complex), fixed 1. Check: city.test.mjs section 10.
+- QUESTION (2026-12-04, owner): in models mode at street zoom (s >= 6.4) a role-play square draws its modelled landmarks
+  (ext/twofive/run.js, landmarks.json, tier A/B with an asset) and the site layer draws its glyph at its true point. Two
+  share a Wikidata id with a site: Cầu Long Biên (hn) and Dinh Độc Lập (hcm). Not yet checked by eye whether the model
+  shows under the glyph (headless 2.5D loads slowly). If the owner counts glyph over model as drawn twice, the glyph
+  could step aside where the model is drawn and keep its label.
+- NOTE (2026-12-04): OLD_QUARTER styles a seed-chosen quadrant of each Hà Nội / Huế tile, not the real Phố cổ's place.
+  It is a block style, not a named landmark, so section 10 leaves it out.
+- NOTE (2026-12-04): Cố đô Huế's point (wonders.json 5043.8, 4067.8) is the mean of the serial site's components
+  (pipeline/build/wonders.py rule, tombs included), about 3 km SSW of the citadel, so the glyph stands in the fields
+  south of the city art. A data decision (owner): the citadel's own point, or keep the published mean.
+
+- MEDIUM (2026-12-04, motion2d probe, on main too): web/dev/motion.js matches a figure to the nearest one of the same
+  key a few frames back, so two figures of one kind swap identities: a grazing buffalo (which stands still) read as
+  moving sideways when its herd mate turned from walking to grazing ("faces off its way" 70-110 deg), and a motorbike
+  matched to one in the other lane ("moves backwards" 177-180 deg: underbone, pickup, scooter, v:moto_tet). Main and
+  PR #47 alike: ~0.1% of moving figures at 30 fps (sprites), ~1% at ~20 fps (models mode: main mv 1750, bad 20; #47
+  2082, 20), so the check fails in models mode and whenever CI's frames are slow. Fix in the probe's matching (a
+  figure's own id through setProbe, or mutual nearest plus the previous step's velocity), not the 0.3% bound; then add
+  a models variant of motion2d.
+
+- LOW (2026-12-04, PR #47's onBuilt gate): "people read as a scene ... no drawn water or building" (sprites) fails 1 run
+  in 3 with onBuilt 1 at Vũng Tàu s 14 or Hà Nội s 12 (person.vendor.ganh_fruit 4142.8,1530.8; person.rural.aobaba
+  4586.1,7199.8), with the old and the new water.js alike: one figure whose drawn ground point lands inside a block
+  edge that people/index.js ground() passed at its own point. Look for a sub-layer whose qp point differs from the drawn
+  anchor (y + 0.9 ps).
+
 - LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).
@@ -234,6 +277,14 @@ Handoff 2026-12-01 (previous session):
   - GPU watch: 97 of 100 MB (see above).
   - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
     change.
+- LOW (F3, 2026-12-03): hn phone, player at the lake (0, -1850), camera yaw 0: the building nearest the camera differs
+  run to run with the same code, frozen clock and seeded Math.random (none, a brown block, a grey slab or a glass
+  tower: 1.2 M px between two runs). Likely street-tile load order. It makes before/after shots there unreliable;
+  compare two runs of one build first.
+- MEDIUM (F3, 2026-12-03): drop CPU copies of shared kit/asset geometries in A1, up to −25 MB B (perf_heap
+  --atlas25d). At the A1 step 24.6 MB of attribute arrays stay on the CPU after every mesh is uploaded: the kit and
+  asset packs keep theirs for reuse (game/assets.js). Candidate too: the 2D map's own ~65 MB of heap stays resident
+  while A1 covers it.
 - Slow devices (feature, 2026-12-04, from the cloud-save flake): at CPU throttle 6 (desktop GPU) one of the city
   scene's first frames held the main thread ~19 s at #game=hn, so the page did not answer input for that long. Repro:
   open `?api=1&lang=en#game=hn` with `Emulation.setCPUThrottlingRate` 6, wait for `__game.world`, then time
@@ -245,7 +296,12 @@ Handoff 2026-12-01 (previous session):
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
+  - Done (F1, wt/f1-life): core/life lifePlace (id, kind, weekday, region, land cover by commune density) from the
+    atlas's records; life3d.js matches its places to data/life_places.json; core/lifeparity.test.mjs. Still apart: a
+    group whose spot the role-play's ground rejects is left out there (Nhà thờ Lớn's mass: its point is inside the church).
 - live.js copies the drive-graph filter (`cls <= 4`) instead of calling `graphFor`. Share the function.
+  - Done (F1, wt/f1-ci): core/roads.js `DRIVEN` is the one filter; live.js builds through `graphFor` (detail/draw.js
+    uses `DRIVEN` too).
 - W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
   hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in
   twofive/kinds.js.

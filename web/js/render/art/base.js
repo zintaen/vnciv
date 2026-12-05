@@ -144,7 +144,7 @@ export function fieldPixels(w, PX = PX_PER_HEX, cols = w.terrainColors, keep = n
   return { px, W, H, k };
 }
 
-function buildField(w, cols, PX = PX_PER_HEX, keep = null, passes = BLUR_PASSES) {
+export function buildField(w, cols, PX = PX_PER_HEX, keep = null, passes = BLUR_PASSES) {
   if (typeof document === "undefined" || !cols) return null;
   const { px, W, H, k } = fieldPixels(w, PX, cols, keep, passes);
   const canvas = document.createElement("canvas");

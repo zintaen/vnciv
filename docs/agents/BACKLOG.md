@@ -32,6 +32,15 @@ item when its fix is on main.
     shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).
   - Phú Quốc has no town art (no cities.json tile), so its towns have no night lights; lights need the towns drawn
     first (OSM buildings, owner decision of 2026-12-04).
+- Round r5 (2026-12-05), left open (`#at` = cam x, y, scale):
+  - MEDIUM: Móng Cái s 10 (5226.3, 1233.2): east of the town (Trà Cổ) dark-green rims in the hex lobes' shapes, two
+    straight-edged dark polygons and pale squiggles on land; the expressway is cut in pieces over the estuary (no mapped
+    bridge; the rule "no road over water but on a mapped bridge" is right, the cut ends read as pills). #75 removes the
+    flat sea polygons there, not these. Shots: r5 scratchpad before/mongcai_s10.png, pr75/mongcai_s10.png.
+  - Phú Quốc s 6: the island's north-east drawn grey as abroad (hex cells owned by Cambodia); #75's branch draws it as
+    land, so it closes when #75 lands.
+  - motion2d on software GL (CI): ~1-2 frames a second leave the absolute mv floors unmet (morning 475 < 3000); a
+    floor per compared frame pair would hold on any machine.
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:
@@ -172,7 +181,7 @@ Handoff 2026-12-01 (previous session):
   (pipeline/build/wonders.py rule, tombs included), about 3 km SSW of the citadel, so the glyph stands in the fields
   south of the city art. A data decision (owner): the citadel's own point, or keep the published mean.
 
-- MEDIUM (2026-12-04, motion2d probe, on main too): web/dev/motion.js matches a figure to the nearest one of the same
+- FIXED (2026-12-05, r5: frames compared 4/60 s apart, candidates facing within 45° and mutually nearest; models 1% -> 0.06%; regress motion2d "morning, models"). Was MEDIUM (2026-12-04, motion2d probe, on main too): web/dev/motion.js matches a figure to the nearest one of the same
   key a few frames back, so two figures of one kind swap identities: a grazing buffalo (which stands still) read as
   moving sideways when its herd mate turned from walking to grazing ("faces off its way" 70-110 deg), and a motorbike
   matched to one in the other lane ("moves backwards" 177-180 deg: underbone, pickup, scooter, v:moto_tet). Main and

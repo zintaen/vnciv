@@ -16,6 +16,6 @@ CHECKS = [
                 ("goto", "#state=11&at=3000,2500,1"), ("wait", 2000), ("settle",)],
          expect="S.cv[0]==='city' && S.cv[1]==='3000,2500,1' && S.adv==='3000,2500,1' && (__app.hash.flush(), new URLSearchParams(location.hash.slice(1)).get('at'))==='3000,2500,1'"),
     dict(name="a lens picked inside an advisor survives a reload", url="#advisor=culture",
-         steps=[("wait", 2500), ("js", "__app.setLens('poverty')"), ("wait", 1200), ("js", "__app.hash.flush()"), ("reload",), ("wait", 2500)],
+         steps=[("wait", 2500), ("js", "__app.setLens('poverty')"), ("wait", 1200), ("js", "__app.hash.flush()"), ("reload",), ("until", "__app.mode==='advisor' && __app.state.lens?.id==='poverty'", 20000)],
          expect="__app.state.lens?.id==='poverty' && __app.advisors.current==='culture' && __app.mode==='advisor'"),
 ]

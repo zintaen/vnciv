@@ -11,7 +11,7 @@ CHECKS = [
          steps=[("until", "window.__game && __game.world && __game.cityId", 60000),
                 ("save", "s", "(() => { const v = JSON.parse(localStorage.getItem('vnciv-save')); return [__game.cityId, v.v, v.char.name, 'gen' in v.char, v.done.q, !!v.npcs.a, v.stamps['city:hn'] > 0,"
                               " ['vnciv-game', 'vnciv-game-play', 'vnciv-game-npc'].map((k) => localStorage.getItem(k)).join()]; })()"),
-                ("js", "__game.exit()"), ("wait", 600)],
+                ("js", "__game.exit()"), ("wait", 600, TEARDOWN)],
          expect="S.s.join() === 'hn,2,Lan,false,2,true,true,,,' || (console.log(JSON.stringify(S)), false)"),
     dict(name="cloud save: opt-in off by default; ciphertext only, never the raw PIN; save, reload, restore on a second device (desktop + phone)",
          cmd=["tools/regress/cloudsave.py"], ci=True),

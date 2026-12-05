@@ -94,7 +94,7 @@ export function install(app) {
   function build(infra, vm) {
     ground = roadGround(w, infra?.bridges);
     const seats = (app.data.cities || []).filter((c) => c.x != null), ports = infra?.ports || [];
-    const roads = [0, 1].map((cls) => chainRoads(grid, infra?.roads || [], cls).filter((pl) => pl.len > 0));
+    const roads = [0, 1].map((cls) => chainRoads(grid, infra?.roads || [], cls, infra?.bridges).filter((pl) => pl.len > 0));
     const elev = w.raw.elev, water = w.water;
     const height = (x, y) => { const c = grid.cellAt(x, y); return c < 0 || !elev ? null : water?.[c] ? -1e4 : elev[c]; };
     const rivers = (w.raw.rivers || []).filter((r) => r.rank <= BOAT_RANK && r.pts?.length >= 4).map((r) => {

@@ -242,21 +242,27 @@ export function install(app) {
         if (!L.len) continue;
         // (the dashed route: in Toàn cảnh, or while one of its animals is pointed at; main.js state.mapDetail)
         if ((app.state?.mapDetail ?? 2) >= 2 || hovMig === g) routeLine(ctx, L, col, mm.id === "ca_linh" ? 0.35 : 0.55, dir, v);
-        // moving animals: one every ~170 css px of route (at most 60 per route), drawn only in view
-        const spacing = Math.max(170 * px / Math.max(0.3, g.lv), L.len / 60);
+        // moving animals: one every ~170 css px of route (at most 64 per route), drawn only in view. The route holds 2^k
+        // evenly spaced, so zooming in only adds animals between those drawn (each keeps its id, j), and they move by a
+        // phase carried from frame to frame, so a change of speed with the zoom never moves them (loop 2D r3: every
+        // spacing and phase was a function of the zoom, and Côn Đảo's turtles all jumped at each wheel step, 16 % a frame)
+        const want = Math.max(170 * px / Math.max(0.3, g.lv), L.len / 64);
+        const k = Math.max(0, Math.min(6, Math.floor(Math.log2(L.len / want)))), n = 2 ** k, spacing = L.len / n;
         const speed = (mm.id === "ca_linh" ? 14 : mm.id === "turtles" ? 10 : 34) * px; // css px per second
-        const n = Math.max(1, Math.floor(L.len / spacing));
-        const off = still ? spacing * 0.5 : (tm * speed) % spacing;
+        if (!still && L.t0 != null) L.ph = ((L.ph || 0) + Math.max(0, Math.min(0.25, tm - L.t0)) * speed) % L.len;
+        L.t0 = still ? null : tm;
+        const off = still ? 0.5 * L.len / 64 : L.ph || 0;
         for (let i = 0; i < n; i++) {
-          let d = off + i * spacing;
+          const j = i * (64 / n);
+          let d = (off + i * spacing) % L.len;
           if (dir < 0) d = L.len - d;
           pointAt(L, d, P4);
           const x = P4[0], y = P4[1];
           if (x < v.x0 - pad || x > v.x1 + pad || y < v.y0 - pad || y > v.y1 + pad) continue;
-          const wob = hash01(g.j * 97 + i, 5) - 0.5, nx = -P4[3], ny = P4[2], nl = Math.hypot(nx, ny) || 1;
+          const wob = hash01(g.j * 97 + j, 5) - 0.5, nx = -P4[3], ny = P4[2], nl = Math.hypot(nx, ny) || 1;
           const fx = x + (nx / nl) * wob * S * 0.8, fy = y + (ny / nl) * wob * S * 0.8;
           const [kind, vv] = mm.sprite;
-          if (!(spr && drawWild(ctx, kind, vv, P4[2] * dir, P4[3] * dir, still ? 0 : tm + i * 0.37, fx, fy, S * FRAME))) {
+          if (!(spr && drawWild(ctx, kind, vv, P4[2] * dir, P4[3] * dir, still ? 0 : tm + j * 0.37, fx, fy, S * FRAME))) {
             ctx.globalAlpha = 0.9; ctx.drawImage(glowSprite(col), fx - S * 0.3, fy - S * 0.3, S * 0.6, S * 0.6); ctx.globalAlpha = 1;
           }
           hit(fx, fy - S * 0.2, S * 0.55, { kind: "migration", g });

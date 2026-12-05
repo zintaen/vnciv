@@ -22,6 +22,20 @@ item when its fix is on main.
   - Dark whale-like shapes in Côn Đảo's bay: check that the marine life is plausible (kind, size, count).
   - The "catalog figures never pile up [models]" check fails its precondition (figures > 3000 on view 0) under load.
     Use a floor that suits models mode.
+- Round r3 (2026-12-04) findings left open, each with its view (`#at=x,y,s`; sprites unless "models"):
+  - **Owner decision:** the regions layer's architecture icons (ext/regions drawArch: phố cổ, stilt house, nhà rông)
+    are buildings drawn as symbols: probe2d bigTrue 30.4 at Hà Nội s 3 (3933.6,1440.8), 9.1 at Phố cổ Đồng Văn s 10
+    (3866,274.6), 2.3 at s 40. The law says a building is never larger than its true size; at true size they vanish
+    from the region zoom.
+  - **Owner decision:** snow caps on Hoàng Liên's peaks all year (render/art/terrain.js snowy: relief class 3 or
+    elevation), June included (Sa Pa, 3093,779.8,10).
+  - Lý Sơn (5872.7,4647.6,10 and 40) is one flat tan fill: the islet is drawn from its outline in islands2d's default
+    LAND colour, with no grain, fields or trees, and its life stands on it.
+  - Phú Quốc s 3 (3088.9,7528.8,3): a flat grey polygon over the north of the island, inside VQG Phú Quốc.
+  - Móng Cái s 10 (5226.3,1233.2,10): cream bridge bands along the roads over land west of the town.
+  - Lào Cai s 40 (3155.8,686.2,40, models): the river ribbons are straight segments with a filled triangle at the
+    Nậm Thi confluence.
+  - Night 21:30: Phú Quốc's towns and Sa Pa show no lights.
 - Round r4 (2026-12-05) findings left open (`#at` = cam x, y, scale; sprites unless "models"):
   - Owner chose (c) on 2026-12-05 for the terrain's homes, the suburbs and the wonders: done in r4b (footprints from
     s 30 outside the squares, symbols elsewhere). Open: the city tiles' block art (render/art/city.js) is still over
@@ -31,6 +45,34 @@ item when its fix is on main.
     shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).
   - Phú Quốc has no town art (no cities.json tile), so its towns have no night lights; lights need the towns drawn
     first (OSM buildings, owner decision of 2026-12-04).
+- Round r6 (2026-12-05), left open:
+  - Móng Cái's rims, squiggles and the neighbour's ground on the coast: FIXED in r6 (border one land line, the
+    neighbour's ground beyond it only, shore rims capped at 40 css px of R). The expressway's pill-shaped cut ends over
+    the estuary: FIXED (lead chose c), the hex link snapped onto the mapped bridge spans near it (improvements.js
+    bridgeSnap; the movers' chainRoads too). The straight seam across China's land north-east of the town: FIXED (the
+    band's paint was clipped to the coast's land, closed straight north from the Beilun's mouth; now the map's land
+    clip, and the band's field fades out over its last hex; check "no straight seam"). Pale pink soft lobes there remain
+    (terrain cover discs, not the border). Mộc Bài s 6 (4299.2, 7061.9): a straight sand/paddy edge at x ≈ 523 px
+    inside Vietnam, the same on main (field parcels, not the border; LOW).
+  - Flake "rules 2D: people read as a scene" onBuilt: 1 in ~6 runs at Vũng Tàu [4626, 7232, 14], one person
+    (person.rural.*, people/index frame) judged on a block. Not the city layout's water key (w.coastV changes before
+    the probe's window and keying city.js waterV on it did not stop it). Next: record cityGroundAt at draw time in the
+    probe to see whether the people layer or the probe disagrees.
+  - The motion2d evening check stays a known failure on software GL (3 bad of ~200, frames ~1 s apart).
+  - LOW: Hà Nội s 5 at 19:30, a nón lá walker near screen (625-647, 620) reads as moving backwards in every run.
+  - Regress waits (coordinator, after batch E's two CI flakes): every ("wait", N >= 500) right before a save or the
+    expect is now an ("until", condition, cap) or carries its reason (tests/test_regress_waits.py). Not covered by the
+    lint: fixed waits before a "js" step that records state (080 "back walks lens, city, city view", the focus-return
+    checks); same class, convert when one flakes.
+- Round r5 (2026-12-05), left open (`#at` = cam x, y, scale):
+  - MEDIUM: Móng Cái s 10 (5226.3, 1233.2): east of the town (Trà Cổ) dark-green rims in the hex lobes' shapes, two
+    straight-edged dark polygons and pale squiggles on land; the expressway is cut in pieces over the estuary (no mapped
+    bridge; the rule "no road over water but on a mapped bridge" is right, the cut ends read as pills). #75 removes the
+    flat sea polygons there, not these. Shots: r5 scratchpad before/mongcai_s10.png, pr75/mongcai_s10.png.
+  - Phú Quốc s 6: the island's north-east drawn grey as abroad (hex cells owned by Cambodia); #75's branch draws it as
+    land, so it closes when #75 lands.
+  - motion2d on software GL (CI): ~1-2 frames a second leave the absolute mv floors unmet (morning 475 < 3000); a
+    floor per compared frame pair would hold on any machine.
 - Round r1 (2026-12-04, on the #63 stack), open items:
   - MEDIUM: regress "hover: figures win over the canal…" (sprites and [models]) fails its sample floor: n 11-15
     figures at the Mekong s 25 and Hà Nội s 40 (floor > 20); bad = 0 everywhere, so hover itself is right. Probably

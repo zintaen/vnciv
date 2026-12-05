@@ -6,15 +6,15 @@ CHECKS = [
     idle("idle: home stops drawing when the window loses focus and wakes on focus", ""),
     # the system's reduced-motion setting is the Effects default (off, still map); turning Effects on is honoured
     dict(name="reduced motion: Effects start off and still; switching Effects on brings the motion back", url="", reduced=True, init=CLOCK,
-         steps=[("wait", 3000), ("save", "off", "__app.ui.mapToggles().find((x) => x.id === 'motion').on"),
-                ("js", f"({FRAMES})(2000).then((n) => window.__R0 = n)"), ("wait", 2100),
+         steps=[("wait", 3000, "a load's own frames end before the still map is counted"), ("save", "off", "__app.ui.mapToggles().find((x) => x.id === 'motion').on"),
+                ("js", f"({FRAMES})(2000).then((n) => window.__R0 = n)"), ("until", "window.__R0 != null", 10000),
                 ("js", "__app.ui.setMapToggle('motion', true)"), ("wait", 500),
-                ("js", f"({FRAMES})(2000).then((n) => window.__R1 = n)"), ("wait", 2100)],
+                ("js", f"({FRAMES})(2000).then((n) => window.__R1 = n)"), ("until", "window.__R1 != null", 10000)],
          expect="S.off === false && window.__R0 <= 1 && window.__R1 >= 20 && document.documentElement.classList.contains('no-motion') === false || (console.log(S.off, __R0, __R1), false)"),
     # opened from the address bar the document has no focus yet (hasFocus() false): motion still runs with no input
     dict(name="first load moves with no input even while the address bar holds focus", url="",
          init=CLOCK + ";Document.prototype.hasFocus = () => false",
-         steps=[("wait", 3000), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("wait", 2100)],
+         steps=[("wait", 3000), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("until", "window.__F != null", 10000)],
          expect="window.__F >= 20 || (console.log('frames', __F), false)"),
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
@@ -23,7 +23,7 @@ CHECKS = [
     dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
          url="#at=4131.5,1511,1000",
          steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100"),  # (past the sim's catch-up, when one placeholder counts)
-                ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
+                ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("until", "!!window.__V")],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
                 "&& __V[3] === 1 && __V[4] === 1 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),  # (the 2.5D layer, ext/twofive, draws the shared traffic where it runs)
     # the world's invariants (web/js/core/rules.js) through the 2D probe (web/dev/probe2d.js) at the sweep's zooms (tools/
@@ -104,13 +104,13 @@ CHECKS = [
     # phase J: old links open the journeys and are rewritten (story=… step=…, tour=1); the present (Anh 2026-11-30): a
     # removed history journey's link (story=, journey=), borders=… and year=… open the map at now, the key dropped, no error
     dict(name="journeys: old story / tour links open the journey and are rewritten; removed history links (story=, journey=, borders=, year=) open the map at now",
-         url="#story=rice&step=2", steps=[("until", "__app.journeys?.current?.id==='rice'"), ("wait", 900),
+         url="#story=rice&step=2", steps=[("until", "__app.journeys?.current?.id==='rice' && !location.hash.includes('story=')", 20000),
              ("save", "s", "[__app.journeys.shot, location.hash.includes('journey=rice'), location.hash.includes('story=')]"),
-             ("goto", "#tour=1"), ("until", "__app.journeys?.current?.id==='fly'"), ("wait", 900),
+             ("goto", "#tour=1"), ("until", "__app.journeys?.current?.id==='fly' && !location.hash.includes('tour=')", 20000),
              ("save", "t", "[location.hash.includes('journey=fly'), location.hash.includes('tour=')]"),
-             ("goto", "#lens=income&story=yagi&step=2&borders=1976&year=2019"), ("wait", 2500),
+             ("goto", "#lens=income&story=yagi&step=2&borders=1976&year=2019"), ("until", "__app.state.lens?.id==='income' && !/story=|step=|borders=|year=/.test(location.hash)", 20000),
              ("save", "gone", "[__app.mode, __app.journeys.current, __app.state.lens?.id, location.hash]"),
-             ("goto", "#journey=bao2025&js=3"), ("wait", 2500)],
+             ("goto", "#journey=bao2025&js=3"), ("until", "!/journey=|js=/.test(location.hash)", 20000)],
          expect="S.s.join()==='1,true,false' && S.t.join()==='true,false' && S.gone[0]===null && S.gone[1]===null && S.gone[2]==='income' "
                 "&& S.gone[3]==='#lens=income' && __app.mode===null && !/journey=|js=/.test(location.hash) && !document.querySelector('#turn') "
                 "|| (console.log(JSON.stringify(S), location.hash), false)"),
@@ -120,8 +120,8 @@ CHECKS = [
              ("save", "cats", "[...document.querySelectorAll('.jr-cat')].map((b) => b.dataset.cat).join()"),
              ("js", "const q = document.querySelector('.jr-q'); q.value = 'me kong'; q.dispatchEvent(new Event('input'))"),
              ("click", ".jr-cat[data-cat='']"), ("save", "q", "[...document.querySelectorAll('.jr-card-btn')].map((b) => b.dataset.j).join()"),
-             ("click", ".jr-card-btn[data-j=mekong]"), ("until", "__app.journeys.current?.id==='mekong'"), ("wait", 1500),
-             ("save", "on", "[__app.mode, __app.state.lens?.id ?? '']"), ("key", "Escape"), ("wait", 600)],
+             ("click", ".jr-card-btn[data-j=mekong]"), ("until", "__app.journeys.current?.id==='mekong' && __app.mode==='story' && !__app.state.lens", 20000),
+             ("save", "on", "[__app.mode, __app.state.lens?.id ?? '']"), ("key", "Escape"), ("until", "__app.mode===null && __app.state.lens?.id==='density' && document.activeElement?.id==='btn-journeys'", 20000)],
          expect="S.cat==='rice,tet' && S.cats===',fly,occasion' && S.q==='mekong' && S.on.join()==='story,' && __app.mode===null && __app.state.lens?.id==='density' "
                 "&& document.activeElement?.id==='btn-journeys' && !location.hash.includes('journey=') || (console.log(JSON.stringify(S)), false)"),
     idle("idle: city view stops drawing when unfocused and wakes on focus", "#city=HN&view=city"),

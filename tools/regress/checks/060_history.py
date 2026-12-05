@@ -4,11 +4,11 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 CHECKS = [
     # --- links and history ---
     dict(name="slow extensions: a deep link keeps view=city (an old year= is dropped)", url="#lens=density&city=SG&view=city&year=2019",
-         slow=["/js/ext/explore/index.js", "/js/ext/cityView/index.js"], steps=[("wait", 3000)],
+         slow=["/js/ext/explore/index.js", "/js/ext/cityView/index.js"], steps=[("until", "__app.mode==='city' && !location.hash.includes('year=')", 30000)],
          expect="location.hash.includes('view=city') && !location.hash.includes('year=') && __app.mode==='city'"),
     dict(name="back/forward into an advisor restores the same link",
          steps=[("js", "__app.selectCity('SG')"), ("wait", 1500), ("js", "__app.advisors.open('economy')"), ("wait", 2500),
-                ("js", "window.__h0=location.hash"), ("js", "history.back()"), ("wait", 1500), ("js", "history.forward()"), ("wait", 2500)],
+                ("js", "window.__h0=location.hash"), ("js", "history.back()"), ("wait", 1500), ("js", "history.forward()"), ("until", "__app.mode==='advisor' && location.hash===window.__h0", 20000)],
          expect="__app.mode==='advisor' && location.hash===window.__h0"),
     dict(name="an old forest_loss link with a year shows the lens as published (2001–2025), the year dropped", url="?lang=en#lens=forest_loss&year=2003",
          expect="__app.state.lens?.id==='forest_loss' && !location.hash.includes('year=') && !/Forest loss in 2003/.test(document.getElementById('lens-area').innerText)"),

@@ -103,7 +103,13 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   await sleep(1500);
   await settled();
   const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
-  let F = await figures(ms, trace);
+  // (the figures and the ground they are judged on from one state of the land: the city art's layout follows the water and
+  // the sites, render/art/city.js waterV, and the coast, the lakes and the sites arrive lazily; one arriving between the
+  // frames and the reading put a figure that stood on a street onto a block, a different city each run)
+  const landV = () => `${!!w.riverWidths}${!!w.coastCells}${!!w.isletCells}${!!w.lakeAt}${w.sitesV || 0}|${w.coastV || 0}`;
+  for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100);
+  let F, v0;
+  for (let k = 0; k < 5; k++) { v0 = landV(); F = await figures(ms, trace); if (landV() === v0) break; await settled(); }
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
   // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
   for (const t0 = performance.now(); blurred && performance.now() - t0 < 10000; ) F = await figures(ms, trace);
@@ -234,7 +240,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 
 /**
  * Sizes through a zoom gesture (core/rules.js scaleContinuity): puts the camera at {x, y, s}, then zooms in with a
- * wheel (how "wheel": three notches), a trackpad stream (how "trackpad": many small deltas, then momentum) or a
+ * wheel (how "wheel": three notches), a trackpad pinch stream (how "trackpad": many small ctrlKey deltas, then momentum),
+ * a pan (how "drag": a mouse drag; how "scroll": a trackpad's two-finger scroll; their views at rest along the path) or a
  * two-finger pinch (how "pinch": synthetic touch pointers on the map canvas) or a Mac trackpad pinch (how "macpinch":
  * ctrlKey wheel events at ~60 Hz). Also the figures drawn each gesture frame against the view at rest (rules countKept). The cached map's symbol-scale stamps
  * (icons, upright art past GROW_RPX: main.js drawSymbols) are followed too.
@@ -295,7 +302,13 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   };
   // a pan (a mouse drag of DRAG css px to the left): its views at rest along the path are taken before it, once the
   // ground there has loaded (taken after it, ground the pan uncovered and still loading read as figures lost)
-  const pan = how === "drag", DRAG = 300, pre = [];
+  const pan = how === "drag" || how === "scroll", DRAG = 300, pre = [];
+  const clk = { pn: performance.now, dn: Date.now };
+  // one held clock for the gesture and the views at rest it is held against (the movers' own clocks read performance.now,
+  // the hour and the 2.5D square's sim Date.now): the figures in view then differ only by the zoom or the place, not by
+  // where the platoons drove meanwhile (a pan: from before its views at rest)
+  const hold = () => { const T = performance.now(), D = Date.now(); performance.now = () => T; Date.now = () => D; };
+  if (pan) hold();
   if (pan) {
     for (let k = 0; k <= 4; k++) pre.push({ s: 1 + k / 4, c: await restAt(x + (DRAG / s) * (k / 4), y, s) });
     cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
@@ -331,17 +344,18 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   // macpinch (countKept): one fixed clock for the gesture and the views at rest it is held against (the movers' own
   // clocks read performance.now, the hour and the 2.5D square's sim Date.now): the figures in view then differ only by
   // the zoom, not by where the platoons drove meanwhile; one wheel event per frame (a fixed frame count)
-  const clk = { pn: performance.now, dn: Date.now };
-  if (how === "macpinch") { const T = performance.now(), D = Date.now(); performance.now = () => T; Date.now = () => D; }
+  if (how === "macpinch") hold();
   phase = 1;
   const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   if (how === "wheel") {
     for (let k = 0; k < 3; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(40); }
   } else if (how === "macpinch") { // a Mac trackpad pinch: ctrlKey wheel events, small deltas, one per frame for 60 frames
     for (let k = 0; k < 60; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -3, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await frame(); }
-  } else if (how === "trackpad") { // a Mac trackpad: many small deltas, then momentum dying out, then stop
-    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
-    for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+  } else if (how === "trackpad") { // a Mac trackpad pinch (ctrlKey: a plain scroll pans): many small deltas, then momentum dying out, then stop
+    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+    for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+  } else if (how === "scroll") { // a trackpad's two-finger scroll to the right: DRAG css px of small deltas, one a frame (it pans)
+    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaX: DRAG / 24, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await frame(); }
   } else if (how === "drag") { // a mouse drag: 300 css px to the left over 24 moves, then release
     const ev = (type, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: cx + dx, clientY: cy, bubbles: true, cancelable: true }));
     ev("pointerdown", 0);

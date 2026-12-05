@@ -180,12 +180,12 @@ export function createLife2D(H) {
   // C_HOME residents a mapped house (Vietnam's census 2019: 3.5 a household; ponytail: one figure for every house type, a
   // per-region household size when the census table is in the plan's env), C_OUT of them outdoors at once
   const C_HOME = 3.5, C_OUT = 0.15, LIVING = /^(person|animal)$/;
-  const C_CAP = 700, C_TILES = 6, C_AHEAD = 3, C_FOOT = 4, F_PX = 14, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  const C_CAP = 700, C_TILES = 6, C_AHEAD = 3, PLANS_KEPT = 24, C_FOOT = 4, F_PX = 14, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
     if (plans.has(key)) return plans.get(key);
     plans.set(key, null);
-    while (plans.size > 12) plans.delete(plans.keys().next().value);
+    while (plans.size > PLANS_KEPT) plans.delete(plans.keys().next().value);
     CC.K.getTile(9, tx, ty).then((t) => {
       if (had) { plans.delete(key); return; } // (covered meanwhile)
       if (!t) { plans.set(key, []); return; }

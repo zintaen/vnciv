@@ -231,7 +231,8 @@ CHECKS = [
     # band hex of the whole mainland coast sampled at both zooms after the OSM coast has loaded, and the grid's own
     # shore drawn beside the OSM coast (within 1.5 R of it, outside the band) at most 2 short stretches, where the
     # OSM coast ends at the land borders (owner, Cần Giờ: TP.HCM's outline on the OSM coast and the drawn shore 2 km
-    # out at the country zoom; Hà Tiên and Móng Cái: the neighbours' shores cut in hex steps)
+    # out at the country zoom; Hà Tiên and Móng Cái: the neighbours' shores cut in hex steps). The OpenStreetMap lakes
+    # (ext/water2d w.lakeAt) are water at every zoom on either shore: the expected land is the shore's minus them
     dict(name="rules 2D: one coast a zoom: below the OSM coast's zoom every layer follows the drawn grid shore, from it the OSM coast (whole mainland coast)",
          steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4710; c.y = 7425; __app.requestDraw(); })()"),
                 ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000), ("wait", 1500),
@@ -239,8 +240,8 @@ CHECKS = [
                        " const chains = d.chains.map((o) => { const n = o.p.length / 2, xs = new Float64Array(n), ys = new Float64Array(n); let x = 0, y = 0; for (let k = 0; k < n; k++) { x += o.p[2 * k]; y += o.p[2 * k + 1]; xs[k] = x / q; ys[k] = y / q; } return { xs, ys, side: o.side }; }), near = CO.segIndex(chains, 3 * R);"
                        " const ctx = new OffscreenCanvas(1, 1).getContext('2d'), GL = W.shoreRegions(w).land, P = [];"
                        " for (let i = 0; i < g.size; i++) if (w.coastCells[i] && !w.isletCells?.[i]) for (const [u, v] of [[0, 0], [0.4, 0.2], [-0.3, 0.35], [0.1, -0.45]]) P.push([g.cx(i) + u * R, g.cy(i) + v * R]);"
-                       " const out = { n: P.length }; c.scale = 0.7; out.liveFar = W.coastLive(w); out.offGrid = P.filter(([x, y]) => W.landAt(w, x, y) !== ctx.isPointInPath(GL, x, y, 'evenodd')).length;"
-                       " c.scale = 4; out.liveNear = W.coastLive(w); out.offCoast = P.filter(([x, y]) => W.landAt(w, x, y) !== (w.coastAt(x, y))).length;"
+                       " const out = { n: P.length }; c.scale = 0.7; out.liveFar = W.coastLive(w); out.offGrid = P.filter(([x, y]) => W.landAt(w, x, y) !== (ctx.isPointInPath(GL, x, y, 'evenodd') && !w.lakeAt?.(x, y))).length;"
+                       " c.scale = 4; out.liveNear = W.coastLive(w); out.offCoast = P.filter(([x, y]) => W.landAt(w, x, y) !== (w.coastAt(x, y) && !w.lakeAt?.(x, y))).length; out.lakes = P.filter(([x, y]) => w.lakeAt?.(x, y)).length;"
                        " const CS = w.coastShore(4 * R); let dup = 0; for (const ch of CS.chunks || []) { let k = 0; for (const qq of ch.ix) if ((near(ch.L.x[qq], ch.L.y[qq], 'd2') ?? Infinity) < (1.5 * R) ** 2) k++; if (k >= 3) dup++; } out.dup = dup; out.chunks = !!CS.chunks; window.__OC = out; })"),
                 ("until", "!!window.__OC", 60000)],
          expect="__OC.n > 2000 && __OC.liveFar === false && __OC.liveNear === true && __OC.offGrid === 0 && __OC.offCoast === 0 && __OC.chunks && __OC.dup <= 2 || (console.log(JSON.stringify(__OC)), false)"),

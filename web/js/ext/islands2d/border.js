@@ -6,9 +6,9 @@
 // hexes along the land border, the neighbour's ground over the hexes' Vietnamese land beyond the line, and inside the
 // line, where the grid gave a hex to the neighbour, the ground of the nearest Vietnamese hex (its colour, grain,
 // texture and trees: terrain.js donor cells). One geometry: the line drawn is the edge of the fill.
-import { blitField, buildField, drawGrain } from "../../render/art/base.js";
+import { blitField, drawGrain, fieldPixels } from "../../render/art/base.js";
 import { drawTerrainGlyphs } from "../../render/art/terrain.js";
-import { linePieces } from "../../render/art/water.js";
+import { clipLand, linePieces } from "../../render/art/water.js";
 import { FOREIGN } from "../../world.js";
 import { COAST_RPX, FINE_RPX, segIndex } from "./coast.js";
 
@@ -68,8 +68,31 @@ export function installBorder(app) {
     // colour a hex, whose edges showed in the fog beyond the line at Trảng Bàng): the field of the band's hexes, each
     // in its neighbour donor's colour
     const T = w.terrainColors, cols = T && T.map((v, c) => (band[c] ? T[fgDonor[c]] || FOG : v));
-    const field = cols && buildField(w, cols, 2, (c) => band[c] && !water[c]);
+    const field = cols && bandField(cols, band, water);
     return { band, vnDonor, fgDonor, bandPath, exact, notBand, field, frame: f };
+  }
+
+  // the field faded out over the band's last hex: the paint over the neighbour's land differs a little from the map's
+  // there (the layers under it), and a field cut at the band's hexes ended on a straight edge across China's land
+  // north-east of Móng Cái. Every land hex in its colour, so the fade blends the colours too; alpha the band's (and the
+  // water's: the coast keeps the band's ground), blurred
+  function bandField(cols, band, water) {
+    if (typeof document === "undefined") return null;
+    const { px, W, H, k } = fieldPixels(w, 2, cols, (c) => !water[c]);
+    let A = new Float32Array(W * H), B = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const c = grid.cellAt((x + 0.5) / k, (y + 0.5) / k); A[y * W + x] = c < 0 || band[c] || water[c] ? 1 : 0; }
+    for (let pass = 0; pass < 2; pass++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const p = y * W + x, x0 = x - dx, y0 = y - dy, x1 = x + dx, y1 = y + dy;
+        B[p] = (A[p] + A[x0 >= 0 && y0 >= 0 ? y0 * W + x0 : p] + A[x1 < W && y1 < H ? y1 * W + x1 : p]) / 3;
+      }
+      [A, B] = [B, A];
+    }
+    for (let p = 0; p < W * H; p++) px[4 * p + 3] *= A[p];
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    canvas.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
+    return { canvas, k };
   }
 
   // the neighbour's side of the land border: the line closed round the map's frame on that side. (Beyond the ring alone
@@ -80,10 +103,15 @@ export function installBorder(app) {
     for (const ch of chains) {
       const n = ch.xs.length, m = Math.max(0, Math.floor(n / 2) - 1), dx = ch.xs[m + 1] - ch.xs[m], dy = ch.ys[m + 1] - ch.ys[m], l = Math.hypot(dx, dy) || 1;
       const mx = (ch.xs[m] + ch.xs[m + 1]) / 2, my = (ch.ys[m] + ch.ys[m + 1]) / 2, ox = (ch.side * dy / l) * 0.5, oy = (-ch.side * dx / l) * 0.5; // (the neighbour's side: +o)
-      const ax = ch.xs[0], ay = ch.ys[0], bx = ch.xs[n - 1], by = ch.ys[n - 1];
+      // each end carried on along its last 5 units out past the frame: the border goes on into the sea there (the
+      // Beilun's mouth at Móng Cái), and a closure straight to the frame from the end cut the neighbour's ground off on a
+      // straight edge
+      const far = Math.hypot(W, H), ray = (e, d) => { let k = e; while (k !== e + d * (n - 1) && Math.hypot(ch.xs[k + d] - ch.xs[e], ch.ys[k + d] - ch.ys[e]) < 5) k += d; k += d;
+        if (k < 0 || k >= n) k = e + d; const ux = ch.xs[e] - ch.xs[k], uy = ch.ys[e] - ch.ys[k], ul = Math.hypot(ux, uy) || 1; return [ch.xs[e] + (ux / ul) * far, ch.ys[e] + (uy / ul) * far]; };
+      const [ax, ay] = ray(0, 1), [bx, by] = ray(n - 1, -1);
       for (const close of [[[bx, y0], [x0, y0], [x0, ay]], [[bx, y1], [x1, y1], [x1, ay]], [[x1, by], [x1, y0], [ax, y0]], [[x0, by], [x0, y1], [ax, y1]]]) {
         const Q = new Path2D();
-        Q.moveTo(ax, ay); for (let k = 1; k < n; k++) Q.lineTo(ch.xs[k], ch.ys[k]);
+        Q.moveTo(ax, ay); for (let k = 0; k < n; k++) Q.lineTo(ch.xs[k], ch.ys[k]); Q.lineTo(bx, by);
         for (const [x, y] of close) Q.lineTo(x, y);
         Q.closePath();
         if (g.isPointInPath(Q, mx + ox, my + oy) && !g.isPointInPath(Q, mx - ox, my - oy)) { P.addPath(Q); break; }
@@ -146,27 +174,30 @@ export function installBorder(app) {
       if (!F || o.lens) return;
       const K = grid.corners, { r0, r1, c0, c1 } = grid.range(vp.x0 - R, vp.y0 - R, vp.x1 + R, vp.y1 + R);
       const hex = (P, i) => { const x = grid.cx(i), y = grid.cy(i); P.moveTo(x + K[0][0] * 1.05, y + K[0][1] * 1.05); for (let k = 1; k < 6; k++) P.lineTo(x + K[k][0] * 1.05, y + K[k][1] * 1.05); P.closePath(); };
-      const out = new Map(), inn = new Map(), cells = [];
+      const inn = new Map(), cells = [];
       const put = (M, col, i) => hex(M.get(col) || M.set(col, new Path2D()).get(col), i);
+      let any = false;
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const i = r * grid.cols + c;
         if (!S.band[i]) continue;
-        const fd = S.fgDonor[i], v = fd >= 0 ? w.terrainColors?.[fd] : null;
-        put(out, `rgb(${v ? `${v[0] | 0},${v[1] | 0},${v[2] | 0}` : FOG})`, i);
+        any = true;
         const vd = S.vnDonor[i];
         if (w.raw.owner[i] === FOREIGN && vd >= 0) { const t = w.terrainColors?.[vd] || [176, 184, 128]; put(inn, `rgb(${t[0] | 0},${t[1] | 0},${t[2] | 0})`, i); cells.push(i); }
       }
-      if (!out.size) return;
-      // 1. beyond the line: the neighbour's ground over the band (the Vietnamese hexes' land, fields and trees there), on
-      // land only: the ring is the land's outline, so beyond it is the sea too (Móng Cái's and Hà Tiên's bays took the
-      // neighbour's ground in the hexes' shapes; the coast's land, ./coast.js, is the mainland closed over the map's top)
-      const CO = w.coastShore?.(o.Rpx);
-      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.out, "evenodd"); if (CO) ctx.clip(CO.land);
-      ctx.clip(F.beyond); // (and on the neighbour's side of the land border: beyond the ring's coast is Vietnam's shore)
-      for (const [col, P] of out) { ctx.fillStyle = col; ctx.fill(P); }
-      if (S.field) blitField(ctx, S.field, vp);
-      drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1);
-      ctx.restore(); o.world();
+      if (!any) return;
+      if (S.field) {
+        // 1. beyond the line: the neighbour's ground (the field: the band's hexes in their neighbour donors' colours, the
+        // rest as the base map blends them), over the Vietnamese hexes' land, fields and trees there; on land only: the
+        // ring is the land's outline, so beyond it is the sea too (Móng Cái's and Hà Tiên's bays took the neighbour's
+        // ground in the hexes' shapes). The map's land clip, water.js clipLand, not the coast's land alone (./coast.js:
+        // each coast chain closed over the map's top, which at the Beilun's mouth cut China's land on a straight line
+        // north from the coast's end, the band's paint on one side and the map's on the other)
+        ctx.save(); ctx.clip(F.out, "evenodd"); clipLand(ctx, w);
+        ctx.clip(F.beyond); // (and on the neighbour's side of the land border: beyond the ring's coast is Vietnam's shore)
+        blitField(ctx, S.field, vp);
+        ctx.clip(S.bandPath); drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1); // (past the band the map's own grain shows)
+        ctx.restore(); o.world();
+      }
       if (!cells.length) return;
       // 2. inside the line, the neighbour's hexes: the nearest Vietnamese hex's ground, grain, texture and trees
       ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.vn);

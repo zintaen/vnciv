@@ -88,6 +88,14 @@ CHECKS = [
          steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
                 ("until", "!!window.__WC", 240000)],
          expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
+    # every river drawn (ext/sacred "sacred-waterways" draws the OSM rivers the base map leaves out, in the rivers'
+    # colour; world.json keeps only the 47 with a Wikidata link): Sông Hương through Huế, Sông Chảy, Sông Kỳ Cùng at
+    # Lạng Sơn, Sông Vàm Cỏ Đông at Tây Ninh each strokes a river line at s 10 (loop 2D: 83% of the OSM river km, Sông
+    # Hương among them, were drawn nowhere in 2D)
+    dict(name="2D water: the rivers the base map leaves out are drawn (Hương, Chảy, Kỳ Cùng, Vàm Cỏ Đông, s 10)",
+         steps=[DAY, ("js", "(async () => { const A = __app, D = (globalThis.__mapDebug ??= { layer: null, rec: null }), Pr = CanvasRenderingContext2D.prototype, st = Pr.stroke, R = []; for (const [x, y] of [[5049.5, 4032.5], [3423, 837], [4542, 1037.5], [4344, 7048.5]]) { let n = 0; Pr.stroke = function (...a) { if (D.layer === 'sacred-waterways' && /^rgba\\((63, ?140, ?196|70, ?144, ?198)/.test(this.strokeStyle)) n++; return st.apply(this, a); }; A.cam.stop?.(); A.cam.scale = 10; A.cam.x = x; A.cam.y = y; A.invalidate(); await new Promise((r) => setTimeout(r, 6000)); Pr.stroke = st; R.push(n); } window.__RV = R; })()"),
+                ("until", "!!window.__RV", 120000)],
+         expect="__RV.every((n) => n > 0) || (console.log(JSON.stringify(__RV)), false)"),
     # life by the people who live there (ext/people life2d.js popK: the commune's density; the country's life by mapped
     # houses), each drawn figure standing for figureRep people (core/scale.js, #48: exaggeration^0.75, ~16-18 at these
     # zooms) and at most one a 14 px footprint over the C_TILES nearest life discs, C_CAP (700) things a frame. The targets

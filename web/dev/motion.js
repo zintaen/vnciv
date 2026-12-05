@@ -1,7 +1,7 @@
 // Dev probe (tools/regress.py "motion2d"): does every moving map figure face where it goes, and do walkers step with
 // the ground (no sliding, no moonwalk)? It watches every figure the sheets draw (ext/twofive/hook.js setProbe: the
-// main, v, regions and nature sheets and wildlife), matches each to itself a few frames later (same kind and variant,
-// nearest, unambiguous), and checks:
+// main, v, regions and nature sheets and wildlife), matches each to itself 4/60 s later (same kind and variant, facing
+// within 45°, mutually nearest, unambiguous), and checks:
 //   heading  the drawn heading (dx, dy) against the screen displacement: within TOL° for any figure moving ≥ MIN_V px/s
 //            (flying egrets left out: their height above the ground moves them on screen too)
 //   gait     a walker (people, buffalo, horse; unit 1 m) moving ≥ MIN_V px/s has a gait clock (t not NaN) whose rate ×
@@ -10,7 +10,9 @@
 import { setProbe } from "../js/ext/twofive/hook.js";
 import { WALK_V } from "../js/core/util.js";
 
-const TOL = 40, MIN_V = 3, GAP = 4; // degrees (a keep-right offset round a bend reads ~30° over the 4 frames); css px / s; frames compared apart
+const TOL = 40, MIN_V = 3, GAP = 4 / 60; // degrees (a keep-right offset round a bend reads ~30° over 4 frames); css px / s; s between the frames compared
+// (GAP in time, not frames: models mode draws ~7 frames a second headless, and 4 frames there were 0.6 s, so a platoon's
+// motorbike moved past the one ahead and was matched to it: "moves backwards")
 const WALKERS = /^(main|r):(nonla|aodai|aodai_red|baba|school|elder|office|vendor|worker|rain|winter|pattern|carry|buffalo|horse)$/;
 
 export async function frame(o) {
@@ -33,16 +35,30 @@ export async function frame(o) {
   });
   setProbe(null);
   const out = { cam: [cam.x, cam.y, cam.scale], frames: frames.length, checked: 0, moving: 0, walkers: 0, bad: [], kinds: {} };
-  for (let i = 0; i + GAP < frames.length; i += GAP) {
-    const A = frames[i], B = frames[i + GAP];
+  // the nearest of the same kind and variant in the other frame, facing within 45° of it (the other lane's motorbike
+  // faces the other way; a figure that turns more between the samples is left out, as a U-turn was): {m, d1, d2}
+  // (match, its distance, the runner-up's)
+  const facing = (f, o) => !(f.hx || f.hy) || !(o.hx || o.hy) || f.hx * o.hx + f.hy * o.hy >= 0.7 * Math.hypot(f.hx, f.hy) * Math.hypot(o.hx, o.hy);
+  const group = (F) => { const g = new Map(); for (const f of F) { const k = f.key + "|" + f.v; (g.get(k) || g.set(k, []).get(k)).push(f); } return g; };
+  const nearest = (f, G) => {
+    let m = null, d1 = Infinity, d2 = Infinity;
+    for (const o of G.get(f.key + "|" + f.v) || []) {
+      if (!facing(f, o)) continue;
+      const d = Math.hypot(f.x - o.x, f.y - o.y);
+      if (d < d1) { d2 = d1; d1 = d; m = o; } else if (d < d2) d2 = d;
+    }
+    return { m, d1, d2 };
+  };
+  for (let i = 0, j = 1; j < frames.length; i = j, j++) {
+    while (j < frames.length - 1 && (frames[j][0].at - frames[i][0].at) / 1000 < GAP) j++;
+    const A = frames[i], B = frames[j], GA = group(A), GB = group(B);
     for (const b of B) {
-      let best = null, d1 = Infinity, d2 = Infinity;
-      for (const a of A) {
-        if (a.key !== b.key || a.v !== b.v) continue;
-        const d = Math.hypot(b.x - a.x, b.y - a.y);
-        if (d < d1) { d2 = d1; d1 = d; best = a; } else if (d < d2) d2 = d;
-      }
+      const { m: best, d1, d2 } = nearest(b, GA);
       if (!best || d1 > 12 || d2 < 3 * d1 + 2) continue; // (no unambiguous match)
+      // mutual: b must be its match's nearest too. (One way only, a figure whose own earlier self was not drawn took a
+      // herd mate's or the other lane's: a grazing buffalo read as moving sideways, a motorbike as moving backwards;
+      // ~1% of the moving figures in models mode, where frames come ~0.5 s apart, loop 2D backlog)
+      if (nearest(best, GB).m !== b) continue;
       const dt = (b.at - best.at) / 1000, vx = (b.x - best.x) / dt, vy = (b.y - best.y) / dt, sp = Math.hypot(vx, vy);
       out.checked++;
       const walker = WALKERS.test(b.key) && Math.abs(b.u - best.u) < 0.01 * b.u;

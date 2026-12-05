@@ -851,12 +851,19 @@ export function coastLive(w) {
  *  (ext/islands2d w.coastClip: two nonzero paths whose intersection is that land). For every "on land only" layer. */
 export function clipLand(ctx, w) {
   const K = coastLive(w) && w.coastClip;
-  if (!K) return ctx.clip(shoreGeom(w).landRegion, "evenodd");
-  ctx.clip(K.x); ctx.clip(K.y);
+  if (!K) ctx.clip(shoreGeom(w).landRegion, "evenodd");
+  else { ctx.clip(K.x); ctx.clip(K.y); }
+  clipOutLakes(ctx, w);
+}
+/** Clip the OpenStreetMap lakes out (ext/water2d w.lakePaths: the lakes in view; their islands stay in). */
+export function clipOutLakes(ctx, w) {
+  const L = w.lakePaths?.(ctx);
+  if (L) ctx.clip(L.out, "evenodd");
 }
 /** Fill the water as landAt has it (the complement of clipLand's land) in the current fill style. */
 export function fillWater(ctx, w) {
-  const K = coastLive(w) && w.coastClip;
+  const K = coastLive(w) && w.coastClip, L = w.lakePaths?.(ctx);
+  if (L) ctx.fill(L.lakes, "evenodd");
   if (!K) return ctx.fill(shoreGeom(w).waterRegion, "evenodd");
   ctx.save(); ctx.clip(K.xw); ctx.fill(K.yw); ctx.restore();
 }
@@ -913,11 +920,13 @@ export function linePieces(lines, closed) {
   return out;
 }
 
-/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
- *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water), islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt) and water2d's OpenStreetMap lakes (w.lakeAt, once loaded). The one land mask of
+ *  every land layer; a bucket lookup, cheap per frame. */
 export function landAt(w, x, y) {
   const grid = w.grid, c = grid.cellAt(x, y);
   if (c < 0) return false;
+  if (w.lakeAt?.(x, y)) return false;
   if (w.coastCells?.[c] && coastLive(w)) return w.coastAt(x, y); // (the OSM mainland coast's band, where drawn: ext/islands2d)
   if (w.isletCells?.[c]) return w.isletAt(x, y);
   const G = shoreGeom(w), R = grid.R;
@@ -1143,11 +1152,20 @@ function riverIndex(prep, mPerUnit) {
 }
 export function riverHalfWidthAt(w, x, y, s, pad = 0) {
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000, prep = prepRivers(w);
-  // (the rivers near (x, y) from a grid index, when what is asked stays within its reach; else every river)
-  const near = pad + Math.max(0.4, 9 * 0.12 * Math.sqrt(s / 0.25)) / s <= RIX_PAD ? riverIndex(prep, mPerUnit).get(Math.floor(x / RIX_G) * 65536 + Math.floor(y / RIX_G)) || [] : prep;
+  // (the rivers near (x, y) from a grid index, which holds each river round its box out to RIX_PAD or its measured half
+  // width: the point's cell when no pad is asked and the class width stays within that, else the cells round it out to
+  // the rest of the reach. Every river once was scanned then, and the city art asks with a lot's half
+  // width at each lot's five points: 1.5 s of the first frames at Hà Nội s 3, the frame rate halved, loop 2D)
+  const ix = riverIndex(prep, mPerUnit), gx = Math.floor(x / RIX_G), gy = Math.floor(y / RIX_G), C = Math.max(0.4, 1.2 * Math.sqrt(s / 0.25)) / s;
+  let near = ix.get(gx * 65536 + gy) || [];
+  if (pad > 0 || C > RIX_PAD) {
+    const q = Math.max(0, pad) + Math.max(0, C - RIX_PAD), set = new Set();
+    for (let i = Math.floor((x - q) / RIX_G); i <= Math.floor((x + q) / RIX_G); i++) for (let j = Math.floor((y - q) / RIX_G); j <= Math.floor((y + q) / RIX_G); j++) for (const rv of ix.get(i * 65536 + j) || []) set.add(rv);
+    near = set;
+  }
   let best = 0;
   for (const rv of near) {
-    const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
+    const hw = (rv.hwm ??= rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
     if (hw <= best || x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     const p = rv.pts;
     for (let k = 0; k + 3 < p.length; k += 2) {

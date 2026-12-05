@@ -169,6 +169,7 @@ class Payload:
         A = WEB / "assets/game"
         self.game_files = {f.relative_to(WEB).as_posix(): wire(f) / KB for f in A.rglob("*") if f.is_file() and f.suffix not in {".md", ""}
                            and f.relative_to(A).parts[0] != "packs"}  # (packs/: the kit's per-pack sources, left out of the deploy)
+        self.game_files.update({f.relative_to(WEB).as_posix(): wire(f) / KB for f in (WEB / "assets/map").glob("*") if f.is_file()})  # (the 2D map's lazy CDN files: ext/water2d lakes; LAZY_FILE each, in the total)
         from pipeline.licences import NOT_SHIPPED
 
         files = [p for p in (WEB / "data").glob("*") if p.is_file() and p.name not in NOT_SHIPPED]  # (tools/build.py leaves these out)

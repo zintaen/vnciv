@@ -14,7 +14,7 @@ from ..admin import fold
 from ..fetch import RAW, manifest
 from ..geo import UNIT
 from ..store import load_web, write_web
-from .common import World
+from .common import OUTSIDE_MAX_M, World, into_outline, rings, stitch
 
 PROTECTED_MIN_KM2 = 10.0
 METRO_REST_MIN_KM = 3.0
@@ -46,7 +46,9 @@ RULES = {
     "protected": "OpenStreetMap areas tagged boundary=protected_area or leisure=nature_reserve whose mapped outline covers "
                  f"at least {PROTECTED_MIN_KM2:g} km², except national parks (boundary=national_park, protect_class 2, or "
                  "a name starting “Vườn quốc gia”) and World Heritage sites (heritage:operator=whc): those are wonders already. Area is the outline's area (outer rings "
-                 "minus inner rings).",
+                 "minus inner rings). Placed at the mean of the largest outer ring's vertices; where that point falls more "
+                 f"than {OUTSIDE_MAX_M / 1000:g} km outside the outline, just inside the outline, "
+                 "200 m in across its nearest edge (a point less far outside is left where it is).",
     "relic": "Every special national relic (di tích quốc gia đặc biệt) in the Vietnamese Wikipedia list, which follows "
              "the Prime Minister's ranking decisions (one per round). Placed at the coordinates given in the list, else at "
              "the coordinates of the relic's own Wikipedia article (GeoData, else its Wikidata item), else a named "
@@ -219,34 +221,6 @@ def beaches(P):
 
 # --- protected areas: outline area -----------------------------------------------------------------------------------
 
-def stitch(ways):
-    """Join way segments ([(lon, lat)...]) into closed rings by matching end points."""
-    segs = [list(w) for w in ways if len(w) >= 2]
-    rings = []
-    while segs:
-        ring = segs.pop()
-        changed = True
-        while ring[0] != ring[-1] and changed:
-            changed = False
-            for k, s in enumerate(segs):
-                if s[0] == ring[-1]:
-                    ring += s[1:]
-                elif s[-1] == ring[-1]:
-                    ring += s[-2::-1]
-                elif s[-1] == ring[0]:
-                    ring = s[:-1] + ring
-                elif s[0] == ring[0]:
-                    ring = s[:0:-1] + ring
-                else:
-                    continue
-                segs.pop(k)
-                changed = True
-                break
-        if ring[0] == ring[-1] and len(ring) >= 4:
-            rings.append(ring)
-    return rings
-
-
 def ring_km2(ring):
     lat0 = sum(p[1] for p in ring) / len(ring)
     kx, ky = 111.32 * math.cos(math.radians(lat0)), 110.57
@@ -258,14 +232,7 @@ def ring_km2(ring):
 
 def outline(e):
     """(km², (lon, lat) of the largest outer ring's centre) of a way or multipolygon relation, or (0, None)."""
-    if e["type"] == "way":
-        g = [(p["lon"], p["lat"]) for p in e.get("geometry", []) if p]
-        outers, inners = stitch([g]), []
-    else:
-        mem = [m for m in e.get("members", []) if m.get("type") == "way" and m.get("geometry")]
-        pts = lambda m: [(p["lon"], p["lat"]) for p in m["geometry"] if p]
-        outers = stitch([pts(m) for m in mem if m.get("role") != "inner"])
-        inners = stitch([pts(m) for m in mem if m.get("role") == "inner"])
+    outers, inners = rings(e)
     if not outers:
         return 0.0, None
     area = sum(ring_km2(r) for r in outers) - sum(ring_km2(r) for r in inners)
@@ -299,6 +266,8 @@ def protected(P):
         if area < PROTECTED_MIN_KM2 or not c:
             skipped["small"] += 1
             continue
+        outers, inners = rings(e)
+        c = into_outline(P.W, outers + inners, *c)[:2]  # a vertex mean can fall outside a bent outline
         p = P(*c)
         if not p:
             skipped["outside"] += 1

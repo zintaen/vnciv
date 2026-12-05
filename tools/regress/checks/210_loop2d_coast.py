@@ -48,6 +48,9 @@ CHECKS = [
     dict(name="rules 2D: one coast a zoom: below the OSM coast's zoom every layer follows the drawn grid shore, from it the OSM coast (whole mainland coast)",
          steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4710; c.y = 7425; __app.requestDraw(); })()"),
                 ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000), ("wait", 1500),
+                # (the band's shore chunks are filled by the next shore draw and reset when the coast kinds arrive:
+                # redraw until they are there, not a fixed wait)
+                ("until", "(() => { const w = __app.w; if (w.coastShore(4 * w.grid.R)?.chunks) return true; __app.requestDraw(); return false; })()", 60000),
                 ("js", "Promise.all([import('./js/render/art/water.js'), import('./js/ext/islands2d/coast.js'), __app.loadData('coast2d_10')]).then(([W, CO, d]) => { const A = __app, w = A.w, g = w.grid, R = g.R, c = A.cam, q = d.q || 20;"
                        " const chains = d.chains.map((o) => { const n = o.p.length / 2, xs = new Float64Array(n), ys = new Float64Array(n); let x = 0, y = 0; for (let k = 0; k < n; k++) { x += o.p[2 * k]; y += o.p[2 * k + 1]; xs[k] = x / q; ys[k] = y / q; } return { xs, ys, side: o.side }; }), near = CO.segIndex(chains, 3 * R);"
                        " const ctx = new OffscreenCanvas(1, 1).getContext('2d'), GL = W.shoreRegions(w).land, P = [];"

@@ -31,6 +31,20 @@ item when its fix is on main.
     shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).
   - Phú Quốc has no town art (no cities.json tile), so its towns have no night lights; lights need the towns drawn
     first (OSM buildings, owner decision of 2026-12-04).
+- Round r1 (2026-12-04, on the #63 stack), open items:
+  - MEDIUM: regress "hover: figures win over the canal…" (sprites and [models]) fails its sample floor: n 11-15
+    figures at the Mekong s 25 and Hà Nội s 40 (floor > 20); bad = 0 everywhere, so hover itself is right. Probably
+    #48's sparser life (figureRep), as with "life follows population". Confirm on main, then re-derive the floor from
+    the population in view and the rep rule (or sum n over the four spots); do not just lower it.
+  - LOW: the rice-season tint (ext/living seasons.drawRice, smoothFill on w.smoothBase) draws isolated rice hexes as
+    hard round discs (sweep frame Vinh coast s 3.2; Cambodian border s 40). Fade the field's edge or skip lone hexes.
+  - LOW: Cần Thơ s 40: the OSM street mesh of the old centre floats in plain fields beside the city-art blocks
+    (the blocks and the drawn streets do not line up).
+  - The river-name repeats (one per bank, 32 pairs in 38 views in r1's sweep) are fixed by #51 (600 px apart); r1 did
+    not open a second fix.
+  - Owner decision: the OSM rivers (#68) are drawn as lines in the waterways layer (on by default). Wide ones
+    (Hương at Huế) are lines, not water areas. Options: (a) keep lines (now); (b) add their OSM water areas to the
+    lazy layer (more data, lazy); (c) move them into world.json (eager growth, owner only).
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:
@@ -189,6 +203,13 @@ Handoff 2026-12-01 (previous session):
 - LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).
+- MEDIUM (wt/loop2d-rivlabel, 2026-12-03): big rivers vanish under the city art. Sông Hồng through central Hà Nội is
+  not drawn at all at s 25 and 40 (#at=4131,1511,25), and the Sài Gòn goes under TP.HCM's blocks at s 14-25
+  (4626,7232): the city tiles (render/art/city.js) paint over the river ribbons, so the river's name (z 88) stands
+  over blocks with no water under it. The rule: a river the map draws stays visible through a city tile (the tile
+  leaves the ribbon out, or the ribbon goes over the blocks). city.js was owned by another helper at the time.
+- LOW (same): Sông Hương has no line in world.json (only geo_rivers' 47 names with a line get a label), so Huế shows
+  no river name at any zoom. A data selection question for the rivers builder.
 
 - LOW (2026-12-04): a site on a city hex is drawn on the nearest hex off the city tiles (ext/layers/model.js `place`,
   highest priority first), so in Huế both Cố đô Huế (now at Ngọ Môn) and Đại học Huế share cell 28521 and are pushed

@@ -10,12 +10,16 @@ Sources (all registered elsewhere): the Geofabrik OpenStreetMap extract of Vietn
            least OSM_MIN_KM; otherwise from WorldCover / GMW (FALLBACK).
   lagoons  OpenStreetMap water=lagoon areas of at least LAGOON_MIN_KM2 (Tam Giang – Cầu Hai, Thị Nại, Ô Loan, …),
            simplified, as rings (outer first, then holes) of integers of map units × Q, delta-encoded.
+  lakes    (a separate lazy file, web/assets/map/lakes2d.json.gz: LAKES_FILE, ~350 kB gzipped, on the tiles CDN) the
+           OpenStreetMap lakes, reservoirs and ponds (natural=water + water=lake/reservoir/pond) of at least
+           LAKE_MIN_KM2, encoded as the lagoons are.
   rivers   for each river of world.json (same order), the measured water width at each vertex in metres (-1 where it
            could not be measured): OpenStreetMap river areas (natural=water + water=river, waterway=riverbank)
            rasterised at RASTER_M, crossed along the river's normal from the nearest water within SEARCH_M.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import math
 from collections import Counter, defaultdict
@@ -32,6 +36,8 @@ KINDS = ["sand", "dune", "pebble", "rock", "mangrove", "mud", "built"]
 OSM_MIN_KM = 0.5
 STEP = 0.5  # map units (100 m) between the samples taken along a feature
 LAGOON_MIN_KM2, LAGOON_TOL, Q = 1.0, 0.1, 20  # km², map units (20 m), stored integers per map unit
+LAKE_MIN_KM2, LAKE_WATER = 0.1, ("lake", "reservoir", "pond")  # owner, 2026-12-04: every lake of 0.1 km² and more
+LAKES_FILE = ROOT / "web" / "assets" / "map" / "lakes2d.json.gz"  # (≥ 200 kB: .gitignore CDN block, tools/store.py web-scan)
 RASTER_M, SEARCH_M, MAX_W_M = 50.0, 1000.0, 3000.0
 TILE = 100.0  # map units (20 km) per lazily rasterised tile of river areas
 COVER_SCRUB, COVER_BARREN = 4, 10
@@ -50,6 +56,9 @@ RULES = {
              f"if it has at least {OSM_MIN_KM} km; otherwise {FALLBACK}.",
     "lagoons": f"OpenStreetMap water=lagoon areas of {LAGOON_MIN_KM2} km² or more, simplified (Douglas–Peucker, "
                f"{LAGOON_TOL * 200:.0f} m); rings of integers of map units × {Q}, delta-encoded, outer ring first.",
+    "lakes": f"In web/assets/map/lakes2d.json.gz (loaded from the region zoom on): OpenStreetMap natural=water areas "
+             f"tagged water={'/'.join(LAKE_WATER)} whose outer ring is {LAKE_MIN_KM2} km² or more (no river, riverbank, "
+             "canal, lagoon or untagged water areas), simplified and encoded as the lagoons; islands are the rings' holes.",
     "rivers": f"Per vertex of each world.json river: the water width in metres across OpenStreetMap river areas "
               f"(natural=water + water=river, waterway=riverbank) rasterised at {RASTER_M:.0f} m, measured along the "
               f"river's normal from the nearest water within {SEARCH_M:.0f} m, capped at {MAX_W_M:.0f} m, then the "
@@ -81,6 +90,11 @@ def kind_of(tags):
     if mm in LINE_BUILT or tags.get("barrier") == "sea_wall":
         return KINDS.index("built")
     return None
+
+
+def is_lake(tags):
+    """Does an OSM area count as a lake (the "lakes" rule, before its area)? Pure (tests/test_water2d.py)."""
+    return tags.get("natural") == "water" and tags.get("water") in LAKE_WATER
 
 
 def fallback_kind(i, wd, gmw):
@@ -136,7 +150,7 @@ def read_osm(W):
     import osmium
     pbf = sorted(PBF_DIR.glob("*.osm.pbf"))[-1]
     P = lambda nodes: np.array([W.proj(n.lon, n.lat) for n in nodes if n.location.valid()], dtype=np.float64)
-    shore, lagoons, river = [], [], []
+    shore, lagoons, river, lakes = [], [], [], []
     for o in osmium.FileProcessor(str(pbf)).with_locations().with_areas():
         t = o.tags
         if o.is_area():
@@ -144,7 +158,8 @@ def read_osm(W):
             water = t.get("natural") == "water"
             is_lagoon = water and t.get("water") == "lagoon"
             is_river = (water and t.get("water") in ("river", "riverbank")) or t.get("waterway") == "riverbank"
-            if k is None and not is_lagoon and not is_river:
+            lake = is_lake(t)
+            if k is None and not is_lagoon and not is_river and not lake:
                 continue
             rings = []
             for outer in o.outer_rings():
@@ -158,6 +173,8 @@ def read_osm(W):
                 lagoons.append((t.get("name:vi") or t.get("name") or "", rings))
             if is_river:
                 river.extend(rings)
+            if lake:
+                lakes.append((t.get("name:vi") or t.get("name") or "", rings))
         elif o.is_way() and not o.is_closed():
             k = kind_of(t)
             if k is not None:
@@ -168,7 +185,7 @@ def read_osm(W):
             xy = P(o.nodes)
             if len(xy) >= 2:
                 shore.append((KINDS.index("built"), xy))
-    return shore, lagoons, river, pbf.name
+    return shore, lagoons, river, lakes, pbf.name
 
 
 def coast_kinds(W, wd, shore, gmw):
@@ -215,6 +232,21 @@ def encode_rings(rings):
 def ring_area(xy):
     x, y = xy[:, 0], xy[:, 1]
     return 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))))
+
+
+def areas(polys, min_km2):
+    """[(name, [[outer, *holes], …])] → the encoded areas whose outer ring is min_km2 or more, largest first."""
+    out = []
+    for name, rings in polys:
+        for poly in rings:
+            km2 = ring_area(poly[0]) * 0.04
+            if km2 < min_km2:
+                continue
+            enc = encode_rings(poly)
+            if enc:
+                out.append({"n": name, "a": round(km2, 2), "r": enc})
+    out.sort(key=lambda o: -o["a"])
+    return out
 
 
 def river_widths(wd, river_polys):
@@ -282,18 +314,9 @@ def build():
     if flora.exists():
         m = json.loads(flora.read_text()).get("mangroves") or {}
         gmw = dict(zip(m.get("cells", []), m.get("ha_2020", [])))
-    shore, lagoons, river, pbf = read_osm(W)
+    shore, lagoons, river, lakes, pbf = read_osm(W)
     cells, kinds, osm = coast_kinds(W, wd, shore, gmw)
-    lag = []
-    for name, rings in lagoons:
-        for poly in rings:
-            km2 = ring_area(poly[0]) * 0.04
-            if km2 < LAGOON_MIN_KM2:
-                continue
-            enc = encode_rings(poly)
-            if enc:
-                lag.append({"n": name, "a": round(km2, 2), "r": enc})
-    lag.sort(key=lambda o: -o["a"])
+    lag, lak = areas(lagoons, LAGOON_MIN_KM2), areas(lakes, LAKE_MIN_KM2)
     widths, measured, total = river_widths(wd, river)
     counts = Counter(KINDS[k] for k in kinds)
     doc = {
@@ -302,10 +325,15 @@ def build():
         "coast": {"cells": cells, "kind": kinds},
         "lagoons": lag,
         "rivers": widths,
-        "counts": {"coast": dict(counts), "coast_osm": osm, "coast_cells": len(cells), "lagoons": len(lag),
+        "counts": {"coast": dict(counts), "coast_osm": osm, "coast_cells": len(cells), "lagoons": len(lag), "lakes": len(lak),
                    "river_vertices": total, "river_vertices_measured": measured},
     }
     write_web("water2d.json", doc)
+    LAKES_FILE.parent.mkdir(parents=True, exist_ok=True)
+    body = json.dumps({"version": 1, "q": Q, "rule": RULES["lakes"], "sources": ["h3_osm_vietnam"], "osm_file": pbf,
+                       "lakes": lak}, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+    LAKES_FILE.write_bytes(gzip.compress(body, 9, mtime=0))  # (deterministic: the CDN name is its hash)
+    print(f"    water2d: {len(lak)} lakes → {LAKES_FILE.relative_to(ROOT)} ({LAKES_FILE.stat().st_size // 1024} kB)")
     print(f"    water2d: {len(cells):,} coastal hexes ({osm:,} from OpenStreetMap) {dict(counts)}; {len(lag)} lagoons; "
           f"river widths at {measured:,} of {total:,} vertices")
 

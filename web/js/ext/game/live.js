@@ -12,10 +12,10 @@
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
 import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd } from "./chars.js";
-import { buildGraph } from "./drive/roads.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
-import { loadRoads, decodeRoads } from "../../core/roads.js";
+import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
+import { graphFor } from "../../core/simworker.js";
 import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
@@ -97,12 +97,12 @@ export function createLive(S) {
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing
-    const core = C.coreRoads ? decodeRoads(C.coreRoads.doc, (cls) => cls <= 4) : await loadRoads(C.id, { base: new URL("data/core/roads/", document.baseURI).href, keep: (cls) => cls <= 4 }); // (the scene's file, fetched once by mode.js)
+    const core = C.coreRoads ? decodeRoads(C.coreRoads.doc, DRIVEN) : await loadRoads(C.id, { base: new URL("data/core/roads/", document.baseURI).href, keep: DRIVEN }); // (the scene's file, fetched once by mode.js)
     if (my !== gen) return;
     idle(() => {
       if (my !== gen) return;
       const t0 = performance.now();
-      graph = buildGraph(C.roads || [], { half: C.half_m, core });
+      graph = graphFor({ core, roads: C.roads || [], half: C.half_m }); // (the 2D map's sim builds the same: core/simworker.js)
       S.stats.graphMs = Math.round(performance.now() - t0);
       w.setSignals?.(pedSignals(graph, lightAt)); // (zebra crossers walk on the pedestrian phase: the same graph the sim drives, worker or not)
       // the world core's shared sim (core/sim.js): the scene's whole traffic, the same as the 2D map shows at this time;

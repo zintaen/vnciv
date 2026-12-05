@@ -1176,6 +1176,58 @@ export function riverHalfWidthAt(w, x, y, s, pad = 0) {
   return best;
 }
 
+/** A river's ribbon at scale s: Wm the mouth width (css px) by rank, never wider than a good part of a hex; hwPx(k) /
+ *  hw(k) the half width at vertex k (css px / map units). Widths (owner 2D-7, "rivers all about the same width"): the
+ *  class width by rank, scaled by the measured water width there (water2d.json: ×0.6 for a 70 m stream … ×2 for a 2 km
+ *  Mekong branch), never narrower than the measured width itself. drawRivers draws it, riverBank asks it. */
+function ribbonWidth(rv, s, Rpx, mPerUnit) {
+  const Wm = Math.min(Math.max(0.8, (10 - rv.rank) * 0.24 * Math.sqrt(s / 0.25)), Rpx * 0.3), wm = rv.wm;
+  const taper = Math.min(1, rv.len / 450); // short pieces keep their width
+  const frac = (k) => 1 - taper * (1 - (0.32 + 0.68 * Math.sqrt(rv.len ? rv.cum[k] / rv.len : 1)));
+  const cls = (k) => (wm && wm[k] > 0 ? Math.min(2, Math.max(0.6, (wm[k] / 250) ** 0.4)) : 1);
+  const hwPx = (k) => Math.max(0.35, (Wm * frac(k) * cls(k)) / 2);
+  return { Wm, hwPx, hw: (k) => Math.max(hwPx(k) / s, wm && wm[k] > 0 ? wm[k] / 2 / mPerUnit : 0) };
+}
+
+/** The ribbons drawn at scale s (narrower in map units closer in) as a query: f(x, y) → null more than pad off every
+ *  ribbon, else {x, y, side, hw}: the point moved pad past the edge on its own side (±1), hw the half width there (at a
+ *  confluence the deepest first, 3 times at most). (improvements.js riverBankAt; onroad.test.mjs) */
+export function riverBank(w, s, pad = 0) {
+  const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000, Rpx = (w.grid?.R ?? 25) * s, G = RIX_G;
+  const ix = new Map();
+  for (const rv of prepRivers(w)) {
+    const hw = ribbonWidth(rv, s, Rpx, mPerUnit).hw, p = rv.pts;
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const h0 = hw(k / 2), h1 = hw(k / 2 + 1), e = Math.max(h0, h1) + pad;
+      for (let gx = Math.floor((Math.min(p[k], p[k + 2]) - e) / G); gx <= Math.floor((Math.max(p[k], p[k + 2]) + e) / G); gx++)
+        for (let gy = Math.floor((Math.min(p[k + 1], p[k + 3]) - e) / G); gy <= Math.floor((Math.max(p[k + 1], p[k + 3]) + e) / G); gy++) {
+          const q = gx * 65536 + gy, l = ix.get(q);
+          if (l) l.push(p, k, h0, h1); else ix.set(q, [p, k, h0, h1]);
+        }
+    }
+  }
+  return (x, y) => {
+    let hit = null;
+    for (let it = 0; it < 3; it++) {
+      let best = 0, bx = 0, by = 0, nx = 0, ny = 0, side = 0, bh = 0;
+      const l = ix.get(Math.floor(x / G) * 65536 + Math.floor(y / G));
+      if (l) for (let q = 0; q < l.length; q += 4) {
+        const p = l[q], k = l[q + 1], ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L2 = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), fx = ax + u * dx, fy = ay + u * dy;
+        const d = Math.hypot(x - fx, y - fy), h = l[q + 2] + u * (l[q + 3] - l[q + 2]), r = h + pad;
+        if (d >= r || r - d <= best) continue;
+        const sd = dx * (y - ay) - dy * (x - ax) < 0 ? -1 : 1, L = Math.sqrt(L2);
+        best = r - d; bx = fx; by = fy; side = sd; bh = h;
+        nx = (d > 1e-9 ? (x - fx) / d : (-dy / L) * sd) * r; ny = (d > 1e-9 ? (y - fy) / d : (dx / L) * sd) * r;
+      }
+      if (!best) break;
+      x = bx + nx * 1.0001; y = by + ny * 1.0001;
+      hit ||= { side, hw: bh };
+    }
+    return hit ? { x, y, side: hit.side, hw: hit.hw } : null;
+  };
+}
+
 export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const R = w.grid?.R ?? (Rpx && s ? Rpx / s : 25);
   Rpx = Rpx ?? R * s;
@@ -1190,8 +1242,6 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  // Mouth width in css px by rank (1 = biggest), never wider than a good part of a hex.
-  const mouthPx = (rank) => Math.min(Math.max(0.8, (10 - rank) * 0.24 * Math.sqrt(s / 0.25)), Rpx * 0.3);
   const visible = (rv, padKm) =>
     !view || !(rv.bbox[2] < view[0] - padKm || rv.bbox[0] > view[2] + padKm || rv.bbox[3] < view[1] - padKm || rv.bbox[1] > view[3] + padKm);
 
@@ -1200,7 +1250,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
     ctx.strokeStyle = "rgba(120,170,210,.45)";
     for (const rv of rivers) {
       if (!visible(rv, 10)) continue;
-      ctx.lineWidth = mouthPx(rv.rank) * 0.8 / s;
+      ctx.lineWidth = ribbonWidth(rv, s, Rpx, 1).Wm * 0.8 / s;
       strokePolyline(ctx, rv.pts);
     }
     return;
@@ -1211,19 +1261,11 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const banks = [], bodies = [], centre = new Path2D();
   let nCentre = 0;
   const showCentre = atLeast(lod, "mid");
-  // Widths (owner 2D-7, "rivers all about the same width"): the class width by rank, scaled by the river's measured
-  // water width there (water2d.json: OpenStreetMap river areas; ×0.6 for a 70 m stream … ×2 for a 2 km Mekong
-  // branch), and never narrower on the map than the measured width itself (at street zoom the Red River is its
-  // ~300 m, the Cổ Chiên over a kilometre).
+  // (widths: ribbonWidth)
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000;
   for (const rv of rivers) {
-    const Wm = mouthPx(rv.rank), wm = rv.wm;
-    if (!visible(rv, (Wm * 2) / s + (wm ? 8 : 0))) continue;
-    const taper = Math.min(1, rv.len / 450); // short pieces keep their width
-    const frac = (k) => 1 - taper * (1 - (0.32 + 0.68 * Math.sqrt(rv.len ? rv.cum[k] / rv.len : 1)));
-    const cls = (k) => (wm && wm[k] > 0 ? Math.min(2, Math.max(0.6, (wm[k] / 250) ** 0.4)) : 1);
-    const hwPx = (k) => Math.max(0.35, (Wm * frac(k) * cls(k)) / 2);
-    const hw = (k) => Math.max(hwPx(k) / s, wm && wm[k] > 0 ? wm[k] / 2 / mPerUnit : 0);
+    const { Wm, hwPx, hw } = ribbonWidth(rv, s, Rpx, mPerUnit);
+    if (!visible(rv, (Wm * 2) / s + (rv.wm ? 8 : 0))) continue;
     const body = new Path2D(), bank = new Path2D();
     ribbon(body, rv.pts, hw);
     ribbon(bank, rv.pts, (k) => hw(k) + (hwPx(k) * 0.25 + 0.75) / s);
@@ -1234,7 +1276,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
       const p = rv.pts;
       let started = false;
       for (let k = 0; k < p.length; k += 2) {
-        if (rv.cum[k / 2] < rv.len * 0.3 * taper) continue;
+        if (rv.cum[k / 2] < rv.len * 0.3 * Math.min(1, rv.len / 450)) continue; // (the taper, ribbonWidth)
         if (!started) { centre.moveTo(p[k], p[k + 1]); started = true; }
         else centre.lineTo(p[k], p[k + 1]);
       }

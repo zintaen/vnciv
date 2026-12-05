@@ -80,9 +80,13 @@ export function createModel(w) {
     get net() {
       const d = m.data.infrastructure;
       if (!d) return null;
-      // (built per land mask: the OSM coast's version and whether this zoom draws it, render/art/water.js coastLive)
+      // (built per land mask: the OSM coast's version and whether this zoom draws it, render/art/water.js coastLive;
+      //  and again on the rivers' measured widths: riverBankAt)
       const k = `${w.coastV || 0}${coastLive(w) ? "c" : "g"}`;
-      if (!m._net || m._net.k !== k) { if (m._net?.v !== w.coastV) m._nets = {}; m._net = m._nets[k] ??= { k, v: w.coastV, net: prepareNetwork(w, d) }; }
+      if (!m._net || m._net.k !== k || m._net.rw !== w.riverWidths) {
+        if (m._net?.v !== w.coastV || m._net?.rw !== w.riverWidths) m._nets = {};
+        m._net = m._nets[k] ??= { k, v: w.coastV, rw: w.riverWidths, net: prepareNetwork(w, d) };
+      }
       return m._net.net;
     }, _nets: {}, ports: [], airports: [], installations: [], ranges: [], parks: [], wonders: [], routes: [], intl: [],
     rangeById: new Map(),

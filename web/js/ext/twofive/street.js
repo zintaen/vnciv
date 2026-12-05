@@ -104,35 +104,16 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
     if (sim && !document.hidden) sim.advance(Date.now() / 1000, 3);
     world.tick((Date.now() / 1000) % 86400);
     pose();
-    if (S.t >= 1 && !uploaded) { uploaded = true; uploadAll(); } else world.draw(S.dist);
+    if (S.t >= 1 && !uploaded) { uploaded = true; world.uploadAll(); }
+    world.draw(S.dist);
     onState?.(S.t);
     if (!document.hidden && document.hasFocus?.() !== false) raf = requestAnimationFrame(frame);
     else addEventListener("focus", kick, { once: true, signal: ac.signal });
   }
-  // once the flight is in: one frame with nothing culled puts on the GPU the meshes whose own geometry goes once
-  // uploaded (world/materials.js geo(), the stream's: an onUpload on its positions), so their CPU copies go (an A1 view
-  // keeps the whole square built). The nearest first, UPLOAD_MB at most: on the phone ~7 MB less in ArrayBuffers for as
-  // much more GPU (A1's GPU stays <= 70 MB). Instances of the kit's shared geometry, which keeps its copy anyway, and
-  // the rest wait until they are in sight, as before.
-  const UPLOAD_MB = 7;
+  // once the flight is in: every geometry of the scene's own goes on the GPU in a one-pixel draw (world.js uploadAll: the
+  // building tiles' hidden levels too, ~21 MB on the phone that the camera may never come to), so their CPU copies go
+  // (materials.js geo()); A1's GPU stays <= 70 MB. The kit's shared geometry keeps its copy (the next renderer uploads it).
   let uploaded = false;
-  const frees = (a) => !!a?.array && Object.hasOwn(a, "onUploadCallback");
-  function uploadAll() {
-    const c = [], p = cam.position;
-    world.scene.traverse((o) => {
-      if (!o.frustumCulled || !(o.isMesh || o.isLine || o.isPoints) || !o.geometry || !frees(o.geometry.attributes.position)) return;
-      const g = o.geometry, e = o.matrixWorld.elements;
-      let bytes = g.index?.array?.byteLength ?? 0;
-      for (const k in g.attributes) bytes += g.attributes[k].array?.byteLength ?? 0;
-      c.push([Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), bytes, o]);
-    });
-    c.sort((a, b) => a[0] - b[0]);
-    const off = [];
-    let left = UPLOAD_MB * 2 ** 20;
-    for (const [, bytes, o] of c) { if (bytes > left) continue; left -= bytes; o.frustumCulled = false; off.push(o); }
-    world.draw(S.dist);
-    for (const o of off) o.frustumCulled = true;
-  }
   const kick = () => { if (!raf && !closed) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   // --- input: drag pans the ground, shift/right drag or two fingers turn, wheel/pinch zooms; Esc / back leaves ---------
   const ac = new AbortController(), on = { signal: ac.signal }; // (every listener goes at close: the canvas outlives the view, it is the 2.5D layer's)

@@ -1352,6 +1352,7 @@
   "data/interim/nso_dc/NGTK2023.txt": ["4844d990278a32e3d518378b2110edff7564475c986d2c93c1e00e5d1d42b3f9", 2355531, 1795840816, null],
   "data/interim/nso_dc/NGTK2024.txt": ["3b83d2bfc689747aac3411a3926568be75ff9400b831ffa46ca056d75a3695d9", 2332207, 1795840819, null],
   "data/interim/nso_dc/NGTK2025.txt": ["54a9f3194386f4683fbd4e7b5d6c9c5835bdad436414fbf5139c6ad96f20f53f", 2706454, 1795841120, null],
+  "data/interim/osmfull/accuracy.sqlite": ["4ec0462e6f0e4f444672528ee8e954ec5abea6709334f2372781a020194d5ac5", 38924288, 1796328308, null],
   "data/interim/streets/ms.pkl": ["9c3c6b4ae3da5dec61a892c59100011f3aaed34b8165608f667f0c01ae5d81a7", 1343794346, 1796015322, null],
   "data/interim/streets/osm.pkl": ["451ae78963dd8d4dc5cd42b8f1c4fc31ce14a1ebe203413c2e9ca6402752ab88", 566111807, 1796015237, null],
   "data/interim/streets/water.pkl": ["46357c5ccc745d298b3798ca2e99b8db5f164217eb042664f6f0fdf7fc32b536", 25531524, 1796017188, null]}},

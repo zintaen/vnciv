@@ -176,6 +176,10 @@ function* staticSteps(ctx, vp, w, opts) {
   };
   // symbol-scale stamps (icons, upright art past GROW_RPX) recorded into opts.symbols instead (art/sprites.js SYM)
   SYM.canvas = ctx.canvas; SYM.list = opts.symbols || null; SYM.seen = new WeakMap();
+  // a clean state: main.js drops a stepped render it cancels, mid-step, and reuses its canvas (same size: not reset),
+  // so a clip saved across a yield (the city tiles' lake cut, step 6) clipped the next render away (squares 2D:
+  // Điện Biên Phủ's footprints all hidden on CI)
+  ctx.reset?.();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = OCEAN_BG;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);

@@ -83,9 +83,11 @@ export const snowAt = (i, ms = null) => (ms == null ? season : snowSeason(ms)) |
 
 // The real buildings (owner 2026-12-05): where ext/world draws a street tile's own footprints (builtAt(x, y, Rpx)
 // true), a home symbol (village, stilt, suburb blocks) steps aside; builtKey moves with each tile it loads.
-let builtAt = null, builtV = 0;
+let builtAt = null, builtV = 0, builtU = null;
 const HOMES = new Set(["village", "stilt", "suburbBuild"]);
-export function setBuilt(fn) { builtAt = fn; builtV++; }
+export function setBuilt(fn, fade = null) { builtAt = fn; builtU = fade; builtV++; }
+/** How far the real buildings have replaced the art at hex radius Rpx (0 none, 1 whole: ext/world's crossfade). */
+export const builtFade = (Rpx) => (builtU ? builtU(Rpx) : 1);
 export const builtKey = () => builtV;
 /** Does ext/world draw the real buildings at (x, y) at hex radius Rpx (a loaded street tile with footprints)? */
 export const isBuilt = (x, y, Rpx) => !!builtAt?.(x, y, Rpx);

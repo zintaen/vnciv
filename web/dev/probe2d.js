@@ -310,7 +310,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   const hold = () => { const T = performance.now(), D = Date.now(); performance.now = () => T; Date.now = () => D; };
   if (pan) hold();
   if (pan) {
-    for (let k = 0; k <= 4; k++) pre.push({ s: 1 + k / 4, c: await restAt(x + (DRAG / s) * (k / 4), y, s) });
+    for (let k = 0; k <= 2; k++) pre.push({ s: 1 + k / 2, c: await restAt(x + (DRAG / s) * (k / 2), y, s) }); // (3 views: CI's time, 5 took 75 s a pan in models)
     cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
     await sleep(1500);
     await settled(8000);

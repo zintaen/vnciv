@@ -111,6 +111,20 @@ CHECKS = [
                        " out.push({ n, S: 2 ** Math.max(0, Math.round(Math.log2(Sc.figureRep(Sc.exaggeration(Rpx))))), onLine, bad, ex }); } window.__HV = out; })()"),
                 ("until", "!!window.__HV", 180000)],
          expect="__HV.every((r) => r.n >= Math.ceil(20 / r.S) && r.bad === 0) && __HV.reduce((a, r) => a + r.n, 0) >= 60 && __HV.reduce((a, r) => a + r.onLine, 0) > 3 || (console.log(JSON.stringify(__HV)), false)"),
+    # every craft only on water the map draws, along the whole coast (render/art/water.js waterDrawnAt, the one predicate:
+    # the OSM coast's land mask, the lakes, the river ribbons): at every seaport and fishing harbour of flows.json (one view per 24 km) at s 8,
+    # the 2.5D seam's figures (a catalog vessel, or a sheet's boat: ext/flows' ships and fishing boats, ext/sacred's
+    # ferries) and ext/traffic's port-lane ships (owner, Cần Giờ and Vũng Tàu: ships and ferries on the land; their lanes
+    # were laid on the hex grid's sea, which runs over the real coast's land up close)
+    dict(name="rules 2D: no boat or ship on land at any seaport or fishing harbour (s 8)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/water.js'), __app.loadData('flows')]).then(async ([m, W, fl]) => { const pts = []; for (const p of [...(fl.ports || []), ...(fl.fishing || [])]) if (!pts.some((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < 120)) pts.push([p.x, p.y]);"
+                       " const out = { views: pts.length, seam: 0, lane: 0, at: [], boats: 0 }; for (const [x, y] of pts) { const r = await m.check({ x, y, s: 8, ms: 900, glyphs: false }); out.seam += r.boatsOnLand; if (r.boatsOnLand) out.at.push(['seam', x, y, r.boatsOnLandAt[0]]);"
+                       " for (let i = 0, v = -1; i < 20 && v !== __app.w.coastV; i++) { v = __app.w.coastV; __app.requestDraw(); await new Promise((r) => setTimeout(r, 300)); } await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));"
+                       " const T = __app.traffic, w = __app.w, s = __app.cam.scale; for (let k = 0; T && k < T.drawn(); k++) { const o = T.at(k); if (o.kind !== 'ship') continue; out.boats++; if (!W.waterDrawnAt(w, o.x, o.y, s, 3 / s)) { out.lane++; out.at.push(['traffic', Math.round(o.x), Math.round(o.y)]); } } }"
+                       " window.__BC = out; })"),
+                ("until", "!!window.__BC", 600000)],
+         expect="__BC.views > 20 && __BC.seam === 0 && __BC.lane === 0 || (console.log(JSON.stringify(__BC)), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

@@ -13,6 +13,7 @@ import { decodePath, bbox, riverLoader, lightCycle, lightOn, lightColour, beamUn
 import { sheetReady, drawN } from "../nature/sheet.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
+import { waterDrawnAt } from "../../render/art/water.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const isNight = (h) => h >= 18 || h < 6; // lamps lit (illustrative hours)
@@ -97,6 +98,7 @@ export function mount(app, on) {
   // per class, its tiers: [from Rpx, which lines (named; longer than km; the rest), stroke colour, min px, max px, px per Rpx]
   // (widening toward street zoom, so the Mekong still reads as canal country at L4/L5 under the 8% cover gate)
   const WW = {
+    river: [[10, 20, "rgba(63,140,196,.95)", 1, 6, 0.03], [25, "named", "rgba(63,140,196,.9)", 0.9, 4, 0.016], [60, 0, "rgba(70,144,198,.8)", 0.7, 3, 0.008]],
     canal: [[10, "named", "rgba(44,110,168,.9)", 0.8, 5, 0.02], [60, 6, "rgba(52,120,176,.82)", 0.7, 4, 0.008], [150, 0, "rgba(70,134,188,.7)", 0.6, 2.5, 0.004]],
     stream: [[18, "named", "rgba(60,126,182,.82)", 0.7, 3.5, 0.015], [120, 8, "rgba(72,136,190,.7)", 0.6, 2.6, 0.005], [250, 0, "rgba(90,150,198,.6)", 0.5, 1.8, 0.0025]],
   };
@@ -116,6 +118,37 @@ export function mount(app, on) {
     return [...m.values()];
   };
   const inView = (b, v) => !(b[2] < v.x0 || b[0] > v.x1 || b[3] < v.y0 || b[1] > v.y1);
+  // The OSM rivers the base map leaves out (world.json keeps the river relations with a Wikidata link; Sông Hương,
+  // Sông Chảy, Vàm Cỏ… ~83% of the river km went undrawn, loop 2D) are drawn here in the base rivers' colour; a stretch
+  // within NEAR of a base-map river is that river's (one river drawn once). → runs of p off the base rivers
+  const NEAR = 2.5, G = 4; // map units (500 m); index cell
+  let baseIx = null;
+  function offBase(p) {
+    if (!baseIx) {
+      baseIx = new Map();
+      for (const r of app.w.raw?.rivers || []) for (let i = 0, q = r.pts; i + 3 < q.length; i += 2)
+        for (let gx = Math.floor((Math.min(q[i], q[i + 2]) - NEAR) / G); gx <= Math.floor((Math.max(q[i], q[i + 2]) + NEAR) / G); gx++)
+          for (let gy = Math.floor((Math.min(q[i + 1], q[i + 3]) - NEAR) / G); gy <= Math.floor((Math.max(q[i + 1], q[i + 3]) + NEAR) / G); gy++) {
+            const k = gx * 65536 + gy; (baseIx.get(k) || baseIx.set(k, []).get(k)).push(q, i);
+          }
+    }
+    const near = (x, y) => {
+      const a = baseIx.get(Math.floor(x / G) * 65536 + Math.floor(y / G)) || [];
+      for (let j = 0; j < a.length; j += 2) {
+        const q = a[j], i = a[j + 1], dx = q[i + 2] - q[i], dy = q[i + 3] - q[i + 1], u = Math.max(0, Math.min(1, ((x - q[i]) * dx + (y - q[i + 1]) * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(x - q[i] - u * dx, y - q[i + 1] - u * dy) < NEAR) return true;
+      }
+      return false;
+    };
+    const runs = [];
+    let cur = null;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      if (near((p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2)) { cur = null; continue; }
+      if (!cur) runs.push((cur = [p[i], p[i + 1]]));
+      cur.push(p[i + 2], p[i + 3]);
+    }
+    return runs.map((r) => new Float32Array(r));
+  }
   // The canals and streams, in the cached map with the rivers (z 50: under the roads, a canal never over a road). Each
   // line by its class and size (WW): the named canals from the region zoom, the long ones from village zoom, the rest
   // and the small streams only closer in; the smaller, the thinner and paler
@@ -128,14 +161,14 @@ export function mount(app, on) {
     draw(ctx, vp) {
       const s = vp.s, Rpx = R * s, v = { x0: vp.x0, y0: vp.y0, x1: vp.x1, y1: vp.y1 };
       if (!RV) { rvLoad ??= app.loadData("sacred_rivers").then((d) => { RV = d; app.invalidate?.(); }, () => { rvLoad = null; }); return; }
-      get ||= riverLoader({ rpx: { canal: RV.rpx.canal, stream: RV.rpx.stream }, lines: {}, parts: RV.parts },
+      get ||= riverLoader({ rpx: RV.rpx, lines: { river: RV.lines.river }, parts: RV.parts },
         (f) => app.loadData(f.replace(/\.json$/, "")).then((d) => d || Promise.reject(new Error(f))), () => app.invalidate?.());
       const L = get(Rpx);
       ctx.lineJoin = ctx.lineCap = "round";
-      for (const cls of ["canal", "stream"]) {
+      for (const cls of ["river", "canal", "stream"]) {
         if (!L[cls]) continue;
         if (!dec[cls]) {
-          const lines = L[cls].map((l) => { const p = decodePath(l, 1); return { p, b: bbox(p), n: l[0], cls, tier: tierOf(cls, l[0], lineKm(p)) }; });
+          const lines = L[cls].flatMap((l) => { const p0 = decodePath(l, 1), tier = tierOf(cls, l[0], lineKm(p0)); return (cls === "river" ? offBase(p0) : [p0]).map((p) => ({ p, b: bbox(p), n: l[0], cls, tier })); });
           dec[cls] = { lines, tiers: WW[cls].map((_, k) => tiles(lines.filter((l) => l.tier === k))) };
         }
         WW[cls].forEach(([z, , col, lo, hi, k], i) => {
@@ -255,7 +288,7 @@ export function mount(app, on) {
           const dx = (p[2 * i] - p[2 * i - 2]) * (back ? -1 : 1), dy = (p[2 * i + 1] - p[2 * i - 1]) * (back ? -1 : 1);
           const x = p[2 * i - 2] + (p[2 * i] - p[2 * i - 2]) * a, y = p[2 * i - 1] + (p[2 * i + 1] - p[2 * i - 1]) * a;
           anim = true;
-          if (f.claim && !f.claim(x - h, y - h, x + h, y + h, PRIORITY.moving)) continue;
+          if (!waterDrawnAt(app.w, x, y, s, 3 / s) || (f.claim && !f.claim(x - h, y - h, x + h, y + h, PRIORITY.moving))) continue; // (a ferry only on drawn water: its route ends on the quays)
           if (!(spr && drawSprite(ctx, BOAT[it.kind] || "ghe", 0, dx, dy, f.t, x, y, u))) { ctx.fillStyle = "#3b2a1a"; ctx.beginPath(); ctx.arc(x, y, 2.5 / s, 0, 7); ctx.fill(); }
           n++;
         }
@@ -283,7 +316,7 @@ export function mount(app, on) {
   });
   // the lines (ferry routes, canals, streams) are hit from under every figure layer (people 95, wildlife and regions 96):
   // a person or a buffalo standing on a 1-2 px canal is what the pointer is on, the canal only within 3 px of its stroke
-  const KIND = { canal: () => t("Canal"), stream: () => t("Stream") };
+  const KIND = { river: () => t("River"), canal: () => t("Canal"), stream: () => t("Stream") };
   app.registerStaticLayer({
     id: "sacred-lines-hit", z: 50, snapshot: false,
     visible: () => !!(on.ferries || on.waterways),
@@ -291,7 +324,7 @@ export function mount(app, on) {
     hit(x, y, Rpx) {
       const r = 3 * R / Rpx;
       if (on.ferries && Rpx >= 6 && ferries(false)) { const f = nearLine(ferries(false), x, y, r); if (f) return f; }
-      if (on.waterways) for (const cls of ["canal", "stream"]) {
+      if (on.waterways) for (const cls of ["river", "canal", "stream"]) {
         if (!dec[cls] || !RV || Rpx < WW[cls][0][0]) continue;
         const it = nearLine(dec[cls].lines.filter((l) => Rpx >= WW[cls][l.tier][0]), x, y, r);
         if (it) return { tip: () => { const nm = it.n >= 0 ? RV.names[it.n] : "", k = KIND[cls](); return tipHtml(nm || k, k); } };

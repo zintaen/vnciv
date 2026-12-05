@@ -40,6 +40,8 @@ variants, and the rules-2D battery in models mode). A new check goes into the fi
   twofive/hook.js setFit, draws a building at most at its true size, and under 4 px there its layer's map symbol)
 - regional architecture: a map symbol below the zoom where it stands 4 px tall at true size, its true size above
 - snow on the high peaks only in Dec–Feb or where the live weather freezes the summit (none in June)
+- no building-like art over its true size in any 2D layer: the terrain's homes and the suburbs are map symbols, the
+  wonders medallions; from s 30 the street tiles' real footprints at their true size, the symbols stepping aside there
 
 Kinematics ratchets in core/rules/kinematics.test.mjs: hard stops < 1.0 and jumps < 0.25 per 1000 samples.
 Sim: overlap, wrongWay and redRun stay 0 in `validate_world`; stuck within noise of main.

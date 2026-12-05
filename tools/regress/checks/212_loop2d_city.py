@@ -51,6 +51,21 @@ CHECKS = [
                 ("js", "(async () => { const A = __app, cam = A.cam, H = await import('./js/ext/twofive/hook.js'), MD = await import('./js/ext/twofive/models.js'), E = await import('./js/core/entities.js'), SC = await import('./js/core/scale.js'); await E.loadDomain('building'); cam.maxScale = 160; const R = []; let seen = [];  H.setProbe((sh, ctx, id, v, dx, dy, px, py, unit) => { if (sh !== 'r') return; const m = MD.modelFor(sh, id, v), h = E.buildingHeight(m?.asset); if (!(h > 0)) return; const T = ctx.getTransform(); seen.push((unit * Math.hypot(T.a, T.b)) / (ctx.canvas.width / cam.w) / (h * SC.trueScale(A.w.grid.R * cam.scale))); });  for (const [x, y, s] of [[3933.6, 1440.8, 3], [3869.3, 275.7, 10], [3869.3, 275.7, 40], [5334.7, 4438.5, 60], [5287, 5226.3, 60]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; seen = []; A.requestDraw(); await new Promise((r) => setTimeout(r, 2500));   R.push({ s, n: seen.length, big: +Math.max(0, ...seen).toFixed(3) }); }  H.setProbe(null); cam.maxScale = 40; window.__AR = R; })()"),
                 ("until", "!!window.__AR", 120000)],
          expect="__AR.slice(0, 3).every((r) => r.n === 0) && __AR.slice(3).every((r) => r.n > 0 && r.big <= 1.01) || (console.log(JSON.stringify(__AR)), false)"),
+    # no building-like art over its true size in any 2D layer (owner 2026-12-05, (c)): the seam's buildings (regions,
+    # heritage, lighthouses: bigTrue <= 1.01) at s 3, 10 and 40 over a village, the uplands, a wonder and the delta's fields
+    # (the terrain's homes and the suburbs are map symbols, render/art/terrain.js and city.js; the wonders medallions,
+    # render/art/sites.js), and from s 30 the real buildings: the street tiles' footprints at their true size round
+    # Đường Lâm (ext/world "footprints": street tiles with footprints in view)
+    dict(name="rules 2D: no building-like art over its true size in any 2D layer (s 3, 10, 40), the real footprints up close (Đường Lâm, Sa Pa, Mỹ Sơn, Hưng Yên)",
+         steps=[DAY,
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[3933.6, 1440.8], [3093, 779.8], [5334.7, 4438.5], [4200, 1700]]) for (const s of [3, 10, 40]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
+                ("until", "!!window.__BT", 300000),
+                ("js", "(async () => { const A = __app, cam = A.cam, S = A.streets, U = 4; cam.stop?.(); cam.scale = 40; cam.x = 3933.6; cam.y = 1440.8; A.requestDraw();"
+                       " const settle = async () => { for (let i = 0; i < 200; i++) { await new Promise((r) => setTimeout(r, 150)); if (A.mapCurrent()) break; } await new Promise((r) => setTimeout(r, 600)); };"
+                       " const inView = () => [...S.bldTiles].filter(([k, e]) => { const [x, y] = k.split('/').map(Number); return e && e.n && Math.abs((x + 0.5) * U - cam.x) < cam.w / 80 && Math.abs((y + 0.5) * U - cam.y) < cam.h / 80; }).length;"
+                       " for (let i = 0; i < 120 && !inView(); i++) await settle(); window.__FP = { tiles: inView() }; })()"),
+                ("until", "!!window.__FP", 120000)],
+         expect="__BT.every((r) => r.lawBuild === 0 && r.bigTrue <= 1.01) && __FP.tiles > 0 || (console.log(JSON.stringify([__BT.map((r) => [r.Rpx, r.buildings, r.bigTrue]), __FP])), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

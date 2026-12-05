@@ -284,11 +284,11 @@ function lotsAt(Rpx, only = null) {
 //    Nội s 3, loop 2D)
 {
   w.riverWidths = read("water2d.json").rivers;
-  const mU = (w.raw.km_per_unit ?? 0.2) * 1000, Ws = w.riverWidths;
-  const scan = (x, y, s, pad) => {
+  const mU = (w.raw.km_per_unit ?? 0.2) * 1000;
+  const scan = (x, y, s, pad) => { // (over the rivers as drawn: W.riverLines, the smoothed lines with their widths)
     let best = 0;
-    w.raw.rivers.forEach((rv, idx) => {
-      const p = rv.pts, wm = Ws?.[idx]?.length === p.length / 2 && Ws[idx].some((v) => v > 0) ? Math.max(...Ws[idx]) / 2 / mU : 0;
+    W.riverLines(w).forEach((rv) => {
+      const p = rv.pts, wm = rv.wm ? rv.wmax / 2 / mU : 0;
       const hw = wm || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s;
       if (hw <= best) return;
       for (let k = 0; k + 3 < p.length; k += 2) {

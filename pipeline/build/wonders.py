@@ -8,7 +8,7 @@ from ..admin import fold, vi_key
 from ..fetch import RAW
 from ..sources import LANDMARKS
 from ..store import save_interim, write_web
-from .common import World, site_cell, wkt_point
+from .common import OUTSIDE_MAX_M, World, into_outline, rings, site_cell, wkt_point
 from .military import covered_cells, outline
 
 # Wikidata items of the national and regional universities. Which ones count comes from Wikipedia tiếng Việt's
@@ -32,11 +32,12 @@ RULES = [
              "Wikidata's point lies 8 km south of it, at none of the site's places). Ranked by year of inscription."},
     {"id": "national_park", "kind": "natural", "kinds": ["natural"], "year": 2026,
      "text": "Every national park (vườn quốc gia) in the Vietnamese Wikipedia list of national parks (each park is "
-             "established by a Government or Prime Minister decision), placed at its Wikidata coordinates (OpenStreetMap's "
-             "park outline where Wikidata has none), except those that are themselves World Heritage wonders "
-             "(Phong Nha–Kẻ Bàng) or lie inside one (Cát Bà, part of Hạ Long Bay–Cát Bà since 2023). Ranked by the "
-             "listed area (largest first), then by name. Vietnam publishes no visitor counts per park, so parks are not "
-             "ranked by visits."},
+             "established by a Government or Prime Minister decision), except those that are themselves World Heritage "
+             "wonders (Phong Nha–Kẻ Bàng) or lie inside one (Cát Bà, part of Hạ Long Bay–Cát Bà since 2023). Placed at its "
+             "Wikidata coordinates (OpenStreetMap's park outline where Wikidata has none); where that point lies more than "
+             f"{OUTSIDE_MAX_M / 1000:g} km outside the park's own OpenStreetMap outline, just inside the outline, "
+             "200 m in across its nearest edge (a point less far outside is left where it is). Ranked by the listed area (largest "
+             "first), then by name. Vietnam publishes no visitor counts per park, so parks are not ranked by visits."},
     {"id": "research_university", "kind": "university", "kinds": ["university"], "year": 2025,
      "text": "The national universities and the regional universities (đại học vùng), the multi-campus university "
              "systems, as listed by Wikipedia tiếng Việt's article \"Đại học (Việt Nam)\" (2 national, 4 regional in "
@@ -176,9 +177,22 @@ def build():
              "inscribed_date": s["date"] if s["date"] and int(s["date"][:4]) == s["year"] else None, "whc_ref": ref}, en=s["en"])
     wh_names = {w["name"] for w in wonders}
 
+    # the parks' OpenStreetMap outlines (osm_protected; by Wikidata item, else by name)
+    outlines = json.loads((RAW / "osm_protected" / "protected.json").read_text())["elements"]
+    by_q = {e["tags"]["wikidata"]: e for e in outlines if e.get("tags", {}).get("wikidata")}
+    pname = lambda n: fold(n or "").replace("vuon quoc gia ", "").strip()
+    by_name = {pname(e["tags"].get("name")): e for e in outlines if e.get("tags", {}).get("name")}
+    moved = []
     for q, name, short, area, en, lonlat in national_parks():
         if q in PARK_IN_WH or name in wh_names:
             continue
+        e = by_q.get(q) or by_name.get(pname(name))
+        if e:  # a point far outside the park's own outline: moved just inside it
+            outers, inners = rings(e)
+            lon, lat, out_m = into_outline(W, outers + inners, *lonlat)
+            if (lon, lat) != tuple(lonlat):
+                moved.append(f"{short} {out_m / 1000:.1f} km")
+            lonlat = (lon, lat)
         add(f"np-{q}", name, short, "natural", "national_park", *lonlat,
             {"area_km2": area, "visits": None}, en=en)
 
@@ -219,12 +233,9 @@ def build():
             add(f"lm-{r['s']['value'].rsplit('/', 1)[1]}", r["sLabel"]["value"], label, "landmark", "landmark",
                 *wkt_point(r["c"]["value"]), {}, en=r.get("enLabel", {}).get("value"), curated=True)
 
-    # natural wonders: the hexes inside their OpenStreetMap outline (osm_protected; by Wikidata item, else by name), drawn
+    print("    parks moved inside their outline: " + (", ".join(moved) or "none"))
+    # natural wonders: the hexes inside their OpenStreetMap outline (the outlines above), drawn
     # as the park's dotted outline and its hover area; fewer than 2 hexes (or no outline): none, only the site
-    outlines = json.loads((RAW / "osm_protected" / "protected.json").read_text())["elements"]
-    by_q = {e["tags"]["wikidata"]: e for e in outlines if e.get("tags", {}).get("wikidata")}
-    pname = lambda n: fold(n or "").replace("vuon quoc gia ", "").strip()
-    by_name = {pname(e["tags"].get("name")): e for e in outlines if e.get("tags", {}).get("name")}
     for w in wonders:
         if w["kind"] != "natural":
             continue

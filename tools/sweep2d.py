@@ -44,9 +44,9 @@ SPRITE_MAX = {"glyph": 220, "marker": 96}  # css px: the longest side a sprite o
 GROUND_STAMPS = {"coffee", "cracks", "ice", "marsh", "meadow", "pasture", "pond", "suburbGround", "suburbBuild"}
 
 
-def serve(base):
+def serve(base, explicit=False):
     import regress
-    return regress.own_base(base)
+    return regress.own_base(base, explicit)
 
 
 def kind_of(layer):
@@ -375,7 +375,7 @@ def main():
     else:
         from pipeline.build import pack
         pack.ensure()
-        base = serve(a.base) + ("?twofive=1" if a.twofive else "")
+        base = serve(a.base, explicit="--base" in sys.argv or "REGRESS_BASE" in os.environ) + ("?twofive=1" if a.twofive else "")
         from playwright.sync_api import sync_playwright
         with sync_playwright() as p:
             br = p.chromium.launch()

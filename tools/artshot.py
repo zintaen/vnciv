@@ -26,7 +26,7 @@ BASE = next((a for a in args[1:] if a.startswith("http")), "http://127.0.0.1:876
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from regress import own_base  # noqa: E402
 
-BASE = own_base(BASE)  # another worktree's server on that port would measure that tree's code
+BASE = own_base(BASE, explicit=any(a.startswith("http") for a in args[1:]))  # (the default port: maybe another worktree's server)
 only = args[args.index("--only") + 1] if "--only" in args else None
 pick = args[args.index("--views") + 1].split(",") if "--views" in args else list(VIEWS)
 looks = [only] if only else ["real", "clean"]

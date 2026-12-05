@@ -46,6 +46,23 @@ class RegressBase(unittest.TestCase):
         finally:
             shutil.rmtree(other)
 
+    def test_explicit_url(self):
+        # the caller's choice (ci_memory: head's perf_heap against main's web/ served on a port it names), unless
+        # nothing answers there
+        other = Path(tempfile.mkdtemp())
+        try:
+            (other / "index.html").write_text("main's tree")
+            srv, base = serve(other)
+            try:
+                self.assertEqual(own_base(base, explicit=True), base)
+                self.assertNotEqual(own_base(base), base)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            self.assertNotEqual(own_base(base, explicit=True), base)
+        finally:
+            shutil.rmtree(other)
+
     def test_nothing_there(self):
         srv, base = serve(WEB)
         srv.shutdown()

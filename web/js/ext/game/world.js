@@ -201,7 +201,7 @@ export async function buildWorld(C, opts) {
     // (shadow: the sun's shadow map, a render target per scene; skeleton: a bone texture per rigged figure)
     // (the scene's own arrays, geo(), and every instance buffer go at once: a phone builds the next scene before a major
     // GC would collect this one; shared kit geometry is only taken off the GPU)
-    const own = (g) => { if (g?.userData.own) { free(g.index?.array, ...(g.userData.src || [])); for (const k in g.attributes) free(g.attributes[k].array); } };
+    const own = (g) => { if (g?.userData.own) { free(g.index?.array); for (const k in g.attributes) free(g.attributes[k].array); } };
     const inst = (o) => { if (o.isInstancedMesh) free(o.instanceMatrix.array, o.instanceColor?.array); };
     for (const d of disposables) inst(d);
     scene.traverse((o) => { own(o.geometry); inst(o); o.geometry?.dispose?.(); o.shadow?.dispose?.(); o.skeleton?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });

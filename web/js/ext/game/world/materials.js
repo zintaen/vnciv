@@ -22,13 +22,15 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", packColor(color));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
-  // (kitc and the index packed to 16 bits are copies: the caller's arrays still go at the upload with the copy's, as
-  // they did when the geometry held them; kept, every scene's Uint32 index and float kitc stayed in the phone's heap)
+  // (kitc and the index packed to 16 bits are copies, and the caller's arrays go now: the geometry held them before
+  // and they went at its upload; kept, houses.js w.bgeo.tiles held every building tile's Uint32 index and float kitc
+  // for the scene's life, next to the copies. Nothing reads them after geo(): topOf reads its buffers before)
   const src = [];
   if (kitc) { const k = new Int16Array(kitc.length); for (let i = 0; i < k.length; i++) k[i] = Math.max(-32767, Math.min(32767, Math.round((kitc[i] / KITC_M) * 32767))); g.setAttribute("kitc", new BufferAttribute(k, 2, true)); src.push(kitc); } // (16 bits, 0.125 m: NO_KIT lands at the edge, KITC_M away)
   // (16-bit indices when every vertex fits: half the index, on the CPU until the upload and on the GPU)
   if (index instanceof Uint32Array && position.length / 3 <= 65536) { src.push(index); index = Uint16Array.from(index); }
   g.setIndex(new BufferAttribute(index, 1));
+  free(...src.filter((a) => a.byteLength === a.buffer.byteLength)); // (a view into a shared buffer goes with its owner)
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
   if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
@@ -39,7 +41,6 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   g.userData.own = true;
   for (const k in g.attributes) g.attributes[k].onUpload(drop);
   g.index?.onUpload(drop);
-  if (src.length) { g.userData.src = src; g.index.onUpload(function () { drop.call(this); free(...src); }); } // (and at dispose: world.js own)
   return g;
 }
 /** Vertex colours packed for the GPU, the role-play's largest share (a float colour is 12 bytes a vertex): 8 bits when

@@ -1497,82 +1497,21 @@ function suburbRoads(g, plan, px, r) {
   g.stroke(roadP);
 }
 
-/** A box on footprint F of height h (lit south-west face, shaded south-east face, lit top); returns the top corners. */
-function boxR(g, F, h, base, lw) {
-  const [N, E, S, W] = F, [Nt, Et, St, Wt] = F.map((q) => up(q, h));
-  fillPoly(g, [W, S, St, Wt], css(base));
-  fillPoly(g, [S, E, Et, St], css(shade(base, -0.34)));
-  fillPoly(g, [Nt, Et, St, Wt], css(shade(base, 0.12)));
-  if (lw) {
-    g.beginPath();
-    poly(g, [W, Wt, Nt, Et, E, S]);
-    g.strokeStyle = "rgba(40,28,18,.35)";
-    g.lineWidth = lw;
-    g.stroke();
-  }
-  return [Nt, Et, St, Wt];
-}
-
+/** The urban fringe's built-up area as a map symbol (owner 2026-12-05: no building art over its true size): a hatch
+ *  over the patch its streets fill (the ground sprite, or for the small hill version its own street), rust for homes,
+ *  slate for a factory estate. The real buildings come from the street tiles' footprints up close (ext/world). */
 function paintSuburbBuild(g, upx, v, kind) {
-  const plan = suburbPlan(v, kind);
-  const px = 1 / upx;
-  if (kind === "small") {
-    // the small (hill) version has no ground sprite under it: its own street, kept to its little patch
-    g.save();
-    hexPath(g, 0, 0, 1, plan.lim + 0.08);
-    g.clip();
-    suburbRoads(g, plan, px, plan.lim + 0.08);
-    g.restore();
-  }
-  const items = [];
-  const shadows = new Path2D();
-  const lw = upx > 60 ? px * 0.8 : 0;
-  for (const h of plan.houses) {
-    poly(shadows, shadowOf(h.F, h.h));
-    items.push({
-      y: h.y,
-      draw: () => {
-        const top = boxR(g, h.F, h.h, h.wall, lw);
-        if (h.cap) gable(g, top, 0, 0.022, h.wall, h.cap, 1, 0);
-        else if (h.tank && upx > 40) {
-          const tx = (top[0][0] + top[3][0]) / 2, ty = (top[0][1] + top[3][1]) / 2 + 0.006;
-          g.fillStyle = "#d8dee4";
-          g.fillRect(tx - 0.008, ty - 0.014, 0.016, 0.014);
-        }
-      },
-    });
-  }
-  for (const b of plan.boxes) {
-    poly(shadows, shadowOf(b.F, b.h));
-    items.push({
-      y: b.y,
-      draw: () => {
-        if (b.shed) {
-          gable(g, b.F, b.h, 0.03, b.wall, b.roof, 0, lw);
-          return;
-        }
-        boxR(g, b.F, b.h, b.wall, lw);
-        if (b.slab && upx > 30) {
-          // floor bands on both faces
-          const [, E, S, W] = b.F, bands = new Path2D();
-          for (let z = 0.02; z < b.h - 0.01; z += 0.02) {
-            bands.moveTo(W[0], W[1] - z); bands.lineTo(S[0], S[1] - z); bands.lineTo(E[0], E[1] - z);
-          }
-          g.strokeStyle = "rgba(70,80,96,.35)";
-          g.lineWidth = Math.max(px * 0.7, 0.004);
-          g.stroke(bands);
-        }
-      },
-    });
-  }
-  for (const t of plan.trees) {
-    const rad = Math.max(t.h * 0.6, px * 2);
-    items.push({ y: t.y, draw: () => treeShape(g, t.x, t.y, rad, false, true) });
-  }
-  g.fillStyle = "rgba(22,24,12,.24)";
-  g.fill(shadows);
-  items.sort((a, b) => a.y - b.y);
-  for (const it of items) it.draw();
+  const plan = suburbPlan(v, kind), px = 1 / upx;
+  g.save();
+  hexPath(g, 0, 0, 1, plan.lim + (kind === "small" ? 0.08 : 0));
+  g.clip();
+  if (kind === "small") suburbRoads(g, plan, px, plan.lim + 0.08);
+  g.strokeStyle = kind === "factory" ? "rgba(70,84,104,.5)" : "rgba(150,72,48,.5)";
+  g.lineWidth = Math.max(px * 1.2, 0.012);
+  g.beginPath();
+  for (let d = -2; d <= 2; d += 0.07) { g.moveTo(d - 1, -1.1); g.lineTo(d + 1, 1.1); }
+  g.stroke();
+  g.restore();
 }
 
 /** Urban fringe sprites for terrain.js (same shape as its SPRITES entries; boxes in R units). */

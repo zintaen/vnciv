@@ -13,7 +13,7 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX, snowKey } from "./art/terrain.js";
+import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX, snowKey, builtKey } from "./art/terrain.js";
 import { SYM } from "./art/sprites.js";
 import { drawCityTile, latticeSlots, cityHexes, hexLay, LATTICE_RPX, CITY_SUB } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
@@ -313,7 +313,7 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
   if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
   const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
   const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
-  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}|${w.coastV || 0}|${snowKey()}`; // (coastV: the OSM coast's land mask, ext/islands2d; snowKey: the peaks' snow by season and weather)
+  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}|${w.coastV || 0}|${snowKey()}|${builtKey()}`; // (builtKey: the homes the real footprints replace, ext/world; coastV: the OSM coast's land mask, ext/islands2d; snowKey: the peaks' snow by season and weather)
   const cellsAround = (ix, iy) => {
     const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
     const cells = [];

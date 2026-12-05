@@ -81,6 +81,13 @@ export const snowKey = () => `${snowSeason(clockNow()) ? 1 : 0}${freezeV}`;
 /** Is the snow art drawn on cell i now (or at ms)? The season is set by each drawTerrainGlyphs from the map's clock. */
 export const snowAt = (i, ms = null) => (ms == null ? season : snowSeason(ms)) || (freeze !== null && freeze.has(i));
 
+// The real buildings (owner 2026-12-05): where ext/world draws a street tile's own footprints (builtAt(x, y, Rpx)
+// true), a home symbol (village, stilt, suburb blocks) steps aside; builtKey moves with each tile it loads.
+let builtAt = null, builtV = 0;
+const HOMES = new Set(["village", "stilt", "suburbBuild"]);
+export function setBuilt(fn) { builtAt = fn; builtV++; }
+export const builtKey = () => builtV;
+
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;
 /** Hex radius (css px) past which upright stamps keep their on-screen size (see drawTerrainGlyphs). */
@@ -192,6 +199,7 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor =
       const spr = st.spr, k = shrink && !AREA_ART.has(STAMP_KIND.get(spr.canvas)) ? st.k * grow : st.k;
       const x0 = st.x + spr.x0 * k, y0 = st.y + spr.y0 * k;
       if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
+      if (builtAt && HOMES.has(STAMP_KIND.get(spr.canvas)) && builtAt(st.x, st.y, Rpx)) continue; // (its real houses are drawn)
       if (!landAt(w, st.x, st.y)) continue; // (a tree, a tuft or a house of a coastal hex: never on the sea, water.js landAt)
       if (w.borderAt && !w.borderAt(st.x, st.y)) continue; // (nor beyond the land border's line: ext/islands2d/border.js)
       // (nor standing in a river the map draws, from RIVER_FREE_RPX where the ribbons are wide enough to hold one: trees
@@ -2118,143 +2126,45 @@ function bamboo(g, x, y, hh, px, r) {
   }
 }
 
-/** A Vietnamese tiled-roof house (nhà mái ngói) with its front-left foot at (x, y): long side facing the viewer,
- *  cream walls, a terracotta roof with tile rows up close, the gable end in shade. */
-function tileHouse(g, x, y, wd, ht, px, upx, wall, roof) {
-  const d = [wd * 0.32, -wd * 0.2]; // depth: back to the upper right
-  const A = [x, y], B = [x + wd, y], Bt = [x + wd, y - ht], At = [x, y - ht];
-  const eave = wd * 0.06, rise = ht * 0.95;
-  const R0 = [x - eave, y - ht + eave * 0.2], R1 = [x + wd + eave, y - ht + eave * 0.2];
-  const ridge0 = [x + d[0] * 0.5 + eave * 0.4, y - ht - rise + d[1] * 0.5], ridge1 = [x + wd + d[0] * 0.5 - eave * 0.4, y - ht - rise + d[1] * 0.5];
-  const out = (pts, fill) => {
-    poly(g, pts);
-    g.fillStyle = fill;
-    g.fill();
-    g.strokeStyle = "rgba(40,22,12,.75)";
-    g.lineWidth = px * 1.2;
-    g.stroke();
-  };
-  // gable end (shade) and the front wall (lit), then the front roof slope
-  out([B, [B[0] + d[0], B[1] + d[1]], [Bt[0] + d[0], Bt[1] + d[1]], [ridge1[0] + eave * 0.4, ridge1[1]], Bt], css(shade(wall, -0.3)));
-  out([A, B, Bt, At], css(wall));
-  out([R0, R1, ridge1, ridge0], css(roof));
-  // the roof's lit upper half and the ridge line
-  g.fillStyle = "rgba(255,220,180,.18)";
-  poly(g, [R0, R1, [(R1[0] + ridge1[0]) / 2, (R1[1] + ridge1[1]) / 2], [(R0[0] + ridge0[0]) / 2, (R0[1] + ridge0[1]) / 2]]);
-  g.fill();
-  g.strokeStyle = css(shade(roof, -0.45));
-  g.lineWidth = Math.max(px * 1.4, wd * 0.03);
-  g.beginPath();
-  g.moveTo(...ridge0); g.lineTo(...ridge1);
-  g.stroke();
-  if (upx > 60) {
-    // tile rows and the door and windows
-    g.strokeStyle = css(shade(roof, -0.3), 0.6);
-    g.lineWidth = px;
-    for (let t = 0.25; t < 1; t += 0.25) {
-      g.beginPath();
-      g.moveTo(R0[0] + (ridge0[0] - R0[0]) * t, R0[1] + (ridge0[1] - R0[1]) * t);
-      g.lineTo(R1[0] + (ridge1[0] - R1[0]) * t, R1[1] + (ridge1[1] - R1[1]) * t);
-      g.stroke();
-    }
-    g.fillStyle = "#5a3a22";
-    g.fillRect(x + wd * 0.42, y - ht * 0.72, wd * 0.16, ht * 0.72);
-    g.fillStyle = "#3e3a36";
-    g.fillRect(x + wd * 0.14, y - ht * 0.66, wd * 0.14, ht * 0.32);
-    g.fillRect(x + wd * 0.72, y - ht * 0.66, wd * 0.14, ht * 0.32);
-  }
-}
-
-const WALLS = ["#ece0b8", "#e9d48f", "#efe7d0", "#dccf9e"].map(C);
-const ROOFS = ["#b4532e", "#a54a2a", "#c0643a", "#9b4630"].map(C);
-
-/** A lowland village hamlet: two or three tiled-roof houses with a brick yard, behind and inside a bamboo hedge. */
+// A hamlet as a map symbol (owner 2026-12-05: no building art over its true size; the real houses are the street
+// tiles' footprints up close, ext/world): a bamboo hedge (lũy tre) round a pale disc with three dark-red dots.
 function paintVillage(g, upx, v) {
-  const r = rng(v * 677 + 41);
-  const px = 1 / upx;
-  softShadow(g, 0.05, 0, 0.46, 0.13, 0.3);
-  // the bamboo hedge behind
-  for (let k = 0; k < 6; k++) bamboo(g, -0.36 + k * 0.15 + (r() - 0.5) * 0.04, -0.1 + Math.sin(k * 0.9) * 0.02, 0.24 + r() * 0.07, px, r);
-  // a brick yard (sân gạch) for drying rice
-  g.fillStyle = "#c98a62";
-  poly(g, [[-0.14, 0.02], [0.2, 0.02], [0.28, -0.04], [-0.06, -0.04]]);
-  g.fill();
-  const n = 2 + (v % 2);
-  const H = [[-0.3, -0.02, 0.2], [0.02, -0.06, 0.24], [0.2, 0.05, 0.16]].slice(0, n);
-  H.sort((p, q) => p[1] - q[1]);
-  for (const [hx, hy, wd] of H) tileHouse(g, hx, hy, wd, wd * 0.42, px, upx, WALLS[Math.floor(r() * 4)], ROOFS[Math.floor(r() * 4)]);
-  // bamboo at the front corners
-  bamboo(g, -0.36, 0.06, 0.2, px, r);
-  bamboo(g, 0.4, 0.05, 0.22, px, r);
+  const r = rng(v * 677 + 41), px = 1 / upx;
+  for (let k = 0; k < 5; k++) bamboo(g, -0.34 + k * 0.17 + (r() - 0.5) * 0.04, -0.1 + Math.sin(k * 0.9) * 0.02, 0.2 + r() * 0.06, px, r);
+  homeMark(g, px, 0.04, -0.06, (g) => {
+    for (const [x, y] of [[-0.05, 0.03], [0.05, 0.03], [0, -0.055]]) { g.moveTo(x + 0.032, y); g.arc(x, y, 0.032, 0, TAU); }
+    g.fillStyle = "#8a3020";
+    g.fill();
+  });
 }
 
-/** An upland stilt house (nhà sàn): a wooden house on posts under a big hipped roof of thatch or dark tile, a ladder
- *  up to the floor, a tree behind. */
+// An upland home as a map symbol: a tree and, on a pale disc, three posts under a beam (the regions' stilt mark).
 function paintStilt(g, upx, v) {
   const px = 1 / upx;
-  const thatch = v % 2 === 0;
-  softShadow(g, 0.08, 0.01, 0.32, 0.09, 0.32);
-  decidTree(g, 0.26, -0.06, 0.26, DECID[v % 3], px);
-  const x0 = -0.2, x1 = 0.22, fy = -0.11, wh = 0.09; // floor level and wall height
-  g.strokeStyle = "#3b2a1a";
-  g.lineWidth = Math.max(px * 1.3, 0.012);
-  g.beginPath();
-  for (const px0 of [x0 + 0.02, x0 + 0.15, x1 - 0.15, x1 - 0.02]) { g.moveTo(px0, 0); g.lineTo(px0, fy); }
-  for (const px0 of [x0 + 0.08, x1 + 0.04]) { g.moveTo(px0, -0.03); g.lineTo(px0, fy - 0.02); }
-  g.stroke();
-  // floor and walls (woven bamboo / planks)
-  g.fillStyle = "#6e4a2a";
-  g.fillRect(x0 - 0.01, fy - 0.012, x1 - x0 + 0.02, 0.016);
-  g.fillStyle = "#b48a58";
-  g.fillRect(x0, fy - wh, x1 - x0, wh);
-  g.fillStyle = "#8a6438";
-  poly(g, [[x1, fy], [x1 + 0.07, fy - 0.04], [x1 + 0.07, fy - 0.04 - wh], [x1, fy - wh]]);
-  g.fill();
-  if (upx > 50) {
-    g.strokeStyle = "rgba(70,45,20,.5)";
-    g.lineWidth = px;
-    g.beginPath();
-    for (let xx = x0 + 0.03; xx < x1; xx += 0.03) { g.moveTo(xx, fy - wh); g.lineTo(xx, fy); }
+  decidTree(g, 0.22, -0.06, 0.24, DECID[v % 3], px);
+  homeMark(g, px, -0.02, -0.08, (g) => {
+    g.moveTo(-0.08, -0.04); g.lineTo(0.08, -0.04);
+    for (const x of [-0.06, 0, 0.06]) { g.moveTo(x, -0.04); g.lineTo(x, 0.05); }
+    g.strokeStyle = "#4a2e18";
+    g.lineWidth = Math.max(px * 1.6, 0.02);
+    g.lineCap = "round";
     g.stroke();
-    g.fillStyle = "#3a2614";
-    g.fillRect(-0.02, fy - wh * 0.8, 0.05, wh * 0.8);
-  }
-  // the ladder
-  g.strokeStyle = "#4a3320";
+  });
+}
+
+function homeMark(g, px, x, y, mark) {
+  g.save();
+  g.translate(x, y);
+  g.beginPath();
+  g.ellipse(0, 0, 0.13, 0.12, 0, 0, TAU);
+  g.fillStyle = "rgba(250,244,226,.88)";
+  g.fill();
+  g.strokeStyle = "rgba(60,40,20,.55)";
   g.lineWidth = Math.max(px, 0.008);
+  g.stroke();
   g.beginPath();
-  g.moveTo(-0.03, 0.03); g.lineTo(-0.01, fy);
-  g.moveTo(0.03, 0.03); g.lineTo(0.05, fy);
-  for (let t = 0.2; t < 1; t += 0.25) { g.moveTo(-0.03 + 0.02 * t, 0.03 - (0.03 - fy) * t); g.lineTo(0.03 + 0.02 * t, 0.03 - (0.03 - fy) * t); }
-  g.stroke();
-  // the big hipped roof
-  const top = fy - wh - 0.17, ey = fy - wh + 0.02;
-  const roof = thatch ? ["#a7834a", "#7c5e30", "#5e4422"] : ["#6a625a", "#4e4842", "#36322e"];
-  poly(g, [[x0 - 0.06, ey], [x1 + 0.03, ey], [x1 - 0.05, top], [x0 + 0.05, top]]);
-  g.fillStyle = roof[0];
-  g.fill();
-  g.strokeStyle = "rgba(35,22,10,.8)";
-  g.lineWidth = px * 1.3;
-  g.stroke();
-  poly(g, [[x1 + 0.03, ey], [x1 + 0.1, ey - 0.04], [x1 - 0.03, top - 0.01], [x1 - 0.05, top]]);
-  g.fillStyle = roof[1];
-  g.fill();
-  g.stroke();
-  g.strokeStyle = roof[2];
-  g.lineWidth = Math.max(px * 1.5, 0.012);
-  g.beginPath();
-  g.moveTo(x0 + 0.05, top); g.lineTo(x1 - 0.04, top - 0.005);
-  g.stroke();
-  if (upx > 50) {
-    g.strokeStyle = thatch ? "rgba(70,50,20,.45)" : "rgba(20,18,16,.4)";
-    g.lineWidth = px;
-    g.beginPath();
-    for (let t = 0.1; t < 1; t += 0.09) {
-      const bx = x0 - 0.06 + (x1 + 0.09 - x0) * t, tx = x0 + 0.05 + (x1 - 0.1 - x0) * t;
-      g.moveTo(bx, ey); g.lineTo(tx, top);
-    }
-    g.stroke();
-  }
+  mark(g);
+  g.restore();
 }
 
 /** One or two coconut palms (dừa): a leaning ringed trunk, a crown of drooping fronds, a cluster of nuts. */

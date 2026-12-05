@@ -190,7 +190,7 @@ function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch, seed = 1) {
 
 
 // the squares' building footprints (./footprints.js, lazy: the street tiles' reader and the rings' paths)
-const SHADOW = "rgba(70,52,40,0.55)", LENS_ROOF = "#8c8478";
+const SHADOW = "rgba(70,52,40,0.55)", EDGE = "rgba(70,46,32,0.35)", LENS_ROOF = "#8c8478";
 let FP = null;
 const bldTiles = new Map(); // "x/y" → {box, paths: [Path2D per roof colour], n, c} | null while loading; LRU, BLD_KEEP
 const BLD_KEEP = 240; // (derived paths only, a few kB each; the tile JSON itself is the reader's LRU, not held here)
@@ -270,6 +270,9 @@ export async function install(app) {
     for (const e of B) for (const P of e.paths) ctx.fill(P);
     ctx.translate(-d, -d);
     B.forEach((e) => e.paths.forEach((P, c) => { ctx.fillStyle = o.lens ? LENS_ROOF : FP.ROOFS[c]; ctx.fill(P); }));
+    ctx.strokeStyle = EDGE; // (a thin darker edge: each building reads as a solid)
+    ctx.lineWidth = 0.6 / vp.s;
+    for (const e of B) for (const P of e.paths) ctx.stroke(P);
     ctx.restore();
   }
   // does a loaded street tile hold footprints at (x, y)? (render/art/terrain.js: its home symbols step aside there)

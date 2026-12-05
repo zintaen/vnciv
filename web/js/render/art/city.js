@@ -1498,18 +1498,23 @@ function suburbRoads(g, plan, px, r) {
 }
 
 /** The urban fringe's built-up area as a map symbol (owner 2026-12-05: no building art over its true size): a hatch
- *  over the patch its streets fill (the ground sprite, or for the small hill version its own street), rust for homes,
- *  slate for a factory estate. The real buildings come from the street tiles' footprints up close (ext/world). */
+ *  and a warm tint over the patch its streets fill (the ground sprite, or for the small hill version its own street),
+ *  terracotta for homes, a paler sand for a factory estate. The real buildings: the street tiles' footprints up close
+ *  (ext/world). */
 function paintSuburbBuild(g, upx, v, kind) {
   const plan = suburbPlan(v, kind), px = 1 / upx;
   g.save();
-  hexPath(g, 0, 0, 1, plan.lim + (kind === "small" ? 0.08 : 0));
+  g.beginPath(); // (round, as the ground patch: a hex-shaped plate shows the grid)
+  g.arc(0, 0, plan.lim + (kind === "small" ? 0.08 : 0), 0, Math.PI * 2);
   g.clip();
   if (kind === "small") suburbRoads(g, plan, px, plan.lim + 0.08);
-  g.strokeStyle = kind === "factory" ? "rgba(70,84,104,.5)" : "rgba(150,72,48,.5)";
+  // a warm settlement tint under a light hatch (owner review: a grey hatch read as dirt in the fields)
+  g.fillStyle = kind === "factory" ? "rgba(196,160,128,.45)" : "rgba(192,104,64,.6)";
+  g.fillRect(-1, -1.1, 2, 2.2);
+  g.strokeStyle = kind === "factory" ? "rgba(110,100,96,.4)" : "rgba(150,66,40,.5)";
   g.lineWidth = Math.max(px * 1.2, 0.012);
   g.beginPath();
-  for (let d = -2; d <= 2; d += 0.07) { g.moveTo(d - 1, -1.1); g.lineTo(d + 1, 1.1); }
+  for (let d = -2; d <= 2; d += 0.12) { g.moveTo(d - 1, -1.1); g.lineTo(d + 1, 1.1); }
   g.stroke();
   g.restore();
 }

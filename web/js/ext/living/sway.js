@@ -14,6 +14,7 @@
 import { hash01 } from "../../hex.js";
 import { drawTerrainGlyphs, STAMP_KIND } from "../../render/art/terrain.js";
 import { lodFor } from "../../render/art/lod.js";
+import { cityHexes, cityGroundAt } from "../../render/art/city.js";
 import { COVER } from "../../terrain.js";
 import { mapToLonLat, sunState, elevationAt } from "../daynight/sun.js";
 
@@ -114,6 +115,7 @@ export function createSway(app, { phone }) {
       if (i < 0 || i >= n || w.water[i] || raw.owner[i] < 0) continue;
       const cv = w.cover[i];
       if (cv === COVER.CROP || cv === COVER.URBAN || cv === COVER.PASTURE) { houseCells.push(i); continue; }
+      houseCells.push(i); // (the uplands' stilt houses stand on hill and forest hexes: Sa Pa's were dark at night)
       if (!calm(i) || res?.has(i)) continue;
       // another map layer (a site, a peak, a place) drawn on this hex: leave its trees still
       const [px, py] = cam.toScreen ? cam.toScreen(grid.cx(i), grid.cy(i)) : [0, 0];
@@ -124,6 +126,19 @@ export function createSway(app, { phone }) {
     cells.sort((a, b) => Math.hypot(grid.cx(a) - cx, grid.cy(a) - cy) - Math.hypot(grid.cx(b) - cx, grid.cy(b) - cy));
     fakeCanvas.width = Math.ceil(cam.w * dpr); fakeCanvas.height = Math.ceil(cam.h * dpr);
     rec.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
+    // a town's or city's tile (render/art/city.js: its blocks, not terrain stamps): windows at seeded points on its built
+    // blocks (cityGroundAt 2), more as the tile grows on screen (owner r3: Phú Quốc's towns dark at 21:30)
+    const tiles = [...cityHexes(w, Rpx).built].filter((i) => { const x0 = grid.cx(i), y0 = grid.cy(i); return x0 > v.x0 - R && x0 < v.x1 + R && y0 > v.y0 - R && y0 < v.y1 + R; });
+    const per = Math.min(16, Math.round(Rpx / 12), Math.floor((MAX_HOUSES * 2) / Math.max(1, tiles.length))), hh = 30 / s; // (lights a tile, within the cap over every tile in view; hh: a glow's house height, ~5 css px)
+    for (const i of per >= 1 ? tiles : []) {
+      const x0 = grid.cx(i), y0 = grid.cy(i);
+      for (let j = 0, got = 0; j < per * 2 && got < per; j++) {
+        const a = hash01(i, 700 + j) * 6.283, d = Math.sqrt(hash01(i, 800 + j)) * 0.85 * R, x = x0 + Math.cos(a) * d, y = y0 + Math.sin(a) * d;
+        if (cityGroundAt(w, x, y, Rpx) !== 2) continue;
+        hx[nh] = x; hy[nh] = y - hh * 0.25; hk[nh] = hh; hp[nh] = hash01(i, 900 + j); hs[nh] = 0;
+        nh++; got++;
+      }
+    }
     const lod = lodFor(Rpx);
     try {
       recording = "trees";

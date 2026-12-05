@@ -165,9 +165,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
   // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
   // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
-  let bigTrue = 0, lawBuild = 0;
+  let bigTrue = 0, lawBuild = 0, buildings = 0;
   for (const f of F) if (f.a && (f.a.domain === "building" || f.a.domain === "structure")) {
     if (f.unitKind !== "h") { lawBuild++; continue; }
+    buildings++;
     const th = f.a.visual?.scale?.true_m?.[1]; if (th > 0) bigTrue = Math.max(bigTrue, f.u / ((th * cam.scale) / 200));
   }
   const mix = {};
@@ -196,6 +197,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
     blurred,
     bigTrue: +bigTrue.toFixed(2),
     lawBuild,
+    buildings,
     crowd,
     swarm,
     people,

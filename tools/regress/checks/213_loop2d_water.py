@@ -47,6 +47,16 @@ CHECKS = [
                        " R.push({ s, n, blue }); } window.__RW = R; })"),
                 ("until", "!!window.__RW", 240000)],
          expect="__RW.every((r) => r.n >= 20 && r.blue >= 0.75 * r.n) || (console.log(JSON.stringify(__RW)), false)"),
+    # every river drawn (ext/sacred "sacred-waterways" draws the OSM rivers the base map leaves out, in the rivers'
+    # colour; world.json keeps only the 47 with a Wikidata link): Sông Hương through Huế, Sông Chảy, Sông Kỳ Cùng at
+    # Lạng Sơn, Sông Vàm Cỏ Đông at Tây Ninh each strokes a river line at s 10 (loop 2D: 83% of the OSM river km, Sông
+    # Hương among them, were drawn nowhere in 2D). Each view waits up to 20 s for its first river stroke: the first view
+    # pays for loading sacred_rivers and its tier's lines (a fixed 6 s read 0 at Huế on CI and under 4x CPU throttling,
+    # 6 strokes when Huế was revisited after the others)
+    dict(name="2D water: the rivers the base map leaves out are drawn (Hương, Chảy, Kỳ Cùng, Vàm Cỏ Đông, s 10)",
+         steps=[DAY, ("js", "(async () => { const A = __app, D = (globalThis.__mapDebug ??= { layer: null, rec: null }), Pr = CanvasRenderingContext2D.prototype, st = Pr.stroke, R = []; for (const [x, y] of [[5049.5, 4032.5], [3423, 837], [4542, 1037.5], [4344, 7048.5]]) { let n = 0; Pr.stroke = function (...a) { if (D.layer === 'sacred-waterways' && /^rgba\\((63, ?140, ?196|70, ?144, ?198)/.test(this.strokeStyle)) n++; return st.apply(this, a); }; A.cam.stop?.(); A.cam.scale = 10; A.cam.x = x; A.cam.y = y; A.invalidate(); for (let t = 0; t < 40 && !n; t++) { await new Promise((r) => setTimeout(r, 500)); A.invalidate(); } Pr.stroke = st; R.push(n); } window.__RV = R; })()"),
+                ("until", "!!window.__RV", 180000)],
+         expect="__RV.every((n) => n > 0) || (console.log(JSON.stringify(__RV)), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

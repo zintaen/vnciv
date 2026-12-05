@@ -35,6 +35,7 @@ const D = {
   "Tomb": "Lăng mộ",
   "Old well": "Giếng cổ",
   "Light character": "Đặc tính đèn",
+  "River": "Sông",
   "Canal": "Kênh",
   "Stream": "Suối",
   // --- livelihood (ext/livelihood: market days, fishing effort, crafts at work)

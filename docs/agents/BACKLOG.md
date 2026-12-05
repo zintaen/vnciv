@@ -26,6 +26,10 @@ item when its fix is on main.
   - Owner chose (c) on 2026-12-05 for the terrain's homes, the suburbs and the wonders: done in r4b (footprints from
     s 30 outside the squares, symbols elsewhere). Open: the city tiles' block art (render/art/city.js) is still over
     its true size; follow-up PR, footprints at s >= 30 where the tiles hold them (owner reviews the shots first).
+  - **Owner decision:** building-like art over true size outside the 2.5D seam: the terrain's village and stilt-house
+    stamps (render/art/terrain.js, near LOD; a stilt house ~50 px at Sa Pa s 6, about 300x), the suburb rows
+    (suburbBuild), and the site/wonder icons with name plates (render/art/sites.js, Mỹ Sơn s 10). The seam's buildings
+    (regions, heritage, lighthouses) now follow the law.
   - Móng Cái s 10 (5226.3, 1233.2): the expressway is drawn in cut pieces ("pills") wherever landAt says water and no
     mapped bridge carries it; and east of the town (Trà Cổ) the coast band draws dark-green rings in the hex lobes'
     shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).

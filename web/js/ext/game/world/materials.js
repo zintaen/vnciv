@@ -2,7 +2,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
+import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
 import { ktxOK, loadKTX2 } from "./ktx2.js";
 import { free } from "../../../core/util.js";
@@ -22,7 +22,7 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", packColor(color));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
-  if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
+  if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2, true)); // (geom.js Buf.out: normalized int16, × KITC_M)
   g.setIndex(new BufferAttribute(index, 1));
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
   if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
@@ -271,7 +271,7 @@ function holed(m, tag = "", leafy = false) {
     if (tag === "box") {
       Object.assign(s.uniforms, KITU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
-        .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
+        .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc * " + KITC_M.toFixed(1) + ", uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
     }
     if (leafy) { // (a leaf: the green of the vertex colour itself, before an instance's tint: a red bàng crown stays leafy, and its tint
       // (flora.js redBang) turns its leaves rust red at their own shade instead of multiplying the green into olive brown)

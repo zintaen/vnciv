@@ -9,7 +9,8 @@ CHECKS = [
          url="#game=hn", ready="!!window.__app",
          init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 4000),
-                *[s for xy in ((2500, 0), (4000, 300), (0, -3200)) for s in (("js", f"__game.px = {xy[0]}; __game.py = {xy[1]}"), ("wait", 12000))],
-                ("save", "n", "(() => { let n = 0; __game.world.scene.traverse((o) => { if (o.isInstancedMesh && /@[1-3]$/.test(o.geometry.name || '')) n++; }); return n; })()"), ("js", "__game.exit()"), ("wait", 800)],
+                *[s for xy in ((2500, 0), (4000, 300), (0, -3200)) for s in (("js", f"__game.px = {xy[0]}; __game.py = {xy[1]}"), ("wait", 12000, "the walk's window: tiles stream and retire in it, and any WebGL error fails the check"))],
+                ("until", "(() => { let n = 0; __game.world.scene.traverse((o) => { if (o.isInstancedMesh && /@[1-3]$/.test(o.geometry.name || '')) n++; }); return n; })() > 0", 60000),
+                ("save", "n", "(() => { let n = 0; __game.world.scene.traverse((o) => { if (o.isInstancedMesh && /@[1-3]$/.test(o.geometry.name || '')) n++; }); return n; })()"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.n > 0 || (console.log(JSON.stringify(S)), false)"),
 ]

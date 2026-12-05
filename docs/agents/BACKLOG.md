@@ -45,6 +45,23 @@ item when its fix is on main.
     shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).
   - Phú Quốc has no town art (no cities.json tile), so its towns have no night lights; lights need the towns drawn
     first (OSM buildings, owner decision of 2026-12-04).
+- Round r6 (2026-12-05), left open:
+  - Móng Cái's rims, squiggles and the neighbour's ground on the coast: FIXED in r6 (border one land line, the
+    neighbour's ground beyond it only, shore rims capped at 40 css px of R). Left: the expressway's pill-shaped cut
+    ends over the estuary. Cause: the road is drawn twice, the hex link at the hex row (cut where it leaves land) and
+    the mapped bridge spans ~4 units north. Options: (a) keep; (b) drop link pieces cut by water at both ends (the
+    movers then drive unseen there; test_flows onroad); (c) snap the link to the mapped spans (best, bigger). Lead's
+    call. Pale pink soft lobes there remain (terrain cover discs, not the border).
+  - Flake "rules 2D: people read as a scene" onBuilt: 1 in ~6 runs at Vũng Tàu [4626, 7232, 14], one person
+    (person.rural.*, people/index frame) judged on a block. Not the city layout's water key (w.coastV changes before
+    the probe's window and keying city.js waterV on it did not stop it). Next: record cityGroundAt at draw time in the
+    probe to see whether the people layer or the probe disagrees.
+  - The motion2d evening check stays a known failure on software GL (3 bad of ~200, frames ~1 s apart).
+  - LOW: Hà Nội s 5 at 19:30, a nón lá walker near screen (625-647, 620) reads as moving backwards in every run.
+  - Regress waits (coordinator, after batch E's two CI flakes): every ("wait", N >= 500) right before a save or the
+    expect is now an ("until", condition, cap) or carries its reason (tests/test_regress_waits.py). Not covered by the
+    lint: fixed waits before a "js" step that records state (080 "back walks lens, city, city view", the focus-return
+    checks); same class, convert when one flakes.
 - Round r5 (2026-12-05), left open (`#at` = cam x, y, scale):
   - MEDIUM: Móng Cái s 10 (5226.3, 1233.2): east of the town (Trà Cổ) dark-green rims in the hex lobes' shapes, two
     straight-edged dark polygons and pale squiggles on land; the expressway is cut in pieces over the estuary (no mapped

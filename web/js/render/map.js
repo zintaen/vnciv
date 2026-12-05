@@ -13,7 +13,7 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX, snowKey, builtKey } from "./art/terrain.js";
+import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX, snowKey, builtKey, isBuilt } from "./art/terrain.js";
 import { SYM } from "./art/sprites.js";
 import { drawCityTile, latticeSlots, cityHexes, hexLay, LATTICE_RPX, CITY_SUB } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
@@ -396,6 +396,9 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
     for (let n = 0; n < slots.length; n++) {
       if (D) D.layer = "step:60";
       const [q, sub] = slots[n];
+      // (owner 2026-12-05: from ext/world's footprints zoom, a tile whose street tile holds the real buildings keeps its
+      // ground and streets; its blocks give way to the footprints, drawn over the city tiles)
+      if (part === "build" && isBuilt(q.x, q.y, Rpx)) continue;
       drawCityTile(ctx, q.city, q.x, q.y, r, { ...sub, seed: q.seed, lay: q.lay, part });
       if (n % 24 === 23) yield;
     }

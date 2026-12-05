@@ -87,6 +87,8 @@ let builtAt = null, builtV = 0;
 const HOMES = new Set(["village", "stilt", "suburbBuild"]);
 export function setBuilt(fn) { builtAt = fn; builtV++; }
 export const builtKey = () => builtV;
+/** Does ext/world draw the real buildings at (x, y) at hex radius Rpx (a loaded street tile with footprints)? */
+export const isBuilt = (x, y, Rpx) => !!builtAt?.(x, y, Rpx);
 
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;

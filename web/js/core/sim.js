@@ -32,6 +32,8 @@ export function populationOf(g) {
  *   agents (after advance): [{id, kind, group, x, y, h, alpha, e, dir, lane, len, w (m: the kind's catalog size)}] interpolated at t,
  *   window, max, steps (total sim steps run) }.
  * `id`s are stable within a window and unique across windows (window × 1e5 + the agent's id).
+ * @param {any} g
+ * @param {{scene?: string, year?: number | null, tourist?: boolean, max?: number}} [opts]
  */
 export function createWorldSim(g, { scene, year = null, tourist = false, max = populationOf(g) } = {}) {
   let cur = null, old = null, steps = 0;

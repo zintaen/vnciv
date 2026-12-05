@@ -29,3 +29,17 @@ for (const [y, d] of Object.entries(tet)) {
   assert.ok(d.startsWith(`${y}-`) && d >= `${y}-01-21` && d <= `${y}-02-20`, `${y} ${d}`);
 }
 console.log("living ok");
+
+// the season tints (seasons.js, smoothed per key) have no one-hex group: alone, a hex smoothed is a hard round disc
+// (loop 2D r2: 19 lone rice hexes, sweep frames at Vinh's coast s 3.2 and the Cambodian border s 40)
+{
+  const { makeGrid } = await import("../../hex.js");
+  const { createSeasons } = await import("./seasons.js");
+  const world = JSON.parse(readFileSync(new URL("../../../data/world.json", import.meta.url)));
+  const grid = makeGrid(world.grid), S = createSeasons({ w: { grid } }, L, () => 6);
+  for (const [name, keyOf, cells] of [["rice", S.riceKey, L.rice.cells], ["flood", S.floodKey, L.flood.cells]]) {
+    const lone = cells.filter((i) => { const k = keyOf(i); if (k == null) return false; for (let d = 0; d < 6; d++) { const j = grid.neighbour(i, d); if (j >= 0 && keyOf(j) === k) return false; } return true; });
+    assert.equal(lone.length, 0, `${name}: lone hexes ${lone.slice(0, 5)}`);
+    assert.ok(cells.filter((i) => keyOf(i) != null).length > 0.9 * cells.length, `${name}: most cells keep a tint`);
+  }
+}

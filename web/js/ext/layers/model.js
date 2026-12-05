@@ -1,6 +1,5 @@
 // The map-art model: turns the optional map-layer files (infrastructure, military, wonders, trade) into what the layers
-// draw, once per data arrival, and decides where each site stands inside its hex so sites never sit on a city tile
-// or on each other.
+// draw, once per data arrival, and places each site at its true point.
 //
 //   createModel(w) → model; model.setData(name, data) (re-runs the placement); model.version (bumps on change)
 //   model fields: net, ports, airports, installations, ranges (cell sets), parks (cell sets), wonders, routes, intl, data
@@ -8,12 +7,11 @@
 //   visibleSites(model, layerId, Rpx) → items drawn at this zoom (decluttered, cached per zoom bucket)
 //   wonderMotif(wonder) → the sprite motif for a wonders.json row (WONDER_MOTIF_BY_ID, else a generic one by kind)
 //
-// Sites whose true hex is a city tile (or a big metro's spill tile, or the hexes its banner covers) are drawn on the
-// nearest free hex one ring out, leaning toward their true point; item.cell stays the true hex and item.drawCell is
-// where the glyph stands (item.nudged = true). Tooltips always describe the true site.
+// Every site stands at its true point (an accurate atlas: Chùa Một Cột in Ba Đình, not a hex away across Sông Hồng); the
+// city art clears its blocks under the site's base (w.siteAt, read by render/art/city.js), and overlapping sites and
+// name plates give way by priority (visibleSites, the plates' layout), never by moving.
 import { prepareNetwork, prepareRoutes, portTier, airportTier } from "../../render/art/improvements.js";
 import { prepareCellSet, fortKind, isAirfieldName } from "../../render/art/sites.js";
-import { metroSpill } from "../../render/art/city.js";
 import { hashStr } from "../../core/util.js";
 import { coastLive } from "../../render/art/water.js";
 
@@ -56,12 +54,6 @@ export function wonderMotif(x) {
   return null; // drawWonder falls back to a generic motif by kind and variant
 }
 
-// Slots inside a hex, in hex radii from the centre: the centre (only when the hex has no city and no resource), then
-// a ring, preferring the lower half (city banners stand above the city tile).
-// In a city hex the ring sits further out (0.64 R) so sites flank the city tile rather than cover it.
-const ring = (r) => [90, 30, 150, 330, 210, 270].map((deg) => [r * Math.cos((deg * Math.PI) / 180), r * Math.sin((deg * Math.PI) / 180), deg]);
-const RING = ring(0.52), CITY_RING = ring(0.64);
-
 // Zoom rules (hex radius in css px) and sizes (css px), per site kind. Exported for the gallery and the docs.
 export const SITE_RULES = {
   port: {
@@ -102,23 +94,23 @@ export function createModel(w) {
       m._net = null; m._nets = {}; // (built on first use, and again when the OSM coast changes the land mask: ext/islands2d coastV)
       m.ports = (data?.ports || []).filter(okCell(w)).map((p) => ({
         kind: "port", data: p, cell: p.cell, tier: PORT_TIER[p.class] ?? portTier(p), prio: 300 + (p.rank || 999),
-        minRpx: SITE_RULES.port.minRpx(p), pref: waterAngle(w, p),
+        minRpx: SITE_RULES.port.minRpx(p),
       }));
       m.airports = (data?.airports || []).filter(okCell(w)).map((a, k) => {
         const tier = airportTier(a);
-        return { kind: "airport", data: a, cell: a.cell, tier, prio: 400 + tier * 1000 + k, minRpx: SITE_RULES.airport.minRpx(tier), pref: towards(w, a, 30) };
+        return { kind: "airport", data: a, cell: a.cell, tier, prio: 400 + tier * 1000 + k, minRpx: SITE_RULES.airport.minRpx(tier) };
       });
     } else if (name === "military") {
       m.installations = (data?.installations || []).filter(okCell(w)).map((f, k) => ({
         kind: "fort", data: f, cell: f.cell, tier: f.tier, fort: fortKind(f.component), prio: 200 + k,
-        minRpx: SITE_RULES.fort.minRpx(f), pref: 150, muted: f.status && f.status !== "act", coastal: nearWater(w, f.cell), airfield: isAirfieldName(f.name),
+        minRpx: SITE_RULES.fort.minRpx(f), muted: f.status && f.status !== "act", coastal: nearWater(w, f.cell), airfield: isAirfieldName(f.name),
       }));
       m.ranges = (data?.ranges || []).filter((r) => Array.isArray(r.cells) && r.cells.length).map((r) => ({ range: r, ...prepareCellSet(w, r.cells) }));
       m.rangeById = new Map(m.ranges.map((r) => [r.range.id, r]));
     } else if (name === "wonders") {
       m.wonders = (data?.wonders || []).filter(okCell(w)).map((x, k) => ({
         kind: "wonder", data: x, cell: x.cell, wkind: x.kind, prio: (x.rank || 99) * 4 + k * 0.01, minRpx: SITE_RULES.wonder.minRpx(),
-        pref: 90, variant: hashStr(x.id) % 3, motif: wonderMotif(x),
+        variant: hashStr(x.id) % 3, motif: wonderMotif(x),
       }));
       m.parks = (data?.wonders || []).filter((x) => x.kind === "natural" && Array.isArray(x.cells) && x.cells.length > 1)
         .map((x) => ({ wonder: x, ...prepareCellSet(w, x.cells) }));
@@ -136,26 +128,6 @@ export function createModel(w) {
 const okCell = (w) => (x) => x && Number.isInteger(x.cell) && x.cell >= 0 && x.cell < w.grid.size;
 
 
-// Preferred direction (deg, y down) toward the site's true position, or `def` when it sits at the centre.
-function towards(w, it, def) {
-  const { grid } = w;
-  if (!Number.isFinite(it.x) || !Number.isFinite(it.y)) return def;
-  const dx = it.x - grid.cx(it.cell), dy = it.y - grid.cy(it.cell);
-  if (Math.hypot(dx, dy) < 0.2 * grid.R) return def;
-  return (Math.atan2(dy, dx) * 180) / Math.PI;
-}
-
-// A port leans toward open water: its true point if it is off the centre, else the first water neighbour.
-function waterAngle(w, p) {
-  const a = towards(w, p, null);
-  if (a != null) return a;
-  for (let d = 0; d < 6; d++) {
-    const j = w.grid.neighbour(p.cell, d);
-    if (j >= 0 && w.water?.[j]) return d * 60;
-  }
-  return 90;
-}
-
 function nearWater(w, cell) {
   if (w.water?.[cell]) return true;
   for (let d = 0; d < 6; d++) {
@@ -165,105 +137,39 @@ function nearWater(w, cell) {
   return false;
 }
 
-const angDist = (a, b) => {
-  const d = Math.abs((((a - b) % 360) + 360) % 360);
-  return Math.min(d, 360 - d);
-};
-
-// Hexes a site should not stand on: city tiles, big metros' spill tiles, and the two hexes above a sizeable city where
-// its banner plate sits (banners are drawn over the map every frame, so a site there would be hidden).
-const BANNER_POP = 2.5e5;
-// Map cell → {city, banner} (banner = the hex holds the city's name banner, not the city itself), for tooltips.
-function blockedCells(w) {
-  const out = new Map([...w.cityByCell].map(([c, city]) => [c, { city }]));
-  try { for (const [c, s] of metroSpill(w)) if (!out.has(c)) out.set(c, { city: s.of }); } catch { /* no spill art: city tiles only */ }
-  for (const [cell, city] of w.cityByCell) {
-    if (!(city.population >= BANNER_POP)) continue;
-    for (const d of [4, 5]) {
-      const j = w.grid.neighbour(cell, d);
-      if (j >= 0 && !out.has(j)) out.set(j, { city, banner: true });
-    }
-  }
-  return out;
-}
-
-/**
- * The hex to draw a site on: its own, or for a blocked hex the best free one: its own footprint nearby or one ring out,
- * and only when that ring is all taken (a dense metro on a coast) two rings out. Null-safe for sites without x/y.
- */
-const WATER_OK = new Set(["coast", "truss"]);
-function chooseCell(m, it, blocked, load) {
-  const { grid } = m.w;
-  if (!blocked.has(it.cell)) return it.cell;
-  const tx = Number.isFinite(it.data.x) ? it.data.x : grid.cx(it.cell);
-  const ty = Number.isFinite(it.data.y) ? it.data.y : grid.cy(it.cell);
-  const own = new Set(Array.isArray(it.data.cells) ? it.data.cells : []);
-  const waterOk = it.kind === "port" || WATER_OK.has(it.motif); // a harbour, a bridge or a lighthouse may stand on water
-  const ring1 = new Set();
-  for (let d = 0; d < 6; d++) ring1.add(grid.neighbour(it.cell, d));
-  // a fort or park that spans several hexes may stand anywhere on its own ground nearby
-  for (const c of own) if (Math.hypot(grid.cx(c) - tx, grid.cy(c) - ty) < 2.6 * grid.R) ring1.add(c);
-  const pick = (cand, extra) => {
-    let best = -1, bestS = Infinity;
-    for (const c of cand) {
-      if (!(c >= 0) || c === it.cell || blocked.has(c)) continue;
-      if (m.w.water?.[c] && !waterOk) continue;
-      const sc = Math.hypot(grid.cx(c) - tx, grid.cy(c) - ty) / grid.R + extra + (load.get(c) || 0) * 0.7 - (own.has(c) ? 0.4 : 0) +
-        (m.w.resources?.byCell?.get(c)?.length ? 0.3 : 0);
-      if (sc < bestS) { bestS = sc; best = c; }
-    }
-    return best;
-  };
-  let best = pick(ring1, 0);
-  if (best < 0) {
-    const ring2 = new Set();
-    for (const c of ring1) if (c >= 0) for (let d = 0; d < 6; d++) ring2.add(grid.neighbour(c, d));
-    best = pick(ring2, 0.5);
-  }
-  return best >= 0 ? best : it.cell;
-}
-
-/** Assign each site a hex (off city tiles) and a slot in it (highest priority first). */
+// The ground a site's base clears in the city art: the glyph's base, at most 300 m (1.5 map units) round the point.
+const SITE_FOOT = 1.5;
+/** Each site stands at its true point (x, y; its hex's centre only for one without). Sites sharing a hex are drawn
+ * smaller; visibleSites declutters what still overlaps, and the city art clears its blocks under them (w.siteAt). */
 function place(m) {
   const { grid } = m.w;
-  const R = grid.R;
-  const all = [...m.wonders, ...m.installations, ...m.ports, ...m.airports].sort((a, b) => a.prio - b.prio);
-  const res = m.w.resources?.byCell;
-  const blocked = (m.blockedBy = blockedCells(m.w));
-  const load = new Map(); // drawCell → sites so far
+  const all = [...m.wonders, ...m.installations, ...m.ports, ...m.airports];
+  const load = new Map();
+  for (const it of all) load.set(it.cell, (load.get(it.cell) || 0) + 1);
   for (const it of all) {
-    it.drawCell = chooseCell(m, it, blocked, load);
-    it.nudged = it.drawCell !== it.cell;
-    load.set(it.drawCell, (load.get(it.drawCell) || 0) + 1);
+    const n = load.get(it.cell);
+    it.k = Math.min(m.w.cityByCell.has(it.cell) ? 0.72 : 1, n >= 3 ? 0.6 : n === 2 ? 0.74 : 1);
+    it.x = Number.isFinite(it.data.x) ? it.data.x : grid.cx(it.cell);
+    it.y = Number.isFinite(it.data.y) ? it.data.y : grid.cy(it.cell);
   }
-  const taken = new Map(); // drawCell → Set(slot index; -1 = centre)
+  const ix = new Map(), G = grid.R; // (SITE_FOOT + a block's half pitch stay well under G) // (bucketed by hex radius: a site's footprint never reaches past one bucket)
   for (const it of all) {
-    const cell = it.drawCell;
-    // sites sharing a hex are drawn smaller so each keeps its own slot
-    const n = load.get(cell);
-    const isCity = m.w.cityByCell.has(cell);
-    it.k = Math.min(isCity ? 0.72 : 1, n >= 3 ? 0.6 : n === 2 ? 0.74 : 1);
-    let t = taken.get(cell);
-    if (!t) taken.set(cell, (t = new Set()));
-    const centreFree = !isCity && !(res && res.get(cell)?.length) && !t.has(-1);
-    let slot = -1;
-    if (!centreFree) {
-      // lean toward the true point (for a moved site: toward the city it belongs to)
-      const pref = it.nudged ? (Math.atan2(grid.cy(it.cell) - grid.cy(cell), grid.cx(it.cell) - grid.cx(cell)) * 180) / Math.PI : it.pref ?? 90;
-      let best = -1, bestD = Infinity;
-      RING.forEach(([, , deg], k) => {
-        if (t.has(k)) return;
-        const d = angDist(deg, pref) + k * 0.01;
-        if (d < bestD) { bestD = d; best = k; }
-      });
-      slot = best >= 0 ? best : t.size % 6;
+    const k = `${Math.floor(it.x / G)},${Math.floor(it.y / G)}`;
+    (ix.get(k) || ix.set(k, []).get(k)).push(it);
+  }
+  // Is (x, y) within pad of the base of a site drawn at scale s (css px per map unit)? The city art leaves those lots
+  // out, as it does drawn water (render/art/city.js). (Every site whose zoom rule passes, layer switches aside: a
+  // landmark keeps its grounds.)
+  m.w.siteAt = (x, y, s, pad = 0) => {
+    const Rpx = s * G, bx = Math.floor(x / G), by = Math.floor(y / G);
+    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) for (const it of ix.get(`${i},${j}`) || []) {
+      if (Rpx < it.minRpx) continue;
+      const r = Math.min(SITE_FOOT, (siteSize(it, Rpx) * 0.3) / s) + pad;
+      if ((it.x - x) ** 2 + (it.y - y) ** 2 < r * r) return true;
     }
-    t.add(slot);
-    const [ox, oy] = slot < 0 ? [0, 0] : (isCity ? CITY_RING : RING)[slot];
-    it.x = grid.cx(cell) + ox * R;
-    it.y = grid.cy(cell) + oy * R;
-    it.slot = slot;
-  }
+    return false;
+  };
+  m.w.sitesV = (m.w.sitesV || 0) + 1;
 }
 
 /** Glyph size (css px) of a site at a zoom. */

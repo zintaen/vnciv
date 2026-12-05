@@ -4,6 +4,9 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 
 ## 2026-12-04
 
+- probe2d borderSea: read back from a copy (the map's canvas warned on a second getImageData, and a console warning fails a check) ([da458816](https://github.com/zintaen/vnciv/commit/da458816))
+- changelog after merging main ([03d09eaf](https://github.com/zintaen/vnciv/commit/03d09eaf))
+- regen after merging main (sources.json) ([16be0ace](https://github.com/zintaen/vnciv/commit/16be0ace))
 - loop 2D r3: the migrations' animals stay put through a zoom (power-of-two spacing, carried phase); regress gate ([a441bc6b](https://github.com/zintaen/vnciv/commit/a441bc6b))
 - loop 2D r3: islets filled, the border band off the sea, evening sampans on water; sweep tool fixes ([b968e5c5](https://github.com/zintaen/vnciv/commit/b968e5c5))
 - 2D squares: the footprint code in a lazy module (startup +0.8 kB source gzip instead of +1.9) ([f16e6339](https://github.com/zintaen/vnciv/commit/f16e6339))

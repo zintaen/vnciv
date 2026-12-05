@@ -19,6 +19,7 @@ import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { chainRoads, polyline, atLen, P, hash2, ramp, mouthPx } from "../street/geom.js";
 import { CARRIER } from "../twofive/hook.js";
+import { waterDrawnAt } from "../../render/art/water.js";
 import { roadGround } from "../../render/art/improvements.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
@@ -404,6 +405,9 @@ export function install(app) {
       stamp(ctx, img, sx, sy, dx, dy, wpx, dpr, alpha);
     };
     const inView = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
+    // a craft only on water the map draws (render/art/water.js: the OSM coast, the lakes, the river ribbons): the lanes and
+    // harbour paths were laid on the hex grid's sea, which runs over the real coast's land at close zoom
+    const afloat = (x, y) => waterDrawnAt(app.w, x, y, s, 3 / s);
     const z = Math.min(2.2, Math.max(1, Math.sqrt(Rpx / 2.3)));
     const scr = (x, y) => { SX = dpr * (cam.w / 2 + (x - cam.x) * s); SY = dpr * (cam.h / 2 + (y - cam.y) * s); };
     let SX = 0, SY = 0;
@@ -416,7 +420,7 @@ export function install(app) {
       for (let i = 0; i < model.ships.length; i++) {
         const o = model.ships[i];
         const a = shipAt(lane, model.laneRoom, o, tm, SHIP_SPEED), x = P.x, y = P.y;
-        if (!inView(x, y)) continue;
+        if (!inView(x, y) || !afloat(x, y)) continue;
         scr(x, y);
         const wpx = 9 * z;
         put(SPR.ships[o.v], SPR_SHIP[o.v], SX, SY, o.dir * P.dx, o.dir * P.dy, wpx, wpx * 0.95, a * dim, tm);
@@ -431,7 +435,7 @@ export function install(app) {
         const pl = o.pl;
         if (pl.x1 < v.x0 - pad || pl.x0 > v.x1 + pad || pl.y1 < v.y0 - pad || pl.y0 > v.y1 + pad) continue;
         const a = bargeAt(o, tm, R) * bz;
-        if (!inView(P.x, P.y)) continue;
+        if (!inView(P.x, P.y) || !afloat(P.x, P.y)) continue;
         scr(P.x, P.y);
         const wpx = Math.min(12, 3 + Rpx * 0.45);
         CARRIER.px = mouthPx(2, s, Rpx); // (its river)
@@ -452,7 +456,7 @@ export function install(app) {
         for (const o of h.thung) {
           atLen(pl, Math.min(pl.len, fp.moor + (0.12 + 0.07 * o.q) * R));
           const x = P.x - P.dy * (o.q - 1.5) * 0.06 * R + Math.sin(tm * 0.8 + o.ph) * 0.01 * R, y = P.y + P.dx * (o.q - 1.5) * 0.06 * R;
-          if (!inView(x, y)) continue;
+          if (!inView(x, y) || !afloat(x, y)) continue;
           scr(x, y);
           put(SPR.thung, "thung", SX, SY, Math.cos(o.ph + tm * 0.1), Math.sin(o.ph + tm * 0.1), tw, tw * 1.3, dim * tz, tm * 0.5 + o.ph);
           remember(x, y, Math.max(tw, 5) / s, o);
@@ -462,7 +466,7 @@ export function install(app) {
         // moored in a row off the quay, out along the path, drifting round the ground with the lamps on, home at dawn
         const a = fishAt(b.fp, b, h.elev, h.rising, tm, R, FP), x = P.x, y = P.y;
         b.x = x; b.y = y; b.lamp = FP.lamp * a;
-        if (a <= 0 || !inView(x, y)) { b.vis = false; continue; }
+        if (a <= 0 || !inView(x, y) || !afloat(x, y)) { b.vis = false; continue; }
         b.vis = true;
         if (b.lamp > 0) lamps++;
         scr(x, y);

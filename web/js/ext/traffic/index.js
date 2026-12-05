@@ -13,6 +13,7 @@ import { esc } from "../../format.js";
 import { atLen as atLenP, P, polyline, ramp } from "../street/geom.js";
 import { SPEED_TRAIN, railNet, railLine, seaLane, seaShips, shipAt } from "./routes.js";
 import { glowSprite } from "../flows/pulse.js";
+import { waterDrawnAt } from "../../render/art/water.js";
 import { roadGround } from "../../render/art/improvements.js";
 
 const MAX = 200;
@@ -215,7 +216,7 @@ export function install(app) {
       } else if (o.kind === "ship") {
         // out to sea and back: 0..1 out, 1..1.1 turn at sea, 1.1..2.1 back, 2.1..2.3 in port (routes.js shipAt)
         const a = shipAt(o, tm, app.w.grid.R, SH);
-        if (a <= 0 || !inView(P.x, P.y)) continue;
+        if (a <= 0 || !inView(P.x, P.y) || !waterDrawnAt(app.w, P.x, P.y, s, 3 / s)) continue; // (only on water the map draws: the lane was laid on the hex sea)
         const wpx = SHIP_PX * o.size * zoom, out = SH.out;
         stamp(ctx, SPR.ship, P.x, P.y, out ? P.dx : -P.dx, out ? P.dy : -P.dy, wpx, cam, dpr, a);
         remember(P.x, P.y, (wpx * 0.7) / s, o);

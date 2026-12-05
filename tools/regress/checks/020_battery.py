@@ -121,7 +121,7 @@ CHECKS = [
              ("js", "const q = document.querySelector('.jr-q'); q.value = 'me kong'; q.dispatchEvent(new Event('input'))"),
              ("click", ".jr-cat[data-cat='']"), ("save", "q", "[...document.querySelectorAll('.jr-card-btn')].map((b) => b.dataset.j).join()"),
              ("click", ".jr-card-btn[data-j=mekong]"), ("until", "__app.journeys.current?.id==='mekong' && __app.mode==='story' && !__app.state.lens", 20000),
-             ("save", "on", "[__app.mode, __app.state.lens?.id ?? '']"), ("key", "Escape"), ("until", "__app.mode===null && __app.state.lens?.id==='density' && document.activeElement?.id==='btn-journeys'", 20000)],
+             ("save", "on", "[__app.mode, __app.state.lens?.id ?? '']"), ("key", "Escape"), ("until", "__app.mode===null && __app.state.lens?.id==='density' && document.activeElement?.id==='btn-journeys' && !location.hash.includes('journey=')", 20000)],
          expect="S.cat==='rice,tet' && S.cats===',fly,occasion' && S.q==='mekong' && S.on.join()==='story,' && __app.mode===null && __app.state.lens?.id==='density' "
                 "&& document.activeElement?.id==='btn-journeys' && !location.hash.includes('journey=') || (console.log(JSON.stringify(S)), false)"),
     idle("idle: city view stops drawing when unfocused and wakes on focus", "#city=HN&view=city"),

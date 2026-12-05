@@ -69,6 +69,16 @@ export function registerArchetypes(rows) {
 export const archetype = (id) => ARCH.get(id) || null;
 /** Every archetype of a domain the catalog has registered (e.g. the wildlife with habitat.sites). */
 export const archetypesOf = (domain) => [...ARCH.values()].filter((a) => a.domain === domain);
+let BH = null, BHn = -1;
+/** The true height (m, the catalog's visual.scale.true_m[1]) of the building or structure the kit model `model` draws, or
+ *  0: not one, or its domain not loaded yet (loadDomain "building" / "structure"). */
+export function buildingHeight(model) {
+  if (BHn !== ARCH.size) {
+    BHn = ARCH.size; BH = new Map();
+    for (const a of ARCH.values()) if ((a.domain === "building" || a.domain === "structure") && a.visual?.scale?.true_m?.[1] > 0) for (const n of [a.visual.model].flat()) if (n) BH.set(n, a.visual.scale.true_m[1]);
+  }
+  return BH.get(model) || 0;
+}
 /** {model, sprite} of an archetype: the catalog's visual, else spawn.json's interim stub, else null. model: the kit model
  *  that draws it (a rigged figure's far LOD, visual.lod_far, where its source is the figure). */
 export function visualOf(id) {

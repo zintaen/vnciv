@@ -33,7 +33,10 @@ regress 210_loop2d plus the rules-2D battery (sprites and models variants):
 - boatsOnLand (counting only vessels off drawn water)
 - blurred = 0
 - the pinch check lostShare ≈ 0
-- maxBuildingPx: lawBuild = 0, buildings never larger than their true size
+- maxBuildingPx: lawBuild = 0, buildings never larger than their true size (bigTrue ≤ 1.01: the 2.5D seam,
+  twofive/hook.js setFit, draws a building at most at its true size, and under 4 px there its layer's map symbol)
+- regional architecture: a map symbol below the zoom where it stands 4 px tall at true size, its true size above
+- snow on the high peaks only in Dec–Feb or where the live weather freezes the summit (none in June)
 
 Kinematics ratchets in core/rules/kinematics.test.mjs: hard stops < 1.0 and jumps < 0.25 per 1000 samples.
 Sim: overlap, wrongWay and redRun stay 0 in `validate_world`; stuck within noise of main.

@@ -99,7 +99,7 @@ CHECKS = [
     dict(name="rules 2D: the land border's paint has no straight seam across the neighbour's land (Móng Cái)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "(async () => { const cam = __app.cam; cam.stop?.(); cam.x = 5226.3; cam.y = 1233.2; cam.scale = 10; __app.requestDraw();"
-                       " const m = await import('./dev/probe2d.js'); await m.settled(25000);"
+                       " const m = await import('./dev/probe2d.js'); await m.settled(25000); for (let i = 0; i < 300 && !__app.mapCurrent(); i++) await new Promise((r) => setTimeout(r, 100));"
                        " const cv = document.getElementById('map'), k = cv.width / innerWidth, g = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }).getContext('2d', { willReadFrequently: true });"
                        " g.drawImage(cv, 0, 0); const px = (x, y) => { const d = g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return d[0] + d[1] + d[2]; };"
                        " let worst = 0, at = 0; for (let x = 960; x < 1427; x++) { const D = []; for (let y = 50; y <= 220; y += 2) D.push(px(x + 3, y) - px(x, y)); D.sort((a, b) => a - b); const md = D[D.length >> 1]; if (Math.abs(md) > Math.abs(worst)) { worst = md; at = x; } }"

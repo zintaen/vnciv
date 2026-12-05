@@ -21,7 +21,24 @@ def bare_waits(c):
             and (i + 1 == len(st) or st[i + 1][0] == "save")]
 
 
+def unwaited_hash(c):
+    """The reads of location.hash (a save, or the expect) right after an until that does not wait on the hash: the address
+    bar is rewritten a beat after the state it follows (batch G: Esc left journey=mekong in the hash after the mode
+    closed), so an until on the state alone races the read."""
+    st, out = c.get("steps", []), []
+    for i, s in enumerate(st + [("expect", c.get("expect", ""))]):
+        if s[0] in ("save", "expect") and "location.hash" in str(s[-1]) and i and st[i - 1][0] == "until" and "location.hash" not in st[i - 1][1]:
+            out.append(i)
+    return out
+
+
 class RegressWaits(unittest.TestCase):
+    def test_no_hash_read_before_the_hash(self):
+        bad = [f"{c['name'][:90]} (step {i})" for c in checks() for i in unwaited_hash(c)]
+        self.assertEqual(bad, [], "an until before a read of location.hash waits for the hash too")
+        self.assertEqual(unwaited_hash({"steps": [("until", "__app.mode===null")], "expect": "!location.hash.includes('j=')"}), [1])
+        self.assertEqual(unwaited_hash({"steps": [("until", "!location.hash.includes('j=')")], "expect": "!location.hash.includes('j=')"}), [])
+
     def test_no_fixed_wait_before_a_read(self):
         bad = [f"{c['name'][:90]} (step {i}: {c['steps'][i - 1][0] if i else 'start'} then wait {c['steps'][i][1]})" for c in checks() for i in bare_waits(c)]
         self.assertEqual(bad, [], "wait on the condition, ('until', expr, cap), or give the wait its reason, ('wait', N, 'why')")

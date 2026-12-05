@@ -572,10 +572,13 @@ export async function islets({ x, y, s, ms = 6000 }) {
 /** What the land border's layer (ext/islands2d/border.js) paints over the sea at (x, y, s): screen points every 24 css px
  *  over water (landAt) in its band of hexes, drawn with the layer and without it; notSea counts those it changes (loop 2D
  *  r3: it painted the neighbour's ground over Móng Cái's and Hà Tiên's bays in its hexes' shapes). → {n, notSea, at} */
-export async function borderSea({ x, y, s, ms = 6000 }) {
+export async function borderSea({ x, y, s }) {
   const cam = A.cam;
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-  await sleep(ms);
+  // (each grab once the cached map is the one for this view and layers, not after a fixed time: on CI's software GL a
+  // slow first render was grabbed half drawn, the sea dark, and read as 17 of 453 points the band changed)
+  const current = async () => { await sleep(500); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100); await settled(20000); };
+  await current();
   const w = A.w, cv = document.getElementById("map"), k = cv.width / cam.w, pts = [];
   for (let sy = 60; sy < cam.h - 20; sy += 24) for (let sx = 12; sx < cam.w; sx += 24) {
     const [mx, my] = cam.toWorld(sx, sy), c = w.grid.cellAt(mx, my);
@@ -584,7 +587,7 @@ export async function borderSea({ x, y, s, ms = 6000 }) {
   const sc = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height }).getContext("2d", { willReadFrequently: true }); // (read back from a copy: the map's own canvas warns on a second read)
   const grab = () => { sc.clearRect(0, 0, cv.width, cv.height); sc.drawImage(cv, 0, 0); const d = sc.getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
   const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
-  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await sleep(2500);
+  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await current();
   const off = grab();
   L.draw = draw; L.sig = sig; A.requestDraw();
   const at = [];

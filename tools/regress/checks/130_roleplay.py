@@ -5,7 +5,7 @@ CHECKS = [
     # --- role-play (G1) ---
     dict(name="game: a game= link resumes the player's own scene (no teleport); Back closes the card, then leaves to the atlas the link showed",
          url="#at=4588,7227,2&game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hn'}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.cityId === 'hn'"),
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.cityId === 'hn' && /game=hn/.test(location.hash)"),
                 ("save", "h", "location.hash"), ("js", "history.back()"), ("until", "!!document.querySelector('.gm') && document.querySelector('.gm-card').hidden", 10000), ("save", "card", "!!document.querySelector('.gm') && document.querySelector('.gm-card').hidden"),
                 ("js", "history.back()"), ("until", "!document.querySelector('.gm') && !location.hash.includes('game=')", 10000), ("save", "out", "[!!document.querySelector('.gm'), location.hash.includes('game=')]")],
          expect="/game=hn/.test(S.h) && S.card === true && S.out.join() === 'false,false' || (console.log(JSON.stringify(S)), false)"),

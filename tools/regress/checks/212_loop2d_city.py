@@ -32,7 +32,25 @@ CHECKS = [
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4575, 7222, 3], [4575, 7222, 6], [4575, 7222, 12], [4600, 7240, 12], [4131, 1511, 6], [4131, 1511, 40], [4150, 1530, 40]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BG = R; })"),
                 ("until", "!!window.__BG", 240000)],
-         expect="__BG.every((r) => r.lawBuild === 0 && r.bigTrue <= 3) || (console.log(JSON.stringify(__BG.map((r) => [r.Rpx, r.lawBuild, r.bigTrue]))), false)"),
+         expect="__BG.every((r) => r.lawBuild === 0 && r.bigTrue <= 1.01) || (console.log(JSON.stringify(__BG.map((r) => [r.Rpx, r.lawBuild, r.bigTrue]))), false)"),
+    # regional architecture (ext/regions: phố cổ, stilt houses, nhà rông, Cham towers) never over its true size (owner
+    # 2026-12-05: drawn up to 30x at the region zoom): a map symbol, not a building, below the zoom where the house stands
+    # TRUE_MIN_PX (4 px) tall at its true size; its model at exactly its true size above it (the map's limit raised to 160
+    # for the views past it: a Cham tower, 16 m, from s 50; a nhà rông, 19.9 m, from s 40). Every regional building handed
+    # to the 2.5D seam is measured against its catalog true height.
+    # the same law for the heritage and lighthouse layers (ext/sacred, off by default: a lighthouse model stood 390x its
+    # true 18 m at s 6, a flag tower 192x at s 10): over its true size and under 4 px there, the layer's dot instead
+    dict(name="rules 2D: lighthouses and heritage never over their true size (Gành Rái s 6 and 20, Hiền Lương s 10, Hà Nội s 40)",
+         url="#layers=lighthouses,heritage",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4784.8, 7443.4, 6], [4784.8, 7443.4, 20], [4762.8, 3751.4, 10], [4124, 1194.7, 40]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__SH = R; })"),
+                ("until", "!!window.__SH", 180000)],
+         expect="__SH.every((r) => r.lawBuild === 0 && r.bigTrue <= 1.01) || (console.log(JSON.stringify(__SH.map((r) => [r.Rpx, r.figures, r.bigTrue]))), false)"),
+    dict(name="rules 2D: regional architecture is a map symbol below its legible true size, its true size above (Đường Lâm s 3, Đồng Văn s 10 and 40, Mỹ Sơn and Kon Tum s 60)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "(async () => { const A = __app, cam = A.cam, H = await import('./js/ext/twofive/hook.js'), MD = await import('./js/ext/twofive/models.js'), E = await import('./js/core/entities.js'), SC = await import('./js/core/scale.js'); await E.loadDomain('building'); cam.maxScale = 160; const R = []; let seen = [];  H.setProbe((sh, ctx, id, v, dx, dy, px, py, unit) => { if (sh !== 'r') return; const m = MD.modelFor(sh, id, v), h = E.buildingHeight(m?.asset); if (!(h > 0)) return; const T = ctx.getTransform(); seen.push((unit * Math.hypot(T.a, T.b)) / (ctx.canvas.width / cam.w) / (h * SC.trueScale(A.w.grid.R * cam.scale))); });  for (const [x, y, s] of [[3933.6, 1440.8, 3], [3869.3, 275.7, 10], [3869.3, 275.7, 40], [5334.7, 4438.5, 60], [5287, 5226.3, 60]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; seen = []; A.requestDraw(); await new Promise((r) => setTimeout(r, 2500));   R.push({ s, n: seen.length, big: +Math.max(0, ...seen).toFixed(3) }); }  H.setProbe(null); cam.maxScale = 40; window.__AR = R; })()"),
+                ("until", "!!window.__AR", 120000)],
+         expect="__AR.slice(0, 3).every((r) => r.n === 0) && __AR.slice(3).every((r) => r.n > 0 && r.big <= 1.01) || (console.log(JSON.stringify(__AR)), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

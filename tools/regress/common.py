@@ -1,13 +1,31 @@
 """Shared helpers and constants of the regress checks (tools/regress/checks/*.py import them all with *)."""
 import json
 import os
+import secrets
 import time
+import urllib.request
 from pathlib import Path
 
 WEB = Path(__file__).resolve().parents[2] / "web"
 BASE = os.environ.get("REGRESS_BASE", "http://127.0.0.1:8765/")
 WEATHER = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json"
 WEATHER_FIXTURE = WEB.parent / "tests/fixtures/weather_now.json"
+
+
+def serves_this_tree(base):
+    """Whether the server at base serves this checkout's web/: a one-off file written into web/ must come back from it.
+    (Comparing one file's bytes, as before, accepted another worktree's server on the same port whenever that file was
+    alike in both trees, and the run then tested the other tree's code.)"""
+    p = WEB / f".serves-{secrets.token_hex(8)}"
+    p.write_text(p.name)
+    try:
+        return urllib.request.urlopen(base + p.name, timeout=5).read().decode() == p.name
+    except (OSError, ValueError, UnicodeDecodeError):
+        return False
+    finally:
+        p.unlink(missing_ok=True)
+
+
 READY = "!!(window.__app && __app.journeys && __app.analysis && __app.advisors && !document.getElementById('loading'))"
 SETTLED = "!__app.cam.moving && !__app.cam.flight"
 CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"

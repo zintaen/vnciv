@@ -6,7 +6,8 @@ one JS assertion; any page error or console error/warning also fails it.
     uv run --with playwright python tools/regress.py back esc    # only checks whose name contains "back" or "esc"
     REGRESS_BASE=http://127.0.0.1:8766/ uv run --with playwright python tools/regress.py
 
-If nothing answers at REGRESS_BASE, the suite serves web/ itself on a free local port. Needs Playwright's Chromium
+If the server at REGRESS_BASE does not serve this checkout's web/ (nothing there, or another worktree's server), the
+suite serves web/ itself on a free local port. Needs Playwright's Chromium
 (`uv run --with playwright playwright install chromium` once). Takes a few minutes; exits 1 if any check fails.
 CI runs it in shards by checks file (.github/workflows/gates.yml).
 
@@ -32,7 +33,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from regress.common import BASE, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB  # noqa: F401
+from regress.common import BASE, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB, serves_this_tree  # noqa: F401
 
 CHECKS_DIR = Path(__file__).resolve().parent / "checks"
 KNOWN = Path(__file__).resolve().parent / "known_failures.txt"
@@ -65,17 +66,19 @@ def checks(folder=CHECKS_DIR):
     return out[i::n]
 
 
+def own_base(base):
+    """base when the server there serves this checkout's web/, else this tree served on a free local port (said so):
+    a server of another worktree on the same port would test that tree's code (common.serves_this_tree)."""
+    if serves_this_tree(base):
+        return base
+    b = slow_base()  # with nothing slowed it is a plain static server
+    print(f"nothing at {base} serves this checkout's web/; serving it at {b}")
+    return b
+
+
 def serve_if_needed():
     global BASE
-    try:  # a server that answers is used only when it serves this checkout's web/ (another worktree's server on the
-        # same port tested the wrong code: a "failure" of a check that this tree passes)
-        if urllib.request.urlopen(BASE + "js/ext/index.js", timeout=5).read() == (WEB / "js/ext/index.js").read_bytes():
-            return
-        print("the server at", BASE, "serves another tree; serving this one")
-    except OSError:
-        pass
-    BASE = slow_base()  # with nothing slowed it is a plain static server
-    print("serving web/ at", BASE)
+    BASE = own_base(BASE)
 
 
 class Server(http.server.ThreadingHTTPServer):

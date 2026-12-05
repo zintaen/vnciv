@@ -8,6 +8,7 @@ OUTDIR/stats.json (--phone: 390×844 @3×, touch, CPU 4× throttled, files <view
 """
 import json
 import sys
+from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
@@ -22,6 +23,10 @@ VIEWS = {  # name: (city, x, y, yaw, pitch, dist, hour)
 args = sys.argv[1:]
 OUT = args[0]
 BASE = next((a for a in args[1:] if a.startswith("http")), "http://127.0.0.1:8765/")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from regress import own_base  # noqa: E402
+
+BASE = own_base(BASE)  # another worktree's server on that port would measure that tree's code
 only = args[args.index("--only") + 1] if "--only" in args else None
 pick = args[args.index("--views") + 1].split(",") if "--views" in args else list(VIEWS)
 looks = [only] if only else ["real", "clean"]

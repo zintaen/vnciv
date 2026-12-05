@@ -588,6 +588,7 @@ const waterFill = (w, j) => (w.water[j] === WATER_LAKE ? LAKE_CSS : w.colors[j])
  *  `cells` limits the lobes to those cells (strokes are culled by the view); lens: lobes and a quiet waterline only.
  *  map.js does not need to call this: drawWater() queues it and the next drawRivers() for the same world draws it
  *  first (rivers then run over it). Calling it yourself (e.g. right after the land tiles) clears the queue. */
+export const RIM_RPX = 40; // css px of a hex radius beyond which the shore's shallows and rims stop widening (drawShore)
 export function drawShore(ctx, w, cells, opts = {}) {
   pendingShore = null;
   const { grid, water } = w;
@@ -689,8 +690,11 @@ export function drawShore(ctx, w, cells, opts = {}) {
   }
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  // (the shallows' and rims' widths are in hex radii up to RIM_RPX css px of one, then stay that wide on screen: closer
+  // in, a mangrove rim of 0.22 R was 550 m of dark green and the silt 1.1 R out 3 km, Móng Cái s 10, owner review)
+  const Rr = Math.min(R, px(RIM_RPX));
   paintShore(ctx, { sea, lake, ripple, byKind, nSea, nLake }, (c) => { c.clip(G.waterRegion, "evenodd"); if (CO) c.clip(CO.notBand, "evenodd"); },
-    (c) => { c.clip(G.landRegion, "evenodd"); if (CO) c.clip(CO.notBand, "evenodd"); }, { R, px, lens, close, near });
+    (c) => { c.clip(G.landRegion, "evenodd"); if (CO) c.clip(CO.notBand, "evenodd"); }, { R: Rr, px, lens, close, near });
   if (!CO) return;
   // the OSM coast's stretch in view (its kinds keyed from the nearest grid shore cell inland, ext/islands2d)
   const sea2 = new Path2D(), kinds2 = new Map();
@@ -707,7 +711,7 @@ export function drawShore(ctx, w, cells, opts = {}) {
     }
   }
   if (n2) paintShore(ctx, { sea: sea2, lake: null, ripple: null, byKind: kinds2, nSea: n2, nLake: 0 }, (c) => { c.clip(CO.bandPath); c.clip(CO.sea); c.clip(CO.notIsl, "evenodd"); },
-    (c) => { c.clip(CO.bandPath); c.clip(CO.land); }, { R, px, lens, close, near });
+    (c) => { c.clip(CO.bandPath); c.clip(CO.land); }, { R: Rr, px, lens, close, near });
 }
 
 /** Split shore chunks where they enter the OSM coast's band (inBand(x, y)): the runs outside it, as chunks. */

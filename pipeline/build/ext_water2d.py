@@ -60,9 +60,10 @@ RULES = {
              f"tagged water={'/'.join(LAKE_WATER)} whose outer ring is {LAKE_MIN_KM2} km² or more (no river, riverbank, "
              "canal, lagoon or untagged water areas), simplified and encoded as the lagoons; islands are the rings' holes.",
     "rivers": f"Per vertex of each world.json river: the water width in metres across OpenStreetMap river areas "
-              f"(natural=water + water=river, waterway=riverbank) rasterised at {RASTER_M:.0f} m, measured along the "
-              f"river's normal from the nearest water within {SEARCH_M:.0f} m, capped at {MAX_W_M:.0f} m, then the "
-              "median of the vertex and its two neighbours; -1 where no river area is mapped there (the map then "
+              f"(natural=water + water=river, waterway=riverbank) rasterised at {RASTER_M:.0f} m: from the nearest water "
+              f"within {SEARCH_M:.0f} m along the river's normal, the narrowest of four crossings through it (the "
+              f"normal and 45°, 90°, 135° off it: the normal alone runs along the water at bends and confluences), capped at {MAX_W_M:.0f} m, then the "
+              "median of the vertex and its two neighbours (the three nearest at an end); -1 where no river area is mapped there (the map then "
               "draws the river's width class).",
     "use": "Drawing only: the shore's look, the lagoons' water and the rivers' drawn width. Not a coastal survey: "
            "OpenStreetMap coverage varies by stretch.",
@@ -125,8 +126,11 @@ def densify(xy, step=STEP):
 
 
 def width_along(wet, x, y, nx, ny, px, search, cap):
-    """Water width (map units) across (x, y) along the unit normal (nx, ny): from the nearest wet sample within
-    `search`, out both ways until dry, `px` apart; None when nothing wet is near. Pure (tests/test_water2d.py)."""
+    """Water width (map units) across (x, y): the nearest wet sample along the unit normal (nx, ny) within `search`,
+    then the narrowest crossing through it of four directions (the normal and 45°, 90°, 135° off it), each out both ways
+    until dry, `px` apart; None when nothing wet is near. (The normal alone runs along the water at a bend or where a
+    tributary meets a wider river: Nậm Thi read 450 m at its mouth, the Hồng's channel lengthwise, and drew a filled
+    triangle at Lào Cai.) Pure (tests/test_water2d.py)."""
     t0 = None
     for k in range(int(search / px) + 1):
         for t in ((k * px, -k * px) if k else (0.0,)):
@@ -137,12 +141,22 @@ def width_along(wet, x, y, nx, ny, px, search, cap):
             break
     if t0 is None:
         return None
-    lo = hi = t0
-    while hi - t0 < cap and wet(x + nx * (hi + px), y + ny * (hi + px)):
-        hi += px
-    while t0 - lo < cap and wet(x + nx * (lo - px), y + ny * (lo - px)):
-        lo -= px
-    return min(cap, hi - lo + px)
+
+    def run(cx, cy, dx, dy):  # (lo, hi): how far the water reaches both ways from (cx, cy) along (dx, dy)
+        lo = hi = 0.0
+        while hi < cap and wet(cx + dx * (hi + px), cy + dy * (hi + px)):
+            hi += px
+        while -lo < cap and wet(cx + dx * (lo - px), cy + dy * (lo - px)):
+            lo -= px
+        return lo, hi
+
+    lo, hi = run(x + nx * t0, y + ny * t0, nx, ny)
+    m = t0 + (lo + hi) / 2  # (the other crossings go through the middle of the normal's: from the bank, one along it
+    cx, cy = x + nx * m, y + ny * m  # ends at the bank's first wiggle)
+    c = math.sqrt(0.5)
+    widths = [hi - lo + px] + [b - a + px for a, b in (run(cx, cy, dx, dy) for dx, dy in (
+        (c * (nx - ny), c * (nx + ny)), (-ny, nx), (c * (nx + ny), c * (ny - nx))))]
+    return min(cap, *widths)
 
 
 def read_osm(W):
@@ -295,7 +309,8 @@ def river_widths(wd, river_polys):
             ws.append(-1 if wv is None else wv * 200.0)
         sm = []
         for k in range(len(ws)):
-            win = [v for v in ws[max(0, k - 1):k + 2] if v >= 0]
+            j = min(max(0, k - 1), max(0, len(ws) - 3))  # (three at an end too: a mouth's vertex in the wider river it
+            win = [v for v in ws[j:j + 3] if v >= 0]  # joins read that river's width, the median of two kept half of it)
             sm.append(int(round(float(np.median(win)) / 10.0)) * 10 if ws[k] >= 0 and win else -1)
         measured += sum(v >= 0 for v in sm)
         total += len(sm)

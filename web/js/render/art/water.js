@@ -874,25 +874,50 @@ export function fillWater(ctx, w) {
  *  Islands are land loops of their own and keep their part. path: the unit (Path2D, world units, even-odd). */
 export function strokeOnLand(ctx, w, path, draw) {
   const G = shoreGeom(w);
-  if (!G.shoreLine) {
-    G.shoreLine = new Path2D();
-    for (const L of G.loops) {
-      G.shoreLine.moveTo(L.x[0], L.y[0]);
-      for (let k = 1; k < L.x.length; k++) G.shoreLine.lineTo(L.x[k], L.y[k]);
-      G.shoreLine.closePath();
+  G.shorePieces ??= linePieces(G.loops, true);
+  const K = coastLive(w) && w.coastClip, T = ctx.getTransform(), I = T.inverse(), cv = ctx.canvas;
+  const a = I.transformPoint(new DOMPoint(0, 0)), b = I.transformPoint(new DOMPoint(cv?.width ?? 1e9, cv?.height ?? 1e9));
+  const seen = (box, m = 0) => box[0] <= b.x + m && box[2] >= a.x - m && box[1] <= b.y + m && box[3] >= a.y - m;
+  const inView = (pieces) => { // (only the pieces of a long line in view: dashing the whole country's shore cost ~10 ms a frame)
+    const P = new Path2D();
+    for (const p of pieces) if (seen(p.box)) P.addPath(p.P);
+    return P;
+  };
+  const body = (fine) => {
+    draw(path, 1);
+    ctx.save();
+    ctx.clip(path, "evenodd");
+    if (fine) draw(fine, 2);
+    else if (!K) draw(inView(G.shorePieces), 2);
+    else { // (the grid's shore off the OSM coast's band, that coast's line in it)
+      ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(inView(G.shorePieces), 2); ctx.restore();
+      ctx.save(); ctx.clip(K.band); draw(inView(K.pieces), 2); ctx.restore();
     }
-  }
-  const K = coastLive(w) && w.coastClip;
+    ctx.restore();
+  };
   ctx.save();
   clipLand(ctx, w);
-  draw(path, 1);
-  ctx.clip(path, "evenodd");
-  if (!K) draw(G.shoreLine, 2);
-  else { // (the grid's shore off the OSM coast's band, that coast's line in it)
-    ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(G.shoreLine, 2); ctx.restore();
-    ctx.save(); ctx.clip(K.band); draw(K.line, 2); ctx.restore();
-  }
+  if (!w.borderStroke?.(ctx, T, body, inView, seen)) body(null); // (ext/islands2d/border.js: the fine land border)
   ctx.restore();
+}
+
+/** Long lines ({x, y} point arrays; closed: back to the start) in pieces of 256 points with their boxes
+ *  (strokeOnLand strokes only those in view). */
+export function linePieces(lines, closed) {
+  const out = [];
+  for (const { x, y } of lines) {
+    const n = x.length, m = closed ? n + 1 : n;
+    for (let s = 0; s < m - 1; s += 256) {
+      const e = Math.min(m - 1, s + 256), P = new Path2D(), box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let k = s; k <= e; k++) {
+        const px = x[k % n], py = y[k % n];
+        if (k === s) P.moveTo(px, py); else P.lineTo(px, py);
+        box[0] = Math.min(box[0], px); box[1] = Math.min(box[1], py); box[2] = Math.max(box[2], px); box[3] = Math.max(box[3], py);
+      }
+      out.push({ P, box });
+    }
+  }
+  return out;
 }
 
 /** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water), islands2d's real islet

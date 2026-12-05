@@ -12,12 +12,13 @@
 import { t, lang } from "../../i18n.js";
 import { airportName, esc, fixed, int } from "../../format.js";
 import { clipLand, strokeOnLand } from "../../render/art/water.js";
+import { ants, strokeAnts } from "../../render/art/ants.js";
 import { indexLand, landLines, unitLand } from "./land.js";
 
 const KIND_EN = ["Commune", "Ward", "Special zone"];
 const BORDER_MIN_RPX = 12; // hex radius in css px from which borders are drawn (communes are ~2 hexes across)
 const NAME_MIN_RPX = 34;   // ... and names
-const STYLE = { under: "#fff8e666", line: "#2b2116c0", sel: "#d6202f", name: "#3a2e20", halo: "#fff8e6e0" };
+const STYLE = { under: "#fff8e666", line: "#2b2116c0", name: "#3a2e20", halo: "#fff8e6e0" };
 const SANS = '"Be Vietnam Pro", -apple-system, "Segoe UI", system-ui, sans-serif';
 // The two archipelago special zones: their official outlines take in reefs, shoals and lagoons, so the area is not land.
 const REEF_ZONES = new Set(["Trường Sa", "Hoàng Sa"]);
@@ -332,20 +333,15 @@ export function install(app) {
     },
   });
 
-  // The searched-for commune's outline, drawn every frame above the map (until Esc or another pick).
+  // The picked commune's outline, marching ants above the map every frame (until Esc or another pick; main.js asks
+  // for the frames while ants.on).
+  ants.focus(() => !!(state.sel && state.model));
   app.registerOverlay({
     id: "communes-sel", z: 50, space: "world",
     draw(ctx, cam) {
       if (!state.sel || !state.model) return;
       ctx.lineJoin = "round";
-      strokeOnLand(ctx, app.w, communePath(state.model, state.sel), (P, k) => { // on its land only (owner, 2026-12-01)
-        ctx.strokeStyle = "#fff8e6";
-        ctx.lineWidth = (k * 5) / cam.scale;
-        ctx.stroke(P);
-        ctx.strokeStyle = STYLE.sel;
-        ctx.lineWidth = (k * 2.5) / cam.scale;
-        ctx.stroke(P);
-      });
+      strokeOnLand(ctx, app.w, communePath(state.model, state.sel), (P, k) => strokeAnts(ctx, P, cam.scale, k)); // on its land only (owner, 2026-12-01)
     },
   });
   // Esc (app.ui.esc, one layer per press): the commune card, then the selected commune's outline

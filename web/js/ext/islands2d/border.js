@@ -72,6 +72,26 @@ export function installBorder(app) {
     return { band, vnDonor, fgDonor, bandPath, exact, notBand, field, frame: f };
   }
 
+  // the neighbour's side of the land border: the line closed round the map's frame on that side. (Beyond the ring alone
+  // was also the coast's outside: where the admin ring's coast runs inland of the OSM coast, south of Móng Cái, the
+  // Vietnamese shore got China's ground in pink hex lobes and dark spikes)
+  function beyondPath(chains, g) {
+    const P = new Path2D(), [x0, y0, W, H] = S.frame, x1 = x0 + W, y1 = y0 + H;
+    for (const ch of chains) {
+      const n = ch.xs.length, m = Math.max(0, Math.floor(n / 2) - 1), dx = ch.xs[m + 1] - ch.xs[m], dy = ch.ys[m + 1] - ch.ys[m], l = Math.hypot(dx, dy) || 1;
+      const mx = (ch.xs[m] + ch.xs[m + 1]) / 2, my = (ch.ys[m] + ch.ys[m + 1]) / 2, ox = (ch.side * dy / l) * 0.5, oy = (-ch.side * dx / l) * 0.5; // (the neighbour's side: +o)
+      const ax = ch.xs[0], ay = ch.ys[0], bx = ch.xs[n - 1], by = ch.ys[n - 1];
+      for (const close of [[[bx, y0], [x0, y0], [x0, ay]], [[bx, y1], [x1, y1], [x1, ay]], [[x1, by], [x1, y0], [ax, y0]], [[x0, by], [x0, y1], [ax, y1]]]) {
+        const Q = new Path2D();
+        Q.moveTo(ax, ay); for (let k = 1; k < n; k++) Q.lineTo(ch.xs[k], ch.ys[k]);
+        for (const [x, y] of close) Q.lineTo(x, y);
+        Q.closePath();
+        if (g.isPointInPath(Q, mx + ox, my + oy) && !g.isPointInPath(Q, mx - ox, my - oy)) { P.addPath(Q); break; }
+      }
+    }
+    return P;
+  }
+
   function set(lvl, d) {
     const L = decode(d);
     // the side test (the nearest stretch of the line, its Vietnamese side: coast.js segIndex): each stretch's side from
@@ -85,8 +105,8 @@ export function installBorder(app) {
     });
     const sideAt = segIndex(chains, 3 * R);
     S ??= setup(L, sideAt);
-    const out = new Path2D(); out.rect(...S.frame); out.addPath(L.vn); // (even-odd: beyond the line)
-    levels[lvl] = { ...L, out, side: sideAt };
+    const out = new Path2D(); out.rect(...S.frame); out.addPath(L.vn); // (even-odd: beyond the ring)
+    levels[lvl] = { ...L, out, beyond: beyondPath(chains, g), side: sideAt };
     F = levels["10"] || levels["100"];
     // in Vietnam by the line (in the band; elsewhere the grid's hexes say): the 2.5D seam leaves out a figure beyond it
     w.borderAt = (x, y) => { const c = grid.cellAt(x, y); return c < 0 || !S.band[c] || F.side(x, y) !== false; };
@@ -137,8 +157,12 @@ export function installBorder(app) {
         if (w.raw.owner[i] === FOREIGN && vd >= 0) { const t = w.terrainColors?.[vd] || [176, 184, 128]; put(inn, `rgb(${t[0] | 0},${t[1] | 0},${t[2] | 0})`, i); cells.push(i); }
       }
       if (!out.size) return;
-      // 1. beyond the line: the neighbour's ground over the band (the Vietnamese hexes' land, fields and trees there)
-      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.out, "evenodd");
+      // 1. beyond the line: the neighbour's ground over the band (the Vietnamese hexes' land, fields and trees there), on
+      // land only: the ring is the land's outline, so beyond it is the sea too (Móng Cái's and Hà Tiên's bays took the
+      // neighbour's ground in the hexes' shapes; the coast's land, ./coast.js, is the mainland closed over the map's top)
+      const CO = w.coastShore?.(o.Rpx);
+      ctx.save(); ctx.clip(S.bandPath); ctx.clip(F.out, "evenodd"); if (CO) ctx.clip(CO.land);
+      ctx.clip(F.beyond); // (and on the neighbour's side of the land border: beyond the ring's coast is Vietnam's shore)
       for (const [col, P] of out) { ctx.fillStyle = col; ctx.fill(P); }
       if (S.field) blitField(ctx, S.field, vp);
       drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1);

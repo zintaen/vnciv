@@ -180,12 +180,12 @@ export function createLife2D(H) {
   // C_HOME residents a mapped house (Vietnam's census 2019: 3.5 a household; ponytail: one figure for every house type, a
   // per-region household size when the census table is in the plan's env), C_OUT of them outdoors at once
   const C_HOME = 3.5, C_OUT = 0.15, LIVING = /^(person|animal)$/;
-  const C_CAP = 700, C_TILES = 6, C_FOOT = 4, F_PX = 14, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  const C_CAP = 700, C_TILES = 6, C_AHEAD = 3, PLANS_KEPT = 24, C_FOOT = 4, F_PX = 14, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
     if (plans.has(key)) return plans.get(key);
     plans.set(key, null);
-    while (plans.size > 12) plans.delete(plans.keys().next().value);
+    while (plans.size > PLANS_KEPT) plans.delete(plans.keys().next().value);
     CC.K.getTile(9, tx, ty).then((t) => {
       if (had) { plans.delete(key); return; } // (covered meanwhile)
       if (!t) { plans.set(key, []); return; }
@@ -221,10 +221,13 @@ export function createLife2D(H) {
     loadCC();
     if (!CC) return;
     const s9 = CC.K.side(9), bucket = Math.floor(now() / 6e5), k1 = V.ps * M_U, vis = [];
-    // the C_TILES tiles nearest the view's centre (fewer than the plans kept: a pending one is never evicted and asked again)
+    // the C_TILES tiles nearest the view's centre (fewer than the plans kept: a pending one is never evicted and asked again),
+    // drawn as the C_TILES nearest whose plan is in: while a tile that came nearer through a pan plans, the one it
+    // displaced stays drawn, and the C_AHEAD next ones are planned ahead of a pan (loop 2D r7: a mouse drag at s 10 over Hà Nội hid a third of the country's figures until the
+    // new tiles' plans arrived, then they came back)
     const cx = (v.x0 + v.x1) / 2 / s9 - 0.5, cy = (v.y0 + v.y1) / 2 / s9 - 0.5, tiles = [];
     for (let ty = Math.floor(v.y0 / s9); ty <= Math.floor(v.y1 / s9); ty++) for (let tx = Math.floor(v.x0 / s9); tx <= Math.floor(v.x1 / s9); tx++) tiles.push([tx, ty, (tx - cx) ** 2 + (ty - cy) ** 2]);
-    for (const [tx, ty] of tiles.sort((a, b) => a[2] - b[2]).slice(0, C_TILES)) { const p = planOf(tx, ty, bucket); if (p) vis.push(p); }
+    tiles.sort((a, b) => a[2] - b[2]).forEach(([tx, ty], k) => { if (vis.length >= C_TILES) return; const p = k < C_TILES + C_AHEAD ? planOf(tx, ty, bucket) : plans.get(`${tx}/${ty}/${bucket}`); if (p) vis.push(p); });
     // the first C_CAP visible by their fixed priority, over every tile in view (a k-way walk of the sorted plans)
     // thinned to about one figure a drawn footprint (C_FOOT m at the figures' scale, at least F_PX css px: the law keeps a
   // figure about a storey of the city art tall, a few px far out, and a footprint of that size let a tile pile ~70

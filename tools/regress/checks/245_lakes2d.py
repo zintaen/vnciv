@@ -30,4 +30,30 @@ def _check(mode):
                " || (console.log(JSON.stringify(__LK)), false)")
 
 
-CHECKS = [_check("sprites"), _check("models")]
+# a lake is the water: no river ribbon, bank or flow dash across it (loop 2D r7: the Đồng Nai's ribbon ran through Trị An's
+# reservoir), the map's pixels on a river's line inside a lake (open water 10 css px round) within 30 of the lake 4 css px aside at 65% of them or more (the river's name, a province's line and the shore's trees cross it; the ribbon failed 85-95%) (Trị An, Dầu Tiếng,
+# Thác Bà at s 3 and 6); and no city block on a lake (render/art/city.js cityGroundAt 0 at points of Hồ Tây and Trúc Bạch
+# at s 12, 20, 40: the layout leaves the lake's lots out, so the city step needs no lake clip, which cut the towers on
+# Hồ Tây's shore flat along the water's line)
+def _ribbon(mode):
+    return dict(
+        name=f"lakes 2D: no river ribbon across a lake, no city block on one (Trị An, Dầu Tiếng, Thác Bà, Hồ Tây) [{mode}]",
+        url=("?twofive=1" if mode == "models" else "") + "#at=4825,7010,3",
+        steps=[DAY,
+               ("until", "!!__app.w.lakeAt", 120000),
+               ("js", "(async () => { const A = __app, w = A.w, cam = A.cam, cv = document.getElementById('map'), WT = await import('./js/render/art/water.js'), C = await import('./js/render/art/city.js'), m = await import('./dev/probe2d.js'), R = [];"
+                      " for (const [x, y, s] of [[4825, 7010, 3], [4825, 7010, 6], [4364.4, 6887.7, 6], [3675.3, 1064.2, 6]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw(); await m.settled(20000); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await new Promise((r) => setTimeout(r, 100));"
+                      " const k = cv.width / cam.w, g = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }).getContext('2d', { willReadFrequently: true }); g.drawImage(cv, 0, 0); const img = g.getImageData(0, 0, cv.width, cv.height).data;"
+                      " const px = (sx, sy) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [img[i], img[i + 1], img[i + 2]]; }; let n = 0, bad = 0, at = [];"
+                      " for (const r of WT.riverLines(w)) { const p = r.pts; for (let j = 0; j + 3 < p.length; j += 2) { const mx = (p[j] + p[j + 2]) / 2, my = (p[j + 1] + p[j + 3]) / 2, L = Math.hypot(p[j + 2] - p[j], p[j + 3] - p[j + 1]) || 1, nx = -(p[j + 3] - p[j + 1]) / L, ny = (p[j + 2] - p[j]) / L, d = 4 / s;"
+                      " const open = (qx, qy) => { for (let a = 0; a < 8; a++) if (!w.lakeAt(qx + Math.cos(a * 0.785) * 10 / s, qy + Math.sin(a * 0.785) * 10 / s)) return false; return w.lakeAt(qx, qy); }; if (!open(mx, my) || !open(mx + nx * d, my + ny * d)) continue; const [sx, sy] = cam.toScreen(mx, my), [ax, ay] = cam.toScreen(mx + nx * d, my + ny * d); if (sx < 0 || sy < 60 || sx >= cam.w || sy >= cam.h) continue;"
+                      " const c0 = px(sx, sy), c1 = px(ax, ay); n++; if (Math.abs(c0[0] - c1[0]) + Math.abs(c0[1] - c1[1]) + Math.abs(c0[2] - c1[2]) > 30) { bad++; if (at.length < 5) at.push([Math.round(sx), Math.round(sy), ...c0, ...c1]); } } }"
+                      " R.push({ at: [x, y, s], n, bad, where: at }); }"
+                      " const LA = w.lakeAt; w.lakeAt = null; for (const s of [12, 20, 40]) for (let i = 0; i < 400; i += 7) C.cityGroundAt(w, 4108 + (i % 20) * 0.9, 1490 + Math.floor(i / 20) * 0.9, w.grid.R * s); w.lakeAt = LA; const city = []; for (const s of [12, 20, 40]) { let n = 0, on = 0; for (let i = 0; i < 400; i++) { const x = 4108 + (i % 20) * 0.9, y = 1490 + Math.floor(i / 20) * 0.9; let deep = w.lakeAt(x, y); for (let a = 0; deep && a < 8; a++) deep = w.lakeAt(x + Math.cos(a * 0.785) * 0.5, y + Math.sin(a * 0.785) * 0.5); if (!deep) continue; n++; if (C.cityGroundAt(w, x, y, w.grid.R * s) !== 0) { on++; city.at ||= [x, y, s]; } } city.push({ s, n, on }); }"
+                      " window.__RB = { R, city, cityAt: city.at }; })()"),
+               ("until", "!!window.__RB", 300000)],
+        expect="__RB.R.some((r) => r.n > 20) && __RB.R.every((r) => r.bad <= 0.35 * r.n) && __RB.city.every((c) => c.n > 40 && c.on === 0)"
+               " || (console.log(JSON.stringify(__RB)), false)")
+
+
+CHECKS = [_check("sprites"), _check("models"), _ribbon("sprites"), _ribbon("models")]

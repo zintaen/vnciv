@@ -21,7 +21,7 @@ import { dress, relevel, dropPainted } from "../assets.js";
 import { occupancy } from "../world/place.js";
 import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
-import { decodeRoads } from "../../../core/roads.js";
+import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
 import { polyGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
 import { createSharedSim } from "../../../core/simclient.js";
@@ -407,7 +407,7 @@ export function createDetail(o) {
     let best = null;
     for (const e of at(X, Y, d)) {
       if (!e.plan.core) continue;
-      e.drive ??= buildGraph([], { core: decodeRoads(D.shiftDoc(e.plan.core, (a, b) => f.toL(a + e.ox, b + e.oy)), (c) => c <= 4) });
+      e.drive ??= buildGraph([], { core: decodeRoads(D.shiftDoc(e.plan.core, (a, b) => f.toL(a + e.ox, b + e.oy)), DRIVEN) });
       const n = e.drive.near(x, y, d);
       if (n && (!best || n.d < best.d)) best = n;
     }

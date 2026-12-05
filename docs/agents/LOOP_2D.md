@@ -25,7 +25,10 @@ main").
    When unhealthy, start the next round right away.
 
 ## Gates this loop added (keep them green)
-regress 210_loop2d plus the rules-2D battery (sprites and models variants):
+regress 210–214 (`REGRESS_FILES=210_loop2d,211,212,213,214`: the 2D loop's checks by theme, each with its models
+variants, and the rules-2D battery in models mode). A new check goes into the file of its theme (210 coast and border,
+211 life, 212 city art, 213 water), or into a new numbered file for a new theme; each file ends with
+`CHECKS += models_variants(CHECKS)`, so a "rules 2D" check runs in sprites and models mode:
 - habitatOk ≤ 1% outside city tiles, city-tile share ≤ 13%
 - crowd per 32 px cell
 - offRoad of regional cyclos

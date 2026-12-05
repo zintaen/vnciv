@@ -188,9 +188,45 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   for (const l of along.values()) { if (l.length < 6) continue; l.sort((a, b) => a - b); const sp = Rl.spacing(l.slice(1).map((v, i) => v - l[i])); cvs.push(sp.cv); }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
-  return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, buildings, crowd, swarm, people, peopleDens, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), overWater: river.length, overWaterAt: brief(river), onBuilt: built.length, onBuiltAt: brief(built), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length, beyondBorder: beyond.length, beyondBorderAt: brief(beyond),
-    stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { perSrc: F.filter((f) => f.t === F[0]?.t).reduce((o, f) => ((o[f.src] = (o[f.src] || 0) + 1), o), {}), bySrc: [...offRoad, ...sea, ...habitat, ...river, ...built].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
+  return {
+    Rpx: +Rpx.toFixed(1),
+    figures: F.length,
+    vehicles: veh.length,
+    offRoad: offRoad.length,
+    offRoadAt: brief(offRoad),
+    blurred,
+    bigTrue: +bigTrue.toFixed(2),
+    lawBuild,
+    buildings,
+    crowd,
+    swarm,
+    people,
+    peopleDens,
+    habitat: habitat.length,
+    habitatAt: brief(habitat),
+    overSea: sea.length,
+    overSeaAt: brief(sea),
+    overWater: river.length,
+    overWaterAt: brief(river),
+    onBuilt: built.length,
+    onBuiltAt: brief(built),
+    boatsOnLand: boats.length,
+    boatsOnLandAt: brief(boats),
+    stamps: stamps.length,
+    stampsOverSea: seaStamps.length,
+    beyondBorder: beyond.length,
+    beyondBorderAt: brief(beyond),
+    stampsOverSeaAt: brief(seaStamps),
+    mix,
+    kinds: Object.keys(mix).length,
+    kl: +fit.kl.toFixed(3),
+    unexpected: fit.unexpected,
+    headwayCv: cv && +cv.toFixed(2),
+    ...(trace ? {
+      perSrc: F.filter((f) => f.t === F[0]?.t).reduce((o, f) => ((o[f.src] = (o[f.src] || 0) + 1), o), {}),
+      bySrc: [...offRoad, ...sea, ...habitat, ...river, ...built].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}),
+    } : {}),
+  };
 }
 
 /**

@@ -20,6 +20,7 @@ import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
 import { clipLand, clipOutLakes, fillWater, strokeOnLand } from "./art/water.js";
+import { strokeAnts } from "./art/ants.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
@@ -930,7 +931,7 @@ function mainLoopBox(loops) {
 
 let dimPath = null, dimFor = -1, dimWorld = null;
 // t: ms into the selection animation (it rests at SELECT_ANIM_MS), or -1 for the still frame; flow: the clock (ms) of
-// the light flowing along the outline, or -1 (Effects off, reduced motion, a share image: the still outline).
+// the ants marching along the outline, or -1 (Effects off, reduced motion, a share image: the still outline).
 function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   const s = cam.scale;
   const o = stateOutline(w, si);
@@ -948,6 +949,7 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   ctx.save();
   ctx.fillStyle = "rgba(6,10,18,.4)";
   ctx.fill(dimPath, "evenodd");
+  w.borderDim?.(ctx, s, o.path);
   // The unit's waters (bays, sea inside its official outline) step back with the rest: only its land is in focus.
   ctx.save();
   ctx.clip(o.path, "evenodd");
@@ -955,27 +957,11 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   ctx.restore();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line, on the
-  // border of the unit's land (owner, 2026-12-01: never over the sea; render/art/water.js strokeOnLand).
+  // The outline as marching ants (owner, 2026-12-03; render/art/ants.js), on the border of the unit's land (owner,
+  // 2026-12-01: never over the sea; render/art/water.js strokeOnLand).
   const b = t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function" ? (o.mainBox ??= mainLoopBox(o.loops)) : null;
   strokeOnLand(ctx, w, o.path, (P, k) => {
-    ctx.strokeStyle = "rgba(255,200,90,.18)";
-    ctx.lineWidth = (k * 11) / s;
-    ctx.stroke(P);
-    ctx.strokeStyle = "rgba(255,214,120,.36)";
-    ctx.lineWidth = (k * 5.5) / s;
-    ctx.stroke(P);
-    ctx.strokeStyle = "#ffe7a3";
-    ctx.lineWidth = (k * 2) / s;
-    ctx.stroke(P);
-    if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
-      ctx.setLineDash([10 / s, 14 / s]);
-      ctx.lineDashOffset = -((flow / 1000) * 24) / s;
-      ctx.strokeStyle = "rgba(255,252,236,.9)";
-      ctx.lineWidth = (k * 2) / s;
-      ctx.stroke(P);
-      ctx.setLineDash([]);
-    }
+    strokeAnts(ctx, P, s, k, flow);
     if (b) {
       // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
       const p = t / SELECT_ANIM_MS;

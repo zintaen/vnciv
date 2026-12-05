@@ -13,7 +13,7 @@ import { decodeRoads } from "../../../core/roads.js";
 import { rng, hashStr } from "../../../core/util.js";
 import { check, thingProbe } from "../../../core/rules.js";
 import { E, url, configure as configureArchive, M_PER_UNIT, getTile } from "./archive.js";
-export { M_PER_UNIT, TILE_UNITS, loadManifest, archiveUrl, getTile, select } from "./archive.js";
+export { M_PER_UNIT, TILE_UNITS, loadManifest, archiveUrl, getTile, select, forget } from "./archive.js";
 let rulesP = null;
 
 /** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */

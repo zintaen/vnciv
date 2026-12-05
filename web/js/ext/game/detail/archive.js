@@ -13,6 +13,8 @@ export const url = (p) => new URL(p, E().base).href;
 
 /** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */
 export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); }
+/** Let the parsed tiles go (A1 opening over the 2.5D atlas: atlas25d/run.js); the next use fetches them again. */
+export function forget() { cache.clear(); }
 
 /** → Promise<web/data/game/streets.json> (cached; a failure is not: no street detail, the country layer as before). */
 export function loadManifest() {

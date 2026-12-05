@@ -23,6 +23,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+from pathlib import Path
 import tempfile
 import threading
 import time
@@ -31,6 +32,10 @@ from playwright.sync_api import sync_playwright
 
 args = sys.argv[1:]
 BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from regress import own_base  # noqa: E402
+
+BASE = own_base(BASE)  # another worktree's server on that port would measure that tree's code
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
 RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)

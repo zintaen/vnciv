@@ -3,7 +3,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 
 CHECKS = [
     # --- motion (2D): every moving map figure faces where it goes and walkers step with the ground (web/dev/motion.js) ---
-    *[dict(name=f"motion2d: map figures face their velocity, walkers step with the ground ({when})", url=f"?daynight=t2026-02-10T{hh}",
+    *[dict(name=f"motion2d: map figures face their velocity, walkers step with the ground ({when})", url=f"?{q}daynight=t2026-02-10T{hh}",
            steps=[("js", f"import('./dev/motion.js').then(async (m) => {{ const F = []; for (const o of {views}) F.push(await m.frame(o)); window.__MO = F; }})"),
                   ("until", "!!window.__MO", 180000)],
            expect="((F) => { const mv = F.reduce((a, f) => a + f.moving, 0), wk = F.reduce((a, f) => a + f.walkers, 0), bad = F.flatMap((f) => f.bad);"
@@ -17,9 +17,13 @@ CHECKS = [
       # here are traffic, boats, commuters, strollers and herds, none of them thinned: f (1 - 1/S) is within the run
       # noise (< 5%), so the floors stay. CI's mv 2593 and 1178 on #47 came from its first view (Hà Nội s 3) drawing at
       # half main's frame rate, render/art/water.js riverHalfWidthAt scanning every river for the city art's lots)
-      for when, hh, views, mv, wk in [
-          ("morning: traffic, boats, fields, buffalo", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
-          ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],
+      # (models mode, the owner's machine: the probe matches each figure mutually nearest, web/dev/motion.js; one way
+      # only it paired herd mates and the two lanes' motorbikes, ~1% bad there; floor: mv 22889 on a Mac GPU, 1066 on
+      # software GL, ~7 and ~2 frames a second)
+      for when, q, hh, views, mv, wk in [
+          ("morning: traffic, boats, fields, buffalo", "", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
+          ("evening: strollers, parks, night markets", "", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000),
+          ("morning, models", "twofive=1&", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 500, 40)]],
     dict(name="motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          # (at 10:00: the catalog's animals by the hour; at night only a still heron stands by the lake, the moving ones

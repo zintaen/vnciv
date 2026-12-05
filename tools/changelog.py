@@ -2,8 +2,11 @@
 docs/ROADMAP.md's "Stream merges" table (between its markers): each wt/<stream>'s last merge, so a stream never edits
 the roadmap to say it was merged.
 
-  python3 tools/changelog.py     # rewrite both (run it after merging; it reads the history up to HEAD; not in CI,
-                                 # whose checkout is shallow)
+  python3 tools/changelog.py     # rewrite both from the history up to HEAD (not in CI, whose checkout is shallow)
+
+Pull requests never run it or commit its outputs: every PR rewriting both files from its own history made them
+conflict in almost every PR. The owner (or a session the owner asks) refreshes them now and then from a fresh
+origin/main, in a PR that touches only these two files (docs/CONTRIBUTING.md "Generated files").
 """
 import re
 import subprocess
@@ -42,7 +45,7 @@ def merges(log: str) -> str:
     last = {}
     for row in log.splitlines():
         d, h, s = row.split("\t", 2)
-        m = re.match(r"Merge (?:branch )?'?(wt/[\w.-]+)", s)
+        m = re.match(r"Merge (?:pull request #\d+ from [\w.-]+/|branch )?'?(wt/[\w.-]+)", s)  # (a PR merge names user/wt/x)
         if m and m.group(1) not in last:
             last[m.group(1)] = (d, h)
     return "| Stream | Last merged | Commit |\n|---|---|---|\n" + "".join(f"| `{b}` | {d} | [{h}]({REPO}{h}) |\n" for b, (d, h) in sorted(last.items()))
@@ -63,4 +66,5 @@ if __name__ == "__main__":
     assert short("Anh's notes (Anh)") == "owner's notes (owner)"
     assert short("x " * 200).endswith(" …") and len(short("x " * 200)) <= MAX + 2
     assert merges("2026-01-02\tb2\tMerge wt/a (x)\n2026-01-01\ta1\tMerge branch 'wt/a'\n").count("| `wt/a` | 2026-01-02 |") == 1
+    assert "| `wt/b` | 2026-01-03 |" in merges("2026-01-03\tc3\tMerge pull request #7 from someone/wt/b\n2026-01-02\tc2\tMerge branch 'main' into wt/b\n")
     sys.exit(main())

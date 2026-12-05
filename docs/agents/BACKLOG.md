@@ -291,6 +291,14 @@ Handoff 2026-12-01 (previous session):
   - GPU watch: 97 of 100 MB (see above).
   - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
     change.
+- LOW (F3, 2026-12-03): hn phone, player at the lake (0, -1850), camera yaw 0: the building nearest the camera differs
+  run to run with the same code, frozen clock and seeded Math.random (none, a brown block, a grey slab or a glass
+  tower: 1.2 M px between two runs). Likely street-tile load order. It makes before/after shots there unreliable;
+  compare two runs of one build first.
+- MEDIUM (F3, 2026-12-03): drop CPU copies of shared kit/asset geometries in A1, up to −25 MB B (perf_heap
+  --atlas25d). At the A1 step 24.6 MB of attribute arrays stay on the CPU after every mesh is uploaded: the kit and
+  asset packs keep theirs for reuse (game/assets.js). Candidate too: the 2D map's own ~65 MB of heap stays resident
+  while A1 covers it.
 - Slow devices (feature, 2026-12-04, from the cloud-save flake): at CPU throttle 6 (desktop GPU) one of the city
   scene's first frames held the main thread ~19 s at #game=hn, so the page did not answer input for that long. Repro:
   open `?api=1&lang=en#game=hn` with `Emulation.setCPUThrottlingRate` 6, wait for `__game.world`, then time
@@ -302,6 +310,9 @@ Handoff 2026-12-01 (previous session):
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
+  - Done (F1, wt/f1-life): core/life lifePlace (id, kind, weekday, region, land cover by commune density) from the
+    atlas's records; life3d.js matches its places to data/life_places.json; core/lifeparity.test.mjs. Still apart: a
+    group whose spot the role-play's ground rejects is left out there (Nhà thờ Lớn's mass: its point is inside the church).
 - live.js copies the drive-graph filter (`cls <= 4`) instead of calling `graphFor`. Share the function.
   - Done (F1, wt/f1-ci): core/roads.js `DRIVEN` is the one filter; live.js builds through `graphFor` (detail/draw.js
     uses `DRIVEN` too).

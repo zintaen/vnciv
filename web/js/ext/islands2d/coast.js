@@ -7,7 +7,7 @@
 // the nearest land hex (its colour, field, texture and trees: terrain.js donor cells). Islands near the coast (all of
 // islands2d's rings) are land in the band too. Lake hexes and their neighbours keep the grid's lakes and lagoons.
 import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
-import { drawOceanTexture, shoreRegions, shoreLoops, WATER_LAKE } from "../../render/art/water.js";
+import { drawOceanTexture, linePieces, shoreRegions, shoreLoops, WATER_LAKE } from "../../render/art/water.js";
 import { drawTerrainGlyphs } from "../../render/art/terrain.js";
 import { FOREIGN } from "../../world.js";
 
@@ -262,14 +262,13 @@ export function installCoast(app, islandRings) {
       for (const ch of C.chains) addWound(P, Array.from(ch.xs).concat([ch.xs[ch.xs.length - 1], ch.xs[0]]), Array.from(ch.ys).concat([f[1], f[1]]), sign);
       for (const it of S.isles) addWound(P, it.xs, it.ys, sign);
     };
-    const x = new Path2D(), y = new Path2D(), xw = new Path2D(), yw = new Path2D(), line = new Path2D();
+    const x = new Path2D(), y = new Path2D(), xw = new Path2D(), yw = new Path2D();
     grid_(x); hexes(x, sL);
     addWound(y, fx, fyy, 1); hexes(y, -1); coast(y, 1);
     addWound(xw, fx, fyy, -sL); grid_(xw); hexes(xw, -sL);
     addWound(yw, fx, fyy, 1); addWound(yw, fx, fyy, 1); coast(yw, -1); hexes(yw, -1);
-    for (const L of C.loops) { line.moveTo(L.x[0], L.y[0]); for (let k = 1; k < L.x.length; k++) line.lineTo(L.x[k], L.y[k]); }
-    line.addPath(S.rings);
-    return { x, y, xw, yw, line, band: S.bandPath, notBand: S.notBand };
+    const pieces = linePieces(C.loops, false).concat(linePieces(S.isles.map((it) => ({ x: it.xs, y: it.ys })), true)); // (the coast's line)
+    return { x, y, xw, yw, pieces, band: S.bandPath, notBand: S.notBand };
   }
 
   function set(lvl, d) {

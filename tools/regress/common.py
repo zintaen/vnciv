@@ -215,3 +215,16 @@ def overlaps(w, h):
     return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, province, journeys, data hub, guide, pair, split)",
                 vp=(w, h), phone=w < 900, steps=steps,
                 expect="Object.values(S).every((l) => !l.length) || (console.log(JSON.stringify(Object.fromEntries(Object.entries(S).filter(([, l]) => l.length)))), false)")
+
+
+# Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the
+# headless default draws: the law-sized buildings over TP.HCM were invisible in sprites mode, so no gate saw them. Each
+# loop-2D checks file ends with `CHECKS += models_variants(CHECKS)`.
+def models_variants(checks):
+    out = []
+    for c in checks:
+        if not c["name"].startswith("rules 2D") or "(models" in c["name"] or "twofive=1" in c.get("url", ""):
+            continue
+        u = c.get("url", "")
+        out.append({**c, "name": c["name"] + " [models]", "url": "?twofive=1" + ("&" + u[1:] if u.startswith("?") else u)})
+    return out

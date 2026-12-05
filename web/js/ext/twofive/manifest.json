@@ -3,7 +3,7 @@
  "budget": {
   "feature": 721,
   "note": "700 (2026-12-01, seams S1: the world modules split into systems, +20.5 kB source gzip; built +4.74 kB, 564.18 -> 568.92; lazy, at the 3D street zoom); 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom; the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)",
-  "built": 359.4,
-  "built_note": "358.9 (2026-12-02, F4: core/gamestate.js, 1.5 kB, reached through the game modules 2.5D shares; measured + 0.5 = +1.4 kB over 358, 0.4 %, main's own growth since its last measure included; lazy only); 348 (2026-12-01, first built measure; source 701.8 of 721, same ratio)"
+  "built": 360.1,
+  "built_note": "360.1 (2026-12-05, f3 A1 memory: street.js uploads the nearest meshes once the flight is in (uploadAll), 359.57 measured on main + this branch; measured + 0.5, +0.7 kB, 0.2 %, lazy only); 358.9 (2026-12-02, F4: core/gamestate.js, 1.5 kB, reached through the game modules 2.5D shares; measured + 0.5 = +1.4 kB over 358, 0.4 %, main's own growth since its last measure included; lazy only); 348 (2026-12-01, first built measure; source 701.8 of 721, same ratio)"
  }
 }

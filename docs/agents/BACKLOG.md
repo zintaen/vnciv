@@ -204,6 +204,13 @@ Handoff 2026-12-01 (previous session):
 - LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).
+- MEDIUM (wt/loop2d-rivlabel, 2026-12-03): big rivers vanish under the city art. Sông Hồng through central Hà Nội is
+  not drawn at all at s 25 and 40 (#at=4131,1511,25), and the Sài Gòn goes under TP.HCM's blocks at s 14-25
+  (4626,7232): the city tiles (render/art/city.js) paint over the river ribbons, so the river's name (z 88) stands
+  over blocks with no water under it. The rule: a river the map draws stays visible through a city tile (the tile
+  leaves the ribbon out, or the ribbon goes over the blocks). city.js was owned by another helper at the time.
+- LOW (same): Sông Hương has no line in world.json (only geo_rivers' 47 names with a line get a label), so Huế shows
+  no river name at any zoom. A data selection question for the rivers builder.
 
 - LOW (2026-12-04): a site on a city hex is drawn on the nearest hex off the city tiles (ext/layers/model.js `place`,
   highest priority first), so in Huế both Cố đô Huế (now at Ngọ Môn) and Đại học Huế share cell 28521 and are pushed

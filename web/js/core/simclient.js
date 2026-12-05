@@ -1,7 +1,7 @@
 // core/simclient: the views' handle on the shared traffic sim (core/sim.js), run in a module Web Worker
 // (core/simworker.js) when the page can start one, else in-thread (node, old browsers). The same interface as
 // createWorldSim: advance(t, budgetMs, obstacles) → true once agents are there, agents [{id, kind, group, x, y, h,
-// alpha, v}]. With the worker, advance posts t and returns the latest reply (computed for the t it asked, so the
+// alpha, v}], at() (the t of those agents). With the worker, advance posts t and returns the latest reply (computed for the t it asked, so the
 // same scene + time ⇒ the same agents in both views), moved on along each heading by v × (t − its t), ≤ 0.25 s.
 // The entry modules start the worker (setSimWorker): the build gives a worker URL only to entries (tools/build.py).
 import { createWorldSim } from "./sim.js";
@@ -36,7 +36,7 @@ const inThread = (o) => createWorldSim(o.graph || graphFor(o), { scene: o.scene,
 /** {scene, tourist, doc (core roads doc) | roads (scene rows), half, graph (in-thread: reuse a built one)}. */
 export function createSharedSim(o) {
   const w = getWorker();
-  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, close() {}, worker: false }; }
+  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, at: () => null, close() {}, worker: false }; }
   const key = ++seq, agents = [], pool = [];
   let local = null; // (the worker gave up: in-thread from here)
   let snap = null, pending = false;
@@ -64,5 +64,7 @@ export function createSharedSim(o) {
     }
     return true;
   }
-  return { advance, agents, close() { replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
+  // at(): the t the agents were computed for (the last reply's; null: in-thread, always the t asked). A view that jumps in
+  // time (the time seek, a tab back from sleep) shows the old reply moved on by ≤ 0.25 s until the new one is in.
+  return { advance, agents, at: () => (local ? null : snap ? snap.t : null), close() { replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
 }

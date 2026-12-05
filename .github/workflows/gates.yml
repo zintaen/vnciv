@@ -154,6 +154,34 @@ jobs:
       - run: python3 tools/store.py pull --dev
       - run: python3 -m unittest -v tests.test_validate_world
 
+  accuracy:
+    name: accuracy (roads and landmarks against OSM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # tools/accuracy.py --gate (tools/regress/checks/230_accuracy.py) on the game and streets archives and the OSM
+    # extract it reads (data/interim/osmfull/accuracy.sqlite, 24 MB gzip, ODbL), fetched from the tiles CDN under its
+    # content hash (data/accuracy-extract.json).
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - run: python3 tools/accuracy.py --fetch
+      - run: python3 tools/store.py pull --web
+      - id: dev
+        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            web/dev/h3
+            web/dev/game
+            web/dev/country
+            web/dev/streets
+          key: devtiles-${{ steps.dev.outputs.key }}
+      - run: python3 tools/store.py pull --dev
+      - name: Accuracy gate
+        run: uv run --group h3 python tools/accuracy.py --gate
+
   regress:
     name: regress ${{ matrix.shard }}
     runs-on: ubuntu-latest
@@ -162,11 +190,12 @@ jobs:
       fail-fast: false
       matrix:
         # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), round robin over
-        # the shards (REGRESS_SHARD): ~47 min of checks on these runners, ~6 min a shard. A failed check runs once more
+        # the shards (REGRESS_SHARD): ~110 min of checks on these runners, ~9 min a shard (at 8 shards the slowest
+        # took 21-23 min and a retry pushed it past the 25 min limit: cancelled runs). A failed check runs once more
         # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
         # the regress-flakes-* artifact) for the loops to harden; one listed in
         # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
-        shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
+        shard: ["0/12", "1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -276,7 +305,7 @@ jobs:
   gates:
     name: gates
     if: always()
-    needs: [unit, i18n, build, data, validate-world, regress, memory, memory-compare]
+    needs: [unit, i18n, build, data, validate-world, accuracy, regress, memory, memory-compare]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate passed

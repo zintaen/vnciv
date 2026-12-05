@@ -39,7 +39,10 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
 entity catalog's domain files and `index.json`, the schema tables in DATA_CONTRACTS, CHANGELOG and ROADMAP's merge table are
 generated: edit their sources, never them. They are committed with `merge=ours` (`.gitattributes`; once per clone:
 `git config merge.ours.driver true`, else git shows an ordinary conflict). After every merge: `uv run python
-tools/regen.py` and `python3 tools/changelog.py`, then commit; CI runs `tools/regen.py --check` and fails on a stale one.
+tools/regen.py`, then commit; CI runs `tools/regen.py --check` and fails on a stale one. CHANGELOG.md and ROADMAP's
+merge table are the exception: a PR never regenerates or commits them (every PR rewriting them from its own history
+made them conflict in almost every PR). The owner, or a session the owner asks, refreshes both now and then with
+`python3 tools/changelog.py` on a fresh `origin/main`, in a PR that touches only those two files.
 Large lazy binaries (≥ 200 kB) are listed in `data/web-assets.json` (`tools/store.py web-scan`); CI and a fresh clone
 restore them with `python3 tools/store.py pull --web`; only the owner uploads (`web-push`).
 

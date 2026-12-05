@@ -7,7 +7,7 @@
 // the nearest land hex (its colour, field, texture and trees: terrain.js donor cells). Islands near the coast (all of
 // islands2d's rings) are land in the band too. Lake hexes and their neighbours keep the grid's lakes and lagoons.
 import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
-import { drawOceanTexture, shoreRegions, shoreLoops, WATER_LAKE } from "../../render/art/water.js";
+import { drawOceanTexture, linePieces, shoreRegions, shoreLoops, WATER_LAKE } from "../../render/art/water.js";
 import { drawTerrainGlyphs } from "../../render/art/terrain.js";
 import { FOREIGN } from "../../world.js";
 
@@ -131,6 +131,13 @@ export function installCoast(app, islandRings) {
       if (!on || (owner && !water[c] && owner[c] === FOREIGN)) continue;
       let lake = water[c] === WATER_LAKE;
       for (let d = 0; d < 6 && !lake; d++) { const j = grid.neighbour(c, d); lake = j >= 0 && water[j] === WATER_LAKE; }
+      // (a sea hex on a neighbour's shore only: that shore is the grid's, drawn whole; in the band its sea was painted over
+      // the neighbour's land in hex steps and its shore cut short beside the OSM coast's end, Hà Tiên and Móng Cái)
+      if (owner && water[c] && !lake) {
+        let fo = false, vn = false;
+        for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !water[j]) owner[j] === FOREIGN ? (fo = true) : (vn = true); }
+        lake = fo && !vn;
+      }
       if (!lake) band[c] = 1; // (a lake, a lagoon and the hexes round it: the grid's, BACKLOG residue where OSM differs)
     }
     // the islands in the band (every islands2d ring, the ones the grid joined to the mainland included)
@@ -249,14 +256,13 @@ export function installCoast(app, islandRings) {
       for (const ch of C.chains) addWound(P, Array.from(ch.xs).concat([ch.xs[ch.xs.length - 1], ch.xs[0]]), Array.from(ch.ys).concat([f[1], f[1]]), sign);
       for (const it of S.isles) addWound(P, it.xs, it.ys, sign);
     };
-    const x = new Path2D(), y = new Path2D(), xw = new Path2D(), yw = new Path2D(), line = new Path2D();
+    const x = new Path2D(), y = new Path2D(), xw = new Path2D(), yw = new Path2D();
     grid_(x); hexes(x, sL);
     addWound(y, fx, fyy, 1); hexes(y, -1); coast(y, 1);
     addWound(xw, fx, fyy, -sL); grid_(xw); hexes(xw, -sL);
     addWound(yw, fx, fyy, 1); addWound(yw, fx, fyy, 1); coast(yw, -1); hexes(yw, -1);
-    for (const L of C.loops) { line.moveTo(L.x[0], L.y[0]); for (let k = 1; k < L.x.length; k++) line.lineTo(L.x[k], L.y[k]); }
-    line.addPath(S.rings);
-    return { x, y, xw, yw, line, band: S.bandPath, notBand: S.notBand };
+    const pieces = linePieces(C.loops, false).concat(linePieces(S.isles.map((it) => ({ x: it.xs, y: it.ys })), true)); // (the coast's line)
+    return { x, y, xw, yw, pieces, band: S.bandPath, notBand: S.notBand };
   }
 
   function set(lvl, d) {
@@ -265,6 +271,8 @@ export function installCoast(app, islandRings) {
     levels[lvl] = level(chains, S);
     C = levels["10"] || levels["100"];
     w.coastCells = S.band;
+    w.coastMinRpx = COAST_RPX; // (water.js coastLive: below it the map draws the grid's shore, and so does every layer)
+    w.camRpx ??= () => app.cam.scale * R;
     w.coastAt = (x, y) => S.isleAt(x, y) || C.sideAt(x, y);
     w.coastLoops = C.surf; // (water.js surfArcs: rebuilt once per level)
     w.coastClip = clips(C);

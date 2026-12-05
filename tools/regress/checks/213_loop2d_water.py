@@ -1,0 +1,62 @@
+"""tools/regress checks, loop 2D: rivers, canals, streams and roads over water.
+The 2D audit loop's merge gates (core/rules.js through web/dev/probe2d.js), one file a theme so that parallel PRs
+append to different files (docs/agents/LOOP_2D.md)."""
+from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
+
+CHECKS = [
+    # one river, one colour, one edge: the Hậu at Cần Thơ's square edge (s 40) sampled across and along its ribbon, inside
+    # the square and out (loop 2D round 5: the provinces' colour bands, drawn over the rivers, tinted each half of a
+    # border river by its province, and the square's veil faded the half inside it; now the bands go under the rivers and
+    # the veil leaves them out)
+    dict(name="2D water: one river reads as one colour across a province border and a scene square's edge (the Hậu at Cần Thơ)",
+         url="#at=4098.7,7635.8,40",
+         # (read once the map on screen is the current one, main.js mapCurrent: on a slow runner, CI's SwiftShader, the
+         # picture before the startup batch's render stood for 8 s and more, a land field without the river ribbon yet)
+         steps=[DAY, ("until", "__app.mapCurrent()", 90000), ("wait", 500), ("until", "__app.mapCurrent()", 90000),
+                ("js", "(() => { const cam = __app.cam, w = __app.w, cv = document.getElementById('map'), d = cv.width / cam.w, img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), px = (x, y) => { const i = (Math.round(y * d) * cv.width + Math.round(x * d)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };"
+                       " const r = w.raw.rivers.find((q) => q.name === 'Sông Hậu' && q.pts.some((v, k) => !(k % 2) && Math.hypot(v - cam.x, q.pts[k + 1] - cam.y) < 15)); const p = r.pts, out = [];"
+                       " for (let k = 0; k + 3 < p.length; k += 2) for (const f of [0.25, 0.5, 0.75]) { const x = p[k] + (p[k + 2] - p[k]) * f, y = p[k + 1] + (p[k + 3] - p[k + 1]) * f, L = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) || 1, nx = -(p[k + 3] - p[k + 1]) / L, ny = (p[k + 2] - p[k]) / L;"
+                       " for (const o of [-1.2, 1.2]) { const [sx, sy] = cam.toScreen(x + nx * o, y + ny * o); if (sx < 20 || sy < 60 || sx > cam.w - 20 || sy > cam.h - 20) continue; out.push(px(sx, sy)); } }"
+                       " let worst = 0; for (const u of out) for (const v of out) worst = Math.max(worst, Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])); window.__RV = { n: out.length, worst: Math.round(worst), sample: out.slice(0, 6) }; })()")],
+         expect="__RV.n >= 8 && __RV.worst < 16 || (console.log(JSON.stringify(__RV)), false)"),
+    # waterways by class and size, under the roads (ext/sacred "sacred-waterways", a static layer with the rivers): the
+    # canals and streams cover <= 8% of the map at Cần Thơ and Long An from the region zoom to 5 m/px (loop 2D: every
+    # canal from Rpx 10 as a 2.5 px line over the roads, 14-15% of the view at s 3.2)
+    dict(name="2D water: canals and streams cover at most 8% of the map round Cần Thơ and Long An (s 3.2, 10, 40)",
+         steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4098.7, 7635.8], [4420, 7180]]) for (const s of [3.2, 10, 40]) R.push(await m.strokeCover({ x, y, s })); window.__WC = R; })"),
+                ("until", "!!window.__WC", 240000)],
+         expect="__WC.some((r) => r.strokes > 0) && __WC.every((r) => r.cover <= 0.08) || (console.log(JSON.stringify(__WC)), false)"),
+    # no road over water but on a mapped bridge (render/art/improvements.js roadGround: land, or within BRIDGE_REACH of a
+    # long bridge's span; bridgeSpans draws the span itself on the road it carries): every hex road chain sampled, the
+    # water points the map draws road on all lie on a bridge, and the bay off Đà Nẵng is not road ground (loop 2D: half a
+    # hex round any bridge ran the hex roads out over the bay beside the Nam Ô bridge)
+    dict(name="rules 2D: no road over water but on a mapped bridge (every hex road; the bay off Đà Nẵng)",
+         steps=[("js", "Promise.all(['render/art/improvements.js', 'render/art/water.js', 'ext/street/geom.js', 'core/util.js'].map((p) => import('./js/' + p))).then(async ([IMP, WT, G, U]) => { const infra = await __app.loadData('infrastructure'), B = infra.bridges || [], w = __app.w, gr = IMP.roadGround(w, B), reach = IMP.BRIDGE_REACH * w.grid.R; let n = 0, bad = 0; for (const c of [0, 1]) for (const pl of G.chainRoads(w.grid, infra.roads, c)) { const xy = pl.xy; for (let k = 0; k + 3 < xy.length; k += 2) for (let t = 0; t < 8; t++) { const x = xy[k] + (xy[k + 2] - xy[k]) * t / 8, y = xy[k + 1] + (xy[k + 3] - xy[k + 1]) * t / 8; if (WT.landAt(w, x, y) || !gr(x, y)) continue; n++; if (!B.some((b) => U.segDist(x, y, b[0], b[1], b[2], b[3]) <= reach + 1e-9)) bad++; } } window.__BR = { n, bad, bay: gr(5343.4, 4233.2), bridges: B.length }; })"),
+                ("until", "!!window.__BR", 60000)],
+         expect="__BR.bridges > 100 && __BR.bad === 0 && __BR.bay === false || (console.log(JSON.stringify(__BR)), false)"),
+    # the big rivers through a city read as water, not under its blocks (render/art/city.js: a lot whose cell touches
+    # water.js waterDrawnAt is left out, and the hex's pale base with it; loop 2D: Sông Hồng hidden through central Hà Nội
+    # at s 25 and 40, Sông Sài Gòn under TP.HCM's blocks at s 14-25): the pixels on each river's centreline inside a city
+    # hex are river blue (labels, bridges and boats cover a few: after 83-97%, before 11-28%)
+    dict(name="2D water: Sông Hồng through Hà Nội and Sông Sài Gòn through TP.HCM show over the city art (s 14-40)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/city.js')]).then(async ([m, C]) => { const A = __app, w = A.w, g = w.grid, cam = A.cam, cv = document.getElementById('map'), R = [];"
+                       " for (const [x, y, s] of [[4131, 1511, 25], [4131, 1511, 40], [4586, 7224, 14], [4586, 7224, 25]]) { cam.stop?.(); cam.scale = cam.clampScale(s); cam.x = x; cam.y = y; cam.clamp?.(); A.requestDraw(); await new Promise((r) => setTimeout(r, 2500)); await m.settled(); await new Promise((r) => setTimeout(r, 500));"
+                       " const H = C.cityHexes(w, g.R * s), d = cv.width / cam.w, cp = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }), cx = cp.getContext('2d', { willReadFrequently: true }); cx.drawImage(cv, 0, 0); const img = cx.getImageData(0, 0, cv.width, cv.height); let n = 0, blue = 0;"
+                       " for (const rv of w.raw.rivers) { if (rv.rank > 6) continue; const p = rv.pts; for (let k = 0; k + 3 < p.length; k += 2) for (let t = 0; t < 1; t += 0.05) { const px = p[k] + (p[k + 2] - p[k]) * t, py = p[k + 1] + (p[k + 3] - p[k + 1]) * t; if (!H.built.has(g.cellAt(px, py))) continue; const [sx, sy] = cam.toScreen(px, py); if (sx < 20 || sy < 120 || sx > cam.w - 20 || sy > cam.h - 60) continue; const i = (Math.round(sy * d) * cv.width + Math.round(sx * d)) * 4; n++; if (img.data[i + 2] > img.data[i] + 40) blue++; } }"
+                       " R.push({ s, n, blue }); } window.__RW = R; })"),
+                ("until", "!!window.__RW", 240000)],
+         expect="__RW.every((r) => r.n >= 20 && r.blue >= 0.75 * r.n) || (console.log(JSON.stringify(__RW)), false)"),
+    # every river drawn (ext/sacred "sacred-waterways" draws the OSM rivers the base map leaves out, in the rivers'
+    # colour; world.json keeps only the 47 with a Wikidata link): Sông Hương through Huế, Sông Chảy, Sông Kỳ Cùng at
+    # Lạng Sơn, Sông Vàm Cỏ Đông at Tây Ninh each strokes a river line at s 10 (loop 2D: 83% of the OSM river km, Sông
+    # Hương among them, were drawn nowhere in 2D). Each view waits up to 20 s for its first river stroke: the first view
+    # pays for loading sacred_rivers and its tier's lines (a fixed 6 s read 0 at Huế on CI and under 4x CPU throttling,
+    # 6 strokes when Huế was revisited after the others)
+    dict(name="2D water: the rivers the base map leaves out are drawn (Hương, Chảy, Kỳ Cùng, Vàm Cỏ Đông, s 10)",
+         steps=[DAY, ("js", "(async () => { const A = __app, D = (globalThis.__mapDebug ??= { layer: null, rec: null }), Pr = CanvasRenderingContext2D.prototype, st = Pr.stroke, R = []; for (const [x, y] of [[5049.5, 4032.5], [3423, 837], [4542, 1037.5], [4344, 7048.5]]) { let n = 0; Pr.stroke = function (...a) { if (D.layer === 'sacred-waterways' && /^rgba\\((63, ?140, ?196|70, ?144, ?198)/.test(this.strokeStyle)) n++; return st.apply(this, a); }; A.cam.stop?.(); A.cam.scale = 10; A.cam.x = x; A.cam.y = y; A.invalidate(); for (let t = 0; t < 40 && !n; t++) { await new Promise((r) => setTimeout(r, 500)); A.invalidate(); } Pr.stroke = st; R.push(n); } window.__RV = R; })()"),
+                ("until", "!!window.__RV", 180000)],
+         expect="__RV.every((n) => n > 0) || (console.log(JSON.stringify(__RV)), false)"),
+]
+
+CHECKS += models_variants(CHECKS)

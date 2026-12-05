@@ -33,9 +33,8 @@ class G4bWiring(unittest.TestCase):
 
     def test_mode_hooks(self):
         mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), *sorted((GAME / "features").glob("*.js"))])  # (mode.js, its split-out parts and its features)
-        for hook in ('import("../party.js")', 'import("../ask.js")', "S.party?.trip(o)",
-                     "S.party?.welcome(m)", "S.party?.query(id)", "S.party?.detach()"):
-            self.assertIn(hook, mode)
+        for lazy in ('import("../party.js")', 'import("../ask.js")'):  # (the hooks: web/js/ext/game/features.test.mjs, by behaviour)
+            self.assertIn(lazy, mode)
 
     def test_translations(self):
         vi = (ROOT / "web/js/i18n/vi-game4.js").read_text()

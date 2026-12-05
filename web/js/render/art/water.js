@@ -838,16 +838,32 @@ export function shoreRegions(w) {
 }
 export const shoreLoops = (w) => shoreGeom(w).loops; // (ext/islands2d coast.js: the grid's land as a nonzero path)
 
+/** Does the map draw the OSM mainland coast now (ext/islands2d: loaded, and the zoom at or past its COAST_RPX)? One
+ *  coast a zoom: below it the map draws the grid's smoothed shore, and every layer that follows the shore (clipLand,
+ *  fillWater, strokeOnLand, landAt, surfArcs) follows that one, not the OSM line kilometres off it (owner, Cần Giờ:
+ *  TP.HCM's outline on the OSM coast and the drawn shore 2 km out, two parallel coastlines at the country zoom). The
+ *  zoom is the static render's in progress (render/map.js w.drawRpx), else the camera's. */
+export function coastLive(w) {
+  return !!w.coastClip && (w.drawRpx ?? w.camRpx?.() ?? Infinity) >= (w.coastMinRpx ?? 0);
+}
+
 /** Clip to the land as landAt has it: the grid's smoothed shore, and inside the OSM coast's band that coast
  *  (ext/islands2d w.coastClip: two nonzero paths whose intersection is that land). For every "on land only" layer. */
 export function clipLand(ctx, w) {
-  const K = w.coastClip;
-  if (!K) return ctx.clip(shoreGeom(w).landRegion, "evenodd");
-  ctx.clip(K.x); ctx.clip(K.y);
+  const K = coastLive(w) && w.coastClip;
+  if (!K) ctx.clip(shoreGeom(w).landRegion, "evenodd");
+  else { ctx.clip(K.x); ctx.clip(K.y); }
+  clipOutLakes(ctx, w);
+}
+/** Clip the OpenStreetMap lakes out (ext/water2d w.lakePaths: the lakes in view; their islands stay in). */
+export function clipOutLakes(ctx, w) {
+  const L = w.lakePaths?.(ctx);
+  if (L) ctx.clip(L.out, "evenodd");
 }
 /** Fill the water as landAt has it (the complement of clipLand's land) in the current fill style. */
 export function fillWater(ctx, w) {
-  const K = w.coastClip;
+  const K = coastLive(w) && w.coastClip, L = w.lakePaths?.(ctx);
+  if (L) ctx.fill(L.lakes, "evenodd");
   if (!K) return ctx.fill(shoreGeom(w).waterRegion, "evenodd");
   ctx.save(); ctx.clip(K.xw); ctx.fill(K.yw); ctx.restore();
 }
@@ -858,33 +874,60 @@ export function fillWater(ctx, w) {
  *  Islands are land loops of their own and keep their part. path: the unit (Path2D, world units, even-odd). */
 export function strokeOnLand(ctx, w, path, draw) {
   const G = shoreGeom(w);
-  if (!G.shoreLine) {
-    G.shoreLine = new Path2D();
-    for (const L of G.loops) {
-      G.shoreLine.moveTo(L.x[0], L.y[0]);
-      for (let k = 1; k < L.x.length; k++) G.shoreLine.lineTo(L.x[k], L.y[k]);
-      G.shoreLine.closePath();
+  G.shorePieces ??= linePieces(G.loops, true);
+  const K = coastLive(w) && w.coastClip, T = ctx.getTransform(), I = T.inverse(), cv = ctx.canvas;
+  const a = I.transformPoint(new DOMPoint(0, 0)), b = I.transformPoint(new DOMPoint(cv?.width ?? 1e9, cv?.height ?? 1e9));
+  const seen = (box, m = 0) => box[0] <= b.x + m && box[2] >= a.x - m && box[1] <= b.y + m && box[3] >= a.y - m;
+  const inView = (pieces) => { // (only the pieces of a long line in view: dashing the whole country's shore cost ~10 ms a frame)
+    const P = new Path2D();
+    for (const p of pieces) if (seen(p.box)) P.addPath(p.P);
+    return P;
+  };
+  const body = (fine) => {
+    draw(path, 1);
+    ctx.save();
+    ctx.clip(path, "evenodd");
+    if (fine) draw(fine, 2);
+    else if (!K) draw(inView(G.shorePieces), 2);
+    else { // (the grid's shore off the OSM coast's band, that coast's line in it)
+      ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(inView(G.shorePieces), 2); ctx.restore();
+      ctx.save(); ctx.clip(K.band); draw(inView(K.pieces), 2); ctx.restore();
     }
-  }
-  const K = w.coastClip;
+    ctx.restore();
+  };
   ctx.save();
   clipLand(ctx, w);
-  draw(path, 1);
-  ctx.clip(path, "evenodd");
-  if (!K) draw(G.shoreLine, 2);
-  else { // (the grid's shore off the OSM coast's band, that coast's line in it)
-    ctx.save(); ctx.clip(K.notBand, "evenodd"); draw(G.shoreLine, 2); ctx.restore();
-    ctx.save(); ctx.clip(K.band); draw(K.line, 2); ctx.restore();
-  }
+  if (!w.borderStroke?.(ctx, T, body, inView, seen)) body(null); // (ext/islands2d/border.js: the fine land border)
   ctx.restore();
 }
 
-/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
- *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
+/** Long lines ({x, y} point arrays; closed: back to the start) in pieces of 256 points with their boxes
+ *  (strokeOnLand strokes only those in view). */
+export function linePieces(lines, closed) {
+  const out = [];
+  for (const { x, y } of lines) {
+    const n = x.length, m = closed ? n + 1 : n;
+    for (let s = 0; s < m - 1; s += 256) {
+      const e = Math.min(m - 1, s + 256), P = new Path2D(), box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let k = s; k <= e; k++) {
+        const px = x[k % n], py = y[k % n];
+        if (k === s) P.moveTo(px, py); else P.lineTo(px, py);
+        box[0] = Math.min(box[0], px); box[1] = Math.min(box[1], py); box[2] = Math.max(box[2], px); box[3] = Math.max(box[3], py);
+      }
+      out.push({ P, box });
+    }
+  }
+  return out;
+}
+
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water), islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt) and water2d's OpenStreetMap lakes (w.lakeAt, once loaded). The one land mask of
+ *  every land layer; a bucket lookup, cheap per frame. */
 export function landAt(w, x, y) {
   const grid = w.grid, c = grid.cellAt(x, y);
   if (c < 0) return false;
-  if (w.coastCells?.[c]) return w.coastAt(x, y); // (the OSM mainland coast's band, once loaded: ext/islands2d)
+  if (w.lakeAt?.(x, y)) return false;
+  if (w.coastCells?.[c] && coastLive(w)) return w.coastAt(x, y); // (the OSM mainland coast's band, where drawn: ext/islands2d)
   if (w.isletCells?.[c]) return w.isletAt(x, y);
   const G = shoreGeom(w), R = grid.R;
   if (!G.near) { // shore points bucketed by R, and per cell whether one is within 1.5 R (else its water code decides)
@@ -920,11 +963,14 @@ export function landAt(w, x, y) {
 export function surfArcs(w) {
   const G = shoreGeom(w);
   const kinds = loopKinds(w, G);
-  if (G.arcs && G.arcsKinds === kinds && G.arcsCoast === w.coastLoops) return G.arcs;
-  const band = w.coastLoops ? w.coastCells : null, grid = w.grid;
+  const coast = coastLive(w) ? w.coastLoops : null; // (the shore the map draws at this zoom: one surf, one coast)
+  G.arcsBy ??= new Map();
+  const hit = G.arcsBy.get(coast);
+  if (hit && hit.kinds === kinds) return hit.arcs;
+  const band = coast ? w.coastCells : null, grid = w.grid;
   const X = [], Y = [], NX = [], NY = [], PH = [], start = [], len = [], group = [], bbox = [];
   let g = 0;
-  for (const L of band ? G.loops.concat(w.coastLoops) : G.loops) {
+  for (const L of band ? G.loops.concat(coast) : G.loops) {
     const m = L.x.length, ka = L.kinds || kinds?.get(L), own = !L.kinds;
     // (lake shore, grid edge, calm shore: no surf; a grid loop's points in the OSM coast's band: that coast's instead)
     const ok = (q) => !L.at[q] && !(ka && CALM.has(ka[q])) && !(own && band && band[grid.cellAt(L.x[q], L.y[q])]);
@@ -957,13 +1003,14 @@ export function surfArcs(w) {
       q = e + 1;
     }
   }
-  G.arcsKinds = kinds; G.arcsCoast = w.coastLoops;
-  G.arcs = {
+  const arcs = {
     n: start.length, x: Float32Array.from(X), y: Float32Array.from(Y), nx: Float32Array.from(NX), ny: Float32Array.from(NY),
     ph: Float32Array.from(PH), start: Uint32Array.from(start), len: Uint8Array.from(len), group: Uint8Array.from(group),
     bbox: Float32Array.from(bbox),
   };
-  return G.arcs;
+  if (G.arcsBy.size > 3) G.arcsBy.clear(); // (the grid's and the coast's levels in: a few at most)
+  G.arcsBy.set(coast, { kinds, arcs });
+  return arcs;
 }
 
 /** Add run k of the wash to the current path of ctx, pushed up to d toward the water: its reach wanders along the
@@ -1105,11 +1152,20 @@ function riverIndex(prep, mPerUnit) {
 }
 export function riverHalfWidthAt(w, x, y, s, pad = 0) {
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000, prep = prepRivers(w);
-  // (the rivers near (x, y) from a grid index, when what is asked stays within its reach; else every river)
-  const near = pad + Math.max(0.4, 9 * 0.12 * Math.sqrt(s / 0.25)) / s <= RIX_PAD ? riverIndex(prep, mPerUnit).get(Math.floor(x / RIX_G) * 65536 + Math.floor(y / RIX_G)) || [] : prep;
+  // (the rivers near (x, y) from a grid index, which holds each river round its box out to RIX_PAD or its measured half
+  // width: the point's cell when no pad is asked and the class width stays within that, else the cells round it out to
+  // the rest of the reach. Every river once was scanned then, and the city art asks with a lot's half
+  // width at each lot's five points: 1.5 s of the first frames at Hà Nội s 3, the frame rate halved, loop 2D)
+  const ix = riverIndex(prep, mPerUnit), gx = Math.floor(x / RIX_G), gy = Math.floor(y / RIX_G), C = Math.max(0.4, 1.2 * Math.sqrt(s / 0.25)) / s;
+  let near = ix.get(gx * 65536 + gy) || [];
+  if (pad > 0 || C > RIX_PAD) {
+    const q = Math.max(0, pad) + Math.max(0, C - RIX_PAD), set = new Set();
+    for (let i = Math.floor((x - q) / RIX_G); i <= Math.floor((x + q) / RIX_G); i++) for (let j = Math.floor((y - q) / RIX_G); j <= Math.floor((y + q) / RIX_G); j++) for (const rv of ix.get(i * 65536 + j) || []) set.add(rv);
+    near = set;
+  }
   let best = 0;
   for (const rv of near) {
-    const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
+    const hw = (rv.hwm ??= rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
     if (hw <= best || x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     const p = rv.pts;
     for (let k = 0; k + 3 < p.length; k += 2) {
@@ -1118,6 +1174,58 @@ export function riverHalfWidthAt(w, x, y, s, pad = 0) {
     }
   }
   return best;
+}
+
+/** A river's ribbon at scale s: Wm the mouth width (css px) by rank, never wider than a good part of a hex; hwPx(k) /
+ *  hw(k) the half width at vertex k (css px / map units). Widths (owner 2D-7, "rivers all about the same width"): the
+ *  class width by rank, scaled by the measured water width there (water2d.json: ×0.6 for a 70 m stream … ×2 for a 2 km
+ *  Mekong branch), never narrower than the measured width itself. drawRivers draws it, riverBank asks it. */
+function ribbonWidth(rv, s, Rpx, mPerUnit) {
+  const Wm = Math.min(Math.max(0.8, (10 - rv.rank) * 0.24 * Math.sqrt(s / 0.25)), Rpx * 0.3), wm = rv.wm;
+  const taper = Math.min(1, rv.len / 450); // short pieces keep their width
+  const frac = (k) => 1 - taper * (1 - (0.32 + 0.68 * Math.sqrt(rv.len ? rv.cum[k] / rv.len : 1)));
+  const cls = (k) => (wm && wm[k] > 0 ? Math.min(2, Math.max(0.6, (wm[k] / 250) ** 0.4)) : 1);
+  const hwPx = (k) => Math.max(0.35, (Wm * frac(k) * cls(k)) / 2);
+  return { Wm, hwPx, hw: (k) => Math.max(hwPx(k) / s, wm && wm[k] > 0 ? wm[k] / 2 / mPerUnit : 0) };
+}
+
+/** The ribbons drawn at scale s (narrower in map units closer in) as a query: f(x, y) → null more than pad off every
+ *  ribbon, else {x, y, side, hw}: the point moved pad past the edge on its own side (±1), hw the half width there (at a
+ *  confluence the deepest first, 3 times at most). (improvements.js riverBankAt; onroad.test.mjs) */
+export function riverBank(w, s, pad = 0) {
+  const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000, Rpx = (w.grid?.R ?? 25) * s, G = RIX_G;
+  const ix = new Map();
+  for (const rv of prepRivers(w)) {
+    const hw = ribbonWidth(rv, s, Rpx, mPerUnit).hw, p = rv.pts;
+    for (let k = 0; k + 3 < p.length; k += 2) {
+      const h0 = hw(k / 2), h1 = hw(k / 2 + 1), e = Math.max(h0, h1) + pad;
+      for (let gx = Math.floor((Math.min(p[k], p[k + 2]) - e) / G); gx <= Math.floor((Math.max(p[k], p[k + 2]) + e) / G); gx++)
+        for (let gy = Math.floor((Math.min(p[k + 1], p[k + 3]) - e) / G); gy <= Math.floor((Math.max(p[k + 1], p[k + 3]) + e) / G); gy++) {
+          const q = gx * 65536 + gy, l = ix.get(q);
+          if (l) l.push(p, k, h0, h1); else ix.set(q, [p, k, h0, h1]);
+        }
+    }
+  }
+  return (x, y) => {
+    let hit = null;
+    for (let it = 0; it < 3; it++) {
+      let best = 0, bx = 0, by = 0, nx = 0, ny = 0, side = 0, bh = 0;
+      const l = ix.get(Math.floor(x / G) * 65536 + Math.floor(y / G));
+      if (l) for (let q = 0; q < l.length; q += 4) {
+        const p = l[q], k = l[q + 1], ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L2 = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), fx = ax + u * dx, fy = ay + u * dy;
+        const d = Math.hypot(x - fx, y - fy), h = l[q + 2] + u * (l[q + 3] - l[q + 2]), r = h + pad;
+        if (d >= r || r - d <= best) continue;
+        const sd = dx * (y - ay) - dy * (x - ax) < 0 ? -1 : 1, L = Math.sqrt(L2);
+        best = r - d; bx = fx; by = fy; side = sd; bh = h;
+        nx = (d > 1e-9 ? (x - fx) / d : (-dy / L) * sd) * r; ny = (d > 1e-9 ? (y - fy) / d : (dx / L) * sd) * r;
+      }
+      if (!best) break;
+      x = bx + nx * 1.0001; y = by + ny * 1.0001;
+      hit ||= { side, hw: bh };
+    }
+    return hit ? { x, y, side: hit.side, hw: hit.hw } : null;
+  };
 }
 
 export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
@@ -1134,8 +1242,6 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
-  // Mouth width in css px by rank (1 = biggest), never wider than a good part of a hex.
-  const mouthPx = (rank) => Math.min(Math.max(0.8, (10 - rank) * 0.24 * Math.sqrt(s / 0.25)), Rpx * 0.3);
   const visible = (rv, padKm) =>
     !view || !(rv.bbox[2] < view[0] - padKm || rv.bbox[0] > view[2] + padKm || rv.bbox[3] < view[1] - padKm || rv.bbox[1] > view[3] + padKm);
 
@@ -1144,7 +1250,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
     ctx.strokeStyle = "rgba(120,170,210,.45)";
     for (const rv of rivers) {
       if (!visible(rv, 10)) continue;
-      ctx.lineWidth = mouthPx(rv.rank) * 0.8 / s;
+      ctx.lineWidth = ribbonWidth(rv, s, Rpx, 1).Wm * 0.8 / s;
       strokePolyline(ctx, rv.pts);
     }
     return;
@@ -1155,19 +1261,11 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const banks = [], bodies = [], centre = new Path2D();
   let nCentre = 0;
   const showCentre = atLeast(lod, "mid");
-  // Widths (owner 2D-7, "rivers all about the same width"): the class width by rank, scaled by the river's measured
-  // water width there (water2d.json: OpenStreetMap river areas; ×0.6 for a 70 m stream … ×2 for a 2 km Mekong
-  // branch), and never narrower on the map than the measured width itself (at street zoom the Red River is its
-  // ~300 m, the Cổ Chiên over a kilometre).
+  // (widths: ribbonWidth)
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000;
   for (const rv of rivers) {
-    const Wm = mouthPx(rv.rank), wm = rv.wm;
-    if (!visible(rv, (Wm * 2) / s + (wm ? 8 : 0))) continue;
-    const taper = Math.min(1, rv.len / 450); // short pieces keep their width
-    const frac = (k) => 1 - taper * (1 - (0.32 + 0.68 * Math.sqrt(rv.len ? rv.cum[k] / rv.len : 1)));
-    const cls = (k) => (wm && wm[k] > 0 ? Math.min(2, Math.max(0.6, (wm[k] / 250) ** 0.4)) : 1);
-    const hwPx = (k) => Math.max(0.35, (Wm * frac(k) * cls(k)) / 2);
-    const hw = (k) => Math.max(hwPx(k) / s, wm && wm[k] > 0 ? wm[k] / 2 / mPerUnit : 0);
+    const { Wm, hwPx, hw } = ribbonWidth(rv, s, Rpx, mPerUnit);
+    if (!visible(rv, (Wm * 2) / s + (rv.wm ? 8 : 0))) continue;
     const body = new Path2D(), bank = new Path2D();
     ribbon(body, rv.pts, hw);
     ribbon(bank, rv.pts, (k) => hw(k) + (hwPx(k) * 0.25 + 0.75) / s);
@@ -1178,7 +1276,7 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
       const p = rv.pts;
       let started = false;
       for (let k = 0; k < p.length; k += 2) {
-        if (rv.cum[k / 2] < rv.len * 0.3 * taper) continue;
+        if (rv.cum[k / 2] < rv.len * 0.3 * Math.min(1, rv.len / 450)) continue; // (the taper, ribbonWidth)
         if (!started) { centre.moveTo(p[k], p[k + 1]); started = true; }
         else centre.lineTo(p[k], p[k + 1]);
       }

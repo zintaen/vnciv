@@ -3,6 +3,8 @@ ext/layers/model.js) stay in step with the data."""
 import json
 import math
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -19,8 +21,16 @@ def js_object_keys(src, name):
 
 
 class CityArt(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_city_node(self):
+        """node render/art/city.test.mjs: the street-zoom lattice (one tile per lot, ground before buildings), no city art
+        left at partial alpha at rest, block variety between neighbouring tiles, and cityGroundAt."""
+        out = subprocess.run(["node", "web/js/render/art/city.test.mjs"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
     def test_old_quarter_rule(self):
-        """OLD_QUARTER = cities whose hex or a neighbouring hex holds a UNESCO cultural World Heritage site."""
+        """OLD_QUARTER's cities = those whose hex or a neighbouring hex holds a UNESCO cultural World Heritage site (their
+        points: node render/art/city.test.mjs)."""
         world = json.loads((WEB / "data/world.json").read_text(encoding="utf-8"))
         R, cols = world["grid"]["radius"], world["grid"]["cols"]
         W, H = math.sqrt(3) * R, 1.5 * R
@@ -30,7 +40,7 @@ class CityArt(unittest.TestCase):
         wonders = json.loads((WEB / "data/wonders.json").read_text(encoding="utf-8"))["wonders"]
         sites = [w["cell"] for w in wonders if w.get("rule") == "world_heritage" and w.get("kind") == "landmark"]
         want = {c["id"] for c in cities for s in sites if math.hypot(cx(s) - cx(c["cell"]), cy(s) - cy(c["cell"])) <= W * 1.01}
-        have = set(re.findall(r'"([^"]+)"', re.search(r"export const OLD_QUARTER = new Set\(\[(.*?)\]\)", CITY).group(1)))
+        have = set(re.findall(r'"?(\w+)"?\s*:', re.search(r"export const OLD_QUARTER = \{(.*?)\};", CITY).group(1)))
         self.assertEqual(have, want)
 
     def test_industrial_cells_rule(self):
@@ -53,6 +63,27 @@ class CityArt(unittest.TestCase):
         want = {c for p in parks if (c := cell_at(p["x"], p["y"])) >= 0}
         body = re.search(r"export const INDUSTRIAL_CELLS = new Set\(\[(.*?)\]\)", CITY, re.S).group(1)
         self.assertEqual({int(x) for x in re.findall(r"\d+", body)}, want)
+
+    def test_city_core_rule(self):
+        """CITY_CORE = each city's local maximum of OSM POI density (hospitals, markets, universities, places of worship;
+        a Gaussian of σ 10 map units = 2 km), climbed from its seat in 2-unit steps, where it lies more than 2 km off."""
+        poi = json.loads((WEB / "data/poi.json").read_text(encoding="utf-8"))["points"]
+        pts = [(r[0], r[1]) for k in ("hospital", "market", "university", "worship") for r in poi[k]]
+        want = {}
+        for c in json.loads((WEB / "data/cities.json").read_text(encoding="utf-8")):
+            near = [(a, b) for a, b in pts if abs(a - c["x"]) < 200 and abs(b - c["y"]) < 200]
+            dens = lambda x, y: sum(math.exp(-((x - a) ** 2 + (y - b) ** 2) / 200) for a, b in near)  # noqa: E731
+            x, y = round(c["x"]), round(c["y"])
+            while True:
+                best = max((dens(x + dx, y + dy), x + dx, y + dy) for dx in (-2, 0, 2) for dy in (-2, 0, 2))
+                if best[1:] == (x, y):
+                    break
+                x, y = best[1:]
+            if math.hypot(x - c["x"], y - c["y"]) > 10:
+                want[c["id"]] = [x, y]
+        body = re.search(r"export const CITY_CORE = \{(.*?)\n\};", CITY, re.S).group(1)
+        have = {k: [int(a), int(b)] for k, a, b in re.findall(r'"?(\w+)"?: \[(\d+), (\d+)\]', body)}
+        self.assertEqual(have, want)
 
     def test_no_us_landmarks_left(self):
         for word in ("drawChurch", "drawWaterTower", "steeple", "obelisk", "capitol dome", "cul-de-sac", "Cul-de-sac", "capitol", "Capitol"):

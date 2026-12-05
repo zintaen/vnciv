@@ -104,10 +104,34 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
     if (sim && !document.hidden) sim.advance(Date.now() / 1000, 3);
     world.tick((Date.now() / 1000) % 86400);
     pose();
-    world.draw(S.dist);
+    if (S.t >= 1 && !uploaded) { uploaded = true; uploadAll(); } else world.draw(S.dist);
     onState?.(S.t);
     if (!document.hidden && document.hasFocus?.() !== false) raf = requestAnimationFrame(frame);
     else addEventListener("focus", kick, { once: true, signal: ac.signal });
+  }
+  // once the flight is in: one frame with nothing culled puts on the GPU the meshes whose own geometry goes once
+  // uploaded (world/materials.js geo(), the stream's: an onUpload on its positions), so their CPU copies go (an A1 view
+  // keeps the whole square built). The nearest first, UPLOAD_MB at most: on the phone ~7 MB less in ArrayBuffers for as
+  // much more GPU (A1's GPU stays <= 70 MB). Instances of the kit's shared geometry, which keeps its copy anyway, and
+  // the rest wait until they are in sight, as before.
+  const UPLOAD_MB = 7;
+  let uploaded = false;
+  const frees = (a) => !!a?.array && Object.hasOwn(a, "onUploadCallback");
+  function uploadAll() {
+    const c = [], p = cam.position;
+    world.scene.traverse((o) => {
+      if (!o.frustumCulled || !(o.isMesh || o.isLine || o.isPoints) || !o.geometry || !frees(o.geometry.attributes.position)) return;
+      const g = o.geometry, e = o.matrixWorld.elements;
+      let bytes = g.index?.array?.byteLength ?? 0;
+      for (const k in g.attributes) bytes += g.attributes[k].array?.byteLength ?? 0;
+      c.push([Math.hypot(e[12] - p.x, e[13] - p.y, e[14] - p.z), bytes, o]);
+    });
+    c.sort((a, b) => a[0] - b[0]);
+    const off = [];
+    let left = UPLOAD_MB * 2 ** 20;
+    for (const [, bytes, o] of c) { if (bytes > left) continue; left -= bytes; o.frustumCulled = false; off.push(o); }
+    world.draw(S.dist);
+    for (const o of off) o.frustumCulled = true;
   }
   const kick = () => { if (!raf && !closed) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   // --- input: drag pans the ground, shift/right drag or two fingers turn, wheel/pinch zooms; Esc / back leaves ---------

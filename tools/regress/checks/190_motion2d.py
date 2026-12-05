@@ -9,6 +9,14 @@ CHECKS = [
            expect="((F) => { const mv = F.reduce((a, f) => a + f.moving, 0), wk = F.reduce((a, f) => a + f.walkers, 0), bad = F.flatMap((f) => f.bad);"
                   f" return mv > {mv} && wk > {wk} && bad.length <= Math.max(2, mv * 0.003) && (console.log('motion2d', mv, wk, bad.length), true)"
                   " || (console.log(JSON.stringify({ mv, wk, bad: bad.slice(0, 20) })), false); })(window.__MO)")
+      # (the floors against #48's rep rule, core/scale.js figureRep: life at places draws every S-th member, S 16-32 at
+      # these zooms, and the country's plans their people and animals by 1 / rep. Floor' = floor x ((1 - f) + f / S), f
+      # the moving figures' share those two draw. Measured on the PR #47 tree, sprites, Mac GPU, two runs each: with the
+      # rule (REP_POW 0.75) morning mv 20683 / 21239, wk 5245 / 5292, evening mv 2386 / 2794, wk 1724 / 1763; with it
+      # off (REP_POW 0, S = 1) morning 20819 / 21146, wk 5285 / 5291, evening 2392 / 2621, wk 1731 / 1763. The movers
+      # here are traffic, boats, commuters, strollers and herds, none of them thinned: f (1 - 1/S) is within the run
+      # noise (< 5%), so the floors stay. CI's mv 2593 and 1178 on #47 came from its first view (Hà Nội s 3) drawing at
+      # half main's frame rate, render/art/water.js riverHalfWidthAt scanning every river for the city art's lots)
       for when, hh, views, mv, wk in [
           ("morning: traffic, boats, fields, buffalo", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
           ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],

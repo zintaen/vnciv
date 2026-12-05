@@ -171,6 +171,7 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor =
       const x0 = st.x + spr.x0 * k, y0 = st.y + spr.y0 * k;
       if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
       if (!landAt(w, st.x, st.y)) continue; // (a tree, a tuft or a house of a coastal hex: never on the sea, water.js landAt)
+      if (w.borderAt && !w.borderAt(st.x, st.y)) continue; // (nor beyond the land border's line: ext/islands2d/border.js)
       // (nor standing in a river the map draws, from RIVER_FREE_RPX where the ribbons are wide enough to hold one: trees
       // stood on the Đồng Nai beside its name, loop 2D)
       if (list === upright && Rpx >= RIVER_FREE_RPX && s && riverHalfWidthAt(w, st.x, st.y, s) > 0) continue;
@@ -856,8 +857,9 @@ const RIDGE_BIAS = 0.45;
 function planCell(env, i) {
   const { w, R, lod } = env;
   // src: the cell whose ground this one is planned from: itself, or for a water cell the OSM coast puts land in, its
-  // nearest land neighbour (env.donor: ext/islands2d, drawn clipped to that land; position and hashes stay this cell's)
-  const src = w.water[i] ? env.donor?.[i] ?? -1 : i;
+  // nearest land neighbour (env.donor: ext/islands2d, drawn clipped to that land; position and hashes stay this cell's);
+  // a neighbour's hex inside the land border's line, its nearest Vietnamese hex (ext/islands2d/border.js)
+  const d = env.donor ? env.donor[i] ?? -1 : -1, src = d >= 0 ? d : w.water[i] ? -1 : i;
   if (src < 0) return;
   const city = w.cityByCell.get(i);
   const spill = metroSpill(w).get(i);

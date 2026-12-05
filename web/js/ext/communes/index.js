@@ -12,12 +12,14 @@
 import { t, lang } from "../../i18n.js";
 import { airportName, esc, fixed, int } from "../../format.js";
 import { clipLand, strokeOnLand } from "../../render/art/water.js";
+import { ants, strokeAnts } from "../../render/art/ants.js";
 import { indexLand, landLines, unitLand } from "./land.js";
+import { chaikin } from "../flows/model.js";
 
 const KIND_EN = ["Commune", "Ward", "Special zone"];
 const BORDER_MIN_RPX = 12; // hex radius in css px from which borders are drawn (communes are ~2 hexes across)
 const NAME_MIN_RPX = 34;   // ... and names
-const STYLE = { under: "#fff8e666", line: "#2b2116c0", sel: "#d6202f", name: "#3a2e20", halo: "#fff8e6e0" };
+const STYLE = { under: "#fff8e666", line: "#2b2116c0", name: "#3a2e20", halo: "#fff8e6e0" };
 const SANS = '"Be Vietnam Pro", -apple-system, "Segoe UI", system-ui, sans-serif';
 // The two archipelago special zones: their official outlines take in reefs, shoals and lagoons, so the area is not land.
 const REEF_ZONES = new Set(["Trường Sa", "Hoàng Sa"]);
@@ -52,7 +54,7 @@ const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(lang === "v
 
 // --- model ----------------------------------------------------------------------------------------------------
 
-function decode(d) {
+export function decode(d) {
   const q = d.q || 1;
   const arcs = d.arcs.map((a) => {
     const n = a.length / 2, pts = new Float32Array(a.length);
@@ -66,6 +68,15 @@ function decode(d) {
     }
     return { pts, x0, y0, x1, y1 };
   });
+  // an arc between two communes of one province is a commune border of its own; one on a province border, the land
+  // border or the coast (one commune's, or two provinces') is drawn by the map from its finer line (render/map.js
+  // drawAdminBorders: border2d's 10 m inner and national borders, the drawn shore), so the layer leaves it out (owner:
+  // the 120 m commune line zig-zagged across the fine province border at close zoom)
+  const prov = arcs.map(() => null);
+  for (const c of d.communes) for (const ring of c.r) for (const r of ring) {
+    const k = r < 0 ? ~r : r;
+    prov[k] = prov[k] === null ? c.p : prov[k] === c.p && !arcs[k].inner ? (arcs[k].inner = true, c.p) : "";
+  }
   const chg = new Map((d.changes || []).flatMap((r) => r.ids.map((id) => [id, r])));
   const communes = d.communes.map((c) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -79,19 +90,24 @@ function decode(d) {
   return { arcs, communes, asOf: d.as_of, stats: d.stats || null, byId: new Map(communes.map((c) => [c.id, c])) };
 }
 
+/** The line an arc is drawn as: a commune-to-commune arc (inner) smoothed by 2 Chaikin passes, its two ends (the
+ *  junctions) kept, computed once per arc, so the two communes that share it draw the very same line (border, fill,
+ *  outline, hit); any other arc as decoded. (Owner: the 120 m interior commune lines zig-zagged at close zoom.) */
+export const arcLine = (a) => (a.inner ? (a.sm ||= Float32Array.from(chaikin(a.pts, 2))) : a.pts);
+
 // Ring coordinates of a commune (arcs joined in order, reversed where the ref is negative), cached.
 export function rings(m, c) {
   if (c._rings) return c._rings;
   c._rings = c.r.map((ring) => {
     const out = [];
     for (const r of ring) {
-      const p = m.arcs[r < 0 ? ~r : r].pts, n = p.length / 2;
+      const p = arcLine(m.arcs[r < 0 ? ~r : r]), n = p.length / 2;
       for (let k = 0; k < n; k++) {
         const i = r < 0 ? n - 1 - k : k;
         out.push(p[2 * i], p[2 * i + 1]);
       }
     }
-    return out;
+    return Float32Array.from(out); // (half the memory of a number array: every commune's ring is held once the fill is on)
   });
   return c._rings;
 }
@@ -289,8 +305,9 @@ export function install(app) {
       clipLand(ctx, w); // on land only (owner, 2026-12-01)
       ctx.beginPath();
       for (const a of m.arcs) {
+        if (!a.inner) continue; // (a province border, the land border or the coast: the map's finer line, decode)
         if (a.x1 < vp.x0 || a.x0 > vp.x1 || a.y1 < vp.y0 || a.y0 > vp.y1) continue;
-        const p = a.pts;
+        const p = arcLine(a);
         ctx.moveTo(p[0], p[1]);
         for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
       }
@@ -322,20 +339,15 @@ export function install(app) {
     },
   });
 
-  // The searched-for commune's outline, drawn every frame above the map (until Esc or another pick).
+  // The picked commune's outline, marching ants above the map every frame (until Esc or another pick; main.js asks
+  // for the frames while ants.on).
+  ants.focus(() => !!(state.sel && state.model));
   app.registerOverlay({
     id: "communes-sel", z: 50, space: "world",
     draw(ctx, cam) {
       if (!state.sel || !state.model) return;
       ctx.lineJoin = "round";
-      strokeOnLand(ctx, app.w, communePath(state.model, state.sel), (P, k) => { // on its land only (owner, 2026-12-01)
-        ctx.strokeStyle = "#fff8e6";
-        ctx.lineWidth = (k * 5) / cam.scale;
-        ctx.stroke(P);
-        ctx.strokeStyle = STYLE.sel;
-        ctx.lineWidth = (k * 2.5) / cam.scale;
-        ctx.stroke(P);
-      });
+      strokeOnLand(ctx, app.w, communePath(state.model, state.sel), (P, k) => strokeAnts(ctx, P, cam.scale, k)); // on its land only (owner, 2026-12-01)
     },
   });
   // Esc (app.ui.esc, one layer per press): the commune card, then the selected commune's outline

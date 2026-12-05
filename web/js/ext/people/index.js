@@ -42,8 +42,9 @@ import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exe
 import { atlasReady, spriteQueue } from "../street/atlas.js";
 import { patternVariant } from "../twofive/kinds.js";
 import { atLen, P as AT, roadDrawn } from "../street/geom.js";
-import { roadWidths } from "../../render/art/improvements.js";
-import { landAt } from "../../render/art/water.js";
+import { roadWidths, onBridge } from "../../render/art/improvements.js";
+import { landAt, riverHalfWidthAt } from "../../render/art/water.js";
+import { cityGroundAt } from "../../render/art/city.js";
 import { symbolPxPerM } from "../../core/scale.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
@@ -254,7 +255,7 @@ export function install(app) {
   const head = new Int32Array(NB);
   let n = 0;
   function rect(x, y, ww, hh, c, a = 1) {
-    if (n >= CAP || a < 0.08) return;
+    if (n >= CAP || a < 0.08 || (w.borderAt && !w.borderAt(x + ww / 2, y + hh / 2))) return; // (a speck beyond the land border's line: its anchor in Vietnam, the speck thrown over)
     const b = c * 4 + Math.min(3, Math.floor(a * 4 - 0.01));
     rx[n] = x; ry[n] = y; rw[n] = ww; rh[n] = hh; nxt[n] = head[b]; head[b] = n++;
   }
@@ -321,7 +322,7 @@ export function install(app) {
   // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
   // 12–15 px.
   function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, gd = NaN, pose = null, pf = 0) { // gd: ground walked (map units; NaN = standing)
-    if (!landAt(w, x, y + ps * 0.9)) return;
+    if (!ground(x, y + ps * 0.9)) return;
     if (lodU < 1) {
       rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
       if (lodU <= 0) return;
@@ -355,7 +356,18 @@ export function install(app) {
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
   // (land figures on land only; wet: boats, ducks, birds)
-  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0, under = false) => { if (a > 0.03 && (wet || landAt(w, x, y)) && (under || clear(x, y - ps))) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); }; // (under: street furniture, drawn under the labels and icons rather than left out: the layer's label clip hides what a label covers)
+  // Where a land figure (every sub-layer's: life at places, the country's plans, fields, markets, commuters) may stand:
+  // land the map draws, off its river ribbons (render/art/water.js riverHalfWidthAt, 1 css px inside their edge) but on a
+  // mapped bridge, and off the city art's built blocks (render/art/city.js cityGroundAt 2: streets, parks and squares
+  // only) (loop 2D, owner 2026-12-03: people burning incense on the Hậu at Cần Thơ, figures on Vũng Tàu's houses)
+  let bridgeAt = null;
+  const ground = (x, y) => {
+    if (!landAt(w, x, y) || cityGroundAt(w, x, y, Rpx) === 2) return false;
+    if (!(riverHalfWidthAt(w, x, y, s, -px) > 0)) return true;
+    if (!bridgeAt) { bridgeAt = () => false; app.loadData("infrastructure").then((d) => { bridgeAt = onBridge(w, d?.bridges); }).catch(() => {}); }
+    return bridgeAt(x, y);
+  };
+  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0, under = false) => { if (a > 0.03 && (wet || ground(x, y)) && (under || clear(x, y - ps))) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); }; // (under: street furniture, drawn under the labels and icons rather than left out: the layer's label clip hides what a label covers)
   function frame(ctx, cam, f, tm) {
     F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
@@ -374,7 +386,8 @@ export function install(app) {
     B = 2 ** Math.floor(Math.log2(Math.max(12, ps * s * 3) / s) + 0.25); ox = Math.floor((v.x0 - pad) / B) * B; oy = Math.floor((v.y0 - pad) / B) * B; // (B: 0.6-1.2 of the screen bin it was, a little denser on average, never half as dense: the zoom checks' figure floor)
     bw = Math.ceil((v.x1 + pad - ox) / B) + 1; bh = Math.ceil((v.y1 + pad - oy) / B) + 1;
     if (bins.length < bw * bh) bins = new Uint8Array(bw * bh); else bins.fill(0, 0, bw * bh);
-    const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
+    // (in view, and not beyond the land border's line up close: ext/islands2d/border.js, the line the land is clipped to)
+    const bAt = w.borderAt, inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad && (!bAt || bAt(x, y));
     const lp = 1; // (never thinned: the frame rate halves instead)
     const still = f.still;
     const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral, no rain gear (core/clock.js)
@@ -692,7 +705,7 @@ export function install(app) {
   let L2 = null, l2Loading = null;
   const LV = { ps: 1, px: 1, spr: false, sprU: 0 };
   const ensureL2 = () => (l2Loading ||= import("./life2d.js").then((m) => {
-    L2 = m.createLife2D({ app, w, grid, R, cities, core, parks: () => parks, ensureParks, env, person, rect, glow, qp, hit, now, T, LIFE_K, SOUTH_LAT, M_U, v: LV,
+    L2 = m.createLife2D({ app, w, grid, R, cities, core, parks: () => parks, ensureParks, env, person, rect, glow, qp, hit, ground, now, T, LIFE_K, SOUTH_LAT, M_U, v: LV,
       C: { WARM, HULL, LRED, ORANGE, GOLD, GREY, YEL, BLUE, WHITE } });
     dayOf = m.dayOf; key = NaN;
   }, () => { l2Loading = null; }));

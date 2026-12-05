@@ -14,8 +14,12 @@
 //             city tile (render/art/city.js cityArtAt, at zooms where city tiles are drawn, Rpx ≥ 26) a buffalo or a field hand;
 //             catalog figures only (sheet kit: the sticker sheets' people are looks, not archetypes), life at places exempt
 //   crowd     the most catalog figures (sheet kit) in one 32 css px cell of one frame (a herd drawn as a blob)
+//   overWater people and land animals standing on a drawn river ribbon (1.5 css px inside its edge), not on a bridge (vehicles: offRoad)
+//   onBuilt   people and land animals standing on a city-art block (render/art/city.js cityGroundAt 2)
 //   boatsOnLand vessels neither over the sea or a water cell nor on a drawn river (its line, half its widest measured
 //             water + 3 css px)
+//   swarm     the most people in one 128 css px cell of one frame; people, peopleDens: people a frame, and per 100k css px²
+//   beyondBorder figures and terrain stamps beyond the land border's line where the map clips the land to it (w.borderAt)
 //   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.9 css px per cell px (a blurred block)
 const A = globalThis.__app;
 const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
@@ -30,7 +34,7 @@ async function catalog() {
   cat = new Map();
   for (const d of ["vehicle", "vessel", "person", "animal", "flora", "prop", "building", "structure"]) {
     const j = await fetch(new URL(`data/catalog/${d}.json`, document.baseURI)).then((r) => r.json()).catch(() => null);
-    for (const a of j?.archetypes || []) { const m = a.visual?.model; for (const n of Array.isArray(m) ? m : [m]) if (n && !cat.has(n)) cat.set(n, a); }
+    for (const a of j?.archetypes || []) { const m = a.visual?.model; for (const n of [...(Array.isArray(m) ? m : [m]), a.visual?.lod_far]) if (n && !cat.has(n)) cat.set(n, a); } // (a rigged figure is drawn as its far LOD: life at places)
   }
   return cat;
 }
@@ -117,6 +121,14 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const infra = await A.loadData("infrastructure"), road = IMP.roadGround(w, infra?.bridges); // (a vehicle on a real bridge is not at sea)
   const nearF = (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? 3 / cam.scale : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; };
   const sea = Rl.overSea(landBased, (px, py) => nearF(px, py) || road(px, py)); // (3 css px: a figure's ground point is its own)
+  // on a drawn river: a land-based figure standing on a river ribbon the map draws (render/art/water.js waterDrawnAt, the
+  // one predicate the layers use), not on a road or a bridge over it (loop 2D, owner 2026-12-03: a group burning incense
+  // on the Hậu at Cần Thơ, life at places laid out at the figures' 134x)
+  const br = IMP.BRIDGE_REACH * w.grid.R, onBridge = (px, py) => (infra?.bridges || []).some((q) => { const dx = q[2] - q[0], dy = q[3] - q[1], u = Math.max(0, Math.min(1, ((px - q[0]) * dx + (py - q[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - q[0] - u * dx, py - q[1] - u * dy) <= br; });
+  // on a built block: people and land animals standing inside a city-art block (render/art/city.js cityGroundAt 2), not
+  // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
+  const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2) : [];
+  const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
   // vessels on land: not over the sea, a lake's or the delta's water cells, nor within a drawn river's half width + 3 css px
   // of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
   const boats = F.filter((f) => f.a?.domain === "vessel" && !WT.waterDrawnAt(w, f.x, f.y, cam.scale, 3 / cam.scale)).map((f) => ({ ...f, d: Infinity })); // (render/art/water.js: the one predicate the layers use)
@@ -130,6 +142,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // (a stamp's ground point is estimated from its box, and art is not centred in it: within 4 css px or a fifth of its
   // width of land counts as land)
   const seaStamps = stamps.filter((p) => Rl.overSea([p], (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? p.e : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; }).length);
+  // beyond the land border's line (ext/islands2d/border.js w.borderAt, up close): figures and terrain stamps whose ground
+  // point and every point within 3 css px (a stamp: its estimated ground point's slack) lie on the neighbour's side
+  const bAt = w.borderAt, beyondAt = (p, e) => { for (let k = 0; k <= 8; k++) { const r = k ? e : 0, a = k * 0.785; if (bAt(p.x + r * Math.cos(a), p.y + r * Math.sin(a))) return false; } return true; };
+  const beyond = bAt ? [...F.filter((f) => beyondAt(f, 3 / cam.scale)), ...stamps.filter((p) => beyondAt(p, p.e))] : [];
   // (place-bound life is exempt: a market's piglets or a street's vendors are its activity's members, picked by place,
   // core/life; each stands just below its "life" hit point on the people layer, by up to a figure's height)
   const P0 = A.people, hitsX = new Map(), fig = (await imp("core/scale.js")).symbolPxPerM(Rpx) * 2.5; // (css px: a figure's height and some)
@@ -140,6 +156,13 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cells = new Map(), t0 = F.find((f) => f.sheet === "kit")?.t;
   for (const f of F) if (f.sheet === "kit" && f.t === t0) { const k = `${Math.floor(f.x * cam.scale / 32)},${Math.floor(f.y * cam.scale / 32)}`; cells.set(k, (cells.get(k) || 0) + 1); }
   const crowd = Math.max(0, ...cells.values());
+  // swarm: the most people (catalog domain person, every sheet) one frame stands in one 128 css px cell, and people a
+  // frame per 100k css px² of the view (loop 2D, owner 2026-12-03: hundreds of figures packed between Vũng Tàu's houses,
+  // rings of thirty a block wide at TP.HCM; the 32 px crowd cell missed them: a ring spreads)
+  const pc = new Map(), t1 = F.find((f) => f.a?.domain === "person")?.t;
+  let people = 0;
+  for (const f of F) if (f.a?.domain === "person" && f.t === t1) { people++; const k = `${Math.floor(f.x * cam.scale / 128)},${Math.floor(f.y * cam.scale / 128)}`; pc.set(k, (pc.get(k) || 0) + 1); }
+  const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
   // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
   // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
   let bigTrue = 0, lawBuild = 0;
@@ -164,9 +187,44 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   for (const l of along.values()) { if (l.length < 6) continue; l.sort((a, b) => a - b); const sp = Rl.spacing(l.slice(1).map((v, i) => v - l[i])); cvs.push(sp.cv); }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
-  return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
-    stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea, ...habitat].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
+  return {
+    Rpx: +Rpx.toFixed(1),
+    figures: F.length,
+    vehicles: veh.length,
+    offRoad: offRoad.length,
+    offRoadAt: brief(offRoad),
+    blurred,
+    bigTrue: +bigTrue.toFixed(2),
+    lawBuild,
+    crowd,
+    swarm,
+    people,
+    peopleDens,
+    habitat: habitat.length,
+    habitatAt: brief(habitat),
+    overSea: sea.length,
+    overSeaAt: brief(sea),
+    overWater: river.length,
+    overWaterAt: brief(river),
+    onBuilt: built.length,
+    onBuiltAt: brief(built),
+    boatsOnLand: boats.length,
+    boatsOnLandAt: brief(boats),
+    stamps: stamps.length,
+    stampsOverSea: seaStamps.length,
+    beyondBorder: beyond.length,
+    beyondBorderAt: brief(beyond),
+    stampsOverSeaAt: brief(seaStamps),
+    mix,
+    kinds: Object.keys(mix).length,
+    kl: +fit.kl.toFixed(3),
+    unexpected: fit.unexpected,
+    headwayCv: cv && +cv.toFixed(2),
+    ...(trace ? {
+      perSrc: F.filter((f) => f.t === F[0]?.t).reduce((o, f) => ((o[f.src] = (o[f.src] || 0) + 1), o), {}),
+      bySrc: [...offRoad, ...sea, ...habitat, ...river, ...built].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}),
+    } : {}),
+  };
 }
 
 /**
@@ -182,7 +240,14 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 /** Wait until the figures drawn a frame stop changing: the figure count of 4 frames within 2% of the last such sample,
  *  twice running (plans and models that load late on a slow machine: a fixed wait left the country's plan out of a
  *  gesture's first frames on CI and in it at rest, read as 14 people "lost"; software GL drew 0 figures in a fixed
- *  window right after a jump, so a size-law or a population check read nothing), or until maxMs. */
+ *  window right after a jump, so a size-law or a population check read nothing), and no fetch in flight (CI has no tile
+ *  archives: the country's plan for a new view is read from the tiles CDN through the test server, and a count steady
+ *  while that read was on its way let a pinch start before its 14 people came: lost through the gesture, there at rest),
+ *  or until maxMs. */
+const inflight = new Set(); // start times (performance.now) of fetches still on their way
+const busy = () => { const t = performance.now(); for (const s of inflight) if (t - s < 8000) return true; return false; }; // (a fetch open over 8 s, a stream or a stalled read, no longer holds a view: it made every settle wait its whole maxMs and a CI shard ran past its time)
+const fetch0 = window.fetch;
+window.fetch = function (...a) { const k = performance.now() + Math.random() * 1e-6; inflight.add(k); return fetch0.apply(this, a).finally(() => inflight.delete(k)); };
 export async function settled(maxMs = 20000) {
   // (rounds, not performance.now: a check may hold the clock while it waits)
   const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -192,7 +257,7 @@ export async function settled(maxMs = 20000) {
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
     for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
+    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
     last = n;
     await sleep(400);

@@ -19,7 +19,8 @@ const t0 = Date.now();
 const rec = [];
 globalThis.Path2D = class { constructor() { this.c = []; rec.push(this); } moveTo(x, y) { this.c.push([0, x, y]); }
   lineTo(x, y) { this.c.push([1, x, y]); } quadraticCurveTo(a, b, x, y) { this.c.push([2, a, b, x, y]); } rect() {} closePath() {} };
-const { prepareNetwork, roadGround, roadWidths } = await import("../../render/art/improvements.js");
+const { prepareNetwork, roadGround, roadWidths, BRIDGE_REACH } = await import("../../render/art/improvements.js");
+const { riverBank } = await import("../../render/art/water.js");
 
 const root = new URL("../../../data/", import.meta.url);
 const load = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, root)));
@@ -72,8 +73,10 @@ function addPath(B, p) {
     }
   }
 }
-const net = prepareNetwork({ grid, water }, infra);
-const ground = roadGround({ grid, water }, infra.bridges); // (no mover where the road layer cut its line: open water off a real bridge) // (water: the road layer cuts its lines at the drawn shore, water.js landAt)
+// (the map once its rivers' measured widths are in: ext/water2d, the widest ribbons the roads keep off)
+const wr = { grid, water, raw: world, riverWidths: load("water2d").rivers };
+const net = prepareNetwork(wr, infra);
+const ground = roadGround(wr, infra.bridges); // (no mover where the road layer cut its line: open water off a real bridge) // (water: the road layer cuts its lines at the drawn shore, water.js landAt)
 const road = [buckets(), buckets()], rail = buckets();
 for (const t of net.roads) for (const cls of [0, 1]) if (t.paths[cls]) addPath(road[cls], t.paths[cls]);
 for (const t of net.rail) if (t.paths[0]) addPath(rail, t.paths[0]);
@@ -89,6 +92,43 @@ function check(name, ok, x, y, d = 0) {
   if (!ok) { o.bad++; o.ex ||= [Math.round(x), Math.round(y)]; }
 }
 const near = (x, y, hx, hy, r = R) => Math.hypot(x - hx, y - hy) <= r;
+
+// --- the drawn land lines themselves: no road or railway piece over open water off a real bridge (roadGround; loop 2D,
+// owner: the railway ran out over Đà Nẵng's bay, 208 rail samples over the sea along the coast) ----------------------
+{
+  for (const [name, tiles] of [["drawn roads on land or a bridge", net.roads], ["drawn rail on land or a bridge", net.rail]]) {
+    const B = { add(x0, y0, x1, y1) { for (const u of [0, 0.5, 1]) { const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; check(name, ground(x, y), x, y); } } };
+    for (const t of tiles) for (const cls of [0, 1]) if (t.paths[cls]) addPath(B, t.paths[cls]);
+  }
+}
+
+// --- the drawn land lines off the drawn rivers: no road or railway runs along a river's ribbon (render/art/water.js
+// riverBank, as drawRivers draws it, at the village and street zooms) but on a real bridge; a crossing (in on one bank,
+// out on the other) is the river's bridge. Runs along it up to ALONG long are let pass (where two rivers meet). (Loop
+// 2D: 46 road runs, 33 km, the longest 4.3 km, and 7 rail runs, 6.4 km, lay along the ribbon, in the valleys and on the
+// delta's wide branches; owner: roads and rails drawn on the river) -----------------------------------------------------
+{
+  const ALONG = 0.5, STEP = 0.1; // map units: 100 m, 20 m
+  const reach = BRIDGE_REACH * R;
+  const bridge = (x, y) => infra.bridges.some((b) => { const dx = b[2] - b[0], dy = b[3] - b[1], l2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - b[0]) * dx + (y - b[1]) * dy) / l2)); return Math.hypot(x - b[0] - u * dx, y - b[1] - u * dy) <= reach; });
+  for (const s of [8, 20]) {
+    const on = riverBank(wr, s, 0);
+    for (const [name, tiles] of [[`roads off the river ribbons (s ${s})`, net.roads], [`rail off the river ribbons (s ${s})`, net.rail]]) {
+      let run = 0, at = null, s0 = 0, s1 = 0;
+      const end = () => { if (run) check(name, run <= ALONG || (s0 && s1 && s0 !== s1), at[0], at[1], run); run = 0; s0 = s1 = 0; };
+      const B = { add(x0, y0, x1, y1) {
+        const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / STEP));
+        for (let i = 0; i < n; i++) {
+          const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n, h = on(x, y);
+          if (!h || bridge(x, y)) { end(); continue; }
+          if (!run) at = [x, y];
+          run += L / n; s0 ||= h.side; s1 = h.side;
+        }
+      } };
+      for (const t of tiles) for (const cls of [0, 1]) if (t.paths[cls]) { addPath(B, t.paths[cls]); end(); }
+    }
+  }
+}
 
 // --- flows: road lights (dashes slide along every chain: every point of it is a light at some moment) --------------
 for (const cls of [0, 1]) {
@@ -148,6 +188,7 @@ for (const b of flows.barges) {
     const pl = polyline(railLine(grid, r.cells, rn));
     for (let s = 0; s <= pl.len; s += R / 8) {
       atLen(pl, s);
+      if (!ground(P.x, P.y)) continue; // (off the land, where the rail layer is cut: ext/traffic draws no car there)
       const d = rail.dist(P.x, P.y);
       check("traffic trains", d <= TOL, P.x, P.y, d);
     }

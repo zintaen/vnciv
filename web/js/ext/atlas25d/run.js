@@ -209,7 +209,9 @@ export function start(app) {
   // covered: the world goes at once, before the role-play or A1 builds; uncovered, it is built again only after a quiet
   // moment (QUIET_MS: the idle collector takes the other view's freed world first, so the two never add up)
   let quietUntil = 0;
-  Mo.releasable?.({ id: "atlas25d", release: () => { const had = !!W; drop(true); return had; }, restore() { quietUntil = performance.now() + QUIET_MS; setTimeout(() => app.requestDraw?.(), QUIET_MS + 20); } });
+  // (A1 opening, "twofive-street": the street-tile cache goes too, ~7 MB on the phone; the city loads its own, and back
+  // at the band they come again from the archive; the country tiles stay, < 1 MB, the band's ground comes back from them)
+  Mo.releasable?.({ id: "atlas25d", release: (who) => { const had = !!W; drop(true); if (who === "twofive-street") import("../game/detail/tiles.js").then((m) => m.forget()); return had; }, restore() { quietUntil = performance.now() + QUIET_MS; setTimeout(() => app.requestDraw?.(), QUIET_MS + 20); } });
   const poll = setInterval(() => {
     const tf = app.twofive;
     if (!W) return;
@@ -323,7 +325,7 @@ export function start(app) {
   const aside = (m) => stats.alpha > 0.5 && (m.unit === "h" || stillSet().has(m.asset));
 
   app.atlas25d = {
-    stats, heightAt, tiltOf, bandOf, aside,
+    stats, heightAt, tiltOf, bandOf, alphaOf, aside,
     /** The tilt now (0 off the band or with no world drawn). */
     get q() { return stats.q; },
     /** A1's first pitch for this tilt (rad): a perspective camera pitched atan(1 / q) shows heights q × the ground. */

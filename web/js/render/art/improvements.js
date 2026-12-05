@@ -20,7 +20,7 @@
 //   routeArc(grid, cellA, cellB, bow) → arc               the trade-route arc geometry (for advisors drawing the same)
 //   drawTradeMarker(ctx, kind, x, y, sizePx)              the medallion marker (screen units)
 import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, SYM } from "./sprites.js";
-import { landAt } from "./water.js";
+import { landAt, riverBank } from "./water.js";
 import { segDist } from "../../core/util.js";
 import { roadGrowth } from "../../core/scale.js";
 
@@ -35,19 +35,38 @@ export const RAIL2_MIN_RPX = 18;
 const DETAIL_RPX = 30; // cobbles, centre dashes, sleepers
 
 const grounds = new WeakMap(); // bridges array → predicate
-/** Where a road may run: land, or on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span.
+/** Where a road or a railway may run (every land line of the network): land, or on a real long bridge
+ *  (infrastructure.json bridges), within BRIDGE_REACH of its span.
  *  (Half a hex round any bridge let the hex roads run out over Đà Nẵng's bay beside the Nam Ô bridge, loop 2D: no road
  *  over water but on a mapped bridge.) */
 export const BRIDGE_REACH = 0.12; // hex radii
+/** (x, y) on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span: a predicate. */
+export function onBridge(w, bridges) {
+  const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
+  return (x, y) => B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+}
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
   let f = grounds.get(key);
   if (!f) {
-    const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
-    f = (x, y) => landAt(w, x, y) || B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+    const on = onBridge(w, bridges);
+    f = (x, y) => (landAt(w, x, y) && !(riverBankAt(w, x, y)?.wide)) || on(x, y);
     grounds.set(key, f);
   }
   return f;
+}
+
+/** A road or railway point on a drawn river ribbon (water.js riverBank at BANK_S, widest in map units): null off it,
+ *  else {x, y} on its own bank BANK_PAD past the edge; wide on water over 2 × BANK_WIDE (no land line, roadGround).
+ *  A crossing keeps its line: each half goes to its own bank. (Loop 2D: 46 road and 7 rail runs along the ribbons.) */
+export const BANK_S = 8, BANK_PAD = 0.4, BANK_WIDE = 0.85; // css px per map unit; map units (80 m, 170 m)
+const banks = new WeakMap(); // w → {rw: the measured widths (ext/water2d) it was built for, f}
+export function riverBankAt(w, x, y) {
+  let b = banks.get(w);
+  if (!b || b.rw !== w.riverWidths) banks.set(w, (b = { rw: w.riverWidths, f: w.raw?.rivers?.length ? riverBank(w, BANK_S, BANK_PAD) : null }));
+  const p = b.f?.(x, y);
+  if (p) p.wide = p.hw > BANK_WIDE;
+  return p || null;
 }
 
 // --- network geometry ----------------------------------------------------------------------------------------------
@@ -64,18 +83,29 @@ function dirTo(grid, a, b) {
  * offsetOf(a, b) → km to shift the link sideways (0 = on the centre line). The shift goes to one fixed physical side
  * of the line (below it, leaning right), so it is the same seen from either end and a run of links never swaps sides.
  */
-function buildPieces(w, links, classes, offsetOf = null, ground = null) {
+function buildPieces(w, links, classes, offsetOf = null, ground = null, bank = null) {
   const { grid } = w;
   const R = grid.R;
-  // (a piece leaving the ground is sampled and cut there)
-  const N = 32, px = new Float64Array(N + 1), py = new Float64Array(N + 1);
+  // (a piece leaving the ground is sampled and cut there; one on a river is moved to its bank, bank(x, y) → {x, y} | null)
+  const N = 96, px = new Float64Array(N + 1), py = new Float64Array(N + 1);
+  const toBank = () => {
+    let moved = false;
+    if (bank) for (let k = 0; k <= N; k++) {
+      const b = bank(px[k], py[k]);
+      if (b) { px[k] = b.x; py[k] = b.y; moved = true; }
+    }
+    return moved;
+  };
   const cut = (p) => {
     let pen = false;
     for (let k = 0; k <= N; k++) {
       if (!ground(px[k], py[k])) { pen = false; continue; }
+      if (pen && !ground((px[k - 1] + px[k]) / 2, (py[k - 1] + py[k]) / 2)) pen = false; // (a step from bank to bank over wide water)
       if (pen) p.lineTo(px[k], py[k]); else { p.moveTo(px[k], py[k]); pen = true; }
     }
   };
+  // (every third sample first: most pieces are clear and keep their curve)
+  const clear = () => { for (let k = 0; k <= N; k += 3) if (!ground(px[k], py[k]) || bank?.(px[k], py[k])) return false; return true; };
   const allOn = () => { for (let k = 0; k <= N; k++) if (!ground(px[k], py[k])) return false; return true; };
   const byCell = new Map(); // cell → [{d, cls, vx, vy}]
   const add = (i, d, cls, vx, vy) => {
@@ -112,12 +142,12 @@ function buildPieces(w, links, classes, offsetOf = null, ground = null) {
       if (mine.length === 2) {
         // a through road: one smooth curve, tangent to both links where it crosses the hex edges
         if (ground) for (let k = 0; k <= N; k++) { const u = k / N, a = 1 - u; px[k] = a * a * ends[0][0] + 2 * a * u * hx + u * u * ends[1][0]; py[k] = a * a * ends[0][1] + 2 * a * u * hy + u * u * ends[1][1]; }
-        if (ground && !allOn()) cut(p);
+        if (ground && !clear() && (toBank() || !allOn())) cut(p);
         else { p.moveTo(ends[0][0], ends[0][1]); p.quadraticCurveTo(hx, hy, ends[1][0], ends[1][1]); }
       } else {
         for (const e of ends) {
           if (ground) for (let k = 0; k <= N; k++) { px[k] = hx + ((e[0] - hx) * k) / N; py[k] = hy + ((e[1] - hy) * k) / N; }
-          if (ground && !allOn()) cut(p); // (cut, not left out: the movers run every link, street/geom chainRoads)
+          if (ground && !clear() && (toBank() || !allOn())) cut(p); // (cut, not left out: the movers run every link, street/geom chainRoads)
           else { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
         }
       }
@@ -138,11 +168,15 @@ export function prepareNetwork(w, infra) {
   const R = w.grid.R;
   // Rail on a road link runs alongside it (a fifth of a hex to the side); elsewhere on the centre line.
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
-  const roadTiles = buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges));
+  const ground = roadGround(w, infra?.bridges), reach = BRIDGE_REACH * R, B = infra?.bridges || [];
+  const bank = (x, y) => { const b = riverBankAt(w, x, y); return b && !b.wide && !B.some((q) => segDist(x, y, q[0], q[1], q[2], q[3]) <= reach) ? b : null; };
+  const roadTiles = buildPieces(w, roads, [1, 0], null, ground, bank);
   bridgeSpans(w, roads, infra?.bridges || [], roadTiles);
   return {
     roads: roadTiles,
-    rail: buildPieces(w, rail, [1, 0], railOff),
+    // (the rail on the same ground: its 5 km hex links ran out over the sea along the coast, Đà Nẵng's bay, Nha Trang,
+    // Quảng Ngãi, Nghệ An; owner, Đà Nẵng: a railway over the sea)
+    rail: buildPieces(w, rail, [1, 0], railOff, ground, bank),
     roadLinks,
     counts: { roads: roads.length, rail: rail.length },
   };

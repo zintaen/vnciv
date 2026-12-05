@@ -3175,7 +3175,7 @@ rows when the file is missing); traffic keeps one-way streets and OSM turn restr
 street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
 one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
 decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
-zoom) to 0.94 at 170 px; the streets draw above the city tiles (z 61) and come in with it. Veil and streets are drawn
+zoom) to 0.94 at 170 px; the streets draw above the city tiles (z 61) and come in with it. Under the streets, at the veil's alpha, the real buildings (owner 2026-12-04): every own footprint of the C14 street tiles over the square (OSM outlines, then the Microsoft and Google footprints where OSM has none: the rows the role-play and the 2.5D atlas build from, read through `game/detail/archive.js`, the tiles' one LRU shared with people/life2d.js; no second source and no new file), each ring simplified at 2.5 m as the streets, filled flat in the city art's roof colours over a 1 px shadow; in models mode they step aside by the 2.5D world's alpha past zoom 40 (`app.atlas25d.alphaOf`). Regress "squares 2D" (web/dev/squares2d.js): every square with footprints in its core has ≥ 90 % of its built 100 m cells covered at s 40. Veil and streets are drawn
 on a scratch canvas and faded out together towards the square's edge (full from 650 m inside it, gone 150 m inside it,
 smoothstep; the shared traffic fades the same way, `edgeFade`), so the square never reads as a box. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
 2 px wide; per tile and class the edges are chained end to end into single sub-paths and simplified to 2.5 m (under a
@@ -3503,7 +3503,9 @@ The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.
 How closely the 3D world matches OpenStreetMap, measured and gated (owner, 2026-12-01: roads ≤ 3 m mean offset from
 their OSM centre lines in the scenes and the street tiles, widths may be stylised; signature landmarks ≤ 2 m and ≤ 5°
 from their OSM footprints where one exists). `uv run --group h3 python tools/accuracy.py [--gate] [--json out]`
-(needs the local archives and `data/interim/osmfull/osm.sqlite`); `tools/regress/checks/230_accuracy.py` runs `--gate`;
+(needs the local archives and `data/interim/osmfull/osm.sqlite`, or its extract `accuracy.sqlite`: `--extract` builds it,
+`--publish` puts it on the tiles CDN (data/accuracy-extract.json), CI's accuracy job fetches it (`--fetch`), `tools/store.py`
+backs it up in the private store; identical numbers); `tools/regress/checks/230_accuracy.py` runs `--gate`;
 `tests/test_accuracy.py` proves the measures on synthetic shapes and checks the catalog's form (no data needed).
 
 * **Roads**: every drawn row (world/streets.js fitScene keeps a row's centre line, fitting only its width) sampled

@@ -10,7 +10,7 @@
 // dialogue and the Map panel notes like the atlas's).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { loadCatalog, visualOf, archetype, pick, slotOf, seedOf } from "../../core/entities.js";
-import { dayOf, moodOf, regionOf, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
+import { dayOf, moodOf, regionOf, lifePlace, placeId, densityIndex, landcoverOf, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
 import { charIds } from "./chars.js";
 import { freshWeather, VN_MS } from "../../core/clock.js";
 import { getAsset, needLevel } from "./assets.js";
@@ -29,9 +29,31 @@ function inPoly(r, x, y) {
   return c;
 }
 
-/** The scene's places with daily life: [{id, kind, x, y, r, poly?}] (scene metres). */
-export function scenePlaces(C) {
-  const out = [];
+/** The atlas's records of the places in the scene square (data/life_places.json: the atlas's own worship points, parks
+ *  and weekly markets, and the communes' density) → {rows(kind), place(row), landAt(x, y)}, or null without them. A
+ *  place matched to its record takes the atlas's identity (core/life lifePlace: id, kind, weekday, region, land
+ *  cover), so the map and the role-play fill it with the same people. */
+export function atlasOf(C, places, vehmix = null) {
+  const M = C.map;
+  if (!M || !places) return null;
+  const mu = M.m_per_unit || 200, h = (C.half_m || 1500) + 50, density = densityIndex(places.density), elev = sceneElev(C), lat = C.origin?.lat ?? 16;
+  const rows = (kind, st = 2) => {
+    const out = [], f = places[kind] || [];
+    for (let k = 0; k + st <= f.length; k += st) {
+      const x = (f[k] - M.x) * mu, y = (M.y - f[k + 1]) * mu;
+      if (Math.abs(x) < h && Math.abs(y) < h) out.push({ kind, mx: f[k], my: f[k + 1], x, y, wd: st > 2 ? f[k + 2] : undefined });
+    }
+    return out;
+  };
+  return { rows, place: (r) => lifePlace(r.kind, r.mx, r.my, { weekday: r.wd, vehmix, lat, elev, density }),
+    landAt: (x, y) => landcoverOf(density(M.x + x / mu, M.y - y / mu)) };
+}
+const nearest = (list, x, y, maxM, used) => { let b = null, bd = maxM; for (const r of list) { const d = Math.hypot(r.x - x, r.y - y); if (d < bd && !used.has(r)) { bd = d; b = r; } } if (b) used.add(b); return b; };
+export const WORSHIP_M = 40, MARKET_M = 200; // (a landmark and its atlas record: the same OSM place, ≤ 16 m apart in hn and hcm)
+
+/** The scene's places with daily life: [{id, kind, x, y, r, poly?, region?, landcover?}] (scene metres). A: atlasOf. */
+export function scenePlaces(C, A = null) {
+  const out = [], used = new Set(), aParks = A?.rows("park") || [];
   (C.parks || []).forEach((r, i) => {
     const a = polyArea(r);
     if (a < 500) return;
@@ -46,7 +68,9 @@ export function scenePlaces(C) {
       if (!best) return;
       [x, y] = best;
     }
-    out.push({ id: `${C.id}:park:${i}`, kind: "park", x, y, r: Math.min(40, Math.max(9, Math.sqrt(a / Math.PI) * 0.8)), poly: r });
+    const rad = Math.min(40, Math.max(9, Math.sqrt(a / Math.PI) * 0.8)), at = aParks.find((p) => !used.has(p) && inPoly(r, p.x, p.y)); // (the atlas's park centre inside this polygon)
+    if (at) { used.add(at); out.push({ ...A.place(at), x: at.x, y: at.y, r: rad, poly: r }); return; }
+    out.push({ id: `${C.id}:park:${i}`, kind: "park", x, y, r: rad, poly: r });
   });
   (C.water || []).forEach((r, i) => { // lake shores: a few spots 7 m out from the water's edge
     if (polyArea(r) < 3000) return;
@@ -56,27 +80,33 @@ export function scenePlaces(C) {
       out.push({ id: `${C.id}:lake:${i}:${k}`, kind: "lake", x: vx + ((vx - cx) / L) * 9, y: vy + ((vy - cy) / L) * 9, r: 8 });
     }
   });
-  (C.markets || []).forEach((m, i) => out.push({ id: `${C.id}:market:${i}`, kind: "market", x: m.x, y: m.y, r: 20 }));
-  (C.landmarks || []).forEach((l, i) => { if (l.kind === "place_of_worship") out.push({ id: `${C.id}:worship:${i}`, kind: /^Nhà thờ|church|cathedral/i.test(l.name) ? "church" : "pagoda", x: l.x, y: l.y, r: 14 }); });
+  const aMk = A?.rows("market", 3) || [], aWs = A ? [...A.rows("pagoda"), ...A.rows("church")] : [];
+  (C.markets || []).forEach((m, i) => { const at = nearest(aMk, m.x, m.y, MARKET_M, used); out.push(at ? { ...A.place(at), x: m.x, y: m.y, r: 20 } : { id: `${C.id}:market:${i}`, kind: "market", x: m.x, y: m.y, r: 20 }); });
+  for (const at of aMk) if (!used.has(at)) out.push({ ...A.place(at), x: at.x, y: at.y, r: 20 }); // (a weekly market the scene's OSM marketplaces miss: where the atlas has it)
+  (C.landmarks || []).forEach((l, i) => {
+    if (l.kind !== "place_of_worship") return;
+    const at = nearest(aWs, l.x, l.y, WORSHIP_M, used); // (its kind too: the atlas's religion, not the name)
+    out.push(at ? { ...A.place(at), x: l.x, y: l.y, r: 14 } : { id: `${C.id}:worship:${i}`, kind: /^Nhà thờ|church|cathedral/i.test(l.name) ? "church" : "pagoda", x: l.x, y: l.y, r: 14 });
+  });
   return out;
 }
 
 /** The OpenStreetMap schools (schools.json rows, map units) inside the scene square, in scene metres (logic.js toLocal). */
-export function schoolPlaces(C, doc) {
+export function schoolPlaces(C, doc, A = null) {
   const out = [], m = C.map?.m_per_unit || 200, h = (C.half_m || 1500) - 20;
   if (!C.map) return out;
   for (const r of doc?.rows || []) {
     const x = (r[0] - C.map.x) * m, y = (C.map.y - r[1]) * m;
-    if (Math.abs(x) < h && Math.abs(y) < h) out.push({ id: `${C.id}:school:${Math.round(x)}:${Math.round(y)}`, kind: "school", x, y, r: 14, name: r[2] });
+    if (Math.abs(x) < h && Math.abs(y) < h) out.push({ ...(A ? A.place({ kind: "school", mx: r[0], my: r[1] }) : { id: placeId("school", r[0], r[1]), kind: "school" }), x, y, r: 14, name: r[2] });
   }
   return out;
 }
 
 /** The scene's region and land cover for the catalog (its province's vehmix row; the northern mountains by the scene's
  *  median ground height, ≥ 300 m; a city past 6000 buildings). */
+const sceneElev = (C) => { const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b); return zs.length ? zs[zs.length >> 1] : 0; };
 function sceneCtx(C, vehmix) {
-  const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
-  return { region: regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev }), landcover: (C.buildings?.length || 0) > 6000 ? "city" : "town" };
+  return { region: regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev: sceneElev(C) }), landcover: (C.buildings?.length || 0) > 6000 ? "city" : "town" };
 }
 /** The world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
  *  street trees; the sidewalk crowd) filled with the catalog's kinds for this scene's region, month and hour (spawn.json
@@ -105,14 +135,15 @@ let pre = null;
 export const prefetch = () => (pre ||= Promise.all([loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }), fetch(new URL("data/vehmix.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, v]) => v));
 
 /** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
-export function createLife({ world, C, crowd, phone, vehmix = null, schools = null, ms = null }) {
+export function createLife({ world, C, crowd, phone, vehmix = null, schools = null, places = null, ms = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
   const { region, landcover } = sceneCtx(C, vehmix);
   const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150;
   const rings = (world.life?.().crowd || []).filter((o) => o.rad > 0 && !o.p && !o.legs); // the world's walkers circling a market or landmark
   const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) && !sp.occ?.hit(x, y, r) && // (world/place.js occupancy: trunks, posts, the shops' bikes, stalls, parked vehicles)
     rings.every((o) => Math.abs(Math.hypot(x - o.x, y - o.y) - o.rad) > 1.2 + r);
-  const fixed = [...scenePlaces(C), ...schoolPlaces(C, schools)].map((p) => ({ ...p, region }));
+  const A = atlasOf(C, places, vehmix); // (places: data/life_places.json; the atlas's identity for the places it knows)
+  const fixed = [...scenePlaces(C, A), ...schoolPlaces(C, schools, A)].map((p) => (p.region ? p : { ...p, region, landcover: A?.landAt(p.x, p.y) ?? landcover }));
   let shops = [], shopsAt = null, ready = false, lastAt = -1e9, lastP = [1e9, 1e9];
   const plans = new Map(), shown = new Map(); // place id → plan; member key → {m, g, j, p}
   let catP = null; // (a failed load is tried again 3 s later)

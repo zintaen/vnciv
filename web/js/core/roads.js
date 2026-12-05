@@ -29,7 +29,8 @@ export function signInfo(raw) {
 /** The scene's road document → {nodes [{x, y, e: [edge ids], ctrl?}], edges [{id, a, b, pts (Float64Array flat),
  *  cum, len, cls (0–7), flags, oneway (+1 a→b only, −1 b→a only, 0 both), lanes, lanesF, lanesB, maxspeed (km/h or 0
  *  per direction: maxF, maxB), width (m, the OSM width tag, 0 = none), layer, name, ref, osm}], restr Map("from:node" → [{to, kind, scope}]), signs, plates,
- *  strings, doc}. `keep(cls, flags)` filters edges (default: all). */
+ *  strings, doc}. `keep(cls, flags)` filters edges (default: all).
+ * @param {(cls: number, flags: number) => boolean} [keep] */
 export function decodeRoads(doc, keep = () => true) {
   const S = doc.strings, str = (i) => (i >= 0 ? S[i] : null), N = doc.nodes;
   const nodes = [];
@@ -65,6 +66,10 @@ export function decodeRoads(doc, keep = () => true) {
   return { nodes, edges, restr, signs, plates, strings: S, doc };
 }
 
+/** The road classes vehicles drive (0–4): the one filter every drive graph decodes with (core/simworker.js graphFor,
+ *  the role-play's live.js and its detail tiles). */
+export const DRIVEN = (cls) => cls <= 4;
+
 /** May a vehicle travel edge e in direction dir (+1 a→b, −1 b→a)? */
 export const allowed = (e, dir) => !e.oneway || e.oneway === dir;
 
@@ -84,7 +89,9 @@ export function forbidden(restr, from, n, to, group = "car") {
   return only != null && only !== to;
 }
 
-/** Fetch and decode a scene's roads (null when the file is missing: callers keep their fallback). */
+/** Fetch and decode a scene's roads (null when the file is missing: callers keep their fallback).
+ * @param {string} id
+ * @param {{base?: string, fetch?: typeof fetch, keep?: (cls: number, flags: number) => boolean}} [opts] */
 export async function loadRoads(id, { base = "data/core/roads/", fetch: f = globalThis.fetch, keep } = {}) {
   try {
     const r = await f(`${base}${encodeURIComponent(id)}.json`);

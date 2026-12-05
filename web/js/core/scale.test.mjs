@@ -27,6 +27,15 @@ const rows = ["animal", "person"].flatMap((d) => JSON.parse(readFileSync(new URL
 const len = (re) => { const a = rows.find((r) => re.test(r.id)); const t = a?.visual?.scale?.true_m; return t ? Math.max(...t) : null; };
 const buffalo = len(/buffalo/), person = len(/^person\./), duck = len(/duck/);
 assert.ok(buffalo > person && person > duck, JSON.stringify({ buffalo, person, duck }));
+// a person (1.7 m) stands about a storey of the city art's tube houses, never two (owner 2026-12-03: people as tall as
+// 3-4 storey houses at TP.HCM, zoom 14) from where the city art is drawn as tiles (hex radius 26) to the 2.5D band
+{
+  const { storeyPx } = await import("../render/art/city.js");
+  for (let r = 26; r <= 1000; r *= 1.1) assert.ok(symbolPxPerM(r) * 1.7 <= 1.75 * storeyPx(r), `a person is ${(symbolPxPerM(r) * 1.7 / storeyPx(r)).toFixed(2)} storeys at ${r.toFixed(0)}`);
+  const { figureRep, exaggeration } = await import("./scale.js");
+  assert.equal(figureRep(1), 1); assert.equal(figureRep(0.5), 1);
+  assert.ok(Math.abs(figureRep(exaggeration(350)) - 16) < 4, figureRep(exaggeration(350))); // (one figure for ~16 people at TP.HCM's zoom 14)
+}
 console.log("scale ok");
 
 // an upright thing (a 7.5 m lamp post) stands at most UPRIGHT_MAX_M tall on the law; a person, a bus (longer than tall) keep it

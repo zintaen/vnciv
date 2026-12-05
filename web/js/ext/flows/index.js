@@ -158,7 +158,7 @@ export function install(app) {
   const remember = (x, y, r, o) => { if (nHit < MAX) { hx[nHit] = x; hy[nHit] = y; hr[nHit] = r; who[nHit] = o; nHit++; } };
 
   // --- roads ---------------------------------------------------------------------------------------------------------
-  let infraRoads = null, nlVals = null, ground = null;
+  let infraRoads = null, infraBridges = null, nlVals = null, ground = null;
   // a chain into path p, lifted off where the road layer cuts its line (improvements.js roadGround: open water off a bridge)
   function trace(p, pl) {
     let pen = false;
@@ -172,7 +172,7 @@ export function install(app) {
     const links = infraRoads;
     const chains = [];
     for (const cls of [0, 1]) {
-      for (const pl of chainRoads(grid, links, cls)) {
+      for (const pl of chainRoads(grid, links, cls, infraBridges)) {
         if (pl.n < 2) continue;
         let sum = 0, k = 0;
         for (let i = 0; i < pl.n; i++) {
@@ -204,7 +204,7 @@ export function install(app) {
   }
 
   function build(flows, infra, nl) {
-    infraRoads = infra?.roads || [];
+    infraRoads = infra?.roads || []; infraBridges = infra?.bridges || null;
     ground = roadGround(app.w, infra?.bridges);
     nlVals = nl?.values || null;
     makeSprites();

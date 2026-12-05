@@ -6,7 +6,7 @@ import { hash } from "./plan.js";
 
 /** → {pl [chain or null], s0, s1 (arc lengths: from, to the seat)} per commuter C (people/index.js buildCities). */
 export function commuteRoutes(grid, infra, cities, C) {
-  const R = grid.R, roads = chainRoads(grid, infra?.roads || [], 1);
+  const R = grid.R, roads = chainRoads(grid, infra?.roads || [], 1, infra?.bridges);
   const near = cities.map((c) => {
     const out = [];
     roads.forEach((pl) => {

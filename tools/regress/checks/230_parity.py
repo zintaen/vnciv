@@ -31,7 +31,7 @@ def game(scene):
                 url=f"#game={scene}", ready="!!window.__app", init=GAME % scene,
                 steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live?.sim", 180000),
                        ("js", "import('./dev/parity.js').then(async (m) => { const R = []; for (const t of [" + runs + "]) R.push({ t, ...(await m.game3d({ t })) }); window.__PG = R; })"),
-                       ("until", "!!window.__PG", 240000), ("save", "r", "__PG"), ("js", "__game.exit()"), ("wait", 800)],
+                       ("until", "!!window.__PG", 240000), ("save", "r", "__PG"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                 expect="S.r.every((r) => r.all && r.all.n > 50 && r.all.miss + r.all.extra + r.all.kind + r.all.far === 0 && r.drawn.n > 0)"
                        " || (console.log(JSON.stringify(S.r)), false)")
 

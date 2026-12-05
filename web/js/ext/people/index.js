@@ -43,7 +43,7 @@ import { atlasReady, spriteQueue } from "../street/atlas.js";
 import { patternVariant } from "../twofive/kinds.js";
 import { atLen, P as AT, roadDrawn } from "../street/geom.js";
 import { roadWidths, onBridge } from "../../render/art/improvements.js";
-import { landAt, riverHalfWidthAt } from "../../render/art/water.js";
+import { landAt, waterDrawnAt, riverHalfWidthAt } from "../../render/art/water.js";
 import { cityGroundAt } from "../../render/art/city.js";
 import { symbolPxPerM } from "../../core/scale.js";
 
@@ -588,7 +588,9 @@ export function install(app) {
         const rr = (0.1 + 0.25 * hash(k, j)) * R, sp = (0.08 + 0.12 * hash(j, k)) * (j & 1 ? 1 : -1) * (ELDER.has(lk) ? 0.55 : 1), a = ph + j * 2.4 + tm * sp;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.7;
         const mdx = -Math.sin(a) * sp, mdy = Math.cos(a) * 0.7 * sp, aj = fr * pa * Math.min(1, lvl * 1.5) * fadeCount(j, xn);
-        if (fl) { // a sampan with its produce
+        if (fl) { // a sampan with its produce, on water the map draws (render/art/water.js, as life2d's boats; loop 2D r3:
+          // Cái Răng's evening boats circled up to 0.35 R round the market's point, 72 on land at s 10)
+          if (!waterDrawnAt(w, x, y, 1 / px, 2 * px)) continue;
           if (spr) qp("sampan", j, mdx, mdy, tm + j, x, y, ps * 2.6, aj * sprU, true);
           const va = spr ? aj * (1 - sprU) : aj;
           if (va > 0.02) { rect(x - ps * 1.1, y - ps * 0.25, ps * 2.2, ps * 0.5, HULL, va); rect(x - ps * 0.3, y - ps * 0.6, ps * 0.6, ps * 0.4, j % 2 ? GRN : YEL, va); }

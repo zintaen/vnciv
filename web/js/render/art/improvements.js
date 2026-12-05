@@ -56,6 +56,50 @@ export function roadGround(w, bridges) {
   return f;
 }
 
+/** A road point moved onto the mapped bridge it runs along (infrastructure.json bridges): a hex link that crosses water
+ *  is drawn where the real road crosses, not on the hex row beside it (loop 2D r6: Móng Cái's expressway ran 0.8 km south
+ *  of its mapped spans, cut into pills on the estuary's sandbars). snap(x, y, dx, dy) → [x, y] onto the nearest span
+ *  within SNAP_FULL hex radii whose direction is within 60° of (dx, dy), blended back to (x, y) by SNAP_REACH; null
+ *  off every span. One rule for the drawing (buildPieces) and the movers (ext/street/geom.js chainRoads). */
+export const SNAP_FULL = 0.2, SNAP_REACH = 0.4; // hex radii
+const snaps = new WeakMap(); // bridges array → snap
+export function bridgeSnap(R, bridges) {
+  if (!bridges?.length) return null;
+  let f = snaps.get(bridges);
+  if (f) return f;
+  const C = 4 * R, cells = new Map(), full = SNAP_FULL * R, reach = SNAP_REACH * R;
+  // (only spans in a mapped crossing a hex or more long, its segments joined end to end: a short river bridge keeps the
+  // hex road, which crosses there anyway)
+  // (ends within 1.5 units joined: the mapped carriageways leave gaps of up to ~1 unit between spans; 237 bridges, once)
+  const up = bridges.map((_, i) => i), find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+  bridges.forEach((b, i) => { for (let j = 0; j < i; j++) { const c = bridges[j]; if ([[b[0], b[1]], [b[2], b[3]]].some(([x, y]) => Math.hypot(x - c[0], y - c[1]) < 1.5 || Math.hypot(x - c[2], y - c[3]) < 1.5)) up[find(i)] = find(j); } });
+  const len = new Map(); bridges.forEach((b, i) => len.set(find(i), (len.get(find(i)) || 0) + Math.hypot(b[2] - b[0], b[3] - b[1]) / 2)); // (both carriageways: half)
+  const long = bridges.filter((_, i) => len.get(find(i)) >= R);
+  if (!long.length) return null;
+  for (const b of long) for (let gx = Math.floor((Math.min(b[0], b[2]) - reach) / C); gx <= Math.floor((Math.max(b[0], b[2]) + reach) / C); gx++)
+    for (let gy = Math.floor((Math.min(b[1], b[3]) - reach) / C); gy <= Math.floor((Math.max(b[1], b[3]) + reach) / C); gy++) {
+      const k = `${gx},${gy}`; (cells.get(k) || cells.set(k, []).get(k)).push(b);
+    }
+  f = (x, y, dx, dy) => {
+    const list = cells.get(`${Math.floor(x / C)},${Math.floor(y / C)}`);
+    if (!list) return null;
+    const dl = Math.hypot(dx, dy) || 1;
+    let best = null, bd = reach;
+    for (const b of list) {
+      const ux = b[2] - b[0], uy = b[3] - b[1], ul = Math.hypot(ux, uy) || 1;
+      if (Math.abs((ux * dx + uy * dy) / (ul * dl)) < 0.5) continue; // (a road beside a bridge, not along it: within 60°, a hex chord's slack)
+      const t = Math.max(0, Math.min(1, ((x - b[0]) * ux + (y - b[1]) * uy) / (ul * ul))), qx = b[0] + t * ux, qy = b[1] + t * uy, d = Math.hypot(x - qx, y - qy);
+      if (d < bd) { bd = d; best = [qx, qy]; }
+    }
+    if (!best) return null;
+    const a = bd <= full ? 1 : (reach - bd) / (reach - full);
+    return [x + (best[0] - x) * a, y + (best[1] - y) * a];
+  };
+  f.near = (x, y) => { const gx = Math.floor(x / C), gy = Math.floor(y / C); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (cells.has(`${gx + i},${gy + j}`)) return true; return false; }; // (a mapped bridge within a few hexes)
+  snaps.set(bridges, f);
+  return f;
+}
+
 /** A road or railway point on a drawn river ribbon (water.js riverBank at BANK_S, widest in map units): null off it,
  *  else {x, y} on its own bank BANK_PAD past the edge; wide on water over 2 × BANK_WIDE (no land line, roadGround).
  *  A crossing keeps its line: each half goes to its own bank. (Loop 2D: 46 road and 7 rail runs along the ribbons.) */
@@ -83,7 +127,7 @@ function dirTo(grid, a, b) {
  * offsetOf(a, b) → km to shift the link sideways (0 = on the centre line). The shift goes to one fixed physical side
  * of the line (below it, leaning right), so it is the same seen from either end and a run of links never swaps sides.
  */
-function buildPieces(w, links, classes, offsetOf = null, ground = null, bank = null) {
+function buildPieces(w, links, classes, offsetOf = null, ground = null, bank = null, snap = null) {
   const { grid } = w;
   const R = grid.R;
   // (a piece leaving the ground is sampled and cut there; one on a river is moved to its bank, bank(x, y) → {x, y} | null)
@@ -96,6 +140,16 @@ function buildPieces(w, links, classes, offsetOf = null, ground = null, bank = n
     }
     return moved;
   };
+  // (onto a mapped bridge the piece runs along, bridgeSnap: then drawn as its samples, cut only where still off the ground)
+  const snapped = (dx, dy) => { // (dx, dy): the piece's chord, as street/geom.js chainRoads snaps it
+    let moved = false;
+    if (snap) for (let k = 0; k <= N; k++) {
+      const q = snap(px[k], py[k], dx, dy);
+      if (q) { px[k] = q[0]; py[k] = q[1]; moved = true; }
+    }
+    return moved;
+  };
+  const nearSpan = (dx, dy) => { if (snap) for (let k = 0; k <= N; k++) if (snap(px[k], py[k], dx, dy)) return true; return false; };
   const cut = (p) => {
     let pen = false;
     for (let k = 0; k <= N; k++) {
@@ -142,12 +196,13 @@ function buildPieces(w, links, classes, offsetOf = null, ground = null, bank = n
       if (mine.length === 2) {
         // a through road: one smooth curve, tangent to both links where it crosses the hex edges
         if (ground) for (let k = 0; k <= N; k++) { const u = k / N, a = 1 - u; px[k] = a * a * ends[0][0] + 2 * a * u * hx + u * u * ends[1][0]; py[k] = a * a * ends[0][1] + 2 * a * u * hy + u * u * ends[1][1]; }
-        if (ground && !clear() && (toBank() || !allOn())) cut(p);
+        const dx = ends[1][0] - ends[0][0], dy = ends[1][1] - ends[0][1];
+        if (ground && (!clear() || nearSpan(dx, dy)) && (snapped(dx, dy) | toBank() || !allOn())) cut(p);
         else { p.moveTo(ends[0][0], ends[0][1]); p.quadraticCurveTo(hx, hy, ends[1][0], ends[1][1]); }
       } else {
         for (const e of ends) {
           if (ground) for (let k = 0; k <= N; k++) { px[k] = hx + ((e[0] - hx) * k) / N; py[k] = hy + ((e[1] - hy) * k) / N; }
-          if (ground && !clear() && (toBank() || !allOn())) cut(p); // (cut, not left out: the movers run every link, street/geom chainRoads)
+          if (ground && (!clear() || nearSpan(e[0] - hx, e[1] - hy)) && (snapped(e[0] - hx, e[1] - hy) | toBank() || !allOn())) cut(p); // (cut, not left out: the movers run every link, street/geom chainRoads)
           else { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
         }
       }
@@ -170,7 +225,7 @@ export function prepareNetwork(w, infra) {
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
   const ground = roadGround(w, infra?.bridges), reach = BRIDGE_REACH * R, B = infra?.bridges || [];
   const bank = (x, y) => { const b = riverBankAt(w, x, y); return b && !b.wide && !B.some((q) => segDist(x, y, q[0], q[1], q[2], q[3]) <= reach) ? b : null; };
-  const roadTiles = buildPieces(w, roads, [1, 0], null, ground, bank);
+  const roadTiles = buildPieces(w, roads, [1, 0], null, ground, bank, bridgeSnap(R, infra?.bridges));
   bridgeSpans(w, roads, infra?.bridges || [], roadTiles);
   return {
     roads: roadTiles,

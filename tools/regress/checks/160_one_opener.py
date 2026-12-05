@@ -8,7 +8,8 @@ CHECKS = [
     dict(name="one opener: phone, the same", url="?lang=en", vp=(390, 844), phone=True, steps=one_opener_steps(True), expect=ONE_EXPECT),
     dict(name="one opener: role-play's top row, each dialog on one control; the quests follow-up, party map and account link are gone; no generation journey (removed 2026-11-30)",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1200), ("save", "game", ONE_OPENER),
-                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "!!document.querySelector('.gm .gm-jr, .gm .gm-jbtn, .gm [data-opens=game-journey]')"), ("js", "__game.exit()"), ("wait", 800)],
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"),
+                ("until", "['game-account','notebook','game-quests','game-travel'].every((k) => !!document.querySelector(`.gm [data-opens=${k}]`))", 20000), ("save", "game", ONE_OPENER),
+                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "!!document.querySelector('.gm .gm-jr, .gm .gm-jbtn, .gm [data-opens=game-journey]')"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="!S.game.length && S.jr === false && ['game-account','notebook','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
 ]

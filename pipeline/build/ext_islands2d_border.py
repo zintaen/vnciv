@@ -34,7 +34,7 @@ RULES = {
               "only to tell the land border from the coast.",
     "geometry": "ring: the mainland's outer ring (the arcs one province uses, joined), delta-encoded integers of map "
                 f"units × {Q}; land: [first, last] point index ranges of the ring that are land border (more than "
-                f"{COAST_KM} km from the OSM coast, within {FOREIGN_HEXES} hexes of a neighbour's hex), simplified (Douglas–Peucker) at the "
+                f"{COAST_KM} km from the OSM coast, within {FOREIGN_HEXES} hexes of a neighbour's hex; the longest such run only: the land border is one line), simplified (Douglas–Peucker) at the "
                 "level's land tolerance, the rest at its coast tolerance; inner: the provinces' shared borders at the "
                 "level's inner tolerance.",
     "use": "Drawing only: the border lines from the coast zoom in, and the land fill clipped to the land border. The "
@@ -111,6 +111,19 @@ def land_flags(W, xy, owner):
             if e - k + 1 < MIN_RUN and k > 0 and e < len(f) - 1:
                 f[k:e + 1] = not want
             k = e + 1
+    # the mainland's land border is one line, Hà Tiên to Móng Cái: every other run is coast (the estuary south of Móng
+    # Cái: four runs of the admin ring 1-2 km from the OSM coast and near China's hexes were drawn as the national
+    # border on Vietnamese land, with China's ground painted beyond them)
+    runs, k = [], 0
+    while k < len(f):
+        e = k
+        while e + 1 < len(f) and f[e + 1] == f[k]:
+            e += 1
+        if f[k]:
+            runs.append((e - k + 1, k, e))
+        k = e + 1
+    for _, k, e in sorted(runs)[:-1]:
+        f[k:e + 1] = False
     return f
 
 

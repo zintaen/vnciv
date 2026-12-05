@@ -36,6 +36,16 @@ item when its fix is on main.
   - Owner decision: the OSM rivers (#68) are drawn as lines in the waterways layer (on by default). Wide ones
     (Hương at Huế) are lines, not water areas. Options: (a) keep lines (now); (b) add their OSM water areas to the
     lazy layer (more data, lazy); (c) move them into world.json (eager growth, owner only).
+- Round r4 (2026-12-05) findings left open (`#at` = cam x, y, scale; sprites unless "models"):
+  - **Owner decision:** building-like art over true size outside the 2.5D seam: the terrain's village and stilt-house
+    stamps (render/art/terrain.js, near LOD; a stilt house ~50 px at Sa Pa s 6, about 300x), the suburb rows
+    (suburbBuild), and the site/wonder icons with name plates (render/art/sites.js, Mỹ Sơn s 10). The seam's buildings
+    (regions, heritage, lighthouses) now follow the law.
+  - Móng Cái s 10 (5226.3, 1233.2): the expressway is drawn in cut pieces ("pills") wherever landAt says water and no
+    mapped bridge carries it; and east of the town (Trà Cổ) the coast band draws dark-green rings in the hex lobes'
+    shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).
+  - Phú Quốc has no town art (no cities.json tile), so its towns have no night lights; lights need the towns drawn
+    first (OSM buildings, owner decision of 2026-12-04).
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:

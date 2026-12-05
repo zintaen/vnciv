@@ -18,12 +18,13 @@
 // the last good file in place, so this only happens before its first run.)
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
-import { lonLatToMap, parseGfs, rainLevel, LIGHTNING_MM } from "./geo.js";
+import { lonLatToMap, parseGfs, rainLevel, LIGHTNING_MM, freezingCells } from "./geo.js";
+import { setFreezing, snowSeason } from "../../render/art/terrain.js";
 import { createSound } from "./sound.js";
 import { createWind } from "./wind.js";
 
 export { WEATHER_URL as DATA } from "../../core/clock.js";
-import { WEATHER_URL as DATA, freshDoc } from "../../core/clock.js";
+import { WEATHER_URL as DATA, freshDoc, now as clockNow } from "../../core/clock.js";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
 const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
 const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on
@@ -50,6 +51,9 @@ export function install(app) {
   badge.className = "at-badge"; // a row in the "Lúc này" chip's details (renderBadge)
   badge.hidden = true;
   addEventListener("online", () => { if (wanted() && status === "fail") load(); });
+  // the world clock moved into or out of the cold season: the peaks' snow changes (render/art/terrain.js snowSeason)
+  let cold = snowSeason(clockNow());
+  app.on?.("clock", () => { if (snowSeason(clockNow()) !== cold) { cold = !cold; app.invalidate?.(); } });
   // --- data ---------------------------------------------------------------------------------------------------------
   async function load() {
     if (status === "loading" || status === "ok") return;
@@ -87,6 +91,8 @@ export function install(app) {
     const vn = cur.filter((p) => p.label);
     for (const p of cur) if (!p.label && wet0(p.x, p.y)) p.label = vn.some((q) => Math.abs(q.i - p.i) <= 2 && Math.abs(q.j - p.j) <= 2);
     cloudMask = null;
+    // the peaks' snow: where the live weather says the summit freezes (render/art/terrain.js), only from a fresh file
+    if (setFreezing(freshDoc(d, clockNow()) ? freezingCells(d, w) : null)) app.invalidate?.();
     status = "ok";
     wind.setDoc(d);
     buildStreaks();

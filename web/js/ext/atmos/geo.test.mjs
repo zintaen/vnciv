@@ -63,3 +63,26 @@ console.log("atmos geo ok");
   assert.equal(sampleField(f, -5, 10, o), false);
   console.log("atmos wind ok");
 }
+
+// the peaks' snow (render/art/terrain.js, owner 2026-12-05): only in the cold season (Dec–Feb, Vietnam's calendar) or
+// where the live weather freezes the summit; never in June from the month alone
+{
+  const { freezingCells } = await import("./geo.js");
+  const T = await import("../../render/art/terrain.js");
+  assert.equal(T.snowAt(0, Date.parse("2026-06-15T03:00:00Z")), false, "no snow in June");
+  assert.equal(T.snowAt(0, Date.parse("2026-01-15T03:00:00Z")), true, "snow in January");
+  assert.equal(T.snowAt(0, Date.parse("2026-11-30T18:00:00Z")), true, "1 December 01:00 in Vietnam is the cold season");
+  assert.equal(T.snowAt(0, Date.parse("2026-03-01T03:00:00Z")), false, "March is out");
+  // a 2-cell world: cell 0 a 3100 m summit over a 1900 m mean, cell 1 low ground; GFS 6 °C there: 6 - 6.5 * 1.2 < 0
+  const [x0, y0] = lonLatToMap(103.77, 22.3), [x1, y1] = lonLatToMap(105.8, 21.0);
+  const w = { raw: { owner: [0, 0], elev: [1900, 20], elev_max: [3100, 40] }, grid: { cx: (i) => [x0, x1][i], cy: (i) => [y0, y1][i] } };
+  const doc = (t) => ({ grid: { lat0: 20, lon0: 103, step: 0.5, nlat: 8, nlon: 8 }, t: new Array(64).fill(t) });
+  assert.deepEqual([...freezingCells(doc(6), w)], [0], "a summit 1.2 km over its cell's mean freezes at 6 °C");
+  assert.deepEqual([...freezingCells(doc(9), w)], [], "and not at 9 °C");
+  assert.equal(T.setFreezing(new Set([5])), true);
+  assert.equal(T.snowAt(5, Date.parse("2026-06-15T03:00:00Z")), true, "a freezing summit snows in June");
+  assert.equal(T.snowAt(6, Date.parse("2026-06-15T03:00:00Z")), false);
+  assert.equal(T.setFreezing(new Set([5])), false, "the same set: no re-render");
+  assert.equal(T.setFreezing(null), true);
+  console.log("atmos snow ok");
+}

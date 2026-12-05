@@ -14,9 +14,9 @@ import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.j
 import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
-import { setModelDraw, setAside, setOut, CARRIER } from "./hook.js";
-import { archetypesOf } from "../../core/entities.js";
-import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
+import { setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
+import { archetypesOf, buildingHeight, loadDomain } from "../../core/entities.js";
+import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000, LAMP_MIN_PX = 0.8;
@@ -26,6 +26,7 @@ const TAU = 2 * Math.PI;
 export function start(app) {
   const M = app.motion, S = app.streets;
   if (!M || app.twofive) return; // (ext/atlas25d may start it first)
+  for (const d of ["building", "structure"]) loadDomain(d); // (their true heights: buildingHeight, below)
   const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
@@ -161,7 +162,7 @@ export function start(app) {
   // size, never on the figures' law: a 2.5 m market stall on it stood 50 px wide over TP.HCM's markets, larger than the
   // houses beside it (loop 2D); and whatever the catalog itself sizes by its true height (scale.unit "h": a village
   // well, road signs), the well stood 58 px as a dark blob over TP.HCM at night. By model, refreshed while the domains land.
-  const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, TRUE_MIN_PX = 4, FLOOR_RPX = 110, FLOOR_PX = 6;
+  const TRUE_RE = /^(building|structure)\.|^prop\.(stall|street_trade)\./, M_PER_U = 200, FLOOR_RPX = 110, FLOOR_PX = 6;
   // (a fixed pole of a prop, upright and taller than UPRIGHT_MAX_M: a street lamp, a flag; a structure, never a figure)
   const pole = (a) => { const m = a.visual?.scale?.true_m; return a.domain === "prop" && a.motion?.mover === "static" && Array.isArray(m) && m[1] > UPRIGHT_MAX_M && m[1] > Math.max(m[0], m[2]); };
   let trueSet = new Map(), trueAt = -1e9; // model → a prop (street furniture, a stall)?
@@ -219,6 +220,17 @@ export function start(app) {
     return true;
   }
   setModelDraw(viaModel);
+  // a building or structure handed over by its height (unit "h": the regions', the heritage and worship places') is never
+  // drawn over its true size (owner 2026-12-05, core/scale.js buildingPx): asked taller, at its true height; under
+  // TRUE_MIN_PX there, not at all (0: its layer draws its map symbol instead)
+  setFit((sheet, ctx, id, v, unit) => {
+    const m = modelFor(sheet, id, v);
+    if (m?.unit !== "h") return unit;
+    const H = buildingHeight(m.asset);
+    if (!(H > 0)) return unit;
+    const T = ctx.getTransform(), ask = (BOOST.h * unit * Math.hypot(T.a, T.b)) / (ctx.canvas.width / app.cam.w), b = buildingPx(ask, H, Rpx(app.cam));
+    return b && (unit * b) / ask;
+  });
   // (beyond the land border's line, up close, nothing of Vietnam's life is drawn: ext/islands2d/border.js, the line the
   // land is clipped to; the layers place it by the grid's 5 km hexes. The canvas's camera: this frame's while it is
   // open, as L.put reads it; else the map's)

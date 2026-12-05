@@ -45,3 +45,13 @@ console.log("scale ok");
   assert.equal(uprightFit(10, [0.5, 1.7, 0.3]), 10);
   assert.equal(uprightFit(10, [2.5, 3.2, 11]), 10);
 }
+
+// buildings never over their true size (owner 2026-12-05): asked taller, their true height; under TRUE_MIN_PX there, 0
+{
+  const { buildingPx, TRUE_MIN_PX, trueScale: ts } = await import("./scale.js");
+  assert.equal(buildingPx(30, 8, 250), 0, "an 8 m house asked 30 px at s 10 (0.4 px true): its layer's symbol");
+  assert.equal(buildingPx(30, 20, 1000), 20 * ts(1000), "a 20 m nhà rông at s 40: its true 4 px");
+  assert.equal(buildingPx(2, 20, 1000), 2, "asked under its true size: as asked");
+  assert.equal(buildingPx(8 * ts(250) * 1.0000001, 8, 250), 8 * ts(250) * 1.0000001, "at its true size (float noise): drawn, even under TRUE_MIN_PX");
+  assert.ok(TRUE_MIN_PX === 4);
+}

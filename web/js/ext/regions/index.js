@@ -25,9 +25,13 @@ import { atlasReady } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
 import { gaitT, swayDist } from "../../core/util.js";
 import { waterDrawnAt } from "../../render/art/water.js";
+import { lonLatToMap } from "../../core/util.js";
 import { cityHexes } from "../../render/art/city.js";
 import { clock, marketLevel, steamLevel, dayLevel, pickLevel, stageOf, iconPx, MID_RPX, NEAR_RPX, hash01, declutter, smooth, inSeason } from "./plan.js";
 import { regionsReady, hasKind, queue } from "./sprites.js";
+import { R_MODELS } from "../twofive/kinds.js";
+import { buildingHeight, loadDomain } from "../../core/entities.js";
+import { trueScale, TRUE_MIN_PX } from "../../core/scale.js";
 import { createCard, itemName, kindLabel } from "./card.js";
 
 const TAU = Math.PI * 2;
@@ -52,11 +56,11 @@ export function install(app) {
 
   // --- data (lazy: after the first frame, in an idle moment) -------------------------------------------------------------
   let D = null, items = [], loading = null, wx = [];
-  const ensure = () => (loading ||= app.loadData("regions").then((d) => {
+  const ensure = () => (loading ||= (loadDomain("building"), app.loadData("regions")).then((d) => {
     if (!d?.items) { if (typeof navigator !== "undefined" && !navigator.onLine) addEventListener("online", () => { loading = null; }, { once: true }); return; }
     D = d;
     items = d.items.filter((it) => Number.isFinite(it.x) && Number.isFinite(it.y))
-      .map((it, k) => ({ ...it, k, ph: hash01(k, 7), el: 30, lv: 0, st: it.stage || null, stage: null })) // st: the data's stage
+      .map((it, k) => { const [tx, ty] = Number.isFinite(it.lat) ? lonLatToMap(it.lon, it.lat) : [it.x, it.y]; return { ...it, k, ph: hash01(k, 7), el: 30, lv: 0, st: it.stage || null, stage: null, sx: it.x, sy: it.y, tx, ty }; }) // st: the data's stage; sx, sy: the data's point (spread round a shared place), tx, ty: its true one
       .sort((a, b) => PRIO[a.cat] - PRIO[b.cat] || a.k - b.k);
     wx = buildWeather(d.weather || []);
     key = NaN;
@@ -152,35 +156,6 @@ export function install(app) {
   function fillPath(ctx, col, a, fn) { ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); fn(); ctx.fill(); }
   function strokePath(ctx, col, a, lw, fn) { ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); fn(); ctx.stroke(); }
   const DARK = "#3b2a1c", STRAWC = "#e3cf8a";
-  function buildingGlyph(ctx, kind, x, y, S, a) {
-    const h = S * 0.5;
-    if (kind === "stilt") {
-      strokePath(ctx, DARK, a, S * 0.07, () => { for (const dx of [-0.32, 0, 0.32]) { ctx.moveTo(x + dx * h, y); ctx.lineTo(x + dx * h, y - h * 0.45); } });
-      fillPath(ctx, "#8a5a33", a, () => ctx.rect(x - h * 0.45, y - h * 0.75, h * 0.9, h * 0.3));
-      fillPath(ctx, "#c9a55a", a, () => tri(ctx, x - h * 0.65, y - h * 0.7, x, y - h * 1.35, x + h * 0.65, y - h * 0.7));
-    } else if (kind === "rong") {
-      strokePath(ctx, DARK, a, S * 0.07, () => { ctx.moveTo(x - h * 0.2, y); ctx.lineTo(x - h * 0.2, y - h * 0.4); ctx.moveTo(x + h * 0.2, y); ctx.lineTo(x + h * 0.2, y - h * 0.4); });
-      fillPath(ctx, "#b58d4a", a, () => { ctx.moveTo(x - h * 0.42, y - h * 0.4); ctx.lineTo(x - h * 0.1, y - h * 1.9); ctx.lineTo(x + h * 0.1, y - h * 1.9); ctx.lineTo(x + h * 0.42, y - h * 0.4); ctx.closePath(); });
-    } else if (kind === "ruong") {
-      fillPath(ctx, "#8b5e3c", a, () => ctx.rect(x - h * 0.6, y - h * 0.45, h * 1.2, h * 0.45));
-      fillPath(ctx, "#4a3a35", a, () => { ctx.moveTo(x - h * 0.95, y - h * 0.4); ctx.quadraticCurveTo(x, y - h * 0.62, x + h * 0.95, y - h * 0.4); ctx.lineTo(x + h * 0.55, y - h * 1.0); ctx.lineTo(x - h * 0.55, y - h * 1.0); ctx.closePath(); });
-    } else if (kind === "oldtown") {
-      for (let j = -1; j <= 1; j++) {
-        fillPath(ctx, j ? "#e9b949" : "#f0cf6a", a, () => ctx.rect(x + (j * 0.42 - 0.2) * h, y - h * 0.8, h * 0.4, h * 0.8));
-        fillPath(ctx, "#7a3b2a", a, () => tri(ctx, x + (j * 0.42 - 0.24) * h, y - h * 0.78, x + j * 0.42 * h, y - h * 1.08, x + (j * 0.42 + 0.24) * h, y - h * 0.78));
-      }
-    } else if (kind === "khmer") {
-      fillPath(ctx, "#f3ead6", a, () => ctx.rect(x - h * 0.55, y - h * 0.45, h * 1.1, h * 0.45));
-      fillPath(ctx, "#e08a1e", a, () => { tri(ctx, x - h * 0.8, y - h * 0.42, x, y - h * 0.95, x + h * 0.8, y - h * 0.42); tri(ctx, x - h * 0.5, y - h * 0.8, x, y - h * 1.25, x + h * 0.5, y - h * 0.8); });
-      fillPath(ctx, "#f2c94c", a, () => tri(ctx, x - h * 0.08, y - h * 1.15, x, y - h * 1.8, x + h * 0.08, y - h * 1.15));
-    } else if (kind === "cham") {
-      fillPath(ctx, "#b5523b", a, () => {
-        ctx.rect(x - h * 0.38, y - h * 0.8, h * 0.76, h * 0.8); ctx.rect(x - h * 0.28, y - h * 1.2, h * 0.56, h * 0.42); ctx.rect(x - h * 0.18, y - h * 1.5, h * 0.36, h * 0.32);
-        tri(ctx, x - h * 0.12, y - h * 1.48, x, y - h * 1.85, x + h * 0.12, y - h * 1.48);
-      });
-      fillPath(ctx, "#6e2a1c", a, () => ctx.rect(x - h * 0.1, y - h * 0.5, h * 0.2, h * 0.5));
-    }
-  }
   function landGlyph(ctx, it, x, y, S, a) {
     const h = S * 0.5, col = COL[it.stage] || COL[it.kind] || "#88aa66", ph = it.ph, k = it.kind;
     if (k === "terrace") {
@@ -279,22 +254,37 @@ export function install(app) {
     landGlyph(ctx, it, it.x, it.y, S, 1);
     return !still;
   }
-  function drawArch(ctx, it, icon) {
-    const S = icon * px, night = it.night, sp = rspr && Rpx >= MID_RPX && hasKind(SPRITE[it.kind]);
-    if (night > 0.05) glow(ctx, it.x, it.y - S * 0.3, icon * 0.9, "#ffc56a", 0.55 * night * breathe(it.ph, 3));
-    // a row of three (a village, a street of shophouses) only once the row (≈ 2.8 icons) is under the hex radius, so it
-    // stays smaller than its town's city tile (before that one sprite, the size of the other regional icons)
-    const spots = Rpx >= NEAR_RPX && 2.8 * icon <= Rpx && (it.kind === "stilt" || it.kind === "oldtown") ? 3 : 1;
-    for (let j = 0; j < spots; j++) {
-      const ox = j ? (j === 1 ? -1 : 1) * S * 0.75 : 0, oy = j ? -S * 0.25 : 0;
-      if (sp) Q.push(true, SPRITE[it.kind], (it.k + j) % 2, 0, 0, NaN, it.x + ox, it.y + oy, S / 12);
-      else buildingGlyph(ctx, it.kind, it.x + ox, it.y + oy, S, 1);
+  // Regional architecture (owner 2026-12-05: a building is never drawn larger than its true size): from the zoom where
+  // the house stands TRUE_MIN_PX tall at its true size (catalog true_m: a nhà rông, 19.9 m, from s 40; a stilt house,
+  // 7.9 m, from s 101), its model at that size; below it, a map symbol, a badge with an abstract mark per kind, that
+  // reads as a symbol and never as a building
+  function drawArch(ctx, it, icon, far) {
+    const S = icon * px, night = it.night, sk = SPRITE[it.kind], v = it.k % 2;
+    const H = hasKind(sk) ? buildingHeight([R_MODELS[sk].asset].flat()[v % [R_MODELS[sk].asset].flat().length]) : 0, tpx = H * trueScale(Rpx);
+    if (rspr && tpx >= TRUE_MIN_PX) {
+      const u = tpx * px; // (its true height, in map units)
+      if (night > 0.05) glow(ctx, it.x, it.y - u * 0.5, tpx * 1.5, "#ffc56a", 0.55 * night * breathe(it.ph, 3));
+      Q.push(true, sk, v, 0, 0, NaN, it.x, it.y, u);
+      if (it.kind === "stilt" || it.kind === "rong") wisps(ctx, it.x + u * 0.12, it.y - u, u, 0.55 * (1 - night) + 0.25, it.ph, "#e9e6e0");
+      return !still;
     }
-    // alive: hearth smoke from stilt houses and nhà rông by day, a sun glint on spires and towers, lanterns in the old towns at night
-    if (it.kind === "stilt" || it.kind === "rong") wisps(ctx, it.x + S * 0.12, it.y - S * 0.75, S * 0.9, 0.55 * (1 - night) + 0.25, it.ph, "#e9e6e0");
-    else if (it.kind === "khmer" || it.kind === "cham") { const g = still ? 0.4 : Math.max(0, Math.sin((tm / 6 + it.ph) * TAU)) ** 6; glow(ctx, it.x, it.y - S * 0.85, icon * 0.35, "#fff2c0", g * (1 - night) * 0.9); }
-    else if (it.kind === "oldtown" && night > 0.2) for (let j = -1; j <= 1; j++) glow(ctx, it.x + j * S * 0.3, it.y - S * 0.35 + (still ? 0 : Math.sin(tm * 1.7 + j) * S * 0.02), icon * 0.22, "#ff6a3a", night * 0.9);
-    return !still;
+    if (night > 0.05) glow(ctx, it.x, it.y - S * 0.3, icon * 0.9, "#ffc56a", 0.55 * night * breathe(it.ph, 3));
+    const cy = it.y - S * 0.5, r = S * 0.3;
+    if (!far) plate(ctx, it.x, cy, S * 0.42, RING.architecture); // (far: the frame's plate is already under it)
+    archMark(ctx, it.kind, it.x, far ? it.y - S * 0.42 : cy, r, 1);
+    return false;
+  }
+  // the badge's mark, abstract by kind (no roof, no walls): stilts as three bars on a beam, a nhà rông's tall chevron,
+  // a nhà rường's two beams, an old town's street grid of four squares, a Khmer spire as a rising line and a dot, a Cham
+  // tower as a narrow outline triangle
+  function archMark(ctx, kind, x, y, r, a) {
+    const col = RING.architecture, lw = r * 0.22;
+    if (kind === "stilt") strokePath(ctx, col, a, lw, () => { ctx.moveTo(x - r * 0.6, y - r * 0.35); ctx.lineTo(x + r * 0.6, y - r * 0.35); for (const d of [-0.45, 0, 0.45]) { ctx.moveTo(x + d * r, y - r * 0.35); ctx.lineTo(x + d * r, y + r * 0.55); } });
+    else if (kind === "rong") strokePath(ctx, col, a, lw, () => { ctx.moveTo(x - r * 0.55, y + r * 0.5); ctx.lineTo(x, y - r * 0.65); ctx.lineTo(x + r * 0.55, y + r * 0.5); });
+    else if (kind === "ruong") strokePath(ctx, col, a, lw, () => { ctx.moveTo(x - r * 0.6, y - r * 0.2); ctx.lineTo(x + r * 0.6, y - r * 0.2); ctx.moveTo(x - r * 0.6, y + r * 0.3); ctx.lineTo(x + r * 0.6, y + r * 0.3); });
+    else if (kind === "oldtown") fillPath(ctx, col, a, () => { for (const dx of [-1, 1]) for (const dy of [-1, 1]) ctx.rect(x + dx * r * 0.32 - r * 0.22, y + dy * r * 0.32 - r * 0.22, r * 0.44, r * 0.44); });
+    else if (kind === "khmer") { strokePath(ctx, col, a, lw, () => { ctx.moveTo(x, y + r * 0.55); ctx.lineTo(x, y - r * 0.3); }); fillPath(ctx, col, a, () => ctx.arc(x, y - r * 0.5, r * 0.2, 0, TAU)); }
+    else strokePath(ctx, col, a, lw, () => tri(ctx, x - r * 0.4, y + r * 0.55, x, y - r * 0.65, x + r * 0.4, y + r * 0.55));
   }
   function drawMarket(ctx, it, icon) {
     const S = icon * px, lv = it.lv;
@@ -410,6 +400,11 @@ export function install(app) {
     nh = 0; animated = 0; drawn = 0;
     if (!items.length && !wx.length) return;
     const v = cam.view(), icon = iconPx(Rpx), pad = icon * 2 * px;
+    // (items sharing a place are spread on a ring of 0.7 hex radius so the region view shows each, ext_regions.py
+    // _spread; once that ring is wider than three icons, each moves to its own true point: at s 40 the Hà Nội old
+    // quarter's badge stood 3.5 km off, on Long Biên)
+    const u = Math.max(0, Math.min(1, (0.7 * Rpx) / (3 * icon) - 1));
+    for (const it of items) { it.x = it.sx + (it.tx - it.sx) * u; it.y = it.sy + (it.ty - it.sy) * u; }
     spr = Rpx >= MID_RPX && atlasReady(app);
     rspr = Rpx >= MID_RPX && regionsReady(app);
     if (drawWeather(ctx, v, f)) animated++;
@@ -441,7 +436,7 @@ export function install(app) {
         ctx.scale(k, k);
       }
       if (it.cat === "landscape") a = drawLandscape(ctx, it, sx, sy, icon);
-      else if (it.cat === "architecture") a = drawArch(ctx, it, icon);
+      else if (it.cat === "architecture") a = drawArch(ctx, it, icon, far);
       else if (it.cat === "market") a = drawMarket(ctx, it, icon);
       else if (it.cat === "activity") a = drawActivity(ctx, it, icon);
       else if (it.cat === "food") { a = drawFood(ctx, it, icon); if (!still) wisps(ctx, it.x, it.y - icon * px * 0.4, icon * px, it.lv, it.ph, "#fbf8f2"); }

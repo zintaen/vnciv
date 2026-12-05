@@ -59,6 +59,27 @@ import { lodFor, atLeast, hexAt } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
 import { smoothRegions, patchOf } from "./base.js";
 import { landAt, riverHalfWidthAt } from "./water.js";
+import { now as clockNow, vnParts } from "../../core/clock.js";
+
+// Snow on the high peaks only when it is cold there (owner 2026-12-05: Hoàng Liên drew snow caps in June): the snow art
+// (snow caps, snowy rock, snow on conifers) is drawn in the cold season, December to February (Vietnam's calendar), or
+// on a cell whose summit the live weather puts at or below 0 °C (setFreezing: ext/atmos). The rest of the year the same
+// high peaks are bare rock, as tall.
+export const SNOW_MONTHS = [12, 1, 2];
+export const snowSeason = (ms) => SNOW_MONTHS.includes(vnParts(ms).m);
+let season = false, freeze = null, freezeV = 0;
+/** The cells whose summit the live weather says is freezing (a Set, or null: no live weather or none freezing).
+ *  → true when that changed (the caller re-renders the map). */
+export function setFreezing(cells) {
+  const next = cells?.size ? cells : null;
+  if (next === freeze || (next && freeze && next.size === freeze.size && [...next].every((i) => freeze.has(i)))) return false;
+  freeze = next; freezeV++;
+  return true;
+}
+/** The snow's state now, for the caches of what the terrain draws (render/map.js glyph tiles). */
+export const snowKey = () => `${snowSeason(clockNow()) ? 1 : 0}${freezeV}`;
+/** Is the snow art drawn on cell i now (or at ms)? The season is set by each drawTerrainGlyphs from the map's clock. */
+export const snowAt = (i, ms = null) => (ms == null ? season : snowSeason(ms)) || (freeze !== null && freeze.has(i));
 
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;
@@ -97,6 +118,7 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor =
   const dev = deviceScale(ctx); // device px per km
   const dpr = dev / s || 1;
   const upx = bucketPx(R * dev, { min: 6, max: 256 });
+  season = snowSeason(clockNow());
   ctx.save();
   drawTextures(ctx, cells, w, s, dpr, lod, Rpx, donor);
   if (!donor) drawFields(ctx, cells, w, s, dpr, lod, Rpx);
@@ -104,7 +126,7 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges, donor =
   // Bridges join relief across neighbouring hexes; a lone specimen hex (the dev gallery) is drawn without them.
   bridges = bridges ?? !(Array.isArray(cells) && cells.length === 1);
   const env = { w, R, Rpx, lod, upx, bridges, donor, ground: null, upright: null, memo: new Map() };
-  const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}|${donor ? 1 : 0}`);
+  const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}|${donor ? 1 : 0}|${snowKey()}`);
   // Denser planting at street zoom: past GROW_RPX the upright stamps stop growing (below), so a cell's composition
   // would thin out to a few small stamps in a big hex. From GROW_RPX to twice that it cross-fades into a lattice of
   // copies of the cell scaled by PLANT_SUB, fixed on the map (jittered; each copy leaves out a different few), so
@@ -222,7 +244,7 @@ const TEX_ALPHA = { far: 0.55, mid: 0.8, near: 1, close: 1 };
 function texFamily(w, i) {
   const cv = w.cover[i], rel = w.relief[i];
   if (cv === COVER.ICE) return "snow";
-  if (rel >= 2) return rel === 3 || w.raw.elev[i] > 2600 ? "snowrock" : "rock";
+  if (rel >= 2) return (rel === 3 || w.raw.elev[i] > 2600) && snowAt(i) ? "snowrock" : "rock";
   switch (cv) {
     case COVER.DECIDUOUS: case COVER.EVERGREEN: case COVER.MIXED: return "canopy";
     case COVER.SCRUB: return "sand";
@@ -244,7 +266,7 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx, donor = null) {
   const groups = new Map(); // family key → cells
   // Seamless base (render/art/base.js, terrain view): each family is one region with a soft curved outline, the same
   // for every view, instead of the visible hexes' outlines (phase K).
-  const smooth = w.smoothBase ? smoothRegions(w, "tex", (i) => (w.water[i] ? null : texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""))) : null;
+  const smooth = w.smoothBase ? smoothRegions(w, `tex${snowKey()}`, (i) => (w.water[i] ? null : texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""))) : null;
   // (braced: an unbraced `if (smooth) for … if (…) …; else for …` hangs the else on the inner if, which re-ran the
   // whole loop once per water cell in view: ~1–3 s per render at country zoom)
   if (smooth) {
@@ -901,7 +923,7 @@ function planCell(env, i) {
   // Snow from absolute height: the highest sample in the hex (world.json elev_max) catches peaks whose mean is held
   // down by their valleys. Arid ranges stay bare below ~3200 m.
   const emax = w.raw.elev_max ? w.raw.elev_max[src] : elev;
-  const snowy = cv === COVER.ICE || rel === 3 || (desert ? elev > 3000 || emax > 3200 : elev > 2400 || emax > 3000);
+  const snowy = cv === COVER.ICE || (snowAt(src) && (rel === 3 || (desert ? elev > 3000 || emax > 3200 : elev > 2400 || emax > 3000)));
   const alpine = rel === 3 || (rel === 2 && emax > 3500); // the tallest summits get the big snow-capped peak
   const near = atLeast(lod, "near"), mid = atLeast(lod, "mid"), close = lod === "close";
   const c = { w, i, h, vary, up, rel, cv, elev, alpine, isForest, forestPct, desert, snowy, near, lod, city, bridges: env.bridges };
@@ -944,7 +966,7 @@ function planCell(env, i) {
   if (isForest && forestPct >= 20 && !onHill) {
     const d = forestPct / 100;
     const n = lod === "far" ? (d >= 0.45 ? 1 : 0) : lod === "mid" ? (d >= 0.6 ? 3 : 2) : lod === "near" ? (d >= 0.6 ? 4 : d >= 0.4 ? 3 : 2) : d >= 0.6 ? 5 : 3;
-    const kind = cv === COVER.DECIDUOUS ? "decid" : cv === COVER.EVERGREEN ? (elev > 2200 ? "conifsnow" : "conif") : "mixed";
+    const kind = cv === COVER.DECIDUOUS ? "decid" : cv === COVER.EVERGREEN ? (elev > 2200 && snowAt(src) ? "conifsnow" : "conif") : "mixed";
     const L = CLUMPS[n] || [];
     const f = lod === "far" ? 1.3 : 1;
     L.forEach(([px, py], k) => up("clump", kind, vary(20 + k, 8), px + (h(30 + k) - 0.5) * 0.1, py + (h(40 + k) - 0.5) * 0.06, f * (0.88 + h(50 + k) * 0.22)));
@@ -1109,7 +1131,7 @@ function planMountains(c) {
 }
 
 function mtnStyle({ alpine, cv, desert, snowy, isForest }) {
-  if (alpine) return snowy ? "peak" : "arid";
+  if (alpine) return snowy ? "peak" : "peakrock"; // (bare out of the cold: still the tall summit, not a low arid range)
   if (desert) return snowy ? "rocksnow" : "arid";
   if (isForest || cv === COVER.GRASS || cv === COVER.PASTURE || cv === COVER.CROP || cv === COVER.WETLAND) return snowy ? "greensnow" : "green";
   return snowy ? "rocksnow" : "rock";
@@ -1504,6 +1526,7 @@ const MTN = {
   rock: { lit: "#b9a990", lit2: "#8d7d68", sh: "#5f5246", sh2: "#43392f", line: "#2a2119", snow: 0, h: 0.95 },
   rocksnow: { lit: "#aea89f", lit2: "#837c72", sh: "#5b5752", sh2: "#3d3a37", line: "#24211e", snow: 0.42, h: 1.02 },
   peak: { lit: "#b3aea7", lit2: "#8a847c", sh: "#5c5956", sh2: "#3e3c3a", line: "#211f1d", snow: 0.6, h: 1.24 },
+  peakrock: { lit: "#ad9f8a", lit2: "#847664", sh: "#5a4f45", sh2: "#3d352e", line: "#231d17", snow: 0, h: 1.24 },
   arid: { lit: "#c3b296", lit2: "#9a876b", sh: "#6b6052", sh2: "#4a4239", line: "#2b241c", snow: 0, h: 0.84, sage: true },
   green: { lit: "#a59b85", lit2: "#6c7a4a", sh: "#4f5442", sh2: "#2e3a25", line: "#1d2317", snow: 0, h: 0.9, trees: true },
   greensnow: { lit: "#aaa49a", lit2: "#6f7b52", sh: "#55574d", sh2: "#30392a", line: "#1f2219", snow: 0.36, h: 1.02, trees: true },

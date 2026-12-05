@@ -3,6 +3,12 @@ export const SYMBOL_PX_BY_ZOOM = [[8, 1.0], [25, 1.2], [50, 1.3], [150, 1.45], [
 export const A1_END_RPX = 53613; // (the A1 street view's end: true scale)
 /** True scale (css px per metre) at hex radius Rpx. */
 export const trueScale = (Rpx) => Rpx / 5000;
+/** The least a building or structure is drawn at its true size (css px tall): under it, its layer draws a map symbol. */
+export const TRUE_MIN_PX = 4;
+/** A building or structure (true height trueM m) a layer asks to draw askPx css px tall at hex radius Rpx: the height to
+ *  draw, never over its true size (owner 2026-12-05); 0 = under TRUE_MIN_PX at its true size, so its layer draws a map
+ *  symbol, not a building, instead. */
+export const buildingPx = (askPx, trueM, Rpx) => { const t = trueM * trueScale(Rpx); return askPx <= t * 1.001 ? askPx : t >= TRUE_MIN_PX ? t : 0; };
 /** Css px per metre: max(true scale, the symbol curve). */
 export function symbolPxPerM(Rpx, t = SYMBOL_PX_BY_ZOOM) {
   let p = t[t.length - 1][1];

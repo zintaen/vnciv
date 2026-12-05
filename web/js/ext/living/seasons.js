@@ -22,8 +22,27 @@ export function createSeasons(app, L, getMonth) {
   const inView = (o) => o.cells; // visible cells (the map's own culling)
   // With the seamless base map (render/art/base.js, terrain view) each region × band is one soft-edged area instead of
   // a mosaic of hexes (phase K); keys depend only on the data, so the outlines are built once.
-  const riceKey = (i) => { const k = riceIdx.get(i); return k == null ? null : `${rice.region[k]}|${rice.share[k] >= 60 ? 1 : 0}`; };
-  const floodKey = (i) => { const k = floodIdx.get(i); if (k == null) return null; const d = flood.share[k]; return d >= 60 ? 2 : d >= 30 ? 1 : 0; };
+  // A cell whose key no neighbour shares takes its neighbours' most common key, or none (loop 2D: a lone rice hex
+  // smoothed alone is a hard round disc of tint, 19 of the 889 rice hexes; a lone band one a darker disc in its field).
+  const despeckle = (cells, keyOf) => {
+    const K = new Map(cells.map((i) => [i, keyOf(i)]));
+    for (let pass = 0, moved = 1; moved && pass < 8; pass++) {
+      moved = 0;
+      for (const [i, k] of K) {
+        if (k == null) continue;
+        const c = new Map();
+        let shared = false;
+        for (let d = 0; d < 6 && !shared; d++) { const q = K.get(grid.neighbour(i, d)); if (q === k) shared = true; else if (q != null) c.set(q, (c.get(q) || 0) + 1); }
+        if (shared) continue;
+        let best = null, bn = 0;
+        for (const [q, n] of c) if (n > bn) { best = q; bn = n; }
+        K.set(i, best); moved++;
+      }
+    }
+    return (i) => K.get(i) ?? null;
+  };
+  const riceKey = despeckle(rice.cells, (i) => { const k = riceIdx.get(i); return k == null ? null : `${rice.region[k]}|${rice.share[k] >= 60 ? 1 : 0}`; });
+  const floodKey = despeckle(flood.cells, (i) => { const k = floodIdx.get(i); if (k == null) return null; const d = flood.share[k]; return d >= 60 ? 2 : d >= 30 ? 1 : 0; });
   function smoothFill(ctx, w, o, name, keyOf, style) {
     const P = smoothRegions(w, name, keyOf), seen = new Set();
     for (const i of inView(o)) { const k = keyOf(i); if (k != null) seen.add(k); }
@@ -91,5 +110,5 @@ export function createSeasons(app, L, getMonth) {
     ctx.globalAlpha = 1;
   }
 
-  return { drawRice, drawFlood, stageOf, floodLevel, regionIds, riceCells: rice.cells.length, floodCells: flood.cells.length };
+  return { drawRice, drawFlood, stageOf, floodLevel, regionIds, riceKey, floodKey, riceCells: rice.cells.length, floodCells: flood.cells.length };
 }

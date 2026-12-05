@@ -30,7 +30,7 @@ export function start(app) {
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
   const times = [];
-  const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0 };
+  const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0, declined: 0 };
   const cap = M.frameCap?.(1000 / 30);
   let shown = 0;
   const lamps = []; // [x, y (map units), dx, dy (unit heading), half length, car?] of the shared-sim vehicles drawn
@@ -240,10 +240,17 @@ export function start(app) {
       const places = L ? L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }))
         : atlas ? Object.entries(atlas.index.models).filter(([, e]) => e.place?.scene === sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y })) : null;
       if (!places) return null;
-      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y })).concat(places);
+      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y, wd: r.wd })).concat(places);
       if (!L || L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
     }
     return out;
+  }
+  // one entity, drawn once: the Wikidata ids drawn as a model this frame (w.modelled: ext/layers' glyph steps aside)
+  let wdNow = new Set();
+  function publish() {
+    const w = app.w, was = w.modelled;
+    if ([...wdNow].join() === [...(was || [])].join()) return;
+    w.modelled = wdNow; w.modelledV = (w.modelledV || 0) + 1; app.requestDraw?.();
   }
   /** Does the layer draw this square's shared-sim vehicles? ext/world's flat ones step aside then. */
   const owns = (sc) => !!sc && ready === sc;
@@ -254,16 +261,17 @@ export function start(app) {
     active: () => false,
     draw(ctx, cam, _a, f) {
       frame.on = false; frame.moving = f.moving; lamps.length = 0; shown = 0;
-      stats.why = why; stats.queued = stats.baked = stats.sites = 0;
+      stats.why = why; stats.queued = stats.baked = stats.sites = 0; wdNow = new Set();
       if (street || opening) return; // (A1: the renderer is the street view's)
       ensure();
       const [lon, lat] = mapToLonLat(cam.x, cam.y), now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(lat, lon, st);
       frame.night = nightness(elev);
-      if (!L) { stats.mode = why ? "sprites" : "off"; ready = null; drawSquare(ctx, cam, f, false); return; }
+      if (!L) { stats.mode = why ? "sprites" : "off"; ready = null; drawSquare(ctx, cam, f, false); publish(); return; }
       frame.on = true; frame.cam = cam; frame.dpr = f.dpr; frame.w = cam.w; frame.h = cam.h;
       L.begin(cam, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(lat, lon, st)], night: frame.night, tall: 300 / 200, noShadow: cam.scale < 6 });
       stats.mode = "models";
       drawSquare(ctx, cam, f, true);
+      publish();
     },
   });
   /** The square in view at street zoom: the shared sim's vehicles and the scene's modelled landmarks. */
@@ -288,10 +296,10 @@ export function start(app) {
         let got = false;
         for (let l = want; l <= top && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
         if (!got && L.need(o.name, 0)) got = L.put(o.name, 0, mx, my, 0, k, null, lit);
-        if (got) stats.sites++;
+        if (got) { stats.sites++; if (o.wd) wdNow.add(o.wd); }
       } else if (atlas) {
         const c = cellOf(o.name, 0, 0, null);
-        if (c) { stamp(ctx, c.c, mx, my, k / c.ppm); stats.sites++; }
+        if (c) { stamp(ctx, c.c, mx, my, k / c.ppm); stats.sites++; if (o.wd) wdNow.add(o.wd); }
       }
     }
     if (!ready || f.still) return;
@@ -309,7 +317,7 @@ export function start(app) {
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
       const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
-      if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
+      if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) { if (stats.trace) stats.declined++; continue; } // (stats.declined, while tracing: given up to a label or icon, the shared declutter; the trace holds drawn figures only)
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
       if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);

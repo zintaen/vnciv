@@ -131,7 +131,7 @@ class Border(unittest.TestCase):
             xy = np.cumsum(np.array(doc["ring"]).reshape(-1, 2), 0) / doc["q"]
             km = sorted((np.hypot(*np.diff(xy[a:b + 1], axis=0).T).sum() * 0.2 for a, b in doc["land"]), reverse=True)
             self.assertTrue(4500 < km[0] < 5200, f"one land border, China to Cambodia (~4,800 km): {km[0]:.0f} km at {suf}")
-            self.assertLess(sum(km[1:]), 50, "the rest: a few short stretches, no coast taken for land border")
+            self.assertEqual(len(km), 1, "one land border: no coast taken for it (Móng Cái's estuary drew four, on Vietnamese land)")
             self.assertTrue(all(0 <= a < b < len(xy) for a, b in doc["land"]))
             self.assertGreater(len(doc["inner"]), 60, "the 34 provinces' shared borders")
             self.assertLess(len(gzip.compress(path.read_bytes())), kb, "a lazy file, loaded with the coast's zooms")

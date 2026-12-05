@@ -140,34 +140,40 @@ export function installCoast(app, islandRings) {
       }
       if (!lake) band[c] = 1; // (a lake, a lagoon and the hexes round it: the grid's, BACKLOG residue where OSM differs)
     }
-    // the islands in the band (every islands2d ring, the ones the grid joined to the mainland included)
-    const isles = islandRings().filter((it) => { const b = it.box; for (const [x, y] of [[b[0], b[1]], [b[2], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]]) { const c = grid.cellAt(x, y); if (c >= 0 && band[c]) return true; } return false; });
-    // one ring per piece of land: a ring inside a bigger one (the same island read twice, an islet in a lagoon) is
-    // left out, and one on the mainland's side of the coast, else the even-odd clips below would cut it back out as sea
+    // the islands in the band (every islands2d ring, the ones the grid joined to the mainland included). One ring per
+    // piece of land: a ring inside a bigger one (the same island read twice, an islet in a lagoon) is left out, and one
+    // on the mainland's side of the coast, else the even-odd clips below would cut it back out as sea. Every hex under a
+    // kept island's outline box then joins the band (Cát Bà's hexes, the grid's lobes round Lan Hạ's islets: the sea
+    // there is the sea between the real outlines, the land theirs), and the islands those hexes bring in are taken in
+    // turn: an islet whose hex only Cát Bà's box brought in was left an unfilled ring (index.js leaves a band islet's
+    // ground to this layer)
+    const inBand = (it) => { const b = it.box; for (const [x, y] of [[b[0], b[1]], [b[2], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]]) { const c = grid.cellAt(x, y); if (c >= 0 && band[c]) return true; } return false; };
     const area = (it) => (it.box[2] - it.box[0]) * (it.box[3] - it.box[1]);
-    isles.sort((a, b) => area(b) - area(a));
-    const kept = [], byCell = new Map(), put = (c, it) => (byCell.get(c) || byCell.set(c, []).get(c)).push(it);
-    for (const it of isles) {
-      const x = it.xs[0], y = it.ys[0], c = grid.cellAt(x, y);
-      if (at(x, y) || (byCell.get(c) || []).some((o) => insideRing(o, x, y) || insideRing(o, (it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2))) continue; // (inside another ring, or on the mainland's side: a river island)
-      kept.push(it);
-      const b = it.box, seen = new Set();
-      for (let yy = b[1] - R; yy <= b[3] + R; yy += R / 2) for (let xx = b[0] - R; xx <= b[2] + R; xx += R / 2) { const q = grid.cellAt(xx, yy); if (q >= 0 && !seen.has(q)) { seen.add(q); put(q, it); } }
-    }
-    isles.length = 0; isles.push(...kept);
-    const isleAt = (x, y) => { for (const it of byCell.get(grid.cellAt(x, y)) || []) if (insideRing(it, x, y)) return true; return false; };
-    // every hex under a band island's outline box joins the band (Cát Bà's hexes, the grid's lobes round Lan Hạ's
-    // islets: the sea there is the sea between the real outlines, the land theirs)
-    for (const it of isles) {
-      const b = it.box;
-      for (let y = b[1]; y <= b[3] + R / 2; y += R / 2) for (let x = b[0]; x <= b[2] + R / 2; x += R / 2) {
-        const q = grid.cellAt(Math.min(x, b[2]), Math.min(y, b[3]));
-        if (q < 0 || band[q] || water[q] === WATER_LAKE || (owner && !water[q] && owner[q] === FOREIGN)) continue;
-        let lake = false;
-        for (let d = 0; d < 6 && !lake; d++) { const j = grid.neighbour(q, d); lake = j >= 0 && water[j] === WATER_LAKE; }
-        if (!lake) band[q] = 1;
+    const isles = [], tried = new Set(), byCell = new Map(), put = (c, it) => (byCell.get(c) || byCell.set(c, []).get(c)).push(it);
+    for (let fresh = islandRings().filter(inBand); fresh.length; fresh = islandRings().filter((it) => !tried.has(it) && inBand(it))) {
+      fresh.sort((a, b) => area(b) - area(a));
+      const kept = [];
+      for (const it of fresh) {
+        tried.add(it);
+        const x = it.xs[0], y = it.ys[0], c = grid.cellAt(x, y);
+        if (at(x, y) || (byCell.get(c) || []).some((o) => insideRing(o, x, y) || insideRing(o, (it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2))) continue; // (inside another ring, or on the mainland's side: a river island)
+        kept.push(it);
+        const b = it.box, seen = new Set();
+        for (let yy = b[1] - R; yy <= b[3] + R; yy += R / 2) for (let xx = b[0] - R; xx <= b[2] + R; xx += R / 2) { const q = grid.cellAt(xx, yy); if (q >= 0 && !seen.has(q)) { seen.add(q); put(q, it); } }
+      }
+      isles.push(...kept);
+      for (const it of kept) {
+        const b = it.box;
+        for (let y = b[1]; y <= b[3] + R / 2; y += R / 2) for (let x = b[0]; x <= b[2] + R / 2; x += R / 2) {
+          const q = grid.cellAt(Math.min(x, b[2]), Math.min(y, b[3]));
+          if (q < 0 || band[q] || water[q] === WATER_LAKE || (owner && !water[q] && owner[q] === FOREIGN)) continue;
+          let lake = false;
+          for (let d = 0; d < 6 && !lake; d++) { const j = grid.neighbour(q, d); lake = j >= 0 && water[j] === WATER_LAKE; }
+          if (!lake) band[q] = 1;
+        }
       }
     }
+    const isleAt = (x, y) => { for (const it of byCell.get(grid.cellAt(x, y)) || []) if (insideRing(it, x, y)) return true; return false; };
     // a water hex of the band gets its ground from its nearest land hex (terrain.js donor), passed along the band
     const donor = new Int32Array(n).fill(-1);
     for (let c = 0; c < n; c++) if (band[c] && water[c]) for (let d = 0; d < 6 && donor[c] < 0; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !water[j]) donor[c] = j; }

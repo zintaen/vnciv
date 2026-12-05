@@ -34,7 +34,7 @@ export async function frame(o) {
     requestAnimationFrame(tick);
   });
   setProbe(null);
-  const out = { cam: [cam.x, cam.y, cam.scale], frames: frames.length, checked: 0, moving: 0, walkers: 0, bad: [], kinds: {} };
+  const out = { cam: [cam.x, cam.y, cam.scale], frames: frames.length, pairs: 0, checked: 0, moving: 0, walkers: 0, bad: [], kinds: {} };
   // the nearest of the same kind and variant in the other frame, facing within 45° of it (the other lane's motorbike
   // faces the other way; a figure that turns more between the samples is left out, as a U-turn was): {m, d1, d2}
   // (match, its distance, the runner-up's)
@@ -52,6 +52,7 @@ export async function frame(o) {
   for (let i = 0, j = 1; j < frames.length; i = j, j++) {
     while (j < frames.length - 1 && (frames[j][0].at - frames[i][0].at) / 1000 < GAP) j++;
     const A = frames[i], B = frames[j], GA = group(A), GB = group(B);
+    out.pairs++;
     for (const b of B) {
       const { m: best, d1, d2 } = nearest(b, GA);
       if (!best || d1 > 12 || d2 < 3 * d1 + 2) continue; // (no unambiguous match)

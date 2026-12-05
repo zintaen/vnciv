@@ -76,6 +76,36 @@ CHECKS = [
                        " window.__CB = { arcs: m.arcs.length, drawn, on, at }; })"),
                 ("until", "!!window.__CB", 60000)],
          expect="__CB.drawn > 5000 && __CB.on <= 3 || (console.log(JSON.stringify(__CB)), false)"),
+    # every islet the map draws from its OpenStreetMap outline is land, filled (ext/islands2d coast.js takes the islands
+    # its band brings in, Cát Bà's box included; loop 2D r3: 37 of the 133 islets of Lan Hạ in view were sea-filled
+    # rings, 27 of 39 up close) — probe2d.js islets: a point inside each ring in view, render/art/water.js landAt
+    dict(name="rules 2D: Lan Hạ's and Hạ Long's islets are land, not sea-filled rings (s 6, 10, 40)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4752.2, 1675.7, 10], [4752.2, 1675.7, 40], [4803.7, 1580.9, 6]]) R.push(await m.islets({ x, y, s })); window.__IS = R; })"),
+                ("until", "!!window.__IS", 180000)],
+         expect="__IS.every((r) => r.n > 30 && r.unfilled <= 0.02 * r.n) || (console.log(JSON.stringify(__IS)), false)"),
+    # the land border's band paints the neighbour's ground beyond the line on land only (ext/islands2d border.js; loop 2D
+    # r3: Móng Cái's and Hà Tiên's bays took it in the hexes' shapes, 282 of 448 sea points at Móng Cái s 10) —
+    # probe2d.js borderSea: the band's sea points drawn with the layer and without it
+    dict(name="rules 2D: the land border's band leaves the sea alone (Móng Cái, Hà Tiên)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[5226.3, 1233.2, 10], [5226.3, 1233.2, 4], [3374.4, 7442.4, 10]]) R.push(await m.borderSea({ x, y, s })); window.__BS = R; })"),
+                ("until", "!!window.__BS", 180000)],
+         expect="__BS.every((r) => r.n > 50 && r.notSea <= 0.02 * r.n) || (console.log(JSON.stringify(__BS)), false)"),
+    # nothing of the band's paint ends on a straight line across the neighbour's land (loop 2D r6: at Móng Cái s 10 the
+    # coast's land clip, closed straight north from the Beilun's mouth, cut the paint over China's land on a vertical
+    # line, x ≈ 1295 px, a step of 8): each column's median step to the column 3 px on, over China's land north of the coast (y 50
+    # to 220, x 960 to 1430: no river, label or coast there); a straight seam steps every row the same way
+    dict(name="rules 2D: the land border's paint has no straight seam across the neighbour's land (Móng Cái)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
+                ("js", "(async () => { const cam = __app.cam; cam.stop?.(); cam.x = 5226.3; cam.y = 1233.2; cam.scale = 10; __app.requestDraw();"
+                       " const m = await import('./dev/probe2d.js'); await m.settled(25000); for (let i = 0; i < 300 && !__app.mapCurrent(); i++) await new Promise((r) => setTimeout(r, 100));"
+                       " const cv = document.getElementById('map'), k = cv.width / innerWidth, g = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }).getContext('2d', { willReadFrequently: true });"
+                       " g.drawImage(cv, 0, 0); const px = (x, y) => { const d = g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data; return d[0] + d[1] + d[2]; };"
+                       " let worst = 0, at = 0; for (let x = 960; x < 1427; x++) { const D = []; for (let y = 50; y <= 220; y += 2) D.push(px(x + 3, y) - px(x, y)); D.sort((a, b) => a - b); const md = D[D.length >> 1]; if (Math.abs(md) > Math.abs(worst)) { worst = md; at = x; } }"
+                       " window.__SEAM = { worst, at }; })()"),
+                ("until", "!!window.__SEAM", 120000)],
+         expect="Math.abs(__SEAM.worst) <= 4 || (console.log(JSON.stringify(__SEAM)), false)"),
     # the high peaks' snow only when it is cold there (owner 2026-12-05: Hoàng Liên drew snow caps in June): snow-white
     # pixels of the map over Sa Pa and Fansipan (s 3 and 10) with the clock in June, then January, then June again
     # (render/art/terrain.js snowAt: the cold season Dec-Feb, or a summit the live weather freezes; the live weather is

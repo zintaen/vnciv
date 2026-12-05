@@ -7,7 +7,7 @@
 // cell through two-link cells to the next junction or end (closed loops become one chain too), so a bike rides across
 // many hexes without popping at every hex edge.
 import { hash2 } from "../../core/util.js";
-import { ROAD_MIN_RPX, MAJOR_MIN_RPX } from "../../render/art/improvements.js";
+import { ROAD_MIN_RPX, MAJOR_MIN_RPX, bridgeSnap } from "../../render/art/improvements.js";
 export { hash2 };
 
 /** Is the road of class cls drawn at hex radius Rpx (the Roads switch `on`)? No vehicle where its road is not. */
@@ -34,13 +34,16 @@ export function polyline(flat) {
 }
 
 const chainMemo = new WeakMap();
-export function chainRoads(grid, links, cls) {
+export function chainRoads(grid, links, cls, bridges = null) {
   let m = chainMemo.get(links);
   if (!m) chainMemo.set(links, (m = new Map()));
-  if (!m.has(cls)) m.set(cls, chainRoads1(grid, links, cls));
-  return m.get(cls);
+  const k = `${cls}${bridges ? "b" : ""}`;
+  if (!m.has(k)) m.set(k, chainRoads1(grid, links, cls, bridgeSnap(grid.R, bridges)));
+  return m.get(k);
 }
-function chainRoads1(grid, links, cls) {
+// (bridges: infrastructure.json's; a chain is moved onto a mapped bridge it runs along as the road layer draws it,
+// render/art/improvements.js bridgeSnap: each piece of the hex road snapped along its own chord, finely sampled there)
+function chainRoads1(grid, links, cls, snap) {
   const R = grid.R;
   const dirs = new Map(); // cell → [directions of its links of this class]
   for (const [a, b, c] of links) {
@@ -52,29 +55,36 @@ function chainRoads1(grid, links, cls) {
   }
   const used = new Set(); // "cell,d" for both ends of a walked link
   const mark = (i, d) => { used.add(`${i},${d}`); used.add(`${grid.neighbour(i, d)},${(d + 3) % 6}`); };
-  const edge = (i, d, out) => out.push(grid.cx(i) + R * H * DC[d], grid.cy(i) + R * H * DS[d]);
   const out = [];
   // Walk from cell i out along direction d until a non-through cell (or back to the start of a loop).
   function walk(i, d, startCentre) {
     const pts = [];
-    if (startCentre) pts.push(grid.cx(i), grid.cy(i));
+    const put = (x, y, dx, dy) => { const q = snap?.(x, y, dx, dy); if (q) pts.push(q[0], q[1]); else pts.push(x, y); };
+    const fine = (c) => !!snap?.near(grid.cx(c), grid.cy(c));
+    // a spoke between a centre and an edge midpoint (from → to), its own end excluded
+    const spoke = (c, dd, outward) => {
+      const cx = grid.cx(c), cy = grid.cy(c), ex = cx + R * H * DC[dd], ey = cy + R * H * DS[dd], dx = outward ? ex - cx : cx - ex, dy = outward ? ey - cy : cy - ey;
+      const [x0, y0] = outward ? [cx, cy] : [ex, ey], m = fine(c) ? 12 : 1;
+      for (let k = 0; k < m; k++) put(x0 + (dx * k) / m, y0 + (dy * k) / m, dx, dy);
+    };
+    if (startCentre) spoke(i, d, true);
     const first = `${i},${d}`;
     for (;;) {
       mark(i, d);
-      edge(i, d, pts);
       const j = grid.neighbour(i, d), din = (d + 3) % 6, list = dirs.get(j);
-      if (!list || list.length !== 2) { pts.push(grid.cx(j), grid.cy(j)); break; } // a junction or an end: its centre
+      if (!list || list.length !== 2) { spoke(j, din, false); const cx = grid.cx(j), cy = grid.cy(j); put(cx, cy, -R * H * DC[din], -R * H * DS[din]); break; } // a junction or an end: its centre
       const dout = list[0] === din ? list[1] : list[0];
-      if (used.has(`${j},${dout}`) && `${j},${dout}` !== first) { edge(j, dout, pts); break; }
-      // the through curve: e_in → (control: centre) → e_out, sampled at u = .25 .5 .75
+      // the through curve: e_in → (control: centre) → e_out, sampled at u = .25 .5 .75 (finely near a mapped bridge)
       const ax = grid.cx(j) + R * H * DC[din], ay = grid.cy(j) + R * H * DS[din];
       const bx = grid.cx(j) + R * H * DC[dout], by = grid.cy(j) + R * H * DS[dout], cx = grid.cx(j), cy = grid.cy(j);
-      for (const u of [0.25, 0.5, 0.75]) {
+      if (used.has(`${j},${dout}`) && `${j},${dout}` !== first) { put(ax, ay, bx - ax, by - ay); put(bx, by, bx - ax, by - ay); break; }
+      const us = fine(j) ? Array.from({ length: 12 }, (_, k) => k / 12) : [0, 0.25, 0.5, 0.75];
+      for (const u of us) {
         const a = 1 - u;
-        pts.push(a * a * ax + 2 * a * u * cx + u * u * bx, a * a * ay + 2 * a * u * cy + u * u * by);
+        put(a * a * ax + 2 * a * u * cx + u * u * bx, a * a * ay + 2 * a * u * cy + u * u * by, bx - ax, by - ay);
       }
       i = j; d = dout;
-      if (`${i},${d}` === first || used.has(`${i},${d}`)) { edge(i, d, pts); break; }
+      if (`${i},${d}` === first || used.has(`${i},${d}`)) { put(bx, by, bx - ax, by - ay); break; }
     }
     return pts;
   }

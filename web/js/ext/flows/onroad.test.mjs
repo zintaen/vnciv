@@ -132,7 +132,7 @@ const near = (x, y, hx, hy, r = R) => Math.hypot(x - hx, y - hy) <= r;
 
 // --- flows: road lights (dashes slide along every chain: every point of it is a light at some moment) --------------
 for (const cls of [0, 1]) {
-  for (const pl of chainRoads(grid, infra.roads, cls)) {
+  for (const pl of chainRoads(grid, infra.roads, cls, infra.bridges)) {
     for (let s = 0; s <= pl.len; s += R / 8) {
       atLen(pl, s);
       if (!ground(P.x, P.y)) continue;
@@ -196,7 +196,7 @@ for (const b of flows.barges) {
 }
 // --- street: motorbikes and cars (keep right by up to the national road's drawn half-width), river boats ------------
 {
-  for (const cls of [0, 1]) for (const pl of chainRoads(grid, infra.roads, cls)) {
+  for (const cls of [0, 1]) for (const pl of chainRoads(grid, infra.roads, cls, infra.bridges)) {
     for (const Rpx of [20, 60]) {
       const s = Rpx / R, rw = roadWidths(Rpx), half = (cls ? rw.major : rw.inter) / s / 2, side = half * 0.5;
       for (let c0 = 0; c0 < 2; c0 += (R / 6) / pl.len) {

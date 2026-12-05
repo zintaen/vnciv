@@ -79,6 +79,10 @@ def idle(name, url, live=None):
 # the day/night shading (ext/daynight) follow at once: it re-reads the time only on its minute tick, so a short check run
 # in the evening drew the real dusk (2D snow: grey caps, no white pixels).
 DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')")
+# The reason a wait before the expect may stay a fixed wait (tests/test_regress_waits.py: a wait there is a window on
+# purpose, never a guess at how long something takes): after __game.exit(), whose teardown is synchronous, the history
+# entry it drops and any error the teardown throws land in this window and fail the check.
+TEARDOWN = "the game's teardown (its history.back, any error it throws) lands; the expect reads saved values"
 
 AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).
@@ -133,12 +137,12 @@ ONE_OPENER = r"""(() => {
   return [...dup, ...gone.map((g) => "removed opener back: " + g)];
 })()""" % GONE
 ONE_STATES = [("rest", []), ("more", [("click", "#btn-more"), ("wait", 300)]), ("map", [("key", "Escape"), ("click", "#btn-lenses"), ("wait", 400)]),
-              ("data", [("key", "Escape"), ("click", "#btn-data"), ("until", "__app.mode==='analysis'"), ("wait", 600)]),
+              ("data", [("key", "Escape"), ("click", "#btn-data"), ("until", "__app.mode==='analysis' && !!__app.analysis?.view && !!document.querySelector('.an-tabs')", 20000)]),
               ("share", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-share"), ("wait", 300)]),
               ("help", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-help"), ("wait", 300)]),
               ("notebook", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-root')"), ("wait", 300), ("key", "Escape"), ("wait", 300)]),
-              ("province", [("key", "Escape"), ("key", "Escape"), ("js", "location.hash='#state=DNA'"), ("wait", 1500)]),
-              ("city", [("js", "location.hash='#city=HN'"), ("wait", 1500)])]
+              ("province", [("key", "Escape"), ("key", "Escape"), ("js", "location.hash='#state=DNA'"), ("until", "__app.state.selectedState != null && !document.getElementById('city-panel').hidden", 20000)]),
+              ("city", [("js", "location.hash='#city=HN'"), ("until", "__app.state.selectedCity?.id === 'HN' && !document.getElementById('city-panel').hidden", 20000)])]
 
 
 def one_opener_steps(phone=False):
@@ -222,6 +226,14 @@ def sweep(name, frames, expect, vp=(1440, 900)):
                        f" return ({expect}) || (console.log(JSON.stringify(F.map((f) => ({{cam: f.cam, err: f.error, seams: f.seams?.length, flat: f.holes?.flat, labels: f.overlaps?.labels.length, big: f.biggest, ms: f.staticMs}})))), false); }})(window.__SW)")
 
 
+# The floating boxes at rest: every visible one's rectangle unchanged for 500 ms (a panel opened by a link or a script
+# slides in over a few hundred ms, and a data-filled one grows when its data lands; a fixed wait measured some of them
+# mid-way on a slow runner). The until's poll keeps the last layout in window.__still.
+STILL = ("(() => { const k = [...document.querySelectorAll('.panel, #topbar, #conditions, #attrib-mini, .toast, #toast, .gd-tip, .gd-try')]"
+         ".map((e) => { const r = e.getBoundingClientRect(); return e.getClientRects().length ? [r.x, r.y, r.width, r.height].map(Math.round).join() : ''; }).join('|');"
+         " const o = window.__still, t = performance.now(); if (!o || o.k !== k) { window.__still = { k, t }; return false; } return t - o.t >= 500; })()")
+
+
 def overlaps(w, h):
     steps = []
     # phones: a sheet opened over the province sheet stacks on it on purpose (the season calendar, like a dock; its
@@ -230,7 +242,7 @@ def overlaps(w, h):
     sheets = w <= 700 or (h <= 500 and w <= 1000)
     allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"], ["#city-panel", ".an-dock"], [".xp-cal.app-sheet", ".an-dock"]] if sheets else [])  # and the data hub sheet, the same way
     for name, link, js in OVERLAP_STATES:
-        steps += [("goto", link)] + ([("js", js), ("wait", 1500)] if js else [("wait", 800)])
+        steps += [("goto", link)] + ([("js", js)] if js else []) + [("wait", 300), ("until", STILL, 20000)]
         steps += [("save", name, f"{OVERLAP}({allow!r})")]
     return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, province, journeys, data hub, guide, pair, split)",
                 vp=(w, h), phone=w < 900, steps=steps,

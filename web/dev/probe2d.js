@@ -43,7 +43,7 @@ let hexRoads = null; // per class: [{xy}] the drawn hex-road curves (chainRoads 
 async function roadsAt(Rpx, s) {
   if (!hexRoads) {
     const infra = await A.loadData("infrastructure");
-    hexRoads = [0, 1].map((c) => G.chainRoads(A.w.grid, infra.roads, c).map((pl) => ({ xy: Array.from(pl.xy) })));
+    hexRoads = [0, 1].map((c) => G.chainRoads(A.w.grid, infra.roads, c, infra.bridges).map((pl) => ({ xy: Array.from(pl.xy) })));
   }
   const on = A.mapArt?.on?.roads !== false, { inter, major } = IMP.roadWidths(Rpx), out = [];
   if (on && Rpx >= IMP.ROAD_MIN_RPX) for (const r of hexRoads[0]) out.push({ ...r, hw: inter / 2 / s });
@@ -166,11 +166,12 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
   // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
   // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
-  let bigTrue = 0, lawBuild = 0, buildings = 0;
+  let bigTrue = 0, lawBuild = 0, buildings = 0, bigTrueAt = null;
   for (const f of F) if (f.a && (f.a.domain === "building" || f.a.domain === "structure")) {
     if (f.unitKind !== "h") { lawBuild++; continue; }
     buildings++;
-    const th = f.a.visual?.scale?.true_m?.[1]; if (th > 0) bigTrue = Math.max(bigTrue, f.u / ((th * cam.scale) / 200));
+    const th = f.a.visual?.scale?.true_m?.[1], k = th > 0 ? f.u / ((th * cam.scale) / 200) : 0;
+    if (k > bigTrue) { bigTrue = k; bigTrueAt = { id: f.a.id, sheet: f.sheet, x: +f.x.toFixed(1), y: +f.y.toFixed(1) }; }
   }
   const mix = {};
   for (const f of veh) mix[f.a.id] = (mix[f.a.id] || 0) + 1;
@@ -197,6 +198,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
     offRoadAt: brief(offRoad),
     blurred,
     bigTrue: +bigTrue.toFixed(2),
+    bigTrueAt,
     lawBuild,
     buildings,
     crowd,
@@ -540,4 +542,55 @@ export async function strokeCover({ x, y, s, layer = "sacred-waterways", ms = 60
   let k = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] > 64) k++;
   return { cover: +(k / (d.length / 4)).toFixed(4), strokes: n };
+}
+
+/** The islets the map draws from their OpenStreetMap outline (ext/islands2d) in view at (x, y, s) that are not land by
+ *  render/art/water.js landAt at a point inside them (loop 2D r3: 37 of Lan Hạ's 132 a sea-filled ring, coast.js took
+ *  only the islands whose hexes were in the coast's band before Cát Bà's box grew it). → {n, unfilled, at} */
+export async function islets({ x, y, s, ms = 6000 }) {
+  const cam = A.cam;
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  await sleep(ms);
+  const w = A.w, d = await A.loadData("islands2d"), q = d.q || 20, hw = cam.w / 2 / s, hh = cam.h / 2 / s, at = [];
+  let n = 0;
+  for (const o of d.islands) {
+    const xs = [], ys = [];
+    for (let k = 0, px = 0, py = 0; k < o.p.length; k += 2) { px += o.p[k]; py += o.p[k + 1]; xs.push(px / q); ys.push(py / q); }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    if (x1 < x - hw || x0 > x + hw || y1 < y - hh || y0 > y + hh || (x1 - x0) * s < 6) continue; // (6 css px wide and up)
+    const my = (y0 + y1) / 2, X = []; // (inside: the middle of the first span of the ring's middle row)
+    for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) if ((ys[k] > my) !== (ys[j] > my)) X.push(((xs[j] - xs[k]) * (my - ys[k])) / (ys[j] - ys[k]) + xs[k]);
+    if (X.length < 2) continue;
+    X.sort((a, b) => a - b);
+    n++;
+    const mx = (X[0] + X[1]) / 2;
+    if (!WT.landAt(w, mx, my)) at.push([+mx.toFixed(1), +my.toFixed(1)]);
+  }
+  return { n, unfilled: at.length, at: at.slice(0, 8) };
+}
+
+/** What the land border's layer (ext/islands2d/border.js) paints over the sea at (x, y, s): screen points every 24 css px
+ *  over water (landAt) in its band of hexes, drawn with the layer and without it; notSea counts those it changes (loop 2D
+ *  r3: it painted the neighbour's ground over Móng Cái's and Hà Tiên's bays in its hexes' shapes). → {n, notSea, at} */
+export async function borderSea({ x, y, s }) {
+  const cam = A.cam;
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  // (each grab once the cached map is the one for this view and layers, not after a fixed time: on CI's software GL a
+  // slow first render was grabbed half drawn, the sea dark, and read as 17 of 453 points the band changed)
+  const current = async () => { await sleep(500); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100); await settled(20000); };
+  await current();
+  const w = A.w, cv = document.getElementById("map"), k = cv.width / cam.w, pts = [];
+  for (let sy = 60; sy < cam.h - 20; sy += 24) for (let sx = 12; sx < cam.w; sx += 24) {
+    const [mx, my] = cam.toWorld(sx, sy), c = w.grid.cellAt(mx, my);
+    if (c >= 0 && w.borderBand?.[c] && !WT.landAt(w, mx, my)) pts.push([sx, sy]);
+  }
+  const sc = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height }).getContext("2d", { willReadFrequently: true }); // (read back from a copy: the map's own canvas warns on a second read)
+  const grab = () => { sc.clearRect(0, 0, cv.width, cv.height); sc.drawImage(cv, 0, 0); const d = sc.getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
+  const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
+  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await current();
+  const off = grab();
+  L.draw = draw; L.sig = sig; A.requestDraw();
+  const at = [];
+  pts.forEach((p, j) => { if (Math.abs(on[j][0] - off[j][0]) + Math.abs(on[j][1] - off[j][1]) + Math.abs(on[j][2] - off[j][2]) > 30) at.push([...p, ...on[j], ...off[j]]); });
+  return { n: pts.length, notSea: at.length, at: at.slice(0, 8) };
 }

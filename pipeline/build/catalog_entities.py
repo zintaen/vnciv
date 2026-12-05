@@ -94,7 +94,11 @@ SPEED = {"pedal": [2, 5], "three_wheel": [3, 9], "car": [5, 22], "bus": [4, 20],
 # How big the 2D map draws a figure: css px per true metre by hex radius (css px), log-log interpolated, clamped at the
 # ends (web/js/core/scale.js, kept equal by scale.test.mjs). Every kind is drawn at its true size (visual.scale.true_m)
 # times this, so a buffalo stays bigger than a person and a person than a duck, and all grow with the zoom.
-SYMBOL_CURVE = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14]]  # the 2D zooms (map symbols)
+# The 2D rows keep a person (1.7 m) about one storey of the city art's tube houses (render/art/city.js tubeRow: a storey
+# max(1.5, 0.014 x hex radius) css px; core/scale.js STOREY_PX), never taller: at hex radius 350 (TP.HCM at zoom 14) the old
+# rows (9.4 px a metre) stood people as tall as 3-4 storey houses and buffalo bigger than the blocks (owner, 2026-12-03).
+# Far out a small floor keeps a figure a few px (a speck people layer draws its own specks below hex radius 8).
+SYMBOL_CURVE = [[8, 1.0], [25, 1.2], [50, 1.3], [150, 1.45], [300, 2.5], [1000, 8.3]]  # the 2D zooms (map symbols)
 A1_PX_PER_M = 900 / (2 * 90 * math.tan(math.radians(25)))  # the A1 street view's end camera (90 m, fov 50°, 900 css px)
 A1_END_RPX = round(A1_PX_PER_M * 5000)  # (true scale: a hex radius is 25 map units of 200 m, so px/m = Rpx / 5000)
 BAND_END_RPX = 4000  # the 2.5D atlas's closest zoom (ext/atlas25d MAX_25: 160 css px per map unit × hex radius 25)

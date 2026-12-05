@@ -1,5 +1,5 @@
 // core/scale: the 2D figures' size law, one for every layer (the catalog's scale; scale.test.mjs keeps them equal).
-export const SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14], [1500, 9.333], [2000, 7], [2500, 5.6], [3000, 4.667], [4000, 3.5], [15000, 6.19], [53613, 10.723]]; // (1000 → 4000: the 2.5D band, constant on-screen size)
+export const SYMBOL_PX_BY_ZOOM = [[8, 1.0], [25, 1.2], [50, 1.3], [150, 1.45], [300, 2.5], [1000, 8.3], [1500, 5.533], [2000, 4.15], [2500, 3.32], [3000, 2.767], [4000, 2.075], [15000, 4.789], [53613, 10.723]]; // (1000 → 4000: the 2.5D band, constant on-screen size)
 export const A1_END_RPX = 53613; // (the A1 street view's end: true scale)
 /** True scale (css px per metre) at hex radius Rpx. */
 export const trueScale = (Rpx) => Rpx / 5000;
@@ -14,6 +14,14 @@ export function symbolPxPerM(Rpx, t = SYMBOL_PX_BY_ZOOM) {
   }
   return Math.max(trueScale(Rpx), p);
 }
+/** How many people (or animals) one drawn figure stands for when the law draws figures ex times their true size (law
+ *  / true scale): ex to REP_POW, 1 at true size (~16 at hex radius 350, TP.HCM at zoom 14). Every layer that draws a
+ *  crowd or a population (life at places, the country's plans) draws about n / figureRep(ex) of its n, so the map
+ *  reads as a scene, not a swarm (owner 2026-12-03: hundreds of figures packed between Vũng Tàu's houses). */
+export const REP_POW = 0.75;
+export const figureRep = (ex) => Math.max(1, ex) ** REP_POW;
+/** The law's exaggeration over true size at hex radius Rpx (1 at true scale). */
+export const exaggeration = (Rpx) => symbolPxPerM(Rpx) / trueScale(Rpx);
 /** The longest a figure is drawn (css px). */
 export const FIGURE_MAX_PX = 120;
 /** The tallest an upright thing (taller than it is long or wide: a lamp post, a flag, a pole) stands on the size law, in

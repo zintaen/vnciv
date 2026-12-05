@@ -53,9 +53,11 @@ const hcm = await loadCity("hcm");
 assert.equal(hcm.id, "hcm");
 assert.ok(log.includes("data/game/hcm.json"));
 await assert.rejects(loadCity("vinh"), /HTTP 404|range request/); // no fallback for the other scenes
-// a server that ignores Range (200) is refused, never read whole
-setup({ ranges: false });
-await assert.rejects(loadCity("vinh"), /range request: HTTP 200/);
+// a server that ignores Range (200) is refused, never read whole (the archive is local only: web/dev/game, gitignored)
+if (existsSync(WEB + man.archive.dev_url)) {
+  setup({ ranges: false });
+  await assert.rejects(loadCity("vinh"), /range request: HTTP 200/);
+}
 // prefer json
 setup();
 assert.equal((await loadCity("hn", { prefer: "json" })).id, "hn");

@@ -458,9 +458,9 @@ def status(be, root: Path = ROOT):
 WEB_MANIFEST = "data/web-assets.json"
 WEB_BUCKET, WEB_PREFIX, WEB_CDN = "vnciv-tiles", "assets/", "https://tiles.atlasvn.online/assets/"
 WEB_MIN = 200 << 10  # bytes: smaller files stay in git
-WEB_KINDS = (".webp", ".png", ".jpg", ".ktx2", ".glb.gz", ".wasm")
+WEB_KINDS = (".webp", ".png", ".jpg", ".ktx2", ".glb.gz", ".wasm", ".json.gz")
 WEB_TYPES = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".ktx2": "image/ktx2",
-             ".glb.gz": "application/gzip", ".wasm": "application/wasm"}
+             ".glb.gz": "application/gzip", ".json.gz": "application/gzip", ".wasm": "application/wasm"}
 IMMUTABLE = "public, max-age=31536000, immutable"
 
 

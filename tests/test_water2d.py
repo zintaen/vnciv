@@ -4,7 +4,9 @@ import json
 import unittest
 from pathlib import Path
 
-from pipeline.build.ext_water2d import KINDS, fallback_kind, kind_of, width_along
+from pipeline.build.ext_water2d import KINDS, LAKE_MIN_KM2, LAKES_FILE, areas, fallback_kind, is_lake, kind_of, width_along
+
+import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 F = ROOT / "web" / "data" / "water2d.json"
@@ -29,6 +31,19 @@ class Rules(unittest.TestCase):
         got = [KINDS[fallback_kind(i, wd, {0: 500})] for i in range(5)]
         self.assertEqual(got, ["mangrove", "rock", "dune", "mud", "built"])
         self.assertEqual(KINDS[fallback_kind(0, wd, {})], "sand")
+
+    def test_lake_rule(self):
+        """Owner, 2026-12-04: lakes, reservoirs and ponds of 0.1 km² and more; no rivers, canals, lagoons or untagged water."""
+        self.assertTrue(all(is_lake({"natural": "water", "water": w}) for w in ("lake", "reservoir", "pond")))
+        for t in ({"natural": "water"}, {"natural": "water", "water": "river"}, {"natural": "water", "water": "canal"},
+                  {"natural": "water", "water": "lagoon"}, {"waterway": "riverbank"}, {"landuse": "reservoir"}):
+            self.assertFalse(is_lake(t), t)
+        sq = lambda side: np.array([[0, 0], [side, 0], [side, side], [0, side], [0, 0]], float)  # (map units: 200 m)
+        big, small = sq(1.6), sq(1.5)  # 0.1024 km², 0.09 km²
+        hole = sq(0.5) + 0.5
+        got = areas([("a", [[big, hole]]), ("b", [[small]])], LAKE_MIN_KM2)
+        self.assertEqual([o["n"] for o in got], ["a"])
+        self.assertEqual(len(got[0]["r"]), 2)  # the island stays (a hole)
 
     def test_width_along(self):
         wet = lambda x, y: 3.0 <= x < 5.0  # a 2-unit (400 m) river crossing the x axis
@@ -67,6 +82,17 @@ class Data(unittest.TestCase):
         # the Mekong's branches are wider than the Red River, which is wider than the Thạch Hãn
         self.assertGreater(med("Sông Hậu"), med("Sông Hồng"))
         self.assertGreater(med("Sông Hồng"), med("Sông Thạch Hãn"))
+
+
+@unittest.skipUnless(LAKES_FILE.exists(), "web/assets/map/lakes2d.json.gz not built nor pulled (tools/store.py pull --web)")
+class Lakes(unittest.TestCase):
+    def test_lakes(self):
+        d = json.loads(gzip.decompress(LAKES_FILE.read_bytes()))
+        self.assertIn("water=lake/reservoir/pond", d["rule"])
+        self.assertTrue(all(o["a"] >= LAKE_MIN_KM2 for o in d["lakes"]))
+        names = {o["n"] for o in d["lakes"]}
+        self.assertTrue({"Hồ Tây", "Hồ Hoàn Kiếm", "Hồ Trị An", "Hồ Dầu Tiếng", "Hồ Thác Bà"} <= names)
+        self.assertGreater(len(d["lakes"]), 1000)
 
 
 if __name__ == "__main__":

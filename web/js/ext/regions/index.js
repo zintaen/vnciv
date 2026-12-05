@@ -25,6 +25,7 @@ import { atlasReady } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
 import { gaitT, swayDist } from "../../core/util.js";
 import { waterDrawnAt } from "../../render/art/water.js";
+import { cityHexes } from "../../render/art/city.js";
 import { clock, marketLevel, steamLevel, dayLevel, pickLevel, stageOf, iconPx, MID_RPX, NEAR_RPX, hash01, declutter, smooth, inSeason } from "./plan.js";
 import { regionsReady, hasKind, queue } from "./sprites.js";
 import { createCard, itemName, kindLabel } from "./card.js";
@@ -417,6 +418,9 @@ export function install(app) {
       if (!catOn(it.cat) || !isShown(it)) continue;
       if (it.cat === "landscape" && !it.stage) continue;
       if ((it.cat === "activity") && it.lv <= 0.02) continue;
+      // (an old town or a village's houses on a hex the map draws as a city tile: the city art is that place, drawn at
+      // its true size; a regional sprite over it stood ~15x too tall, render/art/city.js cityHexes)
+      if (it.cat === "architecture" && Rpx >= MID_RPX && cityHexes(w, Rpx).built.has(grid.cellAt(it.x, it.y))) continue;
       if (it.x < v.x0 - pad || it.x > v.x1 + pad || it.y < v.y0 - pad || it.y > v.y1 + pad) continue;
       const sx = (it.x - v.x0) * s, sy = (it.y - v.y0) * s;
       if (!dc.take(sx, sy - icon * 0.3)) continue;

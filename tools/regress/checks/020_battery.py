@@ -8,13 +8,13 @@ CHECKS = [
     dict(name="reduced motion: Effects start off and still; switching Effects on brings the motion back", url="", reduced=True, init=CLOCK,
          steps=[("wait", 3000, "a load's own frames end before the still map is counted"), ("save", "off", "__app.ui.mapToggles().find((x) => x.id === 'motion').on"),
                 ("js", f"({FRAMES})(2000).then((n) => window.__R0 = n)"), ("until", "window.__R0 != null", 10000),
-                ("js", "__app.ui.setMapToggle('motion', true)"), ("wait", 500),
+                ("js", "__app.ui.setMapToggle('motion', true)"), ("until", "!document.documentElement.classList.contains('no-motion')", 10000),
                 ("js", f"({FRAMES})(2000).then((n) => window.__R1 = n)"), ("until", "window.__R1 != null", 10000)],
          expect="S.off === false && window.__R0 <= 1 && window.__R1 >= 20 && document.documentElement.classList.contains('no-motion') === false || (console.log(S.off, __R0, __R1), false)"),
     # opened from the address bar the document has no focus yet (hasFocus() false): motion still runs with no input
     dict(name="first load moves with no input even while the address bar holds focus", url="",
          init=CLOCK + ";Document.prototype.hasFocus = () => false",
-         steps=[("wait", 3000), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("until", "window.__F != null", 10000)],
+         steps=[("wait", 3000, "a load's own frames end before the motion's are counted"), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("until", "window.__F != null", 10000)],
          expect="window.__F >= 20 || (console.log('frames', __F), false)"),
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
@@ -91,7 +91,7 @@ CHECKS = [
     # STATIC_DPR 2): a fast drag over the region zoom never blocks the main thread for long (origin/main: ~340 ms)
     dict(name="phone: a drag at region zoom never blocks the main thread for long (progressive static paint)", vp=(390, 844), phone=True,
          url="#at=4131,1511,25",
-         steps=[("wait", 4000),
+         steps=[("wait", 4000, "the load's own long tasks end before the drag's are counted"),
                 ("js", "(async () => { const cam = __app.cam, lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) lt.push(e.duration); }).observe({ type: 'longtask' });"
                        " const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let k = 0; k < 24; k++) { cam.x += 50 / cam.scale; __app.requestDraw(); await raf(); await raf(); }"
                        " await new Promise((r) => setTimeout(r, 1500)); window.__LT = Math.max(0, ...lt); })()"),

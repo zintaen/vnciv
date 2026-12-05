@@ -28,6 +28,10 @@ class RegressClock(unittest.TestCase):
             with self.subTest(name=c["name"]):
                 pinned = PIN in (c.get("init") or "") or any(PIN in s for s in steps[:first])
                 self.assertTrue(pinned, "pin the clock (common.py DAY) before the step that reads the map")
+            for s in steps:  # (the shading follows a pin only on the "clock" event: ext/daynight's minute tick)
+                if PIN in s:
+                    with self.subTest(name=c["name"], step=s[:60]):
+                        self.assertIn("emit?.('clock')", s, "after pinning Date.now, __app.emit?.('clock')")
         self.assertGreater(n, 20)
 
 

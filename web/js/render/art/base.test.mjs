@@ -5,7 +5,7 @@ import { prepareWorld } from "../../world.js";
 
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} closePath() {} rect() {} }; // shoreGeom builds paths; node has none
 const { fieldPixels, regionLoops } = await import("./base.js");
-const { surfArcs, fillGaps, COAST } = await import("./water.js");
+const { surfArcs, fillGaps, smoothLine, COAST } = await import("./water.js");
 const { decodeAdmin, ringPoints, classifyArcs, lensLevel } = await import("./admin.js");
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../../../data/${f}`, import.meta.url)));
@@ -64,6 +64,33 @@ w.coastKind = null;
 assert.equal(surfArcs(w).n, A.n);
 // river widths: short gaps between measured vertices are filled, long ones and the ends are left
 assert.deepEqual([...fillGaps(Float32Array.from([-1, 100, -1, -1, 400, -1, -1, -1, 200, -1]), 2)], [-1, 100, 200, 300, 400, -1, -1, -1, 200, -1]);
+// river lines are drawn round, not as straight runs with sharp corners (owner: the Sài Gòn's Thủ Thiêm loop drawn as an
+// angular outline at TP.HCM s 14-25; world.json's vertices are ~900 m apart): smoothLine keeps the ends, rounds a bend
+// in pieces of a small turn close to the line, leaves a straight run alone, and carries the widths along
+const turns = (p) => {
+  const q = [p[0], p[1]], r = [];
+  for (let k = 2; k < p.length; k += 2) if (Math.hypot(p[k] - q[q.length - 2], p[k + 1] - q[q.length - 1]) > 0.05) q.push(p[k], p[k + 1]); // (no zero pieces)
+  for (let k = 2; k + 3 < q.length; k += 2) {
+    let d = Math.abs(Math.atan2(q[k + 3] - q[k + 1], q[k + 2] - q[k]) - Math.atan2(q[k + 1] - q[k - 1], q[k] - q[k - 2]));
+    r.push(((d > Math.PI ? 2 * Math.PI - d : d) * 180) / Math.PI);
+  }
+  return r;
+};
+{
+  const corner = [0, 0, 4.5, 0, 9, 0, 9, 4.5, 9, 9], [q, v] = smoothLine(corner, [100, 0, 300, 300, 300]);
+  assert.deepEqual([q[0], q[1], q.at(-2), q.at(-1)], [0, 0, 9, 9]);
+  assert.ok(Math.max(...turns(q)) <= 15, `corner: ${Math.max(...turns(q)).toFixed(0)}° a piece`);
+  assert.ok(q.every((x, j) => j % 2 || Math.min(Math.abs(q[j + 1]), Math.abs(x - 9)) <= 0.8), "the bend stays within 0.8 (160 m) of the line");
+  assert.equal(v.length, q.length / 2);
+  assert.ok(v.every((x) => x === 100 || x >= 300 || x === 0), "an unmeasured end takes the nearer value, not a blend"); // (0 = unmeasured)
+  assert.equal(smoothLine([0, 0, 1, 0, 2, 0, 3, 0])[0].length, 8, "a straight run stays as it is");
+  let before = 0, after = 0;
+  for (const rv of w.raw.rivers) { before += turns(rv.pts).filter((d) => d > 30).length; after += turns(smoothLine(rv.pts)[0]).filter((d) => d > 30).length; }
+  assert.ok(after * 20 <= before, `world rivers: ${before} turns over 30° → ${after}`);
+  const sg = w.raw.rivers.filter((rv) => rv.name === "Sông Sài Gòn" || rv.name === "Sông Hậu");
+  assert.ok(Math.max(...sg.flatMap((rv) => turns(smoothLine(rv.pts)[0]))) <= 25, "the Sài Gòn and the Hậu: no sharp corner");
+  console.log(`rivers: ${before} turns over 30° → ${after} smoothed`);
+}
 
 // 4. admin_geo.json: 34 provinces and 63 former provinces, closed rings, every unit index once; the land border is a
 // small part of the single (outer) arcs, the coast the rest; a lens of one value per province is told apart

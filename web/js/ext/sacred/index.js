@@ -3,9 +3,8 @@
 // only once the zoom shows it. All off by default; none draws at the national view.
 //   lighthouses   111 OSM lights; at night each flashes its own character (Effects on; a steady glow with them off)
 //   waterfalls    334 OSM waterfalls
-//   waterways     OSM canals (from hex radius 10 px) and streams (18 px); the main rivers stay the base map's
-//   worship-days  crowds at places of worship on the days their quoted rules name (mùng 1 / rằm, Tết, Phật Đản, Vu
-//                 Lan, Sunday Mass, Christmas, Katê, Chôl Chnăm Thmây, the Hương pagoda festival); nothing on other days
+//   waterways     OSM rivers the base map leaves out, canals (both from hex radius 10 px) and streams (18 px)
+//   worship-days  crowds at places of worship on the days their quoted rules name (mùng 1 / rằm, Tết, Christmas…)
 //   heritage      martyrs' cemeteries, royal tombs, Cham towers, flag towers, old houses, old wells and the listed
 //                 national relics (the special ones stay ext/poi's "relics" switch)
 //   ferries       OSM ferry routes; a boat crosses each with Effects on (illustrative timing)

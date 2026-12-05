@@ -57,8 +57,10 @@ def idle(name, url, live=None):
 # A daytime clock for checks that measure the 2D map's living layers (web/dev/probe2d.js, web/dev/sweep.js, pixels of the
 # map): the regions' and wildlife's figures draw nothing at night, people and traffic follow the hour, so a check run in
 # the evening measured an empty layer (loop 2D: the size-law check failed after dusk). tests/test_regress_clock.py keeps
-# every such check pinned. Date.now only: performance.now still runs, so frames and waits go on.
-DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')")
+# every such check pinned. Date.now only: performance.now still runs, so frames and waits go on. The "clock" event makes
+# the day/night shading (ext/daynight) follow at once: it re-reads the time only on its minute tick, so a short check run
+# in the evening drew the real dusk (2D snow: grey caps, no white pixels).
+DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')")
 
 AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).

@@ -39,7 +39,7 @@ CHECKS = [
     # at s 25 and 40, Sông Sài Gòn under TP.HCM's blocks at s 14-25): the pixels on each river's centreline inside a city
     # hex are river blue (labels, bridges and boats cover a few: after 83-97%, before 11-28%)
     dict(name="2D water: Sông Hồng through Hà Nội and Sông Sài Gòn through TP.HCM show over the city art (s 14-40)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/city.js')]).then(async ([m, C]) => { const A = __app, w = A.w, g = w.grid, cam = A.cam, cv = document.getElementById('map'), R = [];"
                        " for (const [x, y, s] of [[4131, 1511, 25], [4131, 1511, 40], [4586, 7224, 14], [4586, 7224, 25]]) { cam.stop?.(); cam.scale = cam.clampScale(s); cam.x = x; cam.y = y; cam.clamp?.(); A.requestDraw(); await new Promise((r) => setTimeout(r, 2500)); await m.settled(); await new Promise((r) => setTimeout(r, 500));"
                        " const H = C.cityHexes(w, g.R * s), d = cv.width / cam.w, cp = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }), cx = cp.getContext('2d', { willReadFrequently: true }); cx.drawImage(cv, 0, 0); const img = cx.getImageData(0, 0, cv.width, cv.height); let n = 0, blue = 0;"
@@ -47,6 +47,30 @@ CHECKS = [
                        " R.push({ s, n, blue }); } window.__RW = R; })"),
                 ("until", "!!window.__RW", 240000)],
          expect="__RW.every((r) => r.n >= 20 && r.blue >= 0.75 * r.n) || (console.log(JSON.stringify(__RW)), false)"),
+    # every river drawn (ext/sacred "sacred-waterways" draws the OSM rivers the base map leaves out, in the rivers'
+    # colour; world.json keeps only the 47 with a Wikidata link): Sông Hương through Huế, Sông Chảy, Sông Kỳ Cùng at
+    # Lạng Sơn, Sông Vàm Cỏ Đông at Tây Ninh each strokes a river line at s 10 (loop 2D: 83% of the OSM river km, Sông
+    # Hương among them, were drawn nowhere in 2D). Each view waits up to 20 s for its first river stroke: the first view
+    # pays for loading sacred_rivers and its tier's lines (a fixed 6 s read 0 at Huế on CI and under 4x CPU throttling,
+    # 6 strokes when Huế was revisited after the others)
+    dict(name="2D water: the rivers the base map leaves out are drawn (Hương, Chảy, Kỳ Cùng, Vàm Cỏ Đông, s 10)",
+         steps=[DAY, ("js", "(async () => { const A = __app, D = (globalThis.__mapDebug ??= { layer: null, rec: null }), Pr = CanvasRenderingContext2D.prototype, st = Pr.stroke, R = []; for (const [x, y] of [[5049.5, 4032.5], [3423, 837], [4542, 1037.5], [4344, 7048.5]]) { let n = 0; Pr.stroke = function (...a) { if (D.layer === 'sacred-waterways' && /^rgba\\((63, ?140, ?196|70, ?144, ?198)/.test(this.strokeStyle)) n++; return st.apply(this, a); }; A.cam.stop?.(); A.cam.scale = 10; A.cam.x = x; A.cam.y = y; A.invalidate(); for (let t = 0; t < 40 && !n; t++) { await new Promise((r) => setTimeout(r, 500)); A.invalidate(); } Pr.stroke = st; R.push(n); } window.__RV = R; })()"),
+                ("until", "!!window.__RV", 180000)],
+         expect="__RV.every((n) => n > 0) || (console.log(JSON.stringify(__RV)), false)"),
+    # a river's name once per view, again only where it runs on far across it (ext/geo RIVER_NAME_APART, 600 css px), and
+    # whole on the view, at the big rivers of TP.HCM, Hà Nội, Cần Thơ and Đà Nẵng from the region zoom to the street
+    # (owner: "Sông Sài Gòn" five times in one TP.HCM view; a name every 520 px of each joined run, the runs counted
+    # apart: 12 of these 15 views had two names of one river closer than 600 px, down to 78 px)
+    dict(name="rules 2D: one river name per view, again only 600 px apart (TP.HCM, Hà Nội, Cần Thơ, Đà Nẵng; s 10-40)",
+         steps=[("until", "!!(window.__app && __app.geo && __app.geo.st.rivers)", 90000),
+                ("js", "(async () => { const R = []; for (const [x, y, s] of [[4626, 7232, 10], [4626, 7232, 14], [4630, 7232, 25], [4626, 7232, 40], [4131, 1511, 10], [4131, 1511, 14], [4131, 1511, 25],"
+                       " [4098.7, 7635.8, 10], [4098.7, 7635.8, 14], [4098.7, 7635.8, 25], [4098.7, 7635.8, 40], [5390, 4272, 25], [5390, 4272, 40], [4500, 6950, 10], [4560, 7100, 25]]) {"
+                       " const c = __app.cam; c.stop?.(); c.scale = s; c.x = x - c.w / 2 / s; c.y = y - c.h / 2 / s; __app.requestDraw();"
+                       " const t0 = performance.now(); await new Promise((r) => setTimeout(r, 400)); while (!__app.mapCurrent() && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 200));"
+                       " const L = __app.geo.st.shown || [], near = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (L[i].name === L[j].name && Math.hypot(L[i].x - L[j].x, L[i].y - L[j].y) < 600) near.push([L[i].name, Math.round(Math.hypot(L[i].x - L[j].x, L[i].y - L[j].y))]);"
+                       " R.push({ at: [x, y, s], n: L.length, near }); } window.__RN = R; })()"),
+                ("until", "!!window.__RN", 600000)],
+         expect="__RN.reduce((a, r) => a + r.n, 0) >= 12 && __RN.every((r) => !r.near.length) || (console.log(JSON.stringify(__RN)), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

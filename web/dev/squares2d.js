@@ -32,7 +32,7 @@ export async function cover(id, { s = 40, ms = 1200, max = 60000 } = {}) {
   const U = 4, b = sc.box, keys = [];
   for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) keys.push(`${x}/${y}`);
   for (const t0 = performance.now(); performance.now() - t0 < max; await sleep(300)) {
-    S.bldOf(sc); A.requestDraw();
+    S.bldOf(sc.box); A.requestDraw();
     if (sc.state === 2 && keys.every((k) => S.bldTiles.get(k) != null || !S.bldTiles.has(k)) && keys.some((k) => S.bldTiles.get(k))) break;
   }
   await redraw(A, ms);

@@ -29,7 +29,8 @@ CHECKS = [
          url="?lang=en#an=overview", steps=[("until", "__app.analysis?.view==='nation'"), ("wait", 300),
              ("save", "tabs", "[...document.querySelectorAll('.an-tabs [data-view]')].map((b) => b.dataset.view).join()"),
              ("click", ".an-tabs [data-view=compare]"), ("wait", 500), ("save", "cmp", "[__app.analysis.view, [...document.querySelectorAll('.an-sub [data-view]')].map((b) => b.dataset.view).join()]"),
-             ("goto", "?lang=en#almanac=Sources"), ("until", "__app.analysis?.view==='sources'"), ("wait", 600)],
+             ("goto", "?lang=en#almanac=Sources"), ("until", "__app.analysis?.view==='sources'"),
+             ("until", "location.hash.includes('an=sources')", 20000), ("wait", 300)],
          expect="S.tabs==='nation,chart,compare,rank,download,sources,when' && S.cmp.join()==='scatter,scatter,pair,split' "
                 "&& document.querySelector('.an-pg [aria-pressed=true]').dataset.pg==='sources' && location.hash.includes('an=sources') && !location.hash.includes('almanac=') "
                 "|| (console.log(JSON.stringify(S), location.hash), false)"),

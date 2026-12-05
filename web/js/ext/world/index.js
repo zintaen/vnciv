@@ -16,6 +16,7 @@ import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 import { baseField, blitField, drawGrain } from "../../render/art/base.js";
 import { clipLand, drawRivers, waterDrawnAt } from "../../render/art/water.js";
+import { setBuilt } from "../../render/art/terrain.js";
 import { symbolPxPerM, carrierFit, trueScale } from "../../core/scale.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
@@ -189,10 +190,13 @@ function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch, seed = 1) {
 
 
 // the squares' building footprints (./footprints.js, lazy: the street tiles' reader and the rings' paths)
-const SHADOW = "rgba(70,52,40,0.55)", LENS_ROOF = "#8c8478";
+const SHADOW = "rgba(70,52,40,0.55)", EDGE = "rgba(70,46,32,0.35)", LENS_ROOF = "#8c8478";
 let FP = null;
 const bldTiles = new Map(); // "x/y" → {box, paths: [Path2D per roof colour], n, c} | null while loading; LRU, BLD_KEEP
-const BLD_KEEP = 160; // (derived paths only, a few kB each; the tile JSON itself is the reader's LRU, not held here)
+const BLD_KEEP = 240; // (derived paths only, a few kB each; the tile JSON itself is the reader's LRU, not held here)
+// the real buildings outside the squares too (owner 2026-12-05, true size): from this hex radius (s 30, a 10 m house
+// 1.5 css px) over a view of at most BLD_VIEW tiles (a 1440 × 900 desktop: 117)
+const FP_RPX = 750, BLD_VIEW = 200;
 
 export async function install(app) {
   // one registry of places for both views (ids as the role-play's passport and journal store them)
@@ -239,25 +243,62 @@ export async function install(app) {
   }
 
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
-  function bldOf(sc) {
+  function bldOf(b) {
     if (had) return [];
     if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; app.requestDraw?.(); }).catch(() => { FP = null; }); return []; }
     if (FP instanceof Promise) return [];
-    const b = sc.box, U = FP.TILE_UNITS, out = [];
+    const U = FP.TILE_UNITS, out = [];
     for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
       const k = `${x}/${y}`;
       if (bldTiles.has(k)) { const e = bldTiles.get(k); bldTiles.delete(k); bldTiles.set(k, e); if (e) out.push(e); continue; } // (most recent last)
       bldTiles.set(k, null);
       while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
-      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { bldTiles.set(k, FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40))); ver++; app.requestDraw?.(); } },
+      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; if (e.n && app.cam.scale * app.w.grid.R >= FP_RPX) setBuilt(builtAt); app.requestDraw?.(); } },
         () => bldTiles.delete(k)); // (offline: asked again next time)
     }
     return out;
   }
+  // the footprints in view, a darker copy one css px down-right first as a shadow, at alpha a
+  function fillBld(ctx, list, vp, o, a) {
+    const B = list.filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
+    if (!B.length) return;
+    ctx.save();
+    ctx.globalAlpha = a;
+    const d = 1 / vp.s;
+    ctx.translate(d, d);
+    ctx.fillStyle = SHADOW;
+    for (const e of B) for (const P of e.paths) ctx.fill(P);
+    ctx.translate(-d, -d);
+    B.forEach((e) => e.paths.forEach((P, c) => { ctx.fillStyle = o.lens ? LENS_ROOF : FP.ROOFS[c]; ctx.fill(P); }));
+    ctx.strokeStyle = EDGE; // (a thin darker edge: each building reads as a solid)
+    ctx.lineWidth = 0.6 / vp.s;
+    for (const e of B) for (const P of e.paths) ctx.stroke(P);
+    ctx.restore();
+  }
+  // does a loaded street tile hold footprints at (x, y)? (render/art/terrain.js: its home symbols step aside there)
+  const builtAt = (x, y, Rpx) => {
+    if (Rpx < FP_RPX || !on || !bldOn || had || !FP || FP instanceof Promise) return false;
+    const U = FP.TILE_UNITS;
+    return !!bldTiles.get(`${Math.floor(x / U)}/${Math.floor(y / U)}`)?.n;
+  };
+  setBuilt(builtAt);
   // how much of the 2.5D atlas's world stands over the map at zoom s (models mode, past the old closest zoom): the flat
   // footprints step aside for its buildings by that much (never both)
   const worldAlpha = (s) => (app.atlas25d?.world ? app.atlas25d.alphaOf?.(s) ?? 0 : 0);
 
+  // under the roads (z 55) and the city tiles (z 60: a city keeps its art); none in the street tiles' gaps (no data:
+  // the terrain's home symbols stay there)
+  app.registerStaticLayer({
+    id: "footprints", z: 54, minRpx: FP_RPX,
+    visible: () => on && bldOn && !had,
+    sig: () => `${ver}|${app.atlas25d?.world ? 1 : 0}`,
+    draw(ctx, vp, w, o) {
+      const U = FP && !(FP instanceof Promise) ? FP.TILE_UNITS : 4, b = [vp.x0, vp.y0, vp.x1, vp.y1];
+      if ((Math.floor(b[2] / U) - Math.floor(b[0] / U) + 1) * (Math.floor(b[3] / U) - Math.floor(b[1] / U) + 1) > BLD_VIEW) return;
+      const a = 1 - worldAlpha(vp.s);
+      if (a > 0) fillBld(ctx, bldOf(b), vp, o, a);
+    },
+  });
   app.registerStaticLayer({
     id: "streets", z: 61, minRpx: MIN_RPX, // (above the city tiles, z 60: the veil covers them inside the squares)
     visible: () => on && !!index,
@@ -292,18 +333,7 @@ export async function install(app) {
         // share (its own buildings, models mode past zoom 40); a darker copy one css px down-right first, as a shadow
         const fa = veilAlpha(o.Rpx) * (1 - worldAlpha(s));
         if (fa > 0 && bldOn) {
-          const B = bldOf(sc).filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
-          if (B.length) {
-            ctx.save();
-            ctx.globalAlpha = fa;
-            const d = 1 / s;
-            ctx.translate(d, d);
-            ctx.fillStyle = SHADOW;
-            for (const e of B) for (const P of e.paths) ctx.fill(P);
-            ctx.translate(-d, -d);
-            B.forEach((e) => e.paths.forEach((P, c) => { ctx.fillStyle = o.lens ? LENS_ROOF : FP.ROOFS[c]; ctx.fill(P); }));
-            ctx.restore();
-          }
+          fillBld(ctx, bldOf(sc.box), vp, o, fa);
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
         // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster

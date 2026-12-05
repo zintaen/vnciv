@@ -18,9 +18,27 @@ const LAGOON = "#4a93a6", REED = "rgba(92,112,64,.55)", LAKES_RPX = LOD_MIN_RPX.
 
 export function install(app) {
   const w = app.w, grid = w.grid;
-  let lagoons = null, lakes = null, lakesLoad = null;
-  // the lakes, once, from the region zoom on (./lakes.js, its own chunk: a failed fetch, none this visit)
-  const loadLakes = () => (lakesLoad ??= import("./lakes.js").then((m) => m.loadLakes(app)).then((L) => { lakes = L; }).catch(() => {}));
+  let lagoons = null, lakes = null, lakesLoad = null, covered = false;
+  // the lakes, from the region zoom on (./lakes.js, its own chunk: a failed fetch, none this visit), published as part
+  // of the land mask: w.lakeAt, w.lakePaths
+  const loadLakes = () => (lakesLoad ??= import("./lakes.js").then((m) => m.loadLakes()).then((L) => {
+    if (!L || covered) { if (covered) lakesLoad = null; return; } // (covered meanwhile: loaded again on restore)
+    lakes = L; w.lakeAt = L.lakeAt; w.lakePaths = L.lakePaths;
+    w.coastV = (w.coastV || 0) + 1; // (the land mask changed: glyph tiles and the road network are rebuilt, ext/islands2d)
+    app.invalidate?.();
+  }).catch(() => {}));
+  // covered by the role-play or A1 (app.motion releasable): the lakes' index and paths go (~10 MB on a phone); back,
+  // fetched again (the browser's cache) before the map draws, with the land mask they make
+  app.motion?.releasable?.({
+    id: "lakes2d",
+    release() {
+      covered = true;
+      const had = !!lakes;
+      if (had) { lakes = null; lakesLoad = null; w.lakeAt = w.lakePaths = null; }
+      return had;
+    },
+    restore() { const was = covered; covered = false; return was && grid.R * app.cam.scale >= LAKES_RPX ? loadLakes() : null; },
+  });
   app.loadData("water2d").then((d) => {
     if (!d?.coast) return;
     const K = new Uint8Array(grid.size).fill(255);

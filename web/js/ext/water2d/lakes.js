@@ -26,52 +26,68 @@ function decode(o, q) {
   return { P, rings, box: [x0, y0, x1, y1] };
 }
 
-// The lakes' point test: G-unit buckets, each with the lake edges crossing it and, per lake, whether the bucket's
-// middle is inside (even-odd: islands are holes). A point is in a lake when the crossings between it and its bucket's
-// middle flip that lake's parity to odd: one Map lookup and a few edges a call.
+// The lakes' point test: G-unit buckets, each with the lake edges crossing it and the lakes its middle is inside
+// (even-odd: islands are holes). A point is in a lake when the crossings between it and its bucket's middle flip that
+// lake's parity to odd: one Map lookup and a few edges a call. Typed arrays (a phone's memory: ~3 MB for the country's
+// lakes); an edge is its end vertex k, from prev[k].
 export function lakeIndex(lakes) {
-  const B = new Map(), key = (bx, by) => bx * 65536 + by;
-  const at = (bx, by) => { const k = key(bx, by); let b = B.get(k); if (!b) B.set(k, (b = { ids: [], ins: [], e: [] })); return b; };
-  const slot = (b, li) => { let j = b.ids.indexOf(li); if (j < 0) { j = b.ids.push(li) - 1; b.ins.push(0); } return j; };
+  let n = 0;
+  for (const L of lakes) for (const r of L.rings) n += r.xs.length;
+  const X = new Float64Array(n), Y = new Float64Array(n), prev = new Int32Array(n), lakeOf = new Uint16Array(n);
+  const id = new Map(), key = (bx, by) => bx * 65536 + by, cnt = [], ins = []; // ins: [bucket, lake] pairs
+  const bucket = (gx, gy) => { const k = key(gx, gy); let j = id.get(k); if (j === undefined) { id.set(k, (j = cnt.length)); cnt.push(0); } return j; };
+  const cells = (k, f) => {
+    const ax = X[prev[k]], ay = Y[prev[k]], bx = X[k], by = Y[k];
+    for (let gx = Math.floor(Math.min(ax, bx) / G); gx <= Math.floor(Math.max(ax, bx) / G); gx++)
+      for (let gy = Math.floor(Math.min(ay, by) / G); gy <= Math.floor(Math.max(ay, by) / G); gy++) f(bucket(gx, gy));
+  };
+  let v = 0;
   lakes.forEach((L, li) => {
-    for (const { xs, ys } of L.rings) for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) {
-      const ax = xs[j], ay = ys[j], bx = xs[k], by = ys[k];
-      for (let gx = Math.floor(Math.min(ax, bx) / G); gx <= Math.floor(Math.max(ax, bx) / G); gx++)
-        for (let gy = Math.floor(Math.min(ay, by) / G); gy <= Math.floor(Math.max(ay, by) / G); gy++) {
-          const b = at(gx, gy);
-          b.e.push(ax, ay, bx, by, slot(b, li));
-        }
+    for (const { xs, ys } of L.rings) {
+      const v0 = v;
+      for (let k = 0; k < xs.length; k++, v++) { X[v] = xs[k]; Y[v] = ys[k]; prev[v] = k ? v - 1 : v0 + xs.length - 1; lakeOf[v] = li; }
     }
     // the buckets' middles, row by row (a scanline over the lake's edges)
     const [x0, y0, x1, y1] = L.box;
     for (let gy = Math.floor(y0 / G); gy <= Math.floor(y1 / G); gy++) {
-      const y = (gy + 0.5) * G, X = [];
+      const y = (gy + 0.5) * G, C = [];
       for (const { xs, ys } of L.rings) for (let k = 0, j = xs.length - 1; k < xs.length; j = k++)
-        if ((ys[k] > y) !== (ys[j] > y)) X.push(xs[j] + ((xs[k] - xs[j]) * (y - ys[j])) / (ys[k] - ys[j]));
-      X.sort((a, b) => a - b);
+        if ((ys[k] > y) !== (ys[j] > y)) C.push(xs[j] + ((xs[k] - xs[j]) * (y - ys[j])) / (ys[k] - ys[j]));
+      C.sort((a, b) => a - b);
       for (let gx = Math.floor(x0 / G), m = 0; gx <= Math.floor(x1 / G); gx++) {
         const x = (gx + 0.5) * G;
-        while (m < X.length && X[m] < x) m++;
-        if (m % 2) { const b = at(gx, gy); b.ins[slot(b, li)] = 1; }
+        while (m < C.length && C[m] < x) m++;
+        if (m % 2) ins.push(bucket(gx, gy), li);
       }
     }
   });
+  for (let k = 0; k < n; k++) cells(k, (j) => cnt[j]++);
+  const nb = cnt.length, start = new Int32Array(nb + 1);
+  for (let j = 0; j < nb; j++) start[j + 1] = start[j] + cnt[j];
+  const E = new Int32Array(start[nb]), fill = start.slice(0, nb);
+  for (let k = 0; k < n; k++) cells(k, (j) => { E[fill[j]++] = k; });
+  const inBy = new Map(); // bucket → the lakes its middle is inside
+  for (let i = 0; i < ins.length; i += 2) { const l = inBy.get(ins[i]); l ? l.push(ins[i + 1]) : inBy.set(ins[i], [ins[i + 1]]); }
   const side = (ax, ay, bx, by, px, py) => (bx - ax) * (py - ay) - (by - ay) * (px - ax) > 0;
   return (x, y) => {
-    const gx = Math.floor(x / G), gy = Math.floor(y / G), b = B.get(key(gx, gy));
-    if (!b) return false;
-    const cx = (gx + 0.5) * G, cy = (gy + 0.5) * G, par = b.ins.slice(), e = b.e;
-    for (let k = 0; k < e.length; k += 5) {
-      const ax = e[k], ay = e[k + 1], bx = e[k + 2], by = e[k + 3];
-      if (side(ax, ay, bx, by, x, y) !== side(ax, ay, bx, by, cx, cy) && side(x, y, cx, cy, ax, ay) !== side(x, y, cx, cy, bx, by)) par[e[k + 4]] ^= 1;
+    const gx = Math.floor(x / G), gy = Math.floor(y / G), j = id.get(key(gx, gy));
+    if (j === undefined) return false;
+    const cx = (gx + 0.5) * G, cy = (gy + 0.5) * G, odd = (inBy.get(j) || []).slice();
+    for (let e = start[j]; e < start[j + 1]; e++) {
+      const k = E[e], ax = X[prev[k]], ay = Y[prev[k]], bx = X[k], by = Y[k];
+      if (side(ax, ay, bx, by, x, y) !== side(ax, ay, bx, by, cx, cy) && side(x, y, cx, cy, ax, ay) !== side(x, y, cx, cy, bx, by)) {
+        const i = odd.indexOf(lakeOf[k]);
+        i < 0 ? odd.push(lakeOf[k]) : odd.splice(i, 1);
+      }
     }
-    return par.includes(1);
+    return odd.length > 0;
   };
 }
 
-/** Fetch and decode the lakes; publish w.lakeAt and w.lakePaths; → {draw(ctx, vp, o)} (the static layer), or null. */
-export async function loadLakes(app) {
-  const w = app.w, r = await fetch(new URL(LAKES_URL, document.baseURI));
+/** Fetch and decode the lakes → {lakeAt, lakePaths, draw(ctx, vp, o)} (w.lakeAt, w.lakePaths and the static layer:
+ *  ./index.js publishes them, and drops them while the map is covered), or null. */
+export async function loadLakes() {
+  const r = await fetch(new URL(LAKES_URL, document.baseURI));
   const b = r.ok ? await gunzip(await r.arrayBuffer()) : null;
   const d = b && JSON.parse(new TextDecoder().decode(b));
   if (!d?.lakes) return null;
@@ -92,11 +108,11 @@ export async function loadLakes(app) {
     return (last = { k, lakes: all, out, x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad });
   }
 
-  w.lakeAt = lakeIndex(lakes);
-  w.lakePaths = lakePaths;
-  w.coastV = (w.coastV || 0) + 1; // (the land mask changed: glyph tiles and the road network are rebuilt, ext/islands2d)
-  app.invalidate?.();
+  const lakeAt = lakeIndex(lakes);
+  for (const L of lakes) L.rings = null; // (the index has its own copy; drawing needs only the paths)
   return {
+    lakeAt,
+    lakePaths,
     draw(ctx, vp, o) {
       const s = vp.s;
       ctx.lineJoin = "round";

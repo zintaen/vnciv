@@ -5,13 +5,40 @@
 //   rivers   the measured water width along each river (OpenStreetMap river areas) → w.riverWidths (water.js widths)
 //   lagoons  the OpenStreetMap lagoons (Tam Giang – Cầu Hai, Thị Nại, Ô Loan, …), which the 5 km grid draws as land:
 //            a static layer (z 45: over the land art, under the rivers and borders) in brackish water with a reed rim
+//   lakes    the OpenStreetMap lakes, reservoirs and ponds of 0.1 km² and more (Hồ Tây, Hoàn Kiếm, Trị An, Thác Bà, …; a
+//            lazy CDN file, web/assets/map/lakes2d.json.gz, ~340 kB, fetched once the view first reaches the region zoom,
+//            LOD_MIN_RPX.mid): drawn like the lagoons in the grid's lake colour, and water for every layer: w.lakeAt (the
+//            one land mask, render/art/water.js landAt, so waterDrawnAt and core/rules too) and w.lakePaths (clipLand,
+//            fillWater: the "on land only" layers, the city tiles, the scene square's veil); their islands stay land
 // Drawing only, no UI (it is the map). Loaded once after the first frame (~16 kB gzipped); until then the map draws as
 // before (sand all along, rivers by class).
-const LAGOON = "#4a93a6", REED = "rgba(92,112,64,.55)";
+import { LOD_MIN_RPX } from "../../render/art/lod.js";
+
+const LAGOON = "#4a93a6", REED = "rgba(92,112,64,.55)", LAKES_RPX = LOD_MIN_RPX.mid; // (the lakes: from the region view, ./lakes.js)
 
 export function install(app) {
   const w = app.w, grid = w.grid;
-  let lagoons = null;
+  let lagoons = null, lakes = null, lakesLoad = null, covered = false;
+  // the lakes, from the region zoom on (./lakes.js, its own chunk: a failed fetch, none this visit), published as part
+  // of the land mask: w.lakeAt, w.lakePaths
+  const loadLakes = () => (lakesLoad ??= import("./lakes.js").then((m) => m.loadLakes()).then((L) => {
+    if (!L || covered) { if (covered) lakesLoad = null; return; } // (covered meanwhile: loaded again on restore)
+    lakes = L; w.lakeAt = L.lakeAt; w.lakePaths = L.lakePaths;
+    w.coastV = (w.coastV || 0) + 1; // (the land mask changed: glyph tiles and the road network are rebuilt, ext/islands2d)
+    app.invalidate?.();
+  }).catch(() => {}));
+  // covered by the role-play or A1 (app.motion releasable): the lakes' index and paths go (~10 MB on a phone); back,
+  // fetched again (the browser's cache) before the map draws, with the land mask they make
+  app.motion?.releasable?.({
+    id: "lakes2d",
+    release() {
+      covered = true;
+      const had = !!lakes;
+      if (had) { lakes = null; lakesLoad = null; w.lakeAt = w.lakePaths = null; }
+      return had;
+    },
+    restore() { const was = covered; covered = false; return was && grid.R * app.cam.scale >= LAKES_RPX ? loadLakes() : null; },
+  });
   app.loadData("water2d").then((d) => {
     if (!d?.coast) return;
     const K = new Uint8Array(grid.size).fill(255);
@@ -60,5 +87,11 @@ export function install(app) {
         ctx.stroke(L.P);
       }
     },
+  });
+
+  app.registerStaticLayer({
+    id: "lakes2d", z: 45, snapshot: true,
+    visible: () => { if (!lakes && grid.R * app.cam.scale >= LAKES_RPX) loadLakes(); return !!lakes; },
+    draw: (ctx, vp, _w, o) => lakes.draw(ctx, vp, o),
   });
 }

@@ -19,7 +19,7 @@ import { drawCityTile, latticeSlots, cityHexes, hexLay, LATTICE_RPX, CITY_SUB } 
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
-import { clipLand, fillWater, strokeOnLand } from "./art/water.js";
+import { clipLand, clipOutLakes, fillWater, strokeOnLand } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
@@ -176,6 +176,10 @@ function* staticSteps(ctx, vp, w, opts) {
   };
   // symbol-scale stamps (icons, upright art past GROW_RPX) recorded into opts.symbols instead (art/sprites.js SYM)
   SYM.canvas = ctx.canvas; SYM.list = opts.symbols || null; SYM.seen = new WeakMap();
+  // a clean state: main.js drops a stepped render it cancels, mid-step, and reuses its canvas (same size: not reset),
+  // so a clip saved across a yield (the city tiles' lake cut, step 6) clipped the next render away (squares 2D:
+  // Điện Biên Phủ's footprints all hidden on CI)
+  ctx.reset?.();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = OCEAN_BG;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -264,7 +268,10 @@ function* staticSteps(ctx, vp, w, opts) {
   // 6. City tiles.
   lap("rivers+borders"); yield;
   yield* upTo(Z.CITIES);
+  ctx.save();
+  clipOutLakes(ctx, w); // (no city block over a lake: Hồ Tây sits in Hà Nội's tiles; ext/water2d)
   yield* cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
+  ctx.restore();
   lap("cities"); yield;
 
   // 7. Sea mist around the edges of the known world.

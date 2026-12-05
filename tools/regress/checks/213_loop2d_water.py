@@ -39,7 +39,7 @@ CHECKS = [
     # at s 25 and 40, Sông Sài Gòn under TP.HCM's blocks at s 14-25): the pixels on each river's centreline inside a city
     # hex are river blue (labels, bridges and boats cover a few: after 83-97%, before 11-28%)
     dict(name="2D water: Sông Hồng through Hà Nội and Sông Sài Gòn through TP.HCM show over the city art (s 14-40)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/city.js')]).then(async ([m, C]) => { const A = __app, w = A.w, g = w.grid, cam = A.cam, cv = document.getElementById('map'), R = [];"
                        " for (const [x, y, s] of [[4131, 1511, 25], [4131, 1511, 40], [4586, 7224, 14], [4586, 7224, 25]]) { cam.stop?.(); cam.scale = cam.clampScale(s); cam.x = x; cam.y = y; cam.clamp?.(); A.requestDraw(); await new Promise((r) => setTimeout(r, 2500)); await m.settled(); await new Promise((r) => setTimeout(r, 500));"
                        " const H = C.cityHexes(w, g.R * s), d = cv.width / cam.w, cp = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }), cx = cp.getContext('2d', { willReadFrequently: true }); cx.drawImage(cv, 0, 0); const img = cx.getImageData(0, 0, cv.width, cv.height); let n = 0, blue = 0;"

@@ -5,7 +5,9 @@ import { M_PER_UNIT } from "../game/detail/archive.js";
 import { simplify, SIMPLIFY_M } from "./index.js";
 export { getTile, TILE_UNITS } from "../game/detail/archive.js";
 
-export const ROOFS = ["#b05036", "#9e4630", "#bc6840", "#4e7092", "#5c8064", "#a03e34"]; // (render/art/city.js P.roofs)
+// muted and coherent (owner review 2026-12-05: saturated random roofs read as confetti): mostly terracotta and brown-grey,
+// one share each of grey and blue sheet roofs
+export const ROOFS = ["#a8705a", "#9c6650", "#b27c62", "#8c786c", "#8a8c8e", "#74849a"];
 /** A street tile's own footprints (not its neighbours' context rows) → {box, paths, n} in map units, each ring
  *  simplified at SIMPLIFY_M (the streets' rule) and filled in one of ROOFS by a stable hash of its first vertex; one whose
  *  vertex mean the map draws as water (dry(x, y) false: boats an ML model read as roofs, on the Hậu) is left out. */

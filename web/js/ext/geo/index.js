@@ -6,6 +6,7 @@
 // search box is first focused.
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
+import { smoothLine } from "../../render/art/water.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
@@ -17,6 +18,9 @@ const OSM = "OpenStreetMap (ODbL); coverage depends on volunteer mappers.";
 
 // Zoom (hex radius in css px) from which a river's name shows, by the base map's width rank (4 = 400 km+ drawn).
 const RIVER_RPX = { 4: 2, 6: 5, 8: 8 };
+// Two names of one river in one view stand at least this far apart (css px), as on a printed map: the name once per
+// view, again only where the river runs on far across it (owner: "Sông Sài Gòn" five times in one TP.HCM view).
+export const RIVER_NAME_APART = 600;
 
 // Join one river's segments ([x, y, x, y, …] each) into runs by matching end points; → [{pts, len, box}] longest first.
 function chain(segs) {
@@ -52,7 +56,7 @@ function riverModel(world, meta) {
   const by = new Map(meta.rivers.map((r) => [r.name, { ...r, segs: [], rank: 9 }]));
   for (const s of world.rivers || []) {
     const r = by.get(s.name);
-    if (r) { r.segs.push(s.pts); r.rank = Math.min(r.rank, s.rank); }
+    if (r) { r.segs.push(smoothLine(s.pts)[0]); r.rank = Math.min(r.rank, s.rank); } // (the line the map draws)
   }
   const out = [];
   for (const r of by.values()) {
@@ -116,6 +120,11 @@ function riversLayer(app, st) {
       o.screen();
       const W = ctx.canvas.width / (o.dpr || 1), H = ctx.canvas.height / (o.dpr || 1);
       const placed = boxes(st, vp);
+      // (the names go on the view, not in the cache's margin round it: a name there would keep the river's name off the view)
+      const cv = app.cam.view?.(), a = cv ? o.toScreen(cv.x0, cv.y0) : [0, 0], c = cv ? o.toScreen(cv.x1, cv.y1) : [W, H];
+      let vx0 = clamp(a[0], 0, W), vy0 = clamp(a[1], 0, H), vx1 = clamp(c[0], 0, W), vy1 = clamp(c[1], 0, H);
+      if (vx1 - vx0 < 100 || vy1 - vy0 < 100) [vx0, vy0, vx1, vy1] = [0, 0, W, H]; // (a render of another view: a snapshot)
+      st.shown = []; // [{name, x, y}] cache px: this render's river names (the regress check reads it)
       const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) && !o.taken?.(...b);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -127,6 +136,7 @@ function riversLayer(app, st) {
         const px = r.rank <= 4 ? clamp(o.Rpx * 0.9, 12, 18) : clamp(o.Rpx * 0.75, 11, 15);
         ctx.font = `italic 600 ${px}px ${SERIF}`;
         const tw = ctx.measureText(text).width;
+        const mine = []; // this river's names in this render
         for (const run of r.runs) {
           if (run.len * o.s < tw * 1.4) continue;
           if (run.box[2] < vp.x0 || run.box[0] > vp.x1 || run.box[3] < vp.y0 || run.box[1] > vp.y1) continue;
@@ -150,7 +160,10 @@ function riversLayer(app, st) {
               if (!pl) continue;
               const b = pl.box, mid = pl.glyphs[pl.glyphs.length >> 1];
               if (!inVietnam(app, mid[1] / o.s + vp.x0, mid[2] / o.s + vp.y0)) continue; // label the river in Vietnam
-              if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H || !free(b)) continue;
+              if (b[0] < vx0 || b[2] > vx1 || b[1] < vy0 || b[3] > vy1 || !free(b)) continue; // (whole, not cut by the edge)
+              if (mine.some(([x, y]) => Math.hypot(x - mid[1], y - mid[2]) < RIVER_NAME_APART)) continue;
+              mine.push([mid[1], mid[2]]);
+              st.shown.push({ name: r.name, x: mid[1], y: mid[2] });
               placed.push(b);
               // (its outline along the line: the box round a slanted name was a big rectangle where the layers under the
               // labels went missing, loop 2D M4)

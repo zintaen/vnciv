@@ -11,7 +11,7 @@ CHECKS = [
     # (both levels in): no figure drawn through the 2.5D seam and no terrain stamp on the neighbour's side (probe2d.js
     # beyondBorder), and the map strokes the fine line (w.borderFine), not admin_geo's 0.3 km one.
     dict(name="rules 2D: nothing of Vietnam's life beyond the land border's line (views along the whole land border, s 4)",
-         steps=[("js", "Date.now = () => Date.parse('2026-12-03T09:14:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-12-03T09:14:00Z'); __app.emit?.('clock')"),
                 ("js", "(async () => { const d = await fetch('data/border2d_100.json').then((r) => r.json()), q = d.q, xy = []; let x = 0, y = 0;"
                        " for (let k = 0; k < d.ring.length; k += 2) { x += d.ring[k]; y += d.ring[k + 1]; xy.push([x / q, y / q]); }"
                        " const land = d.land.flatMap(([a, b]) => xy.slice(a, b + 1)), V = [[4360, 7085]];"
@@ -48,6 +48,9 @@ CHECKS = [
     dict(name="rules 2D: one coast a zoom: below the OSM coast's zoom every layer follows the drawn grid shore, from it the OSM coast (whole mainland coast)",
          steps=[("js", "(() => { const c = __app.cam; c.stop?.(); c.scale = 4; c.x = 4710; c.y = 7425; __app.requestDraw(); })()"),
                 ("until", "!!(__app.w.coastClip && __app.w.coastV >= 2)", 120000), ("wait", 1500),
+                # (the band's shore chunks are filled by the next shore draw and reset when the coast kinds arrive:
+                # redraw until they are there, not a fixed wait)
+                ("until", "(() => { const w = __app.w; if (w.coastShore(4 * w.grid.R)?.chunks) return true; __app.requestDraw(); return false; })()", 60000),
                 ("js", "Promise.all([import('./js/render/art/water.js'), import('./js/ext/islands2d/coast.js'), __app.loadData('coast2d_10')]).then(([W, CO, d]) => { const A = __app, w = A.w, g = w.grid, R = g.R, c = A.cam, q = d.q || 20;"
                        " const chains = d.chains.map((o) => { const n = o.p.length / 2, xs = new Float64Array(n), ys = new Float64Array(n); let x = 0, y = 0; for (let k = 0; k < n; k++) { x += o.p[2 * k]; y += o.p[2 * k + 1]; xs[k] = x / q; ys[k] = y / q; } return { xs, ys, side: o.side }; }), near = CO.segIndex(chains, 3 * R);"
                        " const ctx = new OffscreenCanvas(1, 1).getContext('2d'), GL = W.shoreRegions(w).land, P = [];"
@@ -81,7 +84,7 @@ CHECKS = [
          steps=[DAY, ("js", "(async () => { const cam = __app.cam, R = []; const wait = async () => { for (let i = 0; i < 200; i++) { await new Promise((r) => setTimeout(r, 150)); if (__app.mapCurrent()) break; } await new Promise((r) => setTimeout(r, 400)); };"
                        " const white = () => { const m = document.getElementById('map'), cv = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] >= 232 && d[i + 1] >= 232 && d[i + 2] >= 232) n++; return n; };"
                        " for (const s of [3, 10]) { cam.stop?.(); cam.scale = s; cam.x = 3093; cam.y = 779.8; const o = { s };"
-                       " for (const [k, iso] of [['jun', '2026-06-15T03:00:00Z'], ['jan', '2026-01-15T03:00:00Z'], ['jun2', '2026-06-15T03:00:00Z']]) { const t0 = Date.parse(iso); Date.now = () => t0; __app.invalidate(); await wait(); o[k] = white(); } R.push(o); }"
+                       " for (const [k, iso] of [['jun', '2026-06-15T03:00:00Z'], ['jan', '2026-01-15T03:00:00Z'], ['jun2', '2026-06-15T03:00:00Z']]) { const t0 = Date.parse(iso); Date.now = () => t0; __app.emit?.('clock'); __app.invalidate(); await wait(); o[k] = white(); } R.push(o); }"
                        " window.__SN = R; })()"),
                 ("until", "!!window.__SN", 120000)],
          expect="__SN.every((r) => r.jan > 2000 && r.jan > 5 * Math.max(r.jun, r.jun2, 100)) && __SN[1].jun < 100 || (console.log(JSON.stringify(__SN)), false)"),

@@ -129,9 +129,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
   const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2) : [];
   const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
-  // vessels on land: not over the sea, a lake's or the delta's water cells, nor within a drawn river's half width + 3 css px
-  // of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
-  const boats = F.filter((f) => f.a?.domain === "vessel" && !WT.waterDrawnAt(w, f.x, f.y, cam.scale, 3 / cam.scale)).map((f) => ({ ...f, d: Infinity })); // (render/art/water.js: the one predicate the layers use)
+  // vessels on land (a catalog vessel, or a sheet's boat: models.js unit "len"; the ships, fishing boats and ferries of
+  // ext/flows and ext/sacred are sheet stickers, no archetype): not over the sea, a lake's or the delta's water cells,
+  // nor within a drawn river's half width + 3 css px of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
+  const boats = F.filter((f) => (f.a?.domain === "vessel" || f.unitKind === "len") && !WT.waterDrawnAt(w, f.x, f.y, cam.scale, 3 / cam.scale)).map((f) => ({ ...f, d: Infinity })); // (render/art/water.js: the one predicate the layers use)
   let stamps = [];
   if (glyphs) { // the terrain stamps of one re-render (dev/sweep.js), at their ground point
     const SW = await import(new URL("dev/sweep.js", document.baseURI));

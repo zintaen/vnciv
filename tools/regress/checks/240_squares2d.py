@@ -8,7 +8,7 @@ CHECKS = [
     # footprint, covered where the footprints change the drawn pixel). Squares with no footprint in their street tiles
     # (Hoàng Sa: no tiles under foreign occupation; Trường Sa) have no built area and are listed, not failed.
     dict(name="squares 2D: every scene square's built area is covered by its real building footprints (sprites, s 40)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/squares2d.js').then(async (m) => { window.__SQ = await m.all({ s: 40 }); })"),
                 ("until", "!!window.__SQ", 1500000)],
          expect="__SQ.filter((r) => r.built >= 20).length >= 60 && __SQ.every((r) => !(r.built >= 20) || r.cover >= 0.9)"

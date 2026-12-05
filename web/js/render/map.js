@@ -262,17 +262,17 @@ function* staticSteps(ctx, vp, w, opts) {
   // (the provinces' colour bands go under the rivers: a band runs along a border, and a river is often one, so at the
   // close zooms each half of it took its province's tint and one river read as two; loop 2D, the Hậu at Cần Thơ)
   drawBorders(ctx, w, s, Rpx, !!opts.lens, "bands");
-  drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens });
+  // (not across a lake: the lake is the water there, and its river's ribbon ran through Trị An's reservoir; ext/water2d)
+  ctx.save(); clipOutLakes(ctx, w); drawRivers(ctx, w, { s, Rpx, lod, lens: !!opts.lens }); ctx.restore();
   drawBorders(ctx, w, s, Rpx, !!opts.lens, "lines");
   ctx.restore();
 
   // 6. City tiles.
   lap("rivers+borders"); yield;
   yield* upTo(Z.CITIES);
-  ctx.save();
-  clipOutLakes(ctx, w); // (no city block over a lake: Hồ Tây sits in Hà Nội's tiles; ext/water2d)
+  // (no city block over a lake: the layout leaves a lake's lots out, as the water's, art/city.js waterV; a clip here cut the
+  // towers standing on Hồ Tây's shore flat along the water's line)
   yield* cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
-  ctx.restore();
   lap("cities"); yield;
 
   // 7. Sea mist around the edges of the known world.

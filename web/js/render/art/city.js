@@ -767,7 +767,7 @@ export function latticeSlots(city, cell, x, y, R, grid, built, w = null, s = 0) 
 // at their true point and the blocks yield): a tile near either gets lay {wet, site, key}, those lots left out.
 const RING6 = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
 const wetNear = (w, x, y, s, rad) => riverHalfWidthAt(w, x, y, s, rad) > 0 || !landAt(w, x, y) || RING6.some(([a, b]) => !landAt(w, x + a * rad, y + b * rad)) || !!w.siteAt?.(x, y, s, rad);
-const waterV = (w) => `${w.riverWidths ? 1 : 0}${w.coastCells ? 1 : 0}${w.isletCells ? 1 : 0}${w.sitesV || 0}`;
+const waterV = (w) => `${w.riverWidths ? 1 : 0}${w.coastCells ? 1 : 0}${w.isletCells ? 1 : 0}${w.lakeAt ? 1 : 0}${w.sitesV || 0}`; // (the lakes: a lazy chunk, after the first layouts)
 const wetLay = (w, X, Y) => ({ wet: (x, y, s, pad) => waterDrawnAt(w, X + x, Y + y, s, pad), site: (x, y, s, pad) => !!w.siteAt?.(X + x, Y + y, s, pad), key: `${X.toFixed(2)},${Y.toFixed(2)},${waterV(w)}` });
 /** {old: [dx, dy]} for a tile (X, Y, radius r) the city's old quarter reaches, else null. */
 function oldLay(city, X, Y, r) {

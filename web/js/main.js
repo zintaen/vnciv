@@ -1840,10 +1840,25 @@ async function main() {
     requestDraw();
     if (events.has("hover")) emitHover(-1, null, null);
   });
+  // The wheel: a trackpad's two-finger scroll pans, a pinch (the browser's ctrlKey wheel) and a mouse wheel zoom (owner
+  // 2026-12-06, the Google Maps way). A scroll is told from a mouse wheel by its stream's first event: sideways motion, or
+  // small pixel deltas (a wheel's notch is lines, or tens of px); the stream keeps that reading until it pauses (momentum
+  // events of a fling run small and would read as a wheel's).
+  let wheelKind = null, wheelAt = 0;
+  const wheelIsScroll = (e) => {
+    if (e.ctrlKey) return false;
+    const t = e.timeStamp;
+    if (!wheelKind || t - wheelAt > 250) wheelKind = e.deltaMode === 0 && (e.deltaX !== 0 || Math.abs(e.deltaY) < 50) ? "scroll" : "wheel";
+    wheelAt = t;
+    return wheelKind === "scroll";
+  };
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const delta = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-    cam.zoomBy(e.clientX, e.clientY, Math.exp(-Math.max(-300, Math.min(300, delta)) * 0.0022));
+    if (wheelIsScroll(e)) cam.panBy(-e.deltaX, -e.deltaY);
+    else {
+      const delta = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      cam.zoomBy(e.clientX, e.clientY, Math.exp(-Math.max(-300, Math.min(300, delta)) * 0.0022));
+    }
     moved();
     requestDraw();
   }, { passive: false });

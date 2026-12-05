@@ -17,6 +17,9 @@ function pixels() {
   return { d: rb.getImageData(0, 0, main.width, main.height).data, W: main.width, H: main.height, dpr: main.width / window.__app.cam.w };
 }
 async function redraw(A, ms = 1200) { A.requestDraw(); for (let k = 0; k < 6; k++) await raf(); await sleep(ms); }
+// (a grab once the cached map is the one for this view and its layers, not after a fixed time: CI once read Điện Biên
+// Phủ's footprints on and off from the same picture, built 194 covered 0)
+async function current(A) { for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100); A.requestDraw(); for (let k = 0; k < 3; k++) await raf(); }
 
 /** → {id, built, covered, cover, tiles} for scene id at zoom s (built 0: no footprint in the square's core). */
 export async function cover(id, { s = 40, ms = 1200, max = 60000 } = {}) {
@@ -36,9 +39,11 @@ export async function cover(id, { s = 40, ms = 1200, max = 60000 } = {}) {
     if (sc.state === 2 && keys.every((k) => S.bldTiles.get(k) != null || !S.bldTiles.has(k)) && keys.some((k) => S.bldTiles.get(k))) break;
   }
   await redraw(A, ms);
+  await current(A);
   const on = pixels();
   S.bld = false;
   await redraw(A, ms);
+  await current(A);
   const off = pixels();
   S.bld = true;
   await redraw(A, 200);

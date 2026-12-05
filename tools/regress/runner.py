@@ -66,10 +66,20 @@ def checks(folder=CHECKS_DIR):
     return out[i::n]
 
 
-def own_base(base):
+def answers(base):
+    try:
+        urllib.request.urlopen(base, timeout=5).close()
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def own_base(base, explicit=False):
     """base when the server there serves this checkout's web/, else this tree served on a free local port (said so):
-    a server of another worktree on the same port would test that tree's code (common.serves_this_tree)."""
-    if serves_this_tree(base):
+    a server of another worktree on the same port would test that tree's code (common.serves_this_tree). An explicit
+    URL (the caller named it: an argument or the tool's own variable) is the caller's choice whenever something answers
+    there (ci_memory serves main's web/ and passes its URL to head's perf_heap); with nothing there, this tree."""
+    if serves_this_tree(base) or (explicit and answers(base)):
         return base
     b = slow_base()  # with nothing slowed it is a plain static server
     print(f"nothing at {base} serves this checkout's web/; serving it at {b}")

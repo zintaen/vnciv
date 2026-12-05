@@ -16,7 +16,7 @@ BASE = os.environ.get("QA_BASE", "http://127.0.0.1:8765/")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from regress import own_base  # noqa: E402
 
-BASE = own_base(BASE)  # another worktree's server on that port would measure that tree's code
+BASE = own_base(BASE, explicit="QA_BASE" in os.environ)  # (the default port: maybe another worktree's server)
 LANG = os.environ.get("QA_LANG", "vi")  # vi: also fail on any English string missing from the dictionaries
 DATA = Path(__file__).resolve().parent.parent / "web" / "data"
 shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None

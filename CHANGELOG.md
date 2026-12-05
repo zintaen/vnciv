@@ -2,11 +2,20 @@
 
 Generated from git history by `python3 tools/changelog.py`; do not edit by hand. One line per commit, newest first; long subjects are cut, the link has the full message.
 
+## 2026-12-06
+
+- CI: astral-sh/setup-uv 6.8.0 -> 10.4.0 in every workflow (Dependabot #18 rebased by hand; 6.8 runs on the deprecated Node 20) ([0f23b902](https://github.com/zintaen/vnciv/commit/0f23b902))
+- WIP r7: wheel pans on a trackpad scroll, lakes (ribbon, towers), pan check, flakes ([ad5dd8ec](https://github.com/zintaen/vnciv/commit/ad5dd8ec))
+- Batch h: regenerate generated files ([c1c48c0c](https://github.com/zintaen/vnciv/commit/c1c48c0c))
+
 ## 2026-12-05
 
 - known_failures: the postcard check passes (its until waits on the state and the hash) ([bf71957d](https://github.com/zintaen/vnciv/commit/bf71957d))
 - Regress: pixel reads wait for the current map; hash reads wait for the hash ([3d1e789c](https://github.com/zintaen/vnciv/commit/3d1e789c))
 - Batch g: regenerate generated files ([a763f3f5](https://github.com/zintaen/vnciv/commit/a763f3f5))
+- WIP r7: pan check in zoomCheck, country life keeps drawing ready plans ([12d9fb99](https://github.com/zintaen/vnciv/commit/12d9fb99))
+- Regress waits lint: a js step that records state is a read too ([6581ad73](https://github.com/zintaen/vnciv/commit/6581ad73))
+- Explicit URLs are the caller's choice (qa, artshot, sweep2d, perf_heap) ([9ea9f402](https://github.com/zintaen/vnciv/commit/9ea9f402))
 - ext/game built cap back to main's 675.1 (measured 667.3 on main + this branch: the raise is no longer needed) ([b204eb76](https://github.com/zintaen/vnciv/commit/b204eb76))
 - Role-play geometry packed where it is made, not copied in geo(): geom.js Buf.out writes kitc as normalized int16 (KITC_M moves to geom.js), detail mergeParts a … ([48765c51](https://github.com/zintaen/vnciv/commit/48765c51))
 - perf_heap: an explicit URL is trusted (ci_memory serves main's web/ to head's script; the own-tree check sent it to head's tree and the main-side memory jobs … ([73503678](https://github.com/zintaen/vnciv/commit/73503678))

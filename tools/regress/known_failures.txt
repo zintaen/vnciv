@@ -13,4 +13,3 @@ rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazin
 game: a look change keeps the rigged character, also on a vehicle, and getting off still works | a 15 s wait for the rigged model to load: the scene and the model load slower on the runner (timeout)
 game: a trip stays busy until the next scene settles; a destination that fails to load shows the player again | reads the trip's step before the slower runner has started it (undefined 'step')
 game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button | the trip note is read before the slower runner writes it (note empty)
-notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook) | a save lands after the check's fixed wait on the slower runner (passed on retry in run 3)

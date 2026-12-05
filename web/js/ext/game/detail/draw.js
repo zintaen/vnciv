@@ -253,7 +253,7 @@ export function createDetail(o) {
     let nv = 0, ni = 0;
     const per = new Array(8).fill(0);
     for (const b of parts) { nv += b.position.length / 3; ni += b.index.length; for (const gq of b.groups) per[gq.mat] += gq.count; }
-    const position = new Float32Array(nv * 3), color = new Float32Array(nv * 3), normal = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), index = new Uint32Array(ni), groups = [];
+    const position = new Float32Array(nv * 3), color = new Float32Array(nv * 3), normal = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), index = nv <= 65536 ? new Uint16Array(ni) : new Uint32Array(ni), groups = [];
     const at = []; // each material's next index slot
     for (let mat = 0, q = 0; mat < 8; mat++) { at[mat] = q; if (per[mat]) groups.push({ start: q, count: per[mat], mat }); q += per[mat]; }
     let v = 0;

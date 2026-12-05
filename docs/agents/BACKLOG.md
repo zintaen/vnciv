@@ -376,6 +376,12 @@ Handoff 2026-12-01 (previous session):
   --atlas25d). At the A1 step 24.6 MB of attribute arrays stay on the CPU after every mesh is uploaded: the kit and
   asset packs keep theirs for reuse (game/assets.js). Candidate too: the 2D map's own ~65 MB of heap stays resident
   while A1 covers it.
+  Done (F3, 2026-12-04, wt/f3-kitgeo): measured at the A1 step, the kit packs hold only 4.6 MB (2.9 MB of it in the
+  scene); the 24.6 MB was the scene's own geo() arrays never drawn yet (building tiles' hidden levels, 21.5 MB). A1 now
+  runs world.uploadAll (as the phone role-play does): ArrayBuffers −14 MB, B median 295.4 → 287.8, A1 GPU 48 → 67.
+  The kit keeps its copy: the 2.5D layer's renderer is disposed at A1's close, so the next one uploads from it.
+  The 2D map's river index (water.js riverIndex, 20 MB of JS heap) let go while covered changed nothing (B 286.2
+  without, 287.8 with): the true JS peak is not set during A1. Left as is.
 - Slow devices (feature, 2026-12-04, from the cloud-save flake): at CPU throttle 6 (desktop GPU) one of the city
   scene's first frames held the main thread ~19 s at #game=hn, so the page did not answer input for that long. Repro:
   open `?api=1&lang=en#game=hn` with `Emulation.setCPUThrottlingRate` 6, wait for `__game.world`, then time

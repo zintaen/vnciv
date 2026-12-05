@@ -2,8 +2,29 @@
 
 Generated from git history by `python3 tools/changelog.py`; do not edit by hand. One line per commit, newest first; long subjects are cut, the link has the full message.
 
+## 2026-12-05
+
+- loop2d r4: true-size law for regional architecture and heritage, seasonal snow, Lý Sơn ground, town lights at night ([41d00fde](https://github.com/zintaen/vnciv/commit/41d00fde))
+- data/MANIFEST.json: raw store snapshot 20261204T174924Z-7 (124 objects, 6.5 GB: Google buildings, street tiles, Copernicus DEM, GBIF Xuân Thủy) ([ece420d0](https://github.com/zintaen/vnciv/commit/ece420d0))
+- Park outline threshold 1 km -> 1.5 km (owner): Côn Đảo (1.0 km) and Tiền Hải (1.2 km) stay where they were ([8cc4c664](https://github.com/zintaen/vnciv/commit/8cc4c664))
+- ext/game built cap 673.7 -> 674.2 kB (measured 673.703 on CI + 0.5; +0.07%, lazy-cap rule) ([d2954e47](https://github.com/zintaen/vnciv/commit/d2954e47))
+
 ## 2026-12-04
 
+- 2D water: riverHalfWidthAt reads its grid index at every reach, not a scan of every river (motion2d on #47: the first view drew at half main's frame rate) ([1c7b131d](https://github.com/zintaen/vnciv/commit/1c7b131d))
+- Move park and protected-area points that lie > 1 km outside their own OSM outline just inside it ([b390d999](https://github.com/zintaen/vnciv/commit/b390d999))
+- 2D squares: the footprint code in a lazy module (startup +0.8 kB source gzip instead of +1.9) ([f16e6339](https://github.com/zintaen/vnciv/commit/f16e6339))
+- Place Cố đô Huế at Ngọ Môn and Yên Tử at Chùa Hoa Yên instead of points outside their core ([53c2ff88](https://github.com/zintaen/vnciv/commit/53c2ff88))
+- 2D squares: the real building footprints with the veil (street tiles' own rows, one source) ([cc487cc5](https://github.com/zintaen/vnciv/commit/cc487cc5))
+- regress 210 hover: the on-a-line sample pooled over the four views (> 3), not Cần Thơ's alone (26 before #48, ~26 / 16 since: 0-4 measured; TP.HCM s 12 adds … ([5fc8e6a9](https://github.com/zintaen/vnciv/commit/5fc8e6a9))
+- BACKLOG loop2d r2: scene squares without buildings in sprites mode; no city lakes in 2D (owner questions) ([106f8378](https://github.com/zintaen/vnciv/commit/106f8378))
+- 2D seasons: no lone hex in the rice or flood tint (a hex smoothed alone was a hard round disc; 19 of 889 rice hexes take their neighbours' key or none) (loop … ([baf30bf4](https://github.com/zintaen/vnciv/commit/baf30bf4))
+- regress 210 hover: the sample floor from #48's rep rule, ceil(20 / S) a view (S = figureRep rounded to a power of two, 16 at s 12-40) and >= 60 over the four … ([97ffd0ba](https://github.com/zintaen/vnciv/commit/97ffd0ba))
+- cloudsave check: form steps read and set the DOM from evaluate (Playwright's locator polls stalled 30 s on a loaded page that answered evaluate at once; seen … ([724b4a1d](https://github.com/zintaen/vnciv/commit/724b4a1d))
+- BACKLOG loop2d r1: hover sample floor after #48, round rice-tint discs, Cần Thơ street mesh vs blocks, river lines decision ([f2026b0d](https://github.com/zintaen/vnciv/commit/f2026b0d))
+- cloudsave check: the scene really stops drawing (the page's own idle gate), waits poll on a timer ([4feaa758](https://github.com/zintaen/vnciv/commit/4feaa758))
+- 2D rivers: the OSM rivers the base map leaves out are drawn (Sông Hương, Chảy, Kỳ Cùng, Vàm Cỏ…) (loop 2D) ([1befbba6](https://github.com/zintaen/vnciv/commit/1befbba6))
+- CI regress: 12 shards, not 8 (the slowest shard took 21-23 min, a retry pushed it past the 25 min limit: cancelled runs) ([9619067b](https://github.com/zintaen/vnciv/commit/9619067b))
 - 2D city art: the old quarter stands at the real one (Hoàn Kiếm, Huế's Kinh thành), not a seed-chosen corner (loop 2D) ([19d27f14](https://github.com/zintaen/vnciv/commit/19d27f14))
 - 2D sites: a landmark drawn as a model draws no site glyph, only its name plate (loop 2D) ([e0b82900](https://github.com/zintaen/vnciv/commit/e0b82900))
 - regress 210 "life follows population": targets from the population in view and #48's rep rule (were 1000 / 1200, set before #48) ([4f358f0d](https://github.com/zintaen/vnciv/commit/4f358f0d))
@@ -13,23 +34,47 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 - 2D sites at their true point: the city art yields instead of pushing them away (loop 2D) ([98be37ee](https://github.com/zintaen/vnciv/commit/98be37ee))
 - City art: spills take the real core's hex first, then the most developed (the core-nearest rule moved 31 sites off their hexes: Cầu Long Biên, Hoàng thành and … ([177e8559](https://github.com/zintaen/vnciv/commit/177e8559))
 - City art follow-ups: no regional old-town sprite over a city tile (ext/regions, feature's file: Hà Nội's Long Biên hex became a spill and the phố cổ sprite … ([a9d1fbc4](https://github.com/zintaen/vnciv/commit/a9d1fbc4))
+- 2D communes: the layer draws only commune-to-commune arcs; province, land and coast lines come from the map's finer lines ([8ebbc6b5](https://github.com/zintaen/vnciv/commit/8ebbc6b5))
+- probe2d settled: a fetch open over 8 s no longer holds a view at rest (CI shards ran past their time waiting on streams) ([ad5546df](https://github.com/zintaen/vnciv/commit/ad5546df))
 - City art: towers in the real core thinning out to tube houses; no block on drawn water (loop 2D, owner report) ([1e3175f2](https://github.com/zintaen/vnciv/commit/1e3175f2))
+- 2D rail: on land or a real bridge, as the roads; no train car over the sea ([cb63fd9b](https://github.com/zintaen/vnciv/commit/cb63fd9b))
+- regress: one coast a zoom over the whole mainland coast (landAt, clips and surf follow the drawn shore) ([5c55d03a](https://github.com/zintaen/vnciv/commit/5c55d03a))
+- 2D coast: one coast a zoom for every layer; a neighbour's shore stays the grid's ([77310b1e](https://github.com/zintaen/vnciv/commit/77310b1e))
+- regress: pin a daytime clock in every check that measures the 2D map's living layers ([9028bcd2](https://github.com/zintaen/vnciv/commit/9028bcd2))
+- probe2d settled: no fetch in flight before a view counts as at rest ([a48625eb](https://github.com/zintaen/vnciv/commit/a48625eb))
 
 ## 2026-12-03
 
+- twofive/run.js: a square-traffic vehicle given up to the declutter counts in stats.declined, not as a "sim-" trace entry. The trace holds drawn figures only … ([df45cfc4](https://github.com/zintaen/vnciv/commit/df45cfc4))
 - probe2d: onBuilt only where the city art answers cityGroundAt (a before/after run on an older tree) ([fcce507e](https://github.com/zintaen/vnciv/commit/fcce507e))
+- 2D land border up close: one geometry (COD-AB at 100 m / 10 m, lazy from the coast zooms), the land's fill clipped to it, nothing of Vietnam's life beyond it ([aa837021](https://github.com/zintaen/vnciv/commit/aa837021))
+- regress map release: wait for the game extension before opening it (life at places could come first: a race on main too, 2 of 6 loads there, 3 of 6 on this … ([73ce7546](https://github.com/zintaen/vnciv/commit/73ce7546))
 - 2D people: never on a city-art block (render/art/city.js cityGroundAt 2) through people/index.js ground; probe2d onBuilt ([1a90d770](https://github.com/zintaen/vnciv/commit/1a90d770))
 - City art lattice: a regional city's inner rings get fewer towers than a megalopolis's (ring centrality scaled by class; Cần Thơ read as a downtown on every … ([9c42af27](https://github.com/zintaen/vnciv/commit/9c42af27))
 - regress: the Vũng Tàu swarm view is the owner's (4805,7452 s20: swarm 83 before, 10 after) ([b24fc4b6](https://github.com/zintaen/vnciv/commit/b24fc4b6))
 - City art: no ghosted towers, varied blocks at every zoom (loop 2D, owner report) ([fe5466aa](https://github.com/zintaen/vnciv/commit/fe5466aa))
 - 2D people: a scene, not a swarm, and never on drawn water ([2d98cfde](https://github.com/zintaen/vnciv/commit/2d98cfde))
+- 2D surf: the wash stays on the coast (no white zig-zag lines over open water at close zoom) ([e4d5e65f](https://github.com/zintaen/vnciv/commit/e4d5e65f))
+- 2D hover: a figure wins over the canal under it; tips never repeat their title; every t() key translated ([453b14f4](https://github.com/zintaen/vnciv/commit/453b14f4))
 - regress 130: the KTX2 slow-burst check waits up to 300 s for the ground arrays (CI's software-GL runner took 150-160 s; #34's run timed out at 150 s, locally … ([fd121e47](https://github.com/zintaen/vnciv/commit/fd121e47))
+- parity checks on CI: wait for the reply for t, the role-play measured without its documented obstacles, one frame of the square's own models ([25cae5b9](https://github.com/zintaen/vnciv/commit/25cae5b9))
 - smoke: the CDN relay retries a reset or timeout twice, then aborts that request instead of raising (#30's run: Route.fetch ECONNRESET crashed the smoke) ([226d52aa](https://github.com/zintaen/vnciv/commit/226d52aa))
 - smoke: a CDN range read still in flight when the 2.5D check closes its context no longer crashes the run (deploy of f04b37e: TargetClosedError after the check … ([ab0c838d](https://github.com/zintaen/vnciv/commit/ab0c838d))
 - smoke: the 2.5D deep-link check passes once the world is in and drawing (alpha > 0), not at the end of its fade (blocked deploys of 8760c61 and #28 at alpha … ([7ee28e65](https://github.com/zintaen/vnciv/commit/7ee28e65))
 - store: retry a CDN fetch after a network error (timeout, reset, TLS handshake), 3 more tries at 5/15/45 s; HTTP errors stay final (CI regress shards failed on … ([7123424d](https://github.com/zintaen/vnciv/commit/7123424d))
 - idle check: before the blur require that the thing under test is drawing (streets traffic: __app.streets.shown > 1), waiting up to 20 s, else fail with a clear … ([32f31961](https://github.com/zintaen/vnciv/commit/32f31961))
 - idle regress check: settle lazy loads before counting; frameCap timer makes no frame while unfocused; REGRESS_THROTTLE=N for slow-runner repros ([e752096a](https://github.com/zintaen/vnciv/commit/e752096a))
+- BACKLOG: the drive-graph filter item done (F1) ([e462cc99](https://github.com/zintaen/vnciv/commit/e462cc99))
+- One drive-graph filter (BACKLOG parity): core/roads.js DRIVEN (classes 0-4) is what every drive graph decodes with; core/simworker.js graphFor takes the doc … ([0d7fcace](https://github.com/zintaen/vnciv/commit/0d7fcace))
+- gamestate.js: a met-today count adds +(r.day !== day), a number; tsc --checkJs (F1) rejects number + boolean, the behaviour is the same ([5bea76b4](https://github.com/zintaen/vnciv/commit/5bea76b4))
+
+## 2026-12-01
+
+- cities.test.mjs (one of the 8 node tests no runner named, now run by test_node.py): its 'a server that ignores Range is refused' case needs the local scene … ([b89ca723](https://github.com/zintaen/vnciv/commit/b89ca723))
+- Seed parity, same place + same time => same entities in 2D and 3D. Pure half (web/js/core/parity.test.mjs): for hn, hcm and can-tho at 07:30 and 17:45, the … ([1a56f1db](https://github.com/zintaen/vnciv/commit/1a56f1db))
+- The mode's feature hooks by behaviour (web/js/ext/game/features.test.mjs): each session hook a feature registers (entered with the trip's leg, events, welcome … ([7938855b](https://github.com/zintaen/vnciv/commit/7938855b))
+- tests/test_node.py runs every *.test.mjs under web/js (not vendor) and worker/, found by name, 4 at a time (about 30 s): the 8 node tests no runner named … ([7c0200da](https://github.com/zintaen/vnciv/commit/7c0200da))
+- Type check web/js/core with tsc --checkJs (TypeScript 7.0.2 pinned, checker only, tsconfig.check.json; a non-default name so esbuild never reads it) as a CI … ([e5fcba16](https://github.com/zintaen/vnciv/commit/e5fcba16))
 
 ## 2026-12-02
 
@@ -57,6 +102,7 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 - KTX2: time out only a transcoder that never starts (no load finished 60 s after the first was asked); once one has finished, slow loads are waited for. Live … ([0293ce80](https://github.com/zintaen/vnciv/commit/0293ce80))
 - Built caps after merging main (lazy only, measured + 0.5): game 666.9 -> 672.2 (F4 +5.3 kB, 0.8 %), twofive 358 -> 358.8 (core/gamestate.js reached through the … ([ea3941e3](https://github.com/zintaen/vnciv/commit/ea3941e3))
 - live.init: a call that joins a failed attempt begun before the network came back tries once afresh (regress 'a failed character download is tried again' failed … ([a81c8ea3](https://github.com/zintaen/vnciv/commit/a81c8ea3))
+- perf_heap GPU: counted at the WebGL calls (loop3d's file, feature edits it: loop3d is winding down and main asked; the old walk of the scene's material slots … ([a8c0f7fd](https://github.com/zintaen/vnciv/commit/a8c0f7fd))
 - live.js init (feature, a small fix in shared game code: the race failing regress 140 on every branch's CI): a call that joined a character load which then … ([9ae483ca](https://github.com/zintaen/vnciv/commit/9ae483ca))
 - CI: the memory gate takes only the perf_heap cmd checks (it took the cloudsave check as one); cloudsave ticks the boxes by a dispatched click (CI's fonts put … ([7f6c1d2a](https://github.com/zintaen/vnciv/commit/7f6c1d2a))
 - cloudsave check on CI: the page's files through the suite's server (byte ranges, tile archives from the CDN: worker/local.mjs relays to it); toasts measured as … ([90c7e59d](https://github.com/zintaen/vnciv/commit/90c7e59d))

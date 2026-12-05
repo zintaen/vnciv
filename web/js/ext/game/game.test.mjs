@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as L from "./logic.js";
-import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras, NO_KIT } from "./geom.js";
+import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras, NO_KIT, kitq } from "./geom.js";
 import * as G from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -155,7 +155,7 @@ assert.ok(fy.every((y) => Math.abs(y) < 1e-6), "the front is the south wall (y =
   near(o.x, 2, 1e-9); near(o.y, 7.5, 1e-9); near(o.ay, 0, 1e-9); near(o.by, 0, 1e-9); near(Math.hypot(o.bx - o.ax, 0), 4, 1e-9);
   near(Math.sin(o.yaw), 0, 1e-9); near(Math.cos(o.yaw), 1, 1e-9); // +z in three space = south
   assert.ok(["flat", "terrace", "ngoi", "ton"].includes(o.roof) && o.h === 10 && o.paint.length === 3 && o.awning.length === 3);
-  const tagged = (i) => shop.kitc[i * 2] !== NO_KIT;
+  const tagged = (i) => shop.kitc[i * 2] !== kitq(NO_KIT);
   const front = shop.groups.find((x) => x.mat === MAT.SHOP), side = shop.groups.find((x) => x.mat === MAT.PLAIN), roofG = shop.groups.filter((x) => x.mat === MAT.ROOF || x.mat === MAT.PITCH);
   for (let i = front.start; i < front.start + front.count; i++) assert.ok(tagged(shop.index[i]), "front tagged");
   for (let i = side.start; i < side.start + side.count; i++) assert.ok(!tagged(shop.index[i]), "side walls kept");
@@ -171,7 +171,7 @@ assert.ok(fy.every((y) => Math.abs(y) < 1e-6), "the front is the south wall (y =
   const mid = buildings([[200, 1, 0, 0, 30, 0, 30, 40, 0, 40]], () => 0, { roads: [[4, -20, -3, 60, -3]] });
   assert.equal(mid.blocks.length, 1); const o = mid.blocks[0];
   assert.equal(o.kind, "block"); assert.deepEqual(o.walls, [0, 0, 30, 0]); assert.equal(o.h, 20);
-  let nTag = 0; for (let i = 0; i < mid.kitc.length; i += 2) if (mid.kitc[i] !== NO_KIT) { nTag++; assert.deepEqual([mid.kitc[i], mid.kitc[i + 1]], [o.x, o.y]); }
+  let nTag = 0; for (let i = 0; i < mid.kitc.length; i += 2) if (mid.kitc[i] !== kitq(NO_KIT)) { nTag++; assert.deepEqual([mid.kitc[i], mid.kitc[i + 1]], [kitq(o.x), kitq(o.y)]); }
   assert.equal(nTag, 4, "the front wall's four corners tagged, nothing else");
   const tw = buildings([[600, 1, 0, 0, 30, 0, 30, 20, 0, 20]], () => 0, { roads: [] });
   assert.equal(tw.blocks[0].kind, "tower"); assert.equal(tw.blocks[0].walls.length, 16);

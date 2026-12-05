@@ -7,7 +7,7 @@ import {
   Fn, attribute, vertexColor, select, float, vec2, vec3, vec4, uniform, texture, positionWorld, positionLocal, cameraPosition, normalize, mix,
   smoothstep, dot, pow, max, reflect, length, clamp, materialColor, screenCoordinate, mod, floor, not, normalWorld, fract, sin, step, bool,
 } from "../../vendor/three/three.tsl.js";
-import { KITC_M } from "./world/materials.js";
+import { KITC_M } from "./geom.js";
 
 export { WebGPURenderer };
 const live = (get) => uniform(get()).onRenderUpdate(get); // a float uniform read from the WebGL-side object each frame
@@ -77,7 +77,7 @@ function build(m, one = false) {
       if (!g.box) return not(hole);
       // G1.7: a kit house's or block's box walls and roof (attribute kitc = its centre) give way to the kit's modules
       // within uKit.z of the player (the WebGL path drops the vertices; here the fragments)
-      const K = uniform(g.box.uKit.value), kc = attribute("kitc", "vec2").mul(KITC_M); // (normalized int16: materials.js geo)
+      const K = uniform(g.box.uKit.value), kc = attribute("kitc", "vec2").mul(KITC_M); // (normalized int16: geom.js Buf.out)
       return not(hole.or(length(kc.sub(K.xy)).lessThan(K.z)));
     })();
     if (g.box) N.maskShadowNode = bool(true); // (the box still casts the house's shadow, as in the WebGL path)

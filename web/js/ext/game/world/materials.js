@@ -2,7 +2,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
+import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
 import { ktxOK, loadKTX2 } from "./ktx2.js";
 import { free } from "../../../core/util.js";
@@ -22,15 +22,8 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", packColor(color));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
-  // (kitc and the index packed to 16 bits are copies, and the caller's arrays go now: the geometry held them before
-  // and they went at its upload; kept, houses.js w.bgeo.tiles held every building tile's Uint32 index and float kitc
-  // for the scene's life, next to the copies. Nothing reads them after geo(): topOf reads its buffers before)
-  const src = [];
-  if (kitc) { const k = new Int16Array(kitc.length); for (let i = 0; i < k.length; i++) k[i] = Math.max(-32767, Math.min(32767, Math.round((kitc[i] / KITC_M) * 32767))); g.setAttribute("kitc", new BufferAttribute(k, 2, true)); src.push(kitc); } // (16 bits, 0.125 m: NO_KIT lands at the edge, KITC_M away)
-  // (16-bit indices when every vertex fits: half the index, on the CPU until the upload and on the GPU)
-  if (index instanceof Uint32Array && position.length / 3 <= 65536) { src.push(index); index = Uint16Array.from(index); }
+  if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2, true)); // (geom.js Buf.out: normalized int16, × KITC_M)
   g.setIndex(new BufferAttribute(index, 1));
-  free(...src.filter((a) => a.byteLength === a.buffer.byteLength)); // (a view into a shared buffer goes with its owner)
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
   if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
@@ -219,8 +212,6 @@ const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() },
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
 const KITU = { uKit: { value: new Vector3(0, 0, 0) } };
-// kitc's range (m): normalized int16 on the CPU and the GPU (geo(): half a float pair); a scene's half is <= 2500 m
-export const KITC_M = 4096;
 // weathering in world space (no texture, a few ALU): rain streaks down the walls, broad damp blotches and a slight
 // brown-grey cast, strongest on light walls; a lime wash in Hà Nội or Sài Gòn is never one clean colour
 const GRIME = `float gmH(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }

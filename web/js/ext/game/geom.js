@@ -34,6 +34,10 @@ const BAY = { tube: 3.2, house: 3.4, hall: 6, mid: 3.4, tower: 3, plain: 5 }; //
 const hsh = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 
 export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
+/** kitc's range (m): stored as normalized int16 (Buf.out, 0.125 m), read back × KITC_M on the GPU (materials.js, gpu.js);
+ *  a scene's half is <= 2500 m, NO_KIT lands at the edge. kitq: one value as stored. */
+export const KITC_M = 4096;
+export const kitq = (v) => Math.max(-32767, Math.min(32767, Math.round((v / KITC_M) * 32767)));
 /** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
  *  not as JS number arrays copied at the end (half the transient heap while a scene is built: the phone budget). */
 class Grow {
@@ -58,7 +62,7 @@ class Buf {
   out() {
     const o = { position: this.p.v.slice(), color: this.c.v.slice(), index: this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v) };
     if (this.uv) o.uv = this.uv.v.slice();
-    if (this.k) o.kitc = this.k.v.slice();
+    if (this.k) { const v = this.k.v, k = (o.kitc = new Int16Array(v.length)); for (let i = 0; i < v.length; i++) k[i] = kitq(v[i]); } // (16 bits here: no float copy made only to be packed)
     free(this.p.a, this.c.a, this.i.a, this.uv?.a, this.k?.a); // (the growable buffers: copied, gone now, not at the next GC)
     return o;
   }
@@ -384,6 +388,7 @@ function pack(b, idx) {
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
   idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; free(list.a); });
+  free(out.index); // (Buf.out's own index: the lists by material replace it)
   return { ...out, index: all, groups };
 }
 /** One building as buildings() draws it with opts.far: the oriented box with a flat roof, no details (the same numbers:

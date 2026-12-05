@@ -43,7 +43,7 @@ let hexRoads = null; // per class: [{xy}] the drawn hex-road curves (chainRoads 
 async function roadsAt(Rpx, s) {
   if (!hexRoads) {
     const infra = await A.loadData("infrastructure");
-    hexRoads = [0, 1].map((c) => G.chainRoads(A.w.grid, infra.roads, c).map((pl) => ({ xy: Array.from(pl.xy) })));
+    hexRoads = [0, 1].map((c) => G.chainRoads(A.w.grid, infra.roads, c, infra.bridges).map((pl) => ({ xy: Array.from(pl.xy) })));
   }
   const on = A.mapArt?.on?.roads !== false, { inter, major } = IMP.roadWidths(Rpx), out = [];
   if (on && Rpx >= IMP.ROAD_MIN_RPX) for (const r of hexRoads[0]) out.push({ ...r, hw: inter / 2 / s });

@@ -47,11 +47,13 @@ item when its fix is on main.
     first (OSM buildings, owner decision of 2026-12-04).
 - Round r6 (2026-12-05), left open:
   - Móng Cái's rims, squiggles and the neighbour's ground on the coast: FIXED in r6 (border one land line, the
-    neighbour's ground beyond it only, shore rims capped at 40 css px of R). Left: the expressway's pill-shaped cut
-    ends over the estuary. Cause: the road is drawn twice, the hex link at the hex row (cut where it leaves land) and
-    the mapped bridge spans ~4 units north. Options: (a) keep; (b) drop link pieces cut by water at both ends (the
-    movers then drive unseen there; test_flows onroad); (c) snap the link to the mapped spans (best, bigger). Lead's
-    call. Pale pink soft lobes there remain (terrain cover discs, not the border).
+    neighbour's ground beyond it only, shore rims capped at 40 css px of R). The expressway's pill-shaped cut ends over
+    the estuary: FIXED (lead chose c), the hex link snapped onto the mapped bridge spans near it (improvements.js
+    bridgeSnap; the movers' chainRoads too). The straight seam across China's land north-east of the town: FIXED (the
+    band's paint was clipped to the coast's land, closed straight north from the Beilun's mouth; now the map's land
+    clip, and the band's field fades out over its last hex; check "no straight seam"). Pale pink soft lobes there remain
+    (terrain cover discs, not the border). Mộc Bài s 6 (4299.2, 7061.9): a straight sand/paddy edge at x ≈ 523 px
+    inside Vietnam, the same on main (field parcels, not the border; LOW).
   - Flake "rules 2D: people read as a scene" onBuilt: 1 in ~6 runs at Vũng Tàu [4626, 7232, 14], one person
     (person.rural.*, people/index frame) judged on a block. Not the city layout's water key (w.coastV changes before
     the probe's window and keying city.js waterV on it did not stop it). Next: record cityGroundAt at draw time in the

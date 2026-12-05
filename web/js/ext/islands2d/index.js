@@ -7,6 +7,7 @@
 // the mainland's or a big island's hexes are left to the grid. Drawing only: the province of a place stays the grid's.
 import { seaField, blitField, baseField, drawGrain } from "../../render/art/base.js";
 import { drawOceanTexture, shoreRegions } from "../../render/art/water.js";
+import { drawTerrainGlyphs } from "../../render/art/terrain.js";
 import { installCoast } from "./coast.js";
 import { installBorder } from "./border.js";
 
@@ -226,7 +227,7 @@ export function install(app) {
       // 2. the islands: land, a sand rim, a pale waterline
       const px = 1 / s;
       const land = new Map(); // fill colour → Path2D
-      const rim = new Path2D(), dots = new Path2D();
+      const rim = new Path2D(), dots = new Path2D(), ground = new Map(); // ground: a small group → its islands' outlines
       for (const it of isl) {
         if (!inView(it.box, vp, 2 * px)) continue;
         const big = Math.max(it.box[2] - it.box[0], it.box[3] - it.box[1]) * s;
@@ -238,7 +239,8 @@ export function install(app) {
         if (inBand(grid.cellAt((it.box[0] + it.box[2]) / 2, (it.box[1] + it.box[3]) / 2))) { rim.moveTo(it.xs[0], it.ys[0]); for (let k = 1; k < it.xs.length; k++) rim.lineTo(it.xs[k], it.ys[k]); rim.closePath(); continue; } // (its ground: ./coast.js)
         let P = land.get(col);
         if (!P) land.set(col, (P = new Path2D()));
-        for (const T of it.big ? [rim] : [P, rim]) { // (a big island: its terrain stays, only its shore lines)
+        const G = g && !it.big ? ground.get(g) || ground.set(g, new Path2D()).get(g) : null;
+        for (const T of it.big ? [rim] : G ? [P, rim, G] : [P, rim]) { // (a big island: its terrain stays, only its shore lines)
           T.moveTo(it.xs[0], it.ys[0]);
           for (let k = 1; k < it.xs.length; k++) T.lineTo(it.xs[k], it.ys[k]);
           T.closePath();
@@ -248,6 +250,18 @@ export function install(app) {
       ctx.strokeStyle = "rgba(240,250,255,.55)"; ctx.lineWidth = 3 * px; ctx.stroke(rim); // the waterline
       ctx.strokeStyle = "#e6d8a8"; ctx.lineWidth = 1.6 * px; ctx.stroke(rim); // sand
       for (const [col, P] of land) { ctx.fillStyle = col; ctx.fill(P, "evenodd"); }
+      // 3. a small group's islands keep their hexes' ground inside the outline: the land field, its grain, the texture and
+      // the trees the terrain planned there (the sea of step 1 covered them; a flat fill read as a tan cut-out: Lý Sơn)
+      if (ground.size) {
+        const LF = baseField(w);
+        for (const [g, P] of ground) {
+          ctx.save(); ctx.clip(P, "evenodd");
+          if (LF) { blitField(ctx, LF, vp); drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1); }
+          drawTerrainGlyphs(ctx, g.cells, w, { Rpx: o.Rpx, s, bridges: false });
+          ctx.restore(); o.world();
+        }
+        ctx.lineJoin = "round";
+      }
       ctx.fillStyle = "#e6d8a8"; ctx.fill(dots);
     },
   });

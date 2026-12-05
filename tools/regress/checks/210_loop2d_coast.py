@@ -1,4 +1,4 @@
-"""tools/regress checks, loop 2D: the land border, the coast and its surf, the commune border band.
+"""tools/regress checks, loop 2D: the land border, the coast and its surf, the commune border band, the high peaks' snow.
 The 2D audit loop's merge gates (core/rules.js through web/dev/probe2d.js), one file a theme so that parallel PRs
 append to different files (docs/agents/LOOP_2D.md)."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
@@ -73,6 +73,18 @@ CHECKS = [
                        " window.__CB = { arcs: m.arcs.length, drawn, on, at }; })"),
                 ("until", "!!window.__CB", 60000)],
          expect="__CB.drawn > 5000 && __CB.on <= 3 || (console.log(JSON.stringify(__CB)), false)"),
+    # the high peaks' snow only when it is cold there (owner 2026-12-05: Hoàng Liên drew snow caps in June): snow-white
+    # pixels of the map over Sa Pa and Fansipan (s 3 and 10) with the clock in June, then January, then June again
+    # (render/art/terrain.js snowAt: the cold season Dec-Feb, or a summit the live weather freezes; the live weather is
+    # the fixture's, so only the season moves). June: none at s 10 and next to none at s 3 (labels); January: thousands.
+    dict(name="2D snow: the high peaks are snow-capped in January and bare rock in June (Sa Pa, Fansipan)",
+         steps=[DAY, ("js", "(async () => { const cam = __app.cam, R = []; const wait = async () => { for (let i = 0; i < 200; i++) { await new Promise((r) => setTimeout(r, 150)); if (__app.mapCurrent()) break; } await new Promise((r) => setTimeout(r, 400)); };"
+                       " const white = () => { const m = document.getElementById('map'), cv = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] >= 232 && d[i + 1] >= 232 && d[i + 2] >= 232) n++; return n; };"
+                       " for (const s of [3, 10]) { cam.stop?.(); cam.scale = s; cam.x = 3093; cam.y = 779.8; const o = { s };"
+                       " for (const [k, iso] of [['jun', '2026-06-15T03:00:00Z'], ['jan', '2026-01-15T03:00:00Z'], ['jun2', '2026-06-15T03:00:00Z']]) { const t0 = Date.parse(iso); Date.now = () => t0; __app.invalidate(); await wait(); o[k] = white(); } R.push(o); }"
+                       " window.__SN = R; })()"),
+                ("until", "!!window.__SN", 120000)],
+         expect="__SN.every((r) => r.jan > 2000 && r.jan > 5 * Math.max(r.jun, r.jun2, 100)) && __SN[1].jun < 100 || (console.log(JSON.stringify(__SN)), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

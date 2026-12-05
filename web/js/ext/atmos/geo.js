@@ -1,6 +1,7 @@
 // Pure helpers for the weather layer (no DOM; tested by geo.test.mjs and tests/test_atmos.py).
 // lon/lat ↔ map units: core/util.js (pipeline/geo.py MapProjection).
 import { lonLatToMap, mapToLonLat } from "../../core/util.js";
+import { gridAt } from "../../core/clock.js";
 export { lonLatToMap, mapToLonLat };
 
 export const SOURCE = "NOAA GFS (public domain)";
@@ -71,3 +72,17 @@ export function sampleField(f, x, y, out) {
 /** Lightning: points whose model precipitation rate is at least this (mm/h). GFS PRATE only (the file has no CAPE):
  *  10 mm/h is well past the AMS Glossary's "heavy rain" line (> 7.6 mm/h), the kind of rate a thunderstorm gives. */
 export const LIGHTNING_MM = 10;
+
+/** The grid cells (w: the app's world) whose summit is freezing now: the GFS 2 m temperature at the cell, carried up
+ *  from the cell's mean height to its highest sample (world.json elev_max) at the standard lapse rate (6.5 °C/km), at
+ *  or below 0 °C. Only cells with a sample above 1500 m. An approximation: GFS's 2 m temperature stands at its own
+ *  smoothed ground, taken here as the cell's mean height. Drives the peaks' snow (render/art/terrain.js setFreezing). */
+export function freezingCells(doc, w, lapse = 6.5) {
+  const out = new Set(), raw = w.raw, em = raw.elev_max || raw.elev;
+  for (let i = 0; i < raw.owner.length; i++) {
+    if (!(em[i] > 1500)) continue;
+    const [lon, lat] = mapToLonLat(w.grid.cx(i), w.grid.cy(i)), t = gridAt(doc, doc.t, lon, lat);
+    if (t != null && t - (lapse * Math.max(0, em[i] - raw.elev[i])) / 1000 <= 0) out.add(i);
+  }
+  return out;
+}

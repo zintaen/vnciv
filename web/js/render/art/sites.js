@@ -425,31 +425,27 @@ export function drawWonder(ctx, kind, x, y, size, { variant = 0, rank = null, mo
   stamp(ctx, `site:wonder:${kind}:${mo}:${top}`, x, y, size, { x0: -1.2, y0: -1.45, x1: 1.2, y1: 1.1 }, (g, upx) => paintWonder(g, upx, kind, mo, top));
 }
 
-function plinth(g, upx, pal, top) {
-  groundShadow(g, 0.66, 1.05, 0.3, 0.35);
-  // drum
-  g.fillStyle = "#5a4a32";
-  g.beginPath();
-  g.ellipse(0, 0.5, 0.98, 0.34, 0, 0, Math.PI);
-  g.lineTo(-0.98, 0.36);
-  g.ellipse(0, 0.36, 0.98, 0.34, 0, Math.PI, 0, true);
-  g.closePath();
-  g.fill();
-  ink(g, upx, 1);
-  g.beginPath();
-  g.ellipse(0, 0.36, 0.98, 0.34, 0, 0, TAU);
-  g.fillStyle = pal.base;
-  g.fill();
-  g.lineWidth = Math.max(1.6 / upx, top ? 0.09 : 0.06);
-  g.strokeStyle = top ? "#f2d27a" : "#c9a45c";
-  g.stroke();
-  ink(g, upx, 0.7, "rgba(40,26,6,.8)");
-}
-
+// A wonder is a map symbol, not a building on the map (owner 2026-12-05): its motif small inside a round medallion
+// (pale face, the kind's colour as the rim, gold for the top three), no plinth standing on the ground, no shadow.
 function paintWonder(g, upx, kind, motif, top) {
-  const pal = WONDER_KINDS[kind] || WONDER_KINDS.landmark;
-  plinth(g, upx, pal, top);
-  (MOTIF_PAINT[motif] || MOTIF_PAINT.temple)(g, upx);
+  const pal = WONDER_KINDS[kind] || WONDER_KINDS.landmark, cy = -0.2, r = 1.0;
+  g.beginPath();
+  g.arc(0, cy, r, 0, TAU);
+  g.fillStyle = "#f4ecd6";
+  g.fill();
+  g.save();
+  g.clip();
+  g.translate(0, cy);
+  g.scale(0.6, 0.6);
+  g.translate(0, 0.5);
+  (MOTIF_PAINT[motif] || MOTIF_PAINT.temple)(g, upx * 0.6);
+  g.restore();
+  g.beginPath();
+  g.arc(0, cy, r, 0, TAU);
+  g.lineWidth = Math.max(2 / upx, 0.12);
+  g.strokeStyle = top ? "#e2b84a" : pal.base;
+  g.stroke();
+  ink(g, upx, 0.8, "rgba(40,26,6,.8)");
   if (top) {
     // a small gold star for the top three of a rule
     g.beginPath();

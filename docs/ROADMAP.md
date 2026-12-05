@@ -133,7 +133,6 @@ generated table at the end (`python3 tools/changelog.py` after a merge); streams
 | `wt/docs` | 2026-11-29 | [14b32b4d](https://github.com/zintaen/vnciv/commit/14b32b4d) |
 | `wt/dsvn` | 2026-11-30 | [9b0c4bf2](https://github.com/zintaen/vnciv/commit/9b0c4bf2) |
 | `wt/entry` | 2026-11-30 | [ab76897a](https://github.com/zintaen/vnciv/commit/ab76897a) |
-| `wt/f3-buffers` | 2026-12-02 | [3e7b2ecc](https://github.com/zintaen/vnciv/commit/3e7b2ecc) |
 | `wt/feel` | 2026-11-30 | [19b3ee26](https://github.com/zintaen/vnciv/commit/19b3ee26) |
 | `wt/fix` | 2026-11-30 | [130f6205](https://github.com/zintaen/vnciv/commit/130f6205) |
 | `wt/fix2d` | 2026-12-01 | [ad8c28a3](https://github.com/zintaen/vnciv/commit/ad8c28a3) |
@@ -151,6 +150,7 @@ generated table at the end (`python3 tools/changelog.py` after a merge); streams
 | `wt/lm-int` | 2026-11-30 | [25b43e54](https://github.com/zintaen/vnciv/commit/25b43e54) |
 | `wt/lm-place` | 2026-11-30 | [d0634134](https://github.com/zintaen/vnciv/commit/d0634134) |
 | `wt/look` | 2026-11-30 | [9d12ae2b](https://github.com/zintaen/vnciv/commit/9d12ae2b) |
+| `wt/loop2d-cityart` | 2026-12-03 | [b2dae2d9](https://github.com/zintaen/vnciv/commit/b2dae2d9) |
 | `wt/loop3d` | 2026-12-01 | [d76909af](https://github.com/zintaen/vnciv/commit/d76909af) |
 | `wt/map2d` | 2026-11-30 | [e5261573](https://github.com/zintaen/vnciv/commit/e5261573) |
 | `wt/mapia` | 2026-12-01 | [ebdff2f1](https://github.com/zintaen/vnciv/commit/ebdff2f1) |

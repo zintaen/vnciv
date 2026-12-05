@@ -10,7 +10,7 @@ CHECKS = [
     # drawn there). Life at places is exempt (markets, streets: an activity's members, picked by place); a city tile
     # stands for the catalog's "city" and "town" (render/art/city.js CITY_COVER).
     dict(name="rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazing on Cà Mau's blocks)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[3731.6, 8112, 40], [4131, 1511, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__HB = R; })"),
                 ("until", "!!window.__HB", 180000)],
          expect="__HB.every((r) => r.figures > 300 && r.habitat <= 0.13 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
@@ -20,7 +20,7 @@ CHECKS = [
     # stalls, lamps and signs, 315 in one cell at s 3.2); the precondition (the page drew figures) at a floor models mode
     # meets under load too (it draws fewer a frame: 3000 failed it)
     dict(name="rules 2D: catalog figures never pile up into a blob (one a drawn footprint)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4005, 2663, 3.2], [4005, 2663, 1], [4250, 1700, 2.6], [4131, 1511, 3.2], [4131, 1511, 2]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__CR = R; })"),
                 ("until", "!!window.__CR", 180000)],
          expect="__CR.every((r) => r.figures > 300) && __CR[0].crowd <= 20 && __CR[1].crowd <= 60 && __CR[2].crowd <= 25 && __CR[3].crowd <= 25 && __CR[4].crowd <= 25 || (console.log(JSON.stringify(__CR.map((r) => [r.figures, r.crowd]))), false)"),
@@ -28,7 +28,7 @@ CHECKS = [
     # regional layer's cyclos circled a ring over Hà Nội's blocks at s=10–12, outside the scene square; from MID_RPX on
     # they come from the street layer's VEH mix on the drawn roads)
     dict(name="rules 2D: no road vehicle off the drawn roads round Hà Nội's old quarter (s 10, 12)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [10, 12]) R.push(await m.check({ x: 4131, y: 1511, s, ms: 900, glyphs: false })); window.__OQ = R; })"),
                 ("until", "!!window.__OQ", 120000)],
          expect="__OQ.every((r) => r.vehicles > 50 && r.offRoad === 0) || (console.log(JSON.stringify(__OQ.map((r) => [r.vehicles, r.offRoad, r.offRoadAt.slice(0, 3)]))), false)"),
@@ -44,7 +44,7 @@ CHECKS = [
     # boxes, 3-5% a frame, 9% through a pinch; its density followed last frame's count; at rest it blinked out at the
     # labels' box edges, a third of it every frame, instead of sliding under them)
     dict(name="rules 2D: figures stay put at rest and through a wheel zoom and a pinch (drift <= 1 px, churn <= 2.5% at rest, over rest <= 1.5% a frame)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y] of [[4575, 7222], [4131, 1511]]) { const o = {}; for (const how of ['rest', 'wheel', 'pinch']) o[how] = await m.gestureChurn({ x, y, s: 3, how }); R.push(o); } window.__GC = R; })"),
                 ("until", "!!window.__GC", 240000)],
          expect="__GC.every((r) => Object.values(r.rest.churn).every((c) => c.n < 50 || c.in + c.out <= 0.025) && ['wheel', 'pinch'].every((h) => r[h].drift.max <= 1 && Object.entries(r[h].churn).every(([l, c]) => c.n < 50 || c.in + c.out - (r.rest.churn[l] ? r.rest.churn[l].in + r.rest.churn[l].out : 0) <= 0.015))) || (console.log(JSON.stringify(__GC.map((r) => Object.fromEntries(Object.entries(r).map(([h, v]) => [h, [v.drift.max, Object.fromEntries(Object.entries(v.churn).filter(([, c]) => c.n >= 50).map(([l, c]) => [l, +(c.in + c.out).toFixed(3)]))]]))))), false)"),
@@ -59,13 +59,13 @@ CHECKS = [
     # 53-75%) and at least 3 times the island's. (The targets before were 1000 / 1200 a frame, set on 2026-12-01 when
     # life at places drew every member; #48's rep rule, owner-approved, made that ~16 times sparser: 374 / 524 at low load.)
     dict(name="rules 2D: life follows population: Côn Đảo sparse, the big cities full (16:30, figures a frame)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:30:00Z')"), ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/core/scale.js'), __app.loadData('communes')]).then(async ([m, S, C]) => { const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }), v = __app.cam.view(), P = C.communes.filter((q) => q.x > v.x0 && q.x < v.x1 && q.y > v.y0 && q.y < v.y1).reduce((a, q) => a + (q.population || 0), 0), rep = S.figureRep(S.exaggeration(__app.w.grid.R * __app.cam.scale)); R.push({ n: Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0), P, rep: +rep.toFixed(1), want: Math.round(0.4 * Math.min(700, P * 0.15 / rep)) }); } window.__PD = R; })"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:30:00Z'); __app.emit?.('clock')"), ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/core/scale.js'), __app.loadData('communes')]).then(async ([m, S, C]) => { const R = []; for (const [x, y, s] of [[4541.9, 8385, 8], [4575, 7222, 6], [4131, 1511, 6]]) { const r = await m.gestureChurn({ x, y, s, how: 'rest', ms: 1500 }), v = __app.cam.view(), P = C.communes.filter((q) => q.x > v.x0 && q.x < v.x1 && q.y > v.y0 && q.y < v.y1).reduce((a, q) => a + (q.population || 0), 0), rep = S.figureRep(S.exaggeration(__app.w.grid.R * __app.cam.scale)); R.push({ n: Object.entries(r.churn).filter(([l]) => l.startsWith('people/')).reduce((a, [, c]) => a + c.n, 0), P, rep: +rep.toFixed(1), want: Math.round(0.4 * Math.min(700, P * 0.15 / rep)) }); } window.__PD = R; })"),
                 ("until", "!!window.__PD", 180000)],
          expect="__PD[0].n <= 200 && __PD[0].P < 2e4 && __PD.slice(1).every((r) => r.P > 1e6 && r.n >= r.want && r.n >= 3 * __PD[0].n) || (console.log(JSON.stringify(__PD)), false)"),
     # the ambient hex-road traffic steps aside where a scene square's veil hides the hex road (ext/world veiledAt; the
     # square's own streets carry it there): Quy Nhơn at s 6 (loop 2D: hex-road motorbikes through the veiled middle)
     dict(name="rules 2D: no road vehicle off the drawn roads under a scene square's veil (Quy Nhơn, s 6)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { window.__QN = await m.check({ x: 5820, y: 5600, s: 6, ms: 900, glyphs: false }); })"),
                 ("until", "!!window.__QN", 120000)],
          expect="__QN.vehicles > 20 && __QN.offRoad === 0 || (console.log(JSON.stringify([__QN.vehicles, __QN.offRoad, __QN.offRoadAt.slice(0, 3)])), false)"),
@@ -73,7 +73,7 @@ CHECKS = [
     # a boat of a place's life or of the country plan on a canal the 2D does not draw is left out (loop 2D round 5:
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)
     dict(name="rules 2D: boats only on water the map draws (Cần Thơ, a highway view, the Mekong)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1], [4797.7, 7449.5, 1], [4190, 7878.4, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
                 ("until", "!!window.__BT", 180000)],
          expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
@@ -85,7 +85,7 @@ CHECKS = [
     # (people/index.js ground). swarm: the most people in a 128 px cell; peopleDens: people a frame per 100k px².
     # (16:14 on a school day: the school run, the busiest hour; before: swarm 28-61, 35-70 people per 100k px²)
     dict(name="rules 2D: people read as a scene, not a swarm, and stand on no drawn water or building (TP.HCM, Vũng Tàu, Cần Thơ, Hà Nội)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:14:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T09:14:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 14], [4660, 7230, 25], [4805, 7452, 20], [4098.7, 7635.8, 12], [4098.7, 7635.8, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__SW = R; })"),
                 ("until", "!!window.__SW", 240000)],
          expect="__SW.some((r) => r.people > 20) && __SW.every((r) => r.swarm <= 20 && r.peopleDens <= 25 && r.overWater === 0 && r.onBuilt === 0) || (console.log(JSON.stringify(__SW.map((r) => [r.Rpx, r.people, r.swarm, r.peopleDens, r.overWater, r.onBuilt, r.overWaterAt.slice(0, 2), r.onBuiltAt.slice(0, 2)]))), false)"),
@@ -101,7 +101,7 @@ CHECKS = [
     # the rule of three). The figures standing on a line likewise: Cần Thơ s 12 had 26 before #48, ~26 / S now (0-4
     # measured), so more than 3 over the four views (TP.HCM s 12 adds its canals: 4-7). bad stays 0 everywhere.
     dict(name="rules 2D: hover: figures win over the canal, stream, ferry or area under them (Cần Thơ, the Mekong, TP.HCM, Hà Nội)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "(async () => { const Sc = await import('./js/core/scale.js'), A = __app, cam = A.cam, POINT = new Set(['people', 'traffic', 'regions', 'wildlife', 'now', 'sacred']), lines = () => A.staticLayers().find((l) => l.id === 'sacred-lines-hit'), out = [];"
                        " for (const [x, y, s] of [[4098.7, 7635.8, 12], [4000, 7500, 25], [4575, 7222, 12], [4131, 1511, 40]]) { cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();"
                        " for (let i = 0, last = -1, calm = 0; calm < 3 && i < 40; i++) { await new Promise((r) => setTimeout(r, 400)); const h = A.people.state.hits; calm = h > 0 && h === last ? calm + 1 : 0; last = h; }"
@@ -117,7 +117,7 @@ CHECKS = [
     # ferries) and ext/traffic's port-lane ships (owner, Cần Giờ and Vũng Tàu: ships and ferries on the land; their lanes
     # were laid on the hex grid's sea, which runs over the real coast's land up close)
     dict(name="rules 2D: no boat or ship on land at any seaport or fishing harbour (s 8)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/water.js'), __app.loadData('flows')]).then(async ([m, W, fl]) => { const pts = []; for (const p of [...(fl.ports || []), ...(fl.fishing || [])]) if (!pts.some((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < 120)) pts.push([p.x, p.y]);"
                        " const out = { views: pts.length, seam: 0, lane: 0, at: [], boats: 0 }; for (const [x, y] of pts) { const r = await m.check({ x, y, s: 8, ms: 900, glyphs: false }); out.seam += r.boatsOnLand; if (r.boatsOnLand) out.at.push(['seam', x, y, r.boatsOnLandAt[0]]);"
                        " for (let i = 0, v = -1; i < 20 && v !== __app.w.coastV; i++) { v = __app.w.coastV; __app.requestDraw(); await new Promise((r) => setTimeout(r, 300)); } await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));"
@@ -129,14 +129,14 @@ CHECKS = [
     # were functions of the zoom, and Côn Đảo's turtles all jumped at each wheel step, 10-16% a frame, under the gate
     # above's 50-figure floor): wildlife's churn through a wheel zoom at s 3 and 10 <= 3% a frame
     dict(name="rules 2D: the migrations' animals stay put through a wheel zoom (Côn Đảo's turtles)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [3, 10]) R.push(await m.gestureChurn({ x: 4541.9, y: 8385, s, how: 'wheel' })); window.__WT = R; })"),
                 ("until", "!!window.__WT", 180000)],
          expect="__WT.some((r) => Object.keys(r.churn).some((l) => l.startsWith('wildlife/'))) && __WT.every((r) => Object.entries(r.churn).every(([l, c]) => !l.startsWith('wildlife/') || c.in + c.out <= 0.03)) || (console.log(JSON.stringify(__WT.map((r) => r.churn))), false)"),
     # the same in the evening (loop 2D r3: Cái Răng's night-market sampans circled the market's point on land, 72 at s 10;
     # the day views above never saw them): people/index.js markets() puts a sampan only on drawn water
     dict(name="rules 2D: boats only on water the map draws in the evening too (Cần Thơ 21:30, s 3, 10)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T14:30:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T14:30:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [3, 10]) R.push(await m.check({ x: 4098.7, y: 7635.8, s, ms: 1500, glyphs: false })); window.__BN = R; })"),
                 ("until", "!!window.__BN", 180000)],
          expect="__BN.every((r) => r.figures > 500 && r.boatsOnLand === 0) || (console.log(JSON.stringify(__BN.map((r) => [r.figures, r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),

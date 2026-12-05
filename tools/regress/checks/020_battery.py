@@ -32,7 +32,7 @@ CHECKS = [
     # in the sea, Nam Du's trees), and a varied traffic, not a two-colour conveyor (catalog kinds only, gaps and platoons);
     # no baked figure blown up into a blurred block (a food stall at icon size between Mỹ Hào and Hải Phòng)
     dict(name="rules 2D: land vehicles on drawn roads, nothing land-based over the sea, a varied catalog mix in platoons",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T10:30:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T10:30:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4164.9, 1777.2, 1.6], [4763.7, 1553.1, 1], [4763.7, 1553.1, 3.2], "
                        "[4797.7, 7449.5, 10], [3309.4, 7819.4, 3.2], [4190, 7878.4, 2], [4131, 1511, 40]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__RU = R; })"),
                 ("until", "!!window.__RU", 240000)],

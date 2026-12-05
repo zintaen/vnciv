@@ -87,6 +87,15 @@ item when its fix is on main.
   - Owner decision: the OSM rivers (#68) are drawn as lines in the waterways layer (on by default). Wide ones
     (Hương at Huế) are lines, not water areas. Options: (a) keep lines (now); (b) add their OSM water areas to the
     lazy layer (more data, lazy); (c) move them into world.json (eager growth, owner only).
+- Round r5 (2026-12-05), left open (`#at` = cam x, y, scale):
+  - MEDIUM: Móng Cái s 10 (5226.3, 1233.2): east of the town (Trà Cổ) dark-green rims in the hex lobes' shapes, two
+    straight-edged dark polygons and pale squiggles on land; the expressway is cut in pieces over the estuary (no mapped
+    bridge; the rule "no road over water but on a mapped bridge" is right, the cut ends read as pills). #75 removes the
+    flat sea polygons there, not these. Shots: r5 scratchpad before/mongcai_s10.png, pr75/mongcai_s10.png.
+  - Phú Quốc s 6: the island's north-east drawn grey as abroad (hex cells owned by Cambodia); #75's branch draws it as
+    land, so it closes when #75 lands.
+  - motion2d on software GL (CI): ~1-2 frames a second leave the absolute mv floors unmet (morning 475 < 3000); a
+    floor per compared frame pair would hold on any machine.
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:

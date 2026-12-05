@@ -35,7 +35,9 @@ BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from regress import own_base  # noqa: E402
 
-BASE = own_base(BASE)  # another worktree's server on that port would measure that tree's code
+# an explicit URL is the caller's choice (ci_memory serves MAIN's web/ to HEAD's script); only the default port is
+# checked, where another worktree's server would measure that tree's code
+BASE = BASE if any(a.startswith("http") for a in args) else own_base(BASE)
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
 RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)

@@ -75,8 +75,10 @@ def idle(name, url, live=None):
 # A daytime clock for checks that measure the 2D map's living layers (web/dev/probe2d.js, web/dev/sweep.js, pixels of the
 # map): the regions' and wildlife's figures draw nothing at night, people and traffic follow the hour, so a check run in
 # the evening measured an empty layer (loop 2D: the size-law check failed after dusk). tests/test_regress_clock.py keeps
-# every such check pinned. Date.now only: performance.now still runs, so frames and waits go on.
-DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')")
+# every such check pinned. Date.now only: performance.now still runs, so frames and waits go on. The "clock" event makes
+# the day/night shading (ext/daynight) follow at once: it re-reads the time only on its minute tick, so a short check run
+# in the evening drew the real dusk (2D snow: grey caps, no white pixels).
+DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')")
 # The reason a wait before the expect may stay a fixed wait (tests/test_regress_waits.py: a wait there is a window on
 # purpose, never a guess at how long something takes): after __game.exit(), whose teardown is synchronous, the history
 # entry it drops and any error the teardown throws land in this window and fail the check.

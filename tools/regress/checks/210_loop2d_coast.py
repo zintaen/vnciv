@@ -11,7 +11,7 @@ CHECKS = [
     # (both levels in): no figure drawn through the 2.5D seam and no terrain stamp on the neighbour's side (probe2d.js
     # beyondBorder), and the map strokes the fine line (w.borderFine), not admin_geo's 0.3 km one.
     dict(name="rules 2D: nothing of Vietnam's life beyond the land border's line (views along the whole land border, s 4)",
-         steps=[("js", "Date.now = () => Date.parse('2026-12-03T09:14:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-12-03T09:14:00Z'); __app.emit?.('clock')"),
                 ("js", "(async () => { const d = await fetch('data/border2d_100.json').then((r) => r.json()), q = d.q, xy = []; let x = 0, y = 0;"
                        " for (let k = 0; k < d.ring.length; k += 2) { x += d.ring[k]; y += d.ring[k + 1]; xy.push([x / q, y / q]); }"
                        " const land = d.land.flatMap(([a, b]) => xy.slice(a, b + 1)), V = [[4360, 7085]];"
@@ -80,7 +80,7 @@ CHECKS = [
     # its band brings in, Cát Bà's box included; loop 2D r3: 37 of the 133 islets of Lan Hạ in view were sea-filled
     # rings, 27 of 39 up close) — probe2d.js islets: a point inside each ring in view, render/art/water.js landAt
     dict(name="rules 2D: Lan Hạ's and Hạ Long's islets are land, not sea-filled rings (s 6, 10, 40)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4752.2, 1675.7, 10], [4752.2, 1675.7, 40], [4803.7, 1580.9, 6]]) R.push(await m.islets({ x, y, s })); window.__IS = R; })"),
                 ("until", "!!window.__IS", 180000)],
          expect="__IS.every((r) => r.n > 30 && r.unfilled <= 0.02 * r.n) || (console.log(JSON.stringify(__IS)), false)"),
@@ -88,7 +88,7 @@ CHECKS = [
     # r3: Móng Cái's and Hà Tiên's bays took it in the hexes' shapes, 282 of 448 sea points at Móng Cái s 10) —
     # probe2d.js borderSea: the band's sea points drawn with the layer and without it
     dict(name="rules 2D: the land border's band leaves the sea alone (Móng Cái, Hà Tiên)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[5226.3, 1233.2, 10], [5226.3, 1233.2, 4], [3374.4, 7442.4, 10]]) R.push(await m.borderSea({ x, y, s })); window.__BS = R; })"),
                 ("until", "!!window.__BS", 180000)],
          expect="__BS.every((r) => r.n > 50 && r.notSea <= 0.02 * r.n) || (console.log(JSON.stringify(__BS)), false)"),
@@ -97,7 +97,7 @@ CHECKS = [
     # line, x ≈ 1295 px, a step of 8): each column's median step to the column 3 px on, over China's land north of the coast (y 50
     # to 220, x 960 to 1430: no river, label or coast there); a straight seam steps every row the same way
     dict(name="rules 2D: the land border's paint has no straight seam across the neighbour's land (Móng Cái)",
-         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "(async () => { const cam = __app.cam; cam.stop?.(); cam.x = 5226.3; cam.y = 1233.2; cam.scale = 10; __app.requestDraw();"
                        " const m = await import('./dev/probe2d.js'); await m.settled(25000);"
                        " const cv = document.getElementById('map'), k = cv.width / innerWidth, g = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }).getContext('2d', { willReadFrequently: true });"
@@ -114,7 +114,7 @@ CHECKS = [
          steps=[DAY, ("js", "(async () => { const cam = __app.cam, R = []; const wait = async () => { for (let i = 0; i < 200; i++) { await new Promise((r) => setTimeout(r, 150)); if (__app.mapCurrent()) break; } await new Promise((r) => setTimeout(r, 400)); };"
                        " const white = () => { const m = document.getElementById('map'), cv = Object.assign(document.createElement('canvas'), { width: m.width, height: m.height }), g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(m, 0, 0); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] >= 232 && d[i + 1] >= 232 && d[i + 2] >= 232) n++; return n; };"
                        " for (const s of [3, 10]) { cam.stop?.(); cam.scale = s; cam.x = 3093; cam.y = 779.8; const o = { s };"
-                       " for (const [k, iso] of [['jun', '2026-06-15T03:00:00Z'], ['jan', '2026-01-15T03:00:00Z'], ['jun2', '2026-06-15T03:00:00Z']]) { const t0 = Date.parse(iso); Date.now = () => t0; __app.invalidate(); await wait(); o[k] = white(); } R.push(o); }"
+                       " for (const [k, iso] of [['jun', '2026-06-15T03:00:00Z'], ['jan', '2026-01-15T03:00:00Z'], ['jun2', '2026-06-15T03:00:00Z']]) { const t0 = Date.parse(iso); Date.now = () => t0; __app.emit?.('clock'); __app.invalidate(); await wait(); o[k] = white(); } R.push(o); }"
                        " window.__SN = R; })()"),
                 ("until", "!!window.__SN", 120000)],
          expect="__SN.every((r) => r.jan > 2000 && r.jan > 5 * Math.max(r.jun, r.jun2, 100)) && __SN[1].jun < 100 || (console.log(JSON.stringify(__SN)), false)"),

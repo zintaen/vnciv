@@ -167,6 +167,11 @@
    "bytes": 244563,
    "name": "3b698df33062b408f488.glb.gz"
   },
+  "web/assets/map/lakes2d.json.gz": {
+   "sha256": "a361d8e69f5e8e33bf6a8973a4d0f6cfdf5c43de2d7beab4ba6eae19947b1cc4",
+   "bytes": 349868,
+   "name": "a361d8e69f5e8e33bf6a.json.gz"
+  },
   "web/assets/twofive/sprites-12-3.webp": {
    "sha256": "166a39fa0283ef58e6c6811a0403c54aedf935849ff43768058db259c9124d13",
    "bytes": 214066,

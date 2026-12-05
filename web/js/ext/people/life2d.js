@@ -9,10 +9,11 @@ import { waterDrawnAt } from "../../render/art/water.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame } from "./plan.js";
 import { gaitT } from "../../core/util.js";
+import { exaggeration, figureRep } from "../../core/scale.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
 export { dayOf };
 
-/** H: {app, w, grid, R, cities, core, parks(), ensureParks, env, person, rect, glow, qp, now, T, LIFE_K, SOUTH_LAT, M_U, C: colour ids,
+/** H: {app, w, grid, R, cities, core, parks(), ensureParks, env, person, rect, glow, qp, ground(x, y): a land figure may stand there, now, T, LIFE_K, SOUTH_LAT, M_U, C: colour ids,
  *  v: {ps, px, spr, sprU} (this frame)} → {ensureLife, life(inV, tm), get LP, stats}. */
 /** The catalog domains of the street tiles' things the map draws (lamps, poles, signs, …: street()); twofive/bake.js
  *  bakes their models as figures on the size law, mips included. */
@@ -29,7 +30,14 @@ export function createLife2D(H) {
   // nets, fish-sauce yards, swims, Monday flag ceremonies, sidewalk breakfast / coffee / lunch / naps, braziers in the
   // northern cold, hammock cafés in the south, Trung thu lanterns and lion dances, Tết flower stalls, weddings, harvest
   // drying, kites… each by its hours, the day (weekend, lunar calendar, festivals), the place's region and the live
-  // weather. Groups are laid out in metres at the figures' own scale (one metre = V.ps × M_U), so they never overlap; the
+  // weather. A drawn figure stands for figureRep of the people (core/scale.js: its exaggeration over true size to 0.75),
+  // so a group of n shows every S-th member (S: rep rounded to a power of two, so zooming in only adds) and a group
+  // smaller than S shows by a fixed draw of n / S: a school gate at TP.HCM's zoom 14 is a few figures, not a ring of
+  // thirty a block wide (owner 2026-12-03: "people like a dense swarm of ants among the houses"). The place's layout is
+  // drawn at kp = k1 / sqrt(rep) map units a metre, between true size and the figures' scale: the kept members of a
+  // ring stay apart, and the place stays a few figures wide round its own point instead of spreading over blocks and
+  // rivers (a 20 m schoolyard drawn at the figures' 134× stood on the Sài Gòn river). No figure stands on drawn water
+  // (index.js ground: the sea and the river ribbons, but a bridge) or on another drawn figure of the place; the
   // shared declutter hides a figure under an icon or label. Evening strollers and street food stay nightLife's.
   let LP = null, lpLoading = null, VM = null;
   const SKIP2D = new Set(["stroll", "streetfood"]); // (drawn by nightLife: one owner each)
@@ -92,12 +100,16 @@ export function createLife2D(H) {
   function life(inV, tm) {
     const ms = now(), mk = Math.floor(ms / 6e4), doc = freshDoc(app.atmos?.doc);
     const k1 = V.ps * M_U; // one metre at the figures' scale (map units)
+    const rp = figureRep(exaggeration(R / V.px)), S = 2 ** Math.max(0, Math.round(Math.log2(rp))), kp = k1 / Math.sqrt(rp);
+    const dry = H.ground, gap2 = (0.6 * k1) ** 2, put = [];
+    const free = (x, y) => { for (let i = 0; i < put.length; i += 2) if ((put[i] - x) ** 2 + (put[i + 1] - y) ** 2 < gap2) return false; put.push(x, y); return true; };
     let shownP = 0;
     lifeN = 0; lifeActs.clear();
     for (const o of LP) {
       if (shownP >= LIFE_CAP) break;
       if (!inV(o.x, o.y)) continue;
       shownP++;
+      put.length = 0;
       if (o.key !== mk) { // once a simulated minute: the scene (and this place's weather)
         o.key = mk;
         o.plan ||= planPlace(o.place);
@@ -113,8 +125,10 @@ export function createLife2D(H) {
         const pk = (o.pk ??= popK(o.x, o.y));
         if (pk < 1 && hash(ref, q.g + 907) >= pk) continue;
         const gn = pk < 1 ? Math.max(1, Math.round(g.n * pk)) : g.n;
-        lifeN += gn; lifeActs.add(g.act);
-        const gx = o.x + q.x * k1, gy = o.y - q.y * k1;
+        if (gn < S && hash(ref, q.g + 911) >= gn / S) continue; // (a group smaller than one figure's share: by a fixed draw)
+        const gx = o.x + q.x * kp, gy = o.y - q.y * kp;
+        if (!dry(gx, gy)) continue; // (its spot on drawn water: the group is left out, its things too)
+        lifeN += Math.ceil(gn / S); lifeActs.add(g.act);
         const ps0 = (j) => memberAt(q, j, gn, ms, SP); // (strollers on their loop, the rest milling round their spot)
         // the group's things under the people: a table, a stall, a mat, a brazier, incense, a boat at the quay
         const f = a.form;
@@ -130,8 +144,9 @@ export function createLife2D(H) {
         if (q.act === "drying") rect(gx - 2.4 * k1, gy - 1.2 * k1, 4.8 * k1, 2.4 * k1, o.place.region === "highlands" ? HULL : GOLD, 0.85 * al);
         if (q.act === "brazier" || q.act === "votive") { glow(gx, gy, 2.2 * k1, 0.6 * al); rect(gx - 0.2 * k1, gy - 0.2 * k1, 0.4 * k1, 0.4 * k1, ORANGE, al); }
         if (q.act === "incense" || q.act === "offering") { const sx = gx + Math.cos(q.phi) * 1.2 * k1, sy = gy - Math.sin(q.phi) * 1.2 * k1; for (let s2 = 0; s2 < 3; s2++) { const u = (tm * 0.25 + s2 / 3) % 1; rect(sx + Math.sin(tm + s2) * 0.15 * k1, sy - u * 2 * k1, V.px * 1.2, V.px * 1.2, GREY, al * (1 - u) * 0.8); } glow(sx, sy, k1, 0.3 * al); }
-        for (let j = 0; j < gn; j++) {
-          const m = ps0(j), x = o.x + m.x * k1, y = o.y - m.y * k1, fx = Math.cos(m.face), fy = -Math.sin(m.face);
+        for (let j = 0; j < gn; j += S) {
+          const m = ps0(j), x = o.x + m.x * kp, y = o.y - m.y * kp, fx = Math.cos(m.face), fy = -Math.sin(m.face);
+          if (!dry(x, y + V.ps * 0.9) || !free(x, y)) continue;
           const sd = memberSeed(o.plan, q, j), ck = `${q.act}|${q.g}|${j}`;
           let ka = null;
           if (V.spr) { ka = o.kc.get(ck); if (ka === undefined) o.kc.set(ck, (ka = archetype(memberKind(o.plan, q, j, o.ctx)) || null)); }
@@ -149,13 +164,13 @@ export function createLife2D(H) {
           if (q.act === "lanterns" || (q.act === "liondance" && j === 0)) { glow(x, y - 0.9 * k1, 0.9 * k1, 0.5 * al); rect(x + 0.25 * k1, y - 0.95 * k1, 0.3 * k1, 0.35 * k1, j % 3 ? LRED : YEL, al); }
         }
         // the play: a shuttlecock over the net or round the ring, a kite on its string
-        if ((q.act === "badminton" || q.act === "volley") && gn >= 2) {
+        if ((q.act === "badminton" || q.act === "volley") && gn >= 2 && S === 1) { // (the play between two drawn players)
           const u = (tm * 0.6 + q.rank * 3) % 2, p = u < 1 ? u : 2 - u, A0 = q.slots[0], B0 = q.slots[1];
           const sx = A0.x + (B0.x - A0.x) * p, sy = A0.y + (B0.y - A0.y) * p;
-          rect(o.x + (q.x + sx) * k1, o.y - (q.y + sy) * k1 - (1.6 + 2.2 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
-        } else if (q.act === "dacau" && gn) {
+          rect(o.x + (q.x + sx) * kp, o.y - (q.y + sy) * kp - (1.6 + 2.2 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
+        } else if (q.act === "dacau" && gn && S === 1) {
           const u = tm * 0.9 + q.rank * 9, j0 = Math.floor(u) % gn, j1 = (j0 + 2) % gn, p = u % 1, A0 = q.slots[j0], B0 = q.slots[j1];
-          rect(o.x + (q.x + A0.x + (B0.x - A0.x) * p) * k1, o.y - (q.y + A0.y + (B0.y - A0.y) * p) * k1 - (0.6 + 1.6 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
+          rect(o.x + (q.x + A0.x + (B0.x - A0.x) * p) * kp, o.y - (q.y + A0.y + (B0.y - A0.y) * p) * kp - (0.6 + 1.6 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
         } else if (q.act === "kites") {
           const kx = gx + (3 + Math.sin(tm * 0.7 + q.rank * 5)) * k1, ky = gy - (7 + Math.cos(tm * 0.5) ) * k1;
           rect(kx - 0.4 * k1, ky - 0.4 * k1, 0.8 * k1, 0.8 * k1, [LRED, YEL, BLUE][Math.floor(q.rank * 3)], al);
@@ -175,8 +190,8 @@ export function createLife2D(H) {
   const plans = new Map(); // "x/y/bucket" → [[model, x, y, dx, dy, s, pr]…] by priority, or null while it plans
   // C_HOME residents a mapped house (Vietnam's census 2019: 3.5 a household; ponytail: one figure for every house type, a
   // per-region household size when the census table is in the plan's env), C_OUT of them outdoors at once
-  const C_HOME = 3.5, C_OUT = 0.15, C_REP = 0.75, LIVING = /^(person|animal)$/;
-  const C_CAP = 700, C_TILES = 6, C_FOOT = 4, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  const C_HOME = 3.5, C_OUT = 0.15, LIVING = /^(person|animal)$/;
+  const C_CAP = 700, C_TILES = 6, C_FOOT = 4, F_PX = 14, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
     if (plans.has(key)) return plans.get(key);
@@ -222,15 +237,17 @@ export function createLife2D(H) {
     for (let ty = Math.floor(v.y0 / s9); ty <= Math.floor(v.y1 / s9); ty++) for (let tx = Math.floor(v.x0 / s9); tx <= Math.floor(v.x1 / s9); tx++) tiles.push([tx, ty, (tx - cx) ** 2 + (ty - cy) ** 2]);
     for (const [tx, ty] of tiles.sort((a, b) => a[2] - b[2]).slice(0, C_TILES)) { const p = planOf(tx, ty, bucket); if (p) vis.push(p); }
     // the first C_CAP visible by their fixed priority, over every tile in view (a k-way walk of the sorted plans)
-    // thinned to about one figure a drawn footprint (C_FOOT m at the figures' scale): each tile keeps the items whose fixed
+    // thinned to about one figure a drawn footprint (C_FOOT m at the figures' scale, at least F_PX css px: the law keeps a
+  // figure about a storey of the city art tall, a few px far out, and a footprint of that size let a tile pile ~70
+  // specks into one 32 px cell at Vinh, s 3.2): each tile keeps the items whose fixed
     // priority is under its share, so zooming in only adds figures (no swaps, no sizes jumping) and from the region zoom
     // on a tile's whole 3 km life disc of herds and ponds no longer piles into one grey blob
-    const at = vis.map(() => 0), keep = vis.map((p) => Math.min(1, 1 / ((p.dens || 0) * (C_FOOT * k1) ** 2)));
+    const foot = Math.max(C_FOOT * k1, F_PX * V.px), at = vis.map(() => 0), keep = vis.map((p) => Math.min(1, 1 / ((p.dens || 0) * foot ** 2)));
     // people and animals by the tile's residents outdoors, a drawn figure standing for rep of them: how much bigger than
-    // true the size law draws a figure, to the C_REP power (1 at true size, ~30 at the region zoom), so a sparse island's
+    // true the size law draws a figure, to the 0.75 power (core/scale.js figureRep: 1 at true size), so a sparse island's
     // few thousand people read as a few dozen figures, not a crowd on every footprint (loop 2D: Côn Đảo, ~10k residents,
     // 300+ figures in view), while a city stays at one a footprint; a closer zoom only adds (rep falls)
-    const rep = Math.max(1, k1 * CC.K.M_PER_UNIT) ** C_REP, keepL = vis.map((p) => (p.out == null ? 1 : Math.min(1, p.out / rep / Math.max(1, p.living))));
+    const rep = figureRep(k1 * CC.K.M_PER_UNIT), keepL = vis.map((p) => (p.out == null ? 1 : Math.min(1, p.out / rep / Math.max(1, p.living))));
     for (let n = 0; n < C_CAP;) {
       let best = -1;
       for (let i = 0; i < vis.length; i++) { while (at[i] < vis[i].length && !inV(vis[i][at[i]][1], vis[i][at[i]][2])) at[i]++; if (at[i] < vis[i].length && vis[i][at[i]][7] < keep[i] && (best < 0 || vis[i][at[i]][7] < vis[best][at[best]][7])) best = i; }
@@ -285,7 +302,7 @@ export function createLife2D(H) {
     const k1 = V.ps * M_U;
     let n = 0;
     for (const q of sel) {
-      const P = ptsOf(q) || [], keep = Math.min(1, 1 / ((P.dens || 0) * (C_FOOT * k1) ** 2));
+      const P = ptsOf(q) || [], keep = Math.min(1, 1 / ((P.dens || 0) * Math.max(C_FOOT * k1, F_PX * V.px) ** 2));
       for (const [model, x, y, dx, dy, m, pr, big, hu] of P) {
         if (n >= S_CAP || !inV(x, y)) continue;
         if (big) { if (hu / V.px >= S_PX) { n++; qp(`kith:${model}`, 0, dx, dy, NaN, x, y, hu, V.sprU, false, 0, true); } continue; }

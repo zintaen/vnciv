@@ -35,16 +35,22 @@ export const RAIL2_MIN_RPX = 18;
 const DETAIL_RPX = 30; // cobbles, centre dashes, sleepers
 
 const grounds = new WeakMap(); // bridges array → predicate
-/** Where a road may run: land, or on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span.
+/** Where a road or a railway may run (every land line of the network): land, or on a real long bridge
+ *  (infrastructure.json bridges), within BRIDGE_REACH of its span.
  *  (Half a hex round any bridge let the hex roads run out over Đà Nẵng's bay beside the Nam Ô bridge, loop 2D: no road
  *  over water but on a mapped bridge.) */
 export const BRIDGE_REACH = 0.12; // hex radii
+/** (x, y) on a real long bridge (infrastructure.json bridges), within BRIDGE_REACH of its span: a predicate. */
+export function onBridge(w, bridges) {
+  const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
+  return (x, y) => B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+}
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
   let f = grounds.get(key);
   if (!f) {
-    const r = BRIDGE_REACH * w.grid.R, B = bridges || [];
-    f = (x, y) => landAt(w, x, y) || B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+    const on = onBridge(w, bridges);
+    f = (x, y) => landAt(w, x, y) || on(x, y);
     grounds.set(key, f);
   }
   return f;
@@ -138,11 +144,14 @@ export function prepareNetwork(w, infra) {
   const R = w.grid.R;
   // Rail on a road link runs alongside it (a fifth of a hex to the side); elsewhere on the centre line.
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
-  const roadTiles = buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges));
+  const ground = roadGround(w, infra?.bridges);
+  const roadTiles = buildPieces(w, roads, [1, 0], null, ground);
   bridgeSpans(w, roads, infra?.bridges || [], roadTiles);
   return {
     roads: roadTiles,
-    rail: buildPieces(w, rail, [1, 0], railOff),
+    // (the rail on the same ground: its 5 km hex links ran out over the sea along the coast, Đà Nẵng's bay, Nha Trang,
+    // Quảng Ngãi, Nghệ An; owner, Đà Nẵng: a railway over the sea)
+    rail: buildPieces(w, rail, [1, 0], railOff, ground),
     roadLinks,
     counts: { roads: roads.length, rail: rail.length },
   };

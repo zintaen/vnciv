@@ -191,7 +191,10 @@ export const SIDEWALK = (c) => (c <= 1 ? 7 : c <= 4 ? 4.5 : 0);
  *  its height linear from end to end of the quad between ground() at the segment's ends + the layer's PAVE lift; `ground` already carries any
  *  raised bridge deck), or ground(x, y) + off(x, y) when higher (the bare ground, a park's lawn, the street layer's
  *  terrain).
- *  width(row): the drawn carriageway width (default widthOf); drawn(cls): is the class drawn at all. */
+ *  width(row): the drawn carriageway width (default widthOf); drawn(cls): is the class drawn at all.
+ * @param {any[]} rows
+ * @param {(x: number, y: number) => number} ground
+ * @param {{width?: (row: any) => number, drawn?: (cls: number) => boolean, off?: (x: number, y: number) => number}} [opts] */
 export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, off = () => 0 } = {}) {
   const grid = segGrid(rows, (r) => (drawn(r[0]) ? (width(r) + SIDEWALK(r[0])) / 2 : 0));
   const hit = (u, v, L, hw) => v <= hw && u >= -0.6 * hw && u <= L + 0.6 * hw;
@@ -229,7 +232,7 @@ export function edgeWidth(e) {
 /** The world-core edge under each row [cls, x0, y0, …]: → Map(row → edge) for the rows whose middle segment's midpoint
  *  lies on an edge of the same class (within 2 m); the rest have none (class widths and rules). */
 export function rowEdges(rows, edges) {
-  const g = segGrid(edges.map((e) => { const r = [e.cls]; for (let i = 0; i < e.pts.length; i++) r.push(e.pts[i]); r.e = e; return r; }), () => 0.01), out = new Map();
+  const g = segGrid(edges.map((e) => { const r = /** @type {any} */ ([e.cls]); for (let i = 0; i < e.pts.length; i++) r.push(e.pts[i]); r.e = e; return r; }), () => 0.01), out = new Map();
   for (const r of rows) {
     if (r.length < 5) continue;
     const i = 1 + 2 * Math.floor((r.length - 3) / 4), mx = (r[i] + r[i + 2]) / 2, my = (r[i + 1] + r[i + 3]) / 2;

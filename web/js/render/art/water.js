@@ -838,16 +838,32 @@ export function shoreRegions(w) {
 }
 export const shoreLoops = (w) => shoreGeom(w).loops; // (ext/islands2d coast.js: the grid's land as a nonzero path)
 
+/** Does the map draw the OSM mainland coast now (ext/islands2d: loaded, and the zoom at or past its COAST_RPX)? One
+ *  coast a zoom: below it the map draws the grid's smoothed shore, and every layer that follows the shore (clipLand,
+ *  fillWater, strokeOnLand, landAt, surfArcs) follows that one, not the OSM line kilometres off it (owner, Cần Giờ:
+ *  TP.HCM's outline on the OSM coast and the drawn shore 2 km out, two parallel coastlines at the country zoom). The
+ *  zoom is the static render's in progress (render/map.js w.drawRpx), else the camera's. */
+export function coastLive(w) {
+  return !!w.coastClip && (w.drawRpx ?? w.camRpx?.() ?? Infinity) >= (w.coastMinRpx ?? 0);
+}
+
 /** Clip to the land as landAt has it: the grid's smoothed shore, and inside the OSM coast's band that coast
  *  (ext/islands2d w.coastClip: two nonzero paths whose intersection is that land). For every "on land only" layer. */
 export function clipLand(ctx, w) {
-  const K = w.coastClip;
-  if (!K) return ctx.clip(shoreGeom(w).landRegion, "evenodd");
-  ctx.clip(K.x); ctx.clip(K.y);
+  const K = coastLive(w) && w.coastClip;
+  if (!K) ctx.clip(shoreGeom(w).landRegion, "evenodd");
+  else { ctx.clip(K.x); ctx.clip(K.y); }
+  clipOutLakes(ctx, w);
+}
+/** Clip the OpenStreetMap lakes out (ext/water2d w.lakePaths: the lakes in view; their islands stay in). */
+export function clipOutLakes(ctx, w) {
+  const L = w.lakePaths?.(ctx);
+  if (L) ctx.clip(L.out, "evenodd");
 }
 /** Fill the water as landAt has it (the complement of clipLand's land) in the current fill style. */
 export function fillWater(ctx, w) {
-  const K = w.coastClip;
+  const K = coastLive(w) && w.coastClip, L = w.lakePaths?.(ctx);
+  if (L) ctx.fill(L.lakes, "evenodd");
   if (!K) return ctx.fill(shoreGeom(w).waterRegion, "evenodd");
   ctx.save(); ctx.clip(K.xw); ctx.fill(K.yw); ctx.restore();
 }
@@ -866,7 +882,7 @@ export function strokeOnLand(ctx, w, path, draw) {
       G.shoreLine.closePath();
     }
   }
-  const K = w.coastClip;
+  const K = coastLive(w) && w.coastClip;
   ctx.save();
   clipLand(ctx, w);
   draw(path, 1);
@@ -879,12 +895,14 @@ export function strokeOnLand(ctx, w, path, draw) {
   ctx.restore();
 }
 
-/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
- *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water), islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt) and water2d's OpenStreetMap lakes (w.lakeAt, once loaded). The one land mask of
+ *  every land layer; a bucket lookup, cheap per frame. */
 export function landAt(w, x, y) {
   const grid = w.grid, c = grid.cellAt(x, y);
   if (c < 0) return false;
-  if (w.coastCells?.[c]) return w.coastAt(x, y); // (the OSM mainland coast's band, once loaded: ext/islands2d)
+  if (w.lakeAt?.(x, y)) return false;
+  if (w.coastCells?.[c] && coastLive(w)) return w.coastAt(x, y); // (the OSM mainland coast's band, where drawn: ext/islands2d)
   if (w.isletCells?.[c]) return w.isletAt(x, y);
   const G = shoreGeom(w), R = grid.R;
   if (!G.near) { // shore points bucketed by R, and per cell whether one is within 1.5 R (else its water code decides)
@@ -920,11 +938,14 @@ export function landAt(w, x, y) {
 export function surfArcs(w) {
   const G = shoreGeom(w);
   const kinds = loopKinds(w, G);
-  if (G.arcs && G.arcsKinds === kinds && G.arcsCoast === w.coastLoops) return G.arcs;
-  const band = w.coastLoops ? w.coastCells : null, grid = w.grid;
+  const coast = coastLive(w) ? w.coastLoops : null; // (the shore the map draws at this zoom: one surf, one coast)
+  G.arcsBy ??= new Map();
+  const hit = G.arcsBy.get(coast);
+  if (hit && hit.kinds === kinds) return hit.arcs;
+  const band = coast ? w.coastCells : null, grid = w.grid;
   const X = [], Y = [], NX = [], NY = [], PH = [], start = [], len = [], group = [], bbox = [];
   let g = 0;
-  for (const L of band ? G.loops.concat(w.coastLoops) : G.loops) {
+  for (const L of band ? G.loops.concat(coast) : G.loops) {
     const m = L.x.length, ka = L.kinds || kinds?.get(L), own = !L.kinds;
     // (lake shore, grid edge, calm shore: no surf; a grid loop's points in the OSM coast's band: that coast's instead)
     const ok = (q) => !L.at[q] && !(ka && CALM.has(ka[q])) && !(own && band && band[grid.cellAt(L.x[q], L.y[q])]);
@@ -957,13 +978,14 @@ export function surfArcs(w) {
       q = e + 1;
     }
   }
-  G.arcsKinds = kinds; G.arcsCoast = w.coastLoops;
-  G.arcs = {
+  const arcs = {
     n: start.length, x: Float32Array.from(X), y: Float32Array.from(Y), nx: Float32Array.from(NX), ny: Float32Array.from(NY),
     ph: Float32Array.from(PH), start: Uint32Array.from(start), len: Uint8Array.from(len), group: Uint8Array.from(group),
     bbox: Float32Array.from(bbox),
   };
-  return G.arcs;
+  if (G.arcsBy.size > 3) G.arcsBy.clear(); // (the grid's and the coast's levels in: a few at most)
+  G.arcsBy.set(coast, { kinds, arcs });
+  return arcs;
 }
 
 /** Add run k of the wash to the current path of ctx, pushed up to d toward the water: its reach wanders along the
@@ -1105,11 +1127,20 @@ function riverIndex(prep, mPerUnit) {
 }
 export function riverHalfWidthAt(w, x, y, s, pad = 0) {
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000, prep = prepRivers(w);
-  // (the rivers near (x, y) from a grid index, when what is asked stays within its reach; else every river)
-  const near = pad + Math.max(0.4, 9 * 0.12 * Math.sqrt(s / 0.25)) / s <= RIX_PAD ? riverIndex(prep, mPerUnit).get(Math.floor(x / RIX_G) * 65536 + Math.floor(y / RIX_G)) || [] : prep;
+  // (the rivers near (x, y) from a grid index, which holds each river round its box out to RIX_PAD or its measured half
+  // width: the point's cell when no pad is asked and the class width stays within that, else the cells round it out to
+  // the rest of the reach. Every river once was scanned then, and the city art asks with a lot's half
+  // width at each lot's five points: 1.5 s of the first frames at Hà Nội s 3, the frame rate halved, loop 2D)
+  const ix = riverIndex(prep, mPerUnit), gx = Math.floor(x / RIX_G), gy = Math.floor(y / RIX_G), C = Math.max(0.4, 1.2 * Math.sqrt(s / 0.25)) / s;
+  let near = ix.get(gx * 65536 + gy) || [];
+  if (pad > 0 || C > RIX_PAD) {
+    const q = Math.max(0, pad) + Math.max(0, C - RIX_PAD), set = new Set();
+    for (let i = Math.floor((x - q) / RIX_G); i <= Math.floor((x + q) / RIX_G); i++) for (let j = Math.floor((y - q) / RIX_G); j <= Math.floor((y + q) / RIX_G); j++) for (const rv of ix.get(i * 65536 + j) || []) set.add(rv);
+    near = set;
+  }
   let best = 0;
   for (const rv of near) {
-    const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
+    const hw = (rv.hwm ??= rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
     if (hw <= best || x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     const p = rv.pts;
     for (let k = 0; k + 3 < p.length; k += 2) {

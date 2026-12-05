@@ -45,7 +45,7 @@ CHECKS = [
     # trackpad stream (small deltas, momentum, stop) over the cached map's symbol-scale stamps (icons, trees past
     # GROW_RPX), which no longer grow with the scaled bitmap and shrink back at the settle (main.js drawSymbols)
     *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp, phone=phone,
-           steps=[("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
+           steps=[DAY, ("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
                   ("until", "!!window.__ZC", 120000)],
            expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
       for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
@@ -56,7 +56,7 @@ CHECKS = [
     # countKept by catalog domain), and sizes stay continuous; the gesture and its views at rest under one held clock
     # (probe2d.js zoomCheck: else platoons driving in and out of view meanwhile read as vehicles lost, 1 run in 3)
     dict(name="rules 2D: figures stay drawn through a Mac trackpad pinch (no buffalo vanishing until release)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4250, 1700, 2.6], [4131, 1511, 3]]) R.push(await m.zoomCheck({ x, y, s, how: 'macpinch' })); window.__MP = R; })"),
+         steps=[DAY, ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4250, 1700, 2.6], [4131, 1511, 3]]) R.push(await m.zoomCheck({ x, y, s, how: 'macpinch' })); window.__MP = R; })"),
                 ("until", "!!window.__MP", 180000)],
          expect="__MP.every((r) => r.lostShare <= 0.1 && r.nBad === 0 && r.s1 > r.s0 * 1.3) || (console.log(JSON.stringify(__MP.map((r) => ({ share: r.lostShare, n: r.nBad, still: r.still, lost: r.lost })))), false)"),
     # one size law for every figure (core/scale.js = the catalog's scale.symbol_px_by_zoom): people, animals and road
@@ -64,7 +64,7 @@ CHECKS = [
     # free figures on the law; movers on a carrier (vehicles on their lanes, boats on their rivers) fitted to it and
     # never wider than 0.8 of it (core/rules.js vehicleFitsLane, core/scale.js carrierFit)
     dict(name="rules 2D: every figure layer is on the catalog's size law (free figures), every mover fits its carrier (vehicles, boats)",
-         steps=[("js", "__app.ui.setMapToggle?.('wildlife', true); import('./dev/probe2d.js').then(async (m) => { window.__SL = [...await m.sizeLaw({ x: 4250, y: 1700, zooms: [1, 2.6, 4, 10] }),"
+         steps=[DAY, ("js", "__app.ui.setMapToggle?.('wildlife', true); import('./dev/probe2d.js').then(async (m) => { window.__SL = [...await m.sizeLaw({ x: 4250, y: 1700, zooms: [1, 2.6, 4, 10] }),"
                        " ...await m.sizeLaw({ x: 4480, y: 1940, zooms: [3, 8] }), ...await m.sizeLaw({ x: 4131, y: 1511, zooms: [12, 40] })]; })"),
                 ("until", "!!window.__SL", 180000)],
          expect="__SL.every((r) => !r.error && r.n > 50 && r.offFit === 0 && r.overLane === 0 && Object.values(r.layers).every(([a, b]) => a > 0.98 && b < 1.02)) && ['people', 'hexlife', 'wildlife', 'regions'].every((l) => __SL.some((r) => r.layers[l])) && __SL.some((r) => r.bound > 100)"

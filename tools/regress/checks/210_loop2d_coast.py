@@ -76,6 +76,22 @@ CHECKS = [
                        " window.__CB = { arcs: m.arcs.length, drawn, on, at }; })"),
                 ("until", "!!window.__CB", 60000)],
          expect="__CB.drawn > 5000 && __CB.on <= 3 || (console.log(JSON.stringify(__CB)), false)"),
+    # every islet the map draws from its OpenStreetMap outline is land, filled (ext/islands2d coast.js takes the islands
+    # its band brings in, Cát Bà's box included; loop 2D r3: 37 of the 133 islets of Lan Hạ in view were sea-filled
+    # rings, 27 of 39 up close) — probe2d.js islets: a point inside each ring in view, render/art/water.js landAt
+    dict(name="rules 2D: Lan Hạ's and Hạ Long's islets are land, not sea-filled rings (s 6, 10, 40)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4752.2, 1675.7, 10], [4752.2, 1675.7, 40], [4803.7, 1580.9, 6]]) R.push(await m.islets({ x, y, s })); window.__IS = R; })"),
+                ("until", "!!window.__IS", 180000)],
+         expect="__IS.every((r) => r.n > 30 && r.unfilled <= 0.02 * r.n) || (console.log(JSON.stringify(__IS)), false)"),
+    # the land border's band paints the neighbour's ground beyond the line on land only (ext/islands2d border.js; loop 2D
+    # r3: Móng Cái's and Hà Tiên's bays took it in the hexes' shapes, 282 of 448 sea points at Móng Cái s 10) —
+    # probe2d.js borderSea: the band's sea points drawn with the layer and without it
+    dict(name="rules 2D: the land border's band leaves the sea alone (Móng Cái, Hà Tiên)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[5226.3, 1233.2, 10], [5226.3, 1233.2, 4], [3374.4, 7442.4, 10]]) R.push(await m.borderSea({ x, y, s })); window.__BS = R; })"),
+                ("until", "!!window.__BS", 180000)],
+         expect="__BS.every((r) => r.n > 50 && r.notSea <= 0.02 * r.n) || (console.log(JSON.stringify(__BS)), false)"),
     # the high peaks' snow only when it is cold there (owner 2026-12-05: Hoàng Liên drew snow caps in June): snow-white
     # pixels of the map over Sa Pa and Fansipan (s 3 and 10) with the clock in June, then January, then June again
     # (render/art/terrain.js snowAt: the cold season Dec-Feb, or a summit the live weather freezes; the live weather is

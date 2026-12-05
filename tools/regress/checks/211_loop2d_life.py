@@ -125,6 +125,21 @@ CHECKS = [
                        " window.__BC = out; })"),
                 ("until", "!!window.__BC", 600000)],
          expect="__BC.views > 20 && __BC.seam === 0 && __BC.lane === 0 || (console.log(JSON.stringify(__BC)), false)"),
+    # the same for the few: the migrations' animals on their routes (ext/wildlife; loop 2D r3: their spacing and phase
+    # were functions of the zoom, and Côn Đảo's turtles all jumped at each wheel step, 10-16% a frame, under the gate
+    # above's 50-figure floor): wildlife's churn through a wheel zoom at s 3 and 10 <= 3% a frame
+    dict(name="rules 2D: the migrations' animals stay put through a wheel zoom (Côn Đảo's turtles)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [3, 10]) R.push(await m.gestureChurn({ x: 4541.9, y: 8385, s, how: 'wheel' })); window.__WT = R; })"),
+                ("until", "!!window.__WT", 180000)],
+         expect="__WT.some((r) => Object.keys(r.churn).some((l) => l.startsWith('wildlife/'))) && __WT.every((r) => Object.entries(r.churn).every(([l, c]) => !l.startsWith('wildlife/') || c.in + c.out <= 0.03)) || (console.log(JSON.stringify(__WT.map((r) => r.churn))), false)"),
+    # the same in the evening (loop 2D r3: Cái Răng's night-market sampans circled the market's point on land, 72 at s 10;
+    # the day views above never saw them): people/index.js markets() puts a sampan only on drawn water
+    dict(name="rules 2D: boats only on water the map draws in the evening too (Cần Thơ 21:30, s 3, 10)",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T14:30:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [3, 10]) R.push(await m.check({ x: 4098.7, y: 7635.8, s, ms: 1500, glyphs: false })); window.__BN = R; })"),
+                ("until", "!!window.__BN", 180000)],
+         expect="__BN.every((r) => r.figures > 500 && r.boatsOnLand === 0) || (console.log(JSON.stringify(__BN.map((r) => [r.figures, r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
 ]
 
 CHECKS += models_variants(CHECKS)

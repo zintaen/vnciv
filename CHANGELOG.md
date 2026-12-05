@@ -4,10 +4,20 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 
 ## 2026-12-05
 
+- CHANGELOG as main's (generated) ([856871a6](https://github.com/zintaen/vnciv/commit/856871a6))
+- CHANGELOG as main's (generated) ([6069d996](https://github.com/zintaen/vnciv/commit/6069d996))
+- ext/game built cap 674.6 -> 675.1 (measured 674.61 on main + this branch, + 0.5; lazy only); CHANGELOG as main's (generated) ([0c41bdce](https://github.com/zintaen/vnciv/commit/0c41bdce))
+- ext/twofive built cap 359.4 -> 360.1 (measured 359.57 on main + this branch, + 0.5; lazy only); CHANGELOG as main's (generated) ([c2bd77b3](https://github.com/zintaen/vnciv/commit/c2bd77b3))
+- Batch b: regenerate generated files ([39856d28](https://github.com/zintaen/vnciv/commit/39856d28))
+- Hot files: split 210_loop2d by theme, PRs stop regenerating CHANGELOG/ROADMAP, probe2d check() one metric a line ([29f516a4](https://github.com/zintaen/vnciv/commit/29f516a4))
 - Static render: start from a clean context (ctx.reset). main.js drops a stepped render it cancels mid-step and reuses the same-size canvas, so the city tiles' … ([241716a0](https://github.com/zintaen/vnciv/commit/241716a0))
 - lakes2d: a typed-array point index (21 -> 7 MB, same answers at 68,280 test points), the rings dropped once indexed, and the lakes released while the map is … ([16c3b84b](https://github.com/zintaen/vnciv/commit/16c3b84b))
 - data/MANIFEST.json: raw store snapshot 20261204T174924Z-7 (124 objects, 6.5 GB: Google buildings, street tiles, Copernicus DEM, GBIF Xuân Thủy) ([ece420d0](https://github.com/zintaen/vnciv/commit/ece420d0))
 - Park outline threshold 1 km -> 1.5 km (owner): Côn Đảo (1.0 km) and Tiền Hải (1.2 km) stay where they were ([8cc4c664](https://github.com/zintaen/vnciv/commit/8cc4c664))
+- Regenerate generated files after merging origin/main ([c908bff4](https://github.com/zintaen/vnciv/commit/c908bff4))
+- Regenerate generated files after merging origin/main ([f23476d9](https://github.com/zintaen/vnciv/commit/f23476d9))
+- Regenerate generated files after merging origin/main ([7b02bbf5](https://github.com/zintaen/vnciv/commit/7b02bbf5))
+- Regenerate CHANGELOG and ROADMAP after merging origin/main ([21a28c17](https://github.com/zintaen/vnciv/commit/21a28c17))
 - ext/game built cap 673.7 -> 674.2 kB (measured 673.703 on CI + 0.5; +0.07%, lazy-cap rule) ([d2954e47](https://github.com/zintaen/vnciv/commit/d2954e47))
 
 ## 2026-12-04
@@ -29,11 +39,16 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 - 2D sites: a landmark drawn as a model draws no site glyph, only its name plate (loop 2D) ([e0b82900](https://github.com/zintaen/vnciv/commit/e0b82900))
 - regress 210 "life follows population": targets from the population in view and #48's rep rule (were 1000 / 1200, set before #48) ([4f358f0d](https://github.com/zintaen/vnciv/commit/4f358f0d))
 - 2D city art: no Ba Đình square at Hà Nội's hex centre; the Lăng site is the one mausoleum (loop 2D) ([d57a9310](https://github.com/zintaen/vnciv/commit/d57a9310))
+- accuracy: the extract's coverage check matches regions to 1e-6° and 1 cm ([c0b8a77b](https://github.com/zintaen/vnciv/commit/c0b8a77b))
 - regress 2D sites: the labels each spot draws with every site at its true point (nearby sites part by priority as they zoom in) ([a9b64d4f](https://github.com/zintaen/vnciv/commit/a9b64d4f))
 - BACKLOG loop2d: the capital square drawn at Hà Nội's hex centre, 1.9 km from the real Lăng; Cố đô Huế's point is its serial site's mean ([9a19c3c2](https://github.com/zintaen/vnciv/commit/9a19c3c2))
 - 2D sites at their true point: the city art yields instead of pushing them away (loop 2D) ([98be37ee](https://github.com/zintaen/vnciv/commit/98be37ee))
+- Accuracy extract on the tiles CDN (owner's choice): CI fetches it with no secret ([d05aff33](https://github.com/zintaen/vnciv/commit/d05aff33))
 - City art: spills take the real core's hex first, then the most developed (the core-nearest rule moved 31 sites off their hexes: Cầu Long Biên, Hoàng thành and … ([177e8559](https://github.com/zintaen/vnciv/commit/177e8559))
+- 2D: smoothed interior commune borders; roads and rails keep to the river bank ([6394e5b6](https://github.com/zintaen/vnciv/commit/6394e5b6))
+- Accuracy gate: a small OSM extract (data/interim/osmfull/accuracy.sqlite) CI can read ([758c43f9](https://github.com/zintaen/vnciv/commit/758c43f9))
 - City art follow-ups: no regional old-town sprite over a city tile (ext/regions, feature's file: Hà Nội's Long Biên hex became a spill and the phố cổ sprite … ([a9d1fbc4](https://github.com/zintaen/vnciv/commit/a9d1fbc4))
+- 2D focus: the marching ants' width follows the zoom, 2.5 css px at country and region zoom easing to 1.5 close up ([521278f7](https://github.com/zintaen/vnciv/commit/521278f7))
 - 2D communes: the layer draws only commune-to-commune arcs; province, land and coast lines come from the map's finer lines ([8ebbc6b5](https://github.com/zintaen/vnciv/commit/8ebbc6b5))
 - probe2d settled: a fetch open over 8 s no longer holds a view at rest (CI shards ran past their time waiting on streams) ([ad5546df](https://github.com/zintaen/vnciv/commit/ad5546df))
 - City art: towers in the real core thinning out to tube houses; no block on drawn water (loop 2D, owner report) ([1e3175f2](https://github.com/zintaen/vnciv/commit/1e3175f2))
@@ -45,9 +60,13 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 
 ## 2026-12-03
 
+- 2D focus: dash only the pieces of long lines in view; fine-border cut lives in border.js ([ef9da2bc](https://github.com/zintaen/vnciv/commit/ef9da2bc))
 - twofive/run.js: a square-traffic vehicle given up to the declutter counts in stats.declined, not as a "sim-" trace entry. The trace holds drawn figures only … ([df45cfc4](https://github.com/zintaen/vnciv/commit/df45cfc4))
+- 2D focus: marching ants on the focused province and commune; outline follows the fine land border; smooth border2d band ([f75dd0c9](https://github.com/zintaen/vnciv/commit/f75dd0c9))
 - probe2d: onBuilt only where the city art answers cityGroundAt (a before/after run on an older tree) ([fcce507e](https://github.com/zintaen/vnciv/commit/fcce507e))
 - 2D land border up close: one geometry (COD-AB at 100 m / 10 m, lazy from the coast zooms), the land's fill clipped to it, nothing of Vietnam's life beyond it ([aa837021](https://github.com/zintaen/vnciv/commit/aa837021))
+- A1 over the 2.5D atlas: the street-tile cache goes with the band's world, and the nearest freeable meshes go up once (phone B) ([1fab44fc](https://github.com/zintaen/vnciv/commit/1fab44fc))
+- BACKLOG loop3d: LOW, the hn lake's nearest building differs run to run (frozen clock, seeded random): compare two runs of one build before a before/after ([9bbcd5b7](https://github.com/zintaen/vnciv/commit/9bbcd5b7))
 - regress map release: wait for the game extension before opening it (life at places could come first: a race on main too, 2 of 6 loads there, 3 of 6 on this … ([73ce7546](https://github.com/zintaen/vnciv/commit/73ce7546))
 - 2D people: never on a city-art block (render/art/city.js cityGroundAt 2) through people/index.js ground; probe2d onBuilt ([1a90d770](https://github.com/zintaen/vnciv/commit/1a90d770))
 - City art lattice: a regional city's inner rings get fewer towers than a megalopolis's (ring centrality scaled by class; Cần Thơ read as a downtown on every … ([9c42af27](https://github.com/zintaen/vnciv/commit/9c42af27))
@@ -62,6 +81,9 @@ Generated from git history by `python3 tools/changelog.py`; do not edit by hand.
 - smoke: a CDN range read still in flight when the 2.5D check closes its context no longer crashes the run (deploy of f04b37e: TargetClosedError after the check … ([ab0c838d](https://github.com/zintaen/vnciv/commit/ab0c838d))
 - smoke: the 2.5D deep-link check passes once the world is in and drawing (alpha > 0), not at the end of its fade (blocked deploys of 8760c61 and #28 at alpha … ([7ee28e65](https://github.com/zintaen/vnciv/commit/7ee28e65))
 - store: retry a CDN fetch after a network error (timeout, reset, TLS handshake), 3 more tries at 5/15/45 s; HTTP errors stay final (CI regress shards failed on … ([7123424d](https://github.com/zintaen/vnciv/commit/7123424d))
+- core/life lifePlace: JSDoc for its options (tsc --checkJs of #38 inferred them from the defaults and missed weekday); 0 errors on #38 + this branch merged ([861cc749](https://github.com/zintaen/vnciv/commit/861cc749))
+- BACKLOG: life parity item done (F1), with the placement limit that stays ([7a9758a1](https://github.com/zintaen/vnciv/commit/7a9758a1))
+- F1 life parity: a place the atlas knows is one place in 2D and 3D, with the same people (owner, option 2) ([be9593e1](https://github.com/zintaen/vnciv/commit/be9593e1))
 - idle check: before the blur require that the thing under test is drawing (streets traffic: __app.streets.shown > 1), waiting up to 20 s, else fail with a clear … ([32f31961](https://github.com/zintaen/vnciv/commit/32f31961))
 - idle regress check: settle lazy loads before counting; frameCap timer makes no frame while unfocused; REGRESS_THROTTLE=N for slow-runner repros ([e752096a](https://github.com/zintaen/vnciv/commit/e752096a))
 - BACKLOG: the drive-graph filter item done (F1) ([e462cc99](https://github.com/zintaen/vnciv/commit/e462cc99))

@@ -18,5 +18,14 @@ class Schools(unittest.TestCase):
         self.assertGreater(sum(1 for r in named if r[4]) / len(named), 0.3, "most named schools get a level")
 
 
+class LifePlaces(unittest.TestCase):
+    def test_in_step(self):
+        """life_places.json (pipeline/build/ext_sitelife.py) is exactly what the atlas's files give: the role-play's
+        places take the atlas's identity from it (F1 parity, core/lifeparity.test.mjs)."""
+        from pipeline.build.ext_sitelife import doc
+        self.assertEqual(json.loads((ROOT / "web/data/life_places.json").read_text()), json.loads(json.dumps(doc())),
+                         "stale: python -c 'from pipeline.build.ext_sitelife import build; build()'")
+
+
 if __name__ == "__main__":
     unittest.main()

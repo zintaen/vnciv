@@ -1,7 +1,7 @@
 // Life at places on the atlas (ext/people's "Life at places" switch), loaded on first need (not at startup): the groups
 // of core/life.js drawn with ext/people's own figure, rect and glow helpers (H). See index.js for the drawing rules.
 import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
-import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
+import { dayOf, moodOf, lifePlace, densityIndex, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
 import { loadCatalog, loadDomain, archetype, visualOf } from "../../core/entities.js";
 import { noStacked, habitatOk } from "../../core/rules.js";
 import { cityArtAt, CITY_COVER } from "../../render/art/city.js";
@@ -44,27 +44,17 @@ export function createLife2D(H) {
   const MARKET2D = new Set(["weekly", "flowers", "lanternstall", "liondance"]); // (a marketplace's daily crowd is markets()'s)
   // Life at a place by the people who live round it (owner: Côn Đảo, ~10k residents on a ~76 km² island, showed
   // hundreds of figures at its beaches, school and harbour): the nearest commune's density (communes.json, the 2025
-  // official population and area) over POP_REF, square-rooted, is both the share of the place's groups drawn and how
+  // official population and area, as copied to life_places.json) over POP_REF, square-rooted, is both the share of the place's groups drawn and how
   // much of each; a city commune (POP_REF a km² or more) keeps every group whole. No commune data: everything.
-  const POP_REF = 2000, PG = 20; // people a km²; the index's cell (map units)
-  let popGrid = null;
-  function popIndex(C) {
-    if (!C?.communes) return;
-    popGrid = new Map();
-    for (const c of C.communes) if (c.density != null) { const k = Math.floor(c.x / PG) * 4096 + Math.floor(c.y / PG); (popGrid.get(k) || popGrid.set(k, []).get(k)).push(c); }
-  }
-  function popK(x, y) {
-    if (!popGrid) return 1;
-    let best = null, bd = Infinity;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of popGrid.get((Math.floor(x / PG) + i) * 4096 + Math.floor(y / PG) + j) || []) { const d = (c.x - x) ** 2 + (c.y - y) ** 2; if (d < bd) { bd = d; best = c; } }
-    return best ? Math.min(1, Math.sqrt(best.density / POP_REF)) : 1;
-  }
+  const POP_REF = 2000; // people a km²
+  let densAt = null; // (core/life densityIndex over data/life_places.json: the same density, and land cover, as the role-play's)
+  const popK = (x, y) => { const d = densAt?.(x, y); return d == null ? 1 : Math.min(1, Math.sqrt(d / POP_REF)); };
   let had = null; // (covered: what was in, below; nothing loads again until the map is back)
-  const ensureLife = () => had ? Promise.resolve() : (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools", "communes"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, Cm, , cat]) => {
+  const ensureLife = () => had ? Promise.resolve() : (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools", "life_places"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, LP0, , cat]) => {
     if (had) { lpLoading = null; return; } // (covered meanwhile)
     if ((!P || !cat) && !navigator.onLine) { addEventListener("online", () => { lpLoading = null; }, { once: true }); return; }
     VM = vm;
-    popIndex(Cm);
+    densAt = LP0 ? densityIndex(LP0.density) : null;
     const L0 = [], add = (x, y, kind, name, o = {}) => { if (x != null) L0.push({ x, y, kind, name: name || "", ...o }); };
     const chr = (P?.religions || []).indexOf("christian");
     for (const r of P?.points?.worship || []) add(r[0], r[1], r[4] === chr ? "church" : "pagoda", r[2]);
@@ -78,8 +68,7 @@ export function createLife2D(H) {
     LP = L0.map((o, i) => {
       const [lon, lat] = mapToLonLat(o.x, o.y), c = grid.cellAt(o.x, o.y);
       return { ...o, i, lon, lat, rank: hash(i, 501), plan: null, key: -1, sc: null,
-        place: { id: `${o.kind}:${Math.round(o.x * 10)}:${Math.round(o.y * 10)}`, kind: o.kind, weekday: o.weekday,
-          region: regionOf({ vr: vehRegionAt(vm, o.x, o.y), lat, elev: c >= 0 ? w.raw.elev?.[c] ?? 0 : 0, coast: !!o.coast }) } };
+        place: lifePlace(o.kind, o.x, o.y, { weekday: o.weekday, vehmix: vm, lat, elev: c >= 0 ? w.raw.elev?.[c] ?? 0 : 0, coast: !!o.coast, density: densAt }) }; // (core/life: the role-play gives this place the same id, region and land cover)
     }).sort((a, b) => a.rank - b.rank); // (a stable order: a wide view keeps the same places under the cap)
     LP.forEach((o, i) => { o.i = i; });
     app.requestDraw();

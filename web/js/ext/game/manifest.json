@@ -28,7 +28,8 @@
   "files": {
    "game/dn.json": 380,
    "game/hn.json": 380,
-   "game/hcm.json": 210
+   "game/hcm.json": 210,
+   "life_places.json": 70.4
   },
   "assets": {
    "assets/game/vehicles2.glb.gz": 550,
@@ -45,10 +46,11 @@
    "game/dn.json": "345",
    "game/hn.json": "345",
    "game/hcm.json": "188",
+   "life_places.json": "69.9 (F1 life parity, 2026-12-03, owner-approved): the atlas's worship points, parks, weekly markets and commune densities (pipeline/build/ext_sitelife.py), fetched with the scene's life (live.js, with schools.json), never at first paint or before the first frame; the 2D atlas reads it in place of communes.json (455 kB) for its density",
    "assets/game/tex/ground/albedo_512.ktx2": "647: the desktop ground layer array (8 layers × 512², albedo + roughness), one file in place of the two WebP strips (617 kB); after the first tiles, desktop only; 4× less GPU memory than the WebP's RGBA",
    "assets/game/tex/ground/normal_512.ktx2": "500: the desktop ground normals array, in place of the two WebP strips (465 kB); as above"
   },
-  "built": 674.2,
-  "built_note": "673.2 (2026-12-02, F4 cloud save: cloud.js lazy chunk (sealing, sync, the Account section), net.js pinKey and weakPin, core/gamestate.js: +5.3 kB, 0.8 %, within the +1 % a lazy feature may take; measured + 0.5, lazy only); 667.9 (2026-12-02, loop3d batches 2-5 #32: strollers solid and the park loops, the street tiles' ownRings and dry, the crown and limb fade, the phone sources pill, +1.0; measured + 0.5, lazy only); 666.4 (2026-12-02, f3 KTX2: world/ktx2.js, the shared Basis transcoder loader for the ground arrays, the leaf atlas and the landmark and detail textures, +0.6; measured + 0.5, lazy only); 665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
+  "built": 675.1,
+  "built_note": "675.1 (2026-12-05, F1 life parity re-measured on current main: 674.61; measured + 0.5, +0.5 kB, 0.07 %, lazy only); 674.6 (2026-12-03, F1 life parity: core/life placeId, landcoverOf, densityIndex, lifePlace and life3d.js atlasOf, the role-play's places matched to the atlas's records: 673.17 -> 674.09 measured, +0.92 kB, 0.14 %; measured + 0.5, lazy only, owner-approved); 673.2 (2026-12-02, F4 cloud save: cloud.js lazy chunk (sealing, sync, the Account section), net.js pinKey and weakPin, core/gamestate.js: +5.3 kB, 0.8 %, within the +1 % a lazy feature may take; measured + 0.5, lazy only); 667.9 (2026-12-02, loop3d batches 2-5 #32: strollers solid and the park loops, the street tiles' ownRings and dry, the crown and limb fade, the phone sources pill, +1.0; measured + 0.5, lazy only); 666.4 (2026-12-02, f3 KTX2: world/ktx2.js, the shared Basis transcoder loader for the ground arrays, the leaf atlas and the landmark and detail textures, +0.6; measured + 0.5, lazy only); 665.8 (2026-12-02, loop2d #13: core/traffic vehicle bodies and junction boxes +0.64, core/graph rounded corners +0.2, core/rules kinematics +0.3, core/life milling shared with 2D; all live code; measured + 0.5, lazy only); 660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
  }
 }

@@ -286,7 +286,7 @@ export async function install(app) {
   // footprints step aside for its buildings by that much (never both)
   const worldAlpha = (s) => (app.atlas25d?.world ? app.atlas25d.alphaOf?.(s) ?? 0 : 0);
 
-  // over the city tiles (z 60: where a street tile holds footprints their blocks give way, render/map.js) and under the
+  // over the city tiles (z 60: where a street tile holds footprints the tile gives way, render/map.js) and under the
   // squares' streets (z 61); none in the street tiles' gaps (no data: the terrain's home symbols and the city's blocks stay)
   app.registerStaticLayer({
     id: "footprints", z: 60.5, minRpx: FP_RPX,

@@ -396,9 +396,9 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
     for (let n = 0; n < slots.length; n++) {
       if (D) D.layer = "step:60";
       const [q, sub] = slots[n];
-      // (owner 2026-12-05: from ext/world's footprints zoom, a tile whose street tile holds the real buildings keeps its
-      // ground and streets; its blocks give way to the footprints, drawn over the city tiles)
-      if (part === "build" && isBuilt(q.x, q.y, Rpx)) continue;
+      // (owner 2026-12-05: from ext/world's footprints zoom, a tile whose street tile holds the real buildings gives way
+      // whole, its schematic ground and streets too: the land, the map's roads and the real footprints over it)
+      if (isBuilt(q.x, q.y, Rpx)) continue;
       drawCityTile(ctx, q.city, q.x, q.y, r, { ...sub, seed: q.seed, lay: q.lay, part });
       if (n % 24 === 23) yield;
     }

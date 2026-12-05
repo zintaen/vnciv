@@ -6,12 +6,12 @@ import { M_PER_UNIT } from "../game/detail/archive.js";
 import { simplify, SIMPLIFY_M } from "./index.js";
 export { getTile, TILE_UNITS } from "../game/detail/archive.js";
 
-// muted and coherent (owner review 2026-12-05: saturated random roofs read as confetti): mostly terracotta and brown-grey,
-// one share each of grey and blue sheet roofs
-export const ROOFS = ["#a8705a", "#9c6650", "#b27c62", "#8c786c", "#8a8c8e", "#74849a"];
+// muted and coherent (owner review 2026-12-05: saturated random roofs read as confetti; then "chỉnh màu": blue sheet roofs
+// read as speckle over TP.HCM): terracotta and brown-grey, one share in twelve warm grey, one a dull blue-grey sheet roof
+export const ROOFS = ["#a8705a", "#9c6650", "#b27c62", "#8c786c", "#a06a58", "#94705e", "#b07a66", "#987a6c", "#a4745e", "#8e6c5c", "#8e8a84", "#808890"];
 // the walls of an extruded block (from s 25, ext/world): its roof colour darker, lit (west-facing) and shaded (east)
 const shade = (h, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) * k)).join(",")})`;
-export const WALLS = ROOFS.map((c) => [shade(c, 0.78), shade(c, 0.6)]);
+export const WALLS = ROOFS.map((c) => [shade(c, 0.68), shade(c, 0.44)]); // (strong: each building a solid volume)
 /** A building's height in metres: the tile's (src 1 OSM height, 2 levels × 3.2 m, 3 GHSL, 4 Microsoft), else from its
  *  plan area (no type in the tile): a house under 150 m² 2-4 levels, a block under 600 m² 3-6, larger 4-8 (seeded). */
 export function heightM(hdm, src, area, seed) {

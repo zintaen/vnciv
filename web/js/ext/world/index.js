@@ -193,10 +193,14 @@ function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch, seed = 1) {
 const SHADOW = "rgba(70,52,40,0.55)", EDGE = "rgba(70,46,32,0.35)", LENS_ROOF = "#8c8478";
 let FP = null;
 const bldTiles = new Map(); // "x/y" → {box, paths: [Path2D per roof colour], n, c} | null while loading; LRU, BLD_KEEP
-const BLD_KEEP = 240; // (derived paths only, a few kB each; the tile JSON itself is the reader's LRU, not held here)
+const BLD_KEEP = 280; // (derived rings and paths: a few kB a village tile, up to ~150 kB a dense city one; the tile JSON itself is the reader's LRU)
 // the real buildings outside the squares too (owner 2026-12-05, true size): from this hex radius (s 30, a 10 m house
-// 1.5 css px) over a view of at most BLD_VIEW tiles (a 1440 × 900 desktop: 117)
-const FP_RPX = 750, BLD_VIEW = 200;
+// 1.5 css px) over a view of at most BLD_VIEW tiles (a 1440 × 900 desktop with its 160 px cache margin: 234 at s 25)
+const FP_RPX = 750, BLD_VIEW = 260;
+// from FP_RPX0 (s 25) to FP_RPX (s 30) the city tiles' block art fades out where the footprints replace it, and the
+// footprints fade in and rise to their height (extruded blocks: owner 2026-12-05, "real OSM buildings with height")
+const FP_RPX0 = 625, BAND = 400;
+export const builtFade = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - FP_RPX0) / (FP_RPX - FP_RPX0))); return u * u * (3 - 2 * u); };
 
 export async function install(app) {
   // one registry of places for both views (ids as the role-play's passport and journal store them)
@@ -253,17 +257,19 @@ export async function install(app) {
       if (bldTiles.has(k)) { const e = bldTiles.get(k); bldTiles.delete(k); bldTiles.set(k, e); if (e) out.push(e); continue; } // (most recent last)
       bldTiles.set(k, null);
       while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
-      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; if (e.n && app.cam.scale * app.w.grid.R >= FP_RPX) setBuilt(builtAt); app.requestDraw?.(); } },
+      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; if (e.n && app.cam.scale * app.w.grid.R >= FP_RPX0) setBuilt(builtAt, builtFade); app.requestDraw?.(); } },
         () => bldTiles.delete(k)); // (offline: asked again next time)
     }
     return out;
   }
-  // the footprints in view, a darker copy one css px down-right first as a shadow, at alpha a
-  function fillBld(ctx, list, vp, o, a) {
+  // the footprints in view: flat (a darker copy one css px down-right first as a shadow), or from s 25 extruded to `up`
+  // of their height, at alpha a
+  function fillBld(ctx, list, vp, o, a, up = 0) {
     const B = list.filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
     if (!B.length) return;
     ctx.save();
     ctx.globalAlpha = a;
+    if (up > 0) { blocks(ctx, B, vp, o, up); ctx.restore(); return; }
     const d = 1 / vp.s;
     ctx.translate(d, d);
     ctx.fillStyle = SHADOW;
@@ -275,28 +281,61 @@ export async function install(app) {
     for (const e of B) for (const P of e.paths) ctx.stroke(P);
     ctx.restore();
   }
+  // extruded blocks, back to front by their vertex mean in bands of BAND buildings (within a band all walls, then all
+  // roofs: an overlap inside one band can draw a little out of order); a wall only where it faces the viewer (down the
+  // screen), lit facing west, shaded facing east; the roof at its height, with the thin edge
+  function blocks(ctx, B, vp, o, up) {
+    const all = [], m = vp.y1 + 2, x0 = vp.x0 - 1, x1 = vp.x1 + 1;
+    for (const e of B) for (const b of e.B) if (b.y > vp.y0 - 1 && b.y - b.h < m && b.ring[0] > x0 && b.ring[0] < x1) all.push(b);
+    all.sort((p, q) => p.y - q.y);
+    const nc = FP.ROOFS.length;
+    ctx.strokeStyle = EDGE;
+    ctx.lineWidth = 0.6 / vp.s;
+    for (let i = 0; i < all.length; i += BAND) {
+      const lit = [], dark = [], roof = [];
+      for (let c = 0; c < nc; c++) { lit.push(new Path2D()); dark.push(new Path2D()); roof.push(new Path2D()); }
+      for (let k = i; k < Math.min(all.length, i + BAND); k++) {
+        const { ring: r, col, h } = all[k], n = r.length / 2, dh = h * up;
+        let A = 0;
+        for (let j = 0; j < n; j++) { const q = (j + 1) % n; A += r[2 * j] * r[2 * q + 1] - r[2 * q] * r[2 * j + 1]; }
+        const sg = A > 0 ? 1 : -1, R = roof[col];
+        for (let j = 0; j < n; j++) {
+          const q = (j + 1) % n, ax = r[2 * j], ay = r[2 * j + 1], bx = r[2 * q], by = r[2 * q + 1];
+          const nx = sg * (by - ay), ny = -sg * (bx - ax); // (the outward normal)
+          if (ny > 0) { const W = nx < 0 ? lit[col] : dark[col]; W.moveTo(ax, ay); W.lineTo(bx, by); W.lineTo(bx, by - dh); W.lineTo(ax, ay - dh); W.closePath(); }
+          if (j) R.lineTo(ax, ay - dh); else R.moveTo(ax, ay - dh);
+        }
+        R.closePath();
+      }
+      for (let c = 0; c < nc; c++) {
+        ctx.fillStyle = o.lens ? LENS_ROOF : FP.WALLS[c][0]; ctx.fill(lit[c]);
+        ctx.fillStyle = o.lens ? LENS_ROOF : FP.WALLS[c][1]; ctx.fill(dark[c]);
+      }
+      for (let c = 0; c < nc; c++) { ctx.fillStyle = o.lens ? LENS_ROOF : FP.ROOFS[c]; ctx.fill(roof[c]); ctx.stroke(roof[c]); }
+    }
+  }
   // does a loaded street tile hold footprints at (x, y)? (render/art/terrain.js: its home symbols step aside there)
   const builtAt = (x, y, Rpx) => {
-    if (Rpx < FP_RPX || !on || !bldOn || had || !FP || FP instanceof Promise) return false;
+    if (Rpx < FP_RPX0 || !on || !bldOn || had || !FP || FP instanceof Promise) return false;
     const U = FP.TILE_UNITS;
     return !!bldTiles.get(`${Math.floor(x / U)}/${Math.floor(y / U)}`)?.n;
   };
-  setBuilt(builtAt);
+  setBuilt(builtAt, builtFade);
   // how much of the 2.5D atlas's world stands over the map at zoom s (models mode, past the old closest zoom): the flat
   // footprints step aside for its buildings by that much (never both)
   const worldAlpha = (s) => (app.atlas25d?.world ? app.atlas25d.alphaOf?.(s) ?? 0 : 0);
 
-  // under the roads (z 55) and the city tiles (z 60: a city keeps its art); none in the street tiles' gaps (no data:
-  // the terrain's home symbols stay there)
+  // over the city tiles (z 60: where a street tile holds footprints the tile gives way, render/map.js) and under the
+  // squares' streets (z 61); none in the street tiles' gaps (no data: the terrain's home symbols and the city's blocks stay)
   app.registerStaticLayer({
-    id: "footprints", z: 54, minRpx: FP_RPX,
+    id: "footprints", z: 60.5, minRpx: FP_RPX0,
     visible: () => on && bldOn && !had,
     sig: () => `${ver}|${app.atlas25d?.world ? 1 : 0}`,
     draw(ctx, vp, w, o) {
       const U = FP && !(FP instanceof Promise) ? FP.TILE_UNITS : 4, b = [vp.x0, vp.y0, vp.x1, vp.y1];
       if ((Math.floor(b[2] / U) - Math.floor(b[0] / U) + 1) * (Math.floor(b[3] / U) - Math.floor(b[1] / U) + 1) > BLD_VIEW) return;
-      const a = 1 - worldAlpha(vp.s);
-      if (a > 0) fillBld(ctx, bldOf(b), vp, o, a);
+      const u = builtFade(o.Rpx), a = u * (1 - worldAlpha(vp.s));
+      if (a > 0) fillBld(ctx, bldOf(b), vp, o, a, u);
     },
   });
   app.registerStaticLayer({
@@ -333,7 +372,7 @@ export async function install(app) {
         // share (its own buildings, models mode past zoom 40); a darker copy one css px down-right first, as a shadow
         const fa = veilAlpha(o.Rpx) * (1 - worldAlpha(s));
         if (fa > 0 && bldOn) {
-          fillBld(ctx, bldOf(sc.box), vp, o, fa);
+          fillBld(ctx, bldOf(sc.box), vp, o, fa, builtFade(o.Rpx));
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
         // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster

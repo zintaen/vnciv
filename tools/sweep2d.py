@@ -45,14 +45,8 @@ GROUND_STAMPS = {"coffee", "cracks", "ice", "marsh", "meadow", "pasture", "pond"
 
 
 def serve(base):
-    try:
-        urllib.request.urlopen(base, timeout=2)
-        return base
-    except OSError:
-        import regress
-        b = regress.slow_base()
-        print("serving web/ at", b)
-        return b
+    import regress
+    return regress.own_base(base)
 
 
 def kind_of(layer):

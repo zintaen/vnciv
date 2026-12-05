@@ -49,6 +49,9 @@ class Rules(unittest.TestCase):
         wet = lambda x, y: 3.0 <= x < 5.0  # a 2-unit (400 m) river crossing the x axis
         self.assertAlmostEqual(width_along(wet, 0.0, 0.0, 1.0, 0.0, 0.25, 5.0, 15.0), 2.0)
         self.assertIsNone(width_along(wet, 0.0, 0.0, 0.0, 1.0, 0.25, 5.0, 15.0))
+        # a tributary's normal along a wider river's channel (Nậm Thi at Lào Cai read the Hồng lengthwise, 450 m): the
+        # narrowest crossing is the channel's width, not the normal's 15-unit run
+        self.assertAlmostEqual(width_along(wet, 4.0, 0.0, 0.0, 1.0, 0.25, 5.0, 15.0), 2.0)
 
 
 @unittest.skipUnless(F.exists(), "web/data/water2d.json not built")
@@ -82,6 +85,11 @@ class Data(unittest.TestCase):
         # the Mekong's branches are wider than the Red River, which is wider than the Thạch Hãn
         self.assertGreater(med("Sông Hậu"), med("Sông Hồng"))
         self.assertGreater(med("Sông Hồng"), med("Sông Thạch Hãn"))
+        # no vertex reads a width 2.5x the widest within two vertices of it: such a spike was the water the river
+        # joins or runs along, measured lengthwise (Nậm Thi 450 m at Lào Cai drew a filled triangle; 14 such, now 0)
+        spikes = [(rv["name"], k, v) for rv, ws in zip(world["rivers"], d["rivers"]) for k, v in enumerate(ws)
+                  if v > 0 and (nb := [x for x in ws[max(0, k - 2):k] + ws[k + 1:k + 3] if x > 0]) and v > 2.5 * max(nb)]
+        self.assertEqual(spikes, [])
 
 
 @unittest.skipUnless(LAKES_FILE.exists(), "web/assets/map/lakes2d.json.gz not built nor pulled (tools/store.py pull --web)")

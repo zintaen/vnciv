@@ -77,6 +77,9 @@ The role-play street tiles read a newer Geofabrik extract this way (each step's 
    `game_city.PBF` / `OSM_DATE` at it.
 2. `uv run --group h3 python -m pipeline.build.osm_full ingest` (~7 min): the full-tag store
    `data/interim/osmfull/osm.sqlite`; then `… osm_full coverage` for `data/interim/osm_coverage.json`.
+   Then `uv run --group h3 python tools/accuracy.py --extract` (commit `data/accuracy-extract.json`), `--publish` (owner:
+   the tiles CDN) and `tools/store.py push`: the accuracy gate's extract (`data/interim/osmfull/accuracy.sqlite`, what CI reads). Rebuild it too when a scene moves or a landmark model or
+   catalog entry is added (the gate says so when the extract lacks one).
 3. Delete `data/interim/osmfull/streets/` (the builder's first-pass caches) and run
    `uv run --group h3 python -m pipeline.build.game_streets`. Google Open Buildings (`game_google_buildings`) changes
    only with a new version: `… osm_full fetch_google` re-streams the tiles that are not in `data/raw/big/game_google_buildings/`.

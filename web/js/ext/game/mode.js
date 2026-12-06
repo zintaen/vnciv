@@ -1013,7 +1013,7 @@ class Session {
     // another player is drawn as a local is (live.js figure: the same character and rig, coloured by their look), with
     // the name plate; the translucent procedural avatar only until the characters have loaded
     const g = this.live?.figure(p.look, false) || this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
-    g.visible = lab.visible = false; lab.center.set(0.5, 0); // (its bottom edge on the head: frame(), clearTop)
+    g.visible = lab.visible = false; lab.center.set(0.5, 0); lab.renderOrder = 11; // (its bottom edge on the head: frame(), clearTop; drawn over a neighbour's chat bubble, so the name stays readable)
     this.world.scene.add(g, lab);
     this.peers.set(p.id, { ...p, g, lab, cx: p.x, cy: p.y, seen: p.x || p.y ? Date.now() : 0, placed: !!(p.x || p.y) });
     if (!g.userData.char) this.live?.init(p.look).then((ok) => {

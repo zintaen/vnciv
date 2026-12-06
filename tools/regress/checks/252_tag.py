@@ -8,7 +8,7 @@ SAVE = API + "; localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {
 # signed in, online, a room that records; another signed-in player 2 m away, who reports every 2 s as the server
 # relays (mode.js hides a peer unheard for 20 s: on CI's slow runners the chat panel's load alone took longer)
 ROOM = ("window.__sent = []; __game.online = true; __game.player = {name: 'Lan'}; __game.netState = 'on'; __game.room = {send: (m) => __sent.push(m), close() {}};"
-        " __game.addPeer({id: 'zz000001', k: '0123456789ab', name: 'Bình', home: 'HN', look: '021050', x: __game.px + __game.cellOff[0] + 2, y: __game.py + __game.cellOff[1], r: 0}); setInterval(() => { const p = __game.peers.get('zz000001'); if (p) p.seen = Date.now(); }, 2000); __game.kick(); __game.canvas.focus()")
+        " __game.addPeer({id: 'zz000001', k: '0123456789ab', name: 'Bình', home: 'HN', look: '021050', x: __game.px + __game.cellOff[0] + 2, y: __game.py + __game.cellOff[1], r: 0}); setInterval(() => { const p = window.__game?.peers.get('zz000001'); if (p) p.seen = Date.now(); }, 2000); __game.kick(); __game.canvas.focus()")
 Q = "document.querySelector"
 SENT = "__sent.filter((m) => m.t === 'tag').map((m) => m.a + (m.to ? ':' + m.to : '')).join(' ')"
 

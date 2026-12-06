@@ -19,6 +19,8 @@ import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
+import { settings, MOVE } from "./mode/settings.js";
+import { entryOf } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
@@ -106,17 +108,21 @@ class Session {
         <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
         <div class="gm-title"><span class="gm-tag">${esc(t("Game"))}</span> <b>${esc(t("Role-play"))}</b> · <span class="gm-city"></span></div>
         <span class="gm-online" aria-live="polite"></span>
-        <div class="gm-actions">${[ // the top bar's buttons by order; a feature's own (features/*.js button) sits at its order among them
+        <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">⚙️</button>
+      </div>
+      <div class="gm-set" id="gm-set" role="dialog" aria-modal="false" aria-label="${esc(t("Menu and settings"))}" hidden>
+        <div class="gm-actions">${[ // the mode's buttons by order (owner 2026-12-06: folded behind the one ⚙️); a feature's own (features/*.js button) sits at its order among them
           [10, `<button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>`],
           [20, `<button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>`],
           [30, `<button type="button" class="gm-btn" data-act="journal" data-opens="notebook" title="${esc(t("My notebook (J)"))}">📔 <span>${esc(t("Notebook"))}</span></button>`],
           [50, `<button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>`],
           [60, `<button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>`],
           [70, `<button type="button" class="gm-btn" data-act="sound" data-sound-switch title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>`],
-          [80, `<button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>`],
           ...registered("feature").filter((f) => f.button).map((f) => [f.order, f.button(this)]),
         ].sort((a, b) => a[0] - b[0]).map((b) => `\n          ${b[1]}`).join("")}
         </div>
+        <div class="gm-tabs" role="tablist"></div>
+        <div class="gm-tabbody" role="tabpanel"></div>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
       <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
@@ -124,7 +130,7 @@ class Session {
       <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">💬</button>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
-      <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© ${esc(t("Sources"))} ▾</button>
+      <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© OpenStreetMap · ${esc(t("Sources"))} ▾</button>
       <p class="gm-note" id="gm-note"></p>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
@@ -143,6 +149,8 @@ class Session {
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     this.frameMs = 1000 / (this.phone ? 30 : fpsGet());
+    this.applyView(store()?.getItem("vnciv-game-view") || "explore"); this.hidePeers = store()?.getItem("vnciv-game-peers") === "off"; // (the Display and Online tabs' choices: mode/settings.js)
+    if (store()?.getItem("vnciv-game-showfps") === "1") this.showFps(true);
     this.bind();
     this.hooks("open"); // (features: G3 quests and events, features/play.js; G4b parties, features/party.js)
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
@@ -347,6 +355,7 @@ class Session {
       const b = e.target.closest("button");
       if (!b) return;
       const a = b.dataset.act;
+      if (a && a !== "settings" && b.closest(".gm-actions")) this.panel(false); // (a folded button: the panel makes way for what it opens)
       if (a === "exit") this.exit();
       else if (a === "passport") this.passport();
       else if (a === "travel") this.travelDialog();
@@ -355,7 +364,7 @@ class Session {
       else if (a === "char") this.charDialog(false);
       else if (a === "account") this.accountDialog();
       else if (a === "sound") this.toggleSound();
-      else if (a === "settings") this.settingsDialog();
+      else if (a === "settings") this.panel();
       else if (a === "use") this.use();
       else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
@@ -367,19 +376,15 @@ class Session {
       // (a capture listener: the atlas's own shortcuts, "/", "?", WASD panning, L, never see a key; Esc goes on to its stack)
       if (e.key !== "Escape") e.stopPropagation();
       if (this.el.classList.contains("gm-away") || this.riding || this.arriving) return; // (a trip under way or arriving: no second trip, no dialogs)
-      const typing = e.target.closest?.("input, select, textarea");
+      if (this.capture && e.type === "keydown") return this.capture(e); // (the Controls tab waits for a new key: mode/settings.js)
+      const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
-        const k = e.key.toLowerCase();
-        if (k === "e") { this.use(); e.preventDefault(); return; } // (Enter opens the chat: features/chat.js)
-        if (k === "p") { this.passport(); return; }
-        if (k === "t") { this.travelDialog(); return; }
-        if (k === "j") { this.notebook(); return; }
-        if (this.answer("key", k)) return; // (a feature's key: features/*.js key)
-        if (k === "f" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); return; }
+        // (Enter opens the chat: features/chat.js; use is E, keys.js)
+        if (en?.run) { if (!e.repeat) en.run(this); e.preventDefault(); return; }
+        if (this.answer("key", k)) return; // (a feature's own key hook: features/*.js key)
       }
       if (typing) return;
-      if (e.type === "keydown" && e.key.toLowerCase() === "v") { this.yaw = this.ph; this.orbitT = -Infinity; this.kick(); return; } // (V: the view behind the player again)
-      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run", h: "honk", z: "ol", x: "or" }[e.key.toLowerCase()];
+      const code = MOVE[en?.action] || { arrowup: "f", arrowdown: "b", arrowleft: "l", arrowright: "r" }[k];
       if (!code) return;
       if (code !== "run" && e.target.closest?.("button") && e.target !== this.canvas) return;
       if (e.type === "keydown") this.keys.add(code); else this.keys.delete(code);
@@ -514,7 +519,7 @@ class Session {
       p.g.position.set(p.cx, pg, -p.cy); p.g.rotation.y = Math.PI - p.r;
       p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
       p.lab.position.set(p.cx, pg + 2.6, -p.cy);
-      p.g.visible = p.lab.visible = Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
+      p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
     }
     this.bubbles = this.bubbles.filter((b) => {
       if (Date.now() > b.until) { this.world.scene.remove(b.s); b.s.material.map.dispose(); b.s.material.dispose(); return false; }
@@ -598,30 +603,15 @@ class Session {
     const go = (s) => s && this.toast(s.toggle() ? t("Ambient sound on") : t("Ambient sound off"));
     return this.snd ? go(this.snd) : this.loadSound().then(go); // (synchronous once loaded: the click is the gesture)
   }
-  /** Graphics: Tự động / Chân thực / Nhẹ (look/shade.js), kept in this browser; ambient sound volume. */
-  settingsDialog() {
-    const p = gfxGet() === "plain" ? "clean" : gfxGet() === "fx" ? "auto" : gfxGet(), now = this.look?.state();
-    const opt = (v, label) => `<label class="gm-check"><input type="radio" name="gfx" value="${v}"${p === v ? " checked" : ""} style="padding:0;margin:2px 0 0"> ${esc(label)}</label>`;
-    const d = this.dialog(`<h2>⚙️ ${esc(t("Settings"))}</h2>
-      <form class="gm-form" novalidate>
-        <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:4px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
-        ${opt("auto", t("Automatic (by this device)"))}${opt("real", t("Realistic"))}${opt("clean", t("Light"))}</fieldset>
-        <p class="gm-muted gm-look">${esc(t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices."))}${now ? ` ${esc(t("Now: {look}", { look: now.tier === "real" ? t("Realistic") : t("Light") }))}` : ""}</p>
-        ${this.phone ? "" : `<label class="gm-check"><input type="checkbox" name="fps60"${this.frameMs < 20 ? " checked" : ""} style="padding:0;margin:2px 0 0"> ${esc(t("60 frames a second (smoother, uses more power)"))}</label>`}
-        <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? volSaved()}"></label>
-        <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
-        <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
-      </form>`, "input[name=gfx]:checked");
-    d.querySelector("input[name=fps60]")?.addEventListener("change", (e) => { this.frameMs = 1000 / (e.target.checked ? 60 : 30); try { localStorage.setItem(FPS, e.target.checked ? "60" : "30"); } catch { /* this session only */ } });
-    d.querySelector("input[name=vol]").addEventListener("input", async (e) => (await this.loadSound())?.setVolume(e.target.value));
-    for (const r of d.querySelectorAll("input[name=gfx]")) r.addEventListener("change", (e) => {
-      try { localStorage.setItem(GFX, e.target.value); } catch { /* private mode: this session only */ }
-      if (this.look) this.look.set(e.target.value); else this.world?.setPost(e.target.value !== "clean");
-      this.resize(); this.render();
-      const n = this.look?.state(), el = d.querySelector(".gm-look");
-      if (n && el) el.textContent = `${t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices.")} ${t("Now: {look}", { look: n.tier === "real" ? t("Realistic") : t("Light") })}`;
-    });
+  /** The graphics choice (look/shade.js): "auto", "real" or "clean" (old "plain" / "fx" mapped onto it). */
+  gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "auto" : g; }
+  /** Set the graphics choice, kept in this browser (the Display tab, mode/settings.js). */
+  setGfx(v) {
+    try { localStorage.setItem(GFX, v); } catch { /* private mode: this session only */ }
+    if (this.look) this.look.set(v); else this.world?.setPost(v !== "clean");
+    this.resize(); this.render();
   }
+  volSaved() { return volSaved(); }
   /** The world clock at this scene (core/clock.js worldAt, the same as the 2D atlas): the live GFS rain and cloud on
    *  the sky, the month's rice stage on the country's paddies (living.json crop calendar). */
   async applyClock(now) {
@@ -647,6 +637,8 @@ class Session {
     this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
     clearTimeout(this.dayT);
+    clearInterval(this.fpsT);
+    clearTimeout(this.cardT);
     this.dayT = setTimeout(() => S && this.setDay(), 60e3);
   }
 
@@ -760,6 +752,11 @@ class Session {
       { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
         : t("Walk with WASD or the arrow keys (Shift runs), drag or Z / X to look around, V to look ahead again, E to interact, Esc to go back to the atlas."), src: null },
     ], this.phone || this.el.classList.contains("gm-touch")); // (on a phone: compact, one tap to read)
+    // the welcome goes by itself after 12 s (owner 2026-12-06), unless the player is reading it (pointer or focus on it)
+    const c = this.$(".gm-card"), html = c.innerHTML;
+    clearTimeout(this.cardT);
+    const gone = () => { if (c.hidden || c.innerHTML !== html) return; if (c.matches(":hover, :focus-within")) this.cardT = setTimeout(gone, 4000); else c.hidden = true; };
+    this.cardT = setTimeout(gone, 12000);
   }
   /** Hoàng Sa (scene occupied_since + occupier_built, game_city.py OCCUPIED): its structures, built by a foreign force during the occupation, are drawn plain; this note sits on the note line and in the prompt near each of them. */
   /** On the streamed country layer: the same sovereignty note while over an occupied area's tiles (Hoàng Sa). */
@@ -1037,6 +1034,7 @@ class Session {
   // --- leaving -----------------------------------------------------------------------------------------------------------
   back() { // Esc: the topmost thing first
     if (this.answer("back")) return; // (features/journal.js: photo mode; features/chat.js: the chat panel)
+    if (this.panelOpen()) return this.panel(false);
     if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
     if (this.inside) return this.inside.leave();
@@ -1093,7 +1091,7 @@ class Session {
   }
 }
 
-Object.assign(Session.prototype, travel);
+Object.assign(Session.prototype, travel, settings);
 
 function errText(r) {
   if (r.status === 0 || !r.body) return t("No connection to the server. Try again.");

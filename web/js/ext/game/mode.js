@@ -2,7 +2,7 @@
 // character creation (kept in this browser), a three.js diorama of TP. Hồ Chí Minh, Hà Nội or Đà Nẵng
 // (web/data/game/<id>.json), third-person walking, cards with facts from the atlas's data, passport stamps, travel
 // between the three cities on the real rail line / air routes (a short flight of the atlas camera), and online presence
-// (other players as translucent avatars; emotes and preset greetings only, no free text) where the Worker API exists.
+// (other players as translucent avatars; signed-in players chat: features/chat.js) where the Worker API exists.
 // The loop draws at most 30 frames a second and none while the window is not focused; Esc leaves at the same place.
 // G1: the first visit creates the character first (with a live preview) and opens the home city (or asks which city);
 // no teleport (G1.5, Anh): only walking and travel legs move the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
@@ -33,8 +33,6 @@ const keptPrograms = new WeakSet();
 const keepPrograms = (r) => { for (const p of r?.info?.programs || []) if (!keptPrograms.has(p)) { keptPrograms.add(p); p.usedTimes++; } };
 const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 250 }) : setTimeout(ok, 0)));
 
-const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
-const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const FPS = "vnciv-game-fps"; // this browser's frame cap on a desktop: 30 (the default) or 60; phones always draw 30 (live.js WALK / RUN: the gait follows the speed, feet planted)
@@ -52,7 +50,8 @@ const liteStart = (phone) => { const p = gfxGet(); if (p === "clean" || p === "p
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
-  t("While you play online, other players see your display name, home province and avatar. There is no chat; only emotes and preset greetings."),
+  t("While you play online, other players see your display name, home province and avatar."),
+  t("Chat (signed-in players only): your lines go to the signed-in players in your area, or with / only to those within 30 m. They are relayed, not stored. If someone reports a line, that line, its sender and the reporter are kept 72 hours for review, then deleted. Deleting your account deletes those too."),
   t("Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time."),
   t("Cloud save (a box when you sign in): your game (character, passport, quests, the locals you met) is encrypted on your device with a key made from your PIN before it is sent; the server keeps only that encrypted copy and cannot read it. If you forget the PIN, it cannot be opened."),
   t("Known limit: a 6-digit PIN has only a million values. Someone who held both our database and the server's secret could try them all and open your account and your cloud save. Use a PIN you use nowhere else."),
@@ -128,6 +127,7 @@ class Session {
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
       <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
       <div class="gm-card" role="dialog" aria-modal="false" hidden></div>
+      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">💬</button>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
       <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© OpenStreetMap · ${esc(t("Sources"))} ▾</button>
@@ -379,7 +379,7 @@ class Session {
       if (this.capture && e.type === "keydown") return this.capture(e); // (the Controls tab waits for a new key: mode/settings.js)
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
-        if (k === "enter" && e.target === this.canvas) { this.use(); e.preventDefault(); return; }
+        // (Enter opens the chat: features/chat.js; use is E, keys.js)
         if (en?.run) { if (!e.repeat) en.run(this); e.preventDefault(); return; }
         if (this.answer("key", k)) return; // (a feature's own key hook: features/*.js key)
       }
@@ -488,7 +488,9 @@ class Session {
     } else {
       if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
-      if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
+      const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
+      if (fg !== undefined) g = fg;
+      else if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
         const fx = this.px, fy = this.py;
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy) : W.block.hit);
@@ -498,7 +500,7 @@ class Session {
         const r = this.fresh ? 1.5 : 0.3;
         if (this.world.block.hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, this.world.block.hit, r);
       }
-      g = this.world.surface(this.px, this.py);
+      if (fg === undefined) g = this.world.surface(this.px, this.py);
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
@@ -541,8 +543,9 @@ class Session {
     let ex = 0, ey = 0, ez = 0;
     for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
       const c = Math.cos(pit) * want;
+      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
       ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
-      arm = B.ray(tx, this.py, L.CAM.aim, tx + ex, this.py + ey, L.CAM.aim + ez);
+      arm = B.ray(tx, this.py, L.CAM.aim + hz, tx + ex, this.py + ey, L.CAM.aim + hz + ez);
       if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
     }
     const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
@@ -972,6 +975,7 @@ class Session {
     this.setLook(p.look);
     if (this.mustCreate) { if (this.world) { this.mustCreate = false; this.closeDialog(); } else this.firstEnter(); } // (a new device: the account's character, no second creation)
     this.room?.rehello();
+    this.hooks("signedIn", p); // (features/chat.js: the room's socket again, now with the account)
     if (say) this.toast(t("Signed in as {name}.", { name: p.name }));
   }
 
@@ -989,9 +993,8 @@ class Session {
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
       pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
-      emote: (m) => this.bubble(m.id, EMOTES[m.e]),
       events: (m) => this.hooks("events", m), // G3 hook: the room's shared events (features/play.js)
-      greet: (m) => { const p = this.peers.get(m.id); this.bubble(m.id, t(GREETS[m.g])); if (p) this.toast(`${p.name} (${this.provinceName(p.home)}): ${t(GREETS[m.g])}`); },
+      chat: (m) => this.hooks("chatLine", m), chatx: (m) => this.hooks("chatState", m), // (features/chat.js: a line; a refusal or a report's thanks)
     }, () => this.answer("query", id)); // G4b hook (features/party.js)
   }
   addPeer(p) {
@@ -1019,11 +1022,11 @@ class Session {
       this.lastPos = key; this.lastSent = now;
     }
   }
-  bubble(id, text) {
+  bubble(id, text, ms = 3500) {
     if (!this.world || !text) return;
     const s = this.W.label(text, null, { bg: "rgba(255,250,235,0.92)", color: "#2a2216" });
     this.world.scene.add(s);
-    this.bubbles.push({ id, s, until: Date.now() + 3500 });
+    this.bubbles.push({ id, s, until: Date.now() + ms });
   }
   hud() {
     const el = this.$(".gm-online");
@@ -1033,7 +1036,7 @@ class Session {
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
   back() { // Esc: the topmost thing first
-    if (this.answer("back")) return; // (features/journal.js: photo mode)
+    if (this.answer("back")) return; // (features/journal.js: photo mode; features/chat.js: the chat panel)
     if (this.panelOpen()) return this.panel(false);
     if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
@@ -1045,7 +1048,7 @@ class Session {
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
   // frame is ready) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
-  // events(m) · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
+  // events(m) · chatLine(m) · chatState(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)
   /** Run every feature's hook `name`, by order. */

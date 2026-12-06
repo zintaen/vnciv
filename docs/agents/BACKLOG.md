@@ -403,6 +403,9 @@ Handoff 2026-12-01 (previous session):
   draws frames, so it does not cover this.
 
 ## feature (waves)
+- **ext/game built budget is full for this round** (2026-12-06, coordinator): 675.1 -> 675.8 (#102 fun mode) -> 679.8
+  (#103 chat), +0.70 %, the lazy rule's room used. ponytail: no more raises; a new game feature pays for itself (trim old
+  code or data in ext/game first, measured with test_payload_built) or asks the coordinator before any raise.
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.

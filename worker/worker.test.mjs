@@ -180,8 +180,8 @@ assert.notEqual(h1, await A.hashPin("135790", s1, "q"));
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "hello", name: "Lan", home: "HN", look: "12" })), { t: "hello", name: "Lan", home: "HN", look: "12" });
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "pos", x: 12.345, y: -3, r: 1.5 })), { t: "pos", x: 12.3, y: -3, r: 1.5 });
 for (const bad of [{ t: "pos", x: 1e9, y: 0, r: 0 }, { t: "pos", x: "1", y: 0, r: 0 }, { t: "emote", e: 99 }, { t: "greet", g: -1 },
-  { t: "chat", text: "hi" }, { t: "hello", name: "<x>", home: "HN", look: "1" }, [1], "x"]) assert.equal(P.parseClient(JSON.stringify(bad)), null);
-assert.equal(P.parseClient("{".repeat(400)), null, "too long");
+  { t: "chat", text: 5 }, { t: "report", m: "x" }, { t: "block", k: ["ABC"] }, { t: "hello", name: "<x>", home: "HN", look: "1" }, [1], "x"]) assert.equal(P.parseClient(JSON.stringify(bad)), null);
+assert.equal(P.parseClient("{".repeat(P.MAX_MSG + 1)), null, "too long");
 {
   const a = {};
   let n = 0;
@@ -358,7 +358,7 @@ function sock(state) {
   db.prepare("INSERT INTO vnciv_resets VALUES ('p1', 'h', ?, 0), ('p2', 'h', ?, 0)").run(now - 1, now + 1e5);
   const w10 = Math.floor(now / 600e3), w60 = Math.floor(now / 3600e3);
   db.prepare("INSERT INTO vnciv_rate VALUES ('ip:a', ?, 3), ('ip:b', ?, 3), ('signup:c', ?, 1), ('signup:d', ?, 1)").run(w10 - 1, w10, w60 - 1, w60);
-  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2, scores: 0, perf: 0 });
+  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2, scores: 0, perf: 0, reports: 0 });
   assert.deepEqual(db.prepare("SELECT id_hash FROM vnciv_sessions").all().map((r) => r.id_hash), ["live"]);
   assert.deepEqual(db.prepare("SELECT key FROM vnciv_rate ORDER BY key").all().map((r) => r.key), ["ip:b", "signup:d"]);
   const waits = [];

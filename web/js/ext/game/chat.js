@@ -149,7 +149,7 @@ export function attach(S) {
       log.scrollTop = log.scrollHeight;
       if (el.hidden && !me) btn?.classList.add("gm-new");
       // a speech bubble over the sender, when in sight (a room-wide line can come from kilometres away)
-      if (me || S.peers.get(m.from)?.g?.visible) { S.bubble(me ? "me" : m.from, [...m.text].length > BUBBLE ? `${[...m.text].slice(0, BUBBLE - 1).join("")}…` : m.text); S.kick(); } // (kick: an idle loop draws it)
+      if (me || S.peers.get(m.from)?.g?.visible) { S.bubble(me ? "me" : m.from, [...m.text].length > BUBBLE ? `${[...m.text].slice(0, BUBBLE - 1).join("")}…` : m.text, 6000); S.kick(); } // (6 s: time to read; kick: an idle loop draws it)
     },
     state(m) {
       if (m.s === "ban") { S.chatOn = "ban"; gate(); say(m.until ? t("You can't chat until {time}.", { time: new Date(m.until).toLocaleString() }) : t("You can't chat right now.")); }

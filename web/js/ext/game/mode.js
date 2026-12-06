@@ -1007,11 +1007,11 @@ class Session {
       this.lastPos = key; this.lastSent = now;
     }
   }
-  bubble(id, text) {
+  bubble(id, text, ms = 3500) {
     if (!this.world || !text) return;
     const s = this.W.label(text, null, { bg: "rgba(255,250,235,0.92)", color: "#2a2216" });
     this.world.scene.add(s);
-    this.bubbles.push({ id, s, until: Date.now() + 3500 });
+    this.bubbles.push({ id, s, until: Date.now() + ms });
   }
   hud() {
     const el = this.$(".gm-online");

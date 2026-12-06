@@ -1,0 +1,186 @@
+// Role-play HUD (owner 2026-12-06), fetched as the mode opens (features/hud.js): top left a round minimap (heading-up,
+// or north-up with Y), drawn on a small 2D canvas from the scene's own roads, water, parks and buildings (not the
+// atlas's renderer: memory), with an N badge, the player's arrow and their own vehicle's dot; under it the street in
+// capitals and "Phường X, <province>" (web/data/game/hud/<scene>.json, pipeline/build/game_hud.py; two-level units
+// since 2025-07-01, no districts); top centre the clock (Vietnam time) with the live weather and °C; a landmark's name
+// in the middle on arrival; M the whole scene's map (to look at: no teleport).
+import { t } from "../../i18n.js";
+import { esc } from "../../format.js";
+import { vnHour, freshWeather, now as clockNow } from "../../core/clock.js";
+import * as L from "./logic.js";
+
+const CELL = 100; // m: the index's cells
+const COL = { ground: "#e9e2d0", park: "#a9c98a", water: "#8cc3dd", bld: "#cfc4ae", road: "#fffdf7", major: "#f6d58e", edge: "#b9ad94" };
+const NORTH = "vnciv-game-northup";
+
+/** The scene's shapes in 100 m cells: [kind, row, start] (start: the first coordinate's index in the row). */
+function index(C) {
+  const g = new Map(), add = (kind, row, s) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = s; i + 1 < row.length; i += 2) { const x = row[i], y = row[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) {
+      const k = i * 4099 + j; (g.get(k) || g.set(k, []).get(k)).push([kind, row, s]);
+    }
+  };
+  for (const r of C.parks || []) add("park", r, 0);
+  for (const r of C.water || []) add("water", r, 0);
+  for (const r of C.rivers || []) add("river", r, 1);
+  for (const r of C.buildings || []) add("bld", r, 2);
+  for (const r of C.buildings_ms || []) add("bld", r, 2);
+  for (const r of C.roads || []) add("road", r, 1);
+  return g;
+}
+const ORDER = { park: 0, water: 1, river: 2, bld: 3, road: 4 };
+
+/** Draw the shapes within radius R (m) of (x, y) on ctx (already centred, scaled to m, y up = north). */
+function drawShapes(ctx, g, x, y, R, extra) {
+  const seen = new Set(), list = [];
+  for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((y - R) / CELL); j <= Math.floor((y + R) / CELL); j++)
+    for (const e of g.get(i * 4099 + j) || []) if (!seen.has(e[1])) { seen.add(e[1]); list.push(e); }
+  list.sort((a, b) => ORDER[a[0]] - ORDER[b[0]] || (a[0] === "road" ? b[1][0] - a[1][0] : 0)); // (small roads under the main ones)
+  const path = (row, s, close) => { ctx.beginPath(); ctx.moveTo(row[s] - x, row[s + 1] - y); for (let i = s + 2; i + 1 < row.length; i += 2) ctx.lineTo(row[i] - x, row[i + 1] - y); if (close) ctx.closePath(); };
+  for (const [kind, row, s] of list) {
+    if (kind === "road" || kind === "river") {
+      path(row, s, false);
+      ctx.strokeStyle = kind === "river" ? COL.water : row[0] <= 2 ? COL.major : COL.road;
+      ctx.lineWidth = kind === "river" ? Math.max(6, row[0] || 0) : [14, 12, 10, 8, 6, 4][row[0]] ?? 5;
+      ctx.stroke();
+    } else { path(row, s, true); ctx.fillStyle = COL[kind]; ctx.fill(); }
+  }
+  ctx.strokeStyle = COL.road; ctx.lineWidth = 5;
+  for (const [, ways] of extra || []) for (const w of ways) { // (past the square: the named streets only)
+    if (Math.abs(w[0] - x) > R + 400 && Math.abs(w[1] - y) > R + 400) continue;
+    ctx.beginPath(); ctx.moveTo(w[0] - x, w[1] - y); for (let i = 2; i + 1 < w.length; i += 2) ctx.lineTo(w[i] - x, w[i + 1] - y); ctx.stroke();
+  }
+}
+const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, u = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(ax + u * dx - px, ay + u * dy - py); };
+function inRing(r, x, y) {
+  let inside = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside; }
+  return inside;
+}
+
+export function attach(S) {
+  const el = document.createElement("div");
+  el.className = "gm-hud";
+  el.innerHTML = `<div class="gm-mini"><canvas width="160" height="160" aria-hidden="true"></canvas><span class="gm-nbadge" aria-hidden="true">N</span></div>
+    <div class="gm-place" aria-live="polite"><b class="gm-street"></b><i class="gm-ward"></i></div>
+    <div class="gm-clock" aria-live="off"><b></b><small></small></div>
+    <div class="gm-lmtitle" aria-live="polite" hidden></div>`;
+  S.el.appendChild(el);
+  S.el.classList.add("gm-hud-on");
+  const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d"), badge = el.querySelector(".gm-nbadge");
+  const px = S.phone ? 112 : 160, dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
+  let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0;
+  let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
+  const R = 130; // m from the centre to the minimap's rim
+  function entered() {
+    C = S.C; grid = C ? index(C) : null; hud = null; at = null;
+    fetch(new URL(`data/game/hud/${S.cityId}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { if (C === S.C) { hud = d; at = null; } }).catch(() => {});
+  }
+  function draw() {
+    if (!grid) return;
+    const x = S.px, y = S.py, rot = north ? 0 : S.yaw, k = (px * dpr) / (2 * R);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = COL.ground; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(k, 0, 0, -k, cv.width / 2, cv.height / 2); // (metres, y up)
+    ctx.rotate(rot); // heading-up: the view's yaw (0 = north) turned to the top
+    drawShapes(ctx, grid, x, y, R * 1.42, hud && !(Math.abs(x) < C.half_m && Math.abs(y) < C.half_m) ? hud.streets : null);
+    const bike = S.myBike?.(); // (the player's own vehicle: PR5's B)
+    if (bike) { ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(bike.x - x, bike.y - y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke(); }
+    ctx.setTransform(1, 0, 0, 1, cv.width / 2, cv.height / 2);
+    ctx.rotate(rot - S.ph); // the player's arrow: their heading against the map's up
+    const a = 9 * dpr;
+    ctx.beginPath(); ctx.moveTo(0, -a * 1.2); ctx.lineTo(a * 0.8, a); ctx.lineTo(0, a * 0.45); ctx.lineTo(-a * 0.8, a); ctx.closePath();
+    ctx.fillStyle = "#d9412b"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+    const r = px / 2 - 10; // the N badge on the rim, where north is
+    badge.style.transform = `translate(${Math.sin(-rot) * r}px, ${-Math.cos(-rot) * r}px)`;
+  }
+  function place() {
+    if (!C) return;
+    const x = S.px, y = S.py;
+    if (at && Math.hypot(x - at[0], y - at[1]) < 8) return;
+    at = [x, y];
+    let street = "", bd = 25;
+    for (const [n, ways] of hud?.streets || []) for (const w of ways) {
+      if (Math.abs(w[0] - x) > 3000) continue;
+      for (let i = 0; i + 3 < w.length; i += 2) { const d = segD(x, y, w[i], w[i + 1], w[i + 2], w[i + 3]); if (d < bd) { bd = d; street = n; } }
+    }
+    let ward = "";
+    if (hud?.wards) {
+      const [mx, my] = L.toMap(C, x, y), q = hud.q || 1;
+      const w = hud.wards.find(([, , rings]) => { let n = 0; for (const r of rings) if (inRing(r, mx * q, my * q)) n++; return n % 2 === 1; });
+      if (w) ward = `${w[0]}, ${S.provinceName(w[1])}`;
+    }
+    el.querySelector(".gm-street").textContent = street.toLocaleUpperCase("vi");
+    el.querySelector(".gm-ward").textContent = ward || S.provinceName(C.state_abbr) || "";
+  }
+  function clock() {
+    const h = S.fixedHour() ?? vnHour(clockNow()), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+    const wx = freshWeather(S.clock?.weather);
+    const sky = !wx ? "" : wx.mm > 0.5 ? t("Rain") : wx.cloud > 70 ? t("Overcast") : wx.cloud > 30 ? t("Partly cloudy") : t("Clear");
+    el.querySelector(".gm-clock b").textContent = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+    el.querySelector(".gm-clock small").textContent = wx ? `${sky} · ${Math.round(wx.t)}°C` : "";
+  }
+  return {
+    entered,
+    frame(dt) {
+      drawT += dt; placeT += dt;
+      if (drawT >= (S.phone ? 0.2 : 0.066)) { drawT = 0; draw(); } // (≤ 15 a second; 5 on a phone)
+      if (placeT >= 0.5) { placeT = 0; place(); clock(); }
+      if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
+    },
+    /** A landmark within reach: its name in the middle of the screen, once per arrival. */
+    near(best) {
+      const n = best?.kind === "landmark" ? best.data.name : null;
+      if (n && n !== lastLm) { const d = el.querySelector(".gm-lmtitle"); d.textContent = n; d.hidden = false; lmT = performance.now() + 4000; }
+      if (n || !best) lastLm = n;
+    },
+    northUp(on = !north) { north = on; try { localStorage.setItem(NORTH, on ? "1" : "0"); } catch { /* this session only */ } draw(); return on; },
+    get north() { return north; },
+    /** The whole scene's map, north up, with the player's arrow and the landmarks: to look at, never to move. */
+    bigMap() {
+      if (!grid) return;
+      const H = C.half_m, size = Math.min(innerWidth - 60, innerHeight - 140, 900);
+      const d = S.dialog(`<h2>🗺 ${esc(S.cityName())}</h2><canvas class="gm-bigmap" width="${Math.round(size * dpr)}" height="${Math.round(size * dpr)}" style="width:${size}px;height:${size}px" role="img" aria-label="${esc(t("Map of {city}", { city: S.cityName() }))}"></canvas>
+        <p class="gm-muted">${esc(t("North is up. The map shows where you are; walk, ride or travel to get anywhere."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
+      d.querySelector(".gm-dbox").classList.add("gm-dmap");
+      const c = d.querySelector("canvas"), x = c.getContext("2d"), k = c.width / (2 * H);
+      x.fillStyle = COL.ground; x.fillRect(0, 0, c.width, c.height);
+      x.setTransform(k, 0, 0, -k, c.width / 2, c.height / 2);
+      drawShapes(x, grid, 0, 0, H * 1.01, null);
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.font = `${12 * dpr}px system-ui, sans-serif`; x.textAlign = "center"; x.fillStyle = "#3b2f1e";
+      for (const l of C.landmarks || []) { const u = c.width / 2 + l.x * k, v = c.height / 2 - l.y * k; x.beginPath(); x.arc(u, v, 3 * dpr, 0, 7); x.fill(); x.fillText(l.name, u, v - 6 * dpr); }
+      const u = c.width / 2 + S.px * k, v = c.height / 2 - S.py * k;
+      x.translate(u, v); x.rotate(-S.ph); const a = 10 * dpr;
+      x.beginPath(); x.moveTo(0, -a * 1.2); x.lineTo(a * 0.8, a); x.lineTo(0, a * 0.45); x.lineTo(-a * 0.8, a); x.closePath(); x.fillStyle = "#d9412b"; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 2 * dpr; x.stroke();
+    },
+    dispose() { el.remove(); S.el.classList.remove("gm-hud-on"); },
+  };
+}
+
+export const CSS = `
+.gm-hud-on .gm-title { display: none; }
+.gm-mini { position: absolute; left: 12px; top: calc(var(--gm-top, 52px) + 4px); border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
+.gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2b3440; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
+.gm-place { position: absolute; left: 12px; top: calc(var(--gm-top, 52px) + 172px); width: 160px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.gm-street { font: 600 11px system-ui, sans-serif; letter-spacing: .12em; }
+.gm-ward { font-size: 12px; opacity: .92; }
+.gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; }
+.gm-clock b { font: 500 20px system-ui, sans-serif; letter-spacing: .04em; }
+.gm-clock small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
+.gm-lmtitle { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font: 600 34px var(--serif, Georgia); color: #fff; text-shadow: 0 2px 12px #000a; letter-spacing: .04em; pointer-events: none; text-align: center; max-width: 80%; animation: gm-lm 4s ease both; }
+.gm-lmtitle[hidden] { display: none; }
+@keyframes gm-lm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.gm-hud-on .gm-card { left: 184px; }
+.gm-dmap { width: min(940px, 100%) !important; text-align: center; }
+.gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
+@media (max-width: 640px) {
+  .gm-place { top: calc(var(--gm-top, 52px) + 122px); width: 112px; }
+  .gm-clock b { font-size: 16px; }
+  .gm-lmtitle { font-size: 24px; }
+  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 160px); }
+}
+`;

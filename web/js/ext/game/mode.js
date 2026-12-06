@@ -20,7 +20,7 @@ import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { settings, MOVE } from "./mode/settings.js";
-import { entryOf } from "./keys.js";
+import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
@@ -505,6 +505,7 @@ class Session {
       this.speedHud(null);
     }
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
+    this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
     this.live.frame(dt, clock, this.world.camera.position);
@@ -668,7 +669,7 @@ class Session {
       if (best) {
         const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
           : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
-        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>E</kbd> ${esc(what)}`; // (the note: nothing to do)
+        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf("use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;
   }
@@ -1044,7 +1045,7 @@ class Session {
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
-  // frame is ready) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
+  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
   // events(m) · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)

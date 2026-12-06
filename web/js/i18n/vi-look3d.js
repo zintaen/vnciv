@@ -1,5 +1,15 @@
 // Vietnamese translations (role-play look and feel: camera, settings, HUD; web/js/ext/game/mode.js and its features).
 export default {
+  "Open the map": "Mở bản đồ",
+  "Minimap north-up": "Bản đồ nhỏ hướng bắc lên trên",
+  "Minimap: north up": "Bản đồ nhỏ: hướng bắc lên trên",
+  "Minimap: turns with you": "Bản đồ nhỏ: xoay theo hướng đi",
+  "Rain": "Mưa",
+  "Overcast": "Nhiều mây",
+  "Partly cloudy": "Có mây",
+  "Clear": "Trời quang",
+  "Map of {city}": "Bản đồ {city}",
+  "North is up. The map shows where you are; walk, ride or travel to get anywhere.": "Hướng bắc ở trên. Bản đồ cho biết bạn đang ở đâu; muốn tới nơi nào thì đi bộ, đi xe hoặc đi tiếp.",
   "World": "Thế giới",
   "Vehicle": "Xe",
   "Camera": "Góc nhìn",

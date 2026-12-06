@@ -68,7 +68,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
     p.cap = cap;
   }
   const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
-  let drawn = 0, ground = null;
+  let drawn = 0, ground = null, keep = 0;
   return {
     canvas, renderer, ready,
     get landed() { return landed; },
@@ -127,6 +127,10 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       p.n++; drawn++;
       return true;
     },
+    /** ext/atlas25d, right after it drew its world into this canvas: the frame's figures test against the world's depth
+     *  (a figure behind a tower is hidden by its facade). k: the world's clip depth per height unit of this layer (both
+     *  depths are −height only, proj.js). Once: the next end() uses it. */
+    keepDepth(k) { keep = k; },
     /** Render the frame into the canvas. → {drawn, ms, calls, tris}. */
     end() {
       const t0 = performance.now();
@@ -134,7 +138,12 @@ export function createLayer({ phone = false, shadows = true } = {}) {
         p.mesh.count = p.n; p.mesh.visible = p.n > 0;
         if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.A.needsUpdate = p.B.needsUpdate = true; }
       }
-      renderer.render(scene, camera);
+      if (keep) { // (the world's depth buffer is still in the canvas: clear the colour only)
+        const e = camera.projectionMatrix.elements; e[6] = -keep; e[14] = 0; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        catcher.material.depthTest = false; // (the shadow plane lies at the base, under a rising ground)
+        renderer.autoClear = false; renderer.clear(true, false, true); renderer.render(scene, camera); renderer.autoClear = true;
+        catcher.material.depthTest = true; keep = 0;
+      } else renderer.render(scene, camera);
       return { drawn, ms: performance.now() - t0, calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
     },
     dispose() {

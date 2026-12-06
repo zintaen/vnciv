@@ -294,6 +294,7 @@ export function start(app) {
       W.sun.color.set(day > 0.5 ? 0xffffff : NIGHT);
       const t0 = performance.now();
       L.renderer.render(W.scene, W.camera);
+      if (q > 0.05) L.keepDepth?.((M * OBLIQUE) / q / H_SPAN); // (twofive's figures, next at z 95, hide behind its towers)
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = a;

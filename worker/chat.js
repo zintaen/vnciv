@@ -26,8 +26,19 @@ const LINK = [
   /\b\d{1,3}(?:\.\d{1,3}){3}\b/,
 ];
 export const hasLink = (s) => LINK.some((re) => re.test(s));
+// Contact details (owner default 2026-12-06, before the first deploy): a Vietnamese phone number (0 or +84 / 84 and 8–10
+// more digits, spaced, dotted or dashed), a messenger name next to digits or a handle ("zalo 09…", "tele: @abc",
+// "fb.12345"), or any @handle. Refused like a link: strangers' first move off the site is a phone number or a Zalo.
+const SEP = "[\\s.\\-()]*";
+const APPS = "zalo|zl|tele|telegram|tg|fb|facebook|face|messenger|mess|insta|instagram|ig|tiktok|tt|viber|whatsapp|wa|line|kakao|sdt|sđt|đt|dt|phone|tel|số";
+const CONTACT = [
+  new RegExp(`(?<![\\p{N}])(?:\\+${SEP}84|84|0)(?:${SEP}\\d){8,10}(?![\\p{N}])`, "u"),
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:${APPS})(?![\\p{L}])[\\s:.\\-=/]*(?:@|\\d{3})`, "iu"),
+  /(?:^|[\s(:,])@[\p{L}\p{N}_.]{3,}/u,
+];
+export const hasContact = (s) => CONTACT.some((re) => re.test(s));
 
-/** A line from a client → {text} (masked) or {e: "empty" | "long" | "link"}. */
+/** A line from a client → {text} (masked) or {e: "empty" | "long" | "link" | "contact"}. */
 export function cleanChat(s) {
   if (typeof s !== "string") return { e: "empty" };
   // zero-width and other format characters would hide a word or a link from the checks
@@ -35,19 +46,49 @@ export function cleanChat(s) {
   if (!t) return { e: "empty" };
   if ([...t].length > CHAT_MAX) return { e: "long" };
   if (hasLink(t)) return { e: "link" };
+  if (hasContact(t)) return { e: "contact" };
   return { text: mask(t).text };
 }
 
 /** The account's chat key: a stable tag other players may mute or block by, never the account id itself. */
 export const chatKey = async (env, pid) => (await hmac(env.PIN_PEPPER || "", `chat|${pid}`)).slice(0, 12);
 
-/** The account's display name and a running ban, if any → {name, until, reason} (null: no such account). */
+export const CHAT_AGE = 13; // (owner 2026-12-06: 13, not 16) // the age a player confirms once per account before chatting (migration 0006)
+/** The account's display name, a running ban if any, and when it confirmed CHAT_AGE → {name, until, reason, age} (null: no such account). */
 export async function account(env, pid, now) {
   if (!env.DB || !pid) return null;
   return env.DB.prepare(
-    "SELECT p.display_name AS name, b.until, b.reason FROM vnciv_players p LEFT JOIN vnciv_chat_bans b ON b.player_id = p.id AND b.until > ?2 WHERE p.id = ?1",
-  ).bind(pid, now).first().catch(() => null); // (before migration 0005: no account, no chat)
+    "SELECT p.display_name AS name, p.chat_age_at AS age, b.until, b.reason FROM vnciv_players p LEFT JOIN vnciv_chat_bans b ON b.player_id = p.id AND b.until > ?2 WHERE p.id = ?1",
+  ).bind(pid, now).first().catch(() => null); // (before migrations 0005 and 0006: no account, no chat)
 }
+/** The account confirms it is CHAT_AGE or older (once; a later device reads it from here). */
+export async function confirmAge(env, pid, now) {
+  await env.DB.prepare("UPDATE vnciv_players SET chat_age_at = ?2 WHERE id = ?1 AND chat_age_at IS NULL").bind(pid, now).run();
+}
+/**
+ * The daily report count (owner 2026-12-06; worker/index.js scheduled): one email to env.CHAT_REPORTS_TO (a secret, never
+ * in code) with counts only, never a line's text or an account id, on a day with at least one new report. Resend as auth.js.
+ */
+export async function mailReportCount(env, now) {
+  if (!env.DB || !env.RESEND_API_KEY || !env.GAME_MAIL_FROM || !env.CHAT_REPORTS_TO) return null;
+  const c = await env.DB.prepare("SELECT COUNT(*) AS kept, SUM(at > ?1) AS day, COUNT(DISTINCT CASE WHEN at > ?1 THEN sender_id END) AS senders FROM vnciv_chat_reports")
+    .bind(now - 864e5).first();
+  if (!c?.day) return null;
+  const text = `New chat reports in the last 24 hours: ${c.day} (about ${c.senders} sender${c.senders === 1 ? "" : "s"}).
+Kept now (72 h): ${c.kept}.
+
+Review them with the SQL in docs/ARCHITECTURE.md › Privacy.`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json", "User-Agent": "atlasvn-worker/1" },
+    body: JSON.stringify({ from: env.GAME_MAIL_FROM, to: [env.CHAT_REPORTS_TO], subject: `atlasvn chat: ${c.day} new report${c.day === 1 ? "" : "s"}`, text }),
+  });
+  if (!res.ok) console.error("chat: report mail failed", res.status);
+  return text;
+}
+
+/** The chat state for a welcome or a refusal: "guest" | "ban" | "age" (not yet confirmed) | "on". */
+export const chatState = (acc) => (!acc ? "guest" : acc.until ? "ban" : !acc.age ? "age" : "on");
 
 /** One line's rate check for this account (every socket and room together): true when it may go. */
 export async function chatRate(env, pid, now) {

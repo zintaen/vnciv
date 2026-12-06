@@ -10,7 +10,7 @@ const mod = () => import("../fun.js");
 function attach(S, m) {
   const F = S.fun = { m, s: m.load(), b: null, at: {}, held: new Set(), pressed: new Set(), released: new Set() };
   F.act = (k) => Object.entries(F.s.keys).filter(([id, key]) => key === k && (id === "jump" || F.s.toys[id])).map(([id]) => id);
-  F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) { F.held.delete(a); F.released.add(a); } };
+  F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) if (F.held.delete(a)) F.released.add(a); }; // (a release without its press, e.g. the key just bound, is none)
   F.blur = () => F.held.clear();
   addEventListener("keyup", F.up, true);
   addEventListener("blur", F.blur);

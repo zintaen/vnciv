@@ -18,7 +18,7 @@ export default {
   "Rain": "Mưa",
   "Overcast": "Nhiều mây",
   "Partly cloudy": "Có mây",
-  "Clear": "Trời quang",
+  "Clear sky": "Trời quang",
   "Map of {city}": "Bản đồ {city}",
   "North is up. The map shows where you are; walk, ride or travel to get anywhere.": "Hướng bắc ở trên. Bản đồ cho biết bạn đang ở đâu; muốn tới nơi nào thì đi bộ, đi xe hoặc đi tiếp.",
   "World": "Thế giới",

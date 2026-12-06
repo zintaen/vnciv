@@ -32,24 +32,20 @@ CHECKS = [
          url="#game=hn", ready="!!window.__app", init=_INIT % "{double: true, charge: true}", steps=_STEPS(_FUN),
          expect="S.r[0] >= 0.9 && S.r[0] <= 1.02 && S.r[1] > 10 && S.r[2][0] < 0.01 && S.r[2][1] === S.r[2][2] && S.r[2][3] > 3 && S.r[3] === 0 || (console.log(JSON.stringify(S.r)), false)"),
 ]
-# The glider (G, in the air) goes 10 m/s ahead sinking 2 m/s (measured over 1 s of wall time after a charge's apex; CI's
-# slow frames still integrate the same motion); a jump toward a 2.6–3.4 m wall with W held catches its edge (ledge grab:
-# hanging with the feet 1.8 m under it) and Space climbs onto the roof.
-_FUN2 = ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-         " for (let t0 = Date.now(); !G.fun && Date.now() - t0 < 20000;) await T(200);"
-         " k('keydown', 'k'); await T(1100); k('keyup', 'k'); for (let t0 = Date.now(); !(G.fun.b.air && G.fun.b.vz < 1) && Date.now() - t0 < 6000;) await T(30);"
-         " k('keydown', 'g'); k('keyup', 'g'); await T(100); const a = [G.px, G.py, G.funZ, performance.now()]; await T(1000); const e = [G.px, G.py, G.funZ, performance.now()], s = (e[3] - a[3]) / 1000;"
+# The glider (G, in the air) goes 10 m/s ahead sinking 2 m/s (over 1 game second after a charge's apex); a jump toward a
+# 2.6–3.4 m wall with W held catches its edge (ledge grab: hanging with the feet 1.8 m under it) and Space climbs onto the
+# roof.
+_FUN2 = ("(async () => { " + _H +
+         " k('keydown', 'k'); await T(1100); k('keyup', 'k'); await until(() => G.fun.b.air && G.fun.b.vz < 1, 120000);"
+         " k('keydown', 'g'); k('keyup', 'g'); await game(0.1); const a = [G.px, G.py, G.funZ, G.fun.t]; await game(1); const e = [G.px, G.py, G.funZ, G.fun.t], s = e[3] - a[3];"
          " const glide = [Math.round(Math.hypot(e[0] - a[0], e[1] - a[1]) / s * 10) / 10, Math.round((a[2] - e[2]) / s * 10) / 10, G.fun.b.glide];"
-         " for (let t0 = Date.now(); G.fun.b.air && Date.now() - t0 < 15000;) await T(100);"
+         " await until(() => !G.fun.b.air, 120000);"
          " let t = null; for (let r = 3; r < 150 && !t; r += 1.5) for (let i = 0; i < 96 && !t; i++) { const x = G.px + Math.cos(i / 15.28) * r, y = G.py + Math.sin(i / 15.28) * r, w = W.block.wall(x, y, 1.2); if (w && w.d > 0.8 && w.h >= 2.6 && w.h <= 3.4 && !W.solid(x, y, 0.5)) t = [x, y, w]; }"
          " if (!t) return [glide, 'no wall'];"
-         " G.px = t[0]; G.py = t[1]; G.fun.b = null; G.ph = G.yaw = Math.atan2(-t[2].nx, -t[2].ny); await T(800);"
-         " k('keydown', 'w'); k('keydown', ' '); k('keyup', ' '); for (let t0 = Date.now(); !G.fun.b?.hang && Date.now() - t0 < 4000;) await T(30); k('keyup', 'w');"
-         " const hang = [!!G.fun.b.hang, Math.round((t[2].h - G.funZ) * 100) / 100]; k('keydown', ' '); k('keyup', ' '); await T(600);"
+         " G.px = t[0]; G.py = t[1]; G.fun.b = null; G.ph = G.yaw = Math.atan2(-t[2].nx, -t[2].ny); await game(0.3);"
+         " k('keydown', 'w'); k('keydown', ' '); k('keyup', ' '); await until(() => G.fun.b?.hang || (G.fun.b && !G.fun.b.air && G.fun.peak > 0.5 && G.fun.b.z === 0), 60000); k('keyup', 'w');"
+         " const hang = [!!G.fun.b.hang, Math.round((t[2].h - G.funZ) * 100) / 100]; k('keydown', ' '); k('keyup', ' '); await game(0.3);"
          " return [glide, hang, [!!G.fun.b.hang, G.fun.b.air, G.funZ, t[2].h]]; })()")
 CHECKS.append(dict(name="fun3d: the glider flies 10 m/s sinking 2 m/s; a jump at a low wall catches its edge and Space climbs onto the roof",
-                   url="#game=hn", ready="!!window.__app",
-                   init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {charge: true, glider: true, ledge: true}}))",
-                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
-                          ("save", "r", _FUN2), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="Math.abs(S.r[0][0] - 10) < 0.6 && Math.abs(S.r[0][1] - 2) < 0.3 && S.r[0][2] && S.r[1][0] && Math.abs(S.r[1][1] - 1.8) < 0.01 && !S.r[2][0] && !S.r[2][1] && S.r[2][2] >= S.r[2][3] || (console.log(JSON.stringify(S.r)), false)"))
+                   url="#game=hn", ready="!!window.__app", init=_INIT % "{charge: true, glider: true, ledge: true}", steps=_STEPS(_FUN2),
+                   expect="Math.abs(S.r[0][0] - 10) < 0.3 && Math.abs(S.r[0][1] - 2) < 0.1 && S.r[0][2] && S.r[1][0] && Math.abs(S.r[1][1] - 1.8) < 0.01 && !S.r[2][0] && !S.r[2][1] && S.r[2][2] >= S.r[2][3] || (console.log(JSON.stringify(S.r)), false)"))

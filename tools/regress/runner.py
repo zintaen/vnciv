@@ -15,7 +15,7 @@ The checks live in tools/regress/checks/<NNN>_<feature>.py, one file per feature
 order); the helpers they share (READY, CLOCK, idle(), overlaps(), sweep(), …) are in tools/regress/common.py. A new
 feature adds its own checks file and edits nothing else.
 
-A check is a dict: name, url (query + hash after the base), vp (w, h), optional phone / reduced / slow (paths served
+A check is a dict: name, url (query + hash after the base), vp (w, h), optional phone / dpr (device pixel ratio) / reduced / slow (paths served
 `delay` s late by a local slow server, default 1.5) / init (a script run before the page's own) /
 ready (the load condition, default READY), steps, and expect (a JS expression that must be truthy at the end). Steps:
 ("wait", ms) ("js", expr) ("key", key) ("click", selector) ("focus", selector) ("until", expr) ("settle",) ("goto", url) ("reload",)
@@ -142,6 +142,8 @@ def run(browser, c):
     opts = dict(viewport={"width": w, "height": h}, bypass_csp=True)
     if c.get("phone"):
         opts.update(has_touch=True, is_mobile=True, device_scale_factor=3)
+    if c.get("dpr"):
+        opts["device_scale_factor"] = c["dpr"]
     if c.get("reduced"):
         opts["reduced_motion"] = "reduce"
     ctx = browser.new_context(**opts, accept_downloads=True)

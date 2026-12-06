@@ -64,3 +64,11 @@ CHECKS.append(dict(name="look3d: no shore line on a pool or pond (every water bo
                    url="#game=hcm", ready="!!window.__app", init=_SAVE.replace("city: 'hn'", "city: 'hcm'"),
                    steps=[_LOADED, ("save", "r", _WATER), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.small >= 10 && S.r.lit === 0 && S.r.lake > 0.9 || (console.log(JSON.stringify(S)), false)"))
+# The scene's pixel budget (look/shade.js MODES px): a Retina desktop (DPR 2) draws the realistic look at most 2.3 M
+# pixels (it was 1.75 × 1440 × 900 = 4 M through the post chain), never under 1 CSS pixel.
+CHECKS.append(dict(name="look3d: a Retina desktop draws the scene within its 2.3 M pixel budget",
+                   url="#game=hn", dpr=2, ready="!!window.__app", init=_SAVE + "; localStorage.setItem('vnciv-game-gfx', 'real')",
+                   steps=[_LOADED, ("js", "__game.look.force('real')"), ("wait", 500),
+                          ("save", "px", "(() => { const gl = __game.world.renderer.getContext(); return [gl.drawingBufferWidth * gl.drawingBufferHeight, __game.world.renderer.getPixelRatio()]; })()"),
+                          ("js", "localStorage.removeItem('vnciv-game-gfx'); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.px[0] <= 2.3e6 * 1.01 && S.px[1] >= 1 && S.px[1] < 1.75 || (console.log(JSON.stringify(S)), false)"))

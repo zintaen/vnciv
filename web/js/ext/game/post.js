@@ -1,8 +1,8 @@
 // Role-play mode (G1.5): the post-processing chain of the WebGL renderer, drawn after the scene into half-float targets.
 // Desktop: depth-based ambient occlusion (half resolution, 12 samples), tilt-shift depth of field (the miniature look:
 // sharp around the player, softer in front and far away), bloom for the lights at night, colour grading (saturation,
-// a warm/cool balance by the hour, a vignette), then the renderer's ACES tone mapping and sRGB. Phones: no AO and no
-// multisampling (the light chain). Labels (layer 1) are drawn after it, sharp. All shaders are written here (no addons).
+// a warm/cool balance by the hour, a vignette), then the renderer's ACES tone mapping and sRGB. Edges: 2x multisampling
+// plus a smoothing step in the composite. Phones: no AO and no multisampling (the light chain). Labels (layer 1) are drawn after it, sharp. All shaders are written here (no addons).
 import {
   BufferAttribute, BufferGeometry, Color, DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, AdditiveBlending,
   OrthographicCamera, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, WebGLRenderTarget,
@@ -44,10 +44,27 @@ const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; un
   }`;
 const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
   uniform vec2 aoPx; uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
-  uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
+  uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; uniform vec2 px; varying vec2 vUv;
+  // edge smoothing (FXAA-style, with 2x multisampling in place of 4x on the half-float scene): luma on a compressed scale (the
+  // scene is linear HDR), the edge's direction from the 4 diagonal taps, two taps along it; flat areas left as they are
+  float lu(vec3 c) { return dot(c / (1.0 + c), vec3(0.299, 0.587, 0.114)); }
+  vec3 smoothEdge(vec2 uv) {
+    vec3 m = texture2D(tScene, uv).rgb;
+    float a = lu(texture2D(tScene, uv + vec2(-px.x, -px.y)).rgb), b = lu(texture2D(tScene, uv + vec2(px.x, -px.y)).rgb);
+    float c = lu(texture2D(tScene, uv + vec2(-px.x, px.y)).rgb), d = lu(texture2D(tScene, uv + px).rgb), e = lu(m);
+    float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
+    if (hi - lo < max(0.0312, hi * 0.125)) return m;
+    vec2 dir = vec2(-((a + b) - (c + d)), (a + c) - (b + d));
+    float red = max((a + b + c + d) * 0.03125, 0.0078125);
+    dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * px;
+    vec3 p = 0.5 * (texture2D(tScene, uv - dir / 6.0).rgb + texture2D(tScene, uv + dir / 6.0).rgb);
+    vec3 q = p * 0.5 + 0.25 * (texture2D(tScene, uv - dir * 0.5).rgb + texture2D(tScene, uv + dir * 0.5).rgb);
+    float lq = lu(q);
+    return lq < lo || lq > hi ? p : q;
+  }
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   void main() {
-    vec3 c = texture2D(tScene, vUv).rgb;
+    vec3 c = smoothEdge(vUv);
     if (useAO > 0.5) {
       float ao = (texture2D(tAO, vUv + vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv - vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv + vec2(0.0, aoPx.y)).r + texture2D(tAO, vUv - vec2(0.0, aoPx.y)).r) * 0.25;
       c *= mix(1.0, ao, useAO);
@@ -81,7 +98,9 @@ export function postChain(renderer, { phone = false } = {}) {
   const mat = (frag, u, o = {}) => new ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, ...o });
   const rt = (o = {}) => new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, ...o });
   const useAO = !phone;
-  const sceneRT = rt({ depthBuffer: true, samples: phone ? 0 : 4 });
+  // 2x multisampling keeps thin lines whole (a stop line 50 m off broke into dashes with the edge smoothing alone); the
+  // composite smooths the rest (COMP smoothEdge). 4x on this half-float target was ~150 MB of GPU memory on a Retina view
+  const sceneRT = rt({ depthBuffer: true, samples: phone ? 0 : 2 });
   sceneRT.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
   sceneRT.depthTexture.minFilter = sceneRT.depthTexture.magFilter = NearestFilter;
   const aoRT = useAO ? rt({ type: UnsignedByteType }) : null;
@@ -92,7 +111,7 @@ export function postChain(renderer, { phone = false } = {}) {
   const comp = mat(COMP, {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT?.texture || null }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
     aoPx: { value: new Vector2() }, useAO: { value: useAO ? 0.85 : 0 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: phone ? 0.7 : 1 }, bloom: { value: 0.6 },
-    sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
+    sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 }, px: { value: new Vector2() },
   });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
@@ -113,6 +132,7 @@ export function postChain(renderer, { phone = false } = {}) {
       sceneRT.setSize(W, H);
       const s = (k) => [Math.max(1, Math.round(W / k)), Math.max(1, Math.round(H / k))];
       aoRT?.setSize(...s(2)); h2.setSize(...s(2)); h4.setSize(...s(4)); b8.setSize(...s(8)); b16.setSize(...s(16)); b32.setSize(...s(32));
+      comp.uniforms.px.value.set(1 / W, 1 / H);
       ao.uniforms.res.value.set(...s(2)); comp.uniforms.aoPx.value.set(1 / s(2)[0], 1 / s(2)[1]);
     },
     /** f = 0 day … 1 night: bloom for the lights, a cooler balance. */

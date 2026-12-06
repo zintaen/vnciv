@@ -9,4 +9,8 @@ export default {
   "Jump again in the air": "Nhảy thêm một lần khi đang ở trên không",
   "Charge jump": "Nhảy tích lực",
   "Hold on the ground, release to launch (up to 12 m)": "Giữ phím khi đứng trên mặt đất, thả ra để bật lên (cao tới 12 m)",
+  "Glider": "Tàu lượn",
+  "Press in the air to open or stow it": "Nhấn khi đang ở trên không để mở hoặc cất",
+  "Ledge grab": "Bám mép",
+  "Catch edges on your own; jump climbs up, walking away lets go": "Tự bám vào mép tường; nhảy để trèo lên, bước ra xa để buông",
 };

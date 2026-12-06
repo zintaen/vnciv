@@ -30,9 +30,6 @@ const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
   phone: { far: 12, split5: 7, split7: 4, treeRange: 4, houseRange: 4, fine: 0 }, // (a phone's view at the band's start is ~10 × 21 map units, at 160 ~2.4 × 5.3; heap ≤ 240 across the switches)
 };
-// the land-use classes (game/country.json) in the 2D map's own terrain tones, so the world cross-fades into the map at
-// zoom 40 without a colour step (the role-play keeps its own; the sea, rivers, ponds and salt fields as they are)
-const GROUND_2D = { 2: "#8fa86c", 3: "#a4a676", 4: "#56744f", 5: "#6f8a5c", 6: "#82996a", 7: "#878f74", 8: "#8f8c8c", 11: "#6a8a6a", 12: "#4b6e56", 13: "#b5a988", 14: "#8f9480", 15: "#8c9378" };
 // the atlas's own waterways (data/sacred_rivers*.json, OSM: the 2D map's rivers, canals and streams) as water ribbons
 // draped on the ground, smoothed, at a width by class (OSM has no width for most: an illustrative one, about a typical
 // channel's; streams only from zoom 100; a calm tone, so the houses and fields read), replacing the country layer's coarse river strokes; where a street tile is in, its OSM water areas and
@@ -90,7 +87,6 @@ export function start(app) {
     const frame = { x: cam0.x, y: cam0.y }, v = switches(performance.now());
     opts = `${v.streets}`;
     const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] || undefined });
-    stream.setColors(GROUND_2D);
     for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (never drawn here)
     W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: WATERWAY_C, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);

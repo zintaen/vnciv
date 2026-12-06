@@ -78,49 +78,49 @@
    "id": 2,
    "key": "rice",
    "name": "Rice paddies",
-   "color": "#b9c75a",
+   "color": "#8fa86c",
    "rule": "WorldCover cropland (40) is the most common class and the cell centre is at most 50 m high (GLO-90): the deltas and coastal plains, where cropland is mostly paddy (the rule of the atlas's rice layer)."
   },
   {
    "id": 3,
    "key": "crop",
    "name": "Fields",
-   "color": "#c8b46a",
+   "color": "#a4a676",
    "rule": "WorldCover cropland (40) is the most common class, above 50 m (maize, cassava, upland fields; perennial tree crops are often tree cover)."
   },
   {
    "id": 4,
    "key": "forest",
    "name": "Forest, tree crops",
-   "color": "#3f7a3c",
+   "color": "#56744f",
    "rule": "WorldCover tree cover (10) is the most common class (coffee, rubber and cashew plantations and the deltas' orchards and coconut groves are often classed as tree cover)."
   },
   {
    "id": 5,
    "key": "shrub",
    "name": "Shrubland",
-   "color": "#8fa257",
+   "color": "#6f8a5c",
    "rule": "WorldCover shrubland (20)."
   },
   {
    "id": 6,
    "key": "grass",
    "name": "Grassland",
-   "color": "#a6b864",
+   "color": "#82996a",
    "rule": "WorldCover grassland (30), moss and lichen (100) or snow (70)."
   },
   {
    "id": 7,
    "key": "urban",
    "name": "Built-up",
-   "color": "#a39a8c",
+   "color": "#7a7060",
    "rule": "GHSL built-up surface 2020 covers at least 25% of the cell, or WorldCover built-up (50) is its most common class (unless a class above applies)."
   },
   {
    "id": 8,
    "key": "industry",
    "name": "Industrial zone",
-   "color": "#9c8f9e",
+   "color": "#8f8c8c",
    "rule": "Inside OpenStreetMap landuse=industrial areas (the most common class of the cell's pixels)."
   },
   {
@@ -141,35 +141,35 @@
    "id": 11,
    "key": "wetland",
    "name": "Wetland",
-   "color": "#6d9a78",
+   "color": "#6a8a6a",
    "rule": "WorldCover herbaceous wetland (90)."
   },
   {
    "id": 12,
    "key": "mangrove",
    "name": "Mangrove",
-   "color": "#2f6b52",
+   "color": "#4b6e56",
    "rule": "WorldCover mangroves (95)."
   },
   {
    "id": 13,
    "key": "bare",
    "name": "Bare, sand, rock",
-   "color": "#cdb994",
+   "color": "#b5a988",
    "rule": "WorldCover bare or sparse vegetation (60)."
   },
   {
    "id": 14,
    "key": "abroad",
    "name": "Outside Vietnam",
-   "color": "#b8b2a2",
+   "color": "#8f9480",
    "rule": "Land outside Vietnam's outline (terrain above 0 m): no land use is given (the land-use sources are read for Vietnam only)."
   },
   {
    "id": 15,
    "key": "land",
    "name": "Land (no class)",
-   "color": "#b0a98f",
+   "color": "#8c9378",
    "rule": "Inside Vietnam's outline with terrain above 0 m but no WorldCover pixel in the cell."
   }
  ],

@@ -45,6 +45,10 @@ item when its fix is on main.
     shapes, also on #75's branch. Needs the coast band's ground there checked (MEDIUM).
   - Phú Quốc has no town art (no cities.json tile), so its towns have no night lights; lights need the towns drawn
     first (OSM buildings, owner decision of 2026-12-04).
+- Round r8 (2026-12-06), open:
+  - Lake islets: 51 of OpenStreetMap's 2951 lake and lagoon holes still drop (they vanish on the 10 m storage grid,
+    pipeline/build/ext_water2d.py Q); Hồ Tây has no islet holes in OpenStreetMap (Trấn Quốc stands on a peninsula of
+    the shore ring), nothing to draw there.
 - Round r7 (2026-12-06), left open:
   - Hà Nội s 10 (4131, 1511): through a 300 css px drag or trackpad scroll (probe2d.js zoomCheck) the frames draw 13 props
     where the views at rest along the path draw 25-35 (27% of frames; both modes). Not reproduced pinned to one spot

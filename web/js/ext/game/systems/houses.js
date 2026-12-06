@@ -155,7 +155,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   Object.assign(w, { roadD, tile, bgeo, facadeMats, block, fillTanks });
   return {
     draw: tilesLod,
-    setDay({ night }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = night * 1.15; },
+    setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * 1.15; }, // (windows with the lamps: systems/sky.js lit)
     uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail, t.far]) if (m && !m.visible) { m.visible = true; off.push(m); } },
   };
 } });

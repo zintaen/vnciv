@@ -382,8 +382,10 @@ class Session {
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
         // (Enter opens the chat: features/chat.js; use is E, keys.js)
+        // a feature's own key hook first (features/*.js key): it claims a key only while it needs it, e.g. tag's Y / N on its
+        // challenge card, which a bound key's action (the HUD's Y, north-up) would otherwise take (#116's tag regress)
+        if (this.answer("key", k)) return;
         if (en?.run) { if (!e.repeat) en.run(this); e.preventDefault(); return; }
-        if (this.answer("key", k)) return; // (a feature's own key hook: features/*.js key)
       }
       if (typing) return;
       const code = MOVE[en?.action] || { arrowup: "f", arrowdown: "b", arrowleft: "l", arrowright: "r" }[k];

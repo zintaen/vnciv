@@ -11,8 +11,8 @@
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
 layer read web/dev/game and web/dev/country on localhost). The budget (owner, 2026-12-01), medians of --runs journeys:
   memory B ≤ 300 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
-    events, which fire inside long tasks too) + the ArrayBuffers held (read at every yield of a scene build and at each
-    step) + the DOM side (the trace's embedder size);
+    events, which fire inside long tasks too) + the ArrayBuffers held (the most after a step's forced GC: owner
+    2026-12-07, B counts held memory after the step's GC) + the DOM side (the trace's embedder size);
   GPU ≤ 100 MB: the tab's textures (every mip, compressed at their own bytes), buffers and render targets, counted at
     the WebGL calls (GPU below), read at each step;
   --churn N: V8's "global consumed" (c), the mean of the runs (main() says why), no worse than N, a ratchet on
@@ -179,10 +179,13 @@ def run_once():
         pg.add_init_script("window.__pk=[0,0];setInterval(()=>{const m=performance.memory;if(m){__pk[0]=Math.max(__pk[0],m.usedJSHeapSize);__pk[1]=Math.max(__pk[1],m.totalJSHeapSize)}},100)")
         rows = []
 
-        abuf = {"max": 0.0}
+        # ArrayBuffers: B counts those held after each step's forced GC (owner 2026-12-07: B counts held memory after the
+        # step's GC; read before it, dead buffers swung B by 50 MB between runs of one build). The buffers read at the
+        # scene builds' yields (dead ones included) are printed for reference only.
+        abuf = {"max": 0.0, "yield": 0.0}
         def ab_poll():
             h = cdp.send("Runtime.getHeapUsage")  # (answered at the page's next yield: between the build's phases)
-            abuf["max"] = max(abuf["max"], h.get("backingStorageSize", 0) / 2**20)
+            abuf["yield"] = max(abuf["yield"], h.get("backingStorageSize", 0) / 2**20)
         def wait_ready(expr, timeout):
             """Wait for expr, reading the ArrayBuffers held at every yield meanwhile (after houses, after placement …)."""
             t_end = time.time() + timeout / 1000
@@ -193,11 +196,11 @@ def run_once():
         def heap(step):
             at(f"measure: {step}")
             renderers()
-            ab_poll()
             pm = pg.evaluate("(() => { const r = __pk; window.__pk = [0, 0]; return r; })()")
             cdp.send("HeapProfiler.collectGarbage")
             h = cdp.send("Runtime.getHeapUsage")
             used, ext = h["usedSize"] / 2**20, h.get("backingStorageSize", 0) / 2**20
+            abuf["max"] = max(abuf["max"], ext)
             info = pg.evaluate(INFO25 if ATLAS else INFO)
             rows.append((step, used + ext, info, pm[1] / 2**20))
             print(f"{step:<30} gc'd heap {used:5.1f} + buffers {ext:5.1f} MB | step peak used {pm[0] / 2**20:5.1f} total {pm[1] / 2**20:5.1f}  {json.dumps(info)}", flush=True)
@@ -271,7 +274,7 @@ def run_once():
         bmem = true_peak + abuf["max"] + dom  # B, the gate: what the tab holds at its worst (each part's own peak)
         shutil.rmtree(os.path.dirname(trace), ignore_errors=True)
         gpu = max((r[2].get("gpuMB") or 0) for r in rows)
-        print(f"MEMORY (B) {bmem:.1f} MB = true JS peak {true_peak:.1f} (used before a GC, any task) + ArrayBuffers held {abuf['max']:.1f} (at every yield and step) + DOM side {dom:.1f} · GPU buffers + textures {gpu} MB (max at a step) · churn (c) {true_global:.1f} MB (V8's GC trigger: ArrayBuffer bytes allocated since the last full GC, not held memory)")
+        print(f"MEMORY (B) {bmem:.1f} MB = true JS peak {true_peak:.1f} (used before a GC, any task) + ArrayBuffers held {abuf['max']:.1f} (after each step's GC; {abuf['yield']:.1f} at the builds' yields, dead ones included) + DOM side {dom:.1f} · GPU buffers + textures {gpu} MB (max at a step) · churn (c) {true_global:.1f} MB (V8's GC trigger: ArrayBuffer bytes allocated since the last full GC, not held memory)")
         print(f"RENDERER RSS peak (sampled from outside, 100 ms) {rss['peak']:.1f} MB")
         print(f"PEAK heap (total, sampled, for reference) {peak:.1f} MB · after GC {held:.1f} MB  errors: {errs[:3]}")
         b.close()

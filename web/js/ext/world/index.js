@@ -236,7 +236,8 @@ export async function install(app) {
   function load(sc) {
     if (had) return null; // (covered: nothing loads)
     sc.state = 1;
-    return fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base)).then((r) => (r.ok ? r.json() : null)).then((doc) => {
+    sc.ac = new AbortController();
+    return fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base), { signal: sc.ac.signal }).then((r) => (r.ok ? r.json() : null)).then((doc) => {
       if (had) { sc.state = 0; return; } // (covered meanwhile)
       if (!doc) { sc.state = 3; return; }
       sc.art = prepare(sc, decodeRoads(doc));
@@ -246,6 +247,19 @@ export async function install(app) {
     }).catch(() => { sc.state = 0; }); // offline: ask again next time it is in view
   }
 
+  // A request the camera has left (out of the view and its margin, or zoomed out past the streets): aborted, so a fast
+  // zoom or pan does not queue the street tiles of every view it passed ahead of the one it lands on (zoom brief)
+  const inflight = new Map(); // "x/y" → AbortController of a street tile on its way
+  app.on?.("camera", () => {
+    const cam = app.cam, z = cam.zoomTarget, S = z ? Math.min(z.scale, cam.scale) : cam.scale, m = 200 / S, far = (app.w?.grid?.R ?? 25) * (z?.scale ?? cam.scale) < MIN_RPX;
+    const v = cam.view();
+    if (z) { const [ax, ay] = cam.toWorld(z.sx, z.sy), k = cam.scale / S; v.x0 = ax + (v.x0 - ax) * k; v.x1 = ax + (v.x1 - ax) * k; v.y0 = ay + (v.y0 - ay) * k; v.y1 = ay + (v.y1 - ay) * k; } // (an eased zoom out: the view it lands on)
+    const out = (b) => far || b[2] < v.x0 - m || b[0] > v.x1 + m || b[3] < v.y0 - m || b[1] > v.y1 + m;
+    for (const sc of scenes.values()) if (sc.state === 1 && out(sc.box)) sc.ac?.abort();
+    if (!inflight.size || !fpIn()) return;
+    const U = FP.TILE_UNITS;
+    for (const [k, ac] of inflight) { const [x, y] = k.split("/").map(Number); if (out([x * U, y * U, (x + 1) * U, (y + 1) * U])) ac.abort(); }
+  });
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
   function bldOf(b) {
     if (had) return [];
@@ -257,7 +271,9 @@ export async function install(app) {
       if (bldTiles.has(k)) { const e = bldTiles.get(k); bldTiles.delete(k); bldTiles.set(k, e); if (e) out.push(e); continue; } // (most recent last)
       bldTiles.set(k, null);
       while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
-      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; app.requestDraw?.(); } },
+      const ac = new AbortController();
+      inflight.set(k, ac);
+      FP.getTile(x, y, ac.signal).finally(() => inflight.delete(k)).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; app.requestDraw?.(); } },
         () => { bldTiles.delete(k); app.requestDraw?.(); }); // (offline: asked again next time)
     }
     return out;

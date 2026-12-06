@@ -37,7 +37,7 @@ CHECKS = [
     # the blank sea plane never draws
     dict(name="atlas25d: an unloaded world never shows (band entry and a fast zoom-in to new ground: ≤ 5 % of the view without a tile)",
          url="?twofive=1#at=4131.5,1511,1000",
-         steps=[("js", GO), ("until", SETTLED, 240000), ("js", ZOOM % 40), ("wait", 1500),
+         steps=[("js", GO), ("until", SETTLED, 240000), ("js", ZOOM % 40), ("wait", 1500, "the band entered at 40 before the fast zoom; the zoom's cover is what is measured"),
                 ("js", "import('./js/core/util.js').then(async (u) => { const A = __app, a = A.atlas25d, [x, y] = u.lonLatToMap(105.80, 21.06); let worst = 0, n = 0, sea = 0;"
                        " A.cam.x = x; A.cam.y = y; for (let k = 0; k <= 30; k++) { A.cam.stop?.(); A.cam.scale = Math.min(A.cam.maxScale, 40 * 4 ** (k / 30)); A.requestDraw();"
                        " await new Promise((r) => setTimeout(r, 150)); if (a.stats.alpha > 0.05) { n++; worst = Math.max(worst, 1 - a.stats.cover); }"

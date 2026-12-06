@@ -24,7 +24,7 @@ CHECKS = [
     dict(name="game: no frames while the window is unfocused, frames again on focus; walking 4 s never ends inside a building",
          url="#game=hn", init=CLOCK + ";localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1000),
-                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 500), ("js", f"({FRAMES})(2000).then((n) => window.__I = n)"), ("until", "window.__I != null", 10000),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 500, "the blur's last frames end before the still ones are counted"), ("js", f"({FRAMES})(2000).then((n) => window.__I = n)"), ("until", "window.__I != null", 10000),
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("until", "window.__W != null", 10000),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second

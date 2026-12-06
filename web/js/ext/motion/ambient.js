@@ -6,7 +6,7 @@
 //   clouds       a few faint soft shadows drifting east over the land, fading out at night (illustrative; off on phones)
 // Everything is culled to the view and drawn with reused paths (no allocation per frame).
 import { hash01 } from "../../hex.js";
-import { surfArcs, traceSurfArc, riverLines } from "../../render/art/water.js";
+import { clipOutLakes, surfArcs, traceSurfArc, riverLines } from "../../render/art/water.js";
 
 const GLINTS = 260; // most glints drawn in a frame (halved in lowPower)
 const CLOUDS = 10;
@@ -109,6 +109,8 @@ export function createAmbient(app) {
     const Rpx = R * s;
     const mouthPx = (rank) => Math.min(Math.max(0.8, (10 - rank) * 0.24 * Math.sqrt(s / 0.25)), Rpx * 0.3); // water.js
     const minStep = 2.5 / s; // drop points closer than 2.5 css px
+    ctx.save();
+    clipOutLakes(ctx, w); // (as the ribbon: not across a lake, Trị An's reservoir; render/map.js)
     ctx.strokeStyle = "#d4efff";
     ctx.lineCap = "butt";
     ctx.lineJoin = "round";
@@ -139,6 +141,7 @@ export function createAmbient(app) {
     }
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   // Land only, by day (ext/daynight: app.daynight.daylight, 1 while day–night is off): the clouds go into a quarter-

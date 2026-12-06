@@ -7,7 +7,7 @@ CHECKS = [
          slow=["/js/ext/explore/index.js", "/js/ext/cityView/index.js"], steps=[("until", "__app.mode==='city' && !location.hash.includes('year=')", 30000)],
          expect="location.hash.includes('view=city') && !location.hash.includes('year=') && __app.mode==='city'"),
     dict(name="back/forward into an advisor restores the same link",
-         steps=[("js", "__app.selectCity('SG')"), ("wait", 1500), ("js", "__app.advisors.open('economy')"), ("wait", 2500),
+         steps=[("js", "__app.selectCity('SG')"), ("wait", 1500), ("js", "__app.advisors.open('economy')"), ("until", "__app.mode==='advisor' && location.hash.includes('advisor=economy')", 20000),
                 ("js", "window.__h0=location.hash"), ("js", "history.back()"), ("wait", 1500), ("js", "history.forward()"), ("until", "__app.mode==='advisor' && location.hash===window.__h0", 20000)],
          expect="__app.mode==='advisor' && location.hash===window.__h0"),
     dict(name="an old forest_loss link with a year shows the lens as published (2001–2025), the year dropped", url="?lang=en#lens=forest_loss&year=2003",

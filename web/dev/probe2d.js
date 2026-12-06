@@ -103,7 +103,13 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   await sleep(1500);
   await settled();
   const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
-  let F = await figures(ms, trace);
+  // (the figures and the ground they are judged on from one state of the land: the city art's layout follows the water and
+  // the sites, render/art/city.js waterV, and the coast, the lakes and the sites arrive lazily; one arriving between the
+  // frames and the reading put a figure that stood on a street onto a block, a different city each run)
+  const landV = () => `${!!w.riverWidths}${!!w.coastCells}${!!w.isletCells}${!!w.lakeAt}${w.sitesV || 0}|${w.coastV || 0}`;
+  for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100);
+  let F, v0;
+  for (let k = 0; k < 5; k++) { v0 = landV(); F = await figures(ms, trace); if (landV() === v0) break; await settled(); }
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
   // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
   for (const t0 = performance.now(); blurred && performance.now() - t0 < 10000; ) F = await figures(ms, trace);
@@ -234,7 +240,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 
 /**
  * Sizes through a zoom gesture (core/rules.js scaleContinuity): puts the camera at {x, y, s}, then zooms in with a
- * wheel (how "wheel": three notches), a trackpad stream (how "trackpad": many small deltas, then momentum) or a
+ * wheel (how "wheel": three notches), a trackpad pinch stream (how "trackpad": many small ctrlKey deltas, then momentum),
+ * a pan (how "drag": a mouse drag; how "scroll": a trackpad's two-finger scroll; their views at rest along the path) or a
  * two-finger pinch (how "pinch": synthetic touch pointers on the map canvas) or a Mac trackpad pinch (how "macpinch":
  * ctrlKey wheel events at ~60 Hz). Also the figures drawn each gesture frame against the view at rest (rules countKept). The cached map's symbol-scale stamps
  * (icons, upright art past GROW_RPX: main.js drawSymbols) are followed too.
@@ -275,6 +282,39 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
   await sleep(4000);
   await settled();
+  const Cat = await catalog(), dom = new Map();
+  const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = (m && Cat.get(m.asset)?.domain) || "other")); } return d; };
+  const tally = (list) => { const o = {}; for (const q of list) if (q.k !== "sym") { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
+  const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+  // the same view at rest (cam at x, y, scale sc): each kind's figures a frame, over 6 frames
+  const restAt = async (rx, ry, sc) => {
+    cam.stop?.(); cam.scale = sc; cam.x = rx; cam.y = ry; A.requestDraw();
+    await sleep(1500);
+    await settled(8000);
+    const got = [];
+    let cur2 = null;
+    H.setProbe((sh, ctx, id, v) => { if (ctx.canvas === cv) (cur2 ||= []).push({ k: `${sh}:${id}:${v}` }); });
+    for (let j = 0; j < 6; j++) { A.requestDraw(); await frame(); if (cur2) got.push(tally(cur2)); cur2 = null; } // (asked: a held clock asks for none)
+    H.setProbe(null);
+    const c = {};
+    for (const g of got) for (const [k, n] of Object.entries(g)) c[k] = (c[k] || 0) + n / got.length;
+    return c;
+  };
+  // a pan (a mouse drag of DRAG css px to the left): its views at rest along the path are taken before it, once the
+  // ground there has loaded (taken after it, ground the pan uncovered and still loading read as figures lost)
+  const pan = how === "drag" || how === "scroll", DRAG = 300, pre = [];
+  const clk = { pn: performance.now, dn: Date.now };
+  // one held clock for the gesture and the views at rest it is held against (the movers' own clocks read performance.now,
+  // the hour and the 2.5D square's sim Date.now): the figures in view then differ only by the zoom or the place, not by
+  // where the platoons drove meanwhile (a pan: from before its views at rest)
+  const hold = () => { const T = performance.now(), D = Date.now(); performance.now = () => T; Date.now = () => D; };
+  if (pan) hold();
+  if (pan) {
+    for (let k = 0; k <= 2; k++) pre.push({ s: 1 + k / 2, c: await restAt(x + (DRAG / s) * (k / 2), y, s) }); // (3 views: CI's time, 5 took 75 s a pan in models)
+    cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+    await sleep(1500);
+    await settled(8000);
+  }
   const frames = [];
   let cur = null;
   H.setProbe((sheet, ctx, id, v, dx, dy, px, py, unit) => {
@@ -298,24 +338,29 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
     return di.call(this, img, ...a);
   };
   let go = true, phase = 0; // 0 before the gesture, 1 during it, 2 after it (settled)
-  const tick = () => { if (cur) { cur.ph = phase; frames.push(cur); } cur = null; if (go) requestAnimationFrame(tick); };
+  const tick = () => { if (cur) { cur.ph = phase; cur.at = [cam.x, cam.y]; frames.push(cur); } cur = null; if (go) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   await sleep(600);
   // macpinch (countKept): one fixed clock for the gesture and the views at rest it is held against (the movers' own
   // clocks read performance.now, the hour and the 2.5D square's sim Date.now): the figures in view then differ only by
   // the zoom, not by where the platoons drove meanwhile; one wheel event per frame (a fixed frame count)
-  const clk = { pn: performance.now, dn: Date.now };
-  if (how === "macpinch") { const T = performance.now(), D = Date.now(); performance.now = () => T; Date.now = () => D; }
-  const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+  if (how === "macpinch") hold();
   phase = 1;
   const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   if (how === "wheel") {
     for (let k = 0; k < 3; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(40); }
   } else if (how === "macpinch") { // a Mac trackpad pinch: ctrlKey wheel events, small deltas, one per frame for 60 frames
     for (let k = 0; k < 60; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -3, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await frame(); }
-  } else if (how === "trackpad") { // a Mac trackpad: many small deltas, then momentum dying out, then stop
-    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
-    for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+  } else if (how === "trackpad") { // a Mac trackpad pinch (ctrlKey: a plain scroll pans): many small deltas, then momentum dying out, then stop
+    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+    for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+  } else if (how === "scroll") { // a trackpad's two-finger scroll to the right: DRAG css px of small deltas, one a frame (it pans)
+    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaX: DRAG / 24, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await frame(); }
+  } else if (how === "drag") { // a mouse drag: 300 css px to the left over 24 moves, then release
+    const ev = (type, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: cx + dx, clientY: cy, bubbles: true, cancelable: true }));
+    ev("pointerdown", 0);
+    for (let k = 1; k <= 24; k++) { ev("pointermove", (-DRAG / 24) * k); await frame(); }
+    ev("pointerup", -DRAG);
   } else {
     const ev = (type, id, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: cx + dx, clientY: cy, bubbles: true, cancelable: true }));
     ev("pointerdown", 1, -40); ev("pointerdown", 2, 40);
@@ -339,26 +384,16 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   // the figures of each kind (not the cached map's stamps) each gesture frame, against the same view at rest at five
   // of its scales (a buffalo hidden while the gesture runs: its kind drops to 0)
   // (by catalog domain: a kind's poses come and go with its animation, a buffalo grazing or walking)
-  const Cat = await catalog(), dom = new Map();
-  const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = (m && Cat.get(m.asset)?.domain) || "other")); } return d; };
-  const tally = (list) => { const o = {}; for (const q of list) if (q.k !== "sym") { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
-  const during = frames.filter((f) => f.ph === 1).map((f) => ({ s: f.s, c: tally(f.f) }));
-  const still = [];
-  if (during.length) {
+  // (a pan: each frame keyed by how far along its path it is, 1 + t)
+  const end = [cam.x, cam.y], len = Math.hypot(end[0] - x, end[1] - y) || 1;
+  const along = (f) => 1 + Math.max(0, Math.min(1, ((f.at[0] - x) * (end[0] - x) + (f.at[1] - y) * (end[1] - y)) / len ** 2));
+  const during = frames.filter((f) => f.ph === 1).map((f) => ({ s: pan ? along(f) : f.s, c: tally(f.f) }));
+  const before = {}; // (the figures of each kind a frame just before the gesture: against the views at rest taken after it)
+  { const B = frames.filter((f) => f.ph === 0); for (const f of B) for (const [k, n] of Object.entries(tally(f.f))) before[k] = Math.round((before[k] || 0) + n / B.length); }
+  const still = pan ? pre : [];
+  if (during.length && !pan) {
     const z0 = during[0].s, z1 = during.at(-1).s;
-    for (let k = 0; k <= 4; k++) {
-      cam.scale = z0 * (z1 / z0) ** (k / 4); cam.x = x; cam.y = y; A.requestDraw();
-      await sleep(1500);
-      await settled(8000);
-      const got = [];
-      let cur2 = null;
-      H.setProbe((sh, ctx, id, v) => { if (ctx.canvas === cv) (cur2 ||= []).push({ k: `${sh}:${id}:${v}` }); });
-      for (let j = 0; j < 6; j++) { A.requestDraw(); await frame(); if (cur2) got.push(tally(cur2)); cur2 = null; } // (asked: a held clock asks for none)
-      H.setProbe(null);
-      const c = {};
-      for (const g of got) for (const [k, n] of Object.entries(g)) c[k] = (c[k] || 0) + n / got.length;
-      still.push({ s: cam.scale, c });
-    }
+    for (let k = 0; k <= 4; k++) { const sc = z0 * (z1 / z0) ** (k / 4); still.push({ s: sc, c: await restAt(x, y, sc) }); }
   }
   performance.now = clk.pn; Date.now = clk.dn;
   const kinds = new Set([...during, ...still].flatMap((f) => Object.keys(f.c))), kept = [];
@@ -391,7 +426,8 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   const bad = [];
   for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
   return { frames: frames.length, s0: s, s1: +sEnd.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8),
-    still: still.map((r) => [+r.s.toFixed(2), Math.round(Object.values(r.c).reduce((a, b) => a + b, 0))]),  nLost: kept.length, lostShare: +lostShare.toFixed(3), lost: kept.slice(0, 5) };
+    still: still.map((r) => [+r.s.toFixed(2), Math.round(Object.values(r.c).reduce((a, b) => a + b, 0))]),  nLost: kept.length, lostShare: +lostShare.toFixed(3), lost: kept.slice(0, 5), before,
+    stillBy: still.map((r) => Object.fromEntries(Object.entries(r.c).map(([k, n]) => [k, Math.round(n)]))), duringBy: during.filter((_, i) => i % 6 === 0).map((f) => [+f.s.toFixed(2), f.c]) };
 }
 
 /**

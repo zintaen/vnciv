@@ -8,13 +8,13 @@ CHECKS = [
     dict(name="reduced motion: Effects start off and still; switching Effects on brings the motion back", url="", reduced=True, init=CLOCK,
          steps=[("wait", 3000, "a load's own frames end before the still map is counted"), ("save", "off", "__app.ui.mapToggles().find((x) => x.id === 'motion').on"),
                 ("js", f"({FRAMES})(2000).then((n) => window.__R0 = n)"), ("until", "window.__R0 != null", 10000),
-                ("js", "__app.ui.setMapToggle('motion', true)"), ("wait", 500),
+                ("js", "__app.ui.setMapToggle('motion', true)"), ("until", "!document.documentElement.classList.contains('no-motion')", 10000),
                 ("js", f"({FRAMES})(2000).then((n) => window.__R1 = n)"), ("until", "window.__R1 != null", 10000)],
          expect="S.off === false && window.__R0 <= 1 && window.__R1 >= 20 && document.documentElement.classList.contains('no-motion') === false || (console.log(S.off, __R0, __R1), false)"),
     # opened from the address bar the document has no focus yet (hasFocus() false): motion still runs with no input
     dict(name="first load moves with no input even while the address bar holds focus", url="",
          init=CLOCK + ";Document.prototype.hasFocus = () => false",
-         steps=[("wait", 3000), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("until", "window.__F != null", 10000)],
+         steps=[("wait", 3000, "a load's own frames end before the motion's are counted"), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("until", "window.__F != null", 10000)],
          expect="window.__F >= 20 || (console.log('frames', __F), false)"),
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
@@ -51,6 +51,18 @@ CHECKS = [
       for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
                                                   ("wheel", "models", "?twofive=1", (1440, 900), False, [0.9, 3], 0),
                                                   ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
+    # the wheel (owner 2026-12-06, the Google Maps way): a trackpad's two-finger scroll (small pixel deltas, sideways too)
+    # pans and keeps the zoom; a pinch (ctrlKey wheel) zooms; a mouse wheel (tens of px a notch, or lines) zooms
+    dict(name="wheel: a trackpad scroll pans, a pinch and a mouse wheel zoom (2D map)", url="#at=4131,1511,6",
+         steps=[("settle",), ("js", "(async () => { const cam = __app.cam, cv = document.getElementById('map'), r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
+                       " const wh = (o) => cv.dispatchEvent(new WheelEvent('wheel', { deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true, ...o })); const at = () => [cam.x, cam.y, cam.scale]; const R = {};"
+                       " cam.stop?.(); let a = at(); for (let k = 0; k < 10; k++) { wh({ deltaX: 20, deltaY: 10 }); await T(16); } await T(400); let b = at(); R.scroll = [b[0] - a[0], b[1] - a[1], b[2] / a[2], a[2]];"
+                       " a = at(); for (let k = 0; k < 10; k++) { wh({ deltaY: -10, ctrlKey: true }); await T(16); } await T(400); b = at(); R.pinch = b[2] / a[2];"
+                       " a = at(); for (let k = 0; k < 3; k++) { wh({ deltaY: -100 }); await T(40); } await T(400); b = at(); R.wheel = b[2] / a[2];"
+                       " a = at(); for (let k = 0; k < 3; k++) { wh({ deltaY: -3, deltaMode: 1 }); await T(40); } await T(400); b = at(); R.lines = b[2] / a[2];"
+                       " window.__WH = R; })()"),
+                ("until", "!!window.__WH", 20000)],
+         expect="Math.abs(__WH.scroll[0] * __WH.scroll[3] - 200) < 2 && Math.abs(__WH.scroll[1] * __WH.scroll[3] - 100) < 2 && __WH.scroll[2] === 1 && __WH.pinch > 1.1 && __WH.wheel > 1.3 && __WH.lines > 1.3 || (console.log(JSON.stringify(__WH)), false)"),
     # a Mac trackpad pinch (ctrlKey wheel events at ~60 Hz): every kind of figure stays drawn through it, as many as the
     # same view shows at rest (owner 2026-11-30: the buffalo vanished while pinching and came back on release; core/rules.js
     # countKept by catalog domain), and sizes stay continuous; the gesture and its views at rest under one held clock
@@ -91,7 +103,7 @@ CHECKS = [
     # STATIC_DPR 2): a fast drag over the region zoom never blocks the main thread for long (origin/main: ~340 ms)
     dict(name="phone: a drag at region zoom never blocks the main thread for long (progressive static paint)", vp=(390, 844), phone=True,
          url="#at=4131,1511,25",
-         steps=[("wait", 4000),
+         steps=[("wait", 4000, "the load's own long tasks end before the drag's are counted"),
                 ("js", "(async () => { const cam = __app.cam, lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) lt.push(e.duration); }).observe({ type: 'longtask' });"
                        " const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let k = 0; k < 24; k++) { cam.x += 50 / cam.scale; __app.requestDraw(); await raf(); await raf(); }"
                        " await new Promise((r) => setTimeout(r, 1500)); window.__LT = Math.max(0, ...lt); })()"),

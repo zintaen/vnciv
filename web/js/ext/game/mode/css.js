@@ -39,10 +39,19 @@ const CSS = `
 .gm-src { color: var(--ink-dim, #b9ab88); font-size: 11px; } .gm a { color: #9fd3ff; }
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-card { position: absolute; }
-.gm-social { position: absolute; right: 8px; bottom: 34px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: calc(100% - 16px); }
-.gm-emotes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-.gm-emo { padding: 4px 7px; font-size: 16px; }
-.gm-greets { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
+.gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
+.gm-set[hidden] { display: none; }
+.gm-set .gm-actions { margin: 0 0 8px; flex-wrap: wrap; gap: 6px; }
+.gm-tabs { display: flex; gap: 2px; border-bottom: 1px solid #c9a45c55; margin-bottom: 8px; overflow-x: auto; }
+.gm-tab { font: inherit; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; cursor: pointer; white-space: nowrap; }
+.gm-tab[aria-selected="true"] { color: var(--gold-bright, #ecd08e); border-bottom-color: var(--gold-bright, #ecd08e); }
+.gm-tabbody h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); }
+.gm-krow, .gm-srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0; }
+.gm-kcap { min-width: 84px; min-height: 30px; padding: 3px 8px; text-align: center; }
+.gm-kcap.gm-wait { border-color: var(--gold-bright, #ecd08e); }
+.gm-srow select, .gm-srow input[type=range] { max-width: 58%; }
+.gm-fps { position: absolute; left: 8px; bottom: 40px; font: 12px ui-monospace, monospace; color: #9f9; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 .gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
 .gm-touch .gm-stick { display: block; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
@@ -52,7 +61,7 @@ const CSS = `
 .gm-note a { pointer-events: auto; }
 .gm-srcbtn { display: none; }
 .gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
-.gm-dialog[hidden], .gm-card[hidden], .gm-prompt[hidden], .gm-greets[hidden], .gm-loading[hidden], .gm-former[hidden] { display: none; }
+.gm-dialog[hidden], .gm-card[hidden], .gm-prompt[hidden], .gm-loading[hidden], .gm-former[hidden] { display: none; }
 .gm-dbox { background: var(--panel, #101923f8); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 14px 16px; width: min(460px, 100%); max-height: 100%; overflow: auto; }
 .gm-intro { background: radial-gradient(ellipse at 50% 35%, #f4e2b8 0%, #d9b98a 38%, #5c4a36 100%); }
 .gm-dbox:has(.gm-char) { width: min(700px, 100%); }
@@ -100,10 +109,7 @@ const CSS = `
   .gm-note { display: none; } .gm-note.gm-open { display: block; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); max-height: 45%; overflow: auto; pointer-events: auto; background: rgba(16,25,35,.94); border: 1px solid #c9a45c88; border-radius: 8px; padding: 6px 8px; z-index: 5; }
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 200px; }
-  .gm-social { bottom: 64px; }
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
-  .gm-emo { padding: 3px 5px; font-size: 14px; }
-  .gm-emotes { max-width: 170px; }
   .gm-note { font-size: 9.5px; }
 }
 /* a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from

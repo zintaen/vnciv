@@ -26,3 +26,28 @@ CHECKS = [
          expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk <= 4.71 && S.run[0] <= 9.31 && S.run[1] > 56.5"
                 " && S.stop < 1 && S.fps[0] < 17 && S.fps[1] === '60' || (console.log(JSON.stringify(S)), false)"),
 ]
+# The one ⚙️ (owner 2026-12-06): the top bar keeps ← Atlas, the title and the gear (the mode's buttons and the features'
+# fold into its panel; no emotes); the panel's tabs come from the "tab" registry (a fixture tab registered at run time
+# shows); the Controls tab rebinds Forward to I (I then walks, W no longer does), Reset keys puts W back; the Display
+# tab's Cinematic view narrows the field of view to 30°; the welcome card goes by itself.
+_PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
+          " const R = await import('./js/ext/game/registry.js'); R.register('tab', { id: 'fixture', order: 99, label: 'Fixture', render: (S, el) => { el.innerHTML = '<p class=fx-tab>fixture</p>'; } });"
+          " const top = [...document.querySelectorAll('.gm-top button')].filter((b) => b.offsetWidth > 0).length, emo = document.querySelectorAll('.gm-emo, .gm-greets').length;"
+          " document.querySelector('.gm-gear').click(); const open = !document.querySelector('.gm-set').hidden;"
+          " const tabs = [...document.querySelectorAll('.gm-tab')].map((b) => b.dataset.tab).join();"
+          " document.querySelector('.gm-tab[data-tab=fixture]').click(); const fx = !!document.querySelector('.gm-tabbody .fx-tab');"
+          " document.querySelector('.gm-tab[data-tab=controls]').click(); document.querySelector('[data-rebind=forward]').click(); k('keydown', 'i'); k('keyup', 'i');"
+          " const cap = document.querySelector('[data-rebind=forward]').textContent; document.querySelector('.gm-gear').click(); await T(200);"
+          " const walk = async (key) => { const p = [G.px, G.py]; G.canvas.focus(); k('keydown', key); await T(1200); k('keyup', key); await T(600); return Math.round(Math.hypot(G.px - p[0], G.py - p[1]) * 10) / 10; };"
+          " const byI = await walk('i'), byW = await walk('w');"
+          " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
+          " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
+          " await T(2500); const fov = Math.round(G.world.camera.fov); v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
+          " return { top, emo, open, tabs, fx, cap, byI, byW, back, fov }; })()")
+CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view')",
+                   steps=[_LOADED, ("save", "card0", "!document.querySelector('.gm-card').hidden"), ("wait", 1500, "the player's first view after the load"),
+                          ("save", "r", _PANEL), ("until", "document.querySelector('.gm-card').hidden", 30000), ("save", "card1", "document.querySelector('.gm-card').hidden"),
+                          ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
+                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 || (console.log(JSON.stringify(S)), false)"))

@@ -11,5 +11,6 @@ CHECKS = [
                 ("js", "window.__h0=location.hash"), ("js", "history.back()"), ("wait", 1500), ("js", "history.forward()"), ("until", "__app.mode==='advisor' && location.hash===window.__h0", 20000)],
          expect="__app.mode==='advisor' && location.hash===window.__h0"),
     dict(name="an old forest_loss link with a year shows the lens as published (2001–2025), the year dropped", url="?lang=en#lens=forest_loss&year=2003",
-         expect="__app.state.lens?.id==='forest_loss' && !location.hash.includes('year=') && !/Forest loss in 2003/.test(document.getElementById('lens-area').innerText)"),
+         expect="__app.state.lens?.id==='forest_loss' && !location.hash.includes('year=') && !/Forest loss in 2003/.test(document.getElementById('lens-area').innerText)"
+                " || (console.log(JSON.stringify({ lens: __app.state.lens?.id, hash: location.hash, area: document.getElementById('lens-area').innerText.slice(0, 200) })), false)"),
 ]

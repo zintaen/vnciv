@@ -60,6 +60,7 @@ export function install(app) {
     });
   }
   function place() {
+    for (const o of document.querySelectorAll(OVER)) if (o !== el) ro.observe(o); // (a fixed box growing as its data lands: no body resize; observing twice is a no-op)
     const mm = document.getElementById("minimap-wrap")?.getBoundingClientRect(), row = document.getElementById("dock-row")?.getBoundingClientRect();
     const bottom = row && row.height ? innerHeight - row.top + 8 : 72, top = (document.getElementById("topbar")?.getBoundingClientRect().bottom || 48) + 8;
     const spots = [{ right: 8, bottom }, { left: 12, bottom: 12 }, { right: 8, top }];
@@ -81,7 +82,12 @@ export function install(app) {
   const soon = () => { queued ||= setTimeout(() => { queued = 0; place(); }, 50); };
   app.on("camera", show);
   addEventListener("resize", soon);
-  new ResizeObserver(soon).observe(document.body);
+  // a dock or a sheet sliding or growing into place moves no class: the end of its transition or animation re-places too
+  const moved = (e) => { if (!el.contains(e.target)) soon(); };
+  addEventListener("transitionend", moved, true);
+  addEventListener("animationend", moved, true);
+  const ro = new ResizeObserver(soon);
+  ro.observe(document.body);
   new MutationObserver((ms) => { if (ms.some((m) => !el.contains(m.target))) soon(); })
     .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "style"] });
   show(); place();

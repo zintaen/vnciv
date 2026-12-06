@@ -130,10 +130,10 @@ export function createLive(S) {
   // --- the player's figure --------------------------------------------------------------------------------------------
   /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null until init(code)
    * resolved (its LOD0 streams in: the mode shows the procedural avatar meanwhile and asks again). */
-  function figure(code) {
+  function figure(code, own = true) {
     const { id, ...opt } = lookChar(code), c = character(id, opt);
     if (!c) return null;
-    c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only)
+    if (own) c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only; another player's figure is a local's)
     const o = c.object;
     o.userData.char = c;
     const pace = paceOf(id);

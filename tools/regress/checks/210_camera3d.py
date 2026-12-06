@@ -19,7 +19,7 @@ _CROWN = ("(async () => { const T = await import('./js/vendor/three/three.module
 # (the camera eases into its first view after the load; the checks measure that view, not a state to wait on)
 FIRST_VIEW = "the player's first view after the load"
 CHECKS = [
-    *[dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot, near crowns ≤ 10 % of the view{' with the lake in frame' if city == 'hn' else ''}",
+    *[dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot facing 40 m of open street, near crowns ≤ 10 % of the view{' with the lake in frame' if city == 'hn' else ''}",
          url=f"#game={city}", init=f"localStorage.setItem('vnciv-game', JSON.stringify({{v: 1, char: {{name: 'Lan', home: 'HN', look: '021050'}}, stamps: {{}}, city: '{city}'}}))",
          ready="!!window.__app", steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),  # (a scene build on a loaded machine)
                 ("save", "r", _CROWN), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],

@@ -40,6 +40,7 @@ register("feature", {
     let b = F.b ??= F.m.body(S.px, S.py);
     if (Math.hypot(b.x - S.px, b.y - S.py) > 3) b = F.b = F.m.body(S.px, S.py); // (moved by the mode: a travel leg, a car)
     else if (!b.air && b.z === 0) { b.x = S.px; b.y = S.py; } // (the mode walked it)
+    F.t = (F.t || 0) + dt; F.peak = Math.max(F.peak || 0, b.z); // (game time and the highest feet so far: regress 251 reads them, as slow frames run the game slower than the clock)
     const want = s ? [(s[0] - S.px) / dt, (s[1] - S.py) / dt] : [0, 0];
     const own = W.occupant?.(S.px, S.py, 0.4);
     const env = { top: W.block.top, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };

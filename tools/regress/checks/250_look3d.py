@@ -50,7 +50,7 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a re
                           ("save", "src", "(() => { const n = document.querySelector('.gm-note'), b = document.querySelector('.gm-srcbtn'), h0 = n.offsetHeight; b.click(); const h1 = n.offsetHeight; b.click(); return [h0, h1 > 0, /OpenStreetMap/.test(b.textContent)]; })()"), ("save", "r", _PANEL), ("until", "document.querySelector('.gm-card').hidden", 30000), ("save", "card1", "document.querySelector('.gm-card').hidden"),
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))
 # The HUD (owner 2026-12-06): a round minimap with pixels drawn (not one flat colour) and the N badge moving as the view
 # turns (heading-up), the street under the player in capitals and its ward ("Phường Hoàn Kiếm, Hà Nội": two-level, no
 # district), the clock at the fixed hour, a landmark's name in the middle on arrival, M the scene's map (a dialog with

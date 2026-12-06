@@ -64,3 +64,17 @@ CHECKS.append(dict(name="look3d: no shore line on a pool or pond (every water bo
                    url="#game=hcm", ready="!!window.__app", init=_SAVE.replace("city: 'hn'", "city: 'hcm'"),
                    steps=[_LOADED, ("save", "r", _WATER), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.small >= 10 && S.r.lit === 0 && S.r.lake > 0.9 || (console.log(JSON.stringify(S)), false)"))
+# One person, one design (owner 2026-12-06: a chibi in a nón lá stood among the rigged people): from the first frame the
+# characters' library is in (the crowd's rigged people can be drawn), the player is a rigged figure (its LOD1 while its
+# LOD0 streams in), never the procedural avatar; another player joining is the crowd's rigged figure too.
+_POLL = ("; (() => { window.__bad = 0; let lib = false; setInterval(() => import('./js/ext/game/chars.js').then((c) => { lib = c.charIds().length > 0; }).catch(() => {}), 100);"
+         " const f = () => { const m = window.__game?.me; if (m && lib) { if (m.userData.char) window.__rig ??= 1; else window.__bad++; } requestAnimationFrame(f); }; requestAnimationFrame(f); })()")
+_PEOPLE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
+           " for (let i = 0; i < 300 && !G.me.userData.char; i++) await T(200);"
+           " G.addPeer({ id: 'look3d-peer', name: 'Mai', home: 'HN', look: '021050', x: G.px + G.cellOff[0] + 3, y: G.py + G.cellOff[1] });"
+           " const p = G.peers.get('look3d-peer'), peer = !!p?.g.userData.char; G.dropPeer('look3d-peer');"
+           " return { me: !!G.me.userData.char, bad: window.__bad, peer }; })()")
+CHECKS.append(dict(name="look3d: one person, one design: the player is rigged (never the chibi) once the characters load; another player too",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + _POLL,
+                   steps=[_LOADED, ("save", "r", _PEOPLE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.me && S.r.bad <= 2 && S.r.peer || (console.log(JSON.stringify(S)), false)"))

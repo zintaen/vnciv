@@ -38,6 +38,7 @@ import { prepareShore } from "./render/art/water.js";
 import { ants } from "./render/art/ants.js";
 import { stale } from "./app/provenance.js";
 import { now as clockNow } from "./core/clock.js";
+import { stepScale } from "./core/tiers.js";
 
 globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
 
@@ -856,6 +857,15 @@ async function main() {
     events.emit("resize", { w: cam.w, h: cam.h, dpr });
   }
 
+  // the +/− keys and the zoom buttons (ext/zoombar): one tier in or out (core/tiers.js), eased round the view's centre
+  function zoomStep(dir) {
+    const to = stepScale(cam, dir);
+    if (to == null) return false;
+    cam.zoomBy(cam.w / 2, cam.h / 2, to / (cam.zoomTarget?.scale ?? cam.scale));
+    moved();
+    requestDraw();
+    return true;
+  }
   function moved() {
     linkAt = null;
     cam.link = null;
@@ -1945,8 +1955,8 @@ async function main() {
       e.preventDefault();
       held.add(k);
       updatePan();
-    } else if (k === "+" || k === "=") { cam.zoomBy(cam.w / 2, cam.h / 2, 1.5); moved(); requestDraw(); }
-    else if (k === "-" || k === "_") { cam.zoomBy(cam.w / 2, cam.h / 2, 1 / 1.5); moved(); requestDraw(); }
+    } else if (k === "+" || k === "=") zoomStep(1);
+    else if (k === "-" || k === "_") zoomStep(-1);
     else if (k === "l") {
       const all = [null, ...lensFile.lenses];
       const step = e.shiftKey ? -1 : 1;
@@ -2081,6 +2091,7 @@ async function main() {
     flyTo(x, y, scale = cam.scale, ms = 750) { flyToVisible(x, y, scale, ms); },
     // an extension moved the camera itself (the 3D view handing back its view): count it as the user's move
     markMoved() { moved(); },
+    zoomStep,
     fitBounds,
     home: (ms) => goHome(ms),
     visibleArea: () => visibleArea(),

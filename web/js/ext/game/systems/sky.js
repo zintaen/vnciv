@@ -81,7 +81,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       // 0.002 at night), drawn as the one linear fog whose 10 % and 90 % points match the product's (three's fog is one or
       // the other; scene.fog stays a plain Fog that a ride or the 2.5D view may scale)
       const k = el > 0.25 ? 0.00035 : el > 0 ? 0.0008 + (0.00035 - 0.0008) * el / 0.25 : 0.0008 + (0.002 - 0.0008) * Math.min(1, -el / 0.2);
-      [scene.fog.near, scene.fog.far] = haze(w.fog0[0], w.fog0[1], k);
+      [scene.fog.near, scene.fog.far] = scene.userData.haze = haze(w.fog0[0], w.fog0[1], k); // (scene.userData.haze: the hour's city haze, the target the country stream eases back to: stream.js air)
       // lamps and windows: in from a sun 0.15 high (about 17:30), full at sunset, and on through the night
       const lit = Math.max(night, Math.min(1, Math.max(0, (0.15 - el) / 0.15)));
       NIGHT.uLamps.value = lit;

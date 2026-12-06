@@ -298,7 +298,7 @@ class Session {
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); this.rigPeers(); } });
+    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); } });
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
@@ -1004,14 +1004,10 @@ class Session {
     if (!this.world || p.id === this.myId) return;
     this.dropPeer(p.id);
     if (p.x || p.y) p = { ...p, x: p.x - this.cellOff[0], y: p.y - this.cellOff[1] };
-    const g = this.live?.figure(p.look, true) || this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 }); // (the crowd's rigged LOD1; the chibi only when the characters cannot load)
+    const g = this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
     g.visible = lab.visible = false;
     this.world.scene.add(g, lab);
     this.peers.set(p.id, { ...p, g, lab, cx: p.x, cy: p.y, seen: p.x || p.y ? Date.now() : 0, placed: !!(p.x || p.y) });
-  }
-  /** Peers drawn before the characters loaded (the procedural avatar) take the crowd's rigged figure. */
-  rigPeers() {
-    for (const p of this.peers.values()) if (!p.g.userData.char) { const g = this.live?.figure(p.look, true); if (!g) return; g.visible = p.g.visible; this.world.scene.remove(p.g); p.g.userData.dispose?.(); this.world.scene.add(p.g = g); }
   }
   dropPeer(id) {
     const p = this.peers.get(id);

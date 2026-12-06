@@ -200,6 +200,8 @@ const FP_RPX = 750, BLD_VIEW = 260;
 // from FP_RPX0 (s 25) to FP_RPX (s 30) the city tiles' block art fades out where the footprints replace it, and the
 // footprints fade in and rise to their height (extruded blocks: owner 2026-12-05, "real OSM buildings with height")
 const FP_RPX0 = 625, BAND = 400;
+// a square's real buildings with the whole veil: below it a house is sub-pixel, its tiles 30-40 MB held (#106)
+const sqBld = (Rpx) => Rpx >= VEIL_RPX1;
 export const builtFade = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - FP_RPX0) / (FP_RPX - FP_RPX0))); return u * u * (3 - 2 * u); };
 
 export async function install(app) {
@@ -228,6 +230,7 @@ export async function install(app) {
       for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
       const freed = had.length > 0 || bldTiles.size > 0;
       bldTiles.clear();
+      for (const ac of inflight.values()) ac.abort();
       if (freed) ver++;
       return freed;
     },
@@ -236,7 +239,8 @@ export async function install(app) {
   function load(sc) {
     if (had) return null; // (covered: nothing loads)
     sc.state = 1;
-    return fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base)).then((r) => (r.ok ? r.json() : null)).then((doc) => {
+    sc.ac = new AbortController();
+    return fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base), { signal: sc.ac.signal }).then((r) => (r.ok ? r.json() : null)).then((doc) => {
       if (had) { sc.state = 0; return; } // (covered meanwhile)
       if (!doc) { sc.state = 3; return; }
       sc.art = prepare(sc, decodeRoads(doc));
@@ -246,10 +250,23 @@ export async function install(app) {
     }).catch(() => { sc.state = 0; }); // offline: ask again next time it is in view
   }
 
+  // requests the camera has left are aborted: a fast zoom or pan does not queue every view it passed (zoom brief)
+  const inflight = new Map(); // "x/y" → AbortController
+  app.on?.("camera", () => {
+    const cam = app.cam, z = cam.zoomTarget, S = z ? Math.min(z.scale, cam.scale) : cam.scale, m = 200 / S, far = (app.w?.grid?.R ?? 25) * (z?.scale ?? cam.scale) < MIN_RPX;
+    const v = cam.view();
+    if (z) { const [ax, ay] = cam.toWorld(z.sx, z.sy), k = cam.scale / S; v.x0 = ax + (v.x0 - ax) * k; v.x1 = ax + (v.x1 - ax) * k; v.y0 = ay + (v.y0 - ay) * k; v.y1 = ay + (v.y1 - ay) * k; }
+    const out = (b) => far || b[2] < v.x0 - m || b[0] > v.x1 + m || b[3] < v.y0 - m || b[1] > v.y1 + m;
+    for (const sc of scenes.values()) if (sc.state === 1 && out(sc.box)) sc.ac?.abort();
+    if (!inflight.size || !fpIn()) return;
+    const U = FP.TILE_UNITS;
+    for (const [k, ac] of inflight) { const [x, y] = k.split("/").map(Number); if (out([x * U, y * U, (x + 1) * U, (y + 1) * U])) ac.abort(); }
+  });
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
+  let bldDrawn = 0; // (regress 250_zoom2d)
   function bldOf(b) {
     if (had) return [];
-    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; app.requestDraw?.(); }).catch(() => { FP = null; }); return []; }
+    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; ver++; app.requestDraw?.(); }) /* (ver: the layers' sig moves, so the cache draws them; without it a view that settled before the module came had none) */.catch(() => { FP = null; }); return []; }
     if (FP instanceof Promise) return [];
     const U = FP.TILE_UNITS, out = [];
     for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
@@ -257,8 +274,10 @@ export async function install(app) {
       if (bldTiles.has(k)) { const e = bldTiles.get(k); bldTiles.delete(k); bldTiles.set(k, e); if (e) out.push(e); continue; } // (most recent last)
       bldTiles.set(k, null);
       while (bldTiles.size > BLD_KEEP) bldTiles.delete(bldTiles.keys().next().value);
-      FP.getTile(x, y).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; if (e.n && app.cam.scale * app.w.grid.R >= FP_RPX0) setBuilt(builtAt, builtFade); app.requestDraw?.(); } },
-        () => bldTiles.delete(k)); // (offline: asked again next time)
+      const ac = new AbortController();
+      inflight.set(k, ac);
+      FP.getTile(x, y, ac.signal).finally(() => inflight.delete(k)).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; app.requestDraw?.(); } },
+        () => { bldTiles.delete(k); app.requestDraw?.(); });
     }
     return out;
   }
@@ -267,6 +286,7 @@ export async function install(app) {
   function fillBld(ctx, list, vp, o, a, up = 0) {
     const B = list.filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
     if (!B.length) return;
+    bldDrawn += B.length;
     ctx.save();
     ctx.globalAlpha = a;
     if (up > 0) { blocks(ctx, B, vp, o, up); ctx.restore(); return; }
@@ -316,7 +336,7 @@ export async function install(app) {
   }
   // does a loaded street tile hold footprints at (x, y)? (render/art/terrain.js: its home symbols step aside there)
   const builtAt = (x, y, Rpx) => {
-    if (Rpx < FP_RPX0 || !on || !bldOn || had || !FP || FP instanceof Promise) return false;
+    if (Rpx < FP_RPX0 || !on || !bldOn || had || !gate.ok || !FP || FP instanceof Promise) return false;
     const U = FP.TILE_UNITS;
     return !!bldTiles.get(`${Math.floor(x / U)}/${Math.floor(y / U)}`)?.n;
   };
@@ -325,13 +345,49 @@ export async function install(app) {
   // footprints step aside for its buildings by that much (never both)
   const worldAlpha = (s) => (app.atlas25d?.world ? app.atlas25d.alphaOf?.(s) ?? 0 : 0);
 
+  // All or nothing (owner 2026-12-06: no frame mixes two zooms' styles): a view's street data (squares' road docs,
+  // footprints) draws once all of it has landed; till then the sig stays put, so one re-render (main.js cross-fades it)
+  const gate = { ok: false, wait: false, keys: [], sq: [] };
+  const fpIn = () => !!FP && !(FP instanceof Promise);
+  const gateOk = () => (!gate.wait || fpIn()) && gate.sq.every((sc) => sc.state >= 2) && gate.keys.every((k) => bldTiles.get(k) || !bldTiles.has(k)); // (a failed tile: not waited for)
+  const gateSig = () => `${gateOk() ? ver : "p"}|${app.atlas25d?.world ? 1 : 0}`;
+  app.registerStaticLayer({
+    id: "streets-gate", z: 0, minRpx: MIN_RPX,
+    visible: () => on && !had,
+    sig: gateSig,
+    draw(ctx, vp, w, o) {
+      const v = [vp.x0, vp.y0, vp.x1, vp.y1], boxes = [];
+      gate.sq = [];
+      for (const sc of scenes.values()) {
+        const b = sc.box;
+        if (b[2] < v[0] || b[0] > v[2] || b[3] < v[1] || b[1] > v[3]) continue;
+        if (sc.state === 0) load(sc);
+        gate.sq.push(sc);
+        if (bldOn && sqBld(o.Rpx)) boxes.push([Math.max(b[0], v[0]), Math.max(b[1], v[1]), Math.min(b[2], v[2]), Math.min(b[3], v[3])]);
+      }
+      const U = fpIn() ? FP.TILE_UNITS : 4, nView = (Math.floor(v[2] / U) - Math.floor(v[0] / U) + 1) * (Math.floor(v[3] / U) - Math.floor(v[1] / U) + 1);
+      if (bldOn && o.Rpx >= FP_RPX0 && nView <= BLD_VIEW) boxes.push(v);
+      const keys = new Set();
+      for (const b of boxes) {
+        bldOf(b);
+        if (fpIn()) for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) keys.add(`${x}/${y}`);
+      }
+      const was = gate.ok ? gate.keys.join() : null;
+      gate.keys = [...keys];
+      gate.wait = boxes.length > 0 && !fpIn();
+      gate.ok = gateOk();
+      if (gate.ok ? was !== gate.keys.join() : was !== null) setBuilt(builtAt, builtFade);
+    },
+  });
+
   // over the city tiles (z 60: where a street tile holds footprints the tile gives way, render/map.js) and under the
   // squares' streets (z 61); none in the street tiles' gaps (no data: the terrain's home symbols and the city's blocks stay)
   app.registerStaticLayer({
     id: "footprints", z: 60.5, minRpx: FP_RPX0,
     visible: () => on && bldOn && !had,
-    sig: () => `${ver}|${app.atlas25d?.world ? 1 : 0}`,
+    sig: gateSig,
     draw(ctx, vp, w, o) {
+      if (!gate.ok) return;
       const U = FP && !(FP instanceof Promise) ? FP.TILE_UNITS : 4, b = [vp.x0, vp.y0, vp.x1, vp.y1];
       if ((Math.floor(b[2] / U) - Math.floor(b[0] / U) + 1) * (Math.floor(b[3] / U) - Math.floor(b[1] / U) + 1) > BLD_VIEW) return;
       const u = builtFade(o.Rpx), a = u * (1 - worldAlpha(vp.s));
@@ -341,8 +397,9 @@ export async function install(app) {
   app.registerStaticLayer({
     id: "streets", z: 61, minRpx: MIN_RPX, // (above the city tiles, z 60: the veil covers them inside the squares)
     visible: () => on && !!index,
-    sig: () => `${ver}|${app.atlas25d?.world ? 1 : 0}`, // (the cache re-renders whenever the zoom settles: the veil follows o.Rpx there)
+    sig: gateSig,
     draw(ctx, vp, w, o) {
+      if (!gate.ok) return;
       const s = vp.s, k = s / M_PER_UNIT; // css px per metre
       const va = veilAlpha(o.Rpx) * VEIL_MAX;
       const cache = ctx;
@@ -371,7 +428,7 @@ export async function install(app) {
         // the real buildings where the veil hides the illustrative blocks: as much as the veil, less the 2.5D world's
         // share (its own buildings, models mode past zoom 40); a darker copy one css px down-right first, as a shadow
         const fa = veilAlpha(o.Rpx) * (1 - worldAlpha(s));
-        if (fa > 0 && bldOn) {
+        if (fa > 0 && bldOn && sqBld(o.Rpx)) {
           fillBld(ctx, bldOf(sc.box), vp, o, fa, builtFade(o.Rpx));
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
@@ -486,9 +543,9 @@ export async function install(app) {
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
     get on() { return on; }, inView, simFor, bldOf, bldTiles,
-    get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
+    gate, get bldDrawn() { return bldDrawn; }, get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
     keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
     // how much a square's veil covers (x, y) at this zoom, 0..1: the hex roads under it are hidden by that much (the
     // ambient traffic on them steps aside, ext/street; the 2D probe's veiled test is this > 0.5)
-    veiledAt: (x, y, Rpx) => { const va = veilAlpha(Rpx); if (!va) return 0; let m = 0; for (const sc of scenes.values()) if (sc.state === 2) { const b = sc.box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) m = Math.max(m, va * edgeFade(sc, x, y)); } return m; } };
+    veiledAt: (x, y, Rpx) => { const va = gate.ok ? veilAlpha(Rpx) : 0; if (!va) return 0; let m = 0; for (const sc of scenes.values()) if (sc.state === 2) { const b = sc.box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) m = Math.max(m, va * edgeFade(sc, x, y)); } return m; } };
 }

@@ -1,15 +1,29 @@
 // Fun mode (owner 2026-12-06): jumps on the player's keys (../fun.js, fetched only once the master switch is on, or for
-// the settings' section). The mode calls move() on foot each frame; it answers the feet's height when fun moves the body.
+// its "Chế độ vui" settings tab). The mode calls move() on foot each frame; it answers the feet's height when fun moves the
+// body. Its keys are keys.js bindings (the Controls tab lists them too); the wall run holds the run key, the ledge none.
+import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
+import { addKey, keyOf, rebind, keyName } from "../keys.js";
 import { current } from "../mode.js";
 
+const ACTS = [["jump", " ", () => t("Jump")], ["charge", "k", () => t("Charge jump")], ["glider", "g", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
+ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => t("Fun mode"), order: 50 + i })); // (held: features' key hook below)
+
 const KEY = "vnciv-game-fun";
+// (keys chosen before the key registry, kept in this browser's fun settings: moved into keys.js once, then dropped there)
+try {
+  const o = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (o?.keys) {
+    for (const [a, k] of Object.entries(o.keys)) if (ACTS.some(([x]) => x === a) && typeof k === "string" && k !== keyOf(a)) rebind(a, k);
+    delete o.keys; localStorage.setItem(KEY, JSON.stringify(o));
+  }
+} catch { /* private mode or an old shape: the defaults */ }
 const wanted = () => { try { return !!JSON.parse(localStorage.getItem(KEY) || "null")?.on; } catch { return false; } };
 const mod = () => import("../fun.js");
 
 function attach(S, m) {
   const F = S.fun = { m, s: m.load(), b: null, at: {}, held: new Set(), pressed: new Set(), released: new Set() };
-  F.act = (k) => Object.entries(F.s.keys).filter(([id, key]) => key === k && (id === "jump" || F.s.toys[id])).map(([id]) => id);
+  F.act = (k) => ACTS.map(([a]) => a).filter((a) => keyOf(a) === k && (a === "jump" || F.s.toys[a]));
   F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) if (F.held.delete(a)) F.released.add(a); }; // (a release without its press, e.g. the key just bound, is none)
   F.blur = () => F.held.clear();
   addEventListener("keyup", F.up, true);
@@ -61,15 +75,13 @@ register("feature", {
     S.fresh = false;
     return W.surface(S.px, S.py) + b.z;
   },
-  /** ⚙️ Settings: the fun mode section (an adapter until the settings panel's "Chế độ vui" tab). */
-  settings: (S, d) => {
-    const el = document.createElement("div");
-    d.querySelector(".gm-row")?.before(el);
-    mod().then((m) => {
-      if (!current(S)) return;
-      const s = S.fun?.s || m.load();
-      m.panel(el, s, (n) => { if (n.on && !S.fun) attach(S, m); if (S.fun) S.fun.s = n; if (!n.on && S.fun?.b) { S.fun.b = null; S.funZ = 0; } });
-    }).catch((err) => console.warn("game: fun.js", err));
-  },
   exited: detach,
 });
+
+register("tab", { id: "fun", order: 20, label: () => t("Fun mode"), render(S, el) {
+  mod().then((m) => {
+    if (!current(S)) return;
+    const K = { get: keyOf, set: rebind, name: keyName, grab: (cb) => { S.capture = (e) => { e.preventDefault(); S.capture = null; cb(e); }; } }; // (mode.js onKey: the next key)
+    m.panel(el, S.fun?.s || m.load(), (n) => { if (n.on && !S.fun) attach(S, m); if (S.fun) S.fun.s = n; if (!n.on && S.fun?.b) { S.fun.b = null; S.funZ = 0; } }, K);
+  }).catch((err) => console.warn("game: fun.js", err));
+} });

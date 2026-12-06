@@ -1,6 +1,7 @@
 // Vietnamese translations (role-play mode: fun mode, web/js/ext/game/fun.js). Keys are the exact English strings passed to t().
 export default {
   "Fun mode": "Chế độ vui",
+  "Jump": "Nhảy",
   "Traversal toys, each with its own switch": "Những trò di chuyển vui, mỗi trò một công tắc riêng",
   "Space": "Phím cách",
   "Key for {what}": "Phím cho {what}",

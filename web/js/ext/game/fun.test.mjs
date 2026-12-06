@@ -129,10 +129,10 @@ F.step(b, env, inp({ aim: Math.PI / 2 }), dt);
 assert.ok(!b.rope && b.fly && v0 > 8 && Math.hypot(b.vx, b.vy) > v0 - 1, `let go: flies on ${v0} ${JSON.stringify(b)}`);
 assert.equal(F.anchor(F.body(0, 0), env, -Math.PI / 2), null, "nothing ahead to the west: no line");
 
-// settings: off by default, each toy off, keys rebindable and kept
+// settings: off by default, each toy off, the switches kept (the keys: keys.js, features.test.mjs)
 const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
 const s0 = F.load(st);
-assert.equal(s0.on, false); assert.ok(Object.values(s0.toys).every((v) => v === false)); assert.equal(s0.keys.jump, " "); assert.equal(s0.keys.charge, "k");
-F.save({ ...s0, on: true, keys: { ...s0.keys, charge: "q" } }, st);
-assert.equal(F.load(st).keys.charge, "q"); assert.equal(F.load(st).on, true);
+assert.equal(s0.on, false); assert.ok(Object.values(s0.toys).every((v) => v === false));
+F.save({ ...s0, on: true, toys: { ...s0.toys, glider: true } }, st);
+assert.equal(F.load(st).on, true); assert.equal(F.load(st).toys.glider, true); assert.equal(F.load(st).toys.swing, false);
 console.log("fun: ok");

@@ -16,9 +16,8 @@ export const ROPE_M = 40, V_MAX = 30, REEL = 10, REEL_MIN = 5; // the longest ro
 const HANDS = 1.8, REACH = 0.6; // m: a hanging body's feet under the edge, and how far its hands find one
 const R = 0.4, SUB = 0.25; // the body's radius; the longest move between two collision tests (m)
 
-// --- settings: this browser's choices. An adapter until the settings panel and key registry (keys.js, the "3D look"
-// stream) reach main: the actions keep its names (jump, charge, glider, swing; the wall run holds the mode's run key),
-// and the defaults avoid the keys in use (C photo, Q quests: play.js). ---------------------------------------------------------------
+// --- settings: this browser's switches (localStorage); the keys are keys.js bindings (features/fun.js addKey; the wall
+// run holds the mode's run key, the ledge has none) -----------------------------------------------------------------------
 const KEY = "vnciv-game-fun";
 /** The toys in the panel's order: id, its default key (null: none of its own), label, hint. */
 export const TOYS = [
@@ -33,40 +32,32 @@ export const JUMP_KEY = " ";
 export function load(st = globalThis.localStorage) {
   let o = null;
   try { o = JSON.parse(st?.getItem(KEY) || "null"); } catch { /* private mode: defaults */ }
-  const keys = { jump: JUMP_KEY, ...Object.fromEntries(TOYS.filter((x) => x.key).map((x) => [x.id, x.key])), ...(o?.keys || {}) };
-  return { on: !!o?.on, toys: Object.fromEntries(TOYS.map((x) => [x.id, !!o?.toys?.[x.id]])), keys };
+  return { on: !!o?.on, toys: Object.fromEntries(TOYS.map((x) => [x.id, !!o?.toys?.[x.id]])) };
 }
 export function save(s, st = globalThis.localStorage) { try { st?.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: this session only */ } }
-const keyName = (k) => (k === " " ? t("Space") : k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));
 
-/** The panel's section (an adapter: today inside ⚙️ Settings, later the "Chế độ vui" tab): the master switch, each toy's
- *  switch and key (click, then press a key). onChange(s) after every change. */
-export function panel(el, s, onChange) {
-  const row = (id, label, hint, on, key) => `<div class="gm-fun-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="gm-check" style="flex:1"><input type="checkbox" data-fun="${id}"${on ? " checked" : ""} style="padding:0"> <span>${esc(t(label))}<br><small class="gm-muted">${esc(t(hint))}</small></span></label>${key ? `<button type="button" class="gm-btn gm-fun-key" style="min-width:64px" data-key="${id}" aria-label="${esc(t("Key for {what}", { what: t(label) }))}">${esc(keyName(key))}</button>` : ""}</div>`;
+/** The "Chế độ vui" tab: the master switch, each toy's switch and key (click, then press a key). onChange(s) after every
+ *  change. K: the key bindings (features/fun.js: keys.js keyOf / rebind / keyName, and the mode's capture of the next key). */
+export function panel(el, s, onChange, K) {
+  const row = (id, label, hint, on, key) => `<div class="gm-fun-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="gm-check" style="flex:1"><input type="checkbox" data-fun="${id}"${on ? " checked" : ""} style="padding:0"> <span>${esc(t(label))}<br><small class="gm-muted">${esc(t(hint))}</small></span></label>${key ? `<button type="button" class="gm-btn gm-fun-key" style="min-width:64px" data-key="${id}" aria-label="${esc(t("Key for {what}", { what: t(label) }))}">${esc(K.name(key))}</button>` : ""}</div>`;
   const draw = () => {
-    el.innerHTML = `<fieldset class="gm-fs gm-fun" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:6px"><legend style="padding:0;margin-bottom:2px">${esc(t("Fun mode"))}</legend>
-      ${row("on", "Fun mode", "Traversal toys, each with its own switch", s.on, s.keys.jump)}
-      ${s.on ? `<div class="gm-fun-toys" style="display:grid;gap:6px;padding-left:22px">${TOYS.map((x) => row(x.id, x.label, x.hint, s.toys[x.id], x.key && s.keys[x.id])).join("")}</div>` : ""}</fieldset>`;
+    el.innerHTML = `<fieldset class="gm-fs gm-fun" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:6px">
+      ${row("on", "Fun mode", "Traversal toys, each with its own switch", s.on, K.get("jump"))}
+      ${s.on ? `<div class="gm-fun-toys" style="display:grid;gap:6px;padding-left:22px">${TOYS.map((x) => row(x.id, x.label, x.hint, s.toys[x.id], x.key && K.get(x.id))).join("")}</div>` : ""}</fieldset>`;
   };
   draw();
-  el.addEventListener("change", (e) => {
+  el.onchange = (e) => { // (properties, not listeners: the tab body is shared, mode/settings.js renderTab clears them)
     const id = e.target.dataset?.fun;
     if (!id) return;
     if (id === "on") s.on = e.target.checked; else s.toys[id] = e.target.checked;
     save(s); draw(); onChange(s);
-  });
-  el.addEventListener("click", (e) => {
+  };
+  el.onclick = (e) => {
     const b = e.target.closest?.("[data-key]");
     if (!b) return;
     b.textContent = t("Press a key…");
-    const grab = (k) => {
-      k.preventDefault(); k.stopImmediatePropagation();
-      removeEventListener("keydown", grab, true);
-      if (k.key !== "Escape") { s.keys[b.dataset.key === "on" ? "jump" : b.dataset.key] = k.key.toLowerCase(); save(s); onChange(s); }
-      draw();
-    };
-    addEventListener("keydown", grab, true);
-  });
+    K.grab((k) => { if (k.key !== "Escape") K.set(b.dataset.key === "on" ? "jump" : b.dataset.key, k.key.toLowerCase()); draw(); });
+  };
 }
 
 /** The glider's wing (a 3.2 m delta of cloth over the head; the figure's own axes: +z ahead), hidden until opened. */

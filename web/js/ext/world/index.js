@@ -200,9 +200,7 @@ const FP_RPX = 750, BLD_VIEW = 260;
 // from FP_RPX0 (s 25) to FP_RPX (s 30) the city tiles' block art fades out where the footprints replace it, and the
 // footprints fade in and rise to their height (extruded blocks: owner 2026-12-05, "real OSM buildings with height")
 const FP_RPX0 = 625, BAND = 400;
-// inside a square the real buildings come with the whole veil: below it a house is a quarter of a css px at a quarter of
-// the veil, nothing to see (before/after shots, s 5.2), while its street tile's JSON, ~0.7 MB parsed each and up to 40
-// held (game/detail/archive.js), cost the from-map memory gate 30-40 MB (#106)
+// a square's real buildings with the whole veil: below it a house is sub-pixel, its tiles 30-40 MB held (#106)
 const sqBld = (Rpx) => Rpx >= VEIL_RPX1;
 export const builtFade = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - FP_RPX0) / (FP_RPX - FP_RPX0))); return u * u * (3 - 2 * u); };
 
@@ -232,7 +230,7 @@ export async function install(app) {
       for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
       const freed = had.length > 0 || bldTiles.size > 0;
       bldTiles.clear();
-      for (const ac of inflight.values()) ac.abort(); // (street tiles on their way: not wanted under the cover)
+      for (const ac of inflight.values()) ac.abort();
       if (freed) ver++;
       return freed;
     },
@@ -252,13 +250,12 @@ export async function install(app) {
     }).catch(() => { sc.state = 0; }); // offline: ask again next time it is in view
   }
 
-  // A request the camera has left (out of the view and its margin, or zoomed out past the streets): aborted, so a fast
-  // zoom or pan does not queue the street tiles of every view it passed ahead of the one it lands on (zoom brief)
-  const inflight = new Map(); // "x/y" → AbortController of a street tile on its way
+  // requests the camera has left are aborted: a fast zoom or pan does not queue every view it passed (zoom brief)
+  const inflight = new Map(); // "x/y" → AbortController
   app.on?.("camera", () => {
     const cam = app.cam, z = cam.zoomTarget, S = z ? Math.min(z.scale, cam.scale) : cam.scale, m = 200 / S, far = (app.w?.grid?.R ?? 25) * (z?.scale ?? cam.scale) < MIN_RPX;
     const v = cam.view();
-    if (z) { const [ax, ay] = cam.toWorld(z.sx, z.sy), k = cam.scale / S; v.x0 = ax + (v.x0 - ax) * k; v.x1 = ax + (v.x1 - ax) * k; v.y0 = ay + (v.y0 - ay) * k; v.y1 = ay + (v.y1 - ay) * k; } // (an eased zoom out: the view it lands on)
+    if (z) { const [ax, ay] = cam.toWorld(z.sx, z.sy), k = cam.scale / S; v.x0 = ax + (v.x0 - ax) * k; v.x1 = ax + (v.x1 - ax) * k; v.y0 = ay + (v.y0 - ay) * k; v.y1 = ay + (v.y1 - ay) * k; }
     const out = (b) => far || b[2] < v.x0 - m || b[0] > v.x1 + m || b[3] < v.y0 - m || b[1] > v.y1 + m;
     for (const sc of scenes.values()) if (sc.state === 1 && out(sc.box)) sc.ac?.abort();
     if (!inflight.size || !fpIn()) return;
@@ -266,7 +263,7 @@ export async function install(app) {
     for (const [k, ac] of inflight) { const [x, y] = k.split("/").map(Number); if (out([x * U, y * U, (x + 1) * U, (y + 1) * U])) ac.abort(); }
   });
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
-  let bldDrawn = 0; // (the street tiles' footprints drawn, over all renders: regress 250_zoom2d)
+  let bldDrawn = 0; // (regress 250_zoom2d)
   function bldOf(b) {
     if (had) return [];
     if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; ver++; app.requestDraw?.(); }) /* (ver: the layers' sig moves, so the cache draws them; without it a view that settled before the module came had none) */.catch(() => { FP = null; }); return []; }
@@ -280,7 +277,7 @@ export async function install(app) {
       const ac = new AbortController();
       inflight.set(k, ac);
       FP.getTile(x, y, ac.signal).finally(() => inflight.delete(k)).then((T) => { if (bldTiles.has(k) && !had) { const e = FP.footprints(T, x, y, U, (px, py) => !waterDrawnAt(app.w, px, py, 40)); bldTiles.set(k, e); ver++; app.requestDraw?.(); } },
-        () => { bldTiles.delete(k); app.requestDraw?.(); }); // (offline: asked again next time)
+        () => { bldTiles.delete(k); app.requestDraw?.(); });
     }
     return out;
   }
@@ -348,14 +345,11 @@ export async function install(app) {
   // footprints step aside for its buildings by that much (never both)
   const worldAlpha = (s) => (app.atlas25d?.world ? app.atlas25d.alphaOf?.(s) ?? 0 : 0);
 
-  // All or nothing (zoom brief, owner 2026-12-06: no frame mixes two zooms' styles): a view's street-zoom data, the
-  // squares' road docs and the street tiles' footprints over it, is drawn only once every piece of it has landed; until
-  // then the city tiles' art stands alone. Each render works it out first (z 0, before the art asks builtAt). While it is
-  // pending the layers' sig stays put, so the tiles landing one by one re-render once, when the last is in (main.js
-  // cross-fades that swap).
+  // All or nothing (owner 2026-12-06: no frame mixes two zooms' styles): a view's street data (squares' road docs,
+  // footprints) draws once all of it has landed; till then the sig stays put, so one re-render (main.js cross-fades it)
   const gate = { ok: false, wait: false, keys: [], sq: [] };
   const fpIn = () => !!FP && !(FP instanceof Promise);
-  const gateOk = () => (!gate.wait || fpIn()) && gate.sq.every((sc) => sc.state >= 2) && gate.keys.every((k) => bldTiles.get(k) || !bldTiles.has(k)); // (a tile that failed is not waited for: asked again at the next render)
+  const gateOk = () => (!gate.wait || fpIn()) && gate.sq.every((sc) => sc.state >= 2) && gate.keys.every((k) => bldTiles.get(k) || !bldTiles.has(k)); // (a failed tile: not waited for)
   const gateSig = () => `${gateOk() ? ver : "p"}|${app.atlas25d?.world ? 1 : 0}`;
   app.registerStaticLayer({
     id: "streets-gate", z: 0, minRpx: MIN_RPX,
@@ -375,14 +369,14 @@ export async function install(app) {
       if (bldOn && o.Rpx >= FP_RPX0 && nView <= BLD_VIEW) boxes.push(v);
       const keys = new Set();
       for (const b of boxes) {
-        bldOf(b); // (asks for the missing tiles)
+        bldOf(b);
         if (fpIn()) for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) keys.add(`${x}/${y}`);
       }
       const was = gate.ok ? gate.keys.join() : null;
       gate.keys = [...keys];
       gate.wait = boxes.length > 0 && !fpIn();
       gate.ok = gateOk();
-      if (gate.ok ? was !== gate.keys.join() : was !== null) setBuilt(builtAt, builtFade); // (the art's tile caches: which homes give way)
+      if (gate.ok ? was !== gate.keys.join() : was !== null) setBuilt(builtAt, builtFade);
     },
   });
 
@@ -403,7 +397,7 @@ export async function install(app) {
   app.registerStaticLayer({
     id: "streets", z: 61, minRpx: MIN_RPX, // (above the city tiles, z 60: the veil covers them inside the squares)
     visible: () => on && !!index,
-    sig: gateSig, // (the cache re-renders whenever the zoom settles: the veil follows o.Rpx there)
+    sig: gateSig,
     draw(ctx, vp, w, o) {
       if (!gate.ok) return;
       const s = vp.s, k = s / M_PER_UNIT; // css px per metre

@@ -1,6 +1,4 @@
-// The zoom indicator (owner, 2026-12-06): the tier the map is at (core/tiers.js: Quốc gia, Vùng, Tỉnh, Thành phố, Phố),
-// a scale bar, and − / + buttons that jump one tier out or in (app.zoomStep, as the − and + keys). Above the minimap
-// on a desktop, above the bottom row on a phone. Not an opener: it opens nothing.
+// The zoom indicator (owner, 2026-12-06): the tier (core/tiers.js), a scale bar, − / + one tier (app.zoomStep). Not an opener.
 import { TIERS, tierOf, scaleBar, stepScale } from "../../core/tiers.js";
 import { lang } from "../../i18n.js";
 import { FLOATING } from "../../app/layout.js";
@@ -41,15 +39,12 @@ export function install(app) {
     out.title = tip(-1, i - 1) || (vi ? "Thu nhỏ" : "Zoom out"); inn.title = tip(1, i + 1) || (vi ? "Phóng to" : "Zoom in");
     out.setAttribute("aria-label", out.title); inn.setAttribute("aria-label", inn.title);
   }
-  // placed over the minimap (desktop) or the bottom row (phone), whichever shows; while a panel, a dock, a sheet or a
-  // story card or any other floating box (layout.js FLOATING: the attribution chip, a toast…) covers that spot (at 1024 px a left dock is a sheet over the map and the minimap under it) it moves to
-  // the first free one of: the bottom right over the bottom row, the bottom left, the top right under the top bar (and its chips);
-  // with none free it steps out (hidden; the − and + keys still work). Again on a resize and whenever the page's panels
-  // change (a class, hidden or style change outside the bar, at most every 50 ms). (regress: no visible overlay overlaps)
+  // over the minimap or the bottom row; while a floating box (layout.js FLOATING, docks, sheets) covers it, the first free
+  // spot of bottom right, bottom left, top right; none: hidden (the keys still work). Regress: no visible overlay overlaps
   const OVER = `${FLOATING}, .app-dock, .app-sheet, .jr-card`;
   const shown = (o) => { const cs = getComputedStyle(o); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0; };
   const px = (v) => (v == null ? "" : `${Math.round(v)}px`);
-  // → the shown panels the bar overlaps (none: a free spot), or [null] when the bar runs off the screen
+  // → the shown panels the bar overlaps, or [null] off the screen
   function hits() {
     const b = el.getBoundingClientRect();
     if (b.top < 0 || b.left < 0 || b.right > innerWidth || b.bottom > innerHeight) return [null];
@@ -60,14 +55,14 @@ export function install(app) {
     });
   }
   function place() {
-    for (const o of document.querySelectorAll(OVER)) if (o !== el) ro.observe(o); // (a fixed box growing as its data lands: no body resize; observing twice is a no-op)
+    for (const o of document.querySelectorAll(OVER)) if (o !== el) ro.observe(o); // (a box growing as data lands)
     const mm = document.getElementById("minimap-wrap")?.getBoundingClientRect(), row = document.getElementById("dock-row")?.getBoundingClientRect();
     const bottom = row && row.height ? innerHeight - row.top + 8 : 72, top = (document.getElementById("topbar")?.getBoundingClientRect().bottom || 48) + 8;
     const spots = [{ right: 8, bottom }, { left: 12, bottom: 12 }, { right: 8, top }];
-    if (mm && mm.height > 0) spots.unshift({ left: mm.left, bottom: innerHeight - mm.top + 8 }); // (a fixed element: hidden, an empty box)
+    if (mm && mm.height > 0) spots.unshift({ left: mm.left, bottom: innerHeight - mm.top + 8 });
     el.style.display = "";
     for (const sp of spots) {
-      for (let k = 0; k < 3; k++) { // (the top spot slides down past the chips under the top bar)
+      for (let k = 0; k < 3; k++) { // (the top spot slides down past the chips)
         Object.assign(el.style, { left: px(sp.left), right: px(sp.right), top: px(sp.top), bottom: px(sp.bottom) });
         const h = hits();
         if (!h.length) return;
@@ -78,13 +73,12 @@ export function install(app) {
     el.style.display = "none";
   }
   let queued = 0;
-  // (a timer, not a frame: a page change while the window is unfocused must not wake the frame loop; regress 130)
-  // (none while a view covers the map, the role-play: its DOM changes would re-place a bar no one sees; once it goes, once)
+  // (a timer, not a frame: regress 130; none under a cover, the role-play: once after it)
   const soon = () => { if (!app.motion?.paused?.()) queued ||= setTimeout(() => { queued = 0; place(); }, 50); };
-  app.motion?.releasable?.({ id: "zoombar", release: () => { clearTimeout(queued); queued = 0; return false; }, restore: () => { const t = () => (app.motion.paused() ? setTimeout(t, 100) : soon()); t(); } }); // (restore runs before the cover's end is final)
+  app.motion?.releasable?.({ id: "zoombar", release: () => { clearTimeout(queued); queued = 0; return false; }, restore: () => { const t = () => (app.motion.paused() ? setTimeout(t, 100) : soon()); t(); } });
   app.on("camera", show);
   addEventListener("resize", soon);
-  // a dock or a sheet sliding or growing into place moves no class: the end of its transition or animation re-places too
+  // (a dock sliding in moves no class: its transition or animation end)
   const moved = (e) => { if (!el.contains(e.target)) soon(); };
   addEventListener("transitionend", moved, true);
   addEventListener("animationend", moved, true);

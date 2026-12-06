@@ -45,7 +45,7 @@ const CSS = `
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
 .gm-set[hidden] { display: none; }
 .gm-set .gm-actions { margin: 0 0 8px; flex-wrap: wrap; gap: 6px; }
-.gm-tabs { display: flex; gap: 2px; border-bottom: 1px solid #c9a45c55; margin-bottom: 8px; overflow-x: auto; }
+.gm-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid #c9a45c55; margin-bottom: 8px; } /* (wraps: a phone cut the last tab's name) */
 .gm-tab { font: inherit; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; cursor: pointer; white-space: nowrap; }
 .gm-tab[aria-selected="true"] { color: var(--gold-bright, #ecd08e); border-bottom-color: var(--gold-bright, #ecd08e); }
 .gm-tabbody h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); }

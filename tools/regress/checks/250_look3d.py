@@ -102,4 +102,3 @@ CHECKS.append(dict(name="look3d: the Lý Thái Tổ statue stands (solid plinth)
                    url="#game=hn", ready="!!window.__app", init=_SAVE,
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _STATUE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.statue && S.r.solid && S.r.park && S.r.grass > 50 || (console.log(JSON.stringify(S)), false)"))
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))

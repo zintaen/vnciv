@@ -56,4 +56,26 @@ def _ribbon(mode):
                " || (console.log(JSON.stringify(__RB)), false)")
 
 
-CHECKS = [_check("sprites"), _check("models"), _ribbon("sprites"), _ribbon("models")]
+# a lake's islets are land (loop 2D r8, the coordinator's reading of "city art on lake islands"): the mask (lakeAt) is
+# false on each with the lake round it (5 of 8 points at one of 40-180 m: Ngũ Xá is irregular), and the map draws it as
+# land at s 40 (no lake colour at its centre; Ngũ Xá's houses are the real footprints, ext/world). Đảo Rùa (Tháp Rùa, 527 m²) was dropped by the lakes' 20 m
+# simplification (pipeline/build/ext_water2d.py encode_rings: a hole is now simplified finer, not dropped)
+ISLETS = {"Đảo Ngọc": [4129.89, 1509.89], "Đảo Rùa": [4129.82, 1511.44], "Ngũ Xá": [4123.84, 1501.32], "Châu Chử": [4122.9, 1499.91]}
+_ISL = "{" + ",".join(f"'{k}':[{x},{y}]" for k, (x, y) in ISLETS.items()) + "}"
+ISLETS_CHECK = dict(
+    name="lakes 2D: a lake's islets are land (Hoàn Kiếm's Ngọc Sơn and Tháp Rùa, Trúc Bạch's Ngũ Xá and Châu Chử)",
+    url="#at=4127,1506,40",
+    steps=[DAY,
+           ("until", "!!__app.w.lakeAt", 120000),
+           ("js", "(async () => { const A = __app, w = A.w, cam = A.cam, cv = document.getElementById('map'), WT = await import('./js/render/art/water.js'), m = await import('./dev/probe2d.js'), P = " + _ISL + ", R = {};"
+                  " for (const [k, [x, y]] of Object.entries(P)) { const rings = [0.2, 0.4, 0.6, 0.9].map((r) => { let n = 0; for (let a = 0; a < 8; a++) n += w.lakeAt(x + Math.cos(a * 0.785) * r, y + Math.sin(a * 0.785) * r) ? 1 : 0; return n; }), ring = Math.max(...rings);"
+                  " cam.stop?.(); cam.scale = 40; cam.x = x; cam.y = y; A.requestDraw(); await m.settled(20000); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await new Promise((r) => setTimeout(r, 100));"
+                  " const d = cv.width / cam.w, [sx, sy] = cam.toScreen(x, y), g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); g.drawImage(cv, Math.round(sx * d), Math.round(sy * d), 1, 1, 0, 0, 1, 1); const c = [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];"
+                  " R[k] = { lake: !!w.lakeAt(x, y), land: WT.landAt(w, x, y), ring, rings, lakeColour: c.every((v, i) => Math.abs(v - WT.LAKE_RGB[i]) <= 12), c }; }"
+                  " window.__ISL = R; })()"),
+           ("until", "!!window.__ISL", 300000)],
+    expect="Object.values(__ISL).every((r) => !r.lake && r.land && r.ring >= 5 && !r.lakeColour)"
+           " || (console.log(JSON.stringify(__ISL)), false)")
+
+
+CHECKS = [_check("sprites"), _check("models"), _ribbon("sprites"), _ribbon("models"), ISLETS_CHECK]

@@ -200,6 +200,10 @@ const FP_RPX = 750, BLD_VIEW = 260;
 // from FP_RPX0 (s 25) to FP_RPX (s 30) the city tiles' block art fades out where the footprints replace it, and the
 // footprints fade in and rise to their height (extruded blocks: owner 2026-12-05, "real OSM buildings with height")
 const FP_RPX0 = 625, BAND = 400;
+// inside a square the real buildings come with the whole veil: below it a house is a quarter of a css px at a quarter of
+// the veil, nothing to see (before/after shots, s 5.2), while its street tile's JSON, ~0.7 MB parsed each and up to 40
+// held (game/detail/archive.js), cost the from-map memory gate 30-40 MB (#106)
+const sqBld = (Rpx) => Rpx >= VEIL_RPX1;
 export const builtFade = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - FP_RPX0) / (FP_RPX - FP_RPX0))); return u * u * (3 - 2 * u); };
 
 export async function install(app) {
@@ -262,9 +266,10 @@ export async function install(app) {
     for (const [k, ac] of inflight) { const [x, y] = k.split("/").map(Number); if (out([x * U, y * U, (x + 1) * U, (y + 1) * U])) ac.abort(); }
   });
   // the square's footprints: the street tiles over its box, each derived once (bldTiles) and redrawn from the cache
+  let bldDrawn = 0; // (the street tiles' footprints drawn, over all renders: regress 250_zoom2d)
   function bldOf(b) {
     if (had) return [];
-    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; app.requestDraw?.(); }).catch(() => { FP = null; }); return []; }
+    if (!FP) { FP = import("./footprints.js").then((m) => { FP = m; ver++; app.requestDraw?.(); }) /* (ver: the layers' sig moves, so the cache draws them; without it a view that settled before the module came had none) */.catch(() => { FP = null; }); return []; }
     if (FP instanceof Promise) return [];
     const U = FP.TILE_UNITS, out = [];
     for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) {
@@ -284,6 +289,7 @@ export async function install(app) {
   function fillBld(ctx, list, vp, o, a, up = 0) {
     const B = list.filter((e) => e.n && e.box[2] > vp.x0 && e.box[0] < vp.x1 && e.box[3] > vp.y0 && e.box[1] < vp.y1);
     if (!B.length) return;
+    bldDrawn += B.length;
     ctx.save();
     ctx.globalAlpha = a;
     if (up > 0) { blocks(ctx, B, vp, o, up); ctx.restore(); return; }
@@ -363,7 +369,7 @@ export async function install(app) {
         if (b[2] < v[0] || b[0] > v[2] || b[3] < v[1] || b[1] > v[3]) continue;
         if (sc.state === 0) load(sc);
         gate.sq.push(sc);
-        if (bldOn && veilAlpha(o.Rpx) > 0) boxes.push([Math.max(b[0], v[0]), Math.max(b[1], v[1]), Math.min(b[2], v[2]), Math.min(b[3], v[3])]);
+        if (bldOn && sqBld(o.Rpx)) boxes.push([Math.max(b[0], v[0]), Math.max(b[1], v[1]), Math.min(b[2], v[2]), Math.min(b[3], v[3])]);
       }
       const U = fpIn() ? FP.TILE_UNITS : 4, nView = (Math.floor(v[2] / U) - Math.floor(v[0] / U) + 1) * (Math.floor(v[3] / U) - Math.floor(v[1] / U) + 1);
       if (bldOn && o.Rpx >= FP_RPX0 && nView <= BLD_VIEW) boxes.push(v);
@@ -428,7 +434,7 @@ export async function install(app) {
         // the real buildings where the veil hides the illustrative blocks: as much as the veil, less the 2.5D world's
         // share (its own buildings, models mode past zoom 40); a darker copy one css px down-right first, as a shadow
         const fa = veilAlpha(o.Rpx) * (1 - worldAlpha(s));
-        if (fa > 0 && bldOn) {
+        if (fa > 0 && bldOn && sqBld(o.Rpx)) {
           fillBld(ctx, bldOf(sc.box), vp, o, fa, builtFade(o.Rpx));
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
@@ -543,7 +549,7 @@ export async function install(app) {
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
     get on() { return on; }, inView, simFor, bldOf, bldTiles,
-    gate, get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
+    gate, get bldDrawn() { return bldDrawn; }, get bld() { return bldOn; }, set bld(v) { bldOn = !!v; ver++; app.requestDraw?.(); }, // (the footprints; off only for web/dev/squares2d.js's before/after)
     keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE,
     // how much a square's veil covers (x, y) at this zoom, 0..1: the hex roads under it are hidden by that much (the
     // ambient traffic on them steps aside, ext/street; the 2D probe's veiled test is this > 0.5)

@@ -169,6 +169,19 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const pc = new Map(), t1 = F.find((f) => f.a?.domain === "person")?.t;
   let people = 0;
   for (const f of F) if (f.a?.domain === "person" && f.t === t1) { people++; const k = `${Math.floor(f.x * cam.scale / 128)},${Math.floor(f.y * cam.scale / 128)}`; pc.set(k, (pc.get(k) || 0) + 1); }
+  // lifeTall: the tallest person or animal drawn on a model in metres (unit m), css px (its true height × its drawn px per
+  // metre; 1.7 m without one), and tilt: the 2.5D world's height px per metre here (0 off the band): a figure against the
+  // houses beside it (zoom brief: giants as tall as a house in TP.HCM's streets at s 160)
+  let lifeTall = 0;
+  for (const f of F) if ((f.a?.domain === "person" || f.a?.domain === "animal") && f.unitKind === "m") lifeTall = Math.max(lifeTall, f.u * (f.a.visual?.scale?.true_m?.[1] || 1.7));
+  const st2 = A.twofive?.stats;
+  if (st2 && st2.mode === "models") { // (models mode: the size the 2.5D layer draws each figure at, its trace: [sheet, id, px per m, carrier px, w, len, unit, h])
+    st2.trace = [];
+    for (let i = 0; i < 6; i++) { A.requestDraw(); await raf(); }
+    for (const e of st2.trace) if (e[6] === "m" && !(e[3] > 0)) lifeTall = Math.max(lifeTall, e[2] * (e[7] || 1.7));
+    st2.trace = null;
+  }
+  const tilt = (A.atlas25d?.stats?.q || 0) * cam.scale / 200;
   const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
   // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
   // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
@@ -211,6 +224,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
     swarm,
     people,
     peopleDens,
+    lifeTall: +lifeTall.toFixed(1),
+    tilt: +tilt.toFixed(3),
     habitat: habitat.length,
     habitatAt: brief(habitat),
     overSea: sea.length,

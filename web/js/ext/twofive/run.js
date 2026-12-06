@@ -11,12 +11,12 @@
 // WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
 // from the same models (tools/twofive_bake.py), else their old stickers.
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
-import { azimuthAt, unitsPerM, localOf } from "./proj.js";
+import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
 import { archetypesOf, buildingHeight, loadDomain } from "../../core/entities.js";
-import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
+import { symbolPxPerM, worldLaw, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000, LAMP_MIN_PX = 0.8;
@@ -152,7 +152,7 @@ export function start(app) {
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m,
   // carrier px, width m, length m, unit ("true": at true size, off the law), height m].
-  const lawAt = (r) => BOOST.m * symbolPxPerM(r); // (the law's band fade is already the fastest core/rules scaleContinuity allows)
+  const lawAt = (r) => worldLaw(BOOST.m * symbolPxPerM(r), r, (app.atlas25d?.stats?.q || 0) / OBLIQUE); // (the law's band fade is already the fastest core/rules scaleContinuity allows; in the 2.5D world eased to true size, core/scale.js worldLaw)
   const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at

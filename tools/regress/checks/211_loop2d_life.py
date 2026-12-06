@@ -155,3 +155,16 @@ CHECKS = [
 ]
 
 CHECKS += models_variants(CHECKS)
+
+# In the 2.5D world (models mode past 40) people and animals stand at about their true size against the houses: never
+# over max(a storey, 6 px) tall, a storey being 3 m at the world's height px per metre there (zoom brief: figures on the
+# 2D size law stood as tall as the houses in TP.HCM's streets at s 160; ext/people/index.js figK). 10:00 (the walkers out).
+CHECKS += [
+    dict(name="rules 2D (models): in the 2.5D world people and animals stand smaller than the houses (TP.HCM, Hoàn Kiếm; s 60, 160)",
+         url="?twofive=1#at=4626,7232,160",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
+                ("until", "__app.cam.scale >= 150 && __app.atlas25d?.stats.mode === 'world' && __app.atlas25d.stats.queued === 0", 240000),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 160], [4626, 7232, 60], [4131, 1511, 160], [4131, 1511, 60]]) { R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); } window.__GT = R; })"),
+                ("until", "!!window.__GT", 240000)],
+         expect="__GT.some((r) => r.people > 20) && __GT.every((r) => r.tilt > 0 && r.lifeTall <= Math.max(3 * r.tilt, 6) * 1.1) || (console.log(JSON.stringify(__GT.map((r) => [r.Rpx, r.tilt, r.people, r.lifeTall]))), false)"),
+]

@@ -45,3 +45,14 @@ CHECKS = [
          steps=steps([("click", ".gm-chatbtn"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]),
          expect=EXPECT),
 ]
+# another player is drawn as the locals are (mode.js addPeer: live.js figure, the characters' own model and rig, painted
+# by their look), not the translucent procedural avatar; the name plate stays. The peer here has the player's own look,
+# so the two figures are the same character.
+CHECKS.append(dict(name="peers: another player is the rigged character of their look (as the player and the locals), with the name plate",
+                   url="#game=hn", init=SAVE, ready="!!window.__app",
+                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
+                          ("js", ROOM), ("until", "__game.peers.get('zz000001')?.g.userData.char && __game.peers.get('zz000001').g.visible", 60000),
+                          ("save", "p", "(() => { const p = __game.peers.get('zz000001'); let ghost = false; p.g.traverse((o) => { if (o.material?.transparent && o.material.opacity < 1) ghost = true; });"
+                                        " return [p.g.userData.char.id, __game.me.userData.char?.id, ghost, p.lab.visible, !!p.g.parent]; })()"),
+                          ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.p[0] && S.p[0] === S.p[1] && S.p[2] === false && S.p[3] === true && S.p[4] === true || (console.log(JSON.stringify(S.p)), false)"))

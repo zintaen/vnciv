@@ -90,3 +90,21 @@ CHECKS.append(dict(name="fun3d: the \"Chế độ vui\" tab: old fun keys move i
                    steps=_STEPS(_TAB),
                    expect="S.r.moved.join() === 'true,u' && S.r.off.join() === 'false,1' && S.r.on[0] === 7 && S.r.on[1] === 'Space,R,G,U' && S.r.rebound === 'Space,R,G,Y'"
                           " && S.r.listed.split(',').length === 4 && S.r.listed.includes('Y') && S.r.glider.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"))
+
+# No interaction prompt off the ground (features/fun.js S.air: a jump, the glider, the swing, a wall run; mode.js
+# checkNear): beside a scene item (a landmark, a market: the prompt shows), a charged jump hides the prompt in the air,
+# the glider keeps it hidden while still within the item's reach, and it shows again on the ground there.
+_PROMPT = ("(async () => { " + _H +
+           " const P = () => !document.querySelector('.gm-prompt').hidden; let spot = null;"
+           " for (const it of W.items) { for (let a = 0; a < 16 && !spot; a++) { const x = it.x + Math.cos(a / 2.55) * it.r * 0.3, y = it.y + Math.sin(a / 2.55) * it.r * 0.3; if (it.r >= 20 && !W.solid(x, y, 0.6) && W.block.top(x, y, 0.6) === 0) spot = [x, y, it]; } if (spot) break; }"
+           " if (!spot) return ['no spot'];"
+           " const home = async () => { G.px = spot[0]; G.py = spot[1]; G.fun.b = null; await game(0.6); await until(P, 20000); return P(); };"
+           " const before = await home();"
+           " k('keydown', 'k'); await T(1100); k('keyup', 'k'); await until(() => G.fun.b?.air && G.funZ > 1, 60000); await game(0.4); const jump = [G.air, P()];"
+           " k('keydown', 'g'); k('keyup', 'g'); await until(() => G.fun.b.glide, 20000); await game(0.4);"
+           " const glide = [G.fun.b.glide, P(), Math.hypot(G.px - spot[2].x, G.py - spot[2].y) < spot[2].r];"
+           " await until(() => !G.fun.b.air, 120000); const after = await home();"
+           " return [before, jump, glide, after]; })()")
+CHECKS.append(dict(name="fun3d: no interaction prompt in the air (a jump, the glider); it shows again on the ground",
+                   url="#game=hn", ready="!!window.__app", init=_INIT % "{charge: true, glider: true}", steps=_STEPS(_PROMPT),
+                   expect="S.r[0] === true && S.r[1].join() === 'true,false' && S.r[2].join() === 'true,false,true' && S.r[3] === true || (console.log(JSON.stringify(S.r)), false)"))

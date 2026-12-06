@@ -119,7 +119,7 @@ export function attach(S) {
   function clock() {
     const h = S.fixedHour() ?? vnHour(clockNow()), hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
     const wx = freshWeather(S.clock?.weather);
-    const sky = !wx ? "" : wx.mm > 0.5 ? t("Rain") : wx.cloud > 70 ? t("Overcast") : wx.cloud > 30 ? t("Partly cloudy") : t("Clear");
+    const sky = !wx ? "" : wx.mm > 0.5 ? t("Rain") : wx.cloud > 70 ? t("Overcast") : wx.cloud > 30 ? t("Partly cloudy") : t("Clear sky");
     el.querySelector(".gm-clock b").textContent = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
     el.querySelector(".gm-clock small").textContent = wx ? `${sky} · ${Math.round(wx.t)}°C` : "";
   }

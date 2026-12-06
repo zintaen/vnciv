@@ -117,7 +117,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
         if (lms.length) lmLod(lodCfg);
       }
     },
-    setDay({ night }) { LM_NIGHT.value = night; },
+    setDay({ lit }) { LM_NIGHT.value = lit; }, // (floodlights with the lamps: systems/sky.js lit)
     levels() { for (const s of lms) s.key = ""; },
   };
 } });

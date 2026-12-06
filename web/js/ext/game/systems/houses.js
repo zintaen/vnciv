@@ -22,7 +22,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
   const lmRows = C.lmRows || [], lmHide = hidden(lmRows);
   // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
-  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]);
+  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]).concat((C.statues || []).map((r) => [r.x, r.y, 6])); // (a statue's own small OSM block: its plinth, drawn by systems/landmarks.js)
   // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
   // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
   const under = new Set();

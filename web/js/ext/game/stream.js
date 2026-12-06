@@ -426,6 +426,9 @@ export function createStream(world, o) {
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
   const setStage = (st) => { stageNow = st; groundStage(st); cover?.setStage(st); };
-  const api = { setStage, update, heightAt, heightRaw, groundPaint: groundAt2, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; }, regionAt, get cover() { return cover; } };
+  /** Inside the scene square (desktop, owner 2026-12-06): a park's lawn height at scene metres (x, y), off its paths,
+   *  buildings and the things standing on it, else null (cover.js: grass blades in the city's parks). */
+  const inPark = (x, y) => { const h = W?.park?.(x, y) ?? -Infinity; return h > -Infinity && (W.space?.clear?.(x, y) ?? 9) > 1 && !W.block.hit(x, y, 0.8) && !W.space?.occ?.hit(x, y, 0.4) ? h : null; };
+  const api = { inPark, setStage, update, heightAt, heightRaw, groundPaint: groundAt2, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; }, regionAt, get cover() { return cover; } };
   return api;
 }

@@ -19,6 +19,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
   const lmFades = [], LM_FADE = 0.6;
   let lmBusy = 0;
   const lmGeo = landmarkModels(C, ground);
+  w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
     // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their
@@ -186,5 +187,24 @@ function landmarkModels(C, ground) {
     const hd = new Vector3(head.x, ground(head.x, head.y) + 14, -head.y), dir = Math.atan2(head.x - tail.x, -(head.y - tail.y));
     parts.push([new SphereGeometry(3.2, 12, 10), "#d9a521", M(hd.x, hd.y, hd.z, 0, dir, 0, 1, 0.8, 1.5)], [new ConeGeometry(0.8, 3, 6), "#b3801a", M(hd.x, hd.y + 3, hd.z, -0.5, dir)]);
   }
+  for (const r of C.statues || []) at(r, statue(r)); // (owner 2026-12-06: Lý Thái Tổ, Trần Hưng Đạo, … on their plinths)
   return parts.length ? merge(parts) : null;
+}
+
+/** A statue (landmarks.json "Tượng …" rows, tier C: no model, no OSM outline) on a granite plinth: a robed standing
+ *  figure from primitives (our own silhouette, not a likeness), bronze, or white stone for a sacred one (Phật, Quan Âm,
+ *  Đức Mẹ, Bồ Tát, Thánh); turned by its id (OSM gives no facing). (mode.js C.statues: not the dove, not the rice ear.) */
+export function statue(r) {
+  const c = /Phật|Quan Âm|Đức Mẹ|Đức Bà|Bồ Tát|Thánh/i.test(r.name) ? "#e6e2d6" : "#4f5a44", g = "#8d8a84", s = 1.9, y = 4.4; // (bronze with its green patina)
+  let h = 0; for (const ch of String(r.id || r.name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const yaw = (h % 360) * (Math.PI / 180), R = new Matrix4().makeRotationY(yaw), P = (m) => R.clone().multiply(m);
+  return [
+    [box(5, 0.6, 5), g, P(M(0, 0.3, 0))], [box(3.4, 3.4, 3.4), "#9a958c", P(M(0, 2.3, 0))], [box(3.8, 0.4, 3.8), g, P(M(0, 4.2, 0))],
+    [new CylinderGeometry(0.35 * s, 0.62 * s, 1.5 * s, 10), c, P(M(0, y + 0.75 * s, 0))], // robe
+    [new CylinderGeometry(0.3 * s, 0.36 * s, 0.75 * s, 10), c, P(M(0, y + 1.875 * s, 0))], // torso
+    [box(0.95 * s, 0.22 * s, 0.42 * s), c, P(M(0, y + 2.2 * s, 0))], // shoulders
+    [new SphereGeometry(0.2 * s, 10, 8), c, P(M(0, y + 2.52 * s, 0))], // head
+    [new CylinderGeometry(0.09 * s, 0.11 * s, 0.8 * s, 6), c, P(M(-0.48 * s, y + 1.8 * s, 0, 0, 0, -0.12))], // an arm down
+    [new CylinderGeometry(0.09 * s, 0.11 * s, 0.8 * s, 6), c, P(M(0.48 * s, y + 2.2 * s, 0.32 * s, 1.15, 0, 0))], // an arm raised ahead
+  ];
 }

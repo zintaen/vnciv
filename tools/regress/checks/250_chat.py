@@ -1,9 +1,11 @@
 """tools/regress checks: the role-play's free-text chat panel (owner 2026-12-06; web/js/ext/game/chat.js, features/chat.js).
-The suite's server has no Worker (no presence rooms): the page is told it is online (?api=1, then __game.online) and the
+The suite's server has no Worker (no presence rooms): the page is told it is online (__game.online) and the
 server's lines are handed to the mode's hook as net.js would. The server's side is worker/chat.test.mjs."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
-SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
+# (the page told it is online and signed in asks /api: answered here as an empty JSON, so no request reaches the static server)
+API = "{ const f = window.fetch; window.fetch = (u, o) => /\\/api\\//.test(String(u)) ? Promise.resolve(new Response('{}', {headers: {'Content-Type': 'application/json'}})) : f(u, o); }"
+SAVE = API + "; localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 LINES = ("__game.myId = 'me000001'; __game.hooks('chatLine', {id: 'abcd1234', from: 'zz', k: '0123456789ab', name: 'Bình', text: 'xin chào cả nhà', near: 1});"
          " __game.hooks('chatLine', {id: 'abcd1235', from: 'me000001', k: 'aaaaaaaaaaaa', name: 'Lan', text: 'chào Bình'})")
 # another player 3 m away (as a welcome would add one), so its line's bubble shows over it
@@ -41,7 +43,7 @@ EXPECT = ("S.hud.join() === '1,0' && S.guest.join() === 'true,true,true,true' &&
           " && S.esc.join() === 'true,true' || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
     dict(name="chat: Enter opens the panel; the first open shows the notice; a guest sees \"sign in\"; lines, bubbles, mute; Esc closes it; no emote buttons",
-         url="?api=1#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
+         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
     dict(name="chat (phone): the 💬 button opens the same panel",
-         url="?api=1#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app", steps=steps(("click", ".gm-chatbtn")), expect=EXPECT),
+         url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app", steps=steps(("click", ".gm-chatbtn")), expect=EXPECT),
 ]

@@ -4,7 +4,6 @@
 // kept on this device; a block also asks the server to stop lines both ways. A report names a line by its id.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { apiHost } from "./net.js";
 import { NEAR_PREFIX, BLOCK_KEY, MUTE_KEY } from "./features/chat.js";
 
 const MAX = 160, KEEP = 50, BUBBLE = 48, LIST = 30, SEEN = "vnciv-chat-seen";
@@ -76,7 +75,7 @@ export function attach(S) {
   function gate() { // who may write here: offline, a guest, a ban, or the form
     const g = $(".gm-chat-gate"), { mute, block } = lists(), n = new Set([...mute, ...block]).size;
     let html = "";
-    if (!apiHost() || S.online === false) html = esc(t("Chat works when you play online at atlasvn.online."));
+    if (!S.online) html = esc(t("Chat works when you play online at atlasvn.online."));
     else if (!S.player) html = `${esc(t("Sign in to chat. Guests see who is around but cannot chat."))} <button type="button" class="gm-btn" data-c="signin">🔑 ${esc(t("Sign in"))}</button>`;
     else if (S.chatOn === "ban") html = esc(t("You can't chat right now."));
     g.innerHTML = html;

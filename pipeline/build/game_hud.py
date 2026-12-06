@@ -97,12 +97,13 @@ def build():
         c["ky"] = R_M * math.pi / 180
         c["kx"] = c["ky"] * math.cos(math.radians(c["lat"]))
     W, q = wards(cities)
+    SOURCES = ["h3_osm_vietnam"] + json.load(open(ROOT / "web/data/communes.json")).get("sources", [])  # streets: OSM; wards: communes.json's
     S = streets(cities)
     OUT.mkdir(parents=True, exist_ok=True)
     total = 0
     for c in cities:
         names = sorted(S[c["id"]])
-        doc = {"v": 1, "osm_date": man.get("osm_date"), "q": q,
+        doc = {"v": 1, "osm_date": man.get("osm_date"), "q": q, "sources": SOURCES,  # (test_licence: the registry ids)
                "streets": [[n, S[c["id"]][n]] for n in names],  # [name, [[x, y, …] per way]] (scene metres)
                "wards": W[c["id"]]}  # [full name, province abbr, [ring (map units × q)]]
         f = OUT / f"{c['id']}.json"

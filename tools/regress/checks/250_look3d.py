@@ -42,7 +42,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
-          " const fov = G.fov; // (the view's field of view; the camera eases to it) v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
+          " const fov = G.fov; /* (the view's field of view; the camera eases to it) */ v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
           " return { top, emo, open, tabs, fx, cap, byI, byW, back, fov }; })()")
 CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself; the sources one line, the note one click away",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view')",

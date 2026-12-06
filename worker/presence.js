@@ -6,7 +6,7 @@
 import manifest from "../web/data/game/manifest.json" with { type: "json" };
 import questData from "../web/data/game/quests.json" with { type: "json" };
 import { activeEvents, nextChange, STORMS_URL } from "../web/js/ext/game/events.js";
-import { cleanChat, chatKey, account, chatRate, keepReport, NEAR_CHAT_M, RING, BLOCKS } from "./chat.js";
+import { cleanChat, chatKey, account, chatRate, keepReport, confirmAge, chatState, NEAR_CHAT_M, RING, BLOCKS } from "./chat.js";
 // one room per role-play scene (G2: the 65 scenes of web/data/game/manifest.json, bundled in at deploy)
 export const ROOMS = manifest.cities.map((c) => c.id);
 // G5d: rooms keyed by region cells: "c<ix>-<iy>", the 25.6 km cell (128 atlas map units, one z7 country tile) that holds
@@ -43,6 +43,11 @@ export const NEAR_M = 400; // positions are relayed only to players within this 
 export const MAX_MSG = 600; // UTF-16 units (a 160-character chat line of emoji is 320)
 export const PID_HEADER = "X-Vnciv-Player"; // worker/index.js → Room: the signed-in account (set there from the cookie, never by a client)
 const RATE = 8, BURST = 16; // messages per second per socket (token bucket); 3 overflows in a row close the socket
+// Tag (owner 2026-12-06): a signed-in player challenges another within TAG_ASK_M; on "yes" the challenger is "it" and
+// chases for TAG_MS; a touch (the two last positions within TAG_HIT_M) passes "it" on, with TAG_SAFE before it can pass back.
+// Whoever is not "it" when the time runs out wins. The game lives on the two sockets' attachments only (nothing stored).
+export const TAG_ACTS = ["ask", "yes", "no", "hit", "quit"];
+export const TAG_ASK_M = 30, TAG_HIT_M = 3, TAG_MS = 90e3, TAG_SAFE = 3e3, TAG_ASK_MS = 20e3, TAG_GAP = 5e3;
 const WORLD_M = 16000; // |x|, |y| bound (metres from a scene's centre, or G5d a region cell's: 12.8 km + a scene's half)
 
 // A display name: 2–20 letters, digits, spaces and . - _ ' (any script); no links, no control characters.
@@ -79,8 +84,13 @@ export function parseClient(raw) {
     }
     case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; } // (emotes and greetings: old clients; the page has chat since 2026-12-06)
     case "chat": return typeof m.text === "string" ? { t: "chat", text: m.text, near: m.near === true } : null; // (its text: chat.js cleanChat, with an answer)
+    case "age": return m.ok === true ? { t: "age" } : null; // ("I am 13 or older", once per account: chat.js confirmAge)
     case "report": return typeof m.m === "string" && /^[0-9a-f]{8}$/.test(m.m) ? { t: "report", m: m.m } : null;
     case "block": return Array.isArray(m.k) && m.k.length <= BLOCKS && m.k.every((k) => typeof k === "string" && /^[0-9a-f]{12}$/.test(k)) ? { t: "block", k: [...new Set(m.k)] } : null; // (the whole list: it replaces the last)
+    case "tag": { // (a challenge to tag and its game: Room.tag)
+      const to = typeof m.to === "string" && /^[0-9a-f]{8}$/.test(m.to) ? m.to : null;
+      return TAG_ACTS.includes(m.a) && (to || m.a === "hit" || m.a === "quit") ? { t: "tag", a: m.a, ...(to ? { to } : {}) } : null;
+    }
     case "greet": { const g = idx(m.g, N_GREETS); return g == null ? null : { t: "greet", g }; }
     default: return null;
   }
@@ -193,7 +203,7 @@ export class Room {
       Object.assign(a, { name: acc?.name || m.name, home: m.home, look: m.look, x: a.x ?? 0, y: a.y ?? 0, r: a.r ?? 0 });
       ws.serializeAttachment(a);
       const peers = this.others(ws).map((s) => s.deserializeAttachment()).filter((p) => p?.home).map(peer); // everyone's name and look; positions follow from nearby players
-      send(ws, { t: "welcome", id: a.id, peers, n: this.count(), shard: parseRoom(a.room)?.shard ?? 0, chat: !a.pid ? "guest" : acc.until ? "ban" : "on", ...(acc?.until ? { until: acc.until } : {}) });
+      send(ws, { t: "welcome", id: a.id, peers, n: this.count(), shard: parseRoom(a.room)?.shard ?? 0, chat: chatState(acc), ...(acc?.until ? { until: acc.until } : {}) });
       send(ws, { t: "events", list: await eventsNow(this.env, now) });
       await this.arm(now);
       const msg = JSON.stringify({ t: "join", p: peer(a), n: this.count() });
@@ -202,7 +212,8 @@ export class Room {
       return;
     }
     if (!a.home) { ws.serializeAttachment(a); return; } // nothing before hello
-    if (m.t === "chat" || m.t === "report" || m.t === "block") { ws.serializeAttachment(a); return this.chat(ws, a, m, now); }
+    if (m.t === "chat" || m.t === "report" || m.t === "block" || m.t === "age") { ws.serializeAttachment(a); return this.chat(ws, a, m, now); }
+    if (m.t === "tag") return this.tag(ws, a, m, now);
     let out;
     if (m.t === "pos") { a.x = m.x; a.y = m.y; a.r = m.r; out = { t: "pos", id: a.id, x: m.x, y: m.y, r: m.r }; }
     else if (m.t === "emote") out = { t: "emote", id: a.id, e: m.e };
@@ -220,6 +231,7 @@ export class Room {
   async chat(ws, a, m, now) {
     if (m.t === "block") { a.blocks = m.k; return ws.serializeAttachment(a); }
     if (!a.pid) return send(ws, { t: "chatx", s: "guest" });
+    if (m.t === "age") { await confirmAge(this.env, a.pid, now); return send(ws, { t: "chatx", s: chatState(await account(this.env, a.pid, now)) }); }
     if (m.t === "report") {
       const line = this.ring.get(m.m);
       if (!line || line.pid === a.pid) return;
@@ -228,7 +240,7 @@ export class Room {
     const c = cleanChat(m.text);
     if (c.e) return send(ws, { t: "chatx", s: c.e });
     const acc = await account(this.env, a.pid, now);
-    if (!acc || acc.until) return send(ws, { t: "chatx", s: "ban", ...(acc?.until ? { until: acc.until } : {}) });
+    if (chatState(acc) !== "on") return send(ws, { t: "chatx", s: chatState(acc), ...(acc?.until ? { until: acc.until } : {}) });
     if (!(await chatRate(this.env, a.pid, now))) return send(ws, { t: "chatx", s: "slow" });
     const id = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
     this.ring.set(id, { id, pid: a.pid, room: a.room, text: c.text, at: now });
@@ -241,6 +253,43 @@ export class Room {
       if (m.near && Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) > NEAR_CHAT_M) continue;
       send(s, msg);
     }
+  }
+
+  // --- tag (TAG_* above) --------------------------------------------------------------------------------------------
+  tag(ws, a, m, now) {
+    const x = (s) => { ws.serializeAttachment(a); return send(ws, { t: "tag", a: "x", s }); };
+    if (!a.pid) return x("guest");
+    const live = (p) => p.tg && p.tg.end > now;
+    const find = (id) => this.others(ws).find((s) => s.deserializeAttachment()?.id === id);
+    const id = m.to ?? a.tg?.w, s = id && find(id), b = s?.deserializeAttachment();
+    const both = (mine, theirs) => { ws.serializeAttachment(a); s.serializeAttachment(b); send(ws, { t: "tag", ...mine }); send(s, { t: "tag", ...theirs }); };
+    if (m.a === "hit" || m.a === "quit") {
+      if (!live(a)) { delete a.tg; return ws.serializeAttachment(a); }
+      if (!b || b.tg?.w !== a.id) { delete a.tg; return x("left"); }
+      if (m.a === "quit") { delete a.tg; delete b.tg; return both({ a: "end", s: "quit" }, { a: "end", s: "quit", name: a.name }); }
+      if (!a.tg.it || now < a.tg.safe || Math.hypot(a.x - b.x, a.y - b.y) > TAG_HIT_M) return ws.serializeAttachment(a);
+      const left = a.tg.end - now, safe = now + TAG_SAFE;
+      a.tg = { ...a.tg, it: false, safe }; b.tg = { ...b.tg, it: true, safe };
+      return both({ a: "it", it: false, left }, { a: "it", it: true, left });
+    }
+    // (a blocked player is "gone": a block is never revealed)
+    if (!b?.pid || !b.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck)) return x("gone");
+    if (m.a === "ask") {
+      if (now - (a.askAt || 0) < TAG_GAP) return x("slow");
+      if (Math.hypot(a.x - b.x, a.y - b.y) > TAG_ASK_M) return x("far");
+      if (live(a) || live(b)) return x("busy");
+      a.ask = { to: b.id, at: now }; a.askAt = now;
+      ws.serializeAttachment(a);
+      return send(s, { t: "tag", a: "ask", from: a.id, name: a.name });
+    }
+    if (b.ask?.to !== a.id) return x("gone");
+    const fresh = now - b.ask.at <= TAG_ASK_MS;
+    delete b.ask;
+    if (m.a === "no") { s.serializeAttachment(b); return send(s, { t: "tag", a: "no", name: a.name }); }
+    if (!fresh || live(a) || live(b)) { s.serializeAttachment(b); return x(fresh ? "busy" : "gone"); }
+    const end = now + TAG_MS, safe = now + TAG_SAFE;
+    b.tg = { w: a.id, it: true, end, safe }; a.tg = { w: b.id, it: false, end, safe };
+    return both({ a: "go", w: b.id, name: b.name, it: false, left: TAG_MS }, { a: "go", w: a.id, name: a.name, it: true, left: TAG_MS });
   }
 
   // Wake when a date-based event starts or ends (and every STORM_MS for storms) while anyone is here; push the list.
@@ -266,6 +315,10 @@ export class Room {
     const a = ws.deserializeAttachment();
     try { ws.close(1000, "bye"); } catch { /* already closed */ }
     if (!a?.home) return;
+    if (a.tg?.end > Date.now()) { // (a tag game ends when one of the two leaves)
+      const s = this.others(ws).find((o) => o.deserializeAttachment()?.id === a.tg.w), b = s?.deserializeAttachment();
+      if (b?.tg?.w === a.id) { delete b.tg; s.serializeAttachment(b); send(s, { t: "tag", a: "end", s: "left", name: a.name }); }
+    }
     const msg = JSON.stringify({ t: "leave", id: a.id, n: this.count(ws) });
     for (const s of this.others(ws)) send(s, msg);
     await this.report(ws);

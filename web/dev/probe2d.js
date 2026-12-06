@@ -113,6 +113,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
   // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
   for (const t0 = performance.now(); blurred && performance.now() - t0 < 10000; ) F = await figures(ms, trace);
+  // (the city art's ground judged now, from the state the figures were drawn in: the awaits below (the roads, the
+  // bridges) let a lazy chunk (the sites, the lakes) move the blocks, and a walker drawn on a street read as on a block,
+  // Hà Nội s 14 on CI's first view, a different figure each run)
+  const blockAt = new Map(CA.cityGroundAt ? F.map((f) => [f, CA.cityGroundAt(w, f.x, f.y, Rpx)]) : []);
   // roads drawn at this zoom: the hex roads (not where a square's veil covers them) and the square's streets
   const hex = await roadsAt(Rpx, cam.scale), S = A.streets, va = WI.veilAlpha(Rpx);
   const scs = S ? [...S.scenes.values()].filter((sc) => Rpx >= 110 && sc.state === 2) : [];
@@ -133,7 +137,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const br = IMP.BRIDGE_REACH * w.grid.R, onBridge = (px, py) => (infra?.bridges || []).some((q) => { const dx = q[2] - q[0], dy = q[3] - q[1], u = Math.max(0, Math.min(1, ((px - q[0]) * dx + (py - q[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - q[0] - u * dx, py - q[1] - u * dy) <= br; });
   // on a built block: people and land animals standing inside a city-art block (render/art/city.js cityGroundAt 2), not
   // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
-  const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2) : [];
+  const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && blockAt.get(f) === 2) : [];
   const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
   // vessels on land (a catalog vessel, or a sheet's boat: models.js unit "len"; the ships, fishing boats and ferries of
   // ext/flows and ext/sacred are sheet stickers, no archetype): not over the sea, a lake's or the delta's water cells,

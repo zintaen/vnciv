@@ -10,7 +10,7 @@
 //   /api/game/{start,event} (POST, signed in), /api/game/board (GET, public)   worker/progress.js (G3 competition)
 //   GET|PUT|DELETE /api/save           the end-to-end encrypted cloud save (signed in): worker/save.js
 //   POST /api/perf (one beacon of coarse performance buckets), GET /api/perf (owner, PERF_KEY)   worker/perf.js
-//   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows
+//   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows; chat.js mailReportCount: the day's chat report count to the owner
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
 import { Room, Counter, isRoom, originOk, roomKey, capOf, MAX_SHARDS, PID_HEADER } from "./presence.js";
 import { Party, cleanCode, newCode } from "./party.js";
@@ -19,6 +19,7 @@ import { handleAuth, purge, hit, currentPlayer } from "./auth.js";
 import { handleGame } from "./progress.js";
 import { handlePerf } from "./perf.js";
 import { handleSave } from "./save.js";
+import { mailReportCount } from "./chat.js";
 
 export { Room, Counter, Party };
 
@@ -28,6 +29,7 @@ const withSec = (res) => { const r = new Response(res.body, res); for (const [k,
 export default {
   async scheduled(_ev, env, ctx) {
     ctx.waitUntil(purge(env).catch((err) => console.error("purge failed", err?.name || "error")));
+    ctx.waitUntil(mailReportCount(env, Date.now()).catch((err) => console.error("report mail failed", err?.name || "error")));
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);

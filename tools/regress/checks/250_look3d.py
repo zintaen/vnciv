@@ -38,7 +38,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=fixture]').click(); const fx = !!document.querySelector('.gm-tabbody .fx-tab');"
           " document.querySelector('.gm-tab[data-tab=controls]').click(); document.querySelector('[data-rebind=forward]').click(); k('keydown', 'i'); k('keyup', 'i');"
           " const cap = document.querySelector('[data-rebind=forward]').textContent; document.querySelector('.gm-gear').click(); await T(200);"
-          " const walk = async (key) => { const p = [G.px, G.py]; G.canvas.focus(); k('keydown', key); await T(1200); k('keyup', key); await T(600); return Math.round(Math.hypot(G.px - p[0], G.py - p[1]) * 10) / 10; };"
+          " const walk = async (key) => { const p = [G.px, G.py], d = () => Math.hypot(G.px - p[0], G.py - p[1]); G.canvas.focus(); k('keydown', key); for (let i = 0; i < 40 && d() < 1.5; i++) await T(200); k('keyup', key); await T(600); return Math.round(d() * 10) / 10; }; /* (held until 1.5 m or 8 s: CI's slow frames run the game slower than the clock) */"
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
@@ -51,3 +51,16 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a re
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
                           " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))
+# Small water (owner 2026-12-06, the plaza pool in front of the HCM People's Committee read as a pale sheet): the water's
+# shore line and band are drawn only where open water lies within SHORE.m (world/materials.js SHORE, the same test as the
+# shader, on the ground bake's CPU copy); every pool and pond under 300 m² of the scene gets neither, and a lake keeps them.
+_WATER = ("(async () => { const G = __game, { SHORE } = await import('./js/ext/game/world/materials.js'); let m = null; G.world.scene.traverse((o) => { if (!m && o.material?.userData?.gm?.kind === 'water') m = o.material; });"
+          " const im = m.uniforms.uGB.value.image, H = m.uniforms.uGHalf.value, W = im.width, Hh = im.height, D = im.data;"
+          " const b = (x, y) => D[(Math.min(Hh - 1, Math.max(0, Math.floor((H + y) / (2 * H) * Hh))) * W + Math.min(W - 1, Math.max(0, Math.floor((x + H) / (2 * H) * W)))) * 4 + 2] / 255;"
+          " const R = SHORE.m, [o0, o1] = SHORE.open, open = (x, y) => { const v = Math.min(b(x, y), b(x + R, y), b(x - R, y), b(x, y + R), b(x, y - R)), t = Math.min(1, Math.max(0, (v - o0) / (o1 - o0))); return t * t * (3 - 2 * t); };"
+          " const rows = G.C.water.map((w) => { let a = 0, cx = 0, cy = 0; const n = w.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += w[2 * i] * w[2 * j + 1] - w[2 * j] * w[2 * i + 1]; cx += w[2 * i]; cy += w[2 * i + 1]; } return [Math.abs(a) / 2, open(cx / n, cy / n)]; });"
+          " const small = rows.filter((r) => r[0] < 300); return { small: small.length, lit: small.filter((r) => r[1] > 0.05).length, lake: Math.max(...rows.filter((r) => r[0] > 50000).map((r) => r[1])) }; })()")
+CHECKS.append(dict(name="look3d: no shore line on a pool or pond (every water body under 300 m² in TP.HCM); a lake keeps it",
+                   url="#game=hcm", ready="!!window.__app", init=_SAVE.replace("city: 'hn'", "city: 'hcm'"),
+                   steps=[_LOADED, ("save", "r", _WATER), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.small >= 10 && S.r.lit === 0 && S.r.lake > 0.9 || (console.log(JSON.stringify(S)), false)"))

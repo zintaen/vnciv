@@ -40,7 +40,7 @@ const fpsGet = () => { try { return +localStorage.getItem(FPS) === 60 ? 60 : 30;
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-/** The player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
+/** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
 const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
 const volSaved = () => { try { return Math.min(1, Math.max(0, +(localStorage.getItem("vnciv-game-volume") ?? 0.6))); } catch { return 0.6; } };
@@ -669,6 +669,7 @@ class Session {
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
+    if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
     if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
@@ -688,7 +689,7 @@ class Session {
   }
   async use() {
     const it = this.near;
-    if (!it || this.busy()) return;
+    if (!it || this.busy() || this.air) return;
     if (it.use) return it.use(); // (playlife items)
     if (it.kind === "occupied") { this.toast(this.occupiedNote(it.data.since)); return; }
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
@@ -1007,10 +1008,17 @@ class Session {
     if (!this.world || p.id === this.myId) return;
     this.dropPeer(p.id);
     if (p.x || p.y) p = { ...p, x: p.x - this.cellOff[0], y: p.y - this.cellOff[1] };
-    const g = this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
+    // another player is drawn as a local is (live.js figure: the same character and rig, coloured by their look), with
+    // the name plate; the translucent procedural avatar only until the characters have loaded
+    const g = this.live?.figure(p.look, false) || this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
     g.visible = lab.visible = false;
     this.world.scene.add(g, lab);
     this.peers.set(p.id, { ...p, g, lab, cx: p.x, cy: p.y, seen: p.x || p.y ? Date.now() : 0, placed: !!(p.x || p.y) });
+    if (!finalFigure(g)) this.live?.init(p.look).then((ok) => { // (the chibi, or LOD1 while LOD0 streams in: LOD0 when it lands)
+      const q = this.peers.get(p.id), n = ok && q?.g === g && this.live.figure(p.look, false);
+      if (!finalFigure(n)) return;
+      n.visible = g.visible; this.world.scene.remove(g); g.userData.dispose?.(); this.world.scene.add(n); q.g = n;
+    });
   }
   dropPeer(id) {
     const p = this.peers.get(id);

@@ -44,10 +44,10 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
           " await T(2500); const fov = Math.round(G.world.camera.fov); v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
           " return { top, emo, open, tabs, fx, cap, byI, byW, back, fov }; })()")
-CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself",
+CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself; the sources one line, the note one click away",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view')",
                    steps=[_LOADED, ("save", "card0", "!document.querySelector('.gm-card').hidden"), ("wait", 1500, "the player's first view after the load"),
-                          ("save", "r", _PANEL), ("until", "document.querySelector('.gm-card').hidden", 30000), ("save", "card1", "document.querySelector('.gm-card').hidden"),
+                          ("save", "src", "(() => { const n = document.querySelector('.gm-note'), b = document.querySelector('.gm-srcbtn'), h0 = n.offsetHeight; b.click(); const h1 = n.offsetHeight; b.click(); return [h0, h1 > 0, /OpenStreetMap/.test(b.textContent)]; })()"), ("save", "r", _PANEL), ("until", "document.querySelector('.gm-card').hidden", 30000), ("save", "card1", "document.querySelector('.gm-card').hidden"),
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))

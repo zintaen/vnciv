@@ -33,14 +33,14 @@ CHECKS = [
          expect="S.r[0] >= 0.9 && S.r[0] <= 1.02 && S.r[1] > 10 && S.r[2][0] < 0.01 && S.r[2][1] === S.r[2][2] && S.r[2][3] > 3 && S.r[3] === 0 || (console.log(JSON.stringify(S.r)), false)"),
 ]
 # The glider (G, in the air) goes 10 m/s ahead sinking 2 m/s (over 1 game second after a charge's apex); a jump toward a
-# 2.6–3.4 m wall with W held catches its edge (ledge grab: hanging with the feet 1.8 m under it) and Space climbs onto the
+# 2.6–3.4 m wall (near the start: the glide ends anywhere) with W held catches its edge (ledge grab: hanging with the feet 1.8 m under it) and Space climbs onto the
 # roof.
 _FUN2 = ("(async () => { " + _H +
-         " k('keydown', 'k'); await T(1100); k('keyup', 'k'); await until(() => G.fun.b.air && G.fun.b.vz < 1, 120000);"
+         " const p0 = [G.px, G.py]; k('keydown', 'k'); await T(1100); k('keyup', 'k'); await until(() => G.fun.b.air && G.fun.b.vz < 1, 120000);"
          " k('keydown', 'g'); k('keyup', 'g'); await game(0.1); const a = [G.px, G.py, G.funZ, G.fun.t]; await game(1); const e = [G.px, G.py, G.funZ, G.fun.t], s = e[3] - a[3];"
          " const glide = [Math.round(Math.hypot(e[0] - a[0], e[1] - a[1]) / s * 10) / 10, Math.round((a[2] - e[2]) / s * 10) / 10, G.fun.b.glide];"
          " await until(() => !G.fun.b.air, 120000);"
-         " let t = null; for (let r = 3; r < 150 && !t; r += 1.5) for (let i = 0; i < 96 && !t; i++) { const x = G.px + Math.cos(i / 15.28) * r, y = G.py + Math.sin(i / 15.28) * r, w = W.block.wall(x, y, 1.2); if (w && w.d > 0.8 && w.h >= 2.6 && w.h <= 3.4 && !W.solid(x, y, 0.5)) t = [x, y, w]; }"
+         " let t = null; for (let r = 3; r < 150 && !t; r += 1.5) for (let i = 0; i < 96 && !t; i++) { const x = p0[0] + Math.cos(i / 15.28) * r, y = p0[1] + Math.sin(i / 15.28) * r, w = W.block.wall(x, y, 1.2); if (w && w.d > 0.8 && w.h >= 2.6 && w.h <= 3.4 && !W.solid(x, y, 0.5)) t = [x, y, w]; }"
          " if (!t) return [glide, 'no wall'];"
          " G.px = t[0]; G.py = t[1]; G.fun.b = null; G.ph = G.yaw = Math.atan2(-t[2].nx, -t[2].ny); await game(0.3);"
          " k('keydown', 'w'); k('keydown', ' '); k('keyup', ' '); await until(() => G.fun.b?.hang || (G.fun.b && !G.fun.b.air && G.fun.peak > 0.5 && G.fun.b.z === 0), 60000); k('keyup', 'w');"

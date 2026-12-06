@@ -52,7 +52,7 @@ async function signup(email, name) {
   assert.equal(res.status, 200);
   const cookie = res.headers.get("Set-Cookie").split(";")[0];
   const id = db.prepare("SELECT id FROM vnciv_players WHERE email_lc = ?").get(email).id;
-  if (email !== "dung@example.com") db.prepare("UPDATE vnciv_players SET chat_age_at = 1 WHERE id = ?").run(id); // (16+ confirmed; Dũng is asked: below)
+  if (email !== "dung@example.com") db.prepare("UPDATE vnciv_players SET chat_age_at = 1 WHERE id = ?").run(id); // (13+ confirmed; Dũng is asked: below)
   return { cookie, id };
 }
 const an = await signup("an@example.com", "An"), binh = await signup("binh@example.com", "Bình"), chi = await signup("chi@example.com", "Chi");
@@ -190,14 +190,14 @@ const last = (s) => s.sent.at(-1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_reports").get().n, 0, "sent and reported rows both go");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_bans").get().n, 1, "the ban stays");
 }
-// --- 16+: asked once per account; no line before it ------------------------------------------------------------------------
+// --- 13+: asked once per account; no line before it ------------------------------------------------------------------------
 {
   const dung = await signup("dung@example.com", "Dũng");
   const st = fakeState(), room = new P.Room(st, env);
   const d = await sock(st, room, dung, "Dũng"), b = await sock(st, room, an, "An", 5);
   assert.equal(d.sent[0].chat, "age");
   await say(room, d, "chào");
-  assert.equal(last(d).s, "age"); assert.equal(lines(b).length, 0, "no line before the 16+ box");
+  assert.equal(last(d).s, "age"); assert.equal(lines(b).length, 0, "no line before the 13+ box");
   assert.equal(P.parseClient(JSON.stringify({ t: "age" })), null, "only an explicit yes");
   await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
   assert.equal(last(d).s, "on");
@@ -209,6 +209,23 @@ const last = (s) => s.sent.at(-1);
   const d2 = await sock(fakeState(), new P.Room(fakeState(), env), dung, "Dũng");
   assert.equal(d2.sent[0].chat, "on", "another device: not asked again");
   assert.equal(C.chatState(null), "guest");
+}
+
+// --- the daily report count: counts only, to the address in env, never a line or an id --------------------------------------
+{
+  const sent = [], f0 = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { sent.push({ url, body: JSON.parse(o.body) }); return new Response("{}", { status: 200 }); };
+  const e = { ...env, RESEND_API_KEY: "k", GAME_MAIL_FROM: "AtlasVN <a@example.com>", CHAT_REPORTS_TO: "owner@example.com" };
+  db.prepare("DELETE FROM vnciv_chat_reports").run();
+  assert.equal(await C.mailReportCount(e, clock), null, "no new report: no mail");
+  const add = (msg, sender, at) => db.prepare("INSERT INTO vnciv_chat_reports (msg, sender_id, reporter_id, room, text, sent, at) VALUES (?, ?, 'r', 'hcm', 'secret words', 0, ?)").run(msg, sender, at);
+  add("m1", "s1", clock - 3600e3); add("m2", "s1", clock - 7200e3); add("m3", "s2", clock - 2 * 864e5);
+  await C.mailReportCount(e, clock);
+  assert.equal(sent.length, 1); assert.deepEqual(sent[0].body.to, ["owner@example.com"]);
+  assert.match(sent[0].body.text, /last 24 hours: 2 \(about 1 sender\)/); assert.match(sent[0].body.text, /Kept now \(72 h\): 3/);
+  assert.ok(!/secret|s1|s2|m1/.test(JSON.stringify(sent[0].body)), "counts only");
+  assert.equal(await C.mailReportCount({ ...e, CHAT_REPORTS_TO: "" }, clock), null, "no address: nothing sent");
+  globalThis.fetch = f0;
 }
 
 // --- messages ----------------------------------------------------------------------------------------------------------------

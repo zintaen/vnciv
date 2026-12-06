@@ -49,6 +49,7 @@ export function attach(S) {
       <p>${esc(t("Only signed-in players can chat and read chat. A plain line reaches every signed-in player in this area (the same 25 km region); start it with / (or turn on 📍) and it reaches only those within 30 m."))}</p>
       <p>${esc(t("Lines are relayed, not stored. If someone reports a line, that line, its sender and the reporter are kept 72 hours for review, then deleted."))}</p>
       <p>${esc(t("No links, phone numbers or contact handles. Rude words are masked. Click or tap a line to mute, block or report its sender: mute hides them on this device; block also stops your lines reaching each other."))}</p>
+      <p>${esc(t("Don't share personal information (phone number, address, school)."))}</p>
       <button type="button" class="gm-btn gm-primary" data-c="seen">${esc(t("Got it"))}</button>
     </div>
     <ol class="gm-chat-log" aria-live="polite"></ol>
@@ -79,7 +80,7 @@ export function attach(S) {
     if (!S.online) html = esc(t("Chat works when you play online at atlasvn.online."));
     else if (!S.player) html = `${esc(t("Sign in to chat. Guests see who is around but cannot chat."))} <button type="button" class="gm-btn" data-c="signin">🔑 ${esc(t("Sign in"))}</button>`;
     else if (S.chatOn === "ban") html = esc(t("You can't chat right now."));
-    else if (S.chatOn === "age") html = `<label class="gm-check"><input type="checkbox" data-c="age16"> ${esc(t("I am 16 or older."))}</label> <button type="button" class="gm-btn gm-primary" data-c="age" disabled>${esc(t("Start chatting"))}</button><br><span class="gm-muted">${esc(t("Chat is for players aged 16 and over. Asked once for your account."))}</span>`;
+    else if (S.chatOn === "age") html = `<label class="gm-check"><input type="checkbox" data-c="age13"> ${esc(t("I am 13 or older."))}</label> <button type="button" class="gm-btn gm-primary" data-c="age" disabled>${esc(t("Start chatting"))}</button><br><span class="gm-muted">${esc(t("Chat is for players aged 13 and over. Asked once for your account."))}</span>`;
     g.innerHTML = html;
     g.hidden = !html; form.hidden = !!html;
     const c = $("[data-c=clear]");
@@ -111,7 +112,7 @@ export function attach(S) {
     if (!c) return;
     const l = lists();
     if (c === "close") api.close();
-    else if (c === "age16") $("[data-c=age]").disabled = !e.target.checked;
+    else if (c === "age13") $("[data-c=age]").disabled = !e.target.checked;
     else if (c === "age") S.room?.send({ t: "age", ok: true });
     else if (c === "seen") { put(SEEN, 1); $(".gm-chat-notice").hidden = true; input.focus(); }
     else if (c === "info") $(".gm-chat-notice").hidden = false;

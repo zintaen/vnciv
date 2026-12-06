@@ -79,7 +79,7 @@ export function parseClient(raw) {
     }
     case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; } // (emotes and greetings: old clients; the page has chat since 2026-12-06)
     case "chat": return typeof m.text === "string" ? { t: "chat", text: m.text, near: m.near === true } : null; // (its text: chat.js cleanChat, with an answer)
-    case "age": return m.ok === true ? { t: "age" } : null; // ("I am 16 or older", once per account: chat.js confirmAge)
+    case "age": return m.ok === true ? { t: "age" } : null; // ("I am 13 or older", once per account: chat.js confirmAge)
     case "report": return typeof m.m === "string" && /^[0-9a-f]{8}$/.test(m.m) ? { t: "report", m: m.m } : null;
     case "block": return Array.isArray(m.k) && m.k.length <= BLOCKS && m.k.every((k) => typeof k === "string" && /^[0-9a-f]{12}$/.test(k)) ? { t: "block", k: [...new Set(m.k)] } : null; // (the whole list: it replaces the last)
     case "greet": { const g = idx(m.g, N_GREETS); return g == null ? null : { t: "greet", g }; }

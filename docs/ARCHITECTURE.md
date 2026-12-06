@@ -130,7 +130,7 @@ so it stays an option for CI's build job, not the unit tests.
   - Reach: a plain line goes to the signed-in players in the same Room (the 25.6 km region cell's shard); a line
     starting with `/` (or sent with 📍) only to those within 30 m. Enter or 💬 opens the panel; its first open shows
     this notice in short.
-  - Age: chat is for players aged 16 and over. At the first chat the account ticks "I am 16 or older"; the time is
+  - Age: chat is for players aged 13 and over (owner 2026-12-06). At the first chat the account ticks "I am 13 or older"; the time is
     kept on the account (D1 `vnciv_players.chat_age_at`, migration 0006), so another device is not asked again. Until
     it is set the Room delivers no line from or to the account. It goes with the account.
   - Checks, all on the server: per account (every socket and room together) one line per 1.5 s window and 20 a
@@ -147,7 +147,9 @@ so it stays an option for CI's build job, not the unit tests.
     on every connect).
   - Bans: D1 `vnciv_chat_bans` (account id, until, reason code: abuse, spam, sexual, hate, threat, minor, other),
     checked at hello and at every line; expired rows go in the daily purge. A ban row survives account deletion
-    (owner decision pending). The owner reviews reports and bans by SQL:
+    (owner decision pending). Each day with a new report the cron mails the owner the counts only (new in 24 h, senders,
+    kept now; never a line or an id) to the secret `CHAT_REPORTS_TO` (`npx wrangler secret put CHAT_REPORTS_TO`; unset:
+    no mail), through Resend as the PIN codes. The owner reviews reports and bans by SQL:
     ```
     npx wrangler d1 execute vnciv-game --remote --command "SELECT id, msg, sender_id, reporter_id, room, text, datetime(at / 1000, 'unixepoch') AS reported FROM vnciv_chat_reports ORDER BY at DESC LIMIT 50"
     npx wrangler d1 execute vnciv-game --remote --command "INSERT INTO vnciv_chat_bans (player_id, until, reason, at) VALUES ('<sender_id>', CAST(strftime('%s', 'now', '+7 days') AS INTEGER) * 1000, 'abuse', CAST(strftime('%s', 'now') AS INTEGER) * 1000) ON CONFLICT(player_id) DO UPDATE SET until = excluded.until, reason = excluded.reason, at = excluded.at"

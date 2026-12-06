@@ -44,6 +44,11 @@ class Rules(unittest.TestCase):
         got = areas([("a", [[big, hole]]), ("b", [[small]])], LAKE_MIN_KM2)
         self.assertEqual([o["n"] for o in got], ["a"])
         self.assertEqual(len(got[0]["r"]), 2)  # the island stays (a hole)
+        # an islet the 20 m tolerance collapses stays too (loop 2D r8: Hoàn Kiếm's Đảo Rùa, ~25 m across); a ring of
+        # 18 points on a 25 x 20 m ellipse kept 3 points at 20 m and was dropped
+        t = np.linspace(0, 2 * np.pi, 18)
+        islet = np.c_[0.8 + 0.0625 * np.cos(t), 0.8 + 0.05 * np.sin(t)]
+        self.assertEqual(len(areas([("a", [[big, islet]])], LAKE_MIN_KM2)[0]["r"]), 2)
 
     def test_width_along(self):
         wet = lambda x, y: 3.0 <= x < 5.0  # a 2-unit (400 m) river crossing the x axis

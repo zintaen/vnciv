@@ -386,19 +386,41 @@ async function loadTextures(renderer, phone) {
 }
 
 // --- sky, water ----------------------------------------------------------------------------------------------------
+/** The sky dome: a three-stop gradient (horizon, a middle band, the top: systems/sky.js sets them by the hour), the sun's
+ * disc and glow, stars at night, and three layers of procedural cloud (value-noise fbm on planes over the city, no
+ * texture): a low bank near the horizon, a middle layer and high wisps, drifting with t; cov = the weather's cover
+ * (0 clear .. 1 overcast); their sunward side takes the sun's colour (pink and orange at dusk). */
 function skyDome() {
   const m = new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new Color("#7fb2e0") }, hor: { value: new Color("#e8eef0") }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color("#fff1d6") }, night: { value: 0 } },
+    uniforms: { top: { value: new Color("#7fb2e0") }, mid: { value: new Color("#a9c8e4") }, hor: { value: new Color("#e8eef0") }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color("#fff1d6") }, night: { value: 0 }, t: { value: 0 }, cov: { value: 0.35 } },
     vertexShader: "varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sun; uniform vec3 sunC; uniform float night; varying vec3 vD;
+    fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sun; uniform vec3 sunC; uniform float night; uniform float t; uniform float cov; varying vec3 vD;
+      float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + 1.0), f.x), f.y); }
+      float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
       void main() {
-        float h = clamp(vD.y, -0.2, 1.0);
-        vec3 c = mix(hor, top, smoothstep(0.0, 0.55, h));
-        float s = max(dot(normalize(vD), normalize(sun)), 0.0);
-        c += sunC * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.25) * (1.0 - night * 0.8);
-        vec3 q = floor(vD * 260.0); float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
-        c += vec3(step(0.9975, st) * night * smoothstep(0.05, 0.4, h));
+        vec3 d = normalize(vD);
+        float h = clamp(d.y, -0.2, 1.0);
+        vec3 c = h < 0.18 ? mix(hor, mid, smoothstep(0.0, 0.18, h)) : mix(mid, top, smoothstep(0.18, 0.7, h));
+        float s = max(dot(d, normalize(sun)), 0.0), low = 1.0 - smoothstep(0.05, 0.45, sun.y);
+        c += sunC * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * (0.25 + 0.35 * low)) * (1.0 - night * 0.8);
+        vec3 q = floor(d * 260.0); float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
+        c += vec3(step(0.9975, st) * night * smoothstep(0.05, 0.4, h) * (1.0 - cov));
+        // clouds: each layer a plane at its own height (the uv grows toward the horizon), cut by a coverage threshold
+        vec2 sd = normalize(sun.xz + 1e-4);
+        vec3 lit = mix(vec3(0.97, 0.97, 0.98), sunC * 1.15 + vec3(0.12, 0.02, 0.08), low) * (1.0 - night * 0.82);
+        vec3 shade = mix(mix(hor, top, 0.45) * 0.82, vec3(0.42, 0.40, 0.52), low * 0.5) * (1.0 - night * 0.6);
+        float fade = smoothstep(0.0, 0.08, h);
+        for (int k = 0; k < 3; k++) {
+          float fk = float(k), hgt = 0.12 + fk * 0.15, sc = 0.3 + fk * 0.45, sp = 0.004 + fk * 0.003;
+          vec2 uv = d.xz / (h + hgt) * sc * vec2(1.0, 1.0 + fk) + vec2(t * sp, t * sp * 0.4) + fk * 13.1;
+          float n = fbm(uv), th = 0.72 - cov * 0.3 + fk * 0.05;
+          float a = smoothstep(th, th + 0.04 + fk * 0.06, n) * fade * (k == 0 ? 1.0 - smoothstep(0.1, 0.3, h) : k == 1 ? 0.8 : 0.45);
+          float sunward = fbm(uv + sd * 0.12) - n; // (thinner toward the sun: that edge lit)
+          vec3 cc = mix(shade, lit, clamp(0.55 - sunward * 6.0 + 0.25 * s, 0.0, 1.0));
+          c = mix(c, cc, a);
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

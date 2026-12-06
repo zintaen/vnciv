@@ -104,12 +104,12 @@ A1_END_RPX = round(A1_PX_PER_M * 5000)  # (true scale: a hex radius is 25 map un
 BAND_END_RPX = 4000  # the 2.5D atlas's closest zoom (ext/atlas25d MAX_25: 160 css px per map unit × hex radius 25)
 # through the band a figure grows with the map, slower than it: px/m ∝ zoom^BAND_POW (owner 2026-12-06, zoom brief: a
 # person at zoom 160 clearly bigger than at 40, never shrinking as the world grows; it shrank as 1 / zoom before)
-BAND_POW = 0.35
+BAND_POW = 0.5
 
 
 def symbol_px_by_zoom():
     """The law's rows: the 2D symbol curve; then the 2.5D atlas's band (zoom 40 → 160), where a figure grows with the
-    map as zoom^BAND_POW (×1.6 over the band) while its exaggeration over true scale falls; then the A1 descent, fading
+    map as zoom^BAND_POW (×2 over the band) while its exaggeration over true scale falls; then the A1 descent, fading
     the rest geometrically to 1x at the street view's end (px/m = max(true, symbol))."""
     true = lambda r: r / 5000  # noqa: E731
     r0, p0 = SYMBOL_CURVE[-1]
@@ -126,7 +126,7 @@ SYMBOL_RULE = ("2D figure size: css px per true metre at a hex radius (css px), 
                "below true scale (hex radius / 5000); a free figure is its true size (visual.scale.true_m) times it, a mover "
                "on a carrier (a vehicle on its lane, a boat on its river) at most 0.8 of the carrier's drawn width. The 2D "
                "rows are map symbols far larger than life; past hex radius 1000 (zoom 40) a figure grows with the map "
-               "through the 2.5D atlas's band, slower than it (zoom^0.35: 1.6x by hex radius 4000), "
+               "through the 2.5D atlas's band, slower than it (zoom^0.5: 2x by hex radius 4000), "
                "and the A1 descent fades the rest to true scale at the 3D street view's end. Illustrative.")
 # road vehicles allowed on an expressway (cao tốc): cars, buses and trucks only; motorbikes, bicycles, three-wheelers and
 # farm vehicles are not (Luật Trật tự, an toàn giao thông đường bộ 2024, art. 26)

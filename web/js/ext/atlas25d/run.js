@@ -43,7 +43,7 @@ const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: nu
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)
 // the catalog's domains the world itself draws (its houses, structures and plants): their map symbols step aside in
 // the band (the moving and living figures stay)
-const WORLD_DOMAINS = ["building", "structure", "flora", "vessel", "prop"]; // (vessel: its boats would float over drawn land; prop: stalls, benches, lamps at symbol size read as white billboards beside true-size houses; the street tiles draw their own things)
+const WORLD_DOMAINS = ["building", "structure", "flora", "vessel", "prop"]; // (the domains whose rows the step-aside reads: drawnByWorld below picks what the world draws itself)
 
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** Band position 0..1 of a zoom (css px per map unit). */
@@ -314,10 +314,15 @@ export function start(app) {
   // the models of the catalog's archetypes in WORLD_DOMAINS (the catalog registers its domains as layers load them)
   // (the domains registered here too: a layer may place a catalog model without having loaded its domain's rows)
   let still = new Set(), stillAt = 0;
+  // only what the world draws itself steps aside (zoom brief, owner 2026-12-06: the band kept no boats, stalls or vendors'
+  // things at all): its buildings, structures and plants, and of the props the street tiles' mapped furniture (prop.street,
+  // prop.sign: detail/draw.js); the world is built without life (life: false), so boats and the stalls, carts and wares of
+  // the life stay, true size (twofive/run.js isTrue) or on the law
+  const drawnByWorld = (a) => a.domain !== "vessel" && (a.domain !== "prop" || /^prop\.(street|sign)\./.test(a.id));
   loadCatalog().then(() => Promise.all(WORLD_DOMAINS.map((d) => loadDomain(d).catch(() => null)))).then(() => { stillAt = 0; app.requestDraw?.(); }).catch(() => {});
   const stillSet = () => {
     const tn = performance.now();
-    if (tn - stillAt > 1000) { stillAt = tn; still = new Set(WORLD_DOMAINS.flatMap((d) => archetypesOf(d)).flatMap((a) => [a.visual?.model ?? visualOf(a.id)?.model].flat()).filter(Boolean)); } // (every variant a kind's model list holds)
+    if (tn - stillAt > 1000) { stillAt = tn; still = new Set(WORLD_DOMAINS.flatMap((d) => archetypesOf(d)).filter(drawnByWorld).flatMap((a) => [a.visual?.model ?? visualOf(a.id)?.model].flat()).filter(Boolean)); } // (every variant a kind's model list holds)
     return still;
   };
   /** twofive's sticker seam: should this figure ({asset, unit}, models.js) step aside for the world? Map-symbol

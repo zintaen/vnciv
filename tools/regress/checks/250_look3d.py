@@ -38,7 +38,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=fixture]').click(); const fx = !!document.querySelector('.gm-tabbody .fx-tab');"
           " document.querySelector('.gm-tab[data-tab=controls]').click(); document.querySelector('[data-rebind=forward]').click(); k('keydown', 'i'); k('keyup', 'i');"
           " const cap = document.querySelector('[data-rebind=forward]').textContent; document.querySelector('.gm-gear').click(); await T(200);"
-          " const walk = async (key) => { const p = [G.px, G.py]; G.canvas.focus(); k('keydown', key); await T(1200); k('keyup', key); await T(600); return Math.round(Math.hypot(G.px - p[0], G.py - p[1]) * 10) / 10; };"
+          " const walk = async (key) => { const p = [G.px, G.py], d = () => Math.hypot(G.px - p[0], G.py - p[1]); G.canvas.focus(); k('keydown', key); for (let i = 0; i < 40 && d() < 1.5; i++) await T(200); k('keyup', key); await T(600); return Math.round(d() * 10) / 10; }; /* (held until 1.5 m or 8 s: CI's slow frames run the game slower than the clock) */"
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"

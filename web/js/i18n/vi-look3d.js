@@ -1,5 +1,16 @@
 // Vietnamese translations (role-play look and feel: camera, settings, HUD; web/js/ext/game/mode.js and its features).
 export default {
+  "Trousers or skirt": "Quần hoặc váy",
+  "Hair colour": "Màu tóc",
+  "Matching": "Theo bộ đồ",
+  "Natural": "Tự nhiên",
+  "Dark brown": "Nâu sẫm",
+  "Brown": "Nâu",
+  "Grey": "Xám",
+  "Get on the bicycle": "Lên xe đạp",
+  "Call your bicycle": "Gọi xe đạp",
+  "You are on a vehicle already.": "Bạn đang ở trên xe rồi.",
+  "No room for the bicycle here: step into the open and try again.": "Chỗ này không đủ chỗ để xe đạp: ra chỗ thoáng rồi thử lại.",
   "Open the map": "Mở bản đồ",
   "Minimap north-up": "Bản đồ nhỏ hướng bắc lên trên",
   "Minimap: north up": "Bản đồ nhỏ: hướng bắc lên trên",

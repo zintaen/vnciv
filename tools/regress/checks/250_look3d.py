@@ -71,3 +71,22 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
                           ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
                           " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
+# Call your bike (owner 2026-12-06): with nothing near, the prompt offers B; B parks the player's own xe đạp within 2 m,
+# E gets on, W pedals at most 9.5 m/s and Shift boosts to at most 12.7 (drive/vehicle.js KINDS.bicycle); off again,
+# the bike stays where it was left (myBike). The character dialog offers the bottom and hair colours.
+_BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
+         " const offer = G.near?.kind === 'callbike' ? /B/.test(document.querySelector('.gm-prompt').textContent) : !!G.near; // (something else near takes the prompt)"
+         " k('keydown', 'b'); k('keyup', 'b'); await T(400); const b = G.myBike(), d = b ? Math.round(Math.hypot(b.x - G.px, b.y - G.py) * 10) / 10 : null;"
+         " k('keydown', 'e'); k('keyup', 'e'); await T(600); const kind = G.live.car?.st.kind;"
+         " return { offer, d, kind }; })()")
+_SPD = "Math.round(Math.abs(__game.live.car.st.v) * 100) / 100"
+CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E gets on, 9.5 m/s pedalling and 12.7 boosted; the bottom and hair colour choices",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE,
+                   steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _BIKE),
+                          ("js", _K + " __k('keydown', 'w')"), ("until", "Math.abs(__game.live.car.st.v) > 9.3", 30000), ("wait", 1500, "held at the pace"), ("save", "pace", _SPD),
+                          ("js", "__k('keydown', 'Shift')"), ("until", "Math.abs(__game.live.car.st.v) > 12.4", 30000), ("wait", 1500, "held at the boost"), ("save", "boost", _SPD),
+                          ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("wait", 800, "off the bike"),
+                          ("save", "left", "!__game.live.car && !!__game.myBike()"),
+                          ("save", "dlg", "(__game.charDialog(false), [!!document.querySelector('.gm-dialog [data-look=bottom]'), !!document.querySelector('.gm-dialog [data-look=hairc]')])"),
+                          ("js", "__game.closeDialog(); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace <= 9.51 && S.boost > 12.4 && S.boost <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))

@@ -52,7 +52,7 @@ restore them with `python3 tools/store.py pull --web`; only the owner uploads (`
 2. A stream verifies its own scope (below) and reports: files, sources (URL, licence, date, coverage), rules, gaps,
    and what the merger must wire.
 3. Landing is a pull request with auto-merge (docs/agents/COMMON.md "Landing on main"): push the branch,
-   `gh pr create --base main --fill`, `gh pr merge --auto --merge`, `gh pr checks --watch`. The gates
+   `gh pr create --base main --fill --draft`, then `gh pr ready` once done, `gh pr merge --auto --merge`, `gh pr checks --watch`. The gates
    (`.github/workflows/gates.yml`: unit tests clean and with the web/dev archives, node tests, i18n, regen, build +
    smoke + payload, validate_world, the regress suite in shards, the memory gate against main) run on a fresh runner
    with no `data/raw` or `data/interim`, so tests that need raw data must skip there. Main merges the PR when the job

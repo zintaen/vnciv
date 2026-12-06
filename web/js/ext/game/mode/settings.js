@@ -66,7 +66,7 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
     <p class="gm-muted gm-look">${esc(lookNote(now))}</p>
     ${S.phone ? "" : `<label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("30", String(Math.round(1000 / S.frameMs)), "30 fps")}${opt("60", String(Math.round(1000 / S.frameMs)), t("60 fps (smoother, uses more power)"))}</select></label>`}
     <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}> ${esc(t("Show FPS"))}</label>
-    ${S.hud ? `<label class="gm-check"><input type="checkbox" name="northup"${S.hud.north ? " checked" : ""}> ${esc(t("Minimap north-up"))}</label>` : ""}
+    ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}> ${esc(t("Minimap north-up"))}</label>` : ""}
     <label class="gm-srow">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${S.snd?.volume ?? S.volSaved()}"></label>
     <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>`;
   el.querySelector("[name=view]").onchange = (e) => { set("vnciv-game-view", e.target.value); S.applyView(e.target.value); };
@@ -75,7 +75,7 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
   if (f) f.onchange = (e) => { S.frameMs = 1000 / +e.target.value; set("vnciv-game-fps", e.target.value); };
   el.querySelector("[name=showfps]").onchange = (e) => S.showFps(e.target.checked);
   const nu = el.querySelector("[name=northup]");
-  if (nu) nu.onchange = (e) => S.hud?.northUp(e.target.checked);
+  if (nu) nu.onchange = (e) => S.minimap?.northUp(e.target.checked);
   el.querySelector("[name=vol]").oninput = async (e) => (await S.loadSound())?.setVolume(e.target.value);
 } });
 

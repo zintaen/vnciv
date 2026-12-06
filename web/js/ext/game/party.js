@@ -9,7 +9,7 @@ import * as net from "./net.js";
 import * as K from "./cities.js";
 import * as L from "./logic.js";
 
-const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"]; // mode.js EMOTES (the same indexes the server checks)
+const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"]; // (the indexes the server checks: worker/presence.js N_EMOTES)
 const COLORS = ["#f0c040", "#7fe0d0", "#ff8a7a", "#b7a0ff"];
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const cleanCode = (s) => { const c = String(s || "").toUpperCase().replace(/[\s-]/g, ""); return new RegExp(`^[${ABC}]{6}$`).test(c) ? c : null; };

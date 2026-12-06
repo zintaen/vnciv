@@ -5,7 +5,8 @@ data into a self-guided cultural trip across the country. Two products, one worl
 
 - **2D atlas** = the all-round atlas: breadth and accuracy of sourced data, alive at every zoom.
 - **Role-play (Nhập vai)** = travel, not action: culture, food, crafts, architecture, landscapes, people. No violence,
-  no crime, original look (not a clone of any game), no free chat, no teleport.
+  no crime, original look (not a clone of any game), no teleport. Free-text chat for signed-in players only, with
+  moderation (owner 2026-12-06; see Privacy).
 
 Shapes of every file and API are in [DATA_CONTRACTS.md](DATA_CONTRACTS.md); this page is the map, not the reference.
 
@@ -122,7 +123,34 @@ so it stays an option for CI's build job, not the unit tests.
   lockout after 5 wrong PINs, per-IP and per-email rate limits, generic errors (no account enumeration), HttpOnly
   session cookie, "delete my account" deletes the row. Consent at sign-up (Decree 13/2023/NĐ-CP). Never log emails or PINs.
 - Presence is aggregated (counts per region, no identities on the atlas); in game only name + home province show.
-  Preset greetings and emotes only, no free text.
+- Chat (owner 2026-12-06; `worker/chat.js`, `worker/wordfilter.js`, the panel `web/js/ext/game/chat.js`): free text
+  for signed-in players only. Guests see presence but neither send nor receive lines. The Worker reads the account
+  from the session cookie at the WebSocket upgrade and hands its id to the Room (never a client-sent id); other players
+  see only the display name and a chat key (an HMAC of the id, for mute and block).
+  - Reach: a plain line goes to the signed-in players in the same Room (the 25.6 km region cell's shard); a line
+    starting with `/` (or sent with 📍) only to those within 30 m. Enter or 💬 opens the panel; its first open shows
+    this notice in short.
+  - Checks, all on the server: per account (every socket and room together) one line per 1.5 s window and 20 a
+    minute; at most 160 characters; anything URL-like refused (scheme, www, bare domains, "dot com" / "chấm com",
+    IP addresses); a small VI + EN word list masked as ••• (the line still goes), matched with diacritics stripped
+    for plain entries, leetspeak and spaced letters folded.
+  - Kept: nothing by default. Lines are relayed; each Room holds its last 200 lines (id, text, sender) in memory only,
+    so a report can name one. A report copies that line (text, sender account id, room, sent time, reporter account
+    id, report time) into D1 `vnciv_chat_reports` for 72 hours (purged on each new report and by the daily cron, so
+    at most 72 h plus a day). "Delete my account" deletes the rows where the account is the sender or the reporter.
+  - Mute and block are per chat key, kept in this browser's localStorage; a block also tells the Room, which then
+    delivers nothing between the two accounts in either direction while the socket is open (the list is sent again
+    on every connect).
+  - Bans: D1 `vnciv_chat_bans` (account id, until, reason code: abuse, spam, sexual, hate, threat, minor, other),
+    checked at hello and at every line; expired rows go in the daily purge. A ban row survives account deletion
+    (owner decision pending). The owner reviews reports and bans by SQL:
+    ```
+    npx wrangler d1 execute vnciv-game --remote --command "SELECT id, msg, sender_id, reporter_id, room, text, datetime(at / 1000, 'unixepoch') AS reported FROM vnciv_chat_reports ORDER BY at DESC LIMIT 50"
+    npx wrangler d1 execute vnciv-game --remote --command "INSERT INTO vnciv_chat_bans (player_id, until, reason, at) VALUES ('<sender_id>', CAST(strftime('%s', 'now', '+7 days') AS INTEGER) * 1000, 'abuse', CAST(strftime('%s', 'now') AS INTEGER) * 1000) ON CONFLICT(player_id) DO UPDATE SET until = excluded.until, reason = excluded.reason, at = excluded.at"
+    npx wrangler d1 execute vnciv-game --remote --command "DELETE FROM vnciv_chat_bans WHERE player_id = '<id>'"
+    ```
+  - Old clients' emotes and preset greetings are still accepted by the Room and relayed; the page no longer shows
+    them (the party dialog keeps its own emotes).
 - Personal features (journal, memory map, own photos with EXIF GPS) stay on-device; nothing uploaded.
 - The AI "Hỏi thêm" endpoint is off (503) until a provider and budget are chosen; when on it answers only from atlas
   data with citations and logs no PII.

@@ -11,6 +11,7 @@
 // HttpOnly Secure SameSite=Lax cookie (90 days); the database keeps only its SHA-256. Reset: a 6-digit code by email
 // (Resend), valid 10 minutes, 5 tries. Nothing here logs an email, a PIN, a code or a token.
 import { cleanName, cleanHome, cleanLook } from "./presence.js";
+import { REPORT_KEEP_MS } from "./chat.js";
 
 export const ITER = 100000;
 export const LOCK_AFTER = 5, LOCK_MS = 15 * 60e3;
@@ -33,6 +34,9 @@ export const LIMITS = {
   perf_read: [20, 10 * 60e3], // the owner's reads of /api/perf (a wrong key costs a try)
   save: [60, 60 * 60e3], // cloud save reads and writes from one player (worker/save.js; a sync is 1–3 calls)
   save_ip: [300, 60 * 60e3], // cloud save calls from one IP
+  chat_s: [1, 1500], // chat lines from one account (worker/chat.js): one per 1.5 s window,
+  chat_m: [20, 60e3], // and 20 a minute, over all its sockets and rooms
+  chat_report: [10, 10 * 60e3], // chat reports from one account
 };
 export const PERF_KEEP_DAYS = 180; // worker/perf.js rows (its KEEP_DAYS)
 export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
@@ -143,6 +147,9 @@ export async function purge(env, now = Date.now()) {
   await env.DB.prepare("DELETE FROM vnciv_where WHERE at < ?1 AND at > 0").bind(now - SCORE_KEEP_MS).run();
   // a cloud save whose account is gone (its delete above failed): never kept past the next purge (migration 0004)
   await env.DB.prepare("DELETE FROM vnciv_save WHERE player_id NOT IN (SELECT id FROM vnciv_players)").run().catch(() => null);
+  // chat (migration 0005): reported lines past 72 hours, bans that have run out
+  out.reports = n(await env.DB.prepare("DELETE FROM vnciv_chat_reports WHERE at < ?1").bind(now - REPORT_KEEP_MS).run().catch(() => null));
+  await env.DB.prepare("DELETE FROM vnciv_chat_bans WHERE until <= ?1").bind(now).run().catch(() => null);
   for (const [bucket, [, win]] of Object.entries(LIMITS)) {
     out.rate += n(await env.DB.prepare("DELETE FROM vnciv_rate WHERE key LIKE ?1 AND win < ?2").bind(`${bucket}:%`, Math.floor(now / win)).run());
   }
@@ -152,6 +159,9 @@ export async function purge(env, now = Date.now()) {
 /** The player's sealed cloud save goes (worker/save.js). Its own statement: before migration 0004 is applied the table
  *  is missing, and a failure here must not undo an account deletion or a PIN reset. */
 const dropSave = (env, pid) => env.DB.prepare("DELETE FROM vnciv_save WHERE player_id = ?1").bind(pid).run().catch(() => null);
+/** Account deletion: the reported chat lines it sent or reported go too (migration 0005; its own statement, as dropSave).
+ *  A chat ban row stays (owner decision pending). */
+const dropReports = (env, pid) => env.DB.prepare("DELETE FROM vnciv_chat_reports WHERE sender_id = ?1 OR reporter_id = ?1").bind(pid).run().catch(() => null);
 
 // --- sessions -------------------------------------------------------------------------------------------------------
 async function startSession(env, req, playerId, now) {
@@ -259,6 +269,7 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
       env.DB.prepare("DELETE FROM vnciv_players WHERE id = ?1").bind(cur.id),
     ]);
     await dropSave(env, cur.id);
+    await dropReports(env, cur.id);
     return json({ ok: true }, 200, { "Set-Cookie": cookie(req, "", 0) });
   }
 

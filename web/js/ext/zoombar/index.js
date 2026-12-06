@@ -79,7 +79,9 @@ export function install(app) {
   }
   let queued = 0;
   // (a timer, not a frame: a page change while the window is unfocused must not wake the frame loop; regress 130)
-  const soon = () => { queued ||= setTimeout(() => { queued = 0; place(); }, 50); };
+  // (none while a view covers the map, the role-play: its DOM changes would re-place a bar no one sees; once it goes, once)
+  const soon = () => { if (!app.motion?.paused?.()) queued ||= setTimeout(() => { queued = 0; place(); }, 50); };
+  app.motion?.releasable?.({ id: "zoombar", release: () => { clearTimeout(queued); queued = 0; return false; }, restore: () => { const t = () => (app.motion.paused() ? setTimeout(t, 100) : soon()); t(); } }); // (restore runs before the cover's end is final)
   app.on("camera", show);
   addEventListener("resize", soon);
   // a dock or a sheet sliding or growing into place moves no class: the end of its transition or animation re-places too

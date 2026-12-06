@@ -228,6 +228,7 @@ export async function install(app) {
       for (const sc of scenes.values()) if (sc.state === 2 && !(who === "twofive-street" && app.twofive?.owns?.(sc))) { had.push(sc); sc.sim?.close?.(); sc.sim = null; sc.doc = null; sc.art = null; sc.state = 0; }
       const freed = had.length > 0 || bldTiles.size > 0;
       bldTiles.clear();
+      for (const ac of inflight.values()) ac.abort(); // (street tiles on their way: not wanted under the cover)
       if (freed) ver++;
       return freed;
     },

@@ -285,10 +285,10 @@ async function main() {
   // runner they starved the world's tile loading: smoke "2.5D world from a deep link at 160" stuck at 40)
   const FADE_MS = 50;
   const fadeOk = () => motion.enabled && !(app.atlas25d?.stats?.queued > 0) && !((perf.static.at(-1) ?? 0) > FADE_MS) && !((perf.frame.at(-1) ?? 0) > FADE_MS);
-  function lensFade(ripple) {
+  function lensFade(ripple, force = false) {
     fade.stop?.();
     fade.stop = null;
-    if (!fadeOk() || !cache.vp || !cache.cv.width) return endFade();
+    if (!(force || fadeOk()) || !cache.vp || !cache.cv.width) return endFade();
     if (fade.vp !== cache.vp) { // (a second change before the cache re-rendered keeps the first "before" picture)
       [cache.cv, spare.cv] = [spare.cv, cache.cv];
       [cctx, spare.ctx] = [spare.ctx, cctx];
@@ -306,6 +306,18 @@ async function main() {
     fade.vp = null;
     spare.cv.width = spare.cv.height = 0; // the spare canvas is as big as the cache: free it between fades
   }
+  // A view covering the map (the role-play, A1: app/motion.js pause) stops the frame loop, so a fade under way would never
+  // end and its spare canvas, as big as the cache, would stay for nothing; the progressive render's back buffer (soon)
+  // too: both go, and are made again at the next render once the map shows
+  motion.releasable({
+    id: "map-buffers",
+    release() {
+      const had = !!(fade.vp || soon.cv?.width);
+      fade.stop?.(); endFade(); soonCancel();
+      if (soon.cv) soon.cv.width = soon.cv.height = 0;
+      return had;
+    },
+  });
   function drawFade() {
     const fv = fade.vp, p = fade.p;
     const fk = cam.scale / fv.s, [fx, fy] = cam.toScreen(fv.x0, fv.y0);
@@ -452,6 +464,7 @@ async function main() {
   const soon = { cv: null, ctx: null, gen: null, key: null, vp: null, hits: null, timer: 0, ms: 0, cam: "" };
   const soonCam = () => (cache.vp ? "" : `${cam.x},${cam.y},${cam.scale},${cam.w},${cam.h}`); // the first render follows the camera
   function renderStaticSoon(lead) {
+    if (motion.paused()) return; // (covered: a draw then would size the back buffer the cover freed; started once the map shows)
     const key = cacheKey();
     if (soon.gen && soon.key === key && soon.cam === soonCam()) return; // already on it
     soonCancel();
@@ -2156,6 +2169,9 @@ async function main() {
     panels: { city: openCityPanel, state: openStatePanel, close: closeCityPanel, element: panelEl },
     // the built-in modules, for poking at things from the console
     search, share, help, lensDock: dock, reports, pedia, minimap, shareInfo, url, perf, searchMark: searchHl,
+    // (tools: the map's off-screen buffers, css px² each, and a fade forced now: regress "the map's buffers go under a cover")
+    mapBuffers: () => ({ spare: spare.cv.width * spare.cv.height, soon: soon.cv ? soon.cv.width * soon.cv.height : 0, fading: !!fade.vp }),
+    fadeNow: () => lensFade(false, true),
     stats() {
       const avg = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0);
       return { staticAvg: avg(perf.static), staticLast: perf.static.at(-1), frameAvg: avg(perf.frame), frameLast: perf.frame.at(-1) };

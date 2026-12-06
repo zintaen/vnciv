@@ -76,7 +76,8 @@ export function install(app) {
     el.style.display = "none";
   }
   let queued = 0;
-  const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; place(); }); };
+  // (a timer, not a frame: a page change while the window is unfocused must not wake the frame loop; regress 130)
+  const soon = () => { queued ||= setTimeout(() => { queued = 0; place(); }, 50); };
   app.on("camera", show);
   addEventListener("resize", soon);
   new ResizeObserver(soon).observe(document.body);

@@ -507,7 +507,6 @@ class Session {
       this.speedHud(null);
     }
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
-    this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
     this.live.frame(dt, clock, this.world.camera.position);

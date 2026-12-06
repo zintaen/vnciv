@@ -22,7 +22,12 @@ def steps(open_step):
             ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000),
             # a guest: the first-open notice, "sign in to chat" with its button, no input
             ("save", "guest", f"[!{Q}('.gm-chat-notice').hidden, !{Q}('.gm-chat-gate').hidden, !!{Q}('.gm-chat-gate [data-c=signin]'), {Q}('.gm-chat-form').hidden]"),
-            ("js", f"{Q}('[data-c=seen]').click(); __game.player = {{name: 'Lan'}}; __game.chat.close(); __game.chat.open()"),
+            # signed in, not yet 16+: the box (its button off until ticked), the room told once, then the form
+            ("js", f"{Q}('[data-c=seen]').click(); window.__sent = []; __game.room = {{send: (m) => __sent.push(m), close() {{}}}}; __game.player = {{name: 'Lan'}}; __game.chatOn = 'age'; __game.chat.close(); __game.chat.open()"),
+            ("save", "age0", f"[{Q}('.gm-chat-form').hidden, {Q}('.gm-chat-gate [data-c=age]').disabled]"),
+            ("js", f"{Q}('.gm-chat-gate [data-c=age16]').click(); {Q}('.gm-chat-gate [data-c=age]').click()"),
+            ("save", "age1", "JSON.stringify(__sent.filter((m) => m.t === 'age'))"),
+            ("js", "__game.hooks('chatState', {t: 'chatx', s: 'on'}); __game.room = null"),
             ("save", "signed", f"[{Q}('.gm-chat-notice').hidden, {Q}('.gm-chat-gate').hidden, !{Q}('.gm-chat-form').hidden, document.activeElement === {Q}('.gm-chat-form input')]"),
             # two lines: in the log, each a bubble over its sender; another player's line opens mute / block / report
             ("js", PEER), ("until", "__game.peers.get('zz')?.g.visible", 10000),
@@ -39,10 +44,11 @@ def steps(open_step):
 
 
 EXPECT = ("S.hud.join() === '1,0' && S.guest.join() === 'true,true,true,true' && S.signed.join() === 'true,true,true,true'"
+          " && S.age0.join() === 'true,true' && S.age1 === '[{\"t\":\"age\",\"ok\":true}]'"
           " && S.lines[0] >= 2 && S.lines[1] === 1 && S.acts === true && S.muted[0] === 1 && /0123456789ab/.test(S.muted[1])"
           " && S.esc.join() === 'true,true' || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
-    dict(name="chat: Enter opens the panel; the first open shows the notice; a guest sees \"sign in\"; lines, bubbles, mute; Esc closes it; no emote buttons",
+    dict(name="chat: Enter opens the panel; the first open shows the notice; a guest sees \"sign in\"; the 16+ box once; lines, bubbles, mute; Esc closes it; no emote buttons",
          url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
     dict(name="chat (phone): the 💬 button opens the same panel",
          url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app", steps=steps(("click", ".gm-chatbtn")), expect=EXPECT),

@@ -130,9 +130,13 @@ so it stays an option for CI's build job, not the unit tests.
   - Reach: a plain line goes to the signed-in players in the same Room (the 25.6 km region cell's shard); a line
     starting with `/` (or sent with 📍) only to those within 30 m. Enter or 💬 opens the panel; its first open shows
     this notice in short.
+  - Age: chat is for players aged 16 and over. At the first chat the account ticks "I am 16 or older"; the time is
+    kept on the account (D1 `vnciv_players.chat_age_at`, migration 0006), so another device is not asked again. Until
+    it is set the Room delivers no line from or to the account. It goes with the account.
   - Checks, all on the server: per account (every socket and room together) one line per 1.5 s window and 20 a
     minute; at most 160 characters; anything URL-like refused (scheme, www, bare domains, "dot com" / "chấm com",
-    IP addresses); a small VI + EN word list masked as ••• (the line still goes), matched with diacritics stripped
+    IP addresses); contact details refused the same way (a Vietnamese phone number, 0 / +84 and 8–10 more digits,
+    spaced or dotted; a messenger name such as Zalo, Tele, FB next to digits or a handle; any @handle); a small VI + EN word list masked as ••• (the line still goes), matched with diacritics stripped
     for plain entries, leetspeak and spaced letters folded.
   - Kept: nothing by default. Lines are relayed; each Room holds its last 200 lines (id, text, sender) in memory only,
     so a report can name one. A report copies that line (text, sender account id, room, sent time, reporter account
@@ -150,7 +154,7 @@ so it stays an option for CI's build job, not the unit tests.
     npx wrangler d1 execute vnciv-game --remote --command "DELETE FROM vnciv_chat_bans WHERE player_id = '<id>'"
     ```
   - Old clients' emotes and preset greetings are still accepted by the Room and relayed; the page no longer shows
-    them (the party dialog keeps its own emotes).
+    them. The party dialog's emote row is gone too (its Room still relays an old page's emotes).
 - Personal features (journal, memory map, own photos with EXIF GPS) stay on-device; nothing uploaded.
 - The AI "Hỏi thêm" endpoint is off (503) until a provider and budget are chosen; when on it answers only from atlas
   data with citations and logs no PII.

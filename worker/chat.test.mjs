@@ -23,6 +23,10 @@ assert.deepEqual(C.cleanChat("a".repeat(C.CHAT_MAX + 1)), { e: "long" }, "max le
 assert.deepEqual(C.cleanChat("🙂".repeat(C.CHAT_MAX)).text?.length, C.CHAT_MAX * 2, "counted in characters, not UTF-16 units");
 for (const s of ["xem https://x.y", "vào www.abc", "abc.com", "Zalo: t.me/abc", "ghé shop.vn nhé", "abc dot com", "abc chấm com", "abc cham vn",
   "abc (.) net", "abc [dot] org", "abc . com", "ABC.COM.VN", "http//x", "ftp://a", "1.2.3.4", "a​.com"]) assert.deepEqual(C.cleanChat(s), { e: "link" }, s);
+// contact details: phone numbers (VN mobile and landline, spaced / dotted, +84), messenger names next to digits or handles, @handles
+for (const s of ["gọi 0912345678", "0912 345 678 nhé", "091.234.5678", "+84 912 345 678", "84912345678", "(024) 3825 1234", "028-3829-1234",
+  "zalo 0912", "zl: @lan99", "tele @abcd", "fb.12345", "add mình @lan.nguyen", "sđt 098 nha", "ib Zalo: 0987"]) assert.deepEqual(C.cleanChat(s), { e: "contact" }, s);
+for (const s of ["năm 2026", "lúc 10:30", "phòng 101", "cơm 35k", "có 12 người", "line dài quá", "số 5 nhé", "face đẹp ghê", "mã 06 nhé", "0 điểm"]) assert.ok(C.cleanChat(s).text, s);
 for (const s of ["Đẹp quá. Mọi người ơi", "TP.HCM đông vui", "v.v. và còn nữa", "giá 1.500.000 đồng", "3.5 km nữa", "cơm tấm"]) assert.ok(C.cleanChat(s).text, s);
 // the word filter: Vietnamese with and without marks, leetspeak, spaced letters, English; masked, not dropped
 const M = (s) => mask(s).text;
@@ -47,7 +51,9 @@ async function signup(email, name) {
   const res = await A.handleAuth(req, env, {}, "signup", clock);
   assert.equal(res.status, 200);
   const cookie = res.headers.get("Set-Cookie").split(";")[0];
-  return { cookie, id: db.prepare("SELECT id FROM vnciv_players WHERE email_lc = ?").get(email).id };
+  const id = db.prepare("SELECT id FROM vnciv_players WHERE email_lc = ?").get(email).id;
+  if (email !== "dung@example.com") db.prepare("UPDATE vnciv_players SET chat_age_at = 1 WHERE id = ?").run(id); // (16+ confirmed; Dũng is asked: below)
+  return { cookie, id };
 }
 const an = await signup("an@example.com", "An"), binh = await signup("binh@example.com", "Bình"), chi = await signup("chi@example.com", "Chi");
 
@@ -184,6 +190,27 @@ const last = (s) => s.sent.at(-1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_reports").get().n, 0, "sent and reported rows both go");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_bans").get().n, 1, "the ban stays");
 }
+// --- 16+: asked once per account; no line before it ------------------------------------------------------------------------
+{
+  const dung = await signup("dung@example.com", "Dũng");
+  const st = fakeState(), room = new P.Room(st, env);
+  const d = await sock(st, room, dung, "Dũng"), b = await sock(st, room, an, "An", 5);
+  assert.equal(d.sent[0].chat, "age");
+  await say(room, d, "chào");
+  assert.equal(last(d).s, "age"); assert.equal(lines(b).length, 0, "no line before the 16+ box");
+  assert.equal(P.parseClient(JSON.stringify({ t: "age" })), null, "only an explicit yes");
+  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
+  assert.equal(last(d).s, "on");
+  await say(room, d, "chào");
+  assert.equal(lines(b).at(-1).text, "chào");
+  const at = db.prepare("SELECT chat_age_at AS a FROM vnciv_players WHERE id = ?").get(dung.id).a;
+  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
+  assert.equal(db.prepare("SELECT chat_age_at AS a FROM vnciv_players WHERE id = ?").get(dung.id).a, at, "set once");
+  const d2 = await sock(fakeState(), new P.Room(fakeState(), env), dung, "Dũng");
+  assert.equal(d2.sent[0].chat, "on", "another device: not asked again");
+  assert.equal(C.chatState(null), "guest");
+}
+
 // --- messages ----------------------------------------------------------------------------------------------------------------
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "chat", text: "hi", near: 1 })), { t: "chat", text: "hi", near: false }, "near is true or nothing");
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "block", k: ["0123456789ab", "0123456789ab"] })), { t: "block", k: ["0123456789ab"] });

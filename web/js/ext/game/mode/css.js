@@ -41,8 +41,6 @@ const CSS = `
 .gm-card { position: absolute; }
 .gm-chatbtn { position: absolute; right: 8px; bottom: 34px; } /* (the chat: ../chat.js; Enter) */
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
-.gm-emotes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-.gm-emo { padding: 4px 7px; font-size: 16px; }
 .gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
 .gm-touch .gm-stick { display: block; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
@@ -102,8 +100,6 @@ const CSS = `
   .gm-prompt { bottom: 200px; }
   .gm-chatbtn { bottom: 64px; }
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
-  .gm-emo { padding: 3px 5px; font-size: 14px; }
-  .gm-emotes { max-width: 170px; }
   .gm-note { font-size: 9.5px; }
 }
 /* a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from

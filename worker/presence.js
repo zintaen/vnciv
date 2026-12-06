@@ -6,7 +6,7 @@
 import manifest from "../web/data/game/manifest.json" with { type: "json" };
 import questData from "../web/data/game/quests.json" with { type: "json" };
 import { activeEvents, nextChange, STORMS_URL } from "../web/js/ext/game/events.js";
-import { cleanChat, chatKey, account, chatRate, keepReport, NEAR_CHAT_M, RING, BLOCKS } from "./chat.js";
+import { cleanChat, chatKey, account, chatRate, keepReport, confirmAge, chatState, NEAR_CHAT_M, RING, BLOCKS } from "./chat.js";
 // one room per role-play scene (G2: the 65 scenes of web/data/game/manifest.json, bundled in at deploy)
 export const ROOMS = manifest.cities.map((c) => c.id);
 // G5d: rooms keyed by region cells: "c<ix>-<iy>", the 25.6 km cell (128 atlas map units, one z7 country tile) that holds
@@ -79,6 +79,7 @@ export function parseClient(raw) {
     }
     case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; } // (emotes and greetings: old clients; the page has chat since 2026-12-06)
     case "chat": return typeof m.text === "string" ? { t: "chat", text: m.text, near: m.near === true } : null; // (its text: chat.js cleanChat, with an answer)
+    case "age": return m.ok === true ? { t: "age" } : null; // ("I am 16 or older", once per account: chat.js confirmAge)
     case "report": return typeof m.m === "string" && /^[0-9a-f]{8}$/.test(m.m) ? { t: "report", m: m.m } : null;
     case "block": return Array.isArray(m.k) && m.k.length <= BLOCKS && m.k.every((k) => typeof k === "string" && /^[0-9a-f]{12}$/.test(k)) ? { t: "block", k: [...new Set(m.k)] } : null; // (the whole list: it replaces the last)
     case "greet": { const g = idx(m.g, N_GREETS); return g == null ? null : { t: "greet", g }; }
@@ -193,7 +194,7 @@ export class Room {
       Object.assign(a, { name: acc?.name || m.name, home: m.home, look: m.look, x: a.x ?? 0, y: a.y ?? 0, r: a.r ?? 0 });
       ws.serializeAttachment(a);
       const peers = this.others(ws).map((s) => s.deserializeAttachment()).filter((p) => p?.home).map(peer); // everyone's name and look; positions follow from nearby players
-      send(ws, { t: "welcome", id: a.id, peers, n: this.count(), shard: parseRoom(a.room)?.shard ?? 0, chat: !a.pid ? "guest" : acc.until ? "ban" : "on", ...(acc?.until ? { until: acc.until } : {}) });
+      send(ws, { t: "welcome", id: a.id, peers, n: this.count(), shard: parseRoom(a.room)?.shard ?? 0, chat: chatState(acc), ...(acc?.until ? { until: acc.until } : {}) });
       send(ws, { t: "events", list: await eventsNow(this.env, now) });
       await this.arm(now);
       const msg = JSON.stringify({ t: "join", p: peer(a), n: this.count() });
@@ -202,7 +203,7 @@ export class Room {
       return;
     }
     if (!a.home) { ws.serializeAttachment(a); return; } // nothing before hello
-    if (m.t === "chat" || m.t === "report" || m.t === "block") { ws.serializeAttachment(a); return this.chat(ws, a, m, now); }
+    if (m.t === "chat" || m.t === "report" || m.t === "block" || m.t === "age") { ws.serializeAttachment(a); return this.chat(ws, a, m, now); }
     let out;
     if (m.t === "pos") { a.x = m.x; a.y = m.y; a.r = m.r; out = { t: "pos", id: a.id, x: m.x, y: m.y, r: m.r }; }
     else if (m.t === "emote") out = { t: "emote", id: a.id, e: m.e };
@@ -220,6 +221,7 @@ export class Room {
   async chat(ws, a, m, now) {
     if (m.t === "block") { a.blocks = m.k; return ws.serializeAttachment(a); }
     if (!a.pid) return send(ws, { t: "chatx", s: "guest" });
+    if (m.t === "age") { await confirmAge(this.env, a.pid, now); return send(ws, { t: "chatx", s: chatState(await account(this.env, a.pid, now)) }); }
     if (m.t === "report") {
       const line = this.ring.get(m.m);
       if (!line || line.pid === a.pid) return;
@@ -228,7 +230,7 @@ export class Room {
     const c = cleanChat(m.text);
     if (c.e) return send(ws, { t: "chatx", s: c.e });
     const acc = await account(this.env, a.pid, now);
-    if (!acc || acc.until) return send(ws, { t: "chatx", s: "ban", ...(acc?.until ? { until: acc.until } : {}) });
+    if (chatState(acc) !== "on") return send(ws, { t: "chatx", s: chatState(acc), ...(acc?.until ? { until: acc.until } : {}) });
     if (!(await chatRate(this.env, a.pid, now))) return send(ws, { t: "chatx", s: "slow" });
     const id = crypto.randomUUID().replace(/-/g, "").slice(0, 8);
     this.ring.set(id, { id, pid: a.pid, room: a.room, text: c.text, at: now });

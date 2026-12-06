@@ -50,12 +50,7 @@ item when its fix is on main.
     pipeline/build/ext_water2d.py Q); Hồ Tây has no islet holes in OpenStreetMap (Trấn Quốc stands on a peninsula of
     the shore ring), nothing to draw there.
 - Round r7 (2026-12-06), left open:
-  - Hà Nội s 10 (4131, 1511): through a 300 css px drag or trackpad scroll (probe2d.js zoomCheck) the frames draw 13 props
-    where the views at rest along the path draw 25-35 (27% of frames; both modes). Not reproduced pinned to one spot
-    (a 162 px drag and the view at rest there draw the same figures in every layer). Props at rest swing 51 -> 25 -> 39
-    along the path (the country life's 6 nearest tiles). Left out of the pan check until found.
-  - Models mode, a wheel zoom from s 40 into the 2.5D band (Hà Nội): 336 props drawn mid-gesture, none at rest at
-    those scales (zoomCheck before the trackpad change; not re-measured).
+  - (r8: Hà Nội s 10's pan and the models wheel from s 40 re-measured on main: 0 % of figures lost in both modes; closed)
   - The people onBuilt flake: the probe now reads figures and the city layout from one state of the land (probe2d.js
     check: landV, the lazy coast / lakes / sites); not proven the cause (1 run in ~6), watch CI.
   - Lakes: a city block may overhang a curved lake shore by ~40 m (a lot is tested at five points).

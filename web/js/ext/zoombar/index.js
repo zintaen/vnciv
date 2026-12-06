@@ -3,6 +3,7 @@
 // on a desktop, above the bottom row on a phone. Not an opener: it opens nothing.
 import { TIERS, tierOf, scaleBar, stepScale } from "../../core/tiers.js";
 import { lang } from "../../i18n.js";
+import { FLOATING } from "../../app/layout.js";
 
 const vi = lang === "vi";
 const name = (i) => (vi ? TIERS[i].vi : TIERS[i].en);
@@ -41,11 +42,11 @@ export function install(app) {
     out.setAttribute("aria-label", out.title); inn.setAttribute("aria-label", inn.title);
   }
   // placed over the minimap (desktop) or the bottom row (phone), whichever shows; while a panel, a dock, a sheet or a
-  // story card covers that spot (at 1024 px a left dock is a sheet over the map and the minimap under it) it moves to
+  // story card or any other floating box (layout.js FLOATING: the attribution chip, a toast…) covers that spot (at 1024 px a left dock is a sheet over the map and the minimap under it) it moves to
   // the first free one of: the bottom right over the bottom row, the bottom left, the top right under the top bar (and its chips);
   // with none free it steps out (hidden; the − and + keys still work). Again on a resize and whenever the page's panels
   // change (a class, hidden or style change outside the bar, at most every 50 ms). (regress: no visible overlay overlaps)
-  const OVER = ".panel, .app-dock, .app-sheet, .jr-card";
+  const OVER = `${FLOATING}, .app-dock, .app-sheet, .jr-card`;
   const shown = (o) => { const cs = getComputedStyle(o); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0; };
   const px = (v) => (v == null ? "" : `${Math.round(v)}px`);
   // → the shown panels the bar overlaps (none: a free spot), or [null] when the bar runs off the screen

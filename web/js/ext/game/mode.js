@@ -546,7 +546,7 @@ class Session {
       if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
     }
     const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
-    this.camF = f < (this.camF ?? f) ? f : (this.camF ?? f) + (f - this.camF) * Math.min(1, dt * 4); // (in at once, out gently)
+    const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
     this.camD = len * this.camF;
     this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
     this.world.camera.lookAt(tx, ty, tz);

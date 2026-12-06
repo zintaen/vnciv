@@ -23,14 +23,14 @@ function detach(S) {
 }
 
 register("feature", {
-  id: "fun", order: 5, // (before journal.js: a toy bound to its C wins while fun mode is on)
+  id: "fun", order: 5,
   open: (S) => { if (wanted()) mod().then((m) => { if (current(S) && !S.fun) attach(S, m); }).catch((err) => console.warn("game: fun.js", err)); },
   key: (S, k) => {
     const F = S.fun;
     if (!F?.s.on || S.live?.car || S.cruise) return;
     const acts = F.act(k);
     for (const a of acts) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
-    return acts.length && k !== "shift" ? true : undefined; // (Shift still runs)
+    return acts.length ? true : undefined;
   },
   /** On foot, after the walk's proposal s ([x, y, heading] or null): → the feet's height when fun moved the player. */
   move: (S, dt, s) => {

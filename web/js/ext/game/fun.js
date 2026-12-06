@@ -11,12 +11,14 @@ export const V_DOUBLE = Math.sqrt(2 * G * 1.2); // pressed at the first jump's a
 export const CHARGE_S = 1, H_CHARGE = 12; // held this long: a 12 m launch (a tap: the plain 1 m)
 const R = 0.4, SUB = 0.25; // the body's radius; the longest move between two collision tests (m)
 
-// --- settings: this browser's choices (the look & feel stream's settings panel and key registry adopt these) -------------
+// --- settings: this browser's choices. An adapter until the settings panel and key registry (keys.js, the "3D look"
+// stream) reach main: the actions keep its names (jump, charge, glider, swing; the wall run holds the mode's run key),
+// and the defaults avoid its keys (C is the photo key). ---------------------------------------------------------------
 const KEY = "vnciv-game-fun";
 /** The toys in the panel's order: id, its default key (null: none of its own), label, hint. */
 export const TOYS = [
   { id: "double", key: null, label: "Double jump", hint: "Jump again in the air" },
-  { id: "charge", key: "c", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
+  { id: "charge", key: "q", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
 ];
 export const JUMP_KEY = " ";
 export function load(st = globalThis.localStorage) {

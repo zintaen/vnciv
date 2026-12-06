@@ -7,6 +7,7 @@ export function injectCss() {
   document.head.appendChild(s);
 }
 // Notes on the rules below (kept out of the CSS string, which ships as written):
+// - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom on a phone: the joystick, 💬 and the sources step out of its way
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
 // - .gm-srcbtn: the sources (owner 2026-12-06, every screen): a one-line credit, the full note one click away (the licences ask for it to be reachable)
@@ -64,6 +65,7 @@ const CSS = `
 .gm-fps { position: absolute; left: 8px; bottom: 40px; font: 12px ui-monospace, monospace; color: #9f9; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 .gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
 .gm-touch .gm-stick { display: block; }
+.gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn, .gm-srcbtn, .gm-note) { visibility: hidden; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
 .gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }

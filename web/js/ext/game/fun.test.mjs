@@ -1,0 +1,71 @@
+// Fun mode physics (fun.js) against a real blocker (logic/collide.js): the jump's apex and airtime, the double and the
+// charge jump's heights, standing on a roof, and never through a wall at any speed. Run: node web/js/ext/game/fun.test.mjs
+import assert from "node:assert/strict";
+import * as F from "./fun.js";
+import { blocker } from "./logic/collide.js";
+
+// a 10 m square block of 6 m (x 10..20, y -5..5) and a 30 m tower beside it (x 20..30)
+const B = blocker([[60, 1, 10, -5, 20, -5, 20, 5, 10, 5], [300, 1, 20, -5, 30, -5, 30, 5, 20, 5]], 200);
+const env = { top: B.top, solidAt: (x, y, r, z) => B.top(x, y, r) > z + 0.5 };
+const toys = { double: true, charge: true };
+const inp = (o = {}) => ({ want: [0, 0], held: new Set(), pressed: new Set(), released: new Set(), toys, ...o });
+const dt = 1 / 30;
+/** Fly a body from a press until it lands: → [apex, airtime]. */
+function flight(b, first, each = () => inp()) {
+  let apex = 0, n = 0;
+  F.step(b, env, first, dt);
+  for (; b.air && n < 600; n++) { apex = Math.max(apex, b.z); F.step(b, env, each(n), dt); }
+  return [apex, (n + 1) * dt];
+}
+
+// the blocker's new queries
+assert.equal(B.top(15, 0), 6); assert.equal(B.top(0, 0), 0); assert.equal(B.top(9.8, 0, 0.4), 6, "touching the edge stands on it");
+assert.equal(B.top(20, 0, 0.4), 30, "the higher of two");
+const w = B.wall(8, 0, 3);
+assert.ok(w && Math.abs(w.d - 2) < 1e-9 && w.nx === -1 && w.ny === 0 && w.h === 6, JSON.stringify(w));
+assert.equal(B.wall(0, 0, 3), null);
+
+// a jump: 1.0 m apex, 0.6 s in the air
+let b = F.body(0, 0), [apex, air] = flight(b, inp({ pressed: new Set(["jump"]) }));
+assert.ok(Math.abs(apex - 1.0) < 0.02, `apex ${apex}`); assert.ok(Math.abs(air - 0.6) < dt + 1e-9, `airtime ${air}`);
+assert.equal(b.z, 0); assert.equal(F.step(b, env, inp(), dt), false, "landed: the walk is the mode's again");
+// a double jump pressed at the first one's apex: 2.2 m
+b = F.body(0, 0);
+[apex] = flight(b, inp({ pressed: new Set(["jump"]) }), (n) => inp({ pressed: new Set(n === 8 ? ["jump"] : []) }));
+assert.ok(Math.abs(apex - 2.2) < 0.03, `double ${apex}`);
+// off: no second jump
+b = F.body(0, 0);
+[apex] = flight(b, inp({ pressed: new Set(["jump"]) }), (n) => inp({ toys: {}, pressed: new Set(n === 8 ? ["jump"] : []) }));
+assert.ok(apex < 1.02, `double off ${apex}`);
+// a charge held 1 s, released: 12 m; a short hold: lower
+const charge = (s) => flight(F.body(-50, 0), inp({ released: new Set(["charge"]), chargeS: s }))[0];
+assert.ok(Math.abs(charge(1.2) - 12) < 0.1, `charge ${charge(1.2)}`);
+assert.ok(charge(0.3) > 2 && charge(0.3) < 6);
+
+// a charge jump beside the block, drifting onto it: lands on the 6 m roof and stands there; walking off its edge falls
+b = F.body(9, 0);
+flight(b, inp({ released: new Set(["charge"]), chargeS: 1 }), () => inp({ want: [3, 0] }));
+assert.equal(b.z, 6, `on the roof at ${b.x}`); assert.ok(b.x > 10 && b.x < 20);
+assert.equal(F.step(b, env, inp({ want: [0, 0] }), dt), true, "on a roof the body is fun's");
+for (let i = 0; i < 120 && b.z > 0; i++) F.step(b, env, inp({ want: [0, -4] }), dt);
+assert.equal(b.z, 0, "walked off the edge and fell"); assert.ok(b.y < -5.4);
+
+// never through a wall: a 25 m/s run from the 6 m roof into the 30 m tower beside it stops at its wall
+// (the tower's wall is above), at any frame length
+for (const d of [1 / 60, 1 / 30, 0.1]) {
+  const c = Object.assign(F.body(15, 0), { z: 6 });
+  for (let i = 0; i < 40; i++) F.step(c, env, inp({ want: [25, 0] }), d);
+  assert.ok(c.x <= 19.6 + 1e-9 && c.z === 6, `through the tower at dt ${d}: x ${c.x}`);
+  const g = F.body(0, 0); // and on the ground, mid-jump, into the block
+  F.step(g, env, inp({ pressed: new Set(["jump"]), want: [25, 0] }), d);
+  for (let i = 0; i < 20; i++) F.step(g, env, inp({ want: [25, 0] }), d);
+  assert.ok(g.x <= 9.6 + 1e-9, `into the block at dt ${d}: x ${g.x}`);
+}
+
+// settings: off by default, each toy off, keys rebindable and kept
+const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+const s0 = F.load(st);
+assert.equal(s0.on, false); assert.ok(Object.values(s0.toys).every((v) => v === false)); assert.equal(s0.keys.jump, " "); assert.equal(s0.keys.charge, "c");
+F.save({ ...s0, on: true, keys: { ...s0.keys, charge: "q" } }, st);
+assert.equal(F.load(st).keys.charge, "q"); assert.equal(F.load(st).on, true);
+console.log("fun: ok");

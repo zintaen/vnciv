@@ -2,6 +2,7 @@
 import "./ask.js";
 import "./cloud.js";
 import "./culture.js";
+import "./fun.js";
 import "./journal.js";
 import "./life.js";
 import "./myphotos.js";

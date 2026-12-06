@@ -72,7 +72,39 @@ export function blocker(rows, half, cell = 10) {
     }
     return 1;
   }
-  return { hit, ray, count: N };
+  /** Fun mode: the highest roof a circle of radius r at (x, y) touches (0: none), the floor a jump lands on. */
+  function top(x, y, r = 0.4) {
+    stamp++;
+    let h = 0;
+    for (let j = ci(y - r); j <= ci(y + r); j++) for (let i = ci(x - r); i <= ci(x + r); i++) for (let q = at[j * n + i], qe = at[j * n + i + 1]; q < qe; q++) {
+      const k = ks[q];
+      if (seen[k] === stamp) continue;
+      seen[k] = stamp;
+      if (bh[k] <= h || x + r < bb[4 * k] || x - r > bb[4 * k + 2] || y + r < bb[4 * k + 1] || y - r > bb[4 * k + 3]) continue;
+      if (inRing(k, x, y) || edgeD2(k, x, y) < r * r) h = bh[k];
+    }
+    return h;
+  }
+  /** Fun mode: the nearest wall within r of (x, y), seen from outside: {d, nx, ny (unit, from the wall toward the point),
+   *  h (its roof)}, else null. */
+  function wall(x, y, r = 1) {
+    stamp++;
+    let best = null;
+    for (let j = ci(y - r); j <= ci(y + r); j++) for (let i = ci(x - r); i <= ci(x + r); i++) for (let q = at[j * n + i], qe = at[j * n + i + 1]; q < qe; q++) {
+      const k = ks[q];
+      if (seen[k] === stamp) continue;
+      seen[k] = stamp;
+      if (x + r < bb[4 * k] || x - r > bb[4 * k + 2] || y + r < bb[4 * k + 1] || y - r > bb[4 * k + 3] || inRing(k, x, y)) continue;
+      const s0 = rs[k], m = (rs[k + 1] - s0) >> 1;
+      for (let a = 0, b = m - 1; a < m; b = a++) {
+        const ax = R[s0 + b * 2], ay = R[s0 + b * 2 + 1], dx = R[s0 + a * 2] - ax, dy = R[s0 + a * 2 + 1] - ay, L = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)), ex = x - ax - dx * t, ey = y - ay - dy * t, d = Math.hypot(ex, ey);
+        if (d < r && (!best || d < best.d)) best = { d, nx: ex / (d || 1), ny: ey / (d || 1), h: bh[k] };
+      }
+    }
+    return best;
+  }
+  return { hit, ray, top, wall, count: N };
 }
 /** Move from (x0, y0) toward (x1, y1) without entering a building: the whole step, else slide along x or y, else stay. */
 export function slide(x0, y0, x1, y1, hit, r = 0.4) {

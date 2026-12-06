@@ -489,7 +489,9 @@ class Session {
     } else {
       if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
-      if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
+      const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
+      if (fg !== undefined) g = fg;
+      else if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
         const fx = this.px, fy = this.py;
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy) : W.block.hit);
@@ -499,7 +501,7 @@ class Session {
         const r = this.fresh ? 1.5 : 0.3;
         if (this.world.block.hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, this.world.block.hit, r);
       }
-      g = this.world.surface(this.px, this.py);
+      if (fg === undefined) g = this.world.surface(this.px, this.py);
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
@@ -534,7 +536,8 @@ class Session {
     let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 7 : 10) : this.dist, pit = this.pitch, arm = 1;
     for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
       const c = Math.cos(pit) * want;
-      arm = B.ray(tx, this.py, 1.4, tx - sy * c, this.py - cy * c, 1.4 + Math.sin(pit) * want);
+      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
+      arm = B.ray(tx, this.py, 1.4 + hz, tx - sy * c, this.py - cy * c, 1.4 + hz + Math.sin(pit) * want);
       if (arm * want >= Math.min(want, 6) || pit >= 1.35) break;
     }
     if (arm < 1) want = Math.max(1.2, want * arm - 0.6);
@@ -607,6 +610,7 @@ class Session {
         <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
       </form>`, "input[name=gfx]:checked");
+    this.hooks("settings", d); // (features/fun.js: its section)
     d.querySelector("input[name=vol]").addEventListener("input", async (e) => (await this.loadSound())?.setVolume(e.target.value));
     for (const r of d.querySelectorAll("input[name=gfx]")) r.addEventListener("change", (e) => {
       try { localStorage.setItem(GFX, e.target.value); } catch { /* private mode: this session only */ }

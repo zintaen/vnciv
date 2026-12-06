@@ -314,12 +314,13 @@ export function createLife2D(H) {
         n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true);
       }
     }
-    walkers(sel, v, inV, k1);
+    walkers(sel, v, inV, k1, smooth(750, 1500, R / V.px));
   }
   // People on foot along the street tiles' streets by day (zoom brief: a city centre at s 160 had ~20 people among 400
   // vehicles): WALK_D a 100 m of street by the tile's settlement, by the hour, a drawn figure for figureRep of them (as
   // every crowd: zooming in only adds), on the sidewalk beside the drawn carriageway (wider in the 2.5D world), walking
-  // back and forth at a stroll, on the sidewalk the oblique view shows; at most W_CAP a frame. Illustrative, as the other crowds.
+  // back and forth at a stroll, on the sidewalk the oblique view shows; at most W_CAP a frame. Only in the Phố tier: they
+  // fade in from s 30 (a hex 750 px) to s 60, so the city tier keeps its scene-not-swarm density (regress 211). Illustrative, as the other crowds.
   const WALK_D = { city: 1.5, town: 0.8, rural: 0.2 }, W_CAP = 400, PW = {};
   let walkN = 0;
   // a scene square's streets (ext/world: the role-play's road graph; no street tile is drawn inside a square), once a scene
@@ -339,8 +340,9 @@ export function createLife2D(H) {
     sceneWays.set(sc.doc, P);
     return P;
   }
-  function walkers(sel, v, inV, k1) {
-    const h = T.h, day = Math.min(smooth(5.5, 7.5, h), 1 - smooth(21, 23, h)) * 0.85 + 0.15, rep = figureRep(k1 * SD.M_PER_UNIT), tm = now() / 1000;
+  function walkers(sel, v, inV, k1, zf) {
+    if (zf <= 0) { walkN = 0; return; }
+    const h = T.h, day = zf * (Math.min(smooth(5.5, 7.5, h), 1 - smooth(21, 23, h)) * 0.85 + 0.15), rep = figureRep(k1 * SD.M_PER_UNIT), tm = now() / 1000;
     const K = app.atlas25d?.stats.alpha > 0.5 ? app.atlas25d.roadK || 1 : 1, M = SD.M_PER_UNIT;
     const sets = sel.map((q) => { const P = tilePts.get(`${q.x}/${q.y}`); return P?.ways ? { ...P, seed: [q.x, q.y] } : null; });
     sets.push(waysOfScene(app.streets?.inView?.(v)));

@@ -67,10 +67,10 @@ _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)
         "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k]); }"
         " window.__resume(); return out; })()")
 # CI's numbers (software GL, 1440×900, DPR 1), main at the time of writing; see the module note for moving them
-BASE = {  # (local software-GL runs of main bdce55f9, after the country stream's queue drained: the lowest detail, the highest shimmer and haze, the mean luma, the lowest spread)
-    "street-noon": {"sharp": 786, "ground": 40.8, "shimmer": 3.85, "fill": 0.85, "haze": 0.003, "sky": [106.7, 58.5], "far": [118.6, 44.5], "near": [150.1, 27.7]},
-    "air-noon": {"sharp": 442, "ground": 1076, "shimmer": 2.73, "fill": None, "haze": 0.059, "sky": [173.3, 7.3], "far": [203, 21.8], "near": [148.7, 35.3]},
-    "street-dusk": {"sharp": 317, "ground": 12.2, "shimmer": 2.33, "fill": 0.83, "haze": 0.006, "sky": [73.2, 30.7], "far": [73.9, 33.1], "near": [70.3, 18.8]},
+BASE = {  # (CI's two runs of main bdce55f9 + this check, after the country stream's queue drained: the lowest detail, the highest shimmer and haze, the mean luma, the lowest spread; a local software-GL run frames more of the street, sharper and darker: street noon 786 / sky luma 107)
+    "street-noon": {"sharp": 421, "ground": 8, "shimmer": 1.94, "fill": 0.71, "haze": 0.003, "sky": [153.4, 60.7], "far": [135.4, 45.7], "near": [158, 28.3]},
+    "air-noon": {"sharp": 714, "ground": 1294, "shimmer": 3.52, "fill": None, "haze": 0.071, "sky": [172.7, 7.3], "far": [205.1, 18.1], "near": [139.9, 39.7]},
+    "street-dusk": {"sharp": 266, "ground": 4.1, "shimmer": 1.81, "fill": 0.83, "haze": 0.006, "sky": [74.5, 35], "far": [77.6, 32.9], "near": [74.8, 19.8]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

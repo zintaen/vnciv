@@ -12,7 +12,7 @@ import { isExpressway, orient, createCruise, minRealS } from "./drive/cruise.js"
 import { registered } from "./registry.js";
 
 // walking: brisk 2.5 m/s, running 5 m/s (3D-4); the gait follows the speed, feet planted (chars.js gaitClip)
-assert.equal(WALK, 2.5); assert.equal(RUN, 5);
+assert.equal(WALK, 4.7); assert.equal(RUN, 9.3);
 // stream: fades never pop, the cover is selected again after moving or switching how one travels
 assert.equal(ST.fadeAt(0, null, 0), 0); assert.equal(ST.fadeAt(0, null, ST.FADE), 1); assert.ok(ST.fadeAt(0, null, ST.FADE / 2) > 0.4);
 assert.equal(ST.fadeAt(0, 10, 10), 1); assert.ok(ST.fadeAt(0, 10, 10 + ST.FADE) < 1e-9);

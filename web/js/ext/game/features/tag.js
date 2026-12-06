@@ -43,19 +43,19 @@ export function ask(S) {
 function answer(S, yes) {
   const q = S.tagAsk;
   if (!q) return;
-  S.tagAsk = null; clearTimeout(q.timer); box(S, "gm-tagask", "");
+  S.tagAsk = null; clearTimeout(q.timer); box(S, "gm-chaseask", "");
   S.room?.send({ t: "tag", a: yes ? "yes" : "no", to: q.from });
 }
 function end(S, msg) {
   if (!S.tag) return;
-  clearInterval(S.tag.timer); S.tag = null; box(S, "gm-tag", "");
+  clearInterval(S.tag.timer); S.tag = null; box(S, "gm-chase", "");
   if (msg) S.toast(msg);
 }
 function tick(S) {
   const g = S.tag, left = g.end - Date.now();
   if (left <= 0) return end(S, g.it ? t("Time! You were \"it\": {name} wins.", { name: g.name }) : t("Time! You got away: you win."));
   const s = Math.ceil(left / 1000), clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  box(S, "gm-tag", `🏃 ${esc(g.it ? t("You are \"it\": catch {name}!", { name: g.name }) : t("Run! {name} is \"it\".", { name: g.name }))} <b>${clock}</b>`);
+  box(S, "gm-chase", `🏃 ${esc(g.it ? t("You are \"it\": catch {name}!", { name: g.name }) : t("Run! {name} is \"it\".", { name: g.name }))} <b>${clock}</b>`);
   const p = near(S, g.w);
   if (g.it && Date.now() > g.safe && p && dist(S, p) <= HIT_M && Date.now() - (g.sent || 0) > 500) { g.sent = Date.now(); S.room?.send({ t: "tag", a: "hit" }); }
 }
@@ -65,7 +65,7 @@ function onTag(S, m) {
   else if (m.a === "ask") {
     if (S.tagAsk || S.tag) return S.room?.send({ t: "tag", a: "no", to: m.from });
     S.tagAsk = { from: m.from, timer: setTimeout(() => answer(S, false), ASK_MS) };
-    const el = box(S, "gm-tagask", `🏃 ${esc(t("{name} challenges you to tag.", { name: m.name }))}
+    const el = box(S, "gm-chaseask", `🏃 ${esc(t("{name} challenges you to tag.", { name: m.name }))}
       <button type="button" class="gm-btn gm-primary" data-tag="yes">${esc(t("Play (Y)"))}</button>
       <button type="button" class="gm-btn" data-tag="no">${esc(t("No thanks (N)"))}</button>`);
     el.onclick = (e) => { const b = e.target.closest("[data-tag]"); if (b) answer(S, b.dataset.tag === "yes"); };

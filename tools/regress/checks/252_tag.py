@@ -19,17 +19,17 @@ def steps(challenge):
             ("save", "asked", SENT),
             # a challenge arrives: the card, Y accepts
             ("js", "__game.hooks('tag', {t: 'tag', a: 'ask', from: 'zz000001', name: 'Bình'}); __game.canvas.focus()"),
-            ("save", "card", f"[!{Q}('.gm-tagask').hidden, {Q}('.gm-tagask').querySelectorAll('button').length]"),
+            ("save", "card", f"[!{Q}('.gm-chaseask').hidden, {Q}('.gm-chaseask').querySelectorAll('button').length]"),
             ("key", "y"), ("wait", 200),
-            ("save", "yes", f"[{SENT}, {Q}('.gm-tagask').hidden]"),
+            ("save", "yes", f"[{SENT}, {Q}('.gm-chaseask').hidden]"),
             # the game: this player is "it"; after the 3 s grace the touch (2 m) is sent
             ("js", "__game.hooks('tag', {t: 'tag', a: 'go', w: 'zz000001', name: 'Bình', it: true, left: 90000})"),
-            ("save", "go", f"[!{Q}('.gm-tag').hidden, /1:30|1:29/.test({Q}('.gm-tag').textContent), {SENT}]"),
+            ("save", "go", f"[!{Q}('.gm-chase').hidden, /1:30|1:29/.test({Q}('.gm-chase').textContent), {SENT}]"),
             ("until", "__sent.some((m) => m.a === 'hit')", 10000),
             ("js", "__game.hooks('tag', {t: 'tag', a: 'it', it: false, left: 60000})"),
-            ("save", "it", f"[__game.tag.it, /1:00|0:59/.test({Q}('.gm-tag').textContent)]"),
+            ("save", "it", f"[__game.tag.it, /1:00|0:59/.test({Q}('.gm-chase').textContent)]"),
             ("js", "__game.hooks('tag', {t: 'tag', a: 'end', s: 'left', name: 'Bình'})"),
-            ("save", "end", f"[__game.tag, {Q}('.gm-tag').hidden]"),
+            ("save", "end", f"[__game.tag, {Q}('.gm-chase').hidden]"),
             ("js", "__game.exit()"), ("wait", 800, TEARDOWN)]
 
 

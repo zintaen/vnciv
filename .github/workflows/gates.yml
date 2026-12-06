@@ -231,7 +231,8 @@ jobs:
       matrix:
         # head's perf_heap.py on head's web/ and on main's web/, each on its own runner (both on one runner at once timed
         # out a ride); the regress memory checks (one per path) split by index. memory-compare gates on the pair. Each
-        # figure is the median of 3 journeys: one journey's churn (c) spread 167-220 MB on one tree (GC timing), over the ratchet's 10 %.
+        # figure comes from 3 journeys: memory B and GPU their median, churn (c) their mean (one journey reads one of a few
+        # GC levels, 289 / 320 MB on one tree: a median jumps a level; tools/perf_heap.py main()).
         tree: [head, main]
         shard: ["0/2", "1/2"]
     steps:

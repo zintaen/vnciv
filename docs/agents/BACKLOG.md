@@ -426,3 +426,10 @@ Handoff 2026-12-01 (previous session):
   poi.json (vertex mean of the largest ring, ext_poi.outline) fall outside their own ring: Tiền Hải, Thái Thụy, Bình
   Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
   so it needs a GBIF refetch.
+
+## build (any role)
+- **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`
+  comments through esbuild: ext/game carries about 6 kB raw (ground.js 33 lines, world/materials.js 18, post.js,
+  lmdraw.js, chars.js, assets.js), roughly 1.5-2 kB gzip of the ext/game built budget. Fix in tools/build.py: strip `//`
+  comments inside template literals that hold GLSL (`gl_`, `void main`, `#include`) in dist/, then rerun the shader
+  regress checks. Not urgent: the ext/game cap is 1000 kB since #116.

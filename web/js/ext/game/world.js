@@ -212,7 +212,11 @@ export async function buildWorld(C, opts) {
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const { block, wet, roadD } = w;
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!w.far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && w.far.hit(x, y, r)),
-    ray: (ax, ay, az, bx, by, bz) => Math.min(block.ray(ax, ay, az, bx, by, bz), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz) : 1) }; // (the camera arm: the street tiles' buildings too)
+    ray: (ax, ay, az, bx, by, bz) => Math.min(block.ray(ax, ay, az, bx, by, bz), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz) : 1), // (the camera arm: the street tiles' buildings too)
+    // fun mode (fun.js): the roof a circle stands on and the nearest wall, on the square and on the street tiles (their frame's
+    // grid convergence, under a degree, is left in the far wall's normal)
+    top: (x, y, r) => Math.max(block.top(x, y, r), w.far?.top && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.top(x, y, r) : 0),
+    wall: (x, y, r) => { const a = block.wall(x, y, r), b = w.far?.wall && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.wall(x, y, r) : null; return a && b ? (a.d < b.d ? a : b) : a || b; } };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun: w.sun, hemi: w.hemi, env: w.env, chain: () => w.chain, facadeMats: w.facadeMats };
   /** The player's way (owner 2026-12-01: anywhere, never through a thing): a building, water or a far wall (block) or the
@@ -222,7 +226,13 @@ export async function buildWorld(C, opts) {
   // the square the street tiles' things (detail/draw.js solid)
   const solid = (x, y, r, skip = null, only = null, fx = x, fy = y) => walk.hit(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && (!only || only(k))) ||
     (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)) || !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy);
-  return { crowns: (x, y, R) => w.crowns?.(x, y, R) || [], space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  /** Fun mode: solid at height z (m above the ground) for a body standing there: a building whose roof is above z + 0.5
+   *  (a lower one is stepped onto), the ground's things below 8 m (no heights kept for trunks, posts and stalls: a cap
+   *  over the tallest lamp post), the walkers below 2 m; water is solid only on the ground. */
+  const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy) : walk.top(x, y, r) > z + 0.5 ||
+    (z < 8 && (!!w.sp?.occ?.hit(x, y, r, (k) => k !== skip) || (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)))) ||
+    (z < 2 && (!!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy)));
+  return { solidAt, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
 }
 
 // The lifecycle's own stage between the systems that build the scene and those that wait for its first frame (the

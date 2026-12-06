@@ -488,7 +488,9 @@ class Session {
     } else {
       if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
-      if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
+      const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
+      if (fg !== undefined) g = fg;
+      else if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
         const fx = this.px, fy = this.py;
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy) : W.block.hit);
@@ -498,7 +500,7 @@ class Session {
         const r = this.fresh ? 1.5 : 0.3;
         if (this.world.block.hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, this.world.block.hit, r);
       }
-      g = this.world.surface(this.px, this.py);
+      if (fg === undefined) g = this.world.surface(this.px, this.py);
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
@@ -541,8 +543,9 @@ class Session {
     let ex = 0, ey = 0, ez = 0;
     for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
       const c = Math.cos(pit) * want;
+      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
       ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
-      arm = B.ray(tx, this.py, L.CAM.aim, tx + ex, this.py + ey, L.CAM.aim + ez);
+      arm = B.ray(tx, this.py, L.CAM.aim + hz, tx + ex, this.py + ey, L.CAM.aim + hz + ez);
       if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
     }
     const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)

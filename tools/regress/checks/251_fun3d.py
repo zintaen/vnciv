@@ -49,32 +49,23 @@ _FUN2 = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun3d: the glider flies 10 m/s sinking 2 m/s; a jump at a low wall catches its edge and Space climbs onto the roof",
                    url="#game=hn", ready="!!window.__app", init=_INIT % "{charge: true, glider: true, ledge: true}", steps=_STEPS(_FUN2),
                    expect="Math.abs(S.r[0][0] - 10) < 0.3 && Math.abs(S.r[0][1] - 2) < 0.1 && S.r[0][2] && S.r[1][0] && Math.abs(S.r[1][1] - 1.8) < 0.01 && !S.r[2][0] && !S.r[2][1] && S.r[2][2] >= S.r[2][3] || (console.log(JSON.stringify(S.r)), false)"))
-                   url="#game=hn", ready="!!window.__app",
-                   init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {charge: true, glider: true, ledge: true}}))",
-                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
-                          ("save", "r", _FUN2), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="Math.abs(S.r[0][0] - 10) < 0.6 && Math.abs(S.r[0][1] - 2) < 0.3 && S.r[0][2] && S.r[1][0] && Math.abs(S.r[1][1] - 1.8) < 0.01 && !S.r[2][0] && !S.r[2][1] && S.r[2][2] >= S.r[2][3] || (console.log(JSON.stringify(S.r)), false)"))
-# Web swing (R held, facing a 14–50 m building ~20 m ahead): a line holds and reels the player up (≥ 3 m within 1.5 s of
-# wall time); never inside a building on the way (sampled each frame: the roof under the body is never above its feet +
-# 0.5). Wall run (Shift held, a jump beside a ≥ 6 m wall facing along it): running along the wall; Space kicks off it.
-_FUN3 = ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-         " for (let t0 = Date.now(); !G.fun && Date.now() - t0 < 20000;) await T(200);"
+# Web swing (R held, facing a 14–50 m building ~20 m ahead): a line holds and reels the player up (≥ 3 m within 1.5 game
+# seconds); never inside a building on the way (each frame: the roof under the body is never above its feet + 0.5). Wall
+# run (the run key, Shift, held in a jump beside a ≥ 6 m wall, facing along it): along the wall; Space kicks off it.
+_FUN3 = ("(async () => { " + _H +
          " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
          "  for (let j = 0; j < 32 && !s; j++) { const a = j / 5.09, ax = x + Math.sin(a) * 20, ay = y + Math.cos(a) * 20, h = W.block.top(ax, ay, 0.3); if (h >= 14 && h <= 50 && W.block.ray(x, y, 1.7, ax, ay, 1.7) > 0.5) s = [x, y, a]; } }"
          " if (!s) return ['no tower'];"
-         " G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.orbitT = -1e9; await T(800);"
-         " k('keydown', 'r'); let z = 0, inside = 0; for (const t0 = performance.now(); performance.now() - t0 < 1500; await new Promise((ok) => requestAnimationFrame(ok))) { z = Math.max(z, G.funZ); if (W.block.top(G.px, G.py, 0.35) > G.funZ + 0.5) inside++; }"
-         " const swing = [!!G.fun.b.rope, Math.round(z * 10) / 10, inside]; k('keyup', 'r'); for (let t0 = Date.now(); G.fun.b.air && Date.now() - t0 < 15000;) await T(100);"
+         " G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.orbitT = -1e9; await game(0.3);"
+         " G.fun.peak = 0; k('keydown', 'r'); const t1 = G.fun.t + 1.5; let inside = 0; while (G.fun.t < t1) { if (W.block.top(G.px, G.py, 0.35) > G.funZ + 0.5) inside++; await new Promise((ok) => requestAnimationFrame(ok)); }"
+         " const swing = [!!G.fun.b.rope, Math.round(G.fun.peak * 10) / 10, inside]; k('keyup', 'r'); await until(() => !G.fun.b.air, 120000);"
          " let w = null; for (let r = 3; r < 200 && !w; r += 1.5) for (let i = 0; i < 96 && !w; i++) { const x = G.px + Math.cos(i / 15.28) * r, y = G.py + Math.sin(i / 15.28) * r, e = W.block.wall(x, y, 0.85);"
          "  if (e && e.d > 0.6 && e.h >= 6 && !W.solid(x, y, 0.45)) { const tx = -e.ny, ty = e.nx; let ok = true; for (let q = 1; q < 10 && ok; q++) ok = !W.solid(x + tx * q, y + ty * q, 0.45) && !!W.block.wall(x + tx * q, y + ty * q, 0.9); if (ok) w = [x, y, Math.atan2(tx, ty)]; } }"
          " if (!w) return [swing, 'no wall'];"
-         " G.px = w[0]; G.py = w[1]; G.fun.b = null; G.ph = G.yaw = w[2]; await T(800);"
-         " k('keydown', 'Shift'); k('keydown', ' '); k('keyup', ' '); for (let t0 = Date.now(); !G.fun.b?.wall && Date.now() - t0 < 3000;) await T(20);"
-         " const run = !!G.fun.b.wall; k('keydown', ' '); k('keyup', ' '); await T(60); const kick = [!!G.fun.b.wall, G.fun.b.fly]; k('keyup', 'Shift');"
+         " G.px = w[0]; G.py = w[1]; G.fun.b = null; G.ph = G.yaw = w[2]; await game(0.3);"
+         " k('keydown', 'Shift'); k('keydown', ' '); k('keyup', ' '); await until(() => G.fun.b?.wall, 60000);"
+         " const run = !!G.fun.b.wall; k('keydown', ' '); k('keyup', ' '); await game(0.05); const kick = [!!G.fun.b.wall, G.fun.b.fly]; k('keyup', 'Shift');"
          " return [swing, run, kick]; })()")
 CHECKS.append(dict(name="fun3d: web swing lifts the player on a line to the building ahead, never into one; wall run along a wall, Space kicks off",
-                   url="#game=hn", ready="!!window.__app",
-                   init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {swing: true, wallrun: true}}))",
-                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
-                          ("save", "r", _FUN3), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   url="#game=hn", ready="!!window.__app", init=_INIT % "{swing: true, wallrun: true}", steps=_STEPS(_FUN3),
                    expect="S.r[0][0] && S.r[0][1] >= 3 && S.r[0][2] === 0 && S.r[1] === true && S.r[2][0] === false && S.r[2][1] === true || (console.log(JSON.stringify(S.r)), false)"))

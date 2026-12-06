@@ -1,6 +1,6 @@
 // Where the player starts (G1.5), and where the local life is planned around (pl: the player's x, y, set by view()).
 import { register } from "../registry.js";
-import { pathOf } from "../logic.js";
+import { pathOf, CAM } from "../logic.js";
 import { ROAD } from "../world/materials.js";
 
 register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: its crowns query)
@@ -26,29 +26,30 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
     const shopG = new Map(), gk = (i, j) => i * 4099 + j; // G1.6: a street lined with nhà ống shops (kit houses within 60 m)
     for (const o of bgeo.kit) { const k = gk(Math.floor(o.x / 30), Math.floor(o.y / 30)); shopG.set(k, (shopG.get(k) || 0) + 1); }
     const shops = (x, y, r = 2, full = 40) => { let n = 0; const i0 = Math.floor(x / 30), j0 = Math.floor(y / 30); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) n += shopG.get(gk(i, j)) || 0; return Math.min(1, n / full); };
-    // the share of the default camera's view (mode.js dist 16 at pitch 0.34: 15 m back, 6.7 m up, looking at the player's
-    // head; 50° by ~74° on a 1440 × 900 screen) a crown of flora.js's crowns query covers, within 15 m of the camera: its
-    // disc in view angles, its box clipped to the view (what regress 210 measures on a ray grid)
+    // the share of the default camera's view (logic.js CAM: BACK m behind, UP m above the feet, looking at the player's
+    // chest; FOV by FOV × 1.6 on a 1440 × 900 screen) a crown of flora.js's crowns query covers, within 15 m of the camera:
+    // its disc in view angles, its box clipped to the view (what regress 210 measures on a ray grid)
+    const TV = Math.tan(CAM.fov * Math.PI / 360), HY = Math.atan(TV), HX = Math.atan(TV * 1.6), DROP = CAM.up - CAM.aim;
     const cover = (c, cx, cy, cz, vx, vy) => {
       const dx = c[0] - cx, dy = c[2] - cy, dz = c[1] - cz, d = Math.hypot(dx, dy, dz);
       if (d > 15 + c[3]) return 0;
       if (d < c[3]) return 1;
-      const fl = Math.hypot(15, 3.2), f = [vx * 15 / fl, vy * 15 / fl, -3.2 / fl], rt = [vy, -vx, 0], up = [-f[2] * vx, -f[2] * vy, f[0] * vx + f[1] * vy]; // (up = right × forward)
+      const fl = Math.hypot(CAM.back, DROP), f = [vx * CAM.back / fl, vy * CAM.back / fl, -DROP / fl], rt = [vy, -vx, 0], up = [-f[2] * vx, -f[2] * vy, f[0] * vx + f[1] * vy]; // (up = right × forward)
       const a = dx * rt[0] + dy * rt[1], b = dx * up[0] + dy * up[1] + dz * up[2], z = dx * f[0] + dy * f[1] + dz * f[2];
       if (z <= 0) return 0;
-      const ar = Math.asin(Math.min(1, c[3] / d)), ah = Math.atan2(a, z), av = Math.atan2(b, z), hx = 0.65, hy = 0.436;
+      const ar = Math.asin(Math.min(1, c[3] / d)), ah = Math.atan2(a, z), av = Math.atan2(b, z), hx = HX, hy = HY;
       const sw = Math.max(0, Math.min(hx, ah + ar) - Math.max(-hx, ah - ar)), sh = Math.max(0, Math.min(hy, av + ar) - Math.max(-hy, av - ar));
       return (sw * sh * Math.PI) / 4 / (4 * hx * hy);
     };
-    // the share of the default view (mode.js: 16 m at pitch 0.34 behind the player, aimed 3.5 m up; fov 50°, 1440 × 900)
+    // the share of the default view (logic.js CAM, 1440 × 900)
     // the crowns within 15 m of the camera cover: rays on a 24 × 15 grid against their spheres, as regress 210 measures
     const rayCover = ({ x, y, yaw, gz, crowns }, max = 1) => { // (stops once over max)
-      const vx = Math.sin(yaw), vy = Math.cos(yaw), C = [x - vx * 15.1, y - vy * 15.1, gz + 6.73];
+      const vx = Math.sin(yaw), vy = Math.cos(yaw), C = [x - vx * CAM.back, y - vy * CAM.back, gz + CAM.up];
       const S = crowns.filter((c) => Math.hypot(c[0] - C[0], c[2] - C[1], c[1] - C[2]) < 15 + c[3]);
       if (!S.length) return 0;
-      let f = [x - C[0], y - C[1], gz + 3.5 - C[2]]; const fl = Math.hypot(...f); f = f.map((v) => v / fl);
+      let f = [x - C[0], y - C[1], gz + CAM.aim - C[2]]; const fl = Math.hypot(...f); f = f.map((v) => v / fl);
       const rl = Math.hypot(f[1], f[0]), rt = [f[1] / rl, -f[0] / rl, 0], up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
-      const tv = Math.tan(25 * Math.PI / 180), th = tv * 1.6;
+      const tv = TV, th = tv * 1.6;
       let hit = 0;
       const lim = max * 360;
       for (let i = 0; i < 24; i++) for (let j = 0; j < 15; j++) {
@@ -76,14 +77,14 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
         const poleNear = near(poleG, x, y).filter(([px, py]) => Math.abs(px - x) < 20 && Math.abs(py - y) < 20); // (none between the camera and the player)
         for (let k = 0; k < 16; k++) {
           const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
-          const cx = x - vx * 15, cy = y - vy * 15, cz = gz + 6.7;
+          const cx = x - vx * CAM.back, cy = y - vy * CAM.back, cz = gz + CAM.up;
           if (crowns.some((c) => Math.hypot(c[0] - cx, c[2] - cy, c[1] - cz) < c[3] + 2)) continue; // (the camera inside or against a crown)
-          const facing = () => lms.some((l) => { const dl = Math.hypot(l.x - x, l.y - y); return dl > 35 && dl < 380 && Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416) < 0.4 && block.ray(cx, cy, 6.7, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + 15); });
+          const facing = () => lms.some((l) => { const dl = Math.hypot(l.x - x, l.y - y); return dl > 35 && dl < 380 && Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416) < 0.4 && block.ray(cx, cy, CAM.up, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + CAM.back); });
           if (Math.abs(Math.cos(yaw - along0)) < 0.8 && !facing()) continue; // (down the street, or facing a landmark in sight: on a lake walk, the water; cheap tests first, the rays below are the cost)
-          if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 2 && t < 18 && Math.abs((px - x) * vy - (py - y) * vx) < 3; })) continue;
+          if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 0.5 && t < CAM.back + 1 && Math.abs((px - x) * vy - (py - y) * vx) < 1.5; })) continue;
           const looming = crowns.reduce((t, c) => t + cover(c, cx, cy, cz, vx, vy), 0);
           if (strict && looming > 0.08) continue; // (regress 210 allows 10 %)
-          const bk = (o) => block.ray(x + vy * o, y - vx * o, 4, x - vx * 18 + vy * o, y - vy * 18 - vx * o, 10); // (a camera-wide corridor: kit balconies stand out of the footprints)
+          const bk = (o) => block.ray(x + vy * o, y - vx * o, 4, x - vx * (CAM.back + 3) + vy * o, y - vy * (CAM.back + 3) - vx * o, CAM.up + 1); // (a camera-wide corridor: kit balconies stand out of the footprints)
           let back = bk(0); if (back < 0.95 || (back = Math.min(back, bk(-2.2))) < 0.95 || (back = Math.min(back, bk(2.2))) < 0.95) continue; // (the camera would sit in a building, or in the shop fronts' balconies, behind the player; the first ray that fails ends it)
           const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3, 2); // (2 m steps: a score, not a wall test)
           let see = 0;
@@ -91,10 +92,10 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
             const dl = Math.hypot(l.x - x, l.y - y);
             if (dl < 35 || dl > 380) continue;
             const da = Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416);
-            if (da < 0.55 && block.ray(cx, cy, 6.7, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + 15)) // (seen from the camera's eye, not over the roofs from 12 m up)
+            if (da < 0.55 && block.ray(cx, cy, CAM.up, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + CAM.back)) // (seen from the camera's eye, not over the roofs from 12 m up)
             see = Math.max(see, (1 - da / 0.55) * (1 + 2 * Math.max(0, 1 - Math.hypot(l.x, l.y) / 400))); // in sight (the landmark's own building aside); the ones the scene is centred on count up to three times (hn: Hồ Hoàn Kiếm)
           }
-          const hide = crowns.filter(([px, , py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 3 && t < 16 && Math.abs((px - x) * vy - (py - y) * vx) < 4; }).length;
+          const hide = crowns.filter(([px, , py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 1 && t < CAM.back + 1 && Math.abs((px - x) * vy - (py - y) * vx) < 4; }).length;
           const sc = -10 * Math.min(0.5, looming) - 0.8 * Math.min(3, hide) + open + 0.5 * back + 3 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) + 0.6 * shop + 1.6 * (shops(x + vx * 35, y + vy * 35, 1, 14) + shops(x + vx * 75, y + vy * 75, 1, 14)) / 2 - d / 700; // (looking down a street: traffic and people in view; shops along it)
           // a central landmark in sight first (hn's lake; it ends the search); a new best only when the near crowns cover at
           // most 8 % of its view by the rays regress 210 casts (the disc estimate above runs under them on tree-lined streets)

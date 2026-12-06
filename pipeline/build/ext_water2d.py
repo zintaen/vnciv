@@ -233,12 +233,18 @@ def coast_kinds(W, wd, shore, gmw):
 
 
 def encode_rings(rings):
+    """[outer, *holes] → the delta-encoded rings. A hole (an islet) the tolerance collapses is simplified finer instead of
+    dropped (loop 2D r8: Hồ Hoàn Kiếm's Đảo Rùa, 527 m², the Turtle Tower's islet, was lost at 20 m); an outer ring
+    that small goes."""
     out = []
-    for r in rings:
-        keep = dp(r, LAGOON_TOL)
-        if len(keep) < 4:
+    for k, r in enumerate(rings):
+        for tol in (LAGOON_TOL, LAGOON_TOL / 2, LAGOON_TOL / 4)[: 3 if k else 1]:
+            keep = dp(r, tol)
+            q = np.round(r[keep] * Q).astype(np.int64)
+            if len(keep) >= 4 and ring_area(q) > 0:
+                break
+        else:
             continue
-        q = np.round(r[keep] * Q).astype(np.int64)
         out.append(np.diff(q, axis=0, prepend=np.zeros((1, 2), np.int64)).ravel().tolist())
     return out
 

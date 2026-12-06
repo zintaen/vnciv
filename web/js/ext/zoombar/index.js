@@ -40,25 +40,40 @@ export function install(app) {
     out.title = tip(-1, i - 1) || (vi ? "Thu nhỏ" : "Zoom out"); inn.title = tip(1, i + 1) || (vi ? "Phóng to" : "Zoom in");
     out.setAttribute("aria-label", out.title); inn.setAttribute("aria-label", inn.title);
   }
-  // placed over the minimap (desktop) or the bottom row (phone), whichever shows; it steps out (hidden; the − and + keys
-  // still work) while a panel, a dock, a sheet or a story card covers its spot (regress: no visible overlay overlaps;
-  // at 1024 px a left dock is a sheet over the map and the minimap under it). Again on a resize and whenever the page's
-  // panels change (a class, hidden or style change outside the bar, once a frame at most).
+  // placed over the minimap (desktop) or the bottom row (phone), whichever shows; while a panel, a dock, a sheet or a
+  // story card covers that spot (at 1024 px a left dock is a sheet over the map and the minimap under it) it moves to
+  // the first free one of: the bottom right over the bottom row, the bottom left, the top right under the top bar (and its chips);
+  // with none free it steps out (hidden; the − and + keys still work). Again on a resize and whenever the page's panels
+  // change (a class, hidden or style change outside the bar, once a frame at most). (regress: no visible overlay overlaps)
   const OVER = ".panel, .app-dock, .app-sheet, .jr-card";
   const shown = (o) => { const cs = getComputedStyle(o); return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0; };
-  function place() {
-    const mm = document.getElementById("minimap-wrap"), row = document.getElementById("dock-row");
-    const r = mm?.getBoundingClientRect(); // (a fixed element: no offsetParent; hidden, an empty box)
-    el.style.display = "";
-    if (r && r.height > 0) { el.style.left = `${Math.round(r.left)}px`; el.style.right = ""; el.style.bottom = `${Math.round(innerHeight - r.top + 8)}px`; }
-    else { const q = row?.getBoundingClientRect(); el.style.left = ""; el.style.right = "8px"; el.style.bottom = `${Math.round(q && q.height ? innerHeight - q.top + 8 : 72)}px`; }
+  const px = (v) => (v == null ? "" : `${Math.round(v)}px`);
+  // → the shown panels the bar overlaps (none: a free spot), or [null] when the bar runs off the screen
+  function hits() {
     const b = el.getBoundingClientRect();
-    const hit = [...document.querySelectorAll(OVER)].some((o) => {
+    if (b.top < 0 || b.left < 0 || b.right > innerWidth || b.bottom > innerHeight) return [null];
+    return [...document.querySelectorAll(OVER)].filter((o) => {
       if (o === el || el.contains(o) || o.contains(el)) return false;
       const a = o.getBoundingClientRect();
       return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2 && shown(o);
     });
-    if (hit) el.style.display = "none";
+  }
+  function place() {
+    const mm = document.getElementById("minimap-wrap")?.getBoundingClientRect(), row = document.getElementById("dock-row")?.getBoundingClientRect();
+    const bottom = row && row.height ? innerHeight - row.top + 8 : 72, top = (document.getElementById("topbar")?.getBoundingClientRect().bottom || 48) + 8;
+    const spots = [{ right: 8, bottom }, { left: 12, bottom: 12 }, { right: 8, top }];
+    if (mm && mm.height > 0) spots.unshift({ left: mm.left, bottom: innerHeight - mm.top + 8 }); // (a fixed element: hidden, an empty box)
+    el.style.display = "";
+    for (const sp of spots) {
+      for (let k = 0; k < 3; k++) { // (the top spot slides down past the chips under the top bar)
+        Object.assign(el.style, { left: px(sp.left), right: px(sp.right), top: px(sp.top), bottom: px(sp.bottom) });
+        const h = hits();
+        if (!h.length) return;
+        if (sp.top == null || h[0] === null) break;
+        sp.top = Math.max(...h.map((o) => o.getBoundingClientRect().bottom)) + 8;
+      }
+    }
+    el.style.display = "none";
   }
   let queued = 0;
   const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; place(); }); };

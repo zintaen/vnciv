@@ -39,6 +39,8 @@ const CSS = `
 .gm-src { color: var(--ink-dim, #b9ab88); font-size: 11px; } .gm a { color: #9fd3ff; }
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-card { position: absolute; }
+.gm-chatbtn { position: absolute; right: 8px; bottom: 34px; } /* (the chat: ../chat.js; Enter) */
+.gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
 .gm-set[hidden] { display: none; }
@@ -108,11 +110,12 @@ const CSS = `
   .gm-card { top: 150px; max-height: calc(100% - 420px); min-height: 120px; font-size: 12px; }
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 200px; }
+  .gm-chatbtn { bottom: 64px; }
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
   .gm-note { font-size: 9.5px; }
 }
 /* a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from
-   the bottom), the prompt sits low between the joystick and the emotes */
+   the bottom), the prompt sits low between the joystick and the chat button */
 @media (max-height: 500px) and (orientation: landscape) {
   .gm-actions .gm-btn span { display: none; }
   .gm-card { top: 52px; max-height: calc(100% - 236px); min-height: 0; }

@@ -180,9 +180,12 @@ export const CSS = `
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
 @media (max-width: 640px) {
-  .gm-place { top: calc(var(--gm-top, 52px) + 122px); width: 112px; }
+  .gm-place { top: calc(var(--gm-top, 52px) + 122px); left: 2px; width: 132px; }
+  .gm-street { letter-spacing: .06em; }
+  /* (under the top bar, beside the minimap: the bar wraps to two rows on a phone, so the top centre is taken) */
+  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
-  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 160px); }
+  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, up to 4 lines) */
 }
 `;

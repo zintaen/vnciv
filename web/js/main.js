@@ -38,7 +38,7 @@ import { prepareShore } from "./render/art/water.js";
 import { ants } from "./render/art/ants.js";
 import { stale } from "./app/provenance.js";
 import { now as clockNow } from "./core/clock.js";
-import { stepScale } from "./core/tiers.js";
+import { stepScale, tierOf } from "./core/tiers.js";
 
 globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
 
@@ -487,8 +487,16 @@ async function main() {
     if (!done) { soon.timer = setTimeout(soonStep, 0); return; }
     soon.gen = null;
     if (soon.key !== cacheKey()) { requestDraw(); return; }
+    // new data in the same view (a street tile set landing, a toggle): the old picture cross-fades out over the new one
+    const xf = motion.enabled && !fade.vp && cache.vp && cache.key !== soon.key && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
     [cache.cv, soon.cv] = [soon.cv, cache.cv];
     [cctx, soon.ctx] = [soon.ctx, cctx];
+    if (xf) {
+      [spare.cv, soon.cv] = [soon.cv, spare.cv];
+      [spare.ctx, soon.ctx] = [soon.ctx, spare.ctx];
+      fade.vp = xf; fade.ripple = false; fade.p = 0;
+      fade.stop = motion.tween({ from: 0, to: 1, ms: 380, ease: "out", onUpdate: (p) => { fade.p = p; }, onDone: endFade });
+    }
     cache.vp = soon.vp;
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
@@ -577,7 +585,19 @@ async function main() {
       const lead = [v.x0 - c.x0 < mx ? -1 : c.x1 - v.x1 < mx ? 1 : 0, v.y0 - c.y0 < mx ? -1 : c.y1 - v.y1 < mx ? 1 : 0];
       if ((lead[0] || lead[1]) && c.cssW > cam.w) renderStaticSoon(lead);
     }
-    if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
+    // An eased zoom (the wheel, + and −): the cache, scaled, stands in for every frame of it, with no full render at the
+    // zooms it passes (zoom brief, owner 2026-12-06: a fast scroll re-rendered several times on its way); one that runs
+    // off the cache (zooming out) renders once, at the view it lands on, cross-faded in over the old picture.
+    const zt = moving && !gestureZoom && sameKey && cache.cv.width ? cam.zoomTarget : null;
+    if (zt) {
+      if (!covers && c.zt !== zt) {
+        lensFade(false);
+        atTarget(zt, () => renderStatic());
+        cache.vp.zt = zt;
+      }
+    } else if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
+      // the zoom settled in another tier (core/tiers.js): the new picture cross-fades in over the old one
+      if (c && !settling && cache.cv.width && tierOf(cam.scale) !== tierOf(c.s)) lensFade(false);
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;
@@ -636,6 +656,16 @@ async function main() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     minimap.draw();
     record(perf.frame, performance.now() - t0);
+  }
+
+  // Runs fn with the camera where the eased zoom z lands (its anchor's map point stays under the anchor).
+  function atTarget(z, fn) {
+    const o = [cam.x, cam.y, cam.scale], [wx, wy] = cam.toWorld(z.sx, z.sy);
+    cam.scale = z.scale;
+    cam.x = wx - (z.sx - cam.w / 2) / z.scale;
+    cam.y = wy - (z.sy - cam.h / 2) / z.scale;
+    cam.clamp();
+    try { fn(); } finally { [cam.x, cam.y, cam.scale] = o; }
   }
 
   // The cache's symbol-scale stamps (render/art/sprites.js SYM: icons, upright art past GROW_RPX), drawn over the bitmap

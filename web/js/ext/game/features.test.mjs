@@ -38,7 +38,7 @@ for (const fps of [10, 30, 60]) {
 }
 // the default view: 5 m behind, 2.3 m up, ~10° down, FOV 55
 assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.aim + CAM.dist * Math.sin(CAM.pitch) - 2.3) < 1e-9 && Math.abs(CAM.pitch * 180 / Math.PI - 10.2) < 0.1 && CAM.fov === 55);
-// the class (owner 2026-12-06, PR4's S.hud over Session.hud()): a feature never writes a session field named like a
+// the class (owner 2026-12-06: a session field S.hud once hid Session.hud()): a feature never writes a session field named like a
 // method of the mode (mode.js's class, its mixins mode/*.js), which would break every call of it
 {
   const { readFileSync, readdirSync } = await import("node:fs");

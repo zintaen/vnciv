@@ -507,7 +507,6 @@ class Session {
       this.speedHud(null);
     }
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
-    this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
     this.live.frame(dt, clock, this.world.camera.position);
@@ -1048,7 +1047,7 @@ class Session {
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
-  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
+  // frame is ready) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
   // events(m) · chatLine(m) · chatState(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)

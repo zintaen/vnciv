@@ -42,25 +42,27 @@ const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; un
     }
     gl_FragColor = vec4(vec3(clamp(1.0 - occ * radius * 0.16, 0.0, 1.0)), 1.0);
   }`;
+// the composite (comments here, not in the shader text: they would ship in the build):
+// - smoothEdge, FXAA-style with 2x multisampling in place of 4x on the half-float scene: luma on a compressed scale
+//   (the scene is linear HDR), the edge's direction from the 4 diagonal taps, two taps along it; flat areas as they are;
+// - tilt-shift: blur by distance from the focus (the player) in depth (the street ahead stays sharp from a camera close
+//   behind the player: blur from 40 m), and toward the top and bottom of the view;
+// - grading in linear light: saturation, a colour balance by the hour, a soft vignette (tone mapping comes after).
 const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
   uniform vec2 aoPx; uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
   uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; uniform vec2 px; varying vec2 vUv;
-  // edge smoothing (FXAA-style, with 2x multisampling in place of 4x on the half-float scene): luma on a compressed scale (the
-  // scene is linear HDR), the edge's direction from the 4 diagonal taps, two taps along it; flat areas left as they are
-  float lu(vec3 c) { return dot(c / (1.0 + c), vec3(0.299, 0.587, 0.114)); }
+  #define T(o) texture2D(tScene, uv + (o)).rgb
+  float lu(vec3 c) { return dot(c / (1.0 + c), vec3(0.3, 0.59, 0.11)); }
   vec3 smoothEdge(vec2 uv) {
-    vec3 m = texture2D(tScene, uv).rgb;
-    float a = lu(texture2D(tScene, uv + vec2(-px.x, -px.y)).rgb), b = lu(texture2D(tScene, uv + vec2(px.x, -px.y)).rgb);
-    float c = lu(texture2D(tScene, uv + vec2(-px.x, px.y)).rgb), d = lu(texture2D(tScene, uv + px).rgb), e = lu(m);
+    vec3 m = T(0.0); vec2 s = vec2(px.x, -px.y);
+    float a = lu(T(-px)), b = lu(T(s)), c = lu(T(-s)), d = lu(T(px)), e = lu(m);
     float lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
-    if (hi - lo < max(0.0312, hi * 0.125)) return m;
-    vec2 dir = vec2(-((a + b) - (c + d)), (a + c) - (b + d));
-    float red = max((a + b + c + d) * 0.03125, 0.0078125);
-    dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + red), -8.0, 8.0) * px;
-    vec3 p = 0.5 * (texture2D(tScene, uv - dir / 6.0).rgb + texture2D(tScene, uv + dir / 6.0).rgb);
-    vec3 q = p * 0.5 + 0.25 * (texture2D(tScene, uv - dir * 0.5).rgb + texture2D(tScene, uv + dir * 0.5).rgb);
-    float lq = lu(q);
-    return lq < lo || lq > hi ? p : q;
+    if (hi - lo < max(0.03, hi * 0.125)) return m;
+    vec2 g = vec2(c + d - a - b, a + c - b - d);
+    g = clamp(g / (min(abs(g.x), abs(g.y)) + max((a + b + c + d) * 0.03, 0.008)), -8.0, 8.0) * px;
+    vec3 p = 0.5 * (T(-g / 6.0) + T(g / 6.0)), q = p * 0.5 + 0.25 * (T(-g * 0.5) + T(g * 0.5));
+    float l = lu(q);
+    return l < lo || l > hi ? p : q;
   }
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   void main() {
@@ -69,14 +71,12 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
       float ao = (texture2D(tAO, vUv + vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv - vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv + vec2(0.0, aoPx.y)).r + texture2D(tAO, vUv - vec2(0.0, aoPx.y)).r) * 0.25;
       c *= mix(1.0, ao, useAO);
     }
-    // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
     float z = viewZ(texture2D(tDepth, vUv).x);
-    float coc = max(smoothstep(max(focus * 1.8, 40.0), max(focus * 7.0, 300.0), z), smoothstep(focus * 0.5, focus * 0.2, z) * 0.45); // (the street ahead stays sharp from a camera close behind the player: blur from 40 m)
+    float coc = max(smoothstep(max(focus * 1.8, 40.0), max(focus * 7.0, 300.0), z), smoothstep(focus * 0.5, focus * 0.2, z) * 0.45);
     coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
     c = mix(c, texture2D(tH2, vUv).rgb, smoothstep(0.0, 0.5, coc));
     c = mix(c, texture2D(tH4, vUv).rgb, smoothstep(0.45, 1.0, coc));
     c += texture2D(tBloom, vUv).rgb * bloom;
-    // grading in linear light: saturation, a colour balance by the hour, a soft vignette (tone mapping comes after)
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = max(mix(vec3(l), c, sat), 0.0) * balance;
     vec2 q = vUv - 0.5;

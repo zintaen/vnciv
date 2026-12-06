@@ -85,7 +85,7 @@ register("scene", { id: "lamps", order: 500, build(w) {
   }
   Object.assign(w, { poles, lamps, poleFar, lampM });
   return {
-    setDay({ night }) {
+    setDay({ lit: night }) { // (lit: lamps from a sun 0.15 high, systems/sky.js)
       if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
       if (glow) glow.material.opacity = night * (w.chain ? 0.4 : 1); // (the bloom adds its own halo)
       if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }

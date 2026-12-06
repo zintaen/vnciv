@@ -1,0 +1,121 @@
+// Role-play session, settings (split from mode.js by concern): the one ⚙️ panel (owner 2026-12-06: the top bar's buttons
+// fold behind it), its tabs and the mode's own key bindings. Mixed into the Session class by mode.js (Object.assign).
+//
+// Tabs are entries of the "tab" registry (registry.js): register("tab", {id, order, label, render(S, el)}) from any module
+// (features/*.js: the Fun mode tab); label a function → text, or a string; render fills the tab's element each time it
+// is shown. Built in: Controls 10 (every "key" entry, keys.js), Display 30, Online 40 (a Fun mode tab fits at 20).
+import { t } from "../../../i18n.js";
+import { esc, int } from "../../../format.js";
+import { register, registered } from "../registry.js";
+import { addKey, keyOf, keyName, rebind, resetKeys } from "../keys.js";
+
+const txt = (v) => (typeof v === "function" ? v() : v);
+const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode: this session only */ } };
+
+// --- the mode's own keys (mode.js onKey: an entry with run is one press; the others are held: MOVE) --------------------
+const G = { move: () => t("Move"), vehicle: () => t("Vehicle"), camera: () => t("Camera"), world: () => t("World") };
+/** Held actions → mode.js's input codes. */
+export const MOVE = { forward: "f", back: "b", left: "l", right: "r", run: "run", honk: "honk", orbitL: "ol", orbitR: "or" };
+for (const [order, action, k, group, label, run] of [
+  [1, "forward", "w", G.move, () => t("Forward")], [2, "back", "s", G.move, () => t("Backward")],
+  [3, "left", "a", G.move, () => t("Left")], [4, "right", "d", G.move, () => t("Right")],
+  [5, "run", "shift", G.move, () => t("Run")],
+  [10, "use", "e", G.move, () => t("Use / talk / get on"), (S) => S.use()],
+  [20, "honk", "h", G.vehicle, () => t("Horn")],
+  [21, "ff", "f", G.vehicle, () => t("Fast-forward a trip"), (S) => { if (!S.cruise) return; S.cruise.c.ff = !S.cruise.c.ff; S.toast(S.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }],
+  [30, "orbitL", "z", G.camera, () => t("Turn the view left")], [31, "orbitR", "x", G.camera, () => t("Turn the view right")],
+  [32, "behind", "v", G.camera, () => t("View behind the player"), (S) => { S.yaw = S.ph; S.orbitT = -Infinity; S.kick(); }],
+  [40, "passport", "p", G.world, () => t("Passport"), (S) => S.passport()],
+  [41, "travel", "t", G.world, () => t("Travel"), (S) => S.travelDialog()],
+  [42, "notebook", "j", G.world, () => t("Notebook"), (S) => S.notebook()],
+  [44, "fps", "`", G.world, () => t("Show FPS"), (S) => S.showFps(!S.fpsT)],
+]) addKey({ order, action, default: k, group, label, ...(run ? { run } : {}) });
+
+// --- view presets (the Display tab): vertical field of view (°) and the camera's distance behind the player (m) ----------
+export const VIEWS = { explore: [55, 5], cinema: [30, 9], poster: [13, 25], wide: [74, 5.7] };
+const VIEW_NAME = { explore: () => t("Explore"), cinema: () => t("Cinematic"), poster: () => t("Postcard"), wide: () => t("Wide screen") };
+
+register("tab", { id: "controls", order: 10, label: () => t("Controls"), render(S, el) {
+  const groups = new Map();
+  for (const e of registered("key")) { const g = txt(e.group) || ""; (groups.get(g) || groups.set(g, []).get(g)).push(e); }
+  el.innerHTML = [...groups].map(([g, l]) => `<h4>${esc(g)}</h4>${l.map((e) => `<div class="gm-krow"><span>${esc(txt(e.label))}</span><button type="button" class="gm-btn gm-kcap" data-rebind="${esc(e.action)}" aria-label="${esc(t("Change the key for {a}", { a: txt(e.label) }))}">${esc(keyName(keyOf(e.action)))}</button></div>`).join("")}`).join("")
+    + `<p class="gm-muted">${esc(t("The arrow keys always walk as well. Press a key button, then the new key (Esc cancels); a key already in use swaps over."))}</p>
+      <div class="gm-row"><button type="button" class="gm-btn" data-resetkeys>${esc(t("Reset keys"))}</button></div>`;
+  el.onclick = (e) => {
+    const b = e.target.closest("button");
+    if (b?.dataset.resetkeys != null) { resetKeys(); return S.renderTab(); }
+    if (!b?.dataset.rebind) return;
+    b.textContent = t("Press a key…"); b.classList.add("gm-wait");
+    S.capture = (ev) => { // (mode.js onKey hands the next key down here)
+      S.capture = null;
+      const k = ev.key.toLowerCase();
+      if (k !== "escape") rebind(b.dataset.rebind, k);
+      ev.preventDefault();
+      S.renderTab();
+    };
+  };
+} });
+
+register("tab", { id: "display", order: 30, label: () => t("Display"), render(S, el) {
+  const p = S.gfxPref(), now = S.look?.state(), view = get("vnciv-game-view", "explore");
+  const opt = (v, cur, label) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
+  const lookNote = (n) => `${t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices.")}${n ? ` ${t("Now: {look}", { look: n.tier === "real" ? t("Realistic") : t("Light") })}` : ""}`;
+  el.innerHTML = `<label class="gm-srow">${esc(t("View"))} <select name="view">${Object.keys(VIEWS).map((v) => opt(v, view, `${txt(VIEW_NAME[v])} · ${VIEWS[v][0]}° · ${VIEWS[v][1]} m`)).join("")}</select></label>
+    <label class="gm-srow">${esc(t("Graphics"))} <select name="gfx">${opt("auto", p, t("Automatic (by this device)"))}${opt("real", p, t("Realistic"))}${opt("clean", p, t("Light"))}</select></label>
+    <p class="gm-muted gm-look">${esc(lookNote(now))}</p>
+    ${S.phone ? "" : `<label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("30", String(Math.round(1000 / S.frameMs)), "30 fps")}${opt("60", String(Math.round(1000 / S.frameMs)), t("60 fps (smoother, uses more power)"))}</select></label>`}
+    <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}> ${esc(t("Show FPS"))}</label>
+    <label class="gm-srow">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${S.snd?.volume ?? S.volSaved()}"></label>
+    <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>`;
+  el.querySelector("[name=view]").onchange = (e) => { set("vnciv-game-view", e.target.value); S.applyView(e.target.value); };
+  el.querySelector("[name=gfx]").onchange = (e) => { S.setGfx(e.target.value); el.querySelector(".gm-look").textContent = lookNote(S.look?.state()); };
+  const f = el.querySelector("[name=fps]");
+  if (f) f.onchange = (e) => { S.frameMs = 1000 / +e.target.value; set("vnciv-game-fps", e.target.value); };
+  el.querySelector("[name=showfps]").onchange = (e) => S.showFps(e.target.checked);
+  el.querySelector("[name=vol]").oninput = async (e) => (await S.loadSound())?.setVolume(e.target.value);
+} });
+
+register("tab", { id: "online", order: 40, label: () => t("Online"), render(S, el) {
+  const n = S.online === false ? t("Online play: only on atlasvn.online") : S.netState === "on" ? t("{n} players nearby", { n: int(S.inRoom) }) : t("Offline");
+  el.innerHTML = `<p>${esc(n)}</p><label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}> ${esc(t("Show other players"))}</label>`;
+  el.querySelector("[name=peers]").onchange = (e) => { S.hidePeers = !e.target.checked; set("vnciv-game-peers", S.hidePeers ? "off" : "on"); };
+} });
+
+export const settings = {
+  /** Open or close the ⚙️ panel (on = undefined: toggle). */
+  panel(on) {
+    const p = this.$(".gm-set"), b = this.$(".gm-gear");
+    p.hidden = on === undefined ? !p.hidden : !on;
+    b.setAttribute("aria-expanded", String(!p.hidden));
+    this.capture = null;
+    if (!p.hidden) this.renderTab(); else this.canvas.focus({ preventScroll: true });
+  },
+  panelOpen() { return !this.$(".gm-set").hidden; },
+  /** Draw the tab strip and the current tab (this.tab: its id; the first by order at first). */
+  renderTab(id = this.tab) {
+    const tabs = registered("tab");
+    if (!tabs.some((x) => x.id === id)) id = tabs[0]?.id;
+    this.tab = id;
+    const strip = this.$(".gm-tabs"), body = this.$(".gm-tabbody");
+    strip.innerHTML = tabs.map((x) => `<button type="button" role="tab" class="gm-tab" data-tab="${esc(x.id)}" aria-selected="${x.id === id}">${esc(txt(x.label))}</button>`).join("");
+    strip.onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) this.renderTab(b.dataset.tab); };
+    body.onclick = body.oninput = body.onchange = null;
+    tabs.find((x) => x.id === id)?.render(this, body);
+  },
+  /** A view preset (VIEWS): the field of view and the camera's distance. */
+  applyView(id) {
+    const v = VIEWS[id] || VIEWS.explore;
+    this.fov = v[0]; this.dist = v[1] / Math.cos(this.pitch);
+  },
+  /** The on-screen frame counter (the role-play's own drawn frames a second; app/perfhud.js is the ?perf=1 meter). */
+  showFps(on) {
+    clearInterval(this.fpsT); this.fpsT = 0;
+    this.$(".gm-fps")?.remove();
+    set("vnciv-game-showfps", on ? "1" : "0");
+    if (!on) return;
+    const el = document.createElement("div"); el.className = "gm-fps"; el.setAttribute("aria-hidden", "true"); this.el.appendChild(el);
+    let n0 = this.frames;
+    this.fpsT = setInterval(() => { el.textContent = `${this.frames - n0} fps`; n0 = this.frames; }, 1000);
+  },
+};

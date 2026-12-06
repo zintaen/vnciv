@@ -184,6 +184,54 @@ const last = (s) => s.sent.at(-1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_reports").get().n, 0, "sent and reported rows both go");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_bans").get().n, 1, "the ban stays");
 }
+// --- tag: a challenge within TAG_ASK_M, "yes" starts it (the challenger is "it"), a touch passes "it" on ---------------------
+{
+  const st = fakeState(), room = new P.Room(st, env);
+  const an = await signup("an2@example.com", "An"), binh = await signup("binh2@example.com", "Bình"), chi = await signup("chi2@example.com", "Chi");
+  const hex = (s, id) => { s.att.id = id; return s; };
+  const a = hex(await sock(st, room, an, "An"), "aaaa0001"), b = hex(await sock(st, room, binh, "Bình", 20), "bbbb0002");
+  const g = hex(await sock(st, room, null, "Khách", 5), "cccc0003"), c = hex(await sock(st, room, chi, "Chi", 200), "dddd0004");
+  const tag = async (s, m) => { clock += 100; await room.webSocketMessage(s, JSON.stringify({ t: "tag", ...m })); };
+  const tl = (s) => s.sent.filter((m) => m.t === "tag").at(-1);
+  await tag(g, { a: "ask", to: "aaaa0001" }); assert.equal(tl(g).s, "guest", "guests can't play");
+  await tag(a, { a: "ask", to: "dddd0004" }); assert.equal(tl(a).s, "far", "only within TAG_ASK_M");
+  clock += P.TAG_GAP;
+  await tag(a, { a: "ask", to: "bbbb0002" }); assert.deepEqual(tl(b), { t: "tag", a: "ask", from: "aaaa0001", name: "An" });
+  await tag(a, { a: "ask", to: "bbbb0002" }); assert.equal(tl(a).s, "slow", "one challenge per TAG_GAP");
+  await tag(c, { a: "yes", to: "aaaa0001" }); assert.equal(tl(c).s, "gone", "only the one asked can accept");
+  await tag(b, { a: "yes", to: "aaaa0001" });
+  assert.equal(tl(a).a, "go"); assert.equal(tl(a).it, true, "the challenger chases"); assert.equal(tl(b).it, false); assert.equal(tl(b).name, "An");
+  // a touch: too early (TAG_SAFE), then too far, then close enough
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 18, y: 0, r: 0 }));
+  await tag(a, { a: "hit" }); assert.equal(tl(a).a, "go", "no pass in the first TAG_SAFE");
+  clock += P.TAG_SAFE;
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 10, y: 0, r: 0 }));
+  await tag(a, { a: "hit" }); assert.equal(tl(a).a, "go", "too far");
+  await tag(b, { a: "hit" }); assert.equal(tl(b).a, "go", "only \"it\" can tag");
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 18, y: 0, r: 0 }));
+  await tag(a, { a: "hit" }); assert.equal(tl(a).it, false); assert.equal(tl(b).it, true, "tagged: \"it\" passes on");
+  await tag(b, { a: "hit" }); assert.equal(tl(b).a, "it", "and can't pass straight back");
+  // one leaves: the other's game ends
+  a.readyState = 3; await room.webSocketClose(a);
+  assert.deepEqual(tl(b), { t: "tag", a: "end", s: "left", name: "An" });
+  assert.equal(b.att.tg, undefined);
+  // a declined challenge, and a block hides the player ("gone")
+  const d = hex(await sock(st, room, an, "An", 25), "eeee0005");
+  clock += P.TAG_GAP; await tag(d, { a: "ask", to: "bbbb0002" }); await tag(b, { a: "no", to: "eeee0005" });
+  assert.deepEqual(tl(d), { t: "tag", a: "no", name: "Bình" });
+  await room.webSocketMessage(b, JSON.stringify({ t: "block", k: [d.att.ck] }));
+  clock += P.TAG_GAP; await tag(d, { a: "ask", to: "bbbb0002" }); assert.equal(tl(d).s, "gone");
+  // a game runs out by itself: TAG_MS later, both are free again
+  const e = hex(await sock(st, room, chi, "Chi", 26), "ffff0006");
+  clock += P.TAG_GAP; await tag(d, { a: "ask", to: "ffff0006" }); await tag(e, { a: "yes", to: "eeee0005" });
+  assert.equal(tl(d).a, "go");
+  clock += P.TAG_ASK_MS; await tag(d, { a: "ask", to: "ffff0006" }); assert.equal(tl(d).s, "busy");
+  clock += P.TAG_MS; await tag(d, { a: "ask", to: "ffff0006" }); assert.equal(tl(e).a, "ask", "free after TAG_MS");
+}
+assert.deepEqual(P.parseClient(JSON.stringify({ t: "tag", a: "ask", to: "../x" })), null);
+assert.deepEqual(P.parseClient(JSON.stringify({ t: "tag", a: "hit", to: 3 })), { t: "tag", a: "hit" });
+assert.equal(P.parseClient(JSON.stringify({ t: "tag", a: "win" })), null);
+
 // --- messages ----------------------------------------------------------------------------------------------------------------
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "chat", text: "hi", near: 1 })), { t: "chat", text: "hi", near: false }, "near is true or nothing");
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "block", k: ["0123456789ab", "0123456789ab"] })), { t: "block", k: ["0123456789ab"] });

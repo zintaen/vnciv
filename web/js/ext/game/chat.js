@@ -5,6 +5,7 @@
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { NEAR_PREFIX, BLOCK_KEY, MUTE_KEY } from "./features/chat.js";
+import { ask as tagAsk } from "./features/tag.js";
 
 const MAX = 160, KEEP = 50, BUBBLE = 32, LIST = 30, SEEN = "vnciv-chat-seen";
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -62,7 +63,8 @@ export function attach(S) {
       <input name="m" maxlength="${MAX + NEAR_PREFIX.length}" autocomplete="off" enterkeyhint="send" aria-label="${esc(t("Your message"))}" placeholder="${esc(t("Message the area (/ for people nearby)"))}">
       <button type="submit" class="gm-btn">${esc(t("Send"))}</button>
     </form>
-    <p class="gm-chat-foot"><button type="button" class="gm-btn" data-c="info">${esc(t("About chat"))}</button>
+    <p class="gm-chat-foot"><button type="button" class="gm-btn" data-c="tag" title="${esc(t("Challenge the nearest player to tag (B)"))}">🏃 ${esc(t("Tag"))}</button>
+      <button type="button" class="gm-btn" data-c="info">${esc(t("About chat"))}</button>
       <button type="button" class="gm-btn" data-c="clear" hidden></button></p>`;
   S.el.appendChild(el);
   const $ = (s) => el.querySelector(s), log = $(".gm-chat-log"), form = $(".gm-chat-form"), input = form.m, btn = S.$(".gm-chatbtn");
@@ -113,6 +115,7 @@ export function attach(S) {
     else if (c === "info") $(".gm-chat-notice").hidden = false;
     else if (c === "near") { const b = $("[data-c=near]"); b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); input.focus(); }
     else if (c === "signin") S.accountDialog("login");
+    else if (c === "tag") { api.close(); tagAsk(S); }
     else if (c === "clear") { put(MUTE_KEY, []); put(BLOCK_KEY, []); sendBlocks(); gate(); }
     else if (sel && c === "report") { S.room?.send({ t: "report", m: sel.m }); pick(null); }
     else if (sel && (c === "mute" || c === "block")) {

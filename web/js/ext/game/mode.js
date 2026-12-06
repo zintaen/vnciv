@@ -995,6 +995,7 @@ class Session {
       pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
       events: (m) => this.hooks("events", m), // G3 hook: the room's shared events (features/play.js)
       chat: (m) => this.hooks("chatLine", m), chatx: (m) => this.hooks("chatState", m), // (features/chat.js: a line; a refusal or a report's thanks)
+      tag: (m) => this.hooks("tag", m), // (features/tag.js: a challenge, its game, a refusal)
     }, () => this.answer("query", id)); // G4b hook (features/party.js)
   }
   addPeer(p) {
@@ -1047,7 +1048,7 @@ class Session {
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
   // frame is ready) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
-  // events(m) · chatLine(m) · chatState(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
+  // events(m) · chatLine(m) · chatState(m) · tag(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)
   /** Run every feature's hook `name`, by order. */

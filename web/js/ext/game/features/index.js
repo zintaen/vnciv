@@ -8,3 +8,4 @@ import "./life.js";
 import "./myphotos.js";
 import "./party.js";
 import "./play.js";
+import "./tag.js";

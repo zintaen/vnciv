@@ -1,4 +1,4 @@
-// Vietnamese translations (role-play mode: the free-text chat, web/js/ext/game/chat.js, features/chat.js and mode.js's
+// Vietnamese translations (role-play mode: the free-text chat and tag (features/tag.js), web/js/ext/game/chat.js, features/chat.js and mode.js's
 // privacy notes). Keys are the exact English strings passed to t().
 export default {
   "Chat": "Trò chuyện",
@@ -30,4 +30,25 @@ export default {
   "Not connected to the room. Try again in a moment.": "Chưa kết nối với phòng. Hãy thử lại sau giây lát.",
   "{name} is muted on this device.": "Đã tắt tiếng {name} trên thiết bị này.",
   "{name} is blocked: you no longer see each other's lines.": "Đã chặn {name}: hai bạn không còn thấy tin nhắn của nhau.",
+  "Sign in to play tag.": "Hãy đăng nhập để chơi đuổi bắt.",
+  "That player can't play tag right now.": "Người chơi đó hiện không chơi đuổi bắt được.",
+  "Too far: get within 30 m to challenge.": "Xa quá: lại gần trong vòng 30 m để thách đấu.",
+  "One of you is already playing tag.": "Một trong hai bạn đang chơi đuổi bắt rồi.",
+  "Wait a few seconds before the next challenge.": "Chờ vài giây rồi hãy thách tiếp.",
+  "The other player left: the game is over.": "Người kia đã rời đi: ván chơi kết thúc.",
+  "No signed-in player within 30 m to challenge.": "Không có người chơi đã đăng nhập nào trong vòng 30 m để thách.",
+  "You challenged {name} to tag.": "Bạn đã thách {name} chơi đuổi bắt.",
+  "Time! You were \"it\": {name} wins.": "Hết giờ! Bạn đang là người đuổi: {name} thắng.",
+  "Time! You got away: you win.": "Hết giờ! Bạn đã thoát: bạn thắng.",
+  "You are \"it\": catch {name}!": "Bạn là người đuổi: bắt lấy {name}!",
+  "Run! {name} is \"it\".": "Chạy đi! {name} đang đuổi.",
+  "{name} declined.": "{name} đã từ chối.",
+  "{name} challenges you to tag.": "{name} thách bạn chơi đuổi bắt.",
+  "Play (Y)": "Chơi (Y)",
+  "No thanks (N)": "Thôi (N)",
+  "Tagged! Now you are \"it\".": "Bị bắt rồi! Giờ bạn là người đuổi.",
+  "Got them! Now run.": "Bắt được rồi! Giờ chạy đi.",
+  "Tag stopped.": "Ván đuổi bắt đã dừng.",
+  "Challenge the nearest player to tag (B)": "Thách người chơi gần nhất chơi đuổi bắt (B)",
+  "Tag": "Đuổi bắt",
 };

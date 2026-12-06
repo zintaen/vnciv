@@ -5,6 +5,7 @@ that supersedes them.
 
 | Date | Decision | Why | Consequences |
 |---|---|---|---|
+| 2026-12-06 | Tag between two signed-in players: B (or 🏃 in the chat panel) challenges the nearest within 30 m; the challenger chases first; a touch passes "it"; 90 s, whoever is not "it" wins | Owner's reference-sim wave 1 (a key challenges a nearby player) | Server-checked distances, nothing stored; blocks apply |
 | 2026-12-06 | Free-text chat in the role-play for signed-in players (supersedes "no free chat" of 2026-11-29): room-wide or within 30 m, rate limits per account, VI + EN word mask, no links, mute / block / report, D1 bans; lines relayed, only reported ones kept 72 h | Players asked to talk; presets were too limiting | Emote buttons and preset greetings removed from the page; see ARCHITECTURE › Privacy |
 | 2026-11-30 | The atlas shows the present: the year bar, yearly series, history events and replays, historical boundaries, the fast-forward and the history journeys are removed (archived in git, tag `archive/history-2026-11`) | Focus 2D and 3D on the latest data; the history paths cost payload and UI | Lenses show their latest value; 🎬 keeps present-day journeys; old `year=`, `story=`, `journey=`, `borders=` links open the map at now; former.json stays for old commune names |
 | 2026-11-29 | Planning lives in `docs/` (README, ARCHITECTURE, ROADMAP, DECISIONS, CONTRIBUTING); no loose spec files | Specs in session scratch folders got lost; the repo is public | Phase specs fold into these docs; no personal data, transcripts or agent prompts in the repo |

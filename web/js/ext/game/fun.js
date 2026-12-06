@@ -13,12 +13,12 @@ const R = 0.4, SUB = 0.25; // the body's radius; the longest move between two co
 
 // --- settings: this browser's choices. An adapter until the settings panel and key registry (keys.js, the "3D look"
 // stream) reach main: the actions keep its names (jump, charge, glider, swing; the wall run holds the mode's run key),
-// and the defaults avoid its keys (C is the photo key). ---------------------------------------------------------------
+// and the defaults avoid the keys in use (C photo, Q quests: play.js). ---------------------------------------------------------------
 const KEY = "vnciv-game-fun";
 /** The toys in the panel's order: id, its default key (null: none of its own), label, hint. */
 export const TOYS = [
   { id: "double", key: null, label: "Double jump", hint: "Jump again in the air" },
-  { id: "charge", key: "q", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
+  { id: "charge", key: "k", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
 ];
 export const JUMP_KEY = " ";
 export function load(st = globalThis.localStorage) {

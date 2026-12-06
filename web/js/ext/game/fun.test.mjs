@@ -65,7 +65,7 @@ for (const d of [1 / 60, 1 / 30, 0.1]) {
 // settings: off by default, each toy off, keys rebindable and kept
 const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
 const s0 = F.load(st);
-assert.equal(s0.on, false); assert.ok(Object.values(s0.toys).every((v) => v === false)); assert.equal(s0.keys.jump, " "); assert.equal(s0.keys.charge, "q");
+assert.equal(s0.on, false); assert.ok(Object.values(s0.toys).every((v) => v === false)); assert.equal(s0.keys.jump, " "); assert.equal(s0.keys.charge, "k");
 F.save({ ...s0, on: true, keys: { ...s0.keys, charge: "q" } }, st);
 assert.equal(F.load(st).keys.charge, "q"); assert.equal(F.load(st).on, true);
 console.log("fun: ok");

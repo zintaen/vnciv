@@ -289,6 +289,7 @@ Handoff 2026-12-01 (previous session):
     queued figures in the world's pass with its depth and camera (twofive/layer.js end into atlas25d's scene).
   - Few people at s 160 in a city centre: life2d's country plan has ~30 living items in a 1.9 × 1.3 km view at Dinh Độc
     Lập (most of its items are stalls and furniture). The figure count comes from the plan's density, not the zoom.
+- The built site (tools/build.py dist + smoke_built.py, local 2026-12-06) requests /core/simworker.js without the js/ prefix: 404 ×3 in the phone deep-link run (the worker is at js/core/simworker.js); the sim then runs in-thread. Not seen in CI's smoke logs; find which entry's `new URL("../../core/simworker.js", import.meta.url)` resolves against the wrong base.
 
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):

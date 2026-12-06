@@ -31,6 +31,7 @@ function attach(S, m) {
 }
 function detach(S) {
   if (!S.fun) return;
+  S.air = false;
   for (const o of [S.fun.wing, S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   removeEventListener("keyup", S.fun.up, true);
   removeEventListener("blur", S.fun.blur);
@@ -50,7 +51,7 @@ register("feature", {
   /** On foot, after the walk's proposal s ([x, y, heading] or null): → the feet's height when fun moved the player. */
   move: (S, dt, s) => {
     const F = S.fun;
-    if (!F?.s.on) { S.funZ = 0; for (const o of [F?.wing, F?.line]) if (o) o.visible = false; return; }
+    if (!F?.s.on) { S.funZ = 0; S.air = false; for (const o of [F?.wing, F?.line]) if (o) o.visible = false; return; }
     const W = S.world;
     let b = F.b ??= F.m.body(S.px, S.py);
     if (Math.hypot(b.x - S.px, b.y - S.py) > 3) b = F.b = F.m.body(S.px, S.py); // (moved by the mode: a travel leg, a car)
@@ -62,7 +63,7 @@ register("feature", {
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
     const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.toys, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
-    S.funZ = b.z;
+    S.funZ = b.z; S.air = !!(b.air || b.rope || b.wall || b.hang); // (mode.js: no interaction prompt while off the ground)
     if (F.wing?.parent !== S.me) S.me?.add(F.wing ??= F.m.wing()); // (the figure is rebuilt with a new look)
     F.wing.visible = b.glide;
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());

@@ -6,8 +6,8 @@ import { blocker } from "./logic/collide.js";
 
 // a 10 m square block of 6 m (x 10..20, y -5..5), a 30 m tower beside it (x 20..30) and a 3 m shed (x -20..-10)
 const B = blocker([[60, 1, 10, -5, 20, -5, 20, 5, 10, 5], [300, 1, 20, -5, 30, -5, 30, 5, 20, 5], [30, 1, -20, -5, -10, -5, -10, 5, -20, 5]], 200);
-const env = { top: B.top, wall: B.wall, solidAt: (x, y, r, z) => B.top(x, y, r) > z + 0.5 };
-const toys = { double: true, charge: true, glider: true, ledge: true };
+const env = { top: B.top, wall: B.wall, ray: B.ray, solidAt: (x, y, r, z) => B.top(x, y, r) > z + 0.5 };
+const toys = { double: true, charge: true, glider: true, ledge: true, wallrun: true, swing: true };
 const inp = (o = {}) => ({ want: [0, 0], held: new Set(), pressed: new Set(), released: new Set(), toys, ...o });
 const dt = 1 / 30, SINK_OK = 2;
 /** Fly a body from a press until it lands: → [apex, airtime]. */
@@ -95,6 +95,39 @@ b = F.body(-9.3, 0);
 F.step(b, env, inp({ pressed: new Set(["jump"]), want: [-2, 0], toys: { ledge: false } }), dt);
 for (let i = 0; i < 60 && b.air; i++) F.step(b, env, inp({ want: [-2, 0], toys: { ledge: false } }), dt);
 assert.ok(!b.hang && b.z === 0 && b.x > -9.65, "off: against the wall, no catch");
+
+// a wall run: a jump beside the 6 m block with the key held runs along it at 8 m/s (rising, then sinking), Space kicks
+// off it (out and on); without the key: an ordinary jump
+b = F.body(9.3, -4);
+const wr = (o = {}) => inp({ held: new Set(["wallrun"]), ...o });
+F.step(b, env, wr({ pressed: new Set(["jump"]) }), dt);
+for (let i = 0; i < 14; i++) F.step(b, env, wr(), dt);
+assert.ok(b.wall && Math.abs(b.y - (-4 + 8 * 15 * dt)) < 0.01 && b.z > 0.3 && b.x === 9.3, `wall run ${JSON.stringify(b)}`);
+F.step(b, env, wr({ pressed: new Set(["jump"]) }), dt);
+assert.ok(!b.wall && b.vx < -5 && b.vy > 5 && b.vz > 5, `kick ${JSON.stringify(b)}`);
+b = F.body(9.3, -4);
+F.step(b, env, inp({ pressed: new Set(["jump"]) }), dt);
+for (let i = 0; i < 14; i++) F.step(b, env, inp(), dt);
+assert.ok(!b.wall && b.y === -4, "no key: no wall run");
+// web swing: R aims at the building ahead (east: over the 6 m block, the 30 m tower's face), reels the player up and
+// swings; never inside a building; let go, the speed flies on
+b = F.body(0, 0);
+const sw = (o = {}) => inp({ held: new Set(["swing"]), aim: Math.PI / 2, ...o });
+F.step(b, env, sw({ pressed: new Set(["swing"]) }), dt);
+assert.ok(b.rope && Math.abs(b.rope.x - 20) < 1 && b.rope.z > 20, `anchor ${JSON.stringify(b.rope)}`);
+let maxZ = 0;
+for (let i = 0; i < 60; i++) {
+  F.step(b, env, sw(), dt); maxZ = Math.max(maxZ, b.z);
+  assert.ok(!(B.top(b.x, b.y, 0.39) > b.z + 0.5), `inside a building at ${b.x}, ${b.y}, ${b.z}`);
+}
+assert.ok(maxZ >= 6 && b.x > 5, `swing ${maxZ} ${b.x}`); // (up onto the block's roof, or over it)
+// from the tower's foot west of it, mid-swing, let go: the speed flies on
+b = Object.assign(F.body(-12, 0), { air: true, z: 8, vx: 12, vz: 0, rope: { x: 0, y: 0, z: 20, L: 16 } });
+F.step(b, env, sw(), dt);
+const v0 = Math.hypot(b.vx, b.vy);
+F.step(b, env, inp({ aim: Math.PI / 2 }), dt);
+assert.ok(!b.rope && b.fly && v0 > 8 && Math.hypot(b.vx, b.vy) > v0 - 1, `let go: flies on ${v0} ${JSON.stringify(b)}`);
+assert.equal(F.anchor(F.body(0, 0), env, -Math.PI / 2), null, "nothing ahead to the west: no line");
 
 // settings: off by default, each toy off, keys rebindable and kept
 const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };

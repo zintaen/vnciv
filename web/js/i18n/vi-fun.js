@@ -13,4 +13,8 @@ export default {
   "Press in the air to open or stow it": "Nhấn khi đang ở trên không để mở hoặc cất",
   "Ledge grab": "Bám mép",
   "Catch edges on your own; jump climbs up, walking away lets go": "Tự bám vào mép tường; nhảy để trèo lên, bước ra xa để buông",
+  "Web swing": "Đu dây",
+  "Hold to swing from the building ahead": "Giữ phím để đu dây từ tòa nhà phía trước",
+  "Wall run": "Chạy trên tường",
+  "Hold the run key beside a wall in the air; jump to kick off": "Giữ phím chạy khi ở trên không cạnh một bức tường; nhảy để bật ra",
 };

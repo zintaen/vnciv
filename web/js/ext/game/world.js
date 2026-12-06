@@ -102,7 +102,7 @@ export async function buildWorld(C, opts) {
   // desktop sees past the scene to the G4 country terrain around it (hills, rice, forest) before the haze closes in
   const FAR = phone ? 950 : 3000; // (the haze closes at 3 km: past it the country's trees and houses were 1.2 M triangles of sky colour)
   scene.fog = new Fog(sky, phone ? 70 : 40, FAR); // (the haze of a Vietnamese city: about a third gone at 1 km)
-  const camera = new PerspectiveCamera(50, 1, 0.5, FAR + 150); // nothing past the haze is drawn
+  const camera = new PerspectiveCamera(55, 1, 0.5, FAR + 150); // nothing past the haze is drawn (55°: logic.js CAM.fov)
   camera.layers.enableAll(); // 0 the scene, 1 the labels (the post chain draws them last)
   const disposables = [];
   const keep = (x) => { disposables.push(x); return x; };

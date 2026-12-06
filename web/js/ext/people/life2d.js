@@ -7,7 +7,7 @@ import { noStacked, habitatOk } from "../../core/rules.js";
 import { cityArtAt, CITY_COVER } from "../../render/art/city.js";
 import { waterDrawnAt } from "../../render/art/water.js";
 import { mapToLonLat } from "../daynight/sun.js";
-import { hash, workFrame } from "./plan.js";
+import { hash, workFrame, smooth, fadeCount, pingPong } from "./plan.js";
 import { gaitT } from "../../core/util.js";
 import { exaggeration, figureRep } from "../../core/scale.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
@@ -281,6 +281,17 @@ export function createLife2D(H) {
       }
       out.sort((p, q2) => p[6] - q2[6]); // (a fixed priority: the thinning below only ever adds as one zooms in)
       out.dens = out.filter((p) => !p[7]).length / (s * s);
+      // the streets people walk along (classes 1–5: no motorway, no service lane), map units, and their metres
+      const ways = [];
+      for (const r of T?.roads || []) {
+        if (r[0] < 1 || r[0] > 5) continue;
+        const xs = [], ys = [];
+        for (let i = 1; i + 1 < r.length; i += 2) { xs.push((q.x + 0.5) * s + r[i] / M); ys.push((q.y + 0.5) * s - r[i + 1] / M); }
+        let L = 0;
+        for (let i = 1; i < xs.length; i++) L += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) * M;
+        if (L > 20) ways.push({ xs, ys, L, hw: SD.widthOf(r) / 2 });
+      }
+      out.ways = ways; out.wayM = ways.reduce((a, w0) => a + w0.L, 0); out.walkD = WALK_D[T?.T?.settlement ?? T?.settlement] ?? WALK_D.town;
       if (tilePts.has(k)) tilePts.set(k, out);
       app.requestDraw?.();
     }, () => tilePts.set(k, []));
@@ -289,7 +300,7 @@ export function createLife2D(H) {
   function street(v, inV) {
     if (had) return;
     if (R / V.px < S_RPX) return;
-    sdP ||= Promise.all([import("../game/detail/tiles.js"), loadCatalog(), loadDomain("structure")]).then(([D]) => { SD = D; }).catch(() => { sdP = null; });
+    sdP ||= Promise.all([import("../game/detail/tiles.js"), loadCatalog(), loadDomain("structure"), import("../../core/roads.js"), import("../../core/space.js")]).then(([D, , , Rd, Sp]) => { SD = { ...D, decodeRoads: Rd.decodeRoads, ROAD_W: Sp.ROAD_W }; }).catch(() => { sdP = null; });
     if (!SD) return;
     const sel = SD.select((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, Math.hypot(v.x1 - v.x0, v.y1 - v.y0) / 2).slice(0, S_TILES).sort((a, b) => a.x - b.x || a.y - b.y);
     const k1 = V.ps * M_U;
@@ -303,7 +314,57 @@ export function createLife2D(H) {
         n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true);
       }
     }
+    walkers(sel, v, inV, k1);
   }
+  // People on foot along the street tiles' streets by day (zoom brief: a city centre at s 160 had ~20 people among 400
+  // vehicles): WALK_D a 100 m of street by the tile's settlement, by the hour, a drawn figure for figureRep of them (as
+  // every crowd: zooming in only adds), on the sidewalk beside the drawn carriageway (wider in the 2.5D world), walking
+  // back and forth at a stroll, on the sidewalk the oblique view shows; at most W_CAP a frame. Illustrative, as the other crowds.
+  const WALK_D = { city: 1.5, town: 0.8, rural: 0.2 }, W_CAP = 400, PW = {};
+  let walkN = 0;
+  // a scene square's streets (ext/world: the role-play's road graph; no street tile is drawn inside a square), once a scene
+  const sceneWays = new WeakMap();
+  function waysOfScene(sc) {
+    if (!sc?.doc || !sc.art?.aff || !SD.decodeRoads) return null;
+    let P = sceneWays.get(sc.doc);
+    if (P) return P;
+    const A = sc.art.aff, ways = [];
+    for (const e of SD.decodeRoads(sc.doc, (cls) => cls >= 1 && cls <= 5).edges) {
+      if (e.len < 20) continue;
+      const xs = [], ys = [];
+      for (let i = 0; i < e.pts.length; i += 2) { xs.push(A[0] * e.pts[i] + A[1] * e.pts[i + 1] + A[4]); ys.push(A[2] * e.pts[i] + A[3] * e.pts[i + 1] + A[5]); }
+      ways.push({ xs, ys, L: e.len, hw: (SD.ROAD_W[e.cls] ?? 4) / 2 });
+    }
+    P = { ways, wayM: ways.reduce((a, w0) => a + w0.L, 0), walkD: WALK_D.city, seed: [sc.id.length * 131, 7] };
+    sceneWays.set(sc.doc, P);
+    return P;
+  }
+  function walkers(sel, v, inV, k1) {
+    const h = T.h, day = Math.min(smooth(5.5, 7.5, h), 1 - smooth(21, 23, h)) * 0.85 + 0.15, rep = figureRep(k1 * SD.M_PER_UNIT), tm = now() / 1000;
+    const K = app.atlas25d?.stats.alpha > 0.5 ? app.atlas25d.roadK || 1 : 1, M = SD.M_PER_UNIT;
+    const sets = sel.map((q) => { const P = tilePts.get(`${q.x}/${q.y}`); return P?.ways ? { ...P, seed: [q.x, q.y] } : null; });
+    sets.push(waysOfScene(app.streets?.inView?.(v)));
+    let n = 0;
+    for (const P of sets) {
+      if (!P?.ways?.length) continue;
+      const [sx, sy] = P.seed, nw = (P.wayM / 100) * P.walkD * day / rep;
+      for (let j = 0; j < Math.ceil(nw) && n < W_CAP; j++) {
+        let u = hash(sx * 977 + j, sy + 401) * P.wayM, wi = 0;
+        while (wi < P.ways.length - 1 && u > P.ways[wi].L) u -= P.ways[wi++].L;
+        const W = P.ways[wi], sp = 1.1 + 0.5 * hash(j, sx + 402), s0 = u + (j & 1 ? 1 : -1) * tm * sp, PPw = pingPong(s0, W.L, PW);
+        let d = PPw.p * W.L, i = 1, l = 1;
+        for (; i < W.xs.length - 1; i++) { l = Math.hypot(W.xs[i] - W.xs[i - 1], W.ys[i] - W.ys[i - 1]) * M; if (d <= l) break; d -= l; }
+        const ax = W.xs[i - 1], ay = W.ys[i - 1], bx = W.xs[i], by = W.ys[i], lu = Math.hypot(bx - ax, by - ay) || 1e-9, f = Math.min(1, d / (lu * M));
+        const ux = (bx - ax) / lu, uy = (by - ay) / lu, side = (Math.abs(ux) > 0.3 ? -Math.sign(ux) : hash(j, sy + 403) < 0.5 ? 1 : -1) * (K * W.hw + 1.2 + hash(sx, j + 404)) / M; // (an east–west street: its north sidewalk, in front of the houses there, not behind the south side's)
+        const x = ax + (bx - ax) * f - uy * side, y = ay + (by - ay) * f + ux * side;
+        if (!inV(x, y)) continue;
+        n++;
+        person(x, y, lookFor("festival", hash(sx + j, 405), hash(406, sy + j), env(x, y, mapToLonLat(x, y)[1] < SOUTH_LAT, false, true)), hash(j, sx + 407), fadeCount(j, nw), 12, -1, false, ux * PPw.d, uy * PPw.d, s0 / M);
+      }
+    }
+    walkN = n;
+  }
+
 
   // covered by the role-play or A1 (app.motion releasable): the places, the country plans and the street things go
   // (~25 MB on a phone at village zoom: the plans of 12 tiles); back, the places and the plans of the tiles that were in
@@ -327,5 +388,5 @@ export function createLife2D(H) {
   });
   const waitPlan = (key) => new Promise((r) => { const t0 = performance.now(), f = () => (plans.get(key) != null || performance.now() - t0 > 2000 ? r() : setTimeout(f, 30)); f(); });
 
-  return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
+  return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs], walkers: walkN }) };
 }

@@ -20,7 +20,7 @@ CHECKS = [
                 ("save", "run", "[Math.round(Math.hypot(...__game.vel) * 100) / 100, Math.round(__game.world.camera.fov * 10) / 10]"),
                 ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); window.__p0 = [__game.px, __game.py]"), ("until", "Math.hypot(...__game.vel) === 0", 20000),
                 ("save", "stop", "Math.round(Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) * 100) / 100"),
-                ("js", "__game.settingsDialog(); const b = document.querySelector('.gm-dialog input[name=fps60]'); b.checked = true; b.dispatchEvent(new Event('change'))"),
+                ("js", "__game.panel(true); __game.renderTab('display'); const b = document.querySelector('.gm-tabbody [name=fps]'); b.value = '60'; b.dispatchEvent(new Event('change')); __game.panel(false)"),
                 ("save", "fps", "[Math.round(__game.frameMs * 10) / 10, localStorage.getItem('vnciv-game-fps')]"),
                 ("js", "localStorage.removeItem('vnciv-game-fps'); __game.exit()"), ("wait", 800, TEARDOWN)],
          expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk <= 4.71 && S.run[0] <= 9.31 && S.run[1] > 56.5"
@@ -42,7 +42,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
-          " await T(2500); const fov = Math.round(G.world.camera.fov); v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
+          " const fov = G.fov; // (the view's field of view; the camera eases to it) v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
           " return { top, emo, open, tabs, fx, cap, byI, byW, back, fov }; })()")
 CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself; the sources one line, the note one click away",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view')",

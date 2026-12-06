@@ -7,5 +7,5 @@ register("scene", { id: "clutter", order: 650, build(w) {
   const clutter = w.gpu ? null : streetClutter({ phone: w.phone });
   if (clutter) w.scene.add(...clutter.meshes);
   w.clutter = clutter;
-  return { setDay: (d) => clutter?.night(d.night) };
+  return { setDay: (d) => clutter?.night(d.lit ?? d.night) };
 } });

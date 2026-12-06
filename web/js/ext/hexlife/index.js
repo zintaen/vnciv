@@ -25,6 +25,7 @@ import { gaitT } from "../../core/util.js";
 import { drawSprite as drawAtlas } from "../street/atlas.js";
 import { CARRIER } from "../twofive/hook.js";
 import { riverHalfWidthAt } from "../../render/art/water.js";
+import { cityGroundAt } from "../../render/art/city.js";
 import { grazeState, grazeWalk, pingPong, workFrame } from "../people/plan.js";
 import { lifeAt, riverSpots } from "./life.js";
 
@@ -292,9 +293,12 @@ export function install(app) {
       const tj = tt + p * 2.6, st = grazeState(tj), s = grazeWalk(tj) * 0.5 * u; // (0.5 m/s while it walks)
       pingPong(s, 0.1 * R, PP);
       const bx = x + (PP.p - 0.5) * 0.1 * R;
+      if (cityGroundAt(w, bx, y, R * app.cam.scale) === 2) return true;
       return st === 2 ? drawAtlas(ctx, "buffalo", 0, PP.d, 0, gaitT(s / u), bx, y, u) : drawAtlas(ctx, "buffalo_graze", 0, PP.d, 0, st + 0.5, bx, y, u);
     }
-    if (it.kind === "farmer") return drawAtlas(ctx, "plant", 0, p < 3.14 ? 1 : -1, 0, workFrame(tt, p) + 0.5, x, y, u);
+    // (a land figure never on a block the city art draws, render/art/city.js cityGroundAt 2, as people/index.js ground:
+    // a field hex next to a city reaches under its metro spill or its lattice blocks; loop 2D, a farmer on Hà Nội's houses)
+    if (it.kind === "farmer") return cityGroundAt(w, x, y, R * app.cam.scale) === 2 || drawAtlas(ctx, "plant", 0, p < 3.14 ? 1 : -1, 0, workFrame(tt, p) + 0.5, x, y, u);
     if (it.kind === "boat") { // up and down its stretch, bow first both ways
       const c = Math.cos(it.ang), sn = Math.sin(it.ang), th = tt * 0.16 + p, d = Math.sin(th) * 0.12 * R, go = Math.cos(th) >= 0 ? 1 : -1;
       // (only on the river the map draws there, and no wider than 0.8 of it, core/scale.js carrierFit: its straight

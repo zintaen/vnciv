@@ -23,6 +23,9 @@ const M = 200; // m per map unit
 const H_SPAN = 4000; // m: the depth range above and below the base (Fansipan 3,143 m over a valley at 0)
 const EYE = 3000; // m: the eye's distance up the view's ray (shading only: an orthographic view)
 const REFRAME = 60;
+// its street tiles' carriageways and sidewalks drawn this much wider than true (zoom brief: at s 160 a true street is a
+// thin line; the 2D map's roads are drawn up to 2× too, core/scale.js roadGrowth); its lanes carry vehicles that much bigger
+export const ROAD_K = 1.6;
 const LINE_LIFT = 3; // m: the country layer's roads, rail and rivers over its ground (an orthographic depth has no near-camera bias) // map units: a new frame of reference past this (small float32 numbers on the GPU)
 const COVER_MIN = 0.95, QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
@@ -86,7 +89,7 @@ export function start(app) {
     scene.add(holder, sun, sun.target, hemi);
     const frame = { x: cam0.x, y: cam0.y }, v = switches(performance.now());
     opts = `${v.streets}`;
-    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] || undefined });
+    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, roadK: ROAD_K, rings: RINGS[phone ? "phone" : "desk"] || undefined });
     for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (never drawn here)
     W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: WATERWAY_C, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);
@@ -327,7 +330,7 @@ export function start(app) {
   const aside = (m) => stats.alpha > 0.5 && (m.unit === "h" || stillSet().has(m.asset));
 
   app.atlas25d = {
-    stats, heightAt, tiltOf, bandOf, alphaOf, aside,
+    stats, heightAt, tiltOf, bandOf, alphaOf, aside, roadK: ROAD_K,
     /** The tilt now (0 off the band or with no world drawn). */
     get q() { return stats.q; },
     /** A1's first pitch for this tilt (rad): a perspective camera pitched atan(1 / q) shows heights q × the ground. */

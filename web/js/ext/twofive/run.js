@@ -303,6 +303,7 @@ export function start(app) {
       const mx = A[0] * o.x + A[1] * o.y + A[4], my = A[2] * o.x + A[3] * o.y + A[5], r = (gl ? L.radius(o.name) : 300) * k;
       if (mx + r < v.x0 || mx - r > v.x1 || my + r < v.y0 || my - r > v.y1 + 300 * k) continue;
       if (gl) {
+        L.onTop?.(o.name);
         const rad = L.radius(o.name), px = 2 * rad * pxPerM, top = app.atlas25d?.stats.alpha > 0.5 ? 2 : 3; // (in the 2.5D atlas's world no card level: a solid model beside its houses)
         const want = Math.min(top, px > 90 ? 1 : px > 40 ? 2 : 3), lit = frame.night > 0.05 && !!L.info(o.name)?.night;
         let got = false;
@@ -319,7 +320,7 @@ export function start(app) {
     cap?.drew();
     if (!sim) return;
     if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
-    const rpx = Rpx(cam), P = f.PRIORITY?.moving ?? 30;
+    const rpx = Rpx(cam), P = f.PRIORITY?.moving ?? 30, laneM = LANE_M * (app.atlas25d?.stats.alpha > 0.5 ? app.atlas25d.roadK || 1 : 1);
     for (const a of sim.agents) {
       const sa = a.alpha * S.showAt(rpx, a.id); // (the map's own fade in by zoom and sample: ext/world showAt)
       if (sa <= 0.02) continue;
@@ -327,11 +328,12 @@ export function start(app) {
       if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
-      // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
-      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit;
+      // the 2.5D world's are drawn roadK wider)
+      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, laneM * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) { if (stats.trace) stats.declined++; continue; } // (stats.declined, while tracing: given up to a label or icon, the shared declutter; the trace holds drawn figures only)
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
+      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, laneM * trueScale(rpx), vk.wM, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);

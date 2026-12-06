@@ -71,4 +71,3 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
                           ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
                           " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))

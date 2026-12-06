@@ -103,11 +103,11 @@ CHECKS.append(dict(name="look3d: one person, one design: the player is rigged (n
 _HUDPHONE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)); await G.hudP; await G.minimap.ready;"
              " for (let i = 0; i < 50 && !document.querySelector('.gm-street').textContent; i++) await T(200);"
              " const box = (e) => e.getBoundingClientRect(), vis = (e) => { const r = box(e); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };"
-             " const hud = ['.gm-mini', '.gm-place', '.gm-clock'].map((q) => document.querySelector(q)), other = [...document.querySelectorAll('.gm-top > *'), document.querySelector('.gm-card')].filter((e) => e && vis(e));"
+             " const hud = ['.gm-mini', '.gm-place', '.gm-clock'].map((q) => document.querySelector(q)), other = [...document.querySelectorAll('.gm-top *'), document.querySelector('.gm-card')].filter((e) => e && vis(e));"
              " const hit = (a, b) => { const p = box(a), q = box(b); return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1; };"
              " const bad = []; hud.forEach((h, i) => { for (const o of other) if (hit(h, o)) bad.push(h.className + ' × ' + o.className); for (const g of hud.slice(i + 1)) if (hit(h, g)) bad.push(h.className + ' × ' + g.className); });"
-             " return { bad, card: !!document.querySelector('.gm-card') && vis(document.querySelector('.gm-card')) }; })()")
+             " return { bad, n: other.length, card: !!document.querySelector('.gm-card') && vis(document.querySelector('.gm-card')) }; })()")
 CHECKS.append(dict(name="look3d (phone): the HUD clear of the top bar, the welcome card and itself",
-                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE,
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE + "; localStorage.setItem('vnciv-lang', 'vi')",  # (Vietnamese: the owner's, and the longer chips)
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUDPHONE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.r.bad.length === 0 || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.n > 3 && S.r.bad.length === 0 || (console.log(JSON.stringify(S)), false)"))

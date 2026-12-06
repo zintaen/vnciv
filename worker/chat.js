@@ -53,7 +53,7 @@ export function cleanChat(s) {
 /** The account's chat key: a stable tag other players may mute or block by, never the account id itself. */
 export const chatKey = async (env, pid) => (await hmac(env.PIN_PEPPER || "", `chat|${pid}`)).slice(0, 12);
 
-export const CHAT_AGE = 16; // the age a player confirms once per account before chatting (migration 0006)
+export const CHAT_AGE = 13; // (owner 2026-12-06: 13, not 16) // the age a player confirms once per account before chatting (migration 0006)
 /** The account's display name, a running ban if any, and when it confirmed CHAT_AGE → {name, until, reason, age} (null: no such account). */
 export async function account(env, pid, now) {
   if (!env.DB || !pid) return null;
@@ -65,6 +65,28 @@ export async function account(env, pid, now) {
 export async function confirmAge(env, pid, now) {
   await env.DB.prepare("UPDATE vnciv_players SET chat_age_at = ?2 WHERE id = ?1 AND chat_age_at IS NULL").bind(pid, now).run();
 }
+/**
+ * The daily report count (owner 2026-12-06; worker/index.js scheduled): one email to env.CHAT_REPORTS_TO (a secret, never
+ * in code) with counts only, never a line's text or an account id, on a day with at least one new report. Resend as auth.js.
+ */
+export async function mailReportCount(env, now) {
+  if (!env.DB || !env.RESEND_API_KEY || !env.GAME_MAIL_FROM || !env.CHAT_REPORTS_TO) return null;
+  const c = await env.DB.prepare("SELECT COUNT(*) AS kept, SUM(at > ?1) AS day, COUNT(DISTINCT CASE WHEN at > ?1 THEN sender_id END) AS senders FROM vnciv_chat_reports")
+    .bind(now - 864e5).first();
+  if (!c?.day) return null;
+  const text = `New chat reports in the last 24 hours: ${c.day} (about ${c.senders} sender${c.senders === 1 ? "" : "s"}).
+Kept now (72 h): ${c.kept}.
+
+Review them with the SQL in docs/ARCHITECTURE.md › Privacy.`;
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json", "User-Agent": "atlasvn-worker/1" },
+    body: JSON.stringify({ from: env.GAME_MAIL_FROM, to: [env.CHAT_REPORTS_TO], subject: `atlasvn chat: ${c.day} new report${c.day === 1 ? "" : "s"}`, text }),
+  });
+  if (!res.ok) console.error("chat: report mail failed", res.status);
+  return text;
+}
+
 /** The chat state for a welcome or a refusal: "guest" | "ban" | "age" (not yet confirmed) | "on". */
 export const chatState = (acc) => (!acc ? "guest" : acc.until ? "ban" : !acc.age ? "age" : "on");
 

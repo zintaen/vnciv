@@ -52,7 +52,8 @@ export default {
   "Challenge the nearest player to tag": "Thách người chơi gần nhất chơi đuổi bắt",
   "Tag": "Đuổi bắt",
   "Phone numbers, Zalo, Facebook and other contact handles are not allowed in chat.": "Không được gửi số điện thoại, Zalo, Facebook hay tài khoản liên lạc khác trong trò chuyện.",
-  "I am 16 or older.": "Tôi từ 16 tuổi trở lên.",
+  "I am 13 or older.": "Tôi đủ 13 tuổi.",
   "Start chatting": "Bắt đầu trò chuyện",
-  "Chat is for players aged 16 and over. Asked once for your account.": "Trò chuyện dành cho người chơi từ 16 tuổi. Chỉ hỏi một lần cho tài khoản của bạn.",
+  "Chat is for players aged 13 and over. Asked once for your account.": "Trò chuyện dành cho người chơi từ 13 tuổi. Chỉ hỏi một lần cho tài khoản của bạn.",
+  "Don't share personal information (phone number, address, school).": "Đừng chia sẻ thông tin cá nhân (số điện thoại, địa chỉ, trường học).",
 };

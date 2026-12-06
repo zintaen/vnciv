@@ -2185,8 +2185,8 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   `features/chat.js`; migration `0005_chat.sql`): the Worker sets header `X-Vnciv-Player: <account id>` on the
   upgrade it forwards to the Room, from the session cookie (a client's own header is dropped). Client → room (≤ 600
   UTF-16 units): `{t: "chat", text, near: true?}`, `{t: "report", m: <line id, 8 hex>}`, `{t: "block", k: [<chat key,
-  12 hex>, …≤ 30]}` (the whole list; it replaces the last), `{t: "age", ok: true}` (16 or older, once per account). Room → client: `welcome` gains `chat: "on" | "guest" |
-  "ban" | "age"` ("age": not yet confirmed 16+) (`until` with a ban) and each peer `k` (a signed-in player's chat key); `{t: "chat", id, from, k, name, text,
+  12 hex>, …≤ 30]}` (the whole list; it replaces the last), `{t: "age", ok: true}` (13 or older, once per account). Room → client: `welcome` gains `chat: "on" | "guest" |
+  "ban" | "age"` ("age": not yet confirmed 13+) (`until` with a ban) and each peer `k` (a signed-in player's chat key); `{t: "chat", id, from, k, name, text,
   near: 1?}` to the sender and every signed-in, not-blocked player in reach; `{t: "chatx", s, until?}` with `s` =
   `guest | ban | age | on | slow | link | contact | long | empty | reported` ("on" answers an `age`). Rules: ARCHITECTURE › Privacy. The page's `{t: "emote"}` /
   `{t: "greet"}` are gone; the Room still relays them from old pages.

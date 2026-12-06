@@ -20,7 +20,7 @@ import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { settings, MOVE } from "./mode/settings.js";
-import { entryOf } from "./keys.js";
+import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
@@ -679,7 +679,7 @@ class Session {
       if (best) {
         const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
           : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
-        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>E</kbd> ${esc(what)}`; // (the note: nothing to do)
+        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf("use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;
   }

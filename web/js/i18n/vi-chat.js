@@ -12,7 +12,7 @@ export default {
   "Reported. The line is kept 72 hours for review, then deleted.": "Đã báo cáo. Tin nhắn được giữ 72 giờ để xem xét rồi bị xoá.",
   "Only signed-in players can chat and read chat. A plain line reaches every signed-in player in this area (the same 25 km region); start it with / (or turn on 📍) and it reaches only those within 30 m.": "Chỉ người chơi đã đăng nhập mới gửi và đọc được tin nhắn. Tin nhắn thường đến mọi người chơi đã đăng nhập trong khu vực này (cùng vùng 25 km); bắt đầu bằng / (hoặc bật 📍) thì chỉ đến những người trong vòng 30 m.",
   "Lines are relayed, not stored. If someone reports a line, that line, its sender and the reporter are kept 72 hours for review, then deleted.": "Tin nhắn chỉ được chuyển đi, không được lưu. Nếu ai đó báo cáo một tin nhắn, tin nhắn đó, người gửi và người báo cáo được giữ 72 giờ để xem xét rồi bị xoá.",
-  "No links. Rude words are masked. Click or tap a line to mute, block or report its sender: mute hides them on this device; block also stops your lines reaching each other.": "Không gửi đường liên kết. Từ ngữ thô tục bị che. Bấm vào một tin nhắn để tắt tiếng, chặn hoặc báo cáo người gửi: tắt tiếng chỉ ẩn họ trên thiết bị này; chặn còn khiến tin nhắn của hai bên không đến được nhau.",
+  "No links, phone numbers or contact handles. Rude words are masked. Click or tap a line to mute, block or report its sender: mute hides them on this device; block also stops your lines reaching each other.": "Không gửi đường liên kết, số điện thoại hay tài khoản liên lạc. Từ ngữ thô tục bị che. Bấm vào một tin nhắn để tắt tiếng, chặn hoặc báo cáo người gửi: tắt tiếng chỉ ẩn họ trên thiết bị này; chặn còn khiến tin nhắn của hai bên không đến được nhau.",
   "Got it": "Đã hiểu",
   "Mute": "Tắt tiếng",
   "Block": "Chặn",
@@ -51,4 +51,8 @@ export default {
   "Tag stopped.": "Ván đuổi bắt đã dừng.",
   "Challenge the nearest player to tag (B)": "Thách người chơi gần nhất chơi đuổi bắt (B)",
   "Tag": "Đuổi bắt",
+  "Phone numbers, Zalo, Facebook and other contact handles are not allowed in chat.": "Không được gửi số điện thoại, Zalo, Facebook hay tài khoản liên lạc khác trong trò chuyện.",
+  "I am 16 or older.": "Tôi từ 16 tuổi trở lên.",
+  "Start chatting": "Bắt đầu trò chuyện",
+  "Chat is for players aged 16 and over. Asked once for your account.": "Trò chuyện dành cho người chơi từ 16 tuổi. Chỉ hỏi một lần cho tài khoản của bạn.",
 };

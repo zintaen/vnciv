@@ -35,6 +35,7 @@ import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
+import { LATTICE_RPX } from "./render/art/city.js";
 import { ants } from "./render/art/ants.js";
 import { stale } from "./app/provenance.js";
 import { now as clockNow } from "./core/clock.js";
@@ -569,6 +570,12 @@ async function main() {
     if (list.length > 60) list.shift();
   }
 
+  // what a zoom switches on or off: its tier, the city art's lattice past LATTICE_RPX, the static layers its minRpx /
+  // maxRpx let in (map.js layerActive's zoom gates)
+  const stageOf = (s) => {
+    const Rpx = w.grid.R * s;
+    return `${tierOf(s)}|${Rpx > LATTICE_RPX ? 1 : 0}|${staticLayers.filter((l) => !(Rpx < l.minRpx) && !(Rpx >= l.maxRpx)).map((l) => l.id).join()}`;
+  };
   function draw(moving) {
     const t0 = performance.now();
     const v = cam.view();
@@ -596,8 +603,9 @@ async function main() {
         cache.vp.zt = zt;
       }
     } else if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
-      // the zoom settled in another tier (core/tiers.js): the new picture cross-fades in over the old one
-      if (c && !settling && cache.cv.width && tierOf(cam.scale) !== tierOf(c.s)) lensFade(false);
+      // the zoom settled in another stage (a tier of core/tiers.js, the city art's lattice, a layer's zoom gate): the new
+      // picture cross-fades in over the old one
+      if (c && !settling && cache.cv.width && stageOf(cam.scale) !== stageOf(c.s)) lensFade(false);
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;

@@ -277,6 +277,12 @@ Handoff 2026-12-01 (previous session):
   Repro: the default 2D map with __app.cam scale 12, x 5040, y 4060 (shots in the f5-hue PR). Decide whether sites may stand on city hexes or
   sit on the nearest free hex by distance to their own point.
 
+- OWNER QUESTION, later (2026-12-06): C14 street tiles outside the 2D city hexes. Since the C14 fix the archive
+  covers every z12 tile under a built city hex (tests/test_game_streets.py NoNullCityTile), but towns and villages
+  outside the hexes still have no tile beyond the scene discs and travel corridors: 48.8k z12 tiles inside Việt Nam
+  with GHSL built-up ≥ 32 of 64 100 m pixels (101.9k at ≥ 16) are absent. Covering the ≥ 32 set roughly doubles the
+  archive (~800 MB on the CDN, upload by the owner) and the build (~4-5 h). Ask the owner before doing it.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

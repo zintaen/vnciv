@@ -2314,7 +2314,7 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   graph's law and sign rules (`law36_2024`, `core_qcvn41_2024`, as core/roads). A derived database of OSM (ODbL).
 * **Tiling**: z12 of the country layer's quadtree over the atlas map units (side 4 units = 800 m, NOT web mercator).
   Tiles within 1.5 km of a rail/road leg of travel.json or 6 km of a scene origin (where the player can be: no
-  teleport), none under foreign occupation (Hoàng Sa), holding a street or a building. Each ≤ 150 kB gzipped.
+  teleport) or under a built city hex of the 2D map (tools/city_tiles.mjs), none under foreign occupation (Hoàng Sa), holding a street or a building. Each ≤ 150 kB gzipped.
 * **Tile** = gzip JSON, a mini scene in the scenes' format (local metres from the tile centre, x east = (map x −
   centre) × 200, y north = (centre − map y) × 200: the country layer's frame, so neighbours join exactly):
   `{v, z, x, y, half_m: 400, pad_m: 40, map: {x, y, m_per_unit}, roads: [[cls, x0, y0, …]], buildings: [[h_dm, src,
@@ -2392,7 +2392,8 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
 * **Manifest** `web/data/game/streets.json` (committed, ~6 kB; version 2 adds `infer: {file, map}` and totals buildings_gob, building_parts, buildings_inferred, things, settlement):
   `{version, built, build_s, osm_date, archive: {file,
   url, dev_url, bytes, sha256, …}, tiling: {scheme, world, z, side, half_m, pad_m, ctx_m, corridor_m, scene_r_m,
-  max_tile_bytes, format}, rules, road_classes, sources, attribution, totals: {tiles, tiles_selected, bytes,
+  max_tile_bytes, format}, rules, road_classes, sources, attribution, totals: {tiles, tiles_selected, city_tiles,
+  city_empty: [[x, y]] (city-hex tiles with no street or building in the source), bytes,
   tile_bytes: {max, mean}, km_by_class, km_streets (classes 2–6), km_all, buildings_osm, buildings_osm_height,
   buildings_ms, buildings_ms_height, ms_thinned, tiles_thinned}}`.
 * **Archive** `web/dev/streets/vnciv_streets_<sha256[:10]>.pmtiles` (gitignored, served at `/dev/streets/`), for R2 at

@@ -38,7 +38,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=fixture]').click(); const fx = !!document.querySelector('.gm-tabbody .fx-tab');"
           " document.querySelector('.gm-tab[data-tab=controls]').click(); document.querySelector('[data-rebind=forward]').click(); k('keydown', 'i'); k('keyup', 'i');"
           " const cap = document.querySelector('[data-rebind=forward]').textContent; document.querySelector('.gm-gear').click(); await T(200);"
-          " const walk = async (key) => { const p = [G.px, G.py]; G.canvas.focus(); k('keydown', key); await T(1200); k('keyup', key); await T(600); return Math.round(Math.hypot(G.px - p[0], G.py - p[1]) * 10) / 10; };"
+          " const walk = async (key) => { const p = [G.px, G.py], d = () => Math.hypot(G.px - p[0], G.py - p[1]); G.canvas.focus(); k('keydown', key); for (let i = 0; i < 40 && d() < 1.5; i++) await T(200); k('keyup', key); await T(600); return Math.round(d() * 10) / 10; }; /* (held until 1.5 m or 8 s: CI's slow frames run the game slower than the clock) */"
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
@@ -56,13 +56,14 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a re
 # district), the clock at the fixed hour, a landmark's name in the middle on arrival, M the scene's map (a dialog with
 # its canvas; the player stays put), Y north-up.
 _HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (key) => { dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true })); };"
-        " await G.hudP; G.setHour(9.5); G.px = 133; G.py = -77; G.yaw = 0; await T(1500);"
+        " await G.hudP; await G.minimap.ready; G.setHour(9.5); G.px = 133; G.py = -77; G.yaw = 0;"
+        " const txt = (q) => document.querySelector(q).textContent; for (let i = 0; i < 50 && !(txt('.gm-street') && /Phường/.test(txt('.gm-ward')) && txt('.gm-clock b') === '09:30'); i++) await T(200); /* (the HUD's own state, not a fixed sleep) */"
         " const cv = document.querySelector('.gm-mini canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4 * 97) cols.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4);"
-        " const b0 = document.querySelector('.gm-nbadge').style.transform; G.yaw = 1.5; await T(600); const b1 = document.querySelector('.gm-nbadge').style.transform;"
+        " const b0 = document.querySelector('.gm-nbadge').style.transform; G.yaw = 1.5; for (let i = 0; i < 25 && document.querySelector('.gm-nbadge').style.transform === b0; i++) await T(200); const b1 = document.querySelector('.gm-nbadge').style.transform;"
         " const street = document.querySelector('.gm-street').textContent, ward = document.querySelector('.gm-ward').textContent, clock = document.querySelector('.gm-clock b').textContent;"
-        " const lm = G.C.landmarks.find((l) => /Tháp Rùa|Ngọc Sơn/.test(l.name)); const it = G.world.items.find((i) => i.kind === 'landmark' && i.data.name === lm.name); G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); await T(1500);"
+        " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
+        " const lm = G.C.landmarks.find((l) => /Tháp Rùa|Ngọc Sơn/.test(l.name)); const it = G.world.items.find((i) => i.kind === 'landmark' && i.data.name === lm.name); G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 50 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200);"
         " const title = document.querySelector('.gm-lmtitle'); const lt = title.hidden ? '' : title.textContent;"
-        " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); G.closeDialog(); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 1;"
         " k('y'); await T(300); const nu = G.minimap.north; k('y');"
         " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm.name, map, stay, nu }; })()")
 CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",

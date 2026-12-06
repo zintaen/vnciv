@@ -72,12 +72,12 @@ export function attach(S) {
   const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d"), badge = el.querySelector(".gm-nbadge");
   const px = S.phone ? 112 : 160, dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
-  let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0;
+  let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, loaded = Promise.resolve();
   let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
   const R = 130; // m from the centre to the minimap's rim
   function entered() {
     C = S.C; grid = C ? index(C) : null; hud = null; at = null;
-    fetch(new URL(`data/game/hud/${S.cityId}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { if (C === S.C) { hud = d; at = null; } }).catch(() => {});
+    loaded = fetch(new URL(`data/game/hud/${S.cityId}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { if (C === S.C) { hud = d; at = null; place(); } }).catch(() => {});
   }
   function draw() {
     if (!grid) return;
@@ -125,10 +125,10 @@ export function attach(S) {
   }
   return {
     entered,
-    frame(dt) {
-      drawT += dt; placeT += dt;
-      if (drawT >= (S.phone ? 0.2 : 0.066)) { drawT = 0; draw(); } // (≤ 15 a second; 5 on a phone)
-      if (placeT >= 0.5) { placeT = 0; place(); clock(); }
+    frame() { // (on the wall clock, not the game's frame time: a slow page (CI, a busy phone) still updates twice a second)
+      const now = performance.now();
+      if (now - drawT >= (S.phone ? 200 : 66)) { drawT = now; draw(); } // (≤ 15 a second; 5 on a phone)
+      if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
     },
     /** A landmark within reach: its name in the middle of the screen, once per arrival. */
@@ -139,6 +139,8 @@ export function attach(S) {
     },
     northUp(on = !north) { north = on; try { localStorage.setItem(NORTH, on ? "1" : "0"); } catch { /* this session only */ } draw(); return on; },
     get north() { return north; },
+    /** The scene's HUD names (streets, wards) fetched and placed: a Promise (regress 250 waits on it). */
+    get ready() { return loaded; },
     /** The whole scene's map, north up, with the player's arrow and the landmarks: to look at, never to move. */
     bigMap() {
       if (!grid) return;

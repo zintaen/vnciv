@@ -280,10 +280,15 @@ async function main() {
   const spare = { cv: document.createElement("canvas") };
   spare.ctx = spare.cv.getContext("2d");
   const fade = { vp: null, p: 1, ripple: false, stop: null };
+  // A cross-fade only where it is cheap: none while the 2.5D world's tiles are still on their way, nor once a full render or
+  // a frame took over FADE_MS (each fade draws two full-view pictures a frame for ~0.4 s; under software GL on a slow
+  // runner they starved the world's tile loading: smoke "2.5D world from a deep link at 160" stuck at 40)
+  const FADE_MS = 50;
+  const fadeOk = () => motion.enabled && !(app.atlas25d?.stats?.queued > 0) && !((perf.static.at(-1) ?? 0) > FADE_MS) && !((perf.frame.at(-1) ?? 0) > FADE_MS);
   function lensFade(ripple) {
     fade.stop?.();
     fade.stop = null;
-    if (!motion.enabled || !cache.vp || !cache.cv.width) return endFade();
+    if (!fadeOk() || !cache.vp || !cache.cv.width) return endFade();
     if (fade.vp !== cache.vp) { // (a second change before the cache re-rendered keeps the first "before" picture)
       [cache.cv, spare.cv] = [spare.cv, cache.cv];
       [cctx, spare.ctx] = [spare.ctx, cctx];
@@ -489,7 +494,7 @@ async function main() {
     soon.gen = null;
     if (soon.key !== cacheKey()) { requestDraw(); return; }
     // new data in the same view (a street tile set landing, a toggle): the old picture cross-fades out over the new one
-    const xf = motion.enabled && !fade.vp && cache.vp && cache.key !== soon.key && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
+    const xf = fadeOk() && !fade.vp && cache.vp && cache.key !== soon.key && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
     [cache.cv, soon.cv] = [soon.cv, cache.cv];
     [cctx, soon.ctx] = [soon.ctx, cctx];
     if (xf) {

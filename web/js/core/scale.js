@@ -32,7 +32,7 @@ export const exaggeration = (Rpx) => symbolPxPerM(Rpx) / trueScale(Rpx);
  *  true scale, at least WORLD_MIN_PX for a 1.7 m person: a figure on the 2D law stood as tall as the houses there (16.6
  *  px/m at s 160, a 2-storey house ~5 px; zoom brief, TP.HCM's streets). tq 0: the law as it is. */
 export const WORLD_MIN_PX = 6;
-export const worldLaw = (pxPerM, Rpx, tq) => (tq > 0 ? pxPerM + (Math.min(pxPerM, Math.max(trueScale(Rpx), WORLD_MIN_PX / 1.7)) - pxPerM) * Math.min(1, tq) : pxPerM);
+export const worldLaw = (pxPerM, Rpx, tq) => (tq > 0 ? pxPerM + (Math.min(pxPerM, Math.max(trueScale(Rpx), WORLD_MIN_PX / 1.7)) - pxPerM) * Math.min(1, tq / 0.4) : pxPerM); // (all the way by 0.4 of the tilt, s ~60: the houses are low there already)
 /** The longest a figure is drawn (css px). */
 export const FIGURE_MAX_PX = 120;
 /** The tallest an upright thing (taller than it is long or wide: a lamp post, a flag, a pole) stands on the size law, in

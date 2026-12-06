@@ -166,5 +166,5 @@ CHECKS += [
                 ("until", "__app.cam.scale >= 150 && __app.atlas25d?.stats.mode === 'world' && __app.atlas25d.stats.queued === 0", 240000),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4626, 7232, 160], [4626, 7232, 60], [4131, 1511, 160], [4131, 1511, 60]]) { R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); } window.__GT = R; })"),
                 ("until", "!!window.__GT", 240000)],
-         expect="__GT.some((r) => r.people > 20) && __GT.every((r) => r.tilt > 0 && r.lifeTall <= Math.max(3 * r.tilt, 6) * 1.1) || (console.log(JSON.stringify(__GT.map((r) => [r.Rpx, r.tilt, r.people, r.lifeTall]))), false)"),
+         expect="__GT.some((r) => r.people > 20) && __GT.every((r) => r.tilt > 0 && r.lifeTall <= Math.max(3 * r.tilt, 6) * 1.1) || (console.log(JSON.stringify(__GT.map((r) => [r.Rpx, r.tilt, r.people, r.lifeTall, r.lifeTallAt]))), false)"),
 ]

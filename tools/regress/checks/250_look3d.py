@@ -42,7 +42,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
-          " const fov = G.fov; // (the view's field of view; the camera eases to it) v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
+          " const fov = G.fov; /* (the view's field of view; the camera eases to it) */ v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
           " return { top, emo, open, tabs, fx, cap, byI, byW, back, fov }; })()")
 CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself; the sources one line, the note one click away",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view')",
@@ -77,7 +77,7 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
 _BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
          " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4); if (Math.hypot(bx - ax, by - ay) > 160 && Math.max(Math.abs(ax), Math.abs(ay)) < 600) return [ax, ay, bx, by]; } } return null; })();"
          " if (seg) { const L = Math.hypot(seg[2] - seg[0], seg[3] - seg[1]), ux = (seg[2] - seg[0]) / L, uy = (seg[3] - seg[1]) / L; G.px = seg[0] + ux * 4 + uy * 3; G.py = seg[1] + uy * 4 - ux * 3; G.yaw = G.ph = Math.atan2(ux, uy); await T(1500); } /* (a straight street 160 m long: room for the pace and the boost) */"
-         " const offer = G.near?.kind === 'callbike' ? /B/.test(document.querySelector('.gm-prompt').textContent) : !!G.near; // (something else near takes the prompt)"
+         " const offer = G.near?.kind === 'callbike' ? /B/.test(document.querySelector('.gm-prompt').textContent) : !!G.near; /* (something else near takes the prompt) */"
          " k('keydown', 'b'); k('keyup', 'b'); await T(400); const b = G.myBike(), d = b ? Math.round(Math.hypot(b.x - G.px, b.y - G.py) * 10) / 10 : null;"
          " k('keydown', 'e'); k('keyup', 'e'); await T(600); const kind = G.live.car?.st.kind;"
          " return { offer, d, kind }; })()")

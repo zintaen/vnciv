@@ -51,3 +51,19 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a re
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
                           " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))
+# The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
+# once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
+_FPS = "Math.round(__game.frameMs * 10) / 10"
+CHECKS.append(dict(name="look3d: auto frame cap: a desktop 60 fps while a key is held, 30 after 3 s idle",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("wait", 3500, "idle after the load"), ("save", "idle0", _FPS),
+                          ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
+                          ("js", "__k('keyup', 'w')"), ("wait", 1000, "just let go"), ("save", "after1", _FPS),
+                          ("wait", 3000, "idle"), ("save", "idle", _FPS),
+                          ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.idle0 === 33.3 && S.held === 16.7 && S.after1 === 16.7 && S.idle === 33.3 || (console.log(JSON.stringify(S)), false)"))
+CHECKS.append(dict(name="look3d: auto frame cap: a phone stays at 30 fps while a key is held",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
+                          ("js", "__k('keyup', 'w'); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.held === 33.3 || (console.log(JSON.stringify(S)), false)"))

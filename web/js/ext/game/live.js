@@ -129,11 +129,13 @@ export function createLive(S) {
 
   // --- the player's figure --------------------------------------------------------------------------------------------
   /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null until init(code)
-   * resolved (its LOD0 streams in: the mode shows the procedural avatar meanwhile and asks again). */
-  function figure(code) {
-    const { id, ...opt } = lookChar(code), c = character(id, opt);
+   * resolved. While its LOD0 streams in, the same character's LOD1 (the crowd's, already loaded): one person, one
+   * design, never the procedural chibi among the rigged crowd (the mode swaps LOD0 in when it lands). lod1: always
+   * LOD1 (another player: no LOD0 fetched for them, no close-range face). */
+  function figure(code, lod1 = false) {
+    const { id, ...opt } = lookChar(code), c = (!lod1 && character(id, opt)) || character(id, { ...opt, lod: 1 });
     if (!c) return null;
-    c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only)
+    if (!lod1) c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only; LOD1 has none)
     const o = c.object;
     o.userData.char = c;
     const pace = paceOf(id);

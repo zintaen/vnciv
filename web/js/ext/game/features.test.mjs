@@ -46,4 +46,12 @@ assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.ai
   const methods = new Set([src("./mode.js"), ...readdirSync(new URL("./mode/", import.meta.url)).map((f) => src(`./mode/${f}`))].flatMap((s) => [...s.matchAll(/^ {2}(?:async )?([a-zA-Z_]\w*)\([^)]*\) \{/gm)].map((m) => m[1])));
   for (const f of readdirSync(new URL("./features/", import.meta.url))) for (const m of src(`./features/${f}`).matchAll(/\bS\.(\w+) =[^=]/g)) assert.ok(!methods.has(m[1]), `features/${f}: S.${m[1]} = … hides the mode's method ${m[1]}()`);
 }
+// one person, one design (owner 2026-12-06: a chibi in a nón lá stood among the rigged people): the mode's procedural
+// avatar and the kit's walker_* figures are drawn only as the fallback of a rigged figure (`… || avatar(…)`, trader())
+{
+  const { readFileSync } = await import("node:fs");
+  const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  for (const m of src("./mode.js").matchAll(/^.*\bW\.avatar\(.*$/gm)) assert.ok(/\|\| this\.W\.avatar\(/.test(m[0]), `mode.js: the procedural avatar outside a rigged figure's fallback: ${m[0].trim().slice(0, 90)}`);
+  for (const m of src("./life/interior.js").matchAll(/^.*\bkit\(walkers\[.*$/gm)) assert.ok(/person\?\.\(/.test(m[0]), `life/interior.js: a kit walker outside the trader's fallback: ${m[0].trim().slice(0, 90)}`);
+}
 console.log("features ok");

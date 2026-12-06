@@ -40,6 +40,8 @@ const fpsGet = () => { try { return +localStorage.getItem(FPS) === 60 ? 60 : 30;
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** The player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
+const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
 const volSaved = () => { try { return Math.min(1, Math.max(0, +(localStorage.getItem("vnciv-game-volume") ?? 0.6))); } catch { return 0.6; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
@@ -296,7 +298,7 @@ class Session {
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
+    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); this.rigPeers(); } });
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
@@ -872,7 +874,7 @@ class Session {
     this.lookWant = code;
     if (!this.world) return;
     const me = this.figure(code), car = this.live.car; // the rigged character when loaded (as enter() builds it)
-    if (!me.userData.char) this.live.init(code).then((ok) => { if (ok && S === this && this.lookWant === code) this.setLook(code); }); // (its LOD0 streams in: swapped in when it lands)
+    if (!finalFigure(me)) this.live.init(code).then((ok) => { if (ok && S === this && this.lookWant === code && !finalFigure(this.me)) this.setLook(code); }); // (its LOD0 streams in: swapped in when it lands)
     if (car && !me.userData.char) return; // (only a rigged figure can sit on the vehicle: the old one stays)
     me.visible = this.me.visible; me.position.copy(this.me.position); me.rotation.copy(this.me.rotation);
     this.me.removeFromParent(); this.me.userData.dispose?.();
@@ -1002,10 +1004,14 @@ class Session {
     if (!this.world || p.id === this.myId) return;
     this.dropPeer(p.id);
     if (p.x || p.y) p = { ...p, x: p.x - this.cellOff[0], y: p.y - this.cellOff[1] };
-    const g = this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
+    const g = this.live?.figure(p.look, true) || this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 }); // (the crowd's rigged LOD1; the chibi only when the characters cannot load)
     g.visible = lab.visible = false;
     this.world.scene.add(g, lab);
     this.peers.set(p.id, { ...p, g, lab, cx: p.x, cy: p.y, seen: p.x || p.y ? Date.now() : 0, placed: !!(p.x || p.y) });
+  }
+  /** Peers drawn before the characters loaded (the procedural avatar) take the crowd's rigged figure. */
+  rigPeers() {
+    for (const p of this.peers.values()) if (!p.g.userData.char) { const g = this.live?.figure(p.look, true); if (!g) return; g.visible = p.g.visible; this.world.scene.remove(p.g); p.g.userData.dispose?.(); this.world.scene.add(p.g = g); }
   }
   dropPeer(id) {
     const p = this.peers.get(id);

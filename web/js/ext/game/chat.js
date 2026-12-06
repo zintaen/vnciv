@@ -64,7 +64,7 @@ export function attach(S) {
       <input name="m" maxlength="${MAX + NEAR_PREFIX.length}" autocomplete="off" enterkeyhint="send" aria-label="${esc(t("Your message"))}" placeholder="${esc(t("Message the area (/ for people nearby)"))}">
       <button type="submit" class="gm-btn">${esc(t("Send"))}</button>
     </form>
-    <p class="gm-chat-foot"><button type="button" class="gm-btn" data-c="tag" title="${esc(t("Challenge the nearest player to tag (B)"))}">🏃 ${esc(t("Tag"))}</button>
+    <p class="gm-chat-foot"><button type="button" class="gm-btn" data-c="tag" title="${esc(t("Challenge the nearest player to tag"))}">🏃 ${esc(t("Tag"))}</button>
       <button type="button" class="gm-btn" data-c="info">${esc(t("About chat"))}</button>
       <button type="button" class="gm-btn" data-c="clear" hidden></button></p>`;
   S.el.appendChild(el);

@@ -49,7 +49,7 @@ export default {
   "Tagged! Now you are \"it\".": "Bị bắt rồi! Giờ bạn là người đuổi.",
   "Got them! Now run.": "Bắt được rồi! Giờ chạy đi.",
   "Tag stopped.": "Ván đuổi bắt đã dừng.",
-  "Challenge the nearest player to tag (B)": "Thách người chơi gần nhất chơi đuổi bắt (B)",
+  "Challenge the nearest player to tag": "Thách người chơi gần nhất chơi đuổi bắt",
   "Tag": "Đuổi bắt",
   "Phone numbers, Zalo, Facebook and other contact handles are not allowed in chat.": "Không được gửi số điện thoại, Zalo, Facebook hay tài khoản liên lạc khác trong trò chuyện.",
   "I am 16 or older.": "Tôi từ 16 tuổi trở lên.",

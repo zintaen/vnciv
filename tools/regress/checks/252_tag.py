@@ -37,8 +37,8 @@ EXPECT = ("S.asked === 'ask:zz000001' && S.card.join() === 'true,2' && S.yes[0] 
           " && S.go[0] === true && S.go[1] === true && S.it.join() === 'false,true' && S.end[0] === null && S.end[1] === true"
           " || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
-    dict(name="tag: B challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("key", "b"), ("wait", 200)]), expect=EXPECT),
+    dict(name="tag: 🏃 in the chat panel challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
+         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("js", "__game.$('.gm-chatbtn').click()"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("wait", 200)]), expect=EXPECT),
     dict(name="tag (phone): the chat panel's 🏃 button challenges the same way",
          url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app",
          steps=steps([("click", ".gm-chatbtn"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("wait", 200)]),

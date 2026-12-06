@@ -2190,7 +2190,7 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   near: 1?}` to the sender and every signed-in, not-blocked player in reach; `{t: "chatx", s, until?}` with `s` =
   `guest | ban | age | on | slow | link | contact | long | empty | reported` ("on" answers an `age`). Rules: ARCHITECTURE › Privacy. The page's `{t: "emote"}` /
   `{t: "greet"}` are gone; the Room still relays them from old pages.
-* **Tag** (owner 2026-12-06; `Room.tag` in `presence.js`; page: `features/tag.js`, key B or 🏃 in the chat panel):
+* **Tag** (owner 2026-12-06; `Room.tag` in `presence.js`; page: `features/tag.js`, 🏃 in the chat panel; no key yet):
   client → room `{t: "tag", a: "ask" | "yes" | "no", to: <socket id, 8 hex>}`, `{t: "tag", a: "hit" | "quit"}`.
   Room → client `{t: "tag", a: "ask", from, name}`, `{a: "no", name}`, `{a: "go", w, name, it, left}` (the
   challenger is "it"; `left` in ms, TAG_MS = 90 s), `{a: "it", it, left}` (a touch: the two last positions ≤ 3 m,

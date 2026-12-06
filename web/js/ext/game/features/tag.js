@@ -1,4 +1,4 @@
-// Tag (owner 2026-12-06; the server's rules: worker/presence.js Room.tag). B (or "🏃 Tag" in the chat panel, its one
+// Tag (owner 2026-12-06; the server's rules: worker/presence.js Room.tag). "🏃 Tag" in the chat panel (its one
 // opener) challenges the nearest signed-in player within 30 m; they accept or decline on a small card (Y / N). The
 // challenger is "it" first; touching the other (within 2.5 m here, 3 m at the server) passes "it" on. After 90 s whoever
 // is not "it" wins.
@@ -6,7 +6,7 @@ import { register } from "../registry.js";
 import { t } from "../../../i18n.js";
 import { esc } from "../../../format.js";
 
-export const TAG_KEY = "b";
+export const TAG_KEY = null; // (no key of its own yet: B is planned for calling your bike, BRIEF item 6; 🏃 in the chat panel opens it)
 const ASK_M = 30, HIT_M = 2.5, ASK_MS = 20e3;
 const SAY = {
   guest: () => t("Sign in to play tag."),
@@ -29,7 +29,7 @@ const box = (S, cls, html) => {
 const near = (S, id) => S.peers.get(id);
 const dist = (S, p) => Math.hypot(p.x - S.px, p.y - S.py); // (its last reported spot, the one the server checks)
 
-/** B or the chat panel's button: challenge the nearest signed-in player in sight. */
+/** The chat panel's 🏃 button: challenge the nearest signed-in player in sight. */
 export function ask(S) {
   if (!S.player || !S.room || S.netState !== "on") { S.toast(SAY.guest()); return true; }
   if (S.tag) { S.toast(SAY.busy()); return true; }

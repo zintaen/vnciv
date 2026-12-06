@@ -6,7 +6,7 @@ import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { NEAR_PREFIX, BLOCK_KEY, MUTE_KEY } from "./features/chat.js";
 
-const MAX = 160, KEEP = 50, BUBBLE = 48, LIST = 30, SEEN = "vnciv-chat-seen";
+const MAX = 160, KEEP = 50, BUBBLE = 32, LIST = 30, SEEN = "vnciv-chat-seen";
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode: this session only */ } };
 const SAY = {
@@ -149,7 +149,7 @@ export function attach(S) {
       log.scrollTop = log.scrollHeight;
       if (el.hidden && !me) btn?.classList.add("gm-new");
       // a speech bubble over the sender, when in sight (a room-wide line can come from kilometres away)
-      if (me || S.peers.get(m.from)?.g?.visible) S.bubble(me ? "me" : m.from,[...m.text].length > BUBBLE ? `${[...m.text].slice(0, BUBBLE - 1).join("")}…` : m.text);
+      if (me || S.peers.get(m.from)?.g?.visible) { S.bubble(me ? "me" : m.from, [...m.text].length > BUBBLE ? `${[...m.text].slice(0, BUBBLE - 1).join("")}…` : m.text); S.kick(); } // (kick: an idle loop draws it)
     },
     state(m) {
       if (m.s === "ban") { S.chatOn = "ban"; gate(); say(m.until ? t("You can't chat until {time}.", { time: new Date(m.until).toLocaleString() }) : t("You can't chat right now.")); }

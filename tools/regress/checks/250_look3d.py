@@ -63,7 +63,7 @@ _HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTim
         " const lm = G.C.landmarks.find((l) => /Tháp Rùa|Ngọc Sơn/.test(l.name)); const it = G.world.items.find((i) => i.kind === 'landmark' && i.data.name === lm.name); G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); await T(1500);"
         " const title = document.querySelector('.gm-lmtitle'); const lt = title.hidden ? '' : title.textContent;"
         " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); G.closeDialog(); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 1;"
-        " k('y'); await T(300); const nu = G.hud.north; k('y');"
+        " k('y'); await T(300); const nu = G.minimap.north; k('y');"
         " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm.name, map, stay, nu }; })()")
 CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-northup')",

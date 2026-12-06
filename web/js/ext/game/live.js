@@ -25,7 +25,7 @@ const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk wit
 
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
 // keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
-export const WALK = 2.5, RUN = 5;
+export const WALK = 4.7, RUN = 9.3; // m/s, the player (owner 2026-12-06: the reference's pace); NPCs keep their own true speeds
 /** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN. */
 export const paceOf = (id) => (id === "elder" ? [1.6, 1.6] : [WALK, RUN]);

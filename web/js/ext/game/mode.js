@@ -35,7 +35,8 @@ const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
-const FRAME_MS = 1000 / 30; // (live.js WALK 2.5 / RUN 5 m/s; the gait follows the speed, feet planted)
+const FPS = "vnciv-game-fps"; // this browser's frame cap on a desktop: 30 (the default) or 60; phones always draw 30 (live.js WALK / RUN: the gait follows the speed, feet planted)
+const fpsGet = () => { try { return +localStorage.getItem(FPS) === 60 ? 60 : 30; } catch { return 30; } };
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -81,7 +82,7 @@ class Session {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.gs = GS.store(store()); // the GameState (core/gamestate.js): read through this.save, changed only by this.gs.dispatch
     this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
-    this.yaw = 0; this.pitch = 0.34; this.dist = 16; // a diorama view over the player's shoulder, above the shop signs; wheel or pinch to come closer
+    this.yaw = 0; this.pitch = L.CAM.pitch; this.dist = L.CAM.dist; this.fov = L.CAM.fov; this.vel = [0, 0]; // close behind the player, a little above (logic.js CAM); wheel or pinch to move out
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
     this.raf = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
@@ -146,7 +147,7 @@ class Session {
     });
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
-    if (this.phone) this.dist = 15;
+    this.frameMs = 1000 / (this.phone ? 30 : fpsGet());
     this.bind();
     this.hooks("open"); // (features: G3 quests and events, features/play.js; G4b parties, features/party.js)
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
@@ -288,7 +289,7 @@ class Session {
       ar = s ? [s.x, s.y] : [this.world.start.x, this.world.start.y];
     }
     const st = ar ? { x: ar[0], y: ar[1], yaw: how.arrive.yaw ?? 0 } : this.save.pos?.city === id ? this.save.pos : this.world.start;
-    [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
+    [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
@@ -415,7 +416,7 @@ class Session {
         const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
         ptrs.set(e.pointerId, [e.clientX, e.clientY]);
         const [c, d] = [...ptrs.values()], d1 = Math.hypot(c[0] - d[0], c[1] - d[1]);
-        if (pinch) this.dist = Math.max(4, Math.min(80, this.dist * (d0 / Math.max(1, d1))));
+        if (pinch) this.dist = Math.max(2.5, Math.min(80, this.dist * (d0 / Math.max(1, d1))));
         pinch = 1;
       } else {
         this.yaw += (e.clientX - p[0]) * 0.006;
@@ -428,7 +429,7 @@ class Session {
     const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
-    this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.dist = Math.max(4, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
+    this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
     // joystick (touch screens)
     const st = this.$(".gm-stick"), knob = this.$(".gm-knob");
     let sid = null;
@@ -456,7 +457,7 @@ class Session {
   frame(ts) {
     this.raf = 0;
     if (S !== this || !(this.world || this.pv)) return;
-    if (ts - this.last >= FRAME_MS - 2) {
+    if (ts - this.last >= this.frameMs - 2) {
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
       this.last = ts;
       const c0 = performance.now();
@@ -478,7 +479,9 @@ class Session {
     if (orb) { this.yaw += orb * dt * 1.8; this.orbitT = ts; }
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
-    let s = null, g;
+    let s = null, g, moved = 0;
+    const pace = paceOf(lookChar(this.lookCode()).id), fx0 = this.px, fy0 = this.py;
+    if (this.cruise || car) this.vel[0] = this.vel[1] = 0;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
       if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
@@ -487,7 +490,7 @@ class Session {
       g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
+      if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
@@ -500,11 +503,12 @@ class Session {
         if (this.world.block.hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, this.world.block.hit, r);
       }
       g = this.world.surface(this.px, this.py);
+      moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
     }
-    this.me.userData.anim?.(dt, s ? Math.min(1, Math.hypot(ix, iy)) : 0, run);
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
     this.live.frame(dt, clock, this.world.camera.position);
@@ -530,21 +534,30 @@ class Session {
     // camera: third person behind the player; the arm stops short of the first building volume on it (scene blocks
     // and the street tiles' buildings), so the camera is never inside or behind a wall (no persistent dither: the
     // see-through hole is off, world/materials.js HOLE)
-    const tx = this.px, ty = g + 1.4, tz = -this.py, B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-    let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 7 : 10) : this.dist, pit = this.pitch, arm = 1;
+    const tx = this.px, ty = g + L.CAM.aim, tz = -this.py, B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    // trailing follow (logic.js CAM_LAG): the boom hangs from a pivot that eases after the player, so a run pulls the view
+    // out a little and a turn swings it round; a jump (a spawn, a trip, getting on a vehicle far off) snaps it
+    const P = (this.camT ||= [tx, this.py, ty]);
+    if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - this.py, P[2] - ty) > 25) P.splice(0, 3, tx, this.py, ty);
+    else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (this.py - P[1]) * k; P[2] += (ty - P[2]) * k; }
+    const lx = P[0] - tx, ly = P[1] - this.py, lz = P[2] - ty;
+    let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist, pit = this.pitch, arm = 1, len = want;
+    let ex = 0, ey = 0, ez = 0;
     for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
       const c = Math.cos(pit) * want;
-      arm = B.ray(tx, this.py, 1.4, tx - sy * c, this.py - cy * c, 1.4 + Math.sin(pit) * want);
-      if (arm * want >= Math.min(want, 6) || pit >= 1.35) break;
+      ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
+      arm = B.ray(tx, this.py, L.CAM.aim, tx + ex, this.py + ey, L.CAM.aim + ez);
+      if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
     }
-    if (arm < 1) want = Math.max(1.2, want * arm - 0.6);
-    this.camD = want < (this.camD ?? want) ? want : (this.camD ?? want) + (want - this.camD) * Math.min(1, dt * 4);
-    this.camP ??= pit;
-    this.camP = pit > this.camP ? pit : this.camP + (pit - this.camP) * Math.min(1, dt * 4);
-    const cp = Math.cos(this.camP), sp = Math.sin(this.camP);
-    const at = (d) => [tx - sy * d * cp, ty + d * sp, tz + cy * d * cp];
-    this.world.camera.position.set(...at(this.camD));
-    this.world.camera.lookAt(tx, ty + 2.1, tz); // aim over the head: the skyline stays in view, below the top bar
+    const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
+    this.camF = f < (this.camF ?? f) ? f : (this.camF ?? f) + (f - this.camF) * Math.min(1, dt * 4); // (in at once, out gently)
+    this.camD = len * this.camF;
+    this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
+    this.world.camera.lookAt(tx, ty, tz);
+    // the field of view widens a little with speed: +2° running, up to +8° at a vehicle's speed
+    const sp = car ? Math.abs(car.st.v) : moved, fovT = this.fov + (car ? 8 * Math.min(1, sp / 12) : sp > pace[0] + 0.5 ? 2 : 0);
+    const cam = this.world.camera, fv = cam.fov + (fovT - cam.fov) * (dt > 0 ? 1 - Math.exp(-dt / 0.3) : 1);
+    if (Math.abs(fv - cam.fov) > 0.01) { cam.fov = fv; cam.updateProjectionMatrix(); }
     const hs = this.C.half_m;
     if (Math.abs(this.px) < hs && Math.abs(this.py) < hs) this.world.view(this.px, this.py, g); else this.world.follow(this.px, this.py, g); // (out on the road: no re-planning)
     // what is near: a prompt; landmarks within reach stamp the passport
@@ -603,10 +616,12 @@ class Session {
         <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:4px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
         ${opt("auto", t("Automatic (by this device)"))}${opt("real", t("Realistic"))}${opt("clean", t("Light"))}</fieldset>
         <p class="gm-muted gm-look">${esc(t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices."))}${now ? ` ${esc(t("Now: {look}", { look: now.tier === "real" ? t("Realistic") : t("Light") }))}` : ""}</p>
+        ${this.phone ? "" : `<label class="gm-check"><input type="checkbox" name="fps60"${this.frameMs < 20 ? " checked" : ""} style="padding:0;margin:2px 0 0"> ${esc(t("60 frames a second (smoother, uses more power)"))}</label>`}
         <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? volSaved()}"></label>
         <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
       </form>`, "input[name=gfx]:checked");
+    d.querySelector("input[name=fps60]")?.addEventListener("change", (e) => { this.frameMs = 1000 / (e.target.checked ? 60 : 30); try { localStorage.setItem(FPS, e.target.checked ? "60" : "30"); } catch { /* this session only */ } });
     d.querySelector("input[name=vol]").addEventListener("input", async (e) => (await this.loadSound())?.setVolume(e.target.value));
     for (const r of d.querySelectorAll("input[name=gfx]")) r.addEventListener("change", (e) => {
       try { localStorage.setItem(GFX, e.target.value); } catch { /* private mode: this session only */ }

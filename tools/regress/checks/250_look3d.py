@@ -63,14 +63,14 @@ _HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTim
         " const street = document.querySelector('.gm-street').textContent, ward = document.querySelector('.gm-ward').textContent, clock = document.querySelector('.gm-clock b').textContent;"
         " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
         " /* (a landmark on land: one in a lake, like Tháp Rùa, puts the player ashore at once, out of its reach, before the near check runs on a slow page) */ let lm = null, lt = ''; for (const it of G.world.items.filter((i) => i.kind === 'landmark').sort((p, q) => Math.hypot(p.x - G.px, p.y - G.py) - Math.hypot(q.x - G.px, q.y - G.py)).slice(0, 8)) { G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 25 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200); const title = document.querySelector('.gm-lmtitle'); if (!title.hidden) { lm = it.data; lt = title.textContent; break; } }"
-        " k('y'); await T(300); const nu = G.minimap.north; k('y');"
-        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu }; })()")
+        " k('y'); await T(300); const nu = G.minimap.north; k('y'); /* (the ward in at most 2 lines, the longest kind: TP.HCM's; the weather and °C beside the clock when the file is fresh) */ const wd = document.querySelector('.gm-ward'); wd.textContent = 'Phường Sài Gòn, TP. Hồ Chí Minh'; const wl = Math.round(wd.getBoundingClientRect().height / parseFloat(getComputedStyle(wd).lineHeight || 15)); G.clock = { ...G.clock, weather: { stale: false, value: { t: 31.4, cloud: 80, mm: 0 } } }; for (let i = 0; i < 25 && !/°C/.test(txt('.gm-clock small')); i++) await T(200); const wx = txt('.gm-clock small');"
+        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu, wl, wx }; })()")
 CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-northup')",
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD),
                           ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
-                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true && S.r.wl <= 2 && / · 31°C$/.test(S.r.wx) || (console.log(JSON.stringify(S)), false)"))
 # Small water (owner 2026-12-06, the plaza pool in front of the HCM People's Committee read as a pale sheet): the water's
 # shore line and band are drawn only where open water lies within SHORE.m (world/materials.js SHORE, the same test as the
 # shader, on the ground bake's CPU copy); every pool and pond under 300 m² of the scene gets neither, and a lake keeps them.

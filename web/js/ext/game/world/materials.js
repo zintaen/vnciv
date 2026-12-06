@@ -436,6 +436,9 @@ function skyDome() {
  * small ripples near the eye, the sky's gradient in the reflection, a darker band where the shore's trees and
  * buildings would reflect, a light line at the very edge, sun glints by day and a warm sheen of the city at night.
  */
+/** The water's shore line and band (waterMat): drawn where open water (the bake's b under open[0], fully under open[1])
+ *  lies within m metres; a body smaller than that (a plaza pool, a pond) gets neither. Regress 250 reads these. */
+export const SHORE = { m: 8, open: [0.42, 0.2] };
 function waterMat() {
   return new ShaderMaterial({
     userData: { gm: { kind: "water" } },
@@ -446,7 +449,9 @@ function waterMat() {
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
+    fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
+      #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       void main() {
@@ -458,15 +463,21 @@ function waterMat() {
         vec3 n = normalize(vec3(-dx * 0.12 * fade, 1.0, -dz * 0.12 * fade));
         vec3 v = normalize(cameraPosition - vW);
         float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        float dry = texture2D(uGB, vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf)).b; // 0.5 at the shore … 0 deep
-        float depth = smoothstep(0.55, 0.05, dry);
+        vec2 gq = vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf), go = vec2(SHORE_M / (2.0 * uGHalf), 0.0);
+        float dry = texture2D(uGB, gq).b; // 0.5 at the shore … 0 deep
+        // a real shore: open water within SHORE_M (a lake's, a river's). A pool or a pond a few metres across is all
+        // "shore" in this coarse bake, so its edge line and shore band fade out (owner 2026-12-06: the plaza pool read
+        // as a pale sheet); the colours are unchanged
+        float near = min(min(texture2D(uGB, gq + go).b, texture2D(uGB, gq - go).b), min(texture2D(uGB, gq + go.yx).b, texture2D(uGB, gq - go.yx).b));
+        float open = smoothstep(SHORE_OPEN.x, SHORE_OPEN.y, min(dry, near));
+        float depth = max(smoothstep(0.55, 0.05, dry), 0.6 * (1.0 - open)); // (a pool or pond the bake reads as dry: its own depth, not the shallows')
         vec3 c = mix(shallow, deep, depth) * (1.0 + 0.05 * w1 * fade);
         vec3 r = reflect(-v, n);
         vec3 sk = mix(sky, skyTop, smoothstep(0.0, 0.45, r.y));
-        float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)); // where the shore reflects
+        float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)) * open; // where the shore reflects
         sk = mix(sk, refl, band * 0.75);
         c = mix(c, sk, 0.12 + fr * 0.5 + band * 0.25);
-        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35); // a light line at the edge
+        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35 * open); // a light line at the edge
         c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
         c += vec3(1.0, 0.72, 0.4) * glow * (0.05 * fr + band * 0.18 * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);

@@ -38,4 +38,12 @@ for (const fps of [10, 30, 60]) {
 }
 // the default view: 5 m behind, 2.3 m up, ~10° down, FOV 55
 assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.aim + CAM.dist * Math.sin(CAM.pitch) - 2.3) < 1e-9 && Math.abs(CAM.pitch * 180 / Math.PI - 10.2) < 0.1 && CAM.fov === 55);
+// the class (owner 2026-12-06: a session field S.hud once hid Session.hud()): a feature never writes a session field named like a
+// method of the mode (mode.js's class, its mixins mode/*.js), which would break every call of it
+{
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const src = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  const methods = new Set([src("./mode.js"), ...readdirSync(new URL("./mode/", import.meta.url)).map((f) => src(`./mode/${f}`))].flatMap((s) => [...s.matchAll(/^ {2}(?:async )?([a-zA-Z_]\w*)\([^)]*\) \{/gm)].map((m) => m[1])));
+  for (const f of readdirSync(new URL("./features/", import.meta.url))) for (const m of src(`./features/${f}`).matchAll(/\bS\.(\w+) =[^=]/g)) assert.ok(!methods.has(m[1]), `features/${f}: S.${m[1]} = … hides the mode's method ${m[1]}()`);
+}
 console.log("features ok");

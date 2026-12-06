@@ -136,10 +136,10 @@ def check_world(browser, base, phone):
         if st.get("s", 0) >= 150 and a.get("mode") == "world" and a.get("alpha", 0) > 0 and a.get("tiles", 0) > 0:
             break
     a = st.get("a") or {}
-    cdn = len(cdn) > 0
-    ok = st.get("s", 0) >= 150 and a.get("mode") == "world" and a.get("alpha", 0) > 0 and cdn and not errs
+    cdn_ok = len(cdn) > 0  # (a new name: the requestfinished handler above still appends to the list until the context closes)
+    ok = st.get("s", 0) >= 150 and a.get("mode") == "world" and a.get("alpha", 0) > 0 and cdn_ok and not errs
     print(f"{'PASS' if ok else 'FAIL'} 2.5D world from a deep link at 160, CDN archives ({'phone' if phone else 'desktop'}): scale {st.get('s')}, "
-          f"{ {k: a.get(k) for k in ('mode', 'alpha', 'tiles', 'detail', 'max')} }, CDN read {cdn}, {time.time() - t0:.1f} s (software GL)" + "".join(f"\n     {e}" for e in (errs + bad)[:5]))
+          f"{ {k: a.get(k) for k in ('mode', 'alpha', 'tiles', 'detail', 'max')} }, CDN read {cdn_ok}, {time.time() - t0:.1f} s (software GL)" + "".join(f"\n     {e}" for e in (errs + bad)[:5]))
     ctx.unroute_all(behavior="ignoreErrors")
     ctx.close()
     return ok

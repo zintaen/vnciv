@@ -7,6 +7,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 # rays through a 48 × 30 grid of the screen against the spheres of flora.js's crowns query, the one start.js uses. Hà Nội
 # opens with Hồ Hoàn Kiếm in frame (Tháp Rùa, Đền Ngọc Sơn, Cầu Thê Húc or Tháp Hòa Phong) and in sight: no building on the
 # line from the camera to it, short of its last 45 m (projection alone passed Tháp Hòa Phong behind a block 330 m off).
+# Every scene opens on an open street: 40 m clear ahead of the player (hcm faced the museum's side wall 20 m off).
 _CROWN = ("(async () => { const T = await import('./js/vendor/three/three.module.js'); const G = __game, w = G.world, c = w.camera.position;"
           " const all = w.crowns(c.x, -c.z, 40), m = Math.min(1e9, ...all.map((k) => Math.hypot(k[0] - c.x, k[2] + c.z)));"
           " const S = all.filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => new T.Sphere(new T.Vector3(x, y, -n), r));"
@@ -14,7 +15,7 @@ _CROWN = ("(async () => { const T = await import('./js/vendor/three/three.module
           " for (let i = 0; i < 48; i++) for (let j = 0; j < 30; j++) { n++; rc.setFromCamera(new T.Vector2((i + 0.5) / 24 - 1, 1 - (j + 0.5) / 15), w.camera);"
           "  if (S.some((s) => rc.ray.intersectsSphere(s))) hit++; }"
           " const lm = (G.C.landmarks || []).some((l) => { const v = new T.Vector3(l.x, w.ground ? w.ground(l.x, l.y) + 8 : 8, -l.y).project(w.camera); const dl = Math.hypot(l.x - c.x, l.y + c.z); return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && /Rùa|Ngọc Sơn|Thê Húc|Hòa Phong/.test(l.name) && w.block.ray(c.x, -c.z, c.y - w.ground(c.x, -c.z), l.x, l.y, 6) > 1 - 45 / dl; });"
-          " return [G.world.start.sc, Math.round(m * 10) / 10, Math.round(hit / n * 1000) / 10, lm, Math.round(w.space.clear(G.world.start.x, G.world.start.y) * 10) / 10]; })()")
+          " return [G.world.start.sc, Math.round(m * 10) / 10, Math.round(hit / n * 1000) / 10, lm, Math.round(w.space.clear(G.world.start.x, G.world.start.y) * 10) / 10, Math.round(60 * w.block.ray(G.px, G.py, 3, G.px + 60 * Math.sin(G.yaw), G.py + 60 * Math.cos(G.yaw), 3, 1))]; })()")
 # (the camera eases into its first view after the load; the checks measure that view, not a state to wait on)
 FIRST_VIEW = "the player's first view after the load"
 CHECKS = [
@@ -22,7 +23,7 @@ CHECKS = [
          url=f"#game={city}", init=f"localStorage.setItem('vnciv-game', JSON.stringify({{v: 1, char: {{name: 'Lan', home: 'HN', look: '021050'}}, stamps: {{}}, city: '{city}'}}))",
          ready="!!window.__app", steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),  # (a scene build on a loaded machine)
                 ("save", "r", _CROWN), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-         expect=f"S.r[0] > 0 && S.r[2] <= 10 && S.r[4] > 0 {'&& S.r[3] ' if city == 'hn' else ''}|| (console.log(JSON.stringify(S.r)), false)")
+         expect=f"S.r[0] > 0 && S.r[2] <= 10 && S.r[4] > 0 && S.r[5] >= 40 {'&& S.r[3] ' if city == 'hn' else ''}|| (console.log(JSON.stringify(S.r)), false)")
     for city in ("hn", "dn", "hcm", "hue")],
     # the view stays where the player turned it: Z / X orbit, and walking (forward and a side) no longer swings it back
     # behind for 4 s after the last look-around (waits on the turn and the walk, not on time: CI's runners draw a few frames a second, and one stalled frame there

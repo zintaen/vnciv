@@ -75,6 +75,8 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
 # E gets on, W pedals at most 9.5 m/s and Shift boosts to at most 12.7 (drive/vehicle.js KINDS.bicycle); off again,
 # the bike stays where it was left (myBike). The character dialog offers the bottom and hair colours.
 _BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
+         " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4); if (Math.hypot(bx - ax, by - ay) > 160 && Math.max(Math.abs(ax), Math.abs(ay)) < 600) return [ax, ay, bx, by]; } } return null; })();"
+         " if (seg) { const L = Math.hypot(seg[2] - seg[0], seg[3] - seg[1]), ux = (seg[2] - seg[0]) / L, uy = (seg[3] - seg[1]) / L; G.px = seg[0] + ux * 4 + uy * 3; G.py = seg[1] + uy * 4 - ux * 3; G.yaw = G.ph = Math.atan2(ux, uy); await T(1500); } // (a straight street 160 m long: room for the pace and the boost)"
          " const offer = G.near?.kind === 'callbike' ? /B/.test(document.querySelector('.gm-prompt').textContent) : !!G.near; // (something else near takes the prompt)"
          " k('keydown', 'b'); k('keyup', 'b'); await T(400); const b = G.myBike(), d = b ? Math.round(Math.hypot(b.x - G.px, b.y - G.py) * 10) / 10 : null;"
          " k('keydown', 'e'); k('keyup', 'e'); await T(600); const kind = G.live.car?.st.kind;"

@@ -155,8 +155,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 50727,
-   "glb_bytes": 248148
+   "bytes": 68599,
+   "glb_bytes": 319932
   },
   "faces": {
    "file": "faces.glb.gz",
@@ -164,7 +164,7 @@
    "glb_bytes": 435848
   }
  },
- "total_bytes": 2736496,
+ "total_bytes": 2754368,
  "faces": {
   "face_m1": {
    "verts": 1455,
@@ -1895,6 +1895,56 @@
    "wheelbase": 1.192,
    "verts": 1496,
    "tris": 1184
+  },
+  "bicycle": {
+   "note": "xe đạp (a town bicycle with a front basket and a rear rack), ridable: steering pivot with the front wheel, pedals where the ride clip puts the feet, the saddle at the seat anchor; paint A = frame",
+   "paint": "#2f6a58",
+   "kind": "bike",
+   "clip": "ride",
+   "id": "bicycle",
+   "seats": {
+    "seat": "ride"
+   },
+   "wheels": [
+    {
+     "node": "wheel_f",
+     "r": 0.354,
+     "steer": true,
+     "pos": [
+      0.0,
+      0.354,
+      0.59
+     ]
+    },
+    {
+     "node": "wheel_r",
+     "r": 0.354,
+     "steer": false,
+     "pos": [
+      0.0,
+      0.354,
+      -0.59
+     ]
+    }
+   ],
+   "anchors": {
+    "seat": [
+     0.0,
+     0.779,
+     -0.177
+    ]
+   },
+   "steer": "steer",
+   "steering": null,
+   "glass": false,
+   "size": [
+    0.71,
+    1.32,
+    1.74
+   ],
+   "wheelbase": 1.18,
+   "verts": 3462,
+   "tris": 1972
   },
   "sedan": {
    "note": "sedan, drivable: four wheel pivots (front ones steer), steering-wheel pivot, see-through glass node, driver seat on the left; paint A = body",

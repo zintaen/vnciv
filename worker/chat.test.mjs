@@ -23,6 +23,10 @@ assert.deepEqual(C.cleanChat("a".repeat(C.CHAT_MAX + 1)), { e: "long" }, "max le
 assert.deepEqual(C.cleanChat("🙂".repeat(C.CHAT_MAX)).text?.length, C.CHAT_MAX * 2, "counted in characters, not UTF-16 units");
 for (const s of ["xem https://x.y", "vào www.abc", "abc.com", "Zalo: t.me/abc", "ghé shop.vn nhé", "abc dot com", "abc chấm com", "abc cham vn",
   "abc (.) net", "abc [dot] org", "abc . com", "ABC.COM.VN", "http//x", "ftp://a", "1.2.3.4", "a​.com"]) assert.deepEqual(C.cleanChat(s), { e: "link" }, s);
+// contact details: phone numbers (VN mobile and landline, spaced / dotted, +84), messenger names next to digits or handles, @handles
+for (const s of ["gọi 0912345678", "0912 345 678 nhé", "091.234.5678", "+84 912 345 678", "84912345678", "(024) 3825 1234", "028-3829-1234",
+  "zalo 0912", "zl: @lan99", "tele @abcd", "fb.12345", "add mình @lan.nguyen", "sđt 098 nha", "ib Zalo: 0987"]) assert.deepEqual(C.cleanChat(s), { e: "contact" }, s);
+for (const s of ["năm 2026", "lúc 10:30", "phòng 101", "cơm 35k", "có 12 người", "line dài quá", "số 5 nhé", "face đẹp ghê", "mã 06 nhé", "0 điểm"]) assert.ok(C.cleanChat(s).text, s);
 for (const s of ["Đẹp quá. Mọi người ơi", "TP.HCM đông vui", "v.v. và còn nữa", "giá 1.500.000 đồng", "3.5 km nữa", "cơm tấm"]) assert.ok(C.cleanChat(s).text, s);
 // the word filter: Vietnamese with and without marks, leetspeak, spaced letters, English; masked, not dropped
 const M = (s) => mask(s).text;
@@ -47,7 +51,9 @@ async function signup(email, name) {
   const res = await A.handleAuth(req, env, {}, "signup", clock);
   assert.equal(res.status, 200);
   const cookie = res.headers.get("Set-Cookie").split(";")[0];
-  return { cookie, id: db.prepare("SELECT id FROM vnciv_players WHERE email_lc = ?").get(email).id };
+  const id = db.prepare("SELECT id FROM vnciv_players WHERE email_lc = ?").get(email).id;
+  if (email !== "dung@example.com") db.prepare("UPDATE vnciv_players SET chat_age_at = 1 WHERE id = ?").run(id); // (13+ confirmed; Dũng is asked: below)
+  return { cookie, id };
 }
 const an = await signup("an@example.com", "An"), binh = await signup("binh@example.com", "Bình"), chi = await signup("chi@example.com", "Chi");
 
@@ -184,6 +190,91 @@ const last = (s) => s.sent.at(-1);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_reports").get().n, 0, "sent and reported rows both go");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM vnciv_chat_bans").get().n, 1, "the ban stays");
 }
+// --- tag: a challenge within TAG_ASK_M, "yes" starts it (the challenger is "it"), a touch passes "it" on ---------------------
+{
+  const st = fakeState(), room = new P.Room(st, env);
+  const an = await signup("an2@example.com", "An"), binh = await signup("binh2@example.com", "Bình"), chi = await signup("chi2@example.com", "Chi");
+  const hex = (s, id) => { s.att.id = id; return s; };
+  const a = hex(await sock(st, room, an, "An"), "aaaa0001"), b = hex(await sock(st, room, binh, "Bình", 20), "bbbb0002");
+  const g = hex(await sock(st, room, null, "Khách", 5), "cccc0003"), c = hex(await sock(st, room, chi, "Chi", 200), "dddd0004");
+  const tag = async (s, m) => { clock += 100; await room.webSocketMessage(s, JSON.stringify({ t: "tag", ...m })); };
+  const tl = (s) => s.sent.filter((m) => m.t === "tag").at(-1);
+  await tag(g, { a: "ask", to: "aaaa0001" }); assert.equal(tl(g).s, "guest", "guests can't play");
+  await tag(a, { a: "ask", to: "dddd0004" }); assert.equal(tl(a).s, "far", "only within TAG_ASK_M");
+  clock += P.TAG_GAP;
+  await tag(a, { a: "ask", to: "bbbb0002" }); assert.deepEqual(tl(b), { t: "tag", a: "ask", from: "aaaa0001", name: "An" });
+  await tag(a, { a: "ask", to: "bbbb0002" }); assert.equal(tl(a).s, "slow", "one challenge per TAG_GAP");
+  await tag(c, { a: "yes", to: "aaaa0001" }); assert.equal(tl(c).s, "gone", "only the one asked can accept");
+  await tag(b, { a: "yes", to: "aaaa0001" });
+  assert.equal(tl(a).a, "go"); assert.equal(tl(a).it, true, "the challenger chases"); assert.equal(tl(b).it, false); assert.equal(tl(b).name, "An");
+  // a touch: too early (TAG_SAFE), then too far, then close enough
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 18, y: 0, r: 0 }));
+  await tag(a, { a: "hit" }); assert.equal(tl(a).a, "go", "no pass in the first TAG_SAFE");
+  clock += P.TAG_SAFE;
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 10, y: 0, r: 0 }));
+  await tag(a, { a: "hit" }); assert.equal(tl(a).a, "go", "too far");
+  await tag(b, { a: "hit" }); assert.equal(tl(b).a, "go", "only \"it\" can tag");
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 18, y: 0, r: 0 }));
+  await tag(a, { a: "hit" }); assert.equal(tl(a).it, false); assert.equal(tl(b).it, true, "tagged: \"it\" passes on");
+  await tag(b, { a: "hit" }); assert.equal(tl(b).a, "it", "and can't pass straight back");
+  // one leaves: the other's game ends
+  a.readyState = 3; await room.webSocketClose(a);
+  assert.deepEqual(tl(b), { t: "tag", a: "end", s: "left", name: "An" });
+  assert.equal(b.att.tg, undefined);
+  // a declined challenge, and a block hides the player ("gone")
+  const d = hex(await sock(st, room, an, "An", 25), "eeee0005");
+  clock += P.TAG_GAP; await tag(d, { a: "ask", to: "bbbb0002" }); await tag(b, { a: "no", to: "eeee0005" });
+  assert.deepEqual(tl(d), { t: "tag", a: "no", name: "Bình" });
+  await room.webSocketMessage(b, JSON.stringify({ t: "block", k: [d.att.ck] }));
+  clock += P.TAG_GAP; await tag(d, { a: "ask", to: "bbbb0002" }); assert.equal(tl(d).s, "gone");
+  // a game runs out by itself: TAG_MS later, both are free again
+  const e = hex(await sock(st, room, chi, "Chi", 26), "ffff0006");
+  clock += P.TAG_GAP; await tag(d, { a: "ask", to: "ffff0006" }); await tag(e, { a: "yes", to: "eeee0005" });
+  assert.equal(tl(d).a, "go");
+  clock += P.TAG_ASK_MS; await tag(d, { a: "ask", to: "ffff0006" }); assert.equal(tl(d).s, "busy");
+  clock += P.TAG_MS; await tag(d, { a: "ask", to: "ffff0006" }); assert.equal(tl(e).a, "ask", "free after TAG_MS");
+}
+assert.deepEqual(P.parseClient(JSON.stringify({ t: "tag", a: "ask", to: "../x" })), null);
+assert.deepEqual(P.parseClient(JSON.stringify({ t: "tag", a: "hit", to: 3 })), { t: "tag", a: "hit" });
+assert.equal(P.parseClient(JSON.stringify({ t: "tag", a: "win" })), null);
+// --- 13+: asked once per account; no line before it ------------------------------------------------------------------------
+{
+  const dung = await signup("dung@example.com", "Dũng");
+  const st = fakeState(), room = new P.Room(st, env);
+  const d = await sock(st, room, dung, "Dũng"), b = await sock(st, room, an, "An", 5);
+  assert.equal(d.sent[0].chat, "age");
+  await say(room, d, "chào");
+  assert.equal(last(d).s, "age"); assert.equal(lines(b).length, 0, "no line before the 13+ box");
+  assert.equal(P.parseClient(JSON.stringify({ t: "age" })), null, "only an explicit yes");
+  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
+  assert.equal(last(d).s, "on");
+  await say(room, d, "chào");
+  assert.equal(lines(b).at(-1).text, "chào");
+  const at = db.prepare("SELECT chat_age_at AS a FROM vnciv_players WHERE id = ?").get(dung.id).a;
+  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
+  assert.equal(db.prepare("SELECT chat_age_at AS a FROM vnciv_players WHERE id = ?").get(dung.id).a, at, "set once");
+  const d2 = await sock(fakeState(), new P.Room(fakeState(), env), dung, "Dũng");
+  assert.equal(d2.sent[0].chat, "on", "another device: not asked again");
+  assert.equal(C.chatState(null), "guest");
+}
+
+// --- the daily report count: counts only, to the address in env, never a line or an id --------------------------------------
+{
+  const sent = [], f0 = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { sent.push({ url, body: JSON.parse(o.body) }); return new Response("{}", { status: 200 }); };
+  const e = { ...env, RESEND_API_KEY: "k", GAME_MAIL_FROM: "AtlasVN <a@example.com>", CHAT_REPORTS_TO: "owner@example.com" };
+  db.prepare("DELETE FROM vnciv_chat_reports").run();
+  assert.equal(await C.mailReportCount(e, clock), null, "no new report: no mail");
+  const add = (msg, sender, at) => db.prepare("INSERT INTO vnciv_chat_reports (msg, sender_id, reporter_id, room, text, sent, at) VALUES (?, ?, 'r', 'hcm', 'secret words', 0, ?)").run(msg, sender, at);
+  add("m1", "s1", clock - 3600e3); add("m2", "s1", clock - 7200e3); add("m3", "s2", clock - 2 * 864e5);
+  await C.mailReportCount(e, clock);
+  assert.equal(sent.length, 1); assert.deepEqual(sent[0].body.to, ["owner@example.com"]);
+  assert.match(sent[0].body.text, /last 24 hours: 2 \(about 1 sender\)/); assert.match(sent[0].body.text, /Kept now \(72 h\): 3/);
+  assert.ok(!/secret|s1|s2|m1/.test(JSON.stringify(sent[0].body)), "counts only");
+  assert.equal(await C.mailReportCount({ ...e, CHAT_REPORTS_TO: "" }, clock), null, "no address: nothing sent");
+  globalThis.fetch = f0;
+}
+
 // --- messages ----------------------------------------------------------------------------------------------------------------
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "chat", text: "hi", near: 1 })), { t: "chat", text: "hi", near: false }, "near is true or nothing");
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "block", k: ["0123456789ab", "0123456789ab"] })), { t: "block", k: ["0123456789ab"] });

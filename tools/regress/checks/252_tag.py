@@ -5,9 +5,10 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 
 API = "{ const f = window.fetch; window.fetch = (u, o) => /\\/api\\//.test(String(u)) ? Promise.resolve(new Response('{}', {headers: {'Content-Type': 'application/json'}})) : f(u, o); }"
 SAVE = API + "; localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-chat-seen', '1')"
-# signed in, online, a room that records; another signed-in player 2 m away
+# signed in, online, a room that records; another signed-in player 2 m away, who reports every 2 s as the server
+# relays (mode.js hides a peer unheard for 20 s: on CI's slow runners the chat panel's load alone took longer)
 ROOM = ("window.__sent = []; __game.online = true; __game.player = {name: 'Lan'}; __game.netState = 'on'; __game.room = {send: (m) => __sent.push(m), close() {}};"
-        " __game.addPeer({id: 'zz000001', k: '0123456789ab', name: 'Bình', home: 'HN', look: '021050', x: __game.px + __game.cellOff[0] + 2, y: __game.py + __game.cellOff[1], r: 0}); __game.kick(); __game.canvas.focus()")
+        " __game.addPeer({id: 'zz000001', k: '0123456789ab', name: 'Bình', home: 'HN', look: '021050', x: __game.px + __game.cellOff[0] + 2, y: __game.py + __game.cellOff[1], r: 0}); setInterval(() => { const p = __game.peers.get('zz000001'); if (p) p.seen = Date.now(); }, 2000); __game.kick(); __game.canvas.focus()")
 Q = "document.querySelector"
 SENT = "__sent.filter((m) => m.t === 'tag').map((m) => m.a + (m.to ? ':' + m.to : '')).join(' ')"
 
@@ -20,7 +21,7 @@ def steps(challenge):
             # a challenge arrives: the card, Y accepts
             ("js", "__game.hooks('tag', {t: 'tag', a: 'ask', from: 'zz000001', name: 'Bình'}); __game.canvas.focus()"),
             ("save", "card", f"[!{Q}('.gm-chaseask').hidden, {Q}('.gm-chaseask').querySelectorAll('button').length]"),
-            ("key", "y"), ("wait", 200),
+            ("key", "y"), ("until", "__sent.some((m) => m.a === 'yes')", 10000),
             ("save", "yes", f"[{SENT}, {Q}('.gm-chaseask').hidden]"),
             # the game: this player is "it"; after the 3 s grace the touch (2 m) is sent
             ("js", "__game.hooks('tag', {t: 'tag', a: 'go', w: 'zz000001', name: 'Bình', it: true, left: 90000})"),
@@ -38,9 +39,9 @@ EXPECT = ("S.asked === 'ask:zz000001' && S.card.join() === 'true,2' && S.yes[0] 
           " || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
     dict(name="tag: 🏃 in the chat panel challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("js", "__game.$('.gm-chatbtn').click()"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("wait", 200)]), expect=EXPECT),
+         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("js", "__game.$('.gm-chatbtn').click()"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
     dict(name="tag (phone): the chat panel's 🏃 button challenges the same way",
          url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app",
-         steps=steps([("click", ".gm-chatbtn"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("wait", 200)]),
+         steps=steps([("click", ".gm-chatbtn"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]),
          expect=EXPECT),
 ]

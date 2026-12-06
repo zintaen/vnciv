@@ -181,6 +181,24 @@ export function step(x, y, input, yaw, speed, dt, half) {
   const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));
   return [Math.max(-lx, Math.min(lx, x + vx * speed * dt)), Math.max(-ly, Math.min(ly, y + vy * speed * dt)), Math.atan2(vx, vy)];
 }
+/** Inertia (owner 2026-12-06): the velocity vel ([vx, vy] m/s, the caller's, changed here) eases toward input × speed
+ * with time constant TAU: 95 % of the speed in 0.25 s, and a stop within speed × TAU (0.75 m from a 9.3 m/s run). → a
+ * step's [x, y, heading] (kept inside ±half as step), or null once at rest. */
+export const TAU = 0.083;
+export function glide(x, y, vel, input, yaw, speed, dt, half) {
+  const w = step(0, 0, input, yaw, speed, 1, Infinity) || [0, 0], k = 1 - Math.exp(-dt / TAU);
+  vel[0] += (w[0] - vel[0]) * k; vel[1] += (w[1] - vel[1]) * k;
+  if (Math.hypot(vel[0], vel[1]) < 0.05) { vel[0] = vel[1] = 0; return null; }
+  const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));
+  return [Math.max(-lx, Math.min(lx, x + vel[0] * dt)), Math.max(-ly, Math.min(ly, y + vel[1] * dt)), Math.atan2(vel[0], vel[1])];
+}
+/** The default third-person view (owner 2026-12-06): the camera BACK m behind the player and UP m above their feet,
+ * looking ~10° down at their chest (AIM m); FOV the vertical field of view in degrees. dist / pitch: the same boom as
+ * mode.js keeps it (from the chest). systems/start.js scores the first view with it. */
+export const CAM = { back: 5, up: 2.3, aim: 1.4, fov: 55 };
+CAM.dist = Math.hypot(CAM.back, CAM.up - CAM.aim); CAM.pitch = Math.atan2(CAM.up - CAM.aim, CAM.back);
+/** Trailing follow: the camera's pivot lags the player with this time constant (s). */
+export const CAM_LAG = 0.35;
 /** The nearest of items [{x, y}] within maxD of (x, y), or null. */
 export function nearest(items, x, y, maxD) {
   let best = null, bd = maxD;

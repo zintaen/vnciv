@@ -54,7 +54,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     }
     // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
     float z = viewZ(texture2D(tDepth, vUv).x);
-    float coc = max(smoothstep(focus * 1.8, focus * 7.0, z), smoothstep(focus * 0.5, focus * 0.2, z) * 0.45);
+    float coc = max(smoothstep(max(focus * 1.8, 40.0), max(focus * 7.0, 300.0), z), smoothstep(focus * 0.5, focus * 0.2, z) * 0.45); // (the street ahead stays sharp from a camera close behind the player: blur from 40 m)
     coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
     c = mix(c, texture2D(tH2, vUv).rgb, smoothstep(0.0, 0.5, coc));
     c = mix(c, texture2D(tH4, vUv).rgb, smoothstep(0.45, 1.0, coc));

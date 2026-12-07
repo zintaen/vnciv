@@ -72,11 +72,6 @@ _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)
         "   G.setHour(h); window.__resume(); await T(4000); await quiet(); window.__hold = true; await T(150);"
         "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k]); }"
         " window.__resume(); return out; })()")
-# CI's numbers (software GL, 1440×900, DPR 1), main at the time of writing; see the module note for moving them
-BASE = {  # (CI's two runs of main bdce55f9 + this check, after the country stream's queue drained: the lowest detail, the highest shimmer and haze, the mean luma, the lowest spread; a local software-GL run frames more of the street, sharper and darker: street noon 786 / sky luma 107)
-    "street-noon": {"sharp": 421, "ground": 8, "shimmer": 1.94, "fill": 0.71, "haze": 0.003, "sky": [153.4, 60.7], "far": [135.4, 45.7], "near": [158, 28.3]},
-    "air-noon": {"sharp": 1376, "ground": 1643, "shimmer": 5.06, "fill": None, "haze": 0.071, "sky": [172.7, 7.3], "far": [201.6, 16.6], "near": [125.3, 45.5]},  # (the hour's fog held, 2026-12-07: CI's figures moved as three local runs moved: detail × 1.93, ground × 1.27, shimmer × 1.44, the far city 15 luma darker, more spread)
-    "street-dusk": {"sharp": 266, "ground": 4.1, "shimmer": 1.81, "fill": 0.83, "haze": 0.006, "sky": [74.5, 35], "far": [77.6, 32.9], "near": [74.8, 19.8]},
 # the baseline (software GL, 1440×900, DPR 1): two local software-GL runs of main 55b8fee1 with the clock pinned and the
 # country in (CI's runs of the same matched within 1 % where its country had loaded: street dusk sharp 327 / 322, far
 # luma 73.9 / 73.8; its noon shots had none yet); the lowest detail, the highest shimmer and haze, the mean luma, the

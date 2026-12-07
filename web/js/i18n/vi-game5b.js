@@ -1,6 +1,10 @@
 // Vietnamese translations (role-play mode, phase G5b: the fictional locals' personas, days and dialogue;
 // web/js/ext/game/npc/*.js). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Fictional local (game persona)": "Người dân hư cấu (nhân vật trong trò chơi)",
   "{province}: {n} people worked in enterprises at the end of {y}.": "{province}: {n} người làm việc trong các doanh nghiệp vào cuối năm {y}.",
   "{province}: {n} people worked in household businesses in {y}.": "{province}: {n} người làm việc trong các hộ kinh doanh năm {y}.",
@@ -107,9 +111,10 @@ export default {
   "Farmer": "Nông dân",
   "Odd jobs": "Làm thuê",
   "cheerful": "vui vẻ",
-  "calm": "điềm đạm",
   "talkative": "hay chuyện",
   "reserved": "ít nói",
   "witty": "dí dỏm",
   "practical": "thực tế",
 };
+addDict("vi-game5b", D);
+export default D;

@@ -1,6 +1,10 @@
 // Vietnamese translations (role-play mode, phase G3: quests, achievements, province teams, shared events, share cards;
 // web/js/ext/game/play.js). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "First stamp": "Con dấu đầu tiên",
   "Reach your first city.": "Đến thành phố đầu tiên.",
   "Five provinces": "Năm tỉnh",
@@ -65,12 +69,10 @@ export default {
   "Visit your home province, {province}, before Tết.": "Về thăm tỉnh quê bạn, {province}, trước Tết.",
   "Mùng 1 Tết {year} falls on {date}.": "Mùng 1 Tết {year} rơi vào {date}.",
   "Quests could not load. Check the connection and try again.": "Không tải được nhiệm vụ. Hãy kiểm tra kết nối và thử lại.",
-  "Today": "Hôm nay",
   "This week": "Tuần này",
   "Achievements": "Thành tích",
   "Leaderboard": "Bảng xếp hạng",
   "Share": "Chia sẻ",
-  "Done": "Đã xong",
   "Open until {time}": "Mở đến {time}",
   "Opens at {time}": "Mở lúc {time}",
   "Closed": "Đã đóng",
@@ -96,9 +98,6 @@ export default {
   "A picture of your passport to share. Made in this browser; nothing is uploaded.": "Một tấm ảnh hộ chiếu để chia sẻ. Tạo ngay trong trình duyệt; không tải gì lên.",
   "Wide (Facebook, Zalo)": "Ngang (Facebook, Zalo)",
   "Square (Zalo, Instagram)": "Vuông (Zalo, Instagram)",
-  "Preview of the card": "Xem trước tấm ảnh",
-  "Save PNG": "Lưu PNG",
-  "This browser cannot share a picture directly. Use Save PNG, then post it.": "Trình duyệt này không chia sẻ ảnh trực tiếp được. Hãy bấm Lưu PNG rồi đăng ảnh.",
   "Happy Tết {year}!": "Chúc mừng năm mới {year}!",
   "Tết {year}: {d} days {h} h to go": "Tết {year}: còn {d} ngày {h} giờ",
   "Tết {year}: {h} h {m} min to go": "Tết {year}: còn {h} giờ {m} phút",
@@ -112,3 +111,5 @@ export default {
   "Shared events": "Sự kiện chung",
   "Everyone online sees these at the same moment.": "Mọi người đang chơi cùng thấy các sự kiện này một lúc.",
 };
+addDict("vi-game3", D);
+export default D;

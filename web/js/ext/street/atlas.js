@@ -42,7 +42,7 @@ export function drawArchetype(ctx, a, v, dx, dy, t, x, y, unit) {
 /** A y-sorted batch of sprite draws (preallocated; push during the frame, flush once); kind: a sticker id or a catalog archetype. */
 export function spriteQueue(cap) {
   const id = new Array(cap), v = new Uint8Array(cap), al = new Float32Array(cap);
-  const dx = new Float32Array(cap), dy = new Float32Array(cap), tt = new Float32Array(cap), x = new Float32Array(cap), y = new Float32Array(cap), u = new Float32Array(cap);
+  const dx = new Float32Array(cap), dy = new Float32Array(cap), tt = new Float32Array(cap), x = new Float64Array(cap), y = new Float64Array(cap), u = new Float32Array(cap);
   const key = new Float64Array(cap), cw = new Float32Array(cap);
   let n = 0;
   return {

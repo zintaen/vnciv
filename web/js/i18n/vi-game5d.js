@@ -1,13 +1,11 @@
 // Vietnamese translations (role-play mode, phase G5d: the seamless world, driving, the travel journal;
 // web/js/ext/game/mode.js, live.js, journal.js). Keys are the exact English strings passed to t().
-export default {
-  "Added to your journal: {what}": "Đã ghi vào nhật ký: {what}",
-  "Drag to frame the view, wheel or pinch to zoom.": "Kéo để chọn khung hình, lăn chuột hoặc chụm ngón tay để phóng to.",
-  "Take the photo": "Chụp ảnh",
-  "The photo could not be saved.": "Không lưu được ảnh.",
-  "Saved to your journal: {place}": "Đã lưu vào nhật ký: {place}",
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Travel journal": "Nhật ký du lịch",
-  "{c} cities, {s} stamps, {d} dishes, {p} people met, {f} photos": "{c} thành phố, {s} con dấu, {d} món ăn, {p} người đã gặp, {f} ảnh",
   "Kept in this browser only. Photos you take with 📸, what locals told you about and you chose to note, the people you met (fictional locals) and your passport stamps.": "Chỉ lưu trong trình duyệt này. Ảnh bạn chụp bằng 📸, những điều người dân kể mà bạn chọn ghi lại, những người bạn đã gặp (người dân hư cấu) và các con dấu hộ chiếu.",
   "Photos": "Ảnh",
   "No photos yet: press 📸 (or C) to frame a view.": "Chưa có ảnh: bấm 📸 (hoặc C) để chọn khung hình.",
@@ -16,10 +14,6 @@ export default {
   "People met": "Những người đã gặp",
   "Fictional locals of the game, drawn from each province's statistics; not real people.": "Người dân hư cấu của trò chơi, dựng theo số liệu thống kê của từng tỉnh; không phải người thật.",
   "Walk up to a local and press E to talk.": "Đi tới gần một người dân và bấm E để trò chuyện.",
-  "My travel journal": "Nhật ký du lịch của tôi",
-  "{n} cities reached": "Đã đến {n} thành phố",
-  "{n} dishes tried": "Đã thử {n} món ăn",
-  "{n} people met": "Đã gặp {n} người",
   "Travel journal (J)": "Nhật ký du lịch (J)",
   "Journal": "Nhật ký",
   "Take a photo (C)": "Chụp ảnh (C)",
@@ -41,3 +35,5 @@ export default {
   "{n} nearby": "{n} người quanh đây",
   "Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. You ride the whole way in the world, time compressed to about a minute. Walking, vehicles and these trips are the only ways to move (no teleport).": "Các tuyến tới những thành phố lân cận: đường sắt theo tuyến trên OpenStreetMap, các đường bay nội địa liệt kê trong các bài về sân bay trên Wikipedia, các đường chính và phà từ OpenStreetMap. Khoảng cách là ước tính. Bạn đi trọn chặng ngay trong thế giới trò chơi, thời gian rút gọn còn khoảng một phút. Đi bộ, đi xe và các chuyến này là cách duy nhất để di chuyển (không dịch chuyển tức thời).",
 };
+addDict("vi-game5d", D);
+export default D;

@@ -1,6 +1,10 @@
 // Vietnamese translations (role-play "playlife": C10 interiors, C11 seasonal activities, C13 group guide, P4 locals
 // remember you; web/js/ext/game/life, party.js). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "the main hall of the pagoda": "chánh điện của chùa",
   "the communal house (đình)": "ngôi đình",
   "the market hall": "nhà lồng chợ",
@@ -37,7 +41,6 @@ export default {
   "Enter {where}": "Vào {where}",
   "A short activity in {n} steps: press E for each one.": "Một hoạt động ngắn gồm {n} bước: nhấn E cho mỗi bước.",
   "The rice calendar here: {stage} this month (by region).": "Lịch thời vụ lúa ở đây: tháng này là {stage} (theo vùng).",
-  "planting": "mùa cấy",
   "harvest season": "mùa gặt",
   "Here: {place}.": "Tại đây: {place}.",
   "Illustrative: the steps are the game's own, not a guide.": "Minh họa: các bước do trò chơi đặt ra, không phải hướng dẫn.",
@@ -48,3 +51,5 @@ export default {
   "This place on the map.": "Địa điểm này trên bản đồ.",
   "This place could not open. Try again.": "Không mở được nơi này. Hãy thử lại.",
 };
+addDict("vi-playlife", D);
+export default D;

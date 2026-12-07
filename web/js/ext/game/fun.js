@@ -1,4 +1,4 @@
-// Fun mode (owner 2026-12-06): traversal toys under one master switch, each off by default with its own switch and a
+// Fun mode (owner 2026-12-06): traversal toys under one master switch, off by default, each toy on under it (owner 2026-12-08) with its own switch and a
 // rebindable key. step() is pure physics over the world's queries (node-tested in fun.test.mjs); features/fun.js feeds it
 // the keys and the walk, and owns the settings. Heights z are metres above the ground under the player; a roof
 // (world.js block.top) is a floor, a wall above the feet is solid (world.js solidAt): never through a solid.
@@ -29,10 +29,13 @@ export const TOYS = [
   { id: "charge", key: "k", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
 ];
 export const JUMP_KEY = " ";
+// (owner 2026-12-08, as the reference: the master switch is off by default and every toy under it on. Settings saved before
+// v 2 had each toy off by default: none on there is that old default, not a choice, and reads as all on.)
 export function load(st = globalThis.localStorage) {
   let o = null;
   try { o = JSON.parse(st?.getItem(KEY) || "null"); } catch { /* private mode: defaults */ }
-  return { on: !!o?.on, toys: Object.fromEntries(TOYS.map((x) => [x.id, !!o?.toys?.[x.id]])) };
+  const all = !o || o.v !== 2 && !TOYS.some((x) => o.toys?.[x.id]);
+  return { v: 2, on: !!o?.on, toys: Object.fromEntries(TOYS.map((x) => [x.id, all || !!o.toys?.[x.id]])) };
 }
 export function save(s, st = globalThis.localStorage) { try { st?.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: this session only */ } }
 

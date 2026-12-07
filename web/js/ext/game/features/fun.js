@@ -25,11 +25,14 @@ const mod = () => import("../fun.js");
 function attach(S, m) {
   const F = S.fun = { m, s: m.load(), b: null, at: {}, held: new Set(), pressed: new Set(), released: new Set() };
   F.act = (k) => ACTS.map(([a]) => a).filter((a) => keyOf(a) === k && (a === "jump" || F.s.on && F.s.toys[a])); // (fun mode off: the plain jump only)
-  F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) if (F.held.delete(a)) F.released.add(a); }; // (a release without its press, e.g. the key just bound, is none)
+  F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) lift(F, a); };
   F.blur = () => F.held.clear();
   addEventListener("keyup", F.up, true);
   addEventListener("blur", F.blur);
 }
+/** An action's key or button went down / up (a release without its press, e.g. the key just bound, is none). */
+function press(F, a) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
+function lift(F, a) { if (F.held.delete(a)) F.released.add(a); }
 function detach(S) {
   if (!S.fun) return;
   S.air = false;
@@ -56,18 +59,30 @@ register("feature", {
       b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.textContent = "⤒"; b.title = b.ariaLabel = t("Jump");
       b.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(S); });
       S.el.appendChild(b);
+      // the toys' own buttons (as the reference's touch screen: the web swing held, the glider tapped), shown while fun mode
+      // and that toy are on (move() below); the charge jump and the wall run have none there either
+      S.funBtns = [["swing", t("Web swing"), "M6 20 15.5 8.5M15 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3 12a9 9 0 0 0 7 8.5"], ["glider", t("Glider"), "M3 13 12 7l9 6M7 11l5 6 5-6"]].map(([a, label, d]) => {
+        const e = document.createElement("button");
+        e.type = "button"; e.className = `gm-btn gm-funbtn gm-fun-${a}`; e.title = e.ariaLabel = label; e.hidden = true;
+        e.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+        e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* a synthetic pointer */ } if (S.fun) press(S.fun, a); });
+        for (const ty of ["pointerup", "pointercancel"]) e.addEventListener(ty, () => { if (S.fun) lift(S.fun, a); });
+        S.el.appendChild(e);
+        return [a, e];
+      });
     }
     if (wanted()) mod().then((m) => { if (current(S) && !S.fun) attach(S, m); }).catch((err) => console.warn("game: fun.js", err)); },
   key: (S, k) => {
     if (S.live?.car || S.cruise) return;
     if (!S.fun) return k === keyOf("jump") ? (jump(S), true) : undefined; // (the plain jump, fun mode or not: fun.js fetched at the first)
     const F = S.fun, acts = F.act(k);
-    for (const a of acts) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
+    for (const a of acts) press(F, a);
     return acts.length ? true : undefined;
   },
   /** On foot, after the walk's proposal s ([x, y, heading] or null): → the feet's height when fun moved the player. */
   move: (S, dt, s) => {
     const F = S.fun;
+    for (const [a, e] of S.funBtns || []) { const h = !(F?.s.on && F.s.toys[a]); if (e.hidden !== h) e.hidden = h; } // (the touch buttons: fun mode and the toy on)
     if (!F) { S.funZ = 0; S.air = false; return; }
     const W = S.world;
     let b = F.b ??= F.m.body(S.px, S.py);

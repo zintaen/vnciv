@@ -11,6 +11,7 @@ export function injectCss() {
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
 // - .gm-fpbtn: first person on a touch screen (I on a keyboard; L and O, the view presets and the shoulder, are desktop keys; the presets are in ⚙️ Display too)
 // - .gm-jumpbtn: a touch screen's jump (features/fun.js; Space on a keyboard), above the chat and first person's 👁
+// - .gm-funbtn: fun mode's touch buttons (features/fun.js), left of the jump: the glider level with it, the web swing under it
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
 // - .gm-srcbtn: the sources (owner 2026-12-06, every screen): a one-line credit, the full note one click away (the licences ask for it to be reachable)
 // - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
@@ -54,6 +55,8 @@ const CSS = `
 .gm-fpbtn { display: none; position: absolute; right: 8px; bottom: 84px; } .gm-touch .gm-fpbtn { display: block; } .gm-fpbtn[aria-pressed="true"] { border-color: var(--gold-bright, #ecd08e); }
 .gm-jumpbtn { position: absolute; right: 8px; bottom: 134px; font-size: 22px; min-width: 52px; min-height: 52px; touch-action: none; }
 .gm:has(.gm-set:not([hidden])) .gm-jumpbtn { visibility: hidden; }
+.gm-funbtn { position: absolute; right: 68px; bottom: 134px; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: none; }
+.gm-funbtn[hidden] { display: none; } .gm-fun-swing { bottom: 74px; } .gm:has(.gm-set:not([hidden])) .gm-funbtn { visibility: hidden; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
@@ -126,7 +129,7 @@ const CSS = `
   .gm-prompt { bottom: 200px; }
   .gm-chatbtn { bottom: 64px; }
   .gm-fpbtn { bottom: 114px; }
-  .gm-jumpbtn { bottom: 164px; }
+  .gm-jumpbtn { bottom: 164px; } .gm-funbtn { bottom: 164px; } .gm-fun-swing { bottom: 104px; }
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
   .gm-note { font-size: 9.5px; }
 }

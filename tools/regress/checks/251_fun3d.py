@@ -1,7 +1,7 @@
 """tools/regress checks: fun mode (feature 3D play): jumps, rooftops and the traversal toys in the role-play."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
-# Fun mode (owner 2026-12-06: off by default, a master switch and one per toy; fun.js, features/fun.js). CI's software GL
+# Fun mode (owner 2026-12-06: off by default, a master switch and one per toy, each on under it since 2026-12-08; fun.js, features/fun.js). CI's software GL
 # draws a frame or two a second and the role-play caps a frame at 0.1 s, so the game runs slower than the clock: the
 # checks wait on the game's own state and time (features/fun.js F.t, the game seconds fun has run; F.peak, the highest
 # feet since it was last reset), never on wall time, except the charge, which the player holds by the clock.
@@ -90,7 +90,7 @@ CHECKS.append(dict(name="fun3d: the \"Chế độ vui\" tab: old fun keys move i
                    init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.removeItem('vnciv-game-keys'); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: false, toys: {}, keys: {jump: ' ', charge: 'u', glider: 'g', swing: 'r'}}))",
                    steps=_STEPS(_TAB),
                    expect="S.r.moved.join() === 'true,u' && S.r.off.join() === 'false,1' && S.r.on[0] === 7 && S.r.on[1] === 'Space,R,G,U' && S.r.rebound === 'Space,R,G,Y'"
-                          " && S.r.listed.split(',').length === 4 && S.r.listed.includes('Y') && S.r.glider.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.listed.split(',').length === 4 && S.r.listed.includes('Y') && S.r.glider.join() === 'false,true' || (console.log(JSON.stringify(S)), false)"))
 
 # No interaction prompt off the ground (features/fun.js S.air: a jump, the glider, the swing, a wall run; mode.js
 # checkNear): beside a scene item (a landmark, a market: the prompt shows), a charged jump hides the prompt in the air,

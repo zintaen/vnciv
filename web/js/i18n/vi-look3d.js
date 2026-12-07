@@ -1,5 +1,9 @@
 // Vietnamese translations (role-play look and feel: camera, settings, HUD; web/js/ext/game/mode.js and its features).
-export default {
+// Loaded with the game, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict)
+// before its modules run.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Open the map": "Mở bản đồ",
   "Minimap north-up": "Bản đồ nhỏ hướng bắc lên trên",
   "Minimap: north up": "Bản đồ nhỏ: hướng bắc lên trên",
@@ -34,9 +38,12 @@ export default {
   "Press a key…": "Nhấn một phím…",
   "Frame cap": "Giới hạn khung hình",
   "60 fps (smoother, uses more power)": "60 khung hình/giây (mượt hơn, tốn điện hơn)",
+  "Automatic: 60 fps while you move, 30 when idle": "Tự động: 60 khung hình/giây khi bạn di chuyển, 30 khi đứng yên",
   "Online": "Trực tuyến",
   "{n} players nearby": "{n} người chơi ở gần",
   "Show other players": "Hiện người chơi khác",
   "Menu and settings (Esc closes)": "Menu và cài đặt (Esc để đóng)",
   "Menu and settings": "Menu và cài đặt",
 };
+addDict("vi-look3d", D);
+export default D;

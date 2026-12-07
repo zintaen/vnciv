@@ -10,7 +10,7 @@ _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: '
 _FOG = "(() => { const s = __game.world.scene; return [Math.round(s.fog.far), Math.round(s.userData.haze[1])]; })()"
 CHECKS = [
     dict(name="fog3d: the fog's far edge follows the hour (noon beyond 2 km, night nearer) and the country stream keeps it there",
-         url="#game=hn", ready="!!window.__app", init=_SAVE,
+         url="#game=hn", ready="!!window.__app", init=RUN_CLOCK + ";" + _SAVE,  # (the hour of entry pinned: common.py RUN_CLOCK)
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                 ("js", "__game.setHour(21.5)"), ("wait", 4000, "the stream's fog eases over seconds (stream.js air, dt × 0.8)"),
                 ("save", "night", _FOG),

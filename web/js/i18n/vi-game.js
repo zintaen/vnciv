@@ -1,12 +1,10 @@
 // Vietnamese translations (role-play mode "Nhập vai", phase G0: web/js/ext/game, worker/auth.js messages).
 // Keys are the exact English strings passed to t().
-export default {
-  "Role-play (game)": "Nhập vai (trò chơi)",
-  "Nhập vai: walk a 3D city built from open data, collect passport stamps, meet other explorers (Esc leaves)":
-    "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở, sưu tầm dấu hộ chiếu, gặp những người khám phá khác (Esc để thoát)",
-  "Players in the role-play mode right now (no names: a count per home province)": "Người đang chơi chế độ Nhập vai lúc này (không có tên: chỉ đếm theo tỉnh quê)",
-  "exploring": "người đang khám phá",
-  "Home provinces of the explorers online": "Quê của những người đang khám phá",
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender.":
     "Thế hệ, quê cũ và mọi lựa chọn khác chỉ nằm trong trình duyệt này và không bao giờ được gửi đi. Chúng tôi không hỏi và không lưu tuổi hay giới tính.",
   "Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time.":
@@ -77,23 +75,7 @@ export default {
   "Build": "Dáng người",
   "Tone {n}": "Tông {n}",
   "Colour {n}": "Màu {n}",
-  "Short": "Tóc ngắn",
-  "Long": "Tóc dài",
-  "Bun": "Búi tóc",
-  "Curly": "Tóc xoăn",
-  "Shaved": "Cạo trọc",
-  "Áo dài": "Áo dài",
-  "Áo bà ba": "Áo bà ba",
-  "T-shirt": "Áo phông",
-  "Shirt": "Áo sơ mi",
-  "Jacket": "Áo khoác",
   "None": "Không có",
-  "Nón lá": "Nón lá",
-  "Helmet": "Mũ bảo hiểm",
-  "Cap": "Mũ lưỡi trai",
-  "Slim": "Mảnh",
-  "Medium": "Vừa",
-  "Broad": "Đậm",
   "Start exploring": "Bắt đầu khám phá",
   "Save": "Lưu",
   "Cancel": "Hủy",
@@ -177,7 +159,6 @@ export default {
   "Special national relic": "Di tích quốc gia đặc biệt",
   "A passport stamp of {province}: {rule}.": "Một dấu hộ chiếu của {province}: {rule}.",
   "{n} of {m} provinces visited": "Đã đến {n}/{m} tỉnh, thành",
-  "{n} landmark stamps": "{n} dấu địa danh",
   "A stamp for each city you reach and each listed landmark you walk up to (World Heritage sites, national parks, special national relics, universities, landmarks). Kept in this browser.":
     "Mỗi thành phố bạn đến và mỗi địa danh trong danh sách bạn đi tới (di sản thế giới, vườn quốc gia, di tích quốc gia đặc biệt, đại học, địa danh) cho một dấu. Lưu trong trình duyệt này.",
   "stamps {n}/{m}": "dấu {n}/{m}",
@@ -192,12 +173,12 @@ export default {
   // G1.5 graphics settings
   "Settings": "Cài đặt",
   "You are in {here} — go to {there} with Travel": "Bạn đang ở {here} — đi tới {there} bằng Đi tiếp",
-  "by train": "bằng tàu hỏa",
   "by plane": "bằng máy bay",
-  "by road": "bằng đường bộ",
   "by ferry": "bằng phà",
   "several legs": "qua vài chặng",
   "Terrain around the city": "Địa hình quanh thành phố",
   "Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year}).",
   "Settings: graphics": "Cài đặt: đồ họa",
 };
+addDict("vi-game", D);
+export default D;

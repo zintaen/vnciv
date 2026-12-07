@@ -785,13 +785,15 @@ html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation:
 html.no-motion :is(.lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: none; }
 #map:focus { outline: none; } /* focused only by script (a search pick hands focus to the map) */
 
-/* The zoom indicator (ext/zoombar): − tier and scale bar + ; placed by its script over the minimap or the bottom row. */
+/* The zoom indicator (ext/zoombar): − tier and scale bar + ; placed by its script over the minimap or the bottom row. One width
+   at every zoom (the scale bar's 29-72 px and its label inside it): a bar that grew after it was placed ran 12 px into the
+   journey card at 960x600. */
 .zoombar { position: fixed; z-index: 11; display: flex; align-items: stretch; gap: 0; padding: 0; border-radius: 10px; overflow: hidden; font-size: 12px; }
 .zoombar button { width: 30px; border: 0; background: transparent; color: var(--gold-bright); font-size: 18px; line-height: 1; cursor: pointer; }
 .zoombar button:hover:not(:disabled) { background: rgba(201,164,92,.18); }
 .zoombar button:disabled { opacity: .35; cursor: default; }
 .zoombar button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
-.zb-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 92px; padding: 4px 6px;
+.zb-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 130px; padding: 4px 6px;
   border-inline: 1px solid rgba(201,164,92,.25); }
 .zb-tier { color: var(--text, #ece0c4); font-weight: 600; white-space: nowrap; }
 .zb-bar { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: rgba(236,224,196,.8); font-size: 10.5px; white-space: nowrap; }

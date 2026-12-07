@@ -2,7 +2,7 @@
 // Desktop: depth-based ambient occlusion (half resolution, 12 samples), tilt-shift depth of field (the miniature look:
 // sharp around the player, softer in front and far away), bloom for the lights at night, colour grading (saturation,
 // a warm/cool balance by the hour, a vignette), then the renderer's ACES tone mapping and sRGB. Edges: 2x multisampling
-// plus a smoothing step in the composite. Phones: no AO and no multisampling (the light chain). Labels (layer 1) are drawn after it, sharp. All shaders are written here (no addons).
+// plus a smoothing step in the composite. Phones: no AO, no multisampling, no smoothing (the light chain). Labels (layer 1) are drawn after it, sharp. All shaders are written here (no addons).
 import {
   BufferAttribute, BufferGeometry, Color, DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, AdditiveBlending,
   OrthographicCamera, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, WebGLRenderTarget,
@@ -45,6 +45,7 @@ const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; un
 // the composite (comments here, not in the shader text: they would ship in the build):
 // - smoothEdge, FXAA-style with 2x multisampling in place of 4x on the half-float scene: luma on a compressed scale
 //   (the scene is linear HDR), the edge's direction from the 4 diagonal taps, two taps along it; flat areas as they are;
+//   desktop only (EDGE): phones never had multisampling, and the smoothing alone blurred their texture detail;
 // - tilt-shift: blur by distance from the focus (the player) in depth (the street ahead stays sharp from a camera close
 //   behind the player: blur from 40 m), and toward the top and bottom of the view;
 // - grading in linear light: saturation, a colour balance by the hour, a soft vignette (tone mapping comes after).
@@ -66,7 +67,11 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
   }
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   void main() {
+    #ifdef EDGE
     vec3 c = smoothEdge(vUv);
+    #else
+    vec3 c = texture2D(tScene, vUv).rgb;
+    #endif
     if (useAO > 0.5) {
       float ao = (texture2D(tAO, vUv + vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv - vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv + vec2(0.0, aoPx.y)).r + texture2D(tAO, vUv - vec2(0.0, aoPx.y)).r) * 0.25;
       c *= mix(1.0, ao, useAO);
@@ -112,7 +117,7 @@ export function postChain(renderer, { phone = false } = {}) {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT?.texture || null }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
     aoPx: { value: new Vector2() }, useAO: { value: useAO ? 0.85 : 0 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: phone ? 0.7 : 1 }, bloom: { value: 0.6 },
     sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 }, px: { value: new Vector2() },
-  });
+  }, { defines: phone ? {} : { EDGE: 1 } });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };

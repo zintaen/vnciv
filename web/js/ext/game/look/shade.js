@@ -22,8 +22,8 @@ const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C =
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
   // (real: the sky light at 0.3: at full strength its blue fills every shadow and the city looks washed out)
-  real: { tone: ACESFilmicToneMapping, exp: 1.0, hemi: 0.6, sun: 1.2, env: true, envI: 0.3, shadow: [2048, 1024], radius: [4, 2.5], prCap: [1.75, 1.25], px: [2.3e6, 6e5], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
-  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [1024, 512], radius: [2, 1.5], prCap: [1.25, 1], px: [2.3e6, 6e5], post: false, fx: null },
+  real: { tone: ACESFilmicToneMapping, exp: 1.0, hemi: 0.6, sun: 1.2, env: true, envI: 0.3, shadow: [2048, 1024], radius: [4, 2.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
+  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [1024, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
 };
 
 const twins = new Map(); // original material → its twin (the other kind)
@@ -109,11 +109,12 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
     scene.environment = env; scene.environmentIntensity = env ? M.envI : 1;
     L.hemi.intensity = base.hemi * (env || !M.env ? M.hemi : 1); L.sun.intensity = base.sun * M.sun; R.toneMappingExposure = base.exp * M.exp;
   }
-  // the pixel ratio: the device's, under the mode's cap, and under its pixel budget (px: a 2.3 M px scene on a desktop,
-  // a Retina 1440×900 view at 1.75 was 4 M px through the post chain), times the adaptive ladder's scale
+  // the pixel ratio: the device's, under the mode's cap, and under the pixel budget (a 2.3 M px scene on a desktop,
+  // a Retina 1440×900 view at 1.75 was 4 M px through the post chain; none on phones:
+  // they keep every pixel they had, the look never blurrier there), times the adaptive ladder's scale
   function resolution() {
     const v = R.getSize(new Vector2()), M = MODES[mode];
-    const pr = Math.min(globalThis.devicePixelRatio || 1, M.prCap[P], Math.max(1, Math.sqrt(M.px[P] / Math.max(1, v.x * v.y)))) * scale; // (never under 1 CSS px)
+    const pr = Math.min(globalThis.devicePixelRatio || 1, M.prCap[P], P ? 9 : Math.max(1, Math.sqrt(2.3e6 / Math.max(1, v.x * v.y)))) * scale; // (never under 1 CSS px)
     if (Math.abs(R.getPixelRatio() - pr) > 0.01) { R.setPixelRatio(pr); world.resize(v.x, v.y); }
   }
   function apply(next) {

@@ -9,8 +9,6 @@ export default {
   "Home provinces of the explorers online": "Quê của những người đang khám phá",
   "Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender.":
     "Thế hệ, quê cũ và mọi lựa chọn khác chỉ nằm trong trình duyệt này và không bao giờ được gửi đi. Chúng tôi không hỏi và không lưu tuổi hay giới tính.",
-  "While you play online, other players see your display name, home province and avatar. There is no chat; only emotes and preset greetings.":
-    "Khi bạn chơi trực tuyến, người chơi khác thấy tên hiển thị, tỉnh quê và nhân vật của bạn. Không có trò chuyện tự do; chỉ có biểu cảm và lời chào soạn sẵn.",
   "Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time.":
     "Mục đích: để bạn giữ nhân vật và dấu hộ chiếu trên mọi thiết bị. Cơ sở pháp lý: sự đồng ý của bạn (Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân), bạn có thể rút lại bất cứ lúc nào.",
   "To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server.":
@@ -30,9 +28,6 @@ export default {
   "Character": "Nhân vật",
   "Account (optional)": "Tài khoản (không bắt buộc)",
   "Account": "Tài khoản",
-  "Emotes and greetings": "Biểu cảm và lời chào",
-  "Emote": "Biểu cảm",
-  "Greet": "Chào",
   "Building the city…": "Đang dựng thành phố…",
   "Stamped: {place}": "Đã đóng dấu: {place}",
   "Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.":
@@ -145,14 +140,6 @@ export default {
   "{n} in this city": "{n} người trong thành phố này",
   "Offline": "Ngoại tuyến",
   "No connection to the server. Try again.": "Không kết nối được máy chủ. Hãy thử lại.",
-  "Hello!": "Xin chào!",
-  "Nice to meet you!": "Rất vui được gặp bạn!",
-  "Where are you from?": "Bạn từ đâu đến?",
-  "Beautiful, isn't it?": "Đẹp quá phải không?",
-  "Shall we walk together?": "Mình đi cùng nhé?",
-  "Thank you!": "Cảm ơn bạn!",
-  "See you later!": "Hẹn gặp lại!",
-  "Have fun!": "Chúc vui nhé!",
   // worker/auth.js answers (shown through t())
   "The code is wrong or has expired. Ask for a new one.": "Mã không đúng hoặc đã hết hạn. Hãy yêu cầu mã mới.",
   "Pick a PIN that is not a run or a repeat (like 123456 or 111111).": "Hãy chọn mã PIN không phải dãy liên tiếp hay lặp lại (như 123456 hoặc 111111).",

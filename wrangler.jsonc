@@ -41,7 +41,7 @@
     // and that provider's secret.
     "ASK_ENABLED": ""
   }
-  // secrets (wrangler secret put): PIN_PEPPER (random, 32+ bytes), RESEND_API_KEY
+  // secrets (wrangler secret put): PIN_PEPPER (random, 32+ bytes), RESEND_API_KEY, CHAT_REPORTS_TO (optional: the address for the daily chat report count, worker/chat.js)
   // optional secret PERF_KEY (random, 32+ bytes): the owner's key for GET /api/perf (worker/perf.js); unset = 404.
   //   curl -H "Authorization: Bearer $PERF_KEY" 'https://atlasvn.online/api/perf?days=30&html=1' > perf.html
   // Apply worker/migrations/0003_perf.sql first: npx wrangler@4.169.0 d1 migrations apply vnciv-game --remote

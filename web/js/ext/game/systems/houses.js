@@ -79,7 +79,9 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // building tiles (≈250 m, frustum-culled by the camera and the shadow pass), each in three meshes crossfaded by the
   // distance of each vertex from the camera (assets.js lodPatch): near = the footprints with their roofs; its details
   // (awnings, balconies, parapets, stair heads) within TILE_D[1]; far = one oriented box with a flat roof per
-  // building (geom.js far) beyond TILE_D[0]. One-instance InstancedMeshes: the fade is a per-instance attribute.
+  // building (geom.js far) beyond TILE_D[0], all tiles' in one mesh (a group per material: ~6 draw calls, not one per
+  // tile and material; the fade is by each vertex's distance). One-instance InstancedMeshes: the fade is a per-instance
+  // attribute.
   const tileLod = [], tileOne = (g, mat, c) => {
     const m = new InstancedMesh(g, mat, 1);
     m.setMatrixAt(0, tmpM.makeTranslation(c.x, 0, c.z)); m.computeBoundingSphere();
@@ -87,6 +89,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     m.castShadow = m.receiveShadow = true; scene.add(m);
     return m;
   };
+  const fars = [];
   bgeo.tiles.forEach((b, ti) => {
     const bg = geo(b, false);
     bg.computeBoundingBox();
@@ -102,12 +105,11 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
       g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
       t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
     }
-    const fb = b.far, fg = geo(fb, false);
-    fg.translate(-c.x, 0, -c.z);
-    for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat);
-    t.far = tileOne(fg, facadeMats, c);
+    fars.push(b.far);
     tileLod.push(t);
   });
+  const farM = fars.length ? (() => { const fb = joinFar(fars), fg = geo(fb, false); for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat); return tileOne(fg, facadeMats, new Vector3()); })() : null;
+  fars.length = 0;
   /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
   function TILE_D() { const lite = phone || w.lodTier === "clean"; return phone && w.lodTier === "clean" ? [240, 180] : lite ? [280, 200] : [420, 240]; }
   let tileKey = "";
@@ -117,13 +119,14 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     for (const t of tileLod) {
       if (key !== tileKey) {
         // (negative = by each vertex's distance, assets.js: a tile is ~250 m across)
-        t.near.geometry.attributes.lodF.array.set([0, 0, -D * 0.9, -D * 1.1]); t.far.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]);
+        t.near.geometry.attributes.lodF.array.set([0, 0, -D * 0.9, -D * 1.1]);
         t.detail?.geometry.attributes.lodF.array.set([0, 0, -Dd * 0.9, -Dd * 1.1]);
-        for (const m of [t.near, t.far, t.detail]) if (m) m.geometry.attributes.lodF.needsUpdate = true;
+        for (const m of [t.near, t.detail]) if (m) m.geometry.attributes.lodF.needsUpdate = true;
       }
       const d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z), r = t.r; // (nearest and farthest parts: d ∓ r)
-      t.near.visible = d - r < D * 1.1 + 1; t.far.visible = d + r > D * 0.9 - 1; if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
+      t.near.visible = d - r < D * 1.1 + 1; if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
     }
+    if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]); farM.geometry.attributes.lodF.needsUpdate = true; }
     tileKey = key;
   }
   delete bgeo.tiles;
@@ -156,9 +159,30 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   return {
     draw: tilesLod,
     setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * 1.15; }, // (windows with the lamps: systems/sky.js lit)
-    uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail, t.far]) if (m && !m.visible) { m.visible = true; off.push(m); } },
+    uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail]) if (m && !m.visible) { m.visible = true; off.push(m); } },
   };
 } });
+
+/** The tiles' far boxes (geom.js pack: {position, color, uv, kitc, index, groups by mat}, in scene metres) as one: the
+ *  arrays end to end, the indices regrouped by material (each offset by its tile's first vertex). */
+function joinFar(fars) {
+  const cat = (k) => { if (!fars[0][k]) return undefined; const a = new fars[0][k].constructor(fars.reduce((n, f) => n + f[k].length, 0)); let o = 0; for (const f of fars) { a.set(f[k], o); o += f[k].length; } return a; };
+  const byMat = new Map();
+  let v0 = 0, n = 0;
+  for (const f of fars) {
+    for (const gr of f.groups) { if (!byMat.has(gr.mat)) byMat.set(gr.mat, []); byMat.get(gr.mat).push([f.index, gr.start, gr.count, v0]); n += gr.count; }
+    v0 += f.position.length / 3;
+  }
+  const index = new Uint32Array(n), groups = [];
+  let o = 0;
+  for (const [mat, list] of [...byMat].sort((a, b) => a[0] - b[0])) {
+    const start = o;
+    for (const [ix, st, c, off] of list) for (let i = 0; i < c; i++) index[o++] = ix[st + i] + off;
+    groups.push({ start, count: o - start, mat });
+  }
+  const one = { position: cat("position"), color: cat("color"), uv: cat("uv"), kitc: cat("kitc"), index, groups };
+  return one; // (not `return {`: systems.test.mjs reads a top-level `return {` as a build's hooks)
+}
 
 export const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 const P3 = (a) => a.map(hex3);

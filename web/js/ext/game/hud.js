@@ -60,6 +60,46 @@ function inRing(r, x, y) {
   return inside;
 }
 
+/** No HUD box on another (owner 2026-12-07: on a phone the toast lay over the minimap and the clock, on its side the
+ *  clock over the Tết pill and the card over the toast). The floating boxes (FLOAT, in order) are laid out after every
+ *  other visible box of the mode (the top bar's buttons and pills, the minimap, the joystick, the corner buttons, a
+ *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
+ *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
+const FLOAT = [".gm-clock", ".gm-place", ".gm-toast", ".gm-card"]; // (the toasts before the card: it scrolls, they cannot)
+const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\b/; // (the canvas, overlays and the landmark's passing title)
+const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
+export function settle(root) {
+  const fl = FLOAT.map((q) => root.querySelector(q)).filter(Boolean);
+  for (const e of fl) { e.style.translate = ""; e.style.maxHeight = ""; }
+  const boxes = new Map();
+  const take = (e) => {
+    if (typeof e.className !== "string" || SKIP.test(e.className) || e.hidden) return;
+    const cs = getComputedStyle(e);
+    if (cs.display === "none" || cs.visibility === "hidden") return;
+    if (GROUP.test(e.className)) { for (const c of e.children) take(c); return; }
+    const r = e.getBoundingClientRect();
+    if (r.width > 1 && r.height > 1) boxes.set(e, [r.left, r.top, r.right, r.bottom]);
+  };
+  for (const c of root.children) take(c);
+  const placed = [...boxes].filter(([e]) => !fl.includes(e)).map(([, r]) => r);
+  let moved = 0;
+  for (const e of fl) {
+    const r0 = boxes.get(e);
+    if (!r0) continue;
+    const r = [...r0], scroll = getComputedStyle(e).overflowY === "auto";
+    for (let k = 0; k < 12; k++) {
+      const hit = placed.find((p) => Math.min(r[2], p[2]) - Math.max(r[0], p[0]) > 1 && Math.min(r[3], p[3]) - Math.max(r[1], p[1]) > 1);
+      if (!hit) break;
+      if (scroll && hit[1] > r[1] + 40) r[3] = hit[1] - 6; // (a box across its lower part: the card ends above it)
+      else { const h = r[3] - r[1]; r[1] = hit[3] + 6; r[3] = r[1] + h; } // (a box over its top: below it)
+    }
+    if (r[1] !== r0[1]) { e.style.translate = `0 ${Math.round(r[1] - r0[1])}px`; moved++; }
+    if (r[3] - r[1] < r0[3] - r0[1] - 1) e.style.maxHeight = `${Math.round(r[3] - r[1])}px`;
+    placed.push(r);
+  }
+  return moved;
+}
+
 export function attach(S) {
   const el = document.createElement("div");
   el.className = "gm-hud";
@@ -69,6 +109,17 @@ export function attach(S) {
     <div class="gm-lmtitle" aria-live="polite" hidden></div>`;
   S.el.appendChild(el);
   S.el.classList.add("gm-hud-on");
+  // laid out again (next frame, once) when a box shows, hides, comes or goes, or changes size (a toast, the card, the
+  // street's lines, the Tết pill, the top bar's second row, a turned phone)
+  let fitQ = 0;
+  const fit = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; settle(S.el); }); };
+  const ro = new ResizeObserver(fit), mo = new MutationObserver((list) => {
+    fit();
+    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) ro.observe(n);
+  });
+  const watch = (e) => { ro.observe(e); if (e === S.el || GROUP.test(e.className)) for (const c of e.children) watch(c); };
+  watch(S.el);
+  mo.observe(S.el, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
   const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d"), badge = el.querySelector(".gm-nbadge");
   const px = S.phone ? 112 : 160, dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
@@ -159,7 +210,7 @@ export function attach(S) {
       x.translate(u, v); x.rotate(-S.ph); const a = 10 * dpr;
       x.beginPath(); x.moveTo(0, -a * 1.2); x.lineTo(a * 0.8, a); x.lineTo(0, a * 0.45); x.lineTo(-a * 0.8, a); x.closePath(); x.fillStyle = "#d9412b"; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 2 * dpr; x.stroke();
     },
-    dispose() { el.remove(); S.el.classList.remove("gm-hud-on"); },
+    dispose() { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
   };
 }
 
@@ -187,5 +238,13 @@ export const CSS = `
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
   .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, up to 4 lines) */
+}
+/* a phone on its side (mode/css.js: one top row): the clock, then the street and ward, beside the minimap (under it
+   they ran into the joystick); the card on the right */
+@media (max-height: 500px) and (orientation: landscape) {
+  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
+  .gm-clock b { font-size: 16px; }
+  .gm-place { left: 136px; top: calc(var(--gm-top, 52px) + 44px); width: 200px; text-align: left; }
+  .gm-hud-on .gm-card { left: auto; right: 8px; top: calc(var(--gm-top, 52px) + 4px); width: min(340px, 42vw); }
 }
 `;

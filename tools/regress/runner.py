@@ -9,7 +9,7 @@ one JS assertion; any page error or console error/warning also fails it.
 If the server at REGRESS_BASE does not serve this checkout's web/ (nothing there, or another worktree's server), the
 suite serves web/ itself on a free local port. Needs Playwright's Chromium
 (`uv run --with playwright playwright install chromium` once). Takes a few minutes; exits 1 if any check fails.
-CI runs it in shards by checks file (.github/workflows/gates.yml).
+CI runs it in shards balanced by each check's recorded time (shard(), .github/workflows/gates.yml).
 
 The checks live in tools/regress/checks/<NNN>_<feature>.py, one file per feature, each a CHECKS list (run in file-name
 order); the helpers they share (READY, CLOCK, idle(), overlaps(), sweep(), …) are in tools/regress/common.py. A new
@@ -52,8 +52,8 @@ def known_failures(path=KNOWN):
 def checks(folder=CHECKS_DIR):
     """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
     REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
-    that are their own script (the memory gate, which CI runs on its own against main), except those marked ci=True; REGRESS_SHARD=i/n keeps every
-    n-th check from the i-th (round robin: the slow files spread over the shards)."""
+    that are their own script (the memory gate, which CI runs on its own against main), except those marked ci=True;
+    REGRESS_SHARD=i/n keeps shard i of n (shard(): balanced by the recorded times)."""
     out, only = [], [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
     for f in sorted(folder.glob("*.py")):
         if only and not f.name.startswith(tuple(only)):
@@ -63,7 +63,26 @@ def checks(folder=CHECKS_DIR):
         spec.loader.exec_module(m)
         out += [c for c in m.CHECKS if not (c.get("cmd") and os.environ.get("REGRESS_NO_CMD") and not c.get("ci"))]
     i, n = map(int, os.environ.get("REGRESS_SHARD", "0/1").split("/"))
-    return out[i::n]
+    return shard(out, i, n) if n > 1 else out
+
+
+TIMES = Path(__file__).resolve().parent / "timings.json"  # {check name: seconds on CI's runners}: tools/regress/timings.py
+
+
+def shard(todo, i, n, times=None):
+    """Shard i of n: the checks with a recorded time longest first, each onto the shard with the least time so far
+    (greedy), then the ones without (new or renamed) round robin; each shard keeps the suite's order. Every shard
+    computes the same split from the same list."""
+    if times is None:
+        times = json.loads(TIMES.read_text()) if TIMES.exists() else {}
+    load, pick = [0.0] * n, {}
+    for k in sorted((k for k, c in enumerate(todo) if c["name"] in times), key=lambda k: (-times[todo[k]["name"]], k)):
+        s = min(range(n), key=lambda s: (load[s], s))
+        pick[k] = s
+        load[s] += times[todo[k]["name"]]
+    rest = [k for k in range(len(todo)) if k not in pick]
+    pick.update({k: j % n for j, k in enumerate(rest)})
+    return [c for k, c in enumerate(todo) if pick[k] == i]
 
 
 def answers(base):

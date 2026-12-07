@@ -137,7 +137,7 @@ export function createLive(S) {
     if (!c) return null;
     if (own) c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only; LOD1 has none)
     const o = c.object;
-    o.userData.char = c;
+    o.userData.char = c; o.userData.top = c.top;
     const pace = paceOf(id);
     o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * pace[run ? 1 : 0]); c.update(dt); };
     o.userData.dispose = () => c.dispose();

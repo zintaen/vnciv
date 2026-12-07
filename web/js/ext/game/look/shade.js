@@ -109,12 +109,8 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
     scene.environment = env; scene.environmentIntensity = env ? M.envI : 1;
     L.hemi.intensity = base.hemi * (env || !M.env ? M.hemi : 1); L.sun.intensity = base.sun * M.sun; R.toneMappingExposure = base.exp * M.exp;
   }
-  // the pixel ratio: the device's, under the mode's cap, and under the pixel budget (a 2.3 M px scene on a desktop,
-  // a Retina 1440×900 view at 1.75 was 4 M px through the post chain; none on phones:
-  // they keep every pixel they had, the look never blurrier there), times the adaptive ladder's scale
   function resolution() {
-    const v = R.getSize(new Vector2()), M = MODES[mode];
-    const pr = Math.min(globalThis.devicePixelRatio || 1, M.prCap[P], P ? 9 : Math.max(1, Math.sqrt(2.3e6 / Math.max(1, v.x * v.y)))) * scale; // (never under 1 CSS px)
+    const pr = Math.min(globalThis.devicePixelRatio || 1, MODES[mode].prCap[P]) * scale, v = R.getSize(new Vector2());
     if (Math.abs(R.getPixelRatio() - pr) > 0.01) { R.setPixelRatio(pr); world.resize(v.x, v.y); }
   }
   function apply(next) {
@@ -137,8 +133,7 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
   const setDay = world.setDay;
   world.setDay = (h) => { const r = setDay(h); base = { hemi: L.hemi.intensity, sun: L.sun.intensity, exp: R.toneMappingExposure }; lights(); return r; };
   // every draw: twins in sync, new meshes swapped (every 15 draws), the probe or the adaptive ladder fed
-  const draw = world.draw, resize = world.resize;
-  world.resize = (w, h) => { resize(w, h); if (mode) resolution(); }; // (a new size: the pixel budget again; resolution() resizes once more when the ratio moves)
+  const draw = world.draw;
   world.draw = (focus) => {
     const t0 = performance.now();
     if (++n % 15 === 0) sweep(scene, mode === "real");
@@ -175,6 +170,6 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
     /** For measuring: force a tier and scale without the ladder (null = back to the ladder). */
     force(tier, s = 1) { if (!tier) return start(); adapt = null; probing = null; scale = s; ao = true; apply(tier); },
     /** Before the world's dispose: its meshes back on their originals, so disposing them frees the twins too. */
-    dispose() { scene.traverse((o) => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map((m) => origin.get(m) || m) : origin.get(o.material) || o.material; }); world.setDay = setDay; world.draw = draw; world.resize = resize; },
+    dispose() { scene.traverse((o) => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map((m) => origin.get(m) || m) : origin.get(o.material) || o.material; }); world.setDay = setDay; world.draw = draw; },
   };
 }

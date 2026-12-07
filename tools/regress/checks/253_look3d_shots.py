@@ -8,7 +8,7 @@ while drawing) is measured on the frame as the page shows it, and each number is
   fill    share of the band above the horizon (15 % of the height) that holds content (the skyline)
   haze    share of the height below the horizon that stays flat before content starts (fog wall, empty far ground)
   bands   mean luma and its spread in sky / far (horizon to 10 % below) / near (bottom 35 %)
-Baselines are CI's (software GL, 1440×900, DPR 1). A change that improves a number raises its baseline in the same PR
+Baselines are software GL's (1440×900, DPR 1), as CI's runners draw. A change that improves a number raises its baseline in the same PR
 (the failure log prints every value); one that lowers a number past its margin is a visual regression: fix it, or the
 owner accepts the trade in writing and the baseline moves with that note. Margins are about 3x the run-to-run spread.
 """
@@ -50,9 +50,9 @@ PM = r"""window.__pm = (() => {
   };
 })();"""
 # what was drawn and streamed at the shot (the log tells a missing far tile from a look change)
-DIAG = ("window.__warns = 0; { const w = console.warn.bind(console); console.warn = (...a) => { window.__warns++; w(...a); }; }"
+DIAG = ("performance.setResourceTimingBufferSize(100000); window.__warns = 0; { const w = console.warn.bind(console); console.warn = (...a) => { window.__warns++; w(...a); }; }"
         " window.__diag = (C) => { const G = __game, R = G.world.renderer.info.render, f = G.world.scene.fog, s = G.stream?.stats || {};"
-        " return { tri: R.triangles, calls: R.calls, fog: f ? [Math.round(f.near), Math.round(f.far)] : null, cfar: Math.round(C.far), tiles: s.tiles, loads: s.loads, builds: s.builds, queued: s.queued, det: G.stream?.detail?.stats?.builds, warns: window.__warns, res: performance.getEntriesByType('resource').length }; };")
+        " return { tri: R.triangles, calls: R.calls, fog: f ? [Math.round(f.near), Math.round(f.far)] : null, cfar: Math.round(C.far), tiles: s.tiles, loads: s.loads, builds: s.builds, queued: s.queued, det: G.stream?.detail?.stats?.builds, warns: window.__warns, late: !!window.__late, res: performance.getEntriesByType('resource').length }; };")
 # the cameras, in the scene's metres from the player's start (mode.js: x = px, z = -py, yaw from north)
 CAMS = {
     "street": "(C) => { const G = __game, g = G.world.surface(G.px, G.py), s = Math.sin(G.yaw), c = Math.cos(G.yaw); C.fov = 55; C.position.set(G.px - s * 5, g + 2.3, -(G.py - c * 5)); C.lookAt(G.px, g + 1.4, -G.py); }",
@@ -65,9 +65,9 @@ SHOT = ("(set) => { const G = __game, C = G.world.camera, up = new C.up.construc
         " return { ...m, shimmer: __pm.shimmer(a, b, c), diag: __diag(C) }; }")
 _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = __game, out = {}, shot = " + SHOT + ";"
         " document.querySelectorAll('.gm > :not(canvas)').forEach((e) => e.style.visibility = 'hidden');"
-        " const quiet = () => new Promise((ok) => { /* the scene settled: the fog eased to its hour, no resource, no country tile loaded or built, none queued, no street tile built, for 4 s (max 45 s) */"
-        "   const n = () => [Math.round(G.world.scene.fog?.near || 0), Math.round(G.world.scene.fog?.far || 0), performance.getEntriesByType('resource').length, G.stream?.stats.loads, G.stream?.stats.builds, G.stream?.stats.queued, G.stream?.detail?.stats.builds].join(); let k = n(), t = Date.now(), e = t + 45000;"
-        "   const i = setInterval(() => { if (n() !== k) { k = n(); t = Date.now(); } if ((Date.now() - t > 4000 && !G.stream?.stats.queued) || Date.now() > e) { clearInterval(i); ok(); } }, 100); });"
+        " const quiet = () => new Promise((ok) => { /* the scene settled: country tiles in, the fog eased to its hour, no resource, no country tile loaded or built, none queued, no street tile built, for 4 s (max 120 s: then the log says so). CI's tiles come through the server's CDN relay, slowly: a check that saw only its 4 s of calm shot an empty country (loads 0, the browser's resource list full at 250) */"
+        "   const n = () => [Math.round(G.world.scene.fog?.near || 0), Math.round(G.world.scene.fog?.far || 0), performance.getEntriesByType('resource').length, G.stream?.stats.loads, G.stream?.stats.builds, G.stream?.stats.queued, G.stream?.detail?.stats.builds].join(); let k = n(), t = Date.now(), e = t + 120000;"
+        "   const i = setInterval(() => { if (n() !== k) { k = n(); t = Date.now(); } if ((Date.now() - t > 4000 && !G.stream?.stats.queued && G.stream?.stats.tiles > 0) || Date.now() > e) { clearInterval(i); window.__late = Date.now() > e; ok(); } }, 100); });"
         " for (const [tod, h, kinds] of [['noon', 12, ['street', 'air']], ['dusk', 18, ['street']]]) {"
         "   G.setHour(h); window.__resume(); await T(4000); await quiet(); window.__hold = true; await T(150);"
         "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k]); }"
@@ -77,6 +77,14 @@ BASE = {  # (CI's two runs of main bdce55f9 + this check, after the country stre
     "street-noon": {"sharp": 421, "ground": 8, "shimmer": 1.94, "fill": 0.71, "haze": 0.003, "sky": [153.4, 60.7], "far": [135.4, 45.7], "near": [158, 28.3]},
     "air-noon": {"sharp": 1376, "ground": 1643, "shimmer": 5.06, "fill": None, "haze": 0.071, "sky": [172.7, 7.3], "far": [201.6, 16.6], "near": [125.3, 45.5]},  # (the hour's fog held, 2026-12-07: CI's figures moved as three local runs moved: detail × 1.93, ground × 1.27, shimmer × 1.44, the far city 15 luma darker, more spread)
     "street-dusk": {"sharp": 266, "ground": 4.1, "shimmer": 1.81, "fill": 0.83, "haze": 0.006, "sky": [74.5, 35], "far": [77.6, 32.9], "near": [74.8, 19.8]},
+# the baseline (software GL, 1440×900, DPR 1): two local software-GL runs of main 55b8fee1 with the clock pinned and the
+# country in (CI's runs of the same matched within 1 % where its country had loaded: street dusk sharp 327 / 322, far
+# luma 73.9 / 73.8; its noon shots had none yet); the lowest detail, the highest shimmer and haze, the mean luma, the
+# lowest spread
+BASE = {
+    "street-noon": {"sharp": 782, "ground": 41.2, "shimmer": 3.97, "fill": 0.85, "haze": 0.003, "sky": [105.2, 58.4], "far": [117.6, 44.8], "near": [150.1, 27.7]},
+    "air-noon": {"sharp": 850, "ground": 1366, "shimmer": 3.91, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [199.3, 19.7], "near": [134.1, 40.5]},
+    "street-dusk": {"sharp": 322, "ground": 12.2, "shimmer": 2.28, "fill": 0.83, "haze": 0.004, "sky": [72.4, 30.7], "far": [73.8, 33.2], "near": [70.3, 18.8]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

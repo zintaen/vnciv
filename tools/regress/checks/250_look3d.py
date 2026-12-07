@@ -74,10 +74,10 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
 # Call your bike (owner 2026-12-06): with nothing near, the prompt offers B; B parks the player's own xe đạp within 2 m,
 # E gets on, W pedals at most 9.5 m/s and Shift boosts to at most 12.7 (drive/vehicle.js KINDS.bicycle); off again,
 # the bike stays where it was left (myBike). The character dialog offers the bottom and hair colours. (The speed nears
-# its cap from below, the street bends or a frame runs long: the saved speeds are read as "near the cap, never over".
-# The boost need only clear the pace well: the speed closes on its cap as 1 - (v/cap)^3, and a software-drawn runner's
-# game clock runs about a tenth of the wall clock, so 12.4 of 12.7 took more than 90 s there (the pace waits for 9.05 for the same reason); the caps themselves are
-# pinned in features.test.mjs.)
+# its cap from below: the saved speeds are read as "near the cap, never over". The ride runs in game time: the window
+# blurred (no drawn frames), the mode's own update stepped at 30 Hz with the keys held (W, then W + Shift), 6 s each
+# (a software-drawn runner draws ~2 frames a second and each frame's dt is capped at 0.1 s, so a wall-clock wait for the
+# speed ran past 90 s there); the highest speed of each part is kept, the caps themselves pinned in features.test.mjs.)
 _BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
          " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4); if (Math.hypot(bx - ax, by - ay) > 160 && Math.max(Math.abs(ax), Math.abs(ay)) < 600) return [ax, ay, bx, by]; } } return null; })();"
          " if (seg) { const L = Math.hypot(seg[2] - seg[0], seg[3] - seg[1]), ux = (seg[2] - seg[0]) / L, uy = (seg[3] - seg[1]) / L; G.px = seg[0] + ux * 4 + uy * 3; G.py = seg[1] + uy * 4 - ux * 3; G.yaw = G.ph = Math.atan2(ux, uy); await T(1500); } /* (a straight street 160 m long: room for the pace and the boost) */"
@@ -86,12 +86,15 @@ _BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTi
          " k('keydown', 'e'); k('keyup', 'e'); await T(600); const kind = G.live.car?.st.kind;"
          " return { offer, d, kind }; })()")
 _SPD = "Math.round(Math.abs(__game.live.car.st.v) * 100) / 100"
+_RIDE = lambda keys: ("(() => { const G = __game, k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); dispatchEvent(new Event('blur'));"
+                      f" for (const key of {keys!r}) k('keydown', key); let ts = performance.now(), top = 0;"
+                      " for (let i = 0; i < 180; i++) { G.update(1 / 30, (ts += 1000 / 30)); top = Math.max(top, Math.abs(G.live.car.st.v)); }"
+                      " return { v: Math.round(Math.abs(G.live.car.st.v) * 100) / 100, top: Math.round(top * 100) / 100 }; })()")
 CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E gets on, 9.5 m/s pedalling and 12.7 boosted; the bottom and hair colour choices",
                    url="#game=hn", ready="!!window.__app", init=_SAVE,
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _BIKE),
-                          ("js", _K + " __k('keydown', 'w')"), ("until", "Math.abs(__game.live.car.st.v) > 9.05", 90000), ("wait", 1500, "held at the pace"), ("save", "pace", _SPD),
-                          ("js", "__k('keydown', 'Shift')"), ("until", "Math.abs(__game.live.car.st.v) > 10.5", 90000), ("wait", 1500, "held at the boost"), ("save", "boost", _SPD),
-                          ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("wait", 800, "off the bike"),
+                          ("save", "pace", _RIDE(["w"])), ("save", "boost", _RIDE(["w", "Shift"])),
+                          ("js", _K + " __k('keyup', 'w'); __k('keyup', 'Shift'); dispatchEvent(new Event('focus')); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("wait", 800, "off the bike"),
                           ("save", "left", "!__game.live.car && !!__game.myBike()"),
                           ("save", "dlg", "(__game.charDialog(false), [!!document.querySelector('.gm-dialog [data-look=bottom]'), !!document.querySelector('.gm-dialog [data-look=hairc]')])"),
                           ("js", "__game.closeDialog(); __game.exit()"), ("wait", 800, TEARDOWN)],
@@ -108,6 +111,7 @@ CHECKS.append(dict(name="look3d: the Lý Thái Tổ statue stands (solid plinth)
                    url="#game=hn", ready="!!window.__app", init=_SAVE,
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _STATUE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.statue && S.r.solid && S.r.park && S.r.grass > 50 || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace.v > 9.3 && S.pace.top <= 9.51 && S.boost.v > 12.4 && S.boost.top <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
 # The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
 # once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
 _FPS = "Math.round(__game.frameMs * 10) / 10"

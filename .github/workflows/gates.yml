@@ -377,7 +377,9 @@ jobs:
 
   gates:
     name: gates
-    if: always()
+    # not always(): a run cancelled by a newer one (cancel-in-progress, e.g. a draft marked ready) must not report a red
+    # "gates" on the same commit beside the newer run's; a failed or failure-skipped need still fails below
+    if: ${{ !cancelled() }}
     needs: [plan, unit, i18n, build, data, validate-world, accuracy, regress, memory, memory-compare]
     runs-on: ubuntu-latest
     steps:

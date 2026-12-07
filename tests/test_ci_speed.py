@@ -68,5 +68,12 @@ class Changes(unittest.TestCase):
             self.assertTrue(heavy(paths), paths)
 
 
+class Gates(unittest.TestCase):
+    def test_cancelled_run_reports_nothing(self):
+        """The summing job runs unless the run was cancelled (a newer run on the PR replaces it), never always()."""
+        job = (ROOT / ".github/workflows/gates.yml").read_text().split("\n  gates:\n", 1)[1].split("\n    steps:", 1)[0]
+        self.assertEqual([ln.strip() for ln in job.splitlines() if ln.strip().startswith("if:")], ["if: ${{ !cancelled() }}"])
+
+
 if __name__ == "__main__":
     unittest.main()

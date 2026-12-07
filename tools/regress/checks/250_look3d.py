@@ -98,7 +98,7 @@ CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E get
                           ("save", "left", "!__game.live.car && !!__game.myBike()"),
                           ("save", "dlg", "(__game.charDialog(false), [!!document.querySelector('.gm-dialog [data-look=bottom]'), !!document.querySelector('.gm-dialog [data-look=hairc]')])"),
                           ("js", "__game.closeDialog(); __game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace > 9 && S.pace <= 9.51 && S.boost > 10.5 && S.boost <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace.v > 9.3 && S.pace.top <= 9.51 && S.boost.v > 12.4 && S.boost.top <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
 # Statues and park grass (owner 2026-12-06): Hoàn Kiếm's "Tượng đài Lý Thái Tổ" (landmarks.json, tier C) stands on its
 # plinth (C.statues; the plinth is solid: no walking through it); a desktop grows grass blades on a city park's lawn
 # (cover.js inside the square: instances while the player stands in a park).
@@ -111,7 +111,6 @@ CHECKS.append(dict(name="look3d: the Lý Thái Tổ statue stands (solid plinth)
                    url="#game=hn", ready="!!window.__app", init=_SAVE,
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _STATUE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.statue && S.r.solid && S.r.park && S.r.grass > 50 || (console.log(JSON.stringify(S)), false)"))
-                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace.v > 9.3 && S.pace.top <= 9.51 && S.boost.v > 12.4 && S.boost.top <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
 # The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
 # once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
 _FPS = "Math.round(__game.frameMs * 10) / 10"

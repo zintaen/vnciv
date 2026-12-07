@@ -112,15 +112,16 @@ CHECKS.append(dict(name="fun3d: no interaction prompt in the air (a jump, the gl
 
 # The plain jump without fun mode (owner 2026-12-07): a player who never opened the "Chế độ vui" tab jumps 1 m on Space (a
 # touch screen: the ⤒ button), fun.js fetched at the first press; beside a scene item the interaction prompt hides in
-# the air (E does nothing there, as on main) and shows again on the ground
+# the air (E does nothing there, as on main) and shows again on the ground. The height is the game's own peak (F.peak,
+# every step): a poll of the feet on the clock misses the apex frame on CI's slow software GL
 _PLAIN = lambda press: ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
           " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
           " const P = () => !document.querySelector('.gm-prompt').hidden; let spot = null;"
           " for (const it of W.items) { for (let a = 0; a < 16 && !spot; a++) { const x = it.x + Math.cos(a / 2.55) * it.r * 0.3, y = it.y + Math.sin(a / 2.55) * it.r * 0.3; if (it.r >= 20 && !W.solid(x, y, 0.6) && W.block.top(x, y, 0.6) === 0) spot = [x, y, it]; } if (spot) break; }"
           " if (!spot) return ['no spot']; G.px = spot[0]; G.py = spot[1]; await until(P, 20000);"
           " const before = [P(), !!G.fun, !!document.querySelector('.gm-jumpbtn')]; " + press + ";"
-          " await until(() => G.fun?.b?.air, 20000); let air = [G.air, P()], peak = 0; await until(() => { peak = Math.max(peak, G.funZ); if (G.funZ > 0.3) air = [G.air, P()]; return !G.fun.b.air; }, 120000);"
-          " await until(P, 20000); return [before, air, Math.round(peak * 100) / 100, P(), G.fun.s.on]; })()")
+          " await until(() => G.fun?.b?.air, 20000); let air = [G.air, P()]; await until(() => { if (G.funZ > 0.3) air = [G.air, P()]; return !G.fun.b.air; }, 120000);"
+          " await until(P, 20000); return [before, air, Math.round(G.fun.peak * 100) / 100, P(), G.fun.s.on]; })()")
 for phone in (False, True):
     CHECKS.append(dict(name=f"fun3d: without fun mode {'the ⤒ button' if phone else 'Space'} jumps 1 m{' (a phone)' if phone else ''}; no interaction prompt in the air, back on the ground",
                        url="#game=hn", ready="!!window.__app", **({"phone": True} if phone else {}),

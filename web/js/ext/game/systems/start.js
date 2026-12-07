@@ -62,6 +62,9 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
     // (a landmark the scene is centred on counts up to 3 ×: the search goes on past the nearest 90 spots until one faces
     // the best of them at least half as well as it could, hn's lake rather than Bắc Bộ Phủ at the edge)
     const seeHalf = Math.max(0.5, ...lms.map((l) => 0.5 * (1 + 2 * Math.max(0, 1 - Math.hypot(l.x, l.y) / 400))));
+    // a landmark in sight from the camera's eye: at most its own 45 m in the way, and 40 m clear in front of the player
+    // (hcm: not the museum's side wall from across its yard, 2026-12-07)
+    const sight = (cx, cy, l, dl) => { const r = block.ray(cx, cy, CAM.up, l.x, l.y, 6, 1.6); return r > 1 - 45 / (dl + CAM.back) && r * (dl + CAM.back) > CAM.back + 40; };
     let best = null, tried = 0;
     for (const [d, row, i] of cands) {
       if (tried >= (strict ? 2000 : 90) || (tried >= 90 && best?.see > seeHalf) || (tried >= (w.phone ? 250 : 450) && best?.see > 0.5)) break; // (the 90 nearest dry sidewalk spots, then on until one free of looming crowns faces a central landmark: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
@@ -79,7 +82,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
           const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
           const cx = x - vx * CAM.back, cy = y - vy * CAM.back, cz = gz + CAM.up;
           if (crowns.some((c) => Math.hypot(c[0] - cx, c[2] - cy, c[1] - cz) < c[3] + 2)) continue; // (the camera inside or against a crown)
-          const facing = () => lms.some((l) => { const dl = Math.hypot(l.x - x, l.y - y); return dl > 35 && dl < 380 && Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416) < 0.4 && block.ray(cx, cy, CAM.up, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + CAM.back); });
+          const facing = () => lms.some((l) => { const dl = Math.hypot(l.x - x, l.y - y); return dl > 35 && dl < 380 && Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416) < 0.4 && sight(cx, cy, l, dl); });
           if (Math.abs(Math.cos(yaw - along0)) < 0.8 && !facing()) continue; // (down the street, or facing a landmark in sight: on a lake walk, the water; cheap tests first, the rays below are the cost)
           if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 0.5 && t < CAM.back + 1 && Math.abs((px - x) * vy - (py - y) * vx) < 1.5; })) continue;
           const looming = crowns.reduce((t, c) => t + cover(c, cx, cy, cz, vx, vy), 0);
@@ -92,7 +95,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
             const dl = Math.hypot(l.x - x, l.y - y);
             if (dl < 35 || dl > 380) continue;
             const da = Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416);
-            if (da < 0.55 && block.ray(cx, cy, CAM.up, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + CAM.back)) // (seen from the camera's eye, not over the roofs from 12 m up)
+            if (da < 0.55 && sight(cx, cy, l, dl)) // (seen from the camera's eye, not over the roofs from 12 m up)
             see = Math.max(see, (1 - da / 0.55) * (1 + 2 * Math.max(0, 1 - Math.hypot(l.x, l.y) / 400))); // in sight (the landmark's own building aside); the ones the scene is centred on count up to three times (hn: Hồ Hoàn Kiếm)
           }
           const hide = crowns.filter(([px, , py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 1 && t < CAM.back + 1 && Math.abs((px - x) * vy - (py - y) * vx) < 4; }).length;

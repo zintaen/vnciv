@@ -84,15 +84,16 @@ export function openArchive(read, unzip = gunzip) {
   const leaves = new Map(); // leaf offset → Promise<directory>
   return {
     header: () => head.then((x) => x.h),
-    /** → Promise<ArrayBuffer | null> (the tile, still gzip-compressed), null when the archive has no such tile. */
-    async tile(z, x, y) {
+    /** → Promise<ArrayBuffer | null> (the tile, still gzip-compressed), null when the archive has no such tile. signal
+     *  (an AbortSignal) is passed to the tile's own read, not to the shared directories'. */
+    async tile(z, x, y, signal) {
       const { h, root } = await head;
       const id = zxyToTileId(z, x, y);
       let dir = root;
       for (let depth = 0; depth < 4; depth++) {
         const e = findEntry(dir, id);
         if (!e) return null;
-        if (e.runLength > 0) return read(h.dataOffset + e.offset, e.length);
+        if (e.runLength > 0) return read(h.dataOffset + e.offset, e.length, signal);
         const at = h.leafOffset + e.offset;
         if (!leaves.has(at)) {
           leaves.set(at, read(at, e.length).then(async (b) => parseDirectory(new Uint8Array(await unzip(b))))

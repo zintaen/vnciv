@@ -1,7 +1,8 @@
 // The site's Worker (wrangler.jsonc main): the static site is served from the assets binding as before; only /api/*
 // reaches this code (assets.run_worker_first). Routes:
 //   GET  /api/presence?room=<cell|scene>[&pref=<shard>]   WebSocket into a shard of that region cell's Room (G5d: c<ix>-<iy>; Durable Objects;
-//        G4b: the Counter picks the shard, a party member's `pref` first when it has room; worker/presence.js)
+//        G4b: the Counter picks the shard, a party member's `pref` first when it has room; worker/presence.js; a
+//        signed-in player's account id goes along from the session cookie, for the chat: worker/chat.js)
 //   GET  /api/party?new=1 | ?code=XXXXXX   WebSocket into a co-op party (G4b, worker/party.js; rate-limited per IP)
 //   POST /api/ask                       "Hỏi thêm" NPC (G4b, worker/ask.js): 503 "chưa bật" until a provider is chosen
 //   GET  /api/presence/count            {total, rooms, provinces}: aggregated numbers only (cached 20 s per colo)
@@ -9,15 +10,16 @@
 //   /api/game/{start,event} (POST, signed in), /api/game/board (GET, public)   worker/progress.js (G3 competition)
 //   GET|PUT|DELETE /api/save           the end-to-end encrypted cloud save (signed in): worker/save.js
 //   POST /api/perf (one beacon of coarse performance buckets), GET /api/perf (owner, PERF_KEY)   worker/perf.js
-//   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows
+//   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows; chat.js mailReportCount: the day's chat report count to the owner
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
-import { Room, Counter, isRoom, originOk, roomKey, capOf, MAX_SHARDS } from "./presence.js";
+import { Room, Counter, isRoom, originOk, roomKey, capOf, MAX_SHARDS, PID_HEADER } from "./presence.js";
 import { Party, cleanCode, newCode } from "./party.js";
 import { handleAsk } from "./ask.js";
-import { handleAuth, purge, hit } from "./auth.js";
+import { handleAuth, purge, hit, currentPlayer } from "./auth.js";
 import { handleGame } from "./progress.js";
 import { handlePerf } from "./perf.js";
 import { handleSave } from "./save.js";
+import { mailReportCount } from "./chat.js";
 
 export { Room, Counter, Party };
 
@@ -27,6 +29,7 @@ const withSec = (res) => { const r = new Response(res.body, res); for (const [k,
 export default {
   async scheduled(_ev, env, ctx) {
     ctx.waitUntil(purge(env).catch((err) => console.error("purge failed", err?.name || "error")));
+    ctx.waitUntil(mailReportCount(env, Date.now()).catch((err) => console.error("report mail failed", err?.name || "error")));
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -73,6 +76,10 @@ async function joinRoom(req, env, scene, prefRaw) {
   // per IP before the Counter is asked: a script opening sockets cannot fill a scene's picks (none when D1 is not bound)
   if (env.DB && env.PIN_PEPPER && !(await hit(env, "room_ip", req.headers.get("CF-Connecting-IP") || "local", Date.now()))) return new Response("slow down", { status: 429, headers: SEC });
   const counter = env.COUNTER?.get(env.COUNTER.idFromName("global"));
+  // the Room learns the signed-in account here, from the session cookie (the chat: worker/chat.js); a client's own header goes
+  const headers = new Headers(req.headers), who = env.DB ? await currentPlayer(env, req).catch(() => null) : null;
+  headers.delete(PID_HEADER);
+  if (who) headers.set(PID_HEADER, who.id);
   let full = null;
   for (let i = 0; i < 3; i++) {
     let shard = 0;
@@ -82,7 +89,7 @@ async function joinRoom(req, env, scene, prefRaw) {
     }
     const u = new URL(req.url);
     u.search = `?room=${encodeURIComponent(roomKey(scene, shard))}`;
-    const res = await env.ROOM.get(env.ROOM.idFromName(roomKey(scene, shard))).fetch(new Request(u, req));
+    const res = await env.ROOM.get(env.ROOM.idFromName(roomKey(scene, shard))).fetch(new Request(u, { headers }));
     if (res.status !== 503 || !counter) return res;
     full = shard;
   }

@@ -50,7 +50,7 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a re
                           ("save", "src", "(() => { const n = document.querySelector('.gm-note'), b = document.querySelector('.gm-srcbtn'), h0 = n.offsetHeight; b.click(); const h1 = n.offsetHeight; b.click(); return [h0, h1 > 0, /OpenStreetMap/.test(b.textContent)]; })()"), ("save", "r", _PANEL), ("until", "document.querySelector('.gm-card').hidden", 30000), ("save", "card1", "document.querySelector('.gm-card').hidden"),
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))
 # The HUD (owner 2026-12-06): a round minimap with pixels drawn (not one flat colour) and the N badge moving as the view
 # turns (heading-up), the street under the player in capitals and its ward ("Phường Hoàn Kiếm, Hà Nội": two-level, no
 # district), the clock at the fixed hour, a landmark's name in the middle on arrival, M the scene's map (a dialog with
@@ -62,10 +62,9 @@ _HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTim
         " const b0 = document.querySelector('.gm-nbadge').style.transform; G.yaw = 1.5; for (let i = 0; i < 25 && document.querySelector('.gm-nbadge').style.transform === b0; i++) await T(200); const b1 = document.querySelector('.gm-nbadge').style.transform;"
         " const street = document.querySelector('.gm-street').textContent, ward = document.querySelector('.gm-ward').textContent, clock = document.querySelector('.gm-clock b').textContent;"
         " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
-        " const lm = G.C.landmarks.find((l) => /Tháp Rùa|Ngọc Sơn/.test(l.name)); const it = G.world.items.find((i) => i.kind === 'landmark' && i.data.name === lm.name); G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 50 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200);"
-        " const title = document.querySelector('.gm-lmtitle'); const lt = title.hidden ? '' : title.textContent;"
+        " /* (a landmark on land: one in a lake, like Tháp Rùa, puts the player ashore at once, out of its reach, before the near check runs on a slow page) */ let lm = null, lt = ''; for (const it of G.world.items.filter((i) => i.kind === 'landmark').sort((p, q) => Math.hypot(p.x - G.px, p.y - G.py) - Math.hypot(q.x - G.px, q.y - G.py)).slice(0, 8)) { G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 25 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200); const title = document.querySelector('.gm-lmtitle'); if (!title.hidden) { lm = it.data; lt = title.textContent; break; } }"
         " k('y'); await T(300); const nu = G.minimap.north; k('y');"
-        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm.name, map, stay, nu }; })()")
+        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu }; })()")
 CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-northup')",
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD),
@@ -93,6 +92,22 @@ CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E get
                           ("save", "dlg", "(__game.charDialog(false), [!!document.querySelector('.gm-dialog [data-look=bottom]'), !!document.querySelector('.gm-dialog [data-look=hairc]')])"),
                           ("js", "__game.closeDialog(); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace <= 9.51 && S.boost > 12.4 && S.boost <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
+# The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
+# once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
+_FPS = "Math.round(__game.frameMs * 10) / 10"
+CHECKS.append(dict(name="look3d: auto frame cap: a desktop 60 fps while a key is held, 30 after 3 s idle",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("wait", 3500, "idle after the load"), ("save", "idle0", _FPS),
+                          ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
+                          ("js", "__k('keyup', 'w')"), ("wait", 1000, "just let go"), ("save", "after1", _FPS),
+                          ("wait", 3000, "idle"), ("save", "idle", _FPS),
+                          ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.idle0 === 33.3 && S.held === 16.7 && S.after1 === 16.7 && S.idle === 33.3 || (console.log(JSON.stringify(S)), false)"))
+CHECKS.append(dict(name="look3d: auto frame cap: a phone stays at 30 fps while a key is held",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
+                          ("js", "__k('keyup', 'w'); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.held === 33.3 || (console.log(JSON.stringify(S)), false)"))
 # Small water (owner 2026-12-06, the plaza pool in front of the HCM People's Committee read as a pale sheet): the water's
 # shore line and band are drawn only where open water lies within SHORE.m (world/materials.js SHORE, the same test as the
 # shader, on the ground bake's CPU copy); every pool and pond under 300 m² of the scene gets neither, and a lake keeps them.

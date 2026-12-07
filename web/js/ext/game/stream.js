@@ -21,7 +21,7 @@ import * as K from "./country.js";
 import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
-import { loadPack, manifest as kitManifest, relevel, dropPainted } from "./assets.js";
+import { loadPack, manifest as kitManifest, relevel, setKitHide, dropPainted } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
 import { setStage as groundStage, loadGroundDoc, weightsAt, regionOf as regionOfG, GROUND } from "./ground.js";
 import { setMaskFrame } from "./detail/mask.js";
@@ -160,12 +160,12 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
+      detail = Dm.createDetail({ root, phone, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
   const DETAIL_R = phone ? 600 : 1200; // m (detail/draw.js RANGE)
-  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, ray: detail ? detail.ray : null, surface: detail ? detail.surface : null }); // (the world's ground and collision off its square)
+  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, ray: detail ? detail.ray : null, top: detail ? detail.top : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null }); // (the world's ground and collision off its square)
   /** The scene's road ends on its square's edge (scene metres + class): the street tiles' roads meet them exactly. */
   const edgeEnds = (C) => {
     const h = C?.half_m, out = [];
@@ -267,6 +267,7 @@ export function createStream(world, o) {
     const tn = now();
     if (!busy && needSelect(last, mx, my, tn, how)) { last = { x: mx, y: my, at: tn, how }; select(mx, my, how); }
     if (!detail && !detailP && o.detail !== false && how === "walk") { const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M); if (Math.max(Math.abs(x), Math.abs(y)) > half - DETAIL_R) loadDetail(); }
+    setKitHide(W?.scene?.fog ? W.scene.fog.far / M + 1 : Infinity); // (assets.js relevel: none drawn past the opaque haze)
     detail?.update(mx, my, how);
     // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
     // LIVE_MAX (a slow phone's queue is seldom empty: old scenes' tiles piled up to 130+, ~30 MB, tools/perf_heap.py)

@@ -124,7 +124,9 @@ export function createDetail(o) {
     const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: () => -LIFT }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
-    const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: D.widthOf(row) });
+    // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
+    const K = o.roadK || 1, wOf = (row) => K * D.widthOf(row);
+    const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: wOf(row) });
     const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = !phone; g.add(x); } };
     // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
     // river strokes step aside under the tile: mask.js)
@@ -135,8 +137,8 @@ export function createDetail(o) {
     const RS = phone ? 150 : 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + 0.7, c: KERB, lift: PAVE.kerb }), lift), mats.layer.kerb); yield "kerb";
+      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
+      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + 0.7, c: KERB, lift: PAVE.kerb }), lift), mats.layer.kerb); yield "kerb";
       add(ribbons(rs, (c, row) => ({ ...st(c, row), lift: PAVE.road(c) }), lift), mats.layer.road); yield "road";
     }
     yield "dashes";
@@ -400,6 +402,19 @@ export function createDetail(o) {
     }
     return best;
   }
+  /** Fun mode: the highest street-tile roof within r of scene point (x, y) (0: none), and the nearest wall (logic.js blocker). */
+  function top(x, y, r = 0.4) {
+    const [X, Y] = F().toM(x, y);
+    let h = 0;
+    for (const e of at(X, Y, r)) { e.block ??= blocker(e.plan.all, e.H + 60); h = Math.max(h, e.block.top(X - e.ox, Y - e.oy, r)); }
+    return h;
+  }
+  function wall(x, y, r = 1) {
+    const [X, Y] = F().toM(x, y);
+    let best = null;
+    for (const e of at(X, Y, r)) { e.block ??= blocker(e.plan.all, e.H + 60); const w = e.block.wall(X - e.ox, Y - e.oy, r); if (w && (!best || w.d < best.d)) best = w; }
+    return best;
+  }
   /** The nearest drivable street (classes 0–4) within d m of scene point (x, y): a graph hit as core/graph near() gives
    *  it, in scene metres (the tile's graph taken into the scene's frame). */
   function nearRoad(x, y, d = 9) {
@@ -450,7 +465,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, ray, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, ray, top, wall, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

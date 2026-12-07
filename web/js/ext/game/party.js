@@ -1,6 +1,6 @@
 // Co-op parties in the role-play mode (phase G4b), loaded by mode.js (its "G4b hook" lines). Up to 4 players share a
-// 6-character code shown here; members see each other's scene on a mini map (the 65 scenes as dots), send preset
-// emotes (no free text) and, when the leader starts a trip, the others in that scene get a "join the trip" prompt and
+// 6-character code shown here; members see each other's scene on a mini map (the 65 scenes as dots), see an older page's preset
+// emotes as a toast (the page sends none since 2026-12-06) and, when the leader starts a trip, the others in that scene get a "join the trip" prompt and
 // ride the same travel leg (no teleport). The party lives in a Durable Object (worker/party.js); in a scene the
 // presence room is asked for a party member's shard first (net.presence query), so a party stays together.
 import { t } from "../../i18n.js";
@@ -9,7 +9,7 @@ import * as net from "./net.js";
 import * as K from "./cities.js";
 import * as L from "./logic.js";
 
-const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"]; // mode.js EMOTES (the same indexes the server checks)
+const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"]; // (an older page still sends these: shown as a toast; the indexes the server checks, worker/presence.js N_EMOTES)
 const COLORS = ["#f0c040", "#7fe0d0", "#ff8a7a", "#b7a0ff"];
 const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const cleanCode = (s) => { const c = String(s || "").toUpperCase().replace(/[\s-]/g, ""); return new RegExp(`^[${ABC}]{6}$`).test(c) ? c : null; };
@@ -154,7 +154,7 @@ class Party {
     if (!s.online) return s.dialog(`<h2>👥 ${esc(t("Party"))}</h2><p>${esc(t("Parties are only on atlasvn.online, where online play runs."))}</p><div class="gm-row">${close}</div>`);
     if (!st) {
       const d = s.dialog(`<h2>👥 ${esc(t("Party"))}</h2>
-        <p class="gm-muted">${esc(t("Play together with up to 3 friends: you see each other's city on a mini map, send emotes and take trips together. No chat. The party ends when everyone leaves."))}</p>
+        <p class="gm-muted">${esc(t("Play together with up to 3 friends: you see each other's city on a mini map and take trips together. The party ends when everyone leaves."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn gm-primary" data-p="new">${esc(t("Create a party"))}</button></div>
         <form class="gm-form gm-pjoin" novalidate><label>${esc(t("Or join with a code"))}<input name="code" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="ABC234" pattern="[A-Za-z2-9 -]{6,7}"></label>
         <p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn">${esc(t("Join"))}</button>${close}</div></form>`, "[data-p=new]");
@@ -174,12 +174,10 @@ class Party {
       <p class="gm-muted">${esc(lead ? t("You lead: when you start a trip, members in the same city are asked to join it.") : t("When the leader starts a trip from your city, you are asked to join it."))}</p>
       ${lead ? `<label class="gm-check"><input type="checkbox" data-p="guide"${this.guide ? " checked" : ""}> ${esc(t("Guide the group: each landmark you look at (E) becomes the next stop, shown to the others as a golden beam."))}</label>` : ""}
       <ul class="gm-pmem">${st.members.map((m, i) => `<li><span class="gm-pdot" style="background:${COLORS[i % 4]}"></span><b>${esc(m.name)}</b>${m.id === st.you ? ` (${esc(t("you"))})` : ""}${m.id === st.lead ? ` ⭐ ${esc(t("leader"))}` : ""} · ${esc(s.provinceName(m.home))}<br><span class="gm-muted">${m.scene ? esc(t("in {city}", { city: s.cityName(m.scene) })) : "…"}${m.shard ? ` · ${esc(t("room {n}", { n: m.shard + 1 }))}` : ""}</span></li>`).join("")}</ul>
-      <div class="gm-emotes" role="group" aria-label="${esc(t("Emotes to the party"))}">${EMOTES.map((e, i) => `<button type="button" class="gm-btn gm-emo" data-pe="${i}">${e}</button>`).join("")}</div>
       <div class="gm-row"><button type="button" class="gm-btn gm-warn" data-p="leave">${esc(t("Leave the party"))}</button>${close}</div>`, "[data-p=copy]");
     d.querySelector("[data-p=copy]").addEventListener("click", () => navigator.clipboard?.writeText(st.code).then(() => s.toast(t("Copied."))).catch(() => {}));
     d.querySelector("[data-p=guide]")?.addEventListener("change", (e) => { this.guide = e.target.checked; if (!this.guide) this.send({ t: "stop", i: -1 }); });
     d.querySelector("[data-p=leave]").addEventListener("click", () => { this.dead = true; this.leave(false); s.closeDialog(); });
-    d.querySelectorAll("[data-pe]").forEach((b) => b.addEventListener("click", () => { this.send({ t: "emote", e: +b.dataset.pe }); s.toast(`👥 ${EMOTES[+b.dataset.pe]}`); }));
   }
 
   // --- the mini map: the 65 scenes as dots, the party on them (drawn on change only) --------------------------------
@@ -231,7 +229,7 @@ function injectCss() {
 .gm-pmem { list-style: none; padding: 0; } .gm-pmem li { margin: 6px 0; }
 .gm-pdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 .gm-pjoin input { text-transform: uppercase; letter-spacing: 2px; }
-@media (max-width: 700px) { .gm-pbtn span { display: none; } .gm-pmap { width: 84px; height: 112px; top: auto; bottom: 214px; } } /* above the emotes, clear of the card's ✕ */
+@media (max-width: 700px) { .gm-pbtn span { display: none; } .gm-pmap { width: 84px; height: 112px; top: auto; bottom: 214px; } } /* clear of the card's ✕ */
 @media (max-height: 500px) and (orientation: landscape) { .gm-pbtn span { display: none; } .gm-pmap { width: 72px; height: 96px; } }
 `;
   document.head.appendChild(st);

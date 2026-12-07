@@ -37,6 +37,37 @@ CHECKS = [
                 ("js", "__k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1]); __k('keydown', 'v'); __k('keyup', 'v')"), ("wait", 300),
                 ("save", "r", "[__y0, __y1, __y2, __moved, __game.yaw, __game.ph]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="Math.abs(S.r[1] - S.r[0]) > 0.15 && Math.abs(S.r[2] - S.r[1]) < 0.2 && S.r[3] > 0.1 && Math.abs(S.r[4] - S.r[5]) < 0.01 || (console.log(JSON.stringify(S.r)), false)"),
+    # the camera views (owner 2026-12-06): O puts the rig over the right shoulder, then the
+    # left, then centred again; L steps through the view presets (⚙️ Display: Cinematic 30°, …, back to Explore 55°) and
+    # keeps the choice; I is first person (the eye 1.6 m up at the player, the body hidden; a walk keeps the eye on the
+    # head) and I again is back behind; on a touch screen the 👁 button does I's work. Each view eases in (the pivot's
+    # CAM_LAG, the field of view's 0.3 s, the arm's way out), so the check runs in game time: the window blurred (no drawn
+    # frames), the mode's own update stepped at 30 Hz for a set game time after each key (a software-drawn runner draws
+    # ~2 frames a second with each dt capped at 0.1 s: wall-clock waits on the eases timed out there, as the bike's did)
+    dict(name="camera3d: views: O over the right shoulder, the left, centred; L the next view preset (kept); I first person (eye at 1.6 m, body hidden, follows a walk) and back; the 👁 button",
+         url="#game=hn", ready="!!window.__app",
+         init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, FIRST_VIEW),
+                ("js", "window.__k = (key) => { dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true })); };"
+                       " window.__c = () => { const G = __game, c = G.world.camera, g = G.world.surface(G.px, G.py), sy = Math.sin(G.yaw), cy = Math.cos(G.yaw), dx = c.position.x - G.px, dy = -c.position.z - G.py;"
+                       " return { back: -(dx * sy + dy * cy), side: dx * cy - dy * sy, up: c.position.y - g, me: G.me.visible }; };"
+                       " dispatchEvent(new Event('blur')); window.__ts = performance.now() / 1000;"
+                       " window.__step = (s) => { for (let i = 0; i < s * 30; i++) __game.update(1 / 30, (__ts += 1 / 30)); };"),
+                ("save", "right", "(__k('o'), __step(2), __c().side)"),
+                ("save", "left", "(__k('o'), __step(2), __c().side)"),
+                ("save", "centre", "(__k('o'), __step(2), __c().side)"),
+                ("save", "cinema", "(__k('l'), __step(2), [localStorage.getItem('vnciv-game-view'), Math.round(__game.world.camera.fov)])"),
+                ("save", "explore", "(__k('l'), __k('l'), __k('l'), __step(2), [localStorage.getItem('vnciv-game-view'), __game.world.camera.fov])"),
+                ("save", "fp", "(__k('i'), __step(1), [__c().me, !!__game.fp, __c().up, __c().back])"),
+                ("save", "walk", "(() => { const p0 = [__game.px, __game.py]; __game.yaw = __game.ph; dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true })); __step(3);"
+                                 " dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true })); __step(0.3); const c = __c();"
+                                 " return [Math.abs(c.back) < 0.05 && Math.abs(c.side) < 0.05 && Math.abs(c.up - 1.6) < 0.05, c.me, Math.hypot(__game.px - p0[0], __game.py - p0[1])]; })()"),
+                ("save", "tp", "(__k('i'), __step(2), [__c().me, __c().back])"),
+                ("save", "btn", "(document.querySelector('.gm-fpbtn').click(), __step(1), [document.querySelector('.gm-fpbtn').getAttribute('aria-pressed'), __c().up])"),
+                ("js", "document.querySelector('.gm-fpbtn').click(); localStorage.removeItem('vnciv-game-view'); dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800, TEARDOWN)],
+         expect="S.right > 0.5 && S.left < -0.5 && Math.abs(S.centre) < 0.05 && S.cinema[0] === 'cinema' && S.cinema[1] === 30 && S.explore[0] === 'explore' && S.explore[1] > 54"
+                " && S.fp[0] === false && S.fp[1] === true && Math.abs(S.fp[2] - 1.6) < 0.05 && Math.abs(S.fp[3]) < 0.05"
+                " && S.walk[0] === true && S.walk[1] === false && S.walk[2] > 2 && S.tp[0] === true && S.tp[1] > 3 && S.btn[0] === 'true' && Math.abs(S.btn[1] - 1.6) < 0.05 || (console.log(JSON.stringify(S)), false)"),
 ]
 # The player never passes through a thing (owner 2026-12-01): walking north into a street tree on the square (world/place.js
 # occupancy) and into one on a street tile off the square (detail/draw.js solid) stops short of its trunk; a sidewalk walker

@@ -13,6 +13,8 @@ import { GROUND, groundAttrs, groundMaterial } from "./ground.js";
 
 /** Around the player: no plants within `clear` m, heights scaled from `low` at r0 to full at r1 (cover.test.mjs: within
  * 6 m no plant taller than 0.6 × a 1.6 m eye). */
+/** The country class a city park's lawn counts as (country.json classes: 6 grass; spawn.json cover: the grass kind). */
+export const PARK_CLS = 6;
 export const EYE = { clear: 1.5, low: 0.4, r0: 3, r1: 10 };
 /** A stable draw 0..1 of an integer cell and a salt. */
 export const h2 = (i, j, s = 0) => {
@@ -101,13 +103,15 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
   // scene metres → map units (stream.F.toM inlined, one coordinate each: no array per probe, thousands a re-plan)
   const mX = (x, y) => { const f = stream.F; return stream.frame.x + (f.a * x + f.b * y + f.tx) / M; };
   const mY = (x, y) => { const f = stream.F; return stream.frame.y - (f.c * x + f.d * y + f.ty) / M; };
+  // inside the scene square on a desktop: a city park's lawn grows the grass kind (PARK_CLS) on the diorama's ground
+  const inSq = (x, y) => { const hf = half(); return Math.abs(x) < hf && Math.abs(y) < hf; }, park = !phone && stream.inPark;
   const probe = {
-    cls: (x, y) => stream.classAt(mX(x, y), mY(x, y)),
-    h: (x, y) => (stream.heightRaw || stream.heightAt)(x, y), // (the tiles' ground: the terraces' steps are added where planted)
+    cls: (x, y) => (inSq(x, y) ? (park && park(x, y) != null ? PARK_CLS : null) : stream.classAt(mX(x, y), mY(x, y))),
+    h: (x, y) => (inSq(x, y) ? (park ? park(x, y) : null) : (stream.heightRaw || stream.heightAt)(x, y)), // (the tiles' ground: the terraces' steps are added where planted)
     region: (x, y) => stream.regionAt?.(mX(x, y), mY(x, y)) ?? null,
     // inside the scene square (the diorama's own ground) or on a street tile's road or building: none (4 m cells, memo)
     off: (x, y) => {
-      const hf = half(); if (Math.abs(x) < hf && Math.abs(y) < hf) return true;
+      if (inSq(x, y)) return !park; // (a desktop's parks: cls and h above)
       const d = stream.detail; if (!d) return false;
       const k = Math.floor(x / 4) * 65536 + Math.floor(y / 4);
       if (!memo.has(k)) memo.set(k, !!(d.hit(x, y, 2) || d.nearRoad(x, y, 4)));

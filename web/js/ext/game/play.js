@@ -82,12 +82,6 @@ class Play {
     this.banner.type = "button"; this.banner.className = "gm-btn gm-ev"; this.banner.hidden = true;
     this.banner.addEventListener("click", () => this.eventCard());
     s.$(".gm-online")?.after(this.banner);
-    this.onKey = (e) => {
-      if (e.type !== "keydown" || e.key.toLowerCase() !== "q" || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target.closest?.("input, select, textarea") || s.dialogOpen() || s.el.classList.contains("gm-away") || !s.world) return;
-      this.dialog("today");
-    };
-    addEventListener("keydown", this.onKey, true);
     try { this.Q = await loadQ(); } catch (err) { console.warn("game: quests", err); return; }
     if (this.dead) return;
     if (s.cityId && !this.here.city) this.here = { city: s.cityId, at: Date.now() };
@@ -106,7 +100,7 @@ class Play {
     this.localEvents = activeEvents(this.Q, clockNow(), simulated() ? null : this.feed); // (live storms only at the real time)
     this.renderBanner();
   }
-  detach() { this.dead = true; clearInterval(this.timer); removeEventListener("keydown", this.onKey, true); }
+  detach() { this.dead = true; clearInterval(this.timer); }
 
   // --- hooks from mode.js ----------------------------------------------------------------------------------------
   /** The player is now in scene id (via = the travel.json leg of a trip, or null for a switch). */

@@ -1,4 +1,4 @@
-// Fun mode (owner 2026-12-06): jumps on the player's keys (../fun.js, fetched only once the master switch is on, or for
+// Fun mode (owner 2026-12-06): jumps on the player's keys (../fun.js, fetched once the master switch is on, at the first plain jump, or for
 // its "Chế độ vui" settings tab). The mode calls move() on foot each frame; it answers the feet's height when fun moves the
 // body. Its keys are keys.js bindings (the Controls tab lists them too); the wall run holds the run key, the ledge none.
 import { t } from "../../../i18n.js";
@@ -7,9 +7,10 @@ import { addKey, keyOf, rebind, keyName } from "../keys.js";
 import { current } from "../mode.js";
 
 const ACTS = [["jump", " ", () => t("Jump")], ["charge", "k", () => t("Charge jump")], ["glider", "g", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
-ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => t("Fun mode"), order: 50 + i })); // (held: features' key hook below)
+ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => (action === "jump" ? t("Move") : t("Fun mode")), order: action === "jump" ? 6 : 50 + i })); // (held: features' key hook below; the jump is everyone's, fun mode or not)
 
 const KEY = "vnciv-game-fun";
+const NONE = {}; // (fun mode off: no toy, the plain jump)
 // (keys chosen before the key registry, kept in this browser's fun settings: moved into keys.js once, then dropped there)
 try {
   const o = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -23,7 +24,7 @@ const mod = () => import("../fun.js");
 
 function attach(S, m) {
   const F = S.fun = { m, s: m.load(), b: null, at: {}, held: new Set(), pressed: new Set(), released: new Set() };
-  F.act = (k) => ACTS.map(([a]) => a).filter((a) => keyOf(a) === k && (a === "jump" || F.s.toys[a]));
+  F.act = (k) => ACTS.map(([a]) => a).filter((a) => keyOf(a) === k && (a === "jump" || F.s.on && F.s.toys[a])); // (fun mode off: the plain jump only)
   F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) if (F.held.delete(a)) F.released.add(a); }; // (a release without its press, e.g. the key just bound, is none)
   F.blur = () => F.held.clear();
   addEventListener("keyup", F.up, true);
@@ -38,20 +39,36 @@ function detach(S) {
   S.fun = null; S.funZ = 0;
 }
 
+/** The plain jump (Space; a touch screen's ⤒ button), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
+ *  jumps once it is in. On foot only; in the air E does nothing (mode.js: S.air). */
+export function jump(S) {
+  if (S.live?.car || S.cruise || S.inside) return;
+  const go = () => { if (S.fun) { S.fun.pressed.add("jump"); S.fun.at.jump = performance.now(); S.kick(); } };
+  if (S.fun) return go();
+  mod().then((m) => { if (current(S) && !S.fun) attach(S, m); go(); }).catch((err) => console.warn("game: fun.js", err));
+}
+
 register("feature", {
   id: "fun", order: 5,
-  open: (S) => { if (wanted()) mod().then((m) => { if (current(S) && !S.fun) attach(S, m); }).catch((err) => console.warn("game: fun.js", err)); },
+  open: (S) => {
+    if (S.el.classList.contains("gm-touch")) { // a touch screen's jump: the ⤒ button (a keyboard's Space)
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.textContent = "⤒"; b.title = b.ariaLabel = t("Jump");
+      b.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(S); });
+      S.el.appendChild(b);
+    }
+    if (wanted()) mod().then((m) => { if (current(S) && !S.fun) attach(S, m); }).catch((err) => console.warn("game: fun.js", err)); },
   key: (S, k) => {
-    const F = S.fun;
-    if (!F?.s.on || S.live?.car || S.cruise) return;
-    const acts = F.act(k);
+    if (S.live?.car || S.cruise) return;
+    if (!S.fun) return k === keyOf("jump") ? (jump(S), true) : undefined; // (the plain jump, fun mode or not: fun.js fetched at the first)
+    const F = S.fun, acts = F.act(k);
     for (const a of acts) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
     return acts.length ? true : undefined;
   },
   /** On foot, after the walk's proposal s ([x, y, heading] or null): → the feet's height when fun moved the player. */
   move: (S, dt, s) => {
     const F = S.fun;
-    if (!F?.s.on) { S.funZ = 0; S.air = false; for (const o of [F?.wing, F?.line]) if (o) o.visible = false; return; }
+    if (!F) { S.funZ = 0; S.air = false; return; }
     const W = S.world;
     let b = F.b ??= F.m.body(S.px, S.py);
     if (Math.hypot(b.x - S.px, b.y - S.py) > 3) b = F.b = F.m.body(S.px, S.py); // (moved by the mode: a travel leg, a car)
@@ -61,7 +78,7 @@ register("feature", {
     const own = W.occupant?.(S.px, S.py, 0.4);
     const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
-    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.toys, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
+    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
     S.funZ = b.z; S.air = !!(b.air || b.rope || b.wall || b.hang); // (mode.js: no interaction prompt while off the ground)
     if (F.wing?.parent !== S.me) S.me?.add(F.wing ??= F.m.wing()); // (the figure is rebuilt with a new look)

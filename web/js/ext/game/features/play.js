@@ -1,6 +1,11 @@
 // G3: quests, achievements, province teams, shared events, share cards (../play.js, fetched as the mode opens).
+import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
+import { addKey } from "../keys.js";
 import { current } from "../mode.js";
+
+// Q: the quests (a keys.js binding: the Controls tab lists it and a rebind swaps, as every other key)
+addKey({ action: "quests", default: "q", order: 43, group: () => t("World"), label: () => t("Quests"), run: (S) => { if (S.world) S.play?.dialog("today"); } });
 
 register("feature", {
   id: "play", order: 10,

@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -91,6 +92,42 @@ class Gates(unittest.TestCase):
         """The summing job runs unless the run was cancelled (a newer run on the PR replaces it), never always()."""
         job = (ROOT / ".github/workflows/gates.yml").read_text().split("\n  gates:\n", 1)[1].split("\n    steps:", 1)[0]
         self.assertEqual([ln.strip() for ln in job.splitlines() if ln.strip().startswith("if:")], ["if: ${{ !cancelled() }}"])
+
+    def test_draft_regress_wiring(self):
+        """A draft runs the checks of the checks files it adds or changes (#138's broken 210_camera3d.py reached a batch
+        merge); "gates" fails when that job fails, and accepts its skip only when the plan listed no checks file."""
+        import subprocess
+        wf = (ROOT / ".github/workflows/gates.yml").read_text()
+        job = lambda name: wf.split(f"\n  {name}:\n", 1)[1].split("\n\n  ", 1)[0]
+        self.assertIn("checks=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- 'tools/regress/checks/*.py'", job("plan"))
+        draft = job("regress-draft")
+        for line in ("if: needs.plan.outputs.checks != ''", "REGRESS_FILES: ${{ needs.plan.outputs.checks }}", 'REGRESS_RETRY: "1"'):
+            self.assertIn(line, draft)
+        gates = job("gates")
+        self.assertIn(" regress-draft,", gates)
+        script = textwrap.dedent(gates.split("        run: |\n", 1)[1])
+
+        def verdict(checks, draft_result):
+            env = {"PLAN": "success", "HEAVY": "false", "LIGHT": "success", "HEAVY_RESULTS": "skipped",
+                   "CHECKS": checks, "DRAFT_REGRESS": draft_result, "PATH": os.environ["PATH"]}
+            return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True).returncode == 0
+        self.assertTrue(verdict("", "skipped"))  # not a draft, or a draft touching no checks file
+        self.assertTrue(verdict("210_camera3d.py", "success"))
+        self.assertFalse(verdict("210_camera3d.py", "failure"))
+        self.assertFalse(verdict("210_camera3d.py", "skipped"))  # skipped though files were listed: a failed need
+
+    def test_files_select_their_checks(self):
+        """REGRESS_FILES (the plan's list) keeps exactly the checks of the files named."""
+        def names(files):
+            os.environ["REGRESS_FILES"] = files
+            try:
+                return [c["name"] for c in checks()]
+            finally:
+                del os.environ["REGRESS_FILES"]
+        cam, lay = names("210_camera3d.py"), names("010_layout.py")
+        self.assertTrue(cam and lay)
+        self.assertEqual(names("210_camera3d.py,010_layout.py"), lay + cam)
+        self.assertLess(len(cam), len(checks()))
 
 
 if __name__ == "__main__":

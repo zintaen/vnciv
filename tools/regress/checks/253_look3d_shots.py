@@ -14,10 +14,8 @@ owner accepts the trade in writing and the baseline moves with that note. Margin
 """
 from regress.common import *  # noqa: F401,F403
 
-# the clock is pinned (CI's runs entered at whatever hour they ran: the scene's first haze, its life and its light differ
-# by the hour of entry, and the far band was bimodal between runs): Vietnam noon on 2027-01-15, running at real speed
-# (after the weather fixture's 12 h, so no live weather applies)
-_CLOCK = "{ const T0 = Date.parse('2027-01-15T05:00:00Z'), r0 = Date.now(), D = Date.now.bind(Date); Date.now = () => T0 + (D() - r0); }"
+# the clock is pinned (common.py RUN_CLOCK): CI's runs entered at whatever hour they ran, and the scene's first haze,
+# its life and its light follow the hour of entry (the far band was bimodal between runs)
 _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 # the page's frames can be held: window.__hold queues the callbacks until __resume()
 HOLD = ("(()=>{const r=requestAnimationFrame.bind(window);let q=[];window.__hold=false;"
@@ -95,7 +93,7 @@ _EXPECT = ("(() => { const B = %s, M = %s, bad = [];"
            " return !bad.length || (console.log(bad.join('; ') + ' | ' + JSON.stringify(S.m)), false); })()")
 CHECKS = [
     dict(name="look3d shots: the fixed Hà Nội shot set (street noon and dusk, 200 m up at noon) is no blurrier, no more shimmering, no more fogged-out and no flatter than its baseline",
-         url="#game=hn", ready="!!window.__app", init=_CLOCK + ";" + _SAVE + ";" + HOLD + ";" + PM + ";" + DIAG,
+         url="#game=hn", ready="!!window.__app", init=RUN_CLOCK + ";" + _SAVE + ";" + HOLD + ";" + PM + ";" + DIAG,
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the first view"),
                 ("save", "m", _RUN), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect=_EXPECT),

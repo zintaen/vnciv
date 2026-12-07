@@ -80,6 +80,10 @@ def idle(name, url, live=None):
 # the day/night shading (ext/daynight) follow at once: it re-reads the time only on its minute tick, so a short check run
 # in the evening drew the real dusk (2D snow: grey caps, no white pixels).
 DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')")
+# The same for a check's init (before the app loads, so every view starts on it; no "clock" event needed): Vietnam noon on
+# 2027-01-15, running at real speed (waits and animations go on), after the weather fixture's 12 h (no live weather). The
+# 3D look (light, fog, life) follows the hour the scene was entered at: unpinned, CI's shots depended on when it ran.
+RUN_CLOCK = "{ const p0 = performance.now(); Date.now = () => Date.parse('2027-01-15T05:00:00Z') + (performance.now() - p0); }"
 # The reason a wait before the expect may stay a fixed wait (tests/test_regress_waits.py: a wait there is a window on
 # purpose, never a guess at how long something takes): after __game.exit(), whose teardown is synchronous, the history
 # entry it drops and any error the teardown throws land in this window and fail the check.

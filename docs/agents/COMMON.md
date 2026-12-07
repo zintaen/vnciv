@@ -27,8 +27,12 @@ never conflict.
 ## Landing on main (each session lands its own work; nobody merges by hand)
 The heavy gates run on GitHub Actions (`.github/workflows/gates.yml`) on every pull request to main: unit tests clean
 and with the web/dev archives, every node test, i18n untranslated 0, `regen.py --check`, build + `smoke_built.py` +
-payload budgets, full `validate_world`, the regress suite in 8 shards (rules-2D in sprites and models mode included),
-and the memory gate measured on the PR head and on main (`tools/ci_memory.py`). Main is
+payload budgets, full `validate_world`, the regress suite in 13 shards balanced by each check's time
+(`tools/regress/timings.json`; rules-2D in sprites and models mode included), and the memory gate measured on the PR
+head against main's figures (`tools/ci_memory.py`; stored on each push to main by `memory-main.yml`, else measured in
+the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy, ~8 min); regress,
+memory and validate_world run once it is marked ready and on every later push, and are skipped for a change to docs
+only (`tools/ci_changes.py`). Main is
 protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here
 depends on one machine's lock. A regress check that fails and then passes on its one retry is logged FLAKY.
 `tools/regress/known_failures.txt` lists the checks that fail on CI's runners but pass on main locally (a runner
@@ -41,7 +45,9 @@ to tell the two apart.
 2. Local quick checks only: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated
    0), and the regress groups you touched (`uv run --with playwright python tools/regress.py <group>`). The full
    regress, perf_heap and full validate_world are CI's job; run them locally only to debug a red CI gate.
-3. `git push -u origin HEAD`, then `gh pr create --base main --fill` and `gh pr merge --auto --merge`.
+3. `git push -u origin HEAD`, then `gh pr create --base main --fill --draft` (the fast gates while you work). When
+   the work is done and you report "ready: #N sha", mark it ready in the same step: `gh pr ready N` (the full gates
+   start), then `gh pr merge --auto --merge` unless you were told to leave auto-merge off.
 4. `gh pr checks --watch`. Red: fix on the branch and push (the run restarts). "Behind main" (another PR landed
    first): `gh pr update-branch`, which re-runs the gates. When it has merged, `gh run watch` the pages deploy on
    main, then open the live page at the spots you changed, in models mode as well as the default.

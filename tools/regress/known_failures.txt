@@ -8,8 +8,6 @@ back walks lens, city, city view in order | navigation race on a slow runner: th
 empty layers= means the defaults, layers=none turns every layer off | after the goto to #layers=none, the roads layer is still on when "settle" returns: the layer update lands later on software GL
 phone: a drag at region zoom never blocks the main thread for long (progressive static paint) | a fixed 200 ms long-task cap: the static paint on a 4-vCPU runner with software GL takes 340 ms
 motion2d: map figures face their velocity, walkers step with the ground (evening: strollers, parks, night markets) | per-frame sampling: fewer frames a second on software GL, so more steps fall outside the facing tolerance (passed in 1 of 3 runs)
-rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazing on Cà Mau's blocks) | the share is counted over the figures drawn by the time of the read; on software GL fewer city figures are drawn so village kinds weigh more (14-17 % vs cap 13 %)
-rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazing on Cà Mau's blocks) [models] | as the sprites one: fewer figures drawn by the read on software GL (14 % vs cap 13 %)
 game: a look change keeps the rigged character, also on a vehicle, and getting off still works | a 15 s wait for the rigged model to load: the scene and the model load slower on the runner (timeout)
 game: a trip stays busy until the next scene settles; a destination that fails to load shows the player again | reads the trip's step before the slower runner has started it (undefined 'step')
 game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button | the trip note is read before the slower runner writes it (note empty)

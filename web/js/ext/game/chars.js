@@ -348,19 +348,42 @@ export function clipFor(id, name) {
 }
 
 /** m/s (reference size): the walk → run switch. A brisk walk to here (the player's 2.5 m/s walks: 3D-4; walk clip
- * 1.4 m/s → ≤ 2.3 ×, the stride still reads as a walk), a run above. */
-export const WALK_MAX = 3.2;
+ * 1.4 m/s → ≤ 2.3 ×, the stride still reads as a walk), a run above; the two blend over WALK_MAX ± GAIT_BLEND. */
+export const WALK_MAX = 3.2, GAIT_BLEND = 0.3;
+/** m/s (reference size): standing below IDLE_LO, striding fully from IDLE_HI (a start or a stop blends the two). */
+export const IDLE_LO = 0.15, IDLE_HI = 0.6;
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */
 export const gaitClip = (id, speed) => gaitOf(L.m, id, speed);
 /** Pure (chars.json m): the clip plays exactly at the ground speed, timeScale = v / clip speed (no floor: a clip faster
  *  than the ground slides the feet), capped at GAIT_MAX where a walk would blur (walk below WALK_MAX 3.2 m/s: ≤ 2.3 × for the
  *  adults' walk; the elders' slow walk reaches 3.3 × only past 2.2 m/s, which no walker of the scenes does). */
 export const GAIT_MAX = 3.5;
+/** The dominant clip of gaitMix and its timeScale (far crowds draw one baked clip; tests). */
 export function gaitOf(m, id, speed) {
-  const s = m.characters[id], v = Math.abs(speed) / s.scale;
-  const base = v < 0.15 ? "idle" : v < WALK_MAX ? "walk" : "run", name = s.alias?.[base] || base, c = m.clips[name];
-  return { name, timeScale: c.speed ? Math.min(GAIT_MAX, v / c.speed) : 1 };
+  const g = gaitMix(m, id, speed), [name] = g.w.reduce((a, b) => (b[1] > a[1] ? b : a));
+  return { name, timeScale: m.clips[name].speed ? g.hz * m.clips[name].duration : 1 };
 }
+const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Pure: the locomotion blend for a speed (m/s, world): w [[clip, weight], …] (idle, walk, run after the character's
+ * aliases; weights sum to 1) and hz, the gait cycles per second that keep the blended stride on the ground. Every
+ * striding clip plays at timeScale hz × its duration from one shared phase (the clips all put the left foot down at
+ * phase 0), so a start, a stop or a walk ↔ run change never mixes two gaits out of step and no clip outruns the ground. */
+export function gaitMix(m, id, speed, k = null) {
+  const s = m.characters[id], v = Math.abs(speed) / s.scale, al = (n) => s.alias?.[n] || n;
+  const I = al("idle"), W = al("walk"), R = al("run"), cw = m.clips[W], cr = m.clips[R];
+  const kw = k ? k[0] : sstep(IDLE_LO, IDLE_HI, v), kr = W === R ? 0 : k ? k[1] : sstep(WALK_MAX - GAIT_BLEND, WALK_MAX + GAIT_BLEND, v);
+  const stride = cw.stride + (cr.stride - cw.stride) * kr, dom = kr > 0.5 ? cr : cw;
+  const hz = Math.min(v / stride, (GAIT_MAX * dom.speed) / dom.stride);
+  const w = [[I, 1 - kw], [W, kw * (1 - kr)]];
+  if (R !== W) w.push([R, kw * kr]);
+  return { w, hz, k: [kw, kr] };
+}
+/** s: how fast the blend's weights follow the speed (a stop or a Shift goes through the blend zone in a frame or
+ * two: the pose changes over ~0.1 s, never in one frame; the cadence follows the speed at once, feet planted). */
+export const GAIT_TAU = 0.08;
+/** The gait phase a stride starts from at a standstill: the left foot about mid-stance (walk 0.6, run 0.34 of a cycle
+ * on the ground from 0), so the first frames change the idle pose least. */
+export const GAIT_START = 0.25;
 /** rad/s: how fast a crowd member turns to a new heading (a walker turning back on its sidewalk turns, never snaps). */
 export const TURN_RATE = 9;
 
@@ -445,26 +468,66 @@ class Character {
   /** Cross-fade to a clip (aliases applied); returns its AnimationAction. */
   play(name, fade = 0.25) {
     name = clipFor(this.id, name);
-    if (name === this.name) return this.current;
-    const a = this.action(name);
+    if (name === this.name && !this.mix) return this.current;
+    const a = this.action(name), old = this.mix ? [...this.mix] : this.current ? [this.current] : [];
     a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
-    if (this.current && fade > 0) { a.fadeIn(fade); this.current.fadeOut(fade); } else if (this.current) this.current.stop();
+    for (const o of old) if (o !== a) { if (fade > 0) o.fadeOut(fade); else o.stop(); }
+    if (old.length && fade > 0) a.fadeIn(fade);
     a.play();
-    this.current = a; this.name = name;
-    this.showProps(name);
+    this.mix = null;
+    return this.use(a, name);
+  }
+
+  use(a, name) {
+    this.current = a;
+    if (name !== this.name) { this.name = name; this.showProps(name); }
     // seated clips are made for the vehicles' and the stool's real seats: drawn at the reference size (scale 1)
     const k = L.m.clips[name].seat ? 1 : this.spec.scale, bx = this.object.scale.x / this.object.scale.y;
     this.object.scale.set(k * bx, k, k);
     return a;
   }
 
-  /** Locomotion by speed (m/s, world units): idle/walk/run with the planted-feet timeScale. */
+  /** Locomotion by speed (m/s, world units): idle, walk and run blended by gaitMix, the striding clips in one phase
+   * (feet planted at any speed, through starts, stops and walk ↔ run). From another clip it cross-fades in `fade` s. */
   move(speed, fade = 0.25) {
-    const g = gaitClip(this.id, speed);
-    const a = this.play(g.name, fade);
-    a.timeScale = g.timeScale;
-    return g;
+    const enter = !this.mix;
+    this.gv = speed;
+    if (enter) { // (from a pose clip or nothing: that one fades out, the gait set fades in)
+      if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); }
+      this.mix = new Set(); this.gk = null; this.fadeIn = this.current && fade > 0 ? fade : 0;
+    }
+    this.gait(0);
+    return { name: this.name, timeScale: this.current.timeScale };
   }
+
+  /** The gait blend at this.gv, its weights eased over dt (GAIT_TAU) toward the speed's. */
+  gait(dt) {
+    const t = gaitMix(L.m, this.id, this.gv).k, k = this.gk ||= [...t], e = 1 - Math.exp(-dt / GAIT_TAU);
+    // (from a standstill the stride starts at GAIT_START: the left foot planted under the hips, as in the idle pose)
+    if (k[0] < 0.01 && t[0] > k[0]) this.setPhase(GAIT_START);
+    k[0] += (t[0] - k[0]) * e; k[1] += (t[1] - k[1]) * e;
+    const g = gaitMix(L.m, this.id, this.gv, k), on = (a) => a.isScheduled() && a.enabled;
+    const ref = [...this.mix].find((a) => on(a) && L.m.clips[a.getClip().name].speed);
+    const phase = ref ? ref.time / ref.getClip().duration : (this.phase0 ?? GAIT_START);
+    let top = null, tw = -1;
+    for (const [name, w] of g.w) {
+      const a = this.action(name), c = L.m.clips[name];
+      if (!this.mix.has(a) || !on(a)) {
+        a.reset().play(); this.mix.add(a);
+        if (c.speed) a.time = phase * c.duration;
+        if (this.fadeIn) a.fadeIn(this.fadeIn);
+      }
+      a.weight = w; // (not setEffectiveWeight: a fade-in under way keeps going, scaled by this)
+      a.timeScale = c.speed ? g.hz * c.duration : 1;
+      if (w > tw) { tw = w; top = name; }
+    }
+    this.fadeIn = 0;
+    this.use(this.action(top), top);
+  }
+
+  /** The gait's phase (0..1, the left foot down at 0) for a character entering locomotion (a crowd member taking a
+   * pooled figure picks up its stride where its far stand-in was). */
+  setPhase(p) { this.phase0 = p; if (this.mix) for (const a of this.mix) { const c = a.getClip(); if (L.m.clips[c.name].speed) a.time = p * c.duration; } }
 
   showProps(name) {
     const c = name ? L.m.clips[name] : {}, want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : [])]);
@@ -489,6 +552,7 @@ class Character {
   /** Mixer, then the face (blinks every 2–6 s; smile and lips while talking: `expression(name, v)` sets one by hand)
    * and the áo dài panels' lower halves (a damped spring that lags the hinge and leans back with speed). */
   update(dt) {
+    if (this.mix) this.gait(dt);
     this.mixer.update(dt);
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
@@ -897,7 +961,7 @@ export class Crowd {
       // (cos of the gap, nothing past 90°): it never walks backwards or sideways
       h.ry = h.ry === undefined ? h.yaw : turnTo(h.ry, h.yaw, TURN_RATE * dt);
       if (h.clip) name = clipFor(h.char, h.clip);
-      else ({ name, timeScale: ts } = gaitClip(h.char, h.speed * Math.max(0, Math.cos(angDiff(h.ry, h.yaw)))));
+      else ({ name, timeScale: ts } = gaitClip(h.char, (h.gv = h.speed * Math.max(0, Math.cos(angDiff(h.ry, h.yaw))))));
       const c = L.m.clips[name];
       if (name !== h.name) h.name = name;
       h.ts = ts;
@@ -923,9 +987,14 @@ export class Crowd {
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.ry, 0);
         c.face(h.d < (this.o.faceR ?? 6));
-        const a = c.play(h.name, fresh ? 0 : 0.25);
-        a.timeScale = h.ts;
-        if (fresh) a.time = h.phase * a.getClip().duration;
+        if (h.clip) {
+          const a = c.play(h.name, fresh ? 0 : 0.25);
+          a.timeScale = h.ts;
+          if (fresh) a.time = h.phase * a.getClip().duration;
+        } else { // (walkers: the phase-locked gait blend, chars.js gaitMix; a fresh figure takes up the far stand-in's stride)
+          c.move(h.gv, fresh ? 0 : 0.25);
+          if (fresh) c.setPhase(h.phase);
+        }
         c.update(dt);
         this.live++;
       } else if (h.d < farR && h.d > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, Math.min(1, (farR - h.d) / (farR * 0.1)),

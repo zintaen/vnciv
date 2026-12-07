@@ -10,4 +10,28 @@ CHECKS = [
     # percentile in 0.9–1.1 outside turns (turning, the stride shortens by design: chars.js Crowd); animals ≤ 2 % off
     # 35°. The probe steps the scene itself at 30 fps (world.tick + live.frame, no drawing: headless software GL draws
     # ~1 fps, and the role-play caps dt at 0.1 s) ---
+    # --- gait transitions (p3d-gait): the player's figure through starts, walk ↔ run (4.7 ↔ 9.3 m/s, live.js WALK /
+    # RUN), stops and a 1.4 m/s sidewalk walk, six rounds of different lengths (so the stops fall at different phases),
+    # stepped at 60 fps of game time with the role-play's inertia (logic.js glide TAU 0.083 s); no drawing. Each frame
+    # the foot nearer the ground, if it was that foot the frame before and both frames ≤ 2 cm over the idle foot height,
+    # adds its horizontal move to the slip. chars.js gaitMix keeps every striding clip in one phase and eases the weights:
+    # 525 cm over the 41 s (start 20, stop 18-31 per transition: the idle pose settling in); before it, cross-fades from
+    # clip time 0 at the old clip's timeScale: 1012 cm ---
+    dict(name="motion3d: the player's gait starts, stops and switches walk / run with planted feet (support-foot slip)",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me && __game.me.userData.char", 60000),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe moves the figure itself)
+                ("save", "g", "(() => { const G = __game, o = G.me, c = o.userData.char, dt = 1 / 60, TAU = 0.083, S = [];"
+                              " const foot = (n) => { const b = o.getObjectByName(n); b.updateWorldMatrix(true, false); const e = b.matrixWorld.elements; return [e[12], e[13], e[14]]; };"
+                              " o.rotation.set(0, 0, 0); c.play('idle', 0); const y0 = o.position.y; let z = o.position.z, v = 0;"
+                              " const plan = [1.5, 1.37, 1.21, 1.13, 1.43, 1.29].flatMap((w) => [[0, 0.6], [4.7, w], [9.3, w], [4.7, w * 0.9], [0, 0.6], [1.4, w], [0, 0.5]]);"
+                              " for (const [want, secs] of plan) for (let i = 0; i < Math.round(secs / dt); i++) {"
+                              "  v += (want - v) * (1 - Math.exp(-dt / TAU)); if (v < 0.05 && want === 0) v = 0;"
+                              "  z += v * dt; o.position.z = z; c.move(v); c.update(dt); S.push([foot('foot_L'), foot('foot_R')]); }"
+                              " const rest = Math.min(S[0][0][1], S[0][1][1]) - y0; let tot = 0, worst = 0, run = 0, last = -1;"
+                              " for (let i = 1; i < S.length; i++) { const a = S[i - 1], b = S[i], f = b[0][1] <= b[1][1] ? 0 : 1, fa = a[0][1] <= a[1][1] ? 0 : 1;"
+                              "  if (f === fa && a[f][1] - y0 < rest + 0.02 && b[f][1] - y0 < rest + 0.02) { const d = Math.hypot(b[f][0] - a[f][0], b[f][2] - a[f][2]); tot += d; run = last === f ? run + d : d; worst = Math.max(worst, run); last = f; } else last = -1; }"
+                              " return { frames: S.length, slip: +(100 * tot).toFixed(1), worst: +(100 * worst).toFixed(1) }; })()"),
+                ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+         expect="S.g.frames > 2400 && S.g.slip < 700 && S.g.worst < 45 && (console.log('gait', JSON.stringify(S.g)), true) || (console.log(JSON.stringify(S.g)), false)"),
 ]

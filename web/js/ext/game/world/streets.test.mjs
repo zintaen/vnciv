@@ -111,6 +111,15 @@ assert.ok(Math.hypot(Q[0] - Q[2], Q[1] - Q[3]) >= MIN_GAP - 0.02, `apart: ${[...
 const K = new Float64Array(20).map((_, i) => (i % 2 ? 0 : 0.05 * i) + Math.sin(i) * 0.03);
 separate(K, () => true);
 for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) assert.ok(Math.hypot(K[2 * i] - K[2 * j], K[2 * i + 1] - K[2 * j + 1]) >= 0.45, `kerb crowd ${i} ${j}`);
+// one standing (V 0) and one walking by (V 1.3): the standing one holds its place, the walker steps aside the whole gap
+const SW = new Float64Array([0, 0, 0.3, 0]);
+separate(SW, () => true, 12, [0, 1.3]);
+assert.deepEqual([SW[0], SW[1]], [0, 0], "the standing one is not shoved");
+assert.ok(Math.hypot(SW[2], SW[3]) >= MIN_GAP, `the walker stepped aside: ${[...SW]}`);
+// the walker against a wall (no room on its side): the even push, as before
+const SX = new Float64Array([0, 0, 0.3, 0]);
+separate(SX, (x) => x <= 0.3 + 1e-9, 12, [0, 1.3]);
+assert.ok(Math.hypot(SX[0] - SX[2], SX[1] - SX[3]) >= MIN_GAP - 0.02, `apart at a wall: ${[...SX]}`);
 // boats keep right on a wide river: two boats going opposite ways never on the same line
 assert.ok(boats.every((b) => b.lane > 0), "the 30 m river has two lanes");
 // trains by the timetable: standing at the station from arr to dep, gone after, on the track

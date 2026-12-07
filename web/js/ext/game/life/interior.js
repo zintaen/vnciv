@@ -3,7 +3,7 @@
 // player is inside; disposed on leaving). One style per type, from the kit (culture-home, culture-street,
 // culture-village, nature, people packs) and procedural wood / tile / bamboo textures: illustrative, not any building's
 // own plan. First person, walk only in sacred halls.
-//   const room = await buildRoom(type, {getAsset, real, hour});  room.scene, room.camera, room.solid(x, z), room.size, room.dispose()
+//   const room = await buildRoom(type, {getAsset, person, real, hour});  person(id) → a rigged figure (chars.js), or null  room.scene, room.camera, room.solid(x, z), room.size, room.dispose()
 import { AmbientLight, BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, HemisphereLight, Mesh, MeshLambertMaterial, MeshStandardMaterial,
   PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
 import { t } from "../../../i18n.js";
@@ -20,7 +20,9 @@ export async function enterRoom(life, door) {
   const s = life.s, A = await import("../assets.js");
   await A.loadKit(PACKS).catch(() => {});
   const real = (s.look?.state?.().tier ?? "real") === "real", info = life.life.interiors[door.type];
-  const room = await buildRoom(door.type, { getAsset: A.getAsset, real, hour: s.clock?.h ?? 12 });
+  const Ch = await import("../chars.js").catch(() => null);
+  const person = (id) => { const c = Ch?.character(id, { lod: 1 }); if (!c) return null; c.play("idle", 0); c.update(0); c.object.userData.dispose = () => c.dispose(); return c.object; }; // (a still idle pose)
+  const room = await buildRoom(door.type, { getAsset: A.getAsset, person, real, hour: s.clock?.h ?? 12 });
   if (life.dead || !s.world) { room.dispose(); return; }
   let x = 0, y = -(room.size[1] / 2 - 1.2);
   const yaw0 = s.yaw, pitch0 = s.pitch;
@@ -90,7 +92,7 @@ const carved = (c, n) => { c.fillStyle = "#3a120c"; c.fillRect(0, 0, n, n); c.st
   for (let i = 0; i < 26; i++) { const x = 16 + rnd() * (n - 32), y = 16 + rnd() * (n - 32), r = 6 + rnd() * 14; c.lineWidth = 1 + rnd() * 2.5; c.beginPath(); c.arc(x, y, r, rnd() * 6, rnd() * 6 + 3.5); c.stroke(); } };
 function shade(hex, v) { const n = parseInt(hex.slice(1), 16), f = (x) => Math.max(0, Math.min(255, x + v)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 
-export async function buildRoom(type, { getAsset, real = true, hour = 12 } = {}) {
+export async function buildRoom(type, { getAsset, person = null, real = true, hour = 12 } = {}) {
   const [W, D, H] = SIZE[type] || SIZE.pagoda, scene = new Scene(), solids = [], own = [];
   const mat = (o) => { const m = real ? new MeshStandardMaterial({ roughness: 0.8, metalness: 0, ...o }) : new MeshLambertMaterial(o.emissive ? { color: o.color, map: o.map, emissive: o.emissive } : { color: o.color, map: o.map }); own.push(m); if (o.map) own.push(o.map); return m; };
   const add = (geo, m, x, y, z, solid = false) => { const me = new Mesh(geo, m); me.position.set(x, y, z); scene.add(me); own.push(geo); if (solid) { geo.computeBoundingBox(); const b = geo.boundingBox; solids.push([x + b.min.x, z + b.min.z, x + b.max.x, z + b.max.z]); } return me; };
@@ -148,13 +150,16 @@ export async function buildRoom(type, { getAsset, real = true, hour = 12 } = {})
     if (type === "pagoda") kit("incense_fan", W / 2 - 1.2, ZB + 1.5, -Math.PI / 2, 0.6);
   } else if (type === "market") {
     // three rows of stalls, hats and a tea stall, a few traders standing at them
-    const walkers = ["walker_nonla", "walker_elderly", "walker_aobaba", "walker_base"];
+    // (the traders: the crowd's rigged people (person(id): chars.js LOD1, standing); the kit's walkers only when the
+    // characters cannot load: one person, one design)
+    const walkers = ["walker_nonla", "walker_elderly", "walker_aobaba", "walker_base"], who = ["farmer", "elder", "farmer_f", "man"];
+    const trader = (k, x, z) => { const o = person?.(who[k]); if (!o) return kit(walkers[k], x, z, 0, 1, 0, false); o.position.set(x, 0, z); scene.add(o); own.push({ dispose: () => o.userData.dispose() }); return o; };
     let i = 0;
     for (const z of [-D / 2 + 3, -1, D / 2 - 5]) for (let x = -W / 2 + 3; x < W / 2 - 2; x += 4.5) {
       if (Math.abs(x) < 2.6 && z > 0) continue; // (the aisle from the door stays clear)
       kit("market_stall", x, z, 0); i++;
       if (i % 3 === 0) kit("non_la", x + 0.6, z + 0.2, 0, 1, 0.95, false);
-      if (i % 2 === 0) kit(walkers[i % 4], x, z + 1.5, 0, 1, 0, false); // (facing the aisle)
+      if (i % 2 === 0) trader(i % 4, x, z + 1.5); // (facing the aisle)
     }
     kit("tra_da", W / 2 - 2, D / 2 - 2.5, -Math.PI / 2); kit("ganh_hang_rong", -W / 2 + 2, D / 2 - 2.5, Math.PI / 2);
   } else if (type === "stilt") {

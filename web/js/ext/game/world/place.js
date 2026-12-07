@@ -263,15 +263,17 @@ export function onZebra(spots, x, y) {
 
 /** Walkers keep apart (a cheap separation step, no state): positions P [x0, y0, x1, y1, …] within MIN_GAP m of each
  *  other are pushed apart along the line between them, each by half the overlap, a push kept only where the walker
- *  stays on foot (ok(x, y)); up to `passes` passes. Returns the pushes made. ponytail: position-based, no velocities;
- *  a dense crowd that should steer early needs an RVO step. */
+ *  stays on foot (ok(x, y)); up to `passes` passes. Returns the pushes made. V (optional, m/s per walker): one standing
+ *  (V < 0.1) holds its place and the one walking by steps aside the whole overlap (where it stays on foot): a standing
+ *  person is not shoved about, sliding with no step, by everyone who passes. ponytail: position-based, no velocities
+ *  in the push; a dense crowd that should steer early needs an RVO step. */
 export const MIN_GAP = 0.55;
-export function separate(P, ok, passes = 12) { // (stops at the first pass that moves nobody: 12 for a crowd held at a kerb by the light)
+export function separate(P, ok, passes = 12, V = null) { // (stops at the first pass that moves nobody: 12 for a crowd held at a kerb by the light)
   let moved = 0;
-  for (let k = 0; k < passes; k++) { const m = separate1(P, ok); moved += m; if (!m) break; }
+  for (let k = 0; k < passes; k++) { const m = separate1(P, ok, V); moved += m; if (!m) break; }
   return moved;
 }
-function separate1(P, ok) {
+function separate1(P, ok, V) {
   const n = P.length >> 1, grid = new Map(), key = (i, j) => i * 65599 + j;
   for (let k = 0; k < n; k++) { const q = key(Math.floor(P[2 * k] / 2), Math.floor(P[2 * k + 1] / 2)); const l = grid.get(q); if (l) l.push(k); else grid.set(q, [k]); }
   let moved = 0;
@@ -283,6 +285,10 @@ function separate1(P, ok) {
       if (d >= MIN_GAP) continue;
       if (d < 1e-6) { dx = Math.cos(k + m); dy = Math.sin(k + m); d = 1; } else { dx /= d; dy /= d; }
       const e = (MIN_GAP - Math.min(d, MIN_GAP)) / 2 + 1e-3;
+      if (V && (V[k] < 0.1) !== (V[m] < 0.1)) { // (one standing: the walker steps aside, the whole overlap)
+        const j = V[k] < 0.1 ? m : k, s = j === m ? 1 : -1, cx = P[2 * j] + s * dx * 2 * e, cy = P[2 * j + 1] + s * dy * 2 * e;
+        if (ok(cx, cy)) { P[2 * j] = cx; P[2 * j + 1] = cy; moved++; continue; }
+      }
       const ax = P[2 * k] - dx * e, ay = P[2 * k + 1] - dy * e, bx = P[2 * m] + dx * e, by = P[2 * m + 1] + dy * e;
       const okA = ok(ax, ay), okB = ok(bx, by);
       if (okA) { P[2 * k] = ax; P[2 * k + 1] = ay; }

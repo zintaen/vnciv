@@ -1,6 +1,10 @@
 // Vietnamese translations (role-play mode, phase G4b: co-op parties, the generation journey, "Hỏi thêm";
 // web/js/ext/game/party.js, journey.js, ask.js). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Party: play with up to 3 friends": "Nhóm: chơi cùng tối đa 3 bạn",
   "Party": "Nhóm",
   "Could not join: check the code (the party may be full or over), or try again in a few minutes.": "Không vào được: kiểm tra lại mã (nhóm có thể đã đủ người hoặc đã giải tán), hoặc thử lại sau vài phút.",
@@ -28,8 +32,6 @@ export default {
   "Leave the party": "Rời nhóm",
   "Copied.": "Đã chép.",
   "Party {code}": "Nhóm {code}",
-  "Journey": "Hành trình",
-  "NSO Statistical Yearbook": "Niên giám Thống kê (Cục Thống kê)",
   "across the country": "cả nước",
   "Ask more (answers only from the atlas's data)": "Hỏi thêm (chỉ trả lời từ dữ liệu của bản đồ)",
   "“Ask more” is not switched on yet (chưa bật).": "“Hỏi thêm” chưa bật.",
@@ -42,3 +44,5 @@ export default {
   "Guide the group: each landmark you look at (E) becomes the next stop, shown to the others as a golden beam.":
     "Dẫn đoàn: mỗi địa danh bạn xem (E) thành điểm dừng tiếp theo, các bạn khác thấy một cột sáng vàng.",
 };
+addDict("vi-game4", D);
+export default D;

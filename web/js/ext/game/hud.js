@@ -167,9 +167,9 @@ export const CSS = `
 .gm-hud-on .gm-title { display: none; }
 .gm-mini { position: absolute; left: 12px; top: calc(var(--gm-top, 52px) + 4px); border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
 .gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2b3440; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
-.gm-place { position: absolute; left: 12px; top: calc(var(--gm-top, 52px) + 172px); width: 160px; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.gm-place { position: absolute; left: 2px; top: calc(var(--gm-top, 52px) + 172px); width: 180px; text-wrap: balance; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
 .gm-street { font: 600 11px system-ui, sans-serif; letter-spacing: .12em; }
-.gm-ward { font-size: 12px; opacity: .92; }
+.gm-ward { font-size: 12px; line-height: 15px; opacity: .92; }
 .gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; }
 .gm-clock b { font: 500 20px system-ui, sans-serif; letter-spacing: .04em; }
 .gm-clock small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .9; }
@@ -180,9 +180,12 @@ export const CSS = `
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
 @media (max-width: 640px) {
-  .gm-place { top: calc(var(--gm-top, 52px) + 122px); width: 112px; }
+  .gm-place { top: calc(var(--gm-top, 52px) + 122px); left: 2px; width: 132px; }
+  .gm-street { letter-spacing: .06em; }
+  /* (under the top bar, beside the minimap: the bar wraps to two rows on a phone, so the top centre is taken) */
+  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
-  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 160px); }
+  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, up to 4 lines) */
 }
 `;

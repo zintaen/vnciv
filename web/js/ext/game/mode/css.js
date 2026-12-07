@@ -9,6 +9,7 @@ export function injectCss() {
 // Notes on the rules below (kept out of the CSS string, which ships as written):
 // - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom on a phone: the joystick, 💬 and the sources step out of its way
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
+// - .gm-jumpbtn: a touch screen's jump (features/fun.js; Space on a keyboard), above the chat and first person's 👁
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
 // - .gm-srcbtn: the sources (owner 2026-12-06, every screen): a one-line credit, the full note one click away (the licences ask for it to be reachable)
 // - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
@@ -49,6 +50,8 @@ const CSS = `
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-card { position: absolute; }
 .gm-chatbtn { position: absolute; right: 8px; bottom: 34px; }
+.gm-jumpbtn { position: absolute; right: 8px; bottom: 134px; font-size: 22px; min-width: 52px; min-height: 52px; touch-action: none; }
+.gm:has(.gm-set:not([hidden])) .gm-jumpbtn { visibility: hidden; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
@@ -120,6 +123,7 @@ const CSS = `
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 200px; }
   .gm-chatbtn { bottom: 64px; }
+  .gm-jumpbtn { bottom: 164px; }
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
   .gm-note { font-size: 9.5px; }
 }

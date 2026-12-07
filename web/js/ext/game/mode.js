@@ -701,15 +701,16 @@ class Session {
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
+    if (!best) best = this.answer("offer") || null; // (nothing near: a feature's standing offer, features/bike.js B)
     if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
-    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.p === this.near.p))) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
         const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
-          : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
-        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf("use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
+          : best.kind === "vehicle" ? (best.p.kind === "bicycle" ? t("Get on the bicycle") : VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
+        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf(best.key || "use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;
   }
@@ -855,7 +856,7 @@ class Session {
     const look = L.decodeLook(c.look);
     this.mustCreate = first;
     const states = [...this.app.data.states].sort((a, b) => a.name.localeCompare(b.name, "vi"));
-    const sel = (k, opts) => `<label>${esc(t({ hair: "Hair", outfit: "Outfit", hat: "Hat", skin: "Skin tone", colour: "Clothes colour", build: "Build" }[k]))}<select data-look="${k}">${opts.map((o, i) => `<option value="${i}"${look[k] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
+    const sel = (k, opts) => `<label>${esc(t({ hair: "Hair", outfit: "Outfit", hat: "Hat", skin: "Skin tone", colour: "Clothes colour", build: "Build", bottom: "Trousers or skirt", hairc: "Hair colour" }[k]))}<select data-look="${k}">${opts.map((o, i) => `<option value="${i}"${look[k] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
     const d = this.dialog(`<h2>${esc(first ? t("Create your character") : t("Your character"))}</h2>
       <p class="gm-muted">${esc(t("Kept in this browser. Online, others see only the name, home province and look."))}</p>
       ${first && net.apiHost() ? `<p><button type="button" class="gm-btn gm-restore" data-x="restore">🔑 ${esc(t("Sign in to restore your character"))}</button></p>` : ""}
@@ -867,6 +868,7 @@ class Session {
         <fieldset><legend>${esc(t("Look"))}</legend>
           ${sel("hair", L.LOOK.hair.map((x) => t(x)))}${sel("outfit", L.LOOK.outfit.map((x) => t(x)))}${sel("hat", L.LOOK.hat.map((x) => t(x)))}
           ${sel("skin", L.LOOK.skin.map((_, i) => t("Tone {n}", { n: i + 1 })))}${sel("colour", L.LOOK.colour.map((_, i) => t("Colour {n}", { n: i + 1 })))}${sel("build", L.LOOK.build.map((x) => t(x)))}
+          ${sel("bottom", L.LOOK.bottom.map((x, i) => (i ? t("Colour {n}", { n: i }) : t(x))))}${sel("hairc", L.LOOK.hairc.map((x, i) => t(["Natural", "Dark brown", "Brown", "Grey"][i])))}
         </fieldset>
         <p class="gm-err" role="alert"></p>
         <div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(first ? t("Start exploring") : t("Save"))}</button>${first ? leave : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Cancel"))}</button>`}</div>
@@ -1095,7 +1097,7 @@ class Session {
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
-  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
+  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · offer() → an item when nothing is near · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
   // events(m) · chatLine(m) · chatState(m) · tag(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)

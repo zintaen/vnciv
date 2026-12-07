@@ -38,6 +38,20 @@ for (const fps of [10, 30, 60]) {
 }
 // the default view: 5 m behind, 2.3 m up, ~10° down, FOV 55
 assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.aim + CAM.dist * Math.sin(CAM.pitch) - 2.3) < 1e-9 && Math.abs(CAM.pitch * 180 / Math.PI - 10.2) < 0.1 && CAM.fov === 55);
+// the player's bicycle (owner 2026-12-06): 9.5 m/s pedalling, 12.7 with Shift, the same off any road
+{
+  const { createVehicle, stepVehicle } = await import("./drive/vehicle.js");
+  const ride = (boost, graph) => { const st = createVehicle("bicycle"); for (let i = 0; i < 600; i++) stepVehicle(st, { throttle: 1, boost }, 1 / 30, { graph }); return Math.round(st.v * 10) / 10; };
+  const off = { near: () => null };
+  assert.deepEqual([ride(false), ride(true), ride(false, off), ride(true, off)], [9.5, 12.7, 9.5, 12.7]);
+}
+// separate colours in the same six digits: an old code reads as before; top, bottom and hair round-trip
+{
+  const { encodeLook, decodeLook } = await import("./logic.js");
+  assert.deepEqual(decodeLook("021050"), { hair: 0, outfit: 2, hat: 1, skin: 0, colour: 5, build: 0, hairc: 0, bottom: 0 });
+  const o = { hair: 4, outfit: 1, hat: 3, skin: 3, colour: 7, build: 2, bottom: 4, hairc: 3 }, c = encodeLook(o);
+  assert.equal(c.length, 6); assert.match(c, /^[0-9a-f]{6}$/); assert.deepEqual(decodeLook(c), o);
+}
 // the class (owner 2026-12-06: a session field S.hud once hid Session.hud()): a feature never writes a session field named like a
 // method of the mode (mode.js's class, its mixins mode/*.js), which would break every call of it
 {

@@ -16,16 +16,25 @@ export const LOOK = {
   skin: ["#f1c9a5", "#dcae84", "#b98460", "#8d5a3b"],
   colour: ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#1b2631", "#e67e22"],
   build: ["Slim", "Medium", "Broad"],
+  // separate colours (owner 2026-12-06): the bottom (0 = by build, as before) and the hair (0 = natural, as before)
+  bottom: ["Matching", "#2f3a4f", "#24242a", "#6b5a45", "#f5f0e6"],
+  hairc: ["Natural", "#3b2a1e", "#7a5232", "#9a9a9a"],
 };
 const PARTS = ["hair", "outfit", "hat", "skin", "colour", "build"];
+// still six hex digits (the server keeps 1–6: worker/presence.js cleanLook): the hat digit carries the hair colour
+// (hat + 4 × hairc) and the build digit the bottom's (build + 3 × bottom); an older code reads as before (both 0)
+const PACK = { hat: ["hairc", 4], build: ["bottom", 3] };
+const clampK = (k, v) => Math.max(0, Math.min(LOOK[k].length - 1, v | 0));
 export function encodeLook(o) {
-  return PARTS.map((k) => Math.max(0, Math.min(LOOK[k].length - 1, o?.[k] | 0)).toString(16)).join("");
+  return PARTS.map((k) => (clampK(k, o?.[k]) + (PACK[k] ? PACK[k][1] * clampK(PACK[k][0], o?.[PACK[k][0]]) : 0)).toString(16)).join("");
 }
 export function decodeLook(s) {
   const out = {};
   PARTS.forEach((k, i) => {
-    const v = parseInt(String(s || "")[i] || "0", 16);
-    out[k] = Number.isInteger(v) && v < LOOK[k].length ? v : 0;
+    let v = parseInt(String(s || "")[i] || "0", 16);
+    if (!Number.isInteger(v)) v = 0;
+    if (PACK[k]) { const [x, n] = PACK[k], e = Math.floor(v / n); out[x] = e < LOOK[x].length ? e : 0; v %= n; }
+    out[k] = v < LOOK[k].length ? v : 0;
   });
   return out;
 }

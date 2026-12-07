@@ -292,8 +292,6 @@ Handoff 2026-12-01 (previous session):
 - The built site (tools/build.py dist + smoke_built.py, local 2026-12-06) requests /core/simworker.js without the js/ prefix: 404 ×3 in the phone deep-link run (the worker is at js/core/simworker.js); the sim then runs in-thread. Not seen in CI's smoke logs; find which entry's `new URL("../../core/simworker.js", import.meta.url)` resolves against the wrong base.
 - Phố tier at true scale (after #106, 2026-12-06): with people at true size (core/scale.js worldLaw, ≥ 6 px) fewer than 10 read in a TP.HCM block at s 160 although ~100 walkers are drawn a frame (grey figures on grey pavement). Make it lively by density along sidewalks and at markets and by contrast (lighter clothes, a small contact shadow), never by size.
 
-- MED (2026-12-07, from the 3D look stream): regress 211 "rules 2D: people read as a scene…" is flaky on main (55b8fee1): one walking figure on a drawn building (onBuilt 1), a different one each run: person.elder.elderly at Hà Nội (4104.3, 1524.4) locally, person.vendor.ganh_fruit at TP.HCM (4584.5, 7209.7) and person.rural.nonla at Hà Nội (4123.2, 1531.5) on CI (#131 regress 7/13). A walker's path crosses a building during the 700 ms probe (people/index.js ground).
-
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

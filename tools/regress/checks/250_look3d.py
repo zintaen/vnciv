@@ -71,7 +71,6 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
                           ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
                           " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true && S.r.wl <= 2 && / · 31°C$/.test(S.r.wx) || (console.log(JSON.stringify(S)), false)"))
-                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
 # The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
 # once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
 _FPS = "Math.round(__game.frameMs * 10) / 10"

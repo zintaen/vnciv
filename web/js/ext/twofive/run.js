@@ -11,12 +11,12 @@
 // WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
 // from the same models (tools/twofive_bake.py), else their old stickers.
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
-import { azimuthAt, unitsPerM, localOf } from "./proj.js";
+import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
 import { archetypesOf, buildingHeight, loadDomain } from "../../core/entities.js";
-import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
+import { symbolPxPerM, worldLaw, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000, LAMP_MIN_PX = 0.8;
@@ -152,7 +152,7 @@ export function start(app) {
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m,
   // carrier px, width m, length m, unit ("true": at true size, off the law), height m].
-  const lawAt = (r) => BOOST.m * symbolPxPerM(r); // (the law's band fade is already the fastest core/rules scaleContinuity allows)
+  const lawAt = (r) => worldLaw(BOOST.m * symbolPxPerM(r), r, (app.atlas25d?.stats?.q || 0) / OBLIQUE); // (the law's band fade is already the fastest core/rules scaleContinuity allows; in the 2.5D world eased to true size, core/scale.js worldLaw)
   const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
@@ -303,6 +303,7 @@ export function start(app) {
       const mx = A[0] * o.x + A[1] * o.y + A[4], my = A[2] * o.x + A[3] * o.y + A[5], r = (gl ? L.radius(o.name) : 300) * k;
       if (mx + r < v.x0 || mx - r > v.x1 || my + r < v.y0 || my - r > v.y1 + 300 * k) continue;
       if (gl) {
+        L.onTop?.(o.name);
         const rad = L.radius(o.name), px = 2 * rad * pxPerM, top = app.atlas25d?.stats.alpha > 0.5 ? 2 : 3; // (in the 2.5D atlas's world no card level: a solid model beside its houses)
         const want = Math.min(top, px > 90 ? 1 : px > 40 ? 2 : 3), lit = frame.night > 0.05 && !!L.info(o.name)?.night;
         let got = false;
@@ -319,7 +320,7 @@ export function start(app) {
     cap?.drew();
     if (!sim) return;
     if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
-    const rpx = Rpx(cam), P = f.PRIORITY?.moving ?? 30;
+    const rpx = Rpx(cam), P = f.PRIORITY?.moving ?? 30, laneM = LANE_M * (app.atlas25d?.stats.alpha > 0.5 ? app.atlas25d.roadK || 1 : 1);
     for (const a of sim.agents) {
       const sa = a.alpha * S.showAt(rpx, a.id); // (the map's own fade in by zoom and sample: ext/world showAt)
       if (sa <= 0.02) continue;
@@ -327,11 +328,12 @@ export function start(app) {
       if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
-      // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
-      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit;
+      // the 2.5D world's are drawn roadK wider)
+      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(lawAt(rpx), vk.wM, laneM * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) { if (stats.trace) stats.declined++; continue; } // (stats.declined, while tracing: given up to a label or icon, the shared declutter; the trace holds drawn figures only)
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
+      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, laneM * trueScale(rpx), vk.wM, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);

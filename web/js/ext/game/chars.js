@@ -468,6 +468,9 @@ class Character {
     for (const [p, o] of this.propObjs) o.visible = want.has(p);
   }
 
+  /** The top of the head above the feet, in metres (the rig's head top at this body's scale): name plates and bubbles sit on it. */
+  get top() { return L.m.rig.head_top * this.spec.scale; }
+
   /** Mixer, then the face (blinks every 2–6 s; smile and lips while talking: `expression(name, v)` sets one by hand)
    * and the áo dài panels' lower halves (a damped spring that lags the hinge and leans back with speed). */
   update(dt) {

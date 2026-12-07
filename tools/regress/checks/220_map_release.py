@@ -16,4 +16,15 @@ CHECKS = [
                 ("until", "!__app.motion.paused()", 10000), ("until", LIFE + " >= window.__lb", 20000),
                 ("save", "after", LIFE)],
          expect="S.before > 0 && S.covered[0] === true && S.covered[1] === 0 && S.after === S.before || (console.log(JSON.stringify(S)), false)"),
+    # (the fade is forced every 30 ms until the cover pauses the map, so the cover always lands mid-fade: the fade's spare
+    # canvas, as big as the map's cache, and the progressive render's back buffer must go with it, not wait for a frame
+    # loop the cover has stopped)
+    dict(name="map release: the role-play opened mid-fade frees the fade's spare canvas and the back buffer",
+         url="#at=4588,7227,6", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", READY, 120000), ("until", "__app.game"),
+                ("js", "(() => { __app.fadeNow(); window.__mf = __app.mapBuffers(); window.__fi = setInterval(() => { if (!__app.motion.paused()) __app.fadeNow(); else clearInterval(__fi); }, 30); __app.game.open(); })()"),
+                ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
+                ("save", "mid", "window.__mf"), ("save", "covered", "__app.mapBuffers()"),
+                ("js", "__game.exit()"), ("until", "!__app.motion.paused()", 10000)],
+         expect="S.mid.fading && S.mid.spare > 0 && !S.covered.fading && S.covered.spare === 0 && S.covered.soon === 0 || (console.log(JSON.stringify(S)), false)"),
 ]

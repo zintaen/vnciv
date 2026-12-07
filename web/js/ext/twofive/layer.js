@@ -49,7 +49,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
     if (p) return p;
     const a = getAsset(name);
     if (!a) return null;
-    p = { a, mat: lit ? litMat : a.material, mesh: null, cap: 0, n: 0, A: null, B: null };
+    p = { a, mat: lit ? litMat : a.material, mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
     grow(p, 32);
     pools.set(key, p);
     return p;
@@ -68,7 +68,8 @@ export function createLayer({ phone = false, shadows = true } = {}) {
     p.cap = cap;
   }
   const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
-  let drawn = 0, ground = null;
+  let drawn = 0, ground = null, keep = 0;
+  const tops = new Set(); // (assets drawn over the world's depth: the landmarks stand where the world has their footprint too)
   return {
     canvas, renderer, ready,
     get landed() { return landed; },
@@ -127,6 +128,12 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       p.n++; drawn++;
       return true;
     },
+    /** ext/atlas25d, right after it drew its world into this canvas: the frame's figures test against the world's depth
+     *  (a figure behind a tower is hidden by its facade). k: the world's clip depth per height unit of this layer (both
+     *  depths are −height only, proj.js). Once: the next end() uses it. */
+    keepDepth(k) { keep = k; },
+    /** Draw asset `name` over the world's depth (keepDepth), on its own: a landmark over the world's footprint of it. */
+    onTop(name) { if (!tops.has(name)) { tops.add(name); for (const [key, p] of pools) if (key.split(/[@|]/)[0] === name) p.top = true; } },
     /** Render the frame into the canvas. → {drawn, ms, calls, tris}. */
     end() {
       const t0 = performance.now();
@@ -134,7 +141,23 @@ export function createLayer({ phone = false, shadows = true } = {}) {
         p.mesh.count = p.n; p.mesh.visible = p.n > 0;
         if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.A.needsUpdate = p.B.needsUpdate = true; }
       }
-      renderer.render(scene, camera);
+      if (keep) { // (the world's depth buffer is still in the canvas: clear the colour only)
+        const P = camera.projectionMatrix.clone(), e = camera.projectionMatrix.elements; e[6] = -keep; e[14] = 0; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+        const top = [...pools.values()].filter((p) => p.top && p.n);
+        for (const p of top) p.mesh.visible = false;
+        catcher.material.depthTest = false; // (the shadow plane lies at the base, under a rising ground)
+        renderer.autoClear = false; renderer.clear(true, false, true); renderer.render(scene, camera);
+        if (top.length) { // the landmarks over it, on their own depth (no shadow pass again)
+          for (const p of scene.children) if (p.isInstancedMesh) p.userData.v = p.visible, p.visible = false;
+          for (const p of top) p.mesh.visible = true;
+          const cs = sun.castShadow, cv = catcher.visible; sun.castShadow = false; catcher.visible = false;
+          camera.projectionMatrix.copy(P); camera.projectionMatrixInverse.copy(P).invert();
+          renderer.clear(false, true, false); renderer.render(scene, camera);
+          sun.castShadow = cs; catcher.visible = cv;
+          for (const p of scene.children) if (p.isInstancedMesh) p.visible = p.userData.v;
+        }
+        renderer.autoClear = true; catcher.material.depthTest = true; keep = 0;
+      } else renderer.render(scene, camera);
       return { drawn, ms: performance.now() - t0, calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
     },
     dispose() {

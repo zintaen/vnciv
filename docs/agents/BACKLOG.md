@@ -442,6 +442,8 @@ Handoff 2026-12-01 (previous session):
   Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
   so it needs a GBIF refetch.
 
+- LOW (2026-12-07, 3D look PR6 review): small OSM building blocks with no facade texture read as grey monoliths (one stands beside the Trần Hưng Đạo statue in Nam Định); give small footprints a facade or a plain wall texture.
+
 ## build (any role)
 - **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`
   comments through esbuild: ext/game carries about 6 kB raw (ground.js 33 lines, world/materials.js 18, post.js,

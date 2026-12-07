@@ -403,6 +403,15 @@ Handoff 2026-12-01 (previous session):
   `compileAsync` before the first frame or splitting the first frames would fix it. The cloud-save check no longer
   draws frames, so it does not cover this.
 
+- The 3D far field (feature, 3D parity stream, 2026-12-07, from #128's shots; owner's coordinator: not now):
+  (1) From 200 m up (regress 253's air shot) the world ends in a hard, straight edge against the sky at the horizon.
+  It shows on desktop on main and on both profiles with #128. (2) `ride.js` asks for a 6 km fog on rides (14 km by
+  air), but `stream.js air()` eases the fog back to the city haze within seconds, so a ride never gets its long view;
+  this is on main too. (3) Distant roads read as thin dark dashes at the horizon: a road strip ~1.7 km off is only ~60 %
+  fogged by the linear 0-2757 m fog (phone ride ~26 km out, Hà Nội → Bắc Ninh; desktop the same). Options: a
+  non-linear fog curve (the exponential term systems/sky.js already computes) or a distance fade on far road strips.
+  Each needs before/after shots and a regress 253 run, since it changes the desktop look.
+
 ## feature (waves)
 - **ext/game built budget is full for this round** (2026-12-06, coordinator): 675.1 -> 675.8 (#102 fun mode) -> 679.8
   (#103 chat), +0.70 %, the lazy rule's room used. ponytail: no more raises; a new game feature pays for itself (trim old
@@ -441,6 +450,8 @@ Handoff 2026-12-01 (previous session):
   poi.json (vertex mean of the largest ring, ext_poi.outline) fall outside their own ring: Tiền Hải, Thái Thụy, Bình
   Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
   so it needs a GBIF refetch.
+
+- LOW, parked (2026-12-07, 3D perf): the merged far-box mesh (#122) is never culled; split into 3×3-tile chunks (branch wt/far-chunks, 38beb7c0) it wins only on software GL (phone 66.8 → 58.7 ms, floor 48.7) and not on a real GPU (Apple M5 Metal: phone 3.0 → 2.6, desktop air 8.4 → 11.3 ms, run noise 1–5 ms; ~96 draw calls in place of 6). Revisit with a real phone GPU trace.
 
 ## build (any role)
 - **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`

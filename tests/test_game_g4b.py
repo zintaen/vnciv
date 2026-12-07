@@ -38,7 +38,7 @@ class G4bWiring(unittest.TestCase):
 
     def test_translations(self):
         vi = (ROOT / "web/js/i18n/vi-game4.js").read_text()
-        self.assertIn('"vi-game4": game4Dict', (ROOT / "web/js/i18n/vi-more.js").read_text())
+        self.assertIn('import "../../i18n/vi-game4.js";', (GAME / "mode.js").read_text())  # (loaded with the game: i18n.js addDict)
         have = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', vi, re.M))
         for f in ("party.js", "ask.js"):
             for k in re.findall(r'\bt\(\s*"((?:[^"\\]|\\.)*)"', (GAME / f).read_text()):

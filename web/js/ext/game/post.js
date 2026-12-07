@@ -81,7 +81,9 @@ export function postChain(renderer, { phone = false } = {}) {
   const mat = (frag, u, o = {}) => new ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, ...o });
   const rt = (o = {}) => new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, ...o });
   const useAO = !phone;
-  const sceneRT = rt({ depthBuffer: true, samples: phone ? 0 : 4 });
+  // 2x multisampling, not 4x: 4x on this half-float target was ~150 MB of GPU memory on a Retina view; 2x keeps thin
+  // lines (a stop line 50 m off) whole. No smoothing pass in the composite: it blurred texture detail (#121)
+  const sceneRT = rt({ depthBuffer: true, samples: phone ? 0 : 2 });
   sceneRT.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
   sceneRT.depthTexture.minFilter = sceneRT.depthTexture.magFilter = NearestFilter;
   const aoRT = useAO ? rt({ type: UnsignedByteType }) : null;

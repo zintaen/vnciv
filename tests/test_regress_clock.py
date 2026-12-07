@@ -14,6 +14,8 @@ from regress.runner import checks  # noqa: E402
 # what reads the living layers: the 2D probe, the seamless-map sweep, the map canvas's pixels
 READS = re.compile(r"dev/probe2d\.js|dev/sweep\.js|getElementById\(\\?'map\\?'\).*getImageData")
 PIN = "Date.now = () => Date.parse("
+# what reads the 3D look: the picture metrics (regress 253), the scene's fog
+READS3D = re.compile(r"__pm\.|scene\.fog|\.fog\.far")
 
 
 class RegressClock(unittest.TestCase):
@@ -33,6 +35,19 @@ class RegressClock(unittest.TestCase):
                     with self.subTest(name=c["name"], step=s[:60]):
                         self.assertIn("emit?.('clock')", s, "after pinning Date.now, __app.emit?.('clock')")
         self.assertGreater(n, 20)
+
+    def test_3d_look_checks_pin_the_clock(self):
+        """The 3D scene's light, haze and life follow the hour it was entered at: a check that measures the drawn frame or
+        the fog pins the clock in its init (common.py RUN_CLOCK), or CI's numbers depend on when it ran (regress 253)."""
+        n = 0
+        for c in checks():
+            body = json.dumps([c.get("steps", []), c.get("expect", "")], ensure_ascii=False)
+            if not READS3D.search(body):
+                continue
+            n += 1
+            with self.subTest(name=c["name"]):
+                self.assertIn(PIN, c.get("init") or "", "pin the clock in the init (common.py RUN_CLOCK)")
+        self.assertGreater(n, 0)
 
 
 if __name__ == "__main__":

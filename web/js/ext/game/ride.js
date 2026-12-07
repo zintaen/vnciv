@@ -100,7 +100,7 @@ export async function createRide({ world, stream, C, leg, path, still = false })
     for (const w of ways) { w.geometry.dispose(); w.material.dispose(); }
     if (geo) geo.dispose();
     mat.dispose();
-    if (world.scene.fog) { world.scene.fog.near = fog0.near; world.scene.fog.far = fog0.far; }
+    if (world.scene.fog) [world.scene.fog.near, world.scene.fog.far] = world.scene.userData.haze || [fog0.near, fog0.far]; // (the hour's haze now, systems/sky.js: a long ride crosses hours)
     cam.far = fog0.cfar; cam.updateProjectionMatrix();
   }
   return { step, dispose, vehicle: veh, T, total };

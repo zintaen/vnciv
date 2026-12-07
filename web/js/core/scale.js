@@ -1,5 +1,5 @@
 // core/scale: the 2D figures' size law, one for every layer (the catalog's scale; scale.test.mjs keeps them equal).
-export const SYMBOL_PX_BY_ZOOM = [[8, 1.0], [25, 1.2], [50, 1.3], [150, 1.45], [300, 2.5], [1000, 8.3], [1500, 5.533], [2000, 4.15], [2500, 3.32], [3000, 2.767], [4000, 2.075], [15000, 4.789], [53613, 10.723]]; // (1000 → 4000: the 2.5D band, constant on-screen size)
+export const SYMBOL_PX_BY_ZOOM = [[8, 1.0], [25, 1.2], [50, 1.3], [150, 1.45], [300, 2.5], [1000, 8.3], [1500, 10.165], [2000, 11.738], [2500, 13.123], [3000, 14.376], [4000, 16.6], [15000, 13.288], [53613, 10.723]]; // (1000 → 4000: the 2.5D band, growing with the map as zoom^0.5; then the A1 descent to true size)
 export const A1_END_RPX = 53613; // (the A1 street view's end: true scale)
 /** True scale (css px per metre) at hex radius Rpx. */
 export const trueScale = (Rpx) => Rpx / 5000;
@@ -28,6 +28,9 @@ export const REP_POW = 0.75;
 export const figureRep = (ex) => Math.max(1, ex) ** REP_POW;
 /** The law's exaggeration over true size at hex radius Rpx (1 at true scale). */
 export const exaggeration = (Rpx) => symbolPxPerM(Rpx) / trueScale(Rpx);
+/** In the 2.5D world (tilt tq 0..1): pxPerM eased to true scale, a 1.7 m person at least WORLD_MIN_PX (zoom brief). */
+export const WORLD_MIN_PX = 6;
+export const worldLaw = (pxPerM, Rpx, tq) => (tq > 0 ? pxPerM + (Math.min(pxPerM, Math.max(trueScale(Rpx), WORLD_MIN_PX / 1.7)) - pxPerM) * Math.min(1, tq / 0.4) : pxPerM); // (full by 0.4 of the tilt)
 /** The longest a figure is drawn (css px). */
 export const FIGURE_MAX_PX = 120;
 /** The tallest an upright thing (taller than it is long or wide: a lamp post, a flag, a pole) stands on the size law, in

@@ -30,21 +30,22 @@ export function archiveUrl(m) {
   const q = new URLSearchParams(E().search || "").get("country_tiles");
   return q === "r2" || (!LOCAL.test(E().host || "") && q !== "dev") ? m.archive.url : url(m.archive.dev_url);
 }
-async function read(offset, length) {
-  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+async function read(offset, length, signal) {
+  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, signal });
   if (r.status !== 206) { r.body?.cancel?.(); throw new Error(`range request: HTTP ${r.status}`); }
   return r.arrayBuffer();
 }
 
-/** The tile x, y (z = the manifest's) as its JSON, or null (no streets or buildings there). Cached. */
-export function getTile(x, y) {
+/** The tile x, y (z = the manifest's) as its JSON, or null (no streets or buildings there). Cached. signal: aborting it
+ *  drops the request (and the cached promise; its other callers see the rejection and ask again). */
+export function getTile(x, y, signal) {
   const key = `${x}/${y}`;
   if (cache.has(key)) { const p = cache.get(key); cache.delete(key); cache.set(key, p); return p; }
   const p = (async () => {
     if (E().load) return E().load(x, y);
     const m = await loadManifest(), u = archiveUrl(m);
     if (!arc || arcUrl !== u) { arcUrl = u; arc = openArchive(read); arc.header().catch(() => { arc = null; }); }
-    const g = await arc.tile(m.tiling.z, x, y);
+    const g = await arc.tile(m.tiling.z, x, y, signal);
     return g ? JSON.parse(new TextDecoder().decode(new Uint8Array(await gunzip(g)))) : null;
   })();
   p.catch(() => cache.delete(key));

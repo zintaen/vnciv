@@ -1,6 +1,9 @@
 """tools/regress checks: 📔 the notebook (one personal entry; personal data on-device; its map marks only while open or opted in)."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
+# (what Esc would close, and the camera and focus: printed when the postcard check fails)
+ST = "[__app.ui?.esc?.list?.(), __app.mode, location.hash.slice(0, 40), __app.cam.moving, __app.motion.paused(), document.activeElement?.tagName + '.' + document.activeElement?.className]"
+
 CHECKS = [
     # --- 📔 the notebook (one personal entry; personal data on-device; its map marks only while open or opted in) ---
     dict(name="notebook: ⋯ opens the dock; an old commune is placed in its 2025 ward and pinned; Esc closes it and the marks go; nothing personal in the URL",
@@ -16,6 +19,10 @@ CHECKS = [
          url="?lang=en#pc=eyJ2IjoxLCJwIjoiSOG7kyBHxrDGoW0iLCJjIjoiaG4iLCJ4Ijo0MTIwLjUsInkiOjE1MTAuMiwidCI6MTc3MTI5MzYwMDAwMCwidyI6WzE4LjQsMCw4MF0sIm4iOiJDaMO6YyBt4burbmcgbsSDbSBt4bubaSEifQ",
          steps=[("settle",), ("until", "!!document.querySelector('.nb-root canvas') && __app.mode==='notebook' && /postcard/i.test(document.querySelector('.nb-root h2')?.innerText || '') && /pc=/.test(location.hash)", 20000),
                 ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game') ?? localStorage.getItem('vnciv-save'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
-                ("key", "Escape"), ("until", "!__app.mode && !/pc=/.test(location.hash)", 10000), ("save", "after", "[__app.mode, /pc=/.test(location.hash)]")],
+                ("save", "esc", ST), ("key", "Escape"),
+                # (up to 10 s for the card to close, then the state is printed rather than a bare timeout: #106's CI timed
+                # out here twice in one job and passed on the run before, not reproduced locally)
+                ("js", "window.__t0 = performance.now()"), ("until", "(!__app.mode && !/pc=/.test(location.hash)) || performance.now() - __t0 > 10000", 15000),
+                ("save", "after", "[__app.mode, /pc=/.test(location.hash)]"), ("save", "late", ST)],
          expect="S.v[0] === 'notebook' && /postcard/i.test(S.v[1]) && S.v[2] && S.v[3] === null && S.v[4] === null && S.v[5] && S.after.join() === ',false' || (console.log(JSON.stringify(S)), false)"),
 ]

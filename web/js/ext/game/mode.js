@@ -679,8 +679,6 @@ class Session {
     this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
     clearTimeout(this.dayT);
-    clearInterval(this.fpsT);
-    clearTimeout(this.cardT);
     this.dayT = setTimeout(() => S && this.setDay(), 60e3);
   }
 
@@ -1110,7 +1108,7 @@ class Session {
     S = null;
     this.stop();
     this.dropPreview();
-    clearTimeout(this.dayT);
+    clearTimeout(this.dayT); clearInterval(this.fpsT); clearTimeout(this.cardT); // (the session's timers go with it; the minute's setDay leaves the FPS meter and the card's own timer alone)
     this.snd?.dispose(); this.snd = this.sndP = null;
     this.room?.close();
     this.topRO?.disconnect();

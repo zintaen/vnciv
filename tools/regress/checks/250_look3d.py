@@ -76,7 +76,7 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
 # the bike stays where it was left (myBike). The character dialog offers the bottom and hair colours. (The speed nears
 # its cap from below, the street bends or a frame runs long: the saved speeds are read as "near the cap, never over".
 # The boost need only clear the pace well: the speed closes on its cap as 1 - (v/cap)^3, and a software-drawn runner's
-# game clock runs about a tenth of the wall clock, so 12.4 of 12.7 took more than 90 s there; the caps themselves are
+# game clock runs about a tenth of the wall clock, so 12.4 of 12.7 took more than 90 s there (the pace waits for 9.05 for the same reason); the caps themselves are
 # pinned in features.test.mjs.)
 _BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
          " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4); if (Math.hypot(bx - ax, by - ay) > 160 && Math.max(Math.abs(ax), Math.abs(ay)) < 600) return [ax, ay, bx, by]; } } return null; })();"
@@ -89,7 +89,7 @@ _SPD = "Math.round(Math.abs(__game.live.car.st.v) * 100) / 100"
 CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E gets on, 9.5 m/s pedalling and 12.7 boosted; the bottom and hair colour choices",
                    url="#game=hn", ready="!!window.__app", init=_SAVE,
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _BIKE),
-                          ("js", _K + " __k('keydown', 'w')"), ("until", "Math.abs(__game.live.car.st.v) > 9.3", 90000), ("wait", 1500, "held at the pace"), ("save", "pace", _SPD),
+                          ("js", _K + " __k('keydown', 'w')"), ("until", "Math.abs(__game.live.car.st.v) > 9.05", 90000), ("wait", 1500, "held at the pace"), ("save", "pace", _SPD),
                           ("js", "__k('keydown', 'Shift')"), ("until", "Math.abs(__game.live.car.st.v) > 10.5", 90000), ("wait", 1500, "held at the boost"), ("save", "boost", _SPD),
                           ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("wait", 800, "off the bike"),
                           ("save", "left", "!__game.live.car && !!__game.myBike()"),

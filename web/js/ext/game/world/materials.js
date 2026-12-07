@@ -106,17 +106,25 @@ function instanced(g, mat, n, cast = true) {
 const paint = (m, i, a, b) => { const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB; if (a) A.setXYZ(i, ...hex3(a)); if (b) B.setXYZ(i, ...hex3(b)); };
 
 /** A text label drawn once into a canvas (constant size on screen). */
-function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1 } = {}) {
+/** maxW (px of the label, no sub line): the text wraps onto at most two lines, the second ending in "…" if it runs on. */
+function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1, maxW = Infinity } = {}) {
   const c = document.createElement("canvas"), x = c.getContext("2d"), dpr = 2;
   const f1 = `600 ${15 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`, f2 = `${11 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
   x.font = f1;
-  let w = x.measureText(text).width;
+  const lines = [], room = (maxW - 16) * dpr, fits = (s) => x.measureText(s).width <= room;
+  for (const word of text.split(" ")) { // greedy: words onto the line while it fits
+    const last = lines.length - 1;
+    if (last >= 0 && fits(`${lines[last]} ${word}`)) lines[last] += ` ${word}`; else lines.push(word);
+  }
+  if (lines.length > 2) lines.splice(1, lines.length, lines.slice(1).join(" "));
+  for (let i = 0; i < lines.length; i++) if (!fits(lines[i])) { const ch = [...lines[i]]; while (ch.length > 1 && !fits(`${ch.join("")}…`)) ch.pop(); lines[i] = `${ch.join("")}…`; }
+  let w = Math.max(...lines.map((l) => x.measureText(l).width));
   if (sub) { x.font = f2; w = Math.max(w, x.measureText(sub).width); }
-  const H = (sub ? 40 : 24) * dpr;
+  const H = (sub ? 40 : 5 + 19 * lines.length) * dpr;
   c.width = Math.ceil(w + 16 * dpr); c.height = H;
   x.fillStyle = bg;
   x.beginPath(); x.roundRect(0, 0, c.width, H, 7 * dpr); x.fill();
-  x.fillStyle = color; x.font = f1; x.textBaseline = "top"; x.fillText(text, 8 * dpr, 4 * dpr);
+  x.fillStyle = color; x.font = f1; x.textBaseline = "top"; lines.forEach((l, i) => x.fillText(l, 8 * dpr, (4 + 19 * i) * dpr));
   if (sub) { x.font = f2; x.fillStyle = "#d8cfb8"; x.fillText(sub, 8 * dpr, 23 * dpr); }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
@@ -436,6 +444,9 @@ function skyDome() {
  * small ripples near the eye, the sky's gradient in the reflection, a darker band where the shore's trees and
  * buildings would reflect, a light line at the very edge, sun glints by day and a warm sheen of the city at night.
  */
+/** The water's shore line and band (waterMat): drawn where open water (the bake's b under open[0], fully under open[1])
+ *  lies within m metres; a body smaller than that (a plaza pool, a pond) gets neither. Regress 250 reads these. */
+export const SHORE = { m: 8, open: [0.42, 0.2] };
 function waterMat() {
   return new ShaderMaterial({
     userData: { gm: { kind: "water" } },
@@ -446,7 +457,9 @@ function waterMat() {
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
+    fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
+      #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       void main() {
@@ -458,15 +471,21 @@ function waterMat() {
         vec3 n = normalize(vec3(-dx * 0.12 * fade, 1.0, -dz * 0.12 * fade));
         vec3 v = normalize(cameraPosition - vW);
         float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-        float dry = texture2D(uGB, vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf)).b; // 0.5 at the shore … 0 deep
-        float depth = smoothstep(0.55, 0.05, dry);
+        vec2 gq = vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf), go = vec2(SHORE_M / (2.0 * uGHalf), 0.0);
+        float dry = texture2D(uGB, gq).b; // 0.5 at the shore … 0 deep
+        // a real shore: open water within SHORE_M (a lake's, a river's). A pool or a pond a few metres across is all
+        // "shore" in this coarse bake, so its edge line and shore band fade out (owner 2026-12-06: the plaza pool read
+        // as a pale sheet); the colours are unchanged
+        float near = min(min(texture2D(uGB, gq + go).b, texture2D(uGB, gq - go).b), min(texture2D(uGB, gq + go.yx).b, texture2D(uGB, gq - go.yx).b));
+        float open = smoothstep(SHORE_OPEN.x, SHORE_OPEN.y, min(dry, near));
+        float depth = max(smoothstep(0.55, 0.05, dry), 0.6 * (1.0 - open)); // (a pool or pond the bake reads as dry: its own depth, not the shallows')
         vec3 c = mix(shallow, deep, depth) * (1.0 + 0.05 * w1 * fade);
         vec3 r = reflect(-v, n);
         vec3 sk = mix(sky, skyTop, smoothstep(0.0, 0.45, r.y));
-        float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)); // where the shore reflects
+        float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)) * open; // where the shore reflects
         sk = mix(sk, refl, band * 0.75);
         c = mix(c, sk, 0.12 + fr * 0.5 + band * 0.25);
-        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35); // a light line at the edge
+        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35 * open); // a light line at the edge
         c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
         c += vec3(1.0, 0.72, 0.4) * glow * (0.05 * fr + band * 0.18 * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);

@@ -38,7 +38,7 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=fixture]').click(); const fx = !!document.querySelector('.gm-tabbody .fx-tab');"
           " document.querySelector('.gm-tab[data-tab=controls]').click(); document.querySelector('[data-rebind=forward]').click(); k('keydown', 'i'); k('keyup', 'i');"
           " const cap = document.querySelector('[data-rebind=forward]').textContent; document.querySelector('.gm-gear').click(); await T(200);"
-          " const walk = async (key) => { const p = [G.px, G.py]; G.canvas.focus(); k('keydown', key); await T(1200); k('keyup', key); await T(600); return Math.round(Math.hypot(G.px - p[0], G.py - p[1]) * 10) / 10; };"
+          " const walk = async (key) => { const p = [G.px, G.py], d = () => Math.hypot(G.px - p[0], G.py - p[1]); G.canvas.focus(); k('keydown', key); for (let i = 0; i < 40 && d() < 1.5; i++) await T(200); k('keyup', key); await T(600); return Math.round(d() * 10) / 10; }; /* (held until 1.5 m or 8 s: CI's slow frames run the game slower than the clock) */"
           " const byI = await walk('i'), byW = await walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
@@ -51,3 +51,52 @@ CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a re
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
                           " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))
+# The HUD (owner 2026-12-06): a round minimap with pixels drawn (not one flat colour) and the N badge moving as the view
+# turns (heading-up), the street under the player in capitals and its ward ("Phường Hoàn Kiếm, Hà Nội": two-level, no
+# district), the clock at the fixed hour, a landmark's name in the middle on arrival, M the scene's map (a dialog with
+# its canvas; the player stays put), Y north-up.
+_HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (key) => { dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true })); };"
+        " await G.hudP; await G.minimap.ready; G.setHour(9.5); G.px = 133; G.py = -77; G.yaw = 0;"
+        " const txt = (q) => document.querySelector(q).textContent; for (let i = 0; i < 50 && !(txt('.gm-street') && /Phường/.test(txt('.gm-ward')) && txt('.gm-clock b') === '09:30'); i++) await T(200); /* (the HUD's own state, not a fixed sleep) */"
+        " const cv = document.querySelector('.gm-mini canvas'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set(); for (let i = 0; i < d.length; i += 4 * 97) cols.add(d[i] >> 4 << 8 | d[i + 1] >> 4 << 4 | d[i + 2] >> 4);"
+        " const b0 = document.querySelector('.gm-nbadge').style.transform; G.yaw = 1.5; for (let i = 0; i < 25 && document.querySelector('.gm-nbadge').style.transform === b0; i++) await T(200); const b1 = document.querySelector('.gm-nbadge').style.transform;"
+        " const street = document.querySelector('.gm-street').textContent, ward = document.querySelector('.gm-ward').textContent, clock = document.querySelector('.gm-clock b').textContent;"
+        " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
+        " /* (a landmark on land: one in a lake, like Tháp Rùa, puts the player ashore at once, out of its reach, before the near check runs on a slow page) */ let lm = null, lt = ''; for (const it of G.world.items.filter((i) => i.kind === 'landmark').sort((p, q) => Math.hypot(p.x - G.px, p.y - G.py) - Math.hypot(q.x - G.px, q.y - G.py)).slice(0, 8)) { G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 25 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200); const title = document.querySelector('.gm-lmtitle'); if (!title.hidden) { lm = it.data; lt = title.textContent; break; } }"
+        " k('y'); await T(300); const nu = G.minimap.north; k('y');"
+        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu }; })()")
+CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-northup')",
+                   steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD),
+                          ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
+                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
+# The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
+# once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
+_FPS = "Math.round(__game.frameMs * 10) / 10"
+CHECKS.append(dict(name="look3d: auto frame cap: a desktop 60 fps while a key is held, 30 after 3 s idle",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("wait", 3500, "idle after the load"), ("save", "idle0", _FPS),
+                          ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
+                          ("js", "__k('keyup', 'w')"), ("wait", 1000, "just let go"), ("save", "after1", _FPS),
+                          ("wait", 3000, "idle"), ("save", "idle", _FPS),
+                          ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.idle0 === 33.3 && S.held === 16.7 && S.after1 === 16.7 && S.idle === 33.3 || (console.log(JSON.stringify(S)), false)"))
+CHECKS.append(dict(name="look3d: auto frame cap: a phone stays at 30 fps while a key is held",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
+                          ("js", "__k('keyup', 'w'); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.held === 33.3 || (console.log(JSON.stringify(S)), false)"))
+# Small water (owner 2026-12-06, the plaza pool in front of the HCM People's Committee read as a pale sheet): the water's
+# shore line and band are drawn only where open water lies within SHORE.m (world/materials.js SHORE, the same test as the
+# shader, on the ground bake's CPU copy); every pool and pond under 300 m² of the scene gets neither, and a lake keeps them.
+_WATER = ("(async () => { const G = __game, { SHORE } = await import('./js/ext/game/world/materials.js'); let m = null; G.world.scene.traverse((o) => { if (!m && o.material?.userData?.gm?.kind === 'water') m = o.material; });"
+          " const im = m.uniforms.uGB.value.image, H = m.uniforms.uGHalf.value, W = im.width, Hh = im.height, D = im.data;"
+          " const b = (x, y) => D[(Math.min(Hh - 1, Math.max(0, Math.floor((H + y) / (2 * H) * Hh))) * W + Math.min(W - 1, Math.max(0, Math.floor((x + H) / (2 * H) * W)))) * 4 + 2] / 255;"
+          " const R = SHORE.m, [o0, o1] = SHORE.open, open = (x, y) => { const v = Math.min(b(x, y), b(x + R, y), b(x - R, y), b(x, y + R), b(x, y - R)), t = Math.min(1, Math.max(0, (v - o0) / (o1 - o0))); return t * t * (3 - 2 * t); };"
+          " const rows = G.C.water.map((w) => { let a = 0, cx = 0, cy = 0; const n = w.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; a += w[2 * i] * w[2 * j + 1] - w[2 * j] * w[2 * i + 1]; cx += w[2 * i]; cy += w[2 * i + 1]; } return [Math.abs(a) / 2, open(cx / n, cy / n)]; });"
+          " const small = rows.filter((r) => r[0] < 300); return { small: small.length, lit: small.filter((r) => r[1] > 0.05).length, lake: Math.max(...rows.filter((r) => r[0] > 50000).map((r) => r[1])) }; })()")
+CHECKS.append(dict(name="look3d: no shore line on a pool or pond (every water body under 300 m² in TP.HCM); a lake keeps it",
+                   url="#game=hcm", ready="!!window.__app", init=_SAVE.replace("city: 'hn'", "city: 'hcm'"),
+                   steps=[_LOADED, ("save", "r", _WATER), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.small >= 10 && S.r.lit === 0 && S.r.lake > 0.9 || (console.log(JSON.stringify(S)), false)"))

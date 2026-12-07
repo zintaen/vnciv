@@ -57,33 +57,35 @@ FINE_G = 256             # fine grid cells per z9 tile side (25 m): (FINE_G+1)²
 FINE_CELLS = ["N22E103", "N22E104", "N21E103", "N21E104"]  # 1° cells read by default: Sa Pa, Lào Cai, Mù Cang Chải, Yên Bái
 MAGIC = b"VCT\x01"
 
-# land-use classes: (id, key, name, colour for the client's default palette, rule)
+# land-use classes: (id, key, name, colour, rule). The colours are the one ground palette of the atlas's 2.5D world and
+# the role-play (owner 2026-12-06): the land in the 2D map's terrain tones, so the world cross-fades into the map at
+# zoom 40 without a colour step; built-up a warm street grey (the role-play's rice stage overrides class 2 by season)
 CLASSES = [
     (0, "sea", "Sea", "#3f7fa6", "No H3 land cell here and the terrain is at or below 0 m (or inside Vietnam's outline "
      "with no land cell): the sea, the reefs and banks inside the official outline."),
     (1, "water", "River, lake", "#4a8fb8", "WorldCover permanent water (80) is the most common pixel class of the cell."),
-    (2, "rice", "Rice paddies", "#b9c75a", f"WorldCover cropland (40) is the most common class and the cell centre is "
+    (2, "rice", "Rice paddies", "#8fa86c", f"WorldCover cropland (40) is the most common class and the cell centre is "
      f"at most {RICE_MAX_ELEV} m high (GLO-90): the deltas and coastal plains, where cropland is mostly paddy "
      "(the rule of the atlas's rice layer)."),
-    (3, "crop", "Fields", "#c8b46a", f"WorldCover cropland (40) is the most common class, above {RICE_MAX_ELEV} m "
+    (3, "crop", "Fields", "#a4a676", f"WorldCover cropland (40) is the most common class, above {RICE_MAX_ELEV} m "
      "(maize, cassava, upland fields; perennial tree crops are often tree cover)."),
-    (4, "forest", "Forest, tree crops", "#3f7a3c", "WorldCover tree cover (10) is the most common class (coffee, rubber "
+    (4, "forest", "Forest, tree crops", "#56744f", "WorldCover tree cover (10) is the most common class (coffee, rubber "
      "and cashew plantations and the deltas' orchards and coconut groves are often classed as tree cover)."),
-    (5, "shrub", "Shrubland", "#8fa257", "WorldCover shrubland (20)."),
-    (6, "grass", "Grassland", "#a6b864", "WorldCover grassland (30), moss and lichen (100) or snow (70)."),
-    (7, "urban", "Built-up", "#a39a8c", f"GHSL built-up surface 2020 covers at least {URBAN_BUILT:.0%} of the cell, or "
+    (5, "shrub", "Shrubland", "#6f8a5c", "WorldCover shrubland (20)."),
+    (6, "grass", "Grassland", "#82996a", "WorldCover grassland (30), moss and lichen (100) or snow (70)."),
+    (7, "urban", "Built-up", "#7a7060", f"GHSL built-up surface 2020 covers at least {URBAN_BUILT:.0%} of the cell, or "
      "WorldCover built-up (50) is its most common class (unless a class above applies)."),
-    (8, "industry", "Industrial zone", "#9c8f9e", "Inside OpenStreetMap landuse=industrial areas (the most common "
+    (8, "industry", "Industrial zone", "#8f8c8c", "Inside OpenStreetMap landuse=industrial areas (the most common "
      "class of the cell's pixels)."),
     (9, "aqua", "Aquaculture ponds", "#5e9fa0", "Inside OpenStreetMap landuse=aquaculture areas (most common class). "
      "Few ponds are mapped: most of the Mekong delta's shrimp ponds read as water or wetland in WorldCover."),
     (10, "salt", "Salt fields", "#d9d6cc", "Inside OpenStreetMap landuse=salt_pond areas (most common class)."),
-    (11, "wetland", "Wetland", "#6d9a78", "WorldCover herbaceous wetland (90)."),
-    (12, "mangrove", "Mangrove", "#2f6b52", "WorldCover mangroves (95)."),
-    (13, "bare", "Bare, sand, rock", "#cdb994", "WorldCover bare or sparse vegetation (60)."),
-    (14, "abroad", "Outside Vietnam", "#b8b2a2", "Land outside Vietnam's outline (terrain above 0 m): no land use is "
+    (11, "wetland", "Wetland", "#6a8a6a", "WorldCover herbaceous wetland (90)."),
+    (12, "mangrove", "Mangrove", "#4b6e56", "WorldCover mangroves (95)."),
+    (13, "bare", "Bare, sand, rock", "#b5a988", "WorldCover bare or sparse vegetation (60)."),
+    (14, "abroad", "Outside Vietnam", "#8f9480", "Land outside Vietnam's outline (terrain above 0 m): no land use is "
      "given (the land-use sources are read for Vietnam only)."),
-    (15, "land", "Land (no class)", "#b0a98f", "Inside Vietnam's outline with terrain above 0 m but no WorldCover pixel "
+    (15, "land", "Land (no class)", "#8c9378", "Inside Vietnam's outline with terrain above 0 m but no WorldCover pixel "
      "in the cell."),
 ]
 WC_TO_CLASS = {10: 4, 20: 5, 30: 6, 40: 3, 50: 7, 60: 13, 70: 6, 80: 1, 90: 11, 95: 12, 100: 6}

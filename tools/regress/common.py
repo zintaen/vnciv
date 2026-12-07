@@ -1,6 +1,7 @@
 """Shared helpers and constants of the regress checks (tools/regress/checks/*.py import them all with *)."""
 import json
 import os
+import re
 import secrets
 import time
 import urllib.request
@@ -79,6 +80,10 @@ def idle(name, url, live=None):
 # the day/night shading (ext/daynight) follow at once: it re-reads the time only on its minute tick, so a short check run
 # in the evening drew the real dusk (2D snow: grey caps, no white pixels).
 DAY = ("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')")
+# The same for a check's init (before the app loads, so every view starts on it; no "clock" event needed): Vietnam noon on
+# 2027-01-15, running at real speed (waits and animations go on), after the weather fixture's 12 h (no live weather). The
+# 3D look (light, fog, life) follows the hour the scene was entered at: unpinned, CI's shots depended on when it ran.
+RUN_CLOCK = "{ const p0 = performance.now(); Date.now = () => Date.parse('2027-01-15T05:00:00Z') + (performance.now() - p0); }"
 # The reason a wait before the expect may stay a fixed wait (tests/test_regress_waits.py: a wait there is a window on
 # purpose, never a guess at how long something takes): after __game.exit(), whose teardown is synchronous, the history
 # entry it drops and any error the teardown throws land in this window and fail the check.
@@ -162,8 +167,10 @@ ONE_EXPECT = "Object.values(S).every((l) => !l.length) || (console.log(JSON.stri
 # over the clock all slipped through; round 17: the chips are static in the fixed #conditions row, which is what is checked): every visible top-level floating box (each .panel and the named overlays, not
 # inside another one) must not overlap another by more than 2 px, except the pairs in ALLOW (a dialog meant to sit
 # over a sheet). Transient popups (search results, menus, the tooltip, modals) are left out.
+# the floating set, one definition: web/js/app/layout.js FLOATING (the zoombar avoids the same set)
+FLOATING = re.search(r'export const FLOATING = "([^"]+)"', (WEB / "js/app/layout.js").read_text()).group(1)
 OVERLAP = r"""((allow) => {
-  const SEL = ".panel, #topbar, #conditions, #attrib-mini, .toast, #toast, .gd-tip, .gd-try";
+  const SEL = "@FLOATING@";
   const SKIP = "#search-results, #share-pop, .tb-menu-list, #tooltip, .modal, [aria-modal='true'], .jr-lib-bg";
   const vis = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -185,7 +192,7 @@ OVERLAP = r"""((allow) => {
     if (w > 2 && h > 2 && !ok(top[i], top[j])) out.push(`${name(top[i])} x ${name(top[j])} (${Math.round(w)}x${Math.round(h)})`);
   }
   return out;
-})"""
+})""".replace("@FLOATING@", FLOATING)
 # (the guide is a tab of the province panel since phase G: nothing floats over a sheet.) Round 17: on desktops up to
 # 1180 px the province panel covers a right dock (a story, the borders) instead of leaving ~290 px of map beside both.
 OVERLAP_ALLOW = [["#city-panel", ".app-dock-right"]]
@@ -229,7 +236,7 @@ def sweep(name, frames, expect, vp=(1440, 900)):
 # The floating boxes at rest: every visible one's rectangle unchanged for 500 ms (a panel opened by a link or a script
 # slides in over a few hundred ms, and a data-filled one grows when its data lands; a fixed wait measured some of them
 # mid-way on a slow runner). The until's poll keeps the last layout in window.__still.
-STILL = ("(() => { const k = [...document.querySelectorAll('.panel, #topbar, #conditions, #attrib-mini, .toast, #toast, .gd-tip, .gd-try')]"
+STILL = ("(() => { const k = [...document.querySelectorAll('" + FLOATING + "')]"
          ".map((e) => { const r = e.getBoundingClientRect(); return e.getClientRects().length ? [r.x, r.y, r.width, r.height].map(Math.round).join() : ''; }).join('|');"
          " const o = window.__still, t = performance.now(); if (!o || o.k !== k) { window.__still = { k, t }; return false; } return t - o.t >= 500; })()")
 

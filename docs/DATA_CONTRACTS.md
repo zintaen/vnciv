@@ -2181,6 +2181,22 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   index into the leader's scene file `landmarks`, −1 = none) → the others get `{t: "stop", i, scene, by}`; the leader
   ticks "Guide the group" in 👥 and each landmark looked at (E) becomes the stop; members in that scene see a golden
   beam over it until they reach it (30 m).
+* **Chat** (owner 2026-12-06; `worker/chat.js`, `wordfilter.js`, the Room in `presence.js`; page: `ext/game/chat.js`,
+  `features/chat.js`; migration `0005_chat.sql`): the Worker sets header `X-Vnciv-Player: <account id>` on the
+  upgrade it forwards to the Room, from the session cookie (a client's own header is dropped). Client → room (≤ 600
+  UTF-16 units): `{t: "chat", text, near: true?}`, `{t: "report", m: <line id, 8 hex>}`, `{t: "block", k: [<chat key,
+  12 hex>, …≤ 30]}` (the whole list; it replaces the last), `{t: "age", ok: true}` (13 or older, once per account). Room → client: `welcome` gains `chat: "on" | "guest" |
+  "ban" | "age"` ("age": not yet confirmed 13+) (`until` with a ban) and each peer `k` (a signed-in player's chat key); `{t: "chat", id, from, k, name, text,
+  near: 1?}` to the sender and every signed-in, not-blocked player in reach; `{t: "chatx", s, until?}` with `s` =
+  `guest | ban | age | on | slow | link | contact | long | empty | reported` ("on" answers an `age`). Rules: ARCHITECTURE › Privacy. The page's `{t: "emote"}` /
+  `{t: "greet"}` are gone; the Room still relays them from old pages.
+* **Tag** (owner 2026-12-06; `Room.tag` in `presence.js`; page: `features/tag.js`, 🏃 in the chat panel; no key yet):
+  client → room `{t: "tag", a: "ask" | "yes" | "no", to: <socket id, 8 hex>}`, `{t: "tag", a: "hit" | "quit"}`.
+  Room → client `{t: "tag", a: "ask", from, name}`, `{a: "no", name}`, `{a: "go", w, name, it, left}` (the
+  challenger is "it"; `left` in ms, TAG_MS = 90 s), `{a: "it", it, left}` (a touch: the two last positions ≤ 3 m,
+  after a 3 s grace), `{a: "end", s: "quit" | "left", name?}`, `{a: "x", s: "guest" | "gone" | "far" | "busy" |
+  "slow" | "left"}`. Signed-in players only, within 30 m, one challenge per 5 s, blocks hide a player ("gone"). The
+  game lives on the two sockets' attachments; nothing is stored.
 * **Party page** (`party.js`): 👥 Nhóm (create, join by code, members with their scene and room, emotes, leave), a
   mini map (the 65 scenes as dots, the members on them; drawn on change only), the "join the trip" prompt (members in
   the leader's scene ride the same leg with `trip()`; elsewhere a toast), a joiner whose mate is in the same scene but

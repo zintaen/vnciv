@@ -282,6 +282,20 @@ Handoff 2026-12-01 (previous session):
   outside the hexes still have no tile beyond the scene discs and travel corridors: 48.8k z12 tiles inside Việt Nam
   with GHSL built-up ≥ 32 of 64 100 m pixels (101.9k at ≥ 16) are absent. Covering the ≥ 32 set roughly doubles the
   archive (~800 MB on the CDN, upload by the owner) and the build (~4-5 h). Ask the owner before doing it.
+- Zoom brief PR A (2026-12-06), left for later:
+  - DATA (archive build): the C14 street-tile archive has no tile at 1135–1138 / 1804–1807 (west TP.HCM, ~5 km west of
+    Dinh Độc Lập; getTile → null). There the city's block art stays inside the real footprints at s 25–40 (the owner's
+    "iso island" shot). Found with ext/world's gate (`__app.streets.gate`: its keys whose bldTiles entry has n 0, then
+    archive.js getTile on each). Check the builder's coverage of the TP.HCM bbox.
+  - With the 3D stream: draw the world's roads wider in the 2.5D band (roadGrowth past Rpx 300), so the lane fit lets
+    vehicles grow there. Today the sim traffic is 3–6 px at s 160 because the lanes are true width.
+  - Models mode, s 100–160: twofive's figures are drawn in their own pass over the world (z 95 over 94, no shared
+    depth), so a figure on the ground behind a tower shows on its facade (TP.HCM centre, s 160). The fix is to render the
+    queued figures in the world's pass with its depth and camera (twofive/layer.js end into atlas25d's scene).
+  - Few people at s 160 in a city centre: life2d's country plan has ~30 living items in a 1.9 × 1.3 km view at Dinh Độc
+    Lập (most of its items are stalls and furniture). The figure count comes from the plan's density, not the zoom.
+- The built site (tools/build.py dist + smoke_built.py, local 2026-12-06) requests /core/simworker.js without the js/ prefix: 404 ×3 in the phone deep-link run (the worker is at js/core/simworker.js); the sim then runs in-thread. Not seen in CI's smoke logs; find which entry's `new URL("../../core/simworker.js", import.meta.url)` resolves against the wrong base.
+- Phố tier at true scale (after #106, 2026-12-06): with people at true size (core/scale.js worldLaw, ≥ 6 px) fewer than 10 read in a TP.HCM block at s 160 although ~100 walkers are drawn a frame (grey figures on grey pavement). Make it lively by density along sidewalks and at markets and by contrast (lighter clothes, a small contact shadow), never by size.
 
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
@@ -395,6 +409,9 @@ Handoff 2026-12-01 (previous session):
   draws frames, so it does not cover this.
 
 ## feature (waves)
+- **ext/game built budget is full for this round** (2026-12-06, coordinator): 675.1 -> 675.8 (#102 fun mode) -> 679.8
+  (#103 chat), +0.70 %, the lazy rule's room used. ponytail: no more raises; a new game feature pays for itself (trim old
+  code or data in ext/game first, measured with test_payload_built) or asks the coordinator before any raise.
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
@@ -429,3 +446,10 @@ Handoff 2026-12-01 (previous session):
   poi.json (vertex mean of the largest ring, ext_poi.outline) fall outside their own ring: Tiền Hải, Thái Thụy, Bình
   Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
   so it needs a GBIF refetch.
+
+## build (any role)
+- **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`
+  comments through esbuild: ext/game carries about 6 kB raw (ground.js 33 lines, world/materials.js 18, post.js,
+  lmdraw.js, chars.js, assets.js), roughly 1.5-2 kB gzip of the ext/game built budget. Fix in tools/build.py: strip `//`
+  comments inside template literals that hold GLSL (`gl_`, `void main`, `#include`) in dist/, then rerun the shader
+  regress checks. Not urgent: the ext/game cap is 1000 kB since #116.

@@ -113,6 +113,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
   // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
   for (const t0 = performance.now(); blurred && performance.now() - t0 < 10000; ) F = await figures(ms, trace);
+  // (the city art's ground judged now, from the state the figures were drawn in: the awaits below (the roads, the
+  // bridges) let a lazy chunk (the sites, the lakes) move the blocks, and a walker drawn on a street read as on a block,
+  // Hà Nội s 14 on CI's first view, a different figure each run)
+  const blockAt = new Map(CA.cityGroundAt ? F.map((f) => [f, CA.cityGroundAt(w, f.x, f.y, Rpx)]) : []);
   // roads drawn at this zoom: the hex roads (not where a square's veil covers them) and the square's streets
   const hex = await roadsAt(Rpx, cam.scale), S = A.streets, va = WI.veilAlpha(Rpx);
   const scs = S ? [...S.scenes.values()].filter((sc) => Rpx >= 110 && sc.state === 2) : [];
@@ -133,7 +137,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const br = IMP.BRIDGE_REACH * w.grid.R, onBridge = (px, py) => (infra?.bridges || []).some((q) => { const dx = q[2] - q[0], dy = q[3] - q[1], u = Math.max(0, Math.min(1, ((px - q[0]) * dx + (py - q[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - q[0] - u * dx, py - q[1] - u * dy) <= br; });
   // on a built block: people and land animals standing inside a city-art block (render/art/city.js cityGroundAt 2), not
   // on its streets, parks or squares (owner 2026-12-03: figures packed among and on Vũng Tàu's houses)
-  const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && CA.cityGroundAt(w, f.x, f.y, Rpx) === 2) : [];
+  const built = CA.cityGroundAt ? landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && blockAt.get(f) === 2) : [];
   const river = landBased.filter((f) => (f.a.domain === "person" || f.a.domain === "animal") && land(f.x, f.y) && WT.waterDrawnAt(w, f.x, f.y, cam.scale, -1.5 / cam.scale) && !onBridge(f.x, f.y));
   // vessels on land (a catalog vessel, or a sheet's boat: models.js unit "len"; the ships, fishing boats and ferries of
   // ext/flows and ext/sacred are sheet stickers, no archetype): not over the sea, a lake's or the delta's water cells,
@@ -169,6 +173,20 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const pc = new Map(), t1 = F.find((f) => f.a?.domain === "person")?.t;
   let people = 0;
   for (const f of F) if (f.a?.domain === "person" && f.t === t1) { people++; const k = `${Math.floor(f.x * cam.scale / 128)},${Math.floor(f.y * cam.scale / 128)}`; pc.set(k, (pc.get(k) || 0) + 1); }
+  // lifeTall: the tallest person or animal drawn on a model in metres (unit m), css px (its true height × its drawn px per
+  // metre; 1.7 m without one; models mode: a 1.7 m person at the px per metre the 2.5D layer draws it at), and tilt: the 2.5D world's height px per metre here (0 off the band): a figure against the
+  // houses beside it (zoom brief: giants as tall as a house in TP.HCM's streets at s 160)
+  let lifeTall = 0, lifeTallAt = null;
+  for (const f of F) if ((f.a?.domain === "person" || f.a?.domain === "animal") && f.unitKind === "m" && f.u * (f.a.visual?.scale?.true_m?.[1] || 1.7) > lifeTall) { lifeTall = f.u * (f.a.visual?.scale?.true_m?.[1] || 1.7); lifeTallAt = `${f.sheet}:${f.id}`; }
+  const st2 = A.twofive?.stats;
+  if (st2 && st2.mode === "models") { // (models mode: the size the 2.5D layer draws each figure at, its trace: [sheet, id, px per m, carrier px, w, len, unit, h])
+    st2.trace = []; lifeTall = 0; lifeTallAt = null; // (what the hook was handed is the 2D law; the layer draws its own size)
+    for (let i = 0; i < 6; i++) { A.requestDraw(); await raf(); }
+    const C = await catalog();
+    for (const e of st2.trace) if (e[6] === "m" && !(e[3] > 0)) { const d = C.get(MD.modelFor(e[0], e[1], 0)?.asset)?.domain; if ((d === "person" || d === "animal") && e[2] * 1.7 > lifeTall) { lifeTall = e[2] * 1.7; lifeTallAt = `${e[0]}:${e[1]}`; } } // (a 1.7 m person at the px per metre it is drawn at: an umbrella or a hat above the head is not the figure's size)
+    st2.trace = null;
+  }
+  const tilt = (A.atlas25d?.stats?.q || 0) * cam.scale / 200;
   const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
   // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
   // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
@@ -211,6 +229,9 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
     swarm,
     people,
     peopleDens,
+    lifeTall: +lifeTall.toFixed(1),
+    lifeTallAt,
+    tilt: +tilt.toFixed(3),
     habitat: habitat.length,
     habitatAt: brief(habitat),
     overSea: sea.length,

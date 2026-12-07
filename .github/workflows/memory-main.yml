@@ -73,7 +73,21 @@ jobs:
           merge-multiple: true
           path: mem-main
       - id: k
-        run: echo "key=$(python3 tools/ci_memory.py key "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "key=$(python3 tools/ci_memory.py key "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+          echo "hist=$(python3 tools/ci_memory.py histkey)" >> "$GITHUB_OUTPUT"
+      # the churn history: each push's mean, the last few (tools/ci_memory.py history); the PRs judge churn against
+      # their median, not one measurement of main
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mem-hist
+          key: ${{ steps.k.outputs.hist }}-${{ github.sha }}
+          restore-keys: ${{ steps.k.outputs.hist }}-
+      - run: python3 tools/ci_memory.py history mem-hist/churn.json "$GITHUB_SHA" mem-main/main-*.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mem-hist
+          key: ${{ steps.k.outputs.hist }}-${{ github.sha }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mem-main
@@ -82,4 +96,4 @@ jobs:
         env:
           KEY: ${{ steps.k.outputs.key }}
         run: |
-          { echo "### Main's memory figures ($GITHUB_SHA), stored as $KEY"; echo; echo '```'; cat mem-main/main-*.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Main's memory figures ($GITHUB_SHA), stored as $KEY"; echo; echo '```'; cat mem-main/main-*.json; echo; echo "churn history: $(cat mem-hist/churn.json)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

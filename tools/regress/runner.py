@@ -318,7 +318,8 @@ def main():
                     + "".join(f"- {'RED, REAL BUG' if known[x].startswith('REAL BUG') else 'KNOWN'} (non-blocking) {x}: {known[x]}\n" for x in excused)
                     + "".join(f"- PASSING but listed as known {x}\n" for x in stale)
                     + f"\nknown_failures.txt lists {len(known)} checks\n")
-    sys.exit(1 if fails or not todo else 0)
+    # (none to run fails, unless files were named whose checks all run in their own jobs: memory, accuracy)
+    sys.exit(1 if fails or not (todo or os.environ.get("REGRESS_FILES")) else 0)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,9 @@ name: Gates
 # ~700 MB, hash-checked, cached by their hashes). Nothing reads data/raw or data/interim: the tests that need them
 # skip. No secrets are used.
 # Speed (owner 2026-12-07): a draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy);
-# marking it ready (`gh pr ready`, the ready_for_review event) and every later push run them all. A change to docs only
+# marking it ready (`gh pr ready`, the ready_for_review event) and every later push run them all. A draft also runs the
+# regress checks of every tools/regress/checks/*.py file it adds or changes (job regress-draft), so a broken new check
+# fails on the draft, not at a batch merge. A change to docs only
 # (tools/ci_changes.py: a whitelist) skips regress, memory and validate_world. The regress shards are balanced by each
 # check's recorded time (tools/regress/timings.json); main's memory figures come from the push to main when they are
 # stored for main's commit (memory-main.yml), else main is measured here. "gates" passes only when every gate the
@@ -38,6 +40,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       heavy: ${{ steps.p.outputs.heavy }}
+      checks: ${{ steps.p.outputs.checks }}
       main: ${{ steps.p.outputs.main }}
       key: ${{ steps.p.outputs.key }}
       cached: ${{ steps.c.outputs.cache-hit == 'true' }}
@@ -55,12 +58,13 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             main=$(git rev-parse HEAD^1)
             heavy=$(git diff --name-only HEAD^1 HEAD | python3 tools/ci_changes.py)
-            [ "$DRAFT" = true ] && heavy=false
+            # a draft: the checks files it adds or changes (diff against main's commit), comma-separated (REGRESS_FILES)
+            [ "$DRAFT" = true ] && heavy=false && checks=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- 'tools/regress/checks/*.py' | xargs -rn1 basename | paste -sd, -)
           else
             main=$(git ls-remote origin refs/heads/main | cut -f1); heavy=true
           fi
-          echo "main $main, heavy gates: $heavy (draft: ${DRAFT:-n/a})"
-          { echo "heavy=$heavy"; echo "main=$main"; echo "key=$(python3 tools/ci_memory.py key "$main")"; } >> "$GITHUB_OUTPUT"
+          echo "main $main, heavy gates: $heavy (draft: ${DRAFT:-n/a}), draft's checks files: ${checks:-none}"
+          { echo "heavy=$heavy"; echo "checks=$checks"; echo "main=$main"; echo "key=$(python3 tools/ci_memory.py key "$main")"; } >> "$GITHUB_OUTPUT"
       - id: c
         if: steps.p.outputs.heavy == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -271,6 +275,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  regress-draft:
+    name: regress (a draft's changed checks files)
+    needs: plan
+    # a draft that adds or changes tools/regress/checks/*.py runs those files' checks, as a shard does (retry once)
+    if: needs.plan.outputs.checks != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - run: python3 tools/store.py pull --web
+      - run: sh tools/ci_browser.sh
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Regress (the changed checks files)
+        env:
+          REGRESS_FILES: ${{ needs.plan.outputs.checks }}
+          REGRESS_NO_CMD: "1"
+          REGRESS_RETRY: "1"
+          REGRESS_FLAKES: regress-flakes.json
+        run: uv run --with $PW python tools/regress.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: regress-flakes-draft
+          path: regress-flakes.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   memory:
     name: memory ${{ matrix.tree }} ${{ matrix.part }}
     needs: plan
@@ -388,7 +424,7 @@ jobs:
     # not always(): a run cancelled by a newer one (cancel-in-progress, e.g. a draft marked ready) must not report a red
     # "gates" on the same commit beside the newer run's; a failed or failure-skipped need still fails below
     if: ${{ !cancelled() }}
-    needs: [plan, unit, i18n, build, data, validate-world, accuracy, regress, memory, memory-compare]
+    needs: [plan, unit, i18n, build, data, validate-world, accuracy, regress, regress-draft, memory, memory-compare]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate the plan asked for passed
@@ -397,9 +433,13 @@ jobs:
           HEAVY: ${{ needs.plan.outputs.heavy }}
           LIGHT: ${{ needs.unit.result }} ${{ needs.i18n.result }} ${{ needs.build.result }} ${{ needs.data.result }} ${{ needs.accuracy.result }}
           HEAVY_RESULTS: ${{ needs.validate-world.result }} ${{ needs.regress.result }} ${{ needs.memory.result }} ${{ needs.memory-compare.result }}
+          CHECKS: ${{ needs.plan.outputs.checks }}
+          DRAFT_REGRESS: ${{ needs.regress-draft.result }}
         run: |
-          echo "plan $PLAN (heavy gates: $HEAVY); fast gates: $LIGHT; heavy gates: $HEAVY_RESULTS"
+          echo "plan $PLAN (heavy gates: $HEAVY); fast gates: $LIGHT; heavy gates: $HEAVY_RESULTS; draft's checks ($CHECKS): $DRAFT_REGRESS"
           [ "$PLAN" = success ] || exit 1
           for r in $LIGHT; do [ "$r" = success ] || exit 1; done
           # (skipped only when the plan said so: a draft or docs only; a skip from a failed need fails here)
           for r in $HEAVY_RESULTS; do [ "$r" = success ] || { [ "$HEAVY" = false ] && [ "$r" = skipped ]; } || exit 1; done
+          # (skipped only when the plan listed no checks file: not a draft, or a draft that touches none)
+          [ "$DRAFT_REGRESS" = success ] || { [ -z "$CHECKS" ] && [ "$DRAFT_REGRESS" = skipped ]; } || exit 1

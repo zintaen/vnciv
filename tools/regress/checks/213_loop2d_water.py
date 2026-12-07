@@ -39,8 +39,12 @@ CHECKS = [
     # at s 25 and 40, Sông Sài Gòn under TP.HCM's blocks at s 14-25): the pixels on each river's centreline inside a city
     # hex are river blue (after 83-97%, before 11-28%). A river-name label, a mapped bridge or a landmark's medallion and plaque (a site: Cầu Long Biên at
     # Hà Nội s 40, 40/62 blue on CI) sits right on the centreline, so samples within 70 px of a river name (geo st.shown sx,
-    # sy), 60 px of a bridge span, 60 px of a site's base (w.siteAt) are left out; the rest read strict blue, the bar stays 75 % of n >= 20
-    dict(name="2D water: Sông Hồng through Hà Nội and Sông Sài Gòn through TP.HCM show over the city art (s 14-40)",
+    # sy), 60 px of a bridge span, 60 px of a site's base (w.siteAt) are left out; the rest read strict blue, the bar stays 75 % of n >= 20.
+    # Under reduced motion: the river boats (ext/street, rivers of rank <= 6, the same ones sampled here) and the ferries
+    # (ext/sacred) move on the river with the page's running time, so where they stood at the capture depended on the
+    # runner's speed (Hà Nội s 40 at 40-42/62 and 53-54/77 on CI, a ferry over the sampled line at Cầu Long Biên in a CI
+    # canvas; 77/77 here, the boats elsewhere by then). The movers are not what this check is about: the city art is.
+    dict(name="2D water: Sông Hồng through Hà Nội and Sông Sài Gòn through TP.HCM show over the city art (s 14-40)", reduced=True,
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/city.js'), import('./js/render/art/improvements.js'), __app.loadData('infrastructure')]).then(async ([m, C, IM, inf]) => { const BR = inf?.bridges || []; const A = __app, w = A.w, g = w.grid, cam = A.cam, cv = document.getElementById('map'), R = [];"
                        " for (const [x, y, s] of [[4131, 1511, 25], [4131, 1511, 40], [4586, 7224, 14], [4586, 7224, 25]]) { cam.stop?.(); cam.scale = cam.clampScale(s); cam.x = x; cam.y = y; cam.clamp?.(); A.requestDraw(); await new Promise((r) => setTimeout(r, 2500)); await m.settled(); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await new Promise((r) => setTimeout(r, 100));"

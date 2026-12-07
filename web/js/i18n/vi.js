@@ -4,9 +4,18 @@
 // in several, the later file wins and the clash is listed in CONFLICTS (tools/i18n/check_dups.mjs fails on it).
 import { FILES as core, merge } from "./vi-core.js";
 import { FILES as more } from "./vi-more.js";
+import chatDict from "./vi-chat.js";
+import funDict from "./vi-fun.js";
+import gameDict from "./vi-game.js";
+import game3Dict from "./vi-game3.js";
+import game4Dict from "./vi-game4.js";
+import game5bDict from "./vi-game5b.js";
+import game5dDict from "./vi-game5d.js";
+import gamesaveDict from "./vi-gamesave.js";
 import n14LayersDict from "./vi-n14-layers.js";
+import playlifeDict from "./vi-playlife.js";
 
-export const FILES = { ...core, ...more, "vi-n14-layers": n14LayersDict };
+export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-fun": funDict, "vi-game": gameDict, "vi-game3": game3Dict, "vi-game4": game4Dict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-gamesave": gamesaveDict, "vi-n14-layers": n14LayersDict, "vi-playlife": playlifeDict };
 export const VI = Object.create(null);
 /** [key, [[file, text], ...]] for every key translated differently in more than one file. */
 export const CONFLICTS = [];

@@ -1,5 +1,9 @@
 // Vietnamese translations (role-play mode: fun mode, web/js/ext/game/fun.js). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Fun mode": "Chế độ vui",
   "Jump": "Nhảy",
   "Traversal toys, each with its own switch": "Những trò di chuyển vui, mỗi trò một công tắc riêng",
@@ -19,3 +23,5 @@ export default {
   "Wall run": "Chạy trên tường",
   "Hold the run key beside a wall in the air; jump to kick off": "Giữ phím chạy khi ở trên không cạnh một bức tường; nhảy để bật ra",
 };
+addDict("vi-fun", D);
+export default D;

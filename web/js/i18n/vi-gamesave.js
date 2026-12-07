@@ -1,6 +1,10 @@
 // Vietnamese translations (role-play mode: the GameState and the end-to-end encrypted cloud save; web/js/ext/game/cloud.js,
 // mode.js). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Loaded your cloud save.": "Đã tải bản lưu trên mây của bạn.",
   "Sign in again to sync your cloud save.": "Hãy đăng nhập lại để đồng bộ bản lưu trên mây.",
   "Your cloud save comes from a newer version of this page. Reload the page to use it.": "Bản lưu trên mây được tạo bởi phiên bản mới hơn của trang. Hãy tải lại trang để dùng.",
@@ -22,3 +26,5 @@ export default {
   "Sign in to restore your character": "Đăng nhập để lấy lại nhân vật",
   "Sign-in failed. Check the email and PIN, try again in 15 minutes, or use Forgot PIN.": "Đăng nhập không thành công. Hãy kiểm tra email và mã PIN, thử lại sau 15 phút, hoặc dùng mục Quên PIN.",
 };
+addDict("vi-gamesave", D);
+export default D;

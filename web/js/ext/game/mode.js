@@ -7,6 +7,16 @@
 // G1: the first visit creates the character first (with a live preview) and opens the home city (or asks which city);
 // no teleport (G1.5, Anh): only walking and travel legs move the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
 // would sit inside a building, and buildings between it and the player turn see-through); the link carries game=<city>.
+// the mode's own dictionaries first (i18n.js addDict), before any module below runs t()
+import "../../i18n/vi-game.js";
+import "../../i18n/vi-game3.js";
+import "../../i18n/vi-game4.js";
+import "../../i18n/vi-game5b.js";
+import "../../i18n/vi-game5d.js";
+import "../../i18n/vi-fun.js";
+import "../../i18n/vi-chat.js";
+import "../../i18n/vi-playlife.js";
+import "../../i18n/vi-gamesave.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as L from "./logic.js";

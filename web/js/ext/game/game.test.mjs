@@ -17,8 +17,8 @@ assert.equal(L.heightOf([0, 0, 0, 0, 3, 0, 3, 3]), L.DEFAULT_H);
 // look codes round-trip and clamp
 const look = { hair: 2, outfit: 1, hat: 1, skin: 3, colour: 7, build: 2 };
 assert.equal(L.encodeLook(look), "211372");
-assert.deepEqual(L.decodeLook("211372"), look);
-assert.deepEqual(L.decodeLook("zzzzzz"), { hair: 0, outfit: 0, hat: 0, skin: 0, colour: 0, build: 0 });
+assert.deepEqual(L.decodeLook("211372"), { ...look, hairc: 0, bottom: 0 }); // (the hair and bottom colours: 0, as before them)
+assert.deepEqual(L.decodeLook("zzzzzz"), { hair: 0, outfit: 0, hat: 0, skin: 0, colour: 0, build: 0, hairc: 0, bottom: 0 });
 assert.equal(L.encodeLook({ hair: 99 }).length, 6);
 assert.match(L.encodeLook({ hair: 99 }), /^[0-9a-f]{1,6}$/); // what the worker accepts (cleanLook)
 // names: the same rule as the worker

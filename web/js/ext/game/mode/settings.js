@@ -26,6 +26,9 @@ for (const [order, action, k, group, label, run] of [
   [21, "ff", "f", G.vehicle, () => t("Fast-forward a trip"), (S) => { if (!S.cruise) return; S.cruise.c.ff = !S.cruise.c.ff; S.toast(S.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }],
   [30, "orbitL", "z", G.camera, () => t("Turn the view left")], [31, "orbitR", "x", G.camera, () => t("Turn the view right")],
   [32, "behind", "v", G.camera, () => t("View behind the player"), (S) => { S.yaw = S.ph; S.orbitT = -Infinity; S.kick(); }],
+  [33, "view", "l", G.camera, () => t("Next view"), (S) => S.nextView()],
+  [34, "shoulder", "o", G.camera, () => t("Swap shoulder"), (S) => S.swapShoulder()],
+  [35, "first", "i", G.camera, () => t("First person"), (S) => S.firstPerson()],
   [40, "passport", "p", G.world, () => t("Passport"), (S) => S.passport()],
   [41, "travel", "t", G.world, () => t("Travel"), (S) => S.travelDialog()],
   [42, "notebook", "j", G.world, () => t("Notebook"), (S) => S.notebook()],
@@ -110,6 +113,29 @@ export const settings = {
   applyView(id) {
     const v = VIEWS[id] || VIEWS.explore;
     this.fov = v[0]; this.dist = v[1] / Math.cos(this.pitch);
+  },
+  /** L: the next view preset (the Display tab's choice, kept); from first person, back to the current one. */
+  nextView() {
+    const ids = Object.keys(VIEWS), cur = get("vnciv-game-view", "explore");
+    const id = this.fp ? cur : ids[(ids.indexOf(cur) + 1) % ids.length];
+    if (this.fp) this.firstPerson(false, true);
+    set("vnciv-game-view", id); this.applyView(id); this.kick();
+    this.toast(`🎥 ${txt(VIEW_NAME[id] || VIEW_NAME.explore)} · ${VIEWS[id][0]}° · ${VIEWS[id][1]} m`);
+  },
+  /** O: the camera over the right shoulder, the left, then centred again (mode.js frame: SHOULDER m to the side). */
+  swapShoulder() {
+    this.shoulder = this.shoulder > 0 ? -1 : this.shoulder < 0 ? 0 : 1;
+    this.kick();
+    this.toast(`🎥 ${this.shoulder > 0 ? t("Over the right shoulder") : this.shoulder < 0 ? t("Over the left shoulder") : t("Centred behind")}`);
+  },
+  /** I (a phone: the 👁 button): the view from the player's eyes, or back behind them. On foot only (mode.js frame). */
+  firstPerson(on = !this.fp, quiet = false) {
+    if (on && !this.fp) this.pitch0 = this.pitch;
+    else if (!on && this.fp) this.pitch = this.pitch0 ?? Math.max(0.02, this.pitch); // (back to the arm's own tilt: first person looks up, below the arm's range)
+    this.fp = on;
+    this.$(".gm-fpbtn")?.setAttribute("aria-pressed", String(on));
+    this.kick();
+    if (!quiet) this.toast(`🎥 ${on ? t("First person") : txt(VIEW_NAME[get("vnciv-game-view", "explore")] || VIEW_NAME.explore)}`);
   },
   /** The on-screen frame counter (the role-play's own drawn frames a second; app/perfhud.js is the ?perf=1 meter). */
   showFps(on) {

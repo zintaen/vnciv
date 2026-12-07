@@ -38,7 +38,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
   function walkPos(t) {
     const dt = Math.min(0.5, Math.max(0, t - (lastWT ?? t))); lastWT = t;
     crowd.forEach((o, i) => { if (o.legs) stepWalker(o, dt, canGo, out3); else walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; WV[i] = out3[3]; });
-    separate(WP, onFoot);
+    separate(WP, onFoot, 12, WV); // (a standing walker holds its place: the one walking by steps aside)
     if (obstacles.length) stepRound(WP, obstacles, onFoot); // divlife: walkers step round the standing and seated groups (life3d.js setObstacles)
   }
   const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };

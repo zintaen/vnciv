@@ -1,6 +1,10 @@
 // Vietnamese translations (role-play mode: the free-text chat and tag (features/tag.js), web/js/ext/game/chat.js, features/chat.js and mode.js's
 // privacy notes). Keys are the exact English strings passed to t().
-export default {
+// Loaded with the mode, not at startup: mode.js imports this first, so the strings are merged (i18n.js addDict) before
+// any of its modules runs; the few the atlas shows without the mode are in vi-gameatlas.js.
+import { addDict } from "../i18n.js";
+
+const D = {
   "Chat": "Trò chuyện",
   "Chat (Enter)": "Trò chuyện (Enter)",
   "While you play online, other players see your display name, home province and avatar.": "Khi bạn chơi trực tuyến, người chơi khác thấy tên hiển thị, tỉnh quê và nhân vật của bạn.",
@@ -57,3 +61,5 @@ export default {
   "Chat is for players aged 13 and over. Asked once for your account.": "Trò chuyện dành cho người chơi từ 13 tuổi. Chỉ hỏi một lần cho tài khoản của bạn.",
   "Don't share personal information (phone number, address, school).": "Đừng chia sẻ thông tin cá nhân (số điện thoại, địa chỉ, trường học).",
 };
+addDict("vi-chat", D);
+export default D;

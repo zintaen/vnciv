@@ -1467,8 +1467,21 @@ def sample(name, T, fps, fn):
     return [T * i / n for i in range(n + 1)], poses
 
 # ================================================= vehicles ==========================================================
-def wheel_parts(A, r, w, rim="#b9bdc2", spokes=5, spoke_c="#7a7e83", thin=False):
-    """A wheel at the origin, axle along x, with spokes so that a spin shows."""
+def wheel_parts(A, r, w, rim="#b9bdc2", spokes=5, spoke_c="#7a7e83", thin=False, ring=False):
+    """A wheel at the origin, axle along x, with spokes so that a spin shows (ring: a bicycle's, an open tyre and rim
+    on wire spokes)."""
+    if ring:
+        n = 20
+        for k in range(n):
+            a = 2 * pi * (k + 0.5) / n
+            seg = 2 * pi * r / n * 1.08
+            A.add(box(w, w * 1.1, seg), TYRE, M(0, sin(a) * r, cos(a) * r, -a, 0, 0))
+            A.add(box(w * 0.7, w * 0.5, seg * 0.92), rim, M(0, sin(a) * (r - w * 0.7), cos(a) * (r - w * 0.7), -a, 0, 0))
+        A.add(cyl(0.03, 0.03, w + 0.06, 8), "#55595e", M(0, 0, 0, 0, 0, pi / 2))
+        for k in range(spokes):
+            a = 2 * pi * k / spokes
+            A.add(box(0.006, r * 0.96, 0.006), spoke_c, M((k % 2 - 0.5) * 0.02, sin(a) * r * 0.48, cos(a) * r * 0.48, -a + pi / 2, 0, 0))
+        return
     A.add(cyl(r, r, w, 14), TYRE, M(0, 0, 0, 0, 0, pi / 2))
     A.add(cyl(r * 0.66, r * 0.66, w + 0.01, 12), rim, M(0, 0, 0, 0, 0, pi / 2))
     A.add(cyl(r * 0.16, r * 0.16, w + 0.04, 8), "#55595e", M(0, 0, 0, 0, 0, pi / 2))
@@ -1514,17 +1527,18 @@ class VB:
             self.steer["pos"] = tuple(c * k for c in self.steer["pos"])
 
 
-def bike_common(B, rw, wb_f, wb_r, tw):
+def bike_common(B, rw, wb_f, wb_r, tw, pegs=True, **wk):
     S = BIKE0["seat"]
     head_pt = (0, 0.95, wb_f - 0.27)
     rake = atan2(head_pt[2] - wb_f, head_pt[1] - rw)  # negative: the axis leans back
     B.steer = dict(pos=(0, rw, wb_f), rake=rake)
-    B.wheel("wheel_f", (0, rw, wb_f), rw, tw, under="steer", spokes=5)
-    B.wheel("wheel_r", (0, rw, wb_r), rw, tw * 1.1, spokes=5)
+    wk = {"spokes": 5, **wk}
+    B.wheel("wheel_f", (0, rw, wb_f), rw, tw, under="steer", **wk)
+    B.wheel("wheel_r", (0, rw, wb_r), rw, tw * 1.1, **wk)
     B.anchors["seat"] = (S[0], S[1], S[2])
     B.anchors["seat2"] = (0, S[1], S[2] - 0.42)
     fx, fz = BIKE0["foot"]
-    for sx in (1, -1):  # passenger pegs under seat2's feet
+    for sx in (1, -1) if pegs else ():  # passenger pegs under seat2's feet
         B.part("body", ground=True).add(cyl(0.018, 0.018, 0.14, 5), DARK, M(sx * (fx + 0.02), BIKE0["foot_y"] - 0.02, S[2] - 0.42 + fz, 0, 0, pi / 2))
     # handlebar on the steering pivot: grips where the ride clip puts the hands
     st = B.part("steer")
@@ -1581,6 +1595,40 @@ def v_underbone(B):
     st.add(box(0.22, 0.14, 0.16), W, M(0, gy + 0.02, gz + 0.06, -0.2), tint=1, bev=0.04)
     st.add(sphere(0.06, 8, 5), "#fff3c4", M(0, gy - 0.02, gz + 0.15, 0, 0, 0, 1, 0.8, 0.6))
     st.add(box(0.16, 0.07, 0.42), W, M(0, rw + 0.14, wf + 0.04, 0.3), tint=1, bev=0.03)
+
+
+@vehicle("bicycle", "xe đạp (a town bicycle with a front basket and a rear rack), ridable: steering pivot with the front wheel, pedals where the ride clip puts the feet, the saddle at the seat anchor; paint A = frame", "#2f6a58", "bike", "ride")
+def v_bicycle(B):
+    rw, wf, wr = 0.3, 0.5, -0.5
+    S = BIKE0["seat"]
+    st = bike_common(B, rw, wf, wr, 0.03, pegs=False, ring=True, spokes=12)
+    B.anchors.pop("seat2", None)
+    b = B.part("body", ground=True)
+    fy = BIKE0["foot_y"]
+    fx, fz = BIKE0["foot"]
+    head, bb, top = (0, 0.84, wf - 0.24), (0, 0.27, S[2] + fz - 0.12), (0, S[1] - 0.1, S[2] + 0.04)
+    for p, q in ((top, head), ((0, 0.78, wf - 0.23), bb), (bb, top)):
+        b.add(sweep([p, q], 0.022, 6), W, tint=1)                                                        # the diamond frame
+    for sx in (1, -1):
+        b.add(sweep([(sx * 0.05, bb[1], bb[2]), (sx * 0.055, rw, wr)], 0.014, 5), W, tint=1)             # chain stays
+        b.add(sweep([(sx * 0.03, top[1] + 0.02, top[2] - 0.02), (sx * 0.055, rw, wr)], 0.013, 5), W, tint=1)  # seat stays
+    b.add(cyl(0.016, 0.016, 0.1, 6), "#b9bdc2", M(0, S[1] - 0.06, S[2] + 0.02))                         # seat post
+    b.add(box(0.15, 0.06, 0.26), DARK, M(0, S[1] - 0.03, S[2]), bev=0.025)                               # saddle (top = seat anchor)
+    b.add(cyl(0.07, 0.07, 0.02, 12), "#8a8e93", M(0.06, bb[1], bb[2], 0, 0, pi / 2))                     # chainring
+    b.add(cyl(0.02, 0.02, 2 * fx + 0.02, 6), "#55595e", M(0, bb[1], bb[2], 0, 0, pi / 2))                # crank axle
+    for sx in (1, -1):  # cranks up to the pedals, the pedals where the ride clip's feet rest
+        b.add(sweep([(sx * fx, bb[1], bb[2]), (sx * fx, fy - 0.03, S[2] + fz)], 0.012, 5), "#55595e")
+        b.add(box(0.09, 0.02, 0.1), "#2a2622", M(sx * (fx + 0.02), fy - 0.02, S[2] + fz))
+    b.add(box(0.012, 0.012, 0.6), "#55595e", M(0.07, 0.29, (bb[2] + wr) / 2, 0.03))                      # chain
+    b.add(box(0.2, 0.02, 0.36), "#3a3d42", M(0, rw * 2 + 0.06, wr + 0.04))                                # rear rack
+    for sx in (1, -1):
+        b.add(sweep([(sx * 0.09, rw * 2 + 0.05, wr + 0.18), (sx * 0.06, rw, wr)], 0.008, 4), "#3a3d42")
+    b.add(box(0.06, 0.012, 0.5), "#3a3d42", M(0, rw * 2 + 0.01, wr - 0.04, 0.5))                          # rear fender
+    gx, gy, gz = BIKE0["grip"]
+    st.add(box(0.32, 0.22, 0.24), "#9a7440", M(0, gy - 0.16, gz + 0.2), bev=0.02)                         # a rattan basket on the bars
+    st.add(box(0.28, 0.04, 0.2), "#6e5230", M(0, gy - 0.05, gz + 0.2))
+    st.add(box(0.05, 0.012, 0.42), "#3a3d42", M(0, rw * 2 + 0.01, wf + 0.02, -0.45))                      # front fender
+    st.add(sphere(0.035, 6, 4), "#fff3c4", M(0, gy - 0.3, gz + 0.34))                                     # lamp
 
 
 def rsec(w, y0, y1, z, c=0.12):

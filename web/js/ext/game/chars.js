@@ -85,6 +85,21 @@ function painted(g, a, b, skin) {
   if (!out) paintedCache.set(key, (out = paint(g, a, b, skin)));
   return out;
 }
+/** Hair recoloured (the player's choice): each vertex keeps its shade relative to the mesh's mean, in the new colour. */
+function hairTint(g, hex) {
+  const key = `${g.uuid}|hair|${hex}`;
+  let out = paintedCache.get(key);
+  if (out) return out;
+  out = paint(g);
+  const base = g.attributes.color.array, n = base.length / 3, c = hex3(hex), col = new Float32Array(n * 3);
+  let m = 0;
+  for (let i = 0; i < n; i++) m += base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11;
+  m = m / n || 1;
+  for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
+  out.setAttribute("color", new BufferAttribute(col, 3));
+  paintedCache.set(key, out);
+  return out;
+}
 function paint(g, a, b, skin) {
   const out = new BufferGeometry();
   for (const k in g.attributes) out.setAttribute(k, g.attributes[k]);
@@ -352,7 +367,7 @@ export const TURN_RATE = 9;
 const BUILD = [0.93, 1, 1.07]; // logic.js LOOK.build: slim, medium, broad (width only: the stride stays true)
 
 class Character {
-  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hat: prop id | null, build: 0..2, lod: 0 | 1} */
+  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, build: 0..2, lod: 0 | 1} */
   constructor(id, o = {}) {
     const s = L.m.characters[id];
     this.id = id; this.spec = s; this.lod = o.lod || 0;
@@ -363,7 +378,7 @@ class Character {
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
     this.mesh.material = L.mat;
     this.meshes = [this.mesh];
-    this.hairMesh = null;
+    this.hairMesh = null; this.hairColor = o.hairColor || null;
     if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
     this.hat = o.hat === undefined ? s.hat : o.hat;
     this.skin = o.skin || s.skin;
@@ -393,7 +408,7 @@ class Character {
     this.cards?.removeFromParent(); this.cards = null; this.cardsKey = key;
     const g = key && L.cards.get(key);
     if (!g) return;
-    const h = new SkinnedMesh(g, cardMaterial());
+    const h = new SkinnedMesh(this.hairColor ? hairTint(g, this.hairColor) : g, cardMaterial());
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
     this.mesh.parent.add(h); this.cards = h;
@@ -405,7 +420,7 @@ class Character {
     if (this.hairMesh) { this.hairMesh.removeFromParent(); this.meshes = [this.mesh]; this.hairMesh = null; }
     const g = style && L.hair.get(`hair_${style}_${this.spec.body}`);
     if (!g) return;
-    const h = new SkinnedMesh(g, L.mat);
+    const h = new SkinnedMesh(this.hairColor ? hairTint(g, this.hairColor) : g, L.mat);
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
     this.mesh.parent.add(h);

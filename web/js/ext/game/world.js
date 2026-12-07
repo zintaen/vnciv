@@ -100,8 +100,8 @@ export async function buildWorld(C, opts) {
   const sky = new Color("#cfe0ea");
   scene.background = sky;
   // desktop sees past the scene to the G4 country terrain around it (hills, rice, forest) before the haze closes in
-  const FAR = phone ? 950 : 3000; // (the haze closes at 3 km: past it the country's trees and houses were 1.2 M triangles of sky colour)
-  w.fog0 = [phone ? 70 : 150, FAR]; // the linear haze (systems/sky.js folds the hour's exponential term into it)
+  const FAR = 3000; // (the haze closes at 3 km: past it the country's trees and houses were 1.2 M triangles of sky colour; a phone too since 2026-12-07: its 950 m read as a white wall from any height, and the tiles it hid were loaded anyway)
+  w.fog0 = [150, FAR]; // the linear haze (systems/sky.js folds the hour's exponential term into it)
   scene.fog = new Fog(sky, ...w.fog0);
   const camera = new PerspectiveCamera(55, 1, 0.5, FAR + 150); // nothing past the haze is drawn (55°: logic.js CAM.fov)
   camera.layers.enableAll(); // 0 the scene, 1 the labels (the post chain draws them last)
@@ -233,7 +233,7 @@ export async function buildWorld(C, opts) {
   const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy) : walk.top(x, y, r) > z + 0.5 ||
     (z < 8 && (!!w.sp?.occ?.hit(x, y, r, (k) => k !== skip) || (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)))) ||
     (z < 2 && (!!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy)));
-  return { solidAt, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  return { solidAt, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
 }
 
 // The lifecycle's own stage between the systems that build the scene and those that wait for its first frame (the

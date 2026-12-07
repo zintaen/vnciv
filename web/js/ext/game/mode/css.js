@@ -9,6 +9,8 @@ export function injectCss() {
 // Notes on the rules below (kept out of the CSS string, which ships as written):
 // - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom on a phone: the joystick, 💬 and the sources step out of its way
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
+// - .gm-fpbtn: first person on a touch screen (I on a keyboard; L and O, the view presets and the shoulder, are desktop keys; the presets are in ⚙️ Display too)
+// - .gm-jumpbtn: a touch screen's jump (features/fun.js; Space on a keyboard), above the chat and first person's 👁
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
 // - .gm-srcbtn: the sources (owner 2026-12-06, every screen): a one-line credit, the full note one click away (the licences ask for it to be reachable)
 // - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
@@ -49,6 +51,9 @@ const CSS = `
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-card { position: absolute; }
 .gm-chatbtn { position: absolute; right: 8px; bottom: 34px; }
+.gm-fpbtn { display: none; position: absolute; right: 8px; bottom: 84px; } .gm-touch .gm-fpbtn { display: block; } .gm-fpbtn[aria-pressed="true"] { border-color: var(--gold-bright, #ecd08e); }
+.gm-jumpbtn { position: absolute; right: 8px; bottom: 134px; font-size: 22px; min-width: 52px; min-height: 52px; touch-action: none; }
+.gm:has(.gm-set:not([hidden])) .gm-jumpbtn { visibility: hidden; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
@@ -65,7 +70,7 @@ const CSS = `
 .gm-fps { position: absolute; left: 8px; bottom: 40px; font: 12px ui-monospace, monospace; color: #9f9; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 .gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
 .gm-touch .gm-stick { display: block; }
-.gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn, .gm-srcbtn, .gm-note) { visibility: hidden; }
+.gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn, .gm-fpbtn, .gm-srcbtn, .gm-note) { visibility: hidden; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
 .gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
@@ -120,6 +125,8 @@ const CSS = `
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 200px; }
   .gm-chatbtn { bottom: 64px; }
+  .gm-fpbtn { bottom: 114px; }
+  .gm-jumpbtn { bottom: 164px; }
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
   .gm-note { font-size: 9.5px; }
 }

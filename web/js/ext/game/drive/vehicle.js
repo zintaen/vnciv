@@ -12,6 +12,9 @@ export const KINDS = {
   underbone: { alat: 6, group: "bike", vmax: 24, rev: 2, accel: 3, brake: 7, wb: 1.25, steer: 0.6, grip: 9, r: 0.9, bike: true },
   sedan: { alat: 7, group: "car", vmax: 42, rev: 5, accel: 3.4, brake: 8, wb: 2.7, steer: 0.55, grip: 6, r: 2.2 },
   suv: { alat: 6.5, group: "car", vmax: 40, rev: 5, accel: 3.1, brake: 8, wb: 2.8, steer: 0.52, grip: 5.5, r: 2.3 },
+  // the player's own xe đạp (B, owner 2026-12-06: 9.5 m/s pedalling, 12.7 with Shift): pace = the pedalling cap; free =
+  // no off-road slowdown (the player rides on grass and sidewalks as they walk there)
+  bicycle: { alat: 5, group: "bike", vmax: 12.7, pace: 9.5, rev: 1, accel: 4.5, brake: 6, wb: 1.16, steer: 0.6, grip: 9, r: 0.6, bike: true, free: true },
   bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
 };
 const OFFROAD = 0.45; // top speed share away from any road (pavements, grass): arcade
@@ -27,7 +30,9 @@ export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
 /** The speed the gas holds on a road: its limit (a motorbike BIKE_PACE of it), never over the kind's top speed; with
  * boost (Shift) or off any road graph, the top speed (the speed chip then warns when over the limit). */
 export function cruiseCap(st, boost = false, vmax = KINDS[st.kind].vmax) {
-  return boost || !st.limit ? vmax : Math.min(vmax, st.limit * (KINDS[st.kind].bike ? BIKE_PACE : 1));
+  const K = KINDS[st.kind];
+  if (K.pace) return boost ? vmax : Math.min(vmax, K.pace); // (a bicycle: the rider's own pace, any road)
+  return boost || !st.limit ? vmax : Math.min(vmax, st.limit * (K.bike ? BIKE_PACE : 1));
 }
 
 /**
@@ -44,7 +49,7 @@ export function stepVehicle(st, input, dt, env = {}) {
   // the road under the vehicle: limit and lane hint
   const nr = env.graph?.near(st.x, st.y, ROAD_D) || null;
   st.onRoad = !!nr; st.limit = nr ? limitOf(nr.e, K.group) : null; st.hint = nr ? laneHint(nr, st) : null;
-  const vmax = K.vmax * (nr || !env.graph ? 1 : OFFROAD);
+  const vmax = K.vmax * (nr || !env.graph || K.free ? 1 : OFFROAD);
   // speed: near-full pull up to the cap, then it holds there (3D-4: was a taper to the top speed, sluggish to 40 km/h)
   const cap = cruiseCap(st, input.boost, vmax);
   if (thr > 0 && st.v >= -0.2) st.v += K.accel * thr * Math.max(0, 1 - (Math.max(0, st.v) / cap) ** 3) * dt;

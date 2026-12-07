@@ -19,6 +19,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
   const lmFades = [], LM_FADE = 0.6;
   let lmBusy = 0;
   const lmGeo = landmarkModels(C, ground);
+  w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
     // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their
@@ -186,5 +187,39 @@ function landmarkModels(C, ground) {
     const hd = new Vector3(head.x, ground(head.x, head.y) + 14, -head.y), dir = Math.atan2(head.x - tail.x, -(head.y - tail.y));
     parts.push([new SphereGeometry(3.2, 12, 10), "#d9a521", M(hd.x, hd.y, hd.z, 0, dir, 0, 1, 0.8, 1.5)], [new ConeGeometry(0.8, 3, 6), "#b3801a", M(hd.x, hd.y + 3, hd.z, -0.5, dir)]);
   }
+  for (const r of C.statues || []) at(r, statue(r)); // (owner 2026-12-06: Lý Thái Tổ, Trần Hưng Đạo, … on their plinths)
   return parts.length ? merge(parts) : null;
+}
+
+/** A statue (landmarks.json "Tượng …" rows, tier C: no model, no OSM outline) on a granite plinth: a robed standing
+ *  figure from primitives (our own silhouette, not a likeness), bronze, or white stone for a sacred one (Phật, Quan Âm,
+ *  Đức Mẹ, Bồ Tát, Thánh); turned by its id (OSM gives no facing). (mode.js C.statues: not the dove, not the rice ear.) */
+export function statue(r) {
+  // (bronze with its green patina, lit parts a shade lighter so the form reads at a distance; white stone for a sacred one)
+  const sacred = /Phật|Quan Âm|Đức Mẹ|Đức Bà|Bồ Tát|Thánh/i.test(r.name);
+  const [c, hi, lo] = sacred ? ["#e6e2d6", "#f4f1ea", "#c9c4b6"] : ["#4f5a44", "#6f7d5f", "#363d2e"], g = "#8d8a84", s = 1.9, y = 4.65;
+  let h = 0; for (const ch of String(r.id || r.name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // a "Tượng đài" (a monument: Lý Thái Tổ's figure is 4.6 m on its plinth) at full size; any other "Tượng" (a churchyard's
+  // Đức Mẹ, a memorial figure) at half (OSM gives no height: never drawn larger than such a statue is)
+  const k = /^Tượng đài/i.test(r.name) ? 1 : 0.5;
+  const yaw = (h % 360) * (Math.PI / 180), R = new Matrix4().makeRotationY(yaw).scale(new Vector3(k, k, k)), P = (m) => R.clone().multiply(m);
+  const cyl = (r0, r1, l, n = 12) => new CylinderGeometry(r0 * s, r1 * s, l * s, n), ball = (r0) => new SphereGeometry(r0 * s, 12, 9);
+  // a limb from (x, y, z) (figure units) leaning a radians forward from upright, l long: its middle, and its far end
+  const limb = (x, yy, z, a, l) => [[x, yy + Math.cos(a) * l / 2, z + Math.sin(a) * l / 2], [x, yy + Math.cos(a) * l, z + Math.sin(a) * l]];
+  const at = (p, rx = 0, rz = 0) => P(M(p[0] * s, y + p[1] * s, p[2] * s, rx, 0, rz));
+  const [ua, el] = limb(0.3, 1.95, 0.02, 0.75, 0.52), [fa, hand] = limb(el[0], el[1], el[2], 0.35, 0.46); // the right arm raised ahead
+  return [
+    // the plinth: a step, the block with a darker plaque on its face, a cornice
+    [box(5, 0.5, 5), g, P(M(0, 0.25, 0))], [box(3.4, 3.8, 3.4), "#9a958c", P(M(0, 2.4, 0))], [box(1.7, 1.0, 0.06), "#6d6962", P(M(0, 2.8, 1.72))],
+    [box(3.9, 0.35, 3.9), g, P(M(0, 4.47, 0))],
+    // the figure (our own robed silhouette, not a likeness), about 2.6 × s tall, facing +z
+    [cyl(0.29, 0.46, 1.4, 16), c, at([0, 0.7, 0])], // robe
+    [cyl(0.31, 0.31, 0.09, 16), lo, at([0, 1.42, 0])], // sash
+    [cyl(0.26, 0.3, 0.52, 14), c, at([0, 1.72, 0])], // torso
+    [ball(0.15), hi, at([-0.28, 1.94, 0])], [ball(0.15), hi, at([0.28, 1.94, 0])], // shoulders
+    [cyl(0.08, 0.09, 0.12, 8), c, at([0, 2.04, 0])], [ball(0.15), hi, P(M(0, y + 2.22 * s, 0, 0, 0, 0, 1, 1.15, 1))], // neck, head
+    ...(sacred ? [] : [[cyl(0.11, 0.15, 0.15, 12), lo, at([0, 2.43, 0])]]), // a hat
+    [cyl(0.07, 0.085, 0.55, 8), c, at([-0.33, 1.68, 0], 0, 0.1)], [cyl(0.06, 0.075, 0.5, 8), c, at([-0.36, 1.2, 0.07], -0.2)], [ball(0.07), hi, at([-0.37, 0.93, 0.12])], // the left arm down
+    [cyl(0.07, 0.085, 0.52, 8), hi, at(ua, 0.75)], [cyl(0.06, 0.075, 0.46, 8), hi, at(fa, 0.35)], [ball(0.07), hi, at(hand)], // the right arm raised ahead
+  ];
 }

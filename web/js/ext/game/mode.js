@@ -7,7 +7,17 @@
 // G1: the first visit creates the character first (with a live preview) and opens the home city (or asks which city);
 // no teleport (G1.5, Anh): only walking and travel legs move the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
 // would sit inside a building, and buildings between it and the player turn see-through); the link carries game=<city>.
-import "../../i18n/vi-look3d.js"; // (first: the game's look-and-feel strings, merged before its modules run)
+// the mode's own dictionaries first (i18n.js addDict), merged before any module below runs t()
+import "../../i18n/vi-look3d.js";
+import "../../i18n/vi-game.js";
+import "../../i18n/vi-game3.js";
+import "../../i18n/vi-game4.js";
+import "../../i18n/vi-game5b.js";
+import "../../i18n/vi-game5d.js";
+import "../../i18n/vi-fun.js";
+import "../../i18n/vi-chat.js";
+import "../../i18n/vi-playlife.js";
+import "../../i18n/vi-gamesave.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as L from "./logic.js";
@@ -25,6 +35,7 @@ import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
+const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
@@ -43,6 +54,8 @@ const IDLE_MS = 3000; // auto (desktop, no choice saved): 60 fps while the playe
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
+const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
 const volSaved = () => { try { return Math.min(1, Math.max(0, +(localStorage.getItem("vnciv-game-volume") ?? 0.6))); } catch { return 0.6; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
@@ -131,6 +144,7 @@ class Session {
       <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
       <div class="gm-card" role="dialog" aria-modal="false" hidden></div>
       <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">💬</button>
+      <button type="button" class="gm-btn gm-fpbtn" data-act="fp" aria-pressed="false" title="${esc(t("First person"))}" aria-label="${esc(t("First person"))}">👁</button>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
       <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© OpenStreetMap · ${esc(t("Sources"))} ▾</button>
@@ -258,7 +272,7 @@ class Session {
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
     let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
     let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
-    try { [C, , look, sched, coreRoads] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href })]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    try { [C, , look, sched, coreRoads] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href })]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -299,7 +313,7 @@ class Session {
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
+    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); } });
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
@@ -369,6 +383,7 @@ class Session {
       else if (a === "sound") this.toggleSound();
       else if (a === "settings") this.panel();
       else if (a === "use") this.use();
+      else if (a === "fp") this.firstPerson();
       else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();
@@ -423,7 +438,7 @@ class Session {
         pinch = 1;
       } else {
         this.yaw += (e.clientX - p[0]) * 0.006;
-        this.pitch = Math.max(0.02, Math.min(1.45, this.pitch + (e.clientY - p[1]) * 0.004));
+        this.pitch = Math.max(this.fp ? -1.1 : 0.02, Math.min(1.45, this.pitch + (e.clientY - p[1]) * 0.004)); // (first person: up to 73° up)
         this.orbitT = performance.now() / 1000; // (the view stays where it was turned: no swing back while dragging or soon after)
         ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       }
@@ -549,27 +564,39 @@ class Session {
     // camera: third person behind the player; the arm stops short of the first building volume on it (scene blocks
     // and the street tiles' buildings), so the camera is never inside or behind a wall (no persistent dither: the
     // see-through hole is off, world/materials.js HOLE)
-    const tx = this.px, ty = g + L.CAM.aim, tz = -this.py, B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
-    // trailing follow (logic.js CAM_LAG): the boom hangs from a pivot that eases after the player, so a run pulls the view
-    // out a little and a turn swings it round; a jump (a spawn, a trip, getting on a vehicle far off) snaps it
-    const P = (this.camT ||= [tx, this.py, ty]);
-    if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - this.py, P[2] - ty) > 25) P.splice(0, 3, tx, this.py, ty);
-    else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (this.py - P[1]) * k; P[2] += (ty - P[2]) * k; }
-    const lx = P[0] - tx, ly = P[1] - this.py, lz = P[2] - ty;
-    let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist, pit = this.pitch, arm = 1, len = want;
-    let ex = 0, ey = 0, ez = 0;
-    for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
-      const c = Math.cos(pit) * want;
-      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
-      ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
-      arm = B.ray(tx, this.py, L.CAM.aim + hz, tx + ex, this.py + ey, L.CAM.aim + hz + ez);
-      if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
+    const fp = this.fp && !car && !this.cruise; // first person (I, mode/settings.js firstPerson): on foot only
+    this.me.visible = !fp;
+    if (fp) { // the eye at the head, looking along the view's heading; a drag up or down tilts it (pitch, from the arm's rest)
+      const e = g + EYE, d = Math.max(-1.3, Math.min(1.3, this.pitch - L.CAM.pitch)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+      this.camT = null; this.camF = 1; this.camD = 8; // (the post chain's focus: the street a few steps ahead sharp)
+      this.world.camera.position.set(this.px, e, -this.py);
+      this.world.camera.lookAt(this.px + sy * Math.cos(d), e - Math.sin(d), -(this.py + cy * Math.cos(d)));
+    } else {
+      const B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), ty = g + L.CAM.aim;
+      // over a shoulder (O, mode/settings.js swapShoulder): the rig moves SHOULDER m to the player's right or left, short of a wall
+      const so = (this.shoulder || 0) * SHOULDER, sh = so ? B.ray(this.px, this.py, L.CAM.aim + (this.funZ || 0), this.px + cy * so, this.py - sy * so, L.CAM.aim + (this.funZ || 0)) : 0;
+      const tx = this.px + cy * so * sh, py = this.py - sy * so * sh, tz = -py;
+      // trailing follow (logic.js CAM_LAG): the boom hangs from a pivot that eases after the player, so a run pulls the view
+      // out a little and a turn swings it round; a jump (a spawn, a trip, getting on a vehicle far off) snaps it
+      const P = (this.camT ||= [tx, py, ty]);
+      if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - py, P[2] - ty) > 25) P.splice(0, 3, tx, py, ty);
+      else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (py - P[1]) * k; P[2] += (ty - P[2]) * k; }
+      const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
+      let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist, pit = this.pitch, arm = 1, len = want;
+      let ex = 0, ey = 0, ez = 0;
+      for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
+        const c = Math.cos(pit) * want;
+        const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
+        ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
+        arm = B.ray(tx, py, L.CAM.aim + hz, tx + ex, py + ey, L.CAM.aim + hz + ez);
+        if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
+      }
+      const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
+      const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
+      this.camD = len * this.camF;
+      this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
+      this.world.camera.lookAt(tx, ty, tz);
     }
-    const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
-    const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
-    this.camD = len * this.camF;
-    this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
-    this.world.camera.lookAt(tx, ty, tz);
     // the field of view widens a little with speed: +2° running, up to +8° at a vehicle's speed
     const sp = car ? Math.abs(car.st.v) : moved, fovT = this.fov + (car ? 8 * Math.min(1, sp / 12) : sp > pace[0] + 0.5 ? 2 : 0);
     const cam = this.world.camera, fv = cam.fov + (fovT - cam.fov) * (dt > 0 ? 1 - Math.exp(-dt / 0.3) : 1);
@@ -699,15 +726,16 @@ class Session {
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
+    if (!best) best = this.answer("offer") || null; // (nothing near: a feature's standing offer, features/bike.js B)
     if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
-    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.p === this.near.p))) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
         const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
-          : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
-        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf("use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
+          : best.kind === "vehicle" ? (best.p.kind === "bicycle" ? t("Get on the bicycle") : VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
+        pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf(best.key || "use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;
   }
@@ -853,7 +881,7 @@ class Session {
     const look = L.decodeLook(c.look);
     this.mustCreate = first;
     const states = [...this.app.data.states].sort((a, b) => a.name.localeCompare(b.name, "vi"));
-    const sel = (k, opts) => `<label>${esc(t({ hair: "Hair", outfit: "Outfit", hat: "Hat", skin: "Skin tone", colour: "Clothes colour", build: "Build" }[k]))}<select data-look="${k}">${opts.map((o, i) => `<option value="${i}"${look[k] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
+    const sel = (k, opts) => `<label>${esc(t({ hair: "Hair", outfit: "Outfit", hat: "Hat", skin: "Skin tone", colour: "Clothes colour", build: "Build", bottom: "Trousers or skirt", hairc: "Hair colour" }[k]))}<select data-look="${k}">${opts.map((o, i) => `<option value="${i}"${look[k] === i ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
     const d = this.dialog(`<h2>${esc(first ? t("Create your character") : t("Your character"))}</h2>
       <p class="gm-muted">${esc(t("Kept in this browser. Online, others see only the name, home province and look."))}</p>
       ${first && net.apiHost() ? `<p><button type="button" class="gm-btn gm-restore" data-x="restore">🔑 ${esc(t("Sign in to restore your character"))}</button></p>` : ""}
@@ -865,6 +893,7 @@ class Session {
         <fieldset><legend>${esc(t("Look"))}</legend>
           ${sel("hair", L.LOOK.hair.map((x) => t(x)))}${sel("outfit", L.LOOK.outfit.map((x) => t(x)))}${sel("hat", L.LOOK.hat.map((x) => t(x)))}
           ${sel("skin", L.LOOK.skin.map((_, i) => t("Tone {n}", { n: i + 1 })))}${sel("colour", L.LOOK.colour.map((_, i) => t("Colour {n}", { n: i + 1 })))}${sel("build", L.LOOK.build.map((x) => t(x)))}
+          ${sel("bottom", L.LOOK.bottom.map((x, i) => (i ? t("Colour {n}", { n: i }) : t(x))))}${sel("hairc", L.LOOK.hairc.map((x, i) => t(["Natural", "Dark brown", "Brown", "Grey"][i])))}
         </fieldset>
         <p class="gm-err" role="alert"></p>
         <div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(first ? t("Start exploring") : t("Save"))}</button>${first ? leave : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Cancel"))}</button>`}</div>
@@ -908,7 +937,7 @@ class Session {
     this.lookWant = code;
     if (!this.world) return;
     const me = this.figure(code), car = this.live.car; // the rigged character when loaded (as enter() builds it)
-    if (!me.userData.char) this.live.init(code).then((ok) => { if (ok && S === this && this.lookWant === code) this.setLook(code); }); // (its LOD0 streams in: swapped in when it lands)
+    if (!finalFigure(me)) this.live.init(code).then((ok) => { if (ok && S === this && this.lookWant === code && !finalFigure(this.me)) this.setLook(code); }); // (its LOD0 streams in: swapped in when it lands)
     if (car && !me.userData.char) return; // (only a rigged figure can sit on the vehicle: the old one stays)
     me.visible = this.me.visible; me.position.copy(this.me.position); me.rotation.copy(this.me.rotation);
     this.me.removeFromParent(); this.me.userData.dispose?.();
@@ -1044,9 +1073,9 @@ class Session {
     g.visible = lab.visible = false; lab.center.set(0.5, 0); lab.renderOrder = 11; // (its bottom edge on the head: frame(), clearTop; drawn over a neighbour's chat bubble, so the name stays readable)
     this.world.scene.add(g, lab);
     this.peers.set(p.id, { ...p, g, lab, cx: p.x, cy: p.y, seen: p.x || p.y ? Date.now() : 0, placed: !!(p.x || p.y) });
-    if (!g.userData.char) this.live?.init(p.look).then((ok) => {
+    if (!finalFigure(g)) this.live?.init(p.look).then((ok) => { // (the chibi, or LOD1 while LOD0 streams in: LOD0 when it lands)
       const q = this.peers.get(p.id), n = ok && q?.g === g && this.live.figure(p.look, false);
-      if (!n) return;
+      if (!finalFigure(n)) return;
       n.visible = g.visible; this.world.scene.remove(g); g.userData.dispose?.(); this.world.scene.add(n); q.g = n;
     });
   }
@@ -1093,7 +1122,7 @@ class Session {
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
-  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
+  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · offer() → an item when nothing is near · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
   // events(m) · chatLine(m) · chatState(m) · tag(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)

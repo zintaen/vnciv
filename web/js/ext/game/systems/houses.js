@@ -11,6 +11,7 @@ import { lookTags, blocker } from "../logic.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, roofTex, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
+import { free } from "../../../core/util.js";
 /** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
 export const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 
@@ -22,7 +23,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
   const lmRows = C.lmRows || [], lmHide = hidden(lmRows);
   // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
-  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]);
+  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]).concat((C.statues || []).map((r) => [r.x, r.y, 6])); // (a statue's own small OSM block: its plinth, drawn by systems/landmarks.js)
   // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
   // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
   const under = new Set();
@@ -164,9 +165,10 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
 } });
 
 /** The tiles' far boxes (geom.js pack: {position, color, uv, kitc, index, groups by mat}, in scene metres) as one: the
- *  arrays end to end, the indices regrouped by material (each offset by its tile's first vertex). */
+ *  arrays end to end, the indices regrouped by material (each offset by its tile's first vertex). Each tile's arrays
+ *  are freed as they are copied (core/util.js free: at once, not at the next GC), so the join holds about one copy. */
 function joinFar(fars) {
-  const cat = (k) => { if (!fars[0][k]) return undefined; const a = new fars[0][k].constructor(fars.reduce((n, f) => n + f[k].length, 0)); let o = 0; for (const f of fars) { a.set(f[k], o); o += f[k].length; } return a; };
+  const cat = (k) => { if (!fars[0][k]) return undefined; const a = new fars[0][k].constructor(fars.reduce((n, f) => n + f[k].length, 0)); let o = 0; for (const f of fars) { a.set(f[k], o); o += f[k].length; free(f[k]); f[k] = null; } return a; };
   const byMat = new Map();
   let v0 = 0, n = 0;
   for (const f of fars) {
@@ -180,6 +182,7 @@ function joinFar(fars) {
     for (const [ix, st, c, off] of list) for (let i = 0; i < c; i++) index[o++] = ix[st + i] + off;
     groups.push({ start, count: o - start, mat });
   }
+  for (const f of fars) { free(f.index); f.index = null; }
   const one = { position: cat("position"), color: cat("color"), uv: cat("uv"), kitc: cat("kitc"), index, groups };
   return one; // (not `return {`: systems.test.mjs reads a top-level `return {` as a build's hooks)
 }

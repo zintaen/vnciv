@@ -30,7 +30,8 @@ and with the web/dev archives, every node test, i18n untranslated 0, `regen.py -
 payload budgets, full `validate_world`, the regress suite in 13 shards balanced by each check's time
 (`tools/regress/timings.json`; rules-2D in sprites and models mode included), and the memory gate measured on the PR
 head against main's figures (`tools/ci_memory.py`; stored on each push to main by `memory-main.yml`, else measured in
-the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy, ~8 min); regress,
+the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy, ~8 min), plus the
+regress checks of each `tools/regress/checks/*.py` file it adds or changes (job regress-draft); the full regress,
 memory and validate_world run once it is marked ready and on every later push, and are skipped for a change to docs
 only (`tools/ci_changes.py`). Main is
 protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here
@@ -75,6 +76,8 @@ to tell the two apart.
 On one machine, regress, perf_heap, full validate_world, sweeps, Blender and big builds run one at a time across its
 sessions:
 `sh tools/heavy.sh <command…>`. It waits for the shared lock and for load ≤ 12, and runs the command with nice -n 10.
+Iterate on local regress checks with the GPU (the default); use `REGRESS_SW_GL=1` only for one final confirmation
+(software GL is 5–10x slower).
 Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary checks 8795–8799. Stop your servers when done.
 
 ## Budgets (owner decisions; never raise one without asking the owner)

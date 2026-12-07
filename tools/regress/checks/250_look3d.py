@@ -63,14 +63,54 @@ _HUD = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTim
         " const street = document.querySelector('.gm-street').textContent, ward = document.querySelector('.gm-ward').textContent, clock = document.querySelector('.gm-clock b').textContent;"
         " const p0 = [G.px, G.py]; k('m'); await T(300); const map = !!document.querySelector('.gm-dialog:not([hidden]) canvas.gm-bigmap'); await T(600); const stay = Math.hypot(G.px - p0[0], G.py - p0[1]) < 0.5; G.closeDialog(); /* (M on the street, standing still: the map never moves the player) */"
         " /* (a landmark on land: one in a lake, like Tháp Rùa, puts the player ashore at once, out of its reach, before the near check runs on a slow page) */ let lm = null, lt = ''; for (const it of G.world.items.filter((i) => i.kind === 'landmark').sort((p, q) => Math.hypot(p.x - G.px, p.y - G.py) - Math.hypot(q.x - G.px, q.y - G.py)).slice(0, 8)) { G.px = it.x; G.py = it.y - Math.min(3, it.r / 2); for (let i = 0; i < 25 && document.querySelector('.gm-lmtitle').hidden; i++) await T(200); const title = document.querySelector('.gm-lmtitle'); if (!title.hidden) { lm = it.data; lt = title.textContent; break; } }"
-        " k('y'); await T(300); const nu = G.minimap.north; k('y');"
-        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu }; })()")
+        " k('y'); await T(300); const nu = G.minimap.north; k('y'); /* (the ward in at most 2 lines, the longest kind: TP.HCM's; the weather and °C beside the clock when the file is fresh) */ const wd = document.querySelector('.gm-ward'); wd.textContent = 'Phường Sài Gòn, TP. Hồ Chí Minh'; const wl = Math.round(wd.getBoundingClientRect().height / parseFloat(getComputedStyle(wd).lineHeight || 15)); G.clock = { ...G.clock, weather: { stale: false, value: { t: 31.4, cloud: 80, mm: 0 } } }; for (let i = 0; i < 25 && !/°C/.test(txt('.gm-clock small')); i++) await T(200); const wx = txt('.gm-clock small');"
+        " return { cols: cols.size, turned: b0 !== b1, street, ward, clock, lt, lm: lm?.name, map, stay, nu, wl, wx }; })()")
 CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and ward, clock, landmark title on arrival, M map without moving, Y north-up",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-northup')",
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD),
                           ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
-                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true && S.r.wl <= 2 && / · 31°C$/.test(S.r.wx) || (console.log(JSON.stringify(S)), false)"))
+# Call your bike (owner 2026-12-06): with nothing near, the prompt offers B; B parks the player's own xe đạp within 2 m,
+# E gets on, W pedals at most 9.5 m/s and Shift boosts to at most 12.7 (drive/vehicle.js KINDS.bicycle); off again,
+# the bike stays where it was left (myBike). The character dialog offers the bottom and hair colours. (The speed nears
+# its cap from below: the saved speeds are read as "near the cap, never over". The ride runs in game time: the window
+# blurred (no drawn frames), the mode's own update stepped at 30 Hz with the keys held (W, then W + Shift), 6 s each
+# (a software-drawn runner draws ~2 frames a second and each frame's dt is capped at 0.1 s, so a wall-clock wait for the
+# speed ran past 90 s there); the highest speed of each part is kept, the caps themselves pinned in features.test.mjs.)
+_BIKE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
+         " const seg = (() => { for (const r of G.C.roads) { if (r[0] > 3) continue; for (let i = 1; i + 3 < r.length; i += 2) { const [ax, ay, bx, by] = r.slice(i, i + 4); if (Math.hypot(bx - ax, by - ay) > 160 && Math.max(Math.abs(ax), Math.abs(ay)) < 600) return [ax, ay, bx, by]; } } return null; })();"
+         " if (seg) { const L = Math.hypot(seg[2] - seg[0], seg[3] - seg[1]), ux = (seg[2] - seg[0]) / L, uy = (seg[3] - seg[1]) / L; G.px = seg[0] + ux * 4 + uy * 3; G.py = seg[1] + uy * 4 - ux * 3; G.yaw = G.ph = Math.atan2(ux, uy); await T(1500); } /* (a straight street 160 m long: room for the pace and the boost) */"
+         " const offer = G.near?.kind === 'callbike' ? /B/.test(document.querySelector('.gm-prompt').textContent) : !!G.near; /* (something else near takes the prompt) */"
+         " k('keydown', 'b'); k('keyup', 'b'); await T(400); const b = G.myBike(), d = b ? Math.round(Math.hypot(b.x - G.px, b.y - G.py) * 10) / 10 : null;"
+         " k('keydown', 'e'); k('keyup', 'e'); await T(600); const kind = G.live.car?.st.kind;"
+         " return { offer, d, kind }; })()")
+_SPD = "Math.round(Math.abs(__game.live.car.st.v) * 100) / 100"
+_RIDE = lambda keys: ("(() => { const G = __game, k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); dispatchEvent(new Event('blur'));"
+                      f" for (const key of {keys!r}) k('keydown', key); let ts = performance.now(), top = 0;"
+                      " for (let i = 0; i < 180; i++) { G.update(1 / 30, (ts += 1000 / 30)); top = Math.max(top, Math.abs(G.live.car.st.v)); }"
+                      " return { v: Math.round(Math.abs(G.live.car.st.v) * 100) / 100, top: Math.round(top * 100) / 100 }; })()")
+CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E gets on, 9.5 m/s pedalling and 12.7 boosted; the bottom and hair colour choices",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE,
+                   steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _BIKE),
+                          ("save", "pace", _RIDE(["w"])), ("save", "boost", _RIDE(["w", "Shift"])),
+                          ("js", _K + " __k('keyup', 'w'); __k('keyup', 'Shift'); dispatchEvent(new Event('focus')); __game.live.car.st.v = 0; __k('keydown', 'e'); __k('keyup', 'e')"), ("wait", 800, "off the bike"),
+                          ("save", "left", "!__game.live.car && !!__game.myBike()"),
+                          ("save", "dlg", "(__game.charDialog(false), [!!document.querySelector('.gm-dialog [data-look=bottom]'), !!document.querySelector('.gm-dialog [data-look=hairc]')])"),
+                          ("js", "__game.closeDialog(); __game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.offer && S.r.d !== null && S.r.d < 2.2 && S.r.kind === 'bicycle' && S.pace.v > 9.3 && S.pace.top <= 9.51 && S.boost.v > 12.4 && S.boost.top <= 12.71 && S.left && S.dlg[0] && S.dlg[1] || (console.log(JSON.stringify(S)), false)"))
+# Statues and park grass (owner 2026-12-06): Hoàn Kiếm's "Tượng đài Lý Thái Tổ" (landmarks.json, tier C) stands on its
+# plinth (C.statues; the plinth is solid: no walking through it); a desktop grows grass blades on a city park's lawn
+# (cover.js inside the square: instances while the player stands in a park).
+_STATUE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), s = G.C.statues.find((r) => r.name === 'Tượng đài Lý Thái Tổ');"
+           " const solid = !!s && !!G.world.solid(s.x, s.y, 0.5);"
+           " const pk = G.C.parks.map((p) => { let x = 0, y = 0, n = p.length / 2; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return [x / n, y / n]; }).filter(([x, y]) => G.stream?.inPark?.(x, y) != null).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];"
+           " if (pk) { G.px = pk[0]; G.py = pk[1]; } for (let i = 0; i < 60 && !(G.stream?.cover?.stats().instances > 0); i++) await T(500);"
+           " return { statue: !!s, solid, park: !!pk, grass: G.stream?.cover?.stats().instances || 0 }; })()")
+CHECKS.append(dict(name="look3d: the Lý Thái Tổ statue stands (solid plinth); grass blades on a city park's lawn (desktop)",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE,
+                   steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _STATUE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.statue && S.r.solid && S.r.park && S.r.grass > 50 || (console.log(JSON.stringify(S)), false)"))
 # The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
 # once idle (3 s); a phone stays at 30 whatever it does; a saved choice wins (the check above).
 _FPS = "Math.round(__game.frameMs * 10) / 10"
@@ -100,3 +140,30 @@ CHECKS.append(dict(name="look3d: no shore line on a pool or pond (every water bo
                    url="#game=hcm", ready="!!window.__app", init=_SAVE.replace("city: 'hn'", "city: 'hcm'"),
                    steps=[_LOADED, ("save", "r", _WATER), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.small >= 10 && S.r.lit === 0 && S.r.lake > 0.9 || (console.log(JSON.stringify(S)), false)"))
+# One person, one design (owner 2026-12-06: a chibi in a nón lá stood among the rigged people): from the first frame the
+# characters' library is in (the crowd's rigged people can be drawn), the player is a rigged figure (its LOD1 while its
+# LOD0 streams in), never the procedural avatar; another player joining is the crowd's rigged figure too.
+_POLL = ("; (() => { window.__bad = 0; let lib = false; setInterval(() => import('./js/ext/game/chars.js').then((c) => { lib = c.charIds().length > 0; }).catch(() => {}), 100);"
+         " const f = () => { const m = window.__game?.me; if (m && lib) { if (m.userData.char) window.__rig ??= 1; else window.__bad++; } requestAnimationFrame(f); }; requestAnimationFrame(f); })()")
+_PEOPLE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
+           " for (let i = 0; i < 300 && !G.me.userData.char; i++) await T(200);"
+           " G.addPeer({ id: 'look3d-peer', name: 'Mai', home: 'HN', look: '021050', x: G.px + G.cellOff[0] + 3, y: G.py + G.cellOff[1] });"
+           " const p = G.peers.get('look3d-peer'), peer = !!p?.g.userData.char; G.dropPeer('look3d-peer');"
+           " return { me: !!G.me.userData.char, bad: window.__bad, peer }; })()")
+CHECKS.append(dict(name="look3d: one person, one design: the player is rigged (never the chibi) once the characters load; another player too",
+                   url="#game=hn", ready="!!window.__app", init=_SAVE + _POLL,
+                   steps=[_LOADED, ("save", "r", _PEOPLE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.me && S.r.bad <= 2 && S.r.peer || (console.log(JSON.stringify(S)), false)"))
+# The HUD on a phone (390 px: the top bar wraps to two rows): the minimap, the street and ward and the clock clear of the
+# top bar's chips and of the welcome card, and of each other.
+_HUDPHONE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)); await G.hudP; await G.minimap.ready;"
+             " for (let i = 0; i < 50 && !document.querySelector('.gm-street').textContent; i++) await T(200);"
+             " const box = (e) => e.getBoundingClientRect(), vis = (e) => { const r = box(e); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };"
+             " const hud = ['.gm-mini', '.gm-place', '.gm-clock'].map((q) => document.querySelector(q)), other = [...document.querySelectorAll('.gm-top *'), document.querySelector('.gm-card')].filter((e) => e && vis(e));"
+             " const hit = (a, b) => { const p = box(a), q = box(b); return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1; };"
+             " const bad = []; hud.forEach((h, i) => { for (const o of other) if (hit(h, o)) bad.push(h.className + ' × ' + o.className); for (const g of hud.slice(i + 1)) if (hit(h, g)) bad.push(h.className + ' × ' + g.className); });"
+             " return { bad, n: other.length, card: !!document.querySelector('.gm-card') && vis(document.querySelector('.gm-card')) }; })()")
+CHECKS.append(dict(name="look3d (phone): the HUD clear of the top bar, the welcome card and itself",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE + "; localStorage.setItem('vnciv-lang', 'vi')",  # (Vietnamese: the owner's, and the longer chips)
+                   steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUDPHONE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.r.n > 3 && S.r.bad.length === 0 || (console.log(JSON.stringify(S)), false)"))

@@ -84,6 +84,7 @@ export function install(app) {
   addEventListener("animationend", moved, true);
   const ro = new ResizeObserver(soon);
   ro.observe(document.body);
+  ro.observe(el); // (its own size: the fonts landing, the language)
   new MutationObserver((ms) => { if (ms.some((m) => !el.contains(m.target))) soon(); })
     .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden", "style"] });
   show(); place();

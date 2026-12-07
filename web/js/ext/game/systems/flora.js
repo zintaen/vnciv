@@ -68,7 +68,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     return { mid: mk(tgs[k], false), mids: mk(tgs[k], true), low: mk(lowTG[k], false) }; // (mids: inside the shadow box, casting)
   });
   /** The distance (camera → tree) where the procedural trees give way to the far ones. */
-  const TREE_D = () => (phone || w.lodTier === "clean" ? 80 : 150);
+  const TREE_D = () => (phone || w.lodTier === "clean" ? 80 : 220); // (desktop 220, owner 2026-12-06: the full shapes farther; the same instance buffers, no GPU memory)
   const tbAt = [Infinity, Infinity, 0];
   function tbucket() {
     const { turned, wedgeNow, inWedge, inShadow, FAR_R } = w;
@@ -93,7 +93,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     draw: tbucket,
     view(x, y) {
       for (const tt of treeTiles) {
-        const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 0.95;
+        const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * (phone ? 0.95 : 1.45); // (desktop: the kit trees a tile farther; their meshes exist already)
         if (tt.near) tt.near.visible = n;
         if (n !== tt.nearOn) { tt.nearOn = n; tbAt[0] = Infinity; }
       }

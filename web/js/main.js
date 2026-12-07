@@ -2077,7 +2077,9 @@ async function main() {
     /** The cached map's symbol-scale stamps drawn live over it (drawSymbols; tools: web/dev/probe2d.js zoomCheck). */
     mapSymbols: () => cache.sym || [],
     /** Is the map on screen the current one (no static render pending or under way)? (tools: tools/regress waits on it) */
-    mapCurrent: () => !!cache.vp && cache.key === cacheKey() && !soon.gen && !holdTimer,
+    // (and no cross-fade under way: a new picture landing in the same view fades in over ~0.4 s, so a read then mixes
+    // the old and new pictures; CI's squares2d read footprints half-faded, cover 0.47)
+    mapCurrent: () => !!cache.vp && cache.key === cacheKey() && !soon.gen && !holdTimer && !fade.vp,
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);

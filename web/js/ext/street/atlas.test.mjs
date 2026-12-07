@@ -37,4 +37,15 @@ const ctx = { globalAlpha: 1, drawImage() { order.push(1); } };
 q.flush(ctx); // no 2.5D layer in node: nothing drawn, queue emptied
 assert.equal(q.n, 0);
 assert.equal(ctx.globalAlpha, 1);
+// a figure is drawn exactly where its layer tested the ground (a float32 queue moved one of ~200k by 5e-4 map units
+// across a block's edge: regress 211 "stand on no drawn building" flaked on CI)
+{
+  const { setProbe } = await import("../twofive/hook.js"), seen = [], X = 4067.9672750613645, Y = 7651.06673144283;
+  setProbe((sheet, c, id, v, dx, dy, x, y) => seen.push([x, y]));
+  const q2 = spriteQueue(2);
+  q2.push("x", 0, 1, 0, 0, X, Y, 1, 1);
+  q2.flush({});
+  setProbe(null);
+  assert.deepEqual(seen, [[X, Y]]);
+}
 console.log("atlas ok:", need.length, "kinds with models");

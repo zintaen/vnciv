@@ -65,11 +65,13 @@ SHOT = ("(set) => { const G = __game, C = G.world.camera, up = new C.up.construc
         " return { ...m, shimmer: __pm.shimmer(a, b, c), diag: __diag(C) }; }")
 _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = __game, out = {}, shot = " + SHOT + ";"
         " document.querySelectorAll('.gm > :not(canvas)').forEach((e) => e.style.visibility = 'hidden');"
+        " const built = () => new Promise((ok) => { /* the country's queue built with the frames held: on CI's two cores the drawing took the idle time the stream builds in (1 tile in 120 s, 33 queued) */"
+        "   window.__hold = true; const e = Date.now() + 240000, i = setInterval(() => { const s = G.stream?.stats; if ((s && s.builds > 0 && !s.queued) || Date.now() > e) { clearInterval(i); ok(); } }, 100); });"
         " const quiet = () => new Promise((ok) => { /* the scene settled: country tiles in, the fog eased to its hour, no resource, no country tile loaded or built, none queued, no street tile built, for 4 s (max 120 s: then the log says so). CI's tiles come through the server's CDN relay, slowly: a check that saw only its 4 s of calm shot an empty country (loads 0, the browser's resource list full at 250) */"
         "   const n = () => [Math.round(G.world.scene.fog?.near || 0), Math.round(G.world.scene.fog?.far || 0), performance.getEntriesByType('resource').length, G.stream?.stats.loads, G.stream?.stats.builds, G.stream?.stats.queued, G.stream?.detail?.stats.builds].join(); let k = n(), t = Date.now(), e = t + 120000;"
         "   const i = setInterval(() => { if (n() !== k) { k = n(); t = Date.now(); } if ((Date.now() - t > 4000 && !G.stream?.stats.queued && G.stream?.stats.tiles > 0) || Date.now() > e) { clearInterval(i); window.__late = Date.now() > e; ok(); } }, 100); });"
         " for (const [tod, h, kinds] of [['noon', 12, ['street', 'air']], ['dusk', 18, ['street']]]) {"
-        "   G.setHour(h); window.__resume(); await T(4000); await quiet(); window.__hold = true; await T(150);"
+        "   G.setHour(h); window.__resume(); await T(4000); await built(); window.__resume(); await quiet(); window.__hold = true; await T(150);"
         "   for (const k of kinds) out[k + '-' + tod] = shot(" + "{" + ", ".join(f"{k}: {v}" for k, v in CAMS.items()) + "}" + "[k]); }"
         " window.__resume(); return out; })()")
 # the baseline (software GL, 1440×900, DPR 1): two local software-GL runs of main 55b8fee1 with the clock pinned and the

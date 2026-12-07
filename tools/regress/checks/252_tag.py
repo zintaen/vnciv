@@ -56,3 +56,32 @@ CHECKS.append(dict(name="peers: another player is the rigged character of their 
                                         " return [p.g.userData.char.id, __game.me.userData.char?.id, ghost, p.lab.visible, !!p.g.parent]; })()"),
                           ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.p[0] && S.p[0] === S.p[1] && S.p[2] === false && S.p[3] === true && S.p[4] === true || (console.log(JSON.stringify(S.p)), false)"))
+# phone (390 x 844, the top bar's chips on three rows): the tag card opens under the chips (--gm-top), a chat bubble and
+# another player's name plate hang below the top bar (mode.js clearTop), the plate sits on the head (the rig's head top
+# + 0.2 m, not the old chibi's 2.6 m), and the settings tabs wrap instead of cutting the last one's name
+_RECT = "(e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }"
+_HIT = "(a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1"
+_SPR = ("(s) => { const G = __game, cam = G.world.camera, v = s.position.clone().project(cam), H = innerHeight, W = innerWidth, h = s.scale.y * cam.projectionMatrix.elements[5] * H / 2,"
+        " w = s.scale.x * cam.projectionMatrix.elements[5] * H / 2, y = (1 - v.y) / 2 * H, x = (v.x + 1) / 2 * W; return [x - w / 2, y - (1 - s.center.y) * h, x + w / 2, y + s.center.y * h]; }")
+_OVER = ("(() => { const R = " + _RECT + ", hit = " + _HIT + ", spr = " + _SPR + ", G = __game, Q = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length);"
+         " const top = Q('.gm-top > *').map(R), p = G.peers.get('zz000001'), card = R(document.querySelector('.gm-chaseask'));"
+         " const sprites = [spr(p.lab), ...G.bubbles.map((b) => spr(b.s))];"
+         " return { card: top.some((t) => hit(t, card)), sprites: sprites.filter((s) => top.some((t) => hit(t, s))).length, n: sprites.length,"
+         " each: sprites.filter((s, i) => sprites.some((o, j) => j < i && hit(o, s))).length, wide: G.bubbles.filter((b) => spr(b.s)[2] - spr(b.s)[0] > innerWidth * 0.62).length,"
+         " plate: Math.round((p.lab.position.y - G.world.surface(p.cx, p.cy) - p.g.userData.top) * 100) / 100, head: p.g.userData.top }; })()")
+CHECKS.append(dict(name="tag/chat (phone): the tag card, chat bubbles (≤ 60 % wide) and a name plate clear the top bar's chips and each other; the plate sits on the head; the settings tabs wrap; the open panel has no control over it",
+                   url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app",
+                   steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
+                          ("js", ROOM.replace("x: __game.px + __game.cellOff[0] + 2, y: __game.py + __game.cellOff[1]", "x: __game.px + Math.sin(__game.ph) * 3.5 + __game.cellOff[0], y: __game.py + Math.cos(__game.ph) * 3.5 + __game.cellOff[1]")),
+                          ("until", "__game.peers.get('zz000001')?.g.userData.char && __game.peers.get('zz000001').g.visible", 60000),
+                          ("js", "__game.hooks('tag', {t: 'tag', a: 'ask', from: 'zz000001', name: 'Bình'}); __game.bubble('me', 'Xin chào cả nhà, hôm nay trời đẹp quá!', 60000); __game.bubble('zz000001', 'Chào Lan!', 60000); __game.kick()"),
+                          ("until", f"(__game.kick(), __game.bubbles.length === 2) && !{Q}('.gm-chaseask').hidden && __game.frames > (window.__f0 ??= __game.frames) + 2", 30000),
+                          ("save", "o", _OVER),
+                          ("js", "document.querySelector('.gm-chaseask [data-tag=no]').click(); document.querySelector('.gm-gear').click()"),
+                          ("until", "document.querySelectorAll('.gm-tab').length >= 4", 10000),
+                          ("save", "tabs", "(() => { const box = document.querySelector('.gm-tabs').getBoundingClientRect(); return [...document.querySelectorAll('.gm-tab')].filter((b) => b.getBoundingClientRect().right > box.right + 1 || b.scrollWidth > b.clientWidth + 1).length; })()"),
+                          # the open panel: no bottom control (the joystick, 💬, the sources) shows over it
+                          ("save", "panel", "(() => { const R = " + _RECT + ", hit = " + _HIT + ", set = R(document.querySelector('.gm-set'));"
+                                            " return [...document.querySelectorAll('.gm-stick, .gm-chatbtn, .gm-srcbtn, .gm-note')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && hit(R(e), set)).map((e) => e.className); })()"),
+                          ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+                   expect="S.o.card === false && S.o.n === 3 && S.o.sprites === 0 && Math.abs(S.o.plate - 0.2) < 0.01 && S.o.head > 1.4 && S.o.head < 2 && S.o.each === 0 && S.o.wide === 0 && S.tabs === 0 && S.panel.length === 0 || (console.log(JSON.stringify(S)), false)"))

@@ -124,7 +124,7 @@ function riversLayer(app, st) {
       const cv = app.cam.view?.(), a = cv ? o.toScreen(cv.x0, cv.y0) : [0, 0], c = cv ? o.toScreen(cv.x1, cv.y1) : [W, H];
       let vx0 = clamp(a[0], 0, W), vy0 = clamp(a[1], 0, H), vx1 = clamp(c[0], 0, W), vy1 = clamp(c[1], 0, H);
       if (vx1 - vx0 < 100 || vy1 - vy0 < 100) [vx0, vy0, vx1, vy1] = [0, 0, W, H]; // (a render of another view: a snapshot)
-      st.shown = []; // [{name, x, y}] cache px: this render's river names (the regress check reads it)
+      st.shown = []; // [{name, x, y (cache px), sx, sy (css px on the view)}]: this render's river names (the regress check reads it)
       const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) && !o.taken?.(...b);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -163,7 +163,7 @@ function riversLayer(app, st) {
               if (b[0] < vx0 || b[2] > vx1 || b[1] < vy0 || b[3] > vy1 || !free(b)) continue; // (whole, not cut by the edge)
               if (mine.some(([x, y]) => Math.hypot(x - mid[1], y - mid[2]) < RIVER_NAME_APART)) continue;
               mine.push([mid[1], mid[2]]);
-              st.shown.push({ name: r.name, x: mid[1], y: mid[2] });
+              st.shown.push({ name: r.name, x: mid[1], y: mid[2], sx: mid[1] - a[0], sy: mid[2] - a[1] });
               placed.push(b);
               // (its outline along the line: the box round a slanted name was a big rectangle where the layers under the
               // labels went missing, loop 2D M4)

@@ -442,6 +442,8 @@ Handoff 2026-12-01 (previous session):
   Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
   so it needs a GBIF refetch.
 
+- LOW, parked (2026-12-07, 3D perf): the merged far-box mesh (#122) is never culled; split into 3×3-tile chunks (branch wt/far-chunks, 38beb7c0) it wins only on software GL (phone 66.8 → 58.7 ms, floor 48.7) and not on a real GPU (Apple M5 Metal: phone 3.0 → 2.6, desktop air 8.4 → 11.3 ms, run noise 1–5 ms; ~96 draw calls in place of 6). Revisit with a real phone GPU trace.
+
 ## build (any role)
 - **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`
   comments through esbuild: ext/game carries about 6 kB raw (ground.js 33 lines, world/materials.js 18, post.js,

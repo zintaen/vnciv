@@ -5,6 +5,9 @@
 // until there is room again). Passes run in a microtask, never an animation frame.
 
 export const PANEL_OVER_DOCK_W = 1180; // desktops up to this width: an open province panel covers a right dock
+// Every floating box that must not overlap another (regress "no visible overlay overlaps" reads this line, and the
+// zoombar's free-spot search avoids the same set, so a new overlay added here counts for both)
+export const FLOATING = ".panel, #topbar, #conditions, #attrib-mini, .toast, #toast, .gd-tip, .gd-try";
 export const MM_LEFT = 266; // #lens-area's left edge beside the minimap (css/style.css)
 const M = 10, GAP = 8, Z = 24; // margin to the area's edge, gap between overlays, the anchor zone
 

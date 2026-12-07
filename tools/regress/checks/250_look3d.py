@@ -71,7 +71,6 @@ CHECKS.append(dict(name="look3d: HUD minimap (drawn, heading-up), street and war
                           ("js", "localStorage.removeItem('vnciv-game-northup'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.cols >= 4 && S.r.turned && S.r.street.length > 3 && S.r.street === S.r.street.toLocaleUpperCase('vi') && /^Phường Hoàn Kiếm, Hà Nội$/.test(S.r.ward) && S.r.clock === '09:30'"
                           " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true && S.r.wl <= 2 && / · 31°C$/.test(S.r.wx) || (console.log(JSON.stringify(S)), false)"))
-                          " && S.r.lt === S.r.lm && S.r.map && S.r.stay && S.r.nu === true || (console.log(JSON.stringify(S)), false)"))
 # Call your bike (owner 2026-12-06): with nothing near, the prompt offers B; B parks the player's own xe đạp within 2 m,
 # E gets on, W pedals at most 9.5 m/s and Shift boosts to at most 12.7 (drive/vehicle.js KINDS.bicycle); off again,
 # the bike stays where it was left (myBike). The character dialog offers the bottom and hair colours. (The speed nears

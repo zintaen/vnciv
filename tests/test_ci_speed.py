@@ -60,6 +60,24 @@ class Memory(unittest.TestCase):
             bad = [part(d, "head", k, [[r, 50, 340]]) for k, r in enumerate([250, 310, 320])]
             self.assertEqual(ci_memory.compare(bad + main), 1)  # median B 310 > 300 and churn 340 > 330
 
+    def test_churn_against_mains_median(self):
+        """#129: main's one measurement came out low (250.5) and failed a head at 286.7; main's churn is the median of
+        this measurement and the last pushes' (main's own means that day: 288.5 … 329.3)."""
+        def part(d, tree, k, churn):
+            p = Path(d) / f"{tree}-{k}.json"
+            p.write_text(json.dumps({"j": {"runs": [[250, 50, churn]], "budget": [300.0, 100.0], "err": None, "s": 1}}))
+            return str(p)
+        with tempfile.TemporaryDirectory() as d:
+            hist = str(Path(d) / "h" / "churn.json")
+            for sha, c in [("a", 288.5), ("b", 290.6), ("c", 329.3), ("d", 289.8), ("e", 267.2), ("f", 300.0), ("g", 280.0), ("h", 270.0)]:
+                ci_memory.history(hist, sha, [part(d, "main", 0, c)])
+            self.assertEqual(len(json.loads(Path(hist).read_text())["j"]), ci_memory.HIST_N)  # the last HIST_N pushes
+            main = [part(d, "main", 0, 250.5)]
+            head = [part(d, "head", 0, 286.7)]
+            self.assertEqual(ci_memory.compare(head + main), 1)  # against the one low measurement: 286.7 > 275.6
+            self.assertEqual(ci_memory.compare(head + main, hist=hist, main_sha="z"), 0)  # median 288.5: 286.7 ok
+            self.assertEqual(ci_memory.compare([part(d, "head", 0, 330.0)] + main, hist=hist, main_sha="z"), 1)  # a real rise still fails
+
 
 class Changes(unittest.TestCase):
     def test_whitelist(self):

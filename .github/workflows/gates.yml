@@ -359,13 +359,21 @@ jobs:
           path: mem-main
           key: ${{ needs.plan.outputs.key }}
           fail-on-cache-miss: true
+      # main's churn history (memory-main.yml): churn is judged against the median of main's recent measurements
+      - id: h
+        run: echo "hist=$(python3 tools/ci_memory.py histkey)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: mem-hist
+          key: ${{ steps.h.outputs.hist }}-${{ needs.plan.outputs.main }}
+          restore-keys: ${{ steps.h.outputs.hist }}-
       - env:
           MAIN: ${{ needs.plan.outputs.main }}
           CACHED: ${{ needs.plan.outputs.cached }}
         run: |
           if [ "$CACHED" = true ]; then src="main ${MAIN:0:8}, measured on the push to main (memory-main.yml)"; set -- mem/*.json mem-main/main-*.json
           else src="main ${MAIN:0:8}, measured in this run"; set -- mem/*.json; fi
-          python3 tools/ci_memory.py compare --baseline "$src" "$@"
+          python3 tools/ci_memory.py compare --baseline "$src" --history mem-hist/churn.json --main "$MAIN" "$@"
       # main measured here: stored under the same key (a PR's cache is its own: its next push on the same main reuses it)
       - if: needs.plan.outputs.cached != 'true'
         run: mkdir -p mem-main && cp mem/main-*.json mem-main/

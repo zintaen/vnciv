@@ -23,6 +23,9 @@ const M = 200; // m per map unit
 const H_SPAN = 4000; // m: the depth range above and below the base (Fansipan 3,143 m over a valley at 0)
 const EYE = 3000; // m: the eye's distance up the view's ray (shading only: an orthographic view)
 const REFRAME = 60;
+// its street tiles' carriageways and sidewalks drawn this much wider than true (zoom brief: at s 160 a true street is a
+// thin line; the 2D map's roads are drawn up to 2× too, core/scale.js roadGrowth); its lanes carry vehicles that much bigger
+export const ROAD_K = 1.6;
 const LINE_LIFT = 3; // m: the country layer's roads, rail and rivers over its ground (an orthographic depth has no near-camera bias) // map units: a new frame of reference past this (small float32 numbers on the GPU)
 const COVER_MIN = 0.95, QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
@@ -30,9 +33,6 @@ const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
   phone: { far: 12, split5: 7, split7: 4, treeRange: 4, houseRange: 4, fine: 0 }, // (a phone's view at the band's start is ~10 × 21 map units, at 160 ~2.4 × 5.3; heap ≤ 240 across the switches)
 };
-// the land-use classes (game/country.json) in the 2D map's own terrain tones, so the world cross-fades into the map at
-// zoom 40 without a colour step (the role-play keeps its own; the sea, rivers, ponds and salt fields as they are)
-const GROUND_2D = { 2: "#8fa86c", 3: "#a4a676", 4: "#56744f", 5: "#6f8a5c", 6: "#82996a", 7: "#878f74", 8: "#8f8c8c", 11: "#6a8a6a", 12: "#4b6e56", 13: "#b5a988", 14: "#8f9480", 15: "#8c9378" };
 // the atlas's own waterways (data/sacred_rivers*.json, OSM: the 2D map's rivers, canals and streams) as water ribbons
 // draped on the ground, smoothed, at a width by class (OSM has no width for most: an illustrative one, about a typical
 // channel's; streams only from zoom 100; a calm tone, so the houses and fields read), replacing the country layer's coarse river strokes; where a street tile is in, its OSM water areas and
@@ -43,7 +43,7 @@ const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: nu
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)
 // the catalog's domains the world itself draws (its houses, structures and plants): their map symbols step aside in
 // the band (the moving and living figures stay)
-const WORLD_DOMAINS = ["building", "structure", "flora", "vessel", "prop"]; // (vessel: its boats would float over drawn land; prop: stalls, benches, lamps at symbol size read as white billboards beside true-size houses; the street tiles draw their own things)
+const WORLD_DOMAINS = ["building", "structure", "flora", "vessel", "prop"]; // (the domains whose rows the step-aside reads: drawnByWorld below picks what the world draws itself)
 
 const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 /** Band position 0..1 of a zoom (css px per map unit). */
@@ -89,8 +89,7 @@ export function start(app) {
     scene.add(holder, sun, sun.target, hemi);
     const frame = { x: cam0.x, y: cam0.y }, v = switches(performance.now());
     opts = `${v.streets}`;
-    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] || undefined });
-    stream.setColors(GROUND_2D);
+    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, roadK: ROAD_K, rings: RINGS[phone ? "phone" : "desk"] || undefined });
     for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (never drawn here)
     W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: WATERWAY_C, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);
@@ -298,6 +297,7 @@ export function start(app) {
       W.sun.color.set(day > 0.5 ? 0xffffff : NIGHT);
       const t0 = performance.now();
       L.renderer.render(W.scene, W.camera);
+      if (q > 0.05) L.keepDepth?.((M * OBLIQUE) / q / H_SPAN); // (twofive's figures, next at z 95, hide behind its towers)
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = a;
@@ -314,10 +314,15 @@ export function start(app) {
   // the models of the catalog's archetypes in WORLD_DOMAINS (the catalog registers its domains as layers load them)
   // (the domains registered here too: a layer may place a catalog model without having loaded its domain's rows)
   let still = new Set(), stillAt = 0;
+  // only what the world draws itself steps aside (zoom brief, owner 2026-12-06: the band kept no boats, stalls or vendors'
+  // things at all): its buildings, structures and plants, and of the props the street tiles' mapped furniture (prop.street,
+  // prop.sign: detail/draw.js); the world is built without life (life: false), so boats and the stalls, carts and wares of
+  // the life stay, true size (twofive/run.js isTrue) or on the law
+  const drawnByWorld = (a) => a.domain !== "vessel" && (a.domain !== "prop" || /^prop\.(street|sign)\./.test(a.id));
   loadCatalog().then(() => Promise.all(WORLD_DOMAINS.map((d) => loadDomain(d).catch(() => null)))).then(() => { stillAt = 0; app.requestDraw?.(); }).catch(() => {});
   const stillSet = () => {
     const tn = performance.now();
-    if (tn - stillAt > 1000) { stillAt = tn; still = new Set(WORLD_DOMAINS.flatMap((d) => archetypesOf(d)).flatMap((a) => [a.visual?.model ?? visualOf(a.id)?.model].flat()).filter(Boolean)); } // (every variant a kind's model list holds)
+    if (tn - stillAt > 1000) { stillAt = tn; still = new Set(WORLD_DOMAINS.flatMap((d) => archetypesOf(d)).filter(drawnByWorld).flatMap((a) => [a.visual?.model ?? visualOf(a.id)?.model].flat()).filter(Boolean)); } // (every variant a kind's model list holds)
     return still;
   };
   /** twofive's sticker seam: should this figure ({asset, unit}, models.js) step aside for the world? Map-symbol
@@ -325,7 +330,7 @@ export function start(app) {
   const aside = (m) => stats.alpha > 0.5 && (m.unit === "h" || stillSet().has(m.asset));
 
   app.atlas25d = {
-    stats, heightAt, tiltOf, bandOf, alphaOf, aside,
+    stats, heightAt, tiltOf, bandOf, alphaOf, aside, roadK: ROAD_K,
     /** The tilt now (0 off the band or with no world drawn). */
     get q() { return stats.q; },
     /** A1's first pitch for this tilt (rad): a perspective camera pitched atan(1 / q) shows heights q × the ground. */

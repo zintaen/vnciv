@@ -7,6 +7,7 @@
 // G1: the first visit creates the character first (with a live preview) and opens the home city (or asks which city);
 // no teleport (G1.5, Anh): only walking and travel legs move the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
 // would sit inside a building, and buildings between it and the player turn see-through); the link carries game=<city>.
+import "../../i18n/vi-look3d.js"; // (first: the game's look-and-feel strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as L from "./logic.js";
@@ -35,8 +36,9 @@ const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? req
 
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
-const FPS = "vnciv-game-fps"; // this browser's frame cap on a desktop: 30 (the default) or 60; phones always draw 30 (live.js WALK / RUN: the gait follows the speed, feet planted)
-const fpsGet = () => { try { return +localStorage.getItem(FPS) === 60 ? 60 : 30; } catch { return 30; } };
+const FPS = "vnciv-game-fps"; // this browser's frame cap on a desktop: "30", "60", or none (auto); phones always draw 30 (live.js WALK / RUN: the gait follows the speed, feet planted)
+const fpsGet = () => { try { const v = +localStorage.getItem(FPS); return v === 30 || v === 60 ? v : null; } catch { return null; } };
+const IDLE_MS = 3000; // auto (desktop, no choice saved): 60 fps while the player gives input, 30 once idle this long (owner 2026-12-06)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -148,7 +150,7 @@ class Session {
     });
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
-    this.frameMs = 1000 / (this.phone ? 30 : fpsGet());
+    this.fps = this.phone ? 30 : fpsGet(); this.inputT = -Infinity; // (fps: 30 | 60 | null = auto; frameMs below)
     this.applyView(store()?.getItem("vnciv-game-view") || "explore"); this.hidePeers = store()?.getItem("vnciv-game-peers") === "off"; // (the Display and Online tabs' choices: mode/settings.js)
     if (store()?.getItem("vnciv-game-showfps") === "1") this.showFps(true);
     this.bind();
@@ -380,13 +382,16 @@ class Session {
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
         // (Enter opens the chat: features/chat.js; use is E, keys.js)
+        // a feature's own key hook first (features/*.js key): it claims a key only while it needs it, e.g. tag's Y / N on its
+        // challenge card, which a bound key's action (the HUD's Y, north-up) would otherwise take (#116's tag regress)
+        if (this.answer("key", k)) return;
         if (en?.run) { if (!e.repeat) en.run(this); e.preventDefault(); return; }
-        if (this.answer("key", k)) return; // (a feature's own key hook: features/*.js key)
       }
       if (typing) return;
       const code = MOVE[en?.action] || { arrowup: "f", arrowdown: "b", arrowleft: "l", arrowright: "r" }[k];
       if (!code) return;
       if (code !== "run" && e.target.closest?.("button") && e.target !== this.canvas) return;
+      this.inputT = performance.now();
       if (e.type === "keydown") this.keys.add(code); else this.keys.delete(code);
       if (code !== "run") e.preventDefault();
       this.kick();
@@ -408,6 +413,7 @@ class Session {
     this.canvas.addEventListener("pointermove", (e) => {
       const p = ptrs.get(e.pointerId);
       if (!p) return;
+      this.inputT = performance.now();
       if (ptrs.size === 2) {
         const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
         ptrs.set(e.pointerId, [e.clientX, e.clientY]);
@@ -425,7 +431,7 @@ class Session {
     const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
-    this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
+    this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.inputT = performance.now(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
     // joystick (touch screens)
     const st = this.$(".gm-stick"), knob = this.$(".gm-knob");
     let sid = null;
@@ -450,6 +456,15 @@ class Session {
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
+  /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
+   *  a drag or the wheel in the last IDLE_MS) or rides / drives, 30 once idle. The settings' choice sets it. */
+  get frameMs() {
+    if (this.fps) return 1000 / this.fps;
+    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || Math.abs(this.live?.car?.st.v || 0) > 0.5
+      || performance.now() - this.inputT < IDLE_MS;
+    return busy ? 1000 / 60 : 1000 / 30;
+  }
+  set frameMs(ms) { this.fps = ms ? Math.round(1000 / ms) : null; }
   frame(ts) {
     this.raf = 0;
     if (S !== this || !(this.world || this.pv)) return;
@@ -507,6 +522,7 @@ class Session {
       this.speedHud(null);
     }
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
+    this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
     this.live.frame(dt, clock, this.world.camera.position);
@@ -1056,7 +1072,7 @@ class Session {
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
   // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
-  // frame is ready) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
+  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
   // events(m) · chatLine(m) · chatState(m) · tag(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
   // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)

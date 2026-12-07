@@ -35,9 +35,11 @@ import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
+import { LATTICE_RPX } from "./render/art/city.js";
 import { ants } from "./render/art/ants.js";
 import { stale } from "./app/provenance.js";
 import { now as clockNow } from "./core/clock.js";
+import { stepScale, tierOf } from "./core/tiers.js";
 
 globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
 
@@ -278,10 +280,15 @@ async function main() {
   const spare = { cv: document.createElement("canvas") };
   spare.ctx = spare.cv.getContext("2d");
   const fade = { vp: null, p: 1, ripple: false, stop: null };
-  function lensFade(ripple) {
+  // A cross-fade only where it is cheap: none while the 2.5D world's tiles are still on their way, nor once a full render or
+  // a frame took over FADE_MS (each fade draws two full-view pictures a frame for ~0.4 s; under software GL on a slow
+  // runner they starved the world's tile loading: smoke "2.5D world from a deep link at 160" stuck at 40)
+  const FADE_MS = 50;
+  const fadeOk = () => motion.enabled && !(app.atlas25d?.stats?.queued > 0) && !((perf.static.at(-1) ?? 0) > FADE_MS) && !((perf.frame.at(-1) ?? 0) > FADE_MS);
+  function lensFade(ripple, force = false) {
     fade.stop?.();
     fade.stop = null;
-    if (!motion.enabled || !cache.vp || !cache.cv.width) return endFade();
+    if (!(force || fadeOk()) || !cache.vp || !cache.cv.width) return endFade();
     if (fade.vp !== cache.vp) { // (a second change before the cache re-rendered keeps the first "before" picture)
       [cache.cv, spare.cv] = [spare.cv, cache.cv];
       [cctx, spare.ctx] = [spare.ctx, cctx];
@@ -299,6 +306,18 @@ async function main() {
     fade.vp = null;
     spare.cv.width = spare.cv.height = 0; // the spare canvas is as big as the cache: free it between fades
   }
+  // A view covering the map (the role-play, A1: app/motion.js pause) stops the frame loop, so a fade under way would never
+  // end and its spare canvas, as big as the cache, would stay for nothing; the progressive render's back buffer (soon)
+  // too: both go, and are made again at the next render once the map shows
+  motion.releasable({
+    id: "map-buffers",
+    release() {
+      const had = !!(fade.vp || soon.cv?.width);
+      fade.stop?.(); endFade(); soonCancel();
+      if (soon.cv) soon.cv.width = soon.cv.height = 0;
+      return had;
+    },
+  });
   function drawFade() {
     const fv = fade.vp, p = fade.p;
     const fk = cam.scale / fv.s, [fx, fy] = cam.toScreen(fv.x0, fv.y0);
@@ -445,6 +464,7 @@ async function main() {
   const soon = { cv: null, ctx: null, gen: null, key: null, vp: null, hits: null, timer: 0, ms: 0, cam: "" };
   const soonCam = () => (cache.vp ? "" : `${cam.x},${cam.y},${cam.scale},${cam.w},${cam.h}`); // the first render follows the camera
   function renderStaticSoon(lead) {
+    if (motion.paused()) return; // (covered: a draw then would size the back buffer the cover freed; started once the map shows)
     const key = cacheKey();
     if (soon.gen && soon.key === key && soon.cam === soonCam()) return; // already on it
     soonCancel();
@@ -486,8 +506,16 @@ async function main() {
     if (!done) { soon.timer = setTimeout(soonStep, 0); return; }
     soon.gen = null;
     if (soon.key !== cacheKey()) { requestDraw(); return; }
+    // new data in the same view (a street tile set landing, a toggle): the old picture cross-fades out over the new one
+    const xf = fadeOk() && !fade.vp && cache.vp && cache.key !== soon.key && bootAt && performance.now() - bootAt > BOOT_MS ? cache.vp : null;
     [cache.cv, soon.cv] = [soon.cv, cache.cv];
     [cctx, soon.ctx] = [soon.ctx, cctx];
+    if (xf) {
+      [spare.cv, soon.cv] = [soon.cv, spare.cv];
+      [spare.ctx, soon.ctx] = [soon.ctx, spare.ctx];
+      fade.vp = xf; fade.ripple = false; fade.p = 0;
+      fade.stop = motion.tween({ from: 0, to: 1, ms: 380, ease: "out", onUpdate: (p) => { fade.p = p; }, onDone: endFade });
+    }
     cache.vp = soon.vp;
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
@@ -560,6 +588,12 @@ async function main() {
     if (list.length > 60) list.shift();
   }
 
+  // what a zoom switches on or off: its tier, the city art's lattice past LATTICE_RPX, the static layers its minRpx /
+  // maxRpx let in (map.js layerActive's zoom gates)
+  const stageOf = (s) => {
+    const Rpx = w.grid.R * s;
+    return `${tierOf(s)}|${Rpx > LATTICE_RPX ? 1 : 0}|${staticLayers.filter((l) => !(Rpx < l.minRpx) && !(Rpx >= l.maxRpx)).map((l) => l.id).join()}`;
+  };
   function draw(moving) {
     const t0 = performance.now();
     const v = cam.view();
@@ -576,7 +610,20 @@ async function main() {
       const lead = [v.x0 - c.x0 < mx ? -1 : c.x1 - v.x1 < mx ? 1 : 0, v.y0 - c.y0 < mx ? -1 : c.y1 - v.y1 < mx ? 1 : 0];
       if ((lead[0] || lead[1]) && c.cssW > cam.w) renderStaticSoon(lead);
     }
-    if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
+    // An eased zoom (the wheel, + and −): the cache, scaled, stands in for every frame of it, with no full render at the
+    // zooms it passes (zoom brief, owner 2026-12-06: a fast scroll re-rendered several times on its way); one that runs
+    // off the cache (zooming out) renders once, at the view it lands on, cross-faded in over the old picture.
+    const zt = moving && !gestureZoom && sameKey && cache.cv.width ? cam.zoomTarget : null;
+    if (zt) {
+      if (!covers && c.zt !== zt) {
+        lensFade(false);
+        atTarget(zt, () => renderStatic());
+        cache.vp.zt = zt;
+      }
+    } else if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
+      // the zoom settled in another stage (a tier of core/tiers.js, the city art's lattice, a layer's zoom gate): the new
+      // picture cross-fades in over the old one
+      if (c && !settling && cache.cv.width && stageOf(cam.scale) !== stageOf(c.s)) lensFade(false);
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;
@@ -635,6 +682,16 @@ async function main() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     minimap.draw();
     record(perf.frame, performance.now() - t0);
+  }
+
+  // Runs fn with the camera where the eased zoom z lands (its anchor's map point stays under the anchor).
+  function atTarget(z, fn) {
+    const o = [cam.x, cam.y, cam.scale], [wx, wy] = cam.toWorld(z.sx, z.sy);
+    cam.scale = z.scale;
+    cam.x = wx - (z.sx - cam.w / 2) / z.scale;
+    cam.y = wy - (z.sy - cam.h / 2) / z.scale;
+    cam.clamp();
+    try { fn(); } finally { [cam.x, cam.y, cam.scale] = o; }
   }
 
   // The cache's symbol-scale stamps (render/art/sprites.js SYM: icons, upright art past GROW_RPX), drawn over the bitmap
@@ -856,6 +913,15 @@ async function main() {
     events.emit("resize", { w: cam.w, h: cam.h, dpr });
   }
 
+  // the +/− keys and the zoom buttons (ext/zoombar): one tier in or out (core/tiers.js), eased round the view's centre
+  function zoomStep(dir) {
+    const to = stepScale(cam, dir);
+    if (to == null) return false;
+    cam.zoomBy(cam.w / 2, cam.h / 2, to / (cam.zoomTarget?.scale ?? cam.scale));
+    moved();
+    requestDraw();
+    return true;
+  }
   function moved() {
     linkAt = null;
     cam.link = null;
@@ -1945,8 +2011,8 @@ async function main() {
       e.preventDefault();
       held.add(k);
       updatePan();
-    } else if (k === "+" || k === "=") { cam.zoomBy(cam.w / 2, cam.h / 2, 1.5); moved(); requestDraw(); }
-    else if (k === "-" || k === "_") { cam.zoomBy(cam.w / 2, cam.h / 2, 1 / 1.5); moved(); requestDraw(); }
+    } else if (k === "+" || k === "=") zoomStep(1);
+    else if (k === "-" || k === "_") zoomStep(-1);
     else if (k === "l") {
       const all = [null, ...lensFile.lenses];
       const step = e.shiftKey ? -1 : 1;
@@ -2081,6 +2147,7 @@ async function main() {
     flyTo(x, y, scale = cam.scale, ms = 750) { flyToVisible(x, y, scale, ms); },
     // an extension moved the camera itself (the 3D view handing back its view): count it as the user's move
     markMoved() { moved(); },
+    zoomStep,
     fitBounds,
     home: (ms) => goHome(ms),
     visibleArea: () => visibleArea(),
@@ -2102,6 +2169,9 @@ async function main() {
     panels: { city: openCityPanel, state: openStatePanel, close: closeCityPanel, element: panelEl },
     // the built-in modules, for poking at things from the console
     search, share, help, lensDock: dock, reports, pedia, minimap, shareInfo, url, perf, searchMark: searchHl,
+    // (tools: the map's off-screen buffers, css px² each, and a fade forced now: regress "the map's buffers go under a cover")
+    mapBuffers: () => ({ spare: spare.cv.width * spare.cv.height, soon: soon.cv ? soon.cv.width * soon.cv.height : 0, fading: !!fade.vp }),
+    fadeNow: () => lensFade(false, true),
     stats() {
       const avg = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0);
       return { staticAvg: avg(perf.static), staticLast: perf.static.at(-1), frameAvg: avg(perf.frame), frameLast: perf.frame.at(-1) };

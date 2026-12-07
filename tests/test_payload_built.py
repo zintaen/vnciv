@@ -56,6 +56,12 @@ class BuiltPayload(unittest.TestCase):
                 self.assertLess(v, caps.get(name, DEFAULT), f"ext/{name}: {v:.1f} kB built, over its budget")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # the sizes, and a non-zero exit when one is over its cap (as the test fails)
+    caps = {n: m.get("budget", {}).get("built", DEFAULT) for n, m in manifests().items()}
+    over = []
     for n, v in sorted(built().items(), key=lambda x: -x[1]):
-        print(f"  ext/{n:<16} {v:8.1f} kB built")
+        cap = caps.get(n, DEFAULT)
+        print(f"  ext/{n:<16} {v:8.1f} kB built  (cap {cap})" + ("  OVER" if v >= cap else ""))
+        if v >= cap:
+            over.append(n)
+    sys.exit(f"over the cap: {', '.join(over)}" if over else 0)

@@ -277,6 +277,21 @@ Handoff 2026-12-01 (previous session):
   Repro: the default 2D map with __app.cam scale 12, x 5040, y 4060 (shots in the f5-hue PR). Decide whether sites may stand on city hexes or
   sit on the nearest free hex by distance to their own point.
 
+- Zoom brief PR A (2026-12-06), left for later:
+  - DATA (archive build): the C14 street-tile archive has no tile at 1135–1138 / 1804–1807 (west TP.HCM, ~5 km west of
+    Dinh Độc Lập; getTile → null). There the city's block art stays inside the real footprints at s 25–40 (the owner's
+    "iso island" shot). Found with ext/world's gate (`__app.streets.gate`: its keys whose bldTiles entry has n 0, then
+    archive.js getTile on each). Check the builder's coverage of the TP.HCM bbox.
+  - With the 3D stream: draw the world's roads wider in the 2.5D band (roadGrowth past Rpx 300), so the lane fit lets
+    vehicles grow there. Today the sim traffic is 3–6 px at s 160 because the lanes are true width.
+  - Models mode, s 100–160: twofive's figures are drawn in their own pass over the world (z 95 over 94, no shared
+    depth), so a figure on the ground behind a tower shows on its facade (TP.HCM centre, s 160). The fix is to render the
+    queued figures in the world's pass with its depth and camera (twofive/layer.js end into atlas25d's scene).
+  - Few people at s 160 in a city centre: life2d's country plan has ~30 living items in a 1.9 × 1.3 km view at Dinh Độc
+    Lập (most of its items are stalls and furniture). The figure count comes from the plan's density, not the zoom.
+- The built site (tools/build.py dist + smoke_built.py, local 2026-12-06) requests /core/simworker.js without the js/ prefix: 404 ×3 in the phone deep-link run (the worker is at js/core/simworker.js); the sim then runs in-thread. Not seen in CI's smoke logs; find which entry's `new URL("../../core/simworker.js", import.meta.url)` resolves against the wrong base.
+- Phố tier at true scale (after #106, 2026-12-06): with people at true size (core/scale.js worldLaw, ≥ 6 px) fewer than 10 read in a TP.HCM block at s 160 although ~100 walkers are drawn a frame (grey figures on grey pavement). Make it lively by density along sidewalks and at markets and by contrast (lighter clothes, a small contact shadow), never by size.
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

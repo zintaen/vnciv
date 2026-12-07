@@ -14,6 +14,10 @@ owner accepts the trade in writing and the baseline moves with that note. Margin
 """
 from regress.common import *  # noqa: F401,F403
 
+# the clock is pinned (CI's runs entered at whatever hour they ran: the scene's first haze, its life and its light differ
+# by the hour of entry, and the far band was bimodal between runs): Vietnam noon on 2027-01-15, running at real speed
+# (after the weather fixture's 12 h, so no live weather applies)
+_CLOCK = "{ const T0 = Date.parse('2027-01-15T05:00:00Z'), r0 = Date.now(), D = Date.now.bind(Date); Date.now = () => T0 + (D() - r0); }"
 _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 # the page's frames can be held: window.__hold queues the callbacks until __resume()
 HOLD = ("(()=>{const r=requestAnimationFrame.bind(window);let q=[];window.__hold=false;"
@@ -47,6 +51,10 @@ PM = r"""window.__pm = (() => {
     horizonOf(cam) { const e = cam.matrixWorld.elements, p = Math.asin(Math.max(-1, Math.min(1, -e[9]))); return 0.5 * (1 + Math.tan(p) / Math.tan(cam.fov * Math.PI / 360)); },
   };
 })();"""
+# what was drawn and streamed at the shot (the log tells a missing far tile from a look change)
+DIAG = ("window.__warns = 0; { const w = console.warn.bind(console); console.warn = (...a) => { window.__warns++; w(...a); }; }"
+        " window.__diag = (C) => { const G = __game, R = G.world.renderer.info.render, f = G.world.scene.fog, s = G.stream?.stats || {};"
+        " return { tri: R.triangles, calls: R.calls, fog: f ? [Math.round(f.near), Math.round(f.far)] : null, cfar: Math.round(C.far), tiles: s.tiles, loads: s.loads, builds: s.builds, queued: s.queued, det: G.stream?.detail?.stats?.builds, warns: window.__warns, res: performance.getEntriesByType('resource').length }; };")
 # the cameras, in the scene's metres from the player's start (mode.js: x = px, z = -py, yaw from north)
 CAMS = {
     "street": "(C) => { const G = __game, g = G.world.surface(G.px, G.py), s = Math.sin(G.yaw), c = Math.cos(G.yaw); C.fov = 55; C.position.set(G.px - s * 5, g + 2.3, -(G.py - c * 5)); C.lookAt(G.px, g + 1.4, -G.py); }",
@@ -56,11 +64,11 @@ CAMS = {
 SHOT = ("(set) => { const G = __game, C = G.world.camera, up = new C.up.constructor(0, 1, 0), pan = (a) => { C.rotateOnWorldAxis(up, a); C.updateMatrixWorld(); };"
         " set(C); C.updateMatrixWorld(); C.updateProjectionMatrix(); G.render(); const a = __pm.grab(G.canvas), m = __pm.one(a, __pm.horizonOf(C) * a.height);"
         " pan(0.1 * Math.PI / 180); G.render(); const b = __pm.grab(G.canvas); pan(0.1 * Math.PI / 180); G.render(); const c = __pm.grab(G.canvas);"
-        " return { ...m, shimmer: __pm.shimmer(a, b, c) }; }")
+        " return { ...m, shimmer: __pm.shimmer(a, b, c), diag: __diag(C) }; }")
 _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = __game, out = {}, shot = " + SHOT + ";"
         " document.querySelectorAll('.gm > :not(canvas)').forEach((e) => e.style.visibility = 'hidden');"
-        " const quiet = () => new Promise((ok) => { /* the scene settled: no resource, no country tile loaded or built, none queued, no street tile built, for 4 s (max 45 s) */"
-        "   const n = () => [performance.getEntriesByType('resource').length, G.stream?.stats.loads, G.stream?.stats.builds, G.stream?.stats.queued, G.stream?.detail?.stats.builds].join(); let k = n(), t = Date.now(), e = t + 45000;"
+        " const quiet = () => new Promise((ok) => { /* the scene settled: the fog eased to its hour, no resource, no country tile loaded or built, none queued, no street tile built, for 4 s (max 45 s) */"
+        "   const n = () => [Math.round(G.world.scene.fog?.near || 0), Math.round(G.world.scene.fog?.far || 0), performance.getEntriesByType('resource').length, G.stream?.stats.loads, G.stream?.stats.builds, G.stream?.stats.queued, G.stream?.detail?.stats.builds].join(); let k = n(), t = Date.now(), e = t + 45000;"
         "   const i = setInterval(() => { if (n() !== k) { k = n(); t = Date.now(); } if ((Date.now() - t > 4000 && !G.stream?.stats.queued) || Date.now() > e) { clearInterval(i); ok(); } }, 100); });"
         " for (const [tod, h, kinds] of [['noon', 12, ['street', 'air']], ['dusk', 18, ['street']]]) {"
         "   G.setHour(h); window.__resume(); await T(4000); await quiet(); window.__hold = true; await T(150);"
@@ -87,7 +95,7 @@ _EXPECT = ("(() => { const B = %s, M = %s, bad = [];"
            " return !bad.length || (console.log(bad.join('; ') + ' | ' + JSON.stringify(S.m)), false); })()")
 CHECKS = [
     dict(name="look3d shots: the fixed Hà Nội shot set (street noon and dusk, 200 m up at noon) is no blurrier, no more shimmering, no more fogged-out and no flatter than its baseline",
-         url="#game=hn", ready="!!window.__app", init=_SAVE + ";" + HOLD + ";" + PM,
+         url="#game=hn", ready="!!window.__app", init=_CLOCK + ";" + _SAVE + ";" + HOLD + ";" + PM + ";" + DIAG,
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the first view"),
                 ("save", "m", _RUN), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect=_EXPECT),

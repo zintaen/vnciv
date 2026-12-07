@@ -3,18 +3,21 @@
 
     uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 300] [--gpu-budget 100]
         [--rides N] [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot] [--desktop]
+        [--call-timeout s (240)] [--run-timeout min (40)]: a page or CDP call, or a journey, past these ends the run
+        with "HUNG at step …" (exit 3)
     ... tools/perf_heap.py [base] --atlas25d   the map's view switch instead: 2D → the 2.5D atlas (ext/atlas25d) at
         phố cổ, a pan, out to 2D, in again, the A1 street view and back (the world released and built again)
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
 layer read web/dev/game and web/dev/country on localhost). The budget (owner, 2026-12-01), medians of --runs journeys:
   memory B ≤ 300 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
-    events, which fire inside long tasks too) + the ArrayBuffers held (read at every yield of a scene build and at each
-    step) + the DOM side (the trace's embedder size);
+    events, which fire inside long tasks too) + the ArrayBuffers held (the most after a step's forced GC: owner
+    2026-12-07, B counts held memory after the step's GC) + the DOM side (the trace's embedder size);
   GPU ≤ 100 MB: the tab's textures (every mip, compressed at their own bytes), buffers and render targets, counted at
     the WebGL calls (GPU below), read at each step;
-  --churn N: V8's "global consumed" (c) no worse than N, a ratchet on allocation volume. (c) is V8's trigger for a full
-    GC (ArrayBuffer bytes allocated since the last one, freed or not), not memory held.
+  --churn N: V8's "global consumed" (c), the mean of the runs (main() says why), no worse than N, a ratchet on
+    allocation volume. (c) is V8's trigger for a full GC (ArrayBuffer bytes allocated since the last one, freed or
+    not), not memory held.
 Printed for reference: the renderer's resident memory (sampled from outside) and the old sampled total heap.
 """
 import json
@@ -40,6 +43,7 @@ from regress import own_base  # noqa: E402
 BASE = own_base(BASE, explicit=any(a.startswith("http") for a in args))
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
+CALL_S, RUN_MIN = opt("--call-timeout", 240), opt("--run-timeout", 40)  # (s per page / CDP call; minutes per journey: a hang fails loudly)
 RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
@@ -102,12 +106,51 @@ GPU = r"""(() => {
 })();"""
 
 
+# A hung page or CDP call (no timeout of its own: pg.evaluate, cdp.send) or a journey past --run-timeout ends the
+# process loudly with the step it was on (exit 3), instead of hanging the job (a local run once hung 2.5 h).
+WATCH = {"step": "launch", "call": None, "until": None, "end": None}
+
+
+def at(step):
+    WATCH["step"] = step
+    print(f"... {step}", flush=True)
+
+
+def _watchdog():
+    while True:
+        time.sleep(1)
+        now, u, e = time.time(), WATCH["until"], WATCH["end"]
+        if (u and now > u) or (e and now > e):
+            why = f"{WATCH['call']} took over {CALL_S} s" if u and now > u else f"the journey took over {RUN_MIN} min"
+            print(f"HUNG at step '{WATCH['step']}': {why}", flush=True)
+            os._exit(3)
+
+
+threading.Thread(target=_watchdog, daemon=True).start()
+
+
+def guarded(fn, name, secs=None):
+    """fn under the watchdog: CALL_S (or secs: a wait's own timeout, plus a minute) from each call's start."""
+    def call(*a, **k):
+        t = k.get("timeout")
+        WATCH["call"], WATCH["until"] = f"{name}({str(a[0])[:80] if a else ''})", time.time() + (secs or (t / 1000 + 60 if t else CALL_S))
+        try:
+            return fn(*a, **k)
+        finally:
+            WATCH["until"] = None
+    return call
+
+
 def run_once():
+    WATCH["end"] = time.time() + RUN_MIN * 60
+    at("launch")
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-precise-memory-info", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         ctx = (b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True) if DESKTOP else  # (--desktop: for reference; the gate is the phone)
                b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True))
         pg = ctx.new_page()
+        pg.evaluate, pg.goto = guarded(pg.evaluate, "evaluate"), guarded(pg.goto, "goto", 120)
+        pg.wait_for_function, pg.wait_for_timeout = guarded(pg.wait_for_function, "wait_for_function"), guarded(pg.wait_for_timeout, "wait_for_timeout", 600)
         # the true peak: V8's own GC trace events (MinorGC / MajorGC: the used heap just before each collection) fire
         # inside long tasks too, where the 100 ms sampler below never runs (a scene build's houses pass)
         trace = os.path.join(tempfile.mkdtemp(), "gc.json")
@@ -115,9 +158,11 @@ def run_once():
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         cdp = ctx.new_cdp_session(pg)
+        cdp.send = guarded(cdp.send, "cdp")
         # the renderer process's resident memory, sampled from outside every 100 ms (never blocked by a long task: what
         # the OS sees, JS heap, ArrayBuffers alive or dead-but-unfreed, DOM, decoded images)
         rss, bcdp = {"peak": 0, "on": True, "pids": []}, b.new_browser_cdp_session()
+        bcdp.send = guarded(bcdp.send, "browser cdp")
         renderers = lambda: rss.__setitem__("pids", [int(x["id"]) for x in bcdp.send("SystemInfo.getProcessInfo")["processInfo"] if x["type"] == "renderer"])  # noqa: E731 (refreshed at each step: a navigation may swap the process)
         renderers()
         def watch():
@@ -134,10 +179,13 @@ def run_once():
         pg.add_init_script("window.__pk=[0,0];setInterval(()=>{const m=performance.memory;if(m){__pk[0]=Math.max(__pk[0],m.usedJSHeapSize);__pk[1]=Math.max(__pk[1],m.totalJSHeapSize)}},100)")
         rows = []
 
-        abuf = {"max": 0.0}
+        # ArrayBuffers: B counts those held after each step's forced GC (owner 2026-12-07: B counts held memory after the
+        # step's GC; read before it, dead buffers swung B by 50 MB between runs of one build). The buffers read at the
+        # scene builds' yields (dead ones included) are printed for reference only.
+        abuf = {"max": 0.0, "yield": 0.0}
         def ab_poll():
             h = cdp.send("Runtime.getHeapUsage")  # (answered at the page's next yield: between the build's phases)
-            abuf["max"] = max(abuf["max"], h.get("backingStorageSize", 0) / 2**20)
+            abuf["yield"] = max(abuf["yield"], h.get("backingStorageSize", 0) / 2**20)
         def wait_ready(expr, timeout):
             """Wait for expr, reading the ArrayBuffers held at every yield meanwhile (after houses, after placement …)."""
             t_end = time.time() + timeout / 1000
@@ -146,12 +194,13 @@ def run_once():
                 ab_poll()
                 time.sleep(0.05)
         def heap(step):
+            at(f"measure: {step}")
             renderers()
-            ab_poll()
             pm = pg.evaluate("(() => { const r = __pk; window.__pk = [0, 0]; return r; })()")
             cdp.send("HeapProfiler.collectGarbage")
             h = cdp.send("Runtime.getHeapUsage")
             used, ext = h["usedSize"] / 2**20, h.get("backingStorageSize", 0) / 2**20
+            abuf["max"] = max(abuf["max"], ext)
             info = pg.evaluate(INFO25 if ATLAS else INFO)
             rows.append((step, used + ext, info, pm[1] / 2**20))
             print(f"{step:<30} gc'd heap {used:5.1f} + buffers {ext:5.1f} MB | step peak used {pm[0] / 2**20:5.1f} total {pm[1] / 2**20:5.1f}  {json.dumps(info)}", flush=True)
@@ -160,6 +209,7 @@ def run_once():
             atlas(pg, heap)
         else:
             t0 = time.time()
+            at("open" + (f" the map at {MAP}" if MAP else " hn"))
             if MAP:  # the path most players take: the 2D map at village zoom near Hà Nội, then the role-play from it
                 pg.goto(BASE + "#at=" + MAP)
                 renderers()
@@ -167,6 +217,7 @@ def run_once():
                 pg.wait_for_timeout(opt("--map-wait", 8) * 1000)
                 heap(f"map at {MAP}")
                 t0 = time.time()
+                at("enter hn from the map")
                 pg.evaluate("__app.game.open()")
             else:
                 pg.goto(BASE + "#game=hn")
@@ -177,6 +228,7 @@ def run_once():
             heap("enter hn" + (" from the map" if MAP else ""))
             if STREETS:  # C14: off the square on the street tiles (the player's spot set directly: a test hook), then back
                 for k, (x, y) in enumerate([(1800, 0), (1800, 700), (0, -1850)]):
+                    at(f"streets {k + 1}")
                     pg.evaluate(f"(() => {{ __game.px = {x}; __game.py = {y}; }})()")
                     pg.wait_for_function("(__game.stream?.detail?.stats.tiles || 0) >= 2", timeout=120000)
                     pg.wait_for_timeout(9000)
@@ -188,11 +240,13 @@ def run_once():
             order = ["hn", "hai-phong", "bac-ninh", "hung-yen", "nam-dinh", "ninh-binh", "thai-binh", "hai-duong"]
             for i in range(SWITCHES):
                 to = order[(i + 1) % len(order)]
+                at(f"switch {i + 1} → {to}")
                 pg.evaluate(f"__game.enter('{to}')")
                 wait_ready(READY + f" && __game.cityId === '{to}'", 180000)
                 pg.wait_for_timeout(6000)
                 heap(f"switch {i + 1} → {to}")
             for i in range(RIDES):
+                at(f"ride {i + 1}")
                 frm = pg.evaluate("__game.cityId")
                 ok = pg.evaluate("""(async () => { const K = await import('./js/ext/game/cities.js'), L = await import('./js/ext/game/logic.js');
                   const o = L.legsFrom((await K.loadTravel()).legs, __game.cityId, __game.man.cities).find((o) => o.leg.mode === 'rail' || o.leg.mode === 'road');
@@ -212,6 +266,7 @@ def run_once():
                 cdp.send("HeapProfiler.takeHeapSnapshot", {"reportProgress": False})
                 open(SNAP, "w").write("".join(snap))
                 print("snapshot", SNAP)
+        at("results")
         peak, held = max(r[3] for r in rows), max(r[1] for r in rows)
         b.stop_tracing()
         rss["on"] = False
@@ -219,7 +274,7 @@ def run_once():
         bmem = true_peak + abuf["max"] + dom  # B, the gate: what the tab holds at its worst (each part's own peak)
         shutil.rmtree(os.path.dirname(trace), ignore_errors=True)
         gpu = max((r[2].get("gpuMB") or 0) for r in rows)
-        print(f"MEMORY (B) {bmem:.1f} MB = true JS peak {true_peak:.1f} (used before a GC, any task) + ArrayBuffers held {abuf['max']:.1f} (at every yield and step) + DOM side {dom:.1f} · GPU buffers + textures {gpu} MB (max at a step) · churn (c) {true_global:.1f} MB (V8's GC trigger: ArrayBuffer bytes allocated since the last full GC, not held memory)")
+        print(f"MEMORY (B) {bmem:.1f} MB = true JS peak {true_peak:.1f} (used before a GC, any task) + ArrayBuffers held {abuf['max']:.1f} (after each step's GC; {abuf['yield']:.1f} at the builds' yields, dead ones included) + DOM side {dom:.1f} · GPU buffers + textures {gpu} MB (max at a step) · churn (c) {true_global:.1f} MB (V8's GC trigger: ArrayBuffer bytes allocated since the last full GC, not held memory)")
         print(f"RENDERER RSS peak (sampled from outside, 100 ms) {rss['peak']:.1f} MB")
         print(f"PEAK heap (total, sampled, for reference) {peak:.1f} MB · after GC {held:.1f} MB  errors: {errs[:3]}")
         b.close()
@@ -236,8 +291,14 @@ def main():
         out.append(r)
         print(f"run {i + 1}/{RUNS}: memory B {r['mem']:.1f} · GPU {r['gpu']} · churn (c) {r['global']:.1f} · true JS {r['used']:.1f} · renderer RSS {r['rss']:.1f} · sampled {r['sampled']:.1f} MB", flush=True)
     med = lambda k: statistics.median(r[k] for r in out)  # noqa: E731
-    ok = med("mem") <= BUDGET and med("gpu") <= GPU_BUDGET and (not CHURN or med("global") <= CHURN) and not any(r["errs"] for r in out)
-    print(f"MEDIAN of {RUNS}: memory B {med('mem'):.1f} MB (budget {BUDGET:g}) · GPU {med('gpu'):.0f} MB (budget {GPU_BUDGET:g}) · churn (c) {med('global'):.1f} MB"
+    # churn: the mean of the runs, not the median. (c) is the most V8 consumed before a full GC, so one journey reads one
+    # of a few levels, a full GC early or late (CI, one tree, one commit: direct 248 / 269 / 289 / 320-336, from the map
+    # 357 / 390 / 440 / 475 / 530 / 563 MB). A median of 3 then jumps a whole level: main-vs-main flipped the ×1.1
+    # ratchet (#112: 320 vs 291). Resampling the 40 head/main pairs of 20 CI runs (same code, 6 journeys each), a false
+    # fail: median of 3 5.9 %, mean of 3 2.1 %, mean of 5 1.0 % (min 1.8 %, trimmed mean 6.1 %).
+    churn = statistics.mean(r["global"] for r in out)
+    ok = med("mem") <= BUDGET and med("gpu") <= GPU_BUDGET and (not CHURN or churn <= CHURN) and not any(r["errs"] for r in out)
+    print(f"MEDIAN of {RUNS}: memory B {med('mem'):.1f} MB (budget {BUDGET:g}) · GPU {med('gpu'):.0f} MB (budget {GPU_BUDGET:g}) · churn (c) {churn:.1f} MB (mean of {RUNS})"
           f"{f' (ratchet {CHURN:g})' if CHURN else ''} · true JS {med('used'):.1f} · renderer RSS {med('rss'):.1f} · sampled total {med('sampled'):.1f} MB (reference) → {'ok' if ok else 'OVER'}")
     return 0 if ok else 1
 
@@ -245,6 +306,7 @@ def main():
 def atlas(pg, heap):
     """--atlas25d: the map's 2D ↔ 2.5D ↔ A1 switches on the phone profile (?twofive=1: the models and the world even
     on the test's software GL, as a phone's GPU draws them)."""
+    at("atlas: open the 2D map")
     pg.goto(BASE + "?twofive=1#at=4131.5,1511,1000")
     pg.wait_for_function("window.__app && __app.cam && __app.cam.scale >= 39", timeout=180000)
     pg.wait_for_timeout(6000)

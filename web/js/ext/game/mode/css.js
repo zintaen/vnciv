@@ -6,6 +6,15 @@ export function injectCss() {
   s.textContent = CSS;
   document.head.appendChild(s);
 }
+// Notes on the rules below (kept out of the CSS string, which ships as written):
+// - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom on a phone: the joystick, 💬 and the sources step out of its way
+// - .gm-chatbtn: (the chat: ../chat.js; Enter)
+// - .gm-tabs: (wraps: a phone cut the last tab's name)
+// - .gm-srcbtn: the sources (owner 2026-12-06, every screen): a one-line credit, the full note one click away (the licences ask for it to be reachable)
+// - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
+// - .gm-actions: (G5d: 📔 and 📸 joined the row)
+// - .gm-toast: (beside the speed chip, not over it)
+// - @media (max-height: 500px) and (orientation: landscape): a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from the bottom), the prompt sits low between the joystick and the chat button
 const CSS = `
 .gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
 .gm.gm-away { opacity: 0; pointer-events: none; transition: opacity .4s; }
@@ -39,13 +48,13 @@ const CSS = `
 .gm-src { color: var(--ink-dim, #b9ab88); font-size: 11px; } .gm a { color: #9fd3ff; }
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-card { position: absolute; }
-.gm-chatbtn { position: absolute; right: 8px; bottom: 34px; } /* (the chat: ../chat.js; Enter) */
+.gm-chatbtn { position: absolute; right: 8px; bottom: 34px; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
 .gm-set[hidden] { display: none; }
 .gm-set .gm-actions { margin: 0 0 8px; flex-wrap: wrap; gap: 6px; }
-.gm-tabs { display: flex; gap: 2px; border-bottom: 1px solid #c9a45c55; margin-bottom: 8px; overflow-x: auto; }
+.gm-tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid #c9a45c55; margin-bottom: 8px; }
 .gm-tab { font: inherit; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); background: none; border: 0; border-bottom: 2px solid transparent; padding: 6px 8px; cursor: pointer; white-space: nowrap; }
 .gm-tab[aria-selected="true"] { color: var(--gold-bright, #ecd08e); border-bottom-color: var(--gold-bright, #ecd08e); }
 .gm-tabbody h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim, #b9ab88); }
@@ -56,12 +65,12 @@ const CSS = `
 .gm-fps { position: absolute; left: 8px; bottom: 40px; font: 12px ui-monospace, monospace; color: #9f9; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
 .gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
 .gm-touch .gm-stick { display: block; }
+.gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn, .gm-srcbtn, .gm-note) { visibility: hidden; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
 .gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
 .gm-note { position: absolute; left: 8px; right: 8px; bottom: 4px; margin: 0; font-size: 10.5px; color: #f3ead2; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .gm-note a { pointer-events: auto; }
-/* the sources (owner 2026-12-06, every screen): a one-line credit, the full note one click away (the licences ask for it to be reachable) */
 .gm-srcbtn { display: block; position: absolute; left: 8px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 2px 8px; font-size: 11px; }
 .gm-note { display: none; } .gm-note.gm-open { display: block; bottom: calc(34px + env(safe-area-inset-bottom, 0px)); max-height: 45%; overflow: auto; pointer-events: auto; background: rgba(16,25,35,.94); border: 1px solid #c9a45c88; border-radius: 8px; padding: 6px 8px; z-index: 5; }
 .gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
@@ -88,7 +97,7 @@ const CSS = `
 .gm-check input { min-height: 0; margin-top: 2px; }
 .gm-err { color: #ffb4a0; min-height: 1em; margin: 0; }
 .gm-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-.gm-form > .gm-row:last-child { position: sticky; bottom: -14px; z-index: 1; margin: 4px -16px -14px; padding: 8px 16px 12px; background: var(--panel, #101923f8); border-top: 1px solid var(--line, #c9a45c44); } /* the form's buttons stay in view when the dialog scrolls (phone landscape) */
+.gm-form > .gm-row:last-child { position: sticky; bottom: -14px; z-index: 1; margin: 4px -16px -14px; padding: 8px 16px 12px; background: var(--panel, #101923f8); border-top: 1px solid var(--line, #c9a45c44); }
 .gm-tabs { display: flex; gap: 4px; margin: 6px 0 10px; } .gm-tabs [aria-selected=true] { border-color: #ecd08e; background: #3a2c10; }
 .gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
 .gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }
@@ -100,9 +109,9 @@ const CSS = `
 .gm-trip-note, .gm-alert { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 2100; background: rgba(16,25,35,.95); color: #efe4c6; border: 1px solid #ecd08e; border-radius: 8px; padding: 8px 14px; font: 600 14px system-ui; }
 @media (max-width: 700px) {
   .gm-actions .gm-btn span { display: none; }
-  .gm-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; } /* (G5d: 📔 and 📸 joined the row) */
+  .gm-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
   .gm-speed { bottom: auto; top: calc(var(--gm-top, 140px) + 4px); right: 8px; font-size: 13px; }
-  .gm-toast { top: calc(var(--gm-top, 140px) + 4px); max-width: calc(100% - 150px); } /* (beside the speed chip, not over it) */
+  .gm-toast { top: calc(var(--gm-top, 140px) + 4px); max-width: calc(100% - 150px); }
   .gm-char { grid-template-columns: 1fr; gap: 6px; }
   .gm-prev { position: static; }
   .gm-pv { height: 170px; }
@@ -114,8 +123,6 @@ const CSS = `
   .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
   .gm-note { font-size: 9.5px; }
 }
-/* a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from
-   the bottom), the prompt sits low between the joystick and the chat button */
 @media (max-height: 500px) and (orientation: landscape) {
   .gm-actions .gm-btn span { display: none; }
   .gm-card { top: 52px; max-height: calc(100% - 236px); min-height: 0; }

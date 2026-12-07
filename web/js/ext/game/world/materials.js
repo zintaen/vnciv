@@ -106,17 +106,25 @@ function instanced(g, mat, n, cast = true) {
 const paint = (m, i, a, b) => { const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB; if (a) A.setXYZ(i, ...hex3(a)); if (b) B.setXYZ(i, ...hex3(b)); };
 
 /** A text label drawn once into a canvas (constant size on screen). */
-function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1 } = {}) {
+/** maxW (px of the label, no sub line): the text wraps onto at most two lines, the second ending in "…" if it runs on. */
+function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1, maxW = Infinity } = {}) {
   const c = document.createElement("canvas"), x = c.getContext("2d"), dpr = 2;
   const f1 = `600 ${15 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`, f2 = `${11 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
   x.font = f1;
-  let w = x.measureText(text).width;
+  const lines = [], room = (maxW - 16) * dpr, fits = (s) => x.measureText(s).width <= room;
+  for (const word of text.split(" ")) { // greedy: words onto the line while it fits
+    const last = lines.length - 1;
+    if (last >= 0 && fits(`${lines[last]} ${word}`)) lines[last] += ` ${word}`; else lines.push(word);
+  }
+  if (lines.length > 2) lines.splice(1, lines.length, lines.slice(1).join(" "));
+  for (let i = 0; i < lines.length; i++) if (!fits(lines[i])) { const ch = [...lines[i]]; while (ch.length > 1 && !fits(`${ch.join("")}…`)) ch.pop(); lines[i] = `${ch.join("")}…`; }
+  let w = Math.max(...lines.map((l) => x.measureText(l).width));
   if (sub) { x.font = f2; w = Math.max(w, x.measureText(sub).width); }
-  const H = (sub ? 40 : 24) * dpr;
+  const H = (sub ? 40 : 5 + 19 * lines.length) * dpr;
   c.width = Math.ceil(w + 16 * dpr); c.height = H;
   x.fillStyle = bg;
   x.beginPath(); x.roundRect(0, 0, c.width, H, 7 * dpr); x.fill();
-  x.fillStyle = color; x.font = f1; x.textBaseline = "top"; x.fillText(text, 8 * dpr, 4 * dpr);
+  x.fillStyle = color; x.font = f1; x.textBaseline = "top"; lines.forEach((l, i) => x.fillText(l, 8 * dpr, (4 + 19 * i) * dpr));
   if (sub) { x.font = f2; x.fillStyle = "#d8cfb8"; x.fillText(sub, 8 * dpr, 23 * dpr); }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;

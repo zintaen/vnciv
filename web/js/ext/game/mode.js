@@ -25,6 +25,7 @@ import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
+const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
 // The shader programs outlive a scene: the next scene's materials ask for the same few dozen (three compiles a program
@@ -536,13 +537,13 @@ class Session {
       const pg = this.world.surface(p.cx, p.cy);
       p.g.position.set(p.cx, pg, -p.cy); p.g.rotation.y = Math.PI - p.r;
       p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
-      p.lab.position.set(p.cx, pg + 2.6, -p.cy);
+      p.lab.position.set(p.cx, pg + (p.g.userData.top ?? TOP) + GAP_M, -p.cy);
       p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
     }
     this.bubbles = this.bubbles.filter((b) => {
       if (Date.now() > b.until) { this.world.scene.remove(b.s); b.s.material.map.dispose(); b.s.material.dispose(); return false; }
       const who = b.id === "me" ? { cx: this.px, cy: this.py } : this.peers.get(b.id);
-      if (who) b.s.position.set(who.cx, this.world.ground(who.cx, who.cy) + 3.4, -who.cy);
+      if (who) b.s.position.set(who.cx, this.world.ground(who.cx, who.cy) + ((b.id === "me" ? this.me : who.g)?.userData.top ?? TOP) + GAP_M, -who.cy);
       return true;
     });
     // camera: third person behind the player; the arm stops short of the first building volume on it (scene blocks
@@ -588,17 +589,37 @@ class Session {
       this.topRO = new ResizeObserver(set); this.topRO.observe(bar); set();
     }
   }
-  /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point. */
+  /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point (the
+   * places' labels, other players' name plates and the chat bubbles). */
   clearTop() {
     const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone(), c = cam.position, now = performance.now();
+    const px = cam.projectionMatrix.elements[5] * H / 2; // a sprite's px per unit of scale (sizeAttenuation off)
+    const box = (s) => { const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * H, w = s.scale.x * px / 2, h = s.scale.y * px; return [x - w, y - (1 - s.center.y) * h, x + w, y + s.center.y * h, y, h]; };
+    const hang = (s, c0) => { // c0: its own anchor (sprite center.y) when there is room → its box on screen
+      v.copy(s.position).project(cam);
+      const y = (1 - v.y) / 2 * H, h = s.scale.y * px;
+      s.center.y = Math.min(3, Math.max(c0, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
+      return box(s);
+    };
+    // other players' plates, then the chat bubbles: a bubble on a plate or an earlier bubble moves above it (below it
+    // when above would be under the top bar)
+    const put = [];
+    for (const p of this.peers.values()) if (p.lab.visible) put.push(hang(p.lab, 0));
+    for (const b of this.bubbles) {
+      let r = hang(b.s, b.c0);
+      for (let i = 0, o; i < 4 && (o = put.find((q) => Math.min(q[2], r[2]) - Math.max(q[0], r[0]) > 0 && Math.min(q[3], r[3]) - Math.max(q[1], r[1]) > 0)); i++) {
+        const [y, h] = [r[4], r[5]], up = (o[1] - 4 - y) / h;
+        b.s.center.y = y - (1 - up) * h >= this.topPx ? up : 1 - (y - o[3] - 4) / h;
+        r = box(b.s);
+      }
+      put.push(r);
+    }
     if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = this.world.crowns(c.x, -c.z, 40).filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => [x, y, -n, r]); } // (flora.js's crowns within 15 m of the camera, in three's axes)
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;
       s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (a near crown in front: the label goes, as regress 210 measures crowns)
-      v.copy(s.position).project(cam);
-      const y = (1 - v.y) / 2 * H, h = s.scale.y * cam.projectionMatrix.elements[5] * H / 2; // label height in px (sizeAttenuation off)
-      s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
+      hang(s, 0.5);
     }
   }
   /** C12 ambient sound (sound.js, loaded as the mode opens; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
@@ -1020,7 +1041,7 @@ class Session {
     // another player is drawn as a local is (live.js figure: the same character and rig, coloured by their look), with
     // the name plate; the translucent procedural avatar only until the characters have loaded
     const g = this.live?.figure(p.look, false) || this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
-    g.visible = lab.visible = false;
+    g.visible = lab.visible = false; lab.center.set(0.5, 0); lab.renderOrder = 11; // (its bottom edge on the head: frame(), clearTop; drawn over a neighbour's chat bubble, so the name stays readable)
     this.world.scene.add(g, lab);
     this.peers.set(p.id, { ...p, g, lab, cx: p.x, cy: p.y, seen: p.x || p.y ? Date.now() : 0, placed: !!(p.x || p.y) });
     if (!g.userData.char) this.live?.init(p.look).then((ok) => {
@@ -1047,9 +1068,11 @@ class Session {
   }
   bubble(id, text, ms = 3500) {
     if (!this.world || !text) return;
-    const s = this.W.label(text, null, { bg: "rgba(255,250,235,0.92)", color: "#2a2216" });
+    // at most two lines, ≤ 60 % of the screen wide (a label's px: 0.0016 of its canvas px × the projection's [5] × half the view's height)
+    const s = this.W.label(text, null, { bg: "rgba(255,250,235,0.92)", color: "#2a2216", maxW: 0.6 * innerWidth / (0.0016 * this.world.camera.projectionMatrix.elements[5] * innerHeight / 2) });
+    const lab = this.peers.get(id)?.lab, c0 = lab ? -(lab.scale.y + 4 * 0.0016) / s.scale.y : 0; // (on the head; another player's over their name plate, 4 px apart; clearTop)
     this.world.scene.add(s);
-    this.bubbles.push({ id, s, until: Date.now() + ms });
+    s.center.y = c0; this.bubbles.push({ id, s, c0, until: Date.now() + ms });
   }
   hud() {
     const el = this.$(".gm-online");

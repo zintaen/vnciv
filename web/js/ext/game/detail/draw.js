@@ -124,7 +124,9 @@ export function createDetail(o) {
     const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: () => -LIFT }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
-    const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: D.widthOf(row) });
+    // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
+    const K = o.roadK || 1, wOf = (row) => K * D.widthOf(row);
+    const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: wOf(row) });
     const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = !phone; g.add(x); } };
     // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
     // river strokes step aside under the tile: mask.js)
@@ -135,8 +137,8 @@ export function createDetail(o) {
     const RS = phone ? 150 : 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + 0.7, c: KERB, lift: PAVE.kerb }), lift), mats.layer.kerb); yield "kerb";
+      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
+      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + 0.7, c: KERB, lift: PAVE.kerb }), lift), mats.layer.kerb); yield "kerb";
       add(ribbons(rs, (c, row) => ({ ...st(c, row), lift: PAVE.road(c) }), lift), mats.layer.road); yield "road";
     }
     yield "dashes";

@@ -4,6 +4,7 @@ import "./chat.js";
 import "./cloud.js";
 import "./culture.js";
 import "./fun.js";
+import "./hud.js";
 import "./journal.js";
 import "./life.js";
 import "./myphotos.js";

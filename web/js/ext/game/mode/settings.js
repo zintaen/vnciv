@@ -64,15 +64,18 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
   el.innerHTML = `<label class="gm-srow">${esc(t("View"))} <select name="view">${Object.keys(VIEWS).map((v) => opt(v, view, `${txt(VIEW_NAME[v])} · ${VIEWS[v][0]}° · ${VIEWS[v][1]} m`)).join("")}</select></label>
     <label class="gm-srow">${esc(t("Graphics"))} <select name="gfx">${opt("auto", p, t("Automatic (by this device)"))}${opt("real", p, t("Realistic"))}${opt("clean", p, t("Light"))}</select></label>
     <p class="gm-muted gm-look">${esc(lookNote(now))}</p>
-    ${S.phone ? "" : `<label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("30", String(Math.round(1000 / S.frameMs)), "30 fps")}${opt("60", String(Math.round(1000 / S.frameMs)), t("60 fps (smoother, uses more power)"))}</select></label>`}
+    ${S.phone ? "" : `<label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>`}
     <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}> ${esc(t("Show FPS"))}</label>
+    ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}> ${esc(t("Minimap north-up"))}</label>` : ""}
     <label class="gm-srow">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${S.snd?.volume ?? S.volSaved()}"></label>
     <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>`;
   el.querySelector("[name=view]").onchange = (e) => { set("vnciv-game-view", e.target.value); S.applyView(e.target.value); };
   el.querySelector("[name=gfx]").onchange = (e) => { S.setGfx(e.target.value); el.querySelector(".gm-look").textContent = lookNote(S.look?.state()); };
   const f = el.querySelector("[name=fps]");
-  if (f) f.onchange = (e) => { S.frameMs = 1000 / +e.target.value; set("vnciv-game-fps", e.target.value); };
+  if (f) f.onchange = (e) => { const v = e.target.value === "auto" ? 0 : +e.target.value; S.frameMs = v && 1000 / v; if (v) set("vnciv-game-fps", v); else try { localStorage.removeItem("vnciv-game-fps"); } catch { /* private mode */ } };
   el.querySelector("[name=showfps]").onchange = (e) => S.showFps(e.target.checked);
+  const nu = el.querySelector("[name=northup]");
+  if (nu) nu.onchange = (e) => S.minimap?.northUp(e.target.checked);
   el.querySelector("[name=vol]").oninput = async (e) => (await S.loadSound())?.setVolume(e.target.value);
 } });
 

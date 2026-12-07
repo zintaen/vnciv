@@ -105,6 +105,10 @@ item when its fix is on main.
     land, so it closes when #75 lands.
   - motion2d on software GL (CI): ~1-2 frames a second leave the absolute mv floors unmet (morning 475 < 3000); a
     floor per compared frame pair would hold on any machine.
+- Regress "zoom fast: ten quick wheel notches into TP.HCM over a slow network never show the street tiles in part of
+  the view and the block art in the rest" failed once locally (2026-12-07, software GL, `REGRESS_FILES=251` run on
+  wt/f3d-jump 601e36b7 = main ad1f2e96 + 3D-only changes): `expect __ZF.s === 40 && __ZF.cells >= 10 && __ZF.n >= 20
+  && __ZF.mixed.length === 0` false (values not printed). Not seen on CI yet; check whether it is load-dependent.
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:
@@ -402,6 +406,10 @@ Handoff 2026-12-01 (previous session):
   `requestAnimationFrame` round trips from Playwright `evaluate`. Probably shader linking on the first draw;
   `compileAsync` before the first frame or splitting the first frames would fix it. The cloud-save check no longer
   draws frames, so it does not cover this.
+
+- 3D look (from #138's first person, 2026-12-07): tree crowns seen from below render as brown lumps (the crowns'
+  undersides, unlit or back faces). First person makes it visible looking up (I, then drag up); shot:
+  scratchpad views/after/desktop-first-lookup.png. The third-person camera rarely sees it.
 
 ## feature (waves)
 - **ext/game built budget is full for this round** (2026-12-06, coordinator): 675.1 -> 675.8 (#102 fun mode) -> 679.8

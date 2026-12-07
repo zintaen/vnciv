@@ -3,7 +3,8 @@ arguments), measured with HEAD's perf_heap.py on HEAD's web/ and on MAIN's web/,
 
     uv run --no-project --with playwright==1.65.2 python tools/ci_memory.py measure HEAD_DIR TREE_DIR OUT.json [--runs N] [--part k/K]
     python3 tools/ci_memory.py compare [--baseline TEXT] head-*.json main-*.json
-    python3 tools/ci_memory.py key MAIN_SHA
+    python3 tools/ci_memory.py key MAIN_SHA | histkey
+    python3 tools/ci_memory.py history HIST.json MAIN_SHA main-*.json
 
 key: the cache key of main's figures (memory-main.yml stores them on each push to main; a pull request's run restores
 them and measures head only): main's commit and a hash of what the figures depend on besides the tree (the scripts,
@@ -16,8 +17,10 @@ each and records each journey's figures. A fixed `--churn N` in a check is left 
 it). Head and main run on identical runners; main's figures may come from the push to main (memory-main.yml).
 compare: pools each check's journeys over the parts, then fails HEAD when a journey errored (a page error, a hang, a
 crash) or by perf_heap's own rule on the pool: the median memory B over its budget (300 MB), the median GPU over its
-budget (100 MB), and churn (c), the mean of the journeys (#118), over main's mean by more than CHURN_NOISE. Prints a
-table, also to $GITHUB_STEP_SUMMARY, with where main's figures came from (--baseline).
+budget (100 MB), and churn (c), the mean of the journeys (#118), over main's by more than CHURN_NOISE. Main's churn is
+the median of this main's mean and those of the last pushes to main (--history: memory-main.yml keeps each push's mean,
+the last HIST_N, under histkey; one main measurement's mean moved ±15 % on the same code, 250-329 MB). Prints a table,
+also to $GITHUB_STEP_SUMMARY, with where main's figures came from (--baseline).
 """
 import json
 import os
@@ -30,6 +33,7 @@ import urllib.request
 from pathlib import Path
 
 CHURN_NOISE = 1.10  # head's churn may be up to 10 % over main's (the spread of means between runners)
+HIST_N = 7  # main's churn: the median of up to this many measurements of main (this one and the last pushes')
 PORT = 8790
 RUN = re.compile(r"^run \d+/\d+: memory B ([\d.]+) · GPU ([\d.]+) · churn \(c\) ([\d.]+)", re.M)
 ERRS = re.compile(r"errors: (\[.*\])$", re.M)
@@ -40,7 +44,8 @@ KEYED = ["tools/perf_heap.py", "tools/ci_memory.py", "tools/regress/__init__.py"
          ".github/workflows/memory-main.yml", ".github/workflows/gates.yml"]  # (head and main measured alike)
 
 
-def key(main_sha, root=Path(__file__).resolve().parent.parent):
+def key(main_sha, root=Path(__file__).resolve().parent.parent, prefix="memory-main"):
+    """prefix-SHA-hash; histkey (main_sha None): memory-hist-hash, the history's (one per push: memory-hist-hash-SHA)."""
     import hashlib
     sys.path.insert(0, str(root / "tools"))
     from regress.runner import checks
@@ -48,7 +53,21 @@ def key(main_sha, root=Path(__file__).resolve().parent.parent):
     for f in KEYED:
         h.update((root / f).read_bytes())
     h.update(json.dumps([[c["name"], c["cmd"]] for c in checks() if c.get("cmd") and "perf_heap" in c["cmd"][0]]).encode())
-    return f"memory-main-{main_sha}-{h.hexdigest()[:16]}"
+    return f"{prefix}-{main_sha}-{h.hexdigest()[:16]}" if main_sha else f"{prefix}-{h.hexdigest()[:16]}"
+
+
+def history(path, sha, files):
+    """Appends main's churn means (main-*.json pooled) for commit sha to the history file: {check: [[sha, mean], …]},
+    the last HIST_N per check."""
+    p = Path(path)
+    h = json.loads(p.read_text()) if p.exists() else {}
+    for name, r in pool(files).items():
+        if r["runs"] and not r["err"]:
+            rows = [x for x in h.get(name, []) if x[0] != sha] + [[sha, round(statistics.mean(x[2] for x in r["runs"]), 1)]]
+            h[name] = rows[-HIST_N:]
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(h))
+    return 0
 
 
 def journeys(out, rc):
@@ -116,8 +135,9 @@ def pool(files):
     return out
 
 
-def compare(files, baseline="measured in this run"):
-    """head-*.json and main-*.json (by file name), matched by check name."""
+def compare(files, baseline="measured in this run", hist=None, main_sha=None):
+    """head-*.json and main-*.json (by file name), matched by check name; hist: history() of the pushes to main."""
+    hist = json.loads(Path(hist).read_text()) if hist and Path(hist).exists() else {}
     head = pool(f for f in files if Path(f).name.startswith("head"))
     main = pool(f for f in files if Path(f).name.startswith("main"))
     med = lambda r, i: round(statistics.median(x[i] for x in r["runs"]), 1) if r["runs"] else None  # noqa: E731
@@ -127,6 +147,8 @@ def compare(files, baseline="measured in this run"):
         m = main.get(name, {"runs": [], "budget": None, "err": None, "s": None})
         why = [h["err"]] if h["err"] else []
         hb, hg, hc, mc = med(h, 0), med(h, 1), churn(h), churn(m)
+        past = [c for s, c in hist.get(name, []) if s != main_sha][-(HIST_N - 1):] if mc is not None else []
+        mc = round(statistics.median([mc, *past]), 1) if past else mc  # (main's churn: robust to one low measurement)
         if not h["runs"]:
             why.append("no journey measured")
         elif h["budget"]:
@@ -137,7 +159,7 @@ def compare(files, baseline="measured in this run"):
         if hc is not None and mc is not None and hc > mc * CHURN_NOISE:
             why.append(f"churn {hc:.0f} > main {mc:.0f} x {CHURN_NOISE}")
         fail |= bool(why)
-        rows.append(f"| {name} | {len(h['runs'])} / {len(m['runs'])} | {hb} / {med(m, 0)} | {hg} / {med(m, 1)} | {hc} / {mc} | {h['s']} / {m['s']} s | {'; '.join(why) or 'ok'} |")
+        rows.append(f"| {name} | {len(h['runs'])} / {len(m['runs'])} | {hb} / {med(m, 0)} | {hg} / {med(m, 1)} | {hc} / {mc}{f' (median of {len(past) + 1})' if past else ''} | {h['s']} / {m['s']} s | {'; '.join(why) or 'ok'} |")
     table = "\n".join([f"main's figures: {baseline}", "",
                        "| check | journeys head / main | memory B MB (median) | GPU MB (median) | churn (c) MB (mean) | time | result |",
                        "|---|---|---|---|---|---|---|", *rows])
@@ -155,9 +177,14 @@ def main(argv):
     if argv and argv[0] == "key":
         print(key(argv[1]))
         return 0
+    if argv and argv[0] == "histkey":
+        print(key(None, prefix="memory-hist"))
+        return 0
+    if argv and argv[0] == "history":
+        return history(argv[1], argv[2], argv[3:])
     if argv and argv[0] == "compare":
-        files = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] != "--baseline"]
-        return compare(files, opt("--baseline", "measured in this run"))
+        files = [a for i, a in enumerate(argv[1:], 1) if not a.startswith("--") and argv[i - 1] not in ("--baseline", "--history", "--main")]
+        return compare(files, opt("--baseline", "measured in this run"), opt("--history"), opt("--main"))
     sys.exit(__doc__)
 
 

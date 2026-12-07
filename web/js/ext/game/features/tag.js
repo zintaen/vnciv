@@ -6,6 +6,7 @@ import { register } from "../registry.js";
 import { t } from "../../../i18n.js";
 import { esc } from "../../../format.js";
 
+// (top: under the top bar and its chips, --gm-top, as the card: a phone wraps them onto three rows)
 export const TAG_KEY = null; // (no key of its own yet: B is planned for calling your bike, BRIEF item 6; 🏃 in the chat panel opens it)
 const ASK_M = 30, HIT_M = 2.5, ASK_MS = 20e3;
 const SAY = {
@@ -20,7 +21,7 @@ const box = (S, cls, html) => {
   let el = S.el.querySelector(`.${cls}`);
   if (!el) {
     el = document.createElement("div"); el.className = cls; el.setAttribute("role", "status");
-    el.style.cssText = "position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:5;padding:8px 12px;border-radius:10px;background:var(--panel,#101923f2);border:1px solid var(--line,#c9a45c88);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 16px)";
+    el.style.cssText = "position:absolute;left:50%;top:max(64px, calc(var(--gm-top, 60px) + 4px));transform:translateX(-50%);z-index:5;padding:8px 12px;border-radius:10px;background:var(--panel,#101923f2);border:1px solid var(--line,#c9a45c88);font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 16px)";
     S.el.appendChild(el);
   }
   el.innerHTML = html; el.hidden = !html;

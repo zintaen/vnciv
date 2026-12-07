@@ -32,7 +32,7 @@ register("scene", { id: "ground", order: 100, build(w) {
   const texUse = w.texUse = []; // [material, texture name, normal too] — filled in when the KTX2 files arrive
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
-    const pb = polygons(C.parks, PARK, 0.05, ground); w.lawn = topOf([pb]);
+    const pb = polygons(C.parks, PARK, 0.05, ground); w.lawn = w.park = topOf([pb]); // (park: the parks alone, cover.js grass)
     const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);

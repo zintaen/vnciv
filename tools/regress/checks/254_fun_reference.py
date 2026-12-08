@@ -130,7 +130,9 @@ for _vp, _ph in (((1440, 900), False), ((390, 844), True)):
 # 30 Hz (window blurred, the clock skipped with it). On open ground: (1) the glider opened rising at 7.7 m/s climbs
 # ≤ 1.6 m more (the reference 1.4; was 3.3); (2) a jump while the web's line flies calls the shot off: a plain jump, no
 # launch (was a 40 m/s launch); (3) the charge held while walking creeps at ≤ 2 m/s (the reference 1.4; was 4.7) and
-# launches along the walk at 7.4 m/s (was 4.7).
+# launches along the walk at 7.4 m/s (was 4.7); (4) landed with the walk held, it keeps 7.4 m/s on the ground (the
+# reference holds it ~4.1 s, then eases to the walk; was 4.7) while a plain walk stays 4.7; (5) a glider stowed with no
+# walk input slows with a 0.83 s time constant (the reference: 11.7 → 8.2 m/s in 0.3 s; was held ~0.4 s, then 0.33 s).
 _PHYS = ("(async () => { " + _H +
          " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
          "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55, f = W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0);"
@@ -145,7 +147,12 @@ _PHYS = ("(async () => { " + _H +
          " for (let i = 0; i < 60 && b().air; i++) step(1); step(10);"
          " home(); k('keydown', 'w'); k('keydown', 'c'); step(9); const p0 = [G.px, G.py]; step(30); out.creep = Math.round(Math.hypot(G.px - p0[0], G.py - p0[1]) * 100) / 100;"
          " __skip(200); k('keyup', 'c'); step(2); out.launch = Math.round(Math.hypot(b().vx, b().vy) * 10) / 10; k('keyup', 'w'); for (let i = 0; i < 300 && b().air; i++) step(1); step(10);"
+         " const speed = (n) => { const p = [G.px, G.py]; step(n); return Math.round(Math.hypot(G.px - p[0], G.py - p[1]) / n * 300) / 10; };"
+         " home(); k('keydown', 'w'); k('keydown', 'c'); step(39); k('keyup', 'c'); for (let i = 0; i < 150 && !(b().air); i++) step(1); for (let i = 0; i < 150 && b().air; i++) step(1);"
+         " step(45); out.carry = speed(15); k('keyup', 'w'); step(30); home(); k('keydown', 'w'); step(30); out.walk = speed(15); k('keyup', 'w'); step(30);"
+         " home(); k('keydown', 'c'); __skip(1300); k('keyup', 'c'); for (let i = 0; i < 90 && !(b().air && b().vz < 1); i++) step(1); k('keydown', 'x'); k('keyup', 'x'); k('keydown', 'w'); step(75);"
+         " k('keyup', 'w'); k('keydown', 'x'); k('keyup', 'x'); const v0 = Math.hypot(b().vx, b().vy); step(9); out.drag = [Math.round(v0 * 10) / 10, Math.round(Math.hypot(b().vx, b().vy) * 10) / 10]; for (let i = 0; i < 300 && b().air; i++) step(1);"
          " dispatchEvent(new Event('focus')); return out; })()")
-CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps and launches along the walk",
+CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps, launches along the walk and carries its speed on landing, a stowed glider drags slowly",
                    url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHYS),
-                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 || (console.log(JSON.stringify(S.r)), false)"))
+                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 && Math.abs(S.r.carry - 7.4) < 0.3 && Math.abs(S.r.walk - 4.7) < 0.2 && S.r.drag[0] > 10 && Math.abs(S.r.drag[1] / S.r.drag[0] - Math.exp(-0.3 / 0.83)) < 0.08 || (console.log(JSON.stringify(S.r)), false)"))

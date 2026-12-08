@@ -183,6 +183,20 @@ b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS:
 assert.ok(Math.abs(b.vy - 9.1) < 1e-6, `run launch ${b.vy}`);
 for (let i = 0; i < 30; i++) F.step(b, env, inp({ want: [0, 12] }), dt);
 assert.ok(b.vy > 11.5, `on to the run's 12 ${b.vy}`);
+// a part charge launches part of the way from the creep (a 0.3 s tap: ~3 m/s; the reference 3.25)
+b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS: 0.3, want: [0, 1.4] }), dt);
+assert.ok(Math.abs(b.vy - (1.4 + 6 * 0.3 / F.CHARGE_S)) < 1e-6, `part launch ${b.vy}`);
+// in the air with no walk key held (go false) the speed drags to 0 with a 0.83 s time constant, even while the walk's own
+// velocity is still easing down (the reference after a stowed glider: 11.7 → 8.2 m/s in 0.3 s)
+b = Object.assign(F.body(-80, 0), { air: true, z: 30, vy: 11.7, jumps: 1 });
+for (let i = 0; i < 9; i++) F.step(b, env, inp({ want: [0, 4], go: false }), dt);
+assert.ok(Math.abs(b.vy - 11.7 * Math.exp(-0.3 / F.AIR_DRAG)) < 0.05, `drag ${b.vy}`);
+// a landing's carried speed: held CARRY_HOLD s, then down to the walk (the reference: 7.4 → ~5.9 0.8 s after, 4.8 by 1.2 s;
+// 11.7 → ~6.9 1.1 s after, 4.8 by 1.7 s); a plain walk's speed is never raised
+assert.equal(F.carried({ v: 7.4, t: 4 }, 4.8), 7.4);
+assert.ok(Math.abs(F.carried({ v: 7.4, t: 4.78 }, 4.8) - 5.92) < 0.3 && F.carried({ v: 7.4, t: 5.4 }, 4.8) === 4.8, "carry, walk");
+assert.ok(Math.abs(F.carried({ v: 11.7, t: 5.17 }, 4.8) - 6.88) < 0.5 && F.carried({ v: 11.7, t: 5.9 }, 4.8) === 4.8, "carry, glide");
+assert.equal(F.carried({ v: 4.7, t: 0 }, 4.7), 4.7);
 
 // settings: off by default, each toy on under it, the switches kept (the keys: keys.js, features.test.mjs)
 const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };

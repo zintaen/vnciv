@@ -21,7 +21,7 @@ def steps(open_step):
             open_step,
             ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000),
             # a guest: the reference's one "sign in to chat" in the input's place, its line of hints; no notice, no 13+ box
-            ("save", "guest", f"[!{Q}('.gm-chat [data-c=signin]').hidden, {Q}('.gm-chat-form input').hidden, /talk nearby/.test({Q}('.gm-chat-hint').textContent),"
+            ("save", "guest", f"[!{Q}('.gm-chat [data-c=signin]').hidden, {Q}('.gm-chat-form input').hidden, /^\\/ /.test({Q}('.gm-chat-hint').textContent),"
                               f" document.querySelectorAll('.gm-chat-notice, .gm-chat-gate, .gm-chat-acts, [data-c=tag], [data-c=near], [data-c=age13]').length]"),
             # signed in: the input, focused
             ("js", "window.__sent = []; __game.room = {send: (m) => __sent.push(m), close() {}}; __game.netState = 'on'; __game.player = {name: 'Lan'}; __game.chat.close(); __game.chat.open()"),

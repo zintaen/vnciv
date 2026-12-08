@@ -164,7 +164,7 @@ _HUDPHONE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => s
              " const hit = (a, b) => { const p = box(a), q = box(b); return p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1; };"
              " const bad = []; hud.forEach((h, i) => { for (const o of other) if (hit(h, o)) bad.push(h.className + ' × ' + o.className); for (const g of hud.slice(i + 1)) if (hit(h, g)) bad.push(h.className + ' × ' + g.className); });"
              " return { bad, n: other.length, card: !!document.querySelector('.gm-card') && vis(document.querySelector('.gm-card')) }; })()")
-CHECKS.append(dict(name="look3d (phone): the HUD clear of the top bar, the welcome card and itself",
+CHECKS.append(dict(name="look3d (phone): the HUD clear of the top bar (the gear: no chips since the cut, owner 2026-12-08) and itself",
                    url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_SAVE + "; localStorage.setItem('vnciv-lang', 'vi')",  # (Vietnamese: the owner's, and the longer chips)
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUDPHONE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.r.n > 3 && S.r.bad.length === 0 || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.n >= 1 && S.r.bad.length === 0 || (console.log(JSON.stringify(S)), false)"))

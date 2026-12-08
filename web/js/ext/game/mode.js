@@ -647,12 +647,14 @@ class Session {
   // --- interacting ------------------------------------------------------------------------------------------------------
   checkNear(now) {
     if (!this.world) return;
-    let best = null, bd = Infinity;
+    let best = null, bd = Infinity, lm = null, ld = Infinity;
     for (const it of this.world.items) {
       const d = Math.hypot(it.x - this.px, it.y - this.py);
       if (it.lab) it.lab.visible = d < (it.kind === "landmark" ? 260 : 160); // only what is near: no wall of names on the skyline
       if (it.kind === "occupied" && d < it.r && d < bd) { best = it; bd = d; } // (the sovereignty note near Hoàng Sa's structures: the only item with a prompt)
+      if (it.kind === "landmark" && d < it.r && d < ld) { lm = it; ld = d; }
     }
+    this.minimap?.near(lm); // (a landmark within reach: its title once per arrival, as the reference's place names; no prompt)
     // G5d: on the bicycle E gets off; on foot the player's own bicycle within 3 m can be ridden
     for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/hud.js)
     if (this.live.car) best = { kind: "getoff" };

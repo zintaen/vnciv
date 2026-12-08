@@ -7,15 +7,13 @@ export function injectCss() {
   document.head.appendChild(s);
 }
 // Notes on the rules below (kept out of the CSS string, which ships as written):
-// - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom on a phone: the joystick and 💬 step out of its way
+// - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom: 💬 steps out of its way
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
-// - .gm-jumpbtn: a touch screen's jump (features/fun.js; Space on a keyboard), above the chat and first person's 👁
-// - .gm-funbtn: fun mode's touch buttons (features/fun.js), left of the jump (64 px on a touch screen, 8 px apart): the glider level with it, the web swing under it
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
 // - .gm-setfoot: ⚙️'s foot (owner 2026-12-08): the reference's pills (Character, Sign in, Main menu, Reset keys, Resume)
 // - .gm-note: the view's one credit line, bottom right, plain text (as the reference's); Hoàng Sa's sovereignty note leads it
 // - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
-// - @media (max-height: 500px) and (orientation: landscape): a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from the bottom), the prompt sits low between the joystick and the chat button
+// - @media (max-height: 500px) and (orientation: landscape): a short window: one top row (icon-only actions), the prompt low
 const CSS = `
 .gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
 .gm-c { transition: opacity .35s; } .gm.gm-xfade .gm-c { opacity: 0; transition: opacity .15s; } html.no-motion .gm-c { transition: none; }
@@ -24,9 +22,8 @@ const CSS = `
 .gm-btn:hover, .gm-btn:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e55; }
 .gm-primary { background: #6b4f16; border-color: #ecd08e; }
 .gm { --glass: rgba(8,12,22,.42); --glass-line: rgba(246,238,242,.18); --hud-ink: #f6eef2; }
-:is(.gm-gear, .gm-chatbtn, .gm-jumpbtn, .gm-funbtn, .gm-set) { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
-:is(.gm-gear, .gm-chatbtn, .gm-jumpbtn) { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; }
-.gm-touch .gm-chatbtn { width: 48px; height: 48px; } .gm-touch .gm-jumpbtn { width: 64px; height: 64px; font-size: 26px; }
+:is(.gm-gear, .gm-chatbtn, .gm-set) { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); }
+:is(.gm-gear, .gm-chatbtn) { width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 .gm-warn { background: #6e2318; }
 .gm-top { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
 .gm-top > * { pointer-events: auto; }
@@ -40,10 +37,6 @@ const CSS = `
 .gm-sub, .gm-muted { color: var(--ink-dim, #b9ab88); margin: 2px 0 6px; }
 .gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
 .gm-chatbtn { position: absolute; right: 8px; bottom: 34px; }
-.gm-jumpbtn { position: absolute; right: 8px; bottom: 134px; font-size: 22px; min-width: 52px; min-height: 52px; touch-action: none; }
-.gm:has(.gm-set:not([hidden])) .gm-jumpbtn { visibility: hidden; }
-.gm-funbtn { position: absolute; right: 80px; bottom: 134px; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: none; }
-.gm-funbtn[hidden] { display: none; } .gm-fun-swing { bottom: 74px; } .gm:has(.gm-set:not([hidden])) .gm-funbtn { visibility: hidden; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
@@ -71,12 +64,8 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-kcap.gm-wait { border-color: var(--gold-bright, #ecd08e); }
 .gm-srow select, .gm-srow input[type=range] { max-width: 58%; }
 .gm-fps { position: absolute; left: 8px; bottom: 40px; font: 12px ui-monospace, monospace; color: #9f9; background: #000a; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
-.gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
-.gm-touch .gm-stick { display: block; }
-.gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn) { visibility: hidden; }
-.gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
+.gm:has(.gm-set:not([hidden])) .gm-chatbtn { visibility: hidden; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
-.gm-stick { background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); } .gm-knob { background: rgba(246,238,242,.55); }
 .gm-toast > div { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); border-radius: 14px; padding: 7px 14px; font-size: 13px; letter-spacing: .03em; }
 .gm-setfoot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(246,238,242,.14); }
 .gm-setfoot .gm-btn[hidden] { display: none; }
@@ -120,15 +109,11 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
   .gm-pv { height: 170px; }
   .gm-title { font-size: 12px; } .gm-title b { display: none; }
   .gm-prompt { bottom: 184px; }
-  .gm:has(.gm-funbtn:not([hidden])) .gm-prompt { bottom: 236px; } /* (fun mode's buttons up beside the jump: the prompt above their row, a narrow phone's spaced text reached the glider's) */
   .gm-chatbtn { bottom: 64px; }
-  .gm-jumpbtn { bottom: 164px; } .gm-funbtn { bottom: 164px; } .gm-fun-swing { bottom: 104px; }
-  .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .gm-prompt { bottom: 60px; }
 }
-.gm-touch .gm-prompt kbd { display: none; }
 .gm-aim { position: absolute; inset: 0; pointer-events: none; } .gm-aim[hidden] { display: none; }
 .gm-aimzone { position: absolute; left: 33%; top: 35%; width: 34%; height: 30%; }
 .gm-aimzone::before, .gm-aimzone::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; border: 1.5px solid rgba(246,238,242,.55); }
@@ -162,22 +147,9 @@ html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; } html:lang(vi)
 .gm-chatbtn { left: 18px; right: auto; bottom: 18px; width: auto; height: 32px; padding: 0 8px 0 12px; border-radius: 999px; display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
 .gm-chatbtn kbd { font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid rgba(246,238,242,.45); border-radius: 4px; }
 .gm:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: hidden; }
-.gm:not(.gm-touch):has(.gm-set:not([hidden])):not(:has(.gm-chat:not([hidden]))) .gm-chatbtn { visibility: visible; } /* (a desktop: the pill stays beside the open settings, as the reference's) */
-.gm-touch .gm-chatbtn { left: auto; right: 12px; bottom: auto; top: 64px; width: auto; height: 32px; padding: 0 14px; }
-.gm-touch .gm-chatbtn kbd { display: none; }
-.gm-touch:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: visible; }
+.gm:has(.gm-set:not([hidden])):not(:has(.gm-chat:not([hidden]))) .gm-chatbtn { visibility: visible; } /* (a desktop: the pill stays beside the open settings, as the reference's) */
 .gm-prompt { bottom: 62px; }
 .gm-prompt kbd { border: 0; min-width: 0; height: auto; padding: 0; margin-right: 14px; font-size: 13px; letter-spacing: .24em; }
-.gm-touch .gm-prompt { bottom: 192px; white-space: nowrap; max-width: calc(100% - 168px); overflow: hidden; text-overflow: ellipsis; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); letter-spacing: .06em; text-transform: none; font-size: 14px; }
-.gm-touch .gm-prompt kbd { display: inline-grid; min-width: 26px; height: 26px; margin-right: 12px; border: 1px solid rgba(246,238,242,.7); border-radius: 7px; letter-spacing: 0; }
-.gm-touch .gm-jumpbtn { width: 76px; height: 76px; right: 18px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
-:is(.gm-bikebtn, .gm-bubblebtn) { position: absolute; padding: 0; min-height: 0; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
-.gm-bikebtn { width: 56px; height: 56px; right: 28px; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
-.gm-bubblebtn { width: 48px; height: 48px; right: 32px; bottom: calc(186px + env(safe-area-inset-bottom, 0px)); }
-.gm:has(.gm-set:not([hidden])) :is(.gm-bikebtn, .gm-bubblebtn) { visibility: hidden; }
-.gm-touch .gm-funbtn { right: 106px; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } .gm-touch .gm-fun-swing { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }
-.gm-touch .gm-stick { display: block; left: 0; top: 30%; bottom: 0; width: 55%; height: auto; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-.gm-stick .gm-knob { left: 0; top: 0; width: 0; height: 0; background: none; }
 .gm-toast > div { animation: gm-tin .25s ease-out both; } .gm-toast > div.gm-out { animation: gm-tout .3s ease-in both; }
 @keyframes gm-tin { from { opacity: 0; transform: translateY(-6px); } } @keyframes gm-tout { to { opacity: 0; transform: translateY(-6px); } }
 html.no-motion :is(.gm-set, .gm-toast > div) { transition: none; animation: none; }

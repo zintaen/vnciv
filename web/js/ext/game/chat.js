@@ -33,8 +33,6 @@ const CSS = `
 .gm-chat-st { margin: 0; font-size: 12px; } .gm-chat-st:empty { display: none; }
 .gm-chat-form { display: flex; } .gm-chat-form input, .gm-chat-signin { flex: 1; min-width: 0; min-height: 38px; text-align: left; font: inherit; font-size: 13px; color: inherit; background: rgba(246,238,242,.06); border: 1px solid rgba(246,238,242,.18); border-radius: 10px; padding: 0 12px; }
 .gm-chat-hint { margin: 0; font-size: 11px; opacity: .62; }
-.gm-touch .gm-chat { left: auto; right: 12px; bottom: auto; top: 104px; width: min(342px, calc(100% - 24px)); max-height: 40%; } /* (a phone: under its pill, which stays in view) */
-.gm-touch .gm-chat-head kbd { display: none; }
 html.no-motion .gm-chat { transition: none; }
 `;
 

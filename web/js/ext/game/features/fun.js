@@ -4,7 +4,7 @@
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey, keyOf, rebind, keyName, MOVED } from "../keys.js";
-import { current, ICON } from "../mode.js";
+import { current } from "../mode.js";
 import { CAM } from "../logic.js";
 import { Vector3 } from "../../../vendor/three/three.module.js";
 
@@ -63,7 +63,7 @@ function detach(S) {
   S.fun = null; S.funZ = 0; S.carry = null; cap(S);
 }
 
-/** The plain jump (Space; a touch screen's ⤒ button), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
+/** The plain jump (Space), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
  *  jumps once it is in. On foot only; in the air E does nothing (mode.js: S.air). */
 export function jump(S) {
   if (S.live?.car || S.cruise || S.inside) return;
@@ -75,23 +75,6 @@ export function jump(S) {
 register("feature", {
   id: "fun", order: 5,
   open: (S) => {
-    if (S.el.classList.contains("gm-touch")) { // a touch screen's jump: the ⤒ button (a keyboard's Space)
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.innerHTML = ICON("M6 14.5l6-6 6 6M7 19h10"); b.title = b.ariaLabel = t("Jump");
-      b.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(S); });
-      S.el.appendChild(b);
-      // the toys' own buttons (as the reference's touch screen: the web swing held, the glider tapped), shown while fun mode
-      // and that toy are on (move() below); the charge jump and the wall run have none there either
-      S.funBtns = [["swing", t("Web swing"), "M6 20 15.5 8.5M15 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3 12a9 9 0 0 0 7 8.5"], ["glider", t("Glider"), "M3 13 12 7l9 6M7 11l5 6 5-6"]].map(([a, label, d]) => {
-        const e = document.createElement("button");
-        e.type = "button"; e.className = `gm-btn gm-funbtn gm-fun-${a}`; e.title = e.ariaLabel = label; e.hidden = true;
-        e.innerHTML = ICON(d);
-        e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* a synthetic pointer */ } if (S.fun) press(S.fun, a); });
-        for (const ty of ["pointerup", "pointercancel"]) e.addEventListener(ty, () => { if (S.fun) lift(S.fun, a); });
-        S.el.appendChild(e);
-        return [a, e];
-      });
-    }
     if (wanted()) mod().then((m) => { if (current(S) && !S.fun) attach(S, m); }).catch((err) => console.warn("game: fun.js", err)); },
   key: (S, k) => {
     if (S.live?.car || S.cruise) return;
@@ -111,7 +94,6 @@ register("feature", {
   },
   move: (S, dt, s) => {
     const F = S.fun;
-    for (const [a, e] of S.funBtns || []) { const h = !(F?.s.on && F.s.toys[a]); if (e.hidden !== h) e.hidden = h; } // (the touch buttons: fun mode and the toy on)
     if (!F) { S.funZ = 0; S.air = false; return; }
     const W = S.world;
     let b = F.b ??= F.m.body(S.px, S.py);
@@ -124,7 +106,7 @@ register("feature", {
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
     if (S.swim) for (const a of ["jump", "charge"]) { F.pressed.delete(a); F.released.delete(a); } // (in the water: no jump, as the reference's swim)
     const air0 = b.air && !b.fly; // (a landing from a jump, a charge or a glide carries its speed on; a web's or a kick's does not)
-    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, run: S.keys.has("run") || Math.hypot(...S.stickIn) > 0.95, go: ["f", "b", "l", "r"].some((k) => S.keys.has(k)) || !!(S.stickIn[0] || S.stickIn[1]), chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
+    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, run: S.keys.has("run"), go: ["f", "b", "l", "r"].some((k) => S.keys.has(k)), chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
     if (air0 && !b.air && !b.hang && !b.climb) { // landed (on the ground or a roof): the walk goes on from the body's velocity, a speed above the walk's carried on (mode.js, fun.js carried)
       S.vel[0] = b.vx; S.vel[1] = b.vy; const v = Math.hypot(b.vx, b.vy);

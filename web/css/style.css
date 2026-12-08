@@ -78,6 +78,8 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 14px; heigh
 .btn.tb-slot[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
 .btn.tb-game { background: linear-gradient(180deg, #c4552f, #8a2c16); border-color: #f0c070; color: #fff4dc; box-shadow: inset 0 1px 0 rgba(255,225,190,.3), 0 1px 3px rgba(0,0,0,.55), 0 0 10px rgba(226,110,60,.35); }
 .btn.tb-game:hover { background: linear-gradient(180deg, #d6653c, #9c351c); }
+/* the 3D role-play is for computers (owner 2026-12-08): no 🎮 on a touch-only device (ext/game/desktop.js touchOnly, the same test) */
+@media (pointer: coarse) and (not (any-pointer: fine)) { #btn-game, #btn-game-b { display: none; } }
 .tb-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #1e8a4c; color: #fff; font: 700 11px/18px var(--sans); text-align: center; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
 .tb-badge[hidden] { display: none; }
 #btn-more { height: 30px; min-width: 34px; justify-content: center; font-size: 17px; font-weight: 700; padding: 0 8px; }

@@ -24,7 +24,6 @@ const D = {
   "Drive the car": "Lái ô tô",
   "Get off (stop first)": "Xuống xe (dừng hẳn trước)",
   "Stop first (S or ↓), then press E to get off.": "Hãy dừng xe trước (S hoặc ↓), rồi bấm E để xuống.",
-  "Joystick up to go, down to brake, sideways to steer; E to get off.": "Đẩy cần điều khiển lên để đi, xuống để phanh, sang ngang để lái; E để xuống xe.",
   "W or ↑ to go, S or ↓ to brake, A / D to steer, H to honk; E to get off.": "W hoặc ↑ để đi, S hoặc ↓ để phanh, A / D để lái, H để bấm còi; E để xuống xe.",
   "The vehicles could not load. Check the connection and try again.": "Không tải được xe. Kiểm tra kết nối rồi thử lại.",
   "limit {n}": "giới hạn {n}",

@@ -65,8 +65,8 @@ function inRing(r, x, y) {
  *  other visible box of the mode (the top bar's buttons and pills, the minimap, the corner buttons, a
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
-const FLOAT = [".gm-clock", ".gm-place", ".gm-toast", ".gm-card"]; // (the toasts before the card: it scrolls, they cannot)
-const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\b/; // (the canvas, overlays and the landmark's passing title)
+const FLOAT = [".gm-clock", ".gm-place", ".gm-toast"];
+const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\b/; // (the canvas, overlays, the landmark's passing title)
 const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
 export function settle(root) {
   const fl = FLOAT.map((q) => root.querySelector(q)).filter(Boolean);
@@ -198,7 +198,7 @@ export function attach(S) {
       if (!grid) return;
       const H = C.half_m, size = Math.min(innerWidth - 60, innerHeight - 140, 900);
       const d = S.dialog(`<h2>🗺 ${esc(S.cityName())}</h2><canvas class="gm-bigmap" width="${Math.round(size * dpr)}" height="${Math.round(size * dpr)}" style="width:${size}px;height:${size}px" role="img" aria-label="${esc(t("Map of {city}", { city: S.cityName() }))}"></canvas>
-        <p class="gm-muted">${esc(t("North is up. The map shows where you are; walk, ride or travel to get anywhere."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
+        <p class="gm-muted">${esc(t("North is up. The map shows where you are."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
       d.querySelector(".gm-dbox").classList.add("gm-dmap");
       const c = d.querySelector("canvas"), x = c.getContext("2d"), k = c.width / (2 * H);
       x.fillStyle = COL.ground; x.fillRect(0, 0, c.width, c.height);
@@ -217,9 +217,9 @@ export function attach(S) {
 
 export const CSS = `
 .gm-hud-on .gm-title { display: none; }
-.gm-mini { position: absolute; left: 12px; top: calc(var(--gm-top, 52px) + 4px); border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
+.gm-mini { position: absolute; left: 18px; top: 18px; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
 .gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2b3440; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
-.gm-place { position: absolute; left: 2px; top: calc(var(--gm-top, 52px) + 172px); width: 180px; text-wrap: balance; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.gm-place { position: absolute; left: 8px; top: 186px; width: 180px; text-wrap: balance; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
 .gm-street { font: 400 11px var(--sans, system-ui); letter-spacing: .14em; }
 .gm-ward { font-size: 11px; line-height: 15px; opacity: .72; }
 .gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; }
@@ -228,25 +228,22 @@ export const CSS = `
 .gm-lmtitle { position: absolute; left: 50%; top: 13%; transform: translate(-50%, 0); font: 400 34px var(--sans, system-ui); text-transform: uppercase; color: #fff; text-shadow: 0 2px 12px #000a; letter-spacing: .2em; pointer-events: none; text-align: center; max-width: 80%; animation: gm-lm 4s ease both; }
 .gm-lmtitle[hidden] { display: none; }
 @keyframes gm-lm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
-.gm-hud-on .gm-card { left: 184px; }
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
 @media (max-width: 640px) {
-  .gm-place { top: calc(var(--gm-top, 52px) + 122px); left: 2px; width: 184px; }
+  .gm-mini { left: 10px; top: 10px; }
+  .gm-place { top: 128px; left: 0; width: 132px; }
   .gm-street { letter-spacing: .06em; }
-  .gm-place > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (one line each, as the reference's place and area: a long name ends in …) */
-  /* (under the top bar, beside the minimap: the bar wraps to two rows on a phone, so the top centre is taken) */
-  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
+  .gm-street { font-size: 10px; } .gm-ward { font-size: 10px; line-height: 13px; } /* (centred under the minimap and read in full: a long name wraps, as the reference's) */
+  /* (the reference's: the clock centred at the top, the minimap in the corner, neither under a bar) */
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
-  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, a line each) */
 }
 /* a phone on its side (mode/css.js: one top row): the clock, then the street and ward, beside the minimap (under it
    they ran into the joystick); the card on the right */
 @media (max-height: 500px) and (orientation: landscape) {
-  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
+  .gm-mini { left: 10px; top: 10px; }
   .gm-clock b { font-size: 16px; }
-  .gm-place { left: 136px; top: calc(var(--gm-top, 52px) + 44px); width: 200px; text-align: left; }
-  .gm-hud-on .gm-card { left: auto; right: 8px; top: calc(var(--gm-top, 52px) + 4px); width: min(340px, 42vw); }
+  .gm-place { left: 132px; top: 44px; width: 200px; text-align: left; }
 }
 `;

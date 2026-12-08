@@ -38,8 +38,8 @@ EXPECT = ("S.asked === 'ask:zz000001' && S.card.join() === 'true,2' && S.yes[0] 
           " && S.go[0] === true && S.go[1] === true && S.it.join() === 'false,true' && S.end[0] === null && S.end[1] === true"
           " || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
-    dict(name="tag: 🏃 in the chat panel challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("js", "__game.$('.gm-chatbtn').click()"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
+    dict(name="tag: T (the prompt \"Challenge Bình to tag\") challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
+         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 10000), ("key", "t"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
 ]
 # another player is drawn as the locals are (mode.js addPeer: live.js figure, the characters' own model and rig, painted
 # by their look), not the translucent procedural avatar; the name plate stays. The peer here has the player's own look,

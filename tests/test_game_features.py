@@ -25,7 +25,7 @@ class Features(unittest.TestCase):
     def test_features_use_called_hooks(self):
         """Every key a feature registers is a hook mode.js calls (no dead hook, no hook it would need an edit for)."""
         hooks = called_hooks()
-        self.assertTrue({"open", "live", "entered", "exit", "exited", "button", "act", "key", "back", "near"} <= hooks, hooks)
+        self.assertTrue({"open", "live", "entered", "exit", "exited", "act", "key", "back", "near", "offer", "move"} <= hooks, hooks)
         for f in sorted((ROOT / FEATURES).glob("*.js")):
             if f.name == "index.js":
                 continue
@@ -38,7 +38,7 @@ class Features(unittest.TestCase):
     def test_mode_imports_no_feature_module(self):
         """The features' own modules are fetched by their features/*.js wrappers only (lazy: literal dynamic imports)."""
         mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), GAME / "live.js", GAME / "index.js"])
-        for m in ("play.js", "party.js", "journal.js", "life/index.js", "npc/culture-topics.js", "myphotos.js", "ask.js"):
+        for m in ("chat.js", "hud.js", "fun.js"):
             self.assertNotIn(f'"./{m}"', mode, m)
             self.assertIn(f'import("../{m}")', "\n".join(p.read_text() for p in (ROOT / FEATURES).glob("*.js")), m)
 

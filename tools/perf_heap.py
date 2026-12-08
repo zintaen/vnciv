@@ -1,10 +1,11 @@
-"""Role-play memory while the player enters a scene (from the 2D map with --from-map), walks onto the street tiles, switches
-scenes and rides a travel leg; on the phone profile (390×844 @3×, touch, CPU 4× throttled), or with --desktop on the
-desktop one (1440×900, no touch, no throttle): the role-play's gate since it became desktop-only (owner 2026-12-08:
-B ≤ 3072 MB, GPU ≤ 2048 MB, checks/130_roleplay.py). --atlas25d keeps the phone profile (the atlas's phone budget).
+"""Role-play memory while the player enters a scene (from the 2D map with --from-map), walks onto the street tiles and
+switches scenes (the travel legs were cut with the extras, owner 2026-12-08); on the phone profile (390×844 @3×, touch,
+CPU 4× throttled), or with --desktop on the desktop one (1440×900, no touch, no throttle): the role-play's gate since it
+became desktop-only (owner 2026-12-08: B ≤ 3072 MB, GPU ≤ 2048 MB, checks/130_roleplay.py). --atlas25d keeps the phone
+profile (the atlas's phone budget).
 
     uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 300] [--gpu-budget 100]
-        [--rides N] [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot] [--desktop]
+        [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot] [--desktop]
         [--call-timeout s (240)] [--run-timeout min (40)]: a page or CDP call, or a journey, past these ends the run
         with "HUNG at step …" (exit 3)
     ... tools/perf_heap.py [base] --atlas25d   the map's view switch instead: 2D → the 2.5D atlas (ext/atlas25d) at
@@ -45,7 +46,7 @@ from regress import own_base  # noqa: E402
 # checked, where another worktree's server would measure that tree's code
 BASE = own_base(BASE, explicit=any(a.startswith("http") for a in args))
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
-RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
+SWITCHES, SNAP = opt("--switches", 4), opt("--snapshot", "")
 CALL_S, RUN_MIN = opt("--call-timeout", 240), opt("--run-timeout", 40)  # (s per page / CDP call; minutes per journey: a hang fails loudly)
 RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
@@ -248,21 +249,6 @@ def run_once():
                 wait_ready(READY + f" && __game.cityId === '{to}'", 180000)
                 pg.wait_for_timeout(6000)
                 heap(f"switch {i + 1} → {to}")
-            for i in range(RIDES):
-                at(f"ride {i + 1}")
-                frm = pg.evaluate("__game.cityId")
-                ok = pg.evaluate("""(async () => { const K = await import('./js/ext/game/cities.js'), L = await import('./js/ext/game/logic.js');
-                  const o = L.legsFrom((await K.loadTravel()).legs, __game.cityId, __game.man.cities).find((o) => o.leg.mode === 'rail' || o.leg.mode === 'road');
-                  if (!o) return false; __game.trip(o); return o.to; })()""")
-                if not ok:
-                    print("no leg from", frm)
-                    break
-                pg.wait_for_function("__game.riding", timeout=60000)
-                pg.wait_for_timeout(15000)
-                heap(f"ride {i + 1} {frm} → {ok} (mid)")
-                wait_ready(READY + f" && __game.cityId === '{ok}'", 300000)
-                pg.wait_for_timeout(6000)
-                heap(f"ride {i + 1} arrived {ok}")
             if SNAP:
                 snap = []
                 cdp.on("HeapProfiler.addHeapSnapshotChunk", lambda e: snap.append(e["chunk"]))

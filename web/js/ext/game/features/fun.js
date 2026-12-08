@@ -55,12 +55,12 @@ function aimAt(S, F, b, W) {
 }
 function detach(S) {
   if (!S.fun) return;
-  S.air = false; S.pose = null;
+  S.air = false; S.pose = null; S.crouch = S.wallSide = 0;
   for (const o of [S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
   removeEventListener("blur", S.fun.blur);
-  S.fun = null; S.funZ = 0; cap(S);
+  S.fun = null; S.funZ = 0; S.carry = null; cap(S);
 }
 
 /** The plain jump (Space), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
@@ -105,16 +105,25 @@ register("feature", {
     const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, water: W.block.water, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
     if (S.swim) for (const a of ["jump", "charge"]) { F.pressed.delete(a); F.released.delete(a); } // (in the water: no jump, as the reference's swim)
-    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
+    const air0 = b.air && !b.fly; // (a landing from a jump, a charge or a glide carries its speed on; a web's or a kick's does not)
+    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, run: S.keys.has("run"), go: ["f", "b", "l", "r"].some((k) => S.keys.has(k)), chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
+    if (air0 && !b.air && !b.hang && !b.climb) { // landed (on the ground or a roof): the walk goes on from the body's velocity, a speed above the walk's carried on (mode.js, fun.js carried)
+      S.vel[0] = b.vx; S.vel[1] = b.vy; const v = Math.hypot(b.vx, b.vy);
+      S.carry = v > 0.5 ? { v, t: 0 } : null;
+    }
     if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
     S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)
-    S.pose = F.m.poseOf(b); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
+    S.pose = F.m.poseOf(b, S.pose); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
+    // the player's runtime layer (live.js, pose.js): a crouch while the charge is held on the ground, the wall run's side
+    S.crouch = F.s.on && F.s.toys.charge && F.held.has("charge") && !b.air ? Math.min(1, (performance.now() - (F.at.charge ?? 0)) / 1000 / F.m.CHARGE_S) : 0;
+    S.wallSide = b.wall ? Math.sign(b.wall.nx * Math.cos(S.ph) - b.wall.ny * Math.sin(S.ph)) : 0;
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());
     aimAt(S, F, b, W);
     if (!mine) return;
     S.px = b.x; S.py = b.y;
-    if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)
+    if (b.roll > 0) S.ph = b.h; // (rolling on along the landing's heading)
+    else if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)
     else if (b.air && Math.hypot(b.vx, b.vy) > 0.5) S.ph = Math.atan2(b.vx, b.vy);
     else if (s) S.ph = s[2];
     S.fresh = false;

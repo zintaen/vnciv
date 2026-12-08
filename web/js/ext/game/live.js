@@ -2,8 +2,8 @@
 //   * locals (G5a + G5b): the scene's walkers (world.js plans them as f(time, seed)) are drawn as rigged characters
 //     (chars.js Crowd: the nearest few skinned and animated with planted feet, the rest baked poses, all scaled in at
 //     the edge of the ring, and world.js's figures scaled out there: no pop). Each walker slot is a persona
-//     (npc/persona.js makePersona(N, province, scene:slot)) whose job and age pick the figure; E opens the dialogue tree
-//     (npc/dialogue.js + culture topics, G5e) and the local stops, turns and talks.
+//     (npc/persona.js makePersona(N, province, scene:slot)) whose job and age pick the figure (no talking since the cut
+//     to the reference, owner 2026-12-08).
 //   * traffic (world core): the scene's shared sim (core/sim.js on the core/roads OSM graph; the same agents as the 2D
 //     map at this time) with the player's vehicle as an obstacle; world.js draws those within DRAW_R (alpha → scale
 //     in/out) and keeps its own planned vehicles only beyond that ring.
@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig } from "./chars.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
 import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
@@ -20,6 +20,7 @@ import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
+import { playerLayer } from "./pose.js";
 import { hashStr as hash } from "../../core/util.js";
 const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
@@ -29,6 +30,22 @@ export const WALK = 4.7, RUN = 9.3; // m/s, the player (owner 2026-12-06: the re
 /** m/s: the run key with fun mode on, and swimming [the walk key, the run key] (the reference's, measured on its own
  *  player state: 12.0 running in fun mode; 1.5 and 2.3 swimming). */
 export const RUN_FUN = 12, SWIM = [1.5, 2.3];
+/** The player's air clips' speed (people-fun's jump and fall: their loop at full speed read busier than the reference's). */
+export const AIR_TS = { jump: 0.5, fall: 0.5 };
+/** s: the player's cross-fade into, between and out of the air clips (most of a jump's frames are in a fade: at 0.15 s
+ *  the arms swung 16° a frame from the jump's to the fall's; the reference's air moves 9–11° a frame at the 95th percentile). */
+export const AIR_FADE = 0.3;
+/** s: the cross-fade into the landing roll (chars.py "roll"): done before its spin starts (0.07 s in); a longer fade blended
+ *  the upturned hips with the gait's and the head flipped 53° in a frame. */
+export const ROLL_FADE = 0.06;
+/** The player's stop (figure stopTau): the body comes to rest at the next of these phases of the shared gait cycle (every
+ *  half cycle; measured per stride: a walk's [0] below `fast` m/s, a run's [1]), the deceleration's time constant range
+ *  (s; logic.js TAU 0.083 the start's) and the share of the time to that phase. The stance foot's slide at a stop, the
+ *  mean of six stops at different phases (regress 258): walk 31.8 → 21.9 cm, 9.3 m/s 31.8 → 27.8, 12 m/s 39.9 → 31.5.
+ *  tau ≤ 0.09 s keeps the body's way (v × tau) at the reference's: from the key's release to rest it goes 0.36–0.60 m
+ *  walking, 0.71 m at 9.5 m/s, 1.49 m at 12 (its recordings, desktop-ref-walk / walk_nofun / run9 / run); ours ≤ 0.42 /
+ *  0.84 / 1.08 m (a 0.2 s cap went 1.4 m from 9.3 m/s: regress 250 holds it under 1 m). */
+export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.09], k: 1 };
 /** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
 export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
@@ -63,7 +80,7 @@ export function lookChar(code) {
 
 export function createLive(S) {
   let life = null, vehmix = null, schools = null, places = null;
-  let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, mine = null, members = new Map(), talk = null;
+  let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, mine = null, members = new Map();
   const phone = S.phone, FAR = phone ? 110 : 150, DRAW_R = phone ? 260 : 450, nearAgents = [];
   const shown = new Map(); // parked id → {obj, kind}
   const pools = new Map(); // kind → [vehicle objects]
@@ -118,7 +135,6 @@ export function createLive(S) {
   }
   function drop() {
     gen++;
-    if (talk) talk.close();
     life?.dispose(); life = null;
     crowd?.dispose(); crowd = null; members.clear();
     for (const s of shown.values()) s.obj.dispose();
@@ -146,14 +162,25 @@ export function createLive(S) {
     // poses, swimming: fun.js poseOf), rate: that clip's speed (m/s) to keep its stroke with the ground}; a pose clip
     // not yet loaded keeps the gait: people-fun (the poses, the glider, the dash) is fetched at the first pose or the first
     // run past the sprint (fun mode's). Others: k 0..1 of their walk or run pace.
-    let asked = false;
+    // f.crouch (0..1, a charge held), f.wall (-1..1, a wall run: the wall's side): the player's runtime layer (pose.js).
+    // The air clips (jump, fall) play at AIR_TS: their arms' loop at full speed read busy, more than the reference's.
+    let asked = false, lay = null;
     o.userData.anim = (dt, k, run, f = null) => {
       if (!asked && (f?.pose || f?.v > DASH_LO)) { asked = true; loadPart("people-fun"); }
       if (!o.userData.seated) {
-        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, 0.15); if (f.rate) a.timeScale = Math.max(0.5, f.v / f.rate); }
-        else c.move(f ? f.v : k * pace[run ? 1 : 0]);
+        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, f.pose === "roll" ? ROLL_FADE : AIR_FADE); a.timeScale = f.rate ? Math.max(0.5, f.v / f.rate) : AIR_TS[f.pose] ?? 1; }
+        else c.move(f ? f.v : k * pace[run ? 1 : 0], f ? AIR_FADE : 0.25);
       }
+      if (f && own) { c.layer = lay ??= playerLayer(c, rig()); Object.assign(lay.st, { v: f.v || 0, pose: o.userData.seated ? "seat" : f.pose && hasClip(f.pose) ? f.pose : null, crouch: f.crouch || 0, wall: f.wall || 0, dt }); }
       c.update(dt);
+    };
+    // the stop's time constant (mode.js glide on release): the body's remaining way, v × tau, ends as the gait reaches its
+    // next feet-under-the-body phase (STOP.phase, every half cycle), within STOP.tau; no gait playing: the default
+    o.userData.stopTau = (v) => {
+      const a = c.mix && [...c.mix].find((x) => x.isRunning() && x.timeScale > 0 && x.weight > 0.3 && x.getClip().duration > 0.3 && /walk|run|sprint|dash/.test(x.getClip().name));
+      if (!a) return null;
+      const d = a.getClip().duration, ph = (a.time / d) % 1, hz = a.timeScale / d, left = (((STOP.phase[v < STOP.fast ? 0 : 1] - ph) % 0.5) + 0.5) % 0.5;
+      return Math.max(STOP.tau[0], Math.min(STOP.tau[1], (left / hz) * STOP.k));
     };
     o.userData.dispose = () => c.dispose();
     return o;
@@ -185,9 +212,7 @@ export function createLive(S) {
         m = crowd.add({ char: charFor(p), paints: paintsFor(p), skin: skinFor(p) });
         m.persona = p; members.set(w.i, m);
       }
-      if (talk?.i === w.i) { // the local stops, turns to the player, talks
-        m.x = talk.x; m.z = -talk.y; m.y = world.surface(talk.x, talk.y); m.yaw = Math.atan2(S.px - talk.x, -(S.py - talk.y)); m.speed = 0; m.clip = "talk";
-      } else { m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null; }
+      m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null;
       ws.push(w);
     }
     life?.update(S.px, S.py, S);
@@ -210,7 +235,8 @@ export function createLive(S) {
   }
 
   // --- vehicles ---------------------------------------------------------------------------------------------------------
-  const nearVehicle = (x, y) => (car ? null : nearestParked(parked, x, y, 3));
+  // (owner 2026-12-08, as the reference: only the player's own bicycle is ridden; the parked traffic is scenery)
+  const nearVehicle = (x, y) => (car || !mine ? null : nearestParked([mine], x, y, 3));
   /** Get on the parked vehicle p (E beside it): → true. me = the player's rigged figure. */
   function getOn(p, me) {
     const c = me?.userData.char;
@@ -247,16 +273,6 @@ export function createLive(S) {
   }
   /** The player's own bicycle where it stands (null: none called, or being ridden). */
   const myBike = () => mine;
-  /** On a vehicle of this kind at (x, y, h) without a parked one (arriving in a new scene still riding: no swap). */
-  function mountNew(kind, me, x, y, h) {
-    const c = me?.userData.char, obj = c && vehicle(kind, { paint: PAINTS[hash(kind + x) % PAINTS.length] });
-    if (!obj) return false;
-    world.scene.add(obj.object); obj.object.rotation.order = "YXZ";
-    mount(c, obj); me.userData.seated = true;
-    car = { st: createVehicle(kind, x, y, h), v: obj };
-    place();
-    return true;
-  }
   /** Get off (E, only when nearly stopped): → {x, y, yaw} or null (still moving). */
   function getOff(me) {
     if (!car) return null;
@@ -291,34 +307,9 @@ export function createLive(S) {
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;
   }
-  /** Put the vehicle at (x, y, h) (a cruise drives it; a new frame moves it). */
-  function setCar(x, y, h, v = car?.st.v || 0, dt = 0, gy = null) {
-    if (!car) return;
-    Object.assign(car.st, { x, y, h, mh: h, v });
-    place(gy);
-    car.v.update(dt, v, 0);
-  }
-  /** Move the player's vehicle into another world's scene (after a frame change). */
-  function carTo(w) { if (car) { w.scene.add(car.v.object); } }
-  /** A new parked-free vehicle under the player (the cruise needs one: the scooter or car the player rode out on). */
-  function hasCar() { return !!car; }
-
-  // --- talking -------------------------------------------------------------------------------------------------------------
-  /** E near walker i: the persona's dialogue (npc/dialogue.js) in a panel (npc/ui.js); the local stops and talks. */
-  async function talkTo(it, opts) {
-    const m = members.get(it.i), p = m?.persona;
-    if (!p) return false;
-    const [{ createTalk }, { mountTalk }] = await Promise.all([import("./npc/dialogue.js"), import("./npc/ui.js")]);
-    talk?.close();
-    const tk = createTalk({ persona: p, N, idx: S.stateIdx, Q: S.play?.Q, C: S.C, scene: S.cityId, gs: S.gs, cityName: (id) => S.cityName(id), questText: S.play ? (q) => S.play.text(q) : undefined, D: opts.D });
-    const ui = mountTalk(S.el, tk, { onAction: opts.onAction, onClose: () => { if (talk?.ui === ui) talk = null; opts.onClose?.(); } });
-    talk = { i: it.i, x: it.x, y: it.y, ui, persona: p, close: () => ui.close() };
-    return p;
-  }
-
   return {
-    init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, callBike, myBike, getOff, remount, drive, setCar, carTo, hasCar, talkTo,
-    get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
+    init, onWorld, drop, figure, frame, nearVehicle, getOn, callBike, myBike, getOff, remount, drive,
+    get car() { return car; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
     get life() { return life; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };
 }

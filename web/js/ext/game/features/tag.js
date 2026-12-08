@@ -1,13 +1,13 @@
-// Tag (owner 2026-12-06; the server's rules: worker/presence.js Room.tag). "🏃 Tag" in the chat panel (its one
-// opener) challenges the nearest signed-in player within 30 m; they accept or decline on a small card (Y / N). The
+// Tag (owner 2026-12-06; the server's rules: worker/presence.js Room.tag). T (keys.js, as the reference's; the prompt
+// "Challenge {name} to tag" shows while one is near) challenges the nearest signed-in player within 30 m; they accept
+// or decline on a small card (Y / N). The
 // challenger is "it" first; touching the other (within 2.5 m here, 3 m at the server) passes "it" on. After 90 s whoever
 // is not "it" wins.
 import { register } from "../registry.js";
 import { t } from "../../../i18n.js";
 import { esc } from "../../../format.js";
+import { addKey } from "../keys.js";
 
-// (top: under the top bar and its chips, --gm-top, as the card: a phone wraps them onto three rows)
-export const TAG_KEY = null; // (no key of its own yet: B is planned for calling your bike, BRIEF item 6; 🏃 in the chat panel opens it)
 const ASK_M = 30, HIT_M = 2.5, ASK_MS = 20e3;
 const SAY = {
   guest: () => t("Sign in to play tag."),
@@ -30,12 +30,17 @@ const box = (S, cls, html) => {
 const near = (S, id) => S.peers.get(id);
 const dist = (S, p) => Math.hypot(p.x - S.px, p.y - S.py); // (its last reported spot, the one the server checks)
 
-/** The chat panel's 🏃 button: challenge the nearest signed-in player in sight. */
+/** The nearest signed-in player within 30 m in sight, or null. */
+function nearest(S) {
+  let best = null, bd = ASK_M;
+  for (const p of S.peers.values()) if (p.k && p.g?.visible && dist(S, p) < bd) { best = p; bd = dist(S, p); }
+  return best;
+}
+/** T: challenge the nearest signed-in player in sight. */
 export function ask(S) {
   if (!S.player || !S.room || S.netState !== "on") { S.toast(SAY.guest()); return true; }
   if (S.tag) { S.toast(SAY.busy()); return true; }
-  let best = null, bd = ASK_M;
-  for (const p of S.peers.values()) if (p.k && p.g?.visible && dist(S, p) < bd) { best = p; bd = dist(S, p); }
+  const best = nearest(S);
   if (!best) { S.toast(t("No signed-in player within 30 m to challenge.")); return true; }
   S.room.send({ t: "tag", a: "ask", to: best.id });
   S.toast(t("You challenged {name} to tag.", { name: best.name }));
@@ -81,11 +86,17 @@ function onTag(S, m) {
   } else if (m.a === "end") end(S, m.s === "left" ? SAY.left() : t("Tag stopped."));
 }
 
+addKey({ action: "tag", default: "t", order: 64, group: () => t("Online"), label: () => t("Challenge to tag"), run: ask });
+
 register("feature", {
   id: "tag", order: 76,
   key: (S, k) => {
     if (S.tagAsk && (k === "y" || k === "n")) { answer(S, k === "y"); return true; }
-    return k === TAG_KEY ? ask(S) : undefined;
+  },
+  // (the reference's prompt: shown while a signed-in player is near and no game is on)
+  offer: (S) => {
+    const p = !S.tag && !S.tagAsk && S.player && S.netState === "on" && !S.live?.car && nearest(S);
+    return p ? { kind: "tag", key: "tag", id: p.id, prompt: t("Challenge {name} to tag", { name: p.name }), use: () => ask(S) } : undefined;
   },
   tag: onTag,
   welcome: (S) => { end(S); answer(S, false); }, // (a new socket: the old one's game ended at the server)

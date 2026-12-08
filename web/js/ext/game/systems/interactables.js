@@ -16,12 +16,12 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
   for (const l of C.landmarks || []) {
     const g = ground(l.x, l.y), mk = new Mesh(markerGeo, markerMat);
     mk.position.set(l.x, g + 22, -l.y); scene.add(mk); markers.push(mk);
-    const lab = label(l.name, null, { color: "#ffe9a8", scale: 0.8 }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
+    const lab = label(l.name, null, { plain: true }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
     items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab });
   }
   const crowd = occ ? [] : crowds(C, sp, phone), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
   for (const m of C.markets || []) {
-    const lab = label(m.name, null); lab.position.set(m.x, ground(m.x, m.y) + 8, -m.y); scene.add(lab);
+    const lab = label(m.name, null, { plain: true }); lab.position.set(m.x, ground(m.x, m.y) + 8, -m.y); scene.add(lab);
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });
   }
   const lv1 = (n) => getAsset(`${n}@1`) || getAsset(n); // (LOD1: a market is one mesh, and LOD0 would only pay off within ~10 m of these small things)
@@ -49,7 +49,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     const g = ground(s.x, s.y);
     const sign = new Mesh(merge([[new CylinderGeometry(0.1, 0.1, 3.3, 6), "#555a60", M(0, 1.65, 0)], [box(1.4, 1.4, 0.3), s.kind === "metro" ? "#c0392b" : "#2e5e8e", M(0, 4, 0)], [box(0.9, 0.2, 0.32), "#ffffff", M(0, 4, 0)]]), new MeshLambertMaterial({ vertexColors: true }));
     sign.position.set(s.x, g, -s.y); sign.castShadow = true; scene.add(sign);
-    const lab = label(s.name, null, { color: "#d6ecff" }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
+    const lab = label(s.name, null, { plain: true }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
     items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });
   }
   // near a structure built during the occupation: the note (mode.js checkNear), one item per building

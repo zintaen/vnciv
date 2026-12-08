@@ -1,7 +1,7 @@
 // Role-play mode (phase G0): the pure parts, no DOM and no three.js (game.test.mjs runs them in node).
 // Everything that moves is a function of (time, seed), like the 2D layers: the same second shows the same scene on
 // every screen, and nothing accumulates state frame to frame.
-import { rng, haversineKm, stroll, strolling } from "../../core/util.js";
+import { rng, haversineKm, stroll, strolling, angDiff } from "../../core/util.js";
 export { rng };
 
 export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
@@ -192,6 +192,18 @@ export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
   if (Math.hypot(vel[0], vel[1]) < 0.05) { vel[0] = vel[1] = 0; return null; }
   const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));
   return [Math.max(-lx, Math.min(lx, x + vel[0] * dt)), Math.max(-ly, Math.min(ly, y + vel[1] * dt)), Math.atan2(vel[0], vel[1])];
+}
+/** The player's figure turns toward the walk's heading (glide's), eased, never in one frame (it snapped with the
+ * heading). Fitted on the whole turn as the reference's (triton.player.facing; 90 % of a 90° / 180° turn from the key:
+ * 0.47 / 0.67 s walking, 0.93 / 1.08 s at 12 m/s; ours 0.48 / 0.65 and 0.97 / 1.0, regress 258), our heading being
+ * quicker than its (glide's TAU): no frame turns more than rate / 60 Hz (5°). pose.js's foot lock keeps the stance foot
+ * planted meanwhile (a walking 180°: 13–16 cm of slide, the reference's 53; snapping, 68; eased with the foot free, 77).
+ * tau (s) and the rate cap (°/s) from the walk's pace (FACE.v[0], m/s) to fun mode's run (FACE.v[1]); pace: the key's. */
+export const FACE = { v: [4.7, 12], tau: [0.17, 0.34], rate: [310, 230] };
+export function turnFace(face, to, pace, dt) {
+  const u = Math.max(0, Math.min(1, (pace - FACE.v[0]) / (FACE.v[1] - FACE.v[0]))), mix = (a) => a[0] + (a[1] - a[0]) * u;
+  const cap = (mix(FACE.rate) * Math.PI / 180) * dt, d = angDiff(face, to) * (1 - Math.exp(-dt / mix(FACE.tau)));
+  return face + Math.max(-cap, Math.min(cap, d));
 }
 /** The default third-person view (owner 2026-12-06): the camera BACK m behind the player and UP m above their feet,
  * looking ~10° down at their chest (AIM m); FOV the vertical field of view in degrees. dist / pitch: the same boom as

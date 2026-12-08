@@ -1,35 +1,30 @@
 // "Nhập vai / Role-play" mode (phase G0), loaded on first open by ./index.js. A full-screen game layer over the atlas:
 // character creation (kept in this browser), a three.js diorama of TP. Hồ Chí Minh, Hà Nội or Đà Nẵng
-// (web/data/game/<id>.json), third-person walking, cards with facts from the atlas's data, passport stamps, travel
-// between the three cities on the real rail line / air routes (a short flight of the atlas camera), and online presence
-// (other players as translucent avatars; signed-in players chat: features/chat.js) where the Worker API exists.
+// (web/data/game/<id>.json), third-person walking and online presence (other players; signed-in players chat:
+// features/chat.js) where the Worker API exists. Owner 2026-12-08: the mode matches the reference sim in UI and
+// behaviour; what it lacks was cut (tag archive/game3d-extras-2026-12: passport, travel, quests, party, journal, …).
 // The loop draws at most 30 frames a second and none while the window is not focused; Esc leaves at the same place.
 // G1: the first visit creates the character first (with a live preview) and opens the home city (or asks which city);
-// no teleport (G1.5, Anh): only walking and travel legs move the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
+// no teleport (G1.5, Anh): only walking moves the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
 // would sit inside a building, and buildings between it and the player turn see-through); the link carries game=<city>.
 // the mode's own dictionaries first (i18n.js addDict), merged before any module below runs t()
 import "../../i18n/vi-look3d.js";
 import "../../i18n/vi-game.js";
-import "../../i18n/vi-game3.js";
-import "../../i18n/vi-game4.js";
 import "../../i18n/vi-game5b.js";
 import "../../i18n/vi-game5d.js";
 import "../../i18n/vi-fun.js";
 import "../../i18n/vi-chat.js";
-import "../../i18n/vi-playlife.js";
-import "../../i18n/vi-gamesave.js";
 import { t, lang } from "../../i18n.js";
-import { esc, int } from "../../format.js";
+import { esc } from "../../format.js";
 import * as L from "./logic.js";
 import * as GS from "../../core/gamestate.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
-import { createLive, lookChar, paceOf, SWIM } from "./live.js";
+import { createLive, lookChar, paceOf, SWIM, WALK } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
-import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
-import { travel } from "./mode/travel.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, now as clockNow, VN_MS } from "../../core/clock.js";
 import { settings, MOVE } from "./mode/settings.js";
 import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
@@ -40,6 +35,8 @@ const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-s
 // in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
 // from a standstill to 1.5 m/s)
 const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM_CAM: the boom in the water, as the reference's 4.8 m to the head against 5.6 on land)
+const LABEL_A = 0.72, LABEL_FADE = 0.15; // the places' labels: their opacity, and the fade (s) while one lies on a HUD box (clearTop)
+const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-note";
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
@@ -50,18 +47,14 @@ const keptPrograms = new WeakSet();
 const keepPrograms = (r) => { for (const p of r?.info?.programs || []) if (!keptPrograms.has(p)) { keptPrograms.add(p); p.usedTimes++; } };
 const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 250 }) : setTimeout(ok, 0)));
 
-const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
-const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const FPS = "vnciv-game-fps"; // this browser's frame cap on a desktop: "30", "60", or none (auto); phones always draw 30 (live.js WALK / RUN: the gait follows the speed, feet planted)
 const fpsGet = () => { try { const v = +localStorage.getItem(FPS); return v === 30 || v === 60 ? v : null; } catch { return null; } };
 const IDLE_MS = 3000; // auto (desktop, no choice saved): 60 fps while the player gives input, 30 once idle this long (owner 2026-12-06)
 const M_UNIT = 200; // metres per atlas map unit
-// the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
 const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
-const volSaved = () => { try { return Math.min(1, Math.max(0, +(localStorage.getItem("vnciv-game-volume") ?? 0.6))); } catch { return 0.6; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
 /** Whether the kit is built from its LOD1 models (assets.js setLite; phones then never download a pack's LOD0): the ⚙️
@@ -71,10 +64,9 @@ const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
   t("While you play online, other players see your display name, home province and avatar."),
-  t("Chat (signed-in players only): your lines go to the signed-in players in your area, or with / only to those within 30 m. They are relayed, not stored. If someone reports a line, that line, its sender and the reporter are kept 72 hours for review, then deleted. Deleting your account deletes those too."),
-  t("Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time."),
-  t("Cloud save (a box when you sign in): your game (character, passport, quests, the locals you met) is encrypted on your device with a key made from your PIN before it is sent; the server keeps only that encrypted copy and cannot read it. If you forget the PIN, it cannot be opened."),
-  t("Known limit: a 6-digit PIN has only a million values. Someone who held both our database and the server's secret could try them all and open your account and your cloud save. Use a PIN you use nowhere else."),
+  t("Chat (signed-in players only): your lines go to the signed-in players in your area, or with / only to those within 30 m. They are relayed, not stored."),
+  t("Why: to let you keep your character across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time."),
+  t("Known limit: a 6-digit PIN has only a million values. Someone who held both our database and the server's secret could try them all and open your account. Use a PIN you use nowhere else."),
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
@@ -131,31 +123,22 @@ class Session {
         <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">${ICON("M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8")}</button>
       </div>
       <div class="gm-set" id="gm-set" role="dialog" aria-modal="false" aria-label="${esc(t("Menu and settings"))}" hidden>
-        <span class="gm-online" aria-live="polite"></span>
-        <div class="gm-actions">${[ // the mode's buttons by order (owner 2026-12-06: folded behind the one ⚙️); a feature's own (features/*.js button) sits at its order among them
-          [10, `<button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>`],
-          [20, `<button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>`],
-          [30, `<button type="button" class="gm-btn" data-act="journal" data-opens="notebook" title="${esc(t("My notebook (J)"))}">📔 <span>${esc(t("Notebook"))}</span></button>`],
-          [50, `<button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>`],
-          [60, `<button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>`],
-          [70, `<button type="button" class="gm-btn" data-act="sound" data-sound-switch title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>`],
-          ...registered("feature").filter((f) => f.button).map((f) => [f.order, f.button(this)]),
-        ].sort((a, b) => a[0] - b[0]).map((b) => `\n          ${b[1]}`).join("")}
-        </div>
+        <h2 class="gm-settitle">${esc(t("Settings"))}</h2>
         <div class="gm-tabs" role="tablist"></div>
         <div class="gm-tabbody" role="tabpanel"></div>
-        <div class="gm-setfoot"><!-- (owner 2026-12-08: the way back and the sources live here, as the reference's menu pills, not on the view) -->
-          <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
-          <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© OpenStreetMap · ${esc(t("Sources"))} ▾</button>
+        <div class="gm-setfoot"><!-- (owner 2026-12-08: the reference's pills; MAIN MENU is the way back to the atlas) -->
+          <button type="button" class="gm-btn" data-act="char" data-opens="game-char">${esc(t("Character"))}</button>
+          <button type="button" class="gm-btn" data-act="account" data-opens="game-account">${esc(t("Sign in"))}</button>
+          <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">${esc(t("Main menu"))}</button>
+          <button type="button" class="gm-btn gm-resetkeys" data-resetkeys hidden>${esc(t("Reset keys"))}</button>
+          <button type="button" class="gm-btn gm-resume" data-act="settings">${esc(t("Resume"))}</button>
         </div>
-        <p class="gm-note" id="gm-note"></p>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
-      <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
-      <div class="gm-card" role="dialog" aria-modal="false" hidden></div>
-      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">${ICON("M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z")}</button>
+      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}"><span>${esc(t("Chat"))}</span><kbd>Enter</kbd></button>
       <div class="gm-toast" role="status" aria-live="polite"></div>
-      <button type="button" class="gm-credit" data-act="credits" aria-controls="gm-note" title="${esc(t("Sources"))}">© OpenStreetMap</button>
+      <p class="gm-note"></p>
+      <div class="gm-srclist" role="dialog" aria-label="${esc(t("Sources"))}" hidden></div>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -168,19 +151,18 @@ class Session {
     // world/materials.js geo); during a trip the page reloads (the save resumes in the scene)
     this.canvas.addEventListener("webglcontextrestored", () => {
       if (S !== this || !this.cityId || !this.world) return;
-      if (this.busy()) location.reload(); else this.enter(this.cityId);
+      this.enter(this.cityId);
     });
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
     this.fps = this.phone ? 30 : fpsGet(); this.inputT = -Infinity; // (fps: 30 | 60 | null = auto; frameMs below)
     this.applyView(store()?.getItem("vnciv-game-view") || "explore"); this.hidePeers = store()?.getItem("vnciv-game-peers") === "off"; // (the Display and Online tabs' choices: mode/settings.js)
     if (store()?.getItem("vnciv-game-showfps") === "1") this.showFps(true);
     this.bind();
-    this.hooks("open"); // (features: G3 quests and events, features/play.js; G4b parties, features/party.js)
-    // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
+    this.hooks("open"); // (features/fun.js)
+    // --- G5d: locals, traffic and the bicycle (./live.js) ---
     this.live = createLive(this);
-    this.loadSound(); // (16 kB, so the speaker's click finds it ready and starts audio inside that click: iOS; a saved "on" still waits for a press)
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
-    this.hooks("live"); // (features: culture topics, the travel journal, playlife: features/culture.js, journal.js, life.js)
+    this.hooks("live"); // (features/hud.js, bike.js)
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
@@ -196,16 +178,14 @@ class Session {
       addEventListener("popstate", this.onPop);
     } catch { /* a sandbox without history writes: Back keeps its usual meaning */ }
     await this.app.motion?.settled?.(); // (from a close map: what the cover let go is collected before the world's first big allocation)
-    [this.W, this.man, this.pass, this.SM, this.LK] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null), import("./stream.js"), import("./look/shade.js")]);
+    [this.W, this.man, this.SM, this.LK] = await Promise.all([import("./world.js"), K.listCities(), import("./stream.js"), import("./look/shade.js")]);
     this.importMs = Math.round(performance.now() - this.t0);
     if (S !== this) return;
     // no teleport (Anh, 2026-11-29): a returning player resumes their own scene and spot, a new one starts in the home
-    // province's centre after creating the character; a game= link never moves anyone (it only says how to get there)
-    this.link = L.cityId(link);
+    // province's centre after creating the character; a game= link never moves anyone
     const city = L.startCity({ save: this.save, cities: this.man.cities });
     if (city && await this.enter(city)) {
       if (S !== this) return; // left while the city loaded
-      this.linkNote();
     } else if (S === this && !this.world) {
       this.$(".gm-loading").hidden = true;
       this.el.classList.add("gm-intro");
@@ -213,24 +193,13 @@ class Session {
     }
     (net.apiHost() ? net.available() : Promise.resolve(null)).then((r) => {
       this.online = !!r;
-      if (r?.body?.player) { this.signedIn(r.body.player, false); this.hooks("player"); } // (features/cloud.js: sync)
+      if (r?.body?.player) this.signedIn(r.body.player, false);
       this.connect();
       this.hud();
     });
   }
-  /** The first scene could not open: say so; the top bar's ← Atlas stays. */
+  /** The first scene could not open: say so; ⚙️ › Main menu (or Esc) leaves. */
   failed() { const l = this.$(".gm-loading"); l.textContent = t("This city could not load. Check the connection and try again."); l.hidden = false; }
-  /** A link named another scene than the player's: where they are, and the trip that leads there (travel.json). */
-  async linkNote() {
-    const to = this.link;
-    if (!to || to === this.cityId || !this.entry(to)) return;
-    let tr = null;
-    try { tr = await K.loadTravel(); } catch { /* offline */ }
-    if (S !== this) return;
-    const leg = L.legsFrom(tr?.legs, this.cityId, this.man.cities).find((o) => o.to === to);
-    const how = leg ? { rail: t("by train"), air: t("by plane"), road: t("by road"), ferry: t("by ferry") }[leg.leg.mode] : null;
-    this.toast(t("You are in {here} — go to {there} with Travel", { here: this.cityName(), there: this.cityName(to) }) + (how ? ` (${how})` : ` (${t("several legs")})`));
-  }
   /** Let the shown scene go (G5d: the country stream, the locals and the renderer outlive it: nothing re-created). */
   release() {
     this.live.drop(); this.stream?.root.removeFromParent(); this.stream?.attach(null); this.me?.removeFromParent(); this.me?.userData.dispose?.();
@@ -242,7 +211,7 @@ class Session {
   }
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
-    if (!this.world || !this.cityId || this.ride || this.cruise) return; // (a trip under way: the last spot stands)
+    if (!this.world || !this.cityId) return;
     // (local metres of the saved scene, also off the square: enter() resumes exactly there, logic.js posOk)
     if (this.save.city === this.cityId) this.gs.dispatch({ t: "pos", x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100 });
   }
@@ -251,8 +220,7 @@ class Session {
   /** The manifest's entry for a scene id. */
   entry(id) { return this.man?.cities.find((c) => c.id === id) || null; }
   /** Open scene id (G2's archive or the JSON served with the site, cities.js). → true when it is shown. */
-  async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
-    this.hooks("entering", id); // (features/life.js: out of a building first)
+  async enter(id) {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
     // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
@@ -283,7 +251,7 @@ class Session {
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
       this.$(".gm-loading").hidden = !!this.world;
-      if (!this.world) this.failed(); // (a phone let the old scene go: the message stays, ← Atlas leaves)
+      if (!this.world) this.failed(); // (a phone let the old scene go: the message stays, Main menu leaves)
       this.el.classList.remove("gm-xfade");
       return false;
     }
@@ -291,7 +259,6 @@ class Session {
     const gpu = /[?&]gpu=webgpu\b/.test(location.search) ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
     if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
-    this.addStamps(C);
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
     this.release();
     this.el.classList.remove("gm-intro");
@@ -308,28 +275,30 @@ class Session {
     this.world.renderer.setClearColor(this.world.scene.background);
     this.me = this.figure(this.lookCode());
     this.world.scene.add(this.me);
-    // where a trip ended (G5d), else where they stood last time in this scene, else (G1.5) a dry sidewalk facing an open view
-    let ar = how.arrive && L.toLocal(C, how.arrive.x, how.arrive.y);
-    if (ar && Math.max(Math.abs(ar[0]), Math.abs(ar[1])) > C.half_m - 60) { // the leg ends outside the square: its nearest station, else the start
-      const s = (C.stations || []).filter((x) => x.kind !== "metro" && Math.max(Math.abs(x.x), Math.abs(x.y)) < C.half_m - 60).sort((a, b) => Math.hypot(a.x - ar[0], a.y - ar[1]) - Math.hypot(b.x - ar[0], b.y - ar[1]))[0];
-      ar = s ? [s.x, s.y] : [this.world.start.x, this.world.start.y];
-    }
-    const st = ar ? { x: ar[0], y: ar[1], yaw: how.arrive.yaw ?? 0 } : this.save.pos?.city === id ? this.save.pos : this.world.start;
+    // where they stood last time in this scene, else (G1.5) a dry sidewalk facing an open view
+    const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
-    this.yaw = st.yaw; this.ph = this.yaw;
+    this.yaw = st.yaw; this.ph = this.face = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
     this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); } });
-    if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
     this.gs.dispatch({ t: "city", id }); this.keepPos();
-    if (this.gs.dispatch({ t: "stamp", k: `city:${id}` })) this.toast(`🛂 ${t("Stamped: {place}", { place: this.cityName() })}`);
-    this.hooks("entered", id); // (features/play.js: the travel leg of a trip, else a switch)
+    this.hooks("entered", id); // (features/hud.js)
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft Building Footprints (ODbL)" : ""}${C.buildings_ms?.length || this.stream?.detail ? ` · Google Open Buildings (ODbL) · ${esc(t("Street trees, lamps, poles and shop signs: OpenStreetMap where mapped, elsewhere placed by rule for illustration."))}` : ""}${this.stream?.detail?.stats?.sources?.includes("mapillary_points") ? ' · <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0)' : ""}`; // (C14: the street tiles draw them off the square; osmfull: their gap fill and things)
-    this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
+    // the corner credit (as the reference's one plain line; ODbL needs it) and, for Hoàng Sa, the sovereignty note
+    // the view's one faint credit line (owner 2026-12-08): "© OpenStreetMap contributors · Sources"; Sources opens the
+    // small glass list of every source (the licences: the attributions one tap away). Hoàng Sa's note leads the line.
+    const osm = t("© {osm} contributors", { osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }); // (our own dictionary: no user text)
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `${osm} · <button type="button" class="gm-notesrc" aria-expanded="false" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
+    const list = this.$(".gm-srclist"), src = [`${osm} (ODbL)`, "GHSL (European Commission, JRC)"];
+    if (C.buildings_ms?.length || this.stream?.detail) src.push("Microsoft Global ML Building Footprints (ODbL)", "Google Open Buildings (ODbL)"); // (C14, osmfull: the street tiles' sources too)
+    if (this.stream?.detail?.stats?.sources?.includes("mapillary_points")) src.push("Mapillary (CC BY-SA 4.0)");
+    list.id = "gm-srclist"; list.hidden = true;
+    list.innerHTML = `<h3>${esc(t("Sources"))}</h3><ul>${src.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    this.stream.attribution.then((attr) => { if (attr && this.C === C) list.querySelector("ul").insertAdjacentHTML("beforeend", `<li>${esc(attr.slice(Math.max(0, attr.indexOf("produced using"))))}</li>`); });
     this.setDay();
     this.resize();
     this.update(0, performance.now() / 1000); // place the camera, then compile the shaders off the main thread where the browser can
@@ -338,8 +307,6 @@ class Session {
     this.loadMs = Math.round(performance.now() - t0);
     this.$(".gm-loading").hidden = true;
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
-    this.cityCard();
-    this.hooks("shown", C); // (features/myphotos.js)
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
@@ -351,17 +318,6 @@ class Session {
       kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));
     return true;
-  }
-  /** Passport stamps (passport.json) inside this scene become landmarks to walk up to, unless the scene names one there. */
-  addStamps(C) {
-    C.landmarks ||= [];
-    for (const s of this.pass?.stamps || []) {
-      if (s.scene !== C.id) continue;
-      const [x, y] = L.toLocal(C, s.x, s.y);
-      const at = C.landmarks.find((l) => Math.hypot(l.x - x, l.y - y) < 80);
-      if (at) at.stamp ||= s;
-      else C.landmarks.push({ name: s.short || s.name, name_en: s.name_en, kind: "landmark", x: Math.round(x), y: Math.round(y), from: "passport", stamp: s });
-    }
   }
   cityName(id = this.cityId) {
     const c = id === this.cityId && this.C ? this.C : this.entry(id);
@@ -376,22 +332,16 @@ class Session {
     const el = this.el;
     el.addEventListener("click", (e) => {
       const b = e.target.closest("button");
+      if (!b?.classList.contains("gm-notesrc") && !e.target.closest(".gm-srclist")) this.sources(false); // (a tap elsewhere closes the sources)
       if (!b) return;
+      if (b.classList.contains("gm-notesrc")) return this.sources();
       const a = b.dataset.act;
-      if (a && a !== "settings" && b.closest(".gm-actions")) this.panel(false); // (a folded button: the panel makes way for what it opens)
+      if (a && a !== "settings" && b.closest(".gm-setfoot")) this.panel(false); // (a foot pill: the panel makes way for what it opens)
       if (a === "exit") this.exit();
-      else if (a === "passport") this.passport();
-      else if (a === "travel") this.travelDialog();
-      else if (a === "journal") this.notebook();
-      else if (a === "ff" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }
       else if (a === "char") this.charDialog(false);
       else if (a === "account") this.accountDialog();
-      else if (a === "sound") this.toggleSound();
       else if (a === "settings") this.panel();
       else if (a === "use") this.use();
-      else if (a === "credits") { this.panel(true); this.$(".gm-note").classList.add("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", "true"); this.$(".gm-note").scrollIntoView({ block: "nearest" }); } // (the view's corner credit: the full sources in ⚙️)
-      else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
-      else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();
       else this.answer("act", a); // (a feature's button: features/*.js act)
     });
@@ -399,7 +349,6 @@ class Session {
       if (S !== this) return;
       // (a capture listener: the atlas's own shortcuts, "/", "?", WASD panning, L, never see a key; Esc goes on to its stack)
       if (e.key !== "Escape") e.stopPropagation();
-      if (this.el.classList.contains("gm-away") || this.riding || this.arriving) return; // (a trip under way or arriving: no second trip, no dialogs)
       if (this.capture && e.type === "keydown") return this.capture(e); // (the Controls tab waits for a new key: mode/settings.js)
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
@@ -464,11 +413,11 @@ class Session {
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
   /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held,
-   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), 30 once
-   *  idle. The settings' choice sets it. */
+   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
+   *  while fun mode is on (as a phone: acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.keys?.size || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.fun?.s.on || this.keys?.size || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -480,8 +429,7 @@ class Session {
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
       this.last = ts;
       const c0 = performance.now();
-      if (this.ride) this.rideStep(dt);
-      else if (this.world && !this.el.classList.contains("gm-away")) { this.update(dt, ts / 1000); this.costU += performance.now() - c0; this.render(); }
+      if (this.world) { this.update(dt, ts / 1000); this.costU += performance.now() - c0; this.render(); }
       this.pv?.render(ts / 1000, dt);
       this.cost += performance.now() - c0; this.costN++;
       if (this.world && this.firstMs == null) this.firstMs = Math.round(performance.now() - this.t0);
@@ -490,26 +438,28 @@ class Session {
     this.kick(); // the city is alive (traffic, walkers): frames continue while the window is focused
   }
   update(dt, ts) {
-    if (this.inside) return this.inside.update(dt); // (playlife: inside a building, its room replaces the city)
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0);
     const run = k.has("run");
-    const orb = (k.has("or") ? 1 : 0) - (k.has("ol") ? 1 : 0); // (the turn keys, Z / G by default: orbit the view round the player, as a drag does)
-    if (orb) { this.yaw += orb * dt * 1.8; this.orbitT = ts; }
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g, moved = 0;
-    const pace = this.swim ? SWIM : paceOf(lookChar(this.lookCode()).id, !!this.fun?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
-    if (this.cruise || car) this.vel[0] = this.vel[1] = 0;
-    if (this.cruise) g = this.cruiseStep(dt);
-    else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
-      if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
-      this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
+    const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
+    if (car) this.vel[0] = this.vel[1] = 0;
+    if (car) { // G5d: riding the bicycle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
+      this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run") }));
+      this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
       if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
       g = this.world.surface(this.px, this.py);
-      this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
+      let sp = pace[run ? 1 : 0];
+      const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
+      if (cy) { cy.t += dt; const v = (ix || iy) && !this.swim ? this.fun?.m.carried(cy, sp) ?? 0 : 0; if (v > sp) sp = v; else this.carry = null; }
+      // a stop (no key, still moving): the deceleration ends in step with the feet (live.js stopTau: the body comes to rest
+      // as the gait reaches its next feet-under-the-body phase), not mid-stride with a foot to slide back under it
+      const v0 = Math.hypot(this.vel[0], this.vel[1]);
+      if (ix || iy || v0 < 0.3 || this.swim) this.stopTau = null; else this.stopTau ??= this.me.userData.stopTau?.(v0) ?? null;
+      s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, sp, dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : this.stopTau ?? undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
       if (fg !== undefined) g = fg;
@@ -534,19 +484,19 @@ class Session {
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
-      this.me.rotation.y = Math.PI - this.ph;
-      this.speedHud(null);
+      this.face = L.turnFace(this.face ?? this.ph, this.ph, pace[run ? 1 : 0], dt); // (the figure turns toward the heading at a capped rate)
+      this.me.rotation.y = Math.PI - this.face;
     }
-    const wc = this.welcome; // the welcome card goes once the player is off: a toy in the air or 15 m walked (the reference's play starts with no card)
-    if (wc && (this.air || Math.hypot(this.px - wc.x, this.py - wc.y) > 15)) { this.welcome = null; const c = this.$(".gm-card"); if (!c.hidden && c.innerHTML === wc.html && !c.matches(":hover, :focus-within")) c.hidden = true; }
-    const pose = car || this.cruise ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car || this.cruise ? 0 : moved, pose, rate: pose === "swim" ? SWIM[0] : 0 });
+    const pose = car ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
+    // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
+    // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0 });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
     this.live.frame(dt, clock, this.world.camera.position);
     const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
-    this.stream.update(mx, my, this.cruise?.c.state.factor > 20 ? "fast" : "walk");
+    this.stream.update(mx, my, "walk");
     this.occupiedHere(mx, my);
     // peers: ease toward their last position
     for (const p of this.peers.values()) {
@@ -567,7 +517,7 @@ class Session {
     // camera: third person behind the player; the arm stops short of the first building volume on it (scene blocks
     // and the street tiles' buildings), so the camera is never inside or behind a wall (no persistent dither: the
     // see-through hole is off, world/materials.js HOLE)
-    const fp = this.fp && !car && !this.cruise; // first person (I, mode/settings.js firstPerson): on foot only
+    const fp = this.fp && !car; // first person (V, mode/settings.js firstPerson): on foot only
     this.me.visible = !fp;
     if (fp) { // the eye at the head, looking along the view's heading; a drag up or down tilts it (pitch, from the arm's rest)
       const e = g + EYE, d = Math.max(-1.3, Math.min(1.3, this.pitch - L.CAM.pitch)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
@@ -618,11 +568,11 @@ class Session {
     if (Math.abs(fv - cam.fov) > 0.01) { cam.fov = fv; cam.updateProjectionMatrix(); }
     const hs = this.C.half_m;
     if (Math.abs(this.px) < hs && Math.abs(this.py) < hs) this.world.view(this.px, this.py, g); else this.world.follow(this.px, this.py, g); // (out on the road: no re-planning)
-    // what is near: a prompt; landmarks within reach stamp the passport
-    if (!this.cruise && ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
-    if (!this.cruise) this.sendPos();
+    // what is near: a prompt
+    if (ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
+    this.sendPos();
   }
-  render() { if (this.inside) return this.inside.draw(); if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
+  render() { if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
   resize() {
     if (!this.world) return;
     this.world.resize(innerWidth, innerHeight);
@@ -657,33 +607,17 @@ class Session {
       put.push(r);
     }
     if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = this.world.crowns(c.x, -c.z, 40).filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => [x, y, -n, r]); } // (flora.js's crowns within 15 m of the camera, in three's axes)
+    // the places' labels (owner 2026-12-08, the reference's): plain text at LABEL_A, fading to 0 over LABEL_FADE s while
+    // it lies on a HUD box (the boxes read at most every 250 ms) or a near crown is in front (regress 210 measures crowns)
+    if (!(now - this.hudT < 250)) { this.hudT = now; this.hudBoxes = [...this.el.querySelectorAll(HUD_BOXES)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect()); }
+    const step = Math.min(0.1, (now - (this.labT ?? now)) / 1000) / LABEL_FADE * LABEL_A; this.labT = now;
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;
-      s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (a near crown in front: the label goes, as regress 210 measures crowns)
-      hang(s, 0.5);
+      const r = hang(s, 0.5), on = !this.crowns.some((k) => rayHits(c, s.position, k)) && !this.hudBoxes.some((b) => Math.min(b.right, r[2]) > Math.max(b.left, r[0]) && Math.min(b.bottom, r[3]) > Math.max(b.top, r[1]));
+      const o = s.material.opacity, to = on ? LABEL_A : 0;
+      s.material.opacity = o > LABEL_A ? to : o < to ? Math.min(to, o + step) : Math.max(to, o - step); // (a new label, at 1: straight to its place)
     }
-  }
-  /** C12 ambient sound (sound.js, loaded as the mode opens; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
-  loadSound() { // (one promise: a click before the module arrived must not make a second, never-disposed mixer)
-    return this.sndP ||= import("./sound.js").then((m) => {
-      if (S !== this) return null;
-      this.snd = m.createSound({ state: () => this.soundState(), onChange: () => this.soundBtn() });
-      this.soundBtn();
-      return this.snd;
-    }).catch((err) => { console.warn("game: sound.js", err); return null; });
-  }
-  soundState() {
-    if (!this.C) return null;
-    const car = this.live?.car, r = this.ride;
-    const vehicle = r ? (r.mode === "road" ? "car" : r.mode) : car ? (VKINDS[car.st.kind].bike ? "bike" : "car") : "walk";
-    const hour = this.hour ?? vnHour(clockNow());
-    return { C: this.C, x: this.px, y: this.py, hour, vehicle, speed: car ? Math.abs(car.st.v) : r ? 25 : 0 };
-  }
-  soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.live; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
-  toggleSound() {
-    const go = (s) => s && this.toast(s.toggle() ? t("Ambient sound on") : t("Ambient sound off"));
-    return this.snd ? go(this.snd) : this.loadSound().then(go); // (synchronous once loaded: the click is the gesture)
   }
   /** The graphics choice (look/shade.js): "auto", "real" or "clean" (old "plain" / "fx" mapped onto it). */
   gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "auto" : g; }
@@ -693,7 +627,6 @@ class Session {
     if (this.look) this.look.set(v); else this.world?.setPost(v !== "clean");
     this.resize(); this.render();
   }
-  volSaved() { return volSaved(); }
   /** The world clock at this scene (core/clock.js worldAt, the same as the 2D atlas): the live GFS rain and cloud on
    *  the sky, the month's rice stage on the country's paddies (living.json crop calendar). */
   async applyClock(now) {
@@ -725,120 +658,44 @@ class Session {
   // --- interacting ------------------------------------------------------------------------------------------------------
   checkNear(now) {
     if (!this.world) return;
-    let best = null, bd = Infinity;
+    let best = null, bd = Infinity, lm = null, ld = Infinity;
     for (const it of this.world.items) {
       const d = Math.hypot(it.x - this.px, it.y - this.py);
       if (it.lab) it.lab.visible = d < (it.kind === "landmark" ? 260 : 160); // only what is near: no wall of names on the skyline
-      if (d < it.r && d < bd) { best = it; bd = d; }
-      if (it.kind === "landmark" && d < it.r && it.data.stamp && this.gs.dispatch({ t: "stamp", k: `ps:${it.data.stamp.stamp}` })) {
-        this.toast(`🛂 ${t("Stamped: {place}", { place: it.data.stamp.short || it.data.stamp.name })}`);
-      } else if (it.kind === "landmark" && d < it.r && !it.data.stamp && this.gs.dispatch({ t: "stamp", k: `lm:${this.cityId}:${it.data.name}` })) {
-        this.toast(`🛂 ${t("Stamped: {place}", { place: it.data.name })}`);
-      }
+      if (it.kind === "occupied" && d < it.r && d < bd) { best = it; bd = d; } // (the sovereignty note near Hoàng Sa's structures: the only item with a prompt)
+      if (it.kind === "landmark" && d < it.r && d < ld) { lm = it; ld = d; }
     }
-    // G5d: on a vehicle E gets off; on foot a parked motorbike or car within 3 m can be ridden
-    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/life.js: a door, else a seasonal activity)
+    this.minimap?.near(lm); // (a landmark within reach: its title once per arrival, as the reference's place names; no prompt)
+    // G5d: on the bicycle E gets off; on foot the player's own bicycle within 3 m can be ridden
+    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/hud.js)
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
-    if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
     if (!best) best = this.answer("offer") || null; // (nothing near: a feature's standing offer, features/bike.js B)
     if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
-    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
-        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
-          : best.kind === "vehicle" ? (best.p.kind === "bicycle" ? t("Get on the bicycle") : VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
+        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "vehicle" ? t("Get on the bicycle") : t("Get off (stop first)");
         pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf(best.key || "use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;
   }
-  async lines(who) {
-    const npc = await import("../npc/lines.js");
-    const D = { states: this.app.data.states, raw: this.app.w.raw, grid: this.app.w.grid, sources: this.app.data.sources };
-    const c = vnParts(clockNow());
-    return this.stateIdx >= 0 ? npc.personLines(D, this.stateIdx, who, c.m, c.y) : [];
-  }
   async use() {
     const it = this.near;
     if (!it || this.busy() || this.air) return;
-    if (it.use) return it.use(); // (playlife items)
+    if (it.use) return it.use(); // (a feature's offer: features/bike.js, tag.js)
     if (it.kind === "occupied") { this.toast(this.occupiedNote(it.data.since)); return; }
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
       const out = this.live.getOff(this.me);
       if (!out) { this.toast(t("Stop first (S or ↓), then press E to get off.")); return; }
-      this.px = out.x; this.py = out.y; this.ph = out.yaw; this.near = null; this.checkNear(0); return;
+      this.px = out.x; this.py = out.y; this.ph = this.face = out.yaw; this.near = null; this.checkNear(0); return;
     }
     if (it.kind === "vehicle") {
-      if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); this.toast(t("W or ↑ to go, S or ↓ to brake, A / D to steer, H to honk; E to get off.")); }
+      if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); }
       else this.toast(t("The vehicles could not load. Check the connection and try again."));
-      return;
     }
-    if (it.kind === "local" && this.live.talking?.i !== it.i) { // G5b: the local's persona and dialogue (G5e culture topics), the local stops and talks
-      const D = { states: this.app.data.states, raw: this.app.w.raw, grid: this.app.w.grid, sources: this.app.data.sources };
-      const p = await this.live.talkTo(it, { D, onAction: (a) => this.npcAction(a) }).catch((e) => { console.warn("game: talk", e); return null; });
-      if (p) { this.closeCard(); this.hooks("met", p); return; }
-    }
-    const C = this.C;
-    const osm = { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" };
-    let title, sub, rows = [];
-    if (it.kind === "landmark") {
-      const l = it.data;
-      title = l.name; sub = lang === "en" && l.name_en && l.name_en !== l.name ? l.name_en : null;
-      const w = (this.app.data.wonders?.wonders || []).find((x) => x.name === l.name);
-      if (w?.metrics?.inscribed) rows.push({ text: t("A UNESCO World Heritage site since {y}.", { y: w.metrics.inscribed }), src: { label: "UNESCO", url: `https://whc.unesco.org/en/list/${encodeURIComponent(w.metrics.whc_ref)}` } });
-      if (w?.metrics?.founded) rows.push({ text: t("Founded in {y}.", { y: w.metrics.founded }), src: { label: "Wikidata", url: /^Q\d+$/.test(l.wiki || "") ? `https://www.wikidata.org/wiki/${l.wiki}` : null } });
-      if (l.stamp) rows.push({ text: t("A passport stamp of {province}: {rule}.", { province: this.provinceName(l.stamp.state_abbr), rule: t(RULE[l.stamp.rule] || "Landmark") }), src: null });
-      if (l.from === "passport") { /* the stamp says it */ } else if (l.from === "wonders") rows.push({ text: t("One of the atlas's wonders (Kỳ quan) for {province}.", { province: this.provinceName(C.state_abbr) }), src: null });
-      else rows.push({ text: t("Mapped on OpenStreetMap as: {kind}.", { kind: t(KIND[l.kind] || "Landmark") }), src: /^Q\d+$/.test(l.wiki || "") ? { label: "Wikidata", url: `https://www.wikidata.org/wiki/${l.wiki}` } : osm });
-    } else if (it.kind === "market") {
-      title = it.data.name;
-      rows.push({ text: t("{name} is one of {n} named marketplaces OpenStreetMap maps in this {km} km square of {city}.", { name: it.data.name, n: int(C.markets.length), km: int((C.half_m * 2) / 1000), city: this.cityName() }), src: osm });
-      rows.push(...(await this.lines({ kind: "trader" })));
-    } else if (it.kind === "station") {
-      title = it.data.name;
-      rows.push({ text: it.data.kind === "metro" ? t("A metro station on OpenStreetMap ({n} metro stations in this square).", { n: int(C.stations.filter((s) => s.kind === "metro").length) }) : t("A railway station on OpenStreetMap."), src: osm });
-      rows.push(...(await this.lines({ kind: "commuter" })));
-    } else {
-      title = t("A local (illustrative)");
-      rows.push(...(await this.lines({ kind: "commuter" })));
-    }
-    this.card(title, sub, rows);
-    this.hooks("used", it); // (features: party.js the guide's next stop, ask.js "Hỏi thêm")
-  }
-  /** A dialogue follow-up: note it in the travel journal (G5e). */
-  npcAction(a) {
-    this.hooks("npcAction", a); // (features/journal.js)
-  }
-  /** The speed chip while driving: km/h and the road's limit (Circular 38/2024/TT-BGTVT, drive/roads.js). */
-  speedHud(st) {
-    const el = this.$(".gm-speed");
-    if (!st) { if (!el.hidden) el.hidden = true; return; }
-    const v = Math.round(Math.abs(st.v) * 3.6), lim = st.limit ? Math.round(st.limit * 3.6) : null;
-    const txt = `${v} km/h${lim ? ` · ${t("limit {n}", { n: lim })}` : ""}`;
-    if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle("gm-over", !!lim && v > lim); }
-    el.hidden = false;
-  }
-  cityCard() {
-    const st = this.app.data.states[this.stateIdx];
-    if (!st) return;
-    const y = String(st.years?.population ?? "").slice(0, 4);
-    this.card(t("Welcome to {city}", { city: this.cityName() }), t("Province: {p}", { p: st.name }), [
-      ...(this.C.occupied_since ? [{ text: this.occupiedNote(), src: null }] : []),
-      { text: t("{p}: population {n} ({y}), {d} people per km².", { p: st.name, n: int(st.population), y, d: int(st.density) }), src: { label: t("NSO Statistical Yearbook, {y}", { y }), url: "https://www.nso.gov.vn/" } },
-      { text: t("This square: {b} buildings, {r} road pieces, {m} markets and {l} landmarks from OpenStreetMap.", { b: int(this.C.buildings.length), r: int(this.C.roads.length), m: int(this.C.markets.length), l: int(this.C.landmarks.filter((l) => l.from !== "passport").length) }), src: { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" } },
-      ...((this.world?.stats.msKept ?? this.C.buildings_ms?.length) ? [{ text: t("Plus {n} building footprints from Microsoft where OpenStreetMap has none.", { n: int(this.world?.stats.msKept ?? this.C.buildings_ms.length) }), src: { label: "Microsoft Building Footprints (ODbL)", url: "https://github.com/microsoft/GlobalMLBuildingFootprints" } }] : []),
-      // (occupier_built, Hoàng Sa: plain shapes only, no facades, signs, poles or lamps)
-      { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
-      { text: t("Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.", Object.fromEntries([["l", "orbitL"], ["r", "orbitR"], ["v", "behind"], ["e", "use"]].map(([n, a]) => [n, keyName(keyOf(a))]))), src: null },
-    ], this.phone); // (a narrow window: compact, one tap to read)
-    // the welcome goes by itself after 12 s (owner 2026-12-06), unless the player is reading it (pointer or focus on it)
-    const c = this.$(".gm-card"), html = c.innerHTML;
-    this.welcome = { x: this.px, y: this.py, html }; // (and once the player is off: in the air or 15 m on; update())
-    clearTimeout(this.cardT);
-    const gone = () => { if (c.hidden || c.innerHTML !== html) return; if (c.matches(":hover, :focus-within")) this.cardT = setTimeout(gone, 4000); else c.hidden = true; };
-    this.cardT = setTimeout(gone, 12000);
   }
   /** Hoàng Sa (scene occupied_since + occupier_built, game_city.py OCCUPIED): its structures, built by a foreign force during the occupation, are drawn plain; this note sits on the note line and in the prompt near each of them. */
   /** On the streamed country layer: the same sovereignty note while over an occupied area's tiles (Hoàng Sa). */
@@ -847,30 +704,18 @@ class Session {
     if (occ === this._occ) return;
     this._occ = occ;
     this.$(".gm-occ")?.remove();
-    if (occ) this.$(".gm-note")?.insertAdjacentHTML("afterbegin", `<b class="gm-occ">${esc(this.occupiedNote(occ))} · </b>`);
+    if (occ) this.$(".gm-note")?.insertAdjacentHTML("afterbegin", `<b class="gm-occ">${esc(this.occupiedNote(occ))} · </b>`); // (the plain line, owner 2026-12-08)
   }
   occupiedNote(year = this.C.occupied_since) { return t("Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).", { year }); }
-  /** compact: the title and subtitle only, the rows one tap away (a native disclosure; the phone's first view stays the
-   *  city's, main's review 2026-12-02). */
-  card(title, sub, rows, compact = false) {
-    const c = this.$(".gm-card");
-    c.classList.toggle("gm-compact", compact);
-    const head = `<h3>${esc(title)}</h3>${sub ? `<p class="gm-sub">${esc(sub)}</p>` : ""}`;
-    c.innerHTML = `<button type="button" class="gm-x" data-act="close-card" aria-label="${esc(t("Close"))}">✕</button>${compact ? `<details><summary>${head}</summary>` : head}<ul>${rows.map((r) => `<li>${esc(r.text)}${r.src ? ` <span class="gm-src">— ${/^https?:\/\//.test(r.src.url || "") ? `<a href="${esc(r.src.url)}" target="_blank" rel="noopener">${esc(r.src.label)}</a>` : esc(r.src.label)}</span>` : ""}</li>`).join("")}</ul>${compact ? "</details>" : ""}`;
-    c.hidden = false;
-  }
-  closeCard() { this.$(".gm-card").hidden = true; this.canvas.focus({ preventScroll: true }); }
   toast(msg) {
     const el = this.$(".gm-toast");
     const d = document.createElement("div"); d.textContent = msg; el.appendChild(d);
     // 3.5 s from when it is on screen: a toast made just before a long first frame (shader linking on a slow GPU)
     // is not gone before it was ever drawn
-    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => d.remove(), 3500)));
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { d.classList.add("gm-out"); setTimeout(() => d.remove(), 300); }, 3500)));
   }
 
   // --- dialogs -------------------------------------------------------------------------------------------------------------
-  /** 📔 "Sổ tay của tôi" (ext/notebook): the same feature as the atlas's ⋯ entry, shown in this layer's dialog. */
-  notebook() { return this.app.notebook?.open({ game: this }); }
   dialogOpen() { return !this.$(".gm-dialog").hidden; }
   canClose() { return !this.mustCreate && !!this.world; }
   dialog(html, focusSel) {
@@ -892,7 +737,7 @@ class Session {
   }
   charDialog(first) {
     const c = this.save.char || { name: "", home: this.app.data.states[this.stateIdx]?.abbr || "HCM", former: "", look: "021050" };
-    const leave = first ? `<button type="button" class="gm-btn" data-act="exit">← ${esc(t("Atlas"))}</button>` : "";
+    const leave = first ? `<button type="button" class="gm-btn" data-act="exit">${esc(t("Main menu"))}</button>` : "";
     const look = L.decodeLook(c.look);
     this.mustCreate = first;
     const states = [...this.app.data.states].sort((a, b) => a.name.localeCompare(b.name, "vi"));
@@ -943,10 +788,10 @@ class Session {
   dropPreview() { if (this.pv) { this.pv.dispose(); this.pv = null; } }
   /** A first visit (no scene yet): the forced dialog closes and the home province's centre opens (all 34 have a scene). */
   firstEnter() {
-    const home = L.startCity({ save: this.save, cities: this.man.cities }); // (the home province's, or a cloud save's scene)
+    const home = L.startCity({ save: this.save, cities: this.man.cities }); // (the home province's scene)
     this.mustCreate = false;
     this.dropPreview(); this.$(".gm-dialog").hidden = true; for (const n of this.el.children) n.inert = false;
-    if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
+    if (home) this.enter(home).then((ok) => { if (S === this && !ok && !this.world) this.failed(); }); else this.failed();
   }
   setLook(code) {
     this.lookWant = code;
@@ -960,31 +805,12 @@ class Session {
     if (car) this.live.remount(me); else this.world.scene.add(me);
     this.render();
   }
-  /** A trip (ride, cruise) is under way or its scene is still being entered: no second trip, no Travel, no E. */
-  busy() { return !!(this.riding || this.cruise || this.arriving); }
-  /** The passport (passport.json): the 34 provinces, the scenes reached in each and the landmark stamps collected. */
-  passport() {
-    const s = this.save.stamps, c = this.save.char, P = this.pass;
-    const date = (v) => new Date(v).toLocaleDateString(lang === "en" ? "en-GB" : "vi-VN");
-    const provs = (P?.provinces || []).map((p) => {
-      const seen = p.scenes.filter((id) => s[`city:${id}`]), got = p.stamps.filter((k) => s[`ps:${k}`]);
-      const names = got.map((k) => P.stamps.find((x) => x.stamp === k)).filter(Boolean).map((x) => x.short || x.name);
-      return { p, seen, got, names };
-    }).sort((a, b) => (b.seen.length + b.got.length > 0) - (a.seen.length + a.got.length > 0) || a.p.name.localeCompare(b.p.name, "vi"));
-    const visited = provs.filter((x) => x.seen.length).length, stamps = provs.reduce((n, x) => n + x.got.length, 0);
-    const old = Object.keys(s).filter((k) => k.startsWith("lm:")).map((k) => k.split(":").slice(2).join(":"));
-    this.dialog(`<h2>🛂 ${esc(t("Passport"))}</h2>
-      ${c ? `<p><b>${esc(c.name)}</b> · ${esc(this.provinceName(c.home))}${c.former ? ` (${esc(t("former home"))}: ${esc(c.former)})` : ""}</p>` : ""}
-      <p><b>${esc(t("{n} of {m} provinces visited", { n: int(visited), m: int(provs.length || 34) }))}</b> · ${esc(t("{n} landmark stamps", { n: int(stamps) }))}</p>
-      <p class="gm-muted">${esc(t("A stamp for each city you reach and each listed landmark you walk up to (World Heritage sites, national parks, special national relics, universities, landmarks). Kept in this browser."))}</p>
-      <ul class="gm-pass">${provs.map(({ p, seen, got, names }) => `<li class="${seen.length ? "gm-got" : ""}"><span class="gm-stamp" aria-hidden="true">${seen.length ? "✔" : "?"}</span><b>${esc(p.name)}</b> · ${seen.length ? esc(seen.map((id) => `${this.cityName(id)} (${date(s[`city:${id}`])})`).join(", ")) : esc(t("not visited yet"))} · ${esc(t("stamps {n}/{m}", { n: int(got.length), m: int(p.stamps.length) }))}${names.length ? `<div class="gm-lms">${names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</li>`).join("")}</ul>
-      ${old.length ? `<p class="gm-muted">${esc(t("Other places you walked up to"))}</p><div class="gm-lms">${old.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}
-      <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
-  }
+  /** Kept for features that ask (features/bike.js): nothing holds the player now that trips are gone. */
+  busy() { return false; }
 
   // --- accounts (optional) -------------------------------------------------------------------------------------------------
   accountDialog(view) {
-    if (this.online === false) return this.dialog(`<h2>🔑 ${esc(t("Account"))}</h2><p>${esc(t("Accounts and online play are only on atlasvn.online. Here you can still explore on your own; your character and stamps stay in this browser."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
+    if (this.online === false) return this.dialog(`<h2>🔑 ${esc(t("Account"))}</h2><p>${esc(t("Accounts and online play are only on atlasvn.online. Here you can still explore on your own; your character stays in this browser."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
     const privacy = `<details class="gm-privacy"><summary>${esc(t("Privacy: what is kept and how to delete it"))}</summary>${PRIVACY().map((p) => `<p>${esc(p)}</p>`).join("")}</details>`;
     const pin = (name, ac, lab = t("PIN (6 digits)")) => `<label>${esc(lab)}<input name="${name}" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6" autocomplete="${ac}" required></label>`;
     const email = `<label>${esc(t("Email"))}<input name="email" type="email" autocomplete="email" maxlength="254" required></label>`;
@@ -993,10 +819,9 @@ class Session {
       const d = this.dialog(`<h2>🔑 ${esc(t("Account"))}</h2>
         <p>${esc(t("Signed in as {name} ({email}).", { name: this.player.name, email: this.player.email }))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-x="logout">${esc(t("Sign out"))}</button>${close}</div>
-        ${this.answer("accountHtml") ?? ""}<form class="gm-form gm-danger" novalidate><h3>${esc(t("Delete my account"))}</h3><p class="gm-muted">${esc(t("Removes your email, PIN hash, name, home province, look and cloud save from the server at once. Your character stays in this browser."))}</p>
+        <form class="gm-form gm-danger" novalidate><h3>${esc(t("Delete my account"))}</h3><p class="gm-muted">${esc(t("Removes your email, PIN hash, name, home province, look and cloud save from the server at once. Your character stays in this browser."))}</p>
         ${email}${pin("pin", "current-password", t("Your PIN, to confirm"))}<p class="gm-err" role="alert"></p><button type="submit" class="gm-btn gm-warn">${esc(t("Delete my account"))}</button></form>${privacy}`);
-      d.querySelector("[data-x=logout]").addEventListener("click", async () => { await this.cloud?.push(); await net.auth("logout", {}); this.player = null; this.hooks("signedOut"); this.toast(t("Signed out.")); this.closeDialog(); });
-      this.hooks("account", d); // (features/cloud.js: its section's buttons)
+      d.querySelector("[data-x=logout]").addEventListener("click", async () => { await net.auth("logout", {}); this.player = null; this.hooks("signedOut"); this.toast(t("Signed out.")); this.closeDialog(); });
       const f = d.querySelector("form");
       f.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -1009,8 +834,7 @@ class Session {
     view ||= "login";
     const tabs = `<div class="gm-tabs" role="tablist">${[["login", t("Sign in")], ["signup", t("Create account")], ["reset", t("Forgot PIN")]].map(([v, l]) => `<button type="button" role="tab" class="gm-btn" aria-selected="${v === view}" data-view="${v}">${esc(l)}</button>`).join("")}</div>`;
     const intro = `<p class="gm-muted">${esc(t("Optional: an account keeps your character on any device. Guests can play without one."))}</p>`;
-    // features/cloud.js: the end-to-end encrypted cloud save is turned on here, where the server has just checked the PIN
-    const keep = net.apiHost() ? `<label class="gm-check"><input type="checkbox" name="cloud"> <span>☁️ ${esc(t("Keep an encrypted copy of my game on the server, so I can go on from another device (only my PIN opens it)."))}</span></label>` : "";
+    const keep = "";
     let body;
     if (view === "login") body = `<form class="gm-form" novalidate>${email}${pin("pin", "current-password")}${keep}<p class="gm-err" role="alert"></p><div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(t("Sign in"))}</button>${close}</div></form>`;
     else if (view === "signup") body = `<form class="gm-form" novalidate>${email}${pin("pin", "new-password", t("Choose a PIN (6 digits)"))}${pin("pin2", "new-password", t("The PIN again"))}
@@ -1041,7 +865,6 @@ class Session {
         r = await net.auth("signup", { email: f.email.value, key, consent: true, name: c.name, home: c.home, look: c.look });
       } else r = await net.auth("reset-confirm", { email: f.email.value, code: f.code.value, key });
       if (!r.ok) return err(errText(r));
-      if (f.cloud?.checked) await this.answer("unlock", f.pin.value); // (before signedIn: a new device takes the cloud copy first)
       this.signedIn(r.body.player, true);
       this.closeDialog();
     });
@@ -1062,21 +885,20 @@ class Session {
   // --- presence ------------------------------------------------------------------------------------------------------------
   connect() {
     if (S !== this || !this.online || this.room || !this.save.char || !this.cityId) return this.hud();
-    const id = this.cityId, C = this.C;
+    const C = this.C;
     const c = () => this.save.char;
     // G5d: the room is the scene's 25.6 km region cell (net.cellOf); positions travel as metres from the cell's centre
     const [cx, cy] = net.cellCentre(C.map.x, C.map.y);
     this.cellOff = [(C.map.x - cx) * M_UNIT, (cy - C.map.y) * M_UNIT];
-    this.room = net.presence(net.cellOf(C.map.x, C.map.y), () => ({ name: c().name, home: c().home, look: c().look }), { // (G4b hook: the 4th argument, a party's shard)
+    this.room = net.presence(net.cellOf(C.map.x, C.map.y), () => ({ name: c().name, home: c().home, look: c().look }), {
       state: (s) => { this.netState = s; this.hud(); },
-      welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.hooks("welcome", m); }, // G4b hook (features/party.js)
+      welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.hooks("welcome", m); }, // (features/chat.js, tag.js)
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
       pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
-      events: (m) => this.hooks("events", m), // G3 hook: the room's shared events (features/play.js)
       chat: (m) => this.hooks("chatLine", m), chatx: (m) => this.hooks("chatState", m), // (features/chat.js: a line; a refusal or a report's thanks)
       tag: (m) => this.hooks("tag", m), // (features/tag.js: a challenge, its game, a refusal)
-    }, () => this.answer("query", id)); // G4b hook (features/party.js)
+    });
   }
   addPeer(p) {
     if (!this.world || p.id === this.myId) return;
@@ -1118,28 +940,31 @@ class Session {
     this.world.scene.add(s);
     s.center.y = c0; this.bubbles.push({ id, s, c0, until: Date.now() + ms });
   }
-  hud() {
-    const el = this.$(".gm-online");
-    if (!el) return;
-    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null || !this.save.char ? "" : this.netState === "on" ? `👥 ${t("{n} nearby", { n: int(this.inRoom) })}` : t("Offline");
-  }
+  /** The room's count changed: the Online tab, when shown, says it again (mode/settings.js). */
+  hud() { if (this.tab === "online" && this.panelOpen?.()) this.renderTab(); }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
+  /** The credit line's sources list: toggle, or on = true / false. → open */
+  sources(on) {
+    const l = this.$(".gm-srclist"), btn = this.$(".gm-notesrc");
+    if (!l) return false;
+    l.hidden = !(on ?? l.hidden);
+    btn?.setAttribute("aria-expanded", String(!l.hidden));
+    return !l.hidden;
+  }
   back() { // Esc: the topmost thing first
-    if (this.answer("back")) return; // (features/journal.js: photo mode; features/chat.js: the chat panel)
+    if (!this.$(".gm-srclist")?.hidden) return this.sources(false);
+    if (this.answer("back")) return; // (features/chat.js: the chat panel)
     if (this.panelOpen()) return this.panel(false);
     if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();
-    if (!this.$(".gm-card").hidden) return this.closeCard();
-    if (this.inside) return this.inside.leave();
     this.exit();
   }
   focus() { this.canvas?.focus({ preventScroll: true }); }
 
   // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
-  // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
-  // frame is ready) · frame(dt) (each drawn frame) · near(best) → best · offer() → an item when nothing is near · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
-  // events(m) · chatLine(m) · chatState(m) · tag(m) · signedIn(p) · signedOut · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
-  // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
+  // open (start, before the locals) · live (start, after them) · entered(id) · frame(dt) (each drawn frame) ·
+  // near(best) → best · offer() → an item when nothing is near · move(dt, s) → the feet's height · welcome(m) · chatLine(m) ·
+  // chatState(m) · tag(m) · signedIn(p) · signedOut · act(a) / key(k) / back() → true when handled · exit (before the
   // world goes) · exited (after the layer is gone)
   /** Run every feature's hook `name`, by order. */
   hooks(name, ...a) { for (const f of registered("feature")) f[name]?.(this, ...a); }
@@ -1150,8 +975,7 @@ class Session {
     S = null;
     this.stop();
     this.dropPreview();
-    clearTimeout(this.dayT); clearInterval(this.fpsT); clearTimeout(this.cardT); // (the session's timers go with it; the minute's setDay leaves the FPS meter and the card's own timer alone)
-    this.snd?.dispose(); this.snd = this.sndP = null;
+    clearTimeout(this.dayT); clearInterval(this.fpsT); // (the session's timers go with it; the minute's setDay leaves the FPS meter alone)
     this.room?.close();
     this.topRO?.disconnect();
     removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);
@@ -1168,14 +992,13 @@ class Session {
     removeEventListener("popstate", this.onPop);
     // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
-    this.rideDone?.(null); // (a ride under way ends without arriving)
-    this.live?.drop(); this.hooks("exit"); // (features: culture.js, life.js)
+    this.live?.drop(); this.hooks("exit"); // (features: chat.js, tag.js, hud.js)
     this.stream?.dispose(); this.stream = null;
     const rr = this.world?.renderer;
     this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
-    this.hooks("exited"); // G3, G4b hooks (features/play.js, party.js)
+    this.hooks("exited"); // (features/fun.js)
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();
@@ -1184,7 +1007,7 @@ class Session {
   }
 }
 
-Object.assign(Session.prototype, travel, settings);
+Object.assign(Session.prototype, settings);
 
 function errText(r) {
   if (r.status === 0 || !r.body) return t("No connection to the server. Try again.");

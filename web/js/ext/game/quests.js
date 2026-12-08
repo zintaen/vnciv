@@ -1,4 +1,5 @@
-// Role-play quests, achievements and their checks (phase G3), pure: no DOM, no i18n. The page (./play.js) and the
+// Role-play quests, achievements and their checks (phase G3), pure: no DOM, no i18n. Kept for the Worker since the 3D
+// cut (owner 2026-12-08; the page's play.js is in tag archive/game3d-extras-2026-12). The page (./play.js) and the
 // Worker (worker/progress.js, which re-checks every claim before it scores) build the same quests from the same data
 // (web/data/game/quests.json, pipeline/build/game_quests.py) and the same clock, so everyone has the same daily and
 // weekly set. A quest is {id, kind, scene?, from, to, pts, src: [source ids], ...the facts it shows}.

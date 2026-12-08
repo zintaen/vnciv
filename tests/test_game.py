@@ -26,14 +26,6 @@ class GameNodeTests(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_cloud_save(self):
-        """The end-to-end encrypted cloud save: seal/unseal, wrong PIN, sync between devices (the GameState itself:
-        web/js/core/gamestate.test.mjs, run by test_core; the Worker's endpoint: worker.test.mjs)."""
-        out = subprocess.run(["node", "web/js/ext/game/cloud.test.mjs"], cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-
-
 class GameWiring(unittest.TestCase):
     def test_wrangler(self):
         txt = (ROOT / "wrangler.jsonc").read_text()
@@ -55,7 +47,7 @@ class GameWiring(unittest.TestCase):
         self.assertIn('import("./mode.js")', idx)
 
     def test_no_secrets_logged(self):
-        for f in ("worker/auth.js", "worker/index.js", "worker/presence.js", "worker/save.js", "web/js/ext/game/cloud.js"):
+        for f in ("worker/auth.js", "worker/index.js", "worker/presence.js", "worker/save.js"):
             for line in (ROOT / f).read_text().splitlines():
                 if "console." in line:
                     self.assertNotRegex(line, r"email|pin\b|code\b|token", f"{f}: {line.strip()}")

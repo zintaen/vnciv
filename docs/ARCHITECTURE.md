@@ -6,7 +6,9 @@ data into a self-guided cultural trip across the country. Two products, one worl
 - **2D atlas** = the all-round atlas: breadth and accuracy of sourced data, alive at every zoom.
 - **Role-play (Nhập vai)** = travel, not action: culture, food, crafts, architecture, landscapes, people. No violence,
   no crime, original look (not a clone of any game), no teleport. Free-text chat for signed-in players only, with
-  moderation (owner 2026-12-06; see Privacy).
+  moderation (owner 2026-12-06; see Privacy). Since 2026-12-08 the 3D mode's UI and behaviour follow the reference sim
+  the owner named; only the environment is Vietnam's. Features the reference lacks were removed (passport, travel legs,
+  notebook, quests, party, NPC talk, sounds, cloud save, …), archived in git as tag `archive/game3d-extras-2026-12`.
 
 Shapes of every file and API are in [DATA_CONTRACTS.md](DATA_CONTRACTS.md); this page is the map, not the reference.
 
@@ -129,11 +131,14 @@ so it stays an option for CI's build job, not the unit tests.
   from the session cookie at the WebSocket upgrade and hands its id to the Room (never a client-sent id); other players
   see only the display name and a chat key (an HMAC of the id, for mute and block).
   - Reach: a plain line goes to the signed-in players in the same Room (the 25.6 km region cell's shard); a line
-    starting with `/` (or sent with 📍) only to those within 30 m. Enter or 💬 opens the panel; its first open shows
-    this notice in short.
+    starting with `/` only to those within 30 m. Enter or the chat button opens the panel (the reference's: no
+    notice, no buttons beyond Close).
   - Age: chat is for players aged 13 and over (owner 2026-12-06). At the first chat the account ticks "I am 13 or older"; the time is
     kept on the account (D1 `vnciv_players.chat_age_at`, migration 0006), so another device is not asked again. Until
-    it is set the Room delivers no line from or to the account. It goes with the account.
+    it is set the Room delivers no line from or to the account. It goes with the account. Since 2026-12-08 there is
+    no age step (the reference's panel): the page no longer asks and the Room no longer requires `chat_age_at`
+    (`worker/chat.js` chatState; live once the owner deploys the Worker). The column stays; an old page's box still
+    sets it.
   - Checks, all on the server: per account (every socket and room together) one line per 1.5 s window and 20 a
     minute; at most 160 characters; anything URL-like refused (scheme, www, bare domains, "dot com" / "chấm com",
     IP addresses); contact details refused the same way (a Vietnamese phone number, 0 / +84 and 8–10 more digits,
@@ -143,6 +148,7 @@ so it stays an option for CI's build job, not the unit tests.
     so a report can name one. A report copies that line (text, sender account id, room, sent time, reporter account
     id, report time) into D1 `vnciv_chat_reports` for 72 hours (purged on each new report and by the daily cron, so
     at most 72 h plus a day). "Delete my account" deletes the rows where the account is the sender or the reporter.
+    Since 2026-12-08 the page offers no report, mute or block (the reference's panel); the Worker still accepts them.
   - Mute and block are per chat key, kept in this browser's localStorage; a block also tells the Room, which then
     delivers nothing between the two accounts in either direction while the socket is open (the list is sent again
     on every connect).
@@ -158,16 +164,16 @@ so it stays an option for CI's build job, not the unit tests.
     ```
   - Old clients' emotes and preset greetings are still accepted by the Room and relayed; the page no longer shows
     them. The party dialog's emote row is gone too (its Room still relays an old page's emotes).
-- Personal features (journal, memory map, own photos with EXIF GPS) stay on-device; nothing uploaded.
+- Personal features (the 2D notebook, memory map) stay on-device; nothing uploaded.
 - The AI "Hỏi thêm" endpoint is off (503) until a provider and budget are chosen; when on it answers only from atlas
   data with citations and logs no PII.
 - Telemetry is anonymous. Sensitive species are generalised to region level. Personas never carry sensitive attributes.
 
 ## Movement rule: no teleport
 
-Players move only by walking, driving and real travel legs (rail, air, coach, ferry, with time compression on long
-stretches). New players start at their home province centre; `game=` links and "play it in Nhập vai" buttons suggest
-a route, they never move the player.
+Players move only by walking and riding (the travel legs between scenes were cut on 2026-12-08 with the extras).
+New players start at their home province centre; `game=` links and "play it in Nhập vai" buttons never move the
+player.
 
 ## UI budget (hard rule; merges that break it are rejected)
 

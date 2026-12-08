@@ -3,10 +3,10 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 
 CHECKS = [
     # --- role-play (G1) ---
-    dict(name="game: a game= link resumes the player's own scene (no teleport); Back closes the card, then leaves to the atlas the link showed",
+    dict(name="game: a game= link resumes the player's own scene (no teleport); Back leaves to the atlas the link showed (no welcome card: the reference's)",
          url="#at=4588,7227,2&game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.cityId === 'hn' && /game=hn/.test(location.hash)"),
-                ("save", "h", "location.hash"), ("js", "history.back()"), ("until", "!!document.querySelector('.gm') && document.querySelector('.gm-card').hidden", 10000), ("save", "card", "!!document.querySelector('.gm') && document.querySelector('.gm-card').hidden"),
+                ("save", "h", "location.hash"), ("save", "card", "!document.querySelector('.gm-card')"),
                 ("js", "history.back()"), ("until", "!document.querySelector('.gm') && !location.hash.includes('game=')", 10000), ("save", "out", "[!!document.querySelector('.gm'), location.hash.includes('game=')]")],
          expect="/game=hn/.test(S.h) && S.card === true && S.out.join() === 'false,false' || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: a first visit asks for the character before any city, then opens the home province centre (Nghệ An → Vinh)",
@@ -14,13 +14,12 @@ CHECKS = [
                 ("save", "w0", "!!__game.world"), ("js", "const f = document.querySelector('.gm-form'); f.name.value = 'Lan'; f.home.value = 'NAN'; f.requestSubmit()"),
                 ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"), ("save", "c", "__game.cityId"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.w0 === false && S.c === 'vinh' && !document.querySelector('.gm') || (console.log(JSON.stringify(S)), false)"),
-    dict(name="game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button",
+    dict(name="game: no teleport: a link to another scene keeps the player where they were; no Change city or Travel button",
          url="#game=dn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn', pos: {city: 'hn', x: -125, y: -137, yaw: 1}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),  # (the scene's build under load: 180 s, as camera3d)
-                ("until", "/Đà Nẵng/.test(window.__note = document.querySelector('.gm-toast')?.innerText || '')", 30000),  # (the trip's note, read when it shows: a fixed 1.5 s wait read it too early or too late under load)
-                ("save", "c", "[__game.cityId, Math.round(__game.px), Math.round(__game.py)]"), ("save", "note", "window.__note"),
-                ("save", "btn", "!!document.querySelector('.gm [data-act=city]')"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="S.c[0] === 'hn' && Math.abs(S.c[1] + 125) < 3 && Math.abs(S.c[2] + 137) < 3 && /Đà Nẵng/.test(S.note) && S.btn === false || (console.log(JSON.stringify(S)), false)"),
+                ("save", "c", "[__game.cityId, Math.round(__game.px), Math.round(__game.py)]"),
+                ("save", "btn", "!!document.querySelector('.gm :is([data-act=city], [data-act=travel])')"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+         expect="S.c[0] === 'hn' && Math.abs(S.c[1] + 125) < 3 && Math.abs(S.c[2] + 137) < 3 && S.btn === false || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: no frames while the window is unfocused, frames again on focus; walking 4 s never ends inside a building",
          url="#game=hn", init=CLOCK + ";localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1000),
@@ -44,14 +43,14 @@ CHECKS = [
          expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
     # the 3D's memory budget, desktop only (owner 2026-12-08; ARCHITECTURE): memory B (true JS peak + ArrayBuffers held +
     # DOM side) <= 3072 MB and GPU <= 2048 MB, medians of 5 journeys of tools/perf_heap.py on the desktop profile (1440x900,
-    # no touch, no CPU throttle), on direct entry (street tiles, 4 switches, 2 rides) and entering from the 2D map at village
+    # no touch, no CPU throttle), on direct entry (street tiles, 4 switches; no rides since the travel legs were cut, owner 2026-12-08) and entering from the 2D map at village
     # zoom; churn (c), V8's full-GC trigger, as a ratchet: main's mean x 1.10 (ci_memory's CHURN_NOISE), re-based on the
     # desktop measurement (2026-12-08, this tree = main's 3D code: direct 494 / 531, mean 512, 2 journeys; map 403-595,
     # mean 515 of 5) → 570 each; B 340 / 322 MB, GPU 152 / 77 MB. CI judges head against main measured the same way.
     dict(name="game: desktop memory within budget, direct entry (tools/perf_heap.py --desktop, median of 5)",
          cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--churn", "570"]),
     dict(name="game: desktop memory within budget, entering from the 2D map (tools/perf_heap.py --desktop --from-map, median of 5)",
-         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--rides", "0", "--no-streets", "--churn", "570"]),
+         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--no-streets", "--churn", "570"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("until", f"({FEET}).n >= 3", 60000), ("save", "f", FEET)],  # (the rigged locals have loaded)

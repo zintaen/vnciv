@@ -37,16 +37,21 @@ CHECKS = [
 # at a charge's apex); a jump toward a 2.6–3.4 m wall (the scene's mapped buildings that tall: the one nearest the start)
 # with W held catches its edge (ledge grab: hanging with the feet 1.9 m under it) and Space climbs onto the roof (0.55 s).
 _FUN2 = ("(async () => { " + _H +
-         " const p0 = [G.px, G.py]; k('keydown', 'c'); await T(1100); k('keyup', 'c'); await until(() => G.fun.b.air && G.fun.b.vz < 1, 120000);"
-         " k('keydown', 'x'); k('keyup', 'x'); await game(3); const a = [G.px, G.py, G.funZ, G.fun.t]; await game(1); const e = [G.px, G.py, G.funZ, G.fun.t], s = e[3] - a[3];"
+         # (game time stepped, as 210's camera views: the window blurred (no drawn frames), the mode's update at 30 Hz; a
+         # software-drawn runner's 2 frames a second at a 0.1 s cap left the glide and the jump at the wall to its pacing)
+         " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
+         " const step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) G.update(1 / 30, (ts += 1 / 30)); };"
+         " const stepUntil = (f, s) => { for (let i = 0; i < s * 30 && !f(); i++) G.update(1 / 30, (ts += 1 / 30)); return f(); };"
+         " const p0 = [G.px, G.py]; k('keydown', 'c'); await T(1100); k('keyup', 'c'); stepUntil(() => G.fun.b.air && G.fun.b.vz < 1, 10);"
+         " k('keydown', 'x'); k('keyup', 'x'); step(3); const a = [G.px, G.py, G.funZ, G.fun.t]; step(1); const e = [G.px, G.py, G.funZ, G.fun.t], s = e[3] - a[3];"
          " const glide = [Math.round(Math.hypot(e[0] - a[0], e[1] - a[1]) / s * 10) / 10, Math.round((a[2] - e[2]) / s * 10) / 10, G.fun.b.glide];"
-         " await until(() => !G.fun.b.air, 120000);"
+         " stepUntil(() => !G.fun.b.air, 30);"
          " let t = null, best = Infinity; for (const row of G.C.buildings || []) { if (row[0] < 26 || row[0] > 34) continue; for (let q = 2; q + 3 < row.length; q += 2) { const mx = (row[q] + row[q + 2]) / 2, my = (row[q + 1] + row[q + 3]) / 2, ex = row[q + 2] - row[q], ey = row[q + 3] - row[q + 1], L = Math.hypot(ex, ey); if (L < 3) continue; for (const sg of [1, -1]) { const x = mx + ey / L * sg, y = my - ex / L * sg, w = W.block.wall(x, y, 1.2), d = Math.hypot(x - p0[0], y - p0[1]); if (d < best && w && w.d > 0.8 && w.h >= 2.6 && w.h <= 3.4 && !W.solid(x, y, 0.5)) { best = d; t = [x, y, w]; } } } }"
-         " if (!t) return [glide, 'no wall'];"
-         " G.px = t[0]; G.py = t[1]; G.fun.b = null; G.ph = G.yaw = Math.atan2(-t[2].nx, -t[2].ny); await game(0.3);"
-         " G.fun.peak = 0; k('keydown', 'w'); k('keydown', ' '); k('keyup', ' '); await until(() => G.fun.b?.hang || (G.fun.b && !G.fun.b.air && G.fun.peak > 0.5 && G.fun.b.z === 0), 60000); k('keyup', 'w');"
-         " const hang = [!!G.fun.b.hang, Math.round((t[2].h - G.funZ) * 100) / 100]; k('keydown', ' '); k('keyup', ' '); await game(0.8);"
-         " return [glide, hang, [!!G.fun.b.hang, G.fun.b.air, G.funZ, t[2].h]]; })()")
+         " if (!t) { dispatchEvent(new Event('focus')); return [glide, 'no wall']; }"
+         " G.px = t[0]; G.py = t[1]; G.fun.b = null; G.ph = G.yaw = Math.atan2(-t[2].nx, -t[2].ny); step(0.3);"
+         " G.fun.peak = 0; k('keydown', 'w'); k('keydown', ' '); k('keyup', ' '); stepUntil(() => G.fun.b?.hang || (G.fun.b && !G.fun.b.air && G.fun.peak > 0.5 && G.fun.b.z === 0), 5); k('keyup', 'w');"
+         " const hang = [!!G.fun.b.hang, Math.round((t[2].h - G.funZ) * 100) / 100]; k('keydown', ' '); k('keyup', ' '); step(0.8);"
+         " const r = [glide, hang, [!!G.fun.b.hang, G.fun.b.air, G.funZ, t[2].h]]; dispatchEvent(new Event('focus')); return r; })()")
 CHECKS.append(dict(name="fun3d: the glider eases to 12 m/s sinking 2.2 m/s; a jump at a low wall catches its edge and Space climbs onto the roof",
                    url="#game=hn", ready="!!window.__app", init=_INIT % "{charge: true, glider: true, ledge: true}", steps=_STEPS(_FUN2),
                    expect="Math.abs(S.r[0][0] - 12) < 0.4 && Math.abs(S.r[0][1] - 2.2) < 0.1 && S.r[0][2] && S.r[1][0] && Math.abs(S.r[1][1] - 1.9) < 0.01 && !S.r[2][0] && !S.r[2][1] && S.r[2][2] >= S.r[2][3] || (console.log(JSON.stringify(S.r)), false)"))

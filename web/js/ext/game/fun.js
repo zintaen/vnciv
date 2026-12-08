@@ -77,8 +77,13 @@ export function panel(el, s, onChange, K) {
 
 /** The figure's clip for a body's state (tools/blender/chars.py's fun clips, people-fun), or null for the walk's gait:
  *  the pull up, the hang, the glider (arms up on its bar: the clip shows the glider prop), then rising or falling. A
- *  wall run keeps the gait (its legs run along the wall). */
-export const poseOf = (b) => (b.climb ? "climb" : b.hang ? "hang" : b.glide ? "glide" : b.wall || !(b.air || b.zip) ? null : b.vz > -2 ? "jump" : "fall");
+ *  wall run keeps the gait (its legs run along the wall; live.js rolls the body to it). prev: the last frame's clip, a
+ *  hysteresis: falling (or off the glider) it rises again only on a real launch (vz > V_RISE: a double jump, the web),
+ *  so a vz near the threshold (the glider's sink, a web shot's small pull) never flips fall → jump → fall. A web flight's
+ *  landing roll (b.roll, s left) plays chars.py's tucked "roll" clip. */
+export const V_RISE = 4;
+export const poseOf = (b, prev = null) => (b.roll > 0 ? "roll" : b.climb ? "climb" : b.hang ? "hang" : b.glide ? "glide" : b.wall || !(b.air || b.zip) ? null
+  : b.vz > (prev === "fall" || prev === "glide" ? V_RISE : -2) ? "jump" : "fall");
 
 /** The web's line, clearly seen (the reference's is a ribbon, not a hairline): a white cord WEB_R m thick from the hand
  *  (or the head) toward the hook, shooting out over the zip (ZIP_S), hidden otherwise. set(b, ground, hand): follow the

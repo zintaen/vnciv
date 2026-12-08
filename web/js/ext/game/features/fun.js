@@ -55,7 +55,7 @@ function aimAt(S, F, b, W) {
 }
 function detach(S) {
   if (!S.fun) return;
-  S.air = false; S.pose = null;
+  S.air = false; S.pose = null; S.crouch = S.wallSide = 0;
   for (const o of [S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
@@ -132,7 +132,10 @@ register("feature", {
     }
     if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
     S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)
-    S.pose = F.m.poseOf(b); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
+    S.pose = F.m.poseOf(b, S.pose); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
+    // the player's runtime layer (live.js, pose.js): a crouch while the charge is held on the ground, the wall run's side
+    S.crouch = F.s.on && F.s.toys.charge && F.held.has("charge") && !b.air ? Math.min(1, (performance.now() - (F.at.charge ?? 0)) / 1000 / F.m.CHARGE_S) : 0;
+    S.wallSide = b.wall ? Math.sign(b.wall.nx * Math.cos(S.ph) - b.wall.ny * Math.sin(S.ph)) : 0;
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());
     aimAt(S, F, b, W);
     if (!mine) return;

@@ -319,7 +319,7 @@ class Session {
     }
     const st = ar ? { x: ar[0], y: ar[1], yaw: how.arrive.yaw ?? 0 } : this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
-    this.yaw = st.yaw; this.ph = this.yaw;
+    this.yaw = st.yaw; this.ph = this.face = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
     this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); } });
@@ -524,7 +524,7 @@ class Session {
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
       if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
-      this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
+      this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
       if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
       g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
@@ -532,7 +532,11 @@ class Session {
       let sp = pace[run ? 1 : 0];
       const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
       if (cy) { cy.t += dt; const v = (ix || iy) && !this.swim ? this.fun?.m.carried(cy, sp) ?? 0 : 0; if (v > sp) sp = v; else this.carry = null; }
-      if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, sp, dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
+      // a stop (no key, still moving): the deceleration ends in step with the feet (live.js stopTau: the body comes to rest
+      // as the gait reaches its next feet-under-the-body phase), not mid-stride with a foot to slide back under it
+      const v0 = Math.hypot(this.vel[0], this.vel[1]);
+      if (ix || iy || v0 < 0.3 || this.swim) this.stopTau = null; else this.stopTau ??= this.me.userData.stopTau?.(v0) ?? null;
+      if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, sp, dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : this.stopTau ?? undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
       if (fg !== undefined) g = fg;
@@ -557,13 +561,16 @@ class Session {
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
-      this.me.rotation.y = Math.PI - this.ph;
+      this.face = L.turnFace(this.face ?? this.ph, this.ph, pace[run ? 1 : 0], dt); // (the figure turns toward the heading at a capped rate)
+      this.me.rotation.y = Math.PI - this.face;
       this.speedHud(null);
     }
     const wc = this.welcome; // the welcome card goes once the player is off: a toy in the air or 15 m walked (the reference's play starts with no card)
     if (wc && (this.air || Math.hypot(this.px - wc.x, this.py - wc.y) > 15)) { this.welcome = null; const c = this.$(".gm-card"); if (!c.hidden && c.innerHTML === wc.html && !c.matches(":hover, :focus-within")) c.hidden = true; }
     const pose = car || this.cruise ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car || this.cruise ? 0 : moved, pose, rate: pose === "swim" ? SWIM[0] : 0 });
+    // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
+    // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car || this.cruise ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0 });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
@@ -791,7 +798,7 @@ class Session {
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
       const out = this.live.getOff(this.me);
       if (!out) { this.toast(t("Stop first (S or ↓), then press E to get off.")); return; }
-      this.px = out.x; this.py = out.y; this.ph = out.yaw; this.near = null; this.checkNear(0); return;
+      this.px = out.x; this.py = out.y; this.ph = this.face = out.yaw; this.near = null; this.checkNear(0); return;
     }
     if (it.kind === "vehicle") {
       if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); this.toast(this.el.classList.contains("gm-touch") ? t("Joystick up to go, down to brake, sideways to steer; E to get off.") : t("W or ↑ to go, S or ↓ to brake, A / D to steer, H to honk; E to get off.")); }

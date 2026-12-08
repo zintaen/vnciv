@@ -42,16 +42,17 @@ CHECKS = [
 # The frame cap follows the toys (acceptance 2026-12-08): the auto cap ran the toys at 30 fps (the reference: 60) unless a
 # walk key was held, as a toy's key was no input and a flight no motion. Game time stepped (the window blurred, the
 # mode's update at 60 Hz) and the clock skipped past the 3 s idle (CLOCK's __skip): in a full charge's flight with no key
-# held for 4 s the cap is 60; back on the ground and idle 4 s, 30; a toy's key (X, on the ground) is input again: 60.
+# held for 4 s the cap is 60; back on the ground and idle 4 s, still 60 while fun mode is on (acceptance 2026-12-08: the
+# reference draws 60 at rest too; ours fell to 30 for 1–3 s after each landing); a toy's key (X, on the ground): 60.
 _CAP = ("(async () => { " + _H +
         " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const fps = () => Math.round(G.frameMs * 10) / 10;"
         " const stepUntil = (f, s) => { for (let i = 0; i < s * 60 && !f(); i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); } return f(); };"
         " k('keydown', 'c'); __skip(1300); k('keyup', 'c'); stepUntil(() => G.fun.b?.air && G.fun.b.vz < 5, 10); __skip(4000);"
         " const air = [G.air, fps()]; stepUntil(() => !G.fun.b.air, 30); __skip(4000); const idle = [G.air, fps()];"
         " k('keydown', 'x'); k('keyup', 'x'); const key = fps(); dispatchEvent(new Event('focus')); return [air, idle, key]; })()")
-CHECKS.append(dict(name="fun: the auto frame cap is 60 fps in a toy's flight and after a toy's key, 30 once idle on the ground",
+CHECKS.append(dict(name="fun: the auto frame cap is 60 fps while fun mode is on: in a toy's flight, idle on the ground, after a toy's key",
                    url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAP),
-                   expect="S.r[0].join() === 'true,16.7' && S.r[1].join() === 'false,33.3' && S.r[2] === 16.7 || (console.log(JSON.stringify(S.r)), false)"))
+                   expect="S.r[0].join() === 'true,16.7' && S.r[1].join() === 'false,16.7' && S.r[2] === 16.7 || (console.log(JSON.stringify(S.r)), false)"))
 # The web held re-fires each second from one shot to the next (the reference's cooldown 1.0 s, counted from the shot;
 # acceptance 2026-12-08: it was 1.17, the cooldown counted after the line's 0.17 s flight). Game time stepped (window
 # blurred, the mode's update at 60 Hz): R held 3.5 s on open ground; the game times of the shots.
@@ -125,3 +126,26 @@ for _vp, _ph in (((1440, 900), False), ((390, 844), True)):
     CHECKS.append(dict(name=f"fun: the welcome card and the joystick in the HUD's glass; the card goes once a toy lifts the player ({'phone' if _ph else 'desktop'})",
                        url="#game=hn", vp=_vp, phone=_ph, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
                        expect="S.r.open && S.r.card === S.r.glass && S.r.glass.endsWith('true') && (" + ("S.r.stick === S.r.glass" if _ph else "true") + ") && S.r.air.join() === 'true,true' || (console.log(JSON.stringify(S.r)), false)"))
+# The toys' physics as the reference's (acceptance 2026-12-08, its player state read per frame). Game time stepped at
+# 30 Hz (window blurred, the clock skipped with it). On open ground: (1) the glider opened rising at 7.7 m/s climbs
+# ≤ 1.6 m more (the reference 1.4; was 3.3); (2) a jump while the web's line flies calls the shot off: a plain jump, no
+# launch (was a 40 m/s launch); (3) the charge held while walking creeps at ≤ 2 m/s (the reference 1.4; was 4.7) and
+# launches along the walk at 7.4 m/s (was 4.7).
+_PHYS = ("(async () => { " + _H +
+         " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+         "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55, f = W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0);"
+         "   if (f >= 1 && Array.from({ length: 130 }, (_, d) => d / 2).every((d) => !W.solidAt(x + Math.sin(a) * d, y + Math.cos(a) * d, 0.5, 1))) s = [x, y, a]; } }"
+         " if (!s) return ['no open ground'];"
+         " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const step = (n) => { for (let i = 0; i < n; i++) { __skip(1000 / 30); G.update(1 / 30, (ts += 1 / 30)); } };"
+         " const pitch = G.pitch, home = () => { G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; G.orbitT = -1e9; G.vel[0] = G.vel[1] = 0; step(15); }, b = () => G.fun.b, out = {};"
+         " home(); k('keydown', 'c'); __skip(1300); k('keyup', 'c'); for (let i = 0; i < 90 && !(b().air && b().vz < 7.7); i++) step(1);"
+         " k('keydown', 'x'); k('keyup', 'x'); const z0 = b().z; let top = z0; for (let i = 0; i < 60; i++) { step(1); top = Math.max(top, b().z); } out.rise = Math.round((top - z0) * 100) / 100;"
+         " k('keydown', 'x'); k('keyup', 'x'); for (let i = 0; i < 300 && b().air; i++) step(1);"
+         " home(); k('keydown', 'r'); step(1); k('keyup', 'r'); const zip = !!b().zip; k('keydown', ' '); k('keyup', ' '); step(1); out.zipJump = [zip, !!b().zip, !!b().launch, b().air];"
+         " for (let i = 0; i < 60 && b().air; i++) step(1); step(10);"
+         " home(); k('keydown', 'w'); k('keydown', 'c'); step(9); const p0 = [G.px, G.py]; step(30); out.creep = Math.round(Math.hypot(G.px - p0[0], G.py - p0[1]) * 100) / 100;"
+         " __skip(200); k('keyup', 'c'); step(2); out.launch = Math.round(Math.hypot(b().vx, b().vy) * 10) / 10; k('keyup', 'w'); for (let i = 0; i < 300 && b().air; i++) step(1); step(10);"
+         " dispatchEvent(new Event('focus')); return out; })()")
+CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps and launches along the walk",
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHYS),
+                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 || (console.log(JSON.stringify(S.r)), false)"))

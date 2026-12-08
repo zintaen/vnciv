@@ -484,11 +484,11 @@ class Session {
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
   /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
-   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), 30 once
-   *  idle. The settings' choice sets it. */
+   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
+   *  while fun mode is on (as a phone: acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.fun?.s.on || this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -519,7 +519,7 @@ class Session {
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g, moved = 0;
-    const pace = this.swim ? SWIM : paceOf(lookChar(this.lookCode()).id, !!this.fun?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
+    const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (this.cruise || car) this.vel[0] = this.vel[1] = 0;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer

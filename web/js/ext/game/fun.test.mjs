@@ -165,6 +165,24 @@ for (const d of [1 / 60, 1 / 30, 0.1]) {
   assert.ok(b.x <= 9.6 + 1e-9, `through the block at dt ${d}: ${b.x}`);
 }
 assert.ok(Math.abs(F.target(F.body(0, 0), env, Math.PI / 2, 0.1).x - 9.6) < 0.6, "east: just short of the block's face (the ray's 0.8 m steps)");
+// as the reference (acceptance 2026-12-08, its player state read per frame):
+// a jump while the line flies calls the shot off: an ordinary jump, no launch
+b = F.body(0, 0); F.step(b, env, sw(), dt); F.step(b, env, inp({ pressed: new Set(["jump"]), aim: 0, look: -0.05 }), dt);
+assert.ok(!b.zip && !b.launch && b.air && Math.abs(b.vz - F.V_JUMP) < 1, `zip + jump: a plain jump ${JSON.stringify(b)}`);
+// the glider opened while rising: the climb dies in ~0.5 s (vertical time constant 1/3 s), not 1.2 s
+b = Object.assign(F.body(-80, 0), { air: true, z: 10, vz: 7.7, jumps: 1 });
+F.step(b, env, inp({ pressed: new Set(["glider"]) }), dt);
+let top = b.z; for (let i = 0; i < 60; i++) { F.step(b, env, inp(), dt); top = Math.max(top, b.z); }
+assert.ok(top - 10 < 1.6 && Math.abs(b.vz + F.SINK) < 0.3, `glide rise ${top - 10} vz ${b.vz}`);
+// a charge launched walking carries on along the walk at 7.4 m/s and keeps it in the air (the run's: 9.1, then on to its 12)
+b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS: 1.1, want: [0, 1.4] }), dt);
+assert.ok(Math.abs(b.vy - 7.4) < 1e-6 && b.vx === 0, `walk launch ${b.vy}`);
+for (let i = 0; i < 30; i++) F.step(b, env, inp({ want: [0, 4.7] }), dt);
+assert.ok(Math.abs(b.vy - 7.4) < 1e-6, `kept along the walk ${b.vy}`);
+b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS: 1.1, want: [0, 2.1], run: true }), dt);
+assert.ok(Math.abs(b.vy - 9.1) < 1e-6, `run launch ${b.vy}`);
+for (let i = 0; i < 30; i++) F.step(b, env, inp({ want: [0, 12] }), dt);
+assert.ok(b.vy > 11.5, `on to the run's 12 ${b.vy}`);
 
 // settings: off by default, each toy on under it, the switches kept (the keys: keys.js, features.test.mjs)
 const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };

@@ -11,7 +11,9 @@ export const V_JUMP = Math.sqrt(2 * G * 1.0);
 // The toys' numbers are the reference's (owner 2026-12-08: measured on its own player state, frame by frame):
 export const V_DOUBLE = 8; // m/s, pressed in the air: +1.44 m (at the first jump's apex: 2.44 m)
 export const CHARGE_S = 1.1, V_CHARGE = [8.6, 27.7]; // held this long to full; the launch from a tap to full (1.7 m to 17.3 m)
-export const V_GLIDE = 12, SINK = 2.2, GLIDE_TAU = 0.8; // m/s ahead and down, eased to with this time constant (s)
+export const V_GLIDE = 12, SINK = 2.2, GLIDE_TAU = 0.8, GLIDE_TAU_Z = 1 / 3; // m/s ahead and down, eased to with these time constants (s): the reference's, measured
+// (acceptance 2026-12-08): opened while rising, its climb dies in ~0.5 s (ours took 1.2 s and rose 1.8 m more)
+export const CHARGE_PACE = [1.4, 2.1], V_CHARGE_FWD = [7.4, 9.1]; // m/s: the walk / run while the charge is held (a crouched creep), and the launch's speed along the walk (the reference's)
 export const V_WALL = 9, WALL_S = 1, WALL_UP = 3.5, WALL_G = [1.7, 9.7], WALL_TIRE = 0.75; // m/s along a wall for at most 1 s a flight; up at first, then a light pull (m/s²) that turns full after 0.75 s
 export const WEB_M = 60, V_ZIP = 40, ZIP_S = 0.17, WEB_S = 1, AIM_DOWN = 0.03, AIM_ZONE = 0.3; // the web's reach (m); the launch across the ground (m/s); the line's flight (s); from a shot to the next (s: the reference's cooldown, from the shot); the aim under the view's rest, and how far under it a hook is sought (rad)
 const HANDS = 1.9, REACH = 0.6, CLIMB_S = 0.55; // m: a hanging body's feet under the edge, and how far its hands find one; the pull up (s)
@@ -138,6 +140,8 @@ export function step(b, env, inp, dt) {
     if (k >= 1) Object.assign(b, { climb: null, air: false, jumps: 0, vz: 0 });
     return true;
   }
+  // a jump while the web's line is still flying calls the shot off (the reference): an ordinary jump instead of the launch
+  if (b.zip && pressed.has("jump")) b.zip = b.rope = null;
   // the web (held): a shot where the view aims (target), then another each WEB_S while held
   if (toys.swing && held.has("swing") && !b.hang && !b.zip && b.webT <= 0) {
     const p = target(b, env, aim, look);
@@ -156,7 +160,11 @@ export function step(b, env, inp, dt) {
     let v0 = 0;
     if (pressed.has("jump")) v0 = V_JUMP;
     else if (toys.charge && released.has("charge")) v0 = V_CHARGE[0] + (V_CHARGE[1] - V_CHARGE[0]) * Math.min(1, chargeS / CHARGE_S);
-    if (v0) { b.air = true; b.vz = v0; b.jumps = 1; [b.vx, b.vy] = want; }
+    if (v0) {
+      b.air = true; b.vz = v0; b.jumps = 1; [b.vx, b.vy] = want;
+      const m = Math.hypot(want[0], want[1]); // (a charge launch carries on along the walk at the reference's speed; the air steer takes it on toward the run's)
+      if (v0 !== V_JUMP && m > 0.1) { const k = V_CHARGE_FWD[inp.run ? 1 : 0] / m; b.vx *= k; b.vy *= k; }
+    }
     else if (b.z < 0.05) { b.z = 0; return false; } // on the ground: the mode's own walk
     else { // on a roof: walk, step up ≤ 0.5 m, off the edge falls
       moveXY(b, want[0] * dt, want[1] * dt, env.solidAt);
@@ -192,7 +200,7 @@ export function step(b, env, inp, dt) {
     b.wall = null;
     if (Math.hypot(want[0], want[1]) > 0.1) b.h += wrapA(Math.atan2(want[0], want[1]) - b.h) * Math.min(1, dt * 1.5);
     const k = 1 - Math.exp(-dt / GLIDE_TAU);
-    b.gs += (V_GLIDE - b.gs) * k; b.vz += (-SINK - b.vz) * k;
+    b.gs += (V_GLIDE - b.gs) * k; b.vz += (-SINK - b.vz) * (1 - Math.exp(-dt / GLIDE_TAU_Z));
     b.vx = Math.sin(b.h) * b.gs; b.vy = Math.cos(b.h) * b.gs;
     moveXY(b, b.vx * dt, b.vy * dt, env.solidAt);
     b.z += b.vz * dt;
@@ -200,7 +208,10 @@ export function step(b, env, inp, dt) {
     b.glide = false; b.wall = null;
     if (b.launch) { /* (the arc to the hook, as thrown) */ }
     else if (b.fly) { const ex = want[0] - b.vx, ey = want[1] - b.vy, e = Math.hypot(ex, ey), a = Math.min(e, 4 * dt) / (e || 1); if (Math.hypot(want[0], want[1]) > 0.1) { b.vx += ex * a; b.vy += ey * a; } }
-    else { const k = Math.min(1, dt * 3); b.vx += (want[0] - b.vx) * k; b.vy += (want[1] - b.vy) * k; }
+    else { // (~0.3 s to the walk's velocity; faster than the walk along it, the speed is kept and only turned: the reference's charge launch)
+      const k = Math.min(1, dt * 3), m = Math.hypot(want[0], want[1]), v = Math.hypot(b.vx, b.vy), f = m > 0.1 && v > m ? v / m : 1;
+      b.vx += (want[0] * f - b.vx) * k; b.vy += (want[1] * f - b.vy) * k;
+    }
     if (moveXY(b, b.vx * dt, b.vy * dt, env.solidAt)) b.launch = false; // (a wall stops the arc)
     b.z += b.vz * dt - 0.5 * G * dt * dt; b.vz -= G * dt; // (exact under constant gravity: the apex at any frame rate)
   }

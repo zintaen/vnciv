@@ -29,7 +29,7 @@ import gzip
 import json
 import os
 import sys
-from math import pi, sin, cos, atan2, acos, sqrt
+from math import pi, sin, cos, atan2, acos, sqrt, exp
 
 import bpy
 import numpy as np
@@ -1103,12 +1103,16 @@ class Pose:
         self.fk()
         return self.wp[b] + self.wr[b] @ (Vector(rest_point) - REST[b])
 
-    def limb(self, upper, lower, end, target, lens, pole, front_sign, end_rot=None, clamp=False):
+    def limb(self, upper, lower, end, target, lens, pole, front_sign, end_rot=None, clamp=False, soft=0.0):
         self.fk()
         P = self.wp[upper]
         a, b = lens
         d = Vector(target) - P
         L = d.length
+        if soft and L > a + b - soft:  # (a soft reach: near full stretch the elbow's angle runs away with the distance)
+            target = P + d * ((a + b - soft * exp(-(L - (a + b - soft)) / soft)) / L)
+            d = Vector(target) - P
+            L = d.length
         if clamp and L > a + b - 2e-3:  # rest the hand as far along as it reaches
             target = P + d * ((a + b - 2e-3) / L)
             d = Vector(target) - P
@@ -1121,9 +1125,12 @@ class Pose:
         pn = (pole - dn * pole.dot(dn)).normalized()
         up = dn * cos(A_) + pn * sin(A_)
         lo = (Vector(target) - (P + up * a)).normalized()
-        front = pole * front_sign
-        self.world_rot(upper, frame(up, front))
-        self.world_rot(lower, frame(lo, front))
+        # both bones keep the limb plane's normal as their x axis (the knee / elbow a hinge about it), so their twist is
+        # continuous: the front projected on each bone flipped it 180° in one key whenever the bone crossed the front
+        # axis (a sprint's heel kicked up behind, a hand brought up to the mouth)
+        x = (dn.cross(pn) * -front_sign).normalized()
+        self.world_rot(upper, frame(up, x.cross(-up)))
+        self.world_rot(lower, frame(lo, x.cross(-lo)))
         if end_rot is not None:
             self.world_rot(end, end_rot)
 
@@ -1132,21 +1139,21 @@ class Pose:
         pole = self.wr["hips"] @ Vector((0, 0, 1))
         self.limb("thigh_" + side, "shin_" + side, "foot_" + side, ankle, LEG, pole, 1, E(pitch), clamp)
 
-    def arm(self, side, hand, pole=None, hand_rot=None, clamp=False):
+    def arm(self, side, hand, pole=None, hand_rot=None, clamp=False, soft=0.0):
         sx = 1 if side == "L" else -1
         self.fk()
         pole = self.wr["spine"] @ (pole or Vector((sx * 0.5, -0.1, -1)).normalized())
-        self.limb("upperarm_" + side, "forearm_" + side, "hand_" + side, hand, ARM, pole, -1, hand_rot, clamp)
+        self.limb("upperarm_" + side, "forearm_" + side, "hand_" + side, hand, ARM, pole, -1, hand_rot, clamp, soft)
 
     def flaps(self):
         """The áo dài panels follow the thighs (every figure carries the bones; only áo dài has panels on them)."""
         self.fk()
-        ang = []
+        ang, h = [], self.wr["hips"]
         for s in "LR":
-            d = self.wr["thigh_" + s] @ Vector((0, -1, 0))
+            d = (h.inverted() @ self.wr["thigh_" + s]) @ Vector((0, -1, 0))  # (in the hips' frame: a roll turns them over)
             ang.append(atan2(d.z, -d.y))
-        self.world_rot("flap_F", E(-max(max(ang), 0) * 0.85 - 0.02))
-        self.world_rot("flap_B", E(max(-min(ang), 0) * 0.7 + 0.03))
+        self.world_rot("flap_F", h @ E(-max(max(ang), 0) * 0.85 - 0.02))
+        self.world_rot("flap_B", h @ E(max(-min(ang), 0) * 0.7 + 0.03))
 
 
 def frame(direction, front):
@@ -1339,22 +1346,25 @@ def k_sit(u):
     place_legs(s, {"L": (Vector((0.15, ANKLE, 0.36)), 0.0), "R": (Vector((-0.15, ANKLE, 0.36)), 0.0)})
     s.fk()
     for side, sx in (("L", 1), ("R", -1)):
-        tgt = s.wp["shin_" + side] + Vector((sx * 0.01, 0.04, -0.06))
+        tgt, pole = s.wp["shin_" + side] + Vector((sx * 0.01, 0.04, -0.06)), None
         if side == "R":
             k = smooth((u - 0.45) / 0.1) * (1 - smooth((u - 0.75) / 0.1))
             tgt = tgt.lerp(s.point("head", REST["head"] + Vector((-0.04, 0.1, 0.16))), k)
-        s.arm(side, tgt, clamp=True)
+            # (the elbow down and out as the cup comes up: the default pole, back and out, lay along the reach then)
+            pole = Vector((-0.5, -0.1, -1)).normalized().lerp(Vector((-0.5, -1, 0.1)).normalized(), k).normalized()
+        s.arm(side, tgt, pole, clamp=True)
     s.curl(max(0.22, 0.6 * k), "R", max(0.22, 0.4 * k))
     return s
 
 
-def reach(s, side, palm, pole=None, clamp=False):
-    """Put the centre of the hand (GRIP along the hand from the wrist) on `palm` (or as near as it reaches: clamp)."""
-    s.arm(side, palm, pole, clamp=True)
+def reach(s, side, palm, pole=None, clamp=False, soft=0.0):
+    """Put the centre of the hand (GRIP along the hand from the wrist) on `palm` (or as near as it reaches: clamp;
+    soft: m of a soft reach, the arm straightening smoothly instead of snapping straight at its full length)."""
+    s.arm(side, palm, pole, clamp=True, soft=soft)
     for _ in range(3):
         s.fk()
         d = s.wr["hand_" + side] @ Vector((0, -GRIP, 0))
-        s.arm(side, Vector(palm) - d, pole, clamp=clamp)
+        s.arm(side, Vector(palm) - d, pole, clamp=clamp, soft=soft)
 
 
 def seated(s, hip_up, lean, feet, grips):
@@ -1438,9 +1448,9 @@ def k_passenger(u):
 
 @clip("farm", 1.6, ground="feet", props=["prop_hoe"])
 def k_farm(u):
-    """Hoeing: raise the hoe (0–0.55), strike (0.55–0.68), pull back (0.68–1). The blade meets the ground at the strike."""
+    """Hoeing: raise the hoe (0–0.55), strike (0.55–0.78), pull back (0.78–1). The blade meets the ground at the strike."""
     s = Pose()
-    raise_k = smooth(u / 0.55) * (1 - smooth((u - 0.55) / 0.13))
+    raise_k = smooth(u / 0.55) * (1 - smooth((u - 0.55) / 0.23))  # (a 0.37 s strike: at 0.21 s an arm turned 46° in one key)
     s.hip = Vector((0, HIP - 0.06 - 0.03 * (1 - raise_k), -0.05))
     s.q["hips"] = E(0, 0.15, 0)
     s.q["spine"] = E(0.45 - 0.3 * raise_k, -0.1, 0)
@@ -1448,16 +1458,16 @@ def k_farm(u):
     place_legs(s, {"L": (Vector((0.16, ANKLE, 0.22)), 0.0), "R": (Vector((-0.13, ANKLE, -0.2)), 0.0)})
     # handle angle (down from horizontal, positive = blade down): strike 0.75 → raised -1.0
     ang = 0.75 - 1.75 * raise_k
-    pull = smooth((u - 0.68) / 0.3) * 0.1
+    pull = (smooth((u - 0.78) / 0.2) if u >= 0.55 else 1 - smooth(u / 0.3)) * 0.1  # (back in as the hoe rises: the loop meets itself)
     sh = s.point("upperarm_R", REST["upperarm_R"])
     grip = sh + Vector((0.2, -0.3, 0.22)).lerp(Vector((0.2, 0.05, 0.24)), raise_k) - Vector((0, 0, pull))
     dh = Vector((0, -sin(ang), cos(ang)))
     side = Vector((1, 0, 0))
     up = side.cross(dh)  # the hand's +y: perpendicular to the handle, the blade hangs on -y
     rot = Matrix((side, up, dh)).transposed().to_quaternion()
-    s.arm("R", grip - rot @ Vector((0, -GRIP, 0)), hand_rot=rot)
+    s.arm("R", grip - rot @ Vector((0, -GRIP, 0)), Vector((-0.5, -1, -0.2)).normalized(), hand_rot=rot)  # (the elbow down and out: the default pole, back, lay along the reach)
     # the left hand slides along the handle: low on it at the strike, up near the right hand when raised (in reach)
-    reach(s, "L", grip + dh * (0.36 - 0.2 * raise_k), pole=Vector((0.6, -0.3, -0.7)).normalized(), clamp=True)
+    reach(s, "L", grip + dh * (0.36 - 0.2 * raise_k), pole=Vector((0.6, -0.3, -0.7)).normalized(), clamp=True, soft=0.04)
     s.curl(1.0)
     return s
 
@@ -1632,7 +1642,7 @@ def k_hang(u):
 CLIMB_S = 0.55  # fun.js CLIMB_S: the pull up over the edge (once)
 
 
-@clip("climb", CLIMB_S, fps=24, ground="air", loop=False, file=FUN)
+@clip("climb", CLIMB_S, fps=48, ground="air", loop=False, file=FUN)
 def k_climb(u):
     """Over the edge (fun.js lifts the body HANDS in the first half, then in over the roof): a pull with bent arms, the
     hands pressing on the roof at the chest then the hips, the right knee onto the edge, standing at the end."""
@@ -1644,7 +1654,7 @@ def k_climb(u):
     s.q["head"] = E(-0.3 * (1 - over), 0, 0)
     for side, sx in (("L", 1), ("R", -1)):
         palm = Vector((sx * 0.24, HANG_PALM - 0.95 * up, 0.22 + 0.1 * up)).lerp(Vector((sx * 0.2, 0.86, 0.1)), over)
-        reach(s, side, palm, pole=Vector((sx * 0.8, -0.3, -1)).normalized(), clamp=True)
+        reach(s, side, palm, pole=Vector((sx * 0.8, -0.3, -1)).normalized(), clamp=True, soft=0.06)
     knee = sin(pi * min(1.0, max(0.0, (u - 0.2) / 0.7)))  # the right knee up onto the edge and back down
     s.q["thigh_R"], s.q["shin_R"] = E(-1.5 * knee - 0.1, 0, -0.08), E(1.9 * knee + 0.1, 0, 0)
     s.q["thigh_L"], s.q["shin_L"] = E(-0.15 * (1 - over), 0, 0.06), E(0.4 * (1 - over), 0, 0)
@@ -1652,10 +1662,35 @@ def k_climb(u):
     return s
 
 
+ROLL_S = 0.6  # fun.js ROLL_S: a web flight's landing roll
+
+
+@clip("roll", ROLL_S, fps=48, ground="air", loop=False, file=FUN)
+def k_roll(u):
+    """A web flight's landing (the reference's, 0.55–0.62 s): a tucked forward roll in place (fun.js moves the body on):
+    down into a crouch, knees to the chest and the head tucked, once over (the hips turning 360° about their x, a little
+    over the right shoulder), and up again into the run. The hips' height keeps the tucked ball on the ground."""
+    s = Pose()
+    t = smooth((u - 0.02) / 0.26) * (1 - smooth((u - 0.76) / 0.24))  # tucked
+    r = 2 * pi * smooth((u - 0.12) / 0.7)  # once over
+    s.hip = Vector((0, HIP - (HIP - 0.42) * t, 0))
+    s.q["hips"] = E(r, 0, 0.25 * sin(r / 2))  # (over the right shoulder)
+    s.q["spine"] = E(0.15 + 0.55 * t, 0, 0)
+    s.q["head"] = E(0.1 + 0.5 * t, 0, 0)
+    for side, sx in (("L", 1), ("R", -1)):
+        s.q["thigh_" + side] = E(-0.3 - 1.9 * t, 0, sx * 0.08)
+        s.q["shin_" + side] = E(0.5 + 1.85 * t, 0, 0)
+        s.q["foot_" + side] = E(0.2 + 0.3 * t, 0, 0)
+        s.q["upperarm_" + side] = E(-0.3 - 0.9 * t, 0, sx * 0.25)  # (arms round the shins)
+        s.q["forearm_" + side] = E(-0.5 - 1.1 * t, 0, 0)
+    s.curl(0.3 + 0.6 * t)
+    return s
+
+
 SWIM_D = 1.25  # mode.js SWIM_D: the feet under the water's surface (the reference's)
 
 
-@clip("swim", 1.3, fps=16, speed=1.5, ground="water", file=FUN)
+@clip("swim", 1.3, fps=24, speed=1.5, ground="water", file=FUN)
 def k_swim(u):
     """A crawl with the head up (the reference's: 1.5 m/s, a stroke cycle in 1.3 s): the body ~45° on the water, the
     hips 0.3 m under it, the legs trailing in a flutter kick, the arms in turn reaching ahead, pulling under the body to

@@ -411,6 +411,12 @@ export const GAIT_START = 0.25;
 /** rad/s: how fast a crowd member turns to a new heading (a walker turning back on its sidewalk turns, never snaps). */
 export const TURN_RATE = 9;
 
+/** An action's fade multiplier now (0..1): above 0 while it still plays, fading in or out. */
+const live01 = (a) => (a.isRunning() && a.weight > 0 ? a.getEffectiveWeight() / a.weight : 0);
+/** Fade an action's weight from where it is (from, or its own now) to `to` over s seconds: fadeIn / fadeOut start at 0 / 1,
+ *  so a clip faded back before its fade ended jumped. (three.js AnimationAction._scheduleFading, the vendored version's.) */
+function fadeTo(a, s, to, from = live01(a)) { a._scheduleFading(s, from, to); }
+
 const BUILD = [0.93, 1, 1.07]; // logic.js LOOK.build: slim, medium, broad (width only: the stride stays true)
 
 class Character {
@@ -495,9 +501,11 @@ class Character {
     name = clipFor(this.id, name);
     if (name === this.name && !this.mix) return this.current;
     const a = this.action(name), old = this.mix ? [...this.mix] : this.current ? [this.current] : [];
-    a.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
-    for (const o of old) if (o !== a) { if (fade > 0) o.fadeOut(fade); else o.stop(); }
-    if (old.length && fade > 0) a.fadeIn(fade);
+    const w = live01(a); // (a clip still fading out goes on from its pose and weight: a restart from 0 popped the limbs)
+    if (!w) a.reset();
+    a.setEffectiveTimeScale(1).setEffectiveWeight(1);
+    for (const o of old) if (o !== a) { if (fade > 0) fadeTo(o, fade, 0); else o.stop(); }
+    if ((old.length || w) && fade > 0) fadeTo(a, fade, 1, w);
     a.play();
     this.mix = null;
     return this.use(a, name);
@@ -518,7 +526,7 @@ class Character {
     const enter = !this.mix;
     this.gv = speed;
     if (enter) { // (from a pose clip or nothing: that one fades out, the gait set fades in)
-      if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); }
+      if (this.current) { if (fade > 0) fadeTo(this.current, fade, 0); else this.current.stop(); }
       this.mix = new Set(); this.gk = null; this.fadeIn = this.current && fade > 0 ? fade : 0;
     }
     this.gait(0);
@@ -532,18 +540,20 @@ class Character {
     if (k[0] < 0.01 && t[0] > k[0]) this.setPhase(GAIT_START);
     for (let i = 0; i < k.length; i++) k[i] += (t[i] - k[i]) * e;
     const g = gaitMix(L.m, this.id, this.gv, k), on = (a) => a.isScheduled() && a.enabled;
-    const ref = [...this.mix].find((a) => on(a) && L.m.clips[a.getClip().name].speed);
+    // (the phase from a striding clip still playing: back from a pose before the gait faded out, the stride goes on)
+    const ref = [...this.mix, ...this.actions.values()].find((a) => on(a) && L.m.clips[a.getClip().name].speed);
     const phase = ref ? ref.time / ref.getClip().duration : (this.phase0 ?? GAIT_START);
     let top = null, tw = -1;
     for (const [name, w] of g.w) {
       const a = this.action(name), c = L.m.clips[name];
       if (!this.mix.has(a) || !on(a)) {
-        a.reset().play(); this.mix.add(a);
-        if (c.speed) a.time = phase * c.duration;
-        if (this.fadeIn) a.fadeIn(this.fadeIn);
+        const w0 = live01(a); // (still fading out: picked up from its weight, not restarted)
+        if (!w0) { a.reset(); if (c.speed) a.time = phase * c.duration; }
+        a.play(); this.mix.add(a);
+        if (this.fadeIn) fadeTo(a, this.fadeIn, 1, w0); else if (w0) a.stopFading();
       }
       a.weight = w; // (not setEffectiveWeight: a fade-in under way keeps going, scaled by this)
-      a.timeScale = c.speed ? g.hz * c.duration : 1;
+      a.timeScale = c.speed ? g.hz * c.duration * (this.gv < 0 ? -1 : 1) : 1; // (a negative speed: the stride backwards, feet planted)
       if (w > tw) { tw = w; top = name; }
     }
     this.fadeIn = 0;
@@ -578,7 +588,9 @@ class Character {
    * and the áo dài panels' lower halves (a damped spring that lags the hinge and leans back with speed). */
   update(dt) {
     if (this.mix) this.gait(dt);
+    if (this.undo) { for (const [o, q, y] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } this.undo = null; }
     this.mixer.update(dt);
+    this.layer?.(this); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
       const I = m.morphTargetInfluences;
@@ -657,6 +669,8 @@ export function character(id, o = {}) {
 export const charIds = () => (L ? Object.keys(L.m.characters) : []);
 export const vehicleIds = () => (L ? [...L.vehicles.keys()] : []);
 export const clipNames = () => (L ? [...L.clips.keys()] : []);
+/** The rig's numbers (chars.json rig: leg and arm lengths, ankle and hip heights, reference size). */
+export const rig = () => L?.m.rig;
 
 /**
  * A drivable vehicle: {object, spec, wheels: [{node, r, steer}], steer (bikes: raked fork pivot), steering (cars: the

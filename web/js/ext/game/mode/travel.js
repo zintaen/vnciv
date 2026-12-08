@@ -155,7 +155,7 @@ export const travel = {
       g = P[3 * cr.k + 2] - cr.base + 0.45;
     }
     g ??= this.stream.heightAt(X, Y) ?? 0;
-    this.px = X; this.py = Y; this.ph = toYaw(st.h);
+    this.px = X; this.py = Y; this.ph = this.face = toYaw(st.h);
     this.live.setCar(X, Y, st.h, st.done ? 0 : st.v, dt, g);
     this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 2);
     const el = this.$(".gm-speed"), txt = `${int(st.km)} / ${int(cr.km)} km · ${Math.round(st.v * 3.6)} km/h${st.factor > 1.5 ? ` · ⏩ ×${Math.round(st.factor)}` : ""}`;

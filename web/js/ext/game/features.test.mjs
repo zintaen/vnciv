@@ -36,6 +36,32 @@ for (const fps of [10, 30, 60]) {
   for (let i = 0; i < 200; i++) p = glide(p[0], p[1], v, [0, 0], 0, RUN, dt, Infinity) || p;
   assert.ok(p[1] - y0 < 1 && Math.hypot(...v) === 0, `fps ${fps}: stops in ${p[1] - y0} m`);
 }
+// the figure's facing (logic.js turnFace over glide's heading): a 90° and a 180° turn never in one frame (it snapped with
+// the heading: 90 % of a 90° turn in 0.17 s); eased (logic.js FACE), at 30 and 60 fps
+{
+  const { turnFace } = await import("./logic.js");
+  for (const fps of [30, 60]) {
+    const turn = (pace, ang) => {
+      const dt = 1 / fps, v = [0, pace]; let f = 0, t = 0, t90 = null, big = 0;
+      for (; t < 2; t += dt) { const p = glide(0, 0, v, [Math.sin(ang), Math.cos(ang)], 0, pace, dt, Infinity); const f0 = f; if (p) f = turnFace(f, p[2], pace, dt); big = Math.max(big, Math.abs(f - f0)); if (t90 == null && Math.abs(f) >= 0.9 * Math.abs(ang)) t90 = t; }
+      return [t90, (big * 180) / Math.PI];
+    };
+    const [w90, w180, r90, r180] = [[4.7, Math.PI / 2], [4.7, Math.PI * 0.999], [12, Math.PI / 2], [12, Math.PI * 0.999]].map(([p, a]) => turn(p, a));
+    assert.ok(w90[0] > 0.15 && w90[0] < 0.4 && w180[0] > 0.1 && w180[0] < 0.35 && r90[0] > 0.2 && r90[0] < 0.45 && r180[0] > 0.15 && r180[0] < 0.45, JSON.stringify([fps, w90, w180, r90, r180]));
+    assert.ok([w90, w180, r90, r180].every((x) => x[1] <= 2000 / fps + 0.5 && x[1] < 90), `fps ${fps}: a frame turned over 2000°/s`);
+  }
+}
+// the air clip (fun.js poseOf): falling, it rises again only on a launch (vz > V_RISE), never flips at the glider's sink
+{
+  const F = await import("./fun.js"), b = { air: true, vz: -1 };
+  assert.equal(F.poseOf(b), "jump"); assert.equal(F.poseOf(b, "fall"), "fall"); assert.equal(F.poseOf(b, "glide"), "fall");
+  assert.equal(F.poseOf({ air: true, vz: 6 }, "fall"), "jump"); assert.equal(F.poseOf({ air: true, vz: -3 }, "jump"), "fall");
+}
+// the player's runtime layer (pose.js): the lean by speed, a table read between its points
+{
+  const P = await import("./pose.js");
+  assert.equal(P.lerpT(P.LEAN, 0), 0); assert.equal(P.lerpT(P.LEAN, 20), P.LEAN.at(-1)[1]); assert.ok(Math.abs(P.lerpT([[0, 0], [2, 1]], 1) - 0.5) < 1e-12);
+}
 // the default view: 5 m behind, 2.3 m up, ~10° down, FOV 55
 assert.ok(Math.abs(CAM.dist * Math.cos(CAM.pitch) - 5) < 1e-9 && Math.abs(CAM.aim + CAM.dist * Math.sin(CAM.pitch) - 2.3) < 1e-9 && Math.abs(CAM.pitch * 180 / Math.PI - 10.2) < 0.1 && CAM.fov === 55);
 // the player's bicycle (owner 2026-12-06): 9.5 m/s pedalling, 12.7 with Shift, the same off any road

@@ -165,6 +165,46 @@ for (const d of [1 / 60, 1 / 30, 0.1]) {
   assert.ok(b.x <= 9.6 + 1e-9, `through the block at dt ${d}: ${b.x}`);
 }
 assert.ok(Math.abs(F.target(F.body(0, 0), env, Math.PI / 2, 0.1).x - 9.6) < 0.6, "east: just short of the block's face (the ray's 0.8 m steps)");
+// as the reference (acceptance 2026-12-08, its player state read per frame):
+// a jump while the line flies calls the shot off: an ordinary jump, no launch
+b = F.body(0, 0); F.step(b, env, sw(), dt); F.step(b, env, inp({ pressed: new Set(["jump"]), aim: 0, look: -0.05 }), dt);
+assert.ok(!b.zip && !b.launch && b.air && Math.abs(b.vz - F.V_JUMP) < 1, `zip + jump: a plain jump ${JSON.stringify(b)}`);
+// a web flight lands in a 0.6 s forward roll, ~0.9 m on; a jump's landing does not roll
+b = F.body(0, 0);
+for (let i = 0; i < 200 && (i < 3 || b.air || b.zip); i++) F.step(b, env, i < 3 ? sw() : inp({ aim: 0, look: -0.05 }), dt);
+const land = b.y; let rolled = 0;
+for (; b.roll > 0 && rolled < 60; rolled++) F.step(b, env, inp(), dt);
+assert.ok(Math.abs(rolled * dt - F.ROLL_S) < dt + 1e-9 && Math.abs(b.y - land - 0.9) < 0.1 && b.z === 0, `roll ${rolled} ${b.y - land}`);
+assert.equal(F.step(b, env, inp(), dt), false, "rolled: the walk is the mode's again");
+b = F.body(0, 0); flight(b, inp({ pressed: new Set(["jump"]) })); assert.ok(!(b.roll > 0), "a jump lands standing");
+// the glider opened while rising: the climb dies in ~0.5 s (vertical time constant 1/3 s), not 1.2 s
+b = Object.assign(F.body(-80, 0), { air: true, z: 10, vz: 7.7, jumps: 1 });
+F.step(b, env, inp({ pressed: new Set(["glider"]) }), dt);
+let top = b.z; for (let i = 0; i < 60; i++) { F.step(b, env, inp(), dt); top = Math.max(top, b.z); }
+assert.ok(top - 10 < 1.6 && Math.abs(b.vz + F.SINK) < 0.3, `glide rise ${top - 10} vz ${b.vz}`);
+// a charge launched walking carries on along the walk at 7.4 m/s and keeps it in the air (the run's: 9.1, then on to its 12)
+b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS: 1.1, want: [0, 1.4] }), dt);
+assert.ok(Math.abs(b.vy - 7.4) < 1e-6 && b.vx === 0, `walk launch ${b.vy}`);
+for (let i = 0; i < 30; i++) F.step(b, env, inp({ want: [0, 4.7] }), dt);
+assert.ok(Math.abs(b.vy - 7.4) < 1e-6, `kept along the walk ${b.vy}`);
+b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS: 1.1, want: [0, 2.1], run: true }), dt);
+assert.ok(Math.abs(b.vy - 9.1) < 1e-6, `run launch ${b.vy}`);
+for (let i = 0; i < 30; i++) F.step(b, env, inp({ want: [0, 12] }), dt);
+assert.ok(b.vy > 11.5, `on to the run's 12 ${b.vy}`);
+// a part charge launches part of the way from the creep (a 0.3 s tap: ~3 m/s; the reference 3.25)
+b = F.body(-80, 0); F.step(b, env, inp({ released: new Set(["charge"]), chargeS: 0.3, want: [0, 1.4] }), dt);
+assert.ok(Math.abs(b.vy - (1.4 + 6 * 0.3 / F.CHARGE_S)) < 1e-6, `part launch ${b.vy}`);
+// in the air with no walk key held (go false) the speed drags to 0 with a 0.83 s time constant, even while the walk's own
+// velocity is still easing down (the reference after a stowed glider: 11.7 → 8.2 m/s in 0.3 s)
+b = Object.assign(F.body(-80, 0), { air: true, z: 30, vy: 11.7, jumps: 1 });
+for (let i = 0; i < 9; i++) F.step(b, env, inp({ want: [0, 4], go: false }), dt);
+assert.ok(Math.abs(b.vy - 11.7 * Math.exp(-0.3 / F.AIR_DRAG)) < 0.05, `drag ${b.vy}`);
+// a landing's carried speed: held CARRY_HOLD s, then down to the walk (the reference: 7.4 → ~5.9 0.8 s after, 4.8 by 1.2 s;
+// 11.7 → ~6.9 1.1 s after, 4.8 by 1.7 s); a plain walk's speed is never raised
+assert.equal(F.carried({ v: 7.4, t: 4 }, 4.8), 7.4);
+assert.ok(Math.abs(F.carried({ v: 7.4, t: 4.78 }, 4.8) - 5.92) < 0.3 && F.carried({ v: 7.4, t: 5.4 }, 4.8) === 4.8, "carry, walk");
+assert.ok(Math.abs(F.carried({ v: 11.7, t: 5.17 }, 4.8) - 6.88) < 0.5 && F.carried({ v: 11.7, t: 5.9 }, 4.8) === 4.8, "carry, glide");
+assert.equal(F.carried({ v: 4.7, t: 0 }, 4.7), 4.7);
 
 // settings: off by default, each toy on under it, the switches kept (the keys: keys.js, features.test.mjs)
 const mem = new Map(), st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
@@ -179,3 +219,6 @@ assert.ok(Object.values(F.load(st).toys).every((v) => v === true));
 st.setItem("vnciv-game-fun", JSON.stringify({ on: true, toys: { glider: true } })); // (before v 2 with a toy on: as saved)
 assert.equal(F.load(st).toys.glider, true); assert.equal(F.load(st).toys.swing, false);
 console.log("fun: ok");
+// the roll clip plays while b.roll runs (the animation layer's poseOf), nothing of the body is spun by the feature any more
+assert.equal(F.poseOf(Object.assign(F.body(0, 0), { roll: 0.3 }), "fall"), "roll");
+assert.notEqual(F.poseOf(F.body(0, 0), "roll"), "roll");

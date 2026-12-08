@@ -1,6 +1,7 @@
 // Shared real-time events of the role-play mode (phase G3), pure: no DOM, no i18n. The presence rooms
 // (worker/presence.js) compute them and push them to every player online, at the moment one starts or ends (an
-// alarm), so everyone sees the same thing at once; the page (./play.js) computes the same list itself where the
+// alarm), so everyone sees the same thing at once (kept for the Worker since the 3D cut, owner 2026-12-08; the page's
+// play.js is in tag archive/game3d-extras-2026-12); the page (./play.js) computed the same list itself where the
 // Worker is not there. Rules (stated in the event cards):
 // - Tết: from TET_DAYS days before mùng 1 Tết to the end of mùng 3 (quests.json tet: Hồ Ngọc Đức, UTC+7): a countdown.
 // - Trung thu: day 15 of lunar month 8 (computed, core/clock.js), from 3 days before to the end of the day.

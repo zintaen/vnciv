@@ -1,4 +1,4 @@
-"""Role-play locals (phase G5b): npc.json invariants and the node tests (personas, schedules, dialogue) in vi and en."""
+"""Role-play locals (phase G5b): npc.json invariants and the node test (personas) in vi and en."""
 import json
 import pathlib
 import re

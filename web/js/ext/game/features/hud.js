@@ -13,6 +13,5 @@ register("feature", {
   live: (S) => { S.hudP = import("../hud.js").then((m) => { if (!current(S)) return; const st = document.createElement("style"); st.textContent = m.CSS; S.el.appendChild(st); S.minimap = m.attach(S); if (S.C) S.minimap.entered(); }).catch((err) => console.warn("game: hud", err)); },
   entered: (S) => S.minimap?.entered(),
   frame: (S, dt) => S.minimap?.frame(dt),
-  near: (S, best) => { S.minimap?.near(best); return best; },
   exit: (S) => { S.minimap?.dispose(); S.minimap = null; },
 });

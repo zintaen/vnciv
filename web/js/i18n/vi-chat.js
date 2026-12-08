@@ -8,7 +8,7 @@ const D = {
   "Chat": "Trò chuyện",
   "Chat (Enter)": "Trò chuyện (Enter)",
   "While you play online, other players see your display name, home province and avatar.": "Khi bạn chơi trực tuyến, người chơi khác thấy tên hiển thị, tỉnh quê và nhân vật của bạn.",
-  "Chat (signed-in players only): your lines go to the signed-in players in your area, or with / only to those within 30 m. They are relayed, not stored. If someone reports a line, that line, its sender and the reporter are kept 72 hours for review, then deleted. Deleting your account deletes those too.": "Trò chuyện (chỉ người chơi đã đăng nhập): tin nhắn của bạn đến những người chơi đã đăng nhập trong khu vực, hoặc nếu bắt đầu bằng / thì chỉ đến những người trong vòng 30 m. Tin nhắn chỉ được chuyển đi, không được lưu. Nếu ai đó báo cáo một tin nhắn, tin nhắn đó, người gửi và người báo cáo được giữ 72 giờ để xem xét rồi bị xoá. Xoá tài khoản cũng xoá các bản ghi này.",
+  "Chat (signed-in players only): your lines go to the signed-in players in your area, or with / only to those within 30 m. They are relayed, not stored.": "Trò chuyện (chỉ người chơi đã đăng nhập): tin nhắn của bạn đến những người chơi đã đăng nhập trong khu vực, hoặc nếu bắt đầu bằng / thì chỉ đến những người trong vòng 30 m. Tin nhắn chỉ được chuyển đi, không được lưu.",
   "Sign in to chat.": "Hãy đăng nhập để trò chuyện.",
   "Slow down: one line every 1.5 seconds, 20 a minute.": "Chậm lại một chút: mỗi 1,5 giây một tin, tối đa 20 tin mỗi phút.",
   "Links and web addresses are not allowed in chat.": "Không được gửi đường liên kết hay địa chỉ web trong trò chuyện.",

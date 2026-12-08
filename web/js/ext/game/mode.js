@@ -153,6 +153,7 @@ class Session {
       <button type="button" class="gm-btn gm-fpbtn" data-act="fp" aria-pressed="false" title="${esc(t("First person"))}" aria-label="${esc(t("First person"))}">${ICON("M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2")}</button>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
+      <button type="button" class="gm-credit" data-act="credits" aria-controls="gm-note" title="${esc(t("Sources"))}">© OpenStreetMap</button>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -388,6 +389,7 @@ class Session {
       else if (a === "settings") this.panel();
       else if (a === "use") this.use();
       else if (a === "fp") this.firstPerson();
+      else if (a === "credits") { this.panel(true); this.$(".gm-note").classList.add("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", "true"); this.$(".gm-note").scrollIntoView({ block: "nearest" }); } // (the view's corner credit: the full sources in ⚙️)
       else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();

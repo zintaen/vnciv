@@ -8,7 +8,8 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 # is glass too, its switches are switches (40 x 22); on a phone, the open panel hides the HUD under it. Nothing but the
 # HUD on the view (owner 2026-12-08): no online note, event pill, ← Atlas or sources there; ← Atlas and the sources are
 # in the open panel (the licences ask for the credit to be reachable). A toast is glass too; the street and the ward
-# keep to a line each (a phone: no 4-line stack under the minimap).
+# keep to a line each (a phone: no 4-line stack under the minimap). One credit stays on the view (owner 2026-12-08): a
+# faint "© OpenStreetMap" in the bottom-left corner, no box; a tap opens ⚙️ with the full sources.
 _HUD = ("(async () => { const G = __game, Q = (s) => document.querySelector(s), T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
         " const alpha = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); return m ? +(m[1].split(',')[3] ?? 1) : 1; };"
         " const glass = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return alpha(s.backgroundColor) <= 0.5 && /blur/.test(s.backdropFilter || s.webkitBackdropFilter) && (s.borderRadius === '50%' || parseFloat(s.borderRadius) >= r.width / 2 - 1) && r.width >= 44 && !!e.querySelector('svg') && !/\\p{Extended_Pictographic}/u.test(e.textContent); };"
@@ -20,13 +21,15 @@ _HUD = ("(async () => { const G = __game, Q = (s) => document.querySelector(s), 
         " const MOVED = ['.gm-exit', '.gm-srcbtn', '.gm-online', '.gm-ev'], seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
         " Q('.gm-online').textContent = '3 online'; const ev = Q('.gm-ev'); if (ev) { ev.hidden = false; ev.textContent ||= 'Tết'; }"
         " const view = MOVED.filter((s) => seen(Q(s)));"
+        " const credit = (() => { const c = Q('.gm-credit'); if (!seen(c)) return false; const r = c.getBoundingClientRect(), cs = getComputedStyle(c); return /OpenStreetMap/.test(c.textContent) && r.height <= 20 && alpha(cs.backgroundColor) === 0 && r.bottom <= innerHeight && r.right < innerWidth / 2; })();"
         " Q('.gm-gear').click(); const inPanel = ['.gm-exit', '.gm-srcbtn'].every((s) => seen(Q(s)) && Q(s).closest('.gm-set')); Q('.gm-srcbtn').click(); const note = /OpenStreetMap/.test(Q('.gm-note').textContent) && seen(Q('.gm-note')); Q('.gm-srcbtn').click();"
         " Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=on]'); i++) await T(100);"
         " const set = getComputedStyle(Q('.gm-set')), sw = Q('.gm-tabbody [data-fun=on]').getBoundingClientRect(), hud = getComputedStyle(Q('.gm-hud')).visibility;"
         " const panel = [alpha(set.backgroundColor) <= 0.5 && /blur/.test(set.backdropFilter || set.webkitBackdropFilter), Math.round(sw.width), Math.round(sw.height), hud];"
-        " Q('.gm-gear').click(); return { btns, prompt, panel, view, inPanel, note, toast, place }; })()")
+        " Q('.gm-gear').click(); Q('.gm-note').classList.remove('gm-open'); Q('.gm-credit').click(); const tap = !Q('.gm-set').hidden && seen(Q('.gm-note')) && !seen(Q('.gm-credit')); Q('.gm-gear').click();"
+        " return { btns, prompt, panel, view, inPanel, note, toast, place, credit, tap }; })()")
 CHECKS = [dict(name=f"hud: round glass buttons with line icons, a boxless prompt, a glass panel with switches; ← Atlas and the sources in it, off the view{' (a phone: the open panel hides the HUD)' if ph else ''}",
                url="#game=hn", ready="!!window.__app", init=_SAVE, **({"phone": True, "vp": (390, 844)} if ph else {}),
                steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-               expect=f"S.r.btns.length === 0 && S.r.prompt.join() === 'true,true,uppercase,true' && S.r.panel[0] && S.r.panel[1] === 40 && S.r.panel[2] === 22 && S.r.panel[3] === '{'hidden' if ph else 'visible'}' && S.r.view.length === 0 && S.r.inPanel && S.r.note && S.r.toast && S.r.place"
+               expect=f"S.r.btns.length === 0 && S.r.prompt.join() === 'true,true,uppercase,true' && S.r.panel[0] && S.r.panel[1] === 40 && S.r.panel[2] === 22 && S.r.panel[3] === '{'hidden' if ph else 'visible'}' && S.r.view.length === 0 && S.r.inPanel && S.r.note && S.r.toast && S.r.place && S.r.credit && S.r.tap"
                       " || (console.log(JSON.stringify(S.r)), false)") for ph in (False, True)]

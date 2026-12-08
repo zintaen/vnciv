@@ -36,7 +36,7 @@ CHECKS = [
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="['full', 'open', 'bare'].every((k) => !S[k].hits.length && !S[k].out.length)"
-                " && ['gm-mini', 'gm-place', 'gm-clock', 'gm-card', 'gm-toast', 'gm-gear'].every((n) => S.full.n.includes(n))"
+                " && ['gm-mini', 'gm-place', 'gm-clock', 'gm-card', 'gm-toast', 'gm-gear', 'gm-credit'].every((n) => S.full.n.includes(n))"
                 " && S.open.n.includes('gm-card') && !S.bare.n.includes('gm-card') || (console.log(JSON.stringify(S)), false)")
     for w, h in [(360, 740), (390, 844), (430, 932), (844, 390)]
 ]

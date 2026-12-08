@@ -12,7 +12,8 @@ export function injectCss() {
 // - .gm-fpbtn: first person on a touch screen (I on a keyboard; L and O, the view presets and the shoulder, are desktop keys; the presets are in ⚙️ Display too)
 // - .gm-jumpbtn: a touch screen's jump (features/fun.js; Space on a keyboard), above the chat and first person's 👁
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
-// - .gm-setfoot: ⚙️'s foot (owner 2026-12-08): ← Atlas and the sources (the licences ask for the credit to be reachable; the welcome card names them too), off the view
+// - .gm-setfoot: ⚙️'s foot (owner 2026-12-08): ← Atlas and the sources, off the view
+// - .gm-credit: the view's one credit (owner 2026-12-08): a faint "© OpenStreetMap" in the corner, no box (as the big map apps); a tap opens the sources in ⚙️
 // - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
 // - .gm-actions: (G5d: 📔 and 📸 joined the row)
 // - .gm-toast: (beside the speed chip, not over it)
@@ -98,6 +99,9 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
 .gm-toast > div { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); border-radius: 14px; padding: 7px 14px; font-size: 13px; letter-spacing: .03em; }
+.gm-credit { position: absolute; left: 8px; bottom: calc(2px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 2px 4px; background: none; border: 0; font: 400 10px var(--sans, system-ui); letter-spacing: .02em; color: var(--hud-ink); opacity: .55; text-shadow: 0 1px 2px #000a; cursor: pointer; }
+.gm-credit:hover, .gm-credit:focus-visible { opacity: .9; outline: none; text-decoration: underline; }
+.gm:has(.gm-set:not([hidden])) .gm-credit { visibility: hidden; }
 .gm-setfoot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(246,238,242,.14); }
 .gm-setfoot .gm-btn { background: none; border-color: rgba(246,238,242,.22); border-radius: 999px; padding: 6px 12px; font-size: 12px; letter-spacing: .06em; min-height: 32px; }
 .gm-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; opacity: .8; }

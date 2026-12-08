@@ -217,7 +217,9 @@ export async function buildWorld(C, opts) {
     // fun mode (fun.js): the roof a circle stands on and the nearest wall, on the square and on the street tiles (their frame's
     // grid convergence, under a degree, is left in the far wall's normal)
     top: (x, y, r) => Math.max(block.top(x, y, r), w.far?.top && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.top(x, y, r) : 0),
-    wall: (x, y, r) => { const a = block.wall(x, y, r), b = w.far?.wall && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.wall(x, y, r) : null; return a && b ? (a.d < b.d ? a : b) : a || b; } };
+    wall: (x, y, r) => { const a = block.wall(x, y, r), b = w.far?.wall && (Math.abs(x) > half - r || Math.abs(y) > half - r) ? w.far.wall(x, y, r) : null; return a && b ? (a.d < b.d ? a : b) : a || b; },
+    // open water (the water in hit above): the web hooks no ground there (fun.js target)
+    water: (x, y) => wet(x, y) && roadD(x, y) > 9 };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun: w.sun, hemi: w.hemi, env: w.env, chain: () => w.chain, facadeMats: w.facadeMats };
   /** The player's way (owner 2026-12-01: anywhere, never through a thing): a building, water or a far wall (block) or the

@@ -91,13 +91,14 @@ export function line() {
 }
 /** Where the web hooks: the first building (env.ray: the share of the segment before it enters one) or the ground along a
  *  line from the head, along yaw at elevation e (rad, up +), within WEB_M; nothing there (high up, the ground out of
- *  reach), the same lower down the aim frame (AIM_ZONE: the reference's brackets); else null. */
+ *  reach, or the ground there is open water: env.water), the same lower down the aim frame (AIM_ZONE: the reference's
+ *  brackets); else null. */
 export function target(b, env, yaw, e) {
   const h = b.z + 1.7;
   for (let a = e; a >= e - AIM_ZONE; a -= 0.05) {
     const c = Math.cos(a) * WEB_M, dx = Math.sin(yaw) * c, dy = Math.cos(yaw) * c, dz = Math.sin(a) * WEB_M;
-    const f = Math.min(env.ray(b.x, b.y, h, b.x + dx, b.y + dy, h + dz), dz < 0 ? h / -dz : 1);
-    if (f < 1) return { x: b.x + dx * f, y: b.y + dy * f, z: h + dz * f };
+    const fb = env.ray(b.x, b.y, h, b.x + dx, b.y + dy, h + dz), fg = dz < 0 ? h / -dz : 1, f = Math.min(fb, fg);
+    if (f < 1 && !(fg < fb && env.water?.(b.x + dx * f, b.y + dy * f))) return { x: b.x + dx * f, y: b.y + dy * f, z: h + dz * f }; // (no hook on open water: lower in the frame, else none)
   }
   return null;
 }

@@ -66,6 +66,47 @@ register("scene", { id: "traffic", order: 800, build(w) {
   const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
   /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
   function setTraffic(agents, r = 250) { w.ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
+  /** Distance (m, 0 inside) from (x, y) to agent a's body (its catalog box, len × w, along its heading). */
+  const boxD = (a, x, y) => {
+    const K = VEH[a.kind], dx = x - a.x, dy = y - a.y, c = Math.cos(a.h), s = Math.sin(a.h);
+    return Math.hypot(Math.max(0, Math.abs(dx * c + dy * s) - (a.len || K.lenM) / 2), Math.max(0, Math.abs(-dx * s + dy * c) - (a.w || K.wM) / 2));
+  };
+  /** A shared-sim vehicle (those drawn near the player, setTraffic) whose body is within r of (x, y), that a step from
+   *  (fx, fy) comes closer to (world.js solid: the player walks or rides into none; one that drives into the player
+   *  does not trap it: the sim brakes for the player, live.js obstacles). */
+  w.carAt = (x, y, r, fx = x, fy = y) => {
+    for (const a of w.ext?.agents || []) {
+      if (a.alpha < 0.5 || Math.abs(a.x - x) > 9 + r || Math.abs(a.y - y) > 9 + r) continue; // (9 m: past the longest body's half)
+      const d = boxD(a, x, y);
+      if (d < r && d < boxD(a, fx, fy) - 1e-6) return true;
+    }
+    return false;
+  };
+  /** People step out of the traffic's way: each of P (flat [x, y, …]) inside a shared-sim vehicle's box (or the player's
+   *  ridden bicycle's, w.ride: world.js setRide) grown by r moves
+   *  to the nearest side of it r out, the first where ok(x, y) (on foot), else the nearest (walkers.js; the sim brakes
+   *  for the zebra crossers ahead of it, live.js obstacles). The vehicles binned in 10 m cells per call (no body is
+   *  longer than 2 × 9 m). */
+  const cells = new Map(), SIDES = [[0, 1], [0, -1], [1, 0], [-1, 0]], cand = [];
+  w.clearOfCars = (P, r, ok) => {
+    const A = w.ext?.agents || [];
+    if (!A.length && !w.ride) return;
+    cells.clear();
+    for (const a of w.ride ? [...A, w.ride] : A) { if (a.alpha < 0.5) continue; const k = Math.floor(a.x / 10) * 65536 + Math.floor(a.y / 10), l = cells.get(k); if (l) l.push(a); else cells.set(k, [a]); }
+    for (let i = 0; i + 1 < P.length; i += 2) {
+      const x = P[i], y = P[i + 1], ci = Math.floor(x / 10), cj = Math.floor(y / 10);
+      for (let u = ci - 1; u <= ci + 1; u++) for (let v = cj - 1; v <= cj + 1; v++) for (const a of cells.get(u * 65536 + v) || []) {
+        const K = VEH[a.kind], L = (a.len || K.lenM) / 2 + r, W = (a.w || K.wM) / 2 + r, c = Math.cos(a.h), s = Math.sin(a.h);
+        const dx = P[i] - a.x, dy = P[i + 1] - a.y, f = dx * c + dy * s, l = -dx * s + dy * c;
+        if (Math.abs(f) >= L || Math.abs(l) >= W) continue;
+        cand.length = 0; // (the four sides, the nearest first)
+        for (const [sf, sl] of SIDES) { const nf = sf ? sf * L : f, nl = sl ? sl * W : l; cand.push([Math.abs(nf - f) + Math.abs(nl - l), a.x + nf * c - nl * s, a.y + nf * s + nl * c]); }
+        cand.sort((p, q) => p[0] - q[0]);
+        const to = cand.find((q) => ok(q[1], q[2])) || cand[0];
+        P[i] = to[1]; P[i + 1] = to[2];
+      }
+    }
+  };
   Object.assign(w, { vehicles, near, carNear, setTraffic });
   return {
     update(t) {

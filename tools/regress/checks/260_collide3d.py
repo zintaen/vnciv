@@ -1,0 +1,68 @@
+"""tools/regress checks: in the 3D game nothing that moves passes through another (owner 2026-12-08: "vehicles and people
+pass through each other"): the shared traffic sim's vehicles, the sidewalk and zebra walkers, the life groups'
+strollers, and the player on foot and on the bicycle."""
+from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, TEARDOWN, …)
+
+# Game time only: the clock pinned (RUN_CLOCK while it loads, then Date.now set to 12:10 and stepped by hand: the traffic, the walkers and the lights all
+# read it), the window blurred (no drawn frames) and the mode's update stepped at 30 Hz. The traffic sim runs in the page
+# (the init refuses the sim's Web Worker: the same core/sim.js, stepped in time with the update).
+# Bodies: a vehicle is its catalog box (len × w, each side shrunk by 0.15 m: the sim's own tolerance), a person a 0.25 m
+# disc (the player too); two people overlap when their centres are under 0.3 m apart (deep, not a brush of shoulders).
+_H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
+      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(50); return f(); };"
+      " if (!(await until(() => LV.sim && LV.crowd && LV.graph, 60000))) return ['no traffic'];"
+      " let now = Date.parse('2027-01-15T05:10:00Z'); Date.now = () => now;"
+      " for (let i = 0; i < 2000 && !LV.sim.advance(now / 1000, 40); i++) await T(0);"
+      " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
+      " let busy = 0, ticks = 0; const tick = () => { now += 1000 / 30; const c0 = performance.now(); G.update(1 / 30, (ts += 1 / 30)); busy += performance.now() - c0; ticks++; };"
+      " const TOL = 0.15, PR = 0.25;"
+      " const inBox = (a, x, y, r) => { const dx = x - a.x, dy = y - a.y, c = Math.cos(a.h), s = Math.sin(a.h), f = dx * c + dy * s, l = -dx * s + dy * c,"
+      "  hl = a.len / 2 - TOL, hw = a.w / 2 - TOL, qf = Math.max(-hl, Math.min(hl, f)), ql = Math.max(-hw, Math.min(hw, l)); return Math.hypot(f - qf, l - ql) < r; };"
+      " const corners = (a) => { const c = Math.cos(a.h), s = Math.sin(a.h), hl = a.len / 2 - TOL, hw = a.w / 2 - TOL; return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([u, v]) => [a.x + c * hl * u - s * hw * v, a.y + s * hl * u + c * hw * v]); };"
+      " const sep = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], ny = p[0] - q[0];"
+      "  let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (const [x, y] of A) { const d = x * nx + y * ny; a0 = Math.min(a0, d); a1 = Math.max(a1, d); } for (const [x, y] of B) { const d = x * nx + y * ny; b0 = Math.min(b0, d); b1 = Math.max(b1, d); } if (a1 <= b0 || b1 <= a0) return true; } return false; };"
+      " const boxes = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.len + a.w + b.len + b.w) / 2 && !sep(corners(a), corners(b));"
+      " const R = 120, nearP = (x, y) => Math.abs(x - G.px) < R && Math.abs(y - G.py) < R;"
+      " const cars = () => LV.sim.agents.filter((a) => a.alpha > 0.99 && nearP(a.x, a.y));"
+      " const people = () => [...W.walkers((now / 1000) % 86400).filter((p) => p.x < 9e4 && nearP(p.x, p.y)).map((p) => [p.x, p.y, W.life().crowd[p.i].legs ? 'vpZ' : 'vpW']), ...(LV.life?.strollers() || []).filter((p) => nearP(p[0], p[1])).map((p) => [p[0], p[1], 'vpL'])];"
+      # the player's body: on foot a disc; on the bicycle its box (the catalog's bicycle, 1.7 × 0.6 m)
+      " const me = () => LV.car ? { x: LV.car.st.x, y: LV.car.st.y, h: LV.car.st.h, len: 1.7, w: 0.6 } : null;"
+      " const n = { vv: 0, vpZ: 0, vpW: 0, vpL: 0, pp: 0, meV: 0, meP: 0 };"
+      " const seen = { cars: 0, people: 0, trials: 0 };"
+      " const count = (who) => { const V = cars(), P = people(), B = me(); seen.cars = Math.max(seen.cars, V.length); seen.people = Math.max(seen.people, P.length);"
+      "  if (who.npc) { for (let i = 0; i < V.length; i++) { for (let j = i + 1; j < V.length; j++) if (boxes(V[i], V[j])) n.vv++; for (const p of P) if (inBox(V[i], p[0], p[1], PR)) n[p[2]]++; }"
+      "   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) if (Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]) < 0.3) n.pp++; }"
+      "  if (who.me) { for (const v of V) if (B ? boxes(v, B) : inBox(v, G.px, G.py, PR)) n.meV++; for (const p of P) if (B ? inBox(B, p[0], p[1], PR) : Math.hypot(p[0] - G.px, p[1] - G.py) < 2 * PR - 0.05) n.meP++; } };"
+      " const run = (s, who) => { for (let i = 0; i < Math.round(s * 30); i++) { tick(); count(who); } };"
+      " const put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
+      " const yawTo = (dx, dy) => Math.atan2(dx, dy);"
+      # moving vehicles near the player (any kind over 1 m/s), 15 m apart from one another (each a separate trial)
+      " const movers = (m) => { const out = []; for (const a of LV.sim.agents.filter((a) => a.alpha > 0.99 && a.v > 1 && Math.hypot(a.x - G.px, a.y - G.py) < 300)) if (out.length < m && out.every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 15)) out.push(a); return out; };")
+
+# 1. The street on its own for 30 s round the player standing at the start: vehicles against vehicles and people, people
+#    against people. 2. The player stands in a car's lane 25 m ahead of it (8 vehicles, 6 s each): no car drives into them.
+#    3. The player walks into the side of a passing car (8 vehicles: from 3 m beside its path, 0.6 s before it passes, W held
+#    2 s): never inside it. 4. On the bicycle, ridden at 6 m/s into the side of a passing car from 8 m off its path (8 vehicles, W held 3 s): never inside it, nor any
+#    walker inside the bicycle.
+_RUN = ("(async () => { " + _H +
+        " const out = {}; run(30, { npc: 1 }); out.street = { ...n }; for (const k in n) n[k] = 0;"
+        " const x0 = G.px, y0 = G.py;"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h); put(a.x + c * 25, a.y + s * 25, yawTo(-c, -s)); run(6, { me: 1 }); } out.stand = n.meV; n.meV = n.meP = 0;"
+        " put(x0, y0, 0); run(1, {});"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), d = a.v * 0.6; put(a.x + c * d - s * 3, a.y + s * d + c * 3, yawTo(s, -c)); k('keydown', 'w'); run(2, { me: 1 }); k('keyup', 'w'); run(0.3, {}); } out.walk = n.meV; n.meV = n.meP = 0;"
+        " put(x0, y0, 0); run(1, {}); const bike = LV.callBike(G.px, G.py, G.yaw); if (!bike || !LV.getOn(bike, G.me)) return { ...out, bike: 'no bike' };"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), st = LV.car.st; const d = a.v * 1.2; st.x = a.x + c * d - s * 8; st.y = a.y + s * d + c * 8; st.h = st.mh = a.h - Math.PI / 2; st.v = 6; G.yaw = yawTo(s, -c); k('keydown', 'w'); run(3, { me: 1 }); k('keyup', 'w'); run(0.5, {}); }"
+        " out.bike = [n.meV, n.meP];"
+        " return { ...out, seen, ms: Math.round(busy / ticks * 100) / 100, all: LV.sim.agents.length, at: [Math.round(G.px), Math.round(G.py)] }; })()")
+
+_INIT = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK +
+         " { const Wk = window.Worker; window.Worker = function (u, o) { if (String(u).includes('simworker')) throw new Error('regress: the sim in the page'); return new Wk(u, o); }; }")
+
+CHECKS = [
+    dict(name="collide3d: nothing that moves passes through another (vehicles, walkers, strollers, the player on foot and on the bicycle), over a stepped minute",
+         url="#game=hn", ready="!!window.__app", init=_INIT,
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
+                ("save", "r", _RUN), ("js", "dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800, TEARDOWN)],
+         expect="Object.values(S.r.street).every((v) => v === 0) && S.r.stand === 0 && S.r.walk === 0 && S.r.bike.join() === '0,0' && S.r.seen.trials >= 9 && S.r.seen.cars >= 5 && S.r.seen.people >= 20"
+                " || (console.log(JSON.stringify(S.r)), false)"),
+]

@@ -91,6 +91,9 @@ jobs:
       - name: JS syntax (every file is an ES module)
         run: |
           for f in $(find web/js -name '*.js'); do node --input-type=module --check < "$f" || { echo "syntax error in $f"; exit 1; }; done
+      # the same pinned checker as pages.yml: a type error found only after the merge stops the deploy
+      - name: Type check (tsc --checkJs)
+        run: npx --yes -p typescript@7.0.2 tsc -p tsconfig.check.json
       - name: Tree scan (no symlink committed)
         if: github.event_name == 'pull_request'
         env:

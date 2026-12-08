@@ -200,6 +200,7 @@ export const freshWeather = (w) => (w && !w.stale ? w.value : null);
 export const WEATHER_URL = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
 /** now.json (+ the series file now.json names, fetched only when its hour is more than 1 h from now: the cron runs less often than hourly)
  *  → the doc with `series`, or null. `f` is a fetch; `o` its options. pickHour then uses the nearest hour. */
+/** @param {RequestInit} [o] */
 export async function fetchWeather(f = globalThis.fetch, o = { credentials: "omit", referrerPolicy: "no-referrer" }, now = Date.now()) {
   const get = (u) => f(u, o).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const d = await get(WEATHER_URL);

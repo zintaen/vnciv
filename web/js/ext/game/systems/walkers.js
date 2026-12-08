@@ -51,7 +51,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
   ]);
   // far: the procedural figures (every fourth with a nón lá); near: the kit's walkers by kind (nón lá, áo dài, áo bà ba…)
   const WALKER_FOOT = 0.05; // m: the procedural figure's soles above its origin (the legs' boxes)
-  const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
+  const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length, false);
   let WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
   const wpool = new Map(); // (kitLife())
   let WS = null; // kit walker → its scale (a rigged figure's far LOD at the archetype's height: life3d.js kindsFor)

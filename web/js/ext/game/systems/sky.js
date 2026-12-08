@@ -1,7 +1,8 @@
 // The sky: a hemisphere light, a low sun with one soft shadow that follows the player (its box snapped to the shadow
 // map's texels), the sky dome, the see-through hole's eye; light by the hour in Vietnam (UTC+7): the sun's arc, a warm
 // dusk, a blue night; the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky.
-import { Color, DirectionalLight, HemisphereLight, Vector3 } from "../../../vendor/three/three.module.js";
+import { Color, DirectionalLight, HemisphereLight, Object3D, Vector3 } from "../../../vendor/three/three.module.js";
+import { SunLight } from "../../../vendor/three/addons/lights/SunLight.js";
 import { register } from "../registry.js";
 import { createRain } from "../rain.js";
 import { skyDome, HOLE, NIGHT } from "../world/materials.js";
@@ -14,23 +15,35 @@ export function haze(n0, f0, k) {
   const z1 = at(0.1), z9 = at(0.9), span = (z9 - z1) / 0.608, near = z1 - 0.196 * span;
   return [Math.max(0, near), Math.min(f0, near + span)];
 }
+/** The cascaded sun's shadow range (m from the camera): past it the haze and the far tiles carry no sun shadow. */
+export const SUN_FAR = 170;
+// the light rig's balance (tools/regress/checks/260_light3d.py holds the look they give)
+const KEY = 0.45, FILL = 0.45, MOON = 0.28, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
 register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   const { scene, camera, renderer, phone, sky } = w;
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
-  const sun = new DirectionalLight("#fff1d6", 2.4);
-  const SH = phone ? 70 : 120;
+  // the sun: three's cascaded SunLight (two cascades fitted to the view: about 2 cm a texel near the player, so people,
+  // bikes and poles cast sharp shadows, the far one out to SUN_FAR for the buildings); the WebGPU path keeps one
+  // directional box round the player
+  const csm = !w.gpu, sun = csm ? new SunLight("#fff1d6", 2.4) : new DirectionalLight("#fff1d6", 2.4);
+  const SH = phone ? 70 : csm ? Math.round(SUN_FAR / 1.6) : 120; // (systems/kit.js inShadow: the casters within SH × 1.6 of the player)
+  if (csm) sun.target = new Object3D(); // (the player's spot, as the box's centre was: kit.js asks it)
   sun.castShadow = true;
   sun.shadow.mapSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
-  Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 });
-  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; sun.shadow.radius = phone ? 2 : 3;
+  if (csm) { sun.shadow.camera.near = 0.5; sun.shadow.camera.far = SUN_FAR; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.04; sun.shadow.radius = 1.5; }
+  else { Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; sun.shadow.radius = phone ? 2 : 3; }
   scene.add(hemi, sun, sun.target);
   const dome = skyDome(), domeU = dome.material.uniforms; scene.add(dome); // (uniforms kept: gpu.js swaps the material)
   const sunDir = new Vector3(0.4, 0.8, 0.3);
   /** G5d: follow a point without re-planning the local life (a ride or a cruise far from the player's spot). */
-  function follow(x, y, z) {
+  function aim(x, y, z) {
     const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;
     sun.target.position.set(sx, z, sz);
-    sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
+    if (csm) sun.position.copy(sunDir); // (the cascaded sun is a direction; its cascades follow the camera)
+    else sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
+  }
+  function follow(x, y, z) {
+    aim(x, y, z);
     dome.position.copy(camera.position);
     HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
   }
@@ -50,9 +63,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   Object.assign(w, { hemi, sun, SH, dome, follow, setWeather });
   return {
     view(x, y, z) {
-      const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;
-      sun.target.position.set(sx, z, sz);
-      sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
+      aim(x, y, z);
       dome.position.copy(camera.position);
       HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
     },
@@ -64,12 +75,15 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       const day = Math.max(0, Math.min(1, el * 2.2 + 0.25)), night = 1 - Math.min(1, day * 2.5);
       sunDir.set(Math.cos(a) * 0.75, Math.max(0.18, el), -0.45).normalize();
       if (el < 0) sunDir.set(-0.35, 0.8, 0.45).normalize(); // the moon
+      if (csm) sun.position.copy(sunDir);
       // the dusk window (about 17:15–18:30 in Vietnam): a low sun turns #ffb070
       const lo = el < 0 ? 0 : 1 - Math.min(1, Math.max(0, (el - 0.05) / 0.3));
       sun.color.set(el < 0 ? "#9fb4e8" : "#fff1d6").lerp(new Color("#ffb070"), lo);
-      sun.intensity = el < 0 ? 0.3 : 0.45 + 1.55 * day;
-      hemi.intensity = 0.75 + 0.25 * day;
-      hemi.color.set(el < 0 ? "#7d90c0" : "#dfeaff").lerp(new Color("#f0c0b0"), lo * 0.35); hemi.groundColor.set(el < 0 ? "#3a3440" : "#b49a78");
+      // a strong key and a weaker sky fill by day (shadows read; the old fill flattened them), a soft moon at night;
+      // the night's fill a warm purple (owner 2026-12-08: dark streets with pools of lamp light, never black or navy)
+      sun.intensity = el < 0 ? MOON : (0.45 + 1.55 * day) * (1 + KEY * day);
+      hemi.intensity = (0.75 + 0.25 * day) * (1 - FILL * day);
+      hemi.color.set(el < 0 ? NIGHT_SKY : "#dfeaff").lerp(new Color("#f0c0b0"), lo * 0.35); hemi.groundColor.set(el < 0 ? NIGHT_GROUND : "#b49a78");
       const [top, mid, hor] = day < 0.5 ? mix3(SKY.night, SKY.dusk, day * 2) : mix3(SKY.dusk, SKY.noon, (day - 0.5) * 2);
       const du = domeU;
       const grey = Math.max(wx.rain, wx.cloud * 0.6); // overcast: a greyer sky, a weaker sun
@@ -85,8 +99,9 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       // lamps and windows: in from a sun 0.15 high (about 17:30), full at sunset, and on through the night
       const lit = Math.max(night, Math.min(1, Math.max(0, (0.15 - el) / 0.15)));
       NIGHT.uLamps.value = lit;
-      renderer.toneMappingExposure = 1.0 + night * 0.45;
-      Object.assign(d, { day, night, lit, el, top, hor, sunDir });
+      renderer.toneMappingExposure = 1.0 + night * NIGHT_EXP; // (was 0.45: lit windows and lamps blew out into white blobs)
+      const dusk = el >= 0 ? lo : Math.max(0, 1 + el / 0.12); // the low sun and the first minutes after it (the post grade warms it)
+      Object.assign(d, { day, night, lit, el, top, hor, sunDir, dusk });
     },
     dispose() { rain?.dispose(); rain = null; },
   };

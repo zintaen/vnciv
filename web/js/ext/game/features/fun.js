@@ -55,7 +55,7 @@ function aimAt(S, F, b, W) {
 }
 function detach(S) {
   if (!S.fun) return;
-  S.air = false; S.pose = null;
+  S.air = false; S.pose = null; S.crouch = S.wallSide = 0;
   for (const o of [S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
@@ -63,17 +63,6 @@ function detach(S) {
   S.fun = null; S.funZ = 0; cap(S);
 }
 
-/** A web flight's landing roll (fun.js b.roll): the figure turns once head over heels about its waist, in the air's tucked
- *  clip; upright again otherwise. After mode.js placed it this frame (position and heading). */
-const Y = new Vector3(0, 1, 0), O = new Vector3(), WAIST = 0.9;
-function roll(S, b) {
-  const me = S.me;
-  if (!me) return;
-  if (!(b?.roll > 0)) { if (me.rotation.x) me.rotation.x = 0; return; }
-  const a = 2 * Math.PI * (1 - b.roll / S.fun.m.ROLL_S);
-  me.rotation.order = "YXZ"; me.rotation.x = a; // (pitched forward about its own side axis, after the heading)
-  me.position.add(O.set(0, WAIST * (1 - Math.cos(a)), -WAIST * Math.sin(a)).applyAxisAngle(Y, me.rotation.y)); // (about the waist, not the feet)
-}
 /** The plain jump (Space; a touch screen's ⤒ button), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
  *  jumps once it is in. On foot only; in the air E does nothing (mode.js: S.air). */
 export function jump(S) {
@@ -115,7 +104,6 @@ register("feature", {
   /** After the figure is placed and posed this frame (mode.js): the web leaves its right hand as drawn now. */
   frame: (S) => {
     const F = S.fun, b = F?.b;
-    roll(S, b);
     if (!b || !F.line) return;
     const hand = b.rope && S.me?.getObjectByName("hand_R");
     if (hand) S.me.updateMatrixWorld(true);
@@ -139,7 +127,10 @@ register("feature", {
     F.pressed.clear(); F.released.clear();
     if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
     S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)
-    S.pose = F.m.poseOf(b); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
+    S.pose = F.m.poseOf(b, S.pose); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
+    // the player's runtime layer (live.js, pose.js): a crouch while the charge is held on the ground, the wall run's side
+    S.crouch = F.s.on && F.s.toys.charge && F.held.has("charge") && !b.air ? Math.min(1, (performance.now() - (F.at.charge ?? 0)) / 1000 / F.m.CHARGE_S) : 0;
+    S.wallSide = b.wall ? Math.sign(b.wall.nx * Math.cos(S.ph) - b.wall.ny * Math.sin(S.ph)) : 0;
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());
     aimAt(S, F, b, W);
     if (!mine) return;

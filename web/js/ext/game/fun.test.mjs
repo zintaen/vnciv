@@ -205,3 +205,6 @@ assert.ok(Object.values(F.load(st).toys).every((v) => v === true));
 st.setItem("vnciv-game-fun", JSON.stringify({ on: true, toys: { glider: true } })); // (before v 2 with a toy on: as saved)
 assert.equal(F.load(st).toys.glider, true); assert.equal(F.load(st).toys.swing, false);
 console.log("fun: ok");
+// the roll clip plays while b.roll runs (the animation layer's poseOf), nothing of the body is spun by the feature any more
+assert.equal(F.poseOf(Object.assign(F.body(0, 0), { roll: 0.3 }), "fall"), "roll");
+assert.notEqual(F.poseOf(F.body(0, 0), "roll"), "roll");

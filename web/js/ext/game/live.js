@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig } from "./chars.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
 import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
@@ -20,6 +20,7 @@ import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
+import { playerLayer } from "./pose.js";
 import { hashStr as hash } from "../../core/util.js";
 const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
@@ -29,6 +30,19 @@ export const WALK = 4.7, RUN = 9.3; // m/s, the player (owner 2026-12-06: the re
 /** m/s: the run key with fun mode on, and swimming [the walk key, the run key] (the reference's, measured on its own
  *  player state: 12.0 running in fun mode; 1.5 and 2.3 swimming). */
 export const RUN_FUN = 12, SWIM = [1.5, 2.3];
+/** The player's air clips' speed (people-fun's jump and fall: their loop at full speed read busier than the reference's). */
+export const AIR_TS = { jump: 0.5, fall: 0.5 };
+/** s: the player's cross-fade into, between and out of the air clips (most of a jump's frames are in a fade: at 0.15 s
+ *  the arms swung 16° a frame from the jump's to the fall's; the reference's air moves 9–11° a frame at the 95th percentile). */
+export const AIR_FADE = 0.3;
+/** s: the cross-fade into the landing roll (chars.py "roll"): done before its spin starts (0.07 s in); a longer fade blended
+ *  the upturned hips with the gait's and the head flipped 53° in a frame. */
+export const ROLL_FADE = 0.06;
+/** The player's stop (figure stopTau): the body comes to rest at the next of these phases of the shared gait cycle (every
+ *  half cycle; measured per stride: a walk's [0] below `fast` m/s, a run's [1]), the deceleration's time constant range
+ *  (s; logic.js TAU 0.083 the start's) and the share of the time to that phase. The stance foot's slide at a stop, the
+ *  mean of six stops at different phases (regress 258): walk 31.8 → 21.9 cm, 9.3 m/s 31.8 → 27.8, 12 m/s 39.9 → 31.5. */
+export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.2], k: 1 };
 /** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
 export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
@@ -146,14 +160,25 @@ export function createLive(S) {
     // poses, swimming: fun.js poseOf), rate: that clip's speed (m/s) to keep its stroke with the ground}; a pose clip
     // not yet loaded keeps the gait: people-fun (the poses, the glider, the dash) is fetched at the first pose or the first
     // run past the sprint (fun mode's). Others: k 0..1 of their walk or run pace.
-    let asked = false;
+    // f.crouch (0..1, a charge held), f.wall (-1..1, a wall run: the wall's side): the player's runtime layer (pose.js).
+    // The air clips (jump, fall) play at AIR_TS: their arms' loop at full speed read busy, more than the reference's.
+    let asked = false, lay = null;
     o.userData.anim = (dt, k, run, f = null) => {
       if (!asked && (f?.pose || f?.v > DASH_LO)) { asked = true; loadPart("people-fun"); }
       if (!o.userData.seated) {
-        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, 0.15); if (f.rate) a.timeScale = Math.max(0.5, f.v / f.rate); }
-        else c.move(f ? f.v : k * pace[run ? 1 : 0]);
+        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, f.pose === "roll" ? ROLL_FADE : AIR_FADE); a.timeScale = f.rate ? Math.max(0.5, f.v / f.rate) : AIR_TS[f.pose] ?? 1; }
+        else c.move(f ? f.v : k * pace[run ? 1 : 0], f ? AIR_FADE : 0.25);
       }
+      if (f && own) { c.layer = lay ??= playerLayer(c, rig()); Object.assign(lay.st, { v: f.v || 0, pose: o.userData.seated ? "seat" : f.pose && hasClip(f.pose) ? f.pose : null, crouch: f.crouch || 0, wall: f.wall || 0, dt }); }
       c.update(dt);
+    };
+    // the stop's time constant (mode.js glide on release): the body's remaining way, v × tau, ends as the gait reaches its
+    // next feet-under-the-body phase (STOP.phase, every half cycle), within STOP.tau; no gait playing: the default
+    o.userData.stopTau = (v) => {
+      const a = c.mix && [...c.mix].find((x) => x.isRunning() && x.timeScale > 0 && x.weight > 0.3 && x.getClip().duration > 0.3 && /walk|run|sprint|dash/.test(x.getClip().name));
+      if (!a) return null;
+      const d = a.getClip().duration, ph = (a.time / d) % 1, hz = a.timeScale / d, left = (((STOP.phase[v < STOP.fast ? 0 : 1] - ph) % 0.5) + 0.5) % 0.5;
+      return Math.max(STOP.tau[0], Math.min(STOP.tau[1], (left / hz) * STOP.k));
     };
     o.userData.dispose = () => c.dispose();
     return o;

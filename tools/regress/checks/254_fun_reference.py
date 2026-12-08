@@ -38,3 +38,19 @@ CHECKS = [
          expect="S.r[0] >= 2.3 && S.r[0] <= 2.5 && Math.abs(S.r[1] - 17.3) < 0.3 && S.r[2] && Math.abs(S.r[3] - 40) < 0.5 && S.r[4] >= 50 && S.r[4] <= 60 && S.r[5] < 2.5"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]
+
+# The web held re-fires each second from one shot to the next (the reference's cooldown 1.0 s, counted from the shot;
+# acceptance 2026-12-08: it was 1.17, the cooldown counted after the line's 0.17 s flight). Game time stepped (window
+# blurred, the mode's update at 60 Hz): R held 3.5 s on open ground; the game times of the shots.
+_REFIRE = ("(async () => { " + _H +
+           " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+           "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55; if (W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0) >= 1) s = [x, y, a]; } }"
+           " if (!s) return ['no open ground'];"
+           " const pitch = G.pitch; G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; await game(0.3);"
+           " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const at = [];"
+           " k('keydown', 'r'); for (let i = 0, n = G.fun.shots || 0; i < 210; i++) { G.update(1 / 60, (ts += 1 / 60)); if ((G.fun.shots || 0) > n) { n = G.fun.shots; at.push(G.fun.t); } }"
+           " k('keyup', 'r'); dispatchEvent(new Event('focus'));"
+           " return at.slice(1).map((t, i) => Math.round((t - at[i]) * 100) / 100); })()")
+CHECKS.append(dict(name="fun: the web held re-fires every 1.0 s from shot to shot, as the reference",
+                   url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_REFIRE),
+                   expect="S.r.length >= 2 && S.r.every((d) => Math.abs(d - 1) <= 0.02) || (console.log(JSON.stringify(S.r)), false)"))

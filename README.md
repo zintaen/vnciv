@@ -52,6 +52,11 @@ git clone https://github.com/zintaen/vnciv.git && cd vnciv
 uv run python -m pipeline serve                 # open http://127.0.0.1:8765
 ```
 
+The same server runs the local asset manager, http://127.0.0.1:8765/dev/assets.html: every entity of the catalog with
+its 2D sprite and 3D model, editable (colours, parameters, file swaps). Save writes the entity's one definition
+(`web/assets/game/packs/<pack>.json` or `chars/chars.json`, `pipeline/devapi.py`) and runs `tools/regen.py`. It is a
+developer tool on 127.0.0.1 only; web/dev is never built into the site.
+
 Checks (the same ones CI runs before a deploy; tests that need `data/raw` skip on a fresh clone):
 
 ```bash

@@ -30,8 +30,11 @@ export function archiveUrl(m) {
   const q = new URLSearchParams(E().search || "").get("country_tiles");
   return q === "r2" || (!LOCAL.test(E().host || "") && q !== "dev") ? m.archive.url : url(m.archive.dev_url);
 }
+// cache: "no-store": the browser's HTTP cache takes a lock per URL, so range reads of one archive through it run one
+// at a time (a view's ~100 street tiles one after another); every reader of a tile archive by range skips it (the tiles
+// are kept in memory here; tests/test_range_nostore.py holds the class)
 async function read(offset, length, signal) {
-  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, signal });
+  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store", signal });
   if (r.status !== 206) { r.body?.cancel?.(); throw new Error(`range request: HTTP ${r.status}`); }
   return r.arrayBuffer();
 }

@@ -12,7 +12,7 @@ async function read(offset, length) {
   const key = `${url}?bytes=${offset}-${offset + length - 1}`;
   let c = null;
   try { c = await caches.open(CACHE); const hit = await c.match(key); if (hit) return hit.arrayBuffer(); } catch { c = null; }
-  const r = await fetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+  const r = await fetch(url, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store" });
   if (r.status !== 206) { r.body?.cancel(); throw new Error(`range request: HTTP ${r.status}`); } // never the whole archive
   const buf = await r.arrayBuffer();
   if (c) {

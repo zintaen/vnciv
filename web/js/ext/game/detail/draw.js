@@ -13,7 +13,7 @@ import {
   LineSegments, LineBasicMaterial,
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
-import { buildings as geomBuildings, ribbons, markings, polygons, MAT, roadIndex } from "../geom.js";
+import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
@@ -143,6 +143,8 @@ export function createDetail(o) {
     }
     yield "dashes";
     add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
+    if (p.zebras?.length) add(zebraBands(p.zebras, lift), mats.layer.mark); // (tiles.js plan: mapped crossings, inferred at signals)
+    yield "zebras";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
     let rows = p.buildings.concat(p.ms);
@@ -304,7 +306,7 @@ export function createDetail(o) {
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
-    e.sim?.close(); e.sim = null; e.drive = null; e.L = null; e.grid = null; e.block = null; e.shown = false;
+    e.sim?.close(); e.sim = null; e.drive = null; e.L = e.rg = null; e.grid = null; e.block = null; e.shown = false;
     if (e.born && e.g) e.died = at; else { drop(e); tiles.delete(e.key); }
     rects();
   }
@@ -449,7 +451,7 @@ export function createDetail(o) {
     if (q.ux != null) { const c = Math.cos(f.angle), sn = Math.sin(f.angle); o.ux = q.ux * c + q.uy * sn; o.uy = -q.ux * sn + q.uy * c; }
     return o;
   });
-  /** A drawn tile's plan list k (heads) within r of scene point (x, y), in scene metres (cached per tile). */
+  /** A drawn tile's plan list k (heads, signs, zebras) within r of scene point (x, y), in scene metres (cached per tile). */
   function near(k, x, y, r) {
     const f = F(), [X, Y] = f.toM(x, y), out = [];
     for (const e of at(X, Y, r)) {
@@ -459,9 +461,23 @@ export function createDetail(o) {
     }
     return out;
   }
-  /** The traffic lights of the drawn tiles within r of scene point (x, y), in scene metres (tiles.js plan heads,
-   *  world/heads.js: their phase is the tile sim's own, headState). */
-  const heads = (x, y, r) => near("heads", x, y, r);
+  /** The traffic lights (tiles.js plan heads, world/heads.js: their phase is the tile sim's own, headState), the
+   *  street-name plates and QCVN 41 signs (world/spots.js: world/signs.js draws them with the square's own) and the
+   *  zebras (world/heads.js crossingSpots) of the drawn tiles within r of scene point (x, y), in scene metres. */
+  const heads = (x, y, r) => near("heads", x, y, r), signs = (x, y, r) => near("signs", x, y, r), zebras = (x, y, r) => near("zebras", x, y, r);
+  /** The drawn carriageway piece of a street tile nearest scene point (x, y) within d m: {cls, hw (m, its drawn half
+   *  width), d (m from its centre line)} or null (the seam check: the square's road goes on at its width). */
+  function piece(x, y, d = 8) {
+    const [X, Y] = F().toM(x, y);
+    let best = null;
+    for (const e of at(X, Y, d)) {
+      if (!e.born) continue;
+      e.rg ??= segGrid(e.plan.roads.filter((r) => r[0] <= 4), (r) => D.widthOf(r) / 2);
+      const n = e.rg.nearest(X - e.ox, Y - e.oy, d);
+      if (n && n.d <= d && (!best || n.d < best.d)) best = { cls: n.row[0], hw: n.hw, d: n.d };
+    }
+    return best;
+  }
   /** The tiles' traffic near scene point (px, py) at time t: each tile's shared sim (opened within R.sim, closed past
    *  1.3 ×), its agents inside the tile and outside the square (faded over 20 m at the tile's edges), in scene metres,
    *  within r of the player, appended to out. */
@@ -499,7 +515,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

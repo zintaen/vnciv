@@ -204,6 +204,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   return {
     draw: kbucket,
     view: (x, y) => relay(x, y),
+    follow: (x, y) => relay(x, y), // (off the square: the street tiles' signs and plates, world/signs.js more)
     levels() { kbAt[0] = Infinity; },
     levelsOn() { kbAt[0] = Infinity; },
     lodTier: ranges,

@@ -2074,7 +2074,11 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   stands on the approaching driver's right; an OSM sign node goes to the kerb on the right of its road's direction.
   Within 140 m (phone 70 m) the models go through the kit's instancing (LOD, view wedge); the faces of the nearest 16
   (phone 6) within 70 m (40 m) are drawn, textures cached (48). The nature pack (136 kB) is fetched on the first
-  approach to one. `world.stats.signs` = {spots, near, faces}.
+  approach to one. `world.stats.signs` = {spots, near, faces, tiles}. Since 2026-12-09 the same placement
+  (world/spots.js `signSpots`, pure) runs on the street tiles too, in the plan worker on each tile's own core doc and
+  space (detail/tiles.js plan `signs`, its own square, outside the scene's), and the kit relay draws them with the
+  square's own (detail/draw.js `signs`, scene metres; the relay also runs off the square: world.follow). R.122 is
+  `sign_prohibit` with a red STOP octagon on its face.
 * **Traffic lights** (systems/signals.js, catalog `prop.street.traffic_light`, kit pack `signals`): one head per
   approach of every signalled node (core/graph.js lights) at its stop line (core/traffic.js stopLine), 0.9 m past the
   drawn kerb on the drivers' right, facing them (world/heads.js `signalHeads`), within 220 m of the camera (≤ 400);
@@ -2083,6 +2087,11 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   `heads`); a tile's graph and its sim are built with `at` (the tile's origin in the shared frame: core/graph.js hashes
   a group's offset from its first node there, and breaks the axes' class ties by heading), so two tiles holding one
   junction give it the same phases. The OSM traffic_light things are not drawn as stand-ins any more.
+* **Zebras on the street tiles** (world/heads.js `crossingSpots`, detail/tiles.js plan `zebras`, drawn with geom.js
+  `zebraBands`): OSM crossing nodes (ctrl third field not 2) and mid-block signals, on a drawn carriageway (none where
+  the fit dropped it), src "osm"; inferred (infer.json `zebra`, rule z.signal_approach) on each approach of a signalled
+  junction with no mapped crossing on that arm within 20 m, between the stop line and the cross street. The squares
+  keep geom.js `zebraSpots` for now.
 * **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
   at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
   wait at the kerb (6–25 s, illustrative: not read from the signals), across, along the other sidewalk and back; all
@@ -2389,7 +2398,7 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   height: [{id, nature, when {settlement?, area_m2?}, levels [lo, hi], level_m}], height_by_tag {rule, levels},
   roof {rule, default, <region>: {tube | tube_old | house | hall: {roof: share}}}, furniture {trees | poles | lamps:
   {rule, classes, every_m, sides, r, near_m}}, lanes {rule, per_direction,
-  min_lane_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
+  min_lane_m}, zebra {rule, mapped_m, back_m, clear_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
 * **Plan things** (`detail/tiles.js plan(T, {…, rules: {infer, map}})`): `things.pts [[shape, x, y, yaw, nature,
   archetype id]]` (measured from the tile's things, dropped on a carriageway / in a building / in water: `stats.dropped`;
   the illustrative fill (place.js furniture with infer.json spacing, land-use trees) minus what lies within near_m of
@@ -3166,11 +3175,18 @@ metres around the scene origin (x east, y north; the scene files' frame), kept 1
   name, name_en, ref, dest, turn, turn_f, turn_b (string indices).
 * `edges`: [a, b, way, inner x, y, …] between consecutive graph nodes in the way's direction (inner vertices
   Douglas–Peucker 1 m).
-* `ctrl`: [node, kind] with kind an index of `ctrl_kinds` (traffic_signals, stop, give_way, crossing, mini_roundabout).
+* `ctrl`: [node, kind, cross?] with kind an index of `ctrl_kinds` (traffic_signals, stop, give_way, crossing,
+  mini_roundabout); a crossing's third field is its crossing=* (1 marked: zebra / marked / uncontrolled, 2 unmarked:
+  unmarked / no / informal, 3 traffic_signals, 0 untagged or other; `;`-joined values: signals > marked > unmarked).
 * `restrictions`: [from edge, via node, to edge, kind (no_left_turn, only_straight_on, …), scope?] (scope: the
   restriction:conditional / restriction:<vehicle> / except tags verbatim).
-* `signs`: [code ("P.102", "P.127:50", OSM traffic_sign values), x, y, heading° (direction of the traffic that sees it,
-  atan2), edge, src (`sign_src`: 0 osm, 1 OSM data with an illustrative position, 2 law)].
+* `signs`: [code ("P.102", "P.127:50", "I.407a", "R.122", "W.208", OSM traffic_sign values), x, y, heading°
+  (direction of the traffic that sees it, atan2), edge, src (`sign_src`: 0 osm, 1 OSM data with an illustrative
+  position, 2 law, 3 an OSM control node (highway=stop / give_way, traffic_sign=stop / give_way) on the approach it
+  controls, 3.5 m to its right)]. I.407a (one-way street) at the entry end of one-way streets where other drivable ways
+  meet (the P.102 exceptions; not roundabouts or motorways), src 1. 65 scenes (OSM 2026-11-27): P.127 1,110, P.102
+  975, I.407a 749, P.123a 153, P.123b 111, P.124a 27, P.104 5; crossings 4,079 marked, 82 unmarked, 570 signalled,
+  1,026 untagged; no stop or give-way node inside the squares.
 * `plates`: [name string, x, y, heading°]: blue street-name plates at junctions of 3+ ways.
 * `coverage`: the scene's tag coverage (below). `index.json`: per scene name, origin, half_m, counts, bytes and
   coverage; the `rules` (the selection and placement rules as text) and the all-scene coverage summary.

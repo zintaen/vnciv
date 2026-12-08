@@ -350,5 +350,12 @@
    "4": 1
   },
   "min_lane_m": 2.5
+ },
+ "zebra": {
+  "rule": "z.signal_approach",
+  "note": "A zebra crossing on each approach of a signalled junction (core/graph.js lights: OSM highway=traffic_signals and the junctions grouped with them) where OpenStreetMap maps no crossing (highway=crossing, crossing=* not unmarked) on that arm within mapped_m; across the carriageway, its middle back_m before the stop line the vehicles wait at (core/traffic.js stopLine) and at least clear_m past the cross street's carriageway (world/heads.js crossingSpots reads these numbers).",
+  "mapped_m": 20,
+  "back_m": 1.8,
+  "clear_m": 1.8
  }
 }

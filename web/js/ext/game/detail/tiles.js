@@ -11,7 +11,8 @@ import { furniture, FURNITURE } from "../world/place.js";
 import { createSpace, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
-import { signalHeads } from "../world/heads.js";
+import { signalHeads, crossingSpots } from "../world/heads.js";
+import { signSpots } from "../world/spots.js";
 import { rng, hashStr } from "../../../core/util.js";
 import { check, thingProbe } from "../../../core/rules.js";
 import { E, url, configure as configureArchive, M_PER_UNIT, getTile } from "./archive.js";
@@ -250,14 +251,24 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
     }
   }
-  // the lights per approach of a signalled junction, as the squares have them (world/heads.js): their controller's phase
-  // is the graph the tile's sim drives, origin `at` in the shared frame, so a neighbour gives a junction the same phases;
-  // each tile its own (in its square, outside the hole: the square has its own)
+  // the junction furniture, as the squares have it (world/heads.js, world/spots.js): the lights per approach of a signalled
+  // junction (their controller's phase: the graph the tile's sim drives, origin `at` in the shared frame, so a neighbour
+  // gives a junction the same phases), the zebras (mapped crossings, inferred on signalled approaches), the QCVN 41 signs and
+  // street-name plates of the tile's core doc; each tile its own (in its square, outside the hole: the square has its own)
   const mine = (x, y) => Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y);
-  let heads = [];
+  let heads = [], zebras = [], signs = [];
   if (core) {
     const g = buildGraph([], { core: decodeRoads(T.core, DRIVEN), at: [gx, gy] });
     heads = signalHeads(g, { keep: (n) => mine(g.nodes[n].x, g.nodes[n].y), clear: (x, y) => space.clear(x, y) }).map(({ x, y, h, sx, sy, off, ax }) => ({ x, y, h, sx, sy, off, ax }));
+    const road = (x, y) => {
+      const n = space.road.nearest(x, y, 6), r = n?.row;
+      if (!r || n.d > n.hw + 1) return null;
+      const dx = r[n.i + 2] - r[n.i], dy = r[n.i + 3] - r[n.i + 1], L = Math.hypot(dx, dy) || 1;
+      return { hw: n.hw, ux: dx / L, uy: dy / L };
+    };
+    zebras = crossingSpots(g, { keep: mine, road, rule: IF?.zebra || undefined });
+    if (zebras.some((z) => z.src === "inferred")) used[IF?.zebra?.rule || "z.signal_approach"] = zebras.filter((z) => z.src === "inferred").length;
+    signs = signSpots(core, space).filter((q) => mine(q.x, q.y));
   }
   for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
@@ -265,8 +276,10 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   // core/rules.js has the last word (the validator's probe)
   things.pts = things.pts.filter((t) => { if (!check(thingProbe(t, space)).length) return true; dropped[t[0]] = (dropped[t[0]] || 0) + 1; nature[t[4]]--; return false; });
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
-  return { T, half: H, water: C.water, land: C.land, roads, buildings, ms, space, heads, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
-    stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length, lights: heads.length } };
+  return { T, half: H, water: C.water, land: C.land, roads, buildings, ms, space, heads, zebras, signs, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
+    stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length, lights: heads.length,
+      zebras: { osm: zebras.filter((z) => z.src === "osm").length, inferred: zebras.filter((z) => z.src === "inferred").length },
+      signs: signs.reduce((o, q) => { const k = q.kind === "plate" ? "plates" : `src${q.src}`; o[k] = (o[k] || 0) + 1; return o; }, {}) } };
 }
 
 /** Width (m) a fitted piece is drawn at (core/space.js widthOf: the fitted w, else the class width). */
@@ -284,7 +297,7 @@ export function shiftDoc(doc, f, dy) {
 export function packPlan(p) {
   return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, settlement: p.T.settlement }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
     buildings: p.buildings, ms: p.ms, water: p.water || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch,
-    heads: p.heads };
+    heads: p.heads, zebras: p.zebras, signs: p.signs };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */

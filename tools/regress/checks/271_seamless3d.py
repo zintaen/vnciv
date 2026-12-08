@@ -1,0 +1,50 @@
+"""tools/regress checks: the street tiles off a scene's square are as complete as the square (owner 2026-12-08: "a seamless
+world"; signs, street-name plates and zebras stood only in the squares, 
+):
+- the QCVN 41 signs and the street-name plates of the tiles' own core graph stand there (world/spots.js), drawn with the
+  square's (world/signs.js), each plate naming a street that runs by it in the tile's OSM graph;
+- zebras at the tiles' mapped crossings and inferred on signalled approaches (world/heads.js crossingSpots), each across a
+  drawn carriageway."""
+from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, TEARDOWN, …)
+
+# The tiles load in real time (until, frames running); then the window is blurred (no drawn frames) and the mode's update is
+# stepped at 30 Hz: the kit relay that lays the signs runs from it (world.follow off the square).
+_H = ("const G = __game, W = G.world, S = G.stream, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
+      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(100); return f(); };"
+      " const h = G.C.half_m, put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
+      " let ts = performance.now() / 1000; const step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) G.update(1 / 30, (ts += 1 / 30)); };")
+
+# Signs and plates on the tiles drawn east of the square (the player 400 m out), then the relay's own count of the tiles' ones drawn
+# near the player standing by the nearest plate. A plate's name is real when a street of that name runs within 20 m of it
+# (the tile's drive graph, detail nearRoad, sampled round it; a named service alley, ngõ / hẻm, is not in it: 70 % of them).
+_SIGNS = ("(async () => { " + _H +
+          " put(h + 400, 0, 0); const all = () => { const m = new Map(); if (S.detail) for (let x = h + 100; x < h + 1100; x += 200) for (let y = -h; y <= h; y += 200) for (const q of S.detail.signs(x, y, 200)) m.set(q, 1); return [...m.keys()]; };"
+          " if (!(await until(() => all().filter((q) => q.kind === 'plate').length >= 6 && all().some((q) => q.kind === 'sign'), 150000))) return ['no tile signs', S.detail?.stats];"
+          " const L = all(), plates = L.filter((q) => q.kind === 'plate'), signs = L.filter((q) => q.kind === 'sign');"
+          " const named = (q) => { for (const r of [3, 8, 14, 20]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, n = S.detail.nearRoad(q.x + r * Math.cos(a), q.y + r * Math.sin(a), 6); if (n?.e?.name === q.face) return true; } return false; };"
+          " const real = plates.filter(named).length, p0 = plates[0];"
+          " dispatchEvent(new Event('blur')); put(p0.x + 3, p0.y + 3, 0); step(2);"
+          " return { plates: plates.length, real, signs: signs.length, codes: [...new Set(signs.map((q) => q.code))], diacritics: plates.filter((q) => /[à-ỹÀ-ỸđĐ]/.test(q.face)).length,"
+          "  drawn: W.stats.signs?.tiles || 0, faces: W.stats.signs?.faces || 0, names: plates.slice(0, 6).map((q) => q.face) }; })()")
+
+# Zebras on the tiles drawn east of the square (the player 400 m out): mapped and inferred ones, each on a
+# drawn carriageway of a tile (detail piece: within its half width) and across it.
+_ZEBRAS = ("(async () => { " + _H +
+           " const out = { osm: 0, inferred: 0, off: 0, n: 0 };"
+           " put(h + 400, 0, 0); const all = () => { const m = new Map(); if (S.detail) for (let x = h + 100; x < h + 1100; x += 200) for (let y = -h; y <= h; y += 200) for (const z of S.detail.zebras(x, y, 200)) m.set(z, 1); return [...m.keys()]; };"
+           " await until(() => all().filter((z) => z.src === 'osm').length >= 3 && all().some((z) => z.src === 'inferred'), 150000);"
+           " for (const z of all()) { out.n++; out[z.src]++; const p = S.detail.piece(z.x, z.y, 6); if (!p || p.d > p.hw + 0.5) out.off++; }"
+           " return out; })()")
+
+_INIT = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK
+_LOAD = [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load")]
+_END = [("js", "dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800, TEARDOWN)]
+
+CHECKS = [
+    dict(name="seamless3d signs: the street tiles off the square carry their QCVN 41 signs and their street-name plates with the real OSM names, drawn",
+         url="#game=hn", ready="!!window.__app", init=_INIT, steps=_LOAD + [("save", "r", _SIGNS)] + _END,
+         expect="S.r.plates >= 6 && S.r.real >= 0.7 * S.r.plates && S.r.diacritics > 0 && S.r.signs >= 1 && S.r.drawn >= 1 || (console.log(JSON.stringify(S.r)), false)"),
+    dict(name="seamless3d zebras: the street tiles have zebras at their mapped crossings and on their signalled approaches, each across a drawn carriageway",
+         url="#game=hn", ready="!!window.__app", init=_INIT, steps=_LOAD + [("save", "r", _ZEBRAS)] + _END,
+         expect="S.r.osm >= 3 && S.r.inferred >= 1 && S.r.off === 0 || (console.log(JSON.stringify(S.r)), false)"),
+]

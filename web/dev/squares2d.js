@@ -18,8 +18,13 @@ function pixels() {
 }
 async function redraw(A, ms = 1200) { A.requestDraw(); for (let k = 0; k < 6; k++) await raf(); await sleep(ms); }
 // (a grab once the cached map is the one for this view and its layers, not after a fixed time: CI once read Điện Biên
-// Phủ's footprints on and off from the same picture, built 194 covered 0)
-async function current(A) { for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100); A.requestDraw(); for (let k = 0; k < 3; k++) await raf(); }
+// Phủ's footprints on and off from the same picture, built 194 covered 0), and once ext/world's all-or-nothing gate has
+// every street tile of the view (not only the square's: till then the map holds the picture without the street layers,
+// so the "on" grab had no veil, streets or footprints; CI on a cold CDN, #107: lao-cai 0.57 with 108 view tiles)
+async function current(A, max = 60000) {
+  for (const t0 = performance.now(); performance.now() - t0 < max && !(A.streets.gate.ok && A.mapCurrent()); ) { A.requestDraw(); await sleep(100); }
+  A.requestDraw(); for (let k = 0; k < 3; k++) await raf();
+}
 
 /** → {id, built, covered, cover, tiles} for scene id at zoom s (built 0: no footprint in the square's core). */
 export async function cover(id, { s = 40, ms = 1200, max = 60000 } = {}) {
@@ -39,11 +44,11 @@ export async function cover(id, { s = 40, ms = 1200, max = 60000 } = {}) {
     if (sc.state === 2 && keys.every((k) => S.bldTiles.get(k) != null || !S.bldTiles.has(k)) && keys.some((k) => S.bldTiles.get(k))) break;
   }
   await redraw(A, ms);
-  await current(A);
+  await current(A, max);
   const on = pixels();
   S.bld = false;
   await redraw(A, ms);
-  await current(A);
+  await current(A, max);
   const off = pixels();
   S.bld = true;
   await redraw(A, 200);

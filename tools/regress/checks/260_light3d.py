@@ -9,6 +9,10 @@ fixed 30 Hz), fixes the hour and the look ("real"), then reads the drawn frame b
 - the night's lit windows: at the lake at 21:30, at most 0.3 % of the band of facades over the water (10 … 30 % from the
   top of the frame) is brighter than 180 of 255 (the windows' glow 1.15 through a bloom threshold of 0.75 × 1.1 made white
   blocks).
+- the day and the dusk (owner 2026-12-08: "a saturated palette and our own grade"; the reference's airy noon and golden
+  dusk): the street's mid-tones (the frame's lower 60 %) at 10:00 at least as bright as main's (main 106.5; the first
+  cut of the sharper sun, its sky fill down 45 %, made 91), and at 17:54 warm (red − blue ≥ 25; main 7) and at least as
+  bright as main's (main 66.7).
 - the night's fill: an unlit street at 21:30 is dark warm purple, not navy and not black (its red at least its green,
   its blue above both, its light 12 … 70).
 """
@@ -47,6 +51,12 @@ _NIGHT = ("(async () => { " + _COMMON +
           " for (let y = Math.floor(H * 0.7); y < Math.floor(H * 0.9); y++) for (let x = 0; x < W; x++) { nTop++; if (luma(px, (y * W + x) * 4) >= 180) n180++; } /* (the band 10 … 30 % from the top: the facades over the water, not the lamp's head above them nor its pool on the road below) */"
           " for (let y = 0; y < Math.floor(H * 0.35); y += 2) for (let x = Math.floor(W * 0.2); x < W * 0.8; x += 2) { const i = (y * W + x) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; } /* (the street in the lower third, the view's middle) */"
           " return { hot: Math.round(n180 / nTop * 1e5) / 1e3, low: [r / n, g / n, b / n].map(Math.round) }; })()")
+# the mid-tones under the sky line (the frame's lower 60 %: road, sidewalk, facades) at an hour: mean light and colour
+_MID = lambda hour: ("(async () => { " + _COMMON +
+                     f" G.look?.force('real'); G.setHour({hour}); step(45); await T(600); step(3);"
+                     " const px = grab(); let l = 0, r = 0, g = 0, b = 0, n = 0;"
+                     " for (let y = Math.floor(H * 0.05); y < Math.floor(H * 0.65); y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; l += luma(px, i); r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }"
+                     " return { luma: Math.round(l / n * 10) / 10, rgb: [r / n, g / n, b / n].map(Math.round) }; })()")
 _END = [("js", "dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800, TEARDOWN)]
 CHECKS = [
     dict(name="light3d: the player casts a sharp sun shadow (the cascaded sun: its darkest spot ≤ 0.6 of the sunlit ground)",
@@ -58,6 +68,16 @@ CHECKS = [
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
                 ("js", "__game.pitch = 0.3; __game.dist = 7; __game.camD = 7; __game.yaw = -1.95"), ("save", "r", _NIGHT)] + _END,
          expect="S.r.hot <= 0.3 || (console.log(JSON.stringify(S)), false)"),
+    dict(name="light3d: the day is bright: the street's mid-tones at 10:00 at least main's (luma ≥ 106)",
+         url="#game=hn", ready="!!window.__app", init=_SAVE(-140, 445, -0.4),
+         steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
+                ("js", "__game.pitch = 0.16; __game.dist = 7; __game.camD = 7; __game.yaw = -0.4"), ("save", "r", _MID(10))] + _END,
+         expect="S.r.luma >= 106 || (console.log(JSON.stringify(S)), false)"),
+    dict(name="light3d: the dusk is golden: the street at 17:54 warm (red − blue ≥ 25) and not darker than main's (luma ≥ 66)",
+         url="#game=hn", ready="!!window.__app", init=_SAVE(-140, 445, -0.4),
+         steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
+                ("js", "__game.pitch = 0.16; __game.dist = 7; __game.camD = 7; __game.yaw = -0.4"), ("save", "r", _MID(17.9))] + _END,
+         expect="S.r.rgb[0] - S.r.rgb[2] >= 25 && S.r.luma >= 66 || (console.log(JSON.stringify(S)), false)"),
     dict(name="light3d: an unlit street at night is dark warm purple, not navy, not black",
          url="#game=hn", ready="!!window.__app", init=_SAVE(-140, 445, -0.4),
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { angDiff } from "../../core/util.js";
 import { pathOf, planCrowd, walkerAt, animalAt, STROLL, vehicleAt } from "./logic.js";
 import { walkAt, stepWalker, sidewalkWalkers, crossingWalkers, buffaloCrossings, stepCrosser, boatPlan, scheduledAt, BUFFALO_V } from "./world/place.js";
-import { gaitOf, GAIT_MAX } from "./chars.js";
+import { gaitOf, GAIT_MAX, IDLE_LO, IDLE_HI, WALK_MAX, GAIT_BLEND } from "./chars.js";
 
 const MAX_DEG = 15, DT = 0.02;
 const worst = {};
@@ -89,8 +89,10 @@ for (const id of Object.keys(m.characters)) {
   const s = m.characters[id];
   for (let v = 0.2; v <= 3.5; v += 0.05) {
     const g = gaitOf(m, id, v), c = m.clips[g.name];
-    if (!c.speed) { assert.ok(v / s.scale < 0.15, `${id} at ${v} m/s plays ${g.name}`); continue; }
+    // (a start or stop blends idle in, chars.js gaitMix: idle leads below the middle of IDLE_LO–IDLE_HI)
+    if (!c.speed) { assert.ok(v / s.scale < (IDLE_LO + IDLE_HI) / 2, `${id} at ${v} m/s plays ${g.name}`); continue; }
     if (g.timeScale >= GAIT_MAX) continue; // (past the cap: no walker of the scenes goes this fast in that clip)
+    if (v / s.scale < IDLE_HI || Math.abs(v / s.scale - WALK_MAX) < GAIT_BLEND) continue; // (blends: chars.test.mjs checks the blended stride)
     const r = (g.timeScale * c.speed * s.scale) / v;
     lo = Math.min(lo, r); hi = Math.max(hi, r);
     assert.ok(Math.abs(r - 1) < 0.1, `${id} at ${v.toFixed(2)} m/s: ${g.name} covers ${r.toFixed(2)} × the ground`);

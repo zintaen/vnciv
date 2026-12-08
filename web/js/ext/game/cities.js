@@ -45,7 +45,7 @@ export function archiveUrl(m) {
 }
 
 async function read(offset, length) {
-  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` }, cache: "no-store" });
   if (r.status !== 206) { r.body?.cancel?.(); throw new Error(`range request: HTTP ${r.status}`); } // never the whole archive
   return r.arrayBuffer();
 }

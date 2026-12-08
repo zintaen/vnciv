@@ -8,7 +8,15 @@ import { register, registered } from "./registry.js";
 
 const STORE = "vnciv-game-keys";
 let mine = null; // {action: key}, read once
-const load = () => { if (mine) return mine; try { mine = JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { mine = {}; } return mine; };
+// (owner 2026-12-08: the fun toys took the reference's keys, the glider X and the charge jump C, and the view's right turn
+// and the photo moved to the keys they freed. Unbound actions take the new defaults; a key the player chose stays, and an
+// action whose new default it holds keeps its old key: {action: [old, new]})
+export const MOVED = { glider: ["g", "x"], charge: ["k", "c"], orbitR: ["x", "g"], photo: ["c", "k"] };
+const migrate = (m) => {
+  for (const [a, [old, now]] of Object.entries(MOVED)) if (!(a in m) && Object.values(m).includes(now)) m[a] = old;
+  return m;
+};
+const load = () => { if (mine) return mine; try { mine = migrate(JSON.parse(localStorage.getItem(STORE) || "{}") || {}); } catch { mine = {}; } return mine; };
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); } catch { /* private mode: this session only */ } };
 
 /** Add a key binding (a "key" registry entry). */

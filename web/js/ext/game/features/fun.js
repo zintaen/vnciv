@@ -3,10 +3,12 @@
 // body. Its keys are keys.js bindings (the Controls tab lists them too); the wall run holds the run key, the ledge none.
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
-import { addKey, keyOf, rebind, keyName } from "../keys.js";
-import { current } from "../mode.js";
+import { addKey, keyOf, rebind, keyName, MOVED } from "../keys.js";
+import { current, ICON } from "../mode.js";
+import { CAM } from "../logic.js";
+import { Vector3 } from "../../../vendor/three/three.module.js";
 
-const ACTS = [["jump", " ", () => t("Jump")], ["charge", "k", () => t("Charge jump")], ["glider", "g", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
+const ACTS = [["jump", " ", () => t("Jump")], ["charge", "c", () => t("Charge jump")], ["glider", "x", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
 ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => (action === "jump" ? t("Move") : t("Fun mode")), order: action === "jump" ? 6 : 50 + i })); // (held: features' key hook below; the jump is everyone's, fun mode or not)
 
 const KEY = "vnciv-game-fun";
@@ -15,7 +17,7 @@ const NONE = {}; // (fun mode off: no toy, the plain jump)
 try {
   const o = JSON.parse(localStorage.getItem(KEY) || "null");
   if (o?.keys) {
-    for (const [a, k] of Object.entries(o.keys)) if (ACTS.some(([x]) => x === a) && typeof k === "string" && k !== keyOf(a)) rebind(a, k);
+    for (const [a, k] of Object.entries(o.keys)) if (ACTS.some(([x]) => x === a) && typeof k === "string" && k !== keyOf(a) && k !== MOVED[a]?.[0]) rebind(a, k); // (an old default: the new one)
     delete o.keys; localStorage.setItem(KEY, JSON.stringify(o));
   }
 } catch { /* private mode or an old shape: the defaults */ }
@@ -25,15 +27,34 @@ const mod = () => import("../fun.js");
 function attach(S, m) {
   const F = S.fun = { m, s: m.load(), b: null, at: {}, held: new Set(), pressed: new Set(), released: new Set() };
   F.act = (k) => ACTS.map(([a]) => a).filter((a) => keyOf(a) === k && (a === "jump" || F.s.on && F.s.toys[a])); // (fun mode off: the plain jump only)
-  F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) if (F.held.delete(a)) F.released.add(a); }; // (a release without its press, e.g. the key just bound, is none)
+  F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) lift(F, a); };
   F.blur = () => F.held.clear();
   addEventListener("keyup", F.up, true);
   addEventListener("blur", F.blur);
+}
+/** An action's key or button went down / up (a release without its press, e.g. the key just bound, is none). */
+function press(F, a) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
+function lift(F, a) { if (F.held.delete(a)) F.released.add(a); }
+/** The web's aim (as the reference: a ring where the web would go, in a bracket frame), while fun mode and the web are on:
+ *  the ring at the screen point 30 m along the aim from the head. */
+const V = new Vector3();
+function aimAt(S, F, b, W) {
+  const on = F.s.on && F.s.toys.swing && !S.live?.car;
+  let A = S.el.querySelector(".gm-aim");
+  if (!A && on) { A = document.createElement("div"); A.className = "gm-aim"; A.innerHTML = '<i class="gm-aimzone"></i><b class="gm-aimring"></b>'; A.ariaHidden = "true"; S.el.appendChild(A); }
+  if (!A) return;
+  A.hidden = !on;
+  if (!on) return;
+  const e = CAM.pitch - S.pitch - F.m.AIM_DOWN, c = Math.cos(e) * 30;
+  V.set(b.x + Math.sin(S.yaw) * c, W.surface(b.x, b.y) + b.z + 1.7 + Math.sin(e) * 30, -(b.y + Math.cos(S.yaw) * c)).project(W.camera);
+  const r = A.lastChild.style;
+  r.visibility = V.z < 1 ? "" : "hidden"; r.left = `${(V.x + 1) * 50}%`; r.top = `${(1 - V.y) * 50}%`;
 }
 function detach(S) {
   if (!S.fun) return;
   S.air = false;
   for (const o of [S.fun.wing, S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
+  S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
   removeEventListener("blur", S.fun.blur);
   S.fun = null; S.funZ = 0;
@@ -53,21 +74,33 @@ register("feature", {
   open: (S) => {
     if (S.el.classList.contains("gm-touch")) { // a touch screen's jump: the ⤒ button (a keyboard's Space)
       const b = document.createElement("button");
-      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.textContent = "⤒"; b.title = b.ariaLabel = t("Jump");
+      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.innerHTML = ICON("M6 14.5l6-6 6 6M7 19h10"); b.title = b.ariaLabel = t("Jump");
       b.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(S); });
       S.el.appendChild(b);
+      // the toys' own buttons (as the reference's touch screen: the web swing held, the glider tapped), shown while fun mode
+      // and that toy are on (move() below); the charge jump and the wall run have none there either
+      S.funBtns = [["swing", t("Web swing"), "M6 20 15.5 8.5M15 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3 12a9 9 0 0 0 7 8.5"], ["glider", t("Glider"), "M3 13 12 7l9 6M7 11l5 6 5-6"]].map(([a, label, d]) => {
+        const e = document.createElement("button");
+        e.type = "button"; e.className = `gm-btn gm-funbtn gm-fun-${a}`; e.title = e.ariaLabel = label; e.hidden = true;
+        e.innerHTML = ICON(d);
+        e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* a synthetic pointer */ } if (S.fun) press(S.fun, a); });
+        for (const ty of ["pointerup", "pointercancel"]) e.addEventListener(ty, () => { if (S.fun) lift(S.fun, a); });
+        S.el.appendChild(e);
+        return [a, e];
+      });
     }
     if (wanted()) mod().then((m) => { if (current(S) && !S.fun) attach(S, m); }).catch((err) => console.warn("game: fun.js", err)); },
   key: (S, k) => {
     if (S.live?.car || S.cruise) return;
     if (!S.fun) return k === keyOf("jump") ? (jump(S), true) : undefined; // (the plain jump, fun mode or not: fun.js fetched at the first)
     const F = S.fun, acts = F.act(k);
-    for (const a of acts) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
+    for (const a of acts) press(F, a);
     return acts.length ? true : undefined;
   },
   /** On foot, after the walk's proposal s ([x, y, heading] or null): → the feet's height when fun moved the player. */
   move: (S, dt, s) => {
     const F = S.fun;
+    for (const [a, e] of S.funBtns || []) { const h = !(F?.s.on && F.s.toys[a]); if (e.hidden !== h) e.hidden = h; } // (the touch buttons: fun mode and the toy on)
     if (!F) { S.funZ = 0; S.air = false; return; }
     const W = S.world;
     let b = F.b ??= F.m.body(S.px, S.py);
@@ -78,13 +111,15 @@ register("feature", {
     const own = W.occupant?.(S.px, S.py, 0.4);
     const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
-    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
+    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
-    S.funZ = b.z; S.air = !!(b.air || b.rope || b.wall || b.hang); // (mode.js: no interaction prompt while off the ground)
+    if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
+    S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)
     if (F.wing?.parent !== S.me) S.me?.add(F.wing ??= F.m.wing()); // (the figure is rebuilt with a new look)
     F.wing.visible = b.glide;
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());
     F.line.set(b, W.surface(b.x, b.y));
+    aimAt(S, F, b, W);
     if (!mine) return;
     S.px = b.x; S.py = b.y;
     if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)

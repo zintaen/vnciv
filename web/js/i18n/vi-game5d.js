@@ -16,7 +16,7 @@ const D = {
   "Walk up to a local and press E to talk.": "Đi tới gần một người dân và bấm E để trò chuyện.",
   "Travel journal (J)": "Nhật ký du lịch (J)",
   "Journal": "Nhật ký",
-  "Take a photo (C)": "Chụp ảnh (C)",
+  "Take a photo ({k})": "Chụp ảnh ({k})",
   "Take a photo": "Chụp ảnh",
   "Fast-forward on": "Đã bật tua nhanh",
   "Fast-forward off: real speed": "Đã tắt tua nhanh: tốc độ thật",

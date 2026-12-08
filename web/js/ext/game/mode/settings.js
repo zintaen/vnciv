@@ -24,7 +24,7 @@ for (const [order, action, k, group, label, run] of [
   [10, "use", "e", G.move, () => t("Use / talk / get on"), (S) => S.use()],
   [20, "honk", "h", G.vehicle, () => t("Horn")],
   [21, "ff", "f", G.vehicle, () => t("Fast-forward a trip"), (S) => { if (!S.cruise) return; S.cruise.c.ff = !S.cruise.c.ff; S.toast(S.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }],
-  [30, "orbitL", "z", G.camera, () => t("Turn the view left")], [31, "orbitR", "x", G.camera, () => t("Turn the view right")],
+  [30, "orbitL", "z", G.camera, () => t("Turn the view left")], [31, "orbitR", "g", G.camera, () => t("Turn the view right")],
   [32, "behind", "v", G.camera, () => t("View behind the player"), (S) => { S.yaw = S.ph; S.orbitT = -Infinity; S.kick(); }],
   [33, "view", "l", G.camera, () => t("Next view"), (S) => S.nextView()],
   [34, "shoulder", "o", G.camera, () => t("Swap shoulder"), (S) => S.swapShoulder()],

@@ -636,7 +636,7 @@ def c_worker(D):
 
 
 @char("elder", "el", "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
-      ("#4a3b4f", "#2e2a28"), skin=1, hair_style="bun", props=["prop_cane"], alias={"idle": "idle_old", "walk": "walk_old", "run": "walk_old"},
+      ("#4a3b4f", "#2e2a28"), skin=1, hair_style="bun", props=["prop_cane"], alias={"idle": "idle_old", "walk": "walk_old", "run": "walk_old", "sprint": "walk_old"},
       role="elderly", hair_col="#b9b6ae")
 def c_elder(D):
     ao_ba_ba(D)
@@ -702,7 +702,7 @@ def c_rider(D):
 
 
 @char("child", "ch", "school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)", ("#e05a3a", "#24304f"),
-      role="child", alias={"walk": "walk_child", "run": "run_child"})
+      role="child", alias={"walk": "walk_child", "run": "run_child", "sprint": "run_child"})
 def c_child(D):
     shirt(D, "short", tint=0, col="#f7f5ef", neck=0.0, front_drop=0.02)
     trousers(D, tint=0, col="#24304f")
@@ -1075,10 +1075,10 @@ class Pose:
         if end_rot is not None:
             self.world_rot(end, end_rot)
 
-    def leg(self, side, ankle, pitch=0.0):
+    def leg(self, side, ankle, pitch=0.0, clamp=False):
         self.fk()
         pole = self.wr["hips"] @ Vector((0, 0, 1))
-        self.limb("thigh_" + side, "shin_" + side, "foot_" + side, ankle, LEG, pole, 1, E(pitch))
+        self.limb("thigh_" + side, "shin_" + side, "foot_" + side, ankle, LEG, pole, 1, E(pitch), clamp)
 
     def arm(self, side, hand, pole=None, hand_rot=None, clamp=False):
         sx = 1 if side == "L" else -1
@@ -1110,11 +1110,12 @@ def smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def foot_path(u, D, sigma, lift, z0=0.0, heel=0.0, strike=0.0):
+def foot_path(u, D, sigma, lift, z0=0.0, heel=0.0, strike=0.0, reach=0.0, trail=0.0):
     """Ankle (z, y, pitch) at gait phase u. Stance (u < sigma): the foot is fixed on the ground while the body passes
     over it at a constant speed (D per stance): it lands on the heel (toes up by `strike`, rolling down about the heel),
     stands flat, then lifts the heel about the ball of the foot (pitch `heel`) before toe-off. Swing returns in an
-    arc. Positive pitch = heel up."""
+    arc. Positive pitch = heel up. reach / trail (a sprint): the swing foot swings that much past the stance's front
+    end before it comes back down onto it, and goes that much further back after toe-off (the legs spread wide)."""
     u %= 1.0
 
     def stance(w):
@@ -1130,16 +1131,20 @@ def foot_path(u, D, sigma, lift, z0=0.0, heel=0.0, strike=0.0):
     za, ya, pa = stance(1.0)
     zb, yb, pb = stance(0.0)
     k = 0.5 - 0.5 * cos(pi * w)
-    return za + (zb - za) * k, ya + (yb - ya) * w + lift * sin(pi * w) ** 0.6, pa + (pb - pa) * smooth(w / 0.8)
+    z = za + (zb - za) * k + reach * max(0.0, sin(pi * (w - 0.3) / 0.7)) - trail * max(0.0, sin(pi * w / 0.45))
+    return z, ya + (yb - ya) * w + lift * sin(pi * w) ** 0.6, pa + (pb - pa) * smooth(w / 0.8)
 
 
-def place_legs(s, feet, reach_margin=0.004):
-    """feet: {side: (ankle Vector, pitch)}; lowers the hips until every ankle is in reach, then solves both legs."""
+def place_legs(s, feet, reach_margin=0.004, swing=()):
+    """feet: {side: (ankle Vector, pitch)}; lowers the hips until every ankle is in reach, then solves both legs. Sides
+    in `swing` (in the air) never lower the hips: past reach, that leg straightens toward its target."""
     R = LEG[0] + LEG[1] - reach_margin
     for _ in range(3):
         s.fk()
         drop = 0.0
         for side, (an, _) in feet.items():
+            if side in swing:
+                continue
             P = s.wp["thigh_" + side]
             dx, dz = an.x - P.x, an.z - P.z
             ymax = an.y + sqrt(max(R * R - dx * dx - dz * dz, 0.0))
@@ -1148,7 +1153,7 @@ def place_legs(s, feet, reach_margin=0.004):
             break
         s.hip.y -= drop + 1e-4
     for side, (an, pitch) in feet.items():
-        s.leg(side, an, pitch)
+        s.leg(side, an, pitch, clamp=side in swing)
 
 
 # --- the vehicle layouts the seated clips are made for (the vehicles below are built around them) --------------------
@@ -1169,7 +1174,7 @@ def clip(name, T, fps=24, n=None, **meta):
     return deco
 
 
-def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.35, elbow=0.25, width=0.09, z0=0.0, heel=0.4, strike=0.25):
+def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.35, elbow=0.25, width=0.09, z0=0.0, heel=0.4, strike=0.25, reach=0.0, trail=0.0):
     s = Pose()
     D = stride * sigma
     s.hip = Vector((0, hip_y + bob * cos(4 * pi * (u - peak)), 0))
@@ -1177,11 +1182,13 @@ def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.
     s.q["hips"] = E(0, -twist * c, 0)
     s.q["spine"] = E(lean, 2 * twist * c, 0)
     s.q["head"] = E(-lean * 0.6, -twist * c, 0)
-    feet = {}
+    feet, swing = {}, set()
     for side, ph, sx in (("L", 0.0, 1), ("R", 0.5, -1)):
-        z, y, p = foot_path(u + ph, D, sigma, lift, z0, heel, strike)
+        z, y, p = foot_path(u + ph, D, sigma, lift, z0, heel, strike, reach, trail)
         feet[side] = (Vector((sx * width, y, z)), p)
-    place_legs(s, feet)
+        if (reach or trail) and (u + ph) % 1.0 >= sigma:
+            swing.add(side)
+    place_legs(s, feet, swing=swing)
     s.q["upperarm_L"] = E(arm * c, 0, 0.13)
     s.q["upperarm_R"] = E(-arm * c, 0, -0.13)
     s.q["forearm_L"] = E(-elbow - 0.3 * arm * max(0, -c), 0, 0)
@@ -1215,6 +1222,15 @@ def k_walk(u):
 @clip("run", 0.7, n=100, speed=3.8, stride=2.66, keepProps=True, ground="feet", flight=True)
 def k_run(u):
     return gait(u, 2.66, 0.34, 0.2, HIP - 0.06, 0.03, (0.34 + 0.5) / 2, lean=0.16, twist=0.12, arm=0.6, elbow=1.35, z0=-0.12, heel=0.75, strike=0.15)
+
+
+@clip("sprint", 0.6, n=100, speed=9.3, stride=5.58, keepProps=True, ground="feet", flight=True)
+def k_sprint(u):
+    """The player's fast run (9.3 m/s): the cadence stays near a run's (3.3 steps/s), the stride grows instead: a short
+    stance (0.14 of the cycle: each foot lands under the hips, so the body stays tall), a long flight with the legs
+    spread wide (the swing foot reaches 0.45 m past its landing spot, the trailing one 0.35 m back), knees driven forward, arms pumping bent, the
+    trunk leaning into the run. Our own numbers on gait(); chars.js blends run → sprint by speed."""
+    return gait(u, 5.58, 0.14, 0.3, HIP, 0.035, (0.14 + 0.5) / 2, lean=0.2, twist=0.15, arm=0.95, elbow=1.45, z0=-0.06, heel=0.8, strike=0.08, reach=0.45, trail=0.35)
 
 
 @clip("talk", 3.0, ground="feet")

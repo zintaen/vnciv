@@ -15,8 +15,8 @@ CHECKS = [
     # stepped at 60 fps of game time with the role-play's inertia (logic.js glide TAU 0.083 s); no drawing. Each frame
     # the foot nearer the ground, if it was that foot the frame before and both frames ≤ 2 cm over the idle foot height,
     # adds its horizontal move to the slip. chars.js gaitMix keeps every striding clip in one phase and eases the weights:
-    # 525 cm over the 41 s (start 20, stop 18-31 per transition: the idle pose settling in); before it, cross-fades from
-    # clip time 0 at the old clip's timeScale: 1012 cm ---
+    # 525 cm over the 41 s (start 20, stop 18-31 per transition: the idle pose settling in), 607 with the sprint clip's
+    # run ↔ sprint blend; before it, cross-fades from clip time 0 at the old clip's timeScale: 1012 cm ---
     dict(name="motion3d: the player's gait starts, stops and switches walk / run with planted feet (support-foot slip)",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me && __game.me.userData.char", 60000),
@@ -34,4 +34,23 @@ CHECKS = [
                               " return { frames: S.length, slip: +(100 * tot).toFixed(1), worst: +(100 * worst).toFixed(1) }; })()"),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.g.frames > 2400 && S.g.slip < 700 && S.g.worst < 45 && (console.log('gait', JSON.stringify(S.g)), true) || (console.log(JSON.stringify(S.g)), false)"),
+    # --- gait cadence (p3d-gait): the player's walk key (4.7 m/s) and run key (9.3 m/s) step about 3.3 times a second
+    # with a stride that grows with the speed, as the reference sim's do, not a run clip sped up (9.3 m/s was 6.5
+    # steps/s of 1.4 m before the sprint clip, chars.py k_sprint). 3 s at each speed after 1 s to settle, 60 fps of
+    # game time; a step = the support foot changing (the lower foot ≤ 2 cm over the idle foot height) ---
+    dict(name="motion3d: the player steps ~3.3 times a second walking and running; the stride grows with the speed",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me && __game.me.userData.char", 60000),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),
+                ("save", "c", "(() => { const G = __game, o = G.me, c = o.userData.char, dt = 1 / 60, out = {};"
+                              " const fy = (n) => { const b = o.getObjectByName(n); b.updateWorldMatrix(true, false); return b.matrixWorld.elements[13]; };"
+                              " o.rotation.set(0, 0, 0); c.play('idle', 0); c.update(dt); const y0 = o.position.y, rest = Math.min(fy('foot_L'), fy('foot_R')) - y0;"
+                              " for (const v of [4.7, 9.3]) { let n = 0, last = -1, t0 = null, t1 = 0;"
+                              "  for (let i = 0; i < 240; i++) { o.position.z += v * dt; c.move(v); c.update(dt); if (i < 60) continue;"
+                              "   const l = fy('foot_L') - y0, r = fy('foot_R') - y0, f = l <= r ? 0 : 1;"
+                              "   if (Math.min(l, r) < rest + 0.02 && f !== last) { if (last >= 0) { n++; t0 ??= i * dt; t1 = i * dt; } else t0 = i * dt; last = f; } }"
+                              "  const sps = n / (t1 - t0); out[v] = { sps: +sps.toFixed(2), step: +(v / sps).toFixed(2) }; } return out; })()"),
+                ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+         expect="S.c[4.7].sps > 2.9 && S.c[4.7].sps < 3.9 && S.c[9.3].sps > 2.9 && S.c[9.3].sps < 3.9 && S.c[9.3].step > 2.3"
+                " && (console.log('cadence', JSON.stringify(S.c)), true) || (console.log(JSON.stringify(S.c)), false)"),
 ]

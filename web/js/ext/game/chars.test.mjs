@@ -124,7 +124,8 @@ for (const id of C.charIds()) {
       assert.ok(Math.min(r.L, r.R) > -eps, `${id}/${name} t=${r.t.toFixed(2)}: a foot sinks (${Math.min(r.L, r.R).toFixed(3)})`);
       if (Math.min(r.L, r.R) > eps) air++;
     }
-    if (clip.flight) assert.ok(air / N <= 0.3, `${id}/${name}: airborne ${air}/${N}`);
+    // (runs ≤ 30 % in the air; the sprint's long flight ≤ 75 %: a fast run's feet touch down ~0.08 s of every ~0.3 s step)
+    if (clip.flight) assert.ok(air / N <= (name === "sprint" ? 0.75 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
     else assert.equal(air, 0, `${id}/${name}: floating (${air}/${N} frames with no foot on the ground)`);
     if (clip.speed) { // stance: the sole's points touching the ground move back at the clip's speed (× scale) — fixed in the world
       const v = clip.speed * s, dt = clip.duration / N;
@@ -204,11 +205,11 @@ for (const id of C.charIds()) {
     for (let v = 1.4; v <= 5.0001; v += 0.1) {
       const g = C.gaitClip(id, v), vr = v / S(id), want = vr < C.WALK_MAX ? "walk" : "run";
       assert.equal(g.name, C.clipFor(id, want), `${id} at ${v.toFixed(1)} m/s`);
-      if (Math.abs(vr - C.WALK_MAX) > C.GAIT_BLEND) assert.ok(Math.abs(g.timeScale * man.clips[g.name].speed - vr) < 1e-9, `${id} feet slide at ${v.toFixed(1)} m/s (${g.name} ×${g.timeScale})`);
+      if (Math.abs(vr - C.WALK_MAX) > C.GAIT_BLEND && vr < C.RUN_LO) assert.ok(Math.abs(g.timeScale * man.clips[g.name].speed - vr) < 1e-9, `${id} feet slide at ${v.toFixed(1)} m/s (${g.name} ×${g.timeScale})`);
       // the blend (chars.js gaitMix): weights sum to 1 and the blended stride × cycles/s is the ground speed
-      const x = C.gaitMix(man, id, v), wt = Object.fromEntries(x.w), sw = man.clips[C.clipFor(id, "walk")].stride, sr = man.clips[C.clipFor(id, "run")].stride;
-      const kr = (wt[C.clipFor(id, "run")] || 0) / (1 - (wt[C.clipFor(id, "idle")] || 0));
-      assert.ok(Math.abs(x.w.reduce((a, b) => a + b[1], 0) - 1) < 1e-9 && Math.abs(x.hz * (sw + (sr - sw) * kr) - vr) < 1e-9, `${id} blend at ${v.toFixed(1)} m/s`);
+      const x = C.gaitMix(man, id, v), mv = x.w.filter(([n]) => man.clips[n].speed), sw = mv.reduce((a, b) => a + b[1], 0);
+      const st = mv.reduce((a, [n, w]) => a + w * man.clips[n].stride, 0) / sw;
+      assert.ok(Math.abs(x.w.reduce((a, b) => a + b[1], 0) - 1) < 1e-9 && Math.abs(x.hz * st - vr) < 1e-9, `${id} blend at ${v.toFixed(1)} m/s`);
     }
   }
   assert.equal(C.gaitClip("man", 2.5).name, "walk", "the player's default pace is a brisk walk, not a slow jog");

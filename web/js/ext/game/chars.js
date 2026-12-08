@@ -352,6 +352,9 @@ export function clipFor(id, name) {
 export const WALK_MAX = 3.2, GAIT_BLEND = 0.3;
 /** m/s (reference size): standing below IDLE_LO, striding fully from IDLE_HI (a start or a stop blends the two). */
 export const IDLE_LO = 0.15, IDLE_HI = 0.6;
+/** m/s (reference size): the run lengthens into the sprint between these (the player's 4.7 m/s walk key is a run,
+ * its 9.3 m/s run key a sprint: live.js WALK / RUN; the cadence stays ~3.3 steps/s, the stride grows). */
+export const RUN_LO = 5, RUN_HI = 8.5;
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */
 export const gaitClip = (id, speed) => gaitOf(L.m, id, speed);
 /** Pure (chars.json m): the clip plays exactly at the ground speed, timeScale = v / clip speed (no floor: a clip faster
@@ -364,19 +367,22 @@ export function gaitOf(m, id, speed) {
   return { name, timeScale: m.clips[name].speed ? g.hz * m.clips[name].duration : 1 };
 }
 const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Pure: the locomotion blend for a speed (m/s, world): w [[clip, weight], …] (idle, walk, run after the character's
+/** Pure: the locomotion blend for a speed (m/s, world): w [[clip, weight], …] (idle, walk, run, sprint after the character's
  * aliases; weights sum to 1) and hz, the gait cycles per second that keep the blended stride on the ground. Every
  * striding clip plays at timeScale hz × its duration from one shared phase (the clips all put the left foot down at
  * phase 0), so a start, a stop or a walk ↔ run change never mixes two gaits out of step and no clip outruns the ground. */
 export function gaitMix(m, id, speed, k = null) {
   const s = m.characters[id], v = Math.abs(speed) / s.scale, al = (n) => s.alias?.[n] || n;
-  const I = al("idle"), W = al("walk"), R = al("run"), cw = m.clips[W], cr = m.clips[R];
+  const I = al("idle"), W = al("walk"), R = al("run"), P = m.clips[al("sprint")] ? al("sprint") : R;
   const kw = k ? k[0] : sstep(IDLE_LO, IDLE_HI, v), kr = W === R ? 0 : k ? k[1] : sstep(WALK_MAX - GAIT_BLEND, WALK_MAX + GAIT_BLEND, v);
-  const stride = cw.stride + (cr.stride - cw.stride) * kr, dom = kr > 0.5 ? cr : cw;
+  const ks = P === R ? 0 : k ? k[2] : sstep(RUN_LO, RUN_HI, v);
+  const w = new Map([[I, 1 - kw]]), add = (n, x) => w.set(n, (w.get(n) || 0) + x);
+  add(W, kw * (1 - kr)); add(R, kw * kr * (1 - ks)); add(P, kw * kr * ks);
+  let st = 0, sw = 0, dom = m.clips[W], dw = -1; // (the blended stride: the striding clips' strides by weight)
+  for (const [n, x] of w) { const c = m.clips[n]; if (!c.speed) continue; st += x * c.stride; sw += x; if (x > dw) { dw = x; dom = c; } }
+  const stride = sw > 1e-9 ? st / sw : dom.stride;
   const hz = Math.min(v / stride, (GAIT_MAX * dom.speed) / dom.stride);
-  const w = [[I, 1 - kw], [W, kw * (1 - kr)]];
-  if (R !== W) w.push([R, kw * kr]);
-  return { w, hz, k: [kw, kr] };
+  return { w: [...w], hz, k: [kw, kr, ks] };
 }
 /** s: how fast the blend's weights follow the speed (a stop or a Shift goes through the blend zone in a frame or
  * two: the pose changes over ~0.1 s, never in one frame; the cadence follows the speed at once, feet planted). */
@@ -505,7 +511,7 @@ class Character {
     const t = gaitMix(L.m, this.id, this.gv).k, k = this.gk ||= [...t], e = 1 - Math.exp(-dt / GAIT_TAU);
     // (from a standstill the stride starts at GAIT_START: the left foot planted under the hips, as in the idle pose)
     if (k[0] < 0.01 && t[0] > k[0]) this.setPhase(GAIT_START);
-    k[0] += (t[0] - k[0]) * e; k[1] += (t[1] - k[1]) * e;
+    for (let i = 0; i < k.length; i++) k[i] += (t[i] - k[i]) * e;
     const g = gaitMix(L.m, this.id, this.gv, k), on = (a) => a.isScheduled() && a.enabled;
     const ref = [...this.mix].find((a) => on(a) && L.m.clips[a.getClip().name].speed);
     const phase = ref ? ref.time / ref.getClip().duration : (this.phase0 ?? GAIT_START);

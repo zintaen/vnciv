@@ -21,6 +21,7 @@ const D = {
   "Web swing": "Đu dây",
   "Hold to shoot a web where you aim and zip there": "Giữ phím để bắn dây tới chỗ đang ngắm và lao tới đó",
   "Wall run": "Chạy trên tường",
+  "L Shift": "Shift trái",
   "Hold the run key beside a wall in the air; jump to kick off": "Giữ phím chạy khi ở trên không cạnh một bức tường; nhảy để bật ra",
 };
 addDict("vi-fun", D);

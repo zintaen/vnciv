@@ -281,7 +281,7 @@ class Session {
     // where they stood last time in this scene, else (G1.5) a dry sidewalk facing an open view
     const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
-    this.yaw = st.yaw; this.ph = this.yaw;
+    this.yaw = st.yaw; this.ph = this.face = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
     this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); } });
@@ -434,11 +434,11 @@ class Session {
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
   /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
-   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), 30 once
-   *  idle. The settings' choice sets it. */
+   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
+   *  while fun mode is on (as a phone: acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.fun?.s.on || this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -465,15 +465,22 @@ class Session {
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g, moved = 0;
-    const pace = this.swim ? SWIM : paceOf(lookChar(this.lookCode()).id, !!this.fun?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
+    const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (car) this.vel[0] = this.vel[1] = 0;
     if (car) { // G5d: riding the bicycle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
       this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run") }));
-      this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
+      this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
       if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
       g = this.world.surface(this.px, this.py);
     } else {
-      s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, run ? pace[1] : stick && pace[0] === WALK ? STICK_WALK : pace[0], dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
+      let sp = pace[run ? 1 : 0];
+      const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
+      if (cy) { cy.t += dt; const v = (ix || iy) && !this.swim ? this.fun?.m.carried(cy, sp) ?? 0 : 0; if (v > sp) sp = v; else this.carry = null; }
+      // a stop (no key, still moving): the deceleration ends in step with the feet (live.js stopTau: the body comes to rest
+      // as the gait reaches its next feet-under-the-body phase), not mid-stride with a foot to slide back under it
+      const v0 = Math.hypot(this.vel[0], this.vel[1]);
+      if (ix || iy || v0 < 0.3 || this.swim) this.stopTau = null; else this.stopTau ??= this.me.userData.stopTau?.(v0) ?? null;
+      s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, sp, dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : this.stopTau ?? undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
       if (fg !== undefined) g = fg;
@@ -498,10 +505,13 @@ class Session {
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
-      this.me.rotation.y = Math.PI - this.ph;
+      this.face = L.turnFace(this.face ?? this.ph, this.ph, pace[run ? 1 : 0], dt); // (the figure turns toward the heading at a capped rate)
+      this.me.rotation.y = Math.PI - this.face;
     }
     const pose = car ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved, pose, rate: pose === "swim" ? SWIM[0] : 0 });
+    // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
+    // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0 });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
@@ -701,7 +711,7 @@ class Session {
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
       const out = this.live.getOff(this.me);
       if (!out) { this.toast(t("Stop first (S or ↓), then press E to get off.")); return; }
-      this.px = out.x; this.py = out.y; this.ph = out.yaw; this.near = null; this.checkNear(0); return;
+      this.px = out.x; this.py = out.y; this.ph = this.face = out.yaw; this.near = null; this.checkNear(0); return;
     }
     if (it.kind === "vehicle") {
       if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); }

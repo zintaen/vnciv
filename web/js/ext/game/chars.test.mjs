@@ -38,7 +38,8 @@ for (const [k, f] of Object.entries(man.files)) {
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   assert.ok(!json.images && !json.textures, "no textures");
   if (k !== "faces") total += gz.length;
-  assert.ok(gz.length <= (k === "faces" ? 450e3 : 200e3), `${f.file} ${gz.length} B over its cap`);
+  // people-fun (lazy, fun mode's clips): 30,516 B measured + 0.5 kB (owner 2026-12-08: continuous joints, the roll clip)
+  assert.ok(gz.length <= (k === "faces" ? 450e3 : k === "people-fun" ? 31016 : 200e3), `${f.file} ${gz.length} B over its cap`);
 }
 assert.equal(total, man.total_bytes);
 // the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 3.0 MB
@@ -93,6 +94,16 @@ assert.deepEqual(got, [`chars/${man.files["people-fun"].file}`], "loadPart: that
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).sort());
 assert.ok(C.hasClip("swim") && L.props.has("glider"), "the fun clips and the glider loaded");
 assert.equal(L.m.clips.dash.lazy, false, "the dash now in the gait blend");
+// every clip, key to key: no bone turns more than 30° (the sprint's and the dash's shins flipped 180° in one key, twice a
+// stride, a sitter's elbow as the cup came up: chars.py limb now keeps the limb plane's normal as both bones' x axis)
+for (const [name, clip] of L.clips) for (const tr of clip.tracks) {
+  if (!tr.name.endsWith(".quaternion")) continue;
+  const v = tr.values;
+  for (let i = 4; i < v.length; i += 4) {
+    const a = (2 * Math.acos(Math.min(1, Math.abs(v[i] * v[i - 4] + v[i + 1] * v[i - 3] + v[i + 2] * v[i - 2] + v[i + 3] * v[i - 1]))) * 180) / Math.PI;
+    assert.ok(a <= 30, `${name} ${tr.name} key ${i / 4}: ${a.toFixed(0)}° from the key before`);
+  }
+}
 
 const _v = new Vector3();
 /** world positions of the vertices mostly following `bone` (applyBoneTransform answers in the mesh's own space) */

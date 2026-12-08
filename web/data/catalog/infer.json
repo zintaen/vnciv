@@ -328,7 +328,9 @@
    "classes": [
     0,
     1,
-    2
+    2,
+    3,
+    4
    ],
    "every_m": 38,
    "sides": [
@@ -336,7 +338,7 @@
    ],
    "r": 0.2,
    "near_m": 25,
-   "note": "TCVN 259:2001 street lighting: lamp spacing about 3–4 × the mounting height (8–10 m)"
+   "note": "TCVN 259:2001 street lighting: lamp spacing about 3–4 × the mounting height (8–10 m); every street class to residential lit (owner 2026-12-08: lamps on all streets, not only the arterials)"
   }
  },
  "lanes": {

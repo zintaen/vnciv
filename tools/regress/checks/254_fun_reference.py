@@ -38,3 +38,21 @@ CHECKS = [
          expect="S.r[0] >= 2.3 && S.r[0] <= 2.5 && Math.abs(S.r[1] - 17.3) < 0.3 && S.r[2] && Math.abs(S.r[3] - 40) < 0.5 && S.r[4] >= 50 && S.r[4] <= 60 && S.r[5] < 2.5"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]
+
+# The camera follows as the reference's (acceptance 2026-12-08, its own camera read each frame): it trails ~0.075 s, so
+# the web's 40 m/s launch on open ground puts it at most ~8 m from the player (the reference 8.3; it trailed 19 m at
+# CAM_LAG 0.35) and a glide at 12 m/s ~6 m (the reference 6.2; was 9.7). Game time stepped (window blurred, the mode's
+# update at 60 Hz), the camera read each frame.
+_CAMERA = ("(async () => { " + _H +
+           " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const cam = W.camera.position, P = G.me.position; let far = 0;"
+           " const step = (s) => { for (let i = 0; i < Math.round(s * 60); i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); far = Math.max(far, cam.distanceTo(P)); } };"
+           " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+           "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55; if (W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0) >= 1) s = [x, y, a]; } }"
+           " if (!s) return ['no open ground'];"
+           " const pitch = G.pitch, home = () => { G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; G.orbitT = -1e9; step(0.5); far = 0; }, out = {};"
+           " home(); k('keydown', 'r'); step(0.5); k('keyup', 'r'); step(1.5); out.web = Math.round(far * 10) / 10;"
+           " home(); k('keydown', 'c'); __skip(2000); k('keyup', 'c'); for (let i = 0; i < 300 && !(G.fun.b.air && G.fun.b.vz < 1); i++) step(1 / 60); k('keydown', 'x'); k('keyup', 'x'); k('keydown', 'w'); step(2); far = 0; step(2); k('keyup', 'w');"
+           " out.glide = Math.round(far * 10) / 10; dispatchEvent(new Event('focus')); return out; })()")
+CHECKS.append(dict(name="fun: the camera trails as the reference's: ≤ 9 m from the player on the web, ≤ 7 m gliding",
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAMERA),
+                   expect="S.r.web <= 9 && S.r.glide <= 7 || (console.log(JSON.stringify(S.r)), false)"))

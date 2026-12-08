@@ -590,13 +590,25 @@ class Session {
       const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
       let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist, pit = this.pitch, arm = 1, len = want;
       let ex = 0, ey = 0, ez = 0;
-      for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
-        const c = Math.cos(pit) * want;
-        const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
-        ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
+      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
+      const cast = (p) => {
+        const c = Math.cos(p) * want;
+        ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
         arm = B.ray(tx, py, L.CAM.aim + hz, tx + ex, py + ey, L.CAM.aim + hz + ez);
-        if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
+        return arm * len >= Math.min(len, 6);
+      };
+      // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens: the least rise that clears
+      // (0.05 rad steps, then halved 4 times: a rise that follows the wall's edge smoothly, not in 0.7 m steps); it rises at
+      // once and settles back gently (~0.25 s), so an edge at the arm's tip no longer flips it each frame
+      while (!cast(pit) && pit < 1.35) pit = Math.min(1.35, pit + 0.05);
+      if (pit > this.pitch && pit < 1.35) {
+        let lo = Math.max(this.pitch, pit - 0.05);
+        for (let i = 0; i < 4; i++) { const m = (lo + pit) / 2; if (cast(m)) pit = m; else lo = m; }
+        cast(pit);
       }
+      const up = pit - this.pitch, u0 = this.camUp ?? up; // (the rise over the player's own pitch: a drag still turns at once)
+      this.camUp = up >= u0 || !(dt > 0) ? up : u0 + (up - u0) * Math.min(1, dt * 4);
+      if (this.camUp !== up) cast(this.pitch + this.camUp);
       const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
       const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
       this.camD = len * this.camF;

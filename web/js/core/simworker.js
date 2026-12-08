@@ -15,7 +15,7 @@ const si = (s) => { let i = sIdx.get(s); if (i === undefined) { i = strings.leng
 
 /** The drive graph both views use for a scene: the core roads doc (or that doc already decoded with DRIVEN: core), else
  *  the scene's own rows. */
-export const graphFor = ({ doc = null, core = doc ? decodeRoads(doc, DRIVEN) : null, roads = [], half }) => buildGraph(roads, { half, core });
+export const graphFor = ({ doc = null, core = doc ? decodeRoads(doc, DRIVEN) : null, roads = [], half, at = null }) => buildGraph(roads, { half, core, at });
 
 export function handle(m) {
   if (m.type === "open") { sims.set(m.key, createWorldSim(graphFor(m), { scene: m.scene, tourist: !!m.tourist })); return null; }

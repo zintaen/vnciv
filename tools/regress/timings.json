@@ -255,6 +255,7 @@
 "rules 2D: the surf stays on the coast: every wash point in the OSM coast's band within 500 m of it (whole mainland coast) [models]": 14,
 "season calendar: one home (📊 an=when); an old layers=…seasoncal link opens it, no Map-panel row; a picked month drives the rice layer": 5,
 "share image file name and saved caption": 7,
+"signals3d: on the street tiles the lights stand per approach, change phase together (opposing green together, crossing never), and the tile's vehicles stop at red, over 75 stepped seconds": 127,
 "slow extensions: a deep link keeps view=city (an old year= is dropped)": 5,
 "squares 2D: every scene square's built area is covered by its real building footprints (sprites, s 40)": 331,
 "sweep: Hoàng Sa and the shelf: no hex outline round the islands, no blank blocks on the shelf and coast (fewer than 6 flat 24 px blocks; open sea far out may be flat between wave marks); the world's edge fades": 21,

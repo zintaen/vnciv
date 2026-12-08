@@ -2075,6 +2075,14 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   Within 140 m (phone 70 m) the models go through the kit's instancing (LOD, view wedge); the faces of the nearest 16
   (phone 6) within 70 m (40 m) are drawn, textures cached (48). The nature pack (136 kB) is fetched on the first
   approach to one. `world.stats.signs` = {spots, near, faces}.
+* **Traffic lights** (systems/signals.js, catalog `prop.street.traffic_light`, kit pack `signals`): one head per
+  approach of every signalled node (core/graph.js lights) at its stop line (core/traffic.js stopLine), 0.9 m past the
+  drawn kerb on the drivers' right, facing them (world/heads.js `signalHeads`), within 220 m of the camera (≤ 400);
+  the lit lens is the controller's phase at the sims' clock (Date.now: `headState`, core/graph.js `phaseAt`), the one
+  the vehicles obey. The scene's from live.js's graph, the tiles' planned on each tile's graph (detail/tiles.js plan
+  `heads`); a tile's graph and its sim are built with `at` (the tile's origin in the shared frame: core/graph.js hashes
+  a group's offset from its first node there, and breaks the axes' class ties by heading), so two tiles holding one
+  junction give it the same phases. The OSM traffic_light things are not drawn as stand-ins any more.
 * **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
   at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
   wait at the kerb (6–25 s, illustrative: not read from the signals), across, along the other sidewalk and back; all

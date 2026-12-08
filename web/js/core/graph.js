@@ -15,7 +15,9 @@
 // - traffic lights (illustrative, no signal data): at nodes with 3+ roads where a secondary-or-bigger road meets or
 //   crosses another one (both axes, split at 45° from the biggest road's heading); nodes within 35 m share one
 //   controller (dual carriageways, big junctions); a 60 s cycle (25 s green, 3 s yellow, 2 s all red per axis),
-//   offset by a hash of the group.
+//   offset by a hash of the group (with `at`, the graph's origin in a shared frame: of the group's first node there, so
+//   two street tiles' graphs that both hold a junction give it the same phases); the axes from its biggest road (ties:
+//   the heading nearest east, mod π).
 import { allowed as canGo, forbidden } from "./roads.js";
 
 export const LANE_W = 3.25; // m (illustrative)
@@ -47,7 +49,7 @@ export function limitOf(e, group = "car") {
  * (Float64Array flat), cum (Float64Array), len, cls, lanes, urban, dual, expressway}], near(x, y, maxD), stats}.
  * Options: lines (country road lines), half (the scene's half_m; country lines inside are dropped).
  */
-export function buildGraph(roads = [], { lines = [], half = Infinity, core = null } = {}) {
+export function buildGraph(roads = [], { lines = [], half = Infinity, core = null, at = null } = {}) {
   const polys = []; // {cls, urban, expressway, p: [x, y, …]}
   if (!core) for (const r of roads) if (r[0] <= 4 && r.length >= 5) polys.push({ cls: r[0], urban: true, expressway: false, p: r.slice(1) });
   for (const l of lines) { // country roads outside the scene square, cut exactly at its edge
@@ -98,7 +100,7 @@ export function buildGraph(roads = [], { lines = [], half = Infinity, core = nul
   for (const o of polys) for (let i = 0; i < o.p.length; i += 2) { const k = key(o.p[i], o.p[i + 1]); uses.set(k, (uses.get(k) || 0) + 1); }
   const nodes = [], nodeOf = new Map(), edges = [];
   if (core) { // the world core's OSM graph (core/roads.js decodeRoads(doc, DRIVABLE)): true junctions, no snapping
-    for (const n of core.nodes) { const k = key(n.x, n.y); if (!nodeOf.has(k)) nodeOf.set(k, nodes.length); nodes.push({ x: n.x, y: n.y, e: [], ctrl: n.ctrl }); }
+    for (const n of core.nodes) { const k = key(n.x, n.y); if (!nodeOf.has(k)) nodeOf.set(k, nodes.length); nodes.push({ x: n.x, y: n.y, e: [], ctrl: n.ctrl, cross: n.cross }); }
     for (const c of core.edges) {
       const cls = Math.min(4, c.cls), rule = cls <= 1 ? 2 : 1;
       const lanesF = c.oneway < 0 ? 0 : c.lanesF || rule, lanesB = c.oneway > 0 ? 0 : c.lanesB || rule;
@@ -161,12 +163,17 @@ export function buildGraph(roads = [], { lines = [], half = Infinity, core = nul
   for (const i of cand) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(i); }
   let lights = 0, signals = 0;
   for (const [r, members] of groups) {
-    let refE = null, refH = 0;
-    for (const i of members) for (const id of nodes[i].e) if (!refE || edges[id].cls < refE.cls) { refE = edges[id]; refH = outHeading(edges[id], i); }
+    let refE = null, refH = 0, refK = 0;
+    for (const i of members) for (const id of nodes[i].e) {
+      const h = outHeading(edges[id], i), k = ((h % Math.PI) + Math.PI) % Math.PI;
+      if (!refE || edges[id].cls < refE.cls || (edges[id].cls === refE.cls && k < refK - 1e-6)) { refE = edges[id]; refH = h; refK = k; }
+    }
     const axes = members.map((i) => new Map(nodes[i].e.map((id) => [id, Math.abs(Math.cos(outHeading(edges[id], i) - refH)) >= Math.SQRT1_2 ? 0 : 1])));
     const big = [0, 1].map((k) => members.some((i, m) => nodes[i].e.some((id) => axes[m].get(id) === k && edges[id].cls <= 2)));
     if (!core && (!big[0] || !big[1])) continue; // secondary or bigger on both axes, else no conflict worth a light
-    const offset = hash(r * 7919 + 13) * LIGHT.cycle;
+    let first = members[0];
+    if (at) for (const i of members) if (nodes[i].x < nodes[first].x || (nodes[i].x === nodes[first].x && nodes[i].y < nodes[first].y)) first = i;
+    const offset = (at ? hash(Math.imul(Math.round(nodes[first].x + at[0]), 73856093) ^ Math.imul(Math.round(nodes[first].y + at[1]), 19349663)) : hash(r * 7919 + 13)) * LIGHT.cycle;
     members.forEach((i, m) => { if (nodes[i].e.length >= 3 || nodes[i].ctrl === "traffic_signals") { nodes[i].light = { offset, axis: axes[m], group: r }; lights++; } });
     signals++;
   }
@@ -279,9 +286,12 @@ function nearIndex(g) {
 /** Light at node n for a vehicle arriving on edge id at time t (s) → "green" | "yellow" | "red" | null (no light). */
 export function lightAt(g, n, edgeId, t) {
   const L = g.nodes[n].light;
-  if (!L) return null;
-  const ax = L.axis.get(edgeId) ?? 0, c = LIGHT.cycle / 2;
-  const u = (((t + L.offset) % LIGHT.cycle) + LIGHT.cycle) % LIGHT.cycle - ax * c;
+  return L ? phaseAt(L.offset, L.axis.get(edgeId) ?? 0, t) : null;
+}
+/** The phase of axis ax (0 | 1) of a controller with this offset at time t (s) → "green" | "yellow" | "red". */
+export function phaseAt(offset, ax, t) {
+  const c = LIGHT.cycle / 2;
+  const u = (((t + offset) % LIGHT.cycle) + LIGHT.cycle) % LIGHT.cycle - ax * c;
   const v = ((u % LIGHT.cycle) + LIGHT.cycle) % LIGHT.cycle;
   return v < LIGHT.green ? "green" : v < LIGHT.green + LIGHT.yellow ? "yellow" : "red";
 }

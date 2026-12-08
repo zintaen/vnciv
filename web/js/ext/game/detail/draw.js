@@ -304,7 +304,7 @@ export function createDetail(o) {
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
-    e.sim?.close(); e.sim = null; e.drive = null; e.grid = null; e.block = null; e.shown = false;
+    e.sim?.close(); e.sim = null; e.drive = null; e.L = null; e.grid = null; e.block = null; e.shown = false;
     if (e.born && e.g) e.died = at; else { drop(e); tiles.delete(e.key); }
     rects();
   }
@@ -440,6 +440,28 @@ export function createDetail(o) {
     }
     return best;
   }
+  /** A drawn tile's plan list in scene metres (positions through the frame, headings and yaws turned by its angle). */
+  const toScene = (e, list, f) => list.map((q) => {
+    const [x, y] = f.toL(q.x + e.ox, q.y + e.oy), o = { ...q, x, y };
+    if (q.sx != null) [o.sx, o.sy] = f.toL(q.sx + e.ox, q.sy + e.oy);
+    if (q.h != null) o.h = q.h - f.angle;
+    if (q.yaw != null) o.yaw = q.yaw - f.angle;
+    if (q.ux != null) { const c = Math.cos(f.angle), sn = Math.sin(f.angle); o.ux = q.ux * c + q.uy * sn; o.uy = -q.ux * sn + q.uy * c; }
+    return o;
+  });
+  /** A drawn tile's plan list k (heads) within r of scene point (x, y), in scene metres (cached per tile). */
+  function near(k, x, y, r) {
+    const f = F(), [X, Y] = f.toM(x, y), out = [];
+    for (const e of at(X, Y, r)) {
+      if (!e.born || !e.plan[k]?.length) continue;
+      const L = (e.L ??= {})[k] ??= toScene(e, e.plan[k], f);
+      for (const q of L) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) out.push(q);
+    }
+    return out;
+  }
+  /** The traffic lights of the drawn tiles within r of scene point (x, y), in scene metres (tiles.js plan heads,
+   *  world/heads.js: their phase is the tile sim's own, headState). */
+  const heads = (x, y, r) => near("heads", x, y, r);
   /** The tiles' traffic near scene point (px, py) at time t: each tile's shared sim (opened within R.sim, closed past
    *  1.3 ×), its agents inside the tile and outside the square (faded over 20 m at the tile's edges), in scene metres,
    *  within r of the player, appended to out. */
@@ -450,7 +472,7 @@ export function createDetail(o) {
     for (const e of tiles.values()) {
       if (!e.plan?.core || e.died != null) continue;
       const H = e.H, d = Math.max(Math.abs(PX - e.ox) - H, Math.abs(PY - e.oy) - H, 0);
-      if (!e.sim && d < R.sim * M_) e.sim = createSharedSim({ scene: `st:${e.key}`, doc: e.plan.core, half: H });
+      if (!e.sim && d < R.sim * M_) e.sim = createSharedSim({ scene: `st:${e.key}`, doc: e.plan.core, half: H, at: [(e.plan.T.map?.x || 0) * M_, -(e.plan.T.map?.y || 0) * M_] }); // (at: as tiles.js plan's graph, its lights' phases)
       else if (e.sim && d > R.sim * M_ * 1.3) { e.sim.close(); e.sim = null; }
       if (!e.sim) continue;
       ns++;
@@ -477,7 +499,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

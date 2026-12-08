@@ -46,8 +46,10 @@ export function panel(el, s, onChange, K) {
   const row = (id, label, hint, on, key) => `<div class="gm-fun-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="gm-check" style="flex:1"><input type="checkbox" data-fun="${id}"${on ? " checked" : ""} style="padding:0"> <span>${esc(t(label))}<br><small class="gm-muted">${esc(t(hint))}</small></span></label>${key ? `<button type="button" class="gm-btn gm-fun-key" style="min-width:64px" data-key="${id}" aria-label="${esc(t("Key for {what}", { what: t(label) }))}">${esc(K.name(key))}</button>` : ""}</div>`;
   const draw = () => {
     el.innerHTML = `<fieldset class="gm-fs gm-fun" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:6px">
-      ${row("on", "Fun mode", "Traversal toys, each with its own switch", s.on, K.get("jump"))}
-      ${s.on ? `<div class="gm-fun-toys" style="display:grid;gap:6px;padding-left:22px">${TOYS.map((x) => row(x.id, x.label, x.hint, s.toys[x.id], x.key && K.get(x.id))).join("")}</div>` : ""}</fieldset>`;
+      <div class="gm-fun-master">${row("on", "Fun mode", "Traversal toys, each with its own switch", s.on, null)}</div>
+      <div class="gm-fun-toys${s.on ? "" : " gm-off"}" style="display:grid;gap:6px">${TOYS.map((x) => row(x.id, x.label, x.hint, s.toys[x.id], x.key && K.get(x.id))).join("")}</div></fieldset>`;
+    // (owner 2026-12-08, the reference's tab: the master switch in its own framed card, the toys always listed under it,
+    // dimmed while it is off, still switchable)
   };
   draw();
   el.onchange = (e) => { // (properties, not listeners: the tab body is shared, mode/settings.js renderTab clears them)

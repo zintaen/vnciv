@@ -130,4 +130,45 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-aimzone::before { left: 0; border-right: 0; } .gm-aimzone::after { right: 0; border-left: 0; }
 .gm-aimring { position: absolute; width: 14px; height: 14px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid rgba(246,238,242,.85); border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.35); }
 @media (max-width: 700px) { .gm-aimzone { left: 27%; width: 46%; } }
+/* --- the reference's HUD (owner 2026-12-08): its places, sizes and type; our glass ---------------------------------------- */
+.gm-set { z-index: 3; top: 66px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 78px); padding: 22px 20px 16px; font-weight: 300;
+  transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1), display .3s allow-discrete, overlay .3s allow-discrete; }
+.gm-set[hidden] { display: none; opacity: 0; transform: translateY(-8px) scale(.98); }
+@starting-style { .gm-set { opacity: 0; transform: translateY(-8px) scale(.98); } }
+.gm-settitle { margin: 0 0 14px; font: 400 12px var(--sans, system-ui); letter-spacing: .34em; text-transform: uppercase; color: var(--hud-ink); opacity: .72; }
+.gm-set .gm-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; margin: 0 0 12px; border: 0; border-bottom: 1px solid rgba(246,238,242,.14); }
+.gm-set .gm-tabs .gm-tab { flex: none; font-size: 11px; font-weight: 400; letter-spacing: .22em; padding: 6px 0 9px; margin-right: 18px; border-radius: 0; background: none; border: 0; border-bottom: 1px solid transparent; }
+.gm-set .gm-tabbody h4 { margin: 14px 0 6px; font-size: 10px; font-weight: 400; letter-spacing: .26em; opacity: .62; color: var(--hud-ink); }
+.gm-set .gm-krow > span, .gm-set .gm-srow { font-size: 14px; font-weight: 300; }
+.gm-set :is(.gm-kcap, .gm-fun-key) { min-width: 92px; min-height: 30px; padding: 3px 8px; font-size: 12px; font-weight: 400; letter-spacing: .04em; text-transform: none; }
+.gm-fun-master { border: 1px solid rgba(246,238,242,.22); border-radius: 12px; padding: 14px 16px; margin-bottom: 6px; }
+.gm-fun-master .gm-check > span { font-size: 15px; letter-spacing: .3em; text-transform: uppercase; font-weight: 400; }
+.gm-fun-master .gm-check small { letter-spacing: 0; text-transform: none; font-style: italic; }
+.gm-fun-toys .gm-fun-row { padding: 8px 0; border-top: 1px solid rgba(246,238,242,.1); }
+.gm-fun-toys small { font-style: italic; }
+.gm-fun-toys.gm-off { opacity: .45; transition: opacity .2s; }
+.gm-setfoot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; padding-top: 14px; }
+.gm-setfoot .gm-btn { min-height: 38px; padding: 8px 10px; border-radius: 999px; font-size: 11px; font-weight: 400; letter-spacing: .26em; text-transform: uppercase; background: none; }
+.gm-setfoot .gm-resume { grid-column: 1 / -1; background: rgba(246,238,242,.08); }
+.gm-chatbtn { left: 18px; right: auto; bottom: 18px; width: auto; height: 32px; padding: 0 8px 0 12px; border-radius: 999px; display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
+.gm-chatbtn kbd { font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid rgba(246,238,242,.45); border-radius: 4px; }
+.gm:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: hidden; }
+.gm-touch .gm-chatbtn { left: auto; right: 12px; bottom: auto; top: 64px; width: auto; height: 32px; padding: 0 14px; }
+.gm-touch .gm-chatbtn kbd { display: none; }
+.gm-touch:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: visible; }
+.gm-prompt { bottom: 62px; }
+.gm-prompt kbd { border: 0; min-width: 0; height: auto; padding: 0; margin-right: 14px; font-size: 13px; letter-spacing: .24em; }
+.gm-touch .gm-prompt { bottom: 192px; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); letter-spacing: .06em; text-transform: none; font-size: 14px; }
+.gm-touch .gm-prompt kbd { display: inline-grid; min-width: 26px; height: 26px; margin-right: 12px; border: 1px solid rgba(246,238,242,.7); border-radius: 7px; letter-spacing: 0; }
+.gm-touch .gm-jumpbtn { width: 76px; height: 76px; right: 18px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+.gm-touch .gm-funbtn { right: 106px; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } .gm-touch .gm-fun-swing { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }
+.gm-touch .gm-stick { display: block; left: 0; top: 30%; bottom: 0; width: 55%; height: auto; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.gm-stick .gm-knob { left: 0; top: 0; width: 0; height: 0; background: none; }
+.gm-toast > div { animation: gm-tin .25s ease-out both; } .gm-toast > div.gm-out { animation: gm-tout .3s ease-in both; }
+@keyframes gm-tin { from { opacity: 0; transform: translateY(-6px); } } @keyframes gm-tout { to { opacity: 0; transform: translateY(-6px); } }
+html.no-motion :is(.gm-set, .gm-toast > div) { transition: none; animation: none; }
+@media (max-width: 700px) {
+  .gm:has(.gm-set:not([hidden])) .gm-hud { visibility: visible; } /* (the reference's: the minimap and the clock stay over the open panel's top) */
+  .gm-set { top: 66px; right: 12px; left: 12px; width: auto; max-height: calc(100% - 78px); }
+}
 `;

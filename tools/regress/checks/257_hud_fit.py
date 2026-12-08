@@ -9,7 +9,7 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 # Every visible box of the mode (its children, and the top bar's and the HUD's: holders, not boxes; the canvas, the
 # overlays and the landmark's passing title aside), each pair that overlaps by more than 1 px both ways, and any box
 # past the screen's edge. Measured here, not by hud.js's own pass (settle): the check sees what the player sees.
-_FIT = ("(() => { const root = document.querySelector('.gm'), SKIP = /\\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\\b/, GROUP = /\\b(gm-top|gm-hud)\\b/, boxes = [];"
+_FIT = ("(() => { const root = document.querySelector('.gm'), SKIP = /\\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle|gm-stick)\\b/, GROUP = /\\b(gm-top|gm-hud)\\b/, boxes = [];"
         " const take = (e) => { if (typeof e.className !== 'string' || SKIP.test(e.className)) return; const cs = getComputedStyle(e), r = e.getBoundingClientRect();"
         "  if (GROUP.test(e.className)) { for (const c of e.children) take(c); return; }"
         "  if (r.width >= innerWidth - 1 && r.height >= innerHeight - 1) return;"  # (a whole-view overlay: the aim frame)

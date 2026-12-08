@@ -32,7 +32,7 @@ CHECKS = [
          expect="S.r[0] === 'X,C,G,K' && S.r[1] && S.r[2] === true && S.r[3] > 10 || (console.log(JSON.stringify(S.r)), false)"),
     # A player who rebound the jump only takes the new defaults.
     dict(name="fun keys: a player who rebound another key gets the new defaults",
-         url="#game=hn", ready="!!window.__app", init=_SAVE + " localStorage.setItem('vnciv-game-keys', JSON.stringify({jump: 'q'}))",
+         url="#game=hn", ready="!!window.__app", init=_SAVE + " localStorage.setItem('vnciv-game-keys', JSON.stringify({jump: 'u'}))",
          steps=_STEPS("(async () => { " + _H + " return pick(await caps()); })()"),
          expect="S.r === 'X,C,G,K' || (console.log(JSON.stringify(S.r)), false)"),
     # A player who put the photo on X (the right turn swapped onto C) keeps both; the glider and the charge jump keep G and K,

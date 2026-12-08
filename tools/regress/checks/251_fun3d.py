@@ -89,7 +89,7 @@ CHECKS.append(dict(name="fun3d: the \"Chế độ vui\" tab: old fun keys move i
                    url="#game=hn", ready="!!window.__app",
                    init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.removeItem('vnciv-game-keys'); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: false, toys: {}, keys: {jump: ' ', charge: 'u', glider: 'g', swing: 'r'}}))",
                    steps=_STEPS(_TAB),
-                   expect="S.r.moved.join() === 'true,u' && S.r.off.join() === 'false,1' && S.r.on[0] === 7 && S.r.on[1] === 'Space,R,G,U' && S.r.rebound === 'Space,R,G,Y'"
+                   expect="S.r.moved.join() === 'true,u' && S.r.off.join() === 'false,1' && S.r.on[0] === 7 && S.r.on[1] === 'Space,R,X,U' && S.r.rebound === 'Space,R,X,Y'"
                           " && S.r.listed.split(',').length === 4 && S.r.listed.includes('Y') && S.r.glider.join() === 'false,true' || (console.log(JSON.stringify(S)), false)"))
 
 # No interaction prompt off the ground (features/fun.js S.air: a jump, the glider, the swing, a wall run; mode.js

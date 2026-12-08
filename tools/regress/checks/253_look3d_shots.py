@@ -77,11 +77,17 @@ _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)
 # the baseline (software GL, 1440×900, DPR 1): two local software-GL runs of main 55b8fee1 with the clock pinned and the
 # country in (CI's runs of the same matched within 1 % where its country had loaded: street dusk sharp 327 / 322, far
 # luma 73.9 / 73.8; its noon shots had none yet); the lowest detail, the highest shimmer and haze, the mean luma, the
-# lowest spread
+# lowest spread.
+# Moved with #169 (the cascaded sun and the new grade; two local software-GL runs of #175 with the country in, 34 tiles):
+# the luma means rise with the brighter day and the warm golden dusk the owner reviewed and accepted (2026-12-08); the
+# detail that improved (sharp, ground, fill, the near and far spreads) is raised to the lower of the two runs. The day's
+# lift is light, not exposure (systems/sky.js DAY_SUN, DAY_SKY): an exposure of 1.3 pushed the far haze and the pale far
+# city from 200 m up into ACES's shoulder (far spread 13.4 against 19.7); now 20.7. Air shimmer 3.91 → 3.95: shimmer is
+# absolute luma and the air view's near contrast rose a third (spread 40.5 → 54.1); per unit of it shimmer fell (0.097 → 0.095).
 BASE = {
-    "street-noon": {"sharp": 782, "ground": 41.2, "shimmer": 3.97, "fill": 0.85, "haze": 0.003, "sky": [105.2, 58.4], "far": [117.6, 44.8], "near": [150.1, 27.7]},
-    "air-noon": {"sharp": 850, "ground": 1366, "shimmer": 3.91, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [199.3, 19.7], "near": [134.1, 40.5]},
-    "street-dusk": {"sharp": 322, "ground": 12.2, "shimmer": 2.28, "fill": 0.83, "haze": 0.004, "sky": [72.4, 30.7], "far": [73.8, 33.2], "near": [70.3, 18.8]},
+    "street-noon": {"sharp": 1050, "ground": 317, "shimmer": 3.97, "fill": 0.89, "haze": 0.003, "sky": [115.3, 58.4], "far": [140.3, 51.5], "near": [182.0, 35.9]},
+    "air-noon": {"sharp": 1519, "ground": 2788, "shimmer": 3.95, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.4, 20.7], "near": [161.4, 54.1]},
+    "street-dusk": {"sharp": 359, "ground": 12.9, "shimmer": 2.28, "fill": 0.877, "haze": 0.004, "sky": [84.5, 32.7], "far": [86.7, 34.4], "near": [81.8, 19.7]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

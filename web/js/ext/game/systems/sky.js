@@ -18,7 +18,9 @@ export function haze(n0, f0, k) {
 /** The cascaded sun's shadow range (m from the camera): past it the haze and the far tiles carry no sun shadow. */
 export const SUN_FAR = 170;
 // the light rig's balance (tools/regress/checks/260_light3d.py holds the look they give)
-const KEY = 0.45, FILL = 0.15, MOON = 0.28, DAY_EXP = 0.3, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
+// (the day's lift is light on the surfaces, DAY_SUN and DAY_SKY, not exposure: an exposure of 1.3 lifted the sky and the
+// far haze with it, into ACES's shoulder, and from 200 m up the pale far city and the haze over it went flat; 253_look3d_shots)
+const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
 register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   const { scene, camera, renderer, phone, sky } = w;
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
@@ -82,8 +84,8 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       const dusk = el >= 0 ? lo : Math.max(0, 1 + el / 0.12); // the low sun and the first minutes after it (the post grade warms it)
       // a strong key and a weaker sky fill by day (shadows read; the old fill flattened them), a soft moon at night;
       // the night's fill a warm purple (owner 2026-12-08: dark streets with pools of lamp light, never black or navy)
-      sun.intensity = el < 0 ? MOON : (0.45 + 1.55 * day) * (1 + KEY * day);
-      hemi.intensity = (0.75 + 0.25 * day) * (1 - FILL * day);
+      sun.intensity = el < 0 ? MOON : (0.45 + 1.55 * day) * (1 + KEY * day) * (1 + DAY_SUN * day);
+      hemi.intensity = (0.75 + 0.25 * day) * (1 - FILL * day) * (1 + DAY_SKY * day);
       hemi.color.set(el < 0 ? NIGHT_SKY : "#dfeaff").lerp(new Color("#ffc07a"), dusk * 0.5); // (dusk: a golden sky fill) hemi.groundColor.set(el < 0 ? NIGHT_GROUND : "#b49a78");
       const [top, mid, hor] = day < 0.5 ? mix3(SKY.night, SKY.dusk, day * 2) : mix3(SKY.dusk, SKY.noon, (day - 0.5) * 2);
       const du = domeU;
@@ -100,7 +102,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       // lamps and windows: in from a sun 0.15 high (about 17:30), full at sunset, and on through the night
       const lit = Math.max(night, Math.min(1, Math.max(0, (0.15 - el) / 0.15)));
       NIGHT.uLamps.value = lit;
-      renderer.toneMappingExposure = 1.0 + day * DAY_EXP + dusk * DUSK_EXP + night * NIGHT_EXP; // (night was 0.45: lit windows and lamps blew out into white blobs; day and dusk brighter: the reference's airy noon and golden dusk)
+      renderer.toneMappingExposure = 1.0 + dusk * DUSK_EXP + night * NIGHT_EXP; // (night was 0.45: lit windows and lamps blew out into white blobs; dusk brighter: the reference's golden dusk)
       Object.assign(d, { day, night, lit, el, top, hor, sunDir, dusk });
     },
     dispose() { rain?.dispose(); rain = null; },

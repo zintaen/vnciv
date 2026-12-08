@@ -6,7 +6,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 _SAVE = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
          " localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {}}))")
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000)
-# The HUD's own buttons (⚙️, chat, a phone's first person and jump) are round glass (a see-through fill with a backdrop
+# The HUD's own buttons (⚙️, chat) are round glass (a see-through fill with a backdrop
 # blur, ≥ 44 px) with line icons, not emoji; the interaction prompt is a key cap and text on the view, no box; the panel
 # is glass too, its switches are switches (40 x 22); on a phone, the open panel hides the HUD under it. Nothing but the
 # HUD on the view (owner 2026-12-08): no online note, event pill, ← Atlas or sources there; ← Atlas and the sources are
@@ -16,7 +16,7 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 _HUD = ("(async () => { const G = __game, Q = (s) => document.querySelector(s), T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
         " const alpha = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); return m ? +(m[1].split(',')[3] ?? 1) : 1; };"
         " const glass = (e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return alpha(s.backgroundColor) <= 0.5 && /blur/.test(s.backdropFilter || s.webkitBackdropFilter) && (s.borderRadius === '50%' || parseFloat(s.borderRadius) >= r.width / 2 - 1) && r.width >= 44 && !!e.querySelector('svg') && !/\\p{Extended_Pictographic}/u.test(e.textContent); };"
-        " const btns = ['.gm-gear', '.gm-chatbtn', ...(G.el.classList.contains('gm-touch') ? ['.gm-fpbtn', '.gm-jumpbtn'] : [])].map((s) => [s, !!Q(s) && glass(Q(s))]).filter(([, ok]) => !ok).map(([s]) => s);"
+        " const btns = ['.gm-gear', '.gm-chatbtn'].map((s) => [s, !!Q(s) && glass(Q(s))]).filter(([, ok]) => !ok).map(([s]) => s);"
         " const p = Q('.gm-prompt'); p.hidden = false; p.innerHTML = '<kbd>B</kbd>Test'; const ps = getComputedStyle(p), ks = getComputedStyle(p.querySelector('kbd'));"
         " const prompt = [alpha(ps.backgroundColor) === 0, ps.borderTopStyle === 'none' || parseFloat(ps.borderTopWidth) === 0, ps.textTransform, alpha(ks.backgroundColor) === 0 || ks.display === 'none']; p.hidden = true;"
         " G.toast('Đã đóng dấu: Hà Nội'); await T(100); const toast = (() => { const e = Q('.gm-toast > div:last-child'), s = getComputedStyle(e); return alpha(s.backgroundColor) <= 0.5 && /blur/.test(s.backdropFilter || s.webkitBackdropFilter); })();"
@@ -37,4 +37,4 @@ CHECKS = [dict(name=f"hud: round glass buttons with line icons, a boxless prompt
                url="#game=hn", ready="!!window.__app", init=_SAVE, **({"phone": True, "vp": (390, 844)} if ph else {}),
                steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                expect=f"S.r.btns.length === 0 && S.r.prompt.join() === 'true,true,uppercase,true' && S.r.panel[0] && S.r.panel[1] === 40 && S.r.panel[2] === 22 && S.r.panel[3] === '{'hidden' if ph else 'visible'}' && S.r.view.length === 0 && S.r.inPanel && S.r.note && S.r.toast && S.r.place && S.r.credit && S.r.tap && S.r.labels.join() === 'true,true,true,true'"
-                      " || (console.log(JSON.stringify(S.r)), false)") for ph in (False, True)]
+                      " || (console.log(JSON.stringify(S.r)), false)") for ph in (False,)]  # (the 3D is desktop-only, owner 2026-12-08)

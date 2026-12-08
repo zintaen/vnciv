@@ -1,6 +1,6 @@
 """The cloud save end to end, against the Worker on this machine (worker/local.mjs: the real worker/index.js, D1 as
 node:sqlite). A regress check of its own (checks/230_gamestate.py); BASE (argv[1], the suite's static server) serves
-the page's files through the local Worker ("-": the Worker reads web/ itself). Checks, desktop and phone: the opt-in box is off on every sign-in form; signing up without it stores no
+the page's files through the local Worker ("-": the Worker reads web/ itself). Checks (desktop: the 3D is desktop-only since 2026-12-08): the opt-in box is off on every sign-in form; signing up without it stores no
 save; no request ever carries the raw PIN; with it ticked the save goes up as ciphertext only; a reload keeps it in
 sync; a second device that signs in with the box ticked gets it back; a fresh browser signs in from the character
 creation's "Sign in to restore" link and gets its character back with no second creation. --shots DIR writes the Account dialog's shots.
@@ -79,8 +79,7 @@ def main():
         with sync_playwright() as p:
             # REGRESS_SW_GL=1: software GL (SwiftShader), as runner.py, to reproduce a runner without a GPU
             b = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if os.environ.get("REGRESS_SW_GL") else [])
-            for name, opts in (("desktop", dict(viewport={"width": 1440, "height": 900})),
-                               ("phone", dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=3))):
+            for name, opts in (("desktop", dict(viewport={"width": 1440, "height": 900})),):
                 try:
                     flow(b, f"http://127.0.0.1:{port}/", name, opts, shots)
                 except Exception as e:  # one line that names the step (the suite shows a cmd check's last line only)

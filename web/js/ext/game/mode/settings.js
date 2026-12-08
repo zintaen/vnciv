@@ -128,12 +128,11 @@ export const settings = {
     this.kick();
     this.toast(`🎥 ${this.shoulder > 0 ? t("Over the right shoulder") : this.shoulder < 0 ? t("Over the left shoulder") : t("Centred behind")}`);
   },
-  /** I (a phone: the 👁 button): the view from the player's eyes, or back behind them. On foot only (mode.js frame). */
+  /** I: the view from the player's eyes, or back behind them. On foot only (mode.js frame). */
   firstPerson(on = !this.fp, quiet = false) {
     if (on && !this.fp) this.pitch0 = this.pitch;
     else if (!on && this.fp) this.pitch = this.pitch0 ?? Math.max(0.02, this.pitch); // (back to the arm's own tilt: first person looks up, below the arm's range)
     this.fp = on;
-    this.$(".gm-fpbtn")?.setAttribute("aria-pressed", String(on));
     this.kick();
     if (!quiet) this.toast(`🎥 ${on ? t("First person") : txt(VIEW_NAME[get("vnciv-game-view", "explore")] || VIEW_NAME.explore)}`);
   },

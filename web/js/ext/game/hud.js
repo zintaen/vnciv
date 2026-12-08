@@ -62,7 +62,7 @@ function inRing(r, x, y) {
 
 /** No HUD box on another (owner 2026-12-07: on a phone the toast lay over the minimap and the clock, on its side the
  *  clock over the Tết pill and the card over the toast). The floating boxes (FLOAT, in order) are laid out after every
- *  other visible box of the mode (the top bar's buttons and pills, the minimap, the joystick, the corner buttons, a
+ *  other visible box of the mode (the top bar's buttons and pills, the minimap, the corner buttons, a
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
 const FLOAT = [".gm-clock", ".gm-place", ".gm-toast", ".gm-card"]; // (the toasts before the card: it scrolls, they cannot)

@@ -127,7 +127,7 @@ _PLAIN = lambda press: ("(async () => { const G = __game, W = G.world, T = (ms) 
           " const before = [P(), !!G.fun, !!document.querySelector('.gm-jumpbtn')]; " + press + ";"
           " await until(() => G.fun?.b?.air, 20000); let air = [G.air, P()]; await until(() => { if (G.funZ > 0.3) air = [G.air, P()]; return !G.fun.b.air; }, 120000);"
           " await until(P, 20000); return [before, air, Math.round(G.fun.peak * 100) / 100, P(), G.fun.s.on]; })()")
-for phone in (False, True):
+for phone in (False,):  # (the 3D is desktop-only, owner 2026-12-08: no touch ⤒ button)
     CHECKS.append(dict(name=f"fun3d: without fun mode {'the ⤒ button' if phone else 'Space'} jumps 1 m{' (a phone)' if phone else ''}; no interaction prompt in the air, back on the ground",
                        url="#game=hn", ready="!!window.__app", **({"phone": True} if phone else {}),
                        init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.removeItem('vnciv-game-fun')",

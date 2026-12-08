@@ -169,14 +169,6 @@ export function animalAt(o, t, P, W, v, out = [0, 0, 0, 0]) {
 }
 
 // --- the player ---------------------------------------------------------------------------------------------------
-/** Joystick: pointer offset (dx, dy) from its centre, radius R → [x, y] in -1..1 (dead zone 12 %), y up = forward. */
-export function stick(dx, dy, R) {
-  let x = dx / R, y = -dy / R;
-  const m = Math.hypot(x, y);
-  if (m < 0.12) return [0, 0];
-  if (m > 1) { x /= m; y /= m; }
-  return [x, y];
-}
 /** One step: input [right, forward] in -1..1 relative to the camera yaw → new [x, y, heading], kept inside ±half. A player
  * already outside (got off a vehicle beyond the square) is never pulled in: an axis only may not go further out. */
 export function step(x, y, input, yaw, speed, dt, half) {

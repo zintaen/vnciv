@@ -104,7 +104,7 @@ class Session {
   constructor(app, opts) {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.gs = GS.store(store()); // the GameState (core/gamestate.js): read through this.save, changed only by this.gs.dispatch
-    this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
+    this.keys = new Set(); this.input = [0, 0];
     this.yaw = 0; this.pitch = L.CAM.pitch; this.dist = L.CAM.dist; this.fov = L.CAM.fov; this.vel = [0, 0]; // close behind the player, a little above (logic.js CAM); wheel or pinch to move out
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
@@ -154,8 +154,6 @@ class Session {
       <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
       <div class="gm-card" role="dialog" aria-modal="false" hidden></div>
       <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">${ICON("M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z")}</button>
-      <button type="button" class="gm-btn gm-fpbtn" data-act="fp" aria-pressed="false" title="${esc(t("First person"))}" aria-label="${esc(t("First person"))}">${ICON("M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2")}</button>
-      <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
       <button type="button" class="gm-credit" data-act="credits" aria-controls="gm-note" title="${esc(t("Sources"))}">© OpenStreetMap</button>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
@@ -173,7 +171,6 @@ class Session {
       if (this.busy()) location.reload(); else this.enter(this.cityId);
     });
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
-    el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     this.fps = this.phone ? 30 : fpsGet(); this.inputT = -Infinity; // (fps: 30 | 60 | null = auto; frameMs below)
     this.applyView(store()?.getItem("vnciv-game-view") || "explore"); this.hidePeers = store()?.getItem("vnciv-game-peers") === "off"; // (the Display and Online tabs' choices: mode/settings.js)
     if (store()?.getItem("vnciv-game-showfps") === "1") this.showFps(true);
@@ -392,7 +389,6 @@ class Session {
       else if (a === "sound") this.toggleSound();
       else if (a === "settings") this.panel();
       else if (a === "use") this.use();
-      else if (a === "fp") this.firstPerson();
       else if (a === "credits") { this.panel(true); this.$(".gm-note").classList.add("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", "true"); this.$(".gm-note").scrollIntoView({ block: "nearest" }); } // (the view's corner credit: the full sources in ⚙️)
       else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
@@ -433,7 +429,7 @@ class Session {
     addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVis);
     addEventListener("resize", this.onResize);
-    // look around: drag on the canvas (mouse or a finger off the joystick); wheel / pinch to zoom
+    // look around: drag on the canvas; wheel / pinch to zoom
     const ptrs = new Map();
     let pinch = 0;
     this.canvas.addEventListener("pointerdown", (e) => { this.canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); this.canvas.focus({ preventScroll: true }); });
@@ -459,22 +455,6 @@ class Session {
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
     this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.inputT = performance.now(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
-    // joystick (touch screens)
-    const st = this.$(".gm-stick"), knob = this.$(".gm-knob");
-    let sid = null;
-    const move = (e) => {
-      const r = st.getBoundingClientRect(), R = r.width / 2;
-      const dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
-      this.stickIn = L.stick(dx, dy, R);
-      const m = Math.min(1, Math.hypot(dx, dy) / R) * R, a = Math.atan2(dy, dx);
-      knob.style.transform = `translate(${Math.cos(a) * m * 0.6}px, ${Math.sin(a) * m * 0.6}px)`;
-      this.kick();
-    };
-    st.addEventListener("pointerdown", (e) => { sid = e.pointerId; st.setPointerCapture(sid); move(e); });
-    st.addEventListener("pointermove", (e) => { if (e.pointerId === sid) move(e); });
-    const end = (e) => { if (e.pointerId !== sid) return; sid = null; this.stickIn = [0, 0]; knob.style.transform = ""; };
-    st.addEventListener("pointerup", end);
-    st.addEventListener("pointercancel", end);
   }
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
@@ -483,12 +463,12 @@ class Session {
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
-  /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
+  /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held,
    *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), 30 once
    *  idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.keys?.size || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -512,8 +492,8 @@ class Session {
   update(dt, ts) {
     if (this.inside) return this.inside.update(dt); // (playlife: inside a building, its room replaces the city)
     const k = this.keys;
-    const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
-    const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
+    const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0);
+    const run = k.has("run");
     const orb = (k.has("or") ? 1 : 0) - (k.has("ol") ? 1 : 0); // (the turn keys, Z / G by default: orbit the view round the player, as a drag does)
     if (orb) { this.yaw += orb * dt * 1.8; this.orbitT = ts; }
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
@@ -791,7 +771,7 @@ class Session {
       this.px = out.x; this.py = out.y; this.ph = out.yaw; this.near = null; this.checkNear(0); return;
     }
     if (it.kind === "vehicle") {
-      if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); this.toast(this.el.classList.contains("gm-touch") ? t("Joystick up to go, down to brake, sideways to steer; E to get off.") : t("W or ↑ to go, S or ↓ to brake, A / D to steer, H to honk; E to get off.")); }
+      if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); this.toast(t("W or ↑ to go, S or ↓ to brake, A / D to steer, H to honk; E to get off.")); }
       else this.toast(t("The vehicles could not load. Check the connection and try again."));
       return;
     }
@@ -851,9 +831,8 @@ class Session {
       ...((this.world?.stats.msKept ?? this.C.buildings_ms?.length) ? [{ text: t("Plus {n} building footprints from Microsoft where OpenStreetMap has none.", { n: int(this.world?.stats.msKept ?? this.C.buildings_ms.length) }), src: { label: "Microsoft Building Footprints (ODbL)", url: "https://github.com/microsoft/GlobalMLBuildingFootprints" } }] : []),
       // (occupier_built, Hoàng Sa: plain shapes only, no facades, signs, poles or lamps)
       { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
-      { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
-        : t("Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.", Object.fromEntries([["l", "orbitL"], ["r", "orbitR"], ["v", "behind"], ["e", "use"]].map(([n, a]) => [n, keyName(keyOf(a))]))), src: null },
-    ], this.phone || this.el.classList.contains("gm-touch")); // (on a phone: compact, one tap to read)
+      { text: t("Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.", Object.fromEntries([["l", "orbitL"], ["r", "orbitR"], ["v", "behind"], ["e", "use"]].map(([n, a]) => [n, keyName(keyOf(a))]))), src: null },
+    ], this.phone); // (a narrow window: compact, one tap to read)
     // the welcome goes by itself after 12 s (owner 2026-12-06), unless the player is reading it (pointer or focus on it)
     const c = this.$(".gm-card"), html = c.innerHTML;
     this.welcome = { x: this.px, y: this.py, html }; // (and once the player is off: in the air or 15 m on; update())

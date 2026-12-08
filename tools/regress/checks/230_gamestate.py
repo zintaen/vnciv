@@ -13,6 +13,6 @@ CHECKS = [
                               " ['vnciv-game', 'vnciv-game-play', 'vnciv-game-npc'].map((k) => localStorage.getItem(k)).join()]; })()"),
                 ("js", "__game.exit()"), ("wait", 600, TEARDOWN)],
          expect="S.s.join() === 'hn,2,Lan,false,2,true,true,,,' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="cloud save: opt-in off by default; ciphertext only, never the raw PIN; save, reload, restore on a second device (desktop + phone)",
+    dict(name="cloud save: opt-in off by default; ciphertext only, never the raw PIN; save, reload, restore on a second device (desktop)",
          cmd=["tools/regress/cloudsave.py"], ci=True),
 ]

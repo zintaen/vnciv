@@ -38,8 +38,8 @@ export async function enterRoom(life, door) {
     /** A frame inside: first-person walking (walk only in a sacred hall), the camera at eye height. */
     update(dt) {
       if (info.sacred && s.snd && I.snd !== s.snd) { I.snd = s.snd; s.snd.setGain?.(QUIET); } // (also a sound switched on inside)
-      const k = s.keys, ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + s.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + s.stickIn[1];
-      const run = !info.sacred && (k.has("run") || Math.hypot(...s.stickIn) > 0.95);
+      const k = s.keys, ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0);
+      const run = !info.sacred && k.has("run");
       const st = walkStep(x, y, [ix, iy], s.yaw, run ? RUN : WALK, dt, 1e4);
       if (st) { if (!room.solid(st[0], -y)) x = st[0]; if (!room.solid(x, -st[1])) y = st[1]; }
       const cam = room.camera, c = s.canvas;

@@ -1,5 +1,7 @@
-"""Role-play memory on the phone profile (390×844 @3×, touch, CPU 4× throttled) while the player enters a scene (from the
-2D map with --from-map), walks onto the street tiles, switches scenes and rides a travel leg.
+"""Role-play memory while the player enters a scene (from the 2D map with --from-map), walks onto the street tiles, switches
+scenes and rides a travel leg; on the phone profile (390×844 @3×, touch, CPU 4× throttled), or with --desktop on the
+desktop one (1440×900, no touch, no throttle): the role-play's gate since it became desktop-only (owner 2026-12-08:
+B ≤ 3072 MB, GPU ≤ 2048 MB, checks/130_roleplay.py). --atlas25d keeps the phone profile (the atlas's phone budget).
 
     uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 300] [--gpu-budget 100]
         [--rides N] [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot] [--desktop]
@@ -9,7 +11,8 @@
         phố cổ, a pan, out to 2D, in again, the A1 street view and back (the world released and built again)
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
-layer read web/dev/game and web/dev/country on localhost). The budget (owner, 2026-12-01), medians of --runs journeys:
+layer read web/dev/game and web/dev/country on localhost). The budget, medians of --runs journeys (the defaults: the phone's,
+owner 2026-12-01; the role-play's desktop gate passes --budget 3072 --gpu-budget 2048):
   memory B ≤ 300 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
     events, which fire inside long tasks too) + the ArrayBuffers held (the most after a step's forced GC: owner
     2026-12-07, B counts held memory after the step's GC) + the DOM side (the trace's embedder size);
@@ -146,7 +149,7 @@ def run_once():
     at("launch")
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-precise-memory-info", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        ctx = (b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True) if DESKTOP else  # (--desktop: for reference; the gate is the phone)
+        ctx = (b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True) if DESKTOP else  # (--desktop: the role-play's gate, owner 2026-12-08)
                b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True))
         pg = ctx.new_page()
         pg.evaluate, pg.goto = guarded(pg.evaluate, "evaluate"), guarded(pg.goto, "goto", 120)

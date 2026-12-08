@@ -8,6 +8,7 @@ import { t } from "../../i18n.js";
 import { int, esc } from "../../format.js";
 import { setSimWorker } from "../../core/simclient.js";
 import { setDetailWorker } from "./detail/spawn.js";
+import { touchOnly } from "./desktop.js";
 
 // the shared traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
 setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" }));
@@ -23,6 +24,7 @@ const CSS = `
 export function install(app) {
   let mode = null, counts = null, dots = [], loadingMode = null;
   function open(opts) {
+    if (touchOnly()) { app.ui?.toast?.(t("3D mode is for computers")); return Promise.resolve(); } // (owner 2026-12-08: desktop only; a card's or a link's way in says so, no world is built)
     loadingMode ||= import("./mode.js").then((m) => (mode = m));
     return loadingMode.then((m) => m.open(app, { counts, ...opts })).catch((err) => { loadingMode = null; console.error("game: the mode did not load", err); });
   }

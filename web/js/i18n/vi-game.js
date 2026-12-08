@@ -57,8 +57,6 @@ const D = {
     "Ô vuông này: {b} toà nhà, {r} đoạn đường, {m} chợ và {l} địa danh từ OpenStreetMap.",
   "Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.":
     "Đi bằng WASD hoặc phím mũi tên (giữ Shift để chạy), kéo chuột hoặc {l} / {r} để xoay nhìn quanh, {v} để nhìn lại phía trước, {e} để tương tác, Esc để về bản đồ.",
-  "Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.":
-    "Đi bằng cần điều khiển tròn (đẩy ra sát mép để chạy), kéo để nhìn, chụm hai ngón để thu phóng, chạm nút hiện ra gần một địa điểm để tương tác, ← Bản đồ hoặc nút Quay lại để về.",
   "Create your character": "Tạo nhân vật",
   "Kept in this browser. Online, others see only the name, home province and look.": "Lưu trong trình duyệt này. Khi trực tuyến, người khác chỉ thấy tên, tỉnh quê và ngoại hình.",
   "Display name": "Tên hiển thị",
@@ -197,6 +195,7 @@ const D = {
   "Say something": "Nói gì đó",
   "Sign in to chat": "Đăng nhập để trò chuyện",
   "/ talk nearby · {k} challenge someone to tag": "/ nói với người gần · {k} thách ai đó đuổi bắt",
+  "© {osm} contributors": "© những người đóng góp {osm}",
   "North is up. The map shows where you are.": "Phía trên là hướng bắc. Bản đồ cho thấy bạn đang ở đâu.",
 };
 addDict("vi-game", D);

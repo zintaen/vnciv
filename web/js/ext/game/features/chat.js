@@ -4,6 +4,7 @@
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey } from "../keys.js";
+import { ICON } from "../mode.js";
 
 export const NEAR_PREFIX = "/";
 const load = (S) => (S.chatP ||= import("../chat.js").then((m) => (S.chat = m.attach(S))).catch((err) => { console.warn("game: chat.js", err); S.chatP = null; }));
@@ -16,6 +17,14 @@ addKey({ action: "chat", default: "enter", order: 62, group: online, label: () =
 
 register("feature", {
   id: "chat", order: 75,
+  open: (S) => { // a touch screen's /: the round chat-bubble button (a line to those within 30 m; the reference's)
+    if (!S.el.classList.contains("gm-touch")) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "gm-btn gm-bubblebtn"; b.title = b.ariaLabel = t("Chat bubble");
+    b.innerHTML = ICON("M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z");
+    b.addEventListener("click", () => open(S, NEAR_PREFIX));
+    S.el.appendChild(b);
+  },
   act: (S, a) => (a === "chat" ? open(S) : undefined),
   back: (S) => (S.chat?.close() ? true : undefined),
   welcome: (S, m) => { S.chatOn = m.chat; S.chat?.welcome(); },

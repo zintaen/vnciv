@@ -21,7 +21,7 @@ import * as GS from "../../core/gamestate.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
-import { createLive, lookChar, paceOf, SWIM } from "./live.js";
+import { createLive, lookChar, paceOf, SWIM, WALK } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, now as clockNow, VN_MS } from "../../core/clock.js";
@@ -35,6 +35,9 @@ const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-s
 // in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
 // from a standstill to 1.5 m/s)
 const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM_CAM: the boom in the water, as the reference's 4.8 m to the head against 5.6 on land)
+const LABEL_A = 0.72, LABEL_FADE = 0.15; // the places' labels: their opacity, and the fade (s) while one lies on a HUD box (clearTop)
+const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-jumpbtn, .gm-funbtn, .gm-note";
+const STICK_R = 60, STICK_WALK = 4.8; // the touch stick: px to full deflection; its top speed, a walk (m/s; owner 2026-12-08: the reference's analog walk, never a run)
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
@@ -116,11 +119,13 @@ class Session {
     el.setAttribute("role", "application");
     el.setAttribute("aria-label", t("Role-play (game)"));
     el.innerHTML = `<canvas class="gm-c" tabindex="0" aria-label="${esc(t("The city in 3D: arrow keys or WASD to walk, drag to look around"))}"></canvas>
+      <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-top">
         <div class="gm-title"><span class="gm-tag">${esc(t("Game"))}</span> <b>${esc(t("Role-play"))}</b> · <span class="gm-city"></span></div>
         <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">${ICON("M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8")}</button>
       </div>
       <div class="gm-set" id="gm-set" role="dialog" aria-modal="false" aria-label="${esc(t("Menu and settings"))}" hidden>
+        <h2 class="gm-settitle">${esc(t("Settings"))}</h2>
         <div class="gm-tabs" role="tablist"></div>
         <div class="gm-tabbody" role="tabpanel"></div>
         <div class="gm-setfoot"><!-- (owner 2026-12-08: the reference's pills; MAIN MENU is the way back to the atlas) -->
@@ -132,10 +137,10 @@ class Session {
         </div>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
-      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">${ICON("M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z")}</button>
-      <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
+      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}"><span>${esc(t("Chat"))}</span><kbd>Enter</kbd></button>
       <div class="gm-toast" role="status" aria-live="polite"></div>
       <p class="gm-note"></p>
+      <div class="gm-srclist" role="dialog" aria-label="${esc(t("Sources"))}" hidden></div>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -287,8 +292,16 @@ class Session {
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
     // the corner credit (as the reference's one plain line; ODbL needs it) and, for Hoàng Sa, the sovereignty note
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · GHSL${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft · Google Open Buildings" : ""}${this.stream?.detail?.stats?.sources?.includes("mapillary_points") ? " · Mapillary" : ""}`; // (C14, osmfull: the street tiles' sources too)
-    this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
+    // the view's one faint credit line (owner 2026-12-08): "© OpenStreetMap contributors · Sources"; Sources opens the
+    // small glass list of every source (the licences: the attributions one tap away). Hoàng Sa's note leads the line.
+    const osm = t("© {osm} contributors", { osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }); // (our own dictionary: no user text)
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `${osm} · <button type="button" class="gm-notesrc" aria-expanded="false" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
+    const list = this.$(".gm-srclist"), src = [`${osm} (ODbL)`, "GHSL (European Commission, JRC)"];
+    if (C.buildings_ms?.length || this.stream?.detail) src.push("Microsoft Global ML Building Footprints (ODbL)", "Google Open Buildings (ODbL)"); // (C14, osmfull: the street tiles' sources too)
+    if (this.stream?.detail?.stats?.sources?.includes("mapillary_points")) src.push("Mapillary (CC BY-SA 4.0)");
+    list.id = "gm-srclist"; list.hidden = true;
+    list.innerHTML = `<h3>${esc(t("Sources"))}</h3><ul>${src.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    this.stream.attribution.then((attr) => { if (attr && this.C === C) list.querySelector("ul").insertAdjacentHTML("beforeend", `<li>${esc(attr.slice(Math.max(0, attr.indexOf("produced using"))))}</li>`); });
     this.setDay();
     this.resize();
     this.update(0, performance.now() / 1000); // place the camera, then compile the shaders off the main thread where the browser can
@@ -322,7 +335,9 @@ class Session {
     const el = this.el;
     el.addEventListener("click", (e) => {
       const b = e.target.closest("button");
+      if (!b?.classList.contains("gm-notesrc") && !e.target.closest(".gm-srclist")) this.sources(false); // (a tap elsewhere closes the sources)
       if (!b) return;
+      if (b.classList.contains("gm-notesrc")) return this.sources();
       const a = b.dataset.act;
       if (a && a !== "settings" && b.closest(".gm-setfoot")) this.panel(false); // (a foot pill: the panel makes way for what it opens)
       if (a === "exit") this.exit();
@@ -395,15 +410,17 @@ class Session {
     // joystick (touch screens)
     const st = this.$(".gm-stick"), knob = this.$(".gm-knob");
     let sid = null;
+    // (owner 2026-12-08, the reference's: a floating, invisible stick; it is centred where the thumb lands, STICK_R px
+    // to full deflection; the knob only marks it for a regress check)
+    let o = [0, 0];
     const move = (e) => {
-      const r = st.getBoundingClientRect(), R = r.width / 2;
-      const dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
-      this.stickIn = L.stick(dx, dy, R);
-      const m = Math.min(1, Math.hypot(dx, dy) / R) * R, a = Math.atan2(dy, dx);
-      knob.style.transform = `translate(${Math.cos(a) * m * 0.6}px, ${Math.sin(a) * m * 0.6}px)`;
+      const dx = e.clientX - o[0], dy = e.clientY - o[1];
+      this.stickIn = L.stick(dx, dy, STICK_R);
+      const m = Math.min(1, Math.hypot(dx, dy) / STICK_R) * STICK_R, a = Math.atan2(dy, dx);
+      knob.style.transform = `translate(${Math.cos(a) * m}px, ${Math.sin(a) * m}px)`;
       this.kick();
     };
-    st.addEventListener("pointerdown", (e) => { sid = e.pointerId; st.setPointerCapture(sid); move(e); });
+    st.addEventListener("pointerdown", (e) => { sid = e.pointerId; o = [e.clientX, e.clientY]; const r = st.getBoundingClientRect(); knob.style.left = `${o[0] - r.left}px`; knob.style.top = `${o[1] - r.top}px`; try { st.setPointerCapture(sid); } catch { /* a pointer the browser no longer tracks */ } move(e); });
     st.addEventListener("pointermove", (e) => { if (e.pointerId === sid) move(e); });
     const end = (e) => { if (e.pointerId !== sid) return; sid = null; this.stickIn = [0, 0]; knob.style.transform = ""; };
     st.addEventListener("pointerup", end);
@@ -444,7 +461,7 @@ class Session {
   update(dt, ts) {
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
-    const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
+    const run = k.has("run"), stick = !!(this.stickIn[0] || this.stickIn[1]); // (the stick never runs: the reference's)
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g, moved = 0;
@@ -456,7 +473,7 @@ class Session {
       if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
       g = this.world.surface(this.px, this.py);
     } else {
-      s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
+      s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, run ? pace[1] : stick && pace[0] === WALK ? STICK_WALK : pace[0], dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
       if (fg !== undefined) g = fg;
@@ -601,11 +618,16 @@ class Session {
       put.push(r);
     }
     if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = this.world.crowns(c.x, -c.z, 40).filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => [x, y, -n, r]); } // (flora.js's crowns within 15 m of the camera, in three's axes)
+    // the places' labels (owner 2026-12-08, the reference's): plain text at LABEL_A, fading to 0 over LABEL_FADE s while
+    // it lies on a HUD box (the boxes read at most every 250 ms) or a near crown is in front (regress 210 measures crowns)
+    if (!(now - this.hudT < 250)) { this.hudT = now; this.hudBoxes = [...this.el.querySelectorAll(HUD_BOXES)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect()); }
+    const step = Math.min(0.1, (now - (this.labT ?? now)) / 1000) / LABEL_FADE * LABEL_A; this.labT = now;
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;
-      s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (a near crown in front: the label goes, as regress 210 measures crowns)
-      hang(s, 0.5);
+      const r = hang(s, 0.5), on = !this.crowns.some((k) => rayHits(c, s.position, k)) && !this.hudBoxes.some((b) => Math.min(b.right, r[2]) > Math.max(b.left, r[0]) && Math.min(b.bottom, r[3]) > Math.max(b.top, r[1]));
+      const o = s.material.opacity, to = on ? LABEL_A : 0;
+      s.material.opacity = o > LABEL_A ? to : o < to ? Math.min(to, o + step) : Math.max(to, o - step); // (a new label, at 1: straight to its place)
     }
   }
   /** The graphics choice (look/shade.js): "auto", "real" or "clean" (old "plain" / "fx" mapped onto it). */
@@ -701,7 +723,7 @@ class Session {
     const d = document.createElement("div"); d.textContent = msg; el.appendChild(d);
     // 3.5 s from when it is on screen: a toast made just before a long first frame (shader linking on a slow GPU)
     // is not gone before it was ever drawn
-    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => d.remove(), 3500)));
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { d.classList.add("gm-out"); setTimeout(() => d.remove(), 300); }, 3500)));
   }
 
   // --- dialogs -------------------------------------------------------------------------------------------------------------
@@ -933,7 +955,16 @@ class Session {
   hud() { if (this.tab === "online" && this.panelOpen?.()) this.renderTab(); }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
+  /** The credit line's sources list: toggle, or on = true / false. → open */
+  sources(on) {
+    const l = this.$(".gm-srclist"), btn = this.$(".gm-notesrc");
+    if (!l) return false;
+    l.hidden = !(on ?? l.hidden);
+    btn?.setAttribute("aria-expanded", String(!l.hidden));
+    return !l.hidden;
+  }
   back() { // Esc: the topmost thing first
+    if (!this.$(".gm-srclist")?.hidden) return this.sources(false);
     if (this.answer("back")) return; // (features/chat.js: the chat panel)
     if (this.panelOpen()) return this.panel(false);
     if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();

@@ -111,11 +111,11 @@ _PHONE60 = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun: a phone draws 60 fps while fun mode is on, 30 when it is off",
                    url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_INIT, steps=_STEPS(_PHONE60),
                    expect="S.r.join() === '16.7,33.3,16.7' || (console.log(JSON.stringify(S.r)), false)"))
-# The joystick in the HUD's glass (acceptance 2026-12-08: it kept the old dark box with a gold border while the gear,
-# the settings and the toast were glass). Phone only (the stick's).
+# The joystick: the reference's floating, invisible one (owner 2026-12-08; before, a glass disc, and before that a dark
+# box with a gold border). Phone only (the stick's).
 _GLASS = ("(async () => { " + _H +
           " const look = (s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return [c.backgroundColor, /blur/.test(c.backdropFilter || c.webkitBackdropFilter || '')].join(); };"
           " return { glass: look('.gm-gear'), stick: look('.gm-stick'), card: !!document.querySelector('.gm-card') }; })()")
-CHECKS.append(dict(name="fun: the joystick in the HUD's glass; no welcome card (phone)",
+CHECKS.append(dict(name="fun: the joystick floats unseen (no disc); no welcome card (phone)",
                    url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
-                   expect="S.r.stick === S.r.glass && S.r.glass.endsWith('true') && !S.r.card || (console.log(JSON.stringify(S.r)), false)"))
+                   expect="S.r.stick === 'rgba(0, 0, 0, 0),false' && S.r.glass.endsWith('true') && !S.r.card || (console.log(JSON.stringify(S.r)), false)"))

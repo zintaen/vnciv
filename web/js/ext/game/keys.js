@@ -37,5 +37,5 @@ export function rebind(action, k) {
 /** Every key back to its default. */
 export function resetKeys() { mine = {}; save(); }
 /** A key's name on a key cap. */
-export const keyName = (k) => k == null ? "—" : ({ " ": "Space", shift: "Shift", control: "Ctrl", alt: "Alt", meta: "⌘", enter: "Enter", tab: "Tab", backspace: "⌫",
+export const keyName = (k) => k == null ? "—" : ({ " ": "Space", shift: "L Shift", control: "Ctrl", alt: "Alt", meta: "⌘", enter: "Enter", tab: "Tab", backspace: "⌫",
   arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", escape: "Esc" })[k] ?? (k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));

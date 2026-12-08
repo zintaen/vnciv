@@ -153,12 +153,13 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-chatbtn { left: 18px; right: auto; bottom: 18px; width: auto; height: 32px; padding: 0 8px 0 12px; border-radius: 999px; display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
 .gm-chatbtn kbd { font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid rgba(246,238,242,.45); border-radius: 4px; }
 .gm:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: hidden; }
+.gm:not(.gm-touch):has(.gm-set:not([hidden])):not(:has(.gm-chat:not([hidden]))) .gm-chatbtn { visibility: visible; } /* (a desktop: the pill stays beside the open settings, as the reference's) */
 .gm-touch .gm-chatbtn { left: auto; right: 12px; bottom: auto; top: 64px; width: auto; height: 32px; padding: 0 14px; }
 .gm-touch .gm-chatbtn kbd { display: none; }
 .gm-touch:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: visible; }
 .gm-prompt { bottom: 62px; }
 .gm-prompt kbd { border: 0; min-width: 0; height: auto; padding: 0; margin-right: 14px; font-size: 13px; letter-spacing: .24em; }
-.gm-touch .gm-prompt { bottom: 192px; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); letter-spacing: .06em; text-transform: none; font-size: 14px; }
+.gm-touch .gm-prompt { bottom: 192px; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); letter-spacing: .06em; text-transform: none; font-size: 14px; }
 .gm-touch .gm-prompt kbd { display: inline-grid; min-width: 26px; height: 26px; margin-right: 12px; border: 1px solid rgba(246,238,242,.7); border-radius: 7px; letter-spacing: 0; }
 .gm-touch .gm-jumpbtn { width: 76px; height: 76px; right: 18px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
 .gm-touch .gm-funbtn { right: 106px; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } .gm-touch .gm-fun-swing { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }

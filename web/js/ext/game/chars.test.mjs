@@ -38,7 +38,8 @@ for (const [k, f] of Object.entries(man.files)) {
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   assert.ok(!json.images && !json.textures, "no textures");
   if (k !== "faces") total += gz.length;
-  assert.ok(gz.length <= (k === "faces" ? 450e3 : 200e3), `${f.file} ${gz.length} B over its cap`);
+  // people-fun (lazy, fun mode's clips): 30,516 B measured + 0.5 kB (owner 2026-12-08: continuous joints, the roll clip)
+  assert.ok(gz.length <= (k === "faces" ? 450e3 : k === "people-fun" ? 31016 : 200e3), `${f.file} ${gz.length} B over its cap`);
 }
 assert.equal(total, man.total_bytes);
 // the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 3.0 MB

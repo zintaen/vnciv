@@ -912,12 +912,16 @@ def head_fit(bid):
 
 
 # --- props: plain meshes made in the bind pose and hung on a bone (extras.bone) --------------------------------------
+FUN = "people-fun"  # the lazy part (tools/chars_split.py) with fun mode's clips, the dash and the glider: fetched at first need
+
+
 PROPS = []
 
 
-def prop(name, bone, note):
+def prop(name, bone, note, file=None):
+    """file: a lazy part (tools/chars_split.py) that carries it instead of people-base."""
     def deco(fn):
-        PROPS.append((name, bone, fn, note))
+        PROPS.append((name, bone, fn, note, file))
         return fn
     return deco
 
@@ -1009,6 +1013,36 @@ def p_hard(A):
 
 
 HATS = ["hat_nonla", "hat_helmet", "hat_cap"]  # = logic.js LOOK.hat (1..3; 0 none)
+
+# the glider's bar (bind pose, character space): the hands of the glide clip hold it overhead, a little ahead
+BAR_Y, BAR_Z, BAR_W = 1.70, 0.1, 0.62
+
+
+@prop("glider", "spine", "fun mode's glider (people-fun): a kite-wing of silk on bamboo ribs, in the colours of a lantern "
+      "street (lotus red, straw gold), arched over the head on four cords to a bamboo bar held in both hands", file=FUN)
+def p_glider(A):
+    span, chord, up, arch = 3.4, 1.05, 1.25, 0.32  # m: across, front to back, the bar to the wing's middle, the arch's rise
+    n = 8  # panels across
+    top = BAR_Y + up
+    def edge(t):  # the wing's leading-edge point across t ∈ [-1, 1]: an arch, the tips lower and a little back
+        return Vector((t * span / 2, top + arch * (1 - t * t) - arch, BAR_Z + 0.12 - 0.18 * t * t))
+    for k in range(n):
+        t0, t1 = -1 + 2 * k / n, -1 + 2 * (k + 1) / n
+        a, b = edge(t0), edge(t1)
+        c, d = b + Vector((0, -0.06, -chord)), a + Vector((0, -0.06, -chord))
+        col = "#c8473a" if k % 2 else "#e2b54a"
+        dn = Vector((0, -0.012, 0))  # (a thin closed slab: seen from above and from below)
+        A.add(loft([[tuple(a), tuple(b), tuple(b + dn), tuple(a + dn)], [tuple(d), tuple(c), tuple(c + dn), tuple(d + dn)]]), col)
+    for t in (-1, -0.5, 0, 0.5, 1):  # bamboo ribs front to back, and the spar along the leading edge
+        p = edge(t)
+        A.add(sweep([tuple(p + Vector((0, 0.012, 0.02))), tuple(p + Vector((0, -0.05, -chord - 0.02)))], 0.012, 5), "#b98f4a")
+    A.add(sweep([tuple(edge(-1 + 2 * i / 16) + Vector((0, 0.015, 0.01))) for i in range(17)], 0.016, 5), "#a87d3c")
+    A.add(cyl(0.017, 0.017, BAR_W + 0.12, 6), "#c9a65a", M(0, BAR_Y, BAR_Z, 0, 0, pi / 2))  # the bar
+    for sx in (1, -1):  # the cords: each bar end to the wing, two a side (front and back of the chord)
+        e = Vector((sx * BAR_W / 2, BAR_Y, BAR_Z))
+        for t, dz in ((sx * 0.75, -0.15), (sx * 0.3, -chord * 0.6)):
+            w = edge(t) + Vector((0, -0.04, dz))
+            A.add(sweep([tuple(e), tuple(w)], 0.006, 4), "#3a2f28")
 
 
 # ================================================= poses and IK ======================================================
@@ -1247,6 +1281,16 @@ def k_sprint(u):
                 z0=-0.09, heel=0.8, strike=0.08, path=((0.3, -0.55, 0.5), (0.6, 0.11, 0.23), (0.85, 0.29, 0.17)), arm0=0.25, pump=0.8)
 
 
+@clip("dash", 6.8 / 12, n=100, speed=12.0, stride=6.8, keepProps=True, ground="feet", flight=True, file=FUN)
+def k_dash(u):
+    """Fun mode's run key (12 m/s, the reference's): its 3.5 steps a second of 3.4 m (measured on the reference's own
+    feet), so past the sprint the stride grows on and the cadence stays a runner's. As the sprint, longer: a shorter
+    stance (sigma 0.1: each foot down ~0.06 s), a longer flight, the swing leg reaching further ahead and the heel
+    kicked higher behind, a little more lean and arm drive. chars.js blends sprint → dash over 9.5–11.5 m/s."""
+    return gait(u, 6.8, 0.1, 0.0, HIP - 0.055, 0.04, (0.1 + 0.5) / 2, lean=0.14, twist=0.16, arm=0.62, elbow=1.45,
+                z0=-0.1, heel=0.85, strike=0.06, path=((0.3, -0.62, 0.56), (0.6, 0.14, 0.27), (0.85, 0.33, 0.18)), arm0=0.28, pump=0.85)
+
+
 @clip("talk", 3.0, ground="feet")
 def k_talk(u):
     s = stand(u, sway=0.005)
@@ -1483,17 +1527,157 @@ def k_walk_old(u):
     return s
 
 
-def sample(name, T, fps, fn):
+# --- fun mode's poses (owner 2026-12-08; people-fun, fetched at first need): our own, made here from the reference's
+# measured shape (its glide holds the bar 0.4 m over the head, the body hanging upright; its swim keeps the head just over
+# the water, the body ~45° on the water with the legs trailing). fun.js poseOf picks one per state; ground "air": the
+# origin at the body's height as fun.js moves it, no foot on the ground; "water": mode.js puts it SWIM_D under the surface.
+def bar_hands(s, dy=0.0):
+    """Both hands on the glider's bar (it rides the spine: the prop's bone), knuckles forward."""
+    for side, sx in (("L", 1), ("R", -1)):
+        reach(s, side, s.point("spine", (sx * (BAR_W / 2 - 0.08), BAR_Y + dy, BAR_Z)), pole=Vector((sx * 0.6, 0.0, -1)).normalized(), clamp=True)
+    s.curl(0.95)
+
+
+def dangle(s, bend=0.3, spread=0.06, ahead=0.0, w=0.0):
+    """Legs hanging from the hips (no ground): knees a little bent, feet together or apart, swinging with w."""
+    for side, sx in (("L", 1), ("R", -1)):
+        s.q["thigh_" + side] = E(-0.15 - bend * 0.5 - ahead + 0.06 * sin(w + (sx > 0) * pi), 0, sx * spread)
+        s.q["shin_" + side] = E(bend, 0, 0)
+        s.q["foot_" + side] = E(0.35, 0, 0)
+
+
+@clip("glide", 2.0, fps=8, ground="air", props=["glider"], file=FUN)
+def k_glide(u):
+    """Under the glider: arms up on the bar, the body hanging straight from it, legs together, swaying a little."""
+    s = Pose()
+    w = 2 * pi * u
+    s.q["spine"] = E(-0.04, 0.02 * sin(w), 0.03 * sin(w))
+    s.q["head"] = E(0.12, 0.1 * sin(w + 1), 0)
+    dangle(s, bend=0.25, spread=0.03, w=w)
+    bar_hands(s)
+    return s
+
+
+@clip("jump", 1.0, fps=6, ground="air", file=FUN)
+def k_jump(u):
+    """Rising: knees drawn up, arms thrown up and forward."""
+    s = Pose()
+    w = 2 * pi * u
+    s.q["spine"] = E(0.08, 0, 0)
+    s.q["head"] = E(-0.1, 0, 0)
+    for side, sx in (("L", 1), ("R", -1)):
+        s.q["thigh_" + side] = E(-0.9 + (0.35 if sx > 0 else 0) + 0.04 * sin(w), 0, sx * 0.08)
+        s.q["shin_" + side] = E(1.3 - (0.3 if sx > 0 else 0), 0, 0)
+        s.q["foot_" + side] = E(0.4, 0, 0)
+        s.q["upperarm_" + side] = E(-2.2 + 0.05 * sin(w), 0, sx * 0.35)
+        s.q["forearm_" + side] = E(-0.5, 0, 0)
+    s.curl(0.4)
+    return s
+
+
+@clip("fall", 1.2, fps=10, ground="air", file=FUN)
+def k_fall(u):
+    """Falling: arms out and up for balance, circling a little; legs apart, one knee bent more."""
+    s = Pose()
+    w = 2 * pi * u
+    s.q["spine"] = E(-0.06, 0, 0.04 * sin(w))
+    s.q["head"] = E(0.15, 0, 0)
+    for side, sx in (("L", 1), ("R", -1)):
+        ph = w + (0 if sx > 0 else pi)
+        s.q["thigh_" + side] = E(-0.35 + 0.25 * sin(ph), 0, sx * 0.14)
+        s.q["shin_" + side] = E(0.55 + 0.25 * sin(ph + 1), 0, 0)
+        s.q["foot_" + side] = E(0.3, 0, 0)
+        s.q["upperarm_" + side] = E(-0.25 + 0.3 * sin(ph), 0, sx * (2.25 + 0.2 * cos(ph)))  # (out and up, over the shoulders)
+        s.q["forearm_" + side] = E(-0.45, 0, 0)
+    s.curl(0.3)
+    return s
+
+
+HANG_PALM = 1.78  # the hands on a ledge (bind pose): fun.js HANDS (1.9 m) at the player's scale ~1.07
+
+
+@clip("hang", 2.0, fps=8, ground="air", file=FUN)
+def k_hang(u):
+    """Hanging from a ledge: both hands on the edge overhead (the wall ahead), arms straight, the body still, feet
+    dangling a little toward the wall."""
+    s = Pose()
+    w = 2 * pi * u
+    s.q["spine"] = E(-0.05, 0, 0.02 * sin(w))
+    s.q["head"] = E(-0.25, 0, 0)
+    dangle(s, bend=0.35, spread=0.05, ahead=-0.1, w=w)
+    for side, sx in (("L", 1), ("R", -1)):
+        reach(s, side, Vector((sx * 0.24, HANG_PALM, 0.22)), pole=Vector((sx * 0.8, 0, -1)).normalized(), clamp=True)
+    s.curl(1.0)
+    return s
+
+
+CLIMB_S = 0.55  # fun.js CLIMB_S: the pull up over the edge (once)
+
+
+@clip("climb", CLIMB_S, fps=24, ground="air", loop=False, file=FUN)
+def k_climb(u):
+    """Over the edge (fun.js lifts the body HANDS in the first half, then in over the roof): a pull with bent arms, the
+    hands pressing on the roof at the chest then the hips, the right knee onto the edge, standing at the end."""
+    s = Pose()
+    up = smooth(u / 0.5)  # the body risen
+    over = smooth((u - 0.45) / 0.55)  # in over the roof
+    s.hip = Vector((0, HIP - 0.18 * sin(pi * min(1.0, u / 0.9)), 0))
+    s.q["spine"] = E(0.55 * sin(pi * min(1.0, u / 0.85)), 0, 0)
+    s.q["head"] = E(-0.3 * (1 - over), 0, 0)
+    for side, sx in (("L", 1), ("R", -1)):
+        palm = Vector((sx * 0.24, HANG_PALM - 0.95 * up, 0.22 + 0.1 * up)).lerp(Vector((sx * 0.2, 0.86, 0.1)), over)
+        reach(s, side, palm, pole=Vector((sx * 0.8, -0.3, -1)).normalized(), clamp=True)
+    knee = sin(pi * min(1.0, max(0.0, (u - 0.2) / 0.7)))  # the right knee up onto the edge and back down
+    s.q["thigh_R"], s.q["shin_R"] = E(-1.5 * knee - 0.1, 0, -0.08), E(1.9 * knee + 0.1, 0, 0)
+    s.q["thigh_L"], s.q["shin_L"] = E(-0.15 * (1 - over), 0, 0.06), E(0.4 * (1 - over), 0, 0)
+    s.curl(0.9 * (1 - over) + 0.2)
+    return s
+
+
+SWIM_D = 1.25  # mode.js SWIM_D: the feet under the water's surface (the reference's)
+
+
+@clip("swim", 1.3, fps=16, speed=1.5, ground="water", file=FUN)
+def k_swim(u):
+    """A crawl with the head up (the reference's: 1.5 m/s, a stroke cycle in 1.3 s): the body ~45° on the water, the
+    hips 0.3 m under it, the legs trailing in a flutter kick, the arms in turn reaching ahead, pulling under the body to
+    the hip and coming round over the water with the elbow high."""
+    s = Pose()
+    w = 2 * pi * u
+    s.hip = Vector((0, SWIM_D / 1.067 - 0.3, 0))  # (the player's scale ~1.07: the waterline at ~1.17 in the clip)
+    s.q["hips"] = E(1.15, 0.12 * sin(w), 0)
+    s.q["spine"] = E(-0.4, -0.2 * sin(w), 0)
+    s.q["head"] = E(-0.55, 0.15 * sin(w), 0)
+    for side, sx in (("L", 1), ("R", -1)):
+        k = 3 * w + (0 if sx > 0 else pi)  # three kicks a stroke
+        s.q["thigh_" + side] = E(0.2 + 0.22 * sin(k), 0, sx * 0.05)
+        s.q["shin_" + side] = E(0.25 + 0.2 * max(0.0, sin(k + 1)), 0, 0)
+        s.q["foot_" + side] = E(0.9, 0, 0)  # (toes pointed)
+        p = (u + (0 if sx > 0 else 0.5)) % 1.0  # this arm's stroke: 0–0.6 the pull, 0.6–1 the recovery over the water
+        if p < 0.6:
+            a = -2.75 + 3.05 * smooth(p / 0.6)  # from reaching ahead to the hip
+            s.q["upperarm_" + side] = E(a, 0, sx * 0.2)
+            s.q["forearm_" + side] = E(-0.5 * sin(pi * p / 0.6), 0, 0)
+        else:
+            r = (p - 0.6) / 0.4
+            s.q["upperarm_" + side] = E(0.3 - 3.05 * smooth(r), 0, sx * (0.2 + 0.9 * sin(pi * r)))
+            s.q["forearm_" + side] = E(-1.3 * sin(pi * r), 0, 0)
+    s.curl(0.15)
+    return s
+
+
+def sample(name, T, fps, fn, once=False):
     n = max(2, round(T * fps))
     poses = []
-    for i in range(n):
+    for i in range(n + (1 if once else 0)):
         try:
             s = fn(i / n)
         except ValueError as e:
             raise SystemExit(f"clip {name} at u={i / n:.3f}: {e}")
         s.flaps()
         poses.append(s)
-    poses.append(poses[0])
+    if not once:  # (a loop ends where it starts; a one-shot clip on its own last pose)
+        poses.append(poses[0])
     return [T * i / n for i in range(n + 1)], poses
 
 # ================================================= vehicles ==========================================================
@@ -1884,15 +2068,15 @@ def build_people(col_root):
         gf.node(fid, None, mesh=mi, extras={"kind": "face", "id": fid})
         faces_meta[fid] = dict(verts=verts, tris=tris)
     props_meta = {}
-    for name, bone, fn, note in PROPS:
+    for name, bone, fn, note, file in PROPS:
         A = Asset(name, "people", ground=False)
         fn(A)
         rec = offset(A.build(col), REST[bone])
         g.leaf(rec, None, name, extras={"kind": "prop", "id": name, "bone": bone})
-        props_meta[name] = dict(bone=bone, note=note, verts=rec["verts"], tris=rec["tri_count"])
+        props_meta[name] = dict(bone=bone, note=note, verts=rec["verts"], tris=rec["tri_count"], **({"file": file} if file else {}))
     clips_meta = {}
     for name, T, fps, fn, meta in CLIPS:
-        times, poses = sample(name, T, fps, fn)
+        times, poses = sample(name, T, fps, fn, once=meta.get("loop") is False)
         tracks = []
         for b, p, _ in BONES:
             if p is None:
@@ -1903,7 +2087,7 @@ def build_people(col_root):
             tracks.append((nodes[b], "rotation", tt, [(q.x, q.y, q.z, q.w) for q in qq]))
         tracks.append((nodes["hips"], "translation", times, [tuple(s.hip) for s in poses]))
         g.animation(name, tracks)
-        clips_meta[name] = dict(duration=T, loop=True, **meta)
+        clips_meta[name] = {"duration": T, "loop": True, **meta}
         print(f"  clip {name}: {len(times)} keys, hips y {min(s.hip.y for s in poses):.3f}..{max(s.hip.y for s in poses):.3f}")
     return g, chars_meta, props_meta, clips_meta, hair_meta, gf, faces_meta
 
@@ -2000,8 +2184,8 @@ def main():
     gv, veh_meta = build_vehicles(root)
     files = {}
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    from chars_split import split  # the people stream in parts (per character, per LOD), each <= 200 kB gz
-    files.update(split(gp.write(None)))
+    from chars_split import split, lazy_of  # the people stream in parts (per character, per LOD), each <= 200 kB gz
+    files.update(split(gp.write(None), lazy=lazy_of({"clips": clips_meta, "props": props_meta})))
     for name, g in (("vehicles", gv), ("faces", gf)):
         raw = g.write(None)
         gz = gzip.compress(raw, 9, mtime=0)

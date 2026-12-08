@@ -1,6 +1,7 @@
 """Split the people GLB (tools/blender/chars.py builds it whole) into the files the game streams, each <= 200 kB gz:
 
-    people-base.glb.gz      skeleton, every clip, props and hats, the LOD2 figures (crowds far off)
+    people-base.glb.gz      skeleton, every clip, props and hats, the LOD2 figures (crowds far off), but the lazy parts'
+    people-fun.glb.gz       a lazy part: fun mode's clips, the dash and the glider (chars.py `file`), fetched at first need
     people-lod1.glb.gz      the LOD1 figures (crowds; the impostor atlas is rendered from them), LOD1_PART characters
     people-lod1b.glb.gz     ... per part in chars.py's order (b, c, ...: every part is eager, so each stays <= 200 kB)
     people-<id>.glb.gz      one character's LOD0 (near figures, the player), fetched on approach
@@ -24,13 +25,26 @@ OUT = Path(__file__).resolve().parent.parent / "web/assets/game/chars"
 LOD1_PART = 12  # characters per LOD1 part (~13 kB gz each)
 
 
-def parts(raw: bytes) -> dict:
-    """name → (keep predicate, with animations) for the whole people GLB."""
+def lazy_of(man: dict) -> dict:
+    """The lazy parts in a chars.json: part name → the clips and props (ids) it carries (their `file`)."""
+    out = {}
+    for k in ("clips", "props"):
+        for n, m in man.get(k, {}).items():
+            if m.get("file"):
+                out.setdefault(m["file"], set()).add(n)
+    return out
+
+
+def parts(raw: bytes, lazy: dict | None = None) -> dict:
+    """name → (keep predicate, animations: True or a name predicate) for the whole people GLB; lazy: lazy_of()."""
     j, _ = read_glb(raw)
     top = [j["nodes"][i] for i in j["scenes"][0]["nodes"]]
     ex = lambda n: n.get("extras", {})  # noqa: E731
     root = lambda n: n.get("name") == "root"  # noqa: E731
-    out = {"people-base": (lambda n: root(n) or ex(n).get("kind") in ("prop", "lod2"), True)}
+    away = set().union(*(lazy or {}).values())
+    out = {"people-base": (lambda n: root(n) or (ex(n).get("kind") in ("prop", "lod2") and ex(n).get("id") not in away), lambda a: a not in away)}
+    for name, ids in (lazy or {}).items():
+        out[name] = (lambda n, ids=ids: root(n) or (ex(n).get("kind") == "prop" and ex(n).get("id") in ids), lambda a, ids=ids: a in ids)
     lod1 = [ex(n)["id"] for n in top if ex(n).get("kind") == "lod1"]
     for k in range(0, len(lod1), LOD1_PART):
         ids = set(lod1[k:k + LOD1_PART])
@@ -45,12 +59,12 @@ def parts(raw: bytes) -> dict:
     return out
 
 
-def split(raw: bytes, out: Path = OUT) -> dict:
+def split(raw: bytes, out: Path = OUT, lazy: dict | None = None) -> dict:
     """Write the parts; return chars.json `files` rows for them (old people-*.glb.gz removed first)."""
     for old in out.glob("people*.glb.gz"):
         old.unlink()
     files = {}
-    for name, (keep, anims) in parts(raw).items():
+    for name, (keep, anims) in parts(raw, lazy).items():
         glb = subset(raw, keep, anims)
         gz = gzbytes(glb)
         (out / f"{name}.glb.gz").write_bytes(gz)
@@ -59,9 +73,9 @@ def split(raw: bytes, out: Path = OUT) -> dict:
 
 
 if __name__ == "__main__":
-    files = split(gzip.decompress(Path(sys.argv[1]).read_bytes()))
     p = OUT / "chars.json"
     man = json.loads(p.read_text())
+    files = split(gzip.decompress(Path(sys.argv[1]).read_bytes()), lazy=lazy_of(man))
     man["files"] = {**{k: v for k, v in man["files"].items() if not k.startswith("people")}, **files}
     man["total_bytes"] = sum(f["bytes"] for k, f in man["files"].items() if k != "faces")
     p.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")

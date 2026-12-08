@@ -25,7 +25,7 @@ import * as GS from "../../core/gamestate.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
-import { createLive, lookChar, paceOf } from "./live.js";
+import { createLive, lookChar, paceOf, SWIM } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
@@ -36,6 +36,10 @@ import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
+// swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
+// in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
+// from a standstill to 1.5 m/s)
+const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35;
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
@@ -513,7 +517,7 @@ class Session {
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g, moved = 0;
-    const pace = paceOf(lookChar(this.lookCode()).id), fx0 = this.px, fy0 = this.py;
+    const pace = this.swim ? SWIM : paceOf(lookChar(this.lookCode()).id, !!this.fun?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (this.cruise || car) this.vel[0] = this.vel[1] = 0;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
@@ -523,27 +527,36 @@ class Session {
       g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide)
+      if (!this.arriving) s = L.glide(this.px, this.py, this.vel, [ix, iy], this.yaw, pace[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m, this.swim ? SWIM_TAU : undefined); // (C14: on past the square, on the street tiles and the country layer's ground; inertia: logic.js glide; the water's drag: slower)
       if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       const fg = this.answer("move", dt, s); // (fun mode, features/fun.js: a jump, a roof; it moved the player)
       if (fg !== undefined) g = fg;
       else if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
         const fx = this.px, fy = this.py;
-        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy) : W.block.hit);
+        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own, null, fx, fy, true) : W.block.hit); // (water is no wall: the player swims)
         this.ph = s[2]; this.fresh = false;
       } else if ((this.inT = (this.inT || 0) + dt) > 0.5) { // standing still: inside a footprint, or a spawn the street tiles drew walls around? out to the nearest free spot
         this.inT = 0;
         const r = this.fresh ? 1.5 : 0.3;
-        if (this.world.block.hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, this.world.block.hit, r);
+        const hit = this.fresh ? this.world.block.hit : this.world.block.built; // (a spawn clear of the water too; later the water is swum, never a wall to be pushed out of)
+        if (hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, hit, r);
       }
       if (fg === undefined) g = this.world.surface(this.px, this.py);
+      // swimming (the reference's: the feet SWIM_D under the surface, the head just above it): the body eases down into
+      // the water and up out of it at the shore (SWIM_EASE), never a jump; fun mode's air ends on the water as on the ground
+      const wl = fg === undefined ? this.world.water?.(this.px, this.py) ?? null : null;
+      if (wl != null) this.wl = wl;
+      this.swim = wl != null;
+      this.sink = (this.sink || 0) + ((this.swim ? 1 : 0) - (this.sink || 0)) * (1 - Math.exp(-dt / SWIM_EASE));
+      if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
     }
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
+    const pose = car || this.cruise ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car || this.cruise ? 0 : moved, pose, rate: pose === "swim" ? SWIM[0] : 0 });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);

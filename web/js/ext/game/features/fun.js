@@ -37,7 +37,7 @@ function press(F, a) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = perform
 function lift(F, a) { if (F.held.delete(a)) F.released.add(a); }
 /** The web's aim (as the reference: a ring where the web would go, in a bracket frame), while fun mode and the web are on:
  *  the ring at the screen point 30 m along the aim from the head. */
-const V = new Vector3();
+const V = new Vector3(), H = new Vector3();
 function aimAt(S, F, b, W) {
   const on = F.s.on && F.s.toys.swing && !S.live?.car;
   let A = S.el.querySelector(".gm-aim");
@@ -52,8 +52,8 @@ function aimAt(S, F, b, W) {
 }
 function detach(S) {
   if (!S.fun) return;
-  S.air = false;
-  for (const o of [S.fun.wing, S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
+  S.air = false; S.pose = null;
+  for (const o of [S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
   S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
   removeEventListener("blur", S.fun.blur);
@@ -98,6 +98,14 @@ register("feature", {
     return acts.length ? true : undefined;
   },
   /** On foot, after the walk's proposal s ([x, y, heading] or null): → the feet's height when fun moved the player. */
+  /** After the figure is placed and posed this frame (mode.js): the web leaves its right hand as drawn now. */
+  frame: (S) => {
+    const F = S.fun, b = F?.b;
+    if (!b || !F.line) return;
+    const hand = b.rope && S.me?.getObjectByName("hand_R");
+    if (hand) S.me.updateMatrixWorld(true);
+    F.line.set(b, S.world.surface(b.x, b.y), hand ? hand.getWorldPosition(H) : null);
+  },
   move: (S, dt, s) => {
     const F = S.fun;
     for (const [a, e] of S.funBtns || []) { const h = !(F?.s.on && F.s.toys[a]); if (e.hidden !== h) e.hidden = h; } // (the touch buttons: fun mode and the toy on)
@@ -111,14 +119,13 @@ register("feature", {
     const own = W.occupant?.(S.px, S.py, 0.4);
     const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
+    if (S.swim) for (const a of ["jump", "charge"]) { F.pressed.delete(a); F.released.delete(a); } // (in the water: no jump, as the reference's swim)
     const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
     if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
     S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)
-    if (F.wing?.parent !== S.me) S.me?.add(F.wing ??= F.m.wing()); // (the figure is rebuilt with a new look)
-    F.wing.visible = b.glide;
+    S.pose = F.m.poseOf(b); // (the figure's clip in the air: mode.js → live.js figure; the glide clip shows the glider)
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());
-    F.line.set(b, W.surface(b.x, b.y));
     aimAt(S, F, b, W);
     if (!mine) return;
     S.px = b.x; S.py = b.y;

@@ -165,7 +165,7 @@ export function createStream(world, o) {
     }).catch((e) => console.warn("game: street detail", e));
   };
   const DETAIL_R = phone ? 600 : 1200; // m (detail/draw.js RANGE)
-  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, ray: detail ? detail.ray : null, top: detail ? detail.top : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null }); // (the world's ground and collision off its square)
+  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, wet: detail ? detail.wet : null, ray: detail ? detail.ray : null, top: detail ? detail.top : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null }); // (the world's ground and collision off its square)
   /** The scene's road ends on its square's edge (scene metres + class): the street tiles' roads meet them exactly. */
   const edgeEnds = (C) => {
     const h = C?.half_m, out = [];

@@ -210,9 +210,13 @@ export async function buildWorld(C, opts) {
     if (!shared && !keepRenderer) renderer.dispose();
     scene.clear(); // (nothing kept alive through a stale reference to the scene)
   }
-  // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
+  // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable); built (walls): the
+  // buildings alone (the player swims: water: the height of the water's surface at (x, y), or null on dry ground; the
+  // scene's water as drawn (systems/ground.js, 0.12 m over the ground), off the square the street tiles' (detail/draw.js wet))
   const { block, wet, roadD } = w;
-  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!w.far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && w.far.hit(x, y, r)),
+  const walls = (x, y, r) => block.hit(x, y, r) || (!!w.far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && w.far.hit(x, y, r));
+  const water = (x, y) => (Math.abs(x) > half || Math.abs(y) > half ? w.far?.wet?.(x, y) ?? null : wet(x, y) && roadD(x, y) > 9 ? ground0(x, y) + 0.12 : null);
+  const walk = { ...block, built: walls, hit: (x, y, r) => walls(x, y, r) || (wet(x, y) && roadD(x, y) > 9),
     ray: (ax, ay, az, bx, by, bz) => Math.min(block.ray(ax, ay, az, bx, by, bz), w.far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? w.far.ray(ax, ay, az, bx, by, bz) : 1), // (the camera arm: the street tiles' buildings too)
     // fun mode (fun.js): the roof a circle stands on and the nearest wall, on the square and on the street tiles (their frame's
     // grid convergence, under a degree, is left in the far wall's normal)
@@ -224,16 +228,16 @@ export async function buildWorld(C, opts) {
    *  ground a thing holds (world/place.js occupancy: trunks, posts, the shops' things, stalls, parked vehicles, life
    *  groups), except `skip` (the owner the player stands in already: it walks out) and `only` (a filter of owners). */
   // and a sidewalk walker the step comes closer to (from (fx, fy): one that walks into the player does not trap it); off
-  // the square the street tiles' things (detail/draw.js solid)
-  const solid = (x, y, r, skip = null, only = null, fx = x, fy = y) => walk.hit(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && (!only || only(k))) ||
+  // the square the street tiles' things (detail/draw.js solid); swim: water is no wall (the player on foot swims; vehicles stop)
+  const solid = (x, y, r, skip = null, only = null, fx = x, fy = y, swim = false) => (swim ? walls : walk.hit)(x, y, r) || !!w.sp?.occ?.hit(x, y, r, (k) => k !== skip && (!only || only(k))) ||
     (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)) || !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy);
   /** Fun mode: solid at height z (m above the ground) for a body standing there: a building whose roof is above z + 0.5
    *  (a lower one is stepped onto), the ground's things below 8 m (no heights kept for trunks, posts and stalls: a cap
-   *  over the tallest lamp post), the walkers below 2 m; water is solid only on the ground. */
-  const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy) : walk.top(x, y, r) > z + 0.5 ||
+   *  over the tallest lamp post), the walkers below 2 m; water is never solid (the player swims). */
+  const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy, true) : walk.top(x, y, r) > z + 0.5 ||
     (z < 8 && (!!w.sp?.occ?.hit(x, y, r, (k) => k !== skip) || (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)))) ||
     (z < 2 && (!!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy)));
-  return { solidAt, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  return { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
 }
 
 // The lifecycle's own stage between the systems that build the scene and those that wait for its first frame (the

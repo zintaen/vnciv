@@ -11,7 +11,7 @@ export function injectCss() {
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
 // - .gm-fpbtn: first person on a touch screen (I on a keyboard; L and O, the view presets and the shoulder, are desktop keys; the presets are in ⚙️ Display too)
 // - .gm-jumpbtn: a touch screen's jump (features/fun.js; Space on a keyboard), above the chat and first person's 👁
-// - .gm-funbtn: fun mode's touch buttons (features/fun.js), left of the jump: the glider level with it, the web swing under it
+// - .gm-funbtn: fun mode's touch buttons (features/fun.js), left of the jump (64 px on a touch screen, 8 px apart): the glider level with it, the web swing under it
 // - .gm-tabs: (wraps: a phone cut the last tab's name)
 // - .gm-setfoot: ⚙️'s foot (owner 2026-12-08): ← Atlas and the sources, off the view
 // - .gm-credit: the view's one credit (owner 2026-12-08): a faint "© OpenStreetMap" in the corner, no box (as the big map apps); a tap opens the sources in ⚙️
@@ -63,8 +63,8 @@ const CSS = `
 .gm-chatbtn { position: absolute; right: 8px; bottom: 34px; }
 .gm-fpbtn { display: none; position: absolute; right: 8px; bottom: 84px; } .gm-touch .gm-fpbtn { display: block; } .gm-fpbtn[aria-pressed="true"] { border-color: var(--gold-bright, #ecd08e); }
 .gm-jumpbtn { position: absolute; right: 8px; bottom: 134px; font-size: 22px; min-width: 52px; min-height: 52px; touch-action: none; }
-.gm:has(.gm-set:not([hidden])) :is(.gm-jumpbtn, .gm-funbtn) { visibility: hidden; }
-.gm-funbtn { position: absolute; right: 68px; bottom: 134px; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: none; }
+.gm:has(.gm-set:not([hidden])) .gm-jumpbtn { visibility: hidden; }
+.gm-funbtn { position: absolute; right: 80px; bottom: 134px; width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; touch-action: none; }
 .gm-funbtn[hidden] { display: none; } .gm-fun-swing { bottom: 74px; } .gm:has(.gm-set:not([hidden])) .gm-funbtn { visibility: hidden; }
 .gm-chatbtn.gm-new::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #e74c3c; }
 .gm-gear { margin-left: auto; font-size: 18px; padding: 6px 9px; }

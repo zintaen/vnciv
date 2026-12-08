@@ -1,16 +1,19 @@
 """tools/regress checks: fun mode's toys behave as the reference's (owner 2026-12-08; its numbers measured on its own player state)."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
-# The checks wait on the game's own time (features/fun.js F.t) and highest feet (F.peak), never on wall time, except the
-# charge, which the player holds by the clock (as 251_fun3d).
+# The checks step the game's own time (_H, as 251_fun3d: the window blurred, the mode's update at 30 Hz with the clock
+# skipped along, so a held charge counts game time) and read its highest feet (F.peak), never wall time.
 _H = ("const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
       " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
-      " const game = async (s) => { const t1 = (G.fun.t || 0) + s; await until(() => G.fun.t >= t1, 120000); };"
-      " const flight = async () => { await until(() => G.fun.b?.air, 20000); await until(() => !G.fun.b.air, 120000); return Math.round(G.fun.peak * 100) / 100; };"
-      " await until(() => G.fun, 20000); await game(0.2);")
+      " await until(() => G.fun, 20000);"
+      " dispatchEvent(new Event('blur')); let tsH = performance.now() / 1000; const tick = () => { __skip(1000 / 30); G.update(1 / 30, (tsH += 1 / 30)); };"
+      " const game = async (s) => { for (let i = 0; i < Math.round(s * 30); i++) tick(); };"
+      " const stepTo = (f, s) => { for (let i = 0; i < s * 30 && !f(); i++) tick(); return f(); };"
+      " const flight = async () => { stepTo(() => G.fun.b?.air, 5); stepTo(() => !G.fun.b.air, 60); return Math.round(G.fun.peak * 100) / 100; };"
+      " await game(0.2);")
 _INIT = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
          " localStorage.setItem('vnciv-game-fun', JSON.stringify({v: 2, on: true, toys: {swing: true, wallrun: true, double: true, glider: true, ledge: true, charge: true}}))")
-_STEPS = lambda js: [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
+_STEPS = lambda js: [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                      ("save", "r", js), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)]
 
 # A double jump pressed near the first one's apex: 2.4 m (the reference: +1.44 m; before: 2.2). A charge held past
@@ -19,22 +22,22 @@ _STEPS = lambda js: [("until", "window.__game && __game.world && document.queryS
 # or trunk on it: the ground's things are solid to 8 m, world.js solidAt) (before: nothing
 # without a building 35–65° up ahead).
 _REF = ("(async () => { " + _H +
-        " const pitch = G.pitch; G.fun.peak = 0; k('keydown', ' '); k('keyup', ' '); await until(() => G.fun.b?.air && G.fun.b.vz < 1, 20000); k('keydown', ' '); k('keyup', ' ');"
+        " const pitch = G.pitch; G.fun.peak = 0; k('keydown', ' '); k('keyup', ' '); stepTo(() => G.fun.b?.air && G.fun.b.vz < 1, 2); k('keydown', ' '); k('keyup', ' ');"
         " const dbl = await flight(); await game(0.3);"
-        " G.fun.peak = 0; k('keydown', 'c'); await T(1300); k('keyup', 'c'); const charge = await flight(); await game(0.3);"
+        " G.fun.peak = 0; k('keydown', 'c'); await game(1.3); k('keyup', 'c'); const charge = await flight(); await game(0.3);"
         " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
         "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55, f = W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0);"
       "   if (f >= 1 && Array.from({ length: 130 }, (_, d) => d / 2).every((d) => !W.solidAt(x + Math.sin(a) * d, y + Math.cos(a) * d, 0.5, 1))) s = [x, y, a]; } }"
         " if (!s) return ['no open ground'];"
         " G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; await game(0.5);"
         " const ring = document.querySelector('.gm-aim:not([hidden]) .gm-aimring')?.getBoundingClientRect(), aim = !!ring && ring.width > 0 && ring.top > 0 && ring.bottom < innerHeight;"
-        " const n0 = G.fun.shots || 0; k('keydown', 'r'); await until(() => G.fun.shots > n0 && G.fun.b.launch, 20000); k('keyup', 'r');"
+        " const n0 = G.fun.shots || 0; k('keydown', 'r'); stepTo(() => G.fun.shots > n0 && G.fun.b.launch, 2); k('keyup', 'r');"
         " const v = Math.round(Math.hypot(G.fun.b.vx, G.fun.b.vy) * 10) / 10, hook = G.fun.hook, far = Math.round(Math.hypot(hook.x - s[0], hook.y - s[1]));"
-        " await until(() => !G.fun.b.air, 120000); const miss = Math.round(Math.hypot(G.fun.b.x - hook.x, G.fun.b.y - hook.y) * 10) / 10;"
+        " stepTo(() => !G.fun.b.air, 60); const miss = Math.round(Math.hypot(G.fun.b.x - hook.x, G.fun.b.y - hook.y) * 10) / 10;"
         " return [dbl, charge, aim, v, far, miss]; })()")
 CHECKS = [
     dict(name="fun: as the reference: a double jump 2.4 m, a full charge 17.3 m, the web on open ground hooks ~57 m ahead and launches 40 m/s to it",
-         url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_REF),
+         url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_REF),
          expect="S.r[0] >= 2.3 && S.r[0] <= 2.5 && Math.abs(S.r[1] - 17.3) < 0.3 && S.r[2] && Math.abs(S.r[3] - 40) < 0.5 && S.r[4] >= 50 && S.r[4] <= 60 && S.r[5] < 2.5"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]
@@ -66,7 +69,7 @@ _REFIRE = ("(async () => { " + _H +
            " k('keyup', 'r'); dispatchEvent(new Event('focus'));"
            " return at.slice(1).map((t, i) => Math.round((t - at[i]) * 100) / 100); })()")
 CHECKS.append(dict(name="fun: the web held re-fires every 1.0 s from shot to shot, as the reference",
-                   url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_REFIRE),
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_REFIRE),
                    expect="S.r.length >= 2 && S.r.every((d) => Math.abs(d - 1) <= 0.02) || (console.log(JSON.stringify(S.r)), false)"))
 # The web hooks no open water (acceptance 2026-12-08: aimed over Hồ Gươm it hooked the lake, the launch landed in it and
 # the mode moved the player 64 m to the shore half a second later; swimming is its own work). On the shore facing the
@@ -83,7 +86,7 @@ _WATER = ("(async () => { " + _H +
           " dispatchEvent(new Event('focus'));"
           " return [shot, shot ? B.water(hook.x, hook.y) : false, Math.round(Math.hypot(G.px - land[0], G.py - land[1]) * 10) / 10]; })()")
 CHECKS.append(dict(name="fun: the web hooks no open water: on the shore aiming over the lake, the hook is on dry ground and the player stays where they land",
-                   url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_WATER),
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_WATER),
                    expect="S.r[1] === false && S.r[2] < 1 || (console.log(JSON.stringify(S.r)), false)"))
 # The camera follows as the reference's (acceptance 2026-12-08, its own camera read each frame): it trails ~0.075 s, so
 # the web's 40 m/s launch on open ground puts it at most ~8 m from the player (the reference 8.3; it trailed 19 m at
@@ -110,7 +113,7 @@ _PHONE60 = ("(async () => { " + _H +
             " Q('.gm-tabbody [data-fun=on]').click(); const off = fps(); Q('.gm-tabbody [data-fun=on]').click(); const again = fps(); Q('.gm-gear').click();"
             " return [on, off, again]; })()")
 CHECKS.append(dict(name="fun: a phone draws 60 fps while fun mode is on, 30 when it is off",
-                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_INIT, steps=_STEPS(_PHONE60),
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHONE60),
                    expect="S.r.join() === '16.7,33.3,16.7' || (console.log(JSON.stringify(S.r)), false)"))
 # The welcome card and the joystick in the HUD's glass (acceptance 2026-12-08: they kept the old dark box with a gold
 # border while the gear, the settings and the toast were glass), and the card goes once a toy lifts the player (the

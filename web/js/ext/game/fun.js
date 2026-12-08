@@ -34,7 +34,7 @@ const KEY = "vnciv-game-fun";
 /** The toys in the panel's order: id, its default key (null: none of its own), label, hint. */
 export const TOYS = [
   { id: "swing", key: "r", label: "Web swing", hint: "Hold to shoot a web where you aim and zip there" },
-  { id: "wallrun", key: null, label: "Wall run", hint: "Hold the run key beside a wall in the air; jump to kick off" },
+  { id: "wallrun", key: null, chip: "L Shift", label: "Wall run", hint: "Hold the run key beside a wall in the air; jump to kick off" },
   { id: "double", key: null, label: "Double jump", hint: "Jump again in the air" },
   { id: "glider", key: "x", label: "Glider", hint: "Press in the air to open or stow it" },
   { id: "ledge", key: null, label: "Ledge grab", hint: "Catch edges on your own; jump climbs up, the charge key lets go" },
@@ -54,11 +54,11 @@ export function save(s, st = globalThis.localStorage) { try { st?.setItem(KEY, J
 /** The "Chế độ vui" tab: the master switch, each toy's switch and key (click, then press a key). onChange(s) after every
  *  change. K: the key bindings (features/fun.js: keys.js keyOf / rebind / keyName, and the mode's capture of the next key). */
 export function panel(el, s, onChange, K) {
-  const row = (id, label, hint, on, key) => `<div class="gm-fun-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="gm-check" style="flex:1"><input type="checkbox" data-fun="${id}"${on ? " checked" : ""} style="padding:0"> <span>${esc(t(label))}<br><small class="gm-muted">${esc(t(hint))}</small></span></label>${key ? `<button type="button" class="gm-btn gm-fun-key" style="min-width:64px" data-key="${id}" aria-label="${esc(t("Key for {what}", { what: t(label) }))}">${esc(K.name(key))}</button>` : ""}</div>`;
+  const row = (id, label, hint, on, key, chip) => `<div class="gm-fun-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="gm-check" style="flex:1"><input type="checkbox" data-fun="${id}"${on ? " checked" : ""} style="padding:0"> <span>${esc(t(label))}<br><small class="gm-muted">${esc(t(hint))}</small></span></label>${key ? `<button type="button" class="gm-btn gm-fun-key" style="min-width:64px" data-key="${id}" aria-label="${esc(t("Key for {what}", { what: t(label) }))}">${esc(K.name(key))}</button>` : chip ? `<span class="gm-btn gm-fun-key" style="min-width:64px;text-align:center;cursor:default">${esc(t(chip))}</span>` : ""}</div>`;
   const draw = () => {
     el.innerHTML = `<fieldset class="gm-fs gm-fun" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:6px">
       ${row("on", "Fun mode", "Traversal toys, each with its own switch", s.on, K.get("jump"))}
-      ${s.on ? `<div class="gm-fun-toys" style="display:grid;gap:6px;padding-left:22px">${TOYS.map((x) => row(x.id, x.label, x.hint, s.toys[x.id], x.key && K.get(x.id))).join("")}</div>` : ""}</fieldset>`;
+      ${s.on ? `<div class="gm-fun-toys" style="display:grid;gap:6px;padding-left:22px">${TOYS.map((x) => row(x.id, x.label, x.hint, s.toys[x.id], x.key && K.get(x.id), x.chip)).join("")}</div>` : ""}</fieldset>`;
   };
   draw();
   el.onchange = (e) => { // (properties, not listeners: the tab body is shared, mode/settings.js renderTab clears them)

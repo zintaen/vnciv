@@ -41,8 +41,11 @@ export const ROLL_FADE = 0.06;
 /** The player's stop (figure stopTau): the body comes to rest at the next of these phases of the shared gait cycle (every
  *  half cycle; measured per stride: a walk's [0] below `fast` m/s, a run's [1]), the deceleration's time constant range
  *  (s; logic.js TAU 0.083 the start's) and the share of the time to that phase. The stance foot's slide at a stop, the
- *  mean of six stops at different phases (regress 258): walk 31.8 → 21.9 cm, 9.3 m/s 31.8 → 27.8, 12 m/s 39.9 → 31.5. */
-export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.2], k: 1 };
+ *  mean of six stops at different phases (regress 258): walk 31.8 → 21.9 cm, 9.3 m/s 31.8 → 27.8, 12 m/s 39.9 → 31.5.
+ *  tau ≤ 0.09 s keeps the body's way (v × tau) at the reference's: from the key's release to rest it goes 0.36–0.60 m
+ *  walking, 0.71 m at 9.5 m/s, 1.49 m at 12 (its recordings, desktop-ref-walk / walk_nofun / run9 / run); ours ≤ 0.42 /
+ *  0.84 / 1.08 m (a 0.2 s cap went 1.4 m from 9.3 m/s: regress 250 holds it under 1 m). */
+export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.09], k: 1 };
 /** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
 export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);

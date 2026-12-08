@@ -3,7 +3,6 @@ tests of the Worker rules, the flag shipped off, the mode's hooks,
 translations."""
 import json
 import pathlib
-import re
 import shutil
 import subprocess
 import unittest
@@ -31,20 +30,6 @@ class G4bWiring(unittest.TestCase):
         self.assertNotRegex(cfg, r"ASK_PROVIDER\"\s*:")
         self.assertIn("PROVIDERS = {}", (ROOT / "worker/ask.js").read_text())
 
-    def test_mode_hooks(self):
-        mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), *sorted((GAME / "features").glob("*.js"))])  # (mode.js, its split-out parts and its features)
-        for lazy in ('import("../party.js")', 'import("../ask.js")'):  # (the hooks: web/js/ext/game/features.test.mjs, by behaviour)
-            self.assertIn(lazy, mode)
-
-    def test_translations(self):
-        vi = (ROOT / "web/js/i18n/vi-game4.js").read_text()
-        self.assertIn('import "../../i18n/vi-game4.js";', (GAME / "mode.js").read_text())  # (loaded with the game: i18n.js addDict)
-        have = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', vi, re.M))
-        for f in ("party.js", "ask.js"):
-            for k in re.findall(r'\bt\(\s*"((?:[^"\\]|\\.)*)"', (GAME / f).read_text()):
-                if k in ("Close", "Code", "Population", "Income", "History", "Loading…", "No connection to the server. Try again."):
-                    continue  # translated in earlier dictionaries
-                self.assertIn(k, have, f"{f}: {k}")
 
 
 if __name__ == "__main__":

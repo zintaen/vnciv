@@ -145,7 +145,14 @@ for (const v of ["0", "500", "x", "-3"]) assert.equal(P.capOf({ ROOM_CAP: v }), 
   };
   const req = (ip) => new Request(`${ORIGIN}/api/presence?room=c50-50`, { headers: { Upgrade: "websocket", Origin: ORIGIN, "CF-Connecting-IP": ip } });
   let last;
-  for (let i = 0; i < 8 * 120; i++) last = await worker.fetch(req("6.6.6.1"), env, {});
+  // the IP limit counts in fixed windows of the wall clock: pin it, or a slow run that crosses a window edge resets the count
+  const realNow = Date.now, t0 = realNow();
+  Date.now = () => t0;
+  try {
+    for (let i = 0; i < 8 * 120; i++) last = await worker.fetch(req("6.6.6.1"), env, {});
+  } finally {
+    Date.now = realNow;
+  }
   assert.equal(last.status, 429, "one IP is limited before the Counter");
   assert.equal(Object.values(counter.pending).flat().length, LIMITS.room_ip[0], "only the allowed sockets were picked");
   env.ROOM.get = () => ({ fetch: async () => new Response("ok") });

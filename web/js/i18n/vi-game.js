@@ -7,8 +7,8 @@ import { addDict } from "../i18n.js";
 const D = {
   "Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender.":
     "Thế hệ, quê cũ và mọi lựa chọn khác chỉ nằm trong trình duyệt này và không bao giờ được gửi đi. Chúng tôi không hỏi và không lưu tuổi hay giới tính.",
-  "Why: to let you keep your character and stamps across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time.":
-    "Mục đích: để bạn giữ nhân vật và dấu hộ chiếu trên mọi thiết bị. Cơ sở pháp lý: sự đồng ý của bạn (Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân), bạn có thể rút lại bất cứ lúc nào.",
+  "Why: to let you keep your character across devices. Legal basis: your consent (Decree 13/2023/NĐ-CP on personal data protection), which you can withdraw at any time.":
+    "Mục đích: để bạn giữ nhân vật trên mọi thiết bị. Cơ sở pháp lý: sự đồng ý của bạn (Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân), bạn có thể rút lại bất cứ lúc nào.",
   "To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server.":
     "Để xoá tất cả: Tài khoản → Xoá tài khoản của tôi. Dữ liệu của bạn bị xoá ngay. Không có tài khoản thì máy chủ không lưu gì về bạn.",
   "Role-play needs WebGL, which this browser does not offer.": "Chế độ Nhập vai cần WebGL, trình duyệt này không hỗ trợ.",
@@ -57,8 +57,6 @@ const D = {
     "Ô vuông này: {b} toà nhà, {r} đoạn đường, {m} chợ và {l} địa danh từ OpenStreetMap.",
   "Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.":
     "Đi bằng WASD hoặc phím mũi tên (giữ Shift để chạy), kéo chuột hoặc {l} / {r} để xoay nhìn quanh, {v} để nhìn lại phía trước, {e} để tương tác, Esc để về bản đồ.",
-  "Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.":
-    "Đi bằng cần điều khiển tròn (đẩy ra sát mép để chạy), kéo để nhìn, chụm hai ngón để thu phóng, chạm nút hiện ra gần một địa điểm để tương tác, ← Bản đồ hoặc nút Quay lại để về.",
   "Create your character": "Tạo nhân vật",
   "Kept in this browser. Online, others see only the name, home province and look.": "Lưu trong trình duyệt này. Khi trực tuyến, người khác chỉ thấy tên, tỉnh quê và ngoại hình.",
   "Display name": "Tên hiển thị",
@@ -89,8 +87,8 @@ const D = {
   "by train along the map's railway, about {km} km (estimated from its hexes)": "bằng tàu hoả theo đường sắt trên bản đồ, khoảng {km} km (ước tính theo các ô lục giác)",
   "by plane, about {km} km ({a}–{b})": "bằng máy bay, khoảng {km} km ({a}–{b})",
   "No route found in the data.": "Không tìm thấy tuyến nào trong dữ liệu.",
-  "Accounts and online play are only on atlasvn.online. Here you can still explore on your own; your character and stamps stay in this browser.":
-    "Tài khoản và chơi trực tuyến chỉ có trên atlasvn.online. Ở đây bạn vẫn có thể khám phá một mình; nhân vật và dấu hộ chiếu lưu trong trình duyệt này.",
+  "Accounts and online play are only on atlasvn.online. Here you can still explore on your own; your character stays in this browser.":
+    "Tài khoản và chơi trực tuyến chỉ có trên atlasvn.online. Ở đây bạn vẫn có thể khám phá một mình; nhân vật lưu trong trình duyệt này.",
   "Privacy: what is kept and how to delete it": "Quyền riêng tư: những gì được lưu và cách xoá",
   "PIN (6 digits)": "Mã PIN (6 chữ số)",
   "Email": "Email",
@@ -179,6 +177,26 @@ const D = {
   "Terrain around the city": "Địa hình quanh thành phố",
   "Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year}).",
   "Settings: graphics": "Cài đặt: đồ họa",
+  "Removes your email, PIN hash, name, home province, look and cloud save from the server at once. Your character stays in this browser.": "Xoá ngay email, bản băm PIN, tên, tỉnh quê, ngoại hình và bản lưu trên mây của bạn khỏi máy chủ. Nhân vật của bạn vẫn ở lại trong trình duyệt này.",
+  "If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret.": "Nếu bạn tạo tài khoản, chúng tôi giữ: email (chỉ để gửi mã đặt lại PIN), bản băm có muối của mã PIN, tên hiển thị, tỉnh quê và ngoại hình nhân vật. Bản thân mã PIN không bao giờ rời thiết bị của bạn: trang chỉ gửi đi một giá trị dẫn xuất chậm, có muối từ PIN, và máy chủ băm lại giá trị đó với khóa bí mật riêng.",
+  "Sign in to restore your character": "Đăng nhập để lấy lại nhân vật",
+  "Sign-in failed. Check the email and PIN, try again in 15 minutes, or use Forgot PIN.": "Đăng nhập không thành công. Hãy kiểm tra email và mã PIN, thử lại sau 15 phút, hoặc dùng mục Quên PIN.",
+  "Known limit: a 6-digit PIN has only a million values. Someone who held both our database and the server's secret could try them all and open your account. Use a PIN you use nowhere else.": "Giới hạn đã biết: mã PIN 6 chữ số chỉ có một triệu giá trị. Ai nắm được cả cơ sở dữ liệu lẫn khóa bí mật của máy chủ thì có thể thử hết và mở được tài khoản của bạn. Hãy dùng một mã PIN bạn không dùng ở nơi nào khác.",
+  // (the cut to the reference, owner 2026-12-08: its keys' groups and names, the settings' foot pills, the chat panel)
+  "Bike": "Xe đạp",
+  "Call bike": "Gọi xe đạp",
+  "Sprint": "Chạy nhanh",
+  "Get on / off": "Lên / xuống xe",
+  "Main menu": "Về bản đồ",
+  "Resume": "Tiếp tục",
+  "Chat bubble": "Lời nói trên đầu",
+  "Challenge to tag": "Thách đuổi bắt",
+  "Challenge {name} to tag": "Thách {name} đuổi bắt",
+  "Say something": "Nói gì đó",
+  "Sign in to chat": "Đăng nhập để trò chuyện",
+  "/ talk nearby · {k} challenge someone to tag": "/ nói với người gần · {k} thách ai đó đuổi bắt",
+  "© {osm} contributors": "© những người đóng góp {osm}",
+  "North is up. The map shows where you are.": "Phía trên là hướng bắc. Bản đồ cho thấy bạn đang ở đâu.",
 };
 addDict("vi-game", D);
 export default D;

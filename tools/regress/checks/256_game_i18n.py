@@ -1,5 +1,5 @@
-"""tools/regress checks: the role-play's dictionaries load with the mode, not at startup (vi-game*.js, vi-fun, vi-chat,
-vi-playlife, vi-gamesave: mode.js imports them, i18n.js addDict). The atlas still shows its few role-play strings in
+"""tools/regress checks: the role-play's dictionaries load with the mode, not at startup (vi-game*.js, vi-fun, vi-chat:
+mode.js imports them, i18n.js addDict). The atlas still shows its few role-play strings in
 Vietnamese (vi-gameatlas.js); once the mode is in, no string the mode looked up was left untranslated while a
 dictionary has it."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)

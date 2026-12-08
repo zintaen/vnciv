@@ -182,7 +182,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | Chăm | Ninh Thuận, Bình Thuận; An Giang, Tây Ninh | central_coast, mekong | long áo dài sewn closed (no side slits) over a skirt (white for young, black for married women), headscarf (the woven chest / waist belts and earrings belong to the festival set: not modelled) | `walker_cham_f` (dress = paint A) | [Áo dài Chăm hút hồn du khách](https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html) |
 | Khmer (Nam Bộ) | Sóc Trăng, Trà Vinh, An Giang, Kiên Giang, Bạc Liêu | mekong | everyday dress like the Kinh (dark trousers, light shirt); the sampot is festival / wedding dress | not modelled separately: the everyday characters cover it (monks: another kit) | [Khmer costumes](https://english.vov.vn/en/culture/khmer-costumes-313773.vov) |
 
-## Contents (mirrors chars.json; total 2722 kB)
+## Contents (mirrors chars.json; total 2720 kB)
 
 
 ### Characters
@@ -239,6 +239,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `fall` | 1.2 | yes | — | — | air |
 | `hang` | 2.0 | yes | — | — | air |
 | `climb` | 0.55 | yes | — | — | air |
+| `roll` | 0.6 | yes | — | — | air |
 | `swim` | 1.3 | yes | 1.5 | — | water |
 
 ### Vehicles

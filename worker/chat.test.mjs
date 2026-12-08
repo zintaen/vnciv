@@ -237,24 +237,18 @@ const last = (s) => s.sent.at(-1);
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "tag", a: "ask", to: "../x" })), null);
 assert.deepEqual(P.parseClient(JSON.stringify({ t: "tag", a: "hit", to: 3 })), { t: "tag", a: "hit" });
 assert.equal(P.parseClient(JSON.stringify({ t: "tag", a: "win" })), null);
-// --- 13+: asked once per account; no line before it ------------------------------------------------------------------------
+// --- no age step (owner 2026-12-08, the reference's chat): an account that never confirmed 13+ chats at once ----------------
 {
   const dung = await signup("dung@example.com", "Dũng");
   const st = fakeState(), room = new P.Room(st, env);
   const d = await sock(st, room, dung, "Dũng"), b = await sock(st, room, an, "An", 5);
-  assert.equal(d.sent[0].chat, "age");
+  assert.equal(d.sent[0].chat, "on", "no age step");
   await say(room, d, "chào");
-  assert.equal(last(d).s, "age"); assert.equal(lines(b).length, 0, "no line before the 13+ box");
-  assert.equal(P.parseClient(JSON.stringify({ t: "age" })), null, "only an explicit yes");
-  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
+  assert.equal(lines(b).at(-1).text, "chào", "its line goes");
+  await say(room, d, "x".repeat(C.CHAT_MAX + 1));
+  assert.equal(lines(b).at(-1).text, "chào", "the length limit stays");
+  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true })); // (an old page's box: harmless)
   assert.equal(last(d).s, "on");
-  await say(room, d, "chào");
-  assert.equal(lines(b).at(-1).text, "chào");
-  const at = db.prepare("SELECT chat_age_at AS a FROM vnciv_players WHERE id = ?").get(dung.id).a;
-  await room.webSocketMessage(d, JSON.stringify({ t: "age", ok: true }));
-  assert.equal(db.prepare("SELECT chat_age_at AS a FROM vnciv_players WHERE id = ?").get(dung.id).a, at, "set once");
-  const d2 = await sock(fakeState(), new P.Room(fakeState(), env), dung, "Dũng");
-  assert.equal(d2.sent[0].chat, "on", "another device: not asked again");
   assert.equal(C.chatState(null), "guest");
 }
 

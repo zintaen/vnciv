@@ -106,10 +106,11 @@ function instanced(g, mat, n, cast = true) {
 const paint = (m, i, a, b) => { const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB; if (a) A.setXYZ(i, ...hex3(a)); if (b) B.setXYZ(i, ...hex3(b)); };
 
 /** A text label drawn once into a canvas (constant size on screen). */
-/** maxW (px of the label, no sub line): the text wraps onto at most two lines, the second ending in "…" if it runs on. */
-function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1, maxW = Infinity } = {}) {
+/** maxW (px of the label, no sub line): the text wraps onto at most two lines, the second ending in "…" if it runs on.
+ *  plain: the reference's world label (owner 2026-12-08): small plain text, no box, a soft shadow to read on any ground. */
+function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1, maxW = Infinity, plain = false } = {}) {
   const c = document.createElement("canvas"), x = c.getContext("2d"), dpr = 2;
-  const f1 = `600 ${15 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`, f2 = `${11 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
+  const f1 = plain ? `400 ${13 * dpr}px "Be Vietnam Pro", system-ui, sans-serif` : `600 ${15 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`, f2 = `${11 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
   x.font = f1;
   const lines = [], room = (maxW - 16) * dpr, fits = (s) => x.measureText(s).width <= room;
   for (const word of text.split(" ")) { // greedy: words onto the line while it fits
@@ -122,8 +123,8 @@ function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale
   if (sub) { x.font = f2; w = Math.max(w, x.measureText(sub).width); }
   const H = (sub ? 40 : 5 + 19 * lines.length) * dpr;
   c.width = Math.ceil(w + 16 * dpr); c.height = H;
-  x.fillStyle = bg;
-  x.beginPath(); x.roundRect(0, 0, c.width, H, 7 * dpr); x.fill();
+  if (!plain) { x.fillStyle = bg; x.beginPath(); x.roundRect(0, 0, c.width, H, 7 * dpr); x.fill(); }
+  else { x.shadowColor = "rgba(0,0,0,.75)"; x.shadowBlur = 4 * dpr; x.shadowOffsetY = dpr; }
   x.fillStyle = color; x.font = f1; x.textBaseline = "top"; lines.forEach((l, i) => x.fillText(l, 8 * dpr, (4 + 19 * i) * dpr));
   if (sub) { x.font = f2; x.fillStyle = "#d8cfb8"; x.fillText(sub, 8 * dpr, 23 * dpr); }
   const tex = new CanvasTexture(c);

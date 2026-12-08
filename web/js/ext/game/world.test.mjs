@@ -1,5 +1,5 @@
-// G5d seamless world: the stream's rings and fades, the travel journal, region-cell rooms, rides and cruises vs the
-// Worker's minimums, the motorbike ban on expressways, the walking speeds. Run: node web/js/ext/game/world.test.mjs
+// G5d seamless world: the stream's rings and fades, the travel journal's data (the 2D notebook's), region-cell rooms,
+// the walking speeds. Run: node web/js/ext/game/world.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import * as ST from "./stream.js";
@@ -7,8 +7,6 @@ import * as J from "./journal.js";
 import { WALK, RUN, charFor, lookChar, paceOf } from "./live.js";
 import { cellOf, cellCentre } from "./net.js";
 import * as P from "../../../../worker/presence.js";
-import { rideSeconds, CAP_KMH } from "./ride.js";
-import { isExpressway, orient, createCruise, minRealS } from "./drive/cruise.js";
 import { registered } from "./registry.js";
 
 // walking: brisk 2.5 m/s, running 5 m/s (3D-4); the gait follows the speed, feet planted (chars.js gaitClip)
@@ -65,19 +63,6 @@ for (const c of man.cities) {
 assert.ok(!P.isRoom("c100-1") && !P.isRoom("evil") && P.isRoom("hcm"));
 assert.equal(new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size < man.cities.length, true, "nearby scenes share a room");
 
-// rides and cruises: never under the Worker's minimum for the leg (worker/progress.js), so an arrival always counts
-const travel = JSON.parse(readFileSync(new URL("../../../data/game/travel.json", import.meta.url), "utf8"));
-for (const l of travel.legs) assert.ok(rideSeconds(l.km, l.mode) >= Math.max(3, (l.km / CAP_KMH[l.mode]) * 3600 / 600), l.id);
-const road = travel.legs.find((l) => l.id === "road-tam-ky-dn");
-const cr = createCruise({ legs: [orient(road, "dn", "tam-ky")], km: road.km }, { group: "bike" });
-let s; for (let i = 0; i < 4000 && !(s = cr.step(1 / 30)).done; i++);
-assert.ok(s.done && Math.abs(s.km - road.km) < 1e-6 && s.realS >= minRealS(road.km), `cruise ${s.realS} s`);
-const [ex, ey] = road.a === "tam-ky" ? [road.path[0], road.path[1]] : [road.path.at(-2), road.path.at(-1)];
-assert.ok(Math.hypot(s.x - ex, s.y - ey) < 0.2, "the cruise arrives at the leg's end");
-// motorbikes may not use expressways (Law 36/2024/QH15 art. 25(3)): the expressway legs are flagged
-const ct = travel.legs.filter((l) => l.mode === "road" && isExpressway(l));
-assert.ok(ct.length > 0 && ct.every((l) => /^CT\./.test(l.via[0])));
-
 // the player's and the locals' figures
 assert.equal(charFor({ group: "child" }), "child"); assert.equal(charFor({ group: "adult", job: "farmer" }), "farmer");
 assert.ok(lookChar("021050").id);
@@ -86,7 +71,7 @@ assert.ok(lookChar("021050").id);
   assert.equal(lc.id, "farmer_f"); assert.equal(lc.hair, "long"); assert.equal(lc.hat, "hat_helmet"); assert.equal(lc.skin, "#f1c9a5"); assert.equal(lc.build, 1);
   assert.equal(lookChar("200000").hat, null);
 }
-console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size} cells, ${travel.legs.length} legs, ${ct.length} expressway legs`);
+console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size} cells`);
 
 // J9 Hoàng Sa (occupier_built): no locals, traffic or parked vehicles among the structures built under the occupation
 {
@@ -100,8 +85,8 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
   assert.ok(vi.includes(`"Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year})."`), "the note, en and vi");
   const src = ["./world.js", ...readdirSync(new URL("./systems/", import.meta.url)).map((f) => `./systems/${f}`)].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n"); // (the world and its systems)
   for (const s of ["LOCAL_V = occ ? 0", "vehicles = occ ? []", "crowd = occ ? []", "stalls = occ ? []", "boats = occ ? []", "kind: \"occupied\"", "if (occ) F.poles.length = F.lamps.length = 0"]) assert.ok(src.includes(s), s);
-  const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the card and note line: only lines that apply
-  assert.ok(md.includes('this.C.occupier_built ? t("The buildings are drawn as plain shapes') && md.includes('C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.")'));
+  const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the plain note line leads with the sovereignty note (owner 2026-12-08)
+  assert.ok(md.includes('(C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "")'));
 }
 // the elder walks at most 1.6 m/s and never runs (walk_old is a 0.7 m/s stoop); everyone else WALK / RUN
 assert.deepEqual(paceOf("elder"), [1.6, 1.6]); assert.deepEqual(paceOf("man"), [WALK, RUN]);

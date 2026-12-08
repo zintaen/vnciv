@@ -15,41 +15,36 @@ Q = "document.querySelector"
 
 def steps(open_step):
     return [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
-            # the HUD: one 💬 opener; the emote buttons, the greetings panel and its button are gone
+            # the HUD: one chat opener; no emote buttons or greetings panel
             ("save", "hud", "[document.querySelectorAll('.gm [data-opens=game-chat]').length, document.querySelectorAll('.gm-social, [data-emote], [data-greet], [data-act=greets]').length]"),
-            ("js", "localStorage.removeItem('vnciv-chat-seen'); __game.online = true; __game.player = null; __game.canvas.focus()"),
+            ("js", "__game.online = true; __game.player = null; __game.canvas.focus()"),
             open_step,
             ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000),
-            # a guest: the first-open notice, "sign in to chat" with its button, no input
-            ("save", "guest", f"[!{Q}('.gm-chat-notice').hidden, !{Q}('.gm-chat-gate').hidden, !!{Q}('.gm-chat-gate [data-c=signin]'), {Q}('.gm-chat-form').hidden]"),
-            # signed in, not yet 13+: the box (its button off until ticked), the room told once, then the form
-            ("js", f"{Q}('[data-c=seen]').click(); window.__sent = []; __game.room = {{send: (m) => __sent.push(m), close() {{}}}}; __game.player = {{name: 'Lan'}}; __game.chatOn = 'age'; __game.chat.close(); __game.chat.open()"),
-            ("save", "age0", f"[{Q}('.gm-chat-form').hidden, {Q}('.gm-chat-gate [data-c=age]').disabled]"),
-            ("js", f"{Q}('.gm-chat-gate [data-c=age13]').click(); {Q}('.gm-chat-gate [data-c=age]').click()"),
-            ("save", "age1", "JSON.stringify(__sent.filter((m) => m.t === 'age'))"),
-            ("js", "__game.hooks('chatState', {t: 'chatx', s: 'on'}); __game.room = null"),
-            ("save", "signed", f"[{Q}('.gm-chat-notice').hidden, {Q}('.gm-chat-gate').hidden, !{Q}('.gm-chat-form').hidden, document.activeElement === {Q}('.gm-chat-form input')]"),
-            # two lines: in the log, each a bubble over its sender; another player's line opens mute / block / report
+            # a guest: the reference's one "sign in to chat" in the input's place, its line of hints; no notice, no 13+ box
+            ("save", "guest", f"[!{Q}('.gm-chat [data-c=signin]').hidden, {Q}('.gm-chat-form input').hidden, /^\\/ /.test({Q}('.gm-chat-hint').textContent),"
+                              f" document.querySelectorAll('.gm-chat-notice, .gm-chat-gate, .gm-chat-acts, [data-c=tag], [data-c=near], [data-c=age13]').length]"),
+            # signed in: the input, focused
+            ("js", "window.__sent = []; __game.room = {send: (m) => __sent.push(m), close() {}}; __game.netState = 'on'; __game.player = {name: 'Lan'}; __game.chat.close(); __game.chat.open()"),
+            ("save", "signed", f"[{Q}('.gm-chat [data-c=signin]').hidden, !{Q}('.gm-chat-form input').hidden, document.activeElement === {Q}('.gm-chat-form input')]"),
+            # a line starting with / goes to those nearby only; the server's refusal shows on the status line
+            ("js", f"{Q}('.gm-chat-form input').value = '/ chào'; {Q}('.gm-chat-form').requestSubmit(); __game.hooks('chatState', {{t: 'chatx', s: 'slow'}}); __game.room = null"),
+            ("save", "sent", f"[JSON.stringify(__sent.filter((m) => m.t === 'chat')), !!{Q}('.gm-chat-st').textContent]"),
+            # two lines: in the log (escaped), each a bubble over its sender
             ("js", PEER), ("until", "__game.peers.get('zz')?.g.visible", 10000),
             ("js", LINES), ("until", f"document.querySelectorAll('.gm-chat-log li').length === 2", 10000),
-            ("save", "lines", "[__game.bubbles.length, document.querySelectorAll('.gm-chat-log li.gm-me').length]"),
-            ("js", f"{Q}('.gm-chat-log li:not(.gm-me)').click()"),
-            ("save", "acts", f"!{Q}('.gm-chat-acts').hidden"),
-            ("js", f"{Q}('[data-c=mute]').click()"),
-            ("save", "muted", "[document.querySelectorAll('.gm-chat-log li').length, localStorage.getItem('vnciv-chat-mute')]"),
+            ("save", "lines", "[__game.bubbles.length, !document.querySelector('.gm-chat-log b')?.children.length]"),
             # Esc closes the panel, not the game
             ("key", "Escape"), ("wait", 300),
             ("save", "esc", f"[{Q}('.gm-chat').hidden, !!{Q}('.gm')]"),
             ("js", "__game.exit()"), ("wait", 800, TEARDOWN)]
 
 
-EXPECT = ("S.hud.join() === '1,0' && S.guest.join() === 'true,true,true,true' && S.signed.join() === 'true,true,true,true'"
-          " && S.age0.join() === 'true,true' && S.age1 === '[{\"t\":\"age\",\"ok\":true}]'"
-          " && S.lines[0] >= 2 && S.lines[1] === 1 && S.acts === true && S.muted[0] === 1 && /0123456789ab/.test(S.muted[1])"
-          " && S.esc.join() === 'true,true' || (console.log(JSON.stringify(S)), false)")
+EXPECT = ("S.hud.join() === '1,0' && S.guest.join() === 'true,true,true,0' && S.signed.join() === 'true,true,true'"
+          " && S.sent[0] === '[{\"t\":\"chat\",\"text\":\"chào\",\"near\":true}]' && S.sent[1] === true"
+          " && S.lines[0] >= 2 && S.lines[1] === true && S.esc.join() === 'true,true' || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
-    dict(name="chat: Enter opens the panel; the first open shows the notice; a guest sees \"sign in\"; the 13+ box once; lines, bubbles, mute; Esc closes it; no emote buttons",
+    dict(name="chat: Enter opens the reference's compact panel; a guest sees \"sign in to chat\"; / sends to those nearby; lines and bubbles; Esc closes it; no notice, 13+ box, mute or tag button",
          url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
-    dict(name="chat (phone): the 💬 button opens the same panel",
+    dict(name="chat (phone): the chat pill opens the same panel",
          url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app", steps=steps(("click", ".gm-chatbtn")), expect=EXPECT),
 ]

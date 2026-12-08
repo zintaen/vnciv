@@ -72,3 +72,6 @@ web/dev/streets
 /web/assets/twofive/sprites-24-5.webp
 /web/assets/twofive/sprites-24-6.webp
 /web/assets/twofive/sprites.webp
+
+# wrangler local state (request metadata: location, network) — never commit
+.wrangler/

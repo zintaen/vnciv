@@ -1018,10 +1018,13 @@ HATS = ["hat_nonla", "hat_helmet", "hat_cap"]  # = logic.js LOOK.hat (1..3; 0 no
 BAR_Y, BAR_Z, BAR_W = 1.70, 0.1, 0.62
 
 
-@prop("glider", "spine", "fun mode's glider (people-fun): a kite-wing of silk on bamboo ribs, in the colours of a lantern "
-      "street (lotus red, straw gold), arched over the head on four cords to a bamboo bar held in both hands", file=FUN)
+@prop("glider", "spine", "fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large "
+      "yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four "
+      "cords to a bamboo bar held in both hands", file=FUN)
 def p_glider(A):
     span, chord, up, arch = 3.4, 1.05, 1.25, 0.32  # m: across, front to back, the bar to the wing's middle, the arch's rise
+    pitch = 0.35  # rad: the nose up, the trailing edge down (a wing's angle of attack): the chase camera behind and a
+    cv = Vector((0, -chord * sin(pitch), -chord * cos(pitch)))  # little below sees its top, the star upright
     n = 8  # panels across
     top = BAR_Y + up
     def edge(t):  # the wing's leading-edge point across t ∈ [-1, 1]: an arch, the tips lower and a little back
@@ -1029,19 +1032,34 @@ def p_glider(A):
     for k in range(n):
         t0, t1 = -1 + 2 * k / n, -1 + 2 * (k + 1) / n
         a, b = edge(t0), edge(t1)
-        c, d = b + Vector((0, -0.06, -chord)), a + Vector((0, -0.06, -chord))
-        col = "#c8473a" if k % 2 else "#e2b54a"
+        c, d = b + cv, a + cv
         dn = Vector((0, -0.012, 0))  # (a thin closed slab: seen from above and from below)
-        A.add(loft([[tuple(a), tuple(b), tuple(b + dn), tuple(a + dn)], [tuple(d), tuple(c), tuple(c + dn), tuple(d + dn)]]), col)
-    for t in (-1, -0.5, 0, 0.5, 1):  # bamboo ribs front to back, and the spar along the leading edge
+        A.add(loft([[tuple(a), tuple(b), tuple(b + dn), tuple(a + dn)], [tuple(d), tuple(c), tuple(c + dn), tuple(d + dn)]]), "#da251d")
+    def surf(x, z):  # the canopy's top at (x, z): the arch across, the pitch front to back
+        e = edge(x / (span / 2))
+        return e.y + (e.z - z) * cv.y / -cv.z
+    R, z0 = 0.46, BAR_Z + 0.12 - chord * cos(pitch) / 2 - 0.02  # the star: outer radius, centre mid-chord; a point forward
+    ring = [(sin(k * pi / 5) * (R if k % 2 == 0 else R * 0.382), z0 + cos(k * pi / 5) * cos(pitch) * (R if k % 2 == 0 else R * 0.382))
+            for k in range(10)]  # (+z), so it reads upright from behind, above and below (a regular star has no handedness);
+    # its plan squeezed by cos(pitch) front to back, so on the pitched wing it is regular
+    for off in (0.008, -0.012 - 0.016):  # a thin slab on the top surface, and one under the bottom (faces wound outward)
+        dz = 0.004
+        lay = lambda h: [(x, surf(x, z) + off + h, z) for x, z in ring]  # noqa: E731
+        c0, c1 = (0.0, surf(0, z0) + off, z0), (0.0, surf(0, z0) + off + dz, z0)
+        lo, hi = lay(0), lay(dz)
+        V = [c0, *lo, c1, *hi]
+        F = [(0, 1 + (i + 1) % 10, 1 + i) for i in range(10)] + [(11, 12 + i, 12 + (i + 1) % 10) for i in range(10)]
+        F += [(1 + i, 1 + (i + 1) % 10, 12 + (i + 1) % 10, 12 + i) for i in range(10)]
+        A.add((V, F), "#ffff00")
+    for t in (-1, -0.5, 0.5, 1):  # bamboo ribs front to back (none down the middle: the star), the spar along the front
         p = edge(t)
-        A.add(sweep([tuple(p + Vector((0, 0.012, 0.02))), tuple(p + Vector((0, -0.05, -chord - 0.02)))], 0.012, 5), "#b98f4a")
+        A.add(sweep([tuple(p + Vector((0, 0.012, 0.02))), tuple(p + cv * 1.02 + Vector((0, 0.012, 0)))], 0.012, 5), "#b98f4a")
     A.add(sweep([tuple(edge(-1 + 2 * i / 16) + Vector((0, 0.015, 0.01))) for i in range(17)], 0.016, 5), "#a87d3c")
     A.add(cyl(0.017, 0.017, BAR_W + 0.12, 6), "#c9a65a", M(0, BAR_Y, BAR_Z, 0, 0, pi / 2))  # the bar
     for sx in (1, -1):  # the cords: each bar end to the wing, two a side (front and back of the chord)
         e = Vector((sx * BAR_W / 2, BAR_Y, BAR_Z))
-        for t, dz in ((sx * 0.75, -0.15), (sx * 0.3, -chord * 0.6)):
-            w = edge(t) + Vector((0, -0.04, dz))
+        for t, f in ((sx * 0.75, 0.15), (sx * 0.3, 0.6)):
+            w = edge(t) + cv * f + Vector((0, -0.04, 0))
             A.add(sweep([tuple(e), tuple(w)], 0.006, 4), "#3a2f28")
 
 

@@ -39,7 +39,7 @@ const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-s
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
 // in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
 // from a standstill to 1.5 m/s)
-const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35;
+const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM_CAM: the boom in the water, as the reference's 4.8 m to the head against 5.6 on land)
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
@@ -603,7 +603,7 @@ class Session {
       if (!(dt > 0) || Math.hypot(P[0] - tx, P[1] - py, P[2] - ty) > 25) P.splice(0, 3, tx, py, ty);
       else { const k = 1 - Math.exp(-dt / L.CAM_LAG); P[0] += (tx - P[0]) * k; P[1] += (py - P[1]) * k; P[2] += (ty - P[2]) * k; }
       const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
-      let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist, pit = this.pitch, arm = 1, len = want;
+      let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist * (1 - (1 - SWIM_CAM) * (this.sink || 0)), pit = this.pitch, arm = 1, len = want;
       let ex = 0, ey = 0, ez = 0;
       const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
       const cast = (p) => {

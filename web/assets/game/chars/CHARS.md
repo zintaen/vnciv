@@ -290,4 +290,4 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `hat_helmet` | head | 234 | mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap |
 | `hat_cap` | head | 154 | cap with a peak |
 | `hat_hard` | head | 198 | hard hat (worker): dome with a brim |
-| `glider` | spine | 410 | fun mode's glider (people-fun): a kite-wing of silk on bamboo ribs, in the colours of a lantern street (lotus red, straw gold), arched over the head on four cords to a bamboo bar held in both hands |
+| `glider` | spine | 474 | fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four cords to a bamboo bar held in both hands |

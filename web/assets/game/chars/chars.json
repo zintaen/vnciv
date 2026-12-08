@@ -10,8 +10,8 @@
   },
   "people-fun": {
    "file": "people-fun.glb.gz",
-   "bytes": 25098,
-   "glb_bytes": 114172
+   "bytes": 25800,
+   "glb_bytes": 116060
   },
   "people-lod1": {
    "file": "people-lod1.glb.gz",
@@ -169,7 +169,7 @@
    "glb_bytes": 435848
   }
  },
- "total_bytes": 2787016,
+ "total_bytes": 2787718,
  "faces": {
   "face_m1": {
    "verts": 1455,
@@ -1850,9 +1850,9 @@
   },
   "glider": {
    "bone": "spine",
-   "note": "fun mode's glider (people-fun): a kite-wing of silk on bamboo ribs, in the colours of a lantern street (lotus red, straw gold), arched over the head on four cords to a bamboo bar held in both hands",
-   "verts": 654,
-   "tris": 410,
+   "note": "fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four cords to a bamboo bar held in both hands",
+   "verts": 748,
+   "tris": 474,
    "file": "people-fun"
   }
  },

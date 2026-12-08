@@ -54,7 +54,8 @@ _AIR = ("(async () => { " + _H +
 # player walks into the water, stands there 1.5 s (where the walk used to push it out to a free spot, 64.5 m in a frame),
 # swims 1.5 m/s in the "swim" clip with the feet ~1.25 m under the surface, turns and walks out onto the shore; then
 # jumps in from the edge (fun mode's landing on the water). No step of the player (the map position, or the figure as
-# drawn) is over 1 m in a frame, in or out.
+# drawn) is over 1 m in a frame, in or out. The camera follows the swimmer as the reference's: ~4.8 m from the head, ~1 m
+# over the water.
 _SWIM = ("(async () => { " + _H +
          " let sp = null; for (let r = 5; r < 600 && !sp; r += 5) for (let i = 0; i < 72 && !sp; i++) { const a = i / 11.46, x = G.px + Math.cos(a) * r, y = G.py + Math.sin(a) * r; if (W.water(x, y) == null || W.water(x + Math.cos(a) * 8, y + Math.sin(a) * 8) == null) continue;"
          "  for (let d = 1; d < 40; d++) { const qx = x - Math.cos(a) * d, qy = y - Math.sin(a) * d; if (W.water(qx, qy) != null) continue; const ox = qx - Math.cos(a) * 8, oy = qy - Math.sin(a) * 8;"
@@ -63,13 +64,14 @@ _SWIM = ("(async () => { " + _H +
          " let worst = 0, wy = 0, prev = null; const watch = () => { const q = [G.px, G.py, G.me.position.x, G.me.position.y, G.me.position.z]; if (prev) { worst = Math.max(worst, Math.hypot(q[0] - prev[0], q[1] - prev[1]), Math.hypot(q[2] - prev[2], q[3] - prev[3], q[4] - prev[4])); wy = Math.max(wy, Math.abs(q[3] - prev[3])); } prev = q; };"
          " put(sp); k('keydown', 'w'); const inn = stepUntil(() => G.swim && G.sink > 0.99, 15, watch); step(1, watch); k('keyup', 'w'); step(1.5, watch);"
          " const still = [G.swim, Math.round(G.sink * 100) / 100]; k('keydown', 'w'); step(1.5, watch); const a = [G.px, G.py]; step(1.5, watch);"
-         " const v = Math.round(Math.hypot(G.px - a[0], G.py - a[1]) / 1.5 * 100) / 100, depth = Math.round((W.water(G.px, G.py) - G.me.position.y) * 100) / 100, clip = c.name; k('keyup', 'w');"
+         " const v = Math.round(Math.hypot(G.px - a[0], G.py - a[1]) / 1.5 * 100) / 100, depth = Math.round((W.water(G.px, G.py) - G.me.position.y) * 100) / 100, clip = c.name;"
+         " G.me.updateMatrixWorld(true); const hd = G.me.getObjectByName('head').getWorldPosition(G.me.position.clone()), cp = W.camera.position, cam = [Math.round(cp.distanceTo(hd) * 100) / 100, Math.round((cp.y - W.water(G.px, G.py)) * 100) / 100]; k('keyup', 'w');"
          " G.yaw += Math.PI; step(0.2, watch); k('keydown', 'w'); const out = stepUntil(() => !G.swim && G.sink === 0, 30, watch); step(0.5, watch); k('keyup', 'w'); step(0.5, watch);"
          " const back = [out, c.name, !!c.mix], walk = [Math.round(worst * 100) / 100, Math.round(wy * 100) / 100];"
          " put(sp); prev = null; worst = 0; wy = 0; k('keydown', 'w'); stepUntil(() => W.water(G.px + Math.sin(G.yaw) * 1.2, G.py + Math.cos(G.yaw) * 1.2) != null, 15, watch); k('keydown', ' '); k('keyup', ' ');"
          " const flew = stepUntil(() => G.fun.b.air, 1, watch); stepUntil(() => !G.fun.b.air, 5, watch); step(0.3, watch); k('keyup', 'w'); step(1.5, watch);"
          " const jump = [flew, G.swim, Math.round(worst * 100) / 100, Math.round(wy * 100) / 100];"
-         " return { inn, still, v, depth, clip, back, walk, jump }; })()")
+         " return { inn, still, v, depth, clip, cam, back, walk, jump }; })()")
 
 CHECKS = [
     dict(name="fun: the run key runs 12 m/s with fun mode on (the reference's), in the dash clip; 9.3 m/s with it off",
@@ -79,8 +81,8 @@ CHECKS = [
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_AIR),
          expect="S.r[0].join() === 'jump,jump' && S.r[1].join() === 'fall,fall' && S.r[2].join() === 'glide,glide,true' && S.r[3][0] === null && S.r[3][2] === false && S.r[3][3] === true"
                 " && S.r[4].join() === 'hang,hang' && S.r[5].join() === 'climb,climb' && S.r[6] && S.r[6][0] >= 0.04 && S.r[6][1] < 0.05 || (console.log(JSON.stringify(S.r)), false)"),
-    dict(name="swim: the player walks into the water and swims (1.5 m/s, the swim clip, feet ~1.25 m under), stays there, walks out; a jump in lands swimming; never a step over 1 m in a frame",
+    dict(name="swim: the player walks into the water and swims (1.5 m/s, the swim clip, feet ~1.25 m under, the camera ~4.8 m behind the head just over the water), stays there, walks out; a jump in lands swimming; never a step over 1 m in a frame",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_SWIM),
-         expect="S.r.inn && S.r.still.join() === 'true,1' && Math.abs(S.r.v - 1.5) < 0.1 && Math.abs(S.r.depth - 1.25) < 0.1 && S.r.clip === 'swim' && S.r.back.join() === 'true,idle,true'"
+         expect="S.r.inn && S.r.still.join() === 'true,1' && Math.abs(S.r.v - 1.5) < 0.1 && Math.abs(S.r.depth - 1.25) < 0.1 && S.r.clip === 'swim' && S.r.cam[0] > 4.3 && S.r.cam[0] < 5.4 && S.r.cam[1] > 0.5 && S.r.cam[1] < 1.6 && S.r.back.join() === 'true,idle,true'"
                 " && S.r.walk[0] < 1 && S.r.jump[0] && S.r.jump[1] && S.r.jump[2] < 1 || (console.log(JSON.stringify(S.r)), false)"),
 ]

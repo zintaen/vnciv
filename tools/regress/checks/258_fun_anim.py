@@ -96,9 +96,9 @@ _M = (" const o = G.me, Q = o.quaternion.constructor, V = o.position.constructor
       # non-uniform build scale read a still pose as turning 5–6° a frame)
       " const mq = (b) => { const q = b.quaternion.clone(); for (let a = b.parent; a && a.isBone; a = a.parent) q.premultiply(a.quaternion); return q; };"
       " const rec = () => { o.updateMatrixWorld(true); const iq = o.getWorldQuaternion(new Q()).invert(), qs = NB.map((n) => mq(bone(n))); let d = 0;"
-      "  if (prev) qs.forEach((q, i) => { const e = 2 * Math.acos(Math.min(1, Math.abs(q.dot(prev[i])))) * 180 / Math.PI; if (e > d) { d = e; window.__bi = NB[i]; } }); prev = qs;"
+      "  if (prev) qs.forEach((q, i) => { const e = 2 * Math.acos(Math.min(1, Math.abs(q.dot(prev[i])))) * 180 / Math.PI; if (e > d) d = e; }); prev = qs;"
       "  const w = (n) => bone(n).getWorldPosition(new V()), fl = w('foot_L'), fr = w('foot_R'), hp = w('hips'), up = w('head').sub(hp).applyQuaternion(iq), y0 = o.position.y;"
-      "  R.push({ bi: window.__bi, d, f: Math.PI - o.rotation.y, fl: [fl.x, fl.y - y0, fl.z], fr: [fr.x, fr.y - y0, fr.z], hip: hp.y - y0, lean: Math.atan2(-up.z, up.y) * 180 / Math.PI, air: !!G.air }); };"
+      "  R.push({ d, f: Math.PI - o.rotation.y, fl: [fl.x, fl.y - y0, fl.z], fr: [fr.x, fr.y - y0, fr.z], hip: hp.y - y0, lean: Math.atan2(-up.z, up.y) * 180 / Math.PI, air: !!G.air }); };"
       " const go = (s) => { for (let i = 0; i < Math.round(s * 60); i++) { G.update(1 / 60, (ts += 1 / 60)); rec(); } };"
       " const fresh = (p) => { put(p); prev = null; R = []; }, r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;"
       " const wrap = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI, mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;"
@@ -109,10 +109,12 @@ _M = (" const o = G.me, Q = o.quaternion.constructor, V = o.position.constructor
       " const p = open(70); if (!p) return ['no open ground']; const out = {};")
 
 # Turns (the reference's facing, triton.player.facing: 90 % of a 90° turn in 0.47 s walking, 0.93 s at 12 m/s; a 180° in
-# 0.67 / 1.08 s; ours snapped with the walk's heading: 0.17 s, a 180° in one frame), the stop's stance-foot slide (the
-# reference's walk 32–39 cm, 12 m/s 56; ours 44 / 64) and over a 180° turn (ours 77, the reference's 53), the hips' height
-# and the lean at speed (the reference's hips at their standing height, leaning 9° / 11° / 11° at 4.7 / 9.3 / 12 m/s;
-# ours 7 % low, 7° / 5° / 6°): walking, running at 12 (fun mode) and at 9.3 (fun mode off).
+# 0.67 / 1.08 s; origin/main snapped with the walk's heading: 0.17 s, a 180° in one frame; now 0.48 / 0.98, 0.65 / 1.02),
+# no frame turning more than 6°; the stance foot's slide over a walking 180° (the reference's 53 cm; main 68, now 16) and
+# at a stop (the reference's walk 32–39 cm, 12 m/s 56; main 34 / 46, now 3 / 2: pose.js's foot lock); the hips' height and
+# the lean at speed (the reference's hips at their standing height, leaning 9° / 11° / 11° at 4.7 / 12 / 9.3 m/s; main 5–7
+# % low, 7° / 6° / 5°); no bone over 45° in a frame (main: a run's shin flipped 176°; the reference's own feet pop 42–65°
+# at a run, ours 31–39 at 12 m/s): walking, running at 12 (fun mode) and at 9.3 (fun mode off).
 _GAIT = ("(async () => { " + _H + _M +
          # (the slides are means over turns and stops started at different points of the stride: one alone varies 2–3×)
          " const turn1 = (run, key, ang, hold) => { fresh(p); if (run) k('keydown', 'Shift'); k('keydown', 'w'); go(hold); const f0 = R.at(-1).f, n0 = R.length; k('keyup', 'w'); k('keydown', key); go(1.2);"
@@ -122,14 +124,14 @@ _GAIT = ("(async () => { " + _H + _M +
          " out.t = { w90: turn(false, 'd', Math.PI / 2), w180: turn(false, 's', Math.PI), r90: turn(true, 'd', Math.PI / 2), r180: turn(true, 's', Math.PI) };"
          " const stop = (shift, hold) => { fresh(p); if (shift) k('keydown', 'Shift'); k('keydown', 'w'); go(hold); k('keyup', 'w'); k('keyup', 'Shift'); const n1 = R.length; go(1.2); return slide(R.slice(n1)); };"
          " const run = (shift) => { fresh(p); go(0.4); const idle = mean(R.map((x) => x.hip)); if (shift) k('keydown', 'Shift'); k('keydown', 'w'); const n0 = R.length; go(2);"
-         "  const mid = R.slice(n0 + 60, n0 + 108), jump = Math.max(...R.map((x) => x.d)), ji = R.findIndex((x) => x.d === jump); window.__dbg = (window.__dbg || []).concat([[R[ji].bi, ji - n0, r1(jump), R.slice(Math.max(0, ji - 3), ji + 3).map((x) => r1(x.d) + (x.bi || '')).join(' ')]]); k('keyup', 'w'); k('keyup', 'Shift');"
+         "  const mid = R.slice(n0 + 60, n0 + 108), jump = Math.max(...R.map((x) => x.d)); k('keyup', 'w'); k('keyup', 'Shift');"
          "  return { hip: r2(mean(mid.map((x) => x.hip)) / idle), lean: r1(mean(mid.map((x) => x.lean))), stop: r1(mean([1.5, 1.57, 1.64, 1.71, 1.78, 1.85].map((h) => stop(shift, h)))), jump: r1(jump) }; };"
-         " out.walk = run(false); out.run = run(true); G.fun.s.on = false; out.run9 = run(true); G.fun.s.on = true; out.dbg = window.__dbg; return out; })()")
+         " out.walk = run(false); out.run = run(true); G.fun.s.on = false; out.run9 = run(true); G.fun.s.on = true; return out; })()")
 
 # The air (a charged jump, the glider opened and closed, a jump with W held into a wall run along a 6–60 m wall): bone turn
-# per 60 Hz frame, 95th percentile while in the air (the reference's 9–11°, ours 22–24° from the jump and fall clips'
-# loops at full speed) and the largest anywhere (> 30° only where a clip popped: a sprint's shin flipping 180°, a clip
-# restarted while still fading out — the glider closed 47°, off the wall run 139°).
+# per 60 Hz frame, 95th percentile while in the air (the reference's 9–11° in a jump, 15 on a wall; main 16 / 97, now 8 /
+# 21) and the largest anywhere (main: 36° as a clip restarted while still fading out, 177 off the wall run; now 8 / 32;
+# the reference's own wall run pops 54).
 _AIRQ = ("(async () => { " + _H + _M +
          " const air = () => { const a = R.filter((x) => x.air).map((x) => x.d).sort((x, y) => x - y); return [r1(a[Math.floor(0.95 * a.length)] ?? -1), r1(Math.max(...R.map((x) => x.d)))]; };"
          " fresh(p); go(0.3); k('keydown', 'c'); await T(1100); k('keyup', 'c'); go(0.9); k('keydown', 'x'); k('keyup', 'x'); k('keydown', 'w'); go(1.5); k('keydown', 'x'); k('keyup', 'x'); k('keyup', 'w');"
@@ -143,12 +145,12 @@ _AIRQ = ("(async () => { " + _H + _M +
 CHECKS += [
     dict(name="fun anim: the figure turns at the reference's rate (no snap); the stop's foot slide, the hips' height and the lean at speed as the reference's",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_GAIT),
-         expect="(r => { const t = r.t; return t.w90[0] > 0.35 && t.w90[0] < 0.6 && t.w180[0] > 0.5 && t.w180[0] < 0.85 && t.r90[0] > 0.6 && t.r90[0] < 1.1 && t.r180[0] > 0.8 && t.r180[0] < 1.3"
-                " && Object.values(t).every((x) => x[1] < 6) && t.w180[2] < 65 && r.walk.stop <= 40 && r.run.stop <= 60"
-                " && [r.walk, r.run, r.run9].every((x) => x.hip >= 0.98 && x.jump < 30) && r.walk.lean < -7.5 && r.walk.lean > -11 && r.run.lean < -9.5 && r.run.lean > -13.5 && r.run9.lean < -9 && r.run9.lean > -13; })(S.r)"
+         expect="(r => { const t = r.t; return t.w90[0] > 0.4 && t.w90[0] < 0.55 && t.w180[0] > 0.55 && t.w180[0] < 0.8 && t.r90[0] > 0.8 && t.r90[0] < 1.1 && t.r180[0] > 0.9 && t.r180[0] < 1.2"
+                " && Object.values(t).every((x) => x[1] < 6) && t.w180[2] <= 53 && r.walk.stop <= 32 && r.run.stop <= 56"
+                " && [r.walk, r.run, r.run9].every((x) => x.hip >= 0.98 && x.jump < 45) && r.walk.lean < -7.5 && r.walk.lean > -11 && r.run.lean < -9.5 && r.run.lean > -13.5 && r.run9.lean < -9 && r.run9.lean > -13; })(S.r)"
                 " && (console.log('fun anim gait', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
-    dict(name="fun anim: in the air the bones move as calmly as the reference's (95th percentile per frame), and no bone jumps over 30° in a frame (jump, glider, wall run)",
+    dict(name="fun anim: in the air the bones move as calmly as the reference's (95th percentile per frame), and no bone jumps over 30° in a frame (45 on a wall run; jump, glider, wall run)",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_AIRQ),
-         expect="S.r.charge && S.r.charge[0] > 0 && S.r.charge[0] <= 14 && S.r.charge[1] <= 30 && S.r.wall && S.r.wall[2] > 10 && S.r.wall[1] <= 30"
+         expect="S.r.charge && S.r.charge[0] > 0 && S.r.charge[0] <= 12 && S.r.charge[1] <= 30 && S.r.wall && S.r.wall[2] > 10 && S.r.wall[0] <= 25 && S.r.wall[1] <= 45"
                 " && (console.log('fun anim air', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
 ]

@@ -37,7 +37,8 @@ for (const fps of [10, 30, 60]) {
   assert.ok(p[1] - y0 < 1 && Math.hypot(...v) === 0, `fps ${fps}: stops in ${p[1] - y0} m`);
 }
 // the figure's facing (logic.js turnFace over glide's heading): a 90° and a 180° turn never in one frame (it snapped with
-// the heading: 90 % of a 90° turn in 0.17 s); eased (logic.js FACE), at 30 and 60 fps
+// the heading: 90 % of a 90° turn in 0.17 s); eased (logic.js FACE) as the reference's turn (0.47 / 0.67 s walking, 0.93 /
+// 1.08 s at 12 m/s), at 30 and 60 fps, no frame over the rate cap
 {
   const { turnFace } = await import("./logic.js");
   for (const fps of [30, 60]) {
@@ -47,8 +48,8 @@ for (const fps of [10, 30, 60]) {
       return [t90, (big * 180) / Math.PI];
     };
     const [w90, w180, r90, r180] = [[4.7, Math.PI / 2], [4.7, Math.PI * 0.999], [12, Math.PI / 2], [12, Math.PI * 0.999]].map(([p, a]) => turn(p, a));
-    assert.ok(w90[0] > 0.15 && w90[0] < 0.4 && w180[0] > 0.1 && w180[0] < 0.35 && r90[0] > 0.2 && r90[0] < 0.45 && r180[0] > 0.15 && r180[0] < 0.45, JSON.stringify([fps, w90, w180, r90, r180]));
-    assert.ok([w90, w180, r90, r180].every((x) => x[1] <= 2000 / fps + 0.5 && x[1] < 90), `fps ${fps}: a frame turned over 2000°/s`);
+    assert.ok(w90[0] > 0.4 && w90[0] < 0.55 && w180[0] > 0.55 && w180[0] < 0.75 && r90[0] > 0.75 && r90[0] < 1.05 && r180[0] > 0.9 && r180[0] < 1.2, JSON.stringify([fps, w90, w180, r90, r180]));
+    assert.ok([w90, w180, r90, r180].every((x) => x[1] <= 310 / fps + 0.1), `fps ${fps}: a frame turned over 310°/s`);
   }
 }
 // the air clip (fun.js poseOf): falling, it rises again only on a launch (vz > V_RISE), never flips at the glider's sink

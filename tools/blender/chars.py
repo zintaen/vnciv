@@ -1671,7 +1671,7 @@ def k_roll(u):
     down into a crouch, knees to the chest and the head tucked, once over (the hips turning 360° about their x, a little
     over the right shoulder), and up again into the run. The hips' height keeps the tucked ball on the ground."""
     s = Pose()
-    t = smooth((u - 0.02) / 0.26) * (1 - smooth((u - 0.76) / 0.24))  # tucked
+    t = smooth((u - 0.02) / 0.36) * (1 - smooth((u - 0.7) / 0.3))  # tucked (≥0.36: no bone over 30° per key at 48 fps)
     r = 2 * pi * smooth((u - 0.12) / 0.7)  # once over
     s.hip = Vector((0, HIP - (HIP - 0.42) * t, 0))
     s.q["hips"] = E(r, 0, 0.25 * sin(r / 2))  # (over the right shoulder)

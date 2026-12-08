@@ -61,7 +61,7 @@
 "data overlays are themes: one at a time with the lenses, a legend with resolution and year, not layer rows": 7,
 "deep-linked province panel (phone) has the ethnic section": 5,
 "default layers are the Lively set; every switch has a tier; a shared layers= link (old ids too) overrides them and round-trips": 10,
-"desktop3d: a computer shows 🎮 and a #game=hn link enters the 3D": 24,
+"desktop3d: a computer shows 🎮, a #game=hn link enters the 3D, and its street tiles, the way back and a scene switch draw with no error": 240,
 "desktop3d: a phone has no 🎮; a #game=hn link and app.game.open say \"3D mode is for computers\" and build no world": 7,
 "each preset sets exactly its documented set, leaves military alone, one history entry; a switch after it is Custom": 11,
 "empty layers= means the defaults, layers=none turns every layer off": 17,

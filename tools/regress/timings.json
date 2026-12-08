@@ -253,6 +253,7 @@
 "rules 2D: the migrations' animals stay put through a wheel zoom (Côn Đảo's turtles) [models]": 28,
 "rules 2D: the surf stays on the coast: every wash point in the OSM coast's band within 500 m of it (whole mainland coast)": 12,
 "rules 2D: the surf stays on the coast: every wash point in the OSM coast's band within 500 m of it (whole mainland coast) [models]": 14,
+"seamless3d seam: at the square's edge the tiles' streets go on at the square's width and height, in its paving and asphalt": 200,
 "seamless3d signs: the street tiles off the square carry their QCVN 41 signs and their street-name plates with the real OSM names, drawn": 97,
 "seamless3d zebras: the street tiles have zebras at their mapped crossings and on their signalled approaches, each across a drawn carriageway": 127,
 "season calendar: one home (📊 an=when); an old layers=…seasoncal link opens it, no Map-panel row; a picked month drives the rice layer": 5,

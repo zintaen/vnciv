@@ -1,10 +1,12 @@
 """tools/regress checks: the street tiles off a scene's square are as complete as the square (owner 2026-12-08: "a seamless
-world"; signs, street-name plates and zebras stood only in the squares, 
-):
+world"; signs, street-name plates and zebras stood only in the squares, and the tiles' streets met the square 0.35 m higher,
+at their class width, untextured):
 - the QCVN 41 signs and the street-name plates of the tiles' own core graph stand there (world/spots.js), drawn with the
   square's (world/signs.js), each plate naming a street that runs by it in the tile's OSM graph;
 - zebras at the tiles' mapped crossings and inferred on signalled approaches (world/heads.js crossingSpots), each across a
-  drawn carriageway."""
+  drawn carriageway;
+- no seam: at every scene road end on the square's edge with a tile drawn beyond it, the tile's carriageway goes on at the
+  square's drawn width and height, and the tiles wear the square's paving and asphalt."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, TEARDOWN, …)
 
 # The tiles load in real time (until, frames running); then the window is blurred (no drawn frames) and the mode's update is
@@ -36,6 +38,20 @@ _ZEBRAS = ("(async () => { " + _H +
            " for (const z of all()) { out.n++; out[z.src]++; const p = S.detail.piece(z.x, z.y, 6); if (!p || p.d > p.hw + 0.5) out.off++; }"
            " return out; })()")
 
+# The seam: up to 12 scene road ends (classes 0–4) on the square's edge, 4 m in and out along the road: the square's
+# carriageway half width (its space) and the tile's (detail piece), and the surface 1.5 m either side.
+_SEAM = ("(async () => { " + _H +
+         " const ends = []; for (const r of G.C.roads) for (const i of [1, r.length - 2]) if (r[0] <= 4 && Math.max(Math.abs(r[i]), Math.abs(r[i + 1])) >= h - 0.5) {"
+         "  const j = i === 1 ? 3 : r.length - 4, dx = r[i] - r[j], dy = r[i + 1] - r[j + 1], L = Math.hypot(dx, dy); if (L > 1) ends.push({ x: r[i], y: r[i + 1], ux: dx / L, uy: dy / L }); }"
+         " const out = { ends: 0, width: [], height: [], tiles: 0, tex: 0 };"
+         " for (const e of ends.filter((_, k) => k % Math.max(1, Math.floor(ends.length / 12)) === 0).slice(0, 12)) {"
+         "  put(e.x + 30 * e.ux, e.y + 30 * e.uy, 0);"
+         "  if (!(await until(() => S.detail && S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy), 45000))) continue;"
+         "  const a = W.space.road.nearest(e.x - 4 * e.ux, e.y - 4 * e.uy, 8), b = S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy); if (!a || a.d > a.hw) continue;"
+         "  out.ends++; const dw = Math.abs(a.hw - b.hw), dz = Math.abs(W.surface(e.x + 1.5 * e.ux, e.y + 1.5 * e.uy) - W.surface(e.x - 1.5 * e.ux, e.y - 1.5 * e.uy));"
+         "  if (dw > 0.3) out.width.push([Math.round(e.x), Math.round(e.y), +a.hw.toFixed(2), +b.hw.toFixed(2)]); if (dz > 0.1) out.height.push([Math.round(e.x), Math.round(e.y), +dz.toFixed(2)]); }"
+         " await until(() => S.detail.stats.tex === S.detail.stats.drawn, 20000); out.tiles = S.detail.stats.drawn; out.tex = S.detail.stats.tex; return out; })()")
+
 _INIT = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK
 _LOAD = [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load")]
 _END = [("js", "dispatchEvent(new Event('focus')); __game.exit()"), ("wait", 800, TEARDOWN)]
@@ -47,4 +63,7 @@ CHECKS = [
     dict(name="seamless3d zebras: the street tiles have zebras at their mapped crossings and on their signalled approaches, each across a drawn carriageway",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_LOAD + [("save", "r", _ZEBRAS)] + _END,
          expect="S.r.osm >= 3 && S.r.inferred >= 1 && S.r.off === 0 || (console.log(JSON.stringify(S.r)), false)"),
+    dict(name="seamless3d seam: at the square's edge the tiles' streets go on at the square's width and height, in its paving and asphalt",
+         url="#game=hn", ready="!!window.__app", init=_INIT, steps=_LOAD + [("save", "r", _SEAM)] + _END,
+         expect="S.r.ends >= 8 && !S.r.width.length && !S.r.height.length && S.r.tiles > 0 && S.r.tex === S.r.tiles || (console.log(JSON.stringify(S.r)), false)"),
 ]

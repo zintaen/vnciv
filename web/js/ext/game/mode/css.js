@@ -149,6 +149,8 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-fun-master { border: 1px solid rgba(246,238,242,.22); border-radius: 12px; padding: 14px 16px; margin-bottom: 6px; }
 .gm-fun-master .gm-check > span { font-size: 15px; letter-spacing: .3em; text-transform: uppercase; font-weight: 400; }
 .gm-fun-master .gm-check small { letter-spacing: 0; text-transform: none; font-style: italic; }
+.gm-set .gm-fun-row .gm-check { display: flex; align-items: center; gap: 14px !important; } .gm-set .gm-fun-row .gm-check input { margin: 0; } /* (the reference's: the switch, then the name over its hint) */
+.gm-fun-master .gm-check input { order: 2; margin-left: auto; } /* (its master switch on the right) */
 .gm-fun-toys .gm-fun-row { padding: 8px 0; border-top: 1px solid rgba(246,238,242,.1); }
 .gm-fun-toys small { font-style: italic; }
 .gm-fun-toys.gm-off { opacity: .45; transition: opacity .2s; }

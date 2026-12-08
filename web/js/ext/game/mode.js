@@ -294,8 +294,9 @@ class Session {
     // the corner credit (as the reference's one plain line; ODbL needs it) and, for Hoàng Sa, the sovereignty note
     // the view's one faint credit line (owner 2026-12-08): "© OpenStreetMap contributors · Sources"; Sources opens the
     // small glass list of every source (the licences: the attributions one tap away). Hoàng Sa's note leads the line.
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <button type="button" class="gm-notesrc" aria-expanded="false" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
-    const list = this.$(".gm-srclist"), src = [`© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)`, "GHSL (European Commission, JRC)"];
+    const osm = t("© {osm} contributors", { osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }); // (our own dictionary: no user text)
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `${osm} · <button type="button" class="gm-notesrc" aria-expanded="false" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
+    const list = this.$(".gm-srclist"), src = [`${osm} (ODbL)`, "GHSL (European Commission, JRC)"];
     if (C.buildings_ms?.length || this.stream?.detail) src.push("Microsoft Global ML Building Footprints (ODbL)", "Google Open Buildings (ODbL)"); // (C14, osmfull: the street tiles' sources too)
     if (this.stream?.detail?.stats?.sources?.includes("mapillary_points")) src.push("Mapillary (CC BY-SA 4.0)");
     list.id = "gm-srclist"; list.hidden = true;

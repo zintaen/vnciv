@@ -195,6 +195,7 @@ const D = {
   "Say something": "Nói gì đó",
   "Sign in to chat": "Đăng nhập để trò chuyện",
   "/ talk nearby · {k} challenge someone to tag": "/ nói với người gần · {k} thách ai đó đuổi bắt",
+  "© {osm} contributors": "© những người đóng góp {osm}",
   "North is up. The map shows where you are.": "Phía trên là hướng bắc. Bản đồ cho thấy bạn đang ở đâu.",
 };
 addDict("vi-game", D);

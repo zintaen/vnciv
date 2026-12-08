@@ -246,7 +246,7 @@ jobs:
       matrix:
         # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), balanced over the
         # shards (REGRESS_SHARD, tools/regress/runner.py shard: longest first onto the least-loaded shard by
-        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~183 min of checks, ~14 min a shard,
+        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~202 min of checks, ~16 min a shard,
         # so a retry of the longest check (~9 min) stays inside the 25 min limit. A failed check runs once more
         # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
         # the regress-flakes-* artifact) for the loops to harden; one listed in

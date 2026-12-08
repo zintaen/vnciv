@@ -134,9 +134,10 @@ so it stays an option for CI's build job, not the unit tests.
     notice, no buttons beyond Close).
   - Age: chat is for players aged 13 and over (owner 2026-12-06). At the first chat the account ticks "I am 13 or older"; the time is
     kept on the account (D1 `vnciv_players.chat_age_at`, migration 0006), so another device is not asked again. Until
-    it is set the Room delivers no line from or to the account. It goes with the account. Since 2026-12-08 the page
-    no longer asks (the reference's panel); the Worker still holds the gate, so an account without `chat_age_at`
-    cannot chat until the Worker drops or changes it (a Worker deploy, the owner's step).
+    it is set the Room delivers no line from or to the account. It goes with the account. Since 2026-12-08 there is
+    no age step (the reference's panel): the page no longer asks and the Room no longer requires `chat_age_at`
+    (`worker/chat.js` chatState; live once the owner deploys the Worker). The column stays; an old page's box still
+    sets it.
   - Checks, all on the server: per account (every socket and room together) one line per 1.5 s window and 20 a
     minute; at most 160 characters; anything URL-like refused (scheme, www, bare domains, "dot com" / "chấm com",
     IP addresses); contact details refused the same way (a Vietnamese phone number, 0 / +84 and 8–10 more digits,

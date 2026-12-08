@@ -87,8 +87,9 @@ Review them with the SQL in docs/ARCHITECTURE.md › Privacy.`;
   return text;
 }
 
-/** The chat state for a welcome or a refusal: "guest" | "ban" | "age" (not yet confirmed) | "on". */
-export const chatState = (acc) => (!acc ? "guest" : acc.until ? "ban" : !acc.age ? "age" : "on");
+/** The chat state for a welcome or a refusal: "guest" | "ban" | "on". (No age step since 2026-12-08: the page no longer
+ *  asks, as the reference's chat; an old page's "age" message still records chat_age_at, harmless.) */
+export const chatState = (acc) => (!acc ? "guest" : acc.until ? "ban" : "on");
 
 /** One line's rate check for this account (every socket and room together): true when it may go. */
 export async function chatRate(env, pid, now) {

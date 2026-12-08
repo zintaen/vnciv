@@ -1,7 +1,7 @@
 // node web/js/core/clock.test.mjs — the world clock: Vietnam time, lunar day, rice stage, festivals, live weather.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { vnTimeText, vnTimeLabel, freshWeather, vnParts, vnHour, riceAt, festivalsOn, weatherAt, worldAt, rainLevel, STAGE_COLOR, tetDate, lunarToSolar, solarToLunar, lunarDate, solarOf } from "./clock.js";
+import { vnTimeText, vnTimeLabel, freshWeather, vnParts, vnHour, riceAt, festivalsOn, weatherAt, pickHour, fetchWeather, freshDoc, worldAt, rainLevel, STAGE_COLOR, tetDate, lunarToSolar, solarToLunar, lunarDate, solarOf } from "./clock.js";
 import { lunarDay } from "./moon.js";
 
 const data = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url)));
@@ -30,6 +30,19 @@ assert.equal(weatherAt(W, -40, 60, at).value, null); assert.equal(weatherAt(W, -
 assert.equal(weatherAt(W, 105.85, 21.03, at + 7 * 3600e3).stale, true);
 assert.equal(freshWeather(weatherAt(W, 105.85, 21.03, at + 7 * 3600e3)), null);
 assert.equal(freshWeather(weatherAt(null, 105.85, 21.03, at)), null);
+// hourly series: the entry nearest now is used; stale only when none is within 1 h; a file without series is unchanged
+const hr = (h) => new Date(at + h * 3600e3).toISOString().replace(".000", ""), tOf = (d) => weatherAt(d, 105.85, 21.03, at + 5.2 * 3600e3);
+const WS = { ...W, series: [1, 2, 3, 4, 5, 6].map((h) => ({ ...W, valid: hr(h), t: W.t.map((x) => x + h) })) };
+assert.equal(pickHour(WS, at + 5.2 * 3600e3).valid, hr(5));
+assert.ok(!tOf(WS).stale && Math.abs(tOf(WS).value.t - hn.t - 5) < 1e-6);
+assert.equal(weatherAt(WS, 105.85, 21.03, at + 8 * 3600e3).stale, true); // 2 h past the last entry
+assert.equal(freshDoc(WS, at + 8 * 3600e3), null); assert.ok(freshDoc(WS, at + 6.4 * 3600e3));
+assert.equal(pickHour(W, at), W);
+// series.json is fetched only when now.json is more than 1 h from now
+const urls = [], fake = (named) => (u) => (urls.push(u), Promise.resolve({ ok: true, json: async () => (u.endsWith("series.json") ? { series: WS.series } : named ? { ...W, series: "series.json" } : W) }));
+assert.equal((await fetchWeather(fake(true), {}, at + 0.5 * 3600e3)).series, "series.json"); assert.equal(urls.length, 1); // fresh: no request
+assert.equal((await fetchWeather(fake(false), {}, at + 5 * 3600e3)).series, undefined); assert.equal(urls.length, 2); // old file, no series named: no request (the 400 from the live bucket)
+assert.equal((await fetchWeather(fake(true), {}, at + 5 * 3600e3)).series.length, 6); assert.equal(urls.length, 4);
 assert.equal(rainLevel(0), 0); assert.equal(rainLevel(20), 1);
 // same place + time ⇒ same answer (both views)
 assert.deepEqual(worldAt(ms, { lon: 106.7, lat: 10.77 }, { living: L, seasons: S, weather: W }), worldAt(ms, { lon: 106.7, lat: 10.77 }, { living: L, seasons: S, weather: W }));

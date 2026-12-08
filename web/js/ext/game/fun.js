@@ -13,7 +13,7 @@ export const V_DOUBLE = 8; // m/s, pressed in the air: +1.44 m (at the first jum
 export const CHARGE_S = 1.1, V_CHARGE = [8.6, 27.7]; // held this long to full; the launch from a tap to full (1.7 m to 17.3 m)
 export const V_GLIDE = 12, SINK = 2.2, GLIDE_TAU = 0.8; // m/s ahead and down, eased to with this time constant (s)
 export const V_WALL = 9, WALL_S = 1, WALL_UP = 3.5, WALL_G = [1.7, 9.7], WALL_TIRE = 0.75; // m/s along a wall for at most 1 s a flight; up at first, then a light pull (m/s²) that turns full after 0.75 s
-export const WEB_M = 60, V_ZIP = 40, ZIP_S = 0.17, WEB_S = 1, AIM_DOWN = 0.03, AIM_ZONE = 0.3; // the web's reach (m); the launch across the ground (m/s); the line's flight (s); then the next shot (s); the aim under the view's rest, and how far under it a hook is sought (rad)
+export const WEB_M = 60, V_ZIP = 40, ZIP_S = 0.17, WEB_S = 1, AIM_DOWN = 0.03, AIM_ZONE = 0.3; // the web's reach (m); the launch across the ground (m/s); the line's flight (s); from a shot to the next (s: the reference's cooldown, from the shot); the aim under the view's rest, and how far under it a hook is sought (rad)
 const HANDS = 1.9, REACH = 0.6, CLIMB_S = 0.55; // m: a hanging body's feet under the edge, and how far its hands find one; the pull up (s)
 const R = 0.4, SUB = 0.25; // the body's radius; the longest move between two collision tests (m)
 
@@ -91,13 +91,14 @@ export function line() {
 }
 /** Where the web hooks: the first building (env.ray: the share of the segment before it enters one) or the ground along a
  *  line from the head, along yaw at elevation e (rad, up +), within WEB_M; nothing there (high up, the ground out of
- *  reach), the same lower down the aim frame (AIM_ZONE: the reference's brackets); else null. */
+ *  reach, or the ground there is open water: env.water), the same lower down the aim frame (AIM_ZONE: the reference's
+ *  brackets); else null. */
 export function target(b, env, yaw, e) {
   const h = b.z + 1.7;
   for (let a = e; a >= e - AIM_ZONE; a -= 0.05) {
     const c = Math.cos(a) * WEB_M, dx = Math.sin(yaw) * c, dy = Math.cos(yaw) * c, dz = Math.sin(a) * WEB_M;
-    const f = Math.min(env.ray(b.x, b.y, h, b.x + dx, b.y + dy, h + dz), dz < 0 ? h / -dz : 1);
-    if (f < 1) return { x: b.x + dx * f, y: b.y + dy * f, z: h + dz * f };
+    const fb = env.ray(b.x, b.y, h, b.x + dx, b.y + dy, h + dz), fg = dz < 0 ? h / -dz : 1, f = Math.min(fb, fg);
+    if (f < 1 && !(fg < fb && env.water?.(b.x + dx * f, b.y + dy * f))) return { x: b.x + dx * f, y: b.y + dy * f, z: h + dz * f }; // (no hook on open water: lower in the frame, else none)
   }
   return null;
 }
@@ -139,7 +140,7 @@ export function step(b, env, inp, dt) {
   // the web (held): a shot where the view aims (target), then another each WEB_S while held
   if (toys.swing && held.has("swing") && !b.hang && !b.zip && b.webT <= 0) {
     const p = target(b, env, aim, look);
-    if (p) { b.zip = b.rope = { ...p, t: 0 }; b.webT = ZIP_S + WEB_S; Object.assign(b, { glide: false, wall: null }); }
+    if (p) { b.zip = b.rope = { ...p, t: 0 }; b.webT = WEB_S; Object.assign(b, { glide: false, wall: null }); }
   }
   if (b.zip) { // the line flies out (ZIP_S): the body slows and hangs; then a launch on the arc that lands on the hook at V_ZIP across the ground
     const z = b.zip, k = Math.exp(-6 * dt);

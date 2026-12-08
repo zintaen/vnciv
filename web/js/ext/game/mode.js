@@ -403,6 +403,7 @@ class Session {
       if (this.capture && e.type === "keydown") return this.capture(e); // (the Controls tab waits for a new key: mode/settings.js)
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
+        this.inputT = performance.now(); // (any game key is input: a fun toy's key claimed below too, not only the walk's)
         // (Enter opens the chat: features/chat.js; use is E, keys.js)
         // a feature's own key hook first (features/*.js key): it claims a key only while it needs it, e.g. tag's Y / N on its
         // challenge card, which a bound key's action (the HUD's Y, north-up) would otherwise take (#116's tag regress)
@@ -479,10 +480,11 @@ class Session {
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
   /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
-   *  a drag or the wheel in the last IDLE_MS) or rides / drives, 30 once idle. The settings' choice sets it. */
+   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), 30 once
+   *  idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -543,6 +545,8 @@ class Session {
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
     }
+    const wc = this.welcome; // the welcome card goes once the player is off: a toy in the air or 15 m walked (the reference's play starts with no card)
+    if (wc && (this.air || Math.hypot(this.px - wc.x, this.py - wc.y) > 15)) { this.welcome = null; const c = this.$(".gm-card"); if (!c.hidden && c.innerHTML === wc.html && !c.matches(":hover, :focus-within")) c.hidden = true; }
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run);
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
@@ -590,13 +594,25 @@ class Session {
       const lx = P[0] - tx, ly = P[1] - py, lz = P[2] - ty;
       let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 6 : 9) : this.dist, pit = this.pitch, arm = 1, len = want;
       let ex = 0, ey = 0, ez = 0;
-      for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
-        const c = Math.cos(pit) * want;
-        const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
-        ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(pit) * want; len = Math.hypot(ex, ey, ez);
+      const hz = this.funZ || 0; // (fun mode: on a roof or in the air, the arm starts at the head)
+      const cast = (p) => {
+        const c = Math.cos(p) * want;
+        ex = lx - sy * c; ey = ly - cy * c; ez = lz + Math.sin(p) * want; len = Math.hypot(ex, ey, ez);
         arm = B.ray(tx, py, L.CAM.aim + hz, tx + ex, py + ey, L.CAM.aim + hz + ez);
-        if (arm * len >= Math.min(len, 6) || pit >= 1.35) break;
+        return arm * len >= Math.min(len, 6);
+      };
+      // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens: the least rise that clears
+      // (0.05 rad steps, then halved 4 times: a rise that follows the wall's edge smoothly, not in 0.7 m steps); it rises at
+      // once and settles back gently (~0.25 s), so an edge at the arm's tip no longer flips it each frame
+      while (!cast(pit) && pit < 1.35) pit = Math.min(1.35, pit + 0.05);
+      if (pit > this.pitch && pit < 1.35) {
+        let lo = Math.max(this.pitch, pit - 0.05);
+        for (let i = 0; i < 4; i++) { const m = (lo + pit) / 2; if (cast(m)) pit = m; else lo = m; }
+        cast(pit);
       }
+      const up = pit - this.pitch, u0 = this.camUp ?? up; // (the rise over the player's own pitch: a drag still turns at once)
+      this.camUp = up >= u0 || !(dt > 0) ? up : u0 + (up - u0) * Math.min(1, dt * 4);
+      if (this.camUp !== up) cast(this.pitch + this.camUp);
       const f = arm < 1 ? Math.max(1.2, len * arm - 0.6) / len : 1; // (the share of the arm left clear of the walls)
       const f0 = this.camF ?? f; this.camF = f < f0 ? f : f0 + (f - f0) * Math.min(1, dt * 4); // (in at once, out gently)
       this.camD = len * this.camF;
@@ -827,6 +843,7 @@ class Session {
     ], this.phone || this.el.classList.contains("gm-touch")); // (on a phone: compact, one tap to read)
     // the welcome goes by itself after 12 s (owner 2026-12-06), unless the player is reading it (pointer or focus on it)
     const c = this.$(".gm-card"), html = c.innerHTML;
+    this.welcome = { x: this.px, y: this.py, html }; // (and once the player is off: in the air or 15 m on; update())
     clearTimeout(this.cardT);
     const gone = () => { if (c.hidden || c.innerHTML !== html) return; if (c.matches(":hover, :focus-within")) this.cardT = setTimeout(gone, 4000); else c.hidden = true; };
     this.cardT = setTimeout(gone, 12000);

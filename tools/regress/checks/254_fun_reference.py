@@ -38,3 +38,90 @@ CHECKS = [
          expect="S.r[0] >= 2.3 && S.r[0] <= 2.5 && Math.abs(S.r[1] - 17.3) < 0.3 && S.r[2] && Math.abs(S.r[3] - 40) < 0.5 && S.r[4] >= 50 && S.r[4] <= 60 && S.r[5] < 2.5"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]
+
+# The frame cap follows the toys (acceptance 2026-12-08): the auto cap ran the toys at 30 fps (the reference: 60) unless a
+# walk key was held, as a toy's key was no input and a flight no motion. Game time stepped (the window blurred, the
+# mode's update at 60 Hz) and the clock skipped past the 3 s idle (CLOCK's __skip): in a full charge's flight with no key
+# held for 4 s the cap is 60; back on the ground and idle 4 s, 30; a toy's key (X, on the ground) is input again: 60.
+_CAP = ("(async () => { " + _H +
+        " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const fps = () => Math.round(G.frameMs * 10) / 10;"
+        " const stepUntil = (f, s) => { for (let i = 0; i < s * 60 && !f(); i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); } return f(); };"
+        " k('keydown', 'c'); __skip(1300); k('keyup', 'c'); stepUntil(() => G.fun.b?.air && G.fun.b.vz < 5, 10); __skip(4000);"
+        " const air = [G.air, fps()]; stepUntil(() => !G.fun.b.air, 30); __skip(4000); const idle = [G.air, fps()];"
+        " k('keydown', 'x'); k('keyup', 'x'); const key = fps(); dispatchEvent(new Event('focus')); return [air, idle, key]; })()")
+CHECKS.append(dict(name="fun: the auto frame cap is 60 fps in a toy's flight and after a toy's key, 30 once idle on the ground",
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAP),
+                   expect="S.r[0].join() === 'true,16.7' && S.r[1].join() === 'false,33.3' && S.r[2] === 16.7 || (console.log(JSON.stringify(S.r)), false)"))
+# The web held re-fires each second from one shot to the next (the reference's cooldown 1.0 s, counted from the shot;
+# acceptance 2026-12-08: it was 1.17, the cooldown counted after the line's 0.17 s flight). Game time stepped (window
+# blurred, the mode's update at 60 Hz): R held 3.5 s on open ground; the game times of the shots.
+_REFIRE = ("(async () => { " + _H +
+           " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+           "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55; if (W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0) >= 1) s = [x, y, a]; } }"
+           " if (!s) return ['no open ground'];"
+           " const pitch = G.pitch; G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; await game(0.3);"
+           " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const at = [];"
+           " k('keydown', 'r'); for (let i = 0, n = G.fun.shots || 0; i < 210; i++) { G.update(1 / 60, (ts += 1 / 60)); if ((G.fun.shots || 0) > n) { n = G.fun.shots; at.push(G.fun.t); } }"
+           " k('keyup', 'r'); dispatchEvent(new Event('focus'));"
+           " return at.slice(1).map((t, i) => Math.round((t - at[i]) * 100) / 100); })()")
+CHECKS.append(dict(name="fun: the web held re-fires every 1.0 s from shot to shot, as the reference",
+                   url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_REFIRE),
+                   expect="S.r.length >= 2 && S.r.every((d) => Math.abs(d - 1) <= 0.02) || (console.log(JSON.stringify(S.r)), false)"))
+# The web hooks no open water (acceptance 2026-12-08: aimed over Hồ Gươm it hooked the lake, the launch landed in it and
+# the mode moved the player 64 m to the shore half a second later; swimming is its own work). On the shore facing the
+# lake (open water 20–55 m ahead, nothing in between), R held: the hook is on dry ground, and the player stays where the
+# launch lands (or no shot at all). Game time stepped (window blurred, the mode's update at 60 Hz).
+_WATER = ("(async () => { " + _H +
+          " const B = W.block; let s = null; for (let r = 0; r < 400 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+          "  for (let j = 0; j < 32 && !s; j++) { const a = j / 5.09, ax = x + Math.sin(a) * 40, ay = y + Math.cos(a) * 40; if (B.water(ax, ay) && B.water(x + Math.sin(a) * 25, y + Math.cos(a) * 25) && B.ray(x, y, 1.7, ax, ay, 0) >= 1) s = [x, y, a]; } }"
+          " if (!s) return ['no shore'];"
+          " const pitch = G.pitch; G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; G.orbitT = -1e9; await game(0.3);"
+          " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const step = (n) => { for (let i = 0; i < n; i++) G.update(1 / 60, (ts += 1 / 60)); };"
+          " const n0 = G.fun.shots || 0; k('keydown', 'r'); step(20); k('keyup', 'r'); const shot = (G.fun.shots || 0) > n0, hook = G.fun.hook;"
+          " for (let i = 0; i < 600 && (G.fun.b.air || G.fun.b.zip); i++) step(1); const land = [G.px, G.py]; step(60);"
+          " dispatchEvent(new Event('focus'));"
+          " return [shot, shot ? B.water(hook.x, hook.y) : false, Math.round(Math.hypot(G.px - land[0], G.py - land[1]) * 10) / 10]; })()")
+CHECKS.append(dict(name="fun: the web hooks no open water: on the shore aiming over the lake, the hook is on dry ground and the player stays where they land",
+                   url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_WATER),
+                   expect="S.r[1] === false && S.r[2] < 1 || (console.log(JSON.stringify(S.r)), false)"))
+# The camera follows as the reference's (acceptance 2026-12-08, its own camera read each frame): it trails ~0.075 s, so
+# the web's 40 m/s launch on open ground puts it at most ~8 m from the player (the reference 8.3; it trailed 19 m at
+# CAM_LAG 0.35) and a glide at 12 m/s ~6 m (the reference 6.2; was 9.7). Game time stepped (window blurred, the mode's
+# update at 60 Hz), the camera read each frame.
+_CAMERA = ("(async () => { " + _H +
+           " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const cam = W.camera.position, P = G.me.position; let far = 0;"
+           " const step = (s) => { for (let i = 0; i < Math.round(s * 60); i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); far = Math.max(far, cam.distanceTo(P)); } };"
+           " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+           "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55; if (W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0) >= 1) s = [x, y, a]; } }"
+           " if (!s) return ['no open ground'];"
+           " const pitch = G.pitch, home = () => { G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; G.orbitT = -1e9; step(0.5); far = 0; }, out = {};"
+           " home(); k('keydown', 'r'); step(0.5); k('keyup', 'r'); step(1.5); out.web = Math.round(far * 10) / 10;"
+           " home(); k('keydown', 'c'); __skip(2000); k('keyup', 'c'); for (let i = 0; i < 300 && !(G.fun.b.air && G.fun.b.vz < 1); i++) step(1 / 60); k('keydown', 'x'); k('keyup', 'x'); k('keydown', 'w'); step(2); far = 0; step(2); k('keyup', 'w');"
+           " out.glide = Math.round(far * 10) / 10; dispatchEvent(new Event('focus')); return out; })()")
+CHECKS.append(dict(name="fun: the camera trails as the reference's: ≤ 9 m from the player on the web, ≤ 7 m gliding",
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAMERA),
+                   expect="S.r.web <= 9 && S.r.glide <= 7 || (console.log(JSON.stringify(S.r)), false)"))
+# A phone draws 60 fps while fun mode is on (owner 2026-12-08: the toys as smooth as the reference's 60), its 30 otherwise:
+# on with the saved switch; the master switch off in the "Chế độ vui" tab: 30; on again: 60.
+_PHONE60 = ("(async () => { " + _H +
+            " const fps = () => Math.round(G.frameMs * 10) / 10, Q = (s) => document.querySelector(s), on = fps();"
+            " Q('.gm-gear').click(); Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=on]'); i++) await T(100);"
+            " Q('.gm-tabbody [data-fun=on]').click(); const off = fps(); Q('.gm-tabbody [data-fun=on]').click(); const again = fps(); Q('.gm-gear').click();"
+            " return [on, off, again]; })()")
+CHECKS.append(dict(name="fun: a phone draws 60 fps while fun mode is on, 30 when it is off",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_INIT, steps=_STEPS(_PHONE60),
+                   expect="S.r.join() === '16.7,33.3,16.7' || (console.log(JSON.stringify(S.r)), false)"))
+# The welcome card and the joystick in the HUD's glass (acceptance 2026-12-08: they kept the old dark box with a gold
+# border while the gear, the settings and the toast were glass), and the card goes once a toy lifts the player (the
+# reference's play starts with no card; ours went only after 12 s, over the view of a glide or the web). Game time
+# stepped (window blurred, the mode's update at 60 Hz).
+_GLASS = ("(async () => { " + _H +
+          " const look = (s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return [c.backgroundColor, /blur/.test(c.backdropFilter || c.webkitBackdropFilter || '')].join(); };"
+          " const glass = look('.gm-gear'), card = look('.gm-card'), stick = look('.gm-stick'), open = !document.querySelector('.gm-card').hidden;"
+          " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; k('keydown', 'c'); __skip(600); k('keyup', 'c');"
+          " for (let i = 0; i < 30; i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); } const air = [G.air, document.querySelector('.gm-card').hidden];"
+          " dispatchEvent(new Event('focus')); return { glass, card, stick, open, air }; })()")
+for _vp, _ph in (((1440, 900), False), ((390, 844), True)):
+    CHECKS.append(dict(name=f"fun: the welcome card and the joystick in the HUD's glass; the card goes once a toy lifts the player ({'phone' if _ph else 'desktop'})",
+                       url="#game=hn", vp=_vp, phone=_ph, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
+                       expect="S.r.open && S.r.card === S.r.glass && S.r.glass.endsWith('true') && (" + ("S.r.stick === S.r.glass" if _ph else "true") + ") && S.r.air.join() === 'true,true' || (console.log(JSON.stringify(S.r)), false)"))

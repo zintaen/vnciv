@@ -24,8 +24,11 @@ try {
 const wanted = () => { try { return !!JSON.parse(localStorage.getItem(KEY) || "null")?.on; } catch { return false; } };
 const mod = () => import("../fun.js");
 
+/** A phone draws 60 fps while fun mode is on (owner 2026-12-08: the toys as smooth as the reference's), else its 30. */
+const cap = (S) => { if (S.phone) S.fps = S.fun?.s.on ? 60 : 30; };
 function attach(S, m) {
   const F = S.fun = { m, s: m.load(), b: null, at: {}, held: new Set(), pressed: new Set(), released: new Set() };
+  cap(S);
   F.act = (k) => ACTS.map(([a]) => a).filter((a) => keyOf(a) === k && (a === "jump" || F.s.on && F.s.toys[a])); // (fun mode off: the plain jump only)
   F.up = (e) => { for (const a of F.act(e.key.toLowerCase())) lift(F, a); };
   F.blur = () => F.held.clear();
@@ -57,7 +60,7 @@ function detach(S) {
   S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
   removeEventListener("blur", S.fun.blur);
-  S.fun = null; S.funZ = 0;
+  S.fun = null; S.funZ = 0; cap(S);
 }
 
 /** The plain jump (Space; a touch screen's ⤒ button), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
@@ -109,7 +112,7 @@ register("feature", {
     F.t = (F.t || 0) + dt; F.peak = Math.max(F.peak || 0, b.z); // (game time and the highest feet so far: regress 251 reads them, as slow frames run the game slower than the clock)
     const want = s ? [(s[0] - S.px) / dt, (s[1] - S.py) / dt] : [0, 0];
     const own = W.occupant?.(S.px, S.py, 0.4);
-    const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
+    const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, water: W.block.water, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
     const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
@@ -135,6 +138,6 @@ register("tab", { id: "fun", order: 20, label: () => t("Fun mode"), render(S, el
   mod().then((m) => {
     if (!current(S)) return;
     const K = { get: keyOf, set: rebind, name: keyName, grab: (cb) => { S.capture = (e) => { e.preventDefault(); S.capture = null; cb(e); }; } }; // (mode.js onKey: the next key)
-    m.panel(el, S.fun?.s || m.load(), (n) => { if (n.on && !S.fun) attach(S, m); if (S.fun) S.fun.s = n; if (!n.on && S.fun?.b) { S.fun.b = null; S.funZ = 0; } }, K);
+    m.panel(el, S.fun?.s || m.load(), (n) => { if (n.on && !S.fun) attach(S, m); if (S.fun) S.fun.s = n; cap(S); if (!n.on && S.fun?.b) { S.fun.b = null; S.funZ = 0; } }, K);
   }).catch((err) => console.warn("game: fun.js", err));
 } });

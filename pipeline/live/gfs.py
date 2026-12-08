@@ -131,6 +131,20 @@ def validate(doc: dict) -> dict:
     return doc
 
 
+def validate_series(doc: dict, n: int = GRID["nlat"] * GRID["nlon"]) -> dict:
+    """Raise ValueError unless `doc` is a well-formed series.json: {schema, source, generated, series: [{valid, fields}]}."""
+    if doc.get("schema") != 1 or doc.get("source") != SOURCE or not doc.get("series"):
+        raise ValueError("series schema / source")
+    dt.datetime.strptime(doc.get("generated", ""), "%Y-%m-%dT%H:%M:%SZ")
+    for e in doc["series"]:
+        dt.datetime.strptime(e.get("valid", ""), "%Y-%m-%dT%H:%M:%SZ")
+        for k, (lo, hi) in RANGES.items():
+            a = e.get(k)
+            if not isinstance(a, list) or len(a) != n or not all(isinstance(x, (int, float)) and lo <= x <= hi for x in a):
+                raise ValueError(f"series {k}")
+    return doc
+
+
 def decode(path: Path) -> dict[str, list[float]]:
     import pygrib  # only here: the pure helpers above need no third-party package
 
@@ -152,13 +166,10 @@ def iso(t: dt.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
-    now = now or dt.datetime.now(dt.UTC).replace(tzinfo=None)
-    for c, fh in pick_cycle(now):
-        if available(c, fh):
-            break
-    else:
-        raise RuntimeError("no recent GFS cycle on NOMADS")
+SERIES_HOURS = 12  # series.json: the next 12 hourly forecasts of the same cycle; the client fetches it only when now.json is > 1 h from now
+
+
+def fetch_fields(c: dt.datetime, fh: int, out_dir: Path) -> dict[str, list[float]]:
     grib = get(filter_url(c, fh), timeout=120)
     if not grib.startswith(b"GRIB"):
         raise ValueError(f"NOMADS did not return GRIB: {grib[:200]!r}")
@@ -166,9 +177,26 @@ def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp.write_bytes(grib)
     try:
-        fields = decode(tmp)
+        return decode(tmp)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
+    now = now or dt.datetime.now(dt.UTC).replace(tzinfo=None)
+    for c, fh in pick_cycle(now):
+        if available(c, fh):
+            break
+    else:
+        raise RuntimeError("no recent GFS cycle on NOMADS")
+    fields = fetch_fields(c, fh, out_dir)
+    series = []
+    for k in range(1, SERIES_HOURS + 1):  # best effort: an hour NOMADS lacks or fails on is left out (the client takes the nearest)
+        try:
+            if fh + k <= 120:
+                series.append({"valid": iso(c + dt.timedelta(hours=fh + k)), **fetch_fields(c, fh + k, out_dir)})
+        except (RuntimeError, ValueError) as err:
+            print(f"series +{fh + k} h skipped: {err}", file=sys.stderr)
     valid = c + dt.timedelta(hours=fh)
     doc = validate({
         "schema": 1, "source": SOURCE, "model": "GFS 0.25° (NOAA NCEP), sampled every 0.5°",
@@ -177,10 +205,13 @@ def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
                 "(2 m), rain mm/h (precipitation rate), cloud % (total), u/v m/s (10 m wind towards east/north), "
                 "rh % (2 m). Arrays are row-major from the south-west point, rows going north.",
         "run": iso(c), "fhour": fh, "valid": iso(valid), "generated": iso(now),
-        "grid": GRID, **fields,
+        "grid": GRID, **fields, **({"series": "series.json"} if series else {}),
     })
     text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
     (out_dir / "now.json").write_text(text)
+    if series:  # lazy: the client reads it only when now.json is more than 1 h old (the cron runs less often than every 3 h)
+        sdoc = validate_series({"schema": 1, "source": SOURCE, "generated": iso(now), "series": series})
+        (out_dir / "series.json").write_text(json.dumps(sdoc, separators=(",", ":")))
     return doc
 
 

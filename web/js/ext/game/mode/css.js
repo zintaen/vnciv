@@ -101,6 +101,9 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn, .gm-fpbtn) { visibility: hidden; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
+:is(.gm-card, .gm-speed) { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); border-radius: 14px; } /* (the welcome / place card and the speed chip in the HUD's glass, as the gear and the settings: acceptance 2026-12-08) */
+.gm-card h3, .gm-card summary::after { color: var(--hud-ink); }
+.gm-stick { background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); } .gm-knob { background: rgba(246,238,242,.55); }
 .gm-toast > div { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); border-radius: 14px; padding: 7px 14px; font-size: 13px; letter-spacing: .03em; }
 .gm-credit { position: absolute; left: 8px; bottom: calc(2px + env(safe-area-inset-bottom, 0px)); margin: 0; padding: 2px 4px; background: none; border: 0; font: 400 10px var(--sans, system-ui); letter-spacing: .02em; color: var(--hud-ink); opacity: .55; text-shadow: 0 1px 2px #000a; cursor: pointer; }
 .gm-credit:hover, .gm-credit:focus-visible { opacity: .9; outline: none; text-decoration: underline; }

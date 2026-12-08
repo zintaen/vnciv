@@ -38,3 +38,21 @@ CHECKS = [
          expect="S.r[0] >= 2.3 && S.r[0] <= 2.5 && Math.abs(S.r[1] - 17.3) < 0.3 && S.r[2] && Math.abs(S.r[3] - 40) < 0.5 && S.r[4] >= 50 && S.r[4] <= 60 && S.r[5] < 2.5"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]
+
+# The web hooks no open water (acceptance 2026-12-08: aimed over Hồ Gươm it hooked the lake, the launch landed in it and
+# the mode moved the player 64 m to the shore half a second later; swimming is its own work). On the shore facing the
+# lake (open water 20–55 m ahead, nothing in between), R held: the hook is on dry ground, and the player stays where the
+# launch lands (or no shot at all). Game time stepped (window blurred, the mode's update at 60 Hz).
+_WATER = ("(async () => { " + _H +
+          " const B = W.block; let s = null; for (let r = 0; r < 400 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
+          "  for (let j = 0; j < 32 && !s; j++) { const a = j / 5.09, ax = x + Math.sin(a) * 40, ay = y + Math.cos(a) * 40; if (B.water(ax, ay) && B.water(x + Math.sin(a) * 25, y + Math.cos(a) * 25) && B.ray(x, y, 1.7, ax, ay, 0) >= 1) s = [x, y, a]; } }"
+          " if (!s) return ['no shore'];"
+          " const pitch = G.pitch; G.px = s[0]; G.py = s[1]; G.fun.b = null; G.ph = G.yaw = s[2]; G.pitch = pitch; G.orbitT = -1e9; await game(0.3);"
+          " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const step = (n) => { for (let i = 0; i < n; i++) G.update(1 / 60, (ts += 1 / 60)); };"
+          " const n0 = G.fun.shots || 0; k('keydown', 'r'); step(20); k('keyup', 'r'); const shot = (G.fun.shots || 0) > n0, hook = G.fun.hook;"
+          " for (let i = 0; i < 600 && (G.fun.b.air || G.fun.b.zip); i++) step(1); const land = [G.px, G.py]; step(60);"
+          " dispatchEvent(new Event('focus'));"
+          " return [shot, shot ? B.water(hook.x, hook.y) : false, Math.round(Math.hypot(G.px - land[0], G.py - land[1]) * 10) / 10]; })()")
+CHECKS.append(dict(name="fun: the web hooks no open water: on the shore aiming over the lake, the hook is on dry ground and the player stays where they land",
+                   url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_WATER),
+                   expect="S.r[1] === false && S.r[2] < 1 || (console.log(JSON.stringify(S.r)), false)"))

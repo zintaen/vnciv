@@ -109,7 +109,7 @@ register("feature", {
     F.t = (F.t || 0) + dt; F.peak = Math.max(F.peak || 0, b.z); // (game time and the highest feet so far: regress 251 reads them, as slow frames run the game slower than the clock)
     const want = s ? [(s[0] - S.px) / dt, (s[1] - S.py) / dt] : [0, 0];
     const own = W.occupant?.(S.px, S.py, 0.4);
-    const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
+    const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, water: W.block.water, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
     const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();

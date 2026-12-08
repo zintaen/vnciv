@@ -151,6 +151,12 @@ b = Object.assign(F.body(0, 0), { air: true, z: 10 }); F.step(b, env, sw(), dt);
 assert.ok(b.zip && b.rope.z === 0 && b.rope.y > 30 && b.rope.y < 60, `high up: the ground lower in the frame ${JSON.stringify(b.rope)}`);
 b = F.body(0, 0); F.step(b, env, sw({ look: 0.5 }), dt);
 assert.ok(!b.zip && !b.air, "the sky: no hook");
+// open water (a lake north of y 20): the web hooks no ground on it: lower in the frame, on the bank; all water: none
+const wet = { ...env, water: (x, y) => y > 20 };
+b = F.body(0, 0); F.step(b, wet, sw(), dt);
+assert.ok(b.zip && Math.abs(b.rope.z) < 1e-9 && b.rope.y > 5 && b.rope.y <= 20, `the lake: the bank lower in the frame ${JSON.stringify(b.rope)}`);
+b = F.body(0, 0); F.step(b, { ...env, water: () => true }, sw(), dt);
+assert.ok(!b.zip, "all water: no hook");
 b = F.body(0, 0); F.step(b, env, sw({ toys: {} }), dt);
 assert.ok(!b.zip, "the toy off: no web");
 for (const d of [1 / 60, 1 / 30, 0.1]) {

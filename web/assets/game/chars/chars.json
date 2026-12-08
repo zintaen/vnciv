@@ -5,13 +5,13 @@
  "files": {
   "people-base": {
    "file": "people-base.glb.gz",
-   "bytes": 190866,
-   "glb_bytes": 617928
+   "bytes": 183842,
+   "glb_bytes": 613480
   },
   "people-fun": {
    "file": "people-fun.glb.gz",
-   "bytes": 25800,
-   "glb_bytes": 116060
+   "bytes": 30516,
+   "glb_bytes": 139476
   },
   "people-lod1": {
    "file": "people-lod1.glb.gz",
@@ -169,7 +169,7 @@
    "glb_bytes": 435848
   }
  },
- "total_bytes": 2787718,
+ "total_bytes": 2785410,
  "faces": {
   "face_m1": {
    "verts": 1455,
@@ -1793,6 +1793,12 @@
   },
   "climb": {
    "duration": 0.55,
+   "loop": false,
+   "ground": "air",
+   "file": "people-fun"
+  },
+  "roll": {
+   "duration": 0.6,
    "loop": false,
    "ground": "air",
    "file": "people-fun"

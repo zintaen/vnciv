@@ -25,7 +25,8 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
   - on the desktop profile (`--desktop`: 1440×900, no touch, no throttle; the 3D is desktop-only, owner
     2026-12-08): memory B ≤ 3072 MB and GPU ≤ 2048 MB, for direct entry and for map→A1 (`--from-map 4588,7227,6
     --switches 0 --rides 0 --no-streets`);
-  - churn ratchet: head vs main on the desktop measurement (CI, tools/ci_memory.py).
+  - churn ratchets (desktop, re-based 2026-12-08 at the measured mean × 1.10): 570 for direct entry, 570 for the map
+    path; CI judges head against main measured the same way (tools/ci_memory.py).
 - `261_desktop3d`: a phone has no 🎮 and a `#game=` link says "3D mode is for computers" without building a world.
 - `210_camera3d`:
   - in hn, dn, hcm and hue, near crowns (within 15 m) cover ≤ 10% of the first view, and the start is on a sidewalk;

@@ -45,12 +45,13 @@ CHECKS = [
     # the 3D's memory budget, desktop only (owner 2026-12-08; ARCHITECTURE): memory B (true JS peak + ArrayBuffers held +
     # DOM side) <= 3072 MB and GPU <= 2048 MB, medians of 5 journeys of tools/perf_heap.py on the desktop profile (1440x900,
     # no touch, no CPU throttle), on direct entry (street tiles, 4 switches, 2 rides) and entering from the 2D map at village
-    # zoom; churn (c), V8's full-GC trigger, as a ratchet at main's mean + noise, re-based on the desktop measurement
-    # (the fixed local ratchets: to be set from the desktop measurement; CI compares head with main meanwhile)
+    # zoom; churn (c), V8's full-GC trigger, as a ratchet: main's mean x 1.10 (ci_memory's CHURN_NOISE), re-based on the
+    # desktop measurement (2026-12-08, this tree = main's 3D code: direct 494 / 531, mean 512, 2 journeys; map 403-595,
+    # mean 515 of 5) → 570 each; B 340 / 322 MB, GPU 152 / 77 MB. CI judges head against main measured the same way.
     dict(name="game: desktop memory within budget, direct entry (tools/perf_heap.py --desktop, median of 5)",
-         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5"]),
+         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--churn", "570"]),
     dict(name="game: desktop memory within budget, entering from the 2D map (tools/perf_heap.py --desktop --from-map, median of 5)",
-         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--rides", "0", "--no-streets"]),
+         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--rides", "0", "--no-streets", "--churn", "570"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("until", f"({FEET}).n >= 3", 60000), ("save", "f", FEET)],  # (the rigged locals have loaded)

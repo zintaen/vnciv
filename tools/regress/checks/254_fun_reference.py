@@ -38,3 +38,17 @@ CHECKS = [
          expect="S.r[0] >= 2.3 && S.r[0] <= 2.5 && Math.abs(S.r[1] - 17.3) < 0.3 && S.r[2] && Math.abs(S.r[3] - 40) < 0.5 && S.r[4] >= 50 && S.r[4] <= 60 && S.r[5] < 2.5"
                 " || (console.log(JSON.stringify(S.r)), false)"),
 ]
+
+# The frame cap follows the toys (acceptance 2026-12-08): the auto cap ran the toys at 30 fps (the reference: 60) unless a
+# walk key was held, as a toy's key was no input and a flight no motion. Game time stepped (the window blurred, the
+# mode's update at 60 Hz) and the clock skipped past the 3 s idle (CLOCK's __skip): in a full charge's flight with no key
+# held for 4 s the cap is 60; back on the ground and idle 4 s, 30; a toy's key (X, on the ground) is input again: 60.
+_CAP = ("(async () => { " + _H +
+        " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; const fps = () => Math.round(G.frameMs * 10) / 10;"
+        " const stepUntil = (f, s) => { for (let i = 0; i < s * 60 && !f(); i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); } return f(); };"
+        " k('keydown', 'c'); __skip(1300); k('keyup', 'c'); stepUntil(() => G.fun.b?.air && G.fun.b.vz < 5, 10); __skip(4000);"
+        " const air = [G.air, fps()]; stepUntil(() => !G.fun.b.air, 30); __skip(4000); const idle = [G.air, fps()];"
+        " k('keydown', 'x'); k('keyup', 'x'); const key = fps(); dispatchEvent(new Event('focus')); return [air, idle, key]; })()")
+CHECKS.append(dict(name="fun: the auto frame cap is 60 fps in a toy's flight and after a toy's key, 30 once idle on the ground",
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAP),
+                   expect="S.r[0].join() === 'true,16.7' && S.r[1].join() === 'false,33.3' && S.r[2] === 16.7 || (console.log(JSON.stringify(S.r)), false)"))

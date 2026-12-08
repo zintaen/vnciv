@@ -403,6 +403,7 @@ class Session {
       if (this.capture && e.type === "keydown") return this.capture(e); // (the Controls tab waits for a new key: mode/settings.js)
       const typing = e.target.closest?.("input, select, textarea"), k = e.key.toLowerCase(), en = entryOf(k); // (keys.js: the player's bindings)
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
+        this.inputT = performance.now(); // (any game key is input: a fun toy's key claimed below too, not only the walk's)
         // (Enter opens the chat: features/chat.js; use is E, keys.js)
         // a feature's own key hook first (features/*.js key): it claims a key only while it needs it, e.g. tag's Y / N on its
         // challenge card, which a bound key's action (the HUD's Y, north-up) would otherwise take (#116's tag regress)
@@ -479,10 +480,11 @@ class Session {
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
   /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
-   *  a drag or the wheel in the last IDLE_MS) or rides / drives, 30 once idle. The settings' choice sets it. */
+   *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), 30 once
+   *  idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.ride || this.cruise || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }

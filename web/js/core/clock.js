@@ -169,7 +169,7 @@ export function gridAt(doc, arr, lon, lat) {
  *  the doc flattened to the entry whose valid time is nearest now, stale only beyond 1 h (maxMs). An old single-hour
  *  file (no series) is returned as it is and keeps the 6 h limit. */
 export function pickHour(doc, now = Date.now()) {
-  if (!doc?.series) return doc;
+  if (!Array.isArray(doc?.series)) return doc;
   let best = doc, d = Math.abs(now - Date.parse(doc.valid));
   for (const e of doc.series) { const x = Math.abs(now - Date.parse(e.valid)); if (x < d) { best = e; d = x; } }
   return { ...doc, ...best, series: undefined, maxMs: 3600e3 };
@@ -198,13 +198,13 @@ export const freshDoc = (doc, now = Date.now()) => ((doc = pickHour(doc, now))?.
 export const freshWeather = (w) => (w && !w.stale ? w.value : null);
 /** The live weather file both views read (pipeline/live/gfs.py, refreshed by the weather workflow). */
 export const WEATHER_URL = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
-/** now.json (+ series.json, fetched only when now.json's hour is more than 1 h from now: the cron runs less often than hourly)
+/** now.json (+ the series file now.json names, fetched only when its hour is more than 1 h from now: the cron runs less often than hourly)
  *  → the doc with `series`, or null. `f` is a fetch; `o` its options. pickHour then uses the nearest hour. */
 export async function fetchWeather(f = globalThis.fetch, o = { credentials: "omit", referrerPolicy: "no-referrer" }, now = Date.now()) {
   const get = (u) => f(u, o).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const d = await get(WEATHER_URL);
-  if (!d || !(Math.abs(now - Date.parse(d.valid)) > 3600e3)) return d;
-  return { ...d, series: (await get(WEATHER_URL.replace(/now\.json$/, "series.json")))?.series };
+  if (!d || typeof d.series !== "string" || !(Math.abs(now - Date.parse(d.valid)) > 3600e3)) return d; // d.series names the file: none named, none asked
+  return { ...d, series: (await get(WEATHER_URL.replace(/now\.json$/, d.series.replace(/[^\w.]/g, ""))))?.series };
 }
 const DOCS_TTL = 30 * 60e3;
 let docs = null, docsAt = 0;

@@ -38,3 +38,16 @@ CHECKS = [
                 " && !S.bare.n.includes('gm-toast') || (console.log(JSON.stringify(S)), false)")
     for w, h in [(360, 740), (390, 844), (430, 932), (844, 390)]
 ]
+# the settings' tabs in Vietnamese (longer than the reference's English): all four on one line, none cut, on a desktop
+# (the shots once showed "TRỰC TUYẾN" cut to "TRỤ"; 3D is desktop-only, owner 2026-12-08)
+_TABS = ("(() => { const t = document.querySelector('.gm-set .gm-tabs'), r = t.getBoundingClientRect();"
+         " return { lang: document.documentElement.lang, n: t.children.length, over: t.scrollWidth - t.clientWidth,"
+         "  cut: [...t.children].filter((c) => c.getBoundingClientRect().right > r.right + 1).map((c) => c.textContent) }; })()")
+CHECKS += [
+    dict(name=f"hud3d: the settings' four tabs fit one line in Vietnamese on a {w}x{h} desktop",
+         url="#game=hn", vp=(w, h), ready="!!window.__app", init=_SAVE,
+         steps=[_LOADED, ("js", "document.querySelector('.gm-gear').click()"), ("wait", 600, "the panel laid out"), ("save", "tabs", _TABS),
+                ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
+         expect="S.tabs.lang === 'vi' && S.tabs.n === 4 && S.tabs.over <= 1 && !S.tabs.cut.length || (console.log(JSON.stringify(S)), false)")
+    for w, h in [(1440, 900), (1280, 720)]
+]

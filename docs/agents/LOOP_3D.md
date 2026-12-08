@@ -23,7 +23,7 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
 ## Gates this loop added (keep them green)
 - `130_roleplay`, medians of 5:
   - memory B ≤ 300 MB and GPU ≤ 100 MB, for direct entry and for map→A1 (`--from-map 4588,7227,6 --switches 0
-    --rides 0 --no-streets`);
+    --no-streets`);
   - churn ratchets: 250 for direct entry, 430 for the map path.
 - `210_camera3d`:
   - in hn, dn, hcm and hue, near crowns (within 15 m) cover ≤ 10% of the first view, and the start is on a sidewalk;

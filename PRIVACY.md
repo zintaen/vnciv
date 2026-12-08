@@ -59,14 +59,14 @@ emotes. The connection holds your IP address in memory to cap connections per ad
 leave. The public count (`/api/presence/count`) is numbers per room and per home province only.
 
 **Co-op parties** (`worker/party.js`): members see each other's name, home province, avatar and scene while the party
-exists; nothing is stored.
+exists; nothing is stored. (The page no longer offers parties since 8 December 2026.)
 
 **Game save** (`web/js/core/gamestate.js`): your character, scene and spot, passport stamps, quests done, trips and
 what the locals remember of you, as one versioned object in this browser (localStorage `vnciv-save`; older pages kept
 it in three keys, `vnciv-game`, `vnciv-game-play` and `vnciv-game-npc`, which are moved into it and removed).
 
-**Cloud save** (optional, signed-in players; a box on the sign-in forms; `web/js/ext/game/cloud.js`, `worker/save.js`,
-`worker/migrations/0004_save.sql`): the game save is encrypted on your device before it is sent, with AES-GCM and a key
+**Cloud save** (`worker/save.js`, `worker/migrations/0004_save.sql`; the page no longer offers it since 8 December
+2026, and a copy written before stays encrypted on the server until the account is deleted): the game save is encrypted on your device before it is sent, with AES-GCM and a key
 derived from your PIN (PBKDF2-SHA256, 600,000 rounds, a random salt per account, and a per-account value from the
 server so that a copy of the database alone is not enough to guess PINs). The key stays on your device (IndexedDB,
 not exportable) until you sign out. The server stores only the encrypted copy, its salt, a format version, a revision
@@ -83,18 +83,18 @@ you use nowhere else.
 
 **Journal, photos and stamps** (`web/js/ext/game/journal.js`): kept in this browser only; nothing is uploaded unless
 you share a card yourself. A photo keeps where in the scene and when it was taken and the live weather there then
-(for the notebook's postcards).
+(for the notebook's postcards). The role-play no longer adds to them since 8 December 2026; what was kept stays in the
+notebook.
 
 ## 📔 Sổ tay của tôi (My notebook)
 
-`web/js/ext/notebook/` (⋯ › Sổ tay của tôi in the atlas, 📔 in the role-play). Everything in it stays on this device:
+`web/js/ext/notebook/` (⋯ › Sổ tay của tôi in the atlas). Everything in it stays on this device:
 
 - **localStorage `vnciv-notebook`**: the places you add (kind, years, the commune's old and 2025 codes and name, an
   optional address you type, its map position), the dishes you tick, your postcard notes, the planner's last choice
   and the "show my places" switch.
 - **IndexedDB `vnciv-notebook`**: your own photos. The position and time are read from the file's EXIF in the browser;
-  the notebook keeps a smaller re-encoded copy without the file's metadata. Nothing is uploaded; the role-play shows
-  the photos taken inside a scene as framed pictures there, on this device only (other players never see them).
+  the notebook keeps a smaller re-encoded copy without the file's metadata. Nothing is uploaded.
 - **Postcard links** (`#pc=…`) carry only what you put on the card: the place name, its map position, the time, the
   weather then and your note (no photo, no name, no account). Whoever opens one sees a read-only card; nothing is
   written to their device's notebook or game.

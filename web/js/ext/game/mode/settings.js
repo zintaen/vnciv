@@ -4,6 +4,7 @@
 // Tabs are entries of the "tab" registry (registry.js): register("tab", {id, order, label, render(S, el)}) from any module
 // (features/*.js: the Fun mode tab); label a function → text, or a string; render fills the tab's element each time it
 // is shown. Built in: Controls 10 (every "key" entry, keys.js), Display 30, Online 40 (a Fun mode tab fits at 20).
+// The foot's pills (mode.js: Character, Sign in, Main menu, Reset keys on the key tabs, Resume) are the reference's.
 import { t } from "../../../i18n.js";
 import { esc, int } from "../../../format.js";
 import { register, registered } from "../registry.js";
@@ -14,25 +15,19 @@ const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { ret
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode: this session only */ } };
 
 // --- the mode's own keys (mode.js onKey: an entry with run is one press; the others are held: MOVE) --------------------
-const G = { move: () => t("Move"), vehicle: () => t("Vehicle"), camera: () => t("Camera"), world: () => t("World") };
+// (owner 2026-12-08: the reference's groups and default keys; a key the player chose stays theirs, keys.js)
+const G = { move: () => t("Move"), vehicle: () => t("Bike"), camera: () => t("Camera"), world: () => t("World") };
 /** Held actions → mode.js's input codes. */
-export const MOVE = { forward: "f", back: "b", left: "l", right: "r", run: "run", honk: "honk", orbitL: "ol", orbitR: "or" };
+export const MOVE = { forward: "f", back: "b", left: "l", right: "r", run: "run" };
 for (const [order, action, k, group, label, run] of [
   [1, "forward", "w", G.move, () => t("Forward")], [2, "back", "s", G.move, () => t("Backward")],
   [3, "left", "a", G.move, () => t("Left")], [4, "right", "d", G.move, () => t("Right")],
-  [5, "run", "shift", G.move, () => t("Run")],
-  [10, "use", "e", G.move, () => t("Use / talk / get on"), (S) => S.use()],
-  [20, "honk", "h", G.vehicle, () => t("Horn")],
-  [21, "ff", "f", G.vehicle, () => t("Fast-forward a trip"), (S) => { if (!S.cruise) return; S.cruise.c.ff = !S.cruise.c.ff; S.toast(S.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }],
-  [30, "orbitL", "z", G.camera, () => t("Turn the view left")], [31, "orbitR", "g", G.camera, () => t("Turn the view right")],
-  [32, "behind", "v", G.camera, () => t("View behind the player"), (S) => { S.yaw = S.ph; S.orbitT = -Infinity; S.kick(); }],
-  [33, "view", "l", G.camera, () => t("Next view"), (S) => S.nextView()],
-  [34, "shoulder", "o", G.camera, () => t("Swap shoulder"), (S) => S.swapShoulder()],
-  [35, "first", "i", G.camera, () => t("First person"), (S) => S.firstPerson()],
-  [40, "passport", "p", G.world, () => t("Passport"), (S) => S.passport()],
-  [41, "travel", "t", G.world, () => t("Travel"), (S) => S.travelDialog()],
-  [42, "notebook", "j", G.world, () => t("Notebook"), (S) => S.notebook()],
-  [44, "fps", "`", G.world, () => t("Show FPS"), (S) => S.showFps(!S.fpsT)],
+  [5, "run", "shift", G.move, () => t("Sprint")],
+  [20, "use", "e", G.vehicle, () => t("Get on / off"), (S) => S.use()],
+  [33, "view", "f", G.camera, () => t("Next view"), (S) => S.nextView()],
+  [34, "shoulder", "q", G.camera, () => t("Swap shoulder"), (S) => S.swapShoulder()],
+  [35, "first", "v", G.camera, () => t("First person"), (S) => S.firstPerson()],
+  [48, "fps", "`", G.world, () => t("Show FPS"), (S) => S.showFps(!S.fpsT)],
 ]) addKey({ order, action, default: k, group, label, ...(run ? { run } : {}) });
 
 // --- view presets (the Display tab): vertical field of view (°) and the camera's distance behind the player (m) ----------
@@ -43,11 +38,9 @@ register("tab", { id: "controls", order: 10, label: () => t("Controls"), render(
   const groups = new Map();
   for (const e of registered("key")) { const g = txt(e.group) || ""; (groups.get(g) || groups.set(g, []).get(g)).push(e); }
   el.innerHTML = [...groups].map(([g, l]) => `<h4>${esc(g)}</h4>${l.map((e) => `<div class="gm-krow"><span>${esc(txt(e.label))}</span><button type="button" class="gm-btn gm-kcap" data-rebind="${esc(e.action)}" aria-label="${esc(t("Change the key for {a}", { a: txt(e.label) }))}">${esc(keyName(keyOf(e.action)))}</button></div>`).join("")}`).join("")
-    + `<p class="gm-muted">${esc(t("The arrow keys always walk as well. Press a key button, then the new key (Esc cancels); a key already in use swaps over."))}</p>
-      <div class="gm-row"><button type="button" class="gm-btn" data-resetkeys>${esc(t("Reset keys"))}</button></div>`;
+    ;
   el.onclick = (e) => {
     const b = e.target.closest("button");
-    if (b?.dataset.resetkeys != null) { resetKeys(); return S.renderTab(); }
     if (!b?.dataset.rebind) return;
     b.textContent = t("Press a key…"); b.classList.add("gm-wait");
     S.capture = (ev) => { // (mode.js onKey hands the next key down here)
@@ -70,8 +63,7 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
     ${S.phone ? "" : `<label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>`}
     <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}> ${esc(t("Show FPS"))}</label>
     ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}> ${esc(t("Minimap north-up"))}</label>` : ""}
-    <label class="gm-srow">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${S.snd?.volume ?? S.volSaved()}"></label>
-    <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>`;
+`;
   el.querySelector("[name=view]").onchange = (e) => { set("vnciv-game-view", e.target.value); S.applyView(e.target.value); };
   el.querySelector("[name=gfx]").onchange = (e) => { S.setGfx(e.target.value); el.querySelector(".gm-look").textContent = lookNote(S.look?.state()); };
   const f = el.querySelector("[name=fps]");
@@ -79,12 +71,11 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
   el.querySelector("[name=showfps]").onchange = (e) => S.showFps(e.target.checked);
   const nu = el.querySelector("[name=northup]");
   if (nu) nu.onchange = (e) => S.minimap?.northUp(e.target.checked);
-  el.querySelector("[name=vol]").oninput = async (e) => (await S.loadSound())?.setVolume(e.target.value);
 } });
 
 register("tab", { id: "online", order: 40, label: () => t("Online"), render(S, el) {
-  const n = S.online === false ? t("Online play: only on atlasvn.online") : S.netState === "on" ? t("{n} players nearby", { n: int(S.inRoom) }) : t("Offline");
-  el.innerHTML = `<p>${esc(n)}</p><label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}> ${esc(t("Show other players"))}</label>`;
+  const n = S.netState === "on" ? t("{n} players nearby", { n: int(S.inRoom) }) : ""; // (as the reference: the count under the switch, nothing more)
+  el.innerHTML = `<label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}> ${esc(t("Show other players"))}</label>${n ? `<p class="gm-muted">${esc(n)}</p>` : ""}`;
   el.querySelector("[name=peers]").onchange = (e) => { S.hidePeers = !e.target.checked; set("vnciv-game-peers", S.hidePeers ? "off" : "on"); };
 } });
 
@@ -108,13 +99,15 @@ export const settings = {
     strip.onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) this.renderTab(b.dataset.tab); };
     body.onclick = body.oninput = body.onchange = null;
     tabs.find((x) => x.id === id)?.render(this, body);
+    const rk = this.$(".gm-resetkeys"); // (the reference's RESET KEYS pill: on the tabs that list keys)
+    if (rk) { rk.hidden = id !== "controls" && id !== "fun"; rk.onclick = () => { resetKeys(); this.renderTab(); }; }
   },
   /** A view preset (VIEWS): the field of view and the camera's distance. */
   applyView(id) {
     const v = VIEWS[id] || VIEWS.explore;
     this.fov = v[0]; this.dist = v[1] / Math.cos(this.pitch);
   },
-  /** L: the next view preset (the Display tab's choice, kept); from first person, back to the current one. */
+  /** F: the next view preset (the Display tab's choice, kept); from first person, back to the current one. */
   nextView() {
     const ids = Object.keys(VIEWS), cur = get("vnciv-game-view", "explore");
     const id = this.fp ? cur : ids[(ids.indexOf(cur) + 1) % ids.length];
@@ -122,18 +115,17 @@ export const settings = {
     set("vnciv-game-view", id); this.applyView(id); this.kick();
     this.toast(`🎥 ${txt(VIEW_NAME[id] || VIEW_NAME.explore)} · ${VIEWS[id][0]}° · ${VIEWS[id][1]} m`);
   },
-  /** O: the camera over the right shoulder, the left, then centred again (mode.js frame: SHOULDER m to the side). */
+  /** Q: the camera over the right shoulder, the left, then centred again (mode.js frame: SHOULDER m to the side). */
   swapShoulder() {
     this.shoulder = this.shoulder > 0 ? -1 : this.shoulder < 0 ? 0 : 1;
     this.kick();
     this.toast(`🎥 ${this.shoulder > 0 ? t("Over the right shoulder") : this.shoulder < 0 ? t("Over the left shoulder") : t("Centred behind")}`);
   },
-  /** I (a phone: the 👁 button): the view from the player's eyes, or back behind them. On foot only (mode.js frame). */
+  /** V: the view from the player's eyes, or back behind them. On foot only (mode.js frame). */
   firstPerson(on = !this.fp, quiet = false) {
     if (on && !this.fp) this.pitch0 = this.pitch;
     else if (!on && this.fp) this.pitch = this.pitch0 ?? Math.max(0.02, this.pitch); // (back to the arm's own tilt: first person looks up, below the arm's range)
     this.fp = on;
-    this.$(".gm-fpbtn")?.setAttribute("aria-pressed", String(on));
     this.kick();
     if (!quiet) this.toast(`🎥 ${on ? t("First person") : txt(VIEW_NAME[get("vnciv-game-view", "explore")] || VIEW_NAME.explore)}`);
   },

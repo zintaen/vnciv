@@ -26,10 +26,10 @@ CHECKS = [
          expect="Math.abs(S.rest[0] - 5) < 0.6 && Math.abs(S.rest[1] - 2.3) < 0.4 && Math.abs(S.rest[2] - 55) < 0.5 && S.walk <= 4.71 && S.run[0] <= 9.31 && S.run[1] > 56.5"
                 " && S.stop < 1 && S.fps[0] < 17 && S.fps[1] === '60' || (console.log(JSON.stringify(S)), false)"),
 ]
-# The one ⚙️ (owner 2026-12-06): the top bar keeps ← Atlas, the title and the gear (the mode's buttons and the features'
-# fold into its panel; no emotes); the panel's tabs come from the "tab" registry (a fixture tab registered at run time
-# shows); the Controls tab rebinds Forward to I (I then walks, W no longer does), Reset keys puts W back; the Display
-# tab's Cinematic view narrows the field of view to 30°; the welcome card goes by itself.
+# The one ⚙️ (owner 2026-12-06; the reference's since 2026-12-08: no chips, no welcome card, the credit one plain line
+# on the view): the panel's tabs come from the "tab" registry (a fixture tab registered at run time shows); the
+# Controls tab rebinds Forward to I (I then walks, W no longer does), the Reset keys pill puts W back; the Display
+# tab's Cinematic view narrows the field of view to 30°.
 _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
           " const R = await import('./js/ext/game/registry.js'); R.register('tab', { id: 'fixture', order: 99, label: 'Fixture', render: (S, el) => { el.innerHTML = '<p class=fx-tab>fixture</p>'; } });"
           " const top = [...document.querySelectorAll('.gm-top button')].filter((b) => b.offsetWidth > 0).length, emo = document.querySelectorAll('.gm-emo, .gm-greets').length;"
@@ -44,13 +44,14 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
           " const fov = G.fov; /* (the view's field of view; the camera eases to it) */ v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"
           " return { top, emo, open, tabs, fx, cap, byI, byW, back, fov }; })()")
-CHECKS.append(dict(name="look3d: one ⚙️ holds the buttons and the tabs (a registered tab shows); Forward rebinds to I and resets to W; the Cinematic view; no emotes; the welcome card goes by itself; the sources one line, the note one click away",
+CHECKS.append(dict(name="look3d: one ⚙️ holds the tabs (a registered tab shows) and the reference's pills; Forward rebinds to I and resets to W; the Cinematic view; no emotes, chips or welcome card; the credit one plain line",
                    url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view')",
-                   steps=[_LOADED, ("save", "card0", "!document.querySelector('.gm-card').hidden"), ("wait", 1500, "the player's first view after the load"),
-                          ("save", "src", "(() => { const g = document.querySelector('.gm-gear'), n = document.querySelector('.gm-note'), b = document.querySelector('.gm-srcbtn'); g.click(); const h0 = n.offsetHeight; b.click(); const h1 = n.offsetHeight; b.click(); g.click(); return [h0, h1 > 0, /OpenStreetMap/.test(b.textContent)]; })()"), ("save", "r", _PANEL), ("until", "document.querySelector('.gm-card').hidden", 30000), ("save", "card1", "document.querySelector('.gm-card').hidden"),
+                   steps=[_LOADED, ("save", "card0", "!document.querySelector('.gm-card, .gm-actions, .gm-srcbtn, .gm-credit, .gm-online')"),
+                          ("save", "src", "(() => { const n = document.querySelector('.gm-note'), r = n.getBoundingClientRect(); return [r.height > 0 && r.bottom > innerHeight - 30 && r.right > innerWidth - 30, /OpenStreetMap/.test(n.textContent), !n.closest('.gm-set')]; })()"),
+                          ("save", "pills", "[...document.querySelectorAll('.gm-setfoot .gm-btn')].map((b) => b.dataset.act || 'resetkeys').join()"), ("save", "r", _PANEL),
                           ("js", "localStorage.removeItem('vnciv-game-keys'); localStorage.removeItem('vnciv-game-view'); __game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.top <= 3 && S.r.emo === 0 && S.r.open && ['controls', 'display', 'online', 'fixture'].every((x) => S.r.tabs.split(',').includes(x)) && S.r.fx && S.r.cap === 'I' && S.r.byI > 1 && S.r.byW < 0.3"
-                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.card1 && S.src[0] === 0 && S.src[1] && S.src[2] || (console.log(JSON.stringify(S)), false)"))
+                          " && S.r.back === 'W' && S.r.fov === 30 && S.card0 && S.src.join() === 'true,true,true' && S.pills === 'char,account,exit,resetkeys,settings' || (console.log(JSON.stringify(S)), false)"))
 # The HUD (owner 2026-12-06): a round minimap with pixels drawn (not one flat colour) and the N badge moving as the view
 # turns (heading-up), the street under the player in capitals and its ward ("Phường Hoàn Kiếm, Hà Nội": two-level, no
 # district), the clock at the fixed hour, a landmark's name in the middle on arrival, M the scene's map (a dialog with

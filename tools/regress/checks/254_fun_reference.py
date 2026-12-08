@@ -111,17 +111,11 @@ _PHONE60 = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun: a phone draws 60 fps while fun mode is on, 30 when it is off",
                    url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_INIT, steps=_STEPS(_PHONE60),
                    expect="S.r.join() === '16.7,33.3,16.7' || (console.log(JSON.stringify(S.r)), false)"))
-# The welcome card and the joystick in the HUD's glass (acceptance 2026-12-08: they kept the old dark box with a gold
-# border while the gear, the settings and the toast were glass), and the card goes once a toy lifts the player (the
-# reference's play starts with no card; ours went only after 12 s, over the view of a glide or the web). Game time
-# stepped (window blurred, the mode's update at 60 Hz).
+# The joystick in the HUD's glass (acceptance 2026-12-08: it kept the old dark box with a gold border while the gear,
+# the settings and the toast were glass). Phone only (the stick's).
 _GLASS = ("(async () => { " + _H +
           " const look = (s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return [c.backgroundColor, /blur/.test(c.backdropFilter || c.webkitBackdropFilter || '')].join(); };"
-          " const glass = look('.gm-gear'), card = look('.gm-card'), stick = look('.gm-stick'), open = !document.querySelector('.gm-card').hidden;"
-          " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; k('keydown', 'c'); __skip(600); k('keyup', 'c');"
-          " for (let i = 0; i < 30; i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); } const air = [G.air, document.querySelector('.gm-card').hidden];"
-          " dispatchEvent(new Event('focus')); return { glass, card, stick, open, air }; })()")
-for _vp, _ph in (((1440, 900), False), ((390, 844), True)):
-    CHECKS.append(dict(name=f"fun: the welcome card and the joystick in the HUD's glass; the card goes once a toy lifts the player ({'phone' if _ph else 'desktop'})",
-                       url="#game=hn", vp=_vp, phone=_ph, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
-                       expect="S.r.open && S.r.card === S.r.glass && S.r.glass.endsWith('true') && (" + ("S.r.stick === S.r.glass" if _ph else "true") + ") && S.r.air.join() === 'true,true' || (console.log(JSON.stringify(S.r)), false)"))
+          " return { glass: look('.gm-gear'), stick: look('.gm-stick'), card: !!document.querySelector('.gm-card') }; })()")
+CHECKS.append(dict(name="fun: the joystick in the HUD's glass; no welcome card (phone)",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
+                   expect="S.r.stick === S.r.glass && S.r.glass.endsWith('true') && !S.r.card || (console.log(JSON.stringify(S.r)), false)"))

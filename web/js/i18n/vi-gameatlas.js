@@ -1,10 +1,10 @@
 // Vietnamese translations (role-play: the strings the atlas shows without the mode: the menu item and the explorers chip
 // (ext/game/index.js), the journal in the notebook (journal.js), the look names (logic.js), and words other atlas
 // modules share). Loaded at startup; the rest of the role-play's dictionaries load with the mode (vi-game*.js, vi-fun,
-// vi-chat, vi-playlife, vi-gamesave: mode.js imports them). Keys are the exact English strings passed to t().
+// vi-chat: mode.js imports them). Keys are the exact English strings passed to t().
 export default {
   "Role-play (game)": "Nhập vai (trò chơi)",
-  "Nhập vai: walk a 3D city built from open data, collect passport stamps, meet other explorers (Esc leaves)": "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở, sưu tầm dấu hộ chiếu, gặp những người khám phá khác (Esc để thoát)",
+  "Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)": "Nhập vai: dạo một thành phố 3D dựng từ dữ liệu mở, gặp những người khám phá khác (Esc để thoát)",
   "Players in the role-play mode right now (no names: a count per home province)": "Người đang chơi chế độ Nhập vai lúc này (không có tên: chỉ đếm theo tỉnh quê)",
   "exploring": "người đang khám phá",
   "Home provinces of the explorers online": "Quê của những người đang khám phá",

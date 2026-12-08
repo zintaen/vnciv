@@ -258,7 +258,7 @@ jobs:
       - run: sh tools/ci_browser.sh
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22 # the cloud-save check runs the Worker locally (worker/local.mjs: node:sqlite)
+          node-version: 22
       # no web/dev archives here: the test server relays the tile archives from the tiles CDN (pipeline/__main__.py)
       - name: Regress (the memory checks run in the memory job)
         env:

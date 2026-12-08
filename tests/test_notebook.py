@@ -21,12 +21,11 @@ class NotebookRules(unittest.TestCase):
     def test_one_opener_per_surface(self):
         js = "\n".join(p.read_text(encoding="utf-8") for p in ROOT.joinpath("web/js").rglob("*.js") if "vendor" not in p.parts)
         self.assertEqual(len(re.findall(r'opens: "notebook"', js)), 1, "the ⋯ entry")
-        self.assertEqual(len(re.findall(r'data-opens="notebook"', js)), 1, "the game's 📔")
+        self.assertEqual(len(re.findall(r'data-opens="notebook"', js)), 0, "no 📔 in the game since the cut to the reference (owner 2026-12-08)")
         self.assertNotIn('data-opens="game-journal"', js)
 
     def test_nothing_uploaded(self):
         src = "\n".join(p.read_text(encoding="utf-8") for p in NB.glob("*.js") if not p.name.endswith(".test.mjs"))
-        src += (ROOT / "web/js/ext/game/myphotos.js").read_text(encoding="utf-8")
         for bad in ("method: \"POST\"", "sendBeacon", "XMLHttpRequest", "/api/"):
             self.assertNotIn(bad, src)
         # the only fetches: the site's own data files (and a data: URL on import)

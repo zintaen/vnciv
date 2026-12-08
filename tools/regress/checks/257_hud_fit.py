@@ -21,25 +21,20 @@ _FIT = ("(() => { const root = document.querySelector('.gm'), SKIP = /\\b(gm-c|g
         "  for (let j = i + 1; j < boxes.length; j++) { const b = boxes[j].r, ox = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), oy = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);"
         "   if (ox > 1 && oy > 1) hits.push(boxes[i].n + ' x ' + boxes[j].n); } }"
         " return { n: boxes.map((b) => b.n), hits, out }; })()")
-# the states: everything that floats at once (the welcome card, two toasts, the Tết pill whatever the date); a place's
-# full card (five rows) with a toast; none of them
-_EV = "const e = document.querySelector('.gm-ev'); if (e) { e.hidden = false; if (!e.textContent.trim()) e.textContent = '🧧 Tết 2027: còn 60 ngày 7 giờ'; }"
-_FULL = ("(() => { const G = __game; G.card('Chào mừng đến Hà Nội', 'Tỉnh/thành: Hà Nội', [{ text: 'Dân số 8,7 triệu', src: null }], true);"
-         " document.querySelector('.gm-toast').replaceChildren(); G.toast('Bạn đang ở Hà Nội — đi Huế bằng Du lịch (tàu hoả, 13 giờ)'); G.toast('🛂 Đã đóng dấu: Hà Nội'); " + _EV + " })()")
-_OPEN = ("(() => { const G = __game; G.card('Hồ Hoàn Kiếm', 'Danh thắng · Hà Nội', Array.from({ length: 5 }, (_, i) => ({ text: 'Hồ nước ngọt giữa phố cổ, gắn với truyền thuyết trả gươm, dòng ' + (i + 1), src: null })), false);"
-         " document.querySelector('.gm-toast').replaceChildren(); G.toast('🛂 Đã đóng dấu: Hà Nội'); })()")
-_BARE = ("(() => { const G = __game; G.closeCard(); document.querySelector('.gm-toast').replaceChildren(); const e = document.querySelector('.gm-ev'); if (e) e.hidden = true; })()")
+# the states: everything that floats at once (two toasts; no welcome card, place card or event pill since the cut to the
+# reference, owner 2026-12-08); none of them
+_FULL = ("(() => { const G = __game; document.querySelector('.gm-toast').replaceChildren(); G.toast('Bạn đang ở phường Hoàn Kiếm, Hà Nội'); G.toast('Đã bật chế độ vui'); })()")
+_BARE = "document.querySelector('.gm-toast').replaceChildren()"
 
 CHECKS = [
-    dict(name=f"hud3d: no HUD box on another on a {w}x{h} phone{' on its side' if w > h else ''} (the welcome card, toasts and the Tết pill; a full card; none)",
+    dict(name=f"hud3d: no HUD box on another on a {w}x{h} phone{' on its side' if w > h else ''} (toasts; none)",
          url="#game=hn", vp=(w, h), phone=True, ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("until", "!!document.querySelector('.gm-aim:not([hidden])')", 20000), ("wait", 1500, "the first view after the load"),
                 ("js", _FULL), ("wait", 600, "laid out (hud.js settle, next frame)"), ("save", "full", _FIT),
-                ("js", _OPEN), ("wait", 600, "laid out"), ("save", "open", _FIT),
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="['full', 'open', 'bare'].every((k) => !S[k].hits.length && !S[k].out.length)"
-                " && ['gm-mini', 'gm-place', 'gm-clock', 'gm-card', 'gm-toast', 'gm-gear', 'gm-credit'].every((n) => S.full.n.includes(n))"
-                " && S.open.n.includes('gm-card') && !S.bare.n.includes('gm-card') || (console.log(JSON.stringify(S)), false)")
+         expect="['full', 'bare'].every((k) => !S[k].hits.length && !S[k].out.length)"
+                " && ['gm-mini', 'gm-place', 'gm-clock', 'gm-toast', 'gm-gear'].every((n) => S.full.n.includes(n))"
+                " && !S.bare.n.includes('gm-toast') || (console.log(JSON.stringify(S)), false)")
     for w, h in [(360, 740), (390, 844), (430, 932), (844, 390)]
 ]

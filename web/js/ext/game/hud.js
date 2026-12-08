@@ -65,7 +65,7 @@ function inRing(r, x, y) {
  *  other visible box of the mode (the top bar's buttons and pills, the minimap, the joystick, the corner buttons, a
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
-const FLOAT = [".gm-clock", ".gm-place", ".gm-toast", ".gm-card"]; // (the toasts before the card: it scrolls, they cannot)
+const FLOAT = [".gm-clock", ".gm-place", ".gm-toast"];
 const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\b/; // (the canvas, overlays and the landmark's passing title)
 const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
 export function settle(root) {
@@ -198,7 +198,7 @@ export function attach(S) {
       if (!grid) return;
       const H = C.half_m, size = Math.min(innerWidth - 60, innerHeight - 140, 900);
       const d = S.dialog(`<h2>🗺 ${esc(S.cityName())}</h2><canvas class="gm-bigmap" width="${Math.round(size * dpr)}" height="${Math.round(size * dpr)}" style="width:${size}px;height:${size}px" role="img" aria-label="${esc(t("Map of {city}", { city: S.cityName() }))}"></canvas>
-        <p class="gm-muted">${esc(t("North is up. The map shows where you are; walk, ride or travel to get anywhere."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
+        <p class="gm-muted">${esc(t("North is up. The map shows where you are."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
       d.querySelector(".gm-dbox").classList.add("gm-dmap");
       const c = d.querySelector("canvas"), x = c.getContext("2d"), k = c.width / (2 * H);
       x.fillStyle = COL.ground; x.fillRect(0, 0, c.width, c.height);
@@ -228,7 +228,6 @@ export const CSS = `
 .gm-lmtitle { position: absolute; left: 50%; top: 13%; transform: translate(-50%, 0); font: 400 34px var(--sans, system-ui); text-transform: uppercase; color: #fff; text-shadow: 0 2px 12px #000a; letter-spacing: .2em; pointer-events: none; text-align: center; max-width: 80%; animation: gm-lm 4s ease both; }
 .gm-lmtitle[hidden] { display: none; }
 @keyframes gm-lm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
-.gm-hud-on .gm-card { left: 184px; }
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
 @media (max-width: 640px) {
@@ -239,7 +238,6 @@ export const CSS = `
   .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
-  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, a line each) */
 }
 /* a phone on its side (mode/css.js: one top row): the clock, then the street and ward, beside the minimap (under it
    they ran into the joystick); the card on the right */
@@ -247,6 +245,5 @@ export const CSS = `
   .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
   .gm-clock b { font-size: 16px; }
   .gm-place { left: 136px; top: calc(var(--gm-top, 52px) + 44px); width: 200px; text-align: left; }
-  .gm-hud-on .gm-card { left: auto; right: 8px; top: calc(var(--gm-top, 52px) + 4px); width: min(340px, 42vw); }
 }
 `;

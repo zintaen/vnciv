@@ -6,19 +6,19 @@ import { register } from "../registry.js";
 import { addKey } from "../keys.js";
 
 function callBike(S) {
-  if (!S.world || S.cruise || S.inside || S.busy?.()) return;
+  if (!S.world) return;
   if (S.live.car) { S.toast(t("You are on a vehicle already.")); return; }
   const p = S.live.callBike(S.px, S.py, S.ph);
   if (!p) { S.toast(t("No room for the bicycle here: step into the open and try again.")); return; }
   S.near = null; S.checkNear(0);
 }
-addKey({ action: "bike", default: "b", order: 22, group: () => t("Vehicle"), label: () => t("Call your bicycle"), run: callBike });
+addKey({ action: "bike", default: "b", order: 22, group: () => t("Bike"), label: () => t("Call bike"), run: callBike });
 
 register("feature", {
   id: "bike", order: 90,
   live: (S) => { S.myBike = () => S.live?.myBike(); },
   offer: (S) => {
-    if (S.live?.car || S.cruise || S.inside) return undefined;
+    if (S.live?.car) return undefined;
     const b = S.live?.myBike();
     if (b && Math.hypot(b.x - S.px, b.y - S.py) < 40) return undefined;
     return { kind: "callbike", key: "bike", prompt: t("Call your bicycle"), use: () => callBike(S) };

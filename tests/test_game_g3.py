@@ -65,18 +65,8 @@ class G3Data(unittest.TestCase):
         cols = re.findall(r"^\s+(\w+) (?:text|integer)", sql, re.M)
         self.assertEqual(set(cols), {"player_id", "city", "at", "seq", "week", "key", "kind", "pts", "home"})
 
-    def test_translations(self):
-        vi = ""
-        for f in (ROOT / "web/js/i18n").glob("vi-*.js"):
-            vi += f.read_text()
-        src = (GAME / "play.js").read_text()
-        for k in re.findall(r'\bt\(\s*"((?:[^"\\]|\\.)*)"', src):
-            self.assertIn(json.dumps(json.loads(f'"{k}"'), ensure_ascii=False) + ":", vi, k)
-
-    def test_mode_hooks_and_lazy(self):
-        mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), *sorted((GAME / "features").glob("*.js"))])  # (mode.js, its split-out parts and its features)
-        self.assertIn('import("../play.js")', mode)
-        self.assertIn("this.via = o.leg.id", mode)  # (the hooks themselves: web/js/ext/game/features.test.mjs, by behaviour)
+    def test_pure_for_the_worker(self):
+        # (the page's play.js was cut with the 3D extras, owner 2026-12-08: quests.js and events.js stay for the Worker)
         self.assertNotRegex((GAME / "index.js").read_text(), r'^import .*(play|quests|cards|events)\.js', "lazy")
         # the pure modules stay importable by the Worker: no DOM or i18n imports
         for f in ("quests.js", "events.js"):

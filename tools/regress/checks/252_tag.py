@@ -38,11 +38,11 @@ EXPECT = ("S.asked === 'ask:zz000001' && S.card.join() === 'true,2' && S.yes[0] 
           " && S.go[0] === true && S.go[1] === true && S.it.join() === 'false,true' && S.end[0] === null && S.end[1] === true"
           " || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
-    dict(name="tag: 🏃 in the chat panel challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("js", "__game.$('.gm-chatbtn').click()"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
-    dict(name="tag (phone): the chat panel's 🏃 button challenges the same way",
+    dict(name="tag: T (the prompt \"Challenge Bình to tag\") challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
+         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 10000), ("key", "t"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
+    dict(name="tag (phone): tapping the prompt challenges the same way",
          url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app",
-         steps=steps([("click", ".gm-chatbtn"), ("until", f"__game.chat && !{Q}('.gm-chat').hidden", 20000), ("click", ".gm-chat [data-c=tag]"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]),
+         steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 10000), ("click", ".gm-prompt"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]),
          expect=EXPECT),
 ]
 # another player is drawn as the locals are (mode.js addPeer: live.js figure, the characters' own model and rig, painted
@@ -80,8 +80,8 @@ CHECKS.append(dict(name="tag/chat (phone): the tag card, chat bubbles (≤ 60 % 
                           ("js", "document.querySelector('.gm-chaseask [data-tag=no]').click(); document.querySelector('.gm-gear').click()"),
                           ("until", "document.querySelectorAll('.gm-tab').length >= 4", 10000),
                           ("save", "tabs", "(() => { const box = document.querySelector('.gm-tabs').getBoundingClientRect(); return [...document.querySelectorAll('.gm-tab')].filter((b) => b.getBoundingClientRect().right > box.right + 1 || b.scrollWidth > b.clientWidth + 1).length; })()"),
-                          # the open panel: no bottom control (the joystick, 💬, the sources) shows over it
+                          # the open panel: no bottom control (the joystick, 💬, the credit line) shows over it
                           ("save", "panel", "(() => { const R = " + _RECT + ", hit = " + _HIT + ", set = R(document.querySelector('.gm-set'));"
-                                            " return [...document.querySelectorAll('.gm-stick, .gm-chatbtn, .gm-srcbtn, .gm-note')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && hit(R(e), set)).map((e) => e.className); })()"),
+                                            " return [...document.querySelectorAll('.gm-stick, .gm-chatbtn, .gm-note')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && hit(R(e), set)).map((e) => e.className); })()"),
                           ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.o.card === false && S.o.n === 3 && S.o.sprites === 0 && Math.abs(S.o.plate - 0.2) < 0.01 && S.o.head > 1.4 && S.o.head < 2 && S.o.each === 0 && S.o.wide === 0 && S.tabs === 0 && S.panel.length === 0 || (console.log(JSON.stringify(S)), false)"))

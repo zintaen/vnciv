@@ -22,5 +22,5 @@ def test_game_key_defaults_are_unique_and_registered():
                 assert key not in seen, f"default key {key!r}: {seen[key]} and {action} ({p.name})"
                 seen[key] = action
         raw += [f"{p.name}: {m}" for m in RAW.findall(s)]
-    assert len(seen) >= 25, sorted(seen.items())  # (the scan still finds the tables)
+    assert len(seen) >= 18, sorted(seen.items())  # (the scan still finds the tables)
     assert not raw, raw

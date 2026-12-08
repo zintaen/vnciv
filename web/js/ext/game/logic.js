@@ -206,8 +206,9 @@ export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
  * mode.js keeps it (from the chest). systems/start.js scores the first view with it. */
 export const CAM = { back: 5, up: 2.3, aim: 1.4, fov: 55 };
 CAM.dist = Math.hypot(CAM.back, CAM.up - CAM.aim); CAM.pitch = Math.atan2(CAM.up - CAM.aim, CAM.back);
-/** Trailing follow: the camera's pivot lags the player with this time constant (s). */
-export const CAM_LAG = 0.35;
+/** Trailing follow: the camera's pivot lags the player with this time constant (s): the reference's, measured on its own
+ * camera (acceptance 2026-12-08: ~0.9 m behind its rest at 12 m/s, 3.2 m at the web's 40 m/s; 0.35 s trailed 14 m there). */
+export const CAM_LAG = 0.075;
 /** The nearest of items [{x, y}] within maxD of (x, y), or null. */
 export function nearest(items, x, y, maxD) {
   let best = null, bd = maxD;

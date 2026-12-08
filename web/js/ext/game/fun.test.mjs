@@ -129,7 +129,7 @@ for (let i = 0; i < 14; i++) F.step(b, env, inp(), dt);
 assert.ok(!b.wall && b.y === -4, "no key: no wall run");
 // the web (as the reference): held, it shoots where the view aims (north here: the ground 34 m ahead, 0.05 rad down);
 // the line flies 0.17 s with the body held, then a launch at 40 m/s across the ground on the arc that lands on the hook;
-// held on, another shot each 1.17 s; aimed at the sky: nothing; at the 6 m block east: its face, and never through it
+// held on, another shot each 1.0 s (from shot to shot); aimed at the sky: nothing; at the 6 m block east: its face, and never through it
 const sw = (o = {}) => inp({ held: new Set(["swing"]), aim: 0, look: -0.05, ...o });
 b = F.body(0, 0);
 F.step(b, env, sw(), dt);
@@ -145,12 +145,18 @@ b = F.body(0, 0); // (at 10 fps too: the launch lands where its arc meets the gr
 for (let i = 0; i < 60 && (i < 3 || b.air || b.zip); i++) F.step(b, env, i < 3 ? sw() : inp({ aim: 0, look: -0.05 }), 0.1);
 assert.ok(Math.abs(b.y - hook.y) < 0.5, `10 fps: landed on the hook: ${b.y} vs ${hook.y}`);
 b = F.body(0, 0);
-for (let i = 0; i < 40; i++) { F.step(b, env, sw(), dt); if (b.zip && !was) shots++; was = !!b.zip; }
-assert.equal(shots - 1, 2, "held 1.33 s: a second shot");
+for (let i = 0; i < 32; i++) { F.step(b, env, sw(), dt); if (b.zip && !was) shots++; was = !!b.zip; }
+assert.equal(shots - 1, 2, "held 1.07 s: a second shot (the cooldown 1.0 s from the shot)");
 b = Object.assign(F.body(0, 0), { air: true, z: 10 }); F.step(b, env, sw(), dt);
 assert.ok(b.zip && b.rope.z === 0 && b.rope.y > 30 && b.rope.y < 60, `high up: the ground lower in the frame ${JSON.stringify(b.rope)}`);
 b = F.body(0, 0); F.step(b, env, sw({ look: 0.5 }), dt);
 assert.ok(!b.zip && !b.air, "the sky: no hook");
+// open water (a lake north of y 20): the web hooks no ground on it: lower in the frame, on the bank; all water: none
+const wet = { ...env, water: (x, y) => y > 20 };
+b = F.body(0, 0); F.step(b, wet, sw(), dt);
+assert.ok(b.zip && Math.abs(b.rope.z) < 1e-9 && b.rope.y > 5 && b.rope.y <= 20, `the lake: the bank lower in the frame ${JSON.stringify(b.rope)}`);
+b = F.body(0, 0); F.step(b, { ...env, water: () => true }, sw(), dt);
+assert.ok(!b.zip, "all water: no hook");
 b = F.body(0, 0); F.step(b, env, sw({ toys: {} }), dt);
 assert.ok(!b.zip, "the toy off: no web");
 for (const d of [1 / 60, 1 / 30, 0.1]) {

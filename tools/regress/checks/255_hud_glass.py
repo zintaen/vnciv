@@ -1,7 +1,10 @@
 """tools/regress checks: the role-play's HUD in the reference's structure, in our own style (owner 2026-12-08): glass, round, thin type."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
-_SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
+# (fun mode on: its aim frame, a whole-view overlay, is up; the clock, the street and the ward stay on the screen, owner
+# 2026-12-08: the frame once pushed them below it)
+_SAVE = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
+         " localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {}}))")
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000)
 # The HUD's own buttons (⚙️, chat, a phone's first person and jump) are round glass (a see-through fill with a backdrop
 # blur, ≥ 44 px) with line icons, not emoji; the interaction prompt is a key cap and text on the view, no box; the panel
@@ -21,15 +24,17 @@ _HUD = ("(async () => { const G = __game, Q = (s) => document.querySelector(s), 
         " const MOVED = ['.gm-exit', '.gm-srcbtn', '.gm-online', '.gm-ev'], seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
         " Q('.gm-online').textContent = '3 online'; const ev = Q('.gm-ev'); if (ev) { ev.hidden = false; ev.textContent ||= 'Tết'; }"
         " const view = MOVED.filter((s) => seen(Q(s)));"
+        " for (let i = 0; i < 40 && !Q('.gm-aim:not([hidden])'); i++) await T(100); await T(300);"
+        " const labels = [!!Q('.gm-aim:not([hidden])'), ...['.gm-clock', '.gm-street', '.gm-ward'].map((s) => { const e = Q(s), r = e.getBoundingClientRect(); return seen(e) && !!e.textContent.trim() && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })];"
         " const credit = (() => { const c = Q('.gm-credit'); if (!seen(c)) return false; const r = c.getBoundingClientRect(), cs = getComputedStyle(c); return /OpenStreetMap/.test(c.textContent) && r.height <= 20 && alpha(cs.backgroundColor) === 0 && r.bottom <= innerHeight && r.right < innerWidth / 2; })();"
         " Q('.gm-gear').click(); const inPanel = ['.gm-exit', '.gm-srcbtn'].every((s) => seen(Q(s)) && Q(s).closest('.gm-set')); Q('.gm-srcbtn').click(); const note = /OpenStreetMap/.test(Q('.gm-note').textContent) && seen(Q('.gm-note')); Q('.gm-srcbtn').click();"
         " Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=on]'); i++) await T(100);"
         " const set = getComputedStyle(Q('.gm-set')), sw = Q('.gm-tabbody [data-fun=on]').getBoundingClientRect(), hud = getComputedStyle(Q('.gm-hud')).visibility;"
         " const panel = [alpha(set.backgroundColor) <= 0.5 && /blur/.test(set.backdropFilter || set.webkitBackdropFilter), Math.round(sw.width), Math.round(sw.height), hud];"
         " Q('.gm-gear').click(); Q('.gm-note').classList.remove('gm-open'); Q('.gm-credit').click(); const tap = !Q('.gm-set').hidden && seen(Q('.gm-note')) && !seen(Q('.gm-credit')); Q('.gm-gear').click();"
-        " return { btns, prompt, panel, view, inPanel, note, toast, place, credit, tap }; })()")
+        " return { btns, prompt, panel, view, inPanel, note, toast, place, credit, tap, labels }; })()")
 CHECKS = [dict(name=f"hud: round glass buttons with line icons, a boxless prompt, a glass panel with switches; ← Atlas and the sources in it, off the view{' (a phone: the open panel hides the HUD)' if ph else ''}",
                url="#game=hn", ready="!!window.__app", init=_SAVE, **({"phone": True, "vp": (390, 844)} if ph else {}),
                steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _HUD), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-               expect=f"S.r.btns.length === 0 && S.r.prompt.join() === 'true,true,uppercase,true' && S.r.panel[0] && S.r.panel[1] === 40 && S.r.panel[2] === 22 && S.r.panel[3] === '{'hidden' if ph else 'visible'}' && S.r.view.length === 0 && S.r.inPanel && S.r.note && S.r.toast && S.r.place && S.r.credit && S.r.tap"
+               expect=f"S.r.btns.length === 0 && S.r.prompt.join() === 'true,true,uppercase,true' && S.r.panel[0] && S.r.panel[1] === 40 && S.r.panel[2] === 22 && S.r.panel[3] === '{'hidden' if ph else 'visible'}' && S.r.view.length === 0 && S.r.inPanel && S.r.note && S.r.toast && S.r.place && S.r.credit && S.r.tap && S.r.labels.join() === 'true,true,true,true'"
                       " || (console.log(JSON.stringify(S.r)), false)") for ph in (False, True)]

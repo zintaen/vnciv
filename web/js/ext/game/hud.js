@@ -71,13 +71,14 @@ const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
 export function settle(root) {
   const fl = FLOAT.map((q) => root.querySelector(q)).filter(Boolean);
   for (const e of fl) { e.style.translate = ""; e.style.maxHeight = ""; }
-  const boxes = new Map();
+  const boxes = new Map(), { width: W, height: H } = root.getBoundingClientRect();
   const take = (e) => {
     if (typeof e.className !== "string" || SKIP.test(e.className) || e.hidden) return;
     const cs = getComputedStyle(e);
     if (cs.display === "none" || cs.visibility === "hidden") return;
     if (GROUP.test(e.className)) { for (const c of e.children) take(c); return; }
     const r = e.getBoundingClientRect();
+    if (r.width >= W - 1 && r.height >= H - 1) return; // (a whole-view overlay, as fun mode's aim frame: not a box; once it pushed the clock and the street off the screen)
     if (r.width > 1 && r.height > 1) boxes.set(e, [r.left, r.top, r.right, r.bottom]);
   };
   for (const c of root.children) take(c);

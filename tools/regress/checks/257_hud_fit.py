@@ -1,8 +1,10 @@
 """tools/regress checks: the role-play's HUD on a phone: no two visible boxes on one another (hud.js settle)."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
+# (fun mode on, its web toy with it: the aim frame, a whole-view overlay, is up; the floating boxes must still lay out
+# on the screen, owner 2026-12-08: it once pushed the clock and the street below the screen)
 _SAVE = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
-         " localStorage.setItem('vnciv-lang', 'vi')")
+         " localStorage.setItem('vnciv-lang', 'vi'); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: true, toys: {}}))")
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && document.querySelector('.gm-hud')", 180000)
 # Every visible box of the mode (its children, and the top bar's and the HUD's: holders, not boxes; the canvas, the
 # overlays and the landmark's passing title aside), each pair that overlaps by more than 1 px both ways, and any box
@@ -10,6 +12,7 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 _FIT = ("(() => { const root = document.querySelector('.gm'), SKIP = /\\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\\b/, GROUP = /\\b(gm-top|gm-hud)\\b/, boxes = [];"
         " const take = (e) => { if (typeof e.className !== 'string' || SKIP.test(e.className)) return; const cs = getComputedStyle(e), r = e.getBoundingClientRect();"
         "  if (GROUP.test(e.className)) { for (const c of e.children) take(c); return; }"
+        "  if (r.width >= innerWidth - 1 && r.height >= innerHeight - 1) return;"  # (a whole-view overlay: the aim frame)
         "  if (r.width > 1 && r.height > 1 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05 && !e.closest('[hidden]'))"
         "   boxes.push({ n: e.className.split(' ').filter((c) => c !== 'gm-btn')[0] || e.tagName, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }); };"
         " for (const c of root.children) take(c);"
@@ -30,7 +33,7 @@ _BARE = ("(() => { const G = __game; G.closeCard(); document.querySelector('.gm-
 CHECKS = [
     dict(name=f"hud3d: no HUD box on another on a {w}x{h} phone{' on its side' if w > h else ''} (the welcome card, toasts and the Tết pill; a full card; none)",
          url="#game=hn", vp=(w, h), phone=True, ready="!!window.__app", init=_SAVE,
-         steps=[_LOADED, ("wait", 1500, "the first view after the load"),
+         steps=[_LOADED, ("until", "!!document.querySelector('.gm-aim:not([hidden])')", 20000), ("wait", 1500, "the first view after the load"),
                 ("js", _FULL), ("wait", 600, "laid out (hud.js settle, next frame)"), ("save", "full", _FIT),
                 ("js", _OPEN), ("wait", 600, "laid out"), ("save", "open", _FIT),
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),

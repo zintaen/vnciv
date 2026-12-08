@@ -156,6 +156,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
   .gm-card { top: 150px; max-height: calc(100% - 420px); min-height: 120px; font-size: 12px; }
   .gm-card h3 { font-size: 15px; }
   .gm-prompt { bottom: 184px; }
+  .gm:has(.gm-funbtn:not([hidden])) .gm-prompt { bottom: 236px; } /* (fun mode's buttons up beside the jump: the prompt above their row, a narrow phone's spaced text reached the glider's) */
   .gm-chatbtn { bottom: 64px; }
   .gm-fpbtn { bottom: 114px; }
   .gm-jumpbtn { bottom: 164px; } .gm-funbtn { bottom: 164px; } .gm-fun-swing { bottom: 104px; }

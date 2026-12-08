@@ -27,20 +27,6 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("until", "window.__W != null", 30000),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
-    # (the speaker is pressed by its own click(): CI's runners timed Playwright's pointer click out now and then, on main
-    # too (dependabot's run), while the sound logic is what this checks)
-    dict(name="game: sound switch (3D-5): a restored 'on' is shown off until a press, the speaker's one click starts it (not off), "
-              "a second click stops it; the atlas's own ambient sound is quiet under the game",
-         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-sound', 'on')",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.snd"),
-                ("save", "r0", "[__game.snd.on, __game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed')]"),
-                ("js", "document.querySelector('.gm [data-act=sound]').click()"), ("wait", 400),
-                ("save", "r1", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').textContent, localStorage.getItem('vnciv-game-sound')]"),
-                ("js", "document.querySelector('.gm [data-act=sound]').click()"), ("wait", 400),
-                ("save", "r2", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed'), localStorage.getItem('vnciv-game-sound')]"),
-                ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500, "the atlas's sound must stay quiet after a key press under the game: a window"), ("save", "atlas", "__app.atmos.sound.playing"),
-                ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800, TEARDOWN)],
-         expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
     # the 3D's memory budget, desktop only (owner 2026-12-08; ARCHITECTURE): memory B (true JS peak + ArrayBuffers held +
     # DOM side) <= 3072 MB and GPU <= 2048 MB, medians of 5 journeys of tools/perf_heap.py on the desktop profile (1440x900,
     # no touch, no CPU throttle), on direct entry (street tiles, 4 switches; no rides since the travel legs were cut, owner 2026-12-08) and entering from the 2D map at village

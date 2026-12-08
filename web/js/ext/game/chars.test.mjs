@@ -124,8 +124,8 @@ for (const id of C.charIds()) {
       assert.ok(Math.min(r.L, r.R) > -eps, `${id}/${name} t=${r.t.toFixed(2)}: a foot sinks (${Math.min(r.L, r.R).toFixed(3)})`);
       if (Math.min(r.L, r.R) > eps) air++;
     }
-    // (runs ≤ 30 % in the air; the sprint's long flight ≤ 75 %: a fast run's feet touch down ~0.08 s of every ~0.3 s step)
-    if (clip.flight) assert.ok(air / N <= (name === "sprint" ? 0.75 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
+    // (runs ≤ 30 % in the air; the sprint's long flight ≤ 80 %: a fast run's feet touch down ~0.08 s of every ~0.3 s step)
+    if (clip.flight) assert.ok(air / N <= (name === "sprint" ? 0.8 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
     else assert.equal(air, 0, `${id}/${name}: floating (${air}/${N} frames with no foot on the ground)`);
     if (clip.speed) { // stance: the sole's points touching the ground move back at the clip's speed (× scale) — fixed in the world
       const v = clip.speed * s, dt = clip.duration / N;

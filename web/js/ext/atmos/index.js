@@ -24,7 +24,7 @@ import { createSound } from "./sound.js";
 import { createWind } from "./wind.js";
 
 export { WEATHER_URL as DATA } from "../../core/clock.js";
-import { WEATHER_URL as DATA, freshDoc, now as clockNow } from "../../core/clock.js";
+import { WEATHER_URL as DATA, freshDoc, fetchWeather, pickHour, now as clockNow } from "../../core/clock.js";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
 const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
 const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on
@@ -62,10 +62,9 @@ export function install(app) {
     try {
       if (navigator.onLine === false) throw new Error("offline");
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
-      const r = await fetch(DATA, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal });
+      const d = pickHour(await fetchWeather(fetch, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal }));
       clearTimeout(to);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json();
+      if (!d) throw new Error("no weather file");
       accept(d, parseGfs(d));
     } catch (err) {
       status = "fail";

@@ -25,6 +25,15 @@ class Gfs(unittest.TestCase):
         self.assertEqual(valid - run, dt.timedelta(hours=doc["fhour"]))
         self.assertIn("not observations", doc["note"])
 
+    def test_series_validates(self):  # series.json: hourly entries the client picks from when now.json is old
+        doc = json.loads((FIX / "weather_now.json").read_text())
+        e = {k: doc[k] for k in ("t", "rain", "cloud", "u", "v", "rh")}
+        ok = {"schema": 1, "source": gfs.SOURCE, "generated": doc["generated"], "series": [{"valid": "2026-11-28T14:00:00Z", **e}]}
+        gfs.validate_series(ok)
+        for bad in ({"valid": "x", **e}, {"valid": "2026-11-28T14:00:00Z", **e, "t": [99] * len(e["t"])}):
+            with self.assertRaises(ValueError):
+                gfs.validate_series({**ok, "series": [bad]})
+
     def test_validate_rejects(self):
         doc = json.loads((FIX / "weather_now.json").read_text())
         for bad in ({"t": doc["t"][:-1]}, {"cloud": [101] * len(doc["cloud"])}, {"source": "Open-Meteo"}, {"valid": "today"},

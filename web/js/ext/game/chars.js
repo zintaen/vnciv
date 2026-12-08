@@ -590,7 +590,7 @@ class Character {
     if (this.mix) this.gait(dt);
     if (this.undo) { for (const [o, q, y] of this.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } this.undo = null; }
     this.mixer.update(dt);
-    this.layer?.(this); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
+    this.layer?.(this, dt); // (a runtime layer over the clips: the player's figure, live.js; it lists what it changed in this.undo)
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
       const I = m.morphTargetInfluences;

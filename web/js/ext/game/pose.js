@@ -45,8 +45,8 @@ export function playerLayer(c, rig) {
   const idleHip = (rig.hip - 0.008); // (the idle clip's hips, reference size)
   const lock = { L: { p: null, off: new Vector3() }, R: { p: null, off: new Vector3() } }; // (per foot: the locked ankle, world; the offset easing out)
   const held = () => lock.L.p || lock.R.p || lock.L.off.lengthSq() + lock.R.off.lengthSq() > 1e-8;
-  const fn = (ch) => {
-    const k = 1 - Math.exp(-st.dt / LAYER_TAU), gait = !st.pose;
+  const fn = (ch, dt = st.dt) => { // (dt: the mixer's step, so a figure driven without the mode's frame still eases)
+    const k = 1 - Math.exp(-dt / LAYER_TAU), gait = !st.pose;
     s.lean += ((gait ? lerpT(LEAN, st.v) : 0) - s.lean) * k;
     s.lift += ((gait && !st.wall ? lerpT(LIFT, st.v) : 0) - s.lift) * k;
     s.crouch += ((gait ? st.crouch : 0) - s.crouch) * k;
@@ -58,7 +58,7 @@ export function playerLayer(c, rig) {
     for (const n of ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R"]) if (bone(n)) keep(bone(n));
     o.updateMatrixWorld(true);
     const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
-    const ground = o.getWorldPosition(_w).y + (rig.ankle + 0.04) * scale, fade = Math.exp(-st.dt / LOCK.tau), locking = gait && !st.wall;
+    const ground = o.getWorldPosition(_w).y + (rig.ankle + 0.04) * scale, fade = Math.exp(-dt / LOCK.tau), locking = gait && !st.wall;
     for (const l of legs) {
       l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
       const m = l.m, down = locking && l.A.y <= ground;

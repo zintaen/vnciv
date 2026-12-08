@@ -35,6 +35,9 @@ export const AIR_TS = { jump: 0.5, fall: 0.5 };
 /** s: the player's cross-fade into, between and out of the air clips (most of a jump's frames are in a fade: at 0.15 s
  *  the arms swung 16° a frame from the jump's to the fall's; the reference's air moves 9–11° a frame at the 95th percentile). */
 export const AIR_FADE = 0.3;
+/** s: the cross-fade into the landing roll (chars.py "roll"): done before its spin starts (0.07 s in); a longer fade blended
+ *  the upturned hips with the gait's and the head flipped 53° in a frame. */
+export const ROLL_FADE = 0.06;
 /** The player's stop (figure stopTau): the body comes to rest at the next of these phases of the shared gait cycle (every
  *  half cycle; measured per stride: a walk's [0] below `fast` m/s, a run's [1]), the deceleration's time constant range
  *  (s; logic.js TAU 0.083 the start's) and the share of the time to that phase. The stance foot's slide at a stop, the
@@ -163,7 +166,7 @@ export function createLive(S) {
     o.userData.anim = (dt, k, run, f = null) => {
       if (!asked && (f?.pose || f?.v > DASH_LO)) { asked = true; loadPart("people-fun"); }
       if (!o.userData.seated) {
-        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, AIR_FADE); a.timeScale = f.rate ? Math.max(0.5, f.v / f.rate) : AIR_TS[f.pose] ?? 1; }
+        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, f.pose === "roll" ? ROLL_FADE : AIR_FADE); a.timeScale = f.rate ? Math.max(0.5, f.v / f.rate) : AIR_TS[f.pose] ?? 1; }
         else c.move(f ? f.v : k * pace[run ? 1 : 0], f ? AIR_FADE : 0.25);
       }
       if (f && own) { c.layer = lay ??= playerLayer(c, rig()); Object.assign(lay.st, { v: f.v || 0, pose: o.userData.seated ? "seat" : f.pose && hasClip(f.pose) ? f.pose : null, crouch: f.crouch || 0, wall: f.wall || 0, dt }); }

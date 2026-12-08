@@ -18,15 +18,24 @@ const SAY = {
 };
 
 const CSS = `
-.gm-chat { position: absolute; left: 8px; bottom: 30px; width: min(380px, calc(100% - 16px)); max-height: 50%; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+.gm-chat { position: absolute; left: 18px; bottom: 18px; width: min(342px, calc(100% - 36px)); max-height: 50%; display: flex; flex-direction: column; gap: 8px; z-index: 4; padding: 12px 14px; border-radius: 14px;
+  background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); font-weight: 300;
+  transition: opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1), display .25s allow-discrete; }
+@starting-style { .gm-chat { opacity: 0; transform: translateY(6px); } }
 .gm-chat[hidden], .gm-chat [hidden] { display: none; }
 .gm-chat-head { display: flex; align-items: center; gap: 8px; }
-.gm-chat-head h3 { margin: 0; flex: 1; }
+.gm-chat-head h3 { margin: 0; flex: 1; font: 400 11px var(--sans, system-ui); letter-spacing: .22em; text-transform: uppercase; }
+.gm-chat-head kbd { margin-left: 8px; font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid rgba(246,238,242,.45); border-radius: 4px; }
+.gm-chat-x { background: none; border: 0; color: inherit; font: 400 10px var(--sans, system-ui); letter-spacing: .22em; text-transform: uppercase; opacity: .7; cursor: pointer; padding: 4px 0; }
 .gm-chat-log { list-style: none; margin: 0; padding: 0; overflow: auto; min-height: 0; flex: 1; font-size: 13px; }
-.gm-chat-log li { padding: 2px 4px; overflow-wrap: anywhere; }
+.gm-chat-log:empty { display: none; }
+.gm-chat-log li { padding: 2px 0; overflow-wrap: anywhere; }
 .gm-chat-st { margin: 0; font-size: 12px; } .gm-chat-st:empty { display: none; }
-.gm-chat-form { display: flex; } .gm-chat-form input, .gm-chat-signin { flex: 1; min-width: 0; min-height: 36px; text-align: left; }
-.gm-chat-hint { margin: 0; font-size: 11px; }
+.gm-chat-form { display: flex; } .gm-chat-form input, .gm-chat-signin { flex: 1; min-width: 0; min-height: 38px; text-align: left; font: inherit; font-size: 13px; color: inherit; background: rgba(246,238,242,.06); border: 1px solid rgba(246,238,242,.18); border-radius: 10px; padding: 0 12px; }
+.gm-chat-hint { margin: 0; font-size: 11px; opacity: .62; }
+.gm-touch .gm-chat { left: auto; right: 12px; bottom: auto; top: 104px; width: min(342px, calc(100% - 24px)); max-height: 40%; } /* (a phone: under its pill, which stays in view) */
+.gm-touch .gm-chat-head kbd { display: none; }
+html.no-motion .gm-chat { transition: none; }
 `;
 
 /** The panel for session S → {open, close, line, state, welcome}. */

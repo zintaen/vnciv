@@ -66,7 +66,7 @@ function inRing(r, x, y) {
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
 const FLOAT = [".gm-clock", ".gm-place", ".gm-toast"];
-const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\b/; // (the canvas, overlays and the landmark's passing title)
+const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle|gm-stick)\b/; // (the canvas, overlays, the landmark's passing title and the touch stick's invisible zone)
 const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
 export function settle(root) {
   const fl = FLOAT.map((q) => root.querySelector(q)).filter(Boolean);
@@ -217,9 +217,9 @@ export function attach(S) {
 
 export const CSS = `
 .gm-hud-on .gm-title { display: none; }
-.gm-mini { position: absolute; left: 12px; top: calc(var(--gm-top, 52px) + 4px); border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
+.gm-mini { position: absolute; left: 18px; top: 18px; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
 .gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2b3440; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
-.gm-place { position: absolute; left: 2px; top: calc(var(--gm-top, 52px) + 172px); width: 180px; text-wrap: balance; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
+.gm-place { position: absolute; left: 8px; top: 186px; width: 180px; text-wrap: balance; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
 .gm-street { font: 400 11px var(--sans, system-ui); letter-spacing: .14em; }
 .gm-ward { font-size: 11px; line-height: 15px; opacity: .72; }
 .gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; }
@@ -231,19 +231,19 @@ export const CSS = `
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
 @media (max-width: 640px) {
-  .gm-place { top: calc(var(--gm-top, 52px) + 122px); left: 2px; width: 184px; }
+  .gm-mini { left: 10px; top: 10px; }
+  .gm-place { top: 128px; left: 0; width: 132px; }
   .gm-street { letter-spacing: .06em; }
   .gm-place > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (one line each, as the reference's place and area: a long name ends in …) */
-  /* (under the top bar, beside the minimap: the bar wraps to two rows on a phone, so the top centre is taken) */
-  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
+  /* (the reference's: the clock centred at the top, the minimap in the corner, neither under a bar) */
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
 }
 /* a phone on its side (mode/css.js: one top row): the clock, then the street and ward, beside the minimap (under it
    they ran into the joystick); the card on the right */
 @media (max-height: 500px) and (orientation: landscape) {
-  .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
+  .gm-mini { left: 10px; top: 10px; }
   .gm-clock b { font-size: 16px; }
-  .gm-place { left: 136px; top: calc(var(--gm-top, 52px) + 44px); width: 200px; text-align: left; }
+  .gm-place { left: 132px; top: 44px; width: 200px; text-align: left; }
 }
 `;

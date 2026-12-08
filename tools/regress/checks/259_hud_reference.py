@@ -32,18 +32,18 @@ _DESK = ("(async () => { " + _H +
          " const fun = [parseFloat(m.borderTopWidth) >= 1 && parseFloat(m.borderTopLeftRadius) >= 8, toys.querySelectorAll('.gm-fun-row').length, toys.classList.contains('gm-off') && +getComputedStyle(toys).opacity < 0.6];"
          " Q('.gm-resume').click(); const s = Q('.gm-set'), close = [s.hidden, getComputedStyle(s).display !== 'none', s.getAnimations().length > 0];"
          " G.toast('Xin chào'); const tst = Q('.gm-toast > div:last-child'), toast = tst.getAnimations().map((a) => a.animationName).join();"
-         " G.$('.gm-chatbtn').click(); for (let i = 0; i < 100 && !(Q('.gm-chat') && !Q('.gm-chat').hidden); i++) await T(50);"
+         " G.$('.gm-chatbtn').click(); for (let i = 0; i < 100 && !(Q('.gm-chat') && !Q('.gm-chat').hidden); i++) await T(50); await Promise.all(Q('.gm-chat').getAnimations().map((a) => a.finished));"
          " const c = R(Q('.gm-chat')), chat = [near(c.left, 18), near(c.bottom, innerHeight - 18), !seen(Q('.gm-chatbtn')), c.width <= 360];"
          " dispatchEvent(new Event('focus')); return { layout, prompt, set, fun, close, toast, chat }; })()")
-# The places' labels: plain text (no box behind it) at 0.72; under a HUD box (here a toast across the view) each fades
+# The places' labels: plain text (no box behind it) at 0.72; under a HUD box (here the prompt stretched across the view) each fades
 # to 0 within 150 ms of game time and comes back the same way.
 _LABELS = ("(async () => { " + _H +
            " const labs = G.world.items.map((i) => i.lab).filter((s) => s?.visible); tick(3);"
            " const c = labs[0].material.map.image, plain = c.getContext('2d').getImageData(c.width >> 1, 1, 1, 1).data[3] === 0;"
            " const op = () => Math.max(...labs.map((s) => s.material.opacity)), at = op();"
-           " const cover = document.createElement('div'); cover.style.cssText = 'position:fixed;inset:0'; Q('.gm-toast').appendChild(cover); G.hudT = -1e9;"
+           " const cover = Q('.gm-prompt'); cover.hidden = false; cover.textContent = 'x'; cover.style.cssText = 'inset:0;transform:none;max-width:none'; G.hudT = -1e9;"
            " tick(3, 1 / 60); const mid = op(); tick(8, 1 / 60); const off = op();"
-           " cover.remove(); G.hudT = -1e9; tick(12, 1 / 60); const back = op();"
+           " cover.hidden = true; cover.style.cssText = ''; G.hudT = -1e9; tick(12, 1 / 60); const back = op();"
            " dispatchEvent(new Event('focus')); return { n: labs.length, plain, at, mid, off, back }; })()")
 # Phone: the minimap 10 px from the corner and the clock centred, at the top; the jump 76 px near the bottom right; the
 # chat pill under the gear, its panel under the pill; the minimap and the clock stay while the settings are open; the
@@ -54,7 +54,7 @@ _PHONE = ("(async () => { " + _H +
           " const layout = [mini.top <= 12, near((clock.left + clock.right) / 2, innerWidth / 2, 2), clock.top <= 14, !!jump && near(jump.width, 76, 1) && near(jump.bottom, innerHeight - 28), pill.top >= gear.bottom && near(pill.right, gear.right, 6)];"
           " const p = Q('.gm-prompt'); p.hidden = false; p.innerHTML = '<kbd>E</kbd>Get on the bicycle'; const prompt = [near(R(p).bottom, innerHeight - 192), seen(p.querySelector('kbd'))]; p.hidden = true;"
           " Q('.gm-gear').click(); await T(50); const open = [seen(Q('.gm-mini')), seen(Q('.gm-clock'))]; Q('.gm-gear').click();"
-          " G.$('.gm-chatbtn').click(); for (let i = 0; i < 100 && !(Q('.gm-chat') && !Q('.gm-chat').hidden); i++) await T(50);"
+          " G.$('.gm-chatbtn').click(); for (let i = 0; i < 100 && !(Q('.gm-chat') && !Q('.gm-chat').hidden); i++) await T(50); await Promise.all(Q('.gm-chat').getAnimations().map((a) => a.finished));"
           " const chat = [R(Q('.gm-chat')).top >= R(Q('.gm-chatbtn')).bottom, seen(Q('.gm-chatbtn'))]; Q('.gm-chat [data-c=close]').click();"
           " const st = Q('.gm-stick'), ev = (type, x, y) => st.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));"
           " const walk = (x, y, dy) => { G.vel[0] = G.vel[1] = 0; ev('pointerdown', x, y); ev('pointermove', x, y - dy); tick(45); const v = Math.hypot(...G.vel); const k = st.querySelector('.gm-knob').style.left; ev('pointerup', x, y - dy); return [Math.round(v * 100) / 100, k]; };"
@@ -62,12 +62,12 @@ _PHONE = ("(async () => { " + _H +
           " dispatchEvent(new Event('focus')); return { layout, prompt, open, chat, full, half, stick }; })()")
 CHECKS = [
     dict(name="hud (reference): the chat pill bottom left and its panel in its place; minimap and clock at the top; the prompt's plain key; settings' title, one line of tabs, L Shift, caps pills, Resume across; the fun master card over dimmed toys; the panel and toast fade",
-         url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,
+         url="?lang=en#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,
          steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _DESK), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.r.layout.every(Boolean) && S.r.prompt.every(Boolean) && S.r.set.join() === 'settings,1,L Shift,uppercase,true,true' && S.r.fun.join() === 'true,6,true'"
                 " && S.r.close.join() === 'true,true,true' && S.r.toast === 'gm-tin' && S.r.chat.every(Boolean) || (console.log(JSON.stringify(S.r)), false)"),
     dict(name="hud (reference): the places' labels are plain text at 0.72 and fade to 0 within 150 ms of game time under a HUD box, then back",
-         url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,
+         url="?lang=en#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE,
          steps=[_LOADED, ("until", "__game.world.items.some((i) => i.lab?.visible)", 30000), ("save", "r", _LABELS), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.r.n > 0 && S.r.plain && Math.abs(S.r.at - 0.72) < 0.01 && S.r.mid > 0.05 && S.r.mid < 0.6 && S.r.off === 0 && Math.abs(S.r.back - 0.72) < 0.01"
                 " || (console.log(JSON.stringify(S.r)), false)"),

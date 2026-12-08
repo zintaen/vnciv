@@ -78,7 +78,7 @@ CHECKS.append(dict(name="fun3d: the web hooks the building ahead and launches th
 
 # The "Chế độ vui" settings tab (registry "tab", order 20; its keys are keys.js bindings, listed in Controls too): an
 # old browser's fun keys (charge on U, before the key registry) move into keys.js once; the master switch shows the toys
-# with their key caps; a cap rebinds (Y); after Controls and back the tab still toggles once per click.
+# with their key caps (listed, dimmed, while it is off; its own card carries no key since the reference's, owner 2026-12-08); a cap rebinds (Y); after Controls and back the tab still toggles once per click.
 _TAB = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
         " const Q = (s) => document.querySelector(s), caps = () => [...document.querySelectorAll('.gm-tabbody [data-key]')].map((b) => b.textContent).join();"
         " const stored = JSON.parse(localStorage.getItem('vnciv-game-fun')); const moved = [!('keys' in stored), JSON.parse(localStorage.getItem('vnciv-game-keys') || '{}').charge];"
@@ -90,11 +90,11 @@ _TAB = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTim
         " Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=glider]'); i++) await T(100);"
         " Q('.gm-tabbody [data-fun=glider]').click(); const glider = [JSON.parse(localStorage.getItem('vnciv-game-fun')).toys.glider, !!G.fun];"
         " Q('.gm-gear').click(); return { moved, off, on, rebound, listed, glider }; })()")
-CHECKS.append(dict(name="fun3d: the \"Chế độ vui\" tab: old fun keys move into the key registry; the master switch shows the toys and their keys; a key rebinds; Controls lists them",
+CHECKS.append(dict(name="fun3d: the \"Chế độ vui\" tab: old fun keys move into the key registry; the toys always listed under the master switch (the reference's), with their keys; a key rebinds; Controls lists them",
                    url="#game=hn", ready="!!window.__app",
                    init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.removeItem('vnciv-game-keys'); localStorage.setItem('vnciv-game-fun', JSON.stringify({on: false, toys: {}, keys: {jump: ' ', charge: 'u', glider: 'g', swing: 'r'}}))",
                    steps=_STEPS(_TAB),
-                   expect="S.r.moved.join() === 'true,u' && S.r.off.join() === 'false,1' && S.r.on[0] === 7 && S.r.on[1] === 'Space,R,X,U' && S.r.rebound === 'Space,R,X,Y'"
+                   expect="S.r.moved.join() === 'true,u' && S.r.off.join() === 'false,7' && S.r.on[0] === 7 && S.r.on[1] === 'R,X,U' && S.r.rebound === 'R,X,Y'"
                           " && S.r.listed.split(',').length === 4 && S.r.listed.includes('Y') && S.r.glider.join() === 'false,true' || (console.log(JSON.stringify(S)), false)"))
 
 # No interaction prompt off the ground (features/fun.js S.air: a jump, the glider, the swing, a wall run; mode.js

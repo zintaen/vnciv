@@ -128,6 +128,12 @@ def validate(doc: dict) -> dict:
             raise ValueError(f"{k}: expected {n} values")
         if not all(isinstance(x, (int, float)) and lo <= x <= hi for x in a):
             raise ValueError(f"{k}: value out of range {lo}…{hi}")
+    for e in doc.get("series", []):  # hourly entries after `valid`: {valid, t, rain, cloud, u, v, rh}
+        dt.datetime.strptime(e.get("valid", ""), "%Y-%m-%dT%H:%M:%SZ")
+        for k, (lo, hi) in RANGES.items():
+            a = e.get(k)
+            if not isinstance(a, list) or len(a) != n or not all(isinstance(x, (int, float)) and lo <= x <= hi for x in a):
+                raise ValueError(f"series {k}")
     return doc
 
 
@@ -152,13 +158,10 @@ def iso(t: dt.datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
-    now = now or dt.datetime.now(dt.UTC).replace(tzinfo=None)
-    for c, fh in pick_cycle(now):
-        if available(c, fh):
-            break
-    else:
-        raise RuntimeError("no recent GFS cycle on NOMADS")
+SERIES_HOURS = 12  # the file also carries the next 12 hourly forecasts of the same cycle (the client picks the nearest to now)
+
+
+def fetch_fields(c: dt.datetime, fh: int, out_dir: Path) -> dict[str, list[float]]:
     grib = get(filter_url(c, fh), timeout=120)
     if not grib.startswith(b"GRIB"):
         raise ValueError(f"NOMADS did not return GRIB: {grib[:200]!r}")
@@ -166,18 +169,35 @@ def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     tmp.write_bytes(grib)
     try:
-        fields = decode(tmp)
+        return decode(tmp)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
+    now = now or dt.datetime.now(dt.UTC).replace(tzinfo=None)
+    for c, fh in pick_cycle(now):
+        if available(c, fh):
+            break
+    else:
+        raise RuntimeError("no recent GFS cycle on NOMADS")
+    fields = fetch_fields(c, fh, out_dir)
+    series = []
+    for k in range(1, SERIES_HOURS + 1):  # best effort: an hour NOMADS lacks or fails on is left out (the client takes the nearest)
+        try:
+            if fh + k <= 120:
+                series.append({"valid": iso(c + dt.timedelta(hours=fh + k)), **fetch_fields(c, fh + k, out_dir)})
+        except (RuntimeError, ValueError) as err:
+            print(f"series +{fh + k} h skipped: {err}", file=sys.stderr)
     valid = c + dt.timedelta(hours=fh)
     doc = validate({
         "schema": 1, "source": SOURCE, "model": "GFS 0.25° (NOAA NCEP), sampled every 0.5°",
         "url": "https://www.nco.ncep.noaa.gov/pmb/products/gfs/",
         "note": "Model forecast (analysis at hour 0), not observations. Instantaneous values at the valid time: t °C "
                 "(2 m), rain mm/h (precipitation rate), cloud % (total), u/v m/s (10 m wind towards east/north), "
-                "rh % (2 m). Arrays are row-major from the south-west point, rows going north.",
+                "rh % (2 m). `series`: the same fields for each following hour of this cycle (up to +12 h); the top level is the first hour. Arrays are row-major from the south-west point, rows going north.",
         "run": iso(c), "fhour": fh, "valid": iso(valid), "generated": iso(now),
-        "grid": GRID, **fields,
+        "grid": GRID, **fields, "series": series,
     })
     text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
     (out_dir / "now.json").write_text(text)

@@ -165,6 +165,15 @@ export function gridAt(doc, arr, lon, lat) {
   }
   return n ? s / n : null;
 }
+/** A now.json with an hourly `series` (the doc itself plus doc.series, each entry {valid, t, rain, cloud, u, v, rh}) →
+ *  the doc flattened to the entry whose valid time is nearest now, stale only beyond 1 h (maxMs). An old single-hour
+ *  file (no series) is returned as it is and keeps the 6 h limit. */
+export function pickHour(doc, now = Date.now()) {
+  if (!doc?.series) return doc;
+  let best = doc, d = Math.abs(now - Date.parse(doc.valid));
+  for (const e of doc.series) { const x = Math.abs(now - Date.parse(e.valid)); if (x < d) { best = e; d = x; } }
+  return { ...doc, ...best, series: undefined, maxMs: 3600e3 };
+}
 export const WEATHER_STALE_MS = 6 * 3600e3; // GFS runs every 6 h: a valid time further than this from now is stale
 /** The live GFS weather at lon / lat from now.json (pipeline/live/gfs.py) → {value, fetchedAt, validAt, stale}:
  *  value {t °C, mm (rain, mm/h), cloud %, rh %, ws km/h, wd (from, °), source} or null (no file / outside its grid);
@@ -172,6 +181,7 @@ export const WEATHER_STALE_MS = 6 * 3600e3; // GFS runs every 6 h: a valid time 
  *  the weather (rain, snow, drying) must treat stale as the neutral state (no rain, no snow): never guess from the
  *  month. */
 export function weatherAt(doc, lon, lat, now = Date.now()) {
+  doc = pickHour(doc, now);
   const validAt = doc?.valid ? Date.parse(doc.valid) : null, fetchedAt = doc?.fetchedAt ?? null;
   const t = gridAt(doc, doc?.t, lon, lat);
   let value = null;
@@ -180,10 +190,10 @@ export function weatherAt(doc, lon, lat, now = Date.now()) {
     value = { t, mm: Math.max(0, gridAt(doc, doc.rain, lon, lat) ?? 0), cloud: gridAt(doc, doc.cloud, lon, lat) ?? 0,
       rh: gridAt(doc, doc.rh, lon, lat), ws: Math.hypot(u, v) * 3.6, wd: ((Math.atan2(-u, -v) * 180) / Math.PI + 360) % 360, source: doc.source ?? null };
   }
-  return { value, fetchedAt, validAt, stale: !value || !(Math.abs(now - validAt) <= WEATHER_STALE_MS) };
+  return { value, fetchedAt, validAt, stale: !value || !(Math.abs(now - validAt) <= (doc?.maxMs ?? WEATHER_STALE_MS)) };
 }
 /** The weather file to act on: the doc when its valid time is within WEATHER_STALE_MS of now, else null (neutral). */
-export const freshDoc = (doc, now = Date.now()) => (doc?.valid && Math.abs(now - Date.parse(doc.valid)) <= WEATHER_STALE_MS ? doc : null);
+export const freshDoc = (doc, now = Date.now()) => ((doc = pickHour(doc, now))?.valid && Math.abs(now - Date.parse(doc.valid)) <= (doc.maxMs ?? WEATHER_STALE_MS) ? doc : null);
 /** The weather to act on: the value when fresh, else null (= the neutral state: no rain, no snow). */
 export const freshWeather = (w) => (w && !w.stale ? w.value : null);
 /** The live weather file both views read (pipeline/live/gfs.py, refreshed by the weather workflow). */

@@ -123,14 +123,6 @@ _GLASS = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun: the joystick floats unseen (no disc); no welcome card (phone)",
                    url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
                    expect="S.r.stick === 'rgba(0, 0, 0, 0),false' && S.r.glass.endsWith('true') && !S.r.card || (console.log(JSON.stringify(S.r)), false)"))
-          " const glass = look('.gm-gear'), card = look('.gm-card'), stick = look('.gm-stick'), open = !document.querySelector('.gm-card').hidden;"
-          " dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; k('keydown', 'c'); __skip(600); k('keyup', 'c');"
-          " for (let i = 0; i < 30; i++) { __skip(1000 / 60); G.update(1 / 60, (ts += 1 / 60)); } const air = [G.air, document.querySelector('.gm-card').hidden];"
-          " dispatchEvent(new Event('focus')); return { glass, card, stick, open, air }; })()")
-for _vp, _ph in (((1440, 900), False), ((390, 844), True)):
-    CHECKS.append(dict(name=f"fun: the welcome card and the joystick in the HUD's glass; the card goes once a toy lifts the player ({'phone' if _ph else 'desktop'})",
-                       url="#game=hn", vp=_vp, phone=_ph, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
-                       expect="S.r.open && S.r.card === S.r.glass && S.r.glass.endsWith('true') && (" + ("S.r.stick === S.r.glass" if _ph else "true") + ") && S.r.air.join() === 'true,true' || (console.log(JSON.stringify(S.r)), false)"))
 # The toys' physics as the reference's (acceptance 2026-12-08, its player state read per frame). Game time stepped at
 # 30 Hz (window blurred, the clock skipped with it). On open ground: (1) the glider opened rising at 7.7 m/s climbs
 # ≤ 1.6 m more (the reference 1.4; was 3.3); (2) a jump while the web's line flies calls the shot off: a plain jump, no
@@ -158,12 +150,8 @@ _PHYS = ("(async () => { " + _H +
          " step(45); out.carry = speed(15); k('keyup', 'w'); step(30); home(); k('keydown', 'w'); step(30); out.walk = speed(15); k('keyup', 'w'); step(30);"
          " home(); k('keydown', 'c'); __skip(1300); k('keyup', 'c'); for (let i = 0; i < 90 && !(b().air && b().vz < 1); i++) step(1); k('keydown', 'x'); k('keyup', 'x'); k('keydown', 'w'); step(75);"
          " k('keyup', 'w'); k('keydown', 'x'); k('keyup', 'x'); const v0 = Math.hypot(b().vx, b().vy); step(9); out.drag = [Math.round(v0 * 10) / 10, Math.round(Math.hypot(b().vx, b().vy) * 10) / 10]; for (let i = 0; i < 300 && b().air; i++) step(1);"
-         " dispatchEvent(new Event('focus')); return out; })()")
-CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps, launches along the walk and carries its speed on landing, a stowed glider drags slowly",
-                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHYS),
-                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 && Math.abs(S.r.carry - 7.4) < 0.3 && Math.abs(S.r.walk - 4.7) < 0.2 && S.r.drag[0] > 10 && Math.abs(S.r.drag[1] / S.r.drag[0] - Math.exp(-0.3 / 0.83)) < 0.08 || (console.log(JSON.stringify(S.r)), false)"))
          " home(); k('keydown', 'r'); step(6); k('keyup', 'r'); for (let i = 0; i < 300 && (b().air || b().zip); i++) step(1); let n = 0; for (; n < 60 && b().roll > 0; n++) step(1); out.roll = Math.round(n / 30 * 100) / 100;"
          " dispatchEvent(new Event('focus')); return out; })()")
-CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps and launches along the walk, a web flight lands rolling",
+CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps, launches along the walk and carries its speed on landing, a stowed glider drags slowly, a web flight lands rolling",
                    url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHYS),
-                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 && Math.abs(S.r.roll - 0.6) < 0.1 || (console.log(JSON.stringify(S.r)), false)"))
+                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 && Math.abs(S.r.carry - 7.4) < 0.3 && Math.abs(S.r.walk - 4.7) < 0.2 && S.r.drag[0] > 10 && Math.abs(S.r.drag[1] / S.r.drag[0] - Math.exp(-0.3 / 0.83)) < 0.08 && Math.abs(S.r.roll - 0.6) < 0.1 || (console.log(JSON.stringify(S.r)), false)"))

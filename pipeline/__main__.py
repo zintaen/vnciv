@@ -64,6 +64,18 @@ def _range_handler():
             self.end_headers()
             return f
 
+        def do_GET(self):
+            if self.path.startswith("/dev-api/"):  # the asset manager's API (web/dev/assets.html; pipeline/devapi.py)
+                from . import devapi
+                return devapi.handle(self)
+            super().do_GET()
+
+        def do_POST(self):
+            if not self.path.startswith("/dev-api/"):
+                return self.send_error(405)
+            from . import devapi
+            devapi.handle(self)
+
         def from_cdn(self, url):
             import urllib.error
             import urllib.request
@@ -105,7 +117,7 @@ def cmd_serve(port="8765"):
     RangeHandler = _range_handler()
     pack.ensure()  # the page loads lenses_index.json + lens/<id>.json and world.bin (gitignored, made by pack.py)
     h = functools.partial(RangeHandler, directory=str(fetch.ROOT / "web"))
-    print(f"http://127.0.0.1:{port}")
+    print(f"http://127.0.0.1:{port}  (assets: http://127.0.0.1:{port}/dev/assets.html)")
     class Server(http.server.ThreadingHTTPServer):
         request_queue_size = 128  # the page loads ~100 ES modules at once; the default backlog (5) drops some
 

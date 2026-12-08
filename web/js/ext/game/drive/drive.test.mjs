@@ -1,12 +1,10 @@
-// node web/js/ext/game/drive/drive.test.mjs — G5c driving: the road graph, traffic agents, the player's vehicle and
-// the inter-province cruise. Synthetic roads for the rules, the committed scenes (hcm, hn, dn) and travel.json for the
-// real data. Deterministic: no clock, no Math.random.
+// node web/js/ext/game/drive/drive.test.mjs — G5c driving: the road graph, traffic agents and the player's vehicle.
+// Synthetic roads for the rules, the committed scenes (hcm, hn, dn) for the real data. Deterministic: no clock, no Math.random.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildGraph, pointAt, laneOffset, lanesOf, lightAt, limitOf, route, LIMITS, LIGHT, ROUND_M } from "./roads.js";
 import { createTraffic, FADE, boxesOverlap } from "./traffic.js";
 import { createVehicle, stepVehicle, keyInput, touchInput, planParked, nearestParked, enter, exit, overLimit, toYaw, KINDS } from "./vehicle.js";
-import { planRoute, createCruise, cruiseSpeed, legFactor, minRealS } from "./cruise.js";
 
 const DATA = new URL("../../../../data/game/", import.meta.url);
 const scene = (id) => JSON.parse(readFileSync(new URL(`${id}.json`, DATA)));
@@ -230,58 +228,4 @@ test("parked vehicles, enter and exit", () => {
   assert.ok(spot && Math.hypot(spot.x - v.x, spot.y - v.y) > 1 && near(spot.yaw, toYaw(v.h)) && list.at(-1).kind === v.kind);
 });
 
-// --- the inter-province cruise --------------------------------------------------------------------------------------
-const travel = JSON.parse(readFileSync(new URL("travel.json", DATA)));
-test("route planner = shortest path over travel.json road legs", () => {
-  const r = planRoute(travel, "hn", "hcm");
-  assert.ok(r && r.legs.length > 3);
-  assert.equal(r.km, r.legs.reduce((s, o) => s + o.leg.km, 0));
-  for (let i = 0; i < r.legs.length; i++) {
-    const o = r.legs[i];
-    assert.equal(o.leg.mode, "road");
-    assert.ok(o.from === o.leg.a || o.from === o.leg.b);
-    if (i) assert.equal(o.from, r.legs[i - 1].to);
-    assert.ok(o.scale > 0.95 && o.scale < 1.3, `${o.leg.id} path vs km ${o.scale}`);
-  }
-  // Bellman-Ford check of the optimum
-  const d = new Map([["hn", 0]]), legs = travel.legs.filter((l) => l.mode === "road");
-  for (let k = 0; k < 100; k++) for (const l of legs) for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) if (d.has(a) && d.get(a) + l.km < (d.get(b) ?? Infinity)) d.set(b, d.get(a) + l.km);
-  assert.equal(r.km, d.get("hcm"));
-  const one = planRoute(travel, "hcm", "bien-hoa");
-  assert.equal(one.legs.length, 1); assert.equal(one.km, 29);
-  assert.equal(planRoute(travel, "hn", "truong-sa"), null, "no road to the islands");
-});
-test("fast-forward: distance = speed × game time, ends at km, Worker-plausible, no teleport", () => {
-  const r = planRoute(travel, "dn", "hcm");
-  for (const group of ["car", "bike"]) {
-    const c = createCruise(r, { group });
-    let s, prev = null, lastArrive = 0, k = 0, legGame = 0, legKm = 0, maxJump = 0;
-    const dts = [1 / 60, 1 / 30, 0.1, 1 / 45];
-    do {
-      const dt = dts[k++ % 4], g0 = c.state.gameS, x0 = c.state.x, y0 = c.state.y, li = c.state.leg;
-      s = c.step(dt);
-      const v = cruiseSpeed(r.legs[li], group);
-      legGame += s.gameS - g0;
-      assert.ok(s.factor >= 1 && s.factor <= 150 + 1e-9);
-      if (prev) maxJump = Math.max(maxJump, Math.hypot(s.x - x0, s.y - y0) / ((v * (s.gameS - g0) + 2 * laneOffset(0)) / 200)); // + a lane offset swing at a bend
-      for (const id of s.arrived) {
-        const o = r.legs.find((l) => l.to === id);
-        assert.ok(s.realS - lastArrive >= minRealS(o.km) - 1e-6, `${o.leg.id}: too fast for the Worker`);
-        lastArrive = s.realS; legKm += o.km;
-        legGame = 0;
-      }
-      prev = s;
-    } while (!s.done);
-    assert.equal(s.km, r.km);
-    const want = r.legs.reduce((t, o) => t + (o.km * 1000) / cruiseSpeed(o, group), 0);
-    assert.ok(near(s.gameS, want, 1e-6 * want), `game time ${s.gameS} vs ${want}`);
-    assert.ok(maxJump <= 1, `moves continuously (jump ratio ${maxJump.toFixed(2)})`);
-    assert.equal(legKm, r.km);
-  }
-  const slow = createCruise(planRoute(travel, "hcm", "bien-hoa"), { ff: false });
-  let s;
-  do s = slow.step(0.5); while (!s.done);
-  assert.ok(near(s.realS, s.gameS, 1e-6) && near(s.gameS, 29000 / (80 / 3.6), 1e-6), "without fast-forward: 1×");
-  assert.ok(legFactor({ km: 300, cls: "expressway" }) <= 150 && legFactor({ km: 5, cls: "national" }) >= 1);
-});
 console.log(`drive: ${n} tests passed`);

@@ -3,8 +3,6 @@ date, places inside Viet Nam and inside their province, no duplicates, no sensit
 web/js/ext/game/npc/culture-topics.js in both languages."""
 import json
 import re
-import shutil
-import subprocess
 import unittest
 from pathlib import Path
 
@@ -117,12 +115,6 @@ class TestCulture(unittest.TestCase):
         for a in self.d["architecture"]:
             self.assertTrue(a["own_words"] and a["quote"] and a["dvi"] and a["den"])
 
-    @unittest.skipUnless(shutil.which("node"), "node not installed")
-    def test_topics_node(self):
-        for lang in ("vi", "en"):
-            r = subprocess.run(["node", "web/js/ext/game/npc/culture-topics.test.mjs", lang], cwd=ROOT,
-                               capture_output=True, text=True, timeout=120)
-            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

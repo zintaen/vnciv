@@ -1,8 +1,7 @@
-"""Role-play "playlife" (C10 interiors, C11 seasonal activities, C13 group guide, P4 locals remember you): the node
-tests of the rules, life.json against its sources, the mode's hooks (prompts only: no new button or menu), translations."""
+"""Role-play "playlife" data (life.json against its sources) and the Worker's node test. The 3D client (interiors,
+seasonal activities) was cut to match the reference (owner 2026-12-08; tag archive/game3d-extras-2026-12)."""
 import json
 import pathlib
-import re
 import shutil
 import subprocess
 import unittest
@@ -15,7 +14,7 @@ rd = lambda p: json.loads((ROOT / "web/data" / p).read_text())
 class PlaylifeNode(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_node(self):
-        for f in ("web/js/ext/game/life/life.test.mjs", "worker/g4b.test.mjs"):
+        for f in ("worker/g4b.test.mjs",):
             out = subprocess.run(["node", f], cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(out.returncode, 0, f + out.stdout + out.stderr)
 
@@ -51,44 +50,6 @@ class PlaylifeData(unittest.TestCase):
         text = " ".join(p.read_text() for p in raw.glob("*.wiki")).replace("[[", "").replace("]]", "")
         for k in ("trungthu", "banhchung", "thung", "pottery"):
             self.assertIn(self.life["activities"][k]["quote"], text, k)
-
-
-class PlaylifeHooks(unittest.TestCase):
-    def test_no_new_opener(self):
-        # contextual only: the life module adds no data-opens control and no button to the top bar
-        for f in (GAME / "life").glob("*.js"):
-            src = f.read_text()
-            self.assertNotIn("data-opens", src, f.name)
-            self.assertNotIn("gm-actions", src, f.name)
-
-    def test_mode_hooks(self):
-        m = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "features").glob("*.js"))])  # (mode.js and its features)
-        for hook in ('import("../life/index.js")', "S.life.near(best", "if (it.use) return it.use()", "if (this.inside) return this.inside.update(dt)",
-                     "if (this.inside) return this.inside.draw()", "S.party?.pick?.(it)", "S.life?.dispose()"):
-            self.assertIn(hook, m)
-
-    def test_sacred_rooms_walk_only(self):
-        src = (GAME / "life/interior.js").read_text()
-        self.assertIn("!info.sacred &&", src)
-        self.assertIn("setGain?.(QUIET)", src)  # a gain while inside, never the saved volume
-        self.assertNotIn("setVolume", src)
-        self.assertTrue(self_sacred := [k for k, v in rd("game/life.json")["interiors"].items() if v["sacred"]])
-        self.assertEqual(set(self_sacred), {"pagoda", "dinh"})
-
-    def test_translations(self):
-        vi = (ROOT / "web/js/i18n/vi-playlife.js").read_text()
-        keys = set(re.findall(r'^\s*"((?:[^"\\]|\\.)+)":', vi, re.M))
-        used = set()
-        for f in [*(GAME / "life").glob("*.js"), GAME / "party.js"]:
-            src = f.read_text()
-            used |= set(re.findall(r'\bt\("((?:[^"\\]|\\.)+)"', src))
-            if f.name == "logic.js":  # the steps, translated where shown
-                used |= set(re.findall(r'"([A-Z][^"]+)"', src.split("export const STEPS")[1].split("};")[0]))
-            for tbl in ("const TYPE", "const ACT"):  # (index.js ACT, interior.js TYPE: translated where shown)
-                if tbl in src:
-                    used |= set(re.findall(r':\s*"([^"]+)"', src.split(tbl)[1].split("};")[0]))
-        known = keys | set(re.findall(r'^\s*"((?:[^"\\]|\\.)+)":', "".join(p.read_text() for p in (ROOT / "web/js/i18n").glob("vi-*.js")), re.M))
-        self.assertFalse(used - known, used - known)
 
 
 if __name__ == "__main__":

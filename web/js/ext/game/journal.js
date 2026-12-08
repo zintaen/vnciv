@@ -1,12 +1,9 @@
-// G5d: the travel journal (Anh's vision: a self-guided trip across the country). It keeps, in this browser only:
+// G5d: the travel journal's data (the 2D notebook reads and imports it; the 3D mode no longer writes it since the cut
+// to the reference, tag archive/game3d-extras-2026-12). It keeps, in this browser only:
 // photos taken in the game (a camera mode: frame, shutter, a 480 px JPEG each, the last 12), what was tried or seen
 // (G5e culture follow-ups: dishes, crafts, festivals, views, markets, buildings, heritage; each with its source page),
 // the people met (G5b personas: fictional locals, name and province only) and the passport's stamps (read from the
 // save). A shareable card (1200 × 630 PNG) is drawn here on a canvas; nothing is uploaded unless the player shares it.
-import { t } from "../../i18n.js";
-import { esc } from "../../format.js";
-import { toMap } from "./logic.js";
-import { freshWeather } from "../../core/clock.js";
 
 export const STORE = "vnciv-game-journal", MAX_PHOTOS = 12, MAX_ITEMS = 400;
 export const KINDS = { dish: "🍜", craft: "🧺", festival: "🏮", view: "🏞️", market: "🛶", architecture: "🏛️", heritage: "🎭" };
@@ -83,58 +80,3 @@ export function drawJournal(canvas, d) {
   c.fillStyle = "#b8322a"; c.font = "600 22px system-ui, sans-serif"; c.fillText(d.footer, x0, H - 50, W - x0 - 40);
   return canvas;
 }
-
-export function attach(s) { const j = new Journal(s); return j; }
-
-class Journal {
-  constructor(s) { this.s = s; this.j = loadJ(globalThis.localStorage); }
-  save() { saveJ(globalThis.localStorage, this.j); }
-  add(entry) { if (addItem(this.j, entry, this.s.cityId)) { this.save(); this.s.toast(`📔 ${t("Added to your journal: {what}", { what: entry.name })}`); } }
-  met(p) { if (addPerson(this.j, p, this.s.cityId)) this.save(); }
-
-  // --- the camera mode ------------------------------------------------------------------------------------------------
-  get photoOn() { return this.s.el.classList.contains("gm-photo"); }
-  photoMode(on = !this.photoOn) {
-    const s = this.s;
-    s.el.classList.toggle("gm-photo", on);
-    let ui = s.el.querySelector(".gm-shot");
-    if (on && !ui) {
-      ui = document.createElement("div"); ui.className = "gm-shot";
-      ui.innerHTML = `<div class="gm-frame" aria-hidden="true"></div><p class="gm-shot-tip">${esc(t("Drag to frame the view, wheel or pinch to zoom."))}</p>
-        <div class="gm-shot-row"><button type="button" class="gm-btn gm-primary" data-shot="take">📸 ${esc(t("Take the photo"))}</button><button type="button" class="gm-btn" data-shot="close">${esc(t("Done"))}</button></div>`;
-      ui.addEventListener("click", (e) => { const b = e.target.closest("[data-shot]"); if (!b) return; if (b.dataset.shot === "take") this.shoot(); else this.photoMode(false); });
-      s.el.appendChild(ui);
-    }
-    if (ui) ui.hidden = !on;
-    if (on) ui.querySelector("[data-shot=take]").focus({ preventScroll: true }); else s.canvas.focus({ preventScroll: true });
-    s.kick();
-  }
-  /** The frame as drawn now → a 480 px JPEG in the journal. */
-  shoot() {
-    const s = this.s;
-    s.render(); // draw, then copy in the same task (the WebGL buffer is still there)
-    const src = s.canvas, w = 480, h = Math.round((w * src.height) / Math.max(1, src.width)), cv = document.createElement("canvas");
-    cv.width = w; cv.height = h; cv.getContext("2d").drawImage(src, 0, 0, w, h);
-    let url;
-    try { url = cv.toDataURL("image/jpeg", 0.72); } catch { s.toast(t("The photo could not be saved.")); return; }
-    const near = s.world?.items.filter((it) => it.kind === "landmark").map((it) => [Math.hypot(it.x - s.px, it.y - s.py), it]).sort((a, b) => a[0] - b[0])[0];
-    const place = near && near[0] < 300 ? near[1].data.name : s.cityName();
-    const [x, y] = s.C ? toMap(s.C, s.px, s.py) : [null, null];
-    addPhoto(this.j, { src: url, city: s.cityId, place, x, y, at: Date.now(), wx: freshWeather(s.clock?.weather) }); // (where and when: the notebook's postcards)
-    this.save();
-    const fl = document.createElement("div"); fl.className = "gm-flash"; s.el.appendChild(fl); setTimeout(() => fl.remove(), 400);
-    s.toast(`📸 ${t("Saved to your journal: {place}", { place })}`);
-  }
-  // (the journal itself is shown by the notebook, ext/notebook: the game's 📔 opens it)
-}
-
-export const CSS = `
-.gm.gm-photo > :not(.gm-c):not(.gm-shot):not(.gm-toast) { visibility: hidden; }
-.gm-shot { position: absolute; inset: 0; pointer-events: none; } .gm-shot[hidden] { display: none; }
-.gm-frame { position: absolute; inset: 8% 6%; border: 2px solid #fff8; box-shadow: 0 0 0 9999px #0003; border-radius: 4px; }
-.gm-shot-tip { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); margin: 0; color: #fff; text-shadow: 0 1px 2px #000; }
-.gm-shot-row { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
-.gm-flash { position: absolute; inset: 0; background: #fff; animation: gmflash .4s ease-out forwards; pointer-events: none; }
-@keyframes gmflash { from { opacity: .85; } to { opacity: 0; } }
-html.no-motion .gm-flash { animation: none; opacity: 0; }
-`;

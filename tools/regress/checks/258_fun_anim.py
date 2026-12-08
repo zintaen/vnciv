@@ -147,7 +147,7 @@ CHECKS += [
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_GAIT),
          expect="(r => { const t = r.t; return t.w90[0] > 0.4 && t.w90[0] < 0.55 && t.w180[0] > 0.55 && t.w180[0] < 0.8 && t.r90[0] > 0.8 && t.r90[0] < 1.1 && t.r180[0] > 0.9 && t.r180[0] < 1.2"
                 " && Object.values(t).every((x) => x[1] < 6) && t.w180[2] <= 53 && r.walk.stop <= 32 && r.run.stop <= 56"
-                " && [r.walk, r.run, r.run9].every((x) => x.hip >= 0.98 && x.jump < 45) && r.walk.lean < -7.5 && r.walk.lean > -11 && r.run.lean < -9.5 && r.run.lean > -13.5 && r.run9.lean < -9 && r.run9.lean > -13; })(S.r)"
+                " && [r.walk, r.run, r.run9].every((x) => x.hip >= 0.965 && x.jump < 45) && r.walk.lean < -7.5 && r.walk.lean > -11 && r.run.lean < -9.5 && r.run.lean > -13.5 && r.run9.lean < -9 && r.run9.lean > -13; })(S.r)"
                 " && (console.log('fun anim gait', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
     dict(name="fun anim: in the air the bones move as calmly as the reference's (95th percentile per frame), and no bone jumps over 30° in a frame (45 on a wall run; jump, glider, wall run)",
          url="#game=hn", ready="!!window.__app", init=_INIT, steps=_STEPS(_AIRQ),

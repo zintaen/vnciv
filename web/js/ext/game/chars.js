@@ -985,7 +985,7 @@ export class Crowd {
       b.geo.setAttribute(k, A);
     }
     const mesh = new InstancedMesh(b.geo, crowdMaterial(), cap);
-    mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
+    mesh.castShadow = this.o.shadows; mesh.frustumCulled = false; mesh.userData.blob = true; // (systems/blobs.js)
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
     this.parent.add(mesh);
     b.mesh = mesh; b.cap = cap;

@@ -15,6 +15,8 @@ import { free } from "../../../core/util.js";
 /** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
 export const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 
+// a lit window's glow at full night (was 1.15: through the bloom whole blocks turned into white blobs)
+const WINDOW_GLOW = 0.6;
 register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const { C, half, phone, occ, allB, ground, scene, camera, keep, aniso, texUse } = w;
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
@@ -159,7 +161,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   Object.assign(w, { roadD, tile, bgeo, facadeMats, block, fillTanks });
   return {
     draw: tilesLod,
-    setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * 1.15; }, // (windows with the lamps: systems/sky.js lit)
+    setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * WINDOW_GLOW; }, // (windows with the lamps: systems/sky.js lit)
     uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail]) if (m && !m.visible) { m.visible = true; off.push(m); } },
   };
 } });

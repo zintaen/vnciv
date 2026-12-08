@@ -148,7 +148,7 @@ function facade(kind, px, seed) {
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
     const X = col * px, Y = (7 - row) * px; // canvas y down; texture v up
     const R = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(X + a * q, Y + b * q, w * q, h * q); };
-    const lit = (a, b, w, h, on) => { if (on) { y.fillStyle = r() < 0.25 ? "#ffd7a0" : "#ffbf6a"; y.fillRect(X + a * q, Y + b * q, w * q, h * q); } };
+    const lit = (a, b, w, h, on) => { if (on) { const v = r(); y.fillStyle = v < 0.2 ? "#ffd7a0" : v < 0.55 ? "#ffbf6a" : v < 0.8 ? "#d99a55" : "#a87443"; y.fillRect(X + a * q, Y + b * q, w * q, h * q); } }; // (bright, warm, curtained, dim: one draw of the seed as before)
     const night = r() < (kind === "glass" ? 0.42 : 0.5);
     if (kind === "shop") { // a nhà ống front: one tile = the whole width of the house
       R(0, 0, 32, 32, "#f6f1e6");
@@ -273,7 +273,7 @@ function holed(m, tag = "", leafy = false) {
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
         .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));\n#else\nvKl = 0.0;\n#endif");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
-        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
     }
     Object.assign(s.uniforms, HOLE);
     if (tag !== "kit") lodPatch(s); // (the building tiles' and trees' near/far crossfade; kitPatch has its own)

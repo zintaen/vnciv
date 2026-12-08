@@ -16,6 +16,7 @@ import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
 import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
 import { graphFor } from "../../core/simworker.js";
+import { DT as SIM_DT } from "../../core/sim.js";
 import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
@@ -33,6 +34,7 @@ export const RUN_FUN = 12, SWIM = [1.5, 2.3];
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
 export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
+const BODY_L = 1.7; // m: the ridden bicycle's length (the catalog's xe đạp), nose to tail
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
 /** The rigged figure for a persona (a stated drawing rule: age group, then job; the rest by its look seed). */
@@ -125,7 +127,7 @@ export function createLive(S) {
     shown.clear(); pools.clear();
     if (car) { car.v.dispose(); car = null; }
     sim?.close(); sim = null; graph = null; parked = []; parkedAt = null; mine = null;
-    world?.setTraffic?.(null);
+    world?.setTraffic?.(null); world?.setRide?.(null);
     world = null; C = null; // (the released scene is not kept alive by these closures: mode.release, the phone heap)
   }
 
@@ -164,7 +166,9 @@ export function createLive(S) {
     if (!world || !crowd) return;
     const c0 = performance.now();
     if (sim) {
-      const obst = [car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: KINDS[car.st.kind].r } : { x: S.px, y: S.py, v: 0, r: 0.6 }, ...(world.crossers?.() || [])]; // (and the walkers on a zebra)
+      // (the ridden body grown by how far it moves in one of the sim's fixed steps: the sim sees it only at its steps, and a
+      // bicycle backing off a bump drove into a motorbike's path between two of them)
+      const obst = [car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 }, ...(world.crossers?.() || [])]; // (and the walkers on a zebra)
       sim.advance(Date.now() / 1000, phone ? 3 : 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       for (const a of sim.agents) if (Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
@@ -254,6 +258,7 @@ export function createLive(S) {
     if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
     car.v.dispose();
     car = null;
+    world.setRide?.(null);
     return out;
   }
   /** A new figure for the player while on the vehicle (a look change): it takes the seat. */
@@ -262,8 +267,10 @@ export function createLive(S) {
     mount(me.userData.char, car.v); me.userData.seated = true;
     return true;
   }
+  const ride = { x: 0, y: 0, h: 0, len: BODY_L, w: 0.6, alpha: 1 }; // (the ridden body the walkers step out of: world.js setRide)
   function place(gy) {
     const st = car.st, o = car.v.object;
+    ride.x = st.x; ride.y = st.y; ride.h = st.h; world.setRide?.(ride);
     o.position.set(st.x, gy ?? ground(st.x, st.y), -st.y);
     o.rotation.set(0, st.h + Math.PI / 2, KINDS[st.kind].bike ? st.lean : 0);
   }
@@ -274,7 +281,11 @@ export function createLive(S) {
     if (opts.ground) ground = opts.ground;
     const off = graph && S.stream?.detail && (Math.abs(car.st.x) > C.half_m || Math.abs(car.st.y) > C.half_m); // C14: off the square, the street tiles' roads too
     const own = world.occupant?.(car.st.x, car.st.y, KINDS[car.st.kind].r * 0.6); // (never into a thing; out of one it is in)
-    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked", car.st.x, car.st.y)), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    // the ridden body's nose and tail against the traffic and the people (world.js bodyAt: the shared sim's vehicles as
+    // their boxes, the walkers, the strollers): the centre's disc alone let a bicycle's front wheel into a car's side
+    const st0 = car.st, E = Math.max(0, BODY_L / 2 - KINDS[st0.kind].r * 0.6), c = Math.cos(st0.h) * E, s = Math.sin(st0.h) * E;
+    const ends = (x, y, r) => !!world.bodyAt?.(x + c, y + s, r, st0.x + c, st0.y + s) || !!world.bodyAt?.(x - c, y - s, r, st0.x - c, st0.y - s);
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked", car.st.x, car.st.y) || ends(x, y, r)), others: parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r })) });
     place();
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;

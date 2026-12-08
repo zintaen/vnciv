@@ -5,6 +5,8 @@ import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey, keyOf, rebind, keyName, MOVED } from "../keys.js";
 import { current } from "../mode.js";
+import { CAM } from "../logic.js";
+import { Vector3 } from "../../../vendor/three/three.module.js";
 
 const ACTS = [["jump", " ", () => t("Jump")], ["charge", "c", () => t("Charge jump")], ["glider", "x", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
 ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => (action === "jump" ? t("Move") : t("Fun mode")), order: action === "jump" ? 6 : 50 + i })); // (held: features' key hook below; the jump is everyone's, fun mode or not)
@@ -33,10 +35,26 @@ function attach(S, m) {
 /** An action's key or button went down / up (a release without its press, e.g. the key just bound, is none). */
 function press(F, a) { if (!F.held.has(a)) { F.pressed.add(a); F.at[a] = performance.now(); } F.held.add(a); }
 function lift(F, a) { if (F.held.delete(a)) F.released.add(a); }
+/** The web's aim (as the reference: a ring where the web would go, in a bracket frame), while fun mode and the web are on:
+ *  the ring at the screen point 30 m along the aim from the head. */
+const V = new Vector3();
+function aimAt(S, F, b, W) {
+  const on = F.s.on && F.s.toys.swing && !S.live?.car;
+  let A = S.el.querySelector(".gm-aim");
+  if (!A && on) { A = document.createElement("div"); A.className = "gm-aim"; A.innerHTML = '<i class="gm-aimzone"></i><b class="gm-aimring"></b>'; A.ariaHidden = "true"; S.el.appendChild(A); }
+  if (!A) return;
+  A.hidden = !on;
+  if (!on) return;
+  const e = CAM.pitch - S.pitch - F.m.AIM_DOWN, c = Math.cos(e) * 30;
+  V.set(b.x + Math.sin(S.yaw) * c, W.surface(b.x, b.y) + b.z + 1.7 + Math.sin(e) * 30, -(b.y + Math.cos(S.yaw) * c)).project(W.camera);
+  const r = A.lastChild.style;
+  r.visibility = V.z < 1 ? "" : "hidden"; r.left = `${(V.x + 1) * 50}%`; r.top = `${(1 - V.y) * 50}%`;
+}
 function detach(S) {
   if (!S.fun) return;
   S.air = false;
   for (const o of [S.fun.wing, S.fun.line]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
+  S.el.querySelector(".gm-aim")?.remove();
   removeEventListener("keyup", S.fun.up, true);
   removeEventListener("blur", S.fun.blur);
   S.fun = null; S.funZ = 0;
@@ -93,13 +111,15 @@ register("feature", {
     const own = W.occupant?.(S.px, S.py, 0.4);
     const env = { top: W.block.top, wall: W.block.wall, ray: W.block.ray, solidAt: (x, y, r, z) => W.solidAt(x, y, r, z, own, S.px, S.py) };
     if (S.keys.has("run")) F.held.add("wallrun"); else F.held.delete("wallrun"); // (the wall run holds the mode's run key)
-    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
+    const mine = F.m.step(b, env, { want, heading: S.ph, aim: S.yaw, look: CAM.pitch - S.pitch - F.m.AIM_DOWN, held: F.held, pressed: F.pressed, released: F.released, toys: F.s.on ? F.s.toys : NONE, chargeS: (performance.now() - (F.at.charge ?? 0)) / 1000 }, dt);
     F.pressed.clear(); F.released.clear();
-    S.funZ = b.z; S.air = !!(b.air || b.rope || b.wall || b.hang); // (mode.js: no interaction prompt while off the ground)
+    if (b.zip && b.zip !== F.hook) { F.hook = b.zip; F.shots = (F.shots || 0) + 1; } // (the web's shots and the last hook: regress 251, 254 read them)
+    S.funZ = b.z; S.air = !!(b.air || b.zip || b.wall || b.hang || b.climb); // (mode.js: no interaction prompt while off the ground)
     if (F.wing?.parent !== S.me) S.me?.add(F.wing ??= F.m.wing()); // (the figure is rebuilt with a new look)
     F.wing.visible = b.glide;
     if (F.line?.parent !== W.scene) W.scene.add(F.line ??= F.m.line());
     F.line.set(b, W.surface(b.x, b.y));
+    aimAt(S, F, b, W);
     if (!mine) return;
     S.px = b.x; S.py = b.y;
     if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)

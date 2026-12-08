@@ -139,5 +139,11 @@ const CSS = `
   .gm-prompt { bottom: 60px; }
 }
 .gm-touch .gm-prompt kbd { display: none; }
+.gm-aim { position: absolute; inset: 0; pointer-events: none; } .gm-aim[hidden] { display: none; }
+.gm-aimzone { position: absolute; left: 33%; top: 35%; width: 34%; height: 30%; }
+.gm-aimzone::before, .gm-aimzone::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; border: 1.5px solid rgba(246,238,242,.55); }
+.gm-aimzone::before { left: 0; border-right: 0; } .gm-aimzone::after { right: 0; border-left: 0; }
+.gm-aimring { position: absolute; width: 14px; height: 14px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid rgba(246,238,242,.85); border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.35); }
+@media (max-width: 700px) { .gm-aimzone { left: 27%; width: 46%; } }
 html.no-motion .gm.gm-away { transition: none; }
 `;

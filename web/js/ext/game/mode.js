@@ -92,6 +92,8 @@ export async function open(app, opts = {}) {
   S = new Session(app, opts);
   try { await S.start(); } catch (err) { console.error("game:", err); S?.exit(); alertBox(t("The role-play mode could not load. Check the connection and try again.")); }
 }
+/** A HUD button's line icon (24-unit box, drawn in the text colour): our own drawings, in place of emoji (owner 2026-12-08). */
+export const ICON = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 function alertBox(msg) { const d = document.createElement("div"); d.className = "gm-alert"; d.setAttribute("role", "alert"); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 5000); }
 
 class Session {
@@ -121,12 +123,11 @@ class Session {
     el.setAttribute("aria-label", t("Role-play (game)"));
     el.innerHTML = `<canvas class="gm-c" tabindex="0" aria-label="${esc(t("The city in 3D: arrow keys or WASD to walk, drag to look around"))}"></canvas>
       <div class="gm-top">
-        <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
         <div class="gm-title"><span class="gm-tag">${esc(t("Game"))}</span> <b>${esc(t("Role-play"))}</b> · <span class="gm-city"></span></div>
-        <span class="gm-online" aria-live="polite"></span>
-        <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">⚙️</button>
+        <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">${ICON("M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8")}</button>
       </div>
       <div class="gm-set" id="gm-set" role="dialog" aria-modal="false" aria-label="${esc(t("Menu and settings"))}" hidden>
+        <span class="gm-online" aria-live="polite"></span>
         <div class="gm-actions">${[ // the mode's buttons by order (owner 2026-12-06: folded behind the one ⚙️); a feature's own (features/*.js button) sits at its order among them
           [10, `<button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>`],
           [20, `<button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>`],
@@ -139,16 +140,20 @@ class Session {
         </div>
         <div class="gm-tabs" role="tablist"></div>
         <div class="gm-tabbody" role="tabpanel"></div>
+        <div class="gm-setfoot"><!-- (owner 2026-12-08: the way back and the sources live here, as the reference's menu pills, not on the view) -->
+          <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
+          <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© OpenStreetMap · ${esc(t("Sources"))} ▾</button>
+        </div>
+        <p class="gm-note" id="gm-note"></p>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
       <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
       <div class="gm-card" role="dialog" aria-modal="false" hidden></div>
-      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">💬</button>
-      <button type="button" class="gm-btn gm-fpbtn" data-act="fp" aria-pressed="false" title="${esc(t("First person"))}" aria-label="${esc(t("First person"))}">👁</button>
+      <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}" aria-label="${esc(t("Chat"))}">${ICON("M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z")}</button>
+      <button type="button" class="gm-btn gm-fpbtn" data-act="fp" aria-pressed="false" title="${esc(t("First person"))}" aria-label="${esc(t("First person"))}">${ICON("M2.5 12s3.5-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.5 5.5-9.5 5.5S2.5 12 2.5 12zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2")}</button>
       <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-toast" role="status" aria-live="polite"></div>
-      <button type="button" class="gm-btn gm-srcbtn" data-act="sources" aria-expanded="false" aria-controls="gm-note">© OpenStreetMap · ${esc(t("Sources"))} ▾</button>
-      <p class="gm-note" id="gm-note"></p>
+      <button type="button" class="gm-credit" data-act="credits" aria-controls="gm-note" title="${esc(t("Sources"))}">© OpenStreetMap</button>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -384,6 +389,7 @@ class Session {
       else if (a === "settings") this.panel();
       else if (a === "use") this.use();
       else if (a === "fp") this.firstPerson();
+      else if (a === "credits") { this.panel(true); this.$(".gm-note").classList.add("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", "true"); this.$(".gm-note").scrollIntoView({ block: "nearest" }); } // (the view's corner credit: the full sources in ⚙️)
       else if (a === "sources") { const n = this.$(".gm-note"), on = n.classList.toggle("gm-open"); this.$(".gm-srcbtn").setAttribute("aria-expanded", String(on)); } // (a phone: the sources one tap away, not over the joystick)
       else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();

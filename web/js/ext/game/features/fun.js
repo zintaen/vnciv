@@ -4,7 +4,7 @@
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey, keyOf, rebind, keyName, MOVED } from "../keys.js";
-import { current } from "../mode.js";
+import { current, ICON } from "../mode.js";
 import { CAM } from "../logic.js";
 import { Vector3 } from "../../../vendor/three/three.module.js";
 
@@ -74,7 +74,7 @@ register("feature", {
   open: (S) => {
     if (S.el.classList.contains("gm-touch")) { // a touch screen's jump: the ⤒ button (a keyboard's Space)
       const b = document.createElement("button");
-      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.textContent = "⤒"; b.title = b.ariaLabel = t("Jump");
+      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.innerHTML = ICON("M6 14.5l6-6 6 6M7 19h10"); b.title = b.ariaLabel = t("Jump");
       b.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(S); });
       S.el.appendChild(b);
       // the toys' own buttons (as the reference's touch screen: the web swing held, the glider tapped), shown while fun mode
@@ -82,7 +82,7 @@ register("feature", {
       S.funBtns = [["swing", t("Web swing"), "M6 20 15.5 8.5M15 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M3 12a9 9 0 0 0 7 8.5"], ["glider", t("Glider"), "M3 13 12 7l9 6M7 11l5 6 5-6"]].map(([a, label, d]) => {
         const e = document.createElement("button");
         e.type = "button"; e.className = `gm-btn gm-funbtn gm-fun-${a}`; e.title = e.ariaLabel = label; e.hidden = true;
-        e.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+        e.innerHTML = ICON(d);
         e.addEventListener("pointerdown", (ev) => { ev.preventDefault(); try { e.setPointerCapture(ev.pointerId); } catch { /* a synthetic pointer */ } if (S.fun) press(S.fun, a); });
         for (const ty of ["pointerup", "pointercancel"]) e.addEventListener(ty, () => { if (S.fun) lift(S.fun, a); });
         S.el.appendChild(e);

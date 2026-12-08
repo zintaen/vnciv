@@ -15,7 +15,7 @@ CHECKS = [
     # stepped at 60 fps of game time with the role-play's inertia (logic.js glide TAU 0.083 s); no drawing. Each frame
     # the foot nearer the ground, if it was that foot the frame before and both frames ≤ 2 cm over the idle foot height,
     # adds its horizontal move to the slip. chars.js gaitMix keeps every striding clip in one phase and eases the weights:
-    # 525 cm over the 41 s (start 20, stop 18-31 per transition: the idle pose settling in), 607 with the sprint clip's
+    # 525 cm over the 41 s (start 20, stop 18-31 per transition: the idle pose settling in), 559 (worst 36) with the sprint clip's
     # run ↔ sprint blend; before it, cross-fades from clip time 0 at the old clip's timeScale: 1012 cm ---
     dict(name="motion3d: the player's gait starts, stops and switches walk / run with planted feet (support-foot slip)",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",

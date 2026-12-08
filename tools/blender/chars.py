@@ -1110,12 +1110,13 @@ def smooth(t):
     return t * t * (3 - 2 * t)
 
 
-def foot_path(u, D, sigma, lift, z0=0.0, heel=0.0, strike=0.0, reach=0.0, trail=0.0):
+def foot_path(u, D, sigma, lift, z0=0.0, heel=0.0, strike=0.0, reach=0.0, trail=0.0, kick=False):
     """Ankle (z, y, pitch) at gait phase u. Stance (u < sigma): the foot is fixed on the ground while the body passes
     over it at a constant speed (D per stance): it lands on the heel (toes up by `strike`, rolling down about the heel),
     stands flat, then lifts the heel about the ball of the foot (pitch `heel`) before toe-off. Swing returns in an
     arc. Positive pitch = heel up. reach / trail (a sprint): the swing foot swings that much past the stance's front
-    end before it comes back down onto it, and goes that much further back after toe-off (the legs spread wide)."""
+    end before it comes back down onto it, and goes that much further back after toe-off (the legs spread wide). kick:
+    the swing foot rises early, while still behind (the heel kicked up toward the seat), and comes forward lower."""
     u %= 1.0
 
     def stance(w):
@@ -1132,7 +1133,7 @@ def foot_path(u, D, sigma, lift, z0=0.0, heel=0.0, strike=0.0, reach=0.0, trail=
     zb, yb, pb = stance(0.0)
     k = 0.5 - 0.5 * cos(pi * w)
     z = za + (zb - za) * k + reach * max(0.0, sin(pi * (w - 0.3) / 0.7)) - trail * max(0.0, sin(pi * w / 0.45))
-    return z, ya + (yb - ya) * w + lift * sin(pi * w) ** 0.6, pa + (pb - pa) * smooth(w / 0.8)
+    return z, ya + (yb - ya) * w + lift * sin(pi * (w ** 0.6 if kick else w)) ** 0.6, pa + (pb - pa) * smooth(w / 0.8)
 
 
 def place_legs(s, feet, reach_margin=0.004, swing=()):
@@ -1174,7 +1175,7 @@ def clip(name, T, fps=24, n=None, **meta):
     return deco
 
 
-def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.35, elbow=0.25, width=0.09, z0=0.0, heel=0.4, strike=0.25, reach=0.0, trail=0.0):
+def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.35, elbow=0.25, width=0.09, z0=0.0, heel=0.4, strike=0.25, reach=0.0, trail=0.0, kick=False):
     s = Pose()
     D = stride * sigma
     s.hip = Vector((0, hip_y + bob * cos(4 * pi * (u - peak)), 0))
@@ -1184,7 +1185,7 @@ def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.
     s.q["head"] = E(-lean * 0.6, -twist * c, 0)
     feet, swing = {}, set()
     for side, ph, sx in (("L", 0.0, 1), ("R", 0.5, -1)):
-        z, y, p = foot_path(u + ph, D, sigma, lift, z0, heel, strike, reach, trail)
+        z, y, p = foot_path(u + ph, D, sigma, lift, z0, heel, strike, reach, trail, kick)
         feet[side] = (Vector((sx * width, y, z)), p)
         if (reach or trail) and (u + ph) % 1.0 >= sigma:
             swing.add(side)
@@ -1227,10 +1228,10 @@ def k_run(u):
 @clip("sprint", 0.6, n=100, speed=9.3, stride=5.58, keepProps=True, ground="feet", flight=True)
 def k_sprint(u):
     """The player's fast run (9.3 m/s): the cadence stays near a run's (3.3 steps/s), the stride grows instead: a short
-    stance (0.14 of the cycle: each foot lands under the hips, so the body stays tall), a long flight with the legs
-    spread wide (the swing foot reaches 0.45 m past its landing spot, the trailing one 0.35 m back), knees driven forward, arms pumping bent, the
-    trunk leaning into the run. Our own numbers on gait(); chars.js blends run → sprint by speed."""
-    return gait(u, 5.58, 0.14, 0.3, HIP, 0.035, (0.14 + 0.5) / 2, lean=0.2, twist=0.15, arm=0.95, elbow=1.45, z0=-0.06, heel=0.8, strike=0.08, reach=0.45, trail=0.35)
+    stance (0.15 of the cycle: each foot lands under the hips, the body stays tall), a long flight with the knees
+    bent: the heel kicked up behind early in the swing (kick), the foot coming forward lower, reaching 0.12 m past its
+    landing spot (the trailing one 0.08 m back), arms pumping bent, the trunk leaning into the run. Our own numbers on gait(); chars.js blends run → sprint by speed."""
+    return gait(u, 5.58, 0.15, 0.4, HIP - 0.01, 0.035, (0.15 + 0.5) / 2, lean=0.2, twist=0.15, arm=0.95, elbow=1.45, z0=-0.05, heel=0.8, strike=0.08, reach=0.12, trail=0.08, kick=True)
 
 
 @clip("talk", 3.0, ground="feet")

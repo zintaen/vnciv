@@ -5,7 +5,7 @@
  "files": {
   "people-base": {
    "file": "people-base.glb.gz",
-   "bytes": 190790,
+   "bytes": 190994,
    "glb_bytes": 617928
   },
   "people-lod1": {
@@ -164,7 +164,7 @@
    "glb_bytes": 435848
   }
  },
- "total_bytes": 2761842,
+ "total_bytes": 2762046,
  "faces": {
   "face_m1": {
    "verts": 1455,

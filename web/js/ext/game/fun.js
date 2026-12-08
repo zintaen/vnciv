@@ -14,11 +14,11 @@ export const CHARGE_S = 1.1, V_CHARGE = [8.6, 27.7]; // held this long to full; 
 export const V_GLIDE = 12, SINK = 2.2, GLIDE_TAU = 0.8, GLIDE_TAU_Z = 1 / 3; // m/s ahead and down, eased to with these time constants (s): the reference's, measured
 // (acceptance 2026-12-08): opened while rising, its climb dies in ~0.5 s (ours took 1.2 s and rose 1.8 m more)
 export const CHARGE_PACE = [1.4, 2.1], V_CHARGE_FWD = [7.4, 9.1]; // m/s: the walk / run while the charge is held (a crouched creep), and the launch's speed along the walk (the reference's)
-export const ROLL_S = 0.6, V_ROLL = 3; // a web flight's landing: a forward roll this long (s), from this speed (m/s) to 0 (~0.9 m on)
 export const V_WALL = 9, WALL_S = 1, WALL_UP = 3.5, WALL_G = [1.7, 9.7], WALL_TIRE = 0.75; // m/s along a wall for at most 1 s a flight; up at first, then a light pull (m/s²) that turns full after 0.75 s
 export const WEB_M = 60, V_ZIP = 40, ZIP_S = 0.17, WEB_S = 1, AIM_DOWN = 0.03, AIM_ZONE = 0.3; // the web's reach (m); the launch across the ground (m/s); the line's flight (s); from a shot to the next (s: the reference's cooldown, from the shot); the aim under the view's rest, and how far under it a hook is sought (rad)
 const HANDS = 1.9, REACH = 0.6, CLIMB_S = 0.55; // m: a hanging body's feet under the edge, and how far its hands find one; the pull up (s)
 const R = 0.4, SUB = 0.25; // the body's radius; the longest move between two collision tests (m)
+export const ROLL_S = 0.6, V_ROLL = 3; // a web flight's landing: a forward roll this long (s), from this speed (m/s) to 0 (~0.9 m on)
 
 // --- settings: this browser's switches (localStorage); the keys are keys.js bindings (features/fun.js addKey; the wall
 // run holds the mode's run key, the ledge has none) -----------------------------------------------------------------------

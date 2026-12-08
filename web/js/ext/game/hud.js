@@ -231,13 +231,14 @@ export const CSS = `
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
 @media (max-width: 640px) {
-  .gm-place { top: calc(var(--gm-top, 52px) + 122px); left: 2px; width: 132px; }
+  .gm-place { top: calc(var(--gm-top, 52px) + 122px); left: 2px; width: 184px; }
   .gm-street { letter-spacing: .06em; }
+  .gm-place > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (one line each, as the reference's place and area: a long name ends in …) */
   /* (under the top bar, beside the minimap: the bar wraps to two rows on a phone, so the top centre is taken) */
   .gm-clock { left: 136px; top: calc(var(--gm-top, 52px) + 4px); transform: none; text-align: left; }
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }
-  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, up to 4 lines) */
+  .gm-hud-on .gm-card { left: 8px; top: calc(var(--gm-top, 52px) + 206px); } /* (under the street and ward, a line each) */
 }
 /* a phone on its side (mode/css.js: one top row): the clock, then the street and ward, beside the minimap (under it
    they ran into the joystick); the card on the right */

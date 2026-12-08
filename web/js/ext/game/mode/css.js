@@ -45,7 +45,7 @@ const CSS = `
 .gm-actions { margin-left: auto; display: flex; gap: 6px; }
 .gm-prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); font-weight: 600; max-width: calc(100% - 32px); }
 .gm-prompt kbd { background: #ecd08e; color: #1a1408; border-radius: 4px; padding: 0 5px; margin-right: 4px; }
-.gm-prompt { background: none; border: 0; color: var(--hud-ink); font-weight: 400; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 1px 4px #000a; }
+.gm-prompt { background: none; border: 0; color: var(--hud-ink); font-weight: 400; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; text-shadow: 0 0 2px #000, 0 1px 3px #000c, 0 0 12px #000a; }
 .gm-prompt:hover, .gm-prompt:focus-visible { box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
 .gm-prompt kbd { display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin-right: 12px; padding: 0 6px; background: none; color: inherit; border: 1px solid rgba(246,238,242,.7); border-radius: 7px; font: 400 11px var(--sans, system-ui); letter-spacing: 0; text-shadow: none; }
 .gm-card { position: absolute; top: 60px; left: 8px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 200px); overflow: auto; background: var(--panel, #101923f5); border: 1px solid var(--line, #c9a45c88); border-radius: 10px; padding: 10px 12px; }
@@ -97,7 +97,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm:has(.gm-set:not([hidden])) :is(.gm-stick, .gm-chatbtn, .gm-fpbtn) { visibility: hidden; }
 .gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
 .gm-toast { position: absolute; top: max(56px, var(--gm-top, 56px)); left: 50%; max-width: calc(100% - 32px); text-align: center; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
-.gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
+.gm-toast > div { background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15); border-radius: 14px; padding: 7px 14px; font-size: 13px; letter-spacing: .03em; }
 .gm-setfoot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(246,238,242,.14); }
 .gm-setfoot .gm-btn { background: none; border-color: rgba(246,238,242,.22); border-radius: 999px; padding: 6px 12px; font-size: 12px; letter-spacing: .06em; min-height: 32px; }
 .gm-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; opacity: .8; }
@@ -148,7 +148,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
   .gm-title { font-size: 12px; } .gm-title b { display: none; }
   .gm-card { top: 150px; max-height: calc(100% - 420px); min-height: 120px; font-size: 12px; }
   .gm-card h3 { font-size: 15px; }
-  .gm-prompt { bottom: 200px; }
+  .gm-prompt { bottom: 184px; }
   .gm-chatbtn { bottom: 64px; }
   .gm-fpbtn { bottom: 114px; }
   .gm-jumpbtn { bottom: 164px; }

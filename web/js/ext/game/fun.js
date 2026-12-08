@@ -27,6 +27,7 @@ export const V_WALL = 9, WALL_S = 1, WALL_UP = 3.5, WALL_G = [1.7, 9.7], WALL_TI
 export const WEB_M = 60, V_ZIP = 40, ZIP_S = 0.17, WEB_S = 1, AIM_DOWN = 0.03, AIM_ZONE = 0.3; // the web's reach (m); the launch across the ground (m/s); the line's flight (s); from a shot to the next (s: the reference's cooldown, from the shot); the aim under the view's rest, and how far under it a hook is sought (rad)
 const HANDS = 1.9, REACH = 0.6, CLIMB_S = 0.55; // m: a hanging body's feet under the edge, and how far its hands find one; the pull up (s)
 const R = 0.4, SUB = 0.25; // the body's radius; the longest move between two collision tests (m)
+export const ROLL_S = 0.6, V_ROLL = 3; // a web flight's landing: a forward roll this long (s), from this speed (m/s) to 0 (~0.9 m on)
 
 // --- settings: this browser's switches (localStorage); the keys are keys.js bindings (features/fun.js addKey; the wall
 // run holds the mode's run key, the ledge has none) -----------------------------------------------------------------------
@@ -124,7 +125,7 @@ export function target(b, env, yaw, e) {
 
 // --- physics ---------------------------------------------------------------------------------------------------------------
 /** A body's fun state at (x, y) on the ground. */
-export const body = (x, y) => ({ x, y, z: 0, vz: 0, vx: 0, vy: 0, h: 0, gs: 0, air: false, jumps: 0, glide: false, hang: null, grabT: 0, wallT: 0, wall: null, rope: null, zip: null, webT: 0, launch: false, climb: null, fly: false });
+export const body = (x, y) => ({ x, y, z: 0, vz: 0, vx: 0, vy: 0, h: 0, gs: 0, air: false, jumps: 0, glide: false, hang: null, grabT: 0, wallT: 0, wall: null, rope: null, zip: null, webT: 0, launch: false, climb: null, fly: false, web: false, roll: 0 });
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Move (x, y) by (dx, dy) at height z in steps of ≤ SUB m, sliding along what is solid there; → whether it was stopped. */
@@ -156,6 +157,13 @@ export function step(b, env, inp, dt) {
     if (k >= 1) Object.assign(b, { climb: null, air: false, jumps: 0, vz: 0 });
     return true;
   }
+  if (b.roll > 0) { // a web flight's landing roll (the reference's): on along the landing's heading, slowing to a stop; no input meanwhile
+    const v = V_ROLL * b.roll / ROLL_S;
+    b.roll = Math.max(0, b.roll - dt);
+    moveXY(b, Math.sin(b.h) * v * dt, Math.cos(b.h) * v * dt, env.solidAt);
+    b.z = Math.max(b.z, env.top(b.x, b.y, R));
+    return true;
+  }
   // a jump while the web's line is still flying calls the shot off (the reference): an ordinary jump instead of the launch
   if (b.zip && pressed.has("jump")) b.zip = b.rope = null;
   // the web (held): a shot where the view aims (target), then another each WEB_S while held
@@ -169,7 +177,7 @@ export function step(b, env, inp, dt) {
     if (b.air) { moveXY(b, b.vx * dt, b.vy * dt, env.solidAt); b.z = Math.max(env.top(b.x, b.y, R), b.z + b.vz * dt); }
     if (z.t < ZIP_S) return true;
     const dx = z.x - b.x, dy = z.y - b.y, T = Math.max(0.15, Math.hypot(dx, dy) / V_ZIP);
-    Object.assign(b, { vx: dx / T, vy: dy / T, vz: (z.z - b.z + 0.5 * G * T * T) / T, air: true, jumps: 1, launch: true, fly: true, zip: null, rope: null });
+    Object.assign(b, { vx: dx / T, vy: dy / T, vz: (z.z - b.z + 0.5 * G * T * T) / T, air: true, jumps: 1, launch: true, fly: true, web: true, zip: null, rope: null });
     return true;
   }
   if (!b.air) {
@@ -181,7 +189,7 @@ export function step(b, env, inp, dt) {
       const m = Math.hypot(want[0], want[1]); // (a charge launch carries on along the walk at the reference's speed; the air steer takes it on toward the run's)
       if (v0 !== V_JUMP && m > 0.1) { const v = V_CHARGE_FWD[inp.run ? 1 : 0], k = Math.max(m, m + (v - m) * Math.min(1, chargeS / CHARGE_S)) / m; b.vx *= k; b.vy *= k; }
     }
-    else if (b.z < 0.05) { b.z = 0; return false; } // on the ground: the mode's own walk
+    else if (b.z < 0.05) { b.z = 0; b.web = false; return false; } // on the ground: the mode's own walk
     else { // on a roof: walk, step up ≤ 0.5 m, off the edge falls
       moveXY(b, want[0] * dt, want[1] * dt, env.solidAt);
       const f = env.top(b.x, b.y, R);
@@ -234,6 +242,7 @@ export function step(b, env, inp, dt) {
   }
   const f = env.top(b.x, b.y, R);
   if (b.z <= f && b.air && z0 > f && b.launch) { const o = (f - b.z) / (z0 - b.z); b.x -= b.vx * dt * o; b.y -= b.vy * dt * o; } // (a web's launch lands where its arc meets the ground, not a frame past it: 40 m/s is 1.3 m a frame at 30 fps)
+  if (b.z <= f && b.web && b.vz < -6) { b.roll = ROLL_S; b.h = Math.hypot(b.vx, b.vy) > 0.5 ? Math.atan2(b.vx, b.vy) : heading; b.web = false; } // (a web flight lands rolling; one landing softly on a roof keeps it for the next drop)
   if (b.z <= f) { Object.assign(b, { z: f, vz: 0, air: false, jumps: 0, glide: false, wall: null, wallT: 0, rope: null, fly: false, launch: false }); return true; }
   // a ledge the hands reached or passed this frame (rising or falling), the walk pushing toward its wall (not the edge
   // just walked off): hang from it

@@ -138,6 +138,7 @@ for _vp, _ph in (((1440, 900), False), ((390, 844), True)):
 # launches along the walk at 7.4 m/s (was 4.7); (4) landed with the walk held, it keeps 7.4 m/s on the ground (the
 # reference holds it ~4.1 s, then eases to the walk; was 4.7) while a plain walk stays 4.7; (5) a glider stowed with no
 # walk input slows with a 0.83 s time constant (the reference: 11.7 → 8.2 m/s in 0.3 s; was held ~0.4 s, then 0.33 s).
+# launches along the walk at 7.4 m/s (was 4.7); (4) a web flight lands in a ~0.6 s roll (was a dead stop).
 _PHYS = ("(async () => { " + _H +
          " let s = null; for (let r = 0; r < 300 && !s; r += 3) for (let i = 0; i < 64 && !s; i++) { const x = G.px + Math.cos(i / 10.19) * r, y = G.py + Math.sin(i / 10.19) * r; if (W.solid(x, y, 0.8)) continue;"
          "  for (let j = 0; j < 16 && !s; j++) { const a = j / 2.55, f = W.block.ray(x, y, 1.7, x + Math.sin(a) * 64, y + Math.cos(a) * 64, 0);"
@@ -161,3 +162,8 @@ _PHYS = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps, launches along the walk and carries its speed on landing, a stowed glider drags slowly",
                    url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHYS),
                    expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 && Math.abs(S.r.carry - 7.4) < 0.3 && Math.abs(S.r.walk - 4.7) < 0.2 && S.r.drag[0] > 10 && Math.abs(S.r.drag[1] / S.r.drag[0] - Math.exp(-0.3 / 0.83)) < 0.08 || (console.log(JSON.stringify(S.r)), false)"))
+         " home(); k('keydown', 'r'); step(6); k('keyup', 'r'); for (let i = 0; i < 300 && (b().air || b().zip); i++) step(1); let n = 0; for (; n < 60 && b().roll > 0; n++) step(1); out.roll = Math.round(n / 30 * 100) / 100;"
+         " dispatchEvent(new Event('focus')); return out; })()")
+CHECKS.append(dict(name="fun: as the reference: the glider kills a climb in ~0.5 s, a jump calls off the web's shot, the charge creeps and launches along the walk, a web flight lands rolling",
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHYS),
+                   expect="S.r.rise <= 1.6 && S.r.zipJump.join() === 'true,false,false,true' && S.r.creep <= 2 && Math.abs(S.r.launch - 7.4) < 0.3 && Math.abs(S.r.roll - 0.6) < 0.1 || (console.log(JSON.stringify(S.r)), false)"))

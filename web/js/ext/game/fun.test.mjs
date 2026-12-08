@@ -169,6 +169,14 @@ assert.ok(Math.abs(F.target(F.body(0, 0), env, Math.PI / 2, 0.1).x - 9.6) < 0.6,
 // a jump while the line flies calls the shot off: an ordinary jump, no launch
 b = F.body(0, 0); F.step(b, env, sw(), dt); F.step(b, env, inp({ pressed: new Set(["jump"]), aim: 0, look: -0.05 }), dt);
 assert.ok(!b.zip && !b.launch && b.air && Math.abs(b.vz - F.V_JUMP) < 1, `zip + jump: a plain jump ${JSON.stringify(b)}`);
+// a web flight lands in a 0.6 s forward roll, ~0.9 m on; a jump's landing does not roll
+b = F.body(0, 0);
+for (let i = 0; i < 200 && (i < 3 || b.air || b.zip); i++) F.step(b, env, i < 3 ? sw() : inp({ aim: 0, look: -0.05 }), dt);
+const land = b.y; let rolled = 0;
+for (; b.roll > 0 && rolled < 60; rolled++) F.step(b, env, inp(), dt);
+assert.ok(Math.abs(rolled * dt - F.ROLL_S) < dt + 1e-9 && Math.abs(b.y - land - 0.9) < 0.1 && b.z === 0, `roll ${rolled} ${b.y - land}`);
+assert.equal(F.step(b, env, inp(), dt), false, "rolled: the walk is the mode's again");
+b = F.body(0, 0); flight(b, inp({ pressed: new Set(["jump"]) })); assert.ok(!(b.roll > 0), "a jump lands standing");
 // the glider opened while rising: the climb dies in ~0.5 s (vertical time constant 1/3 s), not 1.2 s
 b = Object.assign(F.body(-80, 0), { air: true, z: 10, vz: 7.7, jumps: 1 });
 F.step(b, env, inp({ pressed: new Set(["glider"]) }), dt);
@@ -211,3 +219,6 @@ assert.ok(Object.values(F.load(st).toys).every((v) => v === true));
 st.setItem("vnciv-game-fun", JSON.stringify({ on: true, toys: { glider: true } })); // (before v 2 with a toy on: as saved)
 assert.equal(F.load(st).toys.glider, true); assert.equal(F.load(st).toys.swing, false);
 console.log("fun: ok");
+// the roll clip plays while b.roll runs (the animation layer's poseOf), nothing of the body is spun by the feature any more
+assert.equal(F.poseOf(Object.assign(F.body(0, 0), { roll: 0.3 }), "fall"), "roll");
+assert.notEqual(F.poseOf(F.body(0, 0), "roll"), "roll");

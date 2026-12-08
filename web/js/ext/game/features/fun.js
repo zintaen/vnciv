@@ -140,7 +140,8 @@ register("feature", {
     aimAt(S, F, b, W);
     if (!mine) return;
     S.px = b.x; S.py = b.y;
-    if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)
+    if (b.roll > 0) S.ph = b.h; // (rolling on along the landing's heading)
+    else if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)
     else if (b.air && Math.hypot(b.vx, b.vy) > 0.5) S.ph = Math.atan2(b.vx, b.vy);
     else if (s) S.ph = s[2];
     S.fresh = false;

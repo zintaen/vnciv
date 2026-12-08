@@ -15,6 +15,7 @@ after a new extract). Format: docs/DATA_CONTRACTS.md "Role-play street detail"; 
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import gzip
 import hashlib
 import json
@@ -64,6 +65,7 @@ RULES = [
     "a derived database under the ODbL.",
     f"Tiles: z{Z} of the quadtree over the atlas map units (side {SIDE:g} map units = {2 * H:g} m), those within "
     f"{CORRIDOR_M / 1000:g} km of a rail or road leg of travel.json or {SCENE_R_M / 1000:g} km of a scene's origin "
+    "or under a built city hex of the 2D map (tools/city_tiles.mjs) "
     "(the player moves only by walking, driving and those legs: no teleport), holding at least one street or building, "
     "none in an area under foreign occupation (Hoàng Sa: game_city.OCCUPIED). "
     "Inside a scene square the client draws the scene, not the tile.",
@@ -108,10 +110,18 @@ RULES = [
 
 
 # --- the tile set ------------------------------------------------------------------------------------------------------
+def city_tiles():
+    """→ set of (x, y) z12 tiles under the 2D map's built city hexes (tools/city_tiles.mjs: the map's own cityHexes)."""
+    import subprocess
+    js = subprocess.run(["node", str(ROOT / "tools" / "city_tiles.mjs"), f"{SIDE:g}"], check=True, capture_output=True)
+    return {(x, y) for x, y in json.loads(js.stdout)}
+
+
 def tileset():
-    """→ sorted [(x, y)] z12 tiles within CORRIDOR_M of a rail/road leg or SCENE_R_M of a scene origin."""
+    """→ sorted [(x, y)] z12 tiles within CORRIDOR_M of a rail/road leg or SCENE_R_M of a scene origin, or under a
+    built city hex of the 2D map (where the map's city art steps aside for footprints, a tile must exist)."""
     from .game_country import densify
-    out = set()
+    out = city_tiles()
 
     def disc(px, py, r_m):
         r = r_m / M
@@ -130,11 +140,21 @@ def tileset():
         if leg["mode"] in ("rail", "road"):
             for px, py in densify(leg["path"], CORRIDOR_M / M / 2):
                 disc(px, py, CORRIDOR_M)
-    # never under foreign occupation (Hoàng Sa, game_city.OCCUPIED): the scene shows those structures plain, no street life
+    return sorted(k for k in out if not occupied(k))
+
+
+@functools.lru_cache(None)
+def _occ():
     from .game_country import occupied_areas
-    occ = occupied_areas()
-    return sorted((x, y) for x, y in out if not any(x0 <= (x + 1) * SIDE and x * SIDE <= x1 and y0 <= (y + 1) * SIDE
-                                                     and y * SIDE <= y1 for x0, y0, x1, y1, _ in occ))
+    return occupied_areas()
+
+
+def occupied(k):
+    """Is z12 tile k in an area under foreign occupation (Hoàng Sa, game_city.OCCUPIED)? The scene shows those
+    structures plain, no street life: no tile there."""
+    x, y = k
+    return any(x0 <= (x + 1) * SIDE and x * SIDE <= x1 and y0 <= (y + 1) * SIDE and y * SIDE <= y1
+               for x0, y0, x1, y1, _ in _occ())
 
 
 def cells_of(tiles):
@@ -912,6 +932,8 @@ def build():
             if k % 20000 == 0:
                 tick(f"{k:,} / {len(keys):,} tiles")
     tick(f"{len(tiles):,} tiles built")
+    city = city_tiles() & want  # (a city tile absent from the archive is empty in the source: listed, so a check tells it from a gap)
+    city_empty = sorted(city - set(stats))
     tiles.sort()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = OUT_DIR / "build.pmtiles.part"
@@ -953,7 +975,8 @@ def build():
                     "core_qcvn41_2024"] + (["mapillary_points"] if mly else []),
         "attribution": ATTRIBUTION + ("; Mapillary map features (CC BY-SA 4.0: the detected street furniture)" if mly else ""),
         "infer": {"file": "data/catalog/infer.json", "map": "data/catalog/osm_map.json"},
-        "totals": {"tiles": len(tiles), "tiles_selected": len(want), "bytes": len(data),
+        "totals": {"tiles": len(tiles), "tiles_selected": len(want),
+                   "city_tiles": len(city), "city_empty": [list(k) for k in city_empty], "bytes": len(data),
                    "tile_bytes": {"max": max(sizes), "mean": round(sum(sizes) / len(sizes))},
                    "km_by_class": {c: round(v, 1) for c, v in sorted(km.items())},
                    "km_streets": round(sum(v for c, v in km.items() if int(c) >= 2), 1),

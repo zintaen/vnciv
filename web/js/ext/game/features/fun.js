@@ -3,10 +3,10 @@
 // body. Its keys are keys.js bindings (the Controls tab lists them too); the wall run holds the run key, the ledge none.
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
-import { addKey, keyOf, rebind, keyName } from "../keys.js";
+import { addKey, keyOf, rebind, keyName, MOVED } from "../keys.js";
 import { current } from "../mode.js";
 
-const ACTS = [["jump", " ", () => t("Jump")], ["charge", "k", () => t("Charge jump")], ["glider", "g", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
+const ACTS = [["jump", " ", () => t("Jump")], ["charge", "c", () => t("Charge jump")], ["glider", "x", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
 ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => (action === "jump" ? t("Move") : t("Fun mode")), order: action === "jump" ? 6 : 50 + i })); // (held: features' key hook below; the jump is everyone's, fun mode or not)
 
 const KEY = "vnciv-game-fun";
@@ -15,7 +15,7 @@ const NONE = {}; // (fun mode off: no toy, the plain jump)
 try {
   const o = JSON.parse(localStorage.getItem(KEY) || "null");
   if (o?.keys) {
-    for (const [a, k] of Object.entries(o.keys)) if (ACTS.some(([x]) => x === a) && typeof k === "string" && k !== keyOf(a)) rebind(a, k);
+    for (const [a, k] of Object.entries(o.keys)) if (ACTS.some(([x]) => x === a) && typeof k === "string" && k !== keyOf(a) && k !== MOVED[a]?.[0]) rebind(a, k); // (an old default: the new one)
     delete o.keys; localStorage.setItem(KEY, JSON.stringify(o));
   }
 } catch { /* private mode or an old shape: the defaults */ }

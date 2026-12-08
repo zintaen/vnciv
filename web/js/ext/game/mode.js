@@ -502,7 +502,7 @@ class Session {
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
     const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
-    const orb = (k.has("or") ? 1 : 0) - (k.has("ol") ? 1 : 0); // (Z / X: orbit the view round the player, as a drag does)
+    const orb = (k.has("or") ? 1 : 0) - (k.has("ol") ? 1 : 0); // (the turn keys, Z / G by default: orbit the view round the player, as a drag does)
     if (orb) { this.yaw += orb * dt * 1.8; this.orbitT = ts; }
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
@@ -817,7 +817,7 @@ class Session {
       // (occupier_built, Hoàng Sa: plain shapes only, no facades, signs, poles or lamps)
       { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
       { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
-        : t("Walk with WASD or the arrow keys (Shift runs), drag or Z / X to look around, V to look ahead again, E to interact, Esc to go back to the atlas."), src: null },
+        : t("Walk with WASD or the arrow keys (Shift runs), drag or {l} / {r} to look around, {v} to look ahead again, {e} to interact, Esc to go back to the atlas.", Object.fromEntries([["l", "orbitL"], ["r", "orbitR"], ["v", "behind"], ["e", "use"]].map(([n, a]) => [n, keyName(keyOf(a))]))), src: null },
     ], this.phone || this.el.classList.contains("gm-touch")); // (on a phone: compact, one tap to read)
     // the welcome goes by itself after 12 s (owner 2026-12-06), unless the player is reading it (pointer or focus on it)
     const c = this.$(".gm-card"), html = c.innerHTML;

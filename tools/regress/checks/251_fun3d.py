@@ -14,22 +14,22 @@ _INIT = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: '
 _STEPS = lambda js: [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load"),
                      ("save", "r", js), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)]
 
-# Space jumps 1.0 m; a 1 s charge on K launches past 10 m; the player set on a roof (a building 5–14 m tall near the start)
+# Space jumps 1.0 m; a 1 s charge on C launches past 10 m; the player set on a roof (a building 5–14 m tall near the start)
 # stands there 2 game seconds: not pushed out of the footprint by the mode, and the camera arm starts above the roof (it
 # is not cut to its 1.2 m minimum by the building under the player). With the master switch off Space still jumps the plain
 # 1 m (owner 2026-12-07: the jump is everyone's) and K, a toy's key, does nothing.
 _FUN = ("(async () => { " + _H +
         " const home = [G.px, G.py]; G.fun.peak = 0; k('keydown', ' '); k('keyup', ' '); const jump = await flight();"
-        " G.fun.peak = 0; k('keydown', 'k'); await T(1100); k('keyup', 'k'); const charge = await flight();"
+        " G.fun.peak = 0; k('keydown', 'c'); await T(1100); k('keyup', 'c'); const charge = await flight();"
         " let roof = null; for (let r = 4; r < 120 && !roof; r += 2) for (let a = 0; a < 64 && !roof; a++) { const x = G.px + Math.cos(a / 10.19) * r, y = G.py + Math.sin(a / 10.19) * r, h = W.block.top(x, y, 0.4); if (h >= 5 && h <= 14 && W.block.top(x, y, 1.5) === h) roof = [x, y, h]; }"
         " if (!roof) return ['no roof'];"
         " G.px = roof[0]; G.py = roof[1]; Object.assign(G.fun.b = G.fun.m.body(roof[0], roof[1]), { z: roof[2] }); await game(2);"
         " const stay = [Math.round(Math.hypot(G.px - roof[0], G.py - roof[1]) * 100) / 100, G.funZ, roof[2], Math.round(G.camD * 10) / 10];"
         " G.fun.b = null; G.fun.s.on = false; [G.px, G.py] = home; await game(0.3); G.fun.peak = 0; k('keydown', ' '); k('keyup', ' '); const off = await flight();"
-        " G.fun.peak = 0; k('keydown', 'k'); await T(1100); k('keyup', 'k'); const f1 = G.frames; await until(() => G.fun.peak > 0 || G.frames > f1 + 6, 60000);"
+        " G.fun.peak = 0; k('keydown', 'c'); await T(1100); k('keyup', 'c'); const f1 = G.frames; await until(() => G.fun.peak > 0 || G.frames > f1 + 6, 60000);"
         " return [jump, charge, stay, off, G.fun.peak]; })()")
 CHECKS = [
-    dict(name="fun3d: fun mode on: Space jumps 1 m, a held K launches past 10 m, a roof holds the player and the camera; off, Space still jumps 1 m and K does nothing",
+    dict(name="fun3d: fun mode on: Space jumps 1 m, a held C launches past 10 m, a roof holds the player and the camera; off, Space still jumps 1 m and C does nothing",
          url="#game=hn", ready="!!window.__app", init=_INIT % "{double: true, charge: true}", steps=_STEPS(_FUN),
          expect="S.r[0] >= 0.9 && S.r[0] <= 1.02 && S.r[1] > 10 && S.r[2][0] < 0.01 && S.r[2][1] === S.r[2][2] && S.r[2][3] > 3 && S.r[3] >= 0.9 && S.r[3] <= 1.02 && S.r[4] === 0 || (console.log(JSON.stringify(S.r)), false)"),
 ]
@@ -37,8 +37,8 @@ CHECKS = [
 # 2.6–3.4 m wall (the scene's mapped buildings that tall: the one nearest the start) with W held catches its edge (ledge grab: hanging with the feet 1.8 m under it) and Space climbs onto the
 # roof.
 _FUN2 = ("(async () => { " + _H +
-         " const p0 = [G.px, G.py]; k('keydown', 'k'); await T(1100); k('keyup', 'k'); await until(() => G.fun.b.air && G.fun.b.vz < 1, 120000);"
-         " k('keydown', 'g'); k('keyup', 'g'); await game(0.1); const a = [G.px, G.py, G.funZ, G.fun.t]; await game(1); const e = [G.px, G.py, G.funZ, G.fun.t], s = e[3] - a[3];"
+         " const p0 = [G.px, G.py]; k('keydown', 'c'); await T(1100); k('keyup', 'c'); await until(() => G.fun.b.air && G.fun.b.vz < 1, 120000);"
+         " k('keydown', 'x'); k('keyup', 'x'); await game(0.1); const a = [G.px, G.py, G.funZ, G.fun.t]; await game(1); const e = [G.px, G.py, G.funZ, G.fun.t], s = e[3] - a[3];"
          " const glide = [Math.round(Math.hypot(e[0] - a[0], e[1] - a[1]) / s * 10) / 10, Math.round((a[2] - e[2]) / s * 10) / 10, G.fun.b.glide];"
          " await until(() => !G.fun.b.air, 120000);"
          " let t = null, best = Infinity; for (const row of G.C.buildings || []) { if (row[0] < 26 || row[0] > 34) continue; for (let q = 2; q + 3 < row.length; q += 2) { const mx = (row[q] + row[q + 2]) / 2, my = (row[q + 1] + row[q + 3]) / 2, ex = row[q + 2] - row[q], ey = row[q + 3] - row[q + 1], L = Math.hypot(ex, ey); if (L < 3) continue; for (const sg of [1, -1]) { const x = mx + ey / L * sg, y = my - ex / L * sg, w = W.block.wall(x, y, 1.2), d = Math.hypot(x - p0[0], y - p0[1]); if (d < best && w && w.d > 0.8 && w.h >= 2.6 && w.h <= 3.4 && !W.solid(x, y, 0.5)) { best = d; t = [x, y, w]; } } } }"
@@ -101,8 +101,8 @@ _PROMPT = ("(async () => { " + _H +
            " if (!spot) return ['no spot'];"
            " const home = async () => { G.px = spot[0]; G.py = spot[1]; G.fun.b = null; await game(0.6); await until(P, 20000); return P(); };"
            " const before = await home();"
-           " k('keydown', 'k'); await T(1100); k('keyup', 'k'); await until(() => G.fun.b?.air && G.funZ > 1, 60000); await game(0.4); const jump = [G.air, P()];"
-           " k('keydown', 'g'); k('keyup', 'g'); await until(() => G.fun.b.glide, 20000); await game(0.4);"
+           " k('keydown', 'c'); await T(1100); k('keyup', 'c'); await until(() => G.fun.b?.air && G.funZ > 1, 60000); await game(0.4); const jump = [G.air, P()];"
+           " k('keydown', 'x'); k('keyup', 'x'); await until(() => G.fun.b.glide, 20000); await game(0.4);"
            " const glide = [G.fun.b.glide, P(), Math.hypot(G.px - spot[2].x, G.py - spot[2].y) < spot[2].r];"
            " await until(() => !G.fun.b.air, 120000); const after = await home();"
            " return [before, jump, glide, after]; })()")

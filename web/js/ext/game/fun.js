@@ -24,9 +24,9 @@ export const TOYS = [
   { id: "swing", key: "r", label: "Web swing", hint: "Hold to swing from the building ahead" },
   { id: "wallrun", key: null, label: "Wall run", hint: "Hold the run key beside a wall in the air; jump to kick off" },
   { id: "double", key: null, label: "Double jump", hint: "Jump again in the air" },
-  { id: "glider", key: "g", label: "Glider", hint: "Press in the air to open or stow it" },
+  { id: "glider", key: "x", label: "Glider", hint: "Press in the air to open or stow it" },
   { id: "ledge", key: null, label: "Ledge grab", hint: "Catch edges on your own; jump climbs up, walking away lets go" },
-  { id: "charge", key: "k", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
+  { id: "charge", key: "c", label: "Charge jump", hint: "Hold on the ground, release to launch (up to 12 m)" },
 ];
 export const JUMP_KEY = " ";
 // (owner 2026-12-08, as the reference: the master switch is off by default and every toy under it on. Settings saved before

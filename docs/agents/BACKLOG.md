@@ -281,6 +281,11 @@ Handoff 2026-12-01 (previous session):
   Repro: the default 2D map with __app.cam scale 12, x 5040, y 4060 (shots in the f5-hue PR). Decide whether sites may stand on city hexes or
   sit on the nearest free hex by distance to their own point.
 
+- OWNER QUESTION, later (2026-12-06): C14 street tiles outside the 2D city hexes. Since the C14 fix the archive
+  covers every z12 tile under a built city hex (tests/test_game_streets.py NoNullCityTile), but towns and villages
+  outside the hexes still have no tile beyond the scene discs and travel corridors: 48.8k z12 tiles inside Việt Nam
+  with GHSL built-up ≥ 32 of 64 100 m pixels (101.9k at ≥ 16) are absent. Covering the ≥ 32 set roughly doubles the
+  archive (~800 MB on the CDN, upload by the owner) and the build (~4-5 h). Ask the owner before doing it.
 - Zoom brief PR A (2026-12-06), left for later:
   - DATA (archive build): the C14 street-tile archive has no tile at 1135–1138 / 1804–1807 (west TP.HCM, ~5 km west of
     Dinh Độc Lập; getTile → null). There the city's block art stays inside the real footprints at s 25–40 (the owner's

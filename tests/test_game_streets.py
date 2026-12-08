@@ -48,6 +48,38 @@ class TileSet(unittest.TestCase):
             self.assertEqual(k in want, c["id"] != "hoang-sa", c["id"])
 
 
+    @unittest.skipUnless(shutil.which("node"), "node missing")
+    def test_city_hexes_covered(self):
+        """Every z12 tile under a built 2D city hex is selected (the map's city art steps aside for footprints there)."""
+        city = gs.city_tiles()
+        self.assertGreater(len(city), 10_000)
+        self.assertFalse(city - set(gs.tileset()) - {k for k in city if gs.occupied(k)})
+
+
+def built_entries():
+    """The manifest's archives present locally: the live one and a pending build (not uploaded yet)."""
+    if not MAN.exists():
+        return []
+    m = json.loads(MAN.read_text())
+    return [e for e in (m, m.get("pending")) if e and (ROOT / "web" / e["archive"]["dev_url"]).exists()]
+
+
+class NoNullCityTile(unittest.TestCase):
+    @unittest.skipUnless(built_entries() and shutil.which("node"), "no local street archive")
+    def test_no_null_tile_under_a_city_hex(self):
+        """Under a built city hex an archive tile is never null: it is in the archive or, empty in the source (no street,
+        no building), listed in totals.city_empty by the build."""
+        from pmtiles.reader import MmapSource, all_tiles
+        city = gs.city_tiles()
+        for e in built_entries():
+            with open(ROOT / "web" / e["archive"]["dev_url"], "rb") as f:
+                have = {(x, y) for (z, x, y), _ in all_tiles(MmapSource(f))}
+            empty = {tuple(k) for k in e["totals"].get("city_empty", [])}
+            self.assertFalse(empty & have, "a tile listed empty holds data")
+            null = sorted(k for k in city - have - empty if not gs.occupied(k))
+            self.assertEqual(len(null), 0, f"{e['archive']['file']}: {len(null)} null tiles under city hexes, e.g. {null[:5]}")
+
+
 @unittest.skipUnless(MAN.exists() and (ROOT / "web" / json.loads(MAN.read_text())["archive"]["dev_url"]).exists() if MAN.exists() else False,
                      "local street archive missing")
 class Archive(unittest.TestCase):

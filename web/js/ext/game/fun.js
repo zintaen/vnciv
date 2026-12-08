@@ -14,6 +14,7 @@ export const CHARGE_S = 1.1, V_CHARGE = [8.6, 27.7]; // held this long to full; 
 export const V_GLIDE = 12, SINK = 2.2, GLIDE_TAU = 0.8, GLIDE_TAU_Z = 1 / 3; // m/s ahead and down, eased to with these time constants (s): the reference's, measured
 // (acceptance 2026-12-08): opened while rising, its climb dies in ~0.5 s (ours took 1.2 s and rose 1.8 m more)
 export const CHARGE_PACE = [1.4, 2.1], V_CHARGE_FWD = [7.4, 9.1]; // m/s: the walk / run while the charge is held (a crouched creep), and the launch's speed along the walk (the reference's)
+export const ROLL_S = 0.6, V_ROLL = 3; // a web flight's landing: a forward roll this long (s), from this speed (m/s) to 0 (~0.9 m on)
 export const V_WALL = 9, WALL_S = 1, WALL_UP = 3.5, WALL_G = [1.7, 9.7], WALL_TIRE = 0.75; // m/s along a wall for at most 1 s a flight; up at first, then a light pull (m/s²) that turns full after 0.75 s
 export const WEB_M = 60, V_ZIP = 40, ZIP_S = 0.17, WEB_S = 1, AIM_DOWN = 0.03, AIM_ZONE = 0.3; // the web's reach (m); the launch across the ground (m/s); the line's flight (s); from a shot to the next (s: the reference's cooldown, from the shot); the aim under the view's rest, and how far under it a hook is sought (rad)
 const HANDS = 1.9, REACH = 0.6, CLIMB_S = 0.55; // m: a hanging body's feet under the edge, and how far its hands find one; the pull up (s)
@@ -69,7 +70,7 @@ export function panel(el, s, onChange, K) {
 /** The figure's clip for a body's state (tools/blender/chars.py's fun clips, people-fun), or null for the walk's gait:
  *  the pull up, the hang, the glider (arms up on its bar: the clip shows the glider prop), then rising or falling. A
  *  wall run keeps the gait (its legs run along the wall). */
-export const poseOf = (b) => (b.climb ? "climb" : b.hang ? "hang" : b.glide ? "glide" : b.wall || !(b.air || b.zip) ? null : b.vz > -2 ? "jump" : "fall");
+export const poseOf = (b) => (b.roll > 0 ? "jump" : b.climb ? "climb" : b.hang ? "hang" : b.glide ? "glide" : b.wall || !(b.air || b.zip) ? null : b.vz > -2 ? "jump" : "fall");
 
 /** The web's line, clearly seen (the reference's is a ribbon, not a hairline): a white cord WEB_R m thick from the hand
  *  (or the head) toward the hook, shooting out over the zip (ZIP_S), hidden otherwise. set(b, ground, hand): follow the
@@ -108,7 +109,7 @@ export function target(b, env, yaw, e) {
 
 // --- physics ---------------------------------------------------------------------------------------------------------------
 /** A body's fun state at (x, y) on the ground. */
-export const body = (x, y) => ({ x, y, z: 0, vz: 0, vx: 0, vy: 0, h: 0, gs: 0, air: false, jumps: 0, glide: false, hang: null, grabT: 0, wallT: 0, wall: null, rope: null, zip: null, webT: 0, launch: false, climb: null, fly: false });
+export const body = (x, y) => ({ x, y, z: 0, vz: 0, vx: 0, vy: 0, h: 0, gs: 0, air: false, jumps: 0, glide: false, hang: null, grabT: 0, wallT: 0, wall: null, rope: null, zip: null, webT: 0, launch: false, climb: null, fly: false, web: false, roll: 0 });
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Move (x, y) by (dx, dy) at height z in steps of ≤ SUB m, sliding along what is solid there; → whether it was stopped. */
@@ -140,6 +141,13 @@ export function step(b, env, inp, dt) {
     if (k >= 1) Object.assign(b, { climb: null, air: false, jumps: 0, vz: 0 });
     return true;
   }
+  if (b.roll > 0) { // a web flight's landing roll (the reference's): on along the landing's heading, slowing to a stop; no input meanwhile
+    const v = V_ROLL * b.roll / ROLL_S;
+    b.roll = Math.max(0, b.roll - dt);
+    moveXY(b, Math.sin(b.h) * v * dt, Math.cos(b.h) * v * dt, env.solidAt);
+    b.z = Math.max(b.z, env.top(b.x, b.y, R));
+    return true;
+  }
   // a jump while the web's line is still flying calls the shot off (the reference): an ordinary jump instead of the launch
   if (b.zip && pressed.has("jump")) b.zip = b.rope = null;
   // the web (held): a shot where the view aims (target), then another each WEB_S while held
@@ -153,7 +161,7 @@ export function step(b, env, inp, dt) {
     if (b.air) { moveXY(b, b.vx * dt, b.vy * dt, env.solidAt); b.z = Math.max(env.top(b.x, b.y, R), b.z + b.vz * dt); }
     if (z.t < ZIP_S) return true;
     const dx = z.x - b.x, dy = z.y - b.y, T = Math.max(0.15, Math.hypot(dx, dy) / V_ZIP);
-    Object.assign(b, { vx: dx / T, vy: dy / T, vz: (z.z - b.z + 0.5 * G * T * T) / T, air: true, jumps: 1, launch: true, fly: true, zip: null, rope: null });
+    Object.assign(b, { vx: dx / T, vy: dy / T, vz: (z.z - b.z + 0.5 * G * T * T) / T, air: true, jumps: 1, launch: true, fly: true, web: true, zip: null, rope: null });
     return true;
   }
   if (!b.air) {
@@ -165,7 +173,7 @@ export function step(b, env, inp, dt) {
       const m = Math.hypot(want[0], want[1]); // (a charge launch carries on along the walk at the reference's speed; the air steer takes it on toward the run's)
       if (v0 !== V_JUMP && m > 0.1) { const k = V_CHARGE_FWD[inp.run ? 1 : 0] / m; b.vx *= k; b.vy *= k; }
     }
-    else if (b.z < 0.05) { b.z = 0; return false; } // on the ground: the mode's own walk
+    else if (b.z < 0.05) { b.z = 0; b.web = false; return false; } // on the ground: the mode's own walk
     else { // on a roof: walk, step up ≤ 0.5 m, off the edge falls
       moveXY(b, want[0] * dt, want[1] * dt, env.solidAt);
       const f = env.top(b.x, b.y, R);
@@ -217,6 +225,7 @@ export function step(b, env, inp, dt) {
   }
   const f = env.top(b.x, b.y, R);
   if (b.z <= f && b.air && z0 > f && b.launch) { const o = (f - b.z) / (z0 - b.z); b.x -= b.vx * dt * o; b.y -= b.vy * dt * o; } // (a web's launch lands where its arc meets the ground, not a frame past it: 40 m/s is 1.3 m a frame at 30 fps)
+  if (b.z <= f && b.web && b.vz < -6) { b.roll = ROLL_S; b.h = Math.hypot(b.vx, b.vy) > 0.5 ? Math.atan2(b.vx, b.vy) : heading; b.web = false; } // (a web flight lands rolling; one landing softly on a roof keeps it for the next drop)
   if (b.z <= f) { Object.assign(b, { z: f, vz: 0, air: false, jumps: 0, glide: false, wall: null, wallT: 0, rope: null, fly: false, launch: false }); return true; }
   // a ledge the hands reached or passed this frame (rising or falling), the walk pushing toward its wall (not the edge
   // just walked off): hang from it

@@ -63,6 +63,17 @@ function detach(S) {
   S.fun = null; S.funZ = 0; cap(S);
 }
 
+/** A web flight's landing roll (fun.js b.roll): the figure turns once head over heels about its waist, in the air's tucked
+ *  clip; upright again otherwise. After mode.js placed it this frame (position and heading). */
+const Y = new Vector3(0, 1, 0), O = new Vector3(), WAIST = 0.9;
+function roll(S, b) {
+  const me = S.me;
+  if (!me) return;
+  if (!(b?.roll > 0)) { if (me.rotation.x) me.rotation.x = 0; return; }
+  const a = 2 * Math.PI * (1 - b.roll / S.fun.m.ROLL_S);
+  me.rotation.order = "YXZ"; me.rotation.x = a; // (pitched forward about its own side axis, after the heading)
+  me.position.add(O.set(0, WAIST * (1 - Math.cos(a)), -WAIST * Math.sin(a)).applyAxisAngle(Y, me.rotation.y)); // (about the waist, not the feet)
+}
 /** The plain jump (Space; a touch screen's ⤒ button), fun mode on or off (owner 2026-12-07): the first press fetches fun.js and
  *  jumps once it is in. On foot only; in the air E does nothing (mode.js: S.air). */
 export function jump(S) {
@@ -104,6 +115,7 @@ register("feature", {
   /** After the figure is placed and posed this frame (mode.js): the web leaves its right hand as drawn now. */
   frame: (S) => {
     const F = S.fun, b = F?.b;
+    roll(S, b);
     if (!b || !F.line) return;
     const hand = b.rope && S.me?.getObjectByName("hand_R");
     if (hand) S.me.updateMatrixWorld(true);
@@ -132,7 +144,8 @@ register("feature", {
     aimAt(S, F, b, W);
     if (!mine) return;
     S.px = b.x; S.py = b.y;
-    if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)
+    if (b.roll > 0) S.ph = b.h; // (rolling on along the landing's heading)
+    else if (b.hang) S.ph = Math.atan2(-b.hang.nx, -b.hang.ny); // (facing the wall it hangs from)
     else if (b.air && Math.hypot(b.vx, b.vy) > 0.5) S.ph = Math.atan2(b.vx, b.vy);
     else if (s) S.ph = s[2];
     S.fresh = false;

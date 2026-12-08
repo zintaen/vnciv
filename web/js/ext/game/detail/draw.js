@@ -23,7 +23,7 @@ import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
-import { polyGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
+import { polyGrid, segGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
 
@@ -381,6 +381,18 @@ export function createDetail(o) {
     for (const e of at(X, Y, r)) { e.grid ??= polyGrid(e.plan.all, 2); if (e.grid.touch(X - e.ox, Y - e.oy, r)) return true; }
     return false;
   }
+  /** The height of a street tile's water surface at scene point (x, y) (its OSM water areas and waterways as drawn
+   *  above: 0.12 m over the tile's ground), or null on dry ground: the player swims there (world.js water). */
+  function wet(x, y) {
+    const [X, Y] = F().toM(x, y);
+    for (const e of at(X, Y)) {
+      if (!e.lift) continue;
+      e.wet ??= [polyGrid(e.plan.water || []), segGrid((e.plan.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
+      const u = X - e.ox, v = Y - e.oy;
+      if (e.wet[0].inside(u, v) >= 0 || e.wet[1].clear(u, v, 1) < 0) return e.lift(u, v) - LIFT + 0.12;
+    }
+    return null;
+  }
   /** A street tile's thing (a trunk, a post, a stall: its plan's things, world/place.js occupancy discs) within r of scene
    *  point (x, y): the player's way off the square (world.js solid). */
   function solid(x, y, r = 0.4) {
@@ -465,7 +477,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, ray, top, wall, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

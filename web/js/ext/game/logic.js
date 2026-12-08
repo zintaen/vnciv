@@ -194,8 +194,8 @@ export function step(x, y, input, yaw, speed, dt, half) {
  * with time constant TAU: 95 % of the speed in 0.25 s, and a stop within speed × TAU (0.75 m from a 9.3 m/s run). → a
  * step's [x, y, heading] (kept inside ±half as step), or null once at rest. */
 export const TAU = 0.083;
-export function glide(x, y, vel, input, yaw, speed, dt, half) {
-  const w = step(0, 0, input, yaw, speed, 1, Infinity) || [0, 0], k = 1 - Math.exp(-dt / TAU);
+export function glide(x, y, vel, input, yaw, speed, dt, half, tau = TAU) {
+  const w = step(0, 0, input, yaw, speed, 1, Infinity) || [0, 0], k = 1 - Math.exp(-dt / tau);
   vel[0] += (w[0] - vel[0]) * k; vel[1] += (w[1] - vel[1]) * k;
   if (Math.hypot(vel[0], vel[1]) < 0.05) { vel[0] = vel[1] = 0; return null; }
   const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));

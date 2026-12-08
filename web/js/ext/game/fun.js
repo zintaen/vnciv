@@ -4,7 +4,7 @@
 // (world.js block.top) is a floor, a wall above the feet is solid (world.js solidAt): never through a solid.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { BufferGeometry, BufferAttribute, Mesh, MeshLambertMaterial, DoubleSide, Line, LineBasicMaterial } from "../../vendor/three/three.module.js";
+import { CylinderGeometry, Mesh, MeshBasicMaterial, Vector3 } from "../../vendor/three/three.module.js";
 
 export const G = 22.2; // m/s²: a 1.0 m apex after 0.3 s, 0.6 s in the air
 export const V_JUMP = Math.sqrt(2 * G * 1.0);
@@ -64,28 +64,29 @@ export function panel(el, s, onChange, K) {
   };
 }
 
-/** The glider's wing (a 3.2 m delta of cloth over the head; the figure's own axes: +z ahead), hidden until opened. */
-export function wing() {
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array([0, 0.25, 1.1, -1.6, 0, -0.6, 0, 0.1, -0.2, 0, 0.25, 1.1, 0, 0.1, -0.2, 1.6, 0, -0.6]), 3));
-  g.computeVertexNormals();
-  const m = new Mesh(g, new MeshLambertMaterial({ color: 0xc8553d, side: DoubleSide }));
-  m.position.y = 2.2; m.visible = false;
-  return m;
-}
+/** The figure's clip for a body's state (tools/blender/chars.py's fun clips, people-fun), or null for the walk's gait:
+ *  the pull up, the hang, the glider (arms up on its bar: the clip shows the glider prop), then rising or falling. A
+ *  wall run keeps the gait (its legs run along the wall). */
+export const poseOf = (b) => (b.climb ? "climb" : b.hang ? "hang" : b.glide ? "glide" : b.wall || !(b.air || b.zip) ? null : b.vz > -2 ? "jump" : "fall");
 
-/** The web's line: from the hand toward the hook, shooting out over the zip (ZIP_S), hidden otherwise. set(b, ground): follow the body. */
+/** The web's line, clearly seen (the reference's is a ribbon, not a hairline): a white cord WEB_R m thick from the hand
+ *  (or the head) toward the hook, shooting out over the zip (ZIP_S), hidden otherwise. set(b, ground, hand): follow the
+ *  body; hand a Vector3 in the world (the figure's right hand) or null. */
+export const WEB_R = 0.05;
 export function line() {
-  const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(6), 3));
-  const l = new Line(g, new LineBasicMaterial({ color: 0xf2efe6 }));
+  const g = new CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, 0.5, 0); // (a unit cord along +y, scaled to the segment)
+  const l = new Mesh(g, new MeshBasicMaterial({ color: 0xf6f3ea }));
+  const a = new Vector3(), d = new Vector3(), Y = new Vector3(0, 1, 0);
   l.frustumCulled = false; l.visible = false;
-  l.set = (b, ground) => {
+  l.set = (b, ground, hand = null) => {
     l.visible = !!b.rope;
     if (!b.rope) return;
-    const p = g.attributes.position.array, k = Math.min(1, b.rope.t / ZIP_S + 0.15), h = b.z + 1.7;
-    p.set([b.x, ground + h, -b.y, b.x + (b.rope.x - b.x) * k, ground + h + (b.rope.z - h) * k, -(b.y + (b.rope.y - b.y) * k)]);
-    g.attributes.position.needsUpdate = true;
+    const k = Math.min(1, b.rope.t / ZIP_S + 0.15);
+    if (hand) a.copy(hand); else a.set(b.x, ground + b.z + 1.7, -b.y);
+    d.set(b.rope.x, ground + b.rope.z, -b.rope.y).sub(a).multiplyScalar(k);
+    const n = d.length();
+    l.position.copy(a); l.scale.set(WEB_R, Math.max(n, 1e-3), WEB_R);
+    l.quaternion.setFromUnitVectors(Y, n > 1e-6 ? d.divideScalar(n) : Y);
   };
   return l;
 }

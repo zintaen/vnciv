@@ -182,7 +182,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | Chăm | Ninh Thuận, Bình Thuận; An Giang, Tây Ninh | central_coast, mekong | long áo dài sewn closed (no side slits) over a skirt (white for young, black for married women), headscarf (the woven chest / waist belts and earrings belong to the festival set: not modelled) | `walker_cham_f` (dress = paint A) | [Áo dài Chăm hút hồn du khách](https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html) |
 | Khmer (Nam Bộ) | Sóc Trăng, Trà Vinh, An Giang, Kiên Giang, Bạc Liêu | mekong | everyday dress like the Kinh (dark trousers, light shirt); the sampot is festival / wedding dress | not modelled separately: the everyday characters cover it (monks: another kit) | [Khmer costumes](https://english.vov.vn/en/culture/khmer-costumes-313773.vov) |
 
-## Contents (mirrors chars.json; total 2697 kB)
+## Contents (mirrors chars.json; total 2722 kB)
 
 
 ### Characters
@@ -219,6 +219,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `walk` | 1.0 | yes | 1.4 | — | feet |
 | `run` | 0.7 | yes | 3.8 | — | feet |
 | `sprint` | 0.6 | yes | 9.3 | — | feet |
+| `dash` | 0.5666666666666667 | yes | 12.0 | — | feet |
 | `talk` | 3.0 | yes | — | — | feet |
 | `sit` | 5.0 | yes | — | — | feet |
 | `ride` | 2.0 | yes | — | — | seat |
@@ -233,6 +234,12 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `sell` | 4.0 | yes | — | — | feet |
 | `idle_old` | 4.0 | yes | — | — | feet |
 | `walk_old` | 1.3 | yes | 0.7 | — | feet |
+| `glide` | 2.0 | yes | — | glider | air |
+| `jump` | 1.0 | yes | — | — | air |
+| `fall` | 1.2 | yes | — | — | air |
+| `hang` | 2.0 | yes | — | — | air |
+| `climb` | 0.55 | yes | — | — | air |
+| `swim` | 1.3 | yes | 1.5 | — | water |
 
 ### Vehicles
 
@@ -283,3 +290,4 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `hat_helmet` | head | 234 | mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap |
 | `hat_cap` | head | 154 | cap with a peak |
 | `hat_hard` | head | 198 | hard hat (worker): dome with a brim |
+| `glider` | spine | 474 | fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four cords to a bamboo bar held in both hands |

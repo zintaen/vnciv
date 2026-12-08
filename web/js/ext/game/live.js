@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO } from "./chars.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
 import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
@@ -26,9 +26,12 @@ const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk wit
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
 // keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
 export const WALK = 4.7, RUN = 9.3; // m/s, the player (owner 2026-12-06: the reference's pace); NPCs keep their own true speeds
+/** m/s: the run key with fun mode on, and swimming [the walk key, the run key] (the reference's, measured on its own
+ *  player state: 12.0 running in fun mode; 1.5 and 2.3 swimming). */
+export const RUN_FUN = 12, SWIM = [1.5, 2.3];
 /** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
- *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN. */
-export const paceOf = (id) => (id === "elder" ? [1.6, 1.6] : [WALK, RUN]);
+ *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
+export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
@@ -139,7 +142,19 @@ export function createLive(S) {
     const o = c.object;
     o.userData.char = c; o.userData.top = c.top;
     const pace = paceOf(id);
-    o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * pace[run ? 1 : 0]); c.update(dt); };
+    // f (the player's own figure, mode.js): {v: its true speed (m/s), pose: a clip in place of the gait (fun mode's air
+    // poses, swimming: fun.js poseOf), rate: that clip's speed (m/s) to keep its stroke with the ground}; a pose clip
+    // not yet loaded keeps the gait: people-fun (the poses, the glider, the dash) is fetched at the first pose or the first
+    // run past the sprint (fun mode's). Others: k 0..1 of their walk or run pace.
+    let asked = false;
+    o.userData.anim = (dt, k, run, f = null) => {
+      if (!asked && (f?.pose || f?.v > DASH_LO)) { asked = true; loadPart("people-fun"); }
+      if (!o.userData.seated) {
+        if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, 0.15); if (f.rate) a.timeScale = Math.max(0.5, f.v / f.rate); }
+        else c.move(f ? f.v : k * pace[run ? 1 : 0]);
+      }
+      c.update(dt);
+    };
     o.userData.dispose = () => c.dispose();
     return o;
   }

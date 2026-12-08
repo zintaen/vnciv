@@ -8,6 +8,11 @@
    "bytes": 190866,
    "glb_bytes": 617928
   },
+  "people-fun": {
+   "file": "people-fun.glb.gz",
+   "bytes": 25800,
+   "glb_bytes": 116060
+  },
   "people-lod1": {
    "file": "people-lod1.glb.gz",
    "bytes": 153265,
@@ -164,7 +169,7 @@
    "glb_bytes": 435848
   }
  },
- "total_bytes": 2761918,
+ "total_bytes": 2787718,
  "faces": {
   "face_m1": {
    "verts": 1455,
@@ -1653,6 +1658,16 @@
    "ground": "feet",
    "flight": true
   },
+  "dash": {
+   "duration": 0.5666666666666667,
+   "loop": true,
+   "speed": 12.0,
+   "stride": 6.8,
+   "keepProps": true,
+   "ground": "feet",
+   "flight": true,
+   "file": "people-fun"
+  },
   "talk": {
    "duration": 3.0,
    "loop": true,
@@ -1748,6 +1763,46 @@
    "stride": 0.91,
    "keepProps": true,
    "ground": "feet"
+  },
+  "glide": {
+   "duration": 2.0,
+   "loop": true,
+   "ground": "air",
+   "props": [
+    "glider"
+   ],
+   "file": "people-fun"
+  },
+  "jump": {
+   "duration": 1.0,
+   "loop": true,
+   "ground": "air",
+   "file": "people-fun"
+  },
+  "fall": {
+   "duration": 1.2,
+   "loop": true,
+   "ground": "air",
+   "file": "people-fun"
+  },
+  "hang": {
+   "duration": 2.0,
+   "loop": true,
+   "ground": "air",
+   "file": "people-fun"
+  },
+  "climb": {
+   "duration": 0.55,
+   "loop": false,
+   "ground": "air",
+   "file": "people-fun"
+  },
+  "swim": {
+   "duration": 1.3,
+   "loop": true,
+   "speed": 1.5,
+   "ground": "water",
+   "file": "people-fun"
   }
  },
  "props": {
@@ -1792,6 +1847,13 @@
    "note": "hard hat (worker): dome with a brim",
    "verts": 169,
    "tris": 198
+  },
+  "glider": {
+   "bone": "spine",
+   "note": "fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four cords to a bamboo bar held in both hands",
+   "verts": 748,
+   "tris": 474,
+   "file": "people-fun"
   }
  },
  "vehicles": {

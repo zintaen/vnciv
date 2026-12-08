@@ -18,7 +18,7 @@
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
-  AnimationMixer, BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, LoopRepeat, Matrix3,
+  AnimationMixer, BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshLambertMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
@@ -42,7 +42,11 @@ export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
 export function manifest() {
-  return (man ??= E().fetch(url("chars.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((m) => { if (!m) man = null; return m; })); // (null: asked again next time)
+  return (man ??= E().fetch(url("chars.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((m) => {
+    if (!m) man = null; // (null: asked again next time)
+    for (const c of Object.values(m?.clips || {})) if (c.file) c.lazy = true; // (a lazy part's clips (people-fun): resident once loadPart(file) ingested it)
+    return m;
+  }));
 }
 
 async function glb(file) {
@@ -319,12 +323,22 @@ export function loadChar(id) {
   if (L.chars.has(id)) return Promise.resolve(true);
   if (!L.m.characters[id]) return Promise.resolve(false);
   const lb = L;
-  return Promise.all(charFiles(lb.m, id).map((k) => {
-    if (!lb.parts.has(k)) lb.parts.set(k, glb(lb.m.files[k].file).then((g) => { ingest(lb, g); return true; })
-      .catch((e) => { console.warn("game chars:", e.message); lb.parts.delete(k); return false; })); // (tried again next time)
-    return lb.parts.get(k);
-  })).then(() => lb.chars.has(id));
+  return Promise.all(charFiles(lb.m, id).map(loadPart)).then(() => lb.chars.has(id));
 }
+
+/** A people part (chars.json `files` key) into the library once: a character's LOD0 or hair, or people-fun (fun mode's
+ * clips and the glider, fetched when fun mode is first used or the player first swims); its clips play from then on
+ * (gaitMix leaves a lazy gait clip out until then). Resolves false without loadChars() or on a failed fetch (tried
+ * again next time). */
+export function loadPart(k) {
+  const lb = L;
+  if (!lb?.m.files[k]) return Promise.resolve(false);
+  if (!lb.parts.has(k)) lb.parts.set(k, glb(lb.m.files[k].file).then((g) => { ingest(lb, g); for (const c of Object.values(lb.m.clips)) if (c.file === k) c.lazy = false; return true; })
+    .catch((e) => { console.warn("game chars:", e.message); lb.parts.delete(k); return false; }));
+  return lb.parts.get(k);
+}
+/** Whether a clip can play now (its part loaded). */
+export const hasClip = (name) => !!L?.clips.has(name);
 
 /** "real" or "clean" (weak devices): swaps the people's material, live characters included; before loadChars()
  * resolved, the quality it loads with (look/shade.js's tier, through mode.js). */
@@ -355,6 +369,10 @@ export const IDLE_LO = 0.15, IDLE_HI = 0.6;
 /** m/s (reference size): the run lengthens into the sprint between these (the player's 4.7 m/s walk key is a run,
  * its 9.3 m/s run key a sprint: live.js WALK / RUN; the cadence stays ~3.3 steps/s, the stride grows). */
 export const RUN_LO = 5, RUN_HI = 8.5;
+/** m/s (reference size): the sprint lengthens into the dash between these (fun mode's 12 m/s run key, live.js RUN_FUN:
+ * the reference's 3.5 steps/s of 3.4 m there; the 9.3 m/s run without fun mode stays the sprint). The dash is in a lazy
+ * part (people-fun): until it is loaded the sprint plays on faster, feet still planted. */
+export const DASH_LO = 9.5, DASH_HI = 11.5;
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */
 export const gaitClip = (id, speed) => gaitOf(L.m, id, speed);
 /** Pure (chars.json m): the clip plays exactly at the ground speed, timeScale = v / clip speed (no floor: a clip faster
@@ -373,16 +391,16 @@ const sstep = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)
  * phase 0), so a start, a stop or a walk ↔ run change never mixes two gaits out of step and no clip outruns the ground. */
 export function gaitMix(m, id, speed, k = null) {
   const s = m.characters[id], v = Math.abs(speed) / s.scale, al = (n) => s.alias?.[n] || n;
-  const I = al("idle"), W = al("walk"), R = al("run"), P = m.clips[al("sprint")] ? al("sprint") : R;
+  const I = al("idle"), W = al("walk"), R = al("run"), P = m.clips[al("sprint")] ? al("sprint") : R, D = m.clips[al("dash")] && !m.clips[al("dash")].lazy ? al("dash") : P;
   const kw = k ? k[0] : sstep(IDLE_LO, IDLE_HI, v), kr = W === R ? 0 : k ? k[1] : sstep(WALK_MAX - GAIT_BLEND, WALK_MAX + GAIT_BLEND, v);
-  const ks = P === R ? 0 : k ? k[2] : sstep(RUN_LO, RUN_HI, v);
+  const ks = P === R ? 0 : k ? k[2] : sstep(RUN_LO, RUN_HI, v), kd = D === P ? 0 : k ? k[3] ?? 0 : sstep(DASH_LO, DASH_HI, v);
   const w = new Map([[I, 1 - kw]]), add = (n, x) => w.set(n, (w.get(n) || 0) + x);
-  add(W, kw * (1 - kr)); add(R, kw * kr * (1 - ks)); add(P, kw * kr * ks);
+  add(W, kw * (1 - kr)); add(R, kw * kr * (1 - ks)); add(P, kw * kr * ks * (1 - kd)); add(D, kw * kr * ks * kd);
   let st = 0, sw = 0, dom = m.clips[W], dw = -1; // (the blended stride: the striding clips' strides by weight)
   for (const [n, x] of w) { const c = m.clips[n]; if (!c.speed) continue; st += x * c.stride; sw += x; if (x > dw) { dw = x; dom = c; } }
   const stride = sw > 1e-9 ? st / sw : dom.stride;
   const hz = Math.min(v / stride, (GAIT_MAX * dom.speed) / dom.stride);
-  return { w: [...w], hz, k: [kw, kr, ks] };
+  return { w: [...w], hz, k: [kw, kr, ks, kd] };
 }
 /** s: how fast the blend's weights follow the speed (a stop or a Shift goes through the blend zone in a frame or
  * two: the pose changes over ~0.1 s, never in one frame; the cadence follows the speed at once, feet planted). */
@@ -465,7 +483,8 @@ class Character {
     if (!a) {
       const clip = L.clips.get(name);
       if (!clip) throw new Error(`no clip "${name}"`);
-      a = this.mixer.clipAction(clip); a.setLoop(LoopRepeat, Infinity);
+      a = this.mixer.clipAction(clip);
+      if (L.m.clips[name]?.loop === false) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); // (a one-shot clip, the climb: held at its end)
       this.actions.set(name, a);
     }
     return a;

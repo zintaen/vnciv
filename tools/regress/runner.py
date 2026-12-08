@@ -166,6 +166,8 @@ def run(browser, c):
     ctx = browser.new_context(**opts, accept_downloads=True)
     # The weather layer is on by default: serve the GFS fixture instead of the live bucket (deterministic, offline-safe).
     ctx.route(WEATHER, lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
+    # (and its hourly series.json, asked for when the fixture's hour is old: the same fixture, no series → its own hour)
+    ctx.route(WEATHER.replace("now.json", "series.json"), lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
     # live feeds a check fixes (name → doc: the bucket's quakes.json, storms.json …), served instead of the bucket
     for name, doc in (c.get("feeds") or {}).items():
         body = json.dumps(doc(time.time()) if callable(doc) else doc)

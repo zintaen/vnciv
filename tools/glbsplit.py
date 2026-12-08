@@ -39,8 +39,9 @@ def gz(data: bytes) -> bytes:
     return out[:9] + b"\x13" + out[10:]
 
 
-def subset(data: bytes, keep, anims: bool = False) -> bytes:
-    """GLB bytes with only the default scene's top-level nodes n where keep(n) (and all they need)."""
+def subset(data: bytes, keep, anims=False) -> bytes:
+    """GLB bytes with only the default scene's top-level nodes n where keep(n) (and all they need); anims: True (every
+    animation), False, or a predicate on an animation's name."""
     j, b = read_glb(data)
     nodes = j["nodes"]
     roots = [i for i in j["scenes"][j.get("scene", 0)]["nodes"] if keep(nodes[i])]
@@ -139,7 +140,7 @@ def subset(data: bytes, keep, anims: bool = False) -> bytes:
             n["skin"] = skin(n["skin"])
         new_nodes.append(n)
     out_anims = []
-    for a in j.get("animations", []) if anims else []:
+    for a in [a for a in j.get("animations", []) if anims is True or (anims and anims(a["name"]))]:
         ch = [c for c in a["channels"] if c["target"].get("node") in nmap]
         if not ch:
             continue

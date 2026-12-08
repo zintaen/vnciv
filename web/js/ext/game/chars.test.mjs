@@ -84,7 +84,15 @@ assert.ok(L, "loaded on the next call (not disabled until a reload)");
 }
 assert.deepEqual(C.charIds().sort(), Object.keys(man.characters).sort());
 assert.deepEqual(C.vehicleIds().sort(), Object.keys(man.vehicles).sort());
+// people-fun (a lazy part: fun mode's clips, the dash, the glider) is not in the base files; loadPart brings its clips in
+assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).filter((n) => !man.clips[n].file).sort());
+assert.equal(C.hasClip("swim"), false);
+got.length = 0;
+assert.equal(await C.loadPart("people-fun"), true);
+assert.deepEqual(got, [`chars/${man.files["people-fun"].file}`], "loadPart: that part alone");
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).sort());
+assert.ok(C.hasClip("swim") && L.props.has("glider"), "the fun clips and the glider loaded");
+assert.equal(L.m.clips.dash.lazy, false, "the dash now in the gait blend");
 
 const _v = new Vector3();
 /** world positions of the vertices mostly following `bone` (applyBoneTransform answers in the mesh's own space) */
@@ -124,8 +132,8 @@ for (const id of C.charIds()) {
       assert.ok(Math.min(r.L, r.R) > -eps, `${id}/${name} t=${r.t.toFixed(2)}: a foot sinks (${Math.min(r.L, r.R).toFixed(3)})`);
       if (Math.min(r.L, r.R) > eps) air++;
     }
-    // (runs ≤ 30 % in the air; the sprint's long flight ≤ 80 %: a fast run's feet touch down ~0.08 s of every ~0.3 s step)
-    if (clip.flight) assert.ok(air / N <= (name === "sprint" ? 0.8 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
+    // (runs ≤ 30 % in the air; the sprint's and the dash's long flight ≤ 80 %: a fast run's feet touch down ~0.06–0.08 s of every ~0.3 s step)
+    if (clip.flight) assert.ok(air / N <= (name === "sprint" || name === "dash" ? 0.8 : 0.3), `${id}/${name}: airborne ${air}/${N}`);
     else assert.equal(air, 0, `${id}/${name}: floating (${air}/${N} frames with no foot on the ground)`);
     if (clip.speed) { // stance: the sole's points touching the ground move back at the clip's speed (× scale) — fixed in the world
       const v = clip.speed * s, dt = clip.duration / N;

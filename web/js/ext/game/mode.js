@@ -557,6 +557,8 @@ class Session {
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
     }
+    const wc = this.welcome; // the welcome card goes once the player is off: a toy in the air or 15 m walked (the reference's play starts with no card)
+    if (wc && (this.air || Math.hypot(this.px - wc.x, this.py - wc.y) > 15)) { this.welcome = null; const c = this.$(".gm-card"); if (!c.hidden && c.innerHTML === wc.html && !c.matches(":hover, :focus-within")) c.hidden = true; }
     const pose = car || this.cruise ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car || this.cruise ? 0 : moved, pose, rate: pose === "swim" ? SWIM[0] : 0 });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
@@ -854,6 +856,7 @@ class Session {
     ], this.phone || this.el.classList.contains("gm-touch")); // (on a phone: compact, one tap to read)
     // the welcome goes by itself after 12 s (owner 2026-12-06), unless the player is reading it (pointer or focus on it)
     const c = this.$(".gm-card"), html = c.innerHTML;
+    this.welcome = { x: this.px, y: this.py, html }; // (and once the player is off: in the air or 15 m on; update())
     clearTimeout(this.cardT);
     const gone = () => { if (c.hidden || c.innerHTML !== html) return; if (c.matches(":hover, :focus-within")) this.cardT = setTimeout(gone, 4000); else c.hidden = true; };
     this.cardT = setTimeout(gone, 12000);

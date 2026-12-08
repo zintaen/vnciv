@@ -205,7 +205,7 @@ def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
                 "(2 m), rain mm/h (precipitation rate), cloud % (total), u/v m/s (10 m wind towards east/north), "
                 "rh % (2 m). Arrays are row-major from the south-west point, rows going north.",
         "run": iso(c), "fhour": fh, "valid": iso(valid), "generated": iso(now),
-        "grid": GRID, **fields,
+        "grid": GRID, **fields, **({"series": "series.json"} if series else {}),
     })
     text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
     (out_dir / "now.json").write_text(text)

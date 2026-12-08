@@ -30,6 +30,7 @@ class Gfs(unittest.TestCase):
         e = {k: doc[k] for k in ("t", "rain", "cloud", "u", "v", "rh")}
         ok = {"schema": 1, "source": gfs.SOURCE, "generated": doc["generated"], "series": [{"valid": "2026-11-28T14:00:00Z", **e}]}
         gfs.validate_series(ok)
+        gfs.validate({**doc, "series": "series.json"})
         for bad in ({"valid": "x", **e}, {"valid": "2026-11-28T14:00:00Z", **e, "t": [99] * len(e["t"])}):
             with self.assertRaises(ValueError):
                 gfs.validate_series({**ok, "series": [bad]})

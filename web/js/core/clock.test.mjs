@@ -39,9 +39,10 @@ assert.equal(weatherAt(WS, 105.85, 21.03, at + 8 * 3600e3).stale, true); // 2 h 
 assert.equal(freshDoc(WS, at + 8 * 3600e3), null); assert.ok(freshDoc(WS, at + 6.4 * 3600e3));
 assert.equal(pickHour(W, at), W);
 // series.json is fetched only when now.json is more than 1 h from now
-const urls = [], fake = (u) => (urls.push(u), Promise.resolve({ ok: true, json: async () => (u.endsWith("series.json") ? { series: WS.series } : W) }));
-assert.equal((await fetchWeather(fake, {}, at + 0.5 * 3600e3)).series, undefined); assert.equal(urls.length, 1);
-assert.equal((await fetchWeather(fake, {}, at + 5 * 3600e3)).series.length, 6); assert.equal(urls.length, 3);
+const urls = [], fake = (named) => (u) => (urls.push(u), Promise.resolve({ ok: true, json: async () => (u.endsWith("series.json") ? { series: WS.series } : named ? { ...W, series: "series.json" } : W) }));
+assert.equal((await fetchWeather(fake(true), {}, at + 0.5 * 3600e3)).series, "series.json"); assert.equal(urls.length, 1); // fresh: no request
+assert.equal((await fetchWeather(fake(false), {}, at + 5 * 3600e3)).series, undefined); assert.equal(urls.length, 2); // old file, no series named: no request (the 400 from the live bucket)
+assert.equal((await fetchWeather(fake(true), {}, at + 5 * 3600e3)).series.length, 6); assert.equal(urls.length, 4);
 assert.equal(rainLevel(0), 0); assert.equal(rainLevel(20), 1);
 // same place + time ⇒ same answer (both views)
 assert.deepEqual(worldAt(ms, { lon: 106.7, lat: 10.77 }, { living: L, seasons: S, weather: W }), worldAt(ms, { lon: 106.7, lat: 10.77 }, { living: L, seasons: S, weather: W }));

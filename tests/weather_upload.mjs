@@ -23,7 +23,7 @@ assert.equal(await st(req("now.json", { token: "s3cret-tokenX" })), 401);
 assert.equal(await st(req("now.json", { token: null })), 401);
 assert.equal(await st(req("now.json"), (k) => (k === "VNCIV_WEATHER_TOKEN" ? "" : env(k))), 401);
 // names
-for (const ok of ["now.json", "aq.json", "quakes.json", "storms.json", "waves.json", "fires.json", "aq_months.json"]) assert.ok(NAME.test(ok), ok);
+for (const ok of ["now.json", "series.json", "aq.json", "quakes.json", "storms.json", "waves.json", "fires.json", "aq_months.json"]) assert.ok(NAME.test(ok), ok);
 for (const bad of ["", "x.json", "now.json.exe", "../now.json", "runs/../now.json", "runs/20261128T24Z.json", "runs/2026112T16Z.json",
   "Now.json", "now.json/", "/now.json", "other-bucket/now.json", "now.json\n", "runs/20261128T16Z.json", "runs/now.json", "now.json?x", "fires.json.bak", "aq_months2.json", "nature_fires.json"]) assert.ok(!NAME.test(bad), bad);
 assert.equal(await st(req("../secrets.json")), 400);

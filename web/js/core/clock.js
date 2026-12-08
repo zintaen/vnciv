@@ -198,6 +198,14 @@ export const freshDoc = (doc, now = Date.now()) => ((doc = pickHour(doc, now))?.
 export const freshWeather = (w) => (w && !w.stale ? w.value : null);
 /** The live weather file both views read (pipeline/live/gfs.py, refreshed by the weather workflow). */
 export const WEATHER_URL = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
+/** now.json (+ series.json, fetched only when now.json's hour is more than 1 h from now: the cron runs less often than hourly)
+ *  → the doc with `series`, or null. `f` is a fetch; `o` its options. pickHour then uses the nearest hour. */
+export async function fetchWeather(f = globalThis.fetch, o = { credentials: "omit", referrerPolicy: "no-referrer" }, now = Date.now()) {
+  const get = (u) => f(u, o).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const d = await get(WEATHER_URL);
+  if (!d || !(Math.abs(now - Date.parse(d.valid)) > 3600e3)) return d;
+  return { ...d, series: (await get(WEATHER_URL.replace(/now\.json$/, "series.json")))?.series };
+}
 const DOCS_TTL = 30 * 60e3;
 let docs = null, docsAt = 0;
 /** {living, seasons, weather} for worldAt, fetched once and the weather again after 30 min; a missing file = null. */
@@ -207,7 +215,7 @@ export function loadClockDocs({ base = "data/", fetch: f = globalThis.fetch, now
     const prev = docs;
     docsAt = now;
     docs = Promise.all([prev ? prev.then((d) => d.living) : get(`${base}living.json`), prev ? prev.then((d) => d.seasons) : get(`${base}seasons.json`),
-      get(WEATHER_URL, { credentials: "omit", referrerPolicy: "no-referrer" }).then((d) => (d ? { ...d, fetchedAt: now } : null))]).then(([living, seasons, weather]) => ({ living, seasons, weather }));
+      fetchWeather(f, undefined, now).then((d) => (d ? { ...d, fetchedAt: now } : null))]).then(([living, seasons, weather]) => ({ living, seasons, weather }));
   }
   return docs;
 }

@@ -140,6 +140,7 @@ class Session {
       <button type="button" class="gm-btn gm-chatbtn" data-act="chat" data-opens="game-chat" title="${esc(t("Chat (Enter)"))}"><span>${esc(t("Chat"))}</span><kbd>Enter</kbd></button>
       <div class="gm-toast" role="status" aria-live="polite"></div>
       <p class="gm-note"></p>
+      <div class="gm-srclist" role="dialog" aria-label="${esc(t("Sources"))}" hidden></div>
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
@@ -291,8 +292,15 @@ class Session {
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
     // the corner credit (as the reference's one plain line; ODbL needs it) and, for Hoàng Sa, the sovereignty note
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · GHSL${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft · Google Open Buildings" : ""}${this.stream?.detail?.stats?.sources?.includes("mapillary_points") ? " · Mapillary" : ""}`; // (C14, osmfull: the street tiles' sources too)
-    this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
+    // the view's one faint credit line (owner 2026-12-08): "© OpenStreetMap contributors · Sources"; Sources opens the
+    // small glass list of every source (the licences: the attributions one tap away). Hoàng Sa's note leads the line.
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · <button type="button" class="gm-notesrc" aria-expanded="false" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
+    const list = this.$(".gm-srclist"), src = [`© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL)`, "GHSL (European Commission, JRC)"];
+    if (C.buildings_ms?.length || this.stream?.detail) src.push("Microsoft Global ML Building Footprints (ODbL)", "Google Open Buildings (ODbL)"); // (C14, osmfull: the street tiles' sources too)
+    if (this.stream?.detail?.stats?.sources?.includes("mapillary_points")) src.push("Mapillary (CC BY-SA 4.0)");
+    list.id = "gm-srclist"; list.hidden = true;
+    list.innerHTML = `<h3>${esc(t("Sources"))}</h3><ul>${src.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    this.stream.attribution.then((attr) => { if (attr && this.C === C) list.querySelector("ul").insertAdjacentHTML("beforeend", `<li>${esc(attr.slice(Math.max(0, attr.indexOf("produced using"))))}</li>`); });
     this.setDay();
     this.resize();
     this.update(0, performance.now() / 1000); // place the camera, then compile the shaders off the main thread where the browser can
@@ -326,7 +334,9 @@ class Session {
     const el = this.el;
     el.addEventListener("click", (e) => {
       const b = e.target.closest("button");
+      if (!b?.classList.contains("gm-notesrc") && !e.target.closest(".gm-srclist")) this.sources(false); // (a tap elsewhere closes the sources)
       if (!b) return;
+      if (b.classList.contains("gm-notesrc")) return this.sources();
       const a = b.dataset.act;
       if (a && a !== "settings" && b.closest(".gm-setfoot")) this.panel(false); // (a foot pill: the panel makes way for what it opens)
       if (a === "exit") this.exit();
@@ -944,7 +954,16 @@ class Session {
   hud() { if (this.tab === "online" && this.panelOpen?.()) this.renderTab(); }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
+  /** The credit line's sources list: toggle, or on = true / false. → open */
+  sources(on) {
+    const l = this.$(".gm-srclist"), btn = this.$(".gm-notesrc");
+    if (!l) return false;
+    l.hidden = !(on ?? l.hidden);
+    btn?.setAttribute("aria-expanded", String(!l.hidden));
+    return !l.hidden;
+  }
   back() { // Esc: the topmost thing first
+    if (!this.$(".gm-srclist")?.hidden) return this.sources(false);
     if (this.answer("back")) return; // (features/chat.js: the chat panel)
     if (this.panelOpen()) return this.panel(false);
     if (this.dialogOpen() && (this.canClose() || this.restoring)) return this.closeDialog();

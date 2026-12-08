@@ -19,7 +19,7 @@ _HUD = ("(async () => { const G = __game, Q = (s) => document.querySelector(s), 
         " const p = Q('.gm-prompt'); p.hidden = false; p.innerHTML = '<kbd>B</kbd>Test'; const ps = getComputedStyle(p), ks = getComputedStyle(p.querySelector('kbd'));"
         " const prompt = [alpha(ps.backgroundColor) === 0, ps.borderTopStyle === 'none' || parseFloat(ps.borderTopWidth) === 0, ps.textTransform, alpha(ks.backgroundColor) === 0 || ks.display === 'none']; p.hidden = true;"
         " G.toast('Đã đóng dấu: Hà Nội'); await T(100); const toast = (() => { const e = Q('.gm-toast > div:last-child'), s = getComputedStyle(e); return alpha(s.backgroundColor) <= 0.5 && /blur/.test(s.backdropFilter || s.webkitBackdropFilter); })();"
-        " G.px = 133; G.py = -77; for (let i = 0; i < 50 && !(Q('.gm-street').textContent && Q('.gm-ward').textContent); i++) await T(200); const place = [...Q('.gm-place').children].map((e) => e.offsetHeight).every((h) => h > 0 && h < 24);"
+        " G.px = 133; G.py = -77; for (let i = 0; i < 50 && !(Q('.gm-street').textContent && Q('.gm-ward').textContent); i++) await T(200); const place = [...Q('.gm-place').children].map((e) => e.offsetHeight).every((h) => h > 0 && h < (G.el.classList.contains('gm-touch') ? 30 : 24));"
         " const seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
         " const view = ['.gm-srcbtn', '.gm-online', '.gm-ev', '.gm-credit', '.gm-fpbtn'].filter((s) => Q(s)).concat(seen(Q('.gm-exit')) ? ['.gm-exit'] : []);"
         " for (let i = 0; i < 40 && !Q('.gm-aim:not([hidden])'); i++) await T(100); await T(300);"

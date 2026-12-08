@@ -234,7 +234,7 @@ export const CSS = `
   .gm-mini { left: 10px; top: 10px; }
   .gm-place { top: 128px; left: 0; width: 132px; }
   .gm-street { letter-spacing: .06em; }
-  .gm-place > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* (one line each, as the reference's place and area: a long name ends in …) */
+  .gm-street { font-size: 10px; } .gm-ward { font-size: 10px; line-height: 13px; } /* (centred under the minimap and read in full: a long name wraps, as the reference's) */
   /* (the reference's: the clock centred at the top, the minimap in the corner, neither under a bar) */
   .gm-clock b { font-size: 16px; }
   .gm-lmtitle { font-size: 24px; }

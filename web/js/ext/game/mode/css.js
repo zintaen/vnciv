@@ -82,6 +82,11 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-setfoot .gm-btn[hidden] { display: none; }
 .gm-note { position: absolute; right: 8px; bottom: calc(2px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 16px); margin: 0; font: 400 10px var(--sans, system-ui); color: var(--hud-ink); opacity: .55; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
 .gm-note a { color: inherit; }
+.gm-notesrc { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.gm-srclist { position: absolute; right: 8px; bottom: 22px; z-index: 5; width: min(340px, calc(100% - 16px)); max-height: 50%; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font: 300 12px var(--sans, system-ui); }
+.gm-srclist[hidden] { display: none; }
+.gm-srclist h3 { margin: 0 0 6px; font: 400 10px var(--sans, system-ui); letter-spacing: .26em; text-transform: uppercase; opacity: .72; }
+.gm-srclist ul { margin: 0; padding: 0 0 0 14px; } .gm-srclist li { margin: 2px 0; overflow-wrap: anywhere; } .gm-srclist a { color: inherit; }
 .gm-note:has(b) { white-space: normal; } /* (Hoàng Sa: the sovereignty note whole, never cut) */
 .gm-setfoot .gm-btn { background: none; border-color: rgba(246,238,242,.22); border-radius: 999px; padding: 6px 12px; font-size: 12px; letter-spacing: .06em; min-height: 32px; }
 .gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
@@ -159,9 +164,13 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-touch:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: visible; }
 .gm-prompt { bottom: 62px; }
 .gm-prompt kbd { border: 0; min-width: 0; height: auto; padding: 0; margin-right: 14px; font-size: 13px; letter-spacing: .24em; }
-.gm-touch .gm-prompt { bottom: 192px; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); letter-spacing: .06em; text-transform: none; font-size: 14px; }
+.gm-touch .gm-prompt { bottom: 192px; white-space: nowrap; max-width: calc(100% - 168px); overflow: hidden; text-overflow: ellipsis; padding: 10px 20px 10px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); letter-spacing: .06em; text-transform: none; font-size: 14px; }
 .gm-touch .gm-prompt kbd { display: inline-grid; min-width: 26px; height: 26px; margin-right: 12px; border: 1px solid rgba(246,238,242,.7); border-radius: 7px; letter-spacing: 0; }
 .gm-touch .gm-jumpbtn { width: 76px; height: 76px; right: 18px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+:is(.gm-bikebtn, .gm-bubblebtn) { position: absolute; padding: 0; min-height: 0; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.gm-bikebtn { width: 56px; height: 56px; right: 28px; bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+.gm-bubblebtn { width: 48px; height: 48px; right: 32px; bottom: calc(186px + env(safe-area-inset-bottom, 0px)); }
+.gm:has(.gm-set:not([hidden])) :is(.gm-bikebtn, .gm-bubblebtn) { visibility: hidden; }
 .gm-touch .gm-funbtn { right: 106px; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); } .gm-touch .gm-fun-swing { bottom: calc(102px + env(safe-area-inset-bottom, 0px)); }
 .gm-touch .gm-stick { display: block; left: 0; top: 30%; bottom: 0; width: 55%; height: auto; border: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .gm-stick .gm-knob { left: 0; top: 0; width: 0; height: 0; background: none; }

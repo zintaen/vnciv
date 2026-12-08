@@ -4,7 +4,7 @@
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey, keyOf, rebind, keyName } from "../keys.js";
-import { current } from "../mode.js";
+import { current, ICON } from "../mode.js";
 
 const ACTS = [["jump", " ", () => t("Jump")], ["charge", "k", () => t("Charge jump")], ["glider", "g", () => t("Glider")], ["swing", "r", () => t("Web swing")]];
 ACTS.forEach(([action, k, label], i) => addKey({ action, default: k, label, group: () => (action === "jump" ? t("Move") : t("Fun mode")), order: action === "jump" ? 6 : 50 + i })); // (held: features' key hook below; the jump is everyone's, fun mode or not)
@@ -53,7 +53,7 @@ register("feature", {
   open: (S) => {
     if (S.el.classList.contains("gm-touch")) { // a touch screen's jump: the ⤒ button (a keyboard's Space)
       const b = document.createElement("button");
-      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.textContent = "⤒"; b.title = b.ariaLabel = t("Jump");
+      b.type = "button"; b.className = "gm-btn gm-jumpbtn"; b.innerHTML = ICON("M6 14.5l6-6 6 6M7 19h10"); b.title = b.ariaLabel = t("Jump");
       b.addEventListener("pointerdown", (e) => { e.preventDefault(); jump(S); });
       S.el.appendChild(b);
     }

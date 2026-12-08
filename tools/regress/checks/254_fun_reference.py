@@ -101,3 +101,13 @@ _CAMERA = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun: the camera trails as the reference's: ≤ 9 m from the player on the web, ≤ 7 m gliding",
                    url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAMERA),
                    expect="S.r.web <= 9 && S.r.glide <= 7 || (console.log(JSON.stringify(S.r)), false)"))
+# A phone draws 60 fps while fun mode is on (owner 2026-12-08: the toys as smooth as the reference's 60), its 30 otherwise:
+# on with the saved switch; the master switch off in the "Chế độ vui" tab: 30; on again: 60.
+_PHONE60 = ("(async () => { " + _H +
+            " const fps = () => Math.round(G.frameMs * 10) / 10, Q = (s) => document.querySelector(s), on = fps();"
+            " Q('.gm-gear').click(); Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=on]'); i++) await T(100);"
+            " Q('.gm-tabbody [data-fun=on]').click(); const off = fps(); Q('.gm-tabbody [data-fun=on]').click(); const again = fps(); Q('.gm-gear').click();"
+            " return [on, off, again]; })()")
+CHECKS.append(dict(name="fun: a phone draws 60 fps while fun mode is on, 30 when it is off",
+                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=_INIT, steps=_STEPS(_PHONE60),
+                   expect="S.r.join() === '16.7,33.3,16.7' || (console.log(JSON.stringify(S.r)), false)"))

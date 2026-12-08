@@ -409,7 +409,7 @@ class Session {
       knob.style.transform = `translate(${Math.cos(a) * m}px, ${Math.sin(a) * m}px)`;
       this.kick();
     };
-    st.addEventListener("pointerdown", (e) => { sid = e.pointerId; st.setPointerCapture(sid); o = [e.clientX, e.clientY]; const r = st.getBoundingClientRect(); knob.style.left = `${o[0] - r.left}px`; knob.style.top = `${o[1] - r.top}px`; move(e); });
+    st.addEventListener("pointerdown", (e) => { sid = e.pointerId; o = [e.clientX, e.clientY]; const r = st.getBoundingClientRect(); knob.style.left = `${o[0] - r.left}px`; knob.style.top = `${o[1] - r.top}px`; try { st.setPointerCapture(sid); } catch { /* a pointer the browser no longer tracks */ } move(e); });
     st.addEventListener("pointermove", (e) => { if (e.pointerId === sid) move(e); });
     const end = (e) => { if (e.pointerId !== sid) return; sid = null; this.stickIn = [0, 0]; knob.style.transform = ""; };
     st.addEventListener("pointerup", end);

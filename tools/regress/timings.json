@@ -275,5 +275,6 @@
 "world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show": 15,
 "zoom fast: ten quick wheel notches into TP.HCM over a slow network never show the street tiles in part of the view and the block art in the rest": 31,
 "zoom tiers: a square's real buildings draw at s 8 over Hà Nội within 30 s, the view left still": 21,
-"zoom tiers: the indicator names the tier at each bound, + and − (buttons and keys) jump one tier to its scale": 28
+"zoom tiers: the indicator names the tier at each bound, + and − (buttons and keys) jump one tier to its scale": 28,
+"zoom: through a wheel zoom from s 3 into Dinh Độc Lập (models) no figure is drawn over the size law in any frame (upright things at most 2.2 m tall on it)": 45
 }

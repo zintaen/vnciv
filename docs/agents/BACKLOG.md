@@ -15,8 +15,6 @@ item when its fix is on main.
   - NOTE: the terrain "fields" region (render/art/terrain.js smoothFieldKey) still smooths a lone hex to a soft disc
     (e.g. a field hex in Tây Ninh's forest); a real land-use patch, left as is.
 - After hotfix 2ff4dae (models mode, HCM s 6 mid-scroll; see the queue's hotfix screenshots):
-  - **HIGH:** an upright dark slab (~25×70 px) near Dinh Độc Lập and an upright "spindle" at the lower right appear
-    during a wheel zoom. These are probably vessel or vehicle models drawn at the wrong orientation or size mid-gesture.
   - At dusk and night many models render as near-black silhouettes: people, trucks, boxy vehicles about 40 px wide.
     Models need a minimum readable light level at night.
   - Dark whale-like shapes in Côn Đảo's bay: check that the marine life is plausible (kind, size, count).

@@ -424,6 +424,13 @@ Handoff 2026-12-01 (previous session):
   non-linear fog curve (the exponential term systems/sky.js already computes) or a distance fade on far road strips.
   Each needs before/after shots and a regress 253 run, since it changes the desktop look.
 
+- Regress on game time (ci-speed, 2026-12-09): three 3D checks still poll the wall clock while the page's own frames
+  drive what they wait on (tests/test_regress_waits.py lets them through with a `/* (wall clock: …) */` reason):
+  210_camera3d (the off-square street tiles), 253_fun_defaults and 256_fun_keys (jumps and charges under held keys).
+  They pass on CI today, but CI's software GL draws ~1 s a frame, the cause of 270/271's 150 s tile. Move them onto
+  stepped game time (window blurred, G.update at 30 Hz, a yield every 3 steps, as 270/271 since b057a691) and drop the
+  markers.
+
 ## feature (waves)
 - **ext/game built budget is full for this round** (2026-12-06, coordinator): 675.1 -> 675.8 (#102 fun mode) -> 679.8
   (#103 chat), +0.70 %, the lazy rule's room used. ponytail: no more raises; a new game feature pays for itself (trim old

@@ -4,7 +4,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 # The checks wait on the game's own time (features/fun.js F.t) and highest feet (F.peak), never on wall time, except the
 # charge, which the player holds by the clock (as 251_fun3d).
 _H = ("const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
+      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: also waits on jumps and charges driven by the page's own frames under held keys; not yet on game time, BACKLOG loop3d) */ return f(); };"
       " const game = async (s) => { const t1 = (G.fun.t || 0) + s; await until(() => G.fun.t >= t1, 120000); };"
       " const flight = async () => { await until(() => G.fun.b?.air, 20000); await until(() => !G.fun.b.air, 120000); return Math.round(G.fun.peak * 100) / 100; };"
       " const Q = (s) => document.querySelector(s);")

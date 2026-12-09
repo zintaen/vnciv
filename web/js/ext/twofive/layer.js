@@ -10,10 +10,11 @@ import {
 } from "../../vendor/three/three.module.js";
 import { manifest, lodTable, needLevel, getAsset, onLevels, kitPlaces, lodFull, kitInfo, levelsOf, kitPatch } from "../game/assets.js";
 import { obliqueMatrix, groundView, sunDir } from "./proj.js";
+import { NIGHT_A } from "../daynight/sun.js";
 
 export const A_MAP = [1, 0, 0, -1, 0, 0]; // (proj.js's local frame = map units, y north = −map y)
 const UP = new Vector3(0, 1, 0), tmpE = new Euler(0, 0, 0, "YXZ"), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
-const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0, NIGHT_FLOOR = 0.6;
+const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0, DAY_LIGHT = 1.8 + 0.95; // (a high sun's key + sky light, below)
 const hexCache = new Map();
 const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
 
@@ -96,10 +97,12 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       // (this layer draws above the map's night shade: it darkens itself)
       const [elev, az] = o.sun, d = sunDir(elev, az), day = Math.max(0, Math.min(1, (elev + 4) / 10)), low = Math.max(0, Math.min(1, 1 - elev / 25));
       sun.color.setRGB(1, 1 - 0.22 * low * day, 1 - 0.45 * low * day).lerp(NIGHT_KEY, 1 - day);
-      // (never below NIGHT_FLOOR of the day's sky light: at 0.28 of it the people, stalls and trucks read as black
-      // silhouettes on the night map, loop 2D; the map's own night shade stays lighter than that)
+      // (the models are never darker than the map under them: key + sky light at least the day's, shaded as ext/daynight
+      // shades the map at this hour (NIGHT_A of the night colour; ^2.2: linear light). Below it, at dusk and night, people,
+      // trucks and boxy vehicles read as near-black silhouettes on the map, loop 2D; the sky light makes up the rest)
       const dark = 1 - 0.72 * (o.night || 0);
-      sun.intensity = (0.45 + 1.35 * day) * dark; hemi.intensity = Math.max(NIGHT_FLOOR, (0.7 + 0.25 * day) * dark);
+      sun.intensity = (0.45 + 1.35 * day) * dark;
+      hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * (1 - NIGHT_A * (o.night || 0)) ** 2.2 - sun.intensity);
       litMat.emissiveIntensity = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
       const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);
       const cx = (g[0] + g[2]) / 2, cz = -(g[1] + g[3]) / 2, hw = (g[2] - g[0]) / 2, hh = (g[3] - g[1]) / 2, R = Math.hypot(hw, hh);

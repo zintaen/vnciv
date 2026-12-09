@@ -31,8 +31,10 @@ def steps(open_step):
             ("save", "sent", f"[JSON.stringify(__sent.filter((m) => m.t === 'chat')), !!{Q}('.gm-chat-st').textContent]"),
             # two lines: in the log (escaped), each a bubble over its sender
             ("js", PEER), ("until", "__game.peers.get('zz')?.g.visible", 10000),
-            ("js", LINES), ("until", f"document.querySelectorAll('.gm-chat-log li').length === 2", 10000),
-            ("save", "lines", "[__game.bubbles.length, !document.querySelector('.gm-chat-log b')?.children.length]"),
+            # (the bubbles are counted as the lines come: each lives 6 s of wall time, and CI's software GL can draw a
+            # heavy 3D frame in about a second, so a count after the log's wait could find them gone)
+            ("js", LINES + "; window.__bubbles = __game.bubbles.length"), ("until", f"document.querySelectorAll('.gm-chat-log li').length === 2", 10000),
+            ("save", "lines", "[__bubbles, !document.querySelector('.gm-chat-log b')?.children.length]"),
             # Esc closes the panel, not the game
             ("key", "Escape"), ("wait", 300),
             ("save", "esc", f"[{Q}('.gm-chat').hidden, !!{Q}('.gm')]"),

@@ -29,7 +29,7 @@ class Shards(unittest.TestCase):
         finally:
             del os.environ["REGRESS_NO_CMD"]
         times = json.loads(TIMES.read_text())
-        for n in (12, 13):
+        for n in (13, 16):
             parts = [shard(todo, i, n) for i in range(n)]
             self.assertEqual(sorted(id(c) for p in parts for c in p), sorted(id(c) for c in todo))
             loads = [sum(times.get(c["name"], 60) for c in p) for p in parts]

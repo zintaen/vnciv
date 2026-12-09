@@ -423,7 +423,7 @@ export function createStream(world, o) {
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
   function attach(w) { W = w; airW = null; w?.scene.add(root); // (airW: air()'s last world, let go with it)
-    if (cover) { w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release)
+    if (cover) { cover.root.removeFromParent(); w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release; the cover leaves it too, or the old world's dispose frees its instance buffers while the cover keeps them)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
   const setStage = (st) => { stageNow = st; groundStage(st); cover?.setStage(st); };

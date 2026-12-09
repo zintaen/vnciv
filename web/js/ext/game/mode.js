@@ -36,8 +36,7 @@ const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-s
 // from a standstill to 1.5 m/s)
 const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM_CAM: the boom in the water, as the reference's 4.8 m to the head against 5.6 on land)
 const LABEL_A = 0.72, LABEL_FADE = 0.15; // the places' labels: their opacity, and the fade (s) while one lies on a HUD box (clearTop)
-const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-jumpbtn, .gm-funbtn, .gm-note";
-const STICK_R = 60, STICK_WALK = 4.8; // the touch stick: px to full deflection; its top speed, a walk (m/s; owner 2026-12-08: the reference's analog walk, never a run)
+const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-note";
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
@@ -97,7 +96,7 @@ class Session {
   constructor(app, opts) {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.gs = GS.store(store()); // the GameState (core/gamestate.js): read through this.save, changed only by this.gs.dispatch
-    this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
+    this.keys = new Set(); this.input = [0, 0];
     this.yaw = 0; this.pitch = L.CAM.pitch; this.dist = L.CAM.dist; this.fov = L.CAM.fov; this.vel = [0, 0]; // close behind the player, a little above (logic.js CAM); wheel or pinch to move out
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
@@ -119,7 +118,6 @@ class Session {
     el.setAttribute("role", "application");
     el.setAttribute("aria-label", t("Role-play (game)"));
     el.innerHTML = `<canvas class="gm-c" tabindex="0" aria-label="${esc(t("The city in 3D: arrow keys or WASD to walk, drag to look around"))}"></canvas>
-      <div class="gm-stick" aria-hidden="true"><div class="gm-knob"></div></div>
       <div class="gm-top">
         <div class="gm-title"><span class="gm-tag">${esc(t("Game"))}</span> <b>${esc(t("Role-play"))}</b> · <span class="gm-city"></span></div>
         <button type="button" class="gm-btn gm-gear" data-act="settings" data-opens="game-settings" aria-expanded="false" aria-controls="gm-set" title="${esc(t("Menu and settings (Esc closes)"))}" aria-label="${esc(t("Menu and settings"))}">${ICON("M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M5.6 18.4l1.9-1.9M16.5 7.5l1.9-1.9M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8")}</button>
@@ -156,7 +154,6 @@ class Session {
       this.enter(this.cityId);
     });
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
-    el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     this.fps = this.phone ? 30 : fpsGet(); this.inputT = -Infinity; // (fps: 30 | 60 | null = auto; frameMs below)
     this.applyView(store()?.getItem("vnciv-game-view") || "explore"); this.hidePeers = store()?.getItem("vnciv-game-peers") === "off"; // (the Display and Online tabs' choices: mode/settings.js)
     if (store()?.getItem("vnciv-game-showfps") === "1") this.showFps(true);
@@ -381,7 +378,7 @@ class Session {
     addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVis);
     addEventListener("resize", this.onResize);
-    // look around: drag on the canvas (mouse or a finger off the joystick); wheel / pinch to zoom
+    // look around: drag on the canvas; wheel / pinch to zoom
     const ptrs = new Map();
     let pinch = 0;
     this.canvas.addEventListener("pointerdown", (e) => { this.canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); this.canvas.focus({ preventScroll: true }); });
@@ -407,24 +404,6 @@ class Session {
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
     this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.inputT = performance.now(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
-    // joystick (touch screens)
-    const st = this.$(".gm-stick"), knob = this.$(".gm-knob");
-    let sid = null;
-    // (owner 2026-12-08, the reference's: a floating, invisible stick; it is centred where the thumb lands, STICK_R px
-    // to full deflection; the knob only marks it for a regress check)
-    let o = [0, 0];
-    const move = (e) => {
-      const dx = e.clientX - o[0], dy = e.clientY - o[1];
-      this.stickIn = L.stick(dx, dy, STICK_R);
-      const m = Math.min(1, Math.hypot(dx, dy) / STICK_R) * STICK_R, a = Math.atan2(dy, dx);
-      knob.style.transform = `translate(${Math.cos(a) * m}px, ${Math.sin(a) * m}px)`;
-      this.kick();
-    };
-    st.addEventListener("pointerdown", (e) => { sid = e.pointerId; o = [e.clientX, e.clientY]; const r = st.getBoundingClientRect(); knob.style.left = `${o[0] - r.left}px`; knob.style.top = `${o[1] - r.top}px`; try { st.setPointerCapture(sid); } catch { /* a pointer the browser no longer tracks */ } move(e); });
-    st.addEventListener("pointermove", (e) => { if (e.pointerId === sid) move(e); });
-    const end = (e) => { if (e.pointerId !== sid) return; sid = null; this.stickIn = [0, 0]; knob.style.transform = ""; };
-    st.addEventListener("pointerup", end);
-    st.addEventListener("pointercancel", end);
   }
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
@@ -433,12 +412,12 @@ class Session {
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
-  /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held, the stick,
+  /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held,
    *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
    *  while fun mode is on (as a phone: acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.fun?.s.on || this.keys?.size || this.stickIn?.[0] || this.stickIn?.[1] || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.fun?.s.on || this.keys?.size || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -460,8 +439,8 @@ class Session {
   }
   update(dt, ts) {
     const k = this.keys;
-    const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
-    const run = k.has("run"), stick = !!(this.stickIn[0] || this.stickIn[1]); // (the stick never runs: the reference's)
+    const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0);
+    const run = k.has("run");
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g, moved = 0;

@@ -99,7 +99,7 @@ export function postChain(renderer, { phone = false } = {}) {
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
-  let thr = 1.6, aoOn = useAO, bloomK = 1, nf = 0;
+  let thr = 1.6, aoOn = useAO, bloomK = 1, nf = 0, df = 0;
   return {
     /** The look (look/shade.js): ao on/off (desktop only), dof strength, tilt = the miniature's top/bottom blur, bloom
      * scale, vignette. Values left out are kept. */
@@ -107,7 +107,7 @@ export function postChain(renderer, { phone = false } = {}) {
       if (ao != null) { aoOn = useAO && ao; comp.uniforms.useAO.value = aoOn ? 0.85 : 0; }
       if (dof != null) comp.uniforms.dof.value = dof;
       if (tilt != null) comp.uniforms.tilt.value = tilt;
-      if (bloom != null) { bloomK = bloom; this.setNight(nf); }
+      if (bloom != null) { bloomK = bloom; this.setNight(nf, df); }
       if (vignette != null) comp.uniforms.vignette.value = vignette;
     },
     setSize(w, h) {
@@ -117,13 +117,14 @@ export function postChain(renderer, { phone = false } = {}) {
       aoRT?.setSize(...s(2)); h2.setSize(...s(2)); h4.setSize(...s(4)); b8.setSize(...s(8)); b16.setSize(...s(16)); b32.setSize(...s(32));
       ao.uniforms.res.value.set(...s(2)); comp.uniforms.aoPx.value.set(1 / s(2)[0], 1 / s(2)[1]);
     },
-    /** f = 0 day … 1 night: bloom for the lights, a cooler balance. */
-    setNight(f) {
-      nf = f;
-      thr = 1.6 - f * 0.85;
-      comp.uniforms.bloom.value = (0.35 + f * 0.75) * bloomK;
-      comp.uniforms.balance.value.setRGB(1.03 - f * 0.08, 1, 0.96 + f * 0.1);
-      comp.uniforms.sat.value = 0.94 + f * 0.08;
+    /** f = 0 day … 1 night: bloom for the lights, a warm-purple night balance; dusk 0 … 1 (the low sun): warmer and
+     * richer. (The night's bloom keeps a high threshold: at 0.75 and × 1.1 every lit window bloomed into a white blob.) */
+    setNight(f, dusk = 0) {
+      nf = f; df = dusk;
+      thr = 1.6 - f * 0.25;
+      comp.uniforms.bloom.value = (0.35 + f * 0.25) * bloomK;
+      comp.uniforms.balance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
+      comp.uniforms.sat.value = 1.08 - f * 0.1 + dusk * 0.12;
     },
     render(scene, camera, focus, labels = true) {
       const bg = scene.background;

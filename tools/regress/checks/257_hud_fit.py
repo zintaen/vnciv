@@ -1,4 +1,5 @@
-"""tools/regress checks: the role-play's HUD on a phone: no two visible boxes on one another (hud.js settle)."""
+"""tools/regress checks: the role-play's HUD on a computer's screen: no two visible boxes on one another (hud.js settle).
+(3D is desktop-only, owner 2026-12-08: phones do not enter it; the check runs at the desktop sizes.)"""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 # (fun mode on, its web toy with it: the aim frame, a whole-view overlay, is up; the floating boxes must still lay out
@@ -9,7 +10,7 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 # Every visible box of the mode (its children, and the top bar's and the HUD's: holders, not boxes; the canvas, the
 # overlays and the landmark's passing title aside), each pair that overlaps by more than 1 px both ways, and any box
 # past the screen's edge. Measured here, not by hud.js's own pass (settle): the check sees what the player sees.
-_FIT = ("(() => { const root = document.querySelector('.gm'), SKIP = /\\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle|gm-stick)\\b/, GROUP = /\\b(gm-top|gm-hud)\\b/, boxes = [];"
+_FIT = ("(() => { const root = document.querySelector('.gm'), SKIP = /\\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\\b/, GROUP = /\\b(gm-top|gm-hud)\\b/, boxes = [];"
         " const take = (e) => { if (typeof e.className !== 'string' || SKIP.test(e.className)) return; const cs = getComputedStyle(e), r = e.getBoundingClientRect();"
         "  if (GROUP.test(e.className)) { for (const c of e.children) take(c); return; }"
         "  if (r.width >= innerWidth - 1 && r.height >= innerHeight - 1) return;"  # (a whole-view overlay: the aim frame)
@@ -27,8 +28,8 @@ _FULL = ("(() => { const G = __game; document.querySelector('.gm-toast').replace
 _BARE = "document.querySelector('.gm-toast').replaceChildren()"
 
 CHECKS = [
-    dict(name=f"hud3d: no HUD box on another on a {w}x{h} phone{' on its side' if w > h else ''} (toasts; none)",
-         url="#game=hn", vp=(w, h), phone=True, ready="!!window.__app", init=_SAVE,
+    dict(name=f"hud3d: no HUD box on another on a {w}x{h} screen (toasts; none)",
+         url="#game=hn", vp=(w, h), ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("until", "!!document.querySelector('.gm-aim:not([hidden])')", 20000), ("wait", 1500, "the first view after the load"),
                 ("js", _FULL), ("wait", 600, "laid out (hud.js settle, next frame)"), ("save", "full", _FIT),
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),
@@ -36,7 +37,7 @@ CHECKS = [
          expect="['full', 'bare'].every((k) => !S[k].hits.length && !S[k].out.length)"
                 " && ['gm-mini', 'gm-place', 'gm-clock', 'gm-toast', 'gm-gear'].every((n) => S.full.n.includes(n))"
                 " && !S.bare.n.includes('gm-toast') || (console.log(JSON.stringify(S)), false)")
-    for w, h in [(360, 740), (390, 844), (430, 932), (844, 390)]
+    for w, h in [(1024, 640), (1440, 900), (1920, 1080)]
 ]
 # the settings' tabs in Vietnamese (longer than the reference's English): all four on one line, none cut, on a desktop
 # (the shots once showed "TRỰC TUYẾN" cut to "TRỤ"; 3D is desktop-only, owner 2026-12-08)

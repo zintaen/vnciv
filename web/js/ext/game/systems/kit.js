@@ -178,8 +178,9 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     kflush(); clutter?.flush();
     Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: isKit.size });
   }
-  function pool(g, mat, cap) {
+  function pool(g, mat, cap, blob = true) { // (blob: a soft contact shadow under each instance, systems/blobs.js)
     const m = instanced(g, mat, cap);
+    m.userData.blob = blob;
     m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); // (frustum-culled by the camera and the shadow pass: done() refits its sphere)
     const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
     let n = 0;

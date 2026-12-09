@@ -83,7 +83,8 @@ _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)
 # detail that improved (sharp, ground, fill, the near and far spreads) is raised to the lower of the two runs. The day's
 # lift is light, not exposure (systems/sky.js DAY_SUN, DAY_SKY): an exposure of 1.3 pushed the far haze and the pale far
 # city from 200 m up into ACES's shoulder (far spread 13.4 against 19.7); now 20.7. Air shimmer 3.91 → 3.95: shimmer is
-# absolute luma and the air view's near contrast rose a third (spread 40.5 → 54.1); per unit of it shimmer fell (0.097 → 0.095).
+# absolute luma and the air view's near contrast rose a third (spread 40.5 → 54.1); per unit of it shimmer fell (0.097 → 0.095);
+# the owner accepted this +1 % in writing (2026-12-09, #175).
 BASE = {
     "street-noon": {"sharp": 1050, "ground": 317, "shimmer": 3.97, "fill": 0.89, "haze": 0.003, "sky": [115.3, 58.4], "far": [140.3, 51.5], "near": [182.0, 35.9]},
     "air-noon": {"sharp": 1519, "ground": 2788, "shimmer": 3.95, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.4, 20.7], "near": [161.4, 54.1]},

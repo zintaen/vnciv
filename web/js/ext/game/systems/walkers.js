@@ -49,6 +49,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
     w.clearOfCars?.(WP, 0.3, onFoot); // out of the traffic's way first (systems/traffic.js: none is ever inside a vehicle), then apart
     separate(WP, onFoot, 12, WV); // (a standing walker holds its place: the one walking by steps aside)
     if (obstacles.length) stepRound(WP, obstacles, onFoot); // divlife: walkers step round the standing and seated groups (life3d.js setObstacles)
+    w.clearOfCars?.(WP, 0.3, onFoot); // (again: a push apart or round a group may put one back inside a vehicle or the player's bicycle)
   }
   const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
   // walkers: instanced chibi figures (shirt and trousers as paints), some with a nón lá; tapping near one = a local's line

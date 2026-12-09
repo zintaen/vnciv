@@ -8,7 +8,7 @@
 // part in the fit and the checks, never in what is drawn.
 import { fitScene } from "../world/streets.js";
 import { furniture, FURNITURE } from "../world/place.js";
-import { createSpace, widthOf, lanesOn } from "../../../core/space.js";
+import { createSpace, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
 import { signalHeads, crossingSpots } from "../world/heads.js";
@@ -167,12 +167,6 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   // between one's own and the other's the same way, so never both are kept
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
   const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [] };
-  // the tile's own core graph: the roads' widths from it as the squares' (world/streets.js fitScene: the OSM width, else
-  // the lanes, else the class; its 150 m margin holds every context row's edge, so two tiles fit a road alike) and the
-  // markings' lanes; an older tile without one: the class rules
-  let core = null;
-  if (T.core?.ways) try { core = decodeRoads(T.core); } catch { /* an older tile */ }
-  C.coreRoads = core;
   const fit = fitScene(C);
   // (the fit keeps the pad's water: a footprint across the tile's edge into a neighbour's lake; what the tile plants and
   // draws is its own square's: ownRings)
@@ -181,8 +175,10 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
   const buildings = fit.buildings.slice(0, nb).filter(keep), ms = fit.buildings_ms.filter((r) => own.has(r) && keep(r));
-  // lanes for the markings (geom.js markings) from the tile's own core edges
-  const edges = fit.edges;
+  // lanes for the markings (geom.js markings) from the tile's own core edges; the widths stay the class's: a road's
+  // context copy in the next tile has no edge there (or differs at the ±440 m slice midpoint), and both tiles must fit it alike
+  let edges = null, core = null;
+  if (T.core?.ways) try { core = decodeRoads(T.core); edges = rowEdges(C.roads, core.edges); } catch { /* an older tile: class rules */ }
   for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(edges?.get(r.src), r[0], widthOf(r), rules?.infer?.lanes || undefined);
   const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);

@@ -10,7 +10,7 @@
 // This file is the scene's lifecycle (build, frame loop, dispose); each part of the scene is a system in
 // systems/<id>.js that registers itself ("scene", registry.js) and is built and walked here in its order.
 import {
-  ACESFilmicToneMapping, Color, Fog, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, OrthographicCamera, Vector4,
+  ACESFilmicToneMapping, Color, Fog, PCFShadowMap, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, WebGLRenderer, OrthographicCamera, Vector3, Vector4,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { deckLift, densify } from "./landmarks.js";
 import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
@@ -175,10 +175,18 @@ export async function buildWorld(C, opts) {
     lodRest(camera); // (the LOD dither settles while the camera rests)
     for (const x of on("draw")) x.draw(w);
     // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own
-    // matrices, so a stale one only lags a moving car's shadow by a frame; the shadow pass is about a third of the frame
-    if (!gpu) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shN++ & 1) === 0; }
+    // matrices, so a stale one only lags a moving car's shadow by a frame; the shadow pass is about a third of the frame.
+    // The sun's cascades are fitted to the camera (systems/sky.js): after a cut or a quick turn (0.5 m, 1° since the
+    // map was drawn) a stale map is fitted to another view, so it is drawn at once (else the first frame after a cut
+    // drew the street unshaded: tools/regress/checks/263_shadowcut3d.py)
+    if (!gpu) {
+      const up = (shN++ & 1) === 0 || camera.position.distanceToSquared(shPos) > 0.25 || Math.abs(camera.quaternion.dot(shQ)) < 0.99996;
+      renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = up;
+      if (up) { shPos.copy(camera.position); shQ.copy(camera.quaternion); }
+    }
     if (w.chain) w.chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   let shN = 0;
+  const shPos = new Vector3(Infinity, 0, 0), shQ = new Quaternion();
   /** Every geometry of the scene's own (geo(): building tiles, streets, water…) to the GPU now, in a one-pixel draw
    *  with a camera over the whole square: their CPU arrays go as they upload (world/materials.js geo), tens of MB on a
    *  big scene that the phone's heap otherwise holds until the camera has seen every tile. */

@@ -290,8 +290,19 @@ class SunLightShadow extends LightShadow {
 			}
 
 			// place the near plane at the caster ceiling
+			// (vnciv: the ceiling and the depth range from this cascade's own sphere, its centre's depth snapped like x
+			// and y, not from the whole view's highest corner: that one moved with every turn of the camera, and with it
+			// the depth scale the bias is measured in, so the self-shadowing on tree crowns and the dappled shade under
+			// them crawled on a pan; no regress check holds it: 253's shimmer moved within its run-to-run noise)
 
-			_center.z = globalMaxZ + shadowNear;
+			if ( resolution > 1 ) {
+
+				const texelSize = 2 * radius / resolution;
+				_center.z = Math.round( _center.z / texelSize ) * texelSize;
+
+			}
+
+			_center.z += radius + cameraFar + shadowNear;
 			_center.applyMatrix4( _lightOrientationMatrix );
 
 			const cascadeCamera = this._cameras[ i ];
@@ -302,7 +313,7 @@ class SunLightShadow extends LightShadow {
 			cascadeCamera.top = radius;
 			cascadeCamera.bottom = - radius;
 			cascadeCamera.near = shadowNear;
-			cascadeCamera.far = globalMaxZ - minZ + 2 * shadowNear;
+			cascadeCamera.far = 2 * radius + cameraFar + 2 * shadowNear;
 			cascadeCamera.coordinateSystem = camera.coordinateSystem;
 			cascadeCamera._reversedDepth = camera.reversedDepth;
 			cascadeCamera.updateProjectionMatrix();

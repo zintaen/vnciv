@@ -160,6 +160,7 @@
 "motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed": 24,
 "motion3d: the player steps ~3.3 times a second walking and running; the stride grows with the speed": 12,
 "motion3d: the player's gait starts, stops and switches walk / run with planted feet (support-foot slip)": 14,
+"night 2D (models): at dusk and night the models keep at least the map's own light share (Hà Nội s 10 dusk and night, TP.HCM s 27 night)": 50,
 "no visible overlay overlaps at 1024x700 (home, lens, province, journeys, data hub, guide, pair, split)": 105,
 "no visible overlay overlaps at 1280x720 (home, lens, province, journeys, data hub, guide, pair, split)": 122,
 "no visible overlay overlaps at 1440x900 (home, lens, province, journeys, data hub, guide, pair, split)": 151,
@@ -272,5 +273,6 @@
 "world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show": 15,
 "zoom fast: ten quick wheel notches into TP.HCM over a slow network never show the street tiles in part of the view and the block art in the rest": 41,
 "zoom tiers: a square's real buildings draw at s 8 over Hà Nội within 30 s, the view left still": 17,
-"zoom tiers: the indicator names the tier at each bound, + and − (buttons and keys) jump one tier to its scale": 26
+"zoom tiers: the indicator names the tier at each bound, + and − (buttons and keys) jump one tier to its scale": 26,
+"zoom: through a wheel zoom from s 3 into Dinh Độc Lập (models) no figure is drawn over the size law in any frame (upright things at most 2.2 m tall on it)": 45
 }

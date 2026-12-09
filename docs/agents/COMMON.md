@@ -28,7 +28,7 @@ never conflict.
 The heavy gates run on GitHub Actions (`.github/workflows/gates.yml`) on every pull request to main: unit tests clean
 and with the web/dev archives, every node test, i18n untranslated 0, `regen.py --check`, build + `smoke_built.py` +
 payload budgets, full `validate_world`, the regress suite in 16 shards balanced by each check's time
-(`tools/regress/timings.json`; rules-2D in sprites and models mode included), and the memory gate measured on the PR
+(`tools/regress/timings.json`; rules-2D in sprites and models mode included; Playwright's browser cached by the runner OS and version), and the memory gate measured on the PR
 head against main's figures (`tools/ci_memory.py`; stored on each push to main by `memory-main.yml`, else measured in
 the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy, ~8 min), plus the
 regress checks of each `tools/regress/checks/*.py` file it adds or changes (job regress-draft); the full regress,

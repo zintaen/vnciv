@@ -246,12 +246,13 @@ jobs:
       matrix:
         # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), balanced over the
         # shards (REGRESS_SHARD, tools/regress/runner.py shard: longest first onto the least-loaded shard by
-        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~202 min of checks, ~16 min a shard,
+        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~265 min of checks since the 3D sun
+        # shadows and lamps (#169, #170: their 3D checks run ~2x slower on software GL), ~16.6 min a shard over 16,
         # so a retry of the longest check (~9 min) stays inside the 25 min limit. A failed check runs once more
         # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
         # the regress-flakes-* artifact) for the loops to harden; one listed in
         # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
-        shard: ["0/13", "1/13", "2/13", "3/13", "4/13", "5/13", "6/13", "7/13", "8/13", "9/13", "10/13", "11/13", "12/13"]
+        shard: ["0/16", "1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

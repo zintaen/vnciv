@@ -1,4 +1,4 @@
-"""CI's memory gate: the phone memory checks of the regress suite (its `cmd` checks: tools/perf_heap.py with each path's
+"""CI's memory gate: the memory checks of the regress suite (its `cmd` checks: tools/perf_heap.py with each path's
 arguments), measured with HEAD's perf_heap.py on HEAD's web/ and on MAIN's web/, then compared.
 
     uv run --no-project --with playwright==1.65.2 python tools/ci_memory.py measure HEAD_DIR TREE_DIR OUT.json [--runs N] [--part k/K]
@@ -16,8 +16,8 @@ evenly (direct entry ~8 min a journey on a runner, from the map ~2); part k runs
 each and records each journey's figures. A fixed `--churn N` in a check is left out (the comparison with main replaces
 it). Head and main run on identical runners; main's figures may come from the push to main (memory-main.yml).
 compare: pools each check's journeys over the parts, then fails HEAD when a journey errored (a page error, a hang, a
-crash) or by perf_heap's own rule on the pool: the median memory B over its budget (300 MB), the median GPU over its
-budget (100 MB), and churn (c), the mean of the journeys (#118), over main's by more than CHURN_NOISE. Main's churn is
+crash) or by perf_heap's own rule on the pool: the median memory B over its budget, the median GPU over its budget (the
+check's --budget / --gpu-budget: the role-play's desktop 3072 / 2048 MB, owner 2026-12-08), and churn (c), the mean of the journeys (#118), over main's by more than CHURN_NOISE. Main's churn is
 the median of this main's mean and those of the last pushes to main (--history: memory-main.yml keeps each push's mean,
 the last HIST_N, under histkey; one main measurement's mean moved ±15 % on the same code, 250-329 MB). Prints a table,
 also to $GITHUB_STEP_SUMMARY, with where main's figures came from (--baseline).

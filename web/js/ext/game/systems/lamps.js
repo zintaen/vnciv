@@ -1,12 +1,20 @@
 // Power poles with sagging wires and service drops to the house fronts, street lamps with their glow and their pools of
 // light at night. The kit relay (systems/kit.js) swaps the nearest poles for the kit's.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, InstancedMesh, LineBasicMaterial, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Points, PointsMaterial } from "../../../vendor/three/three.module.js";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, InstancedMesh, LineBasicMaterial, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight, Points, PointsMaterial, SpotLight } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
-register("scene", { id: "lamps", order: 500, build(w) {
+// Night light (owner 2026-12-08: "no shadow when standing under a lamp"; pools of lamp light, dark streets between):
+// the lamps nearest the player are real spot lights (the nearest SHADOWED of them cast shadows), every other lamp keeps
+// its additive pool on the ground; the shophouses' open fronts spill warm light on the sidewalk (a pool each, the
+// nearest SHOPS of them a real point light). The lights join the scene at dusk and leave at dawn (their count is in the
+// shaders: one recompile each way, not one per frame).
+// Cost at night in a lit street (an M5, 1440×900): about +2.8 ms at DPR 1 and +3.8 ms at DPR 1.75; a second shadowed
+// lamp adds about +0.6 ms (each shadowed light adds a map lookup per lit pixel).
+export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 220, shop: 22, open: 0.6, every: 10 };
+register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   const { ground, scene, keep, bgeo, F } = w;
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
   // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
@@ -83,12 +91,78 @@ register("scene", { id: "lamps", order: 500, build(w) {
     pools.computeBoundingSphere(); pools.visible = false;
     scene.add(pools);
   }
-  Object.assign(w, { poles, lamps, poleFar, lampM });
+  // the open shop fronts (a seeded share of the shophouses): a warm pool on the sidewalk 1.6 m out from the front
+  const N = NIGHT_LIGHTS, shops = [];
+  for (const o of bgeo.kit || []) {
+    if (((Math.imul(Math.round(o.x * 10) | 0, 73856093) ^ Math.imul(Math.round(o.y * 10) | 0, 19349663)) >>> 0) / 4294967296 >= N.open) continue;
+    const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, L = Math.hypot(mx - o.x, my - o.y) || 1, ox = (mx - o.x) / L, oy = (my - o.y) / L;
+    shops.push([mx + ox * 1.6, o.g + 2.4, -(my + oy * 1.6)]);
+  }
+  let shopPools = null;
+  if (shops.length && pools) {
+    shopPools = new InstancedMesh(new PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pools.material.clone(), shops.length);
+    shopPools.material.color.set("#ffb56e");
+    shops.forEach(([x, y, z], i) => { tmpM.compose(tmpP.set(x, y - 2.38, z), tmpQ.identity(), tmpS.set(1, 1, 1)); shopPools.setMatrixAt(i, tmpM); });
+    shopPools.computeBoundingSphere(); shopPools.visible = false; scene.add(shopPools);
+  }
+  // the real lights, nearest the player: spots under the lamp heads (the first ones with shadows), points at the fronts
+  const spots = [...Array(lamps.length ? N.lamps : 0)].map((_, i) => {
+    const s = new SpotLight("#ffc983", 0, 36, 1.1, 0.8, 2);
+    if (i < N.shadowed) { s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 2; }
+    return s;
+  });
+  const fronts = [...Array(shops.length ? N.shops : 0)].map(() => new PointLight("#ffb36b", 0, 13, 2));
+  let on = false, lit = 0, k = 0, took = [];
+  const zero = tmpM.clone().makeScale(0, 0, 0);
+  const nearest = (pts, n, x, z) => { // [index] of the n points nearest (x, z) (pts: flat [x, y, z, …] or [[x, y, z]])
+    const best = [];
+    const m = Array.isArray(pts[0]) ? pts.length : pts.length / 3;
+    for (let i = 0; i < m; i++) {
+      const px = Array.isArray(pts[0]) ? pts[i][0] : pts[i * 3], pz = Array.isArray(pts[0]) ? pts[i][2] : pts[i * 3 + 2], d = (px - x) ** 2 + (pz - z) ** 2;
+      if (best.length < n || d < best[best.length - 1][0]) { best.push([d, i]); best.sort((a, b) => a[0] - b[0]); if (best.length > n) best.pop(); }
+    }
+    return best.map((b) => b[1]);
+  };
+  function place() { // (every N.every draws: the lights go to the lamps and fronts nearest the player)
+    const x = w.pl[0], z = -w.pl[1];
+    for (const i of took) { tmpM.compose(tmpP.set(lampHeads[i * 3], lampHeads[i * 3 + 1] - 6.85, lampHeads[i * 3 + 2]), tmpQ.identity(), tmpS.set(1, 1, 1)); pools.setMatrixAt(i, tmpM); }
+    took = spots.length ? nearest(lampHeads, spots.length, x, z) : [];
+    took.forEach((i, j) => {
+      const s = spots[j], hx = lampHeads[i * 3], hy = lampHeads[i * 3 + 1], hz = lampHeads[i * 3 + 2];
+      if (s.position.x !== hx || s.position.z !== hz) s.shadow.needsUpdate = true; // (moved to another lamp: its shadow now)
+      s.position.set(hx, hy, hz); s.target.position.set(hx, hy - 7, hz); s.target.updateMatrixWorld();
+      pools.setMatrixAt(i, zero); // (the real light draws this pool itself)
+    });
+    if (pools) pools.instanceMatrix.needsUpdate = true;
+    const f = fronts.length ? nearest(shops, fronts.length, x, z) : [];
+    f.forEach((i, j) => fronts[j].position.set(...shops[i]));
+  }
+  function light(v) { // (in at dusk, out at dawn)
+    if (v === on) return;
+    on = v;
+    for (const l of [...spots, ...fronts]) { if (on) { scene.add(l); if (l.isSpotLight) scene.add(l.target); } else { scene.remove(l); if (l.isSpotLight) scene.remove(l.target); } }
+    if (on) place();
+  }
+  Object.assign(w, { poles, lamps, poleFar, lampM, nightLights: { spots, fronts } });
   return {
+    draw() {
+      if (!on) return;
+      if (k % N.every === 0) place();
+      // the lamps' shadow maps in turn, one every second draw (world.js draws the shadows every second frame): each map
+      // is at most 4 frames old (a walker's shadow lags 0.07 s at 60 fps) for a quarter of the cost of both every frame
+      if (k % 2 === 0) { const s = spots[(k / 2) % N.shadowed]; if (s?.castShadow) s.shadow.needsUpdate = true; }
+      k++;
+    },
     setDay({ lit: night }) { // (lit: lamps from a sun 0.15 high, systems/sky.js)
+      lit = night;
       if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
       if (glow) glow.material.opacity = night * (w.chain ? 0.4 : 1); // (the bloom adds its own halo)
       if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
+      if (shopPools) { shopPools.visible = night > 0.05; shopPools.material.opacity = night * 0.5; }
+      light(night > 0.05);
+      for (const s of spots) s.intensity = N.lamp * lit;
+      for (const p of fronts) p.intensity = N.shop * lit;
     },
+    dispose() { for (const s of spots) s.shadow?.dispose?.(); shopPools?.geometry.dispose(); shopPools?.material.dispose(); },
   };
 } });

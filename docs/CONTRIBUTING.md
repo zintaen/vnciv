@@ -83,10 +83,11 @@ without a stated reason in the commit message. The tree scan for symlinks and ab
 - [ ] Browser: `uv run --with playwright python tools/shot.py URL OUT.png W H "JS"`, vi + en, 1440×900 and 390×844,
       no console errors; 0 rAF when idle/unfocused
 - [ ] UI budget respected; the feature's home named in the report
-- [ ] Role-play memory (`tools/perf_heap.py --runs 5`, direct and `--from-map 4588,7227,6`, medians of 5): memory B
-      (true JS peak + ArrayBuffers held + DOM side) ≤ 300 MB and GPU ≤ 100 MB on the phone profile; churn (c), V8's
-      full-GC trigger (ArrayBuffer bytes allocated since the last full GC, not held memory), no worse than its ratchet.
-      A new texture or pack states its GPU cost (direct entry is at 96 of 100 MB)
+- [ ] Role-play memory (`tools/perf_heap.py --desktop --runs 5 --budget 3072 --gpu-budget 2048`, direct and
+      `--from-map 4588,7227,6`, medians of 5): memory B (true JS peak + ArrayBuffers held + DOM side) ≤ 3072 MB and
+      GPU ≤ 2048 MB on the desktop profile (the 3D is desktop-only, owner 2026-12-08); churn (c), V8's full-GC trigger
+      (ArrayBuffer bytes allocated since the last full GC, not held memory), no worse than its ratchet. A new texture
+      or pack states its GPU cost. The 2.5D atlas keeps the phone budget (300 / 100 MB, `--atlas25d`)
 - [ ] At merge: CI's gates (regress incl. overlap and idle checks, build + smoke, memory); Lighthouse mobile not lower
 
 ## Audits

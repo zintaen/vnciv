@@ -31,20 +31,3 @@ CHECKS = [
          expect="S.r === 6 || (console.log(JSON.stringify(S.r)), false)"),
 ]
 
-# A phone in fun mode: round buttons for the web swing and the glider beside the jump (the reference's touch screen), on
-# screen and clear of the jump; ⤒ then the glider's button in the air opens the glider; the web swing's button is held while
-# pressed and let go on lifting; with the master off both buttons hide.
-_PHONE = ("(async () => { " + _H +
-          " await until(() => G.fun, 20000); await game(0.3); const B = (a) => Q('.gm-fun-' + a), box = (e) => e.getBoundingClientRect();"
-          " const vis = ['swing', 'glider'].map((a) => !!B(a) && !B(a).hidden && box(B(a)).width >= 44 && box(B(a)).right <= innerWidth && box(B(a)).bottom <= innerHeight);"
-          " const j = box(Q('.gm-jumpbtn')), clear = ['swing', 'glider'].every((a) => { const r = box(B(a)); return r.right <= j.left || r.top >= j.bottom; });"
-          " const P = (e, t) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1 }));"
-          " P(Q('.gm-jumpbtn'), 'pointerdown'); await until(() => G.fun.b?.air && G.fun.b.vz < 1, 60000); P(B('glider'), 'pointerdown'); P(B('glider'), 'pointerup'); await game(0.1);"
-          " const glide = G.fun.b.glide; await until(() => !G.fun.b.air, 120000);"
-          " P(B('swing'), 'pointerdown'); const held = G.fun.held.has('swing'); P(B('swing'), 'pointerup'); const lifted = !G.fun.held.has('swing');"
-          " G.fun.s.on = false; await game(0.2); const off = ['swing', 'glider'].map((a) => B(a).hidden);"
-          " return [vis, clear, glide, held, lifted, off]; })()")
-CHECKS.append(dict(name="fun: a phone shows the web swing and glider buttons in fun mode; the glider's opens the glider in a jump; off, they hide",
-                   url="#game=hn", ready="!!window.__app", phone=True, init=_SAVE + " localStorage.setItem('vnciv-game-fun', JSON.stringify({v: 2, on: true, toys: {swing: true, wallrun: true, double: true, glider: true, ledge: true, charge: true}}))",
-                   steps=_STEPS(_PHONE),
-                   expect="S.r[0].join() === 'true,true' && S.r[1] && S.r[2] === true && S.r[3] && S.r[4] && S.r[5].join() === 'true,true' || (console.log(JSON.stringify(S.r)), false)"))

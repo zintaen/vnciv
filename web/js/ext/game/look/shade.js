@@ -22,7 +22,7 @@ const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C =
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
   // (real: the sky light at 0.3: at full strength its blue fills every shadow and the city looks washed out)
-  real: { tone: ACESFilmicToneMapping, exp: 1.0, hemi: 0.6, sun: 1.2, env: true, envI: 0.3, shadow: [2048, 1024], radius: [4, 2.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
+  real: { tone: ACESFilmicToneMapping, exp: 1.0, hemi: 0.6, sun: 1.2, env: true, envI: 0.3, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
   clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [1024, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
 };
 

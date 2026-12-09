@@ -22,9 +22,12 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
 
 ## Gates this loop added (keep them green)
 - `130_roleplay`, medians of 5:
-  - memory B ≤ 300 MB and GPU ≤ 100 MB, for direct entry and for map→A1 (`--from-map 4588,7227,6 --switches 0
-    --no-streets`);
-  - churn ratchets: 250 for direct entry, 430 for the map path.
+  - on the desktop profile (`--desktop`: 1440×900, no touch, no throttle; the 3D is desktop-only, owner
+    2026-12-08): memory B ≤ 3072 MB and GPU ≤ 2048 MB, for direct entry and for map→A1 (`--from-map 4588,7227,6
+    --switches 0 --no-streets`);
+  - churn ratchets (desktop, re-based 2026-12-08 at the measured mean × 1.10): 570 for direct entry, 570 for the map
+    path; CI judges head against main measured the same way (tools/ci_memory.py).
+- `261_desktop3d`: a phone has no 🎮 and a `#game=` link says "3D mode is for computers" without building a world.
 - `210_camera3d`:
   - in hn, dn, hcm and hue, near crowns (within 15 m) cover ≤ 10% of the first view, and the start is on a sidewalk;
   - in hn, the lake is in frame.
@@ -47,9 +50,8 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
    walls or each other. Extend the contact rules.
 4. **The bare winter bàng reads as a dead five-prong stick.** It needs a believable bare-branch model, a sparse
    canopy of red leaves, or it keeps its leaves.
-5. hn lake start: confirm the start-search time is ≤ 30 ms on the phone profile and entry time is within +50 ms of
-   main.
-6. GPU on direct entry sits at 96/100 MB, which is a watch item. Every new texture or pack must state its GPU cost.
+5. hn lake start: confirm the start-search time is ≤ 30 ms and entry time is within +50 ms of main.
+6. Every new texture or pack must state its GPU cost (desktop budget 2048 MB since 2026-12-08).
 7. Art waves, tracked in BACKLOG.md:
    - W2: walker, tree and boat kind lists to the catalog;
    - W3: missing LOD levels;

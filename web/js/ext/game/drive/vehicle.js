@@ -117,8 +117,8 @@ export function keyInput(held) {
     handbrake: k("Space"), honk: k("KeyH"), boost: k("ShiftLeft") || k("ShiftRight"),
   };
 }
-/** Touch: the left thumb's joystick x (logic.stick output, −1..1) steers; the right thumb holds the gas or brake pedal
- * (0..1 each: pressure or 1); buttons E, honk and ⏩ are separate taps. */
+/** Axes → input: stickX (−1..1, the mode's A / D) steers; gas and brake 0..1 each (W / S). (Named for the touch stick
+ *  it once served: the 3D is desktop-only since 2026-12-08.) */
 export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, honk = false, boost = false } = {}) {
   return { throttle: clamp(gas, 0, 1), brake: clamp(brake, 0, 1), steer: clamp(stickX, -1, 1), handbrake, honk, boost };
 }

@@ -105,24 +105,6 @@ _CAMERA = ("(async () => { " + _H +
 CHECKS.append(dict(name="fun: the camera trails as the reference's: ≤ 9 m from the player on the web, ≤ 7 m gliding",
                    url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_CAMERA),
                    expect="S.r.web <= 9 && S.r.glide <= 7 || (console.log(JSON.stringify(S.r)), false)"))
-# A phone draws 60 fps while fun mode is on (owner 2026-12-08: the toys as smooth as the reference's 60), its 30 otherwise:
-# on with the saved switch; the master switch off in the "Chế độ vui" tab: 30; on again: 60.
-_PHONE60 = ("(async () => { " + _H +
-            " const fps = () => Math.round(G.frameMs * 10) / 10, Q = (s) => document.querySelector(s), on = fps();"
-            " Q('.gm-gear').click(); Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=on]'); i++) await T(100);"
-            " Q('.gm-tabbody [data-fun=on]').click(); const off = fps(); Q('.gm-tabbody [data-fun=on]').click(); const again = fps(); Q('.gm-gear').click();"
-            " return [on, off, again]; })()")
-CHECKS.append(dict(name="fun: a phone draws 60 fps while fun mode is on, 30 when it is off",
-                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_PHONE60),
-                   expect="S.r.join() === '16.7,33.3,16.7' || (console.log(JSON.stringify(S.r)), false)"))
-# The joystick: the reference's floating, invisible one (owner 2026-12-08; before, a glass disc, and before that a dark
-# box with a gold border). Phone only (the stick's).
-_GLASS = ("(async () => { " + _H +
-          " const look = (s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return [c.backgroundColor, /blur/.test(c.backdropFilter || c.webkitBackdropFilter || '')].join(); };"
-          " return { glass: look('.gm-gear'), stick: look('.gm-stick'), card: !!document.querySelector('.gm-card') }; })()")
-CHECKS.append(dict(name="fun: the joystick floats unseen (no disc); no welcome card (phone)",
-                   url="#game=hn", vp=(390, 844), phone=True, ready="!!window.__app", init=CLOCK + "; " + _INIT, steps=_STEPS(_GLASS),
-                   expect="S.r.stick === 'rgba(0, 0, 0, 0),false' && S.r.glass.endsWith('true') && !S.r.card || (console.log(JSON.stringify(S.r)), false)"))
 # The toys' physics as the reference's (acceptance 2026-12-08, its player state read per frame). Game time stepped at
 # 30 Hz (window blurred, the clock skipped with it). On open ground: (1) the glider opened rising at 7.7 m/s climbs
 # ≤ 1.6 m more (the reference 1.4; was 3.3); (2) a jump while the web's line flies calls the shot off: a plain jump, no

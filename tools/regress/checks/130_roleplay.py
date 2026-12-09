@@ -27,13 +27,16 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("until", "window.__W != null", 30000),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
-    # the phone's memory budget (ARCHITECTURE, owner 2026-12-01): memory B (true JS peak + ArrayBuffers held + DOM side)
-    # <= 300 MB and GPU <= 100 MB, medians of 5 journeys of tools/perf_heap.py on the 4x-throttled phone profile (~25 min),
-    # on direct entry (street tiles, 4 switches; no rides since the travel legs were cut, owner 2026-12-08) and entering from the 2D map at village zoom; churn (c), V8's
-    # full-GC trigger, as a ratchet at main's median + noise (2026-12-01: direct 213, 190-220; map 395, 370-430)
-    dict(name="game: phone memory within budget, direct entry (tools/perf_heap.py, median of 5)", cmd=["tools/perf_heap.py", "--runs", "5", "--churn", "250"]),
-    dict(name="game: phone memory within budget, entering from the 2D map (tools/perf_heap.py --from-map, median of 5)",
-         cmd=["tools/perf_heap.py", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--no-streets", "--churn", "430"]),
+    # the 3D's memory budget, desktop only (owner 2026-12-08; ARCHITECTURE): memory B (true JS peak + ArrayBuffers held +
+    # DOM side) <= 3072 MB and GPU <= 2048 MB, medians of 5 journeys of tools/perf_heap.py on the desktop profile (1440x900,
+    # no touch, no CPU throttle), on direct entry (street tiles, 4 switches; no rides since the travel legs were cut, owner 2026-12-08) and entering from the 2D map at village
+    # zoom; churn (c), V8's full-GC trigger, as a ratchet: main's mean x 1.10 (ci_memory's CHURN_NOISE), re-based on the
+    # desktop measurement (2026-12-08, this tree = main's 3D code: direct 494 / 531, mean 512, 2 journeys; map 403-595,
+    # mean 515 of 5) → 570 each; B 340 / 322 MB, GPU 152 / 77 MB. CI judges head against main measured the same way.
+    dict(name="game: desktop memory within budget, direct entry (tools/perf_heap.py --desktop, median of 5)",
+         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--churn", "570"]),
+    dict(name="game: desktop memory within budget, entering from the 2D map (tools/perf_heap.py --desktop --from-map, median of 5)",
+         cmd=["tools/perf_heap.py", "--desktop", "--budget", "3072", "--gpu-budget", "2048", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--no-streets", "--churn", "570"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("until", f"({FEET}).n >= 3", 60000), ("save", "f", FEET)],  # (the rigged locals have loaded)

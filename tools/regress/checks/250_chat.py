@@ -45,6 +45,4 @@ EXPECT = ("S.hud.join() === '1,0' && S.guest.join() === 'true,true,true,0' && S.
 CHECKS = [
     dict(name="chat: Enter opens the reference's compact panel; a guest sees \"sign in to chat\"; / sends to those nearby; lines and bubbles; Esc closes it; no notice, 13+ box, mute or tag button",
          url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps(("key", "Enter")), expect=EXPECT),
-    dict(name="chat (phone): the chat pill opens the same panel",
-         url="#game=hn", vp=(390, 844), phone=True, init=SAVE, ready="!!window.__app", steps=steps(("click", ".gm-chatbtn")), expect=EXPECT),
 ]

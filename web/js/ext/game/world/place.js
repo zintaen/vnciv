@@ -31,7 +31,7 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
 /** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
  *  its values, the scenes' defaults. */
-export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, every_m_phone: 24, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2], every_m: 38, sides: [-1], r: 0.2 } };
+export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, every_m_phone: 24, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 38, sides: [-1], r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
 export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
   const half = C.half_m, trees = [], poles = [], lamps = [], T = F.trees, P = F.poles, L = F.lamps;
   // nearest the scene's centre first: the caps cut the outskirts, not whichever streets the data listed first (by class:
@@ -44,7 +44,7 @@ export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
   for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
   streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
   streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: phone ? 500 : 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h]));
-  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 900, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
+  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 2400, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
   return { trees, poles, lamps };
 }
 

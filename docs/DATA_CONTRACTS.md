@@ -2519,9 +2519,9 @@ Everything else is a stated game rule (illustrative), listed below.
   `overLimit(st)` km/h over; lane-keeping arrow from `hint`). `hit` = `logic.blocker(...).hit`; `others` = agents and
   parked as `{id, x, y, r}`. Bumps never damage: the vehicle bounces and slows.
 * Controls: `keyInput(heldCodes)` (W/↑ throttle, S/↓ brake then reverse, A/D or ←/→ steer, Space handbrake, H honk);
-  E enter/exit, F fast-forward, C camera are edge-triggered in the mode. Touch: `touchInput({stickX, gas, brake,
-  handbrake, honk})`: the left joystick's x (`logic.stick`) steers, gas and brake pedals under the right thumb, round
-  buttons E, honk and fast-forward (the last shown only on a road leg).
+  E enter/exit, F fast-forward, C camera are edge-triggered in the mode. The mode feeds the keys through
+  `touchInput({stickX, gas, brake, handbrake, honk})` (A/D as stickX; the 3D is desktop-only since 2026-12-08: no
+  joystick or touch buttons).
 * Parked / enter / exit: `planParked(g, seed, {near, radius, cap})`, `nearestParked(list, x, y, 3)`, `enter(list, p)`
   → vehicle state, `exit(list, st, hit)` → `{x, y, yaw}` (null while |v| ≥ 1 m/s; the vehicle stays parked).
 * Cruise: `planRoute(travel, from, to)` → `{legs [{leg, from, to, path, km, scale, cls}], km}` | null (no road to the
@@ -2671,7 +2671,7 @@ short canvas fade while the country layer, the renderer and the player's figure 
   faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
   250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
   motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
-  Player speeds: walk 2.5 m/s (brisk), run 5 m/s (Shift, or the joystick at its edge); the gait clip and its timeScale
+  Player speeds: walk 2.5 m/s (brisk), run 5 m/s (Shift); the gait clip and its timeScale
   follow the speed (`chars.js gaitClip`, feet planted; a walk below WALK_MAX 3.2 m/s, so 2.5 is a brisk walk). Keys forward + a side turn the view with the walk. The player's figure takes the
   whole look code (`lookChar`: outfit → character, colour, hair, hat, skin tone, build); locals' skin tone `skinFor`.
 * **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the

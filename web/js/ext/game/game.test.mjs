@@ -48,9 +48,6 @@ const cr = L.planCrowd(10, 20, 5, 14, 1);
 for (const o of cr) { const [x, y] = L.walkerAt(o, 33); assert.ok(Math.hypot(x - 10, y - 20) <= 14 * 1.16); }
 
 // the player
-assert.deepEqual(L.stick(0, 0, 50), [0, 0]);
-assert.deepEqual(L.stick(0, -50, 50), [0, 1]);
-const st = L.stick(100, 0, 50); near(st[0], 1); near(st[1], 0);
 let m = L.step(0, 0, [0, 1], 0, 6, 1, 1500); near(m[0], 0); near(m[1], 6); near(m[2], 0); // yaw 0 = north
 m = L.step(0, 0, [0, 1], Math.PI / 2, 6, 1, 1500); near(m[0], 6); near(m[1], 0); // yaw 90° = east
 m = L.step(0, 0, [1, 0], 0, 6, 1, 1500); near(m[0], 6); // strafe right

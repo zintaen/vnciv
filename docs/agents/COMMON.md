@@ -27,7 +27,7 @@ never conflict.
 ## Landing on main (each session lands its own work; nobody merges by hand)
 The heavy gates run on GitHub Actions (`.github/workflows/gates.yml`) on every pull request to main: unit tests clean
 and with the web/dev archives, every node test, i18n untranslated 0, `regen.py --check`, build + `smoke_built.py` +
-payload budgets, full `validate_world`, the regress suite in 13 shards balanced by each check's time
+payload budgets, full `validate_world`, the regress suite in 16 shards balanced by each check's time
 (`tools/regress/timings.json`; rules-2D in sprites and models mode included), and the memory gate measured on the PR
 head against main's figures (`tools/ci_memory.py`; stored on each push to main by `memory-main.yml`, else measured in
 the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy, ~8 min), plus the
@@ -81,8 +81,11 @@ Iterate on local regress checks with the GPU (the default); use `REGRESS_SW_GL=1
 Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary checks 8795–8799. Stop your servers when done.
 
 ## Budgets (owner decisions; never raise one without asking the owner)
-- Phone memory: true JS peak + held ArrayBuffers + DOM ≤ 300 MB, and GPU ≤ 100 MB, as medians of 5 on every path
-  (direct entry, map→A1, 2.5D steps). V8's "global consumed" is only a churn ratchet: no worse than main.
+- Phone memory (the 2D map and the 2.5D atlas, its steps): true JS peak + held ArrayBuffers + DOM ≤ 300 MB, and
+  GPU ≤ 100 MB, as medians of 5. V8's "global consumed" is only a churn ratchet: no worse than main.
+- 3D role-play (desktop only, owner 2026-12-08; phones get "3D mode is for computers"): memory B ≤ 3 GB (3072 MB)
+  and GPU ≤ 2 GB (2048 MB) on the desktop profile (1440×900, no touch, no throttle), medians of 5, direct entry and
+  map→A1; first 3D entry download ≤ 80 MB; the churn ratchet as above, on the desktop measurement.
 - Eager payload: first paint and startup caps on source gzip, unchanged. Lazy features are capped on the built wire
   size (`budget.built` in each manifest, `tests/test_payload_built.py`).
 - Repo binaries ≤ 18 MB tracked. A new or rebaked binary of 200 kB or more goes to the .gitignore CDN block, then

@@ -371,7 +371,7 @@ export function createDetail(o) {
     const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
     if (tx) for (const e of tiles.values()) if (e.mats && e.mats.tex !== tx) {
       e.mats.tex = tx;
-      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) if (t) { const m = e.mats.layer[k]; m.map = t.map; if (t.normalMap) { m.normalMap = t.normalMap; m.normalScale.set(0.8, 0.8); } m.needsUpdate = true; }
+      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) { const m = e.mats.layer[k], next = t?.map || null; if (m.map !== next) { m.map = next; m.needsUpdate = true; } if (t?.normalMap) { m.normalMap = t.normalMap; m.normalScale.set(0.8, 0.8); m.needsUpdate = true; } }
     }
     stats.drawn = stats.tex = 0;
     for (const e of tiles.values()) if (e.born && e.died == null) { stats.drawn++; if (e.mats?.tex) stats.tex++; }

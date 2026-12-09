@@ -259,7 +259,8 @@ register("scene", { id: "gate", order: 980, build(w) {
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
   gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
   for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;
-  let cleanTexP = null;
+  const realStreet = { walk: null, road: null };
+  let cleanTexP = null, cleanStreet = null;
   const pullTex = (clean) => loadTextures(renderer, phone, clean).then((T) => {
     if (w.disposed) return;
     for (const [m, name, mode] of w.texUse) {
@@ -270,8 +271,10 @@ register("scene", { id: "gate", order: 980, build(w) {
       else if (mode === 3 && !m.roughnessMap) { m.roughnessMap = own(t.albedo, 4.4); m.needsUpdate = true; } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
     }
     // the street tiles' sidewalks and carriageways wear the same (detail/draw.js: no seam at the square's edge)
-    const st = (n) => T[n]?.albedo ? { map: keep(T[n].albedo.clone()), normalMap: T[n].normal ? keep(T[n].normal.clone()) : null } : null;
-    w.streetTex = { walk: st("paving"), road: st("asphalt") };
+    if (clean) {
+      const st = (n) => T[n]?.albedo ? { map: keep(T[n].albedo.clone()), normalMap: T[n].normal ? keep(T[n].normal.clone()) : null } : null;
+      cleanStreet ||= { walk: st("paving"), road: st("asphalt") };
+    }
     for (const t of Object.values(T)) for (const x of Object.values(t)) x.dispose();
   }).catch((e) => console.warn("game: textures", e));
   w.applyTex = (clean) => {
@@ -283,10 +286,11 @@ register("scene", { id: "gate", order: 980, build(w) {
       const next = clean ? m.userData.cleanMap : m.userData.realMap;
       if (next !== undefined && m.map !== next) { m.map = next; m.needsUpdate = true; }
     }
+    w.streetTex = clean ? cleanStreet || realStreet : realStreet;
   };
   const ready = inited.then(() => gate).then(() => {
     const clean = w.lodTier === "clean";
-    const p = pullTex(clean).then(() => { if (!w.disposed && w.lodTier === "clean") swapMaps(true); });
+    const p = pullTex(clean).then(() => { if (!w.disposed) swapMaps(w.lodTier === "clean"); });
     if (clean) cleanTexP = p;
     return p;
   }).then(() => { if (gpu && !w.disposed) gpu.nodeify(scene); });

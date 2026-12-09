@@ -10,7 +10,7 @@ _SAVE = ("localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 
 _LOADED = ("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && document.querySelector('.gm-hud')", 180000)
 _H = ("const G = __game, Q = (s) => document.querySelector(s), R = (e) => e.getBoundingClientRect(), T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
       " const near = (a, b, d = 3) => Math.abs(a - b) <= d, seen = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';"
-      " dispatchEvent(new Event('blur')); let ts = performance.now(); const tick = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { __skip(dt * 1000); G.update(dt, (ts += dt * 1000)); G.render(); } };")
+      " dispatchEvent(new Event('blur')); let ts = performance.now(); const tick = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { __skip(dt * 1000); G.update(dt, (ts += dt * 1000)); G.render(); /* (draws every step: at most 12 steps, the places' labels fade in render's clearTop, one step per draw) */ } };")
 
 # The credit (owner 2026-12-08): one short faint line, "© OpenStreetMap contributors · Sources"; its Sources opens a small
 # glass list of every source (the licences: reachable in one tap), a tap elsewhere closes it.

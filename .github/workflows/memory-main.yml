@@ -48,6 +48,14 @@ jobs:
           key: devtiles-${{ steps.dev.outputs.key }}
       - run: python3 tools/store.py pull --dev
       - run: sh tools/ci_browser.sh
+      # main's copy of Playwright's browser for gates.yml (a PR's cache is its own; every PR can read main's). Saved
+      # only, never restored here: main's figures keep the browser installed with its system packages, as the memory job
+      - if: matrix.part == '0/3'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true  # (the key exists after the first push with this version)
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PW }}
       - name: perf_heap on main
         env:
           PART: ${{ matrix.part }}

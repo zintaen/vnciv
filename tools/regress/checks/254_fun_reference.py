@@ -4,7 +4,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 # The checks step the game's own time (_H, as 251_fun3d: the window blurred, the mode's update at 30 Hz with the clock
 # skipped along, so a held charge counts game time) and read its highest feet (F.peak), never wall time.
 _H = ("const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
+      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: waits only on the fun module's lazy import, not on frames) */ return f(); };"
       " await until(() => G.fun, 20000);"
       " dispatchEvent(new Event('blur')); let tsH = performance.now() / 1000; const tick = () => { __skip(1000 / 30); G.update(1 / 30, (tsH += 1 / 30)); };"
       " const game = async (s) => { for (let i = 0; i < Math.round(s * 30); i++) tick(); };"

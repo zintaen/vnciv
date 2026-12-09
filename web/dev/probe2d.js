@@ -636,6 +636,11 @@ export async function borderSea({ x, y, s }) {
   // slow first render was grabbed half drawn, the sea dark, and read as 17 of 453 points the band changed)
   const current = async () => { await sleep(500); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100); await settled(20000); };
   await current();
+  // (one held clock for both grabs, the frames' too: what moves over the sea, the weather's rain streaks at Hà Tiên, the boats, stands
+  // where it stood, so only the band can differ; CI's software GL read 3 of 125 streak points as the band's, #179)
+  const pn = performance.now, T = pn.call(performance), dn = Date.now, D = Date.now(), raf = window.requestAnimationFrame;
+  performance.now = () => T; Date.now = () => D; window.requestAnimationFrame = (cb) => raf((_) => cb(T)); // (the frame's own time too: app.motion steps by it)
+  for (let i = 0; i < 3; i++) { A.requestDraw(); await new Promise((r) => raf(() => r())); } // (the last step to the held time lands before the first grab)
   const w = A.w, cv = document.getElementById("map"), k = cv.width / cam.w, pts = [];
   for (let sy = 60; sy < cam.h - 20; sy += 24) for (let sx = 12; sx < cam.w; sx += 24) {
     const [mx, my] = cam.toWorld(sx, sy), c = w.grid.cellAt(mx, my);
@@ -646,7 +651,7 @@ export async function borderSea({ x, y, s }) {
   const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
   L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await current();
   const off = grab();
-  L.draw = draw; L.sig = sig; A.requestDraw();
+  L.draw = draw; L.sig = sig; performance.now = pn; Date.now = dn; window.requestAnimationFrame = raf; A.requestDraw();
   const at = [];
   pts.forEach((p, j) => { if (Math.abs(on[j][0] - off[j][0]) + Math.abs(on[j][1] - off[j][1]) + Math.abs(on[j][2] - off[j][2]) > 30) at.push([...p, ...on[j], ...off[j]]); });
   return { n: pts.length, notSea: at.length, at: at.slice(0, 8) };

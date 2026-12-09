@@ -9,7 +9,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, 
 # Bodies: a vehicle is its catalog box (len × w, each side shrunk by 0.15 m: the sim's own tolerance), a person a 0.25 m
 # disc (the player too); two people overlap when their centres are under 0.3 m apart (deep, not a brush of shoulders).
 _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(50); return f(); };"
+      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(50); /* (wall clock: waits on the live layer's sim, crowd and graph loading (a worker and downloads)) */ return f(); };"
       " if (!(await until(() => LV.sim && LV.crowd && LV.graph, 60000))) return ['no traffic'];"
       " let now = Date.parse('2027-01-15T05:10:00Z'); Date.now = () => now;"
       " for (let i = 0; i < 2000 && !LV.sim.advance(now / 1000, 40); i++) await T(0);"

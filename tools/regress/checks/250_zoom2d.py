@@ -12,6 +12,23 @@ _SET = ("(async () => { const A = __app, R = []; const tick = () => new Promise(
         " R.push([s, document.querySelector('.zb-tier').textContent, document.querySelector('.zb-bar b').textContent, document.querySelector('#zoombar').dataset.tier]); }"
         " window.__ZT = R; })()")
 _WAIT = "!__app.cam.zoomTarget && !__app.cam.flight"
+# Every figure the 2.5D seam draws through a wheel zoom, frame by frame (its trace: twofive/run.js stats.trace), against
+# the size law's upper bound at that frame's scale: core/scale.js uprightFit (an upright thing at most UPRIGHT_MAX_M tall
+# on the law) and FIGURE_MAX_PX; off the law only what it draws at true size ("true": structures, stalls, poles). Frames
+# are counted (requestAnimationFrame), not timed: ten notches three frames apart, then until the camera rests 20 frames.
+_GESTURE = ("(async () => { const U = await import('./js/core/util.js'), SC = await import('./js/core/scale.js'), MD = await import('./js/ext/twofive/models.js');"
+            " const A = __app, cam = A.cam, cv = document.getElementById('map'), st = A.twofive.stats, fr = () => new Promise((r) => requestAnimationFrame(() => r()));"
+            " const R = A.w.grid.R, out = { n: 0, frames: 0, bad: [], worst: 0, s: [+cam.scale.toFixed(2)] };"
+            " st.trace = { push(e) { if (e[6] === 'true') return; const law = MD.BOOST.m * SC.symbolPxPerM(R * cam.scale), w = e[4] || 0, len = e[5] || 0, h = e[7] || 0;"
+            "   const r = e[2] / Math.min(SC.uprightFit(law, [w, h, len]), SC.FIGURE_MAX_PX / Math.max(1, w, len)); out.n++; out.worst = Math.max(out.worst, r);"
+            "   if (r > 1.02 && out.bad.length < 400) out.bad.push([e[0] + ':' + e[1], +cam.scale.toFixed(2), +(e[2] * h).toFixed(1), +r.toFixed(2)]); } };"
+            " const b = cv.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;"
+            " for (let k = 0; k < 10; k++) { cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true }));"
+            "   for (let j = 0; j < 3; j++) { A.requestDraw(); await fr(); out.frames++; } }"
+            " for (let calm = 0, i = 0; calm < 20 && i < 3000; i++) { A.requestDraw(); await fr(); out.frames++; calm = !cam.moving && !cam.zoomTarget ? calm + 1 : 0; }"
+            " st.trace = null; out.s.push(+cam.scale.toFixed(2)); out.worst = +out.worst.toFixed(3); const by = {};"
+            " for (const q of out.bad) by[q[0]] = Math.max(by[q[0]] || 0, q[3]); out.kinds = by; out.nBad = out.bad.length; out.bad = out.bad.slice(0, 4); window.__ZG = out; })()")
+_DDL = "(async () => { const U = await import('./js/core/util.js'), [x, y] = U.lonLatToMap(106.6953, 10.7770), c = __app.cam; c.stop(); c.x = x; c.y = y; c.scale = 3; __app.requestDraw(); })()"
 CHECKS = [
     dict(name="zoom tiers: the indicator names the tier at each bound, + and − (buttons and keys) jump one tier to its scale",
          url="#at=4124,1513,1",
@@ -40,4 +57,13 @@ CHECKS = [
                 ("until", "__app.streets?.bldDrawn > 0 || performance.now() - __t0 > 30000", 40000),
                 ("save", "r", "[__app.streets?.bldDrawn, Math.round(__app.w.grid.R * __app.cam.scale), __app.streets?.gate?.ok, __app.streets?.gate?.keys.length, Math.round(performance.now() - __t0)]")],
          expect="S.r[0] > 0 || (console.log(JSON.stringify(S)), false)"),
+    # (BACKLOG loop2d, after hotfix 2ff4dae: "an upright dark slab ~25x70 px near Dinh Độc Lập and an upright spindle"
+    # mid-scroll in models mode: the street lamps, flags and TV antennas drawn on the figures' law, up to 68 px tall at s
+    # 27; fixed by 2bc513f9 uprightFit and e47bb83d's poles at true size, with no check through a gesture until this one)
+    dict(name="zoom: through a wheel zoom from s 3 into Dinh Độc Lập (models) no figure is drawn over the size law in any frame (upright things at most 2.2 m tall on it)",
+         url="?twofive=1#at=4124,1513,1",
+         steps=[("until", "!!(window.__app && __app.streets && __app.mapCurrent())", 120000), DAY, ("js", _DDL),
+                ("until", "__app.mapCurrent() && !!__app.twofive?.layer?.tableIn", 120000),
+                ("js", _GESTURE), ("until", "!!window.__ZG", 200000), ("save", "zg", "window.__ZG")],
+         expect="S.zg.nBad === 0 && S.zg.n > 5000 && S.zg.s[1] > 20 || (console.log(JSON.stringify(S.zg)), false)"),
 ]

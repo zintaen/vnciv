@@ -36,6 +36,9 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
       " const run = (s, who) => { for (let i = 0; i < Math.round(s * 30); i++) { tick(); count(who); } };"
       " const put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
       " const yawTo = (dx, dy) => Math.atan2(dx, dy);"
+      # a trial's spot already inside a vehicle (a bus queued at a red light in that lane): not a trial (the player is put
+      # there by hand, no car drove into them; it counted 180 frames of a standing bus once the lights' phases moved)
+      " const taken = () => cars().some((v) => inBox(v, G.px, G.py, PR));"
       # moving vehicles near the player (any kind over 1 m/s), 15 m apart from one another (each a separate trial)
       " const movers = (m) => { const out = []; for (const a of LV.sim.agents.filter((a) => a.alpha > 0.99 && a.v > 1 && Math.hypot(a.x - G.px, a.y - G.py) < 300)) if (out.length < m && out.every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 15)) out.push(a); return out; };")
 
@@ -47,9 +50,9 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
 _RUN = ("(async () => { " + _H +
         " const out = {}; run(30, { npc: 1 }); out.street = { ...n }; for (const k in n) n[k] = 0;"
         " const x0 = G.px, y0 = G.py;"
-        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h); put(a.x + c * 25, a.y + s * 25, yawTo(-c, -s)); run(6, { me: 1 }); } out.stand = n.meV; n.meV = n.meP = 0;"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h); put(a.x + c * 25, a.y + s * 25, yawTo(-c, -s)); if (taken()) { seen.trials--; continue; } run(6, { me: 1 }); } out.stand = n.meV; n.meV = n.meP = 0;"
         " put(x0, y0, 0); run(1, {});"
-        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), d = a.v * 0.6; put(a.x + c * d - s * 3, a.y + s * d + c * 3, yawTo(s, -c)); k('keydown', 'w'); run(2, { me: 1 }); k('keyup', 'w'); run(0.3, {}); } out.walk = n.meV; n.meV = n.meP = 0;"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), d = a.v * 0.6; put(a.x + c * d - s * 3, a.y + s * d + c * 3, yawTo(s, -c)); if (taken()) { seen.trials--; continue; } k('keydown', 'w'); run(2, { me: 1 }); k('keyup', 'w'); run(0.3, {}); } out.walk = n.meV; n.meV = n.meP = 0;"
         " put(x0, y0, 0); run(1, {}); const bike = LV.callBike(G.px, G.py, G.yaw); if (!bike || !LV.getOn(bike, G.me)) return { ...out, bike: 'no bike' };"
         " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), st = LV.car.st; const d = a.v * 1.2; st.x = a.x + c * d - s * 8; st.y = a.y + s * d + c * 8; st.h = st.mh = a.h - Math.PI / 2; st.v = 6; G.yaw = yawTo(s, -c); k('keydown', 'w'); run(3, { me: 1 }); k('keyup', 'w'); run(0.5, {}); }"
         " out.bike = [n.meV, n.meP];"

@@ -129,16 +129,16 @@ if (lmOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
   ${uvp}
   float sfM = ${mask};
-  vec3 sfA = lmTex(lmAlb, sfQ, sfK) / 0.925, sfB = lmTex(lmNrm, sfQ, sfK);
+  vec3 sfA = sfTex(lmAlb, sfQ, sfK, 2.0) / 0.925, sfB = sfTex(lmNrm, sfQ, sfK, 2.0);
 #ifdef SF_GRASS
   { vec2 sfG = vec2(vSfP.x, -vSfP.z); // (grounded: sfGr, the grass patch's weight)
-    vec3 sfS = lmTex(lmAlb, sfG / ${T(SURF.soil)}, ${K(SURF.soil)}) / 0.925, sfC = lmTex(lmAlb, sfG / ${T(SURF.grass)}, ${K(SURF.grass)}) / 0.925;
+    vec3 sfS = sfTex(lmAlb, sfG / ${T(SURF.soil)}, ${K(SURF.soil)}, 2.0) / 0.925, sfC = sfTex(lmAlb, sfG / ${T(SURF.grass)}, ${K(SURF.grass)}, 2.0) / 0.925;
     float soil = smoothstep(0.0, 0.35, sfGr) * (1.0 - smoothstep(0.35, 0.8, sfGr)) * 0.75;
     sfA = mix(sfA, sfC, smoothstep(0.2, 0.6, sfGr));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.24) * sfS, soil);
     sfB = mix(sfB, vec3(0.5, 0.5, 0.5), sfGr); }
 #endif
-  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM);
+  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM * 0.6); // (2× mip blur and 0.6 strength: full-strength sharp detail shimmered past check 253's margin when the view pans)
   // the tile's normal in a frame from the screen derivatives of the position and the tile's coordinates
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
@@ -157,7 +157,7 @@ export function surfaced(m, cls, kind = "flat") {
     prev?.call(m, s, r);
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\n" + DETAIL_F.split("\n").find((l) => l.startsWith("vec3 lmTex")))
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\nvec3 sfTex(sampler2D t, vec2 p, float k, float g) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc * g, dFdy(p) * sc * g).rgb; } // (lmTex with its mip footprint × g)")
       .replace("#include <normal_fragment_maps>", SF_FN(cls, kind));
   };
   m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}`;

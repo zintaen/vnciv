@@ -9,12 +9,13 @@ at their class width, untextured):
   square's drawn width and height, and the tiles wear the square's paving and asphalt."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, TEARDOWN, …)
 
-# The tiles load in real time (until, frames running); then the window is blurred (no drawn frames) and the mode's update is
-# stepped at 30 Hz: the kit relay that lays the signs runs from it (world.follow off the square).
+# Game time only: the window blurred (no drawn frames: CI's software GL draws ~1 s a frame, the tiles never loaded) and the
+# mode's update stepped at 30 Hz, the tiles' loads too (until: ms of game time, a yield every 3 steps): the kit relay that lays the signs runs from it (world.follow off the square).
 _H = ("const G = __game, W = G.world, S = G.stream, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
-      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(100); return f(); };"
       " const h = G.C.half_m, put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
-      " let ts = performance.now() / 1000; const step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) G.update(1 / 30, (ts += 1 / 30)); };")
+      " let ts = performance.now() / 1000; dispatchEvent(new Event('blur'));"
+      " const until = async (f, ms) => { for (let i = 0, n = Math.round(ms * 0.03); i < n && !f(); i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 3 === 2) await T(10); } return f(); };"
+      " const step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) G.update(1 / 30, (ts += 1 / 30)); };")
 
 # Signs and plates on the tiles drawn east of the square (the player 400 m out), then the relay's own count of the tiles' ones drawn
 # near the player standing by the nearest plate. A plate's name is real when a street of that name runs within 20 m of it
@@ -25,7 +26,7 @@ _SIGNS = ("(async () => { " + _H +
           " const L = all(), plates = L.filter((q) => q.kind === 'plate'), signs = L.filter((q) => q.kind === 'sign');"
           " const named = (q) => { for (const r of [3, 8, 14, 20]) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, n = S.detail.nearRoad(q.x + r * Math.cos(a), q.y + r * Math.sin(a), 6); if (n?.e?.name === q.face) return true; } return false; };"
           " const real = plates.filter(named).length, p0 = plates[0];"
-          " dispatchEvent(new Event('blur')); put(p0.x + 3, p0.y + 3, 0); step(2);"
+          " put(p0.x + 3, p0.y + 3, 0); step(2);"
           " return { plates: plates.length, real, signs: signs.length, codes: [...new Set(signs.map((q) => q.code))], diacritics: plates.filter((q) => /[à-ỹÀ-ỸđĐ]/.test(q.face)).length,"
           "  drawn: W.stats.signs?.tiles || 0, faces: W.stats.signs?.faces || 0, names: plates.slice(0, 6).map((q) => q.face) }; })()")
 

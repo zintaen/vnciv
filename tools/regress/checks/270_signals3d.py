@@ -4,13 +4,15 @@ systems/signals.js on the tile's own drive graph, world/heads.js), its phase cha
 phase and crossing ones are never green together, and the tile's shared sim stops its vehicles at red."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, TEARDOWN, …)
 
-# Game time only: the tiles load in real time (until), then the clock is pinned (Date.now: the sims and the lights read it), the
+# Game time only: the window blurred (no drawn frames: CI's software GL draws ~1 s a frame, the tiles never loaded) and
+# the mode's update stepped at 30 Hz while the tiles load (until: ms of game time, a yield every 3 steps), then the clock is pinned (Date.now: the sims and the lights read it), the
 # window blurred (no drawn frames) and the mode's update stepped at 30 Hz for 75 s (more than one 60 s cycle). The tile
 # sims run in the page (the init refuses the sim's Web Worker: the same core/sim.js, stepped in time).
 # A vehicle runs a red when it crosses a head's stop line (within 4 m of the lane's middle, heading along the approach)
 # more than 2 s into the red (one that could not stop at the yellow may still clear the line: core/traffic.js `go`).
 _RUN = ("(async () => { const G = __game, W = G.world, S = G.stream, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
-        " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(100); return f(); };"
+        " let ts = performance.now() / 1000; dispatchEvent(new Event('blur'));"
+        " const until = async (f, ms) => { for (let i = 0, n = Math.round(ms * 0.03); i < n && !f(); i++) { G.update(1 / 30, (ts += 1 / 30)); if (i % 3 === 2) await T(10); } return f(); };"
         " const { headState } = await import(new URL('js/ext/game/world/heads.js', document.baseURI).href);"
         " const h = G.C.half_m, put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
         " put(h + 300, 0, 0);"
@@ -18,7 +20,7 @@ _RUN = ("(async () => { const G = __game, W = G.world, S = G.stream, T = (ms) =>
         " if (!(await until(find, 150000))) return ['no lights on the street tiles', S.detail?.stats];"
         " const hd0 = find()[0]; put(hd0.sx - Math.cos(hd0.h) * 30, hd0.sy - Math.sin(hd0.h) * 30, Math.atan2(Math.cos(hd0.h), Math.sin(hd0.h)));"
         " await until(() => S.detail.heads(G.px, G.py, 120).length && W.lights().length, 30000);"
-        " let now = Date.parse('2027-01-15T05:10:00Z'); Date.now = () => now; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
+        " let now = Date.parse('2027-01-15T05:10:00Z'); Date.now = () => now; "
         " const H = S.detail.heads(G.px, G.py, 120), A = [], seen = H.map(() => new Set()), redAt = H.map(() => null);"
         " for (let i = 0; i < 400 && !S.detail.agents(G.px, G.py, now / 1000, 50, [], A.splice(0), 200) ; i++) await T(0);"
         " const res = { heads: H.length, drawn: 0, pairs: 0, opposed: 0, crossGreen: 0, runs: 0, stops: 0, cars: 0, ms: 0 }, prev = new Map();"

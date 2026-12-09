@@ -35,6 +35,9 @@ export function elevationAt(lat, lon, st) {
 
 export const sunElevation = (lat, lon, ms) => elevationAt(lat, lon, sunState(ms));
 
+// NIGHT_A: how dark the deepest night gets (0 = no shade, 1 = the night colour). 0.6 hid the lens colours and labels;
+// at 0.38 the map stays readable and the city lights still glow. (The 2.5D models light themselves to it: twofive/layer.js.)
+export const NIGHT_A = 0.38;
 /** 0 = full day, 1 = full night: civil twilight to past nautical (sun +3° … −10°), smoothstep. */
 export function nightness(elev) {
   const u = Math.max(0, Math.min(1, (3 - elev) / 13));

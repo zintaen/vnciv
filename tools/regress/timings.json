@@ -161,6 +161,7 @@
 "motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed": 33,
 "motion3d: the player steps ~3.3 times a second walking and running; the stride grows with the speed": 13,
 "motion3d: the player's gait starts, stops and switches walk / run with planted feet (support-foot slip)": 14,
+"night 2D (models): at dusk and night the models keep at least the map's own light share (Hà Nội s 10 dusk and night, TP.HCM s 27 night)": 50,
 "no visible overlay overlaps at 1024x700 (home, lens, province, journeys, data hub, guide, pair, split)": 102,
 "no visible overlay overlaps at 1280x720 (home, lens, province, journeys, data hub, guide, pair, split)": 119,
 "no visible overlay overlaps at 1440x900 (home, lens, province, journeys, data hub, guide, pair, split)": 138,

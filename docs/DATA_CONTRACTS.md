@@ -2062,8 +2062,12 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   after QCVN 41:2019, illustrative): pieces of classes 0–3 at least 5 m wide; a two-way street's centre line yellow,
   dashed (vạch 1.1) or solid on classes 0–1 (1.2); white dashed lane lines (2.1) between the lanes of a direction;
   a one-way street only the white lines; lanes from the world core (`lanesOn`: OSM lanes, else the graph's rule,
-  trimmed to ≥ 2.5 m lanes in the fitted width). The street tiles (C14) keep the class widths — a road's context copy
-  in the next tile has no core edge there and both tiles must fit it alike — and take the lanes for their markings.
+  trimmed to ≥ 2.5 m lanes in the fitted width). The street tiles (C14) fit their widths by the same rule from their
+  own core graph (its 150 m margin holds every context row's edge, so two tiles fit a road alike); a tile piece stitched
+  to a scene road end on the square's edge takes the square's drawn width there (the end's fourth field, stream.js), and
+  the tiles' streets rise to their LIFT (0.35 m over the country terrain) only over the first 40 m out of the square
+  (none at its edge: the same height either side). They wear the square's paving and asphalt textures (world.js
+  `streetTex`, once the KTX2 files are in).
 * **Street-name plates and signs** (world/signs.js, from `data/core/roads/<scene>.json` `plates` and `signs`): the kit's
   `sign_street` (names ≤ 24 characters) or `sign_post_plate` (two lines) with the OSM name in upper case on its
   `plates.face` (a CanvasTexture, white on QCVN 41 guide blue), two boards back to back across the street, just past
@@ -2074,7 +2078,24 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   stands on the approaching driver's right; an OSM sign node goes to the kerb on the right of its road's direction.
   Within 140 m (phone 70 m) the models go through the kit's instancing (LOD, view wedge); the faces of the nearest 16
   (phone 6) within 70 m (40 m) are drawn, textures cached (48). The nature pack (136 kB) is fetched on the first
-  approach to one. `world.stats.signs` = {spots, near, faces}.
+  approach to one. `world.stats.signs` = {spots, near, faces, tiles}. Since 2026-12-09 the same placement
+  (world/spots.js `signSpots`, pure) runs on the street tiles too, in the plan worker on each tile's own core doc and
+  space (detail/tiles.js plan `signs`, its own square, outside the scene's), and the kit relay draws them with the
+  square's own (detail/draw.js `signs`, scene metres; the relay also runs off the square: world.follow). R.122 is
+  `sign_prohibit` with a red STOP octagon on its face.
+* **Traffic lights** (systems/signals.js, catalog `prop.street.traffic_light`, kit pack `signals`): one head per
+  approach of every signalled node (core/graph.js lights) at its stop line (core/traffic.js stopLine), 0.9 m past the
+  drawn kerb on the drivers' right, facing them (world/heads.js `signalHeads`), within 220 m of the camera (≤ 400);
+  the lit lens is the controller's phase at the sims' clock (Date.now: `headState`, core/graph.js `phaseAt`), the one
+  the vehicles obey. The scene's from live.js's graph, the tiles' planned on each tile's graph (detail/tiles.js plan
+  `heads`); a tile's graph and its sim are built with `at` (the tile's origin in the shared frame: core/graph.js hashes
+  a group's offset from its first node there, and breaks the axes' class ties by heading), so two tiles holding one
+  junction give it the same phases. The OSM traffic_light things are not drawn as stand-ins any more.
+* **Zebras on the street tiles** (world/heads.js `crossingSpots`, detail/tiles.js plan `zebras`, drawn with geom.js
+  `zebraBands`): OSM crossing nodes (ctrl third field not 2) and mid-block signals, on a drawn carriageway (none where
+  the fit dropped it), src "osm"; inferred (infer.json `zebra`, rule z.signal_approach) on each approach of a signalled
+  junction with no mapped crossing on that arm within 20 m, between the stop line and the cross street. The squares
+  keep geom.js `zebraSpots` for now.
 * **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
   at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
   wait at the kerb (6–25 s, illustrative: not read from the signals), across, along the other sidewalk and back; all
@@ -2381,7 +2402,7 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   height: [{id, nature, when {settlement?, area_m2?}, levels [lo, hi], level_m}], height_by_tag {rule, levels},
   roof {rule, default, <region>: {tube | tube_old | house | hall: {roof: share}}}, furniture {trees | poles | lamps:
   {rule, classes, every_m, sides, r, near_m}}, lanes {rule, per_direction,
-  min_lane_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
+  min_lane_m}, zebra {rule, mapped_m, back_m, clear_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
 * **Plan things** (`detail/tiles.js plan(T, {…, rules: {infer, map}})`): `things.pts [[shape, x, y, yaw, nature,
   archetype id]]` (measured from the tile's things, dropped on a carriageway / in a building / in water: `stats.dropped`;
   the illustrative fill (place.js furniture with infer.json spacing, land-use trees) minus what lies within near_m of
@@ -2558,7 +2579,7 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
   hair (`charFiles(man, id)`) for the player (live.js `init(code)`) and for crowd members within nearR (they stay LOD1
   batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
   tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
-  quality, near figures, on demand) is lazy, cap ≤ 450 kB.
+  quality, near figures, on demand) is lazy, cap ≤ 1 MB (owner 2026-12-09; was 450 kB).
 * Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 3.0 MB (every character's LOD0 and
   all hair: what a long visit may pull, never at once); with the "m" textures ≤ 3.2 MB, with "s" ≤ 3.05 MB; LOD0 ≤ 10k
   triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 3.6 MB (21 characters; owner 2026-11-30: totals may rise, loading stays lazy).
@@ -2835,7 +2856,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 | phase | what | when |
 |---|---|---|
 | first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
-| late | `assets.LATE` (boats only where the scene has rivers), the world's detail textures (`detailFiles`), the landmark detail atlas | after the first frame (`world.late()`) |
+| late | `assets.LATE` (boats only where the scene has rivers), the world's detail texture (`detailFiles`: the glass), the surface atlas of the streets and landmarks (`lmdraw.js loadDetail`) | after the first frame (`world.late()`) |
 | tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
 | coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
 | people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
@@ -3158,11 +3179,18 @@ metres around the scene origin (x east, y north; the scene files' frame), kept 1
   name, name_en, ref, dest, turn, turn_f, turn_b (string indices).
 * `edges`: [a, b, way, inner x, y, …] between consecutive graph nodes in the way's direction (inner vertices
   Douglas–Peucker 1 m).
-* `ctrl`: [node, kind] with kind an index of `ctrl_kinds` (traffic_signals, stop, give_way, crossing, mini_roundabout).
+* `ctrl`: [node, kind, cross?] with kind an index of `ctrl_kinds` (traffic_signals, stop, give_way, crossing,
+  mini_roundabout); a crossing's third field is its crossing=* (1 marked: zebra / marked / uncontrolled, 2 unmarked:
+  unmarked / no / informal, 3 traffic_signals, 0 untagged or other; `;`-joined values: signals > marked > unmarked).
 * `restrictions`: [from edge, via node, to edge, kind (no_left_turn, only_straight_on, …), scope?] (scope: the
   restriction:conditional / restriction:<vehicle> / except tags verbatim).
-* `signs`: [code ("P.102", "P.127:50", OSM traffic_sign values), x, y, heading° (direction of the traffic that sees it,
-  atan2), edge, src (`sign_src`: 0 osm, 1 OSM data with an illustrative position, 2 law)].
+* `signs`: [code ("P.102", "P.127:50", "I.407a", "R.122", "W.208", OSM traffic_sign values), x, y, heading°
+  (direction of the traffic that sees it, atan2), edge, src (`sign_src`: 0 osm, 1 OSM data with an illustrative
+  position, 2 law, 3 an OSM control node (highway=stop / give_way, traffic_sign=stop / give_way) on the approach it
+  controls, 3.5 m to its right)]. I.407a (one-way street) at the entry end of one-way streets where other drivable ways
+  meet (the P.102 exceptions; not roundabouts or motorways), src 1. 65 scenes (OSM 2026-11-27): P.127 1,110, P.102
+  975, I.407a 749, P.123a 153, P.123b 111, P.124a 27, P.104 5; crossings 4,079 marked, 82 unmarked, 570 signalled,
+  1,026 untagged; no stop or give-way node inside the squares.
 * `plates`: [name string, x, y, heading°]: blue street-name plates at junctions of 3+ ways.
 * `coverage`: the scene's tag coverage (below). `index.json`: per scene name, origin, half_m, counts, bytes and
   coverage; the `rules` (the selection and placement rules as text) and the all-scene coverage summary.

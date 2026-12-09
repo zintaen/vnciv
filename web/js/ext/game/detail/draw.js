@@ -13,12 +13,15 @@ import {
   LineSegments, LineBasicMaterial,
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
-import { buildings as geomBuildings, ribbons, markings, polygons, MAT, roadIndex } from "../geom.js";
+import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
 import { dress, relevel, dropPainted } from "../assets.js";
-import { occupancy } from "../world/place.js";
+import { SURF, surfaced } from "../lmdraw.js";
+import { occupancy, SIG_R } from "../world/place.js";
+import { headState, zebraHead } from "../world/heads.js";
+import { signSpots } from "../world/spots.js";
 import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
@@ -30,6 +33,7 @@ import { free, hashStr } from "../../../core/util.js";
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
 export const LIFT = 0.35; // m: the street layer over the country terrain (its 100 m triangles under 10 m pieces)
+export const LIFT_RAMP = 40; // m: none at the scene square's edge (the square's own fine ground on both sides, its streets at the same height: no step), full this far out
 export const FADE = 0.7, SLICE_MS = 8, STEP_MS = 2; // (s; ms of main-thread work per idle slot, and per step within it)
 function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
 const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop signs … are drawn only this near (phone: half) // s (stream.js's), ms of main-thread work per idle slot
@@ -53,12 +57,12 @@ export function createDetail(o) {
   const fadeOpt = { transparent: true, opacity: 0 };
   const tileMats = () => {
     const fac = [];
-    [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS].forEach((k, i) => { fac[k] = holed(new MeshLambertMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, ...fadeOpt })); });
-    fac[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt }));
-    fac[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide, ...fadeOpt }));
+    [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS].forEach((k, i) => { fac[k] = holed(new MeshLambertMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, ...fadeOpt })); if (k !== MAT.GLASS) surfaced(fac[k], SURF.plaster, "wall"); });
+    fac[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt })), SURF.plaster); // (the scene's surfaces: houses.js, systems/ground.js)
+    fac[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide, ...fadeOpt })), SURF.rooftile, "roof");
     fac[MAT.DETAIL] = fac[MAT.ROOF];
     const flat = (u) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: u, ...fadeOpt });
-    const layer = { water: flat(-1), walk: flat(-2), kerb: flat(-3), road: flat(-4), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
+    const layer = { water: flat(-1), walk: surfaced(flat(-2), SURF.paving), kerb: surfaced(flat(-3), SURF.slab), road: surfaced(flat(-4), SURF.asphalt), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
     const wire = new LineBasicMaterial({ vertexColors: true, ...fadeOpt }), fence = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt });
     return { fac, layer, thing, wire, fence, all: [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence] };
   };
@@ -118,10 +122,12 @@ export function createDetail(o) {
       const fi = Math.min(Math.max((x + H) / 100, 0), N - 1e-9), fj = Math.min(Math.max((H - y) / 100, 0), N - 1e-9), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, w = fj - j, k = j * P1 + i;
       return u + w <= 1 ? hv[k] + u * (hv[k + 1] - hv[k]) + w * (hv[k + P1] - hv[k]) : hv[k + P1 + 1] + (1 - u) * (hv[k + P1] - hv[k + P1 + 1]) + (1 - w) * (hv[k + 1] - hv[k + P1 + 1]);
     };
-    const lift = (x, y) => gr(x, y) + LIFT, g = new Group(), mats = tileMats();
+    const hl = o.half(), ramp = !hl ? () => LIFT : (x, y) => { const [lx, ly] = f.toL(x + ox, y + oy); return LIFT * Math.max(0, Math.min(1, (Math.max(Math.abs(lx), Math.abs(ly)) - hl) / LIFT_RAMP)); };
+    const lift = (x, y) => gr(x, y) + ramp(x, y), g = new Group(), mats = tileMats();
+    e.ramp = ramp;
     g.position.set(ox, 0, -oy);
     e.g = g; e.mats = mats; e.lift = lift;
-    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: () => -LIFT }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
+    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: (u, v) => -ramp(u, v) }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
     // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
@@ -143,6 +149,8 @@ export function createDetail(o) {
     }
     yield "dashes";
     add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
+    if (p.zebras?.length) add(zebraBands(p.zebras, lift), mats.layer.mark); // (tiles.js plan: mapped crossings, inferred at signals)
+    yield "zebras";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
     let rows = p.buildings.concat(p.ms);
@@ -304,7 +312,7 @@ export function createDetail(o) {
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
-    e.sim?.close(); e.sim = null; e.drive = null; e.grid = null; e.block = null; e.shown = false;
+    e.sim?.close(); e.sim = null; e.drive = null; e.L = e.rg = e.FR = null; e.grid = null; e.block = null; e.shown = false;
     if (e.born && e.g) e.died = at; else { drop(e); tiles.delete(e.key); }
     rects();
   }
@@ -360,17 +368,24 @@ export function createDetail(o) {
     }
     if (!phone) for (const e of tiles.values()) if (e.kit && e.died == null) { /* (phones keep the lite level: no more levels in the heap) */ const sd = (2 * e.H) / M_; relevel(e, phone, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
+    const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
+    if (tx) for (const e of tiles.values()) if (e.mats && e.mats.tex !== tx) {
+      e.mats.tex = tx;
+      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) { const m = e.mats.layer[k], next = t?.map || null; if (m.map !== next) { m.map = next; m.needsUpdate = true; } if (t?.normalMap) { m.normalMap = t.normalMap; m.normalScale.set(0.8, 0.8); m.needsUpdate = true; } }
+    }
+    stats.drawn = stats.tex = 0;
+    for (const e of tiles.values()) if (e.born && e.died == null) { stats.drawn++; if (e.mats?.tex) stats.tex++; }
     const wl = o.look?.()?.[MAT.SHOP]?.emissiveIntensity; // the scene's night lights
     if (wl != null) for (const e of tiles.values()) if (e.mats) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) e.mats.fac[k2].emissiveIntensity = wl;
   }
   const at = (X, Y, r = 0) => { const out = []; for (const e of tiles.values()) if (e.plan && e.died == null && Math.abs(X - e.ox) <= e.H + r && Math.abs(Y - e.oy) <= e.H + r) out.push(e); return out; };
   /** The height a foot or a wheel stands on at scene point (x, y) on a drawn street tile (core/space.js surfaceOf over
-   *  its ribbons, as steps() draws them: LIFT over the terrain; off them the terrain), else null (no tile drawn there). */
+   *  its ribbons, as steps() draws them: LIFT over the terrain, none at the square's edge; off them the terrain), else null (no tile drawn there). */
   function surface(x, y) {
     const [X, Y] = F().toM(x, y);
     for (const e of at(X, Y)) {
       if (!e.lift) continue;
-      e.surf ??= surfaceOf(e.plan.roads, e.lift, { width: D.widthOf, off: () => -LIFT });
+      e.surf ??= surfaceOf(e.plan.roads, e.lift, { width: D.widthOf, off: (u, v) => -e.ramp(u, v) });
       return e.surf(X - e.ox, Y - e.oy);
     }
     return null;
@@ -389,7 +404,7 @@ export function createDetail(o) {
       if (!e.lift) continue;
       e.wet ??= [polyGrid(e.plan.water || []), segGrid((e.plan.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
       const u = X - e.ox, v = Y - e.oy;
-      if (e.wet[0].inside(u, v) >= 0 || e.wet[1].clear(u, v, 1) < 0) return e.lift(u, v) - LIFT + 0.12;
+      if (e.wet[0].inside(u, v) >= 0 || e.wet[1].clear(u, v, 1) < 0) return e.lift(u, v) - e.ramp(u, v) + 0.12;
     }
     return null;
   }
@@ -440,6 +455,80 @@ export function createDetail(o) {
     }
     return best;
   }
+  /** A drawn tile's plan list in scene metres (positions through the frame, headings and yaws turned by its angle). */
+  const toScene = (e, list, f) => list.map((q) => {
+    const [x, y] = f.toL(q.x + e.ox, q.y + e.oy), o = { ...q, x, y };
+    if (q.sx != null) [o.sx, o.sy] = f.toL(q.sx + e.ox, q.sy + e.oy);
+    if (q.h != null) o.h = q.h - f.angle;
+    if (q.yaw != null) o.yaw = q.yaw - f.angle;
+    if (q.ux != null) { const c = Math.cos(f.angle), sn = Math.sin(f.angle); o.ux = q.ux * c + q.uy * sn; o.uy = -q.ux * sn + q.uy * c; }
+    return o;
+  });
+  /** A drawn tile's plan list k (heads, signs, zebras) within r of scene point (x, y), in scene metres (cached per tile). */
+  function near(k, x, y, r) {
+    const f = F(), [X, Y] = f.toM(x, y), out = [];
+    for (const e of at(X, Y, r)) {
+      if (k === "signs" && e.born) e.plan.signs ??= tileSigns(e, f);
+      if (!e.born || !e.plan[k]?.length) continue;
+      const L = (e.L ??= {})[k] ??= toScene(e, e.plan[k], f);
+      for (const q of L) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) out.push(q);
+    }
+    return out;
+  }
+  /** A drawn tile's QCVN 41 signs and street-name plates (world/spots.js, as the squares': its core doc's, at the kerbs
+   *  of its drawn carriageways, off its buildings and water), tile metres, in its square and outside the scene's. Here on
+   *  the main thread, not in tiles.js's worker: world/spots.js is in the page already (world/signs.js), the worker would
+   *  carry a second copy. */
+  function tileSigns(e, f) {
+    let core = null;
+    if (e.plan.core?.ways) try { core = decodeRoads(e.plan.core); } catch { /* an older tile */ }
+    if (!core) return [];
+    const road = segGrid(e.plan.roads, (r) => (r[0] <= 4 || r[0] === 6 ? D.widthOf(r) / 2 : 0)), hl = o.half() || 0;
+    e.grid ??= polyGrid(e.plan.all, 2);
+    e.wet ??= [polyGrid(e.plan.water || []), segGrid((e.plan.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
+    const sp = { road, clear: (x, y, l) => road.clear(x, y, l), hit: (x, y, r) => e.grid.touch(x, y, r), wet: (x, y) => e.wet[0].inside(x, y) >= 0 || e.wet[1].clear(x, y, 1) < 0 };
+    return signSpots(core, sp).filter((q) => {
+      if (Math.abs(q.x) > e.H || Math.abs(q.y) > e.H) return false;
+      const [sx, sy] = f.toL(q.x + e.ox, q.y + e.oy);
+      return Math.max(Math.abs(sx), Math.abs(sy)) > hl;
+    });
+  }
+  /** The traffic lights (tiles.js plan heads, world/heads.js: their phase is the tile sim's own, headState), the
+   *  street-name plates and QCVN 41 signs (world/spots.js: world/signs.js draws them with the square's own) and the
+   *  zebras (world/heads.js crossingSpots) of the drawn tiles within r of scene point (x, y), in scene metres. */
+  const heads = (x, y, r) => near("heads", x, y, r), signs = (x, y, r) => near("signs", x, y, r), zebras = (x, y, r) => near("zebras", x, y, r);
+  /** Where the sidewalk walkers go off the square (systems/walkers.js relife, world/place.js sidewalkWalkers and
+   *  crossingWalkers), within R of scene point (x, y): {rows (the tiles' street pieces of classes 0–4, scene metres),
+   *  zebras (each with sig(t): true on the walkers' phase — its road's head red —, null where no head stands), sp
+   *  (clear: m to the nearest drawn carriageway's edge; hit: a building; wet: water)}. */
+  function foot(x, y, R) {
+    const f = F(), [X, Y] = f.toM(x, y), rows = [];
+    for (const e of at(X, Y, R)) {
+      if (!e.born) continue;
+      e.FR ??= e.plan.roads.filter((r) => r[0] <= 4).map((r) => { const o = [r[0]]; for (let i = 1; i < r.length; i += 2) o.push(...f.toL(r[i] + e.ox, r[i + 1] + e.oy)); if (r.w != null) o.w = r.w; if (r.room != null) o.room = r.room; return o; });
+      rows.push(...e.FR);
+    }
+    const hs = heads(x, y, R + SIG_R);
+    const zebras = near("zebras", x, y, R).map((z) => {
+      const hd = zebraHead(z, hs, SIG_R);
+      return { ...z, sig: (t) => (hd ? headState(hd, t) === "red" : null) };
+    });
+    const sp = { clear: (u, v) => { const p = piece(u, v, 30); return p ? p.d - p.hw : 30; }, hit: (u, v, r) => hit(u, v, r) || solid(u, v, r), wet: (u, v) => wet(u, v) != null };
+    return { rows, zebras, sp };
+  }
+  /** The drawn carriageway piece of a street tile nearest scene point (x, y) within d m: {cls, hw (m, its drawn half
+   *  width), d (m from its centre line)} or null (the seam check: the square's road goes on at its width). */
+  function piece(x, y, d = 8) {
+    const [X, Y] = F().toM(x, y);
+    let best = null;
+    for (const e of at(X, Y, d)) {
+      if (!e.born) continue;
+      e.rg ??= segGrid(e.plan.roads.filter((r) => r[0] <= 4), (r) => D.widthOf(r) / 2);
+      const n = e.rg.nearest(X - e.ox, Y - e.oy, d);
+      if (n && n.d <= d && (!best || n.d < best.d)) best = { cls: n.row[0], hw: n.hw, d: n.d };
+    }
+    return best;
+  }
   /** The tiles' traffic near scene point (px, py) at time t: each tile's shared sim (opened within R.sim, closed past
    *  1.3 ×), its agents inside the tile and outside the square (faded over 20 m at the tile's edges), in scene metres,
    *  within r of the player, appended to out. */
@@ -450,7 +539,7 @@ export function createDetail(o) {
     for (const e of tiles.values()) {
       if (!e.plan?.core || e.died != null) continue;
       const H = e.H, d = Math.max(Math.abs(PX - e.ox) - H, Math.abs(PY - e.oy) - H, 0);
-      if (!e.sim && d < R.sim * M_) e.sim = createSharedSim({ scene: `st:${e.key}`, doc: e.plan.core, half: H });
+      if (!e.sim && d < R.sim * M_) e.sim = createSharedSim({ scene: `st:${e.key}`, doc: e.plan.core, half: H, at: [(e.plan.T.map?.x || 0) * M_, -(e.plan.T.map?.y || 0) * M_] }); // (at: as tiles.js plan's graph, its lights' phases)
       else if (e.sim && d > R.sim * M_ * 1.3) { e.sim.close(); e.sim = null; }
       if (!e.sim) continue;
       ns++;
@@ -477,7 +566,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, foot, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

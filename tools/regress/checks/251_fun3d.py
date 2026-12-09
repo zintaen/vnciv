@@ -7,7 +7,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 # skipped along, CLOCK's __skip, so a held key's charge counts game time too) and read its state (features/fun.js F.peak,
 # the highest feet since it was last reset), never wall time: a slow or loaded machine runs the same game.
 _H = ("const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
+      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: waits only on the fun module's lazy import, not on frames) */ return f(); };"
       " await until(() => G.fun, 20000);"
       " dispatchEvent(new Event('blur')); let tsH = performance.now() / 1000; const tick = () => { __skip(1000 / 30); G.update(1 / 30, (tsH += 1 / 30)); };"
       " const game = async (s) => { for (let i = 0; i < Math.round(s * 30); i++) tick(); };"
@@ -124,7 +124,7 @@ CHECKS.append(dict(name="fun3d: no interaction prompt in the air (a jump, the gl
 # the air (E does nothing there, as on main) and shows again on the ground. The height is the game's own peak (F.peak,
 # every step): a poll of the feet on the clock misses the apex frame on CI's slow software GL
 _PLAIN = lambda press: ("(async () => { const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
-          " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
+          " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: waits only on the fun module's lazy import, not on frames) */ return f(); };"
           " const P = () => !document.querySelector('.gm-prompt').hidden; let spot = null;"
           " for (const it of W.items) { for (let a = 0; a < 16 && !spot; a++) { const x = it.x + Math.cos(a / 2.55) * it.r * 0.3, y = it.y + Math.sin(a / 2.55) * it.r * 0.3; if (it.r >= 20 && !W.solid(x, y, 0.6) && W.block.top(x, y, 0.6) === 0) spot = [x, y, it]; } if (spot) break; }"
           " dispatchEvent(new Event('blur')); let tsH = performance.now() / 1000; const tick = () => { __skip(1000 / 30); G.update(1 / 30, (tsH += 1 / 30)); };"

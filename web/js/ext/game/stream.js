@@ -160,12 +160,14 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
+      detail = Dm.createDetail({ root, phone, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => endsW(), look: () => W?.look?.facadeMats, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
   const DETAIL_R = phone ? 600 : 1200; // m (detail/draw.js RANGE)
-  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, wet: detail ? detail.wet : null, ray: detail ? detail.ray : null, top: detail ? detail.top : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null }); // (the world's ground and collision off its square)
+  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, solid: detail ? detail.solid : null, wet: detail ? detail.wet : null, ray: detail ? detail.ray : null, top: detail ? detail.top : null, wall: detail ? detail.wall : null, surface: detail ? detail.surface : null, heads: detail ? detail.heads : null, signs: detail ? detail.signs : null, foot: detail ? detail.foot : null }); // (the world's ground and collision off its square)
+  /** The ends with their drawn width (the world's fitted carriageway there, once it is built): the tiles' pieces take it. */
+  const endsW = () => { const sp = W?.space; if (sp) for (const e of ends) if (e[3] == null) { const n = sp.road.nearest(e[0], e[1], 2); e[3] = n && n.d < 1 ? 2 * n.hw : 0; } return ends; };
   /** The scene's road ends on its square's edge (scene metres + class): the street tiles' roads meet them exactly. */
   const edgeEnds = (C) => {
     const h = C?.half_m, out = [];

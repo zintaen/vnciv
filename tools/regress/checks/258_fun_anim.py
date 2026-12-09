@@ -5,7 +5,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 # charge alone is held by the clock (fun.js reads the key's time). people-fun (the poses, the glider, the dash: chars.js
 # loadPart) is fetched first, by asking the figure for a pose, and awaited.
 _H = ("const G = __game, W = G.world, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); return f(); };"
+      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: waits on the fun module's import and the figure's clips download) */ return f(); };"
       " await until(() => G.fun, 20000); const c = G.me.userData.char;"
       " const has = (n) => { try { c.action(n); return true; } catch { return false; } };"
       " G.me.userData.anim(0, 0, false, { v: 0, pose: 'fall' }); await until(() => has('swim') && has('dash'), 30000);"

@@ -1339,7 +1339,6 @@
  "pending": {
   "note": "Archetypes this map names that the catalog (wt/divassets) does not have yet; each needs a catalog entry and its model (the street tiles draw the stand-in shape until then).",
   "ids": [
-   "prop.street.traffic_light",
    "prop.street.bus_stop",
    "prop.street.bus_shelter",
    "prop.street.bench",

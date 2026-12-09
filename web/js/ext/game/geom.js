@@ -344,9 +344,11 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const rc = tag?.roofColour ? hex3(tag.roofColour) : roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
       const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope; tile rows run across it
       const tri = (mat, pa, pb, pc, w2, run2) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, 0, 0), b.v(pb[0], pb[2], -pb[1], rc, w2, 0), b.v(pc[0], pc[2], -pc[1], rc, w2 / 2, run2));
-      const slope = (pa, pb, pc, pd, len, run2) => { // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (t·run2, s·len) for tôn, else (s·len, t·run2)
-        const a = b.v(pa[0], pa[2], -pa[1], rc, 0, 0), c = tonU ? b.v(pb[0], pb[2], -pb[1], rc, 0, len) : b.v(pb[0], pb[2], -pb[1], rc, len, 0);
-        const d = tonU ? b.v(pc[0], pc[2], -pc[1], rc, run2, len) : b.v(pc[0], pc[2], -pc[1], rc, len, run2), e = tonU ? b.v(pd[0], pd[2], -pd[1], rc, run2, 0) : b.v(pd[0], pd[2], -pd[1], rc, 0, run2);
+      // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (1000 + t·run2, s·len) for tôn, else (s·len, t·run2): the
+      // 1000 m offset tells a sheet from tiles in the roof's shader (lmdraw.js surfaced "roof"; the canvas roof repeats it away)
+      const slope = (pa, pb, pc, pd, len, run2) => {
+        const a = b.v(pa[0], pa[2], -pa[1], rc, tonU ? 1000 : 0, 0), c = tonU ? b.v(pb[0], pb[2], -pb[1], rc, 1000, len) : b.v(pb[0], pb[2], -pb[1], rc, len, 0);
+        const d = tonU ? b.v(pc[0], pc[2], -pc[1], rc, 1000 + run2, len) : b.v(pc[0], pc[2], -pc[1], rc, len, run2), e = tonU ? b.v(pd[0], pd[2], -pd[1], rc, 1000 + run2, 0) : b.v(pd[0], pd[2], -pd[1], rc, 0, run2);
         idx[MAT.PITCH].push(a, c, d, a, d, e);
       };
       const run2 = Math.hypot(hw, rise);
@@ -488,10 +490,15 @@ export function inside(row, x, y) {
  * street (class ≤ 3) a few metres back from the junction. A drawing rule, not mapped crossings.
  */
 export function zebras(roads, width, ground = () => 0) {
+  return zebraBands(zebraSpots(roads, width), ground);
+}
+/** The stripes of crossings at spots [{x, y, ux, uy, w}] (zebraSpots, world/heads.js crossingSpots): 0.55 m bars every
+ *  1.1 m across the carriageway, 3 m long along it. */
+export function zebraBands(spots, ground = () => 0) {
   const out = [];
-  for (const z of zebraSpots(roads, width)) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
+  for (const z of spots) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
     const cx = z.x - z.uy * o, cy = z.y + z.ux * o;
-    out.push([z.cls, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
+    out.push([0, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
   }
   return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
 }

@@ -124,7 +124,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 7873 kB)
+## Assets (mirrors kit.json; total 7877 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -704,6 +704,12 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_tug` | 9.6×12.8×25.9 | 1156 | A | tàu lai dắt: a 25 m harbour tug, black tyre fenders all round and a thick bow fender, a tall wheelhouse with windows all round, towing bitts aft; paint A = hull |
 | `boat_cruise` | 8.3×16.2×40.0 | 2472 | — | tàu ngủ đêm Hạ Long: a 40 m white three-deck cruise boat (no sails), dark wood rails and window frames, a sundeck with loungers and an awning |
 | `fish_cages` | 12.2×3.5×12.6 | 1488 | — | lồng bè: a floating fish-farm raft, a 3 x 4 grid of 3 m square net cages framed by plank walkways on blue drums, a small stilt hut; waterline y = 0 |
+
+### `signals` — signals.glb.gz, 3.4 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `traffic_light` | 0.5×3.3×0.6 | 272 | — | đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a grey side post, black housing with visors, ~3.3 m; lights = the lens centres the run time lights by phase |
 
 ### `street2` — street2.glb.gz, 240.9 kB (21 assets)
 

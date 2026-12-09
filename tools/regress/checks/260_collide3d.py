@@ -9,7 +9,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: RUN_CLOCK, 
 # Bodies: a vehicle is its catalog box (len × w, each side shrunk by 0.15 m: the sim's own tolerance), a person a 0.25 m
 # disc (the player too); two people overlap when their centres are under 0.3 m apart (deep, not a brush of shoulders).
 _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(50); return f(); };"
+      " const until = async (f, ms) => { for (const t0 = performance.now(); !f() && performance.now() - t0 < ms;) await T(50); /* (wall clock: waits on the live layer's sim, crowd and graph loading (a worker and downloads)) */ return f(); };"
       " if (!(await until(() => LV.sim && LV.crowd && LV.graph, 60000))) return ['no traffic'];"
       " let now = Date.parse('2027-01-15T05:10:00Z'); Date.now = () => now;"
       " for (let i = 0; i < 2000 && !LV.sim.advance(now / 1000, 40); i++) await T(0);"
@@ -36,6 +36,9 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
       " const run = (s, who) => { for (let i = 0; i < Math.round(s * 30); i++) { tick(); count(who); } };"
       " const put = (x, y, yaw) => { G.px = x; G.py = y; G.ph = G.yaw = yaw; G.orbitT = -1e9; G.vel = [0, 0]; };"
       " const yawTo = (dx, dy) => Math.atan2(dx, dy);"
+      # a trial's spot already inside a vehicle (a bus queued at a red light in that lane): not a trial (the player is put
+      # there by hand, no car drove into them; it counted 180 frames of a standing bus once the lights' phases moved)
+      " const taken = () => { const B = me(), x = B ? B.x : G.px, y = B ? B.y : G.py; return LV.sim.agents.some((v) => v.alpha > 0.99 && Math.abs(v.x - x) < R && Math.abs(v.y - y) < R && (B ? boxes(v, B) : inBox(v, x, y, PR))); };"
       # moving vehicles near the player (any kind over 1 m/s), 15 m apart from one another (each a separate trial)
       " const movers = (m) => { const out = []; for (const a of LV.sim.agents.filter((a) => a.alpha > 0.99 && a.v > 1 && Math.hypot(a.x - G.px, a.y - G.py) < 300)) if (out.length < m && out.every((b) => Math.hypot(a.x - b.x, a.y - b.y) > 15)) out.push(a); return out; };")
 
@@ -47,11 +50,11 @@ _H = ("const G = __game, W = G.world, LV = G.live, T = (ms) => new Promise((ok) 
 _RUN = ("(async () => { " + _H +
         " const out = {}; run(30, { npc: 1 }); out.street = { ...n }; for (const k in n) n[k] = 0;"
         " const x0 = G.px, y0 = G.py;"
-        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h); put(a.x + c * 25, a.y + s * 25, yawTo(-c, -s)); run(6, { me: 1 }); } out.stand = n.meV; n.meV = n.meP = 0;"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h); put(a.x + c * 25, a.y + s * 25, yawTo(-c, -s)); if (taken()) { seen.trials--; continue; } run(6, { me: 1 }); } out.stand = n.meV; n.meV = n.meP = 0;"
         " put(x0, y0, 0); run(1, {});"
-        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), d = a.v * 0.6; put(a.x + c * d - s * 3, a.y + s * d + c * 3, yawTo(s, -c)); k('keydown', 'w'); run(2, { me: 1 }); k('keyup', 'w'); run(0.3, {}); } out.walk = n.meV; n.meV = n.meP = 0;"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), d = a.v * 0.6; put(a.x + c * d - s * 3, a.y + s * d + c * 3, yawTo(s, -c)); if (taken()) { seen.trials--; continue; } k('keydown', 'w'); run(2, { me: 1 }); k('keyup', 'w'); run(0.3, {}); } out.walk = n.meV; n.meV = n.meP = 0;"
         " put(x0, y0, 0); run(1, {}); const bike = LV.callBike(G.px, G.py, G.yaw); if (!bike || !LV.getOn(bike, G.me)) return { ...out, bike: 'no bike' };"
-        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), st = LV.car.st; const d = a.v * 1.2; st.x = a.x + c * d - s * 8; st.y = a.y + s * d + c * 8; st.h = st.mh = a.h - Math.PI / 2; st.v = 6; G.yaw = yawTo(s, -c); k('keydown', 'w'); run(3, { me: 1 }); k('keyup', 'w'); run(0.5, {}); }"
+        " for (const a of movers(8)) { seen.trials++; const c = Math.cos(a.h), s = Math.sin(a.h), st = LV.car.st; const d = a.v * 1.2; st.x = a.x + c * d - s * 8; st.y = a.y + s * d + c * 8; st.h = st.mh = a.h - Math.PI / 2; st.v = 6; G.yaw = yawTo(s, -c); if (taken()) { seen.trials--; continue; } k('keydown', 'w'); run(3, { me: 1 }); k('keyup', 'w'); run(0.5, {}); }"
         " out.bike = [n.meV, n.meP];"
         " return { ...out, seen, ms: Math.round(busy / ticks * 100) / 100, all: LV.sim.agents.length, at: [Math.round(G.px), Math.round(G.py)] }; })()")
 

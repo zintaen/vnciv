@@ -5,16 +5,14 @@
 // (one pre-rendered canvas masked by the shade) into one layer; a frame blits a screen-sized copy of it (see draw).
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { mapToLonLat, sunState, elevationAt, nightness } from "./sun.js";
+import { mapToLonLat, sunState, elevationAt, nightness, NIGHT_A } from "./sun.js";
 import { vnTimeLabel, now as clockNow, simulated } from "../../core/clock.js";
 
 const GX = 48, GY = 38; // shade grid (one sun computation per pixel)
 const LPX = 12.5; // map units per lights-canvas pixel (half a hex radius)
 const MOVE_MS = 250; // the shade is drawn at css-pixel resolution until the camera has rested this long
 const DAY_S = 20; // "▶ 24 h" plays a day in this many seconds
-// NIGHT_A: how dark the deepest night gets (0 = no shade, 1 = the night colour). 0.6 hid the lens colours and labels;
-// at 0.38 the map stays readable and the city lights still glow.
-const NIGHT_RGB = [8, 14, 40], NIGHT_A = 0.38;
+const NIGHT_RGB = [8, 14, 40]; // (NIGHT_A: sun.js)
 // Golden hours: a warm tint while the sun is low (−6° … +14°, strongest near +1°), gold at dawn, orange at dusk;
 // the high sun (midday) leaves the map neutral. WARM_A: its strongest alpha.
 const DAWN_RGB = [255, 196, 92], DUSK_RGB = [255, 124, 48], WARM_A = 0.2;

@@ -18,20 +18,28 @@ register("scene", { id: "walkers", order: 950, build(w) {
   const LOCAL_W = occ ? 0 : phone ? 80 : 220; // (G1.6: denser near the player)
   const NEAR_W = phone ? 40 : 55; // (the kit's walkers: ~1.3k triangles, a distance cut keeps phones in budget)
   // walkers near the player (world/place.js): back and forth on one sidewalk, and a quarter crossing at the zebras
-  const sideAt = crowd.length, spots = zebraSpots(C.lines, zebraW);
-  const localW = (x, y, seed) => { const nc = Math.round(LOCAL_W / 4), c = crossingWalkers(spots, sp, x, y, seed + 1, nc); return [...c, ...sidewalkWalkers(C.roads, sp, x, y, seed, LOCAL_W - c.length)]; };
+  // (off the square, relife: the street tiles' streets, zebras and walking room, detail/draw.js foot; their zebras carry
+  // their own signal, sig)
+  const sideAt = crowd.length, own = zebraSpots(C.lines, zebraW);
+  let spots = own, fsp = sp;
+  const localW = (x, y, seed) => {
+    const off = C.half_m && Math.max(Math.abs(x), Math.abs(y)) > C.half_m + 100 && w.far?.foot ? w.far.foot(x, y, 260) : null;
+    spots = off ? off.zebras : own; fsp = off ? off.sp : sp;
+    const nc = Math.round(LOCAL_W / 4), c = crossingWalkers(spots, fsp, x, y, seed + 1, nc);
+    return [...c, ...sidewalkWalkers(off ? off.rows : C.roads, fsp, x, y, seed, LOCAL_W - c.length)];
+  };
   const sw = localW(start.x, start.y, 29);
   for (let i = 0; i < LOCAL_W; i++) crowd.push(sw.length ? { ...sw[i % sw.length], off: sw[i % sw.length].off + (i >= sw.length ? 11 * i : 0) } : { x: 1e5, y: 1e5, a: 0, rad: 0, w: 0, ph: 0 });
   // positions of every walker at t, then kept apart (world/place.js separate: a push only where they stay on foot)
   const WP = new Float64Array(crowd.length * 2), WH = new Float64Array(crowd.length), WV = new Float64Array(crowd.length); // (WV: speed, m/s; 0 waiting)
-  const onFoot = (x, y) => (sp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
+  const onFoot = (x, y) => (fsp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !fsp.hit(x, y, 0.3) && !fsp.wet(x, y);
   // zebra crossers step (place.js stepWalker): they leave the kerb on the pedestrian phase where a signal stands
   // (setSignals, from the shared road graph: live.js) and only with no vehicle too close to stop (the shared sim's
   // within 15 m of the zebra; the f(t) ones, which do not yield, within 25 m); on the zebra they are obstacles the sim
   // brakes for (crossers())
   let pedSig = null, lastWT = null, obstacles = [];
   const canGo = (z) => {
-    if (pedSig && pedSig(z, Date.now() / 1000) === false) return false;
+    if ((z.sig ? z.sig(Date.now() / 1000) : pedSig?.(z, Date.now() / 1000)) === false) return false;
     if (w.ext?.agents.some((a) => Math.abs(a.x - z.x) < 15 && Math.abs(a.y - z.y) < 15)) return false;
     return !carNear(z.x, z.y, 25);
   };
@@ -41,6 +49,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
     w.clearOfCars?.(WP, 0.3, onFoot); // out of the traffic's way first (systems/traffic.js: none is ever inside a vehicle), then apart
     separate(WP, onFoot, 12, WV); // (a standing walker holds its place: the one walking by steps aside)
     if (obstacles.length) stepRound(WP, obstacles, onFoot); // divlife: walkers step round the standing and seated groups (life3d.js setObstacles)
+    w.clearOfCars?.(WP, 0.3, onFoot); // (again: a push apart or round a group may put one back inside a vehicle or the player's bicycle)
   }
   const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
   // walkers: instanced chibi figures (shirt and trousers as paints), some with a nón lá; tapping near one = a local's line

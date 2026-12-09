@@ -193,6 +193,18 @@ F_ONEWAY, F_REVERSE, F_ROUNDABOUT, F_BRIDGE, F_TUNNEL, F_UNPAVED, F_NO_MOTO, F_N
     1, 2, 4, 8, 16, 32, 64, 128, 256, 512)
 NUMRE = re.compile(r"^\s*(\d+(?:\.\d+)?)")
 SIGN = {"no_left_turn": "P.123a", "no_right_turn": "P.123b", "no_u_turn": "P.124a"}  # QCVN 41:2024 Art. 22
+# the sign a control node stands for (QCVN 41:2024: R.122 Dừng lại, W.208 Giao nhau với đường ưu tiên), also for the bare
+# traffic_sign values OSM uses for them
+CTRL_SIGN = {"stop": "R.122", "give_way": "W.208"}
+# a highway=crossing node's crossing=* → ctrl's third field: 0 untagged or other, 1 marked (a zebra), 2 unmarked, 3 with
+# pedestrian signals (marked too)
+CROSSING = {"zebra": 1, "marked": 1, "uncontrolled": 1, "unmarked": 2, "no": 2, "informal": 2, "traffic_signals": 3}
+
+
+def crossing_kind(v):
+    """crossing=* (values joined by ';' allowed) → ctrl's third field: signals over marked over unmarked, else 0."""
+    k = {CROSSING.get(x.strip(), 0) for x in (v or "").split(";")}
+    return 3 if 3 in k else 1 if 1 in k else 2 if 2 in k else 0
 RULES = [
     "Map data © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract vietnam-261127.osm.pbf, 2026-11-27); this file "
     "is a derived database under the ODbL.",
@@ -212,8 +224,10 @@ RULES = [
     "Law-derived: motorbikes may not use expressways (highway=motorway and motorway_link): Law 36/2024/QH15 on Road Traffic "
     "Order and Safety, Art. 25(3); a P.104 (Cấm xe máy, QCVN 41:2024/BGTVT Art. 22) sign is placed where a motorway link "
     "leaves a road open to motorbikes.",
-    "Control nodes: highway=traffic_signals, stop, give_way, crossing, mini_roundabout as mapped. Untagged junctions get "
-    "no control here; the consumers' class rules (illustrative, labelled so) decide right of way and any extra lights.",
+    "Control nodes: highway=traffic_signals, stop, give_way, crossing, mini_roundabout as mapped; a crossing node carries "
+    "its crossing=* as a third field (1 marked: zebra / marked / uncontrolled, 2 unmarked: unmarked / no / informal, "
+    "3 traffic_signals, 0 untagged or other). Untagged junctions get no control here; the consumers' class rules "
+    "(illustrative, labelled so) decide right of way and any extra lights.",
     "Turn restrictions: type=restriction relations whose via member is a node; from/to are the edges of the from/to "
     "ways at that node; the scope (restriction:conditional hours, restriction:<vehicle>, except) is kept verbatim as a fifth field. Their sign (P.123a no left turn, P.123b no right turn, P.124a no U-turn; QCVN 41:2024 Art. 22) "
     "stands 8 m before the junction on the right of the from edge: the restriction is OSM data, the sign's position is "
@@ -221,7 +235,7 @@ RULES = [
     "Signs: OSM traffic_sign nodes as tagged (src 0); P.127 maximum speed (QCVN 41:2024 Art. 22) with the OSM maxspeed "
     "where a way with it meets other ways that all have another limit (src 1: value from OSM, position "
     "illustrative); P.102 no entry (Cấm đi ngược chiều) at the exit end of one-way streets where they meet other drivable ways (not where the street goes on as another way of the same name, or of the same class and one-way) (src 1); P.104 "
-    "at motorway entries (src 2, law). Sign art: placeholder shapes per QCVN 41:2024 group (Art. 12, 29, 33, 38).",
+    "at motorway entries (src 2, law); I.407a one-way street (Đường một chiều) at the entry end of one-way streets where they meet other drivable ways (the same exceptions as P.102; not roundabouts or motorways) (src 1); R.122 stop (Dừng lại) and W.208 give way (Giao nhau với đường ưu tiên) for highway=stop / give_way nodes (and traffic_sign=stop / give_way) on the approach they control: direction=forward / backward where tagged, else the way toward the nearest junction within 80 m; a control node on the junction itself, every approach of a lower class than the junction's highest (all of them when all are alike) (src 3: OSM node, the approach's right side). Sign art: placeholder shapes per QCVN 41:2024 group (Art. 12, 29, 33, 38).",
     "Street-name plates: blue plates (QCVN 41:2024 Art. 38 guide-sign colours) with the OSM name at junctions of 3 or "
     "more ways, one per named way at the corner on its right, at most one per name every 150 m.",
 ]
@@ -284,6 +298,72 @@ def along(pts, d, side, rev=False):
                     round(math.degrees(math.atan2(hy, hx))))
         d -= L
     return None
+
+
+def control_signs(nodes, edges, epts, ways, adj, nid, tagged):
+    """R.122 / W.208 for the highway=stop / give_way nodes (and traffic_sign=stop / give_way): [code, x, y, heading°,
+    edge, 3] 3.5 m right of the approach the node controls, heading = that approach's direction of travel (into the
+    junction). See RULES "Signs"."""
+    out = []
+    drivable = lambda k: ways[edges[k][2]][1] <= 6  # noqa: E731
+    other = lambda k, v: edges[k][1] if edges[k][0] == v else edges[k][0]  # noqa: E731
+
+    def toward(k, v, d):
+        """The sign d m before v on edge k, on the right of travel into v → [x, y, heading°] or None."""
+        p = along(epts[k], d, -3.5, rev=edges[k][1] == v)
+        return p and [p[0], p[1], (p[2] + 360) % 360 - 180]
+
+    def into(k, v):  # may traffic travel along k into v?
+        fl = ways[edges[k][2]][2]
+        return not fl & F_ONEWAY or (edges[k][1] == v) != bool(fl & F_REVERSE)
+
+    def reach(v, k, lim=80.0):
+        """Metres along k (and on through plain nodes) from v to the first junction (≥ 3 drivable ways), else None."""
+        d, cur, e = 0.0, v, k
+        for _ in range(20):
+            d += sum(math.dist(a, b) for a, b in zip(epts[e], epts[e][1:]))
+            u = other(e, cur)
+            nxt = [j for j in adj[u] if j != e and drivable(j)]
+            if d > lim or u == v:
+                return None
+            if len(nxt) >= 2:
+                return d
+            if not nxt:
+                return None
+            cur, e = u, nxt[0]
+        return None
+
+    for ref, (_, _, t) in tagged.items():
+        code = CTRL_SIGN.get(t.get("highway")) or CTRL_SIGN.get(t.get("traffic_sign"))
+        if ref not in nid or not code:
+            continue
+        v = nid[ref]
+        ks = [k for k in adj[v] if drivable(k)]
+        if len(ks) >= 3:  # on the junction: the approaches below its highest class
+            top = min(ways[edges[k][2]][1] for k in ks)
+            low = [k for k in ks if ways[edges[k][2]][1] > top] or ks
+            app = [k for k in low if into(k, v)]
+            d = 8
+        elif ks:
+            dr = t.get("direction") or t.get("traffic_signals:direction")
+            if dr in ("forward", "backward"):  # forward: the traffic along the way's direction (edges run with the way)
+                app = [k for k in ks if (edges[k][1] == v) == (dr == "forward")]
+            else:  # toward the nearest junction: the approach is the edge on the other side
+                r = {k: reach(v, k) for k in ks}
+                near = [k for k in ks if r[k] is not None]
+                if not near:
+                    continue
+                j = min(near, key=lambda k: r[k])
+                app = [k for k in ks if k != j]
+            app = [k for k in app if into(k, v)]
+            d = 0.5
+        else:
+            continue
+        for k in app:
+            p = toward(k, v, d)
+            if p:
+                out.append([code, p[0], p[1], p[2], k, 3])
+    return out
 
 
 def build_scene(c, raw):
@@ -352,13 +432,14 @@ def build_scene(c, raw):
         adj[e[0]].append(k)
         if e[1] != e[0]:
             adj[e[1]].append(k)
-    ctrl = sorted([nid[ref], CTRL.index(t["highway"])] for ref, (_, _, t) in tagged.items()
-                  if ref in nid and t.get("highway") in CTRL)
+    ctrl = sorted([nid[ref], CTRL.index(t["highway"])] + ([crossing_kind(t.get("crossing"))] if t["highway"] == "crossing" else [])
+                  for ref, (_, _, t) in tagged.items() if ref in nid and t.get("highway") in CTRL)
     signs = []
     for ref, (_, _, t) in tagged.items():
-        if ref in nid and "traffic_sign" in t:
+        if ref in nid and "traffic_sign" in t and t["traffic_sign"] not in CTRL_SIGN:
             x, y = nodes[nid[ref]]
             signs.append([t["traffic_sign"], x, y, 0, -1, 0])
+    signs += control_signs(nodes, edges, epts, ways, adj, nid, tagged)
     # restrictions with a via node
     restr = []
     for rid, kind, mem in raw["restrictions"]:
@@ -401,10 +482,13 @@ def build_scene(c, raw):
             p = along(epts[k], 6, 3.5, rev=not fwd)  # 6 m in, on the right of whoever enters here
             if not p:
                 continue
+            goes_on = any((o[11] == w[11] >= 0) or (o[1] == w[1] and o[2] & F_ONEWAY) for o in others)
             if not allowed:  # unless the street goes on as another way (same name, or same class one-way)
-                if w[1] <= 6 and not any((o[11] == w[11] >= 0) or (o[1] == w[1] and o[2] & F_ONEWAY) for o in others):
+                if w[1] <= 6 and not goes_on:
                     signs.append(["P.102", p[0], p[1], p[2], k, 1])
                 continue
+            if fl & F_ONEWAY and 1 <= w[1] <= 4 and not fl & F_ROUNDABOUT and not goes_on:
+                signs.append(["I.407a", p[0], p[1], p[2], k, 1])
             ms = w[6] or (w[7] if fwd else w[8])
             if ms and w[1] <= 4 and all(o[6] != ms for o in others):
                 signs.append([f"P.127:{ms}", p[0], p[1], p[2], k, 1])
@@ -435,7 +519,7 @@ def build_scene(c, raw):
         way_fields=WAY_FIELDS, flags=dict(oneway=F_ONEWAY, reverse=F_REVERSE, roundabout=F_ROUNDABOUT, bridge=F_BRIDGE,
                                          tunnel=F_TUNNEL, unpaved=F_UNPAVED, no_moto=F_NO_MOTO, no_car=F_NO_CAR,
                                          alley=F_ALLEY, law_no_moto=F_LAW_NO_MOTO),
-        ctrl_kinds=list(CTRL), sign_src=["osm", "osm data, illustrative position", "law"],
+        ctrl_kinds=list(CTRL), sign_src=["osm", "osm data, illustrative position", "law", "osm control node, on its approach's right"],
         strings=strs_l, nodes=[v for p in nodes for v in p], ways=ways, edges=edges, ctrl=ctrl, restrictions=restr,
         signs=signs, plates=plates, coverage=coverage(c, raw))
 

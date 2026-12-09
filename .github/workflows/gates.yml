@@ -16,7 +16,8 @@ name: Gates
 # (tools/ci_changes.py: a whitelist) skips regress, memory and validate_world. The regress shards are balanced by each
 # check's recorded time (tools/regress/timings.json); main's memory figures come from the push to main when they are
 # stored for main's commit (memory-main.yml), else main is measured here. "gates" passes only when every gate the
-# plan asked for passed.
+# plan asked for passed. Playwright's browser is cached by the runner OS and $PW (main's copy saved by memory-main.yml):
+# tools/ci_browser.sh skips apt when the cached Chromium launches (the memory jobs keep the full install, as main's).
 on:
   pull_request:
     branches: [main]
@@ -144,6 +145,10 @@ jobs:
           python3 tools/build.py dist
       - name: Feature budgets on the built site (when the test exists)
         run: if [ -f tests/test_payload_built.py ]; then PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v; fi
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PW }}
       - name: Smoke test the build in Chromium
         run: |
           sh tools/ci_browser.sh
@@ -246,9 +251,10 @@ jobs:
       matrix:
         # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), balanced over the
         # shards (REGRESS_SHARD, tools/regress/runner.py shard: longest first onto the least-loaded shard by
-        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~265 min of checks since the 3D sun
-        # shadows and lamps (#169, #170: their 3D checks run ~2x slower on software GL), ~16.6 min a shard over 16,
-        # so a retry of the longest check (~9 min) stays inside the 25 min limit. A failed check runs once more
+        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~235 min of checks (run 48245520793,
+        # after 260-262 drew only their last frames), ~14.7 min a shard over 16, so a retry of the longest check
+        # (~9 min) stays inside the 25 min limit. 16, not 14: ~20 jobs run at once, the other 10 jobs hold slots for
+        # their first 0.3-6 min, so 9 shards start late either way; 14 shards finish ~1 min later (each 2.1 min longer). A failed check runs once more
         # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
         # the regress-flakes-* artifact) for the loops to harden; one listed in
         # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
@@ -259,6 +265,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: python3 tools/store.py pull --web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PW }}
       - run: sh tools/ci_browser.sh
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -292,6 +302,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: python3 tools/store.py pull --web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ env.PW }}
       - run: sh tools/ci_browser.sh
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

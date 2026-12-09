@@ -166,6 +166,7 @@ export async function buildWorld(C, opts) {
   function setLodTier(t) {
     if (t === w.lodTier) return;
     w.lodTier = t; for (const x of on("lodTier")) x.lodTier(t, w); w.kitAt = null;
+    if (w.levelsOn) loadDetail(t !== "clean"); // (the real look's streets wear the surface atlas)
     // clean: only the buildings and landmarks cast shadows (the small instanced things do not)
     scene.traverse((o) => { if (!o.isInstancedMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = o.userData.cast0 && t !== "clean"; });
     if (w.lastView) view(...w.lastView, true);
@@ -256,7 +257,7 @@ register("scene", { id: "gate", order: 980, build(w) {
   const offLevels = onLevels(() => { if (w.disposed) return; let need = false; for (const x of on("levels")) need = x.levels(w) || need; if (need) w.kitLife(); });
   w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
-  gate.then(loadDetail); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
+  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
   const ready = inited.then(() => gate).then(() => loadTextures(renderer, phone)).then((T) => {
     if (w.disposed) return;
     for (const [m, name, mode] of w.texUse) {

@@ -30,13 +30,16 @@ export const SURF = { plaster: 1, paving: 7, grass: 15, asphalt: 16, soil: 17, r
 const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
 let texP = null;
 /** The atlas (lazy: the scene asks for it after its first frame, world.js; until then the materials draw their plain
- *  colours, lmOn 0). */
-export function loadDetail() {
-  if (texP || !globalThis.document) return;
+ *  colours, lmOn 0). Only in the look's real tier: the clean one (weak GPUs, software renderers) draws plain paints and
+ *  skips the download, the transcode and the upload (CI's software GL: the 2048 × 2560 atlas slowed every 3D check). */
+export function loadDetail(real = true) {
+  if (texP || !globalThis.document || !real) return;
   const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
   const webp = (k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)).then((t) => { if (k === "albedo") t.colorSpace = SRGBColorSpace; return t; });
   texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
     a.anisotropy = n.anisotropy = 8;
+    // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
+    for (const t of [a, n]) t.onUpdate = () => { if (t.isCompressedTexture) t.mipmaps = []; else { const { width, height } = t.image; t.image.close?.(); t.image = { width, height }; } t.onUpdate = null; };
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
 }
@@ -155,6 +158,7 @@ export function surfaced(m, cls, kind = "flat") {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
+    if (s.shaderID !== "standard") return; // (the clean look's Lambert twin, look/shade.js: plain paints; on a software renderer the detail's samples slowed every frame)
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\nvec3 sfTex(sampler2D t, vec2 p, float k, float g) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc * g, dFdy(p) * sc * g).rgb; } // (lmTex with its mip footprint × g)")

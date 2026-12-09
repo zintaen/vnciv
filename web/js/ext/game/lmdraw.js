@@ -30,8 +30,9 @@ export const SURF = { plaster: 1, paving: 7, grass: 15, asphalt: 16, soil: 17, r
 const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
 let texP = null;
 /** The atlas (lazy: the scene asks for it after its first frame, world.js; until then the materials draw their plain
- *  colours, lmOn 0). Only in the look's real tier: the clean one (weak GPUs, software renderers) draws plain paints and
- *  skips the download, the transcode and the upload (CI's software GL: the 2048 × 2560 atlas slowed every 3D check). */
+ *  colours, lmOn 0). Only in the look's real tier: the clean one (weak GPUs, software renderers) draws the small
+ *  detail maps instead and skips the download, the transcode and the upload (CI's software GL: the 2048 × 2560 atlas
+ *  slowed every 3D check). */
 export function loadDetail(real = true) {
   if (texP || !globalThis.document || !real) return;
   const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
@@ -99,7 +100,7 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
     Object.assign(s.uniforms, TEX, { lmTile: { value: LM_TILE }, lmRough: { value: LM_ROUGH }, lmMetal: { value: LM_METAL } });
     s.vertexShader = s.vertexShader.replace("#include <common>", DETAIL_V[0]).replace("#include <project_vertex>", DETAIL_V[1]);
     s.fragmentShader = s.fragmentShader.replace("uniform vec3 uLmF;", "uniform vec3 uLmF;\n" + DETAIL_F)
-      .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", DETAIL_N);
+      .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", s.shaderID === "standard" ? DETAIL_N : "#include <normal_fragment_maps>");
   };
   m.customProgramCacheKey = () => `lm${night ? 1 : 0}${surf ? 1 : 0}`;
   return m;
@@ -158,7 +159,7 @@ export function surfaced(m, cls, kind = "flat") {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
-    if (s.shaderID !== "standard") return; // (the clean look's Lambert twin, look/shade.js: plain paints; on a software renderer the detail's samples slowed every frame)
+    if (s.shaderID !== "standard") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\nvec3 sfTex(sampler2D t, vec2 p, float k, float g) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc * g, dFdy(p) * sc * g).rgb; } // (lmTex with its mip footprint × g)")

@@ -86,7 +86,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       // the night's fill a warm purple (owner 2026-12-08: dark streets with pools of lamp light, never black or navy)
       sun.intensity = el < 0 ? MOON : (0.45 + 1.55 * day) * (1 + KEY * day) * (1 + DAY_SUN * day);
       hemi.intensity = (0.75 + 0.25 * day) * (1 - FILL * day) * (1 + DAY_SKY * day);
-      hemi.color.set(el < 0 ? NIGHT_SKY : "#dfeaff").lerp(new Color("#ffc07a"), dusk * 0.5); // (dusk: a golden sky fill) hemi.groundColor.set(el < 0 ? NIGHT_GROUND : "#b49a78");
+      hemi.color.set(el < 0 ? NIGHT_SKY : "#dfeaff").lerp(new Color("#ffc07a"), dusk * 0.5); hemi.groundColor.set(el < 0 ? NIGHT_GROUND : "#b49a78"); // (dusk: a golden sky fill)
       const [top, mid, hor] = day < 0.5 ? mix3(SKY.night, SKY.dusk, day * 2) : mix3(SKY.dusk, SKY.noon, (day - 0.5) * 2);
       const du = domeU;
       const grey = Math.max(wx.rain, wx.cloud * 0.6); // overcast: a greyer sky, a weaker sun

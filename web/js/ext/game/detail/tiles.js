@@ -8,8 +8,11 @@
 // part in the fit and the checks, never in what is drawn.
 import { fitScene } from "../world/streets.js";
 import { furniture, FURNITURE } from "../world/place.js";
-import { createSpace, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
-import { decodeRoads } from "../../../core/roads.js";
+import { createSpace, widthOf, lanesOn } from "../../../core/space.js";
+import { decodeRoads, DRIVEN } from "../../../core/roads.js";
+import { buildGraph } from "../../../core/graph.js";
+import { signalHeads, crossingSpots } from "../world/heads.js";
+import { signSpots } from "../world/spots.js";
 import { rng, hashStr } from "../../../core/util.js";
 import { check, thingProbe } from "../../../core/rules.js";
 import { E, url, configure as configureArchive, M_PER_UNIT, getTile } from "./archive.js";
@@ -41,7 +44,7 @@ export function standIn(map, id, table = "shapes") {
 const OLD_TREE = ["broad", "tall", "round"]; // (the scenes' three tree shapes, by kind 0 | 1 | 2)
 
 /** The scene square seen from a tile: hole {h (the square's half, m), m: [a, b, c, d, e, f] (tile metres → scene
- *  metres: sx = a x + b y + e, sy = c x + d y + f), ends?: [[sx, sy, cls]] (the scene's road ends on its edge)} →
+ *  metres: sx = a x + b y + e, sy = c x + d y + f), ends?: [[sx, sy, cls, w?]] (the scene's road ends on its edge, w its drawn width)} →
  *  {h, f(x, y), g(sx, sy) (the inverse), inside(x, y), ends}. */
 export function holeOf(hole) {
   if (!hole) return null;
@@ -54,7 +57,7 @@ export function holeOf(hole) {
 /** Liang–Barsky: rows [cls, x0, y0, …] (their w / room kept) → the pieces inside the box [x0, y0, x1, y1] and outside
  *  the hole (holeOf: the scene square, turned by the grid convergence: a segment's parameter is the same in both
  *  frames). Pieces ending on the square's edge within STITCH m of a scene road end of their class are moved onto it,
- *  so the two meet exactly (stitch: {n, max} m moved). */
+ *  so the two meet exactly, at the square's width there when the end carries one (stitch: {n, max} m moved). */
 export const STITCH = 6;
 export function clipRows(rows, box, hole = null, stitch = { n: 0, max: 0 }) {
   const out = [], H = hole && (hole.f ? hole : holeOf(hole));
@@ -109,6 +112,7 @@ export function clipRows(rows, box, hole = null, stitch = { n: 0, max: 0 }) {
       if (usedE.has(k) || usedP.has(pk)) continue;
       usedE.add(k); usedP.add(pk);
       [r[i], r[i + 1]] = H.g(H.ends[k][0], H.ends[k][1]);
+      if (H.ends[k][3] > 0) r.w = H.ends[k][3]; // (and its width: the square's drawn one, over this ≤ 10 m fitted piece)
       stitch.n++; stitch.max = Math.max(stitch.max, dd);
     }
   }
@@ -164,6 +168,12 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   // between one's own and the other's the same way, so never both are kept
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
   const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [] };
+  // the tile's own core graph: the roads' widths from it as the squares' (world/streets.js fitScene: the OSM width, else
+  // the lanes, else the class; its 150 m margin holds every context row's edge, so two tiles fit a road alike) and the
+  // markings' lanes; an older tile without one: the class rules
+  let core = null;
+  if (T.core?.ways) try { core = decodeRoads(T.core); } catch { /* an older tile */ }
+  C.coreRoads = core;
   const fit = fitScene(C);
   // (the fit keeps the pad's water: a footprint across the tile's edge into a neighbour's lake; what the tile plants and
   // draws is its own square's: ownRings)
@@ -172,10 +182,8 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
   const buildings = fit.buildings.slice(0, nb).filter(keep), ms = fit.buildings_ms.filter((r) => own.has(r) && keep(r));
-  // lanes for the markings (geom.js markings) from the tile's own core edges; the widths stay the class's: a road's
-  // context copy in the next tile has no edge there, and both tiles must fit it alike
-  let edges = null;
-  if (T.core?.ways) try { edges = rowEdges(C.roads, decodeRoads(T.core).edges); } catch { /* an older tile: class rules */ }
+  // lanes for the markings (geom.js markings) from the tile's own core edges
+  const edges = fit.edges;
   for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(edges?.get(r.src), r[0], widthOf(r), rules?.infer?.lanes || undefined);
   const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
@@ -196,7 +204,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
     for (const [a, x, y, hd, n] of TH.pts) {
       if (Math.abs(x) > H || Math.abs(y) > H || inBox(hole, x, y)) continue;
       const id = a >= 0 ? TH.arch[a] : null, si = id ? standIn(MAP, id) : { shape: null, group: "trees" };
-      if (!si) continue;
+      if (!si || id === "prop.street.traffic_light") continue; // (the lights: one per approach of the junction, systems/signals.js)
       let shape = si.shape, sp = id;
       if (!id) [shape, sp] = tree(x, y, 0);
       things.pts.push([shape, x, y, yawOf(hd), n === 2 ? "modelled" : "measured", sp]); // (n 1: the species the region's; n 2: Mapillary's)
@@ -248,14 +256,35 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
     }
   }
+  // the junction furniture, as the squares have it (world/heads.js, world/spots.js): the lights per approach of a signalled
+  // junction (their controller's phase: the graph the tile's sim drives, origin `at` in the shared frame, so a neighbour
+  // gives a junction the same phases), the zebras (mapped crossings, inferred on signalled approaches), the QCVN 41 signs and
+  // street-name plates of the tile's core doc; each tile its own (in its square, outside the hole: the square has its own)
+  const mine = (x, y) => Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y);
+  let heads = [], zebras = [], signs = [];
+  if (core) {
+    const g = buildGraph([], { core: decodeRoads(T.core, DRIVEN), at: [gx, gy] });
+    heads = signalHeads(g, { keep: (n) => mine(g.nodes[n].x, g.nodes[n].y), clear: (x, y) => space.clear(x, y) }).map(({ x, y, h, sx, sy, off, ax }) => ({ x, y, h, sx, sy, off, ax }));
+    const road = (x, y) => {
+      const n = space.road.nearest(x, y, 6), r = n?.row;
+      if (!r || n.d > n.hw + 1) return null;
+      const dx = r[n.i + 2] - r[n.i], dy = r[n.i + 3] - r[n.i + 1], L = Math.hypot(dx, dy) || 1;
+      return { hw: n.hw, ux: dx / L, uy: dy / L };
+    };
+    zebras = crossingSpots(g, { keep: mine, road, rule: IF?.zebra || undefined });
+    if (zebras.some((z) => z.src === "inferred")) used[IF?.zebra?.rule || "z.signal_approach"] = zebras.filter((z) => z.src === "inferred").length;
+    signs = signSpots(core, space).filter((q) => mine(q.x, q.y));
+  }
   for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
   if (trees.length) used["f.landuse_trees"] = trees.length;
   // core/rules.js has the last word (the validator's probe)
   things.pts = things.pts.filter((t) => { if (!check(thingProbe(t, space)).length) return true; dropped[t[0]] = (dropped[t[0]] || 0) + 1; nature[t[4]]--; return false; });
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
-  return { T, half: H, water: C.water, land: C.land, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
-    stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
+  return { T, half: H, water: C.water, land: C.land, roads, buildings, ms, space, heads, zebras, signs, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
+    stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length, lights: heads.length,
+      zebras: { osm: zebras.filter((z) => z.src === "osm").length, inferred: zebras.filter((z) => z.src === "inferred").length },
+      signs: signs.reduce((o, q) => { const k = q.kind === "plate" ? "plates" : `src${q.src}`; o[k] = (o[k] || 0) + 1; return o; }, {}) } };
 }
 
 /** Width (m) a fitted piece is drawn at (core/space.js widthOf: the fitted w, else the class width). */
@@ -272,7 +301,8 @@ export function shiftDoc(doc, f, dy) {
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
   return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, settlement: p.T.settlement }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
-    buildings: p.buildings, ms: p.ms, water: p.water || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+    buildings: p.buildings, ms: p.ms, water: p.water || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch,
+    heads: p.heads, zebras: p.zebras, signs: p.signs };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */

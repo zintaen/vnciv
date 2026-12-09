@@ -1,14 +1,14 @@
 {
  "version": 2,
- "built": "2026-12-06",
- "build_s": 5593,
+ "built": "2026-12-09",
+ "build_s": 4683,
  "osm_date": "2026-11-27",
  "archive": {
-  "file": "vnciv_streets_7091488ebb.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_streets_7091488ebb.pmtiles",
-  "dev_url": "dev/streets/vnciv_streets_7091488ebb.pmtiles",
-  "bytes": 439843019,
-  "sha256": "7091488ebb88b1840b4d002ac3f896e707fd0bf16d54b4cdadd393f561ddb1b8",
+  "file": "vnciv_streets_d554fe4209.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_streets_d554fe4209.pmtiles",
+  "dev_url": "dev/streets/vnciv_streets_d554fe4209.pmtiles",
+  "bytes": 439981769,
+  "sha256": "d554fe4209215f8f11ba41dbb4b1c46b5c84819d7d6e94b7c99817fa0b7533ac",
   "tile_compression": "gzip",
   "internal_compression": "gzip"
  },
@@ -2072,10 +2072,10 @@
     1478
    ]
   ],
-  "bytes": 439843019,
+  "bytes": 439981769,
   "tile_bytes": {
-   "max": 113651,
-   "mean": 6691
+   "max": 113670,
+   "mean": 6693
   },
   "km_by_class": {
    "0": 16345.5,

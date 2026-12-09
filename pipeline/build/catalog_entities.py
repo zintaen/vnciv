@@ -78,6 +78,7 @@ TAXONOMY = [
     (r"^(pho_stall|market_stall|tra_da|ganh_hang_rong)$", "prop", "stall", "{0}"),
     (r"^(cart_.+|stand_.+|barber_.+|shoeshine_.+|speaker_.+|moto_parking_row|repair_.+|fish_traps|rap_cuoi|san_phoi_lua)$", "prop", "street_trade", "{0}"),
     (r"^sign_(.+)$", "prop", "sign", "{0}"),
+    (r"^(traffic_light)$", "prop", "street", "{0}"),
     (r"^(workbench|basket_pile|drying_rack|incense_fan|jar_row|kiln|loom|salt_heap|still|stone_block|anvil)$", "prop", "craft", "{0}"),
     (r"^(quat|long_den|cau_doi|ban_tho|co|non_la|chum_vai|lua_phoi|rom_ra|hang_rao_tre|gieng_lang|ben_nuoc)$", "prop", "culture", "{0}"),
     (r"^(.+)$", "prop", "street", "{0}"),

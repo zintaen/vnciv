@@ -113,16 +113,16 @@ CHECKS.append(dict(name="look3d: the Lý Thái Tổ statue stands (solid plinth)
                    steps=[_LOADED, ("wait", 1500, "the player's first view after the load"), ("save", "r", _STATUE), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
                    expect="S.r.statue && S.r.solid && S.r.park && S.r.grass > 50 || (console.log(JSON.stringify(S)), false)"))
 # The frame cap with no choice saved (owner 2026-12-06): a desktop draws 60 fps while a key is held and drops to 30
-# once idle (3 s); a saved choice wins (the check above).
-_FPS = "Math.round(__game.frameMs * 10) / 10"
+# once idle (3 s); a saved choice wins (the check above). The idle clock is skipped (CLOCK's __skip) inside one script,
+# never waited: on CI's software GL the page was busy for seconds between two steps, so "1 s after the key" read idle.
+_FPS = ("(() => { const fps = () => Math.round(__game.frameMs * 10) / 10; __skip(3500); const idle0 = fps();"
+        " __k('keydown', 'w'); __skip(500); const held = fps(); __k('keyup', 'w'); __skip(1000); const after1 = fps();"
+        " __skip(2500); return { idle0, held, after1, idle: fps() }; })()")
 CHECKS.append(dict(name="look3d: auto frame cap: a desktop 60 fps while a key is held, 30 after 3 s idle",
-                   url="#game=hn", ready="!!window.__app", init=_SAVE + "; localStorage.removeItem('vnciv-game-fps')",
-                   steps=[_LOADED, ("wait", 3500, "idle after the load"), ("save", "idle0", _FPS),
-                          ("js", _K + " __k('keydown', 'w')"), ("wait", 500, "a key held"), ("save", "held", _FPS),
-                          ("js", "__k('keyup', 'w')"), ("wait", 1000, "just let go"), ("save", "after1", _FPS),
-                          ("wait", 3000, "idle"), ("save", "idle", _FPS),
+                   url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE + "; localStorage.removeItem('vnciv-game-fps')",
+                   steps=[_LOADED, ("js", _K), ("save", "r", _FPS),
                           ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
-                   expect="S.idle0 === 33.3 && S.held === 16.7 && S.after1 === 16.7 && S.idle === 33.3 || (console.log(JSON.stringify(S)), false)"))
+                   expect="S.r.idle0 === 33.3 && S.r.held === 16.7 && S.r.after1 === 16.7 && S.r.idle === 33.3 || (console.log(JSON.stringify(S)), false)"))
 # Small water (owner 2026-12-06, the plaza pool in front of the HCM People's Committee read as a pale sheet): the water's
 # shore line and band are drawn only where open water lies within SHORE.m (world/materials.js SHORE, the same test as the
 # shader, on the ground bake's CPU copy); every pool and pond under 300 m² of the scene gets neither, and a lake keeps them.

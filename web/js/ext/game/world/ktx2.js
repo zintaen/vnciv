@@ -26,12 +26,16 @@ export async function loadKTX2(url) {
     ld ??= import("../../../vendor/three/addons/loaders/KTX2Loader.js").then(({ KTX2Loader }) =>
       new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).setWorkerLimit(1).detectSupport(R));
     // a transcoder that never starts (its worker failing under the CSP: three's KTX2Loader then never settles): when no
-    // load has finished 60 s after the first was asked, the pending loads take their WebP twins and later ones skip KTX2.
-    // Once one has finished the transcoder works, and slow loads are waited for: one worker, its replies queued behind
-    // the scene build's long tasks (a per-load 20 s limit gave a desktop's ground arrays up to WebP for that)
-    if (!works) dead ??= new Promise((_, no) => setTimeout(() => { if (!works) { ok = false; no(new Error("KTX2: the transcoder did not start")); } }, 60000));
+    // load has finished 60 s after the transcoder's files arrived (init: its worker can start), the pending loads take
+    // their WebP twins and later ones skip KTX2. The clock starts there, not at the first ask: a slow download is no dead
+    // worker (a failed one rejects), and CI's busy software-GL runner spent most of 60 s from the ask on the download and
+    // the scene build (regress 130: the wasm held 25 s, the ground arrays came as WebP). Once one load has finished the
+    // transcoder works, and slow loads are waited for: one worker, its replies queued behind the scene build's long tasks
+    const L = await ld;
+    if (!works) dead ??= L.init().then(() => new Promise((_, no) => setTimeout(() => { if (!works) { ok = false; no(new Error("KTX2: the transcoder did not start")); } }, 60000)),
+      () => { dead = null; return new Promise(() => {}); }); // (a failed download: its loads reject on their own; a later loader's clock starts afresh)
     dead?.catch(() => {}); // (handled here too: it may fire with nothing pending)
-    const t = await (works ? (await ld).loadAsync(url) : Promise.race([(await ld).loadAsync(url), dead]));
+    const t = await (works ? L.loadAsync(url) : Promise.race([L.loadAsync(url), dead]));
     works = true;
     return t;
   } finally {

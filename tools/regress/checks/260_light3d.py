@@ -24,7 +24,7 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 # the stepped clock and the frame read back (the drawing buffer's rows run from the bottom)
 _COMMON = ("const G = __game, w = G.world, gl = w.renderer.getContext(), T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
            " dispatchEvent(new Event('blur')); let ts = performance.now();"
-           " const step = (n) => { for (let i = 0; i < n; i++) { ts += 1000 / 30; G.update(1 / 30, ts / 1000); G.render(); } };"
+           " const step = (n) => { for (let i = 0; i < n; i++) { ts += 1000 / 30; G.update(1 / 30, ts / 1000); if (i >= n - 12) G.render(); } }; /* (game time steps every frame; only the last 12 are drawn: the lamps place every 10th draw and their shadow maps turn every 2nd. Drawing every step cost ~1 s a frame on CI's software GL and ran a shard out of time) */"
            " const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;"
            " const grab = () => { G.render(); G.render(); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }; /* (two draws: the sun's shadow map is redrawn every second one) */"
            " const luma = (px, i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];")

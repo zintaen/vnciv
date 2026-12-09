@@ -4,9 +4,9 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 _SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 _MSG = "3D mode is for computers"
 # the game's own time, stepped (the window blurred: no frames of its own; G.update and G.render at 30 Hz, a yield every 3
-# steps for the loads), each step's error kept: run(until, n) steps until until() or n steps
+# steps for the loads), each step's error kept: run(until, n) steps until until() or n steps; every 10th step is drawn (a freed buffer's needsUpdate waits for the next draw, so it still throws; drawing every step ran CI's software GL past the shard limit)
 _STEP = ("(async () => { const G = __game, errs = [], T = (ms) => new Promise((ok) => setTimeout(ok, ms)); dispatchEvent(new Event('blur')); let ts = performance.now();"
-         " const run = async (until, n) => { for (let i = 0; i < n && !until(); i++) { ts += 1000 / 30; try { G.update(1 / 30, ts / 1000); G.render(); } catch (e) { if (errs.length < 3) errs.push(String(e.message || e).slice(0, 160)); } if (i % 3 === 2) await T(10); } };")
+         " const run = async (until, n) => { for (let i = 0; i < n && !until(); i++) { ts += 1000 / 30; try { G.update(1 / 30, ts / 1000); if (i % 10 === 9) G.render(); } catch (e) { if (errs.length < 3) errs.push(String(e.message || e).slice(0, 160)); } if (i % 3 === 2) await T(10); } };")
 _SEEN = "(s) => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }"
 CHECKS = [
     # a phone (touch only): no 🎮 in the top bar or the bottom row; a #game= link and a card's way in (app.game.open) say

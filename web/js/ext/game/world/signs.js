@@ -10,93 +10,23 @@
 // for the nearest TEXT.n within TEXT.r only, their textures cached by text (≤ CACHE).
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
+import { signSpots } from "./spots.js";
 
 export const SIGN_R = { desk: 140, phone: 70 }, TEXT = { desk: { n: 16, r: 70 }, phone: { n: 6, r: 40 } }, CACHE = 48;
-const KERB = 1.0; // m past the carriageway's edge (the sidewalk band starts 0.35 m out)
 const BLUE = "#1f5fbf";
-const deg = Math.PI / 180;
-/** three.js yaw of a +z-facing model whose front looks along map direction (nx, ny) (x east, y north). */
-const yawOf = (nx, ny) => Math.atan2(nx, -ny);
-
-/** The kit model of a sign (QCVN 41 group, core/roads.js signInfo) or null (not drawn: supplementary plates, ends of
- *  prohibition, expressway guide boards, codes the kit has no model for). */
-export function signModel(s) {
-  if (s.code === "P.102") return "sign_noentry";
-  return { prohibition: "sign_prohibit", warning: "sign_warn", mandatory: "sign_mandatory", guide: "sign_indicate" }[s.group] || null;
-}
-/** What is drawn on a sign's face: a speed limit, a turn ban (else nothing: the model's own figure). */
-export const signFace = (s) => (s.code === "P.127" && s.value ? `#v${s.value}` : /^P\.12[34]/.test(s.code) ? `#${s.code}` : null);
-
-/**
- * Where the plates and signs stand. core: decodeRoads(...) of the scene; sp: core/space createSpace over the fitted
- * roads (sp.road: carriageways with their drawn half-widths). → [{kind "plate" | "sign", model, x, y, yaw, face}].
- * A plate: builder point 6 m right of its street's centre line → just past that street's kerb; two boards (yaw, yaw +
- * π) across the street. A sign by a road end (P.102, P.127, P.104: on the right of whoever enters there) faces them; a
- * turn ban (P.123a/b, P.124a: 8 m before the junction, the builder's side is the approaching driver's left) moves to
- * their right and faces them; an OSM-tagged sign node (on the centre line, no heading) goes to the kerb on the right of
- * the nearest carriageway's direction, facing its traffic.
- */
-export function signSpots(core, sp) {
-  const out = [];
-  const ok = (x, y) => sp.clear(x, y) >= 0.3 && !sp.hit(x, y, 0.35) && !sp.wet(x, y);
-  // the kerb on side s (+1 right of direction (dx, dy)) of the carriageway through centre point (cx, cy)
-  const kerb = (cx, cy, dx, dy, s, fallback) => {
-    const n = sp.road.nearest(cx, cy, 6), hw = n && n.d - n.hw < 1.5 ? n.hw : fallback;
-    for (const k of [KERB, KERB + 0.6, KERB - 0.5]) { const o = s * (hw + k), x = cx + dy * o, y = cy - dx * o; if (ok(x, y)) return [x, y]; }
-    return null;
-  };
-  for (const p of core.plates || []) {
-    const dx = Math.cos(p.h * deg), dy = Math.sin(p.h * deg), cx = p.x - dy * 6, cy = p.y + dx * 6; // (back to the centre line)
-    const q = kerb(cx, cy, dx, dy, 1, 2.5);
-    if (!q) continue;
-    // the junction's other streets (the builder's plate is 7 m out along its street from the node): their names on the
-    // same post, one board above another, each across its own street (a T-junction or crossroads names every way)
-    const names = [[p.name, dx, dy], ...crossing(core, cx - dx * 7, cy - dy * 7, p.name)];
-    names.forEach(([name, ex, ey], lift) => {
-      const model = name.length > 24 ? "sign_post_plate" : "sign_street", yaw = yawOf(ex, ey);
-      out.push({ kind: "plate", model, x: q[0], y: q[1], yaw, face: name, lift }, { kind: "plate", model, x: q[0], y: q[1], yaw: yaw + Math.PI, face: name, lift });
-    });
-  }
-  for (const s of core.signs || []) {
-    const model = signModel(s);
-    if (!model) continue;
-    let q, nx, ny;
-    if (s.src === 0) { // an OSM node on the road
-      const n = sp.road.nearest(s.x, s.y, 10);
-      if (!n || n.d - n.hw > 1) continue;
-      const r = n.row, L = Math.hypot(r[n.i + 2] - r[n.i], r[n.i + 3] - r[n.i + 1]) || 1, dx = (r[n.i + 2] - r[n.i]) / L, dy = (r[n.i + 3] - r[n.i + 1]) / L;
-      const fx = r[n.i] + (r[n.i + 2] - r[n.i]) * n.t, fy = r[n.i + 1] + (r[n.i + 3] - r[n.i + 1]) * n.t;
-      q = kerb(fx, fy, dx, dy, 1, n.hw); nx = -dx; ny = -dy;
-    } else {
-      const dx = Math.cos(s.h * deg), dy = Math.sin(s.h * deg), cx = s.x - dy * 3.5, cy = s.y + dx * 3.5, ban = /^P\.12[34]/.test(s.code);
-      q = kerb(cx, cy, dx, dy, ban ? -1 : 1, 3); nx = ban ? dx : -dx; ny = ban ? dy : -dy;
-    }
-    if (q) out.push({ kind: "sign", model, x: q[0], y: q[1], yaw: yawOf(nx, ny), face: signFace(s) });
-  }
-  return out;
-}
-
-/** The other named streets at the junction node nearest (x, y) (within 4 m): [[name, dx, dy (its way out of the node)]],
- *  one each, not `own`'s, footways aside. */
-export function crossing(core, x, y, own) {
-  let v = null, bd = 4;
-  core.nodes.forEach((n, i) => { const d = Math.abs(n.x - x) < bd && Math.abs(n.y - y) < bd ? Math.hypot(n.x - x, n.y - y) : Infinity; if (d < bd && n.e.length >= 3) { bd = d; v = i; } });
-  if (v === null) return [];
-  const out = [], seen = new Set([own]);
-  for (const id of core.nodes[v].e) {
-    const e = core.edges[id];
-    if (!e.name || e.cls === 7 || seen.has(e.name)) continue;
-    seen.add(e.name);
-    const P = e.pts, at = e.a === v, i = at ? 0 : P.length - 2, j = at ? 2 : P.length - 4, L = Math.hypot(P[j] - P[i], P[j + 1] - P[i + 1]) || 1;
-    out.push([e.name, (P[j] - P[i]) / L, (P[j + 1] - P[i + 1]) / L]);
-  }
-  return out;
-}
+export { signSpots, crossing, signModel, signFace } from "./spots.js";
 
 // --- the faces --------------------------------------------------------------------------------------------------------
 /** A face texture: a plate's name (white on blue, upper case as the plates are lettered), or a sign's figure. */
 function faceCanvas(face, w, h) {
   const c = document.createElement("canvas"), x = c.getContext("2d");
+  if (face === "#stop") { // R.122 Dừng lại: a red octagon, STOP in white
+    c.width = c.height = 128;
+    x.fillStyle = "#c8102e"; x.beginPath();
+    for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + (i * Math.PI) / 4; x.lineTo(64 + 60 * Math.cos(a), 64 + 60 * Math.sin(a)); }
+    x.fill(); x.fillStyle = "#ffffff"; x.font = "bold 34px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("STOP", 64, 66);
+    return c;
+  }
   if (face[0] === "#") { // a white disc inside the model's red ring: a number or a turn ban
     face = face.slice(1);
     c.width = c.height = 128;
@@ -128,13 +58,15 @@ function faceCanvas(face, w, h) {
 const split = (t) => { const w = t.split(" "), k = Math.ceil(w.length / 2); return [w.slice(0, k).join(" "), w.slice(k).join(" ")]; };
 
 /**
- * createSigns(core, sp, surface, scene, phone, again) → {relay(x, y, kput), dispose(), stats}: the plates and signs
- * near (x, y) into the kit (kput) and their faces as small textured quads; the nature pack is fetched on the first
- * relay that has any near (again() re-relays once it is in). surface(x, y): world.js's, the sidewalk as drawn.
+ * createSigns(core, sp, surface, scene, phone, again, {half, more}) → {relay(x, y, kput), dispose(), stats}: the plates
+ * and signs near (x, y) into the kit (kput) and their faces as small textured quads; the nature pack is fetched on the
+ * first relay that has any near (again() re-relays once it is in). surface(x, y): world.js's, the sidewalk as drawn.
+ * core null: none of the scene's own. half: the scene's own only inside its square (the street tiles' outside it);
+ * more(x, y, R) → the street tiles' spots near (detail/draw.js signs, scene metres).
  */
-export function createSigns(core, sp, surface, scene, phone, again) {
-  const spots = signSpots(core, sp), R = phone ? SIGN_R.phone : SIGN_R.desk, T = phone ? TEXT.phone : TEXT.desk;
-  const tex = new Map(), quads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0 };
+export function createSigns(core, sp, surface, scene, phone, again, { half = Infinity, more = null } = {}) {
+  const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = phone ? SIGN_R.phone : SIGN_R.desk, T = phone ? TEXT.phone : TEXT.desk;
+  const tex = new Map(), quads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0 };
   let asked = false;
   const texOf = (face, w, h) => {
     const key = `${face}|${w}x${h}`;
@@ -148,8 +80,9 @@ export function createSigns(core, sp, surface, scene, phone, again) {
   const geoOf = (w, h) => { const k = `${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new PlaneGeometry(w, h))); return g; };
   function relay(x, y, kput) {
     const near = [];
-    for (const s of spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < R) near.push([d, s]); }
-    stats.near = near.length;
+    const far = more ? more(x, y, R) : [];
+    for (const s of far.length ? spots.concat(far) : spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < R) near.push([d, s]); }
+    stats.near = near.length; stats.tiles = far.length;
     if (near.length && !getAsset(near[0][1].model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
     const faces = [];
     for (const [d, s] of near) {

@@ -12,6 +12,7 @@ import "./lamps.js";
 import "./landmarks.js";
 import "./placement.js";
 import "./post.js";
+import "./signals.js";
 import "./signs.js";
 import "./sky.js";
 import "./start.js";

@@ -14,6 +14,7 @@
 import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig } from "./chars.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
+import * as heads from "./world/heads.js";
 import { loadRoads, decodeRoads, DRIVEN } from "../../core/roads.js";
 import { graphFor } from "../../core/simworker.js";
 import { DT as SIM_DT } from "../../core/sim.js";
@@ -127,6 +128,7 @@ export function createLive(S) {
       graph = graphFor({ core, roads: C.roads || [], half: C.half_m }); // (the 2D map's sim builds the same: core/simworker.js)
       S.stats.graphMs = Math.round(performance.now() - t0);
       w.setSignals?.(pedSignals(graph, lightAt)); // (zebra crossers walk on the pedestrian phase: the same graph the sim drives, worker or not)
+      w.setLightGraph?.(graph, heads); // (the traffic lights drawn on the same graph: systems/signals.js)
       // the world core's shared sim (core/sim.js): the scene's whole traffic, the same as the 2D map shows at this time;
       // drawn here within DRAW_R of the player (the old illustrative background vehicles beyond)
       sim = createSharedSim({ scene: C.id, tourist: C.id === "hn", doc: core?.doc, roads: C.roads || [], half: C.half_m, graph }); // (a Web Worker when it can: core/simclient.js)

@@ -33,7 +33,7 @@ function getWorker() {
 }
 
 const inThread = (o) => createWorldSim(o.graph || graphFor(o), { scene: o.scene, tourist: !!o.tourist });
-/** {scene, tourist, doc (core roads doc) | roads (scene rows), half, graph (in-thread: reuse a built one)}. */
+/** {scene, tourist, doc (core roads doc) | roads (scene rows), half, at (core/graph.js buildGraph's), graph (in-thread: reuse a built one)}. */
 export function createSharedSim(o) {
   const w = getWorker();
   if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, at: () => null, close() {}, worker: false }; }
@@ -43,7 +43,7 @@ export function createSharedSim(o) {
   // (null: the worker restarted, ask again; the last reply's buffer goes at once: a step's buffer every frame was the
   // phone's steady heap growth between collections, ~1 MB/s)
   replies.set(key, (r) => { pending = false; if (r) { if (snap) free(snap.buf); snap = r; } });
-  const open = { type: "open", key, scene: o.scene, tourist: !!o.tourist, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half };
+  const open = { type: "open", key, scene: o.scene, tourist: !!o.tourist, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half, at: o.at || null };
   opens.set(key, open); w.postMessage(open);
   function advance(t, budgetMs, obstacles = []) {
     if (worker === false) {

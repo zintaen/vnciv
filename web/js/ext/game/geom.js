@@ -488,10 +488,15 @@ export function inside(row, x, y) {
  * street (class ≤ 3) a few metres back from the junction. A drawing rule, not mapped crossings.
  */
 export function zebras(roads, width, ground = () => 0) {
+  return zebraBands(zebraSpots(roads, width), ground);
+}
+/** The stripes of crossings at spots [{x, y, ux, uy, w}] (zebraSpots, world/heads.js crossingSpots): 0.55 m bars every
+ *  1.1 m across the carriageway, 3 m long along it. */
+export function zebraBands(spots, ground = () => 0) {
   const out = [];
-  for (const z of zebraSpots(roads, width)) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
+  for (const z of spots) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
     const cx = z.x - z.uy * o, cy = z.y + z.ux * o;
-    out.push([z.cls, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
+    out.push([0, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
   }
   return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
 }

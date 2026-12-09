@@ -5,7 +5,8 @@ place of 4) where the page and the browser allow the Basis transcoder (world/ktx
   npm i --prefix X ktx2-encoder@0.6.0      # the same pinned encoder as tools/game_textures.py
   uv run --with numpy --with pillow python tools/ktx2_twins.py --encoder X/node_modules/ktx2-encoder
 
-Made from the shipped WebP files (no other inputs). Rows go in the order each WebP is drawn: KTX2 textures are never
+Made from the shipped WebP files, except the landmark detail atlas: from tools/lm_textures.py's own atlas at full size
+(its WebP twin is half size; the CC0 scans in data/raw/big/ground_tex, lm_textures.py --fetch). Rows go in the order each WebP is drawn: KTX2 textures are never
 flipped, so a WebP read with flipY (the landmark atlas) is written bottom row first. Each ground array is one file of
 eight layers (Basis 2D array: mipmaps per layer, no bleeding across layers)."""
 import argparse
@@ -49,17 +50,22 @@ def jobs(tmp: Path):
             yield f"ground/{kind}_{n}.ktx2", [strip[i * n:(i + 1) * n] for i in range(8)], ALBEDO if kind == "albedo" else NORMAL
     for n in (512, 1024):  # foliage.json: values as they are, flipY false
         yield f"foliage-{n}.ktx2", [rgba(f"foliage-{n}.webp")], LINEAR
-    yield "lm_detail_albedo.ktx2", [rgba("lm_detail_albedo.webp")[::-1]], ALBEDO  # (flipY: bottom row first)
-    # (B = roughness: linear; a little lower quality keeps it under the 200 kB of a file fetched before a first frame)
-    yield "lm_detail_normal.ktx2", [rgba("lm_detail_normal.webp")[::-1]], {**NORMAL, "qualityLevel": 180}
+    import lm_textures as LT
+    u8 = lambda a: np.dstack([np.round(a * 255).astype(np.uint8), np.full(a.shape[:2], 255, np.uint8)])  # noqa: E731
+    alb, nrm = LT.atlas()
+    yield "lm_detail_albedo.ktx2", [u8(alb)[::-1]], ALBEDO  # (flipY: bottom row first)
+    yield "lm_detail_normal.ktx2", [u8(nrm)[::-1]], {**NORMAL, "qualityLevel": 180}  # (B = roughness: linear)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--encoder", required=True)
+    ap.add_argument("only", nargs="*", help="output name prefixes to remake (default: all), e.g. lm_detail")
     a = ap.parse_args()
     tmp, todo = Path(tempfile.mkdtemp()), []
     for i, (out, layers, opts) in enumerate(jobs(tmp)):
+        if a.only and not any(out.startswith(o) for o in a.only):
+            continue
         raws = []
         for j, im in enumerate(layers):
             (tmp / f"{i}_{j}.rgba").write_bytes(np.ascontiguousarray(im).tobytes())

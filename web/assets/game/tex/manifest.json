@@ -9,28 +9,6 @@
  },
  "textures": [
   {
-   "name": "plaster",
-   "file": "plaster_albedo.ktx2",
-   "kind": "albedo",
-   "size": 256,
-   "colorSpace": "srgb",
-   "tile_m": 2,
-   "bytes": 15583,
-   "webp": "plaster_albedo.webp",
-   "webp_bytes": 1768
-  },
-  {
-   "name": "plaster",
-   "file": "plaster_normal.ktx2",
-   "kind": "normal",
-   "size": 256,
-   "colorSpace": "linear",
-   "tile_m": 2,
-   "bytes": 30709,
-   "webp": "plaster_normal.webp",
-   "webp_bytes": 39074
-  },
-  {
    "name": "tiles",
    "file": "tiles_albedo.ktx2",
    "kind": "albedo",
@@ -40,17 +18,6 @@
    "bytes": 12708,
    "webp": "tiles_albedo.webp",
    "webp_bytes": 1360
-  },
-  {
-   "name": "tiles",
-   "file": "tiles_normal.ktx2",
-   "kind": "normal",
-   "size": 256,
-   "colorSpace": "linear",
-   "tile_m": 1.6,
-   "bytes": 14638,
-   "webp": "tiles_normal.webp",
-   "webp_bytes": 11978
   },
   {
    "name": "glass",
@@ -75,17 +42,6 @@
    "webp_bytes": 9818
   },
   {
-   "name": "asphalt",
-   "file": "asphalt_normal.ktx2",
-   "kind": "normal",
-   "size": 256,
-   "colorSpace": "linear",
-   "tile_m": 4,
-   "bytes": 15168,
-   "webp": "asphalt_normal.webp",
-   "webp_bytes": 10486
-  },
-  {
    "name": "paving",
    "file": "paving_albedo.ktx2",
    "kind": "albedo",
@@ -97,17 +53,6 @@
    "webp_bytes": 2558
   },
   {
-   "name": "paving",
-   "file": "paving_normal.ktx2",
-   "kind": "normal",
-   "size": 256,
-   "colorSpace": "linear",
-   "tile_m": 3.2,
-   "bytes": 12637,
-   "webp": "paving_normal.webp",
-   "webp_bytes": 17592
-  },
-  {
    "name": "grass",
    "file": "grass_albedo.ktx2",
    "kind": "albedo",
@@ -117,17 +62,6 @@
    "bytes": 19864,
    "webp": "grass_albedo.webp",
    "webp_bytes": 16008
-  },
-  {
-   "name": "grass",
-   "file": "grass_normal.ktx2",
-   "kind": "normal",
-   "size": 256,
-   "colorSpace": "linear",
-   "tile_m": 3,
-   "bytes": 27780,
-   "webp": "grass_normal.webp",
-   "webp_bytes": 26722
   }
  ]
 }

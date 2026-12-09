@@ -4,7 +4,7 @@
  "budget": {
   "feature": 760,
   "note": "735 (2026-12-01, T1): a late wake item (0.5 kB, not at startup); past zoom 30 run.js and, shared with ext/twofive and the role-play (same modules, nothing twice on the wire), three.js, the country stream (game/stream.js and its tile systems) and the C14 street tiles",
-  "built": 426,
-  "built_note": "413.6 kB built at its first measure (2026-12-02, loop3d's test_payload_built: the wire size of what the feature adds past every visit's load, three.js and the country stream included), +3 % as the other lazy features"
+  "built": 427.2,
+  "built_note": "427.2 (2026-12-09, g3d-pbr + batch-v: shared game/stream.js -> lmdraw.js + detail/draw.js, 426.69 measured, +0.5 = +1.2 kB, +0.28 %, lazy only); 413.6 kB built at its first measure (2026-12-02, loop3d's test_payload_built: the wire size of what the feature adds past every visit's load, three.js and the country stream included), +3 % as the other lazy features"
  }
 }

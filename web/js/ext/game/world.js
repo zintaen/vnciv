@@ -17,6 +17,7 @@ import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome } from "./world/materials.js";
 import { setKtxRenderer } from "./world/ktx2.js";
+import { loadDetail } from "./lmdraw.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -165,6 +166,7 @@ export async function buildWorld(C, opts) {
   function setLodTier(t) {
     if (t === w.lodTier) return;
     w.lodTier = t; for (const x of on("lodTier")) x.lodTier(t, w); w.kitAt = null;
+    if (w.levelsOn) { loadDetail(t !== "clean"); w.applyTex?.(t === "clean"); }
     // clean: only the buildings and landmarks cast shadows (the small instanced things do not)
     scene.traverse((o) => { if (!o.isInstancedMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = o.userData.cast0 && t !== "clean"; });
     if (w.lastView) view(...w.lastView, true);
@@ -255,22 +257,43 @@ register("scene", { id: "gate", order: 980, build(w) {
   const offLevels = onLevels(() => { if (w.disposed) return; let need = false; for (const x of on("levels")) need = x.levels(w) || need; if (need) w.kitLife(); });
   w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
-  const ready = inited.then(() => gate).then(() => loadTextures(renderer, phone)).then((T) => {
+  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
+  for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;
+  const realStreet = { walk: null, road: null };
+  let cleanTexP = null, cleanStreet = null;
+  const pullTex = (clean) => loadTextures(renderer, phone, clean).then((T) => {
     if (w.disposed) return;
     for (const [m, name, mode] of w.texUse) {
       const t = T[name];
       if (!t?.albedo) continue;
       const own = (x, rep2) => { const c = keep(x.clone()); if (rep2) c.repeat.set(rep2, rep2); return c; };
-      if (mode === 1) { m.map = own(t.albedo); if (t.normal) { m.normalMap = own(t.normal); m.normalScale.set(0.8, 0.8); } }
-      else if (mode === 2 && t.normal) { m.normalMap = own(t.normal, 13); m.normalScale.set(0.6, 0.6); } // facade uv: one unit ≈ 26 m
-      else if (mode === 3) m.roughnessMap = own(t.albedo, 4.4);
-      m.needsUpdate = true;
+      if (mode === 1 && !m.userData.cleanMap) m.userData.cleanMap = own(t.albedo);
+      else if (mode === 3 && !m.roughnessMap) { m.roughnessMap = own(t.albedo, 4.4); m.needsUpdate = true; } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
     }
     // the street tiles' sidewalks and carriageways wear the same (detail/draw.js: no seam at the square's edge)
-    const st = (n) => T[n]?.albedo ? { map: keep(T[n].albedo.clone()), normalMap: T[n].normal ? keep(T[n].normal.clone()) : null } : null;
-    w.streetTex = { walk: st("paving"), road: st("asphalt") };
+    if (clean) {
+      const st = (n) => T[n]?.albedo ? { map: keep(T[n].albedo.clone()), normalMap: T[n].normal ? keep(T[n].normal.clone()) : null } : null;
+      cleanStreet ||= { walk: st("paving"), road: st("asphalt") };
+    }
     for (const t of Object.values(T)) for (const x of Object.values(t)) x.dispose();
-  }).catch((e) => console.warn("game: textures", e)).then(() => { if (gpu && !w.disposed) gpu.nodeify(scene); });
+  }).catch((e) => console.warn("game: textures", e));
+  w.applyTex = (clean) => {
+    if (clean && !cleanTexP) cleanTexP = pullTex(true).then(() => { if (!w.disposed && w.lodTier === "clean") swapMaps(true); });
+    else swapMaps(clean);
+  };
+  const swapMaps = (clean) => {
+    for (const [m, , mode] of w.texUse) if (mode === 1) {
+      const next = clean ? m.userData.cleanMap : m.userData.realMap;
+      if (next !== undefined && m.map !== next) { m.map = next; m.needsUpdate = true; }
+    }
+    w.streetTex = clean ? cleanStreet || realStreet : realStreet;
+  };
+  const ready = inited.then(() => gate).then(() => {
+    const clean = w.lodTier === "clean";
+    const p = pullTex(clean).then(() => { if (!w.disposed) swapMaps(w.lodTier === "clean"); });
+    if (clean) cleanTexP = p;
+    return p;
+  }).then(() => { if (gpu && !w.disposed) gpu.nodeify(scene); });
   Object.assign(w, { inited, gate, openGate, ready });
 } });
 

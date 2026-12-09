@@ -1,25 +1,38 @@
-"""Procedural tileable detail textures for the tier-A landmark models (original art, seeded; numpy only, so Blender's
-own Python can draw them for the .blend and the previews).
+"""Tileable surface detail textures for the role-play's 3D world: the tier-A landmark models and the street scene (its
+ground, sidewalks, roads, parks, walls and roofs) share this one atlas. Procedural classes are original art (seeded;
+numpy only, so Blender's own Python can draw them for the .blend and the previews); the street's main surfaces are CC0 1.0
+photo scans (CC0 below: Poly Haven, ambientCG; THIRD_PARTY_NOTICES.md), their luminance and normals only.
 
-    uv run --with numpy --with pillow python tools/lm_textures.py      # → web/assets/game/tex/lm_detail_{albedo,normal}.webp
+    uv run --with numpy --with pillow python tools/lm_textures.py [--fetch]   # → web/assets/game/tex/lm_detail_{albedo,normal}.webp
+    (then tools/ktx2_twins.py for the KTX2 twins; --fetch downloads the CC0 maps into data/raw/big/ground_tex/<id>/)
 
-One atlas, 4 × 4 tiles of 256 px: tile k - 1 is surface class k of tools/blender/vnkit_lm.py SURF (SURFACES, codes
-1..15; the last slot is empty); the game's lmMaterial (web/js/ext/game/lmdraw.js) lays them world-space triplanar,
+One atlas, 4 columns × 5 rows of T px: tile k - 1 is surface class k (SURFACES, codes 1..20; tools/blender/vnkit_lm.py
+SURF holds the landmarks' 1..15, the street's materials name the rest: lmdraw.js SURF); the game's lmMaterial
+(web/js/ext/game/lmdraw.js) lays them world-space triplanar,
 TILE_M metres a tile. Albedo tiles are near-neutral detail maps (mean ~#ec) multiplied by the model's own vertex colour;
 the normal map carries the tangent-space normal's x, y in R, G (OpenGL, +Y up in the image; z = sqrt(1 - x² - y²))
 and the roughness variation in B (0.5 = the class's roughness). The base shapes follow game_textures.py (plaster, ngói mũi tiles, paving, grass).
 """
+import sys
 from pathlib import Path
 
 import numpy as np
 
-N = 256
+N = 256  # (a procedural tile's size, drawn here; the atlas holds T px tiles: procedural ones upscaled, scans at T)
+T = 512
+COLS, ROWS = 4, 5
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web/assets/game/tex"
 SURFACES = ["plaster", "tiles", "yinyang", "brick", "stone", "wood", "paving", "moss", "metal", "glass", "lacquer", "gilt",
-            "slate", "trim", "grass"]
-TILE_M = {"plaster": 2.0, "tiles": 1.6, "yinyang": 1.6, "brick": 1.0, "stone": 2.4, "wood": 1.5, "paving": 3.2, "moss": 3.0,
-          "metal": 2.0, "glass": 3.0, "lacquer": 1.5, "gilt": 1.0, "slate": 2.0, "trim": 2.0, "grass": 3.0}
+            "slate", "trim", "grass", "asphalt", "soil", "rooftile", "ton", "slab"]
+TILE_M = {"plaster": 1.5, "tiles": 1.6, "yinyang": 1.6, "brick": 1.0, "stone": 2.4, "wood": 1.5, "paving": 1.6, "moss": 3.0,
+          "metal": 2.0, "glass": 3.0, "lacquer": 1.5, "gilt": 1.0, "slate": 2.0, "trim": 2.0, "grass": 3.0, "asphalt": 4.0,
+          "soil": 3.0, "rooftile": 2.6, "ton": 2.0, "slab": 2.0}  # (a scan's tile: its real size)
+# the CC0 1.0 photo scans: class → (site, id, the albedo's luminance spread after the near-neutral finish)
+CC0 = {"plaster": ("polyhaven", "plaster_grey_04", 0.06), "paving": ("polyhaven", "hexagonal_concrete_paving", 0.09),
+       "grass": ("ambientcg", "Grass004", 0.07), "asphalt": ("polyhaven", "asphalt_04", 0.09), "soil": ("polyhaven", "park_dirt", 0.1),
+       "rooftile": ("polyhaven", "clay_roof_tiles_03", 0.12), "ton": ("polyhaven", "box_profile_metal_sheet", 0.04),
+       "slab": ("polyhaven", "granite_tile_04", 0.08)}
 SEED = 20261130
 
 
@@ -231,7 +244,7 @@ def grass(rng):
     return finish(lum, (0.98, 1.0, 0.97)), clumps * 0.3 + blades * 0.6 + fine * 0.2, 3
 
 
-ROUGH = {"metal": 0.25, "glass": 0.05, "lacquer": 0.12, "gilt": 0.2}  # (spread of the roughness variation; else 0.3)
+ROUGH = {"metal": 0.25, "ton": 0.25, "glass": 0.05, "lacquer": 0.12, "gilt": 0.2}  # (spread of the roughness variation; else 0.3)
 
 GEN = {"metal": metal, "glass": glass, "lacquer": lacquer, "gilt": gilt, "slate": slate, "trim": trim, "grass": grass,
        "plaster": plaster, "tiles": tiles, "yinyang": yinyang, "brick": brick, "stone": stone, "wood": wood,
@@ -246,23 +259,52 @@ def maps(name):
     return a, normal_map(h, s), r
 
 
-def atlas():
-    alb, nrm = np.full((4 * N, 4 * N, 3), 0.925), np.full((4 * N, 4 * N, 3), 0.5)
+def scan(name, fetch=False):
+    """A CC0 scan at T px: (near-neutral albedo, normal, roughness variation) as maps(); None without its files."""
+    from PIL import Image
+    sys.path.insert(0, str(ROOT / "tools"))
+    import ground_textures as G
+    site, sid, spread = CC0[name]
+    d = G.fetch({"site": site, "id": sid}) if fetch else G.RAW / sid
+    if not (d / "albedo.jpg").exists():
+        return None
+    img = lambda f, m: np.asarray(Image.open(d / f).convert(m).resize((T, T), Image.LANCZOS), dtype=np.float64) / 255  # noqa: E731
+    lum, rough = img("albedo.jpg", "L"), img("rough.jpg", "L")
+    lum = (lum - lum.mean()) * (2 * spread / (lum.std() + 1e-9))  # (finish halves it: the spread asked for)
+    rr = rough - rough.mean()
+    return finish(lum), img("normal.jpg", "RGB"), np.clip(0.5 + rr / (np.abs(rr).max() + 1e-9) * ROUGH.get(name, 0.3), 0, 1)
+
+
+def up(a):
+    """A procedural N px map to the atlas's T px (bicubic: the same metres a tile, smooth texels)."""
+    from PIL import Image
+    return np.dstack([np.asarray(Image.fromarray(a[..., i].astype(np.float32), "F").resize((T, T), Image.BICUBIC)) for i in range(a.shape[-1])])
+
+
+def atlas(fetch=False):
+    alb, nrm = np.full((ROWS * T, COLS * T, 3), 0.925), np.full((ROWS * T, COLS * T, 3), 0.5)
     for i, name in enumerate(SURFACES):
-        a, n, r = maps(name)
-        row, c = i // 4, i % 4  # tile i at column c of row `row` counted from the BOTTOM (uv v up): image row 3 - row
-        alb[(3 - row) * N:(4 - row) * N, c * N:(c + 1) * N] = a
-        nrm[(3 - row) * N:(4 - row) * N, c * N:(c + 1) * N] = np.concatenate([n[..., :2], r[..., None]], -1)
-    return alb, nrm
+        m = scan(name, fetch) if name in CC0 else None
+        if name in CC0 and m is None:
+            sys.exit(f"missing the CC0 scan of {name} ({CC0[name][1]}): run with --fetch")
+        a, n, r = m or maps(name)
+        n = np.concatenate([n[..., :2], r[..., None]], -1)
+        if m is None:
+            a, n = up(a), up(n)
+        row, c = i // COLS, i % COLS  # tile i at column c of row `row` counted from the BOTTOM (uv v up): image row ROWS - 1 - row
+        alb[(ROWS - 1 - row) * T:(ROWS - row) * T, c * T:(c + 1) * T] = a
+        nrm[(ROWS - 1 - row) * T:(ROWS - row) * T, c * T:(c + 1) * T] = n
+    return np.clip(alb, 0, 1), np.clip(nrm, 0, 1)
 
 
 def main():
     from PIL import Image
-    alb, nrm = atlas()
+    alb, nrm = atlas("--fetch" in sys.argv)
     OUT.mkdir(parents=True, exist_ok=True)
-    for kind, img, q in (("albedo", alb, 82), ("normal", nrm, 80)):
+    for kind, img, q in (("albedo", alb, 82), ("normal", nrm, 80)):  # (the WebP twin, for a page without the Basis transcoder: half size)
         p = OUT / f"lm_detail_{kind}.webp"
-        Image.fromarray(np.round(img * 255).astype(np.uint8)).save(p, quality=q, method=6)
+        im = Image.fromarray(np.round(img * 255).astype(np.uint8))
+        im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(p, quality=q, method=6)
         print(p.relative_to(ROOT), p.stat().st_size, "bytes")
 
 

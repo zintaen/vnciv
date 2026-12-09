@@ -344,9 +344,11 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const rc = tag?.roofColour ? hex3(tag.roofColour) : roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
       const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope; tile rows run across it
       const tri = (mat, pa, pb, pc, w2, run2) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, 0, 0), b.v(pb[0], pb[2], -pb[1], rc, w2, 0), b.v(pc[0], pc[2], -pc[1], rc, w2 / 2, run2));
-      const slope = (pa, pb, pc, pd, len, run2) => { // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (t·run2, s·len) for tôn, else (s·len, t·run2)
-        const a = b.v(pa[0], pa[2], -pa[1], rc, 0, 0), c = tonU ? b.v(pb[0], pb[2], -pb[1], rc, 0, len) : b.v(pb[0], pb[2], -pb[1], rc, len, 0);
-        const d = tonU ? b.v(pc[0], pc[2], -pc[1], rc, run2, len) : b.v(pc[0], pc[2], -pc[1], rc, len, run2), e = tonU ? b.v(pd[0], pd[2], -pd[1], rc, run2, 0) : b.v(pd[0], pd[2], -pd[1], rc, 0, run2);
+      // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (1000 + t·run2, s·len) for tôn, else (s·len, t·run2): the
+      // 1000 m offset tells a sheet from tiles in the roof's shader (lmdraw.js surfaced "roof"; the canvas roof repeats it away)
+      const slope = (pa, pb, pc, pd, len, run2) => {
+        const a = b.v(pa[0], pa[2], -pa[1], rc, tonU ? 1000 : 0, 0), c = tonU ? b.v(pb[0], pb[2], -pb[1], rc, 1000, len) : b.v(pb[0], pb[2], -pb[1], rc, len, 0);
+        const d = tonU ? b.v(pc[0], pc[2], -pc[1], rc, 1000 + run2, len) : b.v(pc[0], pc[2], -pc[1], rc, len, run2), e = tonU ? b.v(pd[0], pd[2], -pd[1], rc, 1000 + run2, 0) : b.v(pd[0], pd[2], -pd[1], rc, 0, run2);
         idx[MAT.PITCH].push(a, c, d, a, d, e);
       };
       const run2 = Math.hypot(hw, rise);

@@ -59,7 +59,7 @@ ROLEPLAY_FIRST_ENTRY = 3780  # 3,029 (hn desktop): the game feature, the scene's
 #   from (props, nhaong, midrise, the tier-A models the build reads), the people's base files, the largest player LOD0 +
 #   hair and the texture tier (was 6,608 with every pack, every LOD level and the whole people file up front)
 EAGER_FILE = 200  # 152: any game file fetched before the first frame (in `first`)
-LAZY_FILE = 450  # 405: any other game file: streamed after the first frame, on approach or never (a tier-A model, a LATE
+LAZY_FILE = 1000  # 1 MB (owner 2026-12-09, for the 3D surface atlas; was 450): any other game file: streamed after the first frame, on approach or never (a tier-A model, a LATE
 #   or culture pack, a coarser level, a character, the face tier)
 LAZY_FILE_X = {k: v for b in BUDGET.values() for k, v in b.get("assets", {}).items()}  # documented exceptions (manifests)
 STEADY_MODELS, STEADY_LEVELS, PEOPLE = GAME["steady_models"], GAME["steady_levels"], GAME["people"]  # (ext/game/manifest.json)

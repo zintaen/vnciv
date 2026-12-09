@@ -18,6 +18,7 @@ import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
 import { dress, relevel, dropPainted } from "../assets.js";
+import { SURF, surfaced } from "../lmdraw.js";
 import { occupancy, SIG_R } from "../world/place.js";
 import { headState, zebraHead } from "../world/heads.js";
 import { signSpots } from "../world/spots.js";
@@ -56,12 +57,12 @@ export function createDetail(o) {
   const fadeOpt = { transparent: true, opacity: 0 };
   const tileMats = () => {
     const fac = [];
-    [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS].forEach((k, i) => { fac[k] = holed(new MeshLambertMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, ...fadeOpt })); });
-    fac[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt }));
-    fac[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide, ...fadeOpt }));
+    [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS].forEach((k, i) => { fac[k] = holed(new MeshLambertMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, ...fadeOpt })); if (k !== MAT.GLASS) surfaced(fac[k], SURF.plaster, "wall"); });
+    fac[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt })), SURF.plaster); // (the scene's surfaces: houses.js, systems/ground.js)
+    fac[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide, ...fadeOpt })), SURF.rooftile, "roof");
     fac[MAT.DETAIL] = fac[MAT.ROOF];
     const flat = (u) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: u, ...fadeOpt });
-    const layer = { water: flat(-1), walk: flat(-2), kerb: flat(-3), road: flat(-4), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
+    const layer = { water: flat(-1), walk: surfaced(flat(-2), SURF.paving), kerb: surfaced(flat(-3), SURF.slab), road: surfaced(flat(-4), SURF.asphalt), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
     const wire = new LineBasicMaterial({ vertexColors: true, ...fadeOpt }), fence = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt });
     return { fac, layer, thing, wire, fence, all: [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence] };
   };
@@ -370,7 +371,7 @@ export function createDetail(o) {
     const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
     if (tx) for (const e of tiles.values()) if (e.mats && e.mats.tex !== tx) {
       e.mats.tex = tx;
-      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) if (t) { const m = e.mats.layer[k]; m.map = t.map; if (t.normalMap) { m.normalMap = t.normalMap; m.normalScale.set(0.8, 0.8); } m.needsUpdate = true; }
+      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) { const m = e.mats.layer[k], next = t?.map || null; if (m.map !== next) { m.map = next; m.needsUpdate = true; } if (t?.normalMap) { m.normalMap = t.normalMap; m.normalScale.set(0.8, 0.8); m.needsUpdate = true; } }
     }
     stats.drawn = stats.tex = 0;
     for (const e of tiles.values()) if (e.born && e.died == null) { stats.drawn++; if (e.mats?.tex) stats.tex++; }

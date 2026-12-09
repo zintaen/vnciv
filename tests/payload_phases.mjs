@@ -4,7 +4,7 @@
 //   first      before the scene's first frame: assets.js scenePlan(...).first (as mode.js enter), the people's base
 //              files and the largest player LOD0 + hair, the people's texture tier ("m" real / "s" clean);
 //   late       right after it: the LATE packs, the world's detail textures (world/materials.js detailFiles), the
-//              landmark detail atlas when a tier-A model is drawn;
+//              surface atlas of the streets and landmarks (lmdraw.js loadDetail, world.js: after the first frame);
 //   landmarks  the tier-A models at the levels world.js lmLod fetches for a camera standing at the worst spot of the
 //              scene (a 100 m grid; moving, it also prefetches the next finer level, landmarks.js LM_PREFETCH, and keeps
 //              what it fetched: that is the lazy, cumulative part), not every model at LOD0;
@@ -66,10 +66,9 @@ for (const dev of Object.keys(DEV)) {
     const rows = reg.landmarks.filter((r) => r.scene === scene && r.tier !== "C");
     const plan = await A.scenePlan(scene, LM.buildModels(rows));
     await A.loadKit(plan.first);
-    const anyLm = plan.first.some((p) => p.startsWith("lma-"));
-    const first = [...take(), ...P.first, ...(anyLm ? LMD : [])];
+    const first = [...take(), ...P.first];
     await A.loadKit(plan.late);
-    const late = [...take(), ...detailFiles(dev === "phone", ktx).map(([, , f]) => `assets/game/tex/${f}`), ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
+    const late = [...take(), ...detailFiles(dev === "phone", ktx).map(([, , f]) => `assets/game/tex/${f}`), ...LMD, ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
     // tier-A models: the levels lmLod asks for from the worst spot (most bytes) of a 100 m grid over the scene
     await A.lodTable();
     const places = [...rows.filter((r) => r.asset && kit.assets[r.asset]).map((r) => [r.asset, r.x, r.y]), ...A.kitPlaces(scene).map(([n, a]) => [n, a.place.x, a.place.y])];
@@ -87,7 +86,7 @@ for (const dev of Object.keys(DEV)) {
     }
     for (const k of worst) { const [n, l] = k.split("|"); if (+l) A.needLevel(n, +l); else await A.loadPack(A.packOf(n)); }
     await A.levelsIdle();
-    const landmarks = [...take(), ...(anyLm ? [] : LMD)];
+    const landmarks = take();
     for (const p of [...plan.first, ...plan.late]) for (const n of kit.packs[p].assets) for (const l of A.levelsOf(n)) A.needLevel(n, l);
     await A.levelsIdle();
     const levels = take();

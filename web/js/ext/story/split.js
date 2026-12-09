@@ -17,8 +17,7 @@ const CSS = `
 .story-split-knob:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .story-split-tag { position: absolute; top: 8px; white-space: nowrap; padding: 2px 7px; font-size: 12px; color: var(--ink); background: rgba(16,25,35,.88);
   border: 1px solid var(--line); border-radius: 4px; }
-.story-split-l { right: 10px; } .story-split-r { left: 10px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .story-split-tag { top: auto; bottom: 8px; font-size: 11px; } .story-split-knob { top: 78%; } }`;
+.story-split-l { right: 10px; } .story-split-r { left: 10px; }`;
 
 export function createSplit(app, { onRender } = {}) {
   const w = app.w, raw = w.raw;

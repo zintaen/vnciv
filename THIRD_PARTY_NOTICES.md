@@ -68,6 +68,16 @@ Fetched at build or run time, not stored here: [esbuild](https://esbuild.github.
 the Python packages in `pyproject.toml` / `uv.lock` (numpy, rasterio, openpyxl, h3, and their dependencies, each under
 its own licence), Playwright for the QA scripts, Wrangler for the Worker, and Blender for the asset scripts.
 
+Stored locally for offline Blender tooling and agent workflows (not shipped to browsers):
+
+- **Scenario Blender Expert Skills** (`.agents/skills/scenario-blender-*`, 14 offline Blender 5.x skills and
+  `bx_audit.py` / `bx_review.py` / `bx_rig.py` helpers) from
+  [scenario-labs/skills](https://github.com/scenario-labs/skills) at commit `65cdc363ac004173c644c0758265946c1fcdef22`
+  — MIT Licence ([.agents/skills/scenario-blender-expert/LICENSE](.agents/skills/scenario-blender-expert/LICENSE)).
+- **Infinigen** ([princeton-vl/infinigen](https://github.com/princeton-vl/infinigen)) — BSD 3-Clause Licence; used strictly
+  as an algorithmic reference (`src/infinigen/assets/objects/trees/tree.py`) for Murray/pipe-model radius tapering and
+  multi-order tree branching in `tools/blender/vnkit_c_foliage.py` (no Infinigen runtime code or assets are shipped).
+
 ## Data
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL 1.0), Wikipedia (CC BY-SA 4.0),

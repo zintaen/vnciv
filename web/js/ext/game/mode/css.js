@@ -9,11 +9,10 @@ export function injectCss() {
 // Notes on the rules below (kept out of the CSS string, which ships as written):
 // - .gm:has(.gm-set…): the open ⚙️ panel runs to the bottom: 💬 steps out of its way
 // - .gm-chatbtn: (the chat: ../chat.js; Enter)
-// - .gm-tabs: (wraps: a phone cut the last tab's name)
+// - .gm-tabs: (wraps tabs when crowded)
 // - .gm-setfoot: ⚙️'s foot (owner 2026-12-08): the reference's pills (Character, Sign in, Main menu, Reset keys, Resume)
 // - .gm-note: the view's one credit line, bottom right, plain text (as the reference's); Hoàng Sa's sovereignty note leads it
-// - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls (phone landscape)
-// - @media (max-height: 500px) and (orientation: landscape): a short window: one top row (icon-only actions), the prompt low
+// - .gm-form > .gm-row:last-child: the form's buttons stay in view when the dialog scrolls
 const CSS = `
 .gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
 .gm-c { transition: opacity .35s; } .gm.gm-xfade .gm-c { opacity: 0; transition: opacity .15s; } html.no-motion .gm-c { transition: none; }
@@ -45,7 +44,6 @@ const CSS = `
 .gm-set .gm-muted, .gm-set small { color: var(--hud-ink); opacity: .62; }
 @starting-style { .gm-set { opacity: 0; transform: translateY(-6px); } }
 html.no-motion .gm-set { transition: none; }
-@media (max-width: 700px) { .gm:has(.gm-set:not([hidden])) :is(.gm-hud, .gm-prompt, .gm-toast, .gm-note) { visibility: hidden; } } /* (a phone: the glass panel over the view, the HUD under it out of the way) */
 .gm-set input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 22px; margin: 0 8px 0 0; padding: 0; border-radius: 11px; background: rgba(246,238,242,.08); border: 1px solid rgba(246,238,242,.22); position: relative; cursor: pointer; vertical-align: middle; transition: background .2s; }
 .gm-set input[type=checkbox]::before { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: rgba(246,238,242,.55); transition: transform .2s, background .2s; }
 .gm-set input[type=checkbox]:checked { background: rgba(246,238,242,.32); } .gm-set input[type=checkbox]:checked::before { transform: translateX(18px); background: #fff; }
@@ -102,24 +100,11 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
 .gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }
 .gm-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 600 16px var(--serif, Georgia); background: #10161d; }
-@media (max-width: 700px) {
-  .gm-toast { top: calc(var(--gm-top, 140px) + 4px); max-width: calc(100% - 150px); }
-  .gm-char { grid-template-columns: 1fr; gap: 6px; }
-  .gm-prev { position: static; }
-  .gm-pv { height: 170px; }
-  .gm-title { font-size: 12px; } .gm-title b { display: none; }
-  .gm-prompt { bottom: 184px; }
-  .gm-chatbtn { bottom: 64px; }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  .gm-prompt { bottom: 60px; }
-}
 .gm-aim { position: absolute; inset: 0; pointer-events: none; } .gm-aim[hidden] { display: none; }
 .gm-aimzone { position: absolute; left: 33%; top: 35%; width: 34%; height: 30%; }
 .gm-aimzone::before, .gm-aimzone::after { content: ""; position: absolute; top: 0; bottom: 0; width: 16px; border: 1.5px solid rgba(246,238,242,.55); }
 .gm-aimzone::before { left: 0; border-right: 0; } .gm-aimzone::after { right: 0; border-left: 0; }
 .gm-aimring { position: absolute; width: 14px; height: 14px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid rgba(246,238,242,.85); border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.35); }
-@media (max-width: 700px) { .gm-aimzone { left: 27%; width: 46%; } }
 /* --- the reference's HUD (owner 2026-12-08): its places, sizes and type; our glass ---------------------------------------- */
 .gm-set { z-index: 3; top: 66px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 78px); padding: 22px 20px 16px; font-weight: 300;
   transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1), display .3s allow-discrete, overlay .3s allow-discrete; }
@@ -147,14 +132,10 @@ html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; } html:lang(vi)
 .gm-chatbtn { left: 18px; right: auto; bottom: 18px; width: auto; height: 32px; padding: 0 8px 0 12px; border-radius: 999px; display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .22em; text-transform: uppercase; }
 .gm-chatbtn kbd { font: 400 10px var(--sans, system-ui); letter-spacing: 0; text-transform: none; padding: 1px 5px; border: 1px solid rgba(246,238,242,.45); border-radius: 4px; }
 .gm:has(.gm-chat:not([hidden])) .gm-chatbtn { visibility: hidden; }
-.gm:has(.gm-set:not([hidden])):not(:has(.gm-chat:not([hidden]))) .gm-chatbtn { visibility: visible; } /* (a desktop: the pill stays beside the open settings, as the reference's) */
+.gm:has(.gm-set:not([hidden])):not(:has(.gm-chat:not([hidden]))) .gm-chatbtn { visibility: visible; } /* (the pill stays beside the open settings, as the reference's) */
 .gm-prompt { bottom: 62px; }
 .gm-prompt kbd { border: 0; min-width: 0; height: auto; padding: 0; margin-right: 14px; font-size: 13px; letter-spacing: .24em; }
 .gm-toast > div { animation: gm-tin .25s ease-out both; } .gm-toast > div.gm-out { animation: gm-tout .3s ease-in both; }
 @keyframes gm-tin { from { opacity: 0; transform: translateY(-6px); } } @keyframes gm-tout { to { opacity: 0; transform: translateY(-6px); } }
 html.no-motion :is(.gm-set, .gm-toast > div) { transition: none; animation: none; }
-@media (max-width: 700px) {
-  .gm:has(.gm-set:not([hidden])) .gm-hud { visibility: visible; } /* (the reference's: the minimap and the clock stay over the open panel's top) */
-  .gm-set { top: 66px; right: 12px; left: 12px; width: auto; max-height: calc(100% - 78px); }
-}
 `;

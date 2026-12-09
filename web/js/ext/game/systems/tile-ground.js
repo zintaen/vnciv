@@ -8,7 +8,7 @@ import { register } from "../registry.js";
 register("tile", {
   id: "ground", order: 10,
   build(tile, st) {
-    const { t, b, g, x0, y0, side: s, ox, oy, base, edge, sq, mats } = tile, phone = st.phone, gdoc = st.gdoc;
+    const { t, b, g, x0, y0, side: s, ox, oy, base, edge, sq, mats } = tile, gdoc = st.gdoc;
     // terrain (inside the scene square pushed under the diorama's own ground)
     // (in place: the tile's own arrays become three's, no copies)
     const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
@@ -24,10 +24,10 @@ register("tile", {
     if (t.cls && gdoc) { // (divworld + real3: the ground painted by its land use and the region's soil, ground.js)
       const VG = K.hgrid(t)[1], W = weightsAt(gdoc, x0 + s / 2, y0 + s / 2), a = groundAttrs(K.vertexCls(t), VG, n - (VG + 1) ** 2, W, gdoc.doc.water_classes); rows = W.rows;
       geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
-      if (t.z === 9 && !st.gtex) st.gtex = loadGroundTextures(gdoc, phone).then(st.kick); // (the PBR layers: once a near tile is in)
+      if (t.z === 9 && !st.gtex) st.gtex = loadGroundTextures(gdoc).then(st.kick); // (the PBR layers: once a near tile is in)
     }
     const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows);
-    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr); st.uploadOnce(geo, pos);
+    const terr = new Mesh(geo, mat); terr.receiveShadow = true; g.add(terr); st.uploadOnce(geo, pos);
     mats.push(mat);
   },
 });

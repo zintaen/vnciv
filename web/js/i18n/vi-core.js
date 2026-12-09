@@ -7,13 +7,12 @@ import panels from "./vi-panels.js";
 import donateDict from "./vi-donate.js";
 import themesDict from "./vi-themes.js";
 import introDict from "./vi-intro.js";
-import mobileDict from "./vi-mobile.js";
 import guideDict from "./vi-guide.js";
 import videoDict from "./vi-video.js";
 import motionDict from "./vi-motion.js";
 import provenanceDict from "./vi-provenance.js";
 
-export const FILES = { "vi-data": data, "vi-shell": shell, "vi-panels": panels, "vi-donate": donateDict, "vi-themes": themesDict, "vi-intro": introDict, "vi-mobile": mobileDict, "vi-guide": guideDict, "vi-video": videoDict, "vi-motion": motionDict, "vi-provenance": provenanceDict };
+export const FILES = { "vi-data": data, "vi-shell": shell, "vi-panels": panels, "vi-donate": donateDict, "vi-themes": themesDict, "vi-intro": introDict, "vi-guide": guideDict, "vi-video": videoDict, "vi-motion": motionDict, "vi-provenance": provenanceDict };
 
 /** Merge dictionary files into VI (later files win); keys translated differently go to CONFLICTS ([key, [[file, text], ...]]). */
 export function merge(files, VI, from, CONFLICTS) {

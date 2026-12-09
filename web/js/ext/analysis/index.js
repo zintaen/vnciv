@@ -606,12 +606,7 @@ export async function install(app) {
       if (!opts.fromHash) opener = document.activeElement;
       app.setMode(MODE);
     } else if (opts.fromHash) render();
-    else {
-      // already open, under a province sheet picked since (phones: its Charts / Compare tabs did nothing visible):
-      // back above it, as app.ui.dock() puts a newly opened dock
-      document.body.classList.add("dock-front");
-      changed();
-    }
+    else changed();
     if (!opts.fromHash) setTimeout(() => q(".an-tabs [aria-pressed=true]")?.focus({ preventScroll: true }), 0);
     return true;
   }
@@ -704,7 +699,7 @@ function injectStyle() {
 .an-dock { padding: 0; }
 /* the width follows the window like buildDock()'s (a zoom from 100 to 150 % kept the 1366 px width, 574 px of a 960 px
    window, and left no map beside an open province panel); advisors.css does the same for its dock */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { .app-dock.an-dock { width: clamp(420px, 42vw, 620px); } }
+.app-dock.an-dock { width: clamp(420px, 42vw, 620px); }
 .an-root { padding: 10px 14px 16px; font-size: 13px; color: var(--ink); }
 .an-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .an-head h2 { margin: 0; font: 600 18px var(--serif); color: var(--gold-bright); }
@@ -814,8 +809,6 @@ function injectStyle() {
 .an-fs legend { color: var(--gold-bright); font: 600 13px var(--serif); padding: 0 4px; }
 .an-ramp { height: 10px; border-radius: 3px; margin-top: 6px; }
 .an-ramp-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-dim); }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .an-root { padding: 14px 12px 16px; } .an-grid { grid-template-columns: 1fr 1fr; } .an-ctl { flex-basis: 140px; } }
-@media (max-width: 420px) { .an-grid { grid-template-columns: 1fr; } }
 .an-pscroll { overflow-x: auto; }
 .an-prof th[scope="row"] { text-align: left; font-weight: 400; min-width: 9em; }
 .an-prof th[scope="row"] small { display: block; color: var(--ink-dim); font-size: 10.5px; }

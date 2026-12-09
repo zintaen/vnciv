@@ -8,13 +8,13 @@ import { furniture, occupancy } from "../world/place.js";
 import { createSpace } from "../../../core/space.js";
 
 register("scene", { id: "placement", order: 400, pause: true, build(w) {
-  const { C, phone, occ, sched, sp0, sea } = w;
+  const { C, occ, sched, sp0, sea } = w;
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
-  const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];
+  const r = rng(7), tgs = treeGeos(), treeAt = [[], [], []];
   const sp = sched.tracks.length ? createSpace(C, { roads: C.roads, reuse: sp0 }) : sp0;
   const st = w.statueDiscs || [];
   if (st.length) { sp.occ ||= occupancy(); sp.occ.add("statue", st); sp.occ.set("statue-crowns", st.map(([x, y]) => [x, y, 8])); } // (systems/landmarks.js: a plinth holds its ground; while the furniture is laid, no crown over it either)
-  const F = furniture(C, C.roads, sp, r, phone);
+  const F = furniture(C, C.roads, sp, r);
   if (st.length) sp.occ.set("statue-crowns", []); // (world/place.js: off every carriageway, building and water)
   if (occ) F.poles.length = F.lamps.length = 0; // (occupier_built: no street furniture among the structures built under the occupation, like the shop fronts)
   for (const [x, y, k] of F.trees) treeAt[k].push([x, y]);

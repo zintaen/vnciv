@@ -60,7 +60,7 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
   el.innerHTML = `<label class="gm-srow">${esc(t("View"))} <select name="view">${Object.keys(VIEWS).map((v) => opt(v, view, `${txt(VIEW_NAME[v])} · ${VIEWS[v][0]}° · ${VIEWS[v][1]} m`)).join("")}</select></label>
     <label class="gm-srow">${esc(t("Graphics"))} <select name="gfx">${opt("auto", p, t("Automatic (by this device)"))}${opt("real", p, t("Realistic"))}${opt("clean", p, t("Light"))}</select></label>
     <p class="gm-muted gm-look">${esc(lookNote(now))}</p>
-    ${S.phone ? "" : `<label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>`}
+    <label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>
     <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}> ${esc(t("Show FPS"))}</label>
     ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}> ${esc(t("Minimap north-up"))}</label>` : ""}
 `;

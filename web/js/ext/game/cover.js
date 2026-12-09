@@ -5,7 +5,7 @@
 // from its hash, so the same ground grows the same plants when you come back. The ground shader's paddies read as
 // canopy past `uCover` (ground.js), so the field goes on where the instances stop.
 //
-//   const cv = createCover(world, stream, {phone});  cv.update(px, py) every frame;  cv.setStage("ripe");  cv.dispose()
+//   const cv = createCover(world, stream);  cv.update(px, py) every frame;  cv.setStage("ripe");  cv.dispose()
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from "../../vendor/three/three.module.js";
 import { countryRules, loadCatalog, loadDomain, visualOf } from "../../core/entities.js";
 import { getAsset, levelsOf, loadPack, needLevel } from "./assets.js";
@@ -33,11 +33,11 @@ export const pickW = (list, u) => {
  * Plan the cover around (px, py) (scene metres, x east, y north). probe: {cls(x, y) → class id | null, h(x, y) →
  * ground m | null, region(x, y) → vehmix region | null}. → Map(model → [[x, y, z, yaw, height scale]…]). Pure; node-tested.
  */
-export function planCover(rules, probe, px, py, { phone = false, stage = "grow", model = (id) => id } = {}) {
-  const out = new Map(), R0 = rules.radius_m?.[phone ? "phone" : "desk"] ?? 30, h0 = probe.h(px, py), zp = h0 == null ? null : h0 + (probe.dz ? probe.dz(px, py) : 0);
+export function planCover(rules, probe, px, py, { stage = "grow", model = (id) => id } = {}) {
+  const out = new Map(), R0 = rules.radius_m?.desk ?? 30, h0 = probe.h(px, py), zp = h0 == null ? null : h0 + (probe.dz ? probe.dz(px, py) : 0);
   const add = (m, x, y, z, yaw, sy = 1) => { if (!m) return; (out.get(m) || out.set(m, []).get(m)).push([x, y, z, yaw, sy]); };
   for (const k of rules.kinds || []) {
-    const R = k.radius_m?.[phone ? "phone" : "desk"] ?? R0, cls = new Set(k.classes || []);
+    const R = k.radius_m?.desk ?? R0, cls = new Set(k.classes || []);
     const fit = (x, y) => {
       if (probe.off?.(x, y) || !cls.has(probe.cls(x, y))) return null;
       const z = probe.h(x, y); if (z == null) return null;
@@ -88,11 +88,11 @@ export function terraceDz(k, probe, x, y, r = 0, R = Infinity) {
   return (Math.ceil(z / s) * s - z) * f;
 }
 
-export function createCover(world, stream, { phone = false, half = () => 0, kick = null } = {}) {
+export function createCover(world, stream, { half = () => 0, kick = null } = {}) {
   const root = new Group(); root.name = "cover"; world.scene.add(root);
   let rules = null, stage = "grow", last = null, want = null, dead = false, ready = false, lod1 = 12;
   const meshes = new Map(); // key (model@level) → InstancedMesh
-  const R = () => rules?.radius_m?.[phone ? "phone" : "desk"] ?? 30;
+  const R = () => rules?.radius_m?.desk ?? 30;
   const M = 200, base = new URL("data/catalog/", document.baseURI).href;
   Promise.all([loadCatalog({ base }), loadDomain("flora", { base }), loadPack("cover")]).then(([, , pack]) => {
     if (dead) return;
@@ -103,8 +103,8 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
   // scene metres → map units (stream.F.toM inlined, one coordinate each: no array per probe, thousands a re-plan)
   const mX = (x, y) => { const f = stream.F; return stream.frame.x + (f.a * x + f.b * y + f.tx) / M; };
   const mY = (x, y) => { const f = stream.F; return stream.frame.y - (f.c * x + f.d * y + f.ty) / M; };
-  // inside the scene square on a desktop: a city park's lawn grows the grass kind (PARK_CLS) on the diorama's ground
-  const inSq = (x, y) => { const hf = half(); return Math.abs(x) < hf && Math.abs(y) < hf; }, park = !phone && stream.inPark;
+  // inside the scene square: a city park's lawn grows the grass kind (PARK_CLS) on the diorama's ground
+  const inSq = (x, y) => { const hf = half(); return Math.abs(x) < hf && Math.abs(y) < hf; }, park = stream.inPark;
   const probe = {
     cls: (x, y) => (inSq(x, y) ? (park && park(x, y) != null ? PARK_CLS : null) : stream.classAt(mX(x, y), mY(x, y))),
     h: (x, y) => (inSq(x, y) ? (park ? park(x, y) : null) : (stream.heightRaw || stream.heightAt)(x, y)), // (the tiles' ground: the terraces' steps are added where planted)
@@ -135,7 +135,7 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
   }
   function rebuild(px, py) {
     memo.clear();
-    const plan = planCover(rules, probe, px, py, { phone, stage, model: (id) => (id ? visualOf(id)?.model || null : null) });
+    const plan = planCover(rules, probe, px, py, { stage, model: (id) => (id ? visualOf(id)?.model || null : null) });
     for (const m of meshes.values()) m.count = 0;
     for (const [model, list] of plan) {
       const far = levelsOf(model).includes(1) && needLevel(model, 1) ? list.filter((p) => Math.hypot(p[0] - px, p[1] - py) > lod1) : [];
@@ -151,12 +151,12 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
   // real3: the terraced ground near the player (terraceDz), a mesh of grid_m cells within radius_m, rebuilt after a
   // quarter of the radius; only the cells that step are drawn (the tiles' ground elsewhere)
   let terr = null, tAt = null;
-  const tk = () => rules?.kinds?.find((k) => k.steps) || null, tR = () => tk()?.steps.radius_m[phone ? "phone" : "desk"] ?? 0;
+  const tk = () => rules?.kinds?.find((k) => k.steps) || null, tR = () => tk()?.steps.radius_m.desk ?? 0;
   function terraces(px, py) {
     const k = tk(), R = tR();
     if (!k || !R) return;
     if (tAt && Math.hypot(px - tAt[0], py - tAt[1]) < R / 4 && tAt[2] === stage) return;
-    const g = k.steps.grid_m[phone ? "phone" : "desk"], N = Math.ceil((2 * R) / g), P = N + 1, cx = Math.round(px / g) * g, cy = Math.round(py / g) * g;
+    const g = k.steps.grid_m.desk, N = Math.ceil((2 * R) / g), P = N + 1, cx = Math.round(px / g) * g, cy = Math.round(py / g) * g;
     const paint = stream.groundPaint?.(mX(cx, cy), mY(cx, cy));
     if (!paint) return;
     tAt = [cx, cy, stage];
@@ -184,7 +184,7 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
     geo.setAttribute("lu", new BufferAttribute(at.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(at.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(at.w1, 4, true));
     geo.setIndex(idx); geo.computeVertexNormals();
     tmat ??= groundMaterial(new MeshLambertMaterial({ vertexColors: true }), paint.W.rows, true);
-    terr = new Mesh(geo, tmat); terr.receiveShadow = !phone; terr.name = "terraces"; root.add(terr);
+    terr = new Mesh(geo, tmat); terr.receiveShadow = true; terr.name = "terraces"; root.add(terr);
   }
   let tmat = null;
   const api = {

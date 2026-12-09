@@ -345,9 +345,8 @@ export function initShare(opts) {
 
   let anchor = null; // the button that opened it, when not the menu item (the panel's share button)
   function position() {
-    // Share sits in the top bar's "More ▾" menu (phones: the bottom row's ⋯): once the menu closes, anchor to the
-    // first of these that shows; below it, or above it when it sits low (the phone's bottom row).
-    const a = [anchor, btn, document.getElementById("btn-more"), document.getElementById("btn-more-b")].find((e) => e?.getClientRects().length) || btn;
+    // Share sits in the top bar's "More ▾" menu: once the menu closes, anchor to the opener.
+    const a = [anchor, btn, document.getElementById("btn-more")].find((e) => e?.getClientRects().length) || btn;
     const r = a.getBoundingClientRect();
     const w = pop.offsetWidth || 250, h = pop.offsetHeight;
     pop.style.top = Math.max(8, r.bottom + 8 + h > window.innerHeight ? r.top - 8 - h : r.bottom + 8) + "px";

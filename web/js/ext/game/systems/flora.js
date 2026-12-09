@@ -8,7 +8,7 @@ import { lowTrees } from "../world/meshes.js";
 import { vnParts, now as clockNow } from "../../../core/clock.js";
 
 register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife: 955 }, build(w) {
-  const { phone, ground, scene, camera, disposables, tile, treeR: r, tgs, treeAt } = w;
+  const { ground, scene, camera, disposables, tile, treeR: r, tgs, treeAt } = w;
   const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
@@ -68,7 +68,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     return { mid: mk(tgs[k], false), mids: mk(tgs[k], true), low: mk(lowTG[k], false) }; // (mids: inside the shadow box, casting)
   });
   /** The distance (camera → tree) where the procedural trees give way to the far ones. */
-  const TREE_D = () => (phone || w.lodTier === "clean" ? 80 : 220); // (desktop 220, owner 2026-12-06: the full shapes farther; the same instance buffers, no GPU memory)
+  const TREE_D = () => (w.lodTier === "clean" ? 80 : 220); // (220, owner 2026-12-06: the full shapes farther; the same instance buffers, no GPU memory)
   const tbAt = [Infinity, Infinity, 0];
   function tbucket() {
     const { turned, wedgeNow, inWedge, inShadow, FAR_R } = w;
@@ -93,7 +93,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     draw: tbucket,
     view(x, y) {
       for (const tt of treeTiles) {
-        const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * (phone ? 0.95 : 1.45); // (desktop: the kit trees a tile farther; their meshes exist already)
+        const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 1.45; // (the kit trees a tile farther; their meshes exist already)
         if (tt.near) tt.near.visible = n;
         if (n !== tt.nearOn) { tt.nearOn = n; tbAt[0] = Infinity; }
       }

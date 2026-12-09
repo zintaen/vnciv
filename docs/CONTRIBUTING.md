@@ -22,8 +22,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
 ## Isolation
 
 - New code goes in new files: `pipeline/sources_<s>.py`, `pipeline/build/ext_<s>*.py` (with `build()`),
-  `web/data/<s>*.json`, `web/js/ext/<s>/index.js` (`install(app)`) + `web/js/ext/<s>/manifest.json` (`order`, `late`,
-  `budget`), `tests/test_<s>.py`, `web/js/i18n/vi-<s>.js`, `tools/i18n/vi-data-<s>.json`,
+  `web/data/<s>*.json`, `web/js/ext/<s>/index.js` (`install(app)`) + `web/js/ext/<s>/manifest.json` (`order`, `late`), `tests/test_<s>.py`, `web/js/i18n/vi-<s>.js`, `tools/i18n/vi-data-<s>.json`,
   `tools/regress/checks/<NNN>_<s>.py`. ARCHITECTURE "Seams" lists what each one feeds.
 - Shared files (`main.js`, `app/**`, `ui/**`, `index.html`, `style.css`, `ext/index.js`, `tools/regen.py`): minimal edits,
   re-read right before editing. Use the app API (`registerStaticLayer`, `app.ui.addMapToggle`, `app.loadData`,
@@ -54,7 +53,7 @@ restore them with `python3 tools/store.py pull --web`; only the owner uploads (`
 3. Landing is a pull request with auto-merge (docs/agents/COMMON.md "Landing on main"): push the branch,
    `gh pr create --base main --fill --draft`, then `gh pr ready` once done, `gh pr merge --auto --merge`, `gh pr checks --watch`. The gates
    (`.github/workflows/gates.yml`: unit tests clean and with the web/dev archives, node tests, i18n, regen, build +
-   smoke + payload, validate_world, the regress suite in shards, the memory gate against main) run on a fresh runner
+   smoke, validate_world, the regress suite in shards, the memory gate against main) run on a fresh runner
    with no `data/raw` or `data/interim`, so tests that need raw data must skip there. Main merges the PR when the job
    `gates` is green and the branch is up to date (`gh pr update-branch` when behind).
 4. Commit the regenerated `vi-data.js`.
@@ -79,16 +78,15 @@ without a stated reason in the commit message. The tree scan for symlinks and ab
 - [ ] `uv run python -m unittest discover -s tests` passes; new invariants tested in `tests/test_<stream>.py`
 - [ ] Node tests for touched modules (`*.test.mjs`); `node --input-type=module --check` on changed JS
 - [ ] `python3 tools/i18n/gen.py` → untranslated 0; `node tools/i18n/check_dups.mjs`; `tools/check_format.mjs` vi/en
-- [ ] New JSON < ~1.5 MB gzipped (`gzip -c f | wc -c`); budgets in ARCHITECTURE measured on a 4×-throttled phone
-- [ ] Browser: `uv run --with playwright python tools/shot.py URL OUT.png W H "JS"`, vi + en, 1440×900 and 390×844,
+- [ ] Lazy loading and Cloudflare 25 MiB per-file limits verified (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`)
+- [ ] Browser: `uv run --with playwright python tools/shot.py URL OUT.png W H "JS"`, vi + en, 1440×900,
       no console errors; 0 rAF when idle/unfocused
-- [ ] UI budget respected; the feature's home named in the report
-- [ ] Role-play memory (`tools/perf_heap.py --desktop --runs 5 --budget 3072 --gpu-budget 2048`, direct and
+- [ ] UI structure respected (`app.layout`, one opener per feature); the feature's home named in the report
+- [ ] Role-play memory (`tools/perf_heap.py --runs 5 --budget 3072 --gpu-budget 2048`, direct and
       `--from-map 4588,7227,6`, medians of 5): memory B (true JS peak + ArrayBuffers held + DOM side) ≤ 3072 MB and
-      GPU ≤ 2048 MB on the desktop profile (the 3D is desktop-only, owner 2026-12-08); churn (c), V8's full-GC trigger
-      (ArrayBuffer bytes allocated since the last full GC, not held memory), no worse than its ratchet. A new texture
-      or pack states its GPU cost. The 2.5D atlas keeps the phone budget (300 / 100 MB, `--atlas25d`)
-- [ ] At merge: CI's gates (regress incl. overlap and idle checks, build + smoke, memory); Lighthouse mobile not lower
+      GPU ≤ 2048 MB on the desktop profile; churn (c), V8's full-GC trigger
+      (ArrayBuffer bytes allocated since the last full GC, not held memory), no worse than its ratchet.
+- [ ] At merge: CI's gates (regress incl. overlap and idle checks, build + smoke, memory)
 
 ## Audits
 

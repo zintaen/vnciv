@@ -48,8 +48,9 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
    `validate_world`.
 3. **A parked motorbike inside a tree trunk.** Parked vehicles, stalls and clutter must not intersect trunks, poles,
    walls or each other. Extend the contact rules.
-4. **The bare winter bàng reads as a dead five-prong stick.** It needs a believable bare-branch model, a sparse
-   canopy of red leaves, or it keeps its leaves.
+4. **The bare winter bàng reads as a dead five-prong stick.** Multi-order curved pagoda boughs, Murray-tapered
+   lateral forks, apical twigs, and golden-angle tier stagger were added in `tools/blender/vnkit_c_foliage.py`
+   (`tree_bang`, pack `trees` rebuilt); keep an eye on winter bare-crown readability in the next visual sweep.
 5. hn lake start: confirm the start-search time is ≤ 30 ms and entry time is within +50 ms of main.
 6. Every new texture or pack must state its GPU cost (desktop budget 2048 MB since 2026-12-08).
 7. Art waves, tracked in BACKLOG.md:

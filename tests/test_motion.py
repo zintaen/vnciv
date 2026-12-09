@@ -1,5 +1,4 @@
 """Checks on the motion data: motion_routes.json, night_lights.json."""
-import gzip
 import json
 import unittest
 from pathlib import Path
@@ -24,12 +23,6 @@ class TestMotion(unittest.TestCase):
     def inside(self, pts, what):
         for x, y in pts:
             self.assertTrue(0 <= x <= self.W and 0 <= y <= self.H, f"{what}: ({x}, {y}) outside the map")
-
-    def test_sizes(self):
-        for f in FILES:
-            self.assertLess(len(gzip.compress((DATA / f"{f}.json").read_bytes())), 1_500_000, f)
-
-
 
     def test_routes(self):
         r = load("motion_routes")

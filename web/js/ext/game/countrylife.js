@@ -6,7 +6,7 @@
 // tools/validate_world.mjs checks it (nothing on a carriageway, in water or in a house; vessels only on water).
 //
 //   const env = await loadEnv({ base })                     catalog + vehmix, flows, fishing grid, wildlife, ferries
-//   const p = planTile(t, env, { ms, phone, near: [mx, my] })   → {items: [{id, model, x, y, z, yaw, s: [sx, sy, sz],
+//   const p = planTile(t, env, { ms, near: [mx, my] })   → {items: [{id, model, x, y, z, yaw, s: [sx, sy, sz],
 //        cat: land|water|air|road, r, house?, path?}], blocked}  x east / y south metres from the tile's corner
 //   const v = planSea(env, mx, my, ms, { waterAt, range })  → [{id, model, mx, my, yaw, light}] (map units)
 import { query, archetype, visualOf, countryRules, slotOf, loadCatalog, loadDomain, archetypesOf } from "../../core/entities.js";
@@ -17,8 +17,8 @@ import { M_PER_UNIT as M } from "./country.js";
 
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
-export const LIFE_R = { desk: 3000, phone: 900 }; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 / 0.6 km, theirs)
-export const BUDGET = { desk: 18000, phone: 1400 }; // (real3: denser forests and villages; the kit levels and impostors keep the far ones cheap) // kit instances a tile may add (stands; houses and life on top)
+export const LIFE_R = 3000; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 km, theirs)
+export const BUDGET = 18000; // (real3: denser forests and villages; the kit levels and impostors keep the far ones cheap) // kit instances a tile may add (stands; houses and life on top)
 const WATER_CLS = new Set([0, 1]);
 const PLACED = new Set(["flora", "building", "structure"]); // domains whose kinds without a landcover are placed by hand only
 
@@ -80,7 +80,7 @@ function kinds(env, domain, prefixes, ctx) {
     v = query(domain, { region: ctx.region, month: ctx.month, h: ctx.h, landcover: ctx.landcover, stage: ctx.stage, elev: ctx.elev, prefixes: prefixes || null })
       .filter((k) => visualOf(k.id)?.model && (domain !== "vehicle" || archetype(k.id)?.motion?.mover === "driver")
         && !(PLACED.has(domain) && ctx.landcover && !archetype(k.id)?.habitat?.landcover?.length)); // (no landcover: set by hand, e.g. a landmark banyan)
-    if (env.memo.size > 600) env.memo.clear(); // (a few hundred contexts near the player: the phone's heap)
+    if (env.memo.size > 600) env.memo.clear(); // (a few hundred contexts near the player)
     env.memo.set(key, v);
   }
   return v;
@@ -200,14 +200,14 @@ function clockOf(env, ms, north) {
 }
 
 /**
- * Plan a z9 tile's regional life. opts: ms (the scene's clock), phone, near ([mx, my] the player: kit detail within
+ * Plan a z9 tile's regional life. opts: ms (the scene's clock), near ([mx, my] the player: kit detail within
  * LIFE_R of it). → {items, blocked (the grid, for tests), region}. Item cats: land (on free land), water (vessels:
  * on water only), air (water birds and flocks: anywhere off roads and houses), road (vehicles: on a carriageway).
  */
-export function planTile(t, env, { ms = Date.now(), phone = false, near = null, radius = null } = {}) {
+export function planTile(t, env, { ms = Date.now(), near = null, radius = null } = {}) {
   const R = env.rules, s = t.side, x0 = t.x * s, y0 = t.y * s, S = s * M, G = t.G, cm = S / G, items = [];
   if (!R) return { items, region: null };
-  const B = blockGrid(t), lifeR = radius ?? (phone ? LIFE_R.phone : LIFE_R.desk); // (radius: the whole tile for the atlas, people/life2d.js)
+  const B = blockGrid(t), lifeR = radius ?? LIFE_R; // (radius: the whole tile for the atlas, people/life2d.js)
   const nx = near ? (near[0] - x0) * M : S / 2, ny = near ? (near[1] - y0) * M : S / 2;
   const inLife = (x, y) => Math.hypot(x - nx, y - ny) < lifeR;
   if (nx < -lifeR || ny < -lifeR || nx > S + lifeR || ny > S + lifeR) return { items, region: null, blocked: B };
@@ -267,7 +267,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null, 
     const nh = new Uint16Array(G * G);
     for (let k = 0; k < hs.x.length; k++) nh[Math.min(G - 1, Math.floor((hs.y[k] * q) / cm)) * G + Math.min(G - 1, Math.floor((hs.x[k] * q) / cm))]++;
     let n = 0;
-    const cap = phone ? HG.cap[1] : HG.cap[0];
+    const cap = HG.cap[0];
     for (let c = 0; c < G * G && n < cap; c++) {
       if (nh[c] < HG.min_houses) continue;
       const i = c % G, j = (c - i) / G;
@@ -286,7 +286,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null, 
   }
 
   // stands: one per 100 m cell near the player, by the cell's land use (landcover, a stand rule, its layout)
-  const budget = phone ? BUDGET.phone : BUDGET.desk, cells = [];
+  const budget = BUDGET, cells = [];
   const stands = R.stands.filter((r) => !r.regions || r.regions.includes(vr)); // (real3: a stand may keep to its regions, vehmix's)
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (inLife((i + 0.5) * cm, (j + 0.5) * cm) && stands.some((r) => r.classes.includes(t.cls[j * G + i]))) cells.push(j * G + i);
   const perCell = cells.length ? budget / cells.length : 0;
@@ -333,7 +333,6 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null, 
 
   // life: herds and herders, farmers by the rice stage, birds, ducks on the canals, yard animals, stalls, traffic, wildlife
   for (const L of R.life) {
-    if (phone && L.phone === false) continue; // (a rule the phone's heap leaves out: spawn.json)
     const lr = R.life.indexOf(L) + 20;
     if (L.classes && L.per_km2) for (const c of cells) {
       if (!L.classes.includes(t.cls[c])) continue;

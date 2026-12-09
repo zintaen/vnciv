@@ -12,10 +12,10 @@ import { vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER } from "../world/me
 import { kitDy } from "./houses.js";
 
 register("scene", { id: "traffic", order: 800, build(w) {
-  const { C, phone, occ, start, pl, pool, surface } = w;
+  const { C, occ, start, pl, pool, surface } = w;
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
   // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
-  const LOCAL_V = occ ? 0 : phone ? 56 : 150; // (G1.6: denser near the player)
+  const LOCAL_V = occ ? 0 : 150; // (G1.6: denser near the player)
   const nearRows = (x, y, R, maxCls) => C.drive.filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
   // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
   const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
@@ -25,7 +25,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22, ends));
     return out;
   };
-  const vehicles = occ ? [] : planVehicles(C.drive, 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
+  const vehicles = occ ? [] : planVehicles(C.drive, 11, 420 - LOCAL_V, 1, ends);
   const lv = localV(start.x, start.y, 17);
   for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
   const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };
@@ -38,8 +38,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
     byKind[k].push(v);
   }
   // G1.5 kit LOD: pools of instances refilled every frame, the kit's model near the player, the procedural one farther
-  // (riders and walkers are ~1.3k triangles in the kit: a distance cut keeps phones in budget)
-  const NEAR_V = phone ? 55 : 70; // (the kit models are 1.3–4.6 k triangles: beyond these a vehicle is a few dozen pixels, the light shape does; 150 m of kit traffic was ~0.7 M triangles and a third of the desktop frame)
+  const NEAR_V = 70; // (the kit models are 1.3–4.6 k triangles: beyond these a vehicle is a few dozen pixels, the light shape does)
   const near = (x, y, R) => Math.abs(x - pl[0]) < R && Math.abs(y - pl[1]) < R;
   const vmat = tinted();
   const vmesh = byKind.map((list, k) => {
@@ -60,7 +59,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
   const tpools = new Map(); // VEH index → {far, near}
   const tpool = (k) => {
     let p = tpools.get(k);
-    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 16 : 32) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, 160), near: a ? pool(a.geometry, a.material, 32) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
     return p;
   };
   const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
@@ -144,7 +143,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
       for (const v of vehicles) if (v.local && nv.length) { const o = nv[i++ % nv.length]; Object.assign(v, { p: o.p, off: o.off + 41 * i, v: o.v, lane: o.lane }); relane(v); }
     },
     kitLife() {
-      for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 14 : 28)); k.dy = kitDy(`veh_${k.id}`); } }
+      for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, 28)); k.dy = kitDy(`veh_${k.id}`); } }
     },
   };
 } });

@@ -10,7 +10,7 @@ import { ROAD, GROUND, WATER, PARK, WALK, KERB, geo, noiseTex, groundBake, GB, g
 import { PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../../core/space.js";
 
 register("scene", { id: "ground", order: 100, build(w) {
-  const { C, half, phone, relief, ground0, ground, sea, allB, scene, keep, aniso, zebraW } = w;
+  const { C, half, relief, ground0, ground, sea, allB, scene, keep, aniso, zebraW } = w;
   // ground: a warm paved base with a faint grain
   const size = half * 2 + 1200, gseg = relief > 15 ? 48 : 1;
   const gg = new PlaneGeometry(size, size, gseg, gseg);
@@ -20,7 +20,7 @@ register("scene", { id: "ground", order: 100, build(w) {
   const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 40, uv.getY(i) * size / 40);
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
   const tb0 = performance.now();
-  GB.uGB.value = keep(groundBake(C, allB, half, phone ? 512 : 1024)); GB.uGHalf.value = half;
+  GB.uGB.value = keep(groundBake(C, allB, half, 1024)); GB.uGHalf.value = half;
   w.bakeMs = performance.now() - tb0;
   const groundM = new Mesh(gg, grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true));
   groundM.receiveShadow = true; scene.add(groundM);

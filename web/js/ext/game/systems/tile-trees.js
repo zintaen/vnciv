@@ -9,7 +9,7 @@ export const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP =
 // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
 // (up to `cap` outside the square and the landmark sites, every n-th over the whole tile, picked in place: no copies, tiles stream while moving)
 export function pick(tile, st, src, house = false) {
-  const open = tile.open, skipHouse = tile.life?.skipHouse, zone = tile.life?.zone, cap = st.phone ? 2500 : 9000;
+  const open = tile.open, skipHouse = tile.life?.skipHouse, zone = tile.life?.zone, cap = 9000;
   const at = [], s = 5 * Math.max(1, Math.ceil(src.length / 5 / cap)); for (let i = 0; i + 4 < src.length && at.length < cap; i += s) if (open(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at;
 }
 export function put(tile, st, geo0, src, at, f, grey = false) {

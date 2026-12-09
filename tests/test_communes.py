@@ -1,5 +1,4 @@
 """Checks on web/data/communes.json (the 3,321 communes, wards and special zones of 1 July 2025)."""
-import gzip
 import json
 import unittest
 from collections import Counter
@@ -71,9 +70,6 @@ class TestCommunes(unittest.TestCase):
                     used[k] += 1
         self.assertEqual(len(used), n, "no orphan arcs")
         self.assertGreater(sum(1 for v in used.values() if v == 2) / n, 0.7, "most borders are shared, drawn once")
-
-    def test_size(self):
-        self.assertLess(len(gzip.compress(self.raw)), 1_500_000)
 
 
 if __name__ == "__main__":

@@ -78,8 +78,6 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 14px; heigh
 .btn.tb-slot[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
 .btn.tb-game { background: linear-gradient(180deg, #c4552f, #8a2c16); border-color: #f0c070; color: #fff4dc; box-shadow: inset 0 1px 0 rgba(255,225,190,.3), 0 1px 3px rgba(0,0,0,.55), 0 0 10px rgba(226,110,60,.35); }
 .btn.tb-game:hover { background: linear-gradient(180deg, #d6653c, #9c351c); }
-/* the 3D role-play is for computers (owner 2026-12-08): no 🎮 on a touch-only device (ext/game/desktop.js touchOnly, the same test) */
-@media (pointer: coarse) and (not (any-pointer: fine)) { #btn-game, #btn-game-b { display: none; } }
 .tb-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #1e8a4c; color: #fff; font: 700 11px/18px var(--sans); text-align: center; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
 .tb-badge[hidden] { display: none; }
 #btn-more { height: 30px; min-width: 34px; justify-content: center; font-size: 17px; font-weight: 700; padding: 0 8px; }
@@ -93,9 +91,7 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 14px; heigh
 .btn:hover { background: linear-gradient(180deg, #4a6584, #2b4057); }
 .btn[aria-expanded="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); }
 .btn-icon { padding: 4px 7px; }
-#tb-menu-list .m-phone { display: none; } /* phone-only items of the ⋯ menu (main.js) */
-/* "More ▾" (app/api.js wireTopMenu): a menu button; the list is moved to <body> and fixed-positioned, so neither
-   the phone bar's scroll box nor a panel above the bar's stacking level hides it. */
+/* "More ▾" (app/api.js wireTopMenu): a fixed-positioned menu list moved to <body> so panels cannot clip it. */
 .tb-menu { display: flex; flex: none; }
 body:has(#tb-menu-list [aria-checked="true"]) #btn-more { border-color: var(--gold-bright); box-shadow: inset 0 -2px 0 var(--gold-bright), 0 1px 2px rgba(0,0,0,.5); }
 .tb-menu-list { position: fixed; z-index: 41; display: flex; flex-direction: column; gap: 4px; min-width: 170px; padding: 6px; overflow-y: auto; }
@@ -169,9 +165,6 @@ kbd {
 body.panel-over-dock { --dock-right: 0px !important; }
 body.panel-over-dock #city-panel { z-index: 13; }
 body.panel-over-dock.dock-open .map-attrib { right: 384px; max-width: calc(100vw - 388px - var(--dock-left, 0px)); } /* (left of the panel: the dock still fills the corner under it) */
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
-  .conditions { left: 6px; top: calc(var(--topbar-h) + 6px); gap: 4px; max-width: calc(100vw - 12px); }
-  .cond-btn { min-height: 28px; padding: 2px 8px; gap: 5px; font-size: 11.5px; } }
 .sr-gh { padding: 6px 8px 2px; font: 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
 .sr-emo { width: 16px; justify-content: center; font-size: 14px; }
 .sr-more .sr-main { color: var(--gold); font-size: 12.5px; }
@@ -265,9 +258,9 @@ body.panel-over-dock.dock-open .map-attrib { right: 384px; max-width: calc(100vw
 .app-dock-left { left: 0; border-left: none; }
 .app-dock-right { right: 0; border-right: none; }
 .btn-ext.active, .btn-ext[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
-/* Every top-bar button carries its name on desktop, beside its icon in one line (one font, one height: Anh found the
-   stacked serif labels untidy); only on narrow tablets (≤ 860 px) does the name go under the icon. */
-@media (max-width: 860px) and (min-width: 701px) and (min-height: 501px) {
+/* Every top-bar button carries its name on desktop, beside its icon in one line (one font, one height); only when
+   very narrow (<= 860 px) does the name go under the icon. */
+@media (max-width: 860px) {
   .tb-primary .tb-slot { flex-direction: column; justify-content: center; gap: 1px; height: 34px; padding: 1px 7px;
     font-size: 10.5px; line-height: 12px; letter-spacing: .01em; }
   .tb-primary .tb-slot .emoji { font-size: 13px; line-height: 14px; }
@@ -294,7 +287,6 @@ body.la-off #lens-area { visibility: hidden; }
   position: fixed; top: calc(var(--topbar-h) + 12px); right: calc(12px + var(--dock-right, 0px)); bottom: 12px; width: 370px; z-index: 12;
   overflow-y: auto; padding: 0 0 12px; overscroll-behavior: contain;
 }
-.sheet-grip, .sheet-handle, .lens-dock .dock-ic, .lens-dock .dock-pill { display: none; }
 .cp-head { padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--line); position: relative; background: linear-gradient(180deg, rgba(255,235,190,.05), transparent); }
 .cp-head .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 6px 0 0 0; box-shadow: inset -1px 0 0 rgba(0,0,0,.4); }
 .cp-kind { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); line-height: 1.4; margin-bottom: 2px; padding-right: 34px; }
@@ -361,11 +353,10 @@ button.chip:hover { background: rgba(201,164,92,.2); }
 }
 #lens-area > * { pointer-events: auto; }
 body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
-/* a left dock beside the province panel ends where the panel begins (768 px tablets: the 420 px data hub ran 34 px under it) */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.panel-open .app-dock-left { max-width: calc(100vw - 394px); } } /* (not phones: sheets) */
-/* the Layers menu just opened is a dialog (focus trapped, closes on a click outside): above the cards it opened over
-   (the season calendar, History, the h3 card), under the modals; a card opened from it goes back above it (ui/lenses.js) */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.lp-front #lens-area { z-index: 29; } }
+/* a left dock beside the province panel ends where the panel begins */
+body.panel-open .app-dock-left { max-width: calc(100vw - 394px); }
+/* the Layers menu just opened is a dialog (focus trapped, closes on a click outside): above cards, under modals (ui/lenses.js) */
+body.lp-front #lens-area { z-index: 29; }
 #lens-area { container-type: inline-size; }
 /* A narrow dock (e.g. beside the open panel) shows icons only for the quick lenses. */
 @container (max-width: 780px) {
@@ -447,7 +438,6 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .lg-ic { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1b2838; border: 1px solid var(--gold); color: var(--gold-bright); flex: none; }
 .legend .title { font-family: var(--serif); color: var(--gold-bright); font-size: 15px; letter-spacing: .06em; flex: 1; }
 .lg-close { width: 20px; height: 20px; }
-@media (pointer: coarse) { .lg-close { width: 26px; height: 26px; } } /* a fingertip: the 20px ✕ was under the 24px target */
 .legend .desc { color: var(--ink-dim); margin-bottom: 6px; line-height: 1.4; max-height: 4.3em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .lg-scale { position: relative; cursor: crosshair; touch-action: none; padding-top: 2px; border-radius: 3px; }
 .lg-hist { display: block; width: 100%; height: 38px; }
@@ -523,20 +513,18 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 /* The details toggle only matters beside a docked dashboard (advisors), where the legend is a compact strip at the
    top right of the map instead of a card over the south-east. */
 .lg-more { display: none; width: 20px; height: 20px; font-size: 14px; line-height: 1; }
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
-  body.dock-open .lg-more { display: inline-grid; place-items: center; }
-  body.dock-open #legend { position: absolute; right: 0; bottom: calc(100vh - 12px - var(--topbar-h) - 10px); transform: translateY(100%); }
-  body.dock-open #legend:not(.expanded) { width: 230px; padding: 5px 8px 4px; }
-  body.dock-open #legend:not(.expanded) .lg-ic { width: 20px; height: 20px; }
-  body.dock-open #legend:not(.expanded) .title { font-size: 13px; }
-  body.dock-open #legend:not(.expanded) :is(.desc, .lg-hist, .lg-meta, .lg-hint) { display: none; }
-  body.dock-open #legend:not(.expanded) .band-mark { top: -3px; }
-  body.dock-open #legend:not(.expanded) .ticks span:nth-child(2n) { display: none; }
-  body.dock-open #legend:not(.expanded) .lg-unit { display: block; white-space: normal; }
-}
+body.dock-open .lg-more { display: inline-grid; place-items: center; }
+body.dock-open #legend { position: absolute; right: 0; bottom: calc(100vh - 12px - var(--topbar-h) - 10px); transform: translateY(100%); }
+body.dock-open #legend:not(.expanded) { width: 230px; padding: 5px 8px 4px; }
+body.dock-open #legend:not(.expanded) .lg-ic { width: 20px; height: 20px; }
+body.dock-open #legend:not(.expanded) .title { font-size: 13px; }
+body.dock-open #legend:not(.expanded) :is(.desc, .lg-hist, .lg-meta, .lg-hint) { display: none; }
+body.dock-open #legend:not(.expanded) .band-mark { top: -3px; }
+body.dock-open #legend:not(.expanded) .ticks span:nth-child(2n) { display: none; }
+body.dock-open #legend:not(.expanded) .lg-unit { display: block; white-space: normal; }
 
 /* ---------- minimap ---------- */
-/* The attribution strip at the bottom right (desktop), under the Map button; phones and embeds show #attrib-mini. */
+/* The attribution strip at the bottom right (desktop), under the Map button; embeds show #attrib-mini. */
 .map-attrib { position: fixed; right: calc(2px + var(--dock-right, 0px)); bottom: 0; z-index: 11; overflow: hidden;
   max-width: calc(100vw - 4px - var(--dock-right, 0px) - var(--dock-left, 0px)); /* (beside a 768 px dock the OSM credit began off-screen) */
   white-space: nowrap; text-overflow: ellipsis; font-size: 9.5px; line-height: 12px; padding: 0 5px; border-radius: 3px 3px 0 0;
@@ -547,14 +535,9 @@ html.embed .map-attrib { display: none; }
 .minimap-toggle { display: none; }
 .map-attrib a, .attrib-mini { color: inherit; text-decoration: none; }
 .map-attrib a:hover, .attrib-mini:hover { text-decoration: underline; }
-/* Shown (main.js) whenever the minimap, and with it the attribution line, is hidden: under the lens dock on desktop,
-   top right below the bar on phones (the bottom belongs to the dock and the sheet). */
+/* Shown whenever the minimap, and with it the attribution line, is hidden (or in embed mode). */
 .attrib-mini { position: fixed; left: calc(4px + var(--dock-left, 0px)); bottom: 0; z-index: 11; font-size: 9.5px; line-height: 12px;
   padding: 0 4px; border-radius: 3px; color: rgba(236,224,196,.75); background: rgba(13,20,28,.55); }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .attrib-mini { left: auto; right: 4px; bottom: auto; top: calc(var(--topbar-h, 40px) - 2px);
-    /* transparent 6px borders: a 24px tap target around the 12px line, the dark pill stays 12px */
-    border-block: 6px solid transparent; background-clip: padding-box; }
-  .map-attrib { display: none; } }
 
 /* ---------- modals: help ---------- */
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); display: grid; place-items: center; }
@@ -644,129 +627,14 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   #topbar { gap: 12px; }
   .search { flex-basis: 180px; min-width: 130px; }
 }
-@media (max-width: 1000px) and (min-width: 701px) and (min-height: 501px), (max-width: 1000px) and (min-width: 1001px) {
+@media (max-width: 1000px) {
   .brand-text { display: none; }
   #topbar { gap: 10px; padding: 0 10px; }
   .search { flex: 0 1 150px; min-width: 112px; }
 }
-/* ---------- phones ---------- */
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
-  #topbar { gap: 10px; padding: 0 8px; }
-  .spacer { display: none; }
-  /* The phone top bar holds only the flag and the country's name (2026-11-30: the national figures live in
-     📊 Số liệu): search, Journeys, Role-play and the ⋯ menu (Data, Share, Help, Language, the author) live in the
-     bottom row. The search box opens across the bar from the bottom row's 🔍 (body.search-on, main.js). */
-  .search, .tb-primary { display: none; }
-  body.search-on #topbar .search { display: flex; position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h); z-index: 3; min-width: 0;
-    padding: 0 8px; background: linear-gradient(180deg, #24364a, #131e2a); border-bottom: 1px solid var(--gold); }
-  body.search-on #topbar .search .search-ic { left: 16px; }
-  .search-kbd { display: none; }
-  .btn .lbl { display: none; }
-  .btn { padding: 4px 7px; }
-
-  #lens-area { left: 0; right: 0; bottom: 0; gap: 6px; align-items: stretch; z-index: 13; }
-  body.panel-open #lens-area { right: 0; }
-  .lens-dock { border-radius: 10px 10px 0 0; border-left: none; border-right: none; border-bottom: none; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
-  .lens-quick { flex: 1; }
-  .res-toggle span { display: none; }
-  #dock-row > .lens-dock { flex: 1 1 100%; }
-  .lens-more { flex: 0 1 auto; }
-  /* Landscape phones: short, not narrow. */
-  @media (max-height: 500px) {
-    #dock-row > .lens-dock { flex: 0 1 auto; }
-    /* the full-width legend took ~240 of the ~260 px of map between the chips and the bottom row (any theme hid the
-       map): a compact card at the left, like the docked one; behind a sheet only its top showed, so it steps aside */
-    #legend { width: 300px; max-width: calc(100% - 16px); align-self: flex-start; }
-    .legend :is(.lg-hist, .lg-meta, .lg-hint) { display: none; }
-    body:is(.panel-open, .dock-open) #legend { display: none; }
-  }
-  .ml-row, .ml-sec, .ml-preset, .ml-opt { min-height: 42px; }
-  .legend { width: auto; margin: 0 8px; }
-  .legend .desc { display: none; }
-  .lens-picker { width: auto; margin: 0 8px; max-height: 70vh; max-height: 70dvh; }
-  .lp-head { flex-wrap: wrap; }
-  .bp-filter { order: 3; flex: 1 1 100%; max-width: none; margin: 0; height: 34px; }
-  .lp-close { width: 32px; height: 32px; margin-left: auto; }
-
-  /* above the whole bottom row (the Map button): its attribution line never sits on them */
-  #minimap-wrap { display: none; bottom: calc(var(--bottom-ui, 56px) + 8px); left: 8px; }
-  body.minimap-on #minimap-wrap { display: block; z-index: 14; } /* asked for: above a legend */
-  /* The bottom row: Map · search · Journeys · Role-play · More, one thumb away (Data and the minimap are in the ⋯ menu). */
-  .lens-dock .dock-ic { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: var(--gold-bright); font-size: 22px; line-height: 1; flex: none; }
-  .lens-dock .dock-pill { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 10px; border-radius: 20px; color: var(--gold-bright); font: 13px var(--serif); flex: none; }
-  .lens-dock .dock-pill .emoji { font-size: 17px; line-height: 1; }
-  .lens-dock .dock-pill .lbl { display: inline; }
-  .lens-dock .dock-game { background: linear-gradient(180deg, #c4552f, #8a2c16); border-color: #f0c070; color: #fff4dc; }
-  .lens-dock .dock-pill .tb-badge { position: absolute; top: -6px; right: -4px; }
-  #btn-search-b { margin-left: auto; }
-  .lens-more { min-width: 0; flex: 0 1 auto; }
-  .lens-more .bp-v { max-width: 7.5em; }
-  /* narrow phones: the pills keep their icon (the name stays in aria-label) */
-  @media (max-width: 480px), (max-height: 500px) and (max-width: 760px) { .lens-dock .dock-pill .lbl { display: none; } .lens-dock .dock-pill { width: 40px; padding: 0; justify-content: center; } }
-  #tb-menu-list .m-phone { display: inline-flex; }
-  body.panel-open #minimap-wrap { display: none; }
-
-  #city-panel {
-    top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 55vh; height: 55dvh; z-index: 25;
-    border-radius: 14px 14px 0 0; border-left: none; border-right: none; border-bottom: none;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-    box-shadow: 0 -8px 30px rgba(0,0,0,.55);
-  }
-  /* Bottom sheets (app/sheet.js sets the height: peek / half / full); the handle drags or steps it. */
-  .app-sheet { transition: height .2s cubic-bezier(.2,.8,.3,1); }
-  .app-sheet.dragging-sheet { transition: none; }
-  .app-sheet .sheet-grip { display: none; } /* the extensions' own grip bars: the handle replaces them */
-  .sheet-handle {
-    display: block; position: fixed; left: 50%; width: 120px; height: 26px; margin-left: -60px; z-index: 24; padding: 0;
-    border: 0; background: none; cursor: grab; touch-action: none; border-radius: 0 0 8px 8px;
-    transition: bottom .2s cubic-bezier(.2,.8,.3,1);
-  }
-  .sheet-handle[hidden] { display: none; }
-  /* each handle stacks with its own sheet (it follows it in the DOM, so it sits on it): all at 26, the handle of a
-     story sheet under the province sheet was the one on top, and dragging the province's grip resized the story */
-  #city-panel + .sheet-handle { z-index: 25; }
-  body.dock-front :is(.app-dock, .xp-cal.app-sheet) + .sheet-handle { z-index: 26; }
-  .sheet-handle.dragging-sheet { transition: none; }
-  .sheet-handle::before { content: ""; position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(201,164,92,.7); }
-  .sheet-handle:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
-  .app-sheet[data-snap="peek"] { overflow: hidden; }
-  /* The season calendar (ext/explore, app.ui.sheet) docks like the other sheets. */
-  .xp-cal.app-sheet {
-    top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: none; z-index: 24; padding-top: 22px;
-    border-radius: 14px 14px 0 0; border-left: none; border-right: none; border-bottom: none;
-    padding-bottom: calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.55);
-  }
-  .app-dock {
-    top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 55vh; height: 55dvh; z-index: 24;
-    border-radius: 14px 14px 0 0; border: 1px solid var(--line); border-bottom: none; border-left: none; border-right: none;
-    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 30px rgba(0,0,0,.55);
-  }
-  body.dock-front :is(.app-dock, .xp-cal.app-sheet) { z-index: 26; } /* opened after the selection sheet: above it (app/api.js dock, sheet) */
-  /* Notched iPhones in landscape (viewport-fit=cover): keep controls and text out of the notch / rounded corners. The
-     insets are 0 in portrait and on other phones, so nothing moves there. Sheets and full-screen cards take transparent
-     side borders: their background still runs to the edge, their content starts inside the safe area. */
-  #topbar { padding-left: calc(8px + env(safe-area-inset-left, 0px)); padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
-  .conditions { left: calc(6px + env(safe-area-inset-left, 0px)); }
-  #lens-area { left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
-  .attrib-mini { right: calc(4px + env(safe-area-inset-right, 0px)); }
-  :is(#city-panel, .app-sheet) { border-left: env(safe-area-inset-left, 0px) solid transparent; border-right: env(safe-area-inset-right, 0px) solid transparent; }
-  .sheet-grip { display: block; position: sticky; top: 0; z-index: 2; height: 18px; margin-bottom: -18px; touch-action: none; }
-  .sheet-grip::before { content: ""; position: absolute; left: 50%; top: 6px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: rgba(201,164,92,.6); }
-  .cp-head { padding-top: 18px; touch-action: none; }
-  .cp-close { top: 14px; width: 32px; height: 32px; }
-  .cp-name { font-size: 21px; }
-  .yield-tile .val { font-size: 13px; }
-
-  .help-card { padding: 16px; }
-  .toast { top: 50px; }
-
-  .yr-total > b { font-size: 30px; }
-  .yr-row { padding: 7px 8px; }
-}
 
 /* ---------- motion (app/motion.js; off with the Effects switch: html.no-motion, which reduced motion sets by default) ---------- */
 @keyframes m-panel-in { from { opacity: 0; translate: 24px 0; } }
-@keyframes m-sheet-in { from { translate: 0 40%; } }
 @keyframes m-dock-l { from { opacity: 0; translate: -28px 0; } }
 @keyframes m-dock-r { from { opacity: 0; translate: 28px 0; } }
 @keyframes m-fade-in { from { opacity: 0; } }
@@ -778,9 +646,6 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 /* Press feedback (translate composes with any transform a button already has). */
 :is(.lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: 0 1px; filter: brightness(1.15); }
 .lens-btn, .icon-btn, .ml-row { transition: background-color .12s, border-color .12s, color .12s; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
-  #city-panel:not([hidden]), .app-dock:not([hidden]) { animation: m-sheet-in .24s cubic-bezier(.2,.8,.3,1); }
-}
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
 /* the system's reduced-motion setting is the Effects switch's default (app/motion.js), so html.no-motion covers it and a
    reader who turns Effects on gets them */

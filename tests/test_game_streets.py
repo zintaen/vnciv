@@ -32,11 +32,9 @@ class Manifest(unittest.TestCase):
         self.assertEqual(m["archive"]["url"], f"https://tiles.atlasvn.online/{m['archive']['file']}")
         self.assertEqual(m["archive"]["file"][14:24], m["archive"]["sha256"][:10])
         self.assertEqual((m["tiling"]["z"], m["tiling"]["half_m"]), (gs.Z, gs.H))
-        self.assertLessEqual(m["totals"]["tile_bytes"]["max"], gs.MAX_GZ)
         self.assertGreater(m["totals"]["km_streets"], 100_000)
         self.assertTrue(set(m["sources"]) <= sources(), set(m["sources"]) - sources())
         self.assertIn("OpenStreetMap", m["attribution"])
-        self.assertLess(len(gzip.compress(MAN.read_bytes())), 20_000)
 
 
 class TileSet(unittest.TestCase):

@@ -13,7 +13,7 @@
 //   water     surf foam along the coast by the NOAA WAVEWATCH III wave height (waves.json, when published), and the
 //             Mekong's rivers running brown and full in the flood season (living.json flood months)
 // LOD: far out the turbines merge into one rotor per ~30 km, small parks and dams drop out, the forest and mist samples
-// thin out to a capped lattice; the counts halve on phones and in app.motion.lowPower. Debug handle app.land.
+// thin out to a capped lattice; the counts halve in app.motion.lowPower. Debug handle app.land.
 import { freshDoc } from "../../core/clock.js";
 import { t } from "../../i18n.js";
 import { hash01 } from "../../hex.js";
@@ -40,7 +40,6 @@ export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
   const w = app.w, grid = w.grid, R = grid.R, raw = w.raw, water = w.water;
-  const phone = !!app.isMobile?.();
   const on = { industry: true, power: true, farms: false, canopy: true, mist: true, water: true };
   let D = null, loading = false, flood = null, waves = null, wavesTried = false;
   let wantWaves = WAVES_LIVE;
@@ -150,7 +149,7 @@ export function install(app) {
     const k = `${s.toFixed(4)}|${Math.round(v.x0 / R)}|${Math.round(v.y0 / R)}|${Math.round(v.x1 / R)}|${Math.round(v.y1 / R)}|${lowPower}|${!!windDoc}|${month}`;
     if (k === key) return;
     key = k;
-    const thin = (phone ? 0.5 : 1) * (lowPower ? 0.5 : 1);
+    const thin = lowPower ? 0.5 : 1;
     const [mo0, mo1] = monsoon(month);
     [nCan] = lattice(v, Math.floor(CAP.canopy * thin), forest, (n, x, y) => {
       cx[n] = x; cy[n] = y;
@@ -413,7 +412,7 @@ export function install(app) {
   function drawPlumes(ctx, v, s, Rpx, tm, lowPower) {
     sprites();
     const thr = Rpx < 2.2 ? 1.2 : Rpx < 5 ? 0.6 : Rpx < 12 ? 0.25 : 0;
-    const puffs = phone || lowPower ? 2 : 3;
+    const puffs = lowPower ? 2 : 3;
     const nightA = 0.45 + 0.55 * day();
     for (let k = 0; k < D.plumes.length; k++) {
       const [x, y, size, kind] = D.plumes[k];

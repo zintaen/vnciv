@@ -2,8 +2,8 @@
 // Two looks from one asset set: "real" (near-photoreal: PBR, soft shadows, sky light, reflections, post) is the
 // default; "clean" (albedo-forward, baked AO, sun + sky light, no screen-space effects) is what weak devices get.
 //
-//   classify({gpu, memory, cores, phone})   → {tier, why, probe}   (probe: true = confirm with a timed probe)
-//   fromProbe(ms, phone)                    → "real" | "clean"     (median draw + GPU sync of ~45 frames)
+//   classify({gpu, memory, cores})   → {tier, why, probe}   (probe: true = confirm with a timed probe)
+//   fromProbe(ms)                    → "real" | "clean"     (median draw + GPU sync of ~45 frames)
 //   const a = new Adapt({tier, locked}); a.frame(intervalMs, workMs) → null | {scale, ao, tier} (a change)
 
 export const TIERS = ["real", "clean"];
@@ -24,18 +24,17 @@ const WEAK = /mali-[24t]|mali-g(31|51|52|57|68)\b|adreno \(tm\) ?[2-5]\d\d|adren
  * A first guess before any frame: gpu = the WebGL renderer string (WEBGL_debug_renderer_info, may be ""), memory =
  * navigator.deviceMemory (GB, may be undefined), cores = navigator.hardwareConcurrency, phone = the mode's phone flag.
  */
-export function classify({ gpu = "", memory, cores, phone = false } = {}) {
+export function classify({ gpu = "", memory, cores } = {}) {
   if (SOFT.test(gpu)) return { tier: "clean", why: "software renderer", probe: false };
   if (memory != null && memory <= 2) return { tier: "clean", why: "≤ 2 GB memory", probe: false };
   if (WEAK.test(gpu)) return { tier: "clean", why: "entry-level GPU", probe: false };
-  if (phone && ((memory != null && memory < 6) || (cores != null && cores < 6))) return { tier: "clean", why: "phone with < 6 GB or < 6 cores", probe: false };
   if (cores != null && cores <= 2) return { tier: "clean", why: "≤ 2 cores", probe: false };
   return { tier: "real", why: "capable device", probe: true };
 }
 
 /** The probe's verdict: the median frame (draw + GPU sync, in the real look) within this budget keeps "real". */
-export const PROBE_MS = { desktop: 12, phone: 20 };
-export const fromProbe = (ms, phone = false) => (ms <= (phone ? PROBE_MS.phone : PROBE_MS.desktop) ? "real" : "clean");
+export const PROBE_MS = { desktop: 12 };
+export const fromProbe = (ms) => (ms <= PROBE_MS.desktop ? "real" : "clean");
 
 /** The median of an array of numbers (NaN when empty). */
 export function median(a) {

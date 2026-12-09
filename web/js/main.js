@@ -14,9 +14,8 @@ import { createReports } from "./ui/yieldReport.js";
 import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
 import { initSearch, norm as normName } from "./app/search.js";
-import { createEmitter, createHashState, createModes, createUi, createMapToggles, PHONE_QUERY } from "./app/api.js";
+import { createEmitter, createHashState, createModes, createUi, createMapToggles } from "./app/api.js";
 import { KEEP } from "./app/mapitems.js";
-import { createSheets } from "./app/sheet.js";
 import { createLayout, PANEL_OVER_DOCK_W } from "./app/layout.js";
 import { parseHash } from "./app/urlstate.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
@@ -143,7 +142,6 @@ const CACHE_MARGIN = 160; // css px of map rendered beyond each edge of the view
 const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted this share of the margin ahead
 const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
-const isMobile = () => matchMedia(PHONE_QUERY).matches; // phones, portrait or landscape (app/api.js)
 
 // The map's canvas text (banners, province names, labels) uses the page fonts (css/style.css @font-face), which canvas
 // never waits for: ask for the faces it uses now, and draw the first frame once they are in (they are small and asked
@@ -673,8 +671,8 @@ async function main() {
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
     motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling, labelClip: w.grid.R * s >= LABEL_CLIP_RPX ? cache.labelClip : null, seeds: cache.seeds });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
-    const d = isMobile() ? null : dockState();
+    // Plates of cities beside an open dock stay clear of it.
+    const d = dockState();
     state.bannerBounds = d && d.open ? { x0: d.l, x1: cam.w - d.r } : null;
     hits = drawYearBanners(ctx, cam, state);
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMin: 100 });
@@ -820,9 +818,6 @@ async function main() {
     if (!(westByRow.get(y) <= x)) westByRow.set(y, x);
   }
   const territoryBox = ownedBox(true);
-  // Portrait phones: the whole country would be a thin strip between big bands of fog, so start closer in.
-  const isPortraitPhone = () => cam.w <= 700 && cam.h > cam.w * 1.15;
-  const PORTRAIT_ZOOM = 1.0; // a tall country already fills a portrait screen
   // The scale that frames the whole land in the visible area (URL zoom levels are relative to it).
   const fitIn = (a, padFrac = 0.1) => {
     const padX = Math.min(HOME_PAD_X, (a.x1 - a.x0) * padFrac);
@@ -833,7 +828,7 @@ async function main() {
   // The furthest zoom-out allowed: a bit beyond the home view, and always far enough that the whole country fits
   // beside open docks (an advisor dashboard at 1024 px leaves only ~560 px of map).
   function updateMinScale(fs = fitScale()) {
-    const base = fs * (isPortraitPhone() ? 0.9 : 0.6);
+    const base = fs * 0.6;
     const d = dockState();
     const docked = d.open ? fitIn(visibleArea(false, d), 0.08) * 0.9 : Infinity;
     cam.minScale = Math.min(base, docked);
@@ -842,11 +837,11 @@ async function main() {
   // legendW: what the lens legend takes off the right edge (beside open docks it is a strip at the top right).
   function homeView(a = visibleArea(false, false), s = null, legendW = LEGEND_W) {
     const fs = fitScale();
-    if (s == null) s = isPortraitPhone() ? fs * PORTRAIT_ZOOM : fs;
+    if (s == null) s = fs;
     const tb = territoryBox, fits = (tb.x1 - tb.x0) * s <= a.x1 - a.x0 - 2 * Math.min(HOME_PAD_X, (a.x1 - a.x0) * 0.1);
     let cx = fits ? (tb.x0 + tb.x1) / 2 : (landBox.x0 + landBox.x1) / 2;
     const cy = (landBox.y0 + landBox.y1) / 2;
-    if (fits && !isMobile()) {
+    if (fits) {
       // Desktop: the easternmost islands, and the slogan (24 px at this zoom, it overhangs them by up to ~60 px),
       // stay left of the lens legend (bottom right) while the mainland stays on screen and the Mekong delta clear
       // of the minimap (bottom left). Narrow windows (~1024 px) zoom out up to 15% to make room; past that the
@@ -937,7 +932,7 @@ async function main() {
   const panelShown = () => !!panelEl && !panelEl.hidden;
   const NO_DOCKS = { l: 0, r: 0, open: false };
   const dockState = () => (ui
-    ? { l: ui.dockWidth("left") || 0, r: ui.dockWidth("right") || 0, open: !!(ui.isDockOpen("left") || ui.isDockOpen("right") || ui.sheetOpen()) }
+    ? { l: ui.dockWidth("left") || 0, r: ui.dockWidth("right") || 0, open: !!(ui.isDockOpen("left") || ui.isDockOpen("right")) }
     : NO_DOCKS);
 
   // Docks opening, closing or changing width change the usable map area. Unless something is already flying the
@@ -998,14 +993,8 @@ async function main() {
     if (d.open) {
       updateMinScale();
       const a = visibleArea(panelShown(), d), tb = territoryBox, fit = Math.min(h.s, fitIn(a, 0.08));
-      if (isMobile()) {
-        // Phones: the mainland above the sheet (the slogan is wider than the screen at this zoom).
-        const sc = cam.clampScale(fit);
-        h = { x: (landBox.x0 + landBox.x1) / 2 - ((a.x0 + a.x1) / 2 - cam.w / 2) / sc, y: (landBox.y0 + landBox.y1) / 2 - ((a.y0 + a.y1) / 2 - cam.h / 2) / sc, s: sc };
-      } else {
-        const tfit = (a.x1 - a.x0 - 2 * Math.min(HOME_PAD_X, (a.x1 - a.x0) * 0.1) - 60) / (tb.x1 - tb.x0);
-        h = homeView(a, cam.clampScale(Math.min(fit, tfit)), 24);
-      }
+      const tfit = (a.x1 - a.x0 - 2 * Math.min(HOME_PAD_X, (a.x1 - a.x0) * 0.1) - 60) / (tb.x1 - tb.x0);
+      h = homeView(a, cam.clampScale(Math.min(fit, tfit)), 24);
     }
     hideTooltip();
     cam.flyTo(h.x, h.y, h.s, ms);
@@ -1017,11 +1006,6 @@ async function main() {
   // `docks`: true = the docks as they are now, false = none, or a dockState()-shaped object.
   function visibleArea(panelOpen = panelShown(), docks = true) {
     const d = docks === true ? dockState() : docks || NO_DOCKS;
-    if (isMobile()) {
-      const sheet = panelOpen || d.open;
-      const y0 = topbarH(), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
-      return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
-    }
     // (up to PANEL_OVER_DOCK_W an open panel covers the right dock: app/layout.js, css body.panel-over-dock)
     const panelW = panelOpen && cam.w > 760 ? PANEL_W : 0;
     const dl = d.l, dr = panelW && cam.w <= PANEL_OVER_DOCK_W ? 0 : d.r;
@@ -1220,7 +1204,6 @@ async function main() {
 
   let lastSelSig = "";
   function afterSelect() {
-    if (state.selectedCity || state.selectedState != null) document.body.classList.remove("dock-front"); // (app/api.js dock)
     hideTooltip();
     describeCanvas();
     requestDraw();
@@ -1234,33 +1217,12 @@ async function main() {
     }
   }
 
-  // Where the floating overlays sit (app/layout.js): the map area from the top bar to the window's bottom (the sheet's
-  // top on phones), the core overlays registered here, the extensions' own in their install().
+  // Where the floating overlays sit (app/layout.js): the map area from the top bar to the window's bottom.
   const layout = createLayout({
-    // (x0: the left dock's real edge; visibleArea keeps 100 px for framing even when a dock and the panel leave less, and
-    // cards placed there sat on the dock, e.g. History beside the data hub and the province panel on an 820 px tablet)
-    area: () => { const a = visibleArea(); return { ...a, x0: isMobile() ? a.x0 : Math.max(a.x0, dockState().l), y1: (isMobile() && sheets.top()) || cam.h }; },
-    isPhone: isMobile,
+    // (x0: the left dock's real edge; visibleArea keeps 100 px for framing even when a dock and the panel leave less)
+    area: () => { const a = visibleArea(); return { ...a, x0: Math.max(a.x0, dockState().l), y1: cam.h }; },
     onPass: () => events.emit("layout"),
   });
-  // Phones: the selection panel and the docks are bottom sheets with three heights (app/sheet.js). A new height
-  // keeps whatever was in the middle of the map above the sheet in the middle.
-  let lastSheetTop = null;
-  const sheets = createSheets({
-    isPhone: isMobile, topbarH,
-    onChange() {
-      ui?._layout();
-      layout.schedule(); // (the cards above the sheet follow its top)
-      const top = sheets.top(), prev = lastSheetTop;
-      lastSheetTop = top;
-      if (prev == null || top == null || prev === top || cam.moving || !(cam.scale > 0)) return; // opening / closing: the selection or dock logic frames it
-      const y0 = topbarH(), mid = (b) => (y0 + Math.max(y0 + 120, b)) / 2;
-      cam.flyTo(cam.x, cam.y + (mid(prev) - mid(top)) / cam.scale, cam.scale, 250);
-      requestDraw();
-      url.schedule();
-    },
-  });
-  sheets.attach(panelEl, { onClose: () => clearSelection() });
 
   // --- URL state -------------------------------------------------------------------------------------------------
   // #state= accepts a code ("01", "1"), an abbreviation ("HN", "hn") or a name ("Hà Nội", "ha noi"). Links keep the form
@@ -1377,15 +1339,13 @@ async function main() {
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
   document.querySelector(".search-kbd")?.setAttribute("title", t("Press / or Ctrl K to search"));
 
-  // The focused region's outline marches (render/art/ants.js: the open province, ext/communes' picked commune): frames
-  // at the ambient cap (30 fps, 20 on a phone), none while the window is unfocused or Effects are off; the item itself
-  // draws nothing (the overlays do).
-  const flowCap = motion.frameCap(1000 / (isMobile() ? 20 : 30));
+  // The focused region's outline marches (render/art/ants.js): frames at 30 fps desktop rate.
+  const flowCap = motion.frameCap(1000 / 30);
   ants.focus(() => state.selectedState != null);
   motion.register({ id: "selection-flow", z: -1000, active: () => ants.on && !motion.idle && flowCap.due(), draw() { flowCap.drew(); } });
   // A search pick's marker: pin, pulsing ring, floating name; a province's outline glows (app/highlight.js).
   const searchHl = createSearchHighlight({
-    motion, cam, w, isMobile, requestDraw,
+    motion, cam, w, requestDraw,
     bannerShown: (city) => hits.some((h) => h.city === city), // a city's banner already names it
   });
   const search = initSearch({
@@ -1420,7 +1380,6 @@ async function main() {
   onNetFail = () => toast(t("Could not load this part of the map: check the connection and try again."));
   ui = createUi(app, {
     toast,
-    sheets,
     // A dock opened, closed or changed width: the usable map area changed.
     onLayout: () => { onDocksChanged(); requestDraw(); events.emit("resize", { w: cam.w, h: cam.h, dpr, docks: true }); },
     onSlotWait: (id) => { if (id === "btn-game") hurryLate(); }, // the role-play module loads late (ext/index.js LATE): now
@@ -1599,15 +1558,6 @@ async function main() {
     if (row && typeof ResizeObserver === "function") new ResizeObserver(setH).observe(row);
     addEventListener("resize", setH);
   }
-  // Phones: the bottom row's 🎬 and 🎮 press their top-bar slots (the phone bar shows only the flag and the name).
-  for (const id of ["btn-journeys", "btn-game"]) {
-    const b = document.getElementById(`${id}-b`), top = document.getElementById(id);
-    if (!b || !top) continue;
-    b.innerHTML = top.innerHTML;
-    b.setAttribute("aria-label", top.querySelector(".lbl")?.textContent || id);
-    b.title = b.getAttribute("aria-label");
-    b.onclick = () => top.click();
-  }
   // 🎮's badge: the explorers online right now, while there are any (ext/game polls /api/presence/count where the Worker
   // runs and re-renders its status chip in #conditions each time; app.game.counts holds the last answer).
   {
@@ -1617,39 +1567,13 @@ async function main() {
       const n = app.game?.counts?.total | 0;
       if (n === last) return;
       last = n;
-      for (const el of document.querySelectorAll("#btn-game .tb-badge, #btn-game-b .tb-badge")) { el.hidden = n <= 0; el.textContent = n > 0 ? int(n) : ""; }
+      for (const el of document.querySelectorAll("#btn-game .tb-badge")) { el.hidden = n <= 0; el.textContent = n > 0 ? int(n) : ""; }
       const extra = n > 0 ? `, ${t("{n} online now", { n: int(n) })}` : "";
       game?.setAttribute("aria-label", (game.dataset.name || "") + extra);
-      document.getElementById("btn-game-b")?.setAttribute("aria-label", (game?.querySelector(".lbl")?.textContent || "") + extra);
     };
     if (cond && game && typeof MutationObserver === "function") new MutationObserver(sync).observe(cond, { childList: true, subtree: true });
   }
-  // Phones: the bottom row's search opens the top bar's box (hidden there at rest: body.search-on shows it across the
-  // bar, where its results open) and closes it again once it loses focus with no results showing.
-  {
-    const sb = document.getElementById("btn-search-b"), input = document.getElementById("search-input");
-    if (sb && input) {
-      sb.innerHTML = icon("search", "🔍", { size: 17 });
-      sb.onclick = () => { document.body.classList.add("search-on"); input.focus(); };
-      input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input && !search.isOpen) document.body.classList.remove("search-on"); }, 250));
-    }
-  }
-  // The ⋯ menu's author item (app/donate.js's dialog). Phones: the menu also holds Data (its top-bar slot is off the
-  // phone bar) and the minimap, as items shown only in the phone layout (css .m-phone).
   if (donate) ui.addTopButton({ id: "btn-coffee", icon: "☕", label: t("Support the author"), title: t("About the author, and a coffee"), opens: "donate", onClick: () => donate.toggle() })?.setAttribute("aria-haspopup", "dialog");
-  const phoneItem = (id, ic, label, opens, onClick) => {
-    const b = ui.addTopButton({ id, icon: ic, label, title: label, menu: true, opens, onClick });
-    if (b) { b.classList.add("m-phone"); b.parentNode.appendChild(b); }
-    return b;
-  };
-  phoneItem("btn-data-m", "📊", t("Data"), "data", () => document.getElementById("btn-data")?.click());
-  const mmBtn = phoneItem("btn-minimap", "◱", t("Minimap"), "minimap", () => {
-    const on = !document.body.classList.contains("minimap-on");
-    document.body.classList.toggle("minimap-on", on);
-    mmBtn.setAttribute("aria-pressed", String(on)); // (shown as a checked menu item)
-    minimap.draw();
-  });
-  mmBtn?.setAttribute("aria-pressed", "false");
 
   // Map layer switches (app.ui.addMapToggle), in the Layers menu; kept in the hash (layers=).
   const mapToggles = createMapToggles({
@@ -1878,9 +1802,7 @@ async function main() {
       if (modes.mode && layerClick()) return;
       if (city) selectCity(city);
       else if (owner >= 0) {
-        // On phones the bottom sheet would hide the state, so bring it into the visible part of the map; not for a
-        // Hoàng Sa / Trường Sa hex, which the province's frame leaves out (it would fly away from the tapped island).
-        if (owner !== state.selectedState) selectState(owner, { fly: isMobile() && !(w.raw.remote || []).includes(cell) });
+        if (owner !== state.selectedState) selectState(owner, { fly: false });
         // Touch has no hover: a tap inside the province already open shows the hex's tooltip (terrain, lens value, site).
         else if (e.pointerType !== "mouse") hover(mx, my);
       } else {
@@ -2153,7 +2075,6 @@ async function main() {
     fitBounds,
     home: (ms) => goHome(ms),
     visibleArea: () => visibleArea(),
-    isMobile,
     // hit testing (screen css px)
     cellAt,
     hitResource,

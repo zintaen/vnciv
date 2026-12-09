@@ -30,7 +30,7 @@ assert.ok(ST.needSelect(last, 5, 0, 1, "walk")); assert.ok(ST.needSelect(last, 0
 // the stream's tile systems (systems/tile-*.js, loaded by stream.js through the generated systems/index.js), by order
 assert.deepEqual(registered("tile").map((e) => [e.id, e.order]), [["ground", 10], ["lines", 20], ["life", 30], ["trees", 40], ["houses", 50]]);
 assert.ok(registered("tile").every((e) => typeof e.build === "function"));
-assert.equal(ST.ringFor(true, "walk"), ST.RINGS.phone); assert.equal(ST.ringFor(true, "fast").split7, 0, "fast on a phone: z7/z5 only (G5c)");
+assert.equal(ST.ringFor("walk"), ST.RINGS.desk); assert.equal(ST.ringFor("fast"), ST.RINGS.fast); assert.equal(ST.ringFor("air"), ST.RINGS.air);
 const sg = ST.stripGeo([[[[0, 0, 0], [10, 0, 0], [20, 0, 5]], 4, 0]]).attributes.normal.array;
 assert.ok(sg[1] > 0.99 && sg[4] > 0.99, "a strip (road, rail, river) faces up: not culled");
 for (const r of Object.values(ST.RINGS)) assert.ok(r.far > r.split5 && r.split5 >= r.split7);
@@ -76,7 +76,7 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
 // J9 Hoàng Sa (occupier_built): no locals, traffic or parked vehicles among the structures built under the occupation
 {
   const { createLive } = await import("./live.js");
-  const live = createLive({ phone: false, px: 0, py: 0 });
+  const live = createLive({ px: 0, py: 0 });
   const boom = () => { throw new Error("no street life on an occupier_built scene"); };
   await live.onWorld({ cutCrowd: boom, setTraffic: boom, scene: {} }, { id: "hoang-sa", occupier_built: true, occupied_since: 1974, roads: [[1, 0, 0, 100, 0]] });
   assert.deepEqual(live.stats(), { agents: 0, parked: 0, members: 0, skinned: 0 });

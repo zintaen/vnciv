@@ -1,4 +1,4 @@
-// The kit relay (G1.6): the kit near the player, relaid every ~40 m (25 m on phones) into per-asset instance buffers
+// The kit relay (G1.6): the kit near the player, relaid every ~40 m into per-asset instance buffers
 // (kput) and rebucketed by distance band and view wedge as the camera moves (kbucket); farSet / farFill keep a static
 // mesh's instances within FAR_R of the player; pool: an instanced mesh refilled every frame (vehicles, people,
 // animals). The kit houses and blocks are the houses system's (systems/houses.js kitHouse, kitBlock).
@@ -11,17 +11,17 @@ import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
 import { frontProps, frontKey, frontOrder } from "../world/place.js";
 
 register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
-  const { phone, gpu, scene, camera, renderer, sun, SH, bgeo, poles, surface } = w;
-  // --- G1.6: the kit near the player, relaid every ~40 m (25 m on phones): the modular nhà ống (shop front, upper floors
+  const { gpu, scene, camera, renderer, sun, SH, bgeo, poles, surface } = w;
+  // --- G1.6: the kit near the player, relaid every ~40 m: the modular nhà ống (shop front, upper floors
   // by a hash: plain, balcony or window cage; the roof by geom.js's roof rule with water tanks and antennas), the things
   // in front of the shops (pot plants, a vertical sign, a food cart with stools, plastic stools) and the kit poles. The
   // houses are the nearest KIT_CAP within KIT_R; their box fronts and roofs are dropped by the shader within kitR.
-  // (the look's clean tier: the phone's ranges; on a phone four fifths of them)
+  // (the look's clean tier uses shorter ranges)
   let KIT_R, KIT_CAP, POLE_R, POLE_CAP, BLOCK_R, BLOCK_COST;
   const ranges = () => {
-    const lite = phone || w.lodTier === "clean", f = phone && w.lodTier === "clean" ? 0.8 : 1;
-    [KIT_R, KIT_CAP, POLE_R, POLE_CAP, BLOCK_R, BLOCK_COST] = lite ? [110 * f, 120 * f, 70 * f, 14, 100 * f, 1600 * f] : [170, 380, 140, 40, 150, 3600]; // (real: the kit's facade modules to ~170 m (blocks 150 m), the textured boxes beyond)
-    w.FAR_R = (lite ? 380 : 650) * f; // small things (tanks, poles, lamp posts) beyond it are not drawn
+    const lite = w.lodTier === "clean";
+    [KIT_R, KIT_CAP, POLE_R, POLE_CAP, BLOCK_R, BLOCK_COST] = lite ? [110, 120, 70, 14, 100, 1600] : [170, 380, 140, 40, 150, 3600]; // (real: the kit's facade modules to ~170 m (blocks 150 m), the textured boxes beyond)
+    w.FAR_R = lite ? 380 : 650; // small things (tanks, poles, lamp posts) beyond it are not drawn
   };
   ranges();
   // G1.7: the big-city blocks (geom.js `blocks`: shophouse blocks, glass towers, colonial-era facades) within BLOCK_R,
@@ -147,7 +147,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   const kitStats = { houses: 0, blocks: 0, modules: 0, r: 0, poles: 0 };
   function relay(x, y) {
     const { clutter, fillTanks, poleFar, FAR_R } = w;
-    if (w.kitAt && Math.hypot(x - w.kitAt[0], y - w.kitAt[1]) < (phone ? 25 : 40)) return;
+    if (w.kitAt && Math.hypot(x - w.kitAt[0], y - w.kitAt[1]) < 40) return;
     w.kitAt = [x, y];
     const near = (list, R) => { const c = []; for (let i = 0; i < list.length; i++) { const o = list[i], d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < (R + 30) ** 2) c.push([d, i]); } return c.sort((a, b) => a[0] - b[0]); };
     const cut = (c, n, R) => (n < c.length ? (n ? (Math.sqrt(c[n - 1][0]) + Math.sqrt(c[n][0])) / 2 : Math.sqrt(c[0][0]) - 0.01) : R + 30); // halfway to the first one left out

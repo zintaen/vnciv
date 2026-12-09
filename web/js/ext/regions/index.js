@@ -357,7 +357,7 @@ export function install(app) {
   function drawWeather(ctx, v, f) {
     if (!on.weather || lensOn()) return false;
     let any = false;
-    const spacing = 4 * R * s, dens = Math.min(1, (spacing / 30) ** 2) * (app.isMobile?.() ? 0.6 : 1);
+    const spacing = 4 * R * s, dens = Math.min(1, (spacing / 30) ** 2);
     const pad = 60 * px;
     for (const g of wx) {
       if (g.lv <= 0.02) continue;

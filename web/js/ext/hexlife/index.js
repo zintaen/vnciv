@@ -38,7 +38,6 @@ export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
   const w = app.w, grid = w.grid, R = grid.R, raw = w.raw;
-  const phone = !!app.isMobile?.();
   const perf = app.perf ? (app.perf.hexlife = []) : [];
   let on = true, mouse = false;
   const canvas = document.getElementById("map");
@@ -56,7 +55,7 @@ export function install(app) {
     const c = h?.cell ?? -1, own = c >= 0 ? w.raw.owner[c] : -1, land = c >= 0 && !w.water[c] && own >= 0;
     const click = !!(h && (h.item != null || h.city || h.resource)) || land;
     canvas.style.cursor = click ? "pointer" : "";
-    const prov = on && mouse && !phone && land && !h.item && !h.city && own !== sel() && !lensOn() ? own : -1;
+    const prov = on && mouse && land && !h.item && !h.city && own !== sel() && !lensOn() ? own : -1;
     if (prov !== hv.prov) { hv.prov = prov; app.requestDraw(); }
   });
   function drawHover(ctx, cam) {
@@ -333,7 +332,7 @@ export function install(app) {
       const tt = clock / 1000;
       collectLife(cam); // (a gesture too: never hidden)
       if (life.length && !lensOn()) drawLife(ctx, cam, tt, f);
-      if (!phone) drawHover(ctx, cam);
+      drawHover(ctx, cam);
       if (!still && ringing(t0)) drawRing(ctx, cam, (t0 - ring.at) / RING_MS);
       if (perf.push(performance.now() - t0) > 120) perf.shift();
     },
@@ -384,7 +383,6 @@ function injectStyle() {
 .hl-x:hover, .hl-x:focus-visible { color: var(--gold-bright); }
 .hl-open { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; font: inherit; padding: 3px 8px; }
 .hl-open:hover, .hl-open:focus-visible { background: rgba(201,164,92,.15); }
-.hl-note { color: var(--ink-dim); font-size: 10.5px; margin-top: 5px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .hl-card { width: min(230px, calc(100vw - 12px)); font-size: 11.5px; } .hl-note { display: none; } }`;
+.hl-note { color: var(--ink-dim); font-size: 10.5px; margin-top: 5px; }`;
   document.head.appendChild(s);
 }

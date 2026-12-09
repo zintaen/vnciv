@@ -1,23 +1,21 @@
 """Role-play memory while the player enters a scene (from the 2D map with --from-map), walks onto the street tiles and
-switches scenes (the travel legs were cut with the extras, owner 2026-12-08); on the phone profile (390×844 @3×, touch,
-CPU 4× throttled), or with --desktop on the desktop one (1440×900, no touch, no throttle): the role-play's gate since it
-became desktop-only (owner 2026-12-08: B ≤ 3072 MB, GPU ≤ 2048 MB, checks/130_roleplay.py). --atlas25d keeps the phone
-profile (the atlas's phone budget).
+switches scenes (the travel legs were cut with the extras, owner 2026-12-08) on the desktop profile (1440×900, no touch,
+no throttle; B ≤ 3072 MB, GPU ≤ 2048 MB, checks/130_roleplay.py).
 
-    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 300] [--gpu-budget 100]
-        [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot] [--desktop]
+    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 3072] [--gpu-budget 2048]
+        [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot]
         [--call-timeout s (240)] [--run-timeout min (40)]: a page or CDP call, or a journey, past these ends the run
         with "HUNG at step …" (exit 3)
     ... tools/perf_heap.py [base] --atlas25d   the map's view switch instead: 2D → the 2.5D atlas (ext/atlas25d) at
         phố cổ, a pan, out to 2D, in again, the A1 street view and back (the world released and built again)
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
-layer read web/dev/game and web/dev/country on localhost). The budget, medians of --runs journeys (the defaults: the phone's,
-owner 2026-12-01; the role-play's desktop gate passes --budget 3072 --gpu-budget 2048):
-  memory B ≤ 300 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
+layer read web/dev/game and web/dev/country on localhost). The budget, medians of --runs journeys (the role-play's
+desktop gate: --budget 3072 --gpu-budget 2048):
+  memory B ≤ 3072 MB: the true JS peak (the used heap just before each garbage collection, from the page's GC trace
     events, which fire inside long tasks too) + the ArrayBuffers held (the most after a step's forced GC: owner
     2026-12-07, B counts held memory after the step's GC) + the DOM side (the trace's embedder size);
-  GPU ≤ 100 MB: the tab's textures (every mip, compressed at their own bytes), buffers and render targets, counted at
+  GPU ≤ 2048 MB: the tab's textures (every mip, compressed at their own bytes), buffers and render targets, counted at
     the WebGL calls (GPU below), read at each step;
   --churn N: V8's "global consumed" (c), the mean of the runs (main() says why), no worse than N, a ratchet on
     allocation volume. (c) is V8's trigger for a full GC (ArrayBuffer bytes allocated since the last one, freed or
@@ -48,11 +46,10 @@ BASE = own_base(BASE, explicit=any(a.startswith("http") for a in args))
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 SWITCHES, SNAP = opt("--switches", 4), opt("--snapshot", "")
 CALL_S, RUN_MIN = opt("--call-timeout", 240), opt("--run-timeout", 40)  # (s per page / CDP call; minutes per journey: a hang fails loudly)
-RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)
+RUNS, BUDGET, GPU_BUDGET, CHURN = opt("--runs", 1), opt("--budget", 3072.0), opt("--gpu-budget", 2048.0), opt("--churn", 0.0)  # (medians of RUNS journeys; --churn: the (c) ratchet, 0 = none)
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
-ATLAS = "--atlas25d" in args
-DESKTOP = "--desktop" in args  # the desktop profile (1440×900, no throttle) in place of the phone
+ATLAS = "--atlas25d" in args  # (--desktop accepted as no-op for backwards compatibility)
 # the 2.5D atlas's own figures (its world: the country stream's tiles and street tiles, the layer's renderer)
 INFO25 = """(() => { const a = __app.atlas25d, r = __app.twofive?.layer?.renderer, m = r?.info.memory;
   return { scale: __app.cam.scale, mode: a?.stats.mode ?? null, tiles: a?.stats.tiles ?? null, streets: a?.stats.detail ?? null, q: a?.stats.q ?? null,
@@ -150,8 +147,7 @@ def run_once():
     at("launch")
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-precise-memory-info", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-        ctx = (b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True) if DESKTOP else  # (--desktop: the role-play's gate, owner 2026-12-08)
-               b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True))
+        ctx = b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True)
         pg = ctx.new_page()
         pg.evaluate, pg.goto = guarded(pg.evaluate, "evaluate"), guarded(pg.goto, "goto", 120)
         pg.wait_for_function, pg.wait_for_timeout = guarded(pg.wait_for_function, "wait_for_function"), guarded(pg.wait_for_timeout, "wait_for_timeout", 600)
@@ -176,10 +172,10 @@ def run_once():
                     if o: rss["peak"] = max(rss["peak"], int(o) / 1024)
                 time.sleep(0.1)
         threading.Thread(target=watch, daemon=True).start()
-        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1 if DESKTOP else 4})
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 1})
         pg.add_init_script(SAVE)
         pg.add_init_script(GPU)
-        # the peak a phone feels: performance.memory sampled every 100 ms (garbage included), reset after each step
+        # performance.memory sampled every 100 ms (garbage included), reset after each step
         pg.add_init_script("window.__pk=[0,0];setInterval(()=>{const m=performance.memory;if(m){__pk[0]=Math.max(__pk[0],m.usedJSHeapSize);__pk[1]=Math.max(__pk[1],m.totalJSHeapSize)}},100)")
         rows = []
 
@@ -293,8 +289,7 @@ def main():
 
 
 def atlas(pg, heap):
-    """--atlas25d: the map's 2D ↔ 2.5D ↔ A1 switches on the phone profile (?twofive=1: the models and the world even
-    on the test's software GL, as a phone's GPU draws them)."""
+    """--atlas25d: the map's 2D ↔ 2.5D ↔ A1 switches (?twofive=1: the models and the world even on software GL)."""
     at("atlas: open the 2D map")
     pg.goto(BASE + "?twofive=1#at=4131.5,1511,1000")
     pg.wait_for_function("window.__app && __app.cam && __app.cam.scale >= 39", timeout=180000)

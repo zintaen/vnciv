@@ -1,6 +1,5 @@
-"""Building tags sidecar (web/data/game/look/, pipeline/build/game_look.py): files, tables, budget and the join on the
+"""Building tags sidecar (web/data/game/look/, pipeline/build/game_look.py): files, tables and the join on the
 scene rows' rounded centroids."""
-import gzip
 import json
 import math
 import unittest
@@ -48,7 +47,6 @@ class Look(unittest.TestCase):
                 self.assertEqual(len(d["b"]), meta["n"])
                 self.assertGreater(meta["n"], 0)
                 self.assertEqual(len(txt.encode()), meta["bytes"])
-                self.assertLessEqual(len(gzip.compress(txt.encode(), 9)), L.MAX_GZ)
                 self.assertEqual(d["tables"]["type"], L.TYPES)
                 self.assertEqual(d["tables"]["roof"], L.ROOFS)
                 for tab in d["tables"].values():

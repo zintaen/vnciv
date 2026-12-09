@@ -115,10 +115,10 @@ dismount(me, scene);                                  // keeps the world positio
 * Textures (`tex/`, `tools/blender/chars_tex.py`, procedural, own work: no photographs or scans): skin detail in the
   MakeHuman UV layout (albedo multiplier + roughness, normal: pores, blotches, freckles, brow hairs, lip lines; the
   four skin tones stay in the vertex colours), a fabric atlas (cotton, silk, denim, khaki, hi-vis mesh, plastic, palm
-  weave, leather; albedo + roughness, normal), a hair strand atlas. WebP in two tiers, listed in `tex/lod.json`: "m"
-  (real: skin 512², fabric tiles 256², ~260 kB) and "s" (clean / phones: half, ~85 kB, albedo only). No KTX2 yet (no
-  encoder installed here: neither `toktx` nor `basisu`; documented and skipped until one is added); the look stream's
-  tiers can map onto s / m. Loaded in the background
+  weave, leather; albedo + roughness, normal), a hair strand atlas. WebP in tier `"m"` (skin 512², fabric tiles 256²),
+  listed in `tex/lod.json`. No KTX2 yet (no
+  encoder installed here: neither `toktx` nor `basisu`; documented and skipped until one is added); `"clean"` still
+  uses tier `"m"`. Loaded in the background
   after `loadChars()`; the people draw with vertex colours until they arrive.
 * "real" shading: roughness per material, a fine woven normal ripple on
   cloth, strand streaks on hair, a warm rim on skin; near figures get hair cards (alpha-tested strips with UVs on the strand atlas, a
@@ -132,7 +132,7 @@ dismount(me, scene);                                  // keeps the world positio
   512²: fine pores, warmth, brow hairs along the arch, lip texture and edge, lash line; roughness lower on the T-zone and
   lips). It is quantized in the people's box and bound to the character's skeleton; LOD0's head skin (`_FAB` 8) is
   discarded by a "hide" material variant and the face mesh draws over the overlap band (polygon offset). Loaded on the
-  first `face(true)`; phones and clean quality never load it. About 240 + 170 kB.
+  first `face(true)`; clean quality never loads it. About 240 + 170 kB.
 * Edges and age: garment edge loops are kept out of decimation and the neckline's edge follows a smoothed line round
   the neck; the child's scarf is a smooth tube round the collar; elders' skin is a little darker and less rosy and, in
   the face tier, carries fine forehead lines, crow's feet and lines under the eyes (normal only).
@@ -145,17 +145,16 @@ dismount(me, scene);                                  // keeps the world positio
 * Hands: `Pose.curl(g)` closes the fingers (0 open … 1 fist): grips on handlebars, steering wheel, hoe, stick and pole,
   a cup in `sit`, relaxed 0.22 elsewhere. `talk` moves the jaw.
 * Child: `walk_child` (1.45 m/s at reference size), `run_child` (3.6), `play` (two hops in place), aliased for `child`.
-* Quality: `loadChars()` starts "clean" when `navigator.deviceMemory ≤ 4`, `hardwareConcurrency ≤ 4` or a mobile UA,
+* Quality: `loadChars()` starts "clean" when `navigator.deviceMemory ≤ 4` or `hardwareConcurrency ≤ 4`,
   else "real"; `setCharQuality()` swaps the material of every live character (the look stream's benchmark may call it).
 * Sizes: each character is drawn at its `scale` (height). Seated clips (`seat` in the clip) are drawn at the reference
   size (scale 1), because the vehicles' and stool's seats are real; `play()` switches it.
 * AnimationMixer: one per character; clips are shared and bound by bone name (`SkeletonUtils.clone`); skinning runs on
   the GPU (three.js skinning, ≤ 4 bones per vertex). Hair meshes bind to the body's skeleton.
-* Crowds (`new Crowd(parent, {near: 8, nearR: 30, farR: 150, frames: 8, lod2R: 60, shadows: true})`; live.js: phones
-  lod2R 45 and no far shadows): the `near` closest within nearR are LOD0
+* Crowds (`new Crowd(parent, {near: 8, nearR: 30, farR: 150, frames: 8, lod2R: 60, shadows: true})`): the `near` closest within nearR are LOD0
   skinned characters (pooled per id, gait phase kept); the rest within farR are `InstancedMesh`es of baked LOD1 poses
   (`bakePose`: CPU-skinned once per character × clip × frame, default hair and hat, props merged in) with per-instance
-  paint A, paint B and skin tone (LOD2 and 4 frames beyond lod2R), scaled in over the last 10 % of farR so nobody pops. On phones use near ≈ 4, frames ≈ 4.
+  paint A, paint B and skin tone (LOD2 and 4 frames beyond lod2R), scaled in over the last 10 % of farR so nobody pops.
 * Seats: `sit` puts the hip joint `seat_hip` (0.09 m) over the kit's `stool_plastic` (0.30 m): place the character's
   origin at the stool's centre on the ground. Riding / driving are made for these vehicles' anchors only.
 * Known limits: rigid feet with heel / tip rockers; clothes are body shells with baked folds (no cloth simulation;

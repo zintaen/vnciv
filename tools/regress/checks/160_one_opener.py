@@ -5,7 +5,6 @@ CHECKS = [
     # --- one feature, one opener (Anh, 2026-11-30) ---
     dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",
          steps=one_opener_steps(), expect=ONE_EXPECT),
-    dict(name="one opener: phone, the same", url="?lang=en", vp=(390, 844), phone=True, steps=one_opener_steps(True), expect=ONE_EXPECT),
     dict(name="one opener: role-play, each dialog on one control (the settings' foot pills and the chat pill); the cut extras (passport, travel, notebook, quests, party: owner 2026-12-08) have none",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"),

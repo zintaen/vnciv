@@ -9,11 +9,11 @@ import { turnTo } from "../../../core/util.js";
 import { hk, kitDy } from "./houses.js";
 
 register("scene", { id: "animals", order: 960, build(w) {
-  const { C, phone, occ, half, allB, kitHouses, roadD, wet, block, sp, pl, pool, ground0, surface } = w;
+  const { C, occ, half, allB, kitHouses, roadD, wet, block, sp, pl, pool, ground0, surface } = w;
   // --- G1.6 animals where the land fits (illustrative, near the player): a dog in front of a shop now and then, chickens
   // by low houses (≤ 2 storeys), ducks on rivers and lakes, egrets at the water's edge, a buffalo with an egret on open
   // unbuilt ground of a town (< 6,000 buildings; no building within 40 m, no street within 30 m)
-  const ANIM = { dog: phone ? 4 : 8, chicken: phone ? 8 : 18, duck: phone ? 8 : 18, egret: phone ? 4 : 10, buffalo: phone ? 2 : 4 };
+  const ANIM = { dog: 8, chicken: 18, duck: 18, egret: 10, buffalo: 4 };
   const apool = new Map(); // kit model → pool
   w.animals = [];
   // divlife: which model fills a slot (dog, chicken, duck, egret, buffalo: the habitat the planner found) is the entity
@@ -53,7 +53,7 @@ register("scene", { id: "animals", order: 960, build(w) {
       add("buffalo", circle(bx, by, 2.5, 0.03)); add("egret", circle(bx + 2, by + 1, 0.4, 0.05));
     }
     // and in a town, a buffalo now and then walks across a village street, waiting at the kerb for the traffic (place.js)
-    if (allB.length < 6000 && !occ) for (const o of buffaloCrossings(C.roads, sp, x, y, seed + 5, phone ? 1 : 2)) add("buffalo", o);
+    if (allB.length < 6000 && !occ) for (const o of buffaloCrossings(C.roads, sp, x, y, seed + 5, 2)) add("buffalo", o);
     return out;
   }
   let lastAT = null;
@@ -85,7 +85,7 @@ register("scene", { id: "animals", order: 960, build(w) {
     kitLife() {
       for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, pool(a.geometry, a.material, ANIM[kind])); }
       if (apool.size && !w.animals.length) w.animals = planAnimals(pl[0], pl[1], 41);
-      for (const o of w.animals) if (!apool.has(o.kind) && needLevel(o.kind, 0)) { const a = getAsset(o.kind); if (a) apool.set(o.kind, pool(a.geometry, a.material, phone ? 8 : 18)); } // (catalog kinds: their packs load on need)
+      for (const o of w.animals) if (!apool.has(o.kind) && needLevel(o.kind, 0)) { const a = getAsset(o.kind); if (a) apool.set(o.kind, pool(a.geometry, a.material, 18)); } // (catalog kinds: their packs load on need)
     },
     lifeKinds() { w.animals = []; },
     lifeKindsAfter() { if (!w.animals.length && apool.size) w.animals = planAnimals(pl[0], pl[1], 41); },

@@ -148,5 +148,4 @@ const CSS = `
 .hm-ask { display: grid; gap: 6px; margin: 6px 0 4px; font-size: 13px; }
 .hm-ask select { font: inherit; padding: 4px 6px; min-height: 30px; }
 .hm-note { margin: 0 !important; font-size: 12px !important; color: var(--ink-dim) !important; }
-.welcome-card .hm { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--gold); border-radius: 6px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .hm-card { width: calc(100vw - 16px); max-width: none; } }`;
+.welcome-card .hm { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--gold); border-radius: 6px; }`;

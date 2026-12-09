@@ -7,8 +7,8 @@ import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
 register("scene", { id: "country", order: 990, build(w) {
-  const { opts, phone, C, half, base, scene } = w;
-  w.countryReady = opts.stream || phone || !C.map ? Promise.resolve(null) : w.gate.then(() => import("../country.js")).then(async (K) => {
+  const { opts, C, half, base, scene } = w;
+  w.countryReady = opts.stream || !C.map ? Promise.resolve(null) : w.gate.then(() => import("../country.js")).then(async (K) => {
     const man = await K.loadManifest(), { tiles } = await K.around(C.map.x, C.map.y, C.map, { far: 40, split5: 25, split7: 9, treeRange: 10, houseRange: 10 });
     if (w.disposed) return null;
     const edge = half + 580, mat = new MeshLambertMaterial({ vertexColors: true }), tr = [], hs = [];

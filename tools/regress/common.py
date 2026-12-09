@@ -121,8 +121,7 @@ PRESET_EXPECT = " && ".join(
     f"S.{k}[0]==={','.join(sorted(v)) + '|'!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
 ) + " && S.custom.join()===',true,0' || (console.log(JSON.stringify(S)), false)"
 # "One feature, one opener" (Anh, 2026-11-30): every visible control that opens a feature carries data-opens="<feature>";
-# no value may be on two visible elements at once (the phone row's 🎬 🎮 🔍 ⋯ and the ⋯ menu's 📊 are the top bar's
-# controls in the phone layout: only one of each pair is ever visible). GONE: the second openers removed that day.
+# no value may be on two visible elements at once. GONE: the second openers removed that day.
 GONE = ("#yields, [data-report], .cp-share, [data-share], .an-share, .an-open, .an-lg, .help-open, .wc-tour, .cv-hub, "
         "#city-panel [data-pedia], .tl-story, .tl-borders, .npc-story, .lv-cal, .tlx-vid, .yr-advisor, .gm-go, [data-x=acct], button.gm-pmap, button.gm-jr, "
         ".jr-end [data-act=video], .jr-end [data-act=cal], .ml-row[data-toggle=lang]")
@@ -150,14 +149,11 @@ ONE_STATES = [("rest", []), ("more", [("click", "#btn-more"), ("wait", 300)]), (
               ("city", [("js", "location.hash='#city=HN'"), ("until", "__app.state.selectedCity?.id === 'HN' && !document.getElementById('city-panel').hidden", 20000)])]
 
 
-def one_opener_steps(phone=False):
+def one_opener_steps():
     steps = [("settle",)]
     for name, st in ONE_STATES:
         for x in st:
-            if phone and x[0] == "click" and x[1] in ("#btn-more", "#btn-data"):
-                steps += [("click", "#btn-more-b")] + ([("click", "#btn-data-m")] if x[1] == "#btn-data" else [])
-            else:
-                steps.append(x)
+            steps.append(x)
         steps.append(("save", name, ONE_OPENER))
     return steps
 
@@ -243,16 +239,12 @@ STILL = ("(() => { const k = [...document.querySelectorAll('" + FLOATING + "')]"
 
 def overlaps(w, h):
     steps = []
-    # phones: a sheet opened over the province sheet stacks on it on purpose (the season calendar, like a dock; its
-    # handle and z-order follow, round 18), and the rice card rides above the sheet's top edge
-    # (sheets only where the app is in its phone layout, api.js PHONE_QUERY: a 768-820 px tablet has docks and cards)
-    sheets = w <= 700 or (h <= 500 and w <= 1000)
-    allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"], ["#city-panel", ".an-dock"], [".xp-cal.app-sheet", ".an-dock"]] if sheets else [])  # and the data hub sheet, the same way
+    allow = OVERLAP_ALLOW
     for name, link, js in OVERLAP_STATES:
         steps += [("goto", link)] + ([("js", js)] if js else []) + [("wait", 300), ("until", STILL, 20000)]
         steps += [("save", name, f"{OVERLAP}({allow!r})")]
     return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, province, journeys, data hub, guide, pair, split)",
-                vp=(w, h), phone=w < 900, steps=steps,
+                vp=(w, h), steps=steps,
                 expect="Object.values(S).every((l) => !l.length) || (console.log(JSON.stringify(Object.fromEntries(Object.entries(S).filter(([, l]) => l.length)))), false)")
 
 

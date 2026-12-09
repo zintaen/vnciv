@@ -3,8 +3,8 @@
 import { register } from "../registry.js";
 
 register("scene", { id: "signs", order: 970, at: { dispose: 0 }, build(w) {
-  const { C, occ, sp, surface, scene, phone } = w;
+  const { C, occ, sp, surface, scene } = w;
   const reSign = () => { w.kitAt = null; if (w.lastView && !w.disposed) w.view(...w.lastView, true); };
-  if (C.coreRoads && !occ) import("../world/signs.js").then((m) => { if (w.disposed) return; w.signs = m.createSigns(C.coreRoads, sp, surface, scene, phone, reSign); reSign(); }).catch((e) => console.warn("game: no street signs", e));
+  if (C.coreRoads && !occ) import("../world/signs.js").then((m) => { if (w.disposed) return; w.signs = m.createSigns(C.coreRoads, sp, surface, scene, reSign); reSign(); }).catch((e) => console.warn("game: no street signs", e));
   return { dispose: () => w.signs?.dispose() };
 } });

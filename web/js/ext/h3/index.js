@@ -58,7 +58,7 @@ export function install(app) {
   function pickLevel() {
     const m = st.man, cam = app.cam;
     if (!m || !(cam.scale > 0)) return null;
-    const max = (app.isMobile?.() && m.budget.max_cells_phone) || m.budget.max_cells;
+    const max = m.budget.max_cells;
     let best = null;
     for (const lv of m.levels) if ((cam.w * cam.h) / (lv.avg_cell_km2 * 25 * cam.scale ** 2) <= max) best = lv;
     return best;

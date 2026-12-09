@@ -31,8 +31,8 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
 /** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
  *  its values, the scenes' defaults. */
-export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, every_m_phone: 24, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 38, sides: [-1], r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
-export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
+export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2, 3, 4], every_m: 38, sides: [-1], r: 0.2 } }; // (lamps: every street to residential, owner 2026-12-08)
+export function furniture(C, rows, sp, r, F = FURNITURE) {
   const half = C.half_m, trees = [], poles = [], lamps = [], T = F.trees, P = F.poles, L = F.lamps;
   // nearest the scene's centre first: the caps cut the outskirts, not whichever streets the data listed first (by class:
   // the centre's tertiary streets, Saigon's Nguyễn Huệ among them, came after the cap)
@@ -41,10 +41,10 @@ export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
   // (the trunks and posts are the first things on the ground, one apart from another: everything else stands round them)
   const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row) => { if (occ.hit(x, y, rr, null, -0.2)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
   occ.set("street", []);
-  for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
-  streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
-  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: phone ? 500 : 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h]));
-  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 2400, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
+  for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
+  streetSpots(rows, sp, { cls: T.classes, every: T.every_m, side: T.sides, cap: 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h]));
+  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: 2400, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
   return { trees, poles, lamps };
 }
 
@@ -164,10 +164,10 @@ export function stalls(C, sp) {
 
 /** Circling crowds at the markets and landmarks (logic.js planCrowd), less any whose loop (±15 %, checked every metre or so) touches a
  *  carriageway, a building or water. */
-export function crowds(C, sp, phone = false) {
+export function crowds(C, sp) {
   const out = [];
-  (C.markets || []).forEach((m, k) => out.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k)));
-  for (const l of C.landmarks || []) out.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + out.length));
+  (C.markets || []).forEach((m, k) => out.push(...planCrowd(m.x, m.y, 14, 14, 100 + k)));
+  for (const l of C.landmarks || []) out.push(...planCrowd(l.x, l.y, 8, 20, 300 + out.length));
   const ok = (o) => { const n = Math.ceil(o.rad * 7.3); for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832; for (const f of [0.85, 1, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (sp.wet(x, y) || sp.hit(x, y, 0.3) || sp.clear(x, y) < 0.3) return false; } } return true; };
   return out.filter(ok);
 }

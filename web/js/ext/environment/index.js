@@ -365,8 +365,7 @@ export function install(app) {
 .slr-panel input[type=range]{width:100%;margin:6px 0 0;accent-color:${COLOR};--range:${COLOR}}
 .slr-ticks{display:flex;justify-content:space-between;color:var(--ink-dim);margin-bottom:4px}
 .slr-stats{margin:2px 0;font-variant-numeric:tabular-nums}.slr-top{display:flex;flex-wrap:wrap;gap:2px 10px;color:var(--ink-dim)}
-.slr-top b,.slr-stats b{color:var(--ink)}.slr-note{color:var(--ink-dim);margin-top:4px;font-size:10px}
-@media (max-width:640px){.slr-panel{width:auto;margin:0 8px}}`;
+.slr-top b,.slr-stats b{color:var(--ink)}.slr-note{color:var(--ink-dim);margin-top:4px;font-size:10px}`;
   document.head.appendChild(style);
 
   // The share image names the tint (its caption has no other key for it).

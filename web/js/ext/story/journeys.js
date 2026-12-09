@@ -713,19 +713,7 @@ function injectStyle() {
 .jr-game { display: inline-grid; justify-items: start; text-align: left; }
 .jr-sub { display: block; font-size: 11px; opacity: .85; }
 .jr-sub:empty { display: none; }
-body.jr-on #minimap-wrap, body.jr-on #btn-minimap, body.jr-on .rp-bar, body.jr-plain #lens-area { display: none !important; }
-.no-motion .jr-body, .no-motion .jr-facts li { transition: none; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
-  .jr-lib-bg { padding: 0; }
-  .jr-lib { width: 100%; max-height: 100vh; max-height: 100dvh; height: 100%; border-radius: 0; }
-  .jr-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  .jr-blurb { display: none; }
-  .jr-card { bottom: 8px; padding: 0 10px 7px; max-height: 42vh; }
-  .jr-title { font-size: 16px; }
-  .jr-body { min-height: 0; }
-  .jr-chap .lbl, .jr-hour { display: none; }
-  /* a phone has room for the map and the card only: the legend waits until the journey ends */
-  body.jr-on #legend { display: none !important; }
-}`;
+body.jr-on #minimap-wrap, body.jr-on .rp-bar, body.jr-plain #lens-area { display: none !important; }
+.no-motion .jr-body, .no-motion .jr-facts li { transition: none; }`;
   document.head.appendChild(el);
 }

@@ -11,8 +11,8 @@
 * hair_{tier}.webp      a strand atlas for hair cards: rgb = shade along / across the strands, a = coverage.
 * face_f.webp / facen_f.webp  the face tier ("f", real quality, figures near the eye only): head UVs of
                         humans.Dresser.face(): albedo detail + roughness, normal.
-Tiers: "s" (phones, half size), "m", and "f" (faces, loaded on demand); tex/lod.json lists files, sizes and bytes (the look stream's tiers can map
-"clean" → s, "real" → m). Deterministic (fixed seeds).
+Tiers: "m" (desktop), and "f" (faces, loaded on demand); tex/lod.json lists files, sizes and bytes.
+Deterministic (fixed seeds).
 """
 import json
 import os
@@ -275,7 +275,7 @@ def face_tex(n):
 def main():
     os.makedirs(OUT, exist_ok=True)
     files = {}
-    for tier, sz, t in (("m", 512, 256), ("s", 256, 128)):  # skin size, fabric tile size
+    for tier, sz, t in (("m", 512, 256),):  # skin size, fabric tile size
         R = region_maps(sz)
         a, nm = skin(sz, R)
         files[f"skin_{tier}"] = dict(file=f"skin_{tier}.webp", size=[sz, sz], bytes=save(a, f"skin_{tier}.webp"))
@@ -289,7 +289,7 @@ def main():
     files["face_f"] = dict(file="face_f.webp", size=[1024, 1024], bytes=save(fa, "face_f.webp", 78))
     files["facen_f"] = dict(file="facen_f.webp", size=[1024, 1024], bytes=save(fn_[::2, ::2], "facen_f.webp", 75))
     files["facen_f"]["size"] = [512, 512]
-    tiers = {t: {k[:-2]: v for k, v in files.items() if k.endswith("_" + t)} for t in ("s", "m", "f")}
+    tiers = {t: {k[:-2]: v for k, v in files.items() if k.endswith("_" + t)} for t in ("m", "f")}
     lod = {"format": "webp (rgba; a = roughness for skin and fabric, coverage for hair); normals tangent-space, +y up",
            "source": "tools/blender/chars_tex.py: procedural, own work (no photographs, scans or third-party images)",
            "fabrics": FABRICS, "fabric_grid": [4, 2], "tiers": tiers,

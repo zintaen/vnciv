@@ -51,11 +51,10 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 Iconic Vietnamese objects and small structures, made close to the real thing in `tools/blender/vnkit_c.py`
 (+ `vnkit_c_road.py`, `vnkit_c_boat.py`, `vnkit_c_street.py`; each file cites the published dimensions it uses, and
 marks estimates). They replace existing ids in place (same id, pack and paints) or join the `culture-*` packs (street,
-village, home, water, rail: loaded by need, not in `core`). Phones load the LOD1 file of the heavy packs instead
-(`lod/<pack>-l1.glb.gz` from lod.json, made by `tools/lod.py`, through assets.js `setLite`; DATA_CONTRACTS "Culture objects"). Materials are our own named values (`vnkit_lib.MAT`: colour, roughness, metalness → GLB `_RM`, kit.json
+village, home, water, rail: loaded by need, not in `core`). Coarser LOD levels load on demand
+(`lod/<pack>-l<N>.glb.gz` from lod.json, made by `tools/lod.py`). Materials are our own named values (`vnkit_lib.MAT`: colour, roughness, metalness → GLB `_RM`, kit.json
 `pbr`), with baked AO and wear; no third-party meshes or textures, no brands, logos or text (number plates, signboards,
-câu đối and the cổng làng plaque are blank). Budgets: two-wheelers ≤ 5000 tris, other vehicles, boats and rail cars
-≤ 6000, hand props ≤ 1500, others ≤ 9000, cây đa ≤ 12000 (assets.test.mjs). The QCVN 41 signs and
+câu đối and the cổng làng plaque are blank). The QCVN 41 signs and
 street-name plates stay the `nature` pack ones (they carry plate text slots for core data).
 
 Rank rule (`python3 tools/culture3d_rank.py`, models made in this order): score = 3 × drawn (the game already draws the
@@ -112,9 +111,9 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 ## Plants on leaf cards (stream real3)
 
 The trees, palms, bamboo and crops (tools/blender/vnkit_c_foliage.py, which replaces their ids in place) are real
-trunks and limbs with alpha-cut leaf cards on one foliage atlas, `tex/foliage-1024.webp` / `foliage-512.webp`
+trunks and limbs with alpha-cut leaf cards on one foliage atlas, `tex/foliage-1024.webp`
 (`tex/foliage.json`; original procedural art, tools/foliage_tex.py, layout tools/blender/foliage_atlas.py; the game
-takes the largest tier ≤ lod.json `budgets.tiers[tier].maxTex`). Every plant carries GLB `_WIND` (bend, flutter; the
+takes the largest tier ≤ lod.json `budgets.tiers.real.maxTex`). Every plant carries GLB `_WIND` (bend, flutter; the
 wind of assets.js `WIND`), leaf cards `TEXCOORD_0`. tools/lod.py thins the cards (not collapsed) and ends each plant
 3 m or taller in an impostor: two crossed cards textured from renders of LOD0 in `lod/<pack>-imp.webp`
 (tools/blender/impostor.py). The lazy pack `cover` holds the ground cover the role-play instances (2 × 2 m rice
@@ -124,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 7873 kB)
+## Assets (mirrors kit.json; total 7914 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -731,13 +730,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `vendor_ganh_fruit` | 1.1×1.9×2.1 | 794 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
 | `vendor_ganh_flowers` | 1.2×1.9×2.2 | 754 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
 
-### `trees` — trees.glb.gz, 113.6 kB (6 assets)
+### `trees` — trees.glb.gz, 154.8 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_bang` | 10.7×10.6×10.1 | 1192 | — | cây bàng (Terminalia catappa): short trunk, branches in whorled horizontal tiers (pagoda form) carrying layers of large leaves; ~10 m street tree (the species reaches 10-25 m) |
-| `tree_sao` | 8.3×16.7×8.9 | 864 | — | cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982) |
-| `tree_dau` | 10.6×24.8×9.8 | 970 | — | cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m) |
+| `tree_bang` | 10.3×10.7×10.2 | 2692 | — | cây bàng (Terminalia catappa): buttressed trunk, whorled pagoda boughs with multi-order curved limbs and upturned twigs carrying layered large leaves; ~10 m street tree (the species reaches 10-25 m) |
+| `tree_sao` | 9.0×16.3×8.9 | 1308 | — | cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982) |
+| `tree_dau` | 10.5×24.8×10.3 | 1414 | — | cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m) |
 | `palm_coconut` | 9.2×10.0×9.1 | 1308 | — | dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 21 pinnate fronds 4-5 m long, two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m) |
 | `palm_royal` | 7.4×14.3×7.5 | 814 | — | cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m |
 | `bamboo_clump` | 9.7×10.5×9.4 | 1206 | — | bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m) |

@@ -378,17 +378,17 @@ float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 // albedo multiplied by the paints, tangent normals; uv in metres → repeat 1 / tile_m. Missing or unsupported: plain paints.
 const TEX = { plaster: 2, tiles: 1.6, glass: 6, asphalt: 4, paving: 3.2, grass: 3 };
 /** The detail textures loadTextures fetches (after the first frame): [[name, kind, file under assets/game/tex/]…];
- * phones the albedos only; KTX2 where the page allows the Basis transcoder (basis/), else the WebP twins. */
-export const detailFiles = (phone, ktx) => Object.keys(TEX).flatMap((name) => (phone || name === "glass" ? ["albedo"] : ["albedo", "normal"]).map((kind) => [name, kind, `${name}_${kind}.${ktx ? "ktx2" : "webp"}`]));
-async function loadTextures(renderer, phone) {
+ * KTX2 where the page allows the Basis transcoder (basis/), else the WebP twins. */
+export const detailFiles = (ktx) => Object.keys(TEX).flatMap((name) => (name === "glass" ? ["albedo"] : ["albedo", "normal"]).map((kind) => [name, kind, `${name}_${kind}.${ktx ? "ktx2" : "webp"}`]));
+async function loadTextures(renderer) {
   // KTX2 where the page and browser allow the Basis transcoder (world/ktx2.js), else (or when a file fails) the WebP twin
   const ktx = ktxOK(), base = new URL("assets/game/tex/", document.baseURI).href; // (page-relative: the built bundle moves the modules)
   const { TextureLoader } = await import("../../../vendor/three/three.module.js");
   const webp = (file) => new TextureLoader().loadAsync(base + file.replace(/\.ktx2$/, ".webp")).then((t) => { if (/_albedo/.test(file)) t.colorSpace = SRGBColorSpace; return t; });
   const out = {};
-  await Promise.all(detailFiles(phone, ktx).map(([name, kind, file]) => (ktx ? loadKTX2(base + file).catch(() => webp(file)) : webp(file)).then((t) => {
+  await Promise.all(detailFiles(ktx).map(([name, kind, file]) => (ktx ? loadKTX2(base + file).catch(() => webp(file)) : webp(file)).then((t) => {
     const tile = TEX[name];
-    t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = phone ? 2 : 8;
+    t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = 8;
     (out[name] ||= {})[kind] = t;
   }).catch((e) => console.warn("game: texture", name, kind, e))));
   return out;

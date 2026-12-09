@@ -1,20 +1,20 @@
 """The 2.5D atlas's first readiness (ext/atlas25d): from a deep link at phố cổ (#at=…,160), the ms from the band's start
 (zoom ≥ 30) to the first tile, the view covered, the zoom limit raised to 160 and the world drawn at 160; cold cache.
 
-    uv run --with playwright python tools/atlas25d_ready.py BASE [swiftshader|metal] [phone] [cdn "&game_tiles=r2&country_tiles=r2"]
+    uv run --with playwright python tools/atlas25d_ready.py BASE [swiftshader|metal] [cdn "&game_tiles=r2&country_tiles=r2"]
 
 metal: this machine's GPU (real hardware; target ≤ 5 s on desktop); swiftshader: the headless software renderer the
 regress runs use (~35-55 s: the software GL, not the data). cdn: the archives from tiles.atlasvn.online, as the live
 site reads them (that CDN answers CORS for the live origin only: the same bytes, with the header a local origin needs).
-Measured 2026-12-02 (Apple M5): local archives 2.3 s; CDN 3.4-3.8 s desktop, 2.6 s phone; swiftshader 36.6 s.
+Measured 2026-12-02 (Apple M5): local archives 2.3 s; CDN 3.4-3.8 s desktop; swiftshader 36.6 s.
 """
 import json, sys, time
 from playwright.sync_api import sync_playwright
-base = sys.argv[1]; gl = sys.argv[2] if len(sys.argv) > 2 else "swiftshader"; phone = "phone" in sys.argv; q = next((a for a in sys.argv[3:] if a.startswith("&")), "")
+base = sys.argv[1]; gl = sys.argv[2] if len(sys.argv) > 2 else "swiftshader"; q = next((a for a in sys.argv[3:] if a.startswith("&")), "")
 args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if gl == "swiftshader" else ["--use-angle=metal", "--enable-gpu", "--ignore-gpu-blocklist"]
 with sync_playwright() as p:
     b = p.chromium.launch(args=args)
-    ctx = b.new_context(viewport={"width": 390, "height": 844} if phone else {"width": 1440, "height": 900}, device_scale_factor=2 if phone else 1, is_mobile=phone, has_touch=phone, bypass_csp=True)
+    ctx = b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1, is_mobile=False, has_touch=False, bypass_csp=True)
     pg = ctx.new_page()
     def cors(route):
         r = route.fetch(); route.fulfill(response=r, headers={**r.headers, "access-control-allow-origin": "*", "access-control-expose-headers": "ETag,Content-Range,Content-Length,Accept-Ranges"})
@@ -30,6 +30,6 @@ with sync_playwright() as p:
     T = pg.evaluate("__T")
     gpu = pg.evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'); const e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : '?'; })()")
     first = lambda f: next((r[0] for r in T if f(r)), None)
-    print(json.dumps({"gpu": gpu[:60], "phone": phone, "q": q, "first_tile_ms": first(lambda r: r[1] > 0), "cover1_ms": first(lambda r: r[4] == 1), "max160_ms": first(lambda r: r[5] >= 160),
+    print(json.dumps({"gpu": gpu[:60], "q": q, "first_tile_ms": first(lambda r: r[1] > 0), "cover1_ms": first(lambda r: r[4] == 1), "max160_ms": first(lambda r: r[5] >= 160),
                       "world_ms": first(lambda r: r[6] == "world"), "tiles_at_max": next((r[1] for r in T if r[5] >= 160), None), "last": T[-1] if T else None}))
     b.close()

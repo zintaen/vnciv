@@ -44,13 +44,13 @@ CHECKS = [
     # steps while the zoom rests (owner 2026-11-30: figures kept their size through a pinch and snapped at its end); a
     # trackpad stream (small deltas, momentum, stop) over the cached map's symbol-scale stamps (icons, trees past
     # GROW_RPX), which no longer grow with the scaled bitmap and shrink back at the settle (main.js drawSymbols)
-    *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp, phone=phone,
+    *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp,
            steps=[DAY, ("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
                   ("until", "!!window.__ZC", 120000)],
            expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
-      for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
-                                                  ("wheel", "models", "?twofive=1", (1440, 900), False, [0.9, 3], 0),
-                                                  ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
+      for how, path, url, vp, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), [0.9, 3], 0),
+                                          ("wheel", "models", "?twofive=1", (1440, 900), [0.9, 3], 0),
+                                          ("trackpad", "the cached map's icons and upright art", "", (1440, 900), [3, 10], 50)]],
     # the wheel (owner 2026-12-06, the Google Maps way): a trackpad's two-finger scroll (small pixel deltas, sideways too)
     # pans and keeps the zoom; a pinch (ctrlKey wheel) zooms; a mouse wheel (tens of px a notch, or lines) zooms
     dict(name="wheel: a trackpad scroll pans, a pinch and a mouse wheel zoom (2D map)", url="#at=4131,1511,6",
@@ -99,16 +99,6 @@ CHECKS = [
     sweep("Hoàng Sa's islets are drawn from their OpenStreetMap outlines (islands2d), not as hex pills",
           [dict(x=7560, y=3702, s=3.2)],
           "!F[0].error && F[0].seams.length === 0 && (__app.islands2d?.count ?? 0) > 1000"),
-    # progressive static paint on a phone (main.js renderStaticSoon / pan prefetch, render/map.js glyph and city steps,
-    # STATIC_DPR 2): a fast drag over the region zoom never blocks the main thread for long (origin/main: ~340 ms)
-    dict(name="phone: a drag at region zoom never blocks the main thread for long (progressive static paint)", vp=(390, 844), phone=True,
-         url="#at=4131,1511,25",
-         steps=[("wait", 4000, "the load's own long tasks end before the drag's are counted"),
-                ("js", "(async () => { const cam = __app.cam, lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) lt.push(e.duration); }).observe({ type: 'longtask' });"
-                       " const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let k = 0; k < 24; k++) { cam.x += 50 / cam.scale; __app.requestDraw(); await raf(); await raf(); }"
-                       " await new Promise((r) => setTimeout(r, 1500)); window.__LT = Math.max(0, ...lt); })()"),
-                ("until", "window.__LT != null", 30000)],
-         expect="window.__LT < 200 || (console.log('longest task', __LT), false)"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
     # round 20: the overlay states (all 0 frames unfocused then)
     idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=tet&js=3"),

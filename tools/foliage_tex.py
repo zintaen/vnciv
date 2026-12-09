@@ -3,8 +3,7 @@ fronds, banana leaves, bamboo, pine needles, broadleaf clusters, rice, grass, re
 
   uv run --with numpy --with pillow python tools/foliage_tex.py [--png DIR]
 
-Writes web/assets/game/tex/foliage-1024.webp and foliage-512.webp (+ foliage.json, the tiers assets.js picks from by
-lod.json budgets.tiers[tier].maxTex). Layout: tools/blender/foliage_atlas.py. The albedo is near-neutral with a light
+Writes web/assets/game/tex/foliage-1024.webp (+ foliage.json). Layout: tools/blender/foliage_atlas.py. The albedo is near-neutral with a light
 green cast (sRGB-encoded values used as they are, like the kit's vertex colours: the model's vertex colour gives the
 hue and the instance paint, the map gives the leaf shapes, veins and light/dark halves); alpha is the leaf mask (the
 material alpha-tests it). Transparent texels carry their neighbours' colour, so mipmaps keep no dark fringe."""
@@ -281,7 +280,7 @@ def main():
     big = paint()
     OUT.mkdir(parents=True, exist_ok=True)
     tiers = []
-    for size in (1024, 512):
+    for size in (1024,):
         im = bleed(down(big, size))
         f = f"foliage-{size}.webp"
         im.save(OUT / f, "WEBP", quality=86, alpha_quality=100, method=6)

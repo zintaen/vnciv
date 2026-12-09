@@ -70,41 +70,40 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
   }`;
 
 /**
- * The chain for `renderer`. opts: {phone}. Returns {render(scene, camera, focus, labels), setSize(w, h), setNight(f),
+ * The chain for `renderer`. Returns {render(scene, camera, focus, labels), setSize(w, h), setNight(f),
  * dispose()}; focus = the camera's distance to the player (m), labels = draw layer 1 after the chain.
  */
-export function postChain(renderer, { phone = false } = {}) {
+export function postChain(renderer) {
   const tri = new BufferGeometry();
   tri.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const quad = new Mesh(tri), cam = new OrthographicCamera();
   quad.frustumCulled = false;
   const mat = (frag, u, o = {}) => new ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, ...o });
   const rt = (o = {}) => new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, ...o });
-  const useAO = !phone;
   // 2x multisampling, not 4x: 4x on this half-float target was ~150 MB of GPU memory on a Retina view; 2x keeps thin
   // lines (a stop line 50 m off) whole. No smoothing pass in the composite: it blurred texture detail (#121)
-  const sceneRT = rt({ depthBuffer: true, samples: phone ? 0 : 2 });
+  const sceneRT = rt({ depthBuffer: true, samples: 2 });
   sceneRT.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
   sceneRT.depthTexture.minFilter = sceneRT.depthTexture.magFilter = NearestFilter;
-  const aoRT = useAO ? rt({ type: UnsignedByteType }) : null;
+  const aoRT = rt({ type: UnsignedByteType });
   const h2 = rt(), h4 = rt(), b8 = rt(), b16 = rt(), b32 = rt();
   const down = mat(DOWN, { src: { value: null }, px: { value: new Vector2() }, thr: { value: 0 } });
   const up = mat(UP, { src: { value: null }, px: { value: new Vector2() } }, { blending: AdditiveBlending });
   const ao = mat(AO, { tDepth: { value: sceneRT.depthTexture }, projInv: { value: new Matrix4() }, res: { value: new Vector2() }, radius: { value: 1.4 }, py: { value: 1 } });
   const comp = mat(COMP, {
-    tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT?.texture || null }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
-    aoPx: { value: new Vector2() }, useAO: { value: useAO ? 0.85 : 0 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: phone ? 0.7 : 1 }, bloom: { value: 0.6 },
+    tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT.texture }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
+    aoPx: { value: new Vector2() }, useAO: { value: 0.85 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: 1 }, bloom: { value: 0.6 },
     sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
-  let thr = 1.6, aoOn = useAO, bloomK = 1, nf = 0, df = 0;
+  let thr = 1.6, aoOn = true, bloomK = 1, nf = 0, df = 0;
   return {
-    /** The look (look/shade.js): ao on/off (desktop only), dof strength, tilt = the miniature's top/bottom blur, bloom
+    /** The look (look/shade.js): ao on/off, dof strength, tilt = the miniature's top/bottom blur, bloom
      * scale, vignette. Values left out are kept. */
     setFx({ ao, dof, tilt, bloom, vignette } = {}) {
-      if (ao != null) { aoOn = useAO && ao; comp.uniforms.useAO.value = aoOn ? 0.85 : 0; }
+      if (ao != null) { aoOn = ao; comp.uniforms.useAO.value = aoOn ? 0.85 : 0; }
       if (dof != null) comp.uniforms.dof.value = dof;
       if (tilt != null) comp.uniforms.tilt.value = tilt;
       if (bloom != null) { bloomK = bloom; this.setNight(nf, df); }

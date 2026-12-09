@@ -24,7 +24,7 @@
 #   Piper nigrum (hồ tiêu): trained on 3-4 m posts (FAO 2007 / Tây Nguyên practice); rice (Oryza sativa): transplanted
 #     hills ~20 x 20 cm, plants 0.15 m at transplanting to ~1 m at heading (IRRI Rice Knowledge Bank).
 import random as F_random
-from math import sqrt as F_sqrt
+from math import cos as F_cos, sin as F_sin, sqrt as F_sqrt
 
 from foliage_atlas import uv as F_uv  # noqa: E402
 
@@ -84,6 +84,105 @@ def F_limb(A, pts, r0, r1, col=F_BARK, seg=5):
     A.add(sweep(pts, [r0 + (r1 - r0) * i / (n - 1) for i in range(n)], seg), col)  # noqa: F821
 
 
+# Organic branching helpers (Murray/pipe-model radius tapering, curved multi-segment limbs,
+# recursive multi-order forks) referenced from princeton-vl/infinigen
+# (BSD 3-Clause, src/infinigen/assets/objects/trees/tree.py).
+def F_pipe_radii(r_parent, weights, exp=2.3):
+    """Split parent radius across child branches via Murray/pipe-model scaling (sum r_i**exp == r_parent**exp)."""
+    if r_parent <= 0 or not weights:
+        return []
+    w = [max(1e-6, float(x)) for x in weights]
+    total = sum(w)
+    return [r_parent * (x / total) ** (1.0 / exp) for x in w]
+
+
+def F_curved_pts(p0, p1, arch=0.0, lift=0.0, bend=0.0, steps=4, rnd=None):
+    """Multi-segment branch centerline from p0 to p1 with mid-span arch/sag, tip lift, and gentle lateral bend."""
+    steps = max(2, int(steps))
+    d = F_v(p1, p0, -1.0)
+    horiz_len = F_sqrt(d[0] * d[0] + d[2] * d[2])
+    if horiz_len > 1e-4:
+        side = (-d[2] / horiz_len, 0.0, d[0] / horiz_len)
+    else:
+        side = (1.0, 0.0, 0.0)
+    phase = rnd.uniform(-0.35, 0.35) if rnd is not None else 0.0
+    pts = []
+    for k in range(steps + 1):
+        t = k / steps
+        q = F_v(p0, d, t)
+        bell = 4.0 * t * (1.0 - t)
+        dy = arch * bell + lift * (t ** 1.8)
+        lat = bend * bell * (1.0 + phase * F_sin(3.14159 * t))
+        pts.append((q[0] + side[0] * lat, q[1] + dy, q[2] + side[2] * lat))
+    return pts
+
+
+def F_branch_node(A, rnd, p0, p1, r0, r1, col=F_BARK, order=1, max_order=3, arch=0.0, lift=0.0,
+                  bend=0.0, forks=2, seg=5, tip_fork=True, sub_tip_fork=True, tips=None):
+    """Recursive multi-order tapered branch & twig builder returning terminal twig (pos, dir) pairs."""
+    if tips is None:
+        tips = []
+    steps = 3 if order == 1 else 2 if order == 2 else 1
+    pts = F_curved_pts(p0, p1, arch=arch, lift=lift, bend=bend, steps=steps, rnd=rnd)
+    r0_safe = max(0.012, float(r0))
+    r1_safe = max(0.008, min(r0_safe * 0.92, float(r1)))
+    F_limb(A, pts, r0_safe, r1_safe, col=col, seg=seg)
+    span = F_v(pts[-1], pts[0], -1.0)
+    L = F_sqrt(span[0] * span[0] + span[1] * span[1] + span[2] * span[2])
+    if L < 0.05 or order >= max_order:
+        tips.append((pts[-1], F_n(span) if L > 1e-4 else F_UP))
+        return tips
+    horiz = (span[0], 0.0, span[2])
+    hlen = F_sqrt(horiz[0] * horiz[0] + horiz[2] * horiz[2])
+    if hlen < 1e-4:
+        horiz = (1.0, 0.0, 0.0)
+        hlen = 1.0
+    hx, hz = horiz[0] / hlen, horiz[2] / hlen
+    side_xz = (-hz, 0.0, hx)
+    if forks > 0:
+        fracs = [0.42 + 0.36 * idx / max(1, forks - 1) for idx in range(forks)] if forks > 1 else [0.56]
+        for idx, f in enumerate(fracs):
+            u = f * (len(pts) - 1)
+            k = min(len(pts) - 2, int(u))
+            frac = u - k
+            bp = F_v(pts[k], F_v(pts[k + 1], pts[k], -1.0), frac)
+            br = r0_safe + (r1_safe - r0_safe) * f
+            _, cr = F_pipe_radii(br, (1.0, 0.58))
+            cr = max(0.010, min(br * 0.72, cr))
+            sgn = 1.0 if (idx + order) % 2 == 0 else -1.0
+            lat = sgn * rnd.uniform(0.58, 0.88)
+            sub_dir = F_n((
+                hx * 0.80 + side_xz[0] * lat,
+                rnd.uniform(0.08, 0.30),
+                hz * 0.80 + side_xz[2] * lat,
+            ))
+            sub_L = max(0.32, L * rnd.uniform(0.36, 0.50) * (1.0 - 0.20 * f))
+            sub_end = F_v(bp, sub_dir, sub_L)
+            F_branch_node(
+                A, rnd, bp, sub_end, cr, max(0.008, cr * 0.40), col=col,
+                order=order + 1, max_order=max_order,
+                arch=-sub_L * 0.04, lift=sub_L * 0.08, bend=sub_L * 0.05 * sgn,
+                forks=0, seg=max(3, seg - 1), tip_fork=sub_tip_fork, sub_tip_fork=False, tips=tips,
+            )
+    if tip_fork:
+        c_radii = F_pipe_radii(r1_safe * 1.15, (0.5, 0.5))
+        tr = max(0.009, min(r1_safe * 0.85, c_radii[0] if c_radii else r1_safe * 0.65))
+        for sgn in (-1.0, 1.0):
+            lat = sgn * rnd.uniform(0.45, 0.74)
+            t_dir = F_n((
+                hx * 0.84 + side_xz[0] * lat,
+                rnd.uniform(0.18, 0.42),
+                hz * 0.84 + side_xz[2] * lat,
+            ))
+            t_L = max(0.24, min(0.95, L * rnd.uniform(0.24, 0.34)))
+            t_end = F_v(pts[-1], t_dir, t_L)
+            F_limb(A, [pts[-1], t_end], tr, max(0.007, tr * 0.45), col=col, seg=3)
+            tips.append((t_end, t_dir))
+    else:
+        tips.append((pts[-1], F_n(span)))
+    return tips
+
+
 def F_shell(rnd, crown, inner=0.55, below=0.6):
     """A point in the crown ellipsoid's outer F_shell (cx, cy, cz, rx, ry, rz); fewer on the underside."""
     cx, cy, cz, rx, ry, rz = crown
@@ -99,20 +198,21 @@ def F_shell(rnd, crown, inner=0.55, below=0.6):
 
 def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bark=F_BARK, tint=0, inner=0.55, out=0.5,
               limb_r=0.14, cards=2, vol=False):
-    """A trunk (pts, radii) forking at `fork` into nlimb limbs that reach into the crown, nclump leaf clumps over it
-    (vol: through the whole crown volume at any orientation, F_clump)."""
+    """A trunk (pts, radii) forking at `fork` into curved multi-order limbs and twigs, with nclump leaf clumps
+    over the crown (vol: through the whole crown volume at any orientation, F_clump)."""
     A.add(sweep(trunk[0], trunk[1], 8), bark)  # noqa: F821
     cx, cy, cz, rx, ry, rz = crown
+    max_ord = 3 if limb_r >= 0.1 else 2
     for i in range(nlimb):
         a = 6.283 * i / nlimb + rnd.uniform(-0.3, 0.3)
         e = rnd.uniform(-0.1, 0.7)
-        end = (cx + sin(a) * rx * 0.75 * (1 - 0.4 * e), cy + ry * e * 0.6, cz + cos(a) * rz * 0.75 * (1 - 0.4 * e))  # noqa: F821
-        mid = F_v(F_s(F_v(fork, end), 0.5), (0, (end[1] - fork[1]) * 0.15, 0))
-        F_limb(A, [fork, mid, end], limb_r, limb_r * 0.25)
-        for j in range(2):  # twigs off the F_limb
-            t0 = F_v(mid, F_v(end, mid, -1), rnd.uniform(0.2, 0.8))
-            t1 = F_v(t0, (rnd.uniform(-1, 1) * rx * 0.3, ry * rnd.uniform(0.1, 0.4), rnd.uniform(-1, 1) * rz * 0.3))
-            F_limb(A, [t0, t1], limb_r * 0.3, limb_r * 0.1, seg=4)
+        end = (cx + F_sin(a) * rx * 0.75 * (1 - 0.4 * e), cy + ry * e * 0.6, cz + F_cos(a) * rz * 0.75 * (1 - 0.4 * e))
+        dy = end[1] - fork[1]
+        F_branch_node(
+            A, rnd, fork, end, limb_r, max(0.014, limb_r * 0.24), col=bark,
+            order=1, max_order=max_ord, arch=dy * 0.14, lift=0.0, bend=rnd.uniform(-0.25, 0.25),
+            forks=2, seg=5, tip_fork=True, sub_tip_fork=True,
+        )
     c = (cx, cy, cz)
     for _ in range(nclump):
         F_clump(A, rnd, F_shell(rnd, crown, 0.2 if vol else inner, 0.85 if vol else 0.6), size * rnd.uniform(0.8, 1.2), cell,
@@ -219,22 +319,44 @@ def bamboo_grove(A):
 
 
 # ======================================================== F_broadleaf trees ===============================================
-@replace("tree_bang", "trees", note="cây bàng (Terminalia catappa): short trunk, branches in whorled horizontal tiers (pagoda "
-         "form) carrying layers of large leaves; ~10 m street tree (the species reaches 10-25 m)")
+@replace("tree_bang", "trees", note="cây bàng (Terminalia catappa): buttressed trunk, whorled pagoda boughs with multi-order "
+         "curved limbs and upturned twigs carrying layered large leaves; ~10 m street tree (the species reaches 10-25 m)")
 def tree_bang(A):
     rnd = F_random.Random(1)
-    A.add(sweep([(0, 0, 0), (0.05, 2.0, 0), (0, 4.0, 0.05), (0, 8.8, 0)], [0.3, 0.24, 0.2, 0.05], 8), "#5f4a36")  # noqa: F821
-    A.add(lathe([(0.45, 0), (0.3, 0.3), (0, 0.35)], 8), "#5f4a36")  # noqa: F821
-    for y, R in [(3.6, 4.4), (5.1, 3.6), (6.5, 2.8), (7.8, 1.9), (8.9, 1.0)]:
-        for i in range(5 if R > 1.5 else 3):
-            a = 6.283 * i / 5 + y * 1.7 + rnd.uniform(-0.2, 0.2)
-            tip = (sin(a) * R, y + 0.35, cos(a) * R)  # noqa: F821
-            F_limb(A, [(0, y - 0.3, 0), (tip[0] * 0.5, y + 0.1, tip[2] * 0.5), tip], 0.11 * R / 4 + 0.03, 0.03)
-            for k in range(4 if R > 2 else 3):  # a layer of leaf clusters along the branch, lying nearly flat
-                f = 0.35 + 0.65 * k / 3
-                p = (tip[0] * f + rnd.uniform(-0.4, 0.4), y + 0.25 + rnd.uniform(-0.15, 0.25), tip[2] * f + rnd.uniform(-0.4, 0.4))
-                F_clump(A, rnd, p, rnd.uniform(1.4, 1.9), "broad_large", rnd.choice(["#5f9a45", "#6aa64c", "#558f3e", "#68a24a"]),
-                      (0, y - 1.5, 0), out=0.85, tilt=0.25, n=3)
+    bark = "#5f4a36"
+    A.add(sweep([(0, 0, 0), (0.06, 2.1, -0.02), (-0.02, 4.3, 0.06), (0.02, 6.8, 0.02), (0, 8.95, 0)],
+                [0.31, 0.24, 0.20, 0.13, 0.04], 8), bark)  # noqa: F821
+    A.add(lathe([(0.44, 0), (0.31, 0.28), (0, 0.34)], 8), bark)  # noqa: F821
+    for k in range(5):  # subtle root flares seated cleanly at ground level
+        a = 6.283 * k / 5 + 0.35
+        F_limb(A, [(0.22 * F_sin(a), 0.42, 0.22 * F_cos(a)), (0.40 * F_sin(a), 0.02, 0.40 * F_cos(a))],
+               0.085, 0.022, col=bark, seg=4)
+    leaf_cols = ["#5f9a45", "#6aa64c", "#558f3e", "#68a24a"]
+    tiers = [(3.6, 3.45, 5, 2, True), (5.05, 2.90, 5, 2, True), (6.45, 2.30, 5, 2, True),
+             (7.75, 1.60, 4, 1, True), (8.9, 0.90, 3, 1, False)]
+    for t_idx, (y, R, count, forks, sub_tip) in enumerate(tiers):
+        # Golden-angle stagger across tiers prevents aligned 5-arm starfish spokes
+        tier_off = t_idx * 2.39996
+        for i in range(count):
+            a = 6.283 * i / count + tier_off + rnd.uniform(-0.16, 0.16)
+            p0 = (0.02 * F_sin(a), y - 0.28, 0.02 * F_cos(a))
+            p1 = (F_sin(a) * R, y + 0.22 + rnd.uniform(-0.08, 0.12), F_cos(a) * R)
+            r0 = 0.11 * R / 4.0 + 0.032
+            tips = F_branch_node(
+                A, rnd, p0, p1, r0, 0.024, col=bark,
+                order=1, max_order=3,
+                arch=-R * 0.05, lift=0.22 + R * 0.03, bend=rnd.uniform(-0.18, 0.18),
+                forks=forks, seg=4 if R > 1.5 else 3, tip_fork=True, sub_tip_fork=sub_tip,
+            )
+            centre = (0, y - 1.3, 0)
+            for tip_p, _ in tips:
+                F_clump(A, rnd, F_v(tip_p, (0, 0.08, 0)), rnd.uniform(1.45, 1.90), "broad_large",
+                        rnd.choice(leaf_cols), centre, out=0.85, tilt=0.25, n=2)
+            # Mid-bough interior foliage pad so the pagoda tier reads continuous from below & side
+            if R > 2.2:
+                mid_p = (p1[0] * 0.56 + rnd.uniform(-0.25, 0.25), y + 0.22, p1[2] * 0.56 + rnd.uniform(-0.25, 0.25))
+                F_clump(A, rnd, mid_p, rnd.uniform(1.35, 1.75), "broad_large",
+                        rnd.choice(leaf_cols), centre, out=0.85, tilt=0.25, n=2)
 
 
 @replace("tree_dau", "trees", note="cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high "

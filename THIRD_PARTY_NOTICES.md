@@ -34,7 +34,7 @@ How the subsets were made: [FONTS.txt](web/fonts/FONTS.txt).
 
 ## 3D models, characters, textures and art
 
-No third-party meshes or motion data are used. The only third-party textures are the CC0 photo-scanned materials below (the country ground's layers, and eight tiles of the street and landmark surface atlas). The role-play kit (`web/assets/game/*.glb.gz`), the rigged
+No third-party meshes or motion data are used. The only third-party textures are the CC0 photo-scanned materials below (the country ground's layers, eight tiles of the street and landmark surface atlas, and the clean tier's `asphalt_albedo.*` and `grass_albedo.*` detail maps in `web/assets/game/tex/`, made by `tools/game_textures.py --cc0` from `asphalt_02` and `Grass004` below). The role-play kit (`web/assets/game/*.glb.gz`), the rigged
 characters and drivable vehicles, and the PBR textures (`web/assets/game/tex/`) are original, made in code by
 `tools/blender/*.py` and `tools/game_textures.py`, and are covered by the repository's MIT licence; see
 [ASSETS.md](web/assets/game/ASSETS.md) and [CHARS.md](web/assets/game/chars/CHARS.md). The 2D map art and sprites are

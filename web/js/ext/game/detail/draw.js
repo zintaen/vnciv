@@ -20,6 +20,7 @@ import { DET, MAXR, setMaskFrame } from "./mask.js";
 import { dress, relevel, dropPainted } from "../assets.js";
 import { occupancy, SIG_R } from "../world/place.js";
 import { headState, zebraHead } from "../world/heads.js";
+import { signSpots } from "../world/spots.js";
 import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
@@ -466,11 +467,30 @@ export function createDetail(o) {
   function near(k, x, y, r) {
     const f = F(), [X, Y] = f.toM(x, y), out = [];
     for (const e of at(X, Y, r)) {
+      if (k === "signs" && e.born) e.plan.signs ??= tileSigns(e, f);
       if (!e.born || !e.plan[k]?.length) continue;
       const L = (e.L ??= {})[k] ??= toScene(e, e.plan[k], f);
       for (const q of L) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) out.push(q);
     }
     return out;
+  }
+  /** A drawn tile's QCVN 41 signs and street-name plates (world/spots.js, as the squares': its core doc's, at the kerbs
+   *  of its drawn carriageways, off its buildings and water), tile metres, in its square and outside the scene's. Here on
+   *  the main thread, not in tiles.js's worker: world/spots.js is in the page already (world/signs.js), the worker would
+   *  carry a second copy. */
+  function tileSigns(e, f) {
+    let core = null;
+    if (e.plan.core?.ways) try { core = decodeRoads(e.plan.core); } catch { /* an older tile */ }
+    if (!core) return [];
+    const road = segGrid(e.plan.roads, (r) => (r[0] <= 4 || r[0] === 6 ? D.widthOf(r) / 2 : 0)), hl = o.half() || 0;
+    e.grid ??= polyGrid(e.plan.all, 2);
+    e.wet ??= [polyGrid(e.plan.water || []), segGrid((e.plan.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
+    const sp = { road, clear: (x, y, l) => road.clear(x, y, l), hit: (x, y, r) => e.grid.touch(x, y, r), wet: (x, y) => e.wet[0].inside(x, y) >= 0 || e.wet[1].clear(x, y, 1) < 0 };
+    return signSpots(core, sp).filter((q) => {
+      if (Math.abs(q.x) > e.H || Math.abs(q.y) > e.H) return false;
+      const [sx, sy] = f.toL(q.x + e.ox, q.y + e.oy);
+      return Math.max(Math.abs(sx), Math.abs(sy)) > hl;
+    });
   }
   /** The traffic lights (tiles.js plan heads, world/heads.js: their phase is the tile sim's own, headState), the
    *  street-name plates and QCVN 41 signs (world/spots.js: world/signs.js draws them with the square's own) and the

@@ -3,11 +3,11 @@
 // around it (detail/draw.js heads: planned on each tile's own graph, the one its sim drives), placed by world/heads.js.
 // The lit lens follows the phase the sim's vehicles obey (world/heads.js headState at Date.now(), the sims' clock):
 // opposing approaches green together, crossing ones red. Heads within R of the camera (the player off the square too),
-// re-listed every LIST_S; the lenses each frame.
+// re-listed every LIST_S; the lenses each frame. world/heads.js comes from live.js with the graph (setLightGraph): its
+// core/graph.js and core/traffic.js stay out of the 2.5D atlas, which draws this world with no traffic sim.
 import { CircleGeometry, MeshBasicMaterial } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
-import { signalHeads, headState, headYaw } from "../world/heads.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
 
 export const R = 220, LIST_S = 0.5, CAP = 400; // m, s, heads drawn at most
@@ -15,10 +15,11 @@ const MODEL = "traffic_light", LIT = { red: "#ff3b2f", yellow: "#ffbf1f", green:
 
 register("scene", { id: "signals", order: 975, build(w) {
   const { C, surface, pool } = w;
-  let own = [], near = [], listAt = -1e9, body = null, lens = null, asked = false;
-  w.setLightGraph = (g) => { // (the scene's own: its nodes inside the square, off its drawn carriageways)
+  let own = [], near = [], listAt = -1e9, body = null, lens = null, asked = false, H = null;
+  w.setLightGraph = (g, heads) => { // (the scene's own: its nodes inside the square, off its drawn carriageways)
     const h = C.half_m;
-    own = signalHeads(g, { keep: (n) => Math.abs(g.nodes[n].x) <= h && Math.abs(g.nodes[n].y) <= h, clear: w.sp ? (x, y) => w.sp.clear(x, y) : null });
+    H = heads;
+    own = H.signalHeads(g, { keep: (n) => Math.abs(g.nodes[n].x) <= h && Math.abs(g.nodes[n].y) <= h, clear: w.sp ? (x, y) => w.sp.clear(x, y) : null });
     listAt = -1e9;
   };
   w.lights = () => near; // (the heads drawn now: the regress checks read their phases)
@@ -38,13 +39,13 @@ register("scene", { id: "signals", order: 975, build(w) {
     update() {
       const t = Date.now() / 1000;
       if (Math.abs(t - listAt) > LIST_S) list(t);
-      if (!body) return;
+      if (!body || !H) return;
       body.reset(); for (const k in lens) lens[k].p.reset();
       for (const hd of near) {
-        const z = surface(hd.x, hd.y), yaw = headYaw(hd.h);
+        const z = surface(hd.x, hd.y), yaw = H.headYaw(hd.h);
         tmpQ.setFromAxisAngle(UP, yaw);
         tmpM.compose(tmpP.set(hd.x, z, -hd.y), tmpQ, tmpS.set(1, 1, 1)); body.put(tmpM);
-        const L = lens[headState(hd, t)], [ax, ay, az] = L.at, c = Math.cos(yaw), s = Math.sin(yaw);
+        const L = lens[H.headState(hd, t)], [ax, ay, az] = L.at, c = Math.cos(yaw), s = Math.sin(yaw);
         tmpM.compose(tmpP.set(hd.x + ax * c + az * s, z + ay, -hd.y - ax * s + az * c), tmpQ, tmpS); L.p.put(tmpM);
       }
       body.done(); for (const k in lens) lens[k].p.done();

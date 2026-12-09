@@ -51,7 +51,7 @@ _SEAM = ("(async () => { " + _H +
          "  const a = W.space.road.nearest(e.x - 4 * e.ux, e.y - 4 * e.uy, 8), b = S.detail.piece(e.x + 4 * e.ux, e.y + 4 * e.uy); if (!a || a.d > a.hw) continue;"
          "  out.ends++; const dw = Math.abs(a.hw - b.hw), dz = Math.abs(W.surface(e.x + 1.5 * e.ux, e.y + 1.5 * e.uy) - W.surface(e.x - 1.5 * e.ux, e.y - 1.5 * e.uy));"
          "  if (dw > 0.3) out.width.push([Math.round(e.x), Math.round(e.y), +a.hw.toFixed(2), +b.hw.toFixed(2)]); if (dz > 0.1) out.height.push([Math.round(e.x), Math.round(e.y), +dz.toFixed(2)]); }"
-         " await until(() => S.detail.stats.tex === S.detail.stats.drawn, 20000); out.tiles = S.detail.stats.drawn; out.tex = S.detail.stats.tex; return out; })()")
+         " await until(() => S.detail.stats.drawn > 0 && S.detail.stats.tex === S.detail.stats.drawn, 20000); /* (drawn > 0: a tile born in a yield is counted at the next update) */ out.tiles = S.detail.stats.drawn; out.tex = S.detail.stats.tex; return out; })()")
 
 _INIT = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); " + RUN_CLOCK
 _LOAD = [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "the player's first view after the load")]

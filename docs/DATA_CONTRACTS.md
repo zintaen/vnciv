@@ -2558,7 +2558,7 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
   hair (`charFiles(man, id)`) for the player (live.js `init(code)`) and for crowd members within nearR (they stay LOD1
   batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
   tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
-  quality, near figures, on demand) is lazy, cap ≤ 450 kB.
+  quality, near figures, on demand) is lazy, cap ≤ 1 MB (owner 2026-12-09; was 450 kB).
 * Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 3.0 MB (every character's LOD0 and
   all hair: what a long visit may pull, never at once); with the "m" textures ≤ 3.2 MB, with "s" ≤ 3.05 MB; LOD0 ≤ 10k
   triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 3.6 MB (21 characters; owner 2026-11-30: totals may rise, loading stays lazy).

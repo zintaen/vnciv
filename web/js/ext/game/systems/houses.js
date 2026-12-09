@@ -6,6 +6,7 @@ import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAtt
 import { register } from "../registry.js";
 import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid } from "../geom.js";
 import { hidden } from "../landmarks.js";
+import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, roofTex, COLONIAL_WIKI, holed } from "../world/materials.js";
@@ -70,12 +71,11 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // glass (desktop): a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
   const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS && !phone ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
     : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
-  for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) texUse.push([facadeMats[k], "plaster", 2]);
+  for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) surfaced(facadeMats[k], SURF.plaster, "wall"); // (the surface atlas, lmdraw.js)
   if (!phone) texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
   const rtex = keep(roofTex());
-  facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box");
-  facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box");
-  texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
+  facadeMats[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.plaster); // (a cement roof)
+  facadeMats[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box"), SURF.rooftile, "roof"); // (ngói, tôn)
   if (occ) { const grey = holed(new MeshLambertMaterial({ color: "#a3a19c" }), "box"); for (let k = 0; k < facadeMats.length; k++) facadeMats[k] = grey; }
   // PBR hints for the real look (look/shade.js): plaster and paint rough, tiles a little less, glass keeps its own
   for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };

@@ -15,17 +15,23 @@ export const NIGHT_LM = { flood: 0.8, lights: 3, cd: 40, reach: 45, range: 400 }
 
 // --- surface detail: one code table (tools/blender/vnkit_lm.py SURF; the lma packs' vertex alpha, assets.js "surf") --
 // 0 plain, 1 plaster, 2 clay tiles, 3 yin-yang tiles, 4 brick, 5 stone, 6 wood, 7 paving, 8 moss, 9 metal, 10 glass,
-// 11 lacquer, 12 gilt, 13 slate / zinc, 14 trim, 15 grass. Class k > 0 lays tile k - 1 of the detail atlas
-// (web/assets/game/tex/lm_detail_{albedo,normal}.webp, tools/lm_textures.py: 4 × 4 tiles; the normal map's B is the
-// roughness variation) world-space triplanar, LM_TILE[k] metres a tile, with the class's roughness / metalness; porous
+// 11 lacquer, 12 gilt, 13 slate / zinc, 14 trim, 15 grass; the street scene's own surfaces (SURF: no landmark wears
+// them) 16 asphalt, 17 soil, 18 roof tiles (ngói tây), 19 tôn sheet, 20 stone slabs. Class k > 0 lays tile k - 1 of the
+// detail atlas (web/assets/game/tex/lm_detail_{albedo,normal}.{ktx2,webp}, tools/lm_textures.py: 4 columns × 5 rows;
+// plaster, paving, grass and 16–20 are CC0 photo scans, the rest procedural; the normal map's B is the roughness
+// variation) world-space triplanar, LM_TILE[k] metres a tile, with the class's roughness / metalness; porous
 // classes (plaster, brick, stone, trim) also get rain stains and a darker damp foot (procedural, world space).
 // The WebGL path only: gpu.js leaves an unhinted material as it is, so the WebGPU path draws the plain vertex colours.
-export const LM_TILE = [1, 2.0, 1.6, 1.6, 1.0, 2.4, 1.5, 3.2, 3.0, 2.0, 3.0, 1.5, 1.0, 2.0, 2.0, 3.0]; // (lm_textures.py TILE_M)
-const LM_ROUGH = [0.85, 0.88, 0.7, 0.72, 0.9, 0.85, 0.75, 0.88, 0.95, 0.4, 0.08, 0.3, 0.3, 0.55, 0.8, 0.95];
-const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0]; // (low: the scene has no environment map for them to reflect)
-const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark material
+export const LM_TILE = [1, 1.5, 1.6, 1.6, 1.0, 2.4, 1.5, 1.6, 3.0, 2.0, 3.0, 1.5, 1.0, 2.0, 2.0, 3.0, 4.0, 3.0, 2.6, 2.0, 2.0]; // (lm_textures.py TILE_M)
+const LM_ROUGH = [0.85, 0.88, 0.7, 0.72, 0.9, 0.85, 0.75, 0.88, 0.95, 0.4, 0.08, 0.3, 0.3, 0.55, 0.8, 0.95, 0.9, 0.95, 0.7, 0.45, 0.8];
+const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0, 0, 0, 0, 0.25, 0]; // (low: the scene has no environment map for them to reflect)
+/** The street scene's surface classes (the codes above). */
+export const SURF = { plaster: 1, paving: 7, grass: 15, asphalt: 16, soil: 17, rooftile: 18, ton: 19, slab: 20 };
+const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
 let texP = null;
-function loadDetail() {
+/** The atlas (lazy: the scene asks for it after its first frame, world.js; until then the materials draw their plain
+ *  colours, lmOn 0). */
+export function loadDetail() {
   if (texP || !globalThis.document) return;
   const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
   const webp = (k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)).then((t) => { if (k === "albedo") t.colorSpace = SRGBColorSpace; return t; });
@@ -36,15 +42,15 @@ function loadDetail() {
 }
 const DETAIL_V = ["#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vLmP;\nvarying vec3 vLmN;",
   "#include <project_vertex>\nvSurf = surf; vLmP = (modelMatrix * vec4(transformed, 1.0)).xyz; vLmN = normalize(mat3(modelMatrix) * objectNormal);"];
-const DETAIL_F = `uniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn; uniform float lmTile[16]; uniform float lmRough[16]; uniform float lmMetal[16];
+const DETAIL_F = `uniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn; uniform float lmTile[21]; uniform float lmRough[21]; uniform float lmMetal[21];
 varying float vSurf; varying vec3 vLmP; varying vec3 vLmN;
-vec3 lmTex(sampler2D t, vec2 p, float k) { vec2 sc = vec2(0.25); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc, dFdy(p) * sc).rgb; }
+vec3 lmTex(sampler2D t, vec2 p, float k) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc, dFdy(p) * sc).rgb; } // (4 columns × 5 rows)
 float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }
 float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }`;
 const DETAIL_COLOR = `#include <color_fragment>
-int lmS = clamp(int(vSurf + 0.5), 0, 15); bool lmT = lmOn > 0.5 && lmS >= 1; float lmR = 0.5;
+int lmS = clamp(int(vSurf + 0.5), 0, 20); bool lmT = lmOn > 0.5 && lmS >= 1; float lmR = 0.5;
 vec3 lmW = pow(abs(normalize(vLmN)), vec3(4.0)); lmW /= lmW.x + lmW.y + lmW.z;
 vec3 lmP = vLmP / lmTile[lmS]; float lmK = float(lmS - 1);
 if (lmT) diffuseColor.rgb *= (lmTex(lmAlb, lmP.zy, lmK) * lmW.x + lmTex(lmAlb, lmP.xz, lmK) * lmW.y + lmTex(lmAlb, lmP.xy, lmK) * lmW.z) / 0.925;
@@ -76,7 +82,6 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
   const night = !!(spec.flood || spec.windows);
   const m = surf ? new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...o }) : new MeshLambertMaterial({ vertexColors: true, ...o });
   if (!night && !surf) return m;
-  if (surf) loadDetail();
   const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -94,6 +99,69 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
       .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", DETAIL_N);
   };
   m.customProgramCacheKey = () => `lm${night ? 1 : 0}${surf ? 1 : 0}`;
+  return m;
+}
+
+// --- the street scene's surfaces (3D phase 2, owner 2026-12-09): the same atlas on the scene's own materials, one class
+// a material (SURF), laid in world metres. kind "flat": ground layers (world x, z); "wall": facades (along the wall,
+// up), the atlas only where the facade texel is light (plaster, not windows or doors); "roof": pitched roofs by their
+// own uv (metres along the eave and up the slope, geom.js), tôn sheets (u + 1000 there) take class 19 with their
+// ridges down the slope. The detail is near-neutral (mean 0.925): the scene's paints keep their colour. A grass patch
+// of a grounded() layer (SF_GRASS) gets the grass tile and a band of bare soil at its edge.
+const SF_V = ["#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;",
+  `#include <project_vertex>
+#ifdef USE_INSTANCING
+{ mat4 sfM = modelMatrix * instanceMatrix; vSfP = (sfM * vec4(transformed, 1.0)).xyz; vSfN = mat3(sfM) * objectNormal; }
+#else
+vSfP = (modelMatrix * vec4(transformed, 1.0)).xyz; vSfN = mat3(modelMatrix) * objectNormal;
+#endif
+vSfU = uv;`];
+const SF_FN = (cls, kind) => {
+  const T = (k) => LM_TILE[k].toFixed(2), K = (k) => (k - 1).toFixed(1);
+  const uvp = kind === "roof" ? `bool sfTon = vSfU.x > 500.0; float sfK = sfTon ? ${K(SURF.ton)} : ${K(cls)};
+  vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${T(SURF.ton)} : vSfU / ${T(cls)};`
+    : kind === "wall" ? `float sfK = ${K(cls)}; vec3 sfF = normalize(cross(dFdx(vSfP), dFdy(vSfP))); vec2 sfH = sfF.xz; float sfL = length(sfH); // (the face's own normal: a vertex normal shared with a roof leans up)
+  vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vSfP.xz) / ${T(cls)};`
+      : `float sfK = ${K(cls)}; vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${T(cls)};`;
+  const mask = kind === "wall" ? "smoothstep(0.45, 0.7, dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.59, 0.11)))" : "1.0";
+  return `#include <normal_fragment_maps>
+if (lmOn > 0.5) {
+  vec3 sfN = normalize(vSfN) * faceDirection;
+  ${uvp}
+  float sfM = ${mask};
+  vec3 sfA = lmTex(lmAlb, sfQ, sfK) / 0.925, sfB = lmTex(lmNrm, sfQ, sfK);
+#ifdef SF_GRASS
+  { vec2 sfG = vec2(vSfP.x, -vSfP.z); // (grounded: sfGr, the grass patch's weight)
+    vec3 sfS = lmTex(lmAlb, sfG / ${T(SURF.soil)}, ${K(SURF.soil)}) / 0.925, sfC = lmTex(lmAlb, sfG / ${T(SURF.grass)}, ${K(SURF.grass)}) / 0.925;
+    float soil = smoothstep(0.0, 0.35, sfGr) * (1.0 - smoothstep(0.35, 0.8, sfGr)) * 0.75;
+    sfA = mix(sfA, sfC, smoothstep(0.2, 0.6, sfGr));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.24) * sfS, soil);
+    sfB = mix(sfB, vec3(0.5, 0.5, 0.5), sfGr); }
+#endif
+  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM);
+  // the tile's normal in a frame from the screen derivatives of the position and the tile's coordinates
+  vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
+  vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
+  float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
+  vec3 sfW = normalize(sfN + 0.8 * sfM * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
+#ifdef STANDARD
+  roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.4 + 1.2 * sfB.b, sfM), 0.04, 1.0);
+#endif
+}`;
+};
+/** The atlas on a street material m (its own patches kept: they run first), class cls of SURF, kind flat|wall|roof. */
+export function surfaced(m, cls, kind = "flat") {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (s, r) => {
+    prev?.call(m, s, r);
+    Object.assign(s.uniforms, TEX);
+    s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\n" + DETAIL_F.split("\n").find((l) => l.startsWith("vec3 lmTex")))
+      .replace("#include <normal_fragment_maps>", SF_FN(cls, kind));
+  };
+  m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}`;
+  m.userData.surf = cls;
   return m;
 }
 

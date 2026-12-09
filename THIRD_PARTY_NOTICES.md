@@ -34,7 +34,7 @@ How the subsets were made: [FONTS.txt](web/fonts/FONTS.txt).
 
 ## 3D models, characters, textures and art
 
-No third-party meshes or motion data are used. The only third-party textures are the CC0 ground materials below (also the source of the city's `asphalt_*` and `grass_*` detail maps in `web/assets/game/tex/`, made by `tools/game_textures.py --cc0`). The role-play kit (`web/assets/game/*.glb.gz`), the rigged
+No third-party meshes or motion data are used. The only third-party textures are the CC0 photo-scanned materials below (the country ground's layers, and eight tiles of the street and landmark surface atlas). The role-play kit (`web/assets/game/*.glb.gz`), the rigged
 characters and drivable vehicles, and the PBR textures (`web/assets/game/tex/`) are original, made in code by
 `tools/blender/*.py` and `tools/game_textures.py`, and are covered by the repository's MIT licence; see
 [ASSETS.md](web/assets/game/ASSETS.md) and [CHARS.md](web/assets/game/chars/CHARS.md). The 2D map art and sprites are
@@ -58,6 +58,25 @@ layer strips and re-encoded as WebP by `tools/ground_textures.py`. Retrieved 202
 | asphalt | [asphalt_02](https://polyhaven.com/a/asphalt_02) | Poly Haven | CC0 1.0 |
 | concrete | [brushed_concrete](https://polyhaven.com/a/brushed_concrete) | Poly Haven | CC0 1.0 |
 | litter | [forest_leaves_04](https://polyhaven.com/a/forest_leaves_04) (tinted darker, greener) | Poly Haven | CC0 1.0 |
+
+### CC0 street surfaces (`web/assets/game/tex/lm_detail_*`)
+
+The 3D street scene's main surfaces (3D phase 2, 2026-12-09) share one detail atlas with the tier-A landmarks
+(`tools/lm_textures.py`; drawn by `web/js/ext/game/lmdraw.js`). Eight of its tiles come from photo scans released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): only their luminance (rescaled to a near-neutral detail
+map that the scene's own paints tint), their OpenGL normal map and their roughness variation are kept, resized to 512 px
+(the KTX2 twin; the WebP twin 256 px). The other tiles are original procedural art (MIT). Retrieved 2026-12-09.
+
+| Surface (class) | Material | Author / site | Licence |
+|---|---|---|---|
+| plaster walls, cement roofs (1) | [plaster_grey_04](https://polyhaven.com/a/plaster_grey_04) | Poly Haven | CC0 1.0 |
+| sidewalk paving (7) | [hexagonal_concrete_paving](https://polyhaven.com/a/hexagonal_concrete_paving) | Poly Haven | CC0 1.0 |
+| grass (15) | [Grass004](https://ambientcg.com/view?id=Grass004) | ambientCG (Lennart Demes) | CC0 1.0 |
+| asphalt (16) | [asphalt_04](https://polyhaven.com/a/asphalt_04) | Poly Haven | CC0 1.0 |
+| bare soil (17) | [park_dirt](https://polyhaven.com/a/park_dirt) | Poly Haven | CC0 1.0 |
+| roof tiles, ngói tây (18) | [clay_roof_tiles_03](https://polyhaven.com/a/clay_roof_tiles_03) | Poly Haven | CC0 1.0 |
+| tôn roof sheet (19) | [box_profile_metal_sheet](https://polyhaven.com/a/box_profile_metal_sheet) | Poly Haven | CC0 1.0 |
+| stone slabs: the square's ground, kerbs (20) | [granite_tile_04](https://polyhaven.com/a/granite_tile_04) | Poly Haven | CC0 1.0 |
 
 The CyberSkill name and logo (`web/img/brand/`) and the donation QR code (`web/assets/donate-momo.png`) identify the
 studio and the author of the live site; a fork that runs its own site should replace them.

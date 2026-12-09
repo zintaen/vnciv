@@ -17,6 +17,7 @@ import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome } from "./world/materials.js";
 import { setKtxRenderer } from "./world/ktx2.js";
+import { loadDetail } from "./lmdraw.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -255,15 +256,14 @@ register("scene", { id: "gate", order: 980, build(w) {
   const offLevels = onLevels(() => { if (w.disposed) return; let need = false; for (const x of on("levels")) need = x.levels(w) || need; if (need) w.kitLife(); });
   w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
+  gate.then(loadDetail); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
   const ready = inited.then(() => gate).then(() => loadTextures(renderer, phone)).then((T) => {
     if (w.disposed) return;
     for (const [m, name, mode] of w.texUse) {
       const t = T[name];
       if (!t?.albedo) continue;
       const own = (x, rep2) => { const c = keep(x.clone()); if (rep2) c.repeat.set(rep2, rep2); return c; };
-      if (mode === 1) { m.map = own(t.albedo); if (t.normal) { m.normalMap = own(t.normal); m.normalScale.set(0.8, 0.8); } }
-      else if (mode === 2 && t.normal) { m.normalMap = own(t.normal, 13); m.normalScale.set(0.6, 0.6); } // facade uv: one unit ≈ 26 m
-      else if (mode === 3) m.roughnessMap = own(t.albedo, 4.4);
+      if (mode === 3) m.roughnessMap = own(t.albedo, 4.4); // (the glass; every other surface: the atlas, lmdraw.js surfaced)
       m.needsUpdate = true;
     }
     for (const t of Object.values(T)) for (const x of Object.values(t)) x.dispose();

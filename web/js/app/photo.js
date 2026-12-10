@@ -19,8 +19,7 @@ const CSS = `
 .ph-fig { margin: 0 0 8px; }
 .ph-fig .ph-img { display: block; width: 100%; aspect-ratio: 3 / 2; max-height: 170px; object-fit: cover; border-radius: 4px; background: rgba(127,127,127,.18); }
 .ph-fig figcaption { margin-top: 2px; font-size: 10px; line-height: 1.35; color: var(--ink-dim, #8a8a8a); overflow-wrap: anywhere; }
-.ph-fig figcaption a { color: inherit; text-decoration: underline; }
-@media (max-width: 700px) { .ph-fig .ph-img { max-height: 120px; } }`;
+.ph-fig figcaption a { color: inherit; text-decoration: underline; }`;
 
 /** The figure element for photo `p` (a photos.json item); alt text is `name` or the file's own title. */
 export function photoFigure(p, name) {

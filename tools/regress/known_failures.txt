@@ -6,6 +6,5 @@
 # passing locally on a Mac GPU.
 back walks lens, city, city view in order | navigation race on a slow runner: the page navigates while the check evaluates ("execution context was destroyed")
 empty layers= means the defaults, layers=none turns every layer off | after the goto to #layers=none, the roads layer is still on when "settle" returns: the layer update lands later on software GL
-phone: a drag at region zoom never blocks the main thread for long (progressive static paint) | a fixed 200 ms long-task cap: the static paint on a 4-vCPU runner with software GL takes 340 ms
 motion2d: map figures face their velocity, walkers step with the ground (evening: strollers, parks, night markets) | per-frame sampling: fewer frames a second on software GL, so more steps fall outside the facing tolerance (passed in 1 of 3 runs)
 game: a look change keeps the rigged character, also on a vehicle, and getting off still works | a 15 s wait for the rigged model to load: the scene and the model load slower on the runner (timeout)

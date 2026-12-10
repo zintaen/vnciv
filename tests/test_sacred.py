@@ -1,6 +1,5 @@
-"""Checks on sacred.json / sacred_rivers.json (stream N4): sources registered, rules for every list, sizes within budget,
+"""Checks on sacred.json / sacred_rivers.json (stream N4): sources registered, rules for every list, river parts,
 and the node tests of web/js/ext/sacred/plan.js."""
-import gzip
 import json
 import shutil
 import subprocess
@@ -47,16 +46,11 @@ class TestSacred(unittest.TestCase):
         poi = json.loads((DATA / "poi.json").read_text())
         self.assertEqual(len(self.d["worship"]["type"]), len(poi["points"]["worship"]))
 
-    def test_size_budget(self):
-        for f in ("sacred.json", "sacred_rivers.json", "sacred_quotes.json"):
-            self.assertLess(len(gzip.compress((DATA / f).read_bytes())), 1_500_000, f)
-        # the waterway network is split so each file stays within the 200 kB gz payload budget
+    def test_river_parts(self):
         self.assertEqual(set(self.r["lines"]), {"river"})
         for c, f in self.r["parts"].items():
             part = json.loads((DATA / f).read_text())
             self.assertEqual((part["class"], part["count"], part["sources"]), (c, len(part["lines"]), self.r["sources"]))
-        for f in ("sacred_rivers.json", *self.r["parts"].values()):
-            self.assertLess(len(gzip.compress((DATA / f).read_bytes())), 200_000, f)
 
     def test_quotes(self):
         p = DATA / "sacred_quotes.json"

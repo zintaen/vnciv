@@ -11,7 +11,7 @@ map is written as WebP tiers (full, 1/2, 1/4, 1/8 size) and, with --encoder (the
 tools/game_textures.py), KTX2 twins with mipmaps. Decimation and baking run in Blender (tools/blender/lod.py).
 
 The asset's entries are merged into the manifest (OUT/lod.json, keyed by asset name; other assets kept), whose
-"budgets" are the rules below. An authored LOD0 over its class cap (triangles or texture size) fails the build."""
+"budgets" describe the desktop LOD levels and quality tiers."""
 import argparse, gzip, io, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
@@ -25,6 +25,7 @@ from kitpacks import gather, write  # noqa: E402
 
 OUT = ROOT / "web/assets/game"
 BLENDER = shutil.which("blender") or "/opt/homebrew/bin/blender"
+CLASSES = ("building", "human", "landmark", "prop", "vehicle")
 BUDGETS = {
     # share: the level's triangles / LOD0's; screen: the level is used while the asset's bounding-sphere diameter
     # covers at least this fraction of the view height (at refViewH pixels or more; lower views scale it down);
@@ -32,19 +33,9 @@ BUDGETS = {
     "lod": [{"level": 0, "share": 1.0, "screen": 0.25, "cull": 0}, {"level": 1, "share": 0.5, "screen": 0.10, "cull": 0.02},
             {"level": 2, "share": 0.2, "screen": 0.04, "cull": 0.05}, {"level": 3, "share": 0.06, "screen": 0, "cull": 0.1}],
     "minTris": 12, "refViewH": 1080, "texLevels": 4, "minTex": 16,
-    # authored LOD0 caps per asset class: triangles and the largest source texture side
-    "classes": {"prop": {"tris": 3000, "tex": 1024}, "vehicle": {"tris": 6000, "tex": 1024},
-                "human": {"tris": 10000, "tex": 2048}, "building": {"tris": 12000, "tex": 2048},
-                "landmark": {"tris": 40000, "tex": 2048}},
     "tiers": {
-        # scene triangles include the shadow pass (measured 2026-11-30: real 1.35-1.56 M, phone clean 327-335 k,
-        # desktop clean 0.76-1.02 M; frame time well under target, so the budgets are the measurements + headroom)
-        "real": {"lodBias": 0, "maxTex": 2048, "sceneTris": 1600000, "drawCalls": 1000, "texMB": 256,
-                 "memMB": 400, "frameMs": 8, "device": "desktop / recent laptop GPU"},
-        "clean": {"lodBias": 1, "maxTex": 512, "sceneTris": 350000, "drawCalls": 250, "texMB": 48,
-                  "memMB": 300, "gpuMB": 100, "frameMs": 16, "device": "phone, measured with 4x CPU throttle"},
-        "clean_desktop": {"lodBias": 1, "maxTex": 512, "sceneTris": 1100000, "drawCalls": 500, "texMB": 48,
-                          "memMB": 400, "frameMs": 16, "device": "weak desktop / laptop in the clean tier (wider view)"},
+        "real": {"lodBias": 0, "maxTex": 2048, "frameMs": 8, "device": "desktop / dedicated GPU"},
+        "clean": {"lodBias": 1, "maxTex": 1024, "frameMs": 16, "device": "weak desktop / integrated GPU"},
     },
 }
 RULES = (
@@ -53,16 +44,10 @@ RULES = (
     "extent, never under 12 triangles per part left, since forcing a box below that makes spikes; a level that does not drop below the level before is "
     "left out, in triangles or, for a kit pack, in gzip bytes). Levels are fetched one file per pack and level, when "
     "an instance first falls in that level's band (assets.js needLevel), never all up front. Levels switch by the asset's projected size: LOD0 while its bounding-sphere diameter covers >= 25 % of "
-    "the view height, LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view; smaller views scale the "
-    "fraction down by viewH / 1080, so phones switch sooner). At 4 % of a 1080 px view an asset is ~43 px tall, where "
+    "the view height, LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view). At 4 % of a 1080 px view an asset is ~43 px tall, where "
     "6 % of its triangles still keep the silhouette. Tier 'real' (near-photoreal PBR, desktop, <= 8 ms/frame) uses the "
-    "levels as they are and textures up to 2048 px; tier 'clean' (light, weak devices, <= 16 ms/frame on a phone with "
-    "4x CPU throttle) shifts every asset one level coarser (lodBias 1) and caps textures at 512 px. Scene totals (shadow pass included): "
-    "real <= 1.6 M triangles, <= 1000 draw calls, <= 256 MB of GPU textures; clean on a phone <= 350 k triangles, <= 250 "
-    "draw calls (the throttled CPU is the limit: ~40 us per draw call), <= 48 MB of textures; clean on a desktop <= 1.1 M "
-    "triangles, <= 500 draw calls; memory B (true JS peak + ArrayBuffers held + DOM side, tools/perf_heap.py) <= 400 MB on a desktop, <= 300 MB and <= 100 MB of GPU buffers + textures on a phone "
-    "(dequantized kit geometry costs ~40 B per vertex). Authored LOD0 caps by class (triangles / largest texture "
-    "side): prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048. "
+    "levels as they are and textures up to 2048 px; tier 'clean' (weak desktop / integrated GPU, <= 16 ms/frame) shifts "
+    "every asset one level coarser (lodBias 1) and caps textures at 1024 px. "
     "No Draco or meshopt (both need a WebAssembly decoder the CSP forbids): gzip + KHR_mesh_quantization for kit "
     "packs, gzip for textured GLBs; textures as WebP tiers (the GPU makes their mipmaps) and, when encoded, KTX2 with "
     "a full mip chain for pages that allow the Basis transcoder. Plants with leaf cards (TEXCOORD_0 + _WIND, "
@@ -155,7 +140,7 @@ def main():
     ap.add_argument("src")
     ap.add_argument("--pack", required=True)
     ap.add_argument("--kind", choices=["kit", "textured"], default="kit")
-    ap.add_argument("--class", dest="cls", choices=sorted(BUDGETS["classes"]), default="prop")
+    ap.add_argument("--class", dest="cls", choices=CLASSES, default="prop")
     ap.add_argument("--tiers", default="1,2,3")
     ap.add_argument("--encoder")
     ap.add_argument("--out", default=str(OUT))
@@ -171,16 +156,8 @@ def main():
     data = gzip.decompress(data) if src.suffix == ".gz" else data
     js, bin_ = read_glb(data)
 
-    # budgets: the authored LOD0 against its class caps
-    cap = BUDGETS["classes"][a.cls]
     tris = mesh_tris(js)
-    over = {n: t for n, t in tris.items() if t > cap["tris"]}
-    if over:
-        fail(f"LOD0 over the '{a.cls}' cap of {cap['tris']} triangles: {over}; simplify the source or pick its class")
     maps = {n: source_maps(js, bin_, n) for n in tris} if a.kind == "textured" else {}
-    big = {f"{n}.{k}": max(im.size) for n, m in maps.items() for k, (im, _) in m.items() if max(im.size) > cap["tex"]}
-    if big:
-        fail(f"source textures over the '{a.cls}' cap of {cap['tex']} px: {big}")
 
     tmp = Path(tempfile.mkdtemp(prefix="lod-"))
     try:

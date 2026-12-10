@@ -187,10 +187,9 @@ export async function install(app) {
     const b = m.bbox;
     if (!b) return;
     const R = app.w.grid.R;
-    const mobile = app.isMobile();
     // Room for the city banner above, the lens dock below and the legend at the top left.
     app.fitBounds(b.x0, b.y0, b.x1, b.y1, {
-      padTop: mobile ? 72 : 84, padBottom: mobile ? 16 : 86, padLeft: mobile ? 16 : 60, padRight: mobile ? 16 : 40,
+      padTop: 84, padBottom: 86, padLeft: 60, padRight: 40,
       maxScale: 90 / R, ms: 850,
     });
   }
@@ -205,8 +204,7 @@ export async function install(app) {
   }
 
   // --- map legend (schematic note) --------------------------------------------------------------------------------
-  // One line (swatch · NAME · N hexes · ⓘ); the ⓘ opens the key and the note on the schematic districts. On
-  // desktop the "districts are schematic" line stays visible while folded; on phones only the one line shows.
+  // One line (swatch · NAME · N hexes · ⓘ); the ⓘ opens the key and the note on the schematic districts.
   const LEGEND_KEY = "cityview.legendOpen";
   let legendOpen = null; // null: not chosen by the viewer yet
   try {
@@ -253,36 +251,7 @@ export async function install(app) {
     }
   }
 
-  // --- swipe the bottom sheet down to close (phones) ----------------------------------------------------------------
-  function installSwipe(el) {
-    if (el._cvSwipe) return;
-    el._cvSwipe = true;
-    let st = null;
-    el.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" || !app.isMobile() || !el.classList.contains("cv-dock")) return;
-      const fromHead = e.target.closest(".cv-grip, .cv-head");
-      if ((!fromHead && el.scrollTop > 0) || e.target.closest("button, a, input, summary")) return;
-      st = { y: e.clientY, id: e.pointerId, dy: 0, head: !!fromHead };
-    });
-    el.addEventListener("pointermove", (e) => {
-      if (!st || e.pointerId !== st.id) return;
-      st.dy = Math.max(0, e.clientY - st.y);
-      if (st.dy > 6 && (st.head || el.scrollTop <= 0)) {
-        el.classList.add("cv-dragging");
-        el.style.transform = `translateY(${st.dy}px)`;
-      }
-    });
-    const end = (e) => {
-      if (!st || e.pointerId !== st.id) return;
-      const dy = st.dy;
-      st = null;
-      el.classList.remove("cv-dragging");
-      el.style.transform = "";
-      if (dy > 80 && app.mode === MODE) leave(true);
-    };
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
-  }
+  function installSwipe() {}
 
   // The hover tooltip says "Click to open the city"; inside the City View that is wrong for the open city (it is
   // already open: the line goes) and for its neighbours (a click switches the view). The tooltip belongs to the
@@ -472,7 +441,7 @@ export async function install(app) {
   addEventListener("resize", () => {
     clearTimeout(rz);
     rz = setTimeout(() => {
-      if (app.mode === MODE && cv.dock && !app.isMobile()) app.ui.dock("right", { width: dockWidth(), label: t("City View: {name}", { name: cv.city?.name || "" }) });
+      if (app.mode === MODE && cv.dock) app.ui.dock("right", { width: dockWidth(), label: t("City View: {name}", { name: cv.city?.name || "" }) });
     }, 150);
   });
 

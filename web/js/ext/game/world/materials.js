@@ -383,17 +383,17 @@ const TEX = { tiles: 1.6, glass: 6, asphalt: 4, paving: 3.2, grass: 3 };
 /** The detail textures loadTextures fetches (after the first frame): [[name, kind, file under assets/game/tex/]…];
  *  real loads glass only (its other surfaces use lm_detail_*); clean loads the small albedo maps (Lambert uses no
  *  normal map); KTX2 where the page allows the Basis transcoder (basis/), else the WebP twins. */
-export const detailFiles = (phone, ktx, clean = phone) => (clean ? ["tiles", "asphalt", "paving", "grass", ...(phone ? [] : ["glass"])] : phone ? [] : ["glass"])
+export const detailFiles = (ktx, clean = false) => (clean ? ["tiles", "asphalt", "paving", "grass", "glass"] : ["glass"])
   .map((name) => [name, "albedo", `${name}_albedo.${ktx ? "ktx2" : "webp"}`]);
-async function loadTextures(renderer, phone, clean = phone) {
+async function loadTextures(renderer, clean = false) {
   // KTX2 where the page and browser allow the Basis transcoder (world/ktx2.js), else (or when a file fails) the WebP twin
   const ktx = ktxOK(), base = new URL("assets/game/tex/", document.baseURI).href; // (page-relative: the built bundle moves the modules)
   const { TextureLoader } = await import("../../../vendor/three/three.module.js");
   const webp = (file) => new TextureLoader().loadAsync(base + file.replace(/\.ktx2$/, ".webp")).then((t) => { if (/_albedo/.test(file)) t.colorSpace = SRGBColorSpace; return t; });
   const out = {};
-  await Promise.all(detailFiles(phone, ktx, clean).map(([name, kind, file]) => (ktx ? loadKTX2(base + file).catch(() => webp(file)) : webp(file)).then((t) => {
+  await Promise.all(detailFiles(ktx, clean).map(([name, kind, file]) => (ktx ? loadKTX2(base + file).catch(() => webp(file)) : webp(file)).then((t) => {
     const tile = TEX[name];
-    t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = phone ? 2 : 8;
+    t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = 8;
     (out[name] ||= {})[kind] = t;
   }).catch((e) => console.warn("game: texture", name, kind, e))));
   return out;

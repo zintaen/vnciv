@@ -45,11 +45,11 @@ def jobs(tmp: Path):
     """[(output, [rgba layers], opts)]"""
     rgba = lambda f: np.asarray(Image.open(TEX / f).convert("RGBA"))  # noqa: E731
     for kind in ("albedo", "normal"):
-        for n in (256, 512):  # ground.json sizes: phone, desk; the two strips of four layers, top layer first
-            strip = np.concatenate([rgba(f"ground/{kind}_{n}_{h}.webp") for h in "ab"])
-            yield f"ground/{kind}_{n}.ktx2", [strip[i * n:(i + 1) * n] for i in range(8)], ALBEDO if kind == "albedo" else NORMAL
-    for n in (512, 1024):  # foliage.json: values as they are, flipY false
-        yield f"foliage-{n}.ktx2", [rgba(f"foliage-{n}.webp")], LINEAR
+        n = 512  # ground.json desktop size; the two strips of four layers, top layer first
+        strip = np.concatenate([rgba(f"ground/{kind}_{n}_{h}.webp") for h in "ab"])
+        yield f"ground/{kind}_{n}.ktx2", [strip[i * n:(i + 1) * n] for i in range(8)], ALBEDO if kind == "albedo" else NORMAL
+    n = 1024  # foliage.json: values as they are, flipY false
+    yield f"foliage-{n}.ktx2", [rgba(f"foliage-{n}.webp")], LINEAR
     import lm_textures as LT
     u8 = lambda a: np.dstack([np.round(a * 255).astype(np.uint8), np.full(a.shape[:2], 255, np.uint8)])  # noqa: E731
     alb, nrm = LT.atlas()

@@ -134,11 +134,11 @@ export function kindsFor(C, vehmix, ms = Date.now()) { // (ms: the scene's clock
 let pre = null;
 export const prefetch = () => (pre ||= Promise.all([loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }), fetch(new URL("data/vehmix.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, v]) => v));
 
-/** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
-export function createLife({ world, C, crowd, phone, vehmix = null, schools = null, places = null, ms = null }) {
+/** createLife({world, C, crowd, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
+export function createLife({ world, C, crowd, vehmix = null, schools = null, places = null, ms = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
   const { region, landcover } = sceneCtx(C, vehmix);
-  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150;
+  const sp = world.space, R = 140, CAP = 150;
   const rings = (world.life?.().crowd || []).filter((o) => o.rad > 0 && !o.p && !o.legs); // the world's walkers circling a market or landmark
   const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) && !sp.occ?.hit(x, y, r) && // (world/place.js occupancy: trunks, posts, the shops' bikes, stalls, parked vehicles)
     rings.every((o) => Math.abs(Math.hypot(x - o.x, y - o.y) - o.rad) > 1.2 + r);
@@ -160,7 +160,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
       const mx = (o.ax + o.bx) / 2 + Math.sin(o.yaw) * 2.6, my = (o.ay + o.by) / 2 - Math.cos(o.yaw) * 2.6;
       out.push({ id: `${C.id}:shop:${o.k}`, kind: "street", x: mx, y: my, r: 3.5, region });
     }
-    return out.slice(0, phone ? 6 : 14);
+    return out.slice(0, 14);
   }
   const planOf = (p) => {
     let pl = plans.get(p.id);
@@ -179,8 +179,8 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     const name = visualOf(id)?.model, a = name && needLevel(name, 0) && (getAsset(`${name}@1`) || getAsset(name)); // (a pack not in yet starts loading: asked again next rebuild)
     const g = a?.geometry || (id === "prop.street.stool_plastic" ? new CylinderGeometry(0.15, 0.17, 0.27, 8).translate(0, 0.135, 0) : id === "prop.street.table_plastic" ? new BoxGeometry(0.7, 0.45, 0.7).translate(0, 0.225, 0) : null);
     if (!g) return null;
-    const mesh = new InstancedMesh(g, a?.material || plainMat, phone ? 32 : 96);
-    mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = !phone;
+    const mesh = new InstancedMesh(g, a?.material || plainMat, 96);
+    mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = true;
     world.scene.add(mesh);
     props.set(id, (pm = { mesh, n: 0, kit: !!a }));
     return pm;

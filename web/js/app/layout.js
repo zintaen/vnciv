@@ -1,4 +1,4 @@
-// The layout manager: one placement pass decides where every floating overlay sits, desktop and phone, so that no two
+// The layout manager: one placement pass decides where every floating overlay sits on desktop, so that no two
 // visible overlays overlap; overlays register once (app.layout.add) instead of guarding against each other. The
 // contract, slot table and the eviction rule: docs/DATA_CONTRACTS.md "Layout". Rank: fixed > user (latest opened
 // first) > ambient (by priority); the lower rank of a conflict gives way (a user overlay close()s, an ambient one hides
@@ -25,7 +25,7 @@ export function solve(entries, A) {
   for (const e of entries) {
     if (e.slot) continue;
     const q = { x: Math.max(e.rect.x, A.x0), y: Math.max(e.rect.y, A.y0), r: Math.min(e.rect.r, A.x1), b: Math.min(e.rect.b, A.y1), e };
-    // mostly outside the map area (behind a sheet, a panel or a dock): an ambient one steps out of sight; no obstacle
+    // mostly outside the map area (behind a panel or a dock): an ambient one steps out of sight; no obstacle
     const half = q.b - q.y < (e.rect.b - e.rect.y) / 2 || q.r - q.x < (e.rect.r - e.rect.x) / 2;
     if (half && e.kind === "ambient") return { loser: e };
     if (q.r - q.x <= 2 || q.b - q.y <= 2) continue;
@@ -78,7 +78,7 @@ export function solve(entries, A) {
   return { rects };
 }
 
-export function createLayout({ area, isPhone, onPass }) {
+export function createLayout({ area, onPass }) {
   const items = [];
   const body = document.body;
   let seq = 0, queued = false, last = [];
@@ -97,23 +97,21 @@ export function createLayout({ area, isPhone, onPass }) {
 
   function pass() {
     queued = false;
-    const phone = isPhone();
     // Not a collision rule, kept here so the width lives in one place: up to PANEL_OVER_DOCK_W an open province panel
     // covers a right dock (css body.panel-over-dock: --dock-right 0) instead of leaving ~290 px of map beside both.
-    body.classList.toggle("panel-over-dock", !phone && innerWidth <= PANEL_OVER_DOCK_W && body.classList.contains("panel-open"));
+    body.classList.toggle("panel-over-dock", innerWidth <= PANEL_OVER_DOCK_W && body.classList.contains("panel-open"));
     const A = area();
     // The minimap gives way when the bottom row (the Map button) has no room beside it.
     const dock = document.getElementById("lens-dock");
-    body.classList.toggle("mm-off", !phone && A.x1 - A.x0 - MM_LEFT - M < GAP + (dock?.offsetWidth || 170));
-    // and the bottom row itself when a left dock and the province panel leave it a sliver (an 820 px tablet)
-    body.classList.toggle("la-off", !phone && A.x1 - A.x0 < 120);
+    body.classList.toggle("mm-off", A.x1 - A.x0 - MM_LEFT - M < GAP + (dock?.offsetWidth || 170));
+    // and the bottom row itself when a left dock and the province panel leave it a sliver
+    body.classList.toggle("la-off", A.x1 - A.x0 < 120);
     const live = [];
     for (const it of items) {
       const el = elOf(it);
       if (!el) continue;
       watch(el);
-      const spec = phone && it.phone ? { ...it, ...it.phone } : it;
-      const on = !(phone && it.phone === false) && el.isConnected && !el.hidden && el.getClientRects().length > 0;
+      const on = el.isConnected && !el.hidden && el.getClientRects().length > 0;
       if (!on) {
         it.shown = false;
         if (it.off) off(it, el, false);
@@ -121,8 +119,8 @@ export function createLayout({ area, isPhone, onPass }) {
         continue;
       }
       if (!it.shown) { it.shown = true; it.at = ++seq; }
-      const kind = typeof spec.kind === "function" ? spec.kind() : spec.kind || "ambient";
-      live.push({ it, el, id: it.id, slot: spec.slot || null, order: spec.order || 0, kind, at: it.at, priority: spec.priority || 0, minW: spec.minW || 0, minH: spec.minH || 0 });
+      const kind = typeof it.kind === "function" ? it.kind() : it.kind || "ambient";
+      live.push({ it, el, id: it.id, slot: it.slot || null, order: it.order || 0, kind, at: it.at, priority: it.priority || 0, minW: it.minW || 0, minH: it.minH || 0 });
     }
     // natural sizes: every placed overlay back to its CSS size first (one layout for all of them), then read
     for (const e of live) if (e.slot) { const s = e.el.style; s.maxWidth = s.maxHeight = ""; s.left = s.top = "0px"; s.right = s.bottom = "auto"; s.transform = "none"; }
@@ -132,8 +130,7 @@ export function createLayout({ area, isPhone, onPass }) {
         e.heightAt = (w) => { e.el.style.maxWidth = `${Math.floor(w)}px`; const h = e.el.offsetHeight; e.el.style.maxWidth = ""; return h; };
       } else { const r = e.el.getBoundingClientRect(); e.rect = { x: r.left, y: r.top, r: r.right, b: r.bottom }; }
     }
-    // phones: one placed user card at a time, the latest
-    const gone = new Set(phone ? live.filter((e) => e.slot && e.kind === "user").sort((a, b) => b.at - a.at).slice(1) : []);
+    const gone = new Set();
     let res = null;
     for (let k = 0; k <= live.length; k++) {
       res = solve(live.filter((e) => !gone.has(e)), A);

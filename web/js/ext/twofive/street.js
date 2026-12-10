@@ -21,20 +21,19 @@ html.no-motion .tf-street .tf-hint{transition:none}
 `;
 
 /**
- * openStreet(app, {layer, sc (ext/world scene), x, y (local m: the anchor), phone, onState(t; −1 closed), pitch0 (rad: the
+ * openStreet(app, {layer, sc (ext/world scene), x, y (local m: the anchor), onState(t; −1 closed), pitch0 (rad: the
  * flight's first pitch; ext/atlas25d's tilt when the map was in 2.5D)}) → a promise of the view, or null
  * when the city could not load (the map stays). view: {id, close(animate), get t}
  */
-export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 = START.pitch }) {
+export async function openStreet(app, { layer, sc, x, y, onState, pitch0 = START.pitch }) {
   const [K, A, LM, W] = await Promise.all([import("../game/cities.js"), import("../game/assets.js"), import("../game/landmarks.js"), import("../game/world.js")]);
-  A.setLite?.(phone);
   const id = sc.id, man = await K.listCities(), entry = man?.cities.find((c) => c.id === id);
   const reg = await K.loadLandmarks().catch(() => null), rows = reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [];
   const plan = await A.scenePlan(id, LM.buildModels(rows));
   const [C0, look, transit, travel] = await Promise.all([K.loadCity(id, { prefer: entry?.fallback ? "json" : "archive" }), K.loadLook(id).catch(() => null),
     K.loadTransit().catch(() => null), K.loadTravel().catch(() => null), A.loadKit(plan.first)]);
   const C = { ...C0, look, lmRows: rows };
-  const world = await W.buildWorld(C, { phone, canvas: layer.canvas, post: false, stream: true, renderer: layer.renderer, transit, travel });
+  const world = await W.buildWorld(C, { canvas: layer.canvas, post: false, stream: true, renderer: layer.renderer, transit, travel });
   // --- the view's element: the layer's canvas, a back button, a hint, the attribution -------------------------------
   if (!document.getElementById("tf-css")) document.head.append(Object.assign(document.createElement("style"), { id: "tf-css", textContent: CSS }));
   const el = document.createElement("div");
@@ -46,8 +45,6 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
     <div class="tf-note">${t("3D city from OpenStreetMap footprints (heights from OSM or GHSL); traffic is the shared illustrative simulation.")} © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></div>`;
   const top = document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 0;
   el.style.top = `${Math.round(top)}px`;
-  const row = document.getElementById("btn-search-b")?.parentElement, rb = row?.offsetParent ? row.getBoundingClientRect() : null; // (phones: the bottom row stays, 🎮 in it)
-  if (rb && rb.top > innerHeight / 2) el.style.bottom = `${Math.round(innerHeight - rb.top)}px`;
   el.prepend(layer.canvas);
   document.body.append(el);
   const W0 = () => [el.clientWidth || innerWidth, el.clientHeight || innerHeight];

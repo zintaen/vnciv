@@ -423,7 +423,7 @@ export function install(app) {
   function ripples(ctx, cam, f, tm, far, inV) {
     const a0 = far * T.field;
     if (a0 < 0.05) return;
-    const s = cam.scale, d = 2.2 / s, kk = 6.2832 / (18 * R), dens = (app.isMobile?.() ? 0.5 : 0.8) * (f.lowPower ? 0.5 : 1);
+    const s = cam.scale, d = 2.2 / s, kk = 6.2832 / (18 * R), dens = 0.8 * (f.lowPower ? 0.5 : 1);
     for (const st in STAGE_COL) {
       ctx.fillStyle = STAGE_COL[st];
       for (let band = 0; band < 2; band++) {

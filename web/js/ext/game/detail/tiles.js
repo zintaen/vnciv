@@ -131,7 +131,7 @@ const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.
 
 /**
  * A tile's ground plan: T (the tile JSON), opts {hole (holeOf's input: the scene square shown now, the diorama draws
- * there; its road ends on the edge, which the tile's roads meet), clsAt(x, y) → land-use class at local metres (the country layer's z9 grid) or null, phone}.
+ * there; its road ends on the edge, which the tile's roads meet), clsAt(x, y) → land-use class at local metres (the country layer's z9 grid) or null}.
  * → {T, half, roads (the fitted pieces drawn: inside the tile, outside the hole), buildings, ms (the footprints
  * drawn), space (core/space over everything the tile knows: the checks), furniture {trees, poles, lamps}, trees
  * [[x, y, kind 0 broadleaf | 1 tall | 2 round]], look (the tile's look rows), core (its road graph doc), stats}.
@@ -160,7 +160,7 @@ export function ownRings(rings, H) {
   return out;
 }
 
-export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules = null } = {}) {
+export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {}) {
   const hole = holeOf(hole0), inBox = (_, x, y) => !!hole && hole.inside(x, y), stitch = { n: 0, max: 0 };
   const H = T.half_m, ms0 = T.buildings_ms || [], [nb, nm] = T.ctx || [(T.buildings || []).length, ms0.length];
   // the ML footprints in one order on every tile (by their first vertex in the shared frame): two tiles weigh a clash
@@ -183,7 +183,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
   const IF = rules?.infer, MAP = rules?.map, FU = IF?.furniture || FURNITURE;
-  const fu = furniture({ half_m: H }, roads, space, rng(seed), phone, FU), out = (p) => !inBox(hole, p[0], p[1]);
+  const fu = furniture({ half_m: H }, roads, space, rng(seed), FU), out = (p) => !inBox(hole, p[0], p[1]);
   // measured things (the full-tag store: game_streets.py things) first; a measured one of a family within near_m of an
   // illustrative one of that family replaces it (catalog/infer.json furniture)
   const things = { pts: [], lines: [] }, nature = { measured: 0, modelled: 0, illustrative: 0 }, used = {}, dropped = {};
@@ -236,7 +236,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   const roofs = IF?.roof ? { ...IF.roof.default, ...(IF.roof[T.region] || {}) } : null;
   const trees = [], life = [];
   if (clsAt) for (let j = 0; j < (2 * H) / 100; j++) for (let i = 0; i < (2 * H) / 100; i++) {
-    const x0 = -H + i * 100, y0 = H - (j + 1) * 100, c = clsAt(x0 + 50, y0 + 50), d = (TREES[c] || 0) * (phone ? 0.5 : 1);
+    const x0 = -H + i * 100, y0 = H - (j + 1) * 100, c = clsAt(x0 + 50, y0 + 50), d = TREES[c] || 0;
     if (!d) continue;
     const n = Math.floor(d) + (h01(T.x * 8 + i, T.y * 8 + j, 1) < d % 1 ? 1 : 0);
     for (let k = 0; k < n; k++) {
@@ -245,7 +245,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
     const L = LIFE[c];
-    if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.25 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
+    if (L) for (let k = 0, n = L[0]; k < n; k++) { // (the regional life's slots: clear of everything by their radius)
       const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
       if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || !space.dry(x, y, r + 2)) continue;
       life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
@@ -297,14 +297,14 @@ export function packPlan(p) {
     buildings: p.buildings, ms: p.ms, water: p.water || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch,
     heads: p.heads, zebras: p.zebras };
 }
-/** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
+/** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north)}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */
 export async function planTile(m) {
   const T = await getTile(m.x, m.y);
   if (!T) return null;
   const rules = await loadRules();
   const H = T.half_m, N = (2 * H) / 100, cls = m.cls;
-  return packPlan(plan(T, { hole: m.hole, phone: m.phone, rules, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
+  return packPlan(plan(T, { hole: m.hole, rules, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
 }
 /** packPlan's inverse (no space: hitGrid makes the collision grid when it is first asked). */
 export function unpackPlan(o) { o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln?.[i]) r.ln = o.ln[i]; }); return o; }

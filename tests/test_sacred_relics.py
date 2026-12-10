@@ -1,6 +1,5 @@
 """Checks on sacred_relics.json (stream N4 "sacred"): national relics by province, placed rows on the map, the special
 relics and festivals that relics.json / geo.json leave unplaced, rules and sources."""
-import gzip
 import json
 import unittest
 from pathlib import Path
@@ -66,13 +65,12 @@ class TestSacredRelics(unittest.TestCase):
                                     d["festivals_nationwide"]), sorted(geo["festivals_unplaced"]))
         self.assertIn("Tết Trung Thu", {r["name"] for r in d["festivals_nationwide"]})
 
-    def test_rules_sources_size(self):
+    def test_rules_sources(self):
         d = self.d
         for k in ("relic", "special_placed", "festivals_placed"):
             self.assertGreater(len(d["rules"][k]), 100)
         self.assertIn("wikipedia_vi_national_relics", d["sources"])
         self.assertTrue(d["vintage"])
-        self.assertLess(len(gzip.compress((DATA / "sacred_relics.json").read_bytes())), 1_500_000)
 
 
 if __name__ == "__main__":

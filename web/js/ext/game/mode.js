@@ -38,18 +38,18 @@ const SWIM_D = 1.25, SWIM_EASE = 0.2, SWIM_TAU = 0.35, SWIM_CAM = 0.86; // (SWIM
 const LABEL_A = 0.72, LABEL_FADE = 0.15; // the places' labels: their opacity, and the fade (s) while one lies on a HUD box (clearTop)
 const HUD_BOXES = ".gm-mini, .gm-place, .gm-clock, .gm-gear, .gm-chatbtn, .gm-chat, .gm-set, .gm-prompt, .gm-toast > div, .gm-note";
 const TOP = 1.55, GAP_M = 0.2; // the procedural avatar's head top (m; a rigged figure has its own: userData.top) and the gap over it to a name plate or bubble
-/** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
- *  stage's garbage (a setTimeout(0) turn left it no idle time). */
+/** A turn of the event loop in idle time (≤ 250 ms away): between build stages V8 gets to collect the last
+ *  stage's garbage. */
 // The shader programs outlive a scene: the next scene's materials ask for the same few dozen (three compiles a program
-// again once its last material is disposed: ~20 MB of shader strings per switch, the phone's heap peak, and a slower switch)
+// again once its last material is disposed: ~20 MB of shader strings per switch)
 // ponytail: kept for the session (the keys are shared by every scene); a cap if scenes start bringing many keys of their own
 const keptPrograms = new WeakSet();
 const keepPrograms = (r) => { for (const p of r?.info?.programs || []) if (!keptPrograms.has(p)) { keptPrograms.add(p); p.usedTimes++; } };
 const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 250 }) : setTimeout(ok, 0)));
 
-const FPS = "vnciv-game-fps"; // this browser's frame cap on a desktop: "30", "60", or none (auto); phones always draw 30 (live.js WALK / RUN: the gait follows the speed, feet planted)
+const FPS = "vnciv-game-fps"; // this browser's frame cap: "30", "60", or none (auto)
 const fpsGet = () => { try { const v = +localStorage.getItem(FPS); return v === 30 || v === 60 ? v : null; } catch { return null; } };
-const IDLE_MS = 3000; // auto (desktop, no choice saved): 60 fps while the player gives input, 30 once idle this long (owner 2026-12-06)
+const IDLE_MS = 3000; // auto (no choice saved): 60 fps while the player gives input, 30 once idle this long (owner 2026-12-06)
 const M_UNIT = 200; // metres per atlas map unit
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
@@ -57,9 +57,6 @@ const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
-/** Whether the kit is built from its LOD1 models (assets.js setLite; phones then never download a pack's LOD0): the ⚙️
- * choice, else a phone, else this device's stored tier verdict (look/tier.js) being the clean one. */
-const liteStart = (phone) => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; if (phone) return true; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
@@ -153,8 +150,7 @@ class Session {
       if (S !== this || !this.cityId || !this.world) return;
       this.enter(this.cityId);
     });
-    this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
-    this.fps = this.phone ? 30 : fpsGet(); this.inputT = -Infinity; // (fps: 30 | 60 | null = auto; frameMs below)
+    this.fps = fpsGet(); this.inputT = -Infinity; // (fps: 30 | 60 | null = auto; frameMs below)
     this.applyView(store()?.getItem("vnciv-game-view") || "explore"); this.hidePeers = store()?.getItem("vnciv-game-peers") === "off"; // (the Display and Online tabs' choices: mode/settings.js)
     if (store()?.getItem("vnciv-game-showfps") === "1") this.showFps(true);
     this.bind();
@@ -166,7 +162,7 @@ class Session {
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
-    // a phone's Back (or the browser's) acts as Esc instead of leaving the atlas: an entry of our own (same URL)
+    // The browser's Back acts as Esc instead of leaving the atlas: an entry of our own (same URL)
     // The entry carries game=<city> (a link to it opens the mode there); a link that came with game= is first put back
     // without it, so Back from the game lands on the atlas the link showed.
     const link = this.opts.city || L.hashCity(location.hash);
@@ -223,9 +219,9 @@ class Session {
   async enter(id) {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
-    // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
-    // scenes in memory at once: the phone memory budget, tools/perf_heap.py), behind the faded-out canvas; a desktop keeps it to the cross-fade
-    if ((this.phone || gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
+    // clean graphics tier: the old scene is let go before the new one loads and is built (never two
+    // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
+    if ((gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
@@ -236,7 +232,7 @@ class Session {
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
     // scenePlan) before it; the rest (assets.js LATE), the other tier-A models (world.js streams them nearest first),
     // the coarser LOD levels in view, the detail textures and the country layer after the first frame
-    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart(this.phone)); return A; });
+    const kitA = import("./assets.js");
     // the catalog's kinds (street trees, boats, animals, the sidewalk crowd) with the scene's data, so the build draws the
     // street trees as they stay (no swap after the first frame) and the start sees their crowns (one start, whatever the network: 8 s at most past the data)
     const life3d = import("./life3d.js"), kindsP = life3d.then((L) => L.prefetch()).catch(() => null);
@@ -251,7 +247,7 @@ class Session {
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
       this.$(".gm-loading").hidden = !!this.world;
-      if (!this.world) this.failed(); // (a phone let the old scene go: the message stays, Main menu leaves)
+      if (!this.world) this.failed(); // (if the old scene was let go: the message stays, Main menu leaves)
       this.el.classList.remove("gm-xfade");
       return false;
     }
@@ -263,13 +259,13 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
+    const lean = gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -313,7 +309,7 @@ class Session {
     const w = this.world; // after the first frame: the late packs, textures, the country layer
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
-      if (this.phone || gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
+      if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));
@@ -412,9 +408,9 @@ class Session {
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
-  /** The frame gap: the saved choice (30 / 60), phones 30; else 60 while the player gives input (a key held,
+  /** The frame gap: the saved choice (30 / 60); else 60 while the player gives input (a key held,
    *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
-   *  while fun mode is on (as a phone: acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
+   *  while fun mode is on (acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
     const busy = this.fun?.s.on || this.keys?.size || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
@@ -576,12 +572,12 @@ class Session {
   resize() {
     if (!this.world) return;
     this.world.resize(innerWidth, innerHeight);
-    if (!this.topRO) { // the top bar's height changes with its chips and on phones (wrapped rows): follow it
+    if (!this.topRO) { // the top bar's height changes with its chips: follow it
       const bar = this.$(".gm-top"), set = () => { this.topPx = bar.getBoundingClientRect().bottom + 4; this.el.style.setProperty("--gm-top", `${Math.round(this.topPx)}px`); }; // (G4b hook: --gm-top, the card stays under the banners)
       this.topRO = new ResizeObserver(set); this.topRO.observe(bar); set();
     }
   }
-  /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point (the
+  /** Labels never sit under the top bar: one whose top would be under it hangs lower from its point (the
    * places' labels, other players' name plates and the chat bubbles). */
   clearTop() {
     const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone(), c = cam.position, now = performance.now();
@@ -646,7 +642,7 @@ class Session {
   /** The time the scene's life follows: now, or today at the fixed hour (Vietnam time). */
   hourMs() { const now = Date.now(); return this.hour == null ? null : now - ((now + VN_MS) % 864e5) + this.hour * 3.6e6; }
   setDay() {
-    if (!this.world) return; // (between two scenes on a phone)
+    if (!this.world) return; // (between two scenes)
     const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
     this.applyClock(now);

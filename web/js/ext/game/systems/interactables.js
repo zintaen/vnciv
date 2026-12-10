@@ -8,7 +8,7 @@ import { box } from "../world/meshes.js";
 import { stalls as marketStalls, crowds } from "../world/place.js";
 
 register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(w) {
-  const { C, phone, occ, sp, ground, scene, farSet } = w;
+  const { C, occ, sp, ground, scene, farSet } = w;
   // interactables: landmarks, markets (stalls + a crowd), stations
   const items = [];
   const markerGeo = new OctahedronGeometry(1.6, 0), markerMat = new MeshLambertMaterial({ color: "#f0c040", emissive: "#7a5a10", flatShading: true });
@@ -19,7 +19,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     const lab = label(l.name, null, { plain: true }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
     items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab });
   }
-  const crowd = occ ? [] : crowds(C, sp, phone), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
+  const crowd = occ ? [] : crowds(C, sp), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
   for (const m of C.markets || []) {
     const lab = label(m.name, null, { plain: true }); lab.position.set(m.x, ground(m.x, m.y) + 8, -m.y); scene.add(lab);
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });

@@ -1,9 +1,1 @@
-{
- "order": 240,
- "budget": {
-  "feature": 721,
-  "note": "700 (2026-12-01, seams S1: the world modules split into systems, +20.5 kB source gzip; built +4.74 kB, 564.18 -> 568.92; lazy, at the 3D street zoom); 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom; the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)",
-  "built": 362.7,
-  "built_note": "362.7 (2026-12-09, 3D phase 2 #180 rebased on #182: the surface atlas code in lmdraw.js, geom.js and world/materials.js that 2.5D shares, 362.21 measured; measured + 0.5, +0.81 kB over 361.4 / +2.61 kB cumulative over 360.1, +0.72 %, lazy only); 361.4 (2026-12-09, batch-v seamless 3D: the traffic-light system and the signs' placement module split out of world/signs.js, reached through the world systems 2.5D shares; 360.9 measured, measured + 0.5 = +1.3 kB, 0.36 %, lazy only; core/graph.js and core/traffic.js kept out: the heads module comes from live.js); 360.1 (2026-12-05, f3 A1 memory: street.js uploads the nearest meshes once the flight is in (uploadAll), 359.57 measured on main + this branch; measured + 0.5, +0.7 kB, 0.2 %, lazy only); 358.9 (2026-12-02, F4: core/gamestate.js, 1.5 kB, reached through the game modules 2.5D shares; measured + 0.5 = +1.4 kB over 358, 0.4 %, main's own growth since its last measure included; lazy only); 348 (2026-12-01, first built measure; source 701.8 of 721, same ratio)"
- }
-}
+{"order": 240}

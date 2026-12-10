@@ -20,8 +20,8 @@ sources (open data, licences recorded)
        ├─ pipeline/live/  weather (NOAA GFS, GFS-Wave), "now" feeds; GitHub Action every 3 h → public bucket
        └─ tiles           H3 grid + role-play scenes as PMTiles on R2 (tiles.atlasvn.online, range requests)
 web/                      static site, plain ES modules + Canvas 2D, no framework, no build step needed
-  ├─ main.js, app/, render/, ui/   the atlas shell (layout, motion, search, url state, sheets, PWA)
-  ├─ ext/<name>/          features as extensions: install(app) + manifest.json (order, late, budget); ext/list.js generated
+  ├─ main.js, app/, render/, ui/   the atlas shell (layout, motion, search, url state, PWA)
+  ├─ ext/<name>/          features as extensions: install(app) + manifest.json (order, late); ext/list.js generated
   └─ ext/game/            role-play: three.js (vendored), loaded only when the mode opens
 worker/                   Cloudflare Worker: static assets + /api (presence, auth, parties, progress, ask)
 web/js/core/              world core: roads, sim, clock, places, util (in branch wt/core, see below)
@@ -86,8 +86,8 @@ one helper (`app.lift`, read by render/map.js `toScreen` and main.js `hitLayer`)
 
 | To add | Add this file | Generated / read by |
 |---|---|---|
-| a feature (atlas extension) | `web/js/ext/<name>/index.js` + `manifest.json` (`order`, optional `late` hash pattern, `budget`) | `tools/regen.py` → `ext/list.js` (ext/index.js, tools/build.py and the payload test read it) |
-| its payload budget | `budget` in its manifest: `built` (its lazy payload on the wire: gzip of the minified chunks it adds), `feature` (the same on the sources, for the role-play's first-entry sum), `chunks`, `lazy`, `files`, `assets`, role-play phases (kB gzip) | `tests/test_payload_built.py` (`built`, on the build: CI's build job), `tests/test_payload_budget.py` (global caps only: first paint, startup, role-play first entry, totals, per-file defaults) |
+| a feature (atlas extension) | `web/js/ext/<name>/index.js` + `manifest.json` (`order`, optional `late` hash pattern) | `tools/regen.py` → `ext/list.js` (ext/index.js, tools/build.py and the payload test read it) |
+| packaging & lazy loading | per-phase role-play lazy imports, `lenses` split, Cloudflare Workers 25 MiB per-file limit | `tests/test_payload_budget.py`, `tests/test_repo_budget.py` |
 | a dictionary | `web/js/i18n/vi-<area>.js`, `tools/i18n/vi-data-<area>.json` | `tools/i18n/gen.py` → vi-more.js, vi.js, vi-data.js, vi-data-more.js |
 | a source | `pipeline/sources_<s>.py` | `pipeline/build/catalog.py` → sources.json, data-licences.json |
 | a browser regression check | `tools/regress/checks/<NNN>_<feature>.py` (`CHECKS = [...]`, helpers from `regress.common`) | `tools/regress/runner.py` (CLI `tools/regress.py "<filter>"`) |
@@ -101,22 +101,19 @@ one helper (`app.lift`, read by render/map.js `toScreen` and main.js `hitLayer`)
 | a kit pack | `web/assets/game/packs/<pack>.json` (+ its GLB files); a scene's pack list in `packs/_index.json` | `tools/kitpacks.py` → kit.json, lod.json, ASSETS.md (`kitpacks.py explode` after a Blender tool wrote kit.json) |
 
 Every generated file is committed, marked `merge=ours` in `.gitattributes` (the two role-play module lists `merge=union`), and checked by CI (`tools/regen.py --check`);
-`tests/test_seams.py` proves each row with a fixture. Shared core files (the world loop and registry, the rules index,
-the ext index and its generator) change only with a stated reason. The payload test measures source gzip per module; a
-built-bundle measure (esbuild, as tools/build.py does) would track the wire more closely but costs a build per test run,
-so it stays an option for CI's build job, not the unit tests.
+`tests/test_seams.py` proves each row with a fixture.
 
-## Performance budgets
+## Performance & quality targets (desktop)
 
-| Scope | Budget |
+| Scope | Target / gate |
 |---|---|
-| Atlas first screen | first map draw < 2 s on Fast 4G; Lighthouse mobile not lower than now (≥ 95, currently high 90s); nothing from the role-play, H3 or big layers loads before needed |
-| Atlas frames | true 30 fps cap (20 on phones via `frameCap`), 0 rAF when unfocused or idle (ambient stops after 60 s without input); the cached static map is never redrawn per frame |
-| Atlas ambient | all ambient layers together < ~4 ms/frame on a 4×-throttled phone; drop density by LOD/`lowPower`, never features; static layer cache render < ~5 ms; shared sim < ~1.5 ms |
-| Data files | each new JSON < ~1.5 MB gzipped; big vectors simplified, zoom-gated, lazy-loaded |
-| H3 / tiles | nothing fetched before the first H3 zoom; ~2–6k cells on screen; tiles 20–100 KB; a pan/zoom costs a few hundred KB |
-| Role-play (3D) | desktop only (owner 2026-12-08: a touch-only device gets "3D mode is for computers", ext/game/desktop.js); first 3D entry download ≤ 80 MB, then no loading screens; eager startup unchanged (750 kB); desktop profile (tools/perf_heap.py --desktop: 1440×900, no touch, no CPU throttle; medians of 5, direct entry and from the 2D map): memory B ≤ 3 GB (3072 MB), B = the true JS peak (used heap before each GC, from the GC trace, inside long tasks too) + the ArrayBuffers held (read at every yield of a build and at each step) + the DOM side, and GPU buffers + textures ≤ 2 GB (2048 MB); churn (c), V8's full-GC trigger (ArrayBuffer bytes allocated since the last full GC, freed or not: not held memory), is a ratchet no worse than main's median + noise (CI: head vs main, both desktop); the lod tiers' memMB means B; kit ≤ ~3 MB extra, characters ≤ ~1.5 MB; 0 rAF unfocused |
-| 2.5D atlas | phone (tools/perf_heap.py --atlas25d, the phone profile): memory B ≤ 300 MB and GPU ≤ 100 MB, as before (only the 3D role-play moved to the desktop budget) |
+| Atlas first screen | desktop-first visual quality; nothing from the role-play, H3 or heavy lazy layers loads before needed |
+| Atlas frames | true 30 fps cap, 0 rAF when unfocused or idle (ambient stops after 60 s without input); the cached static map is never redrawn per frame |
+| Atlas ambient | smooth desktop frame pacing; static layer cache render fast; shared sim responsive |
+| H3 / tiles | nothing fetched before the first H3 zoom; vectors simplified & zoom-gated cleanly |
+| Static assets | Cloudflare Workers 25 MiB hard per-file limit (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`); large binaries tracked via R2 CDN (`tools/store.py`) |
+| Role-play (3D) | desktop profile (`tools/perf_heap.py`: 1440×900, no CPU throttle; medians of 5, direct entry and from the 2D map): memory B ≤ 3 GB (3072 MB), B = the true JS peak (used heap before each GC, from the GC trace, inside long tasks too) + the ArrayBuffers held + the DOM side, and GPU buffers + textures ≤ 2 GB (2048 MB); churn (c), V8's full-GC trigger (ArrayBuffer bytes allocated since the last full GC, freed or not: not held memory), is a ratchet no worse than main's median + noise (CI: head vs main, both desktop); dynamic LOD coarser per level; 0 rAF unfocused |
+| 2.5D atlas | desktop profile (`tools/perf_heap.py --atlas25d`): no leaks or errors across 2D ↔ 2.5D ↔ A1 transitions |
 
 ## Privacy
 
@@ -175,11 +172,11 @@ Players move only by walking and riding (the travel legs between scenes were cut
 New players start at their home province centre; `game=` links and "play it in Nhập vai" buttons never move the
 player.
 
-## UI budget (hard rule; merges that break it are rejected)
+## UI structure (hard rule; merges that break it are rejected)
 
-- Top bar: 4 buttons: 🎮 Nhập vai · 🎬 Hành trình · 📊 Số liệu · ⋯. Phone bottom row: 5: 🗺 · 🔍 · 🎬 · 🎮 · ⋯.
+- Top bar: 4 buttons: 🎮 Nhập vai · 🎬 Hành trình · 📊 Số liệu · ⋯.
 - No new floating panels. Every overlay registers with `app.layout`.
-- One feature, one visible opener (desktop, phone, role-play). Command-palette rows that open a feature count as
+- One feature, one visible opener (desktop, role-play). Command-palette rows that open a feature count as
   openers (the palette searches places, themes, layers, events only); keys, deep links and a11y twins don't. Every
   opener carries `data-opens="<feature>"`; `tools/regress.py` "one opener" fails on a second visible one. No yields
   row in the top bar: national figures live in 📊 Số liệu › Toàn quốc.

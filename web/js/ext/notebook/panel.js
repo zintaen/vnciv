@@ -594,7 +594,6 @@ function css() {
 .nb-foot { margin-top: 14px; padding-top: 8px; border-top: 1px solid rgba(201,164,92,.25); }
 .nb-err { color: #ffb4a6; font-size: 12px; min-height: 1em; margin: 4px 0; }
 .gm-dbox.nb-dbox { width: min(620px, 100%); }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .nb-root { padding: 14px 12px 16px; } .nb-food { columns: 1; } }
 `;
   document.head.appendChild(st);
 }

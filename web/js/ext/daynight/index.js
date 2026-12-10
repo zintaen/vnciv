@@ -318,8 +318,7 @@ function injectStyle() {
 .dn-play { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; height: 24px; padding: 0 7px; font: inherit; }
 .dn-play:hover { background: rgba(201,164,92,.15); }
 .dn-play[hidden] { display: none; }
-.dn-note { flex-basis: 100%; color: var(--ink-dim); font-size: 10.5px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .dn-time { font-size: 15px; } }`; /* placed by css/style.css .conditions */
+.dn-note { flex-basis: 100%; color: var(--ink-dim); font-size: 10.5px; }`; /* placed by css/style.css .conditions */
   const s = document.createElement("style");
   s.id = "dn-style";
   s.textContent = css;

@@ -15,11 +15,6 @@ import { esc } from "../format.js";
 import { t as tr } from "../i18n.js";
 import { ITEMS, TOPS as ITEM_TOPS, TIERS, KEEP, ANALYSIS } from "./mapitems.js";
 
-// The phone layout (bottom sheets, the dock row, no minimap): narrow screens, and landscape phones (short and not
-// wide). css/*.css and the extensions' styles use the same media query; desktop-only rules use its negation
-// "(min-width: 701px) and (min-height: 501px), (min-width: 1001px)".
-export const PHONE_QUERY = "(max-width: 700px), (max-height: 500px) and (max-width: 1000px)";
-
 // --- events ------------------------------------------------------------------------------------------------------
 
 /**
@@ -379,7 +374,7 @@ export function createEscStack() {
 /**
  * app.ui:
  *   dock(side = "left" | "right", {width = 380, label}) → HTMLElement
- *     A docked dashboard container below the top bar (a bottom sheet on phones). One per side: calling it again
+ *     A docked dashboard container below the top bar. One per side: calling it again
  *     returns the same element (re-shown, with the new width). While a dock is visible the map's usable area
  *     shrinks: app.visibleArea(), app.flyTo() and app.fitBounds() frame inside what is left, and the city panel,
  *     lens dock and minimap move aside. The element is empty; fill it yourself (it scrolls vertically).
@@ -399,20 +394,12 @@ export function createEscStack() {
  *     the item (or the slot's handler). Ids, click() and focus() keep working (focus() on a closed menu's item lands
  *     on the ⋯ button). aria-pressed on a menu item is shown as menuitemcheckbox / aria-checked.
  *   toast(msg)              a short message under the top bar
- *   sheet(el)               phones: make an extension's own floating panel a bottom sheet like the docks (three
- *                           heights, a drag handle; while it shows, the map's usable area ends above it and the year
- *                           bar hides, body.dock-open). Desktop: no change. Show / hide it with el.hidden.
- *   sheetOpen() → bool      phones: such a panel is showing
  *   esc                     the Esc layer stack (createEscStack above): register({id, isOpen, close, el?})
  */
-export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = null }) {
+export function createUi(app, { toast, onLayout, onSlotWait = null }) {
   const escStack = createEscStack();
   const docks = { left: null, right: null };
   const widths = { left: 0, right: 0 };
-  const isPhone = () => matchMedia(PHONE_QUERY).matches;
-  const extSheets = new Set(); // app.ui.sheet(el)
-  const sheetOpen = () => isPhone() && [...extSheets].some((el) => !el.hidden && el.isConnected);
-  let wasSheet = false;
 
   const open = { left: false, right: false };
   function layout() {
@@ -420,17 +407,13 @@ export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = nul
     for (const side of ["left", "right"]) {
       const el = docks[side];
       const isOpen = !!(el && !el.hidden);
-      const wpx = isOpen && !isPhone() ? Math.round(el.getBoundingClientRect().width) : 0;
-      // Phones report width 0 (docks are bottom sheets), so opening / closing counts as a change too.
+      const wpx = isOpen ? Math.round(el.getBoundingClientRect().width) : 0;
       if (wpx !== widths[side] || isOpen !== open[side]) changed = true;
       widths[side] = wpx;
       open[side] = isOpen;
       document.body.style.setProperty(`--dock-${side}`, `${wpx}px`);
     }
-    const sh = sheetOpen();
-    if (sh !== wasSheet) changed = true;
-    wasSheet = sh;
-    document.body.classList.toggle("dock-open", !!(docks.left && !docks.left.hidden) || !!(docks.right && !docks.right.hidden) || sh);
+    document.body.classList.toggle("dock-open", !!(docks.left && !docks.left.hidden) || !!(docks.right && !docks.right.hidden));
     if (changed) onLayout?.();
   }
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => layout()) : null;
@@ -446,14 +429,10 @@ export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = nul
       document.body.appendChild(el);
       docks[side] = el;
       ro?.observe(el);
-      sheets?.attach(el);
     }
     if (label) el.setAttribute("aria-label", label);
     el.style.setProperty("--dock-w", `${Math.max(200, Math.round(width))}px`);
     el.hidden = false;
-    // Phones: a dock opened now (e.g. from the province sheet's Charts / Compare tabs) comes above the selection sheet;
-    // a new selection puts the sheet back on top (main.js afterSelect).
-    document.body.classList.add("dock-front");
     layout();
     return el;
   }
@@ -525,16 +504,6 @@ export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = nul
     addTopButton,
     slotClaimed: (id) => !!slots.get(id)?.run,
     toast,
-    sheet(el) {
-      if (!el || extSheets.has(el)) return;
-      extSheets.add(el);
-      sheets?.attach(el);
-      // opened over a province sheet: above it, like a dock (the season calendar opened under it, out of sight)
-      const front = () => { if (!el.hidden) document.body.classList.add("dock-front"); };
-      if (typeof MutationObserver === "function") new MutationObserver(() => { front(); layout(); }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
-      layout();
-    },
-    sheetOpen,
     esc: escStack,
     _layout: layout,
   };
@@ -550,17 +519,11 @@ function wireTopMenu() {
   const btn = document.getElementById("btn-more"), list = document.getElementById("tb-menu-list");
   if (!btn || !list) return null;
   const wrap = btn.parentElement;
-  // Phones: a second opener in the bottom row (index.html #btn-more-b); the menu then opens above it.
-  const alt = document.getElementById("btn-more-b");
-  let opener = btn;
-  if (alt) alt.innerHTML = `<span aria-hidden="true">⋯</span>`;
   // The list lives on <body>: inside the top bar (z-index 10) a city panel or dock (z-index 12) would cover it.
   document.body.appendChild(list);
   btn.innerHTML = `<span aria-hidden="true">⋯</span>`;
   btn.title = tr("More: share, help, language, the author");
   btn.setAttribute("aria-label", btn.title);
-  alt?.setAttribute("aria-label", btn.title);
-  alt && (alt.title = btn.title);
   // Labelled sections (round 16 IA): a role=group per MENU_SECTIONS entry; the static items of index.html go to their
   // data-section. A section with no visible item hides (syncSections, on open).
   const statics = [...list.querySelectorAll("[data-section]")];
@@ -575,20 +538,18 @@ function wireTopMenu() {
     for (const b of statics) if (b.dataset.section === id) g.appendChild(b);
   }
   const syncSections = () => list.querySelectorAll(".tbm-g").forEach((g) => { g.hidden = ![...g.querySelectorAll("[role^=menuitem]")].some((b) => !b.hidden && getComputedStyle(b).display !== "none"); });
-  const items = () => [...list.querySelectorAll("[role^=menuitem]")].filter((b) => !b.hidden && b.getClientRects().length); // (phone-only items are display: none on desktop)
+  const items = () => [...list.querySelectorAll("[role^=menuitem]")].filter((b) => !b.hidden && b.getClientRects().length);
   const isOpen = () => !list.hidden;
   function position() {
-    const r = opener.getBoundingClientRect();
-    list.style.maxHeight = opener === alt ? `${Math.round(r.top - 14)}px` : ""; // (scrolls on a landscape phone)
-    list.style.top = `${Math.round(opener === alt ? Math.max(8, r.top - 6 - list.offsetHeight) : r.bottom + 6)}px`;
+    const r = btn.getBoundingClientRect();
+    list.style.maxHeight = "";
+    list.style.top = `${Math.round(r.bottom + 6)}px`;
     list.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - list.offsetWidth - 8, r.right - list.offsetWidth)))}px`;
   }
-  function open(at = 0, from = btn) {
-    opener = from;
+  function open(at = 0) {
     syncSections();
     list.hidden = false;
     btn.setAttribute("aria-expanded", "true");
-    alt?.setAttribute("aria-expanded", "true");
     position();
     const it = items();
     if (it.length && at != null) it[at < 0 ? it.length - 1 : 0].focus();
@@ -597,20 +558,14 @@ function wireTopMenu() {
     if (!isOpen()) return;
     list.hidden = true;
     btn.setAttribute("aria-expanded", "false");
-    alt?.setAttribute("aria-expanded", "false");
-    if (focusBtn) opener.focus();
+    if (focusBtn) btn.focus();
   }
-  // A keyboard click (detail 0) opens on the first item; a mouse / touch click just opens.
+  // A keyboard click (detail 0) opens on the first item; a mouse click just opens.
   btn.addEventListener("click", (e) => (isOpen() ? close() : open(e.detail === 0 ? 0 : null)));
   btn.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? -1 : 0); }
+    if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); close(); }
   });
-  alt?.addEventListener("click", (e) => (isOpen() ? close() : open(e.detail === 0 ? -1 : null, alt)));
-  alt?.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? -1 : 0, alt); }
-  });
-  // Esc on an opener (a tap opens the menu without moving focus into it) closes it too.
-  for (const b of [btn, alt]) b?.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); close(); } });
   list.addEventListener("keydown", (e) => {
     const it = items(), k = it.indexOf(document.activeElement);
     const go = (i) => { e.preventDefault(); it[(i + it.length) % it.length]?.focus(); };
@@ -622,7 +577,7 @@ function wireTopMenu() {
     else if (e.key === "Tab") { e.preventDefault(); close(); }
   });
   list.addEventListener("click", (e) => { if (e.target.closest?.("[role^=menuitem]")) close(); }, true);
-  document.addEventListener("pointerdown", (e) => { if (isOpen() && !wrap.contains(e.target) && !list.contains(e.target) && !alt?.contains(e.target)) close(false); }, true);
+  document.addEventListener("pointerdown", (e) => { if (isOpen() && !wrap.contains(e.target) && !list.contains(e.target)) close(false); }, true);
   addEventListener("resize", () => close(false));
   // aria-pressed is not allowed on a menuitem: show a pressed item as a checked menuitemcheckbox instead.
   const pressed = (b) => {
@@ -650,7 +605,7 @@ function wireTopMenu() {
 export const SLOTS = { "btn-game": ["🎮", "Role-play"], "btn-journeys": ["🎬", "Journeys"], "btn-data": ["📊", "Data"] };
 // The ⋯ menu's sections, in order (id → English label), and where an item without a `section` goes.
 const MENU_SECTIONS = [["share", "Share"], ["data", "Data"], ["map", "On the map"], ["app", "Other"]];
-const MENU_DEFAULT = { "btn-video": "share", "btn-data-m": "data", "btn-minimap": "app", "btn-coffee": "app" };
+const MENU_DEFAULT = { "btn-video": "share", "btn-coffee": "app" };
 
 // --- map layer toggles -------------------------------------------------------------------------------------------
 

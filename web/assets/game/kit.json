@@ -732,8 +732,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 116374,
-   "glb_bytes": 259380,
+   "bytes": 158464,
+   "glb_bytes": 384200,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -17709,19 +17709,19 @@
   "tree_bang": {
    "pack": "trees",
    "size": [
-    10.69,
-    10.59,
-    10.07
+    10.29,
+    10.74,
+    10.25
    ],
    "min": [
-    -5.199,
-    -0.007,
-    -4.999
+    -5.212,
+    -0.009,
+    -5.083
    ],
-   "verts": 2009,
-   "tris": 1192,
+   "verts": 5003,
+   "tris": 2692,
    "tint": [],
-   "note": "cây bàng (Terminalia catappa): short trunk, branches in whorled horizontal tiers (pagoda form) carrying layers of large leaves; ~10 m street tree (the species reaches 10-25 m)",
+   "note": "cây bàng (Terminalia catappa): buttressed trunk, whorled pagoda boughs with multi-order curved limbs and upturned twigs carrying layered large leaves; ~10 m street tree (the species reaches 10-25 m)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -17801,17 +17801,17 @@
   "tree_dau": {
    "pack": "trees",
    "size": [
-    10.6,
-    24.77,
-    9.78
+    10.48,
+    24.79,
+    10.29
    ],
    "min": [
-    -5.061,
+    -5.029,
     -0.025,
-    -4.95
+    -5.026
    ],
-   "verts": 1706,
-   "tris": 970,
+   "verts": 2510,
+   "tris": 1414,
    "tint": [],
    "note": "cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m)",
    "life": {
@@ -18105,17 +18105,17 @@
   "tree_sao": {
    "pack": "trees",
    "size": [
-    8.31,
-    16.68,
+    8.98,
+    16.34,
     8.93
    ],
    "min": [
-    -3.906,
+    -4.57,
     -0.007,
     -4.664
    ],
-   "verts": 1608,
-   "tris": 864,
+   "verts": 2412,
+   "tris": 1308,
    "tint": [],
    "note": "cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982)",
    "life": {
@@ -27284,6 +27284,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 8065656,
+ "total_bytes": 8107746,
  "lod": "lod.json"
 }

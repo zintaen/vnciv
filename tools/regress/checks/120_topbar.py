@@ -11,10 +11,6 @@ CHECKS = [
                 "&& ['btn-share','btn-help','btn-lang','btn-coffee'].every((id) => document.getElementById(id)?.closest('#tb-menu-list') && document.getElementById(id).getClientRects().length) "
                 "&& [...document.querySelectorAll('#tb-menu-list .tbm-g:not([hidden])')].map((g) => g.dataset.section).join()==='share,app' "
                 "&& !document.querySelector('#btn-pedia, #btn-measure, #btn-view3d, #btn-analysis, #pedia, #yield-report') && !document.querySelector('#topbar .tb-primary .btn-ext')"),
-    dict(name="phone bottom row: Map, search, Journeys, More (no Role-play: the 3D is desktop-only); Data in the ⋯ menu", url="?lang=en", vp=(390, 844), phone=True,
-         steps=[("click", "#btn-more-b"), ("wait", 300)],
-         expect="[...document.querySelectorAll('#lens-dock > button')].filter((b) => b.getClientRects().length).map((b) => b.id).join()==='btn-lenses,btn-search-b,btn-journeys-b,btn-more-b' "
-                "&& !!document.getElementById('btn-data-m').getClientRects().length && !document.querySelector('#topbar .tb-primary').getClientRects().length"),
     dict(name="old measure=, travel= and view3d= links are ignored and dropped from the address; no 3D or measure modes",
          url="#state=HN&measure=r50@4000,2000&travel=4100,1500,car&view3d=1", steps=[("settle",), ("js", "__app.setLens('density')"), ("until", "__app.state.lens?.id==='density' && !/measure=|travel=|view3d=/.test(location.hash)", 20000)],
          expect="!/measure=|travel=|view3d=/.test(location.hash) && location.hash.includes('state=HN') && __app.mode===null && !__app.hasMode('measure') && !__app.hasMode('travel') && !__app.view3d && !__app.travel"),

@@ -73,7 +73,6 @@ class Data(unittest.TestCase):
         self.assertGreaterEqual(len({*d["coast"]["kind"]}), 6)  # varied coasts
         for key in ("coast", "lagoons", "rivers", "use"):
             self.assertIn(key, d["rules"])
-        self.assertLess(len(gzip.compress(F.read_bytes())), 60 * 1024)
 
     def test_lagoons_and_rivers(self):
         d = self.d

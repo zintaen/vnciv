@@ -190,7 +190,7 @@ export function createAmbient(app) {
   }
 
   return {
-    clouds: !app.isMobile?.(), // phones: off (they cost frames on a small GPU and read as smudges on a small map)
+    clouds: true,
     draw(ctx, cam, f) {
       const v = cam.view(), s = cam.scale;
       drawGlints(ctx, v, s, f);

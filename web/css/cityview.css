@@ -387,50 +387,11 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
 
 
 /* The quick panel's spot and the minimap give way while the City View is open. */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
-  body.cv-on #minimap-wrap { display: none; }
-  body.cv-on #lens-area { left: calc(12px + var(--dock-left, 0px)); }
-}
+body.cv-on #minimap-wrap { display: none; }
+body.cv-on #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 
-@media (max-width: 1100px) and (min-width: 701px) and (min-height: 501px), (max-width: 1100px) and (min-width: 1001px) {
+@media (max-width: 1100px) {
   .cv-name { font-size: 23px; }
   .cv-yields { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .cv-yield .val { font-size: 12px; }
-}
-
-/* ---------- phones: a bottom sheet ---------- */
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
-  .app-dock.cv-dock { border-left: none; border-top: 2px solid #8a6d34; box-shadow: 0 -2px 0 #120d06, 0 -10px 30px rgba(0,0,0,.55); transition: transform .18s ease-out; }
-  .app-dock.cv-dock.cv-dragging { transition: none; }
-  .cv-dock .cv-grip { display: block; position: sticky; top: 0; z-index: 4; height: 16px; margin-bottom: -16px; touch-action: none; }
-  .cv-dock .cv-grip::before { content: ""; position: absolute; left: 50%; top: 5px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: rgba(201,164,92,.65); }
-  .cv-head { padding: 16px 14px 10px 18px; touch-action: none; }
-  .cv-close { top: 14px; right: 10px; width: 34px; height: 34px; }
-  .cv-crest { width: 44px; height: 50px; }
-  .cv-crest span { font-size: 12px; }
-  .cv-name { font-size: 21px; }
-  .cv-big b { font-size: 16px; }
-  .cv-medal { min-width: 34px; height: 34px; font-size: 12px; }
-  .cv-sec { padding: 10px 14px 4px; }
-  .cv-tabs { padding: 5px 6px; }
-  .cv-tabs button span { font-size: 10px; }
-  .cv-yields { gap: 4px; }
-  .cv-yield .val { font-size: 12px; }
-  .cv-gdp b { font-size: 15px; }
-  .cv-blds { grid-template-columns: 1fr; }
-  .cv-dc-f, .cv-dc-sub, .cv-dc-mil p, .cv-dc-cav { margin-left: 0; }
-  .cv-top-r { grid-template-columns: minmax(0, 1fr) 42px 36px 42px 42px; gap: 4px; font-size: 11px; }
-  .cv-cz-chip b { font-size: 15px; }
-  .cv-cmp-r { grid-template-columns: minmax(0, 1.1fr) repeat(4, minmax(0, 1fr)); gap: 5px; font-size: 11px; }
-  .cv-maplegend { max-width: calc(100vw - 12px); padding: 4px 5px 4px 8px; }
-  .cv-ml-sch { display: none; }
-  .cv-ml-body { width: min(228px, calc(100vw - 30px)); }
-  .cv-ml-i { width: 22px; height: 22px; font-size: 12px; line-height: 20px; } /* a finger-sized target */
-  body.cv-on .minimap-toggle { display: none; }
-}
-
-/* Narrow phones: icon tabs, with the active one still spelled out, so the strip always fits. */
-@media (max-width: 480px) {
-  .cv-tabs button { flex: 1 1 auto; padding: 5px 4px; }
-  .cv-tabs button:not(.on) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }

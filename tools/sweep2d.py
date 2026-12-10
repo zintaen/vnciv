@@ -1,5 +1,5 @@
-"""Seamless-map sweep: tiles and samples the whole 2D atlas at six zooms (national → 5 m/px), day and night, desktop and
-phone, and reports what breaks the picture: straight seams and cut lines, blank holes, labels on labels, sprites on
+"""Seamless-map sweep: tiles and samples the whole 2D atlas at six zooms (national → 5 m/px), day and night on
+desktop, and reports what breaks the picture: straight seams and cut lines, blank holes, labels on labels, sprites on
 labels, icons on icons, sprites bigger than their zoom calls for, entities on the wrong ground (land life at sea or
 abroad), slow static renders, and pop-ins between neighbouring zoom steps. Per frame the in-page probe
 (web/dev/sweep.js) re-renders the map once while recording every text and sprite drawn, then scans the pixels.
@@ -32,7 +32,7 @@ READY = "!!(window.__app && __app.journeys && __app.streets && !document.getElem
 LOAD = "import(new URL('dev/sweep.js', document.baseURI)).then((m) => { window.__sweep = m; })"
 # css px per map unit (1 unit = 200 m): national fit, country, region (5 km hexes at 25 px), 16 px/km, city, 5 m/px
 LEVELS = {"L0": None, "L1": 0.3, "L2": 1.0, "L3": 3.2, "L4": 10.0, "L5": 40.0}
-VIEWS = {"desktop": dict(viewport={"width": 1440, "height": 900}), "phone": dict(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True)}
+VIEWS = {"desktop": dict(viewport={"width": 1440, "height": 900})}
 TIMES = {"day": "2026-06-15T03:00:00Z", "night": "2026-06-15T14:30:00Z"}  # 10:00 and 21:30 in Vietnam
 # terrain rules: motion items that draw life on land (never on open sea), and their exceptions ("living" is left out:
 # its night layer puts the fishing fleet's lights at sea, ext/living/night.js)
@@ -96,10 +96,10 @@ def make_jobs(P, quick):
     hs = [s for s in remote if s[1] < 3600]  # Hoàng Sa (north of 16° in map units), Trường Sa (south)
     ts = [s for s in remote if s[1] >= 3600]
     q = (lambda a, k: a[: max(1, k // 4)]) if quick else (lambda a, k: a[:k])
-    for view in ("desktop", "phone"):
-        W, H = (1440, 900) if view == "desktop" else (390, 844)
+    for view in ("desktop",):
+        W, H = (1440, 900)
         for tm in ("day", "night"):
-            full = view == "desktop" and tm == "day"
+            full = tm == "day"
             add(view, tm, "L0", cx, cy, "national")
             if full:
                 for x, y in tiles(bb, LEVELS["L1"], W, H):
@@ -108,7 +108,7 @@ def make_jobs(P, quick):
                 for x, y in (t2[::6] if quick else t2):
                     add(view, tm, "L2", x, y, "tile")
             else:
-                for x, y in q(land, 6 if view == "desktop" else 4):
+                for x, y in q(land, 6):
                     add(view, tm, "L2", x, y, "land")
             k = 1 if full else 0.3
             for lvl in ("L3", "L4", "L5"):
@@ -273,7 +273,7 @@ def analyse(frames, pops):
                 cats["entity-sea"].append(dict(where, what=f"{base_l} at sea ({e['x']}, {e['y']})", box=box, score=1))
             elif e["land"] and e["owner"] == -2 and not e.get("vnNear"):
                 cats["entity-abroad"].append(dict(where, what=f"{base_l} in a neighbour country ({e['x']}, {e['y']})", box=box, score=1))
-        if f.get("staticMs", 0) > 5 * (1 if j["view"] == "desktop" else 1.5):
+        if f.get("staticMs", 0) > 5:
             cats["slow-static"].append(dict(where, what=f"static {f['staticMs']} ms (cold {f.get('staticColdMs')})", score=f["staticMs"]))
     for p in pops:
         if p["strong"] > 0.06:

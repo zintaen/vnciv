@@ -1,16 +1,16 @@
-// node tests/payload_phases.mjs → JSON: what the role-play mode fetches in each phase of a scene visit, per device,
+// node tests/payload_phases.mjs → JSON: what the role-play mode fetches in each phase of a scene visit,
 // asked of the loaders themselves (assets.js, chars.js, world/materials.js) with a recording fetch, so
 // tests/test_payload_budget.py counts exactly what the game downloads:
 //   first      before the scene's first frame: assets.js scenePlan(...).first (as mode.js enter), the people's base
-//              files and the largest player LOD0 + hair, the people's texture tier ("m" real / "s" clean);
+//              files and the largest player LOD0 + hair, the people's texture tier ("m");
 //   late       right after it: the LATE packs, the world's detail textures (world/materials.js detailFiles), the
 //              surface atlas of the streets and landmarks (lmdraw.js loadDetail, world.js: after the first frame);
 //   landmarks  the tier-A models at the levels world.js lmLod fetches for a camera standing at the worst spot of the
 //              scene (a 100 m grid; moving, it also prefetches the next finer level, landmarks.js LM_PREFETCH, and keeps
 //              what it fetched: that is the lazy, cumulative part), not every model at LOD0;
 //   levels     the coarser kit levels (L1–L3) of the packs above, every one (any can come into view);
-//   people     every character's LOD0 + hair (the crowd streams them on approach) and, desktop real, the face tier.
-// Paths are relative to web/. Devices: desktop (real tier, 1080 px view, not lite) and phone (clean tier, lite, 740 px).
+//   people     every character's LOD0 + hair (the crowd streams them on approach) and the face tier.
+// Paths are relative to web/. Desktop: real tier, 1080 px view.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -38,60 +38,57 @@ const html = readFileSync(fileURLToPath(new URL("index.html", WEB)), "utf8");
 const csp = html.match(/Content-Security-Policy" content="([^"]*)/)?.[1] || "";
 const ktx = !csp || (/script-src[^;]*'wasm-unsafe-eval'/.test(csp) && /worker-src[^;]*blob:/.test(csp)); // (world/ktx2.js ktxOK's test)
 const LMD = ["albedo", "normal"].map((k) => `assets/game/tex/lm_detail_${k}.${ktx ? "ktx2" : "webp"}`); // (lmdraw.js loadDetail)
-const DEV = { desktop: { lite: false, tier: "real", viewH: 1080, tex: "m" }, phone: { lite: true, tier: "clean", viewH: 740, tex: "s" } };
+const TIER = "real", VIEW_H = 1080, TEX = "m";
 const fovY = (50 * Math.PI) / 180; // world.js camera
 
-async function people(dev) { // the base files + the largest player (any look) — and, apart, every character
+async function people() { // the base files + the largest player (any look) — and, apart, every character
   let first = [], all = [];
   const ids = Object.keys(JSON.parse(readFileSync(fileURLToPath(new URL("assets/game/chars/chars.json", WEB)))).characters);
   const size = (l) => l.reduce((s, p) => s + readFileSync(fileURLToPath(new URL(p, WEB))).length, 0);
   for (const id of ids) {
     C.configure(env); got = new Set();
     await C.loadChars(); await C.loadChar(id);
-    const tf = await C.texFiles(DEV[dev].tex), f = [...take(), ...tf.map((p) => `assets/game/${p}`)];
+    const tf = await C.texFiles(TEX), f = [...take(), ...tf.map((p) => `assets/game/${p}`)];
     if (size(f) > size(first)) first = f;
   }
   C.configure(env); got = new Set();
   await C.loadChars(); for (const id of ids) await C.loadChar(id);
   all = take();
-  if (dev === "desktop") all.push(`assets/game/chars/${JSON.parse(readFileSync(fileURLToPath(new URL("assets/game/chars/chars.json", WEB)))).files.faces.file}`, ...(await C.texFiles("f")).map((p) => `assets/game/${p}`));
+  all.push(`assets/game/chars/${JSON.parse(readFileSync(fileURLToPath(new URL("assets/game/chars/chars.json", WEB)))).files.faces.file}`, ...(await C.texFiles("f")).map((p) => `assets/game/${p}`));
   return { first, all };
 }
 
-const out = {};
-for (const dev of Object.keys(DEV)) {
-  const D = DEV[dev], P = await people(dev);
-  for (const scene of Object.keys(kit.scenes)) {
-    A.configure(env); A.setLite(D.lite); got = new Set();
-    const rows = reg.landmarks.filter((r) => r.scene === scene && r.tier !== "C");
-    const plan = await A.scenePlan(scene, LM.buildModels(rows));
-    await A.loadKit(plan.first);
-    const first = [...take(), ...P.first];
-    await A.loadKit(plan.late);
-    const late = [...take(), ...detailFiles(dev === "phone", ktx).map(([, , f]) => `assets/game/tex/${f}`), ...LMD, ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
-    // tier-A models: the levels lmLod asks for from the worst spot (most bytes) of a 100 m grid over the scene
-    await A.lodTable();
-    const places = [...rows.filter((r) => r.asset && kit.assets[r.asset]).map((r) => [r.asset, r.x, r.y]), ...A.kitPlaces(scene).map(([n, a]) => [n, a.place.x, a.place.y])];
-    const fileOf = (n, l) => { const e = A.lodFull(n)?.lods.find((x) => x.level === l); return e ? e.file : kit.packs[kit.assets[n].pack].file; };
-    const bytes = (f) => readFileSync(fileURLToPath(new URL(`assets/game/${f}`, WEB))).length;
-    let worst = [], wb = -1;
-    for (let x = -1500; x <= 1500; x += 100) for (let y = -1500; y <= 1500; y += 100) {
-      const want = new Set();
-      for (const [n, px, py] of places) {
-        const F = A.lodFull(n) || { radius: 1, lods: [{ level: 0 }] }, d = Math.hypot(px - x, py - y);
-        want.add(`${n}|${lodLevel(F, { dist: d, fovY, viewH: D.viewH, tier: D.tier }).level}`);
-      }
-      const b = [...want].reduce((s, k) => { const [n, l] = k.split("|"); return s + bytes(fileOf(n, +l)); }, 0);
-      if (b > wb) { wb = b; worst = [...want]; }
+const out = {}, P = await people();
+for (const scene of Object.keys(kit.scenes)) {
+  A.configure(env); got = new Set();
+  const rows = reg.landmarks.filter((r) => r.scene === scene && r.tier !== "C");
+  const plan = await A.scenePlan(scene, LM.buildModels(rows));
+  await A.loadKit(plan.first);
+  const first = [...take(), ...P.first];
+  await A.loadKit(plan.late);
+  const late = [...take(), ...detailFiles(ktx).map(([, , f]) => `assets/game/tex/${f}`), ...LMD, ...(ktx ? ["assets/game/basis/basis_transcoder.js", "assets/game/basis/basis_transcoder.wasm"] : [])];
+  // tier-A models: the levels lmLod asks for from the worst spot (most bytes) of a 100 m grid over the scene
+  await A.lodTable();
+  const places = [...rows.filter((r) => r.asset && kit.assets[r.asset]).map((r) => [r.asset, r.x, r.y]), ...A.kitPlaces(scene).map(([n, a]) => [n, a.place.x, a.place.y])];
+  const fileOf = (n, l) => { const e = A.lodFull(n)?.lods.find((x) => x.level === l); return e ? e.file : kit.packs[kit.assets[n].pack].file; };
+  const bytes = (f) => readFileSync(fileURLToPath(new URL(`assets/game/${f}`, WEB))).length;
+  let worst = [], wb = -1;
+  for (let x = -1500; x <= 1500; x += 100) for (let y = -1500; y <= 1500; y += 100) {
+    const want = new Set();
+    for (const [n, px, py] of places) {
+      const F = A.lodFull(n) || { radius: 1, lods: [{ level: 0 }] }, d = Math.hypot(px - x, py - y);
+      want.add(`${n}|${lodLevel(F, { dist: d, fovY, viewH: VIEW_H, tier: TIER }).level}`);
     }
-    for (const k of worst) { const [n, l] = k.split("|"); if (+l) A.needLevel(n, +l); else await A.loadPack(A.packOf(n)); }
-    await A.levelsIdle();
-    const landmarks = take();
-    for (const p of [...plan.first, ...plan.late]) for (const n of kit.packs[p].assets) for (const l of A.levelsOf(n)) A.needLevel(n, l);
-    await A.levelsIdle();
-    const levels = take();
-    (out[scene] ||= {})[dev] = { first, late, landmarks, levels, people: P.all };
+    const b = [...want].reduce((s, k) => { const [n, l] = k.split("|"); return s + bytes(fileOf(n, +l)); }, 0);
+    if (b > wb) { wb = b; worst = [...want]; }
   }
+  for (const k of worst) { const [n, l] = k.split("|"); if (+l) A.needLevel(n, +l); else await A.loadPack(A.packOf(n)); }
+  await A.levelsIdle();
+  const landmarks = take();
+  for (const p of [...plan.first, ...plan.late]) for (const n of kit.packs[p].assets) for (const l of A.levelsOf(n)) A.needLevel(n, l);
+  await A.levelsIdle();
+  const levels = take();
+  out[scene] = { first, late, landmarks, levels, people: P.all };
 }
 console.warn = warn;
 console.log(JSON.stringify(out));

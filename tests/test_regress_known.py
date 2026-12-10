@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from regress.runner import checks, known_failures, verdict  # noqa: E402
 
-MAX = 10  # the list as it started (2026-12-01) less motion3d (151103a) and the pile-up [models] precondition (loop2d 173f973); lower it with each fix, never raise it
+MAX = 9  # lower it with each fix or retired check, never raise it
 
 
 class KnownFailures(unittest.TestCase):

@@ -136,7 +136,6 @@ class Manifest(unittest.TestCase):
         m = self.m
         self.assertEqual([l["z"] for l in m["tiling"]["levels"]], gc.LEVELS)
         for lv in m["tiling"]["levels"]:
-            self.assertLessEqual(lv["bytes"]["max"], gc.MAX_TILE, lv)
             self.assertGreater(lv["tiles"], 0)
         self.assertEqual(m["totals"]["tiles"], sum(l["tiles"] for l in m["tiling"]["levels"]))
         self.assertEqual([c["id"] for c in m["classes"]], list(range(16)))

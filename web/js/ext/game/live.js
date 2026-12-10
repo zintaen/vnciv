@@ -84,7 +84,7 @@ export function lookChar(code) {
 export function createLive(S) {
   let life = null, vehmix = null, schools = null, places = null;
   let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, mine = null, members = new Map();
-  const phone = S.phone, FAR = phone ? 110 : 150, DRAW_R = phone ? 260 : 450, nearAgents = [];
+  const FAR = 150, DRAW_R = 450, nearAgents = [];
   const shown = new Map(); // parked id → {obj, kind}
   const pools = new Map(); // kind → [vehicle objects]
   let car = null, world = null, C = null, gen = 0;
@@ -108,14 +108,14 @@ export function createLive(S) {
     world = w; C = scene;
     if (C.occupier_built) return; // Hoàng Sa: no locals, traffic or parked vehicles among the structures built under the occupation
     if (!(await init()) || my !== gen) return;
-    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone,
-      renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
+    crowd = new Crowd(w.scene, { near: 8, nearR: 30, farR: FAR, frames: 8, lod2R: 70, shadows: true,
+      renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     let L3;
     [vehmix, schools, places, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), places ?? get("life_places.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
     if (my !== gen) return;
-    life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools, places, ms: S.hourMs?.() ?? null }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    life = L3?.createLife({ world: w, C, crowd, vehmix, schools, places, ms: S.hourMs?.() ?? null }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
     w.setPeopleSolid?.(life ? (x, y, r, fx, fy) => life.strollerAt(x, y, r, fx, fy) : null); // (the groups' strollers: solid to the player)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
@@ -147,7 +147,7 @@ export function createLive(S) {
     if (car) { car.v.dispose(); car = null; }
     sim?.close(); sim = null; graph = null; parked = []; parkedAt = null; mine = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
-    world = null; C = null; // (the released scene is not kept alive by these closures: mode.release, the phone heap)
+    world = null; C = null; // (the released scene is not kept alive by these closures: mode.release)
   }
 
   // --- the player's figure --------------------------------------------------------------------------------------------
@@ -199,12 +199,12 @@ export function createLive(S) {
       // (the ridden body grown by how far it moves in one of the sim's fixed steps: the sim sees it only at its steps, and a
       // bicycle backing off a bump drove into a motorbike's path between two of them)
       const obst = [car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 }, ...(world.crossers?.() || [])]; // (and the walkers on a zebra)
-      sim.advance(Date.now() / 1000, phone ? 3 : 6, obst); // (a joining view catches up in slices of a few ms)
+      sim.advance(Date.now() / 1000, 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       for (const a of sim.agents) if (Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
-      S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, phone ? 2 : 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
+      S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
-      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2), space: world.space, size: (k) => life?.trueSize?.(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`) }); if (mine) parked.push(mine); } // (the player's own bike stays where it was left) // (sized by the catalog, on the ground no trunk, post, shop row or life group holds)
+      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: 120, ok: (x, y) => !world.block.hit(x, y, 1.2), space: world.space, size: (k) => life?.trueSize?.(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`) }); if (mine) parked.push(mine); } // (the player's own bike stays where it was left) // (sized by the catalog, on the ground no trunk, post, shop row or life group holds)
       drawParked();
     }
     // locals: positions from world.js, figures by persona
@@ -226,7 +226,7 @@ export function createLive(S) {
     S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
   }
   function drawParked() {
-    const cap = phone ? 6 : 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
+    const cap = 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
     const keep = new Set(near.map((a) => a[1].id));
     for (const [id, s] of shown) if (!keep.has(id)) { s.obj.object.removeFromParent(); (pools.get(s.kind) || pools.set(s.kind, []).get(s.kind)).push(s.obj); shown.delete(id); }
     for (const [, p] of near) {

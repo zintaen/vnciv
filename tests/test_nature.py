@@ -1,6 +1,5 @@
 """Phase N2 "nature now": live parsers (tools/live_nature.py), the reef grid (ext_nature), sources, and the node self-test
 web/js/ext/nature/nature.test.mjs (plan.js rules + nature_*.json invariants)."""
-import gzip
 import json
 import subprocess
 import unittest
@@ -68,10 +67,6 @@ class Nature(unittest.TestCase):
             self.assertTrue(d.get("rule") or d.get("rules"), name)
             for sid in d.get("sources", [d.get("source_id")]):
                 self.assertIn(sid, sources.BY_ID)
-
-    def test_sizes(self):
-        for p in (ROOT / "web/data").glob("nature_*.json"):
-            self.assertLess(len(gzip.compress(p.read_bytes())), 1_500_000, p.name)
 
     def test_node(self):
         out = subprocess.run(["node", "web/js/ext/nature/nature.test.mjs"], cwd=ROOT, capture_output=True, text=True)

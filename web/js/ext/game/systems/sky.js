@@ -22,18 +22,18 @@ export const SUN_FAR = 170;
 // far haze with it, into ACES's shoulder, and from 200 m up the pale far city and the haze over it went flat; 253_look3d_shots)
 const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
 register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
-  const { scene, camera, renderer, phone, sky } = w;
+  const { scene, camera, renderer, sky } = w;
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
   // the sun: three's cascaded SunLight (two cascades fitted to the view: about 2 cm a texel near the player, so people,
   // bikes and poles cast sharp shadows, the far one out to SUN_FAR for the buildings); the WebGPU path keeps one
   // directional box round the player
   const csm = !w.gpu, sun = csm ? new SunLight("#fff1d6", 2.4) : new DirectionalLight("#fff1d6", 2.4);
-  const SH = phone ? 70 : csm ? Math.round(SUN_FAR / 1.6) : 120; // (systems/kit.js inShadow: the casters within SH × 1.6 of the player)
+  const SH = csm ? Math.round(SUN_FAR / 1.6) : 120; // (systems/kit.js inShadow: the casters within SH × 1.6 of the player)
   if (csm) sun.target = new Object3D(); // (the player's spot, as the box's centre was: kit.js asks it)
   sun.castShadow = true;
-  sun.shadow.mapSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
+  sun.shadow.mapSize.set(1024, 1024);
   if (csm) { sun.shadow.camera.near = 0.5; sun.shadow.camera.far = SUN_FAR; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.04; sun.shadow.radius = 1.5; }
-  else { Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; sun.shadow.radius = phone ? 2 : 3; }
+  else { Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; sun.shadow.radius = 3; }
   scene.add(hemi, sun, sun.target);
   const dome = skyDome(), domeU = dome.material.uniforms; scene.add(dome); // (uniforms kept: gpu.js swaps the material)
   const sunDir = new Vector3(0.4, 0.8, 0.3);
@@ -58,7 +58,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12;
   function setWeather({ rain: rl = 0, cloud = 0 } = {}) {
     wx = { rain: rl, cloud: Math.max(0, Math.min(1, cloud / 100)) };
-    if (rl > 0 && !rain) rain = createRain(scene, camera, { phone });
+    if (rl > 0 && !rain) rain = createRain(scene, camera);
     rain?.set(rl);
     return w.setDay(lastHour);
   }

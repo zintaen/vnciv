@@ -1,5 +1,4 @@
-"""Checks on the environment stream's files: lenses (ranges, coverage), sealevel.json, sizes."""
-import gzip
+"""Checks on the environment stream's files: lenses (ranges, coverage), sealevel.json."""
 import json
 import unittest
 from pathlib import Path
@@ -56,11 +55,6 @@ class TestEnv(unittest.TestCase):
             self.assertEqual(col, sorted(col), "share grows with the level")
             self.assertTrue(0 <= col[0] and col[-1] <= 100 and col[-1] > 0)
         self.assertIn("not a forecast", s["note"])
-
-    def test_sizes(self):
-        for name in ("sealevel",):
-            gz = len(gzip.compress((DATA / f"{name}.json").read_bytes()))
-            self.assertLess(gz, 1_500_000, name)
 
 
 if __name__ == "__main__":

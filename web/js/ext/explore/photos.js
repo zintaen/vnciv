@@ -179,5 +179,4 @@ export const PHOTO_CSS = `
 .xp-ph-cred { margin: 3px 0 0; padding: 0; list-style: none; font-size: 10px; line-height: 1.35; color: var(--ink-dim); max-height: 5.6em; overflow: auto; }
 .xp-ph-cred a { color: var(--ink-dim); }
 .xp-ph-cred a:hover, .xp-ph-cred a:focus-visible { color: var(--gold-bright); }
-.xp-ph-src { font-size: 10px; color: var(--ink-dim); margin-top: 2px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-ph-row { grid-template-columns: repeat(4, 1fr); } .xp-ph-cred { max-height: 3.2em; } .xp-ph-src { display: none; } }`;
+.xp-ph-src { font-size: 10px; color: var(--ink-dim); margin-top: 2px; }`;

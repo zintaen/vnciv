@@ -5,7 +5,7 @@
 // Everything is computed from time and a per-item hash (no particle state, no allocation per frame).
 import { hash01 } from "../../hex.js";
 
-export function createNight(app, { phone }) {
+export function createNight(app) {
   const w = app.w, grid = w.grid, R = grid.R, n = grid.size, water = w.water;
   // --- boats -------------------------------------------------------------------------------------------------------
   let bx = null, by = null, bp = null, nb = 0, fishing = null;
@@ -58,7 +58,7 @@ export function createNight(app, { phone }) {
     const s = cam.scale;
     const r = Math.max(2.2, Math.min(7, R * s * 0.22)) / s; // a few css px whatever the zoom
     // a dense view (the whole country) thins the boats so the sea is not a carpet of dots
-    const cap = phone ? 350 : 900;
+    const cap = 900;
     let st = 1, vis = 0;
     for (let k = 0; k < nb; k++) if (bx[k] > v.x0 && bx[k] < v.x1 && by[k] > v.y0 && by[k] < v.y1) vis++;
     while (vis / st > cap) st++;

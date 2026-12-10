@@ -1,7 +1,7 @@
 """Scripted newcomer task tests (phase F, "dễ dùng"): the 5 core tasks done through visible controls only (no hash
 links, no app API), counting the clicks and keys each one needs.
 
-    uv run --with playwright python tools/task_tests.py [--lang vi|en] [--phone] [--base URL]
+    uv run --with playwright python tools/task_tests.py [--lang vi|en] [--base URL]
 
 Each task starts from a fresh first visit (intro marked seen so the run is fast; the welcome card and the
 "3 things to try" card show as for a real newcomer: navigator.webdriver is masked). The welcome card is closed with
@@ -50,9 +50,8 @@ def serve():
 class Run:
     """One task on a fresh page: click()/type() count what a person would do."""
 
-    def __init__(self, browser, base, lang, phone):
-        size = {"width": 390, "height": 844} if phone else {"width": 1440, "height": 900}
-        self.ctx = browser.new_context(viewport=size, bypass_csp=True, has_touch=phone, is_mobile=phone)
+    def __init__(self, browser, base, lang):
+        self.ctx = browser.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True)
         self.ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => false});"
                                  "try { localStorage.getItem('vnciv-intro') || localStorage.setItem('vnciv-intro', '1') } catch (e) {}")
         self.pg = self.ctx.new_page()
@@ -100,7 +99,7 @@ def tasks(L):
         if palette:
             r.press("Control+k"); r.type(L["place"]); r.press("Enter")
         else:
-            r.click(r.pg.locator("#search-input:visible, #btn-search-b:visible").first); r.type(L["place"]); r.click(r.pg.locator(".sr-item", has_text=L["place"]))
+            r.click(r.pg.locator("#search-input:visible").first); r.type(L["place"]); r.click(r.pg.locator(".sr-item", has_text=L["place"]))
         r.pg.wait_for_timeout(1200)
         return L["place"] in (r.js("__app.searchMark?.current?.label || ''") or "")
 
@@ -112,7 +111,7 @@ def tasks(L):
         return r.js("__app.state.lens?.id") == "density"
 
     def journey(r, jid):  # 🎬 Hành trình (phase J): the library's card for that journey
-        r.click(r.pg.locator("#btn-journeys:visible, #btn-journeys-b:visible").first)
+        r.click(r.pg.locator("#btn-journeys:visible").first)
         r.click(r.pg.locator(f".jr-card-btn[data-j={jid}]"))
         r.pg.wait_for_timeout(1500)
 
@@ -125,17 +124,14 @@ def tasks(L):
     def compare(r, palette):
         if palette:
             return None  # search no longer opens features (one opener each, Anh 2026-11-30)
-        # 📊 Số liệu (the top bar; ⋯ on phones), its "So sánh" tab, "Hai tỉnh"
-        if r.pg.locator("#btn-data:visible").count():
-            r.click(r.pg.locator("#btn-data"))
-        else:
-            r.click(r.pg.locator("#btn-more-b")); r.click(r.pg.locator("#btn-data-m"))
+        # 📊 Số liệu
+        r.click(r.pg.locator("#btn-data"))
         r.click(r.pg.locator(".an-tabs [data-view=compare]")); r.click(r.pg.locator(".an-sub [data-view=pair]"))
         r.pg.wait_for_timeout(800)
         return r.js("__app.analysis?.view === 'pair'")
 
     # phase J: the journeys (🎬 Hành trình) for the tour and the Mekong, and the province panel's travel section
-    more = lambda r: r.click(r.pg.locator("#btn-more:visible, #btn-more-b:visible").first)
+    more = lambda r: r.click(r.pg.locator("#btn-more:visible").first)
 
     def fly_over(r, palette):
         if palette:
@@ -153,7 +149,7 @@ def tasks(L):
         if palette:
             r.press("Control+k"); r.type("Đà Nẵng"); r.press("Enter")
         else:
-            r.click(r.pg.locator("#search-input:visible, #btn-search-b:visible").first); r.type("Đà Nẵng"); r.click(r.pg.locator(".sr-item", has_text="Đà Nẵng").first)
+            r.click(r.pg.locator("#search-input:visible").first); r.type("Đà Nẵng"); r.click(r.pg.locator(".sr-item", has_text="Đà Nẵng").first)
         r.pg.wait_for_timeout(2500)
         return r.js("!!document.querySelector('#city-panel .xp-trip')")
 
@@ -165,7 +161,6 @@ def tasks(L):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", default="vi", choices=["vi", "en"])
-    ap.add_argument("--phone", action="store_true")
     ap.add_argument("--base")
     a = ap.parse_args()
     base, srv = (a.base, None) if a.base else serve()
@@ -176,9 +171,7 @@ def main():
         b = p.chromium.launch()
         for name, fn in tasks(L):
             for palette in (False, True):
-                if palette and a.phone:
-                    continue  # no hardware keyboard on a phone
-                r = Run(b, base, a.lang, a.phone)
+                r = Run(b, base, a.lang)
                 try:
                     ok = fn(r, palette)
                     if ok is None:  # no search route for this task

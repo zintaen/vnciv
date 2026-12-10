@@ -6,8 +6,8 @@ import { rng } from "../../core/util.js";
 
 const BOX = 40, TOP = 26, FALL = 14, LEN = 0.9; // m around / above the camera; m/s; streak length (m)
 
-export function createRain(scene, camera, { phone = false } = {}) {
-  const N = phone ? 500 : 1500, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3), r = rng(17);
+export function createRain(scene, camera) {
+  const N = 1500, pos = new Float32Array(N * 6), seed = new Float32Array(N * 3), r = rng(17);
   for (let i = 0; i < N; i++) { seed[3 * i] = (r() - 0.5) * 2 * BOX; seed[3 * i + 1] = r() * TOP; seed[3 * i + 2] = (r() - 0.5) * 2 * BOX; }
   const geo = new BufferGeometry(), attr = new BufferAttribute(pos, 3).setUsage(DynamicDrawUsage);
   geo.setAttribute("position", attr);

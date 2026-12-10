@@ -77,16 +77,6 @@
    "bytes": 287522,
    "name": "66c0ef1fd661a733202e.webp"
   },
-  "web/assets/game/tex/foliage-512.ktx2": {
-   "sha256": "be104eb153193801f3abda8a4af3e15cbc15bd9ad34b177f91a44ff510af10b4",
-   "bytes": 90569,
-   "name": "be104eb153193801f3ab.ktx2"
-  },
-  "web/assets/game/tex/ground/albedo_256.ktx2": {
-   "sha256": "4d8ce8ed1cbfbb04bf56dd61e96d926076ee780bce88285f55e7f818a446d60a",
-   "bytes": 174059,
-   "name": "4d8ce8ed1cbfbb04bf56.ktx2"
-  },
   "web/assets/game/tex/ground/albedo_512.ktx2": {
    "sha256": "6755abba0b996beff4ed088389f12736f1d0ed3adecf1a7deaa80a9f9658addc",
    "bytes": 662471,
@@ -101,11 +91,6 @@
    "sha256": "d57241d9c669076e40fa22ca39ebb10474ea4a21a4b6106d6c1a13eb5bdb1365",
    "bytes": 421760,
    "name": "d57241d9c669076e40fa.webp"
-  },
-  "web/assets/game/tex/ground/normal_256.ktx2": {
-   "sha256": "849903cdd5a9ad9dd1dc6806863ce5951ba4133cb7fec2b878d730b3d2c47317",
-   "bytes": 146053,
-   "name": "849903cdd5a9ad9dd1dc.ktx2"
   },
   "web/assets/game/tex/ground/normal_512.ktx2": {
    "sha256": "77d8f2ce4d5c52963f3edb89d46defc32da6373a38ba0447446b16802facbe7e",

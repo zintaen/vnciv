@@ -28,7 +28,6 @@ export function start(app) {
   if (!M || app.twofive) return; // (ext/atlas25d may start it first)
   for (const d of ["building", "structure"]) loadDomain(d); // (their true heights: buildingHeight, below)
   const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
-  const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
   const times = [];
   const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0, declined: 0 };
@@ -51,7 +50,7 @@ export function start(app) {
     why = weak();
     if (why) return;
     loading = import("./layer.js").then((m) => {
-      try { L = m.createLayer({ phone, shadows: true }); } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
+      try { L = m.createLayer({ shadows: true }); } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
       L?.canvas.addEventListener("webglcontextlost", () => { L = null; loading = null; ready = null; }); // (asked again next frame)
       L?.ready.then(() => app.requestDraw?.());
       app.requestDraw?.();
@@ -418,7 +417,7 @@ export function start(app) {
     M.pause(true, "twofive-street"); // (covered from the start: the map's last frame holds while the city builds, its layers' close-zoom memory let go)
     document.body.style.cursor = "progress";
     const layer = L;
-    (M.settled?.() ?? Promise.resolve()).then(() => import("./street.js")).then((m) => m.openStreet(app, { layer, sc, x, y, phone, pitch0, onState(t) {
+    (M.settled?.() ?? Promise.resolve()).then(() => import("./street.js")).then((m) => m.openStreet(app, { layer, sc, x, y, pitch0, onState(t) {
       stats.a1 = t === -1 ? "" : t;
       if (t !== -1) return;
       street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)

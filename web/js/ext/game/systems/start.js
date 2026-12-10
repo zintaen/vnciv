@@ -19,7 +19,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
     }
     cands.sort((a, b) => a[0] - b[0]);
     const lms = C.landmarks || []; // (a landmark on the water counts: Tháp Rùa, Cầu Thê Húc, the Dragon Bridge)
-    // (trees, poles, lamps on 24 m cells: each spot asks its 3 × 3 cells, not all of them: ~50 -> ~25 ms a scene, phone)
+    // (trees, poles, lamps on 24 m cells: each spot asks its 3 × 3 cells, not all of them)
     const cell = (list) => { const g = new Map(); for (const q of list) { const k = Math.floor(q[0] / 24) * 4099 + Math.floor(q[1] / 24); (g.get(k) || g.set(k, []).get(k)).push(q); } return g; };
     const near = (g, x, y) => { const out = [], i = Math.floor(x / 24), j = Math.floor(y / 24); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const q of g.get(a * 4099 + b) || []) out.push(q); return out; };
     const treeG = cell(treeAt.flat()), poleG = cell(poles), clutterG = cell([...poles, ...lamps]);
@@ -67,7 +67,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
     const sight = (cx, cy, l, dl) => { const r = block.ray(cx, cy, CAM.up, l.x, l.y, 6, 1.6); return r > 1 - 45 / (dl + CAM.back) && r * (dl + CAM.back) > CAM.back + 40; };
     let best = null, tried = 0;
     for (const [d, row, i] of cands) {
-      if (tried >= (strict ? 2000 : 90) || (tried >= 90 && best?.see > seeHalf) || (tried >= (w.phone ? 250 : 450) && best?.see > 0.5)) break; // (the 90 nearest dry sidewalk spots, then on until one free of looming crowns faces a central landmark: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
+      if (tried >= (strict ? 2000 : 90) || (tried >= 90 && best?.see > seeHalf) || (tried >= 450 && best?.see > 0.5)) break; // (the 90 nearest dry sidewalk spots, then on until one free of looming crowns faces a central landmark: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
       const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
       let dry = false;
       for (const sd of [1, -1]) {
@@ -109,7 +109,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
     return best || (strict ? pickStart(false) : { x: 0, y: 0, yaw: 0, sc: 0 });
   }
   const t0 = performance.now(), start = pickStart();
-  start.ms = Math.round(performance.now() - t0); // (the search's cost: ≤ 30 ms on the phone profile)
+  start.ms = Math.round(performance.now() - t0);
   // (the local vehicles and sidewalk walkers are planned around here; view() re-plans them 250 m on: lifeAt, lifeN)
   Object.assign(w, { start, pl: [start.x, start.y], lifeAt: [start.x, start.y], lifeN: 0 });
 } });

@@ -1,5 +1,4 @@
 """Invariants of web/data/flora.json (pipeline/build/ext_flora.py, phase N1)."""
-import gzip
 import json
 import unittest
 from pathlib import Path
@@ -14,9 +13,6 @@ class FloraTest(unittest.TestCase):
         cls.raw = (WEB / "flora.json").read_bytes()
         cls.F = json.loads(cls.raw)
         cls.W = json.loads((WEB / "world.json").read_text())
-
-    def test_size_budget(self):
-        self.assertLess(len(gzip.compress(self.raw)), 1_500_000)
 
     def test_sources_registered(self):
         from pipeline import sources

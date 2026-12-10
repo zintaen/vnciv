@@ -54,7 +54,7 @@
   <link rel="modulepreload" href="js/ui/icon.js">
   <link rel="modulepreload" href="js/app/search.js">
   <link rel="modulepreload" href="js/app/api.js">
-  <link rel="modulepreload" href="js/app/sheet.js">
+  <link rel="modulepreload" href="js/app/mapitems.js">
   <link rel="modulepreload" href="js/app/layout.js">
   <link rel="modulepreload" href="js/app/urlstate.js">
   <link rel="modulepreload" href="js/render/overlays.js">
@@ -72,6 +72,11 @@
   <link rel="modulepreload" href="js/app/worldbin.js">
   <link rel="modulepreload" href="js/app/pwa.js">
   <link rel="modulepreload" href="js/render/art/water.js">
+  <link rel="modulepreload" href="js/render/art/city.js">
+  <link rel="modulepreload" href="js/render/art/ants.js">
+  <link rel="modulepreload" href="js/app/provenance.js">
+  <link rel="modulepreload" href="js/core/clock.js">
+  <link rel="modulepreload" href="js/core/tiers.js">
   <link rel="modulepreload" href="js/render/snapshot.js">
   <link rel="modulepreload" href="js/app/config.js">
   <link rel="modulepreload" href="js/app/version.js">
@@ -80,24 +85,28 @@
   <link rel="modulepreload" href="js/color.js">
   <link rel="modulepreload" href="js/icons.js">
   <link rel="modulepreload" href="js/render/art/terrain.js">
-  <link rel="modulepreload" href="js/render/art/city.js">
+  <link rel="modulepreload" href="js/render/art/sprites.js">
   <link rel="modulepreload" href="js/render/art/base.js">
   <link rel="modulepreload" href="js/render/art/admin.js">
   <link rel="modulepreload" href="js/render/art/lod.js">
+  <link rel="modulepreload" href="js/app/declutter.js">
   <link rel="modulepreload" href="js/ui/infoPanel.js">
+  <link rel="modulepreload" href="js/app/photo.js">
+  <link rel="modulepreload" href="js/ext/list.js">
   <link rel="modulepreload" href="js/app/contact.js">
   <link rel="modulepreload" href="js/i18n/vi-core.js">
-  <link rel="modulepreload" href="js/render/art/sprites.js">
+  <link rel="modulepreload" href="js/core/moon.js">
+  <link rel="modulepreload" href="js/core/util.js">
   <link rel="modulepreload" href="js/i18n/vi-data.js">
   <link rel="modulepreload" href="js/i18n/vi-shell.js">
   <link rel="modulepreload" href="js/i18n/vi-panels.js">
   <link rel="modulepreload" href="js/i18n/vi-donate.js">
   <link rel="modulepreload" href="js/i18n/vi-themes.js">
   <link rel="modulepreload" href="js/i18n/vi-intro.js">
-  <link rel="modulepreload" href="js/i18n/vi-mobile.js">
   <link rel="modulepreload" href="js/i18n/vi-guide.js">
   <link rel="modulepreload" href="js/i18n/vi-video.js">
   <link rel="modulepreload" href="js/i18n/vi-motion.js">
+  <link rel="modulepreload" href="js/i18n/vi-provenance.js">
   <!-- modulepreload:end -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/donate.css">
@@ -139,25 +148,18 @@
   <div id="lens-area">
     <div id="lens-picker" class="panel lens-picker" hidden role="dialog" aria-label="Map"></div>
     <div id="legend" class="panel legend" hidden role="group" aria-label="Lens legend"></div>
-    <!-- The bottom row: the "Map" button on the right (phones: the whole row). -->
+    <!-- The bottom row: the "Map" button on the right. -->
     <div id="dock-row">
     <div id="lens-dock" class="panel lens-dock" role="toolbar" aria-label="Map lenses">
       <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
       <div id="lens-quick" class="lens-quick"></div>
       <button id="btn-lenses" data-opens="map" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
-      <!-- phones only (CSS): the bottom row is Map · search · Journeys · Role-play · More (the top bar keeps only the
-           flag); search opens the top bar's box, Journeys and Role-play click their top-bar slots, More
-           opens the same menu, which then also holds Data and the minimap (main.js) -->
-      <button id="btn-search-b" data-opens="search" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, themes, layers…" title="Search"></button>
-      <button id="btn-journeys-b" data-opens="journeys" class="lens-btn dock-pill" type="button"></button>
-      <button id="btn-game-b" data-opens="game" class="lens-btn dock-pill dock-game" type="button"></button>
-      <button id="btn-more-b" data-opens="more" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More" title="More"></button>
     </div>
     </div>
   </div>
 
   <div id="minimap-wrap" class="panel"><canvas id="minimap" aria-label="Minimap: click to jump" role="img"></canvas></div>
-  <!-- the attribution strip, bottom right (desktop); phones show the short #attrib-mini link instead -->
+  <!-- the attribution strip, bottom right (desktop); embed shows the short #attrib-mini link -->
   <div id="map-attrib" class="map-attrib">© OpenStreetMap contributors · Natural Earth · OCHA COD-AB · <a href="https://cyberskill.world/?utm_source=atlasvn&amp;utm_medium=referral&amp;utm_campaign=attribution" target="_blank" rel="noopener">Made by CyberSkill</a> · <a href="https://github.com/zintaen/vnciv" target="_blank" rel="noopener">Open source · GitHub</a></div>
   <a id="attrib-mini" class="attrib-mini" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a>
 

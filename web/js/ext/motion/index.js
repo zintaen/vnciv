@@ -9,8 +9,7 @@ import { installChartMotion } from "./charts.js";
 export function install(app) {
   const M = app.motion;
   if (!M?.register) return; // an older main.js without app.motion: the map stays still
-  const phone = !!app.isMobile?.();
-  let on = true; // on by default, phones too (frames are capped at 30 fps and stop while the window is unfocused)
+  let on = true; // on by default (frames are capped at 30 fps and stop while the window is unfocused)
   const ambient = createAmbient(app);
   const perf = app.perf ? (app.perf.ambient = []) : []; // ms per ambient draw (window.__app.perf.ambient)
   // Battery: ambient frames are capped (30 fps) and stop while the window is unfocused (M.idle). Between

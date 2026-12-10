@@ -3,7 +3,7 @@
 // the walls, lit like light boxes at night), air-conditioner units on the walls and laundry on the balconies. Each is
 // one instanced mesh refilled with the kit (world.js relay): a handful of draw calls, two to a few dozen triangles each.
 //
-//   const S = streetClutter({phone});  S.meshes → add to the scene;  S.reset(); S.sign(x, y, z, yaw, w, h, vertical, seed);
+//   const S = streetClutter();  S.meshes → add to the scene;  S.reset(); S.sign(x, y, z, yaw, w, h, vertical, seed);
 //   S.ac(x, y, z, yaw, seed); S.laundry(x, y, z, yaw, seed); S.flush();  S.night(f);  S.dispose()
 import { BoxGeometry, CanvasTexture, DoubleSide, Color, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, Object3D, PlaneGeometry, SRGBColorSpace, BufferGeometry, Float32BufferAttribute } from "../../../vendor/three/three.module.js";
 
@@ -57,8 +57,8 @@ function signMat(tex) {
 }
 
 /** The clutter set for a scene. cap: instances per kind (the kit's houses and blocks within its radius). */
-export function streetClutter({ phone = false, cap = phone ? 900 : 2600 } = {}) {
-  const tex = atlas(phone ? 512 : 1024), o = new Object3D();
+export function streetClutter({ cap = 2600 } = {}) {
+  const tex = atlas(1024), o = new Object3D();
   const quad = new PlaneGeometry(1, 1);
   const signs = new InstancedMesh(quad, signMat(tex), cap);
   const rect = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); rect.setUsage(DynamicDrawUsage); quad.setAttribute("sgR", rect);

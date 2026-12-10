@@ -31,29 +31,29 @@ import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
 
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
-export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
+export const RANGE = { r: 6, sim: 2.5 };
 export const LIFT = 0.35; // m: the street layer over the country terrain (its 100 m triangles under 10 m pieces)
 export const LIFT_RAMP = 40; // m: none at the scene square's edge (the square's own fine ground on both sides, its streets at the same height: no step), full this far out
 export const FADE = 0.7, SLICE_MS = 8, STEP_MS = 2; // (s; ms of main-thread work per idle slot, and per step within it)
 function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
-const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop signs … are drawn only this near (phone: half) // s (stream.js's), ms of main-thread work per idle slot
-const ROWS_PER_SLICE = { desk: 100, phone: 40 }; // buildings in the first geom.js call (a step; then ~STEP_MS of rows)
+const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop signs … are drawn only this near
+const ROWS_PER_SLICE = 100; // buildings in the first geom.js call (a step; then ~STEP_MS of rows)
 
 /**
- * createDetail({root (the country layer's Group), phone, ground(X, Y) → [height m less base, level] | null (stream.js
+ * createDetail({root (the country layer's Group), ground(X, Y) → [height m less base, level] | null (stream.js
  * groundAt, map metres), clsAt(mx, my) → Promise<land-use class | null>, frame() → {x, y} map units, frameF() → the
  * scene's frameOf, half() → the scene square's half (m), ends() → its road ends on the edge [[x, y, cls]], look() →
  * the world's facade materials or null}) → {update(mx, my, how), hit(x, y, r), nearRoad(x, y, d), agents(px, py, t,
  * budget, obstacles, out, r), dispose(), stats, count}.
  */
 export function createDetail(o) {
-  const phone = !!o.phone, R = phone ? RANGE.phone : RANGE.desk, root = new Group();
+  const R = RANGE, root = new Group();
   root.name = "street detail"; o.root.add(root);
   let manP = null, dead = false, busy = false, last = null, frameKey = "", pumping = false;
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, mats, gen, born, died, shown, sim, drive, grid}
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
   // shared textures (the facades as the scenes draw them); materials per tile (each fades on its own)
-  const px = phone ? 32 : 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
+  const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
   const fadeOpt = { transparent: true, opacity: 0 };
   const tileMats = () => {
     const fac = [];
@@ -101,7 +101,7 @@ export function createDetail(o) {
     const H = e.H, s = (H * 2) / M_, cx = (e.x + 0.5) * s, cy = (e.y + 0.5) * s, N = (2 * H) / 100, cls = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cls.push(await o.clsAt(cx + (-H + i * 100 + 50) / M_, cy - (H - j * 100 - 50) / M_));
     if (dead || tiles.get(e.key) !== e) return;
-    const r = await requestPlan({ x: e.x, y: e.y, hole: holeMsg(e.ox, e.oy, H), cls, phone });
+    const r = await requestPlan({ x: e.x, y: e.y, hole: holeMsg(e.ox, e.oy, H), cls });
     if (dead || tiles.get(e.key) !== e) return;
     if (r.error) { console.warn("game: street tile", e.key, r.error); e.none = true; return; }
     if (!r.plan) { e.none = true; return; }
@@ -133,14 +133,14 @@ export function createDetail(o) {
     // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
     const K = o.roadK || 1, wOf = (row) => K * D.widthOf(row);
     const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: wOf(row) });
-    const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = !phone; g.add(x); } };
+    const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = true; g.add(x); } };
     // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
     // river strokes step aside under the tile: mask.js)
     if (p.water?.length) add(polygons(p.water, WATER, 0.12, gr), mats.layer.water);
     const rv = (p.rivers || []).filter((r) => r[0] > 0);
     if (rv.length) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), gr), mats.layer.water);
     yield "water";
-    const RS = phone ? 150 : 400; // (road rows a slice)
+    const RS = 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
       add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: wOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
@@ -161,8 +161,8 @@ export function createDetail(o) {
       if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
       yield "houses";
     }
-    const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false, roofs: p.roofs };
-    let step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
+    const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: true, blocks: false, roofs: p.roofs };
+    let step = ROWS_PER_SLICE;
     for (let i = 0; i < rows.length; i += step) {
       const t0 = performance.now(), n = step;
       const b = geomBuildings(rows.slice(i, i + n), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
@@ -178,14 +178,14 @@ export function createDetail(o) {
       const bg = geo(b, false);
       for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
       bg.computeBoundingSphere();
-      const m = new Mesh(bg, mats.fac); m.castShadow = !phone; m.receiveShadow = !phone; g.add(m);
+      const m = new Mesh(bg, mats.fac); m.castShadow = true; m.receiveShadow = true; g.add(m);
       yield "merge";
     }
     const inst = (geo0, list, fn, into = g) => {
       if (!list.length) return;
       const im = new InstancedMesh(geo0, mats.thing, list.length);
       list.forEach((a, i) => { fn(a); im.setMatrixAt(i, tmpM); });
-      im.computeBoundingSphere(); im.castShadow = !phone; into.add(im);
+      im.computeBoundingSphere(); im.castShadow = true; into.add(im);
     };
     // every thing (measured, modelled, illustrative: tiles.js plan things) as its catalog archetype: trees through the
     // region's kit models (countrydraw.js streetTrees: a mapped species' own, else the country layer's rule), the rest
@@ -244,7 +244,7 @@ export function createDetail(o) {
       }
     }
     if (wv.length) { const lg = new BufferGeometry(); lg.setAttribute("position", new BufferAttribute(new Float32Array(wv), 3)); lg.setAttribute("color", new BufferAttribute(new Float32Array(wc), 3)); lg.userData.own = true; g.add(new LineSegments(lg, mats.wire)); }
-    if (qb.index.length) { const bg = new BufferGeometry(); bg.setAttribute("position", new BufferAttribute(new Float32Array(qb.position), 3)); bg.setAttribute("color", new BufferAttribute(new Float32Array(qb.color), 3)); bg.setIndex(qb.index); bg.computeVertexNormals(); bg.userData.own = true; const m = new Mesh(bg, mats.fence); m.castShadow = !phone; g.add(m); }
+    if (qb.index.length) { const bg = new BufferGeometry(); bg.setAttribute("position", new BufferAttribute(new Float32Array(qb.position), 3)); bg.setAttribute("color", new BufferAttribute(new Float32Array(qb.color), 3)); bg.setIndex(qb.index); bg.computeVertexNormals(); bg.userData.own = true; const m = new Mesh(bg, mats.fence); m.castShadow = true; g.add(m); }
     yield "lines";
     g.traverse((n) => { // (placed and painted once: those arrays live on the GPU; the kit's shared buffers stay)
       if (!n.isInstancedMesh) return;
@@ -364,9 +364,9 @@ export function createDetail(o) {
     if (moved) rects();
     for (const e of tiles.values()) if (e.small) { // the small props only near the camera (SMALL_R map units of the tile)
       const sd = (2 * e.H) / M_, d = Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd));
-      e.small.visible = d < (phone ? SMALL_R / 2 : SMALL_R);
+      e.small.visible = d < SMALL_R;
     }
-    if (!phone) for (const e of tiles.values()) if (e.kit && e.died == null) { /* (phones keep the lite level: no more levels in the heap) */ const sd = (2 * e.H) / M_; relevel(e, phone, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
+    for (const e of tiles.values()) if (e.kit && e.died == null) { const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
     const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
     if (tx) for (const e of tiles.values()) if (e.mats && e.mats.tex !== tx) {

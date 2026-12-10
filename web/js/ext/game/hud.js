@@ -60,8 +60,7 @@ function inRing(r, x, y) {
   return inside;
 }
 
-/** No HUD box on another (owner 2026-12-07: on a phone the toast lay over the minimap and the clock, on its side the
- *  clock over the Tết pill and the card over the toast). The floating boxes (FLOAT, in order) are laid out after every
+/** No HUD box on another (owner 2026-12-07). The floating boxes (FLOAT, in order) are laid out after every
  *  other visible box of the mode (the top bar's buttons and pills, the minimap, the corner buttons, a
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
@@ -111,7 +110,7 @@ export function attach(S) {
   S.el.appendChild(el);
   S.el.classList.add("gm-hud-on");
   // laid out again (next frame, once) when a box shows, hides, comes or goes, or changes size (a toast, the card, the
-  // street's lines, the Tết pill, the top bar's second row, a turned phone)
+  // street's lines, the Tết pill, the top bar)
   let fitQ = 0;
   const fit = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; settle(S.el); }); };
   const ro = new ResizeObserver(fit), mo = new MutationObserver((list) => {
@@ -122,7 +121,7 @@ export function attach(S) {
   watch(S.el);
   mo.observe(S.el, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
   const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d"), badge = el.querySelector(".gm-nbadge");
-  const px = S.phone ? 112 : 160, dpr = Math.min(2, devicePixelRatio || 1);
+  const px = 160, dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
   let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, loaded = Promise.resolve();
   let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
@@ -177,9 +176,9 @@ export function attach(S) {
   }
   return {
     entered,
-    frame() { // (on the wall clock, not the game's frame time: a slow page (CI, a busy phone) still updates twice a second)
+    frame() { // (on the wall clock, not the game's frame time: a slow page (CI) still updates twice a second)
       const now = performance.now();
-      if (now - drawT >= (S.phone ? 200 : 66)) { drawT = now; draw(); } // (≤ 15 a second; 5 on a phone)
+      if (now - drawT >= 66) { drawT = now; draw(); } // (≤ 15 a second)
       if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
     },
@@ -230,20 +229,4 @@ export const CSS = `
 @keyframes gm-lm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
-@media (max-width: 640px) {
-  .gm-mini { left: 10px; top: 10px; }
-  .gm-place { top: 128px; left: 0; width: 132px; }
-  .gm-street { letter-spacing: .06em; }
-  .gm-street { font-size: 10px; } .gm-ward { font-size: 10px; line-height: 13px; } /* (centred under the minimap and read in full: a long name wraps, as the reference's) */
-  /* (the reference's: the clock centred at the top, the minimap in the corner, neither under a bar) */
-  .gm-clock b { font-size: 16px; }
-  .gm-lmtitle { font-size: 24px; }
-}
-/* a phone on its side (mode/css.js: one top row): the clock, then the street and ward, beside the minimap (under it
-   they ran into the joystick); the card on the right */
-@media (max-height: 500px) and (orientation: landscape) {
-  .gm-mini { left: 10px; top: 10px; }
-  .gm-clock b { font-size: 16px; }
-  .gm-place { left: 132px; top: 44px; width: 200px; text-align: left; }
-}
 `;

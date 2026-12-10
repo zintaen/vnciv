@@ -8,7 +8,6 @@ export default {
   "Players in the role-play mode right now (no names: a count per home province)": "Người đang chơi chế độ Nhập vai lúc này (không có tên: chỉ đếm theo tỉnh quê)",
   "exploring": "người đang khám phá",
   "Home provinces of the explorers online": "Quê của những người đang khám phá",
-  "3D mode is for computers": "Chế độ 3D dành cho máy tính",
   "Short": "Tóc ngắn",
   "Long": "Tóc dài",
   "Bun": "Búi tóc",

@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glbsplit import gz as gzbytes, read_glb, subset  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game/chars"
-LOD1_PART = 12  # characters per LOD1 part (~13 kB gz each)
+LOD1_PART = 4  # characters per LOD1 part (each <= 200 kB gz with UVs + textures)
 
 
 def lazy_of(man: dict) -> dict:

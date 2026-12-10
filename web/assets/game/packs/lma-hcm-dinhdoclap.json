@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-dinhdoclap.glb.gz",
-  "bytes": 78620,
-  "glb_bytes": 305064,
+  "bytes": 113026,
+  "glb_bytes": 823176,
   "assets": [
    "lma_dinhdoclap"
   ]
@@ -62,8 +62,8 @@
      29.2
     ]
    ],
-   "verts": 15753,
-   "tris": 8600,
+   "verts": 18994,
+   "tris": 10096,
    "tint": [],
    "note": "Independence Palace: stone bamboo-node screens, slab floors, roof terrace",
    "lod": 0,
@@ -124,33 +124,25 @@
     {
      "level": 0,
      "file": "lma-hcm-dinhdoclap.glb.gz",
-     "tris": 8600,
-     "verts": 15753,
-     "bytes": 78620,
+     "tris": 10096,
+     "verts": 18994,
+     "bytes": 113026,
      "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/lma-hcm-dinhdoclap-l1.glb.gz",
-     "tris": 7271,
-     "verts": 14412,
-     "bytes": 71785,
-     "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-dinhdoclap-l2.glb.gz",
      "tris": 6119,
-     "verts": 11837,
-     "bytes": 59868,
+     "verts": 12136,
+     "bytes": 95577,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-dinhdoclap-l3.glb.gz",
      "tris": 5579,
-     "verts": 10491,
-     "bytes": 54325,
+     "verts": 10766,
+     "bytes": 82837,
      "screen": 0
     }
    ]

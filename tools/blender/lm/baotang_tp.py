@@ -22,32 +22,35 @@ def lma_baotang_tp(A, L):
     for x0, x1, z, step in ((-18.0, -8.5, 5.3, 3.2), (7.0, 18.0, 5.3, 3.2), (-34.2, -18.0, 20.0, 4.0), (18.0, 34.6, 19.8, 4.0)):
         n = max(1, round((x1 - x0) / step))
         for i in range(n + 1):
-            add(cyl(0.38, 0.42, 10.6, 10), white, M(x0 + (x1 - x0) * i / n, 1.0 + 5.3, z + 0.7))
-            add(box(1.0, 0.6, 1.0), white, M(x0 + (x1 - x0) * i / n, 11.9, z + 0.7))
+            A.add_trim(cyl(0.38, 0.42, 10.6, 16), white, "stone", B @ M(x0 + (x1 - x0) * i / n, 1.0 + 5.3, z + 0.7))
+            A.add_trim(box(1.0, 0.6, 1.0), white, "stone_cornice", B @ M(x0 + (x1 - x0) * i / n, 11.9, z + 0.7))
     # the centre: a pavilion rising over the cornice with its pediment; the rounded porch with a balcony
-    add(box(15.0, 17.0, 18.6), wall, M(-0.7, 8.5, -3.9))
-    add(box(15.6, 0.6, 19.2), white, M(-0.7, 16.7, -3.9))
+    A.add_trim(box(15.0, 17.0, 18.6), wall, "plaster", B @ M(-0.7, 8.5, -3.9))
+    A.add_trim(box(15.6, 0.6, 19.2), white, "stone_cornice", B @ M(-0.7, 16.7, -3.9))
     Fc = face(B, -0.7, 5.4)
-    A.add(xy_slab([(-7.8, 17.0), (7.8, 17.0), (0, 20.2)], -18.6, 0.3), white, Fc)
-    A.add(xy_slab([(-6.6, 17.4), (6.6, 17.4), (0, 19.8)], -18.0, 0.4), wall, Fc)
-    opening(A, Fc, 0, 7.6, 2.6, 4.4, "glass_dark", white, seg=8, fw=0.4)
+    A.add_trim(xy_slab([(-7.8, 17.0), (7.8, 17.0), (0, 20.2)], -18.6, 0.3), white, "stone", Fc)
+    A.add_trim(xy_slab([(-6.6, 17.4), (6.6, 17.4), (0, 19.8)], -18.0, 0.4), wall, "plaster", Fc)
+    opening(A, Fc, 0, 7.6, 2.6, 4.4, "glass_dark", white, seg=16, fw=0.4)
     for x in (-4.8, 4.8):
-        opening(A, Fc, x, 7.6, 1.6, 3.4, "glass_dark", white)
-        A.add(box(1.0, 9.6, 0.5), white, Fc @ M(x * 1.45, 11.8, 0.2))
-    A.add(box(9.0, 1.0, 0.3), white, Fc @ M(0, 14.4, 0.2))  # the name panel's frame
-    porch = [(x, z) for x, z in halfpoly(7.5, 6, 5.3, -0.7)]
+        opening(A, Fc, x, 7.6, 1.6, 3.4, "glass_dark", white, seg=16)
+        A.add_trim(box(1.0, 9.6, 0.5), white, "stone", Fc @ M(x * 1.45, 11.8, 0.2))
+    A.add_trim(box(9.0, 1.0, 0.3), white, "stone", Fc @ M(0, 14.4, 0.2))  # the name panel's frame
+    porch = [(x, z) for x, z in halfpoly(7.5, 10, 5.3, -0.7)]
     porch = [(x, 2 * 5.3 - z) for x, z in porch]  # bulging toward +z
-    add(prism(porch, 0.9), "stone_light")
-    add(prism(offset(porch, 0.4), 0.7, 6.2), white)  # the balcony's floor
-    for x, z in halfpoly(6.8, 6, 5.3, -0.7)[1:-1]:
-        add(cyl(0.3, 0.34, 5.3, 8), white, M(x, 0.9 + 2.65, 2 * 5.3 - z))
+    A.add_trim(prism(porch, 0.9), "stone_light", "stone_plinth", B)
+    A.add_trim(prism(offset(porch, 0.4), 0.7, 6.2), white, "stone_cornice", B)  # the balcony's floor
+    for x, z in halfpoly(6.8, 10, 5.3, -0.7)[1:-1]:
+        A.add_trim(cyl(0.3, 0.34, 5.3, 16), white, "stone", B @ M(x, 0.9 + 2.65, 2 * 5.3 - z))
     for mx, mz, ry, ln in walls(porch, 1.0):
         if abs(mz - 5.3) > 0.5:
             balustrade(A, face(B, mx, mz, ry), -ln / 2, ln / 2, 6.9, white, 0.9, 0.3)
-    add(prism(offset(porch, -1.5), 6.2), "glass_dark")  # the hall behind the columns
+    hall_poly = offset(porch, -1.5)
+    add(prism(hall_poly, 6.2), "glass_dark")  # recessed glazed hall behind porch columns
+    for x, z in hall_poly[1:-1]:
+        A.add_trim(box(0.24, 6.2, 0.24), white, "stone", B @ M(x, 3.1, z))
     for k in range(7):  # the steps
         add(box(8.0, 0.2, 1.2), "stone_light", M(-0.7, 0.1 + k * 0.13, 13.4 + 0.6 + (6 - k) * 0.35))
-    add(cyl(0.06, 0.08, 6.0, 6), "steel", M(-0.7, 23.2, 0.0))  # the flagstaff on the pediment
+    add(cyl(0.06, 0.08, 6.0, 16), "steel", M(-0.7, 23.2, 0.0))  # the flagstaff on the pediment
     vn_flag(A, B @ M(-0.7, 25.3, 0.0), 2.4)
     # ground context: the paved terrace round the palace
     apron(A, B, local(L, b), 2.5)

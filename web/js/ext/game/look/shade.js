@@ -1,17 +1,17 @@
 // Role-play look: one material system, two modes, switched at runtime without reloading any asset.
 //   "real"  (Gần chân thực, the default): standard PBR materials (roughness/metalness from material.userData.pbr),
 //           the hour's sky as image-based light and reflections (PMREM of the sky dome, desktop), soft shadows from a
-//           2k map, the post chain (depth AO, gentle depth of field, bloom, grading), ACES tone mapping.
+//           2k map, the post chain (depth AO, gentle depth of field, bloom, grading), AgX tone mapping.
 //   "clean" (Nhẹ, weak devices): the same meshes, textures and vertex colours (with their baked AO) on Lambert
 //           materials, the sun and the sky's hemisphere light only, a smaller shadow map, no screen-space effects,
 //           neutral tone mapping (albedo-forward), a lower resolution cap.
 // Each Lambert material gets a standard twin (and each standard one a Lambert twin) made once, sharing its maps,
-// shader patches (onBeforeCompile) and userData; meshes are swapped to the twin of the active mode. New meshes are
-// picked up by a sweep every 15 draws. A material opts out with userData.look = false.
+// shader patches (onBeforeCompile) and userData; meshes are swapped to the twin of the active mode. Materials are
+// tracked via an explicit registry (track() / twin()). A material opts out with userData.look = false.
 //
 //   const look = attachLook(world, {phone, pref: "auto" | "real" | "clean", store: localStorage});
 //   look.set("clean")        // the ⚙️ choice; look.state() → {pref, tier, why, probe, scale, ao, level, twins}
-import { ACESFilmicToneMapping, MeshLambertMaterial, MeshStandardMaterial, NeutralToneMapping, Vector2 } from "../../../vendor/three/three.module.js";
+import { AgXToneMapping, MeshLambertMaterial, MeshStandardMaterial, NeutralToneMapping, Vector2 } from "../../../vendor/three/three.module.js";
 import { Adapt, classify, fromProbe, median, PROBE_KEY, readPref } from "./tier.js";
 
 // the properties both kinds share; DYN = those the world changes while playing (copied to the twin every draw)
@@ -22,12 +22,36 @@ const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C =
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
   // (real: the sky light at 0.3: at full strength its blue fills every shadow and the city looks washed out)
-  real: { tone: ACESFilmicToneMapping, exp: 1.0, hemi: 0.6, sun: 1.2, env: true, envI: 0.3, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
-  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [1024, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
+  real: { tone: AgXToneMapping, exp: 1.0, hemi: 0.45, sun: 1.3, env: true, envI: 0.5, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
+  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [512, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
 };
 
 const twins = new Map(); // original material → its twin (the other kind)
 const origin = new WeakMap(); // twin → original
+const tracked = new Set(); // explicit registry of original materials (populated by twin(), track(), sweep())
+let activeReal = null; // current tier when attachLook is active (null when idle/disposed)
+
+function ensureTracked(o) {
+  if (!tracked.has(o)) {
+    tracked.add(o);
+    o.addEventListener("dispose", function untrack() { o.removeEventListener("dispose", untrack); tracked.delete(o); });
+  }
+}
+
+/** Register a material (or Object3D subtree) with the shade registry without scene.traverse. Returns its argument. */
+export function track(x) {
+  if (!x) return x;
+  if (x.isObject3D) {
+    if (activeReal !== null) sweep(x, activeReal);
+    return x;
+  }
+  if (!x.isMaterial) return x;
+  const o = origin.get(x) || x;
+  if (o.userData?.look === false || !(o.isMeshLambertMaterial || (o.isMeshStandardMaterial && !o.isMeshPhysicalMaterial))) return x;
+  ensureTracked(o);
+  if (activeReal !== null) wear(o, activeReal);
+  return x;
+}
 
 /** The twin of a material: a standard one for a Lambert material (std) or a Lambert one for a standard material. */
 export function twin(m, std) {
@@ -40,20 +64,28 @@ export function twin(m, std) {
     if (v?.isColor || v?.isVector2) t[k].copy(v); else t[k] = v;
   }
   t.onBeforeCompile = m.onBeforeCompile; t.customProgramCacheKey = m.customProgramCacheKey; t.userData = m.userData;
+  if (m.onBeforeRender) t.onBeforeRender = m.onBeforeRender;
   if (m.defines) { // the patches' own defines; never the kind's (STANDARD on a Lambert program breaks its shader)
     const { STANDARD, PHYSICAL, ...own } = m.defines;
     t.defines = { ...t.defines, ...own };
   }
   if (std) { const p = m.userData.pbr || {}; t.roughness = p.roughness ?? 0.88; t.metalness = p.metalness ?? 0; t.envMapIntensity = p.env ?? 0.75; }
   twins.set(m, t); origin.set(t, m);
-  m.addEventListener("dispose", function gone() { m.removeEventListener("dispose", gone); twins.delete(m); t.dispose(); });
+  if (!tracked.has(m)) {
+    tracked.add(m);
+    m.addEventListener("dispose", function untrack() { m.removeEventListener("dispose", untrack); tracked.delete(m); });
+  }
+  m.addEventListener("dispose", function gone() { m.removeEventListener("dispose", gone); twins.delete(m); tracked.delete(m); t.dispose(); });
   return t;
 }
 
-/** The material a mesh should wear in a mode (its original, or the twin of the other kind). */
-export function wear(m, real) {
+/** The material a mesh should wear in a mode (its original, or the twin of the other kind); tracks m and defaults to the active tier. */
+export function wear(m, real = activeReal) {
+  if (!m || !m.isMaterial) return m;
   const o = origin.get(m) || m;
   if (o.userData?.look === false || !(o.isMeshLambertMaterial || (o.isMeshStandardMaterial && !o.isMeshPhysicalMaterial))) return o;
+  ensureTracked(o);
+  if (real == null) return m;
   if (real) return o.isMeshStandardMaterial ? o : twin(o, true);
   return o.isMeshLambertMaterial ? o : twin(o, false);
 }
@@ -64,8 +96,8 @@ export function sweep(root, real) {
   root.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     n++;
-    if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) o.material[i] = wear(o.material[i], real); }
-    else o.material = wear(o.material, real);
+    if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) { track(o.material[i]); o.material[i] = wear(o.material[i], real); } }
+    else { track(o.material); o.material = wear(o.material, real); }
   });
   return n;
 }
@@ -98,9 +130,12 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
   try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
   const guess = classify({ gpu: gpuName(R), memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
   const st = { pref: readPref(pref), why: guess.why, probe: prev?.state().probe ?? (saved?.sig === sig ? saved.ms : null), auto: prev?.state().auto ?? (saved?.sig === sig ? saved.tier : guess.tier) };
-  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0;
+  let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false;
   const tierOf = () => (st.pref === "auto" ? st.auto : st.pref);
   const P = phone ? 1 : 0;
+  const gl = (() => { try { return R.getContext?.() || null; } catch { return null; } })();
+  let tq = (() => { try { return gl?.getExtension?.("EXT_disjoint_timer_query_webgl2") || null; } catch { return null; } })();
+  const freeQueries = () => { if (!probing?.q?.length || !gl) return; for (const x of probing.q) gl.deleteQuery?.(x.q); probing.q.length = 0; };
 
   function lights() { // the hour's values (world.setDay) × the mode's multipliers
     if (!base) return;
@@ -116,14 +151,23 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
   function apply(next) {
     const M = MODES[next], changed = next !== mode;
     mode = next;
+    activeReal = next === "real";
     if (changed) {
       R.toneMapping = M.tone;
       const sh = L.sun.shadow, size = M.shadow[P];
       if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; }
       sh.radius = M.radius[P];
+      const spotSize = next === "clean" ? 512 : 1024;
+      for (const s of world.nightLights?.spots || []) {
+        if (s.castShadow && s.shadow.mapSize.x !== spotSize) {
+          s.shadow.mapSize.set(spotSize, spotSize);
+          s.shadow.map?.dispose();
+          s.shadow.map = null;
+        }
+      }
       world.setPost(M.post);
       sweep(scene, next === "real");
-      world.setLodTier?.(next); // (LOD levels one coarser and the kit's shorter ranges in clean; new meshes: the next sweep)
+      world.setLodTier?.(next); // (LOD levels one coarser and the kit's shorter ranges in clean)
       onTier?.(next);
     }
     world.look.chain()?.setFx({ ...M.fx, ao });
@@ -132,18 +176,38 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
   // the hour sets the lights and rebuilds the sky's environment: apply the mode over it
   const setDay = world.setDay;
   world.setDay = (h) => { const r = setDay(h); base = { hemi: L.hemi.intensity, sun: L.sun.intensity, exp: R.toneMappingExposure }; lights(); return r; };
-  // every draw: twins in sync, new meshes swapped (every 15 draws), the probe or the adaptive ladder fed
+  // late kit packs swap in once when loaded (no periodic scene.traverse per frame)
+  const kitLife = world.kitLife;
+  if (kitLife) world.kitLife = (...a) => { const r = kitLife(...a); if (mode) sweep(scene, mode === "real"); return r; };
+  // every draw: twins in sync, non-blocking GPU timer query (or RAF work timing) for probing and adaptive ladder
   const draw = world.draw;
   world.draw = (focus) => {
     const t0 = performance.now();
-    if (++n % 15 === 0) sweep(scene, mode === "real");
+    ++n;
+    if (probing && tq && probing.q.length) {
+      const disjoint = gl.getParameter(tq.GPU_DISJOINT_EXT);
+      while (probing.q.length && gl.getQueryParameter(probing.q[0].q, gl.QUERY_RESULT_AVAILABLE)) {
+        const item = probing.q.shift();
+        const ns = gl.getQueryParameter(item.q, gl.QUERY_RESULT);
+        gl.deleteQuery(item.q);
+        if (!disjoint && !item.skip) probing.ms.push(Math.max(item.cpu, ns / 1e6));
+      }
+      if (n > 90 && !probing.ms.length) { freeQueries(); tq = null; } // driver timer-query stall safeguard
+    }
     sync();
-    draw(focus);
+    const q = probing && tq && probing.q.length < 4 ? gl.createQuery() : null;
+    if (q) gl.beginQuery(tq.TIME_ELAPSED_EXT, q);
+    try { draw(focus); } finally { if (q) gl.endQuery(tq.TIME_ELAPSED_EXT); }
     if (probing) {
-      R.getContext().readPixels(0, 0, 1, 1, 0x1908, 0x1401, probing.px); // (waits for the GPU: the frame's true cost)
-      if (n > 20) probing.ms.push(performance.now() - t0); // (the first draws compile shaders)
+      const work = performance.now() - t0;
+      if (q) probing.q.push({ q, cpu: work, skip: n <= 20 });
+      else if (!tq && n > 20) {
+        const dt = last ? t0 - last : 0;
+        probing.ms.push(dt > 40 && dt < 250 ? Math.max(work, dt - 25) : work);
+      }
       if (probing.ms.length >= 45) {
         const ms = median(probing.ms);
+        freeQueries();
         probing = null; st.probe = Math.round(ms * 10) / 10; st.auto = fromProbe(ms, phone);
         try { store?.setItem(PROBE_KEY, JSON.stringify({ sig, tier: st.auto, ms: st.probe })); } catch { /* private mode */ }
         start();
@@ -161,15 +225,20 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
   }
   // first entry on this device (no stored verdict): probe ~45 frames of the real look once the scene is in
   const probe = st.pref === "auto" && st.probe == null && guess.probe;
-  if (probe) { st.auto = "real"; apply("real"); world.ready.then(() => { probing = { px: new Uint8Array(4), ms: [] }; n = 0; }); }
-  else start();
+  let probeArmed = probe;
+  if (probe) { st.auto = "real"; apply("real"); world.ready.then(() => { if (dead) return; sweep(scene, mode === "real"); if (probeArmed) { probing = { q: [], ms: [] }; n = 0; } }); }
+  else { start(); world.ready.then(() => { if (!dead && mode) sweep(scene, mode === "real"); }); }
   return {
     /** The ⚙️ choice: "auto" | "real" | "clean". */
-    set(p) { st.pref = readPref(p); probing = null; start(); },
+    set(p) { st.pref = readPref(p); probeArmed = false; freeQueries(); probing = null; start(); },
     state: () => ({ ...st, tier: mode, scale, ao, level: adapt?.state.level ?? 0, probing: !!probing, twins: twins.size }),
     /** For measuring: force a tier and scale without the ladder (null = back to the ladder). */
-    force(tier, s = 1) { if (!tier) return start(); adapt = null; probing = null; scale = s; ao = true; apply(tier); },
+    force(tier, s = 1) { probeArmed = false; freeQueries(); if (!tier) return start(); adapt = null; probing = null; scale = s; ao = true; apply(tier); },
     /** Before the world's dispose: its meshes back on their originals, so disposing them frees the twins too. */
-    dispose() { scene.traverse((o) => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map((m) => origin.get(m) || m) : origin.get(o.material) || o.material; }); world.setDay = setDay; world.draw = draw; },
+    dispose() {
+      dead = true; probeArmed = false; activeReal = null; freeQueries(); probing = null;
+      scene.traverse((o) => { if (o.isMesh && o.material) o.material = Array.isArray(o.material) ? o.material.map((m) => origin.get(m) || m) : origin.get(o.material) || o.material; });
+      world.setDay = setDay; world.draw = draw; if (kitLife) world.kitLife = kitLife;
+    },
   };
 }

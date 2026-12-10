@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { Group, Vector3 } from "../../vendor/three/three.module.js";
+import { Group, Matrix4, Vector3 } from "../../vendor/three/three.module.js";
 import * as C from "./chars.js";
 
 const WEB = new URL("../../../", import.meta.url);
@@ -321,6 +321,50 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   assert.ok([...crowd.batches.keys()].some((k) => k.endsWith("|2")) && [...crowd.batches.values()].every((b) => !b.mesh || !b.mesh.castShadow), "LOD2 beyond lod2R, no far shadows");
   eye.x = 60; crowd.update(1 / 30, eye);
   assert.equal(crowd.live, 4);
+  // Regression 1: WebGL2 guarantees >= 16 vertex attribute slots; GPU-skinned Crowd InstancedMesh must not exceed 16 slots
+  // (Three's standard/lambert shader binds position, normal, uv, color + instanceMatrix[4] = 8 built-in slots, plus custom attributes).
+  for (const [key, b] of crowd.batches) {
+    if (!b.skinned || !b.mesh) continue;
+    const sh = { uniforms: {}, vertexShader: "#include <common>\n#include <color_vertex>\n#include <beginnormal_vertex>\n#include <begin_vertex>", fragmentShader: "#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>" };
+    b.mesh.material.onBeforeCompile(sh);
+    const customAttrs = [...sh.vertexShader.matchAll(/^\s*attribute\s+(?:float|vec[234])\s+(\w+)\s*;/gm)].map((m) => m[1]);
+    const builtInSlots = ["position", "normal", "uv", "color"].filter((k) => b.geo.attributes[k]).length + 4; // +4 for instanceMatrix
+    const customSlots = new Set(customAttrs.filter((k) => b.geo.attributes[k])).size;
+    assert.ok(builtInSlots + customSlots <= 16, `${key}: ${builtInSlots + customSlots} vertex attributes exceeds WebGL2 16-slot limit (${customAttrs.join(", ")})`);
+  }
   crowd.dispose();
+}
+// Regression 2: poseOf() & bakePose() must keep props at unscaled local space so spec.scale is not applied twice
+{
+  const cf = C.character("farmer");
+  cf.play("idle", 0); cf.mixer.setTime(0); cf.object.updateMatrixWorld(true);
+  const refY = new Vector3().setFromMatrixPosition(cf.propObjs.get("hat_nonla").matrixWorld).y;
+  cf.dispose();
+  const crowdProp = new C.Crowd(new Group(), { near: 0, nearR: 0, farR: 100, lod2R: 60, renderer: { capabilities: { maxVertexTextures: 16 } } });
+  crowdProp.add({ char: "farmer", x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: "idle" });
+  crowdProp.update(0.016, new Vector3(0, 1.6, 50));
+  const m = new Matrix4();
+  crowdProp.propBatches.get("hat_nonla").mesh.getMatrixAt(0, m);
+  const gpuY = new Vector3().setFromMatrixPosition(m).y;
+  crowdProp.dispose();
+  assert.ok(Math.abs(gpuY - refY) < 0.02, `Crowd propBatch hat_nonla Y (${gpuY.toFixed(3)}) matches Character (${refY.toFixed(3)})`);
+  const bp = C.bakePose("farmer", "idle", 0, 1);
+  bp.computeBoundingBox();
+  assert.ok(bp.boundingBox.max.y < man.rig.head_top + 0.12, `bakePose unscaled maxY (${bp.boundingBox.max.y.toFixed(3)}) should not include spec.scale`);
+}
+// Regression 3: maxVertexTextures = 0 CPU fallback path + quality switch
+{
+  const crowdCpu = new C.Crowd(new Group(), { near: 1, nearR: 10, farR: 100, lod2R: 50, shadows: true, renderer: { capabilities: { maxVertexTextures: 0 } } });
+  assert.equal(crowdCpu.gpuSkin, false);
+  crowdCpu.add({ char: "farmer", x: 0, y: 0, z: 0, yaw: 0, speed: 1.2 });
+  crowdCpu.add({ char: "farmer", x: 30, y: 0, z: 0, yaw: 0, speed: 0, clip: "farm" });
+  crowdCpu.add({ char: "man", x: 70, y: 0, z: 0, yaw: 0, speed: 1.0 });
+  crowdCpu.update(0.016, new Vector3(0, 1.6, 0));
+  assert.ok(crowdCpu.batches.size > 0);
+  C.setCharQuality("clean");
+  crowdCpu.update(0.016, new Vector3(0, 1.6, 0));
+  C.setCharQuality("real");
+  crowdCpu.update(0.016, new Vector3(0, 1.6, 0));
+  crowdCpu.dispose();
 }
 console.log(`chars ok: ${C.charIds().length} characters × ${C.clipNames().length} clips (${checked} feet checks), ${C.vehicleIds().length} vehicles, ${total} B`);

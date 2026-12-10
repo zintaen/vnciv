@@ -42,20 +42,8 @@ def lma_thaprua(A, L):
     A.site = ("OSM way/9566428", max(max(xs) - min(xs), max(ys) - min(ys)))
     y0 = 0.47
 
-    def pointed(w, h, z0, z1, col, m):
-        """A pointed (two-centred) arch opening w wide, h tall, as a slab from z0 to z1 in front of the wall."""
-        spring = h - w * 0.75
-        P = [(-w / 2, 0), (w / 2, 0), (w / 2, spring)]
-        for k in range(1, 6):  # right arc, centred at the left jamb (equilateral arch)
-            a = k / 6 * pi / 3
-            P.append((-w / 2 + w * cos(a), spring + w * sin(a) * 0.75 / 0.866))
-        P.append((0, h))
-        P += [(-x, y) for x, y in reversed(P[2:-1])]
-        A.add(loft([[(x, y, z0) for x, y in P], [(x, y, z1) for x, y in P]]), col, m)
-
     def level(w, d, ya, yb, arches_ew, arches_ns, fill, col=wall, lower=None):
-        """A level: w (east–west) × d (north–south) from ya to yb, pointed arches on its faces (fill: arch width as
-        a share of each bay)."""
+        """A level: w (east–west) × d (north–south) from ya to yb, recessed pointed arches on its faces."""
         A.add(box(w, yb - ya, d), col, M(0, (ya + yb) / 2, 0), bev=0.03)
         if lower:  # the damp band low on the walls
             A.add(box(w + 0.02, lower, d + 0.02), moss, M(0, ya + lower / 2, 0))
@@ -67,8 +55,7 @@ def lma_thaprua(A, L):
                 aw = span / n * fill
                 h = (yb - ya) * 0.78
                 m = M(0, 0, 0, 0, ry, 0) @ M(u, ya + 0.12, off)
-                pointed(aw + 0.26, h + 0.18, -0.02, 0.06, wall, m @ M(0, -0.05, 0))  # the moulding round it
-                pointed(aw, h, -0.05, 0.1, dark, m)
+                opening(A, m, 0, 0.0, aw, h, dark, wall, seg=16, pointed=aw * 0.18, d=0.12, fw=0.14, sill=False)
 
     def ledge(w, d, y, red=True):
         """Cornice on a level's top, with the red frieze under it."""
@@ -109,13 +96,12 @@ def lma_thaprua(A, L):
     for sx in (-1, 1):  # corner pilasters
         for sz in (-1, 1):
             A.add(box(0.22, t3 - y3, 0.22), wall, M(sx * 0.95, (y3 + t3) / 2, sz * 1.48))
-    A.add(cyl(0.34, 0.34, 0.1, 14), dark, M(0.96, y3 + 0.7, 0, 0, 0, pi / 2))
-    A.add(cyl(0.44, 0.44, 0.06, 14), band, M(0.95, y3 + 0.7, 0, 0, 0, pi / 2))
+    oculus(A, M(0.95, 0, 0, 0, pi / 2, 0), 0, y3 + 0.7, 0.34, dark, band, seg=20, d=0.12, fw=0.10)
     for sz in (-1, 1):
-        A.add(box(0.5, 0.65, 0.1), dark, M(0, y3 + 0.55, sz * 1.49))
-        A.add(cyl(0.25, 0.25, 0.1, 8, pi / 8), dark, M(0, y3 + 0.88, sz * 1.49, pi / 2, 0, 0))
+        opening(A, M(0, 0, sz * 1.48, 0, 0 if sz > 0 else pi, 0), 0, y3 + 0.22, 0.50, 0.90, dark, wall,
+                seg=16, d=0.10, fw=0.09, sill=True)
     A.add(box(2.2, 0.14, 3.25), wall, M(0, t3 + 0.07, 0))
-    # the belvedere (2 m square): an opening on each face, then the curved roof with upturned corners
+    # the belvedere (2 m square): a recessed opening on each face, then the curved roof with upturned corners
     y4 = t3 + 0.14
     t4 = y4 + 0.75
     for sx in (-1, 1):
@@ -123,7 +109,8 @@ def lma_thaprua(A, L):
             A.add(box(0.3, t4 - y4, 0.3), wall, M(sx * 0.85, (y4 + t4) / 2, sz * 0.85))
     A.add(box(1.6, t4 - y4, 1.6), wall, M(0, (y4 + t4) / 2, 0))
     for k in range(4):
-        pointed(0.42, 0.6, 0.78, 0.84, dark, M(0, 0, 0, 0, k * pi / 2, 0) @ M(0, y4 + 0.06, 0))
+        opening(A, M(0, 0, 0, 0, k * pi / 2, 0) @ M(0, 0, 0.80), 0, y4 + 0.06, 0.42, 0.60, dark, wall,
+                seg=16, pointed=0.08, d=0.08, fw=0.08, sill=False)
     A.add(box(2.1, 0.12, 2.1), wall, M(0, t4 + 0.06, 0))
     r0, r1, h = 1.45, 0.25, 0.55  # the roof: a concave four-sided sweep, corners lifted
     secs = []
@@ -140,15 +127,15 @@ def lma_thaprua(A, L):
                 cxp, czp = r * cos(a) - u * r * sin(a), r * sin(a) + u * r * cos(a)
                 ring_.append((cxp, yy + lift * abs(u) ** 2.5 * (1.0 if q == 0 else 0.4), czp))
         secs.append(ring_)
-    A.add(loft(secs), roof)
+    A.add(loft_tri_caps(secs), roof)
     top = t4 + 0.12 + h
-    A.add(lathe([(0.28, 0), (0.18, 0.15), (0.12, 0.35), (0, 0.42)], 8), wall, M(0, top, 0))
+    A.add(lathe([(0.28, 0), (0.18, 0.15), (0.12, 0.35), (0, 0.42)], 16), wall, M(0, top, 0))
     for k in range(4):  # the dragons on the corners: a curl rising toward the middle
         a = pi / 4 + k * pi / 2
         c, s_ = cos(a), sin(a)
         path = [(c * r, t4 + y, s_ * r) for r, y in ((2.0, 0.3), (1.75, 0.45), (1.5, 0.58), (1.3, 0.74), (1.18, 0.92),
                                                       (1.24, 1.05))]
-        A.add(sweep(path, [0.1, 0.1, 0.09, 0.09, 0.08, 0.05], 6), wall)
+        A.add(sweep(path, [0.1, 0.1, 0.09, 0.09, 0.08, 0.05], 16), wall)
     # floodlights on the islet (it is lit at night)
     for k in range(8):
         a = k * pi / 4 + 0.3

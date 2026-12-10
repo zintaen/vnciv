@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-baotang_tp.glb.gz",
-  "bytes": 90044,
-  "glb_bytes": 281500,
+  "bytes": 549388,
+  "glb_bytes": 2453492,
   "assets": [
    "lma_baotang_tp"
   ]
@@ -86,8 +86,8 @@
      6.6
     ]
    ],
-   "verts": 14242,
-   "tris": 8696,
+   "verts": 56624,
+   "tris": 30940,
    "tint": [],
    "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
    "lod": 0,
@@ -98,12 +98,6 @@
     "front": 2.2951
    },
    "materials": {
-    "dark_opening": [
-     "#2b2622",
-     0.95,
-     0.0,
-     "plain"
-    ],
     "flag_red": [
      "#d02a20",
      0.7,
@@ -166,33 +160,33 @@
     {
      "level": 0,
      "file": "lma-hcm-baotang_tp.glb.gz",
-     "tris": 8696,
-     "verts": 14242,
-     "bytes": 90044,
+     "tris": 30940,
+     "verts": 56624,
+     "bytes": 549388,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-baotang_tp-l1.glb.gz",
-     "tris": 4348,
-     "verts": 7666,
-     "bytes": 55424,
+     "tris": 15470,
+     "verts": 29218,
+     "bytes": 420860,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-baotang_tp-l2.glb.gz",
-     "tris": 1738,
-     "verts": 2766,
-     "bytes": 22227,
+     "tris": 2400,
+     "verts": 4166,
+     "bytes": 63072,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-baotang_tp-l3.glb.gz",
-     "tris": 520,
-     "verts": 1118,
-     "bytes": 9595,
+     "tris": 884,
+     "verts": 1628,
+     "bytes": 24628,
      "screen": 0
     }
    ]

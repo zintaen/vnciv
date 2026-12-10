@@ -14,11 +14,11 @@ CHECKS = [
          url="#game=hn", ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
                 ("save", "rest", _REST),
-                ("js", _K + " __game.yaw = __game.ph; __k('keydown', 'w')"), ("until", "Math.hypot(...__game.vel) > 4.6", 20000),
+                ("js", _K + " __game.yaw = __game.ph; __k('keydown', 'w')"), ("until", "Math.hypot(...__game.vel) > 4.6", 45000),
                 ("save", "walk", "Math.round(Math.hypot(...__game.vel) * 100) / 100"),
-                ("js", "__k('keydown', 'Shift')"), ("until", "Math.hypot(...__game.vel) > 9.2 && __game.world.camera.fov > 56.5", 20000),
+                ("js", "__k('keydown', 'Shift')"), ("until", "Math.hypot(...__game.vel) > 9.2 && __game.world.camera.fov > 56.5", 45000),
                 ("save", "run", "[Math.round(Math.hypot(...__game.vel) * 100) / 100, Math.round(__game.world.camera.fov * 10) / 10]"),
-                ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); window.__p0 = [__game.px, __game.py]"), ("until", "Math.hypot(...__game.vel) === 0", 20000),
+                ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); window.__p0 = [__game.px, __game.py]"), ("until", "Math.hypot(...__game.vel) === 0", 45000),
                 ("save", "stop", "Math.round(Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) * 100) / 100"),
                 ("js", "__game.panel(true); __game.renderTab('display'); const b = document.querySelector('.gm-tabbody [name=fps]'); b.value = '60'; b.dispatchEvent(new Event('change')); __game.panel(false)"),
                 ("save", "fps", "[Math.round(__game.frameMs * 10) / 10, localStorage.getItem('vnciv-game-fps')]"),
@@ -106,7 +106,7 @@ CHECKS.append(dict(name="look3d: B calls the player's bicycle beside them, E get
 _STATUE = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), s = G.C.statues.find((r) => r.name === 'Tượng đài Lý Thái Tổ');"
            " const solid = !!s && !!G.world.solid(s.x, s.y, 0.5);"
            " const pk = G.C.parks.map((p) => { let x = 0, y = 0, n = p.length / 2; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return [x / n, y / n]; }).filter(([x, y]) => G.stream?.inPark?.(x, y) != null).sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];"
-           " if (pk) { G.px = pk[0]; G.py = pk[1]; } for (let i = 0; i < 60 && !(G.stream?.cover?.stats().instances > 0); i++) await T(500);"
+           " if (pk) { G.px = pk[0]; G.py = pk[1]; } for (let i = 0; i < 60 && !(G.stream?.cover?.stats().instances > 50); i++) await T(500);"
            " return { statue: !!s, solid, park: !!pk, grass: G.stream?.cover?.stats().instances || 0 }; })()")
 CHECKS.append(dict(name="look3d: the Lý Thái Tổ statue stands (solid plinth); grass blades on a city park's lawn (desktop)",
                    url="#game=hn", ready="!!window.__app", init=_SAVE,

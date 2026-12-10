@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-hoalo.glb.gz",
-  "bytes": 25451,
-  "glb_bytes": 71108,
+  "bytes": 71521,
+  "glb_bytes": 421164,
   "assets": [
    "lma_hoalo"
   ]
@@ -38,6 +38,26 @@
      -13.1
     ],
     [
+     7.0,
+     -10.2
+    ],
+    [
+     7.1,
+     -9.8
+    ],
+    [
+     8.0,
+     -7.1
+    ],
+    [
+     8.0,
+     -7.1
+    ],
+    [
+     8.1,
+     -6.7
+    ],
+    [
      9.0,
      -3.8
     ],
@@ -54,11 +74,12 @@
      61.9
     ]
    ],
-   "verts": 3670,
-   "tris": 1822,
+   "verts": 8898,
+   "tris": 4430,
    "tint": [],
    "note": "Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1359941",
@@ -152,33 +173,33 @@
     {
      "level": 0,
      "file": "lma-hn-hoalo.glb.gz",
-     "tris": 1822,
-     "verts": 3670,
-     "bytes": 25451,
+     "tris": 4430,
+     "verts": 8898,
+     "bytes": 71521,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-hoalo-l1.glb.gz",
-     "tris": 786,
-     "verts": 1189,
-     "bytes": 10962,
+     "tris": 968,
+     "verts": 1553,
+     "bytes": 23515,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-hoalo-l2.glb.gz",
-     "tris": 516,
-     "verts": 867,
-     "bytes": 8044,
+     "tris": 560,
+     "verts": 948,
+     "bytes": 13350,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-hoalo-l3.glb.gz",
-     "tris": 406,
-     "verts": 757,
-     "bytes": 6599,
+     "tris": 408,
+     "verts": 772,
+     "bytes": 10475,
      "screen": 0
     }
    ]

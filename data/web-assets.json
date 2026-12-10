@@ -3,9 +3,9 @@
  "cdn": "https://tiles.atlasvn.online/assets/",
  "files": {
   "web/assets/game/animals2.glb.gz": {
-   "sha256": "3de19c1fcd5271be004dca4a6f19c209874286f3113f5794db21f1727d802814",
-   "bytes": 219070,
-   "name": "3de19c1fcd5271be004d.glb.gz"
+   "sha256": "791180b8bf73e3edc19d7d681fdf0babe07b1f74ed126d317de38eb02f0891d5",
+   "bytes": 774255,
+   "name": "791180b8bf73e3edc19d.glb.gz"
   },
   "web/assets/game/basis/basis_transcoder.wasm": {
    "sha256": "6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a",
@@ -13,34 +13,304 @@
    "name": "6cf17dc889352c42e9ac.wasm"
   },
   "web/assets/game/chars/faces.glb.gz": {
-   "sha256": "ae2890f37aa0aa0a3ac00da7d617229f3119bc5a434b9d8ec69b8d2509c21b0b",
-   "bytes": 238995,
-   "name": "ae2890f37aa0aa0a3ac0.glb.gz"
+   "sha256": "32cc1b00ef951437f3bf41e9eeb9c4e19b05366d036d5dd95b2cced4359687ef",
+   "bytes": 238877,
+   "name": "32cc1b00ef951437f3bf.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-f1.glb.gz": {
+   "sha256": "909ed0c79ee8d9c4915802fe09af1c0283209dbf1a485633ca06531149a0994b",
+   "bytes": 654680,
+   "name": "909ed0c79ee8d9c49158.glb.gz"
+  },
+  "web/assets/game/chars/people-hair-m1.glb.gz": {
+   "sha256": "9552096036d99dd451b31a5dd1c994f8b28a6e7cbf8ec838b3bb7b0545775511",
+   "bytes": 519439,
+   "name": "9552096036d99dd451b3.glb.gz"
+  },
+  "web/assets/game/chars/tex/fabric_m.ktx2": {
+   "sha256": "0849c80d8decd8f3d569c1fb0b203c32a8b45446380e90e108b5275f5569f4a3",
+   "bytes": 336665,
+   "name": "0849c80d8decd8f3d569.ktx2"
+  },
+  "web/assets/game/chars/tex/fabricn_m.ktx2": {
+   "sha256": "13892e1ce2f66f481c421a65ed9a411f8e886d9f97d7ebb65b85f5bfaa05cf19",
+   "bytes": 398352,
+   "name": "13892e1ce2f66f481c42.ktx2"
+  },
+  "web/assets/game/chars/tex/fabricn_m.webp": {
+   "sha256": "4ef137578b865a695314cc80e1a9d171ce10f323cf94644921058942d4293292",
+   "bytes": 310706,
+   "name": "4ef137578b865a695314.webp"
+  },
+  "web/assets/game/chars/tex/face_f.ktx2": {
+   "sha256": "fab559d4fb07afdbc2eeab87b423017d058d5876d69401b0cc0f9e7b3ae599bf",
+   "bytes": 87631,
+   "name": "fab559d4fb07afdbc2ee.ktx2"
+  },
+  "web/assets/game/chars/tex/face_f.webp": {
+   "sha256": "a8f2984e8fe0a44b4708ea21ea78da9e0717d5a682b26aed0caf4bd89f43696c",
+   "bytes": 80080,
+   "name": "a8f2984e8fe0a44b4708.webp"
+  },
+  "web/assets/game/chars/tex/facen_f.ktx2": {
+   "sha256": "714813276202098974affa134ce1038c686e08b7172d5acd9b4014959aea0ff9",
+   "bytes": 31798,
+   "name": "714813276202098974af.ktx2"
+  },
+  "web/assets/game/chars/tex/facen_f.webp": {
+   "sha256": "42f24dbbe6f86c26173cbc584deff00e397714d1060fd5b5d440ee7557fd20e8",
+   "bytes": 12780,
+   "name": "42f24dbbe6f86c26173c.webp"
+  },
+  "web/assets/game/chars/tex/skin_m.ktx2": {
+   "sha256": "66f51db12c10dfb64c5f78b9284841f92de91ba2426dd6042f014a7d37c43afd",
+   "bytes": 102745,
+   "name": "66f51db12c10dfb64c5f.ktx2"
+  },
+  "web/assets/game/chars/tex/skin_m.webp": {
+   "sha256": "1ecde4062cda399e09485ca5a40de7ddc71f8cf5fbf41582d0c65d859781edc0",
+   "bytes": 70056,
+   "name": "1ecde4062cda399e0948.webp"
+  },
+  "web/assets/game/chars/tex/skinn_m.ktx2": {
+   "sha256": "eaf2e12fcb08434e63fedd43a43e5755981f74e4a822d5211e3c25dc0a93dd7b",
+   "bytes": 57002,
+   "name": "eaf2e12fcb08434e63fe.ktx2"
+  },
+  "web/assets/game/chars/tex/skinn_m.webp": {
+   "sha256": "80cb88a98004ddb0d916723d9cb2de5f033ebb450d86fefbcb958afda06db4a9",
+   "bytes": 28324,
+   "name": "80cb88a98004ddb0d916.webp"
+  },
+  "web/assets/game/chars/vehicles.glb.gz": {
+   "sha256": "c4c892f49e49aa8e017399f0e6c9432e9edc5a3212ad10808bfd69c6cccf9ca7",
+   "bytes": 795396,
+   "name": "c4c892f49e49aa8e0173.glb.gz"
+  },
+  "web/assets/game/lma-dn-caurong.glb.gz": {
+   "sha256": "04ef9c58606fc5d9580799b3f11f2748ce3ac3dd74cf5d0a42c4b037cac2a648",
+   "bytes": 267382,
+   "name": "04ef9c58606fc5d95807.glb.gz"
+  },
+  "web/assets/game/lma-hcm-baotang_mythuat.glb.gz": {
+   "sha256": "29bcc2cb96716f5d743785b1b58d5b9a4b061d0d32b8a1f4c4b5b9e30ce72470",
+   "bytes": 636593,
+   "name": "29bcc2cb96716f5d7437.glb.gz"
+  },
+  "web/assets/game/lma-hcm-baotang_tp.glb.gz": {
+   "sha256": "29312cd2e00d48a716c40665cbfb7bbd11b470402ef92a3dff6d05f3ab7d8e11",
+   "bytes": 549388,
+   "name": "29312cd2e00d48a716c4.glb.gz"
+  },
+  "web/assets/game/lma-hcm-benthanh.glb.gz": {
+   "sha256": "4c6e24307d103877e2762d02f182881d193967fbc74246bc25a282e9107bafa8",
+   "bytes": 555874,
+   "name": "4c6e24307d103877e276.glb.gz"
+  },
+  "web/assets/game/lma-hcm-buudien.glb.gz": {
+   "sha256": "b9406ae8a4340ba3721c307b1261726c02655592b821c091f58c04c53a6536dc",
+   "bytes": 404237,
+   "name": "b9406ae8a4340ba3721c.glb.gz"
+  },
+  "web/assets/game/lma-hcm-ducba.glb.gz": {
+   "sha256": "1e45c9f51d77ec1925c97c464baff6772071b60397994b7f00406470ca14c498",
+   "bytes": 689087,
+   "name": "1e45c9f51d77ec1925c9.glb.gz"
+  },
+  "web/assets/game/lma-hcm-nhahat.glb.gz": {
+   "sha256": "a8569c1625eecc8865d7e5076fdcf40938a486aec440f819a71e0bfb5dfbfcd0",
+   "bytes": 364288,
+   "name": "a8569c1625eecc8865d7.glb.gz"
+  },
+  "web/assets/game/lma-hcm-ubnd.glb.gz": {
+   "sha256": "e32446a2b578c0264126a40fdd9a929bc3d69664295d9636fa91fb5412069888",
+   "bytes": 382660,
+   "name": "e32446a2b578c0264126.glb.gz"
+  },
+  "web/assets/game/lma-hn-bacbophu.glb.gz": {
+   "sha256": "ddcb892a7ea996a7d74c06a65cc7685b41f2fc0f5faa81214866caa33101ce02",
+   "bytes": 300562,
+   "name": "ddcb892a7ea996a7d74c.glb.gz"
+  },
+  "web/assets/game/lma-hn-baotangcachmang.glb.gz": {
+   "sha256": "91b2adb399fccfe116467e54866aebe0a70651a868dc2974607a4d0454c5cb51",
+   "bytes": 693007,
+   "name": "91b2adb399fccfe11646.glb.gz"
+  },
+  "web/assets/game/lma-hn-baotanglichsu.glb.gz": {
+   "sha256": "126c7cf74e23eb7ed0b1a8b600b003eb19f52447b7c8f06097224f76a56aa9c2",
+   "bytes": 215115,
+   "name": "126c7cf74e23eb7ed0b1.glb.gz"
+  },
+  "web/assets/game/lma-hn-cotco_hn.glb.gz": {
+   "sha256": "5261a5b1645ffea2aec59211c22d06fbe05f0866856c1d9510646e62f6a462b3",
+   "bytes": 328759,
+   "name": "5261a5b1645ffea2aec5.glb.gz"
+  },
+  "web/assets/game/lma-hn-ngocson.glb.gz": {
+   "sha256": "d8777c6678855f55ed5e09ee09de5b60bf7d8c08048e7d7088713831c08ba241",
+   "bytes": 405157,
+   "name": "d8777c6678855f55ed5e.glb.gz"
+  },
+  "web/assets/game/lma-hn-nhahatlon.glb.gz": {
+   "sha256": "5c0dbf27408b27b0d4e3003b840faec48511e2696b959cc723185d5fa5cb97f0",
+   "bytes": 523079,
+   "name": "5c0dbf27408b27b0d4e3.glb.gz"
+  },
+  "web/assets/game/lma-hn-nhathocuabac.glb.gz": {
+   "sha256": "06bff2a5dcaeb280e0bc1cc5af0bdddeb276a75fc26d3f35505fdd089b1ba89d",
+   "bytes": 395981,
+   "name": "06bff2a5dcaeb280e0bc.glb.gz"
+  },
+  "web/assets/game/lma-hn-nhatholon.glb.gz": {
+   "sha256": "e7831c5bbc8469b985c53858418367964ef5ab02782795f6c27572cad7be9455",
+   "bytes": 723194,
+   "name": "e7831c5bbc8469b985c5.glb.gz"
+  },
+  "web/assets/game/lma-hn-quansu.glb.gz": {
+   "sha256": "279af047c6d2e34351ee7d8c0e851169878eb81b31b7d0a2769591e0d8263554",
+   "bytes": 211866,
+   "name": "279af047c6d2e34351ee.glb.gz"
+  },
+  "web/assets/game/lma-vn-bana.glb.gz": {
+   "sha256": "0779b4f309d6bebdb1d2299c7237a2c4eeffaf8ea6b3d5ebbc43647cc6d96735",
+   "bytes": 274198,
+   "name": "0779b4f309d6bebdb1d2.glb.gz"
+  },
+  "web/assets/game/lma-vn-hue-ngomon.glb.gz": {
+   "sha256": "586fd6f0ba4720f93822665469c2b2d81cbe663063e13981b068d62618239192",
+   "bytes": 373877,
+   "name": "586fd6f0ba4720f93822.glb.gz"
+  },
+  "web/assets/game/lma-vn-hue-thienmu.glb.gz": {
+   "sha256": "c8896f84384df4204e52547c4b3383cff2aa06163b91bf3b8c1b8f7b713ff1c3",
+   "bytes": 565490,
+   "name": "c8896f84384df4204e52.glb.gz"
   },
   "web/assets/game/lma-vn-vanmieu.glb.gz": {
-   "sha256": "c3dd7968abde871c0f5a3651f16561762c6c988dc1a0b6baae1190c4e87314ce",
-   "bytes": 414902,
-   "name": "c3dd7968abde871c0f5a.glb.gz"
+   "sha256": "abcce053121d692c477bce07edc4b3dc3db1fc21cfd35a0aac97a561b5e51bf4",
+   "bytes": 643688,
+   "name": "abcce053121d692c477b.glb.gz"
+  },
+  "web/assets/game/lod/animals2-l1.glb.gz": {
+   "sha256": "f80eed86a4dd77a1b12b5799e344a9adb95e35bb4ab62e50f431fd93eb355680",
+   "bytes": 308429,
+   "name": "f80eed86a4dd77a1b12b.glb.gz"
+  },
+  "web/assets/game/lod/lma-hcm-baotang_mythuat-l1.glb.gz": {
+   "sha256": "b056670696a9407a058520f6ae32d04d260372d2fec911f3b80980db5472a759",
+   "bytes": 421834,
+   "name": "b056670696a9407a0585.glb.gz"
+  },
+  "web/assets/game/lod/lma-hcm-baotang_tp-l1.glb.gz": {
+   "sha256": "e2bf409b8e96d3b8ad1db9c7186996c915f1d3b3c2348a3b1b09ad917bdaf4b4",
+   "bytes": 420860,
+   "name": "e2bf409b8e96d3b8ad1d.glb.gz"
+  },
+  "web/assets/game/lod/lma-hcm-buudien-l1.glb.gz": {
+   "sha256": "eb7fd41b6ae38378ca721d9cfe0b76d564483ebb48a7ffa697411b53ccdfa357",
+   "bytes": 324037,
+   "name": "eb7fd41b6ae38378ca72.glb.gz"
+  },
+  "web/assets/game/lod/lma-hcm-ducba-l1.glb.gz": {
+   "sha256": "749af1486d98cba628b114b6b0b5d0726342cc0474b1542cde1f664fed269e82",
+   "bytes": 531846,
+   "name": "749af1486d98cba628b1.glb.gz"
+  },
+  "web/assets/game/lod/lma-hcm-nhahat-l1.glb.gz": {
+   "sha256": "b72f81da906d99d7e310cd822cca02c17def7e61eabf4e492bd38a752d44155a",
+   "bytes": 292050,
+   "name": "b72f81da906d99d7e310.glb.gz"
+  },
+  "web/assets/game/lod/lma-hn-bacbophu-l1.glb.gz": {
+   "sha256": "12b36f388eb44067ff305b3314fbee9b75b6d8bda7987b2889b6deecb987fa2a",
+   "bytes": 245984,
+   "name": "12b36f388eb44067ff30.glb.gz"
+  },
+  "web/assets/game/lod/lma-hn-baotangcachmang-l1.glb.gz": {
+   "sha256": "0e7a77f8b9f3eba010384563fd05cd1bf9da26a8e6a10abee9159ffa776a6e9d",
+   "bytes": 581889,
+   "name": "0e7a77f8b9f3eba01038.glb.gz"
+  },
+  "web/assets/game/lod/lma-hn-ngocson-l1.glb.gz": {
+   "sha256": "78c744e3a321918e908deb578a97959170118aa1eb3009316dcf522ae53c3c2c",
+   "bytes": 255142,
+   "name": "78c744e3a321918e908d.glb.gz"
+  },
+  "web/assets/game/lod/lma-hn-nhahatlon-l1.glb.gz": {
+   "sha256": "fcd58b637e58f5f52dcff0580a71b0fcbe0602af31c383ba44008ae1ddf46a1d",
+   "bytes": 407671,
+   "name": "fcd58b637e58f5f52dcf.glb.gz"
+  },
+  "web/assets/game/lod/lma-hn-nhathocuabac-l1.glb.gz": {
+   "sha256": "5b5014c07ffe988760a247355c5dc0c3a71b2bef4dad3ded2cb11e6daba9616e",
+   "bytes": 363457,
+   "name": "5b5014c07ffe988760a2.glb.gz"
+  },
+  "web/assets/game/lod/lma-hn-nhatholon-l1.glb.gz": {
+   "sha256": "880ebd2826d597b1013aa75ae8c6d7a68ddab78ada10ffbf551de453f650f5f6",
+   "bytes": 517879,
+   "name": "880ebd2826d597b1013a.glb.gz"
+  },
+  "web/assets/game/lod/lma-vn-hue-ngomon-l1.glb.gz": {
+   "sha256": "ec7375e91779ec883fe8fdc3b4a4004342350c5208fb4b5fff2087351d8775cd",
+   "bytes": 214697,
+   "name": "ec7375e91779ec883fe8.glb.gz"
+  },
+  "web/assets/game/lod/lma-vn-hue-thienmu-l1.glb.gz": {
+   "sha256": "72c4ed6579f9f9f72aed69162e8f87571e40c0c55b0660fea34c1a1283cf2dee",
+   "bytes": 206335,
+   "name": "72c4ed6579f9f9f72aed.glb.gz"
+  },
+  "web/assets/game/lod/lma-vn-vanmieu-l1.glb.gz": {
+   "sha256": "6b663c8cdf2cdc97400e9a4656d153ba5034f1d1ab2fa94507f579b201dc0267",
+   "bytes": 185725,
+   "name": "6b663c8cdf2cdc97400e.glb.gz"
   },
   "web/assets/game/lod/people2-l1.glb.gz": {
-   "sha256": "8ad803d8bf24c63212b7dddb0fc74b455a6ebeb0808631c67113508b94c4e9fd",
-   "bytes": 225857,
-   "name": "8ad803d8bf24c63212b7.glb.gz"
+   "sha256": "98fe1ac90dd4c7b275a8df48baec4cb5c11eb37e6d01ff6ddcdb25528f7ce28b",
+   "bytes": 184573,
+   "name": "98fe1ac90dd4c7b275a8.glb.gz"
   },
   "web/assets/game/lod/regional-l1.glb.gz": {
-   "sha256": "edb83df2744bbe7e4de7f0a55a2cda9c131073913601d64525d868b649146f97",
-   "bytes": 234115,
-   "name": "edb83df2744bbe7e4de7.glb.gz"
+   "sha256": "ac69b09bf81a47b67a78e848a32a3c87ebe548e615f0d40a4514d80abd791087",
+   "bytes": 234328,
+   "name": "ac69b09bf81a47b67a78.glb.gz"
+  },
+  "web/assets/game/lod/trees2-l1.glb.gz": {
+   "sha256": "4e9ad62bba35b43f18d25dde575e49245a2fa8d03de8b49abc3f238f9912fd56",
+   "bytes": 275855,
+   "name": "4e9ad62bba35b43f18d2.glb.gz"
+  },
+  "web/assets/game/lod/trees3-l1.glb.gz": {
+   "sha256": "99baec1db1c4384c5550da85d5f878ad1d64cb4cd8503ec0eb4308aff1fd4402",
+   "bytes": 259526,
+   "name": "99baec1db1c4384c5550.glb.gz"
   },
   "web/assets/game/lod/vehicles-l1.glb.gz": {
-   "sha256": "e44387d22e555189f9b9e50aeae49566331c603346ede728dae0e2749a425d54",
-   "bytes": 263404,
-   "name": "e44387d22e555189f9b9.glb.gz"
+   "sha256": "0cad22233392912e6bb9e95412884b0c861192253bc14dc18cb16a3499044b26",
+   "bytes": 562019,
+   "name": "0cad22233392912e6bb9.glb.gz"
+  },
+  "web/assets/game/lod/vehicles-l2.glb.gz": {
+   "sha256": "9fe7985566d88d1b6ab2e79221139b0249c61155f62fe2f1845080d378789ec8",
+   "bytes": 293998,
+   "name": "9fe7985566d88d1b6ab2.glb.gz"
   },
   "web/assets/game/lod/vehicles2-l1.glb.gz": {
-   "sha256": "e7fea69e5b282f563a2afd0351eeaccdb4207b3facc57695a71052ec77abc7ad",
-   "bytes": 351906,
-   "name": "e7fea69e5b282f563a2a.glb.gz"
+   "sha256": "2f69e178a60f38251ef68870ad9ec9f699c82b79138083ebe0fe7a9ad5503d13",
+   "bytes": 354532,
+   "name": "2f69e178a60f38251ef6.glb.gz"
+  },
+  "web/assets/game/lod/wild-l1.glb.gz": {
+   "sha256": "62e4227beb00d85c165401f901fa7c8c377d0a3cccde013f94d02eafa3f9282a",
+   "bytes": 559948,
+   "name": "62e4227beb00d85c1654.glb.gz"
+  },
+  "web/assets/game/lod/wild-l2.glb.gz": {
+   "sha256": "a2fc5372b3e7f2867795c29f9d8cfffb0eef6ace362101005d58a75804bf5660",
+   "bytes": 214470,
+   "name": "a2fc5372b3e7f2867795.glb.gz"
   },
   "web/assets/game/nature.glb.gz": {
    "sha256": "d0311eb5e150e60452bf1638e4bcc41312f66f479ef592de2b434fdb1e147ed1",
@@ -48,9 +318,9 @@
    "name": "d0311eb5e150e60452bf.glb.gz"
   },
   "web/assets/game/people2.glb.gz": {
-   "sha256": "6ccb5bd0d8f51d5697ea434e0746e4b1fbe833646c2847d328636fb2f3f16c37",
-   "bytes": 274652,
-   "name": "6ccb5bd0d8f51d5697ea.glb.gz"
+   "sha256": "c9614b0987ffcff85a5ee46ecbc87685d99b8ea58cfbc9447d441bc30d5b1cef",
+   "bytes": 314095,
+   "name": "c9614b0987ffcff85a5e.glb.gz"
   },
   "web/assets/game/regional.glb.gz": {
    "sha256": "43a5d6de50c6fde5ba492e3206493baadbe5690e4161668fdecffe94e049e88f",
@@ -58,14 +328,24 @@
    "name": "43a5d6de50c6fde5ba49.glb.gz"
   },
   "web/assets/game/ships.glb.gz": {
-   "sha256": "1ad47404c4b1dabb6fa29927133071dae9598ca2cdedb9f165bb36fd2848d06f",
-   "bytes": 239308,
-   "name": "1ad47404c4b1dabb6fa2.glb.gz"
+   "sha256": "e203dfb26ec5ee1b77508cc30de7641d458e6323035dc87c88e9041d1ddf09c1",
+   "bytes": 239380,
+   "name": "e203dfb26ec5ee1b7750.glb.gz"
   },
   "web/assets/game/street2.glb.gz": {
-   "sha256": "d5bdef36c835ea7b58063daa02a8c2537cb476762934fb72919acdd43daa124c",
-   "bytes": 246682,
-   "name": "d5bdef36c835ea7b5806.glb.gz"
+   "sha256": "f27a5ca7cd6cf97920eb94d2e975e105251530224bd2dd5051b2764d5bd7d374",
+   "bytes": 338382,
+   "name": "f27a5ca7cd6cf97920eb.glb.gz"
+  },
+  "web/assets/game/tex/arch_trim_albedo.ktx2": {
+   "sha256": "df332444d86234d10916e464ef1119028655c2c44d67a8a85419422d075d7bbc",
+   "bytes": 243042,
+   "name": "df332444d86234d10916.ktx2"
+  },
+  "web/assets/game/tex/arch_trim_normal.ktx2": {
+   "sha256": "ca61524e18eddd0b1bd086d6bd63509263680e172b22cdec28edc93d5d3759b4",
+   "bytes": 229997,
+   "name": "ca61524e18eddd0b1bd0.ktx2"
   },
   "web/assets/game/tex/foliage-1024.ktx2": {
    "sha256": "49518607d6e89d45242480c806b18d869070455b70da00402c399ee1a442c9d7",
@@ -118,39 +398,39 @@
    "name": "1e4812dc5f97e771ac96.ktx2"
   },
   "web/assets/game/trees2.glb.gz": {
-   "sha256": "fb775743d8086716c3178b1359d9c94933a0711f97bd08ee93f6d4c473d5ac22",
-   "bytes": 280568,
-   "name": "fb775743d8086716c317.glb.gz"
+   "sha256": "b7866ce9749629312ba53373e83290842d2d1ea5b0dce46dc5cb16870ad93516",
+   "bytes": 421295,
+   "name": "b7866ce9749629312ba5.glb.gz"
   },
   "web/assets/game/trees3.glb.gz": {
-   "sha256": "bae443cbf1039f58670b994d7b1af81c5201db8c65ae9f4a003d68fa70f68944",
-   "bytes": 221409,
-   "name": "bae443cbf1039f58670b.glb.gz"
+   "sha256": "23cc667f56b60d1ffd644bc1be6df1c072708050d121284752293e02d7413aff",
+   "bytes": 398898,
+   "name": "23cc667f56b60d1ffd64.glb.gz"
   },
   "web/assets/game/vehicles.glb.gz": {
-   "sha256": "08b0c668a2c70c14743d2e268bb918dc4f8c54dcf212afa4c1a7e47c9e179f19",
-   "bytes": 362631,
-   "name": "08b0c668a2c70c14743d.glb.gz"
+   "sha256": "a888d59454ac1f4438810c0b40adc7bfdb333d72d06a15d09986128f4c2a1383",
+   "bytes": 822079,
+   "name": "a888d59454ac1f443881.glb.gz"
   },
   "web/assets/game/vehicles2.glb.gz": {
-   "sha256": "bee650be63e1c6ea5b257f6242872182bdf992c2c551c95ab515e3394a76a084",
-   "bytes": 500655,
-   "name": "bee650be63e1c6ea5b25.glb.gz"
+   "sha256": "f28f359b6ff1dd234f425838a16fe8022075af03cf922d3de716d857d8b267fb",
+   "bytes": 524045,
+   "name": "f28f359b6ff1dd234f42.glb.gz"
   },
   "web/assets/game/vehicles3.glb.gz": {
-   "sha256": "2b2406b1328de894b20699abebbeaa5b9f419b3e0af2b8b66c8432dee47b53d4",
-   "bytes": 213653,
-   "name": "2b2406b1328de894b206.glb.gz"
+   "sha256": "8b5bbd659b8909acd1580cdfbb9a27cd012073306bbbc098de93ba547c7a2891",
+   "bytes": 259625,
+   "name": "8b5bbd659b8909acd158.glb.gz"
   },
   "web/assets/game/vehicles4.glb.gz": {
-   "sha256": "7a9c986ffbdfc3fb5b435bec870851f375966090530afce5cd7591bd118ffb2d",
-   "bytes": 233234,
-   "name": "7a9c986ffbdfc3fb5b43.glb.gz"
+   "sha256": "d9812611fc9539380d7e45427c0bfac18c067b9fc2ea74f75182c035c4c08884",
+   "bytes": 259795,
+   "name": "d9812611fc9539380d7e.glb.gz"
   },
   "web/assets/game/wild.glb.gz": {
-   "sha256": "3b698df33062b408f488a4e5db6b7ddd6fe1ae16938642817767b27ab8689ba8",
-   "bytes": 244563,
-   "name": "3b698df33062b408f488.glb.gz"
+   "sha256": "9a92dcb078f15fab98e1860cb7b096ba00cea4dd9547fcec56ba8783146f43f7",
+   "bytes": 1349136,
+   "name": "9a92dcb078f15fab98e1.glb.gz"
   },
   "web/assets/map/lakes2d.json.gz": {
    "sha256": "c600426c1a9cab28ff91ce517292c159da66e39e70e704b9f62b466b3be93321",

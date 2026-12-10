@@ -94,7 +94,10 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     return m;
   };
   const fars = [];
-  bgeo.tiles.forEach((b, ti) => {
+  for (let ti = 0; ti < bgeo.tiles.length; ti++) {
+    const b = bgeo.tiles[ti];
+    bgeo.tiles[ti] = null;
+    if (!b) continue;
     const bg = geo(b, false);
     bg.computeBoundingBox();
     const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
@@ -111,7 +114,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     }
     fars.push(b.far);
     tileLod.push(t);
-  });
+  }
   const farM = fars.length ? (() => { const fb = joinFar(fars), fg = geo(fb, false); for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat); return tileOne(fg, facadeMats, new Vector3()); })() : null;
   fars.length = 0;
   /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */

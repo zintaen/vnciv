@@ -31,8 +31,8 @@ def lma_quansu(A, L):
     step = mat_add("quansu_step_stone", "#8f8c86", 0.85, 0.0)
     door = mat_add("quansu_door", "#5a2c1c", 0.55, 0.0)
     bars = mat_add("quansu_door_bars", "#7a4a2a", 0.55, 0.0)
-    board = mat_add("quansu_board", "#6a1f18", 0.5, 0.0)
-    letter = mat_add("quansu_letter", "#a82a22", 0.6, 0.0)
+    board = mat_add("quansu_board", "#6a1f18", 0.5, 0.0, "lacquer")
+    letter = mat_add("quansu_letter", "#a82a22", 0.6, 0.0, "gilt")
     bronze = mat_add("quansu_bronze", "#3e3a33", 0.5, 0.7)
     planter = mat_add("quansu_planter_stone", "#9b968b", 0.85, 0.0)
     a = radians(18.5)
@@ -51,8 +51,9 @@ def lma_quansu(A, L):
         h = MAT[col][0]
         o = len(A.V)
         A.V.extend(tuple(R @ Vector(p)) for p in pts)
-        A.F.append(tuple(range(o, o + len(pts)))); A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        A.F.append(tuple(range(o, o + len(pts)))); A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)) + tuple(MAT[col][1:3]))
         A.ft.append(0); A.ff.append(True)
+        A.fuv.append(None); A.fmat.append(None)
 
     def pw(u0, u1, w, y0, y1, col, s=-1):  # a plate on a face at w, looking +w (s=1) or -w
         q = [(w, y0, -u0), (w, y0, -u1), (w, y1, -u1), (w, y1, -u0)]
@@ -106,28 +107,24 @@ def lma_quansu(A, L):
         if wheel:  # a gilt wheel on a low lotus base, eight rays round it (both faces)
             A.add(box(0.5, 0.5, 1.1), tile3, P(uc, wc, y + 0.65))
             for s in (-1, 1):
-                disc(uc, wc + s * 0.06, y + 1.6, 0.55, "gilt", s)
+                disc(uc, wc + s * 0.06, y + 1.6, 0.55, "gilt", s, 20)
                 for k in range(8):
                     t = 2 * pi * k / 8
                     cu, cy, du, dy = sin(t), cos(t), cos(t) * 0.07, -sin(t) * 0.07
                     quad([(wc + s * 0.07, y + 1.6 + cy * r + sg * dy, -(uc + cu * r + sg * du))
                           for r, sg in ((0.6, -1), (1.0, -1), (1.0, 1), (0.6, 1))][::(1 if s < 0 else -1)], "gilt")
         else:
-            A.add(cyl(0.4, 0.4, 0.12, 12), "gilt", P(uc, wc, y + 0.95, rz=pi / 2))
+            A.add(cyl(0.4, 0.4, 0.12, 20), "gilt", P(uc, wc, y + 0.95, rz=pi / 2))
 
-    def arch(u, w, y, wd, ht, face=-1, doors=True):  # round-headed opening on a face looking ±w: white archivolt,
-        f = face  # dark wooden doors with turned bars in their upper half
-        for d, rr, col in ((0.02, 0.3, trim), (0.04, 0.0, "dark_opening")):
-            ww = wd + 2 * rr
-            pw(u - ww / 2, u + ww / 2, w + f * d, y, y + ht + rr - ww / 2, col, f)
-            pts = [(w + f * d, y + ht + rr - ww / 2 + ww / 2 * sin(t), -(u + ww / 2 * cos(t)))
-                   for t in (pi * k / 10 for k in range(11))]
-            quad(pts[::-1] if f < 0 else pts, col)
+    def arch(u, w, y, wd, ht, face=-1, doors=True):  # recessed round-headed opening on a face looking ±w: white archivolt,
+        Fw = P(u, w) @ M(0, 0, 0, 0, face * pi / 2, 0)  # dark wooden doors with turned bars recessed inside
+        opening(A, Fw, 0, y, wd, ht, "dark_opening", trim, seg=16, d=0.16, fw=0.28, sill=False)
         if doors:
-            pw(u - wd / 2 + 0.1, u + wd / 2 - 0.1, w + f * 0.06, y, y + ht - wd / 2, door, f)
+            A.add(box(wd - 0.15, ht - wd / 2, 0.05), door, Fw @ M(0, y + (ht - wd / 2) / 2, 0.03))
             for k in range(7):
-                uu = u - wd / 2 + 0.35 + k * (wd - 0.7) / 6
-                pw(uu - 0.04, uu + 0.04, w + f * 0.08, y + (ht - wd / 2) * 0.45, y + ht - wd / 2 - 0.15, bars, f)
+                uu = -wd / 2 + 0.35 + k * (wd - 0.7) / 6
+                A.add(box(0.06, (ht - wd / 2) * 0.5 - 0.15, 0.06), bars,
+                      Fw @ M(uu, y + (ht - wd / 2) * 0.70, 0.05))
 
     # --- the main hall on its platform --------------------------------------------------------------------------------
     hu0, hu1, hw0, hw1 = -11.0, 13.6, -19.5, 6.7
@@ -138,15 +135,15 @@ def lma_quansu(A, L):
         blk(hu0 + 0.6, hu1 - 0.6, hw0 - 3.3 + k * 0.3, hw0, 0, (k + 1) * 0.164, step)
     bu, bw = 9.4, 10.3  # the walled body (half sizes) inside the gallery
     blk(uc - bu, uc + bu, wc - bw, wc + bw, 1.8, 6.6, yel)
-    for k in range(5):  # the five doors of the front, a gilt board over the middle one
+    for k in range(5):  # the five recessed doors of the front, a gilt board over the middle one
         u = uc + (k - 2) * 3.4
-        pw(u - 1.0, u + 1.0, wc - bw - 0.02, 1.8, 5.3, trim)
-        pw(u - 0.85, u + 0.85, wc - bw - 0.04, 1.8, 5.0, door)
+        recessed_rect(A, P(u, wc - bw) @ M(0, 0, 0, 0, -pi / 2, 0), 0, 1.8, 1.7, 3.2, door, trim, d=0.14, fw=0.15, sill=False)
     pw(uc - 1.6, uc + 1.6, wc - bw - 0.05, 5.3, 6.1, "gilt")
-    for s in (-1, 1):  # side windows
+    for s in (-1, 1):  # side recessed windows
         for k in range(4):
             w = wc - 6.0 + k * 4.0
-            pu(w - 0.8, w + 0.8, uc + s * bu + s * 0.02, 3.0, 4.8, "dark_opening", s)
+            recessed_rect(A, P(uc + s * bu, w) @ M(0, 0, 0, 0, 0 if s > 0 else pi, 0), 0, 3.0, 1.6, 1.8,
+                          "dark_opening", trim, d=0.12, fw=0.12, sill=True)
     cu, cw = 12.3 - 0.9, 13.1 - 0.9  # the gallery's square yellow pillars, white capitals on the front row
     spots = {(round(uc - cu + k * 2 * cu / 8, 2), round(wc + s * cw, 2)) for k in range(9) for s in (-1, 1)}
     spots |= {(round(uc + s * cu, 2), round(wc - cw + k * 2 * cw / 8, 2)) for k in range(9) for s in (-1, 1)}
@@ -161,10 +158,12 @@ def lma_quansu(A, L):
     vroof(uc, wc, 13.4, 14.2, bu - 2.2, bw - 2.2, 6.9, 2.0, 0.9, tile1)  # lower tier (the gallery's skirt roof)
     blk(uc - (bu - 2.2), uc + (bu - 2.2), wc - (bw - 2.2), wc + (bw - 2.2), 8.6, 10.4, yel)  # clerestory
     pw(uc - (bu - 2.2), uc + (bu - 2.2), wc - (bw - 2.2) - 0.01, 8.6, 8.9, stain)
-    for k in range(4):  # its small grilled windows
+    for k in range(4):  # its small recessed grilled windows
         u = uc - 5.1 + k * 3.4
-        pw(u - 0.7, u + 0.7, wc - (bw - 2.2) - 0.02, 9.1, 9.9, "dark_opening")
-        pw(u - 0.7, u + 0.7, wc + (bw - 2.2) + 0.02, 9.1, 9.9, "dark_opening", 1)
+        recessed_rect(A, P(u, wc - (bw - 2.2)) @ M(0, 0, 0, 0, -pi / 2, 0), 0, 9.1, 1.4, 0.8,
+                      "dark_opening", trim, d=0.10, fw=0.08, sill=False, mullion=True)
+        recessed_rect(A, P(u, wc + (bw - 2.2)) @ M(0, 0, 0, 0, pi / 2, 0), 0, 9.1, 1.4, 0.8,
+                      "dark_opening", trim, d=0.10, fw=0.08, sill=False, mullion=True)
     vroof(uc, wc, bu - 0.4, bw - 0.4, 3.5, 0.0, 10.3, 4.1, 0.9, tile2)  # upper tier, ridge along u at 14.4 m
     ridge(uc, wc, 3.5, 14.4, wheel=True)
 
@@ -175,15 +174,15 @@ def lma_quansu(A, L):
     for k in (-1, 0, 1):
         u, w = uc + k * 3.4, hw0 - 5.4
         A.add(box(0.9, 0.3, 0.9), step, P(u, w, 0.15))
-        A.add(lathe(uprof, 8, pi / 8), bronze, P(u, w, 0.3))
+        A.add(lathe(uprof, 16, pi / 16), bronze, P(u, w, 0.3))
         for s in (-1, 1):  # the handles
             A.add(box(0.1, 0.45, 0.16), bronze, P(u + s * 0.62, w, 1.2) @ M(0, 0, 0, s * 0.3, 0, 0))
     for s in (-1, 1):
         u, w = uc + s * 8.5, hw0 - 5.0
         blk(u - 0.9, u + 0.9, w - 0.9, w + 0.9, 0, 0.8, planter)
-        A.add(sphere(1.0, 7, 4), "leaf_dark", P(u, w, 1.9, sx=1.1, sy=0.55, sz=1.1))
-        A.add(sphere(0.7, 7, 4), "leaf", P(u + 0.3, w, 2.7, sx=1.0, sy=0.5, sz=1.0))
-        A.add(cyl(0.1, 0.16, 1.2, 6), "bark", P(u, w, 1.3))
+        A.add(sphere(1.0, 16, 10), "leaf_dark", P(u, w, 1.9, sx=1.1, sy=0.55, sz=1.1))
+        A.add(sphere(0.7, 16, 10), "leaf", P(u + 0.3, w, 2.7, sx=1.0, sy=0.5, sz=1.0))
+        A.add(cyl(0.1, 0.16, 1.2, 16), "bark", P(u, w, 1.3))
 
     # --- the tam quan: the middle entrance carries the bell storey (its round window), the side ones lower ---------------
     gu, gw0, gw1 = uc, -35.0, -31.0  # gate centre along u, its front (street) and back faces
@@ -219,12 +218,11 @@ def lma_quansu(A, L):
         pw(gu - 2.9, gu + 2.9, wf + f * 0.03, 5.4, 6.2, board, f)  # the name board over the arch
         for k in range(8):
             pw(gu - 2.5 + k * 0.7 - 0.2, gu - 2.5 + k * 0.7 + 0.2, wf + f * 0.05, 5.6, 6.0, "gilt", f)
-        disc(gu, wf + f * 0.02, 7.4, 1.25, "lacquer_red", f, 20)  # the round window, its red ring
-        disc(gu, wf + f * 0.04, 7.4, 1.0, "dark_opening", f, 20)
+        oculus(A, P(gu, wf) @ M(0, 0, 0, 0, f * pi / 2, 0), 0, 7.4, 1.0, "dark_opening", "lacquer_red", seg=24, d=0.16, fw=0.25)
         pw(gu - 1.6, gu + 1.6, wf + f * 0.02, 8.75, 9.15, trim, f)  # the white panel 'Chùa Quán Sứ'
         for k in range(3):
             pw(gu - 1.0 + k * 1.0 - 0.25, gu - 1.0 + k * 1.0 + 0.25, wf + f * 0.04, 8.82, 9.08, letter, f)
-    A.add(lathe([(0.35, 0), (0.5, 0.8), (0.55, 1.1), (0, 1.15)], 8), bronze, P(gu, gwc, 6.8))  # the bell behind it
+    A.add(lathe([(0.35, 0), (0.5, 0.8), (0.55, 1.1), (0, 1.15)], 16), bronze, P(gu, gwc, 6.8))  # the bell behind it
     vroof(gu, gwc, 4.8, 3.4, 2.4, 1.6, 9.45, 1.0, 0.5, tile1)  # tier: a skirt round the top storey
     blk(gu - 2.4, gu + 2.4, gwc - 1.6, gwc + 1.6, 10.2, 11.0, yel)
     vroof(gu, gwc, 3.3, 2.4, 1.2, 0.0, 11.0, 1.4, 0.45, tile2)  # the top roof, ridge at 12.4 m
@@ -252,9 +250,11 @@ def lma_quansu(A, L):
                 t = lo + (k + 0.5) * (hi - lo) / n
                 for y in (1.4, 4.6):
                     if face == "u":
-                        pu(t - 0.6, t + 0.6, fixed + s * 0.02, y, y + 1.6, "dark_opening", s)
+                        recessed_rect(A, P(fixed, t) @ M(0, 0, 0, 0, 0 if s > 0 else pi, 0), 0, y, 1.2, 1.6,
+                                      "dark_opening", trim, d=0.12, fw=0.10, sill=True)
                     else:
-                        pw(t - 0.6, t + 0.6, fixed + s * 0.02, y, y + 1.6, "dark_opening", s)
+                        recessed_rect(A, P(t, fixed) @ M(0, 0, 0, 0, s * pi / 2, 0), 0, y, 1.2, 1.6,
+                                      "dark_opening", trim, d=0.12, fw=0.10, sill=True)
 
     wing(-25.6, -13.3, -32.4, -6.0, [("u", -13.3, -31.0, -8.0, 1), ("w", -32.4, -24.5, -14.5, -1)])
     wing(13.8, 27.3, -33.5, 5.9, [("u", 13.8, -32.0, 4.0, -1), ("w", -33.5, 15.0, 26.0, -1)])

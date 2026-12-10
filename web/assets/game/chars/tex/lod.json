@@ -1,6 +1,6 @@
 {
- "format": "webp (rgba; a = roughness for skin and fabric, coverage for hair); normals tangent-space, +y up",
- "source": "tools/blender/chars_tex.py: procedural, own work (no photographs, scans or third-party images)",
+ "format": "webp (rgba; a = roughness for skin, cloth and fabric, coverage for hair); normals tangent-space, +y up",
+ "source": "tools/blender/chars_tex.py: Blender Multires/Cloth Cycles bakes + procedural detail (own work, no third-party images)",
  "fabrics": [
   "cotton",
   "silk",
@@ -20,42 +20,58 @@
    "skin": {
     "file": "skin_m.webp",
     "size": [
-     512,
-     512
+     1024,
+     1024
     ],
-    "bytes": 32490
+    "bytes": 70056
    },
    "skinn": {
     "file": "skinn_m.webp",
     "size": [
-     512,
-     512
+     1024,
+     1024
     ],
-    "bytes": 558
+    "bytes": 28324
    },
    "fabric": {
     "file": "fabric_m.webp",
     "size": [
-     1024,
-     512
+     2048,
+     1024
     ],
-    "bytes": 65196
+    "bytes": 195144
    },
    "fabricn": {
     "file": "fabricn_m.webp",
     "size": [
-     1024,
-     512
+     2048,
+     1024
     ],
-    "bytes": 45542
+    "bytes": 310706
+   },
+   "cloth": {
+    "file": "cloth_m.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 18932
+   },
+   "clothn": {
+    "file": "clothn_m.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 31836
    },
    "hair": {
     "file": "hair_m.webp",
     "size": [
-     256,
-     256
+     512,
+     512
     ],
-    "bytes": 34724
+    "bytes": 83932
    }
   },
   "f": {
@@ -65,21 +81,98 @@
      1024,
      1024
     ],
-    "bytes": 165038
+    "bytes": 80080
    },
    "facen": {
     "file": "facen_f.webp",
     "size": [
-     512,
-     512
+     1024,
+     1024
     ],
-    "bytes": 654
+    "bytes": 12780
    }
   }
  },
  "bytes": {
-  "m": 178510,
-  "f": 165692
+  "m": 738930,
+  "f": 92860
  },
- "ktx2": null
+ "ktx2": {
+  "format": "ktx2 (Basis ETC1S + mipmaps; bottom row first for flipY=false)",
+  "files": {
+   "skin_m": {
+    "file": "skin_m.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 102745
+   },
+   "skinn_m": {
+    "file": "skinn_m.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 57002
+   },
+   "fabric_m": {
+    "file": "fabric_m.ktx2",
+    "size": [
+     2048,
+     1024
+    ],
+    "bytes": 336665
+   },
+   "fabricn_m": {
+    "file": "fabricn_m.ktx2",
+    "size": [
+     2048,
+     1024
+    ],
+    "bytes": 398352
+   },
+   "cloth_m": {
+    "file": "cloth_m.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 49556
+   },
+   "clothn_m": {
+    "file": "clothn_m.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 82423
+   },
+   "hair_m": {
+    "file": "hair_m.ktx2",
+    "size": [
+     512,
+     512
+    ],
+    "bytes": 89577
+   },
+   "face_f": {
+    "file": "face_f.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 87631
+   },
+   "facen_f": {
+    "file": "facen_f.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 31798
+   }
+  },
+  "bytes": 1235749
+ }
 }

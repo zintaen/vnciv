@@ -4,9 +4,9 @@
     part = subset(glb_bytes, lambda n: n.get("name") in want, anims=False)   # GLB bytes of those nodes alone
 
 subset keeps the chosen top-level nodes of the default scene with everything they reach (children, meshes, skins and
-their joints, materials, accessors, buffer views), optionally the animations (their channels to kept nodes), and drops
-the rest; buffer views are copied as they are (byte strides, KHR_mesh_quantization's normalised types), so a part
-loads exactly as the same nodes did in the whole file (sparse morph targets too). No images/textures (the kit and the people carry none).
+their joints, materials, textures, images, samplers, accessors, buffer views), optionally the animations (their
+channels to kept nodes), and drops the rest; buffer views are copied as they are (byte strides, KHR_mesh_quantization's
+normalised types), so a part loads exactly as the same nodes did in the whole file (sparse morph targets too).
 Used by tools/kit_split.py (the tier-A landmark packs, one file per landmark) and tools/chars_split.py (the people:
 per character and per LOD).
 """
@@ -62,9 +62,9 @@ def subset(data: bytes, keep, anims=False) -> bytes:
             for k in j["skins"][nodes[i]["skin"]]["joints"]:
                 visit(k)
     nmap = {o: n for n, o in enumerate(order)}
-    out = {k: v for k, v in j.items() if k not in ("nodes", "meshes", "skins", "materials", "accessors", "bufferViews", "buffers", "animations", "scenes", "scene")}
-    acc_map, bv_map, mesh_map, skin_map, mat_map = {}, {}, {}, {}, {}
-    accs, bvs, meshes, skins, mats, blob = [], [], [], [], [], bytearray()
+    out = {k: v for k, v in j.items() if k not in ("nodes", "meshes", "skins", "materials", "textures", "images", "samplers", "accessors", "bufferViews", "buffers", "animations", "scenes", "scene")}
+    acc_map, bv_map, mesh_map, skin_map, mat_map, tex_map, img_map, samp_map = {}, {}, {}, {}, {}, {}, {}, {}
+    accs, bvs, meshes, skins, mats, texs, imgs, samps, blob = [], [], [], [], [], [], [], [], bytearray()
 
     def bv(i):
         if i not in bv_map:
@@ -89,11 +89,44 @@ def subset(data: bytes, keep, anims=False) -> bytes:
             accs.append(a)
         return acc_map[i]
 
+    def samp(i):
+        if i not in samp_map:
+            samp_map[i] = len(samps)
+            samps.append(dict(j["samplers"][i]))
+        return samp_map[i]
+
+    def img(i):
+        if i not in img_map:
+            im = dict(j["images"][i])
+            if "bufferView" in im:
+                im["bufferView"] = bv(im["bufferView"])
+            img_map[i] = len(imgs)
+            imgs.append(im)
+        return img_map[i]
+
+    def tex(i):
+        if i not in tex_map:
+            t = dict(j["textures"][i])
+            if t.get("sampler") is not None:
+                t["sampler"] = samp(t["sampler"])
+            if t.get("source") is not None:
+                t["source"] = img(t["source"])
+            tex_map[i] = len(texs)
+            texs.append(t)
+        return tex_map[i]
+
+    def _remap_tex_refs(obj, key=None):
+        if isinstance(obj, dict):
+            if key and key.endswith("Texture") and "index" in obj:
+                return {**obj, "index": tex(obj["index"])}
+            return {k: _remap_tex_refs(v, k) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_remap_tex_refs(v) for v in obj]
+        return obj
+
     def mat(i):
         if i not in mat_map:
-            m = j["materials"][i]
-            if "textures" in json.dumps(m) or "Texture" in json.dumps(m):
-                raise ValueError("textured materials are not supported")
+            m = _remap_tex_refs(j["materials"][i])
             mat_map[i] = len(mats)
             mats.append(m)
         return mat_map[i]
@@ -155,7 +188,7 @@ def subset(data: bytes, keep, anims=False) -> bytes:
     sc = dict(j["scenes"][j.get("scene", 0)])
     sc["nodes"] = [nmap[r] for r in roots]
     out.update(scene=0, scenes=[sc], nodes=new_nodes, accessors=accs, bufferViews=bvs, buffers=[{"byteLength": len(blob) + (-len(blob) % 4)}])
-    for k, v in (("meshes", meshes), ("skins", skins), ("materials", mats), ("animations", out_anims)):
+    for k, v in (("meshes", meshes), ("skins", skins), ("materials", mats), ("textures", texs), ("images", imgs), ("samplers", samps), ("animations", out_anims)):
         if v:
             out[k] = v
     return write_glb(out, bytes(blob))

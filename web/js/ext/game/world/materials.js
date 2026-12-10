@@ -7,7 +7,8 @@ import { postChain } from "../post.js";
 import { ktxOK, loadKTX2 } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
-import { getAsset, kitMaterial, kitPatch, lodPatch, q8 } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { track } from "../look/shade.js";
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
@@ -21,11 +22,15 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", packColor(color));
+  if (g.attributes.color.array !== color) free(color);
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2, true)); // (geom.js Buf.out: normalized int16, × KITC_M)
   g.setIndex(new BufferAttribute(index, 1));
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
-  if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+  if (normal) {
+    g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+    if (g.attributes.normal.array !== normal) free(normal);
+  }
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
   else { g.computeVertexNormals(); g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
@@ -90,7 +95,7 @@ function tinted(o = {}) {
   };
   m.customProgramCacheKey = () => "tinted";
   m.userData.gm = { tinted: true, night: NIGHT }; // (hints for the WebGPU path, gpu.js)
-  return m;
+  return track(m);
 }
 /** An instanced mesh of geometry g with paints (and room for n). */
 function instanced(g, mat, n, cast = true) {
@@ -138,13 +143,30 @@ function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale
 }
 
 // --- facade atlases: 8 × 8 tiles (a window bay × a storey), row 0 = the ground floor; a second canvas holds the
-// windows lit at night (a seeded share of them, so streets do not light up in a grid) ---------------------------------
+// windows lit at night (a seeded share of them, so streets do not light up in a grid); paired PBR normal + (windowMask,
+// roughness, metalness) maps drive MeshStandardMaterial + tangent-space Interior Mapping on the "real" look tier. ---
+function detachTexData(tex) {
+  tex.onUpdate = null;
+  if (tex.image?.data) { free(tex.image.data); tex.image.data = null; }
+}
+function linkFacadeDispose(map, getBuilt) {
+  map.addEventListener("dispose", () => {
+    const b = getBuilt();
+    if (b) { b.normal.dispose(); b.pbr.dispose(); }
+  });
+}
 function facade(kind, px, seed) {
   const S = px * 8, c = document.createElement("canvas"), l = document.createElement("canvas");
   c.width = c.height = l.width = l.height = S;
-  const x = c.getContext("2d"), y = l.getContext("2d"), r = rng(seed);
+  const x = c.getContext("2d"), y = l.getContext("2d");
+  const r = rng(seed);
   y.fillStyle = "#000"; y.fillRect(0, 0, S, S);
+  const baseRough = kind === "glass" ? 0.38 : kind === "plain" ? 0.90 : 0.84;
   const q = px / 32; // drawn on a 32-unit tile
+  const ops = [];
+  const setBox = (X, Y, a, b, w, h, hVal, winMask, rough, metal) => {
+    ops.push(X, Y, a, b, w, h, hVal ?? -1, winMask ?? -1, rough ?? -1, metal ?? -1);
+  };
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
     const X = col * px, Y = (7 - row) * px; // canvas y down; texture v up
     const R = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(X + a * q, Y + b * q, w * q, h * q); };
@@ -152,46 +174,174 @@ function facade(kind, px, seed) {
     const night = r() < (kind === "glass" ? 0.42 : 0.5);
     if (kind === "shop") { // a nhà ống front: one tile = the whole width of the house
       R(0, 0, 32, 32, "#f6f1e6");
+      setBox(X, Y, 0, 30, 32, 2, 0.46, 0, 0.88, 0);
       if (row === 0) { // the shop: an open front or a rolled shutter, under the awning line
         const open = r() < 0.65;
         R(2, 9, 28, 23, open ? "#3a2f28" : "#a7a29a");
-        if (open) { R(4, 14, 8, 14, ["#e8c35a", "#c0392b", "#5aa0d8", "#7bbf6a"][col % 4]); R(14, 18, 12, 10, "#d9cdb8"); lit(2, 9, 28, 23, true); }
-        else for (let k = 0; k < 7; k++) R(2, 10 + k * 3, 28, 1, "#8d887f");
+        if (open) {
+          setBox(X, Y, 2, 9, 28, 23, 0.12, 0.72, 0.35, 0.05);
+          R(4, 14, 8, 14, ["#e8c35a", "#c0392b", "#5aa0d8", "#7bbf6a"][col % 4]);
+          R(14, 18, 12, 10, "#d9cdb8");
+          lit(2, 9, 28, 23, true);
+        } else {
+          setBox(X, Y, 2, 9, 28, 23, 0.65, 0, 0.44, 0.65);
+          for (let k = 0; k < 7; k++) { R(2, 10 + k * 3, 28, 1, "#8d887f"); setBox(X, Y, 2, 10 + k * 3, 28, 1, 0.52, 0, 0.50, 0.60); }
+        }
         R(0, 30, 32, 2, "#9e978a");
+        setBox(X, Y, 0, 30, 32, 2, 0.72, 0, 0.86, 0);
       } else {
         const style = (col + row * 3) % 4;
         R(0, 30, 32, 2, "#00000018");
-        if (style === 0) { R(6, 6, 20, 18, "#7393a3"); R(15, 6, 2, 18, "#e9e2d2"); lit(6, 6, 20, 18, night); R(3, 21, 26, 2, "#56606a"); for (let k = 0; k < 7; k++) R(4 + k * 4, 23, 1, 7, "#56606a"); R(3, 29, 26, 2, "#c9c1b0"); } // window + balcony rail
-        else if (style === 1) { R(5, 4, 9, 20, "#2f6a58"); R(18, 4, 9, 20, "#2f6a58"); R(9, 4, 1, 20, "#24503f"); R(22, 4, 1, 20, "#24503f"); lit(14, 4, 4, 20, night); R(3, 24, 26, 2, "#b7ae9c"); } // green shutters (cửa chớp)
-        else if (style === 2) { R(4, 5, 24, 17, "#86a6b4"); R(4, 5, 24, 2, "#e9e2d2"); lit(4, 7, 24, 15, night); R(2, 22, 28, 8, "#e0d6c4"); R(4, 24, 6, 4, "#bdbdb6"); } // glass door + a parapet and an AC unit
-        else { R(8, 6, 16, 16, "#7a95a2"); R(8, 13, 16, 1, "#e9e2d2"); lit(8, 6, 16, 16, night); R(6, 4, 20, 2, "#c7bba5"); for (let k = 0; k < 5; k++) R(9 + k * 3.5, 6, 1, 16, "#2a2622"); } // window with a grille
+        if (style === 0) { // window + balcony rail
+          R(6, 6, 20, 18, "#7393a3"); setBox(X, Y, 6, 6, 20, 18, 0.14, 1.0, 0.09, 0.15);
+          R(15, 6, 2, 18, "#e9e2d2"); setBox(X, Y, 15, 6, 2, 18, 0.70, 0, 0.65, 0.0);
+          lit(6, 6, 20, 18, night);
+          R(3, 21, 26, 2, "#56606a"); setBox(X, Y, 3, 21, 26, 2, 0.85, 0, 0.46, 0.82);
+          for (let k = 0; k < 7; k++) { R(4 + k * 4, 23, 1, 7, "#56606a"); setBox(X, Y, 4 + k * 4, 23, 1, 7, 0.82, 0, 0.46, 0.82); }
+          R(3, 29, 26, 2, "#c9c1b0"); setBox(X, Y, 3, 29, 26, 2, 0.86, 0, 0.82, 0.0);
+        } else if (style === 1) { // green shutters (cửa chớp)
+          R(5, 4, 9, 20, "#2f6a58"); R(18, 4, 9, 20, "#2f6a58");
+          setBox(X, Y, 5, 4, 9, 20, 0.68, 0, 0.68, 0); setBox(X, Y, 18, 4, 9, 20, 0.68, 0, 0.68, 0);
+          R(9, 4, 1, 20, "#24503f"); R(22, 4, 1, 20, "#24503f");
+          for (let s = 5; s < 23; s += 2) { setBox(X, Y, 6, s, 7, 1, 0.78, 0, 0.70, 0); setBox(X, Y, 19, s, 7, 1, 0.78, 0, 0.70, 0); }
+          setBox(X, Y, 14, 4, 4, 20, 0.14, 1.0, 0.09, 0.15);
+          lit(14, 4, 4, 20, night);
+          R(3, 24, 26, 2, "#b7ae9c"); setBox(X, Y, 3, 24, 26, 2, 0.85, 0, 0.84, 0);
+        } else if (style === 2) { // glass door + parapet + AC unit
+          R(4, 5, 24, 17, "#86a6b4"); setBox(X, Y, 4, 5, 24, 17, 0.14, 1.0, 0.08, 0.15);
+          R(4, 5, 24, 2, "#e9e2d2"); setBox(X, Y, 4, 5, 24, 2, 0.74, 0, 0.75, 0);
+          lit(4, 7, 24, 15, night);
+          R(2, 22, 28, 8, "#e0d6c4"); setBox(X, Y, 2, 22, 28, 8, 0.78, 0, 0.85, 0);
+          R(4, 24, 6, 4, "#bdbdb6"); setBox(X, Y, 4, 24, 6, 4, 0.92, 0, 0.45, 0.55);
+        } else { // window with a grille
+          R(8, 6, 16, 16, "#7a95a2"); setBox(X, Y, 8, 6, 16, 16, 0.14, 1.0, 0.09, 0.15);
+          R(8, 13, 16, 1, "#e9e2d2"); setBox(X, Y, 8, 13, 16, 1, 0.68, 0, 0.65, 0);
+          lit(8, 6, 16, 16, night);
+          R(6, 4, 20, 2, "#c7bba5"); setBox(X, Y, 6, 4, 20, 2, 0.82, 0, 0.82, 0);
+          for (let k = 0; k < 5; k++) { R(9 + k * 3.5, 6, 1, 16, "#2a2622"); setBox(X, Y, 9 + k * 3.5, 6, 1, 16, 0.84, 0, 0.45, 0.85); }
+        }
       }
     } else if (kind === "plain") { // side and back walls: plaster, the odd small window, damp stains
       R(0, 0, 32, 32, "#f3eee4");
       if (r() < 0.4) R(r() * 20, 4 + r() * 18, 6 + r() * 6, 2 + r() * 4, "#e3dccd");
-      if (r() < 0.35) { R(12, 10, 7, 9, "#7d929c"); lit(12, 10, 7, 9, night && r() < 0.6); }
-      R(0, 31, 32, 1, "#00000012");
+      if (r() < 0.35) { R(12, 10, 7, 9, "#7d929c"); setBox(X, Y, 12, 10, 7, 9, 0.14, 1.0, 0.10, 0.12); lit(12, 10, 7, 9, night && r() < 0.6); }
+      R(0, 31, 32, 1, "#00000012"); setBox(X, Y, 0, 31, 32, 1, 0.48, 0, 0.92, 0);
     } else if (kind === "house") { // low houses and villas: shuttered windows, a door on the ground floor
       R(0, 0, 32, 32, "#f5f0e5");
-      if (row === 0 && col % 3 === 0) { R(10, 8, 12, 24, "#6b4a2e"); R(15.5, 8, 1, 24, "#4a3220"); lit(11, 9, 10, 4, night); }
-      else { R(9, 7, 14, 16, "#7590a0"); R(9, 14, 14, 1, "#e9e2d2"); R(15.5, 7, 1, 16, "#e9e2d2"); R(5, 7, 4, 16, "#3f7a62"); R(23, 7, 4, 16, "#3f7a62"); lit(9, 7, 14, 16, night); R(8, 23, 16, 2, "#d9cfbc"); }
-      R(0, 30, 32, 2, "#00000014");
+      if (row === 0 && col % 3 === 0) {
+        R(10, 8, 12, 24, "#6b4a2e"); setBox(X, Y, 10, 8, 12, 24, 0.42, 0, 0.68, 0);
+        R(15.5, 8, 1, 24, "#4a3220"); setBox(X, Y, 15.5, 8, 1, 24, 0.36, 0, 0.72, 0);
+        setBox(X, Y, 11, 9, 10, 4, 0.15, 1.0, 0.10, 0.12);
+        lit(11, 9, 10, 4, night);
+      } else {
+        R(9, 7, 14, 16, "#7590a0"); setBox(X, Y, 9, 7, 14, 16, 0.14, 1.0, 0.09, 0.15);
+        R(9, 14, 14, 1, "#e9e2d2"); setBox(X, Y, 9, 14, 14, 1, 0.72, 0, 0.65, 0);
+        R(15.5, 7, 1, 16, "#e9e2d2"); setBox(X, Y, 15.5, 7, 1, 16, 0.72, 0, 0.65, 0);
+        R(5, 7, 4, 16, "#3f7a62"); R(23, 7, 4, 16, "#3f7a62");
+        setBox(X, Y, 5, 7, 4, 16, 0.74, 0, 0.68, 0); setBox(X, Y, 23, 7, 4, 16, 0.74, 0, 0.68, 0);
+        lit(9, 7, 14, 16, night);
+        R(8, 23, 16, 2, "#d9cfbc"); setBox(X, Y, 8, 23, 16, 2, 0.86, 0, 0.82, 0);
+      }
+      R(0, 30, 32, 2, "#00000014"); setBox(X, Y, 0, 30, 32, 2, 0.48, 0, 0.88, 0);
     } else if (kind === "apt") { // apartment blocks: window bands, AC units, balconies
       R(0, 0, 32, 32, "#efebe3");
-      if (row === 0) { R(2, 8, 28, 24, "#5f7783"); R(2, 8, 28, 3, "#d8cfbe"); lit(2, 11, 28, 21, true); }
-      else { R(3, 6, 26, 15, "#7895a5"); R(3, 6, 10, 4, "#a9c0cb"); R(15.5, 6, 1, 15, "#dcd6ca"); lit(3, 6, 26, 15, night); R(2, 21, 28, 3, "#d4ccbd"); if (r() < 0.45) R(22, 15, 6, 5, "#c8c8c2"); if (r() < 0.2) R(4, 10, 8, 6, ["#c0392b", "#2e86c1", "#e6b422"][col % 3]); }
-      R(0, 30, 32, 2, "#00000014");
+      if (row === 0) {
+        R(2, 8, 28, 24, "#5f7783"); setBox(X, Y, 2, 8, 28, 24, 0.14, 1.0, 0.10, 0.15);
+        R(2, 8, 28, 3, "#d8cfbe"); setBox(X, Y, 2, 8, 28, 3, 0.82, 0, 0.80, 0);
+        lit(2, 11, 28, 21, true);
+      } else {
+        R(3, 6, 26, 15, "#7895a5"); setBox(X, Y, 3, 6, 26, 15, 0.14, 1.0, 0.08, 0.15);
+        R(3, 6, 10, 4, "#a9c0cb");
+        R(15.5, 6, 1, 15, "#dcd6ca"); setBox(X, Y, 15.5, 6, 1, 15, 0.72, 0, 0.55, 0.55);
+        lit(3, 6, 26, 15, night);
+        R(2, 21, 28, 3, "#d4ccbd"); setBox(X, Y, 2, 21, 28, 3, 0.86, 0, 0.82, 0);
+        if (r() < 0.45) { R(22, 15, 6, 5, "#c8c8c2"); setBox(X, Y, 22, 15, 6, 5, 0.92, 0, 0.45, 0.55); }
+        if (r() < 0.2) R(4, 10, 8, 6, ["#c0392b", "#2e86c1", "#e6b422"][col % 3]);
+      }
+      R(0, 30, 32, 2, "#00000014"); setBox(X, Y, 0, 30, 32, 2, 0.48, 0, 0.88, 0);
     } else { // glass: curtain wall with mullions and spandrels
       R(0, 0, 32, 32, "#7f9db0");
       const g = 140 + (r() * 30) | 0;
       R(1, 1, 30, 24, `rgb(${g - 60},${g - 25},${g})`);
-      R(0, 25, 32, 7, "#b8c6cf"); R(15.5, 0, 1, 32, "#c7d2d9"); R(0, 0, 1, 32, "#c7d2d9");
+      setBox(X, Y, 1, 1, 30, 24, 0.12, 1.0, 0.08, 0.18);
+      R(0, 25, 32, 7, "#b8c6cf"); setBox(X, Y, 0, 25, 32, 7, 0.72, 0, 0.34, 0.72);
+      R(15.5, 0, 1, 32, "#c7d2d9"); setBox(X, Y, 15.5, 0, 1, 32, 0.86, 0, 0.30, 0.82);
+      R(0, 0, 1, 32, "#c7d2d9"); setBox(X, Y, 0, 0, 1, 32, 0.86, 0, 0.30, 0.82);
       lit(1, 1, 30, 24, night || row === 0);
       R(3, 3, 8, 3, "#ffffff22");
     }
   }
-  const t = (cv) => { const tx = new CanvasTexture(cv); tx.wrapS = tx.wrapT = RepeatWrapping; tx.colorSpace = SRGBColorSpace; tx.anisotropy = 4; return tx; };
-  return { map: t(c), lit: t(l) };
+  const t = (cv, cs = SRGBColorSpace) => {
+    const tx = new CanvasTexture(cv);
+    tx.wrapS = tx.wrapT = RepeatWrapping;
+    if (cs) tx.colorSpace = cs;
+    tx.anisotropy = 4;
+    return tx;
+  };
+  let builtPbr = null;
+  const ensurePbr = () => {
+    if (builtPbr) return builtPbr;
+    const H = new Float32Array(S * S).fill(0.55);
+    const pD = new Uint8Array(S * S * 4);
+    const br = Math.round(baseRough * 255);
+    for (let i = 0; i < S * S; i++) { pD[i * 4 + 1] = br; pD[i * 4 + 3] = 255; }
+    for (let k = 0; k < ops.length; k += 10) {
+      const X = ops[k], Y = ops[k + 1], a = ops[k + 2], b = ops[k + 3], w = ops[k + 4], h = ops[k + 5];
+      const hVal = ops[k + 6], winMask = ops[k + 7], rough = ops[k + 8], metal = ops[k + 9];
+      const x0 = Math.max(0, Math.floor(X + a * q)), y0 = Math.max(0, Math.floor(Y + b * q));
+      const x1 = Math.min(S, Math.ceil(X + (a + w) * q)), y1 = Math.min(S, Math.ceil(Y + (b + h) * q));
+      const rm = winMask >= 0 ? Math.round(winMask * 255) : -1;
+      const rg = rough >= 0 ? Math.round(rough * 255) : -1;
+      const mt = metal >= 0 ? Math.round(metal * 255) : -1;
+      for (let py = y0; py < y1; py++) {
+        const outRow = (S - 1 - py) * S;
+        for (let px2 = x0; px2 < x1; px2++) {
+          if (hVal >= 0) H[py * S + px2] = hVal;
+          const o = (outRow + px2) * 4;
+          if (rm >= 0) pD[o] = rm;
+          if (rg >= 0) pD[o + 1] = rg;
+          if (mt >= 0) pD[o + 2] = mt;
+        }
+      }
+    }
+    ops.length = 0;
+    const nD = new Uint8Array(S * S * 4), str = 3.2;
+    for (let py = 0; py < S; py++) {
+      const ym = (py - 1 + S) % S, yp = (py + 1) % S, outRow = (S - 1 - py) * S;
+      for (let px2 = 0; px2 < S; px2++) {
+        const xm = (px2 - 1 + S) % S, xp = (px2 + 1) % S;
+        const dx = (H[py * S + xp] - H[py * S + xm]) * 0.5 * str;
+        const dy = (H[yp * S + px2] - H[ym * S + px2]) * 0.5 * str;
+        const inv = 1 / Math.hypot(dx, dy, 1);
+        const o = (outRow + px2) * 4;
+        nD[o] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+        nD[o + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+        nD[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+        nD[o + 3] = 255;
+      }
+    }
+    free(H);
+    const dt = (d) => {
+      const tx = new DataTexture(d, S, S);
+      tx.wrapS = tx.wrapT = RepeatWrapping;
+      tx.generateMipmaps = true;
+      tx.minFilter = LinearMipmapLinearFilter;
+      tx.magFilter = LinearFilter;
+      tx.anisotropy = 4;
+      tx.needsUpdate = true;
+      tx.onUpdate = detachTexData;
+      return tx;
+    };
+    builtPbr = { normal: dt(nD), pbr: dt(pD) };
+    map.userData.facadeNormal = builtPbr.normal;
+    map.userData.facadePbr = builtPbr.pbr;
+    return builtPbr;
+  };
+  const map = t(c, SRGBColorSpace), litTex = t(l, SRGBColorSpace);
+  map.userData.facadePbrInit = ensurePbr;
+  map.userData.facadeKind = kind;
+  linkFacadeDispose(map, () => builtPbr);
+  return { map, lit: litTex };
 }
 /** Roof sheets: tile rows across, a faint joint along (u, v in metres; tôn swaps them so its ridges run down the slope). */
 function roofTex() {
@@ -218,6 +368,7 @@ const FACADE_KIT = /^(no|mr|tw|co)_/; // facade and roof modules: the building's
 
 // --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
 const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 0 } }; // (uHole 0: off, the camera arm stops short of buildings instead: mode.js)
+const SUNU = { uSunDir: { value: new Vector3(0.4, 0.8, 0.3) }, uSunColor: { value: new Color("#fff1d6") }, uSunUp: { value: 1 } };
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
 const KITU = { uKit: { value: new Vector3(0, 0, 0) } };
@@ -261,22 +412,99 @@ if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 
   if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 }`;
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
-// lighting it plane by plane)
+// lighting it plane by plane; plus backlit chlorophyll subsurface scattering when the sun is up)
 const LEAFN = `
 if (leaf) normal = normalize(normal + (vec3(gmN(lw.xy * 1.3), gmN(lw.yz * 1.3 + 5.0), gmN(lw.zx * 1.3 + 9.0)) - 0.5) * 1.4);`;
-/** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints) on a material. */
-function holed(m, tag = "", leafy = false) {
+const LEAFS = `
+#include <lights_fragment_end>
+#ifdef STANDARD
+if (vLeaf > 0.5 && uSunUp > 0.01) {
+  vec3 sssV = normalize(cameraPosition - vWp);
+  vec3 sssNw = normalize(vec3(dot(viewMatrix[0].xyz, normal), dot(viewMatrix[1].xyz, normal), dot(viewMatrix[2].xyz, normal)));
+  vec3 sssH = normalize(uSunDir + sssNw * 0.35);
+  float sssBack = pow(clamp(dot(sssV, -sssH), 0.0, 1.0), 3.0);
+  float sssRim = pow(1.0 - abs(dot(sssNw, sssV)), 1.5);
+  float sssUp = 0.5 + 0.5 * clamp(-dot(sssNw, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
+  vec3 sssCol = diffuseColor.rgb * vec3(1.15, 1.35, 0.45);
+  reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp) * uSunUp;
+}
+#endif`;
+/** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
+function holed(m, tag = "", leafy = false, opts = {}) {
+  if (typeof tag === "object" && tag !== null) { opts = tag; tag = opts.tag || ""; leafy = !!opts.leafy; }
+  const useLod = opts.lod ?? (tag === "box" || leafy), useHole = !!opts.hole || HOLE.uHole.value > 0.5;
+  const facInit = m.map?.userData?.facadePbrInit || null;
+  const facPbr = m.map?.userData?.facadePbr || null, facNrm = m.map?.userData?.facadeNormal || null;
+  const hasFacPbr = !!(facInit || facPbr);
+  if (tag === "kit") rmBind(m);
+  const batchU = { value: m.userData?.uBatchData || null };
+  if (tag === "kit" || useLod) {
+    const prevRender = m.onBeforeRender;
+    m.onBeforeRender = function (...a) {
+      if (this.userData?.uBatchData !== undefined) batchU.value = this.userData.uBatchData;
+      prevRender?.apply(this, a);
+    };
+  }
   m.onBeforeCompile = (s) => {
     if (tag === "kit") { // the kit's paints; at night a seeded half of the dark glass (per instance and floor) lit warm
       kitPatch(s);
       Object.assign(s.uniforms, NIGHT);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
-        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));\n#else\nvKl = 0.0;\n#endif");
+        .replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_BATCHING
+vKl = step(0.5, fract(sin(dot(batchingMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
+#elif defined(USE_INSTANCING)
+vKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
+#else
+vKl = 0.0;
+#endif`);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
     }
-    Object.assign(s.uniforms, HOLE);
-    if (tag !== "kit") lodPatch(s); // (the building tiles' and trees' near/far crossfade; kitPatch has its own)
+    if (useHole || leafy) Object.assign(s.uniforms, HOLE);
+    if (tag !== "kit" && useLod) lodPatch(s); // (only when LOD crossfading is active; avoids discarding on plain tiles so Early-Z holds)
+    if (tag === "kit" || useLod) {
+      if (m.userData?.uBatchData) batchU.value = m.userData.uBatchData;
+      s.uniforms.uBatchData ??= batchU;
+      if (!s.vertexShader.includes("uBatchData")) {
+        s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n#ifdef USE_BATCHING\nuniform highp sampler2D uBatchData;\n#endif");
+        if (tag === "kit") {
+          s.vertexShader = s.vertexShader.replace("#include <color_vertex>", `#include <color_vertex>
+#ifdef USE_BATCHING
+{
+  int bIdx = int(getIndirectIndex(gl_DrawID));
+  ivec2 bSz = textureSize(uBatchData, 0);
+  if (bSz.x > 1) {
+    int bx = (bIdx & 1023) * 4, by = bIdx >> 10;
+    vec3 bPA = texelFetch(uBatchData, ivec2(bx, by), 0).rgb;
+    vec3 bPB = texelFetch(uBatchData, ivec2(bx + 1, by), 0).rgb;
+    vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? bPA : bPB;
+  }
+}
+#endif`);
+        }
+        if (s.vertexShader.includes("vLodT")) {
+          s.vertexShader = s.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_BATCHING
+{
+  int bIdx = int(getIndirectIndex(gl_DrawID));
+  ivec2 bSz = textureSize(uBatchData, 0);
+  if (bSz.x > 1) {
+    int bx = (bIdx & 1023) * 4, by = bIdx >> 10;
+    vec4 bLod = texelFetch(uBatchData, ivec2(bx + 2, by), 0);
+    bool bpv = bLod.y < -1.5 || bLod.w < -1.5; vec4 blf = abs(bLod);
+    vec3 blo = (modelMatrix * batchingMatrix * vec4(bpv ? transformed : vec3(0.0), 1.0)).xyz;
+    float bd = distance(cameraPosition, blo);
+    float bfi = blf.y > 1.5 ? clamp((bd - blf.x) / (blf.y - blf.x), 0.0, 1.0) : 1.0;
+    float bfo = blf.w > 1.5 ? clamp((bd - blf.z) / (blf.w - blf.z), 0.0, 1.0) : 0.0;
+    bfi = mix(bfi, step(0.5, bfi), uLodRest); bfo = mix(bfo, step(0.5, bfo), uLodRest);
+    vLodT = bfo > 0.0 ? -bfo : bfi;
+  }
+}
+#endif`);
+        }
+      }
+    }
     if (tag === "box") {
       Object.assign(s.uniforms, KITU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
@@ -284,15 +512,89 @@ function holed(m, tag = "", leafy = false) {
     }
     if (leafy) { // (a leaf: the green of the vertex colour itself, before an instance's tint: a red bàng crown stays leafy, and its tint
       // (flora.js redBang) turns its leaves rust red at their own shade instead of multiplying the green into olive brown)
+      Object.assign(s.uniforms, SUNU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;")
         .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\nvLeaf = float(color.g > color.r * 1.1 && color.g > color.b * 1.1);\n#ifdef USE_INSTANCING_COLOR\nif (vLeaf > 0.5 && instanceColor.r > instanceColor.g * 1.3) vColor.rgb = vec3(0.62, 0.2, 0.07) * (0.6 + 2.2 * dot(color.rgb, vec3(0.3, 0.59, 0.11)));\n#endif\n#else\nvLeaf = 0.0;\n#endif");
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN);
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf;\nuniform vec3 uSunDir;\nuniform vec3 uSunColor;\nuniform float uSunUp;")
+        .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN)
+        .replace("#include <lights_fragment_end>", LEAFS);
     }
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" + GRIME)
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + (leafy ? LEAFY : ""))
-      .replace("void main() {", `void main() {
+      .replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_BATCHING
+vWp = (modelMatrix * batchingMatrix * vec4(transformed, 1.0)).xyz;
+#elif defined(USE_INSTANCING)
+vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
+    const isStdPbr = hasFacPbr && s.shaderID === "standard";
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" : "") + (isStdPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + GRIME)
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + (leafy ? LEAFY : ""));
+    if (isStdPbr) {
+      const built = facInit ? facInit() : { normal: facNrm, pbr: facPbr };
+      Object.assign(s.uniforms, { uFacPbr: { value: built.pbr }, uFacNrm: { value: built.normal } });
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <color_fragment>", `#include <color_fragment>
+vec3 fPbr = vec3(0.0, 0.85, 0.0);
+float fWin = 0.0, fRoomGlow = 1.0;
+vec3 fTw = vec3(1.0, 0.0, 0.0), fBw = vec3(0.0, 1.0, 0.0);
+#if defined(STANDARD) && defined(USE_MAP)
+fPbr = texture2D(uFacPbr, vMapUv).rgb;
+fWin = smoothstep(0.25, 0.65, fPbr.r);
+{ vec3 dp1 = dFdx(vWp), dp2 = dFdy(vWp); vec2 duv1 = dFdx(vMapUv), duv2 = dFdy(vMapUv);
+  float det = duv1.x * duv2.y - duv1.y * duv2.x;
+  vec3 Nw = normalize(cross(dp1, dp2) + 1e-9);
+  vec3 Vw = vWp - cameraPosition;
+  if (dot(Nw, Vw) > 0.0) Nw = -Nw;
+  if (abs(det) > 1e-8) {
+    float sg = det > 0.0 ? 1.0 : -1.0;
+    fTw = normalize((dp1 * duv2.y - dp2 * duv1.y) * sg + 1e-9);
+    fBw = normalize((dp2 * duv1.x - dp1 * duv2.x) * sg + 1e-9);
+  } else { fTw = normalize(cross(vec3(0.0, 1.0, 0.0), Nw) + 1e-9); fBw = normalize(cross(Nw, fTw)); }
+  if (fWin > 0.01) {
+    vec3 rd = vec3(dot(Vw, fTw), dot(Vw, fBw), dot(Vw, Nw));
+    vec2 cellUV = fract(vMapUv * 8.0), roomId = floor(vMapUv * 8.0) + floor(vWp.xz * 0.17);
+    float rh = gmH(roomId), depth = 0.55 + 0.35 * rh;
+    vec3 p0 = vec3(cellUV, 0.0);
+    float tx = ((rd.x > 0.0 ? 1.0 : 0.0) - p0.x) / (rd.x > 0.0 ? max(rd.x, 1e-4) : min(rd.x, -1e-4));
+    float ty = ((rd.y > 0.0 ? 1.0 : 0.0) - p0.y) / (rd.y > 0.0 ? max(rd.y, 1e-4) : min(rd.y, -1e-4));
+    float tz = (-depth - p0.z) / min(rd.z, -1e-4);
+    float tHit = min(min(tx, ty), tz);
+    vec3 hp = p0 + rd * tHit;
+    bool hitBack = tz <= tx && tz <= ty, hitCeil = !hitBack && ty <= tx && rd.y > 0.0, hitFloor = !hitBack && ty <= tx && rd.y <= 0.0;
+    vec3 wallCol = mix(vec3(0.55, 0.50, 0.44), vec3(0.42, 0.48, 0.54), step(0.55, rh));
+    vec3 surfCol = hitBack ? wallCol * (0.72 + 0.28 * smoothstep(0.0, 0.2, hp.y))
+      : hitCeil ? vec3(0.75, 0.72, 0.66) : hitFloor ? vec3(0.28, 0.23, 0.19) : wallCol * 0.62;
+    float blind = step(0.35, fract(rh * 7.3)) * step(1.0 - (0.18 + 0.22 * fract(rh * 3.1)), hp.y);
+    surfCol = mix(surfCol, vec3(0.78, 0.72, 0.60), blind * 0.45);
+    float cAO = smoothstep(0.0, 0.18, min(min(hp.x, 1.0 - hp.x), min(hp.y, 1.0 - hp.y)) + (hitBack ? 0.05 : 0.12));
+    float atten = exp(-tHit * 0.85) * (0.55 + 0.45 * cAO);
+    float lamp = hitCeil ? smoothstep(0.28, 0.12, length(hp.xz - vec2(0.5, -depth * 0.5))) : 0.0;
+    float ndotv = clamp(-rd.z / max(length(rd), 1e-4), 0.0, 1.0), fresnel = pow(1.0 - ndotv, 3.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(surfCol * atten * 0.55, diffuseColor.rgb * 0.85, fresnel), fWin * 0.82);
+    fRoomGlow = (0.38 + 0.62 * atten) + lamp * 1.15;
+  }
+}
+#endif`)
+        .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+#if defined(STANDARD) && defined(USE_MAP)
+roughnessFactor = clamp(fPbr.g, 0.04, 1.0);
+metalnessFactor = clamp(fPbr.b, 0.0, 1.0);
+#endif`)
+        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+#if defined(STANDARD) && defined(USE_MAP)
+{ vec3 fn = texture2D(uFacNrm, vMapUv).xyz * 2.0 - 1.0;
+  vec3 fnW = (fTw * fn.x + fBw * fn.y) * (0.85 * (1.0 - 0.7 * fWin));
+  normal = normalize(normal + (viewMatrix * vec4(fnW, 0.0)).xyz); }
+#endif`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+#if defined(STANDARD) && defined(USE_MAP)
+if (fWin > 0.01) totalEmissiveRadiance *= mix(1.0, fRoomGlow, fWin);
+#endif`);
+    }
+    if (useHole) {
+      s.fragmentShader = s.fragmentShader.replace("void main() {", `void main() {
   if (uHole > 0.5) {
     vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
     if (tp > 0.0 && tp < L - 1.0) {
@@ -303,10 +605,11 @@ function holed(m, tag = "", leafy = false) {
       if (a * 0.92 > bayer) discard;
     }
   }`);
+    }
   };
-  m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}`;
+  m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}${tag !== "kit" && useLod ? "|lod" : ""}${useHole ? "|hole" : ""}${hasFacPbr ? "|fpbr" : ""}`;
   m.userData.gm = { ...m.userData.gm, holed: HOLE, ...(tag === "box" && { box: KITU }), ...(tag === "kit" && { kit: NIGHT }) }; // (hints for gpu.js)
-  return m;
+  return track(m);
 }
 
 // --- G1.5 baked ground light: one RGBA texture over the square, sampled in world space ------------------------------
@@ -344,6 +647,8 @@ function groundBake(C, rows, half, N) {
     const s = (N - 1 - j) * N + i, d = (j * N + i) * 4;
     data[d] = foot[s] * 255; data[d + 1] = near[s] * 255; data[d + 2] = dry[s] * 255; data[d + 3] = 255;
   }
+  free(foot); free(near); free(dry);
+  cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
   return tex;
@@ -374,7 +679,7 @@ float sfGr = 0.0; // (the grass patch's weight: lmdraw.js surfaced lays the gras
   };
   m.customProgramCacheKey = () => `grounded${ao}${grass}${prev ? "h" : ""}`;
   m.userData.gm = { ...m.userData.gm, grounded: { ao, grass, uni: GB } };
-  return m;
+  return track(m);
 }
 // small KTX2 detail textures (web/assets/game/tex, generated by tools/game_textures.py; manifest.json): the glass's
 // roughness on real, and the clean tier's small albedo maps (the real tier wears the shared surface atlas instead:
@@ -495,11 +800,11 @@ function waterMat() {
         c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
         c += vec3(1.0, 0.72, 0.4) * glow * (0.05 * fr + band * 0.18 * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);
+        #include <fog_fragment>
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        #include <fog_fragment>
       }`,
   });
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat };

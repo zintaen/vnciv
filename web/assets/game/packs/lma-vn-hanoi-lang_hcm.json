@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-  "bytes": 17890,
-  "glb_bytes": 42360,
+  "bytes": 26401,
+  "glb_bytes": 94904,
   "assets": [
    "lma_lang_hcm"
   ]
@@ -12,12 +12,12 @@
    "pack": "lma-vn-hanoi-lang_hcm",
    "size": [
     58.13,
-    21.6,
+    21.62,
     187.29
    ],
    "min": [
     -22.004,
-    0.0,
+    -0.015,
     -90.576
    ],
    "foot": [
@@ -46,8 +46,8 @@
      18.7
     ]
    ],
-   "verts": 1872,
-   "tris": 1832,
+   "verts": 2016,
+   "tris": 1904,
    "tint": [],
    "note": "Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
    "lod": 0,
@@ -118,22 +118,22 @@
    "pack": "lma-vn-hanoi-lang_hcm",
    "kind": "kit",
    "class": "landmark",
-   "radius": 96.944,
+   "radius": 96.943,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-     "tris": 1832,
-     "verts": 1872,
-     "bytes": 17890,
+     "tris": 1904,
+     "verts": 2016,
+     "bytes": 26401,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hanoi-lang_hcm-l1.glb.gz",
-     "tris": 934,
-     "verts": 1866,
-     "bytes": 13503,
+     "tris": 960,
+     "verts": 1952,
+     "bytes": 26156,
      "screen": 0.1
     },
     {
@@ -141,7 +141,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l2.glb.gz",
      "tris": 660,
      "verts": 1316,
-     "bytes": 9412,
+     "bytes": 16624,
      "screen": 0.04
     },
     {
@@ -149,7 +149,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l3.glb.gz",
      "tris": 648,
      "verts": 1292,
-     "bytes": 9154,
+     "bytes": 16191,
      "screen": 0
     }
    ]

@@ -49,7 +49,8 @@ def lma_nhahatlon(A, L):
         W = F0 @ T
         A.V.extend(tuple(W @ Vector(p)) for p in pts)
         A.F.append(tuple(range(o, o + len(pts))))
-        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))); A.ft.append(0); A.ff.append(True)
+        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)) + tuple(MAT[c][1:3])); A.ft.append(0); A.ff.append(True)
+        A.fuv.append(None); A.fmat.append(None)
 
     def face(x, z, ry):
         return M(x, 0, z, 0, ry, 0)
@@ -57,34 +58,31 @@ def lma_nhahatlon(A, L):
     def rect(x0, y0, x1, y1, d):
         return [(x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d)]
 
-    def arched(w, y0, h, d, n=4):
+    def arched(w, y0, h, d, n=16):
         r = w / 2
         return [(-r, y0, d), (r, y0, d)] + [(r * cos(pi * k / n), y0 + h - r + r * sin(pi * k / n), d) for k in range(n + 1)]
 
     def window(T, y0, w, h, round_top=True, f=0.28):
-        """A window: a white frame plate and the glass inside it (arched or square-headed), a sill under it."""
+        """A recessed framed window (arched or square-headed) with projecting surround and sill."""
+        Ft = F0 @ T
         if round_top:
-            plate(arched(w + 2 * f, y0 - f, h + 2 * f, 0.03), trim, T)
-            plate(arched(w, y0, h, 0.06), glass, T)
+            opening(A, Ft, 0, y0, w, h, glass, trim, seg=16, d=0.16, fw=f, sill=True)
         else:
-            plate(rect(-w / 2 - f, y0 - f, w / 2 + f, y0 + h + f, 0.03), trim, T)
-            plate(rect(-w / 2, y0, w / 2, y0 + h, 0.06), glass, T)
-            plate(rect(-w / 2 - f - 0.2, y0 + h + f, w / 2 + f + 0.2, y0 + h + f + 0.35, 0.05), trim, T)  # lintel
-        plate(rect(-w / 2 - f - 0.1, y0 - f - 0.25, w / 2 + f + 0.1, y0 - f, 0.08), trim, T)  # sill
+            recessed_rect(A, Ft, 0, y0, w, h, glass, trim, d=0.20, fw=f, sill=True, mullion=True)
+            A.add_trim(box(w + 2 * f + 0.4, 0.35, 0.26), trim, "stone_cornice", Ft @ M(0, y0 + h + f + 0.17, 0.09))
 
     def oculus(cx, y, cz, ry, r=0.7):
-        T = face(cx, cz, ry)
-        plate([(r * 1.35 * cos(2 * pi * k / 8), y + r * 1.35 * sin(2 * pi * k / 8), 0.03) for k in range(8)], trim, T)
-        plate([(r * cos(2 * pi * k / 8), y + r * sin(2 * pi * k / 8), 0.06) for k in range(8)], glass, T)
+        _shared_oc = globals()["oculus"]
+        _shared_oc(A, F0 @ face(cx, cz, ry), 0, y, r, glass, trim, seg=20, d=0.18, fw=r * 0.35)
 
     def ionic(x, z, y0, y1, r=0.42):
         """A column: base, shaft, Ionic capital (echinus, abacus and the two volutes)."""
-        add(box(2.4 * r, 0.35, 2.4 * r), col, M(x, y0 + 0.175, z))
-        add(cyl(r * 0.9, r, y1 - y0 - 0.75, 8), col, M(x, y0 + 0.35 + (y1 - y0 - 0.75) / 2, z))
-        add(cyl(r * 1.15, r * 0.95, 0.2, 8), col, M(x, y1 - 0.3, z))
-        add(box(2.7 * r, 0.2, 2.5 * r), col, M(x, y1 - 0.1, z))
+        A.add_trim(box(2.4 * r, 0.35, 2.4 * r), col, "stone_plinth", F0 @ M(x, y0 + 0.175, z))
+        A.add_trim(cyl(r * 0.9, r, y1 - y0 - 0.75, 16), col, "stone", F0 @ M(x, y0 + 0.35 + (y1 - y0 - 0.75) / 2, z))
+        A.add_trim(cyl(r * 1.15, r * 0.95, 0.2, 16), col, "stone", F0 @ M(x, y1 - 0.3, z))
+        A.add_trim(box(2.7 * r, 0.2, 2.5 * r), col, "stone_cornice", F0 @ M(x, y1 - 0.1, z))
         for s in (-1, 1):
-            add(cyl(0.2, 0.2, 2.3 * r, 6), col, M(x + s * 1.15 * r, y1 - 0.35, z, pi / 2, 0, 0))
+            add(cyl(0.2, 0.2, 2.3 * r, 16), col, M(x + s * 1.15 * r, y1 - 0.35, z, pi / 2, 0, 0))
 
     def dome(cx, cz, s, y0, h):
         """A square bell dome (s: half side), oculi on its four faces, a lantern and a finial: the pavilions' roofs."""
@@ -92,18 +90,13 @@ def lma_nhahatlon(A, L):
         add(lathe([(r * s * 2 ** 0.5, y0 + t * h) for r, t in prof], 4, pi / 4), slate_d, M(cx, 0, cz), flat=True)
         for k in range(4):
             a = k * pi / 2
-            add(cyl(0.6, 0.6, 1.0, 8), trim, M(cx, y0 + 0.3 * h, cz, 0, a, 0) @ M(0, 0, s * 0.92) @ M(0, 0, 0, pi / 2, 0, 0))
-        add(cyl(0.5, 0.6, 1.4, 8), zinc, M(cx, y0 + h + 0.7, cz))
-        add(cyl(0.05, 0.25, 2.2, 6), "gilt", M(cx, y0 + h + 2.5, cz))
+            add(cyl(0.6, 0.6, 1.0, 16), trim, M(cx, y0 + 0.3 * h, cz, 0, a, 0) @ M(0, 0, s * 0.92) @ M(0, 0, 0, pi / 2, 0, 0))
+        add(cyl(0.5, 0.6, 1.4, 16), zinc, M(cx, y0 + h + 0.7, cz))
+        add(cyl(0.05, 0.25, 2.2, 16), "gilt", M(cx, y0 + h + 2.5, cz))
 
     def parapet(T, u0, u1, y, n_per=1.6):
-        """A balustraded parapet along a face (flat: a dark backing, white balusters, rail): cheap plates."""
-        plate(rect(u0, y, u1, y + 0.9, 0.0), stain, T)
-        k = int((u1 - u0) / 0.45)
-        for i in range(k):
-            u = u0 + (i + 0.5) * (u1 - u0) / k
-            plate(rect(u - 0.12, y + 0.12, u + 0.12, y + 0.75, 0.04), col, T)
-        plate(rect(u0, y + 0.75, u1, y + 0.95, 0.06), trim, T)
+        """A balustraded parapet along a face with real spaced balusters."""
+        balustrade(A, F0 @ T, u0, u1, y, col, h=0.95, d=0.30)
 
     def pavilion(x0, x1, z0, z1, h, faces):
         """A square pavilion: rusticated base, giant pilasters, two storeys of framed windows on `faces`, cornice,
@@ -156,7 +149,7 @@ def lma_nhahatlon(A, L):
     # rear block (hipped, 16 m) and its slate hip roof
     blk(-6.8, 6.8, -41.3, -30.6, 1.0, 16.0, wall)
     blk(-7.2, 7.2, -41.7, -30.6, 16.0, 16.6, trim)
-    add(hip(14.4, 11.1, 3.0, 16.6), slate, M(0, 0, -36.15), flat=True)
+    add(hip(11.1, 14.4, 3.0, 16.6), slate, M(0, 0, -36.15, 0, pi / 2, 0), flat=True)
     for x in (-3.5, 0.0, 3.5):
         window(face(x, -41.3, pi), 9.0, 1.6, 3.6)
 
@@ -175,7 +168,7 @@ def lma_nhahatlon(A, L):
     add(loft([sc(0.42, 25.0), sc(0.42, 25.6)]), zinc)
     for x, z, ry in ((-10.2, 0.0, -pi / 2), (10.0, 0.0, pi / 2), (-9.8, -8.0, -pi / 2), (9.6, -8.0, pi / 2),
                      (0.0, 11.8, 0.0), (-6.5, 9.8, -0.6), (6.5, 9.4, 0.6)):  # round dormers on the mansard
-        add(cyl(0.75, 0.75, 1.3, 8), trim, M(x, 18.2, z, 0, ry, 0) @ M(0, 0, 0, pi / 2, 0, 0))
+        add(cyl(0.75, 0.75, 1.3, 16), trim, M(x, 18.2, z, 0, ry, 0) @ M(0, 0, 0, pi / 2, 0, 0))
 
     # --- the stage house: walls to 24 m, a steep gable roof across, its ridge the 34 m top
     blk(-11.7, 11.4, -30.6, -13.8, 14.0, 24.0, wall)
@@ -212,15 +205,13 @@ def lma_nhahatlon(A, L):
         plate(rect(-10.1, 1.9 + k * 0.9, 9.9, 1.98 + k * 0.9, 0.02), stain, face(0, 37.2, 0))
     blk(-10.2, 10.0, 31.4, 36.0, 4.4, 15.4, wall)
     for x in (-5.5, 0.0, 5.5):
-        T = face(x, 37.2, 0)
-        plate(arched(2.6, 1.0, 3.3, 0.03), trim, T)
-        plate(arched(2.1, 1.0, 3.0, 0.06), glass, T)  # the glazed doors
+        opening(A, F0 @ face(x, 37.2, 0), 0, 1.0, 2.1, 3.0, glass, trim, seg=16, d=0.18, fw=0.24, sill=False)
         T = face(x, 36.0, 0)
         window(T, 5.6, 2.2 if x else 2.8, 3.8 if x else 4.4)
         window(T, 10.8, 1.8, 2.6, round_top=False)
         blk(x - 1.9, x + 1.9, 36.0, 37.3, 4.4, 4.75, trim)  # balcony slab
         for i in range(7):
-            add(cyl(0.1, 0.1, 0.8, 4), col, M(x - 1.5 + i * 0.5, 5.15, 37.1))
+            add(cyl(0.1, 0.1, 0.8, 16), col, M(x - 1.5 + i * 0.5, 5.15, 37.1))
         blk(x - 1.9, x + 1.9, 36.9, 37.3, 5.55, 5.75, trim)  # its rail
     for x in (-8.2, -2.75, 2.75, 8.2):  # four pairs of giant columns on the base
         for dx in (-0.55, 0.55):
@@ -232,7 +223,7 @@ def lma_nhahatlon(A, L):
     parapet(face(0, 38.2, 0), -10.4, 10.2, 16.1)
     # the segmental pediment over the middle with its cartouche, urns at the column pairs
     blk(-6.0, 6.0, 37.3, 37.9, 16.1, 17.6, wall)
-    def seg(R, rise, n=10):  # a circular segment over a chord at y 0 (x-y points, counter-clockwise)
+    def seg(R, rise, n=20):  # a circular segment over a chord at y 0 (x-y points, counter-clockwise)
         c = R - rise
         a0 = atan2(c, (R * R - c * c) ** 0.5)  # (where the circle meets the chord)
         return [(R * cos(a0 + (pi - 2 * a0) * k / n), -c + R * sin(a0 + (pi - 2 * a0) * k / n)) for k in range(n + 1)]
@@ -240,6 +231,6 @@ def lma_nhahatlon(A, L):
     sg = seg(9.0, 2.6)
     add(loft([[(x, 16.1 + y, 37.3) for x, y in sg], [(x, 16.1 + y, 38.1) for x, y in sg]]), trim)
     plate([(x * 0.86, 16.25 + y * 0.8, 0.0) for x, y in sg], wall, face(0, 38.13, 0))  # the tympanum
-    add(cyl(0.9, 0.9, 0.3, 12), "gilt", M(0, 17.3, 38.2, pi / 2, 0, 0))  # the cartouche (lyre / mask)
+    add(cyl(0.9, 0.9, 0.3, 20), "gilt", M(0, 17.3, 38.2, pi / 2, 0, 0))  # the cartouche (lyre / mask)
     for x in (-8.2, -2.75, 2.75, 8.2):
-        add(lathe([(0.25, 0), (0.45, 0.4), (0.35, 0.9), (0.15, 1.1), (0.2, 1.4), (0, 1.5)], 6), trim, M(x, 17.05, 37.6))
+        add(lathe([(0.25, 0), (0.45, 0.4), (0.35, 0.9), (0.15, 1.1), (0.2, 1.4), (0, 1.5)], 16), trim, M(x, 17.05, 37.6))

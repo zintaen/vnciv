@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhahatlon.glb.gz",
-  "bytes": 70772,
-  "glb_bytes": 172492,
+  "bytes": 523079,
+  "glb_bytes": 2252628,
   "assets": [
    "lma_nhahatlon"
   ]
@@ -34,8 +34,16 @@
      -22.9
     ],
     [
-     3.8,
+     3.3,
+     -22.9
+    ],
+    [
+     3.6,
      -23.0
+    ],
+    [
+     4.3,
+     -23.2
     ],
     [
      4.4,
@@ -47,7 +55,11 @@
     ],
     [
      33.9,
-     -25.6
+     -25.9
+    ],
+    [
+     34.0,
+     -25.8
     ],
     [
      38.2,
@@ -58,8 +70,12 @@
      -4.4
     ],
     [
-     42.3,
-     4.2
+     42.5,
+     4.3
+    ],
+    [
+     42.4,
+     4.4
     ],
     [
      18.9,
@@ -70,8 +86,16 @@
      17.3
     ],
     [
-     14.8,
-     17.5
+     15.4,
+     17.3
+    ],
+    [
+     15.1,
+     17.4
+    ],
+    [
+     14.3,
+     17.6
     ],
     [
      14.3,
@@ -90,8 +114,12 @@
      24.4
     ],
     [
-     -33.9,
-     23.4
+     -33.6,
+     24.4
+    ],
+    [
+     -33.8,
+     23.6
     ],
     [
      -33.9,
@@ -102,11 +130,12 @@
      -3.0
     ]
    ],
-   "verts": 8594,
-   "tris": 5587,
+   "verts": 47191,
+   "tris": 28853,
    "tint": [],
    "note": "Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1186043",
@@ -212,33 +241,33 @@
     {
      "level": 0,
      "file": "lma-hn-nhahatlon.glb.gz",
-     "tris": 5587,
-     "verts": 8594,
-     "bytes": 70772,
+     "tris": 28853,
+     "verts": 47191,
+     "bytes": 523079,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
-     "tris": 2879,
-     "verts": 4119,
-     "bytes": 38575,
+     "tris": 14425,
+     "verts": 26174,
+     "bytes": 407671,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
-     "tris": 1543,
-     "verts": 2073,
-     "bytes": 20480,
+     "tris": 2882,
+     "verts": 4494,
+     "bytes": 71083,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
-     "tris": 719,
-     "verts": 1247,
-     "bytes": 12331,
+     "tris": 1273,
+     "verts": 1748,
+     "bytes": 29302,
      "screen": 0
     }
    ]

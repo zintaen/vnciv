@@ -37,35 +37,35 @@ def ns_roof(A, w, l, h, col, m, over=0.9, lift=0.55, ridge=None, orn=True):
                 ring_.append((px, yy + lift * (1 - t) ** 1.5 * abs(u) ** 4, pz))
         secs.append(ring_)
     under = [(x * 0.97, y - 0.22, z * 0.97) for x, y, z in secs[0]]
-    A.add(loft([under] + secs), col, m)
+    A.add(loft_tri_caps([under] + secs), col, m)
     rc = ridge or col
     A.add(box(rl + 0.6, 0.45, 0.42), rc, m @ M(0, h + 0.1, 0))
     for s in (-1, 1):  # the ridge's curled ends
         path = [(s * (rl / 2 + 0.3 + 0.12 * j), h + 0.25 + 0.18 * j + 0.03 * j * j, 0) for j in range(5)]
         path.append((s * (rl / 2 + 0.55), h + 1.25, 0))
-        A.add(sweep(path, [0.22, 0.2, 0.17, 0.14, 0.11, 0.06], 4), rc, m)
+        A.add(sweep(path, [0.22, 0.2, 0.17, 0.14, 0.11, 0.06], 16), rc, m)
     for cx in (1, -1):  # the corner hooks (đao)
         for cz in (1, -1):
             ex, ez = w / 2 + over, l / 2 + over
             path = [(cx * ex * (1 - 0.06 * j), lift + 0.07 * j * j, cz * ez * (1 - 0.06 * j)) for j in range(4)]
-            A.add(sweep(path, [0.14, 0.12, 0.09, 0.05], 4), rc, m)
+            A.add(sweep(path, [0.14, 0.12, 0.09, 0.05], 16), rc, m)
     if orn:  # the crest: a disc (the moon / pearl) between two dragons
-        A.add(cyl(0.45, 0.45, 0.12, 10), "gilt", m @ M(0, h + 0.85, 0, pi / 2, 0, 0))
+        A.add(cyl(0.45, 0.45, 0.12, 20), "gilt", m @ M(0, h + 0.85, 0, pi / 2, 0, 0))
         for s in (-1, 1):
             d = [(s * (0.7 + 0.5 * j), h + 0.45 + 0.25 * sin(j * 2.2), 0) for j in range(5)]
-            A.add(sweep(d, [0.1, 0.14, 0.13, 0.11, 0.07], 4), rc, m)
+            A.add(sweep(d, [0.1, 0.14, 0.13, 0.11, 0.07], 16), rc, m)
 
 
 def ns_canopy(A, rnd, x, z, r, h, cols=("ngocson_leaf", "ngocson_leaf_dark", "leaf_dark")):
     """A broad old tree: a short trunk under a wide, low canopy of a few leaf masses (x, z in the model frame)."""
     mat_add("ngocson_leaf", "#4f7a3a", 0.9, 0.0)
     mat_add("ngocson_leaf_dark", "#38592c", 0.9, 0.0)
-    A.add(cyl(0.18 + r * 0.05, 0.3 + r * 0.06, h * 0.55, 5), "bark", M(x, h * 0.27, z))
-    A.add(sphere(r, 7, 4), cols[1], M(x, h * 0.62, z, 0, rnd.uniform(0, 3), 0, 1, 0.55, 1))
+    A.add(cyl(0.18 + r * 0.05, 0.3 + r * 0.06, h * 0.55, 16), "bark", M(x, h * 0.27, z))
+    A.add(sphere(r, 16, 8), cols[1], M(x, h * 0.62, z, 0, rnd.uniform(0, 3), 0, 1, 0.55, 1))
     for k in range(3):
         a = k * 2.1 + rnd.uniform(0, 0.8)
         rr = r * rnd.uniform(0.55, 0.7)
-        A.add(sphere(rr, 6, 4), rnd.choice(cols), M(x + sin(a) * r * 0.5, h * 0.66 + rnd.uniform(0, r * 0.3),
+        A.add(sphere(rr, 16, 8), rnd.choice(cols), M(x + sin(a) * r * 0.5, h * 0.66 + rnd.uniform(0, r * 0.3),
                                                     z + cos(a) * r * 0.5, 0, a, 0, 1, 0.75, 1))
 
 
@@ -111,10 +111,11 @@ def lma_ngocson(A, L):
             n = max(3, int(w / 3.2))
             for k in range(n + 1):
                 u = -w / 2 + 0.5 + k * (w - 1.0) / n
-                A.add(cyl(0.17, 0.19, wall_h + 0.3, 8), red, F @ M(x + u, p + (wall_h + 0.3) / 2, z + l / 2 - 0.25))
+                A.add(cyl(0.17, 0.19, wall_h + 0.3, 16), red, F @ M(x + u, p + (wall_h + 0.3) / 2, z + l / 2 - 0.25))
             for k in range(n):
                 u = -w / 2 + 0.5 + (k + 0.5) * (w - 1.0) / n
-                A.add(box((w - 1.0) / n - 0.5, wall_h - 0.5, 0.12), red, F @ M(x + u, p + (wall_h - 0.5) / 2, z + l / 2 - 0.68))
+                dw = (w - 1.0) / n - 0.5
+                recessed_rect(A, F @ M(x, 0, z + l / 2 - 0.70), u, p, dw, wall_h - 0.5, red, "wood_dark", d=0.12, fw=0.08, sill=False)
                 A.add(box((w - 1.0) / n - 0.9, 0.35, 0.14), "gilt", F @ M(x + u, p + wall_h - 0.75, z + l / 2 - 0.66))
         A.add(box(w - 0.6, 0.25, l - 0.6), "wood_dark", F @ M(x, p + wall_h + 0.1, z))  # the beam plate
         if tiers == 2:  # a raised upper roof over a short clerestory
@@ -127,12 +128,12 @@ def lma_ngocson(A, L):
 
     hall(23.4, 6.6, 6.0, 3.8, 3.4)  # the front hall (bái đường), facing the lake
     A.add(box(12.0, 3.3, 2.4), ochre, F @ M(0, p + 1.65, 10.6))  # its porch (the outline's front bump)
-    for k in range(4):  # the porch's red doors and columns
+    for k in range(4):  # the porch's recessed red doors and columns
         u = -4.5 + k * 3.0
-        A.add(box(2.4, 2.7, 0.12), red, F @ M(u, p + 1.35, 11.84))
+        recessed_rect(A, F @ M(0, 0, 11.80), u, p, 2.4, 2.7, red, "wood_dark", d=0.12, fw=0.09, sill=False)
         A.add(box(2.0, 0.3, 0.14), "gilt", F @ M(u, p + 2.95, 11.86))
     for k in range(5):
-        A.add(cyl(0.16, 0.18, 3.3, 8), red, F @ M(-6.0 + k * 3.0, p + 1.65, 11.95))
+        A.add(cyl(0.16, 0.18, 3.3, 16), red, F @ M(-6.0 + k * 3.0, p + 1.65, 11.95))
     ns_roof(A, 12.6, 3.0, 1.2, roof, F @ M(0, p + 3.5, 10.7), over=0.6, lift=0.35, orn=False)
     roof = mat_add("ngocson_roof_tile_old", "#4c3a31", 0.8, 0.0)  # the joining hall's older, mossier tiles
     hall(20.0, 6.0, -0.4, 4.4, 4.8, tiers=2, doors=False)  # the joining hall, highest roof (OSM 12 m crest)
@@ -159,23 +160,21 @@ def lma_ngocson(A, L):
     A.add(box(5.8, 4.4, 4.0), gp, G @ M(0, 0.4 + 2.2, 0), bev=0.04)
     for s_ in (1, -1):  # front (bridge side, +z) and back
         R_ = G @ M(0, 0, 0, 0, 0 if s_ > 0 else pi, 0)
-        A.add(box(2.0, 2.3, 0.2), "dark_opening", R_ @ M(0, 1.55, 2.0))  # the round-headed passage
-        A.add(cyl(1.0, 1.0, 0.2, 12), "dark_opening", R_ @ M(0, 2.7, 2.0, pi / 2, 0, 0))
+        opening(A, R_ @ M(0, 0, 2.0), 0, 0.4, 2.0, 3.3, "dark_opening", gp, seg=16, d=0.18, fw=0.22, sill=False)
         for u in (-1.75, 1.75):  # the couplet boards
             plate(0.45, 2.4, R_ @ M(u, 1.2, 2.012), "white")
         for k in range(5):  # the pierced vents of the frieze
             plate(0.36, 0.2, R_ @ M(-1.6 + k * 0.8, 4.2, 2.012), "stucco_trim")
         up = blue if s_ > 0 else gp
         A.add(box(4.2, 1.9, 0.05), up, R_ @ M(0, 4.8 + 0.95, 1.45))  # the upper storey's face
-        A.add(cyl(0.62, 0.62, 0.08, 14), "white", R_ @ M(0, 5.75, 1.49, pi / 2, 0, 0))  # the moon window, its ring
-        A.add(cyl(0.5, 0.5, 0.1, 14), "dark_opening", R_ @ M(0, 5.75, 1.5, pi / 2, 0, 0))
+        oculus(A, R_ @ M(0, 0, 1.475), 0, 5.75, 0.50, "dark_opening", "white", seg=20, d=0.14, fw=0.14)
         for u in (-1, 1):  # the two painted dragons (blue side) / white reliefs (inner side)
             plate(1.0, 0.9, R_ @ M(u * 1.3, 5.4, 1.49), "gilt" if s_ > 0 else "white")
             plate(0.3, 1.5, R_ @ M(u * 1.95, 5.0, 1.49), "white")
     for sx in (1, -1):  # corner pillars rising to lotus finials
         for sz in (1, -1):
             A.add(box(0.55, 6.6, 0.55), gp, G @ M(sx * 2.85, 3.3 + 0.4, sz * 1.95))
-            A.add(lathe([(0.34, 0), (0.38, 0.25), (0.22, 0.5), (0.3, 0.7), (0, 1.0)], 8), "flag_red",
+            A.add(lathe([(0.34, 0), (0.38, 0.25), (0.22, 0.5), (0.3, 0.7), (0, 1.0)], 16), "flag_red",
                   G @ M(sx * 2.85, 7.0, sz * 1.95))
     A.add(box(6.0, 0.25, 4.2), "stucco_trim", G @ M(0, 4.75, 0))
     A.add(box(4.2, 2.5, 2.9), gp, G @ M(0, 4.85 + 1.25, 0))  # the upper storey (the moon pavilion)
@@ -188,7 +187,7 @@ def lma_ngocson(A, L):
         A.add(gable(0.9, 3.2, 0.35), gtile, G @ M(x0, 2.6, 0.6, 0, pi / 2, 0))
         plate(2.2, 1.3, G @ M(x0, 0.7, 0.862), blue)
         A.add(box(0.5, 3.3, 0.5), gp, G @ M(sx * 6.2, 1.65, 0.6))
-        A.add(lathe([(0.3, 0), (0.33, 0.2), (0.18, 0.45), (0, 0.75)], 8), "flag_red", G @ M(sx * 6.2, 3.3, 0.6))
+        A.add(lathe([(0.3, 0), (0.33, 0.2), (0.18, 0.45), (0, 0.75)], 16), "flag_red", G @ M(sx * 6.2, 3.3, 0.6))
     # Đình Trấn Ba (OSM way 178995271, 8.5 × 9.8 m, south of the temple at the shore): an open pavilion, its stone
     # floor, columns and a curved tiled roof with lifted corners; the scene's block for it is dropped
     tr = pts([c for q in TRANBA for c in q], L)

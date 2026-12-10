@@ -25,7 +25,7 @@ def lma_kydai(A, L):
     plaster = mat_add("hue_plaster_ochre", "#d9b56a", 0.85, 0.0, "plaster")
     red = mat_add("hue_lacquer_red", "#8e2a20", 0.45, 0.0, "lacquer")
     slab = mat_add("hue_court_slab", "#9c968a", 0.9, 0.0, "paving")
-    opening = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
+    open_c = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
     pole = mat_add("kydai_pole", "#e8e8e4", 0.5, 0.3, "metal")
     t1 = uv(way("hue", "way/218427614"))
     t2 = uv(way("hue", "way/531031593"))
@@ -70,10 +70,10 @@ def lma_kydai(A, L):
             k = max(1, int(ln / every))
             for j in range(k):
                 t = (j + 0.5) / k
-                px, pz = x0 + (x1 - x0) * t + nx * 0.32, z0 + (z1 - z0) * t + nz * 0.32
+                px, pz = x0 + (x1 - x0) * t + nx * 0.22, z0 + (z1 - z0) * t + nz * 0.22
                 a = atan2(nx, nz)
-                A.add(box(1.4, h - 0.7, 0.3), opening, F @ M(px, y + (h - 0.7) / 2, pz, 0, a, 0))
-                A.add(cyl(0.7, 0.7, 0.3, 10), opening, F @ M(px, y + h - 0.7, pz, 0, a, 0) @ M(0, 0, 0, pi / 2, 0, 0))
+                Fe = F @ M(px, y, pz, 0, a, 0) @ M(0, 0, 0, -0.10, 0, 0)
+                opening(A, Fe, 0, 0.0, 1.4, h, open_c, coping, seg=16, d=0.16, fw=0.18, sill=False)
 
     y = terrace(t1, 0.0, 5.5, brick)
     embrasures(t1, 1.0, 2.6, 9.0)
@@ -95,9 +95,9 @@ def lma_kydai(A, L):
                  ridge=mat_add("hue_ridge_thanh", "#2f5a50", 0.4, 0.0, "plain"))
     # the flagpole (37 m, tapering) with a gilt cap, and the flag flying along the terraces' long side
     P = 37.0
-    A.add(cyl(0.9, 0.9, 0.6, 12), coping, F @ M(cx, y + 0.3, cz))
-    A.add(cyl(0.18, 0.38, P, 12), pole, F @ M(cx, y + P / 2, cz))
-    A.add(sphere(0.35), "gold", F @ M(cx, y + P + 0.3, cz))
+    A.add(cyl(0.9, 0.9, 0.6, 16), coping, F @ M(cx, y + 0.3, cz))
+    A.add(cyl(0.18, 0.38, P, 16), pole, F @ M(cx, y + P / 2, cz))
+    A.add(sphere(0.35, 16, 10), "gold", F @ M(cx, y + P + 0.3, cz))
     fw, fh = 7.5, 5.0
     top = y + P - 0.5 - fh / 2
     R = F @ M(cx, 0, cz, 0, ry - pi / 2, 0)

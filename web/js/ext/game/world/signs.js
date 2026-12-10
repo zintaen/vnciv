@@ -79,21 +79,40 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     return t;
   };
   const geoOf = (w, h) => { const k = `${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new PlaneGeometry(w, h))); return g; };
+  const nearPool = [], facePool = [], topFaces = [], EMPTY = [];
   function relay(x, y, kput) {
-    const near = [];
-    const far = more ? more(x, y, R) : [];
-    for (const s of far.length ? spots.concat(far) : spots) { const d = Math.hypot(s.x - x, s.y - y); if (d < R) near.push([d, s]); }
-    stats.near = near.length; stats.tiles = far.length;
-    if (near.length && !getAsset(near[0][1].model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
-    const faces = [];
-    for (const [d, s] of near) {
+    let nearN = 0, faceN = 0;
+    const maxFaces = T.n * 2;
+    const addSpot = (s) => {
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < R) {
+        let e = nearPool[nearN];
+        if (!e) nearPool[nearN] = e = { d: 0, s: null };
+        e.d = d; e.s = s;
+        nearN++;
+      }
+    };
+    const far = more ? more(x, y, R) : EMPTY;
+    for (let i = 0; i < spots.length; i++) addSpot(spots[i]);
+    for (let i = 0; i < far.length; i++) addSpot(far[i]);
+    stats.near = nearN; stats.tiles = far.length;
+    if (nearN && !getAsset(nearPool[0].s.model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
+    for (let i = 0; i < nearN; i++) {
+      const { d, s } = nearPool[i];
       const g = surface(s.x, s.y) + (s.lift ? s.lift * ((kitInfo(s.model)?.plates?.face?.size[1] ?? 0.3) + 0.06) : 0); // (a crossing street's board above the first)
       kput(s.model, s.x, g, -s.y, s.yaw, 1, 1, 1);
-      if (s.face && d < T.r && getAsset(s.model)) faces.push([d, s, g]);
+      if (s.face && d < T.r && getAsset(s.model)) {
+        if (faceN < maxFaces || d < topFaces[faceN - 1].d) {
+          let fe = faceN < maxFaces ? (facePool[faceN] || (facePool[faceN] = { d: 0, s: null, g: 0 })) : topFaces[maxFaces - 1];
+          fe.d = d; fe.s = s; fe.g = g;
+          let pos = faceN < maxFaces ? faceN++ : maxFaces - 1;
+          while (pos > 0 && d < topFaces[pos - 1].d) { topFaces[pos] = topFaces[pos - 1]; pos--; }
+          topFaces[pos] = fe;
+        }
+      }
     }
-    faces.sort((a, b) => a[0] - b[0]).length = Math.min(faces.length, T.n * 2);
-    for (let i = 0; i < faces.length; i++) {
-      const [, s, g] = faces[i], f = kitInfo(s.model)?.plates?.face;
+    for (let i = 0; i < faceN; i++) {
+      const { s, g } = topFaces[i], f = kitInfo(s.model)?.plates?.face;
       if (!f) continue;
       let q = quads[i];
       if (!q) { q = { grp: new Group(), mesh: new Mesh(geoOf(1, 1), new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 })) }; q.grp.add(q.mesh); quads.push(q); }
@@ -103,8 +122,8 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
       q.grp.position.set(s.x, g, -s.y); q.grp.rotation.set(0, s.yaw, 0);
       if (!q.grp.parent) scene.add(q.grp);
     }
-    for (let i = faces.length; i < quads.length; i++) quads[i].grp.removeFromParent();
-    stats.faces = faces.length;
+    for (let i = faceN; i < quads.length; i++) quads[i].grp.removeFromParent();
+    stats.faces = faceN;
   }
   function dispose() {
     for (const q of quads) { q.grp.removeFromParent(); q.mesh.material.dispose(); }

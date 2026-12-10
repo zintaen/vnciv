@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hoian.glb.gz",
-  "bytes": 39083,
-  "glb_bytes": 93208,
+  "bytes": 138014,
+  "glb_bytes": 435076,
   "assets": [
    "lma_chuacau"
   ]
@@ -22,8 +22,16 @@
    ],
    "foot": [
     [
-     -10.7,
+     -10.8,
+     -1.6
+    ],
+    [
+     -10.8,
      -1.7
+    ],
+    [
+     -10.1,
+     -4.9
     ],
     [
      -10.1,
@@ -42,12 +50,24 @@
      -6.4
     ],
     [
+     8.9,
+     -6.4
+    ],
+    [
      10.1,
      -3.3
     ],
     [
      10.1,
      -3.2
+    ],
+    [
+     10.1,
+     -3.2
+    ],
+    [
+     9.4,
+     0.0
     ],
     [
      9.4,
@@ -66,12 +86,16 @@
      1.5
     ],
     [
+     -9.6,
+     1.5
+    ],
+    [
      -10.7,
-     -1.5
+     -1.6
     ]
    ],
-   "verts": 4170,
-   "tris": 4174,
+   "verts": 9194,
+   "tris": 10740,
    "tint": [],
    "note": "Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side",
    "lod": 0,
@@ -162,6 +186,12 @@
      0.35,
      0.8,
      "gilt"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -177,33 +207,33 @@
     {
      "level": 0,
      "file": "lma-vn-hoian.glb.gz",
-     "tris": 4174,
-     "verts": 4170,
-     "bytes": 39083,
+     "tris": 10740,
+     "verts": 9194,
+     "bytes": 138014,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hoian-l1.glb.gz",
-     "tris": 2086,
-     "verts": 2789,
-     "bytes": 27118,
+     "tris": 5370,
+     "verts": 5605,
+     "bytes": 106030,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-hoian-l2.glb.gz",
-     "tris": 834,
-     "verts": 1523,
-     "bytes": 14056,
+     "tris": 2148,
+     "verts": 3394,
+     "bytes": 59128,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-hoian-l3.glb.gz",
-     "tris": 312,
-     "verts": 592,
-     "bytes": 6343,
+     "tris": 644,
+     "verts": 921,
+     "bytes": 17530,
      "screen": 0
     }
    ]

@@ -2,8 +2,9 @@
 // floats where the sun's shadow is faint (overcast, night, under a crown's shade) and the feet and wheels meet the
 // ground. Sources: the instanced pools that ask for it (systems/kit.js pool, userData.blob; the far crowd, chars.js),
 // sized and turned by each instance's footprint, and the rigged figures (the player, the near crowd, other players).
-import { CanvasTexture, InstancedMesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from "../../../vendor/three/three.module.js";
+import { Box3, CanvasTexture, InstancedMesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
+import { liveChars } from "../chars.js";
 
 const CAP = 384, R = 60; // blobs at most; metres from the camera (past it a blob is a pixel)
 const FIG = 0.75; // m: a standing figure's blob
@@ -20,18 +21,29 @@ register("scene", { id: "blobs", order: 960, at: { draw: 900 }, build(w) {
   blobs.frustumCulled = false; blobs.castShadow = blobs.receiveShadow = false; blobs.count = 0; blobs.name = "blobs";
   blobs.userData.look = false;
   scene.add(blobs);
-  let src = [], figs = [], n = 0, k = 0;
-  const v = new Vector3(), E = blobs.instanceMatrix.array;
-  const collect = () => { // (a walk of the scene every 20 draws: pools and figures come and go)
-    src = []; figs = [];
-    const roots = new Set();
-    scene.traverse((o) => {
+  const src = [], bsrc = [], figs = [], roots = new Set();
+  let n = 0, k = 0;
+  const v = new Vector3(), bb = new Box3(), E = blobs.instanceMatrix.array;
+  const collect = () => { // (direct top-level scene.children + chars.js liveChars registry every 20 draws: no scene.traverse)
+    src.length = 0; bsrc.length = 0; figs.length = 0; roots.clear();
+    const ch = scene.children;
+    for (let i = 0; i < ch.length; i++) {
+      const o = ch[i];
       if (o.isInstancedMesh && o.userData.blob && o !== blobs) {
         const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
         src.push([o, (b.max.x - b.min.x) * 1.15, (b.max.z - b.min.z) * 1.15, (b.max.x + b.min.x) / 2, (b.max.z + b.min.z) / 2]);
-      } else if (o.isSkinnedMesh) { let r = o; while (r.parent && r.parent !== scene) r = r.parent; roots.add(r); }
-    });
-    figs = [...roots];
+      } else if (o.isBatchedMesh && o.userData.blob) {
+        bsrc.push([o, []]);
+      } else if (o.isSkinnedMesh) {
+        roots.add(o);
+      }
+    }
+    for (const c of liveChars()) {
+      let r = c.object;
+      while (r.parent && r.parent !== scene) r = r.parent;
+      if (r.parent === scene) roots.add(r);
+    }
+    for (const r of roots) figs.push(r);
   };
   const put = (px, pz, ax, az, bx, bz) => { // (one blob: the plane's x and z axes scaled and turned, at the ground)
     if (n >= CAP) return;
@@ -53,6 +65,23 @@ register("scene", { id: "blobs", order: 960, at: { draw: 900 }, build(w) {
           // (the footprint's x and z axes from the instance's own; its offset from the origin carried along)
           const ux = a[o], uz = a[o + 2], wx = a[o + 8], wz = a[o + 10];
           put(px + ux * ox + wx * oz, pz + uz * ox + wz * oz, ux * sx, uz * sx, wx * sz, wz * sz);
+        }
+      }
+      for (const [m, dims] of bsrc) {
+        if (!m.visible || !m._matricesTexture) continue;
+        const a = m._matricesTexture.image.data, infos = m._instanceInfo;
+        for (let i = 0; i < infos.length; i++) {
+          const info = infos[i];
+          if (!info.active || !info.visible) continue;
+          const o = i * 16, px = a[o + 12], pz = a[o + 14];
+          if (Math.abs(px - cx) > R || Math.abs(pz - cz) > R) continue;
+          let d = dims[info.geometryIndex];
+          if (!d) {
+            m.getBoundingBoxAt(info.geometryIndex, bb);
+            d = dims[info.geometryIndex] = [(bb.max.x - bb.min.x) * 1.15, (bb.max.z - bb.min.z) * 1.15, (bb.max.x + bb.min.x) / 2, (bb.max.z + bb.min.z) / 2];
+          }
+          const ux = a[o], uz = a[o + 2], wx = a[o + 8], wz = a[o + 10];
+          put(px + ux * d[2] + wx * d[3], pz + uz * d[2] + wz * d[3], ux * d[0], uz * d[0], wx * d[1], wz * d[1]);
         }
       }
       for (const r of figs) {

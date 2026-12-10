@@ -40,13 +40,15 @@ def lma_causonghan(A, L):
     A.add(box(W + 0.4, 1.9, 122.7), tower, F @ M(0, D(0) - 0.97, 0))  # the steel swing girder
     for s in (1, -1):
         strip(s * (W / 2 - 2.2), s * (W / 2), 0.0, 0.22, "paving")  # side lanes
-        strip(s * (W / 2 - 0.1), s * (W / 2), 1.1, 1.2, "iron_grey")  # railing
-        strip(s * (W / 2 - 0.065), s * (W / 2 - 0.035), 0.2, 1.1, "iron_dark")  # (the balusters as one panel)
+        strip(s * (W / 2 - 0.1), s * (W / 2), 1.1, 1.2, "iron_grey")  # top rail
+        strip(s * (W / 2 - 0.08), s * (W / 2 - 0.02), 0.62, 0.70, "iron_dark")  # open mid-rail
+        for zz in range(int(w0) + 4, int(e0), 10):
+            A.add(box(0.08, 0.92, 0.08), "iron_dark", F @ M(s * (W / 2 - 0.05), D(zz) + 0.66, zz))
         for k in range(int((e0 - w0) / 16.5) + 1):
             zz = w0 + 8 + k * 16.5
             if abs(zz) < 6:
                 continue
-            A.add(cyl(0.08, 0.12, 8.0, 6), "iron_grey", F @ M(s * (W / 2 - 0.4), D(zz) + 4.0, zz))
+            A.add(cyl(0.08, 0.12, 8.0, 16), "iron_grey", F @ M(s * (W / 2 - 0.4), D(zz) + 4.0, zz))
             A.add(box(1.2, 0.18, 0.35), "iron_grey", F @ M(s * (W / 2 - 0.9), D(zz) + 8.0, zz))
     # piers of the fixed spans: two round columns from the river bed, a cap beam
     for zp in [-61.35 - 33.0 * k for k in range(1, 4)] + [61.35 + 33.0 * k for k in range(1, 7)]:
@@ -54,22 +56,22 @@ def lma_causonghan(A, L):
         A.add(box(W - 1.0, 1.2, 2.0), "concrete", F @ M(0, top - 0.6, zp))
         for s in (1, -1):
             h = top - 1.2 + 4.0
-            A.add(cyl(0.8, 0.8, h, 10), "concrete", F @ M(s * 3.4, top - 1.2 - h / 2, zp))
+            A.add(cyl(0.8, 0.8, h, 16), "concrete", F @ M(s * 3.4, top - 1.2 - h / 2, zp))
     for zp in (-61.35, 61.35):  # the rest piers at the swing span's ends
         A.add(box(W + 1.0, D(zp) - 1.9 + 4.0, 4.0), "concrete", F @ M(0, (D(zp) - 1.9 - 4.0) / 2, zp))
     # the turntable pier: a drum under the middle of the swing span
-    A.add(cyl(7.0, 7.0, D(0) - 1.9 + 4.0, 24), "concrete", F @ M(0, (D(0) - 2.4 - 4.0) / 2, 0))
-    A.add(cyl(7.4, 7.4, 0.5, 24), "iron_dark", F @ M(0, D(0) - 2.15, 0))
+    A.add(cyl(7.0, 7.0, D(0) - 1.9 + 4.0, 28), "concrete", F @ M(0, (D(0) - 2.4 - 4.0) / 2, 0))
+    A.add(cyl(7.4, 7.4, 0.5, 28), "iron_dark", F @ M(0, D(0) - 2.15, 0))
     # the tower: two steel legs from outside the deck edges leaning in to a joint 32 m up, a cross beam, the stays
     HT, Y0 = 32.0, D(0)
     for s in (1, -1):
-        A.add(sweep([(s * (W / 2 + 0.9), Y0 - 1.9, 0), (s * 1.1, Y0 + HT - 1.0, 0)], [0.9, 0.6], 8), tower, F)
+        A.add(sweep([(s * (W / 2 + 0.9), Y0 - 1.9, 0), (s * 1.1, Y0 + HT - 1.0, 0)], [0.9, 0.6], 16), tower, F)
     A.add(box(2.8, 3.0, 1.6), tower, F @ M(0, Y0 + HT - 0.6, 0))  # the head where the stays anchor
     A.add(box(W + 0.6, 0.9, 1.2), tower, F @ M(0, Y0 + 7.0, 0))  # the cross beam over the lanes
-    A.add(cone(0.5, 2.0, 8), tower, F @ M(0, Y0 + HT + 1.9, 0))
+    A.add(cone(0.5, 2.0, 16), tower, F @ M(0, Y0 + HT + 1.9, 0))
     for d in (1, -1):
         for k in range(8):
             zz = d * (12.0 + k * 6.6)
             ya = Y0 + HT - 1.0 - k * 0.45
             for s in (1, -1):
-                A.add(sweep([(s * 0.9, ya, d * 0.6), (s * (W / 2 - 0.3), Y0 + 0.2, zz)], 0.07, 4), "steel", F)
+                A.add(sweep([(s * 0.9, ya, d * 0.6), (s * (W / 2 - 0.3), Y0 + 0.2, zz)], 0.07, 16), "steel", F)

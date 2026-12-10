@@ -53,28 +53,29 @@ def lma_motcot(A, L):
     for k in range(4):
         a = pi / 4 + k * pi / 2
         A.add(sweep([(0, top + 0.2, 0), (sin(a) * 1.1, top + 0.45, cos(a) * 1.1), (sin(a) * 1.85, fl - 0.15, cos(a) * 1.85)],
-                    0.11, 5), wood)
+                    0.11, 16), wood)
         A.add(box(3.6, 0.22, 0.2), wood, F @ M(0, fl - 0.11, 0, 0, k * pi / 2, 0) @ M(0, 0, 1.6))
     A.add(box(3.7, 0.12, 3.7), wood, F @ M(0, fl + 0.06, 0))  # the floor
-    # the shrine: a low railing round a narrow gallery, the cella walls with doors, the corner columns
+    # the shrine: a low railing round a narrow gallery, the cella walls with recessed doors, the corner columns
     for k in range(4):
         R = F @ M(0, 0, 0, 0, k * pi / 2, 0)
         A.add(box(3.6, 0.07, 0.07), lacq, R @ M(0, fl + 0.55, 1.8))
         for i in range(7):
             A.add(box(0.05, 0.45, 0.05), lacq, R @ M(-1.8 + 0.6 * i, fl + 0.34, 1.8))
-        A.add(cyl(0.09, 0.09, 2.2, 6), lacq, R @ M(1.75, fl + 1.2, 1.75))
+        A.add(cyl(0.09, 0.09, 2.2, 16), lacq, R @ M(1.75, fl + 1.2, 1.75))
     A.add(box(2.6, 2.1, 2.6), wood, F @ M(0, fl + 1.17, 0))
-    A.add(box(1.0, 1.6, 0.06), "dark_opening", F @ M(0, fl + 0.95, 1.31))  # the front door (open)
+    recessed_rect(A, F @ M(0, 0, 1.30), 0, fl + 0.15, 1.0, 1.6, "dark_opening", "wood_dark", d=0.14, fw=0.10, sill=False)
     A.add(box(1.2, 0.25, 0.08), gilt, F @ M(0, fl + 1.95, 1.32))  # the name board
-    for k in (1, 3):  # side windows
-        A.add(box(0.6, 0.6, 0.06), "dark_opening", F @ M(0, 0, 0, 0, k * pi / 2, 0) @ M(0, fl + 1.2, 1.31))
+    for k in (1, 3):  # recessed side windows
+        recessed_rect(A, F @ M(0, 0, 0, 0, k * pi / 2, 0) @ M(0, 0, 1.30), 0, fl + 0.90, 0.6, 0.6,
+                      "dark_opening", "wood_dark", d=0.12, fw=0.08, sill=True)
     y1 = fl + 2.3
     A.add(box(3.8, 0.18, 3.8), wood, F @ M(0, y1 - 0.09, 0))
     vn_roof(A, F, 6.4, 6.0, 1.9, y1, roof, ridge=1.8, curl=0.55, ridge_col=ridge, orn="dragons")  # noqa: F821
     # the lotus leaves floating in the pond (a few, as in summer photos)
     for k, (px, pz, r) in enumerate(((3.5, -4.0, 0.5), (-4.6, -3.2, 0.42), (5.2, 2.8, 0.55), (-3.0, 5.0, 0.45),
                                      (4.0, 5.4, 0.38), (-5.6, 1.0, 0.5))):
-        A.add(cyl(r, r, 0.03, 8), leaf, F @ M(lx + px, W0 + 0.02, lz + pz, 0, k, 0))
+        A.add(cyl(r, r, 0.03, 16), leaf, F @ M(lx + px, W0 + 0.02, lz + pz, 0, k, 0))
     # the stair from the pond's SSW edge up to the gallery (in the pond's notch)
     z0, z1 = 1.85, s / 2 - 0.3
     nst = 14

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-myson.glb.gz",
-  "bytes": 67105,
-  "glb_bytes": 190008,
+  "bytes": 100766,
+  "glb_bytes": 506416,
   "assets": [
    "lma_myson"
   ]
@@ -11,14 +11,14 @@
   "lma_myson": {
    "pack": "lma-vn-myson",
    "size": [
-    192.41,
+    192.45,
     12.17,
-    131.37
+    131.41
    ],
    "min": [
-    -45.277,
+    -45.297,
     -0.571,
-    -33.953
+    -33.976
    ],
    "foot": [
     [
@@ -54,7 +54,7 @@
      -37.8
     ],
     [
-     5.3,
+     5.4,
      -0.5
     ],
     [
@@ -66,16 +66,20 @@
      2.2
     ],
     [
-     3.7,
-     2.3
-    ],
-    [
-     1.6,
+     1.8,
      3.3
     ],
     [
+     1.7,
+     3.4
+    ],
+    [
      0.2,
-     3.7
+     3.8
+    ],
+    [
+     0.2,
+     3.8
     ],
     [
      -2.0,
@@ -106,8 +110,8 @@
      -32.7
     ]
    ],
-   "verts": 9577,
-   "tris": 5890,
+   "verts": 11527,
+   "tris": 7078,
    "tint": [],
    "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
    "lod": 0,
@@ -373,38 +377,38 @@
    "pack": "lma-vn-myson",
    "kind": "kit",
    "class": "landmark",
-   "radius": 106.065,
+   "radius": 106.116,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-myson.glb.gz",
-     "tris": 5890,
-     "verts": 9577,
-     "bytes": 67105,
+     "tris": 7078,
+     "verts": 11527,
+     "bytes": 100766,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-myson-l1.glb.gz",
-     "tris": 2596,
-     "verts": 3698,
-     "bytes": 29385,
+     "tris": 2850,
+     "verts": 4082,
+     "bytes": 53037,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-myson-l2.glb.gz",
-     "tris": 854,
-     "verts": 1070,
-     "bytes": 10236,
+     "tris": 984,
+     "verts": 1218,
+     "bytes": 19111,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-myson-l3.glb.gz",
-     "tris": 352,
-     "verts": 438,
-     "bytes": 4381,
+     "tris": 424,
+     "verts": 554,
+     "bytes": 9886,
      "screen": 0
     }
    ]

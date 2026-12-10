@@ -41,14 +41,14 @@ const _cascadeCorners = [
 
 // must match the cascade count in the sun shadow shader chunks
 
-const _cascadeCount = 2;
+const _cascadeCount = 3;
 
 // fraction of each cascade's depth range that blends into the next cascade
 
 const _cascadeFade = 0.1;
 
 /**
- * Represents the shadow configuration of {@link SunLight}, using two
+ * Represents the shadow configuration of {@link SunLight}, using three
  * cascaded shadow maps (CSM).
  *
  * The shadow camera projection is fitted automatically to slices of the view
@@ -91,7 +91,7 @@ class SunLightShadow extends LightShadow {
 		this._cascadeData = [];
 
 		this._viewportCount = _cascadeCount;
-		this._frameExtents.set( 2, 1 );
+		this._frameExtents.set( _cascadeCount, 1 );
 
 		for ( let i = 0; i < _cascadeCount; i ++ ) {
 
@@ -290,8 +290,19 @@ class SunLightShadow extends LightShadow {
 			}
 
 			// place the near plane at the caster ceiling
+			// (vnciv: the ceiling and the depth range from this cascade's own sphere, its centre's depth snapped like x
+			// and y, not from the whole view's highest corner: that one moved with every turn of the camera, and with it
+			// the depth scale the bias is measured in, so the self-shadowing on tree crowns and the dappled shade under
+			// them crawled on a pan; no regress check holds it: 253's shimmer moved within its run-to-run noise)
 
-			_center.z = globalMaxZ + shadowNear;
+			if ( resolution > 1 ) {
+
+				const texelSize = 2 * radius / resolution;
+				_center.z = Math.round( _center.z / texelSize ) * texelSize;
+
+			}
+
+			_center.z += radius + cameraFar + shadowNear;
 			_center.applyMatrix4( _lightOrientationMatrix );
 
 			const cascadeCamera = this._cameras[ i ];
@@ -302,7 +313,7 @@ class SunLightShadow extends LightShadow {
 			cascadeCamera.top = radius;
 			cascadeCamera.bottom = - radius;
 			cascadeCamera.near = shadowNear;
-			cascadeCamera.far = globalMaxZ - minZ + 2 * shadowNear;
+			cascadeCamera.far = 2 * radius + cameraFar + 2 * shadowNear;
 			cascadeCamera.coordinateSystem = camera.coordinateSystem;
 			cascadeCamera._reversedDepth = camera.reversedDepth;
 			cascadeCamera.updateProjectionMatrix();

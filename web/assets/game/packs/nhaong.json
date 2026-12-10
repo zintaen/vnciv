@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "nhaong.glb.gz",
-  "bytes": 35552,
-  "glb_bytes": 110444,
+  "bytes": 65671,
+  "glb_bytes": 314132,
   "assets": [
    "no_shop",
    "no_floor",
@@ -20,154 +20,162 @@
    "size": [
     4.0,
     3.3,
-    0.37
+    0.39
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 928,
-   "tris": 480,
+   "verts": 1432,
+   "tris": 716,
    "tint": [
     1
    ],
-   "note": "upper floor 4 × 3.3 m with two shuttered windows; paint A = facade"
+   "note": "upper floor 4 × 3.3 m with two shuttered windows; paint A = facade",
+   "pbr": true
   },
   "no_floor_balcony": {
    "pack": "nhaong",
    "size": [
-    4.0,
+    4.04,
     3.3,
-    1.4
+    1.42
    ],
    "min": [
-    -2.0,
+    -2.02,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 1098,
-   "tris": 768,
+   "verts": 942,
+   "tris": 696,
    "tint": [
     1
    ],
-   "note": "upper floor with a balcony, railing, plants and laundry; paint A = facade"
+   "note": "upper floor with a balcony, railing, plants and laundry; paint A = facade",
+   "pbr": true
   },
   "no_floor_cage": {
    "pack": "nhaong",
    "size": [
     4.0,
     3.3,
-    0.98
+    1.05
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 814,
+   "verts": 824,
    "tris": 576,
    "tint": [
     1
    ],
-   "note": "upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade"
+   "note": "upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade",
+   "pbr": true
   },
   "no_roof_flat": {
    "pack": "nhaong",
    "size": [
-    4.0,
-    2.52,
-    4.05
+    4.04,
+    2.5,
+    4.09
    ],
    "min": [
-    -2.0,
+    -2.02,
     0.0,
-    -2.05
+    -2.07
    ],
-   "verts": 168,
-   "tris": 128,
+   "verts": 379,
+   "tris": 188,
    "tint": [
     1
    ],
-   "note": "flat roof 4 × 4 m (scale to the footprint): parapet and a stair hut; paint A = walls"
+   "note": "flat roof 4 × 4 m (scale to the footprint): parapet and a stair hut; paint A = walls",
+   "pbr": true
   },
   "no_roof_ngoi": {
    "pack": "nhaong",
    "size": [
-    4.5,
-    1.78,
-    4.67
+    4.52,
+    1.8,
+    4.69
    ],
    "min": [
-    -2.25,
-    0.0,
-    -2.336
+    -2.26,
+    -0.035,
+    -2.347
    ],
-   "verts": 386,
-   "tris": 204,
+   "verts": 270,
+   "tris": 140,
    "tint": [
     1
    ],
-   "note": "clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls"
+   "note": "clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls",
+   "pbr": true
   },
   "no_roof_terrace": {
    "pack": "nhaong",
    "size": [
-    4.0,
-    2.75,
-    4.0
+    4.04,
+    2.78,
+    4.04
    ],
    "min": [
-    -2.0,
+    -2.02,
     0.0,
-    -2.0
+    -2.02
    ],
-   "verts": 849,
-   "tris": 822,
+   "verts": 993,
+   "tris": 894,
    "tint": [
     1
    ],
-   "note": "roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls"
+   "note": "roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls",
+   "pbr": true
   },
   "no_roof_ton": {
    "pack": "nhaong",
    "size": [
     4.4,
-    2.87,
-    4.37
+    2.88,
+    4.33
    ],
    "min": [
     -2.2,
     0.0,
-    -2.186
+    -2.166
    ],
-   "verts": 384,
-   "tris": 288,
+   "verts": 660,
+   "tris": 372,
    "tint": [
     1,
     2
    ],
-   "note": "corrugated tôn shed on the roof (4 × 4 m); paint A = posts, paint B = sheets"
+   "note": "corrugated tôn shed on the roof (4 × 4 m); paint A = posts, paint B = sheets",
+   "pbr": true
   },
   "no_shop": {
    "pack": "nhaong",
    "size": [
-    4.0,
-    3.61,
-    2.51
+    4.04,
+    3.6,
+    2.56
    ],
    "min": [
-    -2.0,
-    -0.005,
-    -1.25
+    -2.02,
+    0.0,
+    -1.29
    ],
-   "verts": 344,
-   "tris": 384,
+   "verts": 696,
+   "tris": 540,
    "tint": [
     1,
     2
    ],
-   "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign"
+   "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign",
+   "pbr": true
   }
  },
  "lod": {
@@ -175,23 +183,31 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 2.599,
+   "radius": 2.6,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 480,
-     "verts": 928,
-     "bytes": 35552,
+     "tris": 716,
+     "verts": 1432,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 408,
-     "verts": 856,
-     "bytes": 30301,
+     "tris": 358,
+     "verts": 766,
+     "bytes": 62660,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nhaong-l2.glb.gz",
+     "tris": 300,
+     "verts": 647,
+     "bytes": 25913,
+     "screen": 0.04
     }
    ]
   },
@@ -199,22 +215,22 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 2.686,
+   "radius": 2.688,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 768,
-     "verts": 1098,
-     "bytes": 35552,
+     "tris": 696,
+     "verts": 942,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 504,
-     "verts": 650,
-     "bytes": 30301,
+     "tris": 372,
+     "verts": 746,
+     "bytes": 62660,
      "screen": 0.1
     }
    ]
@@ -223,22 +239,22 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 2.639,
+   "radius": 2.645,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
      "tris": 576,
-     "verts": 814,
-     "bytes": 35552,
+     "verts": 824,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 372,
-     "verts": 482,
-     "bytes": 30301,
+     "tris": 336,
+     "verts": 663,
+     "bytes": 62660,
      "screen": 0.1
     }
    ]
@@ -247,31 +263,23 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 3.113,
+   "radius": 3.109,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 128,
-     "verts": 168,
-     "bytes": 35552,
+     "tris": 188,
+     "verts": 379,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 64,
-     "verts": 125,
-     "bytes": 30301,
+     "tris": 108,
+     "verts": 230,
+     "bytes": 62660,
      "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/nhaong-l2.glb.gz",
-     "tris": 60,
-     "verts": 114,
-     "bytes": 11889,
-     "screen": 0.04
     }
    ]
   },
@@ -279,22 +287,22 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 3.306,
+   "radius": 3.355,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 204,
-     "verts": 386,
-     "bytes": 35552,
+     "tris": 140,
+     "verts": 270,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 192,
-     "verts": 384,
-     "bytes": 30301,
+     "tris": 120,
+     "verts": 242,
+     "bytes": 62660,
      "screen": 0.1
     }
    ]
@@ -303,30 +311,30 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 3.145,
+   "radius": 3.151,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 822,
-     "verts": 849,
-     "bytes": 35552,
+     "tris": 894,
+     "verts": 993,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 410,
-     "verts": 701,
-     "bytes": 30301,
+     "tris": 446,
+     "verts": 796,
+     "bytes": 62660,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nhaong-l2.glb.gz",
-     "tris": 372,
-     "verts": 642,
-     "bytes": 11889,
+     "tris": 408,
+     "verts": 741,
+     "bytes": 25913,
      "screen": 0.04
     }
    ]
@@ -335,30 +343,30 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 3.389,
+   "radius": 3.38,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 288,
-     "verts": 384,
-     "bytes": 35552,
+     "tris": 372,
+     "verts": 660,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 144,
-     "verts": 221,
-     "bytes": 30301,
+     "tris": 186,
+     "verts": 433,
+     "bytes": 62660,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nhaong-l2.glb.gz",
-     "tris": 84,
-     "verts": 153,
-     "bytes": 11889,
+     "tris": 156,
+     "verts": 358,
+     "bytes": 25913,
      "screen": 0.04
     }
    ]
@@ -367,31 +375,23 @@
    "pack": "nhaong",
    "kind": "kit",
    "class": "building",
-   "radius": 2.705,
+   "radius": 2.729,
    "lods": [
     {
      "level": 0,
      "file": "nhaong.glb.gz",
-     "tris": 384,
-     "verts": 344,
-     "bytes": 35552,
+     "tris": 540,
+     "verts": 696,
+     "bytes": 65671,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nhaong-l1.glb.gz",
-     "tris": 192,
-     "verts": 344,
-     "bytes": 30301,
+     "tris": 300,
+     "verts": 628,
+     "bytes": 62660,
      "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/nhaong-l2.glb.gz",
-     "tris": 144,
-     "verts": 288,
-     "bytes": 11889,
-     "screen": 0.04
     }
    ]
   }

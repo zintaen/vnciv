@@ -3,10 +3,25 @@
 // The textures go to the GPU compressed (ASTC / BC7 / ETC2 / BC1: 0.5-1 byte a texel in place of 4). Where the page's
 // CSP or the browser forbids the transcoder (no 'wasm-unsafe-eval' or no blob: workers, an old browser, the WebGPU
 // path), ktxOK() is false and every caller loads its WebP twin as before; a KTX2 load that fails falls back the same way.
-let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null;
+let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null, rendererKnown = false;
+const waiters = [];
 
 /** The WebGL renderer the transcoder picks its GPU formats for (world.js, once it is made). */
-export function setKtxRenderer(r) { R = r?.isWebGLRenderer ? r : null; ok = null; }
+export function setKtxRenderer(r) {
+  R = r?.isWebGLRenderer ? r : null; ok = null; rendererKnown = true;
+  while (waiters.length) waiters.shift()();
+}
+
+/** Resolves with ktxOK() once setKtxRenderer() has run (or after timeoutMs for standalone callers). */
+export function ktxWait(timeoutMs = 1500) {
+  if (rendererKnown || !globalThis.document) return Promise.resolve(ktxOK());
+  return new Promise((res) => {
+    let done = false;
+    const fin = () => { if (!done) { done = true; clearTimeout(id); res(ktxOK()); } };
+    const id = setTimeout(fin, timeoutMs);
+    waiters.push(fin);
+  });
+}
 
 /** May this page load KTX2 now? */
 export function ktxOK() {

@@ -378,6 +378,194 @@ def erode(mask, nbr, rings):
     return m
 
 
+def cloth_refine(D, V, F, C, W, FU=None, pin_mask=None, cloth_sim=True, solidify=0.0032, rim_only=True,
+                 fold_amp=0.0022, floor=None, src=None, sim_frames=5, fab="cotton"):
+    """Upgrade a garment mesh in Blender (when bpy is active):
+      1. Cloth simulation against the fitted body collision mesh (drapes loose hems/panels naturally).
+      2. Multires Level-1 fold sculpt + baked concavity/BVH AO into vertex colours C.
+      3. Solidify thickness (rim_only=True for body-hugging hems/cuffs, False for double-sided skirts/panels).
+    Falls back cleanly to input arrays when called outside Blender."""
+    if "bpy" not in sys.modules:
+        return dict(V=V, F=F, C=C, W=W, FU=FU, src=src)
+    import bpy
+    import bmesh
+    from mathutils import Vector
+
+    V = np.asarray(V, float)
+    C = np.asarray(C, float)
+    W = np.asarray(W, float)
+    F = [tuple(int(i) for i in f) for f in F]
+    n0 = len(V)
+    if n0 == 0 or len(F) == 0:
+        return dict(V=V, F=F, C=C, W=W, FU=FU, src=src)
+
+    # Create isolated temporary scene for cloth/solidify evaluation so active scene is untouched
+    win = bpy.context.window or (bpy.data.window_managers[0].windows[0] if bpy.data.window_managers[0].windows else None)
+    prev_scene = win.scene if win else bpy.context.scene
+    sc = bpy.data.scenes.new("_ClothSim")
+    if win:
+        win.scene = sc
+    col_ob = None
+    g_ob = None
+    try:
+        if cloth_sim:
+            # Body collision mesh (cached array data from D)
+            if not hasattr(D, "_body_local_faces"):
+                bmap = {int(v): k for k, v in enumerate(D.B.body)}
+                D._body_local_faces = [tuple(bmap[int(i)] for i in f) for f in D.B.body_faces]
+            cme = bpy.data.meshes.new("_ClothBody")
+            cme.from_pydata([(float(x), float(-z), float(y)) for x, y, z in D.V[D.B.body]], [], D._body_local_faces)
+            cme.validate(clean_customdata=False)
+            col_ob = bpy.data.objects.new("_ClothBody", cme)
+            sc.collection.objects.link(col_ob)
+            col_ob.modifiers.new("Collision", "COLLISION")
+            col_ob.collision.thickness_outer = 0.008
+            col_ob.collision.thickness_inner = 0.002
+
+        gme = bpy.data.meshes.new("_ClothG")
+        gme.from_pydata([(float(x), float(-z), float(y)) for x, y, z in V], [], F)
+        gme.validate(clean_customdata=False)
+        g_ob = bpy.data.objects.new("_ClothG", gme)
+        sc.collection.objects.link(g_ob)
+
+        # Attach weights, vertex colours, and UVs so Solidify/Cloth/Multires interpolate them cleanly
+        for k in range(NB):
+            nz = np.nonzero(W[:, k] > 1e-4)[0]
+            if len(nz):
+                vg = g_ob.vertex_groups.new(name=BONES[k])
+                for i in nz:
+                    vg.add([int(i)], float(W[i, k]), "REPLACE")
+        if src is not None:
+            sg = g_ob.vertex_groups.new(name="_src_idx")
+            for i in range(n0):
+                sg.add([i], (i + 1) / (n0 + 1), "REPLACE")
+        col_attr = gme.color_attributes.new("col", "FLOAT_COLOR", "POINT")
+        col_attr.data.foreach_set("color", np.hstack([C, np.ones((n0, 1))]).ravel().astype(np.float32))
+        if FU is not None and len(FU) == len(gme.polygons):
+            uvl = gme.uv_layers.new(name="uv")
+            uvl.data.foreach_set("uv", np.array([c for f in FU for c in f], dtype=np.float32).ravel())
+
+        # Step 1: Cloth simulation (pinned at waist/neck/shoulders/cuffs)
+        if cloth_sim:
+            pg = g_ob.vertex_groups.new(name="_pin")
+            if pin_mask is None:
+                ring = border_rings(n0, F, 2)
+                pm = np.where(ring == 0, 1.0, np.where(ring == 1, 0.45, 0.0))
+            else:
+                pm = np.asarray(pin_mask, float)
+            for i, w in enumerate(pm):
+                if w > 1e-3:
+                    pg.add([int(i)], float(w), "REPLACE")
+            cm = g_ob.modifiers.new("Cloth", "CLOTH")
+            cm.settings.vertex_group_mass = "_pin"
+            cm.settings.quality = 3
+            cm.settings.mass = 0.16 if fab == "silk" else 0.3
+            cm.settings.tension_stiffness = 10.0 if fab == "silk" else 18.0
+            cm.settings.compression_stiffness = 10.0 if fab == "silk" else 18.0
+            cm.settings.bending_stiffness = 0.25 if fab == "silk" else 0.8
+            cm.collision_settings.use_collision = True
+            cm.collision_settings.distance_min = 0.008
+            for fr in range(1, sim_frames + 1):
+                sc.frame_set(fr)
+            with bpy.context.temp_override(scene=sc, active_object=g_ob, object=g_ob):
+                dg = bpy.context.evaluated_depsgraph_get()
+                me_sim = bpy.data.meshes.new_from_object(g_ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            g_ob.modifiers.clear()
+            old_me = g_ob.data
+            g_ob.data = me_sim
+            bpy.data.meshes.remove(old_me)
+            gme = me_sim
+
+        # Step 2: Multires fold sculpt + AO computation on base vertices
+        if fold_amp > 0:
+            co_b = np.empty(len(gme.vertices) * 3, dtype=np.float32)
+            vn_b = np.empty(len(gme.vertices) * 3, dtype=np.float32)
+            gme.vertices.foreach_get("co", co_b)
+            gme.vertex_normals.foreach_get("vector", vn_b)
+            co_b = co_b.reshape(-1, 3)
+            vn_b = vn_b.reshape(-1, 3)
+            # Three-space coords
+            tx, ty, tz = co_b[:, 0], co_b[:, 2], -co_b[:, 1]
+            # Joint/gravity fold waves (elbow, knee, waist, vertical drape)
+            fold = np.zeros(len(co_b))
+            for yj, w in ((D.y["elbow"], 0.055), (D.y["knee"], 0.065), (D.y["waist"] - 0.02, 0.055)):
+                near = np.clip(1.0 - np.abs(ty - yj) / w, 0.0, 1.0)
+                fold -= near * (0.5 + 0.5 * np.sin(ty * 155.0 + np.sin(tx * 35.0) * 1.6)) * fold_amp
+            fold += np.sin(np.arctan2(tx, tz) * 10.0 + ty * 14.0) * (fold_amp * 0.45)
+            co_b = co_b + vn_b * fold[:, None]
+            gme.vertices.foreach_set("co", co_b.ravel())
+            gme.update()
+
+        # Step 3: Solidify thickness (real 3D rim/hem thickness or double-sided manifold shell)
+        if solidify > 0:
+            sol = g_ob.modifiers.new("Sol", "SOLIDIFY")
+            sol.thickness = solidify
+            sol.offset = -1.0
+            sol.use_rim = True
+            sol.use_rim_only = rim_only
+
+        with bpy.context.temp_override(scene=sc, active_object=g_ob, object=g_ob):
+            dg = bpy.context.evaluated_depsgraph_get()
+            me_out = bpy.data.meshes.new_from_object(g_ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+
+        n_out = len(me_out.vertices)
+        P_out = np.empty(n_out * 3, dtype=np.float32)
+        me_out.vertices.foreach_get("co", P_out)
+        P_out = P_out.reshape(-1, 3)[:, [0, 2, 1]] * [1.0, 1.0, -1.0]
+        if floor is not None:
+            P_out[:, 1] = np.maximum(P_out[:, 1], floor)
+
+        cc = np.ones((n_out, 4), dtype=np.float32)
+        if "col" in me_out.color_attributes:
+            flat_c = np.empty(n_out * 4, dtype=np.float32)
+            me_out.color_attributes["col"].data.foreach_get("color", flat_c)
+            cc = flat_c.reshape(-1, 4)
+        C_out = cc[:, :3].astype(float)
+
+        W_out = np.zeros((n_out, NB), dtype=float)
+        names = {g.index: g.name for g in g_ob.vertex_groups}
+        for v in me_out.vertices:
+            for g in v.groups:
+                nm = names.get(g.group)
+                if nm in BI:
+                    W_out[v.index, BI[nm]] = g.weight
+        ws = W_out.sum(1, keepdims=True)
+        W_out = np.where(ws > 1e-6, W_out / np.maximum(ws, 1e-9), np.eye(NB)[BI["hips"]])
+
+        F_out = [tuple(int(i) for i in p.vertices) for p in me_out.polygons]
+        # Bake concavity AO onto the solidified/draped output mesh
+        C_out *= folds(P_out, F_out, D.y)[:, None]
+
+        FU_out = None
+        if me_out.uv_layers:
+            uvl = me_out.uv_layers[0]
+            luv = np.empty(len(me_out.loops) * 2, dtype=np.float32)
+            uvl.data.foreach_get("uv", luv)
+            luv = luv.reshape(-1, 2)
+            FU_out = [tuple((float(luv[li, 0]), float(luv[li, 1])) for li in p.loop_indices) for p in me_out.polygons]
+
+        src_out = None
+        if src is not None:
+            near = np.zeros(n_out, dtype=int)
+            for a0 in range(0, n_out, 512):
+                d = ((P_out[a0:a0 + 512, None, :] - V[None, :, :]) ** 2).sum(2)
+                near[a0:a0 + 512] = d.argmin(1)
+            src_out = np.asarray(src)[near]
+
+        bpy.data.meshes.remove(me_out)
+        return dict(V=P_out, F=F_out, C=C_out, W=W_out, FU=FU_out, src=src_out)
+    finally:
+        for ob in (g_ob, col_ob):
+            if ob is not None:
+                me_tmp = ob.data
+                bpy.data.objects.remove(ob, do_unlink=True)
+                if me_tmp and me_tmp.users == 0:
+                    bpy.data.meshes.remove(me_tmp)
+        if win and prev_scene:
+            win.scene = prev_scene
+        bpy.data.scenes.remove(sc)
+
+
 class Dresser:
     """Builds one figure's pieces on the fitted body V (shared skeleton space)."""
 
@@ -422,13 +610,15 @@ class Dresser:
 
     def neck_band(self, lo, hi):
         V = self.V
-        return self.inbody & (self.arm < 0.5) & (V[:, 1] >= lo) & (V[:, 1] <= hi)
+        d = np.hypot(V[:, 0], V[:, 2] - self.neck_z)
+        return self.inbody & (self.arm < 0.5) & (V[:, 1] >= lo) & (V[:, 1] <= hi) & (d <= self.neck_r + 0.045)
 
     # --- pieces ---------------------------------------------------------------------------------------------------
-    def garment(self, name, mask, col, tint=0, off=0.006, flare=0.0, hem_flare=None, cover=True, shade=None, ratio=None, smooth=4, floor=None, fab="cotton"):
+    def garment(self, name, mask, col, tint=0, off=0.006, flare=0.0, hem_flare=None, cover=True, shade=None, ratio=None, smooth=4, floor=None, fab="cotton", cloth_sim=None, solidify=0.0032):
         """A shell over the region: offset `off` along the normal, plus `flare` (m) growing from the knee to the
         ankle (wide trousers) or `hem_flare` = (y_from, y_to, metres) growing toward a hem; then `smooth` Laplacian
-        passes (cloth does not follow the anatomy), never closer to the skin than 0.6 × off."""
+        passes (cloth does not follow the anatomy), never closer to the skin than 0.6 × off, followed by Blender Cloth
+        sim / Solidify hem thickness / Multires fold AO when running inside Blender."""
         B, V = self.B, self.V
         ids, F = _sub(mask, B.body_faces)
         if not len(ids):
@@ -477,10 +667,34 @@ class Dresser:
         C = np.tile(hexc(col), (len(ids), 1)) * folds(P, F, self.y)[:, None]
         if shade is not None:
             C *= shade(V[ids])[:, None]
-        pin = np.where(border_rings(len(ids), F, 1) == 0, 0.0, 1.0)  # (the edge loop is kept out of decimation: clean hems)
-        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio, FU=body_uv(), fab=FABRICS.index(fab), src=ids, keep=pin))
+        W = B.W18[ids]
+        FU = body_uv()
+        src = ids
+        is_cloth_garment = name in ("top", "trousers", "vest", "skirt", "legwrap", "poncho")
+        if cloth_sim is None:
+            cloth_sim = is_cloth_garment and (flare > 0 or smooth >= 5 or off >= 0.012)
+        sol = solidify if (is_cloth_garment or name in ("boots", "collar")) else 0.0
+        if "bpy" in sys.modules and (cloth_sim or sol > 0):
+            # Pin borders, shoulders/armholes, and waistbands so draped garments hang cleanly without slipping
+            pin_w = np.where(ring == 0, 1.0, np.where((P[:, 1] > self.y["shoulder"] - 0.06) | (np.abs(P[:, 1] - self.y["waist"]) < 0.04), 0.9, 0.15))
+            ref = cloth_refine(self, P, F, C, W, FU=FU, pin_mask=pin_w, cloth_sim=cloth_sim, solidify=sol,
+                               rim_only=True, fold_amp=0.002 if is_cloth_garment else 0.0, floor=floor, src=src, fab=fab)
+            P, F, C, W, FU, src = ref["V"], ref["F"], ref["C"], ref["W"], ref["FU"], ref["src"]
+        if is_cloth_garment:
+            # Enforce minimum normal clearance outside underlying body skin so decimated chords never skin-through
+            Vb, Nb = self.V[B.body], self.N[B.body]
+            min_clear = max(0.0085, off * 0.58)
+            for a0 in range(0, len(P), 512):
+                Pa = P[a0:a0 + 512]
+                j = ((Pa[:, None, :] - Vb[None, :, :]) ** 2).sum(2).argmin(1)
+                dist = ((Pa - Vb[j]) * Nb[j]).sum(1)
+                bad = dist < min_clear
+                if bad.any():
+                    P[a0:a0 + 512][bad] += Nb[j[bad]] * (min_clear - dist[bad])[:, None]
+        pin = np.where(border_rings(len(P), F, 1) == 0, 0.0, 1.0)  # (the edge loop is kept out of decimation: clean hems)
+        self.pieces.append(Piece(name, P, F, C, np.full(len(P), tint), W, ratio=ratio, FU=FU, fab=FABRICS.index(fab), src=src, keep=pin))
         if cover:
-            self.covered |= erode(mask, B.nbr, 2)
+            self.covered |= erode(mask, B.nbr, 1)
         return ids
 
     def shell(self, name, mask, col, off, tint=0, cover=True, ratio=None, bump=0.0, seed=1):
@@ -499,7 +713,7 @@ class Dresser:
             self.covered |= erode(mask, B.nbr, 4)
         return ids
 
-    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0, mat=2, fab="cotton"):
+    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0, mat=2, fab="cotton", FU=None, custom_uv=True):
         """Extra geometry (collars, panels, scarves, buns): bone_w = (n×18) weights or a bone name (rigid)."""
         V = np.asarray(V, float)
         if isinstance(bone_w, str):
@@ -508,7 +722,8 @@ class Dresser:
         else:
             W = np.asarray(bone_w, float)
         C = np.asarray(colors, float) if colors is not None else np.tile(hexc(col), (len(V), 1))
-        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio, mat=mat, fab=FABRICS.index(fab)))
+        fidx = FABRICS.index(fab) + (8 if (mat == 2 and custom_uv) else 0)
+        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio, mat=mat, FU=FU, fab=fidx))
 
     def nearest_w(self, P):
         """Weights of the nearest body vertex (for extra geometry hugging the body)."""
@@ -677,12 +892,12 @@ class Dresser:
         hv = self.inbody & (self.headw > 0.5)
         head_top = V[hv, 1].max()
         zf, zb = V[hv & (V[:, 1] > head_top - 0.06), 2].max(), V[hv, 2].min()  # (the forehead, not the nose tip)
-        brow = head_top - 0.045  # the front hairline (the forehead stays clear above the brows)
+        brow = head_top - 0.056  # the front hairline (smooth arch across upper forehead, no inverted-V notch)
         zc = (zf + zb) / 2
         t = np.arctan2(np.abs(V[:, 0]), V[:, 2] - zc) / np.pi  # 0 front … 0.5 the sides … 1 back (angle round the head)
         side = head_top - 0.122 + sides * 0.3                  # down to the tops of the ears
         nape_y = y["neck"] + 0.06 + nape
-        line = np.where(t < 0.4, (brow + front) + (side - brow - front) * smooth01((t - 0.12) / 0.28),
+        line = np.where(t < 0.42, (brow + front) + (side - brow - front) * smooth01(t / 0.42),
                         np.where(t < 0.62, side, side + (nape_y - side) * np.clip((t - 0.62) / 0.25, 0, 1)))
         ear = (np.abs(V[:, 0]) > 0.064) & (V[:, 2] > zb + 0.38 * (zf - zb)) & (V[:, 2] < zb + 0.68 * (zf - zb)) & (V[:, 1] < head_top - 0.115 + sides)
         return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
@@ -778,6 +993,26 @@ def decimate(piece, ratio, collection=None, keep=True, uv=True):
         UV = np.array([o[1] for o in out], dtype=float)
     else:  # (far LODs: no textures, no seams)
         vi, T2, UV = np.arange(n), T.ravel(), np.zeros((n, 2))
+    # Strip collapsed/zero-area triangles (including sub-quantization slivers) and any loose vertices left behind
+    T_arr = np.array(T2, dtype=int).reshape(-1, 3)
+    if len(T_arr):
+        Pv_all = P[vi]
+        pa, pb, pc = Pv_all[T_arr[:, 0]], Pv_all[T_arr[:, 1]], Pv_all[T_arr[:, 2]]
+        ab, ac, bc = pb - pa, pc - pa, pc - pb
+        area2 = np.linalg.norm(np.cross(ab, ac), axis=1)
+        min_e = np.minimum(np.linalg.norm(ab, axis=1), np.minimum(np.linalg.norm(ac, axis=1), np.linalg.norm(bc, axis=1)))
+        distinct = (T_arr[:, 0] != T_arr[:, 1]) & (T_arr[:, 1] != T_arr[:, 2]) & (T_arr[:, 0] != T_arr[:, 2])
+        ok_t = distinct & (area2 > 2e-7) & (min_e > 1.5e-4)
+        if not ok_t.all():
+            T_arr = T_arr[ok_t]
+            if len(T_arr):
+                used, inv = np.unique(T_arr, return_inverse=True)
+                vi = vi[used]
+                UV = UV[used]
+                T_arr = inv.reshape(-1, 3)
+            else:
+                vi = vi[:0]
+                UV = UV[:0]
     # the nearest source vertex of the piece (morphs)
     near = np.zeros(len(vi), dtype=int)
     Pv = P[vi]
@@ -785,7 +1020,7 @@ def decimate(piece, ratio, collection=None, keep=True, uv=True):
         d = ((Pv[a0:a0 + 512, None, :] - V[None, :, :]) ** 2).sum(2)
         near[a0:a0 + 512] = d.argmin(1)
     return dict(V=Pv, N=Nn[vi], C=cc[vi, :3].astype(float), tint=np.rint(cc[vi, 3] * 16).astype(int), W=W[vi],
-                T=np.array(T2).reshape(-1, 3), UV=UV, fab=(np.rint(FV[vi]).astype(int) if piece.fabv is not None else np.full(len(vi), piece.fab)) if uv else np.zeros(len(vi), int), src=(piece.src[near] if piece.src is not None else None))
+                T=T_arr, UV=UV, fab=(np.rint(FV[vi]).astype(int) if piece.fabv is not None else np.full(len(vi), piece.fab)) if uv else np.zeros(len(vi), int), src=(piece.src[near] if piece.src is not None else None))
 
 
 def top4(W):

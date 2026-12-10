@@ -24,9 +24,9 @@ def lma_benthanh(A, L):
     zf, zb, xs = 68.4, -68.6, 49.2  # the front, back and side lines of the outline
 
     # --- the edge: shops round the whole outline (7.5 m, parapet), arcaded outside -------------------------------------
-    add(prism(out, 7.5), wall)
-    add(prism(offset(out, 0.25), 0.9), base)
-    add(prism(offset(out, 0.2), 0.6, 7.5), white)  # the cornice and parapet
+    A.add_trim(prism(out, 7.5), wall, "plaster", B)
+    A.add_trim(prism(offset(out, 0.25), 0.9), base, "stone_plinth", B)
+    A.add_trim(prism(offset(out, 0.2), 0.6, 7.5), white, "stone_cornice", B)  # the cornice and parapet
     inner = offset(out, -8.0)
     sides = ((0.0, zf, 0.0, 2 * xs), (0.0, zb, pi, 2 * xs), (xs, 0.0, pi / 2, -zb + zf), (-xs, 0.0, -pi / 2, -zb + zf))
     for k, (fx, fz, ry, ln) in enumerate(sides):
@@ -36,16 +36,20 @@ def lma_benthanh(A, L):
             x = -ln / 2 + 6 + 4.2 * (i + 0.5) * (ln - 12) / (4.2 * n)
             if abs(x) < (17.0 if k == 0 else 8.5):  # the gates
                 continue
-            A.add(box(3.4, 3.4, 0.1), "glass_dark", F @ M(x, 2.6, 0.05))  # the shop front
-            opening(A, F, x, 4.6, 3.0, 2.6, "dark_opening", white, seg=6, fw=0.18)  # the arched fanlight over it
-            A.add(box(0.5, 7.0, 0.25), white, F @ M(x + 2.1, 3.5, 0.1))  # pilasters between bays
+            recessed_rect(A, F, x, 0.9, 3.2, 3.4, "glass_dark", white, d=0.22, fw=0.16, sill=False, mullion=True)
+            opening(A, F, x, 4.6, 3.0, 2.6, "dark_opening", white, seg=16, fw=0.18, sill=False)
+            A.add_trim(box(0.5, 7.0, 0.25), white, "stone", F @ M(x + 2.1, 3.5, 0.1))  # pilasters between bays
 
     # --- the hall behind: a cross of high naves (N–S and E–W) with raised monitors; lower halls in the four quadrants ---
     for w, l, ry in ((22.0, zf - zb - 16.0, 0.0), (22.0, 2 * xs - 16.0, pi / 2)):
         R = M(0, 0, 0, 0, ry, 0)
-        add(box(w, 12.5, l), wall, R @ M(0, 6.25, 0))
+        A.add_trim(box(w, 12.5, l), wall, "plaster", B @ R @ M(0, 6.25, 0))
         add(gable(w, l, 4.0, 0.8, 12.5), hall, R)
-        add(box(5.0, 2.0, l - 4), "dark_opening", R @ M(0, 17.2, 0))  # the monitor's louvres
+        add(box(4.7, 2.0, l - 4.2), "dark_opening", R @ M(0, 17.2, 0))  # the monitor's recessed louvres
+        nm = max(4, round((l - 4) / 6.0))
+        for j in range(nm + 1):
+            zz = -(l - 4) / 2 + (l - 4) * j / nm
+            add(box(5.1, 2.0, 0.35), wall, R @ M(0, 17.2, zz))
         add(gable(6.0, l - 4, 1.4, 0.4, 18.2), hall, R)
     for sx in (1, -1):
         for sz in (1, -1):
@@ -57,11 +61,11 @@ def lma_benthanh(A, L):
 
     # --- the south gate: arch, relief panels, the name, front wings; the clock tower over it --------------------------
     zt0, zt1 = 50.2, 59.6
-    add(box(14.0, 13.5, zf - zt1 + 0.4), wall, M(0, 6.75, (zf + zt1) / 2 + 0.2))
+    A.add_trim(box(14.0, 13.5, zf - zt1 + 0.4), wall, "plaster", B @ M(0, 6.75, (zf + zt1) / 2 + 0.2))
     F = face(B, 0, zf + 0.4)
-    opening(A, F, 0, 0.0, 5.6, 8.8, "dark_opening", white, seg=8, fw=0.45)
+    opening(A, F, 0, 0.0, 5.6, 8.8, "dark_opening", white, seg=16, fw=0.45)
     for x in (-5.6, -4.3, 4.3, 5.6):  # paired pilasters
-        A.add(box(0.7, 12.2, 0.4), white, F @ M(x, 6.1, 0.15))
+        A.add_trim(box(0.7, 12.2, 0.4), white, "stone", F @ M(x, 6.1, 0.15))
     for s in (1, -1):  # the relief panels: one large over two small
         A.add(box(2.0, 1.4, 0.12), "tile_glazed_green", F @ M(s * 4.95, 9.4, 0.3))
         A.add(box(1.6, 1.2, 0.12), "tile_glazed_yellow", F @ M(s * 4.95, 6.2, 0.3))
@@ -73,42 +77,42 @@ def lma_benthanh(A, L):
             continue
         A.add(box(0.55, 0.85, 0.08), "black", F @ M(-4.4 + i * 0.8, 12.1, 0.5))
     for s in (1, -1):  # the front wings
-        add(box(9.5, 10.5, 9.0), wall, M(s * 11.75, 5.25, zf - 4.5 + 0.2))
+        A.add_trim(box(9.5, 10.5, 9.0), wall, "plaster", B @ M(s * 11.75, 5.25, zf - 4.5 + 0.2))
         Fw = face(B, s * 11.75, zf + 0.2)
         for x in (-2.4, 2.4):
-            A.add(box(3.0, 3.2, 0.1), "glass_dark", Fw @ M(x, 2.6, 0.05))
-            A.add(box(2.2, 1.1, 0.1), "dark_opening", Fw @ M(x, 6.0, 0.08))  # the wave-pattern vents
+            recessed_rect(A, Fw, x, 1.0, 2.8, 3.2, "glass_dark", white, d=0.22, fw=0.16, sill=False, mullion=True)
+            recessed_rect(A, Fw, x, 5.45, 2.2, 1.1, "dark_opening", white, d=0.18, fw=0.12, sill=True, mullion=True)
             A.add(box(1.2, 1.2, 0.1), "tile_glazed_yellow", Fw @ M(x, 8.4, 0.08))
-        A.add(box(0.6, 10.0, 0.35), white, Fw @ M(s * 4.6, 5.0, 0.1))
+        A.add_trim(box(0.6, 10.0, 0.35), white, "stone", Fw @ M(s * 4.6, 5.0, 0.1))
         band(A, Fw, -4.75, 4.75, 9.9, 0.6, white, 0.35)
     # the tower: 9.4 m square, three clocks, deep-eaved pyramid roof, finial
-    add(box(9.4, 24.5, zt1 - zt0), wall, M(0, 12.25, (zt0 + zt1) / 2))
+    A.add_trim(box(9.4, 24.5, zt1 - zt0), wall, "plaster", B @ M(0, 12.25, (zt0 + zt1) / 2))
     for fx, fz, ry in ((0, zt1, 0.0), (4.7, (zt0 + zt1) / 2, pi / 2), (-4.7, (zt0 + zt1) / 2, -pi / 2), (0, zt0, pi)):
         F = face(B, fx, fz, ry)
         for x in (-4.3, 4.3):
-            A.add(box(0.8, 10.5, 0.35), white, F @ M(x, 19.0, 0.12))
+            A.add_trim(box(0.8, 10.5, 0.35), white, "stone", F @ M(x, 19.0, 0.12))
         band(A, F, -4.9, 4.9, 13.6, 0.5, white, 0.3)
         band(A, F, -4.9, 4.9, 23.6, 0.9, white, 0.45)
         if ry != pi:
-            oculus(A, F, 0, 19.6, 1.85, blue, white, seg=20, d=0.15, fw=0.35)
-            A.add(cyl(1.45, 1.45, 0.4, 20), "clock_face", F @ M(0, 19.6, 0.2, pi / 2, 0, 0))
+            oculus(A, F, 0, 19.6, 1.85, blue, white, seg=24, d=0.24, fw=0.35)
+            A.add(cyl(1.45, 1.45, 0.08, 24), "clock_face", F @ M(0, 19.6, 0.04, pi / 2, 0, 0))
             for ln, a in ((1.05, 2.1), (0.8, -1.0)):
-                A.add(box(0.1, ln, 0.06), "black", F @ M(0, 19.6, 0.43, 0, 0, a) @ M(0, ln / 2, 0))
-            A.add(box(3.6, 0.6, 0.12), "dark_opening", F @ M(0, 22.3, 0.1))
+                A.add(box(0.1, ln, 0.04), "black", F @ M(0, 19.6, 0.09, 0, 0, a) @ M(0, ln / 2, 0))
+            recessed_rect(A, F, 0, 22.0, 3.6, 0.6, "dark_opening", white, d=0.18, fw=0.12, sill=False, mullion=True)
         else:
-            opening(A, F, 0, 16.0, 1.6, 3.6, "glass_dark", white)
+            opening(A, F, 0, 16.0, 1.6, 3.6, "glass_dark", white, seg=16)
     zc = (zt0 + zt1) / 2
     add(box(12.6, 0.4, 12.6), white, M(0, 24.7, zc))  # the eaves' soffit
     add(lathe([(9.2, 24.9), (0.6, 27.6)], 4, pi / 4), roof, M(0, 0, zc), flat=True)
     add(box(1.4, 1.2, 1.4), white, M(0, 28.0, zc))
-    add(cyl(0.12, 0.35, 3.0, 8), "iron_dark", M(0, 30.1, zc))
-    add(sphere(0.3, 8, 6), "iron_dark", M(0, 29.0, zc))
+    add(cyl(0.12, 0.35, 3.0, 16), "iron_dark", M(0, 30.1, zc))
+    add(sphere(0.3, 16, 10), "iron_dark", M(0, 29.0, zc))
 
     # --- the north, east and west gates: a taller block with a big arch, panels and a cornice -------------------------
     for fx, fz, ry in ((0.0, zb, pi), (xs, 0.0, pi / 2), (-xs, 0.0, -pi / 2)):
         F = face(B, fx, fz, ry)
-        A.add(box(13.0, 11.0, 6.0), wall, F @ M(0, 5.5, -2.6))
-        opening(A, F, 0, 0.0, 5.0, 7.8, "dark_opening", white, seg=8, fw=0.4)
+        A.add_trim(box(13.0, 11.0, 6.0), wall, "plaster", F @ M(0, 5.5, -2.6))
+        opening(A, F, 0, 0.0, 5.0, 7.8, "dark_opening", white, seg=16, fw=0.4)
         for x in (-4.6, 4.6):
             A.add(box(0.8, 10.4, 0.35), white, F @ M(x, 5.2, 0.5))
             A.add(box(1.8, 1.3, 0.12), "tile_glazed_green", F @ M(x * 0.75, 8.8, 0.45))

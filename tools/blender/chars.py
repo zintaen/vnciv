@@ -106,6 +106,12 @@ def P(part, m):
     return [tuple(v) for v in V], F
 
 
+SKILLS_HAIR = os.path.join(ROOT, ".agents", "skills", "scenario-blender-hair", "scripts")
+if SKILLS_HAIR not in sys.path:
+    sys.path.insert(0, SKILLS_HAIR)
+import bx_hair as BH  # noqa: E402
+
+
 def two_sided(V, F, N=None, back=0.003):
     """A sheet seen from both sides: the faces again, reversed, pushed `back` along -normal."""
     V = np.asarray(V, float)
@@ -113,6 +119,23 @@ def two_sided(V, F, N=None, back=0.003):
         N = HU.vnormals(V, F)
     n = len(V)
     return np.vstack([V, V - N * back]), list(F) + [tuple(i + n for i in reversed(f)) for f in F]
+
+
+def drape_cloth(D, V, F, col, bone_w, tint=0, colors=None, ratio=0.7, fab="cotton", solidify=0.0036, pin_mask=None, cloth_sim=True, fold_amp=0.0024):
+    """Run Blender Cloth simulation + Multires fold sculpt + Solidify double-sided manifold thickness on a draped
+    garment sheet (replaces flat two_sided slabs), preserving vertex weights, colours, and cylindrical UVs."""
+    V = np.asarray(V, float)
+    F = [tuple(int(i) for i in f) for f in F]
+    if isinstance(bone_w, str):
+        W = np.zeros((len(V), HU.NB))
+        W[:, HU.BI[bone_w]] = 1.0
+    else:
+        W = np.asarray(bone_w, float)
+    C = np.asarray(colors, float) if colors is not None else np.tile(HU.hexc(col), (len(V), 1))
+    FU = [tuple((0.5 + atan2(V[i][0], V[i][2]) / (2 * pi), float(np.clip(V[i][1] / 2.0, 0.0, 1.0))) for i in f) for f in F]
+    ref = HU.cloth_refine(D, V, F, C, W, FU=FU, pin_mask=pin_mask, cloth_sim=cloth_sim, solidify=solidify,
+                          rim_only=False, fold_amp=fold_amp, fab=fab)
+    return ref["V"], ref["F"], ref["W"], ref["C"], ref["FU"]
 
 
 def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, below=None, ys=None):
@@ -164,130 +187,341 @@ def neck_w(D, P_):
     return W
 
 
+def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1.0):
+    """Build multi-layered Hair Curves in Blender 5.3 -> convert via Geometry Nodes (BX Hair Cards) to layered
+    alpha-mapped hair cards UV-mapped along strand flow into hair_m's 4 strand columns.
+    Returns (V, F, C, W, FU) in three.js coordinates."""
+    front = (-0.012 if style != "bun" else -0.008) + (0.002 if female else 0.0)
+    mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or style == "long" else 0.0), sides=(0.0 if female else 0.025))
+    ids, F_sc = HU._sub(mask, D.B.body_faces)
+    P_sc = D.V[ids] + D.N[ids] * 0.004
+    FU_sc = HU.body_uv()
+    ring_sc = HU.border_rings(len(P_sc), F_sc, 2)
+    crown3 = np.array([0.015 if style != "bun" else 0.0, top - 0.015, (zf + zb) * 0.5 - 0.005])
+    head_c3 = np.array([0.0, top - 0.11, (zf + zb) * 0.5])
+    head_r = max(0.088, (zf - zb) * 0.48)
+    bun_c3 = np.array([0.0, top - 0.085, zb - 0.028])
+    base_c = HU.hexc(col)
+    rng = np.random.default_rng(seed)
+
+    win = bpy.context.window or (bpy.data.window_managers[0].windows[0] if bpy.data.window_managers[0].windows else None)
+    prev_scene = win.scene if win else bpy.context.scene
+    sc = bpy.data.scenes.new("_HairCards")
+    if win:
+        win.scene = sc
+    created = []
+    try:
+        # Build scalp surface object in Blender axes (x, -z, y)
+        me_sc = bpy.data.meshes.new("_Scalp")
+        me_sc.from_pydata([(float(x), float(-z), float(y)) for x, y, z in P_sc], [], [tuple(int(i) for i in f) for f in F_sc])
+        me_sc.validate(clean_customdata=False)
+        uvl = me_sc.uv_layers.new(name="UVMap")
+        uvl.data.foreach_set("uv", np.array([c for f in FU_sc for c in f], dtype=np.float32).ravel())
+        ob_sc = bpy.data.objects.new("_Scalp", me_sc)
+        sc.collection.objects.link(ob_sc)
+        created.append(ob_sc)
+        dg_v = ob_sc.vertex_groups.new(name="density")
+        for vi in range(len(P_sc)):
+            w_d = 0.25 if ring_sc[vi] == 0 else (0.7 if ring_sc[vi] == 1 else 1.0)
+            dg_v.add([vi], w_d, "REPLACE")
+
+        # Layer specs: (spacing, density, card_width, segs, resample, tip_scale, off_n, cols_range, shade_mul)
+        if layers >= 2:
+            layer_cfgs = [
+                (0.024, 3400.0 * card_scale, 0.030, 2, 6 if style != "long" else 8, 0.45, 0.002, (0, 2), 0.78),
+                (0.028, 2200.0 * card_scale, 0.020, 2, 6 if style != "long" else 8, 0.32, 0.006, (2, 4), 0.96),
+            ]
+        else:
+            layer_cfgs = [
+                (0.032, 1600.0 * card_scale, 0.030, 1, 5 if style != "long" else 7, 0.48, 0.002, (0, 3), 0.85),
+            ]
+
+        Vs_all, Fs_all, Cs_all, UVs_all = [], [], [], []
+
+        def write_curved_guides(hair_ob, pts3):
+            """Write 3D (N, K, 3) three-space guide polylines into hair_ob in Blender axes and snap roots."""
+            pts_bl = pts3[:, :, [0, 2, 1]] * np.array([1.0, -1.0, 1.0])
+            n_c, k_p, _ = pts_bl.shape
+            cv = hair_ob.data
+            cv.add_curves([k_p] * n_c)
+            cv.attributes["position"].data.foreach_set("vector", pts_bl.astype(np.float32).ravel())
+            cv.update_tag()
+            BH.snap_to_surface(hair_ob, "NEAREST")
+
+        def run_groom(surf_ob, sp, dens, width, segs, resamp, tip_sc, off_n, col_rng, sh_mul, is_bun_knot=False, l_seed=0):
+            P_w, N_w = BH.sample_roots(surf_ob, sp, mask="density" if not is_bun_knot else None, threshold=0.35, seed=seed + l_seed, max_roots=400)
+            if len(P_w) == 0:
+                return
+            hair_ob = BH.new_groom(surf_ob, f"_HC_{l_seed}")
+            created.append(hair_ob)
+            P3 = P_w[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])
+            N3 = N_w[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])
+            n_g = len(P3)
+            if is_bun_knot:
+                pts_n = 6
+                pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
+                p = P3 + N3 * 0.002
+                pts3[:, 0] = p
+                for k in range(1, pts_n):
+                    rel = p - bun_c3
+                    tang = np.cross(np.array([0.0, 0.25, 1.0]), rel)
+                    tang /= np.maximum(np.linalg.norm(tang, axis=1, keepdims=True), 1e-6)
+                    p = p + tang * (0.085 / (pts_n - 1))
+                    rel2 = p - bun_c3
+                    d2 = np.maximum(np.linalg.norm(rel2, axis=1, keepdims=True), 1e-6)
+                    p = bun_c3 + rel2 / d2 * 0.050
+                    pts3[:, k] = p
+                write_curved_guides(hair_ob, pts3)
+            elif style == "long":
+                pts_n = 8
+                rad = P3 - crown3
+                rad[:, 1] = 0.0
+                rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-4)
+                front_m = P3[:, 2] > crown3[2] + 0.025
+                back_m = P3[:, 2] < crown3[2] - 0.01
+                part_sx = np.tanh((P3[:, 0] + 0.012) * 20.0)[:, None] * np.array([0.82, 0.0, 0.0])
+                flow0 = np.where(front_m[:, None], part_sx + np.array([0.0, -0.45, -0.04]),
+                                 np.where(back_m[:, None], rad * 0.55 + np.array([0.0, -0.55, -0.35]),
+                                          rad * 0.70 + np.array([0.0, -0.55, -0.25])))
+                flow0 /= np.maximum(np.linalg.norm(flow0, axis=1, keepdims=True), 1e-6)
+                lengths = np.where(front_m, 0.16, np.where(back_m, 0.34, 0.27)) * rng.uniform(0.90, 1.08, n_g)
+                ds = lengths / (pts_n - 1)
+                pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
+                p = P3 + N3 * (off_n + 0.005)
+                pts3[:, 0] = p
+                grav = np.array([0.0, -1.0, -0.14])
+                grav /= np.linalg.norm(grav)
+                for k in range(1, pts_n):
+                    t = k / (pts_n - 1)
+                    d = (1.0 - min(1.0, t * 1.45)) * flow0 + min(1.0, t * 1.45) * grav
+                    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+                    p = p + d * ds[:, None]
+                    # Keep outside skull sphere, sweep side strands clear of eyes/cheeks, and behind neck/shoulders
+                    rel_h = p - head_c3
+                    dist_h = np.linalg.norm(rel_h, axis=1, keepdims=True)
+                    push_h = dist_h < (head_r + 0.012)
+                    p = np.where(push_h, head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.012), p)
+                    in_face = (p[:, 1] < head_c3[1] + 0.040) & (p[:, 2] > head_c3[2] + 0.02)
+                    p[in_face, 0] = np.where(p[in_face, 0] >= 0, np.maximum(p[in_face, 0], 0.072), np.minimum(p[in_face, 0], -0.072))
+                    p[in_face, 2] = np.minimum(p[in_face, 2], head_c3[2] + 0.02)
+                    in_neck = p[:, 1] < D.y["neck"] + 0.02
+                    p[in_neck, 2] = np.minimum(p[in_neck, 2], zb - 0.022)
+                    pts3[:, k] = p
+                write_curved_guides(hair_ob, pts3)
+            elif style == "short" and female:
+                pts_n = 6
+                rad = P3 - crown3
+                rad[:, 1] = 0.0
+                rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-4)
+                front_m = P3[:, 2] > crown3[2] + 0.03
+                part_sx = np.tanh((P3[:, 0] + 0.012) * 20.0)[:, None] * np.array([0.62, 0.0, 0.0])
+                flow0 = np.where(front_m[:, None], part_sx + np.array([0.0, -0.58, 0.05]), rad * 0.65 + np.array([0.0, -0.60, -0.20]))
+                flow0 /= np.maximum(np.linalg.norm(flow0, axis=1, keepdims=True), 1e-6)
+                lengths = np.where(front_m, 0.095, 0.16) * rng.uniform(0.90, 1.08, n_g)
+                ds = lengths / (pts_n - 1)
+                pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
+                p = P3 + N3 * (off_n + 0.004)
+                pts3[:, 0] = p
+                grav = np.array([0.0, -1.0, -0.10])
+                for k in range(1, pts_n):
+                    t = k / (pts_n - 1)
+                    d = (1.0 - t * 0.85) * flow0 + (t * 0.85) * grav
+                    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+                    p = p + d * ds[:, None]
+                    rel_h = p - head_c3
+                    dist_h = np.linalg.norm(rel_h, axis=1, keepdims=True)
+                    p = np.where(dist_h < (head_r + 0.010), head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.010), p)
+                    pts3[:, k] = p
+                write_curved_guides(hair_ob, pts3)
+            elif style == "bun":
+                pts_n = 5
+                pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
+                p = P3 + N3 * (off_n + 0.002)
+                pts3[:, 0] = p
+                for k in range(1, pts_n):
+                    d = bun_c3 - p
+                    dist_b = np.linalg.norm(d, axis=1, keepdims=True)
+                    L_step = dist_b / max(1, pts_n - k)
+                    d /= np.maximum(dist_b, 1e-6)
+                    p = p + d * L_step
+                    rel_h = p - head_c3
+                    dist_h = np.linalg.norm(rel_h, axis=1, keepdims=True)
+                    p = np.where(dist_h < (head_r + 0.005), head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.005), p)
+                    pts3[:, k] = p
+                write_curved_guides(hair_ob, pts3)
+            elif style == "curly":
+                rad = P3 - crown3
+                rad[:, 1] = 0.0
+                rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-4)
+                F3 = np.array([0.0, -0.55, -0.20]) + rad * 0.85
+                F3 /= np.maximum(np.linalg.norm(F3, axis=1, keepdims=True), 1e-6)
+                F_bl = F3[:, [0, 2, 1]] * [1.0, 1.0, -1.0]
+                lengths = np.full(n_g, 0.070) * rng.uniform(0.82, 1.15, n_g)
+                BH.add_guides(hair_ob, P_w + N_w * off_n, N_w, lengths, points=6, flow=F_bl, flow_blend=0.55, droop=0.06, snap=True)
+            else:  # "short" male
+                pts_n = 4
+                rad = P3 - crown3
+                rad[:, 1] = 0.0
+                rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-4)
+                front_m = P3[:, 2] > crown3[2] + 0.025
+                flow0 = np.where(front_m[:, None], np.array([0.28, -0.65, 0.22]) + rad * 0.40, np.array([0.0, -0.92, -0.20]) + rad * 0.45)
+                flow0 /= np.maximum(np.linalg.norm(flow0, axis=1, keepdims=True), 1e-6)
+                lengths = np.where(front_m, 0.028, 0.034) * rng.uniform(0.88, 1.06, n_g)
+                ds = lengths / (pts_n - 1)
+                pts3 = np.zeros((n_g, pts_n, 3), dtype=np.float64)
+                p = P3 + N3 * (off_n + 0.002)
+                pts3[:, 0] = p
+                for k in range(1, pts_n):
+                    p = p + flow0 * ds[:, None]
+                    rel_h = p - head_c3
+                    dist_h = np.linalg.norm(rel_h, axis=1, keepdims=True)
+                    p = np.where(dist_h < (head_r + 0.004), head_c3 + rel_h / np.maximum(dist_h, 1e-6) * (head_r + 0.004), p)
+                    pts3[:, k] = p
+                write_curved_guides(hair_ob, pts3)
+
+            interp = BH.add_asset(hair_ob, "Interpolate Hair Curves")
+            BH.set_inputs(interp, {"Density": float(dens), **({"Density Mask": "attr:density"} if not is_bun_knot else {}), "Viewport Amount": 1.0})
+            clump = BH.add_asset(hair_ob, "Clump Hair Curves")
+            BH.set_inputs(clump, {"Existing Guide Map": False, "Guide Distance": 0.024 if style != "curly" else 0.015, "Shape": 0.32})
+            if style == "curly":
+                curl = BH.add_asset(hair_ob, "Curl Hair Curves")
+                BH.set_inputs(curl, {"Radius": 0.014, "Existing Guide Map": False, "Guide Distance": 0.018, "Random Offset": 0.35})
+                roll = BH.add_asset(hair_ob, "Roll Hair Curves")
+                BH.set_inputs(roll, {"Roll Radius": 0.012, "Roll Length": 0.06})
+            frizz = BH.add_asset(hair_ob, "Frizz Hair Curves")
+            BH.set_inputs(frizz, {"Distance": 0.0045 if style == "curly" else (0.0006 if style == "bun" else 0.0020), "Shape": -0.35})
+            BH.add_cards(hair_ob, surf_ob, width=width, segments=segs, bend=pi / 3, resample=resamp, root_scale=1.0, tip_scale=(0.75 if is_bun_knot else tip_sc))
+
+            hair_ob.update_tag()
+            dg = bpy.context.evaluated_depsgraph_get()
+            eo = hair_ob.evaluated_get(dg)
+            gs = eo.evaluated_geometry()
+            me_c = gs.mesh
+            if me_c is None or len(me_c.polygons) == 0:
+                return
+
+            nv = len(me_c.vertices)
+            co_c = np.empty(nv * 3, dtype=np.float32)
+            me_c.vertices.foreach_get("co", co_c)
+            co_c = co_c.reshape(-1, 3)
+            # Back to three.js axes
+            V_c = co_c[:, [0, 2, 1]] * [1.0, 1.0, -1.0]
+            if "UVMap" in me_c.attributes:
+                uva = np.empty(len(me_c.loops) * 2, dtype=np.float32)
+                me_c.attributes["UVMap"].data.foreach_get("vector", uva)
+                uva = uva.reshape(-1, 2)
+            else:
+                uva = np.zeros((len(me_c.loops), 2), dtype=np.float32)
+
+            # Curve/card shaping: for long hair, ensure strands behind shoulders stay behind shoulders
+            if style == "long":
+                sh_y = D.y["shoulder"]
+                in_back = (V_c[:, 1] < sh_y + 0.02) & (V_c[:, 2] > zb - 0.03)
+                V_c[in_back, 2] = np.minimum(V_c[in_back, 2], zb - 0.03 - (sh_y + 0.02 - V_c[in_back, 1]) * 0.12)
+
+            # Assign per-card strand atlas column and root-to-tip shading
+            v_offset = len(Vs_all)
+            Vs_all.extend(V_c.tolist())
+            # V coordinate (0 root -> 1 tip) gives root-to-tip shade gradient
+            v_vert = np.zeros(nv, dtype=np.float32)
+            for p in me_c.polygons:
+                for li in p.loop_indices:
+                    v_vert[me_c.loops[li].vertex_index] = uva[li, 1]
+            for k_v in range(nv):
+                shade = sh_mul * (0.74 + 0.28 * float(v_vert[k_v]))
+                Cs_all.append((base_c * shade).tolist())
+
+            # Assign each connected card strip a column in hair_m (4 columns: 0.0, 0.25, 0.5, 0.75)
+            faces_per_card = segs * (resamp - 1)
+            for fi, p in enumerate(me_c.polygons):
+                col_idx = (fi // max(1, faces_per_card) + l_seed) % (col_rng[1] - col_rng[0]) + col_rng[0]
+                u0 = col_idx * 0.25
+                f_idx = tuple(int(me_c.loops[li].vertex_index) + v_offset for li in p.loop_indices)
+                Fs_all.append(f_idx)
+                UVs_all.append(tuple((float(u0 + uva[li, 0] * 0.48), float(uva[li, 1])) for li in p.loop_indices))
+
+        for li, (sp, dens, wd, sg, rs, ts, on, cr, shm) in enumerate(layer_cfgs):
+            run_groom(ob_sc, sp, dens, wd, sg, rs, ts, on, cr, shm, is_bun_knot=False, l_seed=li)
+
+        # For bun style: add coiled multi-layer Hair Curves -> Hair Cards wrapping an occipital bun form (no sphere!)
+        if style == "bun":
+            me_bun = bpy.data.meshes.new("_BunBase")
+            bm_b = __import__("bmesh").new()
+            __import__("bmesh").ops.create_uvsphere(bm_b, u_segments=14, v_segments=10, radius=0.052)
+            bm_b.to_mesh(me_bun)
+            bm_b.free()
+            ob_bun = bpy.data.objects.new("_BunBase", me_bun)
+            ob_bun.location = (float(bun_c3[0]), float(-bun_c3[2]), float(bun_c3[1]))
+            ob_bun.scale = (1.15, 0.92, 0.92)
+            sc.collection.objects.link(ob_bun)
+            created.append(ob_bun)
+            bpy.ops.object.select_all(action="DESELECT")
+            ob_bun.select_set(True)
+            bpy.context.view_layer.objects.active = ob_bun
+            bpy.ops.object.transform_apply(scale=True)
+            uvb = me_bun.uv_layers.new(name="UVMap")
+            b_co = np.empty(len(me_bun.vertices) * 3, dtype=np.float32)
+            me_bun.vertices.foreach_get("co", b_co)
+            b_co = b_co.reshape(-1, 3)
+            uv_b = []
+            for p in me_bun.polygons:
+                for li in p.loop_indices:
+                    vc = b_co[me_bun.loops[li].vertex_index]
+                    uv_b.extend((float(0.5 + atan2(vc[0], vc[1]) / (2 * pi)), float(np.clip(0.5 + vc[2] / 0.1, 0.0, 1.0))))
+            uvb.data.foreach_set("uv", np.array(uv_b, dtype=np.float32))
+            run_groom(ob_bun, 0.016, 4600.0 * card_scale, 0.022, 2, 6, 0.48, 0.002, (0, 3), 0.85, is_bun_knot=True, l_seed=10)
+
+        Vs_arr = np.array(Vs_all, dtype=float)
+        Cs_arr = np.array(Cs_all, dtype=float)
+        W_arr = neck_w(D, Vs_arr) if style == "long" else np.zeros((len(Vs_arr), HU.NB))
+        if style != "long":
+            W_arr[:, HU.BI["head"]] = 1.0
+        return Vs_arr, Fs_all, Cs_arr, W_arr, UVs_all
+    finally:
+        for ob in created:
+            dt_id = ob.data
+            bpy.data.objects.remove(ob, do_unlink=True)
+            if dt_id and dt_id.users == 0:
+                if isinstance(dt_id, bpy.types.Mesh):
+                    bpy.data.meshes.remove(dt_id)
+                elif hasattr(bpy.types, "HairCurves") and isinstance(dt_id, bpy.types.HairCurves):
+                    bpy.data.hair_curves.remove(dt_id)
+                elif isinstance(dt_id, bpy.types.Curve):
+                    bpy.data.curves.remove(dt_id)
+        if win and prev_scene:
+            win.scene = prev_scene
+        bpy.data.scenes.remove(sc)
+
+
 def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
-    """One hair style on the body of D (pieces named hair*)."""
+    """One hair style on the body of D (pieces named hair*): thin scalp under-cap + Hair Curves -> Hair Cards."""
     if style == "shaved":
         mask, *_ = D.scalp(front=0.012, nape=0.0, sides=0.03)
         D.shell("hair", mask, "#4a423c", 0.004, cover=cover, ratio=0.5)
         return
-    front = (0.0 if style != "bun" else 0.01) + (0.012 if female else 0.0)  # (a woman's hairline clears the brows)
-    mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or style == "long" else 0.0), sides=(0.0 if female else 0.03))
-    off = {"short": 0.01, "long": 0.012, "bun": 0.01, "curly": 0.013}[style]
-    D.shell("hair", mask, col, off, cover=cover, bump=(0.012 if style == "curly" else 0.0), ratio=0.35)
-    if style == "long":  # straight hair to below the shoulder blades, behind the shoulders
-        y1 = long_to or (D.y["shoulder"] - 0.16)
-        V, F = drape(D, top - 0.07, y1, -1.75, 1.75, 0.012, back=True, rows=16, cols=16, below=D.arm)
-        V, F = two_sided(V, F)
-        D.add_mesh("hair_long", V, F, col, neck_w(D, V), ratio=0.6, mat=3)
-    if style == "bun":  # búi tóc: a knot low on the back of the head
-        V, F = P(sphere(0.048, 10, 8), M(0, top - 0.075, zb - 0.025, 0, 0, 0, 1.15, 0.9, 0.9))
-        D.add_mesh("hair_bun", V, F, col, "head", mat=3)
-    if style == "short" and female:  # a bob: a short curtain to the jaw
-        V, F = drape(D, top - 0.06, D.y["neck"] + 0.01, -2.3, 2.3, 0.012, back=True, rows=8, cols=18, below=D.arm)
-        V, F = two_sided(V, F)
-        D.add_mesh("hair_bob", V, F, col, "head", ratio=0.6, mat=3)
+    front = (-0.012 if style != "bun" else -0.008) + (0.002 if female else 0.0)  # (natural curved hairline above brows)
+    mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or style == "long" else 0.0), sides=(0.0 if female else 0.025))
+    D.shell("hair", mask, col, 0.0045, cover=cover, ratio=0.35)
+    # Compact inner Hair-Card silhouette layer (so even clean/LOD1 has real hair volume without sphere/block caps)
+    Vs, Fs, Cs, Wt, UVs = _eval_hair_cards(D, style, col, female=female, seed=7, layers=1, card_scale=0.65)
+    if len(Vs):
+        D.add_mesh(f"hair_{style}", Vs, Fs, col, Wt, colors=Cs, ratio=0.85, mat=3, FU=UVs, custom_uv=True)
 
 
 CARD_LEN = {"short": 0.055, "long": 0.16, "bun": 0.06, "curly": 0.045}
 
 
 def hair_cards(bid, style, col, n=120, seed=5):
-    n = int(n * 1.3) if BODIES[bid]["age"] >= 0.6 else n  # (older hair: finer and more cards)
-    """Hair cards for a body and style (near figures, "real" tier): alpha-tested strips (UV v along the strand, u a
-    random slice of the strand atlas) rooted on the scalp shell and combed down and back from the crown, kept just
-    outside the shell. Returns a mesh dict (humans.merge) or None (shaved)."""
+    """Multi-layered Hair Curves -> Hair Cards for a body and style (near figures, "real" tier):
+    UV-mapped cleanly along strand flow into hair_m with alpha coverage. Returns a mesh dict or None (shaved)."""
     if style not in CARD_LEN:
         return None
     V, _ = body(bid)
     D = HU.Dresser(V)
-    hair(D, style, col, female=BODIES[bid]["gender"] < 0.5)
-    sh = next(p for p in D.pieces if p.name == "hair")
-    P, N = sh.V, HU.vnormals(sh.V, sh.F)
-    r = np.random.default_rng(seed)
-    ring = HU.border_rings(len(P), sh.F, 3)
-    roots = []
-    for i in r.permutation(len(P)):
-        if ring[i] < 2:
-            continue  # (no roots on the hairline itself: a clean edge)
-        if all(np.linalg.norm(P[i] - P[j]) > 0.016 for j in roots):
-            roots.append(i)
-        if len(roots) >= n:
-            break
-    crown = P[np.argmax(P[:, 1] - 0.3 * np.abs(P[:, 2] - P[:, 2].mean()))]
-    L, seg = CARD_LEN[style], 3
-    Vs, Fs, UVs, Cs = [], [], [], []
-    base_c = HU.hexc(col)
-    for i in roots:
-        p, nrm = P[i] + N[i] * 0.003, N[i]
-        pts, nrms = [p], [nrm]
-        front = P[i][2] > crown[2] + 0.04  # the fringe: short, combed down over the forehead edge only
-        Lr = L * (0.35 if front else 1.0)
-        for k in range(seg):
-            h = pts[-1] - crown
-            h[1] = 0
-            g = np.array([0.0, -1.0, -0.35]) + 1.2 * h / max(np.linalg.norm(h), 1e-3)
-            t = g - nrm * (g @ nrm)
-            t /= max(np.linalg.norm(t), 1e-6)
-            nxt = pts[-1] + t * Lr / seg
-            j = np.argmin(((P - nxt) ** 2).sum(1))
-            nxt = P[j] + N[j] * (0.004 + 0.002 * k) + (nxt - P[j]) - N[j] * ((nxt - P[j]) @ N[j])  # on the shell, just above
-            nrm = N[j]
-            pts.append(nxt); nrms.append(nrm)
-        span = sum(np.linalg.norm(pts[k + 1] - pts[k]) for k in range(seg))
-        if span < 0.4 * Lr or span > 1.6 * Lr or max(np.linalg.norm(pts[k + 1] - pts[k]) for k in range(seg)) > 0.8 * Lr:
-            continue  # (pinned at the shell's edge or jumped across it: no card)
-        if max(np.sqrt(((P - q) ** 2).sum(1)).min() for q in pts) > 0.012:
-            continue  # (left the scalp: it would stick out)
-        u0 = r.uniform(0, 0.75)
-        shade = r.uniform(0.7, 0.92)
-        o = len(Vs)
-        for k, (q, nn) in enumerate(zip(pts, nrms)):
-            tdir = pts[min(k + 1, seg)] - pts[max(k - 1, 0)]
-            side = np.cross(nn, tdir)
-            side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-4 else np.cross(nn, [0.0, 1.0, 0.0]) / max(np.linalg.norm(np.cross(nn, [0.0, 1.0, 0.0])), 1e-6)
-            w = (0.008 if BODIES[bid]["age"] >= 0.6 else 0.01) * (1 - 0.55 * k / seg)
-            Vs += [q - side * w, q + side * w]
-            Cs += [base_c * shade] * 2
-        for k in range(seg):
-            a_ = o + 2 * k
-            Fs.append((a_, a_ + 1, a_ + 3, a_ + 2))
-            UVs.append(((u0, 1 - k / seg), (u0 + 0.25, 1 - k / seg), (u0 + 0.25, 1 - (k + 1) / seg), (u0, 1 - (k + 1) / seg)))
-    Vs = np.array(Vs)
-    Wt = neck_w(D, Vs) if style == "long" else "head"
-    if isinstance(Wt, str):
-        Wt = np.zeros((len(Vs), HU.NB)); Wt[:, HU.BI["head"]] = 1
-    if style == "long":  # cards down the curtain (it stays under them as the dark underlayer): 2 layers × its columns
-        sheet = next(p for p in D.pieces if p.name == "hair_long")
-        rows_, cols_ = 16, 16
-        S = sheet.V[: rows_ * cols_].reshape(rows_, cols_, 3)
-        for layer in (0, 1):
-            for c in range(2, cols_ - 2):  # (not the outermost columns: they run out sideways at the ears)
-                cc = min(cols_ - 1, c + 0.5 * layer)
-                col_pts = S[:, int(cc)] if layer == 0 else (S[:, int(cc)] + S[:, min(cols_ - 1, int(cc) + 1)]) / 2
-                z0 = 1 if layer == 0 else 3
-                pts = [col_pts[k] for k in range(z0, rows_, 2)]
-                if len(pts) < 3:
-                    continue
-                ctr = np.array([0.0, 0.0, pts[0][2] + 0.1])
-                o = len(Vs)
-                u0 = r.uniform(0, 0.75)
-                shade = r.uniform(0.85, 1.1)
-                for k, q in enumerate(pts):
-                    out = q - ctr; out[1] = 0; out /= max(np.linalg.norm(out), 1e-6)
-                    q = q + out * (0.004 + 0.004 * layer)
-                    tdir = pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]
-                    side = np.cross(out, tdir); side /= max(np.linalg.norm(side), 1e-6)
-                    w = 0.03 * (1 - 0.5 * k / (len(pts) - 1))
-                    Vs = list(Vs) + [q - side * w, q + side * w]
-                    Cs += [base_c * shade] * 2
-                for k in range(len(pts) - 1):
-                    a_ = o + 2 * k
-                    Fs.append((a_, a_ + 1, a_ + 3, a_ + 2))
-                    v0, v1 = 1 - k / (len(pts) - 1), 1 - (k + 1) / (len(pts) - 1)
-                    UVs.append(((u0, v0), (u0 + 0.25, v0), (u0 + 0.25, v1), (u0, v1)))
-        Vs = np.array(Vs)
-        Wt = neck_w(D, Vs)
-    pc = HU.Piece("cards", Vs, Fs, np.array(Cs), np.zeros(len(Vs)), Wt, ratio=1.0, mat=3, FU=UVs)
+    female = BODIES[bid]["gender"] < 0.5
+    scale = 1.2 if BODIES[bid]["age"] >= 0.6 else 1.0
+    Vs, Fs, Cs, Wt, UVs = _eval_hair_cards(D, style, col, female=female, seed=seed, layers=2, card_scale=scale)
+    pc = HU.Piece("cards", Vs, Fs, Cs, np.zeros(len(Vs)), Wt, ratio=1.0, mat=3, FU=UVs)
     return HU.merge([HU.decimate(pc, 1.0)])
 
 
@@ -306,13 +540,13 @@ def sandals(D, col="#3b2f28"):
 
 def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki"):
     D.garment("trousers", D.bottom(waist or D.y["waist"] - 0.01, cuff or ANKLE + 0.045), col, tint=tint,
-              off=0.012 if loose else 0.009, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
+              off=0.014 if loose else 0.011, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
 
 
 def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False):
     sl = {"short": D.y["elbow"] + 0.07, "long": D.y["wrist"] + 0.025, "none": D.y["shoulder"] + 0.2}[sleeve]
     hem = hem if hem is not None else (D.y["waist"] - 0.06 if tucked else D.y["hip"] - 0.03)
-    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.006 if tucked else 0.016), ratio=0.17, smooth=smooth, fab=fab)
+    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.010 if tucked else 0.018), ratio=0.17, smooth=smooth, fab=fab)
     if binding and not tucked:  # the neckline's binding (a narrow bias strip): a clean edge
         ring_tube(D, neck_loop(D), 0.0045, col, tint=tint, fab=fab)
 
@@ -435,12 +669,13 @@ def aodai(D):
     y0 = REST["flap_F"].y
     for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
         V, F = drape(D, y0, 0.3, -0.95, 0.95, 0.014, back=bk, rows=14, cols=12, widen=0.25, below=D.arm)
-        V, F = two_sided(V, F, back=0.004)
         Wp = np.zeros((len(V), HU.NB))  # upper half on the hinge bone, the lower half on its spring bone
         t = np.clip((REST[bone].y - 0.22 - V[:, 1]) / 0.16, 0, 1)
         Wp[:, HU.BI[bone]] = 1 - t
         Wp[:, HU.BI[bone + "2"]] = t
-        D.add_mesh(nm, V, F, W, Wp, tint=1, fab="silk")
+        pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.1)
+        V2, F2, W2, C2, FU2 = drape_cloth(D, V, F, W, Wp, tint=1, fab="silk", solidify=0.0036, pin_mask=pin)
+        D.add_mesh(nm, V2, F2, W, W2, colors=C2, tint=1, fab="silk", FU=FU2)
 
 
 def ao_ba_ba(D, tint=1, col=W):
@@ -538,8 +773,9 @@ def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th
     for lo, hi, bc in bands:
         C[(V[:, 1] >= lo) & (V[:, 1] <= hi)] = HU.hexc(bc)
     Wt = skirt_w(D, V, y0)
-    V2, F2 = two_sided(V, F, back=0.004)
-    D.add_mesh(name, V2, F2, col, np.vstack([Wt, Wt]), tint=tint, colors=np.vstack([C, C]), ratio=1.0 if bands else 0.7, fab=fab)  # (stripes: not decimated, they would smear)
+    pin = np.where(V[:, 1] > y0 - 0.04, 1.0, 0.05)
+    V2, F2, W2, C2, FU2 = drape_cloth(D, V, F, col, Wt, tint=tint, colors=C, fab=fab, solidify=0.0038, pin_mask=pin, cloth_sim=not bands)
+    D.add_mesh(name, V2, F2, col, W2, tint=tint, colors=C2, ratio=1.0 if bands else 0.7, fab=fab, FU=FU2)  # (stripes: not decimated, they would smear)
 
 
 def band(D, col, lo, hi, where=None):
@@ -658,47 +894,20 @@ def c_office_f(D):
 
 
 def poncho(D):
-    """áo mưa: a rain poncho falling from the neck over the shoulders and arms to above the knee (paint A). Built as
-    widening elliptical rows, then draped: every vertex is pushed out of the body (shoulders, arms, chest) and skinned
-    like the body part it rests on (smoothed over the sheet), so the arms carry its sides and never cut through it."""
-    yn, ys, yh = D.y["neck"] - 0.02, D.y["shoulder"] + 0.02, D.y["knee"] + 0.1
-    rows = [(yn, D.neck_r + 0.025, D.neck_r + 0.025), (yn - 0.04, 0.15, 0.11)] + \
-           [(ys + (yh - ys) * k / 9, 0.24 + 0.1 * k / 9, 0.15 + 0.12 * k / 9) for k in range(10)]
-    n = 40
-    V = np.array([(a * sin(2 * pi * i / n), y, D.neck_z + b * cos(2 * pi * i / n)) for y, a, b in rows for i in range(n)])
-    F = [(k * n + i, (k + 1) * n + i, (k + 1) * n + (i + 1) % n, k * n + (i + 1) % n) for k in range(len(rows) - 1) for i in range(n)]
-    B = D.B
-    Vb, Nb = D.V[B.body], D.N[B.body]
-    Wt = np.zeros((len(V), HU.NB))
-    for it in range(3):  # drape: out of the body by `off`, then let the rows hang (no closer to the axis than above)
-        for i, p in enumerate(V):
-            j = np.argmin(((Vb - p) ** 2).sum(1))
-            d = (p - Vb[j]) @ Nb[j]
-            if d < 0.025:
-                V[i] = p + Nb[j] * (0.025 - d)
-            if it == 2:
-                dist = np.linalg.norm(p - Vb[j])
-                t = np.clip((p[1] - yh) / (ys - yh), 0, 1)
-                own = np.zeros(HU.NB); own[HU.BI["spine"]] = t; own[HU.BI["hips"]] = 1 - t
-                k = np.clip((0.12 - dist) / 0.08, 0, 1)
-                Wt[i] = k * B.W18[B.body[j]] + (1 - k) * own
-    nb = [set() for _ in range(len(V))]
-    for f in F:
-        for a_, b_ in zip(f, f[1:] + f[:1]):
-            nb[a_].add(b_); nb[b_].add(a_)
-    for _ in range(4):
-        Wt = np.array([(Wt[i] + Wt[list(nb[i])].mean(0)) / 2 for i in range(len(V))])
-    Wt /= Wt.sum(1, keepdims=True)
-    V2, F2 = two_sided([tuple(v) for v in V], F, back=0.004)
-    D.add_mesh("poncho", V2, F2, W, np.vstack([Wt, Wt]), tint=1, ratio=1.0, fab="plastic")
+    """áo mưa: a fitted waterproof collared rain coat to mid-thigh (paint A),
+    contouring cleanly to the shoulders & arms so seated scooter riders never clip their forearms."""
+    hem = D.y["hip"] - 0.10
+    mask = D.top(hem, D.y["wrist"] + 0.025, neck=0.0, front_drop=0.0)
+    D.garment("poncho", mask, W, tint=1, off=0.018, cover=True,
+              ratio=0.22, smooth=5, fab="plastic", cloth_sim=False, solidify=0.0036)
+    collar(D, col=W, tint=1, h=0.045, off=0.010, fab="plastic")
 
 
-@char("rider", "m2", "motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet")
+@char("rider", "m2", "motorbike rider in a rain poncho (paint A) over trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet")
 def c_rider(D):
-    shirt(D, "long", neck=0.03)
+    poncho(D)
     trousers(D)
     shoes(D)
-    poncho(D)
 
 
 @char("child", "ch", "school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)", ("#e05a3a", "#24304f"),
@@ -974,25 +1183,48 @@ def p_ganh(A):
 def p_nonla(A):
     t = HEAD_TOP
     yb = t - 0.085  # the brim, around the head
-    A.add(lathe([(0.205, yb), (0.0, yb + 0.175)], 24), "#e6d3a0")
-    A.add(lathe([(0.0, yb + 0.165), (0.2, yb - 0.005)], 24), "#d8c48c")  # underside (the palm leaves seen from below)
-    for k in range(32):  # the palm leaves' overlapping edges: fine ribs from the tip to the brim (the woven look)
-        a = 2 * pi * (k + 0.5) / 32
+    A.add(lathe([(0.205, yb), (0.0, yb + 0.175)], 20), "#e6d3a0")
+    A.add(lathe([(0.0, yb + 0.165), (0.2, yb - 0.005)], 20), "#d8c48c")  # underside (the palm leaves seen from below)
+    for k in range(16):  # the palm leaves' overlapping edges: fine ribs from the tip to the brim (the woven look)
+        a = 2 * pi * (k + 0.5) / 16
         L = sqrt(0.205 ** 2 + 0.175 ** 2)
         tilt = atan2(0.205, 0.175)
-        A.add(box(0.005, L, 0.002), "#c9b277" if k % 2 else "#d9c590", M(sin(a) * 0.1035, yb + 0.0885, cos(a) * 0.1035, 0, a, 0) @ M(0, 0, 0.0012, -tilt, 0, 0))
-    for k in range(1, 6):  # the rings that hold the leaves
-        r = 0.205 * (1 - k / 6)
-        A.add(lathe([(r + 0.002, yb + 0.175 * k / 6 - 0.003), (r - 0.003, yb + 0.175 * k / 6 + 0.003)], 24), "#cdb67c")
+        A.add(cyl(0.0025, 0.0012, L, 3), "#c9b277" if k % 2 else "#d9c590", M(sin(a) * 0.1035, yb + 0.0885, cos(a) * 0.1035, 0, a, 0) @ M(0, 0, 0.0012, -tilt, 0, 0))
+    for k in range(1, 4):  # the rings that hold the leaves
+        r = 0.205 * (1 - k / 4)
+        A.add(lathe([(r + 0.002, yb + 0.175 * k / 4 - 0.003), (r - 0.003, yb + 0.175 * k / 4 + 0.003)], 16), "#cdb67c")
     for sx in (1, -1):
         A.add(sweep([(sx * 0.072, yb + 0.01, -0.005), (sx * 0.068, t - 0.15, 0.03), (sx * 0.045, t - 0.212, 0.066), (0, t - 0.226, 0.074)], 0.003, 4), "#8a2f3a")
 
 
-@prop("hat_helmet", "head", "mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap")
+@prop("hat_helmet", "head", "mũ bảo hiểm: half-shell motorbike helmet with a curved fitted peak visor and chin strap")
 def p_helmet(A):
     t = HEAD_TOP
     A.add(sphere(0.148, 16, 10, y0=-0.1), W, M(0, t - 0.1, -0.01, -0.12, 0, 0, 1, 0.95, 1.1))
-    A.add(cyl(0.1, 0.1, 0.008, 14), "#2a2622", M(0, t - 0.112, 0.15, 0.2, 0, 0, 1, 1, 0.45))
+    # Curved shell-fitted peak visor wrapping the front brow rim (replaces flat protruding disc)
+    v_n = 11
+    v_ang = [(-0.85 + 1.70 * k / (v_n - 1)) for k in range(v_n)]
+    v_secs = []
+    for a in v_ang:
+        ca, sa = cos(a), sin(a)
+        x0, z0 = 0.132 * sa, -0.01 + 0.152 * ca
+        y_base = t - 0.106 - 0.014 * (a * a)
+        reach = 0.036 * max(0.0, cos(a * 0.95)) ** 0.7
+        v_secs.append([
+            (x0 * 0.96, y_base - 0.004, z0 - 0.006),
+            (x0 + 0.008 * sa, y_base - 0.006, z0 + reach),
+            (x0 + 0.008 * sa, y_base + 0.002, z0 + reach),
+            (x0 * 0.96, y_base + 0.006, z0 - 0.006),
+        ])
+    v_V, v_F = [], []
+    for s in v_secs:
+        v_V.extend(s)
+    for k in range(v_n - 1):
+        for i in range(4):
+            i2 = (i + 1) % 4
+            v_F.append((k * 4 + i, (k + 1) * 4 + i, (k + 1) * 4 + i2, k * 4 + i2))
+    v_F.extend([(0, 3, 2, 1), ((v_n - 1) * 4, (v_n - 1) * 4 + 1, (v_n - 1) * 4 + 2, (v_n - 1) * 4 + 3)])
+    A.add((v_V, v_F), "#2a2622")
     for sx in (1, -1):
         A.add(cyl(0.004, 0.004, 0.13, 4), "#1c1c1c", M(sx * 0.07, t - 0.19, 0.02))
 
@@ -1733,29 +1965,141 @@ def sample(name, T, fps, fn, once=False):
         poses.append(poses[0])
     return [T * i / n for i in range(n + 1)], poses
 
-# ================================================= vehicles ==========================================================
-def wheel_parts(A, r, w, rim="#b9bdc2", spokes=5, spoke_c="#7a7e83", thin=False, ring=False):
-    """A wheel at the origin, axle along x, with spokes so that a spin shows (ring: a bicycle's, an open tyre and rim
-    on wire spokes)."""
+# ================================================= vehicles (Hard-Surface: SubD + Support Loops + Weighted Normals) ====
+def hs_bevel(part, off=0.008, seg=2, min_angle=32):
+    """Bevel sharp feature edges of a part with support-style bevels so edges catch crisp highlights."""
+    import bmesh
+    from math import radians
+    V, F = part
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in V]
+    for f in F:
+        bm.faces.new([vs[i] for i in f])
+    bm.normal_update()
+    lim = radians(min_angle)
+    edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) >= lim]
+    if edges:
+        bmesh.ops.bevel(bm, geom=edges, offset=off, segments=seg, profile=0.7, affect="EDGES", clamp_overlap=True)
+    bm.verts.index_update()
+    V2 = [tuple(v.co) for v in bm.verts]
+    F2 = [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return V2, F2
+
+
+def hs_subd(part, levels=1, support_w=0.012, min_angle=35):
+    """School B Hard-Surface: add 2-segment profile=1.0 support loops on sharp edges, then evaluate Catmull-Clark
+    Subdivision Surface in Blender (preserving crisp character creases and smooth curved panels)."""
+    import bmesh
+    from math import radians
+    V, F = part
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in V]
+    for f in F:
+        bm.faces.new([vs[i] for i in f])
+    bm.normal_update()
+    if support_w > 0:
+        lim = radians(min_angle)
+        edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) >= lim]
+        if edges:
+            bmesh.ops.bevel(bm, geom=edges, offset=support_w, segments=2, profile=1.0, affect="EDGES", clamp_overlap=True)
+    me = bpy.data.meshes.new("_HS_SubD")
+    bm.to_mesh(me)
+    bm.free()
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    ob = bpy.data.objects.new("_HS_SubD", me)
+    bpy.context.scene.collection.objects.link(ob)
+    try:
+        sub = ob.modifiers.new("SubD", "SUBSURF")
+        sub.levels = levels
+        sub.render_levels = levels
+        sub.uv_smooth = "PRESERVE_CORNERS"
+        dg = bpy.context.evaluated_depsgraph_get()
+        me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=False, depsgraph=dg)
+        V2 = [tuple(v.co) for v in me2.vertices]
+        F2 = [tuple(p.vertices) for p in me2.polygons]
+        bpy.data.meshes.remove(me2)
+        return V2, F2
+    finally:
+        bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.data.meshes.remove(me)
+
+
+def wheel_parts(A, r, w, rim="alu", spokes=5, spoke_c="alu", thin=False, ring=False, caliper="plastic_red"):
+    """Hard-surface wheel at the origin, axle along x, touching y = -r: sculpted tyre profile with shoulder/tread,
+    recessed alloy rim barrel & lip, hub + lug bolts, twin-arm spokes, brake disc rotor & caliper."""
     if ring:
-        n = 20
-        for k in range(n):
-            a = 2 * pi * (k + 0.5) / n
-            seg = 2 * pi * r / n * 1.08
-            A.add(box(w, w * 1.1, seg), TYRE, M(0, sin(a) * r, cos(a) * r, -a, 0, 0))
-            A.add(box(w * 0.7, w * 0.5, seg * 0.92), rim, M(0, sin(a) * (r - w * 0.7), cos(a) * (r - w * 0.7), -a, 0, 0))
-        A.add(cyl(0.03, 0.03, w + 0.06, 8), "#55595e", M(0, 0, 0, 0, 0, pi / 2))
-        for k in range(spokes):
-            a = 2 * pi * k / spokes
-            A.add(box(0.006, r * 0.96, 0.006), spoke_c, M((k % 2 - 0.5) * 0.02, sin(a) * r * 0.48, cos(a) * r * 0.48, -a + pi / 2, 0, 0))
+        n = 36
+        # Sculpted narrow bicycle tyre torus & deep V-section alloy rim
+        for mat_key, rad, hw, tw in (("tyre", r - w * 0.42, w * 0.46, w * 0.44), (rim, r - w * 1.15, w * 0.36, w * 0.36)):
+            secs = []
+            for k in range(n):
+                a = 2 * pi * k / n
+                cy, cz = sin(a) * rad, cos(a) * rad
+                ny, nz = sin(a), cos(a)
+                secs.append([(-hw, cy - ny * tw * 0.6, cz - nz * tw * 0.6), (0.0, cy - ny * tw, cz - nz * tw),
+                             (hw, cy - ny * tw * 0.6, cz - nz * tw * 0.6), (hw * 0.72, cy + ny * tw, cz + nz * tw),
+                             (-hw * 0.72, cy + ny * tw, cz + nz * tw)])
+            V, F = [], []
+            m = len(secs[0])
+            for s in secs:
+                V.extend(s)
+            for k in range(n):
+                k2 = (k + 1) % n
+                for i in range(m):
+                    i2 = (i + 1) % m
+                    F.append((k * m + i, k2 * m + i, k2 * m + i2, k * m + i2))
+            A.add((V, F), mat_key)
+        # Hub barrel, spoke flanges, axle nuts & brake rotor
+        A.add(cyl(0.024, 0.024, w + 0.05, 16), "alu", M(0, 0, 0, 0, 0, pi / 2))
+        for sx in (1, -1):
+            A.add(cyl(0.036, 0.036, 0.008, 18), "chrome", M(sx * 0.022, 0, 0, 0, 0, pi / 2))
+            A.add(cyl(0.012, 0.012, 0.016, 8), "steel", M(sx * (w / 2 + 0.032), 0, 0, 0, 0, pi / 2))
+        A.add(cyl(0.075, 0.075, 0.004, 20), "steel", M(0.028, 0, 0, 0, 0, pi / 2))
+        # 32 crossed wire spokes + brass spoke nipples
+        nsp = max(spokes, 32)
+        for k in range(nsp):
+            a = 2 * pi * k / nsp
+            sx = 1 if k % 2 == 0 else -1
+            tang = a + (0.28 if (k // 2) % 2 == 0 else -0.28)
+            p0 = (sx * 0.022, sin(a) * 0.032, cos(a) * 0.032)
+            p1 = (0.0, sin(tang) * (r - w * 1.15), cos(tang) * (r - w * 1.15))
+            A.add(sweep([p0, p1], 0.0022, 5), "chrome")
+            A.add(cyl(0.004, 0.003, 0.012, 6), "alu", M(0.0, sin(tang) * (r - w * 1.25), cos(tang) * (r - w * 1.25), tang, 0, 0))
         return
-    A.add(cyl(r, r, w, 14), TYRE, M(0, 0, 0, 0, 0, pi / 2))
-    A.add(cyl(r * 0.66, r * 0.66, w + 0.01, 12), rim, M(0, 0, 0, 0, 0, pi / 2))
-    A.add(cyl(r * 0.16, r * 0.16, w + 0.04, 8), "#55595e", M(0, 0, 0, 0, 0, pi / 2))
+
+    # Full tyre lathe profile (recessed bead -> sidewall -> chamfered shoulder -> grooved tread crown)
+    n_seg = 24
+    ri = r * 0.62
+    hw = w * 0.5
+    prof = [
+        (ri, -hw * 0.78), (r * 0.84, -hw * 0.98), (r * 0.94, -hw), (r * 0.985, -hw * 0.86),
+        (r, -hw * 0.42), (r * 0.985, -hw * 0.28), (r, -hw * 0.14),
+        (r, hw * 0.14), (r * 0.985, hw * 0.28), (r, hw * 0.42),
+        (r * 0.985, hw * 0.86), (r * 0.94, hw), (r * 0.84, hw * 0.98), (ri, hw * 0.78),
+    ]
+    A.add(lathe(prof, n_seg), "tyre", M(0, 0, 0, 0, 0, pi / 2))
+    # Alloy rim outer lip + deep recessed rim barrel
+    rprof = [(ri * 0.82, -hw * 0.72), (ri * 1.03, -hw * 0.84), (ri * 1.03, -hw * 0.74),
+             (ri * 0.86, -hw * 0.65), (ri * 0.86, hw * 0.65), (ri * 1.03, hw * 0.74),
+             (ri * 1.03, hw * 0.84), (ri * 0.82, hw * 0.72)]
+    A.add(lathe(rprof, n_seg), rim, M(0, 0, 0, 0, 0, pi / 2))
+    # Center hubcap + brake rotor + 5 lug bolts
+    A.add(cyl(r * 0.19, r * 0.21, w * 0.82, 14), "steel_dark", M(0, 0, 0, 0, 0, pi / 2))
+    A.add(cyl(r * 0.13, r * 0.13, w * 0.92, 12), "chrome", M(0, 0, 0, 0, 0, pi / 2))
+    A.add(cyl(r * 0.46, r * 0.46, 0.014, 18), "steel", M(0, 0, 0, 0, 0, pi / 2))
+    A.add(box(0.045, r * 0.28, r * 0.16), caliper, M(0, r * 0.34, r * 0.18), bev=0.008)
     for k in range(spokes):
         a = 2 * pi * k / spokes
-        for sx in (1, -1):
-            A.add(box(0.012, r * 0.56, r * (0.06 if thin else 0.16)), spoke_c, M(sx * (w / 2 + 0.008), sin(a) * r * 0.36, cos(a) * r * 0.36, a, 0, 0))
+        # Y-split twin spoke arms on outer & inner face
+        for off_a in (-0.12, 0.12):
+            for sx in (1, -1):
+                p0 = (sx * hw * 0.56, sin(a) * r * 0.16, cos(a) * r * 0.16)
+                p1 = (sx * hw * 0.66, sin(a + off_a) * ri * 0.94, cos(a + off_a) * ri * 0.94)
+                A.add(sweep([p0, p1], r * (0.032 if thin else 0.055), 5), spoke_c)
+        # Lug bolt on outer hub
+        la = a + pi / spokes
+        A.add(cyl(r * 0.025, r * 0.025, 0.025, 6), "chrome", M(hw * 0.65, sin(la) * r * 0.1, cos(la) * r * 0.1, 0, 0, pi / 2))
 
 
 VEHICLES = []
@@ -1775,11 +2119,11 @@ class VB:
 
     def part(self, name, ground=False):
         if name not in self.parts:
-            self.parts[name] = Asset(f"{self.vid}_{name}", self.vid, ground=ground)
+            self.parts[name] = Asset(f"{self.vid}_{name}", self.vid, ground=ground, pbr=True)
         return self.parts[name]
 
     def wheel(self, name, pos, r, w, steer=False, under=None, **kw):
-        A = Asset(f"{self.vid}_{name}", self.vid, ground=False)
+        A = Asset(f"{self.vid}_{name}", self.vid, ground=False, pbr=True)
         wheel_parts(A, r, w, **kw)
         self.wheels.append(dict(name=name, pos=pos, r=r, steer=steer, asset=A, under=under))
 
@@ -1805,97 +2149,223 @@ def bike_common(B, rw, wb_f, wb_r, tw, pegs=True, **wk):
     B.anchors["seat"] = (S[0], S[1], S[2])
     B.anchors["seat2"] = (0, S[1], S[2] - 0.42)
     fx, fz = BIKE0["foot"]
-    for sx in (1, -1) if pegs else ():  # passenger pegs under seat2's feet
-        B.part("body", ground=True).add(cyl(0.018, 0.018, 0.14, 5), DARK, M(sx * (fx + 0.02), BIKE0["foot_y"] - 0.02, S[2] - 0.42 + fz, 0, 0, pi / 2))
+    for sx in (1, -1) if pegs else ():  # passenger pegs with rubber sleeves under seat2's feet
+        B.part("body", ground=True).add(cyl(0.012, 0.012, 0.06, 8), "steel", M(sx * (fx - 0.02), BIKE0["foot_y"] - 0.02, S[2] - 0.42 + fz, 0, 0, pi / 2))
+        B.part("body", ground=True).add(cyl(0.02, 0.02, 0.10, 10), "rubber", M(sx * (fx + 0.03), BIKE0["foot_y"] - 0.02, S[2] - 0.42 + fz, 0, 0, pi / 2))
     # handlebar on the steering pivot: grips where the ride clip puts the hands
     st = B.part("steer")
     gx, gy, gz = BIKE0["grip"]
-    st.add(cyl(0.022, 0.022, 2 * gx + 0.08, 6), DARK, M(0, gy, gz + 0.01, 0, 0, pi / 2))
+    st.add(sweep([(-gx - 0.02, gy, gz + 0.01), (-gx * 0.45, gy + 0.01, gz + 0.03), (0, gy - 0.01, gz + 0.04),
+                  (gx * 0.45, gy + 0.01, gz + 0.03), (gx + 0.02, gy, gz + 0.01)], 0.015, 10), "chrome")
     for sx in (1, -1):
-        st.add(cyl(0.03, 0.03, 0.1, 6), "#1b1b1b", M(sx * gx, gy, gz + 0.01, 0, 0, pi / 2))
-        st.add(cyl(0.008, 0.008, 0.2, 4), DARK, M(sx * 0.2, gy + 0.1, gz + 0.06, 0, 0, -sx * 0.4))
-        st.add(sphere(0.04, 6, 4), DARK, M(sx * 0.26, gy + 0.19, gz + 0.06, 0, 0, 0, 1, 0.7, 0.4))
-    # fork from the bars down to the front hub along the steering axis
+        # Rubber textured grip + bar end weight + brake lever + mirror stalk + mirror housing
+        st.add(cyl(0.024, 0.024, 0.115, 12), "rubber", M(sx * gx, gy, gz + 0.01, 0, 0, pi / 2))
+        st.add(cyl(0.022, 0.022, 0.02, 10), "chrome", M(sx * (gx + 0.065), gy, gz + 0.01, 0, 0, pi / 2))
+        st.add(sweep([(sx * (gx - 0.05), gy - 0.01, gz + 0.045), (sx * (gx + 0.03), gy - 0.01, gz + 0.065)], 0.007, 6), "alu")
+        st.add(sweep([(sx * 0.14, gy + 0.01, gz + 0.02), (sx * 0.19, gy + 0.12, gz + 0.03), (sx * 0.25, gy + 0.18, gz + 0.04)], 0.006, 6), "steel_dark")
+        st.add(hs_bevel(box(0.095, 0.062, 0.028), 0.008, 2), "plastic_black", M(sx * 0.27, gy + 0.19, gz + 0.04, 0, -sx * 0.25, -sx * 0.12))
+        st.add(box(0.082, 0.048, 0.005), "chrome", M(sx * 0.27, gy + 0.19, gz + 0.025, 0, -sx * 0.25, -sx * 0.12))
+    # Telescopic front fork tubes + triple-clamp + axle clamp + brake caliper
     for sx in (1, -1):
-        st.add(sweep([(sx * 0.07, rw, wb_f), (sx * 0.07, gy - 0.05, gz + 0.12)], 0.022, 6), "#b9bdc2")
+        st.add(sweep([(sx * 0.072, rw, wb_f), (sx * 0.072, (rw + gy) * 0.55, (wb_f + gz) * 0.5 + 0.03)], 0.026, 12), "alu")
+        st.add(sweep([(sx * 0.072, (rw + gy) * 0.55, (wb_f + gz) * 0.5 + 0.03), (sx * 0.072, gy - 0.06, gz + 0.12)], 0.020, 12), "chrome")
+    st.add(hs_bevel(box(0.18, 0.035, 0.07), 0.006, 2), "steel_dark", M(0, (rw + gy) * 0.55, (wb_f + gz) * 0.5 + 0.03, rake, 0, 0))
     return st
 
 
-@vehicle("scooter", "xe tay ga (scooter), drivable: steering pivot (raked) with the front wheel, floorboard where the ride clip puts the feet; paint A = body", "#c8d4dc", "bike", "ride")
+@vehicle("scooter", "xe tay ga (scooter), drivable: hard-surface SubD fairing, recessed lamps, steering pivot (raked) with front wheel; paint A = body", "#c8d4dc", "bike", "ride")
 def v_scooter(B):
     rw, wf, wr = 0.22, 0.47, -0.52
     S = BIKE0["seat"]
-    st = bike_common(B, rw, wf, wr, 0.11)
+    st = bike_common(B, rw, wf, wr, 0.11, caliper="plastic_red")
     b = B.part("body", ground=True)
     fy = BIKE0["foot_y"]
-    b.add(box(0.36, 0.06, 0.42), "#3a3d42", M(0, fy - 0.03, 0.12), bev=0.02)                         # floorboard
-    b.add(box(0.3, 0.2, 0.42), W, M(0, fy - 0.15, 0.12), tint=1, bev=0.05)                            # under the floor
-    b.add(box(0.42, 0.62, 0.12), W, M(0, fy + 0.22, 0.4, -0.3), tint=1, bev=0.05)                      # front apron
-    b.add(capsule(0.2, 0.5, 10, 6), W, M(0, S[1] - 0.16, S[2] - 0.18, pi / 2, 0, 0, 1, 1, 0.82), tint=1)  # rear body
-    b.add(box(0.29, 0.08, 0.64), DARK, M(0, S[1] - 0.04, S[2] - 0.17), bev=0.035)                     # seat (top = seat anchor)
-    b.add(box(0.14, 0.05, 0.04), "#b8322a", M(0, S[1] - 0.18, wr - 0.2))
-    b.add(cyl(0.035, 0.035, 0.45, 6), "#8a8e93", M(-0.15, 0.27, wr + 0.02, pi / 2 - 0.15, 0, 0))
+    # Sculpted SubD front apron fairing (curves seamlessly from cowl down to belly pan)
+    apron = loft([
+        rsec(0.26, fy - 0.16, fy - 0.04, 0.30, 0.06),
+        rsec(0.38, fy - 0.04, fy + 0.18, 0.37, 0.09),
+        rsec(0.42, fy + 0.18, fy + 0.46, 0.44, 0.11),
+        rsec(0.34, fy + 0.44, fy + 0.56, 0.38, 0.08),
+    ])
+    b.add(hs_subd(apron, levels=1, support_w=0.012), "paint", tint=1)
+    # Recessed front V-grille + headlamp bezel + amber turn signals
+    b.add(hs_bevel(box(0.20, 0.16, 0.04), 0.008, 2), "plastic_black", M(0, fy + 0.34, 0.46, -0.25))
+    b.add(hs_bevel(box(0.14, 0.10, 0.03), 0.006, 2), "glass_lamp", M(0, fy + 0.34, 0.47, -0.25))
+    for sx in (1, -1):
+        b.add(hs_bevel(box(0.055, 0.08, 0.03), 0.006, 2), "lens_amber", M(sx * 0.14, fy + 0.34, 0.43, -0.22, sx * 0.28))
+    # Stepped floorboard + non-slip rubber mat + inner leg shield + belly pan
+    b.add(hs_bevel(box(0.37, 0.055, 0.44), 0.015, 2), "plastic_black", M(0, fy - 0.028, 0.10))
+    for k in range(4):
+        b.add(box(0.28, 0.01, 0.035), "rubber", M(0, fy + 0.002, -0.02 + k * 0.08))
+    b.add(hs_subd(loft([rsec(0.26, fy - 0.19, fy - 0.06, -0.14, 0.05), rsec(0.30, fy - 0.19, fy - 0.04, 0.32, 0.06)]), 1, 0.012), "paint", tint=1)
+    b.add(hs_bevel(box(0.34, 0.46, 0.06), 0.015, 2), "plastic_black", M(0, fy + 0.24, 0.32, -0.28))
+    # Sculpted rear side cowls (SubD loft) + intake trim + contoured dual-level saddle
+    rear_cowl = loft([
+        rsec(0.32, S[1] - 0.28, S[1] - 0.06, 0.04, 0.08),
+        rsec(0.42, S[1] - 0.26, S[1] - 0.04, -0.22, 0.12),
+        rsec(0.40, S[1] - 0.24, S[1] - 0.04, -0.50, 0.11),
+        rsec(0.22, S[1] - 0.20, S[1] - 0.06, wr - 0.22, 0.06),
+    ])
+    b.add(hs_subd(rear_cowl, levels=1, support_w=0.014), "paint", tint=1)
+    b.add(hs_subd(loft([rsec(0.26, S[1] - 0.07, S[1], S[2] + 0.16, 0.05),
+                        rsec(0.30, S[1] - 0.07, S[1], S[2] - 0.14, 0.06),
+                        rsec(0.26, S[1] - 0.06, S[1] + 0.03, S[2] - 0.46, 0.05)]), 1, 0.012), "vinyl")
+    # Aluminium pillion grab rail + recessed tail lamp + rear fender + plate
+    b.add(sweep([(-0.12, S[1] - 0.02, S[2] - 0.46), (-0.13, S[1] + 0.02, wr - 0.18), (0.13, S[1] + 0.02, wr - 0.18), (0.12, S[1] - 0.02, S[2] - 0.46)], 0.014, 8), "alu")
+    b.add(hs_bevel(box(0.16, 0.065, 0.045), 0.008, 2), "lens_red", M(0, S[1] - 0.13, wr - 0.22, -0.15))
+    for sx in (1, -1):
+        b.add(box(0.04, 0.05, 0.035), "lens_amber", M(sx * 0.11, S[1] - 0.13, wr - 0.21, -0.15, sx * 0.2))
+    b.add(hs_bevel(box(0.16, 0.18, 0.025), 0.005, 2), "plastic_black", M(0, rw + 0.14, wr - 0.22, 0.28))
+    b.add(box(0.13, 0.10, 0.012), "#f4f1e8", M(0, rw + 0.14, wr - 0.235, 0.28))
+    # Rear CVT transmission housing, coil shock absorber, muffler + chrome heat shield, center stand
+    b.add(hs_bevel(box(0.11, 0.14, 0.42), 0.02, 2), "alu", M(0.11, rw + 0.02, (wr + 0.0) * 0.5))
+    b.add(cyl(0.026, 0.026, 0.28, 10), "steel_dark", M(0.12, rw + 0.16, wr + 0.06, -0.25))
+    b.add(cyl(0.044, 0.044, 0.44, 14), "steel_dark", M(-0.15, rw + 0.03, wr + 0.04, pi / 2 - 0.15))
+    b.add(hs_bevel(box(0.025, 0.065, 0.32), 0.008, 2), "chrome", M(-0.185, rw + 0.04, wr + 0.04, -0.15))
+    b.add(sweep([(-0.08, 0.02, -0.16), (-0.08, 0.18, -0.08)], 0.010, 6), "steel_dark")
+    # Steering handlebar cowl, instrument visor, front sculpted fender
     gx, gy, gz = BIKE0["grip"]
-    st.add(box(0.44, 0.1, 0.16), W, M(0, gy + 0.02, gz + 0.05, -0.2), tint=1, bev=0.04)                # handlebar cover
-    st.add(sphere(0.065, 8, 5), "#fff3c4", M(0, gy - 0.06, gz + 0.14, 0, 0, 0, 1, 0.8, 0.6))
-    st.add(box(0.18, 0.1, 0.36), W, M(0, rw + 0.12, wf + 0.02, 0.2), tint=1, bev=0.04)                # front fender
+    cowl = loft([rsec(0.24, gy - 0.04, gy + 0.06, gz - 0.02, 0.04), rsec(0.42, gy - 0.03, gy + 0.07, gz + 0.04, 0.05),
+                 rsec(0.22, gy - 0.03, gy + 0.05, gz + 0.12, 0.04)])
+    st.add(hs_subd(cowl, 1, 0.008), "paint", tint=1)
+    st.add(hs_bevel(box(0.16, 0.08, 0.025), 0.006, 2), "glass", M(0, gy + 0.09, gz + 0.07, -0.55))
+    # Front sculpted fender arched cleanly +4.5 cm clear above front tire circumference (r_tire = rw = 0.22)
+    f_secs = []
+    for k in range(7):
+        a = 0.35 + 2.05 * k / 6  # rear-of-fork -> crown -> front lip
+        sa, ca = sin(a), cos(a)
+        w_f = 0.13 + 0.05 * sin(a * 0.85)
+        r_in, r_out = rw + 0.045, rw + 0.078
+        f_secs.append([
+            (-w_f * 0.48, rw + sa * r_in, wf + ca * r_in),
+            (-w_f * 0.36, rw + sa * r_out, wf + ca * r_out),
+            (w_f * 0.36, rw + sa * r_out, wf + ca * r_out),
+            (w_f * 0.48, rw + sa * r_in, wf + ca * r_in),
+        ])
+    st.add(hs_subd(loft(f_secs), 1, 0.006), "paint", tint=1)
 
 
-@vehicle("underbone", "xe số (underbone), drivable: steering pivot with the front wheel, foot pegs where the ride clip puts the feet; paint A = body", "#b23a3a", "bike", "ride")
+@vehicle("underbone", "xe số (underbone), drivable: hard-surface SubD leg shield & fairings, detailed engine/exhaust, steering pivot; paint A = body", "#b23a3a", "bike", "ride")
 def v_underbone(B):
     rw, wf, wr = 0.25, 0.49, -0.52
     S = BIKE0["seat"]
-    st = bike_common(B, rw, wf, wr, 0.08)
+    st = bike_common(B, rw, wf, wr, 0.08, spokes=5, caliper="steel_dark")
     b = B.part("body", ground=True)
     fy = BIKE0["foot_y"]
     fx, fz = BIKE0["foot"]
-    b.add(sweep([(0, 0.88, wf - 0.27), (0, 0.55, 0.2), (0, 0.4, -0.02), (0, 0.52, S[2] - 0.2), (0, S[1] - 0.06, wr + 0.05)], 0.045, 6), W, tint=1)
-    b.add(box(0.32, 0.42, 0.09), W, M(0, 0.6, 0.28, -0.4), tint=1, bev=0.04)                           # leg shield
-    b.add(capsule(0.15, 0.36, 8, 4), W, M(0, S[1] - 0.14, S[2] - 0.22, pi / 2, 0, 0, 1, 1.1, 0.8), tint=1)
-    b.add(box(0.24, 0.22, 0.3), "#6a6e73", M(0, 0.3, S[2] + fz - 0.12), bev=0.03)                       # engine
-    b.add(cyl(0.032, 0.032, 0.66, 6), "#b9bdc2", M(-0.14, 0.27, wr + 0.1, pi / 2 - 0.1, 0, 0))
-    b.add(box(0.26, 0.08, 0.6), DARK, M(0, S[1] - 0.04, S[2] - 0.15), bev=0.03)                        # seat
-    b.add(box(0.26, 0.03, 0.28), "#3a3d42", M(0, S[1] + 0.02, S[2] - 0.6))                             # rack
+    # Sculpted tubular spine + side fairings + leg shields
+    b.add(sweep([(0, 0.86, wf - 0.26), (0, 0.55, 0.18), (0, 0.40, -0.02), (0, 0.54, S[2] - 0.2), (0, S[1] - 0.06, wr + 0.06)], 0.042, 12), "paint", tint=1)
+    shield = loft([rsec(0.24, 0.42, 0.52, 0.24, 0.05), rsec(0.34, 0.48, 0.68, 0.30, 0.07), rsec(0.28, 0.68, 0.82, 0.26, 0.05)])
+    b.add(hs_subd(shield, 1, 0.01), "paint", tint=1)
+    rear_cowl = loft([rsec(0.20, S[1] - 0.18, S[1] - 0.05, 0.0, 0.05), rsec(0.30, S[1] - 0.18, S[1] - 0.04, S[2] - 0.22, 0.07),
+                      rsec(0.20, S[1] - 0.14, S[1] - 0.04, wr - 0.14, 0.04)])
+    b.add(hs_subd(rear_cowl, 1, 0.01), "paint", tint=1)
+    # Detailed air-cooled engine crankcase + finned cylinder head + chain guard
+    b.add(hs_bevel(box(0.22, 0.16, 0.26), 0.02, 2), "alu", M(0, 0.28, S[2] + fz - 0.12))
+    for k in range(4):
+        b.add(box(0.14, 0.012, 0.14), "steel_dark", M(0, 0.35 + k * 0.024, S[2] + fz + 0.02, 0.3))
+    b.add(hs_bevel(box(0.05, 0.10, 0.44), 0.01, 2), "steel_dark", M(0.10, rw + 0.02, (wr + S[2] + fz - 0.1) * 0.5))
+    # Rear swingarm + twin coil shocks + swept chrome exhaust pipe
     for sx in (1, -1):
-        b.add(cyl(0.02, 0.02, 0.16, 5), DARK, M(sx * (fx - 0.02), fy - 0.02, S[2] + fz, 0, 0, pi / 2))   # foot pegs (top = foot_y)
+        b.add(sweep([(sx * 0.08, rw, wr), (sx * 0.08, 0.32, S[2] + fz - 0.14)], 0.016, 8), "steel_dark")
+        b.add(cyl(0.024, 0.024, 0.28, 10), "chrome", M(sx * 0.11, rw + 0.16, wr + 0.08, -0.35))
+        b.add(cyl(0.012, 0.012, 0.07, 8), "steel", M(sx * (fx - 0.03), fy - 0.02, S[2] + fz, 0, 0, pi / 2))
+        b.add(cyl(0.021, 0.021, 0.10, 10), "rubber", M(sx * (fx + 0.03), fy - 0.02, S[2] + fz, 0, 0, pi / 2))
+    b.add(sweep([(-0.08, 0.30, S[2] + fz + 0.04), (-0.14, 0.20, 0.0), (-0.14, 0.22, wr - 0.08)], 0.018, 10), "chrome")
+    b.add(cyl(0.036, 0.032, 0.42, 14), "chrome", M(-0.145, 0.26, wr - 0.02, pi / 2 - 0.12))
+    # Contoured vinyl seat + chrome grab rail + luggage rack + taillight + fender
+    b.add(hs_subd(loft([rsec(0.22, S[1] - 0.06, S[1], S[2] + 0.14, 0.04), rsec(0.26, S[1] - 0.06, S[1], S[2] - 0.16, 0.05),
+                        rsec(0.22, S[1] - 0.05, S[1] + 0.02, S[2] - 0.42, 0.04)]), 1, 0.01), "vinyl")
+    b.add(sweep([(-0.12, S[1] + 0.01, S[2] - 0.42), (-0.12, S[1] + 0.02, S[2] - 0.68), (0.12, S[1] + 0.02, S[2] - 0.68), (0.12, S[1] + 0.01, S[2] - 0.42)], 0.011, 8), "steel_dark")
+    b.add(hs_bevel(box(0.13, 0.06, 0.04), 0.008, 2), "lens_red", M(0, S[1] - 0.10, wr - 0.16, -0.15))
+    b.add(hs_bevel(box(0.14, 0.16, 0.02), 0.005, 2), "plastic_black", M(0, rw + 0.15, wr - 0.18, 0.3))
+    # Handlebar cowl, recessed headlamp, front fender
     gx, gy, gz = BIKE0["grip"]
-    st.add(box(0.22, 0.14, 0.16), W, M(0, gy + 0.02, gz + 0.06, -0.2), tint=1, bev=0.04)
-    st.add(sphere(0.06, 8, 5), "#fff3c4", M(0, gy - 0.02, gz + 0.15, 0, 0, 0, 1, 0.8, 0.6))
-    st.add(box(0.16, 0.07, 0.42), W, M(0, rw + 0.14, wf + 0.04, 0.3), tint=1, bev=0.03)
+    st.add(hs_subd(loft([rsec(0.20, gy - 0.03, gy + 0.06, gz, 0.04), rsec(0.26, gy - 0.03, gy + 0.06, gz + 0.07, 0.04),
+                         rsec(0.18, gy - 0.02, gy + 0.04, gz + 0.14, 0.03)]), 1, 0.008), "paint", tint=1)
+    st.add(hs_bevel(box(0.14, 0.085, 0.03), 0.006, 2), "glass_lamp", M(0, gy + 0.01, gz + 0.145, -0.15))
+    for sx in (1, -1):
+        st.add(box(0.04, 0.055, 0.025), "lens_amber", M(sx * 0.095, gy + 0.01, gz + 0.135, -0.15, sx * 0.25))
+    u_secs = []
+    for k in range(7):
+        a = 0.40 + 2.05 * k / 6
+        sa, ca = sin(a), cos(a)
+        w_f = 0.12 + 0.035 * sin(a * 0.85)
+        r_in, r_out = rw + 0.045, rw + 0.075
+        u_secs.append([
+            (-w_f * 0.48, rw + sa * r_in, wf + ca * r_in),
+            (-w_f * 0.36, rw + sa * r_out, wf + ca * r_out),
+            (w_f * 0.36, rw + sa * r_out, wf + ca * r_out),
+            (w_f * 0.48, rw + sa * r_in, wf + ca * r_in),
+        ])
+    st.add(hs_subd(loft(u_secs), 1, 0.006), "paint", tint=1)
 
 
-@vehicle("bicycle", "xe đạp (a town bicycle with a front basket and a rear rack), ridable: steering pivot with the front wheel, pedals where the ride clip puts the feet, the saddle at the seat anchor; paint A = frame", "#2f6a58", "bike", "ride")
+@vehicle("bicycle", "xe đạp (town bicycle with rattan front basket and rear rack), hard-surface tubular frame & 24-spoke wheels; paint A = frame", "#2f6a58", "bike", "ride")
 def v_bicycle(B):
     rw, wf, wr = 0.3, 0.5, -0.5
     S = BIKE0["seat"]
-    st = bike_common(B, rw, wf, wr, 0.03, pegs=False, ring=True, spokes=12)
+    st = bike_common(B, rw, wf, wr, 0.03, pegs=False, ring=True, spokes=24)
     B.anchors.pop("seat2", None)
     b = B.part("body", ground=True)
     fy = BIKE0["foot_y"]
     fx, fz = BIKE0["foot"]
     head, bb, top = (0, 0.84, wf - 0.24), (0, 0.27, S[2] + fz - 0.12), (0, S[1] - 0.1, S[2] + 0.04)
-    for p, q in ((top, head), ((0, 0.78, wf - 0.23), bb), (bb, top)):
-        b.add(sweep([p, q], 0.022, 6), W, tint=1)                                                        # the diamond frame
+    # Brazed tubular diamond frame + head tube + bottom bracket shell + tapered stays
+    for p, q, rad in ((top, head, 0.018), ((0, 0.78, wf - 0.23), bb, 0.021), (bb, top, 0.018),
+                      ((0, 0.74, wf - 0.22), (0, 0.87, wf - 0.25), 0.024)):
+        b.add(sweep([p, q], rad, 12), "paint", tint=1)
+    b.add(cyl(0.024, 0.024, 0.08, 12), "paint", M(bb[0], bb[1], bb[2], 0, 0, pi / 2), tint=1)
     for sx in (1, -1):
-        b.add(sweep([(sx * 0.05, bb[1], bb[2]), (sx * 0.055, rw, wr)], 0.014, 5), W, tint=1)             # chain stays
-        b.add(sweep([(sx * 0.03, top[1] + 0.02, top[2] - 0.02), (sx * 0.055, rw, wr)], 0.013, 5), W, tint=1)  # seat stays
-    b.add(cyl(0.016, 0.016, 0.1, 6), "#b9bdc2", M(0, S[1] - 0.06, S[2] + 0.02))                         # seat post
-    b.add(box(0.15, 0.06, 0.26), DARK, M(0, S[1] - 0.03, S[2]), bev=0.025)                               # saddle (top = seat anchor)
-    b.add(cyl(0.07, 0.07, 0.02, 12), "#8a8e93", M(0.06, bb[1], bb[2], 0, 0, pi / 2))                     # chainring
-    b.add(cyl(0.02, 0.02, 2 * fx + 0.02, 6), "#55595e", M(0, bb[1], bb[2], 0, 0, pi / 2))                # crank axle
-    for sx in (1, -1):  # cranks up to the pedals, the pedals where the ride clip's feet rest
-        b.add(sweep([(sx * fx, bb[1], bb[2]), (sx * fx, fy - 0.03, S[2] + fz)], 0.012, 5), "#55595e")
-        b.add(box(0.09, 0.02, 0.1), "#2a2622", M(sx * (fx + 0.02), fy - 0.02, S[2] + fz))
-    b.add(box(0.012, 0.012, 0.6), "#55595e", M(0.07, 0.29, (bb[2] + wr) / 2, 0.03))                      # chain
-    b.add(box(0.2, 0.02, 0.36), "#3a3d42", M(0, rw * 2 + 0.06, wr + 0.04))                                # rear rack
+        b.add(sweep([(sx * 0.045, bb[1], bb[2]), (sx * 0.055, rw, wr)], 0.012, 10), "paint", tint=1)
+        b.add(sweep([(sx * 0.028, top[1] + 0.02, top[2] - 0.02), (sx * 0.055, rw, wr)], 0.010, 10), "paint", tint=1)
+    # Seat post + contoured sprung leather saddle + underside rails
+    b.add(cyl(0.014, 0.014, 0.11, 10), "chrome", M(0, S[1] - 0.06, S[2] + 0.02))
+    saddle = loft([rsec(0.06, S[1] - 0.04, S[1], S[2] + 0.12, 0.02), rsec(0.11, S[1] - 0.04, S[1], S[2] + 0.02, 0.03),
+                   rsec(0.16, S[1] - 0.04, S[1], S[2] - 0.11, 0.03)])
+    b.add(hs_subd(saddle, 1, 0.008), "vinyl")
+    # Crankset, chainring, pedals, chain, rear cassette, kickstand
+    b.add(cyl(0.072, 0.072, 0.012, 20), "alu", M(0.058, bb[1], bb[2], 0, 0, pi / 2))
+    b.add(cyl(0.032, 0.032, 0.016, 14), "steel", M(0.058, rw, wr, 0, 0, pi / 2))
+    b.add(cyl(0.016, 0.016, 2 * fx + 0.02, 10), "steel", M(0, bb[1], bb[2], 0, 0, pi / 2))
     for sx in (1, -1):
-        b.add(sweep([(sx * 0.09, rw * 2 + 0.05, wr + 0.18), (sx * 0.06, rw, wr)], 0.008, 4), "#3a3d42")
-    b.add(box(0.06, 0.012, 0.5), "#3a3d42", M(0, rw * 2 + 0.01, wr - 0.04, 0.5))                          # rear fender
+        b.add(sweep([(sx * fx, bb[1], bb[2]), (sx * fx, fy - 0.03, S[2] + fz)], 0.011, 8), "alu")
+        b.add(hs_bevel(box(0.088, 0.022, 0.095), 0.004, 1), "rubber", M(sx * (fx + 0.02), fy - 0.02, S[2] + fz))
+    b.add(sweep([(0.064, bb[1] + 0.065, bb[2]), (0.064, rw + 0.028, wr)], 0.005, 6), "steel_dark")
+    b.add(sweep([(0.064, bb[1] - 0.065, bb[2]), (0.064, rw - 0.028, wr)], 0.005, 6), "steel_dark")
+    b.add(sweep([(0.05, rw, wr), (0.09, 0.02, wr + 0.08)], 0.008, 6), "steel_dark")
+    # Tubular rear luggage rack + spring clamp + curved rear mudguard + rear reflector
+    for sx in (1, -1):
+        b.add(sweep([(sx * 0.085, rw * 2 + 0.06, wr - 0.14), (sx * 0.085, rw * 2 + 0.06, wr + 0.18)], 0.007, 6), "steel_dark")
+        b.add(sweep([(sx * 0.085, rw * 2 + 0.05, wr + 0.16), (sx * 0.058, rw, wr)], 0.006, 6), "steel_dark")
+        b.add(sweep([(sx * 0.085, rw * 2 + 0.05, wr - 0.12), (sx * 0.058, rw, wr)], 0.006, 6), "steel_dark")
+    for z in (-0.12, 0.0, 0.12):
+        b.add(box(0.17, 0.008, 0.016), "steel_dark", M(0, rw * 2 + 0.06, wr + z))
+    b.add(box(0.04, 0.035, 0.015), "lens_red", M(0, rw * 2 + 0.05, wr - 0.15))
+    # Curved mudguards (arcs over front and rear wheels) + fender stays + brake calipers
+    for cz, a0, a1, par in ((wr, 0.35, 2.65, b), (wf, 0.45, 2.55, st)):
+        pts = [(0, rw + sin(a0 + (a1 - a0) * k / 14) * (rw + 0.032), cz + cos(a0 + (a1 - a0) * k / 14) * (rw + 0.032)) for k in range(15)]
+        par.add(sweep(pts, 0.022, 10, scale_y=0.25), "paint", tint=1)
+        for sx in (1, -1):
+            par.add(sweep([(sx * 0.04, rw, cz), (sx * 0.024, rw + sin(1.6) * (rw + 0.032), cz + cos(1.6) * (rw + 0.032))], 0.004, 5), "chrome")
+            par.add(hs_bevel(box(0.018, 0.048, 0.022), 0.004, 1), "alu", M(sx * 0.032, rw * 2 - 0.02, cz + (0.14 if par is b else -0.14)))
+    # Multi-cog rear cassette + rear derailleur + saddle springs + handlebar bell
+    for ci, (cr, cx) in enumerate(((0.042, 0.044), (0.035, 0.052), (0.028, 0.060), (0.022, 0.068))):
+        b.add(cyl(cr, cr, 0.004, 14), "steel", M(cx, rw, wr, 0, 0, pi / 2))
+    b.add(hs_bevel(box(0.024, 0.07, 0.036), 0.005, 1), "steel_dark", M(0.064, rw - 0.05, wr + 0.02))
+    for sx in (1, -1):
+        b.add(cyl(0.016, 0.016, 0.045, 10), "chrome", M(sx * 0.048, S[1] - 0.045, S[2] - 0.07))
+    # Woven rattan front basket with SubD rim + slats + fork stays + front dynamo headlamp + bell
     gx, gy, gz = BIKE0["grip"]
-    st.add(box(0.32, 0.22, 0.24), "#9a7440", M(0, gy - 0.16, gz + 0.2), bev=0.02)                         # a rattan basket on the bars
-    st.add(box(0.28, 0.04, 0.2), "#6e5230", M(0, gy - 0.05, gz + 0.2))
-    st.add(box(0.05, 0.012, 0.42), "#3a3d42", M(0, rw * 2 + 0.01, wf + 0.02, -0.45))                      # front fender
-    st.add(sphere(0.035, 6, 4), "#fff3c4", M(0, gy - 0.3, gz + 0.34))                                     # lamp
+    st.add(cyl(0.022, 0.020, 0.020, 12), "chrome", M(0.11, gy + 0.03, gz + 0.01))
+    bsk = loft([rsec(0.24, gy - 0.25, gy - 0.08, gz + 0.12, 0.03), rsec(0.32, gy - 0.25, gy - 0.06, gz + 0.28, 0.04)])
+    st.add(hs_subd(bsk, 2, 0.008), "rattan")
+    st.add(hs_bevel(box(0.31, 0.025, 0.22), 0.006, 2), "wood_dark", M(0, gy - 0.055, gz + 0.20))
+    for sx in (1, -1):
+        st.add(sweep([(sx * 0.08, rw, wf), (sx * 0.11, gy - 0.26, gz + 0.20)], 0.006, 6), "steel_dark")
+        st.add(sweep([(sx * gx, gy, gz), (0, 0.84, wf - 0.24)], 0.004, 5), "plastic_black")
+    st.add(cyl(0.032, 0.022, 0.065, 14), "chrome", M(0, gy - 0.29, gz + 0.31, pi / 2, 0, 0))
+    st.add(cyl(0.028, 0.028, 0.012, 14), "glass_lamp", M(0, gy - 0.29, gz + 0.345, pi / 2, 0, 0))
 
 
 def rsec(w, y0, y1, z, c=0.12):
@@ -1904,103 +2374,220 @@ def rsec(w, y0, y1, z, c=0.12):
     return [(x, y0 + c, z), (x, y1 - c, z), (x - c, y1, z), (-x + c, y1, z), (-x, y1 - c, z), (-x, y0 + c, z), (-x + c, y0, z), (x - c, y0, z)]
 
 
-def car_common(B, L, Wd, h0, body, ch, cab, rw, seat_z, seat2=True):
-    """A drivable car: body loft (paint A), glass cabin (its own node, drawn see-through), seats, dashboard, a steering
-    wheel pivot and four wheel pivots. The driver sits on the left (+x; traffic drives on the right)."""
+def _car_body_with_wells(L, Wd, h0, body, rw, zf, zr):
+    """Build a sculpted lower car body shell with real recessed wheel arches & dark wheel well cavities at zf, zr."""
     z = lambda f: -L / 2 + L * f  # noqa: E731
     y1 = h0 + body
+    ar = rw + 0.065  # wheel arch outer radius
+    # Build longitudinal stations from rear bumper to front bumper, wrapping around rear/front arches
+    stations = [
+        (-L * 0.50, Wd * 0.88, h0 + 0.12, y1 - 0.14),
+        (-L * 0.47, Wd * 0.98, h0 + 0.02, y1 - 0.02),
+        (zr - ar, Wd, h0, y1),
+        (zr - ar * 0.65, Wd, rw + ar * 0.72, y1),
+        (zr, Wd, rw + ar, y1 + 0.01),
+        (zr + ar * 0.65, Wd, rw + ar * 0.72, y1 + 0.01),
+        (zr + ar, Wd, h0, y1 + 0.02),
+        (0.0, Wd, h0, y1 + 0.02),
+        (zf - ar, Wd, h0, y1 + 0.01),
+        (zf - ar * 0.65, Wd, rw + ar * 0.72, y1),
+        (zf, Wd, rw + ar, y1),
+        (zf + ar * 0.65, Wd, rw + ar * 0.72, y1 - 0.03),
+        (zf + ar, Wd, h0, y1 - 0.05),
+        (L * 0.47, Wd * 0.96, h0 + 0.04, y1 - 0.11),
+        (L * 0.50, Wd * 0.86, h0 + 0.12, y1 - 0.18),
+    ]
+    secs = [rsec(w, ylo, yhi, zz, min(0.10, (yhi - ylo) * 0.35)) for zz, w, ylo, yhi in stations]
+    return hs_subd(loft(secs), levels=1, support_w=0.018, min_angle=35)
+
+
+def car_common(B, L, Wd, h0, body, ch, cab, rw, seat_z, seat2=True, suv=False):
+    """Hard-surface drivable car (SubD + Support Loops + Weighted Normals): recessed wheel wells, recessed cabin
+    glass & gaskets, A/B/C pillars, recessed lamps & grille, side mirrors, door handles, undercarriage, interior."""
+    z = lambda f: -L / 2 + L * f  # noqa: E731
+    y1 = h0 + body
+    zf, zr = 0.33 * L, -0.31 * L
     b = B.part("body", ground=True)
-    b.add(loft([rsec(Wd * 0.9, h0 + 0.05, y1 - 0.12, z(0)), rsec(Wd, h0, y1, z(0.04)), rsec(Wd, h0, y1 + 0.02, z(0.5)), rsec(Wd, h0, y1, z(0.95)), rsec(Wd * 0.92, h0 + 0.08, y1 - 0.15, z(1))]), W, tint=1)
+    # Sculpted body shell with real wheel arches + recessed inner wheel-well housings
+    b.add(_car_body_with_wells(L, Wd, h0, body, rw, zf, zr), "paint", tint=1)
+    ar = rw + 0.068
+    for wz in (zf, zr):
+        for sx in (1, -1):
+            # Dark wheel-well housing & flared arch lip
+            b.add(cyl(ar, ar, 0.28, 16), "plastic_black", M(sx * (Wd * 0.5 - 0.14), rw, wz, 0, 0, pi / 2))
+            if suv:
+                # Flared black rugged wheel-arch cladding on SUV
+                pts = [(sx * (Wd * 0.5 - 0.01), rw + sin(a) * ar, wz + cos(a) * ar) for a in [0.15 + 2.84 * k / 10 for k in range(11)]]
+                b.add(sweep(pts, 0.032, 6), "plastic_black")
+    # Recessed cabin glass + rubber window seals + SubD roof + A/B/C(/D) pillars
     r0, r1, r2, r3 = cab
     g = B.part("glass")
-    g.add(loft([rsec(Wd * 0.9, y1 - 0.02, y1 + 0.05, z(r0)), rsec(Wd * 0.84, y1, y1 + ch, z(r1)), rsec(Wd * 0.84, y1, y1 + ch, z(r2)), rsec(Wd * 0.9, y1 - 0.02, y1 + 0.05, z(r3))]), GLASS)
-    b.add(loft([rsec(Wd * 0.86, y1 + ch - 0.02, y1 + ch + 0.07, z(r1 + 0.01), 0.04), rsec(Wd * 0.86, y1 + ch - 0.02, y1 + ch + 0.07, z(r2 - 0.01), 0.04)]), W, tint=1)
-    for f in (r1 + 0.02, (r1 + r2) / 2, r2 - 0.02):
-        for sx in (1, -1):
-            b.add(box(0.05, ch, 0.1), W, M(sx * Wd * 0.425, y1 + ch / 2, z(f)), tint=1)
+    g.add(loft([rsec(Wd * 0.87, y1 - 0.02, y1 + 0.04, z(r0), 0.04),
+                rsec(Wd * 0.81, y1, y1 + ch - 0.02, z(r1), 0.04),
+                rsec(Wd * 0.81, y1, y1 + ch - 0.02, z(r2), 0.04),
+                rsec(Wd * 0.87, y1 - 0.02, y1 + 0.04, z(r3), 0.04)]), "glass")
+    # Roof cap (SubD)
+    roof = loft([rsec(Wd * 0.85, y1 + ch - 0.03, y1 + ch + 0.06, z(r1 - 0.01), 0.04),
+                 rsec(Wd * 0.87, y1 + ch - 0.02, y1 + ch + 0.08, z((r1 + r2) * 0.5), 0.04),
+                 rsec(Wd * 0.85, y1 + ch - 0.03, y1 + ch + 0.06, z(r2 + 0.01), 0.04)])
+    b.add(hs_subd(roof, 1, 0.012), "paint", tint=1)
+    # Angled A-pillars, vertical B-pillars, angled C-pillars (connecting body beltline to roof)
     for sx in (1, -1):
-        b.add(box(0.3, 0.12, 0.05), "#fff3c4", M(sx * Wd * 0.33, y1 - 0.15, L / 2 - 0.02), bev=0.02)
-        b.add(box(0.3, 0.1, 0.05), "#b8322a", M(sx * Wd * 0.34, y1 - 0.12, -L / 2 + 0.02), bev=0.02)
-    b.add(box(Wd * 0.5, 0.14, 0.04), "#2c2f33", M(0, h0 + 0.22, L / 2))
-    b.add(box(0.5, 0.12, 0.03), "#f4f1e8", M(0, h0 + 0.14, L / 2 + 0.03))
-    b.add(box(0.5, 0.12, 0.03), "#f4f1e8", M(0, h0 + 0.2, -L / 2 - 0.03))
-    b.add(box(Wd * 1.01, 0.1, L * 0.98), "#3a3d42", M(0, h0 + 0.05, 0))
-    # interior: seats (top of the cushion = the seat anchor), dashboard
+        b.add(sweep([(sx * Wd * 0.43, y1, z(r0)), (sx * Wd * 0.41, y1 + ch, z(r1))], 0.034, 8), "paint", tint=1)
+        b.add(sweep([(sx * Wd * 0.425, y1, z((r1 + r2) * 0.5)), (sx * Wd * 0.41, y1 + ch, z((r1 + r2) * 0.5))], 0.038, 8), "plastic_black")
+        b.add(sweep([(sx * Wd * 0.43, y1, z(r3)), (sx * Wd * 0.41, y1 + ch, z(r2))], 0.042, 8), "paint", tint=1)
+        if suv:
+            b.add(sweep([(sx * Wd * 0.425, y1, z((r2 + r3) * 0.5)), (sx * Wd * 0.41, y1 + ch, z(r2 - 0.06))], 0.034, 8), "plastic_black")
+        # Side mirrors on stalks + door handles
+        b.add(hs_bevel(box(0.07, 0.035, 0.05), 0.005, 1), "plastic_black", M(sx * (Wd * 0.46), y1 + 0.04, z(r0 + 0.05)))
+        b.add(hs_bevel(box(0.15, 0.09, 0.11), 0.018, 2), "paint", M(sx * (Wd * 0.53), y1 + 0.06, z(r0 + 0.04)), tint=1)
+        b.add(box(0.11, 0.06, 0.01), "chrome", M(sx * (Wd * 0.53), y1 + 0.06, z(r0 - 0.015)))
+        for hz in (z(r1 + 0.12), z(r2 - 0.08)):
+            b.add(hs_bevel(box(0.03, 0.026, 0.13), 0.005, 1), "chrome", M(sx * (Wd * 0.5 + 0.008), y1 - 0.10, hz))
+    # Front fascia: recessed chrome grille + horizontal slats + recessed dual headlamps + fog lamps + bumper
+    b.add(hs_bevel(box(Wd * 0.46, 0.16, 0.05), 0.01, 2), "plastic_black", M(0, y1 - 0.18, L / 2 - 0.01))
+    for k in range(3):
+        b.add(box(Wd * 0.42, 0.012, 0.018), "chrome", M(0, y1 - 0.22 + k * 0.04, L / 2 + 0.015))
+    b.add(hs_bevel(box(Wd * 0.62, 0.12, 0.06), 0.015, 2), "plastic_black", M(0, h0 + 0.12, L / 2 - 0.01))
+    for sx in (1, -1):
+        b.add(hs_bevel(box(0.30, 0.11, 0.06), 0.015, 2), "chrome", M(sx * Wd * 0.34, y1 - 0.14, L / 2 - 0.03))
+        b.add(hs_bevel(box(0.26, 0.09, 0.03), 0.008, 2), "glass_lamp", M(sx * Wd * 0.34, y1 - 0.14, L / 2 - 0.005))
+        b.add(box(0.07, 0.07, 0.03), "lens_amber", M(sx * Wd * 0.44, y1 - 0.14, L / 2 - 0.015, 0, sx * 0.3))
+        b.add(hs_bevel(box(0.30, 0.10, 0.05), 0.01, 2), "lens_red", M(sx * Wd * 0.34, y1 - 0.11, -L / 2 + 0.01))
+        b.add(box(0.08, 0.04, 0.03), "lens_amber", M(sx * Wd * 0.41, y1 - 0.14, -L / 2 + 0.01))
+    # Front/rear bumpers, license plates, wipers, undercarriage & exhaust tailpipe
+    b.add(hs_bevel(box(Wd * 0.96, 0.14, 0.10), 0.025, 2), "plastic_black", M(0, h0 + 0.11, L / 2 - 0.02))
+    b.add(hs_bevel(box(Wd * 0.96, 0.14, 0.10), 0.025, 2), "plastic_black", M(0, h0 + 0.13, -L / 2 + 0.02))
+    b.add(box(0.48, 0.11, 0.02), "#f4f1e8", M(0, h0 + 0.13, L / 2 + 0.032))
+    b.add(box(0.48, 0.11, 0.02), "#f4f1e8", M(0, h0 + 0.21, -L / 2 - 0.032))
+    b.add(hs_bevel(box(Wd * 0.84, 0.06, L * 0.92), 0.01, 1), "steel_dark", M(0, h0 + 0.02, 0))
+    b.add(cyl(0.028, 0.028, 0.18, 10), "chrome", M(-Wd * 0.28, h0 + 0.04, -L / 2 - 0.02, pi / 2, 0, 0))
+    for sx in (-0.25, 0.25):
+        b.add(box(0.42, 0.015, 0.015), "rubber", M(sx, y1 + 0.03, z(r0) + 0.02, 0, 0, 0.12))
+    # Interior: contoured seats + headrests, dashboard binnacle, center console
     sx_d = Wd * 0.22
     sh = CAR["seat_h"]
     seats = [(sx_d, seat_z), (-sx_d, seat_z)] + ([(sx_d, seat_z - 0.85), (-sx_d, seat_z - 0.85)] if seat2 else [])
     for x, zz in seats:
-        b.add(box(0.46, 0.1, 0.46), "#4a4038", M(x, h0 + sh - 0.05, zz - 0.04), bev=0.03)
-        b.add(box(0.46, 0.62, 0.1), "#4a4038", M(x, h0 + sh + 0.3, zz - 0.3, -0.12), bev=0.03)
+        b.add(hs_bevel(box(0.46, 0.11, 0.46), 0.025, 2), "vinyl", M(x, h0 + sh - 0.05, zz - 0.04))
+        b.add(hs_bevel(box(0.44, 0.56, 0.10), 0.025, 2), "vinyl", M(x, h0 + sh + 0.27, zz - 0.29, -0.12))
+        b.add(hs_bevel(box(0.22, 0.16, 0.08), 0.02, 2), "vinyl", M(x, h0 + sh + 0.62, zz - 0.35, -0.12))
     gx, gy, gz = CAR["grip"]
-    b.add(box(Wd * 0.86, 0.2, 0.3), "#2c2f33", M(0, h0 + sh + gy - 0.12, seat_z + gz + 0.26), bev=0.04)
+    b.add(hs_bevel(box(Wd * 0.84, 0.22, 0.32), 0.03, 2), "plastic_black", M(0, h0 + sh + gy - 0.12, seat_z + gz + 0.26))
+    b.add(hs_bevel(box(0.24, 0.18, 0.72), 0.02, 2), "plastic_black", M(0, h0 + sh - 0.02, seat_z - 0.1))
     B.anchors["seat"] = (sx_d, h0 + sh, seat_z)
     B.anchors["seat2"] = (-sx_d, h0 + sh, seat_z)
     head_top = h0 + sh + SEAT_HIP + (HEAD_TOP - HIP) * 1.06
     assert head_top + 0.03 < y1 + ch, f"{B.vid}: the driver's head ({head_top:.2f} m) does not fit under the roof ({y1 + ch:.2f} m)"
     sw = B.part("steering")
-    sw.add(sweep([(0.15 * cos(t * pi / 6), 0.15 * sin(t * pi / 6), 0) for t in range(13)], 0.018, 6), "#1b1b1b")
-    sw.add(cyl(0.035, 0.035, 0.06, 8), "#1b1b1b", M(0, 0, 0, pi / 2, 0, 0))
+    sw.add(sweep([(0.15 * cos(t * pi / 6), 0.15 * sin(t * pi / 6), 0) for t in range(13)], 0.018, 10), "rubber")
+    sw.add(cyl(0.038, 0.038, 0.06, 12), "plastic_black", M(0, 0, 0, pi / 2, 0, 0))
     for t in (0.0, pi, 1.5 * pi):
-        sw.add(box(0.13, 0.025, 0.02), "#1b1b1b", M(cos(t) * 0.075, sin(t) * 0.075, 0, 0, 0, t))
+        sw.add(box(0.13, 0.026, 0.02), "alu", M(cos(t) * 0.075, sin(t) * 0.075, 0, 0, 0, t))
     wc = CAR["wheel_c"]
     B.steering = dict(pos=(sx_d + wc[0], h0 + sh + wc[1], seat_z + wc[2]), tilt=-0.35)
-    zf, zr = 0.33 * L, -0.31 * L
     for sx, nm in ((1, "l"), (-1, "r")):
-        B.wheel("wheel_f" + nm, (sx * (Wd / 2 - 0.13), rw, zf), rw, 0.22, steer=True)
-        B.wheel("wheel_r" + nm, (sx * (Wd / 2 - 0.13), rw, zr), rw, 0.22)
+        B.wheel("wheel_f" + nm, (sx * (Wd / 2 - 0.13), rw, zf), rw, 0.22, steer=True, spokes=5)
+        B.wheel("wheel_r" + nm, (sx * (Wd / 2 - 0.13), rw, zr), rw, 0.22, spokes=5)
     return b
 
 
-@vehicle("sedan", "sedan, drivable: four wheel pivots (front ones steer), steering-wheel pivot, see-through glass node, driver seat on the left; paint A = body", "#d8dde2", "car", "drive")
+@vehicle("sedan", "sedan, drivable: hard-surface SubD + wheel arches, 4 wheel pivots (front steer), steering-wheel pivot, recessed glass; paint A = body", "#d8dde2", "car", "drive")
 def v_sedan(B):
     car_common(B, 4.3, 1.76, 0.28, 0.56, 0.84, (0.12, 0.24, 0.66, 0.76), 0.32, 0.12)
 
 
-@vehicle("suv", "SUV, drivable (as sedan, taller, roof rails); paint A = body", "#2f4f6f", "car", "drive")
+@vehicle("suv", "SUV, drivable: hard-surface SubD + flared wheel arches, roof rails, skid plates; paint A = body", "#2f4f6f", "car", "drive")
 def v_suv(B):
-    b = car_common(B, 4.6, 1.86, 0.42, 0.62, 0.8, (0.04, 0.1, 0.66, 0.77), 0.37, 0.15)
+    b = car_common(B, 4.6, 1.86, 0.42, 0.62, 0.8, (0.04, 0.1, 0.66, 0.77), 0.37, 0.15, suv=True)
     for sx in (1, -1):
-        b.add(box(0.05, 0.05, 2.3), DARK, M(sx * 0.7, 0.42 + 0.62 + 0.8 + 0.11, -0.35))
+        # Roof rails with mounting stanchions + side running boards
+        b.add(sweep([(sx * 0.70, 1.86, -1.45), (sx * 0.70, 1.91, -1.35), (sx * 0.70, 1.91, 0.65), (sx * 0.70, 1.86, 0.75)], 0.022, 8), "alu")
+        b.add(hs_bevel(box(0.14, 0.04, 1.6), 0.008, 1), "plastic_black", M(sx * 0.90, 0.39, 0.0))
+    b.add(hs_bevel(box(1.1, 0.08, 0.08), 0.015, 2), "alu", M(0, 0.45, 2.27))
+    b.add(hs_bevel(box(1.1, 0.08, 0.08), 0.015, 2), "alu", M(0, 0.46, -2.27))
 
 
-@vehicle("bus", "city bus, drivable: driver seat front left, steering pivot, glass node, doors on the right (-x); paint A = body", "#2f8f5b", "bus", "drive")
+@vehicle("bus", "city bus, drivable: hard-surface SubD shell, wheel arches, recessed panoramic windows, folding doors on -x, roof AC; paint A = body", "#2f8f5b", "bus", "drive")
 def v_bus(B):
     L, Wd, H, h0, rw = 10.5, 2.5, 3.0, 0.35, 0.5
+    zf, zr = L * 0.33, -L * 0.3
     b = B.part("body", ground=True)
-    b.add(loft([rsec(Wd * 0.96, 0.4, H - 0.1, -L / 2, 0.25), rsec(Wd, h0, H, -L / 2 + 0.2, 0.3), rsec(Wd, h0, H, L / 2 - 0.25, 0.3), rsec(Wd * 0.97, 0.4, H - 0.05, L / 2, 0.25)]), W, tint=1)
-    g = B.part("glass")
-    g.add(box(Wd + 0.02, 0.95, L * 0.84), GLASS, M(0, H - 0.85, -L * 0.04))
-    g.add(box(Wd * 0.88, 1.25, 0.06), GLASS, M(0, H - 1.0, L / 2 + 0.01))
-    for z in (L * 0.38, -L * 0.05):
-        b.add(box(0.04, 2.1, 1.1), "#3a4650", M(-Wd / 2 - 0.01, 1.4, z))
-    b.add(box(Wd * 0.7, 0.28, 0.06), "#2a2a2c", M(0, H - 0.22, L / 2 + 0.02))
-    b.add(box(Wd * 0.6, 0.2, 0.07), "#ffb347", M(0, H - 0.22, L / 2 + 0.03))
-    b.add(box(Wd + 0.03, 0.18, L * 0.95), "#f4f1e8", M(0, 0.9, 0))
-    b.add(box(1.4, 0.3, 2.2), "#d9dcdf", M(0, H + 0.15, -L * 0.1), bev=0.08)
-    for sx in (1, -1):
-        b.add(box(0.3, 0.12, 0.05), "#fff3c4", M(sx * 0.9, 0.75, L / 2 + 0.02))
-    floor = 0.75
-    b.add(box(Wd - 0.1, 0.06, L - 0.4), "#5a5a5a", M(0, floor - 0.03, 0))
-    seat_z, sx_d, sh = L / 2 - 1.35, 0.75, CAR["seat_h"]
-    b.add(box(0.5, 0.1, 0.46), "#3a3530", M(sx_d, floor + sh - 0.05, seat_z - 0.04), bev=0.03)
-    b.add(box(0.5, 0.66, 0.1), "#3a3530", M(sx_d, floor + sh + 0.3, seat_z - 0.3, -0.12), bev=0.03)
-    gx, gy, gz = CAR["grip"]
-    b.add(box(Wd * 0.9, 0.5, 0.4), "#2c2f33", M(0, floor + sh + gy - 0.3, seat_z + gz + 0.36), bev=0.04)
-    for k in range(6):  # passenger rows
+    # Sculpted bus body shell with real wheel arches & dark wheelhouse cavities
+    ar = rw + 0.085
+    stations = [
+        (-L * 0.50, Wd * 0.94, h0 + 0.12, H - 0.14),
+        (-L * 0.48, Wd, h0, H - 0.02),
+        (zr - ar, Wd, h0, H),
+        (zr, Wd, rw + ar, H),
+        (zr + ar, Wd, h0, H),
+        (0.0, Wd, h0, H),
+        (zf - ar, Wd, h0, H),
+        (zf, Wd, rw + ar, H),
+        (zf + ar, Wd, h0, H),
+        (L * 0.47, Wd, h0, H - 0.02),
+        (L * 0.50, Wd * 0.94, h0 + 0.14, H - 0.18),
+    ]
+    b.add(hs_subd(loft([rsec(w, ylo, yhi, zz, 0.22) for zz, w, ylo, yhi in stations]), 1, 0.025, 35), "paint", tint=1)
+    for wz in (zf, zr):
         for sx in (1, -1):
-            b.add(box(0.85, 0.42, 0.42), "#7a3b3b", M(sx * 0.62, floor + 0.21, L / 2 - 3.2 - k * 1.1), bev=0.03)
+            b.add(cyl(ar, ar, 0.38, 16), "plastic_black", M(sx * (Wd * 0.5 - 0.22), rw, wz, 0, 0, pi / 2))
+    # Recessed panoramic windshield & side window strips
+    g = B.part("glass")
+    g.add(hs_bevel(box(Wd + 0.015, 0.96, L * 0.84), 0.02, 1), "glass", M(0, H - 0.85, -L * 0.04))
+    g.add(hs_bevel(box(Wd * 0.88, 1.25, 0.06), 0.02, 1), "glass", M(0, H - 1.0, L / 2 + 0.01))
+    # Side window mullions, white waist stripe, folding doors on right (-x)
+    for k in range(7):
+        mz = -L * 0.42 + k * (L * 0.82 / 6)
+        for sx in (1, -1):
+            b.add(box(0.04, 0.98, 0.07), "plastic_black", M(sx * (Wd / 2 + 0.005), H - 0.85, mz))
+    b.add(box(Wd + 0.03, 0.18, L * 0.94), "#f4f1e8", M(0, 0.92, 0))
+    for z in (L * 0.38, -L * 0.05):
+        b.add(hs_bevel(box(0.06, 2.1, 1.12), 0.015, 2), "plastic_black", M(-Wd / 2 - 0.01, 1.4, z))
+        g.add(box(0.03, 1.85, 0.48), "glass", M(-Wd / 2 - 0.025, 1.45, z - 0.26))
+        g.add(box(0.03, 1.85, 0.48), "glass", M(-Wd / 2 - 0.025, 1.45, z + 0.26))
+    # Destination LED header, roof AC pods with grilles, front/rear bumpers, recessed lamps, long-arm mirrors
+    b.add(hs_bevel(box(Wd * 0.72, 0.28, 0.06), 0.01, 2), "plastic_black", M(0, H - 0.22, L / 2 + 0.02))
+    b.add(box(Wd * 0.60, 0.20, 0.07), "#ffb347", M(0, H - 0.22, L / 2 + 0.03))
+    b.add(hs_subd(box(1.42, 0.30, 2.3), 1, 0.04), "#d9dcdf", M(0, H + 0.15, -L * 0.1))
+    for k in range(4):
+        b.add(box(1.1, 0.04, 0.12), "steel_dark", M(0, H + 0.31, -L * 0.1 - 0.6 + k * 0.4))
+    b.add(hs_bevel(box(Wd * 0.98, 0.22, 0.14), 0.025, 2), "plastic_black", M(0, h0 + 0.12, L / 2 - 0.01))
+    b.add(hs_bevel(box(Wd * 0.98, 0.22, 0.14), 0.025, 2), "plastic_black", M(0, h0 + 0.14, -L / 2 + 0.01))
+    for sx in (1, -1):
+        b.add(hs_bevel(box(0.32, 0.12, 0.05), 0.01, 2), "glass_lamp", M(sx * 0.9, 0.75, L / 2 + 0.02))
+        b.add(box(0.10, 0.10, 0.04), "lens_amber", M(sx * 1.12, 0.75, L / 2 + 0.01))
+        b.add(hs_bevel(box(0.28, 0.14, 0.05), 0.01, 2), "lens_red", M(sx * 0.92, 0.85, -L / 2 - 0.01))
+        # Long-arm transit mirrors
+        b.add(sweep([(sx * Wd * 0.5, H - 0.85, L / 2 - 0.05), (sx * (Wd * 0.5 + 0.24), H - 0.85, L / 2 + 0.22)], 0.018, 8), "steel_dark")
+        b.add(hs_bevel(box(0.14, 0.34, 0.08), 0.015, 2), "plastic_black", M(sx * (Wd * 0.5 + 0.24), H - 0.98, L / 2 + 0.24))
+    # Undercarriage chassis + interior floor, driver cockpit, passenger rows & overhead handrails
+    b.add(box(Wd * 0.92, 0.08, L * 0.94), "steel_dark", M(0, h0 + 0.04, 0))
+    floor = 0.75
+    b.add(box(Wd - 0.1, 0.06, L - 0.4), "plastic_black", M(0, floor - 0.03, 0))
+    seat_z, sx_d, sh = L / 2 - 1.35, 0.75, CAR["seat_h"]
+    b.add(hs_bevel(box(0.5, 0.11, 0.46), 0.025, 2), "vinyl", M(sx_d, floor + sh - 0.05, seat_z - 0.04))
+    b.add(hs_bevel(box(0.48, 0.66, 0.1), 0.025, 2), "vinyl", M(sx_d, floor + sh + 0.3, seat_z - 0.3, -0.12))
+    gx, gy, gz = CAR["grip"]
+    b.add(hs_bevel(box(Wd * 0.88, 0.52, 0.42), 0.03, 2), "plastic_black", M(0, floor + sh + gy - 0.3, seat_z + gz + 0.36))
+    for k in range(6):  # passenger rows with backrests
+        for sx in (1, -1):
+            rz = L / 2 - 3.2 - k * 1.1
+            b.add(hs_bevel(box(0.84, 0.12, 0.42), 0.02, 2), "#7a3b3b", M(sx * 0.62, floor + 0.38, rz))
+            b.add(hs_bevel(box(0.84, 0.54, 0.09), 0.02, 2), "#7a3b3b", M(sx * 0.62, floor + 0.64, rz - 0.18, -0.1))
+    for sx in (1, -1):  # overhead grab rails
+        b.add(cyl(0.016, 0.016, L * 0.72, 8), "alu", M(sx * 0.55, H - 0.58, -L * 0.08, pi / 2, 0, 0))
     B.anchors["seat"] = (sx_d, floor + sh, seat_z)
     sw = B.part("steering")
-    sw.add(sweep([(0.2 * cos(t * pi / 6), 0.2 * sin(t * pi / 6), 0) for t in range(13)], 0.02, 6), "#1b1b1b")
+    sw.add(sweep([(0.2 * cos(t * pi / 6), 0.2 * sin(t * pi / 6), 0) for t in range(13)], 0.02, 10), "rubber")
+    sw.add(cyl(0.04, 0.04, 0.06, 12), "plastic_black", M(0, 0, 0, pi / 2, 0, 0))
     for t in (0.0, pi, 1.5 * pi):
-        sw.add(box(0.18, 0.025, 0.02), "#1b1b1b", M(cos(t) * 0.1, sin(t) * 0.1, 0, 0, 0, t))
+        sw.add(box(0.18, 0.025, 0.02), "alu", M(cos(t) * 0.1, sin(t) * 0.1, 0, 0, 0, t))
     wc = CAR["wheel_c"]
     B.steering = dict(pos=(sx_d + wc[0], floor + sh + wc[1], seat_z + wc[2]), tilt=-0.6)
-    zf, zr = L * 0.33, -L * 0.3
     for sx, nm in ((1, "l"), (-1, "r")):
-        B.wheel("wheel_f" + nm, (sx * (Wd / 2 - 0.22), rw, zf), rw, 0.32, steer=True)
-        B.wheel("wheel_r" + nm, (sx * (Wd / 2 - 0.22), rw, zr), rw, 0.32)
+        B.wheel("wheel_f" + nm, (sx * (Wd / 2 - 0.22), rw, zf), rw, 0.32, steer=True, spokes=6, caliper="steel_dark")
+        B.wheel("wheel_r" + nm, (sx * (Wd / 2 - 0.22), rw, zr), rw, 0.32, spokes=6, caliper="steel_dark")
 
 
 # ================================================= export ============================================================
@@ -2024,11 +2611,11 @@ def quat_track(vals):
     return out
 
 
-LOD = {0: 1.0, 1: 0.13, 2: 0.035}  # LOD1 keeps ~a sixth of LOD0 (far crowds), LOD2 a few hundred triangles (very far)
+LOD = {0: 1.0, 1: 0.20, 2: 0.036}  # LOD1 (~1,500-2,500 tris, retains UVs+textures), LOD2 (~200-300 tris)
 
 
 def lod_mesh(D, lod, col, name):
-    """Decimate every piece of a Dresser for a LOD; returns the merged mesh dict."""
+    """Decimate every piece of a Dresser for a LOD; returns the merged mesh dict. LOD0 & LOD1 retain UVs + textures."""
     sub = bpy.data.collections.new(name)
     col.children.link(sub)
     parts = []
@@ -2036,14 +2623,16 @@ def lod_mesh(D, lod, col, name):
         base = p.ratio if p.ratio is not None else 0.3
         r = base * LOD[lod] if lod else base
         if lod and p.name == "skin":
-            r = 0.03 if lod == 1 else 0.008
+            r = 0.050 if lod == 1 else 0.008
+        if lod == 1 and p.name == "hair":
+            r = min(1.0, base * 0.16)
         if lod and p.name == "lashes" or lod == 2 and (len(p.V) < 400 or p.name in ("eyes", "collar", "band", "strap")):
             continue
         if lod and len(p.V) < 400:  # small parts: keep a little more of them, or drop the tiny ones
             r = min(1.0, base * 0.5)
             if p.name in ("button", "strap", "scarf_tail", "scarf_tails", "binding"):
                 continue
-        parts.append(HU.decimate(p, min(1.0, r), sub, keep=not lod, uv=not lod))
+        parts.append(HU.decimate(p, min(1.0, r), sub, keep=(lod <= 1), uv=(lod <= 1)))
     return HU.merge(parts, getattr(D, "morphs", None) if lod == 0 else None)
 
 

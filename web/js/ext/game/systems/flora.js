@@ -1,18 +1,23 @@
 // The trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings; the
-// kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther, crossfaded.
+// kit's trees (bàng, sao, dầu, or the catalog's regional species) crossfaded across LOD0 (near), LOD1 (mid) and the
+// lighter procedural lowTrees() beyond, with procedural trees standing in until the kit lands.
 import { Color, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { getAsset, needLevel, dress, kitInfo } from "../assets.js";
+import { getAsset, needLevel, dress, kitInfo, lodFull } from "../assets.js";
+import { lodBands } from "../look/lod.js";
+import { wear } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, holed } from "../world/materials.js";
 import { lowTrees } from "../world/meshes.js";
 import { vnParts, now as clockNow } from "../../../core/clock.js";
+import { free } from "../../../core/util.js";
 
 register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife: 955 }, build(w) {
-  const { ground, scene, camera, disposables, tile, treeR: r, tgs, treeAt } = w;
+  const { ground, scene, camera, renderer, disposables, tile, treeR: r, tgs, treeAt } = w;
   const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
-  // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
+  // the kit's trees (bàng, sao, dầu, or regional species) in LOD0 (near) and LOD1 (mid), and lowTrees() beyond;
+  // procedural tgs[k] stands in for the near/mid bands until the kit packs arrive
   const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
   // the crowns near a point: the one query of where the crowns are (systems/start.js's first view, mode.js's label pass,
   // regress 210's measure). Each street and park tree as the crown of the model its tile draws near (the catalog's pick,
@@ -49,13 +54,14 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       });
       for (const m of ms) { m.computeBoundingSphere(); disposables.push(m); } // (data only, not in the scene: treePools draw them)
       const [i0, j0] = key.split(",").map(Number);
-      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: null, nearOn: false, k });
+      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], k, has0: false, has1: false });
       tileOf.set(`${key}|${k}`, treeTiles[treeTiles.length - 1]);
       treeTiles[treeTiles.length - 1].model = w.lifeKinds?.tree?.(k, (i0 + 0.5) * tile, (j0 + 0.5) * tile) || null; // (the catalog's street tree, when entry had it: drawn so from the first frame)
     }
   });
-  // the procedural trees outside the near kit tiles, per kind: "mid" (the full shapes) within TREE_D of the camera,
-  // "low" (lowTrees) beyond, up to the haze; rebucketed per instance every KB_STEP m (tbucket), crossfaded
+  // trees per kind and distance band: procedural "mid"/"mids" until the kit arrives, kit LOD0 near (< ~50 m / lodBands),
+  // kit LOD1 in the mid band up to TREE_D, and "low" (lowTrees) beyond up to the haze; rebucketed every 6 m / 8 deg,
+  // crossfaded via lodF with zero popping
   const treePools = [0, 1, 2].map((k) => {
     const n = Math.max(1, treeTiles.filter((t) => t.k === k).reduce((a, t) => a + t.far.count, 0));
     const mk = (g, cast) => {
@@ -67,55 +73,118 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     };
     return { mid: mk(tgs[k], false), mids: mk(tgs[k], true), low: mk(lowTG[k], false) }; // (mids: inside the shadow box, casting)
   });
-  /** The distance (camera → tree) where the procedural trees give way to the far ones. */
+  const kitPools = new Map(); // `${modelKey}|${cast}` → { m, cap, idx, fade, modelKey, cast }
+  const dropKitGeo = (g) => { for (const k of Object.keys(g.attributes)) if (k !== "lodF") g.deleteAttribute(k); g.setIndex(null); g.dispose(); };
+  /** The distance (camera → tree) where the mid-band trees give way to lowTrees(). */
   const TREE_D = () => (w.lodTier === "clean" ? 80 : 220); // (220, owner 2026-12-06: the full shapes farther; the same instance buffers, no GPU memory)
   const tbAt = [Infinity, Infinity, 0];
+  let tbTier = "";
+  const putKit = (modelKey, cast, fade, ttIdx, i) => {
+    const k = `${modelKey}|${cast}`;
+    let p = kitPools.get(k);
+    if (!p) kitPools.set(k, (p = { m: null, cap: 0, idx: [], fade, modelKey, cast }));
+    else p.fade = fade;
+    p.idx.push(ttIdx, i);
+  };
   function tbucket() {
     const { turned, wedgeNow, inWedge, inShadow, FAR_R } = w;
     const cx = camera.position.x, cz = camera.position.z;
-    if (Math.hypot(cx - tbAt[0], cz - tbAt[1]) < 6 && !turned(tbAt)) return;
-    tbAt[0] = cx; tbAt[1] = cz; tbAt[2] = wedgeNow();
+    if (Math.hypot(cx - tbAt[0], cz - tbAt[1]) < 6 && !turned(tbAt) && tbTier === w.lodTier) return;
+    tbAt[0] = cx; tbAt[1] = cz; tbAt[2] = wedgeNow(); tbTier = w.lodTier;
     const TD = TREE_D(), FT = FAR_R * 1.6, fm = [0, 0, TD * 0.9, TD * 1.1], fl = [TD * 0.9, TD * 1.1, 0, 0];
+    const fovY = (camera.fov * Math.PI) / 180, viewH = renderer?.domElement?.clientHeight || renderer?.domElement?.height || 900;
     const cnt = treePools.map(() => [0, 0, 0]);
-    for (const tt of treeTiles) {
-      if (tt.nearOn) continue;
+    for (const p of kitPools.values()) p.idx.length = 0;
+    for (let ttIdx = 0; ttIdx < treeTiles.length; ttIdx++) {
+      const tt = treeTiles[ttIdx], tn = tt.model || TREEK[tt.k];
+      const a0 = getAsset(tn), a1 = getAsset(`${tn}@1`);
+      const hasKit = !!(a0 || a1);
+      let use0 = false, use1 = false, D0 = 0, f0 = fm, f1 = fm;
+      if (hasKit) {
+        if (w.lodTier === "clean") {
+          if (a1) { D0 = 0; use1 = true; } else { D0 = TD; use0 = true; }
+        } else if (a0 && a1) {
+          const F = lodFull(tn), bands = F ? lodBands(F, { fovY, viewH, tier: w.lodTier, minD: 30 }) : null, b0 = bands?.[0];
+          D0 = b0 && b0.level === 0 && isFinite(b0.to) ? Math.min(b0.to, TD * 0.85) : (!F ? Math.min(50, TD * 0.85) : TD);
+          use0 = D0 > 0; use1 = D0 < TD;
+          if (use0 && use1) { f0 = [0, 0, D0 * 0.9, D0 * 1.1]; f1 = [D0 * 0.9, D0 * 1.1, TD * 0.9, TD * 1.1]; }
+        } else if (a0) { D0 = TD; use0 = true; }
+        else { D0 = 0; use1 = true; }
+      }
       const P = treePools[tt.k], X = tt.far.instanceMatrix.array, Cc = tt.far.instanceColor.array, c = cnt[tt.k];
       for (let i = 0; i < tt.far.count; i++) {
-        const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+        const px = X[i * 16 + 12], pz = X[i * 16 + 14], dx = px - cx, dz = pz - cz, d = Math.hypot(dx, dz);
         if (!inWedge(dx, dz, d)) continue;
-        if (d < TD * 1.1 + 6) { const s = inShadow(X[i * 16 + 12], X[i * 16 + 14]) ? 2 : 0, M = s ? P.mids : P.mid, j = c[s]++; M.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); M.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); M.geometry.attributes.lodF.array.set(fm, j * 4); }
+        if (!hasKit) {
+          if (d < TD * 1.1 + 6) { const s = inShadow(px, pz) ? 2 : 0, M = s ? P.mids : P.mid, j = c[s]++; M.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); M.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); M.geometry.attributes.lodF.array.set(fm, j * 4); }
+        } else {
+          const sh = inShadow(px, pz) ? 1 : 0;
+          if (use0 && d < (use1 ? D0 : TD) * 1.1 + 6) putKit(tn, sh, f0, ttIdx, i);
+          if (use1 && (!use0 || d > D0 * 0.9 - 6) && d < TD * 1.1 + 6) putKit(`${tn}@1`, sh, f1, ttIdx, i);
+        }
         if (d > TD * 0.9 - 6 && d < FT) { const j = c[1]++; P.low.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); P.low.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); P.low.geometry.attributes.lodF.array.set(fl, j * 4); }
       }
     }
     treePools.forEach((P, k) => { for (const [m, n] of [[P.mid, cnt[k][0]], [P.low, cnt[k][1]], [P.mids, cnt[k][2]]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.lodF.needsUpdate = true; if (n) m.computeBoundingSphere(); } });
+    for (const p of kitPools.values()) {
+      const n = p.idx.length >> 1;
+      if (!n) { if (p.m) { p.m.count = 0; p.m.visible = false; } continue; }
+      if (n > p.cap) {
+        if (p.m) { scene.remove(p.m); free(p.m.instanceMatrix.array, p.m.instanceColor?.array, p.m.geometry.attributes.lodF?.array); dropKitGeo(p.m.geometry); p.m.dispose(); }
+        p.cap = Math.ceil(n * 1.4) + 16;
+        const m = new InstancedMesh(getAsset(p.modelKey).geometry, tmat, p.cap);
+        dress(m);
+        m.material = wear(m.material);
+        m.instanceColor = new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3);
+        m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(p.cap * 4), 4));
+        m.castShadow = !!p.cast;
+        m.count = 0; m.visible = false; scene.add(m);
+        p.m = m;
+      }
+      const m = p.m, IM = m.instanceMatrix.array, IC = m.instanceColor.array, LF = m.geometry.attributes.lodF.array, f = p.fade, idx = p.idx;
+      m.material = wear(m.material);
+      for (let j = 0; j < n; j++) {
+        const tt = treeTiles[idx[j * 2]], i = idx[j * 2 + 1];
+        IM.set(tt.far.instanceMatrix.array.subarray(i * 16, i * 16 + 16), j * 16);
+        IC.set(tt.far.instanceColor.array.subarray(i * 3, i * 3 + 3), j * 3);
+        LF.set(f, j * 4);
+      }
+      m.castShadow = !!p.cast; m.count = n; m.visible = true;
+      m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.lodF.needsUpdate = true;
+      m.computeBoundingSphere();
+    }
+  }
+  const req0 = new Set(), req1 = new Set();
+  function kitLife() {
+    let changed = false;
+    for (const tt of treeTiles) {
+      const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
+      if (!tt.has0) {
+        if (getAsset(tn)) { tt.has0 = true; changed = true; }
+        else if (!req0.has(tn)) { req0.add(tn); if (needLevel(tn, 0) && getAsset(tn)) { tt.has0 = true; changed = true; } }
+      }
+      if (w.levelsOn && !tt.has1) {
+        if (getAsset(`${tn}@1`)) { tt.has1 = true; changed = true; }
+        else if (!req1.has(tn)) { req1.add(tn); if (needLevel(tn, 1) && getAsset(`${tn}@1`)) { tt.has1 = true; changed = true; } }
+      }
+    }
+    if (changed) tbAt[0] = Infinity;
   }
   return {
     draw: tbucket,
-    view(x, y) {
+    kitLife,
+    levelsOn: kitLife,
+    lodTier() { tbAt[0] = Infinity; },
+    lifeKinds(k) {
       for (const tt of treeTiles) {
-        const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 1.45; // (the kit trees a tile farther; their meshes exist already)
-        if (tt.near) tt.near.visible = n;
-        if (n !== tt.nearOn) { tt.nearOn = n; tbAt[0] = Infinity; }
-      }
-    },
-    kitLife() {
-      for (const tt of treeTiles) {
-        const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
-        const a = !tt.near && needLevel(tn, 1) && (getAsset(`${tn}@1`) || getAsset(tn)); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
-        if (!a) continue;
-        const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count); dress(m); // (a kit plant: wind, leaf cards and their shadows on tmat)
-        m.instanceMatrix.array.set(f.instanceMatrix.array);
-        if (f.instanceColor) m.instanceColor = f.instanceColor.clone();
-        m.castShadow = true; m.computeBoundingSphere(); m.visible = false; tt.near = m; tt.nearModel = tn; scene.add(m);
+        const next = k.tree?.(tt.k, tt.x, tt.y) || null;
+        if (tt.model !== next) { tt.model = next; tt.has0 = tt.has1 = false; }
       }
       tbAt[0] = Infinity;
     },
-    lifeKinds(k) {
-      for (const tt of treeTiles) {
-        tt.model = k.tree?.(tt.k, tt.x, tt.y) || null;
-        if (tt.near && tt.nearModel !== (tt.model || TREEK[tt.k])) { tt.near.removeFromParent(); tt.near.dispose(); tt.near = null; tt.nearOn = false; }
-      }
-    },
-    levels: () => treeTiles.some((t) => !t.near),
+    levels: () => treeTiles.some((tt) => {
+      const tn = tt.model || TREEK[tt.k];
+      return (!tt.has0 && !!getAsset(tn)) || (w.levelsOn && !tt.has1 && !!getAsset(`${tn}@1`));
+    }),
   };
 } });

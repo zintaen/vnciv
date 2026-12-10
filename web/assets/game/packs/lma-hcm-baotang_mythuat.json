@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-baotang_mythuat.glb.gz",
-  "bytes": 71519,
-  "glb_bytes": 219956,
+  "bytes": 636593,
+  "glb_bytes": 2750952,
   "assets": [
    "lma_baotang_mythuat"
   ]
@@ -74,8 +74,8 @@
      28.4
     ]
    ],
-   "verts": 10944,
-   "tris": 7232,
+   "verts": 63439,
+   "tris": 35080,
    "tint": [],
    "note": "Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts",
    "lod": 0,
@@ -124,17 +124,17 @@
     {
      "level": 0,
      "file": "lma-hcm-baotang_mythuat.glb.gz",
-     "tris": 7232,
-     "verts": 10944,
-     "bytes": 71519,
+     "tris": 35080,
+     "verts": 63439,
+     "bytes": 636593,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-baotang_mythuat-l1.glb.gz",
-     "tris": 2744,
-     "verts": 3808,
-     "bytes": 29281,
+     "tris": 16508,
+     "verts": 32389,
+     "bytes": 421834,
      "screen": 0.1
     },
     {
@@ -142,16 +142,8 @@
      "file": "lod/lma-hcm-baotang_mythuat-l2.glb.gz",
      "tris": 944,
      "verts": 1408,
-     "bytes": 12055,
+     "bytes": 24128,
      "screen": 0.04
-    },
-    {
-     "level": 3,
-     "file": "lod/lma-hcm-baotang_mythuat-l3.glb.gz",
-     "tris": 432,
-     "verts": 640,
-     "bytes": 7564,
-     "screen": 0
     }
    ]
   }

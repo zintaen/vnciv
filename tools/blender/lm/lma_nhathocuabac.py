@@ -36,13 +36,14 @@ def lma_nhathocuabac(A, L):
         o = len(A.V)
         A.V.extend(tuple(T @ Vector((px, py, pz))) for px, py, pz in pts)
         A.F.append(tuple(range(o, o + len(pts))))
-        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))); A.ft.append(0); A.ff.append(True)
+        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)) + tuple(MAT[col][1:3])); A.ft.append(0); A.ff.append(True)
+        A.fuv.append(None); A.fmat.append(None)
 
-    def arch(w, h, z=0.06, n=4):  # a round-headed opening, sill at 0
+    def arch(w, h, z=0.06, n=16):  # a round-headed opening, sill at 0
         r = w / 2
         return [(-r, 0, z), (r, 0, z)] + [(r * cos(pi * k / n), h - r + r * sin(pi * k / n), z) for k in range(n + 1)]
 
-    def ring(r, y, z, seg=16):
+    def ring(r, y, z, seg=20):
         return [(r * cos(2 * pi * k / seg), y + r * sin(2 * pi * k / seg), z) for k in range(seg)]
 
     def side(ym):  # a wall facing map north (ym > 0) or south: the turn of its plates
@@ -65,24 +66,22 @@ def lma_nhathocuabac(A, L):
         A.add(loft([[(x, y, -0.6) for x, y in tri], [(x, y, 0.0) for x, y in tri]]), ochre, F)
         A.add(loft([[(x * 1.04, y + 0.3, -0.7) for x, y in tri], [(x * 1.04, y + 0.3, 0.15) for x, y in tri]]), ochre_d, F)
         cy0, r = eave - 1.0, W * 0.3  # the arch: its springing line and radius
-        bay = [(r * cos(t), cy0 + r * sin(t)) for t in (pi * k / 10 for k in range(11))] + [(-r, base + 3.2), (r, base + 3.2)]
-        bay = bay[:11] + [(-r, base + 3.2), (r, base + 3.2)]
+        bay = [(r * cos(t), cy0 + r * sin(t)) for t in (pi * k / 16 for k in range(17))] + [(-r, base + 3.2), (r, base + 3.2)]
         A.add(loft([[(x, y, 0.0) for x, y in bay], [(x, y, 0.08) for x, y in bay]]), ochre_d, F)
         for s in (-1, 1):  # the arch's twin columns and the pilasters at the front's edges
             for k in range(2):
-                A.add(cyl(0.22, 0.25, cy0 - base - 3.2, 6), ochre, F @ M(s * (r - 0.3 - k * 0.55), (cy0 + base + 3.2) / 2, 0.35))
+                A.add(cyl(0.22, 0.25, cy0 - base - 3.2, 16), ochre, F @ M(s * (r - 0.3 - k * 0.55), (cy0 + base + 3.2) / 2, 0.35))
             A.add(box(1.0, eave - base + 0.6, 0.5), ochre, F @ M(s * (W / 2 - 0.5), (eave + base) / 2 + 0.3, 0.2))
-        # the rose: a ring, blue glass and eight petals of tracery round a hub
+        # the rose: recessed glass inside a 3D circular bezel + tracery petals
         rc, rr = cy0 - 0.3, r * 0.72
-        plate(ring(rr + 0.35, rc, 0.12), ochre, F)
-        plate(ring(rr, rc, 0.16), "glass_blue", F)
+        A.add(_ring_mesh(rr, rr + 0.35, 0.06, 0.24, 24), ochre, F @ M(0, rc, 0))
+        A.add(cyl(rr + 0.02, rr + 0.02, 0.06, 24), "glass_blue", F @ M(0, rc, 0.11, pi / 2, 0, 0))
         for k in range(8):
             a = k * pi / 4
-            px, py = sin(a) * rr * 0.5, rc + cos(a) * rr * 0.5  # a petal: a thin ring of tracery
+            px, py = sin(a) * rr * 0.5, rc + cos(a) * rr * 0.5
             pr = rr * 0.42
-            plate([(px + pr * cos(2 * pi * k / 8), py + pr * sin(2 * pi * k / 8), 0.2) for k in range(8)], ochre, F)
-            plate([(px + pr * 0.75 * cos(2 * pi * k / 8), py + pr * 0.75 * sin(2 * pi * k / 8), 0.22) for k in range(8)], "glass_blue", F)
-        plate(ring(rr * 0.22, rc, 0.26, 8), ochre, F)
+            A.add(_ring_mesh(pr * 0.75, pr, 0.12, 0.20, 16), ochre, F @ M(px, py, 0))
+        A.add(cyl(rr * 0.22, rr * 0.22, 0.12, 16), ochre, F @ M(0, rc, 0.16, pi / 2, 0, 0))
         # the corbel arcade: small round-headed blind arches stepping up both rakes
         n = 7
         for s in (-1, 1):
@@ -90,7 +89,7 @@ def lma_nhathocuabac(A, L):
                 t = (k + 0.5) / n
                 x = s * (W / 2 - 1.0) * (1 - t)
                 y = eave + (apex - eave) * t - 1.6
-                plate(arch(0.75, 1.6, 0.04), ochre_d, F @ M(x, y - 0.6, 0))
+                opening(A, F @ M(x, y - 0.6, 0), 0, 0, 0.75, 1.6, ochre_d, ochre, seg=16, d=0.14, fw=0.12, sill=False)
         A.add(box(0.35, 2.2, 0.35), ochre, F @ M(0, apex + 1.1, -0.2))  # the cross
         A.add(box(1.2, 0.3, 0.35), ochre, F @ M(0, apex + 1.5, -0.2))
 
@@ -98,7 +97,7 @@ def lma_nhathocuabac(A, L):
         F = frame(bearing, cx, cy)
         sec = [(-W / 2, h, 0.0), (W / 2, h, 0.0), (W / 2, h - 0.9, d), (-W / 2, h - 0.9, d)]
         A.add(loft([[(x, y, z) for x, y, z in sec], [(x, y + 0.2, z) for x, y, z in sec]]), roof, F)
-        A.add(box(W * 0.45, h - 1.2, 0.2), "wood_dark", F @ M(0, (h - 1.2) / 2, 0.05))
+        recessed_rect(A, F, 0, 0.0, W * 0.45, h - 1.2, "wood_dark", ochre_d, d=0.18, fw=0.18, sill=False, mullion=True)
 
     # --- nave (west, x -25 … 0) with lean-to aisles; clerestory arcade -----------------------------------------------
     NX0, NX1, NH, NR = -25.0, 0.5, 13.0, 16.5
@@ -109,12 +108,11 @@ def lma_nhathocuabac(A, L):
         bx(NX1 - NX0 - 1.0, 0.9, 3.3, (NX0 + NX1) / 2 + 0.5, 0, s * 7.15, plinth)
         sec = [(s * 5.5, 8.6), (s * (yo + 0.6), 5.9), (s * (yo + 0.6), 6.2), (s * 5.5, 8.9)]
         A.add(loft([[(x, y, -yy) for yy, y in sec] for x in (NX0 + 0.5, NX1)]), roof)
-        for k in range(10):  # the clerestory's small round-headed windows and the aisle windows below
+        for k in range(10):  # the clerestory's small recessed round-headed windows and the aisle windows below
             x = NX0 + 2.0 + k * 2.3
-            plate(arch(1.2, 2.5, 0.04), ochre_d, M(x, 9.15, -(s * 5.5), 0, side(s), 0))  # its surround
-            plate(arch(0.8, 2.1), "dark_opening", M(x, 9.35, -(s * 5.5), 0, side(s), 0))
+            opening(A, M(x, 0, -(s * 5.5), 0, side(s), 0), 0, 9.35, 0.8, 2.1, "dark_opening", ochre_d, seg=16, d=0.14, fw=0.18, sill=False)
             if k % 2 == 0:
-                plate(arch(1.0, 2.6), "glass_blue", M(x + 1.0, 1.4, -(s * (yo - 0.02)), 0, side(s), 0))
+                opening(A, M(x + 1.0, 0, -(s * yo), 0, side(s), 0), 0, 1.4, 1.0, 2.6, "glass_blue", ochre_d, seg=16, d=0.14, fw=0.16, sill=True)
         bx(NX1 - NX0, 0.4, 0.4, (NX0 + NX1) / 2, NH - 0.4, s * 5.6, ochre_d)  # the nave cornice
     front(3 * pi / 2, NX0, 0.0, 11.4, NH, 17.0)
     porch(3 * pi / 2, NX0 - 0.6, 0.0, 6.0)
@@ -129,7 +127,7 @@ def lma_nhathocuabac(A, L):
     front(0.0, 7.2, 16.5, 14.4, NH - 1.0, 17.0)
     for s, y in ((-1, -15.8), (1, 16.5)):
         for k in (-1, 1):
-            plate(arch(1.0, 2.6), "glass_blue", M(7.2 + k * 4.6, 1.8, -y, 0, side(s), 0))
+            opening(A, M(7.2 + k * 4.6, 0, -y, 0, side(s), 0), 0, 1.8, 1.0, 2.6, "glass_blue", ochre_d, seg=16, d=0.14, fw=0.16, sill=True)
         porch(0.0 if s > 0 else pi, 7.2, y + s * 0.2, 4.0)
     bx(9.0, 8.0, 7.0, 16.6, 0, 19.5, ochre)  # the sacristy (north-east)
     A.add(hip(7.0 + 1.0, 9.0 + 1.0, 2.5, 8.0), roof, M(16.6, 0, -19.5, 0, pi / 2, 0))
@@ -140,7 +138,7 @@ def lma_nhathocuabac(A, L):
                 [(14.4 + (x - 14.4) * 0.3, 14.5, -(-1.7 + (y + 1.7) * 0.2)) for x, y in ap]]), roof_dark)
     for (x0, y0), (x1, y1) in zip(ap[1:4], ap[2:5]):
         xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
-        A.add(box(1.0, 3.0, 0.3), "glass_blue", M(xm, 4.5, -ym, 0, atan2(y1 - y0, x1 - x0), 0))
+        opening(A, M(xm, 0, -ym, 0, atan2(y1 - y0, x1 - x0), 0), 0, 3.0, 1.0, 3.0, "glass_blue", ochre_d, seg=16, d=0.16, fw=0.14, sill=True)
 
     # --- the octagon over the crossing (OSM part): drum, gallery, tiled roof, lantern, cross ------------------------
     ox, oy, orad = 6.45, -1.6, 11.9 / 2 / cos(pi / 8)
@@ -150,10 +148,10 @@ def lma_nhathocuabac(A, L):
     A.add(lathe([(orad * 0.58, 23.3), (orad * 0.58, 23.5), (0.0, 25.4)], 8, pi / 8), roof, M(ox, 0, -oy))
     for k in range(8):
         a = pi / 8 + k * pi / 4 + pi / 8
-        ap_ = orad * 0.82 * cos(pi / 8) + 0.03
-        plate(arch(0.9, 2.0, 0.0), "dark_opening", M(ox, 0, -oy, 0, a, 0) @ M(0, 16.6, ap_))
-        ap2 = orad * 0.45 * cos(pi / 8) + 0.03
-        plate(arch(0.5, 1.0, 0.0), "dark_opening", M(ox, 0, -oy, 0, a, 0) @ M(0, 21.9, ap2))
+        ap_ = orad * 0.82 * cos(pi / 8)
+        opening(A, M(ox, 0, -oy, 0, a, 0) @ M(0, 0, ap_), 0, 16.6, 0.9, 2.0, "dark_opening", ochre_d, seg=16, d=0.14, fw=0.12, sill=False)
+        ap2 = orad * 0.45 * cos(pi / 8)
+        opening(A, M(ox, 0, -oy, 0, a, 0) @ M(0, 0, ap2), 0, 21.9, 0.5, 1.0, "dark_opening", ochre_d, seg=16, d=0.12, fw=0.09, sill=False)
     A.add(box(0.2, 1.6, 0.2), ochre, M(ox, 26.1, -oy))
     A.add(box(0.8, 0.2, 0.2), ochre, M(ox, 26.4, -oy))
 
@@ -161,16 +159,16 @@ def lma_nhathocuabac(A, L):
     tx, ty = -16.95, -14.2
     A.add(box(11.2, 5.0, 11.2), ochre, M(tx, 2.5, -ty), bev=0.1)
     bx(11.4, 0.9, 11.4, tx, 0, ty, plinth)
-    A.add(hip(12.6, 12.6, 1.6, 5.0), roof_old, M(tx, 0, -ty))
+    A.add(hip_solid(12.6, 12.6, 1.6, 5.0), roof_old, M(tx, 0, -ty))
     # the paved courtyard south of the nave (as the photos show) and the white statue of Our Lady on its dark
     # pedestal there (a simple, respectful form; placed by eye)
     bx(24.0, 0.08, 6.0, 1.5, 0, -18.8, court)
     bx(1.3, 2.4, 1.3, -3.0, 0, -19.5, "stone_dark")
-    A.add(cone(0.55, 1.5, 8), "white", M(-3.0, 3.15, 19.5))
-    A.add(capsule(0.3, 0.9, 8, 2), "white", M(-3.0, 4.2, 19.5))
-    A.add(sphere(0.22, 8, 4), "white", M(-3.0, 5.05, 19.5))
-    for a in (0.0, pi / 2, pi, 3 * pi / 2):  # an arched porch opening on each face
-        plate(arch(2.2, 3.9, 5.66, 5), "dark_opening", M(tx, 0, -ty, 0, a, 0))
+    A.add(cone(0.55, 1.5, 16), "white", M(-3.0, 3.15, 19.5))
+    A.add(capsule(0.3, 0.9, 16, 8), "white", M(-3.0, 4.2, 19.5))
+    A.add(sphere(0.22, 16, 10), "white", M(-3.0, 5.05, 19.5))
+    for a in (0.0, pi / 2, pi, 3 * pi / 2):  # a recessed arched porch opening on each face
+        opening(A, M(tx, 0, -ty, 0, a, 0) @ M(0, 0, 5.6), 0, 0.0, 2.2, 3.9, "dark_opening", ochre_d, seg=16, d=0.22, fw=0.22, sill=False)
     w0, w1, yb, yt = 7.0, 5.8, 5.0, 29.0
     A.add(loft([[(tx + x * w0 / 2, yb, -(ty + z * w0 / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
                 [(tx + x * w1 / 2, yt, -(ty + z * w1 / 2)) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]]), ochre, flat=True)
@@ -191,10 +189,10 @@ def lma_nhathocuabac(A, L):
         A.add(loft([sec, [(x, y + 0.35, z) for x, y, z in sec]]), ochre_d, T)
         for s in (-1, 1):
             A.add(box(0.35, 1.6, 1.2), ochre, T @ M(s * hw * 0.38, 14.2, hw / 2 + 0.55))
-        plate(ring(0.55, 12.6, hw / 2 + 0.2, 8), "dark_opening", T)
-        # the belfry: three narrow louvred arches under the cap
+        oculus(A, T @ M(0, 0, hw / 2 + 0.14), 0, 12.6, 0.55, "dark_opening", ochre_d, seg=20, d=0.16, fw=0.14)
+        # the belfry: three narrow recessed louvred arches under the cap
         for k in (-1, 0, 1):
-            plate(arch(0.7, 2.6, w1 / 2 + 0.2), "dark_opening", T @ M(k * 1.4, 25.2, 0))
+            opening(A, T @ M(k * 1.4, 0, w1 / 2 + 0.14), 0, 25.2, 0.7, 2.6, "dark_opening", ochre_d, seg=16, d=0.14, fw=0.12, sill=False)
     bx(w1 + 0.6, 0.6, w1 + 0.6, tx, yt - 0.3, ty, ochre_d)
     cap = [(-1, -1), (1, -1), (1, 1), (-1, 1)]  # the flared cap: wide eaves, a low pyramid
     A.add(loft([[(tx + x * (w1 / 2 + 1.8), yt + 0.3, -(ty + z * (w1 / 2 + 1.8))) for x, z in cap],

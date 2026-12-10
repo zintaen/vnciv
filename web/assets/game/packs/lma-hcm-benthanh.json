@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-benthanh.glb.gz",
-  "bytes": 102311,
-  "glb_bytes": 301316,
+  "bytes": 555874,
+  "glb_bytes": 2321984,
   "assets": [
    "lma_benthanh"
   ]
@@ -12,12 +12,12 @@
    "pack": "lma-hcm-benthanh",
    "size": [
     158.71,
-    31.83,
+    31.6,
     174.28
    ],
    "min": [
     -79.0,
-    -0.225,
+    0.0,
     -87.808
    ],
    "foot": [
@@ -26,16 +26,8 @@
      30.1
     ],
     [
-     -73.8,
-     28.3
-    ],
-    [
-     -73.8,
-     28.2
-    ],
-    [
-     -72.7,
-     26.2
+     -74.0,
+     28.4
     ],
     [
      -46.4,
@@ -44,6 +36,10 @@
     [
      -39.6,
      -31.0
+    ],
+    [
+     -11.3,
+     -78.5
     ],
     [
      -10.9,
@@ -64,6 +60,10 @@
     [
      39.1,
      -57.4
+    ],
+    [
+     71.6,
+     -37.6
     ],
     [
      72.2,
@@ -90,6 +90,10 @@
      31.0
     ],
     [
+     11.3,
+     78.5
+    ],
+    [
      10.9,
      79.1
     ],
@@ -114,6 +118,10 @@
      56.4
     ],
     [
+     -71.7,
+     37.8
+    ],
+    [
      -72.3,
      37.4
     ],
@@ -122,8 +130,8 @@
      33.0
     ]
    ],
-   "verts": 14848,
-   "tris": 10384,
+   "verts": 53348,
+   "tris": 30864,
    "tint": [],
    "note": "Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs",
    "lod": 0,
@@ -233,38 +241,38 @@
    "pack": "lma-hcm-benthanh",
    "kind": "kit",
    "class": "landmark",
-   "radius": 88.852,
+   "radius": 88.872,
    "lods": [
     {
      "level": 0,
      "file": "lma-hcm-benthanh.glb.gz",
-     "tris": 10384,
-     "verts": 14848,
-     "bytes": 102311,
+     "tris": 30864,
+     "verts": 53348,
+     "bytes": 555874,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-benthanh-l1.glb.gz",
-     "tris": 3912,
-     "verts": 6692,
-     "bytes": 46001,
+     "tris": 7256,
+     "verts": 13647,
+     "bytes": 164941,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-benthanh-l2.glb.gz",
      "tris": 824,
-     "verts": 1240,
-     "bytes": 10683,
+     "verts": 1420,
+     "bytes": 21124,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-benthanh-l3.glb.gz",
-     "tris": 622,
-     "verts": 893,
-     "bytes": 8167,
+     "tris": 656,
+     "verts": 1084,
+     "bytes": 16459,
      "screen": 0
     }
    ]

@@ -9,7 +9,7 @@
 // frame (map metres from the scene's map point) under its root, which turns them into the scene's frame (logic.js
 // frameOf); the player's coordinates (hit, nearRoad, agents) are scene metres. Ranges are map units (×200 m).
 import {
-  BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
+  BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   LineSegments, LineBasicMaterial,
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
@@ -17,13 +17,15 @@ import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MA
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
-import { dress, relevel, dropPainted } from "../assets.js";
+import { dress, kitPatch, relevel, dropPainted, rmBind } from "../assets.js";
+import { track } from "../look/shade.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { occupancy, SIG_R } from "../world/place.js";
 import { headState, zebraHead } from "../world/heads.js";
 import { signSpots } from "../world/spots.js";
 import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
+import { buildBuildings } from "./worker.js";
 import { decodeRoads, DRIVEN } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
 import { polyGrid, segGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
@@ -50,21 +52,45 @@ export function createDetail(o) {
   const R = RANGE, root = new Group();
   root.name = "street detail"; o.root.add(root);
   let manP = null, dead = false, busy = false, last = null, frameKey = "", pumping = false;
-  const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, mats, gen, born, died, shown, sim, drive, grid}
+  const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, fa, gen, born, died, shown, sim, drive, grid}
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
-  // shared textures (the facades as the scenes draw them); materials per tile (each fades on its own)
+  // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
   const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
-  const fadeOpt = { transparent: true, opacity: 0 };
-  const tileMats = () => {
+  const tileFade = (m) => m;
+  let lastTex = null;
+  const mats = (() => {
     const fac = [];
-    [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS].forEach((k, i) => { fac[k] = holed(new MeshLambertMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, ...fadeOpt })); if (k !== MAT.GLASS) surfaced(fac[k], SURF.plaster, "wall"); });
-    fac[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt })), SURF.plaster); // (the scene's surfaces: houses.js, systems/ground.js)
-    fac[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide, ...fadeOpt })), SURF.rooftile, "roof");
+    const prep = (m, fn) => { m.userData.look = false; holed(m); fn?.(m); return tileFade(m); };
+    [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS].forEach((k, i) => {
+      fac[k] = prep(k === MAT.GLASS
+        ? new MeshStandardMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45, envMap: null, envMapIntensity: 0.9, roughnessMap: null })
+        : new MeshLambertMaterial({ vertexColors: true, map: kinds[i].map, emissiveMap: kinds[i].lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }),
+      k !== MAT.GLASS ? (m) => surfaced(m, SURF.plaster, "wall") : null);
+    });
+    fac[MAT.ROOF] = prep(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), (m) => surfaced(m, SURF.plaster)); // (the scene's surfaces: houses.js, systems/ground.js)
+    fac[MAT.PITCH] = prep(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), (m) => surfaced(m, SURF.rooftile, "roof"));
     fac[MAT.DETAIL] = fac[MAT.ROOF];
-    const flat = (u) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: u, ...fadeOpt });
-    const layer = { water: flat(-1), walk: surfaced(flat(-2), SURF.paving), kerb: surfaced(flat(-3), SURF.slab), road: surfaced(flat(-4), SURF.asphalt), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
-    const wire = new LineBasicMaterial({ vertexColors: true, ...fadeOpt }), fence = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt });
-    return { fac, layer, thing, wire, fence, all: [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence] };
+    for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) fac[k].userData.pbr = { roughness: p };
+    const flat = (u, f = -1) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u }); m.userData.look = false; return m; };
+    const layer = { water: tileFade(flat(2, 0)), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
+    const thing = tileFade(new MeshLambertMaterial({ vertexColors: true }));
+    const wire = tileFade(new LineBasicMaterial({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
+    const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; tileFade(kit);
+    const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence, kit];
+    for (const m of all) { delete m.userData.look; track(m); }
+    return { fac, layer, thing, wire, fence, kit, all };
+  })();
+  const syncGlass = () => {
+    const lookMats = o.look?.(), wl = lookMats?.[MAT.SHOP]?.emissiveIntensity;
+    if (wl != null) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) mats.fac[k2].emissiveIntensity = wl;
+    const gm = lookMats?.[MAT.GLASS], mg = mats.fac[MAT.GLASS];
+    if (gm) {
+      const nextEnv = gm.envMap || null, nextRough = gm.roughnessMap || null;
+      if (mg.envMap !== nextEnv || mg.roughnessMap !== nextRough) { mg.envMap = nextEnv; mg.roughnessMap = nextRough; mg.needsUpdate = true; }
+      mg.envMapIntensity = gm.envMapIntensity;
+    } else if (mg.envMap) {
+      mg.envMap = null; mg.needsUpdate = true;
+    }
   };
   // the things' stand-in shapes (SHAPES below: the scenes' tree shapes, poles and lamps, and the rest of osm_map.json stand_in)
   const things = SHAPES();
@@ -81,12 +107,12 @@ export function createDetail(o) {
   }
   const inside = (ox, oy, H) => { const h = o.half(); if (!h) return false; const f = F(); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => { const [x, y] = f.toL(ox + a * H, oy + b * H); return Math.abs(x) <= h && Math.abs(y) <= h; }); };
 
-  // --- planning: the worker (or this thread when there is none) ---------------------------------------------------
+  // --- planning & building geometry: the worker (or this thread when there is none) ------------------------------
   let W, seq = 0;
   const pending = new Map();
-  function requestPlan(msg) {
+  function worker() {
     if (W === undefined) {
-      W = detailWorker();
+      W = typeof Worker !== "undefined" ? detailWorker() : null;
       if (W) {
         W.onmessage = (ev) => { const r = pending.get(ev.data.id); pending.delete(ev.data.id); r?.(ev.data); };
         W.onerror = () => { W.terminate?.(); W = null; for (const r of pending.values()) r({ error: "worker" }); pending.clear(); };
@@ -94,8 +120,17 @@ export function createDetail(o) {
         stats.worker = true;
       }
     }
-    if (!W) return D.planTile(msg).then((plan) => ({ plan }), (e) => ({ error: String(e) }));
-    return new Promise((res) => { const id = ++seq; pending.set(id, res); W.postMessage({ ...msg, id }); });
+    return W;
+  }
+  function requestPlan(msg) {
+    const w = worker();
+    if (!w) return D.planTile(msg).then((plan) => ({ plan }), (e) => ({ error: String(e) }));
+    return new Promise((res) => { const id = ++seq; pending.set(id, res); w.postMessage({ ...msg, id }); });
+  }
+  function requestBuildings(msg, xfer = []) {
+    const w = worker();
+    if (!w) return Promise.resolve({ geom: buildBuildings(msg) });
+    return new Promise((res) => { const id = ++seq; pending.set(id, res); w.postMessage({ ...msg, type: "buildings", id }, xfer); });
   }
   async function plan(e) {
     const H = e.H, s = (H * 2) / M_, cx = (e.x + 0.5) * s, cy = (e.y + 0.5) * s, N = (2 * H) / 100, cls = [];
@@ -123,10 +158,11 @@ export function createDetail(o) {
       return u + w <= 1 ? hv[k] + u * (hv[k + 1] - hv[k]) + w * (hv[k + P1] - hv[k]) : hv[k + P1 + 1] + (1 - u) * (hv[k + P1] - hv[k + P1 + 1]) + (1 - w) * (hv[k + 1] - hv[k + P1 + 1]);
     };
     const hl = o.half(), ramp = !hl ? () => LIFT : (x, y) => { const [lx, ly] = f.toL(x + ox, y + oy); return LIFT * Math.max(0, Math.min(1, (Math.max(Math.abs(lx), Math.abs(ly)) - hl) / LIFT_RAMP)); };
-    const lift = (x, y) => gr(x, y) + ramp(x, y), g = new Group(), mats = tileMats();
+    const lift = (x, y) => gr(x, y) + ramp(x, y), g = new Group();
+    g.visible = false;
     e.ramp = ramp;
     g.position.set(ox, 0, -oy);
-    e.g = g; e.mats = mats; e.lift = lift;
+    e.g = g; e.fa = 0; e.lift = lift;
     const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: (u, v) => -ramp(u, v) }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
@@ -136,9 +172,9 @@ export function createDetail(o) {
     const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = true; g.add(x); } };
     // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
     // river strokes step aside under the tile: mask.js)
-    if (p.water?.length) add(polygons(p.water, WATER, 0.12, gr), mats.layer.water);
+    if (p.water?.length) add(polygons(p.water, WATER, 0.08, gr), mats.layer.water);
     const rv = (p.rivers || []).filter((r) => r[0] > 0);
-    if (rv.length) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), gr), mats.layer.water);
+    if (rv.length) add(ribbons(rv.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.07 }), gr), mats.layer.water);
     yield "water";
     const RS = 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
@@ -158,28 +194,77 @@ export function createDetail(o) {
     if (kh) {
       const hs = kh(rows, o.frame(), gr, p.half);
       rows = hs.rest;
-      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
+      if (hs.mat) { hs.mat.dispose(); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, mats.kit, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
       yield "houses";
     }
-    const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: true, blocks: false, roofs: p.roofs };
-    let step = ROWS_PER_SLICE;
-    for (let i = 0; i < rows.length; i += step) {
-      const t0 = performance.now(), n = step;
-      const b = geomBuildings(rows.slice(i, i + n), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
-      t.setAttribute("position", new BufferAttribute(b.position, 3)); t.setIndex(new BufferAttribute(b.index, 1)); t.computeVertexNormals();
-      b.normal = t.attributes.normal.array; parts.push(b);
-      step = Math.max(20, Math.min(n * 2, Math.round((n * STEP_MS) / Math.max(0.1, performance.now() - t0)))); // (the next slice's rows: ~STEP_MS of work, dense old quarters take fewer)
-      yield "buildings";
-    }
-    if (parts.length) {
-      const mg = mergeParts(parts);
-      let b; while (!(b = mg.next()).done) yield "merge";
-      b = b.value;
-      const bg = geo(b, false);
-      for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
-      bg.computeBoundingSphere();
-      const m = new Mesh(bg, mats.fac); m.castShadow = true; m.receiveShadow = true; g.add(m);
-      yield "merge";
+    // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
+    // style's guess), built off-thread in worker.js (with synchronous sliced main-thread fallback when Worker is absent)
+    if (rows.length) {
+      const w = worker();
+      let useSync = !w;
+      if (w) {
+        const validRows = rows.filter((row) => ((row.length - 2) >> 1) >= 3);
+        const msg = { rows: validRows, roads: p.roads, look: p.look, roofs: p.roofs }, xfer = [];
+        const [e0, f0] = hb ? f.toL(ox, oy) : [0, 0], rBox = H * Math.SQRT2 + 1;
+        if (hb && Math.abs(e0) - rBox < hb && Math.abs(f0) - rBox < hb) {
+          const rg = new Float32Array(validRows.length);
+          for (let ri = 0; ri < validRows.length; ri++) {
+            const row = validRows[ri], m = (row.length - 2) >> 1;
+            let cx = 0, cy = 0;
+            for (let j = 2; j + 1 < row.length; j += 2) { cx += row[j]; cy += row[j + 1]; }
+            rg[ri] = gr(cx / m, cy / m);
+          }
+          msg.rowGround = rg;
+          xfer.push(rg.buffer);
+        } else {
+          msg.hv = hv; msg.H = H; msg.N = N;
+        }
+        e.bldgWait = true; e.bldgGeom = null; e.bldgErr = false;
+        requestBuildings(msg, xfer).then((res) => {
+          if (dead || tiles.get(e.key) !== e || e.died != null) {
+            if (res?.geom) free(res.geom.position, res.geom.color, res.geom.normal, res.geom.uv, res.geom.index);
+            return;
+          }
+          e.bldgWait = false;
+          if (res?.error) { e.bldgErr = true; console.warn("game: street buildings", e.key, res.error); }
+          else e.bldgGeom = res?.geom || null;
+          pump();
+        });
+        yield "buildings_wait";
+        if (e.bldgErr) { useSync = true; }
+        else if (e.bldgGeom?.index?.length) {
+          const b = e.bldgGeom; e.bldgGeom = null;
+          const bg = geo(b, false);
+          for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
+          bg.computeBoundingSphere();
+          syncGlass();
+          const m = new Mesh(bg, mats.fac); m.castShadow = true; m.receiveShadow = true; g.add(m);
+          yield "buildings";
+        }
+      }
+      if (useSync) {
+        const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: true, blocks: false, roofs: p.roofs };
+        let step = ROWS_PER_SLICE;
+        for (let i = 0; i < rows.length; i += step) {
+          const t0 = performance.now(), n = step;
+          const b = geomBuildings(rows.slice(i, i + n), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
+          t.setAttribute("position", new BufferAttribute(b.position, 3)); t.setIndex(new BufferAttribute(b.index, 1)); t.computeVertexNormals();
+          b.normal = t.attributes.normal.array; parts.push(b);
+          step = Math.max(20, Math.min(n * 2, Math.round((n * STEP_MS) / Math.max(0.1, performance.now() - t0)))); // (the next slice's rows: ~STEP_MS of work, dense old quarters take fewer)
+          yield "buildings";
+        }
+        if (parts.length) {
+          const mg = mergeParts(parts);
+          let b; while (!(b = mg.next()).done) yield "merge";
+          b = b.value;
+          const bg = geo(b, false);
+          for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
+          bg.computeBoundingSphere();
+          syncGlass();
+          const m = new Mesh(bg, mats.fac); m.castShadow = true; m.receiveShadow = true; g.add(m);
+          yield "merge";
+        }
+      }
     }
     const inst = (geo0, list, fn, into = g) => {
       if (!list.length) return;
@@ -199,14 +284,14 @@ export function createDetail(o) {
       const tr = [], other = [];
       for (const t of pts) (TREE.has(t[0]) ? tr : other).push(t);
       const st = kt(tr.map((t) => [t[1], t[2], t[5], t]), o.frame());
-      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); kitIm(e, im, q.geo); g.add(im); } }
+      if (st.mat) { st.mat.dispose(); for (const q of st.groups) { const im = new InstancedMesh(q.geo, mats.kit, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); kitIm(e, im, q.geo); g.add(im); } }
       pts = other.concat(st.rest.map((r) => r[3]));
       yield "trees";
     }
     const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
     if (kl && p.life?.length) {
       const sl = kl(p.life, o.frame());
-      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
+      if (sl.mat) { sl.mat.dispose(); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, mats.kit, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
       yield "life";
     }
     p.life = null; // (drawn)
@@ -251,12 +336,13 @@ export function createDetail(o) {
       n.instanceMatrix.onUpload(gone);
       for (const k of ["paintA", "paintB"]) n.geometry.attributes[k]?.onUpload(gone);
     });
+    track(g);
     root.add(g);
     e.born = now();
     p.buildings = p.ms = null; // (drawn: the collision keeps p.all)
   }
   /** A kit model's instances in tile e (regional houses, trees, life): its level follows the camera (relevel). */
-  function kitIm(e, im, g0) { const fm = dress(im); if (!e.mats.all.includes(fm)) e.mats.all.push(fm); im.userData.model = g0.name; im.computeBoundingSphere(); (e.kit ||= []).push(im); e.lv = -1; }
+  function kitIm(e, im, g0) { dress(im); im.userData.model = g0.name; im.computeBoundingSphere(); (e.kit ||= []).push(im); e.lv = -1; }
   /** geom.js buildings() outputs → one, the index grouped by material again (a generator: one part a step). */
   function* mergeParts(parts) {
     if (parts.length === 1) { delete parts[0].kitc; return parts[0]; }
@@ -285,7 +371,7 @@ export function createDetail(o) {
       pumping = false;
       if (dead) return;
       // nearest first, one tile at a time, only where the ground under it is in (the finest country tile, or the diorama)
-      const ready = [...tiles.values()].filter((e) => e.plan && !e.born && e.died == null && (e.gen || groundIn(e))).sort((a, b) => a.d - b.d);
+      const ready = [...tiles.values()].filter((e) => e.plan && !e.born && e.died == null && !e.bldgWait && (e.gen || groundIn(e))).sort((a, b) => a.d - b.d);
       const e = ready[0];
       if (e) {
         const t0 = performance.now();
@@ -293,7 +379,7 @@ export function createDetail(o) {
         try {
           for (let t1 = t0, r; !(r = e.gen.next()).done; t1 = performance.now()) {
             const dt = performance.now() - t1; if (dt > stats.stepMax) { stats.stepMax = dt; stats.step = r.value; } stats.steps[r.value] = Math.max(stats.steps[r.value] || 0, Math.round(dt * 10) / 10);
-            if (performance.now() - t0 + Math.max(dt, SLICE_MS - STEP_MS) > SLICE_MS) break; // (the next step would likely end past the slice)
+            if (e.bldgWait || performance.now() - t0 + Math.max(dt, SLICE_MS - STEP_MS) > SLICE_MS) break; // (the next step would likely end past the slice, or waiting on worker)
           }
         } catch (err) { console.warn("game: street tile", e.key, err); e.none = true; e.plan = null; }
         const ms = performance.now() - t0;
@@ -305,10 +391,9 @@ export function createDetail(o) {
   }
   function drop(e) {
     if (e.g) {
-      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.painted) dropPainted(n.geometry); else if (n.geometry.userData.own) n.geometry.dispose(); });
+      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; n.onBeforeRender = null; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.painted) dropPainted(n.geometry); else if (n.geometry.userData.own) n.geometry.dispose(); });
       e.g.removeFromParent(); e.g = null;
     }
-    e.mats?.all.forEach((m) => m.dispose()); e.mats = null;
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
@@ -356,7 +441,7 @@ export function createDetail(o) {
     for (const e of [...tiles.values()]) {
       if (!e.born) continue;
       const fa = Math.max(0, Math.min(1, (tn - e.born) / FADE) * (e.died == null ? 1 : 1 - Math.min(1, (tn - e.died) / FADE)));
-      for (const m of e.mats.all) { m.opacity = fa; m.transparent = fa < 1; m.depthWrite = fa > 0.5; }
+      e.fa = fa;
       e.g.visible = fa > 0;
       if (e.died == null && fa >= 1 && !e.shown) { e.shown = true; moved = true; }
       if (e.died != null && tn - e.died > FADE) { drop(e); tiles.delete(e.key); }
@@ -369,14 +454,18 @@ export function createDetail(o) {
     for (const e of tiles.values()) if (e.kit && e.died == null) { const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
     const tx = o.streetTex?.(); // the square's paving and asphalt on the tiles' sidewalks and carriageways (no seam at its edge)
-    if (tx) for (const e of tiles.values()) if (e.mats && e.mats.tex !== tx) {
-      e.mats.tex = tx;
-      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) { const m = e.mats.layer[k], next = t?.map || null; if (m.map !== next) { m.map = next; m.needsUpdate = true; } if (t?.normalMap) { m.normalMap = t.normalMap; m.normalScale.set(0.8, 0.8); m.needsUpdate = true; } }
+    if (tx && tx !== lastTex) {
+      lastTex = tx;
+      for (const [k, t] of [["walk", tx.walk], ["road", tx.road]]) {
+        const m = mats.layer[k], next = t?.map || null, nextN = t?.normalMap || null;
+        if (m.map !== next) { m.map = next; m.needsUpdate = true; }
+        if (m.normalMap !== nextN) { m.normalMap = nextN; if (nextN) m.normalScale.set(0.8, 0.8); m.needsUpdate = true; }
+      }
     }
-    stats.drawn = stats.tex = 0;
-    for (const e of tiles.values()) if (e.born && e.died == null) { stats.drawn++; if (e.mats?.tex) stats.tex++; }
-    const wl = o.look?.()?.[MAT.SHOP]?.emissiveIntensity; // the scene's night lights
-    if (wl != null) for (const e of tiles.values()) if (e.mats) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) e.mats.fac[k2].emissiveIntensity = wl;
+    stats.drawn = 0;
+    for (const e of tiles.values()) if (e.born && e.died == null) stats.drawn++;
+    stats.tex = lastTex ? stats.drawn : 0;
+    syncGlass();
   }
   const at = (X, Y, r = 0) => { const out = []; for (const e of tiles.values()) if (e.plan && e.died == null && Math.abs(X - e.ox) <= e.H + r && Math.abs(Y - e.oy) <= e.H + r) out.push(e); return out; };
   /** The height a foot or a wheel stands on at scene point (x, y) on a drawn street tile (core/space.js surfaceOf over
@@ -562,6 +651,7 @@ export function createDetail(o) {
     for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); }
     tiles.clear(); DET.uDetN.value = 0;
     W?.terminate?.(); pending.clear();
+    mats.all.forEach((m) => m.dispose());
     for (const k of kinds) { k.map.dispose(); k.lit.dispose(); }
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();

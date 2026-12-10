@@ -77,7 +77,7 @@ class DevApi(unittest.TestCase):
                                          "size": [9, 9, 9]}, self.root)
         rec = D.source("kit", "buffalo", self.root)
         self.assertEqual((rec["note"], rec["life"]["paints"]), ("trâu", [["#112233", "#445566"]]))
-        self.assertEqual(rec["size"], [1.35, 1.67, 3.03])  # (measured from the GLB: not editable here)
+        self.assertEqual(rec["size"], [1.38, 1.7, 2.95])  # (measured from the GLB: not editable here)
         for kind, name, new in [("kit", "buffalo", {"life": {"group": "x"}}), ("kit", "buffalo", {"life": {"paints": [["red"]]}}),
                                 ("kit", "nope", {}), ("char", "man", {"scale": 9}), ("char", "man", {"paints": ["#fff", "#000000"]}),
                                 ("char", "man", {"hair": "../x"}), ("bad", "man", {})]:

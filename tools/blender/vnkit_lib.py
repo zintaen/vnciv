@@ -6,13 +6,21 @@ A part = (verts, faces); an Asset collects parts with a colour, a tint code (0 k
 as merge()/tinted() in world.js) and a flat flag, then bakes ambient occlusion into the vertex colours (BVH rays,
 optional ground plane) and writes everything for the GLB writer (glb.py)."""
 import math
+import os
 import re
+import sys
 from math import sin, cos, pi
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+from vnkit_trim import BANDS, trim_uv, band_material, band_tile, trim_material_defs  # noqa: E402
 
 # three space -> Blender space (x, y, z) -> (x, -z, y), and back
 C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
@@ -105,16 +113,18 @@ def M(x=0, y=0, z=0, rx=0, ry=0, rz=0, sx=1, sy=None, sz=None):
 
 # --- primitives (closed meshes; orientation is fixed afterwards by signed volume) ---------------------------------
 def lathe(prof, seg=12, phase=0.0):
-    """Revolve [(r, y), …] (bottom to top) around y. r = 0 makes a pole; open ends get a cap."""
+    """Revolve [(r, y), ...] (bottom to top) around y. r = 0 makes a pole; open ends get a cap."""
     V, F, rings = [], [], []
     for r, y in prof:
         if r <= 1e-6:
-            rings.append([len(V)]); V.append((0.0, y, 0.0))
+            rings.append([len(V)])
+            V.append((0.0, y, 0.0))
         else:
             ring = []
             for i in range(seg):
                 a = phase + 2 * pi * i / seg
-                ring.append(len(V)); V.append((r * sin(a), y, r * cos(a)))
+                ring.append(len(V))
+                V.append((r * sin(a), y, r * cos(a)))
             rings.append(ring)
     for A, B in zip(rings, rings[1:]):
         if len(A) == 1 and len(B) == 1:
@@ -189,7 +199,7 @@ def loft(sections, caps=True):
 
 
 def sweep(pts, radius, seg=8, scale_y=1.0):
-    """A tube along pts [(x, y, z)…]; radius = number or list per point (parallel-transport frames)."""
+    """A tube along pts [(x, y, z)...]; radius = number or list per point (parallel-transport frames)."""
     pts = [Vector(p) for p in pts]
     rad = radius if isinstance(radius, (list, tuple)) else [radius] * len(pts)
     secs, prev_n = [], None
@@ -207,7 +217,7 @@ def sweep(pts, radius, seg=8, scale_y=1.0):
 
 
 def prism(poly, h, y0=0.0):
-    """Extrude a plan polygon [(x, z)…] from y0 up by h."""
+    """Extrude a plan polygon [(x, z)...] from y0 up by h."""
     return loft([[(x, y0, z) for x, z in poly], [(x, y0 + h, z) for x, z in poly]])
 
 
@@ -219,7 +229,7 @@ def gable(w, l, h, eave=0.0, y0=0.0):
 
 
 def hip(w, l, h, y0=0.0):
-    """A hip roof: rectangle base w × l, ridge shortened by w."""
+    """A hip roof: rectangle base w x l, ridge shortened by w."""
     x, z, r = w / 2, l / 2, max(0.0, l / 2 - w / 2)
     V = [(-x, y0, -z), (x, y0, -z), (x, y0, z), (-x, y0, z), (0, y0 + h, -r), (0, y0 + h, r)]
     F = [(0, 1, 2, 3), (0, 4, 1), (2, 5, 3), (1, 4, 5, 2), (3, 5, 4, 0)]
@@ -264,10 +274,124 @@ def _signed_volume(V, F):
     return s
 
 
+# --- trim sheet UV projection & GLTF resource packing --------------------------------------------------------------
+def _project_trim_uvs(V, F, trim, tile=None):
+    """Project per-face-corner glTF UVs onto a trim band from `vnkit_trim.BANDS`.
+    `trim` may be a band name (str) or a dict {band, tile?, proj?: 'box'|'fit', clamp_u?: bool}."""
+    if isinstance(trim, dict):
+        band = trim["band"]
+        tile = trim.get("tile", tile)
+        proj = trim.get("proj", "box")
+        clamp_u = trim.get("clamp_u", False)
+    else:
+        band = trim
+        proj = "box"
+        clamp_u = False
+    tw, th = tile if tile is not None else band_tile(band)
+    tw = max(float(tw), 1e-4)
+    th = max(float(th), 1e-4)
+    fit = proj == "fit" or BANDS[band]["rect"][2] < 1024
+
+    face_uvs = []
+    for f in F:
+        pts = [Vector(V[i]) for i in f]
+        if len(pts) < 3:
+            face_uvs.append([trim_uv(band, 0.5, 0.5, clamp_u=True)] * len(pts))
+            continue
+        fn = Vector((0, 0, 0))
+        for i in range(1, len(pts) - 1):
+            fn += (pts[i] - pts[0]).cross(pts[i + 1] - pts[0])
+        if fn.length < 1e-9:
+            face_uvs.append([trim_uv(band, 0.5, 0.5, clamp_u=True)] * len(pts))
+            continue
+        fn.normalize()
+
+        if abs(fn.y) < 0.6:
+            # Vertical / near-vertical wall face: T points right along wall, V points down from top
+            u_ax = Vector((0, 1, 0)).cross(fn).normalized()
+            v_ax = Vector((0, -1, 0))
+        else:
+            # Horizontal / sloped roof face: u along eave, v down slope
+            hz = Vector((fn.x, 0, fn.z))
+            if hz.length > 0.05:
+                u_ax = Vector((0, 1, 0)).cross(hz).normalized()
+                v_ax = fn.cross(u_ax).normalized()
+            else:
+                u_ax = Vector((1, 0, 0))
+                v_ax = Vector((0, 0, 1))
+
+        us = [p.dot(u_ax) for p in pts]
+        vs = [p.dot(v_ax) for p in pts]
+        u_min, u_max = min(us), max(us)
+        v_min, v_max = min(vs), max(vs)
+        u_span = max(u_max - u_min, 1e-4)
+        v_span = max(v_max - v_min, 1e-4)
+
+        if fit:
+            face_uvs.append([trim_uv(band, (u - u_min) / u_span, (v - v_min) / v_span, clamp_u=True) for u, v in zip(us, vs)])
+        else:
+            # Tile horizontally by physical width tw; map vertically across band height (fits 0..1 without vertical bleed)
+            v_scale = v_span if v_span > th * 0.35 else th
+            face_uvs.append([trim_uv(band, (u - u_min) / tw, (v - v_min) / v_scale, clamp_u=clamp_u) for u, v in zip(us, vs)])
+    return face_uvs
+
+
+def trim_glb_resources(recs, tex_prefix="", embedded_images=None, extra_materials=None):
+    """Inspect build records `recs`; if any primitive (or record) references a named material (e.g. 'arch_trim',
+    'arch_trim_cutout', 'vertex_color'), remap its string material ref to compact integer indices and return
+    {materials, textures, images, samplers} for `glb.write_glb`. Returns {} when no materials are used (legacy packs)."""
+    used_names = []
+    for r in recs:
+        for pr in r.get("primitives", ()):
+            m = pr.get("material")
+            if isinstance(m, str) and m not in used_names:
+                used_names.append(m)
+        m0 = r.get("material")
+        if isinstance(m0, str) and m0 not in used_names:
+            used_names.append(m0)
+    if not used_names:
+        return {}
+
+    defs = trim_material_defs(tex_prefix=tex_prefix, embedded_images=embedded_images)
+    mat_bank = dict(defs["materials"])
+    mat_bank.setdefault("vertex_color", {
+        "name": "vertex_color",
+        "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 0.8},
+    })
+    if extra_materials:
+        mat_bank.update(extra_materials)
+
+    materials = []
+    name_to_idx = {}
+    need_tex = False
+    for nm in used_names:
+        if nm not in mat_bank:
+            raise KeyError(f"vnkit_lib: unknown material {nm!r}")
+        mdef = mat_bank[nm]
+        if "Texture" in repr(mdef) or "normalTexture" in mdef or "occlusionTexture" in mdef:
+            need_tex = True
+        name_to_idx[nm] = len(materials)
+        materials.append(mdef)
+
+    for r in recs:
+        for pr in r.get("primitives", ()):
+            if isinstance(pr.get("material"), str):
+                pr["material"] = name_to_idx[pr["material"]]
+        if isinstance(r.get("material"), str):
+            r["material"] = name_to_idx[r["material"]]
+
+    out = {"materials": materials}
+    if need_tex:
+        out["textures"] = defs["textures"]
+        out["images"] = defs["images"]
+        out["samplers"] = defs["samplers"]
+    return out
+
+
 # --- an asset ------------------------------------------------------------------------------------------------------
 # plants (the catalog's flora: tools/... catalog_entities TAXONOMY) carry GLB _WIND = (bend, flutter) uint8 per vertex
 # for the game's wind (assets.js windPatch): bend = how far the vertex follows the sway (0 at the ground, 1 at the top
-# of a tall tree; ×0.6 m at full strength), flutter = leaf-card tips (set by the part, 0 for trunks)
+# of a tall tree; x0.6 m at full strength), flutter = leaf-card tips (set by the part, 0 for trunks)
 PLANT = re.compile(r"^(tree_|palm_|bamboo_|banyan_|blossom_tree|mangrove_|cay_|forest_|plantation_|crop_|rice_|tea_bush|"
                    r"coffee_|rubber_tree|sugarcane|banana_|seagrass|water_hyacinth|cover_)")
 
@@ -285,11 +409,16 @@ class Asset:
         self.wear, self.pbr = wear, pbr
         self.V, self.F, self.fc, self.ft, self.ff = [], [], [], [], []
         self.UV, self.FL, self.NN, self.has_uv = [], [], [], False
+        self.fuv, self.fmat, self.has_trim = [], [], False
 
-    def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, uv=None, flutter=None, nrm=None):
+    def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, uv=None, flutter=None, nrm=None,
+            trim=None, mat=None, tile=None):
         """uv / flutter / nrm (leaf cards, vnkit_c_foliage.py): per vertex of the part (after m), the atlas UV
         (foliage_atlas.py; parts without one point at its white cell), the flutter weight 0..1 and a shading normal
-        (else the corner normal)."""
+        (else the corner normal).
+        trim / mat / tile (Wave 3 Trim Sheet & Multi-Material): `trim` projects per-face-corner UVs onto a band in
+        vnkit_trim.BANDS (str or dict); `mat` assigns a material slot name (defaulting to band_material(trim) when
+        `trim` is given, or None / 'vertex_color')."""
         if bev:
             part = bevel(part, bev)
         V, F = xf(part, m) if m is not None else part
@@ -298,34 +427,60 @@ class Asset:
         o = len(self.V)
         self.V.extend(V)
         n = len(V)
-        self.has_uv = self.has_uv or uv is not None
-        self.UV.extend(uv or [None] * n)
+        self.has_uv = self.has_uv or uv is not None or trim is not None
+        self.UV.extend(uv if (uv is not None and len(uv) == n) else [None] * n)
         self.FL.extend(flutter or [0.0] * n)
         self.NN.extend(nrm or [None] * n)
+
+        if trim is not None:
+            self.has_trim = True
+            band = trim["band"] if isinstance(trim, dict) else trim
+            if mat is None:
+                mat = band_material(band)
+            fuvs = _project_trim_uvs(V, F, trim, tile=tile)
+        elif uv is not None and len(uv) == len(F) and F and isinstance(uv[0], (list, tuple)) and len(uv[0]) == len(F[0]):
+            self.has_trim = True
+            fuvs = [list(fu) for fu in uv]
+        else:
+            fuvs = [None] * len(F)
+
         if col in MAT:
             col, rough, metal = MAT[col]
             self.pbr = True
         else:
             rough, metal = RM0
         c = hexc(col) + (rough, metal)
-        for f in F:
-            self.F.append(tuple(i + o for i in f)); self.fc.append(c); self.ft.append(tint); self.ff.append(flat)
+        for fi, f in enumerate(F):
+            self.F.append(tuple(i + o for i in f))
+            self.fc.append(c)
+            self.ft.append(tint)
+            self.ff.append(flat)
+            self.fuv.append(fuvs[fi])
+            self.fmat.append(mat)
         return self
+
+    def add_trim(self, part, col, trim, m=None, tint=0, flat=False, bev=0.0, mat=None, tile=None):
+        """Convenience wrapper for Asset.add(..., trim=trim) for Architectural Trim Sheet geometry."""
+        return self.add(part, col, m=m, tint=tint, flat=flat, bev=bev, trim=trim, mat=mat, tile=tile)
 
     def build(self, collection):
         """Make the Blender object (normals sharp by angle, AO baked into the 'Col' corner colours); returns the
-        export record {name, loops: [(pos, normal, rgba)…], tris: [(i, j, k)…]} in three space."""
+        export record {name, loops: [(pos, normal, rgba)...], tris: [(i, j, k)...]} in three space."""
         for L, v in ((self.UV, None), (self.FL, 0.0), (self.NN, None)):  # (parts grafted in without add())
             L.extend([v] * (len(self.V) - len(L)))
+        self.fuv.extend([None] * (len(self.F) - len(self.fuv)))
+        self.fmat.extend([None] * (len(self.F) - len(self.fmat)))
+
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([tuple(C @ Vector(v)) for v in self.V], [], self.F)
         me.validate(clean_customdata=False)
         if len(me.polygons) != len(self.F):
-            raise SystemExit(f"{self.name}: degenerate faces ({len(self.F)} → {len(me.polygons)})")
+            raise SystemExit(f"{self.name}: degenerate faces ({len(self.F)} -> {len(me.polygons)})")
         me.polygons.foreach_set("use_smooth", [not f for f in self.ff])
         me.set_sharp_from_angle(angle=math.radians(46))
         ob = bpy.data.objects.new(self.name, me)
         collection.objects.link(ob)
+
         # AO: cosine-weighted rays from each corner, against the model (+ the ground plane when it stands on it)
         lo = [min(v[i] for v in self.V) for i in range(3)]
         hi = [max(v[i] for v in self.V) for i in range(3)]
@@ -345,15 +500,19 @@ class Asset:
             r = math.sqrt(u)
             dirs.append(Vector((r * cos(a), r * sin(a), math.sqrt(1 - u))))
         nrm = [CI.to_3x3() @ Vector(n.vector) for n in me.corner_normals]
-        cache, loops, rms, corner = {}, [], [], []
+        cache, loops, rms, corner, loop_uvs = {}, [], [], [], []
         col_attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'CORNER')
         self.pbr = self.pbr or any(tuple(c[3:]) != RM0 for c in self.fc)  # (grafted parts carry their material too)
         rm_attr = me.color_attributes.new("RM", 'FLOAT_COLOR', 'CORNER') if self.pbr else None
+        uv_layer = me.uv_layers.new(name="UVMap") if self.has_uv else None
+        default_uv = (0.5, 0.5) if self.has_trim else _white_uv()
         seed = sum(map(ord, self.name))
         DUST = (0.52, 0.45, 0.36)
+
         for p in me.polygons:
             base, tint = self.fc[p.index], self.ft[p.index]
-            for li in p.loop_indices:
+            fuv = self.fuv[p.index]
+            for local_i, li in enumerate(p.loop_indices):
                 vi = me.loops[li].vertex_index
                 n = Vector(self.NN[vi]).normalized() if self.NN[vi] is not None else nrm[li].normalized()
                 key = (vi, round(n.x, 2), round(n.y, 2), round(n.z, 2))
@@ -382,24 +541,90 @@ class Asset:
                 if rm_attr:
                     rm_attr.data[li].color = (rough, metal, 0.0, 1.0)
                     rms.append((rough, metal))
+                if self.has_uv:
+                    uv_val = fuv[local_i] if fuv is not None else (self.UV[vi] or default_uv)
+                    loop_uvs.append(uv_val)
+                    uv_layer.data[li].uv = (uv_val[0], 1.0 - uv_val[1])  # Blender UV v=0 is bottom
                 loops.append((tuple(self.V[vi]), tuple(n), rgba))
                 corner.append(vi)
+
         me.color_attributes.active_color = col_attr
         print(f"  {self.name}: {len(self.V)} verts, AO {min(cache.values()):.2f}..{max(cache.values()):.2f}")
         me.calc_loop_triangles()
         tris = [tuple(t.loops) for t in me.loop_triangles]
+
         attrs = {}
         if rms:
             attrs["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
         if self.has_uv:
-            w = _white_uv()
-            attrs["TEXCOORD_0"] = {"componentType": 5123, "normalized": True, "type": "VEC2", "values": [self.UV[vi] or w for vi in corner]}
+            if self.has_trim:
+                # Trim sheet UVs may tile horizontally > 1.0 -> FLOAT VEC2
+                attrs["TEXCOORD_0"] = {"componentType": 5126, "normalized": False, "type": "VEC2", "values": loop_uvs}
+            else:
+                attrs["TEXCOORD_0"] = {"componentType": 5123, "normalized": True, "type": "VEC2", "values": loop_uvs}
+
+        if self.has_trim:
+            # Compute Lengyel tangent-space vectors (VEC4 FLOAT) for crisp normal mapping
+            tan_s = {}
+            tan_t = {}
+            for l0, l1, l2 in tris:
+                p0, p1, p2 = Vector(loops[l0][0]), Vector(loops[l1][0]), Vector(loops[l2][0])
+                u0, u1, u2 = loop_uvs[l0], loop_uvs[l1], loop_uvs[l2]
+                dp1, dp2 = p1 - p0, p2 - p0
+                du1, dv1 = u1[0] - u0[0], u1[1] - u0[1]
+                du2, dv2 = u2[0] - u0[0], u2[1] - u0[1]
+                det = du1 * dv2 - du2 * dv1
+                if abs(det) < 1e-12:
+                    continue
+                r = 1.0 / det
+                sd = (dp1 * dv2 - dp2 * dv1) * r
+                td = (dp2 * du1 - dp1 * du2) * r
+                for li in (l0, l1, l2):
+                    nn = loops[li][1]
+                    k = (corner[li], round(nn[0], 2), round(nn[1], 2), round(nn[2], 2))
+                    tan_s[k] = tan_s.get(k, Vector((0, 0, 0))) + sd
+                    tan_t[k] = tan_t.get(k, Vector((0, 0, 0))) + td
+            tangents = []
+            for li in range(len(loops)):
+                nn = Vector(loops[li][1])
+                k = (corner[li], round(nn.x, 2), round(nn.y, 2), round(nn.z, 2))
+                sd = tan_s.get(k)
+                if sd is None or sd.length < 1e-9:
+                    t_orth = nn.orthogonal().normalized()
+                    tangents.append((t_orth.x, t_orth.y, t_orth.z, 1.0))
+                else:
+                    t_orth = sd - nn * nn.dot(sd)
+                    if t_orth.length < 1e-9:
+                        t_orth = nn.orthogonal()
+                    t_orth.normalize()
+                    td = tan_t[k]
+                    w = -1.0 if nn.cross(sd).dot(td) < 0.0 else 1.0
+                    tangents.append((t_orth.x, t_orth.y, t_orth.z, w))
+            attrs["TANGENT"] = {"componentType": 5126, "normalized": False, "type": "VEC4", "values": tangents}
+
         if PLANT.match(self.name):
             H = max(hi[1], 0.3)
             amp = min(1.0, 0.15 + H / 25)
             attrs["_WIND"] = {"componentType": 5121, "normalized": True, "type": "VEC2",
                               "values": [(min(1.0, max(0.0, self.V[vi][1] / H)) ** 2 * amp, self.FL[vi]) for vi in corner]}
-        return {"name": self.name, "pack": self.pack, "loops": loops, "tris": tris, "note": self.note, "rm": rms or None,
-                **({"attrs": attrs} if attrs else {}),
-                "size": [round(hi[i] - lo[i], 2) for i in range(3)], "min": [round(x, 3) for x in lo],
-                "tint": sorted({t for t in self.ft if t})}
+
+        # Multi-material primitives when any face specifies a material slot
+        has_mats = any(m is not None for m in self.fmat)
+        primitives = None
+        if has_mats:
+            by_mat = {}
+            mat_order = []
+            for lt in me.loop_triangles:
+                m_slot = self.fmat[lt.polygon_index] or "vertex_color"
+                if m_slot not in by_mat:
+                    by_mat[m_slot] = []
+                    mat_order.append(m_slot)
+                by_mat[m_slot].append(tuple(lt.loops))
+            primitives = [{"tris": by_mat[m_slot], "material": m_slot} for m_slot in mat_order]
+
+        rec = {"name": self.name, "pack": self.pack, "loops": loops, "tris": tris, "note": self.note, "rm": rms or None,
+               **({"attrs": attrs} if attrs else {}),
+               **({"primitives": primitives} if primitives else {}),
+               "size": [round(hi[i] - lo[i], 2) for i in range(3)], "min": [round(x, 3) for x in lo],
+               "tint": sorted({t for t in self.ft if t})}
+        return rec

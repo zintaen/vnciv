@@ -6,7 +6,8 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
-import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo } from "./assets.js";
+import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU } from "./assets.js";
+import { track } from "./look/shade.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
 export const LM_NIGHT = { value: 0 };
@@ -23,8 +24,8 @@ export const NIGHT_LM = { flood: 0.8, lights: 3, cd: 40, reach: 45, range: 400 }
 // classes (plaster, brick, stone, trim) also get rain stains and a darker damp foot (procedural, world space).
 // The WebGL path only: gpu.js leaves an unhinted material as it is, so the WebGPU path draws the plain vertex colours.
 export const LM_TILE = [1, 1.5, 1.6, 1.6, 1.0, 2.4, 1.5, 1.6, 3.0, 2.0, 3.0, 1.5, 1.0, 2.0, 2.0, 3.0, 4.0, 3.0, 2.6, 2.0, 2.0]; // (lm_textures.py TILE_M)
-const LM_ROUGH = [0.85, 0.88, 0.7, 0.72, 0.9, 0.85, 0.75, 0.88, 0.95, 0.4, 0.08, 0.3, 0.3, 0.55, 0.8, 0.95, 0.9, 0.95, 0.7, 0.45, 0.8];
-const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0, 0, 0, 0, 0.25, 0]; // (low: the scene has no environment map for them to reflect)
+const LM_ROUGH = [0.85, 0.88, 0.7, 0.72, 0.9, 0.85, 0.75, 0.88, 0.95, 0.4, 0.08, 0.3, 0.3, 0.55, 0.8, 0.95, 0.9, 0.95, 0.7, 0.4, 0.8];
+const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0, 0, 0, 0, 0.5, 0];
 /** The street scene's surface classes (the codes above). */
 export const SURF = { plaster: 1, paving: 7, grass: 15, asphalt: 16, soil: 17, rooftile: 18, ton: 19, slab: 20 };
 const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
@@ -45,7 +46,15 @@ export function loadDetail(real = true) {
   }).catch((e) => console.warn("game: landmark textures", e));
 }
 const DETAIL_V = ["#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vLmP;\nvarying vec3 vLmN;",
-  "#include <project_vertex>\nvSurf = surf; vLmP = (modelMatrix * vec4(transformed, 1.0)).xyz; vLmN = normalize(mat3(modelMatrix) * objectNormal);"];
+  `#include <project_vertex>
+vSurf = surf;
+#ifdef USE_BATCHING
+{ mat4 lmM = modelMatrix * batchingMatrix; vLmP = (lmM * vec4(transformed, 1.0)).xyz; vLmN = normalize(mat3(lmM) * objectNormal); }
+#elif defined(USE_INSTANCING)
+{ mat4 lmM = modelMatrix * instanceMatrix; vLmP = (lmM * vec4(transformed, 1.0)).xyz; vLmN = normalize(mat3(lmM) * objectNormal); }
+#else
+vLmP = (modelMatrix * vec4(transformed, 1.0)).xyz; vLmN = normalize(mat3(modelMatrix) * objectNormal);
+#endif`];
 const DETAIL_F = `uniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn; uniform float lmTile[21]; uniform float lmRough[21]; uniform float lmMetal[21];
 varying float vSurf; varying vec3 vLmP; varying vec3 vLmN;
 vec3 lmTex(sampler2D t, vec2 p, float k) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc, dFdy(p) * sc).rgb; } // (4 columns × 5 rows)
@@ -86,16 +95,91 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
   const night = !!(spec.flood || spec.windows);
   const m = surf ? new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...o }) : new MeshLambertMaterial({ vertexColors: true, ...o });
   if (!night && !surf) return m;
-  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 } };
+  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 }, uLmBatch: { value: m.userData?.uLmBatch || m.userData?.lmBatch || null }, uLodRest: LODU.uLodRest };
+  const prevRender = m.onBeforeRender;
+  m.onBeforeRender = function (...a) {
+    const bt = this.userData?.uLmBatch ?? this.userData?.lmBatch;
+    if (bt !== undefined) u.uLmBatch.value = bt;
+    prevRender?.apply(this, a);
+  };
   m.onBeforeCompile = (s) => {
+    const bt = m.userData?.uLmBatch ?? m.userData?.lmBatch;
+    if (bt) u.uLmBatch.value = bt;
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLmH;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLmH = position.y;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLmH;\nuniform float uLmN;\nuniform float uLmTop;\nuniform float uLmW;\nuniform vec3 uLmF;");
+    const hasLodRest = s.vertexShader.includes("uLodRest");
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
+varying float vLmH;
+#ifdef USE_BATCHING
+uniform highp sampler2D uLmBatch;
+uniform float uLmTop;
+uniform float uLmW;
+uniform vec3 uLmF;
+${hasLodRest ? "" : "uniform float uLodRest;\n"}varying vec3 vLmF;
+varying float vLmTop;
+varying float vLmW;
+varying float vLmFade;
+varying float vLmLodT;
+#endif`).replace("#include <begin_vertex>", `#include <begin_vertex>
+vLmH = position.y;
+#ifdef USE_BATCHING
+{
+  int bIdx = int(getIndirectIndex(gl_DrawID));
+  ivec2 bSz = textureSize(uLmBatch, 0);
+  if (bSz.x > 1) {
+    int bx = (bIdx & 511) * 8, by = bIdx >> 9;
+    vLmF = texelFetch(uLmBatch, ivec2(bx, by), 0).rgb;
+    vLmTop = max(1.0, texelFetch(uLmBatch, ivec2(bx + 1, by), 0).x);
+    vLmW = texelFetch(uLmBatch, ivec2(bx + 2, by), 0).x;
+    vec4 bLod = texelFetch(uLmBatch, ivec2(bx + 3, by), 0);
+    vLmFade = texelFetch(uLmBatch, ivec2(bx + 4, by), 0).x;
+    bool pv = bLod.y < -1.5 || bLod.w < -1.5;
+    vec4 lf = abs(bLod);
+    vec3 lo = (modelMatrix * batchingMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
+    float d = distance(cameraPosition, lo);
+    float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
+    float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
+    fi = mix(fi, step(0.5, fi), uLodRest); fo = mix(fo, step(0.5, fo), uLodRest);
+    vLmLodT = fo > 0.0 ? -fo : fi;
+  } else {
+    vLmF = uLmF; vLmTop = uLmTop; vLmW = uLmW; vLmFade = 1.0; vLmLodT = 1.0;
+  }
+}
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying float vLmH;
+uniform float uLmN;
+uniform float uLmTop;
+uniform float uLmW;
+uniform vec3 uLmF;
+#ifdef USE_BATCHING
+varying vec3 vLmF;
+varying float vLmTop;
+varying float vLmW;
+varying float vLmFade;
+varying float vLmLodT;
+#endif`).replace("void main() {", `void main() {
+#ifdef USE_BATCHING
+{
+  vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
+  float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;
+  if (vLmFade < 1.0 - g) discard;
+  if (vLmLodT < 0.0 ? -vLmLodT >= 1.0 - g : vLmLodT < 1.0 - g) discard;
+}
+#endif`);
     if (night) s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-{ float lh = clamp(vLmH / uLmTop, 0.0, 1.0); // floodlit from the ground: brightest low, fading up the walls
+{
+#ifdef USE_BATCHING
+  float lh = clamp(vLmH / vLmTop, 0.0, 1.0);
+  totalEmissiveRadiance += vLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
+  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * vLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+#else
+  float lh = clamp(vLmH / uLmTop, 0.0, 1.0); // floodlit from the ground: brightest low, fading up the walls
   totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
   float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
-  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * uLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }`);
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * uLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+#endif
+}`);
     if (!surf) return;
     Object.assign(s.uniforms, TEX, { lmTile: { value: LM_TILE }, lmRough: { value: LM_ROUGH }, lmMetal: { value: LM_METAL } });
     s.vertexShader = s.vertexShader.replace("#include <common>", DETAIL_V[0]).replace("#include <project_vertex>", DETAIL_V[1]);
@@ -103,7 +187,7 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
       .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", s.shaderID === "standard" ? DETAIL_N : "#include <normal_fragment_maps>");
   };
   m.customProgramCacheKey = () => `lm${night ? 1 : 0}${surf ? 1 : 0}`;
-  return m;
+  return track(m);
 }
 
 // --- the street scene's surfaces (3D phase 2, owner 2026-12-09): the same atlas on the scene's own materials, one class
@@ -114,7 +198,9 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
 // of a grounded() layer (SF_GRASS) gets the grass tile and a band of bare soil at its edge.
 const SF_V = ["#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;",
   `#include <project_vertex>
-#ifdef USE_INSTANCING
+#ifdef USE_BATCHING
+{ mat4 sfM = modelMatrix * batchingMatrix; vSfP = (sfM * vec4(transformed, 1.0)).xyz; vSfN = mat3(sfM) * objectNormal; }
+#elif defined(USE_INSTANCING)
 { mat4 sfM = modelMatrix * instanceMatrix; vSfP = (sfM * vec4(transformed, 1.0)).xyz; vSfN = mat3(sfM) * objectNormal; }
 #else
 vSfP = (modelMatrix * vec4(transformed, 1.0)).xyz; vSfN = mat3(modelMatrix) * objectNormal;
@@ -133,16 +219,21 @@ if (lmOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
   ${uvp}
   float sfM = ${mask};
-  vec3 sfA = sfTex(lmAlb, sfQ, sfK, 2.0) / 0.925, sfB = sfTex(lmNrm, sfQ, sfK, 2.0);
+#ifdef STANDARD
+  float sfGb = 0.85, sfStr = 0.88;
+#else
+  float sfGb = 2.0, sfStr = 0.6;
+#endif
+  vec3 sfA = sfTex(lmAlb, sfQ, sfK, sfGb) / 0.925, sfB = sfTex(lmNrm, sfQ, sfK, sfGb);
 #ifdef SF_GRASS
   { vec2 sfG = vec2(vSfP.x, -vSfP.z); // (grounded: sfGr, the grass patch's weight)
-    vec3 sfS = sfTex(lmAlb, sfG / ${T(SURF.soil)}, ${K(SURF.soil)}, 2.0) / 0.925, sfC = sfTex(lmAlb, sfG / ${T(SURF.grass)}, ${K(SURF.grass)}, 2.0) / 0.925;
+    vec3 sfS = sfTex(lmAlb, sfG / ${T(SURF.soil)}, ${K(SURF.soil)}, sfGb) / 0.925, sfC = sfTex(lmAlb, sfG / ${T(SURF.grass)}, ${K(SURF.grass)}, sfGb) / 0.925;
     float soil = smoothstep(0.0, 0.35, sfGr) * (1.0 - smoothstep(0.35, 0.8, sfGr)) * 0.75;
     sfA = mix(sfA, sfC, smoothstep(0.2, 0.6, sfGr));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.24) * sfS, soil);
     sfB = mix(sfB, vec3(0.5, 0.5, 0.5), sfGr); }
 #endif
-  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM * 0.6); // (2× mip blur and 0.6 strength: full-strength sharp detail shimmered past check 253's margin when the view pans)
+  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM * sfStr); // (real MSAA 4x: 0.85 bias / 0.88 strength; non-MSAA clean: 2.0 / 0.6)
   // the tile's normal in a frame from the screen derivatives of the position and the tile's coordinates
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
@@ -151,6 +242,7 @@ if (lmOn > 0.5) {
   normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
 #ifdef STANDARD
   roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.4 + 1.2 * sfB.b, sfM), 0.04, 1.0);
+  ${kind === "roof" ? "if (sfTon) { roughnessFactor = clamp(0.40 * (0.4 + 1.2 * sfB.b), 0.04, 1.0); metalnessFactor = 0.50; }" : ""}
 #endif
 }`;
 };
@@ -167,7 +259,7 @@ export function surfaced(m, cls, kind = "flat") {
   };
   m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}`;
   m.userData.surf = cls;
-  return m;
+  return m.userData.look !== false ? track(m) : m;
 }
 
 const ACC = new Set(); // meshes with accent anchors (userData.accent)

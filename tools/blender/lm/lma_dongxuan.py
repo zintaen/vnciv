@@ -18,7 +18,7 @@ def lma_dongxuan(A, L):
     hall = mat_add("dx_hall", "#e6ddcc", 0.85, 0.0)
     pink = mat_add("dx_pink", "#d9b4b0", 0.85, 0.0)
     foot = mat_add("dx_pier_stone_foot", "#a39a88", 0.9, 0.0)
-    sign = mat_add("dx_sign", "#c0262c", 0.5, 0.0)
+    sign = mat_add("dx_sign", "#c0262c", 0.5, 0.0, "metal")
     R = ring(L)
     (ax, ay), (bx, by) = R[6], R[0]  # the west edge: (-52.4, -72.0) → (-88.3, 8.7)
     face = atan2(bx - ax, by - ay) - pi / 2  # outward (west)
@@ -41,7 +41,7 @@ def lma_dongxuan(A, L):
         A.add(box(BAY, 0.6, 1.4), trim, F @ M(cx, 4.9, -0.4))  # the band over the colonnade
         A.add(box(BAY, 4.6, 0.2), "dark_opening", F @ M(cx, 2.3, -4.0))  # the shade of the hall behind
         # the upper wall: a gable with the arch cut out
-        n = 14
+        n = 16
         arc = [(-5.6 * cos(pi * k / n), 6.0 + 5.6 * sin(pi * k / n)) for k in range(n + 1)]
         poly = [(-h, 5.2), (-5.6, 5.2)] + arc + [(5.6, 5.2), (h, 5.2), (h, 10.5), (0, 15.0), (-h, 10.5)]
         A.add(loft([[(cx + x, y, -0.6) for x, y in poly], [(cx + x, y, 0.0) for x, y in poly]]), cream, F, flat=True)
@@ -58,16 +58,16 @@ def lma_dongxuan(A, L):
             (x0, y0), (x1, y1) = arc[k], arc[k + 1]
             A.add(box(hypot(x1 - x0, y1 - y0) + 0.05, 0.35, 0.25), trim,
                   F @ M(cx + (x0 + x1) / 2, (y0 + y1) / 2, 0.05, 0, 0, atan2(y1 - y0, x1 - x0)))
-        A.add(cyl(0.7, 0.7, 0.2, 12), trim, F @ M(cx, 13.2, 0.05, pi / 2, 0, 0))  # the medallion under the apex
+        A.add(cyl(0.7, 0.7, 0.2, 20), trim, F @ M(cx, 13.2, 0.05, pi / 2, 0, 0))  # the medallion under the apex
         A.add(gable(BAY, 9.0, 4.2, 0.3, 10.4), "tile_red", F @ M(cx, 0, -5.1))  # the tiled roof behind the gable
         A.add(box(BAY, 5.8, 9.0), cream, F @ M(cx, 7.7, -5.1))  # its hall's upper walls
     for x in xs:  # the piers with their small pavilions
-        A.add(box(PW, 10.5, PW + 0.4), cream, F @ M(x, 5.25, -0.6))
-        A.add(box(PW + 0.2, 0.9, PW + 0.6), foot, F @ M(x, 0.45, -0.6))  # a darker stone foot
-        A.add(box(PW + 0.4, 0.4, PW + 0.8), trim, F @ M(x, 10.7, -0.6))
-        A.add(box(1.6, 1.6, 1.6), cream, F @ M(x, 11.7, -0.6))
-        A.add(box(0.6, 1.0, 0.05), "dark_opening", F @ M(x, 11.7, 0.22))
-        A.add(box(2.0, 0.3, 2.0), trim, F @ M(x, 12.65, -0.6))
+        A.add_trim(box(PW, 10.5, PW + 0.4), cream, "plaster", F @ M(x, 5.25, -0.6))
+        A.add_trim(box(PW + 0.2, 0.9, PW + 0.6), foot, "stone_plinth", F @ M(x, 0.45, -0.6))  # a darker stone foot
+        A.add_trim(box(PW + 0.4, 0.4, PW + 0.8), trim, "stone_cornice", F @ M(x, 10.7, -0.6))
+        A.add_trim(box(1.6, 1.6, 1.6), cream, "plaster", F @ M(x, 11.7, -0.6))
+        recessed_rect(A, F @ M(x, 0, 0.2), 0, 11.2, 0.6, 1.0, "dark_opening", trim, d=0.14, fw=0.10, sill=True)
+        A.add_trim(box(2.0, 0.3, 2.0), trim, "stone_cornice", F @ M(x, 12.65, -0.6))
         A.add(cone(1.0, 0.9, 4, pi / 4), trim, F @ M(x, 13.25, -0.6))
     # the 1994 hall's street face: big pink diamonds on its upper wall and a dark window band under them (the
     # pattern simplified from the photo: one row of 9 m diamonds)
@@ -86,7 +86,10 @@ def lma_dongxuan(A, L):
     for k in range(n):
         t = (el - n * 9.0) / 2 + 4.5 + k * 9.0
         plate([(t - 4.5, 12.6), (t, 9.4), (t + 4.5, 12.6), (t, 15.8)], pink, 0.15)
-    plate([(2.0, 6.0), (el - 2.0, 6.0), (el - 2.0, 8.4), (2.0, 8.4)], glass, 0.15)
+    F_hall = M(px0 + ex * (el / 2), 0, -(py0 + ey * (el / 2)), 0, atan2(nx, -ny), 0)
+    recessed_rect(A, F_hall, 0, 6.0, el - 4.0, 2.4, glass, hall, d=0.18, fw=0.22, sill=True, mullion=False)
+    for t in range(4, int(el) - 2, 4):  # mullions across the recessed 1994 hall glass band
+        A.add(box(0.18, 2.4, 0.22), hall, F_hall @ M(t - el / 2, 7.2, 0.09))
     # the roof sign over the 1994 hall's front
     for k in range(12):
         if k in (3, 8):

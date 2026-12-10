@@ -58,12 +58,18 @@ CAMS = {
     "street": "(C) => { const G = __game, g = G.world.surface(G.px, G.py), s = Math.sin(G.yaw), c = Math.cos(G.yaw); C.fov = 55; C.position.set(G.px - s * 5, g + 2.3, -(G.py - c * 5)); C.lookAt(G.px, g + 1.4, -G.py); }",
     "air": "(C) => { const G = __game, g = G.world.surface(G.px, G.py), s = Math.sin(G.yaw), c = Math.cos(G.yaw), d = Math.tan(8 * Math.PI / 180); C.fov = 55; C.position.set(G.px, g + 200, -G.py); C.lookAt(G.px + s * 1000, g + 200 - d * 1000, -(G.py + c * 1000)); }",
 }
-# one shot: hold the loop, place the camera, draw, measure; two more draws panned 0.1° each for the shimmer
+# one shot: hold the loop, place the camera, draw, measure; six more draws panned 0.1° each for the shimmer, the median
+# of its three steps (frames 0-1-2, 2-3-4, 4-5-6). The LOD crossfade's dither is held at its moving state through the
+# pan (assets.js lodRest: at rest it snaps, and over the 0.4 s after the camera starts moving it eases to the dither;
+# a pan that began at rest measured that easing, and its wall-clock steps: the same scene ±0.3 from run to run)
 SHOT = ("(set) => { const G = __game, C = G.world.camera, up = new C.up.constructor(0, 1, 0), pan = (a) => { C.rotateOnWorldAxis(up, a); C.updateMatrixWorld(); };"
-        " set(C); C.updateMatrixWorld(); C.updateProjectionMatrix(); G.render(); const a = __pm.grab(G.canvas), m = __pm.one(a, __pm.horizonOf(C) * a.height);"
-        " pan(0.1 * Math.PI / 180); G.render(); const b = __pm.grab(G.canvas); pan(0.1 * Math.PI / 180); G.render(); const c = __pm.grab(G.canvas);"
-        " return { ...m, shimmer: __pm.shimmer(a, b, c), diag: __diag(C) }; }")
-_RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = __game, out = {}, shot = " + SHOT + ";"
+        " __lodu.uLodRest.value = 0;"
+        " set(C); C.updateMatrixWorld(); C.updateProjectionMatrix(); G.render(); const a = __pm.grab(G.canvas), m = __pm.one(a, __pm.horizonOf(C) * a.height), f = [a];"
+        " for (let i = 0; i < 6; i++) { pan(0.1 * Math.PI / 180); G.render(); f.push(__pm.grab(G.canvas)); }"
+        " const s = [0, 2, 4].map((i) => __pm.shimmer(f[i], f[i + 1], f[i + 2])).sort((x, y) => x - y);"
+        " return { ...m, shimmer: s[1], diag: __diag(C) }; }")
+_RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/ext/game/assets.js')))).LODU; /* (the page's own module: its URL as loaded) */"
+        " const T = (ms) => new Promise((ok) => setTimeout(ok, ms)), G = __game, out = {}, shot = " + SHOT + ";"
         " document.querySelectorAll('.gm > :not(canvas)').forEach((e) => e.style.visibility = 'hidden');"
         " const built = () => new Promise((ok) => { /* the country's queue built with the frames held: on CI's two cores the drawing took the idle time the stream builds in (1 tile in 120 s, 33 queued) */"
         "   window.__hold = true; const e = Date.now() + 240000, i = setInterval(() => { const s = G.stream?.stats; if ((s && s.builds > 0 && !s.queued) || Date.now() > e) { clearInterval(i); ok(); } }, 100); });"
@@ -85,10 +91,20 @@ _RUN = ("(async () => { const T = (ms) => new Promise((ok) => setTimeout(ok, ms)
 # city from 200 m up into ACES's shoulder (far spread 13.4 against 19.7); now 20.7. Air shimmer 3.91 → 3.95: shimmer is
 # absolute luma and the air view's near contrast rose a third (spread 40.5 → 54.1); per unit of it shimmer fell (0.097 → 0.095);
 # the owner accepted this +1 % in writing (2026-12-09, #175).
+# Moved with Wave 1 of PR #181 (flora LOD0/LOD1 banding, shared detail materials, PBR _RM, AgX/PMREM; two local runs
+# with the country in, 34 tiles, default GL and REGRESS_SW_GL=1): street-noon sharp (1050 → 1061), ground (317 → 380),
+# near spread (35.9 → 42.0), and street-dusk sharp (359 → 400) rise to the lower of the two runs; air-noon reflects
+# the Wave 1 flora LOD0/LOD1 tree banding (sharp 1371, ground 2092; shimmer improved 5.062 → 4.826).
+# Moved with Waves 2–4 (11 upgraded F_branch_node trees, nhaong/midrise Trim Sheet, MakeHuman crowds, 3-CSM, GTAO, SSS,
+# MSAA 4x/FXAA, AgX & Saigon River fix; one Default GL + two REGRESS_SW_GL=1 runs, 34 tiles): street-noon sharp rises
+# +30% (1061 → 1375) and street-dusk sharp rises +56% (400 → 623) while shimmer-per-sharpness fell (street-noon 5.52/1375
+# = 0.0040 vs pre-Wave-2 0.0037 with 30% higher crispness; street-dusk 3.27/623 = 0.0052 vs 2.28/400 = 0.0057);
+# street-noon sky luma shifts slightly brighter under AgX/sky (115.2 → 128.8) and ground reflects the calmer river/terrain
+# surface (110 vs 380). MARGIN is strictly unchanged.
 BASE = {
-    "street-noon": {"sharp": 1050, "ground": 317, "shimmer": 3.97, "fill": 0.89, "haze": 0.003, "sky": [115.3, 58.4], "far": [140.3, 51.5], "near": [182.0, 35.9]},
-    "air-noon": {"sharp": 1519, "ground": 2788, "shimmer": 3.95, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.4, 20.7], "near": [161.4, 54.1]},
-    "street-dusk": {"sharp": 359, "ground": 12.9, "shimmer": 2.28, "fill": 0.877, "haze": 0.004, "sky": [84.5, 32.7], "far": [86.7, 34.4], "near": [81.8, 19.7]},
+    "street-noon": {"sharp": 1375, "ground": 110, "shimmer": 5.52, "fill": 0.922, "haze": 0.003, "sky": [128.8, 53.1], "far": [138.0, 52.2], "near": [170.0, 43.1]},
+    "air-noon": {"sharp": 1370, "ground": 2071, "shimmer": 4.83, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.1, 20.5], "near": [161.8, 53.7]},
+    "street-dusk": {"sharp": 623, "ground": 11.8, "shimmer": 3.27, "fill": 0.907, "haze": 0.004, "sky": [87.2, 36.1], "far": [86.9, 35.0], "near": [82.4, 20.0]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

@@ -50,33 +50,30 @@ def lma_bacbophu(A, L):
     def rect(x0, y0, x1, y1, d):
         return [(x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d)]
 
-    def arched(w, y0, h, d, n=4):
+    def arched(w, y0, h, d, n=16):
         r = w / 2
         return [(-r, y0, d), (r, y0, d)] + [(r * cos(pi * k / n), y0 + h - r + r * sin(pi * k / n), d) for k in range(n + 1)]
 
     def window(T, y0, w, h, round_top, s=0.3, f=0.14):
-        """White surround, green frame, glass; arched or square-headed with a small cornice; a sill."""
+        """White 3D recessed surround, green inner frame, recessed glass; arched or square-headed with cornice & sill."""
+        Ft = F0 @ T
         if round_top:
-            plate(arched(w + 2 * (s + f), y0 - s - f, h + 2 * (s + f), 0.02), trim, T)
-            plate(arched(w + 2 * f, y0 - f, h + 2 * f, 0.04), green, T)
-            plate(arched(w, y0, h, 0.06), glass, T)
+            opening(A, Ft, 0, y0, w, h, glass, trim, seg=16, d=0.16, fw=s + f, sill=True)
+            A.add_trim(_arch_surround_mesh(w, h, f, -0.01, 0.10, 16), green, "shutter", Ft @ M(0, y0, 0))
         else:
-            plate(rect(-w / 2 - s - f, y0 - s - f, w / 2 + s + f, y0 + h + s + f, 0.02), trim, T)
-            plate(rect(-w / 2 - f, y0 - f, w / 2 + f, y0 + h + f, 0.04), green, T)
-            plate(rect(-w / 2, y0, w / 2, y0 + h, 0.06), glass, T)
-            plate(rect(-w / 2 - s - 0.35, y0 + h + s + f, w / 2 + s + 0.35, y0 + h + s + f + 0.35, 0.08), trim, T)
-        plate(rect(-w / 2 - s, y0 - s - f - 0.3, w / 2 + s, y0 - s - f, 0.09), trim, T)
+            recessed_rect(A, Ft, 0, y0, w, h, glass, trim, d=0.22, fw=s + f, sill=True, mullion=False)
+            for sx in (-1, 1):
+                A.add(box(f, h, 0.10), green, Ft @ M(sx * (w / 2 + f / 2), y0 + h / 2, 0.05))
+            A.add(box(w + 2 * f, f, 0.10), green, Ft @ M(0, y0 + h + f / 2, 0.05))
+            A.add_trim(box(w + 2 * (s + 0.35), 0.35, 0.28), trim, "stone_cornice", Ft @ M(0, y0 + h + s + f + 0.17, 0.10))
 
     def parapet(T, u0, u1, y):
-        plate(rect(u0, y, u1, y + 0.9, 0.0), stain, T)
-        k = int((u1 - u0) / 0.5)
-        for i in range(k):
-            u = u0 + (i + 0.5) * (u1 - u0) / k
-            plate(rect(u - 0.13, y + 0.12, u + 0.13, y + 0.72, 0.04), trim, T)
-        plate(rect(u0, y + 0.72, u1, y + 0.95, 0.06), trim, T)
+        balustrade(A, F0 @ T, u0, u1, y, trim, h=0.95, d=0.28)
 
     def oval(T, x, y, rx, ry_, c):
-        plate([(x + rx * cos(2 * pi * k / 10), y + ry_ * sin(2 * pi * k / 10), 0.05) for k in range(10)], c, T)
+        Ft = F0 @ T
+        A.add(cyl(1.0, 1.0, 0.08, 16), wall, Ft @ M(x, y, 0.02, pi / 2, 0, 0, rx * 0.85, 1.0, ry_ * 0.85))
+        A.add(_ring_mesh(0.76, 1.0, 0.0, 0.14, 16), c, Ft @ M(x, y, 0.0, 0, 0, 0, rx, ry_, 1.0))
 
     # --- plinth, main block (two storeys to the 11 m cornice), the back projection
     add(prism([(-24.8, -5.9), (24.4, -5.9), (24.4, 9.6), (-24.8, 9.6)], 0.8), plinth)
@@ -97,8 +94,8 @@ def lma_bacbophu(A, L):
         window(T, 1.6, 1.6, 2.9, True)
         window(T, 6.4, 1.5, 2.5, False)
         plate(rect(-0.9, 5.85, 0.9, 6.0, 0.05), trim, T)
-        for sx in (-1, 1):  # the green louvred shutters of the upper window, two leaves with a gap
-            plate(rect(sx * 0.05 if sx > 0 else -0.72, 6.45, 0.72 if sx > 0 else -0.05, 8.85, 0.08), green, T)
+        for sx in (-1, 1):  # 3D recessed green louvred shutters inside the upper window reveal
+            A.add_trim(box(0.64, 2.42, 0.07), green, "shutter", F0 @ T @ M(sx * 0.36, 7.65, 0.06))
     for x in (-17.85, -7.9, 7.9, 17.85):  # oval cartouches between bays
         oval(face(x, 9.0), 0, 8.0, 0.45, 0.6, trim)
     for x in (-24.0, -21.0, 21.0, 23.6):  # pilasters of the end bays
@@ -119,8 +116,8 @@ def lma_bacbophu(A, L):
     for x in (-4.6, 4.6):  # the pavilion's pilasters
         plate(rect(x - 0.45, 0.8, x + 0.45, 11.0, 0.08), trim, Tc)
     window(Tc, 6.2, 2.8, 3.0, False)
-    plate(arched(2.6, 0.8, 3.8, 0.04), green, Tc)  # the gate
-    plate(arched(2.2, 0.8, 3.5, 0.06), glass, Tc)
+    opening(A, F0 @ Tc, 0, 0.8, 2.2, 3.5, glass, trim, seg=16, d=0.18, fw=0.25, sill=False)
+    A.add_trim(_arch_surround_mesh(2.2, 3.5, 0.16, -0.01, 0.10, 16), green, "shutter", F0 @ Tc @ M(0, 0.8, 0))
     oval(Tc, -3.0, 8.0, 0.45, 0.6, trim)
     oval(Tc, 3.0, 8.0, 0.45, 0.6, trim)
     add(loft([[(cx - 5.4, 11.6, 9.4), (cx + 5.4, 11.6, 9.4), (cx, 13.4, 9.4)],
@@ -136,15 +133,15 @@ def lma_bacbophu(A, L):
     for z in (-2.5, 2.5):  # dormers on the mansard's sides
         for sx in (-1, 1):
             add(box(0.9, 1.3, 1.0), trim, M(cx + sx * 4.35, 13.0, z))
-    add(cyl(0.05, 0.07, 6.0, 6), "white", M(cx, 17.75, 6.0))  # the flagstaff
+    add(cyl(0.05, 0.07, 6.0, 16), "white", M(cx, 17.75, 6.0))  # the flagstaff
     add(box(2.4, 1.6, 0.04), "flag_red", M(cx, 19.8, 6.0, 0, pi / 2, 0) @ M(-1.25, 0, 0))
 
     # --- the glazed marquise over the gate: iron frame, glass, two posts, a curved brow
     add(box(5.2, 0.12, 3.2), "glass_blue", M(cx, 4.55, 11.2, 0.12, 0, 0))
     blk(cx - 2.7, cx + 2.7, 9.6, 12.9, 4.15, 4.3, iron)
-    add(cyl(0.45, 0.45, 5.6, 8), iron, M(cx, 4.15, 12.9, 0, 0, pi / 2, 0.6, 1, 1))  # the brow (half under the deck)
+    add(cyl(0.45, 0.45, 5.6, 16), iron, M(cx, 4.15, 12.9, 0, 0, pi / 2, 0.6, 1, 1))  # the brow (half under the deck)
     for sx in (-1, 1):
-        add(cyl(0.08, 0.1, 3.4, 6), iron, M(cx + sx * 2.4, 2.5, 12.6))
+        add(cyl(0.08, 0.1, 3.4, 16), iron, M(cx + sx * 2.4, 2.5, 12.6))
     for k in range(3):  # steps up to the gate
         blk(cx - 2.0, cx + 2.0, 9.6, 10.6 + 0.5 * (2 - k), 0, 0.27 * (k + 1), "stone_light")
 

@@ -25,7 +25,7 @@ register("scene", { id: "ground", order: 100, build(w) {
   w.bakeMs = performance.now() - tb0;
   const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
-  const wmat = waterMat();
+  const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half;
   if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; }
 
@@ -38,7 +38,7 @@ register("scene", { id: "ground", order: 100, build(w) {
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, surfaced(flat(-1, {}, 0.45), SURF.grass)).material, "grass", 1]);
   }
-  if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
+  if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false);
   if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);

@@ -1,6 +1,6 @@
 // Role-play diorama (split from world.js by concern): vehicle and tree geometries drawn in code (generic shapes from street/mix.js kinds, real sizes).
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
@@ -15,25 +15,16 @@ const VSIZE = { scooter: [1.85, 0.7], underbone: [1.9, 0.62], sport: [2, 0.75], 
   sedan: [4.5, 1.75], hatch: [3.9, 1.7], suv: [4.6, 1.85], mpv: [4.6, 1.8], pickup: [5.2, 1.85], taxi: [4.4, 1.72], bus: [10.5, 2.5], coach: [12, 2.5], boxtruck: [7, 2.3], container: [12.5, 2.5] };
 const box = (w, h, l) => new BoxGeometry(w, h, l);
 const wheel = (r, w) => new CylinderGeometry(r, r, w, 8).rotateZ(Math.PI / 2);
-function rider(z, seat, parts) { // a rider: shirt (paintB), a helmet, skin hands
-  parts.push([new CapsuleGeometry(0.2, 0.3, 2, 6), "#ffffff", M(0, seat + 0.38, z, -0.15), 2]);
-  parts.push([new SphereGeometry(0.115, 7, 5), "#e9c3a0", M(0, seat + 0.8, z + 0.02)]); // (a real head's size, as the kit's riders)
-  parts.push([new SphereGeometry(0.135, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.55), ["#2a2622", "#c0392b", "#f4f1e8", "#2f6db5"][Math.abs(Math.round(z * 10)) % 4], M(0, seat + 0.83, z + 0.01)]);
-  parts.push([box(0.1, 0.1, 0.45), "#ffffff", M(0.2, seat + 0.5, z + 0.25, 0.3), 2], [box(0.1, 0.1, 0.45), "#ffffff", M(-0.2, seat + 0.5, z + 0.25, 0.3), 2]);
-  parts.push([box(0.14, 0.14, 0.45), "#2f3a4f", M(0.14, seat + 0.05, z + 0.18, 0.2)], [box(0.14, 0.14, 0.45), "#2f3a4f", M(-0.14, seat + 0.05, z + 0.18, 0.2)]);
-}
 function vehicleGeo(id) {
   const [L, W] = VSIZE[id], p = [];
   const cls = VEH.find((v) => v.id === id).cls;
   if (cls === "bike") {
     if (id === "bicycle") {
       p.push([wheel(0.33, 0.05), "#2a2622", M(0, 0.33, 0.55)], [wheel(0.33, 0.05), "#2a2622", M(0, 0.33, -0.55)], [box(0.05, 0.05, 1.1), "#ffffff", M(0, 0.6, 0, 0.2), 1], [box(0.05, 0.5, 0.05), "#ffffff", M(0, 0.55, -0.15), 1]);
-      rider(-0.15, 0.55, p);
     } else if (id === "xichlo") {
       p.push([wheel(0.3, 0.06), "#2a2622", M(0.42, 0.3, 0.55)], [wheel(0.3, 0.06), "#2a2622", M(-0.42, 0.3, 0.55)], [wheel(0.33, 0.05), "#2a2622", M(0, 0.33, -0.9)]);
       p.push([box(0.9, 0.35, 0.8), "#ffffff", M(0, 0.62, 0.5), 1], [box(0.9, 0.55, 0.15), "#ffffff", M(0, 0.95, 0.15), 1], [new CylinderGeometry(0.5, 0.5, 0.9, 10, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), "#2f6a58", M(0, 1.15, 0.45)]);
       p.push([box(0.05, 0.05, 1.3), "#2a2622", M(0, 0.6, -0.3)]);
-      rider(-0.85, 0.75, p);
     } else {
       const big = id === "cargo" ? 1.15 : 1;
       p.push([wheel(0.27, 0.12), "#2a2622", M(0, 0.27, L * 0.36)], [wheel(0.27, 0.12), "#2a2622", M(0, 0.27, -L * 0.36)]);
@@ -42,7 +33,6 @@ function vehicleGeo(id) {
       p.push([box(0.14, 0.1, 0.05), "#fff3c4", M(0, 0.95, L * 0.42), 3], [box(0.12, 0.06, 0.04), "#b8322a", M(0, 0.62, -L * 0.45), 4]);
       if (id === "delivery") p.push([box(0.5, 0.45, 0.45), ["#3d9a5b", "#d8483a", "#e9c547", "#2f6db5"][2], M(0, 1.05, -0.7)]);
       if (id === "cargo") p.push([box(1.0 * big, 0.6, 0.8), "#8a5a2e", M(0, 1.0, -0.6)], [box(0.9, 0.2, 0.7), "#c7d9d2", M(0, 1.4, -0.6)]);
-      rider(-0.1, 0.72, p);
     }
   } else if (cls === "car") {
     const cab = { sedan: [-0.22, 0.52, 0.5], hatch: [-0.3, 0.6, 0.52], suv: [-0.2, 0.62, 0.62], mpv: [-0.05, 0.78, 0.62], pickup: [0.1, 0.32, 0.6], taxi: [-0.22, 0.52, 0.5] }[id];
@@ -108,12 +98,48 @@ function treeGeos() {
   return [shadeCrown(merge(bang), 2.9, 5.8, 3), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }
 
-/** The far trees (look: beyond TREE_D of the camera): a trunk and one crown each, ~20 triangles, same sizes. */
+/** The far trees (look: beyond TREE_D of the camera): trunk + crossed-card billboard crown with spherical outward normals & baked AO. */
 function lowTrees() {
-  const T = (h, r) => new CylinderGeometry(r * 0.6, r, h, 4, 1, true), C = (r, sy) => new OctahedronGeometry(r, 0).scale(1, sy, 1);
-  return [merge([[T(3.4, 0.2), "#6b4f35", M(0, 1.7, 0)], [C(2.9, 0.62), "#5f9a45", M(0, 4.2, 0)]]),
-    merge([[T(10, 0.24), "#7a6450", M(0, 5, 0)], [C(2.1, 1.25), "#588f3e", M(0, 11.2, 0)]]),
-    merge([[T(2.8, 0.22), "#6b4f35", M(0, 1.4, 0)], [C(2.6, 0.9), "#6aa64c", M(0, 4.4, 0)]])];
+  const T = (h, r) => new CylinderGeometry(r * 0.6, r, h, 4, 1, true);
+  const cards = (rx, ry) => {
+    const pos = [], nrm = [], uv = [], N = 8;
+    const emit = (pts) => {
+      const n = (x, y, z) => { const L = Math.hypot(x / rx, y / ry + 0.35, z / rx) || 1; return [x / rx / L, (y / ry + 0.35) / L, z / rx / L]; };
+      const push = (a, b, c) => {
+        for (const [vx, vy, vz, u, v] of [a, b, c]) { pos.push(vx, vy, vz); uv.push(u, v); nrm.push(...n(vx, vy, vz)); }
+      };
+      for (let k = 0; k < N; k++) {
+        const a = pts[k], b = pts[(k + 1) % N], c = [0, 0, 0, 0.5, 0.5];
+        push(c, a, b); push(c, b, a);
+      }
+    };
+    for (let k = 0; k < 3; k++) {
+      const yaw = (k * Math.PI) / 3, tilt = (k - 1) * 0.12, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
+      const pts = [];
+      for (let i = 0; i < N; i++) {
+        const th = (i / N) * Math.PI * 2, lob = i % 2 ? 0.84 : 1.0, lx = Math.cos(th) * rx * lob, ly = Math.sin(th) * ry * lob;
+        const wy = ly * ct, wz = ly * st;
+        pts.push([lx * cy + wz * sy, wy, -lx * sy + wz * cy, 0.5 + 0.5 * Math.cos(th) * lob, 0.5 + 0.5 * Math.sin(th) * lob]);
+      }
+      emit(pts);
+    }
+    const ptsH = [];
+    for (let i = 0; i < N; i++) {
+      const th = (i / N) * Math.PI * 2, lob = i % 2 ? 0.82 : 0.96, lx = Math.cos(th) * rx * lob, lz = Math.sin(th) * rx * lob;
+      ptsH.push([lx, ry * 0.18 + lz * 0.1, lz, 0.5 + 0.5 * Math.cos(th) * lob, 0.5 + 0.5 * Math.sin(th) * lob]);
+    }
+    emit(ptsH);
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(nrm), 3));
+    g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
+    return g;
+  };
+  return [
+    shadeCrown(merge([[T(3.4, 0.2), "#6b4f35", M(0, 1.7, 0)], [cards(2.9, 1.8), "#5f9a45", M(0, 4.2, 0)]]), 2.4, 6.0, 2.9),
+    shadeCrown(merge([[T(10, 0.24), "#7a6450", M(0, 5, 0)], [cards(2.1, 2.62), "#588f3e", M(0, 11.2, 0)]]), 8.5, 13.8, 2.1),
+    shadeCrown(merge([[T(2.8, 0.22), "#6b4f35", M(0, 1.4, 0)], [cards(2.6, 2.34), "#6aa64c", M(0, 4.4, 0)]]), 2.0, 6.8, 2.6),
+  ];
 }
 
-export { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees };
+export { VSIZE, box, wheel, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees };

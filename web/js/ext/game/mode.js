@@ -160,6 +160,7 @@ class Session {
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     this.hooks("live"); // (features/hud.js, bike.js)
     this.app.motion?.pause?.(true, "game");
+    this.app.twofive?.releaseSprites?.();
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
     // The browser's Back acts as Esc instead of leaving the atlas: an entry of our own (same URL)
@@ -259,11 +260,11 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => { import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
@@ -309,7 +310,7 @@ class Session {
     const w = this.world; // after the first frame: the late packs, textures, the country layer
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
-      if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
+      if (gfxGet() === "plain" || gfxGet() === "clean" || w.lodTier === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));
@@ -504,7 +505,7 @@ class Session {
       p.lab.position.set(p.cx, pg + (p.g.userData.top ?? TOP) + GAP_M, -p.cy);
       p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
     }
-    this.bubbles = this.bubbles.filter((b) => {
+    if (this.bubbles.length) this.bubbles = this.bubbles.filter((b) => {
       if (Date.now() > b.until) { this.world.scene.remove(b.s); b.s.material.map.dispose(); b.s.material.dispose(); return false; }
       const who = b.id === "me" ? { cx: this.px, cy: this.py } : this.peers.get(b.id);
       if (who) b.s.position.set(who.cx, this.world.ground(who.cx, who.cy) + ((b.id === "me" ? this.me : who.g)?.userData.top ?? TOP) + GAP_M, -who.cy);

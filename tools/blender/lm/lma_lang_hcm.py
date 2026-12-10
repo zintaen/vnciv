@@ -54,7 +54,7 @@ def lma_lang_hcm(A, L):
     # the entrance at the middle of the front, in a recess through the low tiers
     cx = (fx0 + fx1) / 2
     A.add(box(4.0, 2.5, dz + 0.1), "dark_opening", F @ M(cx, 1.25, fz - dz / 2))  # a passage through the low tier
-    A.add(box(3.2, 2.5, 0.1), "dark_opening", F @ M(cx, 1.25, fz - dz + 0.02))  # the door in the next
+    recessed_rect(A, F @ M(cx, 0, fz - dz), 0, 0.0, 3.2, 2.5, "dark_opening", grey, d=0.20, fw=0.24, sill=False)
     # the granite-paved forecourt between the front and the square's lawns (12 m deep, the front's width)
     A.add(box(fx1 - fx0 + 8.0, 0.04, 12.0), pave, F @ M((fx0 + fx1) / 2, 0.02, fz + 6.0))
     # --- the two narrower steps above the base (OSM parts to 9.4 m and 10.4 m)
@@ -63,7 +63,7 @@ def lma_lang_hcm(A, L):
     # --- the hall and the colonnade (10.4–18.25 m)
     bx("way/1092944281", 10.4, 18.25, hallc)
     hx, hz, hw, hl = lbox(F, rel(way(S, "way/1092944281"), c))
-    A.add(box(3.0, 4.2, 0.1), "dark_opening", F @ M(hx, 10.4 + 2.1, hz + hl / 2 + 0.02))  # the doorway to the hall
+    recessed_rect(A, F @ M(hx, 0, hz + hl / 2), 0, 10.4, 3.0, 4.2, "dark_opening", grey, d=0.22, fw=0.28, sill=False)
     for w in SITES[S]["ways"]:
         if w["osm"].startswith("way/10929442") and w["osm"] != "way/1092944281" and w["tags"].get("height") == "18.25":
             x, z, cw, cl = lbox(F, rel(way(S, w["osm"]), c))

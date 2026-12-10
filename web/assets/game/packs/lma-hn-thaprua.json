@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-thaprua.glb.gz",
-  "bytes": 51062,
-  "glb_bytes": 156364,
+  "bytes": 132059,
+  "glb_bytes": 653072,
   "assets": [
    "lma_thaprua"
   ]
@@ -23,7 +23,19 @@
    "foot": [
     [
      -2.5,
+     -2.2
+    ],
+    [
+     -2.5,
      -3.3
+    ],
+    [
+     -1.3,
+     -3.4
+    ],
+    [
+     1.3,
+     -3.4
     ],
     [
      2.5,
@@ -31,11 +43,27 @@
     ],
     [
      2.5,
-     3.1
+     -2.2
+    ],
+    [
+     2.5,
+     2.0
+    ],
+    [
+     2.5,
+     2.2
     ],
     [
      2.5,
      3.3
+    ],
+    [
+     1.3,
+     3.4
+    ],
+    [
+     -1.3,
+     3.4
     ],
     [
      -2.5,
@@ -43,11 +71,11 @@
     ],
     [
      -2.5,
-     -3.1
+     2.2
     ]
    ],
-   "verts": 7641,
-   "tris": 5450,
+   "verts": 14859,
+   "tris": 9310,
    "tint": [],
    "note": "Turtle Tower: four-level tower with pointed arches on its islet",
    "lod": 0,
@@ -130,33 +158,33 @@
     {
      "level": 0,
      "file": "lma-hn-thaprua.glb.gz",
-     "tris": 5450,
-     "verts": 7641,
-     "bytes": 51062,
+     "tris": 9310,
+     "verts": 14859,
+     "bytes": 132059,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-thaprua-l1.glb.gz",
-     "tris": 2724,
-     "verts": 3658,
-     "bytes": 30070,
+     "tris": 4654,
+     "verts": 7582,
+     "bytes": 104754,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-thaprua-l2.glb.gz",
-     "tris": 1090,
-     "verts": 1639,
-     "bytes": 14058,
+     "tris": 1862,
+     "verts": 3719,
+     "bytes": 49119,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-thaprua-l3.glb.gz",
-     "tris": 326,
-     "verts": 528,
-     "bytes": 5168,
+     "tris": 558,
+     "verts": 664,
+     "bytes": 10217,
      "screen": 0
     }
    ]

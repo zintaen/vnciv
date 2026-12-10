@@ -25,45 +25,51 @@ def lma_cotco_hn(A, L):
     y = 0.0
     for size, h, col in ((42.5, 3.1, stone), (27.0, 3.7, brick), (12.8, 5.1, brick)):
         top = size - 1.0
-        A.add(loft([[(x, y, z) for x, z in square(size)], [(x, y + h, z) for x, z in square(top)]]), col, R, bev=0.0)
+        A.add_trim(loft([[(x, y, z) for x, z in square(size)], [(x, y + h, z) for x, z in square(top)]]), col, "stone", R, bev=0.0)
         for k in range(4):  # a parapet on the edge of each terrace
             a = k * pi / 2
-            A.add(box(top, 0.9, 0.35), "stone_grey", R @ M(0, 0, 0, 0, a, 0) @ M(0, y + h + 0.45, top / 2 - 0.18))
+            A.add_trim(box(top, 0.9, 0.35), "stone_grey", "stone", R @ M(0, 0, 0, 0, a, 0) @ M(0, y + h + 0.45, top / 2 - 0.18))
+            A.add_trim(box(top + 0.08, 0.16, 0.42), "stone_grey", "stone_cornice", R @ M(0, 0, 0, 0, a, 0) @ M(0, y + h + 0.92, top / 2 - 0.18))
         y += h
     y3 = y  # 11.9 (OSM: the third base top)
-    for k in range(4):  # the four doors of the third base
+    batter3 = atan2(0.5, 5.1)
+    for k in range(4):  # the four recessed arched doors of the third base (tilted cleanly with the batter)
         a = k * pi / 2
-        A.add(box(1.8, 2.6, 0.4), "dark_opening", R @ M(0, 0, 0, 0, a, 0) @ M(0, y3 - 5.1 + 1.3, 12.2 / 2 + 0.05))
-        A.add(cyl(0.9, 0.9, 0.4, 10), "dark_opening", R @ M(0, 0, 0, 0, a, 0) @ M(0, y3 - 5.1 + 2.6, 12.2 / 2 + 0.05, pi / 2, 0, 0))
+        F_door = R @ M(0, 0, 0, 0, a, 0) @ M(0, y3 - 5.1, 6.40, -batter3, 0, 0)
+        opening(A, F_door, 0, 0, 1.8, 3.5, col="dark_opening", trim="stone_grey", seg=16, d=0.22, fw=0.26, sill=False)
     r0 = 2.13 / (2 * sin(pi / 8))  # circumradius of the octagon of 2.13 m sides
     r1 = r0 * 0.85
     H = 18.2
-    A.add(lathe([(r0, y3), (r1, y3 + H)], 8, pi / 8), shaft, R, flat=True)
-    # the windows: 39 quatrefoils and 6 fans on the eight faces, rising with the stair (5 or 6 a face)
+    A.add_trim(lathe([(r0, y3), (r1, y3 + H)], 8, pi / 8), shaft, "plaster", R, flat=True)
+    # the windows: 39 quatrefoils and 6 fans on the eight faces, framed with recessed brick/stone bezels
+    taper = atan2(r0 - r1, H)
     for k in range(45):
         face = k % 8
         t = (k + 0.5) / 45
         yy = y3 + 1.6 + t * (H - 3.0)
         rr = r0 + (r1 - r0) * (yy - y3) / H
         a = face * pi / 4
-        ap = rr * cos(pi / 8) + 0.02  # apothem: on the face
+        ap = rr * cos(pi / 8)
+        Fw = R @ M(0, 0, 0, 0, a, 0) @ M(0, yy, ap, -taper, 0, 0)
         fan = k in (2, 10, 18, 26, 34, 42)
-        col = "dark_opening"
         if fan:
-            A.add(cyl(0.38, 0.38, 0.12, 8), col, R @ M(0, 0, 0, 0, a, 0) @ M(0, yy, ap, pi / 2, 0, 0, 1, 1, 0.55))
+            A.add_trim(_arch_surround_mesh(0.76, 0.44, 0.10, -0.02, 0.12, 16), "stone_grey", "stone", Fw @ M(0, -0.22, 0))
+            A.add(xy_slab(arch(0.76, 0.44, 16), -0.01, 0.025), "dark_opening", Fw @ M(0, -0.22, 0))
         else:
-            for dx, dy in ((0.14, 0), (-0.14, 0), (0, 0.14), (0, -0.14)):
-                A.add(cyl(0.13, 0.13, 0.1, 6), col, R @ M(0, 0, 0, 0, a, 0) @ M(dx, yy + dy, ap, pi / 2, 0, 0))
+            A.add_trim(_ring_mesh(0.24, 0.34, -0.02, 0.12, 16), "stone_grey", "stone", Fw)
+            for dx, dy in ((0.13, 0), (-0.13, 0), (0, 0.13), (0, -0.13)):
+                A.add(cyl(0.12, 0.12, 0.04, 16), "dark_opening", Fw @ M(dx, dy, 0.01, pi / 2, 0, 0))
     y4 = y3 + H  # 30.1
-    A.add(lathe([(r1 + 0.35, y4), (r1 + 0.35, y4 + 0.3)], 8, pi / 8), "stone_grey", R)  # the lantern's floor band
-    A.add(lathe([(r1 + 0.1, y4 + 0.3), (r1 + 0.1, y4 + 3.0)], 8, pi / 8), lantern, R, flat=True)
-    for k in range(8):  # its eight windows
+    A.add_trim(lathe([(r1 + 0.35, y4), (r1 + 0.35, y4 + 0.3)], 8, pi / 8), "stone_grey", "stone_cornice", R)  # lantern floor band
+    A.add_trim(lathe([(r1 + 0.1, y4 + 0.3), (r1 + 0.1, y4 + 3.0)], 8, pi / 8), lantern, "plaster", R, flat=True)
+    for k in range(8):  # its eight recessed framed windows
         a = k * pi / 4
-        ap = (r1 + 0.1) * cos(pi / 8) + 0.02
-        A.add(box(0.8, 1.5, 0.12), "dark_opening", R @ M(0, 0, 0, 0, a, 0) @ M(0, y4 + 1.6, ap))
-    A.add(lathe([(r1 + 0.45, y4 + 3.0), (r1 + 0.45, y4 + 3.3), (0.6, y4 + 3.3)], 8, pi / 8), "stone_grey", R)
-    A.add(cyl(0.2, 0.2, 8.0, 8), "white", M(0, y4 + 3.3 + 4.0, 0))  # the flagstaff
-    A.add(sphere(0.25), "gold", M(0, y4 + 11.4, 0))
+        ap = (r1 + 0.1) * cos(pi / 8)
+        Fl = R @ M(0, 0, 0, 0, a, 0) @ M(0, 0, ap)
+        recessed_rect(A, Fl, 0, y4 + 0.85, 0.82, 1.5, col="dark_opening", trim="stone_grey", d=0.18, fw=0.12, sill=True)
+    A.add_trim(lathe([(r1 + 0.45, y4 + 3.0), (r1 + 0.45, y4 + 3.3), (0.6, y4 + 3.3)], 8, pi / 8), "stone_grey", "stone_cornice", R)
+    A.add(cyl(0.2, 0.2, 8.0, 16), "white", M(0, y4 + 3.3 + 4.0, 0))  # the flagstaff
+    A.add(sphere(0.25, 16, 10), "gold", M(0, y4 + 11.4, 0))
     fw, fh = 4.5, 3.0  # the flag (2:3), flying east of the staff
     A.add(box(fw, fh, 0.05), "flag_red", M(fw / 2 + 0.2, y4 + 3.3 + 8.0 - fh / 2 - 0.2, 0))
     cx, cy = fw / 2 + 0.2, y4 + 3.3 + 8.0 - fh / 2 - 0.2

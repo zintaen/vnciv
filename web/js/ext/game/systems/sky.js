@@ -1,17 +1,78 @@
 // The sky: a hemisphere light, a low sun with one soft shadow that follows the player (its box snapped to the shadow
 // map's texels), the sky dome, the see-through hole's eye; light by the hour in Vietnam (UTC+7): the sun's arc, a warm
 // dusk, a blue night; the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky.
-import { Color, DirectionalLight, HemisphereLight, Object3D, Vector3 } from "../../../vendor/three/three.module.js";
+import { Color, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, Vector3 } from "../../../vendor/three/three.module.js";
 import { SunLight } from "../../../vendor/three/addons/lights/SunLight.js";
 import { register } from "../registry.js";
 import { createRain } from "../rain.js";
-import { skyDome, HOLE, NIGHT } from "../world/materials.js";
+import { skyDome, HOLE, NIGHT, SUNU } from "../world/materials.js";
 
-/** The linear fog [near, far] that matches 1 − (1 − smoothstep(n0, f0, z)) · e^(−k z) at its 10 % and 90 % points
- *  (three's linear fog is a smoothstep: 0.196 and 0.804 of the way); bisection, a few dozen steps per hour change. */
-export function haze(n0, f0, k) {
+/** Exponential Height Fog + Aerial Perspective (Rayleigh cool distance scatter + sun-directional Mie forward scatter),
+ *  installed once into Three's fog chunks while strictly preserving scene.fog.near / scene.fog.far on THREE.Fog. */
+let fogInstalled = false;
+function installFog() {
+  if (fogInstalled) return;
+  fogInstalled = true;
+  ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
+  varying float vFogDepth;
+  varying vec3 vFogMv;
+  varying float vFogY;
+#endif`;
+  ShaderChunk.fog_vertex = `#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  vFogMv = mvPosition.xyz;
+  vFogY = cameraPosition.y + dot( viewMatrix[ 1 ].xyz, mvPosition.xyz );
+#endif`;
+  ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor;
+  varying float vFogDepth;
+  varying vec3 vFogMv;
+  varying float vFogY;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear;
+    uniform float fogFar;
+  #endif
+#endif`;
+  ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  float fogU = 0.0;
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    fogU = fogFactor;
+  #else
+    fogU = clamp( ( vFogDepth - fogNear ) / max( fogFar - fogNear, 1.0 ), 0.0, 1.0 );
+    float fogYa = max( cameraPosition.y, 0.0 );
+    float fogYb = max( vFogY, 0.0 );
+    float fogDy = fogYb - fogYa;
+    float fogRho = abs( fogDy ) > 0.05 ? ( exp( -0.0035 * fogYa ) - exp( -0.0035 * fogYb ) ) / ( 0.0035 * fogDy ) : exp( -0.0035 * 0.5 * ( fogYa + fogYb ) );
+    float fogSs = smoothstep( 0.0, 1.0, fogU );
+    float fogFactor = clamp( mix( fogSs * mix( 0.65, 1.05, fogRho ), 1.0, fogU * fogU * fogU * fogU ), 0.0, 1.0 );
+  #endif
+  vec3 fogCol = fogColor;
+  float fogLuma = dot( fogColor, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float fogAerial = smoothstep( 0.15, 0.85, fogU );
+  float fogRay = smoothstep( 0.06, 0.35, fogLuma ) * fogAerial * ( 1.0 - 0.55 * fogU );
+  fogCol = mix( fogCol, fogColor * vec3( 0.90, 0.97, 1.14 ), 0.18 * fogRay );
+  #if NUM_SUN_LIGHTS > 0 && defined( RE_Direct )
+    float fogMvLen = length( vFogMv );
+    vec3 fogRayDir = fogMvLen > 1e-4 ? vFogMv / fogMvLen : vec3( 0.0, 0.0, -1.0 );
+    float fogSunCos = max( dot( fogRayDir, normalize( sunLights[ 0 ].direction ) ), 0.0 );
+    float fogMie = pow( fogSunCos, 6.0 ) * fogAerial * ( 1.0 - 0.45 * fogU );
+    float fogSunLuma = length( sunLights[ 0 ].color );
+    vec3 fogSunTint = sunLights[ 0 ].color / max( fogSunLuma, 1e-4 );
+    fogCol += fogSunTint * clamp( fogSunLuma * 0.07, 0.0, 0.16 ) * fogMie * smoothstep( 0.05, 0.3, fogLuma );
+  #endif
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogCol, fogFactor );
+#endif`;
+}
+
+/** The fog [near, far] matching 1 − (1 − smoothstep(n0, f0, z)) · e^(−k(h) z) at its 10 % and 90 % points;
+ *  preserves THREE.Fog near/far for stream.js and 253_look3d_shots while driving height + aerial perspective fog. */
+export function haze(n0, f0, k, h = 0) {
+  const kh = k * Math.exp(-0.0035 * Math.max(0, h));
   const ss = (z) => { const x = Math.min(1, Math.max(0, (z - n0) / (f0 - n0))); return x * x * (3 - 2 * x); };
-  const at = (p) => { let a = 0, b = f0; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (1 - (1 - ss(m)) * Math.exp(-k * m) < p) a = m; else b = m; } return (a + b) / 2; };
+  const at = (p) => { let a = 0, b = f0; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (1 - (1 - ss(m)) * Math.exp(-kh * m) < p) a = m; else b = m; } return (a + b) / 2; };
   const z1 = at(0.1), z9 = at(0.9), span = (z9 - z1) / 0.608, near = z1 - 0.196 * span;
   return [Math.max(0, near), Math.min(f0, near + span)];
 }
@@ -22,11 +83,12 @@ export const SUN_FAR = 170;
 // far haze with it, into ACES's shoulder, and from 200 m up the pale far city and the haze over it went flat; 253_look3d_shots)
 const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
 register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
+  installFog();
   const { scene, camera, renderer, sky } = w;
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
-  // the sun: three's cascaded SunLight (two cascades fitted to the view: about 2 cm a texel near the player, so people,
-  // bikes and poles cast sharp shadows, the far one out to SUN_FAR for the buildings); the WebGPU path keeps one
-  // directional box round the player
+  // the sun: three's cascaded SunLight (three cascades fitted to the view: tight near the player, so people,
+  // bikes and poles cast sharp shadows, mid for blocks, and the far one out to SUN_FAR for landmarks); the WebGPU path
+  // keeps one directional box round the player
   const csm = !w.gpu, sun = csm ? new SunLight("#fff1d6", 2.4) : new DirectionalLight("#fff1d6", 2.4);
   const SH = csm ? Math.round(SUN_FAR / 1.6) : 120; // (systems/kit.js inShadow: the casters within SH × 1.6 of the player)
   if (csm) sun.target = new Object3D(); // (the player's spot, as the box's centre was: kit.js asks it)
@@ -102,6 +164,13 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       // lamps and windows: in from a sun 0.15 high (about 17:30), full at sunset, and on through the night
       const lit = Math.max(night, Math.min(1, Math.max(0, (0.15 - el) / 0.15)));
       NIGHT.uLamps.value = lit;
+      const sunUp = el > 0 ? Math.min(1, el / 0.12) : 0;
+      SUNU.uSunDir.value.copy(sunDir);
+      SUNU.uSunColor.value.copy(sun.color).multiplyScalar(el < 0 ? 0 : Math.min(1.5, sun.intensity * 0.45));
+      SUNU.uSunUp.value = sunUp;
+      (scene.userData.sun ||= { dir: new Vector3(), up: 1 }).dir.copy(sunDir);
+      scene.userData.sun.up = sunUp;
+      w.chain?.setSun?.(sunDir, sunUp);
       renderer.toneMappingExposure = 1.0 + dusk * DUSK_EXP + night * NIGHT_EXP; // (night was 0.45: lit windows and lamps blew out into white blobs; dusk brighter: the reference's golden dusk)
       Object.assign(d, { day, night, lit, el, top, hor, sunDir, dusk });
     },

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-nhatrang.glb.gz",
-  "bytes": 94826,
-  "glb_bytes": 267556,
+  "bytes": 120649,
+  "glb_bytes": 361060,
   "assets": [
    "lma_ponagar"
   ]
@@ -78,8 +78,8 @@
      18.0
     ]
    ],
-   "verts": 12897,
-   "tris": 9960,
+   "verts": 17577,
+   "tris": 13064,
    "tint": [],
    "note": "Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below",
    "lod": 0,
@@ -173,25 +173,25 @@
     {
      "level": 0,
      "file": "lma-vn-nhatrang.glb.gz",
-     "tris": 9960,
-     "verts": 12897,
-     "bytes": 94826,
+     "tris": 13064,
+     "verts": 17577,
+     "bytes": 120649,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-nhatrang-l1.glb.gz",
-     "tris": 4980,
-     "verts": 7551,
-     "bytes": 58022,
+     "tris": 6532,
+     "verts": 8965,
+     "bytes": 71175,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-nhatrang-l2.glb.gz",
-     "tris": 1992,
-     "verts": 2291,
-     "bytes": 18789,
+     "tris": 2064,
+     "verts": 2295,
+     "bytes": 18773,
      "screen": 0.04
     },
     {

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-buudien.glb.gz",
-  "bytes": 78600,
-  "glb_bytes": 240644,
+  "bytes": 404237,
+  "glb_bytes": 1779752,
   "assets": [
    "lma_buudien"
   ]
@@ -12,12 +12,12 @@
    "pack": "lma-hcm-buudien",
    "size": [
     92.6,
-    18.8,
+    18.52,
     91.5
    ],
    "min": [
     -48.742,
-    -0.3,
+    -0.015,
     -43.953
    ],
    "foot": [
@@ -34,26 +34,6 @@
      -13.2
     ],
     [
-     -19.1,
-     -19.0
-    ],
-    [
-     -19.1,
-     -19.0
-    ],
-    [
-     -18.7,
-     -19.4
-    ],
-    [
-     -18.4,
-     -19.7
-    ],
-    [
-     -18.3,
-     -19.7
-    ],
-    [
      -11.9,
      -25.6
     ],
@@ -66,6 +46,18 @@
      -42.3
     ],
     [
+     9.2,
+     -40.8
+    ],
+    [
+     16.2,
+     -33.3
+    ],
+    [
+     17.5,
+     -31.9
+    ],
+    [
      18.9,
      -30.4
     ],
@@ -74,16 +66,44 @@
      8.9
     ],
     [
+     36.7,
+     10.3
+    ],
+    [
+     34.4,
+     12.5
+    ],
+    [
+     7.1,
+     37.8
+    ],
+    [
      5.6,
      39.1
     ],
     [
      -32.6,
      17.4
+    ],
+    [
+     -34.0,
+     15.9
+    ],
+    [
+     -35.2,
+     14.6
+    ],
+    [
+     -39.9,
+     9.5
+    ],
+    [
+     -42.2,
+     7.0
     ]
    ],
-   "verts": 11908,
-   "tris": 8112,
+   "verts": 40807,
+   "tris": 24096,
    "tint": [],
    "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
    "lod": 0,
@@ -142,12 +162,6 @@
      0.0,
      "plain"
     ],
-    "dark_opening": [
-     "#2b2622",
-     0.95,
-     0.0,
-     "plain"
-    ],
     "glass_dark": [
      "#1a2a36",
      0.1,
@@ -193,38 +207,38 @@
    "pack": "lma-hcm-buudien",
    "kind": "kit",
    "class": "landmark",
-   "radius": 48.34,
+   "radius": 48.367,
    "lods": [
     {
      "level": 0,
      "file": "lma-hcm-buudien.glb.gz",
-     "tris": 8112,
-     "verts": 11908,
-     "bytes": 78600,
+     "tris": 24096,
+     "verts": 40807,
+     "bytes": 404237,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-buudien-l1.glb.gz",
-     "tris": 4054,
-     "verts": 7017,
-     "bytes": 50605,
+     "tris": 12048,
+     "verts": 22553,
+     "bytes": 324037,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-buudien-l2.glb.gz",
-     "tris": 1156,
-     "verts": 1964,
-     "bytes": 15057,
+     "tris": 1448,
+     "verts": 2383,
+     "bytes": 35377,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-buudien-l3.glb.gz",
-     "tris": 504,
-     "verts": 966,
-     "bytes": 8421,
+     "tris": 728,
+     "verts": 1328,
+     "bytes": 20441,
      "screen": 0
     }
    ]

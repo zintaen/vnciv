@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-thapbut.glb.gz",
-  "bytes": 23865,
-  "glb_bytes": 52352,
+  "bytes": 37025,
+  "glb_bytes": 82888,
   "assets": [
    "lma_thapbut"
   ]
@@ -46,8 +46,8 @@
      0.9
     ]
    ],
-   "verts": 2434,
-   "tris": 1968,
+   "verts": 3522,
+   "tris": 4156,
    "tint": [],
    "note": "Pen Tower: five-tier stone tower with a brush tip on its rock mound",
    "lod": 0,
@@ -150,7 +150,7 @@
      "#6c6a62",
      0.95,
      0.0,
-     "plaster"
+     "stone"
     ],
     "white": [
      "#f7f7f2",
@@ -172,33 +172,33 @@
     {
      "level": 0,
      "file": "lma-hn-thapbut.glb.gz",
-     "tris": 1968,
-     "verts": 2434,
-     "bytes": 23865,
+     "tris": 4156,
+     "verts": 3522,
+     "bytes": 37025,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-thapbut-l1.glb.gz",
-     "tris": 1008,
-     "verts": 1756,
-     "bytes": 18204,
+     "tris": 2078,
+     "verts": 2311,
+     "bytes": 26485,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-thapbut-l2.glb.gz",
-     "tris": 392,
-     "verts": 609,
-     "bytes": 6407,
+     "tris": 602,
+     "verts": 743,
+     "bytes": 7643,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-thapbut-l3.glb.gz",
-     "tris": 144,
-     "verts": 217,
-     "bytes": 3242,
+     "tris": 248,
+     "verts": 323,
+     "bytes": 4181,
      "screen": 0
     }
    ]

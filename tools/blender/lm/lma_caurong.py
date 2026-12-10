@@ -46,10 +46,12 @@ def lma_caurong(A, L):
     for s in (1, -1):
         strip(s * 13.75, s * 18.75, 0.0, 0.25, walk)
         strip(s * 18.45, s * 18.75, 0.25, 0.7, "concrete")
-        strip(s * 18.585, s * 18.615, 0.7, 1.2, "iron_dark")  # (the balusters as one panel)
+        strip(s * 18.56, s * 18.64, 0.88, 0.96, "iron_dark")  # mid-rail (open railing)
         strip(s * 18.54, s * 18.66, 1.2, 1.3, "iron_grey")
+        for zz in range(int(z0) + 10, int(z1), 12):
+            A.add(box(0.08, 0.55, 0.08), "iron_dark", F @ M(s * 18.6, D(zz) + 0.97, zz))
         for zz in range(int(z0) + 10, int(z1), 25):
-            A.add(cyl(0.1, 0.14, 9.0, 6), "iron_grey", F @ M(s * 14.0, D(zz) + 4.6, zz))
+            A.add(cyl(0.1, 0.14, 9.0, 16), "iron_grey", F @ M(s * 14.0, D(zz) + 4.6, zz))
             A.add(box(1.4, 0.2, 0.4), "iron_grey", F @ M(s * 13.4, D(zz) + 9.0, zz))
     for zp in (-292.0, -228.0, -100.0, 100.0, 228.0, 300.0):  # piers from the river bed to the girder
         h = D(zp) - 2.2 + 6.0
@@ -79,15 +81,15 @@ def lma_caurong(A, L):
     rad = [0.35 + (R0 - 0.35) * min(1, i / i_tail) ** 0.8 if i < i_tail else R0 for i in range(n)]
     rad[-4:] = [2.3, 2.3, 2.2, 2.1]
     P = [(0.0, D(z) + y, z) for z, y in pts2]
-    A.add(sweep(P, rad, 12), gold, F)
+    A.add(sweep(P, rad, 16), gold, F)
     # the belly: a darker band along the underside, and the scale rings every ~3 m (the steel box's segments)
-    A.add(sweep([(0.0, y - r * 0.3, z) for (_, y, z), r in zip(P, rad)], [r * 0.82 for r in rad], 10), belly, F)
+    A.add(sweep([(0.0, y - r * 0.3, z) for (_, y, z), r in zip(P, rad)], [r * 0.82 for r in rad], 16), belly, F)
     for i in range(2, n - 6):
         (za, ya), (zb, yb) = pts2[i - 1], pts2[i + 1]
         if (i % 2) or pts2[i][1] < -1.0:
             continue
         a = atan2(yb - ya, zb - za)
-        A.add(cyl(rad[i] * 1.05, rad[i] * 1.05, 0.35, 12), fin, F @ M(0, D(pts2[i][0]) + pts2[i][1], pts2[i][0], pi / 2 - a, 0, 0))
+        A.add(cyl(rad[i] * 1.05, rad[i] * 1.05, 0.35, 16), fin, F @ M(0, D(pts2[i][0]) + pts2[i][1], pts2[i][0], pi / 2 - a, 0, 0))
     # dorsal fins along the top, every ~5 m (none where the body is under the deck)
     for i in range(1, n - 3, 2):
         (za, ya), (zb, yb) = pts2[i - 1], pts2[i + 1]
@@ -102,7 +104,7 @@ def lma_caurong(A, L):
     for zz in range(-224, 228, 8):
         y = next((ya + (yb - ya) * (zz - za) / (zb - za) for (za, ya), (zb, yb) in zip(bz, bz[1:]) if za <= zz < zb), None)
         if y is not None and y > 3.5:
-            A.add(cyl(0.12, 0.12, y - 0.4, 5), "steel", F @ M(0, D(zz) + 0.35 + (y - 0.4) / 2, zz))
+            A.add(cyl(0.12, 0.12, y - 0.4, 16), "steel", F @ M(0, D(zz) + 0.35 + (y - 0.4) / 2, zz))
     # the head (Lý-dynasty dragon, read from photos): a long skull, the open jaws, the trunk-like curl of the upper
     # lip, fangs, eyes under heavy brows, two long horns and the flame mane swept back along the neck, the beard
     zh, yh = pts2[-1]
@@ -110,23 +112,23 @@ def lma_caurong(A, L):
 
     def sec(z, w, h, y):
         return [(w / 2 * cos(k * pi / 4 + pi / 8) * 1.08, y + h / 2 * sin(k * pi / 4 + pi / 8) * 1.08, z) for k in range(8)]
-    A.add(sphere(2.3, 14, 10), gold, H @ M(0, 0.3, -0.4, 0, 0, 0, 1.05, 0.95, 1.5))  # skull
+    A.add(sphere(2.3, 18, 12), gold, H @ M(0, 0.3, -0.4, 0, 0, 0, 1.05, 0.95, 1.5))  # skull
     up = H @ M(0, 0.4, 1.4, -0.22, 0, 0)  # the upper jaw, raised (the mouth open)
     A.add(loft([sec(0, 3.0, 2.0, 0), sec(2.5, 2.5, 1.6, 0.1), sec(5.0, 2.0, 1.2, 0.2), sec(6.6, 1.6, 0.9, 0.35)]), gold, up)
-    A.add(sweep([(0, 0.6, 6.4), (0, 1.6, 7.3), (0, 2.8, 7.0), (0, 3.1, 6.0)], [0.75, 0.6, 0.45, 0.25], 8), gold, up)  # lip curl
+    A.add(sweep([(0, 0.6, 6.4), (0, 1.6, 7.3), (0, 2.8, 7.0), (0, 3.1, 6.0)], [0.75, 0.6, 0.45, 0.25], 16), gold, up)  # lip curl
     lo = H @ M(0, -0.7, 1.2, 0.42, 0, 0)  # the lower jaw, dropped
     A.add(loft([sec(0, 2.6, 1.2, 0), sec(2.5, 2.1, 0.9, 0), sec(5.4, 1.4, 0.6, 0.1)]), fin, lo)
     A.add(box(1.7, 1.0, 4.2), "lacquer_red", H @ M(0, 0.0, 3.2, 0.12, 0, 0))  # the mouth
     for s in (1, -1):
-        A.add(cone(0.22, 1.0, 5), "white", up @ M(s * 0.7, -0.75, 5.6, pi, 0, 0))  # fangs
-        A.add(cone(0.2, 0.9, 5), "white", lo @ M(s * 0.55, 0.65, 4.6))
-        A.add(sphere(0.48, 8, 6), "white", H @ M(s * 1.3, 1.3, 1.2))
-        A.add(sphere(0.26, 6, 4), "black", H @ M(s * 1.5, 1.32, 1.45))
-        A.add(capsule(0.35, 1.6, 6, 4), fin, H @ M(s * 1.2, 1.9, 1.0, pi / 2 - 0.3, 0, s * 0.2))  # brow
+        A.add(cone(0.22, 1.0, 16), "white", up @ M(s * 0.7, -0.75, 5.6, pi, 0, 0))  # fangs
+        A.add(cone(0.2, 0.9, 16), "white", lo @ M(s * 0.55, 0.65, 4.6))
+        A.add(sphere(0.48, 16, 10), "white", H @ M(s * 1.3, 1.3, 1.2))
+        A.add(sphere(0.26, 16, 8), "black", H @ M(s * 1.5, 1.32, 1.45))
+        A.add(capsule(0.35, 1.6, 16, 8), fin, H @ M(s * 1.2, 1.9, 1.0, pi / 2 - 0.3, 0, s * 0.2))  # brow
         A.add(sweep([(s * 0.9, 1.9, -0.6), (s * 1.6, 3.6, -2.4), (s * 2.0, 4.6, -4.8), (s * 2.0, 4.9, -6.8)],
-                    [0.45, 0.35, 0.22, 0.06], 6), fin, H)  # horn
+                    [0.45, 0.35, 0.22, 0.06], 16), fin, H)  # horn
         A.add(sweep([(s * 1.0, 0.2, 6.6), (s * 2.6, 0.4, 7.4), (s * 4.4, 1.4, 6.6), (s * 5.2, 2.6, 5.2)],
-                    [0.18, 0.14, 0.09, 0.03], 5), fin, H)  # whisker
+                    [0.18, 0.14, 0.09, 0.03], 16), fin, H)  # whisker
         for k in range(5):  # the cheek flames
             A.add(cone(0.55, 2.6, 4), fin, H @ M(s * (1.9 + 0.1 * k), -0.2 - 0.35 * k, -0.8 - 1.0 * k, 0.9, 0, s * (1.0 + 0.1 * k), 0.5, 1, 1))
     for k in range(10):  # the flame mane along the top of the neck

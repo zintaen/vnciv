@@ -1040,7 +1040,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 444,
      "verts": 631,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     }
    ]
@@ -1064,7 +1064,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 276,
      "verts": 446,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     }
    ]
@@ -1088,7 +1088,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 300,
      "verts": 475,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     }
    ]
@@ -1112,7 +1112,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 480,
      "verts": 824,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1120,7 +1120,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 456,
      "verts": 736,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1128,7 +1128,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 444,
      "verts": 701,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1152,7 +1152,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 288,
      "verts": 467,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1160,7 +1160,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 264,
      "verts": 435,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1168,7 +1168,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 144,
      "verts": 261,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1192,7 +1192,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 252,
      "verts": 472,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     }
    ]
@@ -1216,7 +1216,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 394,
      "verts": 611,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1224,7 +1224,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 288,
      "verts": 533,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1232,7 +1232,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 228,
      "verts": 438,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1256,7 +1256,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 276,
      "verts": 444,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     }
    ]
@@ -1280,7 +1280,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 360,
      "verts": 591,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1288,7 +1288,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 324,
      "verts": 557,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1296,7 +1296,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 264,
      "verts": 457,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1320,7 +1320,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 314,
      "verts": 552,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1328,7 +1328,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 300,
      "verts": 533,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1336,7 +1336,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 240,
      "verts": 439,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1360,7 +1360,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 360,
      "verts": 585,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1368,7 +1368,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 168,
      "verts": 276,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1376,7 +1376,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 108,
      "verts": 177,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1400,7 +1400,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 348,
      "verts": 582,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1408,7 +1408,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 168,
      "verts": 267,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1416,7 +1416,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 72,
      "verts": 105,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1440,7 +1440,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 384,
      "verts": 638,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     }
    ]
@@ -1464,7 +1464,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 320,
      "verts": 600,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1472,7 +1472,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 276,
      "verts": 530,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1480,7 +1480,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 228,
      "verts": 468,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]
@@ -1504,7 +1504,7 @@
      "file": "lod/work2-l1.glb.gz",
      "tris": 288,
      "verts": 467,
-     "bytes": 81600,
+     "bytes": 81605,
      "screen": 0.1
     },
     {
@@ -1512,7 +1512,7 @@
      "file": "lod/work2-l2.glb.gz",
      "tris": 264,
      "verts": 454,
-     "bytes": 43788,
+     "bytes": 43805,
      "screen": 0.04
     },
     {
@@ -1520,7 +1520,7 @@
      "file": "lod/work2-l3.glb.gz",
      "tris": 204,
      "verts": 346,
-     "bytes": 34953,
+     "bytes": 34959,
      "screen": 0
     }
    ]

@@ -72,7 +72,7 @@ def lma_cauvang(A, L):
         A.add(loft([[P3(k, s * (W / 2 + 0.02), H - 1.1), P3(k, s * (W / 2 + 0.12), H - 1.1),
                      P3(k, s * (W / 2 + 0.12), H + 0.1), P3(k, s * (W / 2 + 0.02), H + 0.1)] for k in range(n)]), gold)
         for yy, r in ((1.1, 0.07), (0.75, 0.035), (0.4, 0.035)):
-            A.add(sweep([P3(k, s * (W / 2 - 0.05), H + yy) for k in range(n)], r, 6), gold)
+            A.add(sweep([P3(k, s * (W / 2 - 0.05), H + yy) for k in range(n)], r, 16), gold)
     total = sum(hypot(Q[k + 1][0] - Q[k][0], Q[k + 1][1] - Q[k][1]) for k in range(n - 1))
     acc, nextp = 0.0, 0.0
     for k in range(n - 1):  # posts every ~1.6 m
@@ -89,18 +89,18 @@ def lma_cauvang(A, L):
             continue
         for s in (-1, 1):
             x, _, z = P3(k, s * 1.6, 0)
-            A.add(cyl(0.28, 0.32, H + 13.3, 10), steel, M(x, (H - 0.7 - 14) / 2, z))
+            A.add(cyl(0.28, 0.32, H + 13.3, 16), steel, M(x, (H - 0.7 - 14) / 2, z))
         x, _, z = P3(k, 0, 0)
         A.add(box(W, 0.6, 0.7), steel, M(x, H - 1.0, z, 0, atan2(outw[k][1], outw[k][0]), 0))
     for s in (-1, 1):  # the truss under the deck: a bottom chord each side and diagonals (~3 m bays)
-        A.add(sweep([P3(k, s * 1.6, H - 2.4) for k in range(n)], 0.12, 5), steel)
+        A.add(sweep([P3(k, s * 1.6, H - 2.4) for k in range(n)], 0.12, 16), steel)
         for k in range(0, n - 1, 2):
             a, b = P3(k, s * 1.6, H - 2.4), P3(k + 1, s * 1.9, H - 0.75)
-            A.add(sweep([a, b], 0.07, 4), steel)
+            A.add(sweep([a, b], 0.07, 12), steel)
     for k in range(3, n - 3, 9):  # low lamp posts on the hill-side railing
         x, y, z = P3(k, -(W / 2 - 0.05), H)
-        A.add(cyl(0.06, 0.08, 1.4, 6), gold, M(x, y + 0.7, z))
-        A.add(sphere(0.16, 8, 5), "white", M(x, y + 1.5, z))
+        A.add(cyl(0.06, 0.08, 1.4, 16), gold, M(x, y + 0.7, z))
+        A.add(sphere(0.16, 16, 10), "white", M(x, y + 1.5, z))
     # the two hands (simple weathered forms, no likeness of anyone's hand): two giant cupped hands, each rising from a
     # rock mass on the slope: the forearm flowing into the wrist, a broad palm under the deck, four thick fingers side
     # by side (no gaps) bending in three phalanges up past the valley-side railing and curling back IN toward the
@@ -135,27 +135,27 @@ def lma_cauvang(A, L):
         R = M(ox, 0, -oy, 0, atan2(ny, nx), 0)  # +x outward (valley), z along the bridge, y up
         for k in range(10):  # the rocks the forearm comes out of
             rx, ry, rz = -5.5 + rnd.random() * 7, -2.5 + rnd.random() * 3.0, (rnd.random() - 0.5) * 11
-            A.add(sphere(2.4 + rnd.random() * 2.4, 9, 6), rock if k % 3 else moss,
+            A.add(sphere(2.4 + rnd.random() * 2.4, 16, 8), rock if k % 3 else moss,
                   R @ M(rx, ry, rz, rnd.random(), rnd.random() * 3, 0, 1.2, 0.75, 1.0))
         arm, ar = limb([(-3.2, -3.0, 0), (-2.2, 0.5, 0), (-1.0, 3.0, 0), (0.2, H - 2.6, 0)], [3.4, 3.1, 2.8, 2.9], 4)
         A.add(sweep(arm, ar, 16), stone, R)  # forearm into wrist
-        A.add(sweep([(p[0] - 0.4, p[1], 2.6) for p in arm[:9]], 0.22, 5), crack, R)  # a seam along it
+        A.add(sweep([(p[0] - 0.4, p[1], 2.6) for p in arm[:9]], 0.22, 16), crack, R)  # a seam along it
         A.add(sphere(1.0, 18, 10), stone, R @ M(1.4, H - 2.1, 0, 0, 0, -0.08, 4.0, 1.5, 5.4))  # the broad palm
-        A.add(sphere(1.0, 12, 6), moss, R @ M(-0.4, H - 1.0, -1.2 * sz, 0, 0, -0.08, 2.4, 0.3, 3.0))  # moss on its heel
+        A.add(sphere(1.0, 16, 8), moss, R @ M(-0.4, H - 1.0, -1.2 * sz, 0, 0, -0.08, 2.4, 0.3, 3.0))  # moss on its heel
         for zf, ln in ((-3.45, 0.86), (-1.15, 1.0), (1.15, 0.96), (3.45, 0.78)):
             zz = zf if sz > 0 else -zf
             J = [(3.6, H - 2.2, zz), (3.6 + 3.2 * ln, H - 1.7, zz), (4.0 + 4.6 * ln, H + 0.6 * ln, zz * 0.98),
                  (3.6 + 4.3 * ln, H + 3.0 * ln, zz * 0.96), (2.6 + 3.6 * ln, H + 4.4 * ln, zz * 0.95)]
             pts, rad = limb(J, [1.25, 1.2, 1.12, 1.0, 0.8], 3)
-            A.add(sweep(pts, rad, 14), stone, R)
-            A.add(sphere(rad[-1], 12, 8), stone, R @ M(*pts[-1]))  # the rounded fingertip
+            A.add(sweep(pts, rad, 16), stone, R)
+            A.add(sphere(rad[-1], 16, 10), stone, R @ M(*pts[-1]))  # the rounded fingertip
             for q in (1, 2, 3):  # knuckle joints, moss on the top of the first
-                A.add(sphere([1.25, 1.2, 1.12, 1.0][q] * 1.04, 10, 6), stone, R @ M(*J[q]))
-            A.add(sphere(0.7, 8, 4), moss, R @ M(J[2][0] + 0.5, J[2][1] + 0.6, J[2][2], 0, 0, -0.8, 1.2, 0.35, 0.9))
-            A.add(sphere(0.3, 6, 4), crack, R @ M(J[1][0], J[1][1] - 1.0, J[1][2], 0, 0, 0, 1.2, 0.4, 0.6))
+                A.add(sphere([1.25, 1.2, 1.12, 1.0][q] * 1.04, 16, 8), stone, R @ M(*J[q]))
+            A.add(sphere(0.7, 16, 8), moss, R @ M(J[2][0] + 0.5, J[2][1] + 0.6, J[2][2], 0, 0, -0.8, 1.2, 0.35, 0.9))
+            A.add(sphere(0.3, 16, 8), crack, R @ M(J[1][0], J[1][1] - 1.0, J[1][2], 0, 0, 0, 1.2, 0.4, 0.6))
         T = [(0.4, H - 2.6, 5.0 * sz), (1.8, H - 1.6, 6.9 * sz), (3.4, H + 0.6, 7.4 * sz), (4.0, H + 2.8, 6.8 * sz),
              (3.4, H + 4.0, 5.9 * sz)]
         pts, rad = limb(T, [1.9, 1.6, 1.45, 1.25, 0.95], 3)
-        A.add(sweep(pts, rad, 14), stone, R)  # the thumb
-        A.add(sphere(rad[-1], 12, 8), stone, R @ M(*pts[-1]))
-        A.add(sphere(0.8, 8, 4), moss, R @ M(T[2][0], T[2][1] + 1.1, T[2][2], 0, 0, 0, 1.2, 0.35, 1.0))
+        A.add(sweep(pts, rad, 16), stone, R)  # the thumb
+        A.add(sphere(rad[-1], 16, 10), stone, R @ M(*pts[-1]))
+        A.add(sphere(0.8, 16, 8), moss, R @ M(T[2][0], T[2][1] + 1.1, T[2][2], 0, 0, 0, 1.2, 0.35, 1.0))

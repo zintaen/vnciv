@@ -1,32 +1,200 @@
 // The landmarks: the shapes drawn from primitives where the data names them (original silhouettes, not copies of
 // photographs), the tier-A models (vnkit_lm.py, packs lma-<scene>) with their LOD levels streamed in after the first
 // frame (lmLod), the other landmarks.json places shaped from their OSM parts; their accent lights at night.
-import { BufferAttribute, ConeGeometry, CylinderGeometry, CatmullRomCurve3, Group, Matrix4, Mesh, MeshLambertMaterial, SphereGeometry, TubeGeometry, Vector3 } from "../../../vendor/three/three.module.js";
+import { BatchedMesh, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, CatmullRomCurve3, DataTexture, FloatType, Group, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, RGBAFormat, SphereGeometry, TubeGeometry, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { lodBands, lodFade, lodLevel } from "../look/lod.js";
 import { wear } from "../look/shade.js";
 import { footprint, LM_PREFETCH } from "../landmarks.js";
-import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "../lmdraw.js";
-import { getAsset, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, kitInfo, dress } from "../assets.js";
-import { M, merge } from "../world/materials.js";
+import { nightSpec } from "../landmarks.js";
+import { LM_NIGHT, NIGHT_LM, lmMaterial, modelMesh, modelExtras, shapeMesh, lightTick } from "../lmdraw.js";
+import { batchTexture, getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, kitInfo, dress } from "../assets.js";
+import { M, merge, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
+
+const lmGeos = new WeakMap();
+let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
+function defaultRm(n) {
+  const need = n * 2;
+  if (rmSlab.length < need) { rmSlab = new Uint8Array(Math.max(need, 4096)); rmSlab.fill(204); for (let i = 1; i < rmSlab.length; i += 2) rmSlab[i] = 0; }
+  return new BufferAttribute(rmSlab.subarray(0, need), 2, true);
+}
+function defaultUv(n) {
+  const need = n * 2;
+  if (uvSlab.length < need) uvSlab = new Float32Array(Math.max(need, 4096));
+  return new BufferAttribute(uvSlab.subarray(0, need), 2);
+}
+function defaultTan(n) {
+  const need = n * 4;
+  if (tanSlab.length < need) { tanSlab = new Int8Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 127; tanSlab[i + 3] = 127; } }
+  return new BufferAttribute(tanSlab.subarray(0, need), 4, true);
+}
+function lmBatchTexture(cap = 128) {
+  const h = Math.max(1, Math.ceil(cap / 512));
+  const data = new Float32Array(4096 * h * 4);
+  const tex = new DataTexture(data, 4096, h, RGBAFormat, FloatType);
+  tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  return { tex, data, cap: h * 512 };
+}
+function lmMatSig(m) {
+  if (!m || (!m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.aoMap && !m.alphaTest && !m.side)) return "surf";
+  return `${m.map?.userData?.uri || m.map?.uuid || ""}|${m.normalMap?.userData?.uri || m.normalMap?.uuid || ""}|${m.roughnessMap?.userData?.uri || m.roughnessMap?.uuid || ""}|${m.alphaTest || 0}|${m.side || 0}`;
+}
+function spanRange(src, gr) {
+  const totalV = src.attributes.position.count;
+  if (!gr || !src.index) return [0, totalV - 1];
+  const arr = src.index.array;
+  let min = Infinity, max = -1;
+  for (let i = gr.start, end = gr.start + gr.count; i < end; i++) { const v = arr[i]; if (v < min) min = v; if (v > max) max = v; }
+  return min > max ? [0, 0] : [min, max];
+}
+function sliceSubAttr(a, min, max, totalV) {
+  return min === 0 && max === totalV - 1 ? a : new BufferAttribute(a.array.subarray(min * a.itemSize, (max + 1) * a.itemSize), a.itemSize, a.normalized);
+}
+function sliceSubIdx(src, gr, min, max) {
+  if (!gr || !src.index) return src.index;
+  if (min === 0) return new BufferAttribute(src.index.array.subarray(gr.start, gr.start + gr.count), 1);
+  const srcArr = src.index.array, out = (max - min + 1) <= 65536 ? new Uint16Array(gr.count) : new Uint32Array(gr.count);
+  for (let i = 0; i < gr.count; i++) out[i] = srcArr[gr.start + i] - min;
+  return new BufferAttribute(out, 1);
+}
+function sliceLmSurf(src, gr) {
+  const a = src.attributes;
+  if (!gr && a.surf && !a.uv && !a.tangent && !a.tint && !a.rm) return src;
+  const totalV = a.position.count, [min, max] = spanRange(src, gr), g = new BufferGeometry();
+  for (const k of ["position", "normal", "color", "surf"]) if (a[k]) g.setAttribute(k, sliceSubAttr(a[k], min, max, totalV));
+  g.setIndex(sliceSubIdx(src, gr, min, max));
+  g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+  return g;
+}
+function sliceLmTrim(src, gr) {
+  const a = src.attributes, totalV = a.position.count, [min, max] = spanRange(src, gr), n = max - min + 1, g = new BufferGeometry();
+  for (const k of ["position", "normal", "color", "tint"]) if (a[k]) g.setAttribute(k, sliceSubAttr(a[k], min, max, totalV));
+  g.setAttribute("rm", a.rm ? sliceSubAttr(a.rm, min, max, totalV) : defaultRm(n));
+  g.setAttribute("uv", a.uv ? sliceSubAttr(a.uv, min, max, totalV) : defaultUv(n));
+  g.setAttribute("tangent", a.tangent ? sliceSubAttr(a.tangent, min, max, totalV) : defaultTan(n));
+  g.setIndex(sliceSubIdx(src, gr, min, max));
+  g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+  return g;
+}
+function lmBatchParts(src) {
+  const key = src.attributes.position;
+  let parts = lmGeos.get(key);
+  if (parts) return parts;
+  const gs = src.groups, ms = src.userData?._mats;
+  if (gs?.length && ms?.length) {
+    parts = gs.map((gr, gi) => {
+      const gm = ms[gr.materialIndex], sig = lmMatSig(gm);
+      return { gi, sig, gm: sig === "surf" ? null : gm, geo: sig === "surf" ? sliceLmSurf(src, gr) : sliceLmTrim(src, gr) };
+    });
+  } else {
+    parts = [{ gi: -1, sig: "surf", gm: null, geo: sliceLmSurf(src, null) }];
+  }
+  lmGeos.set(key, parts);
+  return parts;
+}
 
 register("scene", { id: "landmarks", order: 300, build(w) {
   const { C, ground, ground0, scene, camera, renderer } = w;
   const lmRows = C.lmRows || [];
   const lodObjs = []; // (kit models with LOD levels: none placed here since the tier-A landmarks, lmdraw.js)
-  const lms = []; // tier-A models (lmLod): {name, x, y, r (row | null), grp, parts: Map(level → Mesh), key, want, seen}
+  const lms = []; // tier-A models (lmLod): {name, x, y, g, r (row | null), grp, parts: Map(level → part), key, want, seen}
   const lmFades = [], LM_FADE = 0.6;
   let lmBusy = 0;
   const lmGeo = landmarkModels(C, ground);
   w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
+  // Consolidated BatchedMeshes for all tier-A surf landmarks sharing lmMaterial + arch_trim primitives
+  let lmBatch = null;
+  const trimBatches = new Map(), lmM = new Matrix4();
+  function ensureLmBatch(geo) {
+    const vCnt = geo.attributes.position.count, iCnt = geo.index ? geo.index.count : vCnt;
+    if (!lmBatch) {
+      const maxInst = 32, maxV = Math.max(24576, vCnt + 4096), maxI = Math.max(49152, iCnt + 8192);
+      const lmBd = lmBatchTexture(maxInst);
+      const mat0 = lmMaterial({ flood: [1, 1, 1], windows: true }, 20, {}, true);
+      mat0.userData.lmBatch = lmBd.tex;
+      mat0.userData.uLmBatch = lmBd.tex;
+      const mat = w.levelsOn ? wear(mat0, w.lodTier !== "clean") : mat0;
+      const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
+      mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmBatch";
+      mesh.userData.lmBatch = lmBd.tex;
+      mesh.userData.uLmBatch = lmBd.tex;
+      scene.add(mesh);
+      lmBatch = { mesh, mat0, lmBd, cap: maxInst, n: 0, geoIds: new Map() };
+      return lmBatch;
+    }
+    if (lmBatch.mesh.unusedVertexCount < vCnt || lmBatch.mesh.unusedIndexCount < iCnt) {
+      const curV = lmBatch.mesh._maxVertexCount - lmBatch.mesh.unusedVertexCount;
+      const curI = lmBatch.mesh._maxIndexCount - lmBatch.mesh.unusedIndexCount;
+      lmBatch.mesh.setGeometrySize(Math.max(lmBatch.mesh._maxVertexCount, Math.ceil((curV + vCnt) * 1.3)), Math.max(lmBatch.mesh._maxIndexCount, Math.ceil((curI + iCnt) * 1.3)));
+    }
+    if (lmBatch.n >= lmBatch.cap) {
+      const nextCap = lmBatch.cap * 2;
+      lmBatch.mesh.setInstanceCount(nextCap);
+      const nextLmBd = lmBatchTexture(nextCap);
+      nextLmBd.data.set(lmBatch.lmBd.data.subarray(0, Math.min(lmBatch.lmBd.data.length, nextLmBd.data.length)));
+      lmBatch.lmBd.tex.dispose();
+      lmBatch.lmBd = nextLmBd;
+      lmBatch.mesh.userData.lmBatch = nextLmBd.tex;
+      lmBatch.mesh.userData.uLmBatch = nextLmBd.tex;
+      lmBatch.mat0.userData.lmBatch = nextLmBd.tex;
+      lmBatch.mat0.userData.uLmBatch = nextLmBd.tex;
+      lmBatch.cap = nextCap;
+    }
+    return lmBatch;
+  }
+  function ensureTrimBatch(sig, gm, geo) {
+    const vCnt = geo.attributes.position.count, iCnt = geo.index ? geo.index.count : vCnt;
+    let tb = trimBatches.get(sig);
+    if (!tb) {
+      const maxInst = 32, maxV = Math.max(4096, vCnt + 1024), maxI = Math.max(12288, iCnt + 3072);
+      const bd = batchTexture(maxInst);
+      const mat0 = new MeshStandardMaterial({
+        name: gm.name, vertexColors: true, map: gm.map || null, normalMap: gm.normalMap || null,
+        roughnessMap: gm.roughnessMap || null, metalnessMap: gm.metalnessMap || null,
+        aoMap: gm.aoMap || null, aoMapIntensity: gm.aoMapIntensity ?? 1,
+        alphaTest: gm.alphaTest || 0, side: gm.side || 0,
+        roughness: gm.roughness ?? 0.8, metalness: gm.metalness ?? 0.0,
+      });
+      if (gm.color) mat0.color.copy(gm.color);
+      if (gm.normalScale) mat0.normalScale.copy(gm.normalScale);
+      mat0.userData.pbr = { roughness: mat0.roughness, metalness: mat0.metalness };
+      holed(mat0, "kit");
+      const mat = w.levelsOn ? wear(mat0, w.lodTier !== "clean") : mat0;
+      const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
+      mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmTrimBatch";
+      mesh.userData.batchData = bd.tex; mesh.userData.uBatchData = bd.tex;
+      scene.add(mesh);
+      tb = { mesh, mat0, bd, cap: maxInst, n: 0, geoIds: new Map(), dirty: false };
+      trimBatches.set(sig, tb);
+      return tb;
+    }
+    if (tb.mesh.unusedVertexCount < vCnt || tb.mesh.unusedIndexCount < iCnt) {
+      const curV = tb.mesh._maxVertexCount - tb.mesh.unusedVertexCount;
+      const curI = tb.mesh._maxIndexCount - tb.mesh.unusedIndexCount;
+      tb.mesh.setGeometrySize(Math.max(tb.mesh._maxVertexCount, Math.ceil((curV + vCnt) * 1.3)), Math.max(tb.mesh._maxIndexCount, Math.ceil((curI + iCnt) * 1.3)));
+    }
+    if (tb.n >= tb.cap) {
+      const nextCap = tb.cap * 2;
+      tb.mesh.setInstanceCount(nextCap);
+      const nextBd = batchTexture(nextCap);
+      nextBd.data.set(tb.bd.data.subarray(0, Math.min(tb.bd.data.length, nextBd.data.length)));
+      tb.bd.tex.dispose();
+      tb.bd = nextBd;
+      tb.mesh.userData.batchData = nextBd.tex; tb.mesh.userData.uBatchData = nextBd.tex;
+      tb.cap = nextCap;
+    }
+    return tb;
+  }
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
     // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their
     // OSM parts with a type template (flat-shaded, both sides)
     const modelled = new Set();
-    // (each a Group of the LOD levels loaded so far, lmLod; its levels stream in after the first frame)
-    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); scene.add(grp); const s = { name, x, y, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0); };
+    // (each a Group of the accents/trees; its LOD geometry sits in lmBatch)
+    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); scene.add(grp); const s = { name, x, y, g, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0); };
     for (const r of lmRows) {
       if (!r.asset || !kitInfo(r.asset)) continue;
       lmAt(r.asset, r.x, r.y, Math.min(...footprint(r, kitInfo(r.asset)).map(([x, y]) => ground0(x, y))), r); // (the unlifted ground: a bridge stands on the river bed)
@@ -39,8 +207,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
   // tier-A models with their LOD levels (lod.json, the look/lod.js bands and dithered crossfade, as the kit): a level is
   // fetched when the place falls in its band, or while the camera closes in, within LM_PREFETCH of it (nearest place
   // first, two files at a time; the scene's first frame has only those the build read, assets.js scenePlan); until it
-  // lands the nearest loaded level draws that band (finer first); a place's first level fades in over LM_FADE s,
-  // compiled off the frame
+  // lands the nearest loaded level draws that band (finer first); a place's first level fades in over LM_FADE s
   const lmV = new Vector3();
   function lmLod(cfg) {
     const cp = camera.position;
@@ -66,6 +233,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
         (l ? levelDone(s.name, l) : loadPack(packOf(s.name))).then(done, done);
       }
     }
+    let lmDirty = false;
     for (const s of lms) {
       if (!s.parts.size) continue;
       const key = `${cfg.key}|${[...s.parts.keys()]}`;
@@ -76,30 +244,122 @@ register("scene", { id: "landmarks", order: 300, build(w) {
           const l = s.parts.has(b.level) ? b.level : have.filter((x) => x < b.level).pop() ?? have[0], u = use.get(l);
           if (u) u.to = b.to; else use.set(l, { level: l, from: b.from, to: b.to });
         }
-        for (const [l, m] of s.parts) {
-          const b = (m.userData.band = use.get(l) || null);
+        for (const [, p] of s.parts) {
+          const b = (p.band = use.get(p.level) || null);
           if (!b) continue;
-          const f = lodFade(b), n = m.geometry.attributes.position.count, arr = new Float32Array(n * 4);
-          for (let i = 0; i < n; i++) arr.set(f, i * 4);
-          m.geometry.setAttribute("lodF", new BufferAttribute(arr, 4));
+          const f = lodFade(b);
+          if (p.instIds || p.trims) {
+            if (p.instIds && lmBatch) {
+              for (const instId of p.instIds) {
+                const o = instId * 32;
+                lmBatch.lmBd.data[o + 12] = f[0]; lmBatch.lmBd.data[o + 13] = f[1]; lmBatch.lmBd.data[o + 14] = f[2]; lmBatch.lmBd.data[o + 15] = f[3];
+              }
+              lmDirty = true;
+            }
+            if (p.trims) {
+              for (const [tb, instId] of p.trims) {
+                const bo = instId * 16;
+                tb.bd.data[bo + 8] = f[0]; tb.bd.data[bo + 9] = f[1]; tb.bd.data[bo + 10] = f[2]; tb.bd.data[bo + 11] = f[3];
+                tb.dirty = true;
+              }
+            }
+          } else if (p.mesh) {
+            const n = p.mesh.geometry.attributes.position.count;
+            let attr = p.mesh.geometry.attributes.lodF;
+            if (!attr || attr.count !== n) { attr = new BufferAttribute(new Float32Array(n * 4), 4); p.mesh.geometry.setAttribute("lodF", attr); }
+            for (let i = 0; i < n; i++) attr.array.set(f, i * 4);
+            attr.needsUpdate = true;
+          }
         }
       }
-      for (const m of s.parts.values()) { const b = m.userData.band; m.visible = !!b && s.d >= b.from * 0.9 - 1 && s.d < b.to * 1.1 + 1; }
+      for (const p of s.parts.values()) {
+        const b = p.band, vis = !!b && s.d >= b.from * 0.9 - 1 && s.d < b.to * 1.1 + 1;
+        if (p.instIds || p.trims) {
+          if (p.vis !== vis) {
+            p.vis = vis;
+            if (p.instIds && lmBatch) for (const instId of p.instIds) lmBatch.mesh.setVisibleAt(instId, vis);
+            if (p.trims) {
+              const tVis = vis && (p.fade === undefined || p.fade >= 0.5);
+              for (const [tb, instId] of p.trims) tb.mesh.setVisibleAt(instId, tVis);
+            }
+          }
+        } else if (p.mesh) {
+          p.mesh.visible = vis;
+        }
+      }
     }
     for (let i = lmFades.length - 1; i >= 0; i--) {
-      const { mat, t0 } = lmFades[i], f = Math.min(1, (performance.now() / 1000 - t0) / LM_FADE);
-      mat.opacity = f; // (the original: look/shade.js sync copies it to the twin; it stays "transparent" at opacity 1, as a
-      // switch to opaque would compile another program, on the frame)
+      const it = lmFades[i], f = Math.min(1, (performance.now() / 1000 - it.t0) / LM_FADE);
+      if (it.part) {
+        it.part.fade = f;
+        if (lmBatch && it.part.instIds) { for (const instId of it.part.instIds) lmBatch.lmBd.data[instId * 32 + 16] = f; lmDirty = true; }
+        if (f >= 0.5 && !it.part.trimShown && it.part.trims) {
+          it.part.trimShown = true;
+          if (it.part.vis) for (const [tb, instId] of it.part.trims) tb.mesh.setVisibleAt(instId, true);
+        }
+      } else if (it.mat) {
+        it.mat.opacity = f;
+      }
       if (f >= 1) lmFades.splice(i, 1);
     }
+    if (lmDirty && lmBatch) lmBatch.lmBd.tex.needsUpdate = true;
+    for (const tb of trimBatches.values()) if (tb.dirty) { tb.bd.tex.needsUpdate = true; tb.dirty = false; }
   }
-  /** A loaded level of a tier-A place joins its group (the first one fades in). */
+  /** A loaded level of a tier-A place joins lmBatch + trimBatches (or its group on WebGPU). */
   async function lmPart(s, l) {
-    if (s.parts.has(l) || !getAsset(l ? `${s.name}@${l}` : s.name)) return;
+    const assetName = l ? `${s.name}@${l}` : s.name;
+    const a = getAsset(assetName);
+    if (s.parts.has(l) || !a) return;
     const first = !s.seen;
-    const m = modelMesh(l ? `${s.name}@${l}` : s.name, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) }), mat = m.material;
-    m.userData.level = l; m.visible = false; s.parts.set(l, m); s.seen = true; s.key = "";
-    if (w.levelsOn) { // (after the first frame: in the look's material (look/shade.js wear: the clean tier's Lambert twin), compiled off the frame)
+    if (!w.gpu && a.geometry.attributes.surf) {
+      const parts = lmBatchParts(a.geometry), info = assetInfo(assetName) || {}, spec = nightSpec(info.night);
+      const fl = spec.flood || [0, 0, 0], top = Math.max(1, info.size?.[1] || 20), fade = first && w.levelsOn ? 0 : 1;
+      const instIds = [], trims = [];
+      lmM.makeTranslation(s.x, s.g, -s.y);
+      for (const pt of parts) {
+        const partKey = pt.gi >= 0 ? `${assetName}#${pt.gi}` : assetName;
+        if (pt.sig === "surf") {
+          const B = ensureLmBatch(pt.geo);
+          let gid = B.geoIds.get(partKey);
+          if (gid === undefined) { gid = B.mesh.addGeometry(pt.geo); B.geoIds.set(partKey, gid); }
+          const instId = B.n++;
+          B.mesh.addInstance(gid);
+          B.mesh.setMatrixAt(instId, lmM);
+          B.mesh.setVisibleAt(instId, false);
+          const o = instId * 32, d = B.lmBd.data;
+          d[o] = fl[0] * NIGHT_LM.flood; d[o + 1] = fl[1] * NIGHT_LM.flood; d[o + 2] = fl[2] * NIGHT_LM.flood; d[o + 3] = 0;
+          d[o + 4] = top; d[o + 5] = 0; d[o + 6] = 0; d[o + 7] = 0;
+          d[o + 8] = spec.windows ? 1 : 0; d[o + 9] = 0; d[o + 10] = 0; d[o + 11] = 0;
+          d[o + 12] = 0; d[o + 13] = 0; d[o + 14] = 0; d[o + 15] = 0;
+          d[o + 16] = fade; d[o + 17] = 0; d[o + 18] = 0; d[o + 19] = 0;
+          B.lmBd.tex.needsUpdate = true;
+          instIds.push(instId);
+        } else {
+          const tb = ensureTrimBatch(pt.sig, pt.gm, pt.geo);
+          let gid = tb.geoIds.get(partKey);
+          if (gid === undefined) { gid = tb.mesh.addGeometry(pt.geo); tb.geoIds.set(partKey, gid); }
+          const instId = tb.n++;
+          tb.mesh.addInstance(gid);
+          tb.mesh.setMatrixAt(instId, lmM);
+          tb.mesh.setVisibleAt(instId, false);
+          const bo = instId * 16, td = tb.bd.data;
+          td[bo] = 1; td[bo + 1] = 1; td[bo + 2] = 1; td[bo + 3] = 1;
+          td[bo + 4] = 1; td[bo + 5] = 1; td[bo + 6] = 1; td[bo + 7] = 1;
+          td[bo + 8] = 0; td[bo + 9] = 0; td[bo + 10] = 0; td[bo + 11] = 0;
+          tb.bd.tex.needsUpdate = true;
+          trims.push([tb, instId]);
+        }
+      }
+      const part = { level: l, instIds, trims, vis: false, fade, band: null };
+      s.parts.set(l, part); s.seen = true; s.key = "";
+      if (first && w.levelsOn) lmFades.push({ part, t0: performance.now() / 1000 });
+      return;
+    }
+    const m = modelMesh(assetName, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) }), mat = m.material;
+    m.userData.level = l; m.visible = false;
+    const part = { level: l, mesh: m, band: null };
+    s.parts.set(l, part); s.seen = true; s.key = "";
+    if (w.levelsOn) {
       m.material = wear(mat, w.lodTier !== "clean");
       try { s.grp.add(m); if (renderer.extensions?.has("KHR_parallel_shader_compile")) await renderer.compileAsync(m, camera, scene); } catch { /* compiled on first draw instead */ }
     }
@@ -120,6 +380,15 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     },
     setDay({ lit }) { LM_NIGHT.value = lit; }, // (floodlights with the lamps: systems/sky.js lit)
     levels() { for (const s of lms) s.key = ""; },
+    lodTier() {
+      if (lmBatch) lmBatch.mesh.material = wear(lmBatch.mat0, w.lodTier !== "clean");
+      for (const tb of trimBatches.values()) tb.mesh.material = wear(tb.mat0, w.lodTier !== "clean");
+    },
+    dispose() {
+      if (lmBatch) { scene.remove(lmBatch.mesh); lmBatch.mesh.dispose(); lmBatch.lmBd.tex.dispose(); lmBatch.mat0.dispose(); lmBatch = null; }
+      for (const tb of trimBatches.values()) { scene.remove(tb.mesh); tb.mesh.dispose(); tb.bd.tex.dispose(); tb.mat0.dispose(); }
+      trimBatches.clear();
+    },
   };
 } });
 
@@ -144,9 +413,11 @@ function lodUpdate(o, camera, cfg) {
     for (const m of L.parts) {
       const b = (m.userData.band = bands.find((x) => x.level === m.userData.level) || null), n = m.geometry.attributes.position.count;
       if (!b) continue;
-      const f = lodFade(b), arr = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) arr.set(f, i * 4);
-      m.geometry.setAttribute("lodF", new BufferAttribute(arr, 4));
+      const f = lodFade(b);
+      let attr = m.geometry.attributes.lodF;
+      if (!attr || attr.count !== n) { attr = new BufferAttribute(new Float32Array(n * 4), 4); m.geometry.setAttribute("lodF", attr); }
+      for (let i = 0; i < n; i++) attr.array.set(f, i * 4);
+      attr.needsUpdate = true;
     }
   }
   const d = camera.position.distanceTo(o.getWorldPosition(lodV));

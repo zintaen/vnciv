@@ -109,7 +109,7 @@ def lens(A, x, y, z, rx, ry, mat, depth=0.03, ry_rot=0.0, rx_rot=0.0):
 
 def blank_plate(A, x, y, z, w=0.19, h=0.14, rx=0.0):
     """A number plate without characters (no text anywhere in the kit)."""
-    A.add(box(w, h, 0.008), "sign_white", M(x, y, z, rx, 0, 0), bev=0.004)
+    A.add(box(w, h, 0.008), "sign_white", M(x, y, z, rx, 0, 0), bev=0.002)
     A.add(box(w + 0.01, h + 0.01, 0.004), "steel_dark", M(x, y, z - 0.006, rx, 0, 0))
 
 
@@ -196,7 +196,7 @@ def veh_underbone(A):
     A.add(lathe([(0.0, 0.0), (0.045, 0.0), (0.058, 0.08), (0.06, 0.42), (0.05, 0.52), (0.03, 0.56), (0.0, 0.56)], 12), "chrome",
           M(-0.14, 0.24, -0.18, -pi / 2 + 0.12, 0, 0))
     A.add(box(0.012, 0.07, 0.3), "steel_dark", M(-0.2, 0.27, -0.42, 0.12, 0, 0), bev=0.004)  # heat shield
-    rider(A, -0.28, 0.8, "#2f6db5", reach=0.75, bar_y=1.03)
+    mh_rider(A, -0.28, 0.8, "#2f6db5", reach=0.75, bar_y=1.03)  # noqa: F821
 
 
 UB_LIGHTS = ([(0, 0.965, 0.63)], [(0, 0.77, -0.98)], 0.13)
@@ -258,7 +258,7 @@ def veh_bagac(A):
                   "plastic_blue", M(x, 0.53, z))
     A.add(box(0.12, 0.05, 0.04), "lens_red", M(0.45, 0.6, -1.31))
     A.add(box(0.12, 0.05, 0.04), "lens_red", M(-0.45, 0.6, -1.31))
-    rider(A, 0.35, 0.82, reach=0.5, bar_y=1.03)
+    mh_rider(A, 0.35, 0.82, reach=0.5, bar_y=1.03)  # noqa: F821
     lamps_c("veh_bagac", [(0, 0.945, 0.97)], [(0.45, 0.6, -1.32), (-0.45, 0.6, -1.32)], 0.5)
 
 
@@ -318,7 +318,7 @@ def veh_scooter(A):
     A.add(lathe([(0.0, 0.0), (0.045, 0.0), (0.055, 0.06), (0.056, 0.34), (0.045, 0.4), (0.0, 0.4)], 12), "steel_dark",
           M(-0.15, 0.27, -0.6, -pi / 2 + 0.12, 0, 0))
     A.add(box(0.012, 0.075, 0.28), "chrome", M(-0.21, 0.28, -0.76, 0.12, 0, 0), bev=0.004)
-    rider(A, -0.3, 0.8, "#c0392b", reach=0.7, bar_y=1.04)
+    mh_rider(A, -0.3, 0.8, "#c0392b", reach=0.7, bar_y=1.04)  # noqa: F821
 
 
 # --------------------------------------------------------------------------------------------- xích lô ------------
@@ -371,9 +371,8 @@ def veh_xichlo(A):
     A.add(sweep([(0.3, 1.0, -0.24), (0.1, 1.0, -0.18), (-0.1, 1.0, -0.18), (-0.3, 1.0, -0.24)], 0.013, 6), "chrome")
     for sx in (1, -1):
         A.add(r_rod((sx * 0.24, 1.0, -0.22), (sx * 0.33, 1.0, -0.25), 0.017, 6), "rubber")
-    rider(A, -0.72, 1.02, reach=0.5, bar_y=1.0, lean=0.1, hat="nonla")
-    rider(A, 0.42, 0.66, reach=0.36, bar_y=0.78, lean=-0.12, hat="", t_shirt=0, shirt="#3d7a52")  # passenger, hands on knees
-    A.add(sphere(0.175, 9, 6, y0=-0.1), HAIR, M(0, 1.55, 0.45, -0.25))  # noqa: F821
+    mh_rider(A, -0.72, 1.02, reach=0.5, bar_y=1.0, lean=0.1, hat="nonla")  # noqa: F821
+    mh_pillion(A, 0.42, 0.66, shirt="#3d7a52", helmet=None, t=0, hair=True, hat=None)  # noqa: F821 passenger, hands on knees
 
 
 # -------------------------------------------------------------------------------------------------- xe bò --------
@@ -441,7 +440,7 @@ def veh_xebo(A):
         A.add(sweep([(0.61 * cos(a), 1.05 + 0.76 * sin(a), z) for a in [i * pi / 8 for i in range(9)]], 0.015, 4), "bamboo_old")
     for i, (x, z) in enumerate(((0.25, -1.5), (-0.25, -1.5), (0.25, -0.95), (-0.22, -0.95))):
         A.add(capsule(0.2, 0.3, 8, 4), ("#e2d6b4", "#d8c9a0", "#c9b88a")[i % 3], M(x, 1.18, z, pi / 2, 0, 0, 1, 0.75, 1))
-    rider(A, -0.2, 1.0, reach=0.4, bar_y=1.05, lean=0.0, hat="nonla")  # hands on the reins
+    mh_rider(A, -0.2, 1.0, reach=0.4, bar_y=1.05, lean=0.0, hat="nonla")  # noqa: F821 hands on the reins
     A.add(sweep([(0.22, 1.05, 0.2), (0.15, 1.15, 1.0), (0.08, 1.15, 1.9)], 0.005, 3), "rubber")
     LIGHTS["veh_xebo"] = {"head": [], "tail": [], "left": [], "right": []}  # noqa: F821 (vnkit_v.py)
 
@@ -487,7 +486,7 @@ def veh_congnong(A):
     for i, (x, z) in enumerate([(0.3, -0.25), (-0.3, -0.25), (0.3, -0.85), (-0.3, -0.85), (0.3, -1.45), (-0.3, -1.45), (0, -0.55)]):
         A.add(capsule(0.2, 0.3, 8, 4), ("#e2d6b4", "#d8c9a0", "#c9b88a")[i % 3], M(x, 1.0 + (0.22 if i == 6 else 0), z, pi / 2, 0, 0, 1, 0.75, 1))
     A.add(box(0.5, 0.06, 0.3), "wood", M(0, 0.92, 0.12))  # driver's bench
-    rider(A, 0.08, 0.95, reach=0.32, bar_y=1.02, lean=0.05, hat="nonla")
+    mh_rider(A, 0.08, 0.95, reach=0.32, bar_y=1.02, lean=0.05, hat="nonla")  # noqa: F821
     head = [(0, 0.95, 1.92)]
     tail = [(0.5, 0.95, -1.8), (-0.5, 0.95, -1.8)]
     lens(A, 0, 0.95, 1.86, 0.07, 0.07, "glass_lamp", 0.04)
@@ -529,7 +528,7 @@ def veh_taxi(A):
         A.add(box(0.07, 0.07, 0.025), "glass", M(sx * 0.93, 1.0, 0.6))
         lens(A, sx * 0.6, 0.8, 2.16, 0.22, 0.07, "glass_lamp", 0.04, sx * 0.35)
         lens(A, sx * 0.62, 0.88, -2.16, 0.2, 0.06, "lens_red", 0.04, pi - sx * 0.35)
-    A.add(box(0.7, 0.14, 0.04), "plastic_black", M(0, 0.55, 2.2), bev=0.02)  # grille
+    A.add(box(0.7, 0.14, 0.04), "plastic_black", M(0, 0.55, 2.2), bev=0.01)  # grille
     A.add(box(1.5, 0.12, 0.08), "plastic_black", M(0, 0.36, 2.17), bev=0.03)
     A.add(box(1.5, 0.12, 0.08), "plastic_black", M(0, 0.4, -2.17), bev=0.03)
     blank_plate(A, 0, 0.45, 2.23, 0.52, 0.11)
@@ -573,9 +572,9 @@ def veh_bus(A):
     A.add(box(2.45, 0.28, 0.1), "plastic_black", M(0, 0.55, 5.24), bev=0.03)
     A.add(box(2.45, 0.3, 0.1), "plastic_black", M(0, 0.55, -5.24), bev=0.03)
     for sx in (1, -1):
-        A.add(box(0.36, 0.14, 0.04), "glass_lamp", M(sx * 0.85, 0.95, 5.24), bev=0.02)
-        A.add(box(0.14, 0.5, 0.04), "lens_red", M(sx * 1.08, 1.2, -5.26), bev=0.02)
-        A.add(box(0.12, 0.12, 0.04), "lens_amber", M(sx * 1.08, 1.55, -5.26), bev=0.02)
+        A.add(box(0.36, 0.14, 0.04), "glass_lamp", M(sx * 0.85, 0.95, 5.24), bev=0.01)
+        A.add(box(0.14, 0.5, 0.04), "lens_red", M(sx * 1.08, 1.2, -5.26), bev=0.01)
+        A.add(box(0.12, 0.12, 0.04), "lens_amber", M(sx * 1.08, 1.55, -5.26), bev=0.01)
         A.add(sweep([(sx * 1.22, 2.7, 5.0), (sx * 1.4, 2.75, 5.3), (sx * 1.38, 2.3, 5.45)], 0.02, 4), "plastic_black")
         A.add(box(0.06, 0.38, 0.2), "plastic_black", M(sx * 1.38, 2.15, 5.45), bev=0.02)
         A.add(r_rod((sx * 0.1, 1.38, 5.24), (sx * 0.75, 1.9, 5.22), 0.01, 4), "plastic_black")

@@ -15,14 +15,23 @@ def lma_dinhdoclap(A, L):
     stone = mat_add("ddl_stone", "#e6e2d6", 0.8, 0.0)  # the screens and slabs (light grey-white stone)
     wall = mat_add("ddl_wall", "#cfc8b6", 0.85, 0.0)
     out = ring(L)  # the OSM outline, map frame around the place's centroid
-    A.add(prism(to3(offset(out, 2.0)), 1.5, 0.0), "stone_light")  # the terrace it stands on
+    A.add_trim(prism(to3(offset(out, 2.0)), 1.5, 0.0), "stone_light", "stone_plinth")  # the terrace it stands on
     core = offset(out, -1.2)
-    A.add(prism(to3(core), 22.5, 1.5), wall)  # the walls behind the screens
+    A.add_trim(prism(to3(core), 22.5, 1.5), wall, "plaster")  # the walls behind the screens
     A.add(prism(to3(offset(core, 0.05)), 5.4, 1.5), "glass_dark")  # the glazed ground floor behind its columns
     slabs = (7.5, 13.0, 18.5, 24.0)
     for y in slabs:  # each floor a thin slab projecting past the screens
-        A.add(prism(to3(offset(out, 1.0)), 0.45, y - 0.45), stone)
-    # the screens: slim stone posts every ~1.3 m on every side, with a "node" bar every ~1.1 m (floors 1–3)
+        A.add_trim(prism(to3(offset(out, 1.0)), 0.45, y - 0.45), stone, "stone_cornice")
+    # ground-floor window mullions along core + bamboo-node screens (floors 1–3)
+    for i in range(len(core)):
+        (cx0, cy0), (cx1, cy1) = core[i - 1], core[i]
+        cln = hypot(cx1 - cx0, cy1 - cy0)
+        if cln >= 3:
+            ang = atan2(cy1 - cy0, cx1 - cx0)
+            nm = max(1, round(cln / 2.6))
+            for j in range(1, nm):
+                t = j / nm
+                A.add(box(0.10, 5.4, 0.22), stone, M(cx0 + (cx1 - cx0) * t, 1.5 + 2.7, -(cy0 + (cy1 - cy0) * t), 0, ang, 0))
     for i in range(len(out)):
         (x0, y0), (x1, y1) = out[i - 1], out[i]
         ln = hypot(x1 - x0, y1 - y0)
@@ -33,20 +42,20 @@ def lma_dinhdoclap(A, L):
         for j in range(k + 1):
             t = j / k
             px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
-            A.add(box(0.28, 16.0, 0.28), stone, M(px, 7.5 + 8.0, -py))
+            A.add_trim(box(0.28, 16.0, 0.28), stone, "stone", M(px, 7.5 + 8.0, -py))
         for y in [7.5 + 0.55 + q * 1.1 for q in range(15)]:
             if any(abs(y - s) < 0.5 for s in slabs):
                 continue
-            A.add(box(ln, 0.16, 0.34), stone, M((x0 + x1) / 2, y, -(y0 + y1) / 2, 0, atan2(uy, ux), 0))
+            A.add_trim(box(ln, 0.16, 0.34), stone, "stone", M((x0 + x1) / 2, y, -(y0 + y1) / 2, 0, atan2(uy, ux), 0))
     for x, y in out:  # ground-floor columns at the corners of the outline
-        A.add(box(0.7, 6.0, 0.7), stone, M(x, 1.5 + 3.0, -y))
+        A.add_trim(box(0.7, 6.0, 0.7), stone, "stone", M(x, 1.5 + 3.0, -y))
     # the roof terrace: a parapet, a pavilion in the middle and the helipad's circle
-    A.add(prism(to3(offset(out, 1.0)), 0.9, 24.0), stone)
+    A.add_trim(prism(to3(offset(out, 1.0)), 0.9, 24.0), stone, "stone")
     A.add(prism(to3(offset(out, 0.6)), 0.1, 24.0), "concrete")
     ax = radians(L["axis"][0])
     a2, b2 = L["axis"][1] * 0.22, L["axis"][2] * 0.16
-    A.add(box(a2, 2.0, b2), wall, M(0, 25.0, 0, 0, -ax + pi / 2, 0))
-    A.add(box(a2 + 1.2, 0.3, b2 + 1.2), stone, M(0, 26.0 - 0.15, 0, 0, -ax + pi / 2, 0))
+    A.add_trim(box(a2, 2.0, b2), wall, "plaster", M(0, 25.0, 0, 0, -ax + pi / 2, 0))
+    A.add_trim(box(a2 + 1.2, 0.3, b2 + 1.2), stone, "stone_cornice", M(0, 26.0 - 0.15, 0, 0, -ax + pi / 2, 0))
     hx, hz = sin(ax) * L["axis"][1] * 0.28, -cos(ax) * L["axis"][1] * 0.28
-    A.add(cyl(8.0, 8.0, 0.06, 32), "white", M(hx, 24.13, hz))
-    A.add(cyl(7.4, 7.4, 0.08, 32), "concrete", M(hx, 24.14, hz))
+    A.add(cyl(8.0, 8.0, 0.06, 48), "white", M(hx, 24.13, hz))
+    A.add(cyl(7.4, 7.4, 0.08, 48), "concrete", M(hx, 24.14, hz))

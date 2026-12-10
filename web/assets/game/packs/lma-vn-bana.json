@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-bana.glb.gz",
-  "bytes": 155399,
-  "glb_bytes": 336028,
+  "bytes": 274198,
+  "glb_bytes": 581456,
   "assets": [
    "lma_cauvang"
   ]
@@ -11,7 +11,7 @@
   "lma_cauvang": {
    "pack": "lma-vn-bana",
    "size": [
-    97.42,
+    97.44,
     25.08,
     79.03
    ],
@@ -27,7 +27,7 @@
     ],
     [
      -66.3,
-     21.8
+     21.7
     ],
     [
      -66.2,
@@ -46,7 +46,7 @@
      -54.2
     ],
     [
-     15.9,
+     15.8,
      -54.7
     ],
     [
@@ -90,39 +90,43 @@
      -38.5
     ],
     [
-     31.1,
-     -15.4
-    ],
-    [
-     31.1,
-     -15.1
+     31.2,
+     -15.2
     ],
     [
      31.2,
-     -14.7
+     -14.8
     ],
     [
      30.5,
-     -12.4
+     -12.5
     ],
     [
-     30.1,
-     -11.8
+     30.4,
+     -12.1
     ],
     [
-     28.8,
+     29.0,
+     -10.3
+    ],
+    [
+     28.7,
      -10.0
     ],
     [
-     9.3,
-     6.2
+     9.4,
+     6.1
     ],
     [
-     7.4,
-     7.4
+     9.0,
+     6.4
     ],
     [
-     6.8,
+     7.1,
+     7.6
+    ],
+    [
+     6.7,
      7.7
     ],
     [
@@ -138,8 +142,8 @@
      21.9
     ]
    ],
-   "verts": 13804,
-   "tris": 18952,
+   "verts": 22144,
+   "tris": 37616,
    "tint": [],
    "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
    "lod": 0,
@@ -210,38 +214,38 @@
    "pack": "lma-vn-bana",
    "kind": "kit",
    "class": "landmark",
-   "radius": 63.203,
+   "radius": 63.211,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-bana.glb.gz",
-     "tris": 18952,
-     "verts": 13804,
-     "bytes": 155399,
+     "tris": 37616,
+     "verts": 22144,
+     "bytes": 274198,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-bana-l1.glb.gz",
-     "tris": 9476,
-     "verts": 7159,
-     "bytes": 97943,
+     "tris": 18808,
+     "verts": 12140,
+     "bytes": 173537,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-bana-l2.glb.gz",
-     "tris": 3790,
-     "verts": 3864,
-     "bytes": 47972,
+     "tris": 7522,
+     "verts": 5747,
+     "bytes": 83129,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-bana-l3.glb.gz",
-     "tris": 1136,
-     "verts": 2031,
-     "bytes": 19792,
+     "tris": 2256,
+     "verts": 2667,
+     "bytes": 31681,
      "screen": 0
     }
    ]

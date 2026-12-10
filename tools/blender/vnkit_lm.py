@@ -101,20 +101,27 @@ def mat_add(name, hexc, rough, metal, surf=None):
     return name
 
 
+from vnkit_lib import trim_glb_resources  # noqa: E402
+
+
 class LmAsset(Asset):  # noqa: F821
     """An Asset whose colours are material names (MAT); records which are used and stores each face's surface class
     in the vertex alpha (tint = 2 × code / 15, since Asset writes alpha = tint / 2); fm: [(first face, end, material name)]."""
 
-    def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
+    def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, **kw):
         code, name = 0, col if col in MAT else "other"
         if col in MAT:
             USED.setdefault(self.name, set()).add(col)
             code = SURF[surf_of(col)]
             col = MAT[col][0]
         n0 = len(self.F)
-        super().add(part, col, m, 2 * code / 15, flat, bev)
+        super().add(part, col, m, 2 * code / 15, flat, bev, **kw)
         self.__dict__.setdefault("fm", []).append((n0, len(self.F), name))
         return self
+
+    def add_trim(self, part, col, trim, m=None, flat=False, bev=0.0, mat=None, tile=None):
+        """Add a part with Architectural Trim Sheet UVs (`trim` band from vnkit_trim.BANDS) while preserving SURF."""
+        return self.add(part, col, m=m, flat=flat, bev=bev, trim=trim, mat=mat, tile=tile)
 
     def plate(self, pts, col):
         """One flat face (three-space points in order, its front counter-clockwise) of material col, as it is."""
@@ -122,7 +129,11 @@ class LmAsset(Asset):  # noqa: F821
         o = len(self.V)
         self.V.extend(tuple(p) for p in pts)
         self.F.append(tuple(range(o, o + len(pts))))
-        self.fc.append(tuple(int(MAT[col][0][i:i + 2], 16) / 255 for i in (1, 3, 5))); self.ft.append(2 * SURF[surf_of(col)] / 15); self.ff.append(True)
+        self.fc.append(tuple(int(MAT[col][0][i:i + 2], 16) / 255 for i in (1, 3, 5)) + tuple(MAT[col][1:3]))
+        self.ft.append(2 * SURF[surf_of(col)] / 15)
+        self.ff.append(True)
+        self.fuv.append(None)
+        self.fmat.append(None)
         self.__dict__.setdefault("fm", []).append((len(self.F) - 1, len(self.F), col))
 
     def build(self, collection):
@@ -304,7 +315,7 @@ def blend_materials(ob, A):
     bump from it."""
     import bpy
     by_hex = {v[0]: k for k, v in MAT.items()}  # (faces added other than by add / plate: named by their colour)
-    names = [by_hex.get("#%02x%02x%02x" % tuple(round(x * 255) for x in c), "other") for c in A.fc]
+    names = [by_hex.get("#%02x%02x%02x" % tuple(round(x * 255) for x in c[:3]), "other") for c in A.fc]
     for i0, i1, nm in getattr(A, "fm", []):
         names[i0:i1] = [nm] * (i1 - i0)
     order = sorted(set(names))
@@ -455,7 +466,7 @@ def build():
         if prev:
             continue
         tmp = os.path.join(OUT, f"_{pack}.glb")  # noqa: F821
-        raw = write_glb(recs, tmp)  # noqa: F821
+        raw = write_glb(recs, tmp, **trim_glb_resources(recs))  # noqa: F821
         os.remove(tmp)
         gz = gzip.compress(raw, 9, mtime=0)
         with open(os.path.join(OUT, f"{pack}.glb.gz"), "wb") as f:  # noqa: F821
@@ -475,7 +486,7 @@ def build():
                                    **({"trees": [[round(x, 2), round(y, 2), round(z, 2), k, round(h, 2)] for x, y, z, k, h in m["trees"]]}
                                       if m["trees"] else {})}})
             e = {"pack": pack, "size": r["size"], "min": r["min"], "foot": r["foot"], "verts": r["verts"], "tris": r["tri_count"],
-                 "tint": r["tint"], "note": r["note"], "lod": 0, **where,
+                 "tint": r["tint"], "note": r["note"], "lod": 0, **({"pbr": True} if r.get("rm") else {}), **where,
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]

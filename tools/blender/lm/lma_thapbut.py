@@ -18,7 +18,7 @@ def lma_thapbut(A, L):
     import random as _r
     rnd = _r.Random(5)
     stone = mat_add("thapbut_stone", "#9d9a8f", 0.9, 0.0)
-    weather = mat_add("thapbut_weather", "#6c6a62", 0.95, 0.0)
+    weather = mat_add("thapbut_weather", "#6c6a62", 0.95, 0.0, "stone")
     rock = mat_add("thapbut_rock", "#4f4d49", 0.95, 0.0)  # the mound's dark laid stones
     pave = mat_add("thapbut_paving_brick", "#9b6b58", 0.9, 0.0)  # the compound's brick-red paving
     wallc = mat_add("thapbut_wall_plaster", "#8e8b84", 0.9, 0.0)  # grey-washed walls and gate pillars
@@ -41,7 +41,7 @@ def lma_thapbut(A, L):
         z = -(gy - L["y"])
         A.add(box(1.0, 5.6, 1.0), wallc, M(gx, 2.9, z), bev=0.05)
         A.add(box(1.25, 0.25, 1.25), stone, M(gx, 5.8, z))
-        A.add(lathe([(0.45, 0), (0.5, 0.4), (0.25, 0.9), (0, 1.2)], 8), wallc, M(gx, 5.92, z))
+        A.add(lathe([(0.45, 0), (0.5, 0.4), (0.25, 0.9), (0, 1.2)], 16), wallc, M(gx, 5.92, z))
         for f in (1, -1):  # the couplet boards on the pillar's two faces
             A.add(([(-0.16, 0, 0), (0.16, 0, 0), (0.16, 2.6, 0), (-0.16, 2.6, 0)], [(0, 1, 2, 3)]), "white",
                   M(gx + f * 0.51, 2.0, z, 0, f * pi / 2, 0))
@@ -66,7 +66,7 @@ def lma_thapbut(A, L):
     for k in range(8):
         a = k * 0.8 + 0.4
         r = R * rnd.uniform(0.5, 0.85)
-        A.add(sphere(rnd.uniform(0.45, 0.75), 7, 4), rnd.choice(("leaf", "leaf_dark")),
+        A.add(sphere(rnd.uniform(0.45, 0.75), 16, 10), rnd.choice(("leaf", "leaf_dark")),
               M(sin(a) * r, 3.35 - r * 0.42, cos(a) * r, 0, 0, 0, 1, 0.7, 1))
     # the tower: a square foot, five tapering tiers with cornices, the brush tip
     y = 3.0
@@ -80,15 +80,16 @@ def lma_thapbut(A, L):
         A.add(loft([[(-a / 2, y, -a / 2), (a / 2, y, -a / 2), (a / 2, y, a / 2), (-a / 2, y, a / 2)],
                     [(-b / 2, y + h, -b / 2), (b / 2, y + h, -b / 2), (b / 2, y + h, b / 2), (-b / 2, y + h, b / 2)]]),
               stone if k else weather)
-        if k == 2:  # the inscription 寫青天, carved down the east face
-            A.add(box(0.06, h * 0.8, a * 0.42), weather, M(a / 2 - 0.01, y + h / 2, 0))
+        if k == 2:  # the inscription 寫青天, framed stele tablet with recessed character grooves
+            A.add(box(0.08, h * 0.82, a * 0.46), stone, M(a / 2 + 0.01, y + h / 2, 0))
+            A.add(box(0.08, h * 0.74, a * 0.36), weather, M(a / 2 + 0.02, y + h / 2, 0))
             for j in range(3):
-                A.add(box(0.07, 0.22, 0.22), "dark_opening", M(a / 2, y + h * 0.25 + j * h * 0.25, 0))
+                A.add(box(0.04, 0.18, 0.18), "dark_opening", M(a / 2 + 0.05, y + h * 0.25 + j * h * 0.25, 0))
         y += h
         A.add(box(b + 0.28, 0.1, b + 0.28), stone, M(0, y + 0.05, 0))
         y += 0.1
     # the brush tip (ngọn bút): a collar, the swelling bristles and the point
-    A.add(lathe([(0.5, 0), (0.42, 0.18), (0.48, 0.3), (0.56, 0.6), (0.5, 1.0), (0.3, 1.4), (0.08, 1.7), (0, 1.75)], 12),
+    A.add(lathe([(0.5, 0), (0.42, 0.18), (0.48, 0.3), (0.56, 0.6), (0.5, 1.0), (0.3, 1.4), (0.08, 1.7), (0, 1.75)], 20),
           stone, M(0, y, 0))
 
 

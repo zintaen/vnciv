@@ -41,8 +41,9 @@ def xy_slab(poly, z0, z1):
     return loft([[(x, y, z0) for x, y in poly], [(x, y, z1) for x, y in poly]])
 
 
-def arch(w, h, seg=6, pointed=0.0):
+def arch(w, h, seg=16, pointed=0.0):
     """A round-arched opening outline (bottom centre at 0); pointed > 0 lifts the crown (a Gothic lancet)."""
+    seg = max(16, int(seg))
     r = w / 2
     s = max(0.01, h - r - pointed)
     pts = [(r, 0.0)]
@@ -52,17 +53,112 @@ def arch(w, h, seg=6, pointed=0.0):
     return pts + [(-r, 0.0)]
 
 
-def opening(A, F, x, y, w, h, col="glass_dark", trim=None, seg=6, pointed=0.0, d=0.12, fw=0.22):
-    """A window or door on a wall: a stone surround (trim, fw wide) and the opening a few cm proud of it."""
-    if trim:
-        A.add(xy_slab([(px + x, py + y - fw * 0.5) for px, py in arch(w + 2 * fw, h + fw * 1.5, seg, pointed)], -0.05, d), trim, F)
-    A.add(xy_slab([(px + x, py + y) for px, py in arch(w, h, seg, pointed)], -0.05, d + 0.04), col, F)
+def _arch_surround_mesh(w, h, fw, z0, z1, seg=16, pointed=0.0):
+    """Watertight all-quad jambs + archivolt ring in local (x, y, z), bottom inner edge at y = 0."""
+    seg = max(16, int(seg))
+    r, ro = w / 2, w / 2 + fw
+    s = max(0.0, h - r - pointed)
+    inner, outer = [], []
+    if s > 0.02:
+        inner.append((r, 0.0))
+        outer.append((ro, 0.0))
+    for k in range(seg + 1):
+        a = pi * k / seg
+        sa = sin(a)
+        p = pointed * sa ** 4
+        inner.append((r * cos(a), s + r * sa + p))
+        outer.append((ro * cos(a), s + ro * sa + p))
+    if s > 0.02:
+        inner.append((-r, 0.0))
+        outer.append((-ro, 0.0))
+    m = len(inner)
+    vs = (
+        [(x, y, z0) for x, y in inner]
+        + [(x, y, z0) for x, y in outer]
+        + [(x, y, z1) for x, y in inner]
+        + [(x, y, z1) for x, y in outer]
+    )
+    Ib, Ob, If, Of = 0, m, 2 * m, 3 * m
+    fs = []
+    for i in range(m - 1):
+        fs.append((If + i, Of + i, Of + i + 1, If + i + 1))  # front (+z)
+        fs.append((Ob + i, Ib + i, Ib + i + 1, Ob + i + 1))  # back (-z)
+        fs.append((Ob + i, Ob + i + 1, Of + i + 1, Of + i))  # outer rim
+        fs.append((Ib + i, If + i, If + i + 1, Ib + i + 1))  # inner soffit
+    fs.append((Ib, Ob, Of, If))  # right jamb bottom (-y)
+    fs.append((Ib + m - 1, If + m - 1, Of + m - 1, Ob + m - 1))  # left jamb bottom (-y)
+    return vs, fs
 
 
-def oculus(A, F, x, y, r, col="glass_stained", trim=None, seg=12, d=0.12, fw=0.3):
+def _ring_mesh(r_in, r_out, z0, z1, seg=20):
+    """Watertight hollow circular ring around Z at XY origin from z0 to z1."""
+    seg = max(16, int(seg))
+    inner = [(r_in * cos(2 * pi * k / seg), r_in * sin(2 * pi * k / seg)) for k in range(seg)]
+    outer = [(r_out * cos(2 * pi * k / seg), r_out * sin(2 * pi * k / seg)) for k in range(seg)]
+    vs = (
+        [(x, y, z0) for x, y in inner]
+        + [(x, y, z0) for x, y in outer]
+        + [(x, y, z1) for x, y in inner]
+        + [(x, y, z1) for x, y in outer]
+    )
+    Ib, Ob, If, Of = 0, seg, 2 * seg, 3 * seg
+    fs = []
+    for i in range(seg):
+        j = (i + 1) % seg
+        fs.append((If + i, Of + i, Of + j, If + j))
+        fs.append((Ob + i, Ib + i, Ib + j, Ob + j))
+        fs.append((Ob + i, Ob + j, Of + j, Of + i))
+        fs.append((Ib + i, If + i, If + j, Ib + j))
+    return vs, fs
+
+
+def opening(A, F, x, y, w, h, col="glass_dark", trim=None, seg=16, pointed=0.0, d=0.12, fw=0.22, sill=None):
+    """A recessed window or door on a wall: projecting hollow jambs/archivolt/sill and recessed pane inside."""
+    seg = max(16, int(seg))
+    z0 = -0.04
     if trim:
-        A.add(cyl(r + fw, r + fw, d + 0.05, seg), trim, F @ M(x, y, d / 2 - 0.025, pi / 2, 0, 0))
-    A.add(cyl(r, r, d + 0.13, seg), col, F @ M(x, y, d / 2 + 0.015, pi / 2, 0, 0))
+        rev = max(0.26, d + 0.14)
+        A.add_trim(_arch_surround_mesh(w, h, fw, z0, rev, seg, pointed), trim, "stone", F @ M(x, y, 0))
+        if (y > 0.25) if sill is None else sill:
+            sh = max(0.08, fw * 0.42)
+            A.add_trim(box(w + 2 * fw * 1.18, sh, rev - z0 + 0.06), trim, "stone_cornice",
+                       F @ M(x, y - sh / 2, (z0 + rev) / 2 + 0.03))
+        A.add(xy_slab([(px + x, py + y) for px, py in arch(w + 0.04, h + 0.03, seg, pointed)], -0.02, 0.025), col, F)
+    else:
+        A.add(xy_slab([(px + x, py + y) for px, py in arch(w, h, seg, pointed)], -0.03, 0.035), col, F)
+
+
+def recessed_rect(A, F, x, y, w, h, col="glass_dark", trim="stone_light", d=0.24, fw=0.18, sill=True, mullion=False):
+    """A recessed rectangular window or door (bottom centre at x, y on F): hollow frame + projecting sill + recessed pane."""
+    z0, rev = -0.04, max(0.16, d)
+    cz, dz = (z0 + rev) / 2, rev - z0
+    if trim:
+        for sx in (-1, 1):
+            A.add_trim(box(fw, h, dz), trim, "stone", F @ M(x + sx * (w / 2 + fw / 2), y + h / 2, cz))
+        A.add_trim(box(w + 2 * fw, fw, dz), trim, "stone_cornice", F @ M(x, y + h + fw / 2, cz))
+        if sill:
+            sh = max(0.08, fw * 0.48)
+            A.add_trim(box(w + 2 * fw * 1.16, sh, dz + 0.06), trim, "stone_cornice",
+                       F @ M(x, y - sh / 2, cz + 0.03))
+    A.add(box(w + 0.03, h + 0.03, 0.045), col, F @ M(x, y + h / 2, 0.002))
+    if mullion and w >= 0.8:
+        mc = trim or "wood_dark"
+        A.add(box(0.055, h, 0.05), mc, F @ M(x, y + h / 2, 0.045))
+        if h >= 1.5:
+            A.add(box(w, 0.055, 0.05), mc, F @ M(x, y + h * 0.58, 0.045))
+
+
+def oculus(A, F, x, y, r, col="glass_stained", trim=None, seg=20, d=0.24, fw=0.3):
+    seg = max(20, int(seg))
+    if trim:
+        rev = max(0.24, d)
+        A.add_trim(_ring_mesh(r, r + fw, -0.04, rev, seg), trim, "stone", F @ M(x, y, 0))
+        A.add(cyl(r + 0.03, r + 0.03, 0.045, seg), col, F @ M(x, y, 0.002, pi / 2, 0, 0))
+        if r >= 0.75:
+            for ang in (0.0, pi / 2):
+                A.add(box(0.07, r * 2, 0.05), trim, F @ M(x, y, 0.055, 0, 0, ang))
+    else:
+        A.add(cyl(r, r, 0.05, seg), col, F @ M(x, y, 0.005, pi / 2, 0, 0))
 
 
 def band(A, F, x0, x1, y, h, col, d=0.25):
@@ -100,23 +196,33 @@ def bays(A, F, x0, x1, pitch, rows, skip=(), pil=None):
             continue
         for y, w, h, col, trim, seg in rows:
             if seg:
-                opening(A, F, x, y, w, h, col, trim, seg)
+                opening(A, F, x, y, w, h, col, trim, max(16, seg))
             else:
-                if trim:
-                    A.add(box(w + 0.4, h + 0.4, 0.12), trim, F @ M(x, y + h / 2, 0.03))
-                A.add(box(w, h, 0.14), col, F @ M(x, y + h / 2, 0.06))
+                recessed_rect(
+                    A, F, x, y, w, h, col, trim or "stone_dark",
+                    d=0.24 if trim else 0.14, fw=0.18 if trim else 0.09,
+                    sill=(y > 0.25), mullion=(w >= 1.1),
+                )
         if pil and i < n - 1:
-            A.add(box(pil[1], pil[2], 0.3), pil[0], F @ M(x + p / 2, pil[2] / 2, 0.1))
+            A.add_trim(box(pil[1], pil[2], 0.3), pil[0], "stone", F @ M(x + p / 2, pil[2] / 2, 0.1))
 
 
 def balustrade(A, F, x0, x1, y, col, h=0.9, d=0.4):
-    """A parapet balustrade: base, top rail and a post every 2 m with dark gaps between (from afar: the balusters)."""
-    A.add(box(x1 - x0, 0.2, d), col, F @ M((x0 + x1) / 2, y + 0.1, d / 2))
-    A.add(box(x1 - x0, 0.18, d + 0.06), col, F @ M((x0 + x1) / 2, y + h - 0.09, d / 2))
-    A.add(box(x1 - x0, h - 0.38, d * 0.5), "dark_opening", F @ M((x0 + x1) / 2, y + h / 2, d * 0.25))
-    n = max(1, round((x1 - x0) / 2.0))
+    """A parapet balustrade: base, top coping rail, newel posts every ~2.4 m, and spaced balusters between."""
+    ln = x1 - x0
+    A.add_trim(box(ln, 0.18, d), col, "stone_plinth", F @ M((x0 + x1) / 2, y + 0.09, d / 2))
+    A.add_trim(box(ln, 0.16, d + 0.06), col, "stone_cornice", F @ M((x0 + x1) / 2, y + h - 0.08, d / 2))
+    bh = h - 0.34
+    by = y + 0.18 + bh / 2
+    n = max(1, round(ln / 2.4))
     for i in range(n + 1):
-        A.add(box(0.3, h - 0.38, d * 0.7), col, F @ M(x0 + (x1 - x0) * i / n, y + h / 2, d * 0.45))
+        A.add_trim(box(0.28, bh, d * 0.85), col, "stone", F @ M(x0 + ln * i / n, by, d * 0.45))
+    nb = max(2, min(32, round(ln / 0.45)))
+    for k in range(1, nb):
+        t = k / nb
+        if any(abs(t - i / n) * ln < 0.22 for i in range(n + 1)):
+            continue
+        A.add(box(0.11, bh, d * 0.48), col, F @ M(x0 + ln * t, by, d * 0.45))
 
 
 def inside_xz(poly, x, z):
@@ -146,14 +252,14 @@ def colonial(A, B, poly, h, wall, trim, roof, floors=2, pitch=3.4, rise=2.6, ins
     """A plain colonial block on an outline [(x, z)…] of the frame B: rendered walls to h with a plinth and cornice, a
     window per bay on every floor of every wall (arched on the top floor), and a hipped roof (the outline inset by `inset`
     as it rises; rise 0: a flat roof behind a balustrade)."""
-    A.add(prism(poly, h), wall, B)
-    A.add(prism(offset(poly, 0.2), 0.9), trim, B)
-    A.add(prism(offset(poly, 0.3), 0.5, h - 0.5), trim, B)
+    A.add_trim(prism(poly, h), wall, "plaster", B)
+    A.add_trim(prism(offset(poly, 0.2), 0.9), trim, "stone_plinth", B)
+    A.add_trim(prism(offset(poly, 0.3), 0.5, h - 0.5), trim, "stone_cornice", B)
     if rise:
         A.add(loft([[(x, h, z) for x, z in offset(poly, 0.5)], [(x, h + rise, z) for x, z in offset(poly, -inset)]]), roof, B)
     fh = (h - 1.0) / floors
-    top = floors - 1  # (a surround on the top floor only: the triangle budget)
-    rows = [(1.0 + fh * k + fh * 0.18, 1.3, fh * 0.55, win, trim if k == top else None, 4 if arched and k == top else 0)
+    top = floors - 1
+    rows = [(1.0 + fh * k + fh * 0.18, 1.3, fh * 0.55, win, trim, 16 if arched and k == top else 0)
             for k in range(floors)]
     for mx, mz, ry, ln in walls(poly):
         F = face(B, mx, mz, ry)
@@ -194,19 +300,22 @@ def fence(A, B, pts, h=1.6, step=2.4, post="stone_light", rail="iron_dark"):
         A.add(box(0.3, 0.4, ln), post, B @ M(mx, 0.2, mz, 0, ry, 0))  # the low wall
         for y in (0.55, h - 0.1):
             A.add(box(0.06, 0.06, ln), rail, B @ M(mx, y, mz, 0, ry, 0))
-        A.add(box(0.03, h - 0.5, ln), rail, B @ M(mx, (h + 0.4) / 2, mz, 0, ry, 0))  # the bars (from afar: a screen)
+        nb = max(2, min(18, round(ln / 0.48)))
+        for k in range(1, nb):
+            t = k / nb
+            A.add(box(0.04, h - 0.5, 0.04), rail, B @ M(x0 + (x1 - x0) * t, (h + 0.4) / 2, z0 + (z1 - z0) * t, 0, ry, 0))
 
 
 def lamp(A, B, x, z, h=4.2, heads=1):
     """A cast-iron street lamp: fluted post, a globe (or `heads` globes on arms)."""
-    A.add(cyl(0.12, 0.2, h, 8), "iron_dark", B @ M(x, h / 2, z))
-    A.add(cyl(0.3, 0.35, 0.5, 8), "iron_dark", B @ M(x, 0.25, z))
+    A.add(cyl(0.12, 0.2, h, 14), "iron_dark", B @ M(x, h / 2, z))
+    A.add(cyl(0.3, 0.35, 0.5, 14), "iron_dark", B @ M(x, 0.25, z))
     for k in range(heads):
         a = 2 * pi * k / heads
         dx, dz = (0.0, 0.0) if heads == 1 else (0.6 * sin(a), 0.6 * cos(a))
         if heads > 1:
             A.add(box(0.06, 0.06, 0.6), "iron_dark", B @ M(x + dx / 2, h - 0.1, z + dz / 2, 0, a, 0))
-        A.add(sphere(0.25, 8, 6), "lamp_globe", B @ M(x + dx, h + 0.25, z + dz))
+        A.add(sphere(0.25, 16, 8), "lamp_globe", B @ M(x + dx, h + 0.25, z + dz))
 
 
 def kit_tree(A, m, x, z, h, kind="tree_bang"):
@@ -215,3 +324,33 @@ def kit_tree(A, m, x, z, h, kind="tree_bang"):
     from mathutils import Vector
     p = m @ Vector((x, 0.0, z))
     A.trees.append((p.x, p.y, p.z, kind, h))
+
+
+def loft_tri_caps(sections):
+    """Join closed sections with side quads and triangulated end caps (safe for non-planar eave rings)."""
+    V, F = loft(sections, caps=False)
+    n = len(sections[0])
+
+    def _cap(ring):
+        lo, hi = 0, len(ring) - 1
+        while hi - lo >= 2:
+            F.append((ring[lo], ring[lo + 1], ring[hi]))
+            lo += 1
+            if hi - lo >= 2:
+                F.append((ring[lo], ring[hi - 1], ring[hi]))
+                hi -= 1
+
+    _cap(list(range(n - 1, -1, -1)))
+    off = (len(sections) - 1) * n
+    _cap(list(range(off, off + n)))
+    return V, F
+
+
+def hip_solid(w, l, h, y0=0.0):
+    """Hip roof with non-degenerate ridge/pyramid apex (no duplicate apex vertices when w >= l)."""
+    if l > w + 1e-4:
+        return hip(w, l, h, y0)
+    x, z = w / 2, l / 2
+    V = [(-x, y0, -z), (x, y0, -z), (x, y0, z), (-x, y0, z), (0.0, y0 + h, 0.0)]
+    F = [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)]
+    return V, F

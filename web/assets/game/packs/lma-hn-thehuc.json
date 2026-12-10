@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-thehuc.glb.gz",
-  "bytes": 47166,
-  "glb_bytes": 126560,
+  "bytes": 88466,
+  "glb_bytes": 218032,
   "assets": [
    "lma_thehuc"
   ]
@@ -86,8 +86,8 @@
      0.9
     ]
    ],
-   "verts": 6195,
-   "tris": 4334,
+   "verts": 9587,
+   "tris": 10534,
    "tint": [],
    "note": "The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
    "lod": 0,
@@ -138,7 +138,7 @@
      "#8c1712",
      0.45,
      0.0,
-     "plain"
+     "lacquer"
     ],
     "tile_old": [
      "#7c4a36",
@@ -160,33 +160,33 @@
     {
      "level": 0,
      "file": "lma-hn-thehuc.glb.gz",
-     "tris": 4334,
-     "verts": 6195,
-     "bytes": 47166,
+     "tris": 10534,
+     "verts": 9587,
+     "bytes": 88466,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-thehuc-l1.glb.gz",
-     "tris": 2166,
-     "verts": 3620,
-     "bytes": 32148,
+     "tris": 5266,
+     "verts": 6037,
+     "bytes": 57892,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-thehuc-l2.glb.gz",
-     "tris": 866,
-     "verts": 1415,
-     "bytes": 13680,
+     "tris": 2106,
+     "verts": 2616,
+     "bytes": 24238,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-thehuc-l3.glb.gz",
-     "tris": 300,
-     "verts": 515,
-     "bytes": 5682,
+     "tris": 632,
+     "verts": 936,
+     "bytes": 9339,
      "screen": 0
     }
    ]

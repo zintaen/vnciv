@@ -33,7 +33,7 @@ def lma_ngomon(A, L):
     ridge_g = mat_add("hue_ridge_thanh", "#2f5a50", 0.4, 0.0, "plain")  # glazed ridge tiles, darker than the slope
     ridge_y = mat_add("hue_ridge_hoang", "#a8741a", 0.4, 0.0, "plain")
     slab = mat_add("hue_court_slab", "#9c968a", 0.9, 0.0, "paving")
-    opening = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
+    open_c = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
     out = uv(way("hue", "way/172657562"))
     H = 5.2
     A.add(prism(out, H), base_c, F)
@@ -56,19 +56,17 @@ def lma_ngomon(A, L):
         if (cx + nx - inside[0]) ** 2 + (cz + nz - inside[1]) ** 2 > (cx - inside[0]) ** 2 + (cz - inside[1]) ** 2:
             nx, nz = -nx, -nz
         A.add(box(0.45, 0.8, ln), base_c, F @ M(cx + nx, H + 0.35 + 0.4, cz + nz, 0, a, 0))
-    # the five passages: three flat-topped in the middle front (z = 4.5), two arched on the wings' fronts
+    # the five passages: three flat-topped in the middle front, two arched on the wings' fronts (all recessed)
     zf = max(z for x, z in out if abs(x) < 10)
     for x, w, h in ((0.0, 3.5, 4.4), (-6.5, 2.7, 4.1), (6.5, 2.7, 4.1)):
-        A.add(box(w, h, 0.3), opening, F @ M(x, h / 2, zf + 0.05))
-        A.add(box(w + 0.8, 0.35, 0.36), coping, F @ M(x, h + 0.2, zf + 0.06))  # the lintel (bronze beams behind)
-    A.add(box(3.0, 0.75, 0.2), opening, F @ M(0, 4.85, zf + 0.12))  # the plaque 午門
+        recessed_rect(A, F @ M(0, 0, zf), x, 0.0, w, h, open_c, coping, d=0.22, fw=0.26, sill=False)
+    A.add(box(3.0, 0.75, 0.2), open_c, F @ M(0, 4.85, zf + 0.12))  # the plaque 午門
     A.add(box(2.6, 0.5, 0.22), gilt, F @ M(0, 4.85, zf + 0.14))
     for sx in (1, -1):
         wing = [(x, z) for x, z in out if sx * x > 12]
         zw = max(z for _, z in wing)
         xw = sum(x for x, z in wing if z > zw - 1) / max(1, sum(1 for _, z in wing if z > zw - 1))
-        A.add(box(2.7, 2.0, 0.3), opening, F @ M(xw, 1.0, zw + 0.05))
-        A.add(cyl(1.35, 1.35, 0.3, 12), opening, F @ M(xw, 2.0, zw + 0.05, pi / 2, 0, 0))
+        opening(A, F @ M(xw, 0, zw), 0, 0.0, 2.7, 3.35, open_c, coping, seg=16, d=0.22, fw=0.24, sill=False)
     # Lầu Ngũ Phụng: platform, then nine roofed parts (centre: 2 storeys, yellow; eight green)
     y0 = H + 0.35
     lau = uv(way("hue", "way/536536844"))
@@ -92,8 +90,8 @@ def lma_ngomon(A, L):
                 for j in range(nz + 1):
                     if 0 < i < nx and 0 < j < nz:
                         continue
-                    A.add(cyl(0.3, 0.32, 0.3, 8), coping, F @ M(cx - w / 2 + 0.3 + (w - 0.6) * i / nx, y1 + 0.15, cz - l / 2 + 0.3 + (l - 0.6) * j / nz))
-                    A.add(cyl(0.2, 0.2, h, 8), red, F @ M(cx - w / 2 + 0.3 + (w - 0.6) * i / nx, y1 + h / 2, cz - l / 2 + 0.3 + (l - 0.6) * j / nz))
+                    A.add(cyl(0.3, 0.32, 0.3, 16), coping, F @ M(cx - w / 2 + 0.3 + (w - 0.6) * i / nx, y1 + 0.15, cz - l / 2 + 0.3 + (l - 0.6) * j / nz))
+                    A.add(cyl(0.2, 0.2, h, 16), red, F @ M(cx - w / 2 + 0.3 + (w - 0.6) * i / nx, y1 + h / 2, cz - l / 2 + 0.3 + (l - 0.6) * j / nz))
         A.add(box(w + 0.2, 0.35, l + 0.2), wood, F @ M(cx, y1 + h + 0.15, cz))
         yr = y1 + h + 0.3
         rw, rl, ry = (w, l, 0) if l >= w else (l, w, pi / 2)  # (the ridge runs along the roof's z)
@@ -103,9 +101,10 @@ def lma_ngomon(A, L):
             uw, ul, uh, urh = upper
             yu = yr + rh * 0.45
             A.add(box(uw, uh, ul), lattice, F @ M(cx, yu + uh / 2, cz))
-            for i in range(-2, 3):  # the upper storey's lattice windows
-                A.add(box(uw * 0.15, uh * 0.5, 0.1), wood, F @ M(cx + i * uw / 5, yu + uh * 0.5, cz + ul / 2 + 0.03))
-                A.add(box(uw * 0.15, uh * 0.5, 0.1), wood, F @ M(cx + i * uw / 5, yu + uh * 0.5, cz - ul / 2 - 0.03))
+            for i in range(-2, 3):  # the upper storey's recessed lattice windows
+                for s in (1, -1):
+                    recessed_rect(A, F @ M(cx, 0, cz + s * ul / 2, 0, 0 if s > 0 else pi, 0), s * i * uw / 5, yu + uh * 0.25,
+                                  uw * 0.14, uh * 0.50, "dark_opening", wood, d=0.12, fw=0.07, sill=True, mullion=True)
             A.add(box(uw + 0.3, 0.3, ul + 0.3), wood, F @ M(cx, yu + uh + 0.15, cz))
             rw, rl, ry = (uw, ul, 0) if ul >= uw else (ul, uw, pi / 2)
             hue_roof(A, roof, rw, rl, urh, F @ M(cx, yu + uh + 0.3, cz, 0, ry, 0), eave=0.9, lift=0.5,

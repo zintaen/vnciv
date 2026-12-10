@@ -45,7 +45,7 @@ def lma_myson(A, L):
 
     # the cleared, grassed ground of the groups and the jungle round them (the valley under Mỹ Sơn mountain)
     for p, r in ((wc("way/1360680182"), 34), (nodes["B1"], 30), (wc("way/198804453"), 26), (wc("way/198804448"), 28)):
-        A.add(cyl(r, r, 0.08, 20), lawn, T(p, 0.04))
+        A.add(cyl(r, r, 0.08, 28), lawn, T(p, 0.04))
     rnd = __import__("random").Random(7)
     for k in range(26):  # tall forest trees on the edges (illustrative places)
         a, d = rnd.random() * 2 * pi, 45 + rnd.random() * 40
@@ -62,8 +62,9 @@ def lma_myson(A, L):
             A.add(box(0.45, 5.5, 0.2), brick, R5 @ M(u, 0.8 + 2.75, s * 2.65))
     for u in (-3.45, -1.15, 1.15, 3.45):
         for s in (-1, 1):
-            A.add(box(0.7, 1.0, 0.1), "dark_opening", R5 @ M(u, 4.6, s * 2.66))
-    A.add(box(1.2, 2.4, 0.1), "dark_opening", R5 @ M(0, 0.8 + 1.2, -2.66))  # the door (north side)
+            recessed_rect(A, R5 @ M(0, 0, s * 2.60, 0, 0 if s > 0 else pi, 0), s * u, 4.1, 0.7, 1.0,
+                          "dark_opening", dark, d=0.14, fw=0.10, sill=True)
+    recessed_rect(A, R5 @ M(0, 0, -2.60, 0, pi, 0), 0, 0.8, 1.2, 2.4, "dark_opening", sand, d=0.18, fw=0.14, sill=False)
     A.add(box(10.1, 0.4, 5.7), dark, R5 @ M(0, 6.5, 0))  # cornice
     secs = []
     for i in range(11):
@@ -76,7 +77,7 @@ def lma_myson(A, L):
     # B1: the sandstone base; B3 a small tower half standing; the other points ruined bases
     A.add(box(7.5, 1.6, 7.5), sand, T(nodes["B1"], 0.8))
     A.add(box(6.5, 0.4, 6.5), sand, T(nodes["B1"], 1.8))
-    A.add(cyl(0.6, 0.6, 1.0, 10), sand, T(nodes["B1"], 2.5))  # the pedestal on it (a plain block)
+    A.add(cyl(0.6, 0.6, 1.0, 16), sand, T(nodes["B1"], 2.5))  # the pedestal on it (a plain block)
     cham_kalan(A, T(wc("way/1360680181")), 3.6, 5.0, [], brick, dark, 0, vest=0.0, ruin=4.2)
     for nm, w, h in (("B2", 4.0, 3.2), ("B4", 5.0, 1.8), ("B6", 3.0, 1.2), ("C2", 4.0, 3.0), ("C3", 4.2, 3.8),
                      ("C4", 3.0, 1.4), ("C5", 3.0, 1.0), ("C6", 2.6, 1.2), ("C7", 3.0, 1.6), ("D4", 3.6, 1.4),

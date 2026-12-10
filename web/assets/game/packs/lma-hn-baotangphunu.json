@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-baotangphunu.glb.gz",
-  "bytes": 11421,
-  "glb_bytes": 35224,
+  "bytes": 54909,
+  "glb_bytes": 376456,
   "assets": [
    "lma_baotangphunu"
   ]
@@ -11,27 +11,23 @@
   "lma_baotangphunu": {
    "pack": "lma-hn-baotangphunu",
    "size": [
-    52.1,
+    52.2,
     22.0,
-    55.67
+    55.85
    ],
    "min": [
-    -26.902,
+    -26.982,
     0.0,
-    -38.318
+    -38.343
    ],
    "foot": [
     [
-     -26.9,
-     -12.0
-    ],
-    [
-     -26.9,
-     -13.9
+     -27.0,
+     -14.0
     ],
     [
      -15.3,
-     -17.4
+     -17.5
     ],
     [
      19.0,
@@ -42,16 +38,24 @@
      28.7
     ],
     [
+     3.9,
+     35.0
+    ],
+    [
      -7.2,
      38.3
     ],
     [
      -22.3,
      3.6
+    ],
+    [
+     -26.9,
+     -12.0
     ]
    ],
-   "verts": 1774,
-   "tris": 900,
+   "verts": 8688,
+   "tris": 4344,
    "tint": [],
    "note": "Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing)",
    "lod": 0,
@@ -66,7 +70,7 @@
      "#b9b6ae",
      0.8,
      0.0,
-     "trim"
+     "plaster"
     ],
     "btpn_render": [
      "#ebe8e1",
@@ -84,6 +88,12 @@
      "#3d5f78",
      0.1,
      0.2,
+     "glass"
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
      "glass"
     ],
     "glass_lit": [
@@ -107,15 +117,31 @@
    "pack": "lma-hn-baotangphunu",
    "kind": "kit",
    "class": "landmark",
-   "radius": 36.095,
+   "radius": 36.034,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-baotangphunu.glb.gz",
-     "tris": 900,
-     "verts": 1774,
-     "bytes": 11421,
+     "tris": 4344,
+     "verts": 8688,
+     "bytes": 54909,
      "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
+     "tris": 1128,
+     "verts": 2370,
+     "bytes": 28600,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-baotangphunu-l3.glb.gz",
+     "tris": 1056,
+     "verts": 2260,
+     "bytes": 28400,
+     "screen": 0
     }
    ]
   }

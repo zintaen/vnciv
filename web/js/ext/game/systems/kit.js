@@ -12,7 +12,7 @@ import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
 import { frontProps, frontKey, frontOrder } from "../world/place.js";
 
 const batchGeos = new WeakMap();
-let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Float32Array(0);
+let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
 function defaultRm(n) {
   const need = n * 2;
   if (rmSlab.length < need) { rmSlab = new Uint8Array(Math.max(need, 4096)); rmSlab.fill(204); for (let i = 1; i < rmSlab.length; i += 2) rmSlab[i] = 0; }
@@ -25,8 +25,8 @@ function defaultUv(n) {
 }
 function defaultTan(n) {
   const need = n * 4;
-  if (tanSlab.length < need) { tanSlab = new Float32Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 1; tanSlab[i + 3] = 1; } }
-  return new BufferAttribute(tanSlab.subarray(0, need), 4);
+  if (tanSlab.length < need) { tanSlab = new Int8Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 127; tanSlab[i + 3] = 127; } }
+  return new BufferAttribute(tanSlab.subarray(0, need), 4, true);
 }
 function sliceGeo(src, gr, textured) {
   const totalV = src.attributes.position.count;
@@ -179,11 +179,11 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     }
     if (!b) {
       const mat0 = batchMat(mKey, gm), mat = wear(mat0, w.lodTier !== "clean");
-      const maxInst = Math.max(mKey === "kit" ? 512 : (gm?.alphaTest ? 128 : 256), Math.ceil(needInst * 1.4) + 16);
-      const baseV = mKey === "kit" ? 48000 : (gm?.alphaTest ? 4096 : 16384);
-      const baseI = mKey === "kit" ? 192000 : (gm?.alphaTest ? 12288 : 49152);
-      const maxV = Math.max(baseV, Math.ceil(addV * 1.5) + 4096);
-      const maxI = Math.max(baseI, Math.ceil(addI * 1.5) + 12288);
+      const maxInst = Math.max(mKey === "kit" ? 256 : 64, Math.ceil(needInst * 1.3) + 16);
+      const baseV = mKey === "kit" ? 16384 : (gm?.alphaTest ? 2048 : 6144);
+      const baseI = mKey === "kit" ? 65536 : (gm?.alphaTest ? 6144 : 18432);
+      const maxV = Math.max(baseV, Math.ceil(addV * 1.3) + 2048);
+      const maxI = Math.max(baseI, Math.ceil(addI * 1.3) + 6144);
       const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
       mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
       mesh.receiveShadow = true; mesh.userData.cast0 = !!s; mesh.castShadow = !!s && w.lodTier !== "clean";
@@ -196,10 +196,10 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       if (b.mesh.unusedVertexCount < addV || b.mesh.unusedIndexCount < addI) {
         const curV = b.mesh._maxVertexCount - b.mesh.unusedVertexCount;
         const curI = b.mesh._maxIndexCount - b.mesh.unusedIndexCount;
-        b.mesh.setGeometrySize(Math.max(b.mesh._maxVertexCount, Math.ceil((curV + addV) * 1.5)), Math.max(b.mesh._maxIndexCount, Math.ceil((curI + addI) * 1.5)));
+        b.mesh.setGeometrySize(Math.max(b.mesh._maxVertexCount, Math.ceil((curV + addV) * 1.3)), Math.max(b.mesh._maxIndexCount, Math.ceil((curI + addI) * 1.3)));
       }
       if (needInst > b.cap) {
-        const nextCap = Math.ceil(needInst * 1.4) + 16;
+        const nextCap = Math.ceil(needInst * 1.3) + 16;
         b.mesh.setInstanceCount(nextCap);
         const nextBd = batchTexture(nextCap);
         nextBd.data.set(b.bd.data.subarray(0, Math.min(b.bd.data.length, nextBd.data.length)));

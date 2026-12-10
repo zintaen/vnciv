@@ -271,9 +271,9 @@ register("scene", { id: "gate", order: 980, build(w) {
   const gate = new Promise((r) => { openGate = r; });
   if (gpu) openGate();
   // after the first frame: the coarser kit levels on demand (kbucket) and the tier-A models' levels (lmLod)
-  let lvlQueued = false, lvlRaf = 0;
+  let lvlQueued = false;
   const flushLevels = () => {
-    lvlQueued = false; lvlRaf = 0;
+    lvlQueued = false;
     if (w.disposed) return;
     let need = false;
     for (const x of on("levels")) need = x.levels(w) || need;
@@ -282,10 +282,9 @@ register("scene", { id: "gate", order: 980, build(w) {
   const offLevels = onLevels(() => {
     if (w.disposed || lvlQueued) return;
     lvlQueued = true;
-    if (typeof requestAnimationFrame === "function") lvlRaf = requestAnimationFrame(flushLevels);
-    else queueMicrotask(flushLevels);
+    queueMicrotask(flushLevels);
   });
-  w.disposables.push({ dispose() { offLevels(); if (lvlRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(lvlRaf); lvlRaf = 0; } });
+  w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
   gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
   for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;

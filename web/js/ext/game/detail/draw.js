@@ -54,26 +54,9 @@ export function createDetail(o) {
   let manP = null, dead = false, busy = false, last = null, frameKey = "", pumping = false;
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, fa, gen, born, died, shown, sim, drive, grid}
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
-  // shared textures and one shared static material set across all street tiles (per-tile fade via uTileFade dither)
+  // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
   const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
-  const fadeU = { uTileFade: { value: 1 } };
-  const tileFade = (m) => {
-    const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
-    m.onBeforeCompile = (s, r) => {
-      prev?.call(m, s, r);
-      Object.assign(s.uniforms, fadeU);
-      s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uTileFade;")
-        .replace("void main() {", `void main() {
-  if (uTileFade < 0.999) {
-    vec2 tfp = mod(floor(gl_FragCoord.xy), 4.0);
-    float tfb = ((mod(tfp.x + tfp.y * 2.0, 4.0) * 4.0 + mod(tfp.y, 2.0) * 2.0 + mod(tfp.x, 2.0)) + 0.5) / 16.0;
-    if (uTileFade <= tfb) discard;
-  }`);
-    };
-    m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|tf`;
-    return m;
-  };
+  const tileFade = (m) => m;
   let lastTex = null;
   const mats = (() => {
     const fac = [];
@@ -348,9 +331,7 @@ export function createDetail(o) {
     if (wv.length) { const lg = new BufferGeometry(); lg.setAttribute("position", new BufferAttribute(new Float32Array(wv), 3)); lg.setAttribute("color", new BufferAttribute(new Float32Array(wc), 3)); lg.userData.own = true; g.add(new LineSegments(lg, mats.wire)); }
     if (qb.index.length) { const bg = new BufferGeometry(); bg.setAttribute("position", new BufferAttribute(new Float32Array(qb.position), 3)); bg.setAttribute("color", new BufferAttribute(new Float32Array(qb.color), 3)); bg.setIndex(qb.index); bg.computeVertexNormals(); bg.userData.own = true; const m = new Mesh(bg, mats.fence); m.castShadow = true; g.add(m); }
     yield "lines";
-    const onFade = () => { fadeU.uTileFade.value = e.fa; };
     g.traverse((n) => { // (placed and painted once: those arrays live on the GPU; the kit's shared buffers stay)
-      if (n.isMesh || n.isLine) n.onBeforeRender = onFade;
       if (!n.isInstancedMesh) return;
       n.instanceMatrix.onUpload(gone);
       for (const k of ["paintA", "paintB"]) n.geometry.attributes[k]?.onUpload(gone);

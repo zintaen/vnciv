@@ -204,7 +204,7 @@ export function createLife2D(H) {
       const drop = new Set(noStacked(items.map((q) => ({ x: q[1] * M, y: q[2] * M, g: q[6] })), 2).map((v) => v.b));
       const kept = items.filter((_, k) => !drop.has(k)).map((q) => (q.push(CC.CL.hash(Math.round(q[1] * M), Math.round(q[2] * M), 13, 0)), q));
       kept.sort((a, b) => a[7] - b[7]);
-      kept.dens = kept.length / Math.min(s9 * s9, Math.PI * (CC.CL.LIFE_R.desk / M) ** 2); // (figures per map unit² over the life disc)
+      kept.dens = kept.length / Math.min(s9 * s9, Math.PI * ((CC.CL.LIFE_R?.desk ?? CC.CL.LIFE_R) / M) ** 2); // (figures per map unit² over the life disc)
       // the tile's people and animals outdoors by its residents: its mapped houses × C_HOME, C_OUT of them out (null: a
       // tile with no house mapped keeps only the footprint rule)
       const nh = t.houses?.x?.length || 0;

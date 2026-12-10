@@ -109,7 +109,7 @@ export function createLive(S) {
     if (C.occupier_built) return; // Hoàng Sa: no locals, traffic or parked vehicles among the structures built under the occupation
     if (!(await init()) || my !== gen) return;
     const isClean = charQuality() === "clean";
-    crowd = new Crowd(w.scene, { near: isClean ? 18 : 28, nearR: isClean ? 35 : 45, farR: FAR, frames: 8, lod2R: 70, shadows: true,
+    crowd = new Crowd(w.scene, { near: isClean ? 10 : 28, nearR: isClean ? 30 : 45, farR: FAR, frames: 8, lod2R: 70, shadows: true,
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -323,8 +323,8 @@ export function createLive(S) {
   }
   function setQuality(q) {
     if (!crowd?.o) return;
-    crowd.o.near = q === "clean" ? 18 : 28;
-    crowd.o.nearR = q === "clean" ? 35 : 45;
+    crowd.o.near = q === "clean" ? 10 : 28;
+    crowd.o.nearR = q === "clean" ? 30 : 45;
   }
   return {
     init, onWorld, drop, figure, frame, nearVehicle, getOn, callBike, myBike, getOff, remount, drive, setQuality,

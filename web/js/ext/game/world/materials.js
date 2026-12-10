@@ -141,6 +141,9 @@ function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale
 // --- facade atlases: 8 × 8 tiles (a window bay × a storey), row 0 = the ground floor; a second canvas holds the
 // windows lit at night (a seeded share of them, so streets do not light up in a grid); paired PBR normal + (windowMask,
 // roughness, metalness) maps drive MeshStandardMaterial + tangent-space Interior Mapping on the "real" look tier. ---
+function linkFacadeDispose(map, normal, pbr) {
+  map.addEventListener("dispose", () => { normal.dispose(); pbr.dispose(); });
+}
 function facade(kind, px, seed) {
   const S = px * 8, c = document.createElement("canvas"), l = document.createElement("canvas");
   const pCv = document.createElement("canvas"), nCv = document.createElement("canvas");
@@ -300,7 +303,7 @@ function facade(kind, px, seed) {
   map.userData.facadeNormal = normal;
   map.userData.facadePbr = pbr;
   map.userData.facadeKind = kind;
-  map.addEventListener("dispose", () => { normal.dispose(); pbr.dispose(); });
+  linkFacadeDispose(map, normal, pbr);
   return { map, lit: litTex, normal, pbr };
 }
 /** Roof sheets: tile rows across, a faint joint along (u, v in metres; tôn swaps them so its ridges run down the slope). */
@@ -377,6 +380,7 @@ const LEAFN = `
 if (leaf) normal = normalize(normal + (vec3(gmN(lw.xy * 1.3), gmN(lw.yz * 1.3 + 5.0), gmN(lw.zx * 1.3 + 9.0)) - 0.5) * 1.4);`;
 const LEAFS = `
 #include <lights_fragment_end>
+#ifdef STANDARD
 if (vLeaf > 0.5 && uSunUp > 0.01) {
   vec3 sssV = normalize(cameraPosition - vWp);
   vec3 sssNw = normalize(vec3(dot(viewMatrix[0].xyz, normal), dot(viewMatrix[1].xyz, normal), dot(viewMatrix[2].xyz, normal)));
@@ -386,7 +390,8 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
   float sssUp = 0.5 + 0.5 * clamp(-dot(sssNw, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
   vec3 sssCol = diffuseColor.rgb * vec3(1.15, 1.35, 0.45);
   reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp) * uSunUp;
-}`;
+}
+#endif`;
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
 function holed(m, tag = "", leafy = false, opts = {}) {
   if (typeof tag === "object" && tag !== null) { opts = tag; tag = opts.tag || ""; leafy = !!opts.leafy; }

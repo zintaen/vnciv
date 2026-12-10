@@ -40,13 +40,14 @@ register("scene", { id: "walkers", order: 950, build(w) {
     return !carNear(z.x, z.y, 25);
   };
   function walkPos(t) {
-    if (simT !== null && Math.abs(t - simT) < 1e-6) return;
+    if (simT !== null && Math.abs(t - simT) < 1e-6) return false;
     const dt = Math.min(0.5, Math.max(0, t - (lastWT ?? t))); lastWT = t; simT = t;
     for (let i = 0; i < crowd.length; i++) { const o = crowd[i]; if (o.legs) stepWalker(o, dt, canGo, out3); else walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; WV[i] = out3[3]; }
     w.clearOfCars?.(WP, 0.3, onFoot); // out of the traffic's way first (systems/traffic.js: none is ever inside a vehicle), then apart
     separate(WP, onFoot, 12, WV); // (a standing walker holds its place: the one walking by steps aside)
     if (obstacles.length) stepRound(WP, obstacles, onFoot); // divlife: walkers step round the standing and seated groups (life3d.js setObstacles)
     w.clearOfCars?.(WP, 0.3, onFoot); // (again: a push apart or round a group may put one back inside a vehicle or the player's bicycle)
+    return true;
   }
   const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
   // kit walkers: MakeHuman low-LOD silhouettes by kind (nón lá, áo dài, áo bà ba…), drawn from people/people2 packs
@@ -69,7 +70,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
   };
   const walkerOut = crowd.map((_, i) => ({ kind: "local", i, x: 0, y: 0, h: 0, v: 0 }));
   w.walkers = (t) => {
-    walkPos(t);
+    if (!walkPos(t)) w.clearOfCars?.(WP, 0.3, onFoot);
     for (let i = 0; i < crowd.length; i++) {
       const slot = walkerOut[i];
       slot.x = WP[2 * i]; slot.y = WP[2 * i + 1]; slot.h = WH[i]; slot.v = WV[i];

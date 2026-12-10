@@ -201,7 +201,9 @@ export async function parsePack(buf, surf = false) {
       for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
       g.setAttribute("tint", new BufferAttribute(tint, 1));
       if (s.attributes.uv) g.setAttribute("uv", new BufferAttribute(f32(s.attributes.uv), 2)); // (plants: the foliage atlas, foliageMat)
-      if (s.attributes.tangent) g.setAttribute("tangent", new BufferAttribute(f32(s.attributes.tangent, 4), 4));
+      const srcTan = s.attributes.tangent;
+      const keepTan = idMat && srcTan?.array instanceof Int8Array && srcTan.normalized && !srcTan.isInterleavedBufferAttribute;
+      if (srcTan) g.setAttribute("tangent", keepTan ? new BufferAttribute(srcTan.array.slice(), 4, true) : new BufferAttribute(f32(srcTan, 4), 4));
       if (s.attributes._wind) g.setAttribute("wind", new BufferAttribute(f32(s.attributes._wind), 2)); // (plants: bend, flutter; WIND)
       const keepRm = idMat && srcRm?.array instanceof Uint8Array && srcRm.normalized && !srcRm.isInterleavedBufferAttribute;
       if (srcRm) g.setAttribute("rm", keepRm ? new BufferAttribute(srcRm.array.slice(), 2, true) : new BufferAttribute(f32(srcRm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
@@ -212,10 +214,11 @@ export async function parsePack(buf, surf = false) {
       }
       g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
       if (!idMat) g.applyMatrix4(o.matrixWorld);
-      // (normals, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
+      // (normals, tangents, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
       // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
       // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
       if (!keepNrm) g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
+      if (g.attributes.tangent && !keepTan) g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127));
       if (!(g.attributes.color.array instanceof Uint8Array)) g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
       if (g.attributes.rm && !keepRm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
       g.computeBoundingBox(); g.computeBoundingSphere();
@@ -276,6 +279,7 @@ export async function parsePack(buf, surf = false) {
     g.setIndex(new BufferAttribute(idx, 1));
     if (!isIdentity(o.matrixWorld)) g.applyMatrix4(o.matrixWorld);
     g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
+    if (g.attributes.tangent) g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127));
     g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
     if (g.attributes.rm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
     g.computeBoundingBox(); g.computeBoundingSphere();

@@ -13,7 +13,7 @@ import { M, merge, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
 const lmGeos = new WeakMap();
-let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Float32Array(0);
+let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
 function defaultRm(n) {
   const need = n * 2;
   if (rmSlab.length < need) { rmSlab = new Uint8Array(Math.max(need, 4096)); rmSlab.fill(204); for (let i = 1; i < rmSlab.length; i += 2) rmSlab[i] = 0; }
@@ -26,8 +26,8 @@ function defaultUv(n) {
 }
 function defaultTan(n) {
   const need = n * 4;
-  if (tanSlab.length < need) { tanSlab = new Float32Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 1; tanSlab[i + 3] = 1; } }
-  return new BufferAttribute(tanSlab.subarray(0, need), 4);
+  if (tanSlab.length < need) { tanSlab = new Int8Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 127; tanSlab[i + 3] = 127; } }
+  return new BufferAttribute(tanSlab.subarray(0, need), 4, true);
 }
 function lmBatchTexture(cap = 128) {
   const h = Math.max(1, Math.ceil(cap / 512));
@@ -110,7 +110,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
   function ensureLmBatch(geo) {
     const vCnt = geo.attributes.position.count, iCnt = geo.index ? geo.index.count : vCnt;
     if (!lmBatch) {
-      const maxInst = 64, maxV = Math.max(65535, vCnt + 8192), maxI = Math.max(131072, iCnt + 24576);
+      const maxInst = 32, maxV = Math.max(24576, vCnt + 4096), maxI = Math.max(49152, iCnt + 8192);
       const lmBd = lmBatchTexture(maxInst);
       const mat0 = lmMaterial({ flood: [1, 1, 1], windows: true }, 20, {}, true);
       mat0.userData.lmBatch = lmBd.tex;
@@ -128,7 +128,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     if (lmBatch.mesh.unusedVertexCount < vCnt || lmBatch.mesh.unusedIndexCount < iCnt) {
       const curV = lmBatch.mesh._maxVertexCount - lmBatch.mesh.unusedVertexCount;
       const curI = lmBatch.mesh._maxIndexCount - lmBatch.mesh.unusedIndexCount;
-      lmBatch.mesh.setGeometrySize(Math.max(lmBatch.mesh._maxVertexCount, Math.ceil((curV + vCnt) * 1.5)), Math.max(lmBatch.mesh._maxIndexCount, Math.ceil((curI + iCnt) * 1.5)));
+      lmBatch.mesh.setGeometrySize(Math.max(lmBatch.mesh._maxVertexCount, Math.ceil((curV + vCnt) * 1.3)), Math.max(lmBatch.mesh._maxIndexCount, Math.ceil((curI + iCnt) * 1.3)));
     }
     if (lmBatch.n >= lmBatch.cap) {
       const nextCap = lmBatch.cap * 2;
@@ -149,7 +149,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     const vCnt = geo.attributes.position.count, iCnt = geo.index ? geo.index.count : vCnt;
     let tb = trimBatches.get(sig);
     if (!tb) {
-      const maxInst = 64, maxV = Math.max(16384, vCnt + 4096), maxI = Math.max(49152, iCnt + 12288);
+      const maxInst = 32, maxV = Math.max(4096, vCnt + 1024), maxI = Math.max(12288, iCnt + 3072);
       const bd = batchTexture(maxInst);
       const mat0 = new MeshStandardMaterial({
         name: gm.name, vertexColors: true, map: gm.map || null, normalMap: gm.normalMap || null,
@@ -175,7 +175,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     if (tb.mesh.unusedVertexCount < vCnt || tb.mesh.unusedIndexCount < iCnt) {
       const curV = tb.mesh._maxVertexCount - tb.mesh.unusedVertexCount;
       const curI = tb.mesh._maxIndexCount - tb.mesh.unusedIndexCount;
-      tb.mesh.setGeometrySize(Math.max(tb.mesh._maxVertexCount, Math.ceil((curV + vCnt) * 1.5)), Math.max(tb.mesh._maxIndexCount, Math.ceil((curI + iCnt) * 1.5)));
+      tb.mesh.setGeometrySize(Math.max(tb.mesh._maxVertexCount, Math.ceil((curV + vCnt) * 1.3)), Math.max(tb.mesh._maxIndexCount, Math.ceil((curI + iCnt) * 1.3)));
     }
     if (tb.n >= tb.cap) {
       const nextCap = tb.cap * 2;

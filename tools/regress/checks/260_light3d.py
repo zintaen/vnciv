@@ -62,7 +62,7 @@ CHECKS = [
     dict(name="light3d: the player casts a sharp sun shadow (the cascaded sun: its darkest spot ≤ 0.6 of the sunlit ground)",
          url="#game=hn", ready="!!window.__app", init=_SAVE(133, -77, -1.95),
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"), ("save", "r", _SHADOW)] + _END,
-         expect="S.r.ratio != null && S.r.ratio <= 0.6 && S.r.cascades === 2 || (console.log(JSON.stringify(S)), false)"),
+         expect="S.r.ratio != null && S.r.ratio <= 0.6 && S.r.cascades === 3 || (console.log(JSON.stringify(S)), false)"),
     dict(name="light3d: the night's lit windows glow without white blocks (≤ 0.3 % of the facades over the lake brighter than 180)",
          url="#game=hn", ready="!!window.__app", init=_SAVE(133, -77, -1.95),
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),

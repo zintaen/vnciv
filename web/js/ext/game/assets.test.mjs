@@ -35,7 +35,28 @@ for (const [p, v] of Object.entries(kit.packs)) {
   assert.equal(glb.readUInt32LE(8), glb.length);
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
-  assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
+  const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-");
+  if (!pbrPack) {
+    assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
+  } else {
+    const nImg = json.images?.length || 0, nTex = json.textures?.length || 0, nMat = json.materials?.length || 0, nSamp = json.samplers?.length || 0;
+    for (const img of json.images || []) {
+      assert.ok(typeof img.uri === "string" && !img.uri.startsWith("/") && !img.uri.includes("..") && !/^data:/i.test(img.uri), `${p}: image uri ${img.uri}`);
+      assert.ok(file(new URL(`assets/game/${img.uri}`, WEB)).length > 0, `${p}: image file exists ${img.uri}`);
+    }
+    for (const tex of json.textures || []) {
+      assert.ok(Number.isInteger(tex.source) && tex.source >= 0 && tex.source < nImg, `${p}: texture source ${tex.source}`);
+      if (tex.sampler !== undefined) assert.ok(Number.isInteger(tex.sampler) && tex.sampler >= 0 && tex.sampler < nSamp, `${p}: texture sampler ${tex.sampler}`);
+    }
+    for (const mat of json.materials || []) {
+      const refs = [mat.pbrMetallicRoughness?.baseColorTexture, mat.pbrMetallicRoughness?.metallicRoughnessTexture, mat.normalTexture, mat.occlusionTexture, mat.emissiveTexture];
+      for (const ref of refs) if (ref) assert.ok(Number.isInteger(ref.index) && ref.index >= 0 && ref.index < nTex, `${p}: material texture ${ref.index}`);
+    }
+    for (const mesh of json.meshes || []) for (const prim of mesh.primitives || []) {
+      if (prim.material !== undefined) assert.ok(Number.isInteger(prim.material) && prim.material >= 0 && prim.material < nMat, `${p}: primitive material ${prim.material}`);
+      if (prim.attributes?.TANGENT !== undefined) assert.ok(prim.attributes.TEXCOORD_0 !== undefined && prim.attributes.NORMAL !== undefined, `${p}: TANGENT requires TEXCOORD_0 and NORMAL`);
+    }
+  }
 }
 for (const list of Object.values(kit.scenes)) for (const p of list) assert.ok(kit.packs[p], `scene pack ${p}`);
 for (const p of kit.core) assert.ok(kit.packs[p], `core pack ${p}`);
@@ -56,10 +77,38 @@ for (const [name, m] of Object.entries(kit.assets)) {
   const a = A.getAsset(name);
   assert.ok(a?.kit, `${name} loaded`);
   const g = a.geometry, pos = g.attributes.position, col = g.attributes.color, tint = g.attributes.tint;
-  assert.equal(pos.count, m.verts, `${name} verts`);
+  const groups = g.groups?.length || 0;
+  if (groups > 1) assert.ok(pos.count === m.verts || pos.count === m.verts * groups, `${name} verts (${pos.count} vs ${m.verts} × ${groups})`);
+  else assert.equal(pos.count, m.verts, `${name} verts`);
   assert.equal(g.index.count / 3, m.tris, `${name} tris`);
-  assert.equal(g.attributes.normal.count, m.verts);
+  assert.equal(g.attributes.normal.count, pos.count);
   assert.equal(col.itemSize, 3);
+  if (g.attributes.uv) { assert.equal(g.attributes.uv.itemSize, 2); assert.equal(g.attributes.uv.count, pos.count, `${name} uv`); }
+  if (g.attributes.tangent) { assert.equal(g.attributes.tangent.itemSize, 4); assert.equal(g.attributes.tangent.count, pos.count, `${name} tangent`); assert.ok(g.attributes.uv, `${name} tangent uv`); }
+  if (g.userData?._mats) {
+    assert.ok(Array.isArray(g.userData._mats) && g.userData._mats.length >= 1, `${name} _mats`);
+    assert.equal(groups, g.userData._mats.length, `${name} groups`);
+    let off = 0;
+    for (let gi = 0; gi < groups; gi++) {
+      const gr = g.groups[gi];
+      assert.equal(gr.start, off, `${name} group ${gi} start`);
+      assert.ok(gr.count > 0, `${name} group ${gi} count`);
+      assert.equal(gr.materialIndex, gi, `${name} group ${gi} materialIndex`);
+      off += gr.count;
+    }
+    assert.equal(off, g.index.count, `${name} groups cover index`);
+    if (g.userData._mats.length === 1) assert.ok(a.material?.isMaterial && a.material.vertexColors, `${name} gltf material`);
+    else assert.ok(Array.isArray(a.material) && a.material.length === g.userData._mats.length && a.material.every((x) => x?.isMaterial && x.vertexColors), `${name} multi-primitive materials`);
+    for (const mat of Array.isArray(a.material) ? a.material : [a.material]) {
+      assert.ok(mat.userData?.gm?.kit, `${name} material gm.kit`);
+      for (const tk of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+        const tx = mat[tk];
+        if (!tx) continue;
+        assert.ok(tx.isTexture, `${name} ${tk} isTexture`);
+        if (tx.userData?.uri) assert.ok(file(new URL(`assets/game/${tx.userData.uri}`, WEB)).length > 0, `${name} ${tk} uri ${tx.userData.uri}`);
+      }
+    }
+  }
   const bb = g.boundingBox, size = { x: bb.max.x - bb.min.x, y: bb.max.y - bb.min.y, z: bb.max.z - bb.min.z };
   for (const [k, i] of [["x", 0], ["y", 1], ["z", 2]]) assert.ok(Math.abs(size[k] - m.size[i]) < 0.02 + m.size[i] * 0.002, `${name} size ${k}: ${size[k]} vs ${m.size[i]}`);
   assert.ok(Math.abs(g.boundingBox.min.y - m.min[1]) < 0.02 + m.size[1] * 0.002, `${name} ground`);
@@ -74,7 +123,7 @@ for (const [name, m] of Object.entries(kit.assets)) {
   for (let i = 0; i < col.count; i += 7) { const v = col.getComponent(i, 0); assert.ok(v >= 0 && v <= 1); }
   const rm = g.attributes.rm; // optional PBR inputs (culture3d): 2 per vertex, 0..1, and only on assets that have them
   assert.equal(!!rm, !!m.pbr, `${name} rm vs kit.json pbr`);
-  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (let i = 0; i < rm.count; i++) { const v = rm.getComponent(i, 1); assert.ok(v >= 0 && v <= 1, `${name} rm`); } }
+  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, pos.count); for (let i = 0; i < rm.count; i++) { const v = rm.getComponent(i, 1); assert.ok(v >= 0 && v <= 1, `${name} rm`); } }
   for (const v of pos.array) assert.ok(Number.isFinite(v));
 }
 // fallbacks: a missing asset uses the procedural shape (or null); a missing pack resolves empty

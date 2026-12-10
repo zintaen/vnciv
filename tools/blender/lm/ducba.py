@@ -58,7 +58,7 @@ def lma_ducba(A, L):
 
     for mx, mz, ry, w in facets(up, -31.0):
         F = face(B, mx, mz, ry)
-        oculus(A, F, 0, 18.6, 0.85, glass, trim, seg=10)
+        oculus(A, F, 0, 18.6, 0.85, glass, trim, seg=16)
         opening(A, F, 0, 13.0, 1.3, 3.0, glass, trim)
     for mx, mz, ry, w in facets(ch, -32.5):
         F = face(B, mx, mz, ry)
@@ -104,7 +104,7 @@ def lma_ducba(A, L):
                 for x in (-0.95, 0.95):
                     opening(A, F, x, 10.4, 1.15, 3.8, "glass_dark", trim)
                     opening(A, F, x, 16.3, 1.15, 4.6, "glass_dark", trim)
-                oculus(A, F, 0, 22.5, 0.9, "glass_dark", trim, seg=10)
+                oculus(A, F, 0, 22.5, 0.9, "glass_dark", trim, seg=16)
             for x in (-1.0, 1.0):  # the belfry
                 opening(A, F, x, 26.8, 1.35, 7.2, "dark_opening", trim, pointed=0.4)
                 for k in range(6):  # its louvres
@@ -126,8 +126,8 @@ def lma_ducba(A, L):
             R = M(tx, 0, (zf + zt) / 2, 0, k * pi / 2, 0)
             add(box(1.5, 3.2, 2.0), spire, R @ M(0, 39.4, 2.6))
             add(gable(1.7, 2.2, 1.6, 0.0, 41.0), spire, R @ M(0, 0, 2.65))
-            add(xy_slab([(px, py + 38.4) for px, py in arch(0.8, 2.2, 4)], 3.6, 3.7), "dark_opening", R)
-            add(cone(0.2, 1.4, 4), spire, R @ M(0, 43.2, 3.6))
+            opening(A, B @ R @ M(0, 0, 3.60), 0, 38.4, 0.8, 2.2, "dark_opening", spire, seg=16, d=0.16, fw=0.16, sill=False)
+            add(cone(0.2, 1.4, 16), spire, R @ M(0, 43.2, 3.6))
         add(box(0.28, 3.5, 0.28), "iron_dark", M(tx, 58.75, (zf + zt) / 2))
         add(box(2.0, 0.28, 0.28), "iron_dark", M(tx, 59.4, (zf + zt) / 2))
     # the central bay, 0.7 m behind the towers' fronts
@@ -139,15 +139,15 @@ def lma_ducba(A, L):
     for x in (-2.8, -1.4, 0.0, 1.4, 2.8):  # the small arcade under the rose
         opening(A, F, x, 11.2, 0.9, 2.6, "dark_opening", trim, fw=0.15)
     band(A, F, -4.75, 4.75, 14.6, 0.4, trim, 0.25)
-    oculus(A, F, 0, 19.2, 3.0, glass, trim, seg=20, fw=0.5)
-    for k in range(8):  # the rose's spokes
-        A.add(box(0.16, 5.8, 0.1), trim, F @ M(0, 19.2, 0.3, 0, 0, k * pi / 8))
+    oculus(A, F, 0, 19.2, 3.0, glass, trim, seg=24, fw=0.5)
+    for k in range(8):  # the rose's spokes (inside the recessed bezel)
+        A.add(box(0.14, 5.8, 0.08), trim, F @ M(0, 19.2, 0.08, 0, 0, k * pi / 8))
     band(A, F, -4.75, 4.75, 23.5, 0.6, trim, 0.35)
     A.add(xy_slab([(-5.2, 23.9), (5.2, 23.9), (0, 31.1)], -(zc - zt), 0.3), trim, F)
     A.add(xy_slab([(-4.5, 24.1), (4.5, 24.1), (0, 30.3)], -(zc - zt), 0.36), brick, F)
-    oculus(A, F, 0, 26.4, 1.0, "clock_face", trim, seg=16, d=0.4)
-    for k, ln in ((0, 0.75), (1, 0.55)):  # the hands (ten past ten, as on the photos)
-        A.add(box(0.08, ln, 0.05), "black", F @ M(0, 26.4, 0.62, 0, 0, (-1.0 if k else 2.1)) @ M(0, ln / 2, 0))
+    oculus(A, F, 0, 26.4, 1.0, "clock_face", trim, seg=20, d=0.35)
+    for k, ln in ((0, 0.75), (1, 0.55)):  # the hands (ten past ten, recessed cleanly on clock face)
+        A.add(box(0.08, ln, 0.04), "black", F @ M(0, 26.4, 0.06, 0, 0, (-1.0 if k else 2.1)) @ M(0, ln / 2, 0))
     A.add(box(0.2, 1.8, 0.2), "iron_dark", F @ M(0, 31.9, 0.15))
     A.add(box(1.0, 0.2, 0.2), "iron_dark", F @ M(0, 32.3, 0.15))
     for s in (1, -1):  # the steps up to the three doors

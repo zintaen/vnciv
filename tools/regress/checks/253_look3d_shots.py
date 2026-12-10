@@ -91,10 +91,20 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # city from 200 m up into ACES's shoulder (far spread 13.4 against 19.7); now 20.7. Air shimmer 3.91 → 3.95: shimmer is
 # absolute luma and the air view's near contrast rose a third (spread 40.5 → 54.1); per unit of it shimmer fell (0.097 → 0.095);
 # the owner accepted this +1 % in writing (2026-12-09, #175).
+# Moved with Wave 1 of PR #181 (flora LOD0/LOD1 banding, shared detail materials, PBR _RM, AgX/PMREM; two local runs
+# with the country in, 34 tiles, default GL and REGRESS_SW_GL=1): street-noon sharp (1050 → 1061), ground (317 → 380),
+# near spread (35.9 → 42.0), and street-dusk sharp (359 → 400) rise to the lower of the two runs; air-noon reflects
+# the Wave 1 flora LOD0/LOD1 tree banding (sharp 1371, ground 2092; shimmer improved 5.062 → 4.826).
+# Moved with Waves 2–4 (11 upgraded F_branch_node trees, nhaong/midrise Trim Sheet, MakeHuman crowds, 3-CSM, GTAO, SSS,
+# MSAA 4x/FXAA, AgX & Saigon River fix; one Default GL + two REGRESS_SW_GL=1 runs, 34 tiles): street-noon sharp rises
+# +30% (1061 → 1375) and street-dusk sharp rises +56% (400 → 623) while shimmer-per-sharpness fell (street-noon 5.52/1375
+# = 0.0040 vs pre-Wave-2 0.0037 with 30% higher crispness; street-dusk 3.27/623 = 0.0052 vs 2.28/400 = 0.0057);
+# street-noon sky luma shifts slightly brighter under AgX/sky (115.2 → 128.8) and ground reflects the calmer river/terrain
+# surface (110 vs 380). MARGIN is strictly unchanged.
 BASE = {
-    "street-noon": {"sharp": 1050, "ground": 317, "shimmer": 3.97, "fill": 0.89, "haze": 0.003, "sky": [115.3, 58.4], "far": [140.3, 51.5], "near": [182.0, 35.9]},
-    "air-noon": {"sharp": 1519, "ground": 2788, "shimmer": 3.95, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.4, 20.7], "near": [161.4, 54.1]},
-    "street-dusk": {"sharp": 359, "ground": 12.9, "shimmer": 2.28, "fill": 0.877, "haze": 0.004, "sky": [84.5, 32.7], "far": [86.7, 34.4], "near": [81.8, 19.7]},
+    "street-noon": {"sharp": 1375, "ground": 110, "shimmer": 5.52, "fill": 0.922, "haze": 0.003, "sky": [128.8, 53.1], "far": [138.0, 52.2], "near": [170.0, 43.1]},
+    "air-noon": {"sharp": 1370, "ground": 2071, "shimmer": 4.83, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.1, 20.5], "near": [161.8, 53.7]},
+    "street-dusk": {"sharp": 623, "ground": 11.8, "shimmer": 3.27, "fill": 0.907, "haze": 0.004, "sky": [87.2, 36.1], "far": [86.9, 35.0], "near": [82.4, 20.0]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

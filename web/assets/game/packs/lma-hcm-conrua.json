@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-conrua.glb.gz",
-  "bytes": 14291,
-  "glb_bytes": 35320,
+  "bytes": 43807,
+  "glb_bytes": 165644,
   "assets": [
    "lma_conrua"
   ]
@@ -12,7 +12,7 @@
    "pack": "lma-hcm-conrua",
    "size": [
     53.2,
-    20.48,
+    21.7,
     53.2
    ],
    "min": [
@@ -150,8 +150,8 @@
      0.5
     ]
    ],
-   "verts": 1610,
-   "tris": 1356,
+   "verts": 3753,
+   "tris": 2110,
    "tint": [],
    "note": "Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake",
    "lod": 0,
@@ -184,38 +184,38 @@
    "pack": "lma-hcm-conrua",
    "kind": "kit",
    "class": "landmark",
-   "radius": 28.503,
+   "radius": 28.728,
    "lods": [
     {
      "level": 0,
      "file": "lma-hcm-conrua.glb.gz",
-     "tris": 1356,
-     "verts": 1610,
-     "bytes": 14291,
+     "tris": 2110,
+     "verts": 3753,
+     "bytes": 43807,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hcm-conrua-l1.glb.gz",
-     "tris": 678,
-     "verts": 1018,
-     "bytes": 10641,
+     "tris": 1054,
+     "verts": 2173,
+     "bytes": 34432,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-conrua-l2.glb.gz",
-     "tris": 300,
-     "verts": 549,
-     "bytes": 5816,
+     "tris": 422,
+     "verts": 986,
+     "bytes": 17450,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hcm-conrua-l3.glb.gz",
-     "tris": 96,
-     "verts": 142,
-     "bytes": 2305,
+     "tris": 126,
+     "verts": 250,
+     "bytes": 6038,
      "screen": 0
     }
    ]

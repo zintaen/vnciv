@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "ships.glb.gz",
-  "bytes": 239308,
+  "bytes": 239380,
   "glb_bytes": 625380,
   "assets": [
    "ship_container",
@@ -864,7 +864,7 @@
      "file": "ships.glb.gz",
      "tris": 2472,
      "verts": 3391,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -872,7 +872,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 1236,
      "verts": 2380,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -880,7 +880,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 494,
      "verts": 805,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -888,7 +888,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 288,
      "verts": 557,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -904,7 +904,7 @@
      "file": "ships.glb.gz",
      "tris": 2108,
      "verts": 2166,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -912,7 +912,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 1054,
      "verts": 1298,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -920,7 +920,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 420,
      "verts": 737,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -928,7 +928,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 238,
      "verts": 481,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -944,7 +944,7 @@
      "file": "ships.glb.gz",
      "tris": 1270,
      "verts": 1361,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -952,7 +952,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 634,
      "verts": 811,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -960,7 +960,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 254,
      "verts": 398,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -968,7 +968,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 120,
      "verts": 219,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -984,7 +984,7 @@
      "file": "ships.glb.gz",
      "tris": 1780,
      "verts": 2130,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -992,7 +992,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 890,
      "verts": 1146,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -1000,7 +1000,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 356,
      "verts": 625,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -1008,7 +1008,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 240,
      "verts": 455,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -1024,7 +1024,7 @@
      "file": "ships.glb.gz",
      "tris": 2520,
      "verts": 3492,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -1032,7 +1032,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 1260,
      "verts": 2301,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -1040,7 +1040,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 504,
      "verts": 771,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -1048,7 +1048,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 288,
      "verts": 513,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -1064,7 +1064,7 @@
      "file": "ships.glb.gz",
      "tris": 1156,
      "verts": 1262,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -1072,7 +1072,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 578,
      "verts": 1009,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -1080,7 +1080,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 230,
      "verts": 382,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -1088,7 +1088,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 180,
      "verts": 335,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -1104,7 +1104,7 @@
      "file": "ships.glb.gz",
      "tris": 1488,
      "verts": 2450,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -1112,7 +1112,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 1140,
      "verts": 1894,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     }
    ]
@@ -1128,7 +1128,7 @@
      "file": "ships.glb.gz",
      "tris": 976,
      "verts": 1284,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -1136,7 +1136,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 488,
      "verts": 844,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -1144,7 +1144,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 336,
      "verts": 557,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -1152,7 +1152,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 324,
      "verts": 566,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -1168,7 +1168,7 @@
      "file": "ships.glb.gz",
      "tris": 2900,
      "verts": 5292,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -1176,7 +1176,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 2436,
      "verts": 4819,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -1184,7 +1184,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 2400,
      "verts": 4745,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -1192,7 +1192,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 252,
      "verts": 449,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]
@@ -1208,7 +1208,7 @@
      "file": "ships.glb.gz",
      "tris": 1460,
      "verts": 2304,
-     "bytes": 239308,
+     "bytes": 239380,
      "screen": 0.25
     },
     {
@@ -1216,7 +1216,7 @@
      "file": "lod/ships-l1.glb.gz",
      "tris": 730,
      "verts": 1191,
-     "bytes": 165777,
+     "bytes": 165766,
      "screen": 0.1
     },
     {
@@ -1224,7 +1224,7 @@
      "file": "lod/ships-l2.glb.gz",
      "tris": 292,
      "verts": 492,
-     "bytes": 89662,
+     "bytes": 89105,
      "screen": 0.04
     },
     {
@@ -1232,7 +1232,7 @@
      "file": "lod/ships-l3.glb.gz",
      "tris": 240,
      "verts": 414,
-     "bytes": 42335,
+     "bytes": 42346,
      "screen": 0
     }
    ]

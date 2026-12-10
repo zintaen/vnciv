@@ -37,7 +37,7 @@ def lma_thienmu(A, L):
     bronze = mat_add("hue_bronze", "#5d4a2c", 0.45, 0.8, "metal")
     gilt = mat_add("hue_gilt", "#b8913c", 0.35, 0.8, "gilt")
     stele = mat_add("hue_stele_stone", "#6d6a63", 0.85, 0.0, "stone")
-    opening = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
+    open_c = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
 
     # the forecourt: stone slabs between the footways, a kerb, the steps down to the river in front
     A.add(box(46.0, 0.25, 42.0), slab, F @ M(0, 0.12, 0.5))
@@ -52,7 +52,7 @@ def lma_thienmu(A, L):
         A.add(box(0.75, 5.6, 0.75), plaster, F @ M(x, 3.65, 20.2), bev=0.04)
         A.add(box(0.75, 0.8, 0.77), stain, F @ M(x, 1.25, 20.2))
         A.add(box(1.0, 0.3, 1.0), trim, F @ M(x, 6.55, 20.2))
-        A.add(lathe([(0.42, 0), (0.5, 0.35), (0.3, 0.85), (0.02, 1.2)], 8), trim, F @ M(x, 6.7, 20.2))
+        A.add(lathe([(0.42, 0), (0.5, 0.35), (0.3, 0.85), (0.02, 1.2)], 16), trim, F @ M(x, 6.7, 20.2))
 
     # the tower: an octagonal stone platform with a low balustrade, seven tiers of plaster on brick, each with a
     # projecting cornice and a small tiled pent; arched niches with seated Buddha forms
@@ -74,27 +74,25 @@ def lma_thienmu(A, L):
               trim, F, flat=True)
         A.add(lathe([(r + 0.55, y + h - 0.12), (r + 0.55, y + h - 0.02), (r * 0.9, y + h + 0.32)], 8, pi / 8), roofc, F, flat=True)
         ap = r * cos(pi / 8)
-        for k in range(8):  # niches on every face: the first tier's front one the door; Buddha forms in the others
+        for k in range(8):  # recessed niches on every face: the first tier's front one the door; Buddha forms in the others
             a = k * pi / 4
             door = t == 0 and k == 0
             nh, nw = (2.2, 1.2) if door else (h * 0.42, 0.55 if t else 0.7)
             ny = y + (nh / 2 + 0.2 if door else h * 0.36)
             m = F @ M(0, 0, 0, 0, a, 0)
-            A.add(box(nw + 0.24, nh + 0.2, 0.1), trim, m @ M(0, ny + 0.05, ap * 0.985 + 0.02))  # the frame
-            A.add(box(nw, nh, 0.14), opening, m @ M(0, ny, ap * 0.985 + 0.03))
-            A.add(cyl(nw / 2, nw / 2, 0.14, 8), opening, m @ M(0, ny + nh / 2, ap * 0.985 + 0.03, pi / 2, 0, 0))
-            A.add(cyl(nw / 2 + 0.12, nw / 2 + 0.12, 0.1, 8), trim, m @ M(0, ny + nh / 2, ap * 0.985 + 0.02, pi / 2, 0, 0))
-            if not door and k % 2 == 0:  # a seated Buddha (simple: a base, the body, the head)
-                A.add(box(nw * 0.6, 0.12, 0.2), gilt, m @ M(0, ny - nh / 2 + 0.08, ap * 0.985 + 0.06))
-                A.add(sphere(nw * 0.24, 6, 4), gilt, m @ M(0, ny - nh / 2 + 0.3, ap * 0.985 + 0.07, 0, 0, 0, 1, 1.1, 0.6))
-                A.add(sphere(nw * 0.12, 6, 4), gilt, m @ M(0, ny - nh / 2 + 0.58, ap * 0.985 + 0.07))
+            opening(A, m @ M(0, 0, ap * 0.985), 0, ny - nh / 2, nw, nh + nw / 2, open_c, trim,
+                    seg=16, d=0.14, fw=0.12, sill=False)
+            if not door and k % 2 == 0:  # a seated Buddha tucked inside the recessed niche
+                A.add(box(nw * 0.6, 0.12, 0.18), gilt, m @ M(0, ny - nh / 2 + 0.08, ap * 0.985 + 0.06))
+                A.add(sphere(nw * 0.24, 12, 6), gilt, m @ M(0, ny - nh / 2 + 0.3, ap * 0.985 + 0.07, 0, 0, 0, 1, 1.1, 0.6))
+                A.add(sphere(nw * 0.12, 12, 6), gilt, m @ M(0, ny - nh / 2 + 0.58, ap * 0.985 + 0.07))
         y += h + 0.3
     A.add(lathe([(1.4, y - 0.3), (1.0, y + 0.15), (0.6, y + 0.55)], 8, pi / 8), roofc, F)  # the top cap,
-    A.add(lathe([(0.45, y + 0.55), (0.6, y + 0.8), (0.55, y + 1.0), (0.3, y + 1.4), (0.38, y + 1.6), (0.18, y + 1.9)], 10), bronze, F)
-    A.add(cyl(0.05, 0.1, 0.9, 6), gilt, F @ M(0, y + 2.35, 0))  # the bronze gourd (bầu) and its spike
+    A.add(lathe([(0.45, y + 0.55), (0.6, y + 0.8), (0.55, y + 1.0), (0.3, y + 1.4), (0.38, y + 1.6), (0.18, y + 1.9)], 16), bronze, F)
+    A.add(cyl(0.05, 0.1, 0.9, 16), gilt, F @ M(0, y + 2.35, 0))  # the bronze gourd (bầu) and its spike
 
     def house(cx, cz, w, wall_h, roof_h, door_w, rot=0.0, orn="gourd"):
-        """A square plastered house: damp plinth, ochre walls, red door, an âm-dương tile hip roof."""
+        """A square plastered house: damp plinth, ochre walls, recessed red door, an âm-dương tile hip roof."""
         m = F @ M(cx, 0, cz, 0, rot, 0)
         A.add(box(w + 0.6, 0.45, w + 0.6), step, m @ M(0, 0.22, 0), bev=0.04)
         A.add(box(w, wall_h, w), plaster, m @ M(0, 0.45 + wall_h / 2, 0), bev=0.03)
@@ -102,8 +100,8 @@ def lma_thienmu(A, L):
         A.add(box(w + 0.2, 0.25, w + 0.2), trim, m @ M(0, 0.45 + wall_h - 0.1, 0))
         for k in range(4):
             mk = m @ M(0, 0, 0, 0, k * pi / 2, 0)
-            A.add(box(door_w, wall_h * 0.62, 0.08), red if k == 0 else opening, mk @ M(0, 0.45 + wall_h * 0.31, w / 2 + 0.02))
-            A.add(box(door_w + 0.3, 0.18, 0.1), trim, mk @ M(0, 0.45 + wall_h * 0.64, w / 2 + 0.03))
+            recessed_rect(A, mk @ M(0, 0, w / 2), 0, 0.45, door_w, wall_h * 0.62,
+                          red if k == 0 else open_c, trim, d=0.12, fw=0.12, sill=False)
         hue_roof(A, roofc, w, w, roof_h, m @ M(0, 0.45 + wall_h, 0), eave=0.7, lift=0.35, orn=orn)
         return m
 
@@ -114,7 +112,7 @@ def lma_thienmu(A, L):
         cx, cz = sum(xs) / len(xs), sum(zs) / len(zs)
         w = max(3.2, min(max(xs) - min(xs), max(zs) - min(zs)))
         m = house(cx, cz, w, 2.8, 1.8, w * 0.5)
-        A.add(sphere(0.7, 8, 5), stele, m @ M(0, 0.7, 0.2, 0, 0, 0, 0.8, 0.45, 1.2))  # the tortoise
+        A.add(sphere(0.7, 16, 10), stele, m @ M(0, 0.7, 0.2, 0, 0, 0, 0.8, 0.45, 1.2))  # the tortoise
         A.add(box(w * 0.3, 1.9, 0.22), stele, m @ M(0, 1.6, 0.1), bev=0.03)
     # the two hexagonal pavilions on stone bases: six red columns, a tiled hexagonal roof with corner hooks; the one
     # west of the axis hangs the 1710 bell, the other keeps a stele on a tortoise
@@ -126,8 +124,8 @@ def lma_thienmu(A, L):
         for k in range(6):
             a = k * pi / 3
             px, pz = cx + sin(a) * (r - 0.2), cz + cos(a) * (r - 0.2)
-            A.add(cyl(0.22, 0.24, 0.3, 8), step, F @ M(px, 0.6, pz))  # the column base
-            A.add(cyl(0.14, 0.15, 2.6, 8), red, F @ M(px, 1.95, pz))
+            A.add(cyl(0.22, 0.24, 0.3, 16), step, F @ M(px, 0.6, pz))  # the column base
+            A.add(cyl(0.14, 0.15, 2.6, 16), red, F @ M(px, 1.95, pz))
             b = a + pi / 6  # a lattice fascia between the columns
             A.add(box(2 * (r - 0.2) * sin(pi / 6) - 0.25, 0.35, 0.08), wood, F @ M(cx + sin(b) * (r - 0.2) * cos(pi / 6), 3.05, cz + cos(b) * (r - 0.2) * cos(pi / 6), 0, b, 0))
         A.add(cyl(r + 0.1, r + 0.1, 0.25, 6), wood, F @ M(cx, 3.35, cz))
@@ -135,17 +133,17 @@ def lma_thienmu(A, L):
         for k in range(6):  # the hip ridges and corner hooks
             a = k * pi / 3
             A.add(sweep([(cx + sin(a) * 0.2, 5.15, cz + cos(a) * 0.2), (cx + sin(a) * r * 0.6, 4.2, cz + cos(a) * r * 0.6),
-                         (cx + sin(a) * (r + 0.9), 3.6, cz + cos(a) * (r + 0.9))], [0.07, 0.07, 0.06], 5), HUE_RIDGE, F)
+                         (cx + sin(a) * (r + 0.9), 3.6, cz + cos(a) * (r + 0.9))], [0.07, 0.07, 0.06], 16), HUE_RIDGE, F)
             hue_hook(A, HUE_RIDGE, F @ M(cx + sin(a) * (r + 0.9), 3.6, cz + cos(a) * (r + 0.9), 0, a - pi / 2, 0), 0.4)
         hue_ornament(A, F @ M(cx, 5.2, cz), "gourd", 0.7, gilt)
         if cx < 0:  # the bell
-            A.add(lathe([(0.0, 1.3), (0.62, 1.32), (0.6, 1.6), (0.52, 2.4), (0.45, 2.8), (0.0, 2.85)], 12), bronze, F @ M(cx, 0, cz))
+            A.add(lathe([(0.0, 1.3), (0.62, 1.32), (0.6, 1.6), (0.52, 2.4), (0.45, 2.8), (0.0, 2.85)], 20), bronze, F @ M(cx, 0, cz))
             A.add(box(0.12, 0.4, 0.12), bronze, F @ M(cx, 3.0, cz))
         else:
-            A.add(sphere(0.6, 8, 5), stele, F @ M(cx, 0.8, cz, 0, 0, 0, 0.8, 0.45, 1.2))
+            A.add(sphere(0.6, 16, 10), stele, F @ M(cx, 0.8, cz, 0, 0, 0, 0.8, 0.45, 1.2))
             A.add(box(0.75, 1.7, 0.2), stele, F @ M(cx, 1.65, cz), bev=0.03)
 
-    # the tam quan behind the tower: plastered piers, three red doors, a raised middle roof with the dragons and sun
+    # the tam quan behind the tower: plastered piers, three recessed red doors, a raised middle roof
     g = uv(way("thienmu", "way/1205452741"))
     gx, gz = sum(x for x, _ in g) / len(g), sum(z for _, z in g) / len(g)
     G = F @ M(gx, 0, gz)
@@ -154,15 +152,15 @@ def lma_thienmu(A, L):
     A.add(box(11.42, 0.7, 3.62), plinth, G @ M(0, 0.85, 0))
     for x, w, h in ((0, 2.0, 3.0), (-3.6, 1.4, 2.4), (3.6, 1.4, 2.4)):
         for s in (1, -1):
-            A.add(box(w, h, 0.1), red, G @ M(x, 0.5 + h / 2, s * 1.82))
-            A.add(box(w + 0.4, 0.3, 0.12), trim, G @ M(x, 0.5 + h + 0.2, s * 1.83))
+            recessed_rect(A, G @ M(0, 0, s * 1.80, 0, 0 if s > 0 else pi, 0), s * x, 0.5, w, h, red, trim, d=0.14, fw=0.16, sill=False)
             A.add(box(w * 0.7, 0.45, 0.1), gilt if x == 0 else trim, G @ M(x, 0.5 + h + 0.65, s * 1.84))  # the boards
     for x in (-5.0, -2.3, 2.3, 5.0):  # pilasters
         A.add(box(0.5, 4.2, 3.75), trim, G @ M(x, 0.5 + 2.1, 0))
     hue_roof(A, roofc, 3.6, 11.4, 1.6, G @ M(0, 4.7, 0, 0, pi / 2, 0), eave=0.8, lift=0.35, orn=None)
     A.add(box(4.2, 1.6, 3.0), plaster, G @ M(0, 5.8, 0))
     for s in (1, -1):
-        A.add(box(1.8, 0.8, 0.08), wood, G @ M(0, 5.8, s * 1.52))  # the upper storey's lattice
+        recessed_rect(A, G @ M(0, 0, s * 1.50, 0, 0 if s > 0 else pi, 0), 0, 5.4, 1.8, 0.8,
+                      "dark_opening", wood, d=0.14, fw=0.10, sill=True, mullion=True)  # the upper storey's recessed lattice
     hue_roof(A, roofc, 3.0, 4.2, 1.4, G @ M(0, 6.6, 0, 0, pi / 2, 0), eave=0.7, lift=0.35, orn="dragons")
 
     # trees round the forecourt (pines on the river side, frangipani by the pavilions): places estimated

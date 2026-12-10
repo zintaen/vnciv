@@ -127,52 +127,18 @@ def vh_sub(A, fn, m):
 
 
 def vh_rider(A, z, seat, helmet="#c0392b", reach=0.5, bar_y=1.0, lean=0.18, hat="helmet", t_shirt=2, shirt=W):  # noqa: F821
-    """vnkit.py rider() at about half the triangles (same pose and anchors: head at seat+0.86, hands at ±0.22, bar_y,
-    z+reach), for map-size packs."""
-    A.add(capsule(0.19, 0.26, 8, 2), shirt, M(0, seat + 0.36, z, -lean, 0, 0, 1, 1, 0.82), tint=t_shirt)  # noqa: F821
-    A.add(sphere(0.17, 8, 5), SKIN, M(0, seat + 0.86, z + 0.06))  # noqa: F821
-    if hat == "helmet":
-        A.add(sphere(0.195, 8, 4, y0=-0.05), helmet, M(0, seat + 0.9, z + 0.04, -0.2))  # noqa: F821
-    elif hat == "nonla":
-        A.add(cone(0.4, 0.25, 10), "#e9d8a6", M(0, seat + 1.08, z + 0.04))  # noqa: F821
-    for sx in (1, -1):
-        a, b = (sx * 0.2, seat + 0.55, z + 0.05), (sx * 0.22, bar_y, z + reach)
-        mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.04, (a[2] + b[2]) / 2)
-        A.add(sweep([a, mid, b], [0.06, 0.055, 0.05], 5), shirt, tint=t_shirt)  # noqa: F821
-        A.add(sphere(0.05, 5, 3), SKIN, M(*b))  # noqa: F821
-        A.add(sweep([(sx * 0.12, seat + 0.08, z - 0.05), (sx * 0.15, seat + 0.1, z + 0.32), (sx * 0.17, 0.32, z + 0.42)],  # noqa: F821
-                    [0.08, 0.075, 0.06], 5), "#2f3a4f")
-        A.add(box(0.1, 0.07, 0.22), DARK, M(sx * 0.17, 0.28, z + 0.48))  # noqa: F821
+    """MakeHuman seated rider with hands on the grips."""
+    mh_rider(A, z, seat, helmet=helmet, reach=reach, bar_y=bar_y, lean=lean, hat=hat, t_shirt=t_shirt, shirt=shirt, target_tris=320)  # noqa: F821
 
 
 def vh_walker(A, top=W, bottom=W, t_top=1, t_bot=2, hat="nonla"):  # noqa: F821
-    """A lean standing figure (~1.6 m, person()'s chibi proportions at fewer triangles), facing +z, arms down."""
-    for sx in (1, -1):
-        A.add(capsule(0.1, 0.32, 6, 2), bottom, M(sx * 0.1, 0.31, 0), tint=t_bot)  # noqa: F821
-        A.add(box(0.14, 0.08, 0.26), DARK, M(sx * 0.1, 0.04, 0.04))  # noqa: F821
-        A.add(capsule(0.065, 0.24, 6, 2), top, M(sx * 0.27, 0.86, 0, 0, 0, sx * 0.12), tint=t_top)  # noqa: F821
-        A.add(sphere(0.065, 5, 3), SKIN, M(sx * 0.31, 0.64, 0))  # noqa: F821
-    A.add(capsule(0.2, 0.26, 8, 2), top, M(0, 0.82, 0, 0, 0, 0, 1, 1, 0.82), tint=t_top)  # noqa: F821
-    A.add(sphere(0.3, 8, 6), SKIN, M(0, 1.36, 0, 0, 0, 0, 1, 0.94, 0.96))  # noqa: F821
-    A.add(sphere(0.315, 8, 4, y0=-0.1), HAIR, M(0, 1.38, -0.02, -0.25))  # noqa: F821
-    for sx in (1, -1):
-        A.add(sphere(0.05, 4, 3), "#241c18", M(sx * 0.105, 1.35, 0.27, 0, 0, 0, 0.85, 1.15, 0.5))  # noqa: F821
-    if hat == "nonla":
-        A.add(cone(0.56, 0.34, 12), "#e9d8a6", M(0, 1.69, 0))  # noqa: F821
+    """MakeHuman standing figure facing +z."""
+    mh_figure(A, top=top, bottom=bottom, t_top=t_top, t_bot=t_bot, hat=hat, height=1.78 if hat == "nonla" else 1.66, target_tris=340)  # noqa: F821
 
 
 def vh_pillion(A, z, seat, shirt, helmet="#e8e4da", t=0, hair=False, legs="#2f3a4f"):
-    """A passenger sitting upright behind the rider, hands on the knees."""
-    A.add(capsule(0.18, 0.24, 8, 2), shirt, M(0, seat + 0.35, z, -0.1, 0, 0, 1, 1, 0.82), tint=t)  # noqa: F821
-    A.add(sphere(0.16, 8, 5), SKIN, M(0, seat + 0.82, z + 0.02))  # noqa: F821
-    if helmet:
-        A.add(sphere(0.185, 8, 4, y0=-0.05), helmet, M(0, seat + 0.86, z, -0.2))  # noqa: F821
-    if hair:
-        A.add(box(0.26, 0.3, 0.08), HAIR, M(0, seat + 0.62, z - 0.14))  # noqa: F821
-    for sx in (1, -1):
-        A.add(sweep([(sx * 0.12, seat + 0.08, z - 0.06), (sx * 0.16, seat + 0.1, z + 0.27), (sx * 0.2, 0.42, z + 0.34)],  # noqa: F821
-                    [0.075, 0.07, 0.06], 5), legs)
-        A.add(sweep([(sx * 0.2, seat + 0.55, z), (sx * 0.2, seat + 0.25, z + 0.18)], 0.05, 5), shirt, tint=t)  # noqa: F821
+    """MakeHuman seated passenger sitting upright behind the rider."""
+    mh_pillion(A, z=z, seat=seat, shirt=shirt, helmet=helmet, t=t, hair=hair, legs=legs, target_tris=300)  # noqa: F821
 
 
 # ------------------------------------------------------------------------------------------- two-wheelers -------
@@ -864,7 +830,7 @@ def veh_garbage_cart(A):
         vh_walker(s, W, W, t_top=2, t_bot=2)  # noqa: F821
         for y in (0.68, 0.98):
             s.add(cyl(0.205, 0.205, 0.05, 8), "#e8e8d8", M(0, y, 0, 0, 0, 0, 1, 1, 0.84))  # noqa: F821 reflective stripes
-        s.add(box(0.3, 0.14, 0.06), "#5a6a8a", M(0, 1.26, 0.26))  # noqa: F821 mask
+        s.add(box(0.14, 0.08, 0.04), "#5a6a8a", M(0, 1.48, 0.11))  # noqa: F821 mask
     vh_sub(A, worker, M(0, 0, -1.5))  # noqa: F821
     LIGHTS["veh_garbage_cart"] = {"head": [], "tail": [], "left": [], "right": []}  # noqa: F821
     vh_life("veh_garbage_cart", ["city", "town"], hours=[18, 23], share=0.01)

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-bacbophu.glb.gz",
-  "bytes": 28613,
-  "glb_bytes": 70004,
+  "bytes": 300562,
+  "glb_bytes": 1395584,
   "assets": [
    "lma_bacbophu"
   ]
@@ -13,12 +13,12 @@
    "size": [
     40.34,
     20.75,
-    53.48
+    53.72
    ],
    "min": [
     -15.632,
     0.0,
-    -25.116
+    -25.355
    ],
    "foot": [
     [
@@ -26,31 +26,39 @@
      -3.6
     ],
     [
+     -13.2,
+     -21.9
+    ],
+    [
+     -13.2,
+     -22.1
+    ],
+    [
+     -13.1,
+     -22.2
+    ],
+    [
      -13.0,
-     -22.0
+     -22.3
     ],
     [
-     -12.9,
-     -22.0
-    ],
-    [
-     1.7,
-     -26.5
+     1.6,
+     -26.8
     ],
     [
      1.8,
-     -26.5
+     -26.7
     ],
     [
-     8.2,
-     -7.8
+     1.9,
+     -26.7
     ],
     [
-     8.5,
-     -6.8
+     2.0,
+     -26.6
     ],
     [
-     9.6,
+     9.7,
      -3.4
     ],
     [
@@ -59,42 +67,55 @@
     ],
     [
      10.0,
+     -2.4
+    ],
+    [
+     10.1,
+     -2.0
+    ],
+    [
+     10.1,
      -1.9
     ],
     [
-     11.1,
-     1.6
+     16.4,
+     20.5
     ],
     [
-     11.3,
-     2.5
+     16.4,
+     20.6
+    ],
+    [
+     16.3,
+     20.8
     ],
     [
      16.2,
-     20.6
+     20.9
     ],
     [
-     16.1,
-     20.6
-    ],
-    [
-     1.5,
-     25.1
+     1.6,
+     25.4
     ],
     [
      1.4,
-     25.1
+     25.3
+    ],
+    [
+     1.3,
+     25.3
     ],
     [
      -10.7,
      12.7
     ]
    ],
-   "verts": 3546,
-   "tris": 1960,
+   "verts": 29399,
+   "tris": 16479,
    "tint": [],
    "note": "Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q10743330",
@@ -225,38 +246,38 @@
    "pack": "lma-hn-bacbophu",
    "kind": "kit",
    "class": "landmark",
-   "radius": 29.684,
+   "radius": 29.607,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-bacbophu.glb.gz",
-     "tris": 1960,
-     "verts": 3546,
-     "bytes": 28613,
+     "tris": 16479,
+     "verts": 29399,
+     "bytes": 300562,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-bacbophu-l1.glb.gz",
-     "tris": 1208,
-     "verts": 2046,
-     "bytes": 18602,
+     "tris": 8239,
+     "verts": 16816,
+     "bytes": 245984,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-bacbophu-l2.glb.gz",
-     "tris": 625,
-     "verts": 1011,
-     "bytes": 9968,
+     "tris": 3295,
+     "verts": 7493,
+     "bytes": 115897,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-bacbophu-l3.glb.gz",
-     "tris": 247,
-     "verts": 435,
-     "bytes": 4647,
+     "tris": 327,
+     "verts": 595,
+     "bytes": 10034,
      "screen": 0
     }
    ]

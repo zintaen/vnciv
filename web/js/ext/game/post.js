@@ -1,11 +1,12 @@
 // Role-play mode (G1.5): the post-processing chain of the WebGL renderer, drawn after the scene into half-float targets.
-// Desktop: depth-based ambient occlusion (half resolution, 12 samples), tilt-shift depth of field (the miniature look:
-// sharp around the player, softer in front and far away), bloom for the lights at night, colour grading (saturation,
-// a warm/cool balance by the hour, a vignette), then the renderer's ACES tone mapping and sRGB. Phones: no AO and no
-// multisampling (the light chain). Labels (layer 1) are drawn after it, sharp. All shaders are written here (no addons).
+// Desktop: 4x MSAA with depth resolve, Horizon/GTAO (half resolution) + 2-pass bilateral depth-aware blur, screen-space
+// contact shadows, tilt-shift depth of field (the miniature look: sharp around the player, softer in front and far away),
+// bloom for the lights at night, colour grading (saturation, a warm/cool balance by the hour, a vignette), then the
+// renderer's AgX tone mapping and sRGB. Phones: no AO and no multisampling (the light chain). Labels (layer 1) are drawn
+// after it, sharp. All shaders are written here (no addons).
 import {
   BufferAttribute, BufferGeometry, Color, DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, AdditiveBlending,
-  OrthographicCamera, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, WebGLRenderTarget,
+  OrthographicCamera, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, Vector3, WebGLRenderTarget,
 } from "../../vendor/three/three.module.js";
 
 const VERT = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -23,40 +24,158 @@ const UP = `uniform sampler2D src; uniform vec2 px; varying vec2 vUv;
     vec3 c = texture2D(src, vUv + vec2(-px.x, 0.0)).rgb + texture2D(src, vUv + vec2(px.x, 0.0)).rgb + texture2D(src, vUv + vec2(0.0, -px.y)).rgb + texture2D(src, vUv + vec2(0.0, px.y)).rgb;
     gl_FragColor = vec4(c * 0.25, 1.0);
   }`;
-// scalable ambient occlusion from depth alone (view positions rebuilt from the depth buffer)
+// Horizon-based GTAO over resolved view-space depth with interleaved gradient noise
 const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; uniform float radius; uniform float py; varying vec2 vUv;
-  vec3 at(vec2 uv) { float d = texture2D(tDepth, uv).x; vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  vec3 at(vec2 uv) { float d = texture2D(tDepth, clamp(uv, 0.0005, 0.9995)).x; vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
   void main() {
     float d0 = texture2D(tDepth, vUv).x;
     if (d0 >= 1.0) { gl_FragColor = vec4(1.0); return; }
-    vec3 P = at(vUv), e = vec3(1.0 / res, 0.0);
-    vec3 N = normalize(cross(at(vUv + e.xz) - P, at(vUv + e.zy) - P));
-    if (dot(N, P) > 0.0) N = -N;
-    float rpx = clamp(radius * py * 0.5 * res.y / -P.z, 3.0, 48.0);
-    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832, occ = 0.0;
-    for (int i = 0; i < 12; i++) {
-      float f = (float(i) + 0.5) / 12.0, a = n + float(i) * 2.39996;
-      vec3 v = at(vUv + vec2(cos(a), sin(a)) * f * rpx / res) - P;
-      float L2 = dot(v, v);
-      occ += max(0.0, dot(v, N) - 0.02 * -P.z) / (L2 + 0.05) * smoothstep(radius * radius * 4.0, 0.0, L2);
+    vec3 P = at(vUv);
+    vec2 e = 1.0 / res;
+    vec3 Px1 = at(vUv + vec2(e.x, 0.0)), Px0 = at(vUv - vec2(e.x, 0.0));
+    vec3 Py1 = at(vUv + vec2(0.0, e.y)), Py0 = at(vUv - vec2(0.0, e.y));
+    vec3 dPdx = abs(Px1.z - P.z) < abs(P.z - Px0.z) ? (Px1 - P) : (P - Px0);
+    vec3 dPdy = abs(Py1.z - P.z) < abs(P.z - Py0.z) ? (Py1 - P) : (P - Py0);
+    vec3 N = normalize(cross(dPdx, dPdy));
+    vec3 V = normalize(-P);
+    if (dot(N, V) < 0.0) N = -N;
+    float rpx = clamp(radius * py * 0.5 * res.y / max(-P.z, 0.1), 3.0, 44.0);
+    float n1 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float n2 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(17.0, 31.0), vec2(0.06711056, 0.00583715))));
+    float vis = 0.0;
+    for (int s = 0; s < 3; s++) {
+      float phi = (float(s) + n1) * 1.04719755;
+      vec2 dir = vec2(cos(phi), sin(phi));
+      float hCos1 = -1.0, hCos2 = -1.0;
+      for (int k = 1; k <= 3; k++) {
+        float sf = (float(k) - 0.5 + 0.5 * n2) / 3.0;
+        vec2 off = dir * (sf * sf * rpx * e);
+        vec3 s1 = at(vUv + off) - P;
+        float d1 = length(s1);
+        float f1 = smoothstep(radius * 2.4, radius * 0.35, d1);
+        hCos1 = max(hCos1, mix(-1.0, clamp(dot(s1, V) / max(d1, 1e-4), -1.0, 1.0), f1));
+        vec3 s2 = at(vUv - off) - P;
+        float d2 = length(s2);
+        float f2 = smoothstep(radius * 2.4, radius * 0.35, d2);
+        hCos2 = max(hCos2, mix(-1.0, clamp(dot(s2, V) / max(d2, 1e-4), -1.0, 1.0), f2));
+      }
+      vec3 sliceDir = vec3(dir, 0.0);
+      vec3 orthoDir = sliceDir - dot(sliceDir, V) * V;
+      float orthoLen = length(orthoDir);
+      vec3 orthoN = orthoLen > 1e-4 ? orthoDir / orthoLen : sliceDir;
+      vec3 axis = normalize(cross(sliceDir, V) + vec3(0.0, 0.0, 1e-5));
+      vec3 projN = N - axis * dot(N, axis);
+      float projLen = length(projN);
+      float cosN = projLen > 1e-4 ? clamp(dot(projN, V) / projLen, -1.0, 1.0) : 1.0;
+      float signN = dot(orthoN, projN) >= 0.0 ? 1.0 : -1.0;
+      float nAngle = signN * acos(cosN);
+      float h1 = min(acos(clamp(hCos1, -1.0, 1.0)), nAngle + 1.5707963);
+      float h2 = max(-acos(clamp(hCos2, -1.0, 1.0)), nAngle - 1.5707963);
+      float sv = 0.25 * (
+        (-cos(2.0 * h1 - nAngle) + cos(nAngle) + 2.0 * h1 * sin(nAngle)) +
+        (-cos(2.0 * h2 - nAngle) + cos(nAngle) + 2.0 * h2 * sin(nAngle))
+      );
+      float nv = max(cos(nAngle) + nAngle * sin(nAngle), 1e-4);
+      vis += clamp(sv / nv, 0.0, 1.0);
     }
-    gl_FragColor = vec4(vec3(clamp(1.0 - occ * radius * 0.16, 0.0, 1.0)), 1.0);
+    vis = pow(clamp(vis / 3.0, 0.0, 1.0), 1.15);
+    vis = mix(vis, 1.0, smoothstep(180.0, 420.0, -P.z));
+    gl_FragColor = vec4(vec3(vis), 1.0);
   }`;
-const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
-  uniform vec2 aoPx; uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
-  uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
+// separable bilateral depth-aware blur (prevents dark halos across depth discontinuities)
+const AO_BLUR = `uniform sampler2D tAO; uniform sampler2D tDepth; uniform vec2 dir; uniform float near; uniform float far; varying vec2 vUv;
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   void main() {
+    float d0 = texture2D(tDepth, vUv).x;
+    if (d0 >= 1.0) { gl_FragColor = vec4(1.0); return; }
+    float z0 = viewZ(d0), sum = 0.0, wSum = 0.0;
+    float normZ = max(0.18, 0.035 * z0);
+    for (int i = -3; i <= 3; i++) {
+      vec2 suv = clamp(vUv + dir * float(i), 0.0005, 0.9995);
+      float sd = texture2D(tDepth, suv).x;
+      float dz = (sd >= 1.0 ? 1e4 : abs(viewZ(sd) - z0)) / normZ;
+      float w = exp(-0.18 * float(i * i) - dz * dz * 1.5);
+      sum += texture2D(tAO, suv).r * w;
+      wSum += w;
+    }
+    gl_FragColor = vec4(vec3(sum / max(wSum, 1e-4)), 1.0);
+  }`;
+const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
+  uniform mat4 proj; uniform mat4 projInv; uniform vec2 res; uniform vec3 uSunView; uniform float uSunUp;
+  uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
+  uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
+  float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
+  vec3 viewP(vec2 uv, float d) { vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  float fxLuma(vec3 rgb) { vec3 r = max(rgb, 0.0); return dot(r / (1.0 + r), vec3(0.299, 0.587, 0.114)); }
+  void main() {
     vec3 c = texture2D(tScene, vUv).rgb;
+    vec2 e = 1.0 / res;
+    // high-contrast silhouette FXAA: tames isolated 1px aliased edges without blurring road/paving/facade textures
+    {
+      float lC = fxLuma(c);
+      float lN = fxLuma(texture2D(tScene, vUv + vec2(0.0, e.y)).rgb);
+      float lS = fxLuma(texture2D(tScene, vUv - vec2(0.0, e.y)).rgb);
+      float lE = fxLuma(texture2D(tScene, vUv + vec2(e.x, 0.0)).rgb);
+      float lW = fxLuma(texture2D(tScene, vUv - vec2(e.x, 0.0)).rgb);
+      float lMin = min(lC, min(min(lN, lS), min(lE, lW)));
+      float lMax = max(lC, max(max(lN, lS), max(lE, lW)));
+      float lRange = lMax - lMin;
+      if (lRange > max(0.075, lMax * 0.16)) {
+        float lNW = fxLuma(texture2D(tScene, vUv + vec2(-e.x, e.y)).rgb);
+        float lNE = fxLuma(texture2D(tScene, vUv + vec2(e.x, e.y)).rgb);
+        float lSW = fxLuma(texture2D(tScene, vUv + vec2(-e.x, -e.y)).rgb);
+        float lSE = fxLuma(texture2D(tScene, vUv + vec2(e.x, -e.y)).rgb);
+        float lNS = lN + lS, lEW = lE + lW;
+        float edgeH = abs(lNW + lNE - 2.0 * lN) + 2.0 * abs(lEW - 2.0 * lC) + abs(lSW + lSE - 2.0 * lS);
+        float edgeV = abs(lNW + lSW - 2.0 * lW) + 2.0 * abs(lNS - 2.0 * lC) + abs(lNE + lSE - 2.0 * lE);
+        bool isHoriz = edgeH >= edgeV;
+        float g1 = abs((isHoriz ? lN : lE) - lC), g2 = abs((isHoriz ? lS : lW) - lC);
+        vec2 off = isHoriz ? vec2(0.0, (g1 >= g2 ? 1.0 : -1.0) * e.y) : vec2((g1 >= g2 ? 1.0 : -1.0) * e.x, 0.0);
+        float lAvg = (2.0 * (lNS + lEW) + lNW + lNE + lSW + lSE) / 12.0;
+        float subpix = smoothstep(0.14, 1.0, clamp(abs(lAvg - lC) / max(lRange, 1e-4), 0.0, 1.0));
+        if (subpix > 0.01) c = mix(c, texture2D(tScene, vUv + off * (subpix * 0.75)).rgb, 0.68 * subpix);
+      }
+    }
+    float d0 = texture2D(tDepth, vUv).x;
+    float z = viewZ(d0);
     if (useAO > 0.5) {
-      float ao = (texture2D(tAO, vUv + vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv - vec2(aoPx.x, 0.0)).r + texture2D(tAO, vUv + vec2(0.0, aoPx.y)).r + texture2D(tAO, vUv - vec2(0.0, aoPx.y)).r) * 0.25;
+      float ao = texture2D(tAO, vUv).r;
       c *= mix(1.0, ao, useAO);
     }
+    // screen-space contact shadows (~1 m max range along projected sun vector)
+    if (useAO > 0.5 && uSunUp > 0.01 && d0 < 1.0 && z < 75.0) {
+      vec3 P = viewP(vUv, d0);
+      float dx1 = texture2D(tDepth, vUv + vec2(e.x, 0.0)).x, dy1 = texture2D(tDepth, vUv + vec2(0.0, e.y)).x;
+      vec3 N = normalize(cross(viewP(vUv + vec2(e.x, 0.0), dx1) - P, viewP(vUv + vec2(0.0, e.y), dy1) - P));
+      if (dot(N, -P) < 0.0) N = -N;
+      float slope = smoothstep(-0.05, 0.18, dot(N, uSunView));
+      if (slope > 0.01) {
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float cs = 0.0;
+        for (int i = 0; i < 8; i++) {
+          float t = 0.95 * (float(i) + 0.35 + 0.65 * ign) / 8.0;
+          vec3 rp = P + uSunView * t;
+          vec4 cl = proj * vec4(rp, 1.0);
+          if (cl.w <= 0.001) break;
+          vec2 suv = (cl.xy / cl.w) * 0.5 + 0.5;
+          if (suv.x <= 0.0 || suv.x >= 1.0 || suv.y <= 0.0 || suv.y >= 1.0) break;
+          float sd = texture2D(tDepth, suv).x;
+          if (sd < 1.0) {
+            float sz = viewZ(sd);
+            float delta = -rp.z - sz;
+            float bias = 0.025 + 0.003 * sz;
+            float thick = 0.16 + 0.018 * sz;
+            if (delta > bias && delta < thick) cs = max(cs, 1.0 - float(i) / 8.0);
+          }
+        }
+        float csFade = 1.0 - smoothstep(45.0, 75.0, z);
+        c *= 1.0 - 0.36 * cs * slope * csFade * uSunUp;
+      }
+    }
     // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
-    float z = viewZ(texture2D(tDepth, vUv).x);
-    float coc = max(smoothstep(max(focus * 1.8, 40.0), max(focus * 7.0, 300.0), z), smoothstep(focus * 0.5, focus * 0.2, z) * 0.45); // (the street ahead stays sharp from a camera close behind the player: blur from 40 m)
+    float coc = max(smoothstep(max(focus * 2.5, 90.0), max(focus * 9.0, 420.0), z), smoothstep(focus * 0.3, focus * 0.1, z) * 0.3);
     coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
-    c = mix(c, texture2D(tH2, vUv).rgb, smoothstep(0.0, 0.5, coc));
+    c = mix(c, texture2D(tH2, vUv).rgb, smoothstep(0.08, 0.65, coc));
     c = mix(c, texture2D(tH4, vUv).rgb, smoothstep(0.45, 1.0, coc));
     c += texture2D(tBloom, vUv).rgb * bloom;
     // grading in linear light: saturation, a colour balance by the hour, a soft vignette (tone mapping comes after)
@@ -70,8 +189,8 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
   }`;
 
 /**
- * The chain for `renderer`. Returns {render(scene, camera, focus, labels), setSize(w, h), setNight(f),
- * dispose()}; focus = the camera's distance to the player (m), labels = draw layer 1 after the chain.
+ * The chain for `renderer`. Returns {render(scene, camera, focus, labels), setSize(w, h), setNight(f), setSun(dir, up),
+ * setFx(o), dispose()}; focus = the camera's distance to the player (m), labels = draw layer 1 after the chain.
  */
 export function postChain(renderer) {
   const tri = new BufferGeometry();
@@ -80,25 +199,29 @@ export function postChain(renderer) {
   quad.frustumCulled = false;
   const mat = (frag, u, o = {}) => new ShaderMaterial({ vertexShader: VERT, fragmentShader: frag, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, ...o });
   const rt = (o = {}) => new WebGLRenderTarget(1, 1, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, ...o });
-  // 2x multisampling, not 4x: 4x on this half-float target was ~150 MB of GPU memory on a Retina view; 2x keeps thin
-  // lines (a stop line 50 m off) whole. No smoothing pass in the composite: it blurred texture detail (#121)
-  const sceneRT = rt({ depthBuffer: true, samples: 2 });
+  // 4x MSAA with resolved single-sample depthTexture (gl.blitFramebuffer(..., DEPTH_BUFFER_BIT, NEAREST) via resolveDepthBuffer)
+  const maxSamples = renderer.capabilities?.maxSamples ?? 4;
+  const sceneRT = rt({ depthBuffer: true, resolveDepthBuffer: true, samples: Math.min(4, maxSamples) });
   sceneRT.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
   sceneRT.depthTexture.minFilter = sceneRT.depthTexture.magFilter = NearestFilter;
-  const aoRT = rt({ type: UnsignedByteType });
+  const aoRT = rt({ type: UnsignedByteType }), aoRT2 = rt({ type: UnsignedByteType });
   const h2 = rt(), h4 = rt(), b8 = rt(), b16 = rt(), b32 = rt();
   const down = mat(DOWN, { src: { value: null }, px: { value: new Vector2() }, thr: { value: 0 } });
   const up = mat(UP, { src: { value: null }, px: { value: new Vector2() } }, { blending: AdditiveBlending });
-  const ao = mat(AO, { tDepth: { value: sceneRT.depthTexture }, projInv: { value: new Matrix4() }, res: { value: new Vector2() }, radius: { value: 1.4 }, py: { value: 1 } });
+  const ao = mat(AO, { tDepth: { value: sceneRT.depthTexture }, projInv: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, radius: { value: 1.4 }, py: { value: 1 } });
+  const aoBlur = mat(AO_BLUR, { tAO: { value: null }, tDepth: { value: sceneRT.depthTexture }, dir: { value: new Vector2() }, near: { value: 0.5 }, far: { value: 1000 } });
+  const sunWorld = new Vector3(0.4, 0.8, 0.3);
+  let sunSet = false;
   const comp = mat(COMP, {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT.texture }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
-    aoPx: { value: new Vector2() }, useAO: { value: 0.85 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: 1 }, bloom: { value: 0.6 },
+    proj: { value: new Matrix4() }, projInv: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, uSunView: { value: new Vector3(0.4, 0.8, 0.3) }, uSunUp: { value: 1 },
+    useAO: { value: 0.85 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: 1 }, bloom: { value: 0.6 },
     sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
-  let thr = 1.6, aoOn = true, bloomK = 1, nf = 0, df = 0;
+  let thr = 1.6, aoOn = true, bloomK = 1, nf = 0, df = 0, aoW = 1, aoH = 1;
   return {
     /** The look (look/shade.js): ao on/off, dof strength, tilt = the miniature's top/bottom blur, bloom
      * scale, vignette. Values left out are kept. */
@@ -109,12 +232,19 @@ export function postChain(renderer) {
       if (bloom != null) { bloomK = bloom; this.setNight(nf, df); }
       if (vignette != null) comp.uniforms.vignette.value = vignette;
     },
+    setSun(dir, upVal = 1) {
+      if (dir) sunWorld.copy(dir).normalize();
+      comp.uniforms.uSunUp.value = upVal;
+      sunSet = true;
+    },
     setSize(w, h) {
       const pr = renderer.getPixelRatio(), W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
       sceneRT.setSize(W, H);
       const s = (k) => [Math.max(1, Math.round(W / k)), Math.max(1, Math.round(H / k))];
-      aoRT?.setSize(...s(2)); h2.setSize(...s(2)); h4.setSize(...s(4)); b8.setSize(...s(8)); b16.setSize(...s(16)); b32.setSize(...s(32));
-      ao.uniforms.res.value.set(...s(2)); comp.uniforms.aoPx.value.set(1 / s(2)[0], 1 / s(2)[1]);
+      [aoW, aoH] = s(2);
+      aoRT.setSize(aoW, aoH); aoRT2.setSize(aoW, aoH); h2.setSize(...s(2)); h4.setSize(...s(4)); b8.setSize(...s(8)); b16.setSize(...s(16)); b32.setSize(...s(32));
+      ao.uniforms.res.value.set(aoW, aoH);
+      comp.uniforms.res.value.set(W, H);
     },
     /** f = 0 day … 1 night: bloom for the lights, a warm-purple night balance; dusk 0 … 1 (the low sun): warmer and
      * richer. (The night's bloom keeps a high threshold: at 0.75 and × 1.1 every lit window bloomed into a white blob.) */
@@ -128,13 +258,31 @@ export function postChain(renderer) {
     render(scene, camera, focus, labels = true) {
       const bg = scene.background;
       camera.layers.set(0);
+      // Force standard WebGL2 multisample FBO + blitFramebuffer(DEPTH_BUFFER_BIT, NEAREST) resolve across GPUs & SwiftShader
+      const rp = renderer.properties?.get(sceneRT);
+      if (rp) rp.__useRenderToTexture = false;
       renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+      if (scene.userData?.sun) {
+        sunWorld.copy(scene.userData.sun.dir);
+        comp.uniforms.uSunUp.value = scene.userData.sun.up;
+      } else if (!sunSet) {
+        const sun = scene.children?.find((c) => c.isSunLight);
+        if (sun) sunWorld.copy(sun.position).normalize();
+        comp.uniforms.uSunUp.value = 1 - nf;
+      }
+      comp.uniforms.uSunView.value.copy(sunWorld).transformDirection(camera.matrixWorldInverse).normalize();
       if (aoRT && aoOn) {
         ao.uniforms.projInv.value.copy(camera.projectionMatrixInverse); ao.uniforms.py.value = camera.projectionMatrix.elements[5];
         pass(ao, aoRT);
+        aoBlur.uniforms.near.value = camera.near; aoBlur.uniforms.far.value = camera.far;
+        aoBlur.uniforms.tAO.value = aoRT.texture; aoBlur.uniforms.dir.value.set(1 / aoW, 0);
+        pass(aoBlur, aoRT2);
+        aoBlur.uniforms.tAO.value = aoRT2.texture; aoBlur.uniforms.dir.value.set(0, 1 / aoH);
+        pass(aoBlur, aoRT);
       }
       downTo(sceneRT, h2); downTo(h2, h4); downTo(h4, b8, thr); downTo(b8, b16); downTo(b16, b32);
       upTo(b32, b16); upTo(b16, b8);
+      comp.uniforms.proj.value.copy(camera.projectionMatrix); comp.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
       comp.uniforms.near.value = camera.near; comp.uniforms.far.value = camera.far; comp.uniforms.focus.value = Math.max(3, focus);
       pass(comp, null);
       if (labels) { // the labels, sharp, over the chain (no clear, no sky, no second shadow pass)
@@ -145,6 +293,6 @@ export function postChain(renderer) {
       }
       camera.layers.enableAll();
     },
-    dispose() { for (const x of [sceneRT, aoRT, h2, h4, b8, b16, b32, down, up, ao, comp, tri]) x?.dispose(); sceneRT.depthTexture.dispose(); },
+    dispose() { for (const x of [sceneRT, aoRT, aoRT2, h2, h4, b8, b16, b32, down, up, ao, aoBlur, comp, tri]) x?.dispose(); sceneRT.depthTexture.dispose(); },
   };
 }

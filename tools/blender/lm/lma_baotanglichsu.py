@@ -64,15 +64,13 @@ def lma_baotanglichsu(A, L):
         return [(x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d)]
 
     def windows(x0, x1, z, y0, h, n, ry=0.0, s=1):
-        """n framed wooden windows (light frame, brown leaves with a parting) on the face at z (x when ry), facing s."""
+        """n recessed framed wooden windows (light frame, brown leaves with a mullion) on the face at z (x when ry)."""
         bay = (x1 - x0) / n
         w = bay * 0.45
         for k in range(n):
             u = x0 + bay * (k + 0.5)
             T = M(z, 0, u, 0, s * pi / 2, 0) if ry else M(u, 0, z, 0, 0 if s > 0 else pi, 0)
-            plate(rect(-w / 2 - 0.22, y0 - 0.22, w / 2 + 0.22, y0 + h + 0.22, 0.03), trim, T)
-            plate(rect(-w / 2, y0, -0.04, y0 + h, 0.06), win, T)
-            plate(rect(0.04, y0, w / 2, y0 + h, 0.06), win, T)
+            recessed_rect(A, F0 @ T, 0, y0, w, h, win, trim, d=0.18, fw=0.20, sill=True, mullion=True)
 
     # --- the plinth (1 m) under the main building
     add(prism([(-38.2, 26.1), (-38.2, 36.5), (-22.1, 36.5), (-22.1, 51.1), (-11.7, 51.1), (-11.7, 36.5),
@@ -108,9 +106,9 @@ def lma_baotanglichsu(A, L):
         add(lathe([(rr, y0), (rr if rr1 is None else rr1, y1)], 8, pi / 8), c, M(cx, 0, cz), flat=True, **kw)
 
     oct_(r, 1.0, 11.0, wall)
-    for k in range(8):  # a tall window on each face (the porch covers the front one below 8 m)
+    for k in range(8):  # a tall recessed window on each face (the porch covers the front one below 8 m)
         a = k * pi / 4
-        add(box(2.4, 5.0, 0.2), wood, M(cx, 0, cz, 0, a, 0) @ M(0, 5.5, ap + 0.05))
+        recessed_rect(A, F0 @ M(cx, 0, cz, 0, a, 0) @ M(0, 0, ap), 0, 3.0, 2.4, 5.0, wood, trim, d=0.20, fw=0.18, sill=True, mullion=True)
         add(box(0.6, 10.0, 0.6), trim, M(cx, 0, cz, 0, a + pi / 8, 0) @ M(0, 6.0, r - 0.2))  # corner pilasters
     oct_(r + 3.0, 11.0, 13.0, tile, r - 1.5)  # lower roof (wide, low)
     for k in range(16):  # its brackets
@@ -125,22 +123,23 @@ def lma_baotanglichsu(A, L):
     oct_(r * 0.55, 17.2, 19.6, trim)  # the clerestory band
     for k in range(8):
         a = k * pi / 4
-        add(box(3.0, 1.6, 0.2), "dark_opening", M(cx, 0, cz, 0, a, 0) @ M(0, 18.4, r * 0.55 * cos(pi / 8) + 0.05))
+        recessed_rect(A, F0 @ M(cx, 0, cz, 0, a, 0) @ M(0, 0, r * 0.55 * cos(pi / 8)), 0, 17.6, 3.0, 1.6,
+                      "dark_opening", trim, d=0.16, fw=0.14, sill=False, mullion=True)
     for k in range(24):  # the continuous brackets under the top roof
         a = k * pi / 12
         add(box(0.28, 0.35, 1.6), wood, M(cx, 0, cz, 0, a, 0) @ M(0, 19.8, r * 0.55 * cos(pi / 8) + 0.6))
     add(lathe([(r * 0.55 + 1.6, 19.9), (r * 0.42, 22.0), (r * 0.18, 25.4), (0.0, 26.6)], 8, pi / 8), tile_u,
         M(cx, 0, cz), flat=True)  # the steep top roof
-    add(lathe([(0.35, 26.4), (0.5, 27.2), (0.2, 28.0), (0.0, 29.0)], 8), "gilt", M(cx, 0, cz))
+    add(lathe([(0.35, 26.4), (0.5, 27.2), (0.2, 28.0), (0.0, 29.0)], 16), "gilt", M(cx, 0, cz))
     # --- the entrance porch (x -21.6…-12.2, z 41.1…50.6): paired columns, a gabled tiled roof facing the street
     for x in (-21.0, -20.2, -13.6, -12.8):
         for z in (44.5, 50.0):
-            add(cyl(0.3, 0.3, 6.5, 10), trim, M(x, 1.0 + 3.25, z))
+            A.add_trim(cyl(0.3, 0.3, 6.5, 16), trim, "stone", F0 @ M(x, 1.0 + 3.25, z))
     blk(-21.6, -12.2, 41.0, 50.6, 7.5, 8.3, trim)
     add(gable(9.4, 10.6, 3.2, 1.2, 8.3), tile, M(-16.9, 0, 45.8), flat=True)
     add(loft([[(-21.0, 8.3, 50.4), (-12.8, 8.3, 50.4), (-16.9, 11.2, 50.4)],
               [(-21.0, 8.3, 50.6), (-12.8, 8.3, 50.6), (-16.9, 11.2, 50.6)]]), trim)  # the gable's face
-    add(box(3.4, 3.8, 0.3), wood, M(-16.9, 1.0 + 1.9, 41.05))  # the great door
+    recessed_rect(A, F0 @ M(-16.9, 0, 41.0), 0, 1.0, 3.4, 3.8, wood, trim, d=0.22, fw=0.22, sill=False, mullion=True)
 
     # --- the southern annexes (separate OSM buildings): two storeys, tiled hip roofs
     blk(-5.6, 45.4, -66.1, -50.2, 0.0, 8.0, wall)

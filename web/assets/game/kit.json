@@ -2,8 +2,8 @@
  "packs": {
   "animals": {
    "file": "animals.glb.gz",
-   "bytes": 24682,
-   "glb_bytes": 59068,
+   "bytes": 186470,
+   "glb_bytes": 471496,
    "assets": [
     "buffalo",
     "duck",
@@ -14,8 +14,8 @@
   },
   "animals2": {
    "file": "animals2.glb.gz",
-   "bytes": 219070,
-   "glb_bytes": 522876,
+   "bytes": 774255,
+   "glb_bytes": 1925540,
    "assets": [
     "cow_yellow",
     "cow_calf",
@@ -40,8 +40,8 @@
   },
   "boats": {
    "file": "boats.glb.gz",
-   "bytes": 165761,
-   "glb_bytes": 383724,
+   "bytes": 160614,
+   "glb_bytes": 374436,
    "assets": [
     "boat_thung",
     "boat_ghe",
@@ -52,8 +52,8 @@
   },
   "boats2": {
    "file": "boats2.glb.gz",
-   "bytes": 132901,
-   "glb_bytes": 302132,
+   "bytes": 173155,
+   "glb_bytes": 386540,
    "assets": [
     "boat_motor",
     "boat_net_raft",
@@ -141,328 +141,328 @@
   },
   "lma-dn-caurong": {
    "file": "lma-dn-caurong.glb.gz",
-   "bytes": 184370,
-   "glb_bytes": 488784,
+   "bytes": 267382,
+   "glb_bytes": 716224,
    "assets": [
     "lma_caurong"
    ]
   },
   "lma-dn-causonghan": {
    "file": "lma-dn-causonghan.glb.gz",
-   "bytes": 66951,
-   "glb_bytes": 200084,
+   "bytes": 110525,
+   "glb_bytes": 326344,
    "assets": [
     "lma_causonghan"
    ]
   },
   "lma-hcm-baotang_mythuat": {
    "file": "lma-hcm-baotang_mythuat.glb.gz",
-   "bytes": 71519,
-   "glb_bytes": 219956,
+   "bytes": 636593,
+   "glb_bytes": 2750952,
    "assets": [
     "lma_baotang_mythuat"
    ]
   },
   "lma-hcm-baotang_tp": {
    "file": "lma-hcm-baotang_tp.glb.gz",
-   "bytes": 90044,
-   "glb_bytes": 281500,
+   "bytes": 549388,
+   "glb_bytes": 2453492,
    "assets": [
     "lma_baotang_tp"
    ]
   },
   "lma-hcm-benthanh": {
    "file": "lma-hcm-benthanh.glb.gz",
-   "bytes": 102311,
-   "glb_bytes": 301316,
+   "bytes": 555874,
+   "glb_bytes": 2321984,
    "assets": [
     "lma_benthanh"
    ]
   },
   "lma-hcm-bitexco": {
    "file": "lma-hcm-bitexco.glb.gz",
-   "bytes": 45645,
-   "glb_bytes": 153984,
+   "bytes": 62088,
+   "glb_bytes": 338988,
    "assets": [
     "lma_bitexco"
    ]
   },
   "lma-hcm-buudien": {
    "file": "lma-hcm-buudien.glb.gz",
-   "bytes": 78600,
-   "glb_bytes": 240644,
+   "bytes": 404237,
+   "glb_bytes": 1779752,
    "assets": [
     "lma_buudien"
    ]
   },
   "lma-hcm-conrua": {
    "file": "lma-hcm-conrua.glb.gz",
-   "bytes": 14291,
-   "glb_bytes": 35320,
+   "bytes": 43807,
+   "glb_bytes": 165644,
    "assets": [
     "lma_conrua"
    ]
   },
   "lma-hcm-dinhdoclap": {
    "file": "lma-hcm-dinhdoclap.glb.gz",
-   "bytes": 78620,
-   "glb_bytes": 305064,
+   "bytes": 113026,
+   "glb_bytes": 823176,
    "assets": [
     "lma_dinhdoclap"
    ]
   },
   "lma-hcm-ducba": {
    "file": "lma-hcm-ducba.glb.gz",
-   "bytes": 118751,
-   "glb_bytes": 341640,
+   "bytes": 689087,
+   "glb_bytes": 2596520,
    "assets": [
     "lma_ducba"
    ]
   },
   "lma-hcm-nhahat": {
    "file": "lma-hcm-nhahat.glb.gz",
-   "bytes": 68133,
-   "glb_bytes": 196652,
+   "bytes": 364288,
+   "glb_bytes": 1532592,
    "assets": [
     "lma_nhahat"
    ]
   },
   "lma-hcm-ubnd": {
    "file": "lma-hcm-ubnd.glb.gz",
-   "bytes": 87096,
-   "glb_bytes": 250900,
+   "bytes": 382660,
+   "glb_bytes": 1688768,
    "assets": [
     "lma_ubnd"
    ]
   },
   "lma-hn-bacbophu": {
    "file": "lma-hn-bacbophu.glb.gz",
-   "bytes": 28613,
-   "glb_bytes": 70004,
+   "bytes": 300562,
+   "glb_bytes": 1395584,
    "assets": [
     "lma_bacbophu"
    ]
   },
   "lma-hn-baotangcachmang": {
    "file": "lma-hn-baotangcachmang.glb.gz",
-   "bytes": 28116,
-   "glb_bytes": 74996,
+   "bytes": 693007,
+   "glb_bytes": 3445316,
    "assets": [
     "lma_baotangcachmang"
    ]
   },
   "lma-hn-baotanglichsu": {
    "file": "lma-hn-baotanglichsu.glb.gz",
-   "bytes": 53043,
-   "glb_bytes": 152556,
+   "bytes": 215115,
+   "glb_bytes": 1318344,
    "assets": [
     "lma_baotanglichsu"
    ]
   },
   "lma-hn-baotangphunu": {
    "file": "lma-hn-baotangphunu.glb.gz",
-   "bytes": 11421,
-   "glb_bytes": 35224,
+   "bytes": 54909,
+   "glb_bytes": 376456,
    "assets": [
     "lma_baotangphunu"
    ]
   },
   "lma-hn-cotco_hn": {
    "file": "lma-hn-cotco_hn.glb.gz",
-   "bytes": 43555,
-   "glb_bytes": 140380,
+   "bytes": 328759,
+   "glb_bytes": 1151752,
    "assets": [
     "lma_cotco_hn"
    ]
   },
   "lma-hn-dongxuan": {
    "file": "lma-hn-dongxuan.glb.gz",
-   "bytes": 41811,
-   "glb_bytes": 132700,
+   "bytes": 70128,
+   "glb_bytes": 362272,
    "assets": [
     "lma_dongxuan"
    ]
   },
   "lma-hn-hoalo": {
    "file": "lma-hn-hoalo.glb.gz",
-   "bytes": 25451,
-   "glb_bytes": 71108,
+   "bytes": 71521,
+   "glb_bytes": 421164,
    "assets": [
     "lma_hoalo"
    ]
   },
   "lma-hn-longbien": {
    "file": "lma-hn-longbien.glb.gz",
-   "bytes": 92302,
-   "glb_bytes": 294864,
+   "bytes": 133788,
+   "glb_bytes": 676204,
    "assets": [
     "lma_longbien"
    ]
   },
   "lma-hn-ngocson": {
    "file": "lma-hn-ngocson.glb.gz",
-   "bytes": 117156,
-   "glb_bytes": 252988,
+   "bytes": 405157,
+   "glb_bytes": 1096928,
    "assets": [
     "lma_ngocson"
    ]
   },
   "lma-hn-nhahatlon": {
    "file": "lma-hn-nhahatlon.glb.gz",
-   "bytes": 70772,
-   "glb_bytes": 172492,
+   "bytes": 523079,
+   "glb_bytes": 2252628,
    "assets": [
     "lma_nhahatlon"
    ]
   },
   "lma-hn-nhathocuabac": {
    "file": "lma-hn-nhathocuabac.glb.gz",
-   "bytes": 34481,
-   "glb_bytes": 97424,
+   "bytes": 395981,
+   "glb_bytes": 2259864,
    "assets": [
     "lma_nhathocuabac"
    ]
   },
   "lma-hn-nhathohamlong": {
    "file": "lma-hn-nhathohamlong.glb.gz",
-   "bytes": 32012,
-   "glb_bytes": 83964,
+   "bytes": 170486,
+   "glb_bytes": 611540,
    "assets": [
     "lma_nhathohamlong"
    ]
   },
   "lma-hn-nhatholon": {
    "file": "lma-hn-nhatholon.glb.gz",
-   "bytes": 75328,
-   "glb_bytes": 201648,
+   "bytes": 723194,
+   "glb_bytes": 3071444,
    "assets": [
     "lma_nhatholon"
    ]
   },
   "lma-hn-oquanchuong": {
    "file": "lma-hn-oquanchuong.glb.gz",
-   "bytes": 20313,
-   "glb_bytes": 52292,
+   "bytes": 87159,
+   "glb_bytes": 361324,
    "assets": [
     "lma_oquanchuong"
    ]
   },
   "lma-hn-quansu": {
    "file": "lma-hn-quansu.glb.gz",
-   "bytes": 54324,
-   "glb_bytes": 131572,
+   "bytes": 211866,
+   "glb_bytes": 1030784,
    "assets": [
     "lma_quansu"
    ]
   },
   "lma-hn-thapbut": {
    "file": "lma-hn-thapbut.glb.gz",
-   "bytes": 23865,
-   "glb_bytes": 52352,
+   "bytes": 37025,
+   "glb_bytes": 82888,
    "assets": [
     "lma_thapbut"
    ]
   },
   "lma-hn-thaprua": {
    "file": "lma-hn-thaprua.glb.gz",
-   "bytes": 51062,
-   "glb_bytes": 156364,
+   "bytes": 132059,
+   "glb_bytes": 653072,
    "assets": [
     "lma_thaprua"
    ]
   },
   "lma-hn-thehuc": {
    "file": "lma-hn-thehuc.glb.gz",
-   "bytes": 47166,
-   "glb_bytes": 126560,
+   "bytes": 88466,
+   "glb_bytes": 218032,
    "assets": [
     "lma_thehuc"
    ]
   },
   "lma-vn-bana": {
    "file": "lma-vn-bana.glb.gz",
-   "bytes": 155399,
-   "glb_bytes": 336028,
+   "bytes": 274198,
+   "glb_bytes": 581456,
    "assets": [
     "lma_cauvang"
    ]
   },
   "lma-vn-hanoi-lang_hcm": {
    "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-   "bytes": 17890,
-   "glb_bytes": 42360,
+   "bytes": 26401,
+   "glb_bytes": 94904,
    "assets": [
     "lma_lang_hcm"
    ]
   },
   "lma-vn-hanoi-motcot": {
    "file": "lma-vn-hanoi-motcot.glb.gz",
-   "bytes": 34615,
-   "glb_bytes": 93172,
+   "bytes": 77661,
+   "glb_bytes": 295524,
    "assets": [
     "lma_motcot"
    ]
   },
   "lma-vn-hoian": {
    "file": "lma-vn-hoian.glb.gz",
-   "bytes": 39083,
-   "glb_bytes": 93208,
+   "bytes": 138014,
+   "glb_bytes": 435076,
    "assets": [
     "lma_chuacau"
    ]
   },
   "lma-vn-hue-kydai": {
    "file": "lma-vn-hue-kydai.glb.gz",
-   "bytes": 38760,
-   "glb_bytes": 94520,
+   "bytes": 140013,
+   "glb_bytes": 437408,
    "assets": [
     "lma_kydai"
    ]
   },
   "lma-vn-hue-ngomon": {
    "file": "lma-vn-hue-ngomon.glb.gz",
-   "bytes": 153247,
-   "glb_bytes": 392468,
+   "bytes": 373877,
+   "glb_bytes": 1349412,
    "assets": [
     "lma_ngomon"
    ]
   },
   "lma-vn-hue-thienmu": {
    "file": "lma-vn-hue-thienmu.glb.gz",
-   "bytes": 179116,
-   "glb_bytes": 455148,
+   "bytes": 565490,
+   "glb_bytes": 1941772,
    "assets": [
     "lma_thienmu"
    ]
   },
   "lma-vn-myson": {
    "file": "lma-vn-myson.glb.gz",
-   "bytes": 67105,
-   "glb_bytes": 190008,
+   "bytes": 100766,
+   "glb_bytes": 506416,
    "assets": [
     "lma_myson"
    ]
   },
   "lma-vn-nhatrang": {
    "file": "lma-vn-nhatrang.glb.gz",
-   "bytes": 94826,
-   "glb_bytes": 267556,
+   "bytes": 120649,
+   "glb_bytes": 361060,
    "assets": [
     "lma_ponagar"
    ]
   },
   "lma-vn-vanmieu": {
    "file": "lma-vn-vanmieu.glb.gz",
-   "bytes": 414902,
-   "glb_bytes": 1124696,
+   "bytes": 643688,
+   "glb_bytes": 2210232,
    "assets": [
     "lma_vanmieu"
    ]
   },
   "midrise": {
    "file": "midrise.glb.gz",
-   "bytes": 22633,
-   "glb_bytes": 97468,
+   "bytes": 57407,
+   "glb_bytes": 343832,
    "assets": [
     "mr_shop",
     "mr_floor_ac",
@@ -542,8 +542,8 @@
   },
   "nhaong": {
    "file": "nhaong.glb.gz",
-   "bytes": 35552,
-   "glb_bytes": 110444,
+   "bytes": 65671,
+   "glb_bytes": 314132,
    "assets": [
     "no_shop",
     "no_floor",
@@ -557,8 +557,8 @@
   },
   "people": {
    "file": "people.glb.gz",
-   "bytes": 54413,
-   "glb_bytes": 193820,
+   "bytes": 74811,
+   "glb_bytes": 170288,
    "assets": [
     "walker_base",
     "walker_nonla",
@@ -572,8 +572,8 @@
   },
   "people2": {
    "file": "people2.glb.gz",
-   "bytes": 274652,
-   "glb_bytes": 790524,
+   "bytes": 314095,
+   "glb_bytes": 750036,
    "assets": [
     "walker_child",
     "walker_child_girl",
@@ -679,7 +679,7 @@
   },
   "ships": {
    "file": "ships.glb.gz",
-   "bytes": 239308,
+   "bytes": 239380,
    "glb_bytes": 625380,
    "assets": [
     "ship_container",
@@ -704,8 +704,8 @@
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 246682,
-   "glb_bytes": 715440,
+   "bytes": 338382,
+   "glb_bytes": 855120,
    "assets": [
     "stall_banhmi",
     "stall_steamer",
@@ -745,8 +745,8 @@
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 280568,
-   "glb_bytes": 678488,
+   "bytes": 421295,
+   "glb_bytes": 1003860,
    "assets": [
     "tree_phuong",
     "tree_sau",
@@ -775,8 +775,8 @@
   },
   "trees3": {
    "file": "trees3.glb.gz",
-   "bytes": 221409,
-   "glb_bytes": 564468,
+   "bytes": 398898,
+   "glb_bytes": 1024132,
    "assets": [
     "forest_evergreen",
     "forest_pine",
@@ -788,8 +788,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 362631,
-   "glb_bytes": 925612,
+   "bytes": 822079,
+   "glb_bytes": 2190336,
    "assets": [
     "veh_scooter",
     "veh_underbone",
@@ -813,8 +813,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 500655,
-   "glb_bytes": 1234396,
+   "bytes": 524045,
+   "glb_bytes": 1267288,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -839,8 +839,8 @@
   },
   "vehicles3": {
    "file": "vehicles3.glb.gz",
-   "bytes": 213653,
-   "glb_bytes": 476424,
+   "bytes": 259625,
+   "glb_bytes": 549652,
    "assets": [
     "veh_scooter_big",
     "veh_scooter_lead",
@@ -856,8 +856,8 @@
   },
   "vehicles4": {
    "file": "vehicles4.glb.gz",
-   "bytes": 233234,
-   "glb_bytes": 606000,
+   "bytes": 259795,
+   "glb_bytes": 645564,
    "assets": [
     "veh_bagac_sand",
     "veh_bagac_scrap",
@@ -879,8 +879,8 @@
   },
   "wild": {
    "file": "wild.glb.gz",
-   "bytes": 244563,
-   "glb_bytes": 627400,
+   "bytes": 1349136,
+   "glb_bytes": 3399420,
    "assets": [
     "wild_sarus_crane",
     "wild_crane_fly",
@@ -1682,17 +1682,17 @@
   "barber_sidewalk": {
    "pack": "street2",
    "size": [
-    2.3,
-    3.86,
+    2.2,
+    3.87,
     1.92
    ],
    "min": [
     -1.09,
-    0.0,
+    -0.011,
     -0.977
    ],
-   "verts": 1142,
-   "tris": 810,
+   "verts": 1569,
+   "tris": 950,
    "tint": [
     1,
     2
@@ -2079,7 +2079,7 @@
    "pack": "boats2",
    "size": [
     2.74,
-    2.42,
+    2.36,
     11.08
    ],
    "min": [
@@ -2087,8 +2087,8 @@
     -0.35,
     -6.555
    ],
-   "verts": 1647,
-   "tris": 1742,
+   "verts": 2866,
+   "tris": 2248,
    "tint": [
     1
    ],
@@ -2511,16 +2511,16 @@
    "pack": "boats2",
    "size": [
     2.21,
-    1.46,
+    1.0,
     4.5
    ],
    "min": [
     -1.106,
-    -0.255,
+    -0.07,
     -2.25
    ],
-   "verts": 590,
-   "tris": 648,
+   "verts": 1292,
+   "tris": 828,
    "tint": [
     1
    ],
@@ -2786,7 +2786,7 @@
    "pack": "boats",
    "size": [
     1.49,
-    2.4,
+    2.25,
     5.75
    ],
    "min": [
@@ -2794,8 +2794,8 @@
     -0.327,
     -3.232
    ],
-   "verts": 2416,
-   "tris": 2738,
+   "verts": 2197,
+   "tris": 1920,
    "tint": [
     1
    ],
@@ -3177,16 +3177,16 @@
    "pack": "boats2",
    "size": [
     1.83,
-    2.11,
+    2.09,
     6.03
    ],
    "min": [
     -0.914,
-    -0.303,
+    -0.22,
     -3.013
    ],
-   "verts": 1400,
-   "tris": 1688,
+   "verts": 2832,
+   "tris": 2166,
    "tint": [
     1
    ],
@@ -3356,7 +3356,7 @@
    "pack": "boats2",
    "size": [
     1.67,
-    2.02,
+    2.1,
     4.53
    ],
    "min": [
@@ -3364,8 +3364,8 @@
     -0.269,
     -2.265
    ],
-   "verts": 1530,
-   "tris": 1864,
+   "verts": 1982,
+   "tris": 2084,
    "tint": [
     1
    ],
@@ -3418,19 +3418,20 @@
   "buffalo": {
    "pack": "animals",
    "size": [
-    1.35,
-    1.67,
-    3.03
+    1.38,
+    1.7,
+    2.95
    ],
    "min": [
-    -0.675,
-    0.0,
-    -1.22
+    -0.691,
+    -0.004,
+    -1.168
    ],
-   "verts": 850,
-   "tris": 1030,
+   "verts": 4254,
+   "tris": 2458,
    "tint": [],
    "note": "con trâu: grey water buffalo with swept-back horns, ~2.6 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -3468,19 +3469,20 @@
   "buffalo_calf": {
    "pack": "animals2",
    "size": [
-    0.5,
-    0.85,
-    1.38
+    0.48,
+    0.83,
+    1.36
    ],
    "min": [
-    -0.251,
-    0.0,
-    -0.611
+    -0.238,
+    0.001,
+    -0.61
    ],
-   "verts": 978,
-   "tris": 1168,
+   "verts": 3910,
+   "tris": 2102,
    "tint": [],
    "note": "nghé: a grey buffalo calf with horn buds, ~0.8 m at the withers",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -3510,18 +3512,19 @@
    "pack": "animals2",
    "size": [
     1.12,
-    1.74,
-    3.06
+    1.56,
+    3.05
    ],
    "min": [
     -0.558,
-    -0.135,
-    -1.223
+    -0.0,
+    -1.22
    ],
-   "verts": 1126,
-   "tris": 1256,
+   "verts": 4484,
+   "tris": 2590,
    "tint": [],
    "note": "trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -3558,18 +3561,19 @@
    "pack": "animals2",
    "size": [
     1.12,
-    2.7,
-    3.03
+    1.99,
+    3.05
    ],
    "min": [
     -0.558,
-    -0.109,
-    -1.223
+    -0.0,
+    -1.22
    ],
-   "verts": 1463,
-   "tris": 1670,
+   "verts": 4530,
+   "tris": 2716,
    "tint": [],
    "note": "cưỡi trâu: the grazing buffalo with a small boy sitting on its back; a child in a yellow shirt and nón lá",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -3686,17 +3690,17 @@
   "cart_flowers": {
    "pack": "street2",
    "size": [
-    1.73,
-    1.86,
+    1.43,
+    1.59,
     1.74
    ],
    "min": [
-    -1.059,
-    0.0,
+    -0.76,
+    0.003,
     -0.855
    ],
-   "verts": 1724,
-   "tris": 956,
+   "verts": 2134,
+   "tris": 1278,
    "tint": [
     1,
     2
@@ -3755,13 +3759,14 @@
    ],
    "min": [
     -0.122,
-    -0.002,
-    -0.145
+    -0.0,
+    -0.143
    ],
-   "verts": 1096,
-   "tris": 1046,
+   "verts": 4597,
+   "tris": 2034,
    "tint": [],
    "note": "mèo mướp: an orange-brown tabby cat sitting with a curled tail, ~0.3 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -3782,19 +3787,20 @@
   "cat_lying": {
    "pack": "animals2",
    "size": [
-    0.24,
+    0.25,
     0.16,
-    0.5
+    0.47
    ],
    "min": [
-    -0.083,
-    -0.002,
-    -0.205
+    -0.088,
+    -0.0,
+    -0.203
    ],
-   "verts": 842,
-   "tris": 834,
+   "verts": 4232,
+   "tris": 1984,
    "tint": [],
    "note": "mèo nằm: an orange-brown tabby cat lying with its head on its paws, ~0.45 m long",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -3928,19 +3934,20 @@
   "chicken": {
    "pack": "animals",
    "size": [
-    0.24,
+    0.28,
     0.61,
-    0.62
+    0.63
    ],
    "min": [
-    -0.118,
+    -0.14,
     0.0,
     -0.369
    ],
-   "verts": 449,
-   "tris": 418,
+   "verts": 4151,
+   "tris": 1950,
    "tint": [],
    "note": "con gà: a rooster, ~0.5 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -3977,10 +3984,11 @@
     0.0,
     -0.405
    ],
-   "verts": 1020,
-   "tris": 1016,
+   "verts": 3904,
+   "tris": 2264,
    "tint": [],
    "note": "gà mẹ con: a hen with 5 chicks and a rooster, 1.4 m base",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -4119,15 +4127,15 @@
    "size": [
     4.0,
     1.28,
-    0.61
+    0.6
    ],
    "min": [
     -2.0,
     0.0,
     -0.16
    ],
-   "verts": 438,
-   "tris": 284,
+   "verts": 1464,
+   "tris": 796,
    "tint": [
     1
    ],
@@ -4138,38 +4146,40 @@
    "size": [
     4.0,
     4.2,
-    0.81
+    0.84
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 842,
-   "tris": 428,
+   "verts": 912,
+   "tris": 456,
    "tint": [
     1
    ],
-   "note": "colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade"
+   "note": "colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade",
+   "pbr": true
   },
   "co_ground": {
    "pack": "midrise",
    "size": [
     4.0,
     4.6,
-    0.48
+    0.52
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.3
    ],
-   "verts": 416,
-   "tris": 228,
+   "verts": 918,
+   "tris": 492,
    "tint": [
     1
    ],
-   "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade"
+   "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade",
+   "pbr": true
   },
   "coffee_shrub": {
    "pack": "nature",
@@ -4525,19 +4535,20 @@
   "cow_calf": {
    "pack": "animals2",
    "size": [
-    0.33,
-    0.63,
-    0.99
+    0.31,
+    0.62,
+    0.97
    ],
    "min": [
-    -0.166,
-    0.0,
-    -0.343
+    -0.157,
+    0.01,
+    -0.342
    ],
-   "verts": 1012,
-   "tris": 1232,
+   "verts": 4767,
+   "tris": 2102,
    "tint": [],
    "note": "bê: a yellow calf, ~0.65 m at the withers",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -4568,19 +4579,20 @@
   "cow_yellow": {
    "pack": "animals2",
    "size": [
-    0.6,
-    1.21,
-    1.73
+    0.57,
+    1.19,
+    1.7
    ],
    "min": [
-    -0.301,
-    0.0,
-    -0.624
+    -0.285,
+    0.019,
+    -0.622
    ],
-   "verts": 1100,
-   "tris": 1296,
+   "verts": 5415,
+   "tris": 2416,
    "tint": [],
    "note": "bò vàng: small tan Vietnamese cattle with a low hump and short horns, ~1.1 m at the withers, 1.9 m long",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -5049,19 +5061,20 @@
   "dog": {
    "pack": "animals",
    "size": [
-    0.23,
-    0.69,
-    0.84
+    0.25,
+    0.67,
+    0.81
    ],
    "min": [
-    -0.114,
-    0.0,
-    -0.329
+    -0.124,
+    0.008,
+    -0.306
    ],
-   "verts": 495,
-   "tris": 560,
+   "verts": 4699,
+   "tris": 1924,
    "tint": [],
    "note": "chó ta: tan village dog with a curled tail, ~0.7 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -5085,19 +5098,20 @@
   "dog_black": {
    "pack": "animals2",
    "size": [
-    0.22,
-    0.54,
-    0.74
+    0.23,
+    0.53,
+    0.72
    ],
    "min": [
-    -0.112,
-    0.012,
-    -0.285
+    -0.116,
+    0.025,
+    -0.282
    ],
-   "verts": 956,
-   "tris": 1092,
+   "verts": 3364,
+   "tris": 1986,
    "tint": [],
    "note": "chó đen: a black village dog with a lighter muzzle, ~0.55 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -5118,19 +5132,20 @@
   "dog_yellow": {
    "pack": "animals2",
    "size": [
-    0.22,
-    0.54,
-    0.74
+    0.23,
+    0.53,
+    0.72
    ],
    "min": [
-    -0.112,
-    0.012,
-    -0.285
+    -0.116,
+    0.025,
+    -0.282
    ],
-   "verts": 956,
-   "tris": 1092,
+   "verts": 4819,
+   "tris": 1986,
    "tint": [],
    "note": "chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -5168,19 +5183,20 @@
   "duck": {
    "pack": "animals",
    "size": [
-    0.27,
-    0.49,
-    0.61
+    0.31,
+    0.48,
+    0.63
    ],
    "min": [
-    -0.134,
+    -0.155,
     0.0,
-    -0.283
+    -0.28
    ],
-   "verts": 276,
-   "tris": 276,
+   "verts": 4072,
+   "tris": 1744,
    "tint": [],
    "note": "con vịt, ~0.45 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -5215,17 +5231,18 @@
    "size": [
     2.81,
     0.55,
-    2.53
+    2.57
    ],
    "min": [
-    -1.411,
-    -0.007,
-    -0.958
+    -1.413,
+    0.0,
+    -0.996
    ],
-   "verts": 936,
-   "tris": 810,
+   "verts": 6132,
+   "tris": 2502,
    "tint": [],
    "note": "đàn vịt: 9 ducks (white and brown) in a loose V, as herded on the Red River / Mekong, ~3 m long",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -5259,17 +5276,17 @@
   "duck_herder": {
    "pack": "animals2",
    "size": [
-    1.53,
+    1.24,
     3.05,
-    1.12
+    0.83
    ],
    "min": [
-    -0.968,
+    -0.966,
     -0.005,
-    -0.56
+    -0.415
    ],
-   "verts": 970,
-   "tris": 1326,
+   "verts": 805,
+   "tris": 648,
    "tint": [
     1,
     2
@@ -5304,19 +5321,20 @@
   "egret": {
    "pack": "animals",
    "size": [
-    0.24,
+    0.27,
     1.05,
-    0.64
+    0.75
    ],
    "min": [
-    -0.119,
-    0.005,
-    -0.232
+    -0.136,
+    0.0,
+    -0.327
    ],
-   "verts": 308,
-   "tris": 298,
+   "verts": 3146,
+   "tris": 1678,
    "tint": [],
    "note": "con cò: white egret with long legs, ~0.9 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": null,
@@ -5590,17 +5608,17 @@
   "forest_dipterocarp": {
    "pack": "trees3",
    "size": [
-    12.21,
-    14.32,
-    15.38
+    18.69,
+    15.76,
+    19.1
    ],
    "min": [
-    -5.567,
-    -0.025,
-    -9.07
+    -8.813,
+    -0.024,
+    -11.215
    ],
-   "verts": 1160,
-   "tris": 690,
+   "verts": 3006,
+   "tris": 1708,
    "tint": [
     1
    ],
@@ -5639,19 +5657,19 @@
   "forest_evergreen": {
    "pack": "trees3",
    "size": [
-    15.14,
-    30.84,
-    16.14
+    16.07,
+    30.32,
+    16.45
    ],
    "min": [
-    -7.535,
-    -0.04,
-    -9.251
+    -7.878,
+    -0.025,
+    -7.797
    ],
-   "verts": 1946,
-   "tris": 1198,
+   "verts": 10740,
+   "tris": 6282,
    "tint": [],
-   "note": "rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, understorey shrubs",
+   "note": "rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, sub-canopy & understorey shrubs",
    "life": {
     "cls": "plant",
     "regions": [
@@ -5707,19 +5725,19 @@
   "forest_tram": {
    "pack": "trees3",
    "size": [
-    12.05,
-    13.93,
-    12.53
+    13.44,
+    14.83,
+    13.72
    ],
    "min": [
-    -6.282,
-    -0.006,
-    -6.348
+    -7.258,
+    -0.007,
+    -6.933
    ],
-   "verts": 2552,
-   "tris": 1606,
+   "verts": 4752,
+   "tris": 2970,
    "tint": [],
-   "note": "rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees standing in dark peat water",
+   "note": "rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees",
    "life": {
     "cls": "plant",
     "regions": [
@@ -5926,18 +5944,19 @@
    "pack": "animals2",
    "size": [
     0.27,
-    0.79,
+    0.77,
     0.83
    ],
    "min": [
-    -0.134,
-    0.012,
-    -0.31
+    -0.133,
+    0.029,
+    -0.306
    ],
-   "verts": 602,
-   "tris": 400,
+   "verts": 3834,
+   "tris": 2012,
    "tint": [],
    "note": "dê núi: black-and-brown highland goat with swept horns and a beard, ~0.65 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -5968,18 +5987,19 @@
    "pack": "animals2",
    "size": [
     1.89,
-    0.79,
+    0.78,
     2.07
    ],
    "min": [
-    -0.95,
-    0.008,
-    -1.06
+    -0.946,
+    0.016,
+    -1.056
    ],
-   "verts": 2930,
-   "tris": 1954,
+   "verts": 3700,
+   "tris": 1604,
    "tint": [],
    "note": "đàn dê: 5 goats (black, brown, tan, white, a kid) on one 2.4 m base",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -6042,19 +6062,20 @@
   "horse": {
    "pack": "animals2",
    "size": [
-    0.54,
-    1.59,
+    0.51,
+    1.57,
     2.02
    ],
    "min": [
-    -0.271,
-    0.0,
-    -0.85
+    -0.255,
+    0.018,
+    -0.852
    ],
-   "verts": 976,
-   "tris": 1108,
+   "verts": 4786,
+   "tris": 2374,
    "tint": [],
    "note": "ngựa: small northern highland horse, bay-brown with black mane and tail, saddle-less, ~1.3 m at the withers",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -6141,19 +6162,20 @@
   "horse_rider": {
    "pack": "animals2",
    "size": [
-    0.88,
-    2.45,
+    0.75,
+    2.28,
     2.02
    ],
    "min": [
-    -0.44,
-    0.0,
-    -0.853
+    -0.383,
+    0.018,
+    -0.852
    ],
-   "verts": 1485,
-   "tris": 1494,
+   "verts": 4896,
+   "tris": 2592,
    "tint": [],
    "note": "ngựa Bắc Hà: the horse with a man in a nón lá riding astride on a red saddle cloth",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -7111,14 +7133,14 @@
    "size": [
     11.61,
     5.05,
-    27.65
+    27.7
    ],
    "min": [
     -5.803,
     -0.7,
     -16.55
    ],
-   "verts": 880,
+   "verts": 882,
    "tris": 452,
    "tint": [],
    "note": "đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V (nò sáo), with a small stilt watch hut; origin at the water surface",
@@ -7171,12 +7193,12 @@
    "size": [
     40.34,
     20.75,
-    53.48
+    53.72
    ],
    "min": [
     -15.632,
     0.0,
-    -25.116
+    -25.355
    ],
    "foot": [
     [
@@ -7184,31 +7206,39 @@
      -3.6
     ],
     [
+     -13.2,
+     -21.9
+    ],
+    [
+     -13.2,
+     -22.1
+    ],
+    [
+     -13.1,
+     -22.2
+    ],
+    [
      -13.0,
-     -22.0
+     -22.3
     ],
     [
-     -12.9,
-     -22.0
-    ],
-    [
-     1.7,
-     -26.5
+     1.6,
+     -26.8
     ],
     [
      1.8,
-     -26.5
+     -26.7
     ],
     [
-     8.2,
-     -7.8
+     1.9,
+     -26.7
     ],
     [
-     8.5,
-     -6.8
+     2.0,
+     -26.6
     ],
     [
-     9.6,
+     9.7,
      -3.4
     ],
     [
@@ -7217,42 +7247,55 @@
     ],
     [
      10.0,
+     -2.4
+    ],
+    [
+     10.1,
+     -2.0
+    ],
+    [
+     10.1,
      -1.9
     ],
     [
-     11.1,
-     1.6
+     16.4,
+     20.5
     ],
     [
-     11.3,
-     2.5
+     16.4,
+     20.6
+    ],
+    [
+     16.3,
+     20.8
     ],
     [
      16.2,
-     20.6
+     20.9
     ],
     [
-     16.1,
-     20.6
-    ],
-    [
-     1.5,
-     25.1
+     1.6,
+     25.4
     ],
     [
      1.4,
-     25.1
+     25.3
+    ],
+    [
+     1.3,
+     25.3
     ],
     [
      -10.7,
      12.7
     ]
    ],
-   "verts": 3546,
-   "tris": 1960,
+   "verts": 29399,
+   "tris": 16479,
    "tint": [],
    "note": "Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q10743330",
@@ -7443,8 +7486,8 @@
      28.4
     ]
    ],
-   "verts": 10944,
-   "tris": 7232,
+   "verts": 63439,
+   "tris": 35080,
    "tint": [],
    "note": "Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts",
    "lod": 0,
@@ -7560,8 +7603,8 @@
      6.6
     ]
    ],
-   "verts": 14242,
-   "tris": 8696,
+   "verts": 56624,
+   "tris": 30940,
    "tint": [],
    "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
    "lod": 0,
@@ -7572,12 +7615,6 @@
     "front": 2.2951
    },
    "materials": {
-    "dark_opening": [
-     "#2b2622",
-     0.95,
-     0.0,
-     "plain"
-    ],
     "flag_red": [
      "#d02a20",
      0.7,
@@ -7687,11 +7724,12 @@
      32.4
     ]
    ],
-   "verts": 3692,
-   "tris": 2410,
+   "verts": 67514,
+   "tris": 39300,
    "tint": [],
    "note": "Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q5370340",
@@ -7810,8 +7848,8 @@
      29.5
     ]
    ],
-   "verts": 7866,
-   "tris": 4208,
+   "verts": 30554,
+   "tris": 15548,
    "tint": [],
    "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
    "lod": 0,
@@ -7894,27 +7932,23 @@
   "lma_baotangphunu": {
    "pack": "lma-hn-baotangphunu",
    "size": [
-    52.1,
+    52.2,
     22.0,
-    55.67
+    55.85
    ],
    "min": [
-    -26.902,
+    -26.982,
     0.0,
-    -38.318
+    -38.343
    ],
    "foot": [
     [
-     -26.9,
-     -12.0
-    ],
-    [
-     -26.9,
-     -13.9
+     -27.0,
+     -14.0
     ],
     [
      -15.3,
-     -17.4
+     -17.5
     ],
     [
      19.0,
@@ -7925,16 +7959,24 @@
      28.7
     ],
     [
+     3.9,
+     35.0
+    ],
+    [
      -7.2,
      38.3
     ],
     [
      -22.3,
      3.6
+    ],
+    [
+     -26.9,
+     -12.0
     ]
    ],
-   "verts": 1774,
-   "tris": 900,
+   "verts": 8688,
+   "tris": 4344,
    "tint": [],
    "note": "Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing)",
    "lod": 0,
@@ -7949,7 +7991,7 @@
      "#b9b6ae",
      0.8,
      0.0,
-     "trim"
+     "plaster"
     ],
     "btpn_render": [
      "#ebe8e1",
@@ -7967,6 +8009,12 @@
      "#3d5f78",
      0.1,
      0.2,
+     "glass"
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
      "glass"
     ],
     "glass_lit": [
@@ -7988,12 +8036,12 @@
    "pack": "lma-hcm-benthanh",
    "size": [
     158.71,
-    31.83,
+    31.6,
     174.28
    ],
    "min": [
     -79.0,
-    -0.225,
+    0.0,
     -87.808
    ],
    "foot": [
@@ -8002,16 +8050,8 @@
      30.1
     ],
     [
-     -73.8,
-     28.3
-    ],
-    [
-     -73.8,
-     28.2
-    ],
-    [
-     -72.7,
-     26.2
+     -74.0,
+     28.4
     ],
     [
      -46.4,
@@ -8020,6 +8060,10 @@
     [
      -39.6,
      -31.0
+    ],
+    [
+     -11.3,
+     -78.5
     ],
     [
      -10.9,
@@ -8040,6 +8084,10 @@
     [
      39.1,
      -57.4
+    ],
+    [
+     71.6,
+     -37.6
     ],
     [
      72.2,
@@ -8066,6 +8114,10 @@
      31.0
     ],
     [
+     11.3,
+     78.5
+    ],
+    [
      10.9,
      79.1
     ],
@@ -8090,6 +8142,10 @@
      56.4
     ],
     [
+     -71.7,
+     37.8
+    ],
+    [
      -72.3,
      37.4
     ],
@@ -8098,8 +8154,8 @@
      33.0
     ]
    ],
-   "verts": 14848,
-   "tris": 10384,
+   "verts": 53348,
+   "tris": 30864,
    "tint": [],
    "note": "Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs",
    "lod": 0,
@@ -8257,32 +8313,44 @@
      -33.1
     ],
     [
-     -7.5,
-     -42.4
+     -6.8,
+     -43.1
     ],
     [
      -5.3,
      -44.2
     ],
     [
-     -2.6,
-     -45.3
+     -3.5,
+     -45.0
+    ],
+    [
+     -1.7,
+     -45.5
     ],
     [
      0.2,
      -45.6
     ],
     [
-     3.1,
-     -45.3
+     2.2,
+     -45.5
+    ],
+    [
+     4.0,
+     -45.0
     ],
     [
      5.7,
      -44.2
     ],
     [
-     8.0,
-     -42.4
+     7.3,
+     -43.1
+    ],
+    [
+     8.7,
+     -41.7
     ],
     [
      39.6,
@@ -8337,8 +8405,8 @@
      8.2
     ]
    ],
-   "verts": 7165,
-   "tris": 6320,
+   "verts": 7434,
+   "tris": 6464,
    "tint": [],
    "note": "Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad",
    "lod": 0,
@@ -8353,7 +8421,7 @@
      "#c3c8c9",
      0.4,
      0.6,
-     "trim"
+     "metal"
     ],
     "bx_glass": [
      "#4d6f86",
@@ -8380,12 +8448,12 @@
    "pack": "lma-hcm-buudien",
    "size": [
     92.6,
-    18.8,
+    18.52,
     91.5
    ],
    "min": [
     -48.742,
-    -0.3,
+    -0.015,
     -43.953
    ],
    "foot": [
@@ -8402,26 +8470,6 @@
      -13.2
     ],
     [
-     -19.1,
-     -19.0
-    ],
-    [
-     -19.1,
-     -19.0
-    ],
-    [
-     -18.7,
-     -19.4
-    ],
-    [
-     -18.4,
-     -19.7
-    ],
-    [
-     -18.3,
-     -19.7
-    ],
-    [
      -11.9,
      -25.6
     ],
@@ -8434,6 +8482,18 @@
      -42.3
     ],
     [
+     9.2,
+     -40.8
+    ],
+    [
+     16.2,
+     -33.3
+    ],
+    [
+     17.5,
+     -31.9
+    ],
+    [
      18.9,
      -30.4
     ],
@@ -8442,16 +8502,44 @@
      8.9
     ],
     [
+     36.7,
+     10.3
+    ],
+    [
+     34.4,
+     12.5
+    ],
+    [
+     7.1,
+     37.8
+    ],
+    [
      5.6,
      39.1
     ],
     [
      -32.6,
      17.4
+    ],
+    [
+     -34.0,
+     15.9
+    ],
+    [
+     -35.2,
+     14.6
+    ],
+    [
+     -39.9,
+     9.5
+    ],
+    [
+     -42.2,
+     7.0
     ]
    ],
-   "verts": 11908,
-   "tris": 8112,
+   "verts": 40807,
+   "tris": 24096,
    "tint": [],
    "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
    "lod": 0,
@@ -8507,12 +8595,6 @@
     "clock_face": [
      "#f6f3e8",
      0.4,
-     0.0,
-     "plain"
-    ],
-    "dark_opening": [
-     "#2b2622",
-     0.95,
      0.0,
      "plain"
     ],
@@ -8582,10 +8664,6 @@
     ],
     [
      -379.0,
-     -31.8
-    ],
-    [
-     -379.0,
      -31.9
     ],
     [
@@ -8618,10 +8696,6 @@
     ],
     [
      314.3,
-     29.7
-    ],
-    [
-     314.3,
      29.8
     ],
     [
@@ -8637,8 +8711,8 @@
      6.9
     ]
    ],
-   "verts": 22151,
-   "tris": 22154,
+   "verts": 31880,
+   "tris": 34118,
    "tint": [],
    "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
    "lod": 0,
@@ -8810,8 +8884,8 @@
      -16.8
     ]
    ],
-   "verts": 9673,
-   "tris": 7310,
+   "verts": 15473,
+   "tris": 12886,
    "tint": [],
    "note": "Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans",
    "lod": 0,
@@ -8894,7 +8968,7 @@
   "lma_cauvang": {
    "pack": "lma-vn-bana",
    "size": [
-    97.42,
+    97.44,
     25.08,
     79.03
    ],
@@ -8910,7 +8984,7 @@
     ],
     [
      -66.3,
-     21.8
+     21.7
     ],
     [
      -66.2,
@@ -8929,7 +9003,7 @@
      -54.2
     ],
     [
-     15.9,
+     15.8,
      -54.7
     ],
     [
@@ -8973,39 +9047,43 @@
      -38.5
     ],
     [
-     31.1,
-     -15.4
-    ],
-    [
-     31.1,
-     -15.1
+     31.2,
+     -15.2
     ],
     [
      31.2,
-     -14.7
+     -14.8
     ],
     [
      30.5,
-     -12.4
+     -12.5
     ],
     [
-     30.1,
-     -11.8
+     30.4,
+     -12.1
     ],
     [
-     28.8,
+     29.0,
+     -10.3
+    ],
+    [
+     28.7,
      -10.0
     ],
     [
-     9.3,
-     6.2
+     9.4,
+     6.1
     ],
     [
-     7.4,
-     7.4
+     9.0,
+     6.4
     ],
     [
-     6.8,
+     7.1,
+     7.6
+    ],
+    [
+     6.7,
      7.7
     ],
     [
@@ -9021,8 +9099,8 @@
      21.9
     ]
    ],
-   "verts": 13804,
-   "tris": 18952,
+   "verts": 22144,
+   "tris": 37616,
    "tint": [],
    "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
    "lod": 0,
@@ -9101,8 +9179,16 @@
    ],
    "foot": [
     [
-     -10.7,
+     -10.8,
+     -1.6
+    ],
+    [
+     -10.8,
      -1.7
+    ],
+    [
+     -10.1,
+     -4.9
     ],
     [
      -10.1,
@@ -9121,12 +9207,24 @@
      -6.4
     ],
     [
+     8.9,
+     -6.4
+    ],
+    [
      10.1,
      -3.3
     ],
     [
      10.1,
      -3.2
+    ],
+    [
+     10.1,
+     -3.2
+    ],
+    [
+     9.4,
+     0.0
     ],
     [
      9.4,
@@ -9145,12 +9243,16 @@
      1.5
     ],
     [
+     -9.6,
+     1.5
+    ],
+    [
      -10.7,
-     -1.5
+     -1.6
     ]
    ],
-   "verts": 4170,
-   "tris": 4174,
+   "verts": 9194,
+   "tris": 10740,
    "tint": [],
    "note": "Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side",
    "lod": 0,
@@ -9241,6 +9343,12 @@
      0.35,
      0.8,
      "gilt"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -9249,7 +9357,7 @@
    "pack": "lma-hcm-conrua",
    "size": [
     53.2,
-    20.48,
+    21.7,
     53.2
    ],
    "min": [
@@ -9387,8 +9495,8 @@
      0.5
     ]
    ],
-   "verts": 1610,
-   "tris": 1356,
+   "verts": 3753,
+   "tris": 2110,
    "tint": [],
    "note": "Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake",
    "lod": 0,
@@ -9434,14 +9542,10 @@
     ],
     [
      -14.5,
-     -11.3
+     -11.4
     ],
     [
-     11.3,
-     -14.5
-    ],
-    [
-     11.3,
+     10.9,
      -14.5
     ],
     [
@@ -9450,11 +9554,7 @@
     ],
     [
      11.4,
-     -14.1
-    ],
-    [
-     14.4,
-     11.0
+     -14.5
     ],
     [
      14.5,
@@ -9462,15 +9562,31 @@
     ],
     [
      14.5,
-     11.3
+     11.4
+    ],
+    [
+     -10.9,
+     14.5
     ],
     [
      -11.3,
      14.5
+    ],
+    [
+     -11.4,
+     14.5
+    ],
+    [
+     -11.4,
+     14.1
+    ],
+    [
+     -14.5,
+     -10.9
     ]
    ],
-   "verts": 7111,
-   "tris": 4204,
+   "verts": 26030,
+   "tris": 17956,
    "tint": [],
    "note": "Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag",
    "lod": 0,
@@ -9598,8 +9714,8 @@
      29.2
     ]
    ],
-   "verts": 15753,
-   "tris": 8600,
+   "verts": 18994,
+   "tris": 10096,
    "tint": [],
    "note": "Independence Palace: stone bamboo-node screens, slab floors, roof terrace",
    "lod": 0,
@@ -9711,8 +9827,8 @@
      71.4
     ]
    ],
-   "verts": 6758,
-   "tris": 3848,
+   "verts": 8276,
+   "tris": 4720,
    "tint": [],
    "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
    "lod": 0,
@@ -9769,7 +9885,7 @@
      "#c0262c",
      0.5,
      0.0,
-     "plain"
+     "metal"
     ],
     "dx_trim": [
      "#f6f1e4",
@@ -9796,12 +9912,12 @@
    "pack": "lma-hcm-ducba",
    "size": [
     85.78,
-    60.61,
+    60.5,
     82.63
    ],
    "min": [
     -39.477,
-    -0.11,
+    0.0,
     -38.312
    ],
    "foot": [
@@ -9914,8 +10030,8 @@
      29.1
     ]
    ],
-   "verts": 16706,
-   "tris": 12148,
+   "verts": 59504,
+   "tris": 35580,
    "tint": [],
    "note": "Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse",
    "lod": 0,
@@ -10043,6 +10159,26 @@
      -13.1
     ],
     [
+     7.0,
+     -10.2
+    ],
+    [
+     7.1,
+     -9.8
+    ],
+    [
+     8.0,
+     -7.1
+    ],
+    [
+     8.0,
+     -7.1
+    ],
+    [
+     8.1,
+     -6.7
+    ],
+    [
      9.0,
      -3.8
     ],
@@ -10059,11 +10195,12 @@
      61.9
     ]
    ],
-   "verts": 3670,
-   "tris": 1822,
+   "verts": 8898,
+   "tris": 4430,
    "tint": [],
    "note": "Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1359941",
@@ -10200,8 +10337,8 @@
      -5.8
     ]
    ],
-   "verts": 4451,
-   "tris": 3644,
+   "verts": 9774,
+   "tris": 7264,
    "tint": [],
    "note": "Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag",
    "lod": 0,
@@ -10330,12 +10467,12 @@
    "pack": "lma-vn-hanoi-lang_hcm",
    "size": [
     58.13,
-    21.6,
+    21.62,
     187.29
    ],
    "min": [
     -22.004,
-    0.0,
+    -0.015,
     -90.576
    ],
    "foot": [
@@ -10364,8 +10501,8 @@
      18.7
     ]
    ],
-   "verts": 1872,
-   "tris": 1832,
+   "verts": 2016,
+   "tris": 1904,
    "tint": [],
    "note": "Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
    "lod": 0,
@@ -10512,7 +10649,7 @@
      13.1
     ]
    ],
-   "verts": 15036,
+   "verts": 15512,
    "tris": 8794,
    "tint": [],
    "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
@@ -10600,6 +10737,18 @@
    ],
    "foot": [
     [
+     -4.9,
+     -1.8
+    ],
+    [
+     -4.9,
+     -1.8
+    ],
+    [
+     -4.9,
+     -1.9
+    ],
+    [
      -4.8,
      -1.9
     ],
@@ -10616,12 +10765,36 @@
      -4.8
     ],
     [
+     1.9,
+     -4.8
+    ],
+    [
      2.0,
      -4.8
     ],
     [
-     4.8,
-     1.7
+     2.0,
+     -4.8
+    ],
+    [
+     2.0,
+     -4.8
+    ],
+    [
+     4.9,
+     1.8
+    ],
+    [
+     4.9,
+     1.8
+    ],
+    [
+     4.9,
+     1.8
+    ],
+    [
+     4.9,
+     1.9
     ],
     [
      4.8,
@@ -10632,16 +10805,28 @@
      4.8
     ],
     [
+     -1.9,
+     4.8
+    ],
+    [
      -2.0,
      4.8
     ],
     [
-     -4.8,
-     -1.7
+     -2.0,
+     4.8
+    ],
+    [
+     -2.0,
+     4.8
+    ],
+    [
+     -4.9,
+     -1.8
     ]
    ],
-   "verts": 4608,
-   "tris": 3004,
+   "verts": 6478,
+   "tris": 5592,
    "tint": [],
    "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
    "lod": 0,
@@ -10738,6 +10923,12 @@
      0.6,
      0.0,
      "wood"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -10745,14 +10936,14 @@
   "lma_myson": {
    "pack": "lma-vn-myson",
    "size": [
-    192.41,
+    192.45,
     12.17,
-    131.37
+    131.41
    ],
    "min": [
-    -45.277,
+    -45.297,
     -0.571,
-    -33.953
+    -33.976
    ],
    "foot": [
     [
@@ -10788,7 +10979,7 @@
      -37.8
     ],
     [
-     5.3,
+     5.4,
      -0.5
     ],
     [
@@ -10800,16 +10991,20 @@
      2.2
     ],
     [
-     3.7,
-     2.3
-    ],
-    [
-     1.6,
+     1.8,
      3.3
     ],
     [
+     1.7,
+     3.4
+    ],
+    [
      0.2,
-     3.7
+     3.8
+    ],
+    [
+     0.2,
+     3.8
     ],
     [
      -2.0,
@@ -10840,8 +11035,8 @@
      -32.7
     ]
    ],
-   "verts": 9577,
-   "tris": 5890,
+   "verts": 11527,
+   "tris": 7078,
    "tint": [],
    "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
    "lod": 0,
@@ -11106,12 +11301,12 @@
    "size": [
     43.96,
     13.75,
-    57.07
+    57.54
    ],
    "min": [
     -20.77,
     -0.4,
-    -21.164
+    -21.428
    ],
    "foot": [
     [
@@ -11119,44 +11314,56 @@
      -8.0
     ],
     [
-     -18.8,
-     -10.6
+     -19.8,
+     -9.0
     ],
     [
-     -7.1,
-     -32.4
+     -6.6,
+     -33.5
     ],
     [
-     -4.9,
-     -34.7
+     -5.7,
+     -34.3
     ],
     [
-     -3.5,
-     -35.6
+     -3.8,
+     -35.5
     ],
     [
-     -1.4,
+     -1.9,
      -35.9
+    ],
+    [
+     -0.5,
+     -36.1
+    ],
+    [
+     0.7,
+     -36.0
     ],
     [
      1.8,
      -35.4
     ],
     [
+     9.9,
+     -29.1
+    ],
+    [
      10.0,
      -29.1
     ],
     [
-     19.0,
-     -16.4
-    ],
-    [
-     21.3,
-     -12.7
+     19.3,
+     -16.0
     ],
     [
      21.7,
-     -12.0
+     -12.3
+    ],
+    [
+     22.6,
+     -10.9
     ],
     [
      22.9,
@@ -11171,24 +11378,40 @@
      14.0
     ],
     [
-     20.4,
-     16.8
+     20.8,
+     16.3
+    ],
+    [
+     20.2,
+     17.8
+    ],
+    [
+     19.5,
+     19.1
     ],
     [
      18.3,
      20.0
     ],
     [
-     13.5,
-     20.9
+     16.9,
+     20.4
     ],
     [
-     10.2,
-     21.2
+     12.4,
+     21.4
     ],
     [
-     8.0,
-     20.6
+     11.1,
+     21.4
+    ],
+    [
+     7.2,
+     20.5
+    ],
+    [
+     6.0,
+     19.9
     ],
     [
      -6.3,
@@ -11199,20 +11422,28 @@
      8.7
     ],
     [
-     -17.4,
-     3.1
+     -14.0,
+     8.7
     ],
     [
-     -17.5,
-     2.6
+     -17.3,
+     3.3
+    ],
+    [
+     -18.0,
+     2.0
     ],
     [
      -18.3,
-     -0.1
+     1.0
+    ],
+    [
+     -20.0,
+     -7.0
     ]
    ],
-   "verts": 11910,
-   "tris": 10156,
+   "verts": 23066,
+   "tris": 28560,
    "tint": [],
    "note": "Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet",
    "lod": 0,
@@ -11458,8 +11689,8 @@
      -10.8
     ]
    ],
-   "verts": 18894,
-   "tris": 14784,
+   "verts": 29644,
+   "tris": 26792,
    "tint": [],
    "note": "Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs",
    "lod": 0,
@@ -11473,6 +11704,12 @@
     "lat": 16.4677071
    },
    "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
     "gilt": [
      "#c99a3a",
      0.35,
@@ -11601,7 +11838,7 @@
     ],
     [
      -26.4,
-     -21.9
+     -21.8
     ],
     [
      -19.3,
@@ -11624,6 +11861,22 @@
      13.3
     ],
     [
+     31.5,
+     15.4
+    ],
+    [
+     28.0,
+     18.6
+    ],
+    [
+     14.0,
+     31.4
+    ],
+    [
+     12.4,
+     32.8
+    ],
+    [
      10.0,
      34.8
     ],
@@ -11632,8 +11885,8 @@
      2.6
     ]
    ],
-   "verts": 9611,
-   "tris": 6904,
+   "verts": 34906,
+   "tris": 22244,
    "tint": [],
    "note": "Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house",
    "lod": 0,
@@ -11698,6 +11951,12 @@
      0.0,
      "paving"
     ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0,
+     "stone"
+    ],
     "stone_light": [
      "#d4cdbd",
      0.85,
@@ -11739,8 +11998,16 @@
      -22.9
     ],
     [
-     3.8,
+     3.3,
+     -22.9
+    ],
+    [
+     3.6,
      -23.0
+    ],
+    [
+     4.3,
+     -23.2
     ],
     [
      4.4,
@@ -11752,7 +12019,11 @@
     ],
     [
      33.9,
-     -25.6
+     -25.9
+    ],
+    [
+     34.0,
+     -25.8
     ],
     [
      38.2,
@@ -11763,8 +12034,12 @@
      -4.4
     ],
     [
-     42.3,
-     4.2
+     42.5,
+     4.3
+    ],
+    [
+     42.4,
+     4.4
     ],
     [
      18.9,
@@ -11775,8 +12050,16 @@
      17.3
     ],
     [
-     14.8,
-     17.5
+     15.4,
+     17.3
+    ],
+    [
+     15.1,
+     17.4
+    ],
+    [
+     14.3,
+     17.6
     ],
     [
      14.3,
@@ -11795,8 +12078,12 @@
      24.4
     ],
     [
-     -33.9,
-     23.4
+     -33.6,
+     24.4
+    ],
+    [
+     -33.8,
+     23.6
     ],
     [
      -33.9,
@@ -11807,11 +12094,12 @@
      -3.0
     ]
    ],
-   "verts": 8594,
-   "tris": 5587,
+   "verts": 47191,
+   "tris": 28853,
    "tint": [],
    "note": "Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1186043",
@@ -11910,12 +12198,12 @@
    "pack": "lma-hn-nhathocuabac",
    "size": [
     51.0,
-    33.0,
+    33.01,
     45.3
    ],
    "min": [
     -27.2,
-    0.0,
+    -0.015,
     -23.5
    ],
    "foot": [
@@ -11976,8 +12264,8 @@
      3.1
     ]
    ],
-   "verts": 4840,
-   "tris": 3086,
+   "verts": 51492,
+   "tris": 32874,
    "tint": [],
    "note": "Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing",
    "lod": 0,
@@ -12073,12 +12361,12 @@
    "pack": "lma-hn-nhathohamlong",
    "size": [
     37.13,
-    19.19,
+    19.1,
     53.27
    ],
    "min": [
     -18.532,
-    -0.09,
+    0.0,
     -30.966
    ],
    "foot": [
@@ -12087,24 +12375,36 @@
      -12.9
     ],
     [
-     -10.3,
+     -10.5,
      -16.9
     ],
     [
-     -10.0,
+     -10.5,
+     -16.9
+    ],
+    [
+     -10.3,
      -17.0
     ],
     [
-     -9.3,
+     -9.5,
      -17.3
     ],
     [
-     -6.6,
+     -6.9,
      -18.5
     ],
     [
      -6.3,
-     -18.7
+     -18.8
+    ],
+    [
+     -6.2,
+     -18.8
+    ],
+    [
+     -6.2,
+     -18.8
     ],
     [
      2.1,
@@ -12139,10 +12439,6 @@
      26.0
     ],
     [
-     5.5,
-     25.2
-    ],
-    [
      1.2,
      22.9
     ],
@@ -12163,8 +12459,8 @@
      -5.1
     ]
    ],
-   "verts": 4058,
-   "tris": 2928,
+   "verts": 13930,
+   "tris": 8572,
    "tint": [],
    "note": "Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary",
    "lod": 0,
@@ -12270,18 +12566,30 @@
    "pack": "lma-hn-nhatholon",
    "size": [
     70.78,
-    32.97,
+    32.9,
     51.22
    ],
    "min": [
     -31.878,
-    -0.066,
+    0.0,
     -29.385
    ],
    "foot": [
     [
      -31.9,
      -14.5
+    ],
+    [
+     -30.3,
+     -17.1
+    ],
+    [
+     -30.2,
+     -17.3
+    ],
+    [
+     -29.7,
+     -18.2
     ],
     [
      -28.0,
@@ -12317,10 +12625,14 @@
     ],
     [
      28.2,
+     21.7
+    ],
+    [
+     28.2,
      21.8
     ],
     [
-     28.0,
+     28.1,
      21.9
     ],
     [
@@ -12352,11 +12664,12 @@
      -8.7
     ]
    ],
-   "verts": 10299,
-   "tris": 5898,
+   "verts": 64575,
+   "tris": 37840,
    "tint": [],
    "note": "St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1923783",
@@ -12373,6 +12686,12 @@
     "clock_face": [
      "#f6f3e8",
      0.4,
+     0.0,
+     "plain"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
      0.0,
      "plain"
     ],
@@ -12511,6 +12830,18 @@
      -9.8
     ],
     [
+     -1.6,
+     -9.8
+    ],
+    [
+     5.5,
+     -8.1
+    ],
+    [
+     5.9,
+     -8.0
+    ],
+    [
      6.0,
      -7.9
     ],
@@ -12525,10 +12856,22 @@
     [
      1.8,
      9.8
+    ],
+    [
+     1.6,
+     9.8
+    ],
+    [
+     -5.5,
+     8.1
+    ],
+    [
+     -5.9,
+     8.0
     ]
    ],
-   "verts": 2610,
-   "tris": 1516,
+   "verts": 8272,
+   "tris": 4596,
    "tint": [],
    "note": "Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch",
    "lod": 0,
@@ -12678,8 +13021,8 @@
      18.0
     ]
    ],
-   "verts": 12897,
-   "tris": 9960,
+   "verts": 17577,
+   "tris": 13064,
    "tint": [],
    "note": "Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below",
    "lod": 0,
@@ -12828,11 +13171,12 @@
      2.3
     ]
    ],
-   "verts": 6454,
-   "tris": 4464,
+   "verts": 21535,
+   "tris": 13348,
    "tint": [],
    "note": "Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q7273080",
@@ -12880,7 +13224,7 @@
      "#6a1f18",
      0.5,
      0.0,
-     "plain"
+     "lacquer"
     ],
     "quansu_bronze": [
      "#3e3a33",
@@ -12904,7 +13248,7 @@
      "#a82a22",
      0.6,
      0.0,
-     "plain"
+     "gilt"
     ],
     "quansu_planter_stone": [
      "#9b968b",
@@ -13013,8 +13357,8 @@
      0.9
     ]
    ],
-   "verts": 2434,
-   "tris": 1968,
+   "verts": 3522,
+   "tris": 4156,
    "tint": [],
    "note": "Pen Tower: five-tier stone tower with a brush tip on its rock mound",
    "lod": 0,
@@ -13117,7 +13461,7 @@
      "#6c6a62",
      0.95,
      0.0,
-     "plaster"
+     "stone"
     ],
     "white": [
      "#f7f7f2",
@@ -13143,7 +13487,19 @@
    "foot": [
     [
      -2.5,
+     -2.2
+    ],
+    [
+     -2.5,
      -3.3
+    ],
+    [
+     -1.3,
+     -3.4
+    ],
+    [
+     1.3,
+     -3.4
     ],
     [
      2.5,
@@ -13151,11 +13507,27 @@
     ],
     [
      2.5,
-     3.1
+     -2.2
+    ],
+    [
+     2.5,
+     2.0
+    ],
+    [
+     2.5,
+     2.2
     ],
     [
      2.5,
      3.3
+    ],
+    [
+     1.3,
+     3.4
+    ],
+    [
+     -1.3,
+     3.4
     ],
     [
      -2.5,
@@ -13163,11 +13535,11 @@
     ],
     [
      -2.5,
-     -3.1
+     2.2
     ]
    ],
-   "verts": 7641,
-   "tris": 5450,
+   "verts": 14859,
+   "tris": 9310,
    "tint": [],
    "note": "Turtle Tower: four-level tower with pointed arches on its islet",
    "lod": 0,
@@ -13317,8 +13689,8 @@
      0.9
     ]
    ],
-   "verts": 6195,
-   "tris": 4334,
+   "verts": 9587,
+   "tris": 10534,
    "tint": [],
    "note": "The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
    "lod": 0,
@@ -13369,7 +13741,7 @@
      "#8c1712",
      0.45,
      0.0,
-     "plain"
+     "lacquer"
     ],
     "tile_old": [
      "#7c4a36",
@@ -13455,14 +13827,14 @@
     ],
     [
      19.4,
+     5.5
+    ],
+    [
+     19.4,
      5.6
     ],
     [
      0.2,
-     25.6
-    ],
-    [
-     0.1,
      25.6
     ],
     [
@@ -13482,8 +13854,8 @@
      22.2
     ]
    ],
-   "verts": 21898,
-   "tris": 17212,
+   "verts": 43161,
+   "tris": 35396,
    "tint": [],
    "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps",
    "lod": 0,
@@ -13527,6 +13899,12 @@
     ]
    },
    "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
     "gilt": [
      "#c99a3a",
      0.35,
@@ -13680,6 +14058,10 @@
      -82.1
     ],
     [
+     -53.7,
+     -82.0
+    ],
+    [
      -53.1,
      -81.8
     ],
@@ -13692,12 +14074,8 @@
      -6.7
     ],
     [
-     68.9,
-     59.2
-    ],
-    [
-     69.0,
-     59.4
+     69.1,
+     59.3
     ],
     [
      70.6,
@@ -13720,8 +14098,8 @@
      15.1
     ]
    ],
-   "verts": 12426,
-   "tris": 8442,
+   "verts": 38581,
+   "tris": 23774,
    "tint": [],
    "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
    "lod": 0,
@@ -13879,56 +14257,72 @@
      -160.9
     ],
     [
-     61.6,
-     75.2
+     61.5,
+     75.3
     ],
     [
-     65.5,
-     84.4
+     61.8,
+     76.0
     ],
     [
-     68.0,
-     90.5
+     67.1,
+     90.2
     ],
     [
-     71.9,
+     71.8,
      115.9
     ],
     [
-     71.9,
-     116.0
+     69.2,
+     133.3
     ],
     [
-     69.4,
-     133.5
+     69.2,
+     133.3
     ],
     [
-     31.0,
-     148.4
+     69.2,
+     133.4
     ],
     [
-     30.6,
-     148.5
+     30.9,
+     148.3
     ],
     [
-     17.1,
-     136.2
+     30.9,
+     148.3
     ],
     [
-     1.3,
-     104.0
+     30.8,
+     148.3
     ],
     [
-     -19.8,
-     57.3
+     30.8,
+     148.2
     ],
     [
-     -27.2,
-     38.4
+     17.2,
+     136.0
+    ],
+    [
+     17.2,
+     136.0
+    ],
+    [
+     1.5,
+     103.2
+    ],
+    [
+     -1.2,
+     96.1
+    ],
+    [
+     -21.3,
+     41.2
     ]
    ],
-   "verts": 56211,
-   "tris": 37312,
+   "verts": 49374,
+   "tris": 38732,
    "tint": [],
    "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
    "lod": 0,
@@ -14418,17 +14812,17 @@
   "moto_parking_row": {
    "pack": "street2",
    "size": [
-    5.55,
+    5.43,
     2.34,
-    2.63
+    2.64
    ],
    "min": [
     -2.5,
-    -0.0,
+    -0.01,
     -1.191
    ],
-   "verts": 2836,
-   "tris": 1724,
+   "verts": 3075,
+   "tris": 1802,
    "tint": [
     1,
     2
@@ -14477,16 +14871,16 @@
    "pack": "midrise",
    "size": [
     4.0,
-    0.92,
-    0.45
+    0.98,
+    0.46
    ],
    "min": [
     -2.0,
     0.0,
-    -0.125
+    -0.13
    ],
-   "verts": 48,
-   "tris": 24,
+   "verts": 72,
+   "tris": 36,
    "tint": [
     1
    ],
@@ -14497,232 +14891,244 @@
    "size": [
     4.0,
     3.3,
-    0.61
+    0.66
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 320,
-   "tris": 212,
+   "verts": 579,
+   "tris": 348,
    "tint": [
     1
    ],
-   "note": "block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade"
+   "note": "block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade",
+   "pbr": true
   },
   "mr_floor_balc": {
    "pack": "midrise",
    "size": [
     4.0,
     3.3,
-    1.27
+    1.3
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 455,
-   "tris": 334,
+   "verts": 669,
+   "tris": 458,
    "tint": [
     1
    ],
-   "note": "block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade"
+   "note": "block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade",
+   "pbr": true
   },
   "mr_floor_sign": {
    "pack": "midrise",
    "size": [
     4.0,
     3.3,
-    1.25
+    1.28
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 320,
-   "tris": 232,
+   "verts": 472,
+   "tris": 304,
    "tint": [
     1,
     2
    ],
-   "note": "block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs"
+   "note": "block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs",
+   "pbr": true
   },
   "mr_shop": {
    "pack": "midrise",
    "size": [
     4.0,
     4.2,
-    1.29
+    1.32
    ],
    "min": [
     -2.0,
     0.0,
-    -1.15
+    -1.18
    ],
-   "verts": 280,
-   "tris": 176,
+   "verts": 496,
+   "tris": 284,
    "tint": [
     1,
     2
    ],
-   "note": "block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign"
+   "note": "block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign",
+   "pbr": true
   },
   "no_floor": {
    "pack": "nhaong",
    "size": [
     4.0,
     3.3,
-    0.37
+    0.39
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 928,
-   "tris": 480,
+   "verts": 1432,
+   "tris": 716,
    "tint": [
     1
    ],
-   "note": "upper floor 4 × 3.3 m with two shuttered windows; paint A = facade"
+   "note": "upper floor 4 × 3.3 m with two shuttered windows; paint A = facade",
+   "pbr": true
   },
   "no_floor_balcony": {
    "pack": "nhaong",
    "size": [
-    4.0,
+    4.04,
     3.3,
-    1.4
+    1.42
    ],
    "min": [
-    -2.0,
+    -2.02,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 1098,
-   "tris": 768,
+   "verts": 942,
+   "tris": 696,
    "tint": [
     1
    ],
-   "note": "upper floor with a balcony, railing, plants and laundry; paint A = facade"
+   "note": "upper floor with a balcony, railing, plants and laundry; paint A = facade",
+   "pbr": true
   },
   "no_floor_cage": {
    "pack": "nhaong",
    "size": [
     4.0,
     3.3,
-    0.98
+    1.05
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 814,
+   "verts": 824,
    "tris": 576,
    "tint": [
     1
    ],
-   "note": "upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade"
+   "note": "upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade",
+   "pbr": true
   },
   "no_roof_flat": {
    "pack": "nhaong",
    "size": [
-    4.0,
-    2.52,
-    4.05
+    4.04,
+    2.5,
+    4.09
    ],
    "min": [
-    -2.0,
+    -2.02,
     0.0,
-    -2.05
+    -2.07
    ],
-   "verts": 168,
-   "tris": 128,
+   "verts": 379,
+   "tris": 188,
    "tint": [
     1
    ],
-   "note": "flat roof 4 × 4 m (scale to the footprint): parapet and a stair hut; paint A = walls"
+   "note": "flat roof 4 × 4 m (scale to the footprint): parapet and a stair hut; paint A = walls",
+   "pbr": true
   },
   "no_roof_ngoi": {
    "pack": "nhaong",
    "size": [
-    4.5,
-    1.78,
-    4.67
+    4.52,
+    1.8,
+    4.69
    ],
    "min": [
-    -2.25,
-    0.0,
-    -2.336
+    -2.26,
+    -0.035,
+    -2.347
    ],
-   "verts": 386,
-   "tris": 204,
+   "verts": 270,
+   "tris": 140,
    "tint": [
     1
    ],
-   "note": "clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls"
+   "note": "clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls",
+   "pbr": true
   },
   "no_roof_terrace": {
    "pack": "nhaong",
    "size": [
-    4.0,
-    2.75,
-    4.0
+    4.04,
+    2.78,
+    4.04
    ],
    "min": [
-    -2.0,
+    -2.02,
     0.0,
-    -2.0
+    -2.02
    ],
-   "verts": 849,
-   "tris": 822,
+   "verts": 993,
+   "tris": 894,
    "tint": [
     1
    ],
-   "note": "roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls"
+   "note": "roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls",
+   "pbr": true
   },
   "no_roof_ton": {
    "pack": "nhaong",
    "size": [
     4.4,
-    2.87,
-    4.37
+    2.88,
+    4.33
    ],
    "min": [
     -2.2,
     0.0,
-    -2.186
+    -2.166
    ],
-   "verts": 384,
-   "tris": 288,
+   "verts": 660,
+   "tris": 372,
    "tint": [
     1,
     2
    ],
-   "note": "corrugated tôn shed on the roof (4 × 4 m); paint A = posts, paint B = sheets"
+   "note": "corrugated tôn shed on the roof (4 × 4 m); paint A = posts, paint B = sheets",
+   "pbr": true
   },
   "no_shop": {
    "pack": "nhaong",
    "size": [
-    4.0,
-    3.61,
-    2.51
+    4.04,
+    3.6,
+    2.56
    ],
    "min": [
-    -2.0,
-    -0.005,
-    -1.25
+    -2.02,
+    0.0,
+    -1.29
    ],
-   "verts": 344,
-   "tris": 384,
+   "verts": 696,
+   "tris": 540,
    "tint": [
     1,
     2
    ],
-   "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign"
+   "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign",
+   "pbr": true
   },
   "non_la": {
    "pack": "culture-street",
@@ -15059,19 +15465,20 @@
   "pig": {
    "pack": "animals2",
    "size": [
-    0.38,
+    0.36,
     0.51,
-    1.08
+    0.97
    ],
    "min": [
-    -0.191,
-    0.012,
-    -0.414
+    -0.18,
+    0.009,
+    -0.408
    ],
-   "verts": 930,
-   "tris": 1076,
+   "verts": 4868,
+   "tris": 2128,
    "tint": [],
    "note": "lợn: a pinkish-grey pig with floppy ears and a curly tail, ~0.6 m tall, 1.1 m long",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -15102,18 +15509,19 @@
    "pack": "animals2",
    "size": [
     0.29,
-    0.48,
-    0.94
+    0.49,
+    0.84
    ],
    "min": [
-    -0.145,
-    0.011,
-    -0.339
+    -0.147,
+    0.008,
+    -0.335
    ],
-   "verts": 954,
-   "tris": 1088,
+   "verts": 3311,
+   "tris": 2090,
    "tint": [],
    "note": "lợn đen / lợn mán: a smaller black highland pig with a bristly back, ~0.5 m",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -15142,19 +15550,20 @@
   "piglets": {
    "pack": "animals2",
    "size": [
-    0.9,
+    0.86,
     0.21,
-    1.09
+    1.03
    ],
    "min": [
-    -0.466,
-    0.005,
-    -0.536
+    -0.447,
+    0.004,
+    -0.508
    ],
-   "verts": 2264,
-   "tris": 1672,
+   "verts": 6356,
+   "tris": 2898,
    "tint": [],
    "note": "lợn con: a group of 4 piglets (pink, pink, spotted, black), 1.2 m base",
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -15183,17 +15592,17 @@
   "plantation_acacia": {
    "pack": "trees3",
    "size": [
-    12.62,
-    14.9,
-    14.21
+    13.54,
+    14.84,
+    13.91
    ],
    "min": [
-    -6.366,
+    -6.928,
     -0.002,
-    -6.882
+    -6.835
    ],
-   "verts": 6792,
-   "tris": 4152,
+   "verts": 9768,
+   "tris": 6168,
    "tint": [],
    "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot)",
    "life": {
@@ -15387,7 +15796,7 @@
    "pack": "street2",
    "size": [
     2.58,
-    1.51,
+    1.07,
     1.59
    ],
    "min": [
@@ -15395,8 +15804,8 @@
     -0.01,
     -0.642
    ],
-   "verts": 1150,
-   "tris": 840,
+   "verts": 1363,
+   "tris": 918,
    "tint": [
     1,
     2
@@ -16069,17 +16478,17 @@
   "shoeshine_kit": {
    "pack": "street2",
    "size": [
-    0.82,
-    1.16,
-    0.95
+    0.83,
+    0.93,
+    0.88
    ],
    "min": [
-    -0.251,
-    -0.06,
-    -0.426
+    -0.257,
+    -0.073,
+    -0.356
    ],
-   "verts": 651,
-   "tris": 478,
+   "verts": 822,
+   "tris": 532,
    "tint": [
     1,
     2
@@ -16410,17 +16819,17 @@
   "speaker_karaoke": {
    "pack": "street2",
    "size": [
-    1.43,
-    1.69,
-    1.22
+    1.37,
+    1.6,
+    1.34
    ],
    "min": [
-    -0.744,
+    -0.683,
     -0.0,
     -0.756
    ],
-   "verts": 889,
-   "tris": 666,
+   "verts": 1099,
+   "tris": 784,
    "tint": [
     1,
     2
@@ -16474,15 +16883,15 @@
    "size": [
     1.86,
     2.06,
-    1.76
+    1.67
    ],
    "min": [
     -0.983,
-    -0.0,
-    -1.178
+    -0.002,
+    -1.084
    ],
-   "verts": 1168,
-   "tris": 832,
+   "verts": 1411,
+   "tris": 942,
    "tint": [
     1,
     2
@@ -16545,16 +16954,16 @@
    "pack": "street2",
    "size": [
     1.85,
-    1.63,
-    2.09
+    1.47,
+    1.75
    ],
    "min": [
     -0.912,
-    0.0,
-    -1.11
+    -0.018,
+    -0.771
    ],
-   "verts": 1281,
-   "tris": 1020,
+   "verts": 1548,
+   "tris": 1142,
    "tint": [
     1,
     2
@@ -16613,16 +17022,16 @@
    "pack": "street2",
    "size": [
     1.59,
-    1.85,
-    1.83
+    1.67,
+    1.62
    ],
    "min": [
     -0.69,
     0.0,
-    -1.026
+    -0.812
    ],
-   "verts": 1100,
-   "tris": 864,
+   "verts": 1398,
+   "tris": 1074,
    "tint": [
     1,
     2
@@ -16696,16 +17105,16 @@
    "pack": "street2",
    "size": [
     1.5,
-    1.86,
-    2.08
+    1.59,
+    1.78
    ],
    "min": [
     -0.882,
     -0.0,
-    -1.18
+    -0.88
    ],
-   "verts": 1420,
-   "tris": 900,
+   "verts": 1717,
+   "tris": 1110,
    "tint": [
     1,
     2
@@ -16757,17 +17166,17 @@
   "stall_coconut": {
    "pack": "street2",
    "size": [
-    2.43,
-    1.86,
-    2.24
+    2.22,
+    1.59,
+    1.92
    ],
    "min": [
     -1.15,
-    -0.0,
-    -1.51
+    -0.002,
+    -1.2
    ],
-   "verts": 1327,
-   "tris": 992,
+   "verts": 1631,
+   "tris": 1166,
    "tint": [
     2
    ],
@@ -16823,17 +17232,17 @@
   "stall_coffee": {
    "pack": "street2",
    "size": [
-    1.11,
-    1.46,
-    1.38
+    1.01,
+    1.14,
+    1.25
    ],
    "min": [
-    -0.47,
-    -0.11,
-    -0.702
+    -0.367,
+    -0.12,
+    -0.576
    ],
-   "verts": 927,
-   "tris": 686,
+   "verts": 1142,
+   "tris": 740,
    "tint": [
     1,
     2
@@ -16885,17 +17294,17 @@
   "stall_fruit": {
    "pack": "street2",
    "size": [
-    1.51,
-    1.66,
-    1.78
+    1.43,
+    1.26,
+    1.44
    ],
    "min": [
-    -0.583,
+    -0.5,
     -0.031,
-    -1.18
+    -0.841
    ],
-   "verts": 1355,
-   "tris": 996,
+   "verts": 1622,
+   "tris": 1118,
    "tint": [
     1,
     2
@@ -16949,16 +17358,16 @@
    "pack": "street2",
    "size": [
     2.31,
-    2.62,
-    1.72
+    2.63,
+    1.58
    ],
    "min": [
     -0.95,
-    0.0,
-    -0.896
+    -0.01,
+    -0.756
    ],
-   "verts": 1248,
-   "tris": 840,
+   "verts": 1487,
+   "tris": 918,
    "tint": [
     1,
     2
@@ -17010,17 +17419,17 @@
   "stall_nuocmia": {
    "pack": "street2",
    "size": [
-    1.88,
+    1.86,
     2.27,
-    1.4
+    1.21
    ],
    "min": [
     -1.186,
     -0.036,
-    -0.916
+    -0.729
    ],
-   "verts": 1290,
-   "tris": 832,
+   "verts": 1551,
+   "tris": 942,
    "tint": [
     1,
     2
@@ -17072,17 +17481,17 @@
   "stall_steamer": {
    "pack": "street2",
    "size": [
-    2.28,
-    1.63,
-    1.88
+    2.04,
+    1.39,
+    1.55
    ],
    "min": [
-    -1.033,
-    0.0,
-    -1.11
+    -0.8,
+    -0.018,
+    -0.771
    ],
-   "verts": 981,
-   "tris": 750,
+   "verts": 1248,
+   "tris": 872,
    "tint": [
     1,
     2
@@ -17142,15 +17551,15 @@
    "size": [
     2.65,
     2.2,
-    2.07
+    1.77
    ],
    "min": [
     -1.103,
     0.0,
-    -1.31
+    -1.01
    ],
-   "verts": 2028,
-   "tris": 1288,
+   "verts": 2317,
+   "tris": 1498,
    "tint": [
     1,
     2
@@ -17205,17 +17614,17 @@
   "stand_lottery": {
    "pack": "street2",
    "size": [
-    1.38,
-    1.64,
-    1.09
+    1.21,
+    1.25,
+    0.78
    ],
    "min": [
-    -1.11,
-    -0.013,
-    -0.635
+    -0.93,
+    -0.018,
+    -0.32
    ],
-   "verts": 1060,
-   "tris": 640,
+   "verts": 1327,
+   "tris": 762,
    "tint": [
     1,
     2
@@ -17615,19 +18024,19 @@
   "tree_bach_dan": {
    "pack": "trees2",
    "size": [
-    9.57,
-    22.02,
-    9.0
+    12.84,
+    21.81,
+    12.46
    ],
    "min": [
-    -4.761,
+    -6.635,
     -0.006,
-    -4.622
+    -6.956
    ],
-   "verts": 656,
-   "tris": 648,
+   "verts": 1732,
+   "tris": 936,
    "tint": [],
-   "note": "bạch đàn (eucalyptus): tall smooth pale trunk with peeling bark, sparse open grey-green drooping crown, ~22 m",
+   "note": "bạch đàn (Eucalyptus camaldulensis): tall pale peeling trunk, multi-order limbs, sparse open grey-green drooping crown, ~22 m",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17652,21 +18061,21 @@
   "tree_ban": {
    "pack": "trees2",
    "size": [
-    6.35,
-    7.84,
-    5.7
+    7.46,
+    8.2,
+    7.92
    ],
    "min": [
-    -2.991,
-    0,
-    -2.912
+    -3.781,
+    -0.028,
+    -4.064
    ],
-   "verts": 946,
-   "tris": 670,
+   "verts": 2294,
+   "tris": 1236,
    "tint": [
     1
    ],
-   "note": "hoa ban (Bauhinia, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety)",
+   "note": "hoa ban (Bauhinia variegata, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17745,21 +18154,21 @@
   "tree_bang_lang": {
    "pack": "trees2",
    "size": [
-    8.18,
-    11.22,
-    7.93
+    8.43,
+    11.32,
+    8.77
    ],
    "min": [
-    -4.107,
-    0,
-    -4.064
+    -4.029,
+    -0.01,
+    -4.2
    ],
-   "verts": 922,
-   "tris": 648,
+   "verts": 2358,
+   "tris": 1268,
    "tint": [
     1
    ],
-   "note": "bằng lăng (Lagerstroemia): mottled trunk, rounded green crown with upright flower panicles, ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
+   "note": "bằng lăng (Lagerstroemia speciosa): mottled trunk, rounded green crown with upright flower panicles, ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17840,17 +18249,17 @@
   "tree_dipterocarp": {
    "pack": "trees2",
    "size": [
-    10.83,
-    13.73,
-    9.18
+    12.51,
+    14.65,
+    12.67
    ],
    "min": [
-    -5.307,
-    -0.025,
-    -4.724
+    -6.222,
+    -0.024,
+    -6.605
    ],
-   "verts": 1080,
-   "tris": 698,
+   "verts": 1704,
+   "tris": 896,
    "tint": [
     1
    ],
@@ -17889,17 +18298,17 @@
   "tree_evergreen_tall": {
    "pack": "trees2",
    "size": [
-    18.91,
-    36.9,
-    16.52
+    19.58,
+    37.06,
+    19.77
    ],
    "min": [
-    -9.369,
-    0,
-    -9.607
+    -9.752,
+    -0.024,
+    -9.753
    ],
-   "verts": 965,
-   "tris": 830,
+   "verts": 2700,
+   "tris": 1484,
    "tint": [],
    "note": "rainforest emergent (dầu rái/ sao, Cát Tiên): buttress roots, clean pale bole, broad cauliflower crown ~16 m wide above the canopy, ~38 m",
    "life": {
@@ -17924,21 +18333,21 @@
   "tree_gao": {
    "pack": "trees2",
    "size": [
-    10.09,
-    19.5,
-    9.33
+    13.15,
+    19.55,
+    13.62
    ],
    "min": [
-    -4.723,
-    0,
-    -4.292
+    -6.614,
+    -0.024,
+    -6.653
    ],
-   "verts": 1640,
-   "tris": 984,
+   "verts": 3744,
+   "tris": 2024,
    "tint": [
     1
    ],
-   "note": "gạo (Bombax, hoa gạo): tall buttressed grey trunk, whorls of horizontal branches, flower clusters along them, ~20 m; paint A = clusters (red Feb-Apr on bare branches, green leaves rest of year)",
+   "note": "gạo (Bombax ceiba, hoa gạo): tall buttressed grey trunk, whorls of horizontal branches, flower/leaf clusters along twigs, ~20 m; paint A = clusters (red Feb-Apr, green rest of year)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17975,17 +18384,17 @@
   "tree_keo": {
    "pack": "trees2",
    "size": [
-    5.36,
-    16.43,
-    5.64
+    5.14,
+    16.19,
+    5.82
    ],
    "min": [
-    -2.471,
+    -2.441,
     -0.002,
     -2.957
    ],
-   "verts": 1160,
-   "tris": 628,
+   "verts": 1408,
+   "tris": 796,
    "tint": [],
    "note": "keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest)",
    "life": {
@@ -18013,7 +18422,7 @@
    "pack": "trees2",
    "size": [
     14.39,
-    13.46,
+    13.37,
     14.93
    ],
    "min": [
@@ -18021,8 +18430,8 @@
     -0.079,
     -7.193
    ],
-   "verts": 2000,
-   "tris": 1054,
+   "verts": 2670,
+   "tris": 1424,
    "tint": [],
    "note": "me (Tamarindus indica): short crooked trunk, a broad dense dome of fine feathery light-green foliage; ~13 m (12-18 m, Orwa et al. 2009)",
    "life": {
@@ -18144,17 +18553,17 @@
   "tree_sau": {
    "pack": "trees2",
    "size": [
-    10.24,
-    15.72,
+    9.97,
+    15.83,
     10.2
    ],
    "min": [
-    -5.122,
+    -4.853,
     -0.005,
     -5.291
    ],
-   "verts": 1768,
-   "tris": 944,
+   "verts": 2572,
+   "tris": 1388,
    "tint": [],
    "note": "sấu (Dracontomelon duperreanum, Hà Nội street tree): straight dark trunk, a dense dark-green oval crown of pinnate leaves; ~15 m (to 25 m, Flora of China 11)",
    "life": {
@@ -18177,21 +18586,21 @@
   "tree_su": {
    "pack": "trees2",
    "size": [
-    5.15,
-    4.9,
-    5.15
+    6.99,
+    5.76,
+    6.65
    ],
    "min": [
-    -2.573,
-    0,
-    -2.573
+    -3.61,
+    -0.019,
+    -3.432
    ],
-   "verts": 968,
-   "tris": 578,
+   "verts": 1126,
+   "tris": 658,
    "tint": [
     1
    ],
-   "note": "sứ / đại (frangipani, temple tree): thick forked grey candelabra branches, leaf rosettes at the tips with flower clusters, ~5 m; paint A = flowers (white default; pink, red)",
+   "note": "sứ / đại (Plumeria rubra): thick forked grey candelabra branches, glossy leaf rosettes at the tips with blossom clusters, ~5 m; paint A = flowers (white default; pink, red)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -18259,19 +18668,19 @@
   "tree_tram": {
    "pack": "trees2",
    "size": [
-    2.98,
-    12.91,
-    2.77
+    3.99,
+    13.99,
+    4.76
    ],
    "min": [
-    -1.365,
-    -0.004,
-    -1.345
+    -2.007,
+    -0.002,
+    -2.409
    ],
-   "verts": 294,
-   "tris": 368,
+   "verts": 1160,
+   "tris": 636,
    "tint": [],
-   "note": "tràm (Melaleuca, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m",
+   "note": "tràm (Melaleuca cajuputi, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m",
    "life": {
     "cls": "plant",
     "regions": [
@@ -18294,19 +18703,20 @@
    "size": [
     4.0,
     3.0,
-    0.3
+    0.32
    ],
    "min": [
     -2.0,
     0.0,
-    -0.15
+    -0.16
    ],
-   "verts": 204,
-   "tris": 108,
+   "verts": 240,
+   "tris": 120,
    "tint": [
     1
    ],
-   "note": "glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame"
+   "note": "glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame",
+   "pbr": true
   },
   "tw_fins": {
    "pack": "midrise",
@@ -18325,7 +18735,8 @@
    "tint": [
     1
    ],
-   "note": "glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins"
+   "note": "glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins",
+   "pbr": true
   },
   "tw_glass": {
    "pack": "midrise",
@@ -18344,7 +18755,8 @@
    "tint": [
     1
    ],
-   "note": "glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels"
+   "note": "glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels",
+   "pbr": true
   },
   "tw_lobby": {
    "pack": "midrise",
@@ -18356,20 +18768,21 @@
    "min": [
     -2.0,
     0.0,
-    -0.325
+    -0.33
    ],
-   "verts": 186,
-   "tris": 96,
+   "verts": 288,
+   "tris": 148,
    "tint": [
     1
    ],
-   "note": "glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy"
+   "note": "glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy",
+   "pbr": true
   },
   "veh_bagac": {
    "pack": "vehicles2",
    "size": [
     1.16,
-    1.77,
+    1.69,
     2.71
    ],
    "min": [
@@ -18377,8 +18790,8 @@
     0.014,
     -1.33
    ],
-   "verts": 4374,
-   "tris": 4572,
+   "verts": 4426,
+   "tris": 4396,
    "tint": [
     1,
     2
@@ -18465,8 +18878,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1618,
-   "tris": 1248,
+   "verts": 1824,
+   "tris": 1388,
    "tint": [
     1,
     2
@@ -18568,7 +18981,7 @@
    "pack": "vehicles4",
    "size": [
     1.13,
-    1.9,
+    1.7,
     2.69
    ],
    "min": [
@@ -18576,8 +18989,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1632,
-   "tris": 1352,
+   "verts": 1838,
+   "tris": 1492,
    "tint": [
     1,
     2
@@ -18671,7 +19084,7 @@
    "pack": "vehicles4",
    "size": [
     1.15,
-    1.9,
+    1.79,
     2.69
    ],
    "min": [
@@ -18679,8 +19092,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1760,
-   "tris": 1430,
+   "verts": 1966,
+   "tris": 1570,
    "tint": [
     1,
     2
@@ -18776,22 +19189,23 @@
   "veh_bicycle": {
    "pack": "vehicles",
    "size": [
-    0.7,
-    2.04,
+    0.57,
+    1.92,
     1.74
    ],
    "min": [
-    -0.351,
-    0.008,
+    -0.285,
+    0.0,
     -0.855
    ],
-   "verts": 1013,
-   "tris": 1026,
+   "verts": 5360,
+   "tris": 4090,
    "tint": [
     1,
     2
    ],
    "note": "xe đạp; paint A = frame, paint B = rider (nón lá)",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -18820,7 +19234,7 @@
    "pack": "vehicles3",
    "size": [
     1.16,
-    2.09,
+    1.86,
     1.74
    ],
    "min": [
@@ -18828,8 +19242,8 @@
     0.016,
     -0.87
    ],
-   "verts": 1813,
-   "tris": 1646,
+   "verts": 2040,
+   "tris": 1790,
    "tint": [
     1,
     2
@@ -18884,21 +19298,22 @@
   "veh_boxtruck": {
    "pack": "vehicles",
    "size": [
-    2.6,
-    3.2,
-    7.05
+    2.67,
+    3.23,
+    7.11
    ],
    "min": [
-    -1.3,
+    -1.335,
     -0.0,
-    -3.5
+    -3.528
    ],
-   "verts": 760,
-   "tris": 628,
+   "verts": 5116,
+   "tris": 4404,
    "tint": [
     1
    ],
    "note": "box truck; paint A = cab",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -19031,7 +19446,7 @@
     -0.08,
     -5.308
    ],
-   "verts": 4444,
+   "verts": 4396,
    "tris": 3884,
    "tint": [
     1
@@ -19069,17 +19484,17 @@
   "veh_cargo": {
    "pack": "vehicles",
    "size": [
-    1.16,
+    1.15,
     1.87,
-    2.02
+    1.85
    ],
    "min": [
-    -0.58,
-    0.014,
-    -1.006
+    -0.577,
+    0.0,
+    -0.93
    ],
-   "verts": 4446,
-   "tris": 4720,
+   "verts": 3949,
+   "tris": 4114,
    "tint": [
     1,
     2
@@ -19121,7 +19536,7 @@
    "pack": "vehicles4",
    "size": [
     1.27,
-    1.9,
+    1.7,
     3.41
    ],
    "min": [
@@ -19129,8 +19544,8 @@
     0.013,
     -1.8
    ],
-   "verts": 1380,
-   "tris": 1064,
+   "verts": 1589,
+   "tris": 1204,
    "tint": [
     1,
     2
@@ -19224,21 +19639,22 @@
   "veh_coach": {
    "pack": "vehicles",
    "size": [
-    2.53,
-    3.6,
-    12.05
+    2.9,
+    3.83,
+    12.15
    ],
    "min": [
-    -1.265,
-    -0.0,
-    -6.0
+    -1.45,
+    0.013,
+    -6.044
    ],
-   "verts": 768,
-   "tris": 612,
+   "verts": 5683,
+   "tris": 5764,
    "tint": [
     1
    ],
    "note": "sleeper coach (xe giường nằm): two window rows; paint A = body",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -19371,7 +19787,7 @@
    "pack": "vehicles2",
    "size": [
     1.56,
-    2.04,
+    1.92,
     3.79
    ],
    "min": [
@@ -19379,8 +19795,8 @@
     0.01,
     -1.89
    ],
-   "verts": 4334,
-   "tris": 4192,
+   "verts": 4451,
+   "tris": 4052,
    "tint": [
     1,
     2
@@ -19462,22 +19878,23 @@
   "veh_container": {
    "pack": "vehicles",
    "size": [
-    2.8,
-    3.55,
-    12.55
+    2.87,
+    3.57,
+    12.59
    ],
    "min": [
-    -1.4,
+    -1.435,
     -0.0,
-    -6.25
+    -6.255
    ],
-   "verts": 2240,
-   "tris": 1624,
+   "verts": 6316,
+   "tris": 5312,
    "tint": [
     1,
     2
    ],
    "note": "container truck; paint A = cab, paint B = the container",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -19715,7 +20132,7 @@
    "pack": "vehicles2",
    "size": [
     0.78,
-    1.75,
+    1.68,
     1.83
    ],
    "min": [
@@ -19723,8 +20140,8 @@
     0.012,
     -0.935
    ],
-   "verts": 1129,
-   "tris": 1366,
+   "verts": 1197,
+   "tris": 1190,
    "tint": [
     1,
     2
@@ -19770,6 +20187,7 @@
      ]
     ]
    },
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -19800,22 +20218,23 @@
   "veh_delivery": {
    "pack": "vehicles",
    "size": [
-    0.78,
-    1.75,
+    0.71,
+    1.69,
     1.88
    ],
    "min": [
-    -0.389,
-    0.012,
+    -0.355,
+    0.0,
     -0.96
    ],
-   "verts": 1129,
-   "tris": 1366,
+   "verts": 4127,
+   "tris": 4458,
    "tint": [
     1,
     2
    ],
    "note": "delivery motorbike: box and jacket share paint B (no logos)",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -19847,22 +20266,23 @@
   "veh_escooter": {
    "pack": "vehicles",
    "size": [
-    0.78,
-    1.75,
-    1.75
+    0.69,
+    1.69,
+    1.71
    ],
    "min": [
-    -0.389,
-    0.012,
-    -0.89
+    -0.345,
+    0.0,
+    -0.86
    ],
-   "verts": 1069,
-   "tris": 1302,
+   "verts": 4017,
+   "tris": 4362,
    "tint": [
     1,
     2
    ],
    "note": "xe máy điện: smooth body, LED band; paint A = body, paint B = rider",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -19995,17 +20415,17 @@
   "veh_garbage_cart": {
    "pack": "vehicles4",
    "size": [
-    1.12,
-    1.86,
-    2.7
+    1.01,
+    1.77,
+    2.42
    ],
    "min": [
-    -0.56,
-    0.0,
-    -2.06
+    -0.505,
+    0.001,
+    -1.782
    ],
-   "verts": 859,
-   "tris": 778,
+   "verts": 1188,
+   "tris": 880,
    "tint": [
     1,
     2
@@ -20058,21 +20478,22 @@
   "veh_hatch": {
    "pack": "vehicles",
    "size": [
-    1.84,
-    1.58,
-    3.99
+    1.98,
+    1.61,
+    3.98
    ],
    "min": [
-    -0.92,
-    -0.04,
-    -1.995
+    -0.992,
+    0.005,
+    -1.97
    ],
-   "verts": 938,
-   "tris": 900,
+   "verts": 4948,
+   "tris": 5464,
    "tint": [
     1
    ],
    "note": "hatchback; paint A = body",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -20212,8 +20633,8 @@
     0.014,
     -1.06
    ],
-   "verts": 1826,
-   "tris": 1374,
+   "verts": 2035,
+   "tris": 1514,
    "tint": [
     1,
     2
@@ -20319,8 +20740,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4753,
-   "tris": 4978,
+   "verts": 4796,
+   "tris": 4802,
    "tint": [
     1,
     2
@@ -20400,7 +20821,7 @@
    "pack": "vehicles3",
    "size": [
     0.68,
-    1.88,
+    1.68,
     1.98
    ],
    "min": [
@@ -20408,8 +20829,8 @@
     0.014,
     -0.991
    ],
-   "verts": 2016,
-   "tris": 1650,
+   "verts": 2922,
+   "tris": 2182,
    "tint": [
     1,
     2
@@ -20501,17 +20922,17 @@
   "veh_moto_flowers": {
    "pack": "vehicles3",
    "size": [
-    1.66,
-    1.86,
+    1.38,
+    1.77,
     1.97
    ],
    "min": [
-    -1.18,
-    0.0,
+    -0.896,
+    0.001,
     -1.1
    ],
-   "verts": 2038,
-   "tris": 1512,
+   "verts": 2367,
+   "tris": 1614,
    "tint": [
     1,
     2
@@ -20575,8 +20996,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4396,
-   "tris": 4588,
+   "verts": 4439,
+   "tris": 4412,
    "tint": [
     1,
     2
@@ -20656,7 +21077,7 @@
    "pack": "vehicles3",
    "size": [
     1.4,
-    1.91,
+    1.83,
     2.05
    ],
    "min": [
@@ -20664,8 +21085,8 @@
     -0.02,
     -1.064
    ],
-   "verts": 2134,
-   "tris": 1698,
+   "verts": 2343,
+   "tris": 1838,
    "tint": [
     1,
     2
@@ -20771,8 +21192,8 @@
     0.014,
     -1.176
    ],
-   "verts": 3814,
-   "tris": 4236,
+   "verts": 3879,
+   "tris": 4060,
    "tint": [
     1,
     2
@@ -20858,8 +21279,8 @@
     0.014,
     -1.071
    ],
-   "verts": 3862,
-   "tris": 4180,
+   "verts": 3927,
+   "tris": 4004,
    "tint": [
     1,
     2
@@ -20938,7 +21359,7 @@
    "pack": "vehicles3",
    "size": [
     0.96,
-    1.88,
+    1.68,
     1.98
    ],
    "min": [
@@ -20946,8 +21367,8 @@
     0.014,
     -0.991
    ],
-   "verts": 1906,
-   "tris": 1586,
+   "verts": 2115,
+   "tris": 1726,
    "tint": [
     1,
     2
@@ -21038,21 +21459,22 @@
   "veh_mpv": {
    "pack": "vehicles",
    "size": [
-    1.94,
-    1.87,
+    2.08,
+    1.9,
     4.69
    ],
    "min": [
-    -0.97,
-    -0.04,
-    -2.345
+    -1.042,
+    0.005,
+    -2.322
    ],
-   "verts": 940,
-   "tris": 900,
+   "verts": 4952,
+   "tris": 5464,
    "tint": [
     1
    ],
    "note": "MPV / minivan; paint A = body",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21079,21 +21501,22 @@
   "veh_pickup": {
    "pack": "vehicles",
    "size": [
-    1.99,
-    1.75,
-    5.29
+    2.13,
+    1.78,
+    5.3
    ],
    "min": [
-    -0.995,
-    -0.04,
-    -2.645
+    -1.067,
+    0.006,
+    -2.623
    ],
-   "verts": 990,
-   "tris": 924,
+   "verts": 5084,
+   "tris": 5620,
    "tint": [
     1
    ],
    "note": "pickup with an open bed; paint A = body",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21129,8 +21552,8 @@
     0.012,
     -0.912
    ],
-   "verts": 1195,
-   "tris": 1450,
+   "verts": 1280,
+   "tris": 1274,
    "tint": [
     1,
     2
@@ -21176,6 +21599,7 @@
      ]
     ]
    },
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21204,7 +21628,7 @@
    "pack": "vehicles2",
    "size": [
     0.78,
-    1.83,
+    1.68,
     1.81
    ],
    "min": [
@@ -21212,8 +21636,8 @@
     0.012,
     -0.912
    ],
-   "verts": 1338,
-   "tris": 1632,
+   "verts": 1732,
+   "tris": 1524,
    "tint": [
     1,
     2
@@ -21259,6 +21683,7 @@
      ]
     ]
    },
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21395,7 +21820,7 @@
    "pack": "vehicles",
    "size": [
     0.71,
-    1.75,
+    1.68,
     2.04
    ],
    "min": [
@@ -21403,8 +21828,8 @@
     0.014,
     -1.053
    ],
-   "verts": 3166,
-   "tris": 3356,
+   "verts": 3231,
+   "tris": 3180,
    "tint": [
     1,
     2
@@ -21438,7 +21863,7 @@
    "pack": "vehicles3",
    "size": [
     0.71,
-    1.92,
+    1.72,
     2.08
    ],
    "min": [
@@ -21446,8 +21871,8 @@
     0.012,
     -1.117
    ],
-   "verts": 1387,
-   "tris": 1130,
+   "verts": 1588,
+   "tris": 1270,
    "tint": [
     1,
     2
@@ -21547,8 +21972,8 @@
     0.011,
     -1.08
    ],
-   "verts": 1521,
-   "tris": 1270,
+   "verts": 1714,
+   "tris": 1410,
    "tint": [
     1,
     2
@@ -21640,21 +22065,22 @@
   "veh_sedan": {
    "pack": "vehicles",
    "size": [
-    1.89,
-    1.53,
+    2.03,
+    1.56,
     4.59
    ],
    "min": [
-    -0.945,
-    -0.04,
-    -2.295
+    -1.017,
+    0.005,
+    -2.272
    ],
-   "verts": 938,
-   "tris": 900,
+   "verts": 4902,
+   "tris": 5440,
    "tint": [
     1
    ],
    "note": "paint A = body",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21682,21 +22108,22 @@
    "pack": "vehicles",
    "size": [
     0.82,
-    1.82,
+    1.73,
     1.94
    ],
    "min": [
-    -0.409,
-    -0.0,
+    -0.41,
+    0.0,
     -0.96
    ],
-   "verts": 1256,
-   "tris": 1452,
+   "verts": 4362,
+   "tris": 4246,
    "tint": [
     1,
     2
    ],
    "note": "xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21723,21 +22150,22 @@
   "veh_suv": {
    "pack": "vehicles",
    "size": [
-    1.99,
-    1.93,
+    2.13,
+    1.9,
     4.69
    ],
    "min": [
-    -0.995,
-    -0.04,
-    -2.345
+    -1.067,
+    0.006,
+    -2.322
    ],
-   "verts": 988,
-   "tris": 924,
+   "verts": 5152,
+   "tris": 5624,
    "tint": [
     1
    ],
    "note": "SUV with roof rails; paint A = body",
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -21773,7 +22201,7 @@
     -0.06,
     -2.238
    ],
-   "verts": 3374,
+   "verts": 3356,
    "tris": 3320,
    "tint": [
     1
@@ -21806,7 +22234,7 @@
    "pack": "vehicles4",
    "size": [
     1.7,
-    2.12,
+    1.89,
     4.11
    ],
    "min": [
@@ -21814,8 +22242,8 @@
     0.01,
     -1.725
    ],
-   "verts": 1802,
-   "tris": 1328,
+   "verts": 2022,
+   "tris": 1472,
    "tint": [
     1,
     2
@@ -21874,17 +22302,17 @@
   "veh_tractor_field": {
    "pack": "vehicles4",
    "size": [
-    1.12,
-    1.9,
-    3.8
+    1.06,
+    1.81,
+    3.52
    ],
    "min": [
-    -0.56,
+    -0.53,
     -0.04,
-    -1.41
+    -1.132
    ],
-   "verts": 1591,
-   "tris": 1110,
+   "verts": 1920,
+   "tris": 1212,
    "tint": [
     1,
     2
@@ -22368,7 +22796,7 @@
    "pack": "vehicles",
    "size": [
     0.68,
-    1.75,
+    1.67,
     2.02
    ],
    "min": [
@@ -22376,8 +22804,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4204,
-   "tris": 4300,
+   "verts": 4247,
+   "tris": 4124,
    "tint": [
     1,
     2
@@ -22421,8 +22849,8 @@
     0.014,
     -0.991
    ],
-   "verts": 1752,
-   "tris": 1394,
+   "verts": 1885,
+   "tris": 1450,
    "tint": [
     1,
     2
@@ -22506,7 +22934,7 @@
    "pack": "vehicles2",
    "size": [
     1.58,
-    2.11,
+    1.99,
     4.19
    ],
    "min": [
@@ -22514,8 +22942,8 @@
     -0.012,
     -1.85
    ],
-   "verts": 3823,
-   "tris": 3442,
+   "verts": 3943,
+   "tris": 3302,
    "tint": [
     2
    ],
@@ -22571,8 +22999,8 @@
     0.014,
     -1.8
    ],
-   "verts": 2206,
-   "tris": 1738,
+   "verts": 2697,
+   "tris": 2050,
    "tint": [
     1,
     2
@@ -22668,7 +23096,7 @@
    "pack": "vehicles2",
    "size": [
     0.68,
-    1.83,
+    1.67,
     2.02
    ],
    "min": [
@@ -22676,8 +23104,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4461,
-   "tris": 4622,
+   "verts": 4813,
+   "tris": 4514,
    "tint": [
     1,
     2
@@ -22750,7 +23178,7 @@
    "pack": "vehicles",
    "size": [
     1.02,
-    2.11,
+    1.98,
     2.51
    ],
    "min": [
@@ -22758,8 +23186,8 @@
     0.01,
     -1.306
    ],
-   "verts": 4294,
-   "tris": 4094,
+   "verts": 4376,
+   "tris": 3686,
    "tint": [
     1,
     2
@@ -22800,17 +23228,17 @@
   "vendor_ganh_flowers": {
    "pack": "street2",
    "size": [
-    1.16,
-    1.86,
+    0.91,
+    1.59,
     2.16
    ],
    "min": [
-    -0.533,
-    0.0,
+    -0.285,
+    0.003,
     -1.104
    ],
-   "verts": 1510,
-   "tris": 754,
+   "verts": 1809,
+   "tris": 964,
    "tint": [
     2
    ],
@@ -22864,17 +23292,17 @@
   "vendor_ganh_fruit": {
    "pack": "street2",
    "size": [
-    1.09,
-    1.86,
+    0.84,
+    1.59,
     2.12
    ],
    "min": [
-    -0.533,
-    0.0,
+    -0.285,
+    0.003,
     -1.06
    ],
-   "verts": 1158,
-   "tris": 794,
+   "verts": 1457,
+   "tris": 1004,
    "tint": [
     2
    ],
@@ -22926,22 +23354,23 @@
   "walker_aobaba": {
    "pack": "people",
    "size": [
-    0.71,
+    0.47,
     1.69,
-    0.62
+    0.38
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.327
+    -0.231,
+    -0.003,
+    -0.185
    ],
-   "verts": 1193,
-   "tris": 1474,
+   "verts": 1025,
+   "tris": 710,
    "tint": [
     1,
     2
    ],
    "note": "áo bà ba and a khăn rằn scarf; paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -22973,21 +23402,22 @@
   "walker_aodai": {
    "pack": "people",
    "size": [
-    0.71,
+    0.46,
     1.69,
-    0.62
+    0.32
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.327
+    -0.231,
+    -0.001,
+    -0.114
    ],
-   "verts": 937,
-   "tris": 1366,
+   "verts": 808,
+   "tris": 658,
    "tint": [
     1
    ],
    "note": "áo dài with front/back panels; paint A = the dress; white trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23019,22 +23449,23 @@
   "walker_base": {
    "pack": "people",
    "size": [
-    0.71,
+    0.49,
     1.69,
-    0.62
+    0.31
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.327
+    -0.237,
+    -0.003,
+    -0.116
    ],
-   "verts": 801,
-   "tris": 1186,
+   "verts": 666,
+   "tris": 478,
    "tint": [
     1,
     2
    ],
    "note": "paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23062,17 +23493,17 @@
   "walker_buffalo_herder": {
    "pack": "people2",
    "size": [
-    0.87,
-    1.47,
-    1.08
+    0.52,
+    1.48,
+    1.25
    ],
    "min": [
-    -0.437,
-    0.016,
-    -0.448
+    -0.258,
+    0.001,
+    -0.255
    ],
-   "verts": 816,
-   "tris": 756,
+   "verts": 728,
+   "tris": 512,
    "tint": [
     1,
     2
@@ -23119,21 +23550,22 @@
   "walker_cham_f": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.72,
-    0.68
+    0.45,
+    1.68,
+    0.4
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.355
+    -0.222,
+    0.003,
+    -0.2
    ],
-   "verts": 1002,
-   "tris": 1340,
+   "verts": 755,
+   "tris": 510,
    "tint": [
     1
    ],
    "note": "Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -23187,22 +23619,23 @@
   "walker_child": {
    "pack": "people2",
    "size": [
-    0.56,
+    0.46,
     1.21,
-    0.64
+    0.46
    ],
    "min": [
-    -0.257,
+    -0.232,
     0.0,
-    -0.229
+    -0.083
    ],
-   "verts": 829,
-   "tris": 810,
+   "verts": 732,
+   "tris": 508,
    "tint": [
     1,
     2
    ],
    "note": "trẻ con: child ≈1.2 m playing with a ball, one arm up; paint A = T-shirt, paint B = shorts",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23243,22 +23676,23 @@
   "walker_child_girl": {
    "pack": "people2",
    "size": [
-    0.62,
+    0.43,
     1.18,
-    0.43
+    0.33
    ],
    "min": [
-    -0.309,
-    -0.0,
-    -0.223
+    -0.214,
+    0.003,
+    -0.165
    ],
-   "verts": 771,
-   "tris": 778,
+   "verts": 729,
+   "tris": 588,
    "tint": [
     1,
     2
    ],
    "note": "bé gái: girl ≈1.15 m in a dress, pigtails; paint A = dress top, paint B = skirt",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23299,22 +23733,23 @@
   "walker_coat_wool": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.63
+    0.48,
+    1.64,
+    0.4
    ],
    "min": [
-    -0.357,
-    -0.0,
-    -0.27
+    -0.245,
+    0.002,
+    -0.2
    ],
-   "verts": 707,
-   "tris": 762,
+   "verts": 706,
+   "tris": 494,
    "tint": [
     1,
     2
    ],
    "note": "áo khoác dạ: older Hà Nội man in a long wool coat and beret; paint A = coat (camel / grey), paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -23355,17 +23790,17 @@
   "walker_construction": {
    "pack": "people2",
    "size": [
-    1.09,
-    1.86,
-    1.12
+    0.7,
+    1.84,
+    0.57
    ],
    "min": [
-    -0.546,
-    -0.0,
-    -0.56
+    -0.277,
+    0.002,
+    -0.28
    ],
-   "verts": 750,
-   "tris": 776,
+   "verts": 869,
+   "tris": 652,
    "tint": [
     1,
     2
@@ -23412,17 +23847,17 @@
   "walker_dao_f": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.75,
-    0.7
+    0.46,
+    1.71,
+    0.42
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.37
+    -0.225,
+    0.004,
+    -0.21
    ],
-   "verts": 1282,
-   "tris": 1496,
+   "verts": 1077,
+   "tris": 760,
    "tint": [],
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin",
    "life": {
@@ -23460,17 +23895,17 @@
   "walker_dao_m": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.68
+    0.49,
+    1.66,
+    0.31
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.36
+    -0.239,
+    0.002,
+    -0.134
    ],
-   "verts": 985,
-   "tris": 1294,
+   "verts": 801,
+   "tris": 524,
    "tint": [],
    "note": "Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers",
    "life": {
@@ -23508,17 +23943,17 @@
   "walker_ede_f": {
    "pack": "people2",
    "size": [
-    0.71,
+    0.52,
     1.69,
-    0.62
+    0.38
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.327
+    -0.261,
+    0.003,
+    -0.182
    ],
-   "verts": 1263,
-   "tris": 1494,
+   "verts": 1097,
+   "tris": 852,
    "tint": [],
    "note": "Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel",
    "life": {
@@ -23555,22 +23990,23 @@
   "walker_elderly": {
    "pack": "people",
    "size": [
-    0.68,
+    0.48,
     1.57,
-    0.67
+    0.38
    ],
    "min": [
-    -0.35,
-    0.0,
-    -0.15
+    -0.254,
+    -0.008,
+    -0.108
    ],
-   "verts": 905,
-   "tris": 1322,
+   "verts": 828,
+   "tris": 590,
    "tint": [
     1,
     2
    ],
    "note": "elderly, stooped with a cane; paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23604,17 +24040,17 @@
   "walker_farmer_hoe": {
    "pack": "people2",
    "size": [
-    1.09,
-    1.84,
-    1.24
+    0.59,
+    1.83,
+    1.27
    ],
    "min": [
-    -0.546,
-    0.02,
-    -0.68
+    -0.275,
+    0.001,
+    -0.67
    ],
-   "verts": 742,
-   "tris": 740,
+   "verts": 743,
+   "tris": 528,
    "tint": [
     1,
     2
@@ -23661,22 +24097,23 @@
   "walker_fisherman": {
    "pack": "people2",
    "size": [
-    1.09,
-    1.84,
-    1.12
+    0.61,
+    1.83,
+    0.67
    ],
    "min": [
-    -0.546,
-    0.02,
-    -0.56
+    -0.275,
+    0.001,
+    -0.278
    ],
-   "verts": 914,
-   "tris": 828,
+   "verts": 928,
+   "tris": 616,
    "tint": [
     1,
     2
    ],
    "note": "ngư dân: fisherman, rolled trousers, barefoot, nón lá, cast net over the shoulder; paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23719,17 +24156,17 @@
   "walker_giarai_f": {
    "pack": "people2",
    "size": [
-    0.71,
+    0.48,
     1.69,
-    0.62
+    0.38
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.327
+    -0.223,
+    0.003,
+    -0.182
    ],
-   "verts": 1253,
-   "tris": 1486,
+   "verts": 1073,
+   "tris": 772,
    "tint": [],
    "note": "Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve",
    "life": {
@@ -23766,22 +24203,23 @@
   "walker_guard": {
    "pack": "people2",
    "size": [
-    0.75,
-    1.69,
-    0.67
+    0.53,
+    1.7,
+    0.3
    ],
    "min": [
-    -0.374,
-    -0.0,
-    -0.334
+    -0.262,
+    0.002,
+    -0.124
    ],
-   "verts": 679,
-   "tris": 742,
+   "verts": 722,
+   "tris": 516,
    "tint": [
     1,
     2
    ],
    "note": "bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23816,22 +24254,23 @@
   "walker_heavy": {
    "pack": "people2",
    "size": [
-    0.88,
-    1.69,
-    0.62
+    0.5,
+    1.67,
+    0.33
    ],
    "min": [
-    -0.44,
+    -0.256,
     -0.0,
-    -0.318
+    -0.152
    ],
-   "verts": 755,
-   "tris": 734,
+   "verts": 711,
+   "tris": 464,
    "tint": [
     1,
     2
    ],
    "note": "người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23867,22 +24306,23 @@
   "walker_hivis": {
    "pack": "people",
    "size": [
-    0.78,
+    0.51,
     1.73,
-    0.8
+    0.34
    ],
    "min": [
-    -0.39,
-    -0.0,
-    -0.38
+    -0.25,
+    -0.003,
+    -0.154
    ],
-   "verts": 971,
-   "tris": 1362,
+   "verts": 917,
+   "tris": 680,
    "tint": [
     1,
     2
    ],
    "note": "worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -23916,17 +24356,17 @@
   "walker_hmong_f": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.72
+    0.51,
+    1.65,
+    0.48
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.366
+    -0.254,
+    0.003,
+    -0.24
    ],
-   "verts": 1321,
-   "tris": 1494,
+   "verts": 1047,
+   "tris": 760,
    "tint": [],
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring",
    "life": {
@@ -23964,17 +24404,17 @@
   "walker_hmong_m": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.62
+    0.5,
+    1.7,
+    0.3
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.327
+    -0.245,
+    0.002,
+    -0.124
    ],
-   "verts": 1033,
-   "tris": 1346,
+   "verts": 813,
+   "tris": 556,
    "tint": [],
    "note": "H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers",
    "life": {
@@ -24012,22 +24452,23 @@
   "walker_lottery": {
    "pack": "people2",
    "size": [
-    0.84,
-    1.63,
-    0.91
+    0.43,
+    1.58,
+    0.71
    ],
    "min": [
-    -0.42,
-    -0.0,
-    -0.419
+    -0.217,
+    0.002,
+    -0.176
    ],
-   "verts": 795,
-   "tris": 794,
+   "verts": 861,
+   "tris": 534,
    "tint": [
     1,
     2
    ],
    "note": "bán vé số: lottery-ticket seller holding the ticket board in front, bucket hat; paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24074,17 +24515,17 @@
   "walker_monk": {
    "pack": "people2",
    "size": [
-    0.75,
-    1.64,
-    0.57
+    0.54,
+    1.63,
+    0.37
    ],
    "min": [
-    -0.39,
-    -0.0,
-    -0.281
+    -0.3,
+    0.001,
+    -0.183
    ],
-   "verts": 598,
-   "tris": 628,
+   "verts": 731,
+   "tris": 562,
    "tint": [],
    "note": "nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag",
    "life": {
@@ -24120,17 +24561,17 @@
   "walker_monk_khmer": {
    "pack": "people2",
    "size": [
-    0.68,
-    1.64,
-    0.77
+    0.44,
+    1.63,
+    0.69
    ],
    "min": [
-    -0.339,
-    -0.0,
-    -0.281
+    -0.22,
+    0.001,
+    -0.183
    ],
-   "verts": 664,
-   "tris": 680,
+   "verts": 746,
+   "tris": 580,
    "tint": [],
    "note": "sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl",
    "life": {
@@ -24161,22 +24602,23 @@
   "walker_mother_baby": {
    "pack": "people2",
    "size": [
-    0.74,
+    0.5,
     1.69,
-    0.72
+    0.59
    ],
    "min": [
-    -0.357,
-    -0.0,
-    -0.39
+    -0.226,
+    0.003,
+    -0.114
    ],
-   "verts": 962,
-   "tris": 1048,
+   "verts": 1129,
+   "tris": 728,
    "tint": [
     1,
     2
    ],
    "note": "mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24218,22 +24660,23 @@
   "walker_nonla": {
    "pack": "people",
    "size": [
-    1.12,
+    0.6,
     1.86,
-    1.12
+    0.61
    ],
    "min": [
-    -0.56,
-    -0.0,
-    -0.56
+    -0.298,
+    -0.003,
+    -0.307
    ],
-   "verts": 1012,
-   "tris": 1476,
+   "verts": 902,
+   "tris": 792,
    "tint": [
     1,
     2
    ],
    "note": "nón lá; paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24260,22 +24703,23 @@
   "walker_office": {
    "pack": "people",
    "size": [
-    0.73,
+    0.55,
     1.69,
-    0.62
+    0.36
    ],
    "min": [
-    -0.37,
-    -0.0,
-    -0.327
+    -0.302,
+    -0.003,
+    -0.16
    ],
-   "verts": 879,
-   "tris": 1286,
+   "verts": 788,
+   "tris": 578,
    "tint": [
     1,
     2
    ],
    "note": "office: paint A = shirt, paint B = trousers; a tie and a briefcase",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24307,22 +24751,23 @@
   "walker_old_man": {
    "pack": "people2",
    "size": [
-    0.8,
-    1.6,
-    0.88
+    0.45,
+    1.58,
+    0.37
    ],
    "min": [
-    -0.4,
-    0.0,
-    -0.316
+    -0.222,
+    0.004,
+    -0.131
    ],
-   "verts": 826,
-   "tris": 800,
+   "verts": 838,
+   "tris": 540,
    "tint": [
     1,
     2
    ],
    "note": "ông cụ: old man, white áo, mũ cối pith helmet, slight stoop; paint A = áo (white usual), paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24363,22 +24808,23 @@
   "walker_porter": {
    "pack": "people2",
    "size": [
-    0.96,
-    1.7,
-    0.7
+    1.02,
+    1.66,
+    0.38
    ],
    "min": [
-    -0.357,
-    -0.0,
-    -0.229
+    -0.492,
+    0.001,
+    -0.175
    ],
-   "verts": 791,
-   "tris": 762,
+   "verts": 684,
+   "tris": 508,
    "tint": [
     1,
     2
    ],
    "note": "cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24419,22 +24865,23 @@
   "walker_pyjama": {
    "pack": "people2",
    "size": [
-    0.71,
+    0.44,
     1.69,
-    0.69
+    0.32
    ],
    "min": [
-    -0.357,
-    0.0,
-    -0.39
+    -0.223,
+    0.001,
+    -0.12
    ],
-   "verts": 933,
-   "tris": 1026,
+   "verts": 793,
+   "tris": 674,
    "tint": [
     1,
     2
    ],
    "note": "bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24485,22 +24932,23 @@
   "walker_raincoat": {
    "pack": "people2",
    "size": [
-    1.12,
+    0.88,
     1.71,
-    1.12
+    0.88
    ],
    "min": [
-    -0.56,
-    -0.0,
-    -0.56
+    -0.44,
+    0.001,
+    -0.44
    ],
-   "verts": 623,
-   "tris": 714,
+   "verts": 629,
+   "tris": 502,
    "tint": [
     1,
     2
    ],
    "note": "áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24546,17 +24994,17 @@
   "walker_school": {
    "pack": "people",
    "size": [
-    0.64,
+    0.43,
     1.52,
-    0.58
+    0.42
    ],
    "min": [
-    -0.32,
-    -0.0,
-    -0.31
+    -0.22,
+    0.004,
+    -0.235
    ],
-   "verts": 837,
-   "tris": 1234,
+   "verts": 708,
+   "tris": 504,
    "tint": [
     1
    ],
@@ -24614,17 +25062,17 @@
   "walker_school_ao_trang": {
    "pack": "people2",
    "size": [
-    0.7,
-    1.57,
-    0.57
+    0.47,
+    1.58,
+    0.38
    ],
    "min": [
-    -0.364,
-    -0.0,
-    -0.296
+    -0.26,
+    -0.003,
+    -0.138
    ],
-   "verts": 707,
-   "tris": 778,
+   "verts": 736,
+   "tris": 518,
    "tint": [
     1
    ],
@@ -24685,17 +25133,17 @@
   "walker_school_boy": {
    "pack": "people2",
    "size": [
-    0.56,
+    0.38,
     1.31,
-    0.52
+    0.36
    ],
    "min": [
-    -0.278,
-    -0.0,
-    -0.29
+    -0.183,
+    -0.004,
+    -0.219
    ],
-   "verts": 727,
-   "tris": 734,
+   "verts": 623,
+   "tris": 442,
    "tint": [
     1
    ],
@@ -24761,22 +25209,23 @@
   "walker_shorts": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.62
+    0.49,
+    1.7,
+    0.31
    ],
    "min": [
-    -0.357,
-    0.0,
-    -0.318
+    -0.241,
+    0.001,
+    -0.111
    ],
-   "verts": 811,
-   "tris": 742,
+   "verts": 689,
+   "tris": 440,
    "tint": [
     1,
     2
    ],
    "note": "đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24812,22 +25261,23 @@
   "walker_sporty": {
    "pack": "people2",
    "size": [
-    0.78,
-    1.69,
-    0.62
+    0.57,
+    1.67,
+    0.8
    ],
    "min": [
-    -0.391,
-    -0.0,
-    -0.318
+    -0.286,
+    0.003,
+    -0.331
    ],
-   "verts": 675,
-   "tris": 714,
+   "verts": 725,
+   "tris": 476,
    "tint": [
     1,
     2
    ],
    "note": "tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -24874,21 +25324,22 @@
   "walker_student_aodai": {
    "pack": "people2",
    "size": [
-    1.04,
-    1.77,
-    1.06
+    0.62,
+    1.78,
+    0.91
    ],
    "min": [
-    -0.519,
-    0.0,
-    -0.532
+    -0.312,
+    0.003,
+    -0.319
    ],
-   "verts": 712,
-   "tris": 760,
+   "verts": 803,
+   "tris": 560,
    "tint": [
     1
    ],
    "note": "nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24937,22 +25388,23 @@
   "walker_sunjacket": {
    "pack": "people2",
    "size": [
-    0.88,
-    1.7,
-    0.88
+    0.45,
+    1.66,
+    0.4
    ],
    "min": [
-    -0.44,
-    -0.0,
-    -0.438
+    -0.219,
+    0.003,
+    -0.2
    ],
-   "verts": 804,
-   "tris": 864,
+   "verts": 771,
+   "tris": 578,
    "tint": [
     1,
     2
    ],
    "note": "áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -25012,17 +25464,17 @@
   "walker_tay_f": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.67
+    0.44,
+    1.65,
+    0.39
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.361
+    -0.218,
+    0.003,
+    -0.195
    ],
-   "verts": 1045,
-   "tris": 1362,
+   "verts": 787,
+   "tris": 538,
    "tint": [],
    "note": "Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace",
    "life": {
@@ -25060,22 +25512,23 @@
   "walker_teen": {
    "pack": "people2",
    "size": [
-    0.66,
-    1.6,
-    0.66
+    0.45,
+    1.59,
+    0.82
    ],
    "min": [
-    -0.339,
-    0.0,
-    -0.302
+    -0.222,
+    0.002,
+    -0.286
    ],
-   "verts": 739,
-   "tris": 742,
+   "verts": 708,
+   "tris": 472,
    "tint": [
     1,
     2
    ],
    "note": "thiếu niên: teen in a T-shirt and jeans, backpack, looking at a phone; paint A = T-shirt, paint B = jeans",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25120,17 +25573,17 @@
   "walker_thai_f": {
    "pack": "people2",
    "size": [
-    0.71,
-    1.69,
-    0.67
+    0.44,
+    1.65,
+    0.37
    ],
    "min": [
-    -0.355,
-    -0.0,
-    -0.361
+    -0.218,
+    0.003,
+    -0.175
    ],
-   "verts": 1114,
-   "tris": 1384,
+   "verts": 881,
+   "tris": 594,
    "tint": [],
    "note": "Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends",
    "life": {
@@ -25168,22 +25621,23 @@
   "walker_tourist": {
    "pack": "people2",
    "size": [
-    0.9,
-    1.69,
-    0.9
+    0.46,
+    1.74,
+    0.55
    ],
    "min": [
-    -0.45,
-    -0.0,
-    -0.45
+    -0.231,
+    0.002,
+    -0.372
    ],
-   "verts": 925,
-   "tris": 882,
+   "verts": 727,
+   "tris": 538,
    "tint": [
     1,
     2
    ],
    "note": "khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25232,17 +25686,18 @@
     1.11
    ],
    "min": [
-    -0.485,
-    -0.0,
+    -0.475,
+    0.001,
     -0.355
    ],
-   "verts": 659,
-   "tris": 714,
+   "verts": 669,
+   "tris": 454,
    "tint": [
     1,
     2
    ],
    "note": "che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25278,17 +25733,17 @@
   "walker_vendor_basket": {
    "pack": "people2",
    "size": [
-    1.15,
-    1.86,
-    1.12
+    0.8,
+    1.85,
+    0.71
    ],
    "min": [
-    -0.546,
-    -0.0,
-    -0.56
+    -0.301,
+    0.004,
+    -0.31
    ],
-   "verts": 874,
-   "tris": 872,
+   "verts": 1001,
+   "tris": 712,
    "tint": [
     1,
     2
@@ -25336,22 +25791,23 @@
   "walker_winter": {
    "pack": "people2",
    "size": [
-    0.86,
-    1.79,
-    0.65
+    0.58,
+    1.82,
+    0.37
    ],
    "min": [
-    -0.43,
-    -0.0,
-    -0.333
+    -0.291,
+    -0.004,
+    -0.172
    ],
-   "verts": 769,
-   "tris": 798,
+   "verts": 811,
+   "tris": 588,
    "tint": [
     1,
     2
    ],
    "note": "áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -25403,22 +25859,23 @@
   "walker_xeom_driver": {
    "pack": "people2",
    "size": [
-    0.82,
-    1.73,
-    0.74
+    0.59,
+    1.71,
+    0.36
    ],
    "min": [
-    -0.408,
-    -0.0,
-    -0.36
+    -0.294,
+    0.002,
+    -0.138
    ],
-   "verts": 666,
-   "tris": 716,
+   "verts": 731,
+   "tris": 556,
    "tint": [
     1,
     2
    ],
    "note": "xe ôm: motorbike-taxi driver standing by, half-shell helmet and jacket; paint A = jacket, paint B = helmet",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25544,19 +26001,20 @@
   "wild_bf_spoonbill": {
    "pack": "wild",
    "size": [
-    0.21,
+    0.23,
     0.62,
-    0.68
+    0.77
    ],
    "min": [
-    -0.107,
-    0.0,
-    -0.178
+    -0.117,
+    -0.002,
+    -0.266
    ],
-   "verts": 375,
-   "tris": 302,
+   "verts": 3456,
+   "tris": 1664,
    "tint": [],
    "note": "Cò thìa: white spoonbill, black face and spatulate bill, 0.7 m long",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "bf_spoonbill",
@@ -25593,17 +26051,17 @@
   "wild_bs_douc": {
    "pack": "wild",
    "size": [
-    0.47,
-    0.85,
-    0.76
+    0.45,
+    0.84,
+    0.74
    ],
    "min": [
-    -0.19,
+    -0.181,
     0.0,
-    -0.518
+    -0.509
    ],
-   "verts": 825,
-   "tris": 734,
+   "verts": 3508,
+   "tris": 2048,
    "tint": [],
    "note": "Chà vá chân đen: grey back, black limbs, blue face with yellow eye-rings, on a stump",
    "pbr": true,
@@ -25641,19 +26099,20 @@
   "wild_ca_linh": {
    "pack": "wild",
    "size": [
-    0.04,
-    0.08,
-    0.2
+    0.06,
+    0.09,
+    0.21
    ],
    "min": [
-    -0.021,
-    0.165,
-    -0.12
+    -0.028,
+    0.162,
+    -0.126
    ],
-   "verts": 196,
-   "tris": 148,
+   "verts": 2415,
+   "tris": 1546,
    "tint": [],
-   "note": "Cá linh: one 16 cm silver mud carp at y 0.2 (shallow flood water), dark tail spot",
+   "note": "Cá linh: one 16 cm silver mud carp at y 0.2, dark tail spot",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "ca_linh",
@@ -25691,17 +26150,18 @@
    "size": [
     0.55,
     0.92,
-    0.8
+    0.78
    ],
    "min": [
-    -0.234,
-    -0.01,
-    -0.555
+    -0.238,
+    -0.013,
+    -0.547
    ],
-   "verts": 714,
-   "tris": 624,
+   "verts": 4701,
+   "tris": 2268,
    "tint": [],
    "note": "Voọc Cát Bà: dark brown langur, golden-white head and shoulders, on limestone",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "catba_langur",
@@ -25736,19 +26196,20 @@
   "wild_crane_fly": {
    "pack": "wild",
    "size": [
-    2.43,
+    2.47,
     0.31,
-    2.02
+    2.04
    ],
    "min": [
-    -1.213,
-    2.85,
+    -1.233,
+    2.854,
     -0.95
    ],
-   "verts": 302,
-   "tris": 204,
+   "verts": 3583,
+   "tris": 1762,
    "tint": [],
    "note": "Sếu đầu đỏ bay: sarus in flight at ~3 m, wings spread 2.4 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "sarus_crane",
@@ -25784,19 +26245,20 @@
   "wild_delacour_langur": {
    "pack": "wild",
    "size": [
-    0.6,
+    0.59,
     0.97,
-    0.86
+    0.85
    ],
    "min": [
-    -0.234,
-    -0.01,
-    -0.591
+    -0.238,
+    -0.013,
+    -0.586
    ],
-   "verts": 714,
-   "tris": 624,
+   "verts": 4030,
+   "tris": 2270,
    "tint": [],
    "note": "Voọc mông trắng: black langur with white 'shorts', pointed crest, on limestone",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "delacour_langur",
@@ -25831,7 +26293,7 @@
    "pack": "wild",
    "size": [
     1.43,
-    0.65,
+    0.67,
     2.8
    ],
    "min": [
@@ -25839,10 +26301,11 @@
     -0.023,
     -1.5
    ],
-   "verts": 593,
-   "tris": 422,
+   "verts": 3480,
+   "tris": 1886,
    "tint": [],
    "note": "Bò biển: grey dugong resting on the seagrass, fluked tail, 2.7 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "dugong",
@@ -25872,19 +26335,20 @@
   "wild_egret_flock": {
    "pack": "wild",
    "size": [
-    1.44,
+    1.46,
     0.45,
-    1.03
+    1.04
    ],
    "min": [
-    -0.584,
-    0.02,
-    -0.432
+    -0.602,
+    -0.002,
+    -0.441
    ],
-   "verts": 2508,
-   "tris": 1548,
+   "verts": 6892,
+   "tris": 3240,
    "tint": [],
    "note": "Đàn cò: 6 white cattle egrets standing and feeding",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -25907,19 +26371,20 @@
   "wild_elephant": {
    "pack": "wild",
    "size": [
-    1.26,
-    2.75,
-    3.1
+    1.27,
+    2.74,
+    3.06
    ],
    "min": [
-    -0.63,
-    0.0,
-    -1.335
+    -0.632,
+    -0.0,
+    -1.31
    ],
-   "verts": 758,
-   "tris": 788,
+   "verts": 6170,
+   "tris": 2638,
    "tint": [],
    "note": "Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "elephant",
@@ -25949,19 +26414,20 @@
   "wild_fish_river": {
    "pack": "wild",
    "size": [
-    0.72,
-    0.3,
-    1.25
+    0.73,
+    0.33,
+    1.27
    ],
    "min": [
-    -0.303,
-    0.072,
-    -0.687
+    -0.309,
+    0.061,
+    -0.704
    ],
-   "verts": 488,
-   "tris": 384,
+   "verts": 4275,
+   "tris": 2208,
    "tint": [],
    "note": "Cá sông: 3 larger river fish (carp / pangasius-like, 0.4-0.6 m) at y≈0.2",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -25988,19 +26454,20 @@
   "wild_fishes": {
    "pack": "wild",
    "size": [
-    0.56,
-    0.12,
-    0.64
+    0.57,
+    0.13,
+    0.65
    ],
    "min": [
-    -0.377,
-    0.141,
-    -0.301
+    -0.383,
+    0.138,
+    -0.307
    ],
-   "verts": 1568,
-   "tris": 1184,
+   "verts": 5940,
+   "tris": 3488,
    "tint": [],
    "note": "Đàn cá linh: a shoal of 8 cá linh at y≈0.2 in shallow flood water, ~0.8 m across",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "ca_linh",
@@ -26036,19 +26503,20 @@
   "wild_flock": {
    "pack": "wild",
    "size": [
-    1.19,
+    1.21,
     0.2,
-    0.62
+    0.63
    ],
    "min": [
-    -0.634,
-    0.02,
-    -0.292
+    -0.652,
+    -0.001,
+    -0.302
    ],
-   "verts": 2826,
-   "tris": 1874,
+   "verts": 6492,
+   "tris": 3316,
    "tint": [],
-   "note": "Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding (no ground patch: the map is the ground)",
+   "note": "Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "sb_sandpiper",
@@ -26085,19 +26553,20 @@
   "wild_gaur": {
    "pack": "wild",
    "size": [
-    0.8,
-    1.87,
-    2.69
+    0.82,
+    1.84,
+    2.59
    ],
    "min": [
-    -0.399,
-    0.0,
-    -1.21
+    -0.413,
+    0.032,
+    -1.19
    ],
-   "verts": 948,
-   "tris": 802,
+   "verts": 4171,
+   "tris": 2582,
    "tint": [],
    "note": "Bò tót: dark brown gaur, white stockings, dorsal ridge, pale brow, curved horns, 1.85 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "gaur",
@@ -26127,19 +26596,20 @@
   "wild_gibbon": {
    "pack": "wild",
    "size": [
-    1.08,
-    1.32,
+    1.03,
+    1.24,
     0.2
    ],
    "min": [
-    -0.539,
-    0.0,
-    -0.081
+    -0.515,
+    0.005,
+    -0.086
    ],
-   "verts": 564,
-   "tris": 576,
+   "verts": 2935,
+   "tris": 2122,
    "tint": [],
    "note": "Vượn đen má vàng: black male gibbon, golden cheeks, upright with long arms raised, 0.8 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "gibbon",
@@ -26173,19 +26643,20 @@
   "wild_green_turtle": {
    "pack": "wild",
    "size": [
-    1.25,
-    0.22,
-    1.13
+    1.22,
+    0.23,
+    1.14
    ],
    "min": [
-    -0.623,
-    0.025,
-    -0.481
+    -0.611,
+    0.01,
+    -0.477
    ],
-   "verts": 585,
-   "tris": 528,
+   "verts": 4203,
+   "tris": 1972,
    "tint": [],
    "note": "Vích: green sea turtle on the sand, olive-brown shell, 0.95 m carapace",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "green_turtle",
@@ -26229,19 +26700,20 @@
   "wild_hatinh_langur": {
    "pack": "wild",
    "size": [
-    0.57,
+    0.58,
     0.95,
-    0.83
+    0.82
    ],
    "min": [
-    -0.234,
-    -0.01,
-    -0.574
+    -0.238,
+    -0.013,
+    -0.568
    ],
-   "verts": 794,
-   "tris": 664,
+   "verts": 3634,
+   "tris": 2322,
    "tint": [],
    "note": "Voọc Hà Tĩnh: black langur, white cheek band past the ears to the neck, on limestone",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "hatinh_langur",
@@ -26275,19 +26747,20 @@
   "wild_hawksbill": {
    "pack": "wild",
    "size": [
-    1.11,
+    1.09,
     0.2,
     1.06
    ],
    "min": [
-    -0.557,
-    0.022,
-    -0.43
+    -0.547,
+    0.009,
+    -0.427
    ],
-   "verts": 605,
-   "tris": 536,
+   "verts": 4287,
+   "tris": 1982,
    "tint": [],
    "note": "Đồi mồi: hawksbill turtle, amber tortoiseshell scutes, hooked beak, 0.85 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "hawksbill",
@@ -26317,19 +26790,20 @@
   "wild_heron": {
    "pack": "wild",
    "size": [
-    0.23,
+    0.25,
     0.96,
-    0.69
+    0.71
    ],
    "min": [
-    -0.117,
-    0.0,
-    -0.274
+    -0.127,
+    -0.002,
+    -0.293
    ],
-   "verts": 608,
-   "tris": 402,
+   "verts": 3708,
+   "tris": 1832,
    "tint": [],
    "note": "Diệc xám: grey heron standing, white neck, black eye stripe and plume, 0.95 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -26355,15 +26829,15 @@
    "size": [
     1.1,
     1.01,
-    1.09
+    1.13
    ],
    "min": [
     -0.55,
-    -0.016,
-    -0.545
+    -0.009,
+    -0.581
    ],
-   "verts": 496,
-   "tris": 414,
+   "verts": 3357,
+   "tris": 1760,
    "tint": [],
    "note": "Hồng hoàng: black-and-white hornbill, big yellow casque, on a fallen log, 1.2 m long",
    "pbr": true,
@@ -26403,10 +26877,11 @@
     5.94,
     -0.42
    ],
-   "verts": 216,
-   "tris": 164,
+   "verts": 2813,
+   "tris": 1738,
    "tint": [],
    "note": "Diều hâu (black kite) soaring at ~6 m, brown, wings spread 1.45 m, forked tail",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -26446,18 +26921,19 @@
    "pack": "wild",
    "size": [
     0.21,
-    0.52,
-    0.97
+    0.51,
+    0.96
    ],
    "min": [
-    -0.104,
-    0.0,
-    -0.634
+    -0.105,
+    0.003,
+    -0.623
    ],
-   "verts": 547,
-   "tris": 500,
+   "verts": 4894,
+   "tris": 2122,
    "tint": [],
    "note": "Khỉ đuôi dài: grey-brown macaque on all fours, long arched tail, 0.45 m body",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "macaque",
@@ -26494,17 +26970,18 @@
    "size": [
     0.09,
     0.2,
-    0.27
+    0.29
    ],
    "min": [
     -0.047,
-    0.0,
-    -0.099
+    -0.001,
+    -0.127
    ],
-   "verts": 382,
-   "tris": 254,
+   "verts": 3380,
+   "tris": 1640,
    "tint": [],
    "note": "Choắt lớn mỏ vàng: 31 cm grey/white shorebird, yellow legs, upturned bill",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "nordmann",
@@ -26541,19 +27018,20 @@
   "wild_otter": {
    "pack": "wild",
    "size": [
-    0.2,
+    0.21,
     0.34,
-    1.21
+    1.19
    ],
    "min": [
-    -0.1,
-    0.0,
-    -0.724
+    -0.103,
+    0.003,
+    -0.718
    ],
-   "verts": 599,
-   "tris": 420,
+   "verts": 3435,
+   "tris": 1954,
    "tint": [],
    "note": "Rái cá lông mũi: dark brown otter, white chin and throat, on a riverbank, 1.1 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "otter",
@@ -26589,19 +27067,20 @@
   "wild_pelican": {
    "pack": "wild",
    "size": [
-    0.47,
-    1.14,
-    1.33
+    0.51,
+    1.12,
+    1.3
    ],
    "min": [
-    -0.234,
-    0.0,
-    -0.553
+    -0.255,
+    -0.004,
+    -0.525
    ],
-   "verts": 742,
-   "tris": 540,
+   "verts": 4394,
+   "tris": 2070,
    "tint": [],
    "note": "Bồ nông chân xám: grey-white pelican, spotted pink bill and pouch, 1.4 m long",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "pelican",
@@ -26639,7 +27118,7 @@
    "pack": "wild",
    "size": [
     0.8,
-    0.48,
+    0.49,
     0.98
    ],
    "min": [
@@ -26647,10 +27126,11 @@
     -0.015,
     -0.476
    ],
-   "verts": 1980,
-   "tris": 1464,
+   "verts": 6556,
+   "tris": 3300,
    "tint": [],
    "note": "Đàn cá rạn san hô: 9 colourful reef fish at y≈0.3 (clear water), ~1 m across",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -26678,17 +27158,17 @@
   "wild_rs_douc": {
    "pack": "wild",
    "size": [
-    0.51,
+    0.5,
     0.96,
-    0.84
+    0.83
    ],
    "min": [
-    -0.198,
-    -0.0,
-    -0.549
+    -0.195,
+    0.0,
+    -0.541
    ],
-   "verts": 755,
-   "tris": 686,
+   "verts": 4534,
+   "tris": 2000,
    "tint": [],
    "note": "Chà vá chân nâu: grey douc, maroon shins, white forearms, golden face, on a stump",
    "pbr": true,
@@ -26725,19 +27205,20 @@
   "wild_saola": {
    "pack": "wild",
    "size": [
-    0.34,
-    1.27,
-    1.56
+    0.35,
+    1.24,
+    1.55
    ],
    "min": [
-    -0.169,
-    0.0,
-    -0.655
+    -0.176,
+    0.032,
+    -0.626
    ],
-   "verts": 929,
-   "tris": 818,
+   "verts": 4208,
+   "tris": 2264,
    "tint": [],
    "note": "Sao la: chocolate-brown forest bovid, long straight parallel horns, white face marks, 0.84 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "saola",
@@ -26765,19 +27246,20 @@
   "wild_sarus_crane": {
    "pack": "wild",
    "size": [
-    0.33,
-    1.58,
-    1.1
+    0.36,
+    1.57,
+    1.12
    ],
    "min": [
-    -0.166,
-    0.0,
-    -0.473
+    -0.18,
+    -0.003,
+    -0.485
    ],
-   "verts": 552,
-   "tris": 430,
+   "verts": 3701,
+   "tris": 1742,
    "tint": [],
    "note": "Sếu đầu đỏ: grey crane, bare red head and upper neck, pink legs, 1.58 m tall",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "sarus_crane",
@@ -26815,17 +27297,18 @@
    "size": [
     0.05,
     0.09,
-    0.13
+    0.14
    ],
    "min": [
     -0.023,
-    0.0,
-    -0.048
+    -0.0,
+    -0.061
    ],
-   "verts": 420,
-   "tris": 278,
+   "verts": 3356,
+   "tris": 1664,
    "tint": [],
    "note": "Rẽ mỏ thìa: tiny 15 cm sandpiper, winter grey-brown/white, spoon bill",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "sb_sandpiper",
@@ -26862,19 +27345,20 @@
   "wild_siamese_croc": {
    "pack": "wild",
    "size": [
-    1.04,
+    1.02,
     0.37,
-    3.01
+    3.02
    ],
    "min": [
-    -0.522,
-    -0.0,
-    -1.564
+    -0.5,
+    0.013,
+    -1.542
    ],
-   "verts": 1014,
-   "tris": 684,
+   "verts": 4894,
+   "tris": 2416,
    "tint": [],
    "note": "Cá sấu Xiêm: olive-green crocodile resting, broad snout, bony crest, 3.0 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": "siamese_croc",
@@ -26903,17 +27387,17 @@
   "wild_snub_monkey": {
    "pack": "wild",
    "size": [
-    0.52,
-    0.9,
-    0.83
+    0.51,
+    0.89,
+    0.8
    ],
    "min": [
-    -0.19,
+    -0.181,
     0.0,
-    -0.568
+    -0.557
    ],
-   "verts": 722,
-   "tris": 626,
+   "verts": 3922,
+   "tris": 1982,
    "tint": [],
    "note": "Voọc mũi hếch: black back, cream front, blue face, pink lips, on a stump",
    "pbr": true,
@@ -26950,19 +27434,20 @@
   "wild_stork": {
    "pack": "wild",
    "size": [
-    0.3,
+    0.28,
     0.85,
-    0.82
+    0.81
    ],
    "min": [
-    -0.149,
-    0.0,
-    -0.316
+    -0.138,
+    -0.003,
+    -0.311
    ],
-   "verts": 500,
-   "tris": 380,
+   "verts": 3430,
+   "tris": 1752,
    "tint": [],
    "note": "Cò nhạn (Asian openbill): grey-white stork, black wings/tail, gaping bill, 0.85 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -26994,13 +27479,14 @@
    ],
    "min": [
     -0.738,
-    2.18,
+    2.181,
     -1.371
    ],
-   "verts": 1092,
-   "tris": 816,
+   "verts": 5744,
+   "tris": 2856,
    "tint": [],
-   "note": "Đàn chim én: 6 barn swallows in flight at 2-4 m (no base; origin on the ground)",
+   "note": "Đàn chim én: 6 barn swallows in flight at 2-4 m",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -27049,10 +27535,11 @@
     2.01,
     -1.328
    ],
-   "verts": 1022,
-   "tris": 812,
+   "verts": 4570,
+   "tris": 3052,
    "tint": [],
-   "note": "Đàn chim yến: 7 swiftlets in flight at 2-4 m, scythe wings (no base; origin on the ground)",
+   "note": "Đàn chim yến: 7 swiftlets in flight at 2-4 m, scythe wings",
+   "pbr": true,
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -27172,17 +27659,17 @@
   "xeom_queue": {
    "pack": "street2",
    "size": [
-    2.83,
-    1.99,
+    2.8,
+    1.61,
     1.94
    ],
    "min": [
     -1.271,
-    -0.0,
+    -0.025,
     -0.99
    ],
-   "verts": 2250,
-   "tris": 1572,
+   "verts": 2816,
+   "tris": 1830,
    "tint": [
     2
    ],
@@ -27284,6 +27771,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 8107746,
+ "total_bytes": 19284400,
  "lod": "lod.json"
 }

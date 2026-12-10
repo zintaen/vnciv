@@ -4,7 +4,7 @@
 // material.userData.gm. The post chain (post.js) is WebGL only: this path draws without it.
 import { WebGPURenderer, MeshLambertNodeMaterial, MeshStandardNodeMaterial, MeshBasicNodeMaterial } from "../../vendor/three/three.webgpu.js";
 import {
-  Fn, attribute, vertexColor, select, float, vec2, vec3, vec4, uniform, texture, positionWorld, positionLocal, cameraPosition, normalize, mix,
+  Fn, If, OnObjectUpdate, add, attribute, vertexColor, float, int, ivec2, mat3, mat4, select, vec2, vec3, vec4, uniform, texture, positionWorld, positionLocal, normalLocal, cameraPosition, normalize, mix,
   smoothstep, dot, pow, max, reflect, length, clamp, materialColor, screenCoordinate, mod, floor, not, normalWorld, fract, sin, step, bool,
 } from "../../vendor/three/three.tsl.js";
 import { KITC_M } from "./geom.js";
@@ -17,7 +17,7 @@ const done = new WeakMap(), solo = new WeakMap(); // WebGL-side material → its
  * the mesh, when known: a kit material on a plain Mesh (a landmark) gets a version without the instance paints. */
 export function nodeOf(m, o = null) {
   if (!m?.userData?.gm || m.isNodeMaterial) return m;
-  const one = !!(o && !o.isInstancedMesh && m.userData.gm.kit), map = one ? solo : done;
+  const one = !!(o && !o.isInstancedMesh && !o.isBatchedMesh && m.userData.gm.kit), map = one ? solo : done;
   if (!map.has(m)) map.set(m, build(m, one));
   return map.get(m);
 }
@@ -53,10 +53,41 @@ function build(m, one = false) {
       N.emissiveNode = vec3(1.0, 0.72, 0.42).mul(0.9).mul(lamps).mul(lit);
     }
   }
-  if (g.people) { // chars.js far crowds: tinted parts × the instance's paint A / paint B / skin tone (paintC)
-    const t = attribute("tint", "float");
+  if (g.people) { // chars.js far crowds: tinted parts × the instance's paint A / paint B / skin tone (paintC) + optional GPU bone-matrix skinning
+    const t = g.people.packed ? attribute("aTag", "vec3").x : attribute("tint", "float");
+    const pa = g.people.packed ? attribute("aPaintPose", "vec4").xyz : attribute("paintA", "vec3");
     N.vertexColors = false;
-    N.colorNode = vertexColor().rgb.mul(select(t.lessThan(0.5), vec3(1), select(t.lessThan(1.5), attribute("paintA", "vec3"), select(t.lessThan(2.5), attribute("paintB", "vec3"), attribute("paintC", "vec3")))));
+    N.colorNode = vertexColor().rgb.mul(select(t.lessThan(0.5), vec3(1), select(t.lessThan(1.5), pa, select(t.lessThan(2.5), attribute("paintB", "vec3"), attribute("paintC", "vec3")))));
+    if (g.people.poseUni) {
+      const origSetup = N.setupPosition.bind(N);
+      N.setupPosition = function (builder) {
+        const poseTex = texture(g.people.poseUni.value);
+        OnObjectUpdate(() => { poseTex.value = g.people.poseUni.value; });
+        const aPose = g.people.packed ? attribute("aPaintPose", "vec4").w : attribute("aPose", "float");
+        const si = attribute("skinIndex", "uvec4");
+        const sw = attribute("skinWeight", "vec4");
+        const boneAt = (bi, row) => {
+          const x = int(bi).mul(4).toConst(), y = int(row.add(0.5)).toConst();
+          return mat4(
+            poseTex.load(ivec2(x, y)),
+            poseTex.load(ivec2(x.add(1), y)),
+            poseTex.load(ivec2(x.add(2), y)),
+            poseTex.load(ivec2(x.add(3), y))
+          );
+        };
+        If(aPose.greaterThanEqual(0), () => {
+          const sm = add(
+            sw.x.mul(boneAt(si.x, aPose)),
+            sw.y.mul(boneAt(si.y, aPose)),
+            sw.z.mul(boneAt(si.z, aPose)),
+            sw.w.mul(boneAt(si.w, aPose))
+          ).toConst();
+          positionLocal.assign(sm.mul(vec4(positionLocal, 1)).xyz);
+          if (builder.hasGeometryAttribute("normal")) normalLocal.assign(mat3(sm).mul(normalLocal));
+        });
+        return origSetup(builder);
+      };
+    }
   }
   if (g.grounded) { // the ground bake: contact shadow, grass patches far from buildings
     const G = g.grounded, half = live(() => G.uni.uGHalf.value);

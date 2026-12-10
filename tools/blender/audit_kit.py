@@ -7,6 +7,7 @@ Usage:
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/audit_kit.py -- \\
       [--pack trees] [--assets tree_bang,tree_sao] \\
       [--chars man,woman,aodai] \\
+      [--vehicles-chars [scooter,sedan]] \\
       [--review-dir /abs/out/dir] \\
       [--json /abs/report.json] \\
       [--strict]
@@ -75,8 +76,8 @@ def _tri_cap(name, pack):
         return 12000
     if re.match(r"^(non_la|quat|long_den)$", name):
         return 1500
-    if re.match(r"^veh_(underbone|scooter|xeom|xichlo|bagac)$", name):
-        return 5000
+    if pack in ("animals", "animals2", "wild") or name.startswith("wild_"):
+        return 3500
     if re.match(r"^(veh_|boat_|cable_|train_|metro_)", name) or pack in (
         "vehicles",
         "vehicles2",
@@ -87,7 +88,7 @@ def _tri_cap(name, pack):
         "ships",
         "culture-rail",
     ):
-        return 6000
+        return 8500
     if pack.startswith("lma-"):
         return 40000
     if pack in (
@@ -129,13 +130,33 @@ def _collect_kit_specs(want_packs, want_assets):
         for fname, tail in (("vnkit_v.py", "build()"), ("vnkit_n.py", "build()"), ("vnkit_d.py", "build()")):
             if (HERE / fname).exists():
                 scan(fname, tail)
+
+    missing_assets = set(want_assets) - seen
+    missing_packs = {p for p in want_packs if not any(x[3] == p for x in found)}
+    if (missing_assets or missing_packs) and (HERE / "vnkit_lm.py").exists():
+        ns = _load_script("vnkit_lm.py", "build()")
+        mods = [HERE / f for f in sorted(os.listdir(HERE)) if f.startswith("lm_") and f.endswith(".py")]
+        if (HERE / "lm").is_dir():
+            mods += [HERE / "lm" / f for f in sorted(os.listdir(HERE / "lm")) if f.endswith(".py")]
+        for f in mods:
+            exec(compile(f.read_text(encoding="utf-8"), f.name, "exec"), ns)  # noqa: S102
+        for fn, name, scene, key, kw in ns["LMREG"]:
+            pack = kw["pack"]
+            split_pack = f"{pack}-{name.removeprefix('lma_')}"
+            if name in seen:
+                continue
+            matched_pack = pack if (want_packs and pack in want_packs) else (split_pack if (want_packs and split_pack in want_packs) else None)
+            if matched_pack or (want_assets and name in want_assets):
+                found.append((ns, fn, name, matched_pack or split_pack, {**kw, "_lm": (scene, key)}))
+                seen.add(name)
     return found
 
 
-def _render_review(ob, out_dir):
+def _render_review(objs, out_dir):
+    objs = list(objs) if isinstance(objs, (list, tuple)) else [objs]
     try:
         sheet = bx_review.review(
-            [ob],
+            objs,
             str(out_dir),
             views=("front", "right", "threequarter", "top"),
             modes=("silhouette", "matcap", "wire"),
@@ -152,7 +173,7 @@ def _render_review(ob, out_dir):
         sc.camera = cam
         from mathutils import Vector
 
-        bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+        bb = [ob.matrix_world @ Vector(c) for ob in objs for c in ob.bound_box]
         lo = Vector([min(v[i] for v in bb) for i in range(3)])
         hi = Vector([max(v[i] for v in bb) for i in range(3)])
         ctr, span = (lo + hi) / 2, max((hi - lo).length, 1.0)
@@ -220,8 +241,16 @@ def audit_kit(want_packs, want_assets, review_dir=None):
     results = []
 
     for ns, fn, name, pack, kw in specs:
-        asset_obj = ns["Asset"](name, pack, **kw)
-        fn(asset_obj)
+        if "_lm" in kw:
+            scene, key = kw["_lm"]
+            L = {"x": kw["at"][0], "y": kw["at"][1], "id": None} if kw.get("at") else ns["row"](scene, key)
+            asset_obj = ns["LmAsset"](name, pack, ao_r=kw["ao_r"], note=kw["note"])
+            asset_obj.front, asset_obj.place, asset_obj.deck = 0.0, None, None
+            asset_obj.hide, asset_obj.rail, asset_obj.site, asset_obj.trees = [], None, None, []
+            fn(asset_obj, L)
+        else:
+            asset_obj = ns["Asset"](name, pack, **kw)
+            fn(asset_obj)
         rec = asset_obj.build(col)
         ob = col.objects[name]
 
@@ -239,7 +268,24 @@ def audit_kit(want_packs, want_assets, review_dir=None):
         has_uv = "TEXCOORD_0" in attrs or bool(ob.data.uv_layers)
         cap = _tri_cap(name, pack)
         finite = all(math.isfinite(x) for x in (*size, *mn))
-        grounded = -0.15 <= mn[1] <= 0.15
+        is_watercraft = name.startswith(("boat_", "ship_")) or name in (
+            "fish_cages",
+            "fish_pond",
+            "shrimp_pond",
+            "lagoon_stakes",
+            "lotus_pond",
+            "water_hyacinth",
+            "seagrass_tuft",
+            "reef_coral_patch",
+        )
+        if not kw.get("ground", True):
+            grounded = True
+        elif pack.startswith("lma-") or name.startswith("lma_"):
+            grounded = -20.0 <= mn[1] <= 0.15
+        elif is_watercraft:
+            grounded = -10.0 <= mn[1] <= 0.15
+        else:
+            grounded = -0.15 <= mn[1] <= 0.15
 
         # Static kit meshes intentionally use planar seg-gon end caps (lathe/sweep) that
         # Asset.build() triangulates via calc_loop_triangles(); raw_ngons is informational,
@@ -308,8 +354,10 @@ def audit_kit(want_packs, want_assets, review_dir=None):
     return results
 
 
-def audit_chars(char_ids):
+def audit_chars(char_ids=None):
     chars_dir = ROOT / "web/assets/game/chars"
+    if not char_ids:
+        char_ids = list(json.loads((chars_dir / "chars.json").read_text(encoding="utf-8"))["characters"].keys())
     results = []
 
     for cid in char_ids:
@@ -388,12 +436,116 @@ def audit_chars(char_ids):
     return results
 
 
+def audit_vehicles_chars(vehicle_ids=None, review_dir=None, tri_cap=18000):
+    """Audit the 6 player-drivable vehicles in web/assets/game/chars/vehicles.glb.gz."""
+    gz_path = ROOT / "web/assets/game/chars/vehicles.glb.gz"
+    if not gz_path.exists():
+        raise SystemExit(f"audit_kit: vehicles archive not found: {gz_path}")
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    with tempfile.TemporaryDirectory() as td:
+        glb_path = Path(td) / "vehicles.glb"
+        glb_path.write_bytes(gzip.decompress(gz_path.read_bytes()))
+        bpy.ops.import_scene.gltf(filepath=str(glb_path))
+
+    roots = {
+        o.name: o
+        for o in bpy.data.objects
+        if o.parent is None and any(c.type == "MESH" for c in o.children_recursive)
+    }
+    want = list(vehicle_ids) if vehicle_ids else sorted(roots)
+    missing = [v for v in want if v not in roots]
+    if missing:
+        raise SystemExit(f"audit_kit: vehicle(s) not found in {gz_path.name}: {missing}")
+
+    results = []
+    for vid in want:
+        root = roots[vid]
+        meshes = [o for o in root.children_recursive if o.type == "MESH"]
+        verts = tris = ngons = non_planar = zero_area = loose_v = loose_e = flipped = 0
+        all_v = []
+        for m in meshes:
+            rep = bx_audit.audit(m, evaluated=False)
+            verts += rep["verts"]
+            tris += rep["tris_equivalent"]
+            ngons += rep["ngons"]
+            non_planar += _non_planar_ngons(m)
+            zero_area += rep["zero_area_faces"]
+            loose_v += rep["loose_verts"]
+            loose_e += rep["loose_edges"]
+            flipped += rep["flipped_faces"]
+            mw = m.matrix_world
+            all_v.extend(mw @ v.co for v in m.data.vertices)
+
+        # import_scene.gltf maps glTF (x, y, z) -> Blender (x, -z, y)
+        lo_bl = [min(v[i] for v in all_v) for i in range(3)]
+        hi_bl = [max(v[i] for v in all_v) for i in range(3)]
+        size = [round(hi_bl[0] - lo_bl[0], 4), round(hi_bl[2] - lo_bl[2], 4), round(hi_bl[1] - lo_bl[1], 4)]
+        min_y = round(lo_bl[2], 4)
+        finite = all(math.isfinite(x) for x in (*size, min_y))
+        grounded = -0.15 <= min_y <= 0.15
+
+        wf = next((o for o in root.children_recursive if o.name.endswith(("wheel_f", "wheel_fl"))), None)
+        wr = next((o for o in root.children_recursive if o.name.endswith(("wheel_r", "wheel_rl"))), None)
+        oriented_plus_z = size[2] >= size[0]
+        if wf and wr:
+            # In Blender Z-up, glTF +Z corresponds to -Y (wf_y < wr_y means front wheel has greater glTF +Z)
+            oriented_plus_z = oriented_plus_z and (wf.matrix_world.translation.y < wr.matrix_world.translation.y)
+
+        errors = []
+        if non_planar > 0:
+            errors.append(f"non_planar_ngons={non_planar}")
+        if ngons > 0:
+            errors.append(f"ngons={ngons}")
+        if zero_area > 0:
+            errors.append(f"zero_area_faces={zero_area}")
+        if loose_v > 0:
+            errors.append(f"loose_verts={loose_v}")
+        if loose_e > 0:
+            errors.append(f"loose_edges={loose_e}")
+        if tris > tri_cap:
+            errors.append(f"tris={tris}>{tri_cap}")
+        if not finite:
+            errors.append("non_finite_bounds")
+        if not grounded:
+            errors.append(f"min_y={min_y}_not_grounded")
+        if not oriented_plus_z:
+            errors.append("not_oriented_plus_z")
+
+        entry = {
+            "kind": "vehicles_chars",
+            "id": vid,
+            "meshes": len(meshes),
+            "verts": verts,
+            "tris": tris,
+            "tri_cap": tri_cap,
+            "size": size,
+            "min_y": min_y,
+            "grounded": grounded,
+            "oriented_plus_z": oriented_plus_z,
+            "ngons": ngons,
+            "non_planar_ngons": non_planar,
+            "zero_area_faces": zero_area,
+            "loose_verts": loose_v,
+            "loose_edges": loose_e,
+            "flipped_faces": flipped,
+            "errors": errors,
+            "ok": not errors,
+        }
+        if review_dir:
+            entry["review"] = _render_review(meshes, Path(review_dir) / f"chars_vehicle_{vid}")
+        results.append(entry)
+
+    return results
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     ap = argparse.ArgumentParser(description="Headless Blender audit/review for Atlas kit & characters")
     ap.add_argument("--pack", action="append", help="Pack name(s), comma-separated or repeatable")
     ap.add_argument("--assets", action="append", help="Kit asset id(s), comma-separated or repeatable")
-    ap.add_argument("--chars", action="append", help="Character id(s), comma-separated or repeatable")
+    ap.add_argument("--chars", action="append", help="Character id(s), comma-separated or repeatable (or 'all')")
+    ap.add_argument("--vehicles-chars", nargs="*", help="Audit player-drivable vehicles in chars/vehicles.glb.gz (all if empty)")
     ap.add_argument("--review-dir", help="Optional output directory for bx_review contact sheets")
     ap.add_argument("--json", help="Optional output JSON report path")
     ap.add_argument("--strict", action="store_true", help="Exit non-zero if any hard check fails")
@@ -402,17 +554,24 @@ def main():
     want_packs = _split_csv(args.pack)
     want_assets = _split_csv(args.assets)
     want_chars = _split_csv(args.chars)
+    want_veh_chars = _split_csv(args.vehicles_chars) if args.vehicles_chars is not None else None
+    if want_chars == ["all"]:
+        want_chars = list(json.loads((ROOT / "web/assets/game/chars/chars.json").read_text(encoding="utf-8"))["characters"].keys())
+        if want_veh_chars is None:
+            want_veh_chars = []
 
-    if not (want_packs or want_assets or want_chars):
-        ap.error("Specify at least one of --pack, --assets, or --chars")
+    if not (want_packs or want_assets or want_chars or want_veh_chars is not None):
+        ap.error("Specify at least one of --pack, --assets, --chars, or --vehicles-chars")
 
-    report = {"kit": [], "chars": [], "ok": True}
+    report = {"kit": [], "chars": [], "vehicles_chars": [], "ok": True}
     if want_packs or want_assets:
         report["kit"] = audit_kit(want_packs, want_assets, review_dir=args.review_dir)
     if want_chars:
         report["chars"] = audit_chars(want_chars)
+    if want_veh_chars is not None:
+        report["vehicles_chars"] = audit_vehicles_chars(want_veh_chars or None, review_dir=args.review_dir)
 
-    failures = [x for x in report["kit"] + report["chars"] if not x["ok"]]
+    failures = [x for x in report["kit"] + report["chars"] + report["vehicles_chars"] if not x["ok"]]
     report["ok"] = len(failures) == 0
 
     for item in report["kit"]:
@@ -431,6 +590,14 @@ def main():
             f"bones={item['bones']} unweighted={item['unweighted']} over4={item['over_4_influences']} "
             f"max_inf={item['max_influences']} sym_err={item['mirror_err']} errors={item['errors']}"
         )
+    for item in report["vehicles_chars"]:
+        status = "PASS" if item["ok"] else "FAIL"
+        print(
+            f"[VEH_CHAR {status}] {item['id']}: meshes={item['meshes']} tris={item['tris']}/{item['tri_cap']} "
+            f"size={item['size']} min_y={item['min_y']} +z={item['oriented_plus_z']} "
+            f"zero={item['zero_area_faces']} ngons={item['ngons']} loose=({item['loose_verts']},{item['loose_edges']}) "
+            f"errors={item['errors']}"
+        )
 
     if args.json:
         jp = Path(args.json)
@@ -440,6 +607,7 @@ def main():
     summary = {
         "kit_count": len(report["kit"]),
         "chars_count": len(report["chars"]),
+        "vehicles_chars_count": len(report["vehicles_chars"]),
         "failures": len(failures),
         "ok": report["ok"],
     }

@@ -50,5 +50,46 @@
    }
   }
  },
- "lod": {}
+ "lod": {
+  "traffic_light": {
+   "pack": "signals",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.673,
+   "lods": [
+    {
+     "level": 0,
+     "file": "signals.glb.gz",
+     "tris": 272,
+     "verts": 352,
+     "bytes": 3497,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/signals-l1.glb.gz",
+     "tris": 136,
+     "verts": 246,
+     "bytes": 3039,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/signals-l2.glb.gz",
+     "tris": 120,
+     "verts": 216,
+     "bytes": 2804,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/signals-l3.glb.gz",
+     "tris": 48,
+     "verts": 97,
+     "bytes": 1659,
+     "screen": 0
+    }
+   ]
+  }
+ }
 }

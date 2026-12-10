@@ -142,12 +142,12 @@ def lma_longbien(A, L):
             break
         h, w = 2.5, 7.5
         plan = [(-h, -w), (-h * 0.2, -w - 2.4), (h * 0.2, -w - 2.4), (h, -w), (h, w), (h * 0.2, w + 2.4), (-h * 0.2, w + 2.4), (-h, w)]
-        A.add(prism(plan, py + 1.0, -1.0), pier_s, G @ M(p, 0, 0))
+        A.add_trim(prism(plan, py + 1.0, -1.0), pier_s, "stone", G @ M(p, 0, 0))
         base = [(x * 1.06, z * 1.02) for x, z in plan]
-        A.add(prism(base, 2.6, -1.0), pier_d, G @ M(p, 0, 0))  # the darker, water-stained foot course
-        A.add(prism(base, 0.25, py * 0.55), pier_d, G @ M(p, 0, 0))  # a string course
+        A.add_trim(prism(base, 2.6, -1.0), pier_d, "stone_plinth", G @ M(p, 0, 0))  # the darker, water-stained foot course
+        A.add_trim(prism(base, 0.25, py * 0.55), pier_d, "stone", G @ M(p, 0, 0))  # a string course
         top = [(x * 1.12, z * 1.04) for x, z in plan]
-        A.add(prism(top, 0.6, py), pier_c, G @ M(p, 0, 0))  # the cap stone
+        A.add_trim(prism(top, 0.6, py), pier_c, "stone_cornice", G @ M(p, 0, 0))  # the cap stone
     A.site = ("OSM way/874082896 (deck outline), way/28366870 (track)", S_MAX)
     x0, y0 = -cos(B) * 3.45, sin(B) * 3.45  # the track (map frame, from the row's x, y): trains and rails ride the deck
     A.rail = (DECK, [(x0, y0), (x0 + sin(B) * S_MAX, y0 + cos(B) * S_MAX)])

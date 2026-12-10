@@ -38,6 +38,23 @@ export function createLayer({ shadows = true } = {}) {
   // lit landmarks at night (kit.json "night": flood / windows): the same model, its material glowing warm
   const litMat = new MeshLambertMaterial({ vertexColors: true, emissive: FLOOD, emissiveIntensity: 0 });
   litMat.onBeforeCompile = (sh) => { kitPatch(sh); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb * 2.2;"); }; // (the facade lit in its own colours) litMat.customProgramCacheKey = () => "kit-lit";
+  const litCache = new WeakMap(), litMats = [];
+  function litOf(mat) {
+    if (Array.isArray(mat)) return mat.map(litOf);
+    if (!mat || (!mat.map && !mat.normalMap && !mat.alphaTest && !mat.side)) return litMat;
+    let out = litCache.get(mat);
+    if (out) return out;
+    out = new MeshLambertMaterial({
+      vertexColors: true, emissive: FLOOD, emissiveIntensity: litMat.emissiveIntensity,
+      map: mat.map || null, normalMap: mat.normalMap || null, alphaTest: mat.alphaTest || 0, side: mat.side || 0,
+    });
+    if (mat.color) out.color.copy(mat.color);
+    if (mat.normalScale) out.normalScale.copy(mat.normalScale);
+    out.onBeforeCompile = (sh) => { kitPatch(sh); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= diffuseColor.rgb * 2.2;"); };
+    out.customProgramCacheKey = () => `kit-lit${mat.alphaTest ? "|a" : ""}${mat.map ? "|m" : ""}`;
+    litCache.set(mat, out); litMats.push(out);
+    return out;
+  }
 
   const pools = new Map(); // "asset@level[|lit]" → {mesh, cap, n, A, B}
   let landed = 0;
@@ -50,7 +67,7 @@ export function createLayer({ shadows = true } = {}) {
     if (p) return p;
     const a = getAsset(name);
     if (!a) return null;
-    p = { a, mat: lit ? litMat : a.material, mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
+    p = { a, mat: lit ? litOf(a.material) : a.material, mesh: null, cap: 0, n: 0, A: null, B: null, top: tops.has(name.split("@")[0]) };
     grow(p, 32);
     pools.set(key, p);
     return p;
@@ -103,7 +120,8 @@ export function createLayer({ shadows = true } = {}) {
       const dark = 1 - 0.72 * (o.night || 0);
       sun.intensity = (0.45 + 1.35 * day) * dark;
       hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * (1 - NIGHT_A * (o.night || 0)) ** 2.2 - sun.intensity);
-      litMat.emissiveIntensity = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
+      const em = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
+      litMat.emissiveIntensity = em; for (const m of litMats) m.emissiveIntensity = em;
       const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);
       const cx = (g[0] + g[2]) / 2, cz = -(g[1] + g[3]) / 2, hw = (g[2] - g[0]) / 2, hh = (g[3] - g[1]) / 2, R = Math.hypot(hw, hh);
       sun.position.set(cx + d[0] * 4 * R, d[1] * 4 * R, cz + d[2] * 4 * R); sun.target.position.set(cx, 0, cz);
@@ -168,6 +186,7 @@ export function createLayer({ shadows = true } = {}) {
       for (const p of pools.values()) p.mesh.dispose();
       pools.clear();
       catcher.geometry.dispose(); catcher.material.dispose(); litMat.dispose();
+      for (const m of litMats) m.dispose();
       renderer.dispose(); renderer.forceContextLoss?.();
     },
   };

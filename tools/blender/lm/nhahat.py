@@ -49,51 +49,55 @@ def lma_nhahat(A, L):
     # --- the front ------------------------------------------------------------------------------------------------------
     for s in (1, -1):  # the wing pavilions: an arched window in a carved frame, a relief panel, the small base window
         Fw = face(B, s * 12.8, zw)
-        opening(A, Fw, 0, 6.8, 2.1, 4.0, "glass_dark", white, seg=8, fw=0.4)
-        A.add(box(2.4, 0.3, 0.6), white, Fw @ M(0, 6.6, 0.3))  # the sill
-        A.add(box(1.6, 1.6, 0.15), white, Fw @ M(0, 11.9, 0.1))  # the cartouche
-        A.add(box(1.0, 1.0, 0.15), "glass_dark", Fw @ M(0, 1.6, 0.1))
+        opening(A, Fw, 0, 6.8, 2.1, 4.0, "glass_dark", white, seg=16, fw=0.4)
+        A.add_trim(box(2.4, 0.3, 0.6), white, "stone_cornice", Fw @ M(0, 6.6, 0.3))  # the sill
+        A.add_trim(cyl(0.8, 0.8, 0.18, 20), white, "stone", Fw @ M(0, 11.9, 0.08, pi / 2, 0, 0))  # the cartouche
+        recessed_rect(A, Fw, 0, 1.1, 1.0, 1.0, "glass_dark", white, d=0.18, fw=0.14, sill=True)
         for x in (-3.3, 3.3):
-            A.add(box(0.6, 10.2, 0.35), white, Fw @ M(x, 8.7, 0.12))
+            A.add_trim(box(0.6, 10.2, 0.35), white, "stone", Fw @ M(x, 8.7, 0.12))
         balustrade(A, Fw, -3.4, 3.4, 14.1, white, 0.8, 0.35)
         # the links between the pavilions and the arch, stepped forward
-        add(box(3.3, 14.0, 2.2), wall, M(s * 7.8, 7.0, zw + 1.1))
-        add(box(3.5, 3.6, 2.6), base, M(s * 7.8, 1.8, zw + 1.1))
+        A.add_trim(box(3.3, 14.0, 2.2), wall, "plaster", B @ M(s * 7.8, 7.0, zw + 1.1))
+        A.add_trim(box(3.5, 3.6, 2.6), base, "stone_plinth", B @ M(s * 7.8, 1.8, zw + 1.1))
         Fl = face(B, s * 7.8, zw + 2.2)
-        A.add(box(1.2, 2.6, 0.12), "glass_dark", Fl @ M(0, 8.0, 0.05))
-        A.add(box(1.4, 1.6, 0.12), white, Fl @ M(0, 11.4, 0.05))
+        recessed_rect(A, Fl, 0, 6.7, 1.2, 2.6, "glass_dark", white, d=0.20, fw=0.14, sill=True, mullion=True)
+        A.add_trim(box(1.4, 1.6, 0.14), white, "stone", Fl @ M(0, 11.4, 0.05))
         balustrade(A, Fl, -1.65, 1.65, 14.1, white, 0.8, 0.3)
     # the central bay and its great arch
     zc = zf
-    add(box(12.4, 18.6, zc - zw), wall, M(0, 9.3, (zc + zw) / 2))
-    add(xy_slab(arch(12.4, 18.6, 10), zw, zc), wall)
-    add(box(12.8, 3.6, zc - zw + 0.4), base, M(0, 1.8, (zc + zw) / 2))
+    A.add_trim(box(12.4, 18.6, zc - zw), wall, "plaster", B @ M(0, 9.3, (zc + zw) / 2))
+    add(xy_slab(arch(12.4, 18.6, 16), zw, zc), wall)
+    A.add_trim(box(12.8, 3.6, zc - zw + 0.4), base, "stone_plinth", B @ M(0, 1.8, (zc + zw) / 2))
     F = face(B, 0, zc)
-    ring_ = [(6.0 * cos(pi * k / 14), 12.4 + 6.0 * sin(pi * k / 14), 0.35) for k in range(15)]
-    A.add(sweep(ring_, 0.45, 6), white, F)  # the arch's moulding
+    ring_ = [(6.0 * cos(pi * k / 24), 12.4 + 6.0 * sin(pi * k / 24), 0.35) for k in range(25)]
+    A.add(sweep(ring_, 0.45, 16), white, F)  # the arch's moulding
     for s in (1, -1):
-        A.add(box(0.9, 8.8, 0.7), white, F @ M(s * 6.0, 8.0, 0.2))  # its jambs
+        A.add_trim(box(0.9, 8.8, 0.7), white, "stone", F @ M(s * 6.0, 8.0, 0.2))  # its jambs
         for x in (6.9, 8.0):  # the paired columns
-            A.add(cyl(0.32, 0.36, 9.6, 10), white, F @ M(s * x, 3.6 + 4.8, 0.5 if x < 7 else 0.6))
-            A.add(box(0.9, 0.6, 0.9), white, F @ M(s * x, 13.5, 0.5))
-    A.add(xy_slab([(x, y + 12.2) for x, y in arch(9.4, 4.7, 10)], 0.0, 0.08), "dark_opening", F)  # the recessed lunette
-    A.add(xy_slab([(x, y + 12.6) for x, y in arch(5.2, 2.6, 8)], 0.08, 0.14), "glass_dark", F)
+            A.add_trim(cyl(0.32, 0.36, 9.6, 16), white, "stone", F @ M(s * x, 3.6 + 4.8, 0.5 if x < 7 else 0.6))
+            A.add_trim(box(0.9, 0.6, 0.9), white, "stone_cornice", F @ M(s * x, 13.5, 0.5))
+    A.add_trim(_arch_surround_mesh(9.4, 4.7, 0.28, -0.02, 0.22, 16), white, "stone", F @ M(0, 12.2, 0))
+    A.add(xy_slab([(x, y + 12.2) for x, y in arch(9.4, 4.7, 16)], -0.01, 0.03), "dark_opening", F)  # recessed lunette
+    A.add(xy_slab([(x, y + 12.6) for x, y in arch(5.2, 2.6, 16)], 0.03, 0.06), "glass_dark", F)
     for x in (-3.1, 0.0, 3.1):  # the three windows behind the balcony
-        opening(A, F, x, 7.6, 2.0, 3.6 if x else 3.9, "glass_dark", white, seg=6, fw=0.3)
-    A.add(box(9.6, 0.35, 1.2), white, F @ M(0, 7.1, 0.6))  # the balcony
-    A.add(box(9.6, 0.8, 0.12), "iron_dark", F @ M(0, 7.7, 1.15))
+        opening(A, F, x, 7.6, 2.0, 3.6 if x else 3.9, "glass_dark", white, seg=16, fw=0.3)
+    A.add_trim(box(9.6, 0.35, 1.2), white, "stone_cornice", F @ M(0, 7.1, 0.6))  # the balcony
+    for y in (7.3, 8.05):
+        A.add(box(9.6, 0.07, 0.08), "iron_dark", F @ M(0, y, 1.15))
+    for k in range(25):
+        A.add(box(0.05, 0.78, 0.05), "iron_dark", F @ M(-4.75 + 9.5 * k / 24, 7.68, 1.15))
     band(A, F, -5.6, 5.6, 5.6, 0.7, white, 0.4)
-    for x in (-3.0, 0.0, 3.0):  # the doors
-        A.add(box(2.2, 3.2, 0.14), "glass_dark", F @ M(x, 3.3, 0.06))
+    for x in (-3.0, 0.0, 3.0):  # the recessed glazed doors
+        recessed_rect(A, F, x, 1.7, 2.2, 3.2, "glass_dark", white, d=0.22, fw=0.16, sill=False, mullion=True)
     for s in (1, -1):  # the two muses (caryatids) on their pedestals by the doors
-        A.add(box(1.0, 1.6, 1.0), white, F @ M(s * 1.5, 1.6 + 0.8, 0.8))
-        A.add(capsule(0.32, 1.4, 8, 4), white, F @ M(s * 1.5, 4.2, 0.8))
-        A.add(sphere(0.22, 8, 6), white, F @ M(s * 1.5, 5.3, 0.8))
+        A.add_trim(box(1.0, 1.6, 1.0), white, "stone", F @ M(s * 1.5, 1.6 + 0.8, 0.8))
+        A.add(capsule(0.32, 1.4, 16, 8), white, F @ M(s * 1.5, 4.2, 0.8))
+        A.add(sphere(0.22, 16, 10), white, F @ M(s * 1.5, 5.3, 0.8))
         A.add(box(0.9, 0.4, 0.9), white, F @ M(s * 1.5, 5.75, 0.8))
     # the crowning group: a cartouche, a seated figure and two great wings spread over the arch
-    A.add(box(2.4, 1.6, 0.8), white, F @ M(0, 19.2, 0.0))
-    A.add(capsule(0.4, 0.9, 8, 4), white, F @ M(0, 20.6, 0.0))
-    A.add(sphere(0.28, 8, 6), white, F @ M(0, 21.75, 0.0))
+    A.add_trim(box(2.4, 1.6, 0.8), white, "stone", F @ M(0, 19.2, 0.0))
+    A.add(capsule(0.4, 0.9, 16, 8), white, F @ M(0, 20.6, 0.0))
+    A.add(sphere(0.28, 16, 10), white, F @ M(0, 21.75, 0.0))
     for s in (1, -1):
         wing = [(0.5, 20.1), (1.6, 20.0), (2.9, 20.5), (3.6, 21.3), (3.3, 22.0), (2.2, 22.3), (1.1, 21.8), (0.5, 21.0)]
         A.add(xy_slab([(s * x, y) for x, y in wing], -0.12, 0.12), white, F)

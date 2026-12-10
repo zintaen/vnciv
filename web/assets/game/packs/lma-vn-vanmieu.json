@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-vanmieu.glb.gz",
-  "bytes": 414902,
-  "glb_bytes": 1124696,
+  "bytes": 643688,
+  "glb_bytes": 2210232,
   "assets": [
    "lma_vanmieu"
   ]
@@ -50,56 +50,72 @@
      -160.9
     ],
     [
-     61.6,
-     75.2
+     61.5,
+     75.3
     ],
     [
-     65.5,
-     84.4
+     61.8,
+     76.0
     ],
     [
-     68.0,
-     90.5
+     67.1,
+     90.2
     ],
     [
-     71.9,
+     71.8,
      115.9
     ],
     [
-     71.9,
-     116.0
+     69.2,
+     133.3
     ],
     [
-     69.4,
-     133.5
+     69.2,
+     133.3
     ],
     [
-     31.0,
-     148.4
+     69.2,
+     133.4
     ],
     [
-     30.6,
-     148.5
+     30.9,
+     148.3
     ],
     [
-     17.1,
-     136.2
+     30.9,
+     148.3
     ],
     [
-     1.3,
-     104.0
+     30.8,
+     148.3
     ],
     [
-     -19.8,
-     57.3
+     30.8,
+     148.2
     ],
     [
-     -27.2,
-     38.4
+     17.2,
+     136.0
+    ],
+    [
+     17.2,
+     136.0
+    ],
+    [
+     1.5,
+     103.2
+    ],
+    [
+     -1.2,
+     96.1
+    ],
+    [
+     -21.3,
+     41.2
     ]
    ],
-   "verts": 56211,
-   "tris": 37312,
+   "verts": 49374,
+   "tris": 38732,
    "tint": [],
    "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
    "lod": 0,
@@ -349,33 +365,33 @@
     {
      "level": 0,
      "file": "lma-vn-vanmieu.glb.gz",
-     "tris": 37312,
-     "verts": 56211,
-     "bytes": 414902,
+     "tris": 38732,
+     "verts": 49374,
+     "bytes": 643688,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-vanmieu-l1.glb.gz",
-     "tris": 11678,
-     "verts": 13465,
-     "bytes": 128367,
+     "tris": 9010,
+     "verts": 11302,
+     "bytes": 185725,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-vanmieu-l2.glb.gz",
-     "tris": 5664,
-     "verts": 6435,
-     "bytes": 61649,
+     "tris": 4368,
+     "verts": 5612,
+     "bytes": 89715,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-vanmieu-l3.glb.gz",
-     "tris": 1604,
-     "verts": 1906,
-     "bytes": 19820,
+     "tris": 1340,
+     "verts": 1785,
+     "bytes": 29407,
      "screen": 0
     }
    ]

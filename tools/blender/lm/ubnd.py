@@ -47,9 +47,9 @@ def lma_ubnd(A, L):
         add(mansard(7.9, 9.0, 5.6, 3.0, 13.2, curve=1.2, n=5), dome, M(px, 0, zp - 4.6))
         add(box(1.6, 0.8, 3.4), dome, M(px, 19.1, zp - 4.6))
         add(box(0.12, 1.0, 3.2), "iron_dark", M(px, 20.0, zp - 4.6))  # the cresting
-        add(hip(zf - zb - 0.4, 6.0, 1.4, 11.5), "slate", M(cx + s * 16.5, 0, (zf + zb) / 2, 0, pi / 2, 0))
-        add(hip(zp - zb - 9.4, 7.5, 1.4, 13.0), "slate", M(px, 0, (zp - 9.0 + zb) / 2, 0, pi / 2, 0))
-    add(hip(zp - zb, 12.0, 2.0, 13.0), "slate", M(cx, 0, (zp + zb) / 2, 0, pi / 2, 0))
+        add(hip(6.0, zf - zb - 0.4, 1.4, 11.5), "slate", M(cx + s * 16.5, 0, (zf + zb) / 2))
+        add(hip(7.5, zp - zb - 9.4, 1.4, 13.0), "slate", M(px, 0, (zp - 9.0 + zb) / 2))
+    add(hip(12.0, zp - zb, 2.0, 13.0), "slate", M(cx, 0, (zp + zb) / 2))
 
     # the front: ground-floor arcades and upper windows; paired columns on the centre and the inner pavilions
     for s in (1, -1):
@@ -61,47 +61,47 @@ def lma_ubnd(A, L):
         bays(A, Fw, -3.0, 3.0, 3.0, [(0.9, 2.2, 4.2, "dark_opening", white, 6), (6.4, 1.6, 3.2, "glass_dark", white, 6)])
         balustrade(A, Fw, -3.0, 3.0, 11.5, white, 0.8, 0.3)
         Fi = face(B, cx + s * 9.75, zp)  # inner pavilion
-        opening(A, Fi, 0, 0.9, 2.6, 4.6, "dark_opening", white, seg=6, fw=0.35)
-        opening(A, Fi, 0, 6.6, 2.2, 3.8, "glass_dark", white, seg=6, fw=0.3)
+        opening(A, Fi, 0, 0.9, 2.6, 4.6, "dark_opening", white, seg=16, fw=0.35)
+        opening(A, Fi, 0, 6.6, 2.2, 3.8, "glass_dark", white, seg=16, fw=0.3)
         A.add(box(3.0, 0.3, 0.9), white, Fi @ M(0, 6.4, 0.45))  # balcony
         for x in (-3.2, -2.4, 2.4, 3.2):
-            A.add(cyl(0.22, 0.25, 6.6, 8), white, Fi @ M(x, 6.0 + 3.3, 0.45))
+            A.add_trim(cyl(0.22, 0.25, 6.6, 16), white, "stone", Fi @ M(x, 6.0 + 3.3, 0.45))
         A.add(xy_slab([(-3.6, 12.6), (3.6, 12.6), (2.6, 13.6), (0, 14.4), (-2.6, 13.6)], -0.3, 0.5), white, Fi)  # pediment
         A.add(box(2.2, 1.4, 0.6), white, Fi @ M(0, 11.4, 0.5))  # the sculpted group
-        A.add(box(0.8, 10.0, 0.4), white, Fi @ M(s * 3.55, 5.0, 0.15))
+        A.add_trim(box(0.8, 10.0, 0.4), white, "stone", Fi @ M(s * 3.55, 5.0, 0.15))
     Fc = face(B, cx, zp)  # the centre: three arches below, three windows with a balustrade, columns, a curved pediment
     for x in (-3.6, 0.0, 3.6):
-        opening(A, Fc, x, 0.9, 2.6, 5.0, "dark_opening", white, seg=6, fw=0.3)
-        opening(A, Fc, x, 7.0, 2.0, 3.6, "glass_dark", white, seg=6, fw=0.3)
+        opening(A, Fc, x, 0.9, 2.6, 5.0, "dark_opening", white, seg=16, fw=0.3)
+        opening(A, Fc, x, 7.0, 2.0, 3.6, "glass_dark", white, seg=16, fw=0.3)
     for x in (-5.4, -1.8, 1.8, 5.4):
-        A.add(cyl(0.26, 0.3, 6.0, 8), white, Fc @ M(x, 6.3 + 3.0, 0.4))
+        A.add_trim(cyl(0.26, 0.3, 6.0, 16), white, "stone", Fc @ M(x, 6.3 + 3.0, 0.4))
     balustrade(A, Fc, -5.8, 5.8, 6.4, white, 0.7, 0.6)
-    A.add(xy_slab([(x, y + 12.6) for x, y in arch(9.0, 3.4, 8)], -0.5, 0.5), white, Fc)  # the curved pediment
+    A.add(xy_slab([(x, y + 12.6) for x, y in arch(9.0, 3.4, 16)], -0.5, 0.5), white, Fc)  # the curved pediment
     A.add(box(3.0, 1.8, 0.8), white, Fc @ M(0, 14.0, 0.3))  # Marianne between the two angels
     for s in (1, -1):
-        A.add(capsule(0.35, 0.9, 8, 4), white, Fc @ M(s * 2.2, 13.9, 0.3, 0, 0, s * 0.5))
+        A.add(capsule(0.35, 0.9, 16, 8), white, Fc @ M(s * 2.2, 13.9, 0.3, 0, 0, s * 0.5))
 
     # --- the clock tower -----------------------------------------------------------------------------------------------
     tz = zp - 4.0
-    add(box(5.6, 1.2, 5.6), white, M(cx, 13.6, tz))
-    add(box(4.8, 9.5, 4.8), wall, M(cx, 13.0 + 4.75, tz))
+    A.add_trim(box(5.6, 1.2, 5.6), white, "stone_cornice", B @ M(cx, 13.6, tz))
+    A.add_trim(box(4.8, 9.5, 4.8), wall, "plaster", B @ M(cx, 13.0 + 4.75, tz))
     for k in range(4):
         R = M(cx, 0, tz, 0, k * pi / 2, 0)
-        add(cyl(1.0, 1.0, 0.3, 16), "clock_face", R @ M(0, 18.5, 2.45, pi / 2, 0, 0))
-        add(cyl(1.25, 1.25, 0.2, 16), white, R @ M(0, 18.5, 2.4, pi / 2, 0, 0))
+        Ft = B @ R @ M(0, 0, 2.4)
+        oculus(A, Ft, 0, 18.5, 1.0, "clock_face", white, seg=20, d=0.22, fw=0.25)
         for ln, a in ((0.7, 2.1), (0.5, -1.0)):
-            add(box(0.07, ln, 0.04), "black", R @ M(0, 18.5, 2.62, 0, 0, a) @ M(0, ln / 2, 0))
-        add(xy_slab([(x, y + 14.4) for x, y in arch(1.1, 2.4, 4)], 2.4, 2.5), "dark_opening", R)
+            A.add(box(0.07, ln, 0.04), "black", Ft @ M(0, 18.5, 0.05, 0, 0, a) @ M(0, ln / 2, 0))
+        opening(A, Ft, 0, 14.4, 1.1, 2.4, "dark_opening", white, seg=16, d=0.16, fw=0.18, sill=True)
         for x in (-2.25, 2.25):
             add(box(0.5, 9.2, 0.5), white, R @ M(x, 17.8, 2.25))
-    add(box(5.4, 0.7, 5.4), white, M(cx, 22.6, tz))
-    add(box(3.6, 3.0, 3.6), "dark_opening", M(cx, 24.4, tz))  # the open lantern
+    A.add_trim(box(5.4, 0.7, 5.4), white, "stone_cornice", B @ M(cx, 22.6, tz))
+    add(box(2.5, 3.0, 2.5), "dark_opening", M(cx, 24.4, tz))  # recessed core inside open lantern colonnade
     for px in (-1.6, 1.6):
         for pz in (-1.6, 1.6):
-            add(cyl(0.18, 0.18, 3.0, 6), white, M(cx + px, 24.4, tz + pz))
-    add(box(4.0, 0.5, 4.0), white, M(cx, 26.1, tz))
-    add(lathe([(1.9, 26.3), (1.7, 27.0), (1.0, 27.8), (0.35, 28.3), (0.2, 29.2), (0.0, 30.0)], 8, pi / 8), "zinc", M(cx, 0, tz))
-    add(cyl(0.07, 0.09, 6.0, 6), "steel", M(cx, 33.0, tz))
+            A.add_trim(cyl(0.18, 0.18, 3.0, 16), white, "stone", B @ M(cx + px, 24.4, tz + pz))
+    A.add_trim(box(4.0, 0.5, 4.0), white, "stone_cornice", B @ M(cx, 26.1, tz))
+    add(lathe([(1.9, 26.3), (1.7, 27.0), (1.0, 27.8), (0.35, 28.3), (0.2, 29.2), (0.0, 30.0)], 20, pi / 20), "zinc", M(cx, 0, tz))
+    add(cyl(0.07, 0.09, 6.0, 16), "steel", M(cx, 33.0, tz))
     vn_flag(A, B @ M(cx, 34.8, tz), 3.0)
     # ground context: the paved apron, the railing on stone posts with its five gates before the old building
     apron(A, B, out, 3.0)
@@ -112,4 +112,4 @@ def lma_ubnd(A, L):
     for g in gates:
         for s in (-1, 1):
             add(box(0.7, 3.0, 0.7), "stone_light", M(cx + g + s * 1.9, 1.5, zp + 7.0))
-            add(sphere(0.3, 8, 6), "lamp_globe", M(cx + g + s * 1.9, 3.3, zp + 7.0))
+            add(sphere(0.3, 16, 10), "lamp_globe", M(cx + g + s * 1.9, 3.3, zp + 7.0))

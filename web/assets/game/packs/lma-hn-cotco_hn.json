@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-cotco_hn.glb.gz",
-  "bytes": 43555,
-  "glb_bytes": 140380,
+  "bytes": 328759,
+  "glb_bytes": 1151752,
   "assets": [
    "lma_cotco_hn"
   ]
@@ -27,14 +27,10 @@
     ],
     [
      -14.5,
-     -11.3
+     -11.4
     ],
     [
-     11.3,
-     -14.5
-    ],
-    [
-     11.3,
+     10.9,
      -14.5
     ],
     [
@@ -43,11 +39,7 @@
     ],
     [
      11.4,
-     -14.1
-    ],
-    [
-     14.4,
-     11.0
+     -14.5
     ],
     [
      14.5,
@@ -55,15 +47,31 @@
     ],
     [
      14.5,
-     11.3
+     11.4
+    ],
+    [
+     -10.9,
+     14.5
     ],
     [
      -11.3,
      14.5
+    ],
+    [
+     -11.4,
+     14.5
+    ],
+    [
+     -11.4,
+     14.1
+    ],
+    [
+     -14.5,
+     -10.9
     ]
    ],
-   "verts": 7111,
-   "tris": 4204,
+   "verts": 26030,
+   "tris": 17956,
    "tint": [],
    "note": "Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag",
    "lod": 0,
@@ -148,33 +156,33 @@
     {
      "level": 0,
      "file": "lma-hn-cotco_hn.glb.gz",
-     "tris": 4204,
-     "verts": 7111,
-     "bytes": 43555,
+     "tris": 17956,
+     "verts": 26030,
+     "bytes": 328759,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-cotco_hn-l1.glb.gz",
-     "tris": 748,
-     "verts": 1193,
-     "bytes": 9495,
+     "tris": 1900,
+     "verts": 3448,
+     "bytes": 49425,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-cotco_hn-l2.glb.gz",
-     "tris": 348,
-     "verts": 552,
-     "bytes": 4807,
+     "tris": 1404,
+     "verts": 2464,
+     "bytes": 38891,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-cotco_hn-l3.glb.gz",
-     "tris": 236,
-     "verts": 424,
-     "bytes": 3709,
+     "tris": 412,
+     "verts": 760,
+     "bytes": 11026,
      "screen": 0
     }
    ]

@@ -59,10 +59,11 @@ class GLB:
         return i
 
     def mesh(self, rec, joints=None, box=None):
-        """rec: {name, loops: [(pos, nrm, rgba)…], tris}; joints: one joint index per loop (rigid skinning), quantized
-        in the uniform box (centre, half) given (shared by every figure, so that one skin fits them all).
-        Returns (mesh index, centre, half 3-list)."""
+        """rec: {name, loops: [(pos, nrm, rgba)…], tris[, rm: [(rough, metal)…]]}; joints: one joint index per loop
+        (rigid skinning), quantized in the uniform box (centre, half) given (shared by every figure, so that one skin
+        fits them all). Returns (mesh index, centre, half 3-list)."""
         L = rec["loops"]
+        rm_list = rec.get("rm") or rec.get("attrs", {}).get("_RM", {}).get("values")
         if box:
             ctr, half = list(box[0]), [box[1]] * 3
         else:
@@ -70,15 +71,18 @@ class GLB:
             hi = [max(p[0][i] for p in L) for i in range(3)]
             ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
             half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
-        index_of, P, N, Cc, J, remap = {}, [], [], [], [], []
+        index_of, P, N, Cc, J, Rm, remap = {}, [], [], [], [], [], []
         for k, (pos, nrm, rgba) in enumerate(L):
             q = tuple(_q((pos[i] - ctr[i]) / half[i]) for i in range(3))
             n = tuple(max(-127, min(127, round(c * 127))) for c in nrm)
             c = tuple(max(0, min(255, round(x * 255))) for x in rgba)
             j = joints[k] if joints else 0
-            key = (q, n, c, j)
+            rm = tuple(max(0, min(255, round(x * 255))) for x in rm_list[k]) if rm_list else None
+            key = (q, n, c, j, rm)
             if key not in index_of:
                 index_of[key] = len(P); P.append(q); N.append(n); Cc.append(c); J.append(j)
+                if rm is not None:
+                    Rm.append(rm)
             remap.append(index_of[key])
         idx = [remap[i] for t in rec["tris"] for i in t]
         big = len(P) > 65535
@@ -88,6 +92,8 @@ class GLB:
             "NORMAL": self.acc(b"".join(struct.pack("<bbbb", *n, 0) for n in N), BYTE, len(N), "VEC3", 4, 34962, normalized=True),
             "COLOR_0": self.acc(b"".join(struct.pack("<BBBB", *c) for c in Cc), UBYTE, len(Cc), "VEC4", 4, 34962, normalized=True),
         }
+        if Rm:
+            a["_RM"] = self.acc(b"".join(struct.pack("<BBxx", *rm) for rm in Rm), UBYTE, len(Rm), "VEC2", 4, 34962, normalized=True)
         if joints:
             a["JOINTS_0"] = self.acc(b"".join(struct.pack("<BBBB", j, 0, 0, 0) for j in J), UBYTE, len(J), "VEC4", 4, 34962)
             a["WEIGHTS_0"] = self.acc(struct.pack("<BBBB", 255, 0, 0, 0) * len(J), UBYTE, len(J), "VEC4", 4, 34962, normalized=True)

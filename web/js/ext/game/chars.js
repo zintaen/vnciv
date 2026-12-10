@@ -18,26 +18,33 @@
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
-  AnimationMixer, BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
-  Matrix4, MeshLambertMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
+  AnimationMixer, BufferAttribute, BufferGeometry, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
+  Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
+  UniformsLib, UniformsUtils,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "../../vendor/three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { gunzip } from "../../app/worldbin.js";
 import { angDiff, turnTo } from "../../core/util.js";
+import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
 const url = (p) => new URL(`assets/game/chars/${p}`, E().base).href;
 let man = null, lib = null, L = null; // L: the loaded library (sync access once loadChars() resolved)
 let wantQ = null; // the look's tier when setCharQuality came before the load
-const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const hexCache = new Map();
+const hex3 = (h) => {
+  let c = hexCache.get(h);
+  if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]));
+  return c;
+};
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; texMan = null; facesP = null; paintedCache.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
@@ -76,6 +83,7 @@ function prep(g, people = false) {
   g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
   g.setAttribute("tint", new BufferAttribute(tint, 1));
   if (people) g.setAttribute("mat", new BufferAttribute(mat, 1));
+  if (g.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(g.attributes._rm, 2), 2));
   return g;
 }
 
@@ -129,14 +137,17 @@ function charMat(q, mode = "") {
   if (mode === "face") { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } // (wins the overlap band)
   return m;
 }
-// Shared texture uniforms (chars/tex, procedural, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
-// the fabric atlas (4 × 2 tiles, humans.FABRICS), the hair strand atlas. uOn = 0 until they are loaded.
-const TEX = { tSkin: { value: null }, tSkinN: { value: null }, tFab: { value: null }, tFabN: { value: null }, tHair: { value: null }, uOn: { value: 0 },
+// Shared texture uniforms (chars/tex, procedural + Blender bakes, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
+// the fabric atlas (4 × 2 tiles, humans.FABRICS), macro garment Cloth+Multires folds, the hair strand atlas. uOn = 0 until loaded.
+const TEX = { tSkin: { value: null }, tSkinN: { value: null }, tFab: { value: null }, tFabN: { value: null },
+  tCloth: { value: null }, tClothN: { value: null }, tHair: { value: null }, uOn: { value: 0 },
   tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } };
 const REP = "10.0"; // fabric repeats per UV unit
 const VSH = "attribute float mat;\nattribute float _fab;\nvarying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;\n";
+const VSH_PACKED = "attribute vec3 aTag;\nvarying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;\n";
 const FSH = `varying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;
-uniform sampler2D tSkin; uniform sampler2D tSkinN; uniform sampler2D tFab; uniform sampler2D tFabN; uniform sampler2D tHair; uniform float uOn;
+uniform sampler2D tSkin; uniform sampler2D tSkinN; uniform sampler2D tFab; uniform sampler2D tFabN;
+uniform sampler2D tCloth; uniform sampler2D tClothN; uniform sampler2D tHair; uniform float uOn;
 uniform sampler2D tFace; uniform sampler2D tFaceN; uniform float uFace;
 vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen derivatives (no tangent attribute)
   vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(uv), du2 = dFdy(uv);
@@ -145,25 +156,28 @@ vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen der
   float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
   return normalize(mat3(T * k, B * k, n) * m);
 }
-vec2 fabUv(vec2 uv) { float t = floor(vFab + 0.5); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 2.0); }
+vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 8.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 2.0); }
 vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 2.0), dFdy(uv * ${REP}) / vec2(4.0, 2.0)); }
 `;
-/** mode "": LOD0 as is; "hide": LOD0 without its head skin (fab 8: the face tier draws it); "face": the face tier
+/** mode "": LOD0/LOD1 as is; "hide": LOD0 without its head skin (fab 8: the face tier draws it); "face": the face tier
  * (head UVs: tFace / tFaceN instead of the body's skin maps). */
-function texPatch(s, full, mode = "") {
+function texPatch(s, full, mode = "", packed = false) {
   Object.assign(s.uniforms, TEX);
   const SK = mode === "face" ? "tFace" : "tSkin", SKN = mode === "face" ? "tFaceN" : "tSkinN", ON = mode === "face" ? "uFace" : "uOn";
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + VSH)
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = mat; vFab = _fab; vUv2 = uv;");
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + (packed ? VSH_PACKED : VSH))
+    .replace("#include <begin_vertex>", `#include <begin_vertex>\n${packed ? "vMat = aTag.y; vFab = aTag.z;" : "vMat = mat; vFab = _fab;"} vUv2 = uv;`);
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
       ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 6.0) discard;" : ""}
-      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.9 : 0.5;
+      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.5 : 0.82;
       if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
       if (uOn > 0.5) {
         if (vMat > 0.5 && vMat < 1.5) { }
-        else if (vMat > 1.5 && vMat < 2.5) { vec4 t = fabTex(tFab, vUv2); diffuseColor.rgb *= t.rgb; tRough = t.a; }
-        else if (vMat > 2.5) { diffuseColor.rgb *= 0.75 + 0.35 * texture2D(tHair, vec2(fract(vUv2.x * 6.0), vUv2.y * 3.0)).r; }
+        else if (vMat > 1.5 && vMat < 2.5) {
+          vec4 t = fabTex(tFab, vUv2); diffuseColor.rgb *= t.rgb; tRough = t.a;
+          if (vFab < 7.5) diffuseColor.rgb *= texture2D(tCloth, vUv2).rgb;
+        }
+        else if (vMat > 2.5 && vMat < 3.5) { diffuseColor.rgb *= 0.75 + 0.35 * texture2D(tHair, vec2(fract(vUv2.x * 4.0), vUv2.y)).r; }
       }`);
   if (!full) return;
   s.fragmentShader = s.fragmentShader
@@ -171,6 +185,10 @@ function texPatch(s, full, mode = "") {
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       if ((vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) || (uOn > 0.5 && vMat > 1.5 && vMat < 2.5)) {
         vec3 m = (vMat < 1.5 ? texture2D(${SKN}, vUv2).xyz : fabTex(tFabN, vUv2).xyz) * 2.0 - 1.0;
+        if (vMat > 1.5 && vMat < 2.5 && vFab < 7.5) {
+          vec3 mc = texture2D(tClothN, vUv2).xyz * 2.0 - 1.0;
+          m = normalize(vec3(m.xy + mc.xy * 0.85, max(0.15, m.z * mc.z)));
+        }
         ${mode === "face" ? `if (vFab > 2.0) { // aged faces: forehead lines, crow's feet, lines under the eyes (face UVs)
           float fv = 1.0 - vUv2.y; // (the GLB stores 1 − v)
           float fh = smoothstep(0.68, 0.74, fv) * (1.0 - smoothstep(0.86, 0.9, fv)) * sin(fv * 260.0);
@@ -178,7 +196,7 @@ function texPatch(s, full, mode = "") {
           float cf = (1.0 - smoothstep(0.02, 0.06, r)) * step(0.0, ec.x) * sin(a * 14.0);
           float ue = (1.0 - smoothstep(0.0, 0.04, abs(fv - 0.505))) * (1.0 - smoothstep(0.05, 0.1, abs(abs(vUv2.x - 0.5) - 0.06))) * sin(fv * 400.0);
           m.y += 0.3 * fh + 0.2 * ue; m.x += 0.25 * cf; }` : ""}
-        normal = pnorm(normal, -vViewPosition, vMat < 1.5 ? vUv2 : vUv2 * ${REP}, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 2.5 : 1.5)));
+        normal = pnorm(normal, -vViewPosition, vUv2, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 1.15 : 1.05)));
       }`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
       if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (a warm lift in the shade and at the rim)
@@ -207,7 +225,21 @@ function cardMaterial() {
 }
 /** The face tier ("f": denser heads with lids, close-range face textures), loaded on the first face(true) in "real".
  * Resolves to Map(id → geometry) or null. */
-let facesP = null;
+let facesP = null, faceIsKtx = false;
+function loadFaceTex() {
+  if (!globalThis.document) return;
+  texLod().then((j) => {
+    const t = j?.tiers?.f; if (!t) return;
+    const ld = new TextureLoader(), ktx = ktxOK();
+    const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
+    const get = (k, srgb) => ktx
+      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return x; }).catch(() => webp(k, srgb))
+      : webp(k, srgb);
+    Promise.all([get("face", true), get("facen", false)]).then(([a, b]) => {
+      if (a && b) { TEX.tFace.value?.dispose?.(); TEX.tFaceN.value?.dispose?.(); TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; faceIsKtx = ktx; }
+    });
+  }).catch(() => {});
+}
 function loadFaces() {
   return (facesP ??= (async () => {
     const f = L.m.files.faces;
@@ -218,11 +250,7 @@ function loadFaces() {
       for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
       out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
     }
-    if (globalThis.document) texLod().then((j) => {
-      const t = j?.tiers?.f; if (!t) return;
-      const ld = new TextureLoader(), get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
-      Promise.all([get("face", true), get("facen")]).then(([a, b]) => { if (a && b) { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; } });
-    }).catch(() => {});
+    loadFaceTex();
     return out;
   })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
 }
@@ -231,24 +259,37 @@ function loadFaces() {
  * chars/tex/lod.json (what loadTex / loadFaces fetch: the payload test asks this). */
 let texMan = null;
 const texLod = () => (texMan ??= E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) texMan = null; return j; }));
-const TEX_KEYS = { m: ["skin", "skinn", "fabric", "fabricn", "hair"], f: ["face", "facen"] };
+const TEX_KEYS = { m: ["skin", "skinn", "fabric", "fabricn", "cloth", "clothn", "hair"], f: ["face", "facen"] };
 export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
 
 /** Load the textures of a tier ("m") once, in the background (the people draw without them meanwhile). */
-let texTier = null;
+let texTier = null, texIsKtx = false, texSeq = 0;
 function loadTex(tier) {
-  if (texTier === tier || !globalThis.document) return;
+  if (!globalThis.document) return;
+  if (texTier === tier && (texIsKtx || !ktxOK())) return;
   texTier = tier;
+  const seq = ++texSeq;
   texLod().then((j) => {
-    if (!j || texTier !== tier) return;
-    const f = j.tiers[tier], ld = new TextureLoader();
-    const get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
-    return Promise.all(TEX_KEYS[tier].map((k, i) => get(k, i === 0 || i === 2 || i === 4))).then(([a, b, c, d, e]) => {
-      if (!a || !c || texTier !== tier) return;
-      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
+    if (!j || texTier !== tier || texSeq !== seq) return;
+    const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
+    const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+    const get = (k, srgb) => !f[k] ? Promise.resolve(null)
+      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t; }).catch(() => webp(k, srgb))
+      : webp(k, srgb);
+    return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
+      const [a, b, c, d, cl, cln, e] = arr;
+      if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) x?.dispose?.(); return; }
+      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
+      texIsKtx = ktx;
       TEX.uOn.value = 1;
     });
   }).catch(() => {});
+}
+/** Upgrade active WebP character textures to KTX2 once world.js sets the WebGL renderer. */
+export function refreshCharTex() {
+  if (!L || !ktxOK()) return;
+  if (texTier && !texIsKtx) loadTex(texTier);
+  if (facesP && !faceIsKtx) loadFaceTex();
 }
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
 function autoQuality() {
@@ -256,6 +297,29 @@ function autoQuality() {
   return n && ((n.deviceMemory && n.deviceMemory <= 4) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4)) ? "clean" : "real";
 }
 const live = new Set(); // characters alive (their material follows setCharQuality)
+const crowds = new Set(); // live Crowd instances (update batch materials on setCharQuality)
+const VEH_RMU = { uHasRm: { value: 0 } };
+function vehMaterials(q) {
+  if (q === "clean") {
+    return {
+      veh: new MeshLambertMaterial({ vertexColors: true }),
+      glass: new MeshLambertMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false }),
+    };
+  }
+  const veh = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.0 });
+  veh.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, VEH_RMU);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 rm;\nvarying vec2 vRm;\nuniform float uHasRm;\n")
+      .replace("#include <color_vertex>", "#include <color_vertex>\nvRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRm;\n")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = clamp(vRm.x, 0.04, 1.0);\nmetalnessFactor = clamp(vRm.y, 0.0, 1.0);");
+  };
+  veh.customProgramCacheKey = () => "chars-veh-real";
+  const prev = veh.onBeforeRender;
+  veh.onBeforeRender = function (r, sc, c, g, o, grp) { VEH_RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0; prev?.call(this, r, sc, c, g, o, grp); };
+  const glass = new MeshStandardMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.06, metalness: 0.1 });
+  return { veh, glass };
+}
 
 /** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, each figure cloned
  * with this part's own copy of the skeleton (`root`), so its skin binds to bones in the same file. */
@@ -283,7 +347,7 @@ function ingest(lb, p) {
 }
 
 /** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
-export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "vehicles"]; // (lod1b: characters 13+, tools/chars_split.py)
+export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "vehicles"]; // (lod1*: tools/chars_split.py)
 /** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
 export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
 
@@ -297,15 +361,15 @@ export function loadChars() {
     const v = parts.pop();
     const quality = wantQ || autoQuality();
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
-    const glass = new MeshLambertMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false });
-    const lb = { m, mat, plain, glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
+    const vm = vehMaterials(quality);
+    const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
     for (const p of parts) ingest(lb, p);
     for (const o of v.scene.children) {
       if (o.userData.kind !== "vehicle") continue;
       o.traverse((n) => {
         if (!n.isMesh) return;
         prep(n.geometry);
-        n.material = /_glass$/.test(n.name) ? glass : plain;
+        n.material = /_glass$/.test(n.name) ? vm.glass : vm.veh;
         n.castShadow = !/_glass$/.test(n.name);
       });
       lb.vehicles.set(o.userData.id, o);
@@ -346,12 +410,16 @@ export function setCharQuality(q) {
   if (q !== "real" && q !== "clean") return;
   wantQ = q;
   if (!L || q === L.quality) return;
-  const old = L.mat;
+  const old = L.mat, oldV = L.veh, oldG = L.glass, oldC = crowdMat, oldCS = crowdSkinMat;
   L.mat = charMat(q); L.quality = q;
+  const vm = vehMaterials(q); L.veh = vm.veh; L.glass = vm.glass;
+  crowdMat = crowdSkinMat = null;
   L.matHide?.dispose(); L.matFace?.dispose(); L.matHide = L.matFace = null;
   loadTex("m");
   for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
-  old.dispose();
+  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh) n.material = /_glass$/.test(n.name) ? L.glass : L.veh; });
+  for (const cr of crowds) { const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
+  old.dispose(); oldV?.dispose(); oldG?.dispose(); oldC?.dispose(); oldCS?.dispose();
 }
 export const charQuality = () => L?.quality || null;
 
@@ -680,7 +748,11 @@ export const rig = () => L?.m.rig;
 export function vehicle(id, o = {}) {
   if (!L) return null;
   const spec = L.m.vehicles[id], object = L.vehicles.get(id).clone(true), paint = o.paint || spec.paint;
-  object.traverse((n) => { if (n.isMesh && n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null); });
+  object.traverse((n) => {
+    if (!n.isMesh) return;
+    if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
+    n.material = /_glass$/.test(n.name) ? L.glass : L.veh;
+  });
   const get = (k) => object.getObjectByName(`${id}_${k}`);
   const steer = spec.steer ? get("steer") : null, steering = spec.steering ? get("steering") : null;
   const wheels = spec.wheels.map((w) => {
@@ -727,15 +799,16 @@ const baked = new Map();
 const _v = new Vector3(), _m = new Matrix4(), _n3 = new Matrix3();
 
 /** The LOD1 (or LOD2: a few hundred triangles) figure (default hair and hat, the clip's props) posed at time t, as a
- * static geometry (position, normal, color, tint: 1/2/3 = paint A/B/skin), unscaled. Cached per (id, clip, t, lod). */
+ * static geometry (position, normal, color, tint: 1/2/3 = paint A/B/skin, plus uv, mat, _fab on LOD1), unscaled.
+ * Cached per (id, clip, t, lod). */
 export function bakePose(id, name, t = 0, lod = 1) {
   name = clipFor(id, name);
   const key = `${id}|${name}|${t.toFixed(3)}|${lod}`;
   if (baked.has(key)) return baked.get(key);
   const c = new Character(id, { lod });
   c.paints(null, null, null);
-  c.object.scale.setScalar(1);
   c.play(name, 0); c.mixer.setTime(t);
+  c.object.scale.setScalar(1);
   c.object.updateMatrixWorld(true);
   const m = c.mesh, g = m.geometry, pos = g.attributes.position, nrm = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
   const P = new Float32Array(pos.count * 3), N = new Float32Array(pos.count * 3), mats = [];
@@ -753,13 +826,20 @@ export function bakePose(id, name, t = 0, lod = 1) {
   const body = new BufferGeometry();
   body.setAttribute("position", new BufferAttribute(P, 3)); body.setAttribute("normal", new BufferAttribute(N, 3));
   body.setAttribute("color", g.attributes.color); body.setAttribute("tint", g.attributes.tint); body.setIndex(g.index);
+  const hasTex = lod <= 1 && g.attributes.uv && g.attributes.mat && g.attributes._fab;
+  body.setAttribute("uv", hasTex ? new BufferAttribute(f32(g.attributes.uv, 2), 2) : new BufferAttribute(new Float32Array(pos.count * 2), 2));
+  body.setAttribute("mat", hasTex ? new BufferAttribute(f32(g.attributes.mat, 1), 1) : new BufferAttribute(new Float32Array(pos.count).fill(4), 1));
+  body.setAttribute("_fab", hasTex ? new BufferAttribute(f32(g.attributes._fab, 1), 1) : new BufferAttribute(new Float32Array(pos.count), 1));
   const parts = [body];
   for (const o of c.propObjs.values()) {
     if (!o.visible || (lod > 1 && o.geometry.index.count > 900)) continue; // (LOD2: no fine props)
-    const s = o.geometry, pg = new BufferGeometry();
+    const s = o.geometry, pg = new BufferGeometry(), pc = s.attributes.position.count;
     pg.setAttribute("position", new BufferAttribute(f32(s.attributes.position), 3));
     pg.setAttribute("normal", new BufferAttribute(f32(s.attributes.normal), 3));
     pg.setAttribute("color", s.attributes.color); pg.setAttribute("tint", s.attributes.tint); pg.setIndex(s.index);
+    pg.setAttribute("uv", s.attributes.uv ? new BufferAttribute(f32(s.attributes.uv), 2) : new BufferAttribute(new Float32Array(pc * 2), 2));
+    pg.setAttribute("mat", new BufferAttribute(new Float32Array(pc), 1));
+    pg.setAttribute("_fab", new BufferAttribute(new Float32Array(pc), 1));
     parts.push(pg.applyMatrix4(o.matrixWorld));
   }
   const out = parts.length > 1 ? mergeGeometries(parts) : body;
@@ -769,18 +849,171 @@ export function bakePose(id, name, t = 0, lod = 1) {
   return out;
 }
 
-/** Instanced far-crowd material: tinted parts × the instance's paintA / paintB / skin (paintC). */
-let crowdMat = null;
+/** Instanced far-crowd material: tinted parts × paintA/paintB/skin + MakeHuman LOD1 textures/normals. */
+let crowdMat = null, crowdSkinMat = null, crowdDepthMat = null;
+const POSE_W = 256; // 41 bones × 4 RGBA texels = 164 ≤ 256
+let poseTex = null, poseData = null, poseCap = 0, poseCount = 0;
+const poseCache = new Map(), skinGeos = new Map();
+const dummyPoseTex = new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType);
+dummyPoseTex.magFilter = dummyPoseTex.minFilter = NearestFilter;
+dummyPoseTex.generateMipmaps = false;
+dummyPoseTex.needsUpdate = true;
+const POSE_U = { tPose: { value: dummyPoseTex } };
+const _bm = new Matrix4(), _bmi = new Matrix4(), _pm = new Matrix4();
+
+function ensurePoseRow() {
+  if (!poseTex) {
+    poseCap = 128;
+    poseData = new Float32Array(POSE_W * poseCap * 4);
+    poseTex = new DataTexture(poseData, POSE_W, poseCap, RGBAFormat, FloatType);
+    poseTex.magFilter = poseTex.minFilter = NearestFilter;
+    poseTex.generateMipmaps = false;
+    poseTex.needsUpdate = true;
+    POSE_U.tPose.value = poseTex;
+  } else if (poseCount >= poseCap) {
+    const nextCap = poseCap * 2, nextData = new Float32Array(POSE_W * nextCap * 4);
+    nextData.set(poseData);
+    poseTex.dispose();
+    poseData = nextData; poseCap = nextCap;
+    poseTex = new DataTexture(poseData, POSE_W, poseCap, RGBAFormat, FloatType);
+    poseTex.magFilter = poseTex.minFilter = NearestFilter;
+    poseTex.generateMipmaps = false;
+    poseTex.needsUpdate = true;
+    POSE_U.tPose.value = poseTex;
+  }
+  return poseCount++;
+}
+
+/** Pose bone matrices stored once in poseTex + only the ~1-2 active prop bone transforms evaluated on CPU. */
+function poseOf(id, name, t = 0) {
+  name = clipFor(id, name);
+  const key = `${id}|${name}|${t.toFixed(3)}`;
+  let entry = poseCache.get(key);
+  if (entry) return entry;
+  const c = new Character(id, { lod: 1 });
+  c.paints(null, null, null);
+  c.play(name, 0); c.mixer.setTime(t);
+  c.object.scale.setScalar(1);
+  c.object.updateMatrixWorld(true);
+  const m = c.mesh, sk = m.skeleton, row = ensurePoseRow(), base = row * POSE_W * 4;
+  _bmi.copy(m.bindMatrixInverse);
+  for (let j = 0; j < sk.bones.length; j++) {
+    _bm.multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
+    _bm.premultiply(_bmi).multiply(m.bindMatrix);
+    _bm.toArray(poseData, base + j * 16);
+  }
+  poseTex.needsUpdate = true;
+  const props = [];
+  for (const [pid, o] of c.propObjs) {
+    if (!o.visible) continue;
+    props.push([pid, o.matrixWorld.clone(), o.geometry.index.count > 900]);
+  }
+  c.dispose();
+  entry = { row, props };
+  poseCache.set(key, entry);
+  return entry;
+}
+
+function skinBatchGeo(id, lod) {
+  const key = `${id}|${lod}`;
+  let g = skinGeos.get(key);
+  if (g) return g;
+  const tpl = (lod === 2 ? L.lod2 : L.lod1).get(id), src = tpl.children.find((n) => n.isSkinnedMesh).geometry;
+  g = new BufferGeometry();
+  for (const k of ["position", "normal", "color", "skinIndex", "skinWeight", "uv"]) if (src.attributes[k]) g.setAttribute(k, src.attributes[k]);
+  const nv = src.attributes.position.count, tag = new Float32Array(nv * 3);
+  const aT = src.attributes.tint, aM = src.attributes.mat, aF = src.attributes._fab;
+  for (let i = 0; i < nv; i++) {
+    tag[i * 3] = aT ? aT.getX(i) : 0;
+    tag[i * 3 + 1] = aM ? aM.getX(i) : 4;
+    tag[i * 3 + 2] = aF ? aF.getX(i) : 0;
+  }
+  g.setAttribute("aTag", new BufferAttribute(tag, 3));
+  g.setIndex(src.index);
+  g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+  skinGeos.set(key, g);
+  return g;
+}
+
+const CROWD_SKIN_V_PARS = `attribute vec4 skinIndex;\nattribute vec4 skinWeight;\n#ifdef USE_INSTANCING\nattribute vec4 aPaintPose;\n#endif\nuniform highp sampler2D tPose;
+mat4 crowdBoneMat(float bIdx, float poseRow) {
+  int x = int(bIdx + 0.5) * 4;
+  int y = int(poseRow + 0.5);
+  return mat4(
+    texelFetch(tPose, ivec2(x, y), 0),
+    texelFetch(tPose, ivec2(x + 1, y), 0),
+    texelFetch(tPose, ivec2(x + 2, y), 0),
+    texelFetch(tPose, ivec2(x + 3, y), 0)
+  );
+}\n`;
+const CROWD_SKIN_N = `#include <beginnormal_vertex>
+#ifdef USE_INSTANCING
+mat4 cSkinMat = mat4(0.0);
+if (aPaintPose.w >= 0.0) {
+  cSkinMat = skinWeight.x * crowdBoneMat(skinIndex.x, aPaintPose.w)
+           + skinWeight.y * crowdBoneMat(skinIndex.y, aPaintPose.w)
+           + skinWeight.z * crowdBoneMat(skinIndex.z, aPaintPose.w)
+           + skinWeight.w * crowdBoneMat(skinIndex.w, aPaintPose.w);
+  objectNormal = (cSkinMat * vec4(objectNormal, 0.0)).xyz;
+}
+#endif`;
+const CROWD_SKIN_V = `#include <begin_vertex>
+#ifdef USE_INSTANCING
+if (aPaintPose.w >= 0.0) transformed = (cSkinMat * vec4(transformed, 1.0)).xyz;
+#endif`;
+
 function crowdMaterial() {
   if (crowdMat) return crowdMat;
-  crowdMat = new MeshLambertMaterial({ vertexColors: true });
+  const q = L?.quality || "real";
+  crowdMat = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   crowdMat.onBeforeCompile = (s) => {
+    texPatch(s, q === "real", "");
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\nattribute vec3 paintC;\n#endif")
       .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : tint < 2.5 ? paintB : paintC;\n#endif");
   };
-  crowdMat.customProgramCacheKey = () => "people-crowd";
+  crowdMat.customProgramCacheKey = () => "people-crowd-" + q;
   crowdMat.userData.gm = { people: true }; // (the WebGPU path rebuilds it with the paints: gpu.js)
   return crowdMat;
+}
+
+function crowdSkinMaterial() {
+  if (crowdSkinMat) return crowdSkinMat;
+  const q = L?.quality || "real";
+  crowdSkinMat = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  crowdSkinMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, POSE_U);
+    texPatch(s, q === "real", "", true);
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\n" + CROWD_SKIN_V_PARS + "#ifdef USE_INSTANCING\nattribute vec3 paintB;\nattribute vec3 paintC;\n#endif")
+      .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= aTag.x < 0.5 ? vec3(1.0) : aTag.x < 1.5 ? aPaintPose.rgb : aTag.x < 2.5 ? paintB : paintC;\n#endif")
+      .replace("#include <beginnormal_vertex>", CROWD_SKIN_N)
+      .replace("#include <begin_vertex>", CROWD_SKIN_V);
+  };
+  crowdSkinMat.customProgramCacheKey = () => "people-crowd-skin-" + q;
+  crowdSkinMat.userData.gm = { people: { poseUni: POSE_U.tPose, packed: true } };
+  return crowdSkinMat;
+}
+
+function crowdDepthMaterial() {
+  if (crowdDepthMat) return crowdDepthMat;
+  crowdDepthMat = new MeshDepthMaterial();
+  crowdDepthMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, POSE_U);
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\n" + CROWD_SKIN_V_PARS)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+#ifdef USE_INSTANCING
+if (aPaintPose.w >= 0.0) {
+  mat4 cSkinMat = skinWeight.x * crowdBoneMat(skinIndex.x, aPaintPose.w)
+                + skinWeight.y * crowdBoneMat(skinIndex.y, aPaintPose.w)
+                + skinWeight.z * crowdBoneMat(skinIndex.z, aPaintPose.w)
+                + skinWeight.w * crowdBoneMat(skinIndex.w, aPaintPose.w);
+  transformed = (cSkinMat * vec4(transformed, 1.0)).xyz;
+}
+#endif`);
+  };
+  crowdDepthMat.customProgramCacheKey = () => "people-crowd-depth";
+  return crowdDepthMat;
 }
 
 // --- impostors: very far figures as camera-facing cards from a pre-rendered atlas ----------------------------------
@@ -809,21 +1042,31 @@ export class Impostors {
     this.pC = new InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
     g.setAttribute("rect", this.rect); g.setAttribute("pA", this.pA); g.setAttribute("pB", this.pB); g.setAttribute("pC", this.pC);
     this.mat = new ShaderMaterial({
-      uniforms: { tCol: { value: this.rt.texture }, tMask: { value: this.mk.texture } },
+      fog: true,
+      uniforms: {
+        ...UniformsUtils.clone(UniformsLib.fog),
+        tCol: { value: this.rt.texture },
+        tMask: { value: this.mk.texture },
+      },
       vertexShader: `attribute vec4 rect; attribute vec3 pA; attribute vec3 pB; attribute vec3 pC; varying vec2 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vC;
+        #include <fog_pars_vertex>
         void main() {
           vec3 c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float sc = length(instanceMatrix[0].xyz);
           vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * vec3(1.0, 0.0, 1.0));
           vec3 wp = c + right * position.x * sc + vec3(0.0, position.y * sc, 0.0);
           vUv = rect.xy + uv * rect.zw; vA = pA; vB = pB; vC = pC;
-          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+          vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
         }`,
       fragmentShader: `uniform sampler2D tCol; uniform sampler2D tMask; varying vec2 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vC;
+        #include <fog_pars_fragment>
         void main() {
           vec4 c = texture2D(tCol, vUv); if (c.a < 0.5) discard;
           vec3 m = texture2D(tMask, vUv).rgb;
           vec3 k = mix(vec3(1.0), vA, m.r) * mix(vec3(1.0), vB, m.g) * mix(vec3(1.0), vC, m.b);
           gl_FragColor = vec4(c.rgb * k, 1.0);
+          #include <fog_fragment>
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -869,13 +1112,16 @@ export class Impostors {
     const R = this.renderer, prev = R.getRenderTarget(), cc = R.getClearColor(new Color()), ca = R.getClearAlpha();
     const sp = L.m.characters[id], gait = clipFor(id, "walk"), T = L.m.clips[gait].duration;
     const g0 = f < IFR ? bakePose(id, gait, (f / IFR) * T) : bakePose(id, "idle", 0);
-    this.colM ??= new MeshLambertMaterial({ vertexColors: true }); this.maskM ??= new MeshBasicMaterial({ vertexColors: true });
+    this.colM ??= charMat("clean"); this.maskM ??= new MeshBasicMaterial({ vertexColors: true });
     R.setClearColor(0x000000, 0);
     for (const [rt, m] of [pass ? [this.mk, this.maskM] : [this.rt, this.colM]]) {
       rt.scissorTest = true;
       {
         const g = new BufferGeometry();
         g.setAttribute("position", g0.attributes.position); g.setAttribute("normal", g0.attributes.normal); g.setIndex(g0.index);
+        if (!pass && g0.attributes.uv && g0.attributes.mat && g0.attributes._fab) {
+          g.setAttribute("uv", g0.attributes.uv); g.setAttribute("mat", g0.attributes.mat); g.setAttribute("_fab", g0.attributes._fab);
+        }
         const t = g0.attributes.tint.array, base = g0.attributes.color.array, c3 = new Float32Array(t.length * 3);
         for (let i = 0; i < t.length; i++) {
           if (pass) { if (t[i] > 0.5) c3[i * 3 + Math.round(t[i]) - 1] = 1; }
@@ -946,9 +1192,11 @@ export class Impostors {
 export class Crowd {
   constructor(parent, o = {}) {
     this.parent = parent;
-    this.o = { near: 8, nearR: 30, farR: 150, frames: 8, lod2R: 60, shadows: true, ...o };
-    this.members = new Set(); this.pool = new Map(); this.batches = new Map();
+    this.o = { near: 24, nearR: 40, farR: 150, frames: 8, lod2R: 60, shadows: true, ...o };
+    this.gpuSkin = o.renderer?.capabilities?.maxVertexTextures !== 0;
+    this.members = new Set(); this.pool = new Map(); this.batches = new Map(); this.propBatches = new Map();
     this.live = 0;
+    crowds.add(this);
   }
 
   add(m) {
@@ -977,15 +1225,56 @@ export class Crowd {
     return b;
   }
 
+  skinBatch(id, lod = 1) {
+    const key = `${id}|${lod}`;
+    let b = this.batches.get(key);
+    if (!b) {
+      const src = skinBatchGeo(id, lod), g = new BufferGeometry();
+      for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
+      g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+      b = { geo: g, mesh: null, cap: 0, n: 0, skinned: true };
+      this.batches.set(key, b);
+    }
+    if (b.n >= b.cap) this.grow(b);
+    return b;
+  }
+
+  propBatch(pid) {
+    let pb = this.propBatches.get(pid);
+    if (!pb) { pb = { geo: L.props.get(pid).geometry, mesh: null, cap: 0, n: 0 }; this.propBatches.set(pid, pb); }
+    if (pb.n >= pb.cap) {
+      const cap = Math.max(16, pb.cap * 2), old = pb.mesh;
+      const mesh = new InstancedMesh(pb.geo, L.plain, cap);
+      mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
+      if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
+      this.parent.add(mesh);
+      pb.mesh = mesh; pb.cap = cap;
+    }
+    return pb;
+  }
+
   grow(b) {
     const cap = Math.max(16, b.cap * 2), old = b.mesh;
-    for (const k of ["paintA", "paintB", "paintC"]) {
-      const A = new InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
-      if (old) A.array.set(b.geo.attributes[k].array);
-      b.geo.setAttribute(k, A);
+    if (b.skinned) {
+      const PP = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+      if (old) PP.array.set(b.geo.attributes.aPaintPose.array);
+      b.geo.setAttribute("aPaintPose", PP);
+      for (const k of ["paintB", "paintC"]) {
+        const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+        if (old) A.array.set(b.geo.attributes[k].array);
+        b.geo.setAttribute(k, A);
+      }
+    } else {
+      for (const k of ["paintA", "paintB", "paintC"]) {
+        const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+        if (old) A.array.set(b.geo.attributes[k].array);
+        b.geo.setAttribute(k, A);
+      }
     }
-    const mesh = new InstancedMesh(b.geo, crowdMaterial(), cap);
-    mesh.castShadow = this.o.shadows; mesh.frustumCulled = false; mesh.userData.blob = true; // (systems/blobs.js)
+    const mesh = new InstancedMesh(b.geo, b.skinned ? crowdSkinMaterial() : crowdMaterial(), cap);
+    mesh.castShadow = this.o.shadows;
+    if (b.skinned && this.o.shadows) mesh.customDepthMaterial = crowdDepthMaterial();
+    mesh.frustumCulled = false; mesh.userData.blob = true; // (systems/blobs.js)
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
     this.parent.add(mesh);
     b.mesh = mesh; b.cap = cap;
@@ -1018,6 +1307,7 @@ export class Crowd {
     if (this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
     this.imp?.begin();
     for (const b of this.batches.values()) b.n = 0;
+    for (const pb of this.propBatches.values()) pb.n = 0;
     for (const h of list) {
       if (nearSet.has(h)) {
         let fresh = false;
@@ -1041,30 +1331,62 @@ export class Crowd {
         this.impostors++;
       } else if (h.d < farR) {
         const lod = h.d > this.o.lod2R ? 2 : 1, fr = lod === 2 ? Math.min(4, frames) : frames;
-        const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * fr) % fr : 0;
-        const b = this.batch(h.char, h.name, k, c.speed ? (k / fr) * c.duration : 0, lod);
+        const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * fr) % fr : 0, pt = c.speed ? (k / fr) * c.duration : 0;
         const f = Math.min(1, (farR - h.d) / (farR * 0.1)) * h.s;
         _m.compose(_v.set(h.x, h.y, h.z), _q.setFromAxisAngle(_up, h.ry), _s.set(f, f, f));
-        b.mesh.setMatrixAt(b.n, _m);
-        b.geo.attributes.paintA.setXYZ(b.n, ...hex3(h.paints[0])); b.geo.attributes.paintB.setXYZ(b.n, ...hex3(h.paints[1]));
-        b.geo.attributes.paintC.setXYZ(b.n, ...hex3(h.skin));
-        b.n++;
+        if (this.gpuSkin) {
+          const pose = poseOf(h.char, h.name, pt), b = this.skinBatch(h.char, lod);
+          const pa = hex3(h.paints[0]), pb = hex3(h.paints[1]), pc = hex3(h.skin);
+          b.mesh.setMatrixAt(b.n, _m);
+          b.geo.attributes.aPaintPose.setXYZW(b.n, pa[0], pa[1], pa[2], pose.row);
+          b.geo.attributes.paintB.setXYZ(b.n, pb[0], pb[1], pb[2]);
+          b.geo.attributes.paintC.setXYZ(b.n, pc[0], pc[1], pc[2]);
+          b.n++;
+          for (let pi = 0; pi < pose.props.length; pi++) {
+            const [pid, pm, skipLod2] = pose.props[pi];
+            if (lod > 1 && skipLod2) continue;
+            const pbBatch = this.propBatch(pid);
+            pbBatch.mesh.setMatrixAt(pbBatch.n++, _pm.multiplyMatrices(_m, pm));
+          }
+        } else {
+          const b = this.batch(h.char, h.name, k, pt, lod);
+          const pa = hex3(h.paints[0]), pb = hex3(h.paints[1]), pc = hex3(h.skin);
+          b.mesh.setMatrixAt(b.n, _m);
+          b.geo.attributes.paintA.setXYZ(b.n, pa[0], pa[1], pa[2]); b.geo.attributes.paintB.setXYZ(b.n, pb[0], pb[1], pb[2]);
+          b.geo.attributes.paintC.setXYZ(b.n, pc[0], pc[1], pc[2]);
+          b.n++;
+        }
       }
     }
     if (this.imp) { this.imp.end(); if (!this.imp.mesh.parent) this.parent.add(this.imp.mesh); }
     for (const b of this.batches.values()) {
       if (!b.mesh) continue;
       b.mesh.count = b.n; b.mesh.visible = b.n > 0;
-      if (b.n) { b.mesh.instanceMatrix.needsUpdate = true; for (const k of ["paintA", "paintB", "paintC"]) b.geo.attributes[k].needsUpdate = true; }
+      if (b.n) {
+        b.mesh.instanceMatrix.needsUpdate = true;
+        if (b.skinned) {
+          b.geo.attributes.aPaintPose.needsUpdate = b.geo.attributes.paintB.needsUpdate = b.geo.attributes.paintC.needsUpdate = true;
+        } else {
+          for (const k of ["paintA", "paintB", "paintC"]) b.geo.attributes[k].needsUpdate = true;
+        }
+      }
+    }
+    for (const pb of this.propBatches.values()) {
+      if (!pb.mesh) continue;
+      pb.mesh.count = pb.n; pb.mesh.visible = pb.n > 0;
+      if (pb.n) pb.mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
   dispose() {
+    crowds.delete(this);
     for (const h of this.members) this.release(h);
     for (const cs of this.pool.values()) for (const c of cs) c.dispose();
-    for (const b of this.batches.values()) { b.mesh?.removeFromParent(); b.mesh?.dispose(); b.geo.dispose(); }
+    for (const b of this.batches.values()) { b.mesh?.removeFromParent(); b.mesh?.dispose(); if (!b.skinned) b.geo.dispose(); else { for (const k of ["aPaintPose", "paintB", "paintC"]) b.geo.deleteAttribute(k); } }
+    for (const pb of this.propBatches.values()) { pb.mesh?.removeFromParent(); pb.mesh?.dispose(); }
     this.imp?.dispose(); this.imp = null;
-    this.members.clear(); this.pool.clear(); this.batches.clear();
+    this.members.clear(); this.pool.clear(); this.batches.clear(); this.propBatches.clear();
   }
 }
+export const liveChars = () => live;
 const _q = new Quaternion(), _s = new Vector3(), _up = new Vector3(0, 1, 0);

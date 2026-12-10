@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hue-kydai.glb.gz",
-  "bytes": 38760,
-  "glb_bytes": 94520,
+  "bytes": 140013,
+  "glb_bytes": 437408,
   "assets": [
    "lma_kydai"
   ]
@@ -62,8 +62,8 @@
      -5.8
     ]
    ],
-   "verts": 4451,
-   "tris": 3644,
+   "verts": 9774,
+   "tris": 7264,
    "tint": [],
    "note": "Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag",
    "lod": 0,
@@ -199,33 +199,33 @@
     {
      "level": 0,
      "file": "lma-vn-hue-kydai.glb.gz",
-     "tris": 3644,
-     "verts": 4451,
-     "bytes": 38760,
+     "tris": 7264,
+     "verts": 9774,
+     "bytes": 140013,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hue-kydai-l1.glb.gz",
-     "tris": 1716,
-     "verts": 2036,
-     "bytes": 19990,
+     "tris": 3632,
+     "verts": 5683,
+     "bytes": 97674,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-hue-kydai-l2.glb.gz",
-     "tris": 728,
-     "verts": 1226,
-     "bytes": 11175,
+     "tris": 1296,
+     "verts": 1380,
+     "bytes": 24742,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-hue-kydai-l3.glb.gz",
      "tris": 504,
-     "verts": 986,
-     "bytes": 8264,
+     "verts": 982,
+     "bytes": 16118,
      "screen": 0
     }
    ]

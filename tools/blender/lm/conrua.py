@@ -10,23 +10,28 @@
 def lma_conrua(A, L):
     A.front = 0.0
     conc = mat_add("cr_concrete", "#d8d4ca", 0.85, 0.0)
-    A.add(lathe([(26.6, 0.0), (26.6, 0.7), (25.6, 0.7), (25.6, 0.2)], 40), conc)  # the basin's rim
-    A.add(cyl(25.6, 25.6, 0.3, 40), "water", M(0, 0.25, 0))
-    A.add(lathe([(7.5, 0.0), (7.5, 0.6), (6.2, 0.6), (6.2, 1.2), (4.8, 1.2), (4.8, 1.8), (0.0, 1.8)], 24), conc)  # island
-    A.add(box(2.4, 0.5, 19.0), conc, M(0, 0.8, -15.5))  # the walkway to the island
-    for k in range(4):  # the shafts, leaning together toward the crown
+    A.add_trim(lathe([(26.6, 0.0), (26.6, 0.72), (25.55, 0.72), (25.55, 0.2)], 48), conc, "stone_plinth")  # basin rim
+    A.add(cyl(25.6, 25.6, 0.3, 48), "water", M(0, 0.25, 0))
+    A.add_trim(lathe([(7.5, 0.0), (7.5, 0.6), (6.2, 0.6), (6.2, 1.2), (4.8, 1.2), (4.8, 1.8), (0.0, 1.8)], 32), conc, "stone")  # island
+    A.add_trim(box(2.4, 0.5, 19.0), conc, "stone", M(0, 0.8, -15.5))  # the walkway to the island
+    for sx in (-1, 1):
+        A.add_trim(box(0.18, 0.32, 18.6), conc, "stone", M(sx * 1.11, 1.16, -15.5))  # walkway side curbs
+    for k in range(4):  # smooth 16-seg shafts, leaning together toward the crown
         a = k * pi / 2 + pi / 4
         x0, z0 = 2.2 * sin(a), 2.2 * cos(a)
-        A.add(loft([[(x0 + 0.35 * sin(t), 1.8, z0 + 0.35 * cos(t)) for t in [i * pi / 3 for i in range(6)]],
-                    [(x0 * 0.45 + 0.25 * sin(t), 17.2, z0 * 0.45 + 0.25 * cos(t)) for t in [i * pi / 3 for i in range(6)]]]), conc)
-    A.add(cyl(1.4, 1.1, 0.8, 12), conc, M(0, 17.4, 0))  # the ring that ties them
-    for k in range(16):  # the crown's petals: curved blades fanning up and out
+        A.add_trim(loft([[(x0 + 0.36 * sin(t), 1.8, z0 + 0.36 * cos(t)) for t in [i * pi / 8 for i in range(16)]],
+                         [(x0 * 0.45 + 0.25 * sin(t), 17.2, z0 * 0.45 + 0.25 * cos(t)) for t in [i * pi / 8 for i in range(16)]]]),
+                   conc, "plaster")
+    A.add_trim(cyl(1.45, 1.15, 0.85, 24), conc, "stone_cornice", M(0, 17.4, 0))  # the ring that ties them
+    A.add_trim(cyl(1.85, 1.85, 0.32, 24), conc, "stone", M(0, 9.6, 0))  # mid-height tie collar
+    for k in range(16):  # the crown's petals: smooth curved blades fanning up and out
         a = k * 2 * pi / 16
-        pts = [(0.9, 17.8), (2.4, 18.4), (3.8, 19.3), (4.6, 20.3)]
+        pts = [(0.9, 17.8), (1.7, 18.08), (2.55, 18.48), (3.6, 19.22), (4.6, 20.3)]
         sec = []
         for r, y in pts:
             w = 0.18 + 0.32 * (r / 4.6)
             sec.append([(r * sin(a) + w * cos(a), y, r * cos(a) - w * sin(a)), (r * sin(a) - w * cos(a), y, r * cos(a) + w * sin(a)),
                         (r * sin(a) - w * cos(a), y + 0.18, r * cos(a) + w * sin(a)), (r * sin(a) + w * cos(a), y + 0.18, r * cos(a) - w * sin(a))])
-        A.add(loft(sec), conc)
-    A.add(cone(0.4, 2.2, 8), conc, M(0, 19.3, 0))
+        A.add_trim(loft(sec), conc, "plaster")
+    A.add_trim(cone(0.4, 2.2, 16), conc, "stone", M(0, 19.3, 0))
+    A.add_trim(lathe([(0.42, 20.4), (0.28, 20.9), (0.12, 21.4), (0.0, 21.7)], 16), conc, "stone")

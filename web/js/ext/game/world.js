@@ -17,6 +17,7 @@ import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome } from "./world/materials.js";
 import { setKtxRenderer } from "./world/ktx2.js";
+import { refreshCharTex } from "./chars.js";
 import { loadDetail } from "./lmdraw.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
@@ -91,7 +92,7 @@ export async function buildWorld(C, opts) {
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
   const renderer = shared || (gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance" }));
-  setKtxRenderer(renderer); // (the KTX2 textures' GPU formats: world/ktx2.js; the WebGPU path keeps the WebP ones)
+  setKtxRenderer(renderer); refreshCharTex(); // (the KTX2 textures' GPU formats: world/ktx2.js; the WebGPU path keeps the WebP ones)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -128,7 +129,11 @@ export async function buildWorld(C, opts) {
   function kitLife() {
     if (w.disposed) return;
     for (const x of on("kitLife")) x.kitLife(w);
-    if (gpu) scene.traverse((o) => { if (o.material?.userData?.gm?.kit) o.material = gpu.nodeOf(o.material, o); }); // (the kit's paints on the WebGPU path; no textures to wait for)
+    if (gpu) scene.traverse((o) => {
+      if (!o.material) return;
+      if (Array.isArray(o.material)) o.material = o.material.map((m) => (m?.userData?.gm?.kit || m?.userData?.gm?.people ? gpu.nodeOf(m, o) : m));
+      else if (o.material.userData?.gm?.kit || o.material.userData?.gm?.people) o.material = gpu.nodeOf(o.material, o);
+    }); // (the kit's & crowd's paints on the WebGPU path; no textures to wait for)
     if (w.lastView) view(...w.lastView, true);
   }
   function tick(t) {
@@ -168,7 +173,7 @@ export async function buildWorld(C, opts) {
     w.lodTier = t; for (const x of on("lodTier")) x.lodTier(t, w); w.kitAt = null;
     if (w.levelsOn) { loadDetail(t !== "clean"); w.applyTex?.(t === "clean"); }
     // clean: only the buildings and landmarks cast shadows (the small instanced things do not)
-    scene.traverse((o) => { if (!o.isInstancedMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = o.userData.cast0 && t !== "clean"; });
+    scene.traverse((o) => { if (!o.isInstancedMesh && !o.isBatchedMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = o.userData.cast0 && t !== "clean"; });
     if (w.lastView) view(...w.lastView, true);
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
@@ -186,6 +191,11 @@ export async function buildWorld(C, opts) {
       renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = up;
       if (up) { shPos.copy(camera.position); shQ.copy(camera.quaternion); }
     }
+    if (gpu) scene.traverse((o) => {
+      if (!o.material) return;
+      if (Array.isArray(o.material)) { for (let i = 0; i < o.material.length; i++) if (o.material[i]?.userData?.gm && !o.material[i].isNodeMaterial) o.material[i] = gpu.nodeOf(o.material[i], o); }
+      else if (o.material.userData?.gm && !o.material.isNodeMaterial) o.material = gpu.nodeOf(o.material, o);
+    });
     if (w.chain) w.chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   let shN = 0;
   const shPos = new Vector3(Infinity, 0, 0), shQ = new Quaternion();
@@ -261,8 +271,21 @@ register("scene", { id: "gate", order: 980, build(w) {
   const gate = new Promise((r) => { openGate = r; });
   if (gpu) openGate();
   // after the first frame: the coarser kit levels on demand (kbucket) and the tier-A models' levels (lmLod)
-  const offLevels = onLevels(() => { if (w.disposed) return; let need = false; for (const x of on("levels")) need = x.levels(w) || need; if (need) w.kitLife(); });
-  w.disposables.push({ dispose: offLevels });
+  let lvlQueued = false, lvlRaf = 0;
+  const flushLevels = () => {
+    lvlQueued = false; lvlRaf = 0;
+    if (w.disposed) return;
+    let need = false;
+    for (const x of on("levels")) need = x.levels(w) || need;
+    if (need) w.kitLife();
+  };
+  const offLevels = onLevels(() => {
+    if (w.disposed || lvlQueued) return;
+    lvlQueued = true;
+    if (typeof requestAnimationFrame === "function") lvlRaf = requestAnimationFrame(flushLevels);
+    else queueMicrotask(flushLevels);
+  });
+  w.disposables.push({ dispose() { offLevels(); if (lvlRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(lvlRaf); lvlRaf = 0; } });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
   gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
   for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;

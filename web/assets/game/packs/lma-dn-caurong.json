@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-dn-caurong.glb.gz",
-  "bytes": 184370,
-  "glb_bytes": 488784,
+  "bytes": 267382,
+  "glb_bytes": 716224,
   "assets": [
    "lma_caurong"
   ]
@@ -32,10 +32,6 @@
     [
      -379.0,
      -31.7
-    ],
-    [
-     -379.0,
-     -31.8
     ],
     [
      -379.0,
@@ -71,10 +67,6 @@
     ],
     [
      314.3,
-     29.7
-    ],
-    [
-     314.3,
      29.8
     ],
     [
@@ -90,8 +82,8 @@
      6.9
     ]
    ],
-   "verts": 22151,
-   "tris": 22154,
+   "verts": 31880,
+   "tris": 34118,
    "tint": [],
    "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
    "lod": 0,
@@ -212,33 +204,33 @@
     {
      "level": 0,
      "file": "lma-dn-caurong.glb.gz",
-     "tris": 22154,
-     "verts": 22151,
-     "bytes": 184370,
+     "tris": 34118,
+     "verts": 31880,
+     "bytes": 267382,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-dn-caurong-l1.glb.gz",
-     "tris": 11076,
-     "verts": 8573,
-     "bytes": 90560,
+     "tris": 17058,
+     "verts": 12595,
+     "bytes": 129219,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-dn-caurong-l2.glb.gz",
-     "tris": 4430,
-     "verts": 3354,
-     "bytes": 44162,
+     "tris": 6822,
+     "verts": 4748,
+     "bytes": 63546,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-dn-caurong-l3.glb.gz",
-     "tris": 1328,
-     "verts": 1623,
-     "bytes": 16292,
+     "tris": 2046,
+     "verts": 2103,
+     "bytes": 23530,
      "screen": 0
     }
    ]

@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality } from "./chars.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
 import * as heads from "./world/heads.js";
@@ -108,7 +108,8 @@ export function createLive(S) {
     world = w; C = scene;
     if (C.occupier_built) return; // Hoàng Sa: no locals, traffic or parked vehicles among the structures built under the occupation
     if (!(await init()) || my !== gen) return;
-    crowd = new Crowd(w.scene, { near: 8, nearR: 30, farR: FAR, frames: 8, lod2R: 70, shadows: true,
+    const isClean = charQuality() === "clean";
+    crowd = new Crowd(w.scene, { near: isClean ? 18 : 28, nearR: isClean ? 35 : 45, farR: FAR, frames: 8, lod2R: 70, shadows: true,
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -320,8 +321,13 @@ export function createLive(S) {
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;
   }
+  function setQuality(q) {
+    if (!crowd?.o) return;
+    crowd.o.near = q === "clean" ? 18 : 28;
+    crowd.o.nearR = q === "clean" ? 35 : 45;
+  }
   return {
-    init, onWorld, drop, figure, frame, nearVehicle, getOn, callBike, myBike, getOff, remount, drive,
+    init, onWorld, drop, figure, frame, nearVehicle, getOn, callBike, myBike, getOff, remount, drive, setQuality,
     get car() { return car; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
     get life() { return life; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };

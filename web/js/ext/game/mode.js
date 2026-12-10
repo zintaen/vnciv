@@ -263,7 +263,7 @@ class Session {
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => { import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
@@ -504,7 +504,7 @@ class Session {
       p.lab.position.set(p.cx, pg + (p.g.userData.top ?? TOP) + GAP_M, -p.cy);
       p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
     }
-    this.bubbles = this.bubbles.filter((b) => {
+    if (this.bubbles.length) this.bubbles = this.bubbles.filter((b) => {
       if (Date.now() > b.until) { this.world.scene.remove(b.s); b.s.material.map.dispose(); b.s.material.dispose(); return false; }
       const who = b.id === "me" ? { cx: this.px, cy: this.py } : this.peers.get(b.id);
       if (who) b.s.position.set(who.cx, this.world.ground(who.cx, who.cy) + ((b.id === "me" ? this.me : who.g)?.userData.top ?? TOP) + GAP_M, -who.cy);

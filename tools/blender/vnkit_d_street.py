@@ -32,67 +32,100 @@ def st_station(A, name, m):
 
 
 # ======================================================== figures ======================================================
-def st_head(A, m, hair="short", hat=None, hc=HAIR):  # noqa: F821
-    A.add(sphere(0.3, 7, 5), SKIN, m @ M(0, 0, 0, 0, 0, 0, 1, 0.94, 0.96))  # noqa: F821
-    A.add(box(0.26, 0.05, 0.02), "#241c18", m @ M(0, -0.02, 0.275))  # noqa: F821  (eyes as one dark band: map size)
-    if hair:
-        A.add(sphere(0.315, 7, 4, y0=-0.1), hc, m @ M(0, 0.02, -0.015, -0.25))  # noqa: F821
-    if hair == "long":
-        A.add(box(0.5, 0.55, 0.12), hc, m @ M(0, -0.22, -0.2))  # noqa: F821
-    if hair == "bun":
-        A.add(sphere(0.12, 5, 3), hc, m @ M(0, 0.2, -0.27))  # noqa: F821
-    if hat == "nonla":
-        A.add(cone(0.56, 0.34, 10), "leaf_hat", m @ M(0, 0.33, 0))  # noqa: F821
-    elif hat in ("cap", "cap_red"):
-        A.add(sphere(0.33, 8, 3, y0=0), "#2f4a6a" if hat == "cap" else "#b8322a", m @ M(0, 0.04, -0.01))  # noqa: F821
-        A.add(box(0.3, 0.03, 0.2), "#2f4a6a" if hat == "cap" else "#b8322a", m @ M(0, 0.08, 0.32))  # noqa: F821
-    elif hat == "straw":
-        A.add(cyl(0.48, 0.48, 0.03, 12), "straw", m @ M(0, 0.17, 0))  # noqa: F821
-        A.add(sphere(0.3, 10, 4, y0=0), "straw", m @ M(0, 0.12, 0))  # noqa: F821
-    elif hat == "veil":  # beekeeper: a wide brim and a mesh veil down to the shoulders
-        A.add(cyl(0.5, 0.5, 0.03, 12), "#e8e2cc", m @ M(0, 0.28, 0))  # noqa: F821
-        A.add(cyl(0.4, 0.42, 0.62, 12), "#d8d6cc", m @ M(0, -0.02, 0))  # noqa: F821
-        A.add(sphere(0.33, 10, 4, y0=0), "#e8e2cc", m @ M(0, 0.28, 0))  # noqa: F821
-    elif hat == "helmet_r":
-        A.add(sphere(0.34, 10, 5, y0=-0.05), "#c0392b", m @ M(0, 0.03, -0.02, -0.2))  # noqa: F821
-    elif hat == "helmet_g":
-        A.add(sphere(0.34, 10, 5, y0=-0.05), "#3f7a3a", m @ M(0, 0.03, -0.02, -0.2))  # noqa: F821
-
-
-ST_HIP = {"stand": 0.56, "sit": 0.33, "chair": 0.5, "squat": 0.36}
+def _st_hat(hat):
+    return {
+        "nonla": ("nonla", None),
+        "cap": ("cap", "#2f4a6a"),
+        "cap_red": ("cap", "#b8322a"),
+        "straw": ("bucket", "#d8c898"),
+        "veil": ("bucket", "#e8e2cc"),
+        "helmet_r": ("helmet", "#c0392b"),
+        "helmet_g": ("helmet", "#3f7a3a"),
+    }.get(hat, (hat, None))
 
 
 def st_fig(A, m=None, pose="stand", top=W, bot=ST_PANTS, tt=2, tb=0, hair="short", hat=None, arms=((0.2, 0.12), (0.2, 0.12)),  # noqa: F821
         stoop=0.0, s=1.0, skirt=False, hc=HAIR, apron=None):  # noqa: F821
-    """A posable chibi figure under m (facing +z): pose stand | sit (low stool) | chair | squat; arms = per side (+x, -x)
-    (pitch forward, spread) in rad. Returns (torso matrix, [hand matrices]) to hang tools on (hand -y = along the arm)."""
-    m = (m or M()) @ M(0, 0, 0, 0, 0, 0, s)  # noqa: F821
-    h = ST_HIP[pose]
-    for sx in (1, -1):
-        x = sx * 0.1
-        P = {"stand": [(x, h, 0), (x, 0.08, 0)],
-             "sit": [(x, h, -0.02), (sx * 0.14, h + 0.1, 0.3), (sx * 0.14, 0.08, 0.34)],
-             "chair": [(x, h, -0.02), (sx * 0.12, h + 0.02, 0.36), (sx * 0.12, 0.08, 0.4)],
-             "squat": [(x, h, -0.05), (sx * 0.17, 0.58, 0.26), (sx * 0.15, 0.08, 0.14)]}[pose]
-        if skirt and pose == "stand":
-            A.add(capsule(0.06, 0.3, 6, 2), SKIN, m @ M(x * 0.9, 0.28, 0))  # noqa: F821
-        else:
-            A.add(sweep(P, 0.095, 5), bot, m, tint=tb)  # noqa: F821
-        fx, _, fz = P[-1]
-        A.add(box(0.15, 0.08, 0.24), ST_SHOE, m @ M(fx, 0.04, fz + 0.05))  # noqa: F821
-    if skirt and pose == "stand":
-        A.add(lathe([(0.24, 0.32), (0.2, 0.62)], 10), bot, m, tint=tb)  # noqa: F821
-    torso = m @ M(0, h, 0, stoop) @ M(0, 0.28, 0)  # noqa: F821
-    A.add(capsule(0.2, 0.26, 8, 2), top, torso @ M(0, -0.02, 0, 0, 0, 0, 1, 1, 0.82), tint=tt)  # noqa: F821
+    """MakeHuman-proportioned posable figure under m (facing +z): pose stand | sit | chair | squat."""
+    m = m or M()  # noqa: F821
+    mh_hat, mh_hat_col = _st_hat(hat)
+    h_style = hair if hair in ("short", "long", "bun", "pigtails") else ("short" if hair else None)
+
+    if pose == "stand":
+        a0 = (max(-1.95, -arms[0][0]), arms[0][1])
+        a1 = (max(-1.95, -arms[1][0]), arms[1][1])
+        anc = mh_figure(  # noqa: F821
+            A,
+            top=top,
+            bottom=bot,
+            t_top=tt,
+            t_bot=tb,
+            hair=h_style,
+            hair_c=hc,
+            hat=mh_hat,
+            hat_col=mh_hat_col,
+            skirt=skirt,
+            arms=(a0, a1),
+            stoop=stoop,
+            gender=0.25 if (skirt or hair in ("long", "bun")) else 0.65,
+            height=1.60 * s,
+            m=m,
+            target_tris=320,
+        )
+        if hat == "veil":
+            A.add(cyl(0.18 * s, 0.21 * s, 0.28 * s, 10), "#d8d6cc", anc["head"] @ M(0, 0.04 * s, 0))  # noqa: F821
+        if apron:
+            A.add(box(0.28 * s, 0.42 * s, 0.04 * s), apron, anc["torso"] @ M(0, -0.10 * s, 0.11 * s))  # noqa: F821
+        hands = [
+            anc["hand_L"] @ M(0, 0, 0, -a0[0], 0, a0[1]),  # noqa: F821
+            anc["hand_R"] @ M(0, 0, 0, -a1[0], 0, -a1[1]),  # noqa: F821
+        ]
+        return anc["torso"], hands
+
+    seat = {"sit": 0.27, "chair": 0.46, "squat": 0.22}[pose] * s
+    foot_y = 0.065 * s
+    foot_z = (0.34 if pose != "squat" else 0.18) * s
+    leg_spread = (0.15 if pose != "squat" else 0.17) * s
+    lean = (0.14 if pose == "sit" else 0.08 if pose == "chair" else 0.30) + stoop * 0.5
+    reach = 0.36 * s
+    bar_y = seat + 0.32 * s
+    sub = Asset("_", "_")  # noqa: F821
+    hm = mh_rider(  # noqa: F821
+        sub,
+        0.0,
+        seat,
+        helmet=mh_hat_col or "#c0392b",
+        reach=reach,
+        bar_y=bar_y,
+        lean=lean,
+        hat=mh_hat,
+        t_shirt=tt,
+        shirt=top,
+        pants=bot,
+        gender=0.30 if hair in ("long", "bun") else 0.65,
+        scale=s,
+        leg_spread=leg_spread,
+        foot_y=foot_y,
+        foot_z=foot_z,
+        mask=False,
+        target_tris=300,
+    )
+    if tb:
+        from vnkit_lib import RM0, hexc
+        bot_c = hexc(bot) + RM0
+        for i, c in enumerate(sub.fc):
+            if c == bot_c and sub.ft[i] == 0:
+                sub.ft[i] = tb
+    if hat == "veil":
+        sub.add(cyl(0.18 * s, 0.21 * s, 0.28 * s, 10), "#d8d6cc", hm @ M(0, 0.04 * s, 0))  # noqa: F821
+    _graft(A, sub, m)  # noqa: F821
+    torso = m @ M(0, seat + 0.34 * s, 0.04 * s, lean)  # noqa: F821
     if apron:
-        A.add(box(0.36, 0.5, 0.04), apron, torso @ M(0, -0.12, 0.16))  # noqa: F821
-    hands = []
-    for (p, o), sx in zip(arms, (1, -1)):
-        arm = torso @ M(sx * 0.26, 0.17, 0, -p, 0, sx * o)  # noqa: F821
-        A.add(capsule(0.065, 0.24, 6, 2), top, arm @ M(0, -0.14, 0), tint=tt)  # noqa: F821
-        A.add(sphere(0.065, 4, 2), SKIN, arm @ M(0, -0.33, 0))  # noqa: F821
-        hands.append(arm @ M(0, -0.33, 0))  # noqa: F821
-    st_head(A, torso @ M(0, 0.52, 0, -stoop * 0.6), hair, hat, hc)  # noqa: F821
+        A.add(box(0.28 * s, 0.42 * s, 0.04 * s), apron, torso @ M(0, -0.06 * s, 0.11 * s))  # noqa: F821
+    hands = [
+        m @ M(0.19 * s, bar_y, reach, -arms[0][0] * 0.45, 0, arms[0][1]),  # noqa: F821
+        m @ M(-0.19 * s, bar_y, reach, -arms[1][0] * 0.45, 0, -arms[1][1]),  # noqa: F821
+    ]
     return torso, hands
 
 
@@ -588,9 +621,13 @@ def xeom_queue(A):
         sub = Asset("_", "_")  # noqa: F821
         st_moto(sub, M(), c)  # noqa: F821
         if i < 2:  # astride, hands on the bars
-            st_fig(sub, M(0, 0.3, -0.3), "chair", hat=("helmet_r", "helmet_g")[i], arms=((1.25, 0.25), (1.25 - 0.6 * i, 0.25)), stoop=0.1 * (1 - i))  # noqa: F821
+            mh_rider(sub, -0.26, 0.68, helmet=("#c0392b", "#3f7a3a")[i], reach=0.66, bar_y=0.98,  # noqa: F821
+                     lean=0.14 * (1 - i), hat="helmet", t_shirt=2, shirt=W, mask=False, target_tris=300)  # noqa: F821
         else:
-            st_fig(sub, M(0, 0.33, -0.3, 0, pi / 2, 0), "chair", hat="helmet_g", arms=((0.6, 0.1), (0.4, 0.1)))  # noqa: F821
+            rsub = Asset("_", "_")  # noqa: F821
+            mh_rider(rsub, 0.0, 0.68, helmet="#3f7a3a", reach=0.35, bar_y=0.90, lean=0.05,  # noqa: F821
+                     hat="helmet", t_shirt=2, shirt=W, foot_y=0.06, foot_z=0.36, mask=False, target_tris=300)  # noqa: F821
+            _graft(sub, rsub, M(0, 0, -0.28, 0, pi / 2, 0))  # noqa: F821
         _graft(A, sub, M(x, 0, z, 0, ry, 0))  # noqa: F821
 
 

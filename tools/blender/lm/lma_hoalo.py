@@ -28,8 +28,10 @@ def lma_hoalo(A, L):
     def blk(u0, u1, w0, w1, y0, y1, col, **kw):
         A.add(box(w1 - w0, y1 - y0, u1 - u0), col, R @ M((w0 + w1) / 2, (y0 + y1) / 2, -(u0 + u1) / 2), **kw)
 
-    def roof(u0, u1, w0, w1, y0, h, col=tile):  # a hipped roof, ridge along u
-        A.add(hip(w1 - w0 + 0.8, u1 - u0 + 0.8, h, 0), col, R @ M((w0 + w1) / 2, y0, -(u0 + u1) / 2))
+    def roof(u0, u1, w0, w1, y0, h, col=tile):  # a hipped roof, ridge along the longer span
+        rw, rl = w1 - w0 + 0.8, u1 - u0 + 0.8
+        m = R @ M((w0 + w1) / 2, y0, -(u0 + u1) / 2, 0, pi / 2 if rw > rl else 0.0, 0)
+        A.add(hip_solid(min(rw, rl), max(rw, rl), h, 0), col, m)
 
     def pw(u0, u1, w, y0, y1, col):  # a plate on a street face (looking +w): one quad, 4 vertices
         from mathutils import Vector
@@ -64,10 +66,12 @@ def lma_hoalo(A, L):
             blk(u0, u1, w1 - 0.55, w1 + 0.05, 5.2, 5.3, "stone_grey")
             shards(u0 + 0.3, u1 - 0.3, w1 - 0.25, 5.3)
             weather(u0, u1, w1 + 0.04, 4.45)
-            for k in range(int((u1 - u0) / 4.0)):  # small high barred windows of the cells, a sill under each
+            for k in range(int((u1 - u0) / 4.0)):  # small high recessed barred windows of the cells, sill & frame
                 u = u0 + 2.0 + k * 4.0
-                pw(u - 0.35, u + 0.35, w1 + 0.06, 3.0, 3.8, "dark_opening")
-                pw(u - 0.45, u + 0.45, w1 + 0.05, 2.88, 3.0, band)
+                Fw = R @ M(w1, 0, -u, 0, pi / 2, 0)
+                recessed_rect(A, Fw, 0, 3.0, 0.7, 0.8, "dark_opening", band, d=0.14, fw=0.10, sill=True, mullion=False)
+                for b_k in range(3):
+                    A.add(box(0.04, 0.78, 0.04), "iron_dark", Fw @ M(-0.2 + b_k * 0.2, 3.4, 0.06))
 
     ranged(-53.5, -15.1, -2.3, 6.4)  # the street range
     ranged(3.5, 54.3, -2.0, 8.2, col=tile_old)  # the long range north of the gatehouse
@@ -105,15 +109,15 @@ def lma_hoalo(A, L):
     blk(gc - 2.6, gc + 2.6, 7.6, 9.5, 7.3, 7.6, ochre)  # the stepped pediment
     blk(gc - 1.4, gc + 1.4, 7.6, 9.5, 7.6, 7.9, ochre)
     gw, gh = 3.6, 4.6
-    A.add(box(0.06, gh - gw / 2, gw), "dark_opening", R @ M(9.43, (gh - gw / 2) / 2, -gc))
-    A.add(cyl(gw / 2, gw / 2, 0.06, 20), "dark_opening", R @ M(9.43, gh - gw / 2, -gc, 0, 0, pi / 2))
-    for s in (-1, 1):  # the two door leaves (dark green boards)
-        blk(gc + s * 0.05, gc + s * (gw / 2 - 0.1), 9.46, 9.5, 0.05, gh - gw / 2 + 0.6, door)
-    for s in (-1, 1):  # the arch's imposts
-        blk(gc + s * (gw / 2 + 0.15) - 0.15, gc + s * (gw / 2 + 0.15) + 0.15, 9.4, 9.6, gh - gw / 2 - 0.25, gh - gw / 2, band)
-    for s in (-1, 1):  # the gatehouse's barred windows either side of the frontispiece
+    Fg = R @ M(9.40, 0, -gc, 0, pi / 2, 0)
+    opening(A, Fg, 0, 0.0, gw, gh, "dark_opening", band, seg=20, d=0.22, fw=0.24, sill=False)
+    for s in (-1, 1):  # the two door leaves recessed inside the arched gateway
+        blk(gc + s * 0.05, gc + s * (gw / 2 - 0.1), 9.41, 9.45, 0.05, gh - gw / 2 + 0.6, door)
+        blk(gc + s * (gw / 2 + 0.15) - 0.15, gc + s * (gw / 2 + 0.15) + 0.15, 9.4, 9.68, gh - gw / 2 - 0.25, gh - gw / 2, band)
+    for s in (-1, 1):  # the gatehouse's recessed barred windows either side of the frontispiece
         for u in (gc + s * 6.6,):
-            pw(u - 0.5, u + 0.5, 9.06, 2.4, 3.9, "dark_opening")
-            pw(u - 0.5, u + 0.5, 9.06, 4.6, 5.6, "dark_opening")
+            Fw = R @ M(9.00, 0, -u, 0, pi / 2, 0)
+            recessed_rect(A, Fw, 0, 2.4, 1.0, 1.5, "dark_opening", band, d=0.18, fw=0.14, sill=True)
+            recessed_rect(A, Fw, 0, 4.6, 1.0, 1.0, "dark_opening", band, d=0.18, fw=0.14, sill=True)
             for k in range(4):  # their bars
-                pw(u - 0.36 + k * 0.24 - 0.025, u - 0.36 + k * 0.24 + 0.025, 9.08, 2.4, 3.9, "iron_dark")
+                A.add(box(0.04, 1.48, 0.04), "iron_dark", Fw @ M(-0.36 + k * 0.24, 3.15, 0.06))

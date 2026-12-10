@@ -41,9 +41,7 @@ def lma_baotangcachmang(A, L):
         return [(-r, y0, d), (r, y0, d)] + [(r * cos(pi * k / n), y0 + h - r + r * sin(pi * k / n), d) for k in range(n + 1)]
 
     def window(T, y0, w, h, f=0.25):
-        plate(arched(w + 2 * f, y0 - f, h + 2 * f, 0.03), trim, T)
-        plate(arched(w, y0, h, 0.06), glass, T)
-        plate(rect(-w / 2 - f - 0.1, y0 - f - 0.22, w / 2 + f + 0.1, y0 - f, 0.08), trim, T)
+        opening(A, F0 @ T, 0, y0, w, h, glass, trim, seg=16, d=0.14, fw=f, sill=True)
 
     RY = {"z1": 0.0, "z0": pi, "x1": pi / 2, "x0": -pi / 2}
 
@@ -82,13 +80,12 @@ def lma_baotangcachmang(A, L):
     blk(-7.0, 7.0, 42.0, 45.0, 0.0, 13.0, wall)
     blk(-7.4, 7.4, 41.6, 45.4, 13.0, 13.8, trim)
     for x in (-5.0, -1.8, 1.8, 5.0):
-        add(cyl(0.45, 0.5, 10.0, 8), trim, M(x, 5.6, 46.0))
+        A.add_trim(cyl(0.45, 0.5, 10.0, 16), trim, "stone", F0 @ M(x, 5.6, 46.0))
     blk(-6.0, 6.0, 45.0, 46.8, 0.0, 0.6, plinth)
     blk(-6.2, 6.2, 45.0, 46.6, 10.6, 11.4, trim)
-    plate(arched(3.4, 0.6, 5.2, 0.03), trim, M(0, 0, 45.0))  # the door, framed
-    plate(arched(2.9, 0.6, 4.9, 0.06), glass, M(0, 0, 45.0))
+    opening(A, F0 @ M(0, 0, 45.0), 0, 0.6, 2.9, 4.9, glass, trim, seg=16, d=0.18, fw=0.26, sill=False)
     add(loft([[(-7.4, 13.8, 45.4), (7.4, 13.8, 45.4), (0.0, 16.4, 45.4)],
               [(-7.4, 13.8, 44.6), (7.4, 13.8, 44.6), (0.0, 16.4, 44.6)]]), trim)  # the pediment
     add(gable(14.8, 4.4, 2.6, 0.0, 13.8), tile, M(0, 0, 43.4), flat=True)
-    add(cyl(0.03, 0.03, 5.0, 4), "white", M(0, 18.9, 44.6))
+    add(cyl(0.03, 0.03, 5.0, 12), "white", M(0, 18.9, 44.6))
     add(box(1.8, 1.2, 0.04), "flag_red", M(0.95, 20.7, 44.6))

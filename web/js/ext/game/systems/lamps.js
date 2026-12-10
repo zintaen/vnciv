@@ -9,8 +9,8 @@ import { box } from "../world/meshes.js";
 // Night light (owner 2026-12-08: "no shadow when standing under a lamp"; pools of lamp light, dark streets between):
 // the lamps nearest the player are real spot lights (the nearest SHADOWED of them cast shadows), every other lamp keeps
 // its additive pool on the ground; the shophouses' open fronts spill warm light on the sidewalk (a pool each, the
-// nearest SHOPS of them a real point light). The lights join the scene at dusk and leave at dawn (their count is in the
-// shaders: one recompile each way, not one per frame).
+// nearest SHOPS of them a real point light). The lights stay permanently in the scene from startup with intensity = 0
+// during daytime (keeping light counts constant in shaders: zero shader recompilation hitch at dusk or dawn).
 // Cost at night in a lit street (an M5, 1440×900): about +2.8 ms at DPR 1 and +3.8 ms at DPR 1.75; a second shadowed
 // lamp adds about +0.6 ms (each shadowed light adds a map lookup per lit pixel).
 export const NIGHT_LIGHTS = { lamps: 3, shadowed: 1, shops: 2, lamp: 220, shop: 22, open: 0.6, every: 10 };
@@ -105,13 +105,19 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     shops.forEach(([x, y, z], i) => { tmpM.compose(tmpP.set(x, y - 2.38, z), tmpQ.identity(), tmpS.set(1, 1, 1)); shopPools.setMatrixAt(i, tmpM); });
     shopPools.computeBoundingSphere(); shopPools.visible = false; scene.add(shopPools);
   }
-  // the real lights, nearest the player: spots under the lamp heads (the first ones with shadows), points at the fronts
+  // the real lights, nearest the player: spots under the lamp heads (the first ones with shadows), points at the fronts;
+  // permanently added to scene from startup with intensity 0 when inactive so dusk/dawn never recompiles scene shaders
   const spots = [...Array(lamps.length ? N.lamps : 0)].map((_, i) => {
     const s = new SpotLight("#ffc983", 0, 36, 1.1, 0.8, 2);
-    if (i < N.shadowed) { s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 2; }
+    if (i < N.shadowed) { s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.needsUpdate = false; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 2; }
+    scene.add(s, s.target);
     return s;
   });
-  const fronts = [...Array(shops.length ? N.shops : 0)].map(() => new PointLight("#ffb36b", 0, 13, 2));
+  const fronts = [...Array(shops.length ? N.shops : 0)].map(() => {
+    const p = new PointLight("#ffb36b", 0, 13, 2);
+    scene.add(p);
+    return p;
+  });
   let on = false, lit = 0, k = 0, took = [];
   const zero = tmpM.clone().makeScale(0, 0, 0);
   const nearest = (pts, n, x, z) => { // [index] of the n points nearest (x, z) (pts: flat [x, y, z, …] or [[x, y, z]])
@@ -137,11 +143,14 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     const f = fronts.length ? nearest(shops, fronts.length, x, z) : [];
     f.forEach((i, j) => fronts[j].position.set(...shops[i]));
   }
-  function light(v) { // (in at dusk, out at dawn)
+  function light(v) { // (toggle active state without adding/removing lights from scene)
     if (v === on) return;
     on = v;
-    for (const l of [...spots, ...fronts]) { if (on) { scene.add(l); if (l.isSpotLight) scene.add(l.target); } else { scene.remove(l); if (l.isSpotLight) scene.remove(l.target); } }
     if (on) place();
+    else {
+      for (const s of spots) { s.intensity = 0; if (s.shadow) s.shadow.needsUpdate = false; }
+      for (const p of fronts) p.intensity = 0;
+    }
   }
   Object.assign(w, { poles, lamps, poleFar, lampM, nightLights: { spots, fronts } });
   return {
@@ -160,9 +169,14 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
       if (shopPools) { shopPools.visible = night > 0.05; shopPools.material.opacity = night * 0.5; }
       light(night > 0.05);
-      for (const s of spots) s.intensity = N.lamp * lit;
-      for (const p of fronts) p.intensity = N.shop * lit;
+      const scale = on ? lit : 0;
+      for (const s of spots) s.intensity = N.lamp * scale;
+      for (const p of fronts) p.intensity = N.shop * scale;
     },
-    dispose() { for (const s of spots) s.shadow?.dispose?.(); shopPools?.geometry.dispose(); shopPools?.material.dispose(); },
+    dispose() {
+      for (const s of spots) { s.removeFromParent(); s.target.removeFromParent(); s.shadow?.dispose?.(); s.dispose?.(); }
+      for (const p of fronts) { p.removeFromParent(); p.dispose?.(); }
+      shopPools?.geometry.dispose(); shopPools?.material.dispose();
+    },
   };
 } });

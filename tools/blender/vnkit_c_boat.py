@@ -119,9 +119,7 @@ def _side_yaw(half, f, L, sx):
 
 
 def _person(A, m, top, bottom, hat="nonla", s=1.0):
-    sub = Asset("_", "_")  # noqa: F821 (vnkit_lib via vnkit.py)
-    person(sub, top, bottom, t_top=0, t_bot=0, hat=hat, s=s)  # noqa: F821 (the figure is the humans stream's)
-    _graft(A, sub, m)  # noqa: F821
+    mh_figure(A, top=top, bottom=bottom, t_top=0, t_bot=0, hat=hat, height=1.72 * s, m=m, target_tris=340)  # noqa: F821
 
 
 def _produce(A, x, y, z, kind, s=1.0):

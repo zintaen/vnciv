@@ -2,7 +2,7 @@ Third-party code in this folder (from the npm package three@0.187.0, examples/js
 
 - loaders/KTX2Loader.js, utils/WorkerPool.js, math/ColorSpaces.js, lights/SunLight.js, lights/SunLightShadow.js (and the other three.js addons here):
   three.js, MIT, see ../LICENSE. Changes: `from 'three'` rewritten to `from '../../three.module.js'`; and
-  SunLightShadow.js changed against r187: each cascade's depth range comes from its own sphere (marked "vnciv:").
+  SunLightShadow.js changed against r187: 3 cascades (_cascadeCount = 3, _frameExtents = (3, 1)), and each cascade's depth range comes from its own sphere (marked "vnciv:").
 - libs/ktx-parse.module.js: ktx-parse by Don McCurdy, MIT (https://github.com/donmccurdy/KTX-Parse).
 - libs/zstddec.module.js: zstddec by Don McCurdy, MIT (https://github.com/donmccurdy/zstddec);
   it embeds a WebAssembly build of Zstandard (Meta Platforms, Inc., BSD-3-Clause).

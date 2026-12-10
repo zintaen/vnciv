@@ -29,9 +29,9 @@ def hue_frame(site, osm, bearing_deg):
 def hue_hook(A, col, m, s=1.0):
     """A curled hook (đầu đao / rồng hóa) rising from m's origin toward +x, +y: three flame-like tips."""
     A.add(sweep([(0, 0, 0), (0.45 * s, 0.25 * s, 0), (0.7 * s, 0.75 * s, 0), (0.55 * s, 1.15 * s, 0), (0.3 * s, 1.2 * s, 0)],
-                [0.16 * s, 0.14 * s, 0.11 * s, 0.07 * s, 0.03 * s], 5), col, m)
+                [0.16 * s, 0.14 * s, 0.11 * s, 0.07 * s, 0.03 * s], 8), col, m)
     for k in (-1, 1):
-        A.add(cone(0.08 * s, 0.5 * s, 4), col, m @ M(0.35 * s, 0.35 * s, k * 0.06 * s, 0, 0, -0.9 + k * 0.15))
+        A.add(cone(0.08 * s, 0.5 * s, 6), col, m @ M(0.35 * s, 0.35 * s, k * 0.06 * s, 0, 0, -0.9 + k * 0.15))
 
 
 def hue_ornament(A, m, kind="gourd", s=1.0, col="gilt"):
@@ -39,16 +39,16 @@ def hue_ornament(A, m, kind="gourd", s=1.0, col="gilt"):
     dragons facing a sun disc (lưỡng long chầu nhật) along the ridge (x)."""
     if kind == "gourd":
         A.add(lathe([(0.35 * s, 0), (0.42 * s, 0.15 * s), (0.2 * s, 0.3 * s), (0.34 * s, 0.55 * s), (0.36 * s, 0.75 * s),
-                     (0.18 * s, 0.98 * s), (0.24 * s, 1.15 * s), (0.18 * s, 1.35 * s), (0.04 * s, 1.55 * s)], 8), col, m)
+                     (0.18 * s, 0.98 * s), (0.24 * s, 1.15 * s), (0.18 * s, 1.35 * s), (0.04 * s, 1.55 * s)], 16), col, m)
         return
-    A.add(cyl(0.45 * s, 0.45 * s, 0.1 * s, 12), col, m @ M(0, 0.75 * s, 0, pi / 2, 0, 0))  # the sun
+    A.add(cyl(0.45 * s, 0.45 * s, 0.1 * s, 20), col, m @ M(0, 0.75 * s, 0, pi / 2, 0, 0))  # the sun
     for k in range(8):  # its flames
         a = k * pi / 4
-        A.add(cone(0.1 * s, 0.35 * s, 4), col, m @ M(sin(a) * 0.55 * s, 0.75 * s + cos(a) * 0.55 * s, 0, 0, 0, -a))
+        A.add(cone(0.1 * s, 0.35 * s, 6), col, m @ M(sin(a) * 0.55 * s, 0.75 * s + cos(a) * 0.55 * s, 0, 0, 0, -a))
     for sx in (1, -1):  # the two dragons: an S-curved body rising to the disc
         pts = [(sx * (2.2 - 0.25 * k) * s, (0.15 + 0.55 * sin(k * pi / 6) + 0.05 * k) * s, 0) for k in range(8)]
-        A.add(sweep(pts, [0.14 * s] * 6 + [0.18 * s, 0.2 * s], 6), HUE_SHARD, m)
-        A.add(sphere(0.22 * s, 6, 4), HUE_SHARD, m @ M(sx * 0.6 * s, 0.85 * s, 0, 0, 0, 0, 1.4, 1, 1))
+        A.add(sweep(pts, [0.14 * s] * 6 + [0.18 * s, 0.2 * s], 10), HUE_SHARD, m)
+        A.add(sphere(0.22 * s, 12, 8), HUE_SHARD, m @ M(sx * 0.6 * s, 0.85 * s, 0, 0, 0, 0, 1.4, 1, 1))
 
 
 def hue_roof(A, col, w, l, h, m, eave=0.9, lift=0.45, ridge=None, tips=None, orn="gourd"):
@@ -66,12 +66,12 @@ def hue_roof(A, col, w, l, h, m, eave=0.9, lift=0.45, ridge=None, tips=None, orn
         up = lift * (1 - s) ** 2
         secs.append([(x, y + up, z), (0, y, z), (-x, y + up, z), (-x, y, 0), (-x, y + up, -z), (0, y, -z),
                      (x, y + up, -z), (x, y, 0)])
-    A.add(loft(secs), col, m)
+    A.add(loft_tri_caps(secs), col, m)
     # the eave course: a darker band just under the first section's edge
     lo = [(x * 1.005, y - 0.12, z * 1.005) for x, y, z in secs[0]]
-    A.add(loft([lo, [(x, y + 0.02, z) for x, y, z in secs[0]], [(x2, y2 + 0.02, z2) for x2, y2, z2 in
-               [(a[0] + (b[0] - a[0]) * 0.25, a[1] + (b[1] - a[1]) * 0.25, a[2] + (b[2] - a[2]) * 0.25)
-                for a, b in zip(secs[0], secs[1])]]]), HUE_MOSS, m)
+    A.add(loft_tri_caps([lo, [(x, y + 0.02, z) for x, y, z in secs[0]], [(x2, y2 + 0.02, z2) for x2, y2, z2 in
+                         [(a[0] + (b[0] - a[0]) * 0.25, a[1] + (b[1] - a[1]) * 0.25, a[2] + (b[2] - a[2]) * 0.25)
+                          for a, b in zip(secs[0], secs[1])]]]), HUE_MOSS, m)
     rc = ridge or HUE_RIDGE
     s0 = max(0.6, min(1.3, w / 6))
     rs = 0.25 + 0.15 * s0
@@ -87,7 +87,7 @@ def hue_roof(A, col, w, l, h, m, eave=0.9, lift=0.45, ridge=None, tips=None, orn
             a0 = (0.15 * sx, h + 0.15, rz * sz)
             a1 = (sx * (X0 - 0.2), lift + 0.25, sz * (Z0 - 0.2))
             mid = ((a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2 - h * 0.12, (a0[2] + a1[2]) / 2)
-            A.add(sweep([a0, mid, a1], [0.1 * s0 + 0.04] * 3, 5), rc, m)
+            A.add(sweep([a0, mid, a1], [0.1 * s0 + 0.04] * 3, 8), rc, m)
             ang = atan2(sx * X0, sz * Z0)
             hue_hook(A, tips or rc, m @ M(a1[0], a1[1], a1[2], 0, ang - pi / 2, 0), s0 * 0.7)
 

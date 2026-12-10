@@ -10,10 +10,15 @@
 // 1 the instance's paintA, 2 its paintB); metres, facing +z, origin on the ground. kitMaterial() multiplies tinted
 // parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
-import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, TextureLoader } from "../../vendor/three/three.module.js";
+import {
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
+  MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
+  NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, Texture, TextureLoader,
+} from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { track } from "./look/shade.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -26,8 +31,11 @@ const packs = new Map(); // pack → promise of Map(name → geometry)
 const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
+const gltfTexs = new Map(); // cached glTF URI textures across packs
+const gltfMats = new WeakMap(); // glTF Material → kit-patched Material
+
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -61,6 +69,14 @@ export const kitInfo = (name) => kitNow?.assets?.[name] || null;
 /** The pack an asset is in (kit.json), else null. */
 export const packOf = (name) => kitNow?.assets?.[name]?.pack || null;
 
+function isIdentity(m) {
+  const e = m.elements;
+  return e[0] === 1 && e[1] === 0 && e[2] === 0 && e[3] === 0 &&
+    e[4] === 0 && e[5] === 1 && e[6] === 0 && e[7] === 0 &&
+    e[8] === 0 && e[9] === 0 && e[10] === 1 && e[11] === 0 &&
+    e[12] === 0 && e[13] === 0 && e[14] === 0 && e[15] === 1;
+}
+
 /** A float copy of an attribute (dequantized: getComponent applies the normalisation). */
 function f32(a, n = a.itemSize, from = 0) {
   const out = new Float32Array(a.count * n);
@@ -75,41 +91,198 @@ export function q8(a, T, s) { // (a float attribute → normalized int8 / uint8:
   return new BufferAttribute(out, a.itemSize, true);
 }
 
-/** GLB bytes → Map(name → geometry in merge() layout, node transform applied). */
+const GLTF_WRAP = { 10497: RepeatWrapping, 33071: ClampToEdgeWrapping, 33648: MirroredRepeatWrapping };
+const GLTF_FILT = { 9728: NearestFilter, 9729: LinearFilter, 9984: NearestMipmapNearestFilter, 9985: LinearMipmapNearestFilter, 9986: NearestMipmapLinearFilter, 9987: LinearMipmapLinearFilter };
+
+function copyAttr(src, dst, off, count, size, def = null) {
+  if (src) {
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = src.getComponent(i, k);
+  } else if (def) {
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = def[k];
+  }
+}
+
+export const KIT_NIGHT = { uLamps: { value: 0 } };
+function kitGltfMat(m) {
+  if (!m) return kitMaterial();
+  let out = gltfMats.get(m);
+  if (out) return out;
+  // Convert / wrap glTF PBR MeshStandardMaterial so kitPatch (paintA/paintB, _rm, lodF) + night windows + shade.js twin() work cleanly
+  const pbr = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({ color: m.color, vertexColors: true, roughness: 0.8, metalness: 0.0 });
+  pbr.vertexColors = true;
+  pbr.userData = { ...pbr.userData, gm: { kit: KIT_NIGHT }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
+  pbr.onBeforeCompile = (s) => {
+    kitPatch(s);
+    Object.assign(s.uniforms, KIT_NIGHT);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+#ifdef USE_BATCHING
+vKl = step(0.5, fract(sin(dot(batchingMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
+#elif defined(USE_INSTANCING)
+vKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
+#else
+vKl = 0.0;
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
+  };
+  pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr`;
+  rmBind(pbr);
+  track(pbr);
+  gltfMats.set(m, pbr);
+  return pbr;
+}
+
+/** GLB bytes → Map(name → geometry in merge() layout, node transform applied; multi-primitive / PBR textures supported). */
 export async function parsePack(buf, surf = false) {
-  const gltf = await new GLTFLoader().parseAsync(buf, "");
+  const loader = new GLTFLoader();
+  loader.register((parser) => ({
+    name: "VncivGltfTex",
+    loadTexture(textureIndex) {
+      const json = parser.json, texDef = json.textures?.[textureIndex], srcIndex = texDef?.source;
+      const srcDef = json.images?.[srcIndex];
+      if (!srcDef) return null;
+      const sampler = json.samplers?.[texDef.sampler] || {};
+      const wrapS = GLTF_WRAP[sampler.wrapS] || RepeatWrapping, wrapT = GLTF_WRAP[sampler.wrapT] || RepeatWrapping;
+      const magFilter = GLTF_FILT[sampler.magFilter] || LinearFilter, minFilter = GLTF_FILT[sampler.minFilter] || LinearMipmapLinearFilter;
+      if (!globalThis.document) {
+        const t = new Texture();
+        t.name = texDef.name || srcDef.name || srcDef.uri || `img_${srcIndex}`;
+        t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
+        t.userData = { uri: srcDef.uri, mimeType: srcDef.mimeType };
+        return Promise.resolve(t);
+      }
+      if (!srcDef.uri) return null; // embedded bufferView: let GLTFLoader decode via Blob in browser
+      const href = /^(data:|blob:|https?:)/i.test(srcDef.uri) ? srcDef.uri : url(srcDef.uri);
+      const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
+      let p = gltfTexs.get(key);
+      if (!p) {
+        p = new TextureLoader().loadAsync(href).then((t) => {
+          t.name = texDef.name || srcDef.name || srcDef.uri;
+          t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
+          t.anisotropy = 4; t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
+          return t;
+        });
+        gltfTexs.set(key, p);
+      }
+      return p;
+    },
+  }));
+  const gltf = await loader.parseAsync(buf, globalThis.document && E().base ? url("") : "");
   gltf.scene.updateMatrixWorld(true);
+  const json = gltf.parser?.json || {};
   const out = new Map();
-  gltf.scene.traverse((o) => {
-    if (!o.isMesh) return;
-    const s = o.geometry, c = s.attributes.color, g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(f32(s.attributes.position), 3));
-    g.setAttribute("normal", new BufferAttribute(f32(s.attributes.normal), 3));
-    g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
-    const tint = new Float32Array(c.count);
-    for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
-    g.setAttribute("tint", new BufferAttribute(tint, 1));
-    if (s.attributes.uv) g.setAttribute("uv", new BufferAttribute(f32(s.attributes.uv), 2)); // (plants: the foliage atlas, foliageMat)
-    if (s.attributes._wind) g.setAttribute("wind", new BufferAttribute(f32(s.attributes._wind), 2)); // (plants: bend, flutter; WIND)
-    if (s.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(s.attributes._rm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
-    if (surf) { // tier-A landmark packs (lma-*): the alpha is the surface class (tools/blender/vnkit_lm.py SURF; lmdraw.js), not a tint
-      const sc = new Float32Array(c.count);
-      for (let i = 0; i < c.count; i++) { sc[i] = Math.round(c.getComponent(i, 3) * 15); tint[i] = 0; }
-      g.setAttribute("surf", new BufferAttribute(sc, 1));
+  const visit = (o) => {
+    const assoc = gltf.parser?.associations?.get(o);
+    const isMultiMesh = o.isGroup && assoc?.meshes !== undefined;
+    if (!o.isMesh && !isMultiMesh) {
+      for (const ch of o.children) visit(ch);
+      return;
     }
-    g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
-    g.applyMatrix4(o.matrixWorld);
-    // (normals, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
-    // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
-    // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
+    const prims = isMultiMesh ? o.children.filter((c) => c.isMesh) : [o];
+    if (!prims.length) return;
+    const meshDef = assoc?.meshes !== undefined ? json.meshes?.[assoc.meshes] : null;
+    const hasExplicitMats = isMultiMesh || (meshDef?.primitives?.some((p) => p.material !== undefined) ?? false);
+
+    if (!hasExplicitMats && prims.length === 1) {
+      const pm = prims[0], s = pm.geometry, c = s.attributes.color, g = new BufferGeometry(), idMat = isIdentity(o.matrixWorld);
+      const srcPos = s.attributes.position, srcNrm = s.attributes.normal, srcRm = s.attributes._rm;
+      g.setAttribute("position", idMat && srcPos.array instanceof Float32Array && !srcPos.isInterleavedBufferAttribute ? new BufferAttribute(srcPos.array.slice(), 3) : new BufferAttribute(f32(srcPos), 3));
+      const keepNrm = idMat && srcNrm.array instanceof Int8Array && srcNrm.normalized && !srcNrm.isInterleavedBufferAttribute;
+      g.setAttribute("normal", keepNrm ? new BufferAttribute(srcNrm.array.slice(), 3, true) : new BufferAttribute(f32(srcNrm), 3));
+      if (c.array instanceof Uint8Array && c.normalized && !c.isInterleavedBufferAttribute && c.itemSize >= 3) {
+        const ca = c.array, stride = c.itemSize, col8 = new Uint8Array(c.count * 3);
+        for (let i = 0; i < c.count; i++) { col8[i * 3] = ca[i * stride]; col8[i * 3 + 1] = ca[i * stride + 1]; col8[i * 3 + 2] = ca[i * stride + 2]; }
+        g.setAttribute("color", new BufferAttribute(col8, 3, true));
+      } else {
+        g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
+      }
+      const tint = new Float32Array(c.count);
+      for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
+      g.setAttribute("tint", new BufferAttribute(tint, 1));
+      if (s.attributes.uv) g.setAttribute("uv", new BufferAttribute(f32(s.attributes.uv), 2)); // (plants: the foliage atlas, foliageMat)
+      if (s.attributes.tangent) g.setAttribute("tangent", new BufferAttribute(f32(s.attributes.tangent, 4), 4));
+      if (s.attributes._wind) g.setAttribute("wind", new BufferAttribute(f32(s.attributes._wind), 2)); // (plants: bend, flutter; WIND)
+      const keepRm = idMat && srcRm?.array instanceof Uint8Array && srcRm.normalized && !srcRm.isInterleavedBufferAttribute;
+      if (srcRm) g.setAttribute("rm", keepRm ? new BufferAttribute(srcRm.array.slice(), 2, true) : new BufferAttribute(f32(srcRm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
+      if (surf) { // tier-A landmark packs (lma-*): the alpha is the surface class (tools/blender/vnkit_lm.py SURF; lmdraw.js), not a tint
+        const sc = new Float32Array(c.count);
+        for (let i = 0; i < c.count; i++) { sc[i] = Math.round(c.getComponent(i, 3) * 15); tint[i] = 0; }
+        g.setAttribute("surf", new BufferAttribute(sc, 1));
+      }
+      g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
+      if (!idMat) g.applyMatrix4(o.matrixWorld);
+      // (normals, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
+      // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
+      // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
+      if (!keepNrm) g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
+      if (!(g.attributes.color.array instanceof Uint8Array)) g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
+      if (g.attributes.rm && !keepRm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
+      g.computeBoundingBox(); g.computeBoundingSphere();
+      g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
+      out.set(o.name, g);
+      s.dispose();
+      return;
+    }
+
+    // Multi-primitive or explicit glTF material mesh: merge primitives into one BufferGeometry with groups + _mats
+    let nv = 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false;
+    for (const pm of prims) {
+      const s = pm.geometry, a = s.attributes;
+      nv += a.position.count; ni += s.index ? s.index.count : a.position.count;
+      hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm;
+    }
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), tint = new Float32Array(nv);
+    const sc = surf ? new Float32Array(nv) : null;
+    const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Float32Array(nv * 4) : null;
+    const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Float32Array(nv * 2) : null;
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const g = new BufferGeometry(), wrappedMats = [];
+    let vo = 0, io = 0;
+    prims.forEach((pm, mi) => {
+      const s = pm.geometry, a = s.attributes, c = a.color, cnt = a.position.count;
+      copyAttr(a.position, pos, vo, cnt, 3);
+      copyAttr(a.normal, nrm, vo, cnt, 3, [0, 1, 0]);
+      if (c) {
+        copyAttr(c, col, vo, cnt, 3, [1, 1, 1]);
+        for (let i = 0; i < cnt; i++) {
+          if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
+          else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
+        }
+      } else {
+        for (let i = 0; i < cnt; i++) { col[(vo + i) * 3] = col[(vo + i) * 3 + 1] = col[(vo + i) * 3 + 2] = 1; }
+      }
+      if (uv) copyAttr(a.uv, uv, vo, cnt, 2, [0, 0]);
+      if (tan) copyAttr(a.tangent, tan, vo, cnt, 4, [1, 0, 0, 1]);
+      if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
+      if (rm) copyAttr(a._rm, rm, vo, cnt, 2, [0.8, 0]);
+      const pIdx = s.index, ic = pIdx ? pIdx.count : cnt;
+      if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + vo;
+      else for (let i = 0; i < ic; i++) idx[io + i] = vo + i;
+      g.addGroup(io, ic, mi);
+      wrappedMats.push(kitGltfMat(pm.material));
+      vo += cnt; io += ic;
+      s.dispose();
+    });
+    g.setAttribute("position", new BufferAttribute(pos, 3));
+    g.setAttribute("normal", new BufferAttribute(nrm, 3));
+    g.setAttribute("color", new BufferAttribute(col, 3));
+    g.setAttribute("tint", new BufferAttribute(tint, 1));
+    if (sc) g.setAttribute("surf", new BufferAttribute(sc, 1));
+    if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
+    if (tan) g.setAttribute("tangent", new BufferAttribute(tan, 4));
+    if (wind) g.setAttribute("wind", new BufferAttribute(wind, 2));
+    if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2));
+    g.setIndex(new BufferAttribute(idx, 1));
+    if (!isIdentity(o.matrixWorld)) g.applyMatrix4(o.matrixWorld);
     g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
     g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
     if (g.attributes.rm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
     g.computeBoundingBox(); g.computeBoundingSphere();
-    g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
+    g.name = o.name; g.userData = { ...o.userData, _mats: wrappedMats };
     out.set(o.name, g);
-    s.dispose();
-  });
+  };
+  visit(gltf.scene);
   return out;
 }
 
@@ -189,17 +362,64 @@ export async function loadKit(list) {
 }
 
 /** The paint patch for a vertex shader: tinted parts × the instance paints (paintA/paintB attributes, as world.js
- * instanced() adds them). Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
+ * instanced() adds them), plus per-vertex PBR roughness/metalness (attribute rm, defaulting to 0.8/0.0 when absent).
+ * Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
+export const RMU = { uHasRm: { value: 0 } };
+const emptyBatch = new DataTexture(new Float32Array(16), 4, 1, RGBAFormat, FloatType);
+emptyBatch.magFilter = emptyBatch.minFilter = NearestFilter; emptyBatch.generateMipmaps = false; emptyBatch.needsUpdate = true;
+export const BATCHU = { uBatchData: { value: emptyBatch } };
+export function batchTexture(cap = 16) {
+  const h = Math.max(1, Math.ceil(cap / 1024));
+  const data = new Float32Array(4096 * h * 4);
+  const tex = new DataTexture(data, 4096, h, RGBAFormat, FloatType);
+  tex.magFilter = tex.minFilter = NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+  return { tex, data, cap: h * 1024 };
+}
+const rmBound = new WeakSet();
+export function rmBind(m) {
+  if (!m || rmBound.has(m)) return m;
+  rmBound.add(m);
+  const prev = m.onBeforeRender;
+  m.onBeforeRender = function (r, sc, c, g, o, grp) {
+    RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
+    const bt = o?.userData?.batchData ?? o?.userData?.uBatchData;
+    if (bt) BATCHU.uBatchData.value = bt;
+    prev?.call(this, r, sc, c, g, o, grp);
+  };
+  return m;
+}
 export function kitPatch(s) {
-  Object.assign(s.uniforms, LODU);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif\n" + LOD_V)
-    .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;\n#endif")
+  Object.assign(s.uniforms, LODU, RMU);
+  s.uniforms.uBatchData ??= BATCHU.uBatchData;
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\nattribute vec2 rm;\nvarying vec2 vRm;\nuniform float uHasRm;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif\n" + LOD_V)
+    .replace("#include <color_vertex>", `#include <color_vertex>
+vRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);
+#ifdef USE_BATCHING
+{ int bIdx = int(getIndirectIndex(gl_DrawID));
+  ivec2 bUv = ivec2((bIdx & 1023) * 4, bIdx >> 10);
+  vec3 bPA = texelFetch(uBatchData, bUv, 0).rgb;
+  vec3 bPB = texelFetch(uBatchData, bUv + ivec2(1, 0), 0).rgb;
+  vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? bPA : bPB; }
+#elif defined(USE_INSTANCING)
+vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;
+#endif`)
     .replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRm;")
+    .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+#ifdef STANDARD
+#ifndef USE_ROUGHNESSMAP
+roughnessFactor = clamp(vRm.x, 0.04, 1.0);
+#endif
+#ifndef USE_METALNESSMAP
+metalnessFactor = clamp(vRm.y, 0.0, 1.0);
+#endif
+#endif`);
   lodFrag(s);
 }
 /** The LOD crossfade alone (for a material without the kit's paints, e.g. world.js's building tiles). */
 export function lodPatch(s) {
   Object.assign(s.uniforms, LODU);
+  s.uniforms.uBatchData ??= BATCHU.uBatchData;
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + LOD_V).replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
   lodFrag(s);
 }
@@ -211,7 +431,13 @@ function lodFrag(s) { s.fragmentShader = s.fragmentShader.replace("#include <com
 // world.js's building tiles, whose origin is far from their nearest parts). The dither is only the fade: once the camera
 // rests (lodRest), uLodRest takes every partial fade to whole over 0.4 s (each instance to the level of its band's
 // middle, the other level the exact complement), so nothing stands dithered at rest.
-const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;\nuniform float uLodRest;";
+const LOD_V = `#ifndef USE_BATCHING
+attribute vec4 lodF;
+#else
+uniform highp sampler2D uBatchData;
+#endif
+varying float vLodT;
+uniform float uLodRest;`;
 export const LODU = { uLodRest: { value: 0 } };
 const camAt = new Float64Array(7);
 let restAt = 0;
@@ -223,11 +449,18 @@ export function lodRest(cam, now = performance.now()) {
   LODU.uLodRest.value = Math.max(0, Math.min(1, LODU.uLodRest.value + (moved ? -dt : dt) / 0.4));
 }
 const LOD_V2 = `{
+#ifdef USE_BATCHING
+  int bIdx = int(getIndirectIndex(gl_DrawID));
+  vec4 lfSrc = texelFetch(uBatchData, ivec2((bIdx & 1023) * 4 + 2, bIdx >> 10), 0);
+  bool pv = lfSrc.y < -1.5 || lfSrc.w < -1.5; vec4 lf = abs(lfSrc);
+  vec3 lo = (modelMatrix * batchingMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
+#else
   bool pv = lodF.y < -1.5 || lodF.w < -1.5; vec4 lf = abs(lodF); // (negative: by each vertex's own distance)
 #ifdef USE_INSTANCING
   vec3 lo = (modelMatrix * instanceMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
 #else
   vec3 lo = (modelMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
+#endif
 #endif
   float d = distance(cameraPosition, lo);
   float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
@@ -246,6 +479,9 @@ export function kitMaterial(o = {}) {
   m.onBeforeCompile = kitPatch;
   m.customProgramCacheKey = () => "kit";
   m.userData.gm = { kit: {} }; // (the WebGPU path rebuilds it with the paints: gpu.js)
+  m.userData.pbr = { roughness: 0.8, metalness: 0.0 };
+  rmBind(m);
+  track(m);
   mats.set(key, m);
   return m;
 }
@@ -257,7 +493,9 @@ export const WIND = { uWindTime: { value: 0 }, uWindStrength: { value: 1 } };
 // per vertex `wind` (GLB _WIND, tools/blender/vnkit_lib.py): x = bend (follows the sway, ×0.6 m at strength 1; 0 at the
 // ground), y = flutter (leaf-card tips); the phase from the instance's position, so no two trees move as one
 const WIND_V = `{ mat4 wm = modelMatrix;
-#ifdef USE_INSTANCING
+#ifdef USE_BATCHING
+  wm = wm * batchingMatrix;
+#elif defined(USE_INSTANCING)
   wm = wm * instanceMatrix;
 #endif
   float ph = dot(wm[3].xz, vec2(0.37, 0.23)), wt = uWindTime, ws = uWindStrength;
@@ -279,9 +517,21 @@ export function windPatch(s) {
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif");
   // impostors (KIT_IMP, tools/blender/impostor.py): the render is tint-neutral and its alpha the tint code per texel
   // (0.6 keep, 0.8 paint A, 1.0 paint B; below 0.45 cut), so a far tree keeps its instance paints (bloom, cherries)
-  const paints = s.vertexShader.includes("attribute vec3 paintA");
+  const paints = s.vertexShader.includes("attribute vec3 paintA") || s.vertexShader.includes("uBatchData");
   if (paints) s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPA;\nvarying vec3 vPB;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef KIT_IMP\n#ifdef USE_INSTANCING\nvPA = paintA; vPB = paintB;\n#else\nvPA = vec3(1.0); vPB = vec3(1.0);\n#endif\n#endif");
+    .replace("#include <begin_vertex>", `#include <begin_vertex>
+#ifdef KIT_IMP
+#ifdef USE_BATCHING
+{ int bIdx = int(getIndirectIndex(gl_DrawID));
+  ivec2 bUv = ivec2((bIdx & 1023) * 4, bIdx >> 10);
+  vPA = texelFetch(uBatchData, bUv, 0).rgb;
+  vPB = texelFetch(uBatchData, bUv + ivec2(1, 0), 0).rgb; }
+#elif defined(USE_INSTANCING)
+vPA = paintA; vPB = paintB;
+#else
+vPA = vec3(1.0); vPB = vec3(1.0);
+#endif
+#endif`);
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : ""))
     .replace("#include <map_fragment>", `#include <map_fragment>
 #if defined(KIT_IMP) && defined(USE_MAP)
@@ -330,6 +580,8 @@ export function plantMat(g, base) {
   const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
   m.customProgramCacheKey = () => ck.call(base) + "|wind";
+  if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
+  track(m);
   if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
   isFol.add(m); by.set(key, m);
@@ -351,8 +603,11 @@ export function getAsset(name, fallback = null, matOpts) {
   if (src) { // a new geometry sharing the kit's buffers: instanced() may add its own paintA/paintB to it
     const g = new BufferGeometry();
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
+    for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
     g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name; g.userData = src.userData;
-    return { geometry: g, material: plantMat(g, kitMaterial(matOpts)), depth: g.attributes.wind ? plantDepth() : undefined, kit: true };
+    const ms = src.userData?._mats;
+    const mat = ms?.length ? (ms.length === 1 ? plantMat(g, ms[0]) : g.attributes.wind ? ms.map((m) => plantMat(g, m)) : ms) : plantMat(g, kitMaterial(matOpts));
+    return { geometry: g, material: mat, depth: g.attributes.wind ? plantDepth() : undefined, kit: true };
   }
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;
 }
@@ -389,6 +644,7 @@ export function relevel(e, d) {
  *  other tiles' vertex array objects ("no buffer is bound to enabled attribute", regress 220_country3d). */
 export function dropPainted(g) {
   for (const k of Object.keys(g.attributes)) if (k !== "paintA" && k !== "paintB") g.deleteAttribute(k);
+  g.clearGroups();
   g.setIndex(null);
   g.dispose();
 }

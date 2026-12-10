@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-motcot.glb.gz",
-  "bytes": 34615,
-  "glb_bytes": 93172,
+  "bytes": 77661,
+  "glb_bytes": 295524,
   "assets": [
    "lma_motcot"
   ]
@@ -22,6 +22,18 @@
    ],
    "foot": [
     [
+     -4.9,
+     -1.8
+    ],
+    [
+     -4.9,
+     -1.8
+    ],
+    [
+     -4.9,
+     -1.9
+    ],
+    [
      -4.8,
      -1.9
     ],
@@ -38,12 +50,36 @@
      -4.8
     ],
     [
+     1.9,
+     -4.8
+    ],
+    [
      2.0,
      -4.8
     ],
     [
-     4.8,
-     1.7
+     2.0,
+     -4.8
+    ],
+    [
+     2.0,
+     -4.8
+    ],
+    [
+     4.9,
+     1.8
+    ],
+    [
+     4.9,
+     1.8
+    ],
+    [
+     4.9,
+     1.8
+    ],
+    [
+     4.9,
+     1.9
     ],
     [
      4.8,
@@ -54,16 +90,28 @@
      4.8
     ],
     [
+     -1.9,
+     4.8
+    ],
+    [
      -2.0,
      4.8
     ],
     [
-     -4.8,
-     -1.7
+     -2.0,
+     4.8
+    ],
+    [
+     -2.0,
+     4.8
+    ],
+    [
+     -4.9,
+     -1.8
     ]
    ],
-   "verts": 4608,
-   "tris": 3004,
+   "verts": 6478,
+   "tris": 5592,
    "tint": [],
    "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
    "lod": 0,
@@ -160,6 +208,12 @@
      0.6,
      0.0,
      "wood"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -175,33 +229,33 @@
     {
      "level": 0,
      "file": "lma-vn-hanoi-motcot.glb.gz",
-     "tris": 3004,
-     "verts": 4608,
-     "bytes": 34615,
+     "tris": 5592,
+     "verts": 6478,
+     "bytes": 77661,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-hanoi-motcot-l1.glb.gz",
-     "tris": 1656,
-     "verts": 2985,
-     "bytes": 23348,
+     "tris": 2796,
+     "verts": 4263,
+     "bytes": 60628,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-hanoi-motcot-l2.glb.gz",
-     "tris": 684,
-     "verts": 1161,
-     "bytes": 11494,
+     "tris": 1118,
+     "verts": 1795,
+     "bytes": 29820,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-hanoi-motcot-l3.glb.gz",
-     "tris": 360,
-     "verts": 553,
-     "bytes": 6153,
+     "tris": 384,
+     "verts": 647,
+     "bytes": 10855,
      "screen": 0
     }
    ]

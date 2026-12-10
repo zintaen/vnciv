@@ -23,20 +23,20 @@ def lma_buudien(A, L):
     x0, x1, zf, zr = -35.4, 34.2, 25.4, 9.7  # the front range (frame x: OSM mirrored)
 
     def range_(xa, xb, za, zb, eaves, ridge):
-        add(box(xb - xa, eaves, zb - za), wall, M((xa + xb) / 2, eaves / 2, (za + zb) / 2))
-        add(box(xb - xa + 0.5, 1.2, zb - za + 0.5), base, M((xa + xb) / 2, 0.6, (za + zb) / 2))
-        add(box(xb - xa + 0.6, 0.5, zb - za + 0.6), white, M((xa + xb) / 2, eaves - 0.25, (za + zb) / 2))  # cornice
+        A.add_trim(box(xb - xa, eaves, zb - za), wall, "plaster", B @ M((xa + xb) / 2, eaves / 2, (za + zb) / 2))
+        A.add_trim(box(xb - xa + 0.5, 1.2, zb - za + 0.5), base, "stone_plinth", B @ M((xa + xb) / 2, 0.6, (za + zb) / 2))
+        A.add_trim(box(xb - xa + 0.6, 0.5, zb - za + 0.6), white, "stone_cornice", B @ M((xa + xb) / 2, eaves - 0.25, (za + zb) / 2))
         add(hip(zb - za, xb - xa, ridge - eaves, eaves), roof, M((xa + xb) / 2, 0, (za + zb) / 2, 0, pi / 2, 0))
 
     range_(x0, x1, zr, zf, 11.3, 13.5)  # the front range
     range_(-22.2, 21.6, -32.2, -20.7, 11.3, 13.5)  # the rear range
     for xa, xb in ((-22.0, -4.8), (4.7, 18.4)):  # the side halls (flat roofs) and the hall's vault between them
-        add(box(xb - xa, 11.0, 30.6), wall, M((xa + xb) / 2, 5.5, -5.5))
-        add(box(xb - xa + 0.3, 0.6, 30.9), white, M((xa + xb) / 2, 11.0, -5.5))
-    add(box(9.5, 11.0, 30.6), wall, M(0, 5.5, -5.5))
-    add(xy_slab([(x, 11.0 + y * 0.55) for x, y in arch(9.8, 4.9, 8)], -20.7, 9.7), vault)
+        A.add_trim(box(xb - xa, 11.0, 30.6), wall, "plaster", B @ M((xa + xb) / 2, 5.5, -5.5))
+        A.add_trim(box(xb - xa + 0.3, 0.6, 30.9), white, "stone_cornice", B @ M((xa + xb) / 2, 11.0, -5.5))
+    A.add_trim(box(9.5, 11.0, 30.6), wall, "plaster", B @ M(0, 5.5, -5.5))
+    add(xy_slab([(x, 11.0 + y * 0.55) for x, y in arch(9.8, 4.9, 16)], -20.7, 9.7), vault)
     for z in (-17.0, -11.0, -5.0, 1.0, 7.0):  # the vault's iron ribs
-        add(xy_slab([(x, 11.0 + y * 0.55) for x, y in arch(10.0, 5.0, 8)], z - 0.2, z + 0.2), "iron_dark")
+        add(xy_slab([(x, 11.0 + y * 0.55) for x, y in arch(10.0, 5.0, 16)], z - 0.2, z + 0.2), "iron_dark")
     # the side and back walls: windows in bays
     for fx, fz, ry, ln in ((x1, (zr + zf) / 2, pi / 2, zf - zr), (x0, (zr + zf) / 2, -pi / 2, zf - zr),
                            (21.6, -26.45, pi / 2, 11.5), (-22.2, -26.45, -pi / 2, 11.5), (-0.3, -32.2, pi, 43.8)):
@@ -69,21 +69,21 @@ def lma_buudien(A, L):
     Fp = face(B, -0.45, zp)
     for x in (-8.0, -7.0, 7.0, 8.0):  # the corner pilasters
         A.add(box(0.6, 15.4, 0.4), white, Fp @ M(x, 7.7, 0.15))
-    opening(A, Fp, 0, 0.0, 7.0, 9.6, shutter, white, seg=10, fw=0.6)  # the arch, its green louvred infill
-    A.add(box(4.6, 4.2, 0.2), "glass_dark", Fp @ M(0, 2.1, 0.3))  # the doors
-    A.add(box(6.0, 0.25, 2.2), white, Fp @ M(0, 4.4, 1.0))  # the canopy
-    oculus(A, Fp, 0, 6.1, 0.95, "clock_face", white, seg=16, d=0.3, fw=0.25)
+    opening(A, Fp, 0, 0.0, 7.0, 9.6, shutter, white, seg=16, fw=0.6, sill=False)  # the arch, its green louvred infill
+    recessed_rect(A, Fp, 0, 0.0, 4.6, 4.2, "glass_dark", white, d=0.22, fw=0.18, sill=False, mullion=True)  # doors
+    A.add_trim(box(6.0, 0.25, 2.2), white, "stone_cornice", Fp @ M(0, 4.4, 1.0))  # the canopy
+    oculus(A, Fp, 0, 6.1, 0.95, "clock_face", white, seg=24, d=0.3, fw=0.25)
     for ln, a in ((0.7, 2.1), (0.5, -1.0)):
-        A.add(box(0.07, ln, 0.04), "black", Fp @ M(0, 6.1, 0.5, 0, 0, a) @ M(0, ln / 2, 0))
+        A.add(box(0.07, ln, 0.04), "black", Fp @ M(0, 6.1, 0.08, 0, 0, a) @ M(0, ln / 2, 0))
     for i in range(7):  # "BƯU ĐIỆN" over the clock
-        A.add(box(0.45, 0.6, 0.06), "lacquer_red", Fp @ M(-1.8 + i * 0.6, 8.0 - abs(i - 3) * 0.15, 0.3))
+        A.add(box(0.45, 0.6, 0.06), "lacquer_red", Fp @ M(-1.8 + i * 0.6, 8.0 - abs(i - 3) * 0.15, 0.24))
     for x in (-5.8, -3.4, 3.4, 5.8):  # the ground floor's windows each side of the arch
-        A.add(box(1.3, 2.4, 0.14), shutter, Fp @ M(x, 3.0, 0.06))
-        opening(A, Fp, x, 6.2, 1.3, 2.8, shutter, white)
+        recessed_rect(A, Fp, x, 1.8, 1.3, 2.4, shutter, white, d=0.22, fw=0.15, sill=True, mullion=True)
+        opening(A, Fp, x, 6.2, 1.3, 2.8, shutter, white, seg=16)
     for i in range(8):  # the upper storey's windows
         x = -6.3 + i * 1.8
-        A.add(box(1.1, 2.4, 0.14), shutter, Fp @ M(x, 12.0 + 1.2, 0.06))
-        A.add(box(0.35, 3.6, 0.3), white, Fp @ M(x + 0.9, 13.4, 0.1)) if i < 7 else None
+        recessed_rect(A, Fp, x, 12.0, 1.1, 2.4, shutter, white, d=0.20, fw=0.14, sill=True, mullion=True)
+        A.add_trim(box(0.35, 3.6, 0.3), white, "stone", Fp @ M(x + 0.9, 13.4, 0.1)) if i < 7 else None
     balustrade(A, Fp, -8.6, 8.6, 15.8, white, 0.9, 0.35)
     for x in (-8.4, 8.4):  # the corner urns
         A.add(box(0.9, 1.2, 0.9), white, Fp @ M(x, 17.3, -0.2))

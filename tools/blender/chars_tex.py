@@ -1,32 +1,38 @@
-"""Procedural textures for the people (no photographs, no scans, no third-party images):
+"""Procedural & Blender-baked textures for the people (no photographs, no scans, no third-party images):
 
-    uv run --with pillow --with numpy python tools/blender/chars_tex.py        # → web/assets/game/chars/tex/
+    uv run --with pillow --with numpy python tools/blender/chars_tex.py        # -> web/assets/game/chars/tex/
+    blender -b --factory-startup --python-exit-code 1 -P tools/blender/chars_tex.py
 
-* skin_{tier}.webp      MakeHuman's body UV layout: rgb = albedo detail (a multiplier around 1/1.18 of the vertex colour:
-                        pores, fine blotches, freckles on the face, brow hairs, lip lines), a = roughness.
-* skinn_{tier}.webp     tangent-space normal map of the same (pores, lip lines, knuckle and brow creases).
-* fabric_{tier}.webp    4 × 2 tiles (humans.FABRICS order: cotton, silk, denim, khaki, hivis, plastic, weave, leather):
-                        rgb = albedo multiplier (paints and fabric colours stay in the vertex colours), a = roughness.
-* fabricn_{tier}.webp   tangent-space normal maps of the tiles (weaves, twill, mesh, grain).
-* hair_{tier}.webp      a strand atlas for hair cards: rgb = shade along / across the strands, a = coverage.
-* face_f.webp / facen_f.webp  the face tier ("f", real quality, figures near the eye only): head UVs of
-                        humans.Dresser.face(): albedo detail + roughness, normal.
+* skin_{tier}.webp      MakeHuman's body UV layout: rgb = albedo detail + subtle anatomical AO (around 1/1.18 of vertex
+                        colour: pores, brow hairs, lip lines, creases), a = roughness.
+* skinn_{tier}.webp     tangent-space normal map (+Y up, OpenGL) baked from a Multires-sculpted MakeHuman body + fine
+                        pores, lip lines, knuckle/collar/joint creases (1024x1024).
+* fabric_{tier}.webp    4 x 2 tiles (humans.FABRICS order: cotton, silk, denim, khaki, hivis, plastic, weave, leather):
+                        rgb = albedo multiplier + baked swatch AO, a = roughness (2048x1024, 512 px/tile).
+* fabricn_{tier}.webp   tangent-space normal maps (+Y up) baked from sculpted fabric weaves & grain (2048x1024).
+* cloth_{tier}.webp     MakeHuman body UV macro-garment AO baked from Blender Cloth sim + Multires fold sculpt (1024x1024).
+* clothn_{tier}.webp    MakeHuman body UV macro-garment tangent-space normal map (+Y up) baked from Cloth + Multires (1024x1024).
+* hair_{tier}.webp      strand atlas for hair cards (4 strand columns): rgb = shade along/across strands, a = coverage (512x512).
+* face_f.webp / facen_f.webp  face tier ("f", real quality, near camera): head UVs of humans.Dresser.face():
+                        1024x1024 albedo+roughness & 1024x1024 Blender Multires-baked tangent-space normal map (+Y up).
 Tiers: "m" (desktop), and "f" (faces, loaded on demand); tex/lod.json lists files, sizes and bytes.
 Deterministic (fixed seeds).
 """
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 
 import numpy as np
-from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "web", "assets", "game", "chars", "tex")
 FABRICS = ["cotton", "silk", "denim", "khaki", "hivis", "plastic", "weave", "leather"]
-rng = np.random.default_rng(7)
+BLENDER = shutil.which("blender") or ("/opt/homebrew/bin/blender" if os.path.exists("/opt/homebrew/bin/blender") else None)
 
 
 def noise(n, cells, seed):
@@ -52,23 +58,49 @@ def fbm(n, base, octaves, seed):
 
 
 def normal_from(h, strength):
+    """Tangent-space normal (+Y up in GLB UV space, matching chars.js pnorm)."""
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * strength
     gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * strength
-    nz = 1 / np.sqrt(gx * gx + gy * gy + 1)
+    nz = 1.0 / np.sqrt(gx * gx + gy * gy + 1.0)
     return np.stack([-gx * nz, gy * nz, nz], -1) * 0.5 + 0.5
 
 
-def save(img, name, q=72):
+def combine_normals(n1, n2, w1=1.0, w2=1.0):
+    """Reoriented normal map blending in 0..1 space."""
+    a = (n1 * 2.0 - 1.0) * np.array([w1, w1, 1.0])
+    b = (n2 * 2.0 - 1.0) * np.array([w2, w2, 1.0])
+    v = np.stack([a[..., 0] + b[..., 0], a[..., 1] + b[..., 1], np.maximum(0.1, a[..., 2] * b[..., 2])], -1)
+    v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6)
+    return (v * 0.5 + 0.5).clip(0.0, 1.0)
+
+
+def save(img, name, q=78):
     path = os.path.join(OUT, name)
-    Image.fromarray(np.clip(img * 255 + 0.5, 0, 255).astype(np.uint8)).save(path, "WEBP", quality=q, method=6)
+    arr = np.clip(img * 255.0 + 0.5, 0, 255).astype(np.uint8)
+    try:
+        from PIL import Image
+        Image.fromarray(arr).save(path, "WEBP", quality=q, method=6)
+    except ImportError:
+        import bpy
+        h, w, ch = arr.shape
+        bimg = bpy.data.images.new(name, w, h, alpha=(ch == 4))
+        rgba = np.ones((h, w, 4), dtype=np.float32)
+        rgba[..., :ch] = arr[::-1] / 255.0
+        bimg.pixels.foreach_set(rgba.ravel())
+        sc = bpy.context.scene
+        sc.render.image_settings.file_format = "WEBP"
+        sc.render.image_settings.color_mode = "RGBA" if ch == 4 else "RGB"
+        sc.render.image_settings.quality = q
+        bimg.save_render(path, scene=sc)
+        bpy.data.images.remove(bimg)
     return os.path.getsize(path)
 
 
 def dots(n, count, rmin, rmax, seed, mask=None):
-    """Small soft dots (pores, freckles); mask (n×n 0..1) thins them."""
+    """Small soft dots (pores, freckles); mask (n x n 0..1) thins them."""
     r = np.random.default_rng(seed)
     out = np.zeros((n, n))
-    yy, xx = np.mgrid[-4:5, -4:5]
+    yy, xx = np.mgrid[-5:6, -5:6]
     for _ in range(count):
         x, y = r.integers(0, n, 2)
         if mask is not None and r.random() > mask[y, x]:
@@ -80,106 +112,468 @@ def dots(n, count, rmin, rmax, seed, mask=None):
     return out
 
 
+# --- Blender Cycles Multires/Cloth bakes -----------------------------------------------------------------------------
+def _blender_bake_all(out_npz):
+    """Inside Blender 5.3: build Multires-sculpted body, face, cloth-simmed garments & fabric swatches,
+    and bake real tangent-space +Y up Normal Maps and AO Maps via Cycles."""
+    import bpy
+    import bmesh
+    from mathutils import Vector
+    import humans as HU
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = 16
+    sc.cycles.use_adaptive_sampling = True
+    sc.cycles.use_denoising = False
+    sc.render.bake.use_pass_direct = False
+    sc.render.bake.use_pass_indirect = False
+    sc.render.bake.margin = 16
+    sc.render.bake.margin_type = "EXTEND"
+    sc.render.bake.normal_space = "TANGENT"
+    sc.render.bake.normal_r = "POS_X"
+    sc.render.bake.normal_g = "POS_Y"
+    sc.render.bake.normal_b = "POS_Z"
+    sc.world = bpy.data.worlds.new("BakeWorld")
+    sc.world.light_settings.ao_factor = 1.0
+    sc.world.light_settings.distance = 0.25
+
+    def make_mesh_obj(name, V, F, FUV, flip_v=True):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([(float(x), float(-z), float(y)) for x, y, z in V], [], [tuple(int(i) for i in f) for f in F])
+        me.validate(clean_customdata=False)
+        me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+        uvl = me.uv_layers.new(name="UVMap")
+        uv_flat = []
+        for fu in FUV:
+            for u, v in fu:
+                uv_flat.extend((float(u), float(1.0 - v if flip_v else v)))
+        uvl.data.foreach_set("uv", np.array(uv_flat, dtype=np.float32))
+        ob = bpy.data.objects.new(name, me)
+        sc.collection.objects.link(ob)
+        return ob
+
+    def bake_tex(low_ob, high_ob, kind, res, cage_extrusion=0.025, max_ray=0.05):
+        img = bpy.data.images.new(f"bake_{low_ob.name}_{kind}", res, res, alpha=False, float_buffer=True)
+        if kind == "NORMAL":
+            img.colorspace_settings.name = "Non-Color"
+        mat = bpy.data.materials.new(f"mat_{low_ob.name}_{kind}")
+        if not mat.use_nodes:
+            mat.use_nodes = True
+        nt = mat.node_tree
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        nt.nodes.active = tex
+        low_ob.data.materials.clear()
+        low_ob.data.materials.append(mat)
+        for o in sc.collection.objects:
+            o.select_set(False)
+            o.hide_render = o not in (low_ob, high_ob)
+        low_ob.hide_render = False
+        bpy.context.view_layer.objects.active = low_ob
+        low_ob.select_set(True)
+        use_s2a = high_ob is not None and high_ob is not low_ob
+        if use_s2a:
+            high_ob.hide_render = False
+            high_ob.select_set(True)
+        sc.render.bake.use_selected_to_active = use_s2a
+        sc.render.bake.cage_extrusion = cage_extrusion
+        sc.render.bake.max_ray_distance = max_ray
+        sc.render.bake.use_clear = True
+        res_op = bpy.ops.object.bake(type=kind, normal_space="TANGENT", use_clear=True)
+        assert "FINISHED" in res_op, f"bake failed for {low_ob.name} {kind}: {res_op}"
+        buf = np.empty(res * res * 4, dtype=np.float32)
+        img.pixels.foreach_get(buf)
+        arr = buf.reshape(res, res, 4)[..., :3].copy()
+        # Flip vertically if flip_v=True was used so row 0 corresponds to v_mh = 0 (matching chars_tex.py numpy layout)
+        arr = arr[::-1]
+        if kind == "NORMAL":
+            bg = arr[..., 2] < 0.25
+            arr[bg] = (0.5, 0.5, 1.0)
+        elif kind == "AO":
+            bg = (arr[..., 0] + arr[..., 1] + arr[..., 2]) < 0.01
+            arr[bg] = (1.0, 1.0, 1.0)
+        bpy.data.images.remove(img)
+        bpy.data.materials.remove(mat)
+        return arr
+
+    # 1. Body Skin + Face Sculpted Multires Bake (1024x1024)
+    B = HU.base()
+    SK = HU.skeleton()
+    V = SK["V"]
+    D = HU.Dresser(V)
+    body_low = make_mesh_obj("BodyLow", V, B.body_faces, [B.fuv[tuple(int(i) for i in f)] for f in B.body_faces], flip_v=True)
+
+    # High-res Multires body with anatomical sculpt detail (skin folds, lip ridges, brow arch, knuckle & joint creases)
+    body_high = body_low.copy()
+    body_high.data = body_low.data.copy()
+    body_high.name = "BodyHigh"
+    sc.collection.objects.link(body_high)
+    mr = body_high.modifiers.new("Multires", "MULTIRES")
+    bpy.context.view_layer.objects.active = body_high
+    for _ in range(2):
+        bpy.ops.object.multires_subdivide(modifier=mr.name, mode="CATMULL_CLARK")
+    bpy.ops.object.modifier_apply(modifier=mr.name)
+
+    # Apply anatomical relief onto high-res body mesh (in Blender axes: X right, Y -back/front, Z up)
+    me_h = body_high.data
+    n_h = len(me_h.vertices)
+    co = np.empty(n_h * 3, dtype=np.float32)
+    vn = np.empty(n_h * 3, dtype=np.float32)
+    me_h.vertices.foreach_get("co", co)
+    me_h.vertex_normals.foreach_get("vector", vn)
+    co = co.reshape(-1, 3)
+    vn = vn.reshape(-1, 3)
+    # Three-space coordinates: (x, y, z) = (co.x, co.z, -co.y)
+    tx, ty, tz = co[:, 0], co[:, 2], -co[:, 1]
+    eye_y = float(V[B.eye_obj[1], 1].mean())
+    neck_y = float(D.y["neck"])
+    elbow_y = float(D.y["elbow"])
+    knee_y = float(D.y["knee"])
+    wrist_y = float(D.y["wrist"])
+
+    # Sculpted anatomical ridges & creases (clean smooth relief, no rough grid pitting):
+    # - Brow ridge & arch relief, lip vermilion ridge & gentle vertical lip furrows, lid crease, joint creases
+    lip_mask = np.exp(-((ty - (eye_y - 0.056)) / 0.012) ** 2 - (tx / 0.028) ** 2) * (tz > 0.04)
+    lip_lines = np.sin(tx * 380.0) * 0.00038 * lip_mask
+    brow_mask = np.exp(-((ty - (eye_y + 0.028)) / 0.011) ** 2 - ((np.abs(tx) - 0.032) / 0.022) ** 2) * (tz > 0.04)
+    brow_hairs = np.sin(tx * 420.0 + ty * 160.0) * 0.00025 * brow_mask
+    lid_mask = np.exp(-((ty - (eye_y + 0.006)) / 0.006) ** 2 - ((np.abs(tx) - 0.031) / 0.016) ** 2) * (tz > 0.05)
+    lid_crease = -0.00075 * lid_mask
+    knuckle = np.exp(-((ty - (wrist_y - 0.055)) / 0.015) ** 2) * (np.abs(tx) > 0.22) * (np.sin(tz * 220.0) * 0.0005)
+    elbow_crease = np.exp(-((ty - elbow_y) / 0.03) ** 2) * (np.abs(tx) > 0.18) * np.sin(ty * 180.0) * 0.00045
+    knee_crease = np.exp(-((ty - knee_y) / 0.035) ** 2) * (tz < 0.02) * np.sin(ty * 170.0) * 0.0005
+    disp = lip_lines + brow_hairs + lid_crease + knuckle + elbow_crease + knee_crease
+    co_new = co + vn * disp[:, None]
+    me_h.vertices.foreach_set("co", co_new.ravel())
+    me_h.update()
+
+    skin_n_bake = bake_tex(body_low, body_high, "NORMAL", 1024, cage_extrusion=0.012, max_ray=0.025)
+    skin_ao_bake = bake_tex(body_low, body_high, "AO", 1024, cage_extrusion=0.012, max_ray=0.025)
+
+    # 2. Face Tier Sculpted Multires Bake (1024x1024)
+    face_piece = D.face()[0]
+    # Skip back-of-head u=0..1 wraparound triangles when baking so they never streak horizontally across the forehead UV
+    clean_f, clean_fu = [], []
+    for f, fu in zip(face_piece.F, face_piece.FU):
+        us = [uv[0] for uv in fu]
+        if max(us) - min(us) <= 0.45:
+            clean_f.append(f)
+            clean_fu.append(fu)
+    face_low = make_mesh_obj("FaceLow", face_piece.V, clean_f, clean_fu, flip_v=True)
+    face_high = face_low.copy()
+    face_high.data = face_low.data.copy()
+    face_high.name = "FaceHigh"
+    sc.collection.objects.link(face_high)
+    fmr = face_high.modifiers.new("Multires", "MULTIRES")
+    bpy.context.view_layer.objects.active = face_high
+    for _ in range(2):
+        bpy.ops.object.multires_subdivide(modifier=fmr.name, mode="CATMULL_CLARK")
+    bpy.ops.object.modifier_apply(modifier=fmr.name)
+
+    fme = face_high.data
+    fn = len(fme.vertices)
+    fco = np.empty(fn * 3, dtype=np.float32)
+    fvn = np.empty(fn * 3, dtype=np.float32)
+    fme.vertices.foreach_get("co", fco)
+    fme.vertex_normals.foreach_get("vector", fvn)
+    fco = fco.reshape(-1, 3)
+    fvn = fvn.reshape(-1, 3)
+    ftx, fty, ftz = fco[:, 0], fco[:, 2], -fco[:, 1]
+    f_lip = np.exp(-((fty - (eye_y - 0.056)) / 0.011) ** 2 - (ftx / 0.026) ** 2) * (ftz > 0.04)
+    f_brow = np.exp(-((fty - (eye_y + 0.028)) / 0.010) ** 2 - ((np.abs(ftx) - 0.032) / 0.020) ** 2) * (ftz > 0.04)
+    f_lid = np.exp(-((fty - (eye_y + 0.007)) / 0.005) ** 2 - ((np.abs(ftx) - 0.031) / 0.016) ** 2) * (ftz > 0.05)
+    f_disp = (
+        np.sin(ftx * 400.0) * 0.00042 * f_lip
+        + np.sin(ftx * 460.0 + fty * 180.0) * 0.00028 * f_brow
+        - 0.0008 * f_lid
+    )
+    fme.vertices.foreach_set("co", (fco + fvn * f_disp[:, None]).ravel())
+    fme.update()
+
+    face_n_bake = bake_tex(face_low, face_high, "NORMAL", 1024, cage_extrusion=0.012, max_ray=0.025)
+    face_ao_bake = bake_tex(face_low, face_high, "AO", 1024, cage_extrusion=0.012, max_ray=0.025)
+
+    # 3. Garment Cloth Sim + Multires Fold Sculpt -> MakeHuman Body UV Normal + AO Bake (1024x1024)
+    # Build combined shirt + trousers garment shell on MakeHuman body UV
+    top_mask = D.top(D.y["hip"] - 0.04, D.y["wrist"] + 0.03, neck=0.03, front_drop=0.04)
+    bot_mask = D.bottom(D.y["waist"] - 0.01, D.y["ankle"] + 0.045)
+    g_mask = top_mask | bot_mask
+    g_ids, g_F = HU._sub(g_mask, B.body_faces)
+    g_FUV = HU.body_uv()
+    g_P = V[g_ids] + D.N[g_ids] * 0.012
+    cloth_low = make_mesh_obj("ClothLow", g_P, g_F, g_FUV, flip_v=True)
+
+    # Collision on BodyLow, Cloth sim on ClothHigh
+    body_low.modifiers.new("Collision", "COLLISION")
+    body_low.collision.thickness_outer = 0.005
+    cloth_high = cloth_low.copy()
+    cloth_high.data = cloth_low.data.copy()
+    cloth_high.name = "ClothHigh"
+    sc.collection.objects.link(cloth_high)
+
+    # Pin neckline, shoulder tops, and waistband so cloth hangs naturally with real creases
+    pin = cloth_high.vertex_groups.new(name="pin")
+    for vi, p_w in enumerate(g_P):
+        at_neck = p_w[1] > D.y["shoulder"] - 0.05
+        at_waist = abs(p_w[1] - (D.y["waist"] - 0.01)) < 0.025
+        at_hem = p_w[1] < D.y["ankle"] + 0.065
+        if at_neck or at_waist or at_hem:
+            pin.add([vi], 1.0, "REPLACE")
+        elif abs(p_w[0]) > 0.2:
+            pin.add([vi], 0.35, "REPLACE")
+
+    cm = cloth_high.modifiers.new("Cloth", "CLOTH")
+    cm.settings.vertex_group_mass = "pin"
+    cm.settings.quality = 4
+    cm.settings.mass = 0.25
+    cm.settings.tension_stiffness = 12.0
+    cm.settings.compression_stiffness = 12.0
+    cm.settings.bending_stiffness = 0.4
+    cm.collision_settings.use_collision = True
+    cm.collision_settings.distance_min = 0.005
+
+    for fr in range(1, 9):
+        sc.frame_set(fr)
+    dg = bpy.context.evaluated_depsgraph_get()
+    cloth_sim_me = bpy.data.meshes.new_from_object(cloth_high.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    cloth_high.modifiers.clear()
+    cloth_high.data = cloth_sim_me
+
+    # Multires fold sculpt on top of cloth sim for crisp joint tension folds (elbow, armpit, waist, knee, vertical drape)
+    cmr = cloth_high.modifiers.new("Multires", "MULTIRES")
+    bpy.context.view_layer.objects.active = cloth_high
+    bpy.ops.object.multires_subdivide(modifier=cmr.name, mode="CATMULL_CLARK")
+    bpy.ops.object.modifier_apply(modifier=cmr.name)
+
+    cme = cloth_high.data
+    cn = len(cme.vertices)
+    cco = np.empty(cn * 3, dtype=np.float32)
+    cvn = np.empty(cn * 3, dtype=np.float32)
+    cme.vertices.foreach_get("co", cco)
+    cme.vertex_normals.foreach_get("vector", cvn)
+    cco = cco.reshape(-1, 3)
+    cvn = cvn.reshape(-1, 3)
+    cx, cy, cz = cco[:, 0], cco[:, 2], -cco[:, 1]
+    arm_w = np.clip((np.abs(cx) - 0.16) / 0.06, 0.0, 1.0)
+    elbow_fold = np.exp(-((cy - elbow_y) / 0.045) ** 2) * arm_w * np.sin(cy * 150.0 + cx * 25.0) * 0.0028
+    armpit_fold = np.exp(-((cy - (D.y["shoulder"] - 0.08)) / 0.05) ** 2) * np.exp(-((np.abs(cx) - 0.14) / 0.04) ** 2) * np.sin(cy * 130.0 + cz * 90.0) * 0.0026
+    waist_fold = np.exp(-((cy - (D.y["waist"] - 0.02)) / 0.05) ** 2) * np.sin(cy * 145.0 + np.sin(cx * 35.0) * 1.4) * 0.0028
+    knee_fold = np.exp(-((cy - knee_y) / 0.055) ** 2) * (1.0 - arm_w) * np.sin(cy * 140.0 + cz * 30.0) * 0.0032
+    drape_pleat = np.sin(np.arctan2(cx, cz) * 12.0 + cy * 18.0) * 0.0016
+    c_disp = elbow_fold + armpit_fold + waist_fold + knee_fold + drape_pleat
+    cme.vertices.foreach_set("co", (cco + cvn * c_disp[:, None]).ravel())
+    cme.update()
+
+    cloth_n_bake = bake_tex(cloth_low, cloth_high, "NORMAL", 1024, cage_extrusion=0.025, max_ray=0.05)
+    cloth_ao_bake = bake_tex(cloth_low, cloth_high, "AO", 1024, cage_extrusion=0.025, max_ray=0.05)
+
+    # 4. Fabric Swatch Cycles Normal + AO Bake (512x512 per tile -> 8 tiles in 2048x1024)
+    # Build a planar swatch mesh and a subdivided high-res swatch to bake crisp weave + cloth tension normal/AO
+    sw_low = bpy.data.meshes.new("SwatchLow")
+    sw_low.from_pydata([(-0.5, -0.5, 0.0), (0.5, -0.5, 0.0), (0.5, 0.5, 0.0), (-0.5, 0.5, 0.0)], [], [(0, 1, 2, 3)])
+    uvl = sw_low.uv_layers.new(name="UVMap")
+    uvl.data.foreach_set("uv", np.array([0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0], dtype=np.float32))
+    sw_low_ob = bpy.data.objects.new("SwatchLow", sw_low)
+    sc.collection.objects.link(sw_low_ob)
+
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=128, y_segments=128, size=0.5)
+    sw_hi = bpy.data.meshes.new("SwatchHigh")
+    bm.to_mesh(sw_hi)
+    bm.free()
+    sw_hi.polygons.foreach_set("use_smooth", [True] * len(sw_hi.polygons))
+    sw_hi_ob = bpy.data.objects.new("SwatchHigh", sw_hi)
+    sc.collection.objects.link(sw_hi_ob)
+
+    base_z = np.zeros(len(sw_hi.vertices), dtype=np.float32)
+    hi_co = np.empty(len(sw_hi.vertices) * 3, dtype=np.float32)
+    sw_hi.vertices.foreach_get("co", hi_co)
+    hi_co = hi_co.reshape(-1, 3)
+    sx, sy = (hi_co[:, 0] + 0.5) * 2.0 * np.pi, (hi_co[:, 1] + 0.5) * 2.0 * np.pi
+
+    fab_n_tiles = []
+    fab_ao_tiles = []
+    sc.world.light_settings.distance = 0.08
+    for idx, kind in enumerate(FABRICS):
+        if kind == "cotton":
+            z = 0.0028 * np.where((np.floor(sx * 24 / np.pi) + np.floor(sy * 24 / np.pi)) % 2 == 0, np.sin(sx * 24), np.sin(sy * 24))
+        elif kind == "silk":
+            z = 0.0014 * np.sin(sx * 48) + 0.0015 * np.sin(sx * 3.0 + sy * 2.0)
+        elif kind == "denim":
+            z = 0.0032 * np.sin((sx + sy) * 22.0) + 0.001 * np.sin(sx * 6.0)
+        elif kind == "khaki":
+            z = 0.0024 * np.sin((sx * 2.0 + sy) * 18.0)
+        elif kind == "hivis":
+            z = -0.0035 * (np.sin(sx * 20.0) * np.sin(sy * 20.0) > 0.5).astype(np.float32)
+        elif kind == "plastic":
+            z = 0.0035 * np.abs(np.sin(sx * 2.0 + 1.5 * np.sin(sy * 3.0)) * np.sin(sy * 2.0))
+        elif kind == "weave":
+            z = 0.0028 * np.sin(sx * 8.0) + 0.0012 * (np.sin(sx * 44.0) * 0.5 + 0.5) ** 4
+        else:  # leather
+            z = 0.0024 * (np.sin(sx * 16.0) * np.cos(sy * 16.0) + 0.5 * np.sin(sx * 31.0 + sy * 23.0))
+        co_t = hi_co.copy()
+        co_t[:, 2] = base_z + z
+        sw_hi.vertices.foreach_set("co", co_t.ravel())
+        sw_hi.update()
+        fab_n_tiles.append(bake_tex(sw_low_ob, sw_hi_ob, "NORMAL", 512, cage_extrusion=0.015, max_ray=0.03))
+        fab_ao_tiles.append(bake_tex(sw_low_ob, sw_hi_ob, "AO", 512, cage_extrusion=0.015, max_ray=0.03))
+
+    np.savez_compressed(
+        out_npz,
+        skin_n=skin_n_bake.astype(np.float32),
+        skin_ao=skin_ao_bake.astype(np.float32),
+        face_n=face_n_bake.astype(np.float32),
+        face_ao=face_ao_bake.astype(np.float32),
+        cloth_n=cloth_n_bake.astype(np.float32),
+        cloth_ao=cloth_ao_bake.astype(np.float32),
+        fab_n=np.stack(fab_n_tiles, 0).astype(np.float32),
+        fab_ao=np.stack(fab_ao_tiles, 0).astype(np.float32),
+    )
+
+
 # --- skin, in MakeHuman's UV layout -----------------------------------------------------------------------------------
+def _rasterize_uv_maps(n, faces, fuvs, vals):
+    """Smoothly interpolate per-vertex masks across mesh triangles into (n, n) UV maps (zero dot gaps)."""
+    maps = {k: np.zeros((n, n), dtype=np.float64) for k in vals}
+    wsum = np.zeros((n, n), dtype=np.float64)
+    for f, uvs in zip(faces, fuvs):
+        pts = [(u * (n - 1), v * (n - 1)) for u, v in uvs]
+        if max(u for u, _ in uvs) - min(u for u, _ in uvs) > 0.45:
+            continue
+        for tri in ((0, 1, 2),) if len(f) == 3 else ((0, 1, 2), (0, 2, 3)):
+            i0, i1, i2 = f[tri[0]], f[tri[1]], f[tri[2]]
+            x0, y0 = pts[tri[0]]
+            x1, y1 = pts[tri[1]]
+            x2, y2 = pts[tri[2]]
+            den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+            if abs(den) < 1e-6:
+                continue
+            ix0 = max(0, int(np.floor(min(x0, x1, x2))))
+            ix1 = min(n - 1, int(np.ceil(max(x0, x1, x2))))
+            iy0 = max(0, int(np.floor(min(y0, y1, y2))))
+            iy1 = min(n - 1, int(np.ceil(max(y0, y1, y2))))
+            gx, gy = np.meshgrid(np.arange(ix0, ix1 + 1), np.arange(iy0, iy1 + 1))
+            l0 = ((y1 - y2) * (gx - x2) + (x2 - x1) * (gy - y2)) / den
+            l1 = ((y2 - y0) * (gx - x2) + (x0 - x2) * (gy - y2)) / den
+            l2 = 1.0 - l0 - l1
+            inside = (l0 >= -0.05) & (l1 >= -0.05) & (l2 >= -0.05)
+            if not inside.any():
+                continue
+            ys, xs = gy[inside], gx[inside]
+            la, lb, lc = l0[inside].clip(0, 1), l1[inside].clip(0, 1), l2[inside].clip(0, 1)
+            ls = np.maximum(la + lb + lc, 1e-9)
+            la, lb, lc = la / ls, lb / ls, lc / ls
+            wsum[ys, xs] += 1.0
+            for k, arr in vals.items():
+                maps[k][ys, xs] += la * arr[i0] + lb * arr[i1] + lc * arr[i2]
+    ok = wsum > 0
+    for k in maps:
+        m = np.where(ok, maps[k] / np.maximum(wsum, 1.0), 0.0)
+        w = ok.astype(float)
+        for _ in range(3):
+            m_b = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+            w_b = sum(np.roll(np.roll(w, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+            m = np.where(ok, m, np.where(w_b > 1e-3, m_b / np.maximum(w_b, 1e-3), 0.0))
+            w = np.where(ok, 1.0, w_b)
+        maps[k] = m.clip(0.0, 1.0)
+    return maps
+
+
 def region_maps(n):
-    """Face regions splatted into UV space from MakeHuman's own targets (humans.base())."""
+    """Face regions rasterized continuously into UV space from MakeHuman's own targets (humans.base())."""
     import humans as HU
     B = HU.base()
     vals = {"face": (B.W18[:, HU.BI["head"]] + B.W18[:, HU.BI["jaw"]]).clip(0, 1), "brow": B.brow, "lips": B.lips,
             "hands": B.W18[:, [HU.BI[b] for b in HU.BONES if b.split("_")[0] in HU.FINGERS or b.startswith("hand")]].sum(1),
             "nose": B.nose}
-    maps = {k: np.zeros((n, n)) for k in vals}
-    cnt = np.zeros((n, n))
-    for f in B.body_faces:
-        uvs = B.fuv[tuple(int(i) for i in f)]
-        for vi, (u, v) in zip(f, uvs):
-            x, y = int(u * (n - 1)), int(v * (n - 1))  # (image row = v: the GLB stores 1 − v and TextureLoader flips)
-            for k in maps:
-                maps[k][y, x] += vals[k][vi]
-            cnt[y, x] += 1
-    from_counts = cnt > 0
-    for k in maps:
-        m = np.where(from_counts, maps[k] / np.maximum(cnt, 1), 0)
-        w = from_counts.astype(float)
-        for _ in range(6):  # spread into the gaps between the splats (blur, normalised by coverage)
-            m = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-            w = sum(np.roll(np.roll(w, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-        maps[k] = np.where(w > 1e-3, m / np.maximum(w, 1e-3), 0).clip(0, 1)
-    return maps
+    fuvs = [B.fuv[tuple(int(i) for i in f)] for f in B.body_faces]
+    return _rasterize_uv_maps(n, B.body_faces, fuvs, vals)
 
 
-def skin(n, R):
-    """Clean, even skin: only pore-scale detail (a few % at most), soft brow strokes, a lip line, and a normal map that
-    carries pores plus the soft relief of lips and nose."""
-    fine = fbm(n, 96, 2, 21)
-    pores = dots(n, int(n * n * 0.025), 0.45, 0.8, 31)
-    a = 1 - 0.012 * (fine - 0.5) - 0.015 * pores
+def skin(n, R, baked_n=None, baked_ao=None):
+    """Skin albedo + roughness + Blender-baked Multires tangent-space normal map (+Y up)."""
+    fine = fbm(n, 64, 3, 21)
+    pores = dots(n, int(n * n * 0.005), 0.9, 1.5, 31)
+    a = 1 - 0.006 * (fine - 0.5) - 0.006 * pores
     col = np.stack([a, a * 0.99, a * 0.985], -1)
+    if baked_ao is not None:
+        ao = 0.88 + 0.12 * baked_ao[..., 0]
+        col *= ao[..., None]
+
     def blur(m, k=2):
         for _ in range(k):
             m = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
         return m
-    # brows: soft strokes (a darker multiple of the vertex colour, which already darkens the brow region)
-    br = blur(R["brow"] ** 1.3, 2)
-    strokes = blur((np.sin(np.add.outer(np.arange(n) * 0.7, np.arange(n) * 2.2)) * 0.5 + 0.5) ** 4, 1)
-    col *= (1 - 0.12 * (br * strokes).clip(0, 1))[..., None]  # (only a hint of strokes: the brow shape is in the mesh)
-    # lips: a slightly deeper edge (the mask's slope) and faint vertical lines
+
+    br = blur(R["brow"] ** 1.15, 2)
+    strokes = 0.6 + 0.4 * blur((np.sin(np.add.outer(np.arange(n) * 0.7, np.arange(n) * 2.0)) * 0.5 + 0.5), 1)
+    col *= (1 - 0.22 * (br * strokes).clip(0, 1))[..., None]
     lp = blur(R["lips"], 2)
     edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 4, 0, 1)
-    lines = (np.sin(np.arange(n) * 1.9)[None, :] * 0.5 + 0.5) ** 3
-    col *= (1 - 0.1 * edge - 0.03 * lp * lines)[..., None]
-    rough = 0.58 + 0.06 * pores - 0.2 * lp
-    h = -0.25 * pores + 0.9 * blur(lp, 3) + 0.6 * blur(R["nose"], 4) - 0.08 * lp * lines
-    nm = normal_from(h, 0.22)
+    lines = (np.sin(np.arange(n) * 1.4)[None, :] * 0.5 + 0.5) ** 2
+    col *= (1 - 0.10 * edge - 0.03 * lp * lines)[..., None]
+    rough = 0.58 + 0.03 * pores - 0.2 * lp
+    h = -0.04 * pores + 0.55 * blur(lp, 3) + 0.40 * blur(R["nose"], 4) - 0.08 * lp * lines + 0.08 * br * strokes
+    micro_n = normal_from(h, 0.45)
+    nm = combine_normals(baked_n, micro_n, 1.0, 0.45) if baked_n is not None else micro_n
     return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), nm
 
 
-# --- fabrics (tileable 2-D patterns) ----------------------------------------------------------------------------------
-def tile(kind, n):
+# --- fabrics (tileable 2-D patterns + Blender-baked swatch normal & AO) -----------------------------------------------
+def tile(kind, n, baked_n=None, baked_ao=None):
     y, x = np.mgrid[0:n, 0:n] / n * 2 * np.pi
     f = fbm(n, 4, 3, 100 + FABRICS.index(kind))
-    if kind == "cotton":  # plain weave
+    if kind == "cotton":
         warp, weft = np.sin(x * 48) * 0.5 + 0.5, np.sin(y * 48) * 0.5 + 0.5
         h = np.where((np.floor(x * 48 / np.pi) + np.floor(y * 48 / np.pi)) % 2 == 0, warp, weft)
         alb, rough = 0.9 + 0.08 * h - 0.05 * (f - 0.5), 0.9 - 0.04 * h
-    elif kind == "silk":  # smooth with fine threads along the warp
-        h = (np.sin(x * 160) * 0.5 + 0.5) * 0.15
-        alb, rough = 0.97 + 0.03 * h, 0.42 + 0.06 * h
-    elif kind == "denim":  # 3/1 twill, white weft speckle
+    elif kind == "silk":
+        h = (np.sin(x * 160) * 0.5 + 0.5) * 0.25 + 0.15 * np.sin(x * 6 + y * 4)
+        alb, rough = 0.97 + 0.03 * h, 0.40 + 0.06 * h
+    elif kind == "denim":
         tw = np.sin((x + y) * 40) * 0.5 + 0.5
         sp = (fbm(n, 32, 2, 5) > 0.62).astype(float)
         h = tw
         alb, rough = 0.8 + 0.12 * tw + 0.12 * sp, 0.85
-    elif kind == "khaki":  # fine twill
+    elif kind == "khaki":
         tw = np.sin((x * 2 + y) * 30) * 0.5 + 0.5
         h = tw
         alb, rough = 0.9 + 0.07 * tw - 0.04 * (f - 0.5), 0.88
-    elif kind == "hivis":  # knitted mesh
+    elif kind == "hivis":
         hole = ((np.sin(x * 40) * np.sin(y * 40)) > 0.55).astype(float)
         h = 1 - hole
         alb, rough = 1 - 0.25 * hole, 0.7
-    elif kind == "plastic":  # thin film with creases
+    elif kind == "plastic":
         cr = np.abs(np.sin(x * 3 + 4 * f) * np.sin(y * 2 - 3 * f))
         h = cr
         alb, rough = 0.95 + 0.05 * cr, 0.25 + 0.15 * cr
-    elif kind == "weave":  # palm leaves laid in strips, with veins
+    elif kind == "weave":
         strip = np.sin(x * 12) * 0.5 + 0.5
         vein = (np.sin(x * 96) * 0.5 + 0.5) ** 8
         h = strip * 0.6 + vein * 0.4
         alb, rough = 0.86 + 0.1 * strip - 0.08 * vein + 0.05 * (f - 0.5), 0.8
-    else:  # leather grain
+    else:
         g = fbm(n, 24, 3, 9)
         h = g
         alb, rough = 0.88 + 0.12 * g, 0.55 + 0.2 * g
-    a = np.broadcast_to(np.asarray(alb, float), (n, n))
-    return np.stack([a, a, a, np.broadcast_to(np.asarray(rough, float), (n, n))], -1), normal_from(np.asarray(h, float), 0.5)
+    a = np.broadcast_to(np.asarray(alb, float), (n, n)).copy()
+    if baked_ao is not None:
+        a *= (0.82 + 0.18 * baked_ao[..., 0])
+    micro_n = normal_from(np.asarray(h, float), 1.05)
+    nm = combine_normals(baked_n, micro_n, 0.85, 0.8) if baked_n is not None else micro_n
+    return np.stack([a, a, a, np.broadcast_to(np.asarray(rough, float), (n, n))], -1), nm
 
 
-def fabrics(t):
+def fabrics(t, baked_n=None, baked_ao=None):
     A = np.zeros((2 * t, 4 * t, 4))
     N = np.zeros((2 * t, 4 * t, 3))
     for i, k in enumerate(FABRICS):
-        a, nm = tile(k, t)
+        bn = baked_n[i] if baked_n is not None else None
+        bao = baked_ao[i] if baked_ao is not None else None
+        a, nm = tile(k, t, bn, bao)
         r, c = divmod(i, 4)
         A[r * t:(r + 1) * t, c * t:(c + 1) * t] = a
         N[r * t:(r + 1) * t, c * t:(c + 1) * t] = nm
@@ -188,114 +582,251 @@ def fabrics(t):
 
 # --- hair strands for cards ------------------------------------------------------------------------------------------
 def hair(n):
-    """Strands run along v (the card's length): coverage thins toward the tip (v = 1), shade varies across."""
+    """Multi-column strand atlas (4 columns across u): strands run along v (root 0 -> tip 1) with tapered wispy tips."""
     u = np.arange(n) / n
     v = np.arange(n)[:, None] / n
     r = np.random.default_rng(3)
     cov = np.zeros((n, n))
     shade = np.zeros((n, n))
-    for _ in range(140):
-        x0, w, ln = r.random(), r.uniform(0.004, 0.012), r.uniform(0.6, 1.0)
-        wav = 0.01 * np.sin(v * r.uniform(4, 9) + r.random() * 6)
-        d = np.abs(((u[None, :] - x0 - wav + 0.5) % 1) - 0.5)
-        s = np.clip(1 - d / w, 0, 1) * (v < ln) * np.clip((ln - v) / 0.15, 0, 1)
-        cov = np.maximum(cov, s)
-        shade = np.maximum(shade, s * r.uniform(0.75, 1.0))
-    col = np.stack([shade, shade, shade], -1) * 0.9 + 0.1
+    for col_i in range(4):
+        u_lo, u_hi = col_i * 0.25, (col_i + 1) * 0.25
+        u_w = 0.25
+        density = 46 if col_i < 3 else 30  # 4th column: sparser wispy flyaway layer
+        for _ in range(density):
+            x0 = u_lo + r.uniform(0.02, 0.98) * u_w
+            w = r.uniform(0.0024, 0.0058) * (0.82 + 0.18 * np.sin(np.pi * v)) * (1.0 - 0.40 * v)
+            ln = r.uniform(0.65, 1.0)
+            wav = 0.004 * np.sin(v * r.uniform(5, 11) + r.random() * 6)
+            du = np.abs(u[None, :] - x0 - wav)
+            # Keep strands inside their own 0.25 atlas column so adjacent columns never bleed; soft root & tip taper
+            in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
+            root_fade = np.clip(v / 0.06, 0.35, 1.0)
+            tip_fade = np.clip((ln - v) / 0.28, 0, 1) ** 1.25
+            s = np.clip(1.0 - du / np.maximum(w, 1e-4), 0, 1) * (v < ln) * tip_fade * root_fade * in_col
+            root_shade = 0.72 + 0.28 * np.clip(v / 0.25, 0, 1)
+            cov = np.maximum(cov, s)
+            shade = np.maximum(shade, s * r.uniform(0.75, 1.0) * root_shade)
+    col = np.stack([shade, shade, shade], -1) * 0.88 + 0.12
     return np.concatenate([col, cov[..., None]], -1)
 
 
-# --- the face tier "f": head UVs of humans.Dresser.face() (cylindrical round the head, aligned on the eyes) ----------
+# --- the face tier "f": head UVs of humans.Dresser.face() -------------------------------------------------------------
 def face_maps(n):
-    """Region masks in the face tier's UV space, splatted from the reference body (MakeHuman CC0 targets + the brow
-    band and lash line of humans.Dresser)."""
+    """Region masks in the face tier's UV space, rasterized continuously across head triangles + pixel-exact brow/lash."""
     import humans as HU
     B = HU.base()
     V = HU.skeleton()["V"]
     D = HU.Dresser(V)
     region = D.inbody & (D.headw > 0.5)
+    ids, F_hd = HU._sub(region, B.body_faces)
     eye = V[B.eye_obj[1]]
     zc = (V[region, 2].max() + V[region, 2].min()) / 2
     ey = eye[:, 1].mean()
-    idx = np.nonzero(region)[0]
-    u = np.clip(0.5 + np.arctan2(V[idx, 0], V[idx, 2] - zc) / 3.8, 0, 1)
-    v = np.clip(0.55 + (V[idx, 1] - ey) / 0.3, 0, 1)
-    d = np.sqrt(((V[idx, None, :] - eye[None, :, :]) ** 2).sum(2)).min(1)
-    vals = {"lips": B.lips[idx], "brow": D.brow_band()[idx], "cheek": B.cheek[idx], "nose": B.nose[idx],
-            "lash": np.clip(1 - (d - 0.001) / 0.003, 0, 1) * (V[idx, 1] > eye[:, 1].mean() - 0.004),
-            "tzone": ((np.abs(V[idx, 0]) < 0.035) & (V[idx, 1] > ey + 0.015)).astype(float) + B.nose[idx],
-            "jaw": B.W18[idx, HU.BI["jaw"]]}
-    maps = {k: np.zeros((n, n)) for k in vals}
-    cnt = np.zeros((n, n))
-    xs, ys = (u * (n - 1)).astype(int), (v * (n - 1)).astype(int)  # (image row = v, as region_maps)
-    for k in maps:
-        np.add.at(maps[k], (ys, xs), vals[k])
-    np.add.at(cnt, (ys, xs), 1)
-    out = {}
-    for k, m in maps.items():
-        w = (cnt > 0).astype(float)
-        m = np.where(cnt > 0, m / np.maximum(cnt, 1), 0)
-        for _ in range(3):
-            m = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-            w = sum(np.roll(np.roll(w, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
-        out[k] = np.where(w > 1e-3, m / np.maximum(w, 1e-3), 0).clip(0, 1)
+    P_hd = V[ids]
+    u = np.clip(0.5 + np.arctan2(P_hd[:, 0], P_hd[:, 2] - zc) / 3.8, 0, 1)
+    v = np.clip(0.55 + (P_hd[:, 1] - ey) / 0.3, 0, 1)
+    vals = {"lips": B.lips[ids], "cheek": B.cheek[ids], "nose": B.nose[ids],
+            "px": P_hd[:, 0], "py": P_hd[:, 1], "pz": P_hd[:, 2],
+            "jaw": B.W18[ids, HU.BI["jaw"]]}
+    fuvs = [tuple((float(u[i]), float(v[i])) for i in f) for f in F_hd]
+    out = _rasterize_uv_maps(n, F_hd, fuvs, vals)
+    # Denormalize negative/signed world coords: _rasterize_uv_maps clips 0..1, so store shifted px/py/pz via explicit maps:
+    # Actually re-compute px, py, pz directly in analytic face UV space (exact continuous 3D surface for brow/lash/tzone!)
+    yy, xx = np.mgrid[0:n, 0:n] / max(1, n - 1)
+    ang = (xx - 0.5) * 3.8
+    py = ey + (yy - 0.55) * 0.3
+    # Eye centers (left & right) in face UV
+    brow_m = np.zeros((n, n), dtype=np.float64)
+    lash_m = np.zeros((n, n), dtype=np.float64)
+    for side in (eye[:, 0] > 0, eye[:, 0] <= 0):
+        e = eye[side].mean(0)
+        ex_u = 0.5 + np.arctan2(e[0], e[2] - zc) / 3.8
+        # Arc distance from eye center along head circumference (~0.088 m radius)
+        dx = (xx - ex_u) * 3.8 * 0.088 * np.sign(e[0])
+        dy = py - e[1]
+        arch = 0.027 + 0.0042 * np.cos(np.clip(dx / 0.036, -1, 1) * 1.4)
+        thick = 0.0052 * (1.0 - 0.42 * np.clip(dx / 0.036, 0.0, 1.0)) * (1.0 - 0.25 * np.clip(-dx / 0.022, 0.0, 1.0))
+        ok_x = np.exp(-np.maximum(0.0, np.abs(dx - 0.007) - 0.022) ** 2 / (2 * 0.004 ** 2))
+        brow_m = np.maximum(brow_m, ok_x * np.exp(-((dy - arch) / np.maximum(thick, 1e-4)) ** 2))
+        ed = np.hypot(dx, dy)
+        lash_m = np.maximum(lash_m, np.clip(1.0 - (ed - 0.011) / 0.004, 0, 1) * (dy > -0.003))
+    out["brow"] = brow_m.clip(0, 1)
+    out["lash"] = lash_m.clip(0, 1)
+    out["tzone"] = (np.exp(-((xx - 0.5) / 0.08) ** 2) * (py > ey + 0.012) + out["nose"]).clip(0, 1)
     return out
 
 
-def face_tex(n):
-    """Close-range face detail (× the vertex colours, which carry the tone, lips and brows already): fine pores,
-    slight warmth on cheeks and nose, brow hairs as short strokes along the arch, a lip texture with vertical lines and a
-    defined edge, a thin lash line; roughness lower on the T-zone and lips. Normal: pores, lip lines, brow hairs."""
-    R = {k: np.asarray(Image.fromarray((m * 65535).astype(np.uint16)).resize((n, n), Image.BICUBIC), float) / 65535
-         for k, m in face_maps(128).items()}  # (masks splatted at 128², smooth, then enlarged: no dotted splats)
-    R = {k: m.clip(0, 1) for k, m in R.items()}
-    fine = fbm(n, 160, 2, 71)
-    pores = dots(n, int(n * n * 0.03), 0.4, 0.8, 73)
-    a = 1 - 0.01 * (fine - 0.5) - 0.02 * pores
+def _resize(arr, n):
+    try:
+        from PIL import Image
+        return np.asarray(Image.fromarray((arr * 65535).astype(np.uint16)).resize((n, n), Image.BICUBIC), float) / 65535
+    except ImportError:
+        # Simple bilinear resample in numpy when running directly inside Blender without PIL
+        h0, w0 = arr.shape[:2]
+        ys = np.linspace(0, h0 - 1, n)
+        xs = np.linspace(0, w0 - 1, n)
+        y0, x0 = np.floor(ys).astype(int), np.floor(xs).astype(int)
+        y1, x1 = np.minimum(y0 + 1, h0 - 1), np.minimum(x0 + 1, w0 - 1)
+        fy, fx = (ys - y0)[:, None], (xs - x0)[None, :]
+        return (arr[y0][:, x0] * (1 - fy) * (1 - fx) + arr[y0][:, x1] * (1 - fy) * fx +
+                arr[y1][:, x0] * fy * (1 - fx) + arr[y1][:, x1] * fy * fx)
+
+
+def face_tex(n, baked_n=None, baked_ao=None):
+    """Close-range 1024x1024 face detail + Blender Multires-baked tangent-space normal map (+Y up)."""
+    R = {k: _resize(m, n).clip(0, 1) for k, m in face_maps(256).items()}
+    fine = fbm(n, 64, 3, 71)
+    pores = dots(n, int(n * n * 0.005), 0.9, 1.5, 73)
+    a = 1 - 0.006 * (fine - 0.5) - 0.006 * pores
     col = np.stack([a, a * 0.99, a * 0.985], -1)
-    col *= (1 + np.stack([0.025, -0.004, -0.01]) * (R["cheek"] + R["nose"] * 0.7)[..., None])
-    # brows: strokes slanting up and out from the inner end
+    if baked_ao is not None:
+        col *= (0.90 + 0.10 * baked_ao[..., 0])[..., None]
+    col *= (1 + np.stack([0.024, -0.004, -0.01]) * (R["cheek"] + R["nose"] * 0.7)[..., None])
     yy, xx = np.mgrid[0:n, 0:n] / n
     sl = np.where(xx > 0.5, 1, -1)
-    hairs = (np.sin(yy * 2100 + sl * xx * 700 + 3 * fbm(n, 48, 2, 79)) * 0.5 + 0.5) ** 2  # fine lines along the arch
-    br = np.clip((R["brow"] - 0.3) / 0.45, 0, 1)
-    br = br * br * (3 - 2 * br)  # (a crisper edge than the splat)
-    strokes = hairs
-    col *= (1 - (br * (0.34 + 0.08 * hairs)).clip(0, 0.45))[..., None]
+    hairs = 0.58 + 0.42 * (np.sin(yy * 1400 + sl * xx * 480 + 2.2 * fbm(n, 48, 2, 79)) * 0.5 + 0.5)
+    br = np.clip((R["brow"] - 0.25) / 0.45, 0, 1)
+    br = br * br * (3 - 2 * br)
+    col *= (1 - (br * (0.36 + 0.14 * hairs)).clip(0, 0.52))[..., None]
     lp = R["lips"]
     edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 6, 0, 1)
-    lines = (np.sin(xx * n * 1.3) * 0.5 + 0.5) ** 3
-    col *= (1 - 0.14 * edge - 0.05 * lp * lines)[..., None]
+    lines = (np.sin(xx * n * 1.0) * 0.5 + 0.5) ** 2
+    col *= (1 - 0.12 * edge - 0.03 * lp * lines)[..., None]
     col *= (1 - 0.5 * R["lash"])[..., None]
-    rough = 0.62 - 0.12 * R["tzone"].clip(0, 1) - 0.25 * lp + 0.05 * pores
-    h = -0.3 * pores + 0.25 * br * strokes - 0.1 * lp * lines
-    return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), normal_from(h, 0.3)
+    rough = 0.58 - 0.10 * R["tzone"].clip(0, 1) - 0.22 * lp + 0.03 * pores
+    h = -0.04 * pores + 0.09 * br * hairs - 0.08 * lp * lines + 0.08 * edge * lp
+    micro_n = normal_from(h, 0.45)
+    nm = combine_normals(baked_n, micro_n, 1.0, 0.45) if baked_n is not None else micro_n
+    return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), nm
+
+
+def _obtain_blender_bakes():
+    """Run Blender Cycles Multires/Cloth bake in-process (if inside Blender) or via headless subprocess."""
+    try:
+        import bpy  # noqa: F401
+        with tempfile.TemporaryDirectory() as td:
+            npz = os.path.join(td, "bakes.npz")
+            _blender_bake_all(npz)
+            return dict(np.load(npz))
+    except ImportError:
+        if not BLENDER:
+            return None
+        with tempfile.TemporaryDirectory() as td:
+            npz = os.path.join(td, "bakes.npz")
+            cmd = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "-P", os.path.abspath(__file__), "--", "--bake-only", npz]
+            subprocess.check_call(cmd)
+            return dict(np.load(npz))
+
+
+def _encode_ktx2(encoder, keys):
+    """Encode Basis ETC1S KTX2 twins from the shipped WebP files (bottom row first so KTX2 flipY=false matches TextureLoader)."""
+    from PIL import Image
+    albedo_opts = {"isUASTC": False, "qualityLevel": 200, "compressionLevel": 4,
+                   "isPerceptual": True, "isSetKTX2SRGBTransferFunc": True}
+    normal_opts = {"isUASTC": False, "isNormalMap": True, "qualityLevel": 255, "compressionLevel": 4,
+                   "isPerceptual": False, "isSetKTX2SRGBTransferFunc": False}
+    encode_js = """
+import { readFileSync, writeFileSync } from 'node:fs';
+const { encodeToKTX2 } = await import(process.argv[1] + '/dist/node/index.js');
+for (const job of JSON.parse(readFileSync(process.argv[2], 'utf8'))) {
+  const raw = new Uint8Array(readFileSync(job.raw));
+  const out = await encodeToKTX2(raw, { ...job.opts, generateMipmap: true,
+    imageDecoder: async (b) => ({ data: b, width: job.w, height: job.h }) });
+  writeFileSync(job.out, out);
+}
+"""
+    out = {}
+    with tempfile.TemporaryDirectory() as td:
+        jobs = []
+        for k in keys:
+            webp = os.path.join(OUT, f"{k}.webp")
+            ktx = os.path.join(OUT, f"{k}.ktx2")
+            rgba = np.asarray(Image.open(webp).convert("RGBA"))[::-1]
+            raw = os.path.join(td, f"{k}.rgba")
+            with open(raw, "wb") as rf:
+                rf.write(np.ascontiguousarray(rgba).tobytes())
+            is_nrm = k.startswith(("skinn_", "fabricn_", "clothn_", "facen_"))
+            jobs.append({"key": k, "raw": raw, "out": ktx, "w": int(rgba.shape[1]), "h": int(rgba.shape[0]),
+                         "opts": normal_opts if is_nrm else albedo_opts})
+        jobs_json = os.path.join(td, "jobs.json")
+        with open(jobs_json, "w") as jf:
+            json.dump(jobs, jf)
+        subprocess.run(["node", "--input-type=module", "-e", encode_js, os.path.abspath(encoder), jobs_json],
+                       check=True, stdout=subprocess.DEVNULL)
+        for j in jobs:
+            out[j["key"]] = {"file": f"{j['key']}.ktx2", "size": [j["w"], j["h"]], "bytes": os.path.getsize(j["out"])}
+    return out
 
 
 def main():
+    import argparse
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bake-only")
+    ap.add_argument("--encoder")
+    ap.add_argument("--ktx2-only", action="store_true")
+    a, _ = ap.parse_known_args(argv)
+    if a.bake_only:
+        _blender_bake_all(a.bake_only)
+        return
+
+    lod_path = os.path.join(OUT, "lod.json")
+    if a.ktx2_only:
+        assert a.encoder, "--encoder is required with --ktx2-only"
+        lod = json.load(open(lod_path))
+        keys = [f"{k}_{t_id}" for t_id, tier in lod["tiers"].items() for k in tier]
+        ktx = _encode_ktx2(a.encoder, keys)
+        lod["ktx2"] = {"format": "ktx2 (Basis ETC1S + mipmaps; bottom row first for flipY=false)",
+                       "files": ktx, "bytes": sum(v["bytes"] for v in ktx.values())}
+        with open(lod_path, "w") as f:
+            json.dump(lod, f, indent=1)
+            f.write("\n")
+        print(json.dumps({"ktx2_bytes": lod["ktx2"]["bytes"], "files": {k: v["bytes"] for k, v in ktx.items()}}))
+        return
+
     os.makedirs(OUT, exist_ok=True)
+    bakes = _obtain_blender_bakes()
+    assert bakes is not None, "Blender is required to bake high-detail Multires/Cloth normal and AO maps"
+
     files = {}
-    for tier, sz, t in (("m", 512, 256),):  # skin size, fabric tile size
-        R = region_maps(sz)
-        a, nm = skin(sz, R)
-        files[f"skin_{tier}"] = dict(file=f"skin_{tier}.webp", size=[sz, sz], bytes=save(a, f"skin_{tier}.webp"))
-        files[f"skinn_{tier}"] = dict(file=f"skinn_{tier}.webp", size=[sz, sz], bytes=save(nm, f"skinn_{tier}.webp"))
-        A, N = fabrics(t)
-        files[f"fabric_{tier}"] = dict(file=f"fabric_{tier}.webp", size=[4 * t, 2 * t], bytes=save(A, f"fabric_{tier}.webp"))
-        files[f"fabricn_{tier}"] = dict(file=f"fabricn_{tier}.webp", size=[4 * t, 2 * t], bytes=save(N, f"fabricn_{tier}.webp"))
-        h = hair(t)
-        files[f"hair_{tier}"] = dict(file=f"hair_{tier}.webp", size=[t, t], bytes=save(h, f"hair_{tier}.webp", 90))
-    fa, fn_ = face_tex(1024)
+    sz, t = 1024, 512  # 1024px skin & cloth maps; 512px/tile (2048x1024) fabric atlas
+    R = region_maps(sz)
+    a_im, nm = skin(sz, R, bakes["skin_n"], bakes["skin_ao"])
+    files["skin_m"] = dict(file="skin_m.webp", size=[sz, sz], bytes=save(a_im, "skin_m.webp", 78))
+    files["skinn_m"] = dict(file="skinn_m.webp", size=[sz, sz], bytes=save(nm, "skinn_m.webp", 84))
+
+    A, N = fabrics(t, bakes["fab_n"], bakes["fab_ao"])
+    files["fabric_m"] = dict(file="fabric_m.webp", size=[4 * t, 2 * t], bytes=save(A, "fabric_m.webp", 76))
+    files["fabricn_m"] = dict(file="fabricn_m.webp", size=[4 * t, 2 * t], bytes=save(N, "fabricn_m.webp", 82))
+
+    cloth_ao = np.clip(0.74 + 0.26 * bakes["cloth_ao"], 0.0, 1.0)
+    cloth_rgba = np.concatenate([cloth_ao, np.full((sz, sz, 1), 0.88)], -1)
+    files["cloth_m"] = dict(file="cloth_m.webp", size=[sz, sz], bytes=save(cloth_rgba, "cloth_m.webp", 78))
+    files["clothn_m"] = dict(file="clothn_m.webp", size=[sz, sz], bytes=save(bakes["cloth_n"], "clothn_m.webp", 84))
+
+    h = hair(512)
+    files["hair_m"] = dict(file="hair_m.webp", size=[512, 512], bytes=save(h, "hair_m.webp", 88))
+
+    fa, fn_ = face_tex(1024, bakes["face_n"], bakes["face_ao"])
     files["face_f"] = dict(file="face_f.webp", size=[1024, 1024], bytes=save(fa, "face_f.webp", 78))
-    files["facen_f"] = dict(file="facen_f.webp", size=[1024, 1024], bytes=save(fn_[::2, ::2], "facen_f.webp", 75))
-    files["facen_f"]["size"] = [512, 512]
-    tiers = {t: {k[:-2]: v for k, v in files.items() if k.endswith("_" + t)} for t in ("m", "f")}
-    lod = {"format": "webp (rgba; a = roughness for skin and fabric, coverage for hair); normals tangent-space, +y up",
-           "source": "tools/blender/chars_tex.py: procedural, own work (no photographs, scans or third-party images)",
-           "fabrics": FABRICS, "fabric_grid": [4, 2], "tiers": tiers,
-           "bytes": {t: sum(v["bytes"] for v in tiers[t].values()) for t in tiers},
-           "ktx2": None}
-    with open(os.path.join(OUT, "lod.json"), "w") as f:
+    files["facen_f"] = dict(file="facen_f.webp", size=[1024, 1024], bytes=save(fn_, "facen_f.webp", 84))
+
+    tiers = {t_id: {k[:-2]: v for k, v in files.items() if k.endswith("_" + t_id)} for t_id in ("m", "f")}
+    ktx_meta = None
+    if a.encoder:
+        ktx = _encode_ktx2(a.encoder, list(files.keys()))
+        ktx_meta = {"format": "ktx2 (Basis ETC1S + mipmaps; bottom row first for flipY=false)",
+                    "files": ktx, "bytes": sum(v["bytes"] for v in ktx.values())}
+    lod = {
+        "format": "webp (rgba; a = roughness for skin, cloth and fabric, coverage for hair); normals tangent-space, +y up",
+        "source": "tools/blender/chars_tex.py: Blender Multires/Cloth Cycles bakes + procedural detail (own work, no third-party images)",
+        "fabrics": FABRICS,
+        "fabric_grid": [4, 2],
+        "tiers": tiers,
+        "bytes": {t_id: sum(v["bytes"] for v in tiers[t_id].values()) for t_id in tiers},
+        "ktx2": ktx_meta,
+    }
+    with open(lod_path, "w") as f:
         json.dump(lod, f, indent=1)
         f.write("\n")
     print(json.dumps(lod["bytes"]))

@@ -47,25 +47,27 @@ def lma_nhatholon(A, L):
         o = len(A.V)
         A.V.extend(tuple(T @ Vector((px, py, pz))) for px, py, pz in pts)
         A.F.append(tuple(range(o, o + len(pts))))
-        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))); A.ft.append(0); A.ff.append(True)
+        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)) + tuple(MAT[col][1:3])); A.ft.append(0); A.ff.append(True)
+        A.fuv.append(None); A.fmat.append(None)
 
-    def lancet(w, h, n=2):
+    def lancet(w, h, n=16):
         a = w * sin(pi / 3)
         right = [(-w / 2 + w * cos(t), h - a + w * sin(t)) for t in (pi / 3 * k / n for k in range(n + 1))]
         left = [(-x, y) for x, y in reversed(right[:-1])]
         return [(-w / 2, 0.0), (w / 2, 0.0)] + right + left
 
     def win(w, h, x, y, z, ry=0.0, col=louvre, frame_w=0.22, d=0.12):
-        """A pointed opening on a wall plane facing +z after ry (x across, y = sill), with a stone frame round it:
-        flat plates on the wall (deep ones, d >= 0.25, the portal's steps, stay solid)."""
+        """A recessed pointed opening on a wall plane facing +z after ry (deep ones, d >= 0.25, stay solid steps)."""
         T = R @ M(x, y, z, 0, ry, 0)
         if d >= 0.25:
-            p = lancet(w, h, 4)
+            p = lancet(w, h, 12)
             A.add(loft([[(px, py, 0) for px, py in p], [(px, py, d + 0.05) for px, py in p]]), col, T)
             return
         if frame_w:
-            plate([(px, py - frame_w * 0.3, 0.04) for px, py in lancet(w + 2 * frame_w, h + frame_w)], trim, T)
-        plate([(px, py, 0.07) for px, py in lancet(w, h)], col, T)
+            opening(A, T, 0, 0, w, h, col, trim, seg=16, pointed=w * 0.28, d=0.16, fw=frame_w, sill=(y > 0.25))
+        else:
+            p = lancet(w, h, 12)
+            A.add(loft([[(px, py, -0.02) for px, py in p], [(px, py, 0.04) for px, py in p]]), col, T)
 
     def disc(r, x, y, z, col, d=0.15, seg=16):  # a flat round plate standing d proud of the wall
         plate([(r * cos(2 * pi * k / seg), r * sin(2 * pi * k / seg), d) for k in range(seg)], col, R @ M(x, y, z))
@@ -104,18 +106,17 @@ def lma_nhatholon(A, L):
         bx(abs(x1 - x0), 0.08, 0.08, (x0 + x1) / 2, 0.25, FZ, iron)
         bx(abs(x1 - x0), 0.35, 0.3, (x0 + x1) / 2, 0, FZ, plinth)
         n = int(abs(x1 - x0) / 0.45)
-        for k in range(n + 1):  # the railing's bars (flat plates, both faces)
+        for k in range(n + 1):  # the railing's 3D iron bars
             x = x0 + (x1 - x0) * k / n
-            for ry in (0.0, pi):
-                plate([(-0.025, 0.35, 0), (0.025, 0.35, 0), (0.025, 1.45, 0), (-0.025, 1.45, 0)], iron, R @ M(x, 0, FZ, 0, ry, 0))
+            A.add(box(0.05, 1.1, 0.05), iron, R @ M(x, 0.9, FZ))
         bx(0.5, 1.7, 0.5, s * 2.2, 0, FZ, plinth)  # the gate piers
-        A.add(ico(1.0, 1), hedge, R @ M(s * 5.6, 1.0, ZF + 3.3, 0, 0, 0, 1, 0.85, 1))
-        A.add(cyl(0.55, 0.45, 0.6, 8), "stone_light", R @ M(s * 5.6, 0.3, ZF + 3.3))
+        A.add(ico(1.0, 2), hedge, R @ M(s * 5.6, 1.0, ZF + 3.3, 0, 0, 0, 1, 0.85, 1))
+        A.add(cyl(0.55, 0.45, 0.6, 16), "stone_light", R @ M(s * 5.6, 0.3, ZF + 3.3))
     bx(1.5, 3.4, 1.5, 4.4, 0, ZF + 4.2, plinth)
     bx(1.8, 0.3, 1.8, 4.4, 3.4, ZF + 4.2, "stone_light")
-    A.add(cone(0.65, 1.7, 8), "white", R @ M(4.4, 4.55, ZF + 4.2))
-    A.add(capsule(0.34, 1.1, 8, 2), "white", R @ M(4.4, 5.9, ZF + 4.2))
-    A.add(sphere(0.24, 8, 4), "white", R @ M(4.4, 6.85, ZF + 4.2))
+    A.add(cone(0.65, 1.7, 16), "white", R @ M(4.4, 4.55, ZF + 4.2))
+    A.add(capsule(0.34, 1.1, 16, 8), "white", R @ M(4.4, 5.9, ZF + 4.2))
+    A.add(sphere(0.24, 16, 10), "white", R @ M(4.4, 6.85, ZF + 4.2))
 
     # --- the two towers -----------------------------------------------------------------------------------------------
     for s in (-1, 1):
@@ -216,36 +217,38 @@ def lma_nhatholon(A, L):
         pin(0.4, 1.4, sx * (CW / 2 - 0.3), 21.2, ZF - 0.3)
     bx(0.55, 3.6, 0.5, 0, 22.3, ZF - 0.3, stone)  # the stone cross
     bx(2.0, 0.5, 0.5, 0, 24.6, ZF - 0.3, stone)
-    # the portal: a deep stepped arch (two frames) and the wooden doors
-    win(5.6, 8.6, 0, 0.0, ZF + 0.05, col=trim, frame_w=0.0, d=0.35)
-    win(4.6, 8.0, 0, 0.0, ZF + 0.2, col=stone, frame_w=0.0, d=0.3)
-    win(3.4, 7.2, 0, 0.0, ZF + 0.35, col=door, frame_w=0.0, d=0.25)
+    # the portal: stepped archivolts receding inward to the recessed wooden doors and carved tympanum
+    A.add_trim(_arch_surround_mesh(4.6, 8.0, 0.50, 0.18, 0.40, 16, pointed=4.6 * 0.28), trim, "stone", R @ M(0, 0.0, ZF))
+    A.add_trim(_arch_surround_mesh(3.4, 7.2, 0.60, 0.06, 0.22, 16, pointed=3.4 * 0.28), stone, "stone", R @ M(0, 0.0, ZF))
+    p_door = lancet(3.4, 7.2, 16)
+    A.add(loft([[(px, py, 0.0) for px, py in p_door], [(px, py, 0.06) for px, py in p_door]]), door, R @ M(0, 0.0, ZF))
     for sx_ in (-0.85, 0.85):  # the portal's two leaves: raised panels, and the carved tympanum
         for py in (0.6, 2.4):
-            plate([(sx_ - 0.6, py, ZF + 0.66), (sx_ + 0.6, py, ZF + 0.66), (sx_ + 0.6, py + 1.5, ZF + 0.66), (sx_ - 0.6, py + 1.5, ZF + 0.66)], panel, R)
-    disc(0.75, 0, 5.6, ZF + 0.6, panel, d=0.06, seg=10)
+            A.add(box(1.2, 1.5, 0.04), panel, R @ M(sx_, py + 0.75, ZF + 0.07))
+    disc(0.75, 0, 5.6, ZF + 0.08, panel, d=0.04, seg=16)
     for k in range(6):
         a = k * pi / 3
-        disc(0.32, sin(a) * 0.7, 5.6 + cos(a) * 0.7, ZF + 0.6, panel, d=0.07, seg=6)
-    for sx_ in (-1, 1):  # slim columns in the portal's jambs
-        A.add(cyl(0.16, 0.16, 5.2, 6), trim, R @ M(sx_ * 2.55, 2.6, ZF + 0.32))
-        A.add(cyl(0.16, 0.16, 4.6, 6), trim, R @ M(sx_ * 2.05, 2.3, ZF + 0.45))
+        disc(0.32, sin(a) * 0.7, 5.6 + cos(a) * 0.7, ZF + 0.08, panel, d=0.05, seg=16)
+    for sx_ in (-1, 1):  # slim columns in the portal's inward-stepped jambs
+        A.add(cyl(0.16, 0.16, 5.2, 16), trim, R @ M(sx_ * 2.35, 2.6, ZF + 0.30))
+        A.add(cyl(0.16, 0.16, 4.6, 16), trim, R @ M(sx_ * 1.80, 2.3, ZF + 0.18))
     for k in range(7):  # the arcade over the portal
         win(0.55, 2.0, -2.7 + k * 0.9, 8.9, ZF, frame_w=0.12)
-    disc(1.75, 0, 13.1, ZF, trim, d=0.08)  # the round window: frame, dark glass, tracery hub
-    disc(1.35, 0, 13.1, ZF, "glass_stained", d=0.12)
-    disc(0.35, 0, 13.1, ZF + 0.25, trim, seg=8)
+    oculus(A, R @ M(0, 0, ZF), 0, 13.1, 1.35, "glass_stained", trim, seg=24, d=0.22, fw=0.40)
+    A.add(cyl(0.35, 0.35, 0.10, 16), trim, R @ M(0, 13.1, ZF + 0.06, pi / 2, 0, 0))
     for k in range(8):
         a = k * pi / 4
-        A.add(box(0.12, 2.6, 0.08), trim, R @ M(0, 13.1, ZF + 0.25, 0, 0, a))
+        A.add(box(0.12, 2.6, 0.08), trim, R @ M(0, 13.1, ZF + 0.06, 0, 0, a))
     for k in (-3, -2, -1, 1, 2, 3):  # the row of small lancets, the statue niche in the middle
         win(0.5, 2.4, k * 0.95, 15.4, ZF, frame_w=0.12)
-    win(1.1, 3.0, 0, 15.3, ZF, col=louvre, frame_w=0.18)
-    A.add(capsule(0.28, 1.4, 6, 2), "white", R @ M(0, 16.3, ZF + 0.35))  # the statue (simple form)
-    disc(0.95, 0, 20.4, ZF, "black", d=0.16)  # the clock: rim, face, hands
-    disc(0.8, 0, 20.4, ZF, "clock_face", d=0.2)
-    A.add(box(0.07, 0.55, 0.04), "black", R @ M(0, 20.4 + 0.26, ZF + 0.24))
-    A.add(box(0.07, 0.4, 0.04), "black", R @ M(0.17, 20.4 - 0.1, ZF + 0.24, 0, 0, 2.1))
+    A.add_trim(_arch_surround_mesh(1.1, 3.0, 0.22, 0.0, 0.44, 16, pointed=1.1 * 0.28), trim, "stone", R @ M(0, 15.3, ZF))
+    A.add(box(1.54, 0.16, 0.46), trim, R @ M(0, 15.22, ZF + 0.22))
+    p_niche = lancet(1.1, 3.0, 16)
+    A.add(loft([[(px, py, 0.0) for px, py in p_niche], [(px, py, 0.05) for px, py in p_niche]]), "dark_opening", R @ M(0, 15.3, ZF))
+    A.add(capsule(0.28, 1.4, 16, 8), "white", R @ M(0, 16.3, ZF + 0.22))  # the statue recessed inside the 0.44 m niche
+    oculus(A, R @ M(0, 0, ZF), 0, 20.4, 0.80, "clock_face", "black", seg=20, d=0.18, fw=0.15)
+    A.add(box(0.07, 0.55, 0.04), "black", R @ M(0, 20.4 + 0.26, ZF + 0.06))
+    A.add(box(0.07, 0.4, 0.04), "black", R @ M(0.17, 20.4 - 0.1, ZF + 0.06, 0, 0, 2.1))
 
     # --- nave, aisles, transept, apse ---------------------------------------------------------------------------------
     NZ0, NZ1 = -24.0, ZB  # the nave from the apse to the towers

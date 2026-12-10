@@ -29,22 +29,33 @@ def lma_oquanchuong(A, L):
         for cx, r, ys in sorted(arches):
             if cx - r > xs:
                 A.add(box(cx - r - xs, H, z1 - z0), col, F @ M((xs + cx - r) / 2, H / 2, (z0 + z1) / 2))
-            n = 12
-            arc = [(cx - r * cos(pi * k / n), ys + r * sin(pi * k / n)) for k in range(n + 1)]
+            n = 16
+            arc = [(cx - r * cos(pi * k / n), ys + r * sin(pi * k / n)) for k in range(1, n)]
             poly = [(cx - r, ys)] + arc + [(cx + r, ys), (cx + r, H), (cx - r, H)]
-            A.add(loft([[(x, y, z0) for x, y in poly], [(x, y, z1) for x, y in poly]]), col, F, flat=True)
+            A.add_trim(loft([[(x, y, z0) for x, y in poly], [(x, y, z1) for x, y in poly]]), col, "plaster", F, flat=True)
+            # projecting archivolts on both gate faces for architectural depth
+            for zz, sgn in ((z0, -1), (z1, 1)):
+                A.add_trim(_arch_surround_mesh(r * 2, ys + r, 0.24, -0.05, 0.14, 16), trim, "stone",
+                           F @ M(cx, 0, zz, 0, pi if sgn < 0 else 0, 0))
             xs = cx + r
         if x1 > xs:
-            A.add(box(x1 - xs, H, z1 - z0), col, F @ M((xs + x1) / 2, H / 2, (z0 + z1) / 2))
+            A.add_trim(box(x1 - xs, H, z1 - z0), col, "plaster", F @ M((xs + x1) / 2, H / 2, (z0 + z1) / 2))
 
     def parapet(x0, x1, y, z, depth=0.35):
-        """A lattice parapet: a plaster frame with dark lattice panels on both faces."""
-        A.add(box(x1 - x0, 0.15, depth + 0.1), trim, F @ M((x0 + x1) / 2, y + 0.85, z))  # rail
-        A.add(box(x1 - x0, 0.9, depth), plaster, F @ M((x0 + x1) / 2, y + 0.45, z))
+        """A pierced lattice parapet: coping rail, bottom plinth, brick piers and openwork ceramic lattice bars."""
+        A.add_trim(box(x1 - x0, 0.16, depth + 0.12), trim, "stone_cornice", F @ M((x0 + x1) / 2, y + 0.85, z))  # rail
+        A.add_trim(box(x1 - x0, 0.22, depth + 0.04), plaster, "plaster", F @ M((x0 + x1) / 2, y + 0.11, z))
         n = max(1, round((x1 - x0) / 1.6))
+        bw = (x1 - x0) / n
+        for k in range(n + 1):
+            px = x0 + bw * k
+            A.add_trim(box(0.28, 0.56, depth), plaster, "plaster", F @ M(px, y + 0.50, z))
         for k in range(n):
-            cx = x0 + (x1 - x0) * (k + 0.5) / n
-            A.add(box((x1 - x0) / n - 0.35, 0.5, depth + 0.04), lattice, F @ M(cx, y + 0.42, z))
+            cx = x0 + bw * (k + 0.5)
+            pw = max(0.3, bw - 0.30)
+            A.add(box(pw, 0.08, 0.12), lattice, F @ M(cx, y + 0.50, z))
+            for ox in (-pw * 0.28, 0.0, pw * 0.28):
+                A.add(box(0.08, 0.54, 0.12), lattice, F @ M(cx + ox, y + 0.50, z))
 
     # the brick wings with their side arches (tam quan), coping and parapets
     HW, HC = 4.8, 6.4
@@ -80,15 +91,14 @@ def lma_oquanchuong(A, L):
             A.add(box(0.18, 1.4, 0.04), stain, F @ M(x, HC - 0.75, z * (D / 2 + 0.27)))
     # the stele (1881) on the wall left of the main arch, on the outer (east) face
     A.add(box(0.9, 1.6, 0.25), "stone_dark", F @ M(-3.9, 1.6, D / 2 + 0.13))
-    # the watch pavilion: a 2.6 m square room with an arched opening each side, a heavy cornice with upturned corners
+    # the watch pavilion: a 2.6 m square room with a recessed arched opening each side, heavy cornice with upturned corners
     P0, PS, PH = HC + 0.35, 2.6, 3.0
     for k in range(4):
         R = F @ M(0, 0, 0, 0, k * pi / 2, 0)
-        A.add(box(PS, PH, 0.35), plaster, R @ M(0, P0 + PH / 2, PS / 2 - 0.17))
-        A.add(box(1.0, 1.5, 0.05), "dark_opening", R @ M(0, P0 + 1.3, PS / 2 + 0.01))
-        A.add(cyl(0.5, 0.5, 0.05, 10), "dark_opening", R @ M(0, P0 + 2.05, PS / 2 + 0.01, pi / 2, 0, 0, 1, 1, 1))
-    A.add(box(PS + 0.7, 0.35, PS + 0.7), trim, F @ M(0, P0 + PH + 0.17, 0))
-    A.add(box(PS + 0.3, 0.3, PS + 0.3), plaster, F @ M(0, P0 + PH + 0.5, 0))
+        A.add_trim(box(PS, PH, 0.35), plaster, "plaster", R @ M(0, P0 + PH / 2, PS / 2 - 0.17))
+        opening(A, R @ M(0, 0, PS / 2), 0, P0 + 0.55, 1.0, 2.0, col="dark_opening", trim=trim, seg=16, d=0.14, fw=0.18, sill=True)
+    A.add_trim(box(PS + 0.7, 0.35, PS + 0.7), trim, "stone_cornice", F @ M(0, P0 + PH + 0.17, 0))
+    A.add_trim(box(PS + 0.3, 0.3, PS + 0.3), plaster, "plaster", F @ M(0, P0 + PH + 0.5, 0))
     # the pavilion's small tiled roof: its four corners curl up (đao), a gilt gourd on top
     roof = mat_add("oqc_roof_tile", "#6e4a3a", 0.8, 0.0)
     y0, c0 = P0 + PH + 0.65, (PS + 0.5) / 2
@@ -100,11 +110,11 @@ def lma_oquanchuong(A, L):
             ca, sa = cos(a), sin(a)
             out += [(c * (ca - sa), y + lift, c * (sa + ca)), (c * ca, y, c * sa)]  # a corner, then a mid-edge
         return out
-    A.add(loft([sq(c0, y0, 0.45), sq(c0 * 0.75, y0 + 0.3, 0.2), sq(c0 * 0.25, y0 + 0.8, 0.0)]), roof, F, flat=True)
-    A.add(sphere(0.18, 8, 5), "gilt", F @ M(0, y0 + 0.98, 0))
+    A.add(loft_tri_caps([sq(c0, y0, 0.45), sq(c0 * 0.75, y0 + 0.3, 0.2), sq(c0 * 0.25, y0 + 0.8, 0.0)]), roof, F, flat=True)
+    A.add(sphere(0.18, 16, 10), "gilt", F @ M(0, y0 + 0.98, 0))
     for sx in (-1, 1):  # the corner horns
         for sz in (-1, 1):
             c = (PS + 0.7) / 2
-            A.add(cone(0.18, 0.7, 6), trim, F @ M(sx * c, P0 + PH + 0.55, sz * c, -sz * 0.5, 0, sx * 0.5))
+            A.add(cone(0.18, 0.7, 16), trim, F @ M(sx * c, P0 + PH + 0.55, sz * c, -sz * 0.5, 0, sx * 0.5))
     for sx in (-1, 1):  # the gable crests in the middle of two faces
         A.add(box(0.5, 0.35, 0.2), trim, F @ M(0, P0 + PH + 0.95, sx * 1.1))

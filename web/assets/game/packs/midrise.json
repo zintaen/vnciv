@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "midrise.glb.gz",
-  "bytes": 22633,
-  "glb_bytes": 97468,
+  "bytes": 57407,
+  "glb_bytes": 343832,
   "assets": [
    "mr_shop",
    "mr_floor_ac",
@@ -24,15 +24,15 @@
    "size": [
     4.0,
     1.28,
-    0.61
+    0.6
    ],
    "min": [
     -2.0,
     0.0,
     -0.16
    ],
-   "verts": 438,
-   "tris": 284,
+   "verts": 1464,
+   "tris": 796,
    "tint": [
     1
    ],
@@ -43,53 +43,55 @@
    "size": [
     4.0,
     4.2,
-    0.81
+    0.84
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 842,
-   "tris": 428,
+   "verts": 912,
+   "tris": 456,
    "tint": [
     1
    ],
-   "note": "colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade"
+   "note": "colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade",
+   "pbr": true
   },
   "co_ground": {
    "pack": "midrise",
    "size": [
     4.0,
     4.6,
-    0.48
+    0.52
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.3
    ],
-   "verts": 416,
-   "tris": 228,
+   "verts": 918,
+   "tris": 492,
    "tint": [
     1
    ],
-   "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade"
+   "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade",
+   "pbr": true
   },
   "mr_cap": {
    "pack": "midrise",
    "size": [
     4.0,
-    0.92,
-    0.45
+    0.98,
+    0.46
    ],
    "min": [
     -2.0,
     0.0,
-    -0.125
+    -0.13
    ],
-   "verts": 48,
-   "tris": 24,
+   "verts": 72,
+   "tris": 36,
    "tint": [
     1
    ],
@@ -100,97 +102,102 @@
    "size": [
     4.0,
     3.3,
-    0.61
+    0.66
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 320,
-   "tris": 212,
+   "verts": 579,
+   "tris": 348,
    "tint": [
     1
    ],
-   "note": "block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade"
+   "note": "block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade",
+   "pbr": true
   },
   "mr_floor_balc": {
    "pack": "midrise",
    "size": [
     4.0,
     3.3,
-    1.27
+    1.3
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 455,
-   "tris": 334,
+   "verts": 669,
+   "tris": 458,
    "tint": [
     1
    ],
-   "note": "block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade"
+   "note": "block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade",
+   "pbr": true
   },
   "mr_floor_sign": {
    "pack": "midrise",
    "size": [
     4.0,
     3.3,
-    1.25
+    1.28
    ],
    "min": [
     -2.0,
     0.0,
-    -0.25
+    -0.28
    ],
-   "verts": 320,
-   "tris": 232,
+   "verts": 472,
+   "tris": 304,
    "tint": [
     1,
     2
    ],
-   "note": "block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs"
+   "note": "block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs",
+   "pbr": true
   },
   "mr_shop": {
    "pack": "midrise",
    "size": [
     4.0,
     4.2,
-    1.29
+    1.32
    ],
    "min": [
     -2.0,
     0.0,
-    -1.15
+    -1.18
    ],
-   "verts": 280,
-   "tris": 176,
+   "verts": 496,
+   "tris": 284,
    "tint": [
     1,
     2
    ],
-   "note": "block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign"
+   "note": "block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign",
+   "pbr": true
   },
   "tw_crown": {
    "pack": "midrise",
    "size": [
     4.0,
     3.0,
-    0.3
+    0.32
    ],
    "min": [
     -2.0,
     0.0,
-    -0.15
+    -0.16
    ],
-   "verts": 204,
-   "tris": 108,
+   "verts": 240,
+   "tris": 120,
    "tint": [
     1
    ],
-   "note": "glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame"
+   "note": "glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame",
+   "pbr": true
   },
   "tw_fins": {
    "pack": "midrise",
@@ -209,7 +216,8 @@
    "tint": [
     1
    ],
-   "note": "glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins"
+   "note": "glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins",
+   "pbr": true
   },
   "tw_glass": {
    "pack": "midrise",
@@ -228,7 +236,8 @@
    "tint": [
     1
    ],
-   "note": "glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels"
+   "note": "glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels",
+   "pbr": true
   },
   "tw_lobby": {
    "pack": "midrise",
@@ -240,14 +249,15 @@
    "min": [
     -2.0,
     0.0,
-    -0.325
+    -0.33
    ],
-   "verts": 186,
-   "tris": 96,
+   "verts": 288,
+   "tris": 148,
    "tint": [
     1
    ],
-   "note": "glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy"
+   "note": "glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy",
+   "pbr": true
   }
  },
  "lod": {
@@ -255,23 +265,39 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.122,
+   "radius": 2.121,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 284,
-     "verts": 438,
-     "bytes": 22633,
+     "tris": 796,
+     "verts": 1464,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 144,
-     "verts": 297,
-     "bytes": 17979,
+     "tris": 398,
+     "verts": 894,
+     "bytes": 51960,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/midrise-l2.glb.gz",
+     "tris": 158,
+     "verts": 420,
+     "bytes": 20335,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/midrise-l3.glb.gz",
+     "tris": 144,
+     "verts": 384,
+     "bytes": 18780,
+     "screen": 0
     }
    ]
   },
@@ -279,22 +305,22 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.928,
+   "radius": 2.93,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 428,
-     "verts": 842,
-     "bytes": 22633,
+     "tris": 456,
+     "verts": 912,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 372,
-     "verts": 806,
-     "bytes": 17979,
+     "tris": 252,
+     "verts": 538,
+     "bytes": 51960,
      "screen": 0.1
     }
    ]
@@ -303,23 +329,39 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 3.057,
+   "radius": 3.059,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 228,
-     "verts": 416,
-     "bytes": 22633,
+     "tris": 492,
+     "verts": 918,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 180,
-     "verts": 344,
-     "bytes": 17979,
+     "tris": 264,
+     "verts": 551,
+     "bytes": 51960,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/midrise-l2.glb.gz",
+     "tris": 252,
+     "verts": 535,
+     "bytes": 20335,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/midrise-l3.glb.gz",
+     "tris": 240,
+     "verts": 511,
+     "bytes": 18780,
+     "screen": 0
     }
    ]
   },
@@ -327,14 +369,14 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.065,
+   "radius": 2.072,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 24,
-     "verts": 48,
-     "bytes": 22633,
+     "tris": 36,
+     "verts": 72,
+     "bytes": 57407,
      "screen": 0.25
     }
    ]
@@ -343,22 +385,22 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.611,
+   "radius": 2.613,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 212,
-     "verts": 320,
-     "bytes": 22633,
+     "tris": 348,
+     "verts": 579,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 132,
-     "verts": 253,
-     "bytes": 17979,
+     "tris": 228,
+     "verts": 481,
+     "bytes": 51960,
      "screen": 0.1
     }
    ]
@@ -367,23 +409,39 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.669,
+   "radius": 2.673,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 334,
-     "verts": 455,
-     "bytes": 22633,
+     "tris": 458,
+     "verts": 669,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 178,
-     "verts": 337,
-     "bytes": 17979,
+     "tris": 228,
+     "verts": 453,
+     "bytes": 51960,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/midrise-l2.glb.gz",
+     "tris": 204,
+     "verts": 423,
+     "bytes": 20335,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/midrise-l3.glb.gz",
+     "tris": 168,
+     "verts": 373,
+     "bytes": 18780,
+     "screen": 0
     }
    ]
   },
@@ -391,22 +449,22 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.667,
+   "radius": 2.671,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 232,
-     "verts": 320,
-     "bytes": 22633,
+     "tris": 304,
+     "verts": 472,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 132,
-     "verts": 260,
-     "bytes": 17979,
+     "tris": 168,
+     "verts": 356,
+     "bytes": 51960,
      "screen": 0.1
     }
    ]
@@ -415,22 +473,22 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.944,
+   "radius": 2.952,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 176,
-     "verts": 280,
-     "bytes": 22633,
+     "tris": 284,
+     "verts": 496,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 120,
-     "verts": 252,
-     "bytes": 17979,
+     "tris": 192,
+     "verts": 406,
+     "bytes": 51960,
      "screen": 0.1
     }
    ]
@@ -439,22 +497,22 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 2.504,
+   "radius": 2.505,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 108,
-     "verts": 204,
-     "bytes": 22633,
+     "tris": 120,
+     "verts": 240,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 84,
-     "verts": 180,
-     "bytes": 17979,
+     "tris": 96,
+     "verts": 216,
+     "bytes": 51960,
      "screen": 0.1
     }
    ]
@@ -470,8 +528,16 @@
      "file": "midrise.glb.gz",
      "tris": 204,
      "verts": 408,
-     "bytes": 22633,
+     "bytes": 57407,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 192,
+     "verts": 396,
+     "bytes": 51960,
+     "screen": 0.1
     }
    ]
   },
@@ -486,7 +552,7 @@
      "file": "midrise.glb.gz",
      "tris": 192,
      "verts": 384,
-     "bytes": 22633,
+     "bytes": 57407,
      "screen": 0.25
     }
    ]
@@ -495,22 +561,22 @@
    "pack": "midrise",
    "kind": "kit",
    "class": "building",
-   "radius": 3.759,
+   "radius": 3.734,
    "lods": [
     {
      "level": 0,
      "file": "midrise.glb.gz",
-     "tris": 96,
-     "verts": 186,
-     "bytes": 22633,
+     "tris": 148,
+     "verts": 288,
+     "bytes": 57407,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/midrise-l1.glb.gz",
-     "tris": 84,
-     "verts": 174,
-     "bytes": 17979,
+     "tris": 120,
+     "verts": 249,
+     "bytes": 51960,
      "screen": 0.1
     }
    ]

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhatholon.glb.gz",
-  "bytes": 75328,
-  "glb_bytes": 201648,
+  "bytes": 723194,
+  "glb_bytes": 3071444,
   "assets": [
    "lma_nhatholon"
   ]
@@ -12,18 +12,30 @@
    "pack": "lma-hn-nhatholon",
    "size": [
     70.78,
-    32.97,
+    32.9,
     51.22
    ],
    "min": [
     -31.878,
-    -0.066,
+    0.0,
     -29.385
    ],
    "foot": [
     [
      -31.9,
      -14.5
+    ],
+    [
+     -30.3,
+     -17.1
+    ],
+    [
+     -30.2,
+     -17.3
+    ],
+    [
+     -29.7,
+     -18.2
     ],
     [
      -28.0,
@@ -59,10 +71,14 @@
     ],
     [
      28.2,
+     21.7
+    ],
+    [
+     28.2,
      21.8
     ],
     [
-     28.0,
+     28.1,
      21.9
     ],
     [
@@ -94,11 +110,12 @@
      -8.7
     ]
    ],
-   "verts": 10299,
-   "tris": 5898,
+   "verts": 64575,
+   "tris": 37840,
    "tint": [],
    "note": "St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1923783",
@@ -115,6 +132,12 @@
     "clock_face": [
      "#f6f3e8",
      0.4,
+     0.0,
+     "plain"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
      0.0,
      "plain"
     ],
@@ -229,38 +252,38 @@
    "pack": "lma-hn-nhatholon",
    "kind": "kit",
    "class": "landmark",
-   "radius": 43.127,
+   "radius": 43.14,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-nhatholon.glb.gz",
-     "tris": 5898,
-     "verts": 10299,
-     "bytes": 75328,
+     "tris": 37840,
+     "verts": 64575,
+     "bytes": 723194,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-nhatholon-l1.glb.gz",
-     "tris": 4038,
-     "verts": 6639,
-     "bytes": 52843,
+     "tris": 18920,
+     "verts": 34925,
+     "bytes": 517879,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-nhatholon-l2.glb.gz",
-     "tris": 1776,
-     "verts": 3251,
-     "bytes": 24632,
+     "tris": 7568,
+     "verts": 14047,
+     "bytes": 203652,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-nhatholon-l3.glb.gz",
-     "tris": 756,
-     "verts": 1583,
-     "bytes": 13686,
+     "tris": 1348,
+     "verts": 2464,
+     "bytes": 30960,
      "screen": 0
     }
    ]

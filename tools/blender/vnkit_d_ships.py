@@ -67,19 +67,19 @@ def _sh_ship_lights(name, B, L, ym, yb, zm):
     LIGHTS[name] = {"head": [[0, ym, zm]], "tail": [[0, yb, -L / 2 + 1]], "left": [[B / 2, yb, zm - 6]], "right": [[-B / 2, yb, zm - 6]]}
 
 
-def _sh_fig(A, m, top, bottom, hat=None, t_top=0, t_bot=0, s=1.0):
-    """A ~250-tri stand-in for person() (same 1.55 m chibi proportions) for crews and passengers seen small."""
-    sub = Asset("_", "_")
-    for sx in (1, -1):
-        sub.add(capsule(0.1 * s, 0.32 * s, 6, 2), bottom, M(sx * 0.1 * s, 0.31 * s, 0), tint=t_bot)
-        sub.add(capsule(0.065 * s, 0.24 * s, 5, 2), top, M(sx * 0.27 * s, 0.85 * s, 0.05 * s, 0.3, 0, sx * 0.15), tint=t_top)
-    sub.add(capsule(0.2 * s, 0.26 * s, 8, 3), top, M(0, 0.82 * s, 0, 0, 0, 0, 1, 1, 0.82), tint=t_top)
-    sub.add(sphere(0.28 * s, 8, 6), SKIN, M(0, 1.36 * s, 0, 0, 0, 0, 1, 0.94, 0.96))
-    if hat == "nonla":
-        sub.add(cone(0.44 * s, 0.26 * s, 10), "leaf_hat", M(0, 1.5 * s, 0))
-    else:
-        sub.add(sphere(0.29 * s, 8, 4, 0.0, 1.0), HAIR, M(0, 1.38 * s, -0.02 * s))
-    _graft(A, sub, m)
+def _sh_seated(A, m, top, bottom, hat=None, t_top=0, t_bot=0, s=1.0, seat=0.10, reach=0.34, bar_y=0.48):  # noqa: F821
+    """Seated MakeHuman boat passenger/paddler with legs stretched inside the hull."""
+    sub = Asset("_", "_")  # noqa: F821
+    mh_rider(sub, 0.0, seat, shirt=top, t_shirt=t_top, pants=bottom, hat=hat, mask=False,  # noqa: F821
+             reach=reach, bar_y=bar_y, lean=0.06, leg_spread=0.11, foot_y=seat - 0.03,
+             foot_z=0.58 * s, scale=s, target_tris=280)
+    if t_bot:
+        from vnkit_lib import RM0, hexc
+        bot_c = hexc(bottom) + RM0
+        for i, c in enumerate(sub.fc):
+            if c == bot_c and sub.ft[i] == 0:
+                sub.ft[i] = t_bot
+    _graft(A, sub, m)  # noqa: F821
 
 
 # ============================================================================================= sea-going cargo
@@ -368,7 +368,9 @@ def boat_xuong(A):
     L = 4.5
     half, sheer = hull2(A, L, 1.1, 0.42, "wood", n=16, strakes=3, stern=0.3, bow_rise=0.2, stern_rise=0.12, rocker=0.08,
                         lap=0.012, shell=(0.03, 0.1), alt="wood_weathered", deck="wood_weathered", m=M(0, -0.2, 0))
-    _sh_fig(A, M(0, sheer(0.15) - 0.32, -1.5), W, "#2a2a2c", t_top=1, t_bot=0, hat="nonla")
+    mh_figure(A, top=W, bottom="#2a2a2c", t_top=1, t_bot=0, hat="nonla", gender=0.2,  # noqa: F821
+              arms=((-0.65, 0.15), (-0.65, 0.15)), stoop=0.12, height=1.60,
+              m=M(0, sheer(0.15) - 0.20, -1.5), target_tris=320)  # noqa: F821
     for sx in (1, -1):  # crossed oars (chèo) worked standing, facing forward
         A.add(sweep([(-sx * 0.25, 1.0, -1.1), (sx * 0.5, 0.2, -1.6), (sx * 0.8, -0.1, -1.8)], 0.02, 4), "bamboo_old")
         A.add(box(0.03, 0.12, 0.4), "wood_weathered", M(sx * 0.82, -0.12, -1.85, 0.5, 0, 0))
@@ -413,12 +415,14 @@ def boat_tourist_river(A):
 def boat_trang_an(A):
     L = 6.0
     half, sheer = hull2(A, L, 1.2, 0.45, "#4a5a50", n=16, strakes=2, stern=0.3, bow_rise=0.2, stern_rise=0.12, rocker=0.08,
-                        lap=0.0, shell=(0.02, 0.1), deck="#5a6a5a", rim="#3a4840", m=M(0, -0.22, 0))
-    _sh_fig(A, M(0, sheer(0.1) - 0.32, -2.3), "#3d5a7a", "#2a2a2c", t_top=0, t_bot=0, hat="nonla")
+                        lap=0.005, shell=(0.02, 0.1), deck="#5a6a5a", rim="#3a4840", m=M(0, -0.22, 0))
+    mh_figure(A, top="#3d5a7a", bottom="#2a2a2c", t_top=0, t_bot=0, hat="nonla",  # noqa: F821
+              arms=((-0.70, 0.15), (-0.70, 0.15)), stoop=0.12, height=1.60,
+              m=M(0, sheer(0.1) - 0.22, -2.3), target_tris=300)  # noqa: F821
     for sx in (1, -1):
         A.add(sweep([(sx * 0.25, 0.95, -2.0), (sx * 0.7, 0.2, -1.6), (sx * 0.9, -0.1, -1.4)], 0.02, 4), "wood_weathered")
-    for k, z in enumerate((-0.8, 0.4, 1.6)):  # seated tourists: hulls hide the legs
-        _sh_fig(A, M(0, -0.35, z), "#e8742a", W, t_top=0, t_bot=1, hat=None, s=0.95)
+    for k, z in enumerate((-0.8, 0.4, 1.6)):  # seated tourists inside the hull
+        _sh_seated(A, M(0, 0.02, z), "#e8742a", W, t_top=0, t_bot=1, hat=None, s=0.92, seat=0.08, reach=0.30, bar_y=0.44)
 
 
 # ============================================================================================= port / coast
@@ -484,8 +488,8 @@ def boat_cruise(A):
 def boat_kayak(A):
     L, B = 4.5, 0.8
     _sh_hull(A, L, B, 0.35, 0.12, "paint", tint=1, bow_rise=0.12, stern=0.5, n=10)
-    for k, z in enumerate((-0.9, 0.7)):  # paddlers sit in the hull (legs hidden in it)
-        _sh_fig(A, M(0, -0.3, z), "#e8742a", "#2a2a2c", t_top=0, t_bot=0, hat=None, s=0.9)
+    for k, z in enumerate((-0.9, 0.7)):  # paddlers sit inside the kayak hull
+        _sh_seated(A, M(0, 0.02, z), "#e8742a", "#2a2a2c", t_top=0, t_bot=0, hat=None, s=0.90, seat=0.06, reach=0.34, bar_y=0.45)
         a = 0.35 if k else -0.35  # paddles at opposite strokes
         A.add(cyl(0.02, 0.02, 2.2, 4), "alu", M(0, 0.85, z + 0.35, 0, a, pi / 2))
         for sx in (1, -1):
@@ -509,8 +513,10 @@ def boat_do_ngang(A):
         A.add(box(0.26, 0.08, 0.55), "vinyl", M(x, y + 0.87, z - 0.2), bev=0.03)
         A.add(box(0.55, 0.03, 0.03), "plastic_black", M(x, y + 1.0, z + 0.55))
     for k, (x, z, c) in enumerate(((-0.9, -1.4, "#3d5a7a"), (0.7, -1.6, "#e8e4da"))):
-        _sh_fig(A, M(x, y, z), c, "#2a2a2c", t_top=0, t_bot=0, hat="nonla" if k else None)
-    _sh_fig(A, M(0, y, -L / 2 + 1.0), "#6a5a4a", "#2a2a2c", t_top=0, t_bot=0, hat="nonla")
+        mh_figure(A, top=c, bottom="#2a2a2c", t_top=0, t_bot=0, hat="nonla" if k else None,  # noqa: F821
+                  height=1.62, m=M(x, y, z), target_tris=300)  # noqa: F821
+    mh_figure(A, top="#6a5a4a", bottom="#2a2a2c", t_top=0, t_bot=0, hat="nonla",  # noqa: F821
+              arms=((-0.55, 0.1), (-0.30, 0.1)), height=1.62, m=M(0, y, -L / 2 + 1.0), target_tris=300)  # noqa: F821
     A.add(box(0.35, 0.3, 0.5), "steel_dark", M(0, sheer(0.0) - 0.1, -L / 2 + 0.3), bev=0.03)
     A.add(cyl(0.03, 0.03, 2.4, 6), "steel", M(0, sheer(0.0) - 0.5, -L / 2 - 0.9, pi / 2 - 0.3, 0, 0))
 

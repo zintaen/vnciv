@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-dongxuan.glb.gz",
-  "bytes": 41811,
-  "glb_bytes": 132700,
+  "bytes": 70128,
+  "glb_bytes": 362272,
   "assets": [
    "lma_dongxuan"
   ]
@@ -70,8 +70,8 @@
      71.4
     ]
    ],
-   "verts": 6758,
-   "tris": 3848,
+   "verts": 8276,
+   "tris": 4720,
    "tint": [],
    "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
    "lod": 0,
@@ -128,7 +128,7 @@
      "#c0262c",
      0.5,
      0.0,
-     "plain"
+     "metal"
     ],
     "dx_trim": [
      "#f6f1e4",
@@ -162,33 +162,33 @@
     {
      "level": 0,
      "file": "lma-hn-dongxuan.glb.gz",
-     "tris": 3848,
-     "verts": 6758,
-     "bytes": 41811,
+     "tris": 4720,
+     "verts": 8276,
+     "bytes": 70128,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-dongxuan-l1.glb.gz",
-     "tris": 1924,
-     "verts": 3581,
-     "bytes": 23824,
+     "tris": 2360,
+     "verts": 3900,
+     "bytes": 48940,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-dongxuan-l2.glb.gz",
-     "tris": 768,
-     "verts": 1295,
-     "bytes": 10956,
+     "tris": 944,
+     "verts": 1508,
+     "bytes": 23671,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-dongxuan-l3.glb.gz",
-     "tris": 230,
-     "verts": 326,
-     "bytes": 3115,
+     "tris": 282,
+     "verts": 442,
+     "bytes": 6991,
      "screen": 0
     }
    ]

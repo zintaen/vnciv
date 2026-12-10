@@ -17,7 +17,7 @@
 @landmark("lma_thehuc", "hn", "Q10752403", note="The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
           ao_r=1.5, night="flood")
 def lma_thehuc(A, L):
-    red = mat_add("thehuc_red", "#8c1712", 0.45, 0.0)  # the bridge's lacquer red
+    red = mat_add("thehuc_red", "#8c1712", 0.45, 0.0, "lacquer")  # the bridge's lacquer red
     deck_c = mat_add("thehuc_deck", "#6e4b32", 0.75, 0.0)
     brick = mat_add("dainghien_plaster", "#b9ad94", 0.9, 0.0)  # the gate's weathered lime-washed brick
     ex, ey = 56.2 - L["x"], 181.4 - L["y"]  # the shore end, relative
@@ -42,7 +42,7 @@ def lma_thehuc(A, L):
                      (s, dy(s) + 0.05, side * (W + 0.25)), (s, dy(s) + 0.05, side * (W + 0.15))] for s in ss]), red, B)
         # rails: the handrail (a square sweep) over a diagonal lattice, two crossed strips per half bay (each strip two
         # faces back to back), the fascia's top as the bottom rail; the 棲旭橋 board in the middle bay
-        A.add(sweep([(s, dy(s) + 1.0, side * W) for s in ss], 0.07, 4), red, B)
+        A.add(sweep([(s, dy(s) + 1.0, side * W) for s in ss], 0.07, 16), red, B)
         st = [0.0, s0] + posts + [s1, ss[-1]]
         mid = min(range(len(st) - 1), key=lambda i: abs((st[i] + st[i + 1]) / 2 - (s0 + s1) / 2))
         for i, (a_, b_) in enumerate(zip(st, st[1:])):
@@ -68,13 +68,13 @@ def lma_thehuc(A, L):
     for s in posts:  # the post pairs, cross beams, and arch braces between them
         top = dy(s) - 0.3
         for side in (-1, 1):
-            A.add(cyl(0.16, 0.18, top + 0.6, 6), red, B @ M(s, (top - 0.6) / 2, side * 1.0))
+            A.add(cyl(0.16, 0.18, top + 0.6, 16), red, B @ M(s, (top - 0.6) / 2, side * 1.0))
         A.add(box(0.22, 0.25, 2 * W + 0.6), red, B @ M(s, top - 0.12, 0))
     for a, b in zip(posts, posts[1:]):
         for side in (-1, 1):
             arc = [(a + (b - a) * t, dy(a + (b - a) * t) - 0.3 - 0.55 * (1 - sin(pi * t)), side * (W + 0.2))
                    for t in (0, 1 / 3, 2 / 3, 1.0)]
-            A.add(sweep(arc, 0.07, 4), red, B)
+            A.add(sweep(arc, 0.07, 16), red, B)
     for s in (s0, s1):  # stone abutments at the islet and the shore
         A.add(box(1.2, 1.0, 2 * W + 1.0), "stone_grey", B @ M(s, 0.2, 0))
     # Đài Nghiên: the gate at the shore end (OSM 60.2, 181.65), across the path
@@ -84,15 +84,15 @@ def lma_thehuc(A, L):
     for side in (-1, 1):
         A.add(box(0.7, spring, 1.75), brick, G @ M(0, spring / 2, side * (r_ + 0.875)))
     P = [(-r_ - 1.75, spring), (-r_, spring)]
-    P += [(-r_ * cos(pi * k / 10), spring + r_ * sin(pi * k / 10)) for k in range(1, 10)]
+    P += [(-r_ * cos(pi * k / 20), spring + r_ * sin(pi * k / 20)) for k in range(1, 20)]
     P += [(r_, spring), (r_ + 1.75, spring), (r_ + 1.75, 5.0), (-r_ - 1.75, 5.0)]
     A.add(loft([[(-0.35, y, z) for z, y in P], [(0.35, y, z) for z, y in P]]), brick, G)
     A.add(box(1.0, 0.25, 8.3), "stone_light", G @ M(0, 5.12, 0))  # the cornice (OSM: 8.3 m across)
     A.add(box(0.8, 0.75, 6.4), brick, G @ M(0, 5.62, 0))
     A.add(box(1.0, 0.18, 6.8), "stone_light", G @ M(0, 6.06, 0))
     for k in (-1, 0, 1):  # three frogs carrying the inkslab
-        A.add(sphere(0.2, 8, 5), "stone_dark", G @ M(0.15 * abs(k), 6.3, k * 0.45, 0, 0, 0, 1, 0.7, 1.2))
-    A.add(sphere(0.7, 12, 6, 0.0, 1.0), "stone_dark", G @ M(0, 6.4, 0, 0, 0, 0, 0.6, 0.35, 1.0))  # the half-peach slab
+        A.add(sphere(0.2, 16, 10), "stone_dark", G @ M(0.15 * abs(k), 6.3, k * 0.45, 0, 0, 0, 1, 0.7, 1.2))
+    A.add(sphere(0.7, 20, 10, 0.0, 1.0), "stone_dark", G @ M(0, 6.4, 0, 0, 0, 0, 0.6, 0.35, 1.0))  # the half-peach slab
     # the flanking walls (OSM ways 1220021888 / 1220021889), 2.4 m with a tiled cap
     for wl in WALLS_DN:
         q = pts([c for p in wl for c in p], L)

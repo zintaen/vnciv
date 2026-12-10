@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhathohamlong.glb.gz",
-  "bytes": 32012,
-  "glb_bytes": 83964,
+  "bytes": 170486,
+  "glb_bytes": 611540,
   "assets": [
    "lma_nhathohamlong"
   ]
@@ -12,12 +12,12 @@
    "pack": "lma-hn-nhathohamlong",
    "size": [
     37.13,
-    19.19,
+    19.1,
     53.27
    ],
    "min": [
     -18.532,
-    -0.09,
+    0.0,
     -30.966
    ],
    "foot": [
@@ -26,24 +26,36 @@
      -12.9
     ],
     [
-     -10.3,
+     -10.5,
      -16.9
     ],
     [
-     -10.0,
+     -10.5,
+     -16.9
+    ],
+    [
+     -10.3,
      -17.0
     ],
     [
-     -9.3,
+     -9.5,
      -17.3
     ],
     [
-     -6.6,
+     -6.9,
      -18.5
     ],
     [
      -6.3,
-     -18.7
+     -18.8
+    ],
+    [
+     -6.2,
+     -18.8
+    ],
+    [
+     -6.2,
+     -18.8
     ],
     [
      2.1,
@@ -78,10 +90,6 @@
      26.0
     ],
     [
-     5.5,
-     25.2
-    ],
-    [
      1.2,
      22.9
     ],
@@ -102,8 +110,8 @@
      -5.1
     ]
    ],
-   "verts": 4058,
-   "tris": 2928,
+   "verts": 13930,
+   "tris": 8572,
    "tint": [],
    "note": "Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary",
    "lod": 0,
@@ -211,38 +219,38 @@
    "pack": "lma-hn-nhathohamlong",
    "kind": "kit",
    "class": "landmark",
-   "radius": 29.461,
+   "radius": 29.476,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-nhathohamlong.glb.gz",
-     "tris": 2928,
-     "verts": 4058,
-     "bytes": 32012,
+     "tris": 8572,
+     "verts": 13930,
+     "bytes": 170486,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-nhathohamlong-l1.glb.gz",
-     "tris": 1908,
-     "verts": 3338,
-     "bytes": 27030,
+     "tris": 4286,
+     "verts": 7976,
+     "bytes": 124222,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-nhathohamlong-l2.glb.gz",
-     "tris": 1656,
-     "verts": 2824,
-     "bytes": 23022,
+     "tris": 1714,
+     "verts": 3734,
+     "bytes": 58035,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-nhathohamlong-l3.glb.gz",
-     "tris": 384,
-     "verts": 710,
-     "bytes": 6846,
+     "tris": 514,
+     "verts": 778,
+     "bytes": 12597,
      "screen": 0
     }
    ]

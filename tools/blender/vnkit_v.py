@@ -71,7 +71,7 @@ def veh_congnong(A):
     A.add(box(1.36, 0.34, 0.05), "#6a4426", M(0, 1.0, -1.78))
     for i, (x, z) in enumerate([(0.3, -0.35), (-0.3, -0.35), (0.3, -0.95), (-0.3, -0.95), (0.3, -1.45), (-0.3, -1.45)]):
         A.add(capsule(0.2, 0.3, 8, 4), ["#e2d6b4", "#d8c9a0", "#c9b88a"][i % 3], M(x, 1.05, z, pi / 2, 0, 0, 1, 0.8, 1))
-    rider(A, 0.15, 0.86, reach=0.45, bar_y=1.0, lean=0.05, hat="nonla")  # noqa: F821
+    mh_rider(A, 0.15, 0.86, reach=0.45, bar_y=1.0, lean=0.05, hat="nonla")  # noqa: F821
     head = [(0, 0.95, 1.92)]
     lamps(A, head, [(0.5, 0.95, -1.8), (-0.5, 0.95, -1.8)])
     lit("veh_congnong", head, [(0.5, 0.95, -1.8), (-0.5, 0.95, -1.8)], 0.55)
@@ -96,7 +96,7 @@ def veh_bagac(A):
     head = [(0, 0.9, 1.1)]
     tail = [(0.45, 0.62, -1.26), (-0.45, 0.62, -1.26)]
     lamps(A, head, tail)
-    rider(A, 0.35, 0.82, reach=0.5, bar_y=1.03)  # noqa: F821
+    mh_rider(A, 0.35, 0.82, reach=0.5, bar_y=1.03)  # noqa: F821
     lit("veh_bagac", head, tail, 0.5)
 
 
@@ -121,7 +121,7 @@ def veh_xebo(A):
     A.add(box(1.1, 0.08, 1.6), "#8a5a2e", M(0, 0.9, -1.0))
     A.add(box(0.9, 0.08, 0.08), "#6a4426", M(0, 1.4, 1.0))  # yoke
     A.add(loft([[(0.58 * cos(a), 0.95 + 0.75 * sin(a), z) for a in [i * pi / 8 for i in range(9)]] for z in (-1.75, -0.45)]), "#c9a86a")
-    rider(A, -0.2, 0.95, reach=0.4, bar_y=1.0, lean=0.0, hat="nonla")  # noqa: F821 (hands on the reins)
+    mh_rider(A, -0.2, 0.95, reach=0.4, bar_y=1.0, lean=0.0, hat="nonla")  # noqa: F821 (hands on the reins)
     LIGHTS["veh_xebo"] = {"head": [], "tail": [], "left": [], "right": []}
 
 
@@ -183,11 +183,7 @@ def veh_moto_peach(A):
 
 def pillion(A, shirt="#e8e4da", helmet="#d8483a"):
     """A passenger sitting behind the rider, hands on the knees."""
-    A.add(capsule(0.18, 0.24, 10, 4), shirt, M(0, 1.15, -0.72, -0.1, 0, 0, 1, 1, 0.82))
-    A.add(sphere(0.16, 10, 7), SKIN, M(0, 1.62, -0.7))  # noqa: F821
-    A.add(sphere(0.185, 10, 7, y0=-0.05), helmet, M(0, 1.66, -0.72, -0.2))
-    for sx in (1, -1):
-        A.add(sweep([(sx * 0.12, 0.88, -0.78), (sx * 0.16, 0.9, -0.45), (sx * 0.2, 0.4, -0.38)], [0.075, 0.07, 0.06], 6), "#2f3a4f")
+    mh_pillion(A, -0.72, 0.8, shirt=shirt, helmet=helmet, t=0)  # noqa: F821
 
 
 @asset("veh_xeom", PACK, note="xe ôm: an underbone with its rider (faded jacket = paint B) and a passenger; paint A = body")
@@ -201,7 +197,7 @@ def veh_xeom(A):
        "passenger; paint A = body")
 def veh_ridehail(A):
     scooter_body(A)  # noqa: F821
-    rider(A, -0.3, 0.8, "#3a3f48", reach=0.88, bar_y=1.04)  # noqa: F821
+    mh_rider(A, -0.3, 0.8, "#3a3f48", reach=0.88, bar_y=1.04)  # noqa: F821
     pillion(A, "#d24a7a", "#f4f1e8")
     lit("veh_ridehail", *BIKE_L)
 
@@ -212,14 +208,14 @@ def veh_courier(A):
     scooter_body(A)  # noqa: F821
     A.add(box(0.5, 0.48, 0.5), W, M(0, 1.2, -0.68), tint=2, bev=0.05)  # noqa: F821
     A.add(box(0.51, 0.03, 0.51), "#c9c2b0", M(0, 1.42, -0.68))
-    rider(A, -0.25, 0.8, reach=0.85, bar_y=1.04)  # noqa: F821
+    mh_rider(A, -0.25, 0.8, reach=0.85, bar_y=1.04)  # noqa: F821
     lit("veh_courier", *BIKE_L)
 
 
 @asset("veh_rain_scooter", PACK, note="scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body")
 def veh_rain_scooter(A):
     scooter_body(A)  # noqa: F821
-    rider(A, -0.3, 0.8, "#e8e4da", reach=0.88, bar_y=1.04)  # noqa: F821
+    mh_rider(A, -0.3, 0.8, "#e8e4da", reach=0.88, bar_y=1.04)  # noqa: F821
     A.add(lathe([(0.5, 0.0), (0.42, 0.35), (0.22, 0.75), (0.0, 0.85)], 12), W, M(0, 0.85, -0.25, 0, 0, 0, 1, 1, 1.15), tint=2)  # noqa: F821
     A.add(box(0.62, 0.04, 0.62), W, M(0, 1.0, 0.45, 0.45, 0, 0), tint=2)  # noqa: F821 the front flap
     A.add(sphere(0.22, 10, 7, y0=-0.2), W, M(0, 1.72, -0.28), tint=2)  # noqa: F821 hood over the helmet

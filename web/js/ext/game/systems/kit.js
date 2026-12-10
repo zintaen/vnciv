@@ -2,13 +2,93 @@
 // (kput) and rebucketed by distance band and view wedge as the camera moves (kbucket); farSet / farFill keep a static
 // mesh's instances within FAR_R of the player; pool: an instanced mesh refilled every frame (vehicles, people,
 // animals). The kit houses and blocks are the houses system's (systems/houses.js kitHouse, kitBlock).
-import { DynamicDrawUsage, InstancedBufferAttribute, MeshLambertMaterial, Vector3 } from "../../../vendor/three/three.module.js";
+import { BatchedMesh, BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { lodBands, lodFade } from "../look/lod.js";
-import { getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
+import { wear } from "../look/shade.js";
+import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed } from "../world/materials.js";
 import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
 import { frontProps, frontKey, frontOrder } from "../world/place.js";
+
+const batchGeos = new WeakMap();
+let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Float32Array(0);
+function defaultRm(n) {
+  const need = n * 2;
+  if (rmSlab.length < need) { rmSlab = new Uint8Array(Math.max(need, 4096)); rmSlab.fill(204); for (let i = 1; i < rmSlab.length; i += 2) rmSlab[i] = 0; }
+  return new BufferAttribute(rmSlab.subarray(0, need), 2, true);
+}
+function defaultUv(n) {
+  const need = n * 2;
+  if (uvSlab.length < need) uvSlab = new Float32Array(Math.max(need, 4096));
+  return new BufferAttribute(uvSlab.subarray(0, need), 2);
+}
+function defaultTan(n) {
+  const need = n * 4;
+  if (tanSlab.length < need) { tanSlab = new Float32Array(Math.max(need, 8192)); for (let i = 0; i < tanSlab.length; i += 4) { tanSlab[i] = 1; tanSlab[i + 3] = 1; } }
+  return new BufferAttribute(tanSlab.subarray(0, need), 4);
+}
+function sliceGeo(src, gr, textured) {
+  const totalV = src.attributes.position.count;
+  if (!gr && !textured) {
+    const a = src.attributes;
+    if (a.rm && !a.uv && !a.tangent && !a.wind && !a.surf) return src;
+    const g = new BufferGeometry();
+    for (const k of ["position", "normal", "color", "tint"]) g.setAttribute(k, a[k]);
+    g.setAttribute("rm", a.rm || defaultRm(totalV));
+    g.setIndex(src.index);
+    g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+    return g;
+  }
+  let min = 0, max = totalV - 1;
+  if (gr && src.index) {
+    const arr = src.index.array;
+    min = Infinity; max = -1;
+    for (let i = gr.start, end = gr.start + gr.count; i < end; i++) { const v = arr[i]; if (v < min) min = v; if (v > max) max = v; }
+    if (min > max) { min = 0; max = 0; }
+  }
+  const n = max - min + 1, g = new BufferGeometry();
+  const sub = (a) => (min === 0 && max === totalV - 1 ? a : new BufferAttribute(a.array.subarray(min * a.itemSize, (max + 1) * a.itemSize), a.itemSize, a.normalized));
+  for (const k of ["position", "normal", "color", "tint"]) g.setAttribute(k, sub(src.attributes[k]));
+  g.setAttribute("rm", src.attributes.rm ? sub(src.attributes.rm) : defaultRm(n));
+  if (textured) {
+    g.setAttribute("uv", src.attributes.uv ? sub(src.attributes.uv) : defaultUv(n));
+    g.setAttribute("tangent", src.attributes.tangent ? sub(src.attributes.tangent) : defaultTan(n));
+  }
+  if (gr && src.index) {
+    if (min === 0) {
+      g.setIndex(new BufferAttribute(src.index.array.subarray(gr.start, gr.start + gr.count), 1));
+    } else {
+      const srcArr = src.index.array, out = n <= 65536 ? new Uint16Array(gr.count) : new Uint32Array(gr.count);
+      for (let i = 0; i < gr.count; i++) out[i] = srcArr[gr.start + i] - min;
+      g.setIndex(new BufferAttribute(out, 1));
+    }
+  } else {
+    g.setIndex(src.index);
+  }
+  g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
+  return g;
+}
+function matSig(m) {
+  if (!m || (!m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.aoMap && !m.alphaTest && !m.side)) return "kit";
+  return `${m.map?.userData?.uri || m.map?.uuid || ""}|${m.normalMap?.userData?.uri || m.normalMap?.uuid || ""}|${m.roughnessMap?.userData?.uri || m.roughnessMap?.uuid || ""}|${m.alphaTest || 0}|${m.side || 0}`;
+}
+function batchParts(key0, src) {
+  const cacheKey = src.attributes.position;
+  let parts = batchGeos.get(cacheKey);
+  if (parts) return parts;
+  const gs = src.groups, ms = src.userData?._mats;
+  if (gs?.length && ms?.length) {
+    parts = gs.map((gr, gi) => {
+      const gm = ms[gr.materialIndex], mKey = matSig(gm);
+      return { partKey: `${key0}#${gi}`, mKey, gm: mKey === "kit" ? null : gm, geo: sliceGeo(src, gr, mKey !== "kit") };
+    });
+  } else {
+    parts = [{ partKey: key0, mKey: "kit", gm: null, geo: sliceGeo(src, null, false) }];
+  }
+  batchGeos.set(cacheKey, parts);
+  return parts;
+}
 
 register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   const { gpu, scene, camera, renderer, sun, SH, bgeo, poles, surface } = w;
@@ -27,9 +107,28 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   // G1.7: the big-city blocks (geom.js `blocks`: shophouse blocks, glass towers, colonial-era facades) within BLOCK_R,
   // nearest first, up to BLOCK_COST facade modules
   const hasMid = !!getAsset("mr_shop"), kitHouses = !getAsset("no_shop") ? [] : bgeo.kit, kitBlocks = hasMid ? bgeo.blocks : [];
-  const kmat0 = holed(new MeshLambertMaterial({ vertexColors: true }), "kit"), kmat = gpu ? gpu.nodeOf(kmat0) : kmat0; // (WebGPU: its node version, gpu.js)
+  const kmat0 = holed(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.0 }), "kit"), kmat = gpu ? gpu.nodeOf(kmat0) : kmat0; // (WebGPU: its node version, gpu.js)
   const kits = new Map(); // asset → {name, buf}
-  const kms = new Map(); // asset@level → {m, cap} (its instanced mesh)
+  const kms = new Map(); // asset@level → {m, cap} (WebGPU fallback)
+  const batches = new Map(), trimMats = new Map(); // `${s}|${mKey}` → BatchedMesh consolidator
+  function batchMat(mKey, gm) {
+    if (mKey === "kit") return kmat0;
+    let m = trimMats.get(mKey);
+    if (m) return m;
+    m = new MeshStandardMaterial({
+      name: gm.name, vertexColors: true, map: gm.map || null, normalMap: gm.normalMap || null,
+      roughnessMap: gm.roughnessMap || null, metalnessMap: gm.metalnessMap || null,
+      aoMap: gm.aoMap || null, aoMapIntensity: gm.aoMapIntensity ?? 1,
+      alphaTest: gm.alphaTest || 0, side: gm.side || 0,
+      roughness: gm.roughness ?? 0.8, metalness: gm.metalness ?? 0.0,
+    });
+    if (gm.color) m.color.copy(gm.color);
+    if (gm.normalScale) m.normalScale.copy(gm.normalScale);
+    m.userData.pbr = { roughness: m.roughness, metalness: m.metalness };
+    holed(m, "kit");
+    trimMats.set(mKey, m);
+    return m;
+  }
   const kput = (name, x, y, z, yaw, sx, sy, sz, a, b) => {
     let o = kits.get(name);
     if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, buf: [] })); }
@@ -69,11 +168,58 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     }
     kbAt[0] = Infinity; kbucket();
   }
+  const bPick = new Map(); // `${s}|${mKey}` → { s, mKey, gm, list: [], need: Map<partKey, geo> }
+  function ensureBatch(bKey, s, mKey, gm, needInst, neededParts) {
+    let b = batches.get(bKey);
+    let addV = 0, addI = 0;
+    for (const [partKey, g] of neededParts) {
+      if (b && b.geoIds.has(partKey)) continue;
+      addV += g.attributes.position.count;
+      addI += g.index ? g.index.count : g.attributes.position.count;
+    }
+    if (!b) {
+      const mat0 = batchMat(mKey, gm), mat = wear(mat0, w.lodTier !== "clean");
+      const maxInst = Math.max(mKey === "kit" ? 512 : (gm?.alphaTest ? 128 : 256), Math.ceil(needInst * 1.4) + 16);
+      const baseV = mKey === "kit" ? 48000 : (gm?.alphaTest ? 4096 : 16384);
+      const baseI = mKey === "kit" ? 192000 : (gm?.alphaTest ? 12288 : 49152);
+      const maxV = Math.max(baseV, Math.ceil(addV * 1.5) + 4096);
+      const maxI = Math.max(baseI, Math.ceil(addI * 1.5) + 12288);
+      const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
+      mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
+      mesh.receiveShadow = true; mesh.userData.cast0 = !!s; mesh.castShadow = !!s && w.lodTier !== "clean";
+      const bd = batchTexture(maxInst);
+      mesh.userData.batchData = bd.tex; mesh.userData.uBatchData = bd.tex;
+      scene.add(mesh);
+      b = { mesh, mat0, s, mKey, bd, cap: maxInst, instCount: 0, used: 0, geoIds: new Map() };
+      batches.set(bKey, b);
+    } else {
+      if (b.mesh.unusedVertexCount < addV || b.mesh.unusedIndexCount < addI) {
+        const curV = b.mesh._maxVertexCount - b.mesh.unusedVertexCount;
+        const curI = b.mesh._maxIndexCount - b.mesh.unusedIndexCount;
+        b.mesh.setGeometrySize(Math.max(b.mesh._maxVertexCount, Math.ceil((curV + addV) * 1.5)), Math.max(b.mesh._maxIndexCount, Math.ceil((curI + addI) * 1.5)));
+      }
+      if (needInst > b.cap) {
+        const nextCap = Math.ceil(needInst * 1.4) + 16;
+        b.mesh.setInstanceCount(nextCap);
+        const nextBd = batchTexture(nextCap);
+        nextBd.data.set(b.bd.data.subarray(0, Math.min(b.bd.data.length, nextBd.data.length)));
+        b.bd.tex.dispose();
+        b.bd = nextBd;
+        b.mesh.userData.batchData = nextBd.tex; b.mesh.userData.uBatchData = nextBd.tex;
+        b.cap = nextCap;
+      }
+    }
+    for (const [partKey, g] of neededParts) {
+      if (!b.geoIds.has(partKey)) b.geoIds.set(partKey, b.mesh.addGeometry(g));
+    }
+    return b;
+  }
   function kbucket() {
     const cx = camera.position.x, cz = camera.position.z;
     if (Math.hypot(cx - kbAt[0], cz - kbAt[1]) < KB_STEP && !turned(kbAt)) return;
     kbAt[0] = cx; kbAt[1] = cz; kbAt[2] = wedgeNow();
-    const used = new Set(), fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
+    const used = gpu ? null : new Set(), fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
+    if (!gpu) for (const bucket of bPick.values()) { bucket.list.length = 0; bucket.need.clear(); }
     for (const o of kits.values()) {
       const n = o.n || 0, X = o.mx, e = lodEntry(o.name), cfg = { fovY, viewH, tier: w.lodTier, minD: LOD_MIN_D };
       const bands = e ? lodBands(e, cfg) : [{ level: 0, from: 0, to: Infinity }];
@@ -92,8 +238,24 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       for (const b of bands) {
         const key0 = b.level ? `${o.name}@${b.level}` : o.name, fade = e ? lodFade(b) : NOFADE;
         const lo = b.from * 0.9 - KB_STEP, hi = b.to * 1.1 + KB_STEP;
-        // two meshes per level: the instances inside the shadow box cast, the rest do not (the shadow pass then draws
-        // only what can reach the shadow map)
+        if (!gpu) {
+          const parts = batchParts(key0, getAsset(key0).geometry);
+          for (let i = 0; i < n; i++) {
+            const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+            if (d >= lo && d < hi && inWedge(dx, dz, d)) {
+              const s = cast && inShadow(X[i * 16 + 12], X[i * 16 + 14]) ? 1 : 0;
+              for (let pi = 0; pi < parts.length; pi++) {
+                const pt = parts[pi], bKey = `${s}|${pt.mKey}`;
+                let bucket = bPick.get(bKey);
+                if (!bucket) bPick.set(bKey, (bucket = { s, mKey: pt.mKey, gm: pt.gm, list: [], need: new Map() }));
+                bucket.list.push(pt.partKey, o, i, fade);
+                if (!bucket.need.has(pt.partKey)) bucket.need.set(pt.partKey, pt.geo);
+              }
+            }
+          }
+          continue;
+        }
+        // WebGPU fallback: two InstancedMeshes per level
         const pick = [[], []];
         for (let i = 0; i < n; i++) {
           const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
@@ -103,10 +265,14 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
           const key = s ? `${key0}|s` : key0, list = pick[s];
           let k = kms.get(key);
           if (!k) kms.set(key, (k = { m: null, cap: 0 }));
-          if (list.length > k.cap) { // grow (a new geometry over the kit's shared buffers, with room for its paints and fades)
+          if (list.length > k.cap) {
             if (k.m) { scene.remove(k.m); k.m.geometry.dispose(); k.m.dispose(); }
             k.cap = Math.ceil(list.length * 1.4) + 8;
-            k.m = instanced(getAsset(key0).geometry, kmat, k.cap, !!s);
+            const asset = getAsset(key0);
+            const mat = asset.geometry.userData?._mats?.length ? asset.material : kmat;
+            k.m = instanced(asset.geometry, mat, k.cap, !!s);
+            if (Array.isArray(k.m.material)) k.m.material = k.m.material.map((m) => gpu.nodeOf(m, k.m));
+            else k.m.material = gpu.nodeOf(k.m.material, k.m);
             k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
             k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= w.lodTier !== "clean"; scene.add(k.m);
           }
@@ -119,7 +285,40 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         }
       }
     }
-    for (const [key, k] of kms) if (!used.has(key) && k.m) { k.m.count = 0; k.m.visible = false; }
+    if (gpu) {
+      for (const [key, k] of kms) if (!used.has(key) && k.m) { k.m.count = 0; k.m.visible = false; }
+      return;
+    }
+    for (const [bKey, bucket] of bPick) {
+      const list = bucket.list, count = list.length / 4;
+      if (!count) {
+        const b = batches.get(bKey);
+        if (b) { for (let j = 0; j < b.used; j++) b.mesh.setVisibleAt(j, false); b.used = 0; b.mesh.visible = false; }
+        continue;
+      }
+      const b = ensureBatch(bKey, bucket.s, bucket.mKey, bucket.gm, count, [...bucket.need.entries()]);
+      const m = b.mesh, mData = m._matricesTexture.image.data, dArr = b.bd.data;
+      while (b.instCount < count) { m.addInstance(0); b.instCount++; }
+      for (let j = 0; j < count; j++) {
+        const q = j * 4, partKey = list[q], o = list[q + 1], i = list[q + 2], fade = list[q + 3], gid = b.geoIds.get(partKey);
+        m.setGeometryIdAt(j, gid);
+        m.setVisibleAt(j, true);
+        mData.set(o.mx.subarray(i * 16, i * 16 + 16), j * 16);
+        const bo = j * 16;
+        dArr[bo] = o.pa[i * 3]; dArr[bo + 1] = o.pa[i * 3 + 1]; dArr[bo + 2] = o.pa[i * 3 + 2]; dArr[bo + 3] = 1;
+        dArr[bo + 4] = o.pb[i * 3]; dArr[bo + 5] = o.pb[i * 3 + 1]; dArr[bo + 6] = o.pb[i * 3 + 2]; dArr[bo + 7] = 1;
+        dArr[bo + 8] = fade[0]; dArr[bo + 9] = fade[1]; dArr[bo + 10] = fade[2]; dArr[bo + 11] = fade[3];
+      }
+      for (let j = count; j < b.used; j++) m.setVisibleAt(j, false);
+      b.used = count;
+      m.visible = true;
+      m._matricesTexture.needsUpdate = true;
+      b.bd.tex.needsUpdate = true;
+    }
+    for (const [bKey, b] of batches) if (!bPick.has(bKey)) {
+      for (let j = 0; j < b.used; j++) b.mesh.setVisibleAt(j, false);
+      b.used = 0; b.mesh.visible = false;
+    }
   }
   /** Instances of a static mesh within FAR_R of the player only (refilled by relay()): keeps its full set aside. */
   const farSets = [];
@@ -145,38 +344,73 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     }
   }
   const kitStats = { houses: 0, blocks: 0, modules: 0, r: 0, poles: 0 };
+  const hBuf = { d2: new Float64Array(0), ord: new Int32Array(0) };
+  const bBuf = { d2: new Float64Array(0), ord: new Int32Array(0) };
+  const poleSet = new Set();
+  let poleTopI = new Int32Array(64), poleTopD = new Float64Array(64);
+  function fillNear(buf, list, R, x, y) {
+    if (buf.d2.length < list.length) { buf.d2 = new Float64Array(list.length); buf.ord = new Int32Array(list.length); }
+    const d2Arr = buf.d2, ord = buf.ord, r2 = (R + 30) ** 2;
+    let count = 0;
+    for (let i = 0; i < list.length; i++) {
+      const o = list[i], d2 = (o.x - x) ** 2 + (o.y - y) ** 2;
+      if (d2 < r2) { d2Arr[i] = d2; ord[count++] = i; }
+    }
+    ord.subarray(0, count).sort((a, b) => d2Arr[a] - d2Arr[b]);
+    return count;
+  }
+  const cutDist = (buf, len, n, R) => (n < len ? (n ? (Math.sqrt(buf.d2[buf.ord[n - 1]]) + Math.sqrt(buf.d2[buf.ord[n]])) / 2 : Math.sqrt(buf.d2[buf.ord[0]]) - 0.01) : R + 30);
   function relay(x, y) {
     const { clutter, fillTanks, poleFar, FAR_R } = w;
     if (w.kitAt && Math.hypot(x - w.kitAt[0], y - w.kitAt[1]) < 40) return;
     w.kitAt = [x, y];
-    const near = (list, R) => { const c = []; for (let i = 0; i < list.length; i++) { const o = list[i], d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < (R + 30) ** 2) c.push([d, i]); } return c.sort((a, b) => a[0] - b[0]); };
-    const cut = (c, n, R) => (n < c.length ? (n ? (Math.sqrt(c[n - 1][0]) + Math.sqrt(c[n][0])) / 2 : Math.sqrt(c[0][0]) - 0.01) : R + 30); // halfway to the first one left out
-    const c = near(kitHouses, KIT_R), cb = near(kitBlocks, BLOCK_R);
+    const hc = fillNear(hBuf, kitHouses, KIT_R, x, y), bc = fillNear(bBuf, kitBlocks, BLOCK_R, x, y);
     let n = 0, nb = 0, cost = 0;
-    while (n < c.length && n < KIT_CAP && c[n][0] < KIT_R * KIT_R) n++;
-    while (nb < cb.length && cb[nb][0] < BLOCK_R * BLOCK_R && cost + blockCost(kitBlocks[cb[nb][1]]) <= BLOCK_COST) cost += blockCost(kitBlocks[cb[nb++][1]]);
-    const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cut(c, n, KIT_R), cut(cb, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
+    const kr2 = KIT_R * KIT_R, br2 = BLOCK_R * BLOCK_R;
+    while (n < hc && n < KIT_CAP && hBuf.d2[hBuf.ord[n]] < kr2) n++;
+    while (nb < bc && bBuf.d2[bBuf.ord[nb]] < br2 && cost + blockCost(kitBlocks[bBuf.ord[nb]]) <= BLOCK_COST) cost += blockCost(kitBlocks[bBuf.ord[nb++]]);
+    const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cutDist(hBuf, hc, n, KIT_R), cutDist(bBuf, bc, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
     let nh = 0, nbk = 0;
     clutter?.reset();
-    for (let q = 0; q < n && c[q][0] < r2; q++, nh++) kitHouse(w, kitHouses[c[q][1]]);
-    for (let q = 0; q < nb && cb[q][0] < r2; q++, nbk++) kitBlock(w, kitBlocks[cb[q][1]]);
+    for (let q = 0; q < n && hBuf.d2[hBuf.ord[q]] < r2; q++, nh++) kitHouse(w, kitHouses[hBuf.ord[q]]);
+    for (let q = 0; q < nb && bBuf.d2[bBuf.ord[q]] < r2; q++, nbk++) kitBlock(w, kitBlocks[bBuf.ord[q]]);
     KITU.uKit.value.set(x, y, r);
     fillTanks(x, y, r, FAR_R * 0.45);
     // poles: the kit's model for the nearest ones, the light one for the rest
-    let np = 0;
-    const kitPole = getAsset("pole_transformer") ? poles.map((p, i) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, i]).filter((d) => d[0] < POLE_R * POLE_R).sort((a, b) => a[0] - b[0]).slice(0, POLE_CAP) : [];
-    const isKit = new Set(kitPole.map((d) => d[1]));
-    poles.forEach(([px, py, hd], i) => {
-      if (isKit.has(i)) { kput("pole_transformer", px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
-      if (Math.hypot(px - x, py - y) > FAR_R) return;
+    let np = 0, topLen = 0;
+    poleSet.clear();
+    if (getAsset("pole_transformer") && POLE_CAP > 0) {
+      if (poleTopI.length < POLE_CAP) { poleTopI = new Int32Array(POLE_CAP); poleTopD = new Float64Array(POLE_CAP); }
+      const pr2 = POLE_R * POLE_R;
+      for (let i = 0; i < poles.length; i++) {
+        const p = poles[i], d2 = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+        if (d2 >= pr2) continue;
+        if (topLen < POLE_CAP || d2 < poleTopD[topLen - 1]) {
+          let pos = topLen < POLE_CAP ? topLen++ : POLE_CAP - 1;
+          while (pos > 0 && d2 < poleTopD[pos - 1]) {
+            poleTopD[pos] = poleTopD[pos - 1];
+            poleTopI[pos] = poleTopI[pos - 1];
+            pos--;
+          }
+          poleTopD[pos] = d2;
+          poleTopI[pos] = i;
+        }
+      }
+      for (let k = 0; k < topLen; k++) poleSet.add(poleTopI[k]);
+    }
+    for (let i = 0; i < poles.length; i++) {
+      const p = poles[i], px = p[0], py = p[1], hd = p[2];
+      if (poleSet.has(i)) { kput("pole_transformer", px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); continue; }
+      if (Math.hypot(px - x, py - y) > FAR_R) continue;
       tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
-    });
+    }
     farFill(x, y);
     w.signs?.relay(x, y, kput);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
-    const mods = [...kits.values()].reduce((s, o) => s + o.buf.length / 9, 0);
+    let mods = 0;
+    for (const o of kits.values()) mods += o.buf.length / 9;
     kflush(); clutter?.flush();
-    Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: isKit.size });
+    Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: poleSet.size });
   }
   function pool(g, mat, cap, blob = true) { // (blob: a soft contact shadow under each instance, systems/blobs.js)
     const m = instanced(g, mat, cap);
@@ -206,8 +440,22 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     draw: kbucket,
     view: (x, y) => relay(x, y),
     follow: (x, y) => relay(x, y), // (off the square: the street tiles' signs and plates, world/signs.js more)
+    setDay({ lit }) { KIT_NIGHT.uLamps.value = lit; },
     levels() { kbAt[0] = Infinity; },
     levelsOn() { kbAt[0] = Infinity; },
-    lodTier: ranges,
+    lodTier() {
+      ranges();
+      for (const b of batches.values()) {
+        b.mesh.castShadow = !!b.s && w.lodTier !== "clean";
+        if (!gpu) b.mesh.material = wear(b.mat0, w.lodTier !== "clean");
+      }
+    },
+    dispose() {
+      for (const b of batches.values()) { scene.remove(b.mesh); b.mesh.dispose(); b.bd.tex.dispose(); }
+      batches.clear();
+      kmat0.dispose();
+      for (const m of trimMats.values()) m.dispose();
+      trimMats.clear();
+    },
   };
 } });

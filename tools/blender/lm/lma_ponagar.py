@@ -67,4 +67,4 @@ def lma_ponagar(A, L):
     for i in range(6):
         for s in (-1, 1):
             x = mx - 10.0 + i * 4.0
-            A.add(cyl(0.28, 0.3, 2.4, 8, pi / 8), top, M(x, 0.8 + 1.2, mz + s * 5.0), flat=True)
+            A.add(cyl(0.28, 0.3, 2.4, 16), top, M(x, 0.8 + 1.2, mz + s * 5.0))

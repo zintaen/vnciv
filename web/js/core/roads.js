@@ -26,7 +26,7 @@ export function signInfo(raw) {
   return { code, value, ...g };
 }
 
-/** The scene's road document → {nodes [{x, y, e: [edge ids], ctrl?}], edges [{id, a, b, pts (Float64Array flat),
+/** The scene's road document → {nodes [{x, y, e: [edge ids], ctrl?, cross?}], edges [{id, a, b, pts (Float64Array flat),
  *  cum, len, cls (0–7), flags, oneway (+1 a→b only, −1 b→a only, 0 both), lanes, lanesF, lanesB, maxspeed (km/h or 0
  *  per direction: maxF, maxB), width (m, the OSM width tag, 0 = none), layer, name, ref, osm}], restr Map("from:node" → [{to, kind, scope}]), signs, plates,
  *  strings, doc}. `keep(cls, flags)` filters edges (default: all).
@@ -54,7 +54,7 @@ export function decodeRoads(doc, keep = () => true) {
     map[k] = e.id;
     edges.push(e); nodes[a].e.push(e.id); if (b !== a) nodes[b].e.push(e.id);
   });
-  for (const [n, kind] of doc.ctrl) nodes[n].ctrl = CTRL[kind];
+  for (const [n, kind, sub] of doc.ctrl) { nodes[n].ctrl = CTRL[kind]; if (sub != null) nodes[n].cross = sub; } // (a crossing's crossing=*: 1 marked, 2 unmarked, 3 signals, 0 untagged)
   const restr = new Map();
   for (const [f, n, t, kind, scope = null] of doc.restrictions) {
     if (map[f] < 0 || map[t] < 0) continue;

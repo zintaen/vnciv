@@ -694,6 +694,14 @@
     "fish_cages"
    ]
   },
+  "signals": {
+   "file": "signals.glb.gz",
+   "bytes": 3497,
+   "glb_bytes": 8776,
+   "assets": [
+    "traffic_light"
+   ]
+  },
   "street2": {
    "file": "street2.glb.gz",
    "bytes": 246682,
@@ -17543,6 +17551,47 @@
    "note": "góc trà đá vỉa hè: a low wooden bench-table with a big insulated tea jug, glasses of iced tea, a plate of roasted peanuts and a jar of sweets, a bamboo water pipe, and four low stools; paint A = stools",
    "pbr": true
   },
+  "traffic_light": {
+   "pack": "signals",
+   "size": [
+    0.5,
+    3.3,
+    0.55
+   ],
+   "min": [
+    -0.25,
+    0.0,
+    -0.15
+   ],
+   "verts": 352,
+   "tris": 272,
+   "tint": [],
+   "note": "đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a grey side post, black housing with visors, ~3.3 m; lights = the lens centres the run time lights by phase",
+   "lights": {
+    "red": [
+     [
+      0,
+      3.02,
+      0.29
+     ]
+    ],
+    "yellow": [
+     [
+      0,
+      2.72,
+      0.29
+     ]
+    ],
+    "green": [
+     [
+      0,
+      2.42,
+      0.29
+     ]
+    ],
+    "r": 0.105
+   }
+  },
   "train_se": {
    "pack": "culture-rail",
    "size": [
@@ -27235,6 +27284,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 8104249,
+ "total_bytes": 8107746,
  "lod": "lod.json"
 }

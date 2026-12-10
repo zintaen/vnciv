@@ -17,6 +17,7 @@ import { kitInfo, onLevels, WIND, lodRest } from "./assets.js";
 import { heightAt, along } from "./logic.js";
 import { loadTextures, skyDome } from "./world/materials.js";
 import { setKtxRenderer } from "./world/ktx2.js";
+import { loadDetail } from "./lmdraw.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { vehicleGeo } from "./world/meshes.js";
 import { fitScene } from "./world/streets.js";
@@ -165,6 +166,7 @@ export async function buildWorld(C, opts) {
   function setLodTier(t) {
     if (t === w.lodTier) return;
     w.lodTier = t; for (const x of on("lodTier")) x.lodTier(t, w); w.kitAt = null;
+    if (w.levelsOn) { loadDetail(t !== "clean"); w.applyTex?.(t === "clean"); }
     // clean: only the buildings and landmarks cast shadows (the small instanced things do not)
     scene.traverse((o) => { if (!o.isInstancedMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = o.userData.cast0 && t !== "clean"; });
     if (w.lastView) view(...w.lastView, true);
@@ -238,7 +240,7 @@ export async function buildWorld(C, opts) {
   const solidAt = (x, y, r, z, skip = null, fx = x, fy = y) => z < 0.05 ? solid(x, y, r, skip, null, fx, fy, true) : walk.top(x, y, r) > z + 0.5 ||
     (z < 8 && (!!w.sp?.occ?.hit(x, y, r, (k) => k !== skip) || (!!w.far?.solid && (Math.abs(x) > half || Math.abs(y) > half) && w.far.solid(x, y, r)))) ||
     (z < 2 && (!!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy)));
-  return { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: w.follow, setTraffic: w.setTraffic, setSignals: w.setSignals, crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  return { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
 }
 
 // The lifecycle's own stage between the systems that build the scene and those that wait for its first frame (the
@@ -254,19 +256,43 @@ register("scene", { id: "gate", order: 980, build(w) {
   const offLevels = onLevels(() => { if (w.disposed) return; let need = false; for (const x of on("levels")) need = x.levels(w) || need; if (need) w.kitLife(); });
   w.disposables.push({ dispose: offLevels });
   gate.then(() => { w.levelsOn = true; for (const x of on("levelsOn")) x.levelsOn(w); });
-  const ready = inited.then(() => gate).then(() => loadTextures(renderer)).then((T) => {
+  gate.then(() => loadDetail(w.lodTier !== "clean")); // the surface atlas of the streets and landmarks (lmdraw.js), after the first frame
+  for (const [m, , mode] of w.texUse) if (mode === 1 && !("realMap" in m.userData)) m.userData.realMap = m.map;
+  const realStreet = { walk: null, road: null };
+  let cleanTexP = null, cleanStreet = null;
+  const pullTex = (clean) => loadTextures(renderer, clean).then((T) => {
     if (w.disposed) return;
     for (const [m, name, mode] of w.texUse) {
       const t = T[name];
       if (!t?.albedo) continue;
       const own = (x, rep2) => { const c = keep(x.clone()); if (rep2) c.repeat.set(rep2, rep2); return c; };
-      if (mode === 1) { m.map = own(t.albedo); if (t.normal) { m.normalMap = own(t.normal); m.normalScale.set(0.8, 0.8); } }
-      else if (mode === 2 && t.normal) { m.normalMap = own(t.normal, 13); m.normalScale.set(0.6, 0.6); } // facade uv: one unit ≈ 26 m
-      else if (mode === 3) m.roughnessMap = own(t.albedo, 4.4);
-      m.needsUpdate = true;
+      if (mode === 1 && !m.userData.cleanMap) m.userData.cleanMap = own(t.albedo);
+      else if (mode === 3 && !m.roughnessMap) { m.roughnessMap = own(t.albedo, 4.4); m.needsUpdate = true; } // (the glass; every other surface on real: the atlas, lmdraw.js surfaced)
+    }
+    // the street tiles' sidewalks and carriageways wear the same (detail/draw.js: no seam at the square's edge)
+    if (clean) {
+      const st = (n) => T[n]?.albedo ? { map: keep(T[n].albedo.clone()), normalMap: T[n].normal ? keep(T[n].normal.clone()) : null } : null;
+      cleanStreet ||= { walk: st("paving"), road: st("asphalt") };
     }
     for (const t of Object.values(T)) for (const x of Object.values(t)) x.dispose();
-  }).catch((e) => console.warn("game: textures", e)).then(() => { if (gpu && !w.disposed) gpu.nodeify(scene); });
+  }).catch((e) => console.warn("game: textures", e));
+  w.applyTex = (clean) => {
+    if (clean && !cleanTexP) cleanTexP = pullTex(true).then(() => { if (!w.disposed && w.lodTier === "clean") swapMaps(true); });
+    else swapMaps(clean);
+  };
+  const swapMaps = (clean) => {
+    for (const [m, , mode] of w.texUse) if (mode === 1) {
+      const next = clean ? m.userData.cleanMap : m.userData.realMap;
+      if (next !== undefined && m.map !== next) { m.map = next; m.needsUpdate = true; }
+    }
+    w.streetTex = clean ? cleanStreet || realStreet : realStreet;
+  };
+  const ready = inited.then(() => gate).then(() => {
+    const clean = w.lodTier === "clean";
+    const p = pullTex(clean).then(() => { if (!w.disposed) swapMaps(w.lodTier === "clean"); });
+    if (clean) cleanTexP = p;
+    return p;
+  }).then(() => { if (gpu && !w.disposed) gpu.nodeify(scene); });
   Object.assign(w, { inited, gate, openGate, ready });
 } });
 

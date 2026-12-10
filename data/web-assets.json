@@ -108,14 +108,14 @@
    "name": "93e55d116aae1522b6c1.webp"
   },
   "web/assets/game/tex/lm_detail_albedo.ktx2": {
-   "sha256": "1f58e88c247c6110f98fe20010d1f14ebadf7192407724b22a9184c898e8c3fa",
-   "bytes": 114828,
-   "name": "1f58e88c247c6110f98f.ktx2"
+   "sha256": "5542b62aaf0c7c9ac5e20a4ff161aaee0c1af2b5940dc9c897e73d8a7d0893fd",
+   "bytes": 704318,
+   "name": "5542b62aaf0c7c9ac5e2.ktx2"
   },
   "web/assets/game/tex/lm_detail_normal.ktx2": {
-   "sha256": "b73e4260df7b0123df7f068c4a86d918bdfb5fe2d93e10e7be6cf2859ce1fbbb",
-   "bytes": 178137,
-   "name": "b73e4260df7b0123df7f.ktx2"
+   "sha256": "1e4812dc5f97e771ac96c90af39658d0268762f7f00d722ec61859bfbd4bb11f",
+   "bytes": 877375,
+   "name": "1e4812dc5f97e771ac96.ktx2"
   },
   "web/assets/game/trees2.glb.gz": {
    "sha256": "fb775743d8086716c3178b1359d9c94933a0711f97bd08ee93f6d4c473d5ac22",

@@ -8,6 +8,7 @@ import { kitInfo } from "../assets.js";
 import { rng } from "../logic.js";
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, geo, noiseTex, groundBake, GB, grounded, waterMat } from "../world/materials.js";
 import { PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../../core/space.js";
+import { SURF, surfaced } from "../lmdraw.js";
 
 register("scene", { id: "ground", order: 100, build(w) {
   const { C, half, relief, ground0, ground, sea, allB, scene, keep, aniso, zebraW } = w;
@@ -22,20 +23,20 @@ register("scene", { id: "ground", order: 100, build(w) {
   const tb0 = performance.now();
   GB.uGB.value = keep(groundBake(C, allB, half, 1024)); GB.uGHalf.value = half;
   w.bakeMs = performance.now() - tb0;
-  const groundM = new Mesh(gg, grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true));
+  const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
   const wmat = waterMat();
   wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half;
   if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; }
 
   const flat = (c, o = {}, ao = 0) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: c, ...o }); return ao ? grounded(m, ao) : m; };
-  const texUse = w.texUse = []; // [material, texture name, normal too] — filled in when the KTX2 files arrive
+  const texUse = w.texUse = []; // [material, texture name, mode] — filled in when the KTX2 files arrive (houses.js: the glass; clean tier: the small albedos)
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
     const pb = polygons(C.parks, PARK, 0.05, ground); w.lawn = w.park = topOf([pb]); // (park: the parks alone, cover.js grass)
     const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
-    texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);
+    texUse.push([add(pg, surfaced(flat(-1, {}, 0.45), SURF.grass)).material, "grass", 1]);
   }
   if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
   if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
@@ -45,9 +46,9 @@ register("scene", { id: "ground", order: 100, build(w) {
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
-    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + SIDEWALK(c), c: WALK, lift: PAVE.walk })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
-    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: PAVE.kerb })), ground)), flat(-3, {}, 0.45));
-    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: PAVE.road(c) })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + SIDEWALK(c), c: WALK, lift: PAVE.walk })), ground)), surfaced(flat(-2, {}, 0.6), SURF.paving)).material, "paving", 1]);
+    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: PAVE.kerb })), ground)), surfaced(flat(-3, {}, 0.45), SURF.slab));
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: PAVE.road(c) })), ground)), surfaced(flat(-4, {}, 0.45), SURF.asphalt)).material, "asphalt", 1]);
     add(geo(zebras(C.lines, zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
     add(geo(markings(C.roads, (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), ground)), flat(-6)); // (lanes and one-way from the world core)
   }

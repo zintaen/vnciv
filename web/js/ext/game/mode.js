@@ -160,6 +160,7 @@ class Session {
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     this.hooks("live"); // (features/hud.js, bike.js)
     this.app.motion?.pause?.(true, "game");
+    this.app.twofive?.releaseSprites?.();
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
     // The browser's Back acts as Esc instead of leaving the atlas: an entry of our own (same URL)
@@ -259,7 +260,7 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
@@ -309,7 +310,7 @@ class Session {
     const w = this.world; // after the first frame: the late packs, textures, the country layer
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
-      if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
+      if (gfxGet() === "plain" || gfxGet() === "clean" || w.lodTier === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));

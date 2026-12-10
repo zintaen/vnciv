@@ -107,9 +107,10 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   }
   // the real lights, nearest the player: spots under the lamp heads (the first ones with shadows), points at the fronts;
   // permanently added to scene from startup with intensity 0 when inactive so dusk/dawn never recompiles scene shaders
+  const spotSize = w.lodTier === "clean" ? 512 : 1024;
   const spots = [...Array(lamps.length ? N.lamps : 0)].map((_, i) => {
     const s = new SpotLight("#ffc983", 0, 36, 1.1, 0.8, 2);
-    if (i < N.shadowed) { s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.needsUpdate = false; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 2; }
+    if (i < N.shadowed) { s.castShadow = true; s.shadow.autoUpdate = false; s.shadow.needsUpdate = false; s.shadow.mapSize.set(spotSize, spotSize); s.shadow.camera.near = 0.5; s.shadow.camera.far = 30; s.shadow.bias = -0.0004; s.shadow.normalBias = 0.02; s.shadow.radius = 2; }
     scene.add(s, s.target);
     return s;
   });

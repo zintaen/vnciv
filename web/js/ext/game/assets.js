@@ -157,10 +157,13 @@ export async function parsePack(buf, surf = false) {
       const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
       let p = gltfTexs.get(key);
       if (!p) {
-        p = new TextureLoader().loadAsync(href).then((t) => {
+        const webp = () => new TextureLoader().loadAsync(href);
+        const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
+        p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
           t.name = texDef.name || srcDef.name || srcDef.uri;
           t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
-          t.anisotropy = 4; t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
+          t.anisotropy = 4;
+          if (!t.isCompressedTexture) t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
           return t;
         });
         gltfTexs.set(key, p);
@@ -197,7 +200,7 @@ export async function parsePack(buf, surf = false) {
       } else {
         g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
       }
-      const tint = new Float32Array(c.count);
+      const tint = new Uint8Array(c.count);
       for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
       g.setAttribute("tint", new BufferAttribute(tint, 1));
       if (s.attributes.uv) g.setAttribute("uv", new BufferAttribute(f32(s.attributes.uv), 2)); // (plants: the foliage atlas, foliageMat)
@@ -208,7 +211,7 @@ export async function parsePack(buf, surf = false) {
       const keepRm = idMat && srcRm?.array instanceof Uint8Array && srcRm.normalized && !srcRm.isInterleavedBufferAttribute;
       if (srcRm) g.setAttribute("rm", keepRm ? new BufferAttribute(srcRm.array.slice(), 2, true) : new BufferAttribute(f32(srcRm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
       if (surf) { // tier-A landmark packs (lma-*): the alpha is the surface class (tools/blender/vnkit_lm.py SURF; lmdraw.js), not a tint
-        const sc = new Float32Array(c.count);
+        const sc = new Uint8Array(c.count);
         for (let i = 0; i < c.count; i++) { sc[i] = Math.round(c.getComponent(i, 3) * 15); tint[i] = 0; }
         g.setAttribute("surf", new BufferAttribute(sc, 1));
       }
@@ -235,8 +238,8 @@ export async function parsePack(buf, surf = false) {
       nv += a.position.count; ni += s.index ? s.index.count : a.position.count;
       hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm;
     }
-    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), tint = new Float32Array(nv);
-    const sc = surf ? new Float32Array(nv) : null;
+    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), tint = new Uint8Array(nv);
+    const sc = surf ? new Uint8Array(nv) : null;
     const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Float32Array(nv * 4) : null;
     const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Float32Array(nv * 2) : null;
     const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);

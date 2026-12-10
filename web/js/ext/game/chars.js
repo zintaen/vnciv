@@ -29,7 +29,7 @@ import { clone as cloneSkinned } from "../../vendor/three/addons/utils/SkeletonU
 import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { gunzip } from "../../app/worldbin.js";
 import { angDiff, turnTo } from "../../core/util.js";
-import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { ktxOK, ktxWait, loadKTX2 } from "./world/ktx2.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -228,7 +228,7 @@ function cardMaterial() {
 let facesP = null, faceIsKtx = false;
 function loadFaceTex() {
   if (!globalThis.document) return;
-  texLod().then((j) => {
+  Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
@@ -269,7 +269,7 @@ function loadTex(tier) {
   if (texTier === tier && (texIsKtx || !ktxOK())) return;
   texTier = tier;
   const seq = ++texSeq;
-  texLod().then((j) => {
+  Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     if (!j || texTier !== tier || texSeq !== seq) return;
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));

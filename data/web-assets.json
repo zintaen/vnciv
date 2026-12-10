@@ -337,6 +337,16 @@
    "bytes": 338382,
    "name": "f27a5ca7cd6cf97920eb.glb.gz"
   },
+  "web/assets/game/tex/arch_trim_albedo.ktx2": {
+   "sha256": "df332444d86234d10916e464ef1119028655c2c44d67a8a85419422d075d7bbc",
+   "bytes": 243042,
+   "name": "df332444d86234d10916.ktx2"
+  },
+  "web/assets/game/tex/arch_trim_normal.ktx2": {
+   "sha256": "ca61524e18eddd0b1bd086d6bd63509263680e172b22cdec28edc93d5d3759b4",
+   "bytes": 229997,
+   "name": "ca61524e18eddd0b1bd0.ktx2"
+  },
   "web/assets/game/tex/foliage-1024.ktx2": {
    "sha256": "49518607d6e89d45242480c806b18d869070455b70da00402c399ee1a442c9d7",
    "bytes": 229818,

@@ -23,7 +23,7 @@ const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C =
 export const MODES = {
   // (real: the sky light at 0.3: at full strength its blue fills every shadow and the city looks washed out)
   real: { tone: AgXToneMapping, exp: 1.0, hemi: 0.45, sun: 1.3, env: true, envI: 0.5, shadow: [2048, 1024], radius: [1.5, 1.5], prCap: [1.75, 1.25], post: true, fx: { dof: 0.3, tilt: 0, bloom: 1, vignette: 0.12 } },
-  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [1024, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
+  clean: { tone: NeutralToneMapping, exp: 1.0, hemi: 1.25, sun: 0.85, env: false, shadow: [512, 512], radius: [2, 1.5], prCap: [1.25, 1], post: false, fx: null },
 };
 
 const twins = new Map(); // original material → its twin (the other kind)
@@ -157,6 +157,14 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
       const sh = L.sun.shadow, size = M.shadow[P];
       if (sh.mapSize.x !== size) { sh.mapSize.set(size, size); sh.map?.dispose(); sh.map = null; }
       sh.radius = M.radius[P];
+      const spotSize = next === "clean" ? 512 : 1024;
+      for (const s of world.nightLights?.spots || []) {
+        if (s.castShadow && s.shadow.mapSize.x !== spotSize) {
+          s.shadow.mapSize.set(spotSize, spotSize);
+          s.shadow.map?.dispose();
+          s.shadow.map = null;
+        }
+      }
       world.setPost(M.post);
       sweep(scene, next === "real");
       world.setLodTier?.(next); // (LOD levels one coarser and the kit's shorter ranges in clean)

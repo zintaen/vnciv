@@ -93,6 +93,8 @@ web/dev/streets
 /web/assets/game/regional.glb.gz
 /web/assets/game/ships.glb.gz
 /web/assets/game/street2.glb.gz
+/web/assets/game/tex/arch_trim_albedo.ktx2
+/web/assets/game/tex/arch_trim_normal.ktx2
 /web/assets/game/tex/foliage-1024.ktx2
 /web/assets/game/tex/foliage-1024.webp
 /web/assets/game/tex/ground/albedo_512.ktx2

@@ -62,8 +62,9 @@ export function start(app) {
 
   // the sprites baked from the same models (assets/twofive/sprites.json + .webp): the weak devices' figures, and every
   // device's while the models load
-  let atlas = null, atlasLoad = null;
+  let atlas = null, atlasLoad = null, spriteGen = 0;
   function needAtlas() {
+    const gen = spriteGen;
     atlasLoad ??= fetch(new URL("assets/twofive/sprites.json", document.baseURI)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((index) => {
       const img = new Image();
       img.decoding = "async";
@@ -71,12 +72,13 @@ export function start(app) {
       // (copied once into a canvas: drawing from the <img> makes the map canvas convert the whole atlas each frame,
       // street/atlas.js's finding: 5–12 ms on a 4×-throttled phone)
       return img.decode().then(() => {
+        if (gen !== spriteGen) return;
         const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.dataset.composite = "1";
         const g = c.getContext("2d");
         if (g) g.drawImage(img, 0, 0);
         atlas = { index, img: g ? c : img }; siteCache.clear(); app.requestDraw?.();
       });
-    }).catch((e) => { console.warn("twofive: no baked sprites", e); });
+    }).catch((e) => { if (gen === spriteGen) console.warn("twofive: no baked sprites", e); });
     return atlas;
   }
   /** One baked cell drawn with its model origin at (x, y) of ctx's current space, u ctx units per sprite px. */
@@ -86,7 +88,7 @@ export function start(app) {
   // At night the baked figures are drawn from a dimmed copy of their sheet, as the models light themselves (layer.js: a
   // bluish key at NIGHT_SPRITE of the day's): the day-lit sheet over the map's night shade read as bright white ghosts
   // (loop 2D, sprites mode at 21:30). One copy a sheet, made the first night it is used.
-  const NIGHT_SPRITE = [150, 160, 195], nightCopy = new WeakMap();
+  const NIGHT_SPRITE = [150, 160, 195], nightCopy = new WeakMap(), nightCanvases = new Set();
   const nightOf = (img) => {
     let c = nightCopy.get(img);
     if (!c) {
@@ -96,6 +98,7 @@ export function start(app) {
       g.globalCompositeOperation = "multiply"; g.fillStyle = `rgb(${NIGHT_SPRITE})`; g.fillRect(0, 0, c.width, c.height);
       g.globalCompositeOperation = "destination-in"; g.drawImage(img, 0, 0); // (its own alpha back)
       nightCopy.set(img, c);
+      nightCanvases.add(c);
     }
     return c;
   };
@@ -111,11 +114,13 @@ export function start(app) {
   function pageOf(file) {
     let o = mipImg.get(file);
     if (o === undefined) {
+      const gen = spriteGen;
       mipImg.set(file, (o = null));
       const img = new Image();
       img.decoding = "async";
       img.src = new URL(`assets/twofive/${file}`, document.baseURI).href;
       img.decode().then(() => {
+        if (gen !== spriteGen) return;
         const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.dataset.composite = "1";
         c.getContext("2d")?.drawImage(img, 0, 0); mipImg.set(file, c); app.requestDraw?.();
       }, () => {});
@@ -429,6 +434,19 @@ export function start(app) {
     if (typeof fn === "function") cam0[k] = function (sx, sy, f) { try { overzoom(sx, sy, f); } catch (e) { console.warn(e); } return fn.call(this, sx, sy, f); };
   }
 
+  function releaseSprites() {
+    const had = !!(atlas || atlasLoad || nightCanvases.size || mipImg.size);
+    spriteGen++;
+    if (atlas?.img && typeof atlas.img.getContext === "function") { atlas.img.width = 0; atlas.img.height = 0; }
+    atlas = null; atlasLoad = null;
+    for (const c of nightCanvases) { c.width = 0; c.height = 0; }
+    nightCanvases.clear();
+    for (const [, c] of mipImg) if (c) { c.width = 0; c.height = 0; }
+    mipImg.clear();
+    siteCache.clear();
+    return had;
+  }
+  M?.releasable?.({ id: "twofive-sprites", release: releaseSprites });
   const hold = (who, on) => { if (on) holds.add(who); else { holds.delete(who); scheduleFree(); } };
-  app.twofive = { owns, stats, hold, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
+  app.twofive = { owns, stats, hold, get shown() { return shown; }, get layer() { return L; }, release, releaseSprites, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
 }

@@ -22,11 +22,15 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", packColor(color));
+  if (g.attributes.color.array !== color) free(color);
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2, true)); // (geom.js Buf.out: normalized int16, × KITC_M)
   g.setIndex(new BufferAttribute(index, 1));
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
-  if (normal) g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+  if (normal) {
+    g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+    if (g.attributes.normal.array !== normal) free(normal);
+  }
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
   else { g.computeVertexNormals(); g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
@@ -141,34 +145,27 @@ function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale
 // --- facade atlases: 8 × 8 tiles (a window bay × a storey), row 0 = the ground floor; a second canvas holds the
 // windows lit at night (a seeded share of them, so streets do not light up in a grid); paired PBR normal + (windowMask,
 // roughness, metalness) maps drive MeshStandardMaterial + tangent-space Interior Mapping on the "real" look tier. ---
-function linkFacadeDispose(map, normal, pbr) {
-  map.addEventListener("dispose", () => { normal.dispose(); pbr.dispose(); });
+function detachTexData(tex) {
+  tex.onUpdate = null;
+  if (tex.image?.data) { free(tex.image.data); tex.image.data = null; }
+}
+function linkFacadeDispose(map, getBuilt) {
+  map.addEventListener("dispose", () => {
+    const b = getBuilt();
+    if (b) { b.normal.dispose(); b.pbr.dispose(); }
+  });
 }
 function facade(kind, px, seed) {
   const S = px * 8, c = document.createElement("canvas"), l = document.createElement("canvas");
-  const pCv = document.createElement("canvas"), nCv = document.createElement("canvas");
-  c.width = c.height = l.width = l.height = pCv.width = pCv.height = nCv.width = nCv.height = S;
-  const x = c.getContext("2d"), y = l.getContext("2d"), pxCtx = pCv.getContext("2d"), nCtx = nCv.getContext("2d");
+  c.width = c.height = l.width = l.height = S;
+  const x = c.getContext("2d"), y = l.getContext("2d");
   const r = rng(seed);
   y.fillStyle = "#000"; y.fillRect(0, 0, S, S);
-  const H = new Float32Array(S * S).fill(0.55);
-  const pbrImg = pxCtx.createImageData(S, S), pD = pbrImg.data;
   const baseRough = kind === "glass" ? 0.38 : kind === "plain" ? 0.90 : 0.84;
-  for (let i = 0; i < S * S; i++) {
-    pD[i * 4] = 0; pD[i * 4 + 1] = Math.round(baseRough * 255); pD[i * 4 + 2] = 0; pD[i * 4 + 3] = 255;
-  }
   const q = px / 32; // drawn on a 32-unit tile
+  const ops = [];
   const setBox = (X, Y, a, b, w, h, hVal, winMask, rough, metal) => {
-    const x0 = Math.max(0, Math.floor(X + a * q)), y0 = Math.max(0, Math.floor(Y + b * q));
-    const x1 = Math.min(S, Math.ceil(X + (a + w) * q)), y1 = Math.min(S, Math.ceil(Y + (b + h) * q));
-    const rm = Math.round(winMask * 255), rg = Math.round(rough * 255), mt = Math.round(metal * 255);
-    for (let py = y0; py < y1; py++) for (let px2 = x0; px2 < x1; px2++) {
-      const idx = py * S + px2;
-      if (hVal !== null) H[idx] = hVal;
-      if (winMask !== null) pD[idx * 4] = rm;
-      if (rough !== null) pD[idx * 4 + 1] = rg;
-      if (metal !== null) pD[idx * 4 + 2] = mt;
-    }
+    ops.push(X, Y, a, b, w, h, hVal ?? -1, winMask ?? -1, rough ?? -1, metal ?? -1);
   };
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
     const X = col * px, Y = (7 - row) * px; // canvas y down; texture v up
@@ -274,24 +271,6 @@ function facade(kind, px, seed) {
       R(3, 3, 8, 3, "#ffffff22");
     }
   }
-  pxCtx.putImageData(pbrImg, 0, 0);
-  // Build tangent-space OpenGL (+Y up) normal map from height buffer H
-  const nrmImg = nCtx.createImageData(S, S), nD = nrmImg.data, str = 3.2;
-  for (let py = 0; py < S; py++) {
-    const ym = (py - 1 + S) % S, yp = (py + 1) % S;
-    for (let px2 = 0; px2 < S; px2++) {
-      const xm = (px2 - 1 + S) % S, xp = (px2 + 1) % S;
-      const dx = (H[py * S + xp] - H[py * S + xm]) * 0.5 * str;
-      const dy = (H[yp * S + px2] - H[ym * S + px2]) * 0.5 * str;
-      const inv = 1 / Math.hypot(dx, dy, 1);
-      const o = (py * S + px2) * 4;
-      nD[o] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
-      nD[o + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
-      nD[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
-      nD[o + 3] = 255;
-    }
-  }
-  nCtx.putImageData(nrmImg, 0, 0);
   const t = (cv, cs = SRGBColorSpace) => {
     const tx = new CanvasTexture(cv);
     tx.wrapS = tx.wrapT = RepeatWrapping;
@@ -299,12 +278,70 @@ function facade(kind, px, seed) {
     tx.anisotropy = 4;
     return tx;
   };
-  const map = t(c, SRGBColorSpace), litTex = t(l, SRGBColorSpace), normal = t(nCv, null), pbr = t(pCv, null);
-  map.userData.facadeNormal = normal;
-  map.userData.facadePbr = pbr;
+  let builtPbr = null;
+  const ensurePbr = () => {
+    if (builtPbr) return builtPbr;
+    const H = new Float32Array(S * S).fill(0.55);
+    const pD = new Uint8Array(S * S * 4);
+    const br = Math.round(baseRough * 255);
+    for (let i = 0; i < S * S; i++) { pD[i * 4 + 1] = br; pD[i * 4 + 3] = 255; }
+    for (let k = 0; k < ops.length; k += 10) {
+      const X = ops[k], Y = ops[k + 1], a = ops[k + 2], b = ops[k + 3], w = ops[k + 4], h = ops[k + 5];
+      const hVal = ops[k + 6], winMask = ops[k + 7], rough = ops[k + 8], metal = ops[k + 9];
+      const x0 = Math.max(0, Math.floor(X + a * q)), y0 = Math.max(0, Math.floor(Y + b * q));
+      const x1 = Math.min(S, Math.ceil(X + (a + w) * q)), y1 = Math.min(S, Math.ceil(Y + (b + h) * q));
+      const rm = winMask >= 0 ? Math.round(winMask * 255) : -1;
+      const rg = rough >= 0 ? Math.round(rough * 255) : -1;
+      const mt = metal >= 0 ? Math.round(metal * 255) : -1;
+      for (let py = y0; py < y1; py++) {
+        const outRow = (S - 1 - py) * S;
+        for (let px2 = x0; px2 < x1; px2++) {
+          if (hVal >= 0) H[py * S + px2] = hVal;
+          const o = (outRow + px2) * 4;
+          if (rm >= 0) pD[o] = rm;
+          if (rg >= 0) pD[o + 1] = rg;
+          if (mt >= 0) pD[o + 2] = mt;
+        }
+      }
+    }
+    ops.length = 0;
+    const nD = new Uint8Array(S * S * 4), str = 3.2;
+    for (let py = 0; py < S; py++) {
+      const ym = (py - 1 + S) % S, yp = (py + 1) % S, outRow = (S - 1 - py) * S;
+      for (let px2 = 0; px2 < S; px2++) {
+        const xm = (px2 - 1 + S) % S, xp = (px2 + 1) % S;
+        const dx = (H[py * S + xp] - H[py * S + xm]) * 0.5 * str;
+        const dy = (H[yp * S + px2] - H[ym * S + px2]) * 0.5 * str;
+        const inv = 1 / Math.hypot(dx, dy, 1);
+        const o = (outRow + px2) * 4;
+        nD[o] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+        nD[o + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+        nD[o + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+        nD[o + 3] = 255;
+      }
+    }
+    free(H);
+    const dt = (d) => {
+      const tx = new DataTexture(d, S, S);
+      tx.wrapS = tx.wrapT = RepeatWrapping;
+      tx.generateMipmaps = true;
+      tx.minFilter = LinearMipmapLinearFilter;
+      tx.magFilter = LinearFilter;
+      tx.anisotropy = 4;
+      tx.needsUpdate = true;
+      tx.onUpdate = detachTexData;
+      return tx;
+    };
+    builtPbr = { normal: dt(nD), pbr: dt(pD) };
+    map.userData.facadeNormal = builtPbr.normal;
+    map.userData.facadePbr = builtPbr.pbr;
+    return builtPbr;
+  };
+  const map = t(c, SRGBColorSpace), litTex = t(l, SRGBColorSpace);
+  map.userData.facadePbrInit = ensurePbr;
   map.userData.facadeKind = kind;
-  linkFacadeDispose(map, normal, pbr);
-  return { map, lit: litTex, normal, pbr };
+  linkFacadeDispose(map, () => builtPbr);
+  return { map, lit: litTex };
 }
 /** Roof sheets: tile rows across, a faint joint along (u, v in metres; tôn swaps them so its ridges run down the slope). */
 function roofTex() {
@@ -396,7 +433,9 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
 function holed(m, tag = "", leafy = false, opts = {}) {
   if (typeof tag === "object" && tag !== null) { opts = tag; tag = opts.tag || ""; leafy = !!opts.leafy; }
   const useLod = opts.lod ?? (tag === "box" || leafy), useHole = !!opts.hole || HOLE.uHole.value > 0.5;
+  const facInit = m.map?.userData?.facadePbrInit || null;
   const facPbr = m.map?.userData?.facadePbr || null, facNrm = m.map?.userData?.facadeNormal || null;
+  const hasFacPbr = !!(facInit || facPbr);
   if (tag === "kit") rmBind(m);
   const batchU = { value: m.userData?.uBatchData || null };
   if (tag === "kit" || useLod) {
@@ -489,10 +528,12 @@ vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
 vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" : "") + (facPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + GRIME)
+    const isStdPbr = hasFacPbr && s.shaderID === "standard";
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" : "") + (isStdPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + GRIME)
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + (leafy ? LEAFY : ""));
-    if (facPbr) {
-      Object.assign(s.uniforms, { uFacPbr: { value: facPbr }, uFacNrm: { value: facNrm } });
+    if (isStdPbr) {
+      const built = facInit ? facInit() : { normal: facNrm, pbr: facPbr };
+      Object.assign(s.uniforms, { uFacPbr: { value: built.pbr }, uFacNrm: { value: built.normal } });
       s.fragmentShader = s.fragmentShader
         .replace("#include <color_fragment>", `#include <color_fragment>
 vec3 fPbr = vec3(0.0, 0.85, 0.0);
@@ -566,7 +607,7 @@ if (fWin > 0.01) totalEmissiveRadiance *= mix(1.0, fRoomGlow, fWin);
   }`);
     }
   };
-  m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}${tag !== "kit" && useLod ? "|lod" : ""}${useHole ? "|hole" : ""}${facPbr ? "|fpbr" : ""}`;
+  m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}${tag !== "kit" && useLod ? "|lod" : ""}${useHole ? "|hole" : ""}${hasFacPbr ? "|fpbr" : ""}`;
   m.userData.gm = { ...m.userData.gm, holed: HOLE, ...(tag === "box" && { box: KITU }), ...(tag === "kit" && { kit: NIGHT }) }; // (hints for gpu.js)
   return track(m);
 }
@@ -606,6 +647,8 @@ function groundBake(C, rows, half, N) {
     const s = (N - 1 - j) * N + i, d = (j * N + i) * 4;
     data[d] = foot[s] * 255; data[d + 1] = near[s] * 255; data[d + 2] = dry[s] * 255; data[d + 3] = 255;
   }
+  free(foot); free(near); free(dry);
+  cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
   return tex;

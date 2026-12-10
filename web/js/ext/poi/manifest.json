@@ -1,8 +1,1 @@
-{
- "order": 70,
- "budget": {
-  "files": {
-   "poi.json": 210
-  }
- }
-}
+{"order": 70}

@@ -113,14 +113,8 @@ export async function parsePack(buf, surf = false) {
   return out;
 }
 
-let lite = false;
-/** Light devices (phones, the look's clean tier): getAsset(name) gives the asset's LOD1 when it has one (lod.json, tools/lod.py),
- * and a pack whose every asset has a LOD1 loads that file in place of LOD0 (registered under the plain names too), so
- * LOD0 is never downloaded. Call before loadPack. */
-export function setLite(on) { lite = !!on; }
-
 /** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). Only the
- * pack's base level comes (LOD0; in lite LOD1 when every asset has one): coarser levels are fetched per level when an
+ * pack's base level comes (LOD0): coarser levels are fetched per level when an
  * instance first needs one (needLevel), never all up front. */
 export function loadPack(pack) {
   if (!packs.has(pack)) {
@@ -130,12 +124,6 @@ export function loadPack(pack) {
       const man = await lodTable();
       const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
       for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
-      const byName = new Map(mine);
-      if (lite && p.assets.every((n) => byName.get(n)?.lods.some((l) => l.level === 1))) {
-        await Promise.all(p.assets.map((n) => needLevel(n, 1) || levelP.get(byName.get(n).lods.find((l) => l.level === 1).file)));
-        const m = new Map(p.assets.filter((n) => ready.has(`${n}@1`)).map((n) => [n, ready.get(`${n}@1`)]));
-        if (m.size === p.assets.length) { for (const [n, g] of m) ready.set(n, g); return m; }
-      }
       const r = await E().fetch(url(p.file));
       if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
       const buf = await gunzip(await r.arrayBuffer());
@@ -308,13 +296,13 @@ function texOf(key) {
   if (globalThis.document) t.p = (async () => { // the leaf atlas tier: the largest ≤ lod.json budgets.tiers[tier].maxTex (tools/foliage_tex.py)
     let f = key;
     if (key === "fol") {
-      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.[lite ? "clean" : "real"]?.maxTex || 512;
+      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 1024;
       f = "tex/" + m.albedo.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0].file;
     }
     // the leaf atlas compressed where the transcoder may run (world/ktx2.js: tools/ktx2_twins.py, rows as the WebP's)
     const webp = () => new TextureLoader().loadAsync(url(f));
     const x = key === "fol" && ktxOK() ? await loadKTX2(url(f.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
-    x.flipY = false; x.anisotropy = lite ? 2 : 4; // (glTF UVs; values used as they are, like the vertex colours)
+    x.flipY = false; x.anisotropy = 4; // (glTF UVs; values used as they are, like the vertex colours)
     t.tex = x;
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
@@ -359,7 +347,7 @@ export function dress(o) {
  * shape, a merge() geometry) is given; else null.
  */
 export function getAsset(name, fallback = null, matOpts) {
-  const src = (lite && ready.get(`${name}@1`)) || ready.get(name);
+  const src = ready.get(name);
   if (src) { // a new geometry sharing the kit's buffers: instanced() may add its own paintA/paintB to it
     const g = new BufferGeometry();
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
@@ -378,7 +366,7 @@ export const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]];
 export const HIDE = 9;
 let hideAt = Infinity;
 export const setKitHide = (u) => { hideAt = u; };
-export function relevel(e, phone, d) {
+export function relevel(e, d) {
   const lv = d >= hideAt ? HIDE : KIT_LV.find(([r]) => d < r)[1];
   if (e.lv === lv || !e.kit) return;
   for (const im of e.kit) im.visible = lv !== HIDE;
@@ -392,7 +380,7 @@ export function relevel(e, phone, d) {
     a.geometry.userData = { ...a.geometry.userData, own: true, painted: true }; // (own: detail/draw.js drop disposes it; painted: stream.js drop disposes it without freeing the kit level's shared arrays)
     im.geometry = a.geometry; // (no dispose: the paints' buffers live on the GPU only; the bounds stay LOD0's)
   }
-  for (const im of e.kit) im.castShadow = !phone && lv === 0;
+  for (const im of e.kit) im.castShadow = lv === 0;
   e.lv = lv;
 }
 

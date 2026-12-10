@@ -20,17 +20,17 @@ const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [pars
 
 /** → {canvas, renderer, level(name), need(name, level), info(name), begin(cam, o), put(…), end(), dispose()}.
  *  Throws when the browser gives no WebGL (the caller then keeps the stickers). */
-export function createLayer({ phone = false, shadows = true } = {}) {
+export function createLayer({ shadows = true } = {}) {
   const canvas = document.createElement("canvas");
   canvas.dataset.composite = "1"; // (web/dev/sweep.js: not a sprite sheet)
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: !phone, premultipliedAlpha: true, powerPreference: "low-power" });
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene(), camera = new Camera();
   const sun = new DirectionalLight(0xffffff, 2.4), hemi = new HemisphereLight(0xdfe8f2, 0x8c8270, 1.1);
   sun.castShadow = shadows;
-  sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
+  sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun, sun.target, hemi);
   const catcher = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShadowMaterial({ color: 0x1d2433, opacity: 0.3, depthWrite: false }));
   catcher.receiveShadow = true; catcher.frustumCulled = false; catcher.renderOrder = -1;

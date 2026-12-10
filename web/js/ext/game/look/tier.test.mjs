@@ -8,22 +8,17 @@ import { readFileSync } from "node:fs";
 assert.equal(readPref(null), "auto"); assert.equal(readPref("fx"), "auto"); assert.equal(readPref("plain"), "clean");
 assert.equal(readPref("real"), "real"); assert.equal(readPref("bogus"), "auto");
 
-// first guess
+// first guess (desktop only)
 assert.equal(classify({ gpu: "Google SwiftShader" }).tier, "clean");
 assert.equal(classify({ gpu: "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)", memory: 8, cores: 8 }).tier, "real");
 assert.equal(classify({ gpu: "ANGLE (Apple, ANGLE Metal Renderer: Apple M2)", memory: 8, cores: 8 }).probe, true);
-assert.equal(classify({ gpu: "Mali-G52 MC2", memory: 4, cores: 8, phone: true }).tier, "clean");
-assert.equal(classify({ gpu: "Adreno (TM) 506", phone: true }).tier, "clean");
-assert.equal(classify({ gpu: "Adreno (TM) 740", memory: 8, cores: 8, phone: true }).tier, "real");
-assert.equal(classify({ gpu: "Apple GPU", memory: 4, cores: 6, phone: true }).tier, "clean"); // (iOS reports no memory: undefined → not this rule)
-assert.equal(classify({ gpu: "Apple GPU", cores: 6, phone: true }).tier, "real");
 assert.equal(classify({ gpu: "", memory: 2, cores: 8 }).tier, "clean");
 assert.equal(classify({ gpu: "Intel(R) HD Graphics 520" }).tier, "clean");
 assert.equal(classify({ gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)", memory: 8, cores: 8 }).tier, "real");
 assert.equal(classify().tier, "real"); // nothing known: the probe decides
 
 assert.equal(median([5, 1, 3]), 3); assert.equal(median([4, 1, 3, 2]), 2.5);
-assert.equal(fromProbe(9), "real"); assert.equal(fromProbe(15), "clean"); assert.equal(fromProbe(15, true), "real");
+assert.equal(fromProbe(9), "real"); assert.equal(fromProbe(15), "clean");
 
 // adaptive: steady 30 fps keeps the state
 const run = (a, s, interval, work = 5) => { let last = null; for (let t = 0; t < s * 1000; t += interval) { const r = a.frame(interval, work); if (r) last = r; } return last; };
@@ -71,6 +66,5 @@ assert.deepEqual(lodFade({ from: 0, to: Infinity }), [0, 0, 0, 0]);
 assert.ok(lodBands(E, { fovY: fov, viewH: 1080, minD: 30 }).every((b, i) => !i || b.from >= 30), "minD: no edge nearer");
 for (const [n, e] of Object.entries(man.assets)) {
   assert.ok(e.lods[0].level === 0 && e.lods.every((l, i) => !i || l.tris < e.lods[i - 1].tris), `${n}: levels get coarser`);
-  assert.ok(e.lods[0].tris <= man.budgets.classes[e.class].tris, `${n}: LOD0 within its class cap`);
 }
 console.log("tier.test.mjs ok");

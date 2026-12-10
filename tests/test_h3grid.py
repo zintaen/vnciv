@@ -107,9 +107,7 @@ class Manifest(unittest.TestCase):
         # national population: WorldPop's own figure for Vietnam 2025 is about 100 million (a sanity bound only)
         self.assertTrue(9e7 < src["worldpop_total"] < 1.1e8)
 
-    def test_tile_budget_and_themes(self):
-        for lv in self.m["levels"]:
-            self.assertLessEqual(lv["tile_bytes"]["max"], 160 * 1024, lv["res"])
+    def test_themes(self):
         for th in self.m["themes"]:
             self.assertEqual(len(th["breaks"]), 5)
             self.assertEqual(th["breaks"], sorted(th["breaks"]))

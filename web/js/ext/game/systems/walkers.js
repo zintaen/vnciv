@@ -14,9 +14,9 @@ import { sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, stepWalker
 import { WALK_V } from "../../../core/util.js";
 
 register("scene", { id: "walkers", order: 950, build(w) {
-  const { C, phone, occ, sp, start, crowd, pl, pool, near, carNear, surface, zebraW } = w;
-  const LOCAL_W = occ ? 0 : phone ? 80 : 220; // (G1.6: denser near the player)
-  const NEAR_W = phone ? 40 : 55; // (the kit's walkers: ~1.3k triangles, a distance cut keeps phones in budget)
+  const { C, occ, sp, start, crowd, pl, pool, near, carNear, surface, zebraW } = w;
+  const LOCAL_W = occ ? 0 : 220; // (G1.6: denser near the player)
+  const NEAR_W = 55; // (the kit's walkers: ~1.3k triangles, distance cut)
   // walkers near the player (world/place.js): back and forth on one sidewalk, and a quarter crossing at the zebras
   // (off the square, relife: the street tiles' streets, zebras and walking room, detail/draw.js foot; their zebras carry
   // their own signal, sig)
@@ -105,7 +105,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
       for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
     },
     kitLife() {
-      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
+      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, 32)); }
     },
     lifeKinds(k) { const list = k.walkers?.(); if (list?.length) { WK = list; WS = list.scale || null; } }, // (divlife: the catalog's sidewalk kinds for this scene's region, month and hour; WK until then)
     levels: () => WK.some((n) => !wpool.has(n)),

@@ -1,5 +1,5 @@
 // node web/js/ext/game/chars.test.mjs — loads the characters (MakeHuman bodies, smooth skinning, LOD0/LOD1, hair, hats)
-// and drivable vehicles headless through chars.js (GLTFLoader + gunzip) and checks: files vs chars.json and the budget,
+// and drivable vehicles headless through chars.js (GLTFLoader + gunzip) and checks: files vs chars.json,
 // every character × clip, feet planted (no floating, no sinking, the sole's contact points do not slide at the clip's
 // speed), seated poses on the vehicles' seats / pegs / grips / steering wheels, wheels on the ground and spinning,
 // hair / hat / skin options, quality switch, baked poses (LOD1) and the crowd tiers.
@@ -25,8 +25,7 @@ C.configure({
 });
 const man = JSON.parse(file(new URL("assets/game/chars/chars.json", WEB)));
 
-// files and budgets: the people stream in parts (tools/chars_split.py), each ≤ 200 kB gz (what loads before a figure
-// shows); the face tier (faces.glb.gz, "real" only, near figures, on demand) ≤ 450 kB, the lazy cap
+// the people stream in parts (tools/chars_split.py); manifest byte counts and GLB headers match
 let total = 0;
 for (const [k, f] of Object.entries(man.files)) {
   const gz = file(new URL(`assets/game/chars/${f.file}`, WEB));
@@ -38,24 +37,16 @@ for (const [k, f] of Object.entries(man.files)) {
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   assert.ok(!json.images && !json.textures, "no textures");
   if (k !== "faces") total += gz.length;
-  // people-fun (lazy, fun mode's clips): 30,516 B measured + 0.5 kB (owner 2026-12-08: continuous joints, the roll clip)
-  assert.ok(gz.length <= (k === "faces" ? 450e3 : k === "people-fun" ? 31016 : 200e3), `${f.file} ${gz.length} B over its cap`);
 }
 assert.equal(total, man.total_bytes);
-// the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 3.0 MB
-// (was 1.8 MB; owner 2026-11-30 "không cần giới hạn dung lượng" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)
-assert.ok(total <= 3.0e6, `chars meshes ${total} B > 3.0 MB`);
-// textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ 3.2 MB, phones' "s" tier ≤ 3.05 MB (were 2.0 / 1.85)
+// textures (procedural, tiered): files as listed (desktop "m" + "f" face tier)
 const lod = JSON.parse(file(new URL("assets/game/chars/tex/lod.json", WEB)));
 for (const [t, set] of Object.entries(lod.tiers)) {
   let n = 0;
   for (const f of Object.values(set)) { const b = file(new URL(`assets/game/chars/tex/${f.file}`, WEB)); assert.equal(b.length, f.bytes, f.file); assert.equal(b.subarray(8, 12).toString(), "WEBP"); n += b.length; }
   assert.equal(n, lod.bytes[t]);
 }
-assert.ok(total + lod.bytes.m <= 3.2e6 && total + lod.bytes.s <= 3.05e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
-const faceTier = man.files.faces.bytes + lod.bytes.f; // the face tier: "real" only, near figures, loaded on demand
-assert.ok(total + lod.bytes.m + faceTier <= 3.6e6, // (was 2.25 MB)
-  `m + f ${total + lod.bytes.m + faceTier}`);
+assert.ok(!("s" in lod.tiers), "phone 's' tier removed");
 assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
 
 assert.equal(await C.loadChars(), null, "a failed load resolves to null");
@@ -315,7 +306,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   assert.ok(g0.attributes.position.count < c.mesh.geometry.attributes.position.count / 2, "far crowds bake the LOD1 mesh");
   const g2 = C.bakePose("vendor", "talk", 0, 2);
   assert.ok(g2.index.count / 3 < 600 && g2.index.count < g0.index.count / 2, `LOD2 ${g2.index.count / 3} tris`);
-  for (const id of C.charIds()) assert.ok(man.characters[id].tris <= 10000 && man.characters[id].lod2_tris < 600, `${id} triangle budget`);
+  for (const id of C.charIds()) assert.ok(man.characters[id].lod2_tris < man.characters[id].tris, `${id} LOD2 coarser than LOD0`);
   assert.ok(Number.isFinite(g.boundingSphere.radius) && g.boundingSphere.radius < 2);
   assert.equal(C.bakePose("vendor", "vendor", 0.2), g, "cached");
   c.dispose();

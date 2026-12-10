@@ -45,7 +45,7 @@ drawn in code or rendered from those models. A future CC0 or CC BY asset gets a 
 
 The role-play country ground's PBR layers (stream real3) are photo-scanned materials released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required, credited anyway). They are
-resized to 512 and 256 px, tinted where `web/data/game/ground.json` says so (red basalt, leaf litter), packed into
+resized to 512 px, tinted where `web/data/game/ground.json` says so (red basalt, leaf litter), packed into
 layer strips and re-encoded as WebP by `tools/ground_textures.py`. Retrieved 2026-11-30.
 
 | Layer | Material | Author / site | Licence |
@@ -86,6 +86,16 @@ studio and the author of the live site; a fork that runs its own site should rep
 Fetched at build or run time, not stored here: [esbuild](https://esbuild.github.io/) 0.28.2 (MIT, `tools/build.py`),
 the Python packages in `pyproject.toml` / `uv.lock` (numpy, rasterio, openpyxl, h3, and their dependencies, each under
 its own licence), Playwright for the QA scripts, Wrangler for the Worker, and Blender for the asset scripts.
+
+Stored locally for offline Blender tooling and agent workflows (not shipped to browsers):
+
+- **Scenario Blender Expert Skills** (`.agents/skills/scenario-blender-*`, 14 offline Blender 5.x skills and
+  `bx_audit.py` / `bx_review.py` / `bx_rig.py` helpers) from
+  [scenario-labs/skills](https://github.com/scenario-labs/skills) at commit `65cdc363ac004173c644c0758265946c1fcdef22`
+  — MIT Licence ([.agents/skills/scenario-blender-expert/LICENSE](.agents/skills/scenario-blender-expert/LICENSE)).
+- **Infinigen** ([princeton-vl/infinigen](https://github.com/princeton-vl/infinigen)) — BSD 3-Clause Licence; used strictly
+  as an algorithmic reference (`src/infinigen/assets/objects/trees/tree.py`) for Murray/pipe-model radius tapering and
+  multi-order tree branching in `tools/blender/vnkit_c_foliage.py` (no Infinigen runtime code or assets are shipped).
 
 ## Data
 

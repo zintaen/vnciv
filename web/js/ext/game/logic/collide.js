@@ -9,7 +9,7 @@ import { heightOf } from "../logic.js";
  */
 export function blocker(rows, half, cell = 10) {
   // (typed and flat: a cell list per 10 m was ~160k arrays, mostly empty, and a box object per building; the scene keeps
-  // this all its life: the phone's heap) cells: CSR (at[c]..at[c + 1] into ks); boxes and heights per building k; the
+  // this all its life) cells: CSR (at[c]..at[c + 1] into ks); boxes and heights per building k; the
   // rings one flat array from rs[k] to rs[k + 1]
   const n = Math.max(1, Math.ceil((2 * half + 2 * cell) / cell)), o = half + cell;
   const ci = (v) => Math.max(0, Math.min(n - 1, Math.floor((v + o) / cell)));

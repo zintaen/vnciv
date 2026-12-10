@@ -159,8 +159,6 @@ def slow_base():
 def run(browser, c):
     w, h = c.get("vp", (1440, 900))
     opts = dict(viewport={"width": w, "height": h}, bypass_csp=True)
-    if c.get("phone"):
-        opts.update(has_touch=True, is_mobile=True, device_scale_factor=3)
     if c.get("reduced"):
         opts["reduced_motion"] = "reduce"
     ctx = browser.new_context(**opts, accept_downloads=True)

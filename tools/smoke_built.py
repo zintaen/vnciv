@@ -93,9 +93,9 @@ def check(browser, base, n_ext, query, init, want_lang, want_dict):
 WORLD = "?twofive=1&game_tiles=r2&country_tiles=r2#at=4124,1513.5,160"  # (the deep link of the 2026-12-02 live report)
 
 
-def check_world(browser, base, phone):
-    ctx = browser.new_context(viewport={"width": 390, "height": 844} if phone else {"width": 1280, "height": 800},
-                              device_scale_factor=2 if phone else 1, is_mobile=phone, has_touch=phone, service_workers="block")
+def check_world(browser, base):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800},
+                              device_scale_factor=1, is_mobile=False, has_touch=False, service_workers="block")
     # the CDN answers CORS for the live origin only (checked in main()): the same archives and bytes, with the header
     # this local origin needs
     # The relay never raises out of the callback (that crashes the whole smoke run even after the check passed):
@@ -138,7 +138,7 @@ def check_world(browser, base, phone):
     a = st.get("a") or {}
     cdn_ok = len(cdn) > 0  # (a new name: the requestfinished handler above still appends to the list until the context closes)
     ok = st.get("s", 0) >= 150 and a.get("mode") == "world" and a.get("alpha", 0) > 0 and cdn_ok and not errs
-    print(f"{'PASS' if ok else 'FAIL'} 2.5D world from a deep link at 160, CDN archives ({'phone' if phone else 'desktop'}): scale {st.get('s')}, "
+    print(f"{'PASS' if ok else 'FAIL'} 2.5D world from a deep link at 160, CDN archives (desktop): scale {st.get('s')}, "
           f"{ {k: a.get(k) for k in ('mode', 'alpha', 'tiles', 'detail', 'max')} }, CDN read {cdn_ok}, {time.time() - t0:.1f} s (software GL)" + "".join(f"\n     {e}" for e in (errs + bad)[:5]))
     ctx.unroute_all(behavior="ignoreErrors")
     ctx.close()
@@ -170,7 +170,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         gl = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])  # (models mode: WebGL on the software renderer)
-        ok = all([check(browser, base, n_ext, *c) for c in CASES] + [check_world(gl, base, ph) for ph in (False, True)] + [cdn_cors(root)])
+        ok = all([check(browser, base, n_ext, *c) for c in CASES] + [check_world(gl, base)] + [cdn_cors(root)])
         gl.close()
         browser.close()
     sys.exit(0 if ok else 1)

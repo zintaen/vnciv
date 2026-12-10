@@ -8,7 +8,7 @@
 // 4x-throttled phone, this beat the first version (fading a small offscreen canvas and blitting it over the screen
 // each frame: the full-screen blit cost a third of the frame rate). The trails are in world units, so a pan or zoom
 // moves them with the map.
-// Density follows the view's size (and halves on phones and in app.motion.lowPower); particles leave when they age
+// Density follows the view's size (and halves in app.motion.lowPower); particles leave when they age
 // out, leave the view or the GFS box, and come back at a random point in the view.
 // Still state (Effects off, reduced motion): short static streamlines from a jittered grid of seeds, drawn into the
 // cached static map by the weather layer (drawStill), so it costs nothing per frame.
@@ -16,7 +16,7 @@ import { windField, sampleField } from "./geo.js";
 
 const CELL = 100; // map units (20 km) between wind-field nodes; the GFS points are ~55 km apart
 // sparse, long, faint lines: dense short white dashes read as drizzle over the whole country (Anh, 2026-11-29)
-const DENSITY = 1 / 2600, DENSITY_PHONE = 1 / 3400; // particles per css px² of the view
+const DENSITY = 1 / 2600; // particles per css px² of the view
 const P_MAX = 3200;
 const SPEED = 2.6; // css px per second per m/s: illustrative pace
 const TRAIL = 16; // positions kept per particle (15 segments)
@@ -32,7 +32,6 @@ export function createWind(app) {
   const age = new Float32Array(P_MAX), life = new Float32Array(P_MAX), fast = new Uint8Array(P_MAX), live = new Uint8Array(P_MAX);
   let n = 0, head = 0, drawn = 0;
   const uv = [0, 0];
-  const phone = () => matchMedia("(pointer: coarse)").matches || innerWidth < 700;
 
   function setDoc(doc) {
     field = windField(doc, raw.width, raw.height, CELL);
@@ -57,7 +56,7 @@ export function createWind(app) {
     drawn = 0;
     if (!field) return;
     const W = f.cssW, H = f.cssH, s = cam.scale, v = cam.view();
-    const want = Math.min(P_MAX, Math.round(W * H * (phone() ? DENSITY_PHONE : DENSITY) * (f.lowPower ? 0.5 : 1)));
+    const want = Math.min(P_MAX, Math.round(W * H * DENSITY * (f.lowPower ? 0.5 : 1)));
     while (n < want) spawn(n++, v);
     if (n > want) n = want;
     if (dt > 0) {

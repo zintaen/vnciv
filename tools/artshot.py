@@ -1,10 +1,10 @@
 """Role-play art check: the same vantage points in both looks, for side-by-side sheets against reference photos.
 
-    uv run --no-project --with playwright==1.65.2 python tools/artshot.py OUTDIR [base] [--only real|clean] [--views name,...] [--phone]
+    uv run --no-project --with playwright==1.65.2 python tools/artshot.py OUTDIR [base] [--only real|clean] [--views name,...]
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`). One PNG per view and look (OUTDIR/<view>-<look>.png)
 at 1440×900 on the machine's GPU (Metal ANGLE), plus the median frame time and the scene's draw stats in
-OUTDIR/stats.json (--phone: 390×844 @3×, touch, CPU 4× throttled, files <view>-<look>-phone.png). Views: x, y metres in the scene (east, north), yaw (0 = facing north), pitch, camera distance, hour.
+OUTDIR/stats.json. Views: x, y metres in the scene (east, north), yaw (0 = facing north), pitch, camera distance, hour.
 """
 import json
 import sys
@@ -30,7 +30,6 @@ BASE = own_base(BASE, explicit=any(a.startswith("http") for a in args[1:]))  # (
 only = args[args.index("--only") + 1] if "--only" in args else None
 pick = args[args.index("--views") + 1].split(",") if "--views" in args else list(VIEWS)
 looks = [only] if only else ["real", "clean"]
-PHONE = "--phone" in args
 READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
 FRAME = """(async () => { const g = __game, w = g.world, ms = [], I = w.renderer.info; let tris = 0, calls = 0;
   for (let i = 0; i < 40; i++) { const t = performance.now(); I.autoReset = false; I.reset(); w.draw(g.camD ?? g.dist); tris = I.render.triangles; calls = I.render.calls; I.autoReset = true; w.renderer.getContext().readPixels(0,0,1,1,0x1908,0x1401,new Uint8Array(4)); ms.push(performance.now() - t); await new Promise(requestAnimationFrame); }
@@ -47,18 +46,15 @@ def main():
         for name in pick:
             city, x, y, yaw, pitch, dist, hour = VIEWS[name]
             for look in looks:
-                ctx = b.new_context(viewport={"width": 390, "height": 844} if PHONE else {"width": 1440, "height": 900}, bypass_csp=True,
-                                    **({"device_scale_factor": 3, "is_mobile": True, "has_touch": True} if PHONE else {}))
+                ctx = b.new_context(viewport={"width": 1440, "height": 900}, bypass_csp=True)
                 pg = ctx.new_page()
-                if PHONE:
-                    ctx.new_cdp_session(pg).send("Emulation.setCPUThrottlingRate", {"rate": 4})
                 save = {"v": 1, "char": {"name": "Lan", "home": "HN", "look": "021050"}, "stamps": {}, "city": city, "pos": {"city": city, "x": x, "y": y, "yaw": yaw}}
                 pg.add_init_script(f"localStorage.setItem('vnciv-game', {json.dumps(json.dumps(save))}); localStorage.setItem('vnciv-game-gfx', '{look}'); localStorage.setItem('vnciv-lang', 'vi')")
                 pg.goto(BASE + f"#game={city}")
                 pg.wait_for_function(READY, timeout=240000)
                 pg.evaluate(f"(() => {{ const g = __game; g.rainFix = 0; g.setHour({hour}); g.look?.force('{look}'); g.pitch = {pitch}; g.dist = {dist}; g.camD = {dist}; g.yaw = {yaw}; }})()")
                 pg.wait_for_timeout(9000)  # late packs, textures, the country stream, LOD fades
-                key = f"{name}-{look}" + ("-phone" if PHONE else "")
+                key = f"{name}-{look}"
                 stats[key] = pg.evaluate(FRAME)
                 pg.evaluate("document.querySelectorAll('.gm-top, .gm-hud, .gm-toast, .gm-card, .gm-joy, .gm-mini, .gm-side, .gm-bar').forEach((e) => e.style.visibility = 'hidden')")
                 pg.wait_for_timeout(300)

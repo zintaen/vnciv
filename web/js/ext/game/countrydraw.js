@@ -14,10 +14,10 @@ function gone() { free(this.array); this.array = null; } // (an array once uploa
 const CELL = 6400 / 6; // m: the regional life's LOD cells (a z9 tile is 6.4 km: one level for all of it kept LOD0 trees 3 km off)
 const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
-/** o: {root (the layer's group), phone, elevAt (mx, my) → m, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
+/** o: {root (the layer's group), elevAt (mx, my) → m, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
  *  map unit), stats, waterAt (mx, my) → bool, onPack (key)}. */
 export function createLifeDraw(o) {
-  const { phone, env, M } = o;
+  const { env, M } = o;
   const ready = new Set(); // models whose pack is in
   const geoOf = (model) => ready.has(model) || (getAsset(model) && ready.add(model));
   // a mesh's own geometry over the kit's buffers with its instances' paints (the catalog's: countrylife paintOf)
@@ -31,17 +31,17 @@ export function createLifeDraw(o) {
     return a.geometry;
   };
   const kitMat = () => { const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), "inst"), mb = m.onBeforeCompile; m.onBeforeCompile = (s) => { mb(s); kitPatch(s); }; m.customProgramCacheKey = () => "det-inst-kit"; return m; };
-  const lifeR = phone ? CL.LIFE_R.phone : CL.LIFE_R.desk;
+  const lifeR = CL.LIFE_R;
 
   /** Draw tile t's life into group g (tile-local three space: x east, z south from its corner). free(X, Y north) =
    *  outside the scene square and the landmark sites. → {skipHouse (Set of the layer's house indices drawn as models),
    *  zone ([x, y, r] where the plain trees step aside) or null, movers, mats, cells ([{kit, lv, x0, y0, side}] map units: stream.js relevels each)}. */
   function tile(g, t, key, near, x0, y0, free) {
-    const plan = CL.planTile(t, env, { ms: o.nowMs(), phone, near }), groups = new Map(), need = new Set(), skipHouse = new Set(), movers = [], mats = [], cells = new Map();
+    const plan = CL.planTile(t, env, { ms: o.nowMs(), near }), groups = new Map(), need = new Set(), skipHouse = new Set(), movers = [], mats = [], cells = new Map();
     for (const it of plan.items) {
       if (!free(it.x, -it.y)) continue;
       if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.add(p); continue; }
-      const c = it.cat === "road" || phone ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell; a phone keeps the lite level, one group a model)
+      const c = it.cat === "road" ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell)
       if (!groups.has(gk)) groups.set(gk, []);
       groups.get(gk).push(it);
       if (it.house != null) skipHouse.add(it.house);
@@ -52,7 +52,7 @@ export function createLifeDraw(o) {
       for (const [gk, list] of groups) {
         const [model, c] = gk.split("|"), im = new InstancedMesh(painted(model, list.map((it) => [it.id, CL.hash(Math.round(it.x), Math.round(it.y), 5, 0)])), km, list.length);
         { const fm = dress(im); if (!mats.includes(fm)) mats.push(fm); } // (a plant: its wind / leaf-card variant fades with the tile)
-        im.castShadow = !phone && list.length < 400;
+        im.castShadow = list.length < 400;
         list.forEach((it, i) => {
           im.setMatrixAt(i, tM.compose(tP.set(it.x, it.z, it.y), tQ.setFromAxisAngle(UP, it.yaw), tS.set(it.s[0], it.s[1], it.s[2])));
           if (it.cat === "road") movers.push({ im, i, it, v: 6 + 8 * ((i * 0.618) % 1) });
@@ -112,8 +112,8 @@ export function createLifeDraw(o) {
     if (tn - seaAt < 0.25) return;
     seaAt = tn;
     // hulls within range; at night the lit squid boats far out too (their lamps on the horizon, no hull drawn)
-    const ms = o.nowMs(), hr = ((ms / 3.6e6 + 7) % 24 + 24) % 24, night = hr >= 18 || hr < 5, R0 = phone ? 15 : 40;
-    const list = how === "air" ? [] : CL.planSea(env, mx, my, ms, { waterAt: night ? (x, y) => (Math.abs(x - mx) > R0 || Math.abs(y - my) > R0 ? true : o.waterAt(x, y)) : o.waterAt, range: night ? (phone ? 50 : 100) : R0 }), used = new Map(), F = o.frame(), base = o.base();
+    const ms = o.nowMs(), hr = ((ms / 3.6e6 + 7) % 24 + 24) % 24, night = hr >= 18 || hr < 5, R0 = 40;
+    const list = how === "air" ? [] : CL.planSea(env, mx, my, ms, { waterAt: night ? (x, y) => (Math.abs(x - mx) > R0 || Math.abs(y - my) > R0 ? true : o.waterAt(x, y)) : o.waterAt, range: night ? 100 : R0 }), used = new Map(), F = o.frame(), base = o.base();
     let nl = 0, ng = 0;
     const glow = (X, Y, r) => { if (ng < 64) glows.setMatrixAt(ng++, tM.compose(tP.set(X, -base + 0.15, -Y), tQ.identity(), tS.set(r, 1, r))); };
     for (const v of list) {

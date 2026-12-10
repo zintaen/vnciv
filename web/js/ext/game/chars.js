@@ -120,8 +120,8 @@ function paint(g, a, b, skin) {
   return out;
 }
 
-/** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "s"
- * albedo only). Without textures (before they arrive, or in node) both fall back to vertex colours. */
+/** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "m").
+ * Without textures (before they arrive, or in node) both fall back to vertex colours. */
 function charMat(q, mode = "") {
   const m = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   m.onBeforeCompile = (s) => texPatch(s, q === "real", mode);
@@ -227,14 +227,14 @@ function loadFaces() {
   })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
 }
 
-/** The texture files of a tier ("m" real, "s" clean, "f" the face tier) as paths under web/assets/game/, from
+/** The texture files of a tier ("m" character detail, "f" face tier) as paths under web/assets/game/, from
  * chars/tex/lod.json (what loadTex / loadFaces fetch: the payload test asks this). */
 let texMan = null;
 const texLod = () => (texMan ??= E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) texMan = null; return j; }));
-const TEX_KEYS = { m: ["skin", "skinn", "fabric", "fabricn", "hair"], s: ["skin", "skinn", "fabric", "fabricn", "hair"], f: ["face", "facen"] };
+const TEX_KEYS = { m: ["skin", "skinn", "fabric", "fabricn", "hair"], f: ["face", "facen"] };
 export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
 
-/** Load the textures of a tier ("m" real, "s" clean) once, in the background (the people draw without them meanwhile). */
+/** Load the textures of a tier ("m") once, in the background (the people draw without them meanwhile). */
 let texTier = null;
 function loadTex(tier) {
   if (texTier === tier || !globalThis.document) return;
@@ -253,7 +253,7 @@ function loadTex(tier) {
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
 function autoQuality() {
   const n = globalThis.navigator;
-  return n && ((n.deviceMemory && n.deviceMemory <= 4) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4) || /Mobi|Android/i.test(n.userAgent || "")) ? "clean" : "real";
+  return n && ((n.deviceMemory && n.deviceMemory <= 4) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4)) ? "clean" : "real";
 }
 const live = new Set(); // characters alive (their material follows setCharQuality)
 
@@ -311,7 +311,7 @@ export function loadChars() {
       lb.vehicles.set(o.userData.id, o);
     }
     L = lb;
-    loadTex(quality === "real" ? "m" : "s");
+    loadTex("m");
     return lb;
   })().catch((e) => { console.warn("game chars:", e.message); lib = null; return null; })); // (a failed load is tried again on the next call)
 }
@@ -349,7 +349,7 @@ export function setCharQuality(q) {
   const old = L.mat;
   L.mat = charMat(q); L.quality = q;
   L.matHide?.dispose(); L.matFace?.dispose(); L.matHide = L.matFace = null;
-  loadTex(q === "real" ? "m" : "s");
+  loadTex("m");
   for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
   old.dispose();
 }
@@ -940,7 +940,7 @@ export class Impostors {
  * within nearR are real skinned characters (LOD0, a pooled AnimationMixer each, GPU skinning); the others within
  * farR are drawn as InstancedMeshes of baked LOD1 poses (one per character × clip × frame, frames spread over a gait
  * cycle; beyond lod2R the LOD2 meshes, 4 frames), shrinking in over the last 10 % of farR so nobody pops. Members keep
- * their gait phase across the switch. shadows: false keeps the instanced (far) figures out of the shadow map (phones).
+ * their gait phase across the switch. shadows: false keeps the instanced (far) figures out of the shadow map.
  * A member may carry paints [A, B] and skin "#hex" (else the character's defaults).
  */
 export class Crowd {

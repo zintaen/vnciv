@@ -413,9 +413,7 @@ export function install(app) {
 #cm-card .cm-res { margin-top: 6px; }
 #cm-card .cm-osm { font-size: 11px; }
 #cm-card .cm-res a { color: var(--gold-bright); }
-#cm-card .cm-open { margin-top: 8px; padding: 4px 9px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { #cm-legend .lg-hint { display: none; } }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { #cm-card { left: 8px !important; right: 8px; width: auto; top: auto !important; bottom: calc(var(--bottom-ui, 56px) + 8px); } }`;
+#cm-card .cm-open { margin-top: 8px; padding: 4px 9px; }`;
   document.head.appendChild(style);
 
   const leg = document.createElement("div");

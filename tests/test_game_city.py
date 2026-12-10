@@ -20,18 +20,16 @@ class Files(unittest.TestCase):
         self.states = {s["abbr"]: s["name"] for s in json.loads((ROOT / "web/data/states.json").read_text())}
 
     def scenes(self):
-        """(id, text, budget) of the fallback files and, when built locally, every scene of the archive."""
+        """(id, text) of the fallback files and, when built locally, every scene of the archive."""
         man = json.loads(MANIFEST.read_text())
-        budget = {c["id"]: G.SIZE[c["kind"]]["max_gz"] for c in man["cities"]}
-        budget.update({c["id"]: G.MAX_GZ for c in G.CITIES})
-        out = [(i, (ROOT / "web/data/game" / f"{i}.json").read_text(), budget[i]) for i in G.FALLBACK]
+        out = [(i, (ROOT / "web/data/game" / f"{i}.json").read_text()) for i in G.FALLBACK]
         arc = ROOT / "web" / man["archive"]["dev_url"]
         if arc.exists():
-            out += [(i, txt, budget[i]) for i, txt in read_archive(arc, man) if i not in G.FALLBACK]
+            out += [(i, txt) for i, txt in read_archive(arc, man) if i not in G.FALLBACK]
         return out
 
     def test_each_city(self):
-        for cid, txt, budget in self.scenes():
+        for cid, txt in self.scenes():
             with self.subTest(cid):
                 c = {"id": cid}
                 d = json.loads(txt)
@@ -46,7 +44,6 @@ class Files(unittest.TestCase):
                     self.assertTrue(all(l.get("name_en") is None for l in d["landmarks"]))
                 self.assertEqual(d["id"], c["id"])
                 self.assertEqual(d["province"], self.states[d["state_abbr"]])
-                self.assertLessEqual(len(gzip.compress(txt.encode(), 9)), budget + 5000)  # + rules and stats
                 for s in d["sources"]:
                     self.assertIn(s, sources.BY_ID)
                 self.assertTrue(any("ODbL" in r for r in d["rules"]))

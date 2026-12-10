@@ -195,8 +195,7 @@ async function neighbourLines(t) {
 }
 
 /** The drawn road / rail segments (no tunnels) of an encoded tile (decodeTile's layout) reaching within p tile units of
- *  its border, one line each, read in place: a neighbour's heights, classes, houses and points are never decoded (the
- *  phone's heap while the country streams in). */
+ *  its border, one line each, read in place: a neighbour's heights, classes, houses and points are never decoded. */
 export function edgeLines(buf, p) {
   const U = 65535;
   const v = new DataView(buf);
@@ -234,7 +233,7 @@ export function clearHouses(t, ways = [], nbrs = []) {
   const h = t.houses, n = h.x.length;
   if (!n) return h;
   // the houses in a grid of CELL m (typed arrays, counting sort); each drawn segment then visits the houses near it
-  // (no array per segment: a tile has tens of thousands of them, the phone's heap)
+  // (no array per segment: a tile has tens of thousands of them)
   const CELL = 256, G = Math.ceil(S / CELL) + 1, cell = (v) => Math.max(0, Math.min(G - 1, Math.floor(v / CELL)));
   const X = new Float64Array(n), Y = new Float64Array(n), R = new Float64Array(n), at = new Int32Array(G * G + 1), order = new Int32Array(n), drop = new Uint8Array(n);
   let maxR = 0;
@@ -313,7 +312,7 @@ const hash = (a, b, c, d) => { // 32-bit integer hash → [0, 1)
 };
 
 // The hot loops of buildTile, apart: plain numbers and typed arrays only, so they stay optimized whatever the rest of
-// buildTile does (an unoptimized loop boxes every number it computes: a megabyte of garbage a tile, the phone's heap).
+// buildTile does (an unoptimized loop boxes every number it computes: a megabyte of garbage a tile).
 function terrain(h, cls, CG, pal, G, x0, y0, step, ox, oy, positions, normals, colors) { // (G: the height grid's cells a side, CG: the classes')
   const P = G + 1, M = M_PER_UNIT, cf = CG / G;
   for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
@@ -377,7 +376,7 @@ function drape(t, xy, x0, y0, q, ox, oy, lift) {
  */
 export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, houses: withHouses = true, treeDensity = 1, roadLift = 0.6 } = {}) {
   const [hg, G] = hgrid(t), P = G + 1, s = t.side, step = s / G, M = M_PER_UNIT, x0 = t.x * s, y0 = t.y * s; // (G: the drawn grid, t.G the classes')
-  const ox = origin.x, oy = origin.y; // (inlined, no closures: a closure made per call deopts the loops on every tile, and unoptimized loops box every number: the phone's heap)
+  const ox = origin.x, oy = origin.y; // (inlined, no closures: a closure made per call deopts the loops on every tile, and unoptimized loops box every number)
   const pal = new Float64Array(48);
   for (let k = 0; k < 16; k++) pal.set(hex(palette?.[k] || "#b0a98f"), 3 * k);
   const nv = P * P, ns = 4 * G; // grid + skirt vertices

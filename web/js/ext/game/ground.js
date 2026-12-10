@@ -95,16 +95,16 @@ export function weightsAt(G, mx, my) {
 
 /** The PBR layer arrays (lazy, after the first tiles): the size of the device's tier (ground.json sizes). */
 let texP = null;
-export function loadGroundTextures(G, phone) {
+export function loadGroundTextures(G) {
   return (texP ??= (async () => {
-    const N = G.doc.sizes[phone ? "phone" : "desk"], base = new URL("assets/game/tex/ground/", document.baseURI).href;
+    const N = G.doc.sizes.desk, base = new URL("assets/game/tex/ground/", document.baseURI).href;
     const half = async (f) => {
       const r = await fetch(base + f);
       if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
       return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
     };
     const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`).then((t) => { // (one 8-layer array, GPU-compressed)
-      t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = phone ? 2 : 8;
+      t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
       return t;
     }) : Promise.reject(new Error("no KTX2"))).catch(() => webp(k, srgb));
     const webp = async (k, srgb) => { // (two files of 4 layers each, stacked into one strip: one bitmap, sliced by texImage3D)
@@ -114,7 +114,7 @@ export function loadGroundTextures(G, phone) {
       const bmp = await createImageBitmap(cv, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
       const t = new DataArrayTexture(bmp, N, N, NL); // (texImage3D slices the strip: one layer per N rows)
       t.image = { data: bmp, width: N, height: N, depth: NL };
-      t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = phone ? 2 : 8;
+      t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
       if (srgb) t.colorSpace = SRGBColorSpace;
       t.needsUpdate = true;
       t.onUpdate = () => { bmp.close?.(); t.image = { data: null, width: N, height: N, depth: NL }; }; // (on the GPU: the bitmap goes)
@@ -123,7 +123,7 @@ export function loadGroundTextures(G, phone) {
     const [a, n] = await Promise.all([one("albedo", true), one("normal", false)]);
     GROUND.uGA.value = a; GROUND.uGN.value = n;
     G.doc.layers.slice(0, NL).forEach((l, i) => { GROUND.uTile.value[i] = l.tile_m || 3; });
-    const near = G.doc.near_m?.[phone ? "phone" : "desk"]; if (near) GROUND.uNear.value.set(near[0], near[1]);
+    const near = G.doc.near_m?.desk; if (near) GROUND.uNear.value.set(near[0], near[1]);
     GROUND.uTex.value = 1;
     return true;
   })().catch((e) => { console.warn("game: ground textures", e); return false; }));

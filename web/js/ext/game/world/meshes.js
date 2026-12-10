@@ -93,17 +93,17 @@ function shadeCrown(g, y0, y1, rad) {
   }
   return g;
 }
-function treeGeos(phone) {
+function treeGeos() {
   const trunk = "#6b4f35", G = ["#5f9a45", "#6aa64c", "#4f8a3c", "#76b055", "#588f3e"];
   const bang = [[new CylinderGeometry(0.13, 0.22, 3.4, 6, 1, true), trunk, M(0, 1.7, 0, 0.04, 0, 0.05)]];
   [[3.3, 2.8, 6], [4.4, 2.2, 5], [5.4, 1.4, 3]].forEach(([y, R, n], t) => { // three tiers of leaf layers, full enough to close into one crown
-    for (let k = 0; k < (phone ? n - 1 : n); k++) { const a = (k / n) * 6.283 + t; bang.push([blob(1.3), G[(k + t) % 5], M(Math.cos(a) * R * 0.55, y + (k % 2) * 0.2, Math.sin(a) * R * 0.55, 0, a, 0, 1.2, 0.78, 1.2)]); }
+    for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + t; bang.push([blob(1.3), G[(k + t) % 5], M(Math.cos(a) * R * 0.55, y + (k % 2) * 0.2, Math.sin(a) * R * 0.55, 0, a, 0, 1.2, 0.78, 1.2)]); }
   });
   const sao = [[new CylinderGeometry(0.16, 0.26, 10, 6, 1, true), "#7a6450", M(0, 5, 0)]];
-  [[0, 10.4, 0, 1.6], [0.9, 11.6, 0.4, 1.3], [-0.8, 12, -0.5, 1.25], [0.2, 13.2, -0.2, 1.1], [-0.3, 9.6, 0.8, 1.15], [0.6, 9.9, -0.9, 1.1]].slice(0, phone ? 4 : 6)
+  [[0, 10.4, 0, 1.6], [0.9, 11.6, 0.4, 1.3], [-0.8, 12, -0.5, 1.25], [0.2, 13.2, -0.2, 1.1], [-0.3, 9.6, 0.8, 1.15], [0.6, 9.9, -0.9, 1.1]]
     .forEach(([x, y, z, r], k) => sao.push([blob(r), G[k % 5], M(x, y, z, 0, k, 0, 1, 1.15, 1)]));
   const round = [[new CylinderGeometry(0.15, 0.24, 2.8, 6, 1, true), trunk, M(0, 1.4, 0)]];
-  [[0, 4.4, 0, 1.9], [1.3, 4.0, 0.5, 1.4], [-1.2, 4.1, -0.5, 1.4], [0.4, 4.0, -1.3, 1.35], [-0.5, 4.2, 1.3, 1.35], [0.2, 5.6, 0.1, 1.3]].slice(0, phone ? 4 : 6)
+  [[0, 4.4, 0, 1.9], [1.3, 4.0, 0.5, 1.4], [-1.2, 4.1, -0.5, 1.4], [0.4, 4.0, -1.3, 1.35], [-0.5, 4.2, 1.3, 1.35], [0.2, 5.6, 0.1, 1.3]]
     .forEach(([x, y, z, r], k) => round.push([blob(r), G[(k + 2) % 5], M(x, y, z, 0, k * 0.7, 0, 1, 0.85, 1)]));
   return [shadeCrown(merge(bang), 2.9, 5.8, 3), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }

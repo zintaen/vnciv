@@ -485,7 +485,6 @@ function injectStyle() {
 .at-key i.at-wind { background: linear-gradient(90deg, #ffffff00, #ffffff); height: 2px; width: 14px; vertical-align: 2px; border-radius: 1px; box-shadow: 0 0 0 1px #0b1a2a55; }
 .at-key i.at-rain { background: repeating-linear-gradient(100deg, #a8d4ff 0 1.5px, transparent 1.5px 4px); border-radius: 0; }
 .at-key b { margin-left: 6px; }
-.at-src { color: var(--ink-dim); font-size: 10.5px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .at-gfs { display: none; } } /* phones: the chip says MODEL and the time */`; /* placed by css/style.css .conditions (a chip of the status row) */
+.at-src { color: var(--ink-dim); font-size: 10.5px; }`; /* placed by css/style.css .conditions (a chip of the status row) */
   document.head.appendChild(s);
 }

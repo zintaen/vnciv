@@ -342,6 +342,12 @@ export default {
   "Preview": "Xem trước",
   "Code copied": "Đã sao chép mã",
   "Select the code and copy it (Ctrl C)": "Hãy chọn mã và sao chép (Ctrl C)",
+  // --- PWA / lazy loading (app/pwa.js, ext/index.js) ---
+  "New version": "Bản mới",
+  "reload": "tải lại",
+  "A new version of the map is ready. Reload": "Đã có bản mới của bản đồ. Tải lại",
+  "Loading {name}…": "Đang tải {name}…",
+  "Could not load this part of the map: check the connection and try again.": "Không tải được phần này của bản đồ: hãy kiểm tra kết nối mạng rồi thử lại.",
   "Privacy": "Quyền riêng tư",
   "The atlas sets no cookies and keeps no ID in your browser. To find and fix problems it sends anonymous error reports, and it counts a few actions (page views, themes, layers, stories, searches by the kind of result, never what you typed) with no identifier, IP address or user agent. Once per visit it also sends coarse performance classes (device memory and processor class, screen size class, frame rate, number of slow tasks, memory use, role-play loading time), which are only added to daily counts, with no identifier, IP address or user agent. Nothing is sent when your browser has Do Not Track or Global Privacy Control on. The records hold nothing that identifies you and are kept to see how the atlas is used over time.": "Atlas không đặt cookie và không lưu mã định danh nào trong trình duyệt của bạn. Để tìm và sửa lỗi, atlas gửi báo cáo lỗi ẩn danh và đếm một vài thao tác (lượt xem trang, bản đồ chủ đề, lớp, câu chuyện, lượt tìm kiếm theo loại kết quả, không bao giờ là nội dung bạn gõ) mà không kèm mã định danh, địa chỉ IP hay thông tin trình duyệt. Mỗi lượt truy cập, atlas còn gửi một lần các mức hiệu năng ước lượng (nhóm bộ nhớ và bộ xử lý của thiết bị, nhóm kích thước màn hình, tốc độ khung hình, số tác vụ chậm, mức dùng bộ nhớ, thời gian tải chế độ nhập vai); chúng chỉ được cộng vào số đếm theo ngày, không kèm mã định danh, địa chỉ IP hay thông tin trình duyệt. Không có gì được gửi khi trình duyệt của bạn bật Do Not Track hoặc Global Privacy Control. Dữ liệu không chứa gì nhận diện được bạn và được lưu lại để theo dõi cách atlas được dùng theo thời gian.",
 };

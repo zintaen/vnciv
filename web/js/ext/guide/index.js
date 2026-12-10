@@ -116,8 +116,7 @@ export function install(app) {
     // the middle of the visible map, or the nearest Vietnamese land hex that is not a city tile (the card opens there)
     const v = app.visibleArea?.() || { x0: 0, y0: 0, x1: innerWidth, y1: innerHeight };
     const g = app.w.grid, own = app.w.raw.owner;
-    // (phones: in the top quarter, clear of the province sheet that opens over the lower half and would hide the card)
-    const start = app.cellAt((v.x0 + v.x1) / 2, v.y0 + (v.y1 - v.y0) * (app.isMobile?.() ? 0.25 : 0.5));
+    const start = app.cellAt((v.x0 + v.x1) / 2, v.y0 + (v.y1 - v.y0) * 0.5);
     const ok = (c) => own[c] >= 0 && !app.w.cityByCell?.has(c);
     let cell = -1;
     if (start >= 0) {
@@ -232,5 +231,4 @@ const GUIDE_CSS = `
 .gd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .gd-go { flex: none; padding: 2px 8px; font-size: 12px; }
 .gd-done { margin: 6px 0 0; color: var(--gold-bright); font-size: 12px; }
-.no-motion .gd-try, .no-motion .gd-tip { transition: none; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .gd-try { width: calc(100vw - 16px); max-width: none; } }`;
+.no-motion .gd-try, .no-motion .gd-tip { transition: none; }`;

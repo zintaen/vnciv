@@ -3,17 +3,12 @@
  "about": "The role-play country ground's PBR layers (stream real3): CC0 photo-scanned materials blended per vertex by the country layer's land-use class (country.json classes) and the region's soil, drawn near the camera (fading into the far paint by `near_m`). Textures: tools/ground_textures.py → web/assets/game/tex/ground/. Illustrative surface over the measured land use, not mapped soils.",
  "license": "Layer weights, soils and paints original to this repository (MIT); the layers' textures are CC0 1.0 (each layer's source)",
  "sizes": {
-  "desk": 512,
-  "phone": 256
+  "desk": 512
  },
  "near_m": {
   "desk": [
    260,
    420
-  ],
-  "phone": [
-   120,
-   200
   ]
  },
  "layers": [

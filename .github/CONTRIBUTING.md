@@ -10,7 +10,7 @@ In short:
 - New features go in new files (`pipeline/build/ext_<name>.py`, `web/js/ext/<name>/`, `tests/test_<name>.py`).
 - Vietnamese is the default language: every visible string goes through `t()` with its translation.
 - Before a pull request: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated 0),
-  `node tools/i18n/check_dups.mjs`, and screenshots in Vietnamese and English, desktop and phone.
+  `node tools/i18n/check_dups.mjs`, and screenshots in Vietnamese and English on desktop.
 
 Wrong data? Open a **Data error** issue with a link to the source. Security problem? See [SECURITY.md](SECURITY.md).
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).

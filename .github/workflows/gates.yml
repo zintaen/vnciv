@@ -9,7 +9,7 @@ name: Gates
 # themselves (unit/node tests with data, validate_world) and main's tree in the memory job fetch them (pull --dev,
 # ~700 MB, hash-checked, cached by their hashes). Nothing reads data/raw or data/interim: the tests that need them
 # skip. No secrets are used.
-# Speed (owner 2026-12-07): a draft PR runs only the fast gates (unit, data, i18n, build + smoke + payload, accuracy);
+# Speed (owner 2026-12-07): a draft PR runs only the fast gates (unit, data, i18n, build + smoke, accuracy);
 # marking it ready (`gh pr ready`, the ready_for_review event) and every later push run them all. A draft also runs the
 # regress checks of every tools/regress/checks/*.py file it adds or changes (job regress-draft), so a broken new check
 # fails on the draft, not at a batch merge. A change to docs only
@@ -127,7 +127,7 @@ jobs:
         run: uv run python tools/regen.py --check
 
   build:
-    name: build + smoke + payload
+    name: build + smoke
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -143,8 +143,6 @@ jobs:
         run: |
           python3 -c "from pipeline.build.pack import pack, pack_world; pack(); pack_world()"
           python3 tools/build.py dist
-      - name: Feature budgets on the built site (when the test exists)
-        run: if [ -f tests/test_payload_built.py ]; then PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v; fi
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright

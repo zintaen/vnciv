@@ -114,7 +114,7 @@ export function installFly(app) {
   });
 
   // --- camera -------------------------------------------------------------------------------------------------------
-  function scaleFor() { return cam.clampScale((cam.fitScale || cam.scale) * 2 ** (app.isMobile?.() ? 1.9 : 1.7)); }
+  function scaleFor() { return cam.clampScale((cam.fitScale || cam.scale) * 2 ** 1.7); }
   function place(x, y) {
     const a = app.visibleArea?.() || { x0: 0, y0: 0, x1: cam.w, y1: cam.h };
     const barTop = bar.hidden ? cam.h : bar.getBoundingClientRect().top;
@@ -288,5 +288,4 @@ export const FLY_CSS = `
 .xp-fly .tl-btn:hover, .xp-fly .tl-btn:focus-visible { background: rgba(201,164,92,.15); }
 .xp-spd { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-dim); margin-left: auto; }
 .xp-spd select { background: rgba(0,0,0,.3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 2px; }
-body.xp-fly-on #lens-area, body.xp-fly-on #minimap-wrap, body.xp-fly-on #btn-minimap { display: none !important; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-fly { bottom: 8px; padding: 0 10px 7px; } .xp-fly-t { font-size: 16px; } .xp-fly .xp-note { display: none; } }`;
+body.xp-fly-on #lens-area, body.xp-fly-on #minimap-wrap { display: none !important; }`;

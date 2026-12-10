@@ -149,7 +149,7 @@ export function createStage(app, { area }) {
     // the caption: top of the map area, one line, the beat's dots before it
     const text = caption();
     if (!text) return;
-    const A = area(), px = c.w < 700 ? 15 : 19, x = (A.x0 + A.x1) / 2, y = c.w < 700 ? A.y1 - 20 : A.y0 + 34; // (a phone's top-left chips take the top)
+    const A = area(), px = 19, x = (A.x0 + A.x1) / 2, y = A.y0 + 34;
     ctx.font = `600 ${px}px ${LABEL_FONT}`;
     const maxW = A.x1 - A.x0 - 32;
     let tx = text;

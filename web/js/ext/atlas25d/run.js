@@ -31,7 +31,6 @@ const COVER_MIN = 0.95, QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N =
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
 const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
-  phone: { far: 12, split5: 7, split7: 4, treeRange: 4, houseRange: 4, fine: 0 }, // (a phone's view at the band's start is ~10 × 21 map units, at 160 ~2.4 × 5.3; heap ≤ 240 across the switches)
 };
 // the atlas's own waterways (data/sacred_rivers*.json, OSM: the 2D map's rivers, canals and streams) as water ribbons
 // draped on the ground, smoothed, at a width by class (OSM has no width for most: an illustrative one, about a typical
@@ -65,7 +64,6 @@ export function viewMatrix(cam, A, q, out = new Array(16)) {
 export function start(app) {
   const Mo = app.motion, cam0 = app.cam;
   if (!Mo || !cam0 || app.atlas25d) return;
-  const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   const forced = new URLSearchParams(location.search).get("twofive") === "1"; // (?twofive=1, as twofive: the world even where it is slow; tests)
   const stats = { cover: 0, mode: "off", why: "", tiles: 0, queued: 0, detail: 0, ms: 0, q: 0, alpha: 0, base: 0, max: cam0.maxScale };
   let ready = 0, coverAt = 0, W = null, noW = 0, building = null, L = null, usedAt = 0, kickUntil = 0, lastT = 0, readyAt = 0, opts = "", maxOld = null;
@@ -89,7 +87,7 @@ export function start(app) {
     scene.add(holder, sun, sun.target, hemi);
     const frame = { x: cam0.x, y: cam0.y }, v = switches(performance.now());
     opts = `${v.streets}`;
-    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, roadK: ROAD_K, rings: RINGS[phone ? "phone" : "desk"] || undefined });
+    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, kick, life: false, cover: false, detail: v.streets, roadK: ROAD_K, rings: RINGS.desk });
     for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (never drawn here)
     W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: WATERWAY_C, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);
@@ -304,9 +302,6 @@ export function start(app) {
       ctx.drawImage(L.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.restore();
       stats.ms = performance.now() - t0; stats.mode = "world";
-      // a device too slow for it: the 2D map (and its own zoom limit) for the rest of the visit
-      times.push(stats.ms); if (times.length > SLOW_N) times.shift();
-      if (phone && !forced && times.length === SLOW_N && [...times].sort((x, y) => x - y)[SLOW_N >> 1] > SLOW_MS) { stats.why = "slow"; drop(); }
       void f;
     },
   });

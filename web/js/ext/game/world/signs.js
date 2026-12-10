@@ -12,7 +12,8 @@ import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBCol
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
 import { signSpots } from "./spots.js";
 
-export const SIGN_R = { desk: 140, phone: 70 }, TEXT = { desk: { n: 16, r: 70 }, phone: { n: 6, r: 40 } }, CACHE = 48;
+export const SIGN_R = 140, TEXT = { n: 16, r: 70 }, CACHE = 48;
+const KERB = 1.0; // m past the carriageway's edge (the sidewalk band starts 0.35 m out)
 const BLUE = "#1f5fbf";
 export { signSpots, crossing, signModel, signFace } from "./spots.js";
 
@@ -58,21 +59,21 @@ function faceCanvas(face, w, h) {
 const split = (t) => { const w = t.split(" "), k = Math.ceil(w.length / 2); return [w.slice(0, k).join(" "), w.slice(k).join(" ")]; };
 
 /**
- * createSigns(core, sp, surface, scene, phone, again, {half, more}) → {relay(x, y, kput), dispose(), stats}: the plates
+ * createSigns(core, sp, surface, scene, again, {half, more}) → {relay(x, y, kput), dispose(), stats}: the plates
  * and signs near (x, y) into the kit (kput) and their faces as small textured quads; the nature pack is fetched on the
  * first relay that has any near (again() re-relays once it is in). surface(x, y): world.js's, the sidewalk as drawn.
  * core null: none of the scene's own. half: the scene's own only inside its square (the street tiles' outside it);
  * more(x, y, R) → the street tiles' spots near (detail/draw.js signs, scene metres).
  */
-export function createSigns(core, sp, surface, scene, phone, again, { half = Infinity, more = null } = {}) {
-  const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = phone ? SIGN_R.phone : SIGN_R.desk, T = phone ? TEXT.phone : TEXT.desk;
+export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null } = {}) {
+  const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = SIGN_R, T = TEXT;
   const tex = new Map(), quads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0 };
   let asked = false;
   const texOf = (face, w, h) => {
     const key = `${face}|${w}x${h}`;
     let t = tex.get(key);
     if (t) { tex.delete(key); tex.set(key, t); return t; } // (most recent last)
-    t = new CanvasTexture(faceCanvas(face, w, h)); t.colorSpace = SRGBColorSpace; t.anisotropy = phone ? 2 : 4;
+    t = new CanvasTexture(faceCanvas(face, w, h)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
     tex.set(key, t);
     if (tex.size > CACHE) { const [k, o] = tex.entries().next().value; if (!quads.some((q) => q.mesh.material.map === o)) { o.dispose(); tex.delete(k); } }
     return t;

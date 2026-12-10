@@ -16,48 +16,6 @@
   2
  ],
  "tiers": {
-  "s": {
-   "skin": {
-    "file": "skin_s.webp",
-    "size": [
-     256,
-     256
-    ],
-    "bytes": 8318
-   },
-   "skinn": {
-    "file": "skinn_s.webp",
-    "size": [
-     256,
-     256
-    ],
-    "bytes": 198
-   },
-   "fabric": {
-    "file": "fabric_s.webp",
-    "size": [
-     512,
-     256
-    ],
-    "bytes": 23398
-   },
-   "fabricn": {
-    "file": "fabricn_s.webp",
-    "size": [
-     512,
-     256
-    ],
-    "bytes": 16452
-   },
-   "hair": {
-    "file": "hair_s.webp",
-    "size": [
-     128,
-     128
-    ],
-    "bytes": 13232
-   }
-  },
   "m": {
    "skin": {
     "file": "skin_m.webp",
@@ -120,7 +78,6 @@
   }
  },
  "bytes": {
-  "s": 61598,
   "m": 178510,
   "f": 165692
  },

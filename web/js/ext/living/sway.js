@@ -19,13 +19,13 @@ import { COVER } from "../../terrain.js";
 import { mapToLonLat, sunState, elevationAt } from "../daynight/sun.js";
 
 export const SWAY_MIN_RPX = 22;
-const MAX_STAMPS = { desk: 1400, phone: 500 };
+const MAX_STAMPS = 1400;
 const MAX_HOUSES = 220;
 const KIND = { tree: 1, clump: 1, palm: 1, hill: 2, village: 3, stilt: 3, suburbBuild: 4 };
 
-export function createSway(app, { phone }) {
+export function createSway(app) {
   const w = app.w, grid = w.grid, R = grid.R, raw = w.raw, n = grid.size;
-  const maxStamps = phone ? MAX_STAMPS.phone : MAX_STAMPS.desk;
+  const maxStamps = MAX_STAMPS;
   // --- the recording context -------------------------------------------------------------------------------------
   const recCv = document.createElement("canvas");
   recCv.width = recCv.height = 1;

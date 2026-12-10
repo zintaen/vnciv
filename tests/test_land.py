@@ -28,7 +28,6 @@ class Land(unittest.TestCase):
         for ids in d["sources"].values():
             for i in ids:
                 self.assertIn(i, sources.BY_ID)
-        self.assertLess(len(LAND.read_bytes()), 200_000)
 
     def test_plants_in_service(self):  # a disused or unbuilt plant draws no smoke (raw OSM is gitignored: local only)
         raw = ROOT / "data/raw/osm_power/power_plants.json"

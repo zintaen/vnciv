@@ -16,6 +16,4 @@ CHECKS = [
              ("wait", 500, "the link must keep lens= while the values download: a window, nothing to wait on"), ("save", "early", "[__app.state.lens?.id ?? null, location.hash.includes('lens=poverty')]"),
              ("until", "__app.state.lens?.id==='poverty'"), ("js", "__app.setLens('gini')"), ("js", "__app.setLens('density')"), ("wait", 5500, "gini's values arrive 4 s late: the window lets them land, and density must still win")],
          expect="S.early[1] && __app.state.lens?.id==='density' && location.hash.includes('lens=density') && !document.getElementById('legend').hidden"),
-    dict(name="typhoons lens: the data hub stays clickable on a phone", url="#lens=disasters", vp=(390, 844), phone=True,
-         steps=[("click", "#btn-more-b"), ("click", "#btn-data-m"), ("until", "__app.analysis.view!=null", 10000)], expect="__app.analysis.view!=null"),
 ]

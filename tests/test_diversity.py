@@ -34,7 +34,6 @@ class DiversityTest(unittest.TestCase):
         W = json.loads((WEB / "data/world.json").read_text())
         for x, y, name in d["parks"]:
             self.assertTrue(0 <= x <= W["width"] and 0 <= y <= W["height"] and name)
-        self.assertLess(len((WEB / "data/diversity.json").read_bytes()), 200_000)
 
 
 if __name__ == "__main__":

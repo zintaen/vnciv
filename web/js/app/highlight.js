@@ -10,11 +10,11 @@ const PERIOD_S = 1.8;
 const LABEL_FONT = '600 14px AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 
 /**
- * deps: {motion (app.motion), cam, w (prepared world), isMobile(), requestDraw(), bannerShown(city) → bool}
+ * deps: {motion (app.motion), cam, w (prepared world), requestDraw(), bannerShown(city) → bool}
  * set(spec) → bool: spec = {x, y} | {line: [[x, y], …]} | {state: index} | {city: {cell, name}}, plus label?
  * clear() → bool (true if something was shown). marks: a counter that changes on every set / clear.
  */
-export function createSearchHighlight({ motion, cam, w, isMobile, requestDraw, bannerShown }) {
+export function createSearchHighlight({ motion, cam, w, requestDraw, bannerShown }) {
   const grid = w.grid;
   let h = null, marks = 0, lastPhase = 0;
   const cap = motion.frameCap(1000 / 30);

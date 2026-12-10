@@ -133,11 +133,9 @@ _PLAIN = lambda press: ("(async () => { const G = __game, W = G.world, T = (ms) 
           " const before = [P(), !!G.fun, !!document.querySelector('.gm-jumpbtn')]; " + press + ";"
           " await until(() => G.fun, 20000); stepTo(() => G.fun.b?.air, 5); let air = [G.air, P()]; stepTo(() => { if (G.funZ > 0.3) air = [G.air, P()]; return !G.fun.b.air; }, 60);"
           " stepTo(P, 10); return [before, air, Math.round(G.fun.peak * 100) / 100, P(), G.fun.s.on]; })()")
-for phone in (False,):  # (the 3D is desktop-only, owner 2026-12-08: no touch ⤒ button)
-    CHECKS.append(dict(name=f"fun3d: without fun mode {'the ⤒ button' if phone else 'Space'} jumps 1 m{' (a phone)' if phone else ''}; no interaction prompt in the air, back on the ground",
-                       url="#game=hn", ready="!!window.__app", **({"phone": True} if phone else {}),
-                       init=CLOCK + "; localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.removeItem('vnciv-game-fun')",
-                       steps=_STEPS(_PLAIN("document.querySelector('.gm-jumpbtn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))" if phone
-                                           else "dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }))")),
-                       expect=f"S.r[0].join() === 'true,false,{'true' if phone else 'false'}' && S.r[1].join() === 'true,false' && S.r[2] >= 0.9 && S.r[2] <= 1.02 && S.r[3] === true && S.r[4] === false"
-                              " || (console.log(JSON.stringify(S.r)), false)"))
+CHECKS.append(dict(name="fun3d: without fun mode Space jumps 1 m; no interaction prompt in the air, back on the ground",
+                   url="#game=hn", ready="!!window.__app",
+                   init=CLOCK + "; localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.removeItem('vnciv-game-fun')",
+                   steps=_STEPS(_PLAIN("dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }))")),
+                   expect="S.r[0].join() === 'true,false,false' && S.r[1].join() === 'true,false' && S.r[2] >= 0.9 && S.r[2] <= 1.02 && S.r[3] === true && S.r[4] === false"
+                          " || (console.log(JSON.stringify(S.r)), false)"))

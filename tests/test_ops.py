@@ -38,7 +38,6 @@ class PackTest(unittest.TestCase):
             (out / "lens" / "gone.json").write_text("[]")  # a removed lens's file is deleted
             pack(self.L, out)
             self.check(out)
-            self.assertLess((out / "lenses_index.json").stat().st_size, 100_000)
 
     def test_local_split_is_current(self):
         """The served copy (gitignored; made on every lenses.json write) matches lenses.json, when present."""

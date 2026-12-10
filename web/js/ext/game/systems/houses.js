@@ -19,7 +19,7 @@ export const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 // a lit window's glow at full night (was 1.15: through the bloom whole blocks turned into white blobs)
 const WINDOW_GLOW = 0.6;
 register("scene", { id: "houses", order: 200, pause: true, build(w) {
-  const { C, half, phone, occ, allB, ground, scene, camera, keep, aniso, texUse } = w;
+  const { C, half, occ, allB, ground, scene, camera, keep, aniso, texUse } = w;
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(250, (half * 2) / 12), tiles = new Map(); // (≈250 m: finer culling)
@@ -53,7 +53,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
-  const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !phone && !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
+  const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
   const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
   const tileRows = [...tiles.values()];
   for (const rows of tileRows) {
@@ -63,16 +63,16 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     for (const o of b.blocks) bgeo.blocks.push(o);
     for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
   }
-  const px = phone ? 32 : 64;
+  const px = 64;
   const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
   for (const f of kinds) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); }
   const bmats = [];
   bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];
-  // glass (desktop): a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
-  const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS && !phone ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
+  // glass: a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
+  const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
     : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
   for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) surfaced(facadeMats[k], SURF.plaster, "wall"); // (the surface atlas, lmdraw.js)
-  if (!phone) texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
+  texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
   const rtex = keep(roofTex());
   facadeMats[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.plaster); // (a cement roof)
   facadeMats[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box"), SURF.rooftile, "roof"); // (ngói, tôn)
@@ -115,7 +115,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const farM = fars.length ? (() => { const fb = joinFar(fars), fg = geo(fb, false); for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat); return tileOne(fg, facadeMats, new Vector3()); })() : null;
   fars.length = 0;
   /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
-  function TILE_D() { const lite = phone || w.lodTier === "clean"; return phone && w.lodTier === "clean" ? [240, 180] : lite ? [280, 200] : [420, 240]; }
+  function TILE_D() { return w.lodTier === "clean" ? [280, 200] : [420, 240]; }
   let tileKey = "";
   /** Each draw: which of a tile's meshes are in, and (on a tier change) their fades. */
   function tilesLod() {

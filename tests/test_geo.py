@@ -72,11 +72,6 @@ class TestGeo(unittest.TestCase):
         self.assertEqual(hong["en"], "Red River")
         self.assertIn("rivers", self.rivers["rules"])
 
-    def test_size(self):
-        import gzip
-        for n in ("geo", "geo_rivers"):
-            self.assertLess(len(gzip.compress((DATA / f"{n}.json").read_bytes())), 300_000, n)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,6 @@
 // ?living=t2027-02-05T22:00 (a Vietnam time); several comma-separated.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { PHONE_QUERY } from "../../app/api.js";
 import { vnParts, tetEve, nextTet, tetEveMs } from "./calendar.js";
 import { createSway, SWAY_MIN_RPX } from "./sway.js";
 import { createNight } from "./night.js";
@@ -24,7 +23,6 @@ const STAGE_NAME = { plant: "Transplanting (flooded fields)", grow: "Green rice"
 export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
-  const phone = !!app.isMobile?.();
   const perf = app.perf ? (app.perf.living = []) : [];
 
   // --- debug / preview (?living=...) --------------------------------------------------------------------------------
@@ -54,8 +52,8 @@ export function install(app) {
   let L = null, loading = null, monthPick = null;
   const month = () => monthPick ?? dbgMonth ?? vnParts(now()).m;
   const lensOn = () => !!(app.state.lens || app.shownLens?.());
-  const sway = createSway(app, { phone });
-  const night = createNight(app, { phone });
+  const sway = createSway(app);
+  const night = createNight(app);
   let seasons = null;
   // the six centrally run cities (thành phố trực thuộc trung ương, 2025)
   const BIG = ["Hà Nội", "TP. Hồ Chí Minh", "Hải Phòng", "Đà Nẵng", "Cần Thơ", "Huế"];
@@ -81,14 +79,10 @@ export function install(app) {
   el.className = "panel lv-card";
   el.hidden = true;
   el.setAttribute("aria-label", t("Living map"));
-  // Desktop: in #lens-area's column, above the legend (fixed at the bottom right it covered the legend and, beside an
-  // open province panel, the panel); phones keep it fixed above the bottom sheet.
-  const phoneMq = matchMedia(PHONE_QUERY);
-  const place = () => (phoneMq.matches ? document.body.appendChild(el) : document.getElementById("lens-area")?.insertBefore(el, document.getElementById("legend")));
-  phoneMq.addEventListener("change", place);
-  place();
-  // informational: out of sight while another overlay needs its room (app/layout.js); phones: the bottom-right slot
-  app.layout?.add({ id: "rice", el, kind: "ambient", priority: 3, phone: { slot: "br", order: 1 } });
+  // Desktop: in #lens-area's column, above the legend.
+  document.getElementById("lens-area")?.insertBefore(el, document.getElementById("legend"));
+  // informational: out of sight while another overlay needs its room (app/layout.js)
+  app.layout?.add({ id: "rice", el, kind: "ambient", priority: 3 });
 
   // --- static layers: rice and flood ------------------------------------------------------------------------------------
   function registerLayers() {
@@ -289,8 +283,7 @@ body:has(#lens-picker:not([hidden])) .lv-card { display: none; }
 .lv-stages b { font-weight: 600; min-width: 0; }
 .lv-flood { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
 .lv-flood i { background: #5f95ad; }
-.lv-note { color: var(--ink-dim); font-size: 10.5px; margin-top: 3px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .lv-card { width: 270px; padding: 4px 8px; font-size: 11.5px; } .lv-stages { gap: 0; margin: 2px 0 0; } .lv-card .lv-note { display: none; } .lv-month { font-size: 14px; } }`;
+.lv-note { color: var(--ink-dim); font-size: 10.5px; margin-top: 3px; }`;
   const s = document.createElement("style");
   s.id = "lv-style";
   s.textContent = css;

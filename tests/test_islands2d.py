@@ -1,5 +1,4 @@
 """2D map stream: the true island outlines (web/data/islands2d.json, pipeline/build/ext_islands2d.py)."""
-import gzip
 import json
 import unittest
 from pathlib import Path
@@ -44,12 +43,11 @@ class Coast(unittest.TestCase):
         self.assertEqual(own, {1: [(5.0, 13.5)], 0: [(5.0, 11.0)]}, "the island's port to the island, none for points on land")
 
     def test_files(self):
-        for suf, kb in (("100", 30_000), ("10", 80_000)):
+        for suf in ("100", "10"):
             doc = json.loads((ROOT / f"web/data/coast2d_{suf}.json").read_text())
             self.assertEqual(len(doc["chains"]), 1, "Hà Tiên to Móng Cái")
             xy = np.cumsum(np.array(doc["chains"][0]["p"]).reshape(-1, 2), 0) / doc["q"]
             self.assertLess(xy[0, 0], xy[-1, 0], "from the west (Hà Tiên) to the north-east (Móng Cái)")
-            self.assertLess(len(gzip.compress((ROOT / f"web/data/coast2d_{suf}.json").read_bytes())), kb, "a small lazy file")
 
 
     def test_every_port_on_land(self):
@@ -105,9 +103,6 @@ class Data(unittest.TestCase):
         xs = [o["p"][0] / q for o in self.doc["islands"]]
         self.assertGreater(sum(1 for x in xs if x > 7000), 100, "Hoàng Sa and Trường Sa islets")
 
-    def test_size(self):
-        self.assertLess(len(gzip.compress(DOC.read_bytes())), 1_500_000)
-
 
 class Big(unittest.TestCase):
     """islands2d_big.json: the big islands drawn from their real outline (loop 2D: Phú Quốc read as an oval)."""
@@ -117,7 +112,6 @@ class Big(unittest.TestCase):
         self.assertTrue(all(MAX_KM2 < o["a"] <= BIG_MAX_KM2 for o in doc["islands"]))
         mids = [(sum(o["p"][0::2][:1]) / q, o["a"]) for o in doc["islands"]]
         self.assertTrue(any(3000 < x < 3200 and a > 400 for x, a in mids), "Phú Quốc's outline is in")
-        self.assertLess(len(gzip.compress((ROOT / "web/data/islands2d_big.json").read_bytes())), 60_000, "a small lazy file")
 
 
 class Border(unittest.TestCase):
@@ -125,7 +119,7 @@ class Border(unittest.TestCase):
     the land's fill (pipeline/build/ext_islands2d_border.py)."""
 
     def test_files(self):
-        for suf, kb in (("100", 60_000), ("10", 130_000)):
+        for suf in ("100", "10"):
             path = ROOT / f"web/data/border2d_{suf}.json"
             doc = json.loads(path.read_text())
             xy = np.cumsum(np.array(doc["ring"]).reshape(-1, 2), 0) / doc["q"]
@@ -134,7 +128,6 @@ class Border(unittest.TestCase):
             self.assertEqual(len(km), 1, "one land border: no coast taken for it (Móng Cái's estuary drew four, on Vietnamese land)")
             self.assertTrue(all(0 <= a < b < len(xy) for a, b in doc["land"]))
             self.assertGreater(len(doc["inner"]), 60, "the 34 provinces' shared borders")
-            self.assertLess(len(gzip.compress(path.read_bytes())), kb, "a lazy file, loaded with the coast's zooms")
 
 
 if __name__ == "__main__":

@@ -39,11 +39,11 @@ export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
 export const KITC_M = 4096;
 export const kitq = (v) => Math.max(-32767, Math.min(32767, Math.round((v / KITC_M) * 32767)));
 /** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
- *  not as JS number arrays copied at the end (half the transient heap while a scene is built: the phone budget). */
+ *  not as JS number arrays copied at the end (half the transient heap while a scene is built). */
 class Grow {
   constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
   push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
-    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); free(this.a); this.a = b; } // (the outgrown one goes now: dead ArrayBuffers count against a phone until the next full GC)
+    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); free(this.a); this.a = b; } // (the outgrown one goes now)
     const a = this.a;
     a[this.length++] = p;
     if (q !== undefined) a[this.length++] = q;
@@ -67,7 +67,7 @@ class Buf {
     return o;
   }
 }
-// scratch (buildings: read by Buf.v at once, so one each per module, not one per wall: the phone's heap while a scene builds)
+// scratch (buildings: read by Buf.v at once, so one each per module, not one per wall)
 const FLAT = [], FOOT = [0, 0, 0], TOP = [0, 0, 0], TAG = [0, 0];
 const ring = (row, from) => { const a = []; for (let i = from; i + 1 < row.length; i += 2) a.push(new Vector2(row[i], row[i + 1])); return a; };
 
@@ -156,8 +156,8 @@ export function aoAt(G, x, y, z, nx, ny) {
  * The buildings of a city: rows [h_dm, src, x0, y0, …] → one indexed mesh with material groups (MAT): facades with
  * uv in window bays and storeys (an 8 × 8 tile atlas, world.js textures), flat or pitched roofs (gable tiles "ngói",
  * single-slope sheet "tôn", hipped), parapets, shop awnings and plain sign boards on nhà ống fronts facing a road.
- * opts: {roads (rows, to find a front) or roadD (a roadIndex), zones or old (an oldFabric), detail (false on phones: no
- * parapets, signs, awnings, balconies), grid (a heightGrid: ambient occlusion baked into the wall colours, G1.5)}.
+ * opts: {roads (rows, to find a front) or roadD (a roadIndex), zones or old (an oldFabric), detail (parapets,
+ * signs, awnings, balconies), grid (a heightGrid: ambient occlusion baked into the wall colours, G1.5)}.
  * G1.5 detail: balconies with rails and potted plants on nhà ống fronts, a stair head ("tum") on flat tube roofs; every
  * surface is drawn with one winding (the roof material is double-sided) so vertex normals come out right.
  * G1.6 kit houses: a nhà ống (or a narrow mid-rise: < 400 m², ≤ 30 m) with a front 2.6–12 m wide facing a road is also listed in `kit` (the modular facade and roof of the

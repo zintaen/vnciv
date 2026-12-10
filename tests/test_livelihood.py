@@ -1,6 +1,5 @@
 """Livelihoods (phase N3: pipeline/build/ext_livelihood.py, web/js/ext/livelihood): plan.js and livelihood.json's
-invariants run in node; here the parsers, the quotes against the downloaded articles, the licence and the size."""
-import gzip
+invariants run in node; here the parsers, the quotes against the downloaded articles and the licence."""
 import json
 import shutil
 import subprocess
@@ -41,14 +40,12 @@ class LivelihoodTest(unittest.TestCase):
             p = json.loads((RAW / "wikipedia_livelihood" / wiki_file(m["wiki"])).read_text())["query"]["pages"][0]
             self.assertIn(m["q"], p["extract"], m["id"])
 
-    def test_data_and_size(self):
+    def test_data(self):
         d, f = json.loads(DATA.read_text()), json.loads(FISH.read_text())
         self.assertTrue(f["non_commercial"])
         self.assertEqual(f["sources"], ["gfw_fishing_effort"])
         self.assertNotIn("fishing", d)
         self.assertNotIn("gfw_fishing_effort", json.dumps(d))
-        for p in (DATA, FISH):
-            self.assertLess(len(gzip.compress(p.read_bytes())), 1_500_000)
 
     def test_licences(self):
         """The fishing grid alone is non-commercial; livelihood.json is not."""

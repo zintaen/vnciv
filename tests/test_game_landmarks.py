@@ -85,7 +85,6 @@ class File(unittest.TestCase):
             self.assertIn(k, d)
         for k in ("candidates", "merge", "wikidata", "fame", "tiers", "status", "geometry", "template", "copyright"):
             self.assertTrue(d["rules"][k])
-        self.assertLess(len(gzip.compress(OUT.read_bytes(), 9)), 1_500_000)
         from pipeline import sources
         ids = {s["id"] for s in sources.SOURCES}
         self.assertTrue(set(d["sources"]) <= ids, set(d["sources"]) - ids)

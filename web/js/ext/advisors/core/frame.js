@@ -1,9 +1,9 @@
 // Framing the map around what an advisor is showing.
 //
-// The advisors' dock covers the left ~460 px of the map (the bottom 55% on phones). These helpers work out the part
+// The advisors' dock covers the left ~460 px of the map. These helpers work out the part
 // of the screen that is really free (whether or not app.visibleArea() already accounts for docks) and fit world
 // boxes into it:
-//   mapArea(app)                  → {x0, y0, x1, y1} css px of map not under the top bar, docks or a sheet
+//   mapArea(app)                  → {x0, y0, x1, y1} css px of map not under the top bar or docks
 //   landBox(app)                  → km bbox of the mainland and near islands, without the remote archipelagos (cached)
 //   frameBox(app, box, opts)      fly so the km box fits the free area (opts: pad, maxScale, ms)
 //   frameNation(app)              the whole country beside the dock
@@ -12,20 +12,14 @@
 //   frameIfHidden(app, box, k)    frameBox when more than k (default 30%) of the box is hidden
 import { fin } from "./util.js";
 
-const isPhone = () => matchMedia("(max-width: 700px), (max-height: 500px) and (max-width: 1000px)").matches;
-
 export function mapArea(app) {
   const cam = app.cam;
   const a = { ...(app.visibleArea?.() || { x0: 0, y0: 0, x1: cam.w, y1: cam.h }) };
   const ui = app.ui;
-  if (isPhone()) {
-    if (ui?.isDockOpen?.("left") || ui?.isDockOpen?.("right")) a.y1 = Math.min(a.y1, cam.h * 0.45);
-  } else {
-    const dl = ui?.isDockOpen?.("left") ? ui.dockWidth("left") || dockRect("left") : 0;
-    const dr = ui?.isDockOpen?.("right") ? ui.dockWidth("right") || dockRect("right") : 0;
-    a.x0 = Math.max(a.x0, dl);
-    a.x1 = Math.min(a.x1, cam.w - dr);
-  }
+  const dl = ui?.isDockOpen?.("left") ? ui.dockWidth("left") || dockRect("left") : 0;
+  const dr = ui?.isDockOpen?.("right") ? ui.dockWidth("right") || dockRect("right") : 0;
+  a.x0 = Math.max(a.x0, dl);
+  a.x1 = Math.min(a.x1, cam.w - dr);
   if (a.x1 - a.x0 < 120) a.x0 = Math.max(0, a.x1 - 120);
   if (a.y1 - a.y0 < 120) a.y1 = Math.min(cam.h, a.y0 + 120);
   return a;

@@ -17,7 +17,7 @@ register("scene", { id: "interactables", order: 900, at: { update: 999 }, build(
     const g = ground(l.x, l.y), mk = new Mesh(markerGeo, markerMat);
     mk.position.set(l.x, g + 22, -l.y); scene.add(mk); markers.push(mk);
     const lab = label(l.name, null, { plain: true }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
-    items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab });
+    items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab, mk });
   }
   const crowd = occ ? [] : crowds(C, sp), stalls = occ ? [] : marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water; occupier_built: none)
   for (const m of C.markets || []) {

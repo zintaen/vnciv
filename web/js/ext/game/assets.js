@@ -593,8 +593,8 @@ export function plantMat(g, base) {
   if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
   m.userData = { ...base.userData, gm: { ...base.userData?.gm, wind: WIND, ...(key && key !== "fol" ? { imp: true } : {}) } };
   preserveGm(m);
-  track(m);
   if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
+  track(m);
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
   isFol.add(m); by.set(key, m);
   return m;

@@ -59,7 +59,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
   const tpools = new Map(); // VEH index → {far, near}
   const tpool = (k) => {
     let p = tpools.get(k);
-    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, 160), near: a ? pool(a.geometry, a.material, 32) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, 160), near: a ? pool(a.geometry, a.material, 48) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
     return p;
   };
   const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
@@ -126,7 +126,8 @@ register("scene", { id: "traffic", order: 800, build(w) {
       }
       if (ext) {
         for (const p of tpools.values()) { p.far.reset(); p.near?.reset(); }
-        for (const a of ext.agents) {
+        for (let pass = 0; pass < 2; pass++) for (const a of ext.agents) {
+          if (near(a.x, a.y, 35) !== (pass === 0)) continue;
           const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
           if (f <= 0.01) continue;
           tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
@@ -144,6 +145,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
     },
     kitLife() {
       for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, 28)); k.dy = kitDy(`veh_${k.id}`); } }
+      for (const [k, p] of tpools) if (!p.near) { const id = VEH[k].id, a = getAsset(`veh_${id}`); if (a) { p.near = pool(a.geometry, a.material, 48); p.dy = kitDy(`veh_${id}`); } }
     },
   };
 } });

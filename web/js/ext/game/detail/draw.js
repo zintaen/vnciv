@@ -10,9 +10,9 @@
 // frameOf); the player's coordinates (hit, nearRoad, agents) are scene metres. Ranges are map units (×200 m).
 import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
-  LineSegments, LineBasicMaterial,
+  LineSegments,
 } from "../../../vendor/three/three.module.js";
-import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
+import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
@@ -76,7 +76,7 @@ export function createDetail(o) {
     const flat = (u, f = -1) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u }); m.userData.look = false; return m; };
     const layer = { water: tileFade(flat(2, 0)), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
     const thing = tileFade(new MeshLambertMaterial({ vertexColors: true }));
-    const wire = tileFade(new LineBasicMaterial({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
+    const wire = tileFade(wireMat({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
     const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; kit.userData.gm = { ...kit.userData.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; tileFade(kit);
     const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence, kit];
     for (const m of all) { delete m.userData.look; track(m); }

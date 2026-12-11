@@ -5,7 +5,7 @@
 import { BatchedMesh, BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { lodBands, lodFade } from "../look/lod.js";
-import { wear } from "../look/shade.js";
+import { track, wear } from "../look/shade.js";
 import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel } from "../assets.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed } from "../world/materials.js";
 import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
@@ -416,6 +416,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   function pool(g, mat, cap, blob = true) { // (blob: a soft contact shadow under each instance, systems/blobs.js)
     const m = instanced(g, mat, cap);
     m.userData.blob = blob;
+    if (!gpu) track(m);
+    if (w.lodTier === "clean") { m.userData.cast0 = m.castShadow; m.castShadow = false; }
     m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); // (frustum-culled by the camera and the shadow pass: done() refits its sphere)
     const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
     let n = 0;

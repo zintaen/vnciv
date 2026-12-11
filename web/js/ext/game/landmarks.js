@@ -399,6 +399,7 @@ export function densify(roads, lift, step = 8) {
       const n = hit(x0, y0, x1, y1) ? Math.ceil(L / step) : 1;
       for (let k = 1; k <= n; k++) out.push(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
     }
+    if (out) { if (r.w != null) out.w = r.w; if (r.room != null) out.room = r.room; if (r.src) out.src = r.src; }
     return out || r;
   });
 }

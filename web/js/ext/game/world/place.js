@@ -39,13 +39,62 @@ export function furniture(C, rows, sp, r, F = FURNITURE) {
   const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
   rows = rows.map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   // (the trunks and posts are the first things on the ground, one apart from another: everything else stands round them)
-  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row) => { if (occ.hit(x, y, rr, null, -0.2)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
+  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row, pad = -0.2) => { if (occ.hit(x, y, rr, null, pad)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
   occ.set("street", []);
   for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
   streetSpots(rows, sp, { cls: T.classes, every: T.every_m, side: T.sides, cap: 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
-  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h]));
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h], -2.0));
   streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: 2400, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
   return { trees, poles, lamps };
+}
+
+/** Drop underground metro/subway tunnels (kind === 1 connected components that pass through surface buildings)
+ *  while preserving surface mainline railways (kind === 0) and open elevated/surface metro stretches. */
+export function surfaceRail(rows, hitBuilding) {
+  if (!rows?.length) return rows || [];
+  const metros = [];
+  for (let i = 0; i < rows.length; i++) if (rows[i][0] === 1 && rows[i].length >= 5) metros.push(i);
+  if (!metros.length) return rows;
+  const ends = new Map();
+  for (const idx of metros) {
+    const r = rows[idx];
+    ends.set(idx, [[r[1], r[2]], [r[r.length - 2], r[r.length - 1]]]);
+  }
+  const adj = new Map(metros.map((idx) => [idx, []]));
+  for (let a = 0; a < metros.length; a++) {
+    const i = metros[a], ei = ends.get(i);
+    for (let b = a + 1; b < metros.length; b++) {
+      const j = metros[b], ej = ends.get(j);
+      let linked = false;
+      for (const [ax, ay] of ei) for (const [bx, by] of ej) if (Math.hypot(ax - bx, ay - by) <= 5) linked = true;
+      if (linked) { adj.get(i).push(j); adj.get(j).push(i); }
+    }
+  }
+  const comp = new Map(), tunnelComp = new Set();
+  let cid = 0;
+  for (const start of metros) {
+    if (comp.has(start)) continue;
+    const id = cid++, stack = [start];
+    comp.set(start, id);
+    while (stack.length) {
+      const u = stack.pop();
+      for (const v of adj.get(u)) if (!comp.has(v)) { comp.set(v, id); stack.push(v); }
+    }
+  }
+  for (const idx of metros) {
+    const id = comp.get(idx);
+    if (tunnelComp.has(id)) continue;
+    const r = rows[idx];
+    for (let i = 1; i + 3 < r.length; i += 2) {
+      const x0 = r[i], y0 = r[i + 1], x1 = r[i + 2], y1 = r[i + 3], L = Math.hypot(x1 - x0, y1 - y0);
+      const n = Math.max(1, Math.ceil(L / 10));
+      for (let k = 0; k <= n; k++) {
+        if (hitBuilding(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n)) { tunnelComp.add(id); break; }
+      }
+      if (tunnelComp.has(id)) break;
+    }
+  }
+  return rows.filter((_, i) => !comp.has(i) || !tunnelComp.has(comp.get(i)));
 }
 
 // --- one occupancy of the ground -------------------------------------------------------------------------------------

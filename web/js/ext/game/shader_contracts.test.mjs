@@ -660,6 +660,28 @@ globalThis.fetch = async (u) => {
     await compileSliced(mockAsyncR, sc2, cam, async () => {});
     assert.equal(asyncCompiled.length, 1, "compileSliced uses renderer.compileAsync when KHR_parallel_shader_compile is present");
   }
+
+  // 8. Night sky pinpoint stars & un-inverted clouds, night water scaling, and distance-faded wireMat
+  {
+    const { skyDome, waterMat, wireMat } = await import("./world/materials.js");
+    const sd = skyDome(), sf = sd.material.fragmentShader;
+    assert.ok(sf.includes("smoothstep(0.28, 0.04, length(f))"), "skyDome draws soft radial pinpoint stars");
+    assert.ok(sf.includes("deepNight = smoothstep(0.55, 1.0, night)"), "skyDome blends un-inverted deep-night clouds");
+    const wm = waterMat(), wf = wm.fragmentShader;
+    assert.ok(wf.includes("ng = smoothstep(0.45, 1.0, glow)"), "waterMat damps foam, reflection & glow in deep night");
+    const wr = wireMat({ color: "#2a2622" });
+    assert.equal(wr.transparent, true);
+    assert.equal(wr.depthWrite, false);
+    assert.equal(wr.customProgramCacheKey(), "wireFade");
+    const sh = {
+      vertexShader: "#include <common>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\n#include <fog_fragment>",
+    };
+    wr.onBeforeCompile(sh);
+    assert.ok(sh.vertexShader.includes("varying float vWireD;") && sh.vertexShader.includes("varying float vWireEl;"));
+    assert.ok(sh.fragmentShader.includes("smoothstep(55.0, 145.0, vWireD)") && sh.fragmentShader.includes("smoothstep(0.24, 0.38, vWireEl)") && !sh.fragmentShader.includes("discard"));
+    sd.geometry.dispose(); sd.material.dispose(); wm.dispose(); wr.dispose();
+  }
 }
 
 console.log("shader_contracts ok");

@@ -811,12 +811,17 @@ function skyDome() {
         vec3 c = h < 0.18 ? mix(hor, mid, smoothstep(0.0, 0.18, h)) : mix(mid, top, smoothstep(0.18, 0.7, h));
         float s = max(dot(d, normalize(sun)), 0.0), low = 1.0 - smoothstep(0.05, 0.45, sun.y);
         c += sunC * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * (0.25 + 0.35 * low)) * (1.0 - night * 0.8);
-        vec3 q = floor(d * 260.0); float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
-        c += vec3(step(0.9975, st) * night * smoothstep(0.05, 0.4, h) * (1.0 - cov));
+        vec3 gs = d * 260.0, q = floor(gs), f = fract(gs) - 0.5;
+        float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
+        float star = step(0.9965, st) * smoothstep(0.28, 0.04, length(f)) * (0.45 + 0.55 * fract(st * 91.7));
+        c += vec3(0.92, 0.95, 1.0) * star * night * smoothstep(0.05, 0.4, h) * (1.0 - cov);
         // clouds: each layer a plane at its own height (the uv grows toward the horizon), cut by a coverage threshold
         vec2 sd = normalize(sun.xz + 1e-4);
-        vec3 lit = mix(vec3(0.97, 0.97, 0.98), sunC * 1.15 + vec3(0.12, 0.02, 0.08), low) * (1.0 - night * 0.82);
-        vec3 shade = mix(mix(hor, top, 0.45) * 0.82, vec3(0.42, 0.40, 0.52), low * 0.5) * (1.0 - night * 0.6);
+        float deepNight = smoothstep(0.55, 1.0, night);
+        vec3 litDay = mix(vec3(0.97, 0.97, 0.98), sunC * 1.15 + vec3(0.12, 0.02, 0.08), low) * (1.0 - night * 0.82);
+        vec3 shadeDay = mix(mix(hor, top, 0.45) * 0.82, vec3(0.42, 0.40, 0.52), low * 0.5) * (1.0 - night * 0.6);
+        vec3 lit = mix(litDay, mix(hor, top, 0.35) * 1.15, deepNight);
+        vec3 shade = mix(shadeDay, top * 0.65, deepNight);
         float fade = smoothstep(0.0, 0.08, h);
         for (int k = 0; k < 3; k++) {
           float fk = float(k), hgt = 0.12 + fk * 0.15, sc = 0.3 + fk * 0.45, sp = 0.004 + fk * 0.003;
@@ -882,11 +887,12 @@ function waterMat() {
         vec3 r = reflect(-v, n);
         vec3 sk = mix(sky, skyTop, smoothstep(0.0, 0.45, r.y));
         float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)) * open; // where the shore reflects
-        sk = mix(sk, refl, band * 0.75);
+        float ng = smoothstep(0.45, 1.0, glow);
+        sk = mix(sk, refl, band * 0.75) * (1.0 - ng * 0.52);
         c = mix(c, sk, 0.12 + fr * 0.5 + band * 0.25);
-        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35 * open); // a light line at the edge
+        c = mix(c, vec3(0.86, 0.9, 0.86) * (1.0 - ng * 0.85), smoothstep(0.47, 0.56, dry) * 0.35 * open); // a light line at the edge
         c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
-        c += vec3(1.0, 0.72, 0.4) * glow * (0.05 * fr + band * 0.18 * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
+        c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);
         #include <fog_fragment>
         #include <tonemapping_fragment>
@@ -895,4 +901,20 @@ function waterMat() {
   }));
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat };
+/** Shared overhead-wire LineBasicMaterial fading shallow-angle far wires (55 -> 145 m) to stop horizon smudges
+ *  while keeping steep aerial top-down street spans crisp out to 520 -> 820 m (no discard: Early-Z clean). */
+function wireMat(opts = {}) {
+  const m = new LineBasicMaterial({ transparent: true, depthWrite: false, ...opts });
+  m.customProgramCacheKey = () => "wireFade";
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vWireD;\nvarying float vWireEl;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvec4 wWire = modelMatrix * vec4(transformed, 1.0);\nvWireD = -mvPosition.z;\nvWireEl = abs(wWire.y - cameraPosition.y) / max(length(wWire.xyz - cameraPosition), 1.0);");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vWireD;\nvarying float vWireEl;")
+      .replace("#include <fog_fragment>", "float wireNear = 1.0 - smoothstep(55.0, 145.0, vWireD);\nfloat wireHigh = smoothstep(0.24, 0.38, vWireEl) * (1.0 - smoothstep(520.0, 820.0, vWireD));\ngl_FragColor.a *= clamp(max(wireNear, wireHigh), 0.0, 1.0);\n#include <fog_fragment>");
+  };
+  return m;
+}
+
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat, wireMat };

@@ -9,6 +9,8 @@ import { angDiff } from "../../core/util.js";
 import { pathOf, planCrowd, walkerAt, animalAt, STROLL, vehicleAt } from "./logic.js";
 import { walkAt, stepWalker, sidewalkWalkers, crossingWalkers, buffaloCrossings, stepCrosser, boatPlan, scheduledAt, BUFFALO_V } from "./world/place.js";
 import { gaitOf, GAIT_MAX, IDLE_LO, IDLE_HI, WALK_MAX, GAIT_BLEND } from "./chars.js";
+import { playerLayer, LOCK } from "./pose.js";
+import { Group } from "../../vendor/three/three.module.js";
 
 const MAX_DEG = 15, DT = 0.02;
 const worst = {};
@@ -99,6 +101,44 @@ for (const id of Object.keys(m.characters)) {
   }
   assert.equal(gaitOf(m, id, 0).timeScale, 1); // (idle)
   assert.ok(gaitOf(m, id, 1.6).timeScale <= 2.4, `${id}: a sidewalk pace stays a walk`);
+}
+// foot-lock IK (pose.js): releasing over LOCK.reach or teleporting must ease back / clear, never permanently locking across the map
+{
+  const root = new Group();
+  const node = (name, parent, y) => { const g = new Group(); g.name = name; g.position.y = y; parent.add(g); return g; };
+  const hips = node("hips", root, 0.95);
+  node("spine", hips, 0.25); node("head", hips, 0.65);
+  for (const sd of ["L", "R"]) {
+    const t = node("thigh_" + sd, hips, 0);
+    const s = node("shin_" + sd, t, -0.43);
+    node("foot_" + sd, s, -0.44);
+  }
+  const rig = { hip: 0.95, ankle: 0.08, leg: [0.43, 0.44] };
+  const ch = {}, layer = playerLayer({ object: root }, rig);
+  layer.st.v = 1.5;
+  const foot = root.getObjectByName("foot_L");
+  const reset = () => { if (ch.undo) { for (const [b, q, y] of ch.undo) { b.quaternion.copy(q); if (y !== null) b.position.y = y; } ch.undo = null; } };
+  const step = () => { reset(); layer(ch, 1 / 30); root.updateMatrixWorld(true); return foot.getWorldPosition(root.position.clone()); };
+  step();
+  // Case A: physically impossible multi-frame displacement (> 1.5 * scale) while moving releases & settles to new root
+  root.position.x = 0.8;
+  step();
+  root.position.x = 1.6;
+  const p1 = step();
+  assert.ok(Math.hypot(p1.x - 1.6, p1.z) <= LOCK.reach + 0.05, `frame 1 clamped to reach: ${p1.x}`);
+  let pEnd = p1;
+  for (let i = 0; i < 20; i++) pEnd = step();
+  assert.ok(Math.hypot(pEnd.x - 1.6, pEnd.z) < 0.03, `after 20 frames foot settled at new root (${pEnd.x})`);
+  // Case B: stale lock while idle (st.v = 0, > LOCK.reach) releases after idle settle & converges smoothly
+  layer.st.v = 0;
+  root.position.x = 2.05;
+  let pIdleEnd = step();
+  for (let i = 0; i < 25; i++) pIdleEnd = step();
+  assert.ok(Math.hypot(pIdleEnd.x - 2.05, pIdleEnd.z) < 0.03, `idle settled at new root (${pIdleEnd.x})`);
+  // Case C: large single-frame jump/teleport clears locks immediately
+  root.position.x = 12.0;
+  const pJump = step();
+  assert.ok(Math.hypot(pJump.x - 12.0, pJump.z) < 0.05, `teleport cleared lock immediately (${pJump.x})`);
 }
 console.log("max heading error (°):", Object.fromEntries(Object.entries(worst).map(([k, v]) => [k, +v.toFixed(2)])));
 console.log(`clip / ground speed ${lo.toFixed(3)}…${hi.toFixed(3)}`);

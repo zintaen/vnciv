@@ -335,14 +335,15 @@ class Session {
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       try {
         const A = await kitA;
-        const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (a === "animals" ? -1 : b === "animals" ? 1 : 0));
+        const order = { vehicles: 0, trees: 1, animals: 2, people: 3, boats: 4 };
+        const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
         for (const p of packs) {
           await nextTurn();
           if (stop()) return;
           await A.loadPack(p);
+          if (stop()) return;
+          w.kitLife();
         }
-        if (stop()) return;
-        w.kitLife();
         if (w.chain?.()) {
           await nextTurn();
           if (stop()) return;
@@ -645,10 +646,19 @@ class Session {
     // it lies on a HUD box (the boxes read at most every 250 ms) or a near crown is in front (regress 210 measures crowns)
     if (!(now - this.hudT < 250)) { this.hudT = now; this.hudBoxes = [...this.el.querySelectorAll(HUD_BOXES)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect()); }
     const step = Math.min(0.1, (now - (this.labT ?? now)) / 1000) / LABEL_FADE * LABEL_A; this.labT = now;
+    const pad = 6;
     for (const it of this.world.items) {
+      if (it.mk) {
+        v.copy(it.mk.position).project(cam);
+        if (v.z > 1) it.mk.visible = true;
+        else {
+          const mx = (v.x + 1) / 2 * innerWidth, my = (1 - v.y) / 2 * H, mr = Math.max(10, 2.2 * px / Math.max(1, c.distanceTo(it.mk.position)));
+          it.mk.visible = !this.hudBoxes.some((b) => mx + mr > b.left - pad && mx - mr < b.right + pad && my + mr > b.top - pad && my - mr < b.bottom + pad);
+        }
+      }
       const s = it.lab;
       if (!s?.visible) continue;
-      const r = hang(s, 0.5), on = !this.crowns.some((k) => rayHits(c, s.position, k)) && !this.hudBoxes.some((b) => Math.min(b.right, r[2]) > Math.max(b.left, r[0]) && Math.min(b.bottom, r[3]) > Math.max(b.top, r[1]));
+      const r = hang(s, 0.5), on = !this.crowns.some((k) => rayHits(c, s.position, k)) && !this.hudBoxes.some((b) => Math.min(b.right + pad, r[2]) > Math.max(b.left - pad, r[0]) && Math.min(b.bottom + pad, r[3]) > Math.max(b.top - pad, r[1]));
       const o = s.material.opacity, to = on ? LABEL_A : 0;
       s.material.opacity = o > LABEL_A ? to : o < to ? Math.min(to, o + step) : Math.max(to, o - step); // (a new label, at 1: straight to its place)
     }

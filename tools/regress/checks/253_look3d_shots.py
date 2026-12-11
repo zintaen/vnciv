@@ -101,10 +101,15 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # = 0.0040 vs pre-Wave-2 0.0037 with 30% higher crispness; street-dusk 3.27/623 = 0.0052 vs 2.28/400 = 0.0057);
 # street-noon sky luma shifts slightly brighter under AgX/sky (115.2 → 128.8) and ground reflects the calmer river/terrain
 # surface (110 vs 380). MARGIN is strictly unchanged.
+# Moved with Round 1 of loop3d (assets.js/shade.js real-tier plantMat alphaTest=0.45 cut-out foliage + traffic.js tpools
+# GLB vehicle swap in hn; default GL + REGRESS_SW_GL=1 runs, 34 tiles): street-noon ground detail jumps +70% (110 → 187.3)
+# from dappled leaf shadows through cut-out crowns and shimmer improves (5.52 → 5.20 noon, 4.83 → 4.69 air), while
+# replacing broken opaque foliage squares and capsule placeholders shifts street-noon far/near luma slightly darker
+# (138.0 → 129.9, 170.0 → 159.4 on SW_GL, keeping both Metal and SW_GL within ±12). MARGIN is strictly unchanged.
 BASE = {
-    "street-noon": {"sharp": 1375, "ground": 110, "shimmer": 5.52, "fill": 0.922, "haze": 0.003, "sky": [128.8, 53.1], "far": [138.0, 52.2], "near": [170.0, 43.1]},
-    "air-noon": {"sharp": 1370, "ground": 2071, "shimmer": 4.83, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.1, 20.5], "near": [161.8, 53.7]},
-    "street-dusk": {"sharp": 623, "ground": 11.8, "shimmer": 3.27, "fill": 0.907, "haze": 0.004, "sky": [87.2, 36.1], "far": [86.9, 35.0], "near": [82.4, 20.0]},
+    "street-noon": {"sharp": 1375, "ground": 187.3, "shimmer": 5.20, "fill": 0.928, "haze": 0.003, "sky": [128.8, 53.1], "far": [129.9, 52.2], "near": [159.4, 43.1]},
+    "air-noon": {"sharp": 1370, "ground": 2071, "shimmer": 4.69, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.1, 20.5], "near": [161.8, 53.7]},
+    "street-dusk": {"sharp": 623, "ground": 11.8, "shimmer": 3.27, "fill": 0.908, "haze": 0.003, "sky": [87.2, 36.1], "far": [86.9, 35.0], "near": [82.4, 20.0]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

@@ -5,6 +5,8 @@ import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import * as A from "./assets.js";
+import { registered } from "./registry.js";
+import "./systems/traffic.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
@@ -70,9 +72,49 @@ assert.ok(kit.scenes.hcm.includes("lma-hcm-benthanh") && kit.scenes.hcm.includes
 }
 assert.deepEqual(await A.packsFor("vinh"), kit.core);
 
+// tpools sim traffic created before the vehicles pack lands upgrades to kit assets on kitLife()
+const tPoolsCalls = [];
+const tW = { C: { id: "hn", drive: [] }, occ: false, start: { x: 0, y: 0 }, pl: [0, 0], nowT: 0, surface: () => 0, pool: (g, m, cap) => { tPoolsCalls.push({ g, cap }); return { ok: () => true, reset() {}, put() {}, done() {} }; } };
+const tH = registered("scene").find((s) => s.id === "traffic").build(tW);
+tW.setTraffic([{ id: 1, kind: 0, x: 0, y: 0, h: 0, alpha: 1 }]);
+tH.update(0);
+assert.equal(tPoolsCalls.length, 1, "before kit load: only procedural far pool for tpools");
+
 // every pack loads; every asset matches the manifest
 const n = await A.loadKit(Object.keys(kit.packs));
 assert.equal(n, Object.keys(kit.assets).length);
+tH.kitLife();
+assert.equal(tPoolsCalls.length, 2, "kitLife upgrades existing tpools entries once vehicles pack loads");
+assert.ok(tPoolsCalls[1].g.attributes.position.count > 0 && tPoolsCalls[1].cap === 48);
+// < 35 m agents claim p.near GLB pool ahead of > 48 distant agents at 45 m
+{
+  const nearX = [], farX = [];
+  const pW = {
+    C: { id: "hn", drive: [] }, occ: false, start: { x: 0, y: 0 }, pl: [0, 0], nowT: 0, surface: () => 0,
+    pool: (g, m, cap) => {
+      const target = cap === 48 ? nearX : farX;
+      let left = cap;
+      return {
+        ok: () => left > 0,
+        reset() { left = cap; target.length = 0; },
+        put(mat) { left--; target.push(Math.round(mat.elements[12])); },
+        done() {},
+      };
+    },
+  };
+  const pH = registered("scene").find((s) => s.id === "traffic").build(pW);
+  const agents = [];
+  for (let i = 0; i < 50; i++) agents.push({ id: i + 10, kind: 0, x: 45, y: 0, h: 0, alpha: 1 });
+  agents.push({ id: 999, kind: 0, x: 10, y: 0, h: 0, alpha: 1 }); // last in array, but < 35 m from player
+  pW.setTraffic(agents);
+  pH.update(0);
+  assert.equal(nearX.length, 48);
+  assert.equal(nearX[0], 10, "< 35 m agent takes first p.near GLB slot ahead of 45 m agents");
+  assert.equal(farX.length, 3, "only excess distant agents spill to procedural far pool");
+  const { VEH } = await import("../street/mix.js");
+  const { VSIZE } = await import("./world/meshes.js");
+  for (const v of VEH) assert.deepEqual(VSIZE[v.id], [v.lenM, v.wM], `VSIZE[${v.id}] matches VEH catalog`);
+}
 for (const [name, m] of Object.entries(kit.assets)) {
   const a = A.getAsset(name);
   assert.ok(a?.kit, `${name} loaded`);

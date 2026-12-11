@@ -1,9 +1,9 @@
 // Power poles with sagging wires and service drops to the house fronts, street lamps with their glow and their pools of
 // light at night. The kit relay (systems/kit.js) swaps the nearest poles for the kit's.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, InstancedMesh, LineBasicMaterial, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight, Points, PointsMaterial, SpotLight } from "../../../vendor/three/three.module.js";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, InstancedMesh, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight, Points, PointsMaterial, SpotLight } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced, wireMat } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
 // Night light (owner 2026-12-08: "no shadow when standing under a lamp"; pools of lamp light, dark streets between):
@@ -60,7 +60,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
   if (poles.length) {
     poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), new MeshLambertMaterial({ vertexColors: true }), poles.length);
     scene.add(poleFar);
-    if (wires.length) { const wg = new BufferGeometry(); wg.setAttribute("position", new BufferAttribute(new Float32Array(wires), 3)); scene.add(new LineSegments(wg, new LineBasicMaterial({ color: "#2a2622" }))); }
+    if (wires.length) { const wg = new BufferGeometry(); wg.setAttribute("position", new BufferAttribute(new Float32Array(wires), 3)); scene.add(new LineSegments(wg, wireMat({ color: "#2a2622" }))); }
   }
   const lampHeads = [];
   let lampM = null, lampHeadM = null, glow = null, pools = null;

@@ -13,12 +13,21 @@ assert.ok(near(S(20, 4 + SIDEWALK(3) / 2 + 0.1), 0.2 - 0.3), "off every ribbon: 
 assert.ok(near(S(50, 0), 0.2 + Math.max(PAVE.road(3), PAVE.road(4))), "a junction: the higher layer on top, as drawn");
 assert.ok(S(50, 2) >= 0.2 + PAVE.road(4) - 1e-9, "a crossing street's carriageway over the other's sidewalk");
 assert.ok(near(S(102, 0), 0.2 + PAVE.road(3)), "the ribbon's end overlap (0.6 half-width) still stands");
-// on a slope: linear over the quad from end to end (its ends overlap 0.6 half-width), as the triangles are
+// on a slope: follows the ground slope smoothly (no flat downhill overhang bars or floating sidewalk edges), matching geom.js ribbons()
 const slope = surfaceOf([[3, 0, 0, 100, 0]], (x) => x / 100);
-assert.ok(near(slope(20, 0), (20 + 2.4) / 104.8 + PAVE.road(3)) && near(slope(20, 5), (20 + 2.25 * 0.6 + 4 * 0.6) / (100 + 1.2 * 6.25) + PAVE.walk));
-// a bridge deck carried by ground() (world.js densifies the rows on it): the surface follows the drawn deck
-const deck = surfaceOf([[2, 0, 0, 10, 0, 20, 0, 30, 0, 40, 0]], (x) => (x >= 10 && x <= 30 ? 6 : 0));
+assert.ok(near(slope(20, 0), 20 / 100 + PAVE.road(3)) && near(slope(20, 5), 20 / 100 + PAVE.walk));
+// segmented 8 % longitudinal slope + cross-slope: carriageway stays above sidewalk on flat cross-section, and follows cross-slope without floating
+const longSlope = surfaceOf([[3, 0, 0, 10, 0, 20, 0, 30, 0]], (x) => 0.08 * x);
+const segSlope = surfaceOf([[3, 0, 0, 10, 0, 20, 0, 30, 0]], (x, y) => 0.08 * x + 0.04 * y);
+for (let x = 2; x <= 28; x += 2) {
+  assert.ok(longSlope(x, 0) > longSlope(x, 4.5), `long x=${x}: carriageway stays above sidewalk on 8% slope`);
+  assert.ok(near(segSlope(x, 0), 0.08 * x + PAVE.road(3)), `cross x=${x}: carriageway height`);
+  assert.ok(near(segSlope(x, 5.5), 0.08 * x + 0.04 * 5.5 + PAVE.walk), `cross x=${x}: sidewalk follows cross-slope`);
+}
+// bridge deck carried by ground() (world.js densifies the rows on it): follows the deck without dropping at side cliffs
+const deck = surfaceOf([[2, 0, 0, 10, 0, 20, 0, 30, 0, 40, 0]], (x, y) => (x >= 10 && x <= 30 && Math.abs(y) <= 5.5 ? 6 : 0));
 assert.ok(near(deck(20, 0), 6 + PAVE.road(2)));
+assert.ok(near(deck(20, 6.5), 6 + PAVE.walk), "wide sidewalk keeps bridge deck height across step cliff");
 // the width rule: the OSM width tag, else lanes × LANE_W (one direction on a one-way road), else the class width
 assert.equal(edgeWidth({ cls: 3, width: 9.5, oneway: 0, lanesF: 1, lanesB: 1 }), 9.5);
 assert.equal(edgeWidth({ cls: 3, width: 0, oneway: 1, lanesF: 2, lanesB: 0 }), 2 * LANE_W);

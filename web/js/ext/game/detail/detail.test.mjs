@@ -71,6 +71,20 @@ assert.equal(p2.roofs.tube.ngoi, INF.roof.red_river.tube.ngoi, "the region's roo
 const sd = shiftDoc({ ...T.core, edges: [[0, 1, 0, 5, 6]], signs: [["P.102", 0, 0, 0, 0, 1]] }, 10, -20);
 assert.deepEqual(sd.nodes, [-430, -20, 450, -20]); assert.deepEqual(sd.edges[0], [0, 1, 0, 15, -14]); assert.equal(sd.signs.length, 0);
 
+// context ML footprint overlaps own OSM building in this tile, so it is dropped from p.ms, yet p.space still blocks it (matching neighbor's draw)
+{
+  const ctxOverlap = box(-40, 20, -25, 35, 0); // overlaps own OSM building box(-60, 20, -40, 30) by edge/region and sits inside grass area (-40..-25, 20..35)
+  const Tctx = {
+    ...T,
+    ctx: [3, 1],
+    buildings: [box(40, 4, 60, 14), box(-60, 20, -40, 30)],
+    buildings_ms: [box(-30, -60, -20, -50, 0), box(-55, 22, -25, 36, 0)],
+  };
+  const pc = plan(Tctx, { clsAt: () => 4 });
+  assert.ok(!pc.ms.some((r) => r[2] === -55), "context ML footprint is not drawn locally");
+  assert.ok(pc.space.hit(-30, 30, 0.2), "context ML footprint remains solid in space against cross-tile trees");
+  assert.ok(pc.trees.every(([x, y]) => !(x >= -40 && x <= -25 && y >= 22 && y <= 36)), "no land-use tree planted inside neighbor context ML building");
+}
 // getTile through a loader
 configure({ load: async (x, y) => (x === 1 && y === 2 ? T : null) });
 assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null);

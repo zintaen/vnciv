@@ -3,7 +3,7 @@
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
 import { free } from "../../core/util.js";
-import { ROAD_W, PAVE } from "../../core/space.js";
+import { ROAD_W, PAVE, ribbonCorners } from "../../core/space.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -469,10 +469,10 @@ export function ribbons(rows, style, ground = () => 0) {
       const x0 = row[i], y0 = row[i + 1], x1 = row[i + 2], y1 = row[i + 3];
       const L = Math.hypot(x1 - x0, y1 - y0);
       if (L < 0.01) continue;
-      const nx = -(y1 - y0) / L * hw, ny = (x1 - x0) / L * hw, ex = (x1 - x0) / L * hw * 0.6, ey = (y1 - y0) / L * hw * 0.6; // ends overlap a little: no gaps at bends
-      const g0 = ground(x0, y0) + s.lift, g1 = ground(x1, y1) + s.lift;
-      const a = V(x0 - ex + nx, y0 - ey + ny, g0), d = V(x0 - ex - nx, y0 - ey - ny, g0);
-      const e = V(x1 + ex - nx, y1 + ey - ny, g1), f = V(x1 + ex + nx, y1 + ey + ny, g1);
+      const hw = s.w / 2;
+      const q = ribbonCorners(x0, y0, x1, y1, hw, ground);
+      const a = V(q[0], q[1], q[2] + s.lift), d = V(q[3], q[4], q[5] + s.lift);
+      const e = V(q[6], q[7], q[8] + s.lift), f = V(q[9], q[10], q[11] + s.lift);
       b.i.push(a, d, e, a, e, f);
     }
   }

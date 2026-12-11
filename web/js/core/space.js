@@ -186,9 +186,38 @@ const wetOf = (water, land, rivers, sea, holes = false) => (x, y) => ((water.ins
 export const PAVE = { walk: 0.14, kerb: 0.16, road: (c) => 0.2 + (6 - Math.min(c, 6)) * 0.004, mark: 0.24 };
 export const SIDEWALK = (c) => (c <= 1 ? 7 : c <= 4 ? 4.5 : 0);
 
+/** The 4 corners [ax, ay, ga, dx, dy, gd, ex, ey, ge, fx, fy, gf] of a ribbon quad along (x0, y0)→(x1, y1) of
+ *  half-width hw with 0.6·hw end overlap. Heights follow smooth terrain slopes (no flat downhill overhang bars or
+ *  floating cross-slope edges) while staying flat across sudden bridge-deck step cliffs. */
+export function ribbonCorners(x0, y0, x1, y1, hw, ground) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  const ux = dx / L, uy = dy / L, nx = -uy * hw, ny = ux * hw, el = hw * 0.6, ex = ux * el, ey = uy * el;
+  const g0 = ground(x0, y0), g1 = ground(x1, y1);
+  const cx0 = x0 - ex, cy0 = y0 - ey, cx1 = x1 + ex, cy1 = y1 + ey;
+  const gs0 = ground(cx0, cy0), gs1 = ground(cx1, cy1);
+  const capE = Math.max(0.4, el * 0.35);
+  const gc0 = Math.abs(gs0 - g0) <= capE ? gs0 : g0;
+  const gc1 = Math.abs(gs1 - g1) <= capE ? gs1 : g1;
+  const capW = Math.max(0.4, hw * 0.35);
+  const corner = (vx, vy, cx, cy, gc) => {
+    const g = ground(vx, vy);
+    if (Math.abs(g - gc) > capW) return gc;
+    const gm = ground((cx + vx) * 0.5, (cy + vy) * 0.5);
+    return Math.abs(gm - (gc + g) * 0.5) <= 0.15 ? g : gc;
+  };
+  const ax = cx0 + nx, ay = cy0 + ny, ddx = cx0 - nx, ddy = cy0 - ny;
+  const eex = cx1 - nx, eey = cy1 - ny, fx = cx1 + nx, fy = cy1 + ny;
+  return [
+    ax, ay, corner(ax, ay, cx0, cy0, gc0),
+    ddx, ddy, corner(ddx, ddy, cx0, cy0, gc0),
+    eex, eey, corner(eex, eey, cx1, cy1, gc1),
+    fx, fy, corner(fx, fy, cx1, cy1, gc1),
+  ];
+}
+
 /** surfaceOf(rows, ground, {width, drawn, off}) → (x, y) → the height (m) a foot or a wheel stands on at (x, y): the
  *  highest street ribbon covering it, as ribbons() draws it (each segment a quad whose ends overlap 0.6 half-width,
- *  its height linear from end to end of the quad between ground() at the segment's ends + the layer's PAVE lift; `ground` already carries any
+ *  its height following the two triangles of ribbonCorners(ax, ay, bx, by, hw, ground) + the layer's PAVE lift; `ground` already carries any
  *  raised bridge deck), or ground(x, y) + off(x, y) when higher (the bare ground, a park's lawn, the street layer's
  *  terrain).
  *  width(row): the drawn carriageway width (default widthOf); drawn(cls): is the class drawn at all.
@@ -203,13 +232,16 @@ export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, o
     grid.visit(x, y, 0, (s) => {
       const ax = s[0], ay = s[1], bx = s[2], by = s[3], row = rows[s[5]], c = row[0], w = width(row), dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy);
       if (L < 0.01) return;
-      const u = ((x - ax) * dx + (y - ay) * dy) / L, v = Math.abs((x - ax) * dy - (y - ay) * dx) / L;
-      const g0 = ground(ax, ay), g1 = ground(bx, by);
+      const u = ((x - ax) * dx + (y - ay) * dy) / L, sv = ((x - ax) * (-dy) + (y - ay) * dx) / L, v = Math.abs(sv);
       for (let k = 0; k < 3; k++) { // (every layer of the segment: on a slope a wider band's own overlap can stand higher)
         if (k && c >= 5) break;
         const hw = (k === 0 ? w : k === 1 ? w + 0.7 : w + SIDEWALK(c)) / 2;
         if (!hit(u, v, L, hw)) continue;
-        const t = (u + 0.6 * hw) / (L + 1.2 * hw), h = g0 * (1 - t) + g1 * t + (k === 0 ? PAVE.road(c) : k === 1 ? PAVE.kerb : PAVE.walk); // (the quad's own slope: its ends overlap)
+        const q = ribbonCorners(ax, ay, bx, by, hw, ground);
+        const tx = (u + 0.6 * hw) / (L + 1.2 * hw), ty = (sv + hw) / (2 * hw);
+        const ga = q[2], gd = q[5], ge = q[8], gf = q[11];
+        const h0 = tx + ty <= 1 ? gd + tx * (ge - gd) + ty * (ga - gd) : gf + (1 - tx) * (ga - gf) + (1 - ty) * (ge - gf);
+        const h = h0 + (k === 0 ? PAVE.road(c) : k === 1 ? PAVE.kerb : PAVE.walk);
         if (h > best) best = h;
       }
     });

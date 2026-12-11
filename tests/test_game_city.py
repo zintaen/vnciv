@@ -205,6 +205,13 @@ class Helpers(unittest.TestCase):
         self.assertAlmostEqual(abs(G.area(rings[0])), 5 * 20)
         self.assertTrue(all(x >= 5 for x, _ in rings[0]))
 
+    def test_rail_kind_skips_underground_and_service(self):
+        self.assertEqual(G.rail_kind({"railway": "rail"}), 0)
+        self.assertEqual(G.rail_kind({"railway": "subway", "layer": "1"}), 1)
+        self.assertIsNone(G.rail_kind({"railway": "subway", "tunnel": "yes"}))
+        self.assertIsNone(G.rail_kind({"railway": "subway", "layer": "-1"}))
+        self.assertIsNone(G.rail_kind({"railway": "rail", "service": "siding"}))
+
 
 if __name__ == "__main__":
     unittest.main()

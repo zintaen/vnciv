@@ -72,9 +72,9 @@ register("scene", { id: "ground", order: 100, build(w) {
   return {
     update(t) { water.t.value = t % 3600; },
     setDay({ night, el, top, hor, sunDir }) {
-      water.sky.value.copy(hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.3 : 1); water.glow.value = night;
+      water.sky.value.copy(hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.04 : 1); water.glow.value = night;
       groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
-      water.deep.value.set(el < 0 ? "#0c2433" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#173f48" : "#5fae9f");
+      water.deep.value.set(el < 0 ? "#06131e" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#0b222a" : "#5fae9f");
     },
   };
 } });

@@ -11,8 +11,7 @@ import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 import { tmpP, M, merge } from "./materials.js";
 
 // --- vehicles: generic shapes from street/mix.js kinds, real sizes (m), facing +z; paintA = body, paintB = rider ------
-const VSIZE = { scooter: [1.85, 0.7], underbone: [1.9, 0.62], sport: [2, 0.75], escooter: [1.75, 0.7], delivery: [1.9, 0.75], cargo: [2.1, 1.1], bicycle: [1.7, 0.5], xichlo: [2.4, 1],
-  sedan: [4.5, 1.75], hatch: [3.9, 1.7], suv: [4.6, 1.85], mpv: [4.6, 1.8], pickup: [5.2, 1.85], taxi: [4.4, 1.72], bus: [10.5, 2.5], coach: [12, 2.5], boxtruck: [7, 2.3], container: [12.5, 2.5] };
+const VSIZE = Object.fromEntries(VEH.map((v) => [v.id, [v.lenM, v.wM]]));
 const box = (w, h, l) => new BoxGeometry(w, h, l);
 const wheel = (r, w) => new CylinderGeometry(r, r, w, 8).rotateZ(Math.PI / 2);
 function vehicleGeo(id) {

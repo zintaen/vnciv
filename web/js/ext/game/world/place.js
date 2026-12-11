@@ -39,11 +39,11 @@ export function furniture(C, rows, sp, r, F = FURNITURE) {
   const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
   rows = rows.map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   // (the trunks and posts are the first things on the ground, one apart from another: everything else stands round them)
-  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row) => { if (occ.hit(x, y, rr, null, -0.2)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
+  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row, pad = -0.2) => { if (occ.hit(x, y, rr, null, pad)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
   occ.set("street", []);
   for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
   streetSpots(rows, sp, { cls: T.classes, every: T.every_m, side: T.sides, cap: 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
-  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h]));
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h], -2.0));
   streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: 2400, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
   return { trees, poles, lamps };
 }

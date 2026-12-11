@@ -151,4 +151,28 @@ assert.ok(bf, "a buffalo walk across the residential street"); {
   assert.equal(sr[0][0], 0);
   assert.equal(sr[1][2], 80);
 }
+// utility poles maintain >= 2.4 m center clearance from nearby tree trunks while still placing on clear segments
+{
+  const PC = {
+    id: "pole_gap", half_m: 400, base: "land",
+    roads: [[3, -200, 0, 200, 0]],
+    buildings: [], buildings_ms: [], rivers: [], markets: [], landmarks: [], parks: [],
+  };
+  const PF = fitScene(PC), PS = { ...PC, ...PF }, psp = createSpace(PS, { roads: PS.roads });
+  const pf = furniture(PS, PS.roads, psp, rng(11), {
+    trees: { classes: [3], every_m: 16, sides: [1], r: 0.4 },
+    poles: { classes: [3], every_m: 16, sides: [1], r: 0.25 },
+    lamps: { classes: [], every_m: 38, sides: [-1], r: 0.2 },
+  });
+  assert.ok(pf.trees.length > 0 && pf.poles.length === 0, "poles sharing tree spots are excluded when within 2.4 m");
+  const pf2 = furniture(PS, PS.roads, psp, rng(11), {
+    trees: { classes: [3], every_m: 32, sides: [1], r: 0.4 },
+    poles: { classes: [3], every_m: 16, sides: [1], r: 0.25 },
+    lamps: { classes: [], every_m: 38, sides: [-1], r: 0.2 },
+  });
+  assert.ok(pf2.poles.length > 0, "poles still place along clear spans");
+  for (const [px, py] of pf2.poles) for (const [tx, ty] of pf2.trees) {
+    assert.ok(Math.hypot(px - tx, py - ty) >= 2.4, `pole (${px},${py}) too close to tree (${tx},${ty})`);
+  }
+}
 console.log(`streets.test: ok (${roads.length} pieces, ${people.length} walkers, ${boats.length} boats)`);

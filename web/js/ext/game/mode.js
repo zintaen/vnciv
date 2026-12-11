@@ -327,6 +327,7 @@ class Session {
     this.kick();
     const w = this.world; // after the first frame: the late packs, textures, the country layer — outside rAF turns
     const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const pause = (ms = 32) => new Promise((r) => setTimeout(r, ms));
     const stop = () => this.world !== w || S !== this;
     afterFrame().then(async () => {
       if (stop()) return;
@@ -339,12 +340,13 @@ class Session {
       try {
         const A = await kitA;
         const packs = late.filter((p) => p !== "boats" || C.rivers?.length);
-        const ps = packs.map((p) => A.loadPack(p));
-        for (const pr of ps) {
-          await pr;
-          await nextTurn();
+        for (const p of packs) {
+          await pause(32);
           if (stop()) return;
+          await A.loadPack(p);
         }
+        await pause(32);
+        if (stop()) return;
         w.kitLife();
         await nextTurn();
         if (stop()) return;

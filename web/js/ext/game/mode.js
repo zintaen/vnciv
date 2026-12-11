@@ -325,35 +325,26 @@ class Session {
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
-    const w = this.world; // after the first frame: the late packs, textures, the country layer — outside rAF turns
+    const w = this.world; // after the first frames: the late packs, textures, the country layer — outside rAF turns
     const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-    const pause = (ms = 32) => new Promise((r) => setTimeout(r, ms));
     const stop = () => this.world !== w || S !== this;
-    afterFrame().then(async () => {
+    afterFrame().then(() => afterFrame()).then(async () => {
       if (stop()) return;
       if (gfxGet() === "plain" || gfxGet() === "clean" || w.lodTier === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
-      await nextTurn();
-      if (stop()) return;
-      await w.compilePending?.(nextTurn, stop, 6);
-      if (stop()) return;
       try {
         const A = await kitA;
-        const packs = late.filter((p) => p !== "boats" || C.rivers?.length);
+        const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (a === "animals" ? -1 : b === "animals" ? 1 : 0));
+        let needKick = packs.length === 0;
         for (const p of packs) {
-          await pause(32);
+          await afterFrame();
           if (stop()) return;
           await A.loadPack(p);
+          if (stop()) return;
+          if (p === "animals") { w.kitLife(); this.kick(); }
+          else needKick = true;
         }
-        await pause(32);
-        if (stop()) return;
-        w.kitLife();
-        await nextTurn();
-        if (stop()) return;
-        await w.compilePending?.(nextTurn, stop, 6);
-        if (!stop()) this.kick();
-        await nextTurn();
-        if (!stop()) await w.compilePending?.(nextTurn, stop, 6);
+        if (needKick && !stop()) { w.kitLife(); this.kick(); }
       } catch (e) { console.warn("game: late kit", e); }
     });
     return true;

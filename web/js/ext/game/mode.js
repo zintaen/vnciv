@@ -302,7 +302,8 @@ class Session {
     this.entering = true;
     const nextTurn = () => new Promise((r) => setTimeout(r, 0));
     try {
-      if (gfxGet() !== "plain" && gfxGet() !== "clean" && this.world.lodTier !== "clean") {
+      const isClean = gfxGet() === "plain" || gfxGet() === "clean" || this.world.lodTier === "clean" || this.look?.state?.().tier === "clean";
+      if (!isClean) {
         await this.world.prewarmPbr?.(nextTurn);
         if (S !== this || this.C !== C) return false;
       }
@@ -310,10 +311,10 @@ class Session {
         const ch = this.world.chain?.() || this.world.look?.chain?.();
         if (ch?.compileAsync) {
           await ch.compileAsync(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C);
-        } else if (!gpu) {
+        } else if (!gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           const { compileSliced } = await import("./post.js");
           await compileSliced(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C, 6);
-        } else if (this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
+        } else if (gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
         }
       } catch { /* compiled on first draw instead */ }
@@ -330,21 +331,24 @@ class Session {
     const stop = () => this.world !== w || S !== this;
     afterFrame().then(() => afterFrame()).then(async () => {
       if (stop()) return;
-      if (gfxGet() === "plain" || gfxGet() === "clean" || w.lodTier === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
+      if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (explicit clean pref only; avoids 3+ s SwiftShader stall)
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       try {
         const A = await kitA;
         const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (a === "animals" ? -1 : b === "animals" ? 1 : 0));
-        let needKick = packs.length === 0;
         for (const p of packs) {
-          await afterFrame();
+          await nextTurn();
           if (stop()) return;
           await A.loadPack(p);
-          if (stop()) return;
-          if (p === "animals") { w.kitLife(); this.kick(); }
-          else needKick = true;
         }
-        if (needKick && !stop()) { w.kitLife(); this.kick(); }
+        if (stop()) return;
+        w.kitLife();
+        if (w.chain?.()) {
+          await nextTurn();
+          if (stop()) return;
+          await w.compilePending?.(nextTurn, stop, 6);
+        }
+        if (!stop()) this.kick();
       } catch (e) { console.warn("game: late kit", e); }
     });
     return true;

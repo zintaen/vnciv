@@ -202,7 +202,7 @@ export function createDetail(o) {
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), built off-thread in worker.js (with synchronous sliced main-thread fallback when Worker is absent)
     if (rows.length) {
-      while (pbrIdx < kinds.length) { kinds[pbrIdx++].map.userData.facadePbrInit?.(); yield "pbr"; }
+      if (o.lodTier?.() !== "clean") while (pbrIdx < kinds.length) { kinds[pbrIdx++].map.userData.facadePbrInit?.(); yield "pbr"; }
       const w = worker();
       let useSync = !w;
       if (w) {

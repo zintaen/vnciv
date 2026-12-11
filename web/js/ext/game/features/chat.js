@@ -4,10 +4,11 @@
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey } from "../keys.js";
+import { current } from "../mode.js";
 
 export const NEAR_PREFIX = "/";
-const load = (S) => (S.chatP ||= import("../chat.js").then((m) => (S.chat = m.attach(S))).catch((err) => { console.warn("game: chat.js", err); S.chatP = null; }));
-const open = (S, pre) => { load(S).then(() => S.chat?.open(pre)); return true; };
+const load = (S) => (S.chatP ||= import("../chat.js").then((m) => (current(S) ? (S.chat = m.attach(S)) : null)).catch((err) => { console.warn("game: chat.js", err); S.chatP = null; }));
+const open = (S, pre) => { if (S.chat) S.chat.open(pre); else load(S).then(() => S.chat?.open(pre)); return true; };
 // a new account on the socket (signed in or out): the room again, so the server learns it from the cookie
 const relink = (S) => { if (S.room) { S.room.close(); S.room = null; S.connect(); } };
 const online = () => t("Online");
@@ -16,6 +17,7 @@ addKey({ action: "chat", default: "enter", order: 62, group: online, label: () =
 
 register("feature", {
   id: "chat", order: 75,
+  open: (S) => { load(S); },
   act: (S, a) => (a === "chat" ? open(S) : undefined),
   back: (S) => (S.chat?.close() ? true : undefined),
   welcome: (S, m) => { S.chatOn = m.chat; S.chat?.welcome(); },

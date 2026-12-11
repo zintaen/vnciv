@@ -43,28 +43,58 @@ export function playerLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
   const s = { lean: 0, lift: 0, crouch: 0, roll: 0 }, st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0 };
   const idleHip = (rig.hip - 0.008); // (the idle clip's hips, reference size)
-  const lock = { L: { p: null, off: new Vector3() }, R: { p: null, off: new Vector3() } }; // (per foot: the locked ankle, world; the offset easing out)
+  const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } }; // (per foot: the locked ankle, world; the offset easing out)
+  const lastRoot = new Vector3(NaN, NaN, NaN);
+  let idleT = 0;
   const held = () => lock.L.p || lock.R.p || lock.L.off.lengthSq() + lock.R.off.lengthSq() > 1e-8;
   const fn = (ch, dt = st.dt) => { // (dt: the mixer's step, so a figure driven without the mode's frame still eases)
     const k = 1 - Math.exp(-dt / LAYER_TAU), gait = !st.pose;
+    idleT = gait && st.v < 0.05 ? idleT + dt : 0;
     s.lean += ((gait ? lerpT(LEAN, st.v) : 0) - s.lean) * k;
     s.lift += ((gait && !st.wall ? lerpT(LIFT, st.v) : 0) - s.lift) * k;
     s.crouch += ((gait ? st.crouch : 0) - s.crouch) * k;
     s.roll += (st.wall * WALL_ROLL - s.roll) * k;
-    if (Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) < 1e-3 && !(gait && !st.wall && st.v > 0.05) && !held()) return;
+    if (Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) < 1e-3 && !(gait && !st.wall && st.v > 0.05) && !held()) {
+      o.updateMatrixWorld(true);
+      o.getWorldPosition(lastRoot);
+      lock.L.release = lock.R.release = false;
+      return;
+    }
     const hips = bone("hips"), spine = bone("spine"), head = bone("head");
     if (!hips || !spine) return;
     const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
     for (const n of ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R"]) if (bone(n)) keep(bone(n));
     o.updateMatrixWorld(true);
     const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
-    const ground = o.getWorldPosition(_w).y + (rig.ankle + 0.04) * scale, fade = Math.exp(-dt / LOCK.tau), locking = gait && !st.wall;
+    const root = o.getWorldPosition(_w), rootX = root.x, rootY = root.y, rootZ = root.z;
+    const jumpCap = Math.max(1.5, st.v * Math.max(dt, 0.05) * 2.5 + 1.0) * scale;
+    const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
+    lastRoot.set(rootX, rootY, rootZ);
+    const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-dt / LOCK.tau), locking = gait && !st.wall;
+    const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2;
     for (const l of legs) {
       l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
       const m = l.m, down = locking && l.A.y <= ground;
-      if (m.p && (!down || Math.hypot(m.p.x - l.A.x, m.p.z - l.A.z) > LOCK.reach * scale)) { m.off.set(m.p.x - l.A.x, 0, m.p.z - l.A.z); m.p = null; } // (lifted: the offset eases out)
+      if (jumped) {
+        m.p = null; m.off.set(0, 0, 0); m.release = false;
+      } else if (m.p) {
+        const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
+        if (d > maxStretch || (idleT > 0.3 && d > idleReach)) {
+          const cl = d > idleReach ? idleReach / d : 1;
+          m.off.set(dx * cl, 0, dz * cl);
+          m.p = null;
+          m.release = true;
+        } else if (!down) {
+          m.off.set(dx, 0, dz);
+          m.p = null;
+        }
+      }
       else if (!m.p) m.off.multiplyScalar(fade);
-      if (down && !m.p) { m.p = l.A.clone().add(m.off); m.off.set(0, 0, 0); } // (set down: held where it is drawn now)
+      if (down && !m.p && (!m.release || m.off.lengthSq() <= settleSq)) {
+        m.p = l.A.clone().add(m.off);
+        m.off.set(0, 0, 0);
+        m.release = false;
+      }
       l.T = m.p ? new Vector3(m.p.x, l.A.y, m.p.z) : l.A.clone().add(m.off);
     }
     // the hips' move (m, world): up toward the standing height as far as the planted feet reach, down for the crouch

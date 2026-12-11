@@ -191,6 +191,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   // (the fit keeps the pad's water: a footprint across the tile's edge into a neighbour's lake; what the tile plants and
   // draws is its own square's: ownRings)
   C.water = ownRings(C.water, H); C.land = ownRings(C.land, H);
+  if (fit.rail) C.rail = fit.rail;
   const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: fit.buildings_ms }, { roads: fit.roads });
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };

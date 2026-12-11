@@ -72,7 +72,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
       let dry = false;
       for (const sd of [1, -1]) {
         const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
-        if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4 || w.sp.clear(x, y) < 0.6) continue; // (not on the other carriageway, nor on a drawn one wider than its class: hn's lakeside streets)
+        if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4 || w.sp.clear(x, y) < 0.6 || w.sp.rail(x, y) < 2) continue; // (not on the other carriageway, nor on a drawn one wider than its class, nor on a railway track)
         if (!dry) { dry = true; tried++; }
         const gz = ground(x, y), crowns = crownsAt(x, y, 40); // (around the spot and its cameras)
         if ([...near(treeG, x, y), ...near(clutterG, x, y)].some(([px, py]) => Math.abs(px - x) < 5 && Math.abs(py - y) < 5)) continue; // not against a pole or a trunk

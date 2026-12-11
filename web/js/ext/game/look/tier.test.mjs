@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { classify, fromProbe, readPref, median, Adapt } from "./tier.js";
 import { lodLevel, lodBands, lodFade } from "./lod.js";
+import { wear, sync } from "./shade.js";
+import { plantMat } from "../assets.js";
+import { BufferAttribute, BufferGeometry, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, Texture } from "../../../vendor/three/three.module.js";
 import { readFileSync } from "node:fs";
 
 // the stored choice: old values map onto the three options
@@ -66,5 +69,39 @@ assert.deepEqual(lodFade({ from: 0, to: Infinity }), [0, 0, 0, 0]);
 assert.ok(lodBands(E, { fovY: fov, viewH: 1080, minD: 30 }).every((b, i) => !i || b.from >= 30), "minD: no edge nearer");
 for (const [n, e] of Object.entries(man.assets)) {
   assert.ok(e.lods[0].level === 0 && e.lods.every((l, i) => !i || l.tris < e.lods[i - 1].tris), `${n}: levels get coarser`);
+}
+// plantMat sets alphaTest, side and KIT_IMP before tracking so real-tier Standard twins never turn into opaque cards
+{
+  const gFol = new BufferGeometry();
+  gFol.setAttribute("position", new BufferAttribute(new Float32Array(9), 3));
+  gFol.setAttribute("wind", new BufferAttribute(new Float32Array(6), 2));
+  gFol.setAttribute("uv", new BufferAttribute(new Float32Array(6), 2));
+  const mFol = plantMat(gFol, new MeshLambertMaterial({ vertexColors: true }));
+  const stdFol = wear(mFol, true);
+  assert.equal(stdFol.alphaTest, 0.45);
+  assert.equal(stdFol.side, DoubleSide);
+
+  const gImp = gFol.clone();
+  gImp.userData = { impostor: "imp_test" };
+  const mImp = plantMat(gImp, new MeshLambertMaterial({ vertexColors: true }));
+  const stdImp = wear(mImp, true);
+  assert.equal(stdImp.alphaTest, 0.45);
+  assert.equal(stdImp.side, DoubleSide);
+  assert.equal(stdImp.defines?.KIT_IMP, "");
+
+  // sync() propagates late changes to alphaTest, side, map and custom defines onto existing twins without leaking STANDARD
+  const orig = new MeshLambertMaterial({ vertexColors: true });
+  const tw = wear(orig, true);
+  const stdOrig = new MeshStandardMaterial({ vertexColors: true });
+  const lamTw = wear(stdOrig, false);
+  orig.alphaTest = 0.45; orig.side = DoubleSide; orig.map = new Texture(); orig.defines = { KIT_IMP: "" };
+  stdOrig.defines = { ...stdOrig.defines, KIT_IMP: "" };
+  sync();
+  assert.equal(tw.alphaTest, 0.45);
+  assert.equal(tw.side, DoubleSide);
+  assert.equal(tw.map, orig.map);
+  assert.equal(tw.defines?.KIT_IMP, "");
+  assert.equal(lamTw.defines?.KIT_IMP, "");
+  assert.equal("STANDARD" in (lamTw.defines || {}), false);
 }
 console.log("tier.test.mjs ok");

@@ -5,6 +5,8 @@ import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import * as A from "./assets.js";
+import { registered } from "./registry.js";
+import "./systems/traffic.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
@@ -70,9 +72,20 @@ assert.ok(kit.scenes.hcm.includes("lma-hcm-benthanh") && kit.scenes.hcm.includes
 }
 assert.deepEqual(await A.packsFor("vinh"), kit.core);
 
+// tpools sim traffic created before the vehicles pack lands upgrades to kit assets on kitLife()
+const tPoolsCalls = [];
+const tW = { C: { id: "hn", drive: [] }, occ: false, start: { x: 0, y: 0 }, pl: [0, 0], nowT: 0, surface: () => 0, pool: (g, m, cap) => { tPoolsCalls.push({ g, cap }); return { ok: () => true, reset() {}, put() {}, done() {} }; } };
+const tH = registered("scene").find((s) => s.id === "traffic").build(tW);
+tW.setTraffic([{ id: 1, kind: 0, x: 0, y: 0, h: 0, alpha: 1 }]);
+tH.update(0);
+assert.equal(tPoolsCalls.length, 1, "before kit load: only procedural far pool for tpools");
+
 // every pack loads; every asset matches the manifest
 const n = await A.loadKit(Object.keys(kit.packs));
 assert.equal(n, Object.keys(kit.assets).length);
+tH.kitLife();
+assert.equal(tPoolsCalls.length, 2, "kitLife upgrades existing tpools entries once vehicles pack loads");
+assert.ok(tPoolsCalls[1].g.attributes.position.count > 0 && tPoolsCalls[1].cap === 32);
 for (const [name, m] of Object.entries(kit.assets)) {
   const a = A.getAsset(name);
   assert.ok(a?.kit, `${name} loaded`);

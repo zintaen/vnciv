@@ -282,4 +282,19 @@ for (const id of L.CITIES) {
   assert.deepEqual(both.far.groups, f2.groups);
   assert.deepEqual(both.position, buildings(rows, ground, { grid }).position, "withFar: the near mesh as without it");
 }
+// ribbons and surfaceOf agree on sloped segmented terrain and never draw sidewalk overhang above carriageway
+{
+  const { surfaceOf, PAVE, SIDEWALK } = await import("../../core/space.js");
+  const rows = [[3, 0, 0, 10, 0, 20, 0, 30, 0]];
+  const sl = (x, y) => 0.08 * x + 0.04 * y;
+  const gWalk = ribbons(rows, (c) => ({ w: 8 + SIDEWALK(c), c: "#cccccc", lift: PAVE.walk }), sl);
+  const gRoad = ribbons(rows, (c) => ({ w: 8, c: "#555555", lift: PAVE.road(c) }), sl);
+  const topW = G.topOf([gWalk]), topR = G.topOf([gRoad]);
+  const surf = surfaceOf(rows, sl, { drawn: (c) => c <= 5 });
+  for (let x = 2; x <= 28; x += 2) {
+    assert.ok(topR(x, 0) > topW(x, 0), `x=${x}: road geometry higher than sidewalk geometry`);
+    near(surf(x, 5.5), topW(x, 5.5), 1e-5);
+    near(surf(x, 0), topR(x, 0), 1e-5);
+  }
+}
 console.log("game tests ok");

@@ -39,7 +39,9 @@ function pushNearest(list, activeLen, maxLen, id, dx, dz, dist, cls, speed, radi
   return nextLen;
 }
 
-function readTelemetry(S) {
+export const vehicleCue = (kind) => (kind === "bicycle" ? "bike_whirr" : "scooter");
+
+export function readTelemetry(S) {
   const w = S.world;
   if (!w || !S.C) return null;
   const px = S.px || 0, py = S.py || 0;
@@ -73,15 +75,20 @@ function readTelemetry(S) {
   activeVehScratch.length = vn;
   for (let i = 0; i < vn; i++) activeVehScratch[i] = nearVehScratch[i];
 
-  // Trains (if exposed via world.trains())
+  // Trains (live position from systems/vessels.js update)
   const trains = w.trains?.() || EMPTY_ARR;
   let tn = 0;
   for (let i = 0; i < trains.length; i++) {
     const tr = trains[i];
-    if (!tr?.p?.pts?.length) continue;
-    const tx = tr.p.pts[0], ty = tr.p.pts[1];
+    if (!tr?.active || !tr.live) continue;
+    const tx = tr.live[0], ty = tr.live[1], th = tr.live[2] || 0;
     const dx = tx - px, dz = -(ty - py), dist = Math.hypot(dx, dz);
-    if (dist <= 85) tn = pushNearest(nearTrainScratch, tn, 1, tr.id || `tr${i}`, dx, dz, dist, "train", 10, 0);
+    if (dist <= 85) {
+      const spd = tr.kind === "metro" ? 11 : 12;
+      const tvx = Math.cos(th) * spd, tvz = -Math.sin(th) * spd;
+      const radialV = dist > 0.1 ? (dx * (tvx - pvx) + dz * (tvz - pvz)) / dist : 0;
+      tn = pushNearest(nearTrainScratch, tn, 1, tr.id || `tr${i}`, dx, dz, dist, "train", spd, radialV);
+    }
   }
   activeTrainScratch.length = tn;
   for (let i = 0; i < tn; i++) activeTrainScratch[i] = nearTrainScratch[i];
@@ -193,10 +200,10 @@ function frameSound(S, dt) {
 
   // Footsteps & contextual vehicle/water cues
   if (snd.playing) {
-    if (car && !st.wasCar) snd.cue("bike_bell");
+    if (car && !st.wasCar && car.st.kind === "bicycle") snd.cue("bike_bell");
     if (car && Math.abs(car.st.v || 0) > 3.5 && now - st.lastWhirr > 650) {
       st.lastWhirr = now;
-      snd.cue(VKINDS[car.st.kind]?.bike ? "bike_whirr" : "scooter", { speed: Math.abs(car.st.v || 0) });
+      snd.cue(vehicleCue(car.st.kind), { speed: Math.abs(car.st.v || 0) });
     }
     if (S.swim && !st.wasSwim) snd.cue("boat_swish");
     if (!car && !S.air && !S.swim && dt > 0) {

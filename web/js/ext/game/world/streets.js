@@ -13,6 +13,7 @@
 //   they reach no more than TOL into a mapped building, an earlier kept ML footprint, a fitted carriageway, a track
 //   bed or water — the mapped data wins.
 import { ROAD_W, createSpace, polyGrid, segPoly, inRing, ringDist, rowEdges, edgeWidth } from "../../../core/space.js";
+import { surfaceRail } from "./place.js";
 
 export const GAP = 0.4, TOL = 0.3, STEP = 10;
 /** The narrowest piece drawn (m): a hẻm between houses; where even that does not fit, the piece is not drawn. */
@@ -126,7 +127,14 @@ export function fitScene(C) {
   const edges = C.coreRoads ? rowEdges(C.roads || [], C.coreRoads.edges) : null; // (C.coreRoads: core/roads.js decodeRoads of the scene's file)
   const widths = edges && new Map([...edges].map(([r, e]) => [r, edgeWidth(e)]));
   const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(C.roads || [], buildings, widths);
-  const sp = createSpace({ ...C, buildings, buildings_ms: [] }, { roads });
+  let rail = C.rail;
+  if ((C.rail || []).some((r) => r[0] === 1)) {
+    const bg = polyGrid(buildings, 2);
+    rail = surfaceRail(C.rail, (x, y) => bg.touch(x, y, 0.2));
+  }
+  const sp = createSpace({ ...C, buildings, buildings_ms: [], rail }, { roads });
   const drive = (C.roads || []).filter((r) => r[0] > 4 || (narrow.get(r) ?? Infinity) >= (r[0] <= 1 ? 8.2 : 5.4));
-  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [], space: sp, edges };
+  const out = { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [], space: sp, edges };
+  if (C.rail) out.rail = rail;
+  return out;
 }

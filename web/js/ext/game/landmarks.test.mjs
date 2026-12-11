@@ -113,5 +113,13 @@ const rp = shapes([U[2]]).position, xs = rp.filter((_, i) => i % 3 === 0), hs = 
 assert.ok(Math.max(...hs) === 5 && Math.max(...zs) - Math.min(...zs) === 12 && Math.max(...xs) === 50);
 // a kit model's footprint around x, y
 assert.deepEqual(footprint({ x: 10, y: 20 }, { min: [-1, 0, -2], size: [2, 5, 4] }), [[10, 20], [9, 22], [11, 22], [11, 18], [9, 18]]);
+// densify preserves fitted width/room/src on subdivided bridge roads
+{
+  const lift = () => 6;
+  lift.boxes = [[-50, -50, 50, 50]];
+  const r0 = Object.assign([2, -20, 0, 20, 0], { w: 9.5, room: 3, src: "orig" });
+  const [r1] = densify([r0], lift, 8);
+  assert.ok(r1.length > r0.length && r1.w === 9.5 && r1.room === 3 && r1.src === "orig");
+}
 
 console.log("landmarks.test.mjs ok");

@@ -5,6 +5,7 @@ import { archetypesOf, slotOf, visualOf } from "../../../core/entities.js";
 import { register } from "../registry.js";
 import { vehicleAt } from "../logic.js";
 import { getAsset, needLevel } from "../assets.js";
+import { track } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, out3, M, merge, tinted, instanced, paint } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { boatPlan, scheduledAt, vnMin } from "../world/place.js";
@@ -26,7 +27,7 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
   const boatC = (i) => ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4];
   boats.forEach((_, i) => paint(boatM, i, boatC(i)));
   // metro / trains: a 3-car train on every rail line, back and forth
-  const trains = (occ ? [] : sched).filter((o) => o.kind !== "ferry"), CARS = 4; // (up to 4 cars each; a train shows 3)
+  const trains = (occ ? [] : sched).filter((o) => o.kind !== "ferry").map((o) => Object.assign(o, { live: [0, 0, 0], active: false })), CARS = 4; // (up to 4 cars each; a train shows 3)
   const carM = instanced(merge([[box(3, 3.2, 18), "#ffffff", M(0, 1.9, 0), 1], [box(3.04, 1.0, 16), "#22303c", M(0, 2.4, 0)], [box(3.05, 0.25, 18), "#ffffff", M(0, 1.2, 0), 2], [box(2.6, 0.5, 17), "#3a3530", M(0, 0.25, 0)]]), tinted(), Math.max(1, trains.length * CARS));
   carM.count = trains.length * CARS; carM.frustumCulled = false; scene.add(carM);
   trains.forEach((o, i) => { for (let c = 0; c < CARS; c++) paint(carM, i * CARS + c, o.kind === "metro" ? "#f4f6f7" : "#f0ece2", o.kind === "metro" ? "#2e86c1" : "#1e5e3a"); });
@@ -45,6 +46,7 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
       trains.forEach((o, i) => {
         for (let c = 0; c < CARS; c++) {
           const at = c < o.cars && scheduledAt(o, vm, c, out3);
+          if (c === 0) { o.active = !!at; if (at) { o.live[0] = out3[0]; o.live[1] = out3[1]; o.live[2] = out3[2]; } }
           tmpQ.setFromAxisAngle(UP, (at ? out3[2] : 0) + Math.PI / 2);
           tmpM.compose(tmpP.set(at ? out3[0] : 0, at ? railG(out3[0], out3[1]) + 0.35 : -1e4, at ? -out3[1] : 0), tmpQ, tmpS.set(at ? 1 : 0, at ? 1 : 0, at ? 1 : 0));
           carM.setMatrixAt(i * CARS + c, tmpM);
@@ -57,7 +59,7 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
       if (!BOATK.length) BOATK = catalogVessels();
       if (!boatKitM && boats.length && BOATK.length && BOATK.every((n) => needLevel(n, 0) && getAsset(n))) {
         const K = BOATK.length;
-        boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % K === j).length)); m.frustumCulled = false; scene.add(m); return m; });
+        boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % K === j).length)); m.frustumCulled = false; scene.add(m); if (!w.gpu) track(m); if (w.lodTier === "clean") { m.userData.cast0 = m.castShadow; m.castShadow = false; } return m; });
         boats.forEach((_, i) => paint(boatKitM[i % K], Math.floor(i / K), boatC(i), boatC(i)));
         boatM.count = 0;
       }

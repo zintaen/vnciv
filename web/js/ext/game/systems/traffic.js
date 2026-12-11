@@ -144,6 +144,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
     },
     kitLife() {
       for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, 28)); k.dy = kitDy(`veh_${k.id}`); } }
+      for (const [k, p] of tpools) if (!p.near) { const id = VEH[k].id, a = getAsset(`veh_${id}`); if (a) { p.near = pool(a.geometry, a.material, 32); p.dy = kitDy(`veh_${id}`); } }
     },
   };
 } });

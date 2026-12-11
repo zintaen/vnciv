@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSound } from "./sound.js";
+import { readTelemetry, vehicleCue } from "./features/sound.js";
 
 function makeMockEnv() {
   const created = {
@@ -311,4 +312,22 @@ test("async suspend/resume/close rejections are swallowed, long thunder noiseBur
   } finally {
     process.off("unhandledRejection", onUnhandled);
   }
+});
+
+test("vehicleCue distinguishes bicycle from motorbikes/cars and train telemetry uses live coords", () => {
+  assert.equal(vehicleCue("bicycle"), "bike_whirr");
+  for (const k of ["scooter", "underbone", "sedan", "suv", "bus"]) assert.equal(vehicleCue(k), "scooter", k);
+
+  const trains = [
+    { id: "off", kind: "train", active: false, live: [0, 0, 0], p: { pts: [1, 1, 5, 5] } },
+    { id: "se1", kind: "train", active: true, live: [10, 0, 0], p: { pts: [500, 500, 600, 600] } },
+  ];
+  const st = readTelemetry({
+    C: { roads: [] }, px: 0, py: 0, yaw: 0, pitch: 0, hour: 12,
+    world: { weather: () => ({ rain: 0, cloud: 0 }), trains: () => trains },
+  });
+  assert.equal(st.nearTrains.length, 1);
+  assert.equal(st.nearTrains[0].id, "se1");
+  assert.equal(Math.round(st.nearTrains[0].dx), 10);
+  assert.equal(Math.round(st.nearTrains[0].dist), 10);
 });

@@ -48,6 +48,55 @@ export function furniture(C, rows, sp, r, F = FURNITURE) {
   return { trees, poles, lamps };
 }
 
+/** Drop underground metro/subway tunnels (kind === 1 connected components that pass through surface buildings)
+ *  while preserving surface mainline railways (kind === 0) and open elevated/surface metro stretches. */
+export function surfaceRail(rows, hitBuilding) {
+  if (!rows?.length) return rows || [];
+  const metros = [];
+  for (let i = 0; i < rows.length; i++) if (rows[i][0] === 1 && rows[i].length >= 5) metros.push(i);
+  if (!metros.length) return rows;
+  const ends = new Map();
+  for (const idx of metros) {
+    const r = rows[idx];
+    ends.set(idx, [[r[1], r[2]], [r[r.length - 2], r[r.length - 1]]]);
+  }
+  const adj = new Map(metros.map((idx) => [idx, []]));
+  for (let a = 0; a < metros.length; a++) {
+    const i = metros[a], ei = ends.get(i);
+    for (let b = a + 1; b < metros.length; b++) {
+      const j = metros[b], ej = ends.get(j);
+      let linked = false;
+      for (const [ax, ay] of ei) for (const [bx, by] of ej) if (Math.hypot(ax - bx, ay - by) <= 5) linked = true;
+      if (linked) { adj.get(i).push(j); adj.get(j).push(i); }
+    }
+  }
+  const comp = new Map(), tunnelComp = new Set();
+  let cid = 0;
+  for (const start of metros) {
+    if (comp.has(start)) continue;
+    const id = cid++, stack = [start];
+    comp.set(start, id);
+    while (stack.length) {
+      const u = stack.pop();
+      for (const v of adj.get(u)) if (!comp.has(v)) { comp.set(v, id); stack.push(v); }
+    }
+  }
+  for (const idx of metros) {
+    const id = comp.get(idx);
+    if (tunnelComp.has(id)) continue;
+    const r = rows[idx];
+    for (let i = 1; i + 3 < r.length; i += 2) {
+      const x0 = r[i], y0 = r[i + 1], x1 = r[i + 2], y1 = r[i + 3], L = Math.hypot(x1 - x0, y1 - y0);
+      const n = Math.max(1, Math.ceil(L / 10));
+      for (let k = 0; k <= n; k++) {
+        if (hitBuilding(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n)) { tunnelComp.add(id); break; }
+      }
+      if (tunnelComp.has(id)) break;
+    }
+  }
+  return rows.filter((_, i) => !comp.has(i) || !tunnelComp.has(comp.get(i)));
+}
+
 // --- one occupancy of the ground -------------------------------------------------------------------------------------
 /** Footprint radii (m) of a street tree's trunk at its foot and of a power pole or lamp post. */
 export const TRUNK_R = 0.35, POST_R = 0.2;

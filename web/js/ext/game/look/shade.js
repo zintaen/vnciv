@@ -17,7 +17,7 @@ import { Adapt, classify, fromProbe, median, PROBE_KEY, readPref } from "./tier.
 // the properties both kinds share; DYN = those the world changes while playing (copied to the twin every draw)
 const SHARED = ["name", "color", "map", "vertexColors", "emissive", "emissiveMap", "emissiveIntensity", "normalMap", "normalScale", "side", "transparent",
   "opacity", "depthWrite", "depthTest", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "flatShading", "alphaTest", "fog", "visible", "blending", "alphaMap", "aoMap", "lightMap"];
-const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "transparent"];
+const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "transparent", "alphaTest", "side"];
 
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
@@ -109,6 +109,12 @@ export function sync() {
     for (const k of DYN_C) if (m[k] && !t[k].equals(m[k])) t[k].copy(m[k]);
     let up = false;
     for (const k of DYN_T) if (m[k] !== undefined && t[k] !== undefined && t[k] !== m[k]) { t[k] = m[k]; up = true; }
+    if (m.defines) {
+      for (const dk in m.defines) {
+        if (dk === "STANDARD" || dk === "PHYSICAL") continue;
+        if (t.defines?.[dk] !== m.defines[dk]) { (t.defines ||= {})[dk] = m.defines[dk]; up = true; }
+      }
+    }
     if (m.normalMap && t.normalScale && !t.normalScale.equals(m.normalScale)) t.normalScale.copy(m.normalScale);
     if (up) t.needsUpdate = true;
   }

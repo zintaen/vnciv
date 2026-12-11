@@ -146,6 +146,21 @@ def num(v):
     return float(m.group(1)) if m else None
 
 
+def rail_kind(t):
+    """→ 0 (surface rail) | 1 (above-ground metro/light/monorail) | None (ignored: service track or underground tunnel)."""
+    rw = t.get("railway")
+    if rw not in ("rail", "subway", "light_rail", "monorail") or t.get("service"):
+        return None
+    if t.get("tunnel") in ("yes", "building_passage"):
+        return None
+    try:
+        if float(str(t.get("layer", "0")).split(";")[0]) < 0:
+            return None
+    except ValueError:
+        pass
+    return 0 if rw == "rail" else 1
+
+
 def height_dm(tags):
     """→ (decimetres, src): OSM height (m) first (src 1), else building:levels × LEVEL_M (src 2), else (0, 0)."""
     h = num(tags.get("height"))
@@ -440,8 +455,9 @@ def read(cities, path=PBF):
                 raw["roads"].append((ROAD_CLS[hw], ll))
             if ww in ("river", "canal"):
                 raw["rivers"].append((num(t.get("width")) or 0, ll))
-            if rw in ("rail", "subway", "light_rail", "monorail") and not t.get("service"):
-                raw["rail"].append((0 if rw == "rail" else 1, ll))
+            rk = rail_kind(t)
+            if rk is not None:
+                raw["rail"].append((rk, ll))
             if coast:
                 raw["coast"].append((o.nodes[0].ref, o.nodes[-1].ref, ll))
             if point:

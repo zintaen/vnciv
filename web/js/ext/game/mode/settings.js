@@ -73,6 +73,27 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
   if (nu) nu.onchange = (e) => S.minimap?.northUp(e.target.checked);
 } });
 
+register("tab", { id: "audio", order: 35, label: () => t("Audio"), render(S, el) {
+  const on = S.sound ? S.sound.on : get("vnciv-game-sound", "on") !== "off";
+  const rawVol = +get("vnciv-game-volume", "0.6");
+  const vol = S.sound ? S.sound.volume : Math.min(1, Math.max(0, Number.isFinite(rawVol) ? rawVol : 0.6));
+  const pct = Math.round(vol * 100);
+  el.innerHTML = `<label class="gm-check"><input type="checkbox" name="sound"${on ? " checked" : ""}> ${esc(t("Spatial audio"))}</label>
+    <label class="gm-srow"><span>${esc(t("Master volume"))}</span><input type="range" name="volume" min="0" max="100" value="${pct}"></label>
+    <p class="gm-muted">${esc(t("Procedural spatial audio synthesised in your browser (traffic, weather, streets and landmarks). Press {k} to mute.", { k: keyName(keyOf("sound")) }))}</p>`;
+  el.querySelector("[name=sound]").onchange = (e) => {
+    const v = e.target.checked;
+    set("vnciv-game-sound", v ? "on" : "off");
+    if (S.sound) S.sound.set(v); else S.loadSound?.();
+    S.toast?.(v ? t("Sound on") : t("Sound off"));
+  };
+  el.querySelector("[name=volume]").oninput = (e) => {
+    const v = Math.min(1, Math.max(0, +e.target.value / 100));
+    set("vnciv-game-volume", String(v));
+    if (S.sound) S.sound.setVolume(v); else S.loadSound?.();
+  };
+} });
+
 register("tab", { id: "online", order: 40, label: () => t("Online"), render(S, el) {
   const n = S.netState === "on" ? t("{n} players nearby", { n: int(S.inRoom) }) : ""; // (as the reference: the count under the switch, nothing more)
   el.innerHTML = `<label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}> ${esc(t("Show other players"))}</label>${n ? `<p class="gm-muted">${esc(n)}</p>` : ""}`;

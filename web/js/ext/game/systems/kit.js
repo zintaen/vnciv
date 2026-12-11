@@ -218,7 +218,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const cx = camera.position.x, cz = camera.position.z;
     if (Math.hypot(cx - kbAt[0], cz - kbAt[1]) < KB_STEP && !turned(kbAt)) return;
     kbAt[0] = cx; kbAt[1] = cz; kbAt[2] = wedgeNow();
-    const used = gpu ? null : new Set(), fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
+    const used = gpu ? new Set() : null, fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
     if (!gpu) for (const bucket of bPick.values()) { bucket.list.length = 0; bucket.need.clear(); }
     for (const o of kits.values()) {
       const n = o.n || 0, X = o.mx, e = lodEntry(o.name), cfg = { fovY, viewH, tier: w.lodTier, minD: LOD_MIN_D };
@@ -274,6 +274,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
             if (Array.isArray(k.m.material)) k.m.material = k.m.material.map((m) => gpu.nodeOf(m, k.m));
             else k.m.material = gpu.nodeOf(k.m.material, k.m);
             k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
+            gpu.fixGeo(k.m.geometry, k.m);
             k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= w.lodTier !== "clean"; scene.add(k.m);
           }
           if (!k.m) continue;

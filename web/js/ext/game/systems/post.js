@@ -7,7 +7,7 @@ import { MAT } from "../geom.js";
 
 register("scene", { id: "post", order: 995, build(w) {
   const { renderer, gpu, dome } = w;
-  let sky3 = 0, dusk3 = 0;
+  let sky3 = 0, dusk3 = 0, envKey = "";
   const pmrem = gpu ? null : new PMREMGenerator(renderer), envScene = new Scene();
   const DAY_GND = new Color("#8a765c"), DUSK_GND = new Color("#7a5238"), NIGHT_GND = new Color("#231a18");
   let envRT = null, groundG = null, groundM = null;
@@ -26,15 +26,19 @@ register("scene", { id: "post", order: 995, build(w) {
   w.setPost = setPost;
   w.env = () => envRT?.texture || null;
   return {
-    setDay({ night, dusk = 0 }) {
+    setDay(d) {
+      const { night, dusk = 0 } = d;
       w.chain?.setNight(night, dusk);
       sky3 = night; dusk3 = dusk;
       if (pmrem) { // the glass towers reflect this hour's sky and warm street ground bounce
+        const key = `${Math.round(night * 1000)}|${Math.round(dusk * 1000)}|${Math.round((d.el ?? 1) * 50)}`;
+        if (envRT && key === envKey) return;
+        envKey = key;
         groundM.color.copy(DAY_GND).lerp(DUSK_GND, dusk).lerp(NIGHT_GND, night);
         envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
         w.facadeMats[MAT.GLASS].envMap = envRT.texture; w.facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
       }
     },
-    dispose() { w.chain?.dispose(); envRT?.dispose(); pmrem?.dispose(); groundG?.dispose(); groundM?.dispose(); },
+    dispose() { w.chain?.dispose(); envRT?.dispose(); envRT = null; envKey = ""; pmrem?.dispose(); groundG?.dispose(); groundM?.dispose(); },
   };
 } });

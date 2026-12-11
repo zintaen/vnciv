@@ -28,6 +28,7 @@ import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "../../vendor/three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { gunzip } from "../../app/worldbin.js";
+import { preserveGm } from "./detail/mask.js";
 import { angDiff, turnTo } from "../../core/util.js";
 import { ktxOK, ktxWait, loadKTX2 } from "./world/ktx2.js";
 
@@ -135,7 +136,8 @@ function charMat(q, mode = "") {
   m.onBeforeCompile = (s) => texPatch(s, q === "real", mode);
   m.customProgramCacheKey = () => "people-" + q + mode;
   if (mode === "face") { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } // (wins the overlap band)
-  return m;
+  m.userData.gm = { char: { mode, tex: TEX, quality: q } };
+  return preserveGm(m);
 }
 // Shared texture uniforms (chars/tex, procedural + Blender bakes, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
 // the fabric atlas (4 × 2 tiles, humans.FABRICS), macro garment Cloth+Multires folds, the hair strand atlas. uOn = 0 until loaded.
@@ -221,7 +223,8 @@ function cardMaterial() {
           float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1; }`);
   };
   cardMat.customProgramCacheKey = () => "people-cards";
-  return cardMat;
+  cardMat.userData.gm = { hair: { tex: TEX } };
+  return preserveGm(cardMat);
 }
 /** The face tier ("f": denser heads with lids, close-range face textures), loaded on the first face(true) in "real".
  * Resolves to Map(id → geometry) or null. */
@@ -317,6 +320,8 @@ function vehMaterials(q) {
   veh.customProgramCacheKey = () => "chars-veh-real";
   const prev = veh.onBeforeRender;
   veh.onBeforeRender = function (r, sc, c, g, o, grp) { VEH_RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0; prev?.call(this, r, sc, c, g, o, grp); };
+  veh.userData.gm = { rm: VEH_RMU };
+  preserveGm(veh);
   const glass = new MeshStandardMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.06, metalness: 0.1 });
   return { veh, glass };
 }
@@ -972,8 +977,8 @@ function crowdMaterial() {
       .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : tint < 2.5 ? paintB : paintC;\n#endif");
   };
   crowdMat.customProgramCacheKey = () => "people-crowd-" + q;
-  crowdMat.userData.gm = { people: true }; // (the WebGPU path rebuilds it with the paints: gpu.js)
-  return crowdMat;
+  crowdMat.userData.gm = { people: { tex: TEX, quality: q } }; // (the WebGPU path rebuilds it with the paints: gpu.js)
+  return preserveGm(crowdMat);
 }
 
 function crowdSkinMaterial() {
@@ -990,8 +995,8 @@ function crowdSkinMaterial() {
       .replace("#include <begin_vertex>", CROWD_SKIN_V);
   };
   crowdSkinMat.customProgramCacheKey = () => "people-crowd-skin-" + q;
-  crowdSkinMat.userData.gm = { people: { poseUni: POSE_U.tPose, packed: true } };
-  return crowdSkinMat;
+  crowdSkinMat.userData.gm = { people: { poseUni: POSE_U.tPose, packed: true, tex: TEX, quality: q } };
+  return preserveGm(crowdSkinMat);
 }
 
 function crowdDepthMaterial() {
@@ -1041,7 +1046,8 @@ export class Impostors {
     this.pB = new InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
     this.pC = new InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
     g.setAttribute("rect", this.rect); g.setAttribute("pA", this.pA); g.setAttribute("pB", this.pB); g.setAttribute("pC", this.pC);
-    this.mat = new ShaderMaterial({
+    this.mat = preserveGm(new ShaderMaterial({
+      userData: { gm: { charImpostor: true } },
       fog: true,
       uniforms: {
         ...UniformsUtils.clone(UniformsLib.fog),
@@ -1070,7 +1076,7 @@ export class Impostors {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
-    });
+    }));
     this.geo = g;
     this.mesh = new InstancedMesh(g, this.mat, this.cap);
     this.mesh.frustumCulled = false; this.mesh.count = 0;

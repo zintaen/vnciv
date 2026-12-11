@@ -1,6 +1,7 @@
 // Boats on rivers and canals (illustrative), ferries, and the trains and metro by their timetables (world/place.js
 // boatPlan, scheduled); the kit's river vessels (or divlife's of the region, setLifeKinds) once their pack lands.
 import { ConeGeometry } from "../../../vendor/three/three.module.js";
+import { archetypesOf, slotOf, visualOf } from "../../../core/entities.js";
 import { register } from "../registry.js";
 import { vehicleAt } from "../logic.js";
 import { getAsset, needLevel } from "../assets.js";
@@ -12,7 +13,13 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
   const { C, occ, sp, sched, scene, ground0, railG } = w;
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
   const boats = occ ? [] : [...boatPlan(C, sp), ...sched.filter((o) => o.kind === "ferry").map((o) => ({ sched: o }))]; // (world/place.js: river boats where the water is wide enough, ferries by their timetable)
-  let BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then; divlife: the catalog's river vessels of the region, setLifeKinds)
+  const catalogVessels = () => {
+    const sl = slotOf("vessel", "river"), arch = archetypesOf("vessel");
+    if (!arch.length) return [];
+    const pref = sl?.prefixes;
+    return [...new Set(arch.filter((a) => (!pref || pref.some((p) => a.id === p || a.id.startsWith(`${p}.`))) && visualOf(a.id)?.model).map((a) => visualOf(a.id).model))];
+  };
+  let BOATK = w.lifeKinds?.vessels?.() || catalogVessels(); // (catalog-backed river vessels via setLifeKinds / slotOf("vessel", "river"))
   let boatKitM = null; // (kitLife())
   const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
   boatM.count = boats.length; boatM.frustumCulled = false; scene.add(boatM);
@@ -31,7 +38,7 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
         const on = b.sched ? !!scheduledAt(b.sched, vnMin(t), 0, out3) : !!vehicleAt(b, t, out3), k = on ? 1 : 0, fk = b.sched ? 1.6 : 1; // (a ferry: a bigger hull)
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
         tmpM.compose(tmpP.set(on ? out3[0] : 0, on ? ground0(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08 : -1e4, on ? -out3[1] : 0), tmpQ, tmpS.set(k * fk, k * fk, k * fk));
-        if (boatKitM) boatKitM[i % 4].setMatrixAt(i >> 2, tmpM); else boatM.setMatrixAt(i, tmpM);
+        if (boatKitM) boatKitM[i % boatKitM.length].setMatrixAt(Math.floor(i / boatKitM.length), tmpM); else boatM.setMatrixAt(i, tmpM);
       });
       for (const m of boatKitM || [boatM]) m.instanceMatrix.needsUpdate = true;
       const vm = vnMin(t);
@@ -46,13 +53,21 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
       carM.instanceMatrix.needsUpdate = true;
     },
     kitLife() {
-      if (!boatKitM && boats.length && BOATK.every((n) => needLevel(n, 0) && getAsset(n))) {
-        boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % 4 === j).length)); m.frustumCulled = false; scene.add(m); return m; });
-        boats.forEach((_, i) => paint(boatKitM[i % 4], i >> 2, boatC(i), boatC(i)));
+      if (!BOATK.length && w.lifeKinds?.vessels) BOATK = w.lifeKinds.vessels() || BOATK;
+      if (!BOATK.length) BOATK = catalogVessels();
+      if (!boatKitM && boats.length && BOATK.length && BOATK.every((n) => needLevel(n, 0) && getAsset(n))) {
+        const K = BOATK.length;
+        boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % K === j).length)); m.frustumCulled = false; scene.add(m); return m; });
+        boats.forEach((_, i) => paint(boatKitM[i % K], Math.floor(i / K), boatC(i), boatC(i)));
         boatM.count = 0;
       }
     },
-    lifeKinds(k) { if (!boatKitM && k.vessels) BOATK = k.vessels() || BOATK; },
-    levels: () => w.lifeKinds && !boatKitM && boats.length,
+    lifeKinds(k) {
+      if (!boatKitM && k?.vessels) {
+        const next = k.vessels();
+        if (next?.length) BOATK = next;
+      }
+    },
+    levels: () => !boatKitM && boats.length > 0 && BOATK.length > 0,
   };
 } });

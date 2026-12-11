@@ -82,9 +82,6 @@ jobs:
       # web/dev (developer pages) and data/lenses.json.
       - name: Build the site
         run: python3 tools/build.py dist
-      # each lazy feature's budget on the wire: gzip of the minified chunks it adds (its manifest's budget.built)
-      - name: Feature budgets on the built site
-        run: PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v
       - name: Smoke test the build in Chromium
         run: |
           uv run --no-project --with playwright==1.65.2 playwright install --with-deps chromium

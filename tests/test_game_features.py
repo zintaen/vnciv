@@ -38,7 +38,7 @@ class Features(unittest.TestCase):
     def test_mode_imports_no_feature_module(self):
         """The features' own modules are fetched by their features/*.js wrappers only (lazy: literal dynamic imports)."""
         mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), GAME / "live.js", GAME / "index.js"])
-        for m in ("chat.js", "hud.js", "fun.js"):
+        for m in ("chat.js", "hud.js", "fun.js", "sound.js"):
             self.assertNotIn(f'"./{m}"', mode, m)
             self.assertIn(f'import("../{m}")', "\n".join(p.read_text() for p in (ROOT / FEATURES).glob("*.js")), m)
 

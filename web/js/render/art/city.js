@@ -877,11 +877,12 @@ const EDGE_WOBBLE = 0.22;
 function gridLayout(cls, seed, R, Rpx, lay = null) {
   const lat = !!lay?.lat, c0 = lay?.c0 ?? null, core = lay?.core, wetAt = lay?.wet, s = Rpx / R;
   const kAt = (x, y) => Math.max(0, 1 - Math.hypot(x - core[0], y - core[1]) / core[2]) ** 2;
-  // (a site's base: the block's middle within its half pitch, ponytail: a disc test on a diamond block, fine at lot scale)
-  const wet = (x, y) => wetAt && ([[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0]].some(([a, b]) => wetAt(x + a, y + b, s, half)) || lay.site?.(x, y, s, half));
   const L = lat ? (R * LATTICE_K) / LAT_LOTS : Math.max(cls.lot * R, (LOT_MIN_PX / Rpx) * R);
   const sw = Math.max(L * 0.19, (1.3 / Rpx) * R);
-  const half = L / 2, bh = half - sw / 2;
+  const half = L / 2, bh = half - sw / 2, kw = Math.max(0.9 / s, L * 0.05);
+  // (a site's base: the block's middle within its half pitch, ponytail: a disc test on a diamond block, fine at lot scale;
+  //  sample centre, 4 corners, and 4 diamond edge midpoints with pad half + kw so kerbs never paint over river edges)
+  const wet = (x, y) => wetAt && ([[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0], [-0.866 * half, -0.5 * half], [0.866 * half, -0.5 * half], [-0.866 * half, 0.5 * half], [0.866 * half, 0.5 * half]].some(([a, b]) => wetAt(x + a, y + b, s, half + kw)) || lay.site?.(x, y, s, half));
   const n = Math.ceil((R * 1.2) / L) + 1;
   const lots = [], fringe = [], holes = [];
   const H = (id, salt) => hash01(seed * 7919 + id, salt);

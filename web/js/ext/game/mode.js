@@ -298,8 +298,26 @@ class Session {
     this.stream.attribution.then((attr) => { if (attr && this.C === C) list.querySelector("ul").insertAdjacentHTML("beforeend", `<li>${esc(attr.slice(Math.max(0, attr.indexOf("produced using"))))}</li>`); });
     this.setDay();
     this.resize();
-    this.update(0, performance.now() / 1000); // place the camera, then compile the shaders off the main thread where the browser can
-    if (this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) try { await this.world.renderer.compileAsync(this.world.scene, this.world.camera); } catch { /* compiled on first draw instead */ }
+    this.update(0, performance.now() / 1000); // place the camera, then pre-warm PBR maps and compile shaders in slices
+    this.entering = true;
+    const nextTurn = () => new Promise((r) => setTimeout(r, 0));
+    try {
+      if (gfxGet() !== "plain" && gfxGet() !== "clean" && this.world.lodTier !== "clean") {
+        await this.world.prewarmPbr?.(nextTurn);
+        if (S !== this || this.C !== C) return false;
+      }
+      try {
+        const ch = this.world.chain?.() || this.world.look?.chain?.();
+        if (ch?.compileAsync) {
+          await ch.compileAsync(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C);
+        } else if (!gpu) {
+          const { compileSliced } = await import("./post.js");
+          await compileSliced(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C, 6);
+        } else if (this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
+          await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
+        }
+      } catch { /* compiled on first draw instead */ }
+    } finally { this.entering = false; }
     if (S !== this || this.C !== C) return false;
     this.loadMs = Math.round(performance.now() - t0);
     this.$(".gm-loading").hidden = true;
@@ -307,13 +325,35 @@ class Session {
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
-    const w = this.world; // after the first frame: the late packs, textures, the country layer
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (this.world !== w) return;
+    const w = this.world; // after the first frame: the late packs, textures, the country layer — outside rAF turns
+    const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const stop = () => this.world !== w || S !== this;
+    afterFrame().then(async () => {
+      if (stop()) return;
       if (gfxGet() === "plain" || gfxGet() === "clean" || w.lodTier === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
-      kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
-    }));
+      await nextTurn();
+      if (stop()) return;
+      await w.compilePending?.(nextTurn, stop, 6);
+      try {
+        const A = await kitA;
+        const packs = late.filter((p) => p !== "boats" || C.rivers?.length);
+        for (const p of packs) {
+          await afterFrame();
+          if (stop()) return;
+          await A.loadPack(p);
+        }
+        await afterFrame();
+        if (stop()) return;
+        w.kitLife();
+        await nextTurn();
+        if (stop()) return;
+        await w.compilePending?.(nextTurn, stop, 6);
+        if (!stop()) this.kick();
+        await afterFrame();
+        if (!stop()) await w.compilePending?.(nextTurn, stop, 6);
+      } catch (e) { console.warn("game: late kit", e); }
+    });
     return true;
   }
   cityName(id = this.cityId) {
@@ -370,7 +410,7 @@ class Session {
     this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
     this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); this.hooks("hidden"); } else this.kick(); }; // (a closed tab resumes where it stood)
-    this.onResize = () => { this.resize(); this.render(); };
+    this.onResize = () => { this.resize(); if (!this.entering) this.render(); };
     addEventListener("blur", this.onBlur);
     addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVis);
@@ -405,7 +445,7 @@ class Session {
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
   kick() {
-    if (S !== this || this.raf || !(this.world || this.pv) || document.hidden || !this.looked) return;
+    if (S !== this || this.raf || !(this.world || this.pv) || document.hidden || !this.looked || (this.entering && this.world && !this.pv)) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
@@ -800,7 +840,7 @@ class Session {
     this.me.removeFromParent(); this.me.userData.dispose?.();
     this.me = me;
     if (car) this.live.remount(me); else this.world.scene.add(me);
-    this.render();
+    if (!this.entering) this.render();
   }
   /** Kept for features that ask (features/bike.js): nothing holds the player now that trips are gone. */
   busy() { return false; }

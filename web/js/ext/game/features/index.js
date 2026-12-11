@@ -3,4 +3,5 @@ import "./bike.js";
 import "./chat.js";
 import "./fun.js";
 import "./hud.js";
+import "./sound.js";
 import "./tag.js";

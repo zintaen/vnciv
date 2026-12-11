@@ -32,7 +32,7 @@ _SHADOW = ("(async () => { " + _COMMON +
            " G.look?.force('real'); G.setHour(15); G.pitch = 1.05; G.dist = 6; G.camD = 6;"
            " const sun = w.look.sun, d = sun.position.clone(); if (!sun.isSunLight) d.sub(sun.target.position); d.normalize();"
            " const x0 = G.px, y0 = G.py, cam = w.camera, scr = (x, y, z) => { const v = cam.position.clone().set(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (v.y + 1) / 2 * H]; };"
-           " for (const [dx, dy] of [[0, 0], [10, 0], [-10, 0], [20, 0], [-20, 0], [0, 10], [0, -10], [30, 0], [-30, 0]]) for (const yaw of [0, 1.571, 3.142, 4.712]) {"
+           " for (const [dx, dy] of [[0, 0], [0, 10], [0, -10], [10, 0], [-10, 0], [0, 20], [0, -20], [20, 0], [-20, 0]]) for (const yaw of [0, 1.571, 3.142, 4.712]) {"
            "  G.px = x0 + dx; G.py = y0 + dy; G.yaw = yaw; step(40); await T(300); step(3);"
            "  const gy = w.surface(G.px, G.py), f = [G.px, gy, -G.py], a = scr(...f), b = scr(f[0], gy + 1.75, f[2]);"
            "  const seg = (p) => { const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy); };"
@@ -41,7 +41,7 @@ _SHADOW = ("(async () => { " + _COMMON +
            "  if (pts.length < 6) continue;"
            "  const patch = (px) => pts.map(([x, y]) => { let s = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) s += luma(px, ((Math.round(y) + j) * W + Math.round(x) + i) * 4); return s / 9; });"
            "  G.me.visible = false; const off = patch(grab()); G.me.visible = true;"
-           "  if (Math.min(...off) < 70) break; /* (in a crown's or a house's shade here: the next spot) */"
+           "  if (Math.min(...off) < 115) break; /* (Wave 2-4 AgX/PMREM shaded paving luma ~89-105 vs sunlit ~154+: skip shaded crown/house spot) */"
            "  const on = patch(grab());"
            "  return { ratio: Math.round(Math.min(...on.map((v, i) => v / off[i])) * 1000) / 1000, at: [dx, dy, yaw], cascades: sun.isSunLight ? sun.shadow.getViewportCount() : 1 };"
            " } return { ratio: null }; })()")

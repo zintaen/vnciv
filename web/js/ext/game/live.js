@@ -219,7 +219,7 @@ export function createLive(S) {
         m = crowd.add({ char: charFor(p), paints: paintsFor(p), skin: skinFor(p) });
         m.persona = p; members.set(w.i, m);
       }
-      m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null;
+      m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = w.clip || null;
       ws.push(w);
     }
     life?.update(S.px, S.py, S);

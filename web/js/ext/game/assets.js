@@ -18,6 +18,7 @@ import {
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
@@ -110,7 +111,7 @@ function kitGltfMat(m) {
   // Convert / wrap glTF PBR MeshStandardMaterial so kitPatch (paintA/paintB, _rm, lodF) + night windows + shade.js twin() work cleanly
   const pbr = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({ color: m.color, vertexColors: true, roughness: 0.8, metalness: 0.0 });
   pbr.vertexColors = true;
-  pbr.userData = { ...pbr.userData, gm: { kit: KIT_NIGHT }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
+  pbr.userData = { ...pbr.userData, gm: { ...pbr.userData?.gm, kit: KIT_NIGHT, rm: RMU, lod: LODU, batch: BATCHU }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
   pbr.onBeforeCompile = (s) => {
     kitPatch(s);
     Object.assign(s.uniforms, KIT_NIGHT);
@@ -128,6 +129,7 @@ vKl = 0.0;
   };
   pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr`;
   rmBind(pbr);
+  preserveGm(pbr);
   track(pbr);
   gltfMats.set(m, pbr);
   return pbr;
@@ -485,9 +487,10 @@ export function kitMaterial(o = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = kitPatch;
   m.customProgramCacheKey = () => "kit";
-  m.userData.gm = { kit: {} }; // (the WebGPU path rebuilds it with the paints: gpu.js)
+  m.userData.gm = { ...m.userData?.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; // (the WebGPU path rebuilds it with the paints: gpu.js)
   m.userData.pbr = { roughness: 0.8, metalness: 0.0 };
   rmBind(m);
+  preserveGm(m);
   track(m);
   mats.set(key, m);
   return m;
@@ -588,6 +591,8 @@ export function plantMat(g, base) {
   m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
   m.customProgramCacheKey = () => ck.call(base) + "|wind";
   if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
+  m.userData = { ...base.userData, gm: { ...base.userData?.gm, wind: WIND, ...(key && key !== "fol" ? { imp: true } : {}) } };
+  preserveGm(m);
   track(m);
   if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });

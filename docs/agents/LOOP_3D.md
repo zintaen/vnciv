@@ -11,8 +11,8 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
 2. Auditors:
    - (a) Invariants: `tools/validate_world.mjs` over all scenes, street tiles and the country layer, for simulated
      minutes.
-   - (b) Visual realism: the first view and a walk in hn, dn, hcm, hue and at least one rural scene, on desktop and
-     phone, in both look tiers.
+   - (b) Visual realism: the first view and a walk in hn, dn, hcm, hue and at least one rural scene, on desktop, in
+     both look tiers.
    - (c) Perf and memory: the memory gate in COMMON.md, triangles per frame, and frame time.
    - (d) Code review of the 3D systems (game/systems, features, stream, life3d) for hard-coded kinds and copies of
      rules.
@@ -54,9 +54,9 @@ Worktree `.worktrees/loop3d`, branch `wt/loop3d`, ports 8790–8794. You land yo
 5. hn lake start: confirm the start-search time is ≤ 30 ms and entry time is within +50 ms of main.
 6. Every new texture or pack must state its GPU cost (desktop budget 2048 MB since 2026-12-08).
 7. Art waves, tracked in BACKLOG.md:
-   - W2: walker, tree and boat kind lists to the catalog;
-   - W3: missing LOD levels;
-   - W4: trees, W5: facades, W6: characters.
+   - W2: resolved (walkers, flora, vessels, detail/draw, detail/tiles read from catalog).
+   - W3 (resolved in PR #181): `tree_bach_dan` LOD0–3 + impostor, `midrise` LOD1–3, `trees2/3` LOD2–3 + impostors; `house_cap4` stays LOD0–1 (672 tris).
+   - W4 (11 multi-order `vnkit_c_foliage.py` trees + cross-card impostors), W5 (Trim Sheet PBR, interior mapping `nhaong`/`midrise`, 40 `lm/*` landmarks), W6 (MakeHuman, hair cards, Cycles bakes, KTX2, GPU instanced skinning): resolved in PR #181.
 
 ## Handoff from the previous loop session
 See the "loop3d" section of [BACKLOG.md](BACKLOG.md).

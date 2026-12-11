@@ -52,13 +52,14 @@ function installFog() {
   vec3 fogCol = fogColor;
   float fogLuma = dot( fogColor, vec3( 0.2126, 0.7152, 0.0722 ) );
   float fogAerial = smoothstep( 0.15, 0.85, fogU );
-  float fogRay = smoothstep( 0.06, 0.35, fogLuma ) * fogAerial * ( 1.0 - 0.55 * fogU );
+  float fogHorFade = 1.0 - smoothstep( 0.65, 1.0, fogU );
+  float fogRay = smoothstep( 0.06, 0.35, fogLuma ) * fogAerial * fogHorFade;
   fogCol = mix( fogCol, fogColor * vec3( 0.90, 0.97, 1.14 ), 0.18 * fogRay );
   #if NUM_SUN_LIGHTS > 0 && defined( RE_Direct )
     float fogMvLen = length( vFogMv );
     vec3 fogRayDir = fogMvLen > 1e-4 ? vFogMv / fogMvLen : vec3( 0.0, 0.0, -1.0 );
     float fogSunCos = max( dot( fogRayDir, normalize( sunLights[ 0 ].direction ) ), 0.0 );
-    float fogMie = pow( fogSunCos, 6.0 ) * fogAerial * ( 1.0 - 0.45 * fogU );
+    float fogMie = pow( fogSunCos, 6.0 ) * fogAerial * fogHorFade;
     float fogSunLuma = length( sunLights[ 0 ].color );
     vec3 fogSunTint = sunLights[ 0 ].color / max( fogSunLuma, 1e-4 );
     fogCol += fogSunTint * clamp( fogSunLuma * 0.07, 0.0, 0.16 ) * fogMie * smoothstep( 0.05, 0.3, fogLuma );
@@ -118,8 +119,11 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   const mix3 = (a, b, f) => a.map((c, i) => c.clone().lerp(b[i], f));
   // the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky
   let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12;
+  w.rainLevel ??= 0; w.cloudLevel ??= 0;
   function setWeather({ rain: rl = 0, cloud = 0 } = {}) {
     wx = { rain: rl, cloud: Math.max(0, Math.min(1, cloud / 100)) };
+    w.rainLevel = rl;
+    w.cloudLevel = wx.cloud;
     if (rl > 0 && !rain) rain = createRain(scene, camera);
     rain?.set(rl);
     return w.setDay(lastHour);

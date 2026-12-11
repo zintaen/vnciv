@@ -2,6 +2,7 @@
 // kit's trees (bàng, sao, dầu, or the catalog's regional species) crossfaded across LOD0 (near), LOD1 (mid) and the
 // lighter procedural lowTrees() beyond, with procedural trees standing in until the kit lands.
 import { Color, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial } from "../../../vendor/three/three.module.js";
+import { archetypesOf, slotOf, visualOf } from "../../../core/entities.js";
 import { register } from "../registry.js";
 import { getAsset, needLevel, dress, kitInfo, lodFull } from "../assets.js";
 import { lodBands } from "../look/lod.js";
@@ -18,7 +19,32 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
   // the kit's trees (bàng, sao, dầu, or regional species) in LOD0 (near) and LOD1 (mid), and lowTrees() beyond;
   // procedural tgs[k] stands in for the near/mid bands until the kit packs arrive
-  const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
+  const treeTiles = [];
+  let catTrees = null;
+  const catalogTrees = () => {
+    if (catTrees?.length) return catTrees;
+    const fromKinds = w.lifeKinds?.treeList?.();
+    if (fromKinds?.length) return (catTrees = fromKinds);
+    const sl = slotOf("flora", "street_tree"), pref = sl?.prefixes;
+    const rank = (id) => {
+      if (!pref) return 0;
+      const i = pref.findIndex((p) => id === p || id.startsWith(`${p}.`));
+      return i < 0 ? 1e9 : i;
+    };
+    const list = archetypesOf("flora")
+      .filter((a) => a.class === "tree" && (!pref || rank(a.id) < 1e9) && visualOf(a.id)?.model)
+      .sort((a, b) => rank(a.id) - rank(b.id))
+      .map((a) => visualOf(a.id).model);
+    if (list.length) catTrees = [...new Set(list)];
+    return catTrees || [];
+  };
+  const modelOf = (tt) => {
+    if (tt.model) return tt.model;
+    const fromK = w.lifeKinds?.tree?.(tt.k, tt.x, tt.y);
+    if (fromK) return (tt.model = fromK);
+    const list = catalogTrees();
+    return list.length ? list[tt.k % list.length] : null;
+  };
   // the crowns near a point: the one query of where the crowns are (systems/start.js's first view, mode.js's label pass,
   // regress 210's measure). Each street and park tree as the crown of the model its tile draws near (the catalog's pick,
   // setLifeKinds, else the kind's kit tree; kit.json size: as round as its width, its top at its height; the procedural
@@ -36,7 +62,9 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     const out = [], n = Math.ceil(R / 24), i0 = Math.floor(x / 24), j0 = Math.floor(y / 24);
     for (let i = i0 - n; i <= i0 + n; i++) for (let j = j0 - n; j <= j0 + n; j++) for (const [cx, cy, k] of crownG.get(ck(i, j)) || []) {
       if (Math.hypot(cx - x, cy - y) >= R) continue;
-      const tt = tileOf.get(`${Math.floor(cx / tile)},${Math.floor(cy / tile)}|${k}`), [h, r] = w.lifeKinds ? crown(tt?.model || TREEK[k], k) : [6.7, 6]; // (no catalog yet: any kind may come, so a crown at the camera's height)
+      const tt = tileOf.get(`${Math.floor(cx / tile)},${Math.floor(cy / tile)}|${k}`);
+      const list = catalogTrees(), tn = tt ? modelOf(tt) : (list.length ? list[k % list.length] : null);
+      const [h, r] = tn ? crown(tn, k) : [6.7, 6]; // (no catalog yet: any kind may come, so a crown at the camera's height)
       out.push([cx, ground(cx, cy) + h, cy, r, k]);
     }
     return out;
@@ -96,8 +124,8 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     const cnt = treePools.map(() => [0, 0, 0]);
     for (const p of kitPools.values()) p.idx.length = 0;
     for (let ttIdx = 0; ttIdx < treeTiles.length; ttIdx++) {
-      const tt = treeTiles[ttIdx], tn = tt.model || TREEK[tt.k];
-      const a0 = getAsset(tn), a1 = getAsset(`${tn}@1`);
+      const tt = treeTiles[ttIdx], tn = modelOf(tt);
+      const a0 = tn ? getAsset(tn) : null, a1 = tn ? getAsset(`${tn}@1`) : null;
       const hasKit = !!(a0 || a1);
       let use0 = false, use1 = false, D0 = 0, f0 = fm, f1 = fm;
       if (hasKit) {
@@ -158,7 +186,8 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
   function kitLife() {
     let changed = false;
     for (const tt of treeTiles) {
-      const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
+      const tn = modelOf(tt); // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
+      if (!tn) continue;
       if (!tt.has0) {
         if (getAsset(tn)) { tt.has0 = true; changed = true; }
         else if (!req0.has(tn)) { req0.add(tn); if (needLevel(tn, 0) && getAsset(tn)) { tt.has0 = true; changed = true; } }
@@ -176,15 +205,16 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     levelsOn: kitLife,
     lodTier() { tbAt[0] = Infinity; },
     lifeKinds(k) {
+      catTrees = k?.treeList?.() || null;
       for (const tt of treeTiles) {
-        const next = k.tree?.(tt.k, tt.x, tt.y) || null;
+        const next = k?.tree?.(tt.k, tt.x, tt.y) || null;
         if (tt.model !== next) { tt.model = next; tt.has0 = tt.has1 = false; }
       }
       tbAt[0] = Infinity;
     },
     levels: () => treeTiles.some((tt) => {
-      const tn = tt.model || TREEK[tt.k];
-      return (!tt.has0 && !!getAsset(tn)) || (w.levelsOn && !tt.has1 && !!getAsset(`${tn}@1`));
+      const tn = modelOf(tt);
+      return tn && ((!tt.has0 && !!getAsset(tn)) || (w.levelsOn && !tt.has1 && !!getAsset(`${tn}@1`)));
     }),
   };
 } });

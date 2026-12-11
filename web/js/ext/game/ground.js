@@ -7,6 +7,7 @@
 // hour's sky with ripples. The real look (MeshStandardMaterial twin) reads albedo, normals and roughness; the clean look
 // (Lambert) reads the albedo only: the same data, albedo-forward. Illustrative surface over the measured land use.
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { preserveGm } from "./detail/mask.js";
 import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
 
 const NL = 8; // layers in the arrays (ground.json layers, in order)
@@ -284,7 +285,8 @@ export function groundMaterial(m, rows = null, geo = false) {
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gE;");
   };
   m.customProgramCacheKey = () => "ground2";
-  return m;
+  m.userData.gm = { ...m.userData.gm, ground: { uni: GROUND, rows: rows?.m || 0, rowSoil: rows?.soil || "#000000", geo: !!geo } };
+  return preserveGm(m);
 }
 /** The rice stage of the moment (core/clock.js riceStage): flooded plots while planting, stubble at harvest and fallow. */
 export function setStage(stage) { GROUND.uMirror.value = stage === "plant" ? 1 : 0; GROUND.uStubble.value = stage === "harvest" ? 0.5 : stage === "fallow" ? 1 : 0; }

@@ -264,11 +264,6 @@ Handoff 2026-12-01 (previous session):
 - LOW (2026-12-02): rebuilding trade.json (`python -m pipeline build trade`) renames two zones: "Vinh · Nghệ An
   (former province)" → "Vinh · Nghệ An", and the same for Huế. The committed file and its builder disagree; decide which
   name is meant and commit the rebuild (left out of the Nha Trang port PR).
-- MEDIUM (wt/loop2d-rivlabel, 2026-12-03): big rivers vanish under the city art. Sông Hồng through central Hà Nội is
-  not drawn at all at s 25 and 40 (#at=4131,1511,25), and the Sài Gòn goes under TP.HCM's blocks at s 14-25
-  (4626,7232): the city tiles (render/art/city.js) paint over the river ribbons, so the river's name (z 88) stands
-  over blocks with no water under it. The rule: a river the map draws stays visible through a city tile (the tile
-  leaves the ribbon out, or the ribbon goes over the blocks). city.js was owned by another helper at the time.
 - LOW (same): Sông Hương has no line in world.json (only geo_rivers' 47 names with a line get a label), so Huế shows
   no river name at any zoom. A data selection question for the rivers builder.
 
@@ -290,9 +285,6 @@ Handoff 2026-12-01 (previous session):
     archive.js getTile on each). Check the builder's coverage of the TP.HCM bbox.
   - With the 3D stream: draw the world's roads wider in the 2.5D band (roadGrowth past Rpx 300), so the lane fit lets
     vehicles grow there. Today the sim traffic is 3–6 px at s 160 because the lanes are true width.
-  - Models mode, s 100–160: twofive's figures are drawn in their own pass over the world (z 95 over 94, no shared
-    depth), so a figure on the ground behind a tower shows on its facade (TP.HCM centre, s 160). The fix is to render the
-    queued figures in the world's pass with its depth and camera (twofive/layer.js end into atlas25d's scene).
   - Few people at s 160 in a city centre: life2d's country plan has ~30 living items in a 1.9 × 1.3 km view at Dinh Độc
     Lập (most of its items are stalls and furniture). The figure count comes from the plan's density, not the zoom.
 - The built site (tools/build.py dist + smoke_built.py, local 2026-12-06) requests /core/simworker.js without the js/ prefix: 404 ×3 in the phone deep-link run (the worker is at js/core/simworker.js); the sim then runs in-thread. Not seen in CI's smoke logs; find which entry's `new URL("../../core/simworker.js", import.meta.url)` resolves against the wrong base.
@@ -310,22 +302,7 @@ Handoff 2026-12-01 (previous session):
   - The street-name sign shows only the current road. At a T-junction or crossroads it must also show the crossing
     roads' names.
 Handoff 2026-12-01 (previous session):
-- **Branch `wt/loop3d`, head 2d2ff1c, unlanded.** Merge main (59f9d54) first. It contains:
-  - 47dc837: regress 130 on the memory B gate.
-  - 740c77f: labels fade under near crowns; the start search costs ≤ 30 ms.
-  - 6362365: the first-view crown gate.
-  - 38a62ce, e71aff3: perf_heap B gate.
-  - 1c38885: geom Grow buffers released at once.
-  - a6365f6: lod tier budgets in MB.
-  - 12a5227: lazy budgets on built wire size. Caps: game 662, twofive 358, advisors 71, people 214.
-  - 2d2ff1c: one crown query (`world.crowns`); the catalog prefetch at entry; hn opens lakeside with Tháp Hòa Phong in
-    view.
-- **Still to run on 2d2ff1c**, phone profile, load ≤ 10:
-  - Entry time against the 12a5227 baseline: median firstMs 8037 ms; target +0–50 ms.
-  - The start search, ≤ 30 ms.
-  - Built payload: `python3 tools/build.py dist`, then `PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built`.
-  - perf_heap ×5 on both paths.
-  - A full regress.
+- **Branch `wt/loop3d`, head 2d2ff1c, historical handoff (2026-12-01):** merged; runtime budgets updated to desktop-only `2048 MB GPU / 3072 MB RAM` and static built payload caps (`test_payload_built`) + mobile 3D mode retired per `DECISIONS.md` 2026-12-10.
 - **WIP:** `.worktrees/loop3d/HANDOFF.patch`, untracked and untested. Apply it and gate it first.
   - Free orbit: Q/R orbit and V re-centres. Walking or driving doesn't swing the view back within 4 s of the last
     look-around. Pitch range 0.02–1.45.
@@ -350,7 +327,6 @@ Handoff 2026-12-01 (previous session):
     share. Re-run 210 after any crown or landmark change.
   - start.js's cover model assumes the default camera (dist 16, pitch 0.34, 1440×900).
   - If the catalog fetch takes over 1.5 s, the trees can still swap.
-  - The game built cap has about 2 kB of headroom.
 - **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too: am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3. Owner exception: listed in tools/regress/known_failures.txt as REAL BUG until 2026-12-04 (shown red in the job summary, non-blocking); after that date tests/test_regress_known.py fails every PR, so the fix must remove the line and lower MAX. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
 
 - Handoff 2026-12-01 (this session): branch `wt/loop3d` at fc1052e, pushed, not landed. The heavy gates were
@@ -368,11 +344,9 @@ Handoff 2026-12-01 (previous session):
   - Gates done: unit and JS tests, i18n, regen; validate --no-sim over 65 scenes (`occupied` 0); regress 210 city
     checks.
   - Still to run: the 210 orbit check, the full validate, a full regress (perf_heap ×5 both paths; re-baseline GPU
-    with the new count), and build + payload. Main's ruling: if the game built cap fails by ≤ 3 kB, raise it by the
-    overage + 0.5 kB in its own commit ("lazy only; occupancy/parking/orbit").
+    with the new count), and build + payload.
   - Done in #20: the street tiles' things and the sidewalk walkers are solid to the player.
-- GPU watch (2026-12-02, perf_heap with the KTX2 / array count, direct entry, medians of 5): 97 of 100 MB, single runs
-  up to 99. A new texture or pack must come with a GPU saving first.
+- Desktop runtime budget (`DECISIONS.md` 2026-12-10, `perf_heap.py --desktop`): `B <= 3072 MB`, `GPU <= 2048 MB`.
 - Street-tile water asymmetry: fixed on the client, no archive rebuild or upload needed (the owner steps that were
   here are dropped). Each tile plants and draws only its own square's water and land (detail/tiles.js ownRings), plus
   core/space dry(). validate --only-streets: props in water 28 -> 0, gated at 0 in tests/test_validate_world.py.
@@ -385,10 +359,9 @@ Handoff 2026-12-01 (previous session):
     and holds the heavy lock. Use the regress runner's server (it serves itself), or wrap the run in `timeout`.
   - The crown fade's fine dither (interleaved gradient noise) has only been checked on screenshots, with no check
     that measures it.
-  - GPU watch: 97 of 100 MB (see above).
   - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
     change.
-- LOW (F3, 2026-12-03): hn phone, player at the lake (0, -1850), camera yaw 0: the building nearest the camera differs
+- LOW (F3, 2026-12-03): desktop, player at the lake (0, -1850), camera yaw 0: the building nearest the camera differs
   run to run with the same code, frozen clock and seeded Math.random (none, a brown block, a grey slab or a glass
   tower: 1.2 M px between two runs). Likely street-tile load order. It makes before/after shots there unreliable;
   compare two runs of one build first.
@@ -398,29 +371,10 @@ Handoff 2026-12-01 (previous session):
   while A1 covers it.
   Done (F3, 2026-12-04, wt/f3-kitgeo): measured at the A1 step, the kit packs hold only 4.6 MB (2.9 MB of it in the
   scene); the 24.6 MB was the scene's own geo() arrays never drawn yet (building tiles' hidden levels, 21.5 MB). A1 now
-  runs world.uploadAll (as the phone role-play does): ArrayBuffers −14 MB, B median 295.4 → 287.8, A1 GPU 48 → 67.
+  runs world.uploadAll: ArrayBuffers −14 MB, B median 295.4 → 287.8, A1 GPU 48 → 67.
   The kit keeps its copy: the 2.5D layer's renderer is disposed at A1's close, so the next one uploads from it.
   The 2D map's river index (water.js riverIndex, 20 MB of JS heap) let go while covered changed nothing (B 286.2
   without, 287.8 with): the true JS peak is not set during A1. Left as is.
-- Slow devices (feature, 2026-12-04, from the cloud-save flake): at CPU throttle 6 (desktop GPU) one of the city
-  scene's first frames held the main thread ~19 s at #game=hn, so the page did not answer input for that long. Repro:
-  open `?api=1&lang=en#game=hn` with `Emulation.setCPUThrottlingRate` 6, wait for `__game.world`, then time
-  `requestAnimationFrame` round trips from Playwright `evaluate`. Probably shader linking on the first draw;
-  `compileAsync` before the first frame or splitting the first frames would fix it. The cloud-save check no longer
-  draws frames, so it does not cover this.
-
-- 3D look (from #138's first person, 2026-12-07): tree crowns seen from below render as brown lumps (the crowns'
-  undersides, unlit or back faces). First person makes it visible looking up (I, then drag up); shot:
-  scratchpad views/after/desktop-first-lookup.png. The third-person camera rarely sees it.
-- The 3D far field (feature, 3D parity stream, 2026-12-07, from #128's shots; owner's coordinator: not now):
-  (1) From 200 m up (regress 253's air shot) the world ends in a hard, straight edge against the sky at the horizon.
-  It shows on desktop on main and on both profiles with #128. (2) `ride.js` asks for a 6 km fog on rides (14 km by
-  air), but `stream.js air()` eases the fog back to the city haze within seconds, so a ride never gets its long view;
-  this is on main too. (3) Distant roads read as thin dark dashes at the horizon: a road strip ~1.7 km off is only ~60 %
-  fogged by the linear 0-2757 m fog (phone ride ~26 km out, Hà Nội → Bắc Ninh; desktop the same). Options: a
-  non-linear fog curve (the exponential term systems/sky.js already computes) or a distance fade on far road strips.
-  Each needs before/after shots and a regress 253 run, since it changes the desktop look.
-
 - Regress on game time (ci-speed, 2026-12-09): three 3D checks still poll the wall clock while the page's own frames
   drive what they wait on (tests/test_regress_waits.py lets them through with a `/* (wall clock: …) */` reason):
   210_camera3d (the off-square street tiles), 253_fun_defaults and 256_fun_keys (jumps and charges under held keys).
@@ -429,9 +383,6 @@ Handoff 2026-12-01 (previous session):
   markers.
 
 ## feature (waves)
-- **ext/game built budget is full for this round** (2026-12-06, coordinator): 675.1 -> 675.8 (#102 fun mode) -> 679.8
-  (#103 chat), +0.70 %, the lazy rule's room used. ponytail: no more raises; a new game feature pays for itself (trim old
-  code or data in ext/game first, measured with test_payload_built) or asks the coordinator before any raise.
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
   One place identity and one member pick in core/life would fix it.
@@ -449,16 +400,10 @@ Handoff 2026-12-01 (previous session):
     symbols, not entity figures; they stay.
   - Waiting: models.js MODELS and kinds.js PATTERN/R_MODELS move to catalog queries after the 3D loop's
     `visual.lod_far` accessor lands in models.js (loop2d does it then).
-- W2: walkers.js WK (8 kinds while the catalog has 25 walker_*), flora TREEK, vessels BOATK, detail/draw.js TREE/SMALL
-  and detail/tiles.js OLD_TREE should all come from the catalog (setLifeKinds).
-- W3: missing LOD levels. house_cap4 has only LOD0–1 and tree_bach_dan only LOD0–2 (about 6 M triangles a frame on
-  the country layer).
-- W4 trees (blob crowns, winter models), W5 facades (flat box buildings), W6 characters (low-poly people). Each must
-  state its GPU cost against the 100 MB cap.
+- W3 (resolved in PR #181): `tree_bach_dan` LOD0–3 + impostor, `midrise` LOD1–3, `trees2/3` LOD2–3 + impostors landed; `house_cap4` stays LOD0–1 (672 tris).
+- W4 (11 multi-order `vnkit_c_foliage.py` trees + cross-card impostors), W5 (Trim Sheet PBR + interior mapping `nhaong`/`midrise` + 40 `lm/*` landmarks), W6 (MakeHuman + hair cards + Cycles bakes + KTX2 + GPU instanced skinning): resolved in PR #181 (runtime cap `2048 MB GPU / 3072 MB RAM` per `DECISIONS.md` 2026-12-10).
 - 2.5D follow-up: animals in the band handed to the 3D world's own life at true size, where memory allows.
 - CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.
-- LOW (F3 live check, 2026-12-02): on the phone (390×844) the role-play welcome card covers the Tết countdown pill at
-  the top; the pill should sit clear of the card, or the card start below it. Seen at #game=hn.
 
 - MED (2026-12-04, from the f5-hue sweep): 9 of 31 national parks with an OSM outline (osm_protected) have their
   Wikidata point outside it: Chư Yang Sin 40.6 km, Lò Gò–Xa Mát 12.4 km, Tà Đùng 3.2 km, Sông Thanh 2.1 km, Xuân Thủy
@@ -467,12 +412,10 @@ Handoff 2026-12-01 (previous session):
   Châu–Phước Bửu, Ngọc Linh. A fix touches wildlife.json (Côn Đảo, Xuân Thủy and Tiền Hải feed its GBIF circles),
   so it needs a GBIF refetch.
 
-- LOW, parked (2026-12-07, 3D perf): the merged far-box mesh (#122) is never culled; split into 3×3-tile chunks (branch wt/far-chunks, 38beb7c0) it wins only on software GL (phone 66.8 → 58.7 ms, floor 48.7) and not on a real GPU (Apple M5 Metal: phone 3.0 → 2.6, desktop air 8.4 → 11.3 ms, run noise 1–5 ms; ~96 draw calls in place of 6). Revisit with a real phone GPU trace.
-- LOW (2026-12-07, 3D look PR6 review): small OSM building blocks with no facade texture read as grey monoliths (one stands beside the Trần Hưng Đạo statue in Nam Định); give small footprints a facade or a plain wall texture.
+- LOW, parked (2026-12-07, 3D perf): the merged far-box mesh (#122) is never culled; split into 3×3-tile chunks (branch wt/far-chunks, 38beb7c0) it wins only on software GL (66.8 → 58.7 ms, floor 48.7) and not on a real GPU (Apple M5 Metal: desktop air 8.4 → 11.3 ms, run noise 1–5 ms; ~96 draw calls in place of 6).
 
 ## build (any role)
 - **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`
-  comments through esbuild: ext/game carries about 6 kB raw (ground.js 33 lines, world/materials.js 18, post.js,
-  lmdraw.js, chars.js, assets.js), roughly 1.5-2 kB gzip of the ext/game built budget. Fix in tools/build.py: strip `//`
-  comments inside template literals that hold GLSL (`gl_`, `void main`, `#include`) in dist/, then rerun the shader
-  regress checks. Not urgent: the ext/game cap is 1000 kB since #116.
+  comments through esbuild (roughly 1.5-2 kB raw gzip in `ext/game`: ground.js 33 lines, world/materials.js 18, post.js,
+  lmdraw.js, chars.js, assets.js). Fix in tools/build.py: strip `//` comments inside template literals that hold GLSL
+  (`gl_`, `void main`, `#include`) in dist/, then rerun the shader regress checks. Static built budget caps were retired in `DECISIONS.md` 2026-12-10.

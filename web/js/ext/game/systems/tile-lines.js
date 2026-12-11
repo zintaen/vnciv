@@ -24,6 +24,19 @@ register("tile", {
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       if (+k === 1 || +k >= 3) masked(m, "frag"); // (C14: the street tiles draw the roads, rivers and canals where they are)
+      if (+k === 1) { // R2(c): smooth aerial fade beyond ~650–1450 m in perspective 3D so distant road strips do not alias into dark dashes
+        m.userData.fadeAlpha = true;
+        m.userData.gm = { ...m.userData.gm, roadFade: true };
+        const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
+        m.onBeforeCompile = (s, r) => {
+          prev?.call(m, s, r);
+          s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRoadWp;\nvarying float vRoadPersp;")
+            .replace("#include <project_vertex>", "#include <project_vertex>\nvRoadWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRoadPersp = step(projectionMatrix[3][3], 0.5);");
+          s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vRoadWp;\nvarying float vRoadPersp;")
+            .replace("#include <color_fragment>", "#include <color_fragment>\nif (vRoadPersp > 0.5) { float roadF = 1.0 - smoothstep(650.0, 1450.0, distance(cameraPosition, vRoadWp)); if (roadF < 0.005) discard; diffuseColor.a *= roadF; }");
+        };
+        m.customProgramCacheKey = () => `${prevKey ? prevKey.call(m) : ""}|roadfade`;
+      }
       mats.push(m); const mesh = new Mesh(st.uploadOnce(st.stripGeo(list)), m); mesh.userData.part = `line${k}`; g.add(mesh); // (part: ext/atlas25d shows it by the map's toggles)
     }
   },

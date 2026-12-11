@@ -17,7 +17,7 @@ const PAINT = {
   hall: P(["#d9d3c6", "#cfd2cf", "#e0d6c2", "#c8cfd4", "#e6dcc6"]),
   mid: P(["#d8d2c6", "#c8cdcf", "#ddd3c0", "#c6cec8", "#dbd6ce", "#ddc9a2", "#d6be98", "#c6d4ca", "#e0cfbf", "#bccdd8", "#dcc398", "#d2d8c0"]),
   tower: P(["#a9c3d6", "#93b0c6", "#b9ccd6", "#a2bcc0", "#c3d0dc", "#86aec4", "#8fbab4", "#b8a98c", "#9fb8c9"]),
-  plain: P(["#ddd6c8"]),
+  plain: P(["#e2d8c3", "#dcd0b6", "#e4dccb", "#d9c6a6", "#cfd4c6", "#e0cab4"]),
 };
 const ROOF_FLAT = P(["#b9b2a6", "#aaa49a", "#c4bdb0", "#9f9a92"]);
 const NGOI = P(["#b4502e", "#a8462a", "#c0613a", "#9c4a2c"]);
@@ -224,6 +224,22 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       }
     }
     const G = opts.grid;
+    // R3.B: isolated small footprints without a road-facing shop front (front < 0, h >= 3): pick their front-most /
+    // longest non-party side wall to carry MAT.HOUSE residential facade details instead of flat grey plaster
+    let altFront = -1;
+    if (!opts.far && front < 0 && h >= 3 && (st === "tube" || st === "plain" || (st === "hall" && Math.abs(area) < 400))) {
+      let bestScore = -Infinity;
+      for (let i = 0; i < m; i++) {
+        const A = pts[i], B = pts[(i + 1) % m], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+        if (L < 2) continue;
+        const wx = (A.x + B.x) / 2, wy = (A.y + B.y) / 2, wnx = dy / L, wny = -dx / L;
+        const a0 = G ? aoAt(G, wx, wy, 1.0, wnx, wny) : 0.25;
+        if (a0 > 0.65) continue; // tightly pressed party wall
+        const rd = roadD(wx + wnx * 3, wy + wny * 3);
+        const score = (rd < 35 ? 100 - rd : 0) + L * (1 - a0);
+        if (score > bestScore) { bestScore = score; altFront = i; }
+      }
+    }
     let run = 0, kh = null;
     TAG[0] = cx; TAG[1] = cy;
     if (front >= 0 && h >= 3) {
@@ -259,6 +275,9 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       foot[0] = paint[0] * kf; foot[1] = paint[1] * kf * 0.98; foot[2] = paint[2] * kf * 0.96; top[0] = paint[0] * kt; top[1] = paint[1] * kt; top[2] = paint[2] * kt;
       let mat = tag?.material === "glass" ? MAT.GLASS : FACADE[st], u0, u1;
       if (st === "tube" && i === front) { mat = MAT.SHOP; u0 = col / 8; u1 = (col + 1) / 8; }
+      else if (i === altFront || (!opts.far && front < 0 && h >= 3 && st === "plain" && L >= 2 && a0 < 0.45 && roadD(wx + wnx * 3, wy + wny * 3) < 35)) {
+        mat = tag?.material === "glass" ? MAT.GLASS : MAT.HOUSE; u0 = (col + run / BAY.house) / 8; u1 = (col + (run + L) / BAY.house) / 8;
+      }
       else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
       else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
       run += L;

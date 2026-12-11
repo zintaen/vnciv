@@ -3,7 +3,7 @@
 // Rules: on the sidewalk side of a street, never on any carriageway (core/space.js clear: the drawn width of every
 // road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges).
 import { pathOf, along, planCrowd, walkerAt, toLocal as toLocalL } from "../logic.js";
-import { rng } from "../../../core/util.js";
+import { rng, angDiff, turnTo } from "../../../core/util.js";
 import { scatter } from "../geom.js";
 import { widthOf } from "../../../core/space.js";
 
@@ -196,6 +196,16 @@ export function walkAt(o, t, out = [0, 0, 0]) {
 }
 const onFoot = (sp, x, y) => sp.clear(x, y) >= 0.25 && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
 
+/** Explicit deterministic NPC walker states (R4.B). */
+export const NPC_STATE = {
+  WALK: "WALK",
+  PAUSE_BROWSE: "PAUSE_BROWSE",
+  CHAT_PAIR: "CHAT_PAIR",
+  WAIT_CROSS: "WAIT_CROSS",
+  CROSSING: "CROSSING",
+  SHELTER_RAIN: "SHELTER_RAIN",
+};
+
 /** Up to n sidewalk walkers within R m of (x, y), back and forth on a stretch of a fitted street piece
  *  (world/streets.js) where it leaves `room` ≥ 1.2 m between the kerb and the houses: on one side, 0.3–1.2 m from the
  *  kerb, turning back on the same sidewalk at the stretch's ends; the stretch (15–80 m) clear of carriageways,
@@ -205,7 +215,7 @@ export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
   const near = rows.filter((row) => row[0] <= 4 && (row.room ?? 2) >= 1.2 && row.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(row[i + 1] - y) < R));
   if (!near.length) return out;
   for (let k = 0; k < n * 3 && out.length < n; k++) {
-    const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1), room = Math.min(row.room ?? 2, 2.4);
+    const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1), rawRoom = row.room ?? 2, room = Math.min(rawRoom, 2.4);
     const lane = widthOf(row) / 2 + 0.3 + rr() * Math.min(0.9, room - 0.9), s0 = rr() * p.len, v = (rr() < 0.5 ? -1 : 1) * (1.0 + rr() * 0.6), ph = rr() * 6.283, side = rr() < 0.5 ? 1 : -1;
     const ok = (s) => { along(p, s, q); return onFoot(sp, q[0] + Math.sin(q[2]) * lane * side, q[1] - Math.cos(q[2]) * lane * side); };
     if (!ok(s0) || Math.hypot(q[0] - x, q[1] - y) > R) continue;
@@ -220,7 +230,9 @@ export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
     let walked = true;
     for (let s = 0; s <= sp2.len && walked; s += 0.25) { along(sp2, s, q); walked = onFoot(sp, q[0] + Math.sin(q[2]) * lane * side, q[1] - Math.cos(q[2]) * lane * side); }
     if (!walked) continue;
-    out.push({ p: sp2, off: rr() * sp2.len, v, lane, side, ph });
+    const off = rr() * sp2.len, u = ph / 6.283, age = u < 0.15 ? "elder" : u < 0.3 ? "child" : "adult";
+    const baseV = age === "elder" ? 0.7 + ((u * 7.3) % 1) * 0.3 : age === "child" ? 1.1 + ((u * 11.7) % 1) * 0.4 : 0.9 + ((u * 13.1) % 1) * 0.5;
+    out.push({ p: sp2, off, v, baseV, lane, side, ph, room: rawRoom, age, seed: ((Math.floor(ph * 1e6) ^ Math.floor(off * 1e4)) >>> 0), state: NPC_STATE.WALK });
   }
   return out;
 }
@@ -248,7 +260,8 @@ export function crossingWalkers(spots, sp, x, y, seed, n, R = 260) {
     const legs = [walk(ax + fx, ay + fy, ax, ay), wait(ax, ay, across, w1), walk(ax, ay, bx, by), walk(bx, by, bx + fx, by + fy),
       walk(bx + fx, by + fy, bx, by), wait(bx, by, across + Math.PI, w2), walk(bx, by, ax, ay), walk(ax, ay, ax + fx, ay + fy)];
     const T = legs.reduce((a, g) => a + g.d, 0);
-    out.push({ legs, T, off: rr() * T, zebra: z, ph: rr() * 6.283, v });
+    const ph = rr() * 6.283, off = rr() * T;
+    out.push({ legs, T, off, zebra: z, ph, v, state: NPC_STATE.WALK, seed: ((Math.floor(ph * 1e6) ^ Math.floor(off * 1e4)) >>> 0) });
   }
   return out;
 }
@@ -510,10 +523,15 @@ export function stepCrosser(o, dt, blocked) {
 /** One step of a zebra crosser (crossingWalkers): walks its legs; at a kerb wait it leaves only once the leg's
  *  minimum wait is over and canGo(o.zebra) says so (the pedestrian phase of a signal, no vehicle too close to stop).
  *  State: o.k (leg), o.u (s into it); first call starts at o.off into the cycle. → out [x, y, heading]. */
-export function stepWalker(o, dt, canGo, out = [0, 0, 0]) {
+export function stepWalker(o, dt, canGo, out = [0, 0, 0], opts = null) {
   const L = o.legs;
   if (o.k == null) { let u = ((o.off % o.T) + o.T) % o.T, k = 0; while (u > L[k].d) { u -= L[k].d; k = (k + 1) % L.length; } o.k = k; o.u = u; }
-  o.u += dt;
+  const wasCrossing = !L[o.k].wait && (o.k === 2 || o.k === 6);
+  const rain = opts?.rain || 0;
+  let mul = 1;
+  if (wasCrossing && !canGo(o.zebra)) mul = 1.45; // hurry across if signal turns red / car nears while mid-zebra
+  else if (!L[o.k].wait && !wasCrossing && rain > 0.25 && o.age !== "elder") mul = 1.35;
+  o.u += dt * mul;
   for (let guard = 0; guard < L.length; guard++) {
     const g = L[o.k];
     if (o.u < g.d) break;
@@ -521,9 +539,16 @@ export function stepWalker(o, dt, canGo, out = [0, 0, 0]) {
     o.u -= g.d; o.k = (o.k + 1) % L.length;
   }
   const g = L[o.k];
-  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; out[3] = 0; return out; }
+  if (g.wait) {
+    o.state = NPC_STATE.WAIT_CROSS;
+    out[0] = g.x; out[1] = g.y; out[2] = g.h; out[3] = 0;
+    return out;
+  }
+  const onZeb = o.k === 2 || o.k === 6;
+  o.state = onZeb ? NPC_STATE.CROSSING : NPC_STATE.WALK;
   const f = g.d ? Math.min(1, o.u / g.d) : 1;
-  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0); out[3] = o.v;
+  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+  out[3] = o.v * (onZeb && !canGo(o.zebra) ? 1.45 : !onZeb && rain > 0.25 && o.age !== "elder" ? 1.35 : 1);
   return out;
 }
 /** On the carriageway: the crosser is on a crossing leg (between the kerbs). */
@@ -565,3 +590,319 @@ export function stepRound(P, groups, ok = () => true) {
   }
   return P;
 }
+
+const _npcOut = [0, 0, 0, 0], _npcQ = [0, 0, 0];
+const _npcGrid = new Map(), _browsePts = [], _shelterPts = [], _chatPts = [];
+const _cellKey = (i, j) => i * 65599 + j;
+const _countNear = (pts, x, y, r2) => {
+  let c = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const dx = pts[i][0] - x, dy = pts[i][1] - y;
+    if (dx * dx + dy * dy <= r2) c++;
+  }
+  return c;
+};
+
+/**
+ * Deterministic NPC state machine step over `crowd` (sidewalk walkers + zebra crossers + circling market/landmark walkers).
+ * Writes positions to `WP` ([x0, y0, ...]), smoothed yaw to `WH`, speed (m/s) to `WV`, and updates `o.state` / `o.clip`.
+ * States: { WALK, PAUSE_BROWSE, CHAT_PAIR, WAIT_CROSS, CROSSING, SHELTER_RAIN }.
+ */
+export function stepNpcCrowd(crowd, dt, ctx, WP, WH, WV) {
+  const t = ctx.t ?? 0;
+  const rain = ctx.rain ?? 0;
+  const canGo = ctx.canGo || (() => true);
+  const onFoot = ctx.onFoot || null;
+  const shopAt = ctx.shopAt || null;
+  const clear = ctx.clear || null;
+  const yawRate = ctx.yawRate ?? 3.8;
+  const n = crowd.length;
+
+  _browsePts.length = 0;
+  _shelterPts.length = 0;
+  _chatPts.length = 0;
+  _npcGrid.clear();
+
+  // Pre-collect existing stationary state locations so anti-clump guards see all active spots immediately
+  for (let i = 0; i < n; i++) {
+    const o = crowd[i];
+    if (!o || o.x > 9e4 || !o.p) continue;
+    if (o.state === NPC_STATE.PAUSE_BROWSE) _browsePts.push([o.x, o.y]);
+    else if (o.state === NPC_STATE.SHELTER_RAIN) _shelterPts.push([o.tx ?? o.x, o.ty ?? o.y]);
+    else if (o.state === NPC_STATE.CHAT_PAIR && o.partner > i && crowd[o.partner]?.state === NPC_STATE.CHAT_PAIR) {
+      const p = crowd[o.partner];
+      _chatPts.push([(o.x + p.x) * 0.5, (o.y + p.y) * 0.5]);
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    const o = crowd[i];
+    if (!o || (o.x > 9e4 && !o.p && !o.legs)) {
+      WP[2 * i] = 1e5; WP[2 * i + 1] = 1e5; WH[i] = 0; WV[i] = 0;
+      continue;
+    }
+    if (o.legs) {
+      stepWalker(o, dt, canGo, _npcOut, { rain });
+      o.yaw = o.yaw == null ? _npcOut[2] : turnTo(o.yaw, _npcOut[2], yawRate * dt);
+      WP[2 * i] = _npcOut[0]; WP[2 * i + 1] = _npcOut[1]; WH[i] = o.yaw; WV[i] = _npcOut[3];
+      o.clip = o.state === NPC_STATE.WAIT_CROSS ? "idle" : null;
+      continue;
+    }
+    if (!o.p) {
+      walkAt(o, t, _npcOut);
+      o.yaw = o.yaw == null ? _npcOut[2] : turnTo(o.yaw, _npcOut[2], yawRate * dt);
+      WP[2 * i] = _npcOut[0]; WP[2 * i + 1] = _npcOut[1]; WH[i] = o.yaw; WV[i] = _npcOut[3];
+      o.state = NPC_STATE.WALK; o.clip = null;
+      continue;
+    }
+
+    // Initialize sidewalk walker cursor once
+    if (o.s == null) {
+      const L = o.p.len || 1;
+      const d = (((o.off ?? 0) % (2 * L)) + 2 * L) % (2 * L);
+      o.s = d < L ? d : 2 * L - d;
+      o.dir = (d < L ? 1 : -1) * ((o.v ?? 1) >= 0 ? 1 : -1);
+      o.baseV = o.baseV ?? Math.abs(o.v || 1.15);
+      o.seed = ((o.seed ?? 0) ^ Math.imul(i + 1, 2654435761)) >>> 0;
+      o.state = NPC_STATE.WALK;
+      o.timer = 0;
+      o.cooldown = (o.seed % 12);
+      o.browseCooldown = 1 + (o.seed % 4);
+      o.epoch = 0;
+      o.partner = -1;
+      along(o.p, o.s, _npcQ);
+      o.x = _npcQ[0] + Math.sin(_npcQ[2]) * o.lane * o.side;
+      o.y = _npcQ[1] - Math.cos(_npcQ[2]) * o.lane * o.side;
+      o.yaw = _npcQ[2] + (o.dir < 0 ? Math.PI : 0);
+    }
+
+    o.cooldown = Math.max(0, (o.cooldown || 0) - dt);
+    o.browseCooldown = Math.max(0, (o.browseCooldown || 0) - dt);
+
+    along(o.p, o.s, _npcQ);
+    const cx = _npcQ[0] + Math.sin(_npcQ[2]) * o.lane * o.side;
+    const cy = _npcQ[1] - Math.cos(_npcQ[2]) * o.lane * o.side;
+    const ch = _npcQ[2];
+    let targetYaw = o.yaw, speed = 0;
+
+    if (o.state === NPC_STATE.SHELTER_RAIN) {
+      if (rain <= 0.25) {
+        // Walk smoothly back to sidewalk path point (cx, cy) before resuming WALK
+        const dx = cx - o.x, dy = cy - o.y, d = Math.hypot(dx, dy);
+        const step = o.baseV * dt;
+        if (d <= step) {
+          if (!onFoot || onFoot(cx, cy)) { o.x = cx; o.y = cy; }
+          o.state = NPC_STATE.WALK; o.sheltered = false; o.clip = null;
+          targetYaw = ch + (o.dir < 0 ? Math.PI : 0);
+        } else {
+          const nx = o.x + (dx / d) * step, ny = o.y + (dy / d) * step;
+          if (!onFoot || onFoot(nx, ny)) {
+            o.x = nx; o.y = ny;
+            targetYaw = Math.atan2(dy, dx);
+            speed = o.baseV;
+            o.clip = null;
+          } else {
+            o.state = NPC_STATE.WALK; o.sheltered = false; o.clip = null;
+          }
+        }
+      } else if (!o.sheltered) {
+        // Walk smoothly toward awning spot (o.tx, o.ty) without teleporting
+        const dx = (o.tx ?? o.x) - o.x, dy = (o.ty ?? o.y) - o.y, d = Math.hypot(dx, dy);
+        const spd = o.baseV * 1.25, step = spd * dt;
+        if (d <= step) {
+          if (!onFoot || onFoot(o.tx ?? o.x, o.ty ?? o.y)) { o.x = o.tx ?? o.x; o.y = o.ty ?? o.y; }
+          o.sheltered = true;
+          targetYaw = o.faceTarget ?? ch;
+          o.clip = "idle";
+        } else {
+          const nx = o.x + (dx / d) * step, ny = o.y + (dy / d) * step;
+          if (!onFoot || onFoot(nx, ny)) {
+            o.x = nx; o.y = ny;
+            targetYaw = Math.atan2(dy, dx);
+            speed = spd;
+            o.clip = null;
+          } else {
+            o.sheltered = true;
+            targetYaw = o.faceTarget ?? ch;
+            o.clip = "idle";
+          }
+        }
+      } else {
+        targetYaw = o.faceTarget ?? ch;
+        o.clip = "idle";
+      }
+    } else if (o.state === NPC_STATE.PAUSE_BROWSE) {
+      o.timer -= dt;
+      if (o.timer <= 0) {
+        o.state = NPC_STATE.WALK;
+        o.browseCooldown = 25 + (o.seed % 15);
+        o.clip = null;
+        targetYaw = ch + (o.dir < 0 ? Math.PI : 0);
+      } else {
+        targetYaw = o.faceTarget ?? ch;
+        o.clip = (o.seed % 3 === 0) ? "talk" : "idle";
+      }
+    } else if (o.state === NPC_STATE.CHAT_PAIR) {
+      o.timer -= dt;
+      const partner = o.partner >= 0 ? crowd[o.partner] : null;
+      if (o.timer <= 0 || !partner || partner.state !== NPC_STATE.CHAT_PAIR || partner.partner !== i) {
+        o.state = NPC_STATE.WALK;
+        o.partner = -1;
+        o.cooldown = 46 + (o.seed % 15); // > 45 s cooldown
+        o.clip = null;
+        targetYaw = ch + (o.dir < 0 ? Math.PI : 0);
+      } else {
+        const pdx = partner.x - o.x, pdy = partner.y - o.y, pd = Math.hypot(pdx, pdy);
+        if (pd > 1.18) {
+          const step = Math.min((pd - 1.12) * 0.5, 0.8 * dt);
+          const nx = o.x + (pdx / pd) * step, ny = o.y + (pdy / pd) * step;
+          if (!onFoot || onFoot(nx, ny)) { o.x = nx; o.y = ny; speed = step / (dt || 1); }
+        } else if (pd > 0.05 && pd < 1.08) {
+          const step = Math.min((1.12 - pd) * 0.5, 0.6 * dt);
+          const nx = o.x - (pdx / pd) * step, ny = o.y - (pdy / pd) * step;
+          if (!onFoot || onFoot(nx, ny)) { o.x = nx; o.y = ny; speed = step / (dt || 1); }
+        }
+        targetYaw = Math.atan2(pdy, pdx);
+        o.clip = "talk";
+      }
+    }
+
+    if (o.state === NPC_STATE.WALK) {
+      // Check rain shelter transition (walk smoothly to awning spot, clear >= 0.75)
+      if (rain > 0.35 && (o.seed % 100) < 40) {
+        const sh = shopAt ? shopAt(cx, cy) : null;
+        if (sh) {
+          const sx = sh.ax ?? (sh.yaw != null ? sh.x + Math.sin(sh.yaw) * 1.25 : cx);
+          const sy = sh.ay ?? (sh.yaw != null ? sh.y - Math.cos(sh.yaw) * 1.25 : cy);
+          if ((!clear || clear(sx, sy) >= 0.75) && (!onFoot || onFoot(sx, sy)) && Math.hypot(sx - cx, sy - cy) <= 6.0 && _countNear(_shelterPts, sx, sy, 12.25) < 2) {
+            o.state = NPC_STATE.SHELTER_RAIN;
+            o.x = cx; o.y = cy;
+            o.tx = sx; o.ty = sy;
+            o.sheltered = Math.hypot(sx - cx, sy - cy) < 0.15;
+            o.faceTarget = Math.atan2(sh.y - sy, sh.x - sx);
+            o.clip = o.sheltered ? "idle" : null;
+            targetYaw = o.sheltered ? o.faceTarget : Math.atan2(sy - cy, sx - cx);
+            _shelterPts.push([sx, sy]);
+          }
+        }
+      }
+      // Check browse pause transition (midpoint/quarter pause fallback whenever no shopfront was found for this spot)
+      if (o.state === NPC_STATE.WALK && o.browseCooldown <= 0 && (!onFoot || onFoot(cx, cy))) {
+        const sh = shopAt ? shopAt(cx, cy) : null;
+        const L = o.p.len || 1;
+        const nearMid = !sh && (Math.abs(o.s - L * 0.5) < 3.0 || (L >= 30 && (Math.abs(o.s - L * 0.25) < 2.5 || Math.abs(o.s - L * 0.75) < 2.5)));
+        if (sh || nearMid) {
+          const spotHash = ((o.seed + Math.imul(o.epoch + 1, 131) + Math.imul(Math.floor(o.s / 6), 2654435761)) >>> 0) % 100;
+          const roll = spotHash < 18;
+          if (roll && _countNear(_browsePts, cx, cy, 12.25) < 2) {
+            o.state = NPC_STATE.PAUSE_BROWSE;
+            o.timer = 4 + ((o.seed + o.epoch * 17) % 51) / 10; // 4.0..9.0 s
+            o.x = cx; o.y = cy;
+            o.faceTarget = sh ? Math.atan2(sh.y - cy, sh.x - cx) : ch - o.side * (Math.PI / 2);
+            o.clip = (o.seed % 3 === 0) ? "talk" : "idle";
+            targetYaw = o.faceTarget;
+            _browsePts.push([cx, cy]);
+          } else {
+            o.browseCooldown = 4;
+          }
+        }
+      }
+    }
+
+    if (o.state === NPC_STATE.WALK) {
+      const rainMul = rain > 0.25 && o.age !== "elder" ? 1.35 : 1;
+      const spd = o.baseV * rainMul;
+      const walkYaw = ch + (o.dir < 0 ? Math.PI : 0);
+      const turnDiff = Math.abs(angDiff(o.yaw, walkYaw));
+      const moveScale = turnDiff > 0.5 ? Math.max(0.15, Math.cos(Math.min(Math.PI / 2, turnDiff))) : 1;
+      let ns = o.s + o.dir * spd * moveScale * dt;
+      if (ns >= o.p.len) { ns = o.p.len; o.dir = -1; o.epoch++; }
+      else if (ns <= 0) { ns = 0; o.dir = 1; o.epoch++; }
+      along(o.p, ns, _npcQ);
+      const nx = _npcQ[0] + Math.sin(_npcQ[2]) * o.lane * o.side;
+      const ny = _npcQ[1] - Math.cos(_npcQ[2]) * o.lane * o.side;
+      if (!onFoot || onFoot(nx, ny)) {
+        o.s = ns; o.x = nx; o.y = ny;
+        targetYaw = _npcQ[2] + (o.dir < 0 ? Math.PI : 0);
+        speed = spd * moveScale;
+      } else {
+        o.dir = -o.dir; o.epoch++;
+        o.x = cx; o.y = cy;
+        targetYaw = ch + (o.dir < 0 ? Math.PI : 0);
+        speed = 0;
+      }
+      o.clip = null;
+      if ((o.room ?? 2) >= 1.8 && o.cooldown <= 0) {
+        const q = _cellKey(Math.floor(o.x / 2), Math.floor(o.y / 2));
+        let bucket = _npcGrid.get(q);
+        if (!bucket) _npcGrid.set(q, (bucket = []));
+        bucket.push(i);
+      }
+    }
+
+    o.yaw = turnTo(o.yaw, targetYaw, yawRate * dt);
+    WP[2 * i] = o.x; WP[2 * i + 1] = o.y; WH[i] = o.yaw; WV[i] = speed;
+  }
+
+  // Pair compatible passing WALK walkers on wide sidewalks (room >= 1.8 m, cooldown == 0, max 1 pair per 12 m)
+  for (const bucket of _npcGrid.values()) {
+    for (let bi = 0; bi < bucket.length; bi++) {
+      const i = bucket[bi], a = crowd[i];
+      if (a.state !== NPC_STATE.WALK || a.cooldown > 0) continue;
+      const ci = Math.floor(a.x / 2), cj = Math.floor(a.y / 2);
+      let paired = false;
+      for (let gx = ci - 1; gx <= ci + 1 && !paired; gx++) {
+        for (let gy = cj - 1; gy <= cj + 1 && !paired; gy++) {
+          const nb = _npcGrid.get(_cellKey(gx, gy));
+          if (!nb) continue;
+          for (let ni = 0; ni < nb.length; ni++) {
+            const j = nb[ni];
+            if (j <= i) continue;
+            const b = crowd[j];
+            if (b.state !== NPC_STATE.WALK || b.cooldown > 0) continue;
+            const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+            if (d < 0.85 || d > 1.25) continue;
+            const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+            if (_countNear(_chatPts, mx, my, 144) > 0) continue; // max 1 pair per 12 m
+            const h = (a.seed ^ b.seed ^ (a.epoch * 31)) >>> 0;
+            if ((h % 100) >= 28) { a.cooldown = 3; continue; }
+            const dur = 6 + (h % 61) / 10; // 6.0..12.0 s
+            a.state = b.state = NPC_STATE.CHAT_PAIR;
+            a.timer = b.timer = dur;
+            a.partner = j; b.partner = i;
+            a.clip = b.clip = "talk";
+            a.yaw = Math.atan2(b.y - a.y, b.x - a.x);
+            b.yaw = Math.atan2(a.y - b.y, a.x - b.x);
+            WH[i] = a.yaw; WV[i] = 0;
+            WH[j] = b.yaw; WV[j] = 0;
+            _chatPts.push([mx, my]);
+            paired = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+}
+
+/** One-shot kit-pool synchronization for walkers (mirrors systems/flora.js req0 pattern: prevents infinite
+ *  queueMicrotask(flushLevels) loops if a lazy pack like people2 fails 404/offline). */
+export function syncWalkerPools(WK, wpool, req0, { getAsset, needLevel, pool, cap = 32, onPool = null }) {
+  for (let i = 0; i < WK.length; i++) {
+    const n = WK[i];
+    if (wpool.has(n)) continue;
+    let a = getAsset(n);
+    if (!a && !req0.has(n)) {
+      req0.add(n);
+      if (needLevel(n, 0)) a = getAsset(n);
+    }
+    if (a) {
+      const p = pool(a.geometry, a.material, cap);
+      wpool.set(n, p);
+      onPool?.(n, p);
+    }
+  }
+}
+
+export const hasWalkerLevels = (WK, wpool, req0, getAsset) =>
+  WK.some((n) => !wpool.has(n) && (!!getAsset(n) || !req0.has(n)));

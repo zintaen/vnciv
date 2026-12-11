@@ -23,7 +23,7 @@ const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [pars
 export function createLayer({ shadows = true } = {}) {
   const canvas = document.createElement("canvas");
   canvas.dataset.composite = "1"; // (web/dev/sweep.js: not a sprite sheet)
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "low-power" });
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = PCFShadowMap;
@@ -131,7 +131,7 @@ export function createLayer({ shadows = true } = {}) {
       catcher.visible = sun.castShadow;
       catcher.position.set(cx, 0, cz); catcher.scale.set(2 * hw, 1, 2 * hh);
       for (const p of pools.values()) p.n = 0;
-      drawn = 0;
+      drawn = 0; keep = 0;
     },
     /** One instance of asset `name` (its level `lv`; 0 = the pack) at map (x, y), yaw (rad, three's: 0 faces the
      *  viewer), uniform scale (map units per model metre); paints [hexA, hexB] for the kit's tinted parts; lit = a

@@ -12,7 +12,7 @@ let mine = null; // {action: key}, read once
 // new defaults; a key the player chose stays, and an action whose new default it holds keeps its old key: {action: [old,
 // new]}. The actions cut with the extras (the view's turns, the photo, …: owner 2026-12-08) drop out, freeing their keys.)
 export const MOVED = { glider: ["g", "x"], charge: ["k", "c"] };
-const GONE = ["orbitL", "orbitR", "behind", "photo", "honk", "ff", "passport", "travel", "notebook", "quests", "party", "journal", "sound"];
+const GONE = ["orbitL", "orbitR", "behind", "photo", "honk", "ff", "passport", "travel", "notebook", "quests", "party", "journal"];
 const migrate = (m) => {
   for (const a of GONE) delete m[a];
   for (const [a, [old, now]] of Object.entries(MOVED)) if (!(a in m) && Object.values(m).includes(now)) m[a] = old;

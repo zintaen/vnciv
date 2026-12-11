@@ -7,7 +7,7 @@ import { postChain } from "../post.js";
 import { ktxOK, loadKTX2 } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
-import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind, RMU, LODU, BATCHU } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { track } from "../look/shade.js";
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
@@ -84,6 +84,33 @@ function merge(parts) {
  * a head lamp, 4 = a tail lamp: lit at night (G1.5, the bloom makes them glow).
  */
 const NIGHT = { uLamps: { value: 0 } };
+function cloneGm(gm) {
+  if (!gm || typeof gm !== "object") return gm;
+  const out = {};
+  for (const k of Object.keys(gm)) {
+    const d = Object.getOwnPropertyDescriptor(gm, k);
+    if (d && (d.get || d.set)) Object.defineProperty(out, k, d);
+    else if (k === "facadePbr" && gm.facadePbr && typeof gm.facadePbr === "object") out.facadePbr = cloneGm(gm.facadePbr);
+    else out[k] = gm[k];
+  }
+  return out;
+}
+function preserveGm(m) {
+  if (!m || m.clone?.__preservesGm) return m;
+  const baseClone = m.clone;
+  function cloneWithGm() {
+    const gm = this.userData?.gm;
+    if (gm) delete this.userData.gm;
+    let out;
+    try { out = baseClone.call(this); }
+    finally { if (gm) (this.userData ||= {}).gm = gm; }
+    if (gm) (out.userData ||= {}).gm = cloneGm(gm);
+    return preserveGm(out);
+  }
+  cloneWithGm.__preservesGm = true;
+  m.clone = cloneWithGm;
+  return m;
+}
 function tinted(o = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = (s) => {
@@ -95,7 +122,7 @@ function tinted(o = {}) {
   };
   m.customProgramCacheKey = () => "tinted";
   m.userData.gm = { tinted: true, night: NIGHT }; // (hints for the WebGPU path, gpu.js)
-  return track(m);
+  return track(preserveGm(m));
 }
 /** An instanced mesh of geometry g with paints (and room for n). */
 function instanced(g, mat, n, cast = true) {
@@ -221,11 +248,38 @@ function facade(kind, px, seed) {
           for (let k = 0; k < 5; k++) { R(9 + k * 3.5, 6, 1, 16, "#2a2622"); setBox(X, Y, 9 + k * 3.5, 6, 1, 16, 0.84, 0, 0.45, 0.85); }
         }
       }
-    } else if (kind === "plain") { // side and back walls: plaster, the odd small window, damp stains
-      R(0, 0, 32, 32, "#f3eee4");
-      if (r() < 0.4) R(r() * 20, 4 + r() * 18, 6 + r() * 6, 2 + r() * 4, "#e3dccd");
-      if (r() < 0.35) { R(12, 10, 7, 9, "#7d929c"); setBox(X, Y, 12, 10, 7, 9, 0.14, 1.0, 0.10, 0.12); lit(12, 10, 7, 9, night && r() < 0.6); }
-      R(0, 31, 32, 1, "#00000012"); setBox(X, Y, 0, 31, 32, 1, 0.48, 0, 0.92, 0);
+    } else if (kind === "plain") { // side and back walls: warm lime-wash plaster, base plinth, floor ledges, casement windows & bông gió
+      const tones = ["#f4efe4", "#eee7d8", "#f1ead9", "#e9e2d2", "#f6f0e3"];
+      R(0, 0, 32, 32, tones[(row * 5 + col * 3 + Math.floor(r() * 5)) % tones.length]);
+      if (r() < 0.45) {
+        const px0 = r() * 20, py0 = 4 + r() * 18, pw = 6 + r() * 7, ph = 2 + r() * 4;
+        R(px0, py0, pw, ph, "#e3dccd");
+        setBox(X, Y, px0, py0, pw, ph, 0.53, 0, 0.93, 0);
+      }
+      if (row === 0) { // weathered cement/stone base plinth
+        R(0, 25, 32, 7, "#cfc8ba"); setBox(X, Y, 0, 25, 32, 7, 0.62, 0, 0.92, 0);
+        R(0, 24, 32, 1, "#b8b0a1"); setBox(X, Y, 0, 24, 32, 1, 0.72, 0, 0.88, 0);
+      }
+      R(0, 0, 32, 1.5, "#e6dfd1"); setBox(X, Y, 0, 0, 32, 1.5, 0.68, 0, 0.86, 0);
+      if (r() < 0.64) {
+        if (r() < 0.65) { // recessed casement window with sill and lintel
+          R(10, 7, 12, 2, "#dfd7c6"); setBox(X, Y, 10, 7, 12, 2, 0.74, 0, 0.86, 0);
+          R(11, 9, 10, 10, "#758f9b"); setBox(X, Y, 11, 9, 10, 10, 0.14, 1.0, 0.10, 0.14);
+          R(15.5, 9, 1, 10, "#dcd5c5"); setBox(X, Y, 15.5, 9, 1, 10, 0.70, 0, 0.65, 0.2);
+          R(10, 19, 12, 2, "#d4ccb9"); setBox(X, Y, 10, 19, 12, 2, 0.80, 0, 0.84, 0);
+          lit(11, 9, 10, 10, night && r() < 0.55);
+        } else { // perforated ventilation blocks (bông gió)
+          R(8, 9, 16, 8, "#d9d1c0"); setBox(X, Y, 8, 9, 16, 8, 0.68, 0, 0.86, 0);
+          for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 2; gy++) {
+            R(9.5 + gx * 3.5, 10.5 + gy * 3, 2, 2, "#4d5559");
+            setBox(X, Y, 9.5 + gx * 3.5, 10.5 + gy * 3, 2, 2, 0.18, 0.35, 0.45, 0);
+          }
+        }
+      } else if (r() < 0.5) {
+        const jx = 4 + Math.floor(r() * 24);
+        R(jx, 2, 1, 28, "#e0d8c9"); setBox(X, Y, jx, 2, 1, 28, 0.47, 0, 0.90, 0);
+      }
+      R(0, 30, 32, 2, "#cfc7b7"); setBox(X, Y, 0, 30, 32, 2, 0.44, 0, 0.92, 0);
     } else if (kind === "house") { // low houses and villas: shuttered windows, a door on the ground floor
       R(0, 0, 32, 32, "#f5f0e5");
       if (row === 0 && col % 3 === 0) {
@@ -343,6 +397,18 @@ function facade(kind, px, seed) {
   linkFacadeDispose(map, () => builtPbr);
   return { map, lit: litTex };
 }
+/** Slice the 5×512 Sobel PBR map bakes across yieldFn() turns before first compile so startup never stalls synchronously. */
+async function prewarmPbr(facadeMats, yieldFn) {
+  if (!facadeMats) return;
+  const seen = new Set();
+  for (const m of facadeMats) {
+    const init = m?.map?.userData?.facadePbrInit || m?.userData?.facadePbrInit;
+    if (!init || seen.has(init)) continue;
+    seen.add(init);
+    init();
+    if (yieldFn) await yieldFn();
+  }
+}
 /** Roof sheets: tile rows across, a faint joint along (u, v in metres; tôn swaps them so its ridges run down the slope). */
 function roofTex() {
   const c = document.createElement("canvas"); c.width = c.height = 64;
@@ -414,10 +480,15 @@ if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.5 
 // (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
 // lighting it plane by plane; plus backlit chlorophyll subsurface scattering when the sun is up)
 const LEAFN = `
-if (leaf) normal = normalize(normal + (vec3(gmN(lw.xy * 1.3), gmN(lw.yz * 1.3 + 5.0), gmN(lw.zx * 1.3 + 9.0)) - 0.5) * 1.4);`;
+if (leaf) normal = normalize(normal + (vec3(gmN(lw.xy * 1.3), gmN(lw.yz * 1.3 + 5.0), gmN(lw.zx * 1.3 + 9.0)) - 0.5) * 1.4);
+if (vLeaf > 0.5) {
+  vec3 leafUpV = normalize(viewMatrix[1].xyz);
+  float leafNy = dot(normal, leafUpV);
+  float leafBias = smoothstep(0.25, -0.85, leafNy);
+  normal = normalize(normal + leafUpV * (leafBias * (0.65 - min(leafNy, 0.0) * 1.15)));
+}`;
 const LEAFS = `
 #include <lights_fragment_end>
-#ifdef STANDARD
 if (vLeaf > 0.5 && uSunUp > 0.01) {
   vec3 sssV = normalize(cameraPosition - vWp);
   vec3 sssNw = normalize(vec3(dot(viewMatrix[0].xyz, normal), dot(viewMatrix[1].xyz, normal), dot(viewMatrix[2].xyz, normal)));
@@ -425,10 +496,11 @@ if (vLeaf > 0.5 && uSunUp > 0.01) {
   float sssBack = pow(clamp(dot(sssV, -sssH), 0.0, 1.0), 3.0);
   float sssRim = pow(1.0 - abs(dot(sssNw, sssV)), 1.5);
   float sssUp = 0.5 + 0.5 * clamp(-dot(sssNw, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 sssCol = diffuseColor.rgb * vec3(1.15, 1.35, 0.45);
-  reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp) * uSunUp;
-}
-#endif`;
+  float sssCanopy = smoothstep(0.0, 0.65, -sssV.y);
+  vec3 sssCol = diffuseColor.rgb * vec3(1.10, 1.32, 0.48);
+  reflectedLight.directDiffuse += sssCol * uSunColor * (0.28 * sssBack + 0.10 * sssRim * sssUp + 0.18 * sssCanopy) * uSunUp;
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.42, 0.56, 0.22) * (0.08 + 0.22 * sssCanopy) * uSunUp;
+}`;
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints; facade PBR + Interior Mapping). */
 function holed(m, tag = "", leafy = false, opts = {}) {
   if (typeof tag === "object" && tag !== null) { opts = tag; tag = opts.tag || ""; leafy = !!opts.leafy; }
@@ -530,7 +602,7 @@ vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
     const isStdPbr = hasFacPbr && s.shaderID === "standard";
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" : "") + (isStdPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + GRIME)
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + (leafy ? LEAFY : ""));
+      .replace("#include <color_fragment>", "#include <color_fragment>\n" + (leafy ? "if (vLeaf < 0.5) diffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + LEAFY : "diffuseColor.rgb = grime(diffuseColor.rgb, vWp);"));
     if (isStdPbr) {
       const built = facInit ? facInit() : { normal: facNrm, pbr: facPbr };
       Object.assign(s.uniforms, { uFacPbr: { value: built.pbr }, uFacNrm: { value: built.normal } });
@@ -608,8 +680,23 @@ if (fWin > 0.01) totalEmissiveRadiance *= mix(1.0, fRoomGlow, fWin);
     }
   };
   m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}${tag !== "kit" && useLod ? "|lod" : ""}${useHole ? "|hole" : ""}${hasFacPbr ? "|fpbr" : ""}`;
-  m.userData.gm = { ...m.userData.gm, holed: HOLE, ...(tag === "box" && { box: KITU }), ...(tag === "kit" && { kit: NIGHT }) }; // (hints for gpu.js)
-  return track(m);
+  m.userData.gm = {
+    ...m.userData.gm,
+    holed: HOLE,
+    ...(tag === "box" && { box: KITU }),
+    ...(tag === "kit" && { kit: NIGHT, rm: RMU, lod: LODU, batch: BATCHU }),
+    ...(tag !== "kit" && useLod && { lod: LODU }),
+    ...(leafy && { leafy: true, sun: SUNU }),
+    ...(hasFacPbr && {
+      facadePbr: {
+        map: m.map,
+        init: facInit,
+        get pbr() { return m.map?.userData?.facadePbr || facPbr; },
+        get normal() { return m.map?.userData?.facadeNormal || facNrm; },
+      },
+    }),
+  }; // (hints for gpu.js)
+  return track(preserveGm(m));
 }
 
 // --- G1.5 baked ground light: one RGBA texture over the square, sampled in world space ------------------------------
@@ -679,7 +766,7 @@ float sfGr = 0.0; // (the grass patch's weight: lmdraw.js surfaced lays the gras
   };
   m.customProgramCacheKey = () => `grounded${ao}${grass}${prev ? "h" : ""}`;
   m.userData.gm = { ...m.userData.gm, grounded: { ao, grass, uni: GB } };
-  return track(m);
+  return track(preserveGm(m));
 }
 // small KTX2 detail textures (web/assets/game/tex, generated by tools/game_textures.py; manifest.json): the glass's
 // roughness on real, and the clean tier's small albedo maps (the real tier wears the shared surface atlas instead:
@@ -746,6 +833,7 @@ function skyDome() {
       }`,
   });
   m.userData.gm = { kind: "sky" };
+  preserveGm(m);
   const s = new Mesh(new SphereGeometry(900, 32, 16), m);
   s.frustumCulled = false; s.renderOrder = -1;
   return s;
@@ -759,7 +847,7 @@ function skyDome() {
  *  lies within m metres; a body smaller than that (a plaza pool, a pond) gets neither. Regress 250 reads these. */
 export const SHORE = { m: 8, open: [0.42, 0.2] };
 function waterMat() {
-  return new ShaderMaterial({
+  return preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "water" } },
     fog: true, transparent: false,
     uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2a6f8f") }, shallow: { value: new Color("#5fae9f") }, sky: { value: new Color("#cfe3ee") }, skyTop: { value: new Color("#7fb2e0") }, refl: { value: new Color("#3d5a3c") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 } }]),
@@ -804,7 +892,7 @@ function waterMat() {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  });
+  }));
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat };

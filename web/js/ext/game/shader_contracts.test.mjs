@@ -187,4 +187,479 @@ globalThis.fetch = async (u) => {
   cv.dispose();
 }
 
+// 5. R1.A: postChain.compileAsync matches sceneRT target (NoToneMapping) + precompiles all post passes,
+// and systems/post.js deduplicates redundant PMREM fromScene() calls for matching {night, dusk}
+{
+  const { postChain } = await import("./post.js");
+  const { Vector2 } = await import("../../vendor/three/three.module.js");
+  let currentRT = null;
+  const compiled = [];
+  const mockRenderer = {
+    capabilities: { maxSamples: 4 },
+    extensions: { has: () => false },
+    properties: new WeakMap(),
+    getPixelRatio: () => 1,
+    getSize: (v) => v.set(800, 600),
+    getRenderTarget: () => currentRT,
+    setRenderTarget: (rt) => { currentRT = rt; },
+    compile: (obj) => { compiled.push({ obj, rt: currentRT, mat: obj.material }); },
+  };
+  const chain = postChain(mockRenderer);
+  const sc = new Scene(), cam = new PerspectiveCamera();
+  const { Mesh, BoxGeometry, MeshStandardMaterial } = await import("../../vendor/three/three.module.js");
+  const m1 = new Mesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial());
+  sc.add(m1);
+  let yields = 0;
+  await chain.compileAsync(mockRenderer, sc, cam, async () => { yields++; });
+  assert.equal(currentRT, null, "postChain.compileAsync must restore renderTarget to null");
+  const sceneCompile = compiled.find((c) => c.obj === m1);
+  assert.ok(sceneCompile && sceneCompile.rt !== null, "scene mesh must compile against non-null sceneRT so toneMapping matches frame 1");
+  const quadCompiles = compiled.filter((c) => c.obj !== m1);
+  assert.equal(quadCompiles.length, 5, "postChain.compileAsync must precompile all 5 fullscreen pass materials");
+  assert.equal(quadCompiles[4].rt, null, "final composite pass compiles against null screen target");
+  assert.ok(yields >= 5, "postChain.compileAsync yields between passes");
+  chain.dispose();
+
+  const { PMREMGenerator } = await import("../../vendor/three/three.module.js");
+  const { registered } = await import("./registry.js");
+  await import("./systems/post.js");
+  const postSys = registered("scene").find((s) => s.id === "post");
+  assert.ok(postSys, "post system registered");
+  const origFromScene = PMREMGenerator.prototype.fromScene;
+  let bakeCount = 0;
+  PMREMGenerator.prototype.fromScene = function () { bakeCount++; return { texture: {}, dispose: noop }; };
+  try {
+    const wPost = {
+      renderer: mockRenderer,
+      gpu: null,
+      dome: { geometry: new BoxGeometry(1, 1, 1), material: new MeshStandardMaterial() },
+      opts: { post: true },
+      facadeMats: { 4: { envMap: null, envMapIntensity: 0 } },
+    };
+    const hooks = postSys.build(wPost);
+    hooks.setDay({ night: 0, dusk: 0, el: 0.9 });
+    hooks.setDay({ night: 0, dusk: 0, el: 0.9 });
+    assert.equal(bakeCount, 1, "systems/post.js must deduplicate identical {night, dusk} PMREM bakes");
+    hooks.setDay({ night: 0.9, dusk: 0.1, el: -0.2 });
+    assert.equal(bakeCount, 2, "systems/post.js must re-bake PMREM when {night, dusk} changes");
+    hooks.dispose();
+  } finally {
+    PMREMGenerator.prototype.fromScene = origFromScene;
+  }
+}
+
+// 6. R1.B: Wave 1-4 userData.gm hints & gpu.js TSL node conversion (WGSL + GLSL)
+{
+  const THREE = await import("../../vendor/three/three.webgpu.js");
+  const TSL = await import("../../vendor/three/three.tsl.js");
+  const { nodeOf, fixGeo } = await import("./gpu.js");
+  const { lmMaterial, surfaced, SURF } = await import("./lmdraw.js");
+  const { kitMaterial, plantMat } = await import("./assets.js");
+  const { groundMaterial } = await import("./ground.js");
+  const { createRain } = await import("./rain.js");
+  const { masked } = await import("./detail/mask.js");
+  const { tinted, holed, grounded, skyDome, waterMat } = await import("./world/materials.js");
+  const C = await import("./chars.js");
+  C.configure({ base: WEB.href, fetch: globalThis.fetch });
+  await C.loadChars();
+
+  const makeRenderer = (wgsl) => ({
+    backend: {
+      isWebGPUBackend: wgsl, compatibilityMode: false, getFeature: () => true, hasFeature: () => true,
+      extensions: new Set(),
+      capabilities: { getUniformBufferLimit: () => 65536, getMaxAnisotropy: () => 8 },
+      utils: { getTextureSampleData: () => ({ primarySamples: 1, sampleType: "float" }) },
+    },
+    library: new THREE.StandardNodeLibrary(),
+    contextNode: TSL.context({}),
+    lighting: { enabled: true, getNode: () => TSL.lights([]) },
+    debug: { diagnostics: { keywords: false } },
+    isWebGPURenderer: true,
+    shadowMap: { enabled: false },
+    toneMapping: THREE.NoToneMapping,
+    outputColorSpace: THREE.SRGBColorSpace,
+    currentColorSpace: THREE.SRGBColorSpace,
+    getOutputRenderTarget: () => null,
+    getRenderTarget: () => null,
+    getMRT: () => null,
+    getDrawingBufferSize: (v) => v.set(800, 600),
+    getPixelRatio: () => 1,
+    getMaxAnisotropy: () => 8,
+    hasFeature: () => true,
+    _nodes: { getForRenderCacheKey: () => "k" },
+    _objects: { get: () => ({}) },
+    _attributes: { get: () => ({}) },
+    _pipelines: { bindings: { get: () => ({}) } },
+  });
+  const checkBuild = (label, mesh) => {
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    sc.add(mesh);
+    for (const [tag, wgsl] of [["WGSL", true], ["GLSL", false]]) {
+      const b = wgsl ? new THREE.WGSLNodeBuilder(mesh, makeRenderer(true), sc) : new THREE.GLSLNodeBuilder(mesh, makeRenderer(false), sc);
+      b.material = mesh.material; b.camera = cam;
+      b.build();
+      assert.ok(b.vertexShader && b.fragmentShader, `${label} ${tag} built non-empty shaders`);
+    }
+  };
+
+  const gBase = new THREE.BoxGeometry(1, 1, 1);
+  const nV = gBase.attributes.position.count;
+  gBase.setAttribute("color", new THREE.BufferAttribute(new Float32Array(nV * 3).fill(0.5), 3));
+  gBase.setAttribute("tint", new THREE.BufferAttribute(new Float32Array(nV).fill(1), 1));
+  gBase.setAttribute("paintA", new THREE.BufferAttribute(new Float32Array(nV * 3).fill(1), 3));
+  gBase.setAttribute("paintB", new THREE.BufferAttribute(new Float32Array(nV * 3).fill(1), 3));
+  gBase.setAttribute("paintC", new THREE.BufferAttribute(new Float32Array(nV * 3).fill(1), 3));
+  gBase.setAttribute("rm", new THREE.BufferAttribute(new Float32Array(nV * 2).fill(0.5), 2));
+  gBase.setAttribute("surf", new THREE.BufferAttribute(new Float32Array(nV).fill(1), 1));
+  gBase.setAttribute("wind", new THREE.BufferAttribute(new Float32Array(nV * 2).fill(0.2), 2));
+  gBase.setAttribute("kitc", new THREE.BufferAttribute(new Int16Array(nV * 2), 2, true));
+  gBase.setAttribute("lodF", new THREE.BufferAttribute(new Float32Array(nV * 4), 4));
+  gBase.setAttribute("lu", new THREE.BufferAttribute(new Float32Array(nV * 4), 4));
+  gBase.setAttribute("gw0", new THREE.BufferAttribute(new Float32Array(nV * 4), 4));
+  gBase.setAttribute("gw1", new THREE.BufferAttribute(new Float32Array(nV * 4), 4));
+
+  const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  tex.needsUpdate = true;
+  tex.userData = { facadePbr: tex, facadeNormal: tex };
+
+  const sk = skyDome();
+  assert.equal(sk.material.userData.gm.kind, "sky");
+  sk.material = nodeOf(sk.material, sk);
+  checkBuild("sky", sk);
+
+  const wm = waterMat();
+  assert.equal(wm.userData.gm.kind, "water");
+  checkBuild("water", new THREE.Mesh(gBase, nodeOf(wm)));
+
+  const lmm = lmMaterial({ flood: [1, 1, 1], windows: true }, 20, {}, true);
+  assert.ok(lmm.userData.gm.lm && lmm.userData.gm.surface, "lmMaterial carries lm + surface hints");
+  const lmBatch = new THREE.BatchedMesh(4, nV + 4, gBase.index.count + 4, nodeOf(lmm));
+  lmBatch.addGeometry(gBase);
+  checkBuild("lmBatch", lmBatch);
+
+  const facMat = surfaced(holed(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, emissiveMap: tex, emissive: new Color("#fff"), emissiveIntensity: 0.5 }), "box"), SURF.plaster, "wall");
+  assert.ok(facMat.userData.gm.surface && facMat.userData.gm.holed && facMat.userData.gm.box, "facadePbr + surfaced + holed preserves gm hints");
+  const facInst = new THREE.InstancedMesh(gBase, facMat, 1);
+  facInst.material = nodeOf(facMat, facInst);
+  checkBuild("facadePbr-box", facInst);
+
+  // 6b. Unique texture uniform bindings (lmAlb vs lmNrm, tSkin vs tFab vs tCloth vs tHair)
+  {
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const lmOnly = lmMaterial({ flood: [1, 1, 1], windows: true }, 20, {}, true);
+    const lmMesh = new THREE.Mesh(gBase, nodeOf(lmOnly));
+    sc.add(lmMesh);
+    const b = new THREE.WGSLNodeBuilder(lmMesh, makeRenderer(true), sc);
+    b.material = lmMesh.material; b.camera = cam; b.build();
+    const texBindings = b.fragmentShader.match(/var\s+nodeUniform\d+\s*:\s*texture_2d<f32>/g) || [];
+    assert.ok(texBindings.length >= 2, `lmMaterial must emit distinct texture uniforms for lmAlb & lmNrm (got ${texBindings.length})`);
+  }
+
+  // 6c. holed(..., "kit") + rm: true / uHasRm=0 direct attribute read + Lambert -> MeshStandardNodeMaterial promotion
+  {
+    const { RMU } = await import("./assets.js");
+    const hkMat = holed(new THREE.MeshLambertMaterial({ vertexColors: true }), "kit");
+    const hkNode = nodeOf(hkMat);
+    assert.ok(hkNode.isMeshStandardNodeMaterial, "holed('kit') Lambert promoted to MeshStandardNodeMaterial");
+    checkBuild("holed-kit", new THREE.InstancedMesh(gBase, hkNode, 1));
+    RMU.uHasRm.value = 0;
+    const rmBool = new THREE.MeshLambertMaterial({ vertexColors: true });
+    rmBool.userData.gm = { rm: RMU };
+    const rmNode = nodeOf(rmBool);
+    assert.ok(rmNode.isMeshStandardNodeMaterial, "rm promoted to MeshStandardNodeMaterial");
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const rmMesh = new THREE.Mesh(gBase, rmNode);
+    sc.add(rmMesh);
+    const wb = new THREE.WGSLNodeBuilder(rmMesh, makeRenderer(true), sc);
+    wb.material = rmNode; wb.camera = cam; wb.build();
+    assert.ok(wb.fragmentShader.includes("rm"), "rm shader reads rm attribute directly even when RMU.uHasRm.value === 0");
+    const rmBoolTrue = new THREE.MeshLambertMaterial({ vertexColors: true });
+    rmBoolTrue.userData.gm = { rm: true };
+    checkBuild("rm-bool", new THREE.Mesh(gBase, nodeOf(rmBoolTrue)));
+  }
+
+  // 6c-2. fixGeo promotes 8/16-bit itemSize=1 attributes to Float32Array for WebGPU
+  {
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    fg.setAttribute("tint", new THREE.BufferAttribute(new Uint8Array([0, 1, 2]), 1));
+    fg.setAttribute("surf", new THREE.BufferAttribute(new Uint16Array([0, 32767, 65535]), 1, true));
+    fg.setAttribute("i1", new THREE.InstancedBufferAttribute(new Int8Array([0, 127]), 1, true));
+    fixGeo(fg);
+    assert.ok(fg.attributes.tint.array instanceof Float32Array, "Uint8 itemSize=1 promoted to Float32Array");
+    assert.equal(fg.attributes.tint.array[2], 2);
+    assert.ok(fg.attributes.surf.array instanceof Float32Array && !fg.attributes.surf.normalized, "normalized Uint16 promoted & unnormalized");
+    assert.ok(Math.abs(fg.attributes.surf.array[2] - 1) < 1e-4);
+    assert.ok(fg.attributes.i1.isInstancedBufferAttribute && fg.attributes.i1.array instanceof Float32Array);
+    assert.ok(Math.abs(fg.attributes.i1.array[1] - 1) < 1e-4);
+
+    // 6c-3. fixGeo interleaves static per-vertex attributes when buffer count > 7 (WebGPU maxVertexBuffers = 8)
+    const heavy = new THREE.BufferGeometry();
+    heavy.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));
+    heavy.setAttribute("normal", new THREE.BufferAttribute(new Int8Array([0, 127, 0, 0, 127, 0, 0, 127, 0]), 3, true));
+    heavy.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1]), 2));
+    heavy.setAttribute("color", new THREE.BufferAttribute(new Uint8Array([255, 128, 0, 255, 128, 0, 255, 128, 0]), 3, true));
+    heavy.setAttribute("tint", new THREE.BufferAttribute(new Uint8Array([0, 1, 2]), 1));
+    heavy.setAttribute("mat", new THREE.BufferAttribute(new Float32Array([1, 2, 3]), 1));
+    heavy.setAttribute("_fab", new THREE.BufferAttribute(new Float32Array([0, 1, 2]), 1));
+    heavy.setAttribute("rm", new THREE.BufferAttribute(new Uint8Array([204, 0, 128, 255, 64, 0]), 2, true));
+    heavy.setAttribute("skinIndex", new THREE.BufferAttribute(new Uint16Array([0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0]), 4));
+    heavy.setAttribute("skinWeight", new THREE.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+    fixGeo(heavy);
+    const distinctBufs = new Set(Object.values(heavy.attributes).map((a) => (a.isInterleavedBufferAttribute ? a.data : a)));
+    assert.ok(distinctBufs.size <= 5, `expected <= 5 vertex buffers after interleaving, got ${distinctBufs.size}`);
+    assert.ok(Math.abs(heavy.attributes.normal.getY(0) - 1) < 1e-2, "interleaved normal preserved");
+    assert.ok(Math.abs(heavy.attributes.rm.getX(0) - 204 / 255) < 1e-2, "interleaved rm preserved");
+    assert.ok(!heavy.attributes.skinIndex.isInterleavedBufferAttribute && !heavy.attributes.skinWeight.isInterleavedBufferAttribute);
+
+    // 6c-4. raw ShaderMaterial (e.g. countrydraw poolM) converts cleanly via nodeOf
+    const pool = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      fragmentShader: "varying vec2 vU; void main() { float r = length(vU); gl_FragColor = vec4(vec3(1.0, 0.78, 0.42) * 0.55 * pow(max(0.0, 1.0 - r), 2.2), 1.0); }",
+    });
+    const poolNode = nodeOf(pool);
+    assert.ok(poolNode.isNodeMaterial, "raw ShaderMaterial converted to NodeMaterial");
+    checkBuild("rawShader-poolM", new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), poolNode, 1));
+  }
+
+  // 6d. facadePbr lazy init() + .normal (on un-prewarmed facade map & Lambert material)
+  {
+    const { facade } = await import("./world/materials.js");
+    const f = facade("shop", 64, 1);
+    assert.equal(f.map.userData.facadePbr, undefined, "facadePbr starts lazy before init/prewarmPbr");
+    const lamFac = holed(new THREE.MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#fff"), emissiveIntensity: 0.5 }), "box");
+    const facNode = nodeOf(lamFac);
+    assert.ok(facNode.isMeshStandardNodeMaterial, "Lambert facadePbr promoted to MeshStandardNodeMaterial");
+    assert.ok(f.map.userData.facadePbr && f.map.userData.facadeNormal, "nodeOf() invokes facadePbr.init() lazily");
+    const inst = new THREE.InstancedMesh(gBase, facNode, 1);
+    checkBuild("facadePbr-lazy-lambert", inst);
+    const clonedFac = lamFac.clone();
+    checkBuild("facadePbr-cloned", new THREE.InstancedMesh(gBase, nodeOf(clonedFac), 1));
+  }
+
+  // 6e. Impostors (charImpostorMat uses positionGeometry without double-applying instanceMatrix)
+  {
+    const imp = new C.Impostors({ getRenderTarget: () => null, setRenderTarget: noop, getClearColor: (c) => c, getClearAlpha: () => 1, setClearColor: noop, clear: noop, render: noop });
+    imp.mesh.material = nodeOf(imp.mat, imp.mesh);
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    sc.add(imp.mesh);
+    const b = new THREE.WGSLNodeBuilder(imp.mesh, makeRenderer(true), sc);
+    b.material = imp.mesh.material; b.camera = cam; b.build();
+    const posLines = b.vertexShader.split("\n").filter((l) => l.includes("positionLocal ="));
+    assert.equal(posLines.length, 3, `charImpostorMat expected 3 positionLocal = lines (got ${posLines.length})`);
+    assert.ok(!posLines[2].includes("positionLocal.x") && posLines[2].includes("position.x"), `charImpostorMat positionNode must read positionGeometry (got: ${posLines[2]})`);
+    checkBuild("charImpostor", imp.mesh);
+    imp.dispose();
+  }
+
+  // 6f. roadFade hint builds cleanly with masked("frag")
+  {
+    const rfMat = masked(new THREE.MeshLambertMaterial({ color: "#4a4c50", transparent: true, opacity: 0.5 }), "frag");
+    rfMat.userData.gm = { ...rfMat.userData.gm, roadFade: true };
+    checkBuild("roadFade", new THREE.Mesh(gBase, nodeOf(rfMat)));
+  }
+
+  const km = kitMaterial();
+  assert.ok(km.userData.gm.kit && km.userData.gm.rm && km.userData.gm.lod, "kitMaterial carries kit/rm/lod hints");
+  const kBatch = new THREE.BatchedMesh(4, nV + 4, gBase.index.count + 4, nodeOf(km));
+  kBatch.addGeometry(gBase);
+  checkBuild("kit-batched", kBatch);
+  checkBuild("kit-cloned", new THREE.InstancedMesh(gBase, nodeOf(km.clone()), 1));
+
+  const gImp = gBase.clone();
+  gImp.userData = { impostor: "imp/tree_bang.webp" };
+  const pm = plantMat(gImp, holed(new THREE.MeshStandardMaterial({ vertexColors: true }), "", true));
+  assert.ok(pm.userData.gm.wind && pm.userData.gm.imp, "plantMat carries wind + imp hints");
+  assert.ok(!km.userData.gm.wind, "plantMat must not mutate base material userData.gm");
+  const pmInst = new THREE.InstancedMesh(gImp, pm, 2);
+  pmInst.setColorAt(0, new Color("#f0a070"));
+  pmInst.material = nodeOf(pm, pmInst);
+  checkBuild("plant-leafy-imp", pmInst);
+  checkBuild("plant-cloned", new THREE.InstancedMesh(gImp, nodeOf(pm.clone()), 1));
+
+  const gm = groundMaterial(new THREE.MeshStandardMaterial({ vertexColors: true }), { m: 4, soil: "#5a4a3a" }, false);
+  assert.ok(gm.userData.gm.ground, "groundMaterial carries ground hint");
+  checkBuild("ground", new THREE.Mesh(gBase, nodeOf(gm)));
+  checkBuild("ground-cloned", new THREE.Mesh(gBase, nodeOf(gm.clone())));
+
+  const grd = surfaced(grounded(new THREE.MeshStandardMaterial({ vertexColors: true }), 0.5, true), SURF.slab);
+  assert.ok(grd.userData.gm.grounded && grd.userData.gm.surface, "grounded + surfaced preserves both hints");
+  checkBuild("grounded-sf-grass", new THREE.Mesh(gBase, nodeOf(grd)));
+  checkBuild("grounded-cloned", new THREE.Mesh(gBase, nodeOf(grd.clone())));
+
+  const rs = new Scene();
+  const rain = createRain(rs, new PerspectiveCamera());
+  assert.ok(rain.mesh.material.userData.gm.rain, "rain material carries rain hint");
+  const rainClone = rain.mesh.material.clone();
+  rain.mesh.material = nodeOf(rain.mesh.material, rain.mesh);
+  checkBuild("rain", rain.mesh);
+  checkBuild("rain-cloned", new THREE.Mesh(gBase, nodeOf(rainClone)));
+  rain.dispose();
+
+  const mkInstMat = masked(new THREE.MeshLambertMaterial({ vertexColors: true }), "inst");
+  assert.equal(mkInstMat.userData.gm.masked.how, "inst");
+  const mkInst = new THREE.InstancedMesh(gBase, mkInstMat, 2);
+  mkInst.material = nodeOf(mkInstMat, mkInst);
+  checkBuild("masked-inst", mkInst);
+  checkBuild("masked-cloned", new THREE.InstancedMesh(gBase, nodeOf(mkInstMat.clone()), 1));
+
+  const mkFragMat = masked(new THREE.MeshLambertMaterial({ vertexColors: true }), "frag");
+  assert.equal(mkFragMat.userData.gm.masked.how, "frag");
+  checkBuild("masked-frag", new THREE.Mesh(gBase, nodeOf(mkFragMat)));
+
+  // 6g. Crowd: unique character texture bindings, skinned normal preservation, and plain-Mesh paint fallback
+  const cr = new C.Crowd(new Scene());
+  cr.add({ char: "man", x: 0, y: 0, z: 0, yaw: 0, speed: 1.0 });
+  cr.update(0.016, new THREE.Vector3(0, 1, 100));
+  for (const b of cr.batches.values()) {
+    if (!b.mesh) continue;
+    assert.ok(b.mesh.material.userData.gm.people?.poseUni, "crowdSkinMaterial carries people.poseUni hint");
+    const clonedSkin = b.mesh.material.clone();
+    b.mesh.material = nodeOf(b.mesh.material, b.mesh);
+    checkBuild("crowdSkinBatch", b.mesh);
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    sc.add(b.mesh);
+    const wb = new THREE.WGSLNodeBuilder(b.mesh, makeRenderer(true), sc);
+    wb.material = b.mesh.material; wb.camera = cam; wb.build();
+    const texBindings = wb.fragmentShader.match(/var\s+nodeUniform\d+\s*:\s*texture_2d<f32>/g) || [];
+    assert.ok(texBindings.length >= 4, `crowdSkinBatch must emit distinct texture uniforms for tSkin/tFab/tCloth/tHair (got ${texBindings.length})`);
+    const nlLines = wb.vertexShader.split("\n").filter((l) => l.includes("normalLocal ="));
+    const postInitReset = nlLines.slice(2).some((l) => l.trim() === "normalLocal = normal;");
+    assert.ok(!postInitReset, "crowdSkinBatch must NOT overwrite skinned normalLocal with bind-pose normal before instancing");
+    checkBuild("crowdSkinBatch-cloned", new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), nodeOf(clonedSkin)));
+    break;
+  }
+  cr.dispose();
+
+  const crPlain = new C.Crowd(new Scene(), { near: 0, nearR: 0, farR: 200, lod2R: 10 });
+  crPlain.add({ char: "man", x: 0, y: 0, z: 0, yaw: 0, speed: 1.0 });
+  crPlain.update(0.016, new THREE.Vector3(0, 1, 50));
+  const bakedBatch = [...crPlain.batches.values()].find((b) => b.mesh);
+  if (bakedBatch) {
+    checkBuild("crowd-plain-fallback", new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), nodeOf(bakedBatch.mesh.material, new THREE.Mesh())));
+  }
+  crPlain.dispose();
+
+  // Partial people.tex guard (without tSkin/tFab/etc.)
+  {
+    const pmPartial = new THREE.MeshStandardMaterial({ vertexColors: true });
+    pmPartial.userData.gm = { people: { tex: { uOn: { value: 0 } } } };
+    checkBuild("people-partial-tex", new THREE.Mesh(gBase, nodeOf(pmPartial)));
+  }
+
+  const tm = tinted();
+  const tInst = new THREE.InstancedMesh(gBase, tm, 2);
+  tInst.material = nodeOf(tm, tInst);
+  checkBuild("tinted", tInst);
+
+  // 6d. arch_trim_cutout (DoubleSide + kit + rm + lod + normalMap/roughnessMap/metalnessMap/aoMap) fragment input limit <= 14
+  {
+    const { RMU, LODU, WIND } = await import("./assets.js");
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const gTrim = gBase.clone();
+    gTrim.setAttribute("tangent", new THREE.BufferAttribute(new Float32Array(nV * 4).fill(1), 4));
+    gTrim.setAttribute("paintA", new THREE.InstancedBufferAttribute(new Float32Array(6).fill(1), 3));
+    gTrim.setAttribute("paintB", new THREE.InstancedBufferAttribute(new Float32Array(6).fill(1), 3));
+    gTrim.setAttribute("lodF", new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 48, 59, 0, 0, 48, 59]), 4));
+    const trimMat = holed(new THREE.MeshStandardMaterial({
+      name: "arch_trim_cutout", side: THREE.DoubleSide, vertexColors: true,
+      normalMap: tex, roughnessMap: tex, metalnessMap: tex, aoMap: tex, alphaTest: 0.45,
+    }), "kit");
+    trimMat.userData.gm.rm = RMU;
+    trimMat.userData.gm.lod = LODU;
+    const trimInst = new THREE.InstancedMesh(gTrim, nodeOf(trimMat), 2);
+    sc.add(trimInst);
+    const mainSig = (src, label) => {
+      const start = src.indexOf("fn main(");
+      const end = src.indexOf(") ->", start);
+      assert.ok(start >= 0 && end > start, `${label} must emit fn main(...) ->`);
+      return src.slice(start, end);
+    };
+    const wb = new THREE.WGSLNodeBuilder(trimInst, makeRenderer(true), sc);
+    wb.material = trimInst.material; wb.camera = cam; wb.build();
+    const fragMain = mainSig(wb.fragmentShader, "arch_trim_cutout fragment");
+    const fragLocs = fragMain.match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(fragMain.length > 0 && fragLocs.length > 0 && fragLocs.length <= 14, `arch_trim_cutout fragment user-defined inputs must be 1..14 (got ${fragLocs.length})`);
+
+    // Also verify InstancedMesh tree (wind + lodF) reads instanceMatrix via buffer/uniform (instanceIndex), not vertex @location
+    const tMat = holed(new THREE.MeshLambertMaterial({ vertexColors: true }), "", true);
+    tMat.userData.gm.wind = WIND;
+    tMat.userData.gm.lod = LODU;
+    const treeInst = new THREE.InstancedMesh(gTrim, nodeOf(tMat), 2);
+    sc.add(treeInst);
+    const bt = new THREE.WGSLNodeBuilder(treeInst, makeRenderer(true), sc);
+    bt.material = treeInst.material; bt.camera = cam; bt.build();
+    const vertMain = mainSig(bt.vertexShader, "InstancedMesh wind/lodF vertex");
+    assert.ok(vertMain.length > 0 && !/nodeAttribute\d+/.test(vertMain), "InstancedMesh wind/lodF must NOT bind instanceMatrix as per-vertex nodeAttribute slots");
+    assert.ok(bt.vertexShader.includes("instanceIndex"), "InstancedMesh wind/lodF reads instanceMatrix by instanceIndex");
+
+    // Verify large InstancedMesh (cnt = 2000 > 1024 uniform limit) with wind + lodF shares one InstancedInterleavedBuffer (totalAttrs <= 16)
+    const bigTree = new THREE.InstancedMesh(gTrim.clone(), nodeOf(tMat), 2000);
+    bigTree.geometry.setAttribute("lodF", new THREE.InstancedBufferAttribute(new Float32Array(2000 * 4), 4));
+    sc.add(bigTree);
+    const bBig = new THREE.WGSLNodeBuilder(bigTree, makeRenderer(true), sc);
+    bBig.material = bigTree.material; bBig.camera = cam; bBig.build();
+    const bigVertMain = mainSig(bBig.vertexShader, "cnt=2000 InstancedMesh wind+lodF vertex");
+    const bigLocs = bigVertMain.match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(bigVertMain.length > 0 && bigLocs.length > 0 && bigLocs.length <= 16, `cnt=2000 InstancedMesh wind+lodF vertex @location count must be 1..16 (got ${bigLocs.length})`);
+
+    // Verify PointsMaterial without uv builds via PointsNodeMaterial cleanly
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 1, 0]), 3));
+    const pMat = new THREE.PointsMaterial({ size: 6, map: tex, transparent: true, depthWrite: false });
+    const pts = new THREE.Points(pGeo, nodeOf(pMat, { isPoints: true }));
+    assert.ok(pts.material.isPointsNodeMaterial, "PointsMaterial converted to PointsNodeMaterial");
+    checkBuild("points-glow", pts);
+  }
+
+  // 7. post.js compileSliced & postChain.compilePending deduplication + state restoration
+  {
+    const { compileSliced, postChain } = await import("./post.js");
+    const compiled = [];
+    const sc = new Scene(), cam = new PerspectiveCamera(55, 1, 0.5, 1000);
+    cam.layers.enableAll();
+    const mA = new THREE.MeshLambertMaterial({ color: "#fff" });
+    const mesh1 = new THREE.Mesh(gBase, mA), mesh2 = new THREE.Mesh(gBase, mA);
+    sc.add(mesh1, mesh2);
+    let rtNow = null;
+    const mockR = {
+      capabilities: { maxSamples: 0 },
+      properties: { get: () => ({}) },
+      extensions: { has: () => false },
+      getRenderTarget: () => rtNow,
+      setRenderTarget: (rt) => { rtNow = rt; },
+      compile: (o) => { compiled.push(o); },
+    };
+    const ch = postChain(mockR);
+    await ch.compileAsync(mockR, sc, cam, async () => {});
+    assert.equal(compiled.filter((o) => o === mesh1 || o === mesh2).length, 1, "compileSliced deduplicates identical (material, variant) meshes");
+    assert.equal(rtNow, null, "compileAsync restores renderTarget");
+    assert.equal(cam.layers.mask, -1, "compileAsync restores camera.layers.mask");
+    const mB = new THREE.MeshLambertMaterial({ color: "#eee" });
+    const mesh3 = new THREE.Mesh(gBase, mB);
+    sc.add(mesh3);
+    await ch.compilePending(mockR, sc, cam, async () => {});
+    assert.equal(compiled.filter((o) => o === mesh3).length, 1, "compilePending compiles newly added scene mesh");
+    assert.equal(compiled.filter((o) => o === mesh1 || o === mesh2).length, 1, "compilePending skips already-compiled scene meshes");
+    assert.equal(rtNow, null, "compilePending restores renderTarget");
+    assert.equal(cam.layers.mask, -1, "compilePending restores camera.layers.mask");
+    ch.dispose();
+
+    // Parallel KHR_parallel_shader_compile path uses compileAsync
+    const asyncCompiled = [];
+    const mockAsyncR = {
+      extensions: { has: (ext) => ext === "KHR_parallel_shader_compile" },
+      getRenderTarget: () => null,
+      setRenderTarget: () => {},
+      compile: () => { throw new Error("should use compileAsync when KHR_parallel_shader_compile is available"); },
+      compileAsync: async (o) => { asyncCompiled.push(o); },
+    };
+    const mC = new THREE.MeshLambertMaterial({ color: "#ccc" });
+    const mesh4 = new THREE.Mesh(gBase, mC);
+    const sc2 = new Scene(); sc2.add(mesh4);
+    await compileSliced(mockAsyncR, sc2, cam, async () => {});
+    assert.equal(asyncCompiled.length, 1, "compileSliced uses renderer.compileAsync when KHR_parallel_shader_compile is present");
+  }
+}
+
 console.log("shader_contracts ok");

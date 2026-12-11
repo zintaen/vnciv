@@ -9,7 +9,7 @@
 // dresses people in ponchos; the hour follows the scene's clock (mode.setHour fixes it). Illustrative (labelled in the
 // dialogue and the Map panel notes like the atlas's).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
-import { loadCatalog, visualOf, archetype, pick, slotOf, seedOf } from "../../core/entities.js";
+import { loadCatalog, visualOf, archetype, pick, query, slotOf, seedOf } from "../../core/entities.js";
 import { dayOf, moodOf, regionOf, lifePlace, placeId, densityIndex, landcoverOf, planPlace, sceneAt, memberAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
 import { charIds } from "./chars.js";
 import { freshWeather, VN_MS } from "../../core/clock.js";
@@ -118,14 +118,38 @@ export function kindsFor(C, vehmix, ms = Date.now()) { // (ms: the scene's clock
     animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
     vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
     tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
-    walkers: () => { // (the sidewalk crowd's kit kinds; .scale: a rigged figure's far LOD drawn at the archetype's one height)
-      if (!slotOf("person", "walker")) return null;
-      const sl = slotOf("person", "walker"), scale = new Map(), list = [...Array(10).keys()].map((k) => {
-        const id = pick("person", { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, seedOf(C.id, "walker", k)), m = id && visualOf(id)?.model, lk = id && archetype(id)?.visual?.scale?.lod_k;
+    treeList: () => {
+      const sl = slotOf("flora", "street_tree");
+      if (!sl) return [];
+      return [...new Set(query("flora", { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }).map((r) => visualOf(r.id)?.model).filter(Boolean))];
+    },
+    walkers: () => { // (all 25+ catalog walker_* kinds for this scene's region, month & hour; .scale: lod_k height scale)
+      const sl = slotOf("person", "walker");
+      if (!sl) return null;
+      const scale = new Map(), seen = new Set(), list = [];
+      const addModel = (id) => {
+        const m = id && visualOf(id)?.model;
+        if (!m) return null;
+        const lk = archetype(id)?.visual?.scale?.lod_k;
         if (lk) scale.set(m, lk);
         return m;
-      }).filter(Boolean);
-      return Object.assign(list, { scale });
+      };
+      // Include every distinct matching walker_* model for this region/hour first, then weighted picks for proportional frequency
+      const broad = [
+        ...query("person", { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }),
+        ...query("person", { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: null }),
+        ...query("person", { region, month: day.m, h: 6, place: sl.place, prefixes: sl.prefixes, landcover: null }),
+      ];
+      for (const r of broad) {
+        const m = addModel(r.id);
+        if (m && !seen.has(m)) { seen.add(m); list.push(m); }
+      }
+      for (let k = 0; k < 16; k++) {
+        const id = pick("person", { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, seedOf(C.id, "walker", k));
+        const m = addModel(id);
+        if (m) list.push(m);
+      }
+      return list.length ? Object.assign(list, { scale }) : null;
     },
   };
 }
@@ -235,18 +259,26 @@ export function createLife({ world, C, crowd, vehmix = null, schools = null, pla
         const sd = memberSeed(w.pl, w.q, w.j), cs = CHAR[w.a.who] || CHAR.adult, ch = w.v?.chars || cs[Math.floor(sd * cs.length) % cs.length];
         const r2 = (sd * 7.31) % 1, cover = w.a.wx === "cover" || w.a.wx === "trade", own = w.v?.paints?.length ? w.v.paints[Math.floor(sd * w.v.paints.length) % w.v.paints.length] : null;
         const top = mood.rain > 0 && !cover && r2 < mood.raincoat ? PONCHO[Math.floor(r2 * 97) % PONCHO.length] : mood.cold && r2 < 0.7 ? COAT[Math.floor(r2 * 31) % COAT.length] : own?.[0] || SHIRT[Math.floor(sd * 53) % SHIRT.length];
-        s = { m: crowd.add({ char: ch, paints: [top, own?.[1] || TROU[Math.floor(r2 * 13) % TROU.length]], clip: w.a.pose === "walk" ? null : w.a.pose }), ...w };
+        s = { m: crowd.add({ char: ch, paints: [top, own?.[1] || TROU[Math.floor(r2 * 13) % TROU.length]], clip: w.a.pose === "walk" ? null : w.a.pose }), sd, baseClip: w.a.pose === "walk" ? null : w.a.pose, ...w };
         shown.set(k, s);
       }
       Object.assign(s, w);
     }
   }
-  const P = { x: 0, y: 0, face: 0 };
+  const P = { x: 0, y: 0, face: 0, v: 0 };
   function place(s, ms) {
     const { p, q, g, j, m } = s;
     memberAt(q, j, g.n, ms, P); // (core/life: strollers on their loop, the rest milling round their spot)
     const x = p.x + P.x, y = p.y + P.y;
-    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = P.face + Math.PI / 2; m.speed = P.v;
+    let face = P.face;
+    if (!q.loop && P.v === 0 && g.n >= 2 && s.a?.pose !== "sit") {
+      const sd = s.sd ?? 0.5, t = ms / 1000;
+      const phase = Math.floor(t / (5 + sd * 4) + sd * 7);
+      const talk = (phase + j) % 2 === 0;
+      if (s.a?.pose === "idle" || s.a?.pose === "talk") m.clip = talk ? "talk" : (s.baseClip || "idle");
+      face += Math.sin(t * (0.45 + sd * 0.25) + j * 1.7) * 0.26;
+    }
+    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = face + Math.PI / 2; m.speed = P.v;
   }
   return {
     /** Each frame: (re)build the groups once a second or after 15 m, then move the strollers. S: the mode (hour, clock, rainFix). */

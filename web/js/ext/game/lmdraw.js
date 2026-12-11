@@ -7,6 +7,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Me
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU } from "./assets.js";
+import { preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
@@ -187,7 +188,16 @@ varying float vLmLodT;
       .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", s.shaderID === "standard" ? DETAIL_N : "#include <normal_fragment_maps>");
   };
   m.customProgramCacheKey = () => `lm${night ? 1 : 0}${surf ? 1 : 0}`;
-  return track(m);
+  m.userData.gm = {
+    ...m.userData.gm,
+    lm: {
+      night, uLmN: LM_NIGHT, uLmF: u.uLmF, uLmTop: u.uLmTop, uLmW: u.uLmW,
+      uLmBatch: u.uLmBatch, uLodRest: LODU.uLodRest,
+      getBatchTex: () => m.userData?.uLmBatch ?? m.userData?.lmBatch ?? u.uLmBatch.value,
+    },
+    ...(surf ? { surface: { kind: "lm", tex: TEX, tile: LM_TILE, rough: LM_ROUGH, metal: LM_METAL } } : {}),
+  };
+  return track(preserveGm(m));
 }
 
 // --- the street scene's surfaces (3D phase 2, owner 2026-12-09): the same atlas on the scene's own materials, one class
@@ -259,6 +269,11 @@ export function surfaced(m, cls, kind = "flat") {
   };
   m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}`;
   m.userData.surf = cls;
+  m.userData.gm = {
+    ...m.userData.gm,
+    surface: { kind, cls, tex: TEX, tile: LM_TILE, rough: LM_ROUGH, metal: LM_METAL },
+  };
+  preserveGm(m);
   return m.userData.look !== false ? track(m) : m;
 }
 
@@ -277,6 +292,7 @@ export function modelMesh(name, o = {}) {
     const f = mat.onBeforeCompile, k = mat.customProgramCacheKey;
     mat.onBeforeCompile = (s, r) => { lodPatch(s); f.call(mat, s, r); };
     mat.customProgramCacheKey = () => `${k.call(mat)}L`;
+    mat.userData.gm = { ...mat.userData.gm, lod: LODU };
   }
   const m = new Mesh(a.geometry, mat);
   m.name = name; m.castShadow = m.receiveShadow = true; m.userData.shared = true; // (the kit's buffers: not disposed)

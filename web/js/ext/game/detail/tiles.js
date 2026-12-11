@@ -25,7 +25,7 @@ export function configure(o) { configureArchive(o); rulesP = null; }
  *  shape), each null when absent (then the scenes' defaults: FURNITURE, the national roof picks, the 3 tree shapes). */
 export function loadRules() {
   rulesP ??= Promise.all(["data/catalog/infer.json", "data/catalog/osm_map.json"].map((p) => (E().fetch ? E().fetch(url(p)).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null)).catch(() => null)))
-    .then(([infer, map]) => ({ infer, map }));
+    .then(([infer, map]) => ({ infer, map, groups: standInGroups(map) }));
   return rulesP;
 }
 const SI = new Map();
@@ -40,7 +40,27 @@ export function standIn(map, id, table = "shapes") {
   SI.set(k, v);
   return v;
 }
-const OLD_TREE = ["broad", "tall", "round"]; // (the scenes' three tree shapes, by kind 0 | 1 | 2)
+const EMERGENCY_TREE = ["broad", "tall", "round"];
+const EMERGENCY_SMALL = ["bench", "bin", "hydrant", "bollard", "sign", "shopfront", "kiosk", "shrine", "stop", "gate", "box_grey"];
+const NON_SMALL = /^(prop\.power\.tower|prop\.street\.(traffic_light|bus_shelter|water_tank|antenna))/;
+const SG = new WeakMap();
+/** Catalog-driven stand-in shape groups from osm_map.json (`stand_in.shapes`), with minimal emergency fallback if fetch fails. */
+export function standInGroups(map) {
+  if (map && SG.has(map)) return SG.get(map);
+  const shapes = map?.stand_in?.shapes;
+  if (!shapes) return { treeList: EMERGENCY_TREE, trees: new Set(EMERGENCY_TREE), small: new Set(EMERGENCY_SMALL) };
+  const trees = new Set(), small = new Set();
+  for (const [prefix, entry] of Object.entries(shapes)) {
+    if (!entry?.shape) continue;
+    if (entry.group === "trees") trees.add(entry.shape);
+    else if (entry.small || (!entry.group && !NON_SMALL.test(prefix))) small.add(entry.shape);
+  }
+  const pref = EMERGENCY_TREE.filter((s) => trees.has(s));
+  const treeList = [...new Set([...pref, ...trees])];
+  const out = { treeList: treeList.length ? treeList : EMERGENCY_TREE, trees, small };
+  SG.set(map, out);
+  return out;
+}
 
 /** The scene square seen from a tile: hole {h (the square's half, m), m: [a, b, c, d, e, f] (tile metres → scene
  *  metres: sx = a x + b y + e, sy = c x + d y + f), ends?: [[sx, sy, cls, w?]] (the scene's road ends on its edge, w its drawn width)} →
@@ -188,8 +208,9 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
   // illustrative one of that family replaces it (catalog/infer.json furniture)
   const things = { pts: [], lines: [] }, nature = { measured: 0, modelled: 0, illustrative: 0 }, used = {}, dropped = {};
   // a tree without a mapped species: no archetype here; the draw picks the region's catalog tree (countrydraw.js
-  // streetTrees: the country layer's rule) and falls back to the plain shape k
-  const tree = (x, y, k) => [OLD_TREE[k % 3], null];
+  // streetTrees: the country layer's rule) and falls back to the catalog's stand-in tree shape list
+  const treeList = (rules?.groups || standInGroups(MAP)).treeList;
+  const tree = (x, y, k) => [treeList[k % treeList.length], null];
   const near = { trees: new Map(), poles: new Map(), lamps: new Map() }, cell = (x, y) => `${Math.floor(x / 20)},${Math.floor(y / 20)}`;
   const mark = (g, x, y) => { const m = near[g]; if (!m) return; const c = cell(x, y); (m.get(c) || m.set(c, []).get(c)).push(x, y); };
   const isNear = (g, x, y, d) => { const m = near[g]; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = m.get(`${Math.floor(x / 20) + i},${Math.floor(y / 20) + j}`); if (l) for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - y) < d) return true; } return false; };
@@ -216,7 +237,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
           for (let d = 0; d < L; d += 7) {
             const x = xy[i] + ((xy[i + 2] - xy[i]) * d) / L, y = xy[i + 1] + ((xy[i + 3] - xy[i + 1]) * d) / L;
             if (inBox(hole, x, y)) continue;
-            const [shape, sp] = a >= 0 ? [standIn(MAP, id)?.shape || "broad", id] : tree(x, y, 0);
+            const [shape, sp] = a >= 0 ? [standIn(MAP, id)?.shape || treeList[0], id] : tree(x, y, 0);
             things.pts.push([shape, x, y, 0, "measured", sp]); nature.measured++; mark("trees", x, y);
           }
         }
@@ -269,7 +290,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, rules = null } = {})
     zebras = crossingSpots(g, { keep: mine, road, rule: IF?.zebra || undefined });
     if (zebras.some((z) => z.src === "inferred")) used[IF?.zebra?.rule || "z.signal_approach"] = zebras.filter((z) => z.src === "inferred").length;
   }
-  for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
+  for (const [x, y, k] of trees) things.pts.push([treeList[k % treeList.length], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
   if (trees.length) used["f.landuse_trees"] = trees.length;
   // core/rules.js has the last word (the validator's probe)

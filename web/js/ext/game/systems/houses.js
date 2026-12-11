@@ -9,7 +9,7 @@ import { hidden } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, roofTex, COLONIAL_WIKI, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, prewarmPbr, roofTex, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
 import { free } from "../../../core/util.js";
@@ -162,7 +162,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     fillTanks(); tankM.computeBoundingSphere();
     scene.add(tankM);
   }
-  Object.assign(w, { roadD, tile, bgeo, facadeMats, block, fillTanks });
+  Object.assign(w, { roadD, tile, bgeo, facadeMats, block, fillTanks, prewarmPbr: (yieldFn) => prewarmPbr(facadeMats, yieldFn) });
   return {
     draw: tilesLod,
     setDay({ lit }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = lit * WINDOW_GLOW; }, // (windows with the lamps: systems/sky.js lit)

@@ -17,7 +17,7 @@ import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MA
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
-import { dress, kitPatch, relevel, dropPainted, rmBind } from "../assets.js";
+import { dress, kitPatch, relevel, dropPainted, rmBind, RMU, LODU, BATCHU } from "../assets.js";
 import { track } from "../look/shade.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { occupancy, SIG_R } from "../world/place.js";
@@ -56,6 +56,8 @@ export function createDetail(o) {
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
   // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
   const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
+  let pbrIdx = 0, rulesCache = null;
+  D.loadRules().then((r) => { rulesCache = r; }).catch(() => {});
   const tileFade = (m) => m;
   let lastTex = null;
   const mats = (() => {
@@ -75,7 +77,7 @@ export function createDetail(o) {
     const layer = { water: tileFade(flat(2, 0)), walk: tileFade(surfaced(flat(-2), SURF.paving)), kerb: tileFade(surfaced(flat(-3), SURF.slab)), road: tileFade(surfaced(flat(-4), SURF.asphalt)), mark: tileFade(flat(-6)) };
     const thing = tileFade(new MeshLambertMaterial({ vertexColors: true }));
     const wire = tileFade(new LineBasicMaterial({ vertexColors: true })), fence = tileFade(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
-    const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; tileFade(kit);
+    const kit = rmBind(new MeshLambertMaterial({ vertexColors: true })); kit.onBeforeCompile = kitPatch; kit.customProgramCacheKey = () => "kit"; kit.userData.gm = { ...kit.userData.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; tileFade(kit);
     const all = [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence, kit];
     for (const m of all) { delete m.userData.look; track(m); }
     return { fac, layer, thing, wire, fence, kit, all };
@@ -200,6 +202,7 @@ export function createDetail(o) {
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), built off-thread in worker.js (with synchronous sliced main-thread fallback when Worker is absent)
     if (rows.length) {
+      if (o.lodTier?.() !== "clean") while (pbrIdx < kinds.length) { kinds[pbrIdx++].map.userData.facadePbrInit?.(); yield "pbr"; }
       const w = worker();
       let useSync = !w;
       if (w) {
@@ -276,7 +279,7 @@ export function createDetail(o) {
     // region's kit models (countrydraw.js streetTrees: a mapped species' own, else the country layer's rule), the rest
     // (and a tree whose model is not in yet) as the archetype's stand-in, one InstancedMesh per shape and tile; the small
     // props in their own group, drawn only within SMALL_R of the camera
-    const TREE = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamboo"]), SMALL = new Set(["bench", "bin", "hydrant", "bollard", "sign", "shopfront", "kiosk", "shrine", "stop", "gate", "box_grey"]);
+    const { trees: TREE, small: SMALL } = rulesCache?.groups || D.standInGroups(rulesCache?.map);
     const treeAt = ([, x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3));
     let pts = p.things.pts;
     const kt = o.kitTrees?.();
@@ -414,6 +417,7 @@ export function createDetail(o) {
     busy = true;
     try {
       manP ??= D.loadManifest();
+      if (!rulesCache) rulesCache = await D.loadRules().catch(() => null);
       const m = await manP, z = m.tiling.z, H = m.tiling.half_m, s = (2 * H) / M_;
       stats.sources = m.sources || [];
       const sel = D.select(mx, my, R.r, z);

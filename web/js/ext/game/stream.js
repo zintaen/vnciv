@@ -122,7 +122,7 @@ export function createStream(world, o) {
   for (const sys of registered("tile")) sys.init?.(st);
   // the sea (and any missing tile) at 0 m under everything, following the eye
   const seaR = 30000;
-  const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
+  const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2, 16, 16).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
   sea.position.y = -base - 0.6; sea.renderOrder = -2; sea.userData.part = "sea"; root.add(sea); // (part: ext/atlas25d leaves it out: the 2D map shows where no tile is)
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
@@ -157,7 +157,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => endsW(), look: () => W?.look?.facadeMats, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
+      detail = Dm.createDetail({ root, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => endsW(), look: () => W?.look?.facadeMats, lodTier: () => W?.lodTier, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
@@ -274,7 +274,7 @@ export function createStream(world, o) {
     for (const v of tiles.values()) if (v.cells && v.died == null) for (const c of v.cells) relevel(c, Math.hypot(Math.max(c.x0 - mx, 0, mx - c.x0 - c.side), Math.max(c.y0 - my, 0, my - c.y0 - c.side))); // (the regional life's kit models cell by cell, as the street tiles')
     for (const [k, v] of tiles) {
       const f = fadeAt(v.born, v.died, tn);
-      for (const m of v.mats) { m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; }
+      for (const m of v.mats) { m.opacity = f; m.transparent = f < 1 || !!m.userData.fadeAlpha; m.depthWrite = f > 0.5 && !m.userData.fadeAlpha; }
       v.g.visible = f > 0;
       if (v.died != null && tn - v.died > FADE) { root.remove(v.g); drop(v.g); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
     }
@@ -297,18 +297,30 @@ export function createStream(world, o) {
   // real3: the country's air. Out on the country layer (past the scene square, walking) the haze thins and the view
   // reaches the far ranges (the z7/z5 rings: mountain silhouettes); back in a city, the city's haze. Eased, no pop.
   // AIR = [fog near, fog far] m; the camera's far plane follows the fog's far.
-  const AIR = [600, 20000]; // (the ranges 10–20 km off read as blue-grey silhouettes, RINGS.desk.far 20 km)
+  const AIR = [600, 20000], FAST = [350, 8000]; // (the ranges 10–20 km off read as blue-grey silhouettes, RINGS.desk.far 20 km)
   let air0 = null, airW = null;
   function air(mx, my, how, dt) {
     const sc = W?.scene, cam = W?.camera;
     if (!sc?.fog || !cam) return;
     if (airW !== W) { airW = W; air0 = { near: sc.fog.near, far: sc.fog.far, cfar: cam.far }; }
-    const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M), out = how === "walk" && Math.max(Math.abs(x), Math.abs(y)) > half + 300;
-    const [n1, f1] = out ? AIR : sc.userData.haze || [air0.near, air0.far], k = Math.min(1, dt * 0.8); // (back in the city: the hour's haze, systems/sky.js, not the one the scene was entered with)
-    if (Math.abs(sc.fog.far - f1) < 1 && Math.abs(sc.fog.near - n1) < 1) return;
-    sc.fog.near += (n1 - sc.fog.near) * k; sc.fog.far += (f1 - sc.fog.far) * k;
+    const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M), out = Math.max(Math.abs(x), Math.abs(y)) > half + 300;
+    const baseTarget = how === "air" ? AIR : how === "fast" ? (out ? AIR : FAST) : out ? AIR : (sc.userData.haze || [air0.near, air0.far]);
+    let [n1, f1] = sc.userData.fogTarget || baseTarget;
+    if (!sc.userData.fogTarget) {
+      const gy = W.ground ? W.ground(cam.position.x, -cam.position.z) : 0;
+      const camY = Math.max(0, cam.position.y - gy);
+      if (camY > 25) {
+        const u = Math.max(0, Math.min(1, (camY - 25) / 135)), alt = u * u * (3 - 2 * u);
+        const fAlt = Math.min(AIR[1], Math.max(f1, 6000 + camY * 40)), nAlt = Math.max(n1, Math.min(AIR[0], 150 + camY * 2.5));
+        n1 += (nAlt - n1) * alt; f1 += (fAlt - f1) * alt;
+      }
+    }
+    const k = Math.min(1, dt * 0.8); // (back in the city: the hour's haze, systems/sky.js, not the one the scene was entered with)
+    if (Math.abs(sc.fog.far - f1) >= 1 || Math.abs(sc.fog.near - n1) >= 1) {
+      sc.fog.near += (n1 - sc.fog.near) * k; sc.fog.far += (f1 - sc.fog.far) * k;
+    }
     const cf = Math.max(air0.cfar, sc.fog.far + 150);
-    if (Math.abs(cam.far - cf) > 20) { cam.far = cf; cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.far - cf) > 20 || cam.far < sc.fog.far + 149) { cam.far = cf; cam.updateProjectionMatrix(); }
   }
   let lastTn = null, gdoc = null, gtex = null, cover = null, coverP = null, stageNow = null;
   /** The vehmix region at map units (mx, my) (ground.js: the soils'; cover.js: the northern terraces). */

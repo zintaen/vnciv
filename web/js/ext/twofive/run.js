@@ -351,7 +351,7 @@ export function start(app) {
 
   M.register({
     id: "twofive", z: 95, belowLabels: true,
-    active: () => shown > 0 && !M.idle && (cap ? cap.due() : true),
+    active: () => shown > 0 && !M.idle && (app.atlas25d?.stats.alpha > 0.05 || (cap ? cap.due() : true)),
     draw(ctx) {
       if (!frame.on || !L) return;
       const r = L.end();

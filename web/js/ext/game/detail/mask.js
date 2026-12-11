@@ -4,6 +4,35 @@
 // world positions are taken back to it by the scene's frame (logic.js frameOf: uDetM0/1 = world xz → map xz).
 import { Vector3, Vector4 } from "../../../vendor/three/three.module.js";
 
+export function cloneGm(gm) {
+  if (!gm || typeof gm !== "object") return gm;
+  const out = {};
+  for (const k of Object.keys(gm)) {
+    const d = Object.getOwnPropertyDescriptor(gm, k);
+    if (d && (d.get || d.set)) Object.defineProperty(out, k, d);
+    else if (k === "facadePbr" && gm.facadePbr && typeof gm.facadePbr === "object") out.facadePbr = cloneGm(gm.facadePbr);
+    else out[k] = gm[k];
+  }
+  return out;
+}
+
+export function preserveGm(m) {
+  if (!m || m.clone?.__preservesGm) return m;
+  const baseClone = m.clone;
+  function cloneWithGm() {
+    const gm = this.userData?.gm;
+    if (gm) delete this.userData.gm;
+    let out;
+    try { out = baseClone.call(this); }
+    finally { if (gm) (this.userData ||= {}).gm = gm; }
+    if (gm) (out.userData ||= {}).gm = cloneGm(gm);
+    return preserveGm(out);
+  }
+  cloneWithGm.__preservesGm = true;
+  m.clone = cloneWithGm;
+  return m;
+}
+
 export const MAXR = 24; // boxes the shader tests
 export const DET = { uDet: { value: Array.from({ length: MAXR }, () => new Vector4(0, 0, 0, 0)) }, uDetN: { value: 0 },
   uDetM0: { value: new Vector3(1, 0, 0) }, uDetM1: { value: new Vector3(0, 1, 0) } };
@@ -31,5 +60,6 @@ export function masked(m, how) {
     }
   };
   m.customProgramCacheKey = () => `det-${how}`;
-  return m;
+  m.userData.gm = { ...m.userData.gm, masked: { how, det: DET } };
+  return preserveGm(m);
 }

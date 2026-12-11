@@ -138,7 +138,13 @@ function lotsAt(Rpx, only = null) {
       : C.latticeSlots(city, cell, grid.cx(cell), grid.cy(cell), R, grid, H.built, w, s).map((q) => ({ ...q, R: r, Rpx: Rpx * C.CITY_SUB }));
     for (const t of tiles) {
       const L = C.cityLayout(t.city, t.seed, t.R, t.Rpx, t.lay), e = [[0, 0], [0, -L.bh], [0, L.bh], [-1.732 * L.bh, 0], [1.732 * L.bh, 0]]; // (the block's middle and corners)
-      for (const l of L.lots) out.push({ x: t.x + l.x, y: t.y + l.y, type: l.type, city: real, pts: e.map(([a, b]) => [t.x + l.x + a, t.y + l.y + b]) });
+      const kw = Math.max(0.9 / s, L.L * 0.05), h = L.half;
+      const e9 = [[0, 0], [0, -h], [0, h], [-h * 1.732, 0], [h * 1.732, 0], [-0.866 * h, -0.5 * h], [0.866 * h, -0.5 * h], [-0.866 * h, 0.5 * h], [0.866 * h, 0.5 * h]];
+      for (const l of L.lots) out.push({
+        x: t.x + l.x, y: t.y + l.y, type: l.type, city: real, pad: h + kw,
+        pts: e.map(([a, b]) => [t.x + l.x + a, t.y + l.y + b]),
+        kerbPts: e9.map(([a, b]) => [t.x + l.x + a, t.y + l.y + b]),
+      });
     }
   }
   return out;
@@ -175,7 +181,9 @@ function lotsAt(Rpx, only = null) {
     const s = Rpx / R;
     for (const l of lotsAt(Rpx)) {
       lots++;
-      if (l.pts.some(([x, y]) => W.waterDrawnAt(w, x, y, s))) { wet++; at.push([Rpx, l.city.id, +l.x.toFixed(1), +l.y.toFixed(1)]); }
+      if (l.pts.some(([x, y]) => W.waterDrawnAt(w, x, y, s)) || l.kerbPts.some(([x, y]) => W.waterDrawnAt(w, x, y, s, l.pad))) {
+        wet++; at.push([Rpx, l.city.id, +l.x.toFixed(1), +l.y.toFixed(1)]);
+      }
     }
     const H = C.cityHexes(w, Rpx);
     for (const rv of w.raw.rivers) {
@@ -185,6 +193,15 @@ function lotsAt(Rpx, only = null) {
         if (!H.built.has(grid.cellAt(x, y)) || !(W.riverHalfWidthAt(w, x, y, s) > 0)) continue;
         pts++;
         if (C.cityGroundAt(w, x, y, Rpx) !== 0) { onArt++; at.push([Rpx, "ribbon", +x.toFixed(1), +y.toFixed(1)]); }
+      }
+    }
+  }
+  for (const [cx, cy, scales] of [[4131, 1511, [25, 40]], [4626, 7232, [14, 25]]]) {
+    for (const s of scales) {
+      const Rpx = s * R;
+      for (const l of lotsAt(Rpx, ["HN", "SG"])) {
+        if (Math.hypot(l.x - cx, l.y - cy) > 40) continue;
+        if (l.kerbPts.some(([x, y]) => W.waterDrawnAt(w, x, y, s, l.pad))) { wet++; at.push([s, "kerb", +l.x.toFixed(1), +l.y.toFixed(1)]); }
       }
     }
   }

@@ -188,9 +188,79 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     #include <colorspace_fragment>
   }`;
 
+const microYield = () => new Promise((r) => setTimeout(r, 0));
+const compiledCache = new WeakMap(); // renderer -> Set<string> of compiled (material, variant, target) keys
+
+function variantKey(o, m, rtKey) {
+  const g = o.geometry?.attributes;
+  return `${m?.id ?? "m"}|${rtKey}|${o.isInstancedMesh ? 1 : 0}|${o.isBatchedMesh ? 1 : 0}|${o.isSkinnedMesh ? 1 : 0}|${g?.color ? 1 : 0}|${g?.uv ? 1 : 0}|${g?.normal ? 1 : 0}`;
+}
+
+/** Compile visible scene renderables whose (material, geometry-variant, target) hasn't been compiled yet, in time-sliced turns. */
+export async function compileSliced(renderer, scene, camera, yieldFn = microYield, cancelled = null, sliceMs = 6) {
+  if (!renderer || !scene || !camera) return;
+  const hasParallel = !!renderer.extensions?.has?.("KHR_parallel_shader_compile");
+  if (typeof renderer.compile === "function" && scene.traverseVisible) {
+    let seen = compiledCache.get(renderer);
+    if (!seen) compiledCache.set(renderer, (seen = new Set()));
+    const rt = renderer.getRenderTarget?.() ?? null;
+    const rtKey = rt ? (rt.uuid || "rt") : "screen";
+    const objs = [];
+    const queued = new Set();
+    scene.traverseVisible((o) => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const keys = [];
+      for (const m of mats) {
+        if (!m) continue;
+        const k = variantKey(o, m, rtKey);
+        if (!seen.has(k) && !queued.has(k)) keys.push(k);
+      }
+      if (!keys.length) return;
+      for (const k of keys) queued.add(k);
+      objs.push([o, keys]);
+    });
+    if (hasParallel && typeof renderer.compileAsync === "function") {
+      const batch = [];
+      let sliceCount = 0, t0 = performance.now();
+      for (let i = 0; i < objs.length; i++) {
+        if (cancelled?.()) return;
+        if (sliceCount > 0 && (sliceCount >= 6 || performance.now() - t0 >= sliceMs)) {
+          await yieldFn();
+          if (cancelled?.()) return;
+          renderer.setRenderTarget?.(rt);
+          sliceCount = 0;
+          t0 = performance.now();
+        }
+        const [o, keys] = objs[i];
+        sliceCount++;
+        batch.push(renderer.compileAsync(o, camera, scene).then(() => { for (const k of keys) seen.add(k); }));
+      }
+      if (batch.length) await Promise.all(batch);
+      return;
+    }
+    let t0 = performance.now();
+    for (let i = 0; i < objs.length; i++) {
+      if (cancelled?.()) return;
+      if (i > 0 && performance.now() - t0 >= sliceMs) {
+        await yieldFn();
+        if (cancelled?.()) return;
+        renderer.setRenderTarget?.(rt);
+        t0 = performance.now();
+      }
+      const [o, keys] = objs[i];
+      renderer.compile(o, camera, scene);
+      for (const k of keys) seen.add(k);
+    }
+  } else if (typeof renderer.compileAsync === "function") {
+    await renderer.compileAsync(scene, camera);
+  }
+}
+
 /**
- * The chain for `renderer`. Returns {render(scene, camera, focus, labels), setSize(w, h), setNight(f), setSun(dir, up),
- * setFx(o), dispose()}; focus = the camera's distance to the player (m), labels = draw layer 1 after the chain.
+ * The chain for `renderer`. Returns {render(scene, camera, focus, labels), compileAsync(renderer, scene, camera, yieldFn),
+ * setSize(w, h), setNight(f), setSun(dir, up), setFx(o), dispose()}; focus = the camera's distance to the player (m),
+ * labels = draw layer 1 after the chain.
  */
 export function postChain(renderer) {
   const tri = new BufferGeometry();
@@ -292,6 +362,51 @@ export function postChain(renderer) {
         renderer.autoClear = ac; renderer.shadowMap.autoUpdate = sm; scene.background = bg;
       }
       camera.layers.enableAll();
+    },
+    async compilePending(r = renderer, scene, camera, yieldFn = microYield, cancelled = null, sliceMs = 6) {
+      if (!r || !scene || !camera) return;
+      const prevRT = r.getRenderTarget?.() ?? null;
+      const prevMask = camera.layers.mask;
+      try {
+        camera.layers.set(0);
+        const rp = r.properties?.get(sceneRT);
+        if (rp) rp.__useRenderToTexture = false;
+        r.setRenderTarget?.(sceneRT);
+        await compileSliced(r, scene, camera, yieldFn, cancelled, sliceMs);
+      } finally {
+        camera.layers.mask = prevMask;
+        r.setRenderTarget?.(prevRT);
+      }
+    },
+    async compileAsync(r = renderer, scene, camera, yieldFn = microYield, cancelled = null) {
+      if (!r || !scene || !camera) return;
+      const prevRT = r.getRenderTarget?.() ?? null;
+      const prevMask = camera.layers.mask;
+      const hasParallel = !!r.extensions?.has?.("KHR_parallel_shader_compile");
+      try {
+        camera.layers.set(0);
+        const rp = r.properties?.get(sceneRT);
+        if (rp) rp.__useRenderToTexture = false;
+        r.setRenderTarget?.(sceneRT);
+        await compileSliced(r, scene, camera, yieldFn, cancelled, 6);
+        if (cancelled?.()) return;
+        down.uniforms.src.value ||= sceneRT.texture;
+        up.uniforms.src.value ||= b32.texture;
+        aoBlur.uniforms.tAO.value ||= aoRT.texture;
+        const passes = [[down, h2], [up, b16], [ao, aoRT], [aoBlur, aoRT2], [comp, null]];
+        for (const [m, target] of passes) {
+          if (cancelled?.()) return;
+          await yieldFn();
+          if (cancelled?.()) return;
+          quad.material = m;
+          r.setRenderTarget?.(target);
+          if (hasParallel && typeof r.compileAsync === "function") await r.compileAsync(quad, cam);
+          else r.compile?.(quad, cam);
+        }
+      } finally {
+        camera.layers.mask = prevMask;
+        r.setRenderTarget?.(prevRT);
+      }
     },
     dispose() { for (const x of [sceneRT, aoRT, aoRT2, h2, h4, b8, b16, b32, down, up, ao, aoBlur, comp, tri]) x?.dispose(); sceneRT.depthTexture.dispose(); },
   };

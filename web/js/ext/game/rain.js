@@ -3,6 +3,7 @@
 // streaks fall (illustrative density), nothing drawn at 0.
 import { BufferAttribute, BufferGeometry, Color, LineSegments, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3 } from "../../vendor/three/three.module.js";
 import { rng } from "../../core/util.js";
+import { preserveGm } from "./detail/mask.js";
 
 const BOX = 40, TOP = 26, FALL = 14, LEN = 0.9; // m around / above the camera; m/s; streak length (m)
 
@@ -50,7 +51,8 @@ export function createRain(scene, camera) {
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(pos, 3));
   geo.setAttribute("aEnd", new BufferAttribute(end, 1));
-  const mat = new ShaderMaterial({
+  const mat = preserveGm(new ShaderMaterial({
+    userData: { gm: { rain: true } },
     uniforms: UniformsUtils.merge([UniformsLib.fog, {
       uTime: { value: 0 },
       uCenter: { value: new Vector3() },
@@ -63,7 +65,7 @@ export function createRain(scene, camera) {
     transparent: true,
     depthWrite: false,
     fog: true,
-  });
+  }));
   const lines = new LineSegments(geo, mat);
   lines.frustumCulled = false; lines.visible = false; lines.renderOrder = 5;
   scene.add(lines);

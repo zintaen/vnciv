@@ -15,7 +15,7 @@ SENT = "__sent.filter((m) => m.t === 'tag').map((m) => m.a + (m.to ? ':' + m.to 
 
 def steps(challenge):
     return [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
-            ("js", ROOM), ("until", "__game.peers.get('zz000001')?.g.visible", 10000),
+            ("js", ROOM), ("until", "__game.peers.get('zz000001')?.g.visible", 20000),
             *challenge,
             ("save", "asked", SENT),
             # a challenge arrives: the card, Y accepts
@@ -23,10 +23,10 @@ def steps(challenge):
             ("save", "card", f"[!{Q}('.gm-chaseask').hidden, {Q}('.gm-chaseask').querySelectorAll('button').length]"),
             ("key", "y"), ("until", "__sent.some((m) => m.a === 'yes')", 10000),
             ("save", "yes", f"[{SENT}, {Q}('.gm-chaseask').hidden]"),
-            # the game: this player is "it"; after the 3 s grace the touch (2 m) is sent
+            # the game: this player is "it"; after the 3 s grace the touch (2 m) is sent (3 s grace + SwiftShader's ~7-8 s post-kitLife shader compile flush takes ~11-12 s on main and head alike)
             ("js", "__game.hooks('tag', {t: 'tag', a: 'go', w: 'zz000001', name: 'Bình', it: true, left: 90000})"),
             ("save", "go", f"[!{Q}('.gm-chase').hidden, /1:30|1:29/.test({Q}('.gm-chase').textContent), {SENT}]"),
-            ("until", "__sent.some((m) => m.a === 'hit')", 10000),
+            ("until", "__sent.some((m) => m.a === 'hit')", 30000),
             ("js", "__game.hooks('tag', {t: 'tag', a: 'it', it: false, left: 60000})"),
             ("save", "it", f"[__game.tag.it, /1:00|0:59/.test({Q}('.gm-chase').textContent)]"),
             ("js", "__game.hooks('tag', {t: 'tag', a: 'end', s: 'left', name: 'Bình'})"),
@@ -39,7 +39,7 @@ EXPECT = ("S.asked === 'ask:zz000001' && S.card.join() === 'true,2' && S.yes[0] 
           " || (console.log(JSON.stringify(S)), false)")
 CHECKS = [
     dict(name="tag: T (the prompt \"Challenge Bình to tag\") challenges the player 2 m away; a challenge's card, Y accepts; the chaser's clock; a touch is sent after the grace; \"it\" passes; a leave ends it",
-         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 10000), ("key", "t"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
+         url="#game=hn", init=SAVE, ready="!!window.__app", steps=steps([("until", f"!{Q}('.gm-prompt').hidden && /Bình/.test({Q}('.gm-prompt').textContent)", 20000), ("key", "t"), ("until", "__sent.some((m) => m.a === 'ask')", 10000)]), expect=EXPECT),
 ]
 # another player is drawn as the locals are (mode.js addPeer: live.js figure, the characters' own model and rig, painted
 # by their look), not the translucent procedural avatar; the name plate stays. The peer here has the player's own look,

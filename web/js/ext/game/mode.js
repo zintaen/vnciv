@@ -335,22 +335,22 @@ class Session {
       await nextTurn();
       if (stop()) return;
       await w.compilePending?.(nextTurn, stop, 6);
+      if (stop()) return;
       try {
         const A = await kitA;
         const packs = late.filter((p) => p !== "boats" || C.rivers?.length);
-        for (const p of packs) {
-          await afterFrame();
+        const ps = packs.map((p) => A.loadPack(p));
+        for (const pr of ps) {
+          await pr;
+          await nextTurn();
           if (stop()) return;
-          await A.loadPack(p);
         }
-        await afterFrame();
-        if (stop()) return;
         w.kitLife();
         await nextTurn();
         if (stop()) return;
         await w.compilePending?.(nextTurn, stop, 6);
         if (!stop()) this.kick();
-        await afterFrame();
+        await nextTurn();
         if (!stop()) await w.compilePending?.(nextTurn, stop, 6);
       } catch (e) { console.warn("game: late kit", e); }
     });

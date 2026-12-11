@@ -111,9 +111,9 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-set[hidden] { display: none; opacity: 0; transform: translateY(-8px) scale(.98); }
 @starting-style { .gm-set { opacity: 0; transform: translateY(-8px) scale(.98); } }
 .gm-settitle { margin: 0 0 14px; font: 400 12px var(--sans, system-ui); letter-spacing: .34em; text-transform: uppercase; color: var(--hud-ink); opacity: .72; }
-.gm-set .gm-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0; margin: 0 0 12px; border: 0; border-bottom: 1px solid rgba(246,238,242,.14); }
-.gm-set .gm-tabs .gm-tab { flex: none; font-size: 11px; font-weight: 400; letter-spacing: .22em; padding: 6px 0 9px; margin-right: 18px; border-radius: 0; background: none; border: 0; border-bottom: 1px solid transparent; }
-html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; } html:lang(vi) .gm-set .gm-tabs .gm-tab { letter-spacing: .1em; margin-right: 0; } /* (the longer vi names: the four tabs on one line) */
+.gm-set .gm-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: space-between; gap: 4px; margin: 0 0 12px; border: 0; border-bottom: 1px solid rgba(246,238,242,.14); }
+.gm-set .gm-tabs .gm-tab { flex: none; font-size: 10px; font-weight: 400; letter-spacing: .12em; padding: 6px 0 9px; margin-right: 0; white-space: nowrap; border-radius: 0; background: none; border: 0; border-bottom: 1px solid transparent; }
+html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; gap: 4px; } html:lang(vi) .gm-set .gm-tabs .gm-tab { font-size: 10px; letter-spacing: .04em; margin-right: 0; } /* (the longer vi names: the five tabs on one line) */
 .gm-set { scrollbar-width: none; } /* (the reference's panel scrolls with no bar beside the tabs) */
 .gm-set .gm-tabbody h4 { margin: 14px 0 6px; font-size: 10px; font-weight: 400; letter-spacing: .26em; opacity: .62; color: var(--hud-ink); }
 .gm-set .gm-krow > span, .gm-set .gm-srow { font-size: 14px; font-weight: 300; }

@@ -1080,107 +1080,183 @@ def old_house(A):
 
 
 # ======================================================== craft stations ================================================
-@asset("workbench", PACK, note="a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m")
+@asset("workbench", PACK, wear=0.35, note="bàn thợ mộc: laminated hardwood workbench with mortised trestle legs, wood vise, plane, chisel & stacked planks, ~2 m")
 def workbench(A):
-    bxy(A, 2.0, 0.12, 0.8, 0, 0.7, 0, "#8a5a2e")
-    for x in (-0.8, 0.8):
-        bxy(A, 0.1, 0.7, 0.7, x, 0, 0, WOODC)
-    bxy(A, 1.5, 0.05, 0.35, -0.1, 0.82, 0.05, "#d9b87a")
-    bxy(A, 0.3, 0.06, 0.1, 0.65, 0.82, 0.15, "#9a9ea3")
+    _nt(A, 2.0, 0.11, 0.80, 0, 0.70, 0, "#d8c0a0", "go_lim", "heritage", bev=0.01)
+    for x in (-0.82, 0.82):
+        for z in (-0.28, 0.28):
+            _nm(A, 0.09, 0.70, 0.09, x, 0.0, z, "wood_dark", bev=0.008)
+        _nm(A, 0.08, 0.09, 0.64, x, 0.20, 0, "wood_dark")
+        _nm(A, 0.08, 0.08, 0.64, x, 0.62, 0, "wood_dark")
+    _nm(A, 1.72, 0.06, 0.10, 0, 0.22, 0, "wood_dark")
+    _nm(A, 1.50, 0.035, 0.56, 0, 0.26, 0, "wood")
+    # Front woodworker vise + screw handle
+    _nm(A, 0.28, 0.12, 0.06, 0.62, 0.69, 0.43, "wood_dark", bev=0.008)
+    A.add(cyl(0.014, 0.014, 0.26, 6), "alu", M(0.62, 0.75, 0.48, 0, 0, pi / 2))
+    # Plank being planed + hand plane + chisel
+    _nm(A, 1.48, 0.045, 0.34, -0.1, 0.81, 0.05, "bamboo", bev=0.005)
+    _nm(A, 0.28, 0.06, 0.09, 0.22, 0.855, 0.08, "wood_dark", bev=0.008)
+    _nm(A, 0.05, 0.07, 0.02, 0.22, 0.89, 0.08, "steel", bev=0.003)
+    _nm(A, 0.03, 0.025, 0.24, 0.65, 0.81, 0.15, "steel")
+    _nm(A, 0.04, 0.04, 0.11, 0.65, 0.81, 0.0, "wood_dark", bev=0.006)
     for k in range(3):
-        bxy(A, 1.6, 0.06, 0.2, 0, 0.0 + k * 0.07, 0.75, "#c9a06a")
+        _nm(A, 1.62, 0.055, 0.22, 0, 0.0 + k * 0.06, 0.75, "bamboo" if k % 2 else "wood", bev=0.005)
 
 
-@asset("basket_pile", PACK, note="a stack of woven bamboo baskets and a few strips, ~1 m")
+@asset("basket_pile", PACK, wear=0.35, note="đống thúng sọt: woven bamboo baskets with rolled rims & stacked bamboo strips, ~1 m")
 def basket_pile(A):
     for i, (x, z, y) in enumerate([(-0.4, 0, 0), (0.4, 0.05, 0), (0, -0.1, 0.38), (0.1, 0.55, 0), (-0.55, 0.5, 0)]):
-        A.add(lathe([(0.3, 0), (0.42, 0.18), (0.4, 0.36)], 8), ["#d9b45a", "#c9a24a"][i % 2], M(x, y, z))
+        A.add_trim(lathe([(0.0, 0.01), (0.30, 0.01), (0.42, 0.18), (0.40, 0.36)], 12), "#ffffff",
+                   {"band": "phen_tre", "sheet": "highland"}, M(x, y, z))
+        A.add(lathe([(0.37, 0.34), (0.42, 0.34), (0.42, 0.38), (0.37, 0.38)], 12), "bamboo_old" if i % 2 else "rattan", M(x, y, z))
     for k in range(5):
-        bxy(A, 0.04, 0.03, 1.2, -1.0 + k * 0.1, 0, 0.3, "#c9a85a")
+        _nm(A, 0.045, 0.025, 1.2, -1.0 + k * 0.08, 0.0, 0.3, "bamboo" if k % 2 else "bamboo_old")
+    _nm(A, 0.42, 0.045, 0.06, -0.84, 0.01, 0.3, "rattan")
 
 
-@asset("drying_rack", PACK, note="giàn phơi: a bamboo frame with hanging sheets (noodles, paper, rice paper), ~2 m")
+@asset("drying_rack", PACK, wear=0.25, note="giàn phơi: lashed bamboo A-frame drying rack with hanging rice-paper/noodle sheets, ~2 m")
 def drying_rack(A):
     for x in (-1.2, 1.2):
-        A.add(cyl(0.03, 0.04, 2.0, 4), "#8a6a4a", M(x, 1.0, 0, 0, 0, 0))
-        A.add(cyl(0.03, 0.04, 1.2, 4), "#8a6a4a", M(x, 0.5, -0.4, 0.5, 0, 0))
+        A.add(cyl(0.032, 0.042, 2.02, 8), "bamboo", M(x, 1.01, 0))
+        A.add(cyl(0.028, 0.036, 1.25, 8), "bamboo_old", M(x, 0.52, -0.40, 0.52, 0, 0))
+        for y in (1.2, 1.7):
+            A.add(box(0.08, 0.07, 0.08), "rattan", M(x, y, 0))
     for y in (1.2, 1.7):
-        A.add(cyl(0.025, 0.025, 2.5, 4), "#8a6a4a", M(0, y, 0, 0, 0, pi / 2))
+        A.add(cyl(0.026, 0.026, 2.54, 8), "bamboo", M(0, y, 0, 0, 0, pi / 2))
     for k in range(10):
-        bxy(A, 0.16, 0.7, 0.02, -1.0 + k * 0.22, 0.95 if k % 2 else 0.5, 0.0, "#f1ece0")
+        x = -1.0 + k * 0.22
+        y0 = 0.95 if k % 2 else 0.48
+        _nm(A, 0.16, 0.72, 0.018, x, y0, 0.02, "canvas", bev=0.004)
+        _nm(A, 0.18, 0.025, 0.028, x, y0 + 0.70, 0.02, "bamboo_old")
 
 
-@asset("incense_fan", PACK, note="a fan of drying incense sticks (red and yellow) on a ground sheet, ~2 m")
+@asset("incense_fan", PACK, wear=0.2, note="bó hương xòe: fan of drying red and yellow incense sticks on a woven bamboo mat, ~2 m")
 def incense_fan(A):
-    bxy(A, 2.4, 0.03, 1.6, 0, 0, 0.2, "#c9a06a")
+    _nt(A, 2.4, 0.035, 1.6, 0, 0.0, 0.2, "#ffffff", "phen_tre", "highland", bev=0.006)
+    A.add(cyl(0.18, 0.22, 0.08, 12), "bamboo_old", M(0, 0.05, -0.35))
     for k in range(24):
         a = -1.25 + 2.5 * k / 23
-        A.add(box(0.035, 0.03, 1.6), "#c4302b" if k % 3 else "#e0b030", M(sin(a) * 0.75, 0.05, cos(a) * 0.6 - 0.2, 0, a, 0))
+        mx, mz = sin(a) * 0.75, cos(a) * 0.6 - 0.2
+        A.add(box(0.032, 0.028, 1.22), "sign_red" if k % 3 else "sign_yellow", M(mx + sin(a) * 0.19, 0.055, mz + cos(a) * 0.19, 0, a, 0))
+        A.add(box(0.024, 0.024, 0.40), "bamboo", M(mx - sin(a) * 0.58, 0.052, mz - cos(a) * 0.58, 0, a, 0))
+    _nm(A, 0.24, 0.05, 0.10, 0, 0.05, -0.35, "rattan")
 
 
-@asset("jar_row", PACK, note="a row of five big glazed jars (fish sauce, shrimp paste) with round lids, ~1 m")
+@asset("jar_row", PACK, wear=0.35, note="hàng chum nước mắm: five glazed fermentation jars with terracotta/wooden lids on timber sleepers, ~1 m")
 def jar_row(A):
+    for z in (-0.18, 0.18):
+        _nm(A, 3.05, 0.04, 0.10, 0, 0.0, z, "wood_dark")
     for i in range(5):
         x = (i - 2) * 0.62
-        A.add(lathe([(0.0, 0), (0.22, 0), (0.3, 0.2), (0.32, 0.5), (0.22, 0.85), (0.2, 0.9)], 8), "#7a4a2a", M(x, 0, 0))
-        A.add(cyl(0.26, 0.26, 0.08, 8), "#c9a06a", M(x, 0.93, 0))
+        A.add(lathe([(0.0, 0.04), (0.21, 0.04), (0.30, 0.22), (0.32, 0.52), (0.23, 0.84), (0.25, 0.89), (0.20, 0.90), (0.18, 0.85), (0, 0.85)], 14),
+              "ceramic_glaze", M(x, 0, 0))
+        A.add(cyl(0.265, 0.265, 0.06, 12), "terracotta" if i % 2 else "wood_weathered", M(x, 0.93, 0))
+        A.add(cyl(0.04, 0.04, 0.04, 8), "wood_dark", M(x, 0.97, 0))
 
 
-@asset("kiln", PACK, note="lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m")
+@asset("kiln", PACK, wear=0.45, note="lò gạch / lò gốm: brick-domed village kiln with tall chimney, arched glowing hearth & stacked bricks, ~4 m")
 def kiln(A):
-    bxy(A, 2.6, 0.8, 2.6, 0, 0, 0, "#a8512f")
-    A.add(sphere(1.4, 10, 5, y0=0), "#a8512f", M(0, 0.8, 0))
-    cyy(A, 0.3, 0.4, 3.2, 0.6, 0.8, -0.5, "#7d4a35", 8)
-    bxy(A, 0.8, 0.6, 0.06, 0, 0.2, 1.31, "#ff9a3c")
+    _nt(A, 2.6, 0.85, 2.6, 0, 0.0, 0, "#ffffff", "gach_bat_trang", "heritage", bev=0.015)
+    _nt(A, 2.74, 0.12, 2.74, 0, 0.82, 0, "#d8d0c0", "be_da_cham", "heritage", bev=0.01)
+    A.add(sphere(1.38, 16, 8, y0=0), "brick", M(0, 0.88, 0))
+    # Tapered chimney + brick bands + cap
+    cyy(A, 0.28, 0.40, 3.15, 0.6, 0.85, -0.5, "brick", 12)
+    cyy(A, 0.34, 0.34, 0.10, 0.6, 3.92, -0.5, "terracotta", 12)
+    # Arched firebox surround + glowing hearth embers
+    for sx in (-0.50, 0.50):
+        _nm(A, 0.18, 0.72, 0.22, sx, 0.0, 1.32, "terracotta", bev=0.01)
+    _nm(A, 1.18, 0.16, 0.24, 0, 0.72, 1.32, "terracotta", bev=0.012)
+    _nm(A, 0.80, 0.56, 0.06, 0, 0.14, 1.31, "#ff9a3c")
+    # Stacked fired bricks & two clay vessels outside
     for k in range(6):
-        bxy(A, 0.4, 0.2, 0.3, -1.0 + 0.4 * k, 0, 1.9, "#c9622e")
+        _nm(A, 0.36, 0.18, 0.28, -1.0 + 0.4 * k, 0.0, 1.92, "terracotta", bev=0.008)
+        if k % 2 == 0:
+            _nm(A, 0.34, 0.16, 0.26, -1.0 + 0.4 * k, 0.18, 1.92, "brick", bev=0.008)
 
 
-@asset("loom", PACK, note="khung cửi: a wooden loom frame with a stretched warp, a half-woven red cloth and the bench, ~2 m")
+@asset("loom", PACK, wear=0.25, note="khung cửi: hardwood weaving loom with heddles, warp yarns, shuttle & half-woven brocade cloth, ~2 m")
 def loom(A):
     for sx in (-1, 1):
-        bxy(A, 0.12, 1.6, 0.12, sx * 0.9, 0, 0, WOODC)
-        bxy(A, 0.12, 0.12, 1.6, sx * 0.9, 0.5, 0, WOODC)
-    bxy(A, 1.9, 0.1, 0.1, 0, 1.55, -0.7, WOODC)
-    bxy(A, 1.7, 0.03, 1.4, 0, 0.9, 0.1, "#c92a5a")
-    bxy(A, 1.7, 0.5, 0.1, 0, 0.2, 0.9, "#e8d8b0")
+        _nt(A, 0.12, 1.62, 0.12, sx * 0.9, 0.0, 0.0, "#d8b494", "go_lim", "heritage", bev=0.008)
+        _nt(A, 0.11, 1.40, 0.11, sx * 0.9, 0.0, -0.72, "#d8b494", "go_lim", "heritage", bev=0.008)
+        _nm(A, 0.10, 0.10, 1.64, sx * 0.9, 0.50, 0.0, "wood_dark", bev=0.006)
+        _nm(A, 0.09, 0.09, 0.78, sx * 0.9, 1.48, -0.36, "wood_dark", bev=0.006)
+    _nt(A, 1.92, 0.10, 0.10, 0, 1.54, -0.72, "#d8b494", "go_lim", "heritage", bev=0.006)
+    _nm(A, 1.90, 0.10, 0.10, 0, 1.54, 0.0, "wood_dark", bev=0.006)
+    # Cloth beam + warp roller + heddle bars
+    A.add(cyl(0.06, 0.06, 1.78, 10), "wood", M(0, 0.92, 0.72, 0, 0, pi / 2))
+    A.add(cyl(0.07, 0.07, 1.78, 10), "wood_dark", M(0, 0.92, -0.68, 0, 0, pi / 2))
+    _nm(A, 1.70, 0.04, 0.04, 0, 1.18, -0.04, "bamboo")
+    for k in range(5):
+        A.add(cyl(0.005, 0.005, 0.34, 4), "rattan", M(-0.68 + k * 0.34, 1.04, -0.04))
+    # Woven red fabric (front) + raw cream warp strands (back) + wooden shuttle
+    _nm(A, 1.66, 0.028, 0.72, 0, 0.90, 0.38, "wood_lacquer_red", bev=0.004)
+    _nm(A, 1.66, 0.032, 0.06, 0, 0.905, 0.05, "gold_leaf")
+    _nm(A, 1.66, 0.02, 0.68, 0, 0.90, -0.34, "canvas")
+    _nm(A, 0.24, 0.035, 0.055, 0.32, 0.935, 0.12, "wood", bev=0.01)
+    # Weaver's timber bench
+    _nm(A, 1.70, 0.07, 0.24, 0, 0.45, 0.88, "wood", bev=0.006)
+    for sx in (-0.75, 0.75):
+        _nm(A, 0.09, 0.45, 0.20, sx, 0.0, 0.88, "wood_dark")
 
 
-@asset("salt_heap", PACK, note="muối: two white salt mounds and a wooden barrow, ~1.5 m")
+@asset("salt_heap", PACK, wear=0.25, note="đống muối: glistening crystal salt mounds with timber wheelbarrow & bamboo rake, ~1.5 m")
 def salt_heap(A):
     for x, z, r in ((-0.5, 0, 0.8), (0.55, 0.25, 0.55)):
-        A.add(cone(r, r * 1.1, 9), "#f4f4f0", M(x, r * 0.55, z))
-    bxy(A, 0.6, 0.2, 0.9, 1.1, 0.35, -0.5, "#8a5a2e")
-    A.add(cyl(0.22, 0.22, 0.05, 8), WOODC, M(1.1, 0.22, -0.2, 0, 0, pi / 2))
+        A.add(lathe([(r, 0), (r * 0.78, r * 0.35), (r * 0.35, r * 0.82), (0, r * 1.10)], 14), "#f4f4f0", M(x, 0, z))
+    # Wooden wheelbarrow
+    _nm(A, 0.60, 0.22, 0.90, 1.1, 0.34, -0.5, "wood", bev=0.015)
+    for sx in (-0.24, 0.24):
+        A.add(box(0.05, 0.05, 1.32), "wood_dark", M(1.1 + sx, 0.36, -0.68, 0.16, 0, 0))
+        _nm(A, 0.05, 0.34, 0.05, 1.1 + sx, 0.0, -0.88, "wood_dark")
+    A.add(cyl(0.22, 0.22, 0.055, 12), "steel_dark", M(1.1, 0.22, -0.15, 0, 0, pi / 2))
+    A.add(cyl(0.16, 0.16, 0.065, 10), "wood_dark", M(1.1, 0.22, -0.15, 0, 0, pi / 2))
+    # Bamboo rake leaning on the large salt pile
+    A.add(cyl(0.015, 0.018, 1.45, 6), "bamboo", M(-0.1, 0.62, 0.55, 0.45, 0, -0.3))
+    _nm(A, 0.48, 0.04, 0.06, 0.12, 0.04, 0.24, "bamboo_old")
 
 
-@asset("still", PACK, note="a rice-spirit / sugar still: a copper pot on a clay stove with a condenser pipe and a jar, ~1.6 m")
+@asset("still", PACK, wear=0.35, note="nồi nấu rượu: brick stove with brass/copper alembic dome, stainless condenser & glazed receiver jar, ~1.6 m")
 def still(A):
-    bxy(A, 1.0, 0.5, 0.9, 0, 0, 0, "#a8512f")
-    A.add(lathe([(0.0, 0), (0.45, 0.05), (0.5, 0.45), (0.3, 0.8), (0.12, 1.0)], 10), "#b86a2a", M(0, 0.5, 0))
-    A.add(cyl(0.04, 0.04, 1.0, 5), "#b86a2a", M(0.5, 1.4, 0, 0, 0, 1.2))
-    A.add(lathe([(0.0, 0), (0.2, 0), (0.22, 0.3), (0.12, 0.45)], 8), "#7a4a2a", M(1.0, 0, 0))
-    bxy(A, 0.35, 0.18, 0.2, -0.2, 0.2, 0.55, "#ff7a2a")
+    _nt(A, 1.0, 0.50, 0.90, 0, 0.0, 0, "#ffffff", "gach_bat_trang", "heritage", bev=0.012)
+    _nm(A, 1.06, 0.06, 0.96, 0, 0.47, 0, "terracotta", bev=0.008)
+    _nm(A, 0.36, 0.18, 0.18, -0.18, 0.14, 0.47, "#ff7a2a")
+    # Brass/copper alembic pot + swan neck
+    A.add(lathe([(0.0, 0), (0.45, 0.05), (0.50, 0.45), (0.30, 0.80), (0.14, 0.98), (0.12, 1.06), (0, 1.06)], 14),
+          "gold_leaf", M(0, 0.52, 0))
+    A.add(sweep([(0, 1.54, 0), (0.28, 1.62, 0), (0.65, 1.42, 0), (0.98, 0.96, 0)], 0.036, 8), "gold_leaf")
+    # Inox condenser cylinder + receiver ceramic jar
+    A.add_trim(cyl(0.18, 0.18, 0.52, 12), "#ffffff", {"band": "inox", "sheet": "modern"}, M(0.98, 0.72, 0))
+    A.add(lathe([(0.0, 0), (0.20, 0), (0.22, 0.28), (0.12, 0.44), (0.14, 0.47), (0, 0.45)], 12), "ceramic_glaze", M(1.0, 0, 0))
 
 
-@asset("stone_block", PACK, note="rough-cut granite blocks and a carved slab with a chisel, ~1.5 m")
+@asset("stone_block", PACK, wear=0.35, note="đá mỹ nghệ: quarried granite blocks, carved plinth slab, steel chisel & wood mallet, ~1.5 m")
 def stone_block(A):
     rnd = random.Random(31)
     for x, z, w, h in ((-0.5, 0, 0.7, 0.55), (0.4, 0.1, 0.8, 0.8), (0.0, -0.7, 0.9, 0.35)):
-        A.add(box(w, h, w * 0.9), "#9a9a94", M(x, h / 2, z, 0, rnd.uniform(-0.3, 0.3), 0), bev=0.04)
-    bxy(A, 0.9, 0.12, 0.5, -0.8, 0, 0.8, "#b8b2a4")
-    bxy(A, 0.04, 0.04, 0.35, -0.5, 0.12, 0.85, "#6a6e73")
+        _nt(A, w, h, w * 0.9, x, 0.0, z, "#c8c2b6", "be_da_cham", "heritage", bev=0.03, ry=rnd.uniform(-0.3, 0.3))
+    _nplinth(A, 0.90, 0.50, 0.18, x=-0.8, z=0.8)
+    _nm(A, 0.04, 0.04, 0.35, -0.5, 0.18, 0.85, "steel", bev=0.005)
+    A.add(cyl(0.05, 0.05, 0.12, 8), "wood_dark", M(-0.92, 0.24, 0.82, pi / 2, 0.4, 0))
+    A.add(cyl(0.015, 0.015, 0.26, 6), "wood", M(-0.80, 0.24, 0.82, 0, 0.4, pi / 2))
 
 
-@asset("anvil", PACK, note="a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m")
+@asset("anvil", PACK, wear=0.45, note="lò rèn / đe: forged steel London-pattern anvil on banded timber stump, glowing brick forge, hammer & tongs, ~1.2 m")
 def anvil(A):
-    cyy(A, 0.3, 0.34, 0.55, 0, 0, 0, "#6a4426", 8)
-    bxy(A, 0.9, 0.2, 0.3, 0, 0.55, 0, "#3a3d42")
-    bxy(A, 0.3, 0.1, 0.2, 0.6, 0.6, 0, "#3a3d42")
-    bxy(A, 0.45, 0.04, 0.12, 0.1, 0.75, 0, "#ff7a2a")
-    bxy(A, 1.0, 0.6, 0.8, -1.2, 0, 0.1, "#5a4a42")
-    bxy(A, 0.7, 0.1, 0.5, -1.2, 0.6, 0.1, "#ff9a3c")
-    bxy(A, 0.04, 0.04, 0.5, 0.9, 0, 0.6, WOODC)
+    # Timber stump + iron hoop
+    cyy(A, 0.30, 0.34, 0.55, 0, 0.0, 0, "wood_dark", 12)
+    cyy(A, 0.315, 0.315, 0.05, 0, 0.44, 0, "steel_dark", 12)
+    # Forged steel anvil (base feet, waist, table, heel, hardy hole, tapered horn)
+    _nm(A, 0.68, 0.08, 0.32, 0, 0.55, 0, "steel_dark", bev=0.015)
+    _nm(A, 0.42, 0.12, 0.22, 0, 0.62, 0, "steel_dark", bev=0.015)
+    _nm(A, 0.72, 0.10, 0.26, -0.04, 0.72, 0, "steel", bev=0.012)
+    A.add(cone(0.11, 0.46, 10), "steel", M(0.46, 0.76, 0, 0, 0, -pi / 2))
+    # Glowing iron bar + forge hearth + coals + smith hammer
+    _nm(A, 0.44, 0.035, 0.09, 0.08, 0.82, 0, "#ff7a2a")
+    _nt(A, 1.0, 0.58, 0.80, -1.2, 0.0, 0.1, "#ffffff", "gach_bat_trang", "heritage", bev=0.015)
+    _nm(A, 0.74, 0.10, 0.54, -1.2, 0.58, 0.1, "#ff9a3c")
+    _nm(A, 0.035, 0.035, 0.46, 0.9, 0.0, 0.6, "wood")
+    _nm(A, 0.14, 0.065, 0.065, 0.9, 0.02, 0.82, "steel_dark", bev=0.008)
 
 
 # ======================================================== effects =======================================================
@@ -1218,17 +1294,23 @@ def seagrass_tuft(A):
 
 
 # ======================================================== road signs (QCVN 41:2019) =====================================
-def spost(A, h=2.6):
-    cyy(A, 0.035, 0.04, h, 0, 0, 0, "#8a8e93", 6)
-    cyy(A, 0.14, 0.16, 0.05, 0, 0, 0, "#6a6e73", 8)
+def spost(A, h=2.6, clamp_y=2.25):
+    cyy(A, 0.14, 0.16, 0.06, 0, 0.0, 0, "concrete", 10)
+    A.add(cyl(0.08, 0.08, 0.025, 8), "steel_dark", M(0, 0.065, 0))
+    cyy(A, 0.035, 0.04, h, 0, 0.0, 0, "galv", 10)
+    cyy(A, 0.04, 0.04, 0.03, 0, h - 0.015, 0, "steel_dark", 10)
+    # Mounting channel & U-clamps behind the sign plate (kept behind z <= 0.045)
+    bxy(A, 0.10, 0.05, 0.04, 0, clamp_y + 0.18, 0.025, "steel_dark")
+    bxy(A, 0.10, 0.05, 0.04, 0, clamp_y - 0.18, 0.025, "steel_dark")
 
 
 def sdisc(A, r, y, rim, fill, z=0.05):
-    A.add(cyl(r, r, 0.05, 20), rim, M(0, y, z, pi / 2, 0, 0))
-    A.add(cyl(r - 0.06, r - 0.06, 0.05, 20), fill, M(0, y, z + 0.012, pi / 2, 0, 0))
+    A.add(cyl(r + 0.01, r + 0.01, 0.015, 22), "alu", M(0, y, z - 0.02, pi / 2, 0, 0))
+    A.add(cyl(r, r, 0.05, 22), rim, M(0, y, z, pi / 2, 0, 0))
+    A.add(cyl(r - 0.06, r - 0.06, 0.05, 22), fill, M(0, y, z + 0.012, pi / 2, 0, 0))
 
 
-def sarrow(A, y, kind="up", s=1.0, z=0.09, col="#ffffff"):
+def sarrow(A, y, kind="up", s=1.0, z=0.09, col="sign_white"):
     if kind == "up":
         plate3(A, [(-0.05 * s, y - 0.22 * s), (0.05 * s, y - 0.22 * s), (0.05 * s, y + 0.05 * s), (-0.05 * s, y + 0.05 * s)], z, z + 0.01, col)
         plate3(A, [(-0.17 * s, y + 0.05 * s), (0.17 * s, y + 0.05 * s), (0, y + 0.25 * s)], z, z + 0.01, col)
@@ -1239,73 +1321,83 @@ def sarrow(A, y, kind="up", s=1.0, z=0.09, col="#ffffff"):
         plate3(A, [(g * 0.1 * s, y - 0.17 * s), (g * 0.1 * s, y + 0.17 * s), (g * 0.33 * s, y)], z, z + 0.01, col)
 
 
-@asset("sign_prohibit", PACK, note="biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the "
+@asset("sign_prohibit", PACK, wear=0.15, note="biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the "
        "ring, so it can be recoloured for the no-entry red disc; no lettering")
 def sign_prohibit(A):
     spost(A)
-    A.add(cyl(0.4, 0.4, 0.05, 20), SREDC, M(0, 2.25, 0.05, pi / 2, 0, 0), tint=1)
-    A.add(cyl(0.33, 0.33, 0.05, 20), "#ffffff", M(0, 2.25, 0.062, pi / 2, 0, 0))
-    plate3(A, [(-0.2, 2.2), (0.2, 2.2), (0.2, 2.3), (-0.2, 2.3)], 0.09, 0.1, "#1a1a1a")
+    A.add(cyl(0.41, 0.41, 0.015, 22), "alu", M(0, 2.25, 0.032, pi / 2, 0, 0))
+    A.add(cyl(0.4, 0.4, 0.05, 22), "sign_red", M(0, 2.25, 0.05, pi / 2, 0, 0), tint=1)
+    A.add(cyl(0.33, 0.33, 0.05, 22), "sign_white", M(0, 2.25, 0.062, pi / 2, 0, 0))
+    plate3(A, [(-0.2, 2.2), (0.2, 2.2), (0.2, 2.3), (-0.2, 2.3)], 0.09, 0.1, "plastic_black")
     PLATES["sign_prohibit"] = {"face": {"center": [0, 2.25, 0.1], "size": [0.6, 0.6]}}
 
 
-@asset("sign_noentry", PACK, note="cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)")
+@asset("sign_noentry", PACK, wear=0.15, note="cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)")
 def sign_noentry(A):
     spost(A)
-    A.add(cyl(0.4, 0.4, 0.05, 20), SREDC, M(0, 2.25, 0.05, pi / 2, 0, 0))
-    plate3(A, [(-0.28, 2.18), (0.28, 2.18), (0.28, 2.32), (-0.28, 2.32)], 0.08, 0.09, "#ffffff")
+    A.add(cyl(0.41, 0.41, 0.015, 22), "alu", M(0, 2.25, 0.032, pi / 2, 0, 0))
+    A.add(cyl(0.4, 0.4, 0.05, 22), "sign_red", M(0, 2.25, 0.05, pi / 2, 0, 0))
+    plate3(A, [(-0.28, 2.18), (0.28, 2.18), (0.28, 2.32), (-0.28, 2.32)], 0.08, 0.09, "sign_white")
 
 
-@asset("sign_warn", PACK, note="biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)")
+@asset("sign_warn", PACK, wear=0.15, note="biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)")
 def sign_warn(A):
-    spost(A, 2.5)
-    plate3(A, [(-0.55, 1.88), (0.55, 1.88), (0, 2.88)], 0.05, 0.08, SREDC)
-    plate3(A, [(-0.4, 1.97), (0.4, 1.97), (0, 2.68)], 0.08, 0.1, SYEL)
-    plate3(A, [(-0.035, 2.2), (0.035, 2.2), (0.035, 2.5), (-0.035, 2.5)], 0.1, 0.11, "#1a1a1a")
-    plate3(A, [(-0.04, 2.08), (0.04, 2.08), (0.04, 2.16), (-0.04, 2.16)], 0.1, 0.11, "#1a1a1a")
+    spost(A, 2.5, clamp_y=2.22)
+    plate3(A, [(-0.56, 1.87), (0.56, 1.87), (0, 2.89)], 0.035, 0.05, "alu")
+    plate3(A, [(-0.55, 1.88), (0.55, 1.88), (0, 2.88)], 0.05, 0.08, "sign_red")
+    plate3(A, [(-0.4, 1.97), (0.4, 1.97), (0, 2.68)], 0.08, 0.1, "sign_yellow")
+    plate3(A, [(-0.035, 2.2), (0.035, 2.2), (0.035, 2.5), (-0.035, 2.5)], 0.1, 0.11, "plastic_black")
+    plate3(A, [(-0.04, 2.08), (0.04, 2.08), (0.04, 2.16), (-0.04, 2.16)], 0.1, 0.11, "plastic_black")
 
 
-@asset("sign_mandatory", PACK, note="biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)")
+@asset("sign_mandatory", PACK, wear=0.15, note="biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)")
 def sign_mandatory(A):
     spost(A)
-    A.add(cyl(0.4, 0.4, 0.05, 20), "#ffffff", M(0, 2.25, 0.05, pi / 2, 0, 0))
-    A.add(cyl(0.37, 0.37, 0.05, 20), BLUE, M(0, 2.25, 0.062, pi / 2, 0, 0))
-    sarrow(A, 2.25, "up", 1.5, 0.09)
+    A.add(cyl(0.41, 0.41, 0.015, 22), "alu", M(0, 2.25, 0.032, pi / 2, 0, 0))
+    A.add(cyl(0.4, 0.4, 0.05, 22), "sign_white", M(0, 2.25, 0.05, pi / 2, 0, 0))
+    A.add(cyl(0.37, 0.37, 0.05, 22), "sign_blue", M(0, 2.25, 0.062, pi / 2, 0, 0))
+    sarrow(A, 2.25, "up", 1.5, 0.09, "sign_white")
 
 
-@asset("sign_indicate", PACK, note="biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)")
+@asset("sign_indicate", PACK, wear=0.15, note="biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)")
 def sign_indicate(A):
     spost(A)
-    plate3(A, [(-0.42, 1.83), (0.42, 1.83), (0.42, 2.67), (-0.42, 2.67)], 0.05, 0.07, "#ffffff")
-    plate3(A, [(-0.37, 1.88), (0.37, 1.88), (0.37, 2.62), (-0.37, 2.62)], 0.07, 0.09, BLUE)
-    sarrow(A, 2.25, "up", 1.7, 0.09)
+    plate3(A, [(-0.43, 1.82), (0.43, 1.82), (0.43, 2.68), (-0.43, 2.68)], 0.035, 0.05, "alu")
+    plate3(A, [(-0.42, 1.83), (0.42, 1.83), (0.42, 2.67), (-0.42, 2.67)], 0.05, 0.07, "sign_white")
+    plate3(A, [(-0.37, 1.88), (0.37, 1.88), (0.37, 2.62), (-0.37, 2.62)], 0.07, 0.09, "sign_blue")
+    sarrow(A, 2.25, "up", 1.7, 0.09, "sign_white")
 
 
-@asset("sign_street", PACK, note="biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot "
+@asset("sign_street", PACK, wear=0.15, note="biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot "
        "plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m")
 def sign_street(A):
-    spost(A, 2.8)
-    plate3(A, [(-0.8, 2.3), (0.8, 2.3), (0.8, 2.7), (-0.8, 2.7)], 0.05, 0.08, "#ffffff")
-    plate3(A, [(-0.76, 2.34), (0.76, 2.34), (0.76, 2.66), (-0.76, 2.66)], 0.08, 0.1, BLUE)
+    spost(A, 2.8, clamp_y=2.50)
+    plate3(A, [(-0.81, 2.29), (0.81, 2.29), (0.81, 2.71), (-0.81, 2.71)], 0.035, 0.05, "alu")
+    plate3(A, [(-0.8, 2.3), (0.8, 2.3), (0.8, 2.7), (-0.8, 2.7)], 0.05, 0.08, "sign_white")
+    plate3(A, [(-0.76, 2.34), (0.76, 2.34), (0.76, 2.66), (-0.76, 2.66)], 0.08, 0.1, "sign_blue")
     PLATES["sign_street"] = {"face": {"center": [0, 2.5, 0.1], "size": [1.52, 0.32]}}
 
 
-@asset("sign_ql", PACK, note="biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route "
+@asset("sign_ql", PACK, wear=0.15, note="biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route "
        "number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m")
 def sign_ql(A):
-    spost(A, 2.9)
+    spost(A, 2.9, clamp_y=2.55)
     sh = [(-0.42, 2.9), (0.42, 2.9), (0.42, 2.5), (0, 2.05), (-0.42, 2.5)]
-    plate3(A, sh, 0.05, 0.08, "#ffffff")
-    plate3(A, [(x * 0.88, 2.5 + (y - 2.5) * 0.88) for x, y in sh], 0.08, 0.1, BLUE)
+    plate3(A, sh, 0.035, 0.05, "alu")
+    plate3(A, sh, 0.05, 0.08, "sign_white")
+    plate3(A, [(x * 0.88, 2.5 + (y - 2.5) * 0.88) for x, y in sh], 0.08, 0.1, "sign_blue")
     PLATES["sign_ql"] = {"face": {"center": [0, 2.55, 0.1], "size": [0.62, 0.56]}}
 
 
-@asset("sign_post_plate", PACK, note="a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m")
+@asset("sign_post_plate", PACK, wear=0.15, note="a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m")
 def sign_post_plate(A):
     for x in (-0.5, 0.5):
-        cyy(A, 0.03, 0.035, 2.5, x, 0, 0, "#8a8e93", 6)
-    plate3(A, [(-0.64, 1.95), (0.64, 1.95), (0.64, 2.45), (-0.64, 2.45)], 0.05, 0.08, "#ffffff")
-    plate3(A, [(-0.6, 1.99), (0.6, 1.99), (0.6, 2.41), (-0.6, 2.41)], 0.08, 0.1, BLUE)
+        cyy(A, 0.12, 0.14, 0.05, x, 0.0, 0, "concrete", 8)
+        cyy(A, 0.03, 0.035, 2.5, x, 0.0, 0, "galv", 8)
+        bxy(A, 0.09, 0.05, 0.04, x, 2.20, 0.025, "steel_dark")
+    plate3(A, [(-0.65, 1.94), (0.65, 1.94), (0.65, 2.46), (-0.65, 2.46)], 0.035, 0.05, "alu")
+    plate3(A, [(-0.64, 1.95), (0.64, 1.95), (0.64, 2.45), (-0.64, 2.45)], 0.05, 0.08, "sign_white")
+    plate3(A, [(-0.6, 1.99), (0.6, 1.99), (0.6, 2.41), (-0.6, 2.41)], 0.08, 0.1, "sign_blue")
     PLATES["sign_post_plate"] = {"face": {"center": [0, 2.2, 0.1], "size": [1.2, 0.42]}}
 
 

@@ -149,7 +149,7 @@ def main():
     ap.add_argument("--encoder")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--manifest")
-    ap.add_argument("--atlas", default=str(OUT / "tex/foliage-1024.webp"))  # leaf cards: impostor renders (kit plants)
+    ap.add_argument("--atlas", default=str(OUT / "tex/foliage-2048.webp"))  # leaf cards: impostor renders (kit plants)
     a = ap.parse_args()
     out, src = Path(a.out).resolve(), Path(a.src).resolve()
     man_path = Path(a.manifest).resolve() if a.manifest else out / "lod.json"

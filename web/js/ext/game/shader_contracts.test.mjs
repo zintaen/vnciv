@@ -839,6 +839,47 @@ globalThis.fetch = async (u) => {
     checkBuild("M1A-kitTrim-heritage", new THREE.InstancedMesh(gTrim, kitTrimNode, 1));
     kitTrim.dispose();
   }
+
+  // 11. M2-A: Botanical foliage 2048 PBR (normal/ORM) + 4-layer bark array WebGL & WebGPU shader contract
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { plantMat, kitMaterial, plantDepth, FOL_PBR } = await import("./assets.js");
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const gFol = gBase.clone();
+    gFol.setAttribute("wind", new THREE.BufferAttribute(new Float32Array(nV * 2).fill(0.4), 2));
+    gFol.setAttribute("lodF", new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 48, 59, 0, 0, 48, 59]), 4));
+    const folMat = plantMat(gFol, kitMaterial());
+    assert.ok(folMat.userData.gm.folPbr === FOL_PBR, "fol plantMat attaches FOL_PBR hint");
+    assert.ok(folMat.defines?.KIT_FOL_PBR !== undefined, "fol plantMat enables KIT_FOL_PBR define");
+
+    // WebGL patch compile on Standard (real PBR twin) and plantDepth
+    const shStd = {
+      uniforms: {},
+      defines: { ...folMat.defines },
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+    folMat.onBeforeCompile(shStd, {});
+    assert.ok(shStd.vertexShader.includes("vFolInfo") && shStd.fragmentShader.includes("uBarkAlb") && shStd.fragmentShader.includes("uFolNrm"),
+      "windPatch injects foliage normal/ORM + 4-layer bark PBR on Standard twin");
+    const shDepth = { uniforms: {}, defines: {}, vertexShader: ShaderLib.depth.vertexShader, fragmentShader: ShaderLib.depth.fragmentShader };
+    plantDepth().onBeforeCompile(shDepth, {});
+    assert.ok(!shDepth.fragmentShader.includes("uBarkAlb"), "plantDepth does not bind bark/foliage PBR samplers");
+
+    // WebGPU TSL build check with WGSLNodeBuilder (<= 14 fragment inputs, <= 16 vertex inputs)
+    const folInst = new THREE.InstancedMesh(gFol, nodeOf(folMat), 2);
+    sc.add(folInst);
+    assert.ok(folInst.material.isMeshStandardNodeMaterial, "folPbr promotes plantMat to MeshStandardNodeMaterial");
+    const wb = new THREE.WGSLNodeBuilder(folInst, makeRenderer(true), sc);
+    wb.material = folInst.material; wb.camera = cam; wb.build();
+    const sIdx = wb.fragmentShader.indexOf("fn main("), eIdx = wb.fragmentShader.indexOf(") ->", sIdx);
+    assert.ok(sIdx >= 0 && eIdx > sIdx, "M2A-folPbr must emit fn main(...) ->");
+    const fragLocs = wb.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(fragLocs.length > 0 && fragLocs.length <= 14, `M2A-folPbr fragment inputs must be <= 14 (got ${fragLocs.length})`);
+    assert.ok(wb.fragmentShader.includes("texture_2d_array") && wb.fragmentShader.includes("texture_2d<"),
+      "M2A-folPbr WGSL emits 2d_array (bark) + 2d (foliage) texture bindings");
+    sc.remove(folInst);
+  }
 }
 
 console.log("shader_contracts ok");

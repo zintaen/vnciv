@@ -211,24 +211,32 @@ ST_CITY, ST_MKT = ["city", "town", "market"], ["city", "town", "market", "villag
 
 
 # ======================================================== food stalls ==================================================
-@asset("stall_banhmi", ST_PACK, note="xe bánh mì: the glass-case bread cart (stall_cart) with its vendor at the push "  # noqa: F821
-       "handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt")
+@asset("stall_banhmi", ST_PACK, wear=0.35, note="xe bánh mì: glass-case stainless & wood bread cart with baguettes, fillings, condiment bottles, "  # noqa: F821
+       "charcoal brazier & awning, vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt")
 def stall_banhmi(A):
-    st_cart(A, M(), 1.4, 0.62, col="wood")  # noqa: F821  (a lighter take on stall_cart for the map)
+    st_cart(A, M(), 1.4, 0.62, col="wood")  # noqa: F821
+    A.add_trim(box(1.36, 0.44, 0.03), "#d8b890", {"band": "go_lim", "sheet": "heritage"}, M(0, 0.61, 0.305))  # noqa: F821
+    A.add_trim(box(1.44, 0.04, 0.66), "#ffffff", {"band": "inox", "sheet": "modern"}, M(0, 0.865, 0))  # noqa: F821
     for sx in (1, -1):
         for sz in (1, -1):
-            A.add(box(0.02, 0.42, 0.02), "alu", M(0.18 + sx * 0.47, 1.08, sz * 0.27))  # noqa: F821
-            A.add(cyl(0.012, 0.012, 1.1, 4), "steel", M(sx * 0.68, 1.42, sz * 0.29))  # noqa: F821
-    A.add(box(0.96, 0.42, 0.56), "#cfe2ea", M(0.18, 1.08, 0))  # noqa: F821  glass case
-    A.add(box(0.98, 0.02, 0.58), "alu", M(0.18, 1.3, 0))  # noqa: F821
-    for i in range(6):
-        A.add(capsule(0.04, 0.22, 6, 2), "#d99a48", M(-0.15 + (i % 3) * 0.17, 0.93 + (i // 3) * 0.07, 0.12, 0, 0.15, pi / 2))  # noqa: F821
-    for i, c in enumerate(("#e8d6b0", "#a8402a", "#5f9a45")):
-        A.add(box(0.17, 0.03, 0.12), c, M(-0.05 + i * 0.2, 0.9, -0.15))  # noqa: F821
-    A.add(box(0.34, 0.1, 0.28), "steel_dark", M(-0.48, 0.92, 0.05))  # noqa: F821
+            A.add(box(0.025, 0.44, 0.025), "alu", M(0.18 + sx * 0.47, 1.09, sz * 0.27))  # noqa: F821
+            A.add(cyl(0.014, 0.014, 1.12, 6), "galv", M(sx * 0.68, 1.42, sz * 0.29))  # noqa: F821
+    A.add(box(0.96, 0.42, 0.56), "glass", M(0.18, 1.08, 0))  # noqa: F821
+    A.add(box(0.98, 0.025, 0.58), "alu", M(0.18, 1.3, 0))  # noqa: F821
+    for i in range(8):
+        A.add(capsule(0.038, 0.22, 8, 3), "#d99a48", M(-0.18 + (i % 4) * 0.14, 0.93 + (i // 4) * 0.065, 0.12, 0, 0.15, pi / 2))  # noqa: F821
+    for i, c in enumerate(("#e8d6b0", "#a8402a", "#5f9a45", "#d8b070")):
+        A.add(box(0.15, 0.035, 0.12), c, M(-0.12 + i * 0.18, 0.90, -0.15))  # noqa: F821
+    # Condiment squeeze bottles (chili & soy) + charcoal brazier grill with grate bars
+    for bx, bc in ((-0.26, "plastic_red"), (-0.18, "sign_yellow")):
+        A.add(cyl(0.022, 0.022, 0.14, 8), bc, M(bx, 0.95, 0.22))  # noqa: F821
+        A.add(cone(0.015, 0.04, 6), bc, M(bx, 1.04, 0.22))  # noqa: F821
+    A.add(box(0.36, 0.10, 0.30), "steel_dark", M(-0.48, 0.92, 0.05), bev=0.01)  # noqa: F821
     A.add(box(0.31, 0.012, 0.25), "#c84a1a", M(-0.48, 0.975, 0.05))  # noqa: F821
-    A.add(box(1.75, 0.012, 1.0), "paint_matte", M(0, 1.98, 0.08, 0.15, 0, 0), tint=1)  # noqa: F821
-    A.add(box(1.75, 0.16, 0.01), "paint_matte", M(0, 1.84, 0.58), tint=1)  # noqa: F821
+    for k in range(5):
+        A.add(box(0.32, 0.008, 0.008), "steel", M(-0.48, 0.99, -0.05 + k * 0.048))  # noqa: F821
+    A.add(box(1.75, 0.016, 1.02), "paint_matte", M(0, 1.98, 0.08, 0.15, 0, 0), tint=1)  # noqa: F821
+    A.add(box(1.75, 0.18, 0.012), "paint_matte", M(0, 1.83, 0.58), tint=1)  # noqa: F821
     st_fig(A, M(0.15, 0, -0.98), arms=((0.95, 0.05), (0.95, 0.05)), stoop=0.12, hat="cap_red")  # noqa: F821
 
 
@@ -432,17 +440,26 @@ def stall_grill(A):
 st_life("stall_grill", "stall", ST_ALL, ST_CITY, [17, 23], 0.1)
 
 
-@asset("stall_coffee", ST_PACK, note="cà phê vỉa hè: a low table with glasses under dripping phin filters, a red tea "  # noqa: F821
-       "jug, three tiny stools and a seated customer, ~1.3 m; paint A = table and stools, B = customer's shirt")
+@asset("stall_coffee", ST_PACK, wear=0.3, note="cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea "  # noqa: F821
+       "jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt")
 def stall_coffee(A):
-    st_table(A, M(0, 0, 0.05), w=0.48, l=0.48, H=0.42)  # noqa: F821
-    for x, z in ((-0.1, 0.1), (0.12, -0.02)):
-        A.add(cyl(0.035, 0.03, 0.09, 8), "glass", M(x, 0.465, z))  # noqa: F821
-        A.add(cyl(0.034, 0.03, 0.05, 8), "#4a2a14", M(x, 0.455, z))  # noqa: F821
-        A.add(cyl(0.05, 0.045, 0.06, 8), "alu", M(x, 0.54, z))  # noqa: F821
-        A.add(cyl(0.05, 0.05, 0.012, 8), "alu", M(x, 0.575, z))  # noqa: F821
-    A.add(cyl(0.09, 0.1, 0.28, 10), "plastic_red", M(0.42, 0.14, 0.45))  # noqa: F821
-    A.add(cyl(0.05, 0.05, 0.03, 8), "#f2f2ee", M(0.42, 0.295, 0.45))  # noqa: F821
+    st_table(A, M(0, 0, 0.05), w=0.50, l=0.50, H=0.42)  # noqa: F821
+    A.add(box(0.46, 0.015, 0.46), "wood", M(0, 0.425, 0.05))  # noqa: F821
+    for x, z in ((-0.11, 0.12), (0.12, -0.02)):
+        A.add(cyl(0.036, 0.03, 0.09, 10), "glass", M(x, 0.47, z))  # noqa: F821
+        A.add(cyl(0.034, 0.029, 0.055, 10), "#4a2a14", M(x, 0.458, z))  # noqa: F821
+        A.add(cyl(0.052, 0.045, 0.06, 10), "alu", M(x, 0.545, z))  # noqa: F821
+        A.add(cyl(0.055, 0.055, 0.012, 10), "alu", M(x, 0.58, z))  # noqa: F821
+        A.add(cyl(0.012, 0.012, 0.015, 8), "plastic_black", M(x, 0.592, z))  # noqa: F821
+    A.add(cyl(0.036, 0.036, 0.08, 10), "alu", M(-0.12, 0.47, -0.10))  # noqa: F821  condensed milk tin
+    A.add(box(0.11, 0.05, 0.08), "plastic_red", M(0.12, 0.455, 0.16))  # noqa: F821  napkin box
+    A.add(cyl(0.095, 0.105, 0.28, 12), "plastic_red", M(0.42, 0.14, 0.45))  # noqa: F821
+    A.add(cyl(0.06, 0.06, 0.03, 10), "sign_white", M(0.42, 0.295, 0.45))  # noqa: F821
+    A.add(cyl(0.012, 0.012, 0.04, 6), "sign_white", M(0.42, 0.09, 0.56, pi / 2, 0, 0))  # noqa: F821
+    # Small wooden chalkboard easel beside table
+    for sz, rx in ((0.06, -0.14), (-0.06, 0.14)):
+        A.add(box(0.32, 0.52, 0.025), "wood_dark", M(-0.46, 0.26, 0.36 + sz, rx, 0.35, 0))  # noqa: F821
+    A.add(box(0.26, 0.36, 0.01), "plastic_black", M(-0.45, 0.30, 0.43, -0.14, 0.35, 0))  # noqa: F821
     for x, z in ((0.45, 0.05), (0.0, 0.48)):
         st_stool(A, M(x, 0, z, 0, 0.3, 0), H=0.22)  # noqa: F821
     st_stool(A, M(-0.05, 0, -0.42), H=0.22)  # noqa: F821
@@ -450,6 +467,47 @@ def stall_coffee(A):
 
 
 st_life("stall_coffee", "stall", ST_ALL, ST_CITY, [6, 11], 0.18, group=(1, 3))
+
+
+@asset("o_du_via_he", ST_PACK, wear=0.2, note="ô dù vỉa hè: heavy-base sidewalk market/café parasol umbrella with steel mast, ribs & scalloped canopy; paint A = canopy")  # noqa: F821
+def o_du_via_he(A):
+    A.add(cyl(0.22, 0.25, 0.10, 12), "concrete", M(0, 0.05, 0))  # noqa: F821
+    A.add(cyl(0.032, 0.038, 0.22, 8), "steel_dark", M(0, 0.18, 0))  # noqa: F821
+    A.add(cyl(0.022, 0.024, 2.35, 8), "alu", M(0, 1.25, 0))  # noqa: F821
+    # 8-rib octagonal umbrella canopy (paint A) + scalloped valance
+    A.add(cone(1.22, 0.48, 8), "fabric", M(0, 2.32, 0), tint=1)  # noqa: F821
+    for k in range(8):
+        ang = k * pi / 4
+        A.add(sweep([(0, 2.18, 0), (sin(ang) * 1.18, 2.08, cos(ang) * 1.18)], 0.010, 4), "steel_dark")  # noqa: F821
+        ang2 = (k + 0.5) * pi / 4
+        A.add(box(0.92, 0.16, 0.015), "fabric", M(sin(ang2) * 1.12, 2.01, cos(ang2) * 1.12, 0, ang2, 0), tint=1)  # noqa: F821
+    A.add(cyl(0.04, 0.02, 0.08, 8), "steel_dark", M(0, 2.58, 0))  # noqa: F821
+
+
+st_life("o_du_via_he", "prop", ST_ALL, ST_CITY, [6, 22], 0.12, paints=[["#2f6db5", "#2f6db5"], ["#c8302a", "#c8302a"], ["#2f8a5a", "#2f8a5a"], ["#e8b020", "#e8b020"]])
+
+
+@asset("ban_tho_ong_dia", ST_PACK, wear=0.15, note="bàn thờ ông Địa: miniature threshold floor shrine in timber, gilt trim, glazed incense bowl & offering tray")  # noqa: F821
+def ban_tho_ong_dia(A):
+    A.add_trim(box(0.56, 0.06, 0.46), "#d8b494", {"band": "go_lim", "sheet": "heritage"}, M(0, 0.03, 0), bev=0.008)  # noqa: F821
+    A.add_trim(box(0.50, 0.58, 0.05), "#d8b494", {"band": "go_lim", "sheet": "heritage"}, M(0, 0.35, -0.19), bev=0.006)  # noqa: F821
+    for sx in (-1, 1):
+        A.add_trim(box(0.05, 0.58, 0.40), "#d8b494", {"band": "go_lim", "sheet": "heritage"}, M(sx * 0.23, 0.35, -0.01), bev=0.006)  # noqa: F821
+    A.add_trim(box(0.58, 0.08, 0.48), "#ffffff", {"band": "son_thep_frieze", "sheet": "heritage"}, M(0, 0.66, -0.01), bev=0.01)  # noqa: F821
+    A.add(box(0.38, 0.42, 0.02), "wood_lacquer_red", M(0, 0.34, -0.16))  # noqa: F821
+    # Two miniature ceramic figures + incense bowl + offering plate
+    for sx in (-0.11, 0.11):
+        A.add(capsule(0.042, 0.10, 6, 3), "ceramic_glaze", M(sx, 0.14, -0.07))  # noqa: F821
+        A.add(sphere(0.032, 6, 4), SKIN, M(sx, 0.22, -0.07))  # noqa: F821
+    A.add(cyl(0.055, 0.045, 0.06, 10), "ceramic_glaze", M(0, 0.09, 0.08))  # noqa: F821
+    for k in range(3):
+        A.add(cyl(0.003, 0.003, 0.14, 4), "sign_red", M(-0.015 + k * 0.015, 0.16, 0.08))  # noqa: F821
+    A.add(cyl(0.075, 0.05, 0.02, 10), "gold_leaf", M(0.14, 0.07, 0.12))  # noqa: F821
+    for sx in (-0.21, 0.21):
+        A.add(sphere(0.025, 6, 4), "lens_red", M(sx, 0.56, 0.16))  # noqa: F821
+
+
+st_life("ban_tho_ong_dia", "prop", ST_ALL, ST_CITY, None, 0.15, paints=[["#8e1f17", "#8e1f17"]])
 
 
 # ======================================================== trades =======================================================

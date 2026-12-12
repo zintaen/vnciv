@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "cover.glb.gz",
-  "bytes": 42913,
+  "bytes": 42927,
   "glb_bytes": 122808,
   "assets": [
    "cover_rice_flooded",
@@ -318,7 +318,7 @@
      "file": "cover.glb.gz",
      "tris": 12,
      "verts": 24,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -326,7 +326,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 10,
      "verts": 20,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -334,7 +334,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 8,
      "verts": 16,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -342,7 +342,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -358,7 +358,7 @@
      "file": "cover.glb.gz",
      "tris": 18,
      "verts": 36,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -366,7 +366,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 8,
      "verts": 16,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -374,7 +374,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -382,7 +382,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 2,
      "verts": 4,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -398,7 +398,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -406,7 +406,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -414,7 +414,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -422,7 +422,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -438,7 +438,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -446,7 +446,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -454,7 +454,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -462,7 +462,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -478,7 +478,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -486,7 +486,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -494,7 +494,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -502,7 +502,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -518,7 +518,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -526,7 +526,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -534,7 +534,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -542,7 +542,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -558,7 +558,7 @@
      "file": "cover.glb.gz",
      "tris": 400,
      "verts": 800,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -566,7 +566,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 200,
      "verts": 400,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -574,7 +574,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 88,
      "verts": 176,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     },
     {
@@ -582,7 +582,7 @@
      "file": "lod/cover-l3.glb.gz",
      "tris": 38,
      "verts": 76,
-     "bytes": 6986,
+     "bytes": 6984,
      "screen": 0
     }
    ]
@@ -598,7 +598,7 @@
      "file": "cover.glb.gz",
      "tris": 16,
      "verts": 32,
-     "bytes": 42913,
+     "bytes": 42927,
      "screen": 0.25
     },
     {
@@ -606,7 +606,7 @@
      "file": "lod/cover-l1.glb.gz",
      "tris": 8,
      "verts": 16,
-     "bytes": 24357,
+     "bytes": 24374,
      "screen": 0.1
     },
     {
@@ -614,7 +614,7 @@
      "file": "lod/cover-l2.glb.gz",
      "tris": 2,
      "verts": 4,
-     "bytes": 12975,
+     "bytes": 12980,
      "screen": 0.04
     }
    ]

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "props.glb.gz",
-  "bytes": 93986,
-  "glb_bytes": 247128,
+  "bytes": 153100,
+  "glb_bytes": 445960,
   "assets": [
    "moto_park_scooter",
    "moto_park_underbone",
@@ -36,10 +36,11 @@
     0.0,
     -0.161
    ],
-   "verts": 121,
-   "tris": 126,
+   "verts": 233,
+   "tris": 232,
    "tint": [],
-   "note": "a small satellite dish on a bracket"
+   "note": "a small parabolic satellite dish on a galvanized bracket with LNB horn",
+   "pbr": true
   },
   "antenna_tv": {
    "pack": "props",
@@ -53,48 +54,51 @@
     0.0,
     -0.7
    ],
-   "verts": 198,
-   "tris": 100,
+   "verts": 324,
+   "tris": 204,
    "tint": [],
-   "note": "a TV antenna on a mast"
+   "note": "a galvanized TV Yagi antenna on a clamped mast",
+   "pbr": true
   },
   "moto_park_scooter": {
    "pack": "props",
    "size": [
     0.78,
-    1.26,
+    1.27,
     1.81
    ],
    "min": [
     -0.389,
-    0.012,
+    0.006,
     -0.912
    ],
-   "verts": 528,
-   "tris": 660,
+   "verts": 828,
+   "tris": 896,
    "tint": [
     1
    ],
-   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body"
+   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body",
+   "pbr": true
   },
   "moto_park_underbone": {
    "pack": "props",
    "size": [
     0.78,
-    1.24,
-    1.87
+    1.23,
+    1.88
    ],
    "min": [
     -0.389,
-    -0.0,
-    -0.948
+    0.007,
+    -0.951
    ],
-   "verts": 680,
-   "tris": 720,
+   "verts": 880,
+   "tris": 920,
    "tint": [
     1
    ],
-   "note": "a parked xe số, no rider; paint A = body"
+   "note": "a parked xe số, no rider; paint A = body",
+   "pbr": true
   },
   "planter_box": {
    "pack": "props",
@@ -104,31 +108,33 @@
     0.3
    ],
    "min": [
-    -0.504,
+    -0.51,
     0.0,
     -0.15
    ],
-   "verts": 384,
-   "tris": 440,
+   "verts": 679,
+   "tris": 592,
    "tint": [],
-   "note": "a balcony flower box with flowers"
+   "note": "a brick planter box with coping rim, soil and flowering shrubs",
+   "pbr": true
   },
   "pole_transformer": {
    "pack": "props",
    "size": [
     2.2,
-    10,
-    1.16
+    10.0,
+    1.13
    ],
    "min": [
     -1.1,
-    0,
-    -0.31
+    0.0,
+    -0.3
    ],
-   "verts": 962,
-   "tris": 792,
+   "verts": 2436,
+   "tris": 2292,
    "tint": [],
-   "note": "concrete power pole with crossarms, insulators, a transformer platform, cable coils"
+   "note": "concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box",
+   "pbr": true
   },
   "pot_plant": {
    "pack": "props",
@@ -138,16 +144,17 @@
     0.88
    ],
    "min": [
-    -0.425,
+    -0.428,
     0,
     -0.484
    ],
-   "verts": 215,
-   "tris": 298,
+   "verts": 439,
+   "tris": 482,
    "tint": [
     1
    ],
-   "note": "a glazed pot (paint A) with a leafy plant"
+   "note": "a glazed pot (paint A) with potting soil, upright canes and a leafy plant",
+   "pbr": true
   },
   "pot_tall": {
    "pack": "props",
@@ -161,32 +168,34 @@
     0,
     -0.416
    ],
-   "verts": 243,
-   "tris": 296,
+   "verts": 519,
+   "tris": 540,
    "tint": [
     1
    ],
-   "note": "a tall planter with a small clipped tree (cây cảnh); paint A = pot"
+   "note": "a tall fluted planter with a clipped ornamental bonsai tree (cây cảnh); paint A = pot",
+   "pbr": true
   },
   "sign_frame_h": {
    "pack": "props",
    "size": [
     3.6,
-    0.9,
-    0.16
+    1.07,
+    0.41
    ],
    "min": [
     -1.8,
     0.0,
-    0.0
+    -0.005
    ],
-   "verts": 48,
-   "tris": 56,
+   "verts": 369,
+   "tris": 308,
    "tint": [
     1,
     2
    ],
-   "note": "a horizontal blank shop sign (paint A) with a frame (paint B); no text"
+   "note": "a horizontal shop fascia sign (paint A) in a framed box (paint B) with gooseneck lamps; no text",
+   "pbr": true
   },
   "sign_frame_v": {
    "pack": "props",
@@ -198,14 +207,15 @@
    "min": [
     -0.35,
     0.0,
-    -0.35
+    -0.352
    ],
-   "verts": 96,
-   "tris": 80,
+   "verts": 192,
+   "tris": 128,
    "tint": [
     1
    ],
-   "note": "biển dọc: a vertical blank signboard (paint A) in a frame; no text"
+   "note": "biển dọc: a vertical backlit signboard (paint A) in a dark steel box frame with mounting brackets; no text",
+   "pbr": true
   },
   "stall_cart": {
    "pack": "props",
@@ -273,17 +283,18 @@
    "size": [
     0.36,
     7.54,
-    2.42
+    2.44
    ],
    "min": [
     -0.18,
-    0,
-    -0.16
+    0.0,
+    -0.18
    ],
-   "verts": 156,
-   "tris": 160,
+   "verts": 480,
+   "tris": 436,
    "tint": [],
-   "note": "street lamp: the arm reaches +z over the road (head at z≈1.9, y≈7.3)"
+   "note": "street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3)",
+   "pbr": true
   },
   "table_plastic": {
    "pack": "props",
@@ -309,35 +320,37 @@
    "pack": "props",
    "size": [
     1.6,
-    1.64,
-    0.94
+    1.63,
+    0.93
    ],
    "min": [
     -0.8,
     0.0,
-    -0.47
+    -0.465
    ],
-   "verts": 322,
-   "tris": 320,
+   "verts": 892,
+   "tris": 724,
    "tint": [],
-   "note": "bồn inox: a horizontal stainless water tank on a stand"
+   "note": "bồn inox: a horizontal stainless-steel water tank (modern inox trim) with stiffening ribs, manhole & galvanized cradle",
+   "pbr": true
   },
   "water_tank_v": {
    "pack": "props",
    "size": [
-    0.92,
-    1.56,
-    0.92
+    0.94,
+    1.7,
+    0.96
    ],
    "min": [
-    -0.46,
+    -0.468,
     0.0,
-    -0.46
+    -0.48
    ],
-   "verts": 205,
-   "tris": 218,
+   "verts": 718,
+   "tris": 602,
    "tint": [],
-   "note": "a vertical water tank on a low stand"
+   "note": "bồn inox đứng: vertical ribbed stainless-steel water tank (modern inox trim) on a galvanized tripod/quad stand",
+   "pbr": true
   }
  },
  "lod": {
@@ -345,31 +358,39 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.695,
+   "radius": 0.71,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 126,
-     "verts": 121,
-     "bytes": 93986,
+     "tris": 232,
+     "verts": 233,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 62,
-     "verts": 77,
-     "bytes": 70069,
+     "tris": 116,
+     "verts": 174,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 36,
-     "verts": 49,
-     "bytes": 53349,
+     "tris": 72,
+     "verts": 118,
+     "bytes": 83683,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 60,
+     "verts": 92,
+     "bytes": 46930,
+     "screen": 0
     }
    ]
   },
@@ -377,23 +398,31 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.632,
+   "radius": 1.626,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 100,
-     "verts": 198,
-     "bytes": 93986,
+     "tris": 204,
+     "verts": 324,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 96,
-     "verts": 198,
-     "bytes": 70069,
+     "tris": 132,
+     "verts": 230,
+     "bytes": 118466,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 96,
+     "verts": 178,
+     "bytes": 83683,
+     "screen": 0.04
     }
    ]
   },
@@ -401,38 +430,38 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.014,
+   "radius": 1.012,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 660,
-     "verts": 528,
-     "bytes": 93986,
+     "tris": 896,
+     "verts": 828,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 330,
-     "verts": 426,
-     "bytes": 70069,
+     "tris": 448,
+     "verts": 594,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 180,
-     "verts": 326,
-     "bytes": 53349,
+     "tris": 264,
+     "verts": 463,
+     "bytes": 83683,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
-     "tris": 132,
-     "verts": 256,
-     "bytes": 31749,
+     "tris": 168,
+     "verts": 306,
+     "bytes": 46930,
      "screen": 0
     }
    ]
@@ -441,38 +470,38 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.009,
+   "radius": 1.012,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 720,
-     "verts": 680,
-     "bytes": 93986,
+     "tris": 920,
+     "verts": 880,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 360,
-     "verts": 512,
-     "bytes": 70069,
+     "tris": 460,
+     "verts": 629,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 228,
-     "verts": 442,
-     "bytes": 53349,
+     "tris": 288,
+     "verts": 509,
+     "bytes": 83683,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
      "tris": 192,
-     "verts": 394,
-     "bytes": 31749,
+     "verts": 372,
+     "bytes": 46930,
      "screen": 0
     }
    ]
@@ -481,30 +510,30 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.566,
+   "radius": 0.556,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 440,
-     "verts": 384,
-     "bytes": 93986,
+     "tris": 592,
+     "verts": 679,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 220,
-     "verts": 401,
-     "bytes": 70069,
+     "tris": 296,
+     "verts": 564,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 156,
-     "verts": 309,
-     "bytes": 53349,
+     "tris": 252,
+     "verts": 494,
+     "bytes": 83683,
      "screen": 0.04
     }
    ]
@@ -513,38 +542,38 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 5.022,
+   "radius": 5.027,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 792,
-     "verts": 962,
-     "bytes": 93986,
+     "tris": 2292,
+     "verts": 2436,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 396,
-     "verts": 681,
-     "bytes": 70069,
+     "tris": 1146,
+     "verts": 1667,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 158,
-     "verts": 273,
-     "bytes": 53349,
+     "tris": 458,
+     "verts": 753,
+     "bytes": 83683,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
-     "tris": 72,
-     "verts": 140,
-     "bytes": 31749,
+     "tris": 136,
+     "verts": 190,
+     "bytes": 46930,
      "screen": 0
     }
    ]
@@ -553,30 +582,30 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 0.647,
+   "radius": 0.644,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 298,
-     "verts": 215,
-     "bytes": 93986,
+     "tris": 482,
+     "verts": 439,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 148,
-     "verts": 225,
-     "bytes": 70069,
+     "tris": 240,
+     "verts": 274,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 72,
-     "verts": 148,
-     "bytes": 53349,
+     "tris": 132,
+     "verts": 229,
+     "bytes": 83683,
      "screen": 0.04
     }
    ]
@@ -585,30 +614,30 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.171,
+   "radius": 1.165,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 296,
-     "verts": 243,
-     "bytes": 93986,
+     "tris": 540,
+     "verts": 519,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 148,
-     "verts": 250,
-     "bytes": 70069,
+     "tris": 270,
+     "verts": 295,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 94,
-     "verts": 186,
-     "bytes": 53349,
+     "tris": 144,
+     "verts": 269,
+     "bytes": 83683,
      "screen": 0.04
     }
    ]
@@ -617,31 +646,39 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.852,
+   "radius": 1.89,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 56,
-     "verts": 48,
-     "bytes": 93986,
+     "tris": 308,
+     "verts": 369,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 28,
-     "verts": 52,
-     "bytes": 70069,
+     "tris": 156,
+     "verts": 340,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 24,
-     "verts": 48,
-     "bytes": 53349,
+     "tris": 120,
+     "verts": 272,
+     "bytes": 83683,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 48,
+     "verts": 96,
+     "bytes": 46930,
+     "screen": 0
     }
    ]
   },
@@ -654,17 +691,17 @@
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 80,
-     "verts": 96,
-     "bytes": 93986,
+     "tris": 128,
+     "verts": 192,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 48,
-     "verts": 96,
-     "bytes": 70069,
+     "tris": 96,
+     "verts": 192,
+     "bytes": 118466,
      "screen": 0.1
     }
    ]
@@ -680,7 +717,7 @@
      "file": "props.glb.gz",
      "tris": 1976,
      "verts": 2402,
-     "bytes": 93986,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
@@ -688,7 +725,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 988,
      "verts": 1602,
-     "bytes": 70069,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
@@ -696,7 +733,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 864,
      "verts": 1499,
-     "bytes": 53349,
+     "bytes": 83683,
      "screen": 0.04
     },
     {
@@ -704,7 +741,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 768,
      "verts": 1307,
-     "bytes": 31749,
+     "bytes": 46930,
      "screen": 0
     }
    ]
@@ -720,7 +757,7 @@
      "file": "props.glb.gz",
      "tris": 268,
      "verts": 344,
-     "bytes": 93986,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
@@ -728,7 +765,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 134,
      "verts": 202,
-     "bytes": 70069,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
@@ -736,7 +773,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 96,
      "verts": 158,
-     "bytes": 53349,
+     "bytes": 83683,
      "screen": 0.04
     }
    ]
@@ -752,7 +789,7 @@
      "file": "props.glb.gz",
      "tris": 1846,
      "verts": 2279,
-     "bytes": 93986,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
@@ -760,7 +797,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 922,
      "verts": 1390,
-     "bytes": 70069,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
@@ -768,7 +805,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 624,
      "verts": 1138,
-     "bytes": 53349,
+     "bytes": 83683,
      "screen": 0.04
     },
     {
@@ -776,7 +813,7 @@
      "file": "lod/props-l3.glb.gz",
      "tris": 528,
      "verts": 945,
-     "bytes": 31749,
+     "bytes": 46930,
      "screen": 0
     }
    ]
@@ -785,38 +822,38 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 3.959,
+   "radius": 3.965,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 160,
-     "verts": 156,
-     "bytes": 93986,
+     "tris": 436,
+     "verts": 480,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 80,
-     "verts": 115,
-     "bytes": 70069,
+     "tris": 216,
+     "verts": 271,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 48,
-     "verts": 95,
-     "bytes": 53349,
+     "tris": 86,
+     "verts": 130,
+     "bytes": 83683,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/props-l3.glb.gz",
      "tris": 36,
-     "verts": 72,
-     "bytes": 31749,
+     "verts": 64,
+     "bytes": 46930,
      "screen": 0
     }
    ]
@@ -832,7 +869,7 @@
      "file": "props.glb.gz",
      "tris": 344,
      "verts": 416,
-     "bytes": 93986,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
@@ -840,7 +877,7 @@
      "file": "lod/props-l1.glb.gz",
      "tris": 172,
      "verts": 276,
-     "bytes": 70069,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
@@ -848,7 +885,7 @@
      "file": "lod/props-l2.glb.gz",
      "tris": 118,
      "verts": 238,
-     "bytes": 53349,
+     "bytes": 83683,
      "screen": 0.04
     }
    ]
@@ -857,31 +894,39 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.043,
+   "radius": 1.035,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 320,
-     "verts": 322,
-     "bytes": 93986,
+     "tris": 724,
+     "verts": 892,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 160,
-     "verts": 216,
-     "bytes": 70069,
+     "tris": 362,
+     "verts": 628,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 108,
-     "verts": 142,
-     "bytes": 53349,
+     "tris": 192,
+     "verts": 372,
+     "bytes": 83683,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 180,
+     "verts": 344,
+     "bytes": 46930,
+     "screen": 0
     }
    ]
   },
@@ -889,31 +934,39 @@
    "pack": "props",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.007,
+   "radius": 0.939,
    "lods": [
     {
      "level": 0,
      "file": "props.glb.gz",
-     "tris": 218,
-     "verts": 205,
-     "bytes": 93986,
+     "tris": 602,
+     "verts": 718,
+     "bytes": 153100,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/props-l1.glb.gz",
-     "tris": 108,
-     "verts": 132,
-     "bytes": 70069,
+     "tris": 300,
+     "verts": 519,
+     "bytes": 118466,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/props-l2.glb.gz",
-     "tris": 48,
-     "verts": 78,
-     "bytes": 53349,
+     "tris": 156,
+     "verts": 297,
+     "bytes": 83683,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 144,
+     "verts": 279,
+     "bytes": 46930,
+     "screen": 0
     }
    ]
   }

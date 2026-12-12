@@ -294,7 +294,7 @@ function build(m, one = false) {
   if (g.rain) return rainMat(m.uniforms);
   if (g.charImpostor) return charImpostorMat(m.uniforms);
 
-  const isStd = !!(m.isMeshStandardMaterial || g.facadePbr || g.surface || g.rm || g.ground || m.map?.userData?.facadePbr || m.map?.userData?.facadePbrInit);
+  const isStd = !!(m.isMeshStandardMaterial || g.facadePbr || g.surface || g.rm || g.ground || (g.folPbr && !g.imp) || m.map?.userData?.facadePbr || m.map?.userData?.facadePbrInit);
   const N = isStd ? new MeshStandardNodeMaterial() : new MeshLambertNodeMaterial();
   const prevUd = m.userData;
   m.userData = {};
@@ -322,6 +322,14 @@ function build(m, one = false) {
 
   // Packed & lazily allocated varyings to keep fragment input counts safely <= 12 (WebGPU limit 16 incl. front_facing)
   const vAux = (useLod || g.lm || g.wind || g.leafy || packRm) ? varyingProperty("vec4", "vGmLodrm") : null; // x:lodT, y:leaf|rm.x, z:plant|rm.y, w:rust
+  const vFolP = (g.folPbr && g.wind && !g.imp) ? varyingProperty("vec3", "vGmFolP") : null;
+  const folTex = vFolP ? {
+    folNrm: texHandle(() => g.folPbr.uFolNrm.value, "folNrm", "2d"),
+    folOrm: texHandle(() => g.folPbr.uFolOrm.value, "folOrm", "2d"),
+    barkAlb: texHandle(() => g.folPbr.uBarkAlb.value, "barkAlb", "arr"),
+    barkNrm: texHandle(() => g.folPbr.uBarkNrm.value, "barkNrm", "arr"),
+    barkOrm: texHandle(() => g.folPbr.uBarkOrm.value, "barkOrm", "arr"),
+  } : null;
   const vPaint = (g.tinted || (g.kit && !one) || g.people) ? varyingProperty("vec4", "vGmPaint") : null;
   const vLm0 = (g.lm || g.surface?.kind === "lm") ? varyingProperty("vec4", "vGmLm0") : null; // xyz:F, w:W
   const vLm1 = (g.lm || g.surface?.kind === "lm") ? varyingProperty("vec4", "vGmLm1") : null; // x:Top, y:Fade, z:pos0.y
@@ -389,6 +397,7 @@ function build(m, one = false) {
       leafWind = step(0.01, windA.y);
       plantN = float(1);
     }
+    if (vFolP) vFolP.assign(pos0);
 
     // 3. Leaf & red-bang rust detection before vertexColor tinting
     if (g.leafy) {
@@ -741,6 +750,29 @@ function build(m, one = false) {
     } else if (g.wind && !g.imp && builder.hasGeometryAttribute("uv")) {
       // Foliage atlas may load lazily via texOf("fol")
       c.mulAssign(texSample(() => m.map, uv(), "map").rgb);
+    }
+
+    // Botanical foliage ORM + 4-layer bark PBR albedo/AO
+    if (vFolP && builder.hasGeometryAttribute("uv")) {
+      const F = g.folPbr, u = uv();
+      const isLeaf = vAux ? vAux.y.greaterThan(0.5) : bool(false);
+      const isBark = not(isLeaf).and(u.x.greaterThanEqual(0.040)).and(u.x.lessThan(0.063)).and(u.y.lessThan(0.188));
+      const barkK = step(0.060, u.y).add(step(0.103, u.y)).add(step(0.145, u.y));
+      const bp = vFolP.div(1.15);
+      const bn = normalize(cross(dFdx(vFolP), dFdy(vFolP)).add(1e-6));
+      const bw0 = pow(abs(bn), vec3(4.0)).toConst(), bw = bw0.div(max(bw0.x.add(bw0.y).add(bw0.z), 1e-5));
+      const bux = bp.zy, buy = bp.xz, buz = bp.xy;
+      const bAlb = folTex.barkAlb.sample(bux).depth(barkK).grad(dFdx(bux), dFdy(bux)).rgb.mul(bw.x)
+        .add(folTex.barkAlb.sample(buy).depth(barkK).grad(dFdx(buy), dFdy(buy)).rgb.mul(bw.y))
+        .add(folTex.barkAlb.sample(buz).depth(barkK).grad(dFdx(buz), dFdy(buz)).rgb.mul(bw.z));
+      const bOrm = folTex.barkOrm.sample(bux).depth(barkK).grad(dFdx(bux), dFdy(bux)).rgb.mul(bw.x)
+        .add(folTex.barkOrm.sample(buy).depth(barkK).grad(dFdx(buy), dFdy(buy)).rgb.mul(bw.y))
+        .add(folTex.barkOrm.sample(buz).depth(barkK).grad(dFdx(buz), dFdy(buz)).rgb.mul(bw.z));
+      const fOrm = folTex.folOrm.sample(u).rgb;
+      const uBarkOn = live(() => F.uBarkOn.value), uFolOn = live(() => F.uFolPbrOn.value);
+      const aoBark = select(isBark.and(uBarkOn.greaterThan(0.5)), bAlb.mul(bOrm.r), vec3(1));
+      const aoLeaf = select(isLeaf.and(uFolOn.greaterThan(0.5)), vec3(fOrm.r), vec3(1));
+      c.mulAssign(aoBark.mul(aoLeaf));
     }
 
     // KIT_IMP impostor alpha-band paint tint
@@ -1225,6 +1257,27 @@ function build(m, one = false) {
         const wet = groundWet(vLu, positionWorld.xz, positionWorld.y, normalize(normalWorldGeometry), live(() => U.uMirror.value), uniform(G.geo ? 1 : 0));
         return mix(r, float(1.0), wet);
       })();
+    } else if (vFolP) {
+      N.roughnessNode = Fn((_, builder) => {
+        if (!builder.hasGeometryAttribute("uv")) return float(m.roughness ?? 0.65);
+        const F = g.folPbr, u = uv();
+        const isLeaf = vAux ? vAux.y.greaterThan(0.5) : bool(false);
+        const isBark = not(isLeaf).and(u.x.greaterThanEqual(0.040)).and(u.x.lessThan(0.063)).and(u.y.lessThan(0.188));
+        const barkK = step(0.060, u.y).add(step(0.103, u.y)).add(step(0.145, u.y));
+        const bp = vFolP.div(1.15);
+        const bn = normalize(cross(dFdx(vFolP), dFdy(vFolP)).add(1e-6));
+        const bw0 = pow(abs(bn), vec3(4.0)).toConst(), bw = bw0.div(max(bw0.x.add(bw0.y).add(bw0.z), 1e-5));
+        const bux = bp.zy, buy = bp.xz, buz = bp.xy;
+        const bR = folTex.barkOrm.sample(bux).depth(barkK).grad(dFdx(bux), dFdy(bux)).g.mul(bw.x)
+          .add(folTex.barkOrm.sample(buy).depth(barkK).grad(dFdx(buy), dFdy(buy)).g.mul(bw.y))
+          .add(folTex.barkOrm.sample(buz).depth(barkK).grad(dFdx(buz), dFdy(buz)).g.mul(bw.z));
+        const fR = folTex.folOrm.sample(u).g;
+        const uBarkOn = live(() => F.uBarkOn.value), uFolOn = live(() => F.uFolPbrOn.value);
+        const r = float(m.roughness ?? 0.65).toVar();
+        r.assign(select(isLeaf.and(uFolOn.greaterThan(0.5)), fR, r));
+        r.assign(select(isBark.and(uBarkOn.greaterThan(0.5)), bR, r));
+        return clamp(r, 0.04, 1.0);
+      })();
     }
   }
 
@@ -1236,6 +1289,39 @@ function build(m, one = false) {
       if (g.wind && m.side === 2) {
         // Keep outward normal on back faces of DoubleSide leaf cards (matches WebGL normal *= faceDirection)
         nView.assign(normalViewGeometry);
+      }
+      if (vFolP && builder.hasGeometryAttribute("uv")) {
+        const F = g.folPbr, u = uv();
+        const isLeaf = vAux ? vAux.y.greaterThan(0.5) : bool(false);
+        const isBark = not(isLeaf).and(u.x.greaterThanEqual(0.040)).and(u.x.lessThan(0.063)).and(u.y.lessThan(0.188));
+        const barkK = step(0.060, u.y).add(step(0.103, u.y)).add(step(0.145, u.y));
+        const bp = vFolP.div(1.15);
+        const bn = normalize(cross(dFdx(vFolP), dFdy(vFolP)).add(1e-6));
+        const bw0 = pow(abs(bn), vec3(4.0)).toConst(), bw = bw0.div(max(bw0.x.add(bw0.y).add(bw0.z), 1e-5));
+        const bux = bp.zy, buy = bp.xz, buz = bp.xy;
+        const fNrm = folTex.folNrm.sample(u).xyz.mul(2).sub(1);
+        const bnx = folTex.barkNrm.sample(bux).depth(barkK).grad(dFdx(bux), dFdy(bux)).xy.mul(2).sub(1);
+        const bny = folTex.barkNrm.sample(buy).depth(barkK).grad(dFdx(buy), dFdy(buy)).xy.mul(2).sub(1);
+        const bnz = folTex.barkNrm.sample(buz).depth(barkK).grad(dFdx(buz), dFdy(buz)).xy.mul(2).sub(1);
+        const bnObj = vec3(float(0), bnx.y, bnx.x).mul(bw.x).add(vec3(bny.x, float(0), bny.y).mul(bw.y)).add(vec3(bnz.x, bnz.y, float(0)).mul(bw.z));
+        const dp1 = dFdx(positionWorld), dp2 = dFdy(positionWorld);
+        const Nw = normalize(normalWorldGeometry);
+        const du1 = dFdx(u), du2 = dFdy(u);
+        const det = du1.x.mul(du2.y).sub(du1.y.mul(du2.x));
+        const sg = select(det.greaterThan(0), float(1), float(-1));
+        const hasDet = abs(det).greaterThan(1e-8);
+        const lTw = select(hasDet, normalize(dp1.mul(du2.y).sub(dp2.mul(du1.y)).mul(sg).add(1e-9)), normalize(cross(vec3(0, 1, 0), Nw).add(1e-9)));
+        const lBw = select(hasDet, normalize(dp2.mul(du1.x).sub(dp1.mul(du2.x)).mul(sg).add(1e-9)), normalize(cross(Nw, lTw)));
+        const leafW = lTw.mul(fNrm.x).add(lBw.mul(fNrm.y)).mul(0.78);
+        const fp1 = dFdx(vFolP), fp2 = dFdy(vFolP);
+        const r2 = cross(dp2, Nw), r1 = cross(Nw, dp1);
+        const bTw = normalize(r2.mul(fp1.x).add(r1.mul(fp2.x)).add(1e-9));
+        const bBw = normalize(r2.mul(fp1.y).add(r1.mul(fp2.y)).add(1e-9));
+        const bCw = normalize(r2.mul(fp1.z).add(r1.mul(fp2.z)).add(1e-9));
+        const barkW = bTw.mul(bnObj.x).add(bBw.mul(bnObj.y)).add(bCw.mul(bnObj.z)).mul(0.85);
+        const uBarkOn = live(() => F.uBarkOn.value), uFolOn = live(() => F.uFolPbrOn.value);
+        const nOffW = select(isLeaf.and(uFolOn.greaterThan(0.5)), leafW, select(isBark.and(uBarkOn.greaterThan(0.5)), barkW, vec3(0)));
+        nView.assign(normalize(nView.add(nOffW.transformNormalByViewMatrix(cameraViewMatrix))));
       }
       if (useFacPbr && builder.hasGeometryAttribute("uv")) {
         const fPbr = texSample(() => facPbrHint.pbr, uv(), "facPbr").rgb;

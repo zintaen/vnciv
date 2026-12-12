@@ -361,6 +361,43 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     return count;
   }
   const cutDist = (buf, len, n, R) => (n < len ? (n ? (Math.sqrt(buf.d2[buf.ord[n - 1]]) + Math.sqrt(buf.d2[buf.ord[n]])) / 2 : Math.sqrt(buf.d2[buf.ord[0]]) - 0.01) : R + 30);
+  function houseClutter(w, o) {
+    const { clutter, hasMid, sp, surface } = w;
+    if (!clutter?.tarp) return;
+    const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), nm = Lf > 6.5 ? 2 : 1;
+    const tall = o.h >= 15 && hasMid, g0 = tall ? 4.2 : 3.6;
+    const nf = Math.max(0, Math.round((o.h - g0) / 3.3)), sy = o.h / (g0 + 3.3 * nf);
+    const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), ax = (o.bx - o.ax) / Lf, az = -(o.by - o.ay) / Lf;
+    const side = hk(o.k, 114) % 2 ? 1 : -1;
+    for (let j = 0; j < nm; j++) {
+      const f = (j + 0.5) / nm, X = o.ax + (o.bx - o.ax) * f + fx * 0.02, Z = -(o.ay + (o.by - o.ay) * f) + fz * 0.02, wBay = Lf / nm;
+      const h = hk(o.k, 175 + j);
+      if (!tall && h % 100 < 52) clutter.gate(X + fx * 0.05, o.g, Z + fz * 0.05, o.yaw, Math.min(wBay * 0.82, 3.6), g0 * sy * 0.80, h);
+      const tx = X + fx * 1.35, ty = -(Z + fz * 1.35);
+      if (!tall && (h >>> 3) % 100 < 34 && sp.clear(tx, ty) >= 0.45 && !sp.wet(tx, ty)) {
+        clutter.tarp(X + fx * 0.06, o.g + g0 * sy * 0.78, Z + fz * 0.06, o.yaw, wBay * 0.84, 1.35 + ((h >>> 7) % 3) * 0.18, h >>> 5);
+      }
+      if (j === 0 && !tall && !getAsset("ban_tho_ong_dia") && (h >>> 6) % 100 < 38) {
+        const alx = X + ax * side * (wBay * 0.34) + fx * 0.24, alz = Z + az * side * (wBay * 0.34) + fz * 0.24;
+        if (sp.clear(alx, -alz) >= 0.3 && !sp.hit(alx, -alz, 0.25)) clutter.altar(alx, surface(alx, -alz), alz, o.yaw);
+      }
+      if (nf > 0 && (h >>> 9) % 100 < 28) {
+        const bx = X + ax * -side * (wBay * 0.26) + fx * 0.14, bz = Z + az * -side * (wBay * 0.26) + fz * 0.14;
+        clutter.bougainvillea(bx, o.g + (g0 + 1.55) * sy, bz, o.yaw, Math.min(wBay * 0.46, 1.9), 2.5 * sy, h >>> 4);
+      } else if (nf === 0 && (h >>> 9) % 100 < 24) {
+        const bx = X + ax * -side * (wBay * 0.28) + fx * 0.12, bz = Z + az * -side * (wBay * 0.28) + fz * 0.12;
+        clutter.bougainvillea(bx, o.g + g0 * sy * 0.65, bz, o.yaw, Math.min(wBay * 0.42, 1.7), 1.9 * sy, h >>> 4);
+      }
+    }
+    const st = hk(o.k, 112) % 100;
+    if (st < 24 && !getAsset("o_du_via_he")) { // ô dù (parasol) fallback when kit asset not loaded
+      const ux = (o.ax + o.bx) / 2 + ax * -side * Math.min(1.2, Lf * 0.28) + fx * 1.55;
+      const uy = (o.ay + o.by) / 2 - az * -side * Math.min(1.2, Lf * 0.28) - fz * 1.55;
+      if (sp.clear(ux, uy) >= 1.25 && !sp.hit(ux, uy, 0.35) && !sp.wet(ux, uy)) {
+        clutter.umbrella(ux, surface(ux, uy), -uy, o.yaw + (hk(o.k, 188) % 6), hk(o.k, 189));
+      }
+    }
+  }
   function relay(x, y) {
     const { clutter, fillTanks, poleFar, FAR_R } = w;
     if (w.kitAt && Math.hypot(x - w.kitAt[0], y - w.kitAt[1]) < 40) return;
@@ -373,7 +410,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cutDist(hBuf, hc, n, KIT_R), cutDist(bBuf, bc, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
     let nh = 0, nbk = 0;
     clutter?.reset();
-    for (let q = 0; q < n && hBuf.d2[hBuf.ord[q]] < r2; q++, nh++) kitHouse(w, kitHouses[hBuf.ord[q]]);
+    for (let q = 0; q < n && hBuf.d2[hBuf.ord[q]] < r2; q++, nh++) { const ho = kitHouses[hBuf.ord[q]]; kitHouse(w, ho); houseClutter(w, ho); }
     for (let q = 0; q < nb && bBuf.d2[bBuf.ord[q]] < r2; q++, nbk++) kitBlock(w, kitBlocks[bBuf.ord[q]]);
     KITU.uKit.value.set(x, y, r);
     fillTanks(x, y, r, FAR_R * 0.45);

@@ -11,7 +11,7 @@
 // parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
   LinearSRGBColorSpace, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
   NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader,
 } from "../../vendor/three/three.module.js";
@@ -533,6 +533,22 @@ export function kitMaterial(o = {}) {
 /** The wind every plant sways in: the game loop advances uWindTime (s) once a frame (world.js draw); uWindStrength 0
  * calm … 1 a fresh breeze … 2 a gale (weather may set it). */
 export const WIND = { uWindTime: { value: 0 }, uWindStrength: { value: 1 } };
+const _fol1 = (r, g, b) => { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, RGBAFormat); t.needsUpdate = true; return t; };
+const _bark1 = (r, g, b) => {
+  const buf = new Uint8Array(16);
+  for (let i = 0; i < 4; i++) { buf[i * 4] = r; buf[i * 4 + 1] = g; buf[i * 4 + 2] = b; buf[i * 4 + 3] = 255; }
+  const t = new DataArrayTexture(buf, 1, 1, 4); t.needsUpdate = true; return t;
+};
+export const BARK_KINDS = ["smooth", "fissured", "palm", "bamboo"];
+export const FOL_PBR = {
+  uFolNrm: { value: _fol1(128, 128, 255) },
+  uFolOrm: { value: _fol1(255, 132, 0) },
+  uFolPbrOn: { value: 0 },
+  uBarkAlb: { value: _bark1(225, 225, 225) },
+  uBarkNrm: { value: _bark1(128, 128, 255) },
+  uBarkOrm: { value: _bark1(240, 200, 0) },
+  uBarkOn: { value: 0 },
+};
 // per vertex `wind` (GLB _WIND, tools/blender/vnkit_lib.py): x = bend (follows the sway, ×0.6 m at strength 1; 0 at the
 // ground), y = flutter (leaf-card tips); the phase from the instance's position, so no two trees move as one
 const WIND_V = `{ mat4 wm = modelMatrix;
@@ -548,8 +564,10 @@ const WIND_V = `{ mat4 wm = modelMatrix;
 /** The wind patch (chain it into any onBeforeCompile of a plant's material; a geometry without `wind` must not use it). */
 export function windPatch(s) {
   Object.assign(s.uniforms, WIND);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
+  const folPbr = s.defines?.KIT_FOL_PBR !== undefined && s.fragmentShader.includes("#include <map_fragment>") && !s.fragmentShader.includes("KIT_IMP");
+  if (folPbr) Object.assign(s.uniforms, FOL_PBR);
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (folPbr ? "vFolInfo = vec4(position, step(0.02, wind.y));\n" : "") + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
   if (s.vertexShader.includes("varying float vLeaf;")) { // a plant's limbs and trunk too fade with its leaves round the eye and on the sightline to the player
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vPlant;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPlant;").replace("if (vLeaf > 0.5) { // leaves dissolve", "if (vLeaf > 0.5 || vPlant > 0.5) { // leaves dissolve");
@@ -575,34 +593,136 @@ vPA = paintA; vPB = paintB;
 vPA = vec3(1.0); vPB = vec3(1.0);
 #endif
 #endif`);
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : ""))
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : "")
+    + (folPbr ? `varying vec4 vFolInfo;
+uniform sampler2D uFolNrm;
+uniform sampler2D uFolOrm;
+uniform float uFolPbrOn;
+uniform sampler2DArray uBarkAlb;
+uniform sampler2DArray uBarkNrm;
+uniform sampler2DArray uBarkOrm;
+uniform float uBarkOn;
+` : ""))
     .replace("#include <map_fragment>", `#include <map_fragment>
 #if defined(KIT_IMP) && defined(USE_MAP)
 { float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta);${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
-#endif`);
+#endif${folPbr && s.fragmentShader.includes("vMapUv") ? `
+float _folLeaf = step(0.5, vFolInfo.w);
+float _folBark = (1.0 - _folLeaf) * step(0.040, vMapUv.x) * (1.0 - step(0.063, vMapUv.x)) * (1.0 - step(0.188, vMapUv.y));
+float _barkK = step(0.060, vMapUv.y) + step(0.103, vMapUv.y) + step(0.145, vMapUv.y);
+vec3 _bp = vFolInfo.xyz / 1.15;
+vec3 _bn = normalize(cross(dFdx(vFolInfo.xyz), dFdy(vFolInfo.xyz)) + 1e-6);
+vec3 _bw = pow(abs(_bn), vec3(4.0)); _bw /= max(_bw.x + _bw.y + _bw.z, 1e-5);
+vec2 _bux = _bp.zy, _buy = _bp.xz, _buz = _bp.xy;
+vec3 _bAlb = texture(uBarkAlb, vec3(_bux, _barkK)).rgb * _bw.x + texture(uBarkAlb, vec3(_buy, _barkK)).rgb * _bw.y + texture(uBarkAlb, vec3(_buz, _barkK)).rgb * _bw.z;
+vec3 _bOrm = texture(uBarkOrm, vec3(_bux, _barkK)).rgb * _bw.x + texture(uBarkOrm, vec3(_buy, _barkK)).rgb * _bw.y + texture(uBarkOrm, vec3(_buz, _barkK)).rgb * _bw.z;
+vec3 _fOrm = texture2D(uFolOrm, vMapUv).rgb;
+if (_folBark > 0.5 && uBarkOn > 0.5) {
+  diffuseColor.rgb *= _bAlb * _bOrm.r;
+} else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
+  diffuseColor.rgb *= _fOrm.r;
+}` : ""}`);
+  if (folPbr && s.fragmentShader.includes("roughnessmap_fragment") && s.fragmentShader.includes("vMapUv")) {
+    s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+if (_folBark > 0.5 && uBarkOn > 0.5) roughnessFactor = clamp(_bOrm.g, 0.04, 1.0);
+else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) roughnessFactor = clamp(_fOrm.g, 0.04, 1.0);`);
+  }
+  if (folPbr && s.fragmentShader.includes("normal_fragment_maps") && s.fragmentShader.includes("vViewPosition") && s.fragmentShader.includes("vMapUv")) {
+    s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
+  vec3 _fn = texture2D(uFolNrm, vMapUv).xyz * 2.0 - 1.0;
+  vec3 _dp1 = dFdx(-vViewPosition), _dp2 = dFdy(-vViewPosition);
+  vec2 _duv1 = dFdx(vMapUv), _duv2 = dFdy(vMapUv);
+  float _det = _duv1.x * _duv2.y - _duv1.y * _duv2.x;
+  if (abs(_det) > 1e-8) {
+    float _sg = _det > 0.0 ? 1.0 : -1.0;
+    vec3 _t = normalize((_dp1 * _duv2.y - _dp2 * _duv1.y) * _sg + 1e-9);
+    vec3 _b = normalize((_dp2 * _duv1.x - _dp1 * _duv2.x) * _sg + 1e-9);
+    normal = normalize(normal + (_t * _fn.x + _b * _fn.y) * 0.78);
+  }
+} else if (_folBark > 0.5 && uBarkOn > 0.5) {
+  vec2 _nx = texture(uBarkNrm, vec3(_bux, _barkK)).xy * 2.0 - 1.0;
+  vec2 _ny = texture(uBarkNrm, vec3(_buy, _barkK)).xy * 2.0 - 1.0;
+  vec2 _nz = texture(uBarkNrm, vec3(_buz, _barkK)).xy * 2.0 - 1.0;
+  vec3 _nObj = vec3(0.0, _nx.y, _nx.x) * _bw.x + vec3(_ny.x, 0.0, _ny.y) * _bw.y + vec3(_nz.x, _nz.y, 0.0) * _bw.z;
+  vec3 _dp1 = dFdx(-vViewPosition), _dp2 = dFdy(-vViewPosition);
+  vec3 _fp1 = dFdx(vFolInfo.xyz), _fp2 = dFdy(vFolInfo.xyz);
+  vec3 _r2 = cross(_dp2, normal), _r1 = cross(normal, _dp1);
+  vec3 _vX = normalize(_r2 * _fp1.x + _r1 * _fp2.x + 1e-9);
+  vec3 _vY = normalize(_r2 * _fp1.y + _r1 * _fp2.y + 1e-9);
+  vec3 _vZ = normalize(_r2 * _fp1.z + _r1 * _fp2.z + 1e-9);
+  normal = normalize(normal + (_vX * _nObj.x + _vY * _nObj.y + _vZ * _nObj.z) * 0.85);
+}`);
+  }
 }
 const texs = new Map(); // map key ("fol" = the leaf atlas, else an impostor file) → {tex, users: Set of materials}
+let barkLoadP = null;
+function loadBarkArrays() {
+  if (barkLoadP || !globalThis.document || typeof Image !== "function") return barkLoadP;
+  const setArr = (alb, nrm, orm) => {
+    for (const [k, t, srgb] of [["uBarkAlb", alb, true], ["uBarkNrm", nrm, false], ["uBarkOrm", orm, false]]) {
+      t.flipY = false; t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = 4;
+      t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
+      FOL_PBR[k].value = t;
+    }
+    FOL_PBR.uBarkOn.value = 1;
+  };
+  const webpArr = async () => {
+    const loadImg = (u) => new Promise((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = url(u); });
+    const pack = async (suffix, srgb) => {
+      const imgs = await Promise.all(BARK_KINDS.map((k) => loadImg(`tex/bark_${k}_${suffix}.webp`)));
+      const sz = 512, c = document.createElement("canvas"); c.width = sz; c.height = sz;
+      const ctx = c.getContext("2d", { willReadFrequently: true }), buf = new Uint8Array(sz * sz * 4 * imgs.length);
+      imgs.forEach((im, i) => { ctx.clearRect(0, 0, sz, sz); ctx.drawImage(im, 0, 0, sz, sz); buf.set(ctx.getImageData(0, 0, sz, sz).data, i * sz * sz * 4); });
+      const arr = new DataArrayTexture(buf, sz, sz, imgs.length);
+      arr.generateMipmaps = true; arr.minFilter = LinearMipmapLinearFilter; arr.magFilter = LinearFilter;
+      arr.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace; arr.needsUpdate = true;
+      return arr;
+    };
+    setArr(...(await Promise.all([pack("albedo", true), pack("normal", false), pack("orm", false)])));
+  };
+  barkLoadP = (ktxOK()
+    ? Promise.all([loadKTX2(url("tex/bark_albedo.ktx2")), loadKTX2(url("tex/bark_normal.ktx2")), loadKTX2(url("tex/bark_orm.ktx2"))]).then(([a, n, o]) => setArr(a, n, o)).catch(webpArr)
+    : webpArr()).catch((e) => console.warn("game assets: bark", e.message));
+  return barkLoadP;
+}
 function texOf(key) {
   let t = texs.get(key);
   if (t) return t;
   texs.set(key, (t = { tex: null, users: new Set(), p: null }));
   if (globalThis.document) t.p = (async () => { // the leaf atlas tier: the largest ≤ lod.json budgets.tiers[tier].maxTex (tools/foliage_tex.py)
-    let f = key;
+    let f = key, fn = null, fo = null;
     if (key === "fol") {
-      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 1024;
-      f = "tex/" + m.albedo.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0].file;
+      loadBarkArrays();
+      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 2048;
+      const pick = (arr) => arr?.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0]?.file;
+      f = "tex/" + pick(m.albedo);
+      const nf = pick(m.normal), of_ = pick(m.orm);
+      if (nf) fn = "tex/" + nf;
+      if (of_) fo = "tex/" + of_;
     }
-    // the leaf atlas compressed where the transcoder may run (world/ktx2.js: tools/ktx2_twins.py, rows as the WebP's)
-    const webp = () => new TextureLoader().loadAsync(url(f));
-    const x = key === "fol" && ktxOK() ? await loadKTX2(url(f.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
-    x.flipY = false; x.anisotropy = 4; // (glTF UVs; values used as they are, like the vertex colours)
+    const loadMap = async (rel, linear) => {
+      const webp = () => new TextureLoader().loadAsync(url(rel));
+      const x = key === "fol" && ktxOK() ? await loadKTX2(url(rel.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
+      x.flipY = false; x.anisotropy = 4;
+      if (linear) x.colorSpace = LinearSRGBColorSpace;
+      return x;
+    };
+    const [x, xn, xo] = await Promise.all([
+      loadMap(f, false),
+      fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
+      fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
+    ]);
     t.tex = x;
+    if (key === "fol" && xn && xo) {
+      FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
+    }
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
   return t;
 }
 /** Settles when every plant texture asked for so far has loaded or failed (tools/twofive_bake.py waits on it). */
-export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p));
+export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p).concat(barkLoadP ? [barkLoadP] : []));
 const fol = new WeakMap(), isFol = new WeakSet();
 let depthM = null;
 /** The shadow material of every plant: the wind, and the card's map and alphaTest (three copies them from the mesh's). */
@@ -620,13 +740,18 @@ export function plantMat(g, base) {
   let m = by.get(key);
   if (m) return m;
   m = base.clone();
+  const isFolAtlas = key === "fol";
   const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
-  m.customProgramCacheKey = () => ck.call(base) + "|wind";
+  m.customProgramCacheKey = () => ck.call(base) + (isFolAtlas ? "|wind|folpbr" : "|wind");
   if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
-  m.userData = { ...base.userData, gm: { ...base.userData?.gm, wind: WIND, ...(key && key !== "fol" ? { imp: true } : {}) } };
+  m.userData = { ...base.userData, gm: { ...base.userData?.gm, wind: WIND, ...(key && !isFolAtlas ? { imp: true } : isFolAtlas ? { folPbr: FOL_PBR } : {}) } };
   preserveGm(m);
-  if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
+  if (key) {
+    const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m);
+    if (!isFolAtlas) m.defines = { ...m.defines, KIT_IMP: "" };
+    else m.defines = { ...m.defines, KIT_FOL_PBR: "" };
+  }
   track(m);
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
   isFol.add(m); by.set(key, m);

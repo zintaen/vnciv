@@ -27,6 +27,7 @@ ORM = {**LINEAR, "qualityLevel": 255}
 NORMAL = {**LINEAR, "isNormalMap": True, "qualityLevel": 255}
 WORLD_TEX = ("tiles", "glass", "asphalt", "paving", "grass", "roof_ngoi", "roof_ton")
 TRIM_SHEETS = ("heritage", "indochine", "modern", "highland")
+BARK_KINDS = ("smooth", "fissured", "palm", "bamboo")
 
 ENCODE_JS = """
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -51,8 +52,18 @@ def jobs(tmp: Path):
         n = 512  # ground.json desktop size; the two strips of four layers, top layer first
         strip = np.concatenate([rgba(f"ground/{kind}_{n}_{h}.webp") for h in "ab"])
         yield f"ground/{kind}_{n}.ktx2", [strip[i * n:(i + 1) * n] for i in range(8)], ALBEDO if kind == "albedo" else NORMAL
-    n = 1024  # foliage.json: values as they are, flipY false
-    yield f"foliage-{n}.ktx2", [rgba(f"foliage-{n}.webp")], LINEAR
+    for n in (1024, 2048):  # foliage.json: albedo values as they are, flipY false + paired normal/ORM
+        yield f"foliage-{n}.ktx2", [rgba(f"foliage-{n}.webp")], LINEAR
+        yield f"foliage-{n}_normal.ktx2", [rgba(f"foliage-{n}_normal.webp")], NORMAL
+        yield f"foliage-{n}_orm.ktx2", [rgba(f"foliage-{n}_orm.webp")], ORM
+    for kind in BARK_KINDS:  # 1024x1024 seamless PBR bark triplets (flipY=false parity)
+        yield f"bark_{kind}_albedo.ktx2", [rgba(f"bark_{kind}_albedo.webp")], ALBEDO
+        yield f"bark_{kind}_normal.ktx2", [rgba(f"bark_{kind}_normal.webp")], NORMAL
+        yield f"bark_{kind}_orm.ktx2", [rgba(f"bark_{kind}_orm.webp")], ORM
+    # Packed 4-layer Basis 2D array KTX2s (smooth=0, fissured=1, palm=2, bamboo=3) so plantMat uses 3 sampler slots total
+    yield "bark_albedo.ktx2", [rgba(f"bark_{k}_albedo.webp") for k in BARK_KINDS], ALBEDO
+    yield "bark_normal.ktx2", [rgba(f"bark_{k}_normal.webp") for k in BARK_KINDS], NORMAL
+    yield "bark_orm.ktx2", [rgba(f"bark_{k}_orm.webp") for k in BARK_KINDS], ORM
     yield "arch_trim_albedo.ktx2", [rgba("arch_trim_albedo.webp")], ALBEDO
     yield "arch_trim_normal.ktx2", [rgba("arch_trim_normal.webp")], NORMAL
     yield "arch_trim_orm.ktx2", [rgba("arch_trim_orm.webp")], LINEAR

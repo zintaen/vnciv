@@ -50,7 +50,7 @@ def args():
     ap.add_argument("--cull", default="0.02,0.05,0.1")  # parts under this × the asset's extent go at LOD1, 2, 3
     ap.add_argument("--min-tris", type=int, default=12)  # per part
     ap.add_argument("--bake-size", type=int, default=1024)
-    ap.add_argument("--atlas")  # the foliage atlas (web/assets/game/tex/foliage-1024.webp): leaf cards, impostor renders
+    ap.add_argument("--atlas")  # the foliage atlas (web/assets/game/tex/foliage-2048.webp): leaf cards, impostor renders
     ap.add_argument("--impostor-min", type=float, default=3.0)  # plants at least this tall (m) end in an impostor
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     a.levels = [int(x) for x in a.levels.split(",")]

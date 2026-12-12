@@ -6,23 +6,24 @@ row; the game loads the texture with flipY false). "white" is opaque white: a mo
 point their UVs at its centre, so the map leaves their vertex colours as they are. Cluster cells (broad_*, feathery,
 pine, bamboo, rice*, grass, reed, weed) grow from the bottom centre (s 0.5, t 1) upward; "frond" grows from the left
 edge to the right along its middle line (t 0.5), leaflets above and below; "banana" likewise (blade along the middle)."""
-SIZE = 1024
+SIZE = 2048
+# Cells (x, y, w, h) on the 2048x2048 botanical foliage atlas (same fractional layout as 1024x1024).
 CELLS = {
-    "white": (0, 0, 64, 192),
-    "frond": (64, 0, 960, 192),        # coconut / areca / royal palm frond: rachis + pinnate leaflets
-    "banana": (0, 192, 512, 256),      # chuối: oblong blade, midrib, torn margins
-    "bamboo": (512, 192, 256, 256),    # tre: a twig with narrow lanceolate leaves
-    "pine": (768, 192, 256, 256),      # thông ba lá: needle tufts in threes on a twig
-    "broad_large": (0, 448, 256, 256),   # bàng, dầu, cao su: large obovate leaves in whorls
-    "broad_glossy": (256, 448, 256, 256),  # đa, cà phê, hồ tiêu: elliptic glossy leaves, paired
-    "broad_small": (512, 448, 256, 256),   # chè, keo (phyllodes), weeds: small dense leaves
-    "feathery": (768, 448, 256, 256),      # phượng: bipinnate, fine leaflets
-    "rice": (0, 704, 256, 256),          # lúa: a hill of upright blades
-    "rice_ripe": (256, 704, 256, 256),   # lúa chín: blades + drooping grain panicles
-    "grass": (512, 704, 256, 256),       # cỏ: a tuft of fine blades
-    "reed": (768, 704, 256, 256),        # lau sậy / cói: tall blades with plumes
-    "stubble": (0, 960, 256, 64),        # rạ: cut straw stalks
-    "weed": (256, 960, 256, 64),         # a low broadleaf rosette (wide, short)
+    "white": (0, 0, 128, 384),
+    "frond": (128, 0, 1920, 384),       # coconut / areca / royal palm frond: rachis + pinnate leaflets
+    "banana": (0, 384, 1024, 512),     # chuối: oblong blade, midrib, torn margins
+    "bamboo": (1024, 384, 512, 512),   # tre: a twig with narrow lanceolate leaves
+    "pine": (1536, 384, 512, 512),     # thông ba lá: needle tufts in threes on a twig
+    "broad_large": (0, 896, 512, 512),   # bàng, dầu, cao su: large obovate leaves in whorls
+    "broad_glossy": (512, 896, 512, 512),  # đa, cà phê, hồ tiêu: elliptic glossy leaves, paired
+    "broad_small": (1024, 896, 512, 512),  # chè, keo (phyllodes), weeds: small dense leaves
+    "feathery": (1536, 896, 512, 512),     # phượng: bipinnate, fine leaflets
+    "rice": (0, 1408, 512, 512),         # lúa: a hill of upright blades
+    "rice_ripe": (512, 1408, 512, 512),  # lúa chín: blades + drooping grain panicles
+    "grass": (1024, 1408, 512, 512),     # cỏ: a tuft of fine blades
+    "reed": (1536, 1408, 512, 512),      # lau sậy / cói: tall blades with plumes
+    "stubble": (0, 1920, 512, 128),      # rạ: cut straw stalks
+    "weed": (512, 1920, 512, 128),       # a low broadleaf rosette (wide, short)
 }
 
 
@@ -32,4 +33,13 @@ def uv(cell, s, t):
     return ((x + 1 + s * (w - 2)) / SIZE, (y + 1 + t * (h - 2)) / SIZE)
 
 
-WHITE_UV = uv("white", 0.5, 0.5)
+# Solid white opaque sub-UVs inside CELLS["white"] so impostor.py stays pure white*vertexColor while
+# plantMat shaders decode bark PBR material ID (1..4) with zero extra GLB bytes or varyings.
+WHITE_UV = uv("white", 0.18, 0.12)
+BARK_IDS = {"smooth": 1, "fissured": 2, "palm": 3, "bamboo": 4}
+BARK_UV = {
+    "smooth": uv("white", 0.80, 0.20),
+    "fissured": uv("white", 0.80, 0.43),
+    "palm": uv("white", 0.80, 0.66),
+    "bamboo": uv("white", 0.80, 0.88),
+}

@@ -68,7 +68,7 @@
   },
   "cover": {
    "file": "cover.glb.gz",
-   "bytes": 42913,
+   "bytes": 42927,
    "glb_bytes": 122808,
    "assets": [
     "cover_rice_flooded",
@@ -480,8 +480,8 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 1744339,
-   "glb_bytes": 6659244,
+   "bytes": 1853463,
+   "glb_bytes": 6995004,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
@@ -617,8 +617,8 @@
   },
   "props": {
    "file": "props.glb.gz",
-   "bytes": 93986,
-   "glb_bytes": 247128,
+   "bytes": 153100,
+   "glb_bytes": 445960,
    "assets": [
     "moto_park_scooter",
     "moto_park_underbone",
@@ -641,8 +641,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 1072873,
-   "glb_bytes": 4331228,
+   "bytes": 1121439,
+   "glb_bytes": 4456928,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -696,16 +696,16 @@
   },
   "signals": {
    "file": "signals.glb.gz",
-   "bytes": 3497,
-   "glb_bytes": 8776,
+   "bytes": 9123,
+   "glb_bytes": 25800,
    "assets": [
     "traffic_light"
    ]
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 338382,
-   "glb_bytes": 855120,
+   "bytes": 374497,
+   "glb_bytes": 972244,
    "assets": [
     "stall_banhmi",
     "stall_steamer",
@@ -717,6 +717,8 @@
     "stall_bun",
     "stall_grill",
     "stall_coffee",
+    "o_du_via_he",
+    "ban_tho_ong_dia",
     "cart_flowers",
     "stand_lottery",
     "barber_sidewalk",
@@ -732,8 +734,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 158464,
-   "glb_bytes": 384200,
+   "bytes": 153269,
+   "glb_bytes": 376076,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -745,8 +747,8 @@
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 421295,
-   "glb_bytes": 1003860,
+   "bytes": 434623,
+   "glb_bytes": 1038152,
    "assets": [
     "tree_phuong",
     "tree_sau",
@@ -775,7 +777,7 @@
   },
   "trees3": {
    "file": "trees3.glb.gz",
-   "bytes": 398898,
+   "bytes": 398999,
    "glb_bytes": 1024132,
    "assets": [
     "forest_evergreen",
@@ -954,10 +956,11 @@
     0.0,
     -0.161
    ],
-   "verts": 121,
-   "tris": 126,
+   "verts": 233,
+   "tris": 232,
    "tint": [],
-   "note": "a small satellite dish on a bracket"
+   "note": "a small parabolic satellite dish on a galvanized bracket with LNB horn",
+   "pbr": true
   },
   "antenna_tv": {
    "pack": "props",
@@ -971,16 +974,17 @@
     0.0,
     -0.7
    ],
-   "verts": 198,
-   "tris": 100,
+   "verts": 324,
+   "tris": 204,
    "tint": [],
-   "note": "a TV antenna on a mast"
+   "note": "a galvanized TV Yagi antenna on a clamped mast",
+   "pbr": true
   },
   "anvil": {
    "pack": "nature",
    "size": [
-    2.62,
-    0.79,
+    2.67,
+    0.86,
     1.19
    ],
    "min": [
@@ -988,10 +992,11 @@
     0.0,
     -0.34
    ],
-   "verts": 176,
-   "tris": 100,
+   "verts": 376,
+   "tris": 362,
    "tint": [],
-   "note": "a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m"
+   "note": "lò rèn / đe: forged steel London-pattern anvil on banded timber stump, glowing brick forge, hammer & tongs, ~1.2 m",
+   "pbr": true
   },
   "artisan_artisan": {
    "pack": "work2",
@@ -1629,6 +1634,47 @@
    "note": "bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31",
    "pbr": true
   },
+  "ban_tho_ong_dia": {
+   "pack": "street2",
+   "size": [
+    0.58,
+    0.7,
+    0.48
+   ],
+   "min": [
+    -0.29,
+    0.0,
+    -0.25
+   ],
+   "verts": 747,
+   "tris": 532,
+   "tint": [],
+   "note": "bàn thờ ông Địa: miniature threshold floor shrine in timber, gilt trim, glazed incense bowl & offering tray",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "paints": [
+     [
+      "#8e1f17",
+      "#8e1f17"
+     ]
+    ]
+   }
+  },
   "banana_plant": {
    "pack": "nature",
    "size": [
@@ -1744,19 +1790,20 @@
   "basket_pile": {
    "pack": "nature",
    "size": [
-    1.84,
-    0.74,
+    1.87,
+    0.76,
     1.49
    ],
    "min": [
-    -1.02,
+    -1.05,
     0.0,
     -0.52
    ],
-   "verts": 320,
-   "tris": 280,
+   "verts": 1204,
+   "tris": 882,
    "tint": [],
-   "note": "a stack of woven bamboo baskets and a few strips, ~1 m"
+   "note": "đống thúng sọt: woven bamboo baskets with rolled rims & stacked bamboo strips, ~1 m",
+   "pbr": true
   },
   "beekeeper": {
    "pack": "work2",
@@ -5174,19 +5221,20 @@
   "drying_rack": {
    "pack": "nature",
    "size": [
-    2.5,
-    2.05,
-    0.76
+    2.54,
+    2.06,
+    0.78
    ],
    "min": [
-    -1.25,
-    -0.046,
-    -0.723
+    -1.27,
+    -0.04,
+    -0.742
    ],
-   "verts": 384,
-   "tris": 192,
+   "verts": 768,
+   "tris": 776,
    "tint": [],
-   "note": "giàn phơi: a bamboo frame with hanging sheets (noodles, paper, rice paper), ~2 m"
+   "note": "giàn phơi: lashed bamboo A-frame drying rack with hanging rice-paper/noodle sheets, ~2 m",
+   "pbr": true
   },
   "duck": {
    "pack": "animals",
@@ -6955,7 +7003,7 @@
    "pack": "nature",
    "size": [
     2.95,
-    0.06,
+    0.1,
     1.8
    ],
    "min": [
@@ -6963,27 +7011,29 @@
     0.0,
     -0.6
    ],
-   "verts": 600,
-   "tris": 300,
+   "verts": 1317,
+   "tris": 676,
    "tint": [],
-   "note": "a fan of drying incense sticks (red and yellow) on a ground sheet, ~2 m"
+   "note": "bó hương xòe: fan of drying red and yellow incense sticks on a woven bamboo mat, ~2 m",
+   "pbr": true
   },
   "jar_row": {
    "pack": "nature",
    "size": [
-    3.12,
-    0.97,
+    3.1,
+    0.99,
     0.64
    ],
    "min": [
-    -1.56,
+    -1.552,
     0.0,
     -0.32
    ],
-   "verts": 445,
-   "tris": 530,
+   "verts": 1228,
+   "tris": 1364,
    "tint": [],
-   "note": "a row of five big glazed jars (fish sauce, shrimp paste) with round lids, ~1 m"
+   "note": "hàng chum nước mắm: five glazed fermentation jars with terracotta/wooden lids on timber sleepers, ~1 m",
+   "pbr": true
   },
   "karst_cluster": {
    "pack": "trees2",
@@ -7078,19 +7128,20 @@
   "kiln": {
    "pack": "nature",
    "size": [
-    2.6,
-    4.0,
-    3.38
+    2.76,
+    4.02,
+    3.44
    ],
    "min": [
-    -1.3,
+    -1.38,
     0.0,
-    -1.331
+    -1.38
    ],
-   "verts": 225,
-   "tris": 162,
+   "verts": 671,
+   "tris": 842,
    "tint": [],
-   "note": "lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m"
+   "note": "lò gạch / lò gốm: brick-domed village kiln with tall chimney, arched glowing hearth & stacked bricks, ~4 m",
+   "pbr": true
   },
   "kite_flyers": {
    "pack": "work2",
@@ -14696,18 +14747,19 @@
    "pack": "nature",
    "size": [
     1.92,
-    1.65,
-    1.75
+    1.64,
+    1.82
    ],
    "min": [
     -0.96,
     0.0,
-    -0.8
+    -0.82
    ],
-   "verts": 168,
-   "tris": 84,
+   "verts": 951,
+   "tris": 764,
    "tint": [],
-   "note": "khung cửi: a wooden loom frame with a stretched warp, a half-woven red cloth and the bench, ~2 m"
+   "note": "khung cửi: hardwood weaving loom with heddles, warp yarns, shuttle & half-woven brocade cloth, ~2 m",
+   "pbr": true
   },
   "lotus_pond": {
    "pack": "trees2",
@@ -14887,39 +14939,41 @@
    "pack": "props",
    "size": [
     0.78,
-    1.26,
+    1.27,
     1.81
    ],
    "min": [
     -0.389,
-    0.012,
+    0.006,
     -0.912
    ],
-   "verts": 528,
-   "tris": 660,
+   "verts": 828,
+   "tris": 896,
    "tint": [
     1
    ],
-   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body"
+   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body",
+   "pbr": true
   },
   "moto_park_underbone": {
    "pack": "props",
    "size": [
     0.78,
-    1.24,
-    1.87
+    1.23,
+    1.88
    ],
    "min": [
     -0.389,
-    -0.0,
-    -0.948
+    0.007,
+    -0.951
    ],
-   "verts": 680,
-   "tris": 720,
+   "verts": 880,
+   "tris": 920,
    "tint": [
     1
    ],
-   "note": "a parked xe số, no rider; paint A = body"
+   "note": "a parked xe số, no rider; paint A = body",
+   "pbr": true
   },
   "moto_parking_row": {
    "pack": "street2",
@@ -15261,6 +15315,67 @@
    "note": "nón lá: a conical hat of dried palm leaf over 16 bamboo rings, 0.44 m across, with a red ribbon strap (carried, hung on a stall or worn; origin at the rim centre)",
    "pbr": true
   },
+  "o_du_via_he": {
+   "pack": "street2",
+   "size": [
+    2.44,
+    2.62,
+    2.44
+   ],
+   "min": [
+    -1.22,
+    0.0,
+    -1.22
+   ],
+   "verts": 545,
+   "tris": 334,
+   "tint": [
+    1
+   ],
+   "note": "ô dù vỉa hè: heavy-base sidewalk market/café parasol umbrella with steel mast, ribs & scalloped canopy; paint A = canopy",
+   "pbr": true,
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.12,
+    "paints": [
+     [
+      "#2f6db5",
+      "#2f6db5"
+     ],
+     [
+      "#c8302a",
+      "#c8302a"
+     ],
+     [
+      "#2f8a5a",
+      "#2f8a5a"
+     ],
+     [
+      "#e8b020",
+      "#e8b020"
+     ]
+    ]
+   }
+  },
   "old_house": {
    "pack": "nature",
    "size": [
@@ -15386,19 +15501,19 @@
   "palm_royal": {
    "pack": "trees",
    "size": [
-    7.42,
-    14.28,
-    7.5
+    7.2,
+    13.5,
+    7.44
    ],
    "min": [
-    -3.619,
+    -3.648,
     0,
-    -3.765
+    -3.821
    ],
-   "verts": 750,
-   "tris": 814,
+   "verts": 389,
+   "tris": 370,
    "tint": [],
-   "note": "cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m",
+   "note": "cau vua (Roystonea regia): straight bulged grey trunk, smooth green crownshaft, 13 pinnate fronds, ~12 m",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -15749,31 +15864,33 @@
     0.3
    ],
    "min": [
-    -0.504,
+    -0.51,
     0.0,
     -0.15
    ],
-   "verts": 384,
-   "tris": 440,
+   "verts": 679,
+   "tris": 592,
    "tint": [],
-   "note": "a balcony flower box with flowers"
+   "note": "a brick planter box with coping rim, soil and flowering shrubs",
+   "pbr": true
   },
   "pole_transformer": {
    "pack": "props",
    "size": [
     2.2,
-    10,
-    1.16
+    10.0,
+    1.13
    ],
    "min": [
     -1.1,
-    0,
-    -0.31
+    0.0,
+    -0.3
    ],
-   "verts": 962,
-   "tris": 792,
+   "verts": 2436,
+   "tris": 2292,
    "tint": [],
-   "note": "concrete power pole with crossarms, insulators, a transformer platform, cable coils"
+   "note": "concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box",
+   "pbr": true
   },
   "pot_plant": {
    "pack": "props",
@@ -15783,16 +15900,17 @@
     0.88
    ],
    "min": [
-    -0.425,
+    -0.428,
     0,
     -0.484
    ],
-   "verts": 215,
-   "tris": 298,
+   "verts": 439,
+   "tris": 482,
    "tint": [
     1
    ],
-   "note": "a glazed pot (paint A) with a leafy plant"
+   "note": "a glazed pot (paint A) with potting soil, upright canes and a leafy plant",
+   "pbr": true
   },
   "pot_tall": {
    "pack": "props",
@@ -15806,12 +15924,13 @@
     0,
     -0.416
    ],
-   "verts": 243,
-   "tris": 296,
+   "verts": 519,
+   "tris": 540,
    "tint": [
     1
    ],
-   "note": "a tall planter with a small clipped tree (cây cảnh); paint A = pot"
+   "note": "a tall fluted planter with a clipped ornamental bonsai tree (cây cảnh); paint A = pot",
+   "pbr": true
   },
   "quat": {
    "pack": "culture-home",
@@ -15838,20 +15957,21 @@
    "size": [
     9.0,
     4.4,
-    13.4
+    13.42
    ],
    "min": [
     -4.5,
     0.0,
     -7.0
    ],
-   "verts": 1408,
-   "tris": 704,
+   "verts": 4216,
+   "tris": 5540,
    "tint": [
     1,
     2
    ],
-   "note": "rạp cưới: framed wedding tent 8 x 12 m, coloured fabric roof (paint A) with white valance (paint B... trim), rows of tables with chairs",
+   "note": "rạp cưới: framed wedding tent 8 x 12 m on galvanized trusses, coloured fabric roof (paint A) with white valance & column drapes (paint B), banquet tables, chairs and wedding stage",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": null,
@@ -15974,18 +16094,18 @@
    "pack": "nature",
    "size": [
     4.4,
-    0.22,
+    0.42,
     4.4
    ],
    "min": [
     -2.2,
-    0.0,
+    -0.08,
     -2.2
    ],
-   "verts": 96,
-   "tris": 68,
+   "verts": 608,
+   "tris": 324,
    "tint": [],
-   "note": "ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting)",
+   "note": "ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (flooded)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -16010,18 +16130,18 @@
    "pack": "nature",
    "size": [
     4.4,
-    0.9,
+    1.11,
     4.4
    ],
    "min": [
     -2.2,
-    0.0,
+    -0.08,
     -2.2
    ],
-   "verts": 1072,
-   "tris": 408,
+   "verts": 560,
+   "tris": 280,
    "tint": [],
-   "note": "ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green)",
+   "note": "ruộng lúa, stage green: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (green)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -16046,18 +16166,18 @@
    "pack": "nature",
    "size": [
     4.4,
-    1.15,
+    1.21,
     4.4
    ],
    "min": [
     -2.2,
-    0.0,
+    -0.08,
     -2.2
    ],
-   "verts": 1072,
-   "tris": 408,
+   "verts": 560,
+   "tris": 280,
    "tint": [],
-   "note": "ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke (ripe, gold, drooping)",
+   "note": "ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (ripe)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -16083,18 +16203,18 @@
    "pack": "nature",
    "size": [
     4.4,
-    0.34,
+    0.42,
     4.4
    ],
    "min": [
     -2.2,
-    0.0,
+    -0.08,
     -2.2
    ],
-   "verts": 1072,
-   "tris": 408,
+   "verts": 560,
+   "tris": 280,
    "tint": [],
-   "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke (after harvest, stubble)",
+   "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (stubble)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -16120,18 +16240,18 @@
    "pack": "nature",
    "size": [
     4.4,
-    0.45,
+    0.62,
     4.4
    ],
    "min": [
     -2.2,
-    0.0,
+    -0.08,
     -2.2
    ],
-   "verts": 1072,
-   "tris": 408,
+   "verts": 560,
+   "tris": 280,
    "tint": [],
-   "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green)",
+   "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke and crossed leaf-card hills (young)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -16275,36 +16395,38 @@
   "salt_heap": {
    "pack": "nature",
    "size": [
-    2.69,
-    0.88,
-    1.75
+    2.68,
+    1.26,
+    2.2
    ],
    "min": [
-    -1.288,
-    -0.0,
-    -0.95
+    -1.28,
+    -0.012,
+    -1.336
    ],
-   "verts": 94,
-   "tris": 72,
+   "verts": 382,
+   "tris": 368,
    "tint": [],
-   "note": "muối: two white salt mounds and a wooden barrow, ~1.5 m"
+   "note": "đống muối: glistening crystal salt mounds with timber wheelbarrow & bamboo rake, ~1.5 m",
+   "pbr": true
   },
   "san_phoi_lua": {
    "pack": "regional",
    "size": [
-    8.0,
+    8.2,
     1.88,
-    8.0
+    8.2
    ],
    "min": [
-    -4.0,
+    -4.1,
     0.0,
-    -4.0
+    -4.1
    ],
-   "verts": 301,
-   "tris": 176,
+   "verts": 812,
+   "tris": 668,
    "tint": [],
-   "note": "sân phơi lúa: 8 x 8 m concrete yard with golden rice raked in lines, one farmer with a rake (conical hat)",
+   "note": "sân phơi lúa: 8 x 8 m concrete yard with brick kerb, golden rice raked in ridges, winnowing baskets & farmer with bamboo rake",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -16709,21 +16831,22 @@
    "pack": "props",
    "size": [
     3.6,
-    0.9,
-    0.16
+    1.07,
+    0.41
    ],
    "min": [
     -1.8,
     0.0,
-    0.0
+    -0.005
    ],
-   "verts": 48,
-   "tris": 56,
+   "verts": 369,
+   "tris": 308,
    "tint": [
     1,
     2
    ],
-   "note": "a horizontal blank shop sign (paint A) with a frame (paint B); no text"
+   "note": "a horizontal shop fascia sign (paint A) in a framed box (paint B) with gooseneck lamps; no text",
+   "pbr": true
   },
   "sign_frame_v": {
    "pack": "props",
@@ -16735,82 +16858,87 @@
    "min": [
     -0.35,
     0.0,
-    -0.35
+    -0.352
    ],
-   "verts": 96,
-   "tris": 80,
+   "verts": 192,
+   "tris": 128,
    "tint": [
     1
    ],
-   "note": "biển dọc: a vertical blank signboard (paint A) in a frame; no text"
+   "note": "biển dọc: a vertical backlit signboard (paint A) in a dark steel box frame with mounting brackets; no text",
+   "pbr": true
   },
   "sign_indicate": {
    "pack": "nature",
    "size": [
-    0.84,
-    2.67,
+    0.86,
+    2.68,
     0.32
    ],
    "min": [
-    -0.42,
+    -0.43,
     0.0,
     -0.16
    ],
-   "verts": 158,
-   "tris": 92,
+   "verts": 314,
+   "tris": 216,
    "tint": [],
-   "note": "biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)"
+   "note": "biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)",
+   "pbr": true
   },
   "sign_mandatory": {
    "pack": "nature",
    "size": [
-    0.8,
-    2.65,
+    0.81,
+    2.66,
     0.32
    ],
    "min": [
-    -0.4,
+    -0.406,
     0.0,
     -0.16
    ],
-   "verts": 270,
-   "tris": 220,
+   "verts": 506,
+   "tris": 432,
    "tint": [],
-   "note": "biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)"
+   "note": "biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)",
+   "pbr": true
   },
   "sign_noentry": {
    "pack": "nature",
    "size": [
-    0.8,
-    2.65,
+    0.81,
+    2.66,
     0.32
    ],
    "min": [
-    -0.4,
+    -0.406,
     0.0,
     -0.16
    ],
-   "verts": 172,
-   "tris": 136,
+   "verts": 400,
+   "tris": 340,
    "tint": [],
-   "note": "cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)"
+   "note": "cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)",
+   "pbr": true
   },
   "sign_post_plate": {
    "pack": "nature",
    "size": [
-    1.28,
+    1.3,
     2.5,
-    0.14
+    0.28
    ],
    "min": [
-    -0.64,
+    -0.65,
     0.0,
-    -0.035
+    -0.14
    ],
-   "verts": 120,
-   "tris": 64,
+   "verts": 248,
+   "tris": 172,
    "tint": [],
    "note": "a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m",
+   "pbr": true,
    "plates": {
     "face": {
      "center": [
@@ -16828,21 +16956,22 @@
   "sign_prohibit": {
    "pack": "nature",
    "size": [
-    0.8,
-    2.65,
+    0.81,
+    2.66,
     0.32
    ],
    "min": [
-    -0.4,
+    -0.406,
     0.0,
     -0.16
    ],
-   "verts": 252,
-   "tris": 212,
+   "verts": 488,
+   "tris": 424,
    "tint": [
     1
    ],
    "note": "biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the ring, so it can be recoloured for the no-entry red disc; no lettering",
+   "pbr": true,
    "plates": {
     "face": {
      "center": [
@@ -16861,7 +16990,7 @@
    "pack": "nature",
    "size": [
     0.84,
-    2.9,
+    2.92,
     0.32
    ],
    "min": [
@@ -16869,10 +16998,11 @@
     0.0,
     -0.16
    ],
-   "verts": 120,
-   "tris": 80,
+   "verts": 278,
+   "tris": 208,
    "tint": [],
    "note": "biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m",
+   "pbr": true,
    "plates": {
     "face": {
      "center": [
@@ -16890,19 +17020,20 @@
   "sign_street": {
    "pack": "nature",
    "size": [
-    1.6,
-    2.8,
+    1.62,
+    2.82,
     0.32
    ],
    "min": [
-    -0.8,
+    -0.81,
     0.0,
     -0.16
    ],
-   "verts": 116,
-   "tris": 72,
+   "verts": 272,
+   "tris": 196,
    "tint": [],
    "note": "biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m",
+   "pbr": true,
    "plates": {
     "face": {
      "center": [
@@ -16920,19 +17051,20 @@
   "sign_warn": {
    "pack": "nature",
    "size": [
-    1.1,
-    2.88,
+    1.12,
+    2.89,
     0.32
    ],
    "min": [
-    -0.55,
+    -0.56,
     0.0,
     -0.16
    ],
-   "verts": 152,
-   "tris": 88,
+   "verts": 302,
+   "tris": 208,
    "tint": [],
-   "note": "biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)"
+   "note": "biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)",
+   "pbr": true
   },
   "speaker_karaoke": {
    "pack": "street2",
@@ -17000,7 +17132,7 @@
    "pack": "street2",
    "size": [
     1.86,
-    2.06,
+    2.07,
     1.67
    ],
    "min": [
@@ -17008,13 +17140,13 @@
     -0.002,
     -1.084
    ],
-   "verts": 1411,
-   "tris": 942,
+   "verts": 1823,
+   "tris": 1290,
    "tint": [
     1,
     2
    ],
-   "note": "xe bánh mì: the glass-case bread cart (stall_cart) with its vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt",
+   "note": "xe bánh mì: glass-case stainless & wood bread cart with baguettes, fillings, condiment bottles, charcoal brazier & awning, vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt",
    "pbr": true,
    "life": {
     "cls": "stall",
@@ -17350,22 +17482,22 @@
   "stall_coffee": {
    "pack": "street2",
    "size": [
-    1.01,
+    1.26,
     1.14,
     1.25
    ],
    "min": [
-    -0.367,
+    -0.615,
     -0.12,
     -0.576
    ],
-   "verts": 1142,
-   "tris": 740,
+   "verts": 1482,
+   "tris": 992,
    "tint": [
     1,
     2
    ],
-   "note": "cà phê vỉa hè: a low table with glasses under dripping phin filters, a red tea jug, three tiny stools and a seated customer, ~1.3 m; paint A = table and stools, B = customer's shirt",
+   "note": "cà phê vỉa hè: a low table with glasses under dripping phin filters, condensed milk can, red tea jug, sidewalk chalkboard, three stools and a seated customer, ~1.4 m; paint A = table and stools, B = customer's shirt",
    "pbr": true,
    "life": {
     "cls": "stall",
@@ -17799,36 +17931,38 @@
   "still": {
    "pack": "nature",
    "size": [
-    1.72,
-    1.62,
-    1.15
+    1.75,
+    1.66,
+    1.06
    ],
    "min": [
-    -0.5,
+    -0.53,
     0.0,
     -0.5
    ],
-   "verts": 180,
-   "tris": 164,
+   "verts": 449,
+   "tris": 440,
    "tint": [],
-   "note": "a rice-spirit / sugar still: a copper pot on a clay stove with a condenser pipe and a jar, ~1.6 m"
+   "note": "nồi nấu rượu: brick stove with brass/copper alembic dome, stainless condenser & glazed receiver jar, ~1.6 m",
+   "pbr": true
   },
   "stone_block": {
    "pack": "nature",
    "size": [
-    2.11,
+    2.2,
     0.8,
-    2.18
+    2.26
    ],
    "min": [
-    -1.25,
+    -1.33,
     0.0,
     -1.131
    ],
-   "verts": 120,
-   "tris": 156,
+   "verts": 611,
+   "tris": 336,
    "tint": [],
-   "note": "rough-cut granite blocks and a carved slab with a chisel, ~1.5 m"
+   "note": "đá mỹ nghệ: quarried granite blocks, carved plinth slab, steel chisel & wood mallet, ~1.5 m",
+   "pbr": true
   },
   "stool_plastic": {
    "pack": "props",
@@ -17876,17 +18010,18 @@
    "size": [
     0.36,
     7.54,
-    2.42
+    2.44
    ],
    "min": [
     -0.18,
-    0,
-    -0.16
+    0.0,
+    -0.18
    ],
-   "verts": 156,
-   "tris": 160,
+   "verts": 480,
+   "tris": 436,
    "tint": [],
-   "note": "street lamp: the arm reaches +z over the road (head at z≈1.9, y≈7.3)"
+   "note": "street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3)",
+   "pbr": true
   },
   "sugarcane_clump": {
    "pack": "nature",
@@ -18082,19 +18217,20 @@
   "traffic_light": {
    "pack": "signals",
    "size": [
-    0.5,
-    3.3,
-    0.55
+    0.52,
+    3.32,
+    0.58
    ],
    "min": [
-    -0.25,
+    -0.26,
     0.0,
-    -0.15
+    -0.16
    ],
-   "verts": 352,
-   "tris": 272,
+   "verts": 952,
+   "tris": 836,
    "tint": [],
-   "note": "đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a grey side post, black housing with visors, ~3.3 m; lights = the lens centres the run time lights by phase",
+   "note": "đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a galvanized post with concrete plinth, target backplate, black housings & curved hooded visors, ~3.3 m; lights = the lens centres the run time lights by phase",
+   "pbr": true,
    "lights": {
     "red": [
      [
@@ -18576,21 +18712,21 @@
   "tree_phuong": {
    "pack": "trees2",
    "size": [
-    14.87,
-    10.09,
-    15.15
+    15.5,
+    9.98,
+    17.02
    ],
    "min": [
-    -7.202,
+    -7.724,
     0,
-    -7.656
+    -8.729
    ],
-   "verts": 1648,
-   "tris": 896,
+   "verts": 2908,
+   "tris": 1568,
    "tint": [
     1
    ],
-   "note": "phượng vĩ (Delonix regia): short trunk, spreading limbs, a flat umbrella crown of fine bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)",
+   "note": "phượng vĩ (Delonix regia): short trunk, spreading multi-order limbs, a flat umbrella crown of fine bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -26070,35 +26206,37 @@
    "pack": "props",
    "size": [
     1.6,
-    1.64,
-    0.94
+    1.63,
+    0.93
    ],
    "min": [
     -0.8,
     0.0,
-    -0.47
+    -0.465
    ],
-   "verts": 322,
-   "tris": 320,
+   "verts": 892,
+   "tris": 724,
    "tint": [],
-   "note": "bồn inox: a horizontal stainless water tank on a stand"
+   "note": "bồn inox: a horizontal stainless-steel water tank (modern inox trim) with stiffening ribs, manhole & galvanized cradle",
+   "pbr": true
   },
   "water_tank_v": {
    "pack": "props",
    "size": [
-    0.92,
-    1.56,
-    0.92
+    0.94,
+    1.7,
+    0.96
    ],
    "min": [
-    -0.46,
+    -0.468,
     0.0,
-    -0.46
+    -0.48
    ],
-   "verts": 205,
-   "tris": 218,
+   "verts": 718,
+   "tris": 602,
    "tint": [],
-   "note": "a vertical water tank on a low stand"
+   "note": "bồn inox đứng: vertical ribbed stainless-steel water tank (modern inox trim) on a galvanized tripod/quad stand",
+   "pbr": true
   },
   "waterfall": {
    "pack": "nature",
@@ -27693,18 +27831,19 @@
    "pack": "nature",
    "size": [
     2.0,
-    0.88,
-    1.25
+    0.96,
+    1.26
    ],
    "min": [
     -1.0,
     0.0,
     -0.4
    ],
-   "verts": 192,
-   "tris": 96,
+   "verts": 583,
+   "tris": 676,
    "tint": [],
-   "note": "a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m"
+   "note": "bàn thợ mộc: laminated hardwood workbench with mortised trestle legs, wood vise, plane, chisel & stacked planks, ~2 m",
+   "pbr": true
   },
   "worker_salt": {
    "pack": "work2",
@@ -27890,6 +28029,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 22439063,
+ "total_bytes": 22705856,
  "lod": "lod.json"
 }

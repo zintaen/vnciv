@@ -103,3 +103,33 @@ assert.deepEqual(paceOf("elder"), [1.6, 1.6]); assert.deepEqual(paceOf("man"), [
 { const { crossing } = await import("./world/signs.js"), e = (id, a, b, name, pts) => ({ id, a, b, name, cls: 3, pts: Float64Array.from(pts) });
   const core = { nodes: [{ x: 0, y: 0, e: [0, 1, 2] }, { x: 50, y: 0, e: [0] }, { x: -50, y: 0, e: [1] }, { x: 0, y: 50, e: [2] }], edges: [e(0, 0, 1, "Hàng Bài", [0, 0, 50, 0]), e(1, 2, 0, "Hàng Bài", [-50, 0, 0, 0]), e(2, 0, 3, "Tràng Tiền", [0, 0, 0, 50])] };
   assert.deepEqual(crossing(core, 1, 1, "Hàng Bài"), [["Tràng Tiền", 0, 1]]); assert.deepEqual(crossing(core, 30, 30, "Hàng Bài"), []); }
+// M2-B 3D lightboxes, detailed AC units, Vietnamese shopfront clutter & shader chunks (world/clutter.js)
+{ const noop = () => {}, ctx = { fillStyle: "", strokeStyle: "", lineWidth: 0, font: "", textAlign: "", textBaseline: "", fillRect: noop, strokeRect: noop, fillText: noop, measureText: () => ({ width: 20 }) };
+  const prevDoc = globalThis.document;
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  try {
+    const { streetClutter } = await import("./world/clutter.js");
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    for (const frag of ["#include <common>", "#include <map_fragment>", "#include <emissivemap_fragment>"]) assert.ok(ShaderLib.lambert.fragmentShader.includes(frag), `lambert frag ${frag}`);
+    for (const vert of ["#include <common>", "#include <uv_vertex>"]) assert.ok(ShaderLib.lambert.vertexShader.includes(vert), `lambert vert ${vert}`);
+    const cl = streetClutter({ cap: 32 });
+    assert.ok(cl.meshes.length >= 10, "3D lightbox, brackets, AC, laundry, tarp, bougainvillea, gate, altar+glow, umbrella");
+    cl.reset();
+    cl.sign(0, 3, 0, 0, 3.2, 0.8, false, 1);
+    cl.sign(1, 3, 0.5, Math.PI / 2, 0.6, 2.3, true, 2);
+    cl.sign(1, 3, 0.48, -Math.PI / 2, 0.6, 2.3, true, 2);
+    cl.ac(0, 5, 0, 0, 3);
+    cl.laundry(0, 6, 0, 0, 4);
+    cl.tarp(0, 2.8, 0, 0, 3.2, 1.4, 5);
+    cl.bougainvillea(0, 4.5, 0, 0, 1.8, 2.2, 6);
+    cl.gate(0, 0, 0, 0, 3.2, 2.9, 7);
+    cl.altar(0.8, 0, 0.25, 0);
+    cl.umbrella(1.2, 0, 1.6, 0, 8);
+    cl.flush();
+    assert.deepEqual(cl.meshes.map((m) => m.count), [3, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+    cl.night(1);
+    assert.ok(cl.meshes[0].material.emissiveIntensity > 0.8 && cl.meshes[8].material.emissiveIntensity > 1.2);
+    assert.ok(cl.meshes[0].geometry.getAttribute("aFace"), "3D lightbox separates acrylic face from metal frame");
+    cl.dispose();
+  } finally { globalThis.document = prevDoc; }
+}

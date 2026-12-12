@@ -700,33 +700,64 @@ def choi_vit(A):
     _r_ladder(A, 0.4, 1.48, 1.2, steps=6)
 
 
-@asset("rap_cuoi", RP, note="rạp cưới: framed wedding tent 8 x 12 m, coloured fabric roof (paint A) with white valance (paint B... trim), rows "
-       "of tables with chairs")
+@asset("rap_cuoi", RP, wear=0.15, note="rạp cưới: framed wedding tent 8 x 12 m on galvanized trusses, coloured fabric roof (paint A) with white valance & "
+       "column drapes (paint B), banquet tables, chairs and wedding stage")
 def rap_cuoi(A):
     for x in (-4, 4):
         for z in (-6, -2, 2, 6):
-            rbxy(A, 0.1, 3.0, 0.1, x, 0, z, "#c8c8cc")
-    A.add(gable(8.4, 12.4, 1.4, 0.3, y0=0), "#ffffff", M(0, 3.0, 0), tint=1)
-    rbxy(A, 8.8, 0.3, 12.8, 0, 2.8, 0, "#ffffff", tint=2)
+            _rm(A, 0.24, 0.03, 0.24, x, 0.0, z, "steel_dark", bev=0.005)
+            A.add(cyl(0.055, 0.06, 3.0, 8), "galv", M(x, 1.5, z))
+            # Corner fabric column drape (paint B)
+            _rm(A, 0.19, 2.75, 0.19, x, 0.03, z, "fabric", tint=2, bev=0.015)
+    for z in (-6, -2, 2, 6):
+        _rm(A, 8.1, 0.08, 0.08, 0, 2.94, z, "galv")
+        for sx in (-1, 1):
+            A.add(sweep([(sx * 4.0, 2.98, z), (0, 4.34, z)], 0.04, 6), "galv")
+    for x in (-4, 0, 4):
+        _rm(A, 0.07, 0.07, 12.1, x, 2.96 if x else 4.32, 0, "galv")
+    # Pitched canopy (paint A) + scalloped valance (paint B)
+    A.add(gable(8.4, 12.4, 1.4, 0.3, y0=0), "fabric", M(0, 3.0, 0), tint=1)
+    for sz in (-1, 1):
+        _rm(A, 8.8, 0.32, 0.04, 0, 2.78, sz * 6.4, "fabric", tint=2, bev=0.008)
+    for sx in (-1, 1):
+        _rm(A, 0.04, 0.32, 12.8, sx * 4.4, 2.78, 0, "fabric", tint=2, bev=0.008)
+    # Round banquet tables with tablecloths, centerpiece dishes & chairs
     for x in (-2.2, 2.2):
         for z in (-4.5, -1.5, 1.5, 4.5):
-            rbxy(A, 1.2, 0.05, 1.2, x, 0.75, z, "#f4f0e8")
-            rbxy(A, 0.1, 0.75, 0.1, x, 0, z, "#8a8a90")
+            A.add(cyl(0.66, 0.68, 0.04, 12), "canvas", M(x, 0.76, z))
+            A.add(cyl(0.68, 0.72, 0.24, 12), "fabric", M(x, 0.63, z), tint=2)
+            A.add(cyl(0.06, 0.08, 0.74, 8), "galv", M(x, 0.37, z))
+            A.add(cyl(0.28, 0.28, 0.025, 10), "alu", M(x, 0.79, z))
             for dx, dz in ((-0.9, 0), (0.9, 0), (0, -0.9), (0, 0.9)):
-                rbxy(A, 0.4, 0.45, 0.4, x + dx, 0, z + dz, "#b8a8c8")
-    rbxy(A, 3.0, 0.4, 1.2, 0, 0, -6.4, "#c83a3a")  # stage
+                _rm(A, 0.42, 0.44, 0.42, x + dx, 0.0, z + dz, "fabric", tint=2, bev=0.02)
+                _rm(A, 0.40, 0.44, 0.06, x + dx, 0.44, z + dz - 0.18 * (1 if dz == 0 else 0), "fabric", tint=1, bev=0.01)
+    # Carpeted wedding stage + gilded decorative backdrop arch
+    _rm(A, 3.0, 0.38, 1.2, 0, 0.0, -6.4, "wood_lacquer_red", bev=0.02)
+    _rm(A, 2.6, 2.1, 0.10, 0, 0.38, -6.92, "fabric", tint=1, bev=0.015)
+    _rm(A, 2.2, 1.8, 0.06, 0, 0.50, -6.86, "fabric", tint=2)
+    A.add(cyl(0.45, 0.45, 0.04, 14), "gold_leaf", M(0, 1.55, -6.82, pi / 2, 0, 0))
 
 
-@asset("san_phoi_lua", RP, note="sân phơi lúa: 8 x 8 m concrete yard with golden rice raked in lines, one farmer with a rake (conical hat)")
+@asset("san_phoi_lua", RP, wear=0.3, note="sân phơi lúa: 8 x 8 m concrete yard with brick kerb, golden rice raked in ridges, winnowing baskets & farmer with bamboo rake")
 def san_phoi_lua(A):
-    rbxy(A, 8.0, 0.12, 8.0, 0, 0, 0, "#b8b2a4")
+    _rm(A, 8.0, 0.12, 8.0, 0, 0.0, 0, "concrete")
+    for sz in (-1, 1):
+        _rt(A, 8.2, 0.18, 0.16, 0, 0.0, sz * 4.02, "#ffffff", "gach_bat_trang", "heritage", bev=0.01)
+    for sx in (-1, 1):
+        _rt(A, 0.16, 0.18, 8.0, sx * 4.02, 0.0, 0, "#ffffff", "gach_bat_trang", "heritage", bev=0.01)
     for i in range(7):
-        rbxy(A, 7.0, 0.12 + (i % 2) * 0.04, 0.5, 0, 0.12, -3.0 + i * 1.0, "#e0b83a" if i % 2 else "#d4a82e")
-    A.add(capsule(0.17, 0.55, 6, 3), "#3a6a9a", M(3.4, 0.95, 3.3))
-    A.add(blob(0.13, 5, 3), SKIN, M(3.4, 1.6, 3.3))
-    A.add(cone(0.34, 0.2, 7), "#e8dcb4", M(3.4, 1.78, 3.3))
-    A.add(box(0.04, 0.04, 1.6), WOODB, M(3.0, 1.0, 3.0, 0.5, 0, 0))
-    A.add(box(0.5, 0.05, 0.05), WOODB, M(3.0, 0.2, 2.35))
+        h_r = 0.14 + (i % 2) * 0.05
+        A.add(gable(0.62, 7.0, h_r, 0.0, y0=0.12), "rice_grain", M(0, 0, -3.0 + i * 1.0, 0, pi / 2, 0))
+    # Corner heaped paddy mound + woven trays
+    A.add(lathe([(0.95, 0), (0.68, 0.32), (0.28, 0.55), (0, 0.62)], 12), "rice_grain", M(-2.8, 0.12, 2.9))
+    for bx, bz in ((2.1, 3.2), (1.3, 3.4)):
+        A.add(lathe([(0, 0.01), (0.36, 0.02), (0.40, 0.06), (0.37, 0.06), (0, 0.02)], 12), "rattan", M(bx, 0.12, bz))
+    # Farmer with conical hat & bamboo rice rake
+    A.add(capsule(0.17, 0.55, 8, 4), "#3a6a9a", M(3.4, 0.95, 3.3))
+    A.add(sphere(0.13, 8, 5), SKIN, M(3.4, 1.6, 3.3))
+    A.add(cone(0.34, 0.2, 10), "leaf_hat", M(3.4, 1.78, 3.3))
+    A.add(cyl(0.018, 0.022, 1.6, 6), "bamboo", M(3.0, 1.0, 3.0, 0.5, 0, 0))
+    A.add(box(0.55, 0.06, 0.05), "wood", M(3.0, 0.2, 2.35), bev=0.006)
 
 
 # ---------------------------------------------------------------- crops --------------------------------------------

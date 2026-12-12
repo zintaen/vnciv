@@ -25,6 +25,7 @@ web/dev/streets
 *.blend1
 
 # CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
+# CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
 # tools/store.py pull --web puts them here (CI, fresh clone). New ones: see tests/test_store.py test_manifest_current.
 /web/assets/game/animals2.glb.gz
 /web/assets/game/basis/basis_transcoder.wasm
@@ -90,6 +91,7 @@ web/dev/streets
 /web/assets/game/lod/regional-l1.glb.gz
 /web/assets/game/lod/regional-l2.glb.gz
 /web/assets/game/lod/regional-l3.glb.gz
+/web/assets/game/lod/street2-l1.glb.gz
 /web/assets/game/lod/trees2-l1.glb.gz
 /web/assets/game/lod/trees3-l1.glb.gz
 /web/assets/game/lod/vehicles-l1.glb.gz
@@ -106,8 +108,16 @@ web/dev/streets
 /web/assets/game/tex/arch_trim_normal.ktx2
 /web/assets/game/tex/asphalt_normal.ktx2
 /web/assets/game/tex/asphalt_normal.webp
+/web/assets/game/tex/bark_albedo.ktx2
+/web/assets/game/tex/bark_normal.ktx2
+/web/assets/game/tex/bark_orm.ktx2
 /web/assets/game/tex/foliage-1024.ktx2
 /web/assets/game/tex/foliage-1024.webp
+/web/assets/game/tex/foliage-2048.ktx2
+/web/assets/game/tex/foliage-2048.webp
+/web/assets/game/tex/foliage-2048_normal.ktx2
+/web/assets/game/tex/foliage-2048_normal.webp
+/web/assets/game/tex/foliage-2048_orm.ktx2
 /web/assets/game/tex/grass_normal.ktx2
 /web/assets/game/tex/grass_normal.webp
 /web/assets/game/tex/ground/albedo_512.ktx2

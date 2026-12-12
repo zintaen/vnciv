@@ -880,6 +880,38 @@ globalThis.fetch = async (u) => {
       "M2A-folPbr WGSL emits 2d_array (bark) + 2d (foliage) texture bindings");
     sc.remove(folInst);
   }
+
+  // 12. M3-A: Character 4x4 fabric atlas + 4-set face TSL parity (<= 14 fragment inputs) & persona privacy check
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { FIELDS } = await import("./npc/persona.js");
+    assert.ok(!("gender" in FIELDS) && !Object.values(FIELDS).includes("gender"), "npc/persona.js must never store or transmit gender");
+    const { createRenderer } = await import("./gpu.js");
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const dummy = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    dummy.needsUpdate = true;
+    const tex = {
+      tSkin: { value: dummy }, tSkinN: { value: dummy }, tFab: { value: dummy }, tFabN: { value: dummy },
+      tCloth: { value: dummy }, tClothN: { value: dummy }, tHair: { value: dummy }, uOn: { value: 1 },
+      tFace: { value: dummy }, tFaceN: { value: dummy }, uFace: { value: 1 },
+    };
+    const faceTex = { tFace: { value: dummy }, tFaceN: { value: dummy }, uFace: { value: 1 } };
+    const charSrc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+    charSrc.userData.gm = { char: { mode: "face", tex, faceTex, quality: "real" } };
+    const gChar = gBase.clone();
+    gChar.setAttribute("mat", new THREE.BufferAttribute(new Float32Array(nV).fill(1), 1));
+    gChar.setAttribute("_fab", new THREE.BufferAttribute(new Float32Array(nV).fill(9), 1));
+    const charMesh = new THREE.Mesh(gChar, nodeOf(charSrc));
+    sc.add(charMesh);
+    const wb = new THREE.WGSLNodeBuilder(charMesh, makeRenderer(true), sc);
+    wb.material = charMesh.material; wb.camera = cam; wb.build();
+    const sIdx = wb.fragmentShader.indexOf("fn main("), eIdx = wb.fragmentShader.indexOf(") ->", sIdx);
+    assert.ok(sIdx >= 0 && eIdx > sIdx, "M3A-charFace must emit fn main(...) ->");
+    const fragLocs = wb.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(fragLocs.length > 0 && fragLocs.length <= 14, `M3A-charFace fragment inputs must be <= 14 (got ${fragLocs.length})`);
+    sc.remove(charMesh);
+    charSrc.dispose();
+  }
 }
 
 console.log("shader_contracts ok");

@@ -956,18 +956,19 @@ function build(m, one = false) {
     if ((g.people || g.char)?.tex && builder.hasGeometryAttribute("uv")) {
       const T = (g.people || g.char).tex;
       const mode = g.char?.mode || "";
+      const FT = (mode === "face" && g.char?.faceTex) ? g.char.faceTex : T;
       const uOn = T.uOn ? live(() => T.uOn.value) : float(0);
-      const uFace = T.uFace ? live(() => T.uFace.value) : float(0);
+      const uFace = FT.uFace ? live(() => FT.uFace.value) : float(0);
       const skinOn = mode === "face" ? uFace : uOn;
       const vUv = uv();
-      const fabT = mod(floor(vChar.y.add(0.5)), 8.0);
-      const fabUv = fract(vUv.mul(10.0)).add(vec2(mod(fabT, 4.0), floor(fabT.div(4.0)))).div(vec2(4.0, 2.0));
+      const fabT = mod(floor(vChar.y.add(0.5)), 16.0);
+      const fabUv = fract(vUv.mul(10.0)).add(vec2(mod(fabT, 4.0), floor(fabT.div(4.0)))).div(vec2(4.0, 4.0));
       const isSkin = vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5));
       const isFab = vChar.x.greaterThan(1.5).and(vChar.x.lessThan(2.5));
       const isHair = vChar.x.greaterThan(2.5).and(vChar.x.lessThan(3.5));
 
-      const sTex = texHandle(() => (mode === "face" ? T.tFace?.value : T.tSkin?.value), mode === "face" ? "tFace" : "tSkin", "2d").sample(vUv);
-      const fTex = texHandle(() => T.tFab?.value, "tFab", "2d").sample(fabUv).grad(dFdx(vUv.mul(10)).div(vec2(4, 2)), dFdy(vUv.mul(10)).div(vec2(4, 2)));
+      const sTex = texHandle(() => (mode === "face" ? FT.tFace?.value : T.tSkin?.value), mode === "face" ? "tFace" : "tSkin", "2d").sample(vUv);
+      const fTex = texHandle(() => T.tFab?.value, "tFab", "2d").sample(fabUv).grad(dFdx(vUv.mul(10)).div(vec2(4, 4)), dFdy(vUv.mul(10)).div(vec2(4, 4)));
       const cTex = texHandle(() => T.tCloth?.value, "tCloth", "2d").sample(vUv);
       const hTex = texHandle(() => T.tHair?.value, "tHair", "2d").sample(vec2(fract(vUv.x.mul(4)), vUv.y));
 
@@ -975,7 +976,7 @@ function build(m, one = false) {
       If(uOn.greaterThan(0.5), () => {
         If(isFab, () => {
           c.mulAssign(fTex.rgb);
-          If(vChar.y.lessThan(7.5), () => { c.mulAssign(cTex.rgb); });
+          If(vChar.y.lessThan(15.5), () => { c.mulAssign(cTex.rgb); });
         }).ElseIf(isHair, () => {
           c.mulAssign(float(0.75).add(hTex.r.mul(0.35)));
         });
@@ -1222,13 +1223,14 @@ function build(m, one = false) {
     } else if ((g.people || g.char)?.tex) {
       const T = (g.people || g.char).tex;
       const mode = g.char?.mode || "";
+      const FT = (mode === "face" && g.char?.faceTex) ? g.char.faceTex : T;
       N.roughnessNode = Fn((_, builder) => {
         const baseR = select(vChar.x.lessThan(0.5), float(0.18), select(vChar.x.lessThan(1.5), float(0.6), select(vChar.x.lessThan(2.5), float(0.88), select(vChar.x.lessThan(3.5), float(0.5), float(0.82))))).toVar();
         if (!builder.hasGeometryAttribute("uv")) return baseR;
-        const uOn = T.uOn ? live(() => T.uOn.value) : float(0), uFace = T.uFace ? live(() => T.uFace.value) : float(0), skinOn = mode === "face" ? uFace : uOn;
-        const vUv = uv(), fabT = mod(floor(vChar.y.add(0.5)), 8.0);
-        const fabUv = fract(vUv.mul(10.0)).add(vec2(mod(fabT, 4.0), floor(fabT.div(4.0)))).div(vec2(4.0, 2.0));
-        const sA = texHandle(() => (mode === "face" ? T.tFace?.value : T.tSkin?.value), mode === "face" ? "tFace" : "tSkin", "2d").sample(vUv).a;
+        const uOn = T.uOn ? live(() => T.uOn.value) : float(0), uFace = FT.uFace ? live(() => FT.uFace.value) : float(0), skinOn = mode === "face" ? uFace : uOn;
+        const vUv = uv(), fabT = mod(floor(vChar.y.add(0.5)), 16.0);
+        const fabUv = fract(vUv.mul(10.0)).add(vec2(mod(fabT, 4.0), floor(fabT.div(4.0)))).div(vec2(4.0, 4.0));
+        const sA = texHandle(() => (mode === "face" ? FT.tFace?.value : T.tSkin?.value), mode === "face" ? "tFace" : "tSkin", "2d").sample(vUv).a;
         const fA = texHandle(() => T.tFab?.value, "tFab", "2d").sample(fabUv).a;
         If(vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5)).and(skinOn.greaterThan(0.5)), () => { baseR.assign(sA); });
         If(vChar.x.greaterThan(1.5).and(vChar.x.lessThan(2.5)).and(uOn.greaterThan(0.5)), () => { baseR.assign(fA); });
@@ -1406,16 +1408,17 @@ function build(m, one = false) {
       }
       if (isStd && (g.people || g.char)?.tex && builder.hasGeometryAttribute("uv")) {
         const T = (g.people || g.char).tex, mode = g.char?.mode || "";
-        const uOn = T.uOn ? live(() => T.uOn.value) : float(0), uFace = T.uFace ? live(() => T.uFace.value) : float(0), skinOn = mode === "face" ? uFace : uOn;
-        const vUv = uv(), fabT = mod(floor(vChar.y.add(0.5)), 8.0);
-        const fabUv = fract(vUv.mul(10.0)).add(vec2(mod(fabT, 4.0), floor(fabT.div(4.0)))).div(vec2(4.0, 2.0));
+        const FT = (mode === "face" && g.char?.faceTex) ? g.char.faceTex : T;
+        const uOn = T.uOn ? live(() => T.uOn.value) : float(0), uFace = FT.uFace ? live(() => FT.uFace.value) : float(0), skinOn = mode === "face" ? uFace : uOn;
+        const vUv = uv(), fabT = mod(floor(vChar.y.add(0.5)), 16.0);
+        const fabUv = fract(vUv.mul(10.0)).add(vec2(mod(fabT, 4.0), floor(fabT.div(4.0)))).div(vec2(4.0, 4.0));
         const isSkin = vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5)).and(skinOn.greaterThan(0.5));
         const isFab = vChar.x.greaterThan(1.5).and(vChar.x.lessThan(2.5)).and(uOn.greaterThan(0.5));
         If(isSkin.or(isFab), () => {
-          const skN = texHandle(() => (mode === "face" ? T.tFaceN?.value : T.tSkinN?.value), mode === "face" ? "tFaceN" : "tSkinN", "2d").sample(vUv).xyz;
-          const fbN = texHandle(() => T.tFabN?.value, "tFabN", "2d").sample(fabUv).grad(dFdx(vUv.mul(10)).div(vec2(4, 2)), dFdy(vUv.mul(10)).div(vec2(4, 2))).xyz;
+          const skN = texHandle(() => (mode === "face" ? FT.tFaceN?.value : T.tSkinN?.value), mode === "face" ? "tFaceN" : "tSkinN", "2d").sample(vUv).xyz;
+          const fbN = texHandle(() => T.tFabN?.value, "tFabN", "2d").sample(fabUv).grad(dFdx(vUv.mul(10)).div(vec2(4, 4)), dFdy(vUv.mul(10)).div(vec2(4, 4))).xyz;
           const mn = select(vChar.x.lessThan(1.5), skN, fbN).mul(2).sub(1).toVar();
-          If(isFab.and(vChar.y.lessThan(7.5)), () => {
+          If(isFab.and(vChar.y.lessThan(15.5)), () => {
             const mc = texHandle(() => T.tClothN?.value, "tClothN", "2d").sample(vUv).xyz.mul(2).sub(1);
             mn.assign(normalize(vec3(mn.xy.add(mc.xy.mul(0.85)), max(0.15, mn.z.mul(mc.z)))));
           });

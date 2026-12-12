@@ -31,6 +31,35 @@ PACK = "vehicles2"
 LIGHTS = {}
 
 
+def _graft(A, sub, m):
+    """Add the faces of a sub-asset under matrix m (colours, tints, UVs, trim materials, PBR kept)."""
+    from mathutils import Vector
+    o = len(A.V)
+    for L, v in ((sub.UV, None), (sub.FL, 0.0), (sub.NN, None)):
+        L.extend([v] * (len(sub.V) - len(L)))
+    for L, v in ((A.UV, None), (A.FL, 0.0), (A.NN, None)):
+        L.extend([v] * (o - len(L)))
+    sub.fuv.extend([None] * (len(sub.F) - len(sub.fuv)))
+    sub.fmat.extend([None] * (len(sub.F) - len(sub.fmat)))
+    A.fuv.extend([None] * (len(A.F) - len(A.fuv)))
+    A.fmat.extend([None] * (len(A.F) - len(A.fmat)))
+    A.V.extend(tuple(m @ Vector(v)) for v in sub.V)
+    A.UV.extend(sub.UV)
+    A.FL.extend(sub.FL)
+    nm = m.to_3x3()
+    A.NN.extend(tuple((nm @ Vector(n)).normalized()) if n is not None else None for n in sub.NN)
+    if getattr(sub, "has_uv", False):
+        A.has_uv = True
+    if getattr(sub, "has_trim", False):
+        A.has_trim = True
+    if getattr(sub, "pbr", False):
+        A.pbr = True
+    for f, c, t, fl, fuv, fm in zip(sub.F, sub.fc, sub.ft, sub.ff, sub.fuv, sub.fmat):
+        A.F.append(tuple(i + o for i in f))
+        A.fc.append(c); A.ft.append(t); A.ff.append(fl)
+        A.fuv.append(fuv); A.fmat.append(fm)
+
+
 def lit(name, head, tail, half):
     """Lamp anchors: head / tail lists of (x, y, z); indicators at ±half on the outermost head and tail lamps."""
     hy, hz = head[0][1], head[0][2]
@@ -222,27 +251,69 @@ def veh_rain_scooter(A):
     lit("veh_rain_scooter", *BIKE_L)
 
 
+def _v_plate(A, x, y, z, w=0.44, h=0.12, rx=0.0, ry=0.0, face="sign_yellow"):
+    """Bordered Vietnamese commercial/civilian plate with dark frame + inox studs."""
+    m = M(x, y, z, rx, ry, 0)
+    A.add(box(w + 0.02, h + 0.02, 0.012), "steel_dark", m)
+    A.add(box(w, h, 0.014), face, M(x, y, z, rx, ry, 0) @ M(0, 0, 0.004))
+    for sx in (-1, 1):
+        A.add(cyl(0.007, 0.007, 0.018, 6), "chrome", M(x, y, z, rx, ry, 0) @ M(sx * (w * 0.42), 0, 0.005, pi / 2, 0, 0))
+
+
+def _v_lamps(A, head, tail, w_head=0.34, w_tail=0.22):
+    """Multi-element headlamp/taillamp clusters with chrome bezels and amber blinkers."""
+    for p in head:
+        px, py, pz = p
+        A.add(box(w_head + 0.05, 0.14, 0.045), "chrome", M(px, py, pz - 0.01))
+        A.add(box(w_head * 0.65, 0.10, 0.05), "glass_lamp", M(px - (0.04 if px > 0 else -0.04), py, pz))
+        A.add(box(w_head * 0.28, 0.10, 0.05), "lens_amber", M(px + (0.09 if px > 0 else -0.09), py, pz))
+    for p in tail:
+        px, py, pz = p
+        A.add(box(w_tail + 0.04, 0.34, 0.045), "steel_dark", M(px, py, pz + 0.01))
+        A.add(box(w_tail, 0.16, 0.05), "lens_red", M(px, py + 0.06, pz))
+        A.add(box(w_tail, 0.08, 0.05), "lens_amber", M(px, py - 0.07, pz))
+        A.add(box(w_tail * 0.6, 0.05, 0.05), "glass_lamp", M(px, py - 0.13, pz))
+
+
 def bus_body(A, L, W_, H, band, doors, sign=False):
     big_wheels(A, L, W_, (L * 0.33, -L * 0.3))  # noqa: F821
     A.add(loft([rsec(W_ * 0.96, 0.4, H - 0.1, -L / 2, 0.25), rsec(W_, 0.35, H, -L / 2 + 0.2, 0.3),  # noqa: F821
-                rsec(W_, 0.35, H, L / 2 - 0.25, 0.3), rsec(W_ * 0.97, 0.4, H - 0.05, L / 2, 0.25)]), W, tint=1)  # noqa: F821
-    A.add(box(W_ + 0.02, 0.95, L * 0.84), GLASS, M(0, H - 0.85, -L * 0.04))  # noqa: F821
-    A.add(box(W_ * 0.88, 1.2, 0.06), GLASS, M(0, H - 1.0, L / 2 + 0.01))  # noqa: F821
-    A.add(box(W_ + 0.03, 0.2, L * 0.95), band, M(0, 1.0, 0))
-    for sx, z in doors:
-        A.add(box(0.04, 2.0, 1.1), GLASS, M(sx * (W_ / 2 + 0.01), 1.45, z))  # noqa: F821
-    if sign:
-        A.add(box(0.9, 0.22, 0.06), "#f2efe6", M(0, H + 0.12, L * 0.3))
+                rsec(W_, 0.35, H, L / 2 - 0.25, 0.3), rsec(W_ * 0.97, 0.4, H - 0.05, L / 2, 0.25)]), "paint", tint=1)  # noqa: F821
+    # UV-mapped aluminium window frames + dark glass + metallic rubbing trim
+    A.add(box(W_ + 0.02, 0.98, L * 0.85), "#ffffff", M(0, H - 0.85, -L * 0.04), trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(W_ * 0.88, 1.22, 0.07), "#ffffff", M(0, H - 1.0, L / 2 + 0.01), trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(W_ + 0.03, 0.22, L * 0.95), band, M(0, 1.0, 0))
+    A.add(box(W_ + 0.04, 0.06, L * 0.94), "#ffffff", M(0, 0.86, 0), trim="inox", sheet="modern")
+    # Front/rear bumpers, grille, side mirrors, wipers
+    A.add(box(W_ * 0.98, 0.26, 0.14), "steel_dark", M(0, 0.48, L / 2 + 0.02), bev=0.03)
+    A.add(box(W_ * 0.98, 0.24, 0.12), "steel_dark", M(0, 0.48, -L / 2 - 0.02), bev=0.03)
+    A.add(box(1.15, 0.26, 0.04), "steel_dark", M(0, 0.78, L / 2 + 0.02))
+    for k in range(3):
+        A.add(box(1.06, 0.02, 0.05), "chrome", M(0, 0.71 + k * 0.07, L / 2 + 0.025))
     for sx in (1, -1):
-        A.add(box(0.3, 0.12, 0.05), "#fff3c4", M(sx * 0.85, 0.75, L / 2 + 0.02))
-        A.add(box(0.2, 0.3, 0.05), "#b8322a", M(sx * 0.95, 0.9, -L / 2 - 0.02))
+        A.add(cyl(0.018, 0.018, 0.35, 6), "steel_dark", M(sx * (W_ * 0.5 + 0.12), H - 0.75, L / 2 + 0.08, 0.2, 0, -sx * 0.6))
+        A.add(box(0.08, 0.24, 0.05), "steel_dark", M(sx * (W_ * 0.5 + 0.22), H - 0.82, L / 2 + 0.18), bev=0.01)
+        A.add(box(0.55, 0.025, 0.03), "rubber", M(sx * 0.45, H - 1.42, L / 2 + 0.04, 0, 0, sx * 0.18))
+    for sx, z in doors:
+        A.add(box(0.04, 2.0, 1.12), "steel_dark", M(sx * (W_ / 2 + 0.01), 1.45, z))
+        A.add(box(0.05, 1.75, 0.96), "#ffffff", M(sx * (W_ / 2 + 0.015), 1.52, z), trim="khung_kinh_nhom", sheet="modern")
+        A.add(cyl(0.016, 0.016, 0.7, 6), "chrome", M(sx * (W_ / 2 + 0.04), 1.25, z))
+    if sign:
+        A.add(box(0.96, 0.24, 0.08), "steel_dark", M(0, H + 0.12, L * 0.3))
+        A.add(box(0.88, 0.18, 0.09), "sign_yellow", M(0, H + 0.12, L * 0.3))
+    _v_plate(A, 0, 0.50, L / 2 + 0.09, 0.46, 0.12, face="sign_yellow")
+    _v_plate(A, 0, 0.50, -L / 2 - 0.08, 0.46, 0.12, ry=pi, face="sign_yellow")
+    _v_lamps(A, [(0.85, 0.75, L / 2 + 0.02), (-0.85, 0.75, L / 2 + 0.02)],
+             [(0.95, 0.9, -L / 2 - 0.02), (-0.95, 0.9, -L / 2 - 0.02)])
 
 
 @asset("veh_brt", PACK, note="BRT bus, 12 m: raised floor, doors on the left for island platforms (+x); paint A = body")
 def veh_brt(A):
     L, W_, H = 12.0, 2.5, 3.2
     bus_body(A, L, W_, H, "#3d9a6b", [(1, L * 0.36), (1, -L * 0.02), (1, -L * 0.36)])
-    A.add(box(1.4, 0.3, 2.6), "#d9dcdf", M(0, H + 0.15, -L * 0.15), bev=0.08)
+    A.add(box(1.42, 0.3, 2.6), "#d9dcdf", M(0, H + 0.15, -L * 0.15), bev=0.08, trim="ton_chong_nong", sheet="modern")
+    A.add(box(1.25, 0.24, 0.14), "steel_dark", M(0, H - 0.2, L / 2 + 0.01))
+    A.add(box(1.12, 0.16, 0.15), "lens_amber", M(0, H - 0.2, L / 2 + 0.015))
     lit("veh_brt", [(0.85, 0.75, 6.02), (-0.85, 0.75, 6.02)], [(0.95, 0.9, -6.02), (-0.95, 0.9, -6.02)], 1.25)
 
 
@@ -258,14 +329,24 @@ def veh_schoolbus(A):
        "sails; paint A = hull")
 def boat_ghebau(A):
     L = 15.0
-    hull(A, L, 4.2, 1.5, bow_rise=0.6, stern=0.8, band="#2f6f8f")  # noqa: F821
-    A.add(box(3.6, 0.08, 12.0), "#8a6a3c", M(0, 1.45, -0.3))
-    A.add(box(2.6, 1.2, 2.5), "#a87a3e", M(0, 2.05, -5.2))
+    hull(A, L, 4.2, 1.5, col="paint", bow_rise=0.6, stern=0.8, band="#2f6f8f")  # noqa: F821
+    # UV-mapped planked deck, coaming, deckhouse, gunwale rails
+    A.add(box(3.6, 0.08, 12.0), "#ffffff", M(0, 1.45, -0.3), trim="go_nha_san", sheet="highland")
+    for z in range(-5, 6, 2):
+        A.add(box(3.4, 0.08, 0.24), "#ffffff", M(0, 1.51, z), trim="go_lim", sheet="heritage")
+    A.add(box(2.6, 1.2, 2.5), "#ffffff", M(0, 2.05, -5.2), trim="go_lim", sheet="heritage")
+    A.add(box(2.75, 0.12, 2.7), "#ffffff", M(0, 2.68, -5.2), trim="tranh_la", sheet="highland")
+    A.add(box(0.08, 0.95, 2.2), "wood_dark", M(0, 1.1, -7.2, 0.18, 0, 0))  # rudder
+    for sx in (1, -1):
+        A.add(cyl(0.19, 0.19, 0.05, 12), "sign_white", M(sx * 1.1, 1.32, 5.2, 0, 0, pi / 2) @ M(0, 0, 0, 0, sx * 0.35, 0))
+        A.add(cyl(0.09, 0.09, 0.06, 10), "steel_dark", M(sx * 1.13, 1.32, 5.25, 0, 0, pi / 2) @ M(0, 0, 0, 0, sx * 0.35, 0))
     for z, h in ((3.2, 9.0), (-1.0, 10.5), (-4.6, 6.5)):
-        A.add(cyl(0.1, 0.12, h, 6), "#4a3426", M(0, 1.5 + h / 2, z))
-        A.add(box(0.05, h * 0.72, h * 0.42), "#b5452e", M(0.12, 1.5 + h * 0.55, z - h * 0.12, 0, 0.25, 0))
-        for k in range(4):
-            A.add(box(0.08, 0.07, h * 0.44), "#4a3426", M(0.12, 1.5 + h * 0.25 + k * h * 0.2, z - h * 0.12, 0, 0.25, 0))
+        A.add(cyl(0.1, 0.12, h, 6), "wood_dark", M(0, 1.5 + h / 2, z))
+        A.add(box(0.05, h * 0.72, h * 0.42), "#c86c48", M(0.12, 1.5 + h * 0.55, z - h * 0.12, 0, 0.25, 0), trim="phen_tre", sheet="highland")
+        for k in range(5):
+            A.add(box(0.08, 0.065, h * 0.44), "bamboo_old", M(0.12, 1.5 + h * 0.22 + k * h * 0.17, z - h * 0.12, 0, 0.25, 0))
+    A.add(cyl(0.12, 0.14, 0.28, 8), "glass_lamp", M(0, 11.4, 3.2))
+    A.add(cyl(0.14, 0.08, 0.08, 8), "chrome", M(0, 11.56, 3.2))
     LIGHTS["boat_ghebau"] = {"head": [[0, 11.5, 3.2]], "tail": [], "left": [], "right": []}  # a mast-head lantern
 
 
@@ -299,13 +380,22 @@ def boat_fastferry(A):
         sub = Asset("_", "_")  # noqa: F821
         hull(sub, L, W_ * 0.3, 2.0, col="#f4f1e8", tint=0, bow_rise=0.5, stern=0.9)  # noqa: F821
         _graft(A, sub, M(sx * W_ * 0.33, 0, 0))  # noqa: F821
+        A.add(cyl(0.32, 0.26, 0.7, 10), "steel_dark", M(sx * W_ * 0.33, 1.0, -L * 0.5, pi / 2, 0, 0))
     A.add(box(W_, 1.0, L * 0.86), "#f4f1e8", M(0, 2.5, -L * 0.04))
-    A.add(box(W_ * 1.01, 0.35, L * 0.86), W, M(0, 2.4, -L * 0.04), tint=1)  # noqa: F821
+    A.add(box(W_ * 1.01, 0.35, L * 0.86), "paint", M(0, 2.4, -L * 0.04), tint=1)  # noqa: F821
     A.add(box(W_ * 0.98, 2.4, L * 0.8), "#f4f1e8", M(0, 4.1, -L * 0.06), bev=0.3)
-    A.add(box(W_ * 1.0, 0.9, L * 0.78), GLASS, M(0, 4.3, -L * 0.06))  # noqa: F821
+    A.add(box(W_ * 1.0, 0.92, L * 0.78), "#ffffff", M(0, 4.3, -L * 0.06), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(W_ * 0.82, 1.8, L * 0.42), "#f4f1e8", M(0, 6.2, -L * 0.02), bev=0.3)
-    A.add(box(W_ * 0.84, 0.7, L * 0.4), GLASS, M(0, 6.4, -L * 0.02))  # noqa: F821
-    A.add(box(W_ * 0.6, 1.4, 3.5), "#f2efe6", M(0, 7.6, L * 0.16), bev=0.2)
+    A.add(box(W_ * 0.84, 0.72, L * 0.4), "#ffffff", M(0, 6.4, -L * 0.02), trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(W_ * 0.6, 1.4, 3.5), "#f2efe6", M(0, 7.6, L * 0.16), bev=0.2, trim="son_ngoai_that", sheet="modern")
+    # Stainless side railings, radar arch, navigation lights
+    for sx in (1, -1):
+        A.add(cyl(0.04, 0.04, L * 0.78, 6), "alu", M(sx * (W_ * 0.49), 5.65, -L * 0.06, pi / 2, 0, 0))
+        A.add(box(0.45, 0.25, 0.35), "lens_red" if sx < 0 else "sign_blue", M(sx * W_ * 0.49, 5.4, L * 0.1))
+    A.add(cyl(0.08, 0.1, 1.6, 8), "alu", M(0, 8.6, L * 0.16))
+    A.add(box(2.2, 0.18, 0.32), "alu", M(0, 9.2, L * 0.16))
+    A.add(sphere(0.16, 8, 5), "glass_lamp", M(0, 8.4, L * 0.16))
+    A.add(box(0.4, 0.25, 0.1), "glass_lamp", M(0, 5.4, -L * 0.46))
     LIGHTS["boat_fastferry"] = {"head": [[0, 8.4, L * 0.16]], "tail": [[0, 5.4, -L * 0.46]],
                                 "left": [[W_ * 0.5, 5.4, L * 0.1]], "right": [[-W_ * 0.5, 5.4, L * 0.1]]}  # mast, stern, side lights
 
@@ -325,28 +415,32 @@ def cable_gondola(A):
 @asset("cable_tram", PACK, ground=False, note="aerial tramway car (large cabin under a wheeled carriage; origin = the "
        "cable); paint A = cabin")
 def cable_tram(A):
-    A.add(box(0.6, 0.5, 2.6), "#5b5f66", M(0, 0.1, 0), bev=0.05)
+    A.add(box(0.6, 0.5, 2.6), "steel_dark", M(0, 0.1, 0), bev=0.05)
     for z in (-0.9, -0.3, 0.3, 0.9):
-        A.add(cyl(0.18, 0.18, 0.1, 10), DARK, M(0, 0.3, z, 0, 0, pi / 2))  # noqa: F821
-    A.add(box(0.25, 2.2, 0.25), "#5b5f66", M(0, -1.2, 0))
-    A.add(box(4.0, 2.8, 6.5), W, M(0, -3.8, 0), tint=1, bev=0.25)  # noqa: F821
-    A.add(box(4.02, 1.4, 6.52), GLASS, M(0, -3.6, 0), bev=0.15)  # noqa: F821
-    A.add(box(3.6, 0.15, 6.0), "#e8e4da", M(0, -2.35, 0))
+        A.add(cyl(0.18, 0.18, 0.1, 10), "alu", M(0, 0.3, z, 0, 0, pi / 2))
+    A.add(box(0.25, 2.2, 0.25), "alu", M(0, -1.2, 0))
+    A.add(box(4.0, 2.8, 6.5), "paint", M(0, -3.8, 0), tint=1, bev=0.25)
+    A.add(box(4.02, 1.4, 6.52), "#ffffff", M(0, -3.6, 0), bev=0.15, trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(3.6, 0.15, 6.0), "#ffffff", M(0, -2.35, 0), trim="inox", sheet="modern")
+    for sx in (1, -1):
+        A.add(box(0.08, 0.12, 6.1), "rubber", M(sx * 1.98, -5.05, 0))
+    A.add(sphere(0.14, 8, 5), "glass_lamp", M(0, -3.6, 0))
     LIGHTS["cable_tram"] = {"head": [[0, -3.6, 0]], "tail": [], "left": [], "right": []}
 
 
 @asset("horse_pack", PACK, note="ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m")
 def horse_pack(A):
-    c = "#7a4a2a"
-    legs4(A, (-0.15, 0.15), (-0.42, 0.42), 0.9, 0.065, "#5b3a22", "#2a2622")  # noqa: F821
-    A.add(capsule(0.26, 0.85, 10, 6), c, M(0, 1.08, 0, pi / 2, 0, 0, 0.85, 1, 1))
-    A.add(capsule(0.12, 0.4, 8, 4), c, M(0, 1.35, 0.7, 0.6, 0, 0))
-    A.add(capsule(0.1, 0.32, 8, 4), "#6a3e22", M(0, 1.6, 0.95, 1.2, 0, 0))
-    A.add(box(0.06, 0.4, 0.45), DARK, M(0, 1.45, 0.62, 0.6, 0, 0))  # noqa: F821 mane
-    A.add(sweep([(0, 1.15, -0.65), (0, 0.9, -0.8), (0, 0.6, -0.85)], [0.05, 0.05, 0.03], 5), DARK)  # noqa: F821
-    A.add(box(0.55, 0.12, 0.7), "#8a5a2e", M(0, 1.38, 0))
+    legs4(A, (-0.15, 0.15), (-0.42, 0.42), 0.9, 0.065, "rattan", "steel_dark")  # noqa: F821
+    A.add(capsule(0.26, 0.85, 10, 6), "wood", M(0, 1.08, 0, pi / 2, 0, 0, 0.85, 1, 1))
+    A.add(capsule(0.12, 0.4, 8, 4), "wood", M(0, 1.35, 0.7, 0.6, 0, 0))
+    A.add(capsule(0.1, 0.32, 8, 4), "wood_dark", M(0, 1.6, 0.95, 1.2, 0, 0))
+    A.add(box(0.06, 0.4, 0.45), "vinyl", M(0, 1.45, 0.62, 0.6, 0, 0))  # mane
+    A.add(sweep([(0, 1.15, -0.65), (0, 0.9, -0.8), (0, 0.6, -0.85)], [0.05, 0.05, 0.03], 5), "vinyl")
+    A.add(box(0.55, 0.12, 0.7), "wood_dark", M(0, 1.38, 0), bev=0.02)
+    A.add(box(0.58, 0.06, 0.74), "canvas", M(0, 1.33, 0))
     for sx in (1, -1):
-        A.add(cyl(0.25, 0.22, 0.55, 10), "#c9a86a", M(sx * 0.42, 1.15, 0))
+        A.add(cyl(0.25, 0.22, 0.55, 10), "#ffffff", M(sx * 0.42, 1.15, 0), trim="phen_tre", sheet="highland")
+        A.add(cyl(0.26, 0.26, 0.05, 10), "bamboo_old", M(sx * 0.42, 1.41, 0))
         A.add(sphere(0.22, 8, 5, y0=0), "#7fae3a" if sx > 0 else "#e8b84a", M(sx * 0.42, 1.42, 0))
     LIGHTS["horse_pack"] = {"head": [], "tail": [], "left": [], "right": []}
 
@@ -404,8 +498,19 @@ def build():
     col = bpy.data.collections.new(PACK)
     bpy.context.scene.collection.children.link(col)
     recs = [a.build(col) for a in assets]
+    for a, r in zip(assets, recs):
+        has_mat_prim = any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+        if (r.get("rm") or has_mat_prim or getattr(a, "pbr", False)) and not r.get("rm"):
+            me = col.objects[a.name].data
+            rms = [tuple(a.fc[p.index][3:5]) for p in me.polygons for _ in p.loop_indices] if hasattr(a, "fc") else []
+            if len(rms) != len(r.get("loops", ())):
+                rms = [(0.8, 0.0)] * len(r["loops"])
+            r["rm"] = rms
+            r.setdefault("attrs", {})["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+        elif r.get("rm"):
+            r.setdefault("attrs", {}).setdefault("_RM", {"componentType": 5121, "normalized": True, "type": "VEC2", "values": r["rm"]})
     tmp = os.path.join(OUT, f"_{PACK}.glb")  # noqa: F821
-    raw = write_glb(recs, tmp)  # noqa: F821
+    raw = write_glb(recs, tmp, **trim_glb_resources(recs))  # noqa: F821
     os.remove(tmp)
     gz = gzip.compress(raw, 9, mtime=0)
     with open(os.path.join(OUT, f"{PACK}.glb.gz"), "wb") as f:  # noqa: F821
@@ -416,8 +521,9 @@ def build():
     for k in [k for k, v in kit["assets"].items() if v["pack"] == PACK]:
         del kit["assets"][k]
     for r in recs:
+        is_pbr = bool(r.get("rm")) or any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
         kit["assets"][r["name"]] = {"pack": PACK, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
-                                    "tint": r["tint"], "note": r["note"], "lights": LIGHTS.get(r["name"], {}), **({"pbr": True} if r.get("rm") else {})}
+                                    "tint": r["tint"], "note": r["note"], "lights": LIGHTS.get(r["name"], {}), **({"pbr": True} if is_pbr else {})}
     kit["packs"] = dict(sorted(kit["packs"].items()))
     kit["assets"] = dict(sorted(kit["assets"].items()))
     kit["total_bytes"] = sum(p["bytes"] for p in kit["packs"].values())

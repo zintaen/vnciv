@@ -20,7 +20,9 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-TEX = ROOT / "web/assets/game/tex"
+GAME = ROOT / "web/assets/game"
+TEX = GAME / "tex"
+CHARS_TEX = GAME / "chars/tex"
 ALBEDO = {"isUASTC": False, "qualityLevel": 200, "compressionLevel": 4, "isPerceptual": True, "isSetKTX2SRGBTransferFunc": True}
 LINEAR = {**ALBEDO, "isPerceptual": False, "isSetKTX2SRGBTransferFunc": False}
 ORM = {**LINEAR, "qualityLevel": 255}
@@ -28,6 +30,15 @@ NORMAL = {**LINEAR, "isNormalMap": True, "qualityLevel": 255}
 WORLD_TEX = ("tiles", "glass", "asphalt", "paving", "grass", "roof_ngoi", "roof_ton")
 TRIM_SHEETS = ("heritage", "indochine", "modern", "highland")
 BARK_KINDS = ("smooth", "fissured", "palm", "bamboo")
+CHAR_FACES = ("young_m", "young_f", "mid_m", "mid_f")
+CHAR_TEX = (
+    ("skin_m", ALBEDO), ("skinn_m", NORMAL),
+    ("fabric_m", ALBEDO), ("fabricn_m", NORMAL),
+    ("cloth_m", ALBEDO), ("clothn_m", NORMAL),
+    ("hair_m", ALBEDO),
+    *[(f"face_{s}", ALBEDO) for s in CHAR_FACES],
+    *[(f"facen_{s}", NORMAL) for s in CHAR_FACES],
+)
 
 ENCODE_JS = """
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -80,25 +91,56 @@ def jobs(tmp: Path):
     alb, nrm = LT.atlas()
     yield "lm_detail_albedo.ktx2", [u8(alb)[::-1]], ALBEDO  # (flipY: bottom row first)
     yield "lm_detail_normal.ktx2", [u8(nrm)[::-1]], {**NORMAL, "qualityLevel": 180}  # (B = roughness: linear)
+    for stem, opts in CHAR_TEX:  # chars/tex/*.webp (flipY: bottom row first to match TextureLoader)
+        wp = CHARS_TEX / f"{stem}.webp"
+        if wp.exists():
+            yield f"chars/tex/{stem}.ktx2", [np.asarray(Image.open(wp).convert("RGBA"))[::-1]], opts
+
+
+def _out_path(out: str) -> Path:
+    return (GAME / out) if out.startswith("chars/") else (TEX / out)
+
+
+def _sync_chars_lod():
+    lod_path = CHARS_TEX / "lod.json"
+    if not lod_path.exists():
+        return
+    lod = json.loads(lod_path.read_text())
+    files = {}
+    for stem, _ in CHAR_TEX:
+        kp = CHARS_TEX / f"{stem}.ktx2"
+        if kp.exists():
+            with Image.open(CHARS_TEX / f"{stem}.webp") as im:
+                w, h = im.size
+            files[stem] = {"file": f"{stem}.ktx2", "size": [w, h], "bytes": kp.stat().st_size}
+    if files:
+        lod["ktx2"] = {"format": "ktx2 (Basis ETC1S + mipmaps; bottom row first for flipY=false)",
+                       "files": files, "bytes": sum(v["bytes"] for v in files.values())}
+        lod_path.write_text(json.dumps(lod, indent=1) + "\n")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--encoder", required=True)
-    ap.add_argument("only", nargs="*", help="output name prefixes to remake (default: all), e.g. lm_detail")
+    ap.add_argument("only", nargs="*", help="output name prefixes to remake (default: all), e.g. lm_detail or chars")
     a = ap.parse_args()
     tmp, todo = Path(tempfile.mkdtemp()), []
+    did_chars = False
     for i, (out, layers, opts) in enumerate(jobs(tmp)):
         if a.only and not any(out.startswith(o) for o in a.only):
             continue
+        if out.startswith("chars/"):
+            did_chars = True
         raws = []
         for j, im in enumerate(layers):
             (tmp / f"{i}_{j}.rgba").write_bytes(np.ascontiguousarray(im).tobytes())
             raws.append(str(tmp / f"{i}_{j}.rgba"))
-        todo.append({"out": str(TEX / out), "raws": raws, "w": layers[0].shape[1], "h": layers[0].shape[0], "opts": opts})
+        todo.append({"out": str(_out_path(out)), "raws": raws, "w": layers[0].shape[1], "h": layers[0].shape[0], "opts": opts})
     (tmp / "jobs.json").write_text(json.dumps(todo))
     subprocess.run(["node", "--input-type=module", "-e", ENCODE_JS, os.path.abspath(a.encoder), str(tmp / "jobs.json")],
                    check=True, stdout=subprocess.DEVNULL)  # (the WASM build prints its encode log)
+    if did_chars:
+        _sync_chars_lod()
     for j in todo:
         print(f"{Path(j['out']).relative_to(ROOT)}\t{Path(j['out']).stat().st_size}")
 

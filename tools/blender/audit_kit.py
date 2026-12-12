@@ -483,10 +483,10 @@ def audit_vehicles_chars(vehicle_ids=None, review_dir=None, tri_cap=18000):
         size = [round(hi_bl[0] - lo_bl[0], 4), round(hi_bl[2] - lo_bl[2], 4), round(hi_bl[1] - lo_bl[1], 4)]
         min_y = round(lo_bl[2], 4)
         finite = all(math.isfinite(x) for x in (*size, min_y))
-        grounded = -0.15 <= min_y <= 0.15
-
         wf = next((o for o in root.children_recursive if o.name.endswith(("wheel_f", "wheel_fl"))), None)
         wr = next((o for o in root.children_recursive if o.name.endswith(("wheel_r", "wheel_rl"))), None)
+        has_wheels = any("_wheel_" in o.name for o in root.children_recursive)
+        grounded = (-0.15 <= min_y <= 0.15) if has_wheels else (-0.6 <= min_y <= 0.05)
         oriented_plus_z = size[2] >= size[0]
         if wf and wr:
             # In Blender Z-up, glTF +Z corresponds to -Y (wf_y < wr_y means front wheel has greater glTF +Z)

@@ -182,6 +182,7 @@ def walker_aobaba(A):
 
 @asset("walker_school", "people", note="school uniform: white shirt, navy trousers, red scarf, a backpack (paint A)")
 def walker_school(A):
+    A.pbr = True
     anc = mh_figure(A, top="#f7f5ef", bottom="#24304f", t_top=0, t_bot=0, age=0.22, gender=0.5, height=1.53, target_tris=440)
     t, y = anc["torso"], anc["y"]
     A.add(cone(0.07, 0.16, 3), "#d0312d", M(0, y["neck"] - 0.05, 0.072, pi, 0, 0, 1, 1, 0.28))
@@ -1442,12 +1443,23 @@ def boat_trawler(A):
 @asset("boat_barge", "boats", note="sà lan: river sand barge with a stern wheelhouse; paint A = hull")
 def boat_barge(A):
     L, Wd = 26.0, 6.0
-    A.add(loft([rsec(Wd * 0.9, 0.0, 1.6, -L / 2, 0.4), rsec(Wd, 0.0, 1.6, -L / 2 + 1, 0.5), rsec(Wd, 0.0, 1.6, L / 2 - 2.5, 0.5), rsec(Wd * 0.85, 0.5, 1.8, L / 2, 0.4)]), W, tint=1)
-    A.add(box(Wd + 0.04, 0.25, L * 0.96), "#2a2a2c", M(0, 0.2, 0))
-    A.add(lathe([(2.6, 0), (2.2, 0.8), (1.2, 1.5), (0, 1.8)], 10), "#c9a46a", M(0, 1.6, 2.0, 0, 0, 0, 1, 1, 3.2))
+    A.add(loft([rsec(Wd * 0.9, 0.0, 1.6, -L / 2, 0.4), rsec(Wd, 0.0, 1.6, -L / 2 + 1, 0.5), rsec(Wd, 0.0, 1.6, L / 2 - 2.5, 0.5), rsec(Wd * 0.85, 0.5, 1.8, L / 2, 0.4)]), "paint", tint=1)
+    A.add(box(Wd + 0.04, 0.25, L * 0.96), "steel_dark", M(0, 0.2, 0))
+    # Cargo coaming + weathered timber walkway planks + rubber fenders along hull sides
+    A.add(box(Wd * 0.88, 0.10, L * 0.72), "#ffffff", M(0, 1.62, 1.6), trim="go_nha_san", sheet="highland")
+    for sx in (1, -1):
+        A.add(box(0.16, 0.45, L * 0.65), "rust", M(sx * (Wd * 0.44), 1.82, 1.6))
+        for kz in range(-9, 10, 3):
+            A.add(cyl(0.24, 0.24, 0.16, 10), "tyre", M(sx * (Wd * 0.51), 0.95, kz, 0, 0, pi / 2))
+    A.add(lathe([(2.6, 0), (2.2, 0.8), (1.2, 1.5), (0, 1.8)], 10), "straw", M(0, 1.6, 2.0, 0, 0, 0, 1, 1, 3.2))
+    # Stern wheelhouse with aluminium window trim, steel roof, mast & handrails
     A.add(box(3.0, 2.2, 2.6), "#f4f1e8", M(0, 2.7, -L / 2 + 2.0), bev=0.08)
-    A.add(box(3.04, 0.6, 2.64), GLASS, M(0, 3.2, -L / 2 + 2.0))
+    A.add(box(3.04, 0.65, 2.64), "#ffffff", M(0, 3.2, -L / 2 + 2.0), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(3.4, 0.15, 3.0), "#3d7a52", M(0, 3.88, -L / 2 + 2.0))
+    A.add(cyl(0.06, 0.08, 2.2, 6), "alu", M(0, 4.95, -L / 2 + 2.0))
+    A.add(sphere(0.14, 8, 5), "glass_lamp", M(0, 6.08, -L / 2 + 2.0))
+    for sx in (1, -1):
+        A.add(cyl(0.03, 0.03, 2.8, 6), "chrome", M(sx * 1.55, 4.35, -L / 2 + 2.0, pi / 2, 0, 0))
 
 
 # ======================================================== props ========================================================

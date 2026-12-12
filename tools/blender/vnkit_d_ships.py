@@ -27,11 +27,40 @@ def _sh_halfw(B, f, stern=0.94):
     return max(w, 0.03)
 
 
+def _sh_graft(A, sub, m):
+    """Add sub-asset under matrix m, preserving UVs, trim materials, and PBR."""
+    from mathutils import Vector
+    o = len(A.V)
+    for L, v in ((sub.UV, None), (sub.FL, 0.0), (sub.NN, None)):
+        L.extend([v] * (len(sub.V) - len(L)))
+    for L, v in ((A.UV, None), (A.FL, 0.0), (A.NN, None)):
+        L.extend([v] * (o - len(L)))
+    sub.fuv.extend([None] * (len(sub.F) - len(sub.fuv)))
+    sub.fmat.extend([None] * (len(sub.F) - len(sub.fmat)))
+    A.fuv.extend([None] * (len(A.F) - len(A.fuv)))
+    A.fmat.extend([None] * (len(A.F) - len(A.fmat)))
+    A.V.extend(tuple(m @ Vector(v)) for v in sub.V)
+    A.UV.extend(sub.UV)
+    A.FL.extend(sub.FL)
+    nm = m.to_3x3()
+    A.NN.extend(tuple((nm @ Vector(n)).normalized()) if n is not None else None for n in sub.NN)
+    if getattr(sub, "has_uv", False):
+        A.has_uv = True
+    if getattr(sub, "has_trim", False):
+        A.has_trim = True
+    if getattr(sub, "pbr", False):
+        A.pbr = True
+    for f, c, t, fl, fuv, fm in zip(sub.F, sub.fc, sub.ft, sub.ff, sub.fuv, sub.fmat):
+        A.F.append(tuple(i + o for i in f))
+        A.fc.append(c); A.ft.append(t); A.ff.append(fl)
+        A.fuv.append(fuv); A.fmat.append(fm)
+
+
 def _sh_hull(A, L, B, H, draft, col, tint=0, band=None, bow_rise=2.5, stern=0.94, n=12, deck=None):
     """A steel / fibreglass hull (vnkit.py hull()) sunk by draft; deck plate (colour) over its flat aft 60 %. Returns deck y."""
     sub = Asset("_", "_")
     hull(sub, L, B, H, col=col, tint=tint, bow_rise=bow_rise, stern=stern, n=n, band=band)
-    _graft(A, sub, M(0, -draft, 0))
+    _sh_graft(A, sub, M(0, -draft, 0))
     y = H - draft
     if deck:
         fs = [k / 10 * 0.6 for k in range(11)] + [0.66, 0.72]
@@ -79,7 +108,7 @@ def _sh_seated(A, m, top, bottom, hat=None, t_top=0, t_bot=0, s=1.0, seat=0.10, 
         for i, c in enumerate(sub.fc):
             if c == bot_c and sub.ft[i] == 0:
                 sub.ft[i] = t_bot
-    _graft(A, sub, m)  # noqa: F821
+    _sh_graft(A, sub, m)  # noqa: F821
 
 
 # ============================================================================================= sea-going cargo
@@ -163,23 +192,28 @@ def boat_motor(A):
     L, B = 7.0, 2.4
     y = _sh_hull(A, L, B, 1.0, 0.35, "paint", tint=1, band="#2f4f7f", bow_rise=0.35, stern=0.85, n=10, deck="#e8e4da")
     A.add(box(0.9, 0.9, 0.8), "#f2efe6", M(0, y + 0.45, 0.3), bev=0.08)  # console
-    A.add(box(1.0, 0.45, 0.06), "glass", M(0, y + 1.1, 0.65, -0.4, 0, 0))
+    A.add(box(1.0, 0.45, 0.06), "#ffffff", M(0, y + 1.1, 0.65, -0.4, 0, 0), trim="khung_kinh_nhom", sheet="modern")
+    A.add(cyl(0.16, 0.16, 0.03, 10), "steel_dark", M(0, y + 0.95, -0.1, 0.4, 0, 0))  # helm wheel
     A.add(box(1.8, 0.4, 0.9), "vinyl", M(0, y + 0.2, -1.2), bev=0.06)  # aft bench
     A.add(box(1.2, 0.35, 0.8), "vinyl", M(0, y + 0.2, 1.7), bev=0.06)  # bow seat
     for x in (0.85, -0.85):
         for z in (-1.6, 0.0):
             A.add(cyl(0.025, 0.025, 1.6, 4), "alu", M(x, y + 0.8, z))
+        A.add(cyl(0.02, 0.02, 2.0, 4), "chrome", M(x * 0.98, y + 0.22, 1.7, pi / 2, 0, 0))  # bow grab rail
     A.add(box(1.9, 0.06, 2.0), "canvas", M(0, y + 1.62, -0.8), tint=2)  # sun top
     A.add(box(0.45, 0.7, 0.5), "#2b2f36", M(0, y + 0.25, -L / 2 - 0.15), bev=0.08)  # outboard
     A.add(box(0.12, 0.9, 0.25), "#2b2f36", M(0, y - 0.45, -L / 2 - 0.2))
+    A.add(sphere(0.07, 6, 4), "glass_lamp", M(0, y + 1.68, 0.2))
+    A.add(box(0.14, 0.08, 0.14), "lens_red", M(-0.7, y + 0.2, 2.6))
+    A.add(box(0.14, 0.08, 0.14), "sign_blue", M(0.7, y + 0.2, 2.6))
     LIGHTS["boat_motor"] = {"head": [[0, y + 1.7, 0.2]], "tail": [[0, y + 0.6, -L / 2 + 0.2]], "left": [[0.7, y + 0.2, 2.6]], "right": [[-0.7, y + 0.2, 2.6]]}
 
 
 # ============================================================================================= fishing fleets
 def _sh_house_wood(A, z, y, w, h, l, wall="#e8e2d2", roof="#2f6db5"):
-    A.add(box(w, h, l), wall, M(0, y + h / 2, z), bev=0.04)
-    A.add(box(w + 0.02, h * 0.3, l * 0.8), "glass", M(0, y + h * 0.7, z))
-    A.add(box(w * 0.85, h * 0.3, l + 0.02), "glass", M(0, y + h * 0.7, z))
+    A.add(box(w, h, l), wall, M(0, y + h / 2, z), bev=0.04, trim="go_nha_san", sheet="highland")
+    A.add(box(w + 0.02, h * 0.3, l * 0.8), "#ffffff", M(0, y + h * 0.7, z), trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(w * 0.85, h * 0.3, l + 0.02), "#ffffff", M(0, y + h * 0.7, z), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(w + 0.4, 0.12, l + 0.4), roof, M(0, y + h + 0.06, z))
 
 
@@ -246,12 +280,12 @@ def boat_fish_central(A):
        "boat with a low cabin, a short mast and a heap of net")
 def boat_fish_north(A):
     L, B = 11.0, 3.2
-    half, sheer = hull2(A, L, B, 1.3, "wood_dark", n=18, strakes=4, stern=0.6, bow_rise=0.6, stern_rise=0.3, rocker=0.2,
-                        alt="wood", deck="wood_weathered", rim="#3a2416", m=M(0, -0.45, 0))
+    half, sheer = hull2(A, L, B, 1.3, "#e6dcc8", n=18, strakes=4, stern=0.6, bow_rise=0.6, stern_rise=0.3, rocker=0.2,
+                        alt="#cfc3ae", deck="#ddd2bc", rim="#9b8c78", m=M(0, -0.45, 0), trim="go_nha_san", sheet="highland")
     _sh_bands(A, half, sheer, L, [("#2a2622", 0.55, 0.07)])
     dy = sheer(0.4) - 0.45
-    A.add(box(2.4, 0.9, 3.2), "wood", M(0, dy + 0.45, -2.6), bev=0.03)  # low cabin with an arched roof
-    A.add(loft([[(1.3 * cos(a), dy + 0.9 + 0.4 * sin(a), z) for a in [i * pi / 8 for i in range(9)]] for z in (-4.3, -0.9)]), "wood_dark")
+    A.add(box(2.4, 0.9, 3.2), "#ffffff", M(0, dy + 0.45, -2.6), bev=0.03, trim="go_nha_san", sheet="highland")  # low cabin with an arched roof
+    A.add(loft([[(1.3 * cos(a), dy + 0.9 + 0.4 * sin(a), z) for a in [i * pi / 8 for i in range(9)]] for z in (-4.3, -0.9)]), "#ffffff", trim="go_lim", sheet="heritage")
     for z in (-3.6, -2.6, -1.6):
         for sx in (1, -1):
             A.add(box(0.03, 0.35, 0.5), "#2a2622", M(sx * 1.21, dy + 0.5, z))
@@ -290,8 +324,8 @@ def boat_net_raft(A):
         A.add(cyl(0.11, 0.11, 4.4, 6), "bamboo_old" if i % 2 else "bamboo", M(-2.0 + i * 0.5, 0.25, 0, pi / 2, 0, 0))
     for x in (-1.5, 1.5):
         A.add(cyl(0.3, 0.3, 4.0, 8), "#2b4a6a", M(x, 0.0, 0, pi / 2, 0, 0))  # plastic drums
-    A.add(box(1.8, 1.6, 1.6), "rattan", M(-1.0, 1.15, -1.2))  # hut
-    A.add(gable(2.0, 1.9, 0.8, eave=0.15, y0=1.95), "straw", M(-1.0, 0, -1.2, 0, pi / 2, 0))
+    A.add(box(1.8, 1.6, 1.6), "#ffffff", M(-1.0, 1.15, -1.2), trim="phen_tre", sheet="highland")  # hut
+    A.add(gable(2.0, 1.9, 0.8, eave=0.15, y0=1.95), "#ffffff", M(-1.0, 0, -1.2, 0, pi / 2, 0), trim="tranh_la", sheet="highland")
     for sx in (1, -1):  # A-frame at the front edge
         A.add(cyl(0.06, 0.07, 3.2, 5), "bamboo", M(sx * 0.6, 1.8, 1.8, 0, 0, sx * 0.18))
     py, pz = 3.3, 1.8  # pivot; the lever runs from the raft out over the water
@@ -331,8 +365,8 @@ def boat_barge_loaded(A):
         A.add(box(0.15, 0.6, L - 6), "rust", M(sx * (Wd / 2 - 0.4), 0.7, 0.8))
     A.add(lathe([(2.9, 0), (2.5, 0.6), (1.5, 1.4), (0.4, 1.8), (0, 1.85)], 10), "#c9a46a", M(0, 0.4, 1.5, 0, 0, 0, 1, 1, 4.0))
     A.add(box(3.0, 2.2, 2.6), "#e8e4da", M(0, 1.5, -L / 2 + 2.0), bev=0.08)
-    A.add(box(3.04, 0.6, 2.64), "glass", M(0, 2.0, -L / 2 + 2.0))
-    A.add(box(3.4, 0.12, 3.0), "#2f6db5", M(0, 2.65, -L / 2 + 2.0))
+    A.add(box(3.04, 0.6, 2.64), "#ffffff", M(0, 2.0, -L / 2 + 2.0), trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(3.4, 0.12, 3.0), "#2f6db5", M(0, 2.65, -L / 2 + 2.0), trim="ton_chong_nong", sheet="modern")
     A.add(cyl(0.1, 0.1, 1.4, 6), "steel_dark", M(1.0, 3.2, -L / 2 + 1.2))
     LIGHTS["boat_barge_loaded"] = {"head": [[0, 3.4, -L / 2 + 2.0]], "tail": [], "left": [], "right": []}
 
@@ -341,8 +375,8 @@ def boat_barge_loaded(A):
        "the hold, rice sacks at the open bow and a stern deck with the tiller")
 def boat_barge_rice(A):
     L, B = 16.0, 4.0
-    half, sheer = hull2(A, L, B, 1.4, "wood_dark", n=18, strakes=4, stern=0.6, bow_rise=0.5, stern_rise=0.3, rocker=0.15,
-                        alt="wood", deck="wood_weathered", rim="#3a2416", m=M(0, -0.8, 0))
+    half, sheer = hull2(A, L, B, 1.4, "#e4d9c4", n=18, strakes=4, stern=0.6, bow_rise=0.5, stern_rise=0.3, rocker=0.15,
+                        alt="#cfc3ae", deck="#ddd2bc", rim="#8a7c6a", m=M(0, -0.8, 0), trim="go_nha_san", sheet="highland")
     _sh_bands(A, half, sheer, L, [("#2f6a4a", 0.25, 0.08)])
     for sx in (1, -1):
         f = 0.9
@@ -351,9 +385,7 @@ def boat_barge_rice(A):
     arc = [i * pi / 10 for i in range(11)]
     secs = [[(1.85 * cos(a), dy + 0.3 + 1.2 * sin(a), z) for a in arc] + [(1.75 * cos(a), dy + 0.28 + 1.1 * sin(a), z) for a in reversed(arc)]
             for z in (-5.0, 3.5)]
-    o = len(A.F)
-    A.add(loft(secs), "wood_dark")
-    recolor(A, o, list(range(1, 10, 2)), "#4a3a2a")
+    A.add(loft(secs), "#ffffff", trim="go_lim", sheet="heritage")
     for z in (-5.0, -2.2, 0.6, 3.5):  # roof frames
         A.add(sweep([(1.88 * cos(a), dy + 0.3 + 1.23 * sin(a), z) for a in arc], 0.04, 4), "#3a2416")
     for i in range(8):  # sacks of rice at the open front of the hold
@@ -366,14 +398,19 @@ def boat_barge_rice(A):
        "standing at the stern rowing with crossed oars, fruit in the bottom; paint A = her shirt")
 def boat_xuong(A):
     L = 4.5
-    half, sheer = hull2(A, L, 1.1, 0.42, "wood", n=16, strakes=3, stern=0.3, bow_rise=0.2, stern_rise=0.12, rocker=0.08,
-                        lap=0.012, shell=(0.03, 0.1), alt="wood_weathered", deck="wood_weathered", m=M(0, -0.2, 0))
+    half, sheer = hull2(A, L, 1.1, 0.42, "#e6dcc8", n=16, strakes=3, stern=0.3, bow_rise=0.2, stern_rise=0.12, rocker=0.08,
+                        lap=0.012, shell=(0.03, 0.1), alt="#d2c6b0", deck="#d8ccb6", rim="#9c8e78", m=M(0, -0.2, 0),
+                        trim="go_nha_san", sheet="highland")
+    A.add(box(0.42, 0.02, 2.4), "#ffffff", M(0, -0.07, 0.2), trim="go_lim", sheet="heritage")  # floor duckboards
+    for z in (-0.8, 0.8, 1.5):
+        f = (z + L / 2) / L
+        A.add(box(2 * half(f) - 0.06, 0.028, 0.16), "#ffffff", M(0, sheer(f) - 0.25, z), trim="go_nha_san", sheet="highland")
     mh_figure(A, top=W, bottom="#2a2a2c", t_top=1, t_bot=0, hat="nonla", gender=0.2,  # noqa: F821
               arms=((-0.65, 0.15), (-0.65, 0.15)), stoop=0.12, height=1.60,
               m=M(0, sheer(0.15) - 0.20, -1.5), target_tris=320)  # noqa: F821
     for sx in (1, -1):  # crossed oars (chèo) worked standing, facing forward
         A.add(sweep([(-sx * 0.25, 1.0, -1.1), (sx * 0.5, 0.2, -1.6), (sx * 0.8, -0.1, -1.8)], 0.02, 4), "bamboo_old")
-        A.add(box(0.03, 0.12, 0.4), "wood_weathered", M(sx * 0.82, -0.12, -1.85, 0.5, 0, 0))
+        A.add(box(0.03, 0.12, 0.4), "#ffffff", M(sx * 0.82, -0.12, -1.85, 0.5, 0, 0), trim="go_nha_san", sheet="highland")
     rnd = random.Random(5)
     for i in range(9):
         _produce(A, rnd.uniform(-0.3, 0.3), sheer(0.6) - 0.22, rnd.uniform(0.0, 1.4), ["pineapple", "coconut", "melon"][i % 3], 0.8)
@@ -387,11 +424,12 @@ def boat_tourist_river(A):
                         alt="#3a7a52", deck="wood", rim="#c8231c", m=M(0, -0.4, 0))
     _sh_bands(A, half, sheer, L, [("#e8b84a", 0.25, 0.08)])
     dy = sheer(0.5) - 0.4
+    A.add(box(B * 0.78, 0.04, L * 0.74), "#ffffff", M(0, dy + 0.01, -0.4), trim="go_nha_san", sheet="highland")
     zr0, zr1 = -6.5, 5.2
     for z in [zr0 + k * (zr1 - zr0) / 5 for k in range(6)]:
         for sx in (1, -1):
             A.add(cyl(0.06, 0.06, 2.0, 6), "#b8231c", M(sx * 1.6, dy + 1.0, z))
-    A.add(box(3.8, 0.15, zr1 - zr0 + 0.8), "#e8b84a", M(0, dy + 2.05, (zr0 + zr1) / 2))
+    A.add(box(3.8, 0.15, zr1 - zr0 + 0.8), "#ffffff", M(0, dy + 2.05, (zr0 + zr1) / 2), trim="son_thep_frieze", sheet="heritage")
     A.add(box(3.4, 0.25, zr1 - zr0 + 0.4), "#b8231c", M(0, dy + 2.25, (zr0 + zr1) / 2))
     for k in range(7):  # benches
         A.add(box(2.6, 0.45, 0.4), "wood_lacquer_red", M(0, dy + 0.22, -5.4 + k * 1.6))
@@ -421,7 +459,9 @@ def boat_trang_an(A):
               m=M(0, sheer(0.1) - 0.22, -2.3), target_tris=300)  # noqa: F821
     for sx in (1, -1):
         A.add(sweep([(sx * 0.25, 0.95, -2.0), (sx * 0.7, 0.2, -1.6), (sx * 0.9, -0.1, -1.4)], 0.02, 4), "wood_weathered")
+    A.add(box(0.52, 0.02, 3.2), "#ffffff", M(0, -0.09, 0.2), trim="go_nha_san", sheet="highland")
     for k, z in enumerate((-0.8, 0.4, 1.6)):  # seated tourists inside the hull
+        A.add(box(0.84, 0.025, 0.24), "#ffffff", M(0, 0.08, z), trim="go_nha_san", sheet="highland")
         _sh_seated(A, M(0, 0.02, z), "#e8742a", W, t_top=0, t_bot=1, hat=None, s=0.92, seat=0.08, reach=0.30, bar_y=0.44)
 
 
@@ -432,9 +472,9 @@ def boat_tug(A):
     L, B = 25.0, 9.0
     y = _sh_hull(A, L, B, 4.2, 2.0, "paint", tint=1, band="#1a1a1c", bow_rise=1.0, stern=0.92, n=10, deck="#6a6a64")
     A.add(box(6.0, 2.4, 9.0), "#f2efe6", M(0, y + 1.2, -0.5), bev=0.1)
-    A.add(box(6.04, 0.6, 7.0), "glass", M(0, y + 1.6, -0.5))
+    A.add(box(6.04, 0.6, 7.0), "#ffffff", M(0, y + 1.6, -0.5), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(4.6, 2.2, 4.0), "#f2efe6", M(0, y + 3.5, 0.5), bev=0.08)
-    A.add(box(4.65, 1.0, 4.05), "glass", M(0, y + 3.8, 0.5))
+    A.add(box(4.65, 1.0, 4.05), "#ffffff", M(0, y + 3.8, 0.5), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(5.2, 0.15, 4.6), "#d8d8d2", M(0, y + 4.65, 0.5))
     _sh_mast(A, 0.0, y + 4.7, 4.0)
     for sx in (1, -1):  # twin exhaust stacks
@@ -461,14 +501,14 @@ def boat_cruise(A):
     for lvl, (zl, zh, w) in enumerate(((-17.0, 13.0, B - 0.5), (-16.0, 9.0, B - 1.1), (-14.0, 3.0, B - 2.0))):
         y0 = d + lvl * 2.6
         A.add(box(w, 2.4, zh - zl), "#f6f3ea", M(0, y0 + 1.2, (zl + zh) / 2))
-        A.add(box(w + 0.04, 1.2, zh - zl - 1.0), "glass", M(0, y0 + 1.3, (zl + zh) / 2))
-        A.add(box(w * 0.9, 1.2, zh - zl + 0.04), "glass", M(0, y0 + 1.3, (zl + zh) / 2))
+        A.add(box(w + 0.04, 1.2, zh - zl - 1.0), "#ffffff", M(0, y0 + 1.3, (zl + zh) / 2), trim="khung_kinh_nhom", sheet="modern")
+        A.add(box(w * 0.9, 1.2, zh - zl + 0.04), "#ffffff", M(0, y0 + 1.3, (zl + zh) / 2), trim="khung_kinh_nhom", sheet="modern")
         for k in range(int((zh - zl) / 2.5) + 1):  # dark wood mullions
             for sx in (1, -1):
                 A.add(box(0.08, 1.3, 0.15), "wood_dark", M(sx * (w / 2 + 0.03), y0 + 1.3, zl + 0.5 + k * 2.5))
         A.add(box(w + 0.8, 0.16, zh - zl + 1.0), "#f6f3ea", M(0, y0 + 2.48, (zl + zh) / 2))
         for sx in (1, -1):  # wood rail round the deck edge
-            A.add(box(0.08, 0.08, zh - zl + 0.8), "wood_dark", M(sx * (w / 2 + 0.35), y0 + 3.4, (zl + zh) / 2))
+            A.add(box(0.08, 0.08, zh - zl + 0.8), "#ffffff", M(sx * (w / 2 + 0.35), y0 + 3.4, (zl + zh) / 2), trim="go_lim", sheet="heritage")
     ys = d + 3 * 2.6
     for k in range(4):  # loungers and an awning on the sundeck
         for sx in (1, -1):
@@ -503,13 +543,16 @@ def boat_do_ngang(A):
     half, sheer = hull2(A, L, B, 0.75, "paint", tint=1, n=16, strakes=3, stern=0.6, bow_rise=0.25, stern_rise=0.15,
                         rocker=0.1, alt="paint_matte", deck="wood_weathered", rim="#3a2416", m=M(0, -0.35, 0))
     y = sheer(0.5) - 0.35
-    A.add(box(B * 0.85, 0.06, L * 0.7), "wood_weathered", M(0, y, 0.2))  # plank deck over the gunwales
+    A.add(box(B * 0.85, 0.06, L * 0.7), "#ffffff", M(0, y, 0.2), trim="go_nha_san", sheet="highland")  # plank deck over the gunwales
+    for z in (-3.2, 3.2):
+        A.add(box(B * 0.65, 0.04, 0.26), "#ffffff", M(0, y - 0.02, z), trim="go_lim", sheet="heritage")
     cols = ["#b8322a", "#2b2f36", "#4a6fa8"]
     for q, x in enumerate((-0.75, 0.0, 0.75)):  # motorbikes across the deck, nose to the bow
         z = 0.6 + (q % 2) * 0.5
         for dz in (0.6, -0.6):
             A.add(cyl(0.28, 0.28, 0.08, 6), "tyre", M(x, y + 0.31, z + dz, 0, 0, pi / 2))
         A.add(box(0.28, 0.45, 1.25), cols[q], M(x, y + 0.6, z), bev=0.06)
+        A.add(sphere(0.06, 6, 4), "glass_lamp", M(x, y + 0.88, z + 0.62))
         A.add(box(0.26, 0.08, 0.55), "vinyl", M(x, y + 0.87, z - 0.2), bev=0.03)
         A.add(box(0.55, 0.03, 0.03), "plastic_black", M(x, y + 1.0, z + 0.55))
     for k, (x, z, c) in enumerate(((-0.9, -1.4, "#3d5a7a"), (0.7, -1.6, "#e8e4da"))):
@@ -527,9 +570,9 @@ def fish_cages(A):
     nx, nz, c = 3, 4, 3.0
     X, Z = nx * c, nz * c
     for i in range(nx + 1):  # walkways
-        A.add(box(0.5, 0.08, Z + 0.5), "wood_weathered", M(-X / 2 + i * c, 0.35, 0))
+        A.add(box(0.5, 0.08, Z + 0.5), "#ffffff", M(-X / 2 + i * c, 0.35, 0), trim="go_nha_san", sheet="highland")
     for j in range(nz + 1):
-        A.add(box(X + 0.5, 0.08, 0.5), "wood" if j % 2 else "wood_weathered", M(0, 0.36, -Z / 2 + j * c))
+        A.add(box(X + 0.5, 0.08, 0.5), "#ffffff", M(0, 0.36, -Z / 2 + j * c), trim="go_lim" if j % 2 else "go_nha_san", sheet="heritage" if j % 2 else "highland")
     for i in range(nx + 1):  # floats under the crossings
         for j in range(nz + 1):
             A.add(cyl(0.3, 0.3, 0.6, 8), "plastic_blue", M(-X / 2 + i * c, 0.05, -Z / 2 + j * c, 0, 0, pi / 2))
@@ -541,10 +584,10 @@ def fish_cages(A):
                 A.add(box(0.03, 0.25, c - 0.5), "#3a3a30", M(x + sx * (c / 2 - 0.27), 0.18, z))
                 A.add(box(c - 0.5, 0.25, 0.03), "#3a3a30", M(x, 0.18, z + sx * (c / 2 - 0.27)))
     hx, hz = X / 2 + 1.4, Z / 2 - 2.0  # hut on its own float deck at a corner
-    A.add(box(3.0, 0.1, 3.4), "wood_weathered", M(hx, 0.36, hz))
-    A.add(box(2.4, 2.0, 2.6), "#7a9aa8", M(hx, 1.4, hz))
+    A.add(box(3.0, 0.1, 3.4), "#ffffff", M(hx, 0.36, hz), trim="go_nha_san", sheet="highland")
+    A.add(box(2.4, 2.0, 2.6), "#a8b8c0", M(hx, 1.4, hz), trim="phen_tre", sheet="highland")
     A.add(box(0.8, 1.6, 0.04), "#2a2622", M(hx, 1.2, hz + 1.31))
-    A.add(gable(2.6, 3.0, 0.9, eave=0.2, y0=2.4), "#5a6a7a", M(hx, 0, hz))
+    A.add(gable(2.6, 3.0, 0.9, eave=0.2, y0=2.4), "#5a6a7a", M(hx, 0, hz), trim="ton_chong_nong", sheet="modern")
     for dz in (-1.2, 1.2):
         A.add(cyl(0.3, 0.3, 2.8, 8), "plastic_blue", M(hx, 0.05, hz + dz, 0, 0, pi / 2))
 

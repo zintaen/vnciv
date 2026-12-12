@@ -131,16 +131,20 @@ function paint(g, a, b, skin) {
 
 /** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "m").
  * Without textures (before they arrive, or in node) both fall back to vertex colours. */
-function charMat(q, mode = "") {
+const FACE_SETS = ["young_m", "young_f", "mid_m", "mid_f"];
+const FACE_SET = { m1: "young_m", ch: "young_m", f1: "young_f", m2: "mid_m", f2: "mid_f", el: "mid_f" };
+const FACE_TEX = Object.fromEntries(FACE_SETS.map((s) => [s, { tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } }]));
+
+function charMat(q, mode = "", faceSet = null) {
   const m = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
-  m.onBeforeCompile = (s) => texPatch(s, q === "real", mode);
+  m.onBeforeCompile = (s) => texPatch(s, q === "real", mode, false, faceSet);
   m.customProgramCacheKey = () => "people-" + q + mode;
   if (mode === "face") { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } // (wins the overlap band)
-  m.userData.gm = { char: { mode, tex: TEX, quality: q } };
+  m.userData.gm = { char: { mode, tex: TEX, quality: q, ...(faceSet ? { faceTex: FACE_TEX[faceSet] } : {}) } };
   return preserveGm(m);
 }
 // Shared texture uniforms (chars/tex, procedural + Blender bakes, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
-// the fabric atlas (4 × 2 tiles, humans.FABRICS), macro garment Cloth+Multires folds, the hair strand atlas. uOn = 0 until loaded.
+// the fabric atlas (4 × 4 tiles, humans.FABRICS), macro garment Cloth+Multires folds, the hair strand atlas. uOn = 0 until loaded.
 const TEX = { tSkin: { value: null }, tSkinN: { value: null }, tFab: { value: null }, tFabN: { value: null },
   tCloth: { value: null }, tClothN: { value: null }, tHair: { value: null }, uOn: { value: 0 },
   tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } };
@@ -158,13 +162,15 @@ vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen der
   float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
   return normalize(mat3(T * k, B * k, n) * m);
 }
-vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 8.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 2.0); }
-vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 2.0), dFdy(uv * ${REP}) / vec2(4.0, 2.0)); }
+vec2 fabUv(vec2 uv) { float t = mod(floor(vFab + 0.5), 16.0); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 4.0); }
+vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 4.0), dFdy(uv * ${REP}) / vec2(4.0, 4.0)); }
 `;
-/** mode "": LOD0/LOD1 as is; "hide": LOD0 without its head skin (fab 8: the face tier draws it); "face": the face tier
+/** mode "": LOD0/LOD1 as is; "hide": LOD0 without its head skin (fab 16+: the face tier draws it); "face": the face tier
  * (head UVs: tFace / tFaceN instead of the body's skin maps). */
-function texPatch(s, full, mode = "", packed = false) {
+function texPatch(s, full, mode = "", packed = false, faceSet = null) {
+  const FT = (mode === "face" && faceSet && FACE_TEX[faceSet]) || TEX;
   Object.assign(s.uniforms, TEX);
+  if (FT !== TEX) { s.uniforms.tFace = FT.tFace; s.uniforms.tFaceN = FT.tFaceN; s.uniforms.uFace = FT.uFace; }
   const SK = mode === "face" ? "tFace" : "tSkin", SKN = mode === "face" ? "tFaceN" : "tSkinN", ON = mode === "face" ? "uFace" : "uOn";
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + (packed ? VSH_PACKED : VSH))
     .replace("#include <begin_vertex>", `#include <begin_vertex>\n${packed ? "vMat = aTag.y; vFab = aTag.z;" : "vMat = mat; vFab = _fab;"} vUv2 = uv;`);
@@ -177,7 +183,7 @@ function texPatch(s, full, mode = "", packed = false) {
         if (vMat > 0.5 && vMat < 1.5) { }
         else if (vMat > 1.5 && vMat < 2.5) {
           vec4 t = fabTex(tFab, vUv2); diffuseColor.rgb *= t.rgb; tRough = t.a;
-          if (vFab < 7.5) diffuseColor.rgb *= texture2D(tCloth, vUv2).rgb;
+          if (vFab < 15.5) diffuseColor.rgb *= texture2D(tCloth, vUv2).rgb;
         }
         else if (vMat > 2.5 && vMat < 3.5) { diffuseColor.rgb *= 0.75 + 0.35 * texture2D(tHair, vec2(fract(vUv2.x * 4.0), vUv2.y)).r; }
       }`);
@@ -187,7 +193,7 @@ function texPatch(s, full, mode = "", packed = false) {
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       if ((vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) || (uOn > 0.5 && vMat > 1.5 && vMat < 2.5)) {
         vec3 m = (vMat < 1.5 ? texture2D(${SKN}, vUv2).xyz : fabTex(tFabN, vUv2).xyz) * 2.0 - 1.0;
-        if (vMat > 1.5 && vMat < 2.5 && vFab < 7.5) {
+        if (vMat > 1.5 && vMat < 2.5 && vFab < 15.5) {
           vec3 mc = texture2D(tClothN, vUv2).xyz * 2.0 - 1.0;
           m = normalize(vec3(m.xy + mc.xy * 0.85, max(0.15, m.z * mc.z)));
         }
@@ -234,13 +240,22 @@ function loadFaceTex() {
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
-    const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
-    const get = (k, srgb) => ktx
+    const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
+      : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
+    const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
       ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
-    Promise.all([get("face", true), get("facen", false)]).then(([a, b]) => {
-      if (a && b) { TEX.tFace.value?.dispose?.(); TEX.tFaceN.value?.dispose?.(); TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; faceIsKtx = ktx; }
-    });
+    for (const s of FACE_SETS) {
+      const ka = t[`face_${s}`] ? `face_${s}` : "face", kb = t[`facen_${s}`] ? `facen_${s}` : "facen";
+      Promise.all([get(ka, true), get(kb, false)]).then(([a, b]) => {
+        if (!a || !b) return;
+        const ft = FACE_TEX[s];
+        ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
+        ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
+        if (s === "young_m") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
+        faceIsKtx = ktx;
+      });
+    }
   }).catch(() => {});
 }
 function loadFaces() {
@@ -262,7 +277,10 @@ function loadFaces() {
  * chars/tex/lod.json (what loadTex / loadFaces fetch: the payload test asks this). */
 let texMan = null;
 const texLod = () => (texMan ??= E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) texMan = null; return j; }));
-const TEX_KEYS = { m: ["skin", "skinn", "fabric", "fabricn", "cloth", "clothn", "hair"], f: ["face", "facen"] };
+const TEX_KEYS = {
+  m: ["skin", "skinn", "fabric", "fabricn", "cloth", "clothn", "hair"],
+  f: ["face_young_m", "facen_young_m", "face_young_f", "facen_young_f", "face_mid_m", "facen_mid_m", "face_mid_f", "facen_mid_f", "face", "facen"],
+};
 export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
 
 /** Load the textures of a tier ("m") once, in the background (the people draw without them meanwhile). */
@@ -352,7 +370,7 @@ function ingest(lb, p) {
 }
 
 /** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
-export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "vehicles"]; // (lod1*: tools/chars_split.py)
+export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "vehicles"]; // (lod1*: tools/chars_split.py)
 /** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
 export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
 
@@ -419,7 +437,7 @@ export function setCharQuality(q) {
   L.mat = charMat(q); L.quality = q;
   const vm = vehMaterials(q); L.veh = vm.veh; L.glass = vm.glass;
   crowdMat = crowdSkinMat = null;
-  L.matHide?.dispose(); L.matFace?.dispose(); L.matHide = L.matFace = null;
+  L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
   for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
   for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh) n.material = /_glass$/.test(n.name) ? L.glass : L.veh; });
@@ -531,9 +549,18 @@ class Character {
     const style = this.spec.swap_hair ? this.hairStyle : this.spec.hair;
     const key = !this.lod && L.quality === "real" && !(this.hat && this.hat !== "hat_nonla") ? `cards_${style}_${this.spec.body}` : null;
     if (key === this.cardsKey) return;
-    this.cards?.removeFromParent(); this.cards = null; this.cardsKey = key;
+    this.cards?.removeFromParent(); this.cards = null;
     const g = key && L.cards.get(key);
-    if (!g) return;
+    if (!g) {
+      this.cardsKey = null;
+      const part = key && L.m.hair?.[key]?.file;
+      if (part && this._cardsWait !== key) {
+        this._cardsWait = key;
+        loadPart(part).then((ok) => { if (this._cardsWait === key) this._cardsWait = null; if (ok && live.has(this)) this.layers(); });
+      }
+      return;
+    }
+    this.cardsKey = key;
     const h = new SkinnedMesh(this.hairColor ? hairTint(g, this.hairColor) : g, cardMaterial());
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
@@ -677,7 +704,7 @@ class Character {
       const fm = this.faceMesh;
       if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
     }
-    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, prev: null })).filter((p) => p.a && p.b && this.id === "aodai");
+    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai"));
     if (this.panels.length && dt > 0) {
       const pos = this.object.getWorldPosition(_v), sp = this.lastPos ? pos.distanceTo(this.lastPos) / dt : 0;
       this.lastPos = (this.lastPos || new Vector3()).copy(pos);
@@ -705,8 +732,11 @@ class Character {
     loadFaces().then((F) => {
       const f = F?.get(`face_${this.spec.body}`);
       if (!f || !this.faceOn || this.faceMesh || L.quality !== "real") return;
-      L.matHide ??= charMat("real", "hide"); L.matFace ??= charMat("real", "face");
-      const g = painted(f.geo, null, null, this.skin), m = new SkinnedMesh(g, L.matFace);
+      const fset = FACE_SET[this.spec.body] || "young_m";
+      L.matHide ??= charMat("real", "hide");
+      L.matFaces ??= {};
+      const mf = (L.matFaces[fset] ??= charMat("real", "face", fset));
+      const g = painted(f.geo, null, null, this.skin), m = new SkinnedMesh(g, mf);
       m.morphTargetDictionary = f.dict; m.morphTargetInfluences = new Array(Object.keys(f.dict || {}).length).fill(0);
       m.bind(this.mesh.skeleton, this.mesh.bindMatrix);
       m.frustumCulled = false; m.castShadow = true;
@@ -768,7 +798,7 @@ export function vehicle(id, o = {}) {
   const seats = {};
   for (const k in spec.anchors) seats[k] = get(k);
   return {
-    object, spec, wheels, steer, steering, seats,
+    object, spec, wheels, steer, steering, seats, watercraft: !!spec.watercraft,
     update(dt, speed = 0, steerAngle = 0) {
       for (const w of wheels) {
         w.spin = (w.spin + (speed * dt) / w.r) % (Math.PI * 2);

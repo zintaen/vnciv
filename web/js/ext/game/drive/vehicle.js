@@ -16,6 +16,10 @@ export const KINDS = {
   // no off-road slowdown (the player rides on grass and sidewalks as they walk there)
   bicycle: { alat: 5, group: "bike", vmax: 12.7, pace: 9.5, rev: 1, accel: 4.5, brake: 6, wb: 1.16, steer: 0.6, grip: 9, r: 0.6, bike: true, free: true },
   bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
+  xichlo: { alat: 4.5, group: "bike", vmax: 7.5, pace: 5.8, rev: 1.2, accel: 2.6, brake: 5, wb: 1.5, steer: 0.65, grip: 8, r: 1.0, free: true },
+  bagac: { alat: 4.8, group: "bike", vmax: 16, pace: 13.5, rev: 2.5, accel: 2.8, brake: 6, wb: 1.62, steer: 0.6, grip: 7, r: 1.15 },
+  xuong: { alat: 3.0, group: "boat", vmax: 11, pace: 8.5, rev: 2.5, accel: 2.2, brake: 3.5, wb: 2.4, steer: 0.55, grip: 3.2, r: 1.4, watercraft: true, free: true },
+  boat_motor: { alat: 4.2, group: "boat", vmax: 18, pace: 14, rev: 3.5, accel: 3.2, brake: 4.5, wb: 3.0, steer: 0.52, grip: 3.8, r: 1.8, watercraft: true, free: true },
 };
 const OFFROAD = 0.45; // top speed share away from any road (pavements, grass): arcade
 const BIKE_PACE = 0.85; // a motorbike's pace on the gas: this share of the limit (city 50 / 60 → 43 / 51 km/h; game tuning)
@@ -24,7 +28,7 @@ const ROAD_D = 9; // m from a centre line still "on the road"
 /** A vehicle state. */
 export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
   if (!KINDS[kind]) throw new Error(`unknown vehicle ${kind}`);
-  return { kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null };
+  return { kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null, bob: 0, roll: 0, wake: 0 };
 }
 
 /** The speed the gas holds on a road: its limit (a motorbike BIKE_PACE of it), never over the kind's top speed; with
@@ -46,10 +50,10 @@ export function stepVehicle(st, input, dt, env = {}) {
   const K = KINDS[st.kind], ev = [];
   dt = Math.min(dt, 0.1);
   const thr = clamp(input.throttle || 0, 0, 1), brk = clamp(input.brake || 0, 0, 1);
-  // the road under the vehicle: limit and lane hint
-  const nr = env.graph?.near(st.x, st.y, ROAD_D) || null;
+  // the road under the vehicle: limit and lane hint (watercraft stay on water and ignore road lanes)
+  const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
   st.onRoad = !!nr; st.limit = nr ? limitOf(nr.e, K.group) : null; st.hint = nr ? laneHint(nr, st) : null;
-  const vmax = K.vmax * (nr || !env.graph || K.free ? 1 : OFFROAD);
+  const vmax = K.vmax * (K.watercraft || nr || !env.graph || K.free ? 1 : OFFROAD);
   // speed: near-full pull up to the cap, then it holds there (3D-4: was a taper to the top speed, sluggish to 40 km/h)
   const cap = cruiseCap(st, input.boost, vmax);
   if (thr > 0 && st.v >= -0.2) st.v += K.accel * thr * Math.max(0, 1 - (Math.max(0, st.v) / cap) ** 3) * dt;
@@ -59,14 +63,15 @@ export function stepVehicle(st, input, dt, env = {}) {
     else st.v = Math.max(-K.rev, st.v - K.accel * 0.6 * brk * dt); // stopped: reverse
   }
   if (thr > 0 && st.v < -0.2) st.v = Math.min(0, st.v + K.brake * thr * dt);
-  if (!thr && !brk) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (0.4 + 0.004 * st.v * st.v) * dt * 3); // rolling drag
+  if (!thr && !brk) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (0.4 + 0.004 * st.v * st.v) * dt * (K.watercraft ? 2.2 : 3)); // rolling / water drag
   if (st.v > vmax) st.v = Math.max(vmax, st.v - K.brake * 0.5 * dt); // off the road: slows to the cap
   if (input.handbrake) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), 4 * dt);
   // steering: the lock shrinks with speed so v²·tan(steer)/wb stays within the kind's lateral grip; eased
   const lock = Math.min(K.steer, Math.atan((K.alat * K.wb) / Math.max(1, st.v * st.v)));
   const target = clamp(input.steer || 0, -1, 1) * lock;
   st.steer += (target - st.steer) * Math.min(1, 6 * dt);
-  const yaw = (-st.v * Math.tan(st.steer)) / K.wb; // steer right (+) turns clockwise (h decreases)
+  const steerV = K.watercraft && Math.abs(st.v) < 0.8 && (thr || brk) ? (brk && st.v <= 0 ? -0.8 : 0.8) : st.v;
+  const yaw = (-steerV * Math.tan(st.steer)) / K.wb; // steer right (+) turns clockwise (h decreases)
   st.h = wrap(st.h + yaw * dt);
   // drift-lite: the motion heading follows the nose at `grip` (the handbrake loosens it)
   const grip = K.grip * (input.handbrake ? 0.25 : 1);
@@ -74,11 +79,19 @@ export function stepVehicle(st, input, dt, env = {}) {
   st.mh = wrap(st.mh + slip * Math.min(1, grip * dt));
   st.v *= 1 - Math.min(0.5, Math.abs(Math.sin(slip)) * 0.8 * dt); // sliding scrubs speed
   if (K.bike) st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
+  if (K.watercraft) {
+    st.wake = clamp(Math.abs(st.v) / K.vmax, 0, 1);
+    st.roll += (clamp(-yaw * 0.35, -0.25, 0.25) - st.roll) * Math.min(1, 4 * dt);
+    st.bob = Math.sin(st.spin * 1.4) * 0.035 + st.wake * 0.03;
+  }
   st.spin = (st.spin + (st.v * dt) / 0.3) % (2 * Math.PI);
-  // move, bumping off buildings and other vehicles
+  // move, bumping off buildings, dry shore (for watercraft), and other vehicles
   const mdir = st.v >= 0 ? st.mh : st.h;
   const nx = st.x + Math.cos(mdir) * st.v * dt, ny = st.y + Math.sin(mdir) * st.v * dt;
-  if (env.hit && env.hit(nx, ny, K.r * 0.6)) {
+  if (K.watercraft && env.water && !env.water(nx, ny)) {
+    ev.push({ type: "bump", with: "shore", speed: Math.abs(st.v) });
+    st.v = -0.2 * st.v;
+  } else if (env.hit && env.hit(nx, ny, K.r * 0.6)) {
     ev.push({ type: "bump", with: "building", speed: Math.abs(st.v) });
     st.v = -0.25 * st.v;
   } else { st.x = nx; st.y = ny; }

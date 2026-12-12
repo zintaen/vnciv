@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "vehicles4.glb.gz",
-  "bytes": 259795,
-  "glb_bytes": 645564,
+  "bytes": 361714,
+  "glb_bytes": 1231336,
   "assets": [
    "veh_bagac_sand",
    "veh_bagac_scrap",
@@ -35,8 +35,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1824,
-   "tris": 1388,
+   "verts": 1944,
+   "tris": 1448,
    "tint": [
     1,
     2
@@ -146,8 +146,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1838,
-   "tris": 1492,
+   "verts": 1958,
+   "tris": 1552,
    "tint": [
     1,
     2
@@ -249,8 +249,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1966,
-   "tris": 1570,
+   "verts": 2086,
+   "tris": 1630,
    "tint": [
     1,
     2
@@ -459,8 +459,8 @@
     0.025,
     -6.03
    ],
-   "verts": 928,
-   "tris": 712,
+   "verts": 1240,
+   "tris": 868,
    "tint": [
     1,
     2
@@ -559,15 +559,15 @@
    "size": [
     2.92,
     3.92,
-    10.56
+    10.57
    ],
    "min": [
     -1.46,
     0.024,
     -3.01
    ],
-   "verts": 2364,
-   "tris": 1860,
+   "verts": 2652,
+   "tris": 2004,
    "tint": [
     1,
     2
@@ -665,15 +665,15 @@
    "size": [
     2.92,
     3.92,
-    16.69
+    16.7
    ],
    "min": [
     -1.46,
     0.024,
     -6.075
    ],
-   "verts": 2732,
-   "tris": 2148,
+   "verts": 3020,
+   "tris": 2292,
    "tint": [
     1,
     2
@@ -770,15 +770,15 @@
    "size": [
     2.41,
     2.53,
-    6.05
+    6.06
    ],
    "min": [
     -1.205,
     0.019,
     -3.04
    ],
-   "verts": 1116,
-   "tris": 828,
+   "verts": 1356,
+   "tris": 948,
    "tint": [
     1,
     2
@@ -940,15 +940,15 @@
    "size": [
     2.4,
     2.34,
-    5.87
+    5.88
    ],
    "min": [
     -1.2,
     0.017,
     -2.93
    ],
-   "verts": 888,
-   "tris": 700,
+   "verts": 1176,
+   "tris": 844,
    "tint": [
     1
    ],
@@ -1190,15 +1190,15 @@
    "size": [
     2.96,
     2.97,
-    8.57
+    8.58
    ],
    "min": [
     -1.48,
     0.025,
     -4.26
    ],
-   "verts": 1247,
-   "tris": 1018,
+   "verts": 1487,
+   "tris": 1138,
    "tint": [
     1,
     2
@@ -1293,15 +1293,15 @@
    "size": [
     2.91,
     2.83,
-    8.48
+    8.49
    ],
    "min": [
     -1.455,
     0.024,
     -4.22
    ],
-   "verts": 1412,
-   "tris": 1028,
+   "verts": 1652,
+   "tris": 1148,
    "tint": [
     1,
     2
@@ -1396,15 +1396,15 @@
    "size": [
     2.2,
     2.48,
-    5.2
+    5.21
    ],
    "min": [
     -1.1,
     0.018,
     -2.59
    ],
-   "verts": 1072,
-   "tris": 780,
+   "verts": 1312,
+   "tris": 900,
    "tint": [
     1,
     2
@@ -1504,15 +1504,15 @@
    "size": [
     2.91,
     3.0,
-    8.08
+    8.09
    ],
    "min": [
     -1.455,
     0.024,
     -4.02
    ],
-   "verts": 1268,
-   "tris": 984,
+   "verts": 1508,
+   "tris": 1104,
    "tint": [
     1,
     2
@@ -1613,33 +1613,33 @@
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 1388,
-     "verts": 1824,
-     "bytes": 259795,
+     "tris": 1448,
+     "verts": 1944,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 694,
-     "verts": 1141,
-     "bytes": 169225,
+     "tris": 724,
+     "verts": 1212,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 432,
-     "verts": 850,
-     "bytes": 127202,
+     "tris": 466,
+     "verts": 911,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 396,
-     "verts": 758,
-     "bytes": 99697,
+     "verts": 759,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1653,25 +1653,25 @@
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 1492,
-     "verts": 1838,
-     "bytes": 259795,
+     "tris": 1552,
+     "verts": 1958,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 746,
-     "verts": 1157,
-     "bytes": 169225,
+     "tris": 776,
+     "verts": 1228,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 396,
-     "verts": 873,
-     "bytes": 127202,
+     "tris": 432,
+     "verts": 931,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
@@ -1679,7 +1679,7 @@
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 358,
      "verts": 806,
-     "bytes": 99697,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1693,33 +1693,33 @@
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 1570,
-     "verts": 1966,
-     "bytes": 259795,
+     "tris": 1630,
+     "verts": 2086,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 784,
-     "verts": 1219,
-     "bytes": 169225,
+     "tris": 814,
+     "verts": 1281,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 468,
-     "verts": 864,
-     "bytes": 127202,
+     "tris": 504,
+     "verts": 939,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 430,
-     "verts": 812,
-     "bytes": 99697,
+     "verts": 811,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1735,7 +1735,7 @@
      "file": "vehicles4.glb.gz",
      "tris": 1204,
      "verts": 1589,
-     "bytes": 259795,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
@@ -1743,7 +1743,7 @@
      "file": "lod/vehicles4-l1.glb.gz",
      "tris": 602,
      "verts": 993,
-     "bytes": 169225,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
@@ -1751,7 +1751,7 @@
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 358,
      "verts": 694,
-     "bytes": 127202,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
@@ -1759,7 +1759,7 @@
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 324,
      "verts": 648,
-     "bytes": 99697,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1773,33 +1773,33 @@
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 712,
-     "verts": 928,
-     "bytes": 259795,
+     "tris": 868,
+     "verts": 1240,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 356,
-     "verts": 614,
-     "bytes": 169225,
+     "tris": 432,
+     "verts": 744,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 240,
-     "verts": 518,
-     "bytes": 127202,
+     "tris": 252,
+     "verts": 528,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
-     "tris": 168,
-     "verts": 416,
-     "bytes": 99697,
+     "tris": 180,
+     "verts": 440,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1808,38 +1808,38 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 5.737,
+   "radius": 5.741,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 1860,
-     "verts": 2364,
-     "bytes": 259795,
+     "tris": 2004,
+     "verts": 2652,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 930,
-     "verts": 1556,
-     "bytes": 169225,
+     "tris": 1000,
+     "verts": 1570,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 684,
-     "verts": 1393,
-     "bytes": 127202,
+     "verts": 1371,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 636,
-     "verts": 1330,
-     "bytes": 99697,
+     "verts": 1292,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1848,30 +1848,30 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 8.631,
+   "radius": 8.636,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 2148,
-     "verts": 2732,
-     "bytes": 259795,
+     "tris": 2292,
+     "verts": 3020,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 1074,
-     "verts": 1735,
-     "bytes": 169225,
+     "tris": 1146,
+     "verts": 1796,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 804,
-     "verts": 1599,
-     "bytes": 127202,
+     "verts": 1583,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
@@ -1879,7 +1879,7 @@
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 418,
      "verts": 752,
-     "bytes": 99697,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1888,38 +1888,38 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 3.276,
+   "radius": 3.272,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 828,
-     "verts": 1116,
-     "bytes": 259795,
+     "tris": 948,
+     "verts": 1356,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 414,
-     "verts": 760,
-     "bytes": 169225,
+     "tris": 504,
+     "verts": 933,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 288,
-     "verts": 593,
-     "bytes": 127202,
+     "tris": 384,
+     "verts": 721,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 240,
-     "verts": 504,
-     "bytes": 99697,
+     "verts": 538,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1935,7 +1935,7 @@
      "file": "vehicles4.glb.gz",
      "tris": 880,
      "verts": 1188,
-     "bytes": 259795,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
@@ -1943,7 +1943,7 @@
      "file": "lod/vehicles4-l1.glb.gz",
      "tris": 440,
      "verts": 693,
-     "bytes": 169225,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
@@ -1951,7 +1951,7 @@
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 204,
      "verts": 405,
-     "bytes": 127202,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
@@ -1959,7 +1959,7 @@
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 192,
      "verts": 390,
-     "bytes": 99697,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -1968,38 +1968,38 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 3.211,
+   "radius": 3.215,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 700,
-     "verts": 888,
-     "bytes": 259795,
+     "tris": 844,
+     "verts": 1176,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 350,
-     "verts": 637,
-     "bytes": 169225,
+     "tris": 422,
+     "verts": 782,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 228,
-     "verts": 491,
-     "bytes": 127202,
+     "tris": 324,
+     "verts": 647,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 204,
-     "verts": 435,
-     "bytes": 99697,
+     "verts": 456,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -2015,7 +2015,7 @@
      "file": "vehicles4.glb.gz",
      "tris": 1472,
      "verts": 2022,
-     "bytes": 259795,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
@@ -2023,7 +2023,7 @@
      "file": "lod/vehicles4-l1.glb.gz",
      "tris": 736,
      "verts": 1315,
-     "bytes": 169225,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
@@ -2031,7 +2031,7 @@
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 382,
      "verts": 825,
-     "bytes": 127202,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
@@ -2039,7 +2039,7 @@
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 372,
      "verts": 803,
-     "bytes": 99697,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -2055,7 +2055,7 @@
      "file": "vehicles4.glb.gz",
      "tris": 1212,
      "verts": 1920,
-     "bytes": 259795,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
@@ -2063,7 +2063,7 @@
      "file": "lod/vehicles4-l1.glb.gz",
      "tris": 606,
      "verts": 1101,
-     "bytes": 169225,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
@@ -2071,7 +2071,7 @@
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 540,
      "verts": 1003,
-     "bytes": 127202,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
@@ -2079,7 +2079,7 @@
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 300,
      "verts": 618,
-     "bytes": 99697,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -2088,30 +2088,30 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 4.582,
+   "radius": 4.578,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 1018,
-     "verts": 1247,
-     "bytes": 259795,
+     "tris": 1138,
+     "verts": 1487,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 508,
-     "verts": 829,
-     "bytes": 169225,
+     "tris": 568,
+     "verts": 925,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 288,
-     "verts": 667,
-     "bytes": 127202,
+     "verts": 655,
+     "bytes": 208198,
      "screen": 0.04
     }
    ]
@@ -2120,38 +2120,38 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 4.515,
+   "radius": 4.511,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 1028,
-     "verts": 1412,
-     "bytes": 259795,
+     "tris": 1148,
+     "verts": 1652,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 514,
-     "verts": 834,
-     "bytes": 169225,
+     "tris": 588,
+     "verts": 1006,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 396,
-     "verts": 721,
-     "bytes": 127202,
+     "verts": 785,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 324,
-     "verts": 689,
-     "bytes": 99697,
+     "verts": 701,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -2160,38 +2160,38 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 2.917,
+   "radius": 2.921,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 780,
-     "verts": 1072,
-     "bytes": 259795,
+     "tris": 900,
+     "verts": 1312,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 396,
-     "verts": 766,
-     "bytes": 169225,
+     "tris": 516,
+     "verts": 915,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
-     "tris": 324,
-     "verts": 642,
-     "bytes": 127202,
+     "tris": 396,
+     "verts": 770,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 276,
-     "verts": 573,
-     "bytes": 99697,
+     "verts": 575,
+     "bytes": 153309,
      "screen": 0
     }
    ]
@@ -2200,38 +2200,38 @@
    "pack": "vehicles4",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 4.313,
+   "radius": 4.309,
    "lods": [
     {
      "level": 0,
      "file": "vehicles4.glb.gz",
-     "tris": 984,
-     "verts": 1268,
-     "bytes": 259795,
+     "tris": 1104,
+     "verts": 1508,
+     "bytes": 361714,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/vehicles4-l1.glb.gz",
-     "tris": 492,
-     "verts": 821,
-     "bytes": 169225,
+     "tris": 552,
+     "verts": 896,
+     "bytes": 281810,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/vehicles4-l2.glb.gz",
      "tris": 336,
-     "verts": 621,
-     "bytes": 127202,
+     "verts": 612,
+     "bytes": 208198,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/vehicles4-l3.glb.gz",
      "tris": 288,
-     "verts": 575,
-     "bytes": 99697,
+     "verts": 562,
+     "bytes": 153309,
      "screen": 0
     }
    ]

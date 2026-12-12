@@ -84,9 +84,17 @@ TAXONOMY = [
     (r"^(.+)$", "prop", "street", "{0}"),
 ]
 # the chars.json figure that stands in for a map model near the camera (role-play)
-CHAR_MODEL = {"man": "walker_base", "woman": None, "aodai": "walker_aodai", "farmer": "walker_nonla", "vendor": None,
-              "office": "walker_office", "worker": "walker_hivis", "elder": "walker_elderly", "farmer_f": "walker_aobaba",
-              "office_f": None, "rider": "walker_raincoat", "child": "walker_school"}
+CHAR_MODEL = {
+    "man": "walker_base", "woman": None, "aodai": "walker_aodai", "farmer": "walker_nonla", "vendor": None,
+    "office": "walker_office", "worker": "walker_hivis", "elder": "walker_elderly", "farmer_f": "walker_aobaba",
+    "office_f": None, "rider": "walker_raincoat", "child": "walker_school",
+    "vendor_ganh": "vendor_ganh_fruit", "artisan": "artisan_artisan",
+    "monk": "walker_monk", "monk_khmer": "walker_monk_khmer",
+    "tay_f": "walker_tay_f", "cham_f": "walker_cham_f",
+    "student_aodai": "walker_student_aodai", "school_boy": "walker_school_boy",
+    "xeom_driver": "walker_xeom_driver", "hmong_m": "walker_hmong_m", "dao_m": "walker_dao_m",
+    "fisherman": "walker_fisherman", "guard": "walker_guard", "porter": "walker_porter",
+}
 MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehicle": ("driver", [2, 16], ["road"]),
          "vessel": ("sailor", [0.5, 8], ["river", "sea"]), "rail": ("driver", [5, 30], ["rail"]),
          "animal": ("walker", [0.3, 1.5], ["field", "trail"])}

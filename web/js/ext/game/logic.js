@@ -10,7 +10,11 @@ export { cityId }; // (the save is core/gamestate.js: one versioned GameState)
 
 // --- the avatar look: 6 hex digits [hair, outfit, hat, skin, colour, build] ----------------------------------------
 export const LOOK = {
-  hair: ["Short", "Long", "Bun", "Curly", "Shaved"],
+  hair: [
+    "Short", "Long", "Bun", "Curly", "Shaved",
+    "Bob", "Ponytail", "Twin braids", "Topknot", "Undercut",
+    "Side part", "Layered long", "Pixie", "Slick back", "Bangs long", "Wavy mid",
+  ],
   outfit: ["Áo dài", "Áo bà ba", "T-shirt", "Shirt", "Jacket"],
   hat: ["None", "Nón lá", "Helmet", "Cap"],
   skin: ["#f1c9a5", "#dcae84", "#b98460", "#8d5a3b"],

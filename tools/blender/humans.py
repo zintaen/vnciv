@@ -78,8 +78,11 @@ JOINT["jaw"] = "jaw"
 
 DOWN = np.array([0.0, -1.0, 0.0])
 
-# fabric tiles of chars/tex/fabric_* (chars_tex.py draws them in this order, 4 × 2 tiles)
-FABRICS = ["cotton", "silk", "denim", "khaki", "hivis", "plastic", "weave", "leather"]
+# fabric tiles of chars/tex/fabric_* (chars_tex.py draws them in this order, 4 × 4 tiles)
+FABRICS = [
+    "cotton", "silk", "denim", "khaki", "hivis", "plastic", "weave", "leather",
+    "raw_silk", "brocade", "linen", "raincoat", "satin", "burlap", "wool", "canvas",
+]
 # expression morphs (MakeHuman's asian expression units, CC0): name → [(target, weight)]
 MORPHS = {
     "blink": [("expression/units/asian/eye-left-closure", 1.0), ("expression/units/asian/eye-right-closure", 1.0)],
@@ -670,7 +673,7 @@ class Dresser:
         W = B.W18[ids]
         FU = body_uv()
         src = ids
-        is_cloth_garment = name in ("top", "trousers", "vest", "skirt", "legwrap", "poncho")
+        is_cloth_garment = name in ("top", "trousers", "vest", "skirt", "legwrap", "poncho", "robe", "tunic", "apron", "sash")
         if cloth_sim is None:
             cloth_sim = is_cloth_garment and (flare > 0 or smooth >= 5 or off >= 0.012)
         sol = solidify if (is_cloth_garment or name in ("boots", "collar")) else 0.0
@@ -722,7 +725,7 @@ class Dresser:
         else:
             W = np.asarray(bone_w, float)
         C = np.asarray(colors, float) if colors is not None else np.tile(hexc(col), (len(V), 1))
-        fidx = FABRICS.index(fab) + (8 if (mat == 2 and custom_uv) else 0)
+        fidx = FABRICS.index(fab) + (16 if (mat == 2 and custom_uv) else 0)
         self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio, mat=mat, FU=FU, fab=fidx))
 
     def nearest_w(self, P):

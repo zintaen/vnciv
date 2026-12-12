@@ -26,19 +26,19 @@ web/dev/streets
 
 # CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
 # CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
+# CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
 # tools/store.py pull --web puts them here (CI, fresh clone). New ones: see tests/test_store.py test_manifest_current.
 /web/assets/game/animals2.glb.gz
 /web/assets/game/basis/basis_transcoder.wasm
+/web/assets/game/boats.glb.gz
+/web/assets/game/boats2.glb.gz
 /web/assets/game/chars/faces.glb.gz
 /web/assets/game/chars/people-hair-f1.glb.gz
 /web/assets/game/chars/people-hair-m1.glb.gz
 /web/assets/game/chars/tex/fabric_m.ktx2
+/web/assets/game/chars/tex/fabric_m.webp
 /web/assets/game/chars/tex/fabricn_m.ktx2
 /web/assets/game/chars/tex/fabricn_m.webp
-/web/assets/game/chars/tex/face_f.ktx2
-/web/assets/game/chars/tex/face_f.webp
-/web/assets/game/chars/tex/facen_f.ktx2
-/web/assets/game/chars/tex/facen_f.webp
 /web/assets/game/chars/tex/skin_m.ktx2
 /web/assets/game/chars/tex/skin_m.webp
 /web/assets/game/chars/tex/skinn_m.ktx2
@@ -91,12 +91,17 @@ web/dev/streets
 /web/assets/game/lod/regional-l1.glb.gz
 /web/assets/game/lod/regional-l2.glb.gz
 /web/assets/game/lod/regional-l3.glb.gz
+/web/assets/game/lod/ships-l1.glb.gz
 /web/assets/game/lod/street2-l1.glb.gz
 /web/assets/game/lod/trees2-l1.glb.gz
 /web/assets/game/lod/trees3-l1.glb.gz
 /web/assets/game/lod/vehicles-l1.glb.gz
 /web/assets/game/lod/vehicles-l2.glb.gz
 /web/assets/game/lod/vehicles2-l1.glb.gz
+/web/assets/game/lod/vehicles2-l2.glb.gz
+/web/assets/game/lod/vehicles3-l1.glb.gz
+/web/assets/game/lod/vehicles4-l1.glb.gz
+/web/assets/game/lod/vehicles4-l2.glb.gz
 /web/assets/game/lod/wild-l1.glb.gz
 /web/assets/game/lod/wild-l2.glb.gz
 /web/assets/game/nature.glb.gz

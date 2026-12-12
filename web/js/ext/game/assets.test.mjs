@@ -39,7 +39,7 @@ for (const [p, v] of Object.entries(kit.packs)) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-")
-    || /^(props|nature|regional|trees.*|cover|signals|vehicles.*|boats2|ships|street2|work2|people2|culture.*)$/.test(p);
+    || /^(props|nature|regional|trees.*|cover|signals|vehicles.*|boats.*|ships|street2|work2|people2|culture.*)$/.test(p);
   if (!pbrPack) {
     assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
   } else {
@@ -178,7 +178,8 @@ const fake = { attributes: {} };
 assert.equal(A.getAsset("no_such_asset"), null);
 const fb = A.getAsset("no_such_asset", () => fake);
 assert.equal(fb.kit, false); assert.equal(fb.geometry, fake);
-assert.equal(fb.material, A.getAsset("veh_bus").material, "one shared material");
+assert.equal(fb.material, A.getAsset("veh_sedan").material, "one shared material");
+assert.ok(Array.isArray(A.getAsset("veh_bus").material) && A.getAsset("veh_bus").material.length >= 2, "veh_bus multi-material trim");
 // plants (stream real3): every flora model sways (wind: bend, flutter); leaf-card models (uv) get the two-sided,
 // alpha-tested foliage material (one per base material, shared) and the plant shadow material
 {

@@ -107,10 +107,15 @@ def lens(A, x, y, z, rx, ry, mat, depth=0.03, ry_rot=0.0, rx_rot=0.0):
     A.add(sphere(1.0, 8, 4, y0=0.0), mat, M(x, y, z, pi / 2 + rx_rot, ry_rot, 0, rx, depth, ry))
 
 
-def blank_plate(A, x, y, z, w=0.19, h=0.14, rx=0.0):
-    """A number plate without characters (no text anywhere in the kit)."""
-    A.add(box(w, h, 0.008), "sign_white", M(x, y, z, rx, 0, 0), bev=0.002)
-    A.add(box(w + 0.01, h + 0.01, 0.004), "steel_dark", M(x, y, z - 0.006, rx, 0, 0))
+def blank_plate(A, x, y, z, w=0.19, h=0.14, rx=0.0, ry=0.0, col="sign_white", rear=False):
+    """A bordered Vietnamese number plate without characters (no text anywhere in the kit)."""
+    dz = -1 if not rear else 1
+    m = M(x, y, z, rx, ry, 0)
+    A.add(box(w + 0.012, h + 0.012, 0.005), "steel_dark", m @ M(0, 0, 0.005 * dz))
+    A.add(box(w + 0.006, h + 0.006, 0.006), "#ffffff", m @ M(0, 0, 0.002 * dz), trim="inox", sheet="modern")
+    A.add(box(w, h, 0.008), col, m, bev=0.002)
+    for sx in (-1, 1):
+        A.add(cyl(0.004, 0.004, 0.01, 6), "chrome", m @ M(sx * (w * 0.4), h * 0.34, -0.002 * dz, pi / 2, 0, 0))
 
 
 # ------------------------------------------------------------------------------------------- motorbikes ----------
@@ -136,8 +141,10 @@ def veh_underbone(A):
             rrect(0.26, 0.9, 1.04, hz + 0.1, 0.05, 2, 0.2), rrect(0.16, 0.92, 1.0, hz + 0.16, 0.04, 2, 0.12)]
     A.add(loft(secs), "paint", tint=1)
     A.add(box(0.14, 0.02, 0.09), "glass", M(0, 1.065, hz - 0.03, -0.25, 0, 0), bev=0.008)  # meter
+    A.add(ring([(0.046, -0.008), (0.058, -0.008), (0.058, 0.008), (0.046, 0.008)], 10), "chrome", M(0, 0.965, hz + 0.145, pi / 2, 0, 0, 1.15, 0.85, 1))
     lens(A, 0, 0.965, hz + 0.155, 0.065, 0.045, "glass_lamp", 0.025)
     for sx in (1, -1):
+        A.add(box(0.018, 0.24, 0.018), "#ffffff", M(sx * 0.19, 0.62, 0.34, -0.24, 0, 0), trim="inox", sheet="modern")
         lens(A, sx * 0.13, 0.96, hz + 0.09, 0.03, 0.022, "lens_amber", 0.02, sx * 0.7)
         A.add(r_rod((sx * 0.13, 1.03, hz), (sx * 0.33, 1.035, hz - 0.03), 0.011, 6), "chrome")
         A.add(r_rod((sx * 0.25, 1.035, hz - 0.025), (sx * 0.34, 1.035, hz - 0.035), 0.017, 8), "rubber")
@@ -180,11 +187,12 @@ def veh_underbone(A):
         A.add(sweep([(sx * 0.1, 0.79, -0.62), (sx * 0.11, 0.84, -0.72), (sx * 0.11, 0.84, -0.94), (0, 0.84, -0.97)], 0.011, 6), "chrome")
     for z in (-0.78, -0.86):
         A.add(r_rod((0.11, 0.84, z), (-0.11, 0.84, z), 0.009, 5), "chrome")
+    A.add(box(0.16, 0.075, 0.045), "steel_dark", M(0, 0.77, -0.942), bev=0.012)
     A.add(box(0.15, 0.065, 0.05), "lens_red", M(0, 0.77, -0.95), bev=0.015)
     for sx in (1, -1):
         lens(A, sx * 0.13, 0.75, -0.9, 0.025, 0.02, "lens_amber", 0.02, pi + sx * 0.5)
     fender_arc(A, 0, r, zr, r + 0.05, 1.7, 2.6, 0.06, 0.01, BLK)
-    blank_plate(A, 0, 0.58, -0.98, rx=0.25)
+    blank_plate(A, 0, 0.58, -0.986, rx=0.25, rear=True)
     # swingarm, chain case (left), two rear shocks, muffler (right), foot pegs
     for sx in (1, -1):
         A.add(r_rod((sx * 0.09, 0.3, -0.12), (sx * 0.09, r, zr), 0.022, 6), "steel_dark")
@@ -195,7 +203,7 @@ def veh_underbone(A):
     A.add(sweep([(-0.03, 0.27, 0.37), (-0.06, 0.16, 0.25), (-0.1, 0.16, 0.0), (-0.13, 0.22, -0.18)], 0.022, 8), "chrome")
     A.add(lathe([(0.0, 0.0), (0.045, 0.0), (0.058, 0.08), (0.06, 0.42), (0.05, 0.52), (0.03, 0.56), (0.0, 0.56)], 12), "chrome",
           M(-0.14, 0.24, -0.18, -pi / 2 + 0.12, 0, 0))
-    A.add(box(0.012, 0.07, 0.3), "steel_dark", M(-0.2, 0.27, -0.42, 0.12, 0, 0), bev=0.004)  # heat shield
+    A.add(box(0.014, 0.072, 0.3), "#ffffff", M(-0.2, 0.27, -0.42, 0.12, 0, 0), bev=0.004, trim="inox", sheet="modern")  # heat shield
     mh_rider(A, -0.28, 0.8, "#2f6db5", reach=0.75, bar_y=1.03)  # noqa: F821
 
 
@@ -231,7 +239,9 @@ def veh_bagac(A):
     A.add(loft([rrect(0.2, 0.88, 1.0, hz - 0.1, 0.05, 2, 0.16), rrect(0.3, 0.86, 1.04, hz, 0.06, 2, 0.26),
                 rrect(0.16, 0.9, 0.98, hz + 0.15, 0.04, 2, 0.12)]), "paint", tint=1)
     lens(A, 0, 0.945, hz + 0.145, 0.06, 0.042, "glass_lamp", 0.025)
+    A.add(ring([(0.042, -0.007), (0.053, -0.007), (0.053, 0.007), (0.042, 0.007)], 10), "chrome", M(0, 0.945, hz + 0.138, pi / 2, 0, 0, 1.12, 0.85, 1))
     for sx in (1, -1):
+        lens(A, sx * 0.13, 0.94, hz + 0.08, 0.026, 0.02, "lens_amber", 0.018, sx * 0.65)
         A.add(r_rod((sx * 0.13, 1.01, hz), (sx * 0.33, 1.02, hz - 0.03), 0.011, 6), "chrome")
         A.add(r_rod((sx * 0.25, 1.02, hz - 0.025), (sx * 0.34, 1.02, hz - 0.035), 0.017, 8), "rubber")
     ls = []
@@ -243,11 +253,11 @@ def veh_bagac(A):
     A.add(lathe([(0.0, -0.13), (0.16, -0.13), (0.16, 0.13), (0.0, 0.13)], 12), "alu", M(0, 0.3, 0.3, 0, 0, pi / 2))
     A.add(loft([rrect(0.26, 0.48, 0.72, z, 0.07, 2) for z in (0.25, 0.02)]), "paint", tint=1)
     A.add(loft([rrect(0.26, 0.72, 0.8, z, 0.035, 2) for z in (0.3, -0.05)]), "vinyl")
-    # the bed: steel channel frame, plank floor, low sides, hitched under the seat
+    # the bed: steel channel frame, UV wood-grain plank floor, low sides, hitched under the seat
     A.add(r_rod((0, 0.42, 0.1), (0, 0.46, -0.2), 0.03, 8), "steel_dark")
     A.add(box(1.08, 0.06, 1.5), "steel_dark", M(0, 0.47, -0.55))
     for i in range(6):
-        A.add(box(1.0, 0.025, 0.23), "wood_weathered", M(0, 0.515, -1.18 + i * 0.25))
+        A.add(box(1.0, 0.025, 0.23), "#ffffff", M(0, 0.515, -1.18 + i * 0.25), trim="go_nha_san", sheet="highland")
     for sx in (1, -1):
         A.add(box(0.035, 0.16, 1.5), "steel_dark", M(sx * 0.53, 0.6, -0.55))
     A.add(box(1.08, 0.16, 0.035), "steel_dark", M(0, 0.6, -1.29))
@@ -256,8 +266,11 @@ def veh_bagac(A):
             x, z = (j - 1) * 0.33, -0.12 - 0.42 * i
             A.add(lathe([(0.0, 0.0), (0.13, 0.0), (0.145, 0.03), (0.145, 0.32), (0.11, 0.4), (0.045, 0.43), (0.045, 0.47), (0.0, 0.47)], 12),
                   "plastic_blue", M(x, 0.53, z))
-    A.add(box(0.12, 0.05, 0.04), "lens_red", M(0.45, 0.6, -1.31))
-    A.add(box(0.12, 0.05, 0.04), "lens_red", M(-0.45, 0.6, -1.31))
+    for sx in (1, -1):
+        A.add(box(0.2, 0.06, 0.04), "steel_dark", M(sx * 0.42, 0.6, -1.305))
+        A.add(box(0.11, 0.05, 0.045), "lens_red", M(sx * 0.45, 0.6, -1.31))
+        A.add(box(0.06, 0.05, 0.045), "lens_amber", M(sx * 0.35, 0.6, -1.31))
+    blank_plate(A, 0, 0.44, -1.31, 0.19, 0.13, col="sign_yellow", rear=True)
     mh_rider(A, 0.35, 0.82, reach=0.5, bar_y=1.03)  # noqa: F821
     lamps_c("veh_bagac", [(0, 0.945, 0.97)], [(0.45, 0.6, -1.32), (-0.45, 0.6, -1.32)], 0.5)
 
@@ -289,6 +302,7 @@ def veh_scooter(A):
     hz = 0.4
     A.add(loft([rrect(0.22, 0.88, 1.0, hz - 0.12, 0.05, 2, 0.18), rrect(0.36, 0.9, 1.06, hz - 0.02, 0.06, 2, 0.3),
                 rrect(0.3, 0.88, 1.02, hz + 0.1, 0.05, 2, 0.22), rrect(0.16, 0.9, 0.98, hz + 0.15, 0.04, 2, 0.12)]), "paint", tint=1)
+    A.add(ring([(0.045, -0.007), (0.056, -0.007), (0.056, 0.007), (0.045, 0.007)], 10), "chrome", M(0, 0.945, hz + 0.138, pi / 2, 0, 0, 1.35, 0.72, 1))
     lens(A, 0, 0.945, hz + 0.145, 0.08, 0.035, "glass_lamp", 0.025)
     A.add(box(0.16, 0.015, 0.1), "glass", M(0, 1.065, hz - 0.06, -0.3, 0, 0), bev=0.006)
     for sx in (1, -1):
@@ -300,6 +314,8 @@ def veh_scooter(A):
     # floorboard with its mat, side skirts
     A.add(box(0.36, 0.05, 0.6), "paint_matte", M(0, 0.29, 0.02), tint=1, bev=0.015)
     A.add(box(0.3, 0.012, 0.56), "rubber", M(0, 0.32, 0.02))
+    for sx in (1, -1):
+        A.add(box(0.018, 0.025, 0.52), "#ffffff", M(sx * 0.185, 0.29, 0.02), trim="inox", sheet="modern")
     # rear body: wide under the seat, tapering to the tail
     A.add(loft([rrect(0.3, 0.3, 0.72, -0.24, 0.07, 2), rrect(0.37, 0.27, 0.78, -0.42, 0.09, 2), rrect(0.36, 0.36, 0.8, -0.72, 0.09, 2),
                 rrect(0.26, 0.5, 0.8, -0.93, 0.07, 2), rrect(0.14, 0.58, 0.77, -1.0, 0.04, 2)]), "paint", tint=1)
@@ -307,17 +323,18 @@ def veh_scooter(A):
     A.add(loft([rrect(0.2, 0.72, 0.79, -0.05, 0.03, 2), rrect(0.3, 0.74, 0.85, -0.2, 0.05, 2), rrect(0.3, 0.76, 0.86, -0.62, 0.05, 2),
                 rrect(0.23, 0.77, 0.84, -0.88, 0.04, 2)]), "vinyl")
     A.add(sweep([(0.15, 0.8, -0.66), (0.17, 0.84, -0.86), (0.08, 0.85, -0.98), (-0.08, 0.85, -0.98), (-0.17, 0.84, -0.86), (-0.15, 0.8, -0.66)], 0.013, 6), "plastic_black")
-    A.add(box(0.17, 0.05, 0.04), "lens_red", M(0, 0.74, -1.0), bev=0.012)
+    A.add(box(0.18, 0.06, 0.045), "steel_dark", M(0, 0.74, -0.992), bev=0.01)
+    A.add(box(0.17, 0.05, 0.048), "lens_red", M(0, 0.74, -1.0), bev=0.012)
     for sx in (1, -1):
         lens(A, sx * 0.12, 0.7, -0.99, 0.03, 0.02, "lens_amber", 0.02, pi + sx * 0.4)
     fender_arc(A, 0, r, zr, r + 0.04, 1.9, 2.7, 0.06, 0.01, BLK)
-    blank_plate(A, 0, 0.5, -1.03, rx=0.2)
+    blank_plate(A, 0, 0.5, -1.036, rx=0.2, rear=True)
     # CVT case and engine on the left (+x), a single rear shock, muffler on the right
     A.add(loft([rrect(0.1, 0.16, 0.42, z, 0.04, 2) for z in (-0.18, -0.4, -0.66)]), "alu", M(0.13, 0, 0))
     A.add(r_rod((0.13, 0.4, -0.55), (0.13, 0.66, -0.7), 0.022, 8), "steel_dark")
     A.add(lathe([(0.0, 0.0), (0.045, 0.0), (0.055, 0.06), (0.056, 0.34), (0.045, 0.4), (0.0, 0.4)], 12), "steel_dark",
           M(-0.15, 0.27, -0.6, -pi / 2 + 0.12, 0, 0))
-    A.add(box(0.012, 0.075, 0.28), "chrome", M(-0.21, 0.28, -0.76, 0.12, 0, 0), bev=0.004)
+    A.add(box(0.014, 0.075, 0.28), "#ffffff", M(-0.21, 0.28, -0.76, 0.12, 0, 0), bev=0.004, trim="inox", sheet="modern")
     mh_rider(A, -0.3, 0.8, "#c0392b", reach=0.7, bar_y=1.04)  # noqa: F821
 
 
@@ -341,15 +358,24 @@ def veh_xichlo(A):
         A.add(sweep([(sx * 0.44, 0.9, 0.22), (sx * 0.44, 0.9, 0.7), (sx * 0.44, 0.84, 0.92)], 0.028, 6), "chrome")
     A.add(box(0.76, 0.08, 0.56), "vinyl", M(0, 0.65, 0.55), bev=0.03)
     A.add(box(0.74, 0.5, 0.06), "vinyl", M(0, 0.95, 0.27, -0.2, 0, 0), bev=0.025)
+    # UV wood-grain footboard slats, front chrome carriage lamp, rear tail reflector & plate
+    for k in range(4):
+        A.add(box(0.68, 0.02, 0.06), "#ffffff", M(0, 0.318, 0.94 + k * 0.075, -0.15, 0, 0), trim="go_lim", sheet="heritage")
     A.add(box(0.72, 0.03, 0.3), "steel_dark", M(0, 0.3, 1.05, -0.15, 0, 0))
+    A.add(cyl(0.045, 0.045, 0.04, 10), "chrome", M(0, 0.46, 0.97, pi / 2, 0, 0))
+    A.add(sphere(0.04, 8, 5), "glass_lamp", M(0, 0.46, 0.99))
+    A.add(box(0.07, 0.04, 0.03), "lens_red", M(0, 0.62, -0.92))
+    blank_plate(A, 0, 0.52, -0.92, 0.16, 0.11, rear=True)
     for sx in (1, -1):
         A.add(r_rod((sx * 0.3, 0.36, 0.92), (sx * 0.3, 0.28, 1.18), 0.012, 5), "steel_dark")
-    # folding hood (raised): canvas over three hoops
+        A.add(box(0.03, 0.04, 0.06), "lens_amber", M(sx * 0.45, 0.85, 0.90))
+    # folding hood (raised): canvas over three hoops with woven trim edge
     hood = []
     for z, yc, rr in ((0.12, 0.98, 0.44), (0.32, 1.02, 0.45), (0.6, 1.0, 0.44)):
         hood.append([(rr * cos(a), yc + rr * 0.8 * sin(a), z) for a in [i * pi / 10 for i in range(11)]] +
                     [((rr - 0.015) * cos(a), yc + (rr - 0.015) * 0.8 * sin(a), z) for a in [i * pi / 10 for i in range(10, -1, -1)]])
     A.add(loft(hood), "#2f4f44")
+    A.add(box(0.86, 0.03, 0.06), "#ffffff", M(0, 1.35, 0.59), trim="phen_tre", sheet="highland")
     A.add(sweep([(0.44, 0.98, 0.6), (0.44, 0.86, 0.75)], 0.01, 4), "chrome")
     A.add(sweep([(-0.44, 0.98, 0.6), (-0.44, 0.86, 0.75)], 0.01, 4), "chrome")
     # the bicycle rear: frame, bottom bracket with crank and chainring, chain, saddle, handlebar behind the backrest
@@ -423,7 +449,7 @@ def veh_xebo(A):
         r_cartwheel(A, sx * 0.66, R, -1.0, R)
     A.add(r_rod((0.75, R, -1.0), (-0.75, R, -1.0), 0.035, 8), "wood_dark")  # axle
     # bed and two long shafts (càng) running forward to the yoke on the ox's neck
-    A.add(box(1.12, 0.07, 1.8), "wood", M(0, 0.98, -0.95))
+    A.add(box(1.12, 0.07, 1.8), "#ffffff", M(0, 0.98, -0.95), trim="go_nha_san", sheet="highland")
     for sx in (1, -1):
         A.add(box(0.05, 0.22, 1.8), "wood_weathered", M(sx * 0.56, 1.12, -0.95))
         A.add(sweep([(sx * 0.42, 0.94, -1.6), (sx * 0.38, 0.95, 0.0), (sx * 0.22, 1.08, 1.55), (sx * 0.12, 1.2, 1.88)], 0.035, 6), "wood_weathered")
@@ -435,7 +461,7 @@ def veh_xebo(A):
     for z in (-1.85, -1.2, -0.45):
         hood.append([(0.6 * cos(a), 1.05 + 0.75 * sin(a), z) for a in [i * pi / 10 for i in range(11)]] +
                     [(0.58 * cos(a), 1.05 + 0.73 * sin(a), z) for a in [i * pi / 10 for i in range(10, -1, -1)]])
-    A.add(loft(hood), "rattan")
+    A.add(loft(hood), "#ffffff", trim="phen_tre", sheet="highland")
     for z in (-1.82, -1.2, -0.48):
         A.add(sweep([(0.61 * cos(a), 1.05 + 0.76 * sin(a), z) for a in [i * pi / 8 for i in range(9)]], 0.015, 4), "bamboo_old")
     for i, (x, z) in enumerate(((0.25, -1.5), (-0.25, -1.5), (0.25, -0.95), (-0.22, -0.95))):
@@ -524,15 +550,23 @@ def veh_taxi(A):
             A.add(r_rod(a, b, 0.035, 5), "paint", tint=1)
         A.add(box(0.02, 0.025, 0.12), "chrome", M(sx * 0.87, 0.86, 0.35))
         A.add(box(0.02, 0.025, 0.12), "chrome", M(sx * 0.87, 0.88, -0.55))
+        A.add(box(0.016, 0.02, 1.65), "#ffffff", M(sx * 0.865, 0.92, -0.15), trim="inox", sheet="modern")
         A.add(box(0.06, 0.09, 0.16), "paint", M(sx * 0.9, 1.0, 0.68), tint=1, bev=0.02)
         A.add(box(0.07, 0.07, 0.025), "glass", M(sx * 0.93, 1.0, 0.6))
-        lens(A, sx * 0.6, 0.8, 2.16, 0.22, 0.07, "glass_lamp", 0.04, sx * 0.35)
-        lens(A, sx * 0.62, 0.88, -2.16, 0.2, 0.06, "lens_red", 0.04, pi - sx * 0.35)
+        # multi-element headlamp & tail lamp housings (chrome bezel + main lamp + amber indicator)
+        A.add(box(0.28, 0.09, 0.04), "chrome", M(sx * 0.6, 0.8, 2.13, 0, sx * 0.35, 0))
+        lens(A, sx * 0.58, 0.8, 2.16, 0.18, 0.06, "glass_lamp", 0.04, sx * 0.35)
+        lens(A, sx * 0.72, 0.8, 2.12, 0.07, 0.05, "lens_amber", 0.035, sx * 0.45)
+        A.add(box(0.28, 0.08, 0.04), "steel_dark", M(sx * 0.62, 0.88, -2.14, 0, -sx * 0.35, 0))
+        lens(A, sx * 0.60, 0.88, -2.16, 0.16, 0.05, "lens_red", 0.04, pi - sx * 0.35)
+        lens(A, sx * 0.74, 0.88, -2.12, 0.07, 0.045, "lens_amber", 0.035, pi - sx * 0.42)
     A.add(box(0.7, 0.14, 0.04), "plastic_black", M(0, 0.55, 2.2), bev=0.01)  # grille
+    A.add(box(0.72, 0.025, 0.045), "chrome", M(0, 0.61, 2.205))
     A.add(box(1.5, 0.12, 0.08), "plastic_black", M(0, 0.36, 2.17), bev=0.03)
     A.add(box(1.5, 0.12, 0.08), "plastic_black", M(0, 0.4, -2.17), bev=0.03)
-    blank_plate(A, 0, 0.45, 2.23, 0.52, 0.11)
-    blank_plate(A, 0, 0.62, -2.23, 0.52, 0.11)
+    A.add(cyl(0.03, 0.03, 0.12, 8), "chrome", M(0.42, 0.28, -2.19, pi / 2, 0, 0))
+    blank_plate(A, 0, 0.45, 2.23, 0.52, 0.11, col="sign_yellow")
+    blank_plate(A, 0, 0.62, -2.23, 0.52, 0.11, col="sign_yellow", rear=True)
     A.add(box(0.6, 0.15, 0.24), "sign_white", M(0, 1.56, -0.3), bev=0.04)  # roof light, no text
     A.add(box(0.62, 0.04, 0.26), "lens_amber", M(0, 1.49, -0.3))
 
@@ -554,7 +588,7 @@ def veh_bus(A):
             A.add(cyl(r + 0.08, r + 0.08, 0.04, 12), "plastic_black", M(sx * 0.7, r, z, 0, 0, pi / 2))  # wheel well
     # glazing: a continuous side band with dark pillars, a raked windscreen, the rear window
     for sx in (1, -1):
-        A.add(box(0.02, 1.05, 9.4), "glass", M(sx * 1.25, 2.2, -0.2))
+        A.add(box(0.025, 1.07, 9.42), "#ffffff", M(sx * 1.252, 2.2, -0.2), trim="khung_kinh_nhom", sheet="modern")
         for z in [4.6 - 1.2 * i for i in range(9)]:
             A.add(box(0.03, 1.07, 0.09), "plastic_black", M(sx * 1.255, 2.2, z))
     A.add(loft([rrect(2.3, 1.35, 2.62, 5.2, 0.1, 2), rrect(2.28, 1.37, 2.6, 5.215, 0.1, 2)]), "glass")
@@ -566,23 +600,27 @@ def veh_bus(A):
         A.add(box(0.04, 2.55, wdt), "plastic_black", M(-1.25, 1.65, z0))
         for k in (-1, 1):
             A.add(box(0.05, 2.35, wdt / 2 - 0.06), "glass", M(-1.27, 1.65, z0 + k * wdt / 4))
-    A.add(box(0.03, 0.2, 9.8), "sign_white", M(1.255, 1.1, 0))
-    A.add(box(0.03, 0.2, 9.8), "sign_white", M(-1.255, 1.1, 0))
-    # front: bumper, lamps, wiper; rear: engine grille, tail lamps
+    A.add(box(0.03, 0.2, 9.8), "#ffffff", M(1.255, 1.1, 0), trim="inox", sheet="modern")
+    A.add(box(0.03, 0.2, 9.8), "#ffffff", M(-1.255, 1.1, 0), trim="inox", sheet="modern")
+    # front: bumper, multi-element lamps, wiper; rear: engine grille, tail lamps
     A.add(box(2.45, 0.28, 0.1), "plastic_black", M(0, 0.55, 5.24), bev=0.03)
     A.add(box(2.45, 0.3, 0.1), "plastic_black", M(0, 0.55, -5.24), bev=0.03)
     for sx in (1, -1):
-        A.add(box(0.36, 0.14, 0.04), "glass_lamp", M(sx * 0.85, 0.95, 5.24), bev=0.01)
-        A.add(box(0.14, 0.5, 0.04), "lens_red", M(sx * 1.08, 1.2, -5.26), bev=0.01)
-        A.add(box(0.12, 0.12, 0.04), "lens_amber", M(sx * 1.08, 1.55, -5.26), bev=0.01)
+        A.add(box(0.48, 0.18, 0.045), "chrome", M(sx * 0.85, 0.95, 5.23), bev=0.01)
+        A.add(box(0.32, 0.13, 0.05), "glass_lamp", M(sx * 0.80, 0.95, 5.245), bev=0.01)
+        A.add(box(0.11, 0.13, 0.05), "lens_amber", M(sx * 0.99, 0.95, 5.245), bev=0.01)
+        A.add(box(0.18, 0.68, 0.045), "steel_dark", M(sx * 1.08, 1.25, -5.255), bev=0.01)
+        A.add(box(0.14, 0.44, 0.05), "lens_red", M(sx * 1.08, 1.18, -5.265), bev=0.01)
+        A.add(box(0.14, 0.14, 0.05), "lens_amber", M(sx * 1.08, 1.50, -5.265), bev=0.01)
+        A.add(box(0.12, 0.08, 0.05), "glass_lamp", M(sx * 1.08, 0.98, -5.265), bev=0.01)
         A.add(sweep([(sx * 1.22, 2.7, 5.0), (sx * 1.4, 2.75, 5.3), (sx * 1.38, 2.3, 5.45)], 0.02, 4), "plastic_black")
         A.add(box(0.06, 0.38, 0.2), "plastic_black", M(sx * 1.38, 2.15, 5.45), bev=0.02)
         A.add(r_rod((sx * 0.1, 1.38, 5.24), (sx * 0.75, 1.9, 5.22), 0.01, 4), "plastic_black")
     for i in range(6):
         A.add(box(1.6, 0.03, 0.03), "steel_dark", M(0, 0.85 + 0.09 * i, -5.27))
-    blank_plate(A, 0, 0.78, 5.3, 0.52, 0.11)
-    blank_plate(A, 0, 0.9, -5.3, 0.52, 0.11)
-    A.add(loft([rrect(1.6, H - 0.02, H + 0.3, z, 0.12, 2, 1.4) for z in (0.8, -1.8)]), "concrete")  # A/C pod
+    blank_plate(A, 0, 0.78, 5.3, 0.52, 0.11, col="sign_yellow")
+    blank_plate(A, 0, 0.9, -5.3, 0.52, 0.11, col="sign_yellow", rear=True)
+    A.add(loft([rrect(1.6, H - 0.02, H + 0.3, z, 0.12, 2, 1.4) for z in (0.8, -1.8)]), "#e4e4e0", trim="ton_chong_nong", sheet="modern")  # A/C pod
     for z in (0.3, -0.5, -1.3):
         A.add(cyl(0.22, 0.22, 0.04, 12), "steel_dark", M(0, H + 0.31, z))
 

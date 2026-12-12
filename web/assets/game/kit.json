@@ -40,8 +40,8 @@
   },
   "boats": {
    "file": "boats.glb.gz",
-   "bytes": 160614,
-   "glb_bytes": 374436,
+   "bytes": 246921,
+   "glb_bytes": 782792,
    "assets": [
     "boat_thung",
     "boat_ghe",
@@ -52,8 +52,8 @@
   },
   "boats2": {
    "file": "boats2.glb.gz",
-   "bytes": 173155,
-   "glb_bytes": 386540,
+   "bytes": 290827,
+   "glb_bytes": 800168,
    "assets": [
     "boat_motor",
     "boat_net_raft",
@@ -557,8 +557,8 @@
   },
   "people": {
    "file": "people.glb.gz",
-   "bytes": 74811,
-   "glb_bytes": 170288,
+   "bytes": 74793,
+   "glb_bytes": 173292,
    "assets": [
     "walker_base",
     "walker_nonla",
@@ -572,8 +572,8 @@
   },
   "people2": {
    "file": "people2.glb.gz",
-   "bytes": 314095,
-   "glb_bytes": 750036,
+   "bytes": 315077,
+   "glb_bytes": 793788,
    "assets": [
     "walker_child",
     "walker_child_girl",
@@ -679,8 +679,8 @@
   },
   "ships": {
    "file": "ships.glb.gz",
-   "bytes": 239380,
-   "glb_bytes": 625380,
+   "bytes": 322828,
+   "glb_bytes": 1060580,
    "assets": [
     "ship_container",
     "ship_tanker",
@@ -790,8 +790,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 822079,
-   "glb_bytes": 2190336,
+   "bytes": 934802,
+   "glb_bytes": 2760992,
    "assets": [
     "veh_scooter",
     "veh_underbone",
@@ -815,8 +815,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 524045,
-   "glb_bytes": 1267288,
+   "bytes": 779104,
+   "glb_bytes": 2519948,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -841,8 +841,8 @@
   },
   "vehicles3": {
    "file": "vehicles3.glb.gz",
-   "bytes": 259625,
-   "glb_bytes": 549652,
+   "bytes": 365251,
+   "glb_bytes": 1016564,
    "assets": [
     "veh_scooter_big",
     "veh_scooter_lead",
@@ -858,8 +858,8 @@
   },
   "vehicles4": {
    "file": "vehicles4.glb.gz",
-   "bytes": 259795,
-   "glb_bytes": 645564,
+   "bytes": 361714,
+   "glb_bytes": 1231336,
    "assets": [
     "veh_bagac_sand",
     "veh_bagac_scrap",
@@ -1907,21 +1907,22 @@
   "boat_barge": {
    "pack": "boats",
    "size": [
-    6.04,
-    3.96,
+    6.28,
+    6.22,
     26.0
    ],
    "min": [
-    -3.02,
+    -3.14,
     0.0,
     -13.0
    ],
-   "verts": 187,
-   "tris": 198,
+   "verts": 961,
+   "tris": 862,
    "tint": [
     1
    ],
    "note": "sà lan: river sand barge with a stern wheelhouse; paint A = hull",
+   "pbr": true,
    "life": {
     "cls": "boat",
     "regions": [
@@ -2031,7 +2032,7 @@
     -0.8,
     -8.019
    ],
-   "verts": 2114,
+   "verts": 2622,
    "tris": 2176,
    "tint": [],
    "note": "ghe chở lúa: a 16 m Mekong wooden rice barge, an arched plank roof over the hold, rice sacks at the open bow and a stern deck with the tiller",
@@ -2135,8 +2136,8 @@
     -0.35,
     -6.555
    ],
-   "verts": 2866,
-   "tris": 2248,
+   "verts": 2992,
+   "tris": 2380,
    "tint": [
     1
    ],
@@ -2186,17 +2187,17 @@
   "boat_fastferry": {
    "pack": "vehicles2",
    "size": [
-    10.1,
-    8.25,
-    40.0
+    10.25,
+    9.35,
+    40.35
    ],
    "min": [
-    -5.05,
+    -5.125,
     0.05,
-    -20.0
+    -20.35
    ],
-   "verts": 372,
-   "tris": 388,
+   "verts": 751,
+   "tris": 640,
    "tint": [
     1
    ],
@@ -2231,6 +2232,7 @@
      ]
     ]
    },
+   "pbr": true,
    "life": {
     "cls": "boat",
     "regions": null,
@@ -2271,7 +2273,7 @@
     -0.7,
     -8.525
    ],
-   "verts": 2166,
+   "verts": 2233,
    "tris": 2108,
    "tint": [],
    "note": "tàu cá Quảng Ngãi / Bình Định: a 17 m wooden offshore trawler painted blue with red and white bands, painted eyes at the bow, a wheelhouse aft and trawl gallows",
@@ -2320,7 +2322,7 @@
     -0.45,
     -5.519
    ],
-   "verts": 1361,
+   "verts": 1934,
    "tris": 1270,
    "tint": [],
    "note": "thuyền cá Hải Phòng / Thái Bình: an 11 m brown wooden inshore fishing boat with a low cabin, a short mast and a heap of net",
@@ -2375,7 +2377,7 @@
     -0.65,
     -8.023
    ],
-   "verts": 2130,
+   "verts": 2264,
    "tris": 1780,
    "tint": [],
    "note": "tàu cá Kiên Giang / Cà Mau: a 16 m white wooden trawler with blue bands, a tall two-storey wheelhouse, outrigger booms and lamps",
@@ -2426,8 +2428,8 @@
     -0.204,
     -6.81
    ],
-   "verts": 3554,
-   "tris": 4208,
+   "verts": 3661,
+   "tris": 4220,
    "tint": [
     1
    ],
@@ -2463,15 +2465,15 @@
    "size": [
     4.47,
     11.95,
-    15.06
+    15.91
    ],
    "min": [
     -2.244,
     0.05,
-    -7.509
+    -8.367
    ],
-   "verts": 804,
-   "tris": 540,
+   "verts": 1308,
+   "tris": 888,
    "tint": [
     1
    ],
@@ -2488,6 +2490,7 @@
     "left": [],
     "right": []
    },
+   "pbr": true,
    "life": {
     "cls": "boat",
     "regions": [
@@ -2621,7 +2624,7 @@
    "pack": "boats2",
    "size": [
     2.63,
-    2.6,
+    2.7,
     7.45
    ],
    "min": [
@@ -2629,8 +2632,8 @@
     -0.3,
     -3.9
    ],
-   "verts": 698,
-   "tris": 668,
+   "verts": 860,
+   "tris": 788,
    "tint": [
     1,
     2
@@ -2767,7 +2770,7 @@
     0.0,
     -15.147
    ],
-   "verts": 6114,
+   "verts": 6179,
    "tris": 5128,
    "tint": [
     1
@@ -2842,8 +2845,8 @@
     -0.327,
     -3.232
    ],
-   "verts": 2197,
-   "tris": 1920,
+   "verts": 2241,
+   "tris": 1932,
    "tint": [
     1
    ],
@@ -2886,7 +2889,7 @@
     -0.6,
     -7.021
    ],
-   "verts": 3492,
+   "verts": 3559,
    "tris": 2520,
    "tint": [
     1
@@ -3132,8 +3135,8 @@
     -0.112,
     -1.0
    ],
-   "verts": 2385,
-   "tris": 2066,
+   "verts": 2548,
+   "tris": 2126,
    "tint": [],
    "note": "thuyền thúng: a round basket boat 1.9 m across, woven bamboo coated in tar outside, the weave showing inside, a thick bamboo hoop rim, a seat plank and a paddle",
    "pbr": true,
@@ -3179,8 +3182,8 @@
     -0.4,
     -8.349
    ],
-   "verts": 1764,
-   "tris": 1456,
+   "verts": 1788,
+   "tris": 1468,
    "tint": [],
    "note": "thuyền rồng: a 16 m Huế / Mekong dragon tourist boat, a gilded dragon head prow and tail, a flat roof on red posts over rows of benches",
    "pbr": true,
@@ -3233,8 +3236,8 @@
     -0.22,
     -3.013
    ],
-   "verts": 2832,
-   "tris": 2166,
+   "verts": 2949,
+   "tris": 2214,
    "tint": [
     1
    ],
@@ -3291,7 +3294,7 @@
     -0.4,
     -7.525
    ],
-   "verts": 6070,
+   "verts": 6137,
    "tris": 4992,
    "tint": [
     1
@@ -3412,8 +3415,8 @@
     -0.269,
     -2.265
    ],
-   "verts": 1982,
-   "tris": 2084,
+   "verts": 2781,
+   "tris": 2132,
    "tint": [
     1
    ],
@@ -3690,17 +3693,17 @@
   "cable_tram": {
    "pack": "vehicles2",
    "size": [
-    4.02,
+    4.04,
     5.67,
     6.52
    ],
    "min": [
-    -2.01,
+    -2.02,
     -5.2,
     -3.26
    ],
-   "verts": 280,
-   "tris": 300,
+   "verts": 429,
+   "tris": 388,
    "tint": [
     1
    ],
@@ -3716,7 +3719,8 @@
     "tail": [],
     "left": [],
     "right": []
-   }
+   },
+   "pbr": true
   },
   "caodai_temple": {
    "pack": "nature",
@@ -6168,17 +6172,17 @@
   "horse_pack": {
    "pack": "vehicles2",
    "size": [
-    1.32,
+    1.33,
     1.75,
     2.07
    ],
    "min": [
-    -0.658,
+    -0.667,
     0.0,
     -0.878
    ],
-   "verts": 660,
-   "tris": 702,
+   "verts": 804,
+   "tris": 818,
    "tint": [],
    "note": "ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m",
    "lights": {
@@ -6187,6 +6191,7 @@
     "left": [],
     "right": []
    },
+   "pbr": true,
    "life": {
     "cls": "animal",
     "regions": [
@@ -19043,10 +19048,10 @@
    "min": [
     -0.58,
     0.014,
-    -1.33
+    -1.332
    ],
-   "verts": 4426,
-   "tris": 4396,
+   "verts": 4800,
+   "tris": 4692,
    "tint": [
     1,
     2
@@ -19133,8 +19138,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1824,
-   "tris": 1388,
+   "verts": 1944,
+   "tris": 1448,
    "tint": [
     1,
     2
@@ -19244,8 +19249,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1838,
-   "tris": 1492,
+   "verts": 1958,
+   "tris": 1552,
    "tint": [
     1,
     2
@@ -19347,8 +19352,8 @@
     0.013,
     -1.33
    ],
-   "verts": 1966,
-   "tris": 1570,
+   "verts": 2086,
+   "tris": 1630,
    "tint": [
     1,
     2
@@ -19595,17 +19600,17 @@
   "veh_brt": {
    "pack": "vehicles2",
    "size": [
-    2.54,
+    3.02,
     3.5,
-    12.09
+    12.3
    ],
    "min": [
-    -1.265,
+    -1.51,
     -0.0,
-    -6.045
+    -6.094
    ],
-   "verts": 632,
-   "tris": 512,
+   "verts": 1743,
+   "tris": 1180,
    "tint": [
     1
    ],
@@ -19660,6 +19665,7 @@
      ]
     ]
    },
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": [
@@ -19699,10 +19705,10 @@
    "min": [
     -1.418,
     -0.08,
-    -5.308
+    -5.307
    ],
-   "verts": 4396,
-   "tris": 3884,
+   "verts": 4795,
+   "tris": 4340,
    "tint": [
     1
    ],
@@ -19943,8 +19949,8 @@
     0.025,
     -6.03
    ],
-   "verts": 928,
-   "tris": 712,
+   "verts": 1240,
+   "tris": 868,
    "tint": [
     1,
     2
@@ -20177,15 +20183,15 @@
    "size": [
     2.92,
     3.92,
-    10.56
+    10.57
    ],
    "min": [
     -1.46,
     0.024,
     -3.01
    ],
-   "verts": 2364,
-   "tris": 1860,
+   "verts": 2652,
+   "tris": 2004,
    "tint": [
     1,
     2
@@ -20283,15 +20289,15 @@
    "size": [
     2.92,
     3.92,
-    16.69
+    16.7
    ],
    "min": [
     -1.46,
     0.024,
     -6.075
    ],
-   "verts": 2732,
-   "tris": 2148,
+   "verts": 3020,
+   "tris": 2292,
    "tint": [
     1,
     2
@@ -20392,11 +20398,11 @@
    ],
    "min": [
     -0.389,
-    0.012,
+    0.006,
     -0.935
    ],
-   "verts": 1197,
-   "tris": 1190,
+   "verts": 1497,
+   "tris": 1426,
    "tint": [
     1,
     2
@@ -20565,15 +20571,15 @@
    "size": [
     2.41,
     2.53,
-    6.05
+    6.06
    ],
    "min": [
     -1.205,
     0.019,
     -3.04
    ],
-   "verts": 1116,
-   "tris": 828,
+   "verts": 1356,
+   "tris": 948,
    "tint": [
     1,
     2
@@ -20776,15 +20782,15 @@
    "size": [
     2.4,
     2.34,
-    5.87
+    5.88
    ],
    "min": [
     -1.2,
     0.017,
     -2.93
    ],
-   "verts": 888,
-   "tris": 700,
+   "verts": 1176,
+   "tris": 844,
    "tint": [
     1
    ],
@@ -20888,8 +20894,8 @@
     0.014,
     -1.06
    ],
-   "verts": 2035,
-   "tris": 1514,
+   "verts": 2147,
+   "tris": 1578,
    "tint": [
     1,
     2
@@ -20993,10 +20999,10 @@
    "min": [
     -0.72,
     0.014,
-    -1.006
+    -1.007
    ],
-   "verts": 4796,
-   "tris": 4802,
+   "verts": 5112,
+   "tris": 5002,
    "tint": [
     1,
     2
@@ -21082,10 +21088,10 @@
    "min": [
     -0.342,
     0.014,
-    -0.991
+    -0.99
    ],
-   "verts": 2922,
-   "tris": 2182,
+   "verts": 3034,
+   "tris": 2246,
    "tint": [
     1,
     2
@@ -21249,10 +21255,10 @@
    "min": [
     -0.65,
     0.014,
-    -1.006
+    -1.007
    ],
-   "verts": 4439,
-   "tris": 4412,
+   "verts": 4755,
+   "tris": 4612,
    "tint": [
     1,
     2
@@ -21340,8 +21346,8 @@
     -0.02,
     -1.064
    ],
-   "verts": 2343,
-   "tris": 1838,
+   "verts": 2455,
+   "tris": 1902,
    "tint": [
     1,
     2
@@ -21447,8 +21453,8 @@
     0.014,
     -1.176
    ],
-   "verts": 3879,
-   "tris": 4060,
+   "verts": 4195,
+   "tris": 4260,
    "tint": [
     1,
     2
@@ -21534,8 +21540,8 @@
     0.014,
     -1.071
    ],
-   "verts": 3927,
-   "tris": 4004,
+   "verts": 4243,
+   "tris": 4204,
    "tint": [
     1,
     2
@@ -21620,10 +21626,10 @@
    "min": [
     -0.48,
     0.014,
-    -0.991
+    -0.99
    ],
-   "verts": 2115,
-   "tris": 1726,
+   "verts": 2227,
+   "tris": 1790,
    "tint": [
     1,
     2
@@ -21804,11 +21810,11 @@
    ],
    "min": [
     -0.5,
-    0.012,
+    0.006,
     -0.912
    ],
-   "verts": 1280,
-   "tris": 1274,
+   "verts": 1580,
+   "tris": 1510,
    "tint": [
     1,
     2
@@ -21888,11 +21894,11 @@
    ],
    "min": [
     -0.389,
-    0.012,
+    0.006,
     -0.912
    ],
-   "verts": 1732,
-   "tris": 1524,
+   "verts": 2032,
+   "tris": 1760,
    "tint": [
     1,
     2
@@ -21963,17 +21969,17 @@
   "veh_schoolbus": {
    "pack": "vehicles2",
    "size": [
-    2.25,
-    2.93,
-    7.59
+    2.72,
+    2.94,
+    7.8
    ],
    "min": [
-    -1.13,
+    -1.36,
     -0.0,
-    -3.795
+    -3.844
    ],
-   "verts": 584,
-   "tris": 456,
+   "verts": 1484,
+   "tris": 1048,
    "tint": [
     1
    ],
@@ -22028,6 +22034,7 @@
      ]
     ]
    },
+   "pbr": true,
    "life": {
     "cls": "vehicle",
     "regions": null,
@@ -22083,8 +22090,8 @@
     0.014,
     -1.053
    ],
-   "verts": 3231,
-   "tris": 3180,
+   "verts": 3547,
+   "tris": 3380,
    "tint": [
     1,
     2
@@ -22126,8 +22133,8 @@
     0.012,
     -1.117
    ],
-   "verts": 1588,
-   "tris": 1270,
+   "verts": 1660,
+   "tris": 1306,
    "tint": [
     1,
     2
@@ -22227,8 +22234,8 @@
     0.011,
     -1.08
    ],
-   "verts": 1714,
-   "tris": 1410,
+   "verts": 1786,
+   "tris": 1446,
    "tint": [
     1,
     2
@@ -22449,15 +22456,15 @@
    "size": [
     1.93,
     1.69,
-    4.47
+    4.49
    ],
    "min": [
     -0.965,
     -0.06,
-    -2.238
+    -2.25
    ],
-   "verts": 3356,
-   "tris": 3320,
+   "verts": 3856,
+   "tris": 3656,
    "tint": [
     1
    ],
@@ -22635,15 +22642,15 @@
    "size": [
     2.96,
     2.97,
-    8.57
+    8.58
    ],
    "min": [
     -1.48,
     0.025,
     -4.26
    ],
-   "verts": 1247,
-   "tris": 1018,
+   "verts": 1487,
+   "tris": 1138,
    "tint": [
     1,
     2
@@ -22738,15 +22745,15 @@
    "size": [
     2.91,
     2.83,
-    8.48
+    8.49
    ],
    "min": [
     -1.455,
     0.024,
     -4.22
    ],
-   "verts": 1412,
-   "tris": 1028,
+   "verts": 1652,
+   "tris": 1148,
    "tint": [
     1,
     2
@@ -22841,15 +22848,15 @@
    "size": [
     2.2,
     2.48,
-    5.2
+    5.21
    ],
    "min": [
     -1.1,
     0.018,
     -2.59
    ],
-   "verts": 1072,
-   "tris": 780,
+   "verts": 1312,
+   "tris": 900,
    "tint": [
     1,
     2
@@ -22949,15 +22956,15 @@
    "size": [
     2.91,
     3.0,
-    8.08
+    8.09
    ],
    "min": [
     -1.455,
     0.024,
     -4.02
    ],
-   "verts": 1268,
-   "tris": 984,
+   "verts": 1508,
+   "tris": 1104,
    "tint": [
     1,
     2
@@ -23057,10 +23064,10 @@
    "min": [
     -0.342,
     0.014,
-    -1.006
+    -1.007
    ],
-   "verts": 4247,
-   "tris": 4124,
+   "verts": 4563,
+   "tris": 4324,
    "tint": [
     1,
     2
@@ -23102,10 +23109,10 @@
    "min": [
     -0.342,
     0.014,
-    -0.991
+    -0.99
    ],
-   "verts": 1885,
-   "tris": 1450,
+   "verts": 1997,
+   "tris": 1514,
    "tint": [
     1,
     2
@@ -23197,7 +23204,7 @@
     -0.012,
     -1.85
    ],
-   "verts": 3943,
+   "verts": 4024,
    "tris": 3302,
    "tint": [
     2
@@ -23254,8 +23261,8 @@
     0.014,
     -1.8
    ],
-   "verts": 2697,
-   "tris": 2050,
+   "verts": 2929,
+   "tris": 2174,
    "tint": [
     1,
     2
@@ -23357,10 +23364,10 @@
    "min": [
     -0.342,
     0.014,
-    -1.006
+    -1.007
    ],
-   "verts": 4813,
-   "tris": 4514,
+   "verts": 5129,
+   "tris": 4714,
    "tint": [
     1,
     2
@@ -23441,8 +23448,8 @@
     0.01,
     -1.306
    ],
-   "verts": 4376,
-   "tris": 3686,
+   "verts": 4786,
+   "tris": 3990,
    "tint": [
     1,
     2
@@ -24115,6 +24122,7 @@
    "tris": 760,
    "tint": [],
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24163,6 +24171,7 @@
    "tris": 524,
    "tint": [],
    "note": "Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24211,6 +24220,7 @@
    "tris": 852,
    "tint": [],
    "note": "Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24424,6 +24434,7 @@
    "tris": 772,
    "tint": [],
    "note": "Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24624,6 +24635,7 @@
    "tris": 760,
    "tint": [],
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24672,6 +24684,7 @@
    "tris": 556,
    "tint": [],
    "note": "H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24783,6 +24796,7 @@
    "tris": 562,
    "tint": [],
    "note": "nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -24829,6 +24843,7 @@
    "tris": 580,
    "tint": [],
    "note": "sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -25264,6 +25279,7 @@
     1
    ],
    "note": "school uniform: white shirt, navy trousers, red scarf, a backpack (paint A)",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25332,6 +25348,7 @@
     1
    ],
    "note": "nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25403,6 +25420,7 @@
     1
    ],
    "note": "học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": null,
@@ -25732,6 +25750,7 @@
    "tris": 538,
    "tint": [],
    "note": "Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -25841,6 +25860,7 @@
    "tris": 594,
    "tint": [],
    "note": "Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends",
+   "pbr": true,
    "life": {
     "cls": "people",
     "regions": [
@@ -28029,6 +28049,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 22705856,
+ "total_bytes": 23569574,
  "lod": "lod.json"
 }

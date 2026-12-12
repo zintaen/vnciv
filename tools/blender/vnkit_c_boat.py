@@ -36,7 +36,7 @@ def recolor(A, start, faces, col, tint=None):
 
 
 def hull2(A, L, B, D, col, tint=0, n=22, strakes=5, stern=0.45, bow_rise=0.5, stern_rise=0.2, rocker=0.12, lap=0.018,
-          shell=None, alt=None, deck="wood", rim="wood_dark", m=None, z0=0.0):
+          shell=None, alt=None, deck="wood", rim="wood_dark", m=None, z0=0.0, trim=None, sheet=None):
     """A lofted planked hull along z (bow +z), keel at y = 0 amidships, sheer at D (+ rise at the ends). shell =
     (thickness, floor height) for an open boat (inner skin, floor), else decked (deck colour). alt = colour for every
     other strake. Returns (half_breadth(f), sheer(f)) for placing things on it (f = 0 stern .. 1 bow)."""
@@ -88,7 +88,7 @@ def hull2(A, L, B, D, col, tint=0, n=22, strakes=5, stern=0.45, bow_rise=0.5, st
     if m is not None:
         part = xf(part, m)
     o = len(A.F)
-    A.add(part, col, tint=tint)
+    A.add(part, col, tint=tint, trim=trim, sheet=sheet)
     npt = len(secs[0])
     for k in range(n - 1):
         for i, lb in enumerate(labels):
@@ -159,10 +159,11 @@ def boat_thung(A):
         else:  # woven bamboo inside (nan tre), a checker of strips
             recolor(A, o, faces, "bamboo")
             recolor(A, o, [f for f in faces if (f % seg // 2 + p) % 2], "bamboo_old")
-    A.add(box(1.5, 0.035, 0.24), "wood_weathered", M(0, 0.42, -0.15), bev=0.01)          # seat plank across the rim
+    A.add(box(1.5, 0.035, 0.24), "#ffffff", M(0, 0.42, -0.15), bev=0.01, trim="go_nha_san", sheet="highland")  # seat plank across the rim
+    A.add(cyl(0.46, 0.46, 0.016, 16), "#ffffff", M(0, 0.056, 0), trim="phen_tre", sheet="highland")  # woven floor mat
     A.add(sweep([(0.3, 0.6, 0.2), (0.75, 0.42, 0.55), (1.15, 0.1, 0.85)], [0.022, 0.022, 0.022], 6), "bamboo_old")  # paddle
-    A.add(box(0.16, 0.02, 0.42), "wood_weathered", M(1.22, 0.02, 0.92, 0.6, 0.6, 0))
-    A.add(lathe([(0.2, 0), (0.24, 0.05), (0.2, 0.1), (0.0, 0.1)], 10), "#7a6a4e", M(-0.4, 0.05, 0.35))  # a coil of net
+    A.add(box(0.16, 0.02, 0.42), "#ffffff", M(1.22, 0.02, 0.92, 0.6, 0.6, 0), trim="go_nha_san", sheet="highland")
+    A.add(lathe([(0.2, 0), (0.24, 0.05), (0.2, 0.1), (0.0, 0.1)], 10), "rattan", M(-0.4, 0.05, 0.35))  # a coil of net
 
 
 # ============================================================================================= xuồng / đò
@@ -174,7 +175,8 @@ def boat_sampan(A):
                         rocker=0.1, lap=0.015, shell=(0.035, 0.12), alt="paint_matte", deck="wood_weathered", m=M(0, -0.18, 0))
     for z in (-1.6, -0.9, 1.0, 1.7):  # thwarts
         f = (z + L / 2) / L
-        A.add(box(2 * half(f) - 0.05, 0.03, 0.18), "wood", M(0, sheer(f) - 0.25, z))
+        A.add(box(2 * half(f) - 0.05, 0.03, 0.18), "#ffffff", M(0, sheer(f) - 0.25, z), trim="go_nha_san", sheet="highland")
+    A.add(box(0.46, 0.02, 2.8), "#ffffff", M(0, -0.04, 0.1), trim="go_lim", sheet="heritage")  # floor duckboards
     # mui: an arched woven canopy (bamboo slats on a frame), open at both ends
     arc = [i * pi / 10 for i in range(11)]
     secs = []
@@ -182,14 +184,12 @@ def boat_sampan(A):
         out = [(0.56 * cos(a), 0.3 + 0.62 * sin(a), z) for a in arc]
         inn = [(0.53 * cos(a), 0.3 + 0.59 * sin(a), z) for a in reversed(arc)]
         secs.append(out + inn)
-    o = len(A.F)
-    A.add(loft(secs), "rattan")
-    recolor(A, o, [i for i in range(0, 10, 2)], "bamboo_old")
+    A.add(loft(secs), "#ffffff", trim="phen_tre", sheet="highland")
     for z in (-0.55, 0.2, 0.95):  # frame hoops
         A.add(sweep([(0.57 * cos(a), 0.3 + 0.63 * sin(a), z) for a in arc], 0.02, 4), "wood_dark")
     _person(A, M(0, sheer(0.1) - 0.3, -2.0, 0, 0.35, 0), "#3d5a7a", "#2a2a2c")
     A.add(sweep([(0.15, 1.05, -1.75), (0.45, 0.55, -2.4), (0.7, -0.15, -3.0)], [0.025, 0.025, 0.025], 5), "bamboo_old")  # oar
-    A.add(box(0.03, 0.12, 0.45), "wood_weathered", M(0.72, -0.12, -3.05, 0.9, 0.35, 0))
+    A.add(box(0.03, 0.12, 0.45), "#ffffff", M(0.72, -0.12, -3.05, 0.9, 0.35, 0), trim="go_nha_san", sheet="highland")
     A.add(box(0.05, 0.25, 0.05), "wood_dark", M(0.5, sheer(0.12) - 0.06, -1.9))  # oarlock post
 
 
@@ -207,18 +207,17 @@ def boat_ghe(A):
     for sx in (1, -1):  # mắt ghe
         f = 0.88
         _eye(A, sx * (half(f) + 0.02), sheer(f) - 0.32, -L / 2 + L * f, _side_yaw(half, f, L, sx))
-    # cabin (mui): plank walls and an arched roof over the aft half
+    # cabin (mui): UV wood-plank walls and an arched roof over the aft half
     z0, z1 = -3.3, 0.4
-    A.add(box(1.9, 0.55, z1 - z0), "wood", M(0, sheer(0.4) + 0.2, (z0 + z1) / 2), bev=0.02)
+    A.add(box(1.9, 0.55, z1 - z0), "#ffffff", M(0, sheer(0.4) + 0.2, (z0 + z1) / 2), bev=0.02, trim="go_nha_san", sheet="highland")
+    A.add(box(1.65, 0.04, 2.5), "#ffffff", M(0, sheer(0.55) + 0.02, 1.75), trim="go_nha_san", sheet="highland")
     for z in (z0 + 0.9, z0 + 1.8, z0 + 2.7):
         for sx in (1, -1):
-            A.add(box(0.03, 0.3, 0.55), "#2a2622", M(sx * 0.955, sheer(0.4) + 0.25, z))  # window openings
+            A.add(box(0.03, 0.3, 0.55), "#ffffff", M(sx * 0.955, sheer(0.4) + 0.25, z), trim="khung_kinh_nhom", sheet="modern")  # window openings
     arc = [i * pi / 12 for i in range(13)]
     secs = [[(1.05 * cos(a), sheer(0.4) + 0.45 + 0.55 * sin(a), z) for a in arc] + [(1.0 * cos(a), sheer(0.4) + 0.43 + 0.5 * sin(a), z) for a in reversed(arc)] for z in (z0 - 0.15, z1 + 0.2)]
-    o = len(A.F)
-    A.add(loft(secs), "wood_dark")
-    recolor(A, o, list(range(1, 12, 2)), "#4a3a2a")
-    A.add(box(1.7, 1.0, 0.05), "wood", M(0, sheer(0.4) + 0.75, z1 + 0.18))
+    A.add(loft(secs), "#ffffff", trim="go_lim", sheet="heritage")
+    A.add(box(1.7, 1.0, 0.05), "#ffffff", M(0, sheer(0.4) + 0.75, z1 + 0.18), trim="go_lim", sheet="heritage")
     A.add(box(0.6, 0.85, 0.06), "#2a2622", M(0, sheer(0.4) + 0.62, z1 + 0.2))  # doorway
     # long-tail engine (máy đuôi tôm) on its pivot at the stern
     A.add(box(0.35, 0.3, 0.5), "steel_dark", M(0, sheer(0.0) + 0.25, -L / 2 + 0.3), bev=0.03)
@@ -260,21 +259,21 @@ def boat_trawler(A):
         f = 0.9
         _eye(A, sx * (half(f) + 0.02), sheer(f) - 0.95, -L / 2 + L * f, _side_yaw(half, f, L, sx), 1.3)
     dy = sheer(0.35) - 0.4
-    # wheelhouse aft: plank walls, windows all round, a flat roof with a rail
+    # wheelhouse aft: plank walls, aluminium-framed windows all round, a flat roof with an inox rail
     zc = -3.8
-    A.add(box(2.7, 2.0, 3.0), "#e8e2d2", M(0, dy + 1.0, zc), bev=0.05)
-    A.add(box(2.72, 0.55, 2.4), "glass", M(0, dy + 1.45, zc))
-    A.add(box(2.3, 0.55, 3.02), "glass", M(0, dy + 1.45, zc))
+    A.add(box(2.7, 2.0, 3.0), "#e8e2d2", M(0, dy + 1.0, zc), bev=0.05, trim="go_nha_san", sheet="highland")
+    A.add(box(2.72, 0.55, 2.4), "#ffffff", M(0, dy + 1.45, zc), trim="khung_kinh_nhom", sheet="modern")
+    A.add(box(2.3, 0.55, 3.02), "#ffffff", M(0, dy + 1.45, zc), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(3.1, 0.12, 3.5), "#2f6db5", M(0, dy + 2.06, zc))
     for x, z in ((1.4, zc - 1.6), (-1.4, zc - 1.6), (1.4, zc + 1.6), (-1.4, zc + 1.6)):
-        A.add(cyl(0.02, 0.02, 0.5, 4), "steel", M(x, dy + 2.35, z))
+        A.add(cyl(0.02, 0.02, 0.5, 4), "alu", M(x, dy + 2.35, z))
     A.add(cyl(0.12, 0.12, 1.4, 8), "steel_dark", M(0.8, dy + 2.8, zc - 0.9))  # exhaust stack
     A.add(box(0.7, 0.3, 0.9), "#d8d2c2", M(0, dy + 2.3, zc + 0.6))  # radio box
     # net drum and a hatch forward of the house
     A.add(cyl(0.45, 0.45, 2.0, 14), "#2f4a6a", M(0, dy + 0.55, -6.0, 0, 0, pi / 2))
     for sx in (1, -1):
         A.add(cyl(0.6, 0.6, 0.06, 14), "steel_dark", M(sx * 1.02, dy + 0.55, -6.0, 0, 0, pi / 2))
-    A.add(box(1.4, 0.3, 1.6), "wood", M(0, dy + 0.15, 0.6))
+    A.add(box(1.4, 0.3, 1.6), "#ffffff", M(0, dy + 0.15, 0.6), trim="go_lim", sheet="heritage")
     # foremast with a boom, a light frame, and the flag (đỏ sao vàng) at the top
     zm = 2.8
     A.add(cyl(0.09, 0.12, 7.0, 8), "wood_dark", M(0, dy + 3.5, zm))
@@ -323,20 +322,20 @@ def boat_pha(A):
         A.add(box(W_ * 0.92, 0.3, 0.3), "paint", M(0, 4.5, s * L * 0.4), tint=1)
     for sx in (1, -1):  # railings
         for k in range(10):
-            A.add(box(0.05, 1.0, 0.05), "steel", M(sx * W_ * 0.48, 1.95, -L * 0.37 + k * L * 0.74 / 9))
+            A.add(box(0.05, 1.0, 0.05), "alu", M(sx * W_ * 0.48, 1.95, -L * 0.37 + k * L * 0.74 / 9))
         for y in (2.05, 2.45):
-            A.add(box(0.05, 0.05, L * 0.74), "#d8d2c2", M(sx * W_ * 0.48, y, 0))
+            A.add(box(0.05, 0.05, L * 0.74), "#ffffff", M(sx * W_ * 0.48, y, 0), trim="inox", sheet="modern")
     # wheelhouse on a raised side deck (port, -x), passenger shelter under it
     xw = -W_ * 0.5 - 0.6
     A.add(box(2.4, 1.4, 9.0), "paint", M(xw, 1.0, 0), tint=1)
-    A.add(box(2.2, 2.2, 7.0), "#e8e2d2", M(xw, 2.8, 0), bev=0.05)
+    A.add(box(2.2, 2.2, 7.0), "#e8e2d2", M(xw, 2.8, 0), bev=0.05, trim="son_ngoai_that", sheet="modern")
     for k in range(6):
-        A.add(box(2.22, 0.9, 0.8), "glass", M(xw, 3.0, -2.6 + k * 1.05))
+        A.add(box(2.22, 0.9, 0.8), "#ffffff", M(xw, 3.0, -2.6 + k * 1.05), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(2.6, 0.12, 7.6), "#2f6db5", M(xw, 3.96, 0))
     A.add(box(2.0, 1.4, 3.0), "#f2efe6", M(xw, 4.7, 0), bev=0.05)
-    A.add(box(2.02, 0.6, 2.6), "glass", M(xw, 4.95, 0))
+    A.add(box(2.02, 0.6, 2.6), "#ffffff", M(xw, 4.95, 0), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(2.3, 0.1, 3.4), "#2f6db5", M(xw, 5.45, 0))
-    A.add(cyl(0.03, 0.03, 1.4, 5), "steel", M(xw, 6.2, 0.8))
+    A.add(cyl(0.03, 0.03, 1.4, 5), "alu", M(xw, 6.2, 0.8))
     # cars, a minibus and motorbikes on deck (fixed colours: not the instance paint)
     cols = ["#e8e4da", "#3a3f48", "#b8322a", "#4a6fa8", "#9aa3ad", "#f4f1e8", "#2f2f33"]
     k = 0
@@ -346,12 +345,14 @@ def boat_pha(A):
             car(sub, 4.4, 1.8, 0.28, 0.72, (0.22, 0.32, 0.66, 0.8), 0.5)  # noqa: F821
             o = len(A.F)
             _graft(A, sub, M(x, 1.45, z))  # noqa: F821
+            A.fuv.extend([None] * (len(A.F) - len(A.fuv))); A.fmat.extend([None] * (len(A.F) - len(A.fmat)))
             recolor(A, o, [q for q in range(len(sub.F)) if sub.ft[q]], cols[k % len(cols)], 0)
             k += 1
     sub = Asset("_", "_")  # noqa: F821
     car(sub, 5.4, 2.0, 0.35, 1.5, (0.05, 0.1, 0.9, 0.95), 0.75)  # noqa: F821 a minibus
     o = len(A.F)
     _graft(A, sub, M(2.0, 1.45, 3.0))  # noqa: F821
+    A.fuv.extend([None] * (len(A.F) - len(A.fuv))); A.fmat.extend([None] * (len(A.F) - len(A.fmat)))
     recolor(A, o, [q for q in range(len(sub.F)) if sub.ft[q]], "#e8e4da", 0)
     for q in range(10):  # motorbikes parked in two rows
         x, z = -3.0 + (q % 5) * 0.9, 7.2 + (q // 5) * 2.1

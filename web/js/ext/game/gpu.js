@@ -1830,15 +1830,15 @@ function vfxFlag(g) {
   const m = new MeshBasicNodeMaterial({ side: 2, fog: true });
   const uTime = live(() => g.uWindTime.value), uWs = live(() => g.uWindStrength.value);
   const vUv = varyingProperty("vec2", "vFlUv"), vKind = varyingProperty("float", "vFlKind");
-  m.positionNode = Fn(() => {
+  const origSetup = m.setupPosition.bind(m);
+  m.setupPosition = function (builder) {
     const af = attribute("aFlag", "vec4"), u = uv().x;
     vUv.assign(uv()); vKind.assign(af.x);
     const wave = sin(uTime.mul(5.4).sub(u.mul(6.8)).add(af.y)).mul(0.14).add(sin(uTime.mul(8.7).sub(u.mul(11.0)).add(af.y.mul(1.7))).mul(0.05));
-    const p = positionLocal.toVar();
-    p.z.addAssign(wave.mul(u).mul(float(0.45).add(uWs.mul(0.65))));
-    p.y.subAssign(float(1).sub(cos(u.mul(0.55))).mul(0.08).mul(u));
-    return p;
-  })();
+    positionLocal.z.addAssign(wave.mul(u).mul(float(0.45).add(uWs.mul(0.65))));
+    positionLocal.y.subAssign(float(1).sub(cos(u.mul(0.55))).mul(0.08).mul(u));
+    return origSetup(builder);
+  };
   const star5 = Fn(([pin, r]) => {
     const k1 = vec2(0.809016994, -0.587785252), k2 = vec2(-0.809016994, -0.587785252);
     const p = vec2(abs(pin.x), pin.y).toVar();
@@ -1868,15 +1868,15 @@ function vfxLantern(g) {
   const m = new MeshBasicNodeMaterial({ fog: true });
   const uTime = live(() => g.uWindTime.value), uWs = live(() => g.uWindStrength.value), uLamps = live(() => g.uLamps.value);
   const vCol = varyingProperty("vec3", "vLtCol"), vUv = varyingProperty("vec2", "vLtUv");
-  m.positionNode = Fn(() => {
+  const origSetup = m.setupPosition.bind(m);
+  m.setupPosition = function (builder) {
     vCol.assign(attribute("aLanternCol", "vec3"));
     vUv.assign(uv());
     const ph = attribute("aPhase", "float");
     const sway = sin(uTime.mul(2.1).add(ph)).mul(0.06).mul(float(0.35).add(uWs.mul(0.65)));
-    const p = positionLocal.toVar();
-    p.x.addAssign(sway.mul(float(0.5).sub(positionLocal.y)));
-    return p;
-  })();
+    positionLocal.x.addAssign(sway.mul(float(0.5).sub(positionLocal.y)));
+    return origSetup(builder);
+  };
   m.colorNode = Fn(() => {
     const ribs = float(0.86).add(sin(vUv.y.mul(28.0)).mul(0.14));
     const cap = step(0.14, vUv.y).mul(float(1).sub(step(0.86, vUv.y)));

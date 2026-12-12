@@ -229,8 +229,10 @@ register("scene", { id: "vfx", order: 978, build(w) {
     if (HOIAN_LM_RE.test(p.name || "") || HOIAN_LM_RE.test(p.id || "")) pushHoian(p.x, p.y);
   }
 
+  const MAX_LANTERNS = 360, ANCHOR_RESERVE = 64;
   const addFrontLanterns = () => {
-    for (let i = 0; i < kitFronts.length && lanternList.length < 360; i++) {
+    const genCap = C?.map || hoianAnchors.length ? MAX_LANTERNS - ANCHOR_RESERVE : MAX_LANTERNS;
+    for (let i = 0; i < kitFronts.length && lanternList.length < MAX_LANTERNS; i++) {
       const f = kitFronts[i], mx = (f.ax + f.bx) * 0.5, my = (f.ay + f.by) * 0.5;
       const nearHoian = hoianAnchors.some(([hx, hy]) => Math.hypot(mx - hx, my - hy) < 220);
       const isOldHouse = HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || "");
@@ -238,11 +240,12 @@ register("scene", { id: "vfx", order: 978, build(w) {
         const yaw = Math.atan2(f.by - f.ay, f.bx - f.ax);
         flagList.push({ x: mx, y: my, kind: isTet && i % 12 === 0 ? 1 : 0, h: 4.4, yaw });
       }
-      if (nearHoian || isOldHouse || (isFest && i % 4 === 0)) {
+      const cap = nearHoian || isOldHouse ? MAX_LANTERNS : genCap;
+      if ((nearHoian || isOldHouse || (isFest && i % 4 === 0)) && lanternList.length < cap) {
         const dx = f.bx - f.ax, dy = f.by - f.ay, L = Math.hypot(dx, dy) || 1;
         const n = Math.min(5, Math.max(3, Math.round(L / 1.4)));
         const baseY = Math.max(surf(mx, my), f.g ?? 0) + Math.min(4.2, Math.max(2.6, (f.h || 4) * 0.72));
-        for (let k = 0; k < n && lanternList.length < 360; k++) {
+        for (let k = 0; k < n && lanternList.length < cap; k++) {
           const t = (k + 0.5) / n, sag = 0.35 * 4 * t * (1 - t);
           lanternList.push({
             x: f.ax + dx * t,
@@ -257,23 +260,30 @@ register("scene", { id: "vfx", order: 978, build(w) {
     }
   };
   const addAnchorFallbackLanterns = (fromIdx = 0) => {
-    for (let ai = fromIdx; ai < hoianAnchors.length && lanternList.length < 360; ai++) {
+    for (let ai = fromIdx; ai < hoianAnchors.length; ai++) {
       const [hx, hy] = hoianAnchors[ai], gy = surf(hx, hy);
+      if (lanternList.some((L) => Math.hypot(L.x - hx, L.y - hy) < 220)) continue;
+      // Ensure room for 24 anchor lanterns even if street fronts already filled MAX_LANTERNS
+      while (lanternList.length + 24 > MAX_LANTERNS) {
+        const dropIdx = lanternList.findLastIndex((L) => !L.anchor);
+        if (dropIdx < 0) break;
+        lanternList.splice(dropIdx, 1);
+      }
       // Warm silk lantern festoons across the bridge/street span + surrounding eaves
-      for (let k = 0; k < 12 && lanternList.length < 360; k++) {
+      for (let k = 0; k < 12 && lanternList.length < MAX_LANTERNS; k++) {
         const t = k / 11 - 0.5, lx = hx + t * 16.0, side = k % 2 ? 1.8 : -1.8;
         const dy = 3.55 - 0.28 * (1 - 4 * t * t);
         lanternList.push({
-          x: lx, y: hy + side, dy, z: gy + dy,
+          x: lx, y: hy + side, dy, z: gy + dy, anchor: true,
           col: LANTERN_PAL[(ai + k) % LANTERN_PAL.length],
           ph: (k * 0.67 + ai) % 6.283,
         });
       }
-      for (let k = 0; k < 12 && lanternList.length < 360; k++) {
+      for (let k = 0; k < 12 && lanternList.length < MAX_LANTERNS; k++) {
         const a = (k / 12) * Math.PI * 2, rad = 6.2 + (k % 2) * 2.4;
         const dy = 3.4 - (k % 2) * 0.25;
         lanternList.push({
-          x: hx + Math.cos(a) * rad, y: hy + Math.sin(a) * rad, dy, z: gy + dy,
+          x: hx + Math.cos(a) * rad, y: hy + Math.sin(a) * rad, dy, z: gy + dy, anchor: true,
           col: LANTERN_PAL[(ai + k + 2) % LANTERN_PAL.length],
           ph: (k * 0.85 + ai * 1.3) % 6.283,
         });
@@ -284,7 +294,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
   if (isFest || hoianAnchors.length || kitFronts.some((f) => HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || ""))) {
     addFrontLanterns();
   }
-  if (hoianAnchors.length && !lanternList.length) addAnchorFallbackLanterns(0);
+  if (hoianAnchors.length) addAnchorFallbackLanterns(0);
 
   const ownedGeo = [], ownedMat = [], ownedMesh = [];
   const M4 = new Matrix4(), Q4 = new Quaternion(), P3 = new Vector3(), S3 = new Vector3();

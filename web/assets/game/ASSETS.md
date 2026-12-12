@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 23692 kB)
+## Assets (mirrors kit.json; total 23706 kB)
 
 
 ### `animals` — animals.glb.gz, 182.1 kB (5 assets)
@@ -557,11 +557,11 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_toathanhtn` | 92.1×36.7×26.1 | 2838 | — | Tòa Thánh Tây Ninh: twin 36 m front bell/drum towers, Nghinh Phong tower, Cửu Trùng Đài nave & Bát Quái dome |
 
-### `lma-vn-trangan` — lma-vn-trangan.glb.gz, 38.6 kB (1 assets)
+### `lma-vn-trangan` — lma-vn-trangan.glb.gz, 52.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_trangan` | 42.8×15.4×42.8 | 1546 | — | Tràng An Boat Wharf Gateway: Tam Quan pavilion, stepped stone landing, sampan fleet & karst limestone crags |
+| `lma_trangan` | 79.5×15.7×80.2 | 2406 | — | Tràng An Boat Wharf Terminal: OSM way/474685617 winged hall, Tam Quan gatehouse, sampan lagoon & karst crags |
 
 ### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 629.8 kB (1 assets)
 

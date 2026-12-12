@@ -557,8 +557,8 @@
   },
   "lma-vn-trangan": {
    "file": "lma-vn-trangan.glb.gz",
-   "bytes": 39557,
-   "glb_bytes": 123020,
+   "bytes": 53810,
+   "glb_bytes": 195636,
    "assets": [
     "lma_trangan"
    ]
@@ -16192,61 +16192,77 @@
   "lma_trangan": {
    "pack": "lma-vn-trangan",
    "size": [
-    42.8,
-    15.39,
-    42.76
+    79.47,
+    15.66,
+    80.2
    ],
    "min": [
-    -21.575,
+    -39.344,
     0.0,
-    -21.557
+    -40.329
    ],
    "foot": [
     [
-     -18.0,
-     -1.2
+     -32.0,
+     9.9
     ],
     [
-     -17.7,
-     -2.8
+     -28.0,
+     -7.5
     ],
     [
-     -14.0,
-     -7.6
+     -27.3,
+     -8.4
     ],
     [
-     -13.3,
-     -7.8
+     -21.0,
+     -15.0
     ],
     [
-     2.4,
-     -8.8
+     -14.6,
+     -21.5
     ],
     [
-     8.8,
-     -2.5
+     -8.5,
+     -27.5
     ],
     [
-     7.0,
-     13.9
+     -6.8,
+     -28.5
     ],
     [
-     3.8,
-     18.9
+     8.7,
+     -32.5
     ],
     [
-     1.5,
-     18.8
+     21.2,
+     -20.2
     ],
     [
-     -17.7,
-     -0.3
+     28.9,
+     8.4
+    ],
+    [
+     24.9,
+     16.5
+    ],
+    [
+     16.9,
+     24.6
+    ],
+    [
+     8.9,
+     28.8
+    ],
+    [
+     -21.3,
+     20.4
     ]
    ],
-   "verts": 2481,
-   "tris": 1546,
+   "verts": 4014,
+   "tris": 2406,
    "tint": [],
-   "note": "Tràng An Boat Wharf Gateway: Tam Quan pavilion, stepped stone landing, sampan fleet & karst limestone crags",
+   "note": "Tràng An Boat Wharf Terminal: OSM way/474685617 winged hall, Tam Quan gatehouse, sampan lagoon & karst crags",
    "lod": 0,
    "pbr": true,
    "landmark": {
@@ -30185,6 +30201,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 24260903,
+ "total_bytes": 24275156,
  "lod": "lod.json"
 }

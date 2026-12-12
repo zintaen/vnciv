@@ -962,12 +962,20 @@ globalThis.fetch = async (u) => {
     const mFlag = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_flag", uWindTime: { value: 0 }, uWindStrength: { value: 1 } } }, side: THREE.DoubleSide });
     const wbFlag = checkWgsl(new THREE.InstancedMesh(gFlag, nodeOf(mFlag), 2), "M4B-vfx-flag");
     assert.ok(wbFlag.fragmentShader.includes("0.80901699") && wbFlag.fragmentShader.includes("0.381966"), "vfx_flag WGSL emits 5-point star5 SDF");
+    {
+      const dispAt = wbFlag.vertexShader.indexOf("positionLocal.z ="), instAt = wbFlag.vertexShader.indexOf("instanceIndex ] * vec4");
+      assert.ok(dispAt >= 0 && instAt > dispAt, "vfx_flag displaces positionLocal in local space before instanceMatrix");
+    }
 
     const gLant = gBase.clone();
     gLant.setAttribute("aLanternCol", new THREE.InstancedBufferAttribute(new Float32Array(6).fill(1), 3));
     gLant.setAttribute("aPhase", new THREE.InstancedBufferAttribute(new Float32Array(2), 1));
     const mLant = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_lantern", uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uLamps: { value: 1 } } } });
-    checkWgsl(new THREE.InstancedMesh(gLant, nodeOf(mLant), 2), "M4B-vfx-lantern");
+    const wbLant = checkWgsl(new THREE.InstancedMesh(gLant, nodeOf(mLant), 2), "M4B-vfx-lantern");
+    {
+      const dispAt = wbLant.vertexShader.indexOf("positionLocal.x ="), instAt = wbLant.vertexShader.indexOf("instanceIndex ] * vec4");
+      assert.ok(dispAt >= 0 && instAt > dispAt, "vfx_lantern displaces positionLocal in local space before instanceMatrix");
+    }
   }
 
   // 14. Stage 3 R1: WebGL shader compile/identifier contracts (vfx_smoke/flag/lantern, windPatch ±map, fol alphaTest, clutter sign TSL, twin clone safety)
@@ -1125,6 +1133,33 @@ globalThis.fetch = async (u) => {
     assert.ok(signLocs.length > 0 && signLocs.length <= 14, `clutter sign WGSL fragment inputs <= 14 (got ${signLocs.length})`);
     sc.remove(signInst);
     signMat.dispose();
+
+    // 14e. Async Chùa Cầu lantern placement even after addFrontLanterns() saturates street fronts
+    const { configure: cfgCities } = await import("./cities.js");
+    cfgCities({ base: WEB.href, fetch: globalThis.fetch, search: "", host: "localhost" });
+    const dnScene = new THREE.Scene();
+    const fullFronts = Array.from({ length: 120 }, (_, i) => ({
+      ax: i * 10, ay: 0, bx: i * 10 + 7, by: 0, h: 6, g: 0, style: "house_phoco",
+    }));
+    const dnHooks = vfxSys.build({
+      C: { id: "dn", map: { x: 5391.87, y: 4273.54 }, lmRows: [], places: [] },
+      ground: () => 0,
+      scene: dnScene,
+      bgeo: { kit: fullFronts },
+    });
+    // Wait for async loadLandmarks() inside vfx.js to resolve and rebuild vfxLanterns
+    await new Promise((r) => setTimeout(r, 40));
+    const vfxLant = dnScene.getObjectByName("vfxLanterns");
+    assert.ok(vfxLant && vfxLant.count <= 360, `dn vfxLanterns created with capped count (${vfxLant?.count})`);
+    const ccX = (5445.6056 - 5391.87) * 200, ccY = (4273.54 - 4375.65697) * 200;
+    const m4 = new THREE.Matrix4(), p3 = new THREE.Vector3();
+    let nearChuaCau = 0;
+    for (let i = 0; i < vfxLant.count; i++) {
+      vfxLant.getMatrixAt(i, m4); p3.setFromMatrixPosition(m4);
+      if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) nearChuaCau++;
+    }
+    assert.ok(nearChuaCau >= 20, `async Chùa Cầu must still receive >= 20 lanterns when fronts saturate cap (got ${nearChuaCau})`);
+    dnHooks.dispose?.();
   }
 }
 

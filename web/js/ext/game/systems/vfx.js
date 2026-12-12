@@ -380,7 +380,28 @@ register("scene", { id: "vfx", order: 978, build(w) {
 
   // 3. Hội An & festival night lanterns (1 draw call)
   let lanternIm = null, lanternGeo = null, lanternMat = null;
-  let lastLit = NIGHT.uLamps.value, lastSyncX = Infinity, lastSyncY = Infinity;
+  let lastLit = NIGHT.uLamps.value, lastPx = 0, lastPy = 0, lastProbeT = -Infinity;
+  const resyncHeights = (px, py) => {
+    if (!lanternIm || !hoianAnchors.length) return;
+    let near = false;
+    for (const [hx, hy] of hoianAnchors) if (Math.hypot(px - hx, py - hy) < 350) { near = true; break; }
+    if (!near) return;
+    let dirty = false;
+    Q4.identity(); S3.set(1, 1, 1);
+    for (let i = 0; i < lanternList.length; i++) {
+      const L = lanternList[i];
+      if (Math.hypot(px - L.x, py - L.y) > 350) continue;
+      const ny = surf(L.x, L.y) + (L.dy ?? 3.4);
+      if (Math.abs(ny - L.z) > 0.05) {
+        L.z = ny;
+        P3.set(L.x, L.z, -L.y);
+        M4.compose(P3, Q4, S3);
+        lanternIm.setMatrixAt(i, M4);
+        dirty = true;
+      }
+    }
+    if (dirty) lanternIm.instanceMatrix.needsUpdate = true;
+  };
   const syncLanternMesh = () => {
     if (!lanternList.length) return;
     if (lanternIm) {
@@ -434,34 +455,23 @@ register("scene", { id: "vfx", order: 978, build(w) {
         if (hoianAnchors.length > before) {
           addAnchorFallbackLanterns(before);
           syncLanternMesh();
-          lastSyncX = Infinity;
+          resyncHeights(lastPx, lastPy);
         }
       }).catch(() => null);
     } catch { /* unconfigured headless test without location */ }
   }
 
   return {
+    follow(px, py) {
+      lastPx = px; lastPy = py;
+      resyncHeights(px, py);
+    },
     view(px, py) {
-      if (!lanternIm || !hoianAnchors.length) return;
-      if (Math.hypot(px - lastSyncX, py - lastSyncY) < 8) return;
-      let near = false;
-      for (const [hx, hy] of hoianAnchors) if (Math.hypot(px - hx, py - hy) < 350) { near = true; break; }
-      if (!near) return;
-      lastSyncX = px; lastSyncY = py;
-      let dirty = false;
-      Q4.identity(); S3.set(1, 1, 1);
-      for (let i = 0; i < lanternList.length; i++) {
-        const L = lanternList[i];
-        const ny = surf(L.x, L.y) + (L.dy ?? 3.4);
-        if (Math.abs(ny - L.z) > 0.15) {
-          L.z = ny;
-          P3.set(L.x, L.z, -L.y);
-          M4.compose(P3, Q4, S3);
-          lanternIm.setMatrixAt(i, M4);
-          dirty = true;
-        }
-      }
-      if (dirty) lanternIm.instanceMatrix.needsUpdate = true;
+      lastPx = px; lastPy = py;
+      resyncHeights(px, py);
+    },
+    update(t) {
+      if (t - lastProbeT >= 0.4) { lastProbeT = t; resyncHeights(lastPx, lastPy); }
     },
     setDay(d) {
       lastLit = d?.lit ?? NIGHT.uLamps.value;

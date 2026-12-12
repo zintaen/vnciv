@@ -1142,9 +1142,11 @@ globalThis.fetch = async (u) => {
     const fullFronts = Array.from({ length: 120 }, (_, i) => ({
       ax: i * 10, ay: 0, bx: i * 10 + 7, by: 0, h: 6, g: 0, style: "house_phoco",
     }));
+    let surfH = 0;
     const dnHooks = vfxSys.build({
       C: { id: "dn", map: dnJson.map, origin: dnJson.origin, half_m: dnJson.half_m, lmRows: [], places: [] },
       ground: () => 0,
+      surface: () => surfH,
       scene: dnScene,
       bgeo: { kit: fullFronts },
     });
@@ -1160,6 +1162,16 @@ globalThis.fetch = async (u) => {
       if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) nearChuaCau++;
     }
     assert.ok(nearChuaCau >= 20, `async Chùa Cầu must place >= 20 lanterns within 20 m of frame-projected [10568.1, -20458.4] (got ${nearChuaCau})`);
+    // Simulate player moving off-square to Chùa Cầu before stream terrain pumps, then terrain rising to 5.02 m
+    dnHooks.follow?.(ccX, ccY);
+    surfH = 5.02;
+    dnHooks.update?.(1.0);
+    let minCcY = Infinity;
+    for (let i = 0; i < vfxLant.count; i++) {
+      vfxLant.getMatrixAt(i, m4); p3.setFromMatrixPosition(m4);
+      if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) minCcY = Math.min(minCcY, p3.y);
+    }
+    assert.ok(minCcY >= 7.5, `Chùa Cầu lantern Y must resync above 5.02 m bridge surface via follow/update (got ${minCcY})`);
     dnHooks.dispose?.();
   }
 }

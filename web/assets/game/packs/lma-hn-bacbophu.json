@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-bacbophu.glb.gz",
-  "bytes": 300562,
+  "bytes": 300844,
   "glb_bytes": 1395584,
   "assets": [
    "lma_bacbophu"
@@ -253,7 +253,7 @@
      "file": "lma-hn-bacbophu.glb.gz",
      "tris": 16479,
      "verts": 29399,
-     "bytes": 300562,
+     "bytes": 300844,
      "screen": 0.25
     },
     {
@@ -261,7 +261,7 @@
      "file": "lod/lma-hn-bacbophu-l1.glb.gz",
      "tris": 8239,
      "verts": 16816,
-     "bytes": 245980,
+     "bytes": 246233,
      "screen": 0.1
     },
     {
@@ -269,7 +269,7 @@
      "file": "lod/lma-hn-bacbophu-l2.glb.gz",
      "tris": 3295,
      "verts": 7493,
-     "bytes": 115897,
+     "bytes": 116034,
      "screen": 0.04
     },
     {
@@ -277,7 +277,7 @@
      "file": "lod/lma-hn-bacbophu-l3.glb.gz",
      "tris": 327,
      "verts": 595,
-     "bytes": 10038,
+     "bytes": 10068,
      "screen": 0
     }
    ]

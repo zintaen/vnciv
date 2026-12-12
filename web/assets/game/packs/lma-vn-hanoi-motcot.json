@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-motcot.glb.gz",
-  "bytes": 77891,
+  "bytes": 77894,
   "glb_bytes": 321616,
   "assets": [
    "lma_motcot"
@@ -232,7 +232,7 @@
      "file": "lma-vn-hanoi-motcot.glb.gz",
      "tris": 5592,
      "verts": 6478,
-     "bytes": 77891,
+     "bytes": 77894,
      "screen": 0.25
     },
     {
@@ -240,7 +240,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l1.glb.gz",
      "tris": 2796,
      "verts": 4263,
-     "bytes": 60811,
+     "bytes": 60819,
      "screen": 0.1
     },
     {
@@ -248,7 +248,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l2.glb.gz",
      "tris": 1118,
      "verts": 1795,
-     "bytes": 29961,
+     "bytes": 29964,
      "screen": 0.04
     },
     {

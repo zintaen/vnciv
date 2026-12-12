@@ -197,60 +197,127 @@ function facade(kind, px, seed) {
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
     const X = col * px, Y = (7 - row) * px; // canvas y down; texture v up
     const R = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(X + a * q, Y + b * q, w * q, h * q); };
+    const C = (cx, cy, rad, f) => {
+      x.fillStyle = f; x.beginPath(); x.arc(X + cx * q, Y + cy * q, rad * q, 0, 6.2832); x.fill();
+    };
     const lit = (a, b, w, h, on) => { if (on) { const v = r(); y.fillStyle = v < 0.2 ? "#ffd7a0" : v < 0.55 ? "#ffbf6a" : v < 0.8 ? "#d99a55" : "#a87443"; y.fillRect(X + a * q, Y + b * q, w * q, h * q); } }; // (bright, warm, curtained, dim: one draw of the seed as before)
+    const mottle = (baseCol, nPatches = 4) => {
+      R(0, 0, 32, 32, baseCol);
+      for (let m = 0; m < nPatches; m++) {
+        const mx = r() * 22, my = r() * 22, mw = 5 + r() * 10, mh = 4 + r() * 9;
+        R(mx, my, mw, mh, r() < 0.5 ? "rgba(130,115,92,0.055)" : "rgba(255,250,240,0.06)");
+      }
+    };
+    const drip = (dx, dy, dw, dh, str = 0.09) => {
+      R(dx, dy, dw, dh, `rgba(74,66,54,${str.toFixed(3)})`);
+      R(dx + dw * 0.2, dy, Math.max(0.35, dw * 0.5), dh * 1.45, `rgba(62,56,46,${(str * 0.65).toFixed(3)})`);
+    };
+    const baseDamp = () => {
+      if (row !== 0) return;
+      for (let k = 0; k < 8; k++) {
+        const bx = k * 4, bh = 2.5 + r() * 4.5;
+        R(bx, 32 - bh, 4, bh, r() < 0.55 ? "rgba(72,76,56,0.14)" : "rgba(88,78,62,0.12)");
+        setBox(X, Y, bx, 32 - bh, 4, bh, 0.51, 0, 0.94, 0);
+      }
+      R(0, 30.2, 32, 1.8, "rgba(58,62,44,0.18)");
+    };
     const night = r() < (kind === "glass" ? 0.42 : 0.5);
     if (kind === "shop") { // a nhà ống front: one tile = the whole width of the house
-      R(0, 0, 32, 32, "#f6f1e6");
+      mottle("#f5f0e5", 5);
       setBox(X, Y, 0, 30, 32, 2, 0.46, 0, 0.88, 0);
       if (row === 0) { // the shop: an open front or a rolled shutter, under the awning line
+        R(0, 7.2, 32, 1.8, "#d9d1c2"); setBox(X, Y, 0, 7.2, 32, 1.8, 0.78, 0, 0.84, 0);
+        R(0, 9, 32, 0.8, "rgba(35,30,24,0.28)");
         const open = r() < 0.65;
-        R(2, 9, 28, 23, open ? "#3a2f28" : "#a7a29a");
+        R(2, 9, 28, 23, open ? "#2e241e" : "#a8a39b");
         if (open) {
-          setBox(X, Y, 2, 9, 28, 23, 0.12, 0.72, 0.35, 0.05);
-          R(4, 14, 8, 14, ["#e8c35a", "#c0392b", "#5aa0d8", "#7bbf6a"][col % 4]);
-          R(14, 18, 12, 10, "#d9cdb8");
-          lit(2, 9, 28, 23, true);
+          setBox(X, Y, 2, 9, 28, 23, 0.12, 0.72, 0.32, 0.06);
+          R(2, 9, 28, 2.2, "#1c1511"); // deep upper lintel shadow
+          R(3, 12, 10, 1.4, "#f4eedc"); // interior lit sign strip
+          R(2, 9, 1.2, 23, "#c4bcb0"); R(28.8, 9, 1.2, 23, "#c4bcb0"); // frame pilasters
+          setBox(X, Y, 2, 9, 1.2, 23, 0.72, 0, 0.65, 0.25); setBox(X, Y, 28.8, 9, 1.2, 23, 0.72, 0, 0.65, 0.25);
+          R(4.5, 14.5, 7.5, 13.5, ["#e8c35a", "#c0392b", "#5aa0d8", "#7bbf6a"][col % 4]);
+          R(5.5, 16, 5.5, 4, "rgba(255,255,255,0.18)");
+          R(14, 18, 12, 10.5, "#d9cdb8");
+          R(14.5, 19, 11, 2.5, "#e6dcc8");
+          R(2, 29.5, 28, 2.5, "#9c9487");
+          lit(3, 9.5, 26, 20, true);
         } else {
-          setBox(X, Y, 2, 9, 28, 23, 0.65, 0, 0.44, 0.65);
-          for (let k = 0; k < 7; k++) { R(2, 10 + k * 3, 28, 1, "#8d887f"); setBox(X, Y, 2, 10 + k * 3, 28, 1, 0.52, 0, 0.50, 0.60); }
+          setBox(X, Y, 2, 9, 28, 23, 0.66, 0, 0.42, 0.72);
+          R(2, 9, 1.2, 23, "#7c7770"); R(28.8, 9, 1.2, 23, "#7c7770"); // shutter guide rails
+          R(2, 9, 28, 2.2, "#8f8a81"); setBox(X, Y, 2, 9, 28, 2.2, 0.78, 0, 0.46, 0.68); // shutter box
+          for (let k = 0; k < 13; k++) {
+            const sy = 11.4 + k * 1.5;
+            R(3.2, sy, 25.6, 0.75, "#bab5ac");
+            R(3.2, sy + 0.75, 25.6, 0.55, "#827d74");
+            setBox(X, Y, 3.2, sy, 25.6, 0.75, 0.70, 0, 0.38, 0.74);
+            setBox(X, Y, 3.2, sy + 0.75, 25.6, 0.55, 0.54, 0, 0.52, 0.62);
+          }
+          R(13.5, 27.5, 5, 2.2, "#4a4742"); // central lock plate
         }
         R(0, 30, 32, 2, "#9e978a");
         setBox(X, Y, 0, 30, 32, 2, 0.72, 0, 0.86, 0);
+        baseDamp();
       } else {
         const style = (col + row * 3) % 4;
-        R(0, 30, 32, 2, "#00000018");
+        R(0, 30, 32, 2, "rgba(0,0,0,0.09)");
         if (style === 0) { // window + balcony rail
-          R(6, 6, 20, 18, "#7393a3"); setBox(X, Y, 6, 6, 20, 18, 0.14, 1.0, 0.09, 0.15);
-          R(15, 6, 2, 18, "#e9e2d2"); setBox(X, Y, 15, 6, 2, 18, 0.70, 0, 0.65, 0.0);
-          lit(6, 6, 20, 18, night);
-          R(3, 21, 26, 2, "#56606a"); setBox(X, Y, 3, 21, 26, 2, 0.85, 0, 0.46, 0.82);
-          for (let k = 0; k < 7; k++) { R(4 + k * 4, 23, 1, 7, "#56606a"); setBox(X, Y, 4 + k * 4, 23, 1, 7, 0.82, 0, 0.46, 0.82); }
+          R(5.5, 5.2, 21, 1.2, "#dfd7c6"); setBox(X, Y, 5.5, 5.2, 21, 1.2, 0.76, 0, 0.84, 0);
+          R(6, 6.4, 20, 17.6, "#6f8f9f"); setBox(X, Y, 6, 6.4, 20, 17.6, 0.14, 1.0, 0.08, 0.15);
+          R(7, 7.2, 4, 15, "rgba(255,255,255,0.10)");
+          R(6, 6.4, 20, 1.0, "#e9e2d2"); R(6, 6.4, 1.0, 17.6, "#e9e2d2"); R(25, 6.4, 1.0, 17.6, "#e9e2d2");
+          R(15.3, 6.4, 1.4, 17.6, "#e9e2d2"); setBox(X, Y, 15.3, 6.4, 1.4, 17.6, 0.70, 0, 0.65, 0.0);
+          R(6, 14.5, 20, 0.9, "#e9e2d2"); setBox(X, Y, 6, 14.5, 20, 0.9, 0.68, 0, 0.65, 0.0);
+          lit(6.5, 7, 19, 16.5, night);
+          R(3, 21, 26, 1.4, "#4b555f"); setBox(X, Y, 3, 21, 26, 1.4, 0.86, 0, 0.44, 0.82);
+          R(3, 25.2, 26, 0.8, "#56606a");
+          for (let k = 0; k < 11; k++) { R(3.8 + k * 2.4, 22.4, 0.75, 6.8, "#4b555f"); setBox(X, Y, 3.8 + k * 2.4, 22.4, 0.75, 6.8, 0.82, 0, 0.46, 0.82); }
           R(3, 29, 26, 2, "#c9c1b0"); setBox(X, Y, 3, 29, 26, 2, 0.86, 0, 0.82, 0.0);
-        } else if (style === 1) { // green shutters (cửa chớp)
-          R(5, 4, 9, 20, "#2f6a58"); R(18, 4, 9, 20, "#2f6a58");
-          setBox(X, Y, 5, 4, 9, 20, 0.68, 0, 0.68, 0); setBox(X, Y, 18, 4, 9, 20, 0.68, 0, 0.68, 0);
-          R(9, 4, 1, 20, "#24503f"); R(22, 4, 1, 20, "#24503f");
-          for (let s = 5; s < 23; s += 2) { setBox(X, Y, 6, s, 7, 1, 0.78, 0, 0.70, 0); setBox(X, Y, 19, s, 7, 1, 0.78, 0, 0.70, 0); }
-          setBox(X, Y, 14, 4, 4, 20, 0.14, 1.0, 0.09, 0.15);
-          lit(14, 4, 4, 20, night);
-          R(3, 24, 26, 2, "#b7ae9c"); setBox(X, Y, 3, 24, 26, 2, 0.85, 0, 0.84, 0);
-        } else if (style === 2) { // glass door + parapet + AC unit
-          R(4, 5, 24, 17, "#86a6b4"); setBox(X, Y, 4, 5, 24, 17, 0.14, 1.0, 0.08, 0.15);
-          R(4, 5, 24, 2, "#e9e2d2"); setBox(X, Y, 4, 5, 24, 2, 0.74, 0, 0.75, 0);
-          lit(4, 7, 24, 15, night);
+          drip(4, 30.8, 1.5, 1.2, 0.08); drip(25, 30.8, 1.2, 1.2, 0.07);
+        } else if (style === 1) { // green louvered shutters (cửa chớp)
+          R(4.5, 3, 23, 1.4, "#dcd4c3"); setBox(X, Y, 4.5, 3, 23, 1.4, 0.78, 0, 0.84, 0);
+          R(5, 4.4, 9, 19.6, "#2d6856"); R(18, 4.4, 9, 19.6, "#2d6856");
+          setBox(X, Y, 5, 4.4, 9, 19.6, 0.68, 0, 0.68, 0); setBox(X, Y, 18, 4.4, 9, 19.6, 0.68, 0, 0.68, 0);
+          R(5, 4.4, 1.1, 19.6, "#235042"); R(12.9, 4.4, 1.1, 19.6, "#235042");
+          R(18, 4.4, 1.1, 19.6, "#235042"); R(25.9, 4.4, 1.1, 19.6, "#235042");
+          for (let s = 5.4; s < 23.0; s += 1.6) {
+            R(6.1, s, 6.8, 0.75, "#3b7b67"); R(6.1, s + 0.75, 6.8, 0.5, "#1f493c");
+            R(19.1, s, 6.8, 0.75, "#3b7b67"); R(19.1, s + 0.75, 6.8, 0.5, "#1f493c");
+            setBox(X, Y, 6.1, s, 6.8, 0.8, 0.78, 0, 0.68, 0); setBox(X, Y, 19.1, s, 6.8, 0.8, 0.78, 0, 0.68, 0);
+          }
+          R(14, 4.4, 4, 19.6, "#5c7785"); setBox(X, Y, 14, 4.4, 4, 19.6, 0.14, 1.0, 0.09, 0.15);
+          lit(14, 4.4, 4, 19.6, night);
+          R(3, 24, 26, 2, "#b7ae9c"); setBox(X, Y, 3, 24, 26, 2, 0.86, 0, 0.84, 0);
+          drip(3.8, 26, 1.2, 4.2, 0.11); drip(26.5, 26, 1.4, 3.8, 0.09);
+        } else if (style === 2) { // glass door + parapet + detailed AC unit
+          R(4, 5, 24, 17, "#7d9dad"); setBox(X, Y, 4, 5, 24, 17, 0.14, 1.0, 0.08, 0.15);
+          R(4, 5, 24, 1.8, "#e9e2d2"); setBox(X, Y, 4, 5, 24, 1.8, 0.74, 0, 0.75, 0);
+          R(15.4, 6.8, 1.2, 15.2, "#d8d1c2"); setBox(X, Y, 15.4, 6.8, 1.2, 15.2, 0.72, 0, 0.55, 0.35);
+          R(5, 7.5, 4, 12, "rgba(255,255,255,0.11)");
+          lit(4, 6.8, 24, 15.2, night);
           R(2, 22, 28, 8, "#e0d6c4"); setBox(X, Y, 2, 22, 28, 8, 0.78, 0, 0.85, 0);
-          R(4, 24, 6, 4, "#bdbdb6"); setBox(X, Y, 4, 24, 6, 4, 0.92, 0, 0.45, 0.55);
-        } else { // window with a grille
-          R(8, 6, 16, 16, "#7a95a2"); setBox(X, Y, 8, 6, 16, 16, 0.14, 1.0, 0.09, 0.15);
-          R(8, 13, 16, 1, "#e9e2d2"); setBox(X, Y, 8, 13, 16, 1, 0.68, 0, 0.65, 0);
-          lit(8, 6, 16, 16, night);
+          R(2, 21.4, 28, 0.9, "#cfc5b2");
+          // Outdoor AC unit with fan grille & copper pipe
+          R(4, 23.6, 6.8, 4.6, "#c2c1ba"); setBox(X, Y, 4, 23.6, 6.8, 4.6, 0.92, 0, 0.44, 0.58);
+          C(6.3, 25.9, 1.75, "#3a3e42"); C(6.3, 25.9, 1.15, "#262a2e");
+          R(8.6, 24.4, 1.6, 2.8, "#94948d");
+          R(10.8, 26.8, 1.2, 2.8, "#565a5e");
+          drip(5.5, 28.2, 1.2, 2.8, 0.14);
+        } else { // window with decorative security grille
           R(6, 4, 20, 2, "#c7bba5"); setBox(X, Y, 6, 4, 20, 2, 0.82, 0, 0.82, 0);
-          for (let k = 0; k < 5; k++) { R(9 + k * 3.5, 6, 1, 16, "#2a2622"); setBox(X, Y, 9 + k * 3.5, 6, 1, 16, 0.84, 0, 0.45, 0.85); }
+          R(8, 6, 16, 16, "#75909d"); setBox(X, Y, 8, 6, 16, 16, 0.14, 1.0, 0.09, 0.15);
+          R(8, 13.3, 16, 0.9, "#e9e2d2"); setBox(X, Y, 8, 13.3, 16, 0.9, 0.68, 0, 0.65, 0);
+          R(15.5, 6, 1.0, 16, "#e9e2d2"); setBox(X, Y, 15.5, 6, 1.0, 16, 0.68, 0, 0.65, 0);
+          lit(8, 6, 16, 16, night);
+          R(7, 22, 18, 1.6, "#cfc4b0"); setBox(X, Y, 7, 22, 18, 1.6, 0.82, 0, 0.84, 0);
+          for (let k = 0; k < 7; k++) { R(8.8 + k * 2.35, 6, 0.7, 16, "#2c2824"); setBox(X, Y, 8.8 + k * 2.35, 6, 0.7, 16, 0.84, 0, 0.45, 0.85); }
+          R(8, 10, 16, 0.6, "#2c2824"); R(8, 18, 16, 0.6, "#2c2824");
+          drip(8, 23.6, 1.2, 4.2, 0.10); drip(22.5, 23.6, 1.2, 3.6, 0.09);
         }
       }
     } else if (kind === "plain") { // side and back walls: warm lime-wash plaster, base plinth, floor ledges, casement windows & bông gió
       const tones = ["#f4efe4", "#eee7d8", "#f1ead9", "#e9e2d2", "#f6f0e3"];
-      R(0, 0, 32, 32, tones[(row * 5 + col * 3 + Math.floor(r() * 5)) % tones.length]);
+      mottle(tones[(row * 5 + col * 3 + Math.floor(r() * 5)) % tones.length], 5);
       if (r() < 0.45) {
         const px0 = r() * 20, py0 = 4 + r() * 18, pw = 6 + r() * 7, ph = 2 + r() * 4;
         R(px0, py0, pw, ph, "#e3dccd");
@@ -259,21 +326,28 @@ function facade(kind, px, seed) {
       if (row === 0) { // weathered cement/stone base plinth
         R(0, 25, 32, 7, "#cfc8ba"); setBox(X, Y, 0, 25, 32, 7, 0.62, 0, 0.92, 0);
         R(0, 24, 32, 1, "#b8b0a1"); setBox(X, Y, 0, 24, 32, 1, 0.72, 0, 0.88, 0);
+        baseDamp();
       }
       R(0, 0, 32, 1.5, "#e6dfd1"); setBox(X, Y, 0, 0, 32, 1.5, 0.68, 0, 0.86, 0);
       if (r() < 0.64) {
         if (r() < 0.65) { // recessed casement window with sill and lintel
-          R(10, 7, 12, 2, "#dfd7c6"); setBox(X, Y, 10, 7, 12, 2, 0.74, 0, 0.86, 0);
-          R(11, 9, 10, 10, "#758f9b"); setBox(X, Y, 11, 9, 10, 10, 0.14, 1.0, 0.10, 0.14);
+          R(10, 7, 12, 2, "#dfd7c6"); setBox(X, Y, 10, 7, 12, 2, 0.76, 0, 0.86, 0);
+          R(11, 9, 10, 10, "#6f8a96"); setBox(X, Y, 11, 9, 10, 10, 0.14, 1.0, 0.09, 0.14);
+          R(11.6, 9.6, 2.2, 8, "rgba(255,255,255,0.09)");
           R(15.5, 9, 1, 10, "#dcd5c5"); setBox(X, Y, 15.5, 9, 1, 10, 0.70, 0, 0.65, 0.2);
-          R(10, 19, 12, 2, "#d4ccb9"); setBox(X, Y, 10, 19, 12, 2, 0.80, 0, 0.84, 0);
+          R(11, 13.6, 10, 0.75, "#dcd5c5");
+          R(10, 19, 12, 2, "#d4ccb9"); setBox(X, Y, 10, 19, 12, 2, 0.82, 0, 0.84, 0);
           lit(11, 9, 10, 10, night && r() < 0.55);
+          drip(10.5, 21, 1.1, 4.5, 0.10); drip(20.4, 21, 1.0, 3.8, 0.08);
         } else { // perforated ventilation blocks (bông gió)
           R(8, 9, 16, 8, "#d9d1c0"); setBox(X, Y, 8, 9, 16, 8, 0.68, 0, 0.86, 0);
           for (let gx = 0; gx < 4; gx++) for (let gy = 0; gy < 2; gy++) {
-            R(9.5 + gx * 3.5, 10.5 + gy * 3, 2, 2, "#4d5559");
-            setBox(X, Y, 9.5 + gx * 3.5, 10.5 + gy * 3, 2, 2, 0.18, 0.35, 0.45, 0);
+            const bx = 9.5 + gx * 3.5, by = 10.5 + gy * 3;
+            R(bx, by, 2.1, 2.1, "#454d52");
+            R(bx + 0.6, by, 0.9, 2.1, "#9a9386"); R(bx, by + 0.6, 2.1, 0.9, "#9a9386");
+            setBox(X, Y, bx, by, 2.1, 2.1, 0.18, 0.35, 0.45, 0);
           }
+          drip(8.5, 17, 1.2, 4.0, 0.09);
         }
       } else if (r() < 0.5) {
         const jx = 4 + Math.floor(r() * 24);
@@ -281,48 +355,74 @@ function facade(kind, px, seed) {
       }
       R(0, 30, 32, 2, "#cfc7b7"); setBox(X, Y, 0, 30, 32, 2, 0.44, 0, 0.92, 0);
     } else if (kind === "house") { // low houses and villas: shuttered windows, a door on the ground floor
-      R(0, 0, 32, 32, "#f5f0e5");
+      mottle("#f5f0e5", 4);
       if (row === 0 && col % 3 === 0) {
-        R(10, 8, 12, 24, "#6b4a2e"); setBox(X, Y, 10, 8, 12, 24, 0.42, 0, 0.68, 0);
-        R(15.5, 8, 1, 24, "#4a3220"); setBox(X, Y, 15.5, 8, 1, 24, 0.36, 0, 0.72, 0);
-        setBox(X, Y, 11, 9, 10, 4, 0.15, 1.0, 0.10, 0.12);
+        R(9, 6.5, 14, 1.5, "#dfd7c4"); setBox(X, Y, 9, 6.5, 14, 1.5, 0.78, 0, 0.84, 0);
+        R(10, 8, 12, 24, "#6b4a2e"); setBox(X, Y, 10, 8, 12, 24, 0.44, 0, 0.66, 0);
+        R(10.8, 14, 4.2, 6, "#5c3e25"); R(17, 14, 4.2, 6, "#5c3e25");
+        R(10.8, 22, 4.2, 7.5, "#5c3e25"); R(17, 22, 4.2, 7.5, "#5c3e25");
+        R(15.4, 8, 1.2, 24, "#4a3220"); setBox(X, Y, 15.4, 8, 1.2, 24, 0.36, 0, 0.72, 0);
+        R(14.6, 19.5, 0.7, 1.6, "#c9a55b"); R(16.7, 19.5, 0.7, 1.6, "#c9a55b"); // brass handles
+        R(11, 9, 10, 4, "#7590a0"); setBox(X, Y, 11, 9, 10, 4, 0.15, 1.0, 0.10, 0.12);
+        R(13.5, 9, 0.7, 4, "#dfd6c5"); R(17.8, 9, 0.7, 4, "#dfd6c5");
         lit(11, 9, 10, 4, night);
+        baseDamp();
       } else {
-        R(9, 7, 14, 16, "#7590a0"); setBox(X, Y, 9, 7, 14, 16, 0.14, 1.0, 0.09, 0.15);
-        R(9, 14, 14, 1, "#e9e2d2"); setBox(X, Y, 9, 14, 14, 1, 0.72, 0, 0.65, 0);
+        R(4.5, 5.2, 23, 1.8, "#ddd4c1"); setBox(X, Y, 4.5, 5.2, 23, 1.8, 0.78, 0, 0.84, 0);
+        R(9, 7, 14, 16, "#7590a0"); setBox(X, Y, 9, 7, 14, 16, 0.14, 1.0, 0.08, 0.15);
+        R(9.8, 7.8, 3, 14, "rgba(255,255,255,0.10)");
+        R(9, 14.3, 14, 1, "#e9e2d2"); setBox(X, Y, 9, 14.3, 14, 1, 0.72, 0, 0.65, 0);
         R(15.5, 7, 1, 16, "#e9e2d2"); setBox(X, Y, 15.5, 7, 1, 16, 0.72, 0, 0.65, 0);
-        R(5, 7, 4, 16, "#3f7a62"); R(23, 7, 4, 16, "#3f7a62");
+        R(5, 7, 4, 16, "#386f58"); R(23, 7, 4, 16, "#386f58");
         setBox(X, Y, 5, 7, 4, 16, 0.74, 0, 0.68, 0); setBox(X, Y, 23, 7, 4, 16, 0.74, 0, 0.68, 0);
+        for (let s = 8; s < 22; s += 1.5) {
+          R(5.6, s, 2.8, 0.7, "#48856c"); R(23.6, s, 2.8, 0.7, "#48856c");
+          setBox(X, Y, 5.6, s, 2.8, 0.7, 0.80, 0, 0.68, 0); setBox(X, Y, 23.6, s, 2.8, 0.7, 0.80, 0, 0.68, 0);
+        }
         lit(9, 7, 14, 16, night);
         R(8, 23, 16, 2, "#d9cfbc"); setBox(X, Y, 8, 23, 16, 2, 0.86, 0, 0.82, 0);
+        drip(8.5, 25, 1.2, 4.0, 0.10); drip(22.2, 25, 1.2, 3.5, 0.08);
+        baseDamp();
       }
-      R(0, 30, 32, 2, "#00000014"); setBox(X, Y, 0, 30, 32, 2, 0.48, 0, 0.88, 0);
+      R(0, 30, 32, 2, "rgba(0,0,0,0.08)"); setBox(X, Y, 0, 30, 32, 2, 0.48, 0, 0.88, 0);
     } else if (kind === "apt") { // apartment blocks: window bands, AC units, balconies
-      R(0, 0, 32, 32, "#efebe3");
+      mottle("#efebe3", 4);
       if (row === 0) {
         R(2, 8, 28, 24, "#5f7783"); setBox(X, Y, 2, 8, 28, 24, 0.14, 1.0, 0.10, 0.15);
+        R(9, 11, 1, 21, "#cfd6d9"); R(22, 11, 1, 21, "#cfd6d9");
         R(2, 8, 28, 3, "#d8cfbe"); setBox(X, Y, 2, 8, 28, 3, 0.82, 0, 0.80, 0);
         lit(2, 11, 28, 21, true);
+        baseDamp();
       } else {
-        R(3, 6, 26, 15, "#7895a5"); setBox(X, Y, 3, 6, 26, 15, 0.14, 1.0, 0.08, 0.15);
-        R(3, 6, 10, 4, "#a9c0cb");
-        R(15.5, 6, 1, 15, "#dcd6ca"); setBox(X, Y, 15.5, 6, 1, 15, 0.72, 0, 0.55, 0.55);
+        R(3, 6, 26, 15, "#7491a1"); setBox(X, Y, 3, 6, 26, 15, 0.14, 1.0, 0.08, 0.15);
+        R(3.8, 6.8, 9, 4.5, "rgba(255,255,255,0.12)");
+        for (const mx of [9.2, 15.5, 21.8]) {
+          R(mx, 6, 0.9, 15, "#dcd6ca"); setBox(X, Y, mx, 6, 0.9, 15, 0.72, 0, 0.52, 0.55);
+        }
         lit(3, 6, 26, 15, night);
         R(2, 21, 28, 3, "#d4ccbd"); setBox(X, Y, 2, 21, 28, 3, 0.86, 0, 0.82, 0);
-        if (r() < 0.45) { R(22, 15, 6, 5, "#c8c8c2"); setBox(X, Y, 22, 15, 6, 5, 0.92, 0, 0.45, 0.55); }
+        if (r() < 0.45) {
+          R(22, 15, 6.4, 5, "#c5c5be"); setBox(X, Y, 22, 15, 6.4, 5, 0.92, 0, 0.45, 0.58);
+          C(24.3, 17.5, 1.6, "#3a3e42");
+          drip(23.5, 20, 1.2, 3.2, 0.12);
+        }
         if (r() < 0.2) R(4, 10, 8, 6, ["#c0392b", "#2e86c1", "#e6b422"][col % 3]);
+        drip(2.6, 24, 1.1, 3.8, 0.08); drip(28, 24, 1.1, 3.4, 0.08);
       }
-      R(0, 30, 32, 2, "#00000014"); setBox(X, Y, 0, 30, 32, 2, 0.48, 0, 0.88, 0);
+      R(0, 30, 32, 2, "rgba(0,0,0,0.08)"); setBox(X, Y, 0, 30, 32, 2, 0.48, 0, 0.88, 0);
     } else { // glass: curtain wall with mullions and spandrels
-      R(0, 0, 32, 32, "#7f9db0");
+      R(0, 0, 32, 32, "#7b99ad");
       const g = 140 + (r() * 30) | 0;
       R(1, 1, 30, 24, `rgb(${g - 60},${g - 25},${g})`);
-      setBox(X, Y, 1, 1, 30, 24, 0.12, 1.0, 0.08, 0.18);
-      R(0, 25, 32, 7, "#b8c6cf"); setBox(X, Y, 0, 25, 32, 7, 0.72, 0, 0.34, 0.72);
-      R(15.5, 0, 1, 32, "#c7d2d9"); setBox(X, Y, 15.5, 0, 1, 32, 0.86, 0, 0.30, 0.82);
+      setBox(X, Y, 1, 1, 30, 24, 0.12, 1.0, 0.07, 0.18);
+      R(1, 12.5, 30, 0.7, "#b6c5ce"); setBox(X, Y, 1, 12.5, 30, 0.7, 0.80, 0, 0.30, 0.82);
+      R(0, 25, 32, 7, "#b4c3cc"); setBox(X, Y, 0, 25, 32, 7, 0.72, 0, 0.34, 0.72);
+      R(0, 25, 32, 0.8, "#8c9ca6");
+      R(15.4, 0, 1.2, 32, "#c7d2d9"); setBox(X, Y, 15.4, 0, 1.2, 32, 0.86, 0, 0.30, 0.82);
       R(0, 0, 1, 32, "#c7d2d9"); setBox(X, Y, 0, 0, 1, 32, 0.86, 0, 0.30, 0.82);
       lit(1, 1, 30, 24, night || row === 0);
-      R(3, 3, 8, 3, "#ffffff22");
+      R(2.5, 2.5, 10, 4, "rgba(255,255,255,0.13)");
+      R(18, 14.5, 8, 3, "rgba(255,255,255,0.09)");
     }
   }
   const t = (cv, cs = SRGBColorSpace) => {
@@ -335,10 +435,32 @@ function facade(kind, px, seed) {
   let builtPbr = null;
   const ensurePbr = () => {
     if (builtPbr) return builtPbr;
-    const H = new Float32Array(S * S).fill(0.55);
+    const H = new Float32Array(S * S);
     const pD = new Uint8Array(S * S * 4);
     const br = Math.round(baseRough * 255);
-    for (let i = 0; i < S * S; i++) { pD[i * 4 + 1] = br; pD[i * 4 + 3] = 255; }
+    // Small 64x64 tileable plaster micro-grain for crisp stucco/lime-wash normal relief at 128-256 px/tile
+    const GN = 64, gH = new Float32Array(GN * GN), gR = new Int8Array(GN * GN);
+    const grng = rng(seed + 77);
+    for (let i = 0; i < GN * GN; i++) {
+      const v = grng() - 0.5;
+      gH[i] = 0.55 + v * 0.032;
+      gR[i] = Math.round(v * 18);
+    }
+    if (kind === "glass") {
+      H.fill(0.55);
+      for (let i = 0; i < S * S; i++) { pD[i * 4 + 1] = br; pD[i * 4 + 3] = 255; }
+    } else {
+      for (let py = 0; py < S; py++) {
+        const gy = (py & 63) * GN, outRow = (S - 1 - py) * S;
+        for (let px2 = 0; px2 < S; px2++) {
+          const gi = gy + (px2 & 63);
+          H[py * S + px2] = gH[gi];
+          const o = (outRow + px2) * 4;
+          pD[o + 1] = Math.max(20, Math.min(250, br + gR[gi]));
+          pD[o + 3] = 255;
+        }
+      }
+    }
     for (let k = 0; k < ops.length; k += 10) {
       const X = ops[k], Y = ops[k + 1], a = ops[k + 2], b = ops[k + 3], w = ops[k + 4], h = ops[k + 5];
       const hVal = ops[k + 6], winMask = ops[k + 7], rough = ops[k + 8], metal = ops[k + 9];

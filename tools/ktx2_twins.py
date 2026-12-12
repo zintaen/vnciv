@@ -26,6 +26,7 @@ LINEAR = {**ALBEDO, "isPerceptual": False, "isSetKTX2SRGBTransferFunc": False}
 ORM = {**LINEAR, "qualityLevel": 255}
 NORMAL = {**LINEAR, "isNormalMap": True, "qualityLevel": 255}
 WORLD_TEX = ("tiles", "glass", "asphalt", "paving", "grass", "roof_ngoi", "roof_ton")
+TRIM_SHEETS = ("heritage", "indochine", "modern", "highland")
 
 ENCODE_JS = """
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -55,6 +56,10 @@ def jobs(tmp: Path):
     yield "arch_trim_albedo.ktx2", [rgba("arch_trim_albedo.webp")], ALBEDO
     yield "arch_trim_normal.ktx2", [rgba("arch_trim_normal.webp")], NORMAL
     yield "arch_trim_orm.ktx2", [rgba("arch_trim_orm.webp")], LINEAR
+    for sheet in TRIM_SHEETS:  # 2048x2048 PBR trim sheets (rows as WebP: glTF flipY=false parity with arch_trim)
+        yield f"trim_{sheet}_albedo.ktx2", [rgba(f"trim_{sheet}_albedo.webp")], ALBEDO
+        yield f"trim_{sheet}_normal.ktx2", [rgba(f"trim_{sheet}_normal.webp")], NORMAL
+        yield f"trim_{sheet}_orm.ktx2", [rgba(f"trim_{sheet}_orm.webp")], ORM
     for name in WORLD_TEX:  # 1024x1024 world & roof PBR triplets (flipY: bottom row first to match WebP flipY=true)
         yield f"{name}_albedo.ktx2", [rgba(f"{name}_albedo.webp")[::-1]], ALBEDO
         yield f"{name}_normal.ktx2", [rgba(f"{name}_normal.webp")[::-1]], NORMAL

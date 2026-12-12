@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-myson.glb.gz",
-  "bytes": 101144,
+  "bytes": 101121,
   "glb_bytes": 552708,
   "assets": [
    "lma_myson"
@@ -385,7 +385,7 @@
      "file": "lma-vn-myson.glb.gz",
      "tris": 7078,
      "verts": 11527,
-     "bytes": 101144,
+     "bytes": 101121,
      "screen": 0.25
     },
     {

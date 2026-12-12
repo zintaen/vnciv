@@ -762,6 +762,83 @@ globalThis.fetch = async (u) => {
     assert.equal(stdTwin.normalMap, tex, "look/shade.js sync propagates normalMap");
     pitchBase.dispose(); glassMat.dispose(); fg.map.dispose(); fg.lit.dispose(); lam.dispose();
   }
+
+  // 10. M1-A: Multi-trim BatchedMesh (lmTrimBatch) floodlight/window sync + WebGPU TSL parity (<= 14 frag inputs, ORM preserved)
+  {
+    const { registered } = await import("./registry.js");
+    const { LM_NIGHT, lmTrimMaterial } = await import("./lmdraw.js");
+    const { RMU, LODU, TRIM_SHEETS } = await import("./assets.js");
+    const A = await import("./assets.js");
+    globalThis.document = undefined;
+    A.configure({ base: WEB.href, fetch: globalThis.fetch });
+    await A.loadPack("lma-hn-cotco_hn");
+    globalThis.document = docMock;
+    const lmSys = registered("scene").find((s) => s.id === "landmarks");
+    const scLm = new Scene(), camLm = new PerspectiveCamera(55, 16 / 9, 0.5, 1000);
+    const hooks = lmSys.build({
+      C: { id: "hn", lmRows: [{ id: 2, name: "Cột cờ Hà Nội", asset: "lma_cotco_hn", x: 0, y: 0 }], landmarks: [], statues: [] },
+      ground: () => 0, ground0: () => 0, scene: scLm, camera: camLm,
+      renderer: { domElement: { clientHeight: 900 }, extensions: { has: () => false } },
+      levelsOn: false, lodTier: "real",
+    });
+    const trimBatchMesh = scLm.children.find((o) => o.name === "lmTrimBatch");
+    assert.ok(trimBatchMesh, "lmTrimBatch BatchedMesh created for trim-sheet landmark");
+    const trimSh = {
+      shaderID: "standard",
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <begin_vertex>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {\n#include <color_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>\n}",
+    };
+    trimBatchMesh.material.onBeforeCompile(trimSh, {});
+    assert.ok(trimSh.uniforms.uLmN === LM_NIGHT && trimSh.uniforms.uLmBatch?.value, "lmTrimBatch shares LM_NIGHT + uLmBatch");
+    assert.ok(trimSh.fragmentShader.includes("vLmF * diffuseColor.rgb * uLmN"), "lmTrimBatch WebGL applies landmark night floodlight");
+    assert.ok(trimSh.fragmentShader.includes("vLmW") && trimSh.fragmentShader.includes("vLmFade"), "lmTrimBatch WebGL applies night windows + fade");
+    const decls = trimSh.vertexShader.match(/\buniform\s+float\s+uLodRest\b/g) || [];
+    assert.ok(decls.length <= 1, `lmTrimBatch declared uLodRest ${decls.length} times`);
+    hooks.dispose?.();
+
+    const mainSig = (src, label) => {
+      const start = src.indexOf("fn main(");
+      const end = src.indexOf(") ->", start);
+      assert.ok(start >= 0 && end > start, `${label} must emit fn main(...) ->`);
+      return src.slice(start, end);
+    };
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const trimTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    trimTex.needsUpdate = true;
+    const gTrim = gBase.clone();
+    gTrim.setAttribute("tangent", new THREE.BufferAttribute(new Float32Array(nV * 4).fill(1), 4));
+    for (const shName of TRIM_SHEETS) {
+      const srcMat = new THREE.MeshStandardMaterial({
+        name: `${shName}_cutout`, side: THREE.DoubleSide, vertexColors: true,
+        map: trimTex, normalMap: trimTex, roughnessMap: trimTex, metalnessMap: trimTex, aoMap: trimTex, alphaTest: 0.45,
+      });
+      const lmMat = lmTrimMaterial(srcMat, { flood: [1, 0.9, 0.7], windows: true }, 25);
+      lmMat.userData.gm.lod = LODU;
+      const lmBatchObj = new THREE.BatchedMesh(4, nV + 4, gTrim.index.count + 4, nodeOf(lmMat));
+      lmBatchObj.addGeometry(gTrim);
+      checkBuild(`M1A-lmTrim-${shName}`, lmBatchObj);
+      sc.add(lmBatchObj);
+      const wb = new THREE.WGSLNodeBuilder(lmBatchObj, makeRenderer(true), sc);
+      wb.material = lmBatchObj.material; wb.camera = cam; wb.build();
+      const locs = mainSig(wb.fragmentShader, `M1A-lmTrim-${shName}`).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(locs.length > 0 && locs.length <= 14, `M1A-lmTrim-${shName} fragment inputs must be <= 14 (got ${locs.length})`);
+      assert.ok(lmBatchObj.material.roughnessNode === null && lmBatchObj.material.metalnessNode === null, `${shName}: ORM roughnessMap/metalnessMap not overridden by rm fallback`);
+      sc.remove(lmBatchObj);
+      srcMat.dispose(); lmMat.dispose();
+    }
+    // Kit trim material preserves roughnessMap/metalnessMap on WebGPU too
+    const kitTrim = holed(new THREE.MeshStandardMaterial({
+      name: "trim_heritage_cutout", side: THREE.DoubleSide, vertexColors: true,
+      map: trimTex, normalMap: trimTex, roughnessMap: trimTex, metalnessMap: trimTex, aoMap: trimTex, alphaTest: 0.45,
+    }), "kit");
+    kitTrim.userData.gm.rm = RMU;
+    kitTrim.userData.gm.lod = LODU;
+    const kitTrimNode = nodeOf(kitTrim);
+    assert.ok(kitTrimNode.roughnessNode === null && kitTrimNode.metalnessNode === null, "kit trim preserves ORM maps on WebGPU");
+    checkBuild("M1A-kitTrim-heritage", new THREE.InstancedMesh(gTrim, kitTrimNode, 1));
+    kitTrim.dispose();
+  }
 }
 
 console.log("shader_contracts ok");

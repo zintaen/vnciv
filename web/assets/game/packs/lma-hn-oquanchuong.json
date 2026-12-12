@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-oquanchuong.glb.gz",
-  "bytes": 87440,
+  "bytes": 87423,
   "glb_bytes": 394592,
   "assets": [
    "lma_oquanchuong"
@@ -173,7 +173,7 @@
      "file": "lma-hn-oquanchuong.glb.gz",
      "tris": 4596,
      "verts": 8272,
-     "bytes": 87440,
+     "bytes": 87423,
      "screen": 0.25
     },
     {
@@ -181,7 +181,7 @@
      "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
      "tris": 2298,
      "verts": 5021,
-     "bytes": 72152,
+     "bytes": 72159,
      "screen": 0.1
     },
     {
@@ -189,7 +189,7 @@
      "file": "lod/lma-hn-oquanchuong-l2.glb.gz",
      "tris": 984,
      "verts": 2313,
-     "bytes": 39090,
+     "bytes": 39098,
      "screen": 0.04
     },
     {
@@ -197,7 +197,7 @@
      "file": "lod/lma-hn-oquanchuong-l3.glb.gz",
      "tris": 468,
      "verts": 1180,
-     "bytes": 21600,
+     "bytes": 21597,
      "screen": 0
     }
    ]

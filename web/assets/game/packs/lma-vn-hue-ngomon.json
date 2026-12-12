@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hue-ngomon.glb.gz",
-  "bytes": 374815,
-  "glb_bytes": 1468172,
+  "bytes": 374667,
+  "glb_bytes": 1468168,
   "assets": [
    "lma_ngomon"
   ]
@@ -226,7 +226,7 @@
      "file": "lma-vn-hue-ngomon.glb.gz",
      "tris": 26792,
      "verts": 29644,
-     "bytes": 374815,
+     "bytes": 374667,
      "screen": 0.25
     },
     {
@@ -234,7 +234,7 @@
      "file": "lod/lma-vn-hue-ngomon-l1.glb.gz",
      "tris": 12690,
      "verts": 14226,
-     "bytes": 215066,
+     "bytes": 215093,
      "screen": 0.1
     },
     {
@@ -242,7 +242,7 @@
      "file": "lod/lma-vn-hue-ngomon-l2.glb.gz",
      "tris": 3206,
      "verts": 3765,
-     "bytes": 64671,
+     "bytes": 64678,
      "screen": 0.04
     },
     {

@@ -63,8 +63,9 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     for (const o of b.blocks) bgeo.blocks.push(o);
     for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
   }
-  const px = 64;
-  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
+  const isClean = w.lodTier === "clean" || occ;
+  const pxFor = (k) => (isClean ? 64 : (k === "shop" || k === "house" ? 256 : 128));
+  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, pxFor(k), s));
   for (const f of kinds) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); }
   const bmats = [];
   bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];

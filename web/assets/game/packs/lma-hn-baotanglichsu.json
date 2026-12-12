@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-baotanglichsu.glb.gz",
-  "bytes": 216057,
-  "glb_bytes": 1440744,
+  "bytes": 216183,
+  "glb_bytes": 1440740,
   "assets": [
    "lma_baotanglichsu"
   ]
@@ -157,7 +157,7 @@
      "file": "lma-hn-baotanglichsu.glb.gz",
      "tris": 15548,
      "verts": 30554,
-     "bytes": 216057,
+     "bytes": 216183,
      "screen": 0.25
     },
     {
@@ -165,7 +165,7 @@
      "file": "lod/lma-hn-baotanglichsu-l1.glb.gz",
      "tris": 7174,
      "verts": 13875,
-     "bytes": 149760,
+     "bytes": 149906,
      "screen": 0.1
     },
     {

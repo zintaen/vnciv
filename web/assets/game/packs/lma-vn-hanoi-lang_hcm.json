@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-  "bytes": 26512,
+  "bytes": 26516,
   "glb_bytes": 103148,
   "assets": [
    "lma_lang_hcm"
@@ -126,7 +126,7 @@
      "file": "lma-vn-hanoi-lang_hcm.glb.gz",
      "tris": 1904,
      "verts": 2016,
-     "bytes": 26512,
+     "bytes": 26516,
      "screen": 0.25
     },
     {
@@ -134,7 +134,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l1.glb.gz",
      "tris": 960,
      "verts": 1952,
-     "bytes": 26312,
+     "bytes": 26318,
      "screen": 0.1
     },
     {

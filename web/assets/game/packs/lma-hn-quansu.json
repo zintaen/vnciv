@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-quansu.glb.gz",
-  "bytes": 211866,
+  "bytes": 212203,
   "glb_bytes": 1030784,
   "assets": [
    "lma_quansu"
@@ -235,7 +235,7 @@
      "file": "lma-hn-quansu.glb.gz",
      "tris": 13348,
      "verts": 21535,
-     "bytes": 211866,
+     "bytes": 212203,
      "screen": 0.25
     },
     {
@@ -243,7 +243,7 @@
      "file": "lod/lma-hn-quansu-l1.glb.gz",
      "tris": 6674,
      "verts": 11565,
-     "bytes": 155676,
+     "bytes": 155834,
      "screen": 0.1
     },
     {
@@ -251,7 +251,7 @@
      "file": "lod/lma-hn-quansu-l2.glb.gz",
      "tris": 2302,
      "verts": 3151,
-     "bytes": 51748,
+     "bytes": 51791,
      "screen": 0.04
     },
     {
@@ -259,7 +259,7 @@
      "file": "lod/lma-hn-quansu-l3.glb.gz",
      "tris": 800,
      "verts": 1321,
-     "bytes": 22100,
+     "bytes": 22132,
      "screen": 0
     }
    ]

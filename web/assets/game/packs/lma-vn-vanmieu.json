@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-vanmieu.glb.gz",
-  "bytes": 645229,
+  "bytes": 644865,
   "glb_bytes": 2407912,
   "assets": [
    "lma_vanmieu"
@@ -368,7 +368,7 @@
      "file": "lma-vn-vanmieu.glb.gz",
      "tris": 38732,
      "verts": 49374,
-     "bytes": 645229,
+     "bytes": 644865,
      "screen": 0.25
     },
     {

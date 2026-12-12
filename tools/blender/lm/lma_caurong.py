@@ -17,11 +17,15 @@
 @landmark("lma_caurong", "dn", "Q5305270", note="Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
           ao_r=6.0, night="flood")
 def lma_caurong(A, L):
-    gold = mat_add("caurong_gold", "#d8981a", 0.45, 0.0, "lacquer")  # the painted steel body
-    fin = mat_add("caurong_fin", "#b8760e", 0.5, 0.0, "lacquer")
-    belly = mat_add("caurong_belly", "#a5650c", 0.55, 0.0, "lacquer")
+    gold = mat_add("caurong_gold", "#d8981a", 0.32, 0.75, "gilt")  # painted metallic steel dragon arches
+    fin = mat_add("caurong_fin", "#b8760e", 0.38, 0.65, "gilt")
+    belly = mat_add("caurong_belly", "#a5650c", 0.42, 0.60, "gilt")
     deck = mat_add("caurong_deck", "#55585a", 0.9, 0.0, "paving")  # asphalt
-    walk = mat_add("caurong_walk", "#b7aa95", 0.85, 0.0)
+    walk = mat_add("caurong_walk", "#b7aa95", 0.85, 0.0, "paving")
+    pier_trim = mat_add("caurong_pier_trim", "#c9c5bc", 0.78, 0.0, "stone")
+    granite_trim = mat_add("caurong_granite_trim", "#c6c0b6", 0.28, 0.05, "paving")
+    inox_trim = mat_add("caurong_inox_trim", "#d0d4d8", 0.22, 0.92, "metal")
+    rail_trim = mat_add("caurong_rail_trim", "#d6dade", 0.45, 0.85, "metal")
     BEAR = radians(88.0)  # the OSM outline's long side
     F = frame(BEAR, -74.8 + 0.0, -1.25 - 1.3)  # main span centre: scene (0, -1.25), the row at (74.8, 1.3)
     A.front = BEAR
@@ -37,25 +41,35 @@ def lma_caurong(A, L):
 
     ST = [z0 + (z1 - z0) * k / 90 for k in range(91)]
 
-    def strip(x0, x1, y0, y1, col):  # a band of the deck's cross-section, following the profile
-        A.add(loft([[(x0, D(z) + y0, z), (x1, D(z) + y0, z), (x1, D(z) + y1, z), (x0, D(z) + y1, z)] for z in ST]), col, F)
+    def strip(x0, x1, y0, y1, col, trim=None, sheet=None):  # a band of the deck's cross-section, following the profile
+        part = loft([[(x0, D(z) + y0, z), (x1, D(z) + y0, z), (x1, D(z) + y1, z), (x0, D(z) + y1, z)] for z in ST])
+        if trim:
+            A.add_trim(part, col, trim, F, sheet=sheet)
+        else:
+            A.add(part, col, F)
     # deck: girder, carriageway, median, walkways with kerbs and railings, lamp posts
-    strip(-18.75, 18.75, -2.2, -0.02, "concrete")
+    strip(-18.75, 18.75, -2.2, -0.02, pier_trim, "son_ngoai_that", "modern")
     strip(-18.5, 18.5, -0.02, 0.0, deck)
-    strip(-3.0, 3.0, 0.0, 0.35, "concrete")
+    strip(-3.0, 3.0, 0.0, 0.35, granite_trim, "gach_op_granite", "modern")
     for s in (1, -1):
-        strip(s * 13.75, s * 18.75, 0.0, 0.25, walk)
-        strip(s * 18.45, s * 18.75, 0.25, 0.7, "concrete")
-        strip(s * 18.56, s * 18.64, 0.88, 0.96, "iron_dark")  # mid-rail (open railing)
-        strip(s * 18.54, s * 18.66, 1.2, 1.3, "iron_grey")
+        strip(s * 13.75, s * 18.75, 0.0, 0.25, granite_trim, "gach_op_granite", "modern")
+        strip(s * 18.45, s * 18.75, 0.25, 0.7, granite_trim, "gach_op_granite", "modern")
+        # cutout wrought/steel balustrade screen + brushed inox top handrail
+        rx = s * 18.6
+        rv = [(rx, D(z) + 0.70, z) for z in ST] + [(rx, D(z) + 1.22, z) for z in ST]
+        ns = len(ST)
+        rf = [(k, k + 1, ns + k + 1, ns + k) if s > 0 else (ns + k, ns + k + 1, k + 1, k) for k in range(ns - 1)]
+        A.add_trim((rv, rf), rail_trim, "lan_can_sat", F, sheet="indochine")
+        strip(s * 18.54, s * 18.66, 1.2, 1.3, inox_trim, "inox", "modern")
         for zz in range(int(z0) + 10, int(z1), 12):
-            A.add(box(0.08, 0.55, 0.08), "iron_dark", F @ M(s * 18.6, D(zz) + 0.97, zz))
+            A.add_trim(box(0.08, 0.55, 0.08), inox_trim, "inox", F @ M(s * 18.6, D(zz) + 0.97, zz), sheet="modern")
         for zz in range(int(z0) + 10, int(z1), 25):
-            A.add(cyl(0.1, 0.14, 9.0, 16), "iron_grey", F @ M(s * 14.0, D(zz) + 4.6, zz))
-            A.add(box(1.4, 0.2, 0.4), "iron_grey", F @ M(s * 13.4, D(zz) + 9.0, zz))
+            A.add_trim(cyl(0.1, 0.14, 9.0, 16), inox_trim, "inox", F @ M(s * 14.0, D(zz) + 4.6, zz), sheet="modern")
+            A.add_trim(box(1.4, 0.2, 0.4), inox_trim, "inox", F @ M(s * 13.4, D(zz) + 9.0, zz), sheet="modern")
     for zp in (-292.0, -228.0, -100.0, 100.0, 228.0, 300.0):  # piers from the river bed to the girder
         h = D(zp) - 2.2 + 6.0
-        A.add(box(30.0, h, 5.0), "concrete", F @ M(0, D(zp) - 2.2 - h / 2, zp))
+        A.add_trim(box(30.0, h, 5.0), pier_trim, "son_ngoai_that", F @ M(0, D(zp) - 2.2 - h / 2, zp), sheet="modern")
+        A.add_trim(box(30.6, 0.9, 5.6), granite_trim, "gach_op_granite", F @ M(0, D(zp) - 2.65, zp), sheet="modern")
 
     # the dragon's body: (z, y) along the median, deck-relative
     def arch(za, zb, rise, n):

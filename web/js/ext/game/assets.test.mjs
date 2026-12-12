@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { LinearSRGBColorSpace, SRGBColorSpace } from "../../vendor/three/three.module.js";
 import * as A from "./assets.js";
 import { registered } from "./registry.js";
 import "./systems/traffic.js";
@@ -37,13 +38,15 @@ for (const [p, v] of Object.entries(kit.packs)) {
   assert.equal(glb.readUInt32LE(8), glb.length);
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
-  const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-");
+  const pbrPack = p === "nhaong" || p === "midrise" || p.startsWith("lma-")
+    || /^(props|nature|regional|trees.*|cover|signals|vehicles.*|boats2|ships|street2|work2|people2|culture.*)$/.test(p);
   if (!pbrPack) {
     assert.ok(!json.images && !json.textures, `${p}: no textures expected`);
   } else {
     const nImg = json.images?.length || 0, nTex = json.textures?.length || 0, nMat = json.materials?.length || 0, nSamp = json.samplers?.length || 0;
     for (const img of json.images || []) {
-      assert.ok(typeof img.uri === "string" && !img.uri.startsWith("/") && !img.uri.includes("..") && !/^data:/i.test(img.uri), `${p}: image uri ${img.uri}`);
+      assert.equal(img.bufferView, undefined, `${p}: image must use external uri, not embedded bufferView`);
+      assert.ok(typeof img.uri === "string" && /^tex\/[a-z0-9_.-]+\.(webp|png|ktx2)$/i.test(img.uri) && !img.uri.includes(".."), `${p}: approved tex/ uri ${img.uri}`);
       assert.ok(file(new URL(`assets/game/${img.uri}`, WEB)).length > 0, `${p}: image file exists ${img.uri}`);
     }
     for (const tex of json.textures || []) {
@@ -147,6 +150,8 @@ for (const [name, m] of Object.entries(kit.assets)) {
         const tx = mat[tk];
         if (!tx) continue;
         assert.ok(tx.isTexture, `${name} ${tk} isTexture`);
+        assert.equal(tx.flipY, false, `${name} ${tk} flipY false`);
+        assert.equal(tx.colorSpace, tk === "map" ? SRGBColorSpace : LinearSRGBColorSpace, `${name} ${tk} colorSpace`);
         if (tx.userData?.uri) assert.ok(file(new URL(`assets/game/${tx.userData.uri}`, WEB)).length > 0, `${name} ${tk} uri ${tx.userData.uri}`);
       }
     }
@@ -217,5 +222,20 @@ console.warn = warn;
   const l1 = A.getAsset("street_lamp@1"), l0 = A.getAsset("street_lamp");
   assert.ok(l1.geometry.index.count < l0.geometry.index.count, "LOD1 is coarser");
   assert.ok(!A.assetNames().some((n) => n.includes("@")));
+}
+// Trim sheets (M1-A): all 5 trim sheets (arch_trim + 4x 2048x2048) have WebP + KTX2 twins and load with flipY=false + proper colorSpace
+for (const sheet of A.TRIM_SHEETS) {
+  const f = A.TRIM_FILES[sheet];
+  for (const k of ["albedo", "normal", "orm"]) {
+    assert.ok(file(new URL(`assets/game/${f[k]}`, WEB)).length > 0, `${sheet} ${k} webp exists`);
+    assert.ok(file(new URL(`assets/game/${f[k].replace(/\.webp$/, ".ktx2")}`, WEB)).length > 0, `${sheet} ${k} ktx2 exists`);
+  }
+  const ts = await A.loadTrimSheet(sheet);
+  assert.equal(ts.albedo.flipY, false);
+  assert.equal(ts.albedo.colorSpace, SRGBColorSpace);
+  assert.equal(ts.normal.flipY, false);
+  assert.equal(ts.normal.colorSpace, LinearSRGBColorSpace);
+  assert.equal(ts.orm.flipY, false);
+  assert.equal(ts.orm.colorSpace, LinearSRGBColorSpace);
 }
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-dn-caurong.glb.gz",
-  "bytes": 267382,
-  "glb_bytes": 716224,
+  "bytes": 474488,
+  "glb_bytes": 1908140,
   "assets": [
    "lma_caurong"
   ]
@@ -82,11 +82,12 @@
      6.9
     ]
    ],
-   "verts": 31880,
-   "tris": 34118,
+   "verts": 38760,
+   "tris": 33102,
    "tint": [],
    "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "dn",
     "key": "Q5305270",
@@ -126,9 +127,9 @@
     ],
     "caurong_belly": [
      "#a5650c",
-     0.55,
-     0.0,
-     "lacquer"
+     0.42,
+     0.6,
+     "gilt"
     ],
     "caurong_deck": [
      "#55585a",
@@ -138,38 +139,38 @@
     ],
     "caurong_fin": [
      "#b8760e",
-     0.5,
-     0.0,
-     "lacquer"
+     0.38,
+     0.65,
+     "gilt"
     ],
     "caurong_gold": [
      "#d8981a",
-     0.45,
-     0.0,
-     "lacquer"
+     0.32,
+     0.75,
+     "gilt"
     ],
-    "caurong_walk": [
-     "#b7aa95",
-     0.85,
-     0.0,
-     "plain"
+    "caurong_granite_trim": [
+     "#c6c0b6",
+     0.28,
+     0.05,
+     "paving"
     ],
-    "concrete": [
-     "#bcb8ae",
-     0.9,
+    "caurong_inox_trim": [
+     "#d0d4d8",
+     0.22,
+     0.92,
+     "metal"
+    ],
+    "caurong_pier_trim": [
+     "#c9c5bc",
+     0.78,
      0.0,
      "stone"
     ],
-    "iron_dark": [
-     "#2e3236",
-     0.5,
-     0.8,
-     "metal"
-    ],
-    "iron_grey": [
-     "#5d646a",
-     0.5,
-     0.8,
+    "caurong_rail_trim": [
+     "#d6dade",
+     0.45,
+     0.85,
      "metal"
     ],
     "lacquer_red": [
@@ -204,33 +205,33 @@
     {
      "level": 0,
      "file": "lma-dn-caurong.glb.gz",
-     "tris": 34118,
-     "verts": 31880,
-     "bytes": 267382,
+     "tris": 33102,
+     "verts": 38760,
+     "bytes": 474488,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-dn-caurong-l1.glb.gz",
-     "tris": 17058,
-     "verts": 12595,
-     "bytes": 129226,
+     "tris": 16551,
+     "verts": 16649,
+     "bytes": 272259,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-dn-caurong-l2.glb.gz",
-     "tris": 6822,
-     "verts": 4748,
-     "bytes": 63546,
+     "tris": 6620,
+     "verts": 6763,
+     "bytes": 133061,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-dn-caurong-l3.glb.gz",
-     "tris": 2046,
-     "verts": 2103,
-     "bytes": 23532,
+     "tris": 1986,
+     "verts": 3536,
+     "bytes": 61881,
      "screen": 0
     }
    ]

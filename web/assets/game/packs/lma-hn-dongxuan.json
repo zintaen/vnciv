@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-dongxuan.glb.gz",
-  "bytes": 70427,
+  "bytes": 70393,
   "glb_bytes": 395556,
   "assets": [
    "lma_dongxuan"
@@ -165,7 +165,7 @@
      "file": "lma-hn-dongxuan.glb.gz",
      "tris": 4720,
      "verts": 8276,
-     "bytes": 70427,
+     "bytes": 70393,
      "screen": 0.25
     },
     {
@@ -173,7 +173,7 @@
      "file": "lod/lma-hn-dongxuan-l1.glb.gz",
      "tris": 2360,
      "verts": 3900,
-     "bytes": 49095,
+     "bytes": 49102,
      "screen": 0.1
     },
     {
@@ -181,7 +181,7 @@
      "file": "lod/lma-hn-dongxuan-l2.glb.gz",
      "tris": 944,
      "verts": 1508,
-     "bytes": 23772,
+     "bytes": 23775,
      "screen": 0.04
     },
     {
@@ -189,7 +189,7 @@
      "file": "lod/lma-hn-dongxuan-l3.glb.gz",
      "tris": 282,
      "verts": 442,
-     "bytes": 7037,
+     "bytes": 7039,
      "screen": 0
     }
    ]

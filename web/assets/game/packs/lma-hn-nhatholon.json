@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-nhatholon.glb.gz",
-  "bytes": 723194,
+  "bytes": 723648,
   "glb_bytes": 3071444,
   "assets": [
    "lma_nhatholon"
@@ -259,7 +259,7 @@
      "file": "lma-hn-nhatholon.glb.gz",
      "tris": 37840,
      "verts": 64575,
-     "bytes": 723194,
+     "bytes": 723648,
      "screen": 0.25
     },
     {
@@ -267,7 +267,7 @@
      "file": "lod/lma-hn-nhatholon-l1.glb.gz",
      "tris": 18920,
      "verts": 34925,
-     "bytes": 517894,
+     "bytes": 518088,
      "screen": 0.1
     },
     {
@@ -275,7 +275,7 @@
      "file": "lod/lma-hn-nhatholon-l2.glb.gz",
      "tris": 7568,
      "verts": 14047,
-     "bytes": 203658,
+     "bytes": 203723,
      "screen": 0.04
     },
     {
@@ -283,7 +283,7 @@
      "file": "lod/lma-hn-nhatholon-l3.glb.gz",
      "tris": 1348,
      "verts": 2464,
-     "bytes": 30956,
+     "bytes": 30985,
      "screen": 0
     }
    ]

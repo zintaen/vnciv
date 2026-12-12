@@ -141,16 +141,16 @@
   },
   "lma-dn-caurong": {
    "file": "lma-dn-caurong.glb.gz",
-   "bytes": 267382,
-   "glb_bytes": 716224,
+   "bytes": 474488,
+   "glb_bytes": 1908140,
    "assets": [
     "lma_caurong"
    ]
   },
   "lma-dn-causonghan": {
    "file": "lma-dn-causonghan.glb.gz",
-   "bytes": 110525,
-   "glb_bytes": 326344,
+   "bytes": 210426,
+   "glb_bytes": 953788,
    "assets": [
     "lma_causonghan"
    ]
@@ -237,7 +237,7 @@
   },
   "lma-hn-bacbophu": {
    "file": "lma-hn-bacbophu.glb.gz",
-   "bytes": 300562,
+   "bytes": 300844,
    "glb_bytes": 1395584,
    "assets": [
     "lma_bacbophu"
@@ -245,7 +245,7 @@
   },
   "lma-hn-baotangcachmang": {
    "file": "lma-hn-baotangcachmang.glb.gz",
-   "bytes": 693007,
+   "bytes": 693532,
    "glb_bytes": 3445316,
    "assets": [
     "lma_baotangcachmang"
@@ -253,15 +253,15 @@
   },
   "lma-hn-baotanglichsu": {
    "file": "lma-hn-baotanglichsu.glb.gz",
-   "bytes": 216057,
-   "glb_bytes": 1440744,
+   "bytes": 216183,
+   "glb_bytes": 1440740,
    "assets": [
     "lma_baotanglichsu"
    ]
   },
   "lma-hn-baotangphunu": {
    "file": "lma-hn-baotangphunu.glb.gz",
-   "bytes": 55166,
+   "bytes": 55211,
    "glb_bytes": 411392,
    "assets": [
     "lma_baotangphunu"
@@ -269,7 +269,7 @@
   },
   "lma-hn-cotco_hn": {
    "file": "lma-hn-cotco_hn.glb.gz",
-   "bytes": 329490,
+   "bytes": 329486,
    "glb_bytes": 1256056,
    "assets": [
     "lma_cotco_hn"
@@ -277,7 +277,7 @@
   },
   "lma-hn-dongxuan": {
    "file": "lma-hn-dongxuan.glb.gz",
-   "bytes": 70427,
+   "bytes": 70393,
    "glb_bytes": 395556,
    "assets": [
     "lma_dongxuan"
@@ -285,7 +285,7 @@
   },
   "lma-hn-hoalo": {
    "file": "lma-hn-hoalo.glb.gz",
-   "bytes": 71521,
+   "bytes": 71676,
    "glb_bytes": 421164,
    "assets": [
     "lma_hoalo"
@@ -293,7 +293,7 @@
   },
   "lma-hn-longbien": {
    "file": "lma-hn-longbien.glb.gz",
-   "bytes": 134247,
+   "bytes": 134142,
    "glb_bytes": 738436,
    "assets": [
     "lma_longbien"
@@ -301,7 +301,7 @@
   },
   "lma-hn-ngocson": {
    "file": "lma-hn-ngocson.glb.gz",
-   "bytes": 405894,
+   "bytes": 405714,
    "glb_bytes": 1189376,
    "assets": [
     "lma_ngocson"
@@ -309,7 +309,7 @@
   },
   "lma-hn-nhahatlon": {
    "file": "lma-hn-nhahatlon.glb.gz",
-   "bytes": 523079,
+   "bytes": 523578,
    "glb_bytes": 2252628,
    "assets": [
     "lma_nhahatlon"
@@ -317,7 +317,7 @@
   },
   "lma-hn-nhathocuabac": {
    "file": "lma-hn-nhathocuabac.glb.gz",
-   "bytes": 397203,
+   "bytes": 397402,
    "glb_bytes": 2466016,
    "assets": [
     "lma_nhathocuabac"
@@ -325,7 +325,7 @@
   },
   "lma-hn-nhathohamlong": {
    "file": "lma-hn-nhathohamlong.glb.gz",
-   "bytes": 170896,
+   "bytes": 170867,
    "glb_bytes": 667440,
    "assets": [
     "lma_nhathohamlong"
@@ -333,7 +333,7 @@
   },
   "lma-hn-nhatholon": {
    "file": "lma-hn-nhatholon.glb.gz",
-   "bytes": 723194,
+   "bytes": 723648,
    "glb_bytes": 3071444,
    "assets": [
     "lma_nhatholon"
@@ -341,7 +341,7 @@
   },
   "lma-hn-oquanchuong": {
    "file": "lma-hn-oquanchuong.glb.gz",
-   "bytes": 87440,
+   "bytes": 87423,
    "glb_bytes": 394592,
    "assets": [
     "lma_oquanchuong"
@@ -349,7 +349,7 @@
   },
   "lma-hn-quansu": {
    "file": "lma-hn-quansu.glb.gz",
-   "bytes": 211866,
+   "bytes": 212203,
    "glb_bytes": 1030784,
    "assets": [
     "lma_quansu"
@@ -357,15 +357,15 @@
   },
   "lma-hn-thapbut": {
    "file": "lma-hn-thapbut.glb.gz",
-   "bytes": 37025,
-   "glb_bytes": 82888,
+   "bytes": 59047,
+   "glb_bytes": 202076,
    "assets": [
     "lma_thapbut"
    ]
   },
   "lma-hn-thaprua": {
    "file": "lma-hn-thaprua.glb.gz",
-   "bytes": 132480,
+   "bytes": 132477,
    "glb_bytes": 712696,
    "assets": [
     "lma_thaprua"
@@ -373,23 +373,23 @@
   },
   "lma-hn-thehuc": {
    "file": "lma-hn-thehuc.glb.gz",
-   "bytes": 88466,
-   "glb_bytes": 218032,
+   "bytes": 147457,
+   "glb_bytes": 542680,
    "assets": [
     "lma_thehuc"
    ]
   },
   "lma-vn-bana": {
    "file": "lma-vn-bana.glb.gz",
-   "bytes": 274198,
-   "glb_bytes": 581456,
+   "bytes": 738103,
+   "glb_bytes": 2359164,
    "assets": [
     "lma_cauvang"
    ]
   },
   "lma-vn-hanoi-lang_hcm": {
    "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-   "bytes": 26512,
+   "bytes": 26516,
    "glb_bytes": 103148,
    "assets": [
     "lma_lang_hcm"
@@ -397,7 +397,7 @@
   },
   "lma-vn-hanoi-motcot": {
    "file": "lma-vn-hanoi-motcot.glb.gz",
-   "bytes": 77891,
+   "bytes": 77894,
    "glb_bytes": 321616,
    "assets": [
     "lma_motcot"
@@ -405,7 +405,7 @@
   },
   "lma-vn-hoian": {
    "file": "lma-vn-hoian.glb.gz",
-   "bytes": 138350,
+   "bytes": 138347,
    "glb_bytes": 472032,
    "assets": [
     "lma_chuacau"
@@ -413,7 +413,7 @@
   },
   "lma-vn-hue-kydai": {
    "file": "lma-vn-hue-kydai.glb.gz",
-   "bytes": 140345,
+   "bytes": 140304,
    "glb_bytes": 476688,
    "assets": [
     "lma_kydai"
@@ -421,15 +421,15 @@
   },
   "lma-vn-hue-ngomon": {
    "file": "lma-vn-hue-ngomon.glb.gz",
-   "bytes": 374815,
-   "glb_bytes": 1468172,
+   "bytes": 374667,
+   "glb_bytes": 1468168,
    "assets": [
     "lma_ngomon"
    ]
   },
   "lma-vn-hue-thienmu": {
    "file": "lma-vn-hue-thienmu.glb.gz",
-   "bytes": 566747,
+   "bytes": 566715,
    "glb_bytes": 2114604,
    "assets": [
     "lma_thienmu"
@@ -437,7 +437,7 @@
   },
   "lma-vn-myson": {
    "file": "lma-vn-myson.glb.gz",
-   "bytes": 101144,
+   "bytes": 101121,
    "glb_bytes": 552708,
    "assets": [
     "lma_myson"
@@ -445,15 +445,15 @@
   },
   "lma-vn-nhatrang": {
    "file": "lma-vn-nhatrang.glb.gz",
-   "bytes": 120649,
-   "glb_bytes": 361060,
+   "bytes": 168141,
+   "glb_bytes": 903804,
    "assets": [
     "lma_ponagar"
    ]
   },
   "lma-vn-vanmieu": {
    "file": "lma-vn-vanmieu.glb.gz",
-   "bytes": 645229,
+   "bytes": 644865,
    "glb_bytes": 2407912,
    "assets": [
     "lma_vanmieu"
@@ -480,8 +480,8 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 237884,
-   "glb_bytes": 744424,
+   "bytes": 1744339,
+   "glb_bytes": 6659244,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
@@ -641,8 +641,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 346452,
-   "glb_bytes": 1172352,
+   "bytes": 1072873,
+   "glb_bytes": 4331228,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -1528,19 +1528,20 @@
   "assembly_hall": {
    "pack": "nature",
    "size": [
-    8.36,
-    6.98,
-    6.34
+    8.41,
+    7.38,
+    6.49
    ],
    "min": [
-    -4.178,
+    -4.205,
     0.0,
-    -3.168
+    -3.118
    ],
-   "verts": 340,
-   "tris": 148,
+   "verts": 7112,
+   "tris": 5166,
    "tint": [],
-   "note": "hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m"
+   "note": "hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m",
+   "pbr": true
   },
   "bamboo_clump": {
    "pack": "trees",
@@ -3673,19 +3674,20 @@
   "caodai_temple": {
    "pack": "nature",
    "size": [
-    7.3,
-    10.2,
-    4.05
+    7.36,
+    11.55,
+    4.75
    ],
    "min": [
-    -3.65,
+    -3.68,
     0.0,
-    -2.0
+    -2.08
    ],
-   "verts": 323,
-   "tris": 226,
+   "verts": 6911,
+   "tris": 3924,
    "tint": [],
-   "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m"
+   "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m",
+   "pbr": true
   },
   "cart_flowers": {
    "pack": "street2",
@@ -3917,19 +3919,20 @@
   "cham_tower": {
    "pack": "nature",
    "size": [
-    6.0,
-    15.95,
-    7.6
+    6.16,
+    16.0,
+    8.05
    ],
    "min": [
-    -3.0,
+    -3.08,
     0.0,
-    -3.0
+    -3.08
    ],
-   "verts": 480,
-   "tris": 242,
+   "verts": 6596,
+   "tris": 3436,
    "tint": [],
-   "note": "tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m"
+   "note": "tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m",
+   "pbr": true
   },
   "chicken": {
    "pack": "animals",
@@ -4014,19 +4017,20 @@
   "choi_vit": {
    "pack": "regional",
    "size": [
-    3.1,
-    3.47,
-    3.4
+    3.06,
+    3.44,
+    3.28
    ],
    "min": [
-    -1.55,
-    -0.03,
-    -1.55
+    -1.53,
+    -0.02,
+    -1.53
    ],
-   "verts": 472,
-   "tris": 236,
+   "verts": 1995,
+   "tris": 2156,
    "tint": [],
    "note": "chòi canh vịt: small thatched hut 2.4 x 2 m on 4 stilts at the field edge, floor 1.2 m, short ladder",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -4073,36 +4077,38 @@
   "church_parish": {
    "pack": "nature",
    "size": [
-    4.64,
-    10.39,
-    9.07
+    4.86,
+    10.72,
+    9.87
    ],
    "min": [
-    -2.32,
+    -2.43,
     0.0,
-    -3.4
+    -3.5
    ],
-   "verts": 338,
-   "tris": 182,
+   "verts": 8045,
+   "tris": 4148,
    "tint": [],
-   "note": "nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m"
+   "note": "nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m",
+   "pbr": true
   },
   "church_small": {
    "pack": "nature",
    "size": [
-    3.2,
-    6.53,
-    6.14
+    3.36,
+    6.61,
+    6.62
    ],
    "min": [
-    -1.6,
+    -1.68,
     0.0,
-    -2.6
+    -2.65
    ],
-   "verts": 154,
-   "tris": 74,
+   "verts": 6991,
+   "tris": 3558,
    "tint": [],
-   "note": "a small parish chapel: one nave, a bell tower with a short spire, ~8 m"
+   "note": "a small parish chapel: one nave, a bell tower with a short spire, ~8 m",
+   "pbr": true
   },
   "co": {
    "pack": "culture-home",
@@ -5045,19 +5051,20 @@
   "dinh_hall": {
    "pack": "nature",
    "size": [
-    11.52,
-    6.43,
-    7.5
+    11.69,
+    6.61,
+    7.73
    ],
    "min": [
-    -5.759,
+    -5.845,
     0.0,
-    -3.75
+    -3.758
    ],
-   "verts": 402,
-   "tris": 188,
+   "verts": 6904,
+   "tris": 5112,
    "tint": [],
-   "note": "đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m"
+   "note": "đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m",
+   "pbr": true
   },
   "dog": {
    "pack": "animals",
@@ -5368,19 +5375,20 @@
   "family_hall": {
    "pack": "nature",
    "size": [
-    8.22,
-    5.0,
-    5.41
+    8.41,
+    5.55,
+    5.59
    ],
    "min": [
-    -4.11,
+    -4.205,
     0.0,
-    -2.705
+    -2.717
    ],
-   "verts": 250,
-   "tris": 116,
+   "verts": 4748,
+   "tris": 3354,
    "tint": [],
-   "note": "nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m"
+   "note": "nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m",
+   "pbr": true
   },
   "fish_cages": {
    "pack": "ships",
@@ -5592,19 +5600,20 @@
   "flag_tower": {
    "pack": "nature",
    "size": [
-    5.35,
-    19.6,
-    5.0
+    5.43,
+    19.75,
+    5.16
    ],
    "min": [
-    -2.5,
+    -2.58,
     0.0,
-    -2.5
+    -2.58
    ],
-   "verts": 281,
-   "tris": 180,
+   "verts": 7378,
+   "tris": 4164,
    "tint": [],
-   "note": "cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m"
+   "note": "cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m",
+   "pbr": true
   },
   "forest_dipterocarp": {
    "pack": "trees3",
@@ -6046,19 +6055,20 @@
   "hindu_gopuram": {
    "pack": "nature",
    "size": [
-    6.2,
-    7.65,
-    5.2
+    6.36,
+    7.5,
+    5.55
    ],
    "min": [
-    -3.1,
+    -3.18,
     0.0,
-    -2.6
+    -2.68
    ],
-   "verts": 360,
-   "tris": 178,
+   "verts": 6844,
+   "tris": 3406,
    "tint": [],
-   "note": "a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m"
+   "note": "a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m",
+   "pbr": true
   },
   "horse": {
    "pack": "animals2",
@@ -6210,21 +6220,22 @@
   "house_ba_gian": {
    "pack": "regional",
    "size": [
-    10.2,
-    4.9,
+    10.23,
+    4.97,
     11.36
    ],
    "min": [
-    -5.1,
+    -5.115,
     0.0,
-    -3.411
+    -3.4
    ],
-   "verts": 2202,
-   "tris": 1100,
+   "verts": 4062,
+   "tris": 2976,
    "tint": [
     1
    ],
    "note": "nhà ba gian Bắc Bộ: 3-bay brick house 9 x 5.4 m, tile roof with ribs and ridge, red-brick sân gạch yard + low wall; paint A = wall",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6258,22 +6269,23 @@
   "house_cap4": {
    "pack": "regional",
    "size": [
-    9.2,
-    5.15,
-    7.41
+    9.23,
+    5.12,
+    7.7
    ],
    "min": [
-    -4.6,
+    -4.615,
     0.0,
-    -3.612
+    -3.6
    ],
-   "verts": 1362,
-   "tris": 684,
+   "verts": 4874,
+   "tris": 3108,
    "tint": [
     1,
     2
    ],
    "note": "nhà cấp 4: single-storey brick house ~9 x 6 m, low gable roof (tôn/tile) with ridge cap, front porch, door, windows with shutters, small blank sign; paint A = wall, paint B = roof",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": null,
@@ -6310,21 +6322,22 @@
   "house_floating": {
    "pack": "regional",
    "size": [
-    10.75,
-    3.85,
+    10.99,
+    3.92,
     5.02
    ],
    "min": [
-    -3.5,
+    -3.715,
     -0.1,
-    -2.509
+    -2.5
    ],
-   "verts": 2200,
-   "tris": 1244,
+   "verts": 3873,
+   "tris": 3624,
    "tint": [
     1
    ],
    "note": "nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish cage beside it; paint A = roof",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6359,21 +6372,22 @@
   "house_hmong": {
    "pack": "regional",
    "size": [
-    12.6,
-    4.5,
-    8.71
+    12.58,
+    4.52,
+    8.69
    ],
    "min": [
-    -6.45,
+    -6.44,
     0.0,
-    -3.561
+    -3.55
    ],
-   "verts": 2322,
-   "tris": 1160,
+   "verts": 5032,
+   "tris": 3212,
    "tint": [
     1
    ],
    "note": "nhà trình tường H'Mông (Hà Giang): low rammed-earth house 9 x 6 m, thick walls, small windows, yin-yang tile roof with tile ribs, stone fence; paint A = earth wall",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6404,19 +6418,20 @@
   "house_mekong": {
    "pack": "regional",
    "size": [
-    8.6,
+    8.28,
     5.92,
-    9.5
+    9.48
    ],
    "min": [
-    -4.3,
+    -4.14,
     0.0,
-    -3.0
+    -2.98
    ],
-   "verts": 1410,
-   "tris": 704,
+   "verts": 3985,
+   "tris": 3964,
    "tint": [],
    "note": "nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6437,21 +6452,22 @@
   "house_phoco": {
    "pack": "regional",
    "size": [
-    13.25,
-    8.04,
-    10.52
+    13.21,
+    7.97,
+    10.5
    ],
    "min": [
-    -6.625,
+    -6.605,
     0.0,
-    -4.909
+    -4.88
    ],
-   "verts": 4986,
-   "tris": 2560,
+   "verts": 7546,
+   "tris": 5940,
    "tint": [
     1
    ],
    "note": "Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, wooden fronts, red lanterns; paint A = wall yellow",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6490,21 +6506,22 @@
   "house_phoco_hn": {
    "pack": "regional",
    "size": [
-    4.6,
-    10.25,
-    13.28
+    4.63,
+    10.32,
+    13.27
    ],
    "min": [
-    -2.3,
+    -2.315,
     0.0,
-    -6.405
+    -6.4
    ],
-   "verts": 2032,
-   "tris": 1016,
+   "verts": 4440,
+   "tris": 2916,
    "tint": [
     1
    ],
    "note": "Hà Nội phố cổ nhà ống: narrow 3-storey tube house 4 x 12 m, balconies with rails, shutters, tiled roof with ribs, shop front + blank sign; paint A = wall colour (ochre/pale yellow)",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6542,19 +6559,20 @@
   "house_rong": {
    "pack": "regional",
    "size": [
-    12.31,
-    19.87,
-    7.37
+    12.34,
+    19.88,
+    7.23
    ],
    "min": [
-    -6.155,
-    -0.054,
-    -2.65
+    -6.171,
+    -0.029,
+    -2.695
    ],
-   "verts": 1648,
-   "tris": 824,
+   "verts": 3942,
+   "tris": 4012,
    "tint": [],
    "note": "nhà rông Ba Na/Gia Rai: communal house on posts, floor 2.6 m, very tall steep 'axe-blade' thatch roof ~19 m, crossed ridge horns, high ladder, 8 x 5 m base",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6579,21 +6597,22 @@
   "house_ruong": {
    "pack": "regional",
    "size": [
-    14.18,
-    7.69,
-    11.05
+    14.33,
+    7.65,
+    11.2
    ],
    "min": [
-    -7.092,
+    -7.167,
     0.0,
-    -4.5
+    -4.57
    ],
-   "verts": 2164,
-   "tris": 1214,
+   "verts": 4372,
+   "tris": 3440,
    "tint": [
     1
    ],
    "note": "nhà rường Huế: timber house 12 x 8 m on a stone plinth, curved-ridge dark tiled roof with tile ribs, columns, porch, screen wall + pots; paint A = roof tile",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6628,21 +6647,22 @@
   "house_stilt": {
    "pack": "regional",
    "size": [
-    11.2,
-    7.91,
-    8.6
+    11.16,
+    7.9,
+    8.34
    ],
    "min": [
-    -5.6,
-    -0.043,
-    -3.8
+    -5.58,
+    -0.025,
+    -3.78
    ],
-   "verts": 4074,
-   "tris": 2060,
+   "verts": 5268,
+   "tris": 5148,
    "tint": [
     1
    ],
    "note": "nhà sàn Thái/Tày: stilt house ~10 x 7 m, floor 1.9 m up, woven bamboo walls, front balcony with rail, hip thatch roof, ladder; paint A = roof",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6681,21 +6701,22 @@
   "house_stilt_long": {
    "pack": "regional",
    "size": [
-    25.2,
-    6.8,
-    9.13
+    24.88,
+    6.81,
+    8.87
    ],
    "min": [
-    -12.6,
-    -0.037,
-    -3.6
+    -12.44,
+    -0.023,
+    -3.58
    ],
-   "verts": 3642,
-   "tris": 1820,
+   "verts": 11881,
+   "tris": 9888,
    "tint": [
     1
    ],
    "note": "nhà dài Ê Đê: long narrow stilt house ~24 x 6 m, floor 1.6 m, woven walls, front veranda + rail, low thatch gable roof with ridge, front stair; paint A = roof",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6735,20 +6756,21 @@
    "pack": "regional",
    "size": [
     9.6,
-    6.66,
-    7.79
+    6.64,
+    7.59
    ],
    "min": [
     -4.8,
-    -0.041,
-    -3.216
+    -0.024,
+    -3.2
    ],
-   "verts": 2466,
-   "tris": 1232,
+   "verts": 4344,
+   "tris": 4128,
    "tint": [
     1
    ],
    "note": "nhà sàn Mường (Hòa Bình): stilt house ~9 x 6 m, floor 1.8 m, woven walls, balcony rail, steep hipped roof with ribs, front stair; paint A = roof",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6783,21 +6805,22 @@
   "house_trinh_tuong": {
    "pack": "regional",
    "size": [
-    10.6,
-    5.5,
-    7.7
+    10.56,
+    5.32,
+    7.8
    ],
    "min": [
-    -5.3,
+    -5.28,
     0.0,
-    -3.8
+    -3.78
    ],
-   "verts": 690,
-   "tris": 356,
+   "verts": 4123,
+   "tris": 2352,
    "tint": [
     1
    ],
    "note": "nhà trình tường Hà Nhì (Y Tý, Lào Cai): rammed-earth house 9 x 6 m, thick earth walls with small windows, thick thatched hip roof; paint A = earth wall",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -6828,22 +6851,23 @@
   "house_tube_new": {
    "pack": "regional",
    "size": [
-    4.6,
-    14.4,
-    13.0
+    4.62,
+    14.77,
+    13.02
    ],
    "min": [
-    -2.3,
+    -2.31,
     0.0,
-    -6.05
+    -6.06
    ],
-   "verts": 2432,
-   "tris": 1228,
+   "verts": 3898,
+   "tris": 2936,
    "tint": [
     1,
     2
    ],
    "note": "nhà ống mới: modern 4-storey tube house 4.5 x 12 m, balconies with rails, door + rolling shutter, windows, blank sign board, flat roof with water tank; paint A = facade, paint B = balcony/trim colour",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": null,
@@ -6880,21 +6904,22 @@
   "house_vuon_nambo": {
    "pack": "regional",
    "size": [
-    15.41,
-    5.75,
-    9.23
+    15.64,
+    5.72,
+    9.2
    ],
    "min": [
-    -7.453,
+    -7.572,
     0.0,
-    -5.12
+    -5.084
    ],
-   "verts": 2754,
-   "tris": 1424,
+   "verts": 4939,
+   "tris": 3640,
    "tint": [
     1
    ],
    "note": "nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; paint A = roof",
+   "pbr": true,
    "life": {
     "cls": "building",
     "regions": [
@@ -7035,19 +7060,20 @@
   "khmer_vihara": {
    "pack": "nature",
    "size": [
-    9.18,
-    9.0,
-    6.0
+    9.41,
+    9.07,
+    6.95
    ],
    "min": [
-    -4.59,
+    -4.705,
     0.0,
-    -3.0
+    -3.08
    ],
-   "verts": 332,
-   "tris": 150,
+   "verts": 9357,
+   "tris": 6040,
    "tint": [],
-   "note": "chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m"
+   "note": "chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m",
+   "pbr": true
   },
   "kiln": {
    "pack": "nature",
@@ -7166,19 +7192,20 @@
   "lighthouse": {
    "pack": "nature",
    "size": [
-    3.4,
-    18.12,
-    3.4
+    3.56,
+    18.18,
+    4.02
    ],
    "min": [
-    -1.7,
-    0,
-    -1.7
+    -1.78,
+    0.0,
+    -1.78
    ],
-   "verts": 405,
-   "tris": 398,
+   "verts": 4525,
+   "tris": 3764,
    "tint": [],
    "note": "hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern",
+   "pbr": true,
    "lights": {
     "beam": [
      [
@@ -8719,11 +8746,12 @@
      6.9
     ]
    ],
-   "verts": 31880,
-   "tris": 34118,
+   "verts": 38760,
+   "tris": 33102,
    "tint": [],
    "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "dn",
     "key": "Q5305270",
@@ -8763,9 +8791,9 @@
     ],
     "caurong_belly": [
      "#a5650c",
-     0.55,
-     0.0,
-     "lacquer"
+     0.42,
+     0.6,
+     "gilt"
     ],
     "caurong_deck": [
      "#55585a",
@@ -8775,38 +8803,38 @@
     ],
     "caurong_fin": [
      "#b8760e",
-     0.5,
-     0.0,
-     "lacquer"
+     0.38,
+     0.65,
+     "gilt"
     ],
     "caurong_gold": [
      "#d8981a",
-     0.45,
-     0.0,
-     "lacquer"
+     0.32,
+     0.75,
+     "gilt"
     ],
-    "caurong_walk": [
-     "#b7aa95",
-     0.85,
-     0.0,
-     "plain"
+    "caurong_granite_trim": [
+     "#c6c0b6",
+     0.28,
+     0.05,
+     "paving"
     ],
-    "concrete": [
-     "#bcb8ae",
-     0.9,
+    "caurong_inox_trim": [
+     "#d0d4d8",
+     0.22,
+     0.92,
+     "metal"
+    ],
+    "caurong_pier_trim": [
+     "#c9c5bc",
+     0.78,
      0.0,
      "stone"
     ],
-    "iron_dark": [
-     "#2e3236",
-     0.5,
-     0.8,
-     "metal"
-    ],
-    "iron_grey": [
-     "#5d646a",
-     0.5,
-     0.8,
+    "caurong_rail_trim": [
+     "#d6dade",
+     0.45,
+     0.85,
      "metal"
     ],
     "lacquer_red": [
@@ -8892,11 +8920,12 @@
      -16.8
     ]
    ],
-   "verts": 15473,
-   "tris": 12886,
+   "verts": 19929,
+   "tris": 12134,
    "tint": [],
    "note": "Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "dn",
     "key": "Q10752400",
@@ -8928,29 +8957,11 @@
     }
    },
    "materials": {
-    "concrete": [
-     "#bcb8ae",
-     0.9,
+    "songhan_conc_trim": [
+     "#c8c4ba",
+     0.8,
      0.0,
      "stone"
-    ],
-    "iron_dark": [
-     "#2e3236",
-     0.5,
-     0.8,
-     "metal"
-    ],
-    "iron_grey": [
-     "#5d646a",
-     0.5,
-     0.8,
-     "metal"
-    ],
-    "paving": [
-     "#bdb29c",
-     0.9,
-     0.0,
-     "paving"
     ],
     "songhan_deck": [
      "#58595a",
@@ -8958,10 +8969,28 @@
      0.0,
      "paving"
     ],
+    "songhan_granite_trim": [
+     "#c2bcb2",
+     0.28,
+     0.05,
+     "paving"
+    ],
+    "songhan_inox_trim": [
+     "#d0d4d8",
+     0.22,
+     0.92,
+     "metal"
+    ],
+    "songhan_rail_trim": [
+     "#d6dade",
+     0.45,
+     0.85,
+     "metal"
+    ],
     "songhan_steel": [
      "#d9dcdc",
-     0.4,
-     0.6,
+     0.32,
+     0.72,
      "metal"
     ],
     "steel": [
@@ -9107,11 +9136,12 @@
      21.9
     ]
    ],
-   "verts": 22144,
+   "verts": 48375,
    "tris": 37616,
    "tint": [],
    "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q55954790",
@@ -9123,8 +9153,8 @@
    },
    "materials": {
     "cv_deck": [
-     "#8a7660",
-     0.8,
+     "#cbb89e",
+     0.68,
      0.0,
      "wood"
     ],
@@ -9134,11 +9164,17 @@
      0.85,
      "gilt"
     ],
+    "cv_gold_trim": [
+     "#e2ad32",
+     0.3,
+     0.88,
+     "gilt"
+    ],
     "cv_hand_crack": [
      "#4e4a42",
      0.95,
      0.0,
-     "plaster"
+     "stone"
     ],
     "cv_hand_moss": [
      "#56623f",
@@ -9147,14 +9183,14 @@
      "moss"
     ],
     "cv_hand_stone": [
-     "#6c675c",
-     0.95,
+     "#787368",
+     0.92,
      0.0,
-     "plaster"
+     "stone"
     ],
     "cv_rock": [
-     "#6a645a",
-     0.95,
+     "#8c8478",
+     0.9,
      0.0,
      "stone"
     ],
@@ -9164,9 +9200,15 @@
      0.7,
      "metal"
     ],
-    "white": [
-     "#f7f7f2",
-     0.6,
+    "cv_steel_trim": [
+     "#8a9298",
+     0.38,
+     0.85,
+     "metal"
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
      0.0,
      "plain"
     ]
@@ -13046,11 +13088,12 @@
      18.0
     ]
    ],
-   "verts": 17577,
+   "verts": 18668,
    "tris": 13064,
    "tint": [],
    "note": "Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q600269",
@@ -13109,6 +13152,18 @@
      0.0,
      "brick"
     ],
+    "pn_brick_trim": [
+     "#d2b0a0",
+     0.9,
+     0.0,
+     "brick"
+    ],
+    "pn_brick_weath_trim": [
+     "#9c8276",
+     0.94,
+     0.0,
+     "brick"
+    ],
     "pn_brick_weathered": [
      "#5a3d31",
      0.95,
@@ -13116,14 +13171,14 @@
      "brick"
     ],
     "pn_paving": [
-     "#857b6c",
-     0.9,
+     "#b0a492",
+     0.86,
      0.0,
      "paving"
     ],
-    "pn_terrace": [
-     "#575249",
-     0.95,
+    "pn_stone_trim": [
+     "#8e867a",
+     0.86,
      0.0,
      "stone"
     ]
@@ -13382,11 +13437,12 @@
      0.9
     ]
    ],
-   "verts": 3522,
+   "verts": 3952,
    "tris": 4156,
    "tint": [],
    "note": "Pen Tower: five-tier stone tower with a brush tip on its rock mound",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Tháp Bút",
@@ -13458,9 +13514,15 @@
      0.0,
      "plain"
     ],
+    "thapbut_da_ong": [
+     "#82746c",
+     0.92,
+     0.0,
+     "brick"
+    ],
     "thapbut_paving_brick": [
-     "#9b6b58",
-     0.9,
+     "#cbb0a2",
+     0.84,
      0.0,
      "paving"
     ],
@@ -13472,7 +13534,7 @@
     ],
     "thapbut_stone": [
      "#9d9a8f",
-     0.9,
+     0.85,
      0.0,
      "stone"
     ],
@@ -13484,7 +13546,7 @@
     ],
     "thapbut_weather": [
      "#6c6a62",
-     0.95,
+     0.92,
      0.0,
      "stone"
     ],
@@ -13640,7 +13702,7 @@
   "lma_thehuc": {
    "pack": "lma-hn-thehuc",
    "size": [
-    51.17,
+    51.96,
     7.25,
     17.45
    ],
@@ -13715,11 +13777,12 @@
      0.9
     ]
    ],
-   "verts": 9587,
-   "tris": 10534,
+   "verts": 10820,
+   "tris": 10586,
    "tint": [],
    "note": "The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q10752403",
@@ -13727,11 +13790,23 @@
     "front": 1.6705
    },
    "materials": {
+    "dainghien_battrang": [
+     "#cfb4a4",
+     0.84,
+     0.0,
+     "paving"
+    ],
     "dainghien_plaster": [
      "#b9ad94",
      0.9,
      0.0,
      "plaster"
+    ],
+    "dainghien_tile_trim": [
+     "#c8a898",
+     0.72,
+     0.0,
+     "tiles"
     ],
     "gilt": [
      "#c99a3a",
@@ -13758,10 +13833,16 @@
      "stone"
     ],
     "thehuc_deck": [
-     "#6e4b32",
-     0.75,
+     "#a68a72",
+     0.68,
      0.0,
      "wood"
+    ],
+    "thehuc_plaque_trim": [
+     "#eae0d8",
+     0.45,
+     0.0,
+     "lacquer"
     ],
     "thehuc_red": [
      "#8c1712",
@@ -13769,11 +13850,11 @@
      0.0,
      "lacquer"
     ],
-    "tile_old": [
-     "#7c4a36",
-     0.8,
+    "thehuc_red_wood": [
+     "#b8382c",
+     0.55,
      0.0,
-     "tiles"
+     "lacquer"
     ]
    },
    "night": "flood"
@@ -14748,19 +14829,20 @@
   "martyrs_cemetery": {
    "pack": "nature",
    "size": [
-    9.0,
-    5.0,
-    8.0
+    9.16,
+    4.93,
+    8.16
    ],
    "min": [
-    -4.5,
+    -4.58,
     0.0,
-    -4.0
+    -4.08
    ],
-   "verts": 1120,
-   "tris": 510,
+   "verts": 6107,
+   "tris": 3180,
    "tint": [],
-   "note": "nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide"
+   "note": "nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide",
+   "pbr": true
   },
   "metro_car": {
    "pack": "culture-rail",
@@ -14786,19 +14868,20 @@
   "mosque_small": {
    "pack": "nature",
    "size": [
-    6.2,
-    7.75,
-    4.67
+    6.44,
+    8.22,
+    5.35
    ],
    "min": [
-    -2.3,
+    -2.48,
     0.0,
-    -2.3
+    -2.48
    ],
-   "verts": 256,
-   "tris": 204,
+   "verts": 5725,
+   "tris": 3154,
    "tint": [],
-   "note": "a small mosque: white block with a green dome and a minaret, ~9 m"
+   "note": "a small mosque: white block with a green dome and a minaret, ~9 m",
+   "pbr": true
   },
   "moto_park_scooter": {
    "pack": "props",
@@ -15181,53 +15264,56 @@
   "old_house": {
    "pack": "nature",
    "size": [
-    7.16,
-    4.4,
-    5.36
+    7.41,
+    5.11,
+    5.43
    ],
    "min": [
-    -3.581,
+    -3.705,
     0.0,
-    -2.678
+    -2.717
    ],
-   "verts": 242,
-   "tris": 116,
+   "verts": 5084,
+   "tris": 3236,
    "tint": [],
-   "note": "nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite)"
+   "note": "nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite)",
+   "pbr": true
   },
   "pagoda_gate_hall": {
    "pack": "nature",
    "size": [
-    11.34,
-    7.45,
-    9.4
+    11.63,
+    7.44,
+    9.66
    ],
    "min": [
-    -4.539,
+    -4.625,
     0.0,
-    -3.3
+    -3.38
    ],
-   "verts": 700,
-   "tris": 332,
+   "verts": 12464,
+   "tris": 7980,
    "tint": [],
-   "note": "chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m"
+   "note": "chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m",
+   "pbr": true
   },
   "pagoda_small": {
    "pack": "nature",
    "size": [
-    5.84,
-    4.46,
-    4.63
+    6.13,
+    4.97,
+    4.98
    ],
    "min": [
-    -2.92,
+    -3.065,
     0.0,
-    -2.314
+    -2.377
    ],
-   "verts": 234,
-   "tris": 112,
+   "verts": 4684,
+   "tris": 3120,
    "tint": [],
-   "note": "a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m"
+   "note": "a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m",
+   "pbr": true
   },
   "palm_areca": {
    "pack": "trees2",
@@ -16088,34 +16174,35 @@
   "royal_tomb": {
    "pack": "nature",
    "size": [
-    8.6,
-    4.1,
-    8.0
+    8.76,
+    4.89,
+    8.55
    ],
    "min": [
-    -4.3,
+    -4.38,
     0.0,
-    -4.0
+    -4.08
    ],
-   "verts": 370,
-   "tris": 192,
+   "verts": 4800,
+   "tris": 3286,
    "tint": [],
-   "note": "lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m"
+   "note": "lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m",
+   "pbr": true
   },
   "rubber_tree_row": {
    "pack": "nature",
    "size": [
-    14.18,
-    15.53,
-    5.29
+    14.27,
+    15.56,
+    5.27
    ],
    "min": [
-    -7.268,
+    -7.043,
     -0.003,
-    -2.717
+    -2.689
    ],
-   "verts": 3432,
-   "tris": 1976,
+   "verts": 4424,
+   "tris": 2648,
    "tint": [],
    "note": "cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m",
    "life": {
@@ -16603,19 +16690,20 @@
   "shrine_small": {
    "pack": "nature",
    "size": [
-    3.2,
-    3.1,
-    2.8
+    3.49,
+    3.6,
+    3.35
    ],
    "min": [
-    -1.601,
+    -1.745,
     0.0,
-    -1.4
+    -1.48
    ],
-   "verts": 186,
-   "tris": 88,
+   "verts": 4189,
+   "tris": 2736,
    "tint": [],
-   "note": "miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m"
+   "note": "miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m",
+   "pbr": true
   },
   "sign_frame_h": {
    "pack": "props",
@@ -17903,19 +17991,20 @@
   "temple_hall": {
    "pack": "nature",
    "size": [
-    7.08,
-    6.2,
-    7.13
+    7.21,
+    7.09,
+    7.79
    ],
    "min": [
-    -3.539,
+    -3.605,
     0.0,
-    -3.632
+    -3.618
    ],
-   "verts": 340,
-   "tris": 148,
+   "verts": 7281,
+   "tris": 4750,
    "tint": [],
-   "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m"
+   "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m",
+   "pbr": true
   },
   "terrace_slope": {
    "pack": "trees2",
@@ -27801,6 +27890,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 19305124,
+ "total_bytes": 22439063,
  "lod": "lod.json"
 }

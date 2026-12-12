@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-longbien.glb.gz",
-  "bytes": 134247,
+  "bytes": 134142,
   "glb_bytes": 738436,
   "assets": [
    "lma_longbien"
@@ -178,7 +178,7 @@
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15512,
-     "bytes": 134247,
+     "bytes": 134142,
      "screen": 0.25
     },
     {
@@ -186,7 +186,7 @@
      "file": "lod/lma-hn-longbien-l1.glb.gz",
      "tris": 3088,
      "verts": 4302,
-     "bytes": 60318,
+     "bytes": 60330,
      "screen": 0.1
     },
     {

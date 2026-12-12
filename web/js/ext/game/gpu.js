@@ -537,9 +537,9 @@ function build(m, one = false) {
       vLm0.assign(vec4(0));
       vLm1.assign(vec4(1, 1, pos0.y, 0));
     }
-    if (!g.lm && useLod) {
+    if ((!g.lm || !object?.isBatchedMesh) && useLod) {
       const uLodRest = live(() => g.lod?.uLodRest?.value ?? g.kit?.uLodRest?.value ?? 0);
-      if (object?.isBatchedMesh) {
+      if (!g.lm && object?.isBatchedMesh) {
         const bTex = texHandle((o) => o?.userData?.uBatchData ?? o?.userData?.batchData ?? m.userData?.uBatchData ?? g.batch?.uBatchData?.value, "uBatchData", "float");
         const bIdx = int(batchIndirectIndex);
         const bLod = bTex.load(ivec2(bitAnd(bIdx, 1023).mul(4).add(2), shiftRight(bIdx, 10)));
@@ -1174,14 +1174,18 @@ function build(m, one = false) {
         N.roughnessNode = Fn(() => clamp(vAux.y, 0.04, 1.0))();
         N.metalnessNode = Fn(() => clamp(vAux.z, 0.0, 1.0))();
       } else {
-        N.roughnessNode = Fn((_, builder) => {
-          if (m.roughnessMap || !builder.hasGeometryAttribute("rm")) return float(m.roughness ?? 0.8);
-          return clamp(attribute("rm", "vec2").x, 0.04, 1.0);
-        })();
-        N.metalnessNode = Fn((_, builder) => {
-          if (m.metalnessMap || !builder.hasGeometryAttribute("rm")) return float(m.metalness ?? 0.0);
-          return clamp(attribute("rm", "vec2").y, 0.0, 1.0);
-        })();
+        if (!m.roughnessMap) {
+          N.roughnessNode = Fn((_, builder) => {
+            if (!builder.hasGeometryAttribute("rm")) return float(m.roughness ?? 0.8);
+            return clamp(attribute("rm", "vec2").x, 0.04, 1.0);
+          })();
+        }
+        if (!m.metalnessMap) {
+          N.metalnessNode = Fn((_, builder) => {
+            if (!builder.hasGeometryAttribute("rm")) return float(m.metalness ?? 0.0);
+            return clamp(attribute("rm", "vec2").y, 0.0, 1.0);
+          })();
+        }
       }
     } else if ((g.people || g.char)?.tex) {
       const T = (g.people || g.char).tex;
@@ -1451,7 +1455,8 @@ function build(m, one = false) {
         const uLmN = live(() => g.lm.uLmN.value);
         const lh = clamp(vLm1.z.div(max(vLm1.x, 1.0)), 0, 1);
         const vc = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(1);
-        em.addAssign(vLm0.xyz.mul(vc).mul(uLmN).mul(float(1.1).sub(lh.mul(0.75))));
+        const alb = m.map && builder.hasGeometryAttribute("uv") ? vc.mul(texSample(() => m.map, uv(), "map").rgb) : vc;
+        em.addAssign(vLm0.xyz.mul(alb).mul(uLmN).mul(float(1.1).sub(lh.mul(0.75))));
         const kl = dot(vc, vec3(0.3, 0.59, 0.11));
         em.addAssign(vec3(1.0, 0.72, 0.42).mul(0.9).mul(uLmN).mul(vLm0.w).mul(step(kl, 0.16)).mul(step(vc.r.add(0.04), vc.b)));
       }

@@ -12,8 +12,8 @@
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
-  MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
-  NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, Texture, TextureLoader,
+  LinearSRGBColorSpace, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
+  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
@@ -34,6 +34,58 @@ const mats = new Map();
 
 const gltfTexs = new Map(); // cached glTF URI textures across packs
 const gltfMats = new WeakMap(); // glTF Material → kit-patched Material
+
+export const TRIM_SHEETS = ["arch_trim", "trim_heritage", "trim_indochine", "trim_modern", "trim_highland"];
+export const TRIM_FILES = Object.fromEntries(TRIM_SHEETS.map((s) => [s, {
+  albedo: `tex/${s}_albedo.webp`,
+  normal: `tex/${s}_normal.webp`,
+  orm: `tex/${s}_orm.webp`,
+}]));
+const texColorSpace = (s) => (/(_albedo|albedo)\./i.test(s || "") ? SRGBColorSpace : LinearSRGBColorSpace);
+
+function loadGltfTexUri(uri, name = uri, opts = {}) {
+  const wrapS = opts.wrapS ?? RepeatWrapping, wrapT = opts.wrapT ?? ClampToEdgeWrapping;
+  const magFilter = opts.magFilter ?? LinearFilter, minFilter = opts.minFilter ?? LinearMipmapLinearFilter;
+  if (!globalThis.document) {
+    const t = new Texture();
+    t.name = name;
+    t.flipY = false; t.colorSpace = texColorSpace(uri || name);
+    t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
+    t.userData = { uri, mimeType: opts.mimeType || "image/webp" };
+    return Promise.resolve(t);
+  }
+  const href = /^(data:|blob:|https?:)/i.test(uri) ? uri : url(uri);
+  const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
+  let p = gltfTexs.get(key);
+  if (!p) {
+    const webp = () => new TextureLoader().loadAsync(href);
+    const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
+    p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
+      t.name = name;
+      t.flipY = false;
+      t.colorSpace = texColorSpace(uri || name);
+      t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
+      t.anisotropy = 4;
+      t.userData = { ...t.userData, uri, mimeType: opts.mimeType || "image/webp" };
+      if (!t.isCompressedTexture) t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
+      return t;
+    });
+    gltfTexs.set(key, p);
+  }
+  return p;
+}
+
+/** Preload or fetch {albedo, normal, orm} Texture triplet for a trim sheet ('arch_trim' | 'trim_heritage' | ...). */
+export async function loadTrimSheet(sheet = "arch_trim") {
+  const f = TRIM_FILES[sheet] || TRIM_FILES[`trim_${sheet}`];
+  if (!f) throw new Error(`unknown trim sheet "${sheet}"`);
+  const [albedo, normal, orm] = await Promise.all([
+    loadGltfTexUri(f.albedo),
+    loadGltfTexUri(f.normal),
+    loadGltfTexUri(f.orm),
+  ]);
+  return { albedo, normal, orm };
+}
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
 export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); }
@@ -148,29 +200,10 @@ export async function parsePack(buf, surf = false) {
       const wrapS = GLTF_WRAP[sampler.wrapS] || RepeatWrapping, wrapT = GLTF_WRAP[sampler.wrapT] || RepeatWrapping;
       const magFilter = GLTF_FILT[sampler.magFilter] || LinearFilter, minFilter = GLTF_FILT[sampler.minFilter] || LinearMipmapLinearFilter;
       if (!globalThis.document) {
-        const t = new Texture();
-        t.name = texDef.name || srcDef.name || srcDef.uri || `img_${srcIndex}`;
-        t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
-        t.userData = { uri: srcDef.uri, mimeType: srcDef.mimeType };
-        return Promise.resolve(t);
+        return loadGltfTexUri(srcDef.uri, texDef.name || srcDef.name || srcDef.uri || `img_${srcIndex}`, { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType });
       }
       if (!srcDef.uri) return null; // embedded bufferView: let GLTFLoader decode via Blob in browser
-      const href = /^(data:|blob:|https?:)/i.test(srcDef.uri) ? srcDef.uri : url(srcDef.uri);
-      const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
-      let p = gltfTexs.get(key);
-      if (!p) {
-        const webp = () => new TextureLoader().loadAsync(href);
-        const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
-        p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
-          t.name = texDef.name || srcDef.name || srcDef.uri;
-          t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
-          t.anisotropy = 4;
-          if (!t.isCompressedTexture) t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
-          return t;
-        });
-        gltfTexs.set(key, p);
-      }
-      return p;
+      return loadGltfTexUri(srcDef.uri, texDef.name || srcDef.name || srcDef.uri, { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType });
     },
   }));
   const gltf = await loader.parseAsync(buf, globalThis.document && E().base ? url("") : "");

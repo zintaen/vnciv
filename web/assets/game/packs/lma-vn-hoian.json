@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-vn-hoian.glb.gz",
-  "bytes": 138350,
+  "bytes": 138347,
   "glb_bytes": 472032,
   "assets": [
    "lma_chuacau"
@@ -210,7 +210,7 @@
      "file": "lma-vn-hoian.glb.gz",
      "tris": 10740,
      "verts": 9194,
-     "bytes": 138350,
+     "bytes": 138347,
      "screen": 0.25
     },
     {
@@ -218,7 +218,7 @@
      "file": "lod/lma-vn-hoian-l1.glb.gz",
      "tris": 5370,
      "verts": 5605,
-     "bytes": 106299,
+     "bytes": 106295,
      "screen": 0.1
     },
     {
@@ -226,7 +226,7 @@
      "file": "lod/lma-vn-hoian-l2.glb.gz",
      "tris": 2148,
      "verts": 3394,
-     "bytes": 59288,
+     "bytes": 59295,
      "screen": 0.04
     },
     {

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-ngocson.glb.gz",
-  "bytes": 405894,
+  "bytes": 405714,
   "glb_bytes": 1189376,
   "assets": [
    "lma_ngocson"
@@ -337,7 +337,7 @@
      "file": "lma-hn-ngocson.glb.gz",
      "tris": 28560,
      "verts": 23066,
-     "bytes": 405894,
+     "bytes": 405714,
      "screen": 0.25
     },
     {
@@ -345,7 +345,7 @@
      "file": "lod/lma-hn-ngocson-l1.glb.gz",
      "tris": 14278,
      "verts": 12256,
-     "bytes": 255553,
+     "bytes": 255560,
      "screen": 0.1
     },
     {
@@ -353,7 +353,7 @@
      "file": "lod/lma-hn-ngocson-l2.glb.gz",
      "tris": 5712,
      "verts": 4859,
-     "bytes": 109009,
+     "bytes": 109021,
      "screen": 0.04
     },
     {

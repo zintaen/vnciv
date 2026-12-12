@@ -108,7 +108,7 @@
   "anvil": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.492,
    "lods": [
     {
@@ -116,7 +116,7 @@
      "file": "nature.glb.gz",
      "tris": 100,
      "verts": 176,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -124,7 +124,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 84,
      "verts": 148,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -372,16 +372,40 @@
   "assembly_hall": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 5.586,
+   "class": "building",
+   "radius": 5.955,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 148,
-     "verts": 340,
-     "bytes": 237884,
+     "tris": 5166,
+     "verts": 7112,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 2582,
+     "verts": 4068,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 1404,
+     "verts": 2368,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 960,
+     "verts": 1530,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -518,7 +542,7 @@
   "banana_plant": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.227,
    "lods": [
     {
@@ -526,7 +550,7 @@
      "file": "nature.glb.gz",
      "tris": 478,
      "verts": 716,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -534,7 +558,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 312,
      "verts": 500,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -542,7 +566,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 272,
      "verts": 452,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
@@ -550,20 +574,20 @@
      "file": "lod/nature-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 21332,
+     "bytes": 412501,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/nature-imp.webp",
-    "bytes": 20378
+    "bytes": 21412
    }
   },
   "banyan_landmark": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 7.286,
    "lods": [
     {
@@ -571,7 +595,7 @@
      "file": "nature.glb.gz",
      "tris": 2360,
      "verts": 4137,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -579,7 +603,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 948,
      "verts": 1773,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -587,7 +611,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 664,
      "verts": 1283,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
@@ -595,14 +619,14 @@
      "file": "lod/nature-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 21332,
+     "bytes": 412501,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/nature-imp.webp",
-    "bytes": 20378
+    "bytes": 21412
    }
   },
   "barber_sidewalk": {
@@ -648,7 +672,7 @@
   "basket_pile": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.2,
    "lods": [
     {
@@ -656,7 +680,7 @@
      "file": "nature.glb.gz",
      "tris": 280,
      "verts": 320,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -664,7 +688,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 140,
      "verts": 190,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -672,7 +696,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 120,
      "verts": 175,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -744,7 +768,7 @@
   "blossom_tree": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 2.972,
    "lods": [
     {
@@ -752,7 +776,7 @@
      "file": "nature.glb.gz",
      "tris": 274,
      "verts": 438,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -760,7 +784,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 144,
      "verts": 294,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -1896,39 +1920,39 @@
   "caodai_temple": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 6.425,
+   "class": "building",
+   "radius": 7.238,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 226,
-     "verts": 323,
-     "bytes": 237884,
+     "tris": 3924,
+     "verts": 6911,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 168,
-     "verts": 267,
-     "bytes": 132677,
+     "tris": 1962,
+     "verts": 3318,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 156,
-     "verts": 252,
-     "bytes": 73589,
+     "tris": 1296,
+     "verts": 2338,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/nature-l3.glb.gz",
-     "tris": 144,
-     "verts": 239,
-     "bytes": 21332,
+     "tris": 600,
+     "verts": 1054,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -2189,39 +2213,39 @@
   "cham_tower": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 9.33,
+   "class": "building",
+   "radius": 9.461,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 242,
-     "verts": 480,
-     "bytes": 237884,
+     "tris": 3436,
+     "verts": 6596,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 240,
-     "verts": 480,
-     "bytes": 132677,
+     "tris": 1716,
+     "verts": 3292,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 220,
-     "verts": 448,
-     "bytes": 73589,
+     "tris": 1080,
+     "verts": 2087,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/nature-l3.glb.gz",
-     "tris": 208,
-     "verts": 424,
-     "bytes": 21332,
+     "tris": 840,
+     "verts": 1611,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -2310,23 +2334,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 2.497,
+   "radius": 2.438,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 236,
-     "verts": 472,
-     "bytes": 346452,
+     "tris": 2156,
+     "verts": 1995,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 234,
-     "verts": 472,
-     "bytes": 234328,
+     "tris": 1078,
+     "verts": 1927,
+     "bytes": 854706,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 756,
+     "verts": 1527,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 684,
+     "verts": 1383,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -2373,39 +2413,39 @@
   "church_parish": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 7.176,
+   "class": "building",
+   "radius": 7.405,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 182,
-     "verts": 338,
-     "bytes": 237884,
+     "tris": 4148,
+     "verts": 8045,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 168,
-     "verts": 324,
-     "bytes": 132677,
+     "tris": 2074,
+     "verts": 4099,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 156,
-     "verts": 300,
-     "bytes": 73589,
+     "tris": 996,
+     "verts": 1951,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/nature-l3.glb.gz",
-     "tris": 144,
-     "verts": 276,
-     "bytes": 21332,
+     "tris": 660,
+     "verts": 1364,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -2413,16 +2453,40 @@
   "church_small": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 4.661,
+   "class": "building",
+   "radius": 4.946,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 74,
-     "verts": 154,
-     "bytes": 237884,
+     "tris": 3558,
+     "verts": 6991,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1778,
+     "verts": 3641,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 864,
+     "verts": 1696,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 588,
+     "verts": 1208,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -2565,7 +2629,7 @@
   "coffee_shrub": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.403,
    "lods": [
     {
@@ -2573,7 +2637,7 @@
      "file": "nature.glb.gz",
      "tris": 400,
      "verts": 864,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -2581,7 +2645,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 308,
      "verts": 680,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -2589,7 +2653,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 254,
      "verts": 572,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
@@ -2597,7 +2661,7 @@
      "file": "lod/nature-l3.glb.gz",
      "tris": 64,
      "verts": 125,
-     "bytes": 21332,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -3045,7 +3109,7 @@
      "file": "regional.glb.gz",
      "tris": 1056,
      "verts": 1734,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3053,7 +3117,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 660,
      "verts": 1418,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -3069,7 +3133,7 @@
      "file": "regional.glb.gz",
      "tris": 1004,
      "verts": 1712,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3077,7 +3141,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 588,
      "verts": 1258,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -3093,7 +3157,7 @@
      "file": "regional.glb.gz",
      "tris": 288,
      "verts": 704,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     }
    ]
@@ -3109,7 +3173,7 @@
      "file": "regional.glb.gz",
      "tris": 1320,
      "verts": 1860,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3117,7 +3181,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 888,
      "verts": 1006,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
@@ -3125,7 +3189,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 384,
      "verts": 754,
-     "bytes": 123888,
+     "bytes": 534736,
      "screen": 0.04
     }
    ]
@@ -3141,7 +3205,7 @@
      "file": "regional.glb.gz",
      "tris": 1320,
      "verts": 1860,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3149,7 +3213,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 888,
      "verts": 1050,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
@@ -3157,7 +3221,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 384,
      "verts": 744,
-     "bytes": 123888,
+     "bytes": 534736,
      "screen": 0.04
     }
    ]
@@ -3173,7 +3237,7 @@
      "file": "regional.glb.gz",
      "tris": 1320,
      "verts": 1860,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3181,7 +3245,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 888,
      "verts": 1062,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
@@ -3189,7 +3253,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 384,
      "verts": 770,
-     "bytes": 123888,
+     "bytes": 534736,
      "screen": 0.04
     }
    ]
@@ -3205,7 +3269,7 @@
      "file": "regional.glb.gz",
      "tris": 588,
      "verts": 1158,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3213,7 +3277,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 552,
      "verts": 1122,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -3229,7 +3293,7 @@
      "file": "regional.glb.gz",
      "tris": 768,
      "verts": 1554,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     }
    ]
@@ -3245,7 +3309,7 @@
      "file": "regional.glb.gz",
      "tris": 504,
      "verts": 888,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3253,7 +3317,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 272,
      "verts": 498,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
@@ -3261,7 +3325,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 162,
      "verts": 278,
-     "bytes": 123888,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
@@ -3269,7 +3333,7 @@
      "file": "lod/regional-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 67912,
+     "bytes": 308440,
      "screen": 0
     }
    ],
@@ -3290,7 +3354,7 @@
      "file": "regional.glb.gz",
      "tris": 996,
      "verts": 1608,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -3298,7 +3362,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 612,
      "verts": 1546,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -3306,16 +3370,40 @@
   "dinh_hall": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 6.817,
+   "class": "building",
+   "radius": 7.037,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 188,
-     "verts": 402,
-     "bytes": 237884,
+     "tris": 5112,
+     "verts": 6904,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 2556,
+     "verts": 3925,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 1236,
+     "verts": 2064,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 936,
+     "verts": 1481,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -3442,7 +3530,7 @@
   "drying_rack": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.636,
    "lods": [
     {
@@ -3450,7 +3538,7 @@
      "file": "nature.glb.gz",
      "tris": 192,
      "verts": 384,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -3618,16 +3706,40 @@
   "family_hall": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 4.878,
+   "class": "building",
+   "radius": 5.142,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 116,
-     "verts": 250,
-     "bytes": 237884,
+     "tris": 3354,
+     "verts": 4748,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1676,
+     "verts": 2709,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 972,
+     "verts": 1753,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 792,
+     "verts": 1481,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -3778,39 +3890,39 @@
   "flag_tower": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 10.462,
+   "class": "building",
+   "radius": 10.51,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 180,
-     "verts": 281,
-     "bytes": 237884,
+     "tris": 4164,
+     "verts": 7378,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 132,
-     "verts": 208,
-     "bytes": 132677,
+     "tris": 2082,
+     "verts": 4001,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 120,
-     "verts": 192,
-     "bytes": 73589,
+     "tris": 832,
+     "verts": 1372,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/nature-l3.glb.gz",
-     "tris": 108,
-     "verts": 172,
-     "bytes": 21332,
+     "tris": 288,
+     "verts": 495,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -4006,7 +4118,7 @@
      "file": "regional.glb.gz",
      "tris": 320,
      "verts": 579,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -4014,7 +4126,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 228,
      "verts": 487,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -4030,7 +4142,7 @@
      "file": "regional.glb.gz",
      "tris": 372,
      "verts": 654,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -4038,7 +4150,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 252,
      "verts": 560,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -4054,7 +4166,7 @@
      "file": "regional.glb.gz",
      "tris": 472,
      "verts": 889,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -4062,7 +4174,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 324,
      "verts": 784,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     }
    ]
@@ -4070,7 +4182,7 @@
   "fx_smoke_column": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 15.303,
    "lods": [
     {
@@ -4078,7 +4190,7 @@
      "file": "nature.glb.gz",
      "tris": 420,
      "verts": 300,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -4086,7 +4198,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 210,
      "verts": 303,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -4094,7 +4206,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 120,
      "verts": 250,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -4294,16 +4406,40 @@
   "hindu_gopuram": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 5.568,
+   "class": "building",
+   "radius": 5.633,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 178,
-     "verts": 360,
-     "bytes": 237884,
+     "tris": 3406,
+     "verts": 6844,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1702,
+     "verts": 3331,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 804,
+     "verts": 1568,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 288,
+     "verts": 581,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -4431,38 +4567,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 7.668,
+   "radius": 7.672,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1100,
-     "verts": 2202,
-     "bytes": 346452,
+     "tris": 2976,
+     "verts": 4062,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1080,
-     "verts": 2182,
-     "bytes": 234328,
+     "tris": 1488,
+     "verts": 2686,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 1032,
-     "verts": 2086,
-     "bytes": 123888,
+     "tris": 936,
+     "verts": 1815,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 1008,
-     "verts": 2038,
-     "bytes": 67912,
+     "tris": 792,
+     "verts": 1554,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4471,23 +4607,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 5.923,
+   "radius": 6.023,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 684,
-     "verts": 1362,
-     "bytes": 346452,
+     "tris": 3108,
+     "verts": 4874,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 672,
-     "verts": 1350,
-     "bytes": 234328,
+     "tris": 1554,
+     "verts": 2866,
+     "bytes": 854706,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1236,
+     "verts": 2430,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 600,
+     "verts": 1240,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -4495,23 +4647,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 6.075,
+   "radius": 6.084,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1244,
-     "verts": 2200,
-     "bytes": 346452,
+     "tris": 3624,
+     "verts": 3873,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1056,
-     "verts": 2052,
-     "bytes": 234328,
+     "tris": 1812,
+     "verts": 2957,
+     "bytes": 854706,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1152,
+     "verts": 2177,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 396,
+     "verts": 794,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -4519,38 +4687,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 7.983,
+   "radius": 7.959,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1160,
-     "verts": 2322,
-     "bytes": 346452,
+     "tris": 3212,
+     "verts": 5032,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1008,
-     "verts": 2170,
-     "bytes": 234328,
+     "tris": 1606,
+     "verts": 3237,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 958,
-     "verts": 2072,
-     "bytes": 123888,
+     "tris": 960,
+     "verts": 1922,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 888,
-     "verts": 1930,
-     "bytes": 67912,
+     "tris": 552,
+     "verts": 1106,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4559,15 +4727,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 6.562,
+   "radius": 6.559,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 704,
-     "verts": 1410,
-     "bytes": 346452,
+     "tris": 3964,
+     "verts": 3985,
+     "bytes": 1072873,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1982,
+     "verts": 3434,
+     "bytes": 854706,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1488,
+     "verts": 2986,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 1032,
+     "verts": 2070,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -4575,38 +4767,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 8.768,
+   "radius": 8.81,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 2560,
-     "verts": 4986,
-     "bytes": 346452,
+     "tris": 5940,
+     "verts": 7546,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 2472,
-     "verts": 4850,
-     "bytes": 234328,
+     "tris": 2970,
+     "verts": 5100,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 2380,
-     "verts": 4764,
-     "bytes": 123888,
+     "tris": 1620,
+     "verts": 3298,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 1468,
-     "verts": 2940,
-     "bytes": 67912,
+     "tris": 996,
+     "verts": 2026,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4615,15 +4807,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 8.317,
+   "radius": 8.376,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1016,
-     "verts": 2032,
-     "bytes": 346452,
+     "tris": 2916,
+     "verts": 4440,
+     "bytes": 1072873,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1458,
+     "verts": 2735,
+     "bytes": 854706,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 924,
+     "verts": 1874,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 480,
+     "verts": 986,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -4631,38 +4847,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 11.668,
+   "radius": 11.677,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 824,
-     "verts": 1648,
-     "bytes": 346452,
+     "tris": 4012,
+     "verts": 3942,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 764,
-     "verts": 1528,
-     "bytes": 234328,
+     "tris": 2006,
+     "verts": 3346,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 608,
-     "verts": 1216,
-     "bytes": 123888,
+     "tris": 840,
+     "verts": 1670,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 320,
-     "verts": 640,
-     "bytes": 67912,
+     "tris": 528,
+     "verts": 1038,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4671,38 +4887,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 9.357,
+   "radius": 9.433,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1214,
-     "verts": 2164,
-     "bytes": 346452,
+     "tris": 3440,
+     "verts": 4372,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1056,
-     "verts": 1982,
-     "bytes": 234328,
+     "tris": 1720,
+     "verts": 3039,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 1008,
-     "verts": 1886,
-     "bytes": 123888,
+     "tris": 1140,
+     "verts": 1968,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 828,
-     "verts": 1578,
-     "bytes": 67912,
+     "tris": 912,
+     "verts": 1633,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4711,15 +4927,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 7.038,
+   "radius": 6.939,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 2060,
-     "verts": 4074,
-     "bytes": 346452,
+     "tris": 5148,
+     "verts": 5268,
+     "bytes": 1072873,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 2574,
+     "verts": 4636,
+     "bytes": 854706,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1512,
+     "verts": 3010,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 924,
+     "verts": 1862,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -4727,38 +4967,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 13.308,
+   "radius": 13.205,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1820,
-     "verts": 3642,
-     "bytes": 346452,
+     "tris": 9888,
+     "verts": 11881,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1676,
-     "verts": 3354,
-     "bytes": 234328,
+     "tris": 4944,
+     "verts": 8338,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 1148,
-     "verts": 2298,
-     "bytes": 123888,
+     "tris": 2268,
+     "verts": 4556,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 128,
-     "verts": 258,
-     "bytes": 67912,
+     "tris": 1356,
+     "verts": 2718,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4767,15 +5007,39 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 6.203,
+   "radius": 6.149,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1232,
-     "verts": 2466,
-     "bytes": 346452,
+     "tris": 4128,
+     "verts": 4344,
+     "bytes": 1072873,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 2064,
+     "verts": 3772,
+     "bytes": 854706,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1344,
+     "verts": 2702,
+     "bytes": 534736,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 852,
+     "verts": 1726,
+     "bytes": 308440,
+     "screen": 0
     }
    ]
   },
@@ -4783,38 +5047,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 6.523,
+   "radius": 6.535,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 356,
-     "verts": 690,
-     "bytes": 346452,
+     "tris": 2352,
+     "verts": 4123,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 336,
-     "verts": 670,
-     "bytes": 234328,
+     "tris": 1176,
+     "verts": 2112,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 224,
-     "verts": 450,
-     "bytes": 123888,
+     "tris": 470,
+     "verts": 901,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 188,
-     "verts": 378,
-     "bytes": 67912,
+     "tris": 384,
+     "verts": 780,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4823,38 +5087,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 9.925,
+   "radius": 10.043,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1228,
-     "verts": 2432,
-     "bytes": 346452,
+     "tris": 2936,
+     "verts": 3898,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1212,
-     "verts": 2416,
-     "bytes": 234328,
+     "tris": 1468,
+     "verts": 2513,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 636,
-     "verts": 1264,
-     "bytes": 123888,
+     "tris": 948,
+     "verts": 1853,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 540,
-     "verts": 1080,
-     "bytes": 67912,
+     "tris": 312,
+     "verts": 624,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4863,38 +5127,38 @@
    "pack": "regional",
    "kind": "kit",
    "class": "building",
-   "radius": 8.739,
+   "radius": 8.714,
    "lods": [
     {
      "level": 0,
      "file": "regional.glb.gz",
-     "tris": 1424,
-     "verts": 2754,
-     "bytes": 346452,
+     "tris": 3640,
+     "verts": 4939,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/regional-l1.glb.gz",
-     "tris": 1332,
-     "verts": 2622,
-     "bytes": 234328,
+     "tris": 1820,
+     "verts": 3142,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/regional-l2.glb.gz",
-     "tris": 984,
-     "verts": 1862,
-     "bytes": 123888,
+     "tris": 864,
+     "verts": 1522,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/regional-l3.glb.gz",
-     "tris": 816,
-     "verts": 1510,
-     "bytes": 67912,
+     "tris": 408,
+     "verts": 630,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -4902,7 +5166,7 @@
   "incense_fan": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.5,
    "lods": [
     {
@@ -4910,7 +5174,7 @@
      "file": "nature.glb.gz",
      "tris": 300,
      "verts": 600,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -4918,7 +5182,7 @@
   "jar_row": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.576,
    "lods": [
     {
@@ -4926,7 +5190,7 @@
      "file": "nature.glb.gz",
      "tris": 530,
      "verts": 445,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -4934,7 +5198,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 264,
      "verts": 262,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -4942,7 +5206,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 120,
      "verts": 200,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -5030,23 +5294,47 @@
   "khmer_vihara": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 7.036,
+   "class": "building",
+   "radius": 7.309,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 150,
-     "verts": 332,
-     "bytes": 237884,
+     "tris": 6040,
+     "verts": 9357,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 3020,
+     "verts": 4954,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 1920,
+     "verts": 3397,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 768,
+     "verts": 1333,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
   "kiln": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 2.906,
    "lods": [
     {
@@ -5054,7 +5342,7 @@
      "file": "nature.glb.gz",
      "tris": 162,
      "verts": 225,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -5062,7 +5350,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 118,
      "verts": 195,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -5126,32 +5414,40 @@
   "lighthouse": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 9.218,
+   "class": "building",
+   "radius": 9.473,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 398,
-     "verts": 405,
-     "bytes": 237884,
+     "tris": 3764,
+     "verts": 4525,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 198,
-     "verts": 252,
-     "bytes": 132677,
+     "tris": 1880,
+     "verts": 2617,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 140,
-     "verts": 170,
-     "bytes": 73589,
+     "tris": 752,
+     "verts": 961,
+     "bytes": 748113,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 258,
+     "verts": 332,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -5166,7 +5462,7 @@
      "file": "lma-hn-bacbophu.glb.gz",
      "tris": 16479,
      "verts": 29399,
-     "bytes": 300562,
+     "bytes": 300844,
      "screen": 0.25
     },
     {
@@ -5174,7 +5470,7 @@
      "file": "lod/lma-hn-bacbophu-l1.glb.gz",
      "tris": 8239,
      "verts": 16816,
-     "bytes": 245980,
+     "bytes": 246233,
      "screen": 0.1
     },
     {
@@ -5182,7 +5478,7 @@
      "file": "lod/lma-hn-bacbophu-l2.glb.gz",
      "tris": 3295,
      "verts": 7493,
-     "bytes": 115897,
+     "bytes": 116034,
      "screen": 0.04
     },
     {
@@ -5190,7 +5486,7 @@
      "file": "lod/lma-hn-bacbophu-l3.glb.gz",
      "tris": 327,
      "verts": 595,
-     "bytes": 10038,
+     "bytes": 10068,
      "screen": 0
     }
    ]
@@ -5278,7 +5574,7 @@
      "file": "lma-hn-baotangcachmang.glb.gz",
      "tris": 39300,
      "verts": 67514,
-     "bytes": 693007,
+     "bytes": 693532,
      "screen": 0.25
     },
     {
@@ -5286,7 +5582,7 @@
      "file": "lod/lma-hn-baotangcachmang-l1.glb.gz",
      "tris": 19650,
      "verts": 38755,
-     "bytes": 581895,
+     "bytes": 581954,
      "screen": 0.1
     },
     {
@@ -5294,7 +5590,7 @@
      "file": "lod/lma-hn-baotangcachmang-l2.glb.gz",
      "tris": 512,
      "verts": 900,
-     "bytes": 14392,
+     "bytes": 14416,
      "screen": 0.04
     },
     {
@@ -5302,7 +5598,7 @@
      "file": "lod/lma-hn-baotangcachmang-l3.glb.gz",
      "tris": 230,
      "verts": 432,
-     "bytes": 6465,
+     "bytes": 6483,
      "screen": 0
     }
    ]
@@ -5318,7 +5614,7 @@
      "file": "lma-hn-baotanglichsu.glb.gz",
      "tris": 15548,
      "verts": 30554,
-     "bytes": 216057,
+     "bytes": 216183,
      "screen": 0.25
     },
     {
@@ -5326,7 +5622,7 @@
      "file": "lod/lma-hn-baotanglichsu-l1.glb.gz",
      "tris": 7174,
      "verts": 13875,
-     "bytes": 149760,
+     "bytes": 149906,
      "screen": 0.1
     },
     {
@@ -5358,7 +5654,7 @@
      "file": "lma-hn-baotangphunu.glb.gz",
      "tris": 4344,
      "verts": 8688,
-     "bytes": 55166,
+     "bytes": 55211,
      "screen": 0.25
     },
     {
@@ -5366,7 +5662,7 @@
      "file": "lod/lma-hn-baotangphunu-l1.glb.gz",
      "tris": 4032,
      "verts": 8364,
-     "bytes": 73918,
+     "bytes": 73962,
      "screen": 0.1
     },
     {
@@ -5374,7 +5670,7 @@
      "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
      "tris": 1128,
      "verts": 2370,
-     "bytes": 28724,
+     "bytes": 28754,
      "screen": 0.04
     },
     {
@@ -5382,7 +5678,7 @@
      "file": "lod/lma-hn-baotangphunu-l3.glb.gz",
      "tris": 1056,
      "verts": 2260,
-     "bytes": 28504,
+     "bytes": 28534,
      "screen": 0
     }
    ]
@@ -5516,33 +5812,33 @@
     {
      "level": 0,
      "file": "lma-dn-caurong.glb.gz",
-     "tris": 34118,
-     "verts": 31880,
-     "bytes": 267382,
+     "tris": 33102,
+     "verts": 38760,
+     "bytes": 474488,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-dn-caurong-l1.glb.gz",
-     "tris": 17058,
-     "verts": 12595,
-     "bytes": 129226,
+     "tris": 16551,
+     "verts": 16649,
+     "bytes": 272259,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-dn-caurong-l2.glb.gz",
-     "tris": 6822,
-     "verts": 4748,
-     "bytes": 63546,
+     "tris": 6620,
+     "verts": 6763,
+     "bytes": 133061,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-dn-caurong-l3.glb.gz",
-     "tris": 2046,
-     "verts": 2103,
-     "bytes": 23532,
+     "tris": 1986,
+     "verts": 3536,
+     "bytes": 61881,
      "screen": 0
     }
    ]
@@ -5556,33 +5852,33 @@
     {
      "level": 0,
      "file": "lma-dn-causonghan.glb.gz",
-     "tris": 12886,
-     "verts": 15473,
-     "bytes": 110525,
+     "tris": 12134,
+     "verts": 19929,
+     "bytes": 210426,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-dn-causonghan-l1.glb.gz",
-     "tris": 6412,
-     "verts": 6854,
-     "bytes": 62655,
+     "tris": 5660,
+     "verts": 8878,
+     "bytes": 136961,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-dn-causonghan-l2.glb.gz",
-     "tris": 2576,
-     "verts": 3117,
-     "bytes": 31387,
+     "tris": 2426,
+     "verts": 4470,
+     "bytes": 75799,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-dn-causonghan-l3.glb.gz",
-     "tris": 772,
-     "verts": 993,
-     "bytes": 10624,
+     "tris": 728,
+     "verts": 1465,
+     "bytes": 25860,
      "screen": 0
     }
    ]
@@ -5597,32 +5893,32 @@
      "level": 0,
      "file": "lma-vn-bana.glb.gz",
      "tris": 37616,
-     "verts": 22144,
-     "bytes": 274198,
+     "verts": 48375,
+     "bytes": 738103,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-bana-l1.glb.gz",
      "tris": 18808,
-     "verts": 12140,
-     "bytes": 173537,
+     "verts": 32327,
+     "bytes": 532572,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-bana-l2.glb.gz",
      "tris": 7522,
-     "verts": 5747,
-     "bytes": 83129,
+     "verts": 13534,
+     "bytes": 250555,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-bana-l3.glb.gz",
      "tris": 2256,
-     "verts": 2667,
-     "bytes": 31681,
+     "verts": 4640,
+     "bytes": 85158,
      "screen": 0
     }
    ]
@@ -5638,7 +5934,7 @@
      "file": "lma-vn-hoian.glb.gz",
      "tris": 10740,
      "verts": 9194,
-     "bytes": 138350,
+     "bytes": 138347,
      "screen": 0.25
     },
     {
@@ -5646,7 +5942,7 @@
      "file": "lod/lma-vn-hoian-l1.glb.gz",
      "tris": 5370,
      "verts": 5605,
-     "bytes": 106299,
+     "bytes": 106295,
      "screen": 0.1
     },
     {
@@ -5654,7 +5950,7 @@
      "file": "lod/lma-vn-hoian-l2.glb.gz",
      "tris": 2148,
      "verts": 3394,
-     "bytes": 59288,
+     "bytes": 59295,
      "screen": 0.04
     },
     {
@@ -5718,7 +6014,7 @@
      "file": "lma-hn-cotco_hn.glb.gz",
      "tris": 17956,
      "verts": 26030,
-     "bytes": 329490,
+     "bytes": 329486,
      "screen": 0.25
     },
     {
@@ -5726,7 +6022,7 @@
      "file": "lod/lma-hn-cotco_hn-l1.glb.gz",
      "tris": 1900,
      "verts": 3448,
-     "bytes": 49543,
+     "bytes": 49570,
      "screen": 0.1
     },
     {
@@ -5734,7 +6030,7 @@
      "file": "lod/lma-hn-cotco_hn-l2.glb.gz",
      "tris": 1404,
      "verts": 2464,
-     "bytes": 38997,
+     "bytes": 39013,
      "screen": 0.04
     },
     {
@@ -5742,7 +6038,7 @@
      "file": "lod/lma-hn-cotco_hn-l3.glb.gz",
      "tris": 412,
      "verts": 760,
-     "bytes": 11077,
+     "bytes": 11089,
      "screen": 0
     }
    ]
@@ -5798,7 +6094,7 @@
      "file": "lma-hn-dongxuan.glb.gz",
      "tris": 4720,
      "verts": 8276,
-     "bytes": 70427,
+     "bytes": 70393,
      "screen": 0.25
     },
     {
@@ -5806,7 +6102,7 @@
      "file": "lod/lma-hn-dongxuan-l1.glb.gz",
      "tris": 2360,
      "verts": 3900,
-     "bytes": 49095,
+     "bytes": 49102,
      "screen": 0.1
     },
     {
@@ -5814,7 +6110,7 @@
      "file": "lod/lma-hn-dongxuan-l2.glb.gz",
      "tris": 944,
      "verts": 1508,
-     "bytes": 23772,
+     "bytes": 23775,
      "screen": 0.04
     },
     {
@@ -5822,7 +6118,7 @@
      "file": "lod/lma-hn-dongxuan-l3.glb.gz",
      "tris": 282,
      "verts": 442,
-     "bytes": 7037,
+     "bytes": 7039,
      "screen": 0
     }
    ]
@@ -5878,7 +6174,7 @@
      "file": "lma-hn-hoalo.glb.gz",
      "tris": 4430,
      "verts": 8898,
-     "bytes": 71521,
+     "bytes": 71676,
      "screen": 0.25
     },
     {
@@ -5886,7 +6182,7 @@
      "file": "lod/lma-hn-hoalo-l1.glb.gz",
      "tris": 968,
      "verts": 1553,
-     "bytes": 23525,
+     "bytes": 23565,
      "screen": 0.1
     },
     {
@@ -5894,7 +6190,7 @@
      "file": "lod/lma-hn-hoalo-l2.glb.gz",
      "tris": 560,
      "verts": 948,
-     "bytes": 13348,
+     "bytes": 13383,
      "screen": 0.04
     },
     {
@@ -5902,7 +6198,7 @@
      "file": "lod/lma-hn-hoalo-l3.glb.gz",
      "tris": 408,
      "verts": 772,
-     "bytes": 10469,
+     "bytes": 10501,
      "screen": 0
     }
    ]
@@ -5918,7 +6214,7 @@
      "file": "lma-vn-hue-kydai.glb.gz",
      "tris": 7264,
      "verts": 9774,
-     "bytes": 140345,
+     "bytes": 140304,
      "screen": 0.25
     },
     {
@@ -5958,7 +6254,7 @@
      "file": "lma-vn-hanoi-lang_hcm.glb.gz",
      "tris": 1904,
      "verts": 2016,
-     "bytes": 26512,
+     "bytes": 26516,
      "screen": 0.25
     },
     {
@@ -5966,7 +6262,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l1.glb.gz",
      "tris": 960,
      "verts": 1952,
-     "bytes": 26312,
+     "bytes": 26318,
      "screen": 0.1
     },
     {
@@ -5998,7 +6294,7 @@
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15512,
-     "bytes": 134247,
+     "bytes": 134142,
      "screen": 0.25
     },
     {
@@ -6006,7 +6302,7 @@
      "file": "lod/lma-hn-longbien-l1.glb.gz",
      "tris": 3088,
      "verts": 4302,
-     "bytes": 60318,
+     "bytes": 60330,
      "screen": 0.1
     },
     {
@@ -6038,7 +6334,7 @@
      "file": "lma-vn-hanoi-motcot.glb.gz",
      "tris": 5592,
      "verts": 6478,
-     "bytes": 77891,
+     "bytes": 77894,
      "screen": 0.25
     },
     {
@@ -6046,7 +6342,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l1.glb.gz",
      "tris": 2796,
      "verts": 4263,
-     "bytes": 60811,
+     "bytes": 60819,
      "screen": 0.1
     },
     {
@@ -6054,7 +6350,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l2.glb.gz",
      "tris": 1118,
      "verts": 1795,
-     "bytes": 29961,
+     "bytes": 29964,
      "screen": 0.04
     },
     {
@@ -6078,7 +6374,7 @@
      "file": "lma-vn-myson.glb.gz",
      "tris": 7078,
      "verts": 11527,
-     "bytes": 101144,
+     "bytes": 101121,
      "screen": 0.25
     },
     {
@@ -6118,7 +6414,7 @@
      "file": "lma-hn-ngocson.glb.gz",
      "tris": 28560,
      "verts": 23066,
-     "bytes": 405894,
+     "bytes": 405714,
      "screen": 0.25
     },
     {
@@ -6126,7 +6422,7 @@
      "file": "lod/lma-hn-ngocson-l1.glb.gz",
      "tris": 14278,
      "verts": 12256,
-     "bytes": 255553,
+     "bytes": 255560,
      "screen": 0.1
     },
     {
@@ -6134,7 +6430,7 @@
      "file": "lod/lma-hn-ngocson-l2.glb.gz",
      "tris": 5712,
      "verts": 4859,
-     "bytes": 109009,
+     "bytes": 109021,
      "screen": 0.04
     },
     {
@@ -6158,7 +6454,7 @@
      "file": "lma-vn-hue-ngomon.glb.gz",
      "tris": 26792,
      "verts": 29644,
-     "bytes": 374815,
+     "bytes": 374667,
      "screen": 0.25
     },
     {
@@ -6166,7 +6462,7 @@
      "file": "lod/lma-vn-hue-ngomon-l1.glb.gz",
      "tris": 12690,
      "verts": 14226,
-     "bytes": 215066,
+     "bytes": 215093,
      "screen": 0.1
     },
     {
@@ -6174,7 +6470,7 @@
      "file": "lod/lma-vn-hue-ngomon-l2.glb.gz",
      "tris": 3206,
      "verts": 3765,
-     "bytes": 64671,
+     "bytes": 64678,
      "screen": 0.04
     },
     {
@@ -6238,7 +6534,7 @@
      "file": "lma-hn-nhahatlon.glb.gz",
      "tris": 28853,
      "verts": 47191,
-     "bytes": 523079,
+     "bytes": 523578,
      "screen": 0.25
     },
     {
@@ -6246,7 +6542,7 @@
      "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
      "tris": 14425,
      "verts": 26174,
-     "bytes": 407663,
+     "bytes": 407946,
      "screen": 0.1
     },
     {
@@ -6254,7 +6550,7 @@
      "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
      "tris": 2882,
      "verts": 4494,
-     "bytes": 71085,
+     "bytes": 71153,
      "screen": 0.04
     },
     {
@@ -6262,7 +6558,7 @@
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
      "tris": 1273,
      "verts": 1748,
-     "bytes": 29294,
+     "bytes": 29356,
      "screen": 0
     }
    ]
@@ -6278,7 +6574,7 @@
      "file": "lma-hn-nhathocuabac.glb.gz",
      "tris": 32874,
      "verts": 51492,
-     "bytes": 397203,
+     "bytes": 397402,
      "screen": 0.25
     },
     {
@@ -6286,7 +6582,7 @@
      "file": "lod/lma-hn-nhathocuabac-l1.glb.gz",
      "tris": 16436,
      "verts": 28113,
-     "bytes": 364133,
+     "bytes": 364143,
      "screen": 0.1
     },
     {
@@ -6294,7 +6590,7 @@
      "file": "lod/lma-hn-nhathocuabac-l2.glb.gz",
      "tris": 4036,
      "verts": 5730,
-     "bytes": 63720,
+     "bytes": 63730,
      "screen": 0.04
     },
     {
@@ -6318,7 +6614,7 @@
      "file": "lma-hn-nhathohamlong.glb.gz",
      "tris": 8572,
      "verts": 13930,
-     "bytes": 170896,
+     "bytes": 170867,
      "screen": 0.25
     },
     {
@@ -6326,7 +6622,7 @@
      "file": "lod/lma-hn-nhathohamlong-l1.glb.gz",
      "tris": 4286,
      "verts": 7976,
-     "bytes": 124489,
+     "bytes": 124525,
      "screen": 0.1
     },
     {
@@ -6334,7 +6630,7 @@
      "file": "lod/lma-hn-nhathohamlong-l2.glb.gz",
      "tris": 1714,
      "verts": 3734,
-     "bytes": 58220,
+     "bytes": 58221,
      "screen": 0.04
     },
     {
@@ -6358,7 +6654,7 @@
      "file": "lma-hn-nhatholon.glb.gz",
      "tris": 37840,
      "verts": 64575,
-     "bytes": 723194,
+     "bytes": 723648,
      "screen": 0.25
     },
     {
@@ -6366,7 +6662,7 @@
      "file": "lod/lma-hn-nhatholon-l1.glb.gz",
      "tris": 18920,
      "verts": 34925,
-     "bytes": 517894,
+     "bytes": 518088,
      "screen": 0.1
     },
     {
@@ -6374,7 +6670,7 @@
      "file": "lod/lma-hn-nhatholon-l2.glb.gz",
      "tris": 7568,
      "verts": 14047,
-     "bytes": 203658,
+     "bytes": 203723,
      "screen": 0.04
     },
     {
@@ -6382,7 +6678,7 @@
      "file": "lod/lma-hn-nhatholon-l3.glb.gz",
      "tris": 1348,
      "verts": 2464,
-     "bytes": 30956,
+     "bytes": 30985,
      "screen": 0
     }
    ]
@@ -6398,7 +6694,7 @@
      "file": "lma-hn-oquanchuong.glb.gz",
      "tris": 4596,
      "verts": 8272,
-     "bytes": 87440,
+     "bytes": 87423,
      "screen": 0.25
     },
     {
@@ -6406,7 +6702,7 @@
      "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
      "tris": 2298,
      "verts": 5021,
-     "bytes": 72152,
+     "bytes": 72159,
      "screen": 0.1
     },
     {
@@ -6414,7 +6710,7 @@
      "file": "lod/lma-hn-oquanchuong-l2.glb.gz",
      "tris": 984,
      "verts": 2313,
-     "bytes": 39090,
+     "bytes": 39098,
      "screen": 0.04
     },
     {
@@ -6422,7 +6718,7 @@
      "file": "lod/lma-hn-oquanchuong-l3.glb.gz",
      "tris": 468,
      "verts": 1180,
-     "bytes": 21600,
+     "bytes": 21597,
      "screen": 0
     }
    ]
@@ -6437,32 +6733,32 @@
      "level": 0,
      "file": "lma-vn-nhatrang.glb.gz",
      "tris": 13064,
-     "verts": 17577,
-     "bytes": 120649,
+     "verts": 18668,
+     "bytes": 168141,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-nhatrang-l1.glb.gz",
      "tris": 6532,
-     "verts": 8965,
-     "bytes": 71175,
+     "verts": 9900,
+     "bytes": 132121,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-nhatrang-l2.glb.gz",
      "tris": 2064,
-     "verts": 2295,
-     "bytes": 18773,
+     "verts": 2360,
+     "bytes": 26534,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-nhatrang-l3.glb.gz",
      "tris": 520,
-     "verts": 528,
-     "bytes": 5393,
+     "verts": 593,
+     "bytes": 8935,
      "screen": 0
     }
    ]
@@ -6478,7 +6774,7 @@
      "file": "lma-hn-quansu.glb.gz",
      "tris": 13348,
      "verts": 21535,
-     "bytes": 211866,
+     "bytes": 212203,
      "screen": 0.25
     },
     {
@@ -6486,7 +6782,7 @@
      "file": "lod/lma-hn-quansu-l1.glb.gz",
      "tris": 6674,
      "verts": 11565,
-     "bytes": 155676,
+     "bytes": 155834,
      "screen": 0.1
     },
     {
@@ -6494,7 +6790,7 @@
      "file": "lod/lma-hn-quansu-l2.glb.gz",
      "tris": 2302,
      "verts": 3151,
-     "bytes": 51748,
+     "bytes": 51791,
      "screen": 0.04
     },
     {
@@ -6502,7 +6798,7 @@
      "file": "lod/lma-hn-quansu-l3.glb.gz",
      "tris": 800,
      "verts": 1321,
-     "bytes": 22100,
+     "bytes": 22132,
      "screen": 0
     }
    ]
@@ -6517,32 +6813,32 @@
      "level": 0,
      "file": "lma-hn-thapbut.glb.gz",
      "tris": 4156,
-     "verts": 3522,
-     "bytes": 37025,
+     "verts": 3952,
+     "bytes": 59047,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-thapbut-l1.glb.gz",
      "tris": 2078,
-     "verts": 2311,
-     "bytes": 26489,
+     "verts": 2518,
+     "bytes": 46292,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-thapbut-l2.glb.gz",
      "tris": 602,
-     "verts": 743,
-     "bytes": 7645,
+     "verts": 1170,
+     "bytes": 18152,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-thapbut-l3.glb.gz",
      "tris": 248,
-     "verts": 323,
-     "bytes": 4181,
+     "verts": 505,
+     "bytes": 10103,
      "screen": 0
     }
    ]
@@ -6558,7 +6854,7 @@
      "file": "lma-hn-thaprua.glb.gz",
      "tris": 9310,
      "verts": 14859,
-     "bytes": 132480,
+     "bytes": 132477,
      "screen": 0.25
     },
     {
@@ -6566,7 +6862,7 @@
      "file": "lod/lma-hn-thaprua-l1.glb.gz",
      "tris": 4654,
      "verts": 7582,
-     "bytes": 104931,
+     "bytes": 104930,
      "screen": 0.1
     },
     {
@@ -6574,7 +6870,7 @@
      "file": "lod/lma-hn-thaprua-l2.glb.gz",
      "tris": 1862,
      "verts": 3719,
-     "bytes": 49254,
+     "bytes": 49255,
      "screen": 0.04
     },
     {
@@ -6591,38 +6887,38 @@
    "pack": "lma-hn-thehuc",
    "kind": "kit",
    "class": "landmark",
-   "radius": 26.007,
+   "radius": 26.392,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-thehuc.glb.gz",
-     "tris": 10534,
-     "verts": 9587,
-     "bytes": 88466,
+     "tris": 10586,
+     "verts": 10820,
+     "bytes": 147457,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-thehuc-l1.glb.gz",
-     "tris": 5266,
-     "verts": 6037,
-     "bytes": 57896,
+     "tris": 5292,
+     "verts": 6491,
+     "bytes": 110792,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-thehuc-l2.glb.gz",
-     "tris": 2106,
-     "verts": 2616,
-     "bytes": 24234,
+     "tris": 2116,
+     "verts": 2956,
+     "bytes": 48509,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-thehuc-l3.glb.gz",
-     "tris": 632,
-     "verts": 936,
-     "bytes": 9335,
+     "tris": 634,
+     "verts": 1158,
+     "bytes": 20237,
      "screen": 0
     }
    ]
@@ -6638,7 +6934,7 @@
      "file": "lma-vn-hue-thienmu.glb.gz",
      "tris": 35396,
      "verts": 43161,
-     "bytes": 566747,
+     "bytes": 566715,
      "screen": 0.25
     },
     {
@@ -6646,7 +6942,7 @@
      "file": "lod/lma-vn-hue-thienmu-l1.glb.gz",
      "tris": 10084,
      "verts": 12340,
-     "bytes": 206688,
+     "bytes": 206709,
      "screen": 0.1
     },
     {
@@ -6718,7 +7014,7 @@
      "file": "lma-vn-vanmieu.glb.gz",
      "tris": 38732,
      "verts": 49374,
-     "bytes": 645229,
+     "bytes": 644865,
      "screen": 0.25
     },
     {
@@ -6790,7 +7086,7 @@
   "loom": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.505,
    "lods": [
     {
@@ -6798,7 +7094,7 @@
      "file": "nature.glb.gz",
      "tris": 84,
      "verts": 168,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -6886,7 +7182,7 @@
   "mangrove_clump": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 2.499,
    "lods": [
     {
@@ -6894,7 +7190,7 @@
      "file": "nature.glb.gz",
      "tris": 280,
      "verts": 456,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -6902,7 +7198,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 180,
      "verts": 306,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -6950,16 +7246,40 @@
   "martyrs_cemetery": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 6.519,
+   "class": "building",
+   "radius": 6.599,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 510,
-     "verts": 1120,
-     "bytes": 237884,
+     "tris": 3180,
+     "verts": 6107,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1590,
+     "verts": 3078,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 996,
+     "verts": 1970,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 288,
+     "verts": 587,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -7006,24 +7326,40 @@
   "mosque_small": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 5.484,
+   "class": "building",
+   "radius": 5.857,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 204,
-     "verts": 256,
-     "bytes": 237884,
+     "tris": 3154,
+     "verts": 5725,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 108,
-     "verts": 184,
-     "bytes": 132677,
+     "tris": 1576,
+     "verts": 2662,
+     "bytes": 1221186,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 960,
+     "verts": 1625,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 636,
+     "verts": 1020,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -7534,55 +7870,79 @@
   "old_house": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 4.455,
+   "class": "building",
+   "radius": 4.621,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 116,
-     "verts": 242,
-     "bytes": 237884,
+     "tris": 3236,
+     "verts": 5084,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1618,
+     "verts": 2697,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 1032,
+     "verts": 2106,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 600,
+     "verts": 1150,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
   "pagoda_gate_hall": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 8.089,
+   "class": "building",
+   "radius": 8.247,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 332,
-     "verts": 700,
-     "bytes": 237884,
+     "tris": 7980,
+     "verts": 12464,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 326,
-     "verts": 697,
-     "bytes": 132677,
+     "tris": 3990,
+     "verts": 6806,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 234,
-     "verts": 473,
-     "bytes": 73589,
+     "tris": 1692,
+     "verts": 2936,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/nature-l3.glb.gz",
-     "tris": 210,
-     "verts": 417,
-     "bytes": 21332,
+     "tris": 1344,
+     "verts": 2197,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -7590,16 +7950,40 @@
   "pagoda_small": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 3.902,
+   "class": "building",
+   "radius": 4.187,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 112,
-     "verts": 234,
-     "bytes": 237884,
+     "tris": 3120,
+     "verts": 4684,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1560,
+     "verts": 2449,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 874,
+     "verts": 1547,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 564,
+     "verts": 983,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -8173,7 +8557,7 @@
      "file": "regional.glb.gz",
      "tris": 704,
      "verts": 1408,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     }
    ]
@@ -8181,7 +8565,7 @@
   "reef_coral_patch": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.479,
    "lods": [
     {
@@ -8189,7 +8573,7 @@
      "file": "nature.glb.gz",
      "tris": 206,
      "verts": 370,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8197,7 +8581,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 180,
      "verts": 342,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -8245,7 +8629,7 @@
   "rice_paddy_patch_flooded": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.113,
    "lods": [
     {
@@ -8253,7 +8637,7 @@
      "file": "nature.glb.gz",
      "tris": 68,
      "verts": 96,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8261,7 +8645,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 36,
      "verts": 60,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -8269,7 +8653,7 @@
   "rice_paddy_patch_green": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.144,
    "lods": [
     {
@@ -8277,7 +8661,7 @@
      "file": "nature.glb.gz",
      "tris": 408,
      "verts": 1072,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -8285,7 +8669,7 @@
   "rice_paddy_patch_ripe": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.164,
    "lods": [
     {
@@ -8293,7 +8677,7 @@
      "file": "nature.glb.gz",
      "tris": 408,
      "verts": 1072,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -8301,7 +8685,7 @@
   "rice_paddy_patch_stubble": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.116,
    "lods": [
     {
@@ -8309,7 +8693,7 @@
      "file": "nature.glb.gz",
      "tris": 408,
      "verts": 1072,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -8317,7 +8701,7 @@
   "rice_paddy_patch_young": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.119,
    "lods": [
     {
@@ -8325,7 +8709,7 @@
      "file": "nature.glb.gz",
      "tris": 408,
      "verts": 1072,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -8373,55 +8757,71 @@
   "royal_tomb": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 6.22,
+   "class": "building",
+   "radius": 6.579,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 192,
-     "verts": 370,
-     "bytes": 237884,
+     "tris": 3286,
+     "verts": 4800,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 180,
-     "verts": 360,
-     "bytes": 132677,
+     "tris": 1642,
+     "verts": 2574,
+     "bytes": 1221186,
      "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 744,
+     "verts": 1332,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 516,
+     "verts": 860,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
   "rubber_tree_row": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 9.473,
+   "class": "building",
+   "radius": 9.784,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 1976,
-     "verts": 3432,
-     "bytes": 237884,
+     "tris": 2648,
+     "verts": 4424,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/nature-l1.glb.gz",
-     "tris": 1102,
-     "verts": 1936,
-     "bytes": 132677,
+     "tris": 1490,
+     "verts": 2503,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/nature-l2.glb.gz",
-     "tris": 614,
-     "verts": 1051,
-     "bytes": 73589,
+     "tris": 806,
+     "verts": 1416,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
@@ -8429,14 +8829,14 @@
      "file": "lod/nature-l3.glb.gz",
      "tris": 4,
      "verts": 8,
-     "bytes": 21332,
+     "bytes": 412501,
      "screen": 0
     }
    ],
    "impostor": {
     "level": 3,
     "file": "lod/nature-imp.webp",
-    "bytes": 20378
+    "bytes": 21412
    }
   },
   "salt_field": {
@@ -8458,7 +8858,7 @@
   "salt_heap": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.607,
    "lods": [
     {
@@ -8466,7 +8866,7 @@
      "file": "nature.glb.gz",
      "tris": 72,
      "verts": 94,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8474,7 +8874,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 48,
      "verts": 77,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -8490,7 +8890,7 @@
      "file": "regional.glb.gz",
      "tris": 176,
      "verts": 301,
-     "bytes": 346452,
+     "bytes": 1072873,
      "screen": 0.25
     },
     {
@@ -8498,7 +8898,7 @@
      "file": "lod/regional-l1.glb.gz",
      "tris": 156,
      "verts": 267,
-     "bytes": 234328,
+     "bytes": 854706,
      "screen": 0.1
     },
     {
@@ -8506,7 +8906,7 @@
      "file": "lod/regional-l2.glb.gz",
      "tris": 132,
      "verts": 225,
-     "bytes": 123888,
+     "bytes": 534736,
      "screen": 0.04
     },
     {
@@ -8514,7 +8914,7 @@
      "file": "lod/regional-l3.glb.gz",
      "tris": 108,
      "verts": 216,
-     "bytes": 67912,
+     "bytes": 308440,
      "screen": 0
     }
    ]
@@ -8522,7 +8922,7 @@
   "seagrass_tuft": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 0.588,
    "lods": [
     {
@@ -8530,7 +8930,7 @@
      "file": "nature.glb.gz",
      "tris": 144,
      "verts": 288,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]
@@ -8738,16 +9138,40 @@
   "shrine_small": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 2.514,
+   "class": "building",
+   "radius": 2.858,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 88,
-     "verts": 186,
-     "bytes": 237884,
+     "tris": 2736,
+     "verts": 4189,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1368,
+     "verts": 2100,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 840,
+     "verts": 1596,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 504,
+     "verts": 906,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -8810,7 +9234,7 @@
   "sign_indicate": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.399,
    "lods": [
     {
@@ -8818,7 +9242,7 @@
      "file": "nature.glb.gz",
      "tris": 92,
      "verts": 158,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8826,7 +9250,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 72,
      "verts": 120,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -8834,7 +9258,7 @@
   "sign_mandatory": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.335,
    "lods": [
     {
@@ -8842,7 +9266,7 @@
      "file": "nature.glb.gz",
      "tris": 220,
      "verts": 270,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8850,7 +9274,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 110,
      "verts": 146,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -8858,7 +9282,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 72,
      "verts": 128,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -8866,7 +9290,7 @@
   "sign_noentry": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.335,
    "lods": [
     {
@@ -8874,7 +9298,7 @@
      "file": "nature.glb.gz",
      "tris": 136,
      "verts": 172,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8882,7 +9306,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 68,
      "verts": 96,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -8890,7 +9314,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 48,
      "verts": 82,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -8898,7 +9322,7 @@
   "sign_post_plate": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.361,
    "lods": [
     {
@@ -8906,7 +9330,7 @@
      "file": "nature.glb.gz",
      "tris": 64,
      "verts": 120,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8914,7 +9338,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 48,
      "verts": 92,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -8922,7 +9346,7 @@
   "sign_prohibit": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.335,
    "lods": [
     {
@@ -8930,7 +9354,7 @@
      "file": "nature.glb.gz",
      "tris": 212,
      "verts": 252,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8938,7 +9362,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 106,
      "verts": 144,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -8946,7 +9370,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 58,
      "verts": 108,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -8954,7 +9378,7 @@
   "sign_ql": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.512,
    "lods": [
     {
@@ -8962,7 +9386,7 @@
      "file": "nature.glb.gz",
      "tris": 80,
      "verts": 120,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8970,7 +9394,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 48,
      "verts": 86,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -8978,7 +9402,7 @@
   "sign_street": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.529,
    "lods": [
     {
@@ -8986,7 +9410,7 @@
      "file": "nature.glb.gz",
      "tris": 72,
      "verts": 116,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -8994,7 +9418,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 48,
      "verts": 72,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -9002,7 +9426,7 @@
   "sign_warn": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.449,
    "lods": [
     {
@@ -9010,7 +9434,7 @@
      "file": "nature.glb.gz",
      "tris": 88,
      "verts": 152,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -9018,7 +9442,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 72,
      "verts": 120,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -9026,7 +9450,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 60,
      "verts": 98,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
@@ -9034,7 +9458,7 @@
      "file": "lod/nature-l3.glb.gz",
      "tris": 48,
      "verts": 75,
-     "bytes": 21332,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -9594,7 +10018,7 @@
   "still": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.292,
    "lods": [
     {
@@ -9602,7 +10026,7 @@
      "file": "nature.glb.gz",
      "tris": 164,
      "verts": 180,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -9610,7 +10034,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 82,
      "verts": 121,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -9618,7 +10042,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 60,
      "verts": 108,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -9626,7 +10050,7 @@
   "stone_block": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.57,
    "lods": [
     {
@@ -9634,7 +10058,7 @@
      "file": "nature.glb.gz",
      "tris": 156,
      "verts": 120,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -9642,7 +10066,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 78,
      "verts": 132,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -9650,7 +10074,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 60,
      "verts": 114,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     }
    ]
@@ -9770,7 +10194,7 @@
   "sugarcane_clump": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 2.13,
    "lods": [
     {
@@ -9778,7 +10202,7 @@
      "file": "nature.glb.gz",
      "tris": 440,
      "verts": 858,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -9786,7 +10210,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 396,
      "verts": 814,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -9826,7 +10250,7 @@
   "tea_bush_row": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 3.374,
    "lods": [
     {
@@ -9834,7 +10258,7 @@
      "file": "nature.glb.gz",
      "tris": 640,
      "verts": 1280,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -9842,7 +10266,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 500,
      "verts": 1000,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     },
     {
@@ -9850,7 +10274,7 @@
      "file": "lod/nature-l2.glb.gz",
      "tris": 414,
      "verts": 828,
-     "bytes": 73589,
+     "bytes": 748113,
      "screen": 0.04
     },
     {
@@ -9858,7 +10282,7 @@
      "file": "lod/nature-l3.glb.gz",
      "tris": 380,
      "verts": 760,
-     "bytes": 21332,
+     "bytes": 412501,
      "screen": 0
     }
    ]
@@ -9866,16 +10290,40 @@
   "temple_hall": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
-   "radius": 5.88,
+   "class": "building",
+   "radius": 6.332,
    "lods": [
     {
      "level": 0,
      "file": "nature.glb.gz",
-     "tris": 148,
-     "verts": 340,
-     "bytes": 237884,
+     "tris": 4750,
+     "verts": 7281,
+     "bytes": 1744339,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 2374,
+     "verts": 4007,
+     "bytes": 1221186,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 1368,
+     "verts": 2331,
+     "bytes": 748113,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 900,
+     "verts": 1514,
+     "bytes": 412501,
+     "screen": 0
     }
    ]
   },
@@ -15114,7 +15562,7 @@
   "waterfall": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 4.616,
    "lods": [
     {
@@ -15122,7 +15570,7 @@
      "file": "nature.glb.gz",
      "tris": 312,
      "verts": 484,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     },
     {
@@ -15130,7 +15578,7 @@
      "file": "lod/nature-l1.glb.gz",
      "tris": 168,
      "verts": 328,
-     "bytes": 132677,
+     "bytes": 1221186,
      "screen": 0.1
     }
    ]
@@ -16490,7 +16938,7 @@
   "workbench": {
    "pack": "nature",
    "kind": "kit",
-   "class": "prop",
+   "class": "building",
    "radius": 1.239,
    "lods": [
     {
@@ -16498,7 +16946,7 @@
      "file": "nature.glb.gz",
      "tris": 96,
      "verts": 192,
-     "bytes": 237884,
+     "bytes": 1744339,
      "screen": 0.25
     }
    ]

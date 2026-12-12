@@ -7,7 +7,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Me
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
 import { WORLD_PBR } from "./world/materials.js";
-import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU } from "./assets.js";
+import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
@@ -201,6 +201,141 @@ varying float vLmLodT;
   return track(preserveGm(m));
 }
 
+/** Trim-sheet PBR landmark material: keeps glTF PBR maps (map, normalMap, roughnessMap, metalnessMap, aoMap, alphaTest,
+ *  side) and shares lmMaterial's night floodlight / window glow / BatchedMesh LOD & fade uniforms. */
+export function lmTrimMaterial(src, spec = nightSpec(null), top = 20, o = {}) {
+  const night = !!(spec.flood || spec.windows);
+  const m = new MeshStandardMaterial({
+    name: src?.name || "",
+    vertexColors: true,
+    map: src?.map || null,
+    normalMap: src?.normalMap || null,
+    roughnessMap: src?.roughnessMap || null,
+    metalnessMap: src?.metalnessMap || null,
+    aoMap: src?.aoMap || null,
+    aoMapIntensity: src?.aoMapIntensity ?? 1,
+    alphaTest: src?.alphaTest || 0,
+    side: src?.side || 0,
+    roughness: src?.roughness ?? 0.8,
+    metalness: src?.metalness ?? 0.0,
+    ...o,
+  });
+  if (src?.color) m.color.copy(src.color);
+  if (src?.normalScale) m.normalScale.copy(src.normalScale);
+  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 }, uLmBatch: { value: m.userData?.uLmBatch || m.userData?.lmBatch || null }, uLodRest: LODU.uLodRest };
+  const prevRender = m.onBeforeRender;
+  m.onBeforeRender = function (r, sc, c, g, obj, grp) {
+    RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
+    const bt = this.userData?.uLmBatch ?? this.userData?.lmBatch ?? obj?.userData?.uLmBatch ?? obj?.userData?.lmBatch;
+    if (bt !== undefined && bt !== null) u.uLmBatch.value = bt;
+    prevRender?.call(this, r, sc, c, g, obj, grp);
+  };
+  m.onBeforeCompile = (s) => {
+    const bt = m.userData?.uLmBatch ?? m.userData?.lmBatch;
+    if (bt) u.uLmBatch.value = bt;
+    Object.assign(s.uniforms, u, RMU);
+    const hasLodRest = s.vertexShader.includes("uLodRest");
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
+attribute vec2 rm;
+varying vec2 vRm;
+uniform float uHasRm;
+varying float vLmH;
+#ifdef USE_BATCHING
+uniform highp sampler2D uLmBatch;
+uniform float uLmTop;
+uniform float uLmW;
+uniform vec3 uLmF;
+${hasLodRest ? "" : "uniform float uLodRest;\n"}varying vec3 vLmF;
+varying float vLmTop;
+varying float vLmW;
+varying float vLmFade;
+varying float vLmLodT;
+#endif`).replace("#include <begin_vertex>", `#include <begin_vertex>
+vRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);
+vLmH = position.y;
+#ifdef USE_BATCHING
+{
+  int bIdx = int(getIndirectIndex(gl_DrawID));
+  ivec2 bSz = textureSize(uLmBatch, 0);
+  if (bSz.x > 1) {
+    int bx = (bIdx & 511) * 8, by = bIdx >> 9;
+    vLmF = texelFetch(uLmBatch, ivec2(bx, by), 0).rgb;
+    vLmTop = max(1.0, texelFetch(uLmBatch, ivec2(bx + 1, by), 0).x);
+    vLmW = texelFetch(uLmBatch, ivec2(bx + 2, by), 0).x;
+    vec4 bLod = texelFetch(uLmBatch, ivec2(bx + 3, by), 0);
+    vLmFade = texelFetch(uLmBatch, ivec2(bx + 4, by), 0).x;
+    bool pv = bLod.y < -1.5 || bLod.w < -1.5;
+    vec4 lf = abs(bLod);
+    vec3 lo = (modelMatrix * batchingMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
+    float d = distance(cameraPosition, lo);
+    float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
+    float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
+    fi = mix(fi, step(0.5, fi), uLodRest); fo = mix(fo, step(0.5, fo), uLodRest);
+    vLmLodT = fo > 0.0 ? -fo : fi;
+  } else {
+    vLmF = uLmF; vLmTop = uLmTop; vLmW = uLmW; vLmFade = 1.0; vLmLodT = 1.0;
+  }
+}
+#endif`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec2 vRm;
+varying float vLmH;
+uniform float uLmN;
+uniform float uLmTop;
+uniform float uLmW;
+uniform vec3 uLmF;
+#ifdef USE_BATCHING
+varying vec3 vLmF;
+varying float vLmTop;
+varying float vLmW;
+varying float vLmFade;
+varying float vLmLodT;
+#endif`).replace("void main() {", `void main() {
+#ifdef USE_BATCHING
+{
+  vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
+  float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;
+  if (vLmFade < 1.0 - g) discard;
+  if (vLmLodT < 0.0 ? -vLmLodT >= 1.0 - g : vLmLodT < 1.0 - g) discard;
+}
+#endif`).replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+#ifdef STANDARD
+#ifndef USE_ROUGHNESSMAP
+roughnessFactor = clamp(vRm.x, 0.04, 1.0);
+#endif
+#ifndef USE_METALNESSMAP
+metalnessFactor = clamp(vRm.y, 0.0, 1.0);
+#endif
+#endif`);
+    if (night) s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+{
+#ifdef USE_BATCHING
+  float lh = clamp(vLmH / vLmTop, 0.0, 1.0);
+  totalEmissiveRadiance += vLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
+  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * vLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+#else
+  float lh = clamp(vLmH / uLmTop, 0.0, 1.0);
+  totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
+  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * uLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b);
+#endif
+}`);
+  };
+  m.customProgramCacheKey = () => `lmTrim${night ? 1 : 0}${m.alphaTest ? "a" : ""}${m.side ? "d" : ""}`;
+  m.userData.pbr = { roughness: m.roughness, metalness: m.metalness };
+  m.userData.gm = {
+    ...m.userData.gm,
+    rm: RMU,
+    lm: {
+      night, uLmN: LM_NIGHT, uLmF: u.uLmF, uLmTop: u.uLmTop, uLmW: u.uLmW,
+      uLmBatch: u.uLmBatch, uLodRest: LODU.uLodRest,
+      getBatchTex: () => m.userData?.uLmBatch ?? m.userData?.lmBatch ?? u.uLmBatch.value,
+    },
+  };
+  return track(preserveGm(m));
+}
+
 // --- the street scene's surfaces (3D phase 2, owner 2026-12-09): the same atlas on the scene's own materials, one class
 // a material (SURF), laid in world metres. kind "flat": ground layers (world x, z); "wall": facades (along the wall,
 // up), the atlas only where the facade texel is light (plaster, not windows or doors); "roof": pitched roofs by their
@@ -349,12 +484,23 @@ export function modelMesh(name, o = {}) {
   const a = getAsset(name);
   if (!a) return null;
   const { lod, bare, ...mo } = o, info = assetInfo(name) || {}, spec = nightSpec(info.night);
-  const mat = lmMaterial(spec, info.size?.[1], mo, !!a.geometry.attributes.surf);
-  if (lod) {
-    const f = mat.onBeforeCompile, k = mat.customProgramCacheKey;
-    mat.onBeforeCompile = (s, r) => { lodPatch(s); f.call(mat, s, r); };
-    mat.customProgramCacheKey = () => `${k.call(mat)}L`;
-    mat.userData.gm = { ...mat.userData.gm, lod: LODU };
+  const wrapLod = (mat) => {
+    if (lod) {
+      const f = mat.onBeforeCompile, k = mat.customProgramCacheKey;
+      mat.onBeforeCompile = (s, r) => { lodPatch(s); f.call(mat, s, r); };
+      mat.customProgramCacheKey = () => `${k.call(mat)}L`;
+      mat.userData.gm = { ...mat.userData.gm, lod: LODU };
+    }
+    return mat;
+  };
+  const isTexMat = (x) => !!(x && (x.map || x.normalMap || x.roughnessMap || x.metalnessMap || x.aoMap || x.alphaTest || x.side));
+  let mat;
+  if (a.geometry.groups?.length && Array.isArray(a.material)) {
+    mat = a.material.map((sm) => wrapLod(isTexMat(sm)
+      ? lmTrimMaterial(sm, spec, info.size?.[1], mo)
+      : lmMaterial(spec, info.size?.[1], mo, !!a.geometry.attributes.surf)));
+  } else {
+    mat = wrapLod(lmMaterial(spec, info.size?.[1], mo, !!a.geometry.attributes.surf));
   }
   const m = new Mesh(a.geometry, mat);
   m.name = name; m.castShadow = m.receiveShadow = true; m.userData.shared = true; // (the kit's buffers: not disposed)
@@ -406,7 +552,7 @@ export function shapeMesh(rows, ground, modelled, o = {}) {
 /** Remove a landmark mesh and free what it owns. */
 export function dropMesh(m) {
   m.removeFromParent(); ACC.delete(m); m.userData.dropped = true;
-  m.material.dispose();
+  for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat?.dispose?.();
   if (!m.userData.shared) m.geometry.dispose();
 }
 

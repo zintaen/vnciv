@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-nhahatlon.glb.gz",
-  "bytes": 523079,
+  "bytes": 523578,
   "glb_bytes": 2252628,
   "assets": [
    "lma_nhahatlon"
@@ -243,7 +243,7 @@
      "file": "lma-hn-nhahatlon.glb.gz",
      "tris": 28853,
      "verts": 47191,
-     "bytes": 523079,
+     "bytes": 523578,
      "screen": 0.25
     },
     {
@@ -251,7 +251,7 @@
      "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
      "tris": 14425,
      "verts": 26174,
-     "bytes": 407663,
+     "bytes": 407946,
      "screen": 0.1
     },
     {
@@ -259,7 +259,7 @@
      "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
      "tris": 2882,
      "verts": 4494,
-     "bytes": 71085,
+     "bytes": 71153,
      "screen": 0.04
     },
     {
@@ -267,7 +267,7 @@
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
      "tris": 1273,
      "verts": 1748,
-     "bytes": 29294,
+     "bytes": 29356,
      "screen": 0
     }
    ]

@@ -20,7 +20,9 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-from vnkit_trim import BANDS, trim_uv, band_material, band_tile, trim_material_defs  # noqa: E402
+from vnkit_trim import (  # noqa: E402
+    ALL_SHEETS, BANDS, material_sheet, resolve_band, sheet_size, trim_uv, band_material, band_tile, trim_material_defs,
+)
 
 # three space -> Blender space (x, y, z) -> (x, -z, y), and back
 C = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
@@ -275,11 +277,12 @@ def _signed_volume(V, F):
 
 
 # --- trim sheet UV projection & GLTF resource packing --------------------------------------------------------------
-def _project_trim_uvs(V, F, trim, tile=None):
-    """Project per-face-corner glTF UVs onto a trim band from `vnkit_trim.BANDS`.
-    `trim` may be a band name (str) or a dict {band, tile?, proj?: 'box'|'fit', clamp_u?: bool}."""
+def _project_trim_uvs(V, F, trim, tile=None, sheet=None):
+    """Project per-face-corner glTF UVs onto a trim band from `vnkit_trim`.
+    `trim` may be a band name (str) or a dict {band, sheet?, tile?, proj?: 'box'|'fit', clamp_u?: bool}."""
     if isinstance(trim, dict):
         band = trim["band"]
+        sheet = trim.get("sheet", sheet)
         tile = trim.get("tile", tile)
         proj = trim.get("proj", "box")
         clamp_u = trim.get("clamp_u", False)
@@ -287,22 +290,24 @@ def _project_trim_uvs(V, F, trim, tile=None):
         band = trim
         proj = "box"
         clamp_u = False
-    tw, th = tile if tile is not None else band_tile(band)
+    eff_sheet, band, binfo = resolve_band(band, sheet=sheet)
+    tw, th = tile if tile is not None else binfo["tile_m"]
     tw = max(float(tw), 1e-4)
     th = max(float(th), 1e-4)
-    fit = proj == "fit" or BANDS[band]["rect"][2] < 1024
+    sheet_w, _ = sheet_size(eff_sheet)
+    fit = proj == "fit" or binfo["rect"][2] < sheet_w
 
     face_uvs = []
     for f in F:
         pts = [Vector(V[i]) for i in f]
         if len(pts) < 3:
-            face_uvs.append([trim_uv(band, 0.5, 0.5, clamp_u=True)] * len(pts))
+            face_uvs.append([trim_uv(band, 0.5, 0.5, clamp_u=True, sheet=eff_sheet)] * len(pts))
             continue
         fn = Vector((0, 0, 0))
         for i in range(1, len(pts) - 1):
             fn += (pts[i] - pts[0]).cross(pts[i + 1] - pts[0])
         if fn.length < 1e-9:
-            face_uvs.append([trim_uv(band, 0.5, 0.5, clamp_u=True)] * len(pts))
+            face_uvs.append([trim_uv(band, 0.5, 0.5, clamp_u=True, sheet=eff_sheet)] * len(pts))
             continue
         fn.normalize()
 
@@ -328,18 +333,18 @@ def _project_trim_uvs(V, F, trim, tile=None):
         v_span = max(v_max - v_min, 1e-4)
 
         if fit:
-            face_uvs.append([trim_uv(band, (u - u_min) / u_span, (v - v_min) / v_span, clamp_u=True) for u, v in zip(us, vs)])
+            face_uvs.append([trim_uv(band, (u - u_min) / u_span, (v - v_min) / v_span, clamp_u=True, sheet=eff_sheet) for u, v in zip(us, vs)])
         else:
             # Tile horizontally by physical width tw; map vertically across band height (fits 0..1 without vertical bleed)
             v_scale = v_span if v_span > th * 0.35 else th
-            face_uvs.append([trim_uv(band, (u - u_min) / tw, (v - v_min) / v_scale, clamp_u=clamp_u) for u, v in zip(us, vs)])
+            face_uvs.append([trim_uv(band, (u - u_min) / tw, (v - v_min) / v_scale, clamp_u=clamp_u, sheet=eff_sheet) for u, v in zip(us, vs)])
     return face_uvs
 
 
 def trim_glb_resources(recs, tex_prefix="", embedded_images=None, extra_materials=None):
     """Inspect build records `recs`; if any primitive (or record) references a named material (e.g. 'arch_trim',
-    'arch_trim_cutout', 'vertex_color'), remap its string material ref to compact integer indices and return
-    {materials, textures, images, samplers} for `glb.write_glb`. Returns {} when no materials are used (legacy packs)."""
+    'trim_heritage', 'trim_heritage_cutout', 'vertex_color'), remap its string material ref to compact integer
+    indices and return {materials, textures, images, samplers} for `glb.write_glb`. Returns {} when no materials are used."""
     used_names = []
     for r in recs:
         for pr in r.get("primitives", ()):
@@ -352,7 +357,8 @@ def trim_glb_resources(recs, tex_prefix="", embedded_images=None, extra_material
     if not used_names:
         return {}
 
-    defs = trim_material_defs(tex_prefix=tex_prefix, embedded_images=embedded_images)
+    used_sheets = [s for s in ALL_SHEETS if any(material_sheet(nm) == s for nm in used_names)]
+    defs = trim_material_defs(tex_prefix=tex_prefix, embedded_images=embedded_images, sheets=used_sheets or ("arch_trim",))
     mat_bank = dict(defs["materials"])
     mat_bank.setdefault("vertex_color", {
         "name": "vertex_color",
@@ -412,13 +418,12 @@ class Asset:
         self.fuv, self.fmat, self.has_trim = [], [], False
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, uv=None, flutter=None, nrm=None,
-            trim=None, mat=None, tile=None):
+            trim=None, mat=None, tile=None, sheet=None):
         """uv / flutter / nrm (leaf cards, vnkit_c_foliage.py): per vertex of the part (after m), the atlas UV
         (foliage_atlas.py; parts without one point at its white cell), the flutter weight 0..1 and a shading normal
         (else the corner normal).
-        trim / mat / tile (Wave 3 Trim Sheet & Multi-Material): `trim` projects per-face-corner UVs onto a band in
-        vnkit_trim.BANDS (str or dict); `mat` assigns a material slot name (defaulting to band_material(trim) when
-        `trim` is given, or None / 'vertex_color')."""
+        trim / sheet / mat / tile (Wave 3 & Đợt 1 Multi-Trim Sheet): `trim` projects per-face-corner UVs onto a band
+        in `vnkit_trim` (str or dict); `sheet` selects 'heritage'|'indochine'|'modern'|'highland'|'arch_trim'."""
         if bev:
             part = bevel(part, bev)
         V, F = xf(part, m) if m is not None else part
@@ -432,21 +437,30 @@ class Asset:
         self.FL.extend(flutter or [0.0] * n)
         self.NN.extend(nrm or [None] * n)
 
+        binfo = None
         if trim is not None:
             self.has_trim = True
+            self.pbr = True
             band = trim["band"] if isinstance(trim, dict) else trim
+            eff_sheet = trim.get("sheet", sheet) if isinstance(trim, dict) else sheet
+            eff_sheet, band, binfo = resolve_band(band, sheet=eff_sheet)
             if mat is None:
-                mat = band_material(band)
-            fuvs = _project_trim_uvs(V, F, trim, tile=tile)
+                mat = binfo["mat"]
+            fuvs = _project_trim_uvs(V, F, trim, tile=tile, sheet=eff_sheet)
         elif uv is not None and len(uv) == len(F) and F and isinstance(uv[0], (list, tuple)) and len(uv[0]) == len(F[0]):
             self.has_trim = True
             fuvs = [list(fu) for fu in uv]
         else:
             fuvs = [None] * len(F)
 
+        if mat is not None:
+            self.pbr = True
+
         if col in MAT:
             col, rough, metal = MAT[col]
             self.pbr = True
+        elif binfo is not None:
+            rough, metal = binfo["roughness"], binfo["metalness"]
         else:
             rough, metal = RM0
         c = hexc(col) + (rough, metal)
@@ -459,9 +473,9 @@ class Asset:
             self.fmat.append(mat)
         return self
 
-    def add_trim(self, part, col, trim, m=None, tint=0, flat=False, bev=0.0, mat=None, tile=None):
-        """Convenience wrapper for Asset.add(..., trim=trim) for Architectural Trim Sheet geometry."""
-        return self.add(part, col, m=m, tint=tint, flat=flat, bev=bev, trim=trim, mat=mat, tile=tile)
+    def add_trim(self, part, col, trim, m=None, tint=0, flat=False, bev=0.0, mat=None, tile=None, sheet=None):
+        """Convenience wrapper for Asset.add(..., trim=trim, sheet=sheet) for Architectural Trim Sheet geometry."""
+        return self.add(part, col, m=m, tint=tint, flat=flat, bev=bev, trim=trim, mat=mat, tile=tile, sheet=sheet)
 
     def build(self, collection):
         """Make the Blender object (normals sharp by angle, AO baked into the 'Col' corner colours); returns the

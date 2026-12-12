@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-baotangphunu.glb.gz",
-  "bytes": 55166,
+  "bytes": 55211,
   "glb_bytes": 411392,
   "assets": [
    "lma_baotangphunu"
@@ -125,7 +125,7 @@
      "file": "lma-hn-baotangphunu.glb.gz",
      "tris": 4344,
      "verts": 8688,
-     "bytes": 55166,
+     "bytes": 55211,
      "screen": 0.25
     },
     {
@@ -133,7 +133,7 @@
      "file": "lod/lma-hn-baotangphunu-l1.glb.gz",
      "tris": 4032,
      "verts": 8364,
-     "bytes": 73918,
+     "bytes": 73962,
      "screen": 0.1
     },
     {
@@ -141,7 +141,7 @@
      "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
      "tris": 1128,
      "verts": 2370,
-     "bytes": 28724,
+     "bytes": 28754,
      "screen": 0.04
     },
     {
@@ -149,7 +149,7 @@
      "file": "lod/lma-hn-baotangphunu-l3.glb.gz",
      "tris": 1056,
      "verts": 2260,
-     "bytes": 28504,
+     "bytes": 28534,
      "screen": 0
     }
    ]

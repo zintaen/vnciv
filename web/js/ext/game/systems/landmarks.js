@@ -7,9 +7,9 @@ import { lodBands, lodFade, lodLevel } from "../look/lod.js";
 import { wear } from "../look/shade.js";
 import { footprint, LM_PREFETCH } from "../landmarks.js";
 import { nightSpec } from "../landmarks.js";
-import { LM_NIGHT, NIGHT_LM, lmMaterial, modelMesh, modelExtras, shapeMesh, lightTick } from "../lmdraw.js";
-import { batchTexture, getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, kitInfo, dress } from "../assets.js";
-import { M, merge, holed } from "../world/materials.js";
+import { LM_NIGHT, NIGHT_LM, lmMaterial, lmTrimMaterial, modelMesh, modelExtras, shapeMesh, lightTick } from "../lmdraw.js";
+import { getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, kitInfo, dress } from "../assets.js";
+import { M, merge } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
 const lmGeos = new WeakMap();
@@ -150,25 +150,18 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     let tb = trimBatches.get(sig);
     if (!tb) {
       const maxInst = 32, maxV = Math.max(4096, vCnt + 1024), maxI = Math.max(12288, iCnt + 3072);
-      const bd = batchTexture(maxInst);
-      const mat0 = new MeshStandardMaterial({
-        name: gm.name, vertexColors: true, map: gm.map || null, normalMap: gm.normalMap || null,
-        roughnessMap: gm.roughnessMap || null, metalnessMap: gm.metalnessMap || null,
-        aoMap: gm.aoMap || null, aoMapIntensity: gm.aoMapIntensity ?? 1,
-        alphaTest: gm.alphaTest || 0, side: gm.side || 0,
-        roughness: gm.roughness ?? 0.8, metalness: gm.metalness ?? 0.0,
-      });
-      if (gm.color) mat0.color.copy(gm.color);
-      if (gm.normalScale) mat0.normalScale.copy(gm.normalScale);
-      mat0.userData.pbr = { roughness: mat0.roughness, metalness: mat0.metalness };
-      holed(mat0, "kit");
+      const lmBd = lmBatchTexture(maxInst);
+      const mat0 = lmTrimMaterial(gm, { flood: [1, 1, 1], windows: true }, 20, {});
+      mat0.userData.lmBatch = lmBd.tex;
+      mat0.userData.uLmBatch = lmBd.tex;
       const mat = w.levelsOn ? wear(mat0, w.lodTier !== "clean") : mat0;
       const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
       mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
       mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmTrimBatch";
-      mesh.userData.batchData = bd.tex; mesh.userData.uBatchData = bd.tex;
+      mesh.userData.lmBatch = lmBd.tex;
+      mesh.userData.uLmBatch = lmBd.tex;
       scene.add(mesh);
-      tb = { mesh, mat0, bd, cap: maxInst, n: 0, geoIds: new Map(), dirty: false };
+      tb = { mesh, mat0, lmBd, cap: maxInst, n: 0, geoIds: new Map(), dirty: false };
       trimBatches.set(sig, tb);
       return tb;
     }
@@ -180,11 +173,14 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     if (tb.n >= tb.cap) {
       const nextCap = tb.cap * 2;
       tb.mesh.setInstanceCount(nextCap);
-      const nextBd = batchTexture(nextCap);
-      nextBd.data.set(tb.bd.data.subarray(0, Math.min(tb.bd.data.length, nextBd.data.length)));
-      tb.bd.tex.dispose();
-      tb.bd = nextBd;
-      tb.mesh.userData.batchData = nextBd.tex; tb.mesh.userData.uBatchData = nextBd.tex;
+      const nextLmBd = lmBatchTexture(nextCap);
+      nextLmBd.data.set(tb.lmBd.data.subarray(0, Math.min(tb.lmBd.data.length, nextLmBd.data.length)));
+      tb.lmBd.tex.dispose();
+      tb.lmBd = nextLmBd;
+      tb.mesh.userData.lmBatch = nextLmBd.tex;
+      tb.mesh.userData.uLmBatch = nextLmBd.tex;
+      tb.mat0.userData.lmBatch = nextLmBd.tex;
+      tb.mat0.userData.uLmBatch = nextLmBd.tex;
       tb.cap = nextCap;
     }
     return tb;
@@ -258,8 +254,8 @@ register("scene", { id: "landmarks", order: 300, build(w) {
             }
             if (p.trims) {
               for (const [tb, instId] of p.trims) {
-                const bo = instId * 16;
-                tb.bd.data[bo + 8] = f[0]; tb.bd.data[bo + 9] = f[1]; tb.bd.data[bo + 10] = f[2]; tb.bd.data[bo + 11] = f[3];
+                const o = instId * 32;
+                tb.lmBd.data[o + 12] = f[0]; tb.lmBd.data[o + 13] = f[1]; tb.lmBd.data[o + 14] = f[2]; tb.lmBd.data[o + 15] = f[3];
                 tb.dirty = true;
               }
             }
@@ -278,10 +274,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
           if (p.vis !== vis) {
             p.vis = vis;
             if (p.instIds && lmBatch) for (const instId of p.instIds) lmBatch.mesh.setVisibleAt(instId, vis);
-            if (p.trims) {
-              const tVis = vis && (p.fade === undefined || p.fade >= 0.5);
-              for (const [tb, instId] of p.trims) tb.mesh.setVisibleAt(instId, tVis);
-            }
+            if (p.trims) for (const [tb, instId] of p.trims) tb.mesh.setVisibleAt(instId, vis);
           }
         } else if (p.mesh) {
           p.mesh.visible = vis;
@@ -293,17 +286,16 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       if (it.part) {
         it.part.fade = f;
         if (lmBatch && it.part.instIds) { for (const instId of it.part.instIds) lmBatch.lmBd.data[instId * 32 + 16] = f; lmDirty = true; }
-        if (f >= 0.5 && !it.part.trimShown && it.part.trims) {
-          it.part.trimShown = true;
-          if (it.part.vis) for (const [tb, instId] of it.part.trims) tb.mesh.setVisibleAt(instId, true);
-        }
+        if (it.part.trims) { for (const [tb, instId] of it.part.trims) { tb.lmBd.data[instId * 32 + 16] = f; tb.dirty = true; } }
+      } else if (it.mats) {
+        for (const mt of it.mats) mt.opacity = f;
       } else if (it.mat) {
         it.mat.opacity = f;
       }
       if (f >= 1) lmFades.splice(i, 1);
     }
     if (lmDirty && lmBatch) lmBatch.lmBd.tex.needsUpdate = true;
-    for (const tb of trimBatches.values()) if (tb.dirty) { tb.bd.tex.needsUpdate = true; tb.dirty = false; }
+    for (const tb of trimBatches.values()) if (tb.dirty) { tb.lmBd.tex.needsUpdate = true; tb.dirty = false; }
   }
   /** A loaded level of a tier-A place joins lmBatch + trimBatches (or its group on WebGPU). */
   async function lmPart(s, l) {
@@ -342,11 +334,13 @@ register("scene", { id: "landmarks", order: 300, build(w) {
           tb.mesh.addInstance(gid);
           tb.mesh.setMatrixAt(instId, lmM);
           tb.mesh.setVisibleAt(instId, false);
-          const bo = instId * 16, td = tb.bd.data;
-          td[bo] = 1; td[bo + 1] = 1; td[bo + 2] = 1; td[bo + 3] = 1;
-          td[bo + 4] = 1; td[bo + 5] = 1; td[bo + 6] = 1; td[bo + 7] = 1;
-          td[bo + 8] = 0; td[bo + 9] = 0; td[bo + 10] = 0; td[bo + 11] = 0;
-          tb.bd.tex.needsUpdate = true;
+          const o = instId * 32, td = tb.lmBd.data;
+          td[o] = fl[0] * NIGHT_LM.flood; td[o + 1] = fl[1] * NIGHT_LM.flood; td[o + 2] = fl[2] * NIGHT_LM.flood; td[o + 3] = 0;
+          td[o + 4] = top; td[o + 5] = 0; td[o + 6] = 0; td[o + 7] = 0;
+          td[o + 8] = spec.windows ? 1 : 0; td[o + 9] = 0; td[o + 10] = 0; td[o + 11] = 0;
+          td[o + 12] = 0; td[o + 13] = 0; td[o + 14] = 0; td[o + 15] = 0;
+          td[o + 16] = fade; td[o + 17] = 0; td[o + 18] = 0; td[o + 19] = 0;
+          tb.lmBd.tex.needsUpdate = true;
           trims.push([tb, instId]);
         }
       }
@@ -356,16 +350,17 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       return;
     }
     const m = modelMesh(assetName, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) }), mat = m.material;
+    const mats = Array.isArray(mat) ? mat : [mat];
     m.userData.level = l; m.visible = false;
     const part = { level: l, mesh: m, band: null };
     s.parts.set(l, part); s.seen = true; s.key = "";
     if (w.levelsOn) {
-      m.material = wear(mat, w.lodTier !== "clean");
+      m.material = Array.isArray(mat) ? mat.map((x) => wear(x, w.lodTier !== "clean")) : wear(mat, w.lodTier !== "clean");
       try { s.grp.add(m); if (renderer.extensions?.has("KHR_parallel_shader_compile")) await renderer.compileAsync(m, camera, scene); } catch { /* compiled on first draw instead */ }
     }
     if (w.disposed) return;
     s.grp.add(m);
-    if (first) { if (w.levelsOn) lmFades.push({ mat, t0: performance.now() / 1000 }); else { mat.opacity = 1; mat.transparent = false; } }
+    if (first) { if (w.levelsOn) lmFades.push({ mats, t0: performance.now() / 1000 }); else for (const mt of mats) { mt.opacity = 1; mt.transparent = false; } }
   }
   const lodCfg = { fovY: 0, viewH: 0, tier: "", key: "" };
   return {
@@ -386,7 +381,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     },
     dispose() {
       if (lmBatch) { scene.remove(lmBatch.mesh); lmBatch.mesh.dispose(); lmBatch.lmBd.tex.dispose(); lmBatch.mat0.dispose(); lmBatch = null; }
-      for (const tb of trimBatches.values()) { scene.remove(tb.mesh); tb.mesh.dispose(); tb.bd.tex.dispose(); tb.mat0.dispose(); }
+      for (const tb of trimBatches.values()) { scene.remove(tb.mesh); tb.mesh.dispose(); tb.lmBd.tex.dispose(); tb.mat0.dispose(); }
       trimBatches.clear();
     },
   };

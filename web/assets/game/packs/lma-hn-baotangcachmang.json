@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-baotangcachmang.glb.gz",
-  "bytes": 693007,
+  "bytes": 693532,
   "glb_bytes": 3445316,
   "assets": [
    "lma_baotangcachmang"
@@ -149,7 +149,7 @@
      "file": "lma-hn-baotangcachmang.glb.gz",
      "tris": 39300,
      "verts": 67514,
-     "bytes": 693007,
+     "bytes": 693532,
      "screen": 0.25
     },
     {
@@ -157,7 +157,7 @@
      "file": "lod/lma-hn-baotangcachmang-l1.glb.gz",
      "tris": 19650,
      "verts": 38755,
-     "bytes": 581895,
+     "bytes": 581954,
      "screen": 0.1
     },
     {
@@ -165,7 +165,7 @@
      "file": "lod/lma-hn-baotangcachmang-l2.glb.gz",
      "tris": 512,
      "verts": 900,
-     "bytes": 14392,
+     "bytes": 14416,
      "screen": 0.04
     },
     {
@@ -173,7 +173,7 @@
      "file": "lod/lma-hn-baotangcachmang-l3.glb.gz",
      "tris": 230,
      "verts": 432,
-     "bytes": 6465,
+     "bytes": 6483,
      "screen": 0
     }
    ]

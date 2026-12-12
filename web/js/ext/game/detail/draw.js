@@ -55,7 +55,8 @@ export function createDetail(o) {
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, fa, gen, born, died, shown, sim, drive, grid}
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
   // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
-  const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
+  const px = o.lodTier?.() === "clean" ? 64 : 128;
+  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
   let pbrIdx = 0, rulesCache = null;
   D.loadRules().then((r) => { rulesCache = r; }).catch(() => {});
   const tileFade = (m) => m;

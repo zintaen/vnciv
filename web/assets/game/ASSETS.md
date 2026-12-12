@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 18853 kB)
+## Assets (mirrors kit.json; total 21913 kB)
 
 
 ### `animals` — animals.glb.gz, 182.1 kB (5 assets)
@@ -245,17 +245,17 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `boat_junk` | 5.9×23.2×33.2 | 4312 | — | tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails |
 | `ben_nuoc` | 2.0×2.5×4.3 | 516 | — | bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water) |
 
-### `lma-dn-caurong` — lma-dn-caurong.glb.gz, 261.1 kB (1 assets)
+### `lma-dn-caurong` — lma-dn-caurong.glb.gz, 463.4 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_caurong` | 695.9×57.3×61.7 | 34118 | — | Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea |
+| `lma_caurong` | 695.9×57.3×61.7 | 33102 | — | Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea |
 
-### `lma-dn-causonghan` — lma-dn-causonghan.glb.gz, 107.9 kB (1 assets)
+### `lma-dn-causonghan` — lma-dn-causonghan.glb.gz, 205.5 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_causonghan` | 483.8×45.3×79.5 | 12886 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
+| `lma_causonghan` | 483.8×45.3×79.5 | 12134 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
 
 ### `lma-hcm-baotang_mythuat` — lma-hcm-baotang_mythuat.glb.gz, 623.3 kB (1 assets)
 
@@ -317,19 +317,19 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_ubnd` | 149.8×36.0×172.3 | 23774 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
 
-### `lma-hn-bacbophu` — lma-hn-bacbophu.glb.gz, 293.5 kB (1 assets)
+### `lma-hn-bacbophu` — lma-hn-bacbophu.glb.gz, 293.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_bacbophu` | 40.3×20.8×53.7 | 16479 | — | Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise |
 
-### `lma-hn-baotangcachmang` — lma-hn-baotangcachmang.glb.gz, 676.8 kB (1 assets)
+### `lma-hn-baotangcachmang` — lma-hn-baotangcachmang.glb.gz, 677.3 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_baotangcachmang` | 96.7×21.4×107.1 | 39300 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
 
-### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 211.0 kB (1 assets)
+### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 211.1 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -347,37 +347,37 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_cotco_hn` | 47.4×41.8×47.4 | 17956 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
 
-### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 68.8 kB (1 assets)
+### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 68.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_dongxuan` | 179.7×18.1×141.0 | 4720 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
 
-### `lma-hn-hoalo` — lma-hn-hoalo.glb.gz, 69.8 kB (1 assets)
+### `lma-hn-hoalo` — lma-hn-hoalo.glb.gz, 70.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_hoalo` | 61.3×8.7×115.3 | 4430 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
 
-### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 131.1 kB (1 assets)
+### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 131.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_longbien` | 662.0×22.7×290.1 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
 
-### `lma-hn-ngocson` — lma-hn-ngocson.glb.gz, 396.4 kB (1 assets)
+### `lma-hn-ngocson` — lma-hn-ngocson.glb.gz, 396.2 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ngocson` | 44.0×13.8×57.5 | 28560 | — | Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet |
 
-### `lma-hn-nhahatlon` — lma-hn-nhahatlon.glb.gz, 510.8 kB (1 assets)
+### `lma-hn-nhahatlon` — lma-hn-nhahatlon.glb.gz, 511.3 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_nhahatlon` | 94.1×34.4×61.4 | 28853 | — | Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable |
 
-### `lma-hn-nhathocuabac` — lma-hn-nhathocuabac.glb.gz, 387.9 kB (1 assets)
+### `lma-hn-nhathocuabac` — lma-hn-nhathocuabac.glb.gz, 388.1 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -389,7 +389,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_nhathohamlong` | 37.1×19.1×53.3 | 8572 | — | Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary |
 
-### `lma-hn-nhatholon` — lma-hn-nhatholon.glb.gz, 706.2 kB (1 assets)
+### `lma-hn-nhatholon` — lma-hn-nhatholon.glb.gz, 706.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -401,13 +401,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_oquanchuong` | 12.0×11.6×19.6 | 4596 | — | Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch |
 
-### `lma-hn-quansu` — lma-hn-quansu.glb.gz, 206.9 kB (1 assets)
+### `lma-hn-quansu` — lma-hn-quansu.glb.gz, 207.2 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_quansu` | 79.3×17.0×74.9 | 13348 | — | Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof |
 
-### `lma-hn-thapbut` — lma-hn-thapbut.glb.gz, 36.2 kB (1 assets)
+### `lma-hn-thapbut` — lma-hn-thapbut.glb.gz, 57.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -419,13 +419,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_thaprua` | 22.2×9.7×26.4 | 9310 | — | Turtle Tower: four-level tower with pointed arches on its islet |
 
-### `lma-hn-thehuc` — lma-hn-thehuc.glb.gz, 86.4 kB (1 assets)
+### `lma-hn-thehuc` — lma-hn-thehuc.glb.gz, 144.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_thehuc` | 51.2×7.2×17.4 | 10534 | — | The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate |
+| `lma_thehuc` | 52.0×7.2×17.4 | 10586 | — | The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate |
 
-### `lma-vn-bana` — lma-vn-bana.glb.gz, 267.8 kB (1 assets)
+### `lma-vn-bana` — lma-vn-bana.glb.gz, 720.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -449,19 +449,19 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_chuacau` | 25.6×8.0×31.7 | 10740 | — | Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side |
 
-### `lma-vn-hue-kydai` — lma-vn-hue-kydai.glb.gz, 137.1 kB (1 assets)
+### `lma-vn-hue-kydai` — lma-vn-hue-kydai.glb.gz, 137.0 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_kydai` | 85.8×55.2×75.0 | 7264 | — | Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag |
 
-### `lma-vn-hue-ngomon` — lma-vn-hue-ngomon.glb.gz, 366.0 kB (1 assets)
+### `lma-vn-hue-ngomon` — lma-vn-hue-ngomon.glb.gz, 365.9 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ngomon` | 77.8×16.9×73.3 | 26792 | — | Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs |
 
-### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 553.5 kB (1 assets)
+### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 553.4 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -473,13 +473,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_myson` | 192.4×12.2×131.4 | 7078 | — | My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound |
 
-### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 117.8 kB (1 assets)
+### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 164.2 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ponagar` | 86.5×26.0×51.5 | 13064 | — | Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below |
 
-### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 630.1 kB (1 assets)
+### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 629.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -502,14 +502,14 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `co_floor` | 4.0×4.2×0.8 | 456 | A | colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade |
 | `co_cornice` | 4.0×1.3×0.6 | 796 | A | colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade |
 
-### `nature` — nature.glb.gz, 232.3 kB (55 assets)
+### `nature` — nature.glb.gz, 1703.5 kB (55 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `mangrove_clump` | 3.4×3.5×3.6 | 280 | — | đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m |
 | `tea_bush_row` | 1.7×1.2×6.6 | 640 | — | hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge |
 | `coffee_shrub` | 2.6×2.6×2.7 | 400 | A | cà phê vối (Coffea canephora): a multi-stem glossy dark-green shrub pruned to ~2.4 m, cherry clusters along the branches; paint A = the cherries (red ripe, white blossom) |
-| `rubber_tree_row` | 14.2×15.5×5.3 | 1976 | — | cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m |
+| `rubber_tree_row` | 14.3×15.6×5.3 | 2648 | — | cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m |
 | `rice_paddy_patch_flooded` | 4.4×0.2×4.4 | 68 | — | ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting) |
 | `rice_paddy_patch_young` | 4.4×0.5×4.4 | 408 | — | ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green) |
 | `rice_paddy_patch_green` | 4.4×0.9×4.4 | 408 | — | ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green) |
@@ -519,26 +519,26 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `blossom_tree` | 3.1×5.8×3.6 | 274 | A | hoa: a spreading flowering tree (đào, mai, phượng, bằng lăng…), ~6 m; paint A = the blossom, so white / pink / red / yellow / purple are paints |
 | `banana_plant` | 5.7×3.7×5.3 | 478 | — | chuối (Musa): a F_clump of a fruiting pseudostem ~3 m with 7 broad torn leaves to 2.5 m and a hanging bunch, plus a sucker; ~4.5 m |
 | `sugarcane_clump` | 2.7×3.5×2.3 | 440 | — | mía: a dense clump of tall jointed canes with arching leaf blades, ~3.5 m |
-| `pagoda_gate_hall` | 11.3×7.5×9.4 | 332 | — | chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m |
-| `pagoda_small` | 5.8×4.5×4.6 | 112 | — | a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m |
-| `khmer_vihara` | 9.2×9.0×6.0 | 150 | — | chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m |
-| `cham_tower` | 6.0×15.9×7.6 | 242 | — | tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m |
-| `dinh_hall` | 11.5×6.4×7.5 | 188 | — | đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m |
-| `temple_hall` | 7.1×6.2×7.1 | 148 | — | đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m |
-| `shrine_small` | 3.2×3.1×2.8 | 88 | — | miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m |
-| `family_hall` | 8.2×5.0×5.4 | 116 | — | nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m |
-| `assembly_hall` | 8.4×7.0×6.3 | 148 | — | hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m |
-| `church_parish` | 4.6×10.4×9.1 | 182 | — | nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m |
-| `church_small` | 3.2×6.5×6.1 | 74 | — | a small parish chapel: one nave, a bell tower with a short spire, ~8 m |
-| `caodai_temple` | 7.3×10.2×4.0 | 226 | — | Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m |
-| `mosque_small` | 6.2×7.8×4.7 | 204 | — | a small mosque: white block with a green dome and a minaret, ~9 m |
-| `hindu_gopuram` | 6.2×7.7×5.2 | 178 | — | a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m |
-| `lighthouse` | 3.4×18.1×3.4 | 398 | — | hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern |
+| `pagoda_gate_hall` | 11.6×7.4×9.7 | 7980 | — | chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m |
+| `pagoda_small` | 6.1×5.0×5.0 | 3120 | — | a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m |
+| `khmer_vihara` | 9.4×9.1×7.0 | 6040 | — | chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m |
+| `cham_tower` | 6.2×16.0×8.1 | 3436 | — | tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m |
+| `dinh_hall` | 11.7×6.6×7.7 | 5112 | — | đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m |
+| `temple_hall` | 7.2×7.1×7.8 | 4750 | — | đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m |
+| `shrine_small` | 3.5×3.6×3.4 | 2736 | — | miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m |
+| `family_hall` | 8.4×5.5×5.6 | 3354 | — | nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m |
+| `assembly_hall` | 8.4×7.4×6.5 | 5166 | — | hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m |
+| `church_parish` | 4.9×10.7×9.9 | 4148 | — | nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m |
+| `church_small` | 3.4×6.6×6.6 | 3558 | — | a small parish chapel: one nave, a bell tower with a short spire, ~8 m |
+| `caodai_temple` | 7.4×11.6×4.8 | 3924 | — | Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m |
+| `mosque_small` | 6.4×8.2×5.3 | 3154 | — | a small mosque: white block with a green dome and a minaret, ~9 m |
+| `hindu_gopuram` | 6.4×7.5×5.5 | 3406 | — | a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m |
+| `lighthouse` | 3.6×18.2×4.0 | 3764 | — | hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern |
 | `waterfall` | 8.0×5.4×6.6 | 312 | — | thác nước: a grey rock cliff with a white sheet of falling water, a green-blue pool and mist; the water sheet is a flat plate, ~7 m |
-| `martyrs_cemetery` | 9.0×5.0×8.0 | 510 | — | nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide |
-| `royal_tomb` | 8.6×4.1×8.0 | 192 | — | lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m |
-| `flag_tower` | 5.3×19.6×5.0 | 180 | — | cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m |
-| `old_house` | 7.2×4.4×5.4 | 116 | — | nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite) |
+| `martyrs_cemetery` | 9.2×4.9×8.2 | 3180 | — | nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide |
+| `royal_tomb` | 8.8×4.9×8.6 | 3286 | — | lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m |
+| `flag_tower` | 5.4×19.8×5.2 | 4164 | — | cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m |
+| `old_house` | 7.4×5.1×5.4 | 3236 | — | nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite) |
 | `workbench` | 2.0×0.9×1.2 | 96 | — | a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m |
 | `basket_pile` | 1.8×0.7×1.5 | 280 | — | a stack of woven bamboo baskets and a few strips, ~1 m |
 | `drying_rack` | 2.5×2.0×0.8 | 192 | — | giàn phơi: a bamboo frame with hanging sheets (noodles, paper, rice paper), ~2 m |
@@ -653,26 +653,26 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `antenna_tv` | 1.1×3.0×1.4 | 100 | — | a TV antenna on a mast |
 | `antenna_dish` | 0.8×1.3×0.7 | 126 | — | a small satellite dish on a bracket |
 
-### `regional` — regional.glb.gz, 338.3 kB (31 assets)
+### `regional` — regional.glb.gz, 1047.7 kB (31 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `house_stilt` | 11.2×7.9×8.6 | 2060 | A | nhà sàn Thái/Tày: stilt house ~10 x 7 m, floor 1.9 m up, woven bamboo walls, front balcony with rail, hip thatch roof, ladder; paint A = roof |
-| `house_stilt_long` | 25.2×6.8×9.1 | 1820 | A | nhà dài Ê Đê: long narrow stilt house ~24 x 6 m, floor 1.6 m, woven walls, front veranda + rail, low thatch gable roof with ridge, front stair; paint A = roof |
-| `house_rong` | 12.3×19.9×7.4 | 824 | — | nhà rông Ba Na/Gia Rai: communal house on posts, floor 2.6 m, very tall steep 'axe-blade' thatch roof ~19 m, crossed ridge horns, high ladder, 8 x 5 m base |
-| `house_ruong` | 14.2×7.7×11.1 | 1214 | A | nhà rường Huế: timber house 12 x 8 m on a stone plinth, curved-ridge dark tiled roof with tile ribs, columns, porch, screen wall + pots; paint A = roof tile |
-| `house_phoco` | 13.2×8.0×10.5 | 2560 | A | Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, wooden fronts, red lanterns; paint A = wall yellow |
-| `house_phoco_hn` | 4.6×10.2×13.3 | 1016 | A | Hà Nội phố cổ nhà ống: narrow 3-storey tube house 4 x 12 m, balconies with rails, shutters, tiled roof with ribs, shop front + blank sign; paint A = wall colour (ochre/pale yellow) |
-| `house_cap4` | 9.2×5.2×7.4 | 684 | A+B | nhà cấp 4: single-storey brick house ~9 x 6 m, low gable roof (tôn/tile) with ridge cap, front porch, door, windows with shutters, small blank sign; paint A = wall, paint B = roof |
-| `house_tube_new` | 4.6×14.4×13.0 | 1228 | A+B | nhà ống mới: modern 4-storey tube house 4.5 x 12 m, balconies with rails, door + rolling shutter, windows, blank sign board, flat roof with water tank; paint A = facade, paint B = balcony/trim colour |
-| `house_mekong` | 8.6×5.9×9.5 | 704 | — | nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m |
-| `house_hmong` | 12.6×4.5×8.7 | 1160 | A | nhà trình tường H'Mông (Hà Giang): low rammed-earth house 9 x 6 m, thick walls, small windows, yin-yang tile roof with tile ribs, stone fence; paint A = earth wall |
-| `house_stilt_muong` | 9.6×6.7×7.8 | 1232 | A | nhà sàn Mường (Hòa Bình): stilt house ~9 x 6 m, floor 1.8 m, woven walls, balcony rail, steep hipped roof with ribs, front stair; paint A = roof |
-| `house_trinh_tuong` | 10.6×5.5×7.7 | 356 | A | nhà trình tường Hà Nhì (Y Tý, Lào Cai): rammed-earth house 9 x 6 m, thick earth walls with small windows, thick thatched hip roof; paint A = earth wall |
-| `house_ba_gian` | 10.2×4.9×11.4 | 1100 | A | nhà ba gian Bắc Bộ: 3-bay brick house 9 x 5.4 m, tile roof with ribs and ridge, red-brick sân gạch yard + low wall; paint A = wall |
-| `house_vuon_nambo` | 15.4×5.8×9.2 | 1424 | A | nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; paint A = roof |
-| `house_floating` | 10.8×3.9×5.0 | 1244 | A | nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish cage beside it; paint A = roof |
-| `choi_vit` | 3.1×3.5×3.4 | 236 | — | chòi canh vịt: small thatched hut 2.4 x 2 m on 4 stilts at the field edge, floor 1.2 m, short ladder |
+| `house_stilt` | 11.2×7.9×8.3 | 5148 | A | nhà sàn Thái/Tày: stilt house ~10 x 7 m, floor 1.9 m up, woven bamboo walls, front balcony with rail, hip thatch roof, ladder; paint A = roof |
+| `house_stilt_long` | 24.9×6.8×8.9 | 9888 | A | nhà dài Ê Đê: long narrow stilt house ~24 x 6 m, floor 1.6 m, woven walls, front veranda + rail, low thatch gable roof with ridge, front stair; paint A = roof |
+| `house_rong` | 12.3×19.9×7.2 | 4012 | — | nhà rông Ba Na/Gia Rai: communal house on posts, floor 2.6 m, very tall steep 'axe-blade' thatch roof ~19 m, crossed ridge horns, high ladder, 8 x 5 m base |
+| `house_ruong` | 14.3×7.7×11.2 | 3440 | A | nhà rường Huế: timber house 12 x 8 m on a stone plinth, curved-ridge dark tiled roof with tile ribs, columns, porch, screen wall + pots; paint A = roof tile |
+| `house_phoco` | 13.2×8.0×10.5 | 5940 | A | Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, wooden fronts, red lanterns; paint A = wall yellow |
+| `house_phoco_hn` | 4.6×10.3×13.3 | 2916 | A | Hà Nội phố cổ nhà ống: narrow 3-storey tube house 4 x 12 m, balconies with rails, shutters, tiled roof with ribs, shop front + blank sign; paint A = wall colour (ochre/pale yellow) |
+| `house_cap4` | 9.2×5.1×7.7 | 3108 | A+B | nhà cấp 4: single-storey brick house ~9 x 6 m, low gable roof (tôn/tile) with ridge cap, front porch, door, windows with shutters, small blank sign; paint A = wall, paint B = roof |
+| `house_tube_new` | 4.6×14.8×13.0 | 2936 | A+B | nhà ống mới: modern 4-storey tube house 4.5 x 12 m, balconies with rails, door + rolling shutter, windows, blank sign board, flat roof with water tank; paint A = facade, paint B = balcony/trim colour |
+| `house_mekong` | 8.3×5.9×9.5 | 3964 | — | nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m |
+| `house_hmong` | 12.6×4.5×8.7 | 3212 | A | nhà trình tường H'Mông (Hà Giang): low rammed-earth house 9 x 6 m, thick walls, small windows, yin-yang tile roof with tile ribs, stone fence; paint A = earth wall |
+| `house_stilt_muong` | 9.6×6.6×7.6 | 4128 | A | nhà sàn Mường (Hòa Bình): stilt house ~9 x 6 m, floor 1.8 m, woven walls, balcony rail, steep hipped roof with ribs, front stair; paint A = roof |
+| `house_trinh_tuong` | 10.6×5.3×7.8 | 2352 | A | nhà trình tường Hà Nhì (Y Tý, Lào Cai): rammed-earth house 9 x 6 m, thick earth walls with small windows, thick thatched hip roof; paint A = earth wall |
+| `house_ba_gian` | 10.2×5.0×11.4 | 2976 | A | nhà ba gian Bắc Bộ: 3-bay brick house 9 x 5.4 m, tile roof with ribs and ridge, red-brick sân gạch yard + low wall; paint A = wall |
+| `house_vuon_nambo` | 15.6×5.7×9.2 | 3640 | A | nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; paint A = roof |
+| `house_floating` | 11.0×3.9×5.0 | 3624 | A | nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish cage beside it; paint A = roof |
+| `choi_vit` | 3.1×3.4×3.3 | 2156 | — | chòi canh vịt: small thatched hut 2.4 x 2 m on 4 stilts at the field edge, floor 1.2 m, short ladder |
 | `rap_cuoi` | 9.0×4.4×13.4 | 704 | A+B | rạp cưới: framed wedding tent 8 x 12 m, coloured fabric roof (paint A) with white valance (paint B... trim), rows of tables with chairs |
 | `san_phoi_lua` | 8.0×1.9×8.0 | 176 | — | sân phơi lúa: 8 x 8 m concrete yard with golden rice raked in lines, one farmer with a rake (conical hat) |
 | `crop_cassava` | 4.0×1.6×4.0 | 1056 | — | sắn: ~4 x 4 m patch of 9 cassava plants (woody stems, palmate leaf fans), ~1.8 m |

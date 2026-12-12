@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-thaprua.glb.gz",
-  "bytes": 132480,
+  "bytes": 132477,
   "glb_bytes": 712696,
   "assets": [
    "lma_thaprua"
@@ -161,7 +161,7 @@
      "file": "lma-hn-thaprua.glb.gz",
      "tris": 9310,
      "verts": 14859,
-     "bytes": 132480,
+     "bytes": 132477,
      "screen": 0.25
     },
     {
@@ -169,7 +169,7 @@
      "file": "lod/lma-hn-thaprua-l1.glb.gz",
      "tris": 4654,
      "verts": 7582,
-     "bytes": 104931,
+     "bytes": 104930,
      "screen": 0.1
     },
     {
@@ -177,7 +177,7 @@
      "file": "lod/lma-hn-thaprua-l2.glb.gz",
      "tris": 1862,
      "verts": 3719,
-     "bytes": 49254,
+     "bytes": 49255,
      "screen": 0.04
     },
     {

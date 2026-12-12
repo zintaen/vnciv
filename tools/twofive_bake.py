@@ -1,7 +1,8 @@
 """Bake the 2.5D layer's fallback sprites from the role-play's own models (web/js/ext/twofive/bake.js) in headless
 Chromium: web/assets/twofive/sprites.webp + sprites.json, and the figures again at MIPS px per metre
-(sprites-<ppm>.webp, listed in sprites.json mips: the 2.5D layer loads one when the figures are drawn that big). Rerun after changing a vehicle or landmark model (kit packs,
-tools/lod.py). Needs a GPU-backed Chromium for the shadows (macOS: ANGLE Metal).
+(sprites-<ppm>-<page>.webp, listed in sprites.json mips: the 2.5D layer loads one when the figures are drawn that big).
+Rerun after changing a model, catalog archetype, or landmark (kit packs, chars.json, tools/lod.py). Needs a GPU-backed
+Chromium for the shadows (macOS: ANGLE Metal).
 
     uv run --with playwright --with pillow python tools/twofive_bake.py
 """
@@ -24,14 +25,17 @@ MIPS = [12, 24]  # device px per metre of the figures' finer sheets (the size la
 
 def main():
     kit = json.loads((WEB / "assets/game/kit.json").read_text())
-    scenes = sorted({p for ps in kit["scenes"].values() for p in ps if p.startswith("lma-")})
-    landmarks = [n for p in scenes for n in kit["packs"][p]["assets"]]
+    lma_packs = sorted(p for p in kit["packs"] if p.startswith("lma-"))
+    landmarks = [n for p in lma_packs for n in kit["packs"][p]["assets"]]
     landmarks += [n for n, a in kit["assets"].items() if a.get("place") and n not in landmarks]
+
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
     class Srv(http.server.ThreadingHTTPServer):
-        request_queue_size = 256  # (the bake asks for every LOD file at once)
+        request_queue_size = 256  # (the bake asks for many LOD/pack files)
+
     srv = Srv(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}/"
@@ -42,33 +46,47 @@ def main():
         pg.goto(base + "offline.html")
         r = pg.evaluate("async (lm) => { const m = await import('/js/ext/twofive/bake.js'); return m.bake({ landmarks: lm }); }", landmarks)
         mips = {}
-        for i, ppm in enumerate(MIPS):  # the figures again, finer, for the closer zooms (sprites-<ppm>.webp, loaded on first need)
+        for i, ppm in enumerate(MIPS):  # the figures again, finer, for the closer zooms (sprites-<ppm>-<page>.webp, loaded on first need)
             mips[ppm] = pg.evaluate("async ([k, p]) => { const m = await import('/js/ext/twofive/bake.js'); return m.bake({ mip: k, prev: p }); }", [ppm, MIPS[i - 1] if i else 0])
         b.close()
     srv.shutdown()
-    im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")
+
     OUT.mkdir(parents=True, exist_ok=True)
-    im.save(OUT / "sprites.webp", "WEBP", quality=88, method=6, exact=False)
-    idx = r["index"] | {"size": r["size"], "file": "sprites.webp"}
-    for n, e in idx["models"].items():  # (kit.json places have no landmarks.json row: their spot comes along)
-        if kit["assets"][n].get("place"):
-            pl = kit["assets"][n]["place"]
-            e["place"] = {"scene": pl["scene"], "x": pl["x"], "y": pl["y"]}
-    idx["mips"] = []
-    for f in OUT.glob("sprites-*.webp"):
+    for f in OUT.glob("sprites*.webp"):
         f.unlink()
-    for ppm, m in mips.items():  # (pages of at most 1024 px: a cell's 7th entry is its page)
+
+    base_files = []
+    for pg_idx, png in enumerate(r["pngs"]):
+        if len(png) < 100:
+            raise SystemExit(f"base page {pg_idx} of {len(r['pngs'])} rendered empty ({r['sizes'][pg_idx]}: the GPU context was lost?)")
+        fname = "sprites.webp" if pg_idx == 0 else f"sprites-{pg_idx}.webp"
+        im = Image.open(io.BytesIO(base64.b64decode(png.split(",", 1)[1]))).convert("RGBA")
+        im.save(OUT / fname, "WEBP", quality=88, method=6, exact=False)
+        base_files.append(fname)
+
+    idx = r["index"] | {"size": r["size"], "file": base_files[0], "sizes": r["sizes"], "files": base_files}
+    for n, e in idx["models"].items():  # (kit.json places have no landmarks.json row: their spot comes along)
+        ka = kit["assets"].get(n)
+        if ka and ka.get("place"):
+            pl = ka["place"]
+            e["place"] = {"scene": pl["scene"], "x": pl["x"], "y": pl["y"]}
+
+    idx["mips"] = []
+    for ppm, m in mips.items():
         files = []
-        for pg, png in enumerate(m["pngs"]):
+        for pg_idx, png in enumerate(m["pngs"]):
             if len(png) < 100:
-                raise SystemExit(f"mip {ppm} page {pg} of {len(m['pngs'])} rendered empty ({m['sizes'][pg]}: the GPU context was lost?)")
+                raise SystemExit(f"mip {ppm} page {pg_idx} of {len(m['pngs'])} rendered empty ({m['sizes'][pg_idx]}: the GPU context was lost?)")
             mi = Image.open(io.BytesIO(base64.b64decode(png.split(",", 1)[1]))).convert("RGBA")
-            files.append(f"sprites-{ppm}-{pg}.webp")
+            files.append(f"sprites-{ppm}-{pg_idx}.webp")
             mi.save(OUT / files[-1], "WEBP", quality=88, method=6, exact=False)
         idx["mips"].append({"pxPerM": ppm, "files": files, "sizes": m["sizes"], "cells": {n: e["cells"] for n, e in m["index"]["models"].items()}})
+
     (OUT / "sprites.json").write_text(json.dumps(idx, separators=(",", ":"), ensure_ascii=False))
-    print(f"{len(idx['models'])} models, atlas {r['size']}, "
-          f"{(OUT / 'sprites.webp').stat().st_size // 1024} kB webp, {(OUT / 'sprites.json').stat().st_size // 1024} kB json")
+    base_kb = sum((OUT / f).stat().st_size for f in base_files) // 1024
+    mip_info = ", ".join(f"{m['pxPerM']}:{len(m['files'])}pg" for m in idx["mips"])
+    print(f"{len(idx['models'])} models, base {r['sizes']} ({len(base_files)}pg, {base_kb} kB webp), "
+          f"mips [{mip_info}], {(OUT / 'sprites.json').stat().st_size // 1024} kB json")
 
 
 if __name__ == "__main__":

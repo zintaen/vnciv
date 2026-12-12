@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 TEX = ROOT / "web/assets/game/tex"
 ALBEDO = {"isUASTC": False, "qualityLevel": 200, "compressionLevel": 4, "isPerceptual": True, "isSetKTX2SRGBTransferFunc": True}
 LINEAR = {**ALBEDO, "isPerceptual": False, "isSetKTX2SRGBTransferFunc": False}
+ORM = {**LINEAR, "qualityLevel": 255}
 NORMAL = {**LINEAR, "isNormalMap": True, "qualityLevel": 255}
+WORLD_TEX = ("tiles", "glass", "asphalt", "paving", "grass", "roof_ngoi", "roof_ton")
 
 ENCODE_JS = """
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -53,6 +55,10 @@ def jobs(tmp: Path):
     yield "arch_trim_albedo.ktx2", [rgba("arch_trim_albedo.webp")], ALBEDO
     yield "arch_trim_normal.ktx2", [rgba("arch_trim_normal.webp")], NORMAL
     yield "arch_trim_orm.ktx2", [rgba("arch_trim_orm.webp")], LINEAR
+    for name in WORLD_TEX:  # 1024x1024 world & roof PBR triplets (flipY: bottom row first to match WebP flipY=true)
+        yield f"{name}_albedo.ktx2", [rgba(f"{name}_albedo.webp")[::-1]], ALBEDO
+        yield f"{name}_normal.ktx2", [rgba(f"{name}_normal.webp")[::-1]], NORMAL
+        yield f"{name}_orm.ktx2", [rgba(f"{name}_orm.webp")[::-1]], ORM
     import lm_textures as LT
     u8 = lambda a: np.dstack([np.round(a * 255).astype(np.uint8), np.full(a.shape[:2], 255, np.uint8)])  # noqa: E731
     alb, nrm = LT.atlas()

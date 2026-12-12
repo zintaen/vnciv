@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-ubnd.glb.gz",
-  "bytes": 382660,
-  "glb_bytes": 1688768,
+  "bytes": 383659,
+  "glb_bytes": 1843280,
   "assets": [
    "lma_ubnd"
   ]
@@ -83,6 +83,7 @@
    "tint": [],
    "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q2227195",
@@ -208,7 +209,7 @@
      "file": "lma-hcm-ubnd.glb.gz",
      "tris": 23774,
      "verts": 38581,
-     "bytes": 382660,
+     "bytes": 383659,
      "screen": 0.25
     },
     {
@@ -216,7 +217,7 @@
      "file": "lod/lma-hcm-ubnd-l1.glb.gz",
      "tris": 6130,
      "verts": 10388,
-     "bytes": 154635,
+     "bytes": 154940,
      "screen": 0.1
     },
     {
@@ -224,7 +225,7 @@
      "file": "lod/lma-hcm-ubnd-l2.glb.gz",
      "tris": 1152,
      "verts": 1808,
-     "bytes": 24167,
+     "bytes": 24276,
      "screen": 0.04
     },
     {
@@ -232,7 +233,7 @@
      "file": "lod/lma-hcm-ubnd-l3.glb.gz",
      "tris": 956,
      "verts": 1496,
-     "bytes": 20262,
+     "bytes": 20350,
      "screen": 0
     }
    ]

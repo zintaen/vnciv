@@ -251,7 +251,7 @@
      "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
      "tris": 14425,
      "verts": 26174,
-     "bytes": 407671,
+     "bytes": 407663,
      "screen": 0.1
     },
     {
@@ -259,7 +259,7 @@
      "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
      "tris": 2882,
      "verts": 4494,
-     "bytes": 71083,
+     "bytes": 71085,
      "screen": 0.04
     },
     {
@@ -267,7 +267,7 @@
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
      "tris": 1273,
      "verts": 1748,
-     "bytes": 29302,
+     "bytes": 29294,
      "screen": 0
     }
    ]

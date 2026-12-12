@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-oquanchuong.glb.gz",
-  "bytes": 87159,
-  "glb_bytes": 361324,
+  "bytes": 87440,
+  "glb_bytes": 394592,
   "assets": [
    "lma_oquanchuong"
   ]
@@ -83,6 +83,7 @@
    "tint": [],
    "note": "Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Ô Quan Chưởng",
@@ -172,7 +173,7 @@
      "file": "lma-hn-oquanchuong.glb.gz",
      "tris": 4596,
      "verts": 8272,
-     "bytes": 87159,
+     "bytes": 87440,
      "screen": 0.25
     },
     {
@@ -180,7 +181,7 @@
      "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
      "tris": 2298,
      "verts": 5021,
-     "bytes": 71936,
+     "bytes": 72152,
      "screen": 0.1
     },
     {
@@ -188,7 +189,7 @@
      "file": "lod/lma-hn-oquanchuong-l2.glb.gz",
      "tris": 984,
      "verts": 2313,
-     "bytes": 38928,
+     "bytes": 39090,
      "screen": 0.04
     },
     {
@@ -196,7 +197,7 @@
      "file": "lod/lma-hn-oquanchuong-l3.glb.gz",
      "tris": 468,
      "verts": 1180,
-     "bytes": 21492,
+     "bytes": 21600,
      "screen": 0
     }
    ]

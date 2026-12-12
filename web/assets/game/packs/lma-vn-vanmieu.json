@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-vanmieu.glb.gz",
-  "bytes": 643688,
-  "glb_bytes": 2210232,
+  "bytes": 645229,
+  "glb_bytes": 2407912,
   "assets": [
    "lma_vanmieu"
   ]
@@ -119,6 +119,7 @@
    "tint": [],
    "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q1202019",
@@ -367,7 +368,7 @@
      "file": "lma-vn-vanmieu.glb.gz",
      "tris": 38732,
      "verts": 49374,
-     "bytes": 643688,
+     "bytes": 645229,
      "screen": 0.25
     },
     {
@@ -375,7 +376,7 @@
      "file": "lod/lma-vn-vanmieu-l1.glb.gz",
      "tris": 9010,
      "verts": 11302,
-     "bytes": 185725,
+     "bytes": 186250,
      "screen": 0.1
     },
     {
@@ -383,7 +384,7 @@
      "file": "lod/lma-vn-vanmieu-l2.glb.gz",
      "tris": 4368,
      "verts": 5612,
-     "bytes": 89715,
+     "bytes": 90011,
      "screen": 0.04
     },
     {
@@ -391,7 +392,7 @@
      "file": "lod/lma-vn-vanmieu-l3.glb.gz",
      "tris": 1340,
      "verts": 1785,
-     "bytes": 29407,
+     "bytes": 29534,
      "screen": 0
     }
    ]

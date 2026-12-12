@@ -172,7 +172,7 @@
      "file": "lod/lma-dn-causonghan-l1.glb.gz",
      "tris": 6412,
      "verts": 6854,
-     "bytes": 62653,
+     "bytes": 62655,
      "screen": 0.1
     },
     {
@@ -180,7 +180,7 @@
      "file": "lod/lma-dn-causonghan-l2.glb.gz",
      "tris": 2576,
      "verts": 3117,
-     "bytes": 31385,
+     "bytes": 31387,
      "screen": 0.04
     },
     {
@@ -188,7 +188,7 @@
      "file": "lod/lma-dn-causonghan-l3.glb.gz",
      "tris": 772,
      "verts": 993,
-     "bytes": 10625,
+     "bytes": 10624,
      "screen": 0
     }
    ]

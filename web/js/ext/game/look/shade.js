@@ -16,8 +16,8 @@ import { Adapt, classify, fromProbe, median, PROBE_KEY, readPref } from "./tier.
 
 // the properties both kinds share; DYN = those the world changes while playing (copied to the twin every draw)
 const SHARED = ["name", "color", "map", "vertexColors", "emissive", "emissiveMap", "emissiveIntensity", "normalMap", "normalScale", "side", "transparent",
-  "opacity", "depthWrite", "depthTest", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "flatShading", "alphaTest", "fog", "visible", "blending", "alphaMap", "aoMap", "lightMap"];
-const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "transparent", "alphaTest", "side"];
+  "opacity", "depthWrite", "depthTest", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "flatShading", "alphaTest", "fog", "visible", "blending", "alphaMap", "aoMap", "aoMapIntensity", "lightMap", "roughnessMap", "metalnessMap"];
+const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "roughnessMap", "metalnessMap", "aoMap", "transparent", "alphaTest", "side"];
 
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {
@@ -69,7 +69,12 @@ export function twin(m, std) {
     const { STANDARD, PHYSICAL, ...own } = m.defines;
     t.defines = { ...t.defines, ...own };
   }
-  if (std) { const p = m.userData.pbr || {}; t.roughness = p.roughness ?? 0.88; t.metalness = p.metalness ?? 0; t.envMapIntensity = p.env ?? 0.75; }
+  if (std) {
+    const p = m.userData.pbr || {};
+    t.roughness = m.isMeshStandardMaterial ? m.roughness : (p.roughness ?? 0.88);
+    t.metalness = m.isMeshStandardMaterial ? m.metalness : (p.metalness ?? 0);
+    t.envMapIntensity = m.isMeshStandardMaterial ? m.envMapIntensity : (p.env ?? 0.75);
+  }
   twins.set(m, t); origin.set(t, m);
   if (!tracked.has(m)) {
     tracked.add(m);

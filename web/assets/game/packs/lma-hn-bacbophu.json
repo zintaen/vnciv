@@ -261,7 +261,7 @@
      "file": "lod/lma-hn-bacbophu-l1.glb.gz",
      "tris": 8239,
      "verts": 16816,
-     "bytes": 245984,
+     "bytes": 245980,
      "screen": 0.1
     },
     {
@@ -277,7 +277,7 @@
      "file": "lod/lma-hn-bacbophu-l3.glb.gz",
      "tris": 327,
      "verts": 595,
-     "bytes": 10034,
+     "bytes": 10038,
      "screen": 0
     }
    ]

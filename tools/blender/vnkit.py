@@ -2241,6 +2241,17 @@ def main():
         col = bpy.data.collections.new(pack)
         bpy.context.scene.collection.children.link(col)
         recs = [a.build(col) for a in assets]
+        for a, r in zip(assets, recs):
+            has_mat_prim = any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            if (r.get("rm") or has_mat_prim or getattr(a, "pbr", False)) and not r.get("rm"):
+                me = col.objects[a.name].data
+                rms = [tuple(a.fc[p.index][3:5]) for p in me.polygons for _ in p.loop_indices] if hasattr(a, "fc") else []
+                if len(rms) != len(r.get("loops", ())):
+                    rms = [(0.8, 0.0)] * len(r["loops"])
+                r["rm"] = rms
+                r.setdefault("attrs", {})["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+            elif r.get("rm"):
+                r.setdefault("attrs", {}).setdefault("_RM", {"componentType": 5121, "normalized": True, "type": "VEC2", "values": r["rm"]})
         raw = write_glb(recs, os.path.join(OUT, f"_{pack}.glb"), **trim_glb_resources(recs))
         os.remove(os.path.join(OUT, f"_{pack}.glb"))
         gz = gzip.compress(raw, 9, mtime=0)
@@ -2250,7 +2261,8 @@ def main():
         for k in [k for k, v in kit["assets"].items() if v["pack"] == pack]:
             del kit["assets"][k]
         for r in recs:
-            kit["assets"][r["name"]] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"], **({"pbr": True} if r.get("rm") else {})}
+            is_pbr = bool(r.get("rm")) or any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            kit["assets"][r["name"]] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"], **({"pbr": True} if is_pbr else {})}
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     kit["version"] = 1
     kit["format"] = "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2"

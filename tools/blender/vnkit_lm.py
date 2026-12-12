@@ -465,6 +465,22 @@ def build():
             recs.append(r)
         if prev:
             continue
+        by_hex = {v[0]: k for k, v in MAT.items()}
+        for A, r in zip(assets, recs):
+            has_mat_prim = any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            if (r.get("rm") or has_mat_prim or getattr(A, "pbr", False)) and not r.get("rm"):
+                names = [by_hex.get("#%02x%02x%02x" % tuple(round(x * 255) for x in c[:3]), "other") for c in A.fc]
+                for i0, i1, nm in getattr(A, "fm", []):
+                    names[i0:i1] = [nm] * (i1 - i0)
+                ob = col.objects[A.name]
+                rms = [tuple(MAT[names[p.index]][1:3]) if names[p.index] in MAT else (0.8, 0.0)
+                       for p in ob.data.polygons for _ in p.loop_indices]
+                if len(rms) != len(r.get("loops", ())):
+                    rms = [(0.8, 0.0)] * len(r["loops"])
+                r["rm"] = rms
+                r.setdefault("attrs", {})["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+            elif r.get("rm"):
+                r.setdefault("attrs", {}).setdefault("_RM", {"componentType": 5121, "normalized": True, "type": "VEC2", "values": r["rm"]})
         tmp = os.path.join(OUT, f"_{pack}.glb")  # noqa: F821
         raw = write_glb(recs, tmp, **trim_glb_resources(recs))  # noqa: F821
         os.remove(tmp)
@@ -485,8 +501,9 @@ def build():
                                    **({"site": [m["site"][0], round(m["site"][1], 1)]} if m["site"] else {}),
                                    **({"trees": [[round(x, 2), round(y, 2), round(z, 2), k, round(h, 2)] for x, y, z, k, h in m["trees"]]}
                                       if m["trees"] else {})}})
+            is_pbr = bool(r.get("rm")) or any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
             e = {"pack": pack, "size": r["size"], "min": r["min"], "foot": r["foot"], "verts": r["verts"], "tris": r["tri_count"],
-                 "tint": r["tint"], "note": r["note"], "lod": 0, **({"pbr": True} if r.get("rm") else {}), **where,
+                 "tint": r["tint"], "note": r["note"], "lod": 0, **({"pbr": True} if is_pbr else {}), **where,
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]

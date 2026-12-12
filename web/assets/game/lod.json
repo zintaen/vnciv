@@ -2469,7 +2469,7 @@
      "file": "midrise.glb.gz",
      "tris": 796,
      "verts": 1464,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -2477,7 +2477,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 398,
      "verts": 894,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     },
     {
@@ -2485,7 +2485,7 @@
      "file": "lod/midrise-l2.glb.gz",
      "tris": 158,
      "verts": 420,
-     "bytes": 20335,
+     "bytes": 20368,
      "screen": 0.04
     },
     {
@@ -2493,7 +2493,7 @@
      "file": "lod/midrise-l3.glb.gz",
      "tris": 144,
      "verts": 384,
-     "bytes": 18780,
+     "bytes": 18819,
      "screen": 0
     }
    ]
@@ -2509,7 +2509,7 @@
      "file": "midrise.glb.gz",
      "tris": 456,
      "verts": 912,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -2517,7 +2517,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 252,
      "verts": 538,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]
@@ -2533,7 +2533,7 @@
      "file": "midrise.glb.gz",
      "tris": 492,
      "verts": 918,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -2541,7 +2541,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 264,
      "verts": 551,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     },
     {
@@ -2549,7 +2549,7 @@
      "file": "lod/midrise-l2.glb.gz",
      "tris": 252,
      "verts": 535,
-     "bytes": 20335,
+     "bytes": 20368,
      "screen": 0.04
     },
     {
@@ -2557,7 +2557,7 @@
      "file": "lod/midrise-l3.glb.gz",
      "tris": 240,
      "verts": 511,
-     "bytes": 18780,
+     "bytes": 18819,
      "screen": 0
     }
    ]
@@ -5174,7 +5174,7 @@
      "file": "lod/lma-hn-bacbophu-l1.glb.gz",
      "tris": 8239,
      "verts": 16816,
-     "bytes": 245984,
+     "bytes": 245980,
      "screen": 0.1
     },
     {
@@ -5190,7 +5190,7 @@
      "file": "lod/lma-hn-bacbophu-l3.glb.gz",
      "tris": 327,
      "verts": 595,
-     "bytes": 10034,
+     "bytes": 10038,
      "screen": 0
     }
    ]
@@ -5206,7 +5206,7 @@
      "file": "lma-hcm-baotang_mythuat.glb.gz",
      "tris": 35080,
      "verts": 63439,
-     "bytes": 636593,
+     "bytes": 638219,
      "screen": 0.25
     },
     {
@@ -5214,7 +5214,7 @@
      "file": "lod/lma-hcm-baotang_mythuat-l1.glb.gz",
      "tris": 16508,
      "verts": 32389,
-     "bytes": 421834,
+     "bytes": 422638,
      "screen": 0.1
     },
     {
@@ -5222,7 +5222,7 @@
      "file": "lod/lma-hcm-baotang_mythuat-l2.glb.gz",
      "tris": 944,
      "verts": 1408,
-     "bytes": 24128,
+     "bytes": 24209,
      "screen": 0.04
     }
    ]
@@ -5238,7 +5238,7 @@
      "file": "lma-hcm-baotang_tp.glb.gz",
      "tris": 30940,
      "verts": 56624,
-     "bytes": 549388,
+     "bytes": 550704,
      "screen": 0.25
     },
     {
@@ -5246,7 +5246,7 @@
      "file": "lod/lma-hcm-baotang_tp-l1.glb.gz",
      "tris": 15470,
      "verts": 29218,
-     "bytes": 420860,
+     "bytes": 421715,
      "screen": 0.1
     },
     {
@@ -5254,7 +5254,7 @@
      "file": "lod/lma-hcm-baotang_tp-l2.glb.gz",
      "tris": 2400,
      "verts": 4166,
-     "bytes": 63072,
+     "bytes": 63257,
      "screen": 0.04
     },
     {
@@ -5262,7 +5262,7 @@
      "file": "lod/lma-hcm-baotang_tp-l3.glb.gz",
      "tris": 884,
      "verts": 1628,
-     "bytes": 24628,
+     "bytes": 24711,
      "screen": 0
     }
    ]
@@ -5286,7 +5286,7 @@
      "file": "lod/lma-hn-baotangcachmang-l1.glb.gz",
      "tris": 19650,
      "verts": 38755,
-     "bytes": 581889,
+     "bytes": 581895,
      "screen": 0.1
     },
     {
@@ -5294,7 +5294,7 @@
      "file": "lod/lma-hn-baotangcachmang-l2.glb.gz",
      "tris": 512,
      "verts": 900,
-     "bytes": 14396,
+     "bytes": 14392,
      "screen": 0.04
     },
     {
@@ -5302,7 +5302,7 @@
      "file": "lod/lma-hn-baotangcachmang-l3.glb.gz",
      "tris": 230,
      "verts": 432,
-     "bytes": 6474,
+     "bytes": 6465,
      "screen": 0
     }
    ]
@@ -5318,7 +5318,7 @@
      "file": "lma-hn-baotanglichsu.glb.gz",
      "tris": 15548,
      "verts": 30554,
-     "bytes": 215115,
+     "bytes": 216057,
      "screen": 0.25
     },
     {
@@ -5326,7 +5326,7 @@
      "file": "lod/lma-hn-baotanglichsu-l1.glb.gz",
      "tris": 7174,
      "verts": 13875,
-     "bytes": 149456,
+     "bytes": 149760,
      "screen": 0.1
     },
     {
@@ -5334,7 +5334,7 @@
      "file": "lod/lma-hn-baotanglichsu-l2.glb.gz",
      "tris": 598,
      "verts": 923,
-     "bytes": 14566,
+     "bytes": 14663,
      "screen": 0.04
     },
     {
@@ -5342,7 +5342,7 @@
      "file": "lod/lma-hn-baotanglichsu-l3.glb.gz",
      "tris": 474,
      "verts": 671,
-     "bytes": 11279,
+     "bytes": 11360,
      "screen": 0
     }
    ]
@@ -5358,15 +5358,23 @@
      "file": "lma-hn-baotangphunu.glb.gz",
      "tris": 4344,
      "verts": 8688,
-     "bytes": 54909,
+     "bytes": 55166,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-baotangphunu-l1.glb.gz",
+     "tris": 4032,
+     "verts": 8364,
+     "bytes": 73918,
+     "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
      "tris": 1128,
      "verts": 2370,
-     "bytes": 28600,
+     "bytes": 28724,
      "screen": 0.04
     },
     {
@@ -5374,7 +5382,7 @@
      "file": "lod/lma-hn-baotangphunu-l3.glb.gz",
      "tris": 1056,
      "verts": 2260,
-     "bytes": 28400,
+     "bytes": 28504,
      "screen": 0
     }
    ]
@@ -5390,7 +5398,7 @@
      "file": "lma-hcm-benthanh.glb.gz",
      "tris": 30864,
      "verts": 53348,
-     "bytes": 555874,
+     "bytes": 557338,
      "screen": 0.25
     },
     {
@@ -5398,7 +5406,7 @@
      "file": "lod/lma-hcm-benthanh-l1.glb.gz",
      "tris": 7256,
      "verts": 13647,
-     "bytes": 164941,
+     "bytes": 165333,
      "screen": 0.1
     },
     {
@@ -5406,7 +5414,7 @@
      "file": "lod/lma-hcm-benthanh-l2.glb.gz",
      "tris": 824,
      "verts": 1420,
-     "bytes": 21124,
+     "bytes": 21220,
      "screen": 0.04
     },
     {
@@ -5414,7 +5422,7 @@
      "file": "lod/lma-hcm-benthanh-l3.glb.gz",
      "tris": 656,
      "verts": 1084,
-     "bytes": 16459,
+     "bytes": 16556,
      "screen": 0
     }
    ]
@@ -5430,7 +5438,7 @@
      "file": "lma-hcm-bitexco.glb.gz",
      "tris": 6464,
      "verts": 7434,
-     "bytes": 62088,
+     "bytes": 62249,
      "screen": 0.25
     },
     {
@@ -5438,7 +5446,7 @@
      "file": "lod/lma-hcm-bitexco-l1.glb.gz",
      "tris": 3232,
      "verts": 4550,
-     "bytes": 58963,
+     "bytes": 59103,
      "screen": 0.1
     },
     {
@@ -5446,7 +5454,7 @@
      "file": "lod/lma-hcm-bitexco-l2.glb.gz",
      "tris": 1291,
      "verts": 2013,
-     "bytes": 25963,
+     "bytes": 26061,
      "screen": 0.04
     },
     {
@@ -5454,7 +5462,7 @@
      "file": "lod/lma-hcm-bitexco-l3.glb.gz",
      "tris": 971,
      "verts": 1609,
-     "bytes": 21298,
+     "bytes": 21382,
      "screen": 0
     }
    ]
@@ -5470,7 +5478,7 @@
      "file": "lma-hcm-buudien.glb.gz",
      "tris": 24096,
      "verts": 40807,
-     "bytes": 404237,
+     "bytes": 405258,
      "screen": 0.25
     },
     {
@@ -5478,7 +5486,7 @@
      "file": "lod/lma-hcm-buudien-l1.glb.gz",
      "tris": 12048,
      "verts": 22553,
-     "bytes": 324037,
+     "bytes": 324539,
      "screen": 0.1
     },
     {
@@ -5486,7 +5494,7 @@
      "file": "lod/lma-hcm-buudien-l2.glb.gz",
      "tris": 1448,
      "verts": 2383,
-     "bytes": 35377,
+     "bytes": 35512,
      "screen": 0.04
     },
     {
@@ -5494,7 +5502,7 @@
      "file": "lod/lma-hcm-buudien-l3.glb.gz",
      "tris": 728,
      "verts": 1328,
-     "bytes": 20441,
+     "bytes": 20544,
      "screen": 0
     }
    ]
@@ -5518,7 +5526,7 @@
      "file": "lod/lma-dn-caurong-l1.glb.gz",
      "tris": 17058,
      "verts": 12595,
-     "bytes": 129219,
+     "bytes": 129226,
      "screen": 0.1
     },
     {
@@ -5534,7 +5542,7 @@
      "file": "lod/lma-dn-caurong-l3.glb.gz",
      "tris": 2046,
      "verts": 2103,
-     "bytes": 23530,
+     "bytes": 23532,
      "screen": 0
     }
    ]
@@ -5558,7 +5566,7 @@
      "file": "lod/lma-dn-causonghan-l1.glb.gz",
      "tris": 6412,
      "verts": 6854,
-     "bytes": 62653,
+     "bytes": 62655,
      "screen": 0.1
     },
     {
@@ -5566,7 +5574,7 @@
      "file": "lod/lma-dn-causonghan-l2.glb.gz",
      "tris": 2576,
      "verts": 3117,
-     "bytes": 31385,
+     "bytes": 31387,
      "screen": 0.04
     },
     {
@@ -5574,7 +5582,7 @@
      "file": "lod/lma-dn-causonghan-l3.glb.gz",
      "tris": 772,
      "verts": 993,
-     "bytes": 10625,
+     "bytes": 10624,
      "screen": 0
     }
    ]
@@ -5630,7 +5638,7 @@
      "file": "lma-vn-hoian.glb.gz",
      "tris": 10740,
      "verts": 9194,
-     "bytes": 138014,
+     "bytes": 138350,
      "screen": 0.25
     },
     {
@@ -5638,7 +5646,7 @@
      "file": "lod/lma-vn-hoian-l1.glb.gz",
      "tris": 5370,
      "verts": 5605,
-     "bytes": 106030,
+     "bytes": 106299,
      "screen": 0.1
     },
     {
@@ -5646,7 +5654,7 @@
      "file": "lod/lma-vn-hoian-l2.glb.gz",
      "tris": 2148,
      "verts": 3394,
-     "bytes": 59128,
+     "bytes": 59288,
      "screen": 0.04
     },
     {
@@ -5654,7 +5662,7 @@
      "file": "lod/lma-vn-hoian-l3.glb.gz",
      "tris": 644,
      "verts": 921,
-     "bytes": 17530,
+     "bytes": 17625,
      "screen": 0
     }
    ]
@@ -5670,7 +5678,7 @@
      "file": "lma-hcm-conrua.glb.gz",
      "tris": 2110,
      "verts": 3753,
-     "bytes": 43807,
+     "bytes": 43966,
      "screen": 0.25
     },
     {
@@ -5678,7 +5686,7 @@
      "file": "lod/lma-hcm-conrua-l1.glb.gz",
      "tris": 1054,
      "verts": 2173,
-     "bytes": 34432,
+     "bytes": 34535,
      "screen": 0.1
     },
     {
@@ -5686,7 +5694,7 @@
      "file": "lod/lma-hcm-conrua-l2.glb.gz",
      "tris": 422,
      "verts": 986,
-     "bytes": 17450,
+     "bytes": 17508,
      "screen": 0.04
     },
     {
@@ -5694,7 +5702,7 @@
      "file": "lod/lma-hcm-conrua-l3.glb.gz",
      "tris": 126,
      "verts": 250,
-     "bytes": 6038,
+     "bytes": 6074,
      "screen": 0
     }
    ]
@@ -5710,7 +5718,7 @@
      "file": "lma-hn-cotco_hn.glb.gz",
      "tris": 17956,
      "verts": 26030,
-     "bytes": 328759,
+     "bytes": 329490,
      "screen": 0.25
     },
     {
@@ -5718,7 +5726,7 @@
      "file": "lod/lma-hn-cotco_hn-l1.glb.gz",
      "tris": 1900,
      "verts": 3448,
-     "bytes": 49425,
+     "bytes": 49543,
      "screen": 0.1
     },
     {
@@ -5726,7 +5734,7 @@
      "file": "lod/lma-hn-cotco_hn-l2.glb.gz",
      "tris": 1404,
      "verts": 2464,
-     "bytes": 38891,
+     "bytes": 38997,
      "screen": 0.04
     },
     {
@@ -5734,7 +5742,7 @@
      "file": "lod/lma-hn-cotco_hn-l3.glb.gz",
      "tris": 412,
      "verts": 760,
-     "bytes": 11026,
+     "bytes": 11077,
      "screen": 0
     }
    ]
@@ -5750,15 +5758,23 @@
      "file": "lma-hcm-dinhdoclap.glb.gz",
      "tris": 10096,
      "verts": 18994,
-     "bytes": 113026,
+     "bytes": 113430,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-dinhdoclap-l1.glb.gz",
+     "tris": 8639,
+     "verts": 17010,
+     "bytes": 139003,
+     "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hcm-dinhdoclap-l2.glb.gz",
      "tris": 6119,
      "verts": 12136,
-     "bytes": 95577,
+     "bytes": 95860,
      "screen": 0.04
     },
     {
@@ -5766,7 +5782,7 @@
      "file": "lod/lma-hcm-dinhdoclap-l3.glb.gz",
      "tris": 5579,
      "verts": 10766,
-     "bytes": 82837,
+     "bytes": 83062,
      "screen": 0
     }
    ]
@@ -5782,7 +5798,7 @@
      "file": "lma-hn-dongxuan.glb.gz",
      "tris": 4720,
      "verts": 8276,
-     "bytes": 70128,
+     "bytes": 70427,
      "screen": 0.25
     },
     {
@@ -5790,7 +5806,7 @@
      "file": "lod/lma-hn-dongxuan-l1.glb.gz",
      "tris": 2360,
      "verts": 3900,
-     "bytes": 48940,
+     "bytes": 49095,
      "screen": 0.1
     },
     {
@@ -5798,7 +5814,7 @@
      "file": "lod/lma-hn-dongxuan-l2.glb.gz",
      "tris": 944,
      "verts": 1508,
-     "bytes": 23671,
+     "bytes": 23772,
      "screen": 0.04
     },
     {
@@ -5806,7 +5822,7 @@
      "file": "lod/lma-hn-dongxuan-l3.glb.gz",
      "tris": 282,
      "verts": 442,
-     "bytes": 6991,
+     "bytes": 7037,
      "screen": 0
     }
    ]
@@ -5822,7 +5838,7 @@
      "file": "lma-hcm-ducba.glb.gz",
      "tris": 35580,
      "verts": 59504,
-     "bytes": 689087,
+     "bytes": 690647,
      "screen": 0.25
     },
     {
@@ -5830,7 +5846,7 @@
      "file": "lod/lma-hcm-ducba-l1.glb.gz",
      "tris": 17790,
      "verts": 34572,
-     "bytes": 531846,
+     "bytes": 532759,
      "screen": 0.1
     },
     {
@@ -5838,7 +5854,7 @@
      "file": "lod/lma-hcm-ducba-l2.glb.gz",
      "tris": 5692,
      "verts": 9705,
-     "bytes": 137201,
+     "bytes": 137608,
      "screen": 0.04
     },
     {
@@ -5846,7 +5862,7 @@
      "file": "lod/lma-hcm-ducba-l3.glb.gz",
      "tris": 964,
      "verts": 1498,
-     "bytes": 21562,
+     "bytes": 21652,
      "screen": 0
     }
    ]
@@ -5870,7 +5886,7 @@
      "file": "lod/lma-hn-hoalo-l1.glb.gz",
      "tris": 968,
      "verts": 1553,
-     "bytes": 23515,
+     "bytes": 23525,
      "screen": 0.1
     },
     {
@@ -5878,7 +5894,7 @@
      "file": "lod/lma-hn-hoalo-l2.glb.gz",
      "tris": 560,
      "verts": 948,
-     "bytes": 13350,
+     "bytes": 13348,
      "screen": 0.04
     },
     {
@@ -5886,7 +5902,7 @@
      "file": "lod/lma-hn-hoalo-l3.glb.gz",
      "tris": 408,
      "verts": 772,
-     "bytes": 10475,
+     "bytes": 10469,
      "screen": 0
     }
    ]
@@ -5902,7 +5918,7 @@
      "file": "lma-vn-hue-kydai.glb.gz",
      "tris": 7264,
      "verts": 9774,
-     "bytes": 140013,
+     "bytes": 140345,
      "screen": 0.25
     },
     {
@@ -5910,7 +5926,7 @@
      "file": "lod/lma-vn-hue-kydai-l1.glb.gz",
      "tris": 3632,
      "verts": 5683,
-     "bytes": 97674,
+     "bytes": 97901,
      "screen": 0.1
     },
     {
@@ -5918,7 +5934,7 @@
      "file": "lod/lma-vn-hue-kydai-l2.glb.gz",
      "tris": 1296,
      "verts": 1380,
-     "bytes": 24742,
+     "bytes": 24841,
      "screen": 0.04
     },
     {
@@ -5926,7 +5942,7 @@
      "file": "lod/lma-vn-hue-kydai-l3.glb.gz",
      "tris": 504,
      "verts": 982,
-     "bytes": 16118,
+     "bytes": 16191,
      "screen": 0
     }
    ]
@@ -5942,7 +5958,7 @@
      "file": "lma-vn-hanoi-lang_hcm.glb.gz",
      "tris": 1904,
      "verts": 2016,
-     "bytes": 26401,
+     "bytes": 26512,
      "screen": 0.25
     },
     {
@@ -5950,7 +5966,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l1.glb.gz",
      "tris": 960,
      "verts": 1952,
-     "bytes": 26156,
+     "bytes": 26312,
      "screen": 0.1
     },
     {
@@ -5958,7 +5974,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l2.glb.gz",
      "tris": 660,
      "verts": 1316,
-     "bytes": 16624,
+     "bytes": 16711,
      "screen": 0.04
     },
     {
@@ -5966,7 +5982,7 @@
      "file": "lod/lma-vn-hanoi-lang_hcm-l3.glb.gz",
      "tris": 648,
      "verts": 1292,
-     "bytes": 16191,
+     "bytes": 16274,
      "screen": 0
     }
    ]
@@ -5982,7 +5998,7 @@
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15512,
-     "bytes": 133788,
+     "bytes": 134247,
      "screen": 0.25
     },
     {
@@ -5990,7 +6006,7 @@
      "file": "lod/lma-hn-longbien-l1.glb.gz",
      "tris": 3088,
      "verts": 4302,
-     "bytes": 60149,
+     "bytes": 60318,
      "screen": 0.1
     },
     {
@@ -5998,7 +6014,7 @@
      "file": "lod/lma-hn-longbien-l2.glb.gz",
      "tris": 1744,
      "verts": 1902,
-     "bytes": 27307,
+     "bytes": 27385,
      "screen": 0.04
     },
     {
@@ -6006,7 +6022,7 @@
      "file": "lod/lma-hn-longbien-l3.glb.gz",
      "tris": 526,
      "verts": 963,
-     "bytes": 14804,
+     "bytes": 14870,
      "screen": 0
     }
    ]
@@ -6022,7 +6038,7 @@
      "file": "lma-vn-hanoi-motcot.glb.gz",
      "tris": 5592,
      "verts": 6478,
-     "bytes": 77661,
+     "bytes": 77891,
      "screen": 0.25
     },
     {
@@ -6030,7 +6046,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l1.glb.gz",
      "tris": 2796,
      "verts": 4263,
-     "bytes": 60628,
+     "bytes": 60811,
      "screen": 0.1
     },
     {
@@ -6038,7 +6054,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l2.glb.gz",
      "tris": 1118,
      "verts": 1795,
-     "bytes": 29820,
+     "bytes": 29961,
      "screen": 0.04
     },
     {
@@ -6046,7 +6062,7 @@
      "file": "lod/lma-vn-hanoi-motcot-l3.glb.gz",
      "tris": 384,
      "verts": 647,
-     "bytes": 10855,
+     "bytes": 10936,
      "screen": 0
     }
    ]
@@ -6062,7 +6078,7 @@
      "file": "lma-vn-myson.glb.gz",
      "tris": 7078,
      "verts": 11527,
-     "bytes": 100766,
+     "bytes": 101144,
      "screen": 0.25
     },
     {
@@ -6070,7 +6086,7 @@
      "file": "lod/lma-vn-myson-l1.glb.gz",
      "tris": 2850,
      "verts": 4082,
-     "bytes": 53037,
+     "bytes": 53163,
      "screen": 0.1
     },
     {
@@ -6078,7 +6094,7 @@
      "file": "lod/lma-vn-myson-l2.glb.gz",
      "tris": 984,
      "verts": 1218,
-     "bytes": 19111,
+     "bytes": 19176,
      "screen": 0.04
     },
     {
@@ -6086,7 +6102,7 @@
      "file": "lod/lma-vn-myson-l3.glb.gz",
      "tris": 424,
      "verts": 554,
-     "bytes": 9886,
+     "bytes": 9937,
      "screen": 0
     }
    ]
@@ -6102,7 +6118,7 @@
      "file": "lma-hn-ngocson.glb.gz",
      "tris": 28560,
      "verts": 23066,
-     "bytes": 405157,
+     "bytes": 405894,
      "screen": 0.25
     },
     {
@@ -6110,7 +6126,7 @@
      "file": "lod/lma-hn-ngocson-l1.glb.gz",
      "tris": 14278,
      "verts": 12256,
-     "bytes": 255142,
+     "bytes": 255553,
      "screen": 0.1
     },
     {
@@ -6118,7 +6134,7 @@
      "file": "lod/lma-hn-ngocson-l2.glb.gz",
      "tris": 5712,
      "verts": 4859,
-     "bytes": 108762,
+     "bytes": 109009,
      "screen": 0.04
     },
     {
@@ -6126,7 +6142,7 @@
      "file": "lod/lma-hn-ngocson-l3.glb.gz",
      "tris": 1712,
      "verts": 1936,
-     "bytes": 42382,
+     "bytes": 42515,
      "screen": 0
     }
    ]
@@ -6142,7 +6158,7 @@
      "file": "lma-vn-hue-ngomon.glb.gz",
      "tris": 26792,
      "verts": 29644,
-     "bytes": 373877,
+     "bytes": 374815,
      "screen": 0.25
     },
     {
@@ -6150,7 +6166,7 @@
      "file": "lod/lma-vn-hue-ngomon-l1.glb.gz",
      "tris": 12690,
      "verts": 14226,
-     "bytes": 214697,
+     "bytes": 215066,
      "screen": 0.1
     },
     {
@@ -6158,7 +6174,7 @@
      "file": "lod/lma-vn-hue-ngomon-l2.glb.gz",
      "tris": 3206,
      "verts": 3765,
-     "bytes": 64473,
+     "bytes": 64671,
      "screen": 0.04
     },
     {
@@ -6166,7 +6182,7 @@
      "file": "lod/lma-vn-hue-ngomon-l3.glb.gz",
      "tris": 1607,
      "verts": 2128,
-     "bytes": 34794,
+     "bytes": 34928,
      "screen": 0
     }
    ]
@@ -6182,7 +6198,7 @@
      "file": "lma-hcm-nhahat.glb.gz",
      "tris": 22244,
      "verts": 34906,
-     "bytes": 364288,
+     "bytes": 365299,
      "screen": 0.25
     },
     {
@@ -6190,7 +6206,7 @@
      "file": "lod/lma-hcm-nhahat-l1.glb.gz",
      "tris": 11122,
      "verts": 20121,
-     "bytes": 292050,
+     "bytes": 292690,
      "screen": 0.1
     },
     {
@@ -6198,7 +6214,7 @@
      "file": "lod/lma-hcm-nhahat-l2.glb.gz",
      "tris": 2276,
      "verts": 2988,
-     "bytes": 49563,
+     "bytes": 49691,
      "screen": 0.04
     },
     {
@@ -6206,7 +6222,7 @@
      "file": "lod/lma-hcm-nhahat-l3.glb.gz",
      "tris": 1334,
      "verts": 1895,
-     "bytes": 31273,
+     "bytes": 31383,
      "screen": 0
     }
    ]
@@ -6230,7 +6246,7 @@
      "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
      "tris": 14425,
      "verts": 26174,
-     "bytes": 407671,
+     "bytes": 407663,
      "screen": 0.1
     },
     {
@@ -6238,7 +6254,7 @@
      "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
      "tris": 2882,
      "verts": 4494,
-     "bytes": 71083,
+     "bytes": 71085,
      "screen": 0.04
     },
     {
@@ -6246,7 +6262,7 @@
      "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
      "tris": 1273,
      "verts": 1748,
-     "bytes": 29302,
+     "bytes": 29294,
      "screen": 0
     }
    ]
@@ -6262,7 +6278,7 @@
      "file": "lma-hn-nhathocuabac.glb.gz",
      "tris": 32874,
      "verts": 51492,
-     "bytes": 395981,
+     "bytes": 397203,
      "screen": 0.25
     },
     {
@@ -6270,7 +6286,7 @@
      "file": "lod/lma-hn-nhathocuabac-l1.glb.gz",
      "tris": 16436,
      "verts": 28113,
-     "bytes": 363457,
+     "bytes": 364133,
      "screen": 0.1
     },
     {
@@ -6278,7 +6294,7 @@
      "file": "lod/lma-hn-nhathocuabac-l2.glb.gz",
      "tris": 4036,
      "verts": 5730,
-     "bytes": 63533,
+     "bytes": 63720,
      "screen": 0.04
     },
     {
@@ -6286,7 +6302,7 @@
      "file": "lod/lma-hn-nhathocuabac-l3.glb.gz",
      "tris": 1972,
      "verts": 3127,
-     "bytes": 39539,
+     "bytes": 39698,
      "screen": 0
     }
    ]
@@ -6302,7 +6318,7 @@
      "file": "lma-hn-nhathohamlong.glb.gz",
      "tris": 8572,
      "verts": 13930,
-     "bytes": 170486,
+     "bytes": 170896,
      "screen": 0.25
     },
     {
@@ -6310,7 +6326,7 @@
      "file": "lod/lma-hn-nhathohamlong-l1.glb.gz",
      "tris": 4286,
      "verts": 7976,
-     "bytes": 124222,
+     "bytes": 124489,
      "screen": 0.1
     },
     {
@@ -6318,7 +6334,7 @@
      "file": "lod/lma-hn-nhathohamlong-l2.glb.gz",
      "tris": 1714,
      "verts": 3734,
-     "bytes": 58035,
+     "bytes": 58220,
      "screen": 0.04
     },
     {
@@ -6326,7 +6342,7 @@
      "file": "lod/lma-hn-nhathohamlong-l3.glb.gz",
      "tris": 514,
      "verts": 778,
-     "bytes": 12597,
+     "bytes": 12663,
      "screen": 0
     }
    ]
@@ -6350,7 +6366,7 @@
      "file": "lod/lma-hn-nhatholon-l1.glb.gz",
      "tris": 18920,
      "verts": 34925,
-     "bytes": 517879,
+     "bytes": 517894,
      "screen": 0.1
     },
     {
@@ -6358,7 +6374,7 @@
      "file": "lod/lma-hn-nhatholon-l2.glb.gz",
      "tris": 7568,
      "verts": 14047,
-     "bytes": 203652,
+     "bytes": 203658,
      "screen": 0.04
     },
     {
@@ -6366,7 +6382,7 @@
      "file": "lod/lma-hn-nhatholon-l3.glb.gz",
      "tris": 1348,
      "verts": 2464,
-     "bytes": 30960,
+     "bytes": 30956,
      "screen": 0
     }
    ]
@@ -6382,7 +6398,7 @@
      "file": "lma-hn-oquanchuong.glb.gz",
      "tris": 4596,
      "verts": 8272,
-     "bytes": 87159,
+     "bytes": 87440,
      "screen": 0.25
     },
     {
@@ -6390,7 +6406,7 @@
      "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
      "tris": 2298,
      "verts": 5021,
-     "bytes": 71936,
+     "bytes": 72152,
      "screen": 0.1
     },
     {
@@ -6398,7 +6414,7 @@
      "file": "lod/lma-hn-oquanchuong-l2.glb.gz",
      "tris": 984,
      "verts": 2313,
-     "bytes": 38928,
+     "bytes": 39090,
      "screen": 0.04
     },
     {
@@ -6406,7 +6422,7 @@
      "file": "lod/lma-hn-oquanchuong-l3.glb.gz",
      "tris": 468,
      "verts": 1180,
-     "bytes": 21492,
+     "bytes": 21600,
      "screen": 0
     }
    ]
@@ -6470,7 +6486,7 @@
      "file": "lod/lma-hn-quansu-l1.glb.gz",
      "tris": 6674,
      "verts": 11565,
-     "bytes": 155664,
+     "bytes": 155676,
      "screen": 0.1
     },
     {
@@ -6478,7 +6494,7 @@
      "file": "lod/lma-hn-quansu-l2.glb.gz",
      "tris": 2302,
      "verts": 3151,
-     "bytes": 51739,
+     "bytes": 51748,
      "screen": 0.04
     },
     {
@@ -6510,7 +6526,7 @@
      "file": "lod/lma-hn-thapbut-l1.glb.gz",
      "tris": 2078,
      "verts": 2311,
-     "bytes": 26485,
+     "bytes": 26489,
      "screen": 0.1
     },
     {
@@ -6518,7 +6534,7 @@
      "file": "lod/lma-hn-thapbut-l2.glb.gz",
      "tris": 602,
      "verts": 743,
-     "bytes": 7643,
+     "bytes": 7645,
      "screen": 0.04
     },
     {
@@ -6542,7 +6558,7 @@
      "file": "lma-hn-thaprua.glb.gz",
      "tris": 9310,
      "verts": 14859,
-     "bytes": 132059,
+     "bytes": 132480,
      "screen": 0.25
     },
     {
@@ -6550,7 +6566,7 @@
      "file": "lod/lma-hn-thaprua-l1.glb.gz",
      "tris": 4654,
      "verts": 7582,
-     "bytes": 104754,
+     "bytes": 104931,
      "screen": 0.1
     },
     {
@@ -6558,7 +6574,7 @@
      "file": "lod/lma-hn-thaprua-l2.glb.gz",
      "tris": 1862,
      "verts": 3719,
-     "bytes": 49119,
+     "bytes": 49254,
      "screen": 0.04
     },
     {
@@ -6566,7 +6582,7 @@
      "file": "lod/lma-hn-thaprua-l3.glb.gz",
      "tris": 558,
      "verts": 664,
-     "bytes": 10217,
+     "bytes": 10265,
      "screen": 0
     }
    ]
@@ -6590,7 +6606,7 @@
      "file": "lod/lma-hn-thehuc-l1.glb.gz",
      "tris": 5266,
      "verts": 6037,
-     "bytes": 57892,
+     "bytes": 57896,
      "screen": 0.1
     },
     {
@@ -6598,7 +6614,7 @@
      "file": "lod/lma-hn-thehuc-l2.glb.gz",
      "tris": 2106,
      "verts": 2616,
-     "bytes": 24238,
+     "bytes": 24234,
      "screen": 0.04
     },
     {
@@ -6606,7 +6622,7 @@
      "file": "lod/lma-hn-thehuc-l3.glb.gz",
      "tris": 632,
      "verts": 936,
-     "bytes": 9339,
+     "bytes": 9335,
      "screen": 0
     }
    ]
@@ -6622,7 +6638,7 @@
      "file": "lma-vn-hue-thienmu.glb.gz",
      "tris": 35396,
      "verts": 43161,
-     "bytes": 565490,
+     "bytes": 566747,
      "screen": 0.25
     },
     {
@@ -6630,7 +6646,7 @@
      "file": "lod/lma-vn-hue-thienmu-l1.glb.gz",
      "tris": 10084,
      "verts": 12340,
-     "bytes": 206335,
+     "bytes": 206688,
      "screen": 0.1
     },
     {
@@ -6638,7 +6654,7 @@
      "file": "lod/lma-vn-hue-thienmu-l2.glb.gz",
      "tris": 2980,
      "verts": 3065,
-     "bytes": 54539,
+     "bytes": 54736,
      "screen": 0.04
     },
     {
@@ -6646,7 +6662,7 @@
      "file": "lod/lma-vn-hue-thienmu-l3.glb.gz",
      "tris": 632,
      "verts": 560,
-     "bytes": 12708,
+     "bytes": 12770,
      "screen": 0
     }
    ]
@@ -6662,7 +6678,7 @@
      "file": "lma-hcm-ubnd.glb.gz",
      "tris": 23774,
      "verts": 38581,
-     "bytes": 382660,
+     "bytes": 383659,
      "screen": 0.25
     },
     {
@@ -6670,7 +6686,7 @@
      "file": "lod/lma-hcm-ubnd-l1.glb.gz",
      "tris": 6130,
      "verts": 10388,
-     "bytes": 154635,
+     "bytes": 154940,
      "screen": 0.1
     },
     {
@@ -6678,7 +6694,7 @@
      "file": "lod/lma-hcm-ubnd-l2.glb.gz",
      "tris": 1152,
      "verts": 1808,
-     "bytes": 24167,
+     "bytes": 24276,
      "screen": 0.04
     },
     {
@@ -6686,7 +6702,7 @@
      "file": "lod/lma-hcm-ubnd-l3.glb.gz",
      "tris": 956,
      "verts": 1496,
-     "bytes": 20262,
+     "bytes": 20350,
      "screen": 0
     }
    ]
@@ -6702,7 +6718,7 @@
      "file": "lma-vn-vanmieu.glb.gz",
      "tris": 38732,
      "verts": 49374,
-     "bytes": 643688,
+     "bytes": 645229,
      "screen": 0.25
     },
     {
@@ -6710,7 +6726,7 @@
      "file": "lod/lma-vn-vanmieu-l1.glb.gz",
      "tris": 9010,
      "verts": 11302,
-     "bytes": 185725,
+     "bytes": 186250,
      "screen": 0.1
     },
     {
@@ -6718,7 +6734,7 @@
      "file": "lod/lma-vn-vanmieu-l2.glb.gz",
      "tris": 4368,
      "verts": 5612,
-     "bytes": 89715,
+     "bytes": 90011,
      "screen": 0.04
     },
     {
@@ -6726,7 +6742,7 @@
      "file": "lod/lma-vn-vanmieu-l3.glb.gz",
      "tris": 1340,
      "verts": 1785,
-     "bytes": 29407,
+     "bytes": 29534,
      "screen": 0
     }
    ]
@@ -7142,7 +7158,7 @@
      "file": "midrise.glb.gz",
      "tris": 36,
      "verts": 72,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     }
    ]
@@ -7158,7 +7174,7 @@
      "file": "midrise.glb.gz",
      "tris": 348,
      "verts": 579,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -7166,7 +7182,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 228,
      "verts": 481,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]
@@ -7182,7 +7198,7 @@
      "file": "midrise.glb.gz",
      "tris": 458,
      "verts": 669,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -7190,7 +7206,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 228,
      "verts": 453,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     },
     {
@@ -7198,7 +7214,7 @@
      "file": "lod/midrise-l2.glb.gz",
      "tris": 204,
      "verts": 423,
-     "bytes": 20335,
+     "bytes": 20368,
      "screen": 0.04
     },
     {
@@ -7206,7 +7222,7 @@
      "file": "lod/midrise-l3.glb.gz",
      "tris": 168,
      "verts": 373,
-     "bytes": 18780,
+     "bytes": 18819,
      "screen": 0
     }
    ]
@@ -7222,7 +7238,7 @@
      "file": "midrise.glb.gz",
      "tris": 304,
      "verts": 472,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -7230,7 +7246,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 168,
      "verts": 356,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]
@@ -7246,7 +7262,7 @@
      "file": "midrise.glb.gz",
      "tris": 284,
      "verts": 496,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -7254,7 +7270,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 192,
      "verts": 406,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]
@@ -10754,7 +10770,7 @@
      "file": "midrise.glb.gz",
      "tris": 120,
      "verts": 240,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -10762,7 +10778,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 96,
      "verts": 216,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]
@@ -10778,7 +10794,7 @@
      "file": "midrise.glb.gz",
      "tris": 204,
      "verts": 408,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -10786,7 +10802,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 192,
      "verts": 396,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]
@@ -10802,7 +10818,7 @@
      "file": "midrise.glb.gz",
      "tris": 192,
      "verts": 384,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     }
    ]
@@ -10818,7 +10834,7 @@
      "file": "midrise.glb.gz",
      "tris": 148,
      "verts": 288,
-     "bytes": 57407,
+     "bytes": 57528,
      "screen": 0.25
     },
     {
@@ -10826,7 +10842,7 @@
      "file": "lod/midrise-l1.glb.gz",
      "tris": 120,
      "verts": 249,
-     "bytes": 51960,
+     "bytes": 52012,
      "screen": 0.1
     }
    ]

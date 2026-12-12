@@ -88,6 +88,7 @@ export function modelFor(sheet, kind, v = 0) {
   if (sheet === "kit") return { asset: kind, unit: "m" }; // (an entity-catalog archetype's model, placed by core/life: ext/people life2d.js)
   if (sheet === "kith") return { asset: kind, unit: "h", still: true }; // (a catalog structure at its true size: unit, its height on the map; life2d.js street())
   if (sheet === "kitv") return { asset: kind, unit: "moto" }; // (a catalog road vehicle's model, sized like the vehicle sheets: street/atlas.js drawArchetype)
+  if (sheet === "char") return { asset: `char_${kind}`, unit: "m", chars: kind }; // (a rigged chars.json figure without a kit far LOD: baked sprite)
   const m = MODELS[sheet]?.[kind];
   if (!m) return null;
   return Array.isArray(m.asset) ? { ...m, asset: m.asset[((v % m.asset.length) + m.asset.length) % m.asset.length] } : m;

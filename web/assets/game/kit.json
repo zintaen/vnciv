@@ -157,80 +157,80 @@
   },
   "lma-hcm-baotang_mythuat": {
    "file": "lma-hcm-baotang_mythuat.glb.gz",
-   "bytes": 636593,
-   "glb_bytes": 2750952,
+   "bytes": 638219,
+   "glb_bytes": 3004896,
    "assets": [
     "lma_baotang_mythuat"
    ]
   },
   "lma-hcm-baotang_tp": {
    "file": "lma-hcm-baotang_tp.glb.gz",
-   "bytes": 549388,
-   "glb_bytes": 2453492,
+   "bytes": 550704,
+   "glb_bytes": 2680172,
    "assets": [
     "lma_baotang_tp"
    ]
   },
   "lma-hcm-benthanh": {
    "file": "lma-hcm-benthanh.glb.gz",
-   "bytes": 555874,
-   "glb_bytes": 2321984,
+   "bytes": 557338,
+   "glb_bytes": 2535560,
    "assets": [
     "lma_benthanh"
    ]
   },
   "lma-hcm-bitexco": {
    "file": "lma-hcm-bitexco.glb.gz",
-   "bytes": 62088,
-   "glb_bytes": 338988,
+   "bytes": 62249,
+   "glb_bytes": 368904,
    "assets": [
     "lma_bitexco"
    ]
   },
   "lma-hcm-buudien": {
    "file": "lma-hcm-buudien.glb.gz",
-   "bytes": 404237,
-   "glb_bytes": 1779752,
+   "bytes": 405258,
+   "glb_bytes": 1943168,
    "assets": [
     "lma_buudien"
    ]
   },
   "lma-hcm-conrua": {
    "file": "lma-hcm-conrua.glb.gz",
-   "bytes": 43807,
-   "glb_bytes": 165644,
+   "bytes": 43966,
+   "glb_bytes": 180840,
    "assets": [
     "lma_conrua"
    ]
   },
   "lma-hcm-dinhdoclap": {
    "file": "lma-hcm-dinhdoclap.glb.gz",
-   "bytes": 113026,
-   "glb_bytes": 823176,
+   "bytes": 113430,
+   "glb_bytes": 899336,
    "assets": [
     "lma_dinhdoclap"
    ]
   },
   "lma-hcm-ducba": {
    "file": "lma-hcm-ducba.glb.gz",
-   "bytes": 689087,
-   "glb_bytes": 2596520,
+   "bytes": 690647,
+   "glb_bytes": 2834720,
    "assets": [
     "lma_ducba"
    ]
   },
   "lma-hcm-nhahat": {
    "file": "lma-hcm-nhahat.glb.gz",
-   "bytes": 364288,
-   "glb_bytes": 1532592,
+   "bytes": 365299,
+   "glb_bytes": 1672400,
    "assets": [
     "lma_nhahat"
    ]
   },
   "lma-hcm-ubnd": {
    "file": "lma-hcm-ubnd.glb.gz",
-   "bytes": 382660,
-   "glb_bytes": 1688768,
+   "bytes": 383659,
+   "glb_bytes": 1843280,
    "assets": [
     "lma_ubnd"
    ]
@@ -253,32 +253,32 @@
   },
   "lma-hn-baotanglichsu": {
    "file": "lma-hn-baotanglichsu.glb.gz",
-   "bytes": 215115,
-   "glb_bytes": 1318344,
+   "bytes": 216057,
+   "glb_bytes": 1440744,
    "assets": [
     "lma_baotanglichsu"
    ]
   },
   "lma-hn-baotangphunu": {
    "file": "lma-hn-baotangphunu.glb.gz",
-   "bytes": 54909,
-   "glb_bytes": 376456,
+   "bytes": 55166,
+   "glb_bytes": 411392,
    "assets": [
     "lma_baotangphunu"
    ]
   },
   "lma-hn-cotco_hn": {
    "file": "lma-hn-cotco_hn.glb.gz",
-   "bytes": 328759,
-   "glb_bytes": 1151752,
+   "bytes": 329490,
+   "glb_bytes": 1256056,
    "assets": [
     "lma_cotco_hn"
    ]
   },
   "lma-hn-dongxuan": {
    "file": "lma-hn-dongxuan.glb.gz",
-   "bytes": 70128,
-   "glb_bytes": 362272,
+   "bytes": 70427,
+   "glb_bytes": 395556,
    "assets": [
     "lma_dongxuan"
    ]
@@ -293,16 +293,16 @@
   },
   "lma-hn-longbien": {
    "file": "lma-hn-longbien.glb.gz",
-   "bytes": 133788,
-   "glb_bytes": 676204,
+   "bytes": 134247,
+   "glb_bytes": 738436,
    "assets": [
     "lma_longbien"
    ]
   },
   "lma-hn-ngocson": {
    "file": "lma-hn-ngocson.glb.gz",
-   "bytes": 405157,
-   "glb_bytes": 1096928,
+   "bytes": 405894,
+   "glb_bytes": 1189376,
    "assets": [
     "lma_ngocson"
    ]
@@ -317,16 +317,16 @@
   },
   "lma-hn-nhathocuabac": {
    "file": "lma-hn-nhathocuabac.glb.gz",
-   "bytes": 395981,
-   "glb_bytes": 2259864,
+   "bytes": 397203,
+   "glb_bytes": 2466016,
    "assets": [
     "lma_nhathocuabac"
    ]
   },
   "lma-hn-nhathohamlong": {
    "file": "lma-hn-nhathohamlong.glb.gz",
-   "bytes": 170486,
-   "glb_bytes": 611540,
+   "bytes": 170896,
+   "glb_bytes": 667440,
    "assets": [
     "lma_nhathohamlong"
    ]
@@ -341,8 +341,8 @@
   },
   "lma-hn-oquanchuong": {
    "file": "lma-hn-oquanchuong.glb.gz",
-   "bytes": 87159,
-   "glb_bytes": 361324,
+   "bytes": 87440,
+   "glb_bytes": 394592,
    "assets": [
     "lma_oquanchuong"
    ]
@@ -365,8 +365,8 @@
   },
   "lma-hn-thaprua": {
    "file": "lma-hn-thaprua.glb.gz",
-   "bytes": 132059,
-   "glb_bytes": 653072,
+   "bytes": 132480,
+   "glb_bytes": 712696,
    "assets": [
     "lma_thaprua"
    ]
@@ -389,56 +389,56 @@
   },
   "lma-vn-hanoi-lang_hcm": {
    "file": "lma-vn-hanoi-lang_hcm.glb.gz",
-   "bytes": 26401,
-   "glb_bytes": 94904,
+   "bytes": 26512,
+   "glb_bytes": 103148,
    "assets": [
     "lma_lang_hcm"
    ]
   },
   "lma-vn-hanoi-motcot": {
    "file": "lma-vn-hanoi-motcot.glb.gz",
-   "bytes": 77661,
-   "glb_bytes": 295524,
+   "bytes": 77891,
+   "glb_bytes": 321616,
    "assets": [
     "lma_motcot"
    ]
   },
   "lma-vn-hoian": {
    "file": "lma-vn-hoian.glb.gz",
-   "bytes": 138014,
-   "glb_bytes": 435076,
+   "bytes": 138350,
+   "glb_bytes": 472032,
    "assets": [
     "lma_chuacau"
    ]
   },
   "lma-vn-hue-kydai": {
    "file": "lma-vn-hue-kydai.glb.gz",
-   "bytes": 140013,
-   "glb_bytes": 437408,
+   "bytes": 140345,
+   "glb_bytes": 476688,
    "assets": [
     "lma_kydai"
    ]
   },
   "lma-vn-hue-ngomon": {
    "file": "lma-vn-hue-ngomon.glb.gz",
-   "bytes": 373877,
-   "glb_bytes": 1349412,
+   "bytes": 374815,
+   "glb_bytes": 1468172,
    "assets": [
     "lma_ngomon"
    ]
   },
   "lma-vn-hue-thienmu": {
    "file": "lma-vn-hue-thienmu.glb.gz",
-   "bytes": 565490,
-   "glb_bytes": 1941772,
+   "bytes": 566747,
+   "glb_bytes": 2114604,
    "assets": [
     "lma_thienmu"
    ]
   },
   "lma-vn-myson": {
    "file": "lma-vn-myson.glb.gz",
-   "bytes": 100766,
-   "glb_bytes": 506416,
+   "bytes": 101144,
+   "glb_bytes": 552708,
    "assets": [
     "lma_myson"
    ]
@@ -453,16 +453,16 @@
   },
   "lma-vn-vanmieu": {
    "file": "lma-vn-vanmieu.glb.gz",
-   "bytes": 643688,
-   "glb_bytes": 2210232,
+   "bytes": 645229,
+   "glb_bytes": 2407912,
    "assets": [
     "lma_vanmieu"
    ]
   },
   "midrise": {
    "file": "midrise.glb.gz",
-   "bytes": 57407,
-   "glb_bytes": 343832,
+   "bytes": 57528,
+   "glb_bytes": 350320,
    "assets": [
     "mr_shop",
     "mr_floor_ac",
@@ -4139,7 +4139,8 @@
    "tint": [
     1
    ],
-   "note": "colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade"
+   "note": "colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade",
+   "pbr": true
   },
   "co_floor": {
    "pack": "midrise",
@@ -7491,6 +7492,7 @@
    "tint": [],
    "note": "Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q2756351",
@@ -7608,6 +7610,7 @@
    "tint": [],
    "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q864767",
@@ -7853,6 +7856,7 @@
    "tint": [],
    "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q5370414",
@@ -7980,6 +7984,7 @@
    "tint": [],
    "note": "Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing)",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q10743287",
@@ -8159,6 +8164,7 @@
    "tint": [],
    "note": "Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q3232879",
@@ -8410,6 +8416,7 @@
    "tint": [],
    "note": "Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q638512",
@@ -8543,6 +8550,7 @@
    "tint": [],
    "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q2227270",
@@ -9256,6 +9264,7 @@
    "tint": [],
    "note": "Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q1091054",
@@ -9500,6 +9509,7 @@
    "tint": [],
    "note": "Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake",
    "lod": 0,
+   "pbr": true,
    "place": {
     "scene": "hcm",
     "key": "Hồ Con Rùa",
@@ -9590,6 +9600,7 @@
    "tint": [],
    "note": "Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q864752",
@@ -9719,6 +9730,7 @@
    "tint": [],
    "note": "Independence Palace: stone bamboo-node screens, slab floors, roof terrace",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q933384",
@@ -9832,6 +9844,7 @@
    "tint": [],
    "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1094375",
@@ -10035,6 +10048,7 @@
    "tint": [],
    "note": "Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q428129",
@@ -10342,6 +10356,7 @@
    "tint": [],
    "note": "Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Quần thể Di tích Cố đô Huế",
@@ -10506,6 +10521,7 @@
    "tint": [],
    "note": "Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q874234",
@@ -10654,6 +10670,7 @@
    "tint": [],
    "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q2670019",
@@ -10830,6 +10847,7 @@
    "tint": [],
    "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q1186292",
@@ -11040,6 +11058,7 @@
    "tint": [],
    "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q391406",
@@ -11447,6 +11466,7 @@
    "tint": [],
    "note": "Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q3517494",
@@ -11694,6 +11714,7 @@
    "tint": [],
    "note": "Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Quần thể Di tích Cố đô Huế",
@@ -11890,6 +11911,7 @@
    "tint": [],
    "note": "Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q1949129",
@@ -12269,6 +12291,7 @@
    "tint": [],
    "note": "Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1088224",
@@ -12464,6 +12487,7 @@
    "tint": [],
    "note": "Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1932222",
@@ -12875,6 +12899,7 @@
    "tint": [],
    "note": "Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Ô Quan Chưởng",
@@ -13543,6 +13568,7 @@
    "tint": [],
    "note": "Turtle Tower: four-level tower with pointed arches on its islet",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1134533",
@@ -13859,6 +13885,7 @@
    "tint": [],
    "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q975568",
@@ -14103,6 +14130,7 @@
    "tint": [],
    "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q2227195",
@@ -14326,6 +14354,7 @@
    "tint": [],
    "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q1202019",
@@ -14884,7 +14913,8 @@
    "tint": [
     1
    ],
-   "note": "block cornice cap 4 m: a projecting slab and band over the top floor; paint A = facade"
+   "note": "block cornice cap 4 m: a projecting slab and band over the top floor; paint A = facade",
+   "pbr": true
   },
   "mr_floor_ac": {
    "pack": "midrise",
@@ -27771,6 +27801,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 19284400,
+ "total_bytes": 19305124,
  "lod": "lod.json"
 }

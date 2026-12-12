@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhathocuabac.glb.gz",
-  "bytes": 395981,
-  "glb_bytes": 2259864,
+  "bytes": 397203,
+  "glb_bytes": 2466016,
   "assets": [
    "lma_nhathocuabac"
   ]
@@ -83,6 +83,7 @@
    "tint": [],
    "note": "Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1088224",
@@ -184,7 +185,7 @@
      "file": "lma-hn-nhathocuabac.glb.gz",
      "tris": 32874,
      "verts": 51492,
-     "bytes": 395981,
+     "bytes": 397203,
      "screen": 0.25
     },
     {
@@ -192,7 +193,7 @@
      "file": "lod/lma-hn-nhathocuabac-l1.glb.gz",
      "tris": 16436,
      "verts": 28113,
-     "bytes": 363457,
+     "bytes": 364133,
      "screen": 0.1
     },
     {
@@ -200,7 +201,7 @@
      "file": "lod/lma-hn-nhathocuabac-l2.glb.gz",
      "tris": 4036,
      "verts": 5730,
-     "bytes": 63533,
+     "bytes": 63720,
      "screen": 0.04
     },
     {
@@ -208,7 +209,7 @@
      "file": "lod/lma-hn-nhathocuabac-l3.glb.gz",
      "tris": 1972,
      "verts": 3127,
-     "bytes": 39539,
+     "bytes": 39698,
      "screen": 0
     }
    ]

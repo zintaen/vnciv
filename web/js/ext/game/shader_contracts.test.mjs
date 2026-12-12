@@ -682,6 +682,86 @@ globalThis.fetch = async (u) => {
     assert.ok(sh.fragmentShader.includes("smoothstep(55.0, 145.0, vWireD)") && sh.fragmentShader.includes("smoothstep(0.24, 0.38, vWireEl)") && !sh.fragmentShader.includes("discard"));
     sd.geometry.dispose(); sd.material.dispose(); wm.dispose(); wr.dispose();
   }
+
+  // 9. M0-C: 1024x1024 World & Roof PBR contracts (detailFiles tiering, MAT.PITCH dual ngoi/ton, MAT.GLASS PBR, world surfaces <= 14 frag inputs, look/shade.js sync)
+  {
+    const { detailFiles, facade } = await import("./world/materials.js");
+    const { twin, sync } = await import("./look/shade.js");
+    const cleanList = detailFiles(true, true);
+    const realList = detailFiles(true, false);
+    assert.ok(cleanList.every(([, k, f]) => k === "albedo" && f.endsWith("_albedo.ktx2")), "clean tier loads albedo-only KTX2");
+    assert.equal(realList.length, 21, "real tier loads 7x3 = 21 PBR textures");
+    for (const n of ["asphalt", "paving", "grass", "tiles", "glass", "roof_ngoi", "roof_ton"]) {
+      for (const k of ["albedo", "normal", "orm"]) assert.ok(realList.some(([rn, rk]) => rn === n && rk === k), `real detailFiles includes ${n}_${k}`);
+    }
+
+    const mainSig = (src, label) => {
+      const start = src.indexOf("fn main(");
+      const end = src.indexOf(") ->", start);
+      assert.ok(start >= 0 && end > start, `${label} must emit fn main(...) ->`);
+      return src.slice(start, end);
+    };
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+
+    // MAT.PITCH dual ngoi/ton WebGL + WebGPU
+    const pitchBase = surfaced(holed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), "box"), SURF.rooftile, "roof");
+    const pitchStd = twin(pitchBase, true);
+    const pitchSh = {
+      shaderID: "standard",
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {\n#include <color_fragment>\n#include <normal_fragment_maps>\n}",
+    };
+    pitchStd.onBeforeCompile(pitchSh, {});
+    assert.ok(pitchSh.fragmentShader.includes("vSfU.x > 500.0") && pitchSh.fragmentShader.includes("uSfAltAlb"), "MAT.PITCH WebGL dispatches roof_ngoi vs roof_ton via vSfU.x > 500.0");
+    assert.ok(pitchSh.fragmentShader.includes("sfOrm.g") && pitchSh.fragmentShader.includes("sfOrm.b"), "MAT.PITCH WebGL reads ORM roughness and metalness");
+    const pitchInst = new THREE.InstancedMesh(gBase, nodeOf(pitchBase, new THREE.InstancedMesh(gBase, pitchBase, 1)), 1);
+    checkBuild("M0C-pitch-roof", pitchInst);
+    sc.add(pitchInst);
+    const pb = new THREE.WGSLNodeBuilder(pitchInst, makeRenderer(true), sc);
+    pb.material = pitchInst.material; pb.camera = cam; pb.build();
+    const pLocs = mainSig(pb.fragmentShader, "M0C-pitch-roof").match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(pLocs.length > 0 && pLocs.length <= 14, `MAT.PITCH fragment inputs must be <= 14 (got ${pLocs.length})`);
+
+    // MAT.GLASS PBR WebGL + WebGPU
+    const fg = facade("glass", 64, 15);
+    const glassMat = holed(new THREE.MeshStandardMaterial({ vertexColors: true, map: fg.map, emissiveMap: fg.lit, emissive: new Color("#fff"), roughness: 0.22, metalness: 0.45 }), "box");
+    const glassSh = {
+      shaderID: "standard",
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {\n#include <color_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>\n}",
+    };
+    glassMat.onBeforeCompile(glassSh, {});
+    assert.ok(glassSh.fragmentShader.includes("uGlOrm") && glassSh.fragmentShader.includes("uGlNrm"), "MAT.GLASS WebGL binds glass PBR normal+ORM");
+    const glassInst = new THREE.InstancedMesh(gBase, nodeOf(glassMat), 1);
+    checkBuild("M0C-glass", glassInst);
+    sc.add(glassInst);
+    const gb = new THREE.WGSLNodeBuilder(glassInst, makeRenderer(true), sc);
+    gb.material = glassInst.material; gb.camera = cam; gb.build();
+    const gLocs = mainSig(gb.fragmentShader, "M0C-glass").match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(gLocs.length > 0 && gLocs.length <= 14, `MAT.GLASS fragment inputs must be <= 14 (got ${gLocs.length})`);
+
+    // World surfaces (asphalt, paving, grass) WebGPU
+    for (const [label, cls] of [["asphalt", SURF.asphalt], ["paving", SURF.paving], ["grass", SURF.grass]]) {
+      const wm2 = surfaced(new THREE.MeshLambertMaterial({ vertexColors: true }), cls);
+      const mesh2 = new THREE.Mesh(gBase, nodeOf(wm2));
+      checkBuild(`M0C-${label}`, mesh2);
+      sc.add(mesh2);
+      const wb2 = new THREE.WGSLNodeBuilder(mesh2, makeRenderer(true), sc);
+      wb2.material = mesh2.material; wb2.camera = cam; wb2.build();
+      const locs = mainSig(wb2.fragmentShader, `M0C-${label}`).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(locs.length > 0 && locs.length <= 14, `M0C-${label} fragment inputs must be <= 14 (got ${locs.length})`);
+    }
+
+    // look/shade.js sync copies dynamic PBR maps when both sides support them
+    const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const stdTwin = twin(lam, true);
+    lam.normalMap = tex;
+    sync();
+    assert.equal(stdTwin.normalMap, tex, "look/shade.js sync propagates normalMap");
+    pitchBase.dispose(); glassMat.dispose(); fg.map.dispose(); fg.lit.dispose(); lam.dispose();
+  }
 }
 
 console.log("shader_contracts ok");

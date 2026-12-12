@@ -183,7 +183,7 @@
      "file": "lod/lma-hn-hoalo-l1.glb.gz",
      "tris": 968,
      "verts": 1553,
-     "bytes": 23515,
+     "bytes": 23525,
      "screen": 0.1
     },
     {
@@ -191,7 +191,7 @@
      "file": "lod/lma-hn-hoalo-l2.glb.gz",
      "tris": 560,
      "verts": 948,
-     "bytes": 13350,
+     "bytes": 13348,
      "screen": 0.04
     },
     {
@@ -199,7 +199,7 @@
      "file": "lod/lma-hn-hoalo-l3.glb.gz",
      "tris": 408,
      "verts": 772,
-     "bytes": 10475,
+     "bytes": 10469,
      "screen": 0
     }
    ]

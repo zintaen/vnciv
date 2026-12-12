@@ -170,7 +170,7 @@
      "file": "lod/lma-hn-thehuc-l1.glb.gz",
      "tris": 5266,
      "verts": 6037,
-     "bytes": 57892,
+     "bytes": 57896,
      "screen": 0.1
     },
     {
@@ -178,7 +178,7 @@
      "file": "lod/lma-hn-thehuc-l2.glb.gz",
      "tris": 2106,
      "verts": 2616,
-     "bytes": 24238,
+     "bytes": 24234,
      "screen": 0.04
     },
     {
@@ -186,7 +186,7 @@
      "file": "lod/lma-hn-thehuc-l3.glb.gz",
      "tris": 632,
      "verts": 936,
-     "bytes": 9339,
+     "bytes": 9335,
      "screen": 0
     }
    ]

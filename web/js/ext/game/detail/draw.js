@@ -12,7 +12,7 @@ import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   LineSegments,
 } from "../../../vendor/three/three.module.js";
-import { geo, ROAD, WALK, KERB, WATER, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
+import { geo, ROAD, WALK, KERB, WATER, facade, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
@@ -55,7 +55,7 @@ export function createDetail(o) {
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, fa, gen, born, died, shown, sim, drive, grid}
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
   // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
-  const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
+  const px = 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
   let pbrIdx = 0, rulesCache = null;
   D.loadRules().then((r) => { rulesCache = r; }).catch(() => {});
   const tileFade = (m) => m;
@@ -70,7 +70,7 @@ export function createDetail(o) {
       k !== MAT.GLASS ? (m) => surfaced(m, SURF.plaster, "wall") : null);
     });
     fac[MAT.ROOF] = prep(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), (m) => surfaced(m, SURF.plaster)); // (the scene's surfaces: houses.js, systems/ground.js)
-    fac[MAT.PITCH] = prep(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), (m) => surfaced(m, SURF.rooftile, "roof"));
+    fac[MAT.PITCH] = prep(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), (m) => surfaced(m, SURF.rooftile, "roof"));
     fac[MAT.DETAIL] = fac[MAT.ROOF];
     for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) fac[k].userData.pbr = { roughness: p };
     const flat = (u, f = -1) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: u }); m.userData.look = false; return m; };
@@ -92,6 +92,11 @@ export function createDetail(o) {
       mg.envMapIntensity = gm.envMapIntensity;
     } else if (mg.envMap) {
       mg.envMap = null; mg.needsUpdate = true;
+    }
+    const pm = lookMats?.[MAT.PITCH], mp = mats.fac[MAT.PITCH];
+    if (pm && mp) {
+      const nextMap = pm.map || null;
+      if (mp.map !== nextMap) { mp.map = nextMap; mp.needsUpdate = true; }
     }
   };
   // the things' stand-in shapes (SHAPES below: the scenes' tree shapes, poles and lamps, and the rest of osm_map.json stand_in)
@@ -657,7 +662,7 @@ export function createDetail(o) {
     W?.terminate?.(); pending.clear();
     mats.all.forEach((m) => m.dispose());
     for (const k of kinds) { k.map.dispose(); k.lit.dispose(); }
-    rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
+    Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
   return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, foot, surface, dispose, stats, root, get count() { return tiles.size; } };

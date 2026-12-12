@@ -157,7 +157,7 @@
      "file": "lod/lma-hn-baotangcachmang-l1.glb.gz",
      "tris": 19650,
      "verts": 38755,
-     "bytes": 581889,
+     "bytes": 581895,
      "screen": 0.1
     },
     {
@@ -165,7 +165,7 @@
      "file": "lod/lma-hn-baotangcachmang-l2.glb.gz",
      "tris": 512,
      "verts": 900,
-     "bytes": 14396,
+     "bytes": 14392,
      "screen": 0.04
     },
     {
@@ -173,7 +173,7 @@
      "file": "lod/lma-hn-baotangcachmang-l3.glb.gz",
      "tris": 230,
      "verts": 432,
-     "bytes": 6474,
+     "bytes": 6465,
      "screen": 0
     }
    ]

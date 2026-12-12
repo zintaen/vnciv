@@ -214,7 +214,7 @@
      "file": "lod/lma-dn-caurong-l1.glb.gz",
      "tris": 17058,
      "verts": 12595,
-     "bytes": 129219,
+     "bytes": 129226,
      "screen": 0.1
     },
     {
@@ -230,7 +230,7 @@
      "file": "lod/lma-dn-caurong-l3.glb.gz",
      "tris": 2046,
      "verts": 2103,
-     "bytes": 23530,
+     "bytes": 23532,
      "screen": 0
     }
    ]

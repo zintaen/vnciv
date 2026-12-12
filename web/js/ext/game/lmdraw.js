@@ -6,6 +6,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { WORLD_PBR } from "./world/materials.js";
 import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
@@ -28,7 +29,7 @@ export const LM_TILE = [1, 1.5, 1.6, 1.6, 1.0, 2.4, 1.5, 1.6, 3.0, 2.0, 3.0, 1.5
 const LM_ROUGH = [0.85, 0.88, 0.7, 0.72, 0.9, 0.85, 0.75, 0.88, 0.95, 0.4, 0.08, 0.3, 0.3, 0.55, 0.8, 0.95, 0.9, 0.95, 0.7, 0.4, 0.8];
 const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0, 0, 0, 0, 0.5, 0];
 /** The street scene's surface classes (the codes above). */
-export const SURF = { plaster: 1, paving: 7, grass: 15, asphalt: 16, soil: 17, rooftile: 18, ton: 19, slab: 20 };
+export const SURF = { plaster: 1, tiles: 2, paving: 7, grass: 15, asphalt: 16, soil: 17, rooftile: 18, ton: 19, slab: 20 };
 const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
 let texP = null;
 /** The atlas (lazy: the scene asks for it after its first frame, world.js; until then the materials draw their plain
@@ -256,22 +257,83 @@ if (lmOn > 0.5) {
 #endif
 }`;
 };
-/** The atlas on a street material m (its own patches kept: they run first), class cls of SURF, kind flat|wall|roof. */
+const PBR_SLOT = { [SURF.tiles]: "tiles", [SURF.paving]: "paving", [SURF.grass]: "grass", [SURF.asphalt]: "asphalt" };
+const SF_PBR_FN = (slot, alt) => {
+  const t0 = slot.tile.toFixed(2);
+  if (alt) {
+    const t1 = alt.tile.toFixed(2);
+    return `#include <normal_fragment_maps>
+if (uSfOn > 0.5) {
+  vec3 sfN = normalize(vSfN) * faceDirection;
+  bool sfTon = vSfU.x > 500.0;
+  vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${t1} : vSfU / ${t0};
+  vec2 dqX = dFdx(sfQ), dqY = dFdy(sfQ);
+  vec3 sfA = (sfTon ? textureGrad(uSfAltAlb, sfQ, dqX, dqY).rgb : textureGrad(uSfAlb, sfQ, dqX, dqY).rgb) / 0.925;
+  vec3 sfB = sfTon ? textureGrad(uSfAltNrm, sfQ, dqX, dqY).rgb : textureGrad(uSfNrm, sfQ, dqX, dqY).rgb;
+  vec3 sfOrm = sfTon ? textureGrad(uSfAltOrm, sfQ, dqX, dqY).rgb : textureGrad(uSfOrm, sfQ, dqX, dqY).rgb;
+  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.45), 0.90);
+  vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP);
+  vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * dqX.x + c1 * dqY.x, sfB2 = c2 * dqX.y + c1 * dqY.y;
+  float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
+  vec3 sfW = normalize(sfN + 0.85 * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
+#ifdef STANDARD
+  roughnessFactor = clamp(sfOrm.g, 0.04, 1.0);
+  metalnessFactor = clamp(sfOrm.b, 0.0, 1.0);
+#endif
+}`;
+  }
+  return `#include <normal_fragment_maps>
+if (uSfOn > 0.5) {
+  vec3 sfN = normalize(vSfN) * faceDirection;
+  vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${t0};
+  vec3 sfA = texture2D(uSfAlb, sfQ).rgb / 0.925;
+  vec3 sfB = texture2D(uSfNrm, sfQ).rgb;
+  vec3 sfOrm = texture2D(uSfOrm, sfQ).rgb;
+  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.45), 0.88);
+  vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
+  vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
+  float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
+  vec3 sfW = normalize(sfN + 0.82 * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
+#ifdef STANDARD
+  roughnessFactor = clamp(sfOrm.g, 0.04, 1.0);
+  metalnessFactor = clamp(sfOrm.b, 0.0, 1.0);
+#endif
+}`;
+};
+/** The atlas or dedicated 1024^2 PBR triplet on a street material m (its own patches kept: they run first), class cls of SURF, kind flat|wall|roof. */
 export function surfaced(m, cls, kind = "flat") {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+  const pbrKey = kind === "roof" ? "roof_ngoi" : kind === "flat" ? PBR_SLOT[cls] : null;
+  const slot = pbrKey ? WORLD_PBR[pbrKey] : null;
+  const alt = kind === "roof" ? WORLD_PBR.roof_ton : null;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
     if (s.shaderID !== "standard") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
+    if (slot) {
+      Object.assign(s.uniforms, { uSfOn: WORLD_PBR.on, uSfAlb: slot.albedo, uSfNrm: slot.normal, uSfOrm: slot.orm });
+      if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm });
+      s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec3 vSfP; varying vec3 vSfN; varying vec2 vSfU;
+uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform sampler2D uSfOrm;
+${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
+        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt));
+      return;
+    }
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\nvec3 sfTex(sampler2D t, vec2 p, float k, float g) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc * g, dFdy(p) * sc * g).rgb; } // (lmTex with its mip footprint × g)")
       .replace("#include <normal_fragment_maps>", SF_FN(cls, kind));
   };
-  m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}`;
+  m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}${slot ? "p" : ""}`;
   m.userData.surf = cls;
   m.userData.gm = {
     ...m.userData.gm,
-    surface: { kind, cls, tex: TEX, tile: LM_TILE, rough: LM_ROUGH, metal: LM_METAL },
+    surface: slot
+      ? { kind, cls, pbr: WORLD_PBR, slot, alt }
+      : { kind, cls, tex: TEX, tile: LM_TILE, rough: LM_ROUGH, metal: LM_METAL },
   };
   preserveGm(m);
   return m.userData.look !== false ? track(m) : m;

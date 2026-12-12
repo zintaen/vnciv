@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-nhathohamlong.glb.gz",
-  "bytes": 170486,
-  "glb_bytes": 611540,
+  "bytes": 170896,
+  "glb_bytes": 667440,
   "assets": [
    "lma_nhathohamlong"
   ]
@@ -115,6 +115,7 @@
    "tint": [],
    "note": "Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q1932222",
@@ -226,7 +227,7 @@
      "file": "lma-hn-nhathohamlong.glb.gz",
      "tris": 8572,
      "verts": 13930,
-     "bytes": 170486,
+     "bytes": 170896,
      "screen": 0.25
     },
     {
@@ -234,7 +235,7 @@
      "file": "lod/lma-hn-nhathohamlong-l1.glb.gz",
      "tris": 4286,
      "verts": 7976,
-     "bytes": 124222,
+     "bytes": 124489,
      "screen": 0.1
     },
     {
@@ -242,7 +243,7 @@
      "file": "lod/lma-hn-nhathohamlong-l2.glb.gz",
      "tris": 1714,
      "verts": 3734,
-     "bytes": 58035,
+     "bytes": 58220,
      "screen": 0.04
     },
     {
@@ -250,7 +251,7 @@
      "file": "lod/lma-hn-nhathohamlong-l3.glb.gz",
      "tris": 514,
      "verts": 778,
-     "bytes": 12597,
+     "bytes": 12663,
      "screen": 0
     }
    ]

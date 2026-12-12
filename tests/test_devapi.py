@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from pipeline import devapi as D
+from tests.test_glb_merge import _CUBE_TRIS, _CUBE_VERTS, _make_glb
 
 
 def glb(names):
@@ -27,8 +28,9 @@ class DevApi(unittest.TestCase):
         (g / "chars").mkdir()
         shutil.copy2(D.ROOT / D.CHARS, self.root / D.CHARS)
         (g / "animals.glb.gz").write_bytes(gzip.compress(glb(["buffalo"])))
-        (g / "tex").mkdir()
+        (g / "tex" / "ground").mkdir(parents=True)
         (g / "tex" / "a.webp").write_bytes(b"RIFF\0\0\0\0WEBPVP8 ")
+        (g / "tex" / "ground" / "soil.webp").write_bytes(b"RIFF\0\0\0\0WEBPVP8 ")
 
     def test_origin(self):
         self.assertTrue(D.origin_ok("http://127.0.0.1:8765", "127.0.0.1:8765", 8765))
@@ -41,6 +43,7 @@ class DevApi(unittest.TestCase):
     def test_paths(self):
         self.assertEqual(D.safe_path("web/assets/game/animals.glb.gz", self.root), (self.root / D.GAME / "animals.glb.gz").resolve())
         self.assertTrue(D.safe_path("web/assets/game/tex/a.webp", self.root))
+        self.assertTrue(D.safe_path("web/assets/game/tex/ground/soil.webp", self.root))
         bad = ["", "/etc/passwd", "C:/x", "web/assets/game/../game/animals.glb.gz", "web/assets/game/./animals.glb.gz",
                "../web/assets/game/animals.glb.gz", "web/assets/game//animals.glb.gz", "web\\assets\\game\\animals.glb.gz",
                "web/assets/game/animals.glb.gz\0", "web/assets/game/packs/animals.json", "web/assets/game/kit.json",
@@ -86,6 +89,64 @@ class DevApi(unittest.TestCase):
         D.save_entity("char", "man", {"scale": 1.1, "skin": "#c89a74"}, self.root)
         self.assertEqual(D.source("char", "man", self.root)["scale"], 1.1)
         self.assertTrue((self.root / D.CHARS).read_text().endswith("}\n"))
+
+    def test_replace_export_restore_and_overview(self):
+        pack_raw = _make_glb([
+            {"name": "buffalo", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS},
+            {"name": "chicken", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS},
+            {"name": "dog", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS},
+            {"name": "duck", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS},
+            {"name": "egret", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS},
+        ])
+        (self.root / D.GAME / "animals.glb.gz").write_bytes(gzip.compress(pack_raw, mtime=0))
+        (self.root / D.GAME / "chars" / "people-man.glb.gz").write_bytes(gzip.compress(glb(["man"]), mtime=0))
+        bdir = self.root / "_backups"
+
+        # Export kit & char
+        kit_glb, kit_fn = D.export_model("kit", "buffalo", self.root, self.root)
+        self.assertEqual(kit_fn, "buffalo.glb")
+        self.assertEqual(kit_glb[:4], b"glTF")
+        char_glb, char_fn = D.export_model("char", "man", self.root, self.root)
+        self.assertEqual((char_fn, char_glb[:4]), ("people-man.glb", b"glTF"))
+
+        # Replace single model in pack + verify stats, LOD0 & backup
+        old_bytes = (self.root / D.GAME / "animals.glb.gz").read_bytes()
+        upload = _make_glb([{"name": "new_buffalo", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS}], color_mode=None)
+        res = D.replace_model(
+            "buffalo",
+            upload,
+            {"target_height": 2.0, "center_xz": True, "snap_ground": True},
+            root=self.root,
+            out=self.root,
+            backup_dir=bdir,
+        )
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["backup_id"])
+        self.assertEqual(res["new_stats"]["size"][1], 2.0)
+        self.assertEqual(res["new_stats"]["min"][1], 0.0)
+        pack_doc = json.loads((self.root / D.PACKS / "animals.json").read_text())
+        self.assertEqual(pack_doc["assets"]["buffalo"]["tris"], 12)
+        self.assertEqual(pack_doc["lod"]["buffalo"]["lods"][0]["tris"], 12)
+        self.assertEqual(pack_doc["pack"]["bytes"], (self.root / D.GAME / "animals.glb.gz").stat().st_size)
+
+        # Backup listing + restore roundtrip + traversal guard
+        backups = D.list_backups(bdir)
+        self.assertEqual(len(backups), 1)
+        with self.assertRaises(D.Bad):
+            D.restore_backup("../evil", self.root, self.root, backup_dir=bdir)
+        restored = D.restore_backup(res["backup_id"], self.root, self.root, backup_dir=bdir)
+        self.assertTrue(restored["ok"])
+        self.assertEqual((self.root / D.GAME / "animals.glb.gz").read_bytes(), old_bytes)
+
+        # Overview & job validation
+        ov = D.overview(self.root, self.root, backup_dir=bdir)
+        self.assertIn("tools", ov)
+        self.assertIn("packs", ov)
+        self.assertIn("textures", ov)
+        self.assertGreaterEqual(len(ov["textures"]), 2)
+        for bad_action, bad_pack in [("rm_rf", None), ("lod", "../bad"), ("lod", "nope")]:
+            with self.assertRaises(D.Bad):
+                D.start_job(bad_action, bad_pack, self.root)
 
 
 if __name__ == "__main__":

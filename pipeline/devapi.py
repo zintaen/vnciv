@@ -1,25 +1,31 @@
-"""The asset manager's local write API (web/dev/assets.html), served by `python -m pipeline serve` on 127.0.0.1 only.
+"""The asset manager's local write & studio API (web/dev/assets.html), served by `python -m pipeline serve` on 127.0.0.1 only.
 Never part of the site: tools/build.py leaves web/dev out, and nothing here is reachable from the built pages.
 
-  GET  /dev-api/source?kind=kit|char&id=<name>[&sandbox=1]   the entity's source record (packs/<pack>.json, chars.json)
-  POST /dev-api/entity[?sandbox=1]   {kind, id, record}: write the record's editable fields into its source file
-  POST /dev-api/file?path=<rel>[&sandbox=1]   raw bytes: replace one existing asset file (GLB, texture, sprite sheet)
-
-The sources are the files the entity catalog is generated from (pipeline/build/catalog_entities.py): a kit model's
-web/assets/game/packs/<pack>.json entry, a rigged figure's chars.json entry. A save edits that one definition, then runs
-tools/regen.py, which remakes kit.json, lod.json, ASSETS.md and web/data/catalog/*.json from it (so regen --check stays
-clean). sandbox=1 writes a per-process temporary copy instead of the repo (the regress check; never the real files).
+  GET  /dev-api/source?kind=kit|char&id=<name>[&sandbox=1]      the entity's source record (packs/<pack>.json, chars.json)
+  GET  /dev-api/overview[&sandbox=1]                             dashboard overview: tools, CDN sync, packs, textures, backups
+  GET  /dev-api/export-model?kind=kit|char&id=<name>[&sandbox=1] download uncompressed .glb of one asset for Blender
+  GET  /dev-api/backups[&sandbox=1]                              list automatic local backups
+  GET  /dev-api/jobs                                             list local background pipeline jobs
+  GET  /dev-api/job?id=<job_id>                                  status + log tail of one background pipeline job
+  POST /dev-api/entity[?sandbox=1]                               edit entity metadata (packs/<pack>.json, chars.json) + regen
+  POST /dev-api/file?path=<rel>[&sandbox=1]                      replace one existing asset file (GLB, texture, sprite sheet)
+  POST /dev-api/replace-model?id=<name>[&...][&sandbox=1]        normalize & splice a single GLB into its kit pack + regen
+  POST /dev-api/restore[?sandbox=1]                              restore a local backup snapshot by id + regen
+  POST /dev-api/job                                              launch an allowlisted local pipeline job (regen, lod, bake2d, web-scan)
 
 Guards: Host and Origin must be this server (a page of another site can't post here, nor rebind a name to it); a
 path must be an existing file in ALLOW (no "..", no absolute path, no symlink, resolved inside its folder); bodies
-are capped at MAX_BYTES; files are checked by their magic bytes (a GLB of a kit pack must hold every asset the pack
-lists); JSON records are checked against the catalog schema through the builder itself; writes are atomic (temp file
-in the same folder, then rename). tests/test_devapi.py."""
+are capped at MAX_BYTES; files are checked by their magic bytes; JSON records are checked against the catalog schema
+through the builder itself; writes are atomic (temp file in the same folder, then rename). tests/test_devapi.py."""
 from __future__ import annotations
 
 import atexit
+import datetime as dt
 import gzip
+import hashlib
+import importlib.util
 import json
+import math
 import os
 import re
 import shutil
@@ -28,15 +34,24 @@ import subprocess
 import sys
 import tempfile
 import threading
+import uuid
 import zlib
+from collections import deque
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from . import glb_merge
+
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BYTES = 32 << 20  # an upload (the biggest pack GLB is a few MB)
+MAX_MODEL_UPLOAD = 64 << 20  # unoptimized Blender/Meshy upload before compression
+CF_ASSET_CAP = 25 << 20  # Cloudflare static-asset limit (tests/test_repo_budget.py)
+CDN_THRESHOLD = 200 << 10  # tools/store.py WEB_MIN threshold (200 KiB)
 GAME = "web/assets/game"
 PACKS = f"{GAME}/packs"
 CHARS = f"{GAME}/chars/chars.json"
+BACKUP_DIR = Path.home() / ".cache" / "vnciv-dev-backups"
+MAX_BACKUPS = 40
 # folder → file suffixes a swap may replace there (the asset folders the catalog's archetypes reference)
 ALLOW = {
     GAME: (".glb.gz",),
@@ -44,14 +59,24 @@ ALLOW = {
     f"{GAME}/chars": (".glb.gz",),
     f"{GAME}/chars/tex": (".webp", ".ktx2"),
     f"{GAME}/tex": (".webp", ".ktx2", ".png"),
+    f"{GAME}/tex/ground": (".webp", ".ktx2", ".png"),
     "web/assets/twofive": (".webp",),
 }
 KIT_EDIT = ("note", "life")  # a kit entry's other fields (size, min, verts, tris, tint) are measured from the GLB
 CHAR_EDIT = ("note", "paints", "skin", "hair", "hat", "scale", "life")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
-MAGIC = {".webp": lambda b: b[:4] == b"RIFF" and b[8:12] == b"WEBP", ".png": lambda b: b[:8] == b"\x89PNG\r\n\x1a\n",
-         ".ktx2": lambda b: b[:12] == b"\xabKTX 20\xbb\r\n\x1a\n"}
+PACK_RE = re.compile(r"^[a-z0-9_-]+$")
+ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+MAGIC = {
+    ".webp": lambda b: b[:4] == b"RIFF" and b[8:12] == b"WEBP",
+    ".png": lambda b: b[:8] == b"\x89PNG\r\n\x1a\n",
+    ".ktx2": lambda b: b[:12] == b"\xabKTX 20\xbb\r\n\x1a\n",
+}
 LOCK = threading.Lock()  # one save (and its regen) at a time
+_JOB_LOCK = threading.Lock()  # one heavy pipeline job at a time
+_JOBS_STATE_LOCK = threading.Lock()
+_JOBS: dict[str, dict] = {}
+_JOB_ORDER: list[str] = []
 _sandbox = None
 
 
@@ -69,13 +94,18 @@ def origin_ok(origin, host, port) -> bool:
     return origin in ok and f"http://{host}" in ok
 
 
-def safe_path(rel, root: Path = ROOT) -> Path:
-    """rel (a repo-relative path) → the resolved path of an existing file a swap may replace, else Bad."""
+def _validate_rel(rel) -> list[str]:
     if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel or rel.startswith("/") or re.match(r"^[A-Za-z]:", rel):
         raise Bad("path: relative, forward slashes only")
     parts = rel.split("/")
     if any(p in ("", ".", "..") for p in parts):
         raise Bad("path: no empty, . or .. parts")
+    return parts
+
+
+def safe_path(rel, root: Path = ROOT) -> Path:
+    """rel (a repo-relative path) → the resolved path of an existing file a swap may replace, else Bad."""
+    parts = _validate_rel(rel)
     folder = "/".join(parts[:-1])
     if folder not in ALLOW or not parts[-1].endswith(ALLOW[folder]):
         raise Bad(f"path: not an asset file a save may replace ({rel})")
@@ -90,7 +120,24 @@ def safe_path(rel, root: Path = ROOT) -> Path:
     return real
 
 
+def _restorable_path(rel: str, root: Path, out: Path) -> Path:
+    parts = _validate_rel(rel)
+    folder = "/".join(parts[:-1])
+    if rel == CHARS or (folder == PACKS and parts[-1].endswith(".json") and parts[-1] != "_index.json"):
+        p = root
+        for part in parts:
+            p = p / part
+            if p.is_symlink():
+                raise Bad("path: a symlink")
+        if not p.resolve().is_file():
+            raise Bad(f"path: no such file ({rel})")
+        return out / rel
+    safe_path(rel, root)
+    return out / rel
+
+
 def atomic_write(path: Path, data: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:
@@ -115,6 +162,108 @@ def sandbox() -> Path:
             atexit.register(shutil.rmtree, d, True)
             _sandbox = d
     return _sandbox
+
+
+def _backup_dir(sand: bool, out: Path) -> Path:
+    return (out / "_backups") if sand else BACKUP_DIR
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _find_blender() -> str | None:
+    p = shutil.which("blender")
+    if p:
+        return p
+    hb = Path("/opt/homebrew/bin/blender")
+    return str(hb) if hb.is_file() else None
+
+
+def _read_out_or_root(rel: str, root: Path, out: Path) -> Path:
+    cand = out / rel
+    if cand.is_file():
+        return cand
+    return root / rel
+
+
+# --- backups -----------------------------------------------------------------------------------------------------------
+def _snapshot_backup(bdir: Path, action: str, asset: str, pack: str | None, rels: list[str], root: Path, out: Path) -> str | None:
+    files_meta = []
+    snap_data: list[tuple[str, bytes]] = []
+    for rel in rels:
+        src = _read_out_or_root(rel, root, out)
+        if src.is_file():
+            b = src.read_bytes()
+            snap_data.append((rel, b))
+            files_meta.append({"rel": rel, "bytes": len(b)})
+    if not snap_data:
+        return None
+    bdir.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", asset or pack or "file").strip("._") or "asset"
+    bid = f"{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%d-%H%M%S-%f')}_{slug[:40]}"
+    entry_dir = bdir / bid
+    for rel, b in snap_data:
+        dst = entry_dir / "files" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(b)
+    meta = {
+        "id": bid,
+        "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "action": action,
+        "asset": asset,
+        "pack": pack,
+        "files": files_meta,
+    }
+    atomic_write(entry_dir / "meta.json", dumps(meta).encode())
+    dirs = sorted((p for p in bdir.iterdir() if p.is_dir() and (p / "meta.json").is_file()), key=lambda p: p.name, reverse=True)
+    for old in dirs[MAX_BACKUPS:]:
+        shutil.rmtree(old, ignore_errors=True)
+    return bid
+
+
+def list_backups(bdir: Path | None) -> list[dict]:
+    if not bdir or not bdir.is_dir():
+        return []
+    out = []
+    for d in sorted((p for p in bdir.iterdir() if p.is_dir()), key=lambda p: p.name, reverse=True):
+        mf = d / "meta.json"
+        if not mf.is_file():
+            continue
+        try:
+            out.append(json.loads(mf.read_text()))
+        except Exception:
+            continue
+        if len(out) >= MAX_BACKUPS:
+            break
+    return out
+
+
+def restore_backup(backup_id: str, root: Path, out: Path, backup_dir: Path | None = None) -> dict:
+    if not isinstance(backup_id, str) or not ID_RE.fullmatch(backup_id):
+        raise Bad("backup_id không hợp lệ")
+    bdir = backup_dir or BACKUP_DIR
+    entry_dir = (bdir / backup_id).resolve()
+    if entry_dir.parent != bdir.resolve() or not (entry_dir / "meta.json").is_file():
+        raise Bad(f"Không tìm thấy bản sao lưu: {backup_id}")
+    meta = json.loads((entry_dir / "meta.json").read_text())
+    writes: list[tuple[str, Path, bytes]] = []
+    for item in meta.get("files") or []:
+        rel = item["rel"]
+        dst = _restorable_path(rel, root, out)
+        src = (entry_dir / "files" / rel).resolve()
+        if not str(src).startswith(str((entry_dir / "files").resolve()) + os.sep) or not src.is_file():
+            raise Bad(f"Tệp sao lưu bị thiếu hoặc không hợp lệ: {rel}")
+        writes.append((rel, dst, src.read_bytes()))
+    restored = []
+    for rel, dst, data in writes:
+        atomic_write(dst, data)
+        restored.append(rel)
+    return {"ok": True, "backup_id": backup_id, "restored": restored}
 
 
 # --- sources -----------------------------------------------------------------------------------------------------------
@@ -187,7 +336,7 @@ def save_entity(kind, name, new, root: Path):
     atomic_write(f, dumps(doc).encode())
 
 
-# --- files -------------------------------------------------------------------------------------------------------------
+# --- files & single-model replacement ----------------------------------------------------------------------------------
 def glb_nodes(glb: bytes):
     """Node names of a GLB (its JSON chunk), else Bad."""
     if glb[:4] != b"glTF" or len(glb) < 20:
@@ -209,7 +358,10 @@ def gunzip_capped(b: bytes, cap=256 << 20) -> bytes:
 def checked_file(rel, data: bytes, root: Path) -> bytes:
     """The bytes to write for rel (a raw GLB is gzipped for a .glb.gz), else Bad."""
     if rel.endswith(".glb.gz"):
-        glb = data if data[:4] == b"glTF" else gunzip_capped(data) if data[:2] == b"\x1f\x8b" else b""
+        try:
+            glb = glb_merge.unwrap_glb(data)
+        except glb_merge.GlbError as e:
+            raise Bad(str(e)) from e
         names = glb_nodes(glb)
         folder, name = rel.rsplit("/", 1)
         pack = root / PACKS / name.replace(".glb.gz", ".json")
@@ -217,7 +369,10 @@ def checked_file(rel, data: bytes, root: Path) -> bytes:
             miss = sorted(set(json.loads(pack.read_text())["pack"]["assets"]) - names)
             if miss:
                 raise Bad(f"GLB: missing the pack's assets {miss[:8]}")
-        return gzip.compress(glb, mtime=0)
+        out_gz = gzip.compress(glb, mtime=0)
+        if len(out_gz) > CF_ASSET_CAP:
+            raise Bad("Gói .glb.gz sau nén vượt giới hạn 25 MiB của Cloudflare")
+        return out_gz
     if not MAGIC[Path(rel).suffix](data):
         raise Bad(f"not a {Path(rel).suffix} file")
     return data
@@ -240,21 +395,128 @@ def _resize(node, file, size, raw):
     return hit
 
 
-def save_file(rel, data: bytes, root: Path, out: Path):
+def save_file(rel, data: bytes, root: Path, out: Path, backup_dir: Path | None = None):
     safe_path(rel, root)  # (the file must exist in the repo; out is the repo or the sandbox)
     body = checked_file(rel, data, root)
-    target = out / rel
-    target.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(target, body)
     file = rel[len(GAME) + 1:] if rel.startswith(GAME + "/") else None
-    if file is None:
-        return
-    raw = len(gunzip_capped(body)) if rel.endswith(".gz") else 0
-    for f in [*sorted((out / PACKS).glob("*.json")), out / CHARS]:  # the rows that record this file's size
-        doc = json.loads(f.read_text())
-        name = file.removeprefix("chars/") if f.name == "chars.json" else file
-        if _resize(doc, name, len(body), raw):
-            atomic_write(f, dumps(doc).encode())
+    raw = len(gunzip_capped(body)) if (file is not None and rel.endswith(".gz")) else 0
+
+    meta_updates: list[tuple[Path, str, dict]] = []
+    snap_rels = [rel]
+    if file is not None:
+        for f in [*sorted((out / PACKS).glob("*.json")), out / CHARS]:
+            if f.name == "_index.json" or not f.is_file():
+                continue
+            doc = json.loads(f.read_text())
+            name = file.removeprefix("chars/") if f.name == "chars.json" else file
+            if _resize(doc, name, len(body), raw):
+                f_rel = CHARS if f.name == "chars.json" else f"{PACKS}/{f.name}"
+                snap_rels.append(f_rel)
+                meta_updates.append((f, f_rel, doc))
+
+    bid = _snapshot_backup(backup_dir, "file", Path(rel).name, None, snap_rels, root, out) if backup_dir else None
+    atomic_write(out / rel, body)
+    for f, _, doc in meta_updates:
+        atomic_write(f, dumps(doc).encode())
+    return bid
+
+
+def export_model(kind: str, name: str, root: Path = ROOT, out: Path | None = None) -> tuple[bytes, str]:
+    out = out or root
+    safe_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", name or "").strip("._") or "model"
+    if kind == "kit":
+        pf = pack_of(name, out)
+        doc = json.loads(pf.read_text())
+        rel = f"{GAME}/{doc['pack']['file']}"
+        src = _read_out_or_root(rel, root, out)
+        if not src.is_file():
+            raise Bad(f"Thiếu tệp gói: {rel}")
+        try:
+            glb_bytes = glb_merge.extract_single_glb(src.read_bytes(), name)
+        except glb_merge.GlbError as e:
+            raise Bad(str(e)) from e
+        return glb_bytes, f"{safe_name}.glb"
+    if kind == "char":
+        cdoc = json.loads(_read_out_or_root(CHARS, root, out).read_text())
+        if name not in cdoc["characters"]:
+            raise Bad(f"no character {name!r}")
+        fkey = f"people-{name}"
+        finfo = cdoc["files"].get(fkey)
+        if not finfo:
+            raise Bad(f"Không có tệp GLB riêng cho nhân vật {name!r}")
+        rel = f"{GAME}/chars/{finfo['file']}"
+        src = _read_out_or_root(rel, root, out)
+        if not src.is_file():
+            raise Bad(f"Thiếu tệp nhân vật: {rel}")
+        return gunzip_capped(src.read_bytes()), f"people-{safe_name}.glb"
+    raise Bad("kind: kit or char")
+
+
+def replace_model(
+    name: str,
+    upload_bytes: bytes,
+    opts: dict | None = None,
+    root: Path = ROOT,
+    out: Path | None = None,
+    backup_dir: Path | None = None,
+) -> dict:
+    out = out or root
+    pf = pack_of(name, out)
+    doc = json.loads(pf.read_text())
+    pack_id = pf.stem
+    pack_rel = f"{GAME}/{doc['pack']['file']}"
+    safe_path(pack_rel, root)
+    src = _read_out_or_root(pack_rel, root, out)
+    if not src.is_file():
+        raise Bad(f"Thiếu tệp gói: {pack_rel}")
+
+    old_rec = doc["assets"][name]
+    old_stats = {k: old_rec.get(k) for k in ("size", "min", "verts", "tris", "pbr", "tint")}
+    try:
+        new_glb_gz, new_stats = glb_merge.normalize_and_merge_into_pack(src.read_bytes(), name, upload_bytes, opts)
+    except glb_merge.GlbError as e:
+        raise Bad(str(e)) from e
+    if len(new_glb_gz) > CF_ASSET_CAP:
+        raise Bad("Gói .glb.gz sau khi thay mô hình vượt quá giới hạn 25 MiB của Cloudflare")
+
+    pack_json_rel = f"{PACKS}/{pack_id}.json"
+    bid = _snapshot_backup(backup_dir, "replace-model", name, pack_id, [pack_rel, pack_json_rel], root, out) if backup_dir else None
+
+    atomic_write(out / pack_rel, new_glb_gz)
+    raw_bytes = len(gunzip_capped(new_glb_gz))
+    doc["pack"]["bytes"] = len(new_glb_gz)
+    doc["pack"]["glb_bytes"] = raw_bytes
+    doc["assets"][name] = {
+        **old_rec,
+        "size": new_stats["size"],
+        "min": new_stats["min"],
+        "verts": new_stats["verts"],
+        "tris": new_stats["tris"],
+        "tint": new_stats["tint"],
+        "pbr": new_stats["pbr"],
+    }
+    lod_entry = (doc.get("lod") or {}).get(name)
+    if isinstance(lod_entry, dict):
+        dx, dy, dz = new_stats["size"]
+        lod_entry["radius"] = round(math.sqrt(dx * dx + dy * dy + dz * dz) / 2.0, 3)
+        for lv in lod_entry.get("lods") or []:
+            if lv.get("level") == 0:
+                lv["tris"] = new_stats["tris"]
+                lv["verts"] = new_stats["verts"]
+                lv["bytes"] = len(new_glb_gz)
+    _resize(doc.get("lod") or {}, doc["pack"]["file"], len(new_glb_gz), raw_bytes)
+    atomic_write(pf, dumps(doc).encode())
+
+    return {
+        "ok": True,
+        "id": name,
+        "pack": pack_id,
+        "file": pack_rel,
+        "old_stats": old_stats,
+        "new_stats": new_stats,
+        "backup_id": bid,
+        "note": cdn_note(pack_rel, root, out),
+    }
 
 
 def regen(root: Path):
@@ -262,11 +524,279 @@ def regen(root: Path):
     return {"regen_ok": r.returncode == 0, "regen": (r.stdout + r.stderr).strip().splitlines()[-4:]}
 
 
-def cdn_note(rel, root: Path):
+def _load_web_assets(root: Path) -> dict[str, dict]:
     m = root / "data/web-assets.json"
-    if m.exists() and rel.removeprefix("web/") in m.read_text():
-        return "CDN file: run `uv run python tools/store.py web-scan`; the owner uploads it (web-push) before it can land"
+    if not m.is_file():
+        return {}
+    try:
+        return json.loads(m.read_text()).get("files") or {}
+    except Exception:
+        return {}
+
+
+def cdn_note(rel, root: Path, out: Path | None = None):
+    if not rel:
+        return None
+    files = _load_web_assets(root)
+    check_path = _read_out_or_root(rel, root, out or root)
+    if rel in files:
+        return "Tệp thuộc CDN (data/web-assets.json): chạy `uv run python tools/store.py web-scan` (hoặc Quét CDN), rồi chạy `web-push` trước khi merge."
+    if rel.startswith("web/assets/") and check_path.is_file() and check_path.stat().st_size >= CDN_THRESHOLD:
+        return "Tệp >= 200 kB (ngưỡng CDN): nhớ thêm vào .gitignore, chạy `web-scan` và `web-push` trước khi merge."
     return None
+
+
+# --- overview ----------------------------------------------------------------------------------------------------------
+def _cdn_summary(root: Path, out: Path) -> tuple[dict, dict[str, str]]:
+    files = _load_web_assets(root)
+    items = []
+    status_by_rel: dict[str, str] = {}
+    counts = {"total": len(files), "synced": 0, "modified": 0, "missing": 0, "oversized_local": 0}
+    for rel, info in sorted(files.items()):
+        p = _read_out_or_root(rel, root, out)
+        if not p.is_file():
+            st = "missing"
+            local_bytes = 0
+        else:
+            local_bytes = p.stat().st_size
+            st = "synced" if _sha256_file(p) == info.get("sha256") else "modified"
+        counts[st] += 1
+        status_by_rel[rel] = st
+        items.append({
+            "path": rel,
+            "status": st,
+            "bytes": local_bytes,
+            "manifest_bytes": info.get("bytes", 0),
+            "name": info.get("name", ""),
+        })
+
+    oversized = []
+    assets_root = root / "web/assets"
+    if assets_root.is_dir():
+        seen_rels: set[str] = set()
+        for base_dir in (out / "web/assets", assets_root):
+            if not base_dir.is_dir():
+                continue
+            for p in sorted(base_dir.rglob("*")):
+                if not p.is_file() or p.is_symlink():
+                    continue
+                if not p.name.endswith((".glb.gz", ".webp", ".ktx2", ".png")):
+                    continue
+                rel = p.relative_to(out if base_dir == out / "web/assets" else root).as_posix()
+                if rel in seen_rels:
+                    continue
+                seen_rels.add(rel)
+                if rel not in files and p.stat().st_size >= CDN_THRESHOLD:
+                    counts["oversized_local"] += 1
+                    status_by_rel[rel] = "oversized"
+                    oversized.append({"path": rel, "status": "oversized", "bytes": p.stat().st_size})
+
+    dirty = [x for x in items if x["status"] != "synced"] + oversized
+    return {"counts": counts, "dirty": dirty}, status_by_rel
+
+
+def _packs_summary(root: Path, out: Path, status_by_rel: dict[str, str]) -> list[dict]:
+    packs_dir = out / PACKS
+    if not packs_dir.is_dir():
+        packs_dir = root / PACKS
+    idx_file = packs_dir / "_index.json"
+    idx = json.loads(idx_file.read_text()).get("kit", {}) if idx_file.is_file() else {}
+    core_set = set(idx.get("core") or [])
+    scene_map: dict[str, list[str]] = {}
+    for sc, plist in (idx.get("scenes") or {}).items():
+        for p in plist:
+            scene_map.setdefault(p, []).append(sc)
+
+    out_packs = []
+    for pf in sorted(packs_dir.glob("*.json")):
+        if pf.stem == "_index":
+            continue
+        doc = json.loads(pf.read_text())
+        pmeta = doc.get("pack") or {}
+        assets = doc.get("assets") or {}
+        lod_map = doc.get("lod") or {}
+        lods = sorted({lv.get("level", 0) for entry in lod_map.values() for lv in (entry.get("lods") or [])})
+        rel = f"{GAME}/{pmeta.get('file', pf.stem + '.glb.gz')}"
+        pbr_count = sum(1 for a in assets.values() if a.get("pbr"))
+        out_packs.append({
+            "id": pf.stem,
+            "file": rel,
+            "bytes": pmeta.get("bytes", 0),
+            "glb_bytes": pmeta.get("glb_bytes", 0),
+            "asset_count": len(assets),
+            "pbr_count": pbr_count,
+            "tris_total": sum(int(a.get("tris") or 0) for a in assets.values()),
+            "lod_levels": lods or [0],
+            "scenes": scene_map.get(pf.stem, []),
+            "is_core": pf.stem in core_set,
+            "cdn_status": status_by_rel.get(rel, "local"),
+        })
+    return out_packs
+
+
+def _textures_summary(root: Path, out: Path, status_by_rel: dict[str, str]) -> list[dict]:
+    groups = [
+        ("tex", f"{GAME}/tex"),
+        ("ground", f"{GAME}/tex/ground"),
+        ("chars", f"{GAME}/chars/tex"),
+        ("twofive", "web/assets/twofive"),
+    ]
+    rows = []
+    for grp, folder in groups:
+        d = out / folder if (out / folder).is_dir() else root / folder
+        if not d.is_dir():
+            continue
+        entries = [p for p in sorted(d.iterdir()) if p.is_file() and not p.is_symlink()]
+        by_stem: dict[str, dict[str, Path]] = {}
+        for p in entries:
+            if p.suffix.lower() in (".webp", ".png", ".ktx2"):
+                by_stem.setdefault(p.stem, {})[p.suffix.lower()] = p
+        for stem, exts in sorted(by_stem.items()):
+            primary = exts.get(".webp") or exts.get(".png") or exts.get(".ktx2")
+            ktx = exts.get(".ktx2")
+            rel = f"{folder}/{primary.name}"
+            ktx_rel = f"{folder}/{ktx.name}" if ktx and ktx != primary else None
+            st = status_by_rel.get(rel, "local")
+            if ktx_rel and status_by_rel.get(ktx_rel) in ("modified", "missing", "oversized"):
+                st = status_by_rel[ktx_rel]
+            rows.append({
+                "path": rel,
+                "group": grp,
+                "name": primary.name,
+                "ext": primary.suffix.lower().lstrip("."),
+                "bytes": primary.stat().st_size,
+                "has_ktx2": bool(ktx),
+                "ktx2_path": f"{folder}/{ktx.name}" if ktx else None,
+                "ktx2_bytes": ktx.stat().st_size if ktx else 0,
+                "cdn_status": st,
+            })
+    return rows
+
+
+def overview(root: Path = ROOT, out: Path | None = None, backup_dir: Path | None = None) -> dict:
+    out = out or root
+    blender_path = _find_blender()
+    cdn, status_by_rel = _cdn_summary(root, out)
+    return {
+        "tools": {
+            "blender": bool(blender_path),
+            "blender_path": blender_path,
+            "playwright": importlib.util.find_spec("playwright") is not None,
+            "uv": shutil.which("uv") is not None,
+        },
+        "cdn": cdn,
+        "packs": _packs_summary(root, out, status_by_rel),
+        "textures": _textures_summary(root, out, status_by_rel),
+        "backups": list_backups(backup_dir),
+    }
+
+
+# --- background jobs ---------------------------------------------------------------------------------------------------
+def _job_snapshot(job: dict) -> dict:
+    return {
+        "id": job["id"],
+        "action": job["action"],
+        "pack": job.get("pack"),
+        "status": job["status"],
+        "started_at": job["started_at"],
+        "finished_at": job["finished_at"],
+        "exit_code": job["exit_code"],
+        "log": list(job["log"]),
+    }
+
+
+def list_jobs() -> list[dict]:
+    with _JOBS_STATE_LOCK:
+        return [_job_snapshot(_JOBS[jid]) for jid in reversed(_JOB_ORDER[-20:])]
+
+
+def get_job(jid: str) -> dict:
+    with _JOBS_STATE_LOCK:
+        if jid not in _JOBS:
+            raise Bad(f"Không tìm thấy tác vụ {jid!r}")
+        return _job_snapshot(_JOBS[jid])
+
+
+def _job_commands(action: str, pack: str | None, root: Path) -> list[list[str]]:
+    if action == "regen":
+        return [[sys.executable, "tools/regen.py"]]
+    if action == "web-scan":
+        return [[sys.executable, "tools/store.py", "web-scan"]]
+    if action == "bake2d":
+        if importlib.util.find_spec("playwright") is not None and importlib.util.find_spec("PIL") is not None:
+            return [[sys.executable, "tools/twofive_bake.py"]]
+        if shutil.which("uv"):
+            return [["uv", "run", "--with", "playwright", "--with", "pillow", "python", "tools/twofive_bake.py"]]
+        raise Bad("Cần Playwright + Pillow hoặc `uv` để nướng sprite 2D")
+    if action == "lod":
+        if not isinstance(pack, str) or not PACK_RE.fullmatch(pack):
+            raise Bad("Tên gói không hợp lệ")
+        if not (root / PACKS / f"{pack}.json").is_file() or not (root / GAME / f"{pack}.glb.gz").is_file():
+            raise Bad(f"Không tìm thấy gói {pack!r}")
+        if not _find_blender():
+            raise Bad("Không tìm thấy Blender trên máy để tạo lại LOD")
+        return [
+            [sys.executable, "tools/lod.py", f"{GAME}/{pack}.glb.gz", "--pack", pack, "--kind", "kit"],
+            [sys.executable, "tools/regen.py"],
+        ]
+    raise Bad(f"Tác vụ không được hỗ trợ: {action!r}")
+
+
+def start_job(action: str, pack: str | None = None, root: Path = ROOT) -> dict:
+    cmds = _job_commands(action, pack, root)
+    jid = uuid.uuid4().hex[:12]
+    job = {
+        "id": jid,
+        "action": action,
+        "pack": pack,
+        "status": "queued",
+        "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "finished_at": None,
+        "exit_code": None,
+        "log": deque(maxlen=400),
+    }
+    with _JOBS_STATE_LOCK:
+        _JOBS[jid] = job
+        _JOB_ORDER.append(jid)
+
+    def run():
+        env = {**os.environ, "PYTHONUNBUFFERED": "1"}
+        code = 0
+        with _JOB_LOCK:
+            with _JOBS_STATE_LOCK:
+                job["status"] = "running"
+            try:
+                for cmd in cmds:
+                    with _JOBS_STATE_LOCK:
+                        job["log"].append("$ " + " ".join(cmd))
+                    proc = subprocess.Popen(
+                        cmd,
+                        cwd=root,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        bufsize=1,
+                        env=env,
+                    )
+                    assert proc.stdout is not None
+                    for line in proc.stdout:
+                        with _JOBS_STATE_LOCK:
+                            job["log"].append(line.rstrip("\r\n"))
+                    code = proc.wait()
+                    if code != 0:
+                        break
+            except Exception as exc:
+                code = 1
+                with _JOBS_STATE_LOCK:
+                    job["log"].append(f"LỖI: {exc}")
+            finally:
+                with _JOBS_STATE_LOCK:
+                    job["exit_code"] = code
+                    job["status"] = "done" if code == 0 else "error"
+                    job["finished_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+    threading.Thread(target=run, daemon=True, name=f"devapi-job-{jid}").start()
+    return get_job(jid)
 
 
 # --- the handler -------------------------------------------------------------------------------------------------------
@@ -280,6 +810,36 @@ def reply(h, code, obj):
     h.wfile.write(b)
 
 
+def reply_binary(h, data: bytes, filename: str, mime: str = "model/gltf-binary"):
+    h.send_response(200)
+    h.send_header("Content-Type", mime)
+    h.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+    h.send_header("Content-Length", str(len(data)))
+    h.send_header("Cache-Control", "no-store")
+    h.end_headers()
+    h.wfile.write(data)
+
+
+def _float_arg(q: dict, key: str, default: float) -> float:
+    raw = q.get(key)
+    if raw is None or raw == "":
+        return default
+    try:
+        v = float(raw)
+    except ValueError as e:
+        raise Bad(f"{key}: không phải số hợp lệ") from e
+    if not math.isfinite(v):
+        raise Bad(f"{key}: giá trị không hữu hạn")
+    return v
+
+
+def _bool_arg(q: dict, key: str, default: bool = False) -> bool:
+    raw = q.get(key)
+    if raw is None or raw == "":
+        return default
+    return raw in ("1", "true", "True", "yes", "on")
+
+
 def handle(h, root: Path = ROOT):
     """GET or POST /dev-api/… on a http.server handler h."""
     u = urlsplit(h.path)
@@ -289,25 +849,67 @@ def handle(h, root: Path = ROOT):
         return reply(h, 403, {"error": "Host"})
     sand = q.get("sandbox") == "1"
     out = sandbox() if sand else root
+    bdir = _backup_dir(sand, out)
     try:
-        if h.command == "GET" and u.path == "/dev-api/source":
-            return reply(h, 200, {"record": source(q.get("kind"), q.get("id"), out), "sandbox": sand})
-        if h.command != "POST" or u.path not in ("/dev-api/entity", "/dev-api/file"):
+        if h.command == "GET":
+            if u.path == "/dev-api/source":
+                return reply(h, 200, {"record": source(q.get("kind"), q.get("id"), out), "sandbox": sand})
+            if u.path == "/dev-api/overview":
+                return reply(h, 200, overview(root, out, bdir) | {"sandbox": sand})
+            if u.path == "/dev-api/export-model":
+                data, fname = export_model(q.get("kind"), q.get("id"), root, out)
+                return reply_binary(h, data, fname)
+            if u.path == "/dev-api/backups":
+                return reply(h, 200, {"backups": list_backups(bdir), "sandbox": sand})
+            if u.path == "/dev-api/jobs":
+                return reply(h, 200, {"jobs": list_jobs()})
+            if u.path == "/dev-api/job":
+                return reply(h, 200, get_job(q.get("id")))
+            return reply(h, 404, {"error": "no such endpoint"})
+
+        if h.command != "POST" or u.path not in (
+            "/dev-api/entity",
+            "/dev-api/file",
+            "/dev-api/replace-model",
+            "/dev-api/restore",
+            "/dev-api/job",
+        ):
             return reply(h, 404, {"error": "no such endpoint"})
         if not origin_ok(h.headers.get("Origin"), h.headers.get("Host"), port):
             return reply(h, 403, {"error": "Origin: only this server's own pages may save"})
+        cap = MAX_MODEL_UPLOAD if u.path == "/dev-api/replace-model" else MAX_BYTES
         n = int(h.headers.get("Content-Length") or -1)
-        if not 0 < n <= MAX_BYTES:
-            return reply(h, 413, {"error": f"body: 1 … {MAX_BYTES} bytes, with a Content-Length"})
+        if not 0 < n <= cap:
+            return reply(h, 413, {"error": f"body: 1 … {cap} bytes, with a Content-Length"})
         body = h.rfile.read(n)
+
+        if u.path == "/dev-api/job":
+            if sand:
+                return reply(h, 400, {"error": "Không chạy tác vụ nền ở chế độ sandbox"})
+            j = json.loads(body)
+            job = start_job(j.get("action"), j.get("pack"), root)
+            return reply(h, 202, {"ok": True, "job": job})
+
         with LOCK:
             if u.path == "/dev-api/entity":
                 j = json.loads(body)
                 save_entity(j.get("kind"), j.get("id"), j.get("record"), out)
                 res = {"ok": True, "saved": j.get("id")}
-            else:
-                save_file(q.get("path"), body, root, out)
-                res = {"ok": True, "saved": q.get("path"), "note": cdn_note(q.get("path"), root)}
+            elif u.path == "/dev-api/file":
+                bid = save_file(q.get("path"), body, root, out, backup_dir=bdir)
+                res = {"ok": True, "saved": q.get("path"), "backup_id": bid, "note": cdn_note(q.get("path"), root, out)}
+            elif u.path == "/dev-api/replace-model":
+                opts = {
+                    "rotate_y": _float_arg(q, "rotate_y", 0.0),
+                    "scale": _float_arg(q, "scale", 1.0),
+                    "target_height": _float_arg(q, "target_height", 0.0),
+                    "center_xz": _bool_arg(q, "center_xz", False),
+                    "snap_ground": _bool_arg(q, "snap_ground", False),
+                }
+                res = replace_model(q.get("id"), body, opts=opts, root=root, out=out, backup_dir=bdir)
+            else:  # /dev-api/restore
+                j = json.loads(body)
+                res = restore_backup(j.get("backup_id"), root, out, backup_dir=bdir)
             if not sand and (root / "tools/regen.py").exists():
                 res |= regen(root)
         return reply(h, 200, res | {"sandbox": sand})

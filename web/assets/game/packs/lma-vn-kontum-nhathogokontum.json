@@ -1,0 +1,191 @@
+{
+ "pack": {
+  "file": "lma-vn-kontum-nhathogokontum.glb.gz",
+  "bytes": 30969,
+  "glb_bytes": 141404,
+  "assets": [
+   "lma_nhathogokontum"
+  ]
+ },
+ "assets": {
+  "lma_nhathogokontum": {
+   "pack": "lma-vn-kontum-nhathogokontum",
+   "size": [
+    34.27,
+    25.98,
+    51.06
+   ],
+   "min": [
+    -17.136,
+    -0.03,
+    -26.036
+   ],
+   "foot": [
+    [
+     -15.3,
+     12.5
+    ],
+    [
+     -14.5,
+     0.5
+    ],
+    [
+     -6.6,
+     -20.1
+    ],
+    [
+     -1.6,
+     -21.0
+    ],
+    [
+     0.3,
+     -21.0
+    ],
+    [
+     0.6,
+     -21.0
+    ],
+    [
+     1.0,
+     -20.9
+    ],
+    [
+     2.4,
+     -20.8
+    ],
+    [
+     2.6,
+     -20.8
+    ],
+    [
+     4.5,
+     -20.6
+    ],
+    [
+     9.3,
+     -19.0
+    ],
+    [
+     14.3,
+     2.5
+    ],
+    [
+     13.4,
+     14.5
+    ],
+    [
+     3.2,
+     23.6
+    ],
+    [
+     -1.8,
+     26.0
+    ],
+    [
+     -6.5,
+     22.9
+    ]
+   ],
+   "verts": 2880,
+   "tris": 1524,
+   "tint": [],
+   "note": "Kon Tum Wooden Cathedral: ironwood Romanesque-Ba Na church, 24 m bell tower, trình tường walls & galleries",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Nhà thờ chính tòa Kon Tum",
+    "id": "vn:nha-tho-chinh-toa-kon-tum",
+    "front": 3.0718,
+    "osm": "way/464462559",
+    "lon": 108.0132215,
+    "lat": 14.3451181
+   },
+   "materials": {
+    "kt_earth": [
+     "#ecdac0",
+     0.86,
+     0.0,
+     "plaster"
+    ],
+    "kt_glass": [
+     "#ffe09a",
+     0.28,
+     0.0,
+     "glass"
+    ],
+    "kt_pave": [
+     "#cfc2ae",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "kt_shut": [
+     "#d8e0d4",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "kt_stone": [
+     "#b8b0a0",
+     0.88,
+     0.0,
+     "stone"
+    ],
+    "kt_tile": [
+     "#edd8ce",
+     0.58,
+     0.0,
+     "tiles"
+    ],
+    "kt_timber": [
+     "#c8b098",
+     0.72,
+     0.0,
+     "wood"
+    ],
+    "kt_wood_dark": [
+     "#4a2e1e",
+     0.75,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhathogokontum": {
+   "pack": "lma-vn-kontum-nhathogokontum",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 31.79,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-kontum-nhathogokontum.glb.gz",
+     "tris": 1524,
+     "verts": 2880,
+     "bytes": 30969,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-kontum-nhathogokontum-l2.glb.gz",
+     "tris": 780,
+     "verts": 1603,
+     "bytes": 27126,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-kontum-nhathogokontum-l3.glb.gz",
+     "tris": 524,
+     "verts": 1059,
+     "bytes": 16264,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

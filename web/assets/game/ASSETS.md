@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 23017 kB)
+## Assets (mirrors kit.json; total 23692 kB)
 
 
 ### `animals` — animals.glb.gz, 182.1 kB (5 assets)
@@ -431,6 +431,48 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_cauvang` | 97.4×25.1×79.0 | 37616 | — | Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands |
 
+### `lma-vn-cairang` — lma-vn-cairang.glb.gz, 134.7 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_chocairang` | 24.7×7.2×28.2 | 9834 | — | Cái Răng Floating Market: Mekong wooden merchant ghe fleet with bamboo sào bẹo produce poles & floating pier |
+
+### `lma-vn-cantho` — lma-vn-cantho.glb.gz, 179.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_caucantho` | 788.6×181.8×649.4 | 9708 | — | Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays |
+
+### `lma-vn-dalat` — lma-vn-dalat.glb.gz, 24.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_gadalat` | 32.1×16.1×39.9 | 1196 | — | Ga Đà Lạt: 3-peaked Langbiang Art-Deco station hall, giant gable clock, arched stained glass & moss tiles |
+
+### `lma-vn-denhung` — lma-vn-denhung.glb.gz, 27.3 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_denhung` | 18.1×9.8×19.4 | 1208 | — | Đền Hùng (Đền Thượng): Nghĩa Lĩnh stone dragon-stepped shrine, curved two-tier tiled roof, bronze cauldron |
+
+### `lma-vn-dk1` — lma-vn-dk1.glb.gz, 24.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhagian_dk1` | 17.2×32.2×16.5 | 1528 | — | Nhà giàn DK1: offshore steel truss jacket, multi-deck platform, H-marked helipad, radome & beacon |
+
+### `lma-vn-haidang` — lma-vn-haidang.glb.gz, 15.4 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_haidang` | 15.0×42.6×15.2 | 826 | — | Kê Gà Lighthouse (1899): 35 m octagonal dressed-granite tower, 41 m Fresnel beacon dome & keeper house |
+
+### `lma-vn-haiphong` — lma-vn-haiphong.glb.gz, 25.4 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhahathp` | 28.7×21.2×48.7 | 1316 | — | Haiphong Opera House: Beaux-Arts neoclassical portico, 4-column pediment, balcony grilles & mansard roofs |
+
 ### `lma-vn-hanoi-lang_hcm` — lma-vn-hanoi-lang_hcm.glb.gz, 25.9 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
@@ -467,6 +509,24 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_thienmu` | 55.7×28.0×73.8 | 35396 | — | Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps |
 
+### `lma-vn-kontum-konklor` — lma-vn-kontum-konklor.glb.gz, 26.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_konklor` | 23.0×23.2×14.0 | 1984 | — | Nhà rông Kon Klor: towering 22 m Ba Na axe-blade thatch roof on hardwood stilts with woven bamboo walls |
+
+### `lma-vn-kontum-nhathogokontum` — lma-vn-kontum-nhathogokontum.glb.gz, 30.2 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhathogokontum` | 34.3×26.0×51.1 | 1524 | — | Kon Tum Wooden Cathedral: ironwood Romanesque-Ba Na church, 24 m bell tower, trình tường walls & galleries |
+
+### `lma-vn-lungcu` — lma-vn-lungcu.glb.gz, 29.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_lungcu` | 17.0×35.6×18.0 | 1664 | — | Lũng Cú Flag Tower: 20.25 m octagonal stone tower with 8 bronze drum reliefs + 12.9 m flagstaff & 54 m² flag |
+
 ### `lma-vn-myson` — lma-vn-myson.glb.gz, 98.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
@@ -478,6 +538,30 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_ponagar` | 86.5×26.0×51.5 | 13064 | — | Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below |
+
+### `lma-vn-sapa` — lma-vn-sapa.glb.gz, 21.3 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhathosapa` | 36.3×22.1×33.7 | 916 | — | Sa Pa Stone Church (1926): dressed ashlar stone Gothic nave, 20 m bell tower, pointed lancets & moss roof |
+
+### `lma-vn-soctrang` — lma-vn-soctrang.glb.gz, 51.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_chuakhmer` | 40.6×19.9×44.5 | 2828 | — | Chùa Dơi (Mahatup Pagoda): Khmer Theravada vihara, Naga stairs, triple-tier roof, corner chedi stupas |
+
+### `lma-vn-tayninh` — lma-vn-tayninh.glb.gz, 46.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_toathanhtn` | 92.1×36.7×26.1 | 2838 | — | Tòa Thánh Tây Ninh: twin 36 m front bell/drum towers, Nghinh Phong tower, Cửu Trùng Đài nave & Bát Quái dome |
+
+### `lma-vn-trangan` — lma-vn-trangan.glb.gz, 38.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_trangan` | 42.8×15.4×42.8 | 1546 | — | Tràng An Boat Wharf Gateway: Tam Quan pavilion, stepped stone landing, sampan fleet & karst limestone crags |
 
 ### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 629.8 kB (1 assets)
 

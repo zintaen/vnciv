@@ -912,6 +912,62 @@ globalThis.fetch = async (u) => {
     sc.remove(charMesh);
     charSrc.dispose();
   }
+
+  // 13. M4-B: Water reflection/rain-ripple + Wet road puddle PBR + Cultural VFX (smoke/flags/lanterns) WebGL & WebGPU parity (<= 14 frag inputs)
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { waterMat, RAINU } = await import("./world/materials.js");
+    const { RAINU: SKY_RAINU } = await import("./systems/sky.js");
+    const { twin } = await import("./look/shade.js");
+    assert.strictEqual(RAINU, SKY_RAINU, "sky.js re-exports shared RAINU");
+
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const checkWgsl = (obj, label) => {
+      sc.add(obj);
+      const wb = new THREE.WGSLNodeBuilder(obj, makeRenderer(true), sc);
+      wb.material = obj.material; wb.camera = cam; wb.build();
+      const sIdx = wb.fragmentShader.indexOf("fn main("), eIdx = wb.fragmentShader.indexOf(") ->", sIdx);
+      assert.ok(sIdx >= 0 && eIdx > sIdx, `${label} must emit fn main(...) ->`);
+      const locs = wb.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(locs.length > 0 && locs.length <= 14, `${label} fragment inputs must be <= 14 (got ${locs.length})`);
+      sc.remove(obj);
+      return wb;
+    };
+
+    // Water reflection + circular raindrop ripples
+    const wm = waterMat();
+    assert.ok(wm.uniforms.uRain === RAINU.uRain && wm.uniforms.skyMid, "waterMat exposes uRain + skyMid uniforms");
+    assert.ok(wm.fragmentShader.includes("wRainRing") && wm.fragmentShader.includes("ng = smoothstep(0.45, 1.0, glow)"), "waterMat WebGL keeps night damp + raindrop ripples");
+    checkWgsl(new THREE.Mesh(gBase, nodeOf(wm)), "M4B-water");
+    wm.dispose();
+
+    // Wet road (asphalt & paving) WebGL + WebGPU <= 14 frag inputs
+    for (const [cls, label] of [[SURF.asphalt, "asphalt"], [SURF.paving, "paving"]]) {
+      const roadBase = surfaced(new THREE.MeshLambertMaterial({ vertexColors: true }), cls, "flat");
+      const roadStd = twin(roadBase, true);
+      const sh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+      roadStd.onBeforeCompile(sh, {});
+      assert.ok(sh.uniforms.uWet === RAINU.uWet && sh.uniforms.uRain === RAINU.uRain, `${label}: surfaced binds RAINU uniforms`);
+      assert.ok(sh.fragmentShader.includes("sfPud") && sh.fragmentShader.includes("0.68"), `${label}: wet road puddle darkening & roughness drop`);
+      checkWgsl(new THREE.Mesh(gBase, nodeOf(roadStd)), `M4B-wet-${label}`);
+      roadBase.dispose();
+    }
+
+    // VFX materials (smoke / flag / lantern) WebGPU node parity
+    const gSmoke = gBase.clone(); gSmoke.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(8), 4));
+    const mSmoke = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_smoke", uTime: { value: 0 }, uWindStrength: { value: 1 } } }, transparent: true });
+    checkWgsl(new THREE.InstancedMesh(gSmoke, nodeOf(mSmoke), 2), "M4B-vfx-smoke");
+
+    const gFlag = gBase.clone(); gFlag.setAttribute("aFlag", new THREE.InstancedBufferAttribute(new Float32Array(8), 4));
+    const mFlag = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_flag", uWindTime: { value: 0 }, uWindStrength: { value: 1 } } }, side: THREE.DoubleSide });
+    checkWgsl(new THREE.InstancedMesh(gFlag, nodeOf(mFlag), 2), "M4B-vfx-flag");
+
+    const gLant = gBase.clone();
+    gLant.setAttribute("aLanternCol", new THREE.InstancedBufferAttribute(new Float32Array(6).fill(1), 3));
+    gLant.setAttribute("aPhase", new THREE.InstancedBufferAttribute(new Float32Array(2), 1));
+    const mLant = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_lantern", uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uLamps: { value: 1 } } } });
+    checkWgsl(new THREE.InstancedMesh(gLant, nodeOf(mLant), 2), "M4B-vfx-lantern");
+  }
 }
 
 console.log("shader_contracts ok");

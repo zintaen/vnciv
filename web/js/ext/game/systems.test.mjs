@@ -36,4 +36,29 @@ assert.equal(files.filter((f) => !f.startsWith("tile-")).length + 1, ids.length,
 register("scene", { id: "zz_fixture", order: 975, build: () => ({ update() {} }) });
 const after = registered("scene").map((s) => s.id);
 assert.ok(after.indexOf("signs") < after.indexOf("zz_fixture") && after.indexOf("zz_fixture") < after.indexOf("gate"));
+
+// M4-B: vfx system builds incense smoke, flags/bunting, and Hội An night lanterns cleanly & disposes all resources
+{
+  const { Scene } = await import("../../vendor/three/three.module.js");
+  const vfxDef = registered("scene").find((s) => s.id === "vfx");
+  assert.ok(vfxDef, "vfx system registered");
+  const sc = new Scene();
+  const hooks = vfxDef.build({
+    C: {
+      lmRows: [
+        { asset: "pagoda_small", name: "Chùa Một Cột", x: 10, y: 12 },
+        { asset: "dinh_hall", name: "Đình làng", x: 50, y: -20 },
+        { asset: "lma_chuacau", name: "Chùa Cầu Hội An", wd: "Q5965459", x: -30, y: 40 },
+      ],
+      places: [],
+    },
+    bgeo: { kit: [{ ax: -34, ay: 38, bx: -26, by: 38, g: 0, h: 4.5, asset: "house_phoco" }] },
+    ground: () => 0,
+    scene: sc,
+  });
+  assert.ok(sc.children.length >= 4, `vfx should add smoke, flags, poles, and lanterns (got ${sc.children.length})`);
+  hooks.setDay({ lit: 1 });
+  hooks.dispose();
+  assert.equal(sc.children.length, 0, "vfx.dispose() removes all added meshes");
+}
 console.log(`world systems ok: ${files.length} systems, ${walked.size} hooks walked`);

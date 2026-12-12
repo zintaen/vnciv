@@ -1047,11 +1047,12 @@ function skyDome() {
 /** The water's shore line and band (waterMat): drawn where open water (the bake's b under open[0], fully under open[1])
  *  lies within m metres; a body smaller than that (a plaza pool, a pond) gets neither. Regress 250 reads these. */
 export const SHORE = { m: 8, open: [0.42, 0.2] };
+export const RAINU = { uRain: { value: 0 }, uWet: { value: 0 }, uTime: { value: 0 } };
 function waterMat() {
-  return preserveGm(new ShaderMaterial({
+  const m = preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "water" } },
     fog: true, transparent: false,
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2a6f8f") }, shallow: { value: new Color("#5fae9f") }, sky: { value: new Color("#cfe3ee") }, skyTop: { value: new Color("#7fb2e0") }, refl: { value: new Color("#3d5a3c") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 } }]),
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2a6f8f") }, shallow: { value: new Color("#5fae9f") }, sky: { value: new Color("#cfe3ee") }, skyMid: { value: new Color("#a9c8e4") }, skyTop: { value: new Color("#7fb2e0") }, refl: { value: new Color("#3d5a3c") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 }, uRain: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 } }]),
     vertexShader: `varying vec3 vW;
       #include <fog_pars_vertex>
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
@@ -1059,35 +1060,48 @@ function waterMat() {
       }`,
     fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
       #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
-      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
+      vec2 wRainRing(vec2 q, float tm) {
+        vec2 i = floor(q), f = fract(q) - 0.5;
+        float h = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+        float ph = fract(tm + h);
+        vec2 c = (vec2(h, fract(h * 17.3)) - 0.5) * 0.52;
+        vec2 dv = f - c;
+        float d = length(dv), rad = ph * 0.46;
+        float ring = sin((d - rad) * 44.0) * exp(-abs(d - rad) * 14.0) * (1.0 - ph) * smoothstep(0.0, 0.06, ph) * smoothstep(0.46, 0.08, d);
+        return (dv / max(d, 1e-4)) * ring;
+      }
       void main() {
         vec2 p = vW.xz;
         float w1 = sin(p.x * 0.21 + t * 1.1) + sin(p.y * 0.17 - t * 0.9) * 0.8 + sin((p.x + p.y) * 0.53 + t * 1.7) * 0.35 + sin((p.x - p.y) * 1.3 - t * 2.3) * 0.15;
         float dx = cos(p.x * 0.21 + t * 1.1) * 0.21 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 + cos((p.x - p.y) * 1.3 - t * 2.3) * 0.2;
         float dz = cos(p.y * 0.17 - t * 0.9) * 0.14 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 - cos((p.x - p.y) * 1.3 - t * 2.3) * 0.2;
         float fade = clamp(1.0 - length(cameraPosition - vW) / 260.0, 0.0, 1.0); // small ripples only near the eye (no stripes far off)
-        vec3 n = normalize(vec3(-dx * 0.12 * fade, 1.0, -dz * 0.12 * fade));
+        float rFade = clamp(1.0 - length(cameraPosition - vW) / 75.0, 0.0, 1.0) * uRain;
+        vec2 rr = (wRainRing(p * 0.85, t * 1.15) + wRainRing(p * 1.42 + 11.3, t * 1.35)) * rFade * 0.32;
+        vec3 n = normalize(vec3(-dx * 0.14 * fade + rr.x, 1.0, -dz * 0.14 * fade + rr.y));
         vec3 v = normalize(cameraPosition - vW);
-        float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+        float fr = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
         vec2 gq = vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf), go = vec2(SHORE_M / (2.0 * uGHalf), 0.0);
         float dry = texture2D(uGB, gq).b; // 0.5 at the shore … 0 deep
-        // a real shore: open water within SHORE_M (a lake's, a river's). A pool or a pond a few metres across is all
-        // "shore" in this coarse bake, so its edge line and shore band fade out (owner 2026-12-06: the plaza pool read
-        // as a pale sheet); the colours are unchanged
         float near = min(min(texture2D(uGB, gq + go).b, texture2D(uGB, gq - go).b), min(texture2D(uGB, gq + go.yx).b, texture2D(uGB, gq - go.yx).b));
         float open = smoothstep(SHORE_OPEN.x, SHORE_OPEN.y, min(dry, near));
         float depth = max(smoothstep(0.55, 0.05, dry), 0.6 * (1.0 - open)); // (a pool or pond the bake reads as dry: its own depth, not the shallows')
         vec3 c = mix(shallow, deep, depth) * (1.0 + 0.05 * w1 * fade);
         vec3 r = reflect(-v, n);
-        vec3 sk = mix(sky, skyTop, smoothstep(0.0, 0.45, r.y));
+        float ry = max(r.y, 0.0);
+        vec3 sk = ry < 0.18 ? mix(sky, skyMid, smoothstep(0.0, 0.18, ry)) : mix(skyMid, skyTop, smoothstep(0.18, 0.58, ry));
+        float wisp = sin(r.x * 5.0 + t * 0.08) * cos(r.z * 4.0 + t * 0.05) * 0.5 + 0.5;
+        sk = mix(sk, mix(sky, sunC * 0.6 + skyMid * 0.4, 0.35), wisp * 0.14 * (1.0 - glow * 0.7));
         float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)) * open; // where the shore reflects
         float ng = smoothstep(0.45, 1.0, glow);
         sk = mix(sk, refl, band * 0.75) * (1.0 - ng * 0.52);
-        c = mix(c, sk, 0.12 + fr * 0.5 + band * 0.25);
+        c = mix(c, sk, clamp(0.14 + fr * 0.62 + band * 0.25, 0.0, 0.94));
         c = mix(c, vec3(0.86, 0.9, 0.86) * (1.0 - ng * 0.85), smoothstep(0.47, 0.56, dry) * 0.35 * open); // a light line at the edge
-        c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
+        float sdot = max(dot(r, normalize(sun)), 0.0);
+        c += sunC * (pow(sdot, 90.0) * 1.8 + pow(sdot, 14.0) * 0.22);
         c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);
         #include <fog_fragment>
@@ -1095,6 +1109,8 @@ function waterMat() {
         #include <colorspace_fragment>
       }`,
   }));
+  m.uniforms.uRain = RAINU.uRain;
+  return m;
 }
 
 /** Shared overhead-wire LineBasicMaterial fading shallow-angle far wires (55 -> 145 m) to stop horizon smudges

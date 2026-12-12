@@ -5963,6 +5963,46 @@
     }
    ]
   },
+  "lma_caucantho": {
+   "pack": "lma-vn-cantho",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 507.349,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-cantho.glb.gz",
+     "tris": 9708,
+     "verts": 17366,
+     "bytes": 183443,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-cantho-l1.glb.gz",
+     "tris": 4854,
+     "verts": 9384,
+     "bytes": 147505,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-cantho-l2.glb.gz",
+     "tris": 1940,
+     "verts": 4456,
+     "bytes": 69726,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-cantho-l3.glb.gz",
+     "tris": 1392,
+     "verts": 3354,
+     "bytes": 54108,
+     "screen": 0
+    }
+   ]
+  },
   "lma_caurong": {
    "pack": "lma-dn-caurong",
    "kind": "kit",
@@ -6083,6 +6123,46 @@
     }
    ]
   },
+  "lma_chocairang": {
+   "pack": "lma-vn-cairang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 16.089,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-cairang.glb.gz",
+     "tris": 9834,
+     "verts": 7711,
+     "bytes": 137953,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-cairang-l1.glb.gz",
+     "tris": 4916,
+     "verts": 4457,
+     "bytes": 94427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-cairang-l2.glb.gz",
+     "tris": 1524,
+     "verts": 2519,
+     "bytes": 45490,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-cairang-l3.glb.gz",
+     "tris": 590,
+     "verts": 1047,
+     "bytes": 23244,
+     "screen": 0
+    }
+   ]
+  },
   "lma_chuacau": {
    "pack": "lma-vn-hoian",
    "kind": "kit",
@@ -6119,6 +6199,46 @@
      "tris": 644,
      "verts": 921,
      "bytes": 17625,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_chuakhmer": {
+   "pack": "lma-vn-soctrang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 24.878,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-soctrang.glb.gz",
+     "tris": 2828,
+     "verts": 4329,
+     "bytes": 52278,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-soctrang-l1.glb.gz",
+     "tris": 1414,
+     "verts": 2851,
+     "bytes": 45288,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-soctrang-l2.glb.gz",
+     "tris": 828,
+     "verts": 1702,
+     "bytes": 27776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-soctrang-l3.glb.gz",
+     "tris": 124,
+     "verts": 252,
+     "bytes": 5217,
      "screen": 0
     }
    ]
@@ -6199,6 +6319,46 @@
      "tris": 412,
      "verts": 760,
      "bytes": 11089,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_denhung": {
+   "pack": "lma-vn-denhung",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 13.713,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-denhung.glb.gz",
+     "tris": 1208,
+     "verts": 2002,
+     "bytes": 27991,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-denhung-l1.glb.gz",
+     "tris": 604,
+     "verts": 1230,
+     "bytes": 24220,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-denhung-l2.glb.gz",
+     "tris": 504,
+     "verts": 1052,
+     "bytes": 20963,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-denhung-l3.glb.gz",
+     "tris": 442,
+     "verts": 985,
+     "bytes": 19083,
      "screen": 0
     }
    ]
@@ -6323,6 +6483,62 @@
     }
    ]
   },
+  "lma_gadalat": {
+   "pack": "lma-vn-dalat",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 22.194,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-dalat.glb.gz",
+     "tris": 1196,
+     "verts": 2231,
+     "bytes": 25437,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lma_haidang": {
+   "pack": "lma-vn-haidang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 23.849,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-haidang.glb.gz",
+     "tris": 826,
+     "verts": 1293,
+     "bytes": 15814,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-haidang-l1.glb.gz",
+     "tris": 468,
+     "verts": 867,
+     "bytes": 14222,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-haidang-l2.glb.gz",
+     "tris": 300,
+     "verts": 531,
+     "bytes": 10580,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-haidang-l3.glb.gz",
+     "tris": 180,
+     "verts": 324,
+     "bytes": 7972,
+     "screen": 0
+    }
+   ]
+  },
   "lma_hoalo": {
    "pack": "lma-hn-hoalo",
    "kind": "kit",
@@ -6359,6 +6575,38 @@
      "tris": 408,
      "verts": 772,
      "bytes": 10501,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_konklor": {
+   "pack": "lma-vn-kontum-konklor",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 17.765,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-kontum-konklor.glb.gz",
+     "tris": 1984,
+     "verts": 3576,
+     "bytes": 27273,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-kontum-konklor-l2.glb.gz",
+     "tris": 672,
+     "verts": 1548,
+     "bytes": 21246,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-kontum-konklor-l3.glb.gz",
+     "tris": 276,
+     "verts": 592,
+     "bytes": 7501,
      "screen": 0
     }
    ]
@@ -6479,6 +6727,46 @@
      "tris": 526,
      "verts": 963,
      "bytes": 14870,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_lungcu": {
+   "pack": "lma-vn-lungcu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 20.277,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-lungcu.glb.gz",
+     "tris": 1664,
+     "verts": 2302,
+     "bytes": 30214,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-lungcu-l1.glb.gz",
+     "tris": 832,
+     "verts": 1606,
+     "bytes": 24112,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-lungcu-l2.glb.gz",
+     "tris": 444,
+     "verts": 856,
+     "bytes": 15479,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-lungcu-l3.glb.gz",
+     "tris": 132,
+     "verts": 232,
+     "bytes": 6588,
      "screen": 0
     }
    ]
@@ -6643,6 +6931,30 @@
     }
    ]
   },
+  "lma_nhagian_dk1": {
+   "pack": "lma-vn-dk1",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 19.365,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-dk1.glb.gz",
+     "tris": 1528,
+     "verts": 2360,
+     "bytes": 25094,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-dk1-l2.glb.gz",
+     "tris": 636,
+     "verts": 1194,
+     "bytes": 20362,
+     "screen": 0.04
+    }
+   ]
+  },
   "lma_nhahat": {
    "pack": "lma-hcm-nhahat",
    "kind": "kit",
@@ -6679,6 +6991,30 @@
      "tris": 1334,
      "verts": 1895,
      "bytes": 31383,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_nhahathp": {
+   "pack": "lma-vn-haiphong",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 29.933,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-haiphong.glb.gz",
+     "tris": 1316,
+     "verts": 2550,
+     "bytes": 25981,
+     "screen": 0.25
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-haiphong-l3.glb.gz",
+     "tris": 332,
+     "verts": 666,
+     "bytes": 11656,
      "screen": 0
     }
    ]
@@ -6763,6 +7099,38 @@
     }
    ]
   },
+  "lma_nhathogokontum": {
+   "pack": "lma-vn-kontum-nhathogokontum",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 31.79,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-kontum-nhathogokontum.glb.gz",
+     "tris": 1524,
+     "verts": 2880,
+     "bytes": 30969,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-kontum-nhathogokontum-l2.glb.gz",
+     "tris": 780,
+     "verts": 1603,
+     "bytes": 27126,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-kontum-nhathogokontum-l3.glb.gz",
+     "tris": 524,
+     "verts": 1059,
+     "bytes": 16264,
+     "screen": 0
+    }
+   ]
+  },
   "lma_nhathohamlong": {
    "pack": "lma-hn-nhathohamlong",
    "kind": "kit",
@@ -6839,6 +7207,30 @@
      "tris": 1348,
      "verts": 2464,
      "bytes": 30985,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_nhathosapa": {
+   "pack": "lma-vn-sapa",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 22.909,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-sapa.glb.gz",
+     "tris": 916,
+     "verts": 1792,
+     "bytes": 21765,
+     "screen": 0.25
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-sapa-l3.glb.gz",
+     "tris": 404,
+     "verts": 819,
+     "bytes": 12885,
      "screen": 0
     }
    ]
@@ -7119,6 +7511,78 @@
      "tris": 632,
      "verts": 560,
      "bytes": 12770,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_toathanhtn": {
+   "pack": "lma-vn-tayninh",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 49.788,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-tayninh.glb.gz",
+     "tris": 2838,
+     "verts": 4556,
+     "bytes": 47683,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-tayninh-l2.glb.gz",
+     "tris": 876,
+     "verts": 1766,
+     "bytes": 31669,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-tayninh-l3.glb.gz",
+     "tris": 300,
+     "verts": 594,
+     "bytes": 11864,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_trangan": {
+   "pack": "lma-vn-trangan",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 22.766,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-trangan.glb.gz",
+     "tris": 1546,
+     "verts": 2481,
+     "bytes": 39557,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-trangan-l1.glb.gz",
+     "tris": 772,
+     "verts": 1572,
+     "bytes": 32263,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-trangan-l2.glb.gz",
+     "tris": 504,
+     "verts": 1090,
+     "bytes": 23149,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-trangan-l3.glb.gz",
+     "tris": 288,
+     "verts": 650,
+     "bytes": 14005,
      "screen": 0
     }
    ]

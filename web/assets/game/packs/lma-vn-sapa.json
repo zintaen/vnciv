@@ -1,0 +1,191 @@
+{
+ "pack": {
+  "file": "lma-vn-sapa.glb.gz",
+  "bytes": 21765,
+  "glb_bytes": 89824,
+  "assets": [
+   "lma_nhathosapa"
+  ]
+ },
+ "assets": {
+  "lma_nhathosapa": {
+   "pack": "lma-vn-sapa",
+   "size": [
+    36.27,
+    22.15,
+    33.68
+   ],
+   "min": [
+    -18.134,
+    0.0,
+    -16.84
+   ],
+   "foot": [
+    [
+     -15.6,
+     6.4
+    ],
+    [
+     -13.6,
+     4.3
+    ],
+    [
+     -0.2,
+     -8.5
+    ],
+    [
+     6.0,
+     -13.9
+    ],
+    [
+     8.6,
+     -14.8
+    ],
+    [
+     11.2,
+     -15.2
+    ],
+    [
+     15.8,
+     -13.6
+    ],
+    [
+     16.7,
+     -8.8
+    ],
+    [
+     15.9,
+     -6.3
+    ],
+    [
+     14.6,
+     -3.9
+    ],
+    [
+     8.4,
+     1.5
+    ],
+    [
+     -6.3,
+     12.8
+    ],
+    [
+     -8.7,
+     14.5
+    ],
+    [
+     -11.2,
+     13.5
+    ],
+    [
+     -15.0,
+     9.1
+    ]
+   ],
+   "verts": 1792,
+   "tris": 916,
+   "tint": [],
+   "note": "Sa Pa Stone Church (1926): dressed ashlar stone Gothic nave, 20 m bell tower, pointed lancets & moss roof",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Nhà thờ đá Sa Pa",
+    "id": "vn:nha-tho-da-sa-pa",
+    "front": 5.4227,
+    "osm": "way/1379648108",
+    "lon": 103.8423213,
+    "lat": 22.3351017
+   },
+   "materials": {
+    "sp_ashlar": [
+     "#c8c2b4",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "sp_frame": [
+     "#d0cab8",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "sp_glass": [
+     "#ffdd8e",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "sp_moss": [
+     "#9da392",
+     0.92,
+     0.0,
+     "moss"
+    ],
+    "sp_pave": [
+     "#bab2a2",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "sp_sand": [
+     "#b8b0a2",
+     0.92,
+     0.0,
+     "stone"
+    ],
+    "sp_shut": [
+     "#dce2d4",
+     0.65,
+     0.0,
+     "wood"
+    ],
+    "sp_tile": [
+     "#d6ccc2",
+     0.62,
+     0.0,
+     "tiles"
+    ],
+    "sp_trim": [
+     "#dcd6c8",
+     0.84,
+     0.0,
+     "stone"
+    ],
+    "sp_wood": [
+     "#5a3c28",
+     0.72,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhathosapa": {
+   "pack": "lma-vn-sapa",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 22.909,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-sapa.glb.gz",
+     "tris": 916,
+     "verts": 1792,
+     "bytes": 21765,
+     "screen": 0.25
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-sapa-l3.glb.gz",
+     "tris": 404,
+     "verts": 819,
+     "bytes": 12885,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

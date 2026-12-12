@@ -1,0 +1,193 @@
+{
+ "pack": {
+  "file": "lma-vn-trangan.glb.gz",
+  "bytes": 39557,
+  "glb_bytes": 123020,
+  "assets": [
+   "lma_trangan"
+  ]
+ },
+ "assets": {
+  "lma_trangan": {
+   "pack": "lma-vn-trangan",
+   "size": [
+    42.8,
+    15.39,
+    42.76
+   ],
+   "min": [
+    -21.575,
+    0.0,
+    -21.557
+   ],
+   "foot": [
+    [
+     -18.0,
+     -1.2
+    ],
+    [
+     -17.7,
+     -2.8
+    ],
+    [
+     -14.0,
+     -7.6
+    ],
+    [
+     -13.3,
+     -7.8
+    ],
+    [
+     2.4,
+     -8.8
+    ],
+    [
+     8.8,
+     -2.5
+    ],
+    [
+     7.0,
+     13.9
+    ],
+    [
+     3.8,
+     18.9
+    ],
+    [
+     1.5,
+     18.8
+    ],
+    [
+     -17.7,
+     -0.3
+    ]
+   ],
+   "verts": 2481,
+   "tris": 1546,
+   "tint": [],
+   "note": "Tràng An Boat Wharf Gateway: Tam Quan pavilion, stepped stone landing, sampan fleet & karst limestone crags",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Tràng An - Tam Cốc - Bích Động",
+    "id": "vn:trang-an-tam-coc-bich-dong",
+    "front": 2.3649,
+    "osm": "way/474685617",
+    "lon": 105.9180722,
+    "lat": 20.2527151
+   },
+   "materials": {
+    "ta_boat": [
+     "#7a5838",
+     0.75,
+     0.0,
+     "wood"
+    ],
+    "ta_gold": [
+     "#edd178",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "ta_karst": [
+     "#a8a395",
+     0.92,
+     0.0,
+     "stone"
+    ],
+    "ta_lamp": [
+     "#ffe296",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "ta_moss": [
+     "#727f60",
+     0.94,
+     0.0,
+     "moss"
+    ],
+    "ta_pave": [
+     "#dcc8b4",
+     0.84,
+     0.0,
+     "paving"
+    ],
+    "ta_plaster": [
+     "#ece0c6",
+     0.84,
+     0.0,
+     "plaster"
+    ],
+    "ta_stone": [
+     "#cbc4b6",
+     0.86,
+     0.0,
+     "stone"
+    ],
+    "ta_tile": [
+     "#eedad0",
+     0.6,
+     0.0,
+     "tiles"
+    ],
+    "ta_timber": [
+     "#b8967a",
+     0.72,
+     0.0,
+     "wood"
+    ],
+    "ta_water": [
+     "#2e5f58",
+     0.16,
+     0.15,
+     "glass"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_trangan": {
+   "pack": "lma-vn-trangan",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 22.766,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-trangan.glb.gz",
+     "tris": 1546,
+     "verts": 2481,
+     "bytes": 39557,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-trangan-l1.glb.gz",
+     "tris": 772,
+     "verts": 1572,
+     "bytes": 32263,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-trangan-l2.glb.gz",
+     "tris": 504,
+     "verts": 1090,
+     "bytes": 23149,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-trangan-l3.glb.gz",
+     "tris": 288,
+     "verts": 650,
+     "bytes": 14005,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

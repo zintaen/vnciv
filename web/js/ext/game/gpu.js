@@ -291,6 +291,9 @@ function build(m, one = false) {
   const g = m.userData.gm;
   if (g.kind === "sky") return sky(m.uniforms);
   if (g.kind === "water") return water(m.uniforms);
+  if (g.kind === "vfx_smoke") return vfxSmoke(g);
+  if (g.kind === "vfx_flag") return vfxFlag(g);
+  if (g.kind === "vfx_lantern") return vfxLantern(g);
   if (g.rain) return rainMat(m.uniforms);
   if (g.charImpostor) return charImpostorMat(m.uniforms);
 
@@ -869,6 +872,13 @@ function build(m, one = false) {
       const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
       const str = sf.kind === "roof" ? 0.90 : 0.88;
       c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(vec3(1), sfA.mul(mix(float(1), sfOrm.r, 0.45)), str)), c));
+      if (sf.wet) {
+        const uWet = live(() => sf.wet.uWet.value);
+        const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
+        const sfDamp = smoothstep(0.0, 0.35, uWet);
+        const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+        c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(float(1), float(0.68), max(sfDamp.mul(0.45), sfPud))), c));
+      }
     }
 
     // Street surface atlas (lmdraw.js surfaced)
@@ -1137,7 +1147,15 @@ function build(m, one = false) {
         const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
         const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
         const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
-        return select(sfOn.greaterThan(0.5), clamp(sfOrm.g, 0.04, 1.0), float(m.roughness ?? 0.85));
+        let r = sfOrm.g;
+        if (sf.wet) {
+          const uWet = live(() => sf.wet.uWet.value);
+          const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
+          const sfDamp = smoothstep(0.0, 0.35, uWet);
+          const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+          r = mix(mix(r, r.mul(0.55), sfDamp), float(0.10), sfPud);
+        }
+        return select(sfOn.greaterThan(0.5), clamp(r, 0.04, 1.0), float(m.roughness ?? 0.85));
       })();
       N.metalnessNode = Fn((_, builder) => {
         const sfOn = live(() => P.on.value);
@@ -1362,7 +1380,21 @@ function build(m, one = false) {
         const sfT = c2.mul(dqX.x).add(c1.mul(dqY.x)), sfB2 = c2.mul(dqX.y).add(c1.mul(dqY.y));
         const sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
         const str = sf.kind === "roof" ? 0.85 : 0.82;
-        const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(str)));
+        const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(str))).toVar();
+        if (sf.wet) {
+          const uWet = live(() => sf.wet.uWet.value), uRain = live(() => sf.wet.uRain.value), uTm = live(() => sf.wet.uTime.value);
+          const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
+          const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
+          const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(orm0.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+          sfW.assign(normalize(mix(sfW, sfN, sfPud.mul(0.88))));
+          const rq = positionWorld.xz.mul(1.45), ri = floor(rq), rf = fract(rq).sub(0.5);
+          const rh = lmH(ri), rph = fract(uTm.mul(1.2).add(rh));
+          const rdv = rf.sub(vec2(rh, fract(rh.mul(13.7))).sub(0.5).mul(0.5));
+          const rd = length(rdv), rrad = rph.mul(0.44);
+          const rrng = sin(rd.sub(rrad).mul(42.0)).mul(exp(abs(rd.sub(rrad)).mul(-14.0))).mul(float(1).sub(rph)).mul(smoothstep(0.0, 0.06, rph)).mul(smoothstep(0.45, 0.08, rd)).mul(uRain).mul(sfPud);
+          const rg = rdv.div(max(rd, 1e-4)).mul(rrng).mul(0.25);
+          sfW.assign(normalize(sfW.add(vec3(rg.x, 0.0, rg.y))));
+        }
         nView.assign(select(sfOn.greaterThan(0.5), sfW.transformNormalByViewMatrix(cameraViewMatrix), nView));
       } else if (g.surface?.kind === "lm" && g.surface.tex && g.surface.tile && isStd) {
         const sf = g.surface, T = sf.tex, lmOn = live(() => T.lmOn.value);
@@ -1660,16 +1692,28 @@ function sky(u) {
 
 function water(u) {
   const m = new MeshBasicNodeMaterial({ fog: true, side: 2, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const t = live(() => u.t.value), half = live(() => u.uGHalf.value), glow = live(() => u.glow.value);
+  const t = live(() => u.t.value), half = live(() => u.uGHalf.value), glow = live(() => u.glow.value), uRain = live(() => (u.uRain ? u.uRain.value : 0));
+  const rainRing = (q, tm) => {
+    const i = floor(q), f = fract(q).sub(0.5);
+    const h = fract(sin(dot(i, vec2(127.1, 311.7))).mul(43758.5453));
+    const ph = fract(tm.add(h));
+    const c = vec2(h, fract(h.mul(17.3))).sub(0.5).mul(0.52);
+    const dv = f.sub(c), d = length(dv), rad = ph.mul(0.46);
+    const ring = sin(d.sub(rad).mul(44.0)).mul(exp(abs(d.sub(rad)).mul(-14.0))).mul(float(1).sub(ph)).mul(smoothstep(0.0, 0.06, ph)).mul(smoothstep(0.46, 0.08, d));
+    return dv.div(max(d, 1e-4)).mul(ring);
+  };
   m.colorNode = Fn(() => {
     const p = positionWorld.xz;
     const w1 = sin(p.x.mul(0.21).add(t.mul(1.1))).add(sin(p.y.mul(0.17).sub(t.mul(0.9))).mul(0.8)).add(sin(p.x.add(p.y).mul(0.53).add(t.mul(1.7))).mul(0.35)).add(sin(p.x.sub(p.y).mul(1.3).sub(t.mul(2.3))).mul(0.15));
     const dx = cos(p.x.mul(0.21).add(t.mul(1.1))).mul(0.21).add(cos(p.x.add(p.y).mul(0.53).add(t.mul(1.7))).mul(0.18)).add(cos(p.x.sub(p.y).mul(1.3).sub(t.mul(2.3))).mul(0.2));
     const dz = cos(p.y.mul(0.17).sub(t.mul(0.9))).mul(0.14).add(cos(p.x.add(p.y).mul(0.53).add(t.mul(1.7))).mul(0.18)).sub(cos(p.x.sub(p.y).mul(1.3).sub(t.mul(2.3))).mul(0.2));
-    const fade = clamp(float(1).sub(length(cameraPosition.sub(positionWorld)).div(260.0)), 0, 1);
-    const n = normalize(vec3(dx.mul(-0.12).mul(fade), 1.0, dz.mul(-0.12).mul(fade)));
+    const dist = length(cameraPosition.sub(positionWorld));
+    const fade = clamp(float(1).sub(dist.div(260.0)), 0, 1);
+    const rFade = clamp(float(1).sub(dist.div(75.0)), 0, 1).mul(uRain);
+    const rr = rainRing(p.mul(0.85), t.mul(1.15)).add(rainRing(p.mul(1.42).add(11.3), t.mul(1.35))).mul(rFade).mul(0.32);
+    const n = normalize(vec3(dx.mul(-0.14).mul(fade).add(rr.x), 1.0, dz.mul(-0.14).mul(fade).add(rr.y)));
     const v = normalize(cameraPosition.sub(positionWorld));
-    const fr = pow(float(1).sub(max(dot(n, v), 0)), 4.0);
+    const fr = float(0.02).add(pow(float(1).sub(max(dot(n, v), 0)), 5.0).mul(0.98));
     const gq = vec2(p.x.add(half), half.sub(p.y)).div(half.mul(2.0));
     const go = vec2(float(SHORE.m).div(half.mul(2.0)), 0.0);
     const gbTex = texHandle(() => u.uGB.value, "waterGB", "2d");
@@ -1678,14 +1722,20 @@ function water(u) {
     const open = smoothstep(SHORE.open[0], SHORE.open[1], min(dry, near));
     const depth = max(smoothstep(0.55, 0.05, dry), float(0.6).mul(float(1).sub(open)));
     let c = mix(uniform(u.shallow.value), uniform(u.deep.value), depth).mul(float(1).add(w1.mul(0.05).mul(fade)));
-    const r = reflect(v.negate(), n);
+    const r = reflect(v.negate(), n), ry = max(r.y, 0);
+    const uSky = uniform(u.sky.value), uMid = uniform(u.skyMid ? u.skyMid.value : u.sky.value), uTop = uniform(u.skyTop.value), uSunC = uniform(u.sunC.value);
+    const sk0 = select(ry.lessThan(0.18), mix(uSky, uMid, smoothstep(0.0, 0.18, ry)), mix(uMid, uTop, smoothstep(0.18, 0.58, ry)));
+    const wisp = sin(r.x.mul(5.0).add(t.mul(0.08))).mul(cos(r.z.mul(4.0).add(t.mul(0.05)))).mul(0.5).add(0.5);
+    const sk1 = mix(sk0, mix(uSky, uSunC.mul(0.6).add(uMid.mul(0.4)), 0.35), wisp.mul(0.14).mul(float(1).sub(glow.mul(0.7))));
     const band = smoothstep(0.08, 0.42, dry).mul(float(1).sub(smoothstep(0.5, 0.62, dry))).mul(open);
-    const sk = mix(mix(uniform(u.sky.value), uniform(u.skyTop.value), smoothstep(0.0, 0.45, r.y)), uniform(u.refl.value), band.mul(0.75));
-    c = mix(c, sk, fr.mul(0.5).add(0.12).add(band.mul(0.25)));
-    c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry).mul(0.35).mul(open));
-    c = c.add(vec3(uniform(u.sunC.value)).mul(pow(max(dot(r, normalize(uniform(u.sun.value))), 0), 90.0).mul(1.6)));
+    const ng = smoothstep(0.45, 1.0, glow);
+    const sk = mix(sk1, uniform(u.refl.value), band.mul(0.75)).mul(float(1).sub(ng.mul(0.52)));
+    c = mix(c, sk, clamp(float(0.14).add(fr.mul(0.62)).add(band.mul(0.25)), 0, 0.94));
+    c = mix(c, vec3(0.86, 0.9, 0.86).mul(float(1).sub(ng.mul(0.85))), smoothstep(0.47, 0.56, dry).mul(0.35).mul(open));
+    const sdot = max(dot(r, normalize(uniform(u.sun.value))), 0);
+    c = c.add(vec3(uSunC).mul(pow(sdot, 90.0).mul(1.8).add(pow(sdot, 14.0).mul(0.22))));
     const nightShimmer = float(0.6).add(sin(p.x.mul(0.9).add(w1.mul(2))).mul(sin(p.y.mul(0.7).add(t))).mul(0.4));
-    c = c.add(vec3(1.0, 0.72, 0.4).mul(glow).mul(fr.mul(0.05).add(band.mul(0.18).mul(nightShimmer))));
+    c = c.add(vec3(1.0, 0.72, 0.4).mul(glow).mul(mix(0.05, 0.01, ng).mul(fr).add(band.mul(mix(0.18, 0.032, ng)).mul(nightShimmer))));
     return vec4(c, 1);
   })();
   return m;
@@ -1737,6 +1787,79 @@ function charImpostorMat(u) {
     const mk = texHandle(() => u.tMask.value, "tMask", "2d").sample(vRectUv).rgb;
     const k = mix(vec3(1), vPA, mk.r).mul(mix(vec3(1), vPB, mk.g)).mul(mix(vec3(1), vPC, mk.b));
     return c.mul(k);
+  })();
+  return m;
+}
+
+function vfxSmoke(g) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: true });
+  const uTime = live(() => g.uTime.value), uWs = live(() => g.uWindStrength.value);
+  const vUv = varyingProperty("vec2", "vSmUv"), vLife = varyingProperty("float", "vSmLife"), vFade = varyingProperty("float", "vSmFade");
+  m.positionNode = Fn(() => {
+    const sd = attribute("aSeed", "vec4"), ph = fract(uTime.mul(0.18).add(sd.w));
+    vUv.assign(uv()); vLife.assign(ph);
+    const anchor = sd.xyz, fade = smoothstep(132.0, 92.0, length(cameraPosition.sub(anchor))).mul(sin(ph.mul(Math.PI)));
+    vFade.assign(fade);
+    const rise = ph.mul(4.2), drift = float(0.28).add(uWs.mul(0.55)).mul(ph);
+    const center = anchor.add(vec3(sin(uTime.mul(0.9).add(sd.w.mul(12.0)).add(ph.mul(4.0))).mul(0.32).add(drift.mul(0.6)), rise, cos(uTime.mul(0.75).add(sd.w.mul(9.0)).add(ph.mul(3.5))).mul(0.28).add(drift.mul(0.35))));
+    const sz = float(0.28).add(ph.mul(1.05)).mul(step(0.005, fade));
+    const right = normalize(vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x));
+    const up = normalize(vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y));
+    return center.add(right.mul(positionGeometry.x).add(up.mul(positionGeometry.y)).mul(sz));
+  })();
+  m.colorNode = Fn(() => vec3(0.90, 0.87, 0.82))();
+  m.opacityNode = Fn(() => {
+    const d = vUv.sub(0.5), wisp = float(0.75).add(sin(d.x.mul(14.0).add(vLife.mul(7.0))).mul(cos(d.y.mul(12.0).sub(vLife.mul(5.0)))).mul(0.25));
+    return smoothstep(1.0, 0.18, length(d).mul(2.0)).mul(wisp).mul(vFade).mul(0.34);
+  })();
+  m.alphaTest = 0.01;
+  return m;
+}
+
+function vfxFlag(g) {
+  const m = new MeshBasicNodeMaterial({ side: 2, fog: true });
+  const uTime = live(() => g.uWindTime.value), uWs = live(() => g.uWindStrength.value);
+  const vUv = varyingProperty("vec2", "vFlUv"), vKind = varyingProperty("float", "vFlKind");
+  m.positionNode = Fn((_, builder) => {
+    const af = attribute("aFlag", "vec4"), u = uv().x;
+    vUv.assign(uv()); vKind.assign(af.x);
+    const wave = sin(uTime.mul(5.4).sub(u.mul(6.8)).add(af.y)).mul(0.14).add(sin(uTime.mul(8.7).sub(u.mul(11.0)).add(af.y.mul(1.7))).mul(0.05));
+    const p = positionLocal.toVar();
+    p.z.addAssign(wave.mul(u).mul(float(0.45).add(uWs.mul(0.65))));
+    p.y.subAssign(float(1).sub(cos(u.mul(0.55))).mul(0.08).mul(u));
+    const im = builder.object?.isInstancedMesh && builder.object.instanceMatrix ? instMatrixAt(builder) : mat4(1);
+    return im.mul(vec4(p, 1)).xyz;
+  })();
+  m.colorNode = Fn(() => {
+    const sp = vUv.sub(0.5).mul(vec2(1.5, 1.0));
+    const star = smoothstep(0.15, 0.08, length(vec2(sp.x, sp.y.negate())));
+    const vn = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), star);
+    const band = floor(clamp(vUv.y, 0.0, 0.999).mul(5.0));
+    const b1 = select(band.lessThan(0.5), vec3(0.86, 0.13, 0.11), select(band.lessThan(1.5), vec3(0.95, 0.71, 0.16), select(band.lessThan(2.5), vec3(0.14, 0.52, 0.25), select(band.lessThan(3.5), vec3(0.16, 0.36, 0.68), vec3(0.94, 0.92, 0.87)))));
+    const bt = mix(b1, vec3(0.95, 0.72, 0.18), step(0.90, vUv.x).mul(0.75));
+    return select(vKind.lessThan(0.5), vn, bt).mul(float(0.86).add(sin(vUv.x.mul(16.0)).mul(0.14)));
+  })();
+  return m;
+}
+
+function vfxLantern(g) {
+  const m = new MeshBasicNodeMaterial({ fog: true });
+  const uTime = live(() => g.uWindTime.value), uWs = live(() => g.uWindStrength.value), uLamps = live(() => g.uLamps.value);
+  const vCol = varyingProperty("vec3", "vLtCol"), vUv = varyingProperty("vec2", "vLtUv");
+  m.positionNode = Fn((_, builder) => {
+    vCol.assign(attribute("aLanternCol", "vec3"));
+    vUv.assign(uv());
+    const ph = attribute("aPhase", "float");
+    const sway = sin(uTime.mul(2.1).add(ph)).mul(0.06).mul(float(0.35).add(uWs.mul(0.65)));
+    const p = positionLocal.toVar();
+    p.x.addAssign(sway.mul(float(0.5).sub(positionLocal.y)));
+    const im = builder.object?.isInstancedMesh && builder.object.instanceMatrix ? instMatrixAt(builder) : mat4(1);
+    return im.mul(vec4(p, 1)).xyz;
+  })();
+  m.colorNode = Fn(() => {
+    const ribs = float(0.86).add(sin(vUv.y.mul(28.0)).mul(0.14));
+    const cap = step(0.14, vUv.y).mul(float(1).sub(step(0.86, vUv.y)));
+    return vCol.mul(ribs).mul(mix(0.35, 1.0, cap)).mul(float(0.45).add(uLamps.mul(1.85))).mul(mix(0.25, 1.0, cap));
   })();
   return m;
 }

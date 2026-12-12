@@ -1,0 +1,247 @@
+{
+ "pack": {
+  "file": "lma-vn-cairang.glb.gz",
+  "bytes": 137953,
+  "glb_bytes": 402344,
+  "assets": [
+   "lma_chocairang"
+  ]
+ },
+ "assets": {
+  "lma_chocairang": {
+   "pack": "lma-vn-cairang",
+   "size": [
+    24.68,
+    7.18,
+    28.23
+   ],
+   "min": [
+    -12.4,
+    -0.683,
+    -15.209
+   ],
+   "foot": [
+    [
+     -11.5,
+     3.3
+    ],
+    [
+     -11.5,
+     3.1
+    ],
+    [
+     -11.5,
+     3.1
+    ],
+    [
+     -8.1,
+     -2.3
+    ],
+    [
+     -7.9,
+     -2.5
+    ],
+    [
+     3.5,
+     -11.9
+    ],
+    [
+     3.6,
+     -12.0
+    ],
+    [
+     3.7,
+     -12.0
+    ],
+    [
+     3.9,
+     -12.1
+    ],
+    [
+     4.0,
+     -12.1
+    ],
+    [
+     4.0,
+     -12.1
+    ],
+    [
+     10.6,
+     -5.5
+    ],
+    [
+     10.6,
+     -5.4
+    ],
+    [
+     10.7,
+     -5.4
+    ],
+    [
+     10.6,
+     -5.3
+    ],
+    [
+     8.9,
+     0.3
+    ],
+    [
+     5.1,
+     11.5
+    ],
+    [
+     5.1,
+     11.5
+    ],
+    [
+     2.6,
+     14.3
+    ],
+    [
+     2.5,
+     14.4
+    ],
+    [
+     -5.5,
+     11.8
+    ],
+    [
+     -11.5,
+     3.5
+    ]
+   ],
+   "verts": 7711,
+   "tris": 9834,
+   "tint": [],
+   "note": "Cái Răng Floating Market: Mekong wooden merchant ghe fleet with bamboo sào bẹo produce poles & floating pier",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Chợ nổi Cái Răng",
+    "id": "vn:cho-noi-cai-rang",
+    "front": 2.1817,
+    "osm": "way/1455066447",
+    "lon": 105.7447775,
+    "lat": 10.0028442
+   },
+   "materials": {
+    "cr_bamboo": [
+     "#d8cc9c",
+     0.78,
+     0.0,
+     "wood"
+    ],
+    "cr_hull_blue": [
+     "#2e6d88",
+     0.58,
+     0.0,
+     "wood"
+    ],
+    "cr_hull_dark": [
+     "#4a3224",
+     0.72,
+     0.0,
+     "wood"
+    ],
+    "cr_hull_plank": [
+     "#d8c4a4",
+     0.72,
+     0.0,
+     "wood"
+    ],
+    "cr_hull_red": [
+     "#a8382c",
+     0.58,
+     0.0,
+     "wood"
+    ],
+    "cr_lantern": [
+     "#ff8e3c",
+     0.3,
+     0.0,
+     "glass"
+    ],
+    "cr_melon": [
+     "#468238",
+     0.65,
+     0.0,
+     "plain"
+    ],
+    "cr_pine": [
+     "#e0a82e",
+     0.62,
+     0.0,
+     "plain"
+    ],
+    "cr_sign": [
+     "#9c2820",
+     0.48,
+     0.0,
+     "lacquer"
+    ],
+    "cr_tarp_blue": [
+     "#2866a0",
+     0.65,
+     0.0,
+     "plain"
+    ],
+    "cr_thatch": [
+     "#d9caa6",
+     0.85,
+     0.0,
+     "tiles"
+    ],
+    "cr_tile": [
+     "#e8d8ce",
+     0.62,
+     0.0,
+     "tiles"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_chocairang": {
+   "pack": "lma-vn-cairang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 16.089,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-cairang.glb.gz",
+     "tris": 9834,
+     "verts": 7711,
+     "bytes": 137953,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-cairang-l1.glb.gz",
+     "tris": 4916,
+     "verts": 4457,
+     "bytes": 94427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-cairang-l2.glb.gz",
+     "tris": 1524,
+     "verts": 2519,
+     "bytes": 45490,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-cairang-l3.glb.gz",
+     "tris": 590,
+     "verts": 1047,
+     "bytes": 23244,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

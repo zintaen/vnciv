@@ -6,7 +6,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
-import { WORLD_PBR } from "./world/materials.js";
+import { RAINU, WORLD_PBR } from "./world/materials.js";
 import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
@@ -393,7 +393,7 @@ if (lmOn > 0.5) {
 }`;
 };
 const PBR_SLOT = { [SURF.tiles]: "tiles", [SURF.paving]: "paving", [SURF.grass]: "grass", [SURF.asphalt]: "asphalt" };
-const SF_PBR_FN = (slot, alt) => {
+const SF_PBR_FN = (slot, alt, isRoad = false) => {
   const t0 = slot.tile.toFixed(2);
   if (alt) {
     const t1 = alt.tile.toFixed(2);
@@ -430,9 +430,27 @@ if (uSfOn > 0.5) {
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
   float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
   vec3 sfW = normalize(sfN + 0.82 * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  float sfR = sfOrm.g;
+  ${isRoad ? `if (uWet > 0.005) {
+    float sfPn = lmFbm(vSfP.xz * 0.16) * 0.65 + lmFbm(vSfP.xz * 0.47 + 5.3) * 0.35;
+    float sfDamp = smoothstep(0.0, 0.35, uWet);
+    float sfPud = smoothstep(0.60 - 0.34 * uWet, 0.80 - 0.26 * uWet, sfPn + (1.0 - sfOrm.r) * 0.20) * smoothstep(0.02, 0.18, uWet);
+    diffuseColor.rgb *= mix(1.0, 0.68, max(sfDamp * 0.45, sfPud));
+    sfW = normalize(mix(sfW, sfN, sfPud * 0.88));
+    if (uRain > 0.02 && sfPud > 0.05) {
+      vec2 rq = vSfP.xz * 1.45, ri = floor(rq), rf = fract(rq) - 0.5;
+      float rh = lmH(ri), rph = fract(uRainTime * 1.2 + rh);
+      vec2 rdv = rf - (vec2(rh, fract(rh * 13.7)) - 0.5) * 0.5;
+      float rd = length(rdv), rrad = rph * 0.44;
+      float rrng = sin((rd - rrad) * 42.0) * exp(-abs(rd - rrad) * 14.0) * (1.0 - rph) * smoothstep(0.0, 0.06, rph) * smoothstep(0.45, 0.08, rd) * uRain * sfPud;
+      vec2 rg = (rdv / max(rd, 1e-4)) * rrng * 0.25;
+      sfW = normalize(sfW + vec3(rg.x, 0.0, rg.y));
+    }
+    sfR = mix(mix(sfR, sfR * 0.55, sfDamp), 0.10, sfPud);
+  }` : ""}
   normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
 #ifdef STANDARD
-  roughnessFactor = clamp(sfOrm.g, 0.04, 1.0);
+  roughnessFactor = clamp(sfR, 0.04, 1.0);
   metalnessFactor = clamp(sfOrm.b, 0.0, 1.0);
 #endif
 }`;
@@ -443,18 +461,24 @@ export function surfaced(m, cls, kind = "flat") {
   const pbrKey = kind === "roof" ? "roof_ngoi" : kind === "flat" ? PBR_SLOT[cls] : null;
   const slot = pbrKey ? WORLD_PBR[pbrKey] : null;
   const alt = kind === "roof" ? WORLD_PBR.roof_ton : null;
+  const isRoad = !alt && (cls === SURF.asphalt || cls === SURF.paving);
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
     if (s.shaderID !== "standard") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
     if (slot) {
       Object.assign(s.uniforms, { uSfOn: WORLD_PBR.on, uSfAlb: slot.albedo, uSfNrm: slot.normal, uSfOrm: slot.orm });
       if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm });
+      if (isRoad) Object.assign(s.uniforms, { uWet: RAINU.uWet, uRain: RAINU.uRain, uRainTime: RAINU.uTime });
       s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vSfP; varying vec3 vSfN; varying vec2 vSfU;
 uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform sampler2D uSfOrm;
+${isRoad ? `uniform float uWet; uniform float uRain; uniform float uRainTime;
+float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }` : ""}
 ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
-        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt));
+        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad));
       return;
     }
     Object.assign(s.uniforms, TEX);
@@ -467,7 +491,7 @@ ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampl
   m.userData.gm = {
     ...m.userData.gm,
     surface: slot
-      ? { kind, cls, pbr: WORLD_PBR, slot, alt }
+      ? { kind, cls, pbr: WORLD_PBR, slot, alt, ...(isRoad && { wet: RAINU }) }
       : { kind, cls, tex: TEX, tile: LM_TILE, rough: LM_ROUGH, metal: LM_METAL },
   };
   preserveGm(m);

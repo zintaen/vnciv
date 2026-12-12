@@ -1,0 +1,159 @@
+{
+ "pack": {
+  "file": "lma-vn-haiphong.glb.gz",
+  "bytes": 25981,
+  "glb_bytes": 123752,
+  "assets": [
+   "lma_nhahathp"
+  ]
+ },
+ "assets": {
+  "lma_nhahathp": {
+   "pack": "lma-vn-haiphong",
+   "size": [
+    28.66,
+    21.2,
+    48.67
+   ],
+   "min": [
+    -14.226,
+    0.0,
+    -23.596
+   ],
+   "foot": [
+    [
+     -14.2,
+     -10.6
+    ],
+    [
+     -14.2,
+     -19.6
+    ],
+    [
+     -10.5,
+     -22.1
+    ],
+    [
+     -6.8,
+     -24.0
+    ],
+    [
+     7.2,
+     -23.9
+    ],
+    [
+     10.9,
+     -21.9
+    ],
+    [
+     14.4,
+     -19.4
+    ],
+    [
+     14.4,
+     -10.4
+    ],
+    [
+     12.9,
+     23.6
+    ],
+    [
+     -13.3,
+     23.4
+    ]
+   ],
+   "verts": 2550,
+   "tris": 1316,
+   "tint": [],
+   "note": "Haiphong Opera House: Beaux-Arts neoclassical portico, 4-column pediment, balcony grilles & mansard roofs",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Q5639462",
+    "id": "vn:q5639462",
+    "front": 3.1346,
+    "osm": "way/242055606",
+    "lon": 106.6818218,
+    "lat": 20.8575003
+   },
+   "materials": {
+    "hp_base": [
+     "#e6d298",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "hp_gframe": [
+     "#d8d4c8",
+     0.58,
+     0.0,
+     "wood"
+    ],
+    "hp_glass": [
+     "#ffe09a",
+     0.24,
+     0.0,
+     "glass"
+    ],
+    "hp_iron": [
+     "#d2d8dc",
+     0.42,
+     0.84,
+     "metal"
+    ],
+    "hp_plinth": [
+     "#bfb7a6",
+     0.88,
+     0.0,
+     "stone"
+    ],
+    "hp_slate": [
+     "#bfc4be",
+     0.56,
+     0.0,
+     "slate"
+    ],
+    "hp_trim": [
+     "#faf6ec",
+     0.68,
+     0.0,
+     "plaster"
+    ],
+    "hp_wall": [
+     "#f3e3b4",
+     0.82,
+     0.0,
+     "plaster"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhahathp": {
+   "pack": "lma-vn-haiphong",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 29.933,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-haiphong.glb.gz",
+     "tris": 1316,
+     "verts": 2550,
+     "bytes": 25981,
+     "screen": 0.25
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-haiphong-l3.glb.gz",
+     "tris": 332,
+     "verts": 666,
+     "bytes": 11656,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -609,10 +609,12 @@ def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki"):
               off=0.014 if loose else 0.011, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
 
 
-def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False):
+def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False, hem_flare=None):
     sl = {"short": D.y["elbow"] + 0.07, "long": D.y["wrist"] + 0.025, "none": D.y["shoulder"] + 0.2}[sleeve]
     hem = hem if hem is not None else (D.y["waist"] - 0.06 if tucked else D.y["hip"] - 0.03)
-    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.010 if tucked else 0.018), ratio=0.17, smooth=smooth, fab=fab)
+    if hem_flare is None and not tucked and hem < D.y["waist"] - 0.08:
+        hem_flare = (D.y["waist"], hem, 0.012)
+    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.010 if tucked else 0.018), hem_flare=hem_flare, ratio=0.17, smooth=smooth, fab=fab)
     if binding and not tucked:  # the neckline's binding (a narrow bias strip): a clean edge
         ring_tube(D, neck_loop(D), 0.0045, col, tint=tint, fab=fab)
 
@@ -678,17 +680,40 @@ def buttons(D, n=5, col="#e9e2d2", y0=None):
 
 
 def khan_ran(D):
-    """khăn rằn: a black-and-white checked scarf knotted round the neck, the two tails hanging in front."""
-    y = D.y["neck"] - 0.025
-    R, r, n, m = D.neck_r + 0.03, 0.02, 36, 4
+    """khăn rằn: a black-and-white checked scarf knotted round the neck, fitted clear of skin/collar with tails over the chest."""
+    y0 = D.y["neck"] - 0.022
+    r, n, m = 0.016, 36, 4
     zc = D.neck_z
+    surf_pts = [D.V[D.B.body]] + [p.V for p in D.pieces if p.name in ("top", "collar")]
+    S = np.vstack(surf_pts)
     V, F = [], []
+    # Fit each ring station outside actual neck/shoulder/top surface so checkered scarf never clips skin or collar
+    ring_c = []
     for i in range(n):
         a = 2 * pi * i / n
+        sa, ca = sin(a), cos(a)
+        yi = y0 + 0.012 * abs(sa) - 0.010 * ca
+        band = S[np.abs(S[:, 1] - yi) < 0.024]
+        r_req = D.neck_r + 0.014
+        if len(band):
+            dx, dz = band[:, 0], band[:, 2] - zc
+            proj = dx * sa + dz * ca
+            perp = np.abs(dx * ca - dz * sa)
+            hit = band[(proj > 0) & (perp < 0.028)]
+            if len(hit):
+                r_req = max(r_req, float((hit[:, 0] * sa + (hit[:, 2] - zc) * ca).max()))
+        R_i = r_req + r + 0.010
+        ring_c.append((a, yi, R_i))
+    # Smooth R_i lightly round the neck
+    Rs = np.array([c[2] for c in ring_c])
+    for _ in range(2):
+        Rs = (np.roll(Rs, 1) + 2 * Rs + np.roll(Rs, -1)) / 4
+    Rs = np.maximum(Rs, np.array([c[2] for c in ring_c]))
+    for (a, yi, _), R_i in zip(ring_c, Rs):
         for j in range(m):
             b = 2 * pi * j / m
-            rr = R + r * cos(b)
-            V.append((rr * sin(a), y + r * sin(b) - 0.012 * cos(a), zc + rr * cos(a) * 1.05))
+            rr = R_i + r * cos(b)
+            V.append((rr * sin(a), yi + r * sin(b), zc + rr * cos(a)))
     for i in range(n):
         for j in range(m):
             i2, j2 = (i + 1) % n, (j + 1) % m
@@ -701,13 +726,18 @@ def khan_ran(D):
         F2.append(tuple(range(o, o + 4)))
         C += [c] * 4
     D.add_mesh("scarf", V2, F2, W, "spine", colors=C)
-    zf = zc + R * 1.05 + 0.01
-    for sx in (1, -1):  # the knot's two tails: 5 × 2 checks each
+    zf0 = zc + Rs[0] + r * 0.4
+    for sx in (1, -1):  # the knot's two tails: 5 × 2 checks each, hugging outside chest/top
         V, F = [], []
+        z_prev = zf0
         for k in range(5):
-            yy = y - 0.01 - k * 0.026
+            yy = y0 - 0.015 - k * 0.026
+            cx = sx * 0.02 + sx * k * 0.006
+            band = S[(np.abs(S[:, 1] - yy) < 0.02) & (np.abs(S[:, 0] - cx) < 0.03)]
+            zk = max(z_prev - 0.006, float(band[:, 2].max()) + 0.010 if len(band) else zf0)
+            z_prev = zk
             for t in (-1, 1):
-                V.append((sx * 0.02 + t * 0.022 + sx * k * 0.006, yy, zf + 0.004 * k))
+                V.append((cx + t * 0.022, yy, zk))
         F = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(4)]
         V3, F3, C3 = [], [], []
         for k, f in enumerate(F):
@@ -746,7 +776,9 @@ def aodai(D):
 
 def ao_ba_ba(D, tint=1, col=W, fab="cotton"):
     """áo bà ba: a loose long-sleeved top to below the hip, round neck, buttoned down the front."""
-    shirt(D, "long", hem=D.y["hip"] - 0.1, neck=0.03, front_drop=0.035, off=0.018, tint=tint, col=col, smooth=14, fab=fab)
+    hem = D.y["hip"] - 0.1
+    shirt(D, "long", hem=hem, neck=0.03, front_drop=0.035, off=0.019, tint=tint, col=col, smooth=8, fab=fab,
+          hem_flare=(D.y["waist"], hem, 0.014))
     buttons(D)
 
 
@@ -1192,7 +1224,8 @@ def c_monk_khmer(D):
       ("#262f4a", "#1e2230"), skin=1, hair_style="bun",
       life=dict(NM, share=0.25, people="Tày", source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costume-of-the-tay-people-346032.html"]))
 def c_tay_f(D):
-    shirt(D, "long", tint=1, col=W, hem=D.y["knee"] + 0.04, neck=0.015, front_drop=0.03, off=0.012, smooth=8, fab="linen")
+    shirt(D, "long", tint=1, col=W, hem=D.y["knee"] + 0.04, neck=0.015, front_drop=0.03, off=0.018, smooth=8, fab="linen",
+          hem_flare=(D.y["waist"], D.y["knee"] + 0.04, 0.016))
     D.garment("sash", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.04), "#2b426b", tint=2, off=0.026, cover=False, ratio=0.4, smooth=8, fab="brocade")
     silver_ring(D)
     trousers(D, tint=2, loose=True, fab="cotton")

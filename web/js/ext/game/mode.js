@@ -31,6 +31,18 @@ import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
+const VEHICLE_PROMPT = {
+  bicycle: "Get on the bicycle",
+  xichlo: "Get on the cyclo",
+  bagac: "Get on the cargo trike",
+  xuong: "Board the sampan",
+  boat_motor: "Board the motorboat",
+  scooter: "Get on the motorbike",
+  underbone: "Get on the motorbike",
+  sedan: "Get in the car",
+  suv: "Get in the car",
+  bus: "Board the bus",
+};
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
 // in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
 // from a standstill to 1.5 m/s)
@@ -721,7 +733,8 @@ class Session {
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
-        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "vehicle" ? t("Get on the bicycle") : t("Get off (stop first)");
+        const isBoat = best.kind === "getoff" && !!VKINDS[this.live.car?.st?.kind]?.watercraft;
+        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "vehicle" ? t(VEHICLE_PROMPT[best.p?.kind] || "Get on the vehicle") : t(isBoat ? "Step ashore (stop first)" : "Get off (stop first)");
         pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf(best.key || "use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;

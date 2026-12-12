@@ -18,7 +18,7 @@ import {
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { ktxOK, loadKTX2 } from "./world/ktx2.js";
-import { preserveGm } from "./detail/mask.js";
+import { cloneGm, preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
@@ -606,7 +606,8 @@ uniform float uBarkOn;
     .replace("#include <map_fragment>", `#include <map_fragment>
 #if defined(KIT_IMP) && defined(USE_MAP)
 { float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta);${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
-#endif${folPbr && s.fragmentShader.includes("vMapUv") ? `
+#endif${folPbr ? `
+#ifdef USE_MAP
 float _folLeaf = step(0.5, vFolInfo.w);
 float _folBark = (1.0 - _folLeaf) * step(0.040, vMapUv.x) * (1.0 - step(0.063, vMapUv.x)) * (1.0 - step(0.188, vMapUv.y));
 float _barkK = step(0.060, vMapUv.y) + step(0.103, vMapUv.y) + step(0.145, vMapUv.y);
@@ -621,14 +622,18 @@ if (_folBark > 0.5 && uBarkOn > 0.5) {
   diffuseColor.rgb *= _bAlb * _bOrm.r;
 } else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
   diffuseColor.rgb *= _fOrm.r;
-}` : ""}`);
-  if (folPbr && s.fragmentShader.includes("roughnessmap_fragment") && s.fragmentShader.includes("vMapUv")) {
+}
+#endif` : ""}`);
+  if (folPbr && s.fragmentShader.includes("#include <roughnessmap_fragment>")) {
     s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+#ifdef USE_MAP
 if (_folBark > 0.5 && uBarkOn > 0.5) roughnessFactor = clamp(_bOrm.g, 0.04, 1.0);
-else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) roughnessFactor = clamp(_fOrm.g, 0.04, 1.0);`);
+else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) roughnessFactor = clamp(_fOrm.g, 0.04, 1.0);
+#endif`);
   }
-  if (folPbr && s.fragmentShader.includes("normal_fragment_maps") && s.fragmentShader.includes("vViewPosition") && s.fragmentShader.includes("vMapUv")) {
+  if (folPbr && s.fragmentShader.includes("#include <normal_fragment_maps>")) {
     s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+#ifdef USE_MAP
 if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
   vec3 _fn = texture2D(uFolNrm, vMapUv).xyz * 2.0 - 1.0;
   vec3 _dp1 = dFdx(-vViewPosition), _dp2 = dFdy(-vViewPosition);
@@ -652,7 +657,8 @@ if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
   vec3 _vY = normalize(_r2 * _fp1.y + _r1 * _fp2.y + 1e-9);
   vec3 _vZ = normalize(_r2 * _fp1.z + _r1 * _fp2.z + 1e-9);
   normal = normalize(normal + (_vX * _nObj.x + _vY * _nObj.y + _vZ * _nObj.z) * 0.85);
-}`);
+}
+#endif`);
   }
 }
 const texs = new Map(); // map key ("fol" = the leaf atlas, else an impostor file) → {tex, users: Set of materials}
@@ -734,18 +740,31 @@ export function plantDepth() {
  * and for leaf cards (uv) the atlas map (the impostor render for a last level), alphaTest, two-sided. Missing map =
  * the vertex colours. Other geometry: base itself. */
 export function plantMat(g, base) {
-  if (!g?.attributes.wind || isFol.has(base)) return base;
-  const key = g.attributes.uv ? g.userData?.impostor || "fol" : "", by = fol.get(base) || new Map();
+  const key = g.attributes.uv ? g.userData?.impostor || "fol" : "";
+  const isFolAtlas = key === "fol";
+  if (!g?.attributes.wind || isFol.has(base) || (base.userData?.gm?.wind === WIND
+      && (isFolAtlas ? !!base.userData.gm.folPbr : key ? !!base.userData.gm.imp : !base.userData.gm.folPbr && !base.userData.gm.imp))) {
+    return base;
+  }
+  const by = fol.get(base) || new Map();
   fol.set(base, by);
   let m = by.get(key);
   if (m) return m;
-  m = base.clone();
-  const isFolAtlas = key === "fol";
+  // Strip non-JSON refs (gm, Texture values e.g. from shade.js twin() / world.js texUse) so Material.copy never warns on Texture serialization
+  const ud = base.userData, stashed = [];
+  if (ud) {
+    for (const k of Object.keys(ud)) {
+      if (k === "gm" || ud[k]?.isTexture) { stashed.push([k, ud[k]]); delete ud[k]; }
+    }
+  }
+  try { m = base.clone(); }
+  finally { if (ud) for (const [k, v] of stashed) ud[k] = v; }
   const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
   m.customProgramCacheKey = () => ck.call(base) + (isFolAtlas ? "|wind|folpbr" : "|wind");
   if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
-  m.userData = { ...base.userData, gm: { ...base.userData?.gm, wind: WIND, ...(key && !isFolAtlas ? { imp: true } : isFolAtlas ? { folPbr: FOL_PBR } : {}) } };
+  const baseGm = cloneGm(base.userData?.gm) || {};
+  m.userData = { ...m.userData, gm: { ...baseGm, wind: WIND, ...(key && !isFolAtlas ? { imp: true } : isFolAtlas ? { folPbr: FOL_PBR } : {}) } };
   preserveGm(m);
   if (key) {
     const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m);

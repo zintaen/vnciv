@@ -545,13 +545,13 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 |---|---|---|---|---|
 | `lma_nhathosapa` | 36.3×22.1×33.7 | 916 | — | Sa Pa Stone Church (1926): dressed ashlar stone Gothic nave, 20 m bell tower, pointed lancets & moss roof |
 
-### `lma-vn-soctrang` — lma-vn-soctrang.glb.gz, 51.1 kB (1 assets)
+### `lma-vn-soctrang` — lma-vn-soctrang.glb.gz, 50.8 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `lma_chuakhmer` | 40.6×19.9×44.5 | 2828 | — | Chùa Dơi (Mahatup Pagoda): Khmer Theravada vihara, Naga stairs, triple-tier roof, corner chedi stupas |
+| `lma_chuakhmer` | 36.1×19.9×35.9 | 2836 | — | Chùa Dơi (Mahatup Pagoda): Khmer Theravada vihara, Naga stairs, triple-tier roof, corner chedi stupas |
 
-### `lma-vn-tayninh` — lma-vn-tayninh.glb.gz, 46.6 kB (1 assets)
+### `lma-vn-tayninh` — lma-vn-tayninh.glb.gz, 46.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|

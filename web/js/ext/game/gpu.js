@@ -242,6 +242,10 @@ const done = new WeakMap(), solo = new WeakMap();
 export function nodeOf(m, o = null) {
   if (!m || m.isNodeMaterial) return m;
   if (!m.userData?.gm) {
+    if (m.customProgramCacheKey?.() === "sign3d") {
+      if (!done.has(m)) done.set(m, clutterSignMat(m));
+      return done.get(m);
+    }
     if (m.isPointsMaterial) {
       if (!done.has(m)) {
         const N = new PointsNodeMaterial();
@@ -294,6 +298,7 @@ function build(m, one = false) {
   if (g.kind === "vfx_smoke") return vfxSmoke(g);
   if (g.kind === "vfx_flag") return vfxFlag(g);
   if (g.kind === "vfx_lantern") return vfxLantern(g);
+  if (g.kind === "clutter_sign" || g.clutterSign || g.sign) return clutterSignMat(m);
   if (g.rain) return rainMat(m.uniforms);
   if (g.charImpostor) return charImpostorMat(m.uniforms);
 
@@ -702,7 +707,7 @@ function build(m, one = false) {
       if (g.imp && builder.hasGeometryAttribute("uv")) {
         const mapT = texSample(() => m.map, uv(), "map");
         keep.assign(keep.and(mapT.a.greaterThanEqual(0.45)));
-      } else if (m.alphaTest > 0 && m.map && !g.hair && builder.hasGeometryAttribute("uv")) {
+      } else if (m.alphaTest > 0 && (m.map || (g.wind && !g.imp)) && !g.hair && builder.hasGeometryAttribute("uv")) {
         const mapT = texSample(() => m.map, uv(), "map");
         keep.assign(keep.and(mapT.a.greaterThanEqual(m.alphaTest)));
       }
@@ -866,12 +871,17 @@ function build(m, one = false) {
         ? select(sfTon, vec2(uv().y, uv().x.sub(1000.0)).div(sf.alt.tile), uv().div(sf.slot.tile))
         : vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
       const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-      const alb0 = texHandle(() => sf.slot.albedo.value, "sfAlb", "2d").sample(sfQ).grad(dqX, dqY).rgb.div(0.925);
       const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
-      const sfA = sf.alt ? select(sfTon, texHandle(() => sf.alt.albedo.value, "sfAltAlb", "2d").sample(sfQ).grad(dqX, dqY).rgb.div(0.925), alb0) : alb0;
       const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
-      const str = sf.kind === "roof" ? 0.90 : 0.88;
-      c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(vec3(1), sfA.mul(mix(float(1), sfOrm.r, 0.45)), str)), c));
+      const hasMap = !!(m.map && builder.hasGeometryAttribute("uv"));
+      if (hasMap) {
+        c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(float(1), sfOrm.r, 0.25)), c));
+      } else {
+        const alb0 = texHandle(() => sf.slot.albedo.value, "sfAlb", "2d").sample(sfQ).grad(dqX, dqY).rgb.div(0.842);
+        const sfA = sf.alt ? select(sfTon, texHandle(() => sf.alt.albedo.value, "sfAltAlb", "2d").sample(sfQ).grad(dqX, dqY).rgb.div(0.842), alb0) : alb0;
+        const str = sf.kind === "roof" ? 0.90 : 0.88;
+        c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(vec3(1), sfA.mul(mix(float(1), sfOrm.r, 0.35)), str)), c));
+      }
       if (sf.wet) {
         const uWet = live(() => sf.wet.uWet.value);
         const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
@@ -1147,7 +1157,7 @@ function build(m, one = false) {
         const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
         const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
         const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
-        let r = sfOrm.g;
+        let r = sf.wet ? mix(float(0.86), float(0.96), clamp(sfOrm.g.sub(0.55).div(0.40), 0.0, 1.0)) : sfOrm.g;
         if (sf.wet) {
           const uWet = live(() => sf.wet.uWet.value);
           const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
@@ -1820,19 +1830,31 @@ function vfxFlag(g) {
   const m = new MeshBasicNodeMaterial({ side: 2, fog: true });
   const uTime = live(() => g.uWindTime.value), uWs = live(() => g.uWindStrength.value);
   const vUv = varyingProperty("vec2", "vFlUv"), vKind = varyingProperty("float", "vFlKind");
-  m.positionNode = Fn((_, builder) => {
+  m.positionNode = Fn(() => {
     const af = attribute("aFlag", "vec4"), u = uv().x;
     vUv.assign(uv()); vKind.assign(af.x);
     const wave = sin(uTime.mul(5.4).sub(u.mul(6.8)).add(af.y)).mul(0.14).add(sin(uTime.mul(8.7).sub(u.mul(11.0)).add(af.y.mul(1.7))).mul(0.05));
     const p = positionLocal.toVar();
     p.z.addAssign(wave.mul(u).mul(float(0.45).add(uWs.mul(0.65))));
     p.y.subAssign(float(1).sub(cos(u.mul(0.55))).mul(0.08).mul(u));
-    const im = builder.object?.isInstancedMesh && builder.object.instanceMatrix ? instMatrixAt(builder) : mat4(1);
-    return im.mul(vec4(p, 1)).xyz;
+    return p;
   })();
+  const star5 = Fn(([pin, r]) => {
+    const k1 = vec2(0.809016994, -0.587785252), k2 = vec2(-0.809016994, -0.587785252);
+    const p = vec2(abs(pin.x), pin.y).toVar();
+    p.subAssign(k1.mul(max(dot(k1, p), 0.0).mul(2.0)));
+    p.subAssign(k2.mul(max(dot(k2, p), 0.0).mul(2.0)));
+    p.x.assign(abs(p.x));
+    p.y.subAssign(r);
+    const ba = vec2(-0.309016994, 0.951056516).mul(0.381966).sub(vec2(0.0, 1.0));
+    const h = clamp(dot(p, ba).div(dot(ba, ba)), float(0.0), r);
+    const d = p.sub(ba.mul(h));
+    const sg = select(p.y.mul(ba.x).sub(p.x.mul(ba.y)).lessThan(0.0), float(-1.0), float(1.0));
+    return length(d).mul(sg);
+  });
   m.colorNode = Fn(() => {
     const sp = vUv.sub(0.5).mul(vec2(1.5, 1.0));
-    const star = smoothstep(0.15, 0.08, length(vec2(sp.x, sp.y.negate())));
+    const star = smoothstep(0.02, -0.015, star5(vec2(sp.x, sp.y.negate()), 0.22));
     const vn = mix(vec3(0.84, 0.11, 0.09), vec3(1.0, 0.82, 0.08), star);
     const band = floor(clamp(vUv.y, 0.0, 0.999).mul(5.0));
     const b1 = select(band.lessThan(0.5), vec3(0.86, 0.13, 0.11), select(band.lessThan(1.5), vec3(0.95, 0.71, 0.16), select(band.lessThan(2.5), vec3(0.14, 0.52, 0.25), select(band.lessThan(3.5), vec3(0.16, 0.36, 0.68), vec3(0.94, 0.92, 0.87)))));
@@ -1846,15 +1868,14 @@ function vfxLantern(g) {
   const m = new MeshBasicNodeMaterial({ fog: true });
   const uTime = live(() => g.uWindTime.value), uWs = live(() => g.uWindStrength.value), uLamps = live(() => g.uLamps.value);
   const vCol = varyingProperty("vec3", "vLtCol"), vUv = varyingProperty("vec2", "vLtUv");
-  m.positionNode = Fn((_, builder) => {
+  m.positionNode = Fn(() => {
     vCol.assign(attribute("aLanternCol", "vec3"));
     vUv.assign(uv());
     const ph = attribute("aPhase", "float");
     const sway = sin(uTime.mul(2.1).add(ph)).mul(0.06).mul(float(0.35).add(uWs.mul(0.65)));
     const p = positionLocal.toVar();
     p.x.addAssign(sway.mul(float(0.5).sub(positionLocal.y)));
-    const im = builder.object?.isInstancedMesh && builder.object.instanceMatrix ? instMatrixAt(builder) : mat4(1);
-    return im.mul(vec4(p, 1)).xyz;
+    return p;
   })();
   m.colorNode = Fn(() => {
     const ribs = float(0.86).add(sin(vUv.y.mul(28.0)).mul(0.14));
@@ -1862,4 +1883,35 @@ function vfxLantern(g) {
     return vCol.mul(ribs).mul(mix(0.35, 1.0, cap)).mul(float(0.45).add(uLamps.mul(1.85))).mul(mix(0.25, 1.0, cap));
   })();
   return m;
+}
+
+/** TSL node material matching world/clutter.js signMat(tex) (sgR atlas rect + aFace night-lit front). */
+export function clutterSignMat(m) {
+  const N = new MeshLambertNodeMaterial();
+  const prevUd = m.userData;
+  m.userData = {};
+  try { N.copy(m); } finally { m.userData = prevUd; }
+  N.userData = {};
+  N.map = null;
+  N.emissiveMap = null;
+  N.vertexColors = false;
+  const vSign = varyingProperty("vec3", "vClSign");
+  N.positionNode = Fn((_, builder) => {
+    const sgR = attribute("sgR", "vec4"), aFace = attribute("aFace", "float");
+    const u = builder.hasGeometryAttribute("uv") ? uv() : vec2(0.5);
+    vSign.assign(vec3(u.mul(sgR.zw).add(sgR.xy), aFace));
+    return positionLocal;
+  })();
+  N.colorNode = Fn((_, builder) => {
+    const c = vec3(uniform(m.color)).toVar();
+    if (builder.hasGeometryAttribute("color") && m.vertexColors !== false) c.mulAssign(vertexColor().rgb);
+    const samp = texSample(() => m.map, vSign.xy, "clutterSign");
+    c.mulAssign(mix(vec3(1.0), samp.rgb, step(0.5, vSign.z)));
+    return c;
+  })();
+  N.emissiveNode = Fn(() => {
+    const samp = texSample(() => m.emissiveMap || m.map, vSign.xy, "clutterSign");
+    return samp.rgb.mul(step(0.5, vSign.z)).mul(uniform(m.emissive)).mul(live(() => m.emissiveIntensity));
+  })();
+  return N;
 }

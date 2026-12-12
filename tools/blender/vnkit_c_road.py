@@ -564,9 +564,9 @@ def veh_taxi(A):
     A.add(box(0.72, 0.025, 0.045), "chrome", M(0, 0.61, 2.205))
     A.add(box(1.5, 0.12, 0.08), "plastic_black", M(0, 0.36, 2.17), bev=0.03)
     A.add(box(1.5, 0.12, 0.08), "plastic_black", M(0, 0.4, -2.17), bev=0.03)
-    A.add(cyl(0.03, 0.03, 0.12, 8), "chrome", M(0.42, 0.28, -2.19, pi / 2, 0, 0))
-    blank_plate(A, 0, 0.45, 2.23, 0.52, 0.11, col="sign_yellow")
-    blank_plate(A, 0, 0.62, -2.23, 0.52, 0.11, col="sign_yellow", rear=True)
+    A.add(cyl(0.03, 0.03, 0.12, 8), "chrome", M(0.42, 0.28, -2.14, pi / 2, 0, 0))
+    blank_plate(A, 0, 0.45, 2.226, 0.52, 0.11, col="sign_yellow")
+    blank_plate(A, 0, 0.62, -2.226, 0.52, 0.11, col="sign_yellow", rear=True)
     A.add(box(0.6, 0.15, 0.24), "sign_white", M(0, 1.56, -0.3), bev=0.04)  # roof light, no text
     A.add(box(0.62, 0.04, 0.26), "lens_amber", M(0, 1.49, -0.3))
 

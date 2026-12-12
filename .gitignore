@@ -25,10 +25,6 @@ web/dev/streets
 *.blend1
 
 # CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
-# CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
-# CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
-# CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
-# CDN binaries: lazy web binaries of 200 kB and more live on tiles.atlasvn.online/assets (data/web-assets.json);
 # tools/store.py pull --web puts them here (CI, fresh clone). New ones: see tests/test_store.py test_manifest_current.
 /web/assets/game/animals2.glb.gz
 /web/assets/game/basis/basis_transcoder.wasm

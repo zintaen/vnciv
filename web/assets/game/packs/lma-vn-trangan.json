@@ -153,38 +153,38 @@
    "pack": "lma-vn-trangan",
    "kind": "kit",
    "class": "landmark",
-   "radius": 22.766,
+   "radius": 42.001,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-trangan.glb.gz",
-     "tris": 1546,
-     "verts": 2481,
-     "bytes": 39557,
+     "tris": 2406,
+     "verts": 4014,
+     "bytes": 53810,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-trangan-l1.glb.gz",
-     "tris": 772,
-     "verts": 1572,
-     "bytes": 32263,
+     "tris": 1202,
+     "verts": 2440,
+     "bytes": 46642,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-trangan-l2.glb.gz",
-     "tris": 504,
-     "verts": 1090,
-     "bytes": 23149,
+     "tris": 480,
+     "verts": 1050,
+     "bytes": 20739,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-trangan-l3.glb.gz",
-     "tris": 288,
-     "verts": 650,
-     "bytes": 14005,
+     "tris": 324,
+     "verts": 738,
+     "bytes": 14820,
      "screen": 0
     }
    ]

@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { sceneRows, hidden, shapes, earcut, obb, deckH, deckLift, densify, colour, roofShape, nightSpec, sites, siteXY, cutter, footprint } from "./landmarks.js";
+import { fadeMaterials } from "./stream.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const J = (p) => JSON.parse(readFileSync(new URL(p, WEB)));
@@ -120,6 +121,29 @@ assert.deepEqual(footprint({ x: 10, y: 20 }, { min: [-1, 0, -2], size: [2, 5, 4]
   const r0 = Object.assign([2, -20, 0, 20, 0], { w: 9.5, room: 3, src: "orig" });
   const [r1] = densify([r0], lift, 8);
   assert.ok(r1.length > r0.length && r1.w === 9.5 && r1.room === 3 && r1.src === "orig");
+}
+// streamed multi-material landmark fade-in sets opacity, transparent, depthWrite on every element of a material array
+{
+  const mats = [
+    { opacity: 0, transparent: true, depthWrite: false, userData: {} },
+    { opacity: 0, transparent: true, depthWrite: false, userData: {} },
+    { opacity: 0, transparent: true, depthWrite: false, userData: { fadeAlpha: true } },
+  ];
+  fadeMaterials(mats, 0.35);
+  assert.deepEqual(mats.map((m) => [m.opacity, m.transparent, m.depthWrite]), [
+    [0.35, true, false],
+    [0.35, true, false],
+    [0.35, true, false],
+  ]);
+  fadeMaterials(mats, 1);
+  assert.deepEqual(mats.map((m) => [m.opacity, m.transparent, m.depthWrite]), [
+    [1, false, true],
+    [1, false, true],
+    [1, true, false],
+  ]);
+  const single = { opacity: 0, transparent: true, depthWrite: false, userData: {} };
+  fadeMaterials(single, 0.75);
+  assert.deepEqual([single.opacity, single.transparent, single.depthWrite], [0.75, true, true]);
 }
 
 console.log("landmarks.test.mjs ok");

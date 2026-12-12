@@ -26,8 +26,8 @@ def _mansard(w0, l0, h, w1, l1):
           ao_r=4.0, night="flood", pack="lma-vn-tayninh")
 def lma_toathanhtn(A, L):
     anchor(A, "tayninh", "way/1410833383")
-    BEAR = radians(271.6)  # West facade faces 271.6°; centroid sits near center of 91.5 m nave
-    F = frame(BEAR)
+    BEAR = radians(271.6)  # West facade faces 271.6°; shifted -3.2 m along local Z so body aligns with way/1410833383 centroid
+    F = frame(BEAR) @ M(0, 0, -3.2)
     A.front = BEAR
 
     ochre = mat_add("tt_ochre", "#f4de9c", 0.78, 0.0, "plaster")     # warm golden-ochre sacred stucco walls

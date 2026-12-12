@@ -10,6 +10,8 @@ import { preserveGm } from "../detail/mask.js";
 import { WIND } from "../assets.js";
 import { NIGHT } from "../world/materials.js";
 import { activeEvents } from "../events.js";
+import { loadLandmarks } from "../cities.js";
+import { siteXY } from "../landmarks.js";
 import { now as clockNow } from "../../../core/clock.js";
 
 const TEMPLE_RE = /^(pagoda_|dinh_hall|temple_hall|shrine_small|caodai_temple|family_hall|assembly_hall|khmer_vihara|lma_.*(chua|pagoda|temple|dinh|den|mieu|onepillar|thienmu|thapbut|ponagar|tay|vihara))/i;
@@ -50,8 +52,8 @@ void main() {
     cos(uTime * 0.75 + aSeed.w * 9.0 + ph * 3.5) * 0.28 + drift * 0.35
   );
   float sz = (0.28 + 1.05 * ph) * step(0.005, vFade);
-  vec3 right = normalize(vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x));
-  vec3 up = normalize(vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y));
+  vec3 right = normalize(vec3(viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x));
+  vec3 up = normalize(vec3(viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y));
   vec3 wp = center + (right * position.x + up * position.y) * sz;
   vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -171,6 +173,7 @@ void main() {
 
 register("scene", { id: "vfx", order: 978, build(w) {
   const { C, ground, scene, bgeo } = w;
+  const surf = w.surface || w.groundAll || ground;
   const lmRows = C.lmRows || [], places = C.places || [], kitFronts = bgeo?.kit || [];
   const ms = clockNow();
   const ev = activeEvents(null, ms, null);
@@ -184,44 +187,67 @@ register("scene", { id: "vfx", order: 978, build(w) {
   const pushSmoke = (x, y) => {
     for (const [sx, sy] of seenSmoke) if (Math.hypot(sx - x, sy - y) < 16) return;
     seenSmoke.push([x, y]);
-    smokePts.push([x, ground(x, y) + 1.15, -y]);
+    smokePts.push([x, surf(x, y) + 1.15, -y]);
   };
 
   const hoianAnchors = [];
-  for (const r of lmRows) {
-    const asset = r.asset || "", nm = r.name || "", wd = r.wd || "";
-    if (TEMPLE_RE.test(asset) || TEMPLE_NAME_RE.test(nm)) pushSmoke(r.x, r.y);
-    if (FLAG_RE.test(asset) || TEMPLE_NAME_RE.test(nm)) flagList.push({ x: r.x + 2.2, y: r.y + 1.8, kind: 0, h: 6.5, yaw: 0.4 });
-    if (BUNTING_RE.test(asset) || TEMPLE_NAME_RE.test(nm)) {
-      flagList.push({ x: r.x - 2.6, y: r.y + 2.0, kind: 1, h: 5.2, yaw: 0.25 });
-      flagList.push({ x: r.x + 2.6, y: r.y - 2.0, kind: 1, h: 5.2, yaw: 2.1 });
+  const pushHoian = (x, y) => {
+    for (const [hx, hy] of hoianAnchors) if (Math.hypot(hx - x, hy - y) < 8) return;
+    hoianAnchors.push([x, y]);
+  };
+  const rowXY = (r) => {
+    if (r?.map && C?.map && (r.x == null || r.y == null || (r.x === 0 && r.y === 0 && !r.scene))) {
+      const m = Array.isArray(r.map) ? r.map : [r.map.x, r.map.y];
+      if (Number.isFinite(m[0]) && Number.isFinite(m[1])) return siteXY({ map: m }, C.map, 200);
     }
-    if (HOIAN_LM_RE.test(asset) || HOIAN_LM_RE.test(nm) || HOIAN_LM_RE.test(wd)) hoianAnchors.push([r.x, r.y]);
-  }
+    return Number.isFinite(r?.x) && Number.isFinite(r?.y) ? [r.x, r.y] : null;
+  };
+  const scanLm = (rows, streamed = false) => {
+    for (const r of rows || []) {
+      const xy = rowXY(r);
+      if (!xy) continue;
+      const [rx, ry] = xy;
+      if (streamed && r.scene && r.scene !== C.id) continue;
+      if (streamed && !r.scene && Math.hypot(rx, ry) > 60000) continue;
+      const asset = r.asset || "", nm = r.name || "", wd = r.wd || "", id = r.id || "";
+      if (!streamed) {
+        if (TEMPLE_RE.test(asset) || TEMPLE_NAME_RE.test(nm)) pushSmoke(rx, ry);
+        if (FLAG_RE.test(asset) || TEMPLE_NAME_RE.test(nm)) flagList.push({ x: rx + 2.2, y: ry + 1.8, kind: 0, h: 6.5, yaw: 0.4 });
+        if (BUNTING_RE.test(asset) || TEMPLE_NAME_RE.test(nm)) {
+          flagList.push({ x: rx - 2.6, y: ry + 2.0, kind: 1, h: 5.2, yaw: 0.25 });
+          flagList.push({ x: rx + 2.6, y: ry - 2.0, kind: 1, h: 5.2, yaw: 2.1 });
+        }
+      }
+      if (HOIAN_LM_RE.test(asset) || HOIAN_LM_RE.test(nm) || HOIAN_LM_RE.test(wd) || HOIAN_LM_RE.test(id)) pushHoian(rx, ry);
+    }
+  };
+  scanLm(lmRows, false);
+  scanLm(C.landmarks, false);
+  scanLm(w.reg?.landmarks || C.reg?.landmarks, true);
   for (const p of places) {
-    if (smokePts.length >= 42) break;
-    if (p.kind === "pagoda" || TEMPLE_NAME_RE.test(p.name || "")) pushSmoke(p.x, p.y);
+    if (smokePts.length < 42 && (p.kind === "pagoda" || TEMPLE_NAME_RE.test(p.name || ""))) pushSmoke(p.x, p.y);
+    if (HOIAN_LM_RE.test(p.name || "") || HOIAN_LM_RE.test(p.id || "")) pushHoian(p.x, p.y);
   }
 
-  // Street-front festival flags & Hội An / festival catenary lanterns (1 draw call each)
-  if (isFest || hoianAnchors.length) {
-    for (let i = 0; i < kitFronts.length; i++) {
+  const addFrontLanterns = () => {
+    for (let i = 0; i < kitFronts.length && lanternList.length < 360; i++) {
       const f = kitFronts[i], mx = (f.ax + f.bx) * 0.5, my = (f.ay + f.by) * 0.5;
       const nearHoian = hoianAnchors.some(([hx, hy]) => Math.hypot(mx - hx, my - hy) < 220);
       const isOldHouse = HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || "");
-      if (isFest && i % 6 === 0 && flagList.length < 160) {
+      if (isFest && i % 6 === 0 && flagList.length < 160 && !lanternList.length) {
         const yaw = Math.atan2(f.by - f.ay, f.bx - f.ax);
         flagList.push({ x: mx, y: my, kind: isTet && i % 12 === 0 ? 1 : 0, h: 4.4, yaw });
       }
-      if ((nearHoian || isOldHouse || (isFest && i % 4 === 0)) && lanternList.length < 360) {
+      if (nearHoian || isOldHouse || (isFest && i % 4 === 0)) {
         const dx = f.bx - f.ax, dy = f.by - f.ay, L = Math.hypot(dx, dy) || 1;
         const n = Math.min(5, Math.max(3, Math.round(L / 1.4)));
-        const baseY = Math.max(ground(mx, my), f.g ?? 0) + Math.min(4.2, Math.max(2.6, (f.h || 4) * 0.72));
+        const baseY = Math.max(surf(mx, my), f.g ?? 0) + Math.min(4.2, Math.max(2.6, (f.h || 4) * 0.72));
         for (let k = 0; k < n && lanternList.length < 360; k++) {
           const t = (k + 0.5) / n, sag = 0.35 * 4 * t * (1 - t);
           lanternList.push({
             x: f.ax + dx * t,
             y: f.ay + dy * t,
+            dy: baseY - surf(f.ax + dx * t, f.ay + dy * t) - sag,
             z: baseY - sag,
             col: LANTERN_PAL[(i + k) % LANTERN_PAL.length],
             ph: (i * 0.73 + k * 1.19) % 6.283,
@@ -229,23 +255,36 @@ register("scene", { id: "vfx", order: 978, build(w) {
         }
       }
     }
-  }
-  // Fallback lanterns right around Hội An landmark anchors when no street kit fronts fall inside the square
-  if (hoianAnchors.length && !lanternList.length) {
-    for (let ai = 0; ai < hoianAnchors.length; ai++) {
-      const [hx, hy] = hoianAnchors[ai], gy = ground(hx, hy);
-      for (let k = 0; k < 16 && lanternList.length < 360; k++) {
-        const a = (k / 16) * Math.PI * 2, rad = 5.5 + (k % 2) * 2.2;
+  };
+  const addAnchorFallbackLanterns = (fromIdx = 0) => {
+    for (let ai = fromIdx; ai < hoianAnchors.length && lanternList.length < 360; ai++) {
+      const [hx, hy] = hoianAnchors[ai], gy = surf(hx, hy);
+      // Warm silk lantern festoons across the bridge/street span + surrounding eaves
+      for (let k = 0; k < 12 && lanternList.length < 360; k++) {
+        const t = k / 11 - 0.5, lx = hx + t * 16.0, side = k % 2 ? 1.8 : -1.8;
+        const dy = 3.55 - 0.28 * (1 - 4 * t * t);
         lanternList.push({
-          x: hx + Math.cos(a) * rad,
-          y: hy + Math.sin(a) * rad,
-          z: gy + 3.4 - (k % 2) * 0.25,
+          x: lx, y: hy + side, dy, z: gy + dy,
           col: LANTERN_PAL[(ai + k) % LANTERN_PAL.length],
-          ph: k * 0.85,
+          ph: (k * 0.67 + ai) % 6.283,
+        });
+      }
+      for (let k = 0; k < 12 && lanternList.length < 360; k++) {
+        const a = (k / 12) * Math.PI * 2, rad = 6.2 + (k % 2) * 2.4;
+        const dy = 3.4 - (k % 2) * 0.25;
+        lanternList.push({
+          x: hx + Math.cos(a) * rad, y: hy + Math.sin(a) * rad, dy, z: gy + dy,
+          col: LANTERN_PAL[(ai + k + 2) % LANTERN_PAL.length],
+          ph: (k * 0.85 + ai * 1.3) % 6.283,
         });
       }
     }
+  };
+
+  if (isFest || hoianAnchors.length || kitFronts.some((f) => HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || ""))) {
+    addFrontLanterns();
   }
+  if (hoianAnchors.length && !lanternList.length) addAnchorFallbackLanterns(0);
 
   const ownedGeo = [], ownedMat = [], ownedMesh = [];
   const M4 = new Matrix4(), Q4 = new Quaternion(), P3 = new Vector3(), S3 = new Vector3();
@@ -308,7 +347,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
     poles.frustumCulled = false;
 
     for (let i = 0; i < flagList.length; i++) {
-      const fl = flagList[i], gy = ground(fl.x, fl.y);
+      const fl = flagList[i], gy = surf(fl.x, fl.y);
       P3.set(fl.x, gy + fl.h - 0.35, -fl.y);
       Q4.setFromAxisAngle(new Vector3(0, 1, 0), fl.yaw);
       S3.set(1, 1, 1);
@@ -330,13 +369,22 @@ register("scene", { id: "vfx", order: 978, build(w) {
   }
 
   // 3. Hội An & festival night lanterns (1 draw call)
-  let lanternIm = null;
-  if (lanternList.length) {
-    const geo = new SphereGeometry(0.18, 8, 6);
+  let lanternIm = null, lanternGeo = null, lanternMat = null;
+  let lastLit = NIGHT.uLamps.value, lastSyncX = Infinity, lastSyncY = Infinity;
+  const syncLanternMesh = () => {
+    if (!lanternList.length) return;
+    if (lanternIm) {
+      scene.remove(lanternIm);
+      const mi = ownedMesh.indexOf(lanternIm); if (mi >= 0) ownedMesh.splice(mi, 1);
+      const gi = ownedGeo.indexOf(lanternGeo); if (gi >= 0) ownedGeo.splice(gi, 1);
+      const ti = ownedMat.indexOf(lanternMat); if (ti >= 0) ownedMat.splice(ti, 1);
+      lanternGeo?.dispose(); lanternMat?.dispose();
+    }
+    const geo = lanternGeo = new SphereGeometry(0.18, 8, 6);
     geo.scale(1, 1.25, 1);
     const aCol = new Float32Array(lanternList.length * 3);
     const aPh = new Float32Array(lanternList.length);
-    const mat = preserveGm(new ShaderMaterial({
+    const mat = lanternMat = preserveGm(new ShaderMaterial({
       userData: { gm: { kind: "vfx_lantern", uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uLamps: NIGHT.uLamps } },
       uniforms: UniformsUtils.merge([UniformsLib.fog, { uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uLamps: { value: 0 } }]),
       vertexShader: LANTERN_VERT,
@@ -345,12 +393,12 @@ register("scene", { id: "vfx", order: 978, build(w) {
     }));
     Object.assign(mat.uniforms, { uWindTime: WIND.uWindTime, uWindStrength: WIND.uWindStrength, uLamps: NIGHT.uLamps });
     lanternIm = new InstancedMesh(geo, mat, lanternList.length);
+    lanternIm.name = "vfxLanterns";
     lanternIm.frustumCulled = false;
+    Q4.identity(); S3.set(1, 1, 1);
     for (let i = 0; i < lanternList.length; i++) {
       const L = lanternList[i];
       P3.set(L.x, L.z, -L.y);
-      Q4.identity();
-      S3.set(1, 1, 1);
       M4.compose(P3, Q4, S3);
       lanternIm.setMatrixAt(i, M4);
       aCol.set(L.col, i * 3);
@@ -359,19 +407,63 @@ register("scene", { id: "vfx", order: 978, build(w) {
     geo.setAttribute("aLanternCol", new InstancedBufferAttribute(aCol, 3));
     geo.setAttribute("aPhase", new InstancedBufferAttribute(aPh, 1));
     lanternIm.instanceMatrix.needsUpdate = true;
+    lanternIm.visible = lastLit > 0.02 || hoianAnchors.length > 0;
+    if (w.gpu) { w.gpu.fixGeo?.(geo, lanternIm); lanternIm.material = w.gpu.nodeOf?.(mat, lanternIm) || mat; }
     scene.add(lanternIm);
     ownedGeo.push(geo); ownedMat.push(mat); ownedMesh.push(lanternIm);
+  };
+  syncLanternMesh();
+
+  let disposed = false;
+  if (C?.map && typeof globalThis.fetch === "function") {
+    try {
+      Promise.resolve(loadLandmarks()).then((reg) => {
+        if (disposed || w.disposed || !reg?.landmarks) return;
+        const before = hoianAnchors.length;
+        scanLm(reg.landmarks, true);
+        if (hoianAnchors.length > before) {
+          addAnchorFallbackLanterns(before);
+          syncLanternMesh();
+          lastSyncX = Infinity;
+        }
+      }).catch(() => null);
+    } catch { /* unconfigured headless test without location */ }
   }
 
   return {
+    view(px, py) {
+      if (!lanternIm || !hoianAnchors.length) return;
+      if (Math.hypot(px - lastSyncX, py - lastSyncY) < 8) return;
+      let near = false;
+      for (const [hx, hy] of hoianAnchors) if (Math.hypot(px - hx, py - hy) < 350) { near = true; break; }
+      if (!near) return;
+      lastSyncX = px; lastSyncY = py;
+      let dirty = false;
+      Q4.identity(); S3.set(1, 1, 1);
+      for (let i = 0; i < lanternList.length; i++) {
+        const L = lanternList[i];
+        const ny = surf(L.x, L.y) + (L.dy ?? 3.4);
+        if (Math.abs(ny - L.z) > 0.15) {
+          L.z = ny;
+          P3.set(L.x, L.z, -L.y);
+          M4.compose(P3, Q4, S3);
+          lanternIm.setMatrixAt(i, M4);
+          dirty = true;
+        }
+      }
+      if (dirty) lanternIm.instanceMatrix.needsUpdate = true;
+    },
     setDay(d) {
-      if (lanternIm) lanternIm.visible = (d?.lit ?? NIGHT.uLamps.value) > 0.02 || hoianAnchors.length > 0;
+      lastLit = d?.lit ?? NIGHT.uLamps.value;
+      if (lanternIm) lanternIm.visible = lastLit > 0.02 || hoianAnchors.length > 0;
     },
     dispose() {
+      disposed = true;
       for (const m of ownedMesh) scene.remove(m);
       for (const g of ownedGeo) g.dispose();
       for (const m of ownedMat) m.dispose();
       ownedMesh.length = 0; ownedGeo.length = 0; ownedMat.length = 0;
+      lanternIm = null;
     },
   };
 } });

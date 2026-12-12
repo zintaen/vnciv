@@ -24,6 +24,7 @@ const VERT = ["PHỞ", "CÀ PHÊ", "THUỐC", "VÀNG BẠC", "CƠM", "TÓC", "BI
 const STYLES = [["#b8231e", "#f5d23c", "#ffe08a"], ["#1f4e9a", "#ffffff", "#7fc4ff"], ["#f2f0e8", "#c0281f", "#ff6a5a"], ["#f2c230", "#b8231e", "#fff0a0"],
   ["#1d6b3a", "#ffffff", "#8af0b0"], ["#222222", "#f5d23c", "#ff5a5a"], ["#d9661f", "#ffffff", "#ffd0a0"], ["#e3eef5", "#1f3a6a", "#7fc4ff"]];
 const H = 32, V = 32; // atlas cells: H horizontal (256 × 64 at 1024²), V vertical (64 × 256)
+const WHITE = new Color(1, 1, 1);
 
 /** The sign atlas (a canvas: 4 × 8 horizontal cells over the top half, 16 × 2 vertical ones below). */
 function atlas(size) {
@@ -300,6 +301,7 @@ function signMat(tex) {
       .replace("#include <emissivemap_fragment>", "#ifdef USE_EMISSIVEMAP\nvec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );\ntotalEmissiveRadiance *= emissiveColor.rgb * step( 0.5, vSignFace );\n#endif");
   };
   m.customProgramCacheKey = () => "sign3d";
+  m.userData.gm = { sign: true };
   return m;
 }
 
@@ -307,7 +309,7 @@ function signMat(tex) {
 export function streetClutter({ cap = 2600 } = {}) {
   const tex = atlas(1024), o = new Object3D();
   const lbG = lightboxGeo();
-  const signs = new InstancedMesh(lbG, signMat(tex), cap);
+  const signM = signMat(tex), signs = new InstancedMesh(lbG, signM, cap);
   const rect = new InstancedBufferAttribute(new Float32Array(cap * 4), 4); rect.setUsage(DynamicDrawUsage); lbG.setAttribute("sgR", rect);
   const signBrk = new InstancedMesh(bracketGeo(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.72 }), cap);
   const ac = new InstancedMesh(acGeo(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0.25 }), cap);
@@ -332,7 +334,8 @@ export function streetClutter({ cap = 2600 } = {}) {
   const gateM = new InstancedMesh(gateGeo(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.68 }), cap);
   gateM.instanceColor = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
   const altarM = new InstancedMesh(altarGeo(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.28 }), cap);
-  const altarGlowM = new InstancedMesh(altarGlowGeo(), new MeshLambertMaterial({ vertexColors: true, emissive: new Color("#ff5518"), emissiveIntensity: 0.35 }), cap);
+  const altarGlowMat = new MeshLambertMaterial({ vertexColors: true, emissive: new Color("#ff5518"), emissiveIntensity: 0.35 });
+  const altarGlowM = new InstancedMesh(altarGlowGeo(), altarGlowMat, cap);
   const umbM = new InstancedMesh(umbrellaGeo(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.06 }), cap);
   umbM.instanceColor = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
 
@@ -376,7 +379,7 @@ export function streetClutter({ cap = 2600 } = {}) {
       if (n[3] >= cap) return;
       const i = n[3]++;
       place(laundryM, i, x, y, z, yaw + (seed % 2) * Math.PI, 1, 1, 1);
-      laundryM.setColorAt(i, tint.setRGB(...cols[seed % cols.length]).lerp(new Color(1, 1, 1), 0.5));
+      laundryM.setColorAt(i, tint.setRGB(...cols[seed % cols.length]).lerp(WHITE, 0.5));
     },
     /** Striped shopfront tarp canopy (bạt sọc dứa) extending d metres out from wall at y. */
     tarp(x, y, z, yaw, w, d, seed) {
@@ -420,13 +423,15 @@ export function streetClutter({ cap = 2600 } = {}) {
       });
       rect.needsUpdate = true;
     },
-    /** 0 day … 1 night: shop lightboxes & spirit shrines glow warmly. */
+    /** 0 day … 1 night: shop lightboxes & spirit shrines glow warmly (updates source materials too for WebGPU live()). */
     night(f) {
-      signs.material.emissiveIntensity = f * 0.92;
-      altarGlowM.material.emissiveIntensity = 0.25 + f * 1.45;
+      signM.emissiveIntensity = signs.material.emissiveIntensity = f * 0.92;
+      altarGlowMat.emissiveIntensity = altarGlowM.material.emissiveIntensity = 0.25 + f * 1.45;
     },
     dispose() {
       tex.dispose();
+      signM.dispose();
+      altarGlowMat.dispose();
       for (const m of meshes) { m.geometry.dispose(); m.material.dispose(); m.dispose(); }
     },
   };

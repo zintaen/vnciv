@@ -73,17 +73,20 @@ register("scene", { id: "ground", order: 100, build(w) {
     add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), railG)), flat(-7));
   }
   const water = wmat.uniforms;
+  let dusk3 = 0;
   return {
     update(t) {
       water.t.value = t % 3600;
-      const envT = w.env?.(), wet = RAINU.uWet.value;
+      const envT = w.env?.(), wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
       for (const m of wetMats) {
         const wm = wear(m);
-        if (envT && wm.isMeshStandardMaterial && wm.envMap !== envT) { wm.envMap = envT; wm.needsUpdate = true; }
-        if (wm.isMeshStandardMaterial) wm.envMapIntensity = wet > 0.005 ? 0.15 + 0.75 * wet : 0;
+        if (!wm.isMeshStandardMaterial) continue;
+        if (envT && wm.envMap !== envT) { wm.envMap = envT; wm.needsUpdate = true; }
+        wm.envMapIntensity = wet > 0.005 ? 0.45 + 0.55 * wet : dryEnv;
       }
     },
-    setDay({ night, el, top, mid, hor, sunDir }) {
+    setDay({ night, dusk = 0, el, top, mid, hor, sunDir }) {
+      dusk3 = dusk;
       water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.04 : 1); water.glow.value = night;
       groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
       water.deep.value.set(el < 0 ? "#06131e" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#0b222a" : "#5fae9f");

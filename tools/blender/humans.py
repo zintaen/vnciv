@@ -584,6 +584,7 @@ class Dresser:
         self.inbody = np.zeros(len(V), bool)
         self.inbody[B.body] = True
         self.covered = np.zeros(len(V), bool)
+        self.skin_tuck = np.zeros(len(V), bool)
         self.pieces = []
         R = self.R
         self.y = {k: R[b][1] for k, b in (("neck", "head"), ("shoulder", "upperarm_L"), ("elbow", "forearm_L"), ("wrist", "hand_L"),
@@ -634,17 +635,23 @@ class Dresser:
         if hem_flare:
             a, b, m = hem_flare
             o += m * np.clip((a - P[:, 1]) / (a - b), 0, 1) ** 1.5
-        # the neckline lies on the skin: the offset tapers to a few mm over the last rings (no gap, no visible seam)
+        outer_cov = ([p for p in self.pieces if p.name in ("top", "poncho", "skirt", "robe", "tunic") and p.V[:, 1].min() < self.y["waist"] - 0.08]
+                     if name == "trousers" else [])
+        cov_hem = min((p.V[:, 1].min() for p in outer_cov), default=None)
+        cov_mask = np.clip((P[:, 1] - (cov_hem + 0.005)) / 0.035, 0.0, 1.0) if cov_hem is not None else np.zeros(len(ids))
+        if cov_hem is not None:
+            o = o * (1.0 - cov_mask) + 0.0035 * cov_mask
+        # the neckline lies on the skin: taper moderately while keeping enough clearance above decimated skin chords
         ring = border_rings(len(ids), F, 3)
         neck = V[ids, 1] > self.y["shoulder"] - 0.08
-        o = np.where(neck & (ring < 3), np.minimum(o, 0.0045 + 0.004 * ring), o)
+        o = np.where(neck & (ring < 3), np.minimum(o, 0.0075 + 0.003 * ring), o)
         N = self.N[ids].copy()
         if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
             N[:, 1] *= 0.3
             N /= np.linalg.norm(N, axis=1, keepdims=True)
         P = P + N * o[:, None]
         if smooth:
-            P = relax(P, F, smooth, V[ids], self.N[ids], 0.6 * o)
+            P = relax(P, F, smooth, V[ids], self.N[ids], np.where(cov_mask > 0.3, 0.002, 0.6 * o))
         # the neckline as a smooth line: its edge vertices take the averaged height of the edge at their angle round
         # the neck (the body's quads would otherwise leave a zigzag)
         edge = (ring == 0) & neck
@@ -678,26 +685,82 @@ class Dresser:
             cloth_sim = is_cloth_garment and (flare > 0 or smooth >= 5 or off >= 0.012)
         sol = solidify if (is_cloth_garment or name in ("boots", "collar")) else 0.0
         if "bpy" in sys.modules and (cloth_sim or sol > 0):
-            # Pin borders, shoulders/armholes, and waistbands so draped garments hang cleanly without slipping
+            # Pin borders, shoulders/armholes, waistbands, and covered trouser waist/hips so inner layers do not billow
             pin_w = np.where(ring == 0, 1.0, np.where((P[:, 1] > self.y["shoulder"] - 0.06) | (np.abs(P[:, 1] - self.y["waist"]) < 0.04), 0.9, 0.15))
+            if cov_hem is not None:
+                pin_w = np.where(P[:, 1] > cov_hem + 0.005, 1.0, pin_w)
             ref = cloth_refine(self, P, F, C, W, FU=FU, pin_mask=pin_w, cloth_sim=cloth_sim, solidify=sol,
                                rim_only=True, fold_amp=0.002 if is_cloth_garment else 0.0, floor=floor, src=src, fab=fab)
             P, F, C, W, FU, src = ref["V"], ref["F"], ref["C"], ref["W"], ref["FU"], ref["src"]
         if is_cloth_garment:
             # Enforce minimum normal clearance outside underlying body skin so decimated chords never skin-through
             Vb, Nb = self.V[B.body], self.N[B.body]
-            min_clear = max(0.0085, off * 0.58)
+            min_clear = 0.002 if cov_hem is not None else max(0.0095, off * 0.62)
             for a0 in range(0, len(P), 512):
                 Pa = P[a0:a0 + 512]
                 j = ((Pa[:, None, :] - Vb[None, :, :]) ** 2).sum(2).argmin(1)
                 dist = ((Pa - Vb[j]) * Nb[j]).sum(1)
-                bad = dist < min_clear
+                mc = np.where(Pa[:, 1] > cov_hem + 0.005, 0.0018, max(0.0095, off * 0.62)) if cov_hem is not None else np.full(len(Pa), min_clear)
+                bad = dist < mc
                 if bad.any():
-                    P[a0:a0 + 512][bad] += Nb[j[bad]] * (min_clear - dist[bad])[:, None]
+                    P[a0:a0 + 512][bad] += Nb[j[bad]] * (mc[bad] - dist[bad])[:, None]
+        if outer_cov:
+            # Keep covered inner trousers cleanly inside enclosing outer tunics/skirts (horizontal radial clamp)
+            V_out = np.vstack([op.V for op in outer_cov])
+            y_lo, y_hi = cov_hem + 0.006, max(op.V[:, 1].max() for op in outer_cov) - 0.008
+            for i in range(len(P)):
+                py = P[i, 1]
+                if not (y_lo <= py <= y_hi):
+                    continue
+                band = V_out[np.abs(V_out[:, 1] - py) < 0.032]
+                if len(band) < 6:
+                    continue
+                ctr = band[:, [0, 2]].mean(0)
+                dx, dz = P[i, 0] - ctr[0], P[i, 2] - ctr[1]
+                rp = np.hypot(dx, dz)
+                if rp < 1e-4:
+                    continue
+                ang_p = np.arctan2(dx, dz)
+                ang_b = np.arctan2(band[:, 0] - ctr[0], band[:, 2] - ctr[1])
+                da = np.abs((ang_b - ang_p + np.pi) % (2 * np.pi) - np.pi)
+                near_b = band[da < 0.30]
+                if not len(near_b):
+                    continue
+                r_out = np.hypot(near_b[:, 0] - ctr[0], near_b[:, 2] - ctr[1]).min() - 0.0090
+                if rp > r_out > 0.02:
+                    s = r_out / rp
+                    P[i, 0] = ctr[0] + dx * s
+                    P[i, 2] = ctr[1] + dz * s
+        if name in ("skirt", "apron", "sash", "belt", "vest", "poncho"):
+            inner = [p for p in self.pieces if p.name in ("top", "trousers")]
+            if inner:
+                V_in = np.vstack([ip.V for ip in inner])
+                for i in range(len(P)):
+                    py = P[i, 1]
+                    band = V_in[np.abs(V_in[:, 1] - py) < 0.028]
+                    if len(band) < 6:
+                        continue
+                    ctr = band[:, [0, 2]].mean(0)
+                    dx, dz = P[i, 0] - ctr[0], P[i, 2] - ctr[1]
+                    rp = np.hypot(dx, dz)
+                    if rp < 1e-4:
+                        continue
+                    ang_p = np.arctan2(dx, dz)
+                    ang_b = np.arctan2(band[:, 0] - ctr[0], band[:, 2] - ctr[1])
+                    da = np.abs((ang_b - ang_p + np.pi) % (2 * np.pi) - np.pi)
+                    near_b = band[da < 0.25]
+                    if len(near_b):
+                        r_req = np.hypot(near_b[:, 0] - ctr[0], near_b[:, 2] - ctr[1]).max() + 0.0055
+                        if rp < r_req:
+                            s = r_req / rp
+                            P[i, 0] = ctr[0] + dx * s
+                            P[i, 2] = ctr[1] + dz * s
         pin = np.where(border_rings(len(P), F, 1) == 0, 0.0, 1.0)  # (the edge loop is kept out of decimation: clean hems)
         self.pieces.append(Piece(name, P, F, C, np.full(len(P), tint), W, ratio=ratio, FU=FU, fab=FABRICS.index(fab), src=src, keep=pin))
         if cover:
             self.covered |= erode(mask, B.nbr, 1)
+            if name in ("top", "trousers", "vest", "skirt", "poncho", "robe", "tunic"):
+                self.skin_tuck |= mask
         return ids
 
     def shell(self, name, mask, col, off, tint=0, cover=True, ratio=None, bump=0.0, seed=1):
@@ -824,8 +887,11 @@ class Dresser:
         ids, F = _sub(mask, B.body_faces)
         tint = np.full(len(ids), 3)
         C = self.skin_colors(ids)
-        P = self.V[ids]
-        keep = np.where(P[:, 1] > self.y["neck"], 0.78, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0))
+        P = self.V[ids].copy()
+        tuck = self.skin_tuck[ids] & (P[:, 1] < self.y["neck"] - 0.005)
+        if tuck.any():
+            P[tuck] -= self.N[ids][tuck] * 0.004
+        keep = np.where(P[:, 1] > self.y["neck"], 0.78, np.where(P[:, 1] > self.y["shoulder"] - 0.06, 0.55, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0)))
         flag = erode(self.head_cut(), B.nbr, 1)[ids] * 8
         self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.17, keep=keep, mat=1, FU=body_uv(), src=ids, fabv=flag))
         lid = self.lids()

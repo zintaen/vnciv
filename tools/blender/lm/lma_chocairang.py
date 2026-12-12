@@ -34,7 +34,7 @@ def _vn_hip(w, l, h, curl=0.55):
           note="Cái Răng Floating Market: Mekong wooden merchant ghe fleet with bamboo sào bẹo produce poles & floating pier",
           ao_r=3.0, night="flood", pack="lma-vn-cairang")
 def lma_chocairang(A, L):
-    anchor(A, "cairang", "way/1455066447")
+    anchor(A, "cairang", "point/cairang", at=(0.0, 0.0))
     BEAR = radians(125.0)
     F = frame(BEAR)
     A.front = BEAR

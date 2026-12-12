@@ -39,9 +39,12 @@ register("scene", { id: "post", order: 995, build(w) {
         groundM.color.copy(DAY_GND).lerp(DUSK_GND, dusk).lerp(NIGHT_GND, night);
         envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
         w.facadeMats[MAT.GLASS].envMap = envRT.texture; w.facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
+        const wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
         for (const m of w.wetMats || []) {
           const wm = wear(m);
-          if (wm.isMeshStandardMaterial) { wm.envMap = envRT.texture; wm.envMapIntensity = RAINU.uWet.value > 0.005 ? 0.15 + 0.75 * RAINU.uWet.value : 0; }
+          if (!wm.isMeshStandardMaterial) continue;
+          if (wm.envMap !== envRT.texture) { wm.envMap = envRT.texture; wm.needsUpdate = true; }
+          wm.envMapIntensity = wet > 0.005 ? 0.45 + 0.55 * wet : dryEnv;
         }
       }
     },

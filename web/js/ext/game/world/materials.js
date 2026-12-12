@@ -172,6 +172,7 @@ function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale
 // --- facade atlases: 8 × 8 tiles (a window bay × a storey), row 0 = the ground floor; a second canvas holds the
 // windows lit at night (a seeded share of them, so streets do not light up in a grid); paired PBR normal + (windowMask,
 // roughness, metalness) maps drive MeshStandardMaterial + tangent-space Interior Mapping on the "real" look tier. ---
+let facadeH = null, bakeBuf = null;
 function detachTexData(tex) {
   tex.onUpdate = null;
   if (tex.image?.data) { free(tex.image.data); tex.image.data = null; }
@@ -183,24 +184,26 @@ function linkFacadeDispose(map, getBuilt) {
   });
 }
 function facade(kind, px, seed) {
-  const S = px * 8, c = document.createElement("canvas"), l = document.createElement("canvas");
-  c.width = c.height = l.width = l.height = S;
+  const pxDraw = kind === "shop" ? px : Math.min(px, 128), S = pxDraw * 8, pxLit = Math.min(pxDraw, 128), SL = pxLit * 8, ql = pxLit / 32;
+  const c = document.createElement("canvas"), l = document.createElement("canvas");
+  c.width = c.height = S; l.width = l.height = SL;
   const x = c.getContext("2d"), y = l.getContext("2d");
   const r = rng(seed);
-  y.fillStyle = "#000"; y.fillRect(0, 0, S, S);
+  y.fillStyle = "#000"; y.fillRect(0, 0, SL, SL);
   const baseRough = kind === "glass" ? 0.38 : kind === "plain" ? 0.90 : 0.84;
-  const q = px / 32; // drawn on a 32-unit tile
+  const q = pxDraw / 32; // drawn on a 32-unit tile
   const ops = [];
   const setBox = (X, Y, a, b, w, h, hVal, winMask, rough, metal) => {
     ops.push(X, Y, a, b, w, h, hVal ?? -1, winMask ?? -1, rough ?? -1, metal ?? -1);
   };
   for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
-    const X = col * px, Y = (7 - row) * px; // canvas y down; texture v up
+    const X = col * pxDraw, Y = (7 - row) * pxDraw; // canvas y down; texture v up
+    const XL = col * pxLit, YL = (7 - row) * pxLit;
     const R = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(X + a * q, Y + b * q, w * q, h * q); };
     const C = (cx, cy, rad, f) => {
       x.fillStyle = f; x.beginPath(); x.arc(X + cx * q, Y + cy * q, rad * q, 0, 6.2832); x.fill();
     };
-    const lit = (a, b, w, h, on) => { if (on) { const v = r(); y.fillStyle = v < 0.2 ? "#ffd7a0" : v < 0.55 ? "#ffbf6a" : v < 0.8 ? "#d99a55" : "#a87443"; y.fillRect(X + a * q, Y + b * q, w * q, h * q); } }; // (bright, warm, curtained, dim: one draw of the seed as before)
+    const lit = (a, b, w, h, on) => { if (on) { const v = r(); y.fillStyle = v < 0.2 ? "#ffd7a0" : v < 0.55 ? "#ffbf6a" : v < 0.8 ? "#d99a55" : "#a87443"; y.fillRect(XL + a * ql, YL + b * ql, w * ql, h * ql); } }; // (bright, warm, curtained, dim: one draw of the seed as before)
     const mottle = (baseCol, nPatches = 4) => {
       R(0, 0, 32, 32, baseCol);
       for (let m = 0; m < nPatches; m++) {
@@ -216,14 +219,14 @@ function facade(kind, px, seed) {
       if (row !== 0) return;
       for (let k = 0; k < 8; k++) {
         const bx = k * 4, bh = 2.5 + r() * 4.5;
-        R(bx, 32 - bh, 4, bh, r() < 0.55 ? "rgba(72,76,56,0.14)" : "rgba(88,78,62,0.12)");
+        R(bx, 32 - bh, 4, bh, r() < 0.55 ? "rgba(72,76,56,0.11)" : "rgba(88,78,62,0.10)");
         setBox(X, Y, bx, 32 - bh, 4, bh, 0.51, 0, 0.94, 0);
       }
-      R(0, 30.2, 32, 1.8, "rgba(58,62,44,0.18)");
+      R(0, 30.2, 32, 1.8, "rgba(58,62,44,0.14)");
     };
     const night = r() < (kind === "glass" ? 0.42 : 0.5);
     if (kind === "shop") { // a nhà ống front: one tile = the whole width of the house
-      mottle("#f5f0e5", 5);
+      mottle("#f6f1e6", 5);
       setBox(X, Y, 0, 30, 32, 2, 0.46, 0, 0.88, 0);
       if (row === 0) { // the shop: an open front or a rolled shutter, under the awning line
         R(0, 7.2, 32, 1.8, "#d9d1c2"); setBox(X, Y, 0, 7.2, 32, 1.8, 0.78, 0, 0.84, 0);
@@ -355,7 +358,7 @@ function facade(kind, px, seed) {
       }
       R(0, 30, 32, 2, "#cfc7b7"); setBox(X, Y, 0, 30, 32, 2, 0.44, 0, 0.92, 0);
     } else if (kind === "house") { // low houses and villas: shuttered windows, a door on the ground floor
-      mottle("#f5f0e5", 4);
+      mottle("#f6f1e6", 4);
       if (row === 0 && col % 3 === 0) {
         R(9, 6.5, 14, 1.5, "#dfd7c4"); setBox(X, Y, 9, 6.5, 14, 1.5, 0.78, 0, 0.84, 0);
         R(10, 8, 12, 24, "#6b4a2e"); setBox(X, Y, 10, 8, 12, 24, 0.44, 0, 0.66, 0);
@@ -425,36 +428,43 @@ function facade(kind, px, seed) {
       R(18, 14.5, 8, 3, "rgba(255,255,255,0.09)");
     }
   }
-  const t = (cv, cs = SRGBColorSpace) => {
+  const t = (cv, cs = SRGBColorSpace, sz = S) => {
     const tx = new CanvasTexture(cv);
     tx.wrapS = tx.wrapT = RepeatWrapping;
     if (cs) tx.colorSpace = cs;
     tx.anisotropy = 4;
+    tx.onUpdate = () => {
+      tx.onUpdate = null;
+      if (cv.width) { tx.image = { width: sz, height: sz }; cv.width = cv.height = 0; }
+    };
     return tx;
   };
   let builtPbr = null;
   const ensurePbr = () => {
     if (builtPbr) return builtPbr;
-    const H = new Float32Array(S * S);
-    const pD = new Uint8Array(S * S * 4);
+    const pbrPx = kind === "shop" ? Math.min(px, 128) : kind === "glass" ? Math.min(px, 32) : Math.min(px, 64);
+    const SP = pbrPx * 8, qp = pbrPx / 32, ps = SP / S, total = SP * SP;
+    if (!facadeH || facadeH.length < total) facadeH = new Uint8Array(total);
+    const H = facadeH.subarray(0, total);
+    const pD = new Uint8Array(total * 4);
     const br = Math.round(baseRough * 255);
     // Small 64x64 tileable plaster micro-grain for crisp stucco/lime-wash normal relief at 128-256 px/tile
-    const GN = 64, gH = new Float32Array(GN * GN), gR = new Int8Array(GN * GN);
+    const GN = 64, gH = new Uint8Array(GN * GN), gR = new Int8Array(GN * GN);
     const grng = rng(seed + 77);
     for (let i = 0; i < GN * GN; i++) {
       const v = grng() - 0.5;
-      gH[i] = 0.55 + v * 0.032;
+      gH[i] = Math.round((0.55 + v * 0.032) * 255);
       gR[i] = Math.round(v * 18);
     }
     if (kind === "glass") {
-      H.fill(0.55);
-      for (let i = 0; i < S * S; i++) { pD[i * 4 + 1] = br; pD[i * 4 + 3] = 255; }
+      H.fill(140);
+      for (let i = 0; i < total; i++) { pD[i * 4 + 1] = br; pD[i * 4 + 3] = 255; }
     } else {
-      for (let py = 0; py < S; py++) {
-        const gy = (py & 63) * GN, outRow = (S - 1 - py) * S;
-        for (let px2 = 0; px2 < S; px2++) {
+      for (let py = 0; py < SP; py++) {
+        const gy = (py & 63) * GN, outRow = (SP - 1 - py) * SP;
+        for (let px2 = 0; px2 < SP; px2++) {
           const gi = gy + (px2 & 63);
-          H[py * S + px2] = gH[gi];
+          H[py * SP + px2] = gH[gi];
           const o = (outRow + px2) * 4;
           pD[o + 1] = Math.max(20, Math.min(250, br + gR[gi]));
           pD[o + 3] = 255;
@@ -462,17 +472,18 @@ function facade(kind, px, seed) {
       }
     }
     for (let k = 0; k < ops.length; k += 10) {
-      const X = ops[k], Y = ops[k + 1], a = ops[k + 2], b = ops[k + 3], w = ops[k + 4], h = ops[k + 5];
+      const X = ops[k] * ps, Y = ops[k + 1] * ps, a = ops[k + 2], b = ops[k + 3], w = ops[k + 4], h = ops[k + 5];
       const hVal = ops[k + 6], winMask = ops[k + 7], rough = ops[k + 8], metal = ops[k + 9];
-      const x0 = Math.max(0, Math.floor(X + a * q)), y0 = Math.max(0, Math.floor(Y + b * q));
-      const x1 = Math.min(S, Math.ceil(X + (a + w) * q)), y1 = Math.min(S, Math.ceil(Y + (b + h) * q));
+      const x0 = Math.max(0, Math.floor(X + a * qp)), y0 = Math.max(0, Math.floor(Y + b * qp));
+      const x1 = Math.min(SP, Math.ceil(X + (a + w) * qp)), y1 = Math.min(SP, Math.ceil(Y + (b + h) * qp));
+      const hv = hVal >= 0 ? Math.round(hVal * 255) : -1;
       const rm = winMask >= 0 ? Math.round(winMask * 255) : -1;
       const rg = rough >= 0 ? Math.round(rough * 255) : -1;
       const mt = metal >= 0 ? Math.round(metal * 255) : -1;
       for (let py = y0; py < y1; py++) {
-        const outRow = (S - 1 - py) * S;
+        const outRow = (SP - 1 - py) * SP;
         for (let px2 = x0; px2 < x1; px2++) {
-          if (hVal >= 0) H[py * S + px2] = hVal;
+          if (hv >= 0) H[py * SP + px2] = hv;
           const o = (outRow + px2) * 4;
           if (rm >= 0) pD[o] = rm;
           if (rg >= 0) pD[o + 1] = rg;
@@ -481,13 +492,13 @@ function facade(kind, px, seed) {
       }
     }
     ops.length = 0;
-    const nD = new Uint8Array(S * S * 4), str = 3.2;
-    for (let py = 0; py < S; py++) {
-      const ym = (py - 1 + S) % S, yp = (py + 1) % S, outRow = (S - 1 - py) * S;
-      for (let px2 = 0; px2 < S; px2++) {
-        const xm = (px2 - 1 + S) % S, xp = (px2 + 1) % S;
-        const dx = (H[py * S + xp] - H[py * S + xm]) * 0.5 * str;
-        const dy = (H[yp * S + px2] - H[ym * S + px2]) * 0.5 * str;
+    const nD = new Uint8Array(total * 4), str = 3.2 * (0.5 / 255);
+    for (let py = 0; py < SP; py++) {
+      const ym = (py - 1 + SP) % SP, yp = (py + 1) % SP, outRow = (SP - 1 - py) * SP;
+      for (let px2 = 0; px2 < SP; px2++) {
+        const xm = (px2 - 1 + SP) % SP, xp = (px2 + 1) % SP;
+        const dx = (H[py * SP + xp] - H[py * SP + xm]) * str;
+        const dy = (H[yp * SP + px2] - H[ym * SP + px2]) * str;
         const inv = 1 / Math.hypot(dx, dy, 1);
         const o = (outRow + px2) * 4;
         nD[o] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
@@ -496,9 +507,8 @@ function facade(kind, px, seed) {
         nD[o + 3] = 255;
       }
     }
-    free(H);
     const dt = (d) => {
-      const tx = new DataTexture(d, S, S);
+      const tx = new DataTexture(d, SP, SP);
       tx.wrapS = tx.wrapT = RepeatWrapping;
       tx.generateMipmaps = true;
       tx.minFilter = LinearMipmapLinearFilter;
@@ -513,7 +523,7 @@ function facade(kind, px, seed) {
     map.userData.facadePbr = builtPbr.pbr;
     return builtPbr;
   };
-  const map = t(c, SRGBColorSpace), litTex = t(l, SRGBColorSpace);
+  const map = t(c, SRGBColorSpace, S), litTex = t(l, SRGBColorSpace, SL);
   map.userData.facadePbrInit = ensurePbr;
   map.userData.facadeKind = kind;
   linkFacadeDispose(map, () => builtPbr);
@@ -864,18 +874,26 @@ function groundBake(C, rows, half, N) {
   const x = cv.getContext("2d", { willReadFrequently: true });
   const P = (px, py) => [(px + half) / m, (half - py) / m];
   const path = (row, from, close) => { x.beginPath(); for (let i = from; i + 1 < row.length; i += 2) { const [a, b] = P(row[i], row[i + 1]); if (i === from) x.moveTo(a, b); else x.lineTo(a, b); } if (close) x.closePath(); };
-  const layer = (draw) => { x.fillStyle = "#fff"; x.fillRect(0, 0, N, N); x.fillStyle = x.strokeStyle = "#000"; x.lineCap = x.lineJoin = "round"; draw(); const d = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] / 255; return o; };
-  const foot = layer(() => { for (const row of rows) { path(row, 2, true); x.fill(); } });
-  const near = layer(() => { for (const row of rows) { path(row, 2, true); x.fill(); } for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); } for (const p of C.parks || []) { path(p, 0, true); x.fill(); } });
-  const dry = layer(() => { for (const w of C.water || []) { path(w, 0, true); x.fill(); } for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); } if (C.land?.length) { x.fillStyle = "#fff"; for (const l of C.land) { path(l, 0, true); x.fill(); } } });
-  if (C.base === "sea" && !C.land?.length) dry.fill(0);
-  blur(foot, N, Math.max(1, Math.round(2.5 / m))); blur(near, N, Math.max(1, Math.round(9 / m))); blur(dry, N, Math.max(1, Math.round(14 / m)));
+  if (!bakeBuf || bakeBuf.length < N * N) bakeBuf = new Float32Array(N * N);
+  const o = bakeBuf.subarray(0, N * N);
   const data = new Uint8Array(N * N * 4);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // texture row 0 = the south edge
-    const s = (N - 1 - j) * N + i, d = (j * N + i) * 4;
-    data[d] = foot[s] * 255; data[d + 1] = near[s] * 255; data[d + 2] = dry[s] * 255; data[d + 3] = 255;
-  }
-  free(foot); free(near); free(dry);
+  const packLayer = (ch, rad, draw, skipDraw = false) => {
+    if (skipDraw) o.fill(0);
+    else {
+      x.fillStyle = "#fff"; x.fillRect(0, 0, N, N); x.fillStyle = x.strokeStyle = "#000"; x.lineCap = x.lineJoin = "round"; draw();
+      const d = x.getImageData(0, 0, N, N).data;
+      for (let i = 0; i < o.length; i++) o[i] = d[i * 4] / 255;
+    }
+    blur(o, N, rad);
+    for (let j = 0; j < N; j++) {
+      const srcRow = (N - 1 - j) * N, dstRow = j * N * 4;
+      for (let i = 0; i < N; i++) data[dstRow + i * 4 + ch] = o[srcRow + i] * 255;
+    }
+  };
+  packLayer(0, Math.max(1, Math.round(2.5 / m)), () => { for (const row of rows) { path(row, 2, true); x.fill(); } });
+  packLayer(1, Math.max(1, Math.round(9 / m)), () => { for (const row of rows) { path(row, 2, true); x.fill(); } for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); } for (const p of C.parks || []) { path(p, 0, true); x.fill(); } });
+  packLayer(2, Math.max(1, Math.round(14 / m)), () => { for (const w of C.water || []) { path(w, 0, true); x.fill(); } for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); } if (C.land?.length) { x.fillStyle = "#fff"; for (const l of C.land) { path(l, 0, true); x.fill(); } } }, C.base === "sea" && !C.land?.length);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
   cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
@@ -955,20 +973,28 @@ async function loadTextures(renderer, clean = false) {
     }).catch((e) => console.warn("game: texture", name, kind, e))));
     return out;
   }
+  const CLEAN_SET = new Set(CLEAN_NAMES);
   const releaseCpu = (t, closeBitmap) => {
     t.onUpdate = () => {
-      if (t.isCompressedTexture) t.mipmaps = [];
+      if (closeBitmap && t.isCompressedTexture) t.mipmaps = [];
       else if (closeBitmap && t.image) { const { width, height } = t.image; t.image.close?.(); t.image = { width, height }; }
       t.onUpdate = null;
     };
   };
   if (!worldPbrCache) {
-    worldPbrCache = Promise.all(detailFiles(ktx, false).map(([name, kind, file]) => fetchOne(name, kind, file).then((t) => {
-      if (kind !== "albedo") releaseCpu(t, true);
-      else releaseCpu(t, false);
-      WORLD_PBR[name][kind].value = t;
-      return [name, kind, t];
-    }).catch((e) => { console.warn("game: texture", name, kind, e); return null; }))).then((rows) => {
+    const files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
+    let fi = 0;
+    worldPbrCache = Promise.all(Array.from({ length: 3 }, async () => {
+      while (fi < files.length) {
+        const idx = fi++, [name, kind, file] = files[idx];
+        try {
+          const t = await fetchOne(name, kind, file);
+          if (kind !== "albedo" || !CLEAN_SET.has(name)) releaseCpu(t, true);
+          WORLD_PBR[name][kind].value = t;
+          rows[idx] = [name, kind, t];
+        } catch (e) { console.warn("game: texture", name, kind, e); }
+      }
+    })).then(() => {
       if (rows.some(Boolean)) WORLD_PBR.on.value = 1;
       return rows;
     });

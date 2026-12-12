@@ -121,9 +121,9 @@
     "key": "Chợ nổi Cái Răng",
     "id": "vn:cho-noi-cai-rang",
     "front": 2.1817,
-    "osm": "way/1455066447",
-    "lon": 105.7447775,
-    "lat": 10.0028442
+    "osm": "point/cairang",
+    "lon": 105.74501,
+    "lat": 10.00316
    },
    "materials": {
     "cr_bamboo": [

@@ -1,7 +1,7 @@
 # --- Chùa Dơi (Mahatup Pagoda / Chùa Mã Tộc, Sóc Trăng, 1569) -------------------------------------------------------
-# Measured: Wikidata Q10748406, OpenStreetMap way/669125218 (Chùa Mahatup វត្តសេរីតេជោមហាទប់, centroid 105.97189, 9.57864,
-# compound 224 × 182 m; road 99.6 m, water 38.8 m). Modelled Preah Vihear (Chính điện) + colonnade terrace + 4 corner
-# Khmer chedi stupas within ~38 × 30 m centered at origin (0, 0).
+# Measured: Wikidata Q10748406, OpenStreetMap way/669125230 (main Khmer Preah Vihear building inside Chùa Mahatup /
+# Chùa Dơi compound way/669125218; 29.7 × 28.8 m at axis 163.3°, front ENE 73.3°, road 60.5 m, water 80.4 m).
+# Modelled Preah Vihear (Chính điện) + colonnade terrace + 4 corner Khmer chedi stupas on way/669125230.
 # Visual & architectural features (Khmer Theravada style): 3-tier carved stone terrace with Naga stair balustrades,
 # red-ochre/cream walls with golden stucco reliefs (highland:phu_dieu_khmer), tapered colonnade pillars with gilded
 # Garuda brackets (heritage:son_thep_vang), triple overlapping stepped Khmer saddle roofs (highland:ngoi_khmer) with
@@ -23,8 +23,9 @@ def _mansard(w0, l0, h, w1, l1):
           note="Chùa Dơi (Mahatup Pagoda): Khmer Theravada vihara, Naga stairs, triple-tier roof, corner chedi stupas",
           ao_r=3.5, night="flood", pack="lma-vn-soctrang")
 def lma_chuakhmer(A, L):
-    anchor(A, "chuadoi", "way/669125218")
-    BEAR = radians(115.0)
+    c = anchor(A, "chuadoi", "way/669125230")
+    out = rel(way("chuadoi", "way/669125230"), c)
+    BEAR = radians(73.3)
     F = frame(BEAR)
     A.front = BEAR
 
@@ -45,37 +46,37 @@ def lma_chuakhmer(A, L):
     def add_t(part, c, band, m=None, sheet="highland", tile=None):
         A.add_trim(part, c, band, F @ (m if m is not None else M()), sheet=sheet, tile=tile)
 
-    # --- Stepped Stone Foundation Terrace & Courtyard Apron ---
-    add_t(box(36.0, 0.16, 28.0), pave, "sa_thach_cham", M(0, 0.04, 0), sheet="highland")
+    # --- Stepped Stone Foundation Terrace & Courtyard Apron (exact OSM way/669125230 footprint) ---
+    A.add_trim(prism(to3(out), 0.16, 0.0), pave, "sa_thach_cham", sheet="highland")
     # Tier 1 & Tier 2 stepped podium (y = 0 -> 1.85 m)
-    add_t(box(28.0, 0.90, 20.0), stone, "be_da_cham", M(0, 0.45, 0), sheet="heritage")
-    add_t(box(25.6, 0.95, 17.6), relief, "phu_dieu_khmer_band", M(0, 1.375, 0), sheet="highland")
-    add_t(box(25.2, 0.15, 17.2), sand, "sa_thach_cham", M(0, 1.88, 0), sheet="highland")
+    add_t(box(26.8, 0.90, 24.4), stone, "be_da_cham", M(0, 0.45, 0), sheet="heritage")
+    add_t(box(24.6, 0.95, 22.0), relief, "phu_dieu_khmer_band", M(0, 1.375, 0), sheet="highland")
+    add_t(box(24.2, 0.15, 21.6), sand, "sa_thach_cham", M(0, 1.88, 0), sheet="highland")
     H0 = 1.95
 
     # Ceremonial East/West staircases (+Z front and -Z rear) with sculpted multi-headed Naga balustrades
     for sz in (-1.0, 1.0):
         for s in range(6):
             sy = 0.15 + s * 0.30
-            add_t(box(4.8, 0.30, 0.65), stone, "be_da_cham", M(0, sy, sz * (10.4 - s * 0.48)), sheet="heritage")
+            add_t(box(4.8, 0.30, 0.65), stone, "be_da_cham", M(0, sy, sz * (12.8 - s * 0.48)), sheet="heritage")
         # Pair of Naga side walls + 7-headed Naga fan hoods at foot
         for sx in (-2.55, 2.55):
-            add_t(box(0.45, 0.85, 3.2), relief, "phu_dieu_khmer", M(sx, 0.85, sz * 9.3), sheet="highland")
-            add_t(cyl(0.75, 0.75, 0.25, 10), gold, "son_thep_vang", M(sx, 1.15, sz * 11.0, radians(90), 0, 0), sheet="heritage")
-            add(sphere(0.24, 7), lamp_c, M(sx, 1.85, sz * 11.0))
+            add_t(box(0.45, 0.85, 3.2), relief, "phu_dieu_khmer", M(sx, 0.85, sz * 11.7), sheet="highland")
+            add_t(cyl(0.75, 0.75, 0.25, 10), gold, "son_thep_vang", M(sx, 1.15, sz * 13.4, radians(90), 0, 0), sheet="heritage")
+            add(sphere(0.24, 7), lamp_c, M(sx, 1.85, sz * 13.4))
 
     # --- Peristyle Colonnade (8 × 5 tapered octagonal pillars around the Preah Vihear hall) ---
     pxs = [-10.8 + i * (21.6 / 7) for i in range(8)]
-    pzs = [-7.2, 7.2]
+    pzs = [-8.4, 8.4]
     # Plus front/rear end-bay pillars
-    cols_xy = [(x, z) for x in pxs for z in pzs] + [(-10.8, -3.6), (-10.8, 3.6), (10.8, -3.6), (10.8, 3.6)]
+    cols_xy = [(x, z) for x in pxs for z in pzs] + [(-10.8, -4.2), (-10.8, 4.2), (10.8, -4.2), (10.8, 4.2)]
     for cx, cz in cols_xy:
         add_t(cyl(0.26, 0.26, 4.8, 8), relief, "phu_dieu_khmer", M(cx, H0 + 2.4, cz), sheet="highland")
         # Gilded Garuda/Kinnari angled strut bracket
         add_t(box(0.32, 0.95, 0.55), gold, "son_thep_vang", M(cx, H0 + 4.35, cz), sheet="heritage")
 
-    # --- Main Preah Vihear Cellar Hall (16.4 × 10.6 m, H = 5.4 m) ---
-    HW, HL, HH = 8.2, 5.3, 5.2
+    # --- Main Preah Vihear Cellar Hall (16.4 × 12.4 m, H = 5.2 m) ---
+    HW, HL, HH = 8.2, 6.2, 5.2
     add_t(box(HW * 2, HH, HL * 2), wall_c, "tuong_vang_kem", M(0, H0 + HH / 2, 0), sheet="indochine")
     # Molded frieze belt & plinth
     add_t(box(HW * 2 + 0.3, 0.65, HL * 2 + 0.3), relief, "phu_dieu_khmer_band", M(0, H0 + HH - 0.35, 0), sheet="highland")
@@ -95,12 +96,12 @@ def lma_chuakhmer(A, L):
 
     # --- Iconic Triple-Tiered Steep Khmer Roof + Upturned Chofa Horns + Central Prasat Spire ---
     R0 = H0 + HH
-    # Lower veranda colonnade skirt roof (covering perimeter gallery 22.8 × 15.6 m)
-    add_t(_mansard(23.2, 16.0, 2.2, 16.2, 9.6), roof_c, "ngoi_khmer", M(0, R0 - 0.55, 0), sheet="highland")
-    # Middle tier gable roof (18.6 m long along X × 11.6 m along Z, rising 3.4 m)
-    add_t(_gable(11.6, 18.6, 3.4), roof_c, "ngoi_khmer", M(0, R0 + 1.35, 0, 0, radians(90), 0), sheet="highland")
-    # Top steep tier gable roof (14.6 m long along X × 7.8 m along Z, rising 3.8 m)
-    add_t(_gable(7.8, 14.6, 3.8), roof_c, "ngoi_khmer", M(0, R0 + 3.25, 0, 0, radians(90), 0), sheet="highland")
+    # Lower veranda colonnade skirt roof (covering perimeter gallery 23.2 × 18.4 m)
+    add_t(_mansard(23.2, 18.4, 2.2, 16.2, 11.4), roof_c, "ngoi_khmer", M(0, R0 - 0.55, 0), sheet="highland")
+    # Middle tier gable roof (18.6 m long along X × 13.4 m along Z, rising 3.4 m)
+    add_t(_gable(13.4, 18.6, 3.4), roof_c, "ngoi_khmer", M(0, R0 + 1.35, 0, 0, radians(90), 0), sheet="highland")
+    # Top steep tier gable roof (14.6 m long along X × 9.6 m along Z, rising 3.8 m)
+    add_t(_gable(9.6, 14.6, 3.8), roof_c, "ngoi_khmer", M(0, R0 + 3.25, 0, 0, radians(90), 0), sheet="highland")
 
     # Ornate gilded Chofa ridge gables & upturned Naga horn tips at East & West ends
     for sx in (-1.0, 1.0):
@@ -121,7 +122,7 @@ def lma_chuakhmer(A, L):
     # --- Four Corner Bell-Shaped Khmer Chedi Stupas on Terrace Corners ---
     for sx in (-1.0, 1.0):
         for sz in (-1.0, 1.0):
-            cx, cz = sx * 12.2, sz * 8.4
+            cx, cz = sx * 11.2, sz * 10.6
             add_t(box(2.6, 1.1, 2.6), sand, "sa_thach_cham", M(cx, 0.55, cz), sheet="highland")
             add_t(box(2.1, 0.9, 2.1), relief, "phu_dieu_khmer_band", M(cx, 1.55, cz), sheet="highland")
             add_t(cyl(0.78, 0.78, 1.3, 12), gold, "son_thep_vang", M(cx, 2.65, cz), sheet="heritage")

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-soctrang.glb.gz",
-  "bytes": 52278,
-  "glb_bytes": 212944,
+  "bytes": 52002,
+  "glb_bytes": 213816,
   "assets": [
    "lma_chuakhmer"
   ]
@@ -11,63 +11,59 @@
   "lma_chuakhmer": {
    "pack": "lma-vn-soctrang",
    "size": [
-    40.59,
-    19.89,
-    44.46
+    36.12,
+    19.85,
+    35.93
    ],
    "min": [
-    -20.295,
-    -0.04,
-    -22.23
+    -17.987,
+    0.0,
+    -17.721
    ],
    "foot": [
     [
-     -12.9,
-     -7.5
-    ],
-    [
-     -12.9,
-     -7.6
-    ],
-    [
-     2.4,
-     -14.7
-    ],
-    [
-     2.5,
-     -14.8
-    ],
-    [
-     2.6,
-     -14.7
-    ],
-    [
-     12.9,
-     7.4
-    ],
-    [
-     12.9,
-     7.6
-    ],
-    [
-     12.8,
+     -13.5,
      7.7
     ],
     [
-     -2.4,
-     14.8
+     -7.1,
+     -13.9
     ],
     [
-     -2.6,
-     14.7
+     -6.9,
+     -13.9
     ],
     [
-     -2.6,
-     14.6
+     13.4,
+     -7.8
+    ],
+    [
+     13.5,
+     -7.8
+    ],
+    [
+     13.5,
+     -7.6
+    ],
+    [
+     7.1,
+     13.8
+    ],
+    [
+     7.0,
+     13.9
+    ],
+    [
+     6.9,
+     13.9
+    ],
+    [
+     -13.5,
+     7.8
     ]
    ],
-   "verts": 4329,
-   "tris": 2828,
+   "verts": 4347,
+   "tris": 2836,
    "tint": [],
    "note": "Chùa Dơi (Mahatup Pagoda): Khmer Theravada vihara, Naga stairs, triple-tier roof, corner chedi stupas",
    "lod": 0,
@@ -76,10 +72,10 @@
     "scene": null,
     "key": "Q10748406",
     "id": "vn:q10748406",
-    "front": 2.0071,
-    "osm": "way/669125218",
-    "lon": 105.9723974,
-    "lat": 9.5788549
+    "front": 1.2793,
+    "osm": "way/669125230",
+    "lon": 105.9719943,
+    "lat": 9.5788548
    },
    "materials": {
     "kh_gold": [
@@ -151,38 +147,38 @@
    "pack": "lma-vn-soctrang",
    "kind": "kit",
    "class": "landmark",
-   "radius": 24.878,
+   "radius": 23.122,
    "lods": [
     {
      "level": 0,
      "file": "lma-vn-soctrang.glb.gz",
-     "tris": 2828,
-     "verts": 4329,
-     "bytes": 52278,
+     "tris": 2836,
+     "verts": 4347,
+     "bytes": 52002,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-soctrang-l1.glb.gz",
-     "tris": 1414,
-     "verts": 2851,
-     "bytes": 45288,
+     "tris": 1524,
+     "verts": 3119,
+     "bytes": 50519,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-soctrang-l2.glb.gz",
-     "tris": 828,
-     "verts": 1702,
-     "bytes": 27776,
+     "tris": 972,
+     "verts": 2022,
+     "bytes": 34551,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-soctrang-l3.glb.gz",
-     "tris": 124,
-     "verts": 252,
-     "bytes": 5217,
+     "tris": 132,
+     "verts": 264,
+     "bytes": 5674,
      "screen": 0
     }
    ]

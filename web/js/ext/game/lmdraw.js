@@ -403,10 +403,14 @@ if (uSfOn > 0.5) {
   bool sfTon = vSfU.x > 500.0;
   vec2 sfQ = sfTon ? vec2(vSfU.y, vSfU.x - 1000.0) / ${t1} : vSfU / ${t0};
   vec2 dqX = dFdx(sfQ), dqY = dFdy(sfQ);
-  vec3 sfA = (sfTon ? textureGrad(uSfAltAlb, sfQ, dqX, dqY).rgb : textureGrad(uSfAlb, sfQ, dqX, dqY).rgb) / 0.925;
   vec3 sfB = sfTon ? textureGrad(uSfAltNrm, sfQ, dqX, dqY).rgb : textureGrad(uSfNrm, sfQ, dqX, dqY).rgb;
   vec3 sfOrm = sfTon ? textureGrad(uSfAltOrm, sfQ, dqX, dqY).rgb : textureGrad(uSfOrm, sfQ, dqX, dqY).rgb;
-  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.45), 0.90);
+#ifdef USE_MAP
+  diffuseColor.rgb *= mix(1.0, sfOrm.r, 0.25);
+#else
+  vec3 sfA = (sfTon ? textureGrad(uSfAltAlb, sfQ, dqX, dqY).rgb : textureGrad(uSfAlb, sfQ, dqX, dqY).rgb) / 0.842;
+  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.35), 0.90);
+#endif
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP);
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * dqX.x + c1 * dqY.x, sfB2 = c2 * dqX.y + c1 * dqY.y;
   float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
@@ -422,15 +426,19 @@ if (uSfOn > 0.5) {
 if (uSfOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
   vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${t0};
-  vec3 sfA = texture2D(uSfAlb, sfQ).rgb / 0.925;
   vec3 sfB = texture2D(uSfNrm, sfQ).rgb;
   vec3 sfOrm = texture2D(uSfOrm, sfQ).rgb;
-  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.45), 0.88);
+#ifdef USE_MAP
+  diffuseColor.rgb *= mix(1.0, sfOrm.r, 0.25);
+#else
+  vec3 sfA = texture2D(uSfAlb, sfQ).rgb / 0.842;
+  diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.35), 0.88);
+#endif
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
   float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
   vec3 sfW = normalize(sfN + 0.82 * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
-  float sfR = sfOrm.g;
+  float sfR = ${isRoad ? "mix(0.86, 0.96, clamp((sfOrm.g - 0.55) / 0.40, 0.0, 1.0))" : "sfOrm.g"};
   ${isRoad ? `if (uWet > 0.005) {
     float sfPn = lmFbm(vSfP.xz * 0.16) * 0.65 + lmFbm(vSfP.xz * 0.47 + 5.3) * 0.35;
     float sfDamp = smoothstep(0.0, 0.35, uWet);

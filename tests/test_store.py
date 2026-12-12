@@ -191,6 +191,38 @@ class WebBinariesTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 store.web_pull(root, get=lambda u: b"tampered")
 
+    def test_scan_disk_gitignore_and_prune(self):
+        """Auto web_scan discovers .gitignore'd >= WEB_MIN files on disk, keeps R2-stripped .gitignore entries, and prunes obsolete deleted ones."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data").mkdir()
+            (root / "web/assets/game/tex").mkdir(parents=True)
+            ignored_new = root / "web/assets/game/tex/trim_new.ktx2"
+            small_new = root / "web/assets/game/tex/tiny.webp"
+            body_new = os.urandom(store.WEB_MIN + 42)
+            ignored_new.write_bytes(body_new)
+            small_new.write_bytes(b"small")
+
+            # Seed .gitignore with ignored_new and a missing R2-hosted file (cdn_only), plus obsolete entry only in old manifest
+            (root / ".gitignore").write_text(
+                "/web/assets/game/tex/trim_new.ktx2\n"
+                "/web/assets/game/cdn_only.glb.gz\n"
+            )
+            (root / "data/web-assets.json").write_text(json.dumps({
+                "cdn": store.WEB_CDN,
+                "files": {
+                    "web/assets/game/cdn_only.glb.gz": {"sha256": "a" * 64, "bytes": store.WEB_MIN + 10, "name": "a" * 20 + ".glb.gz"},
+                    "web/assets/game/obsolete_deleted.webp": {"sha256": "b" * 64, "bytes": store.WEB_MIN + 10, "name": "b" * 20 + ".webp"},
+                },
+            }))
+
+            man = store.web_scan(root)["files"]
+            self.assertIn("web/assets/game/tex/trim_new.ktx2", man)
+            self.assertEqual(man["web/assets/game/tex/trim_new.ktx2"]["bytes"], len(body_new))
+            self.assertNotIn("web/assets/game/tex/tiny.webp", man)
+            self.assertIn("web/assets/game/cdn_only.glb.gz", man, "R2-hosted .gitignore entry missing locally stays listed")
+            self.assertNotIn("web/assets/game/obsolete_deleted.webp", man, "deleted entry absent from disk and .gitignore is pruned")
+
     def test_dev_archives(self):
         """pull --dev's list: every archive the tile manifests name (nested at any depth), once per dev_url."""
         with tempfile.TemporaryDirectory() as d:

@@ -960,13 +960,171 @@ globalThis.fetch = async (u) => {
 
     const gFlag = gBase.clone(); gFlag.setAttribute("aFlag", new THREE.InstancedBufferAttribute(new Float32Array(8), 4));
     const mFlag = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_flag", uWindTime: { value: 0 }, uWindStrength: { value: 1 } } }, side: THREE.DoubleSide });
-    checkWgsl(new THREE.InstancedMesh(gFlag, nodeOf(mFlag), 2), "M4B-vfx-flag");
+    const wbFlag = checkWgsl(new THREE.InstancedMesh(gFlag, nodeOf(mFlag), 2), "M4B-vfx-flag");
+    assert.ok(wbFlag.fragmentShader.includes("0.80901699") && wbFlag.fragmentShader.includes("0.381966"), "vfx_flag WGSL emits 5-point star5 SDF");
 
     const gLant = gBase.clone();
     gLant.setAttribute("aLanternCol", new THREE.InstancedBufferAttribute(new Float32Array(6).fill(1), 3));
     gLant.setAttribute("aPhase", new THREE.InstancedBufferAttribute(new Float32Array(2), 1));
     const mLant = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_lantern", uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uLamps: { value: 1 } } } });
     checkWgsl(new THREE.InstancedMesh(gLant, nodeOf(mLant), 2), "M4B-vfx-lantern");
+  }
+
+  // 14. Stage 3 R1: WebGL shader compile/identifier contracts (vfx_smoke/flag/lantern, windPatch ±map, fol alphaTest, clutter sign TSL, twin clone safety)
+  {
+    const { ShaderLib, ShaderChunk } = await import("../../vendor/three/three.module.js");
+    const { registered } = await import("./registry.js");
+    const { plantMat, FOL_PBR } = await import("./assets.js");
+    const { twin } = await import("./look/shade.js");
+    const { preserveGm } = await import("./detail/mask.js");
+    await import("./systems/vfx.js");
+
+    const expandChunks = (src, depth = 0) => depth > 8 ? src : src.replace(/#include\s+<([^>]+)>/g, (_, k) => expandChunks(ShaderChunk[k] || "", depth + 1));
+    const stripInactiveUseMap = (src, hasMap, hasKitImp = false) => {
+      // Evaluate #ifdef USE_MAP / #if defined(...USE_MAP...) blocks cleanly so unguarded vMapUv / _folLeaf references fail
+      const lines = src.split("\n"), out = [], stack = [];
+      for (const ln of lines) {
+        const t = ln.trim();
+        if (/^#(if|ifdef|ifndef)\b/.test(t)) {
+          let active = true;
+          if (t.includes("USE_MAP") && !hasMap) active = false;
+          if (t.includes("KIT_IMP") && !hasKitImp) active = false;
+          if (/^#ifndef\s+USE_MAP\b/.test(t)) active = !hasMap;
+          stack.push({ active, keepDirective: !t.includes("USE_MAP") && !t.includes("KIT_IMP") });
+          if (stack.at(-1).keepDirective && stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (/^#elif\b/.test(t) && stack.length) {
+          const top = stack.at(-1);
+          if (!top.keepDirective) {
+            let active = true;
+            if (t.includes("USE_MAP") && !hasMap) active = false;
+            if (t.includes("KIT_IMP") && !hasKitImp) active = false;
+            top.active = !top.active && active;
+          } else if (stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (/^#else\b/.test(t) && stack.length) {
+          const top = stack.at(-1);
+          if (!top.keepDirective) top.active = !top.active;
+          else if (stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (/^#endif\b/.test(t) && stack.length) {
+          const top = stack.pop();
+          if (top.keepDirective && stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (stack.every((x) => x.active)) out.push(ln);
+      }
+      return out.join("\n");
+    };
+
+    // 14a. vfx.js builds smoke, flag, and Hội An Chùa Cầu lanterns (even when landmark has scene: null & map coords)
+    const vfxSys = registered("scene").find((s) => s.id === "vfx");
+    assert.ok(vfxSys, "vfx system registered");
+    const vfxScene = new THREE.Scene();
+    const vfxHooks = vfxSys.build({
+      C: {
+        id: "dn",
+        map: { x: 5391.87, y: 4273.54 },
+        lmRows: [{ name: "Chùa Thiên Mụ", asset: "pagoda_tiered", x: 10, y: 20 }],
+        places: [],
+        reg: {
+          landmarks: [
+            { id: "vn:q1091054", name: "Chùa Cầu", scene: null, tier: "A", asset: "lma_chuacau", wd: "Q1091054", x: 0, y: 0, map: [5445.6056, 4375.65697] },
+          ],
+        },
+      },
+      ground: () => 0,
+      scene: vfxScene,
+      bgeo: { kit: [] },
+    });
+    const vfxMats = vfxScene.children.map((c) => c.material).filter((m) => m?.isShaderMaterial);
+    assert.equal(vfxMats.length, 3, "vfx builds smoke, flag, and Chùa Cầu lantern ShaderMaterials");
+    for (const m of vfxMats) {
+      const vs = expandChunks(m.vertexShader), fs = expandChunks(m.fragmentShader);
+      assert.ok(!vs.includes("cameraViewMatrix") && !fs.includes("cameraViewMatrix"), `${m.userData.gm.kind}: must use viewMatrix, not cameraViewMatrix`);
+      const vVars = [...vs.matchAll(/\bvarying\s+\w+\s+(\w+)\s*;/g)].map((x) => x[1]);
+      for (const [, fVar] of fs.matchAll(/\bvarying\s+\w+\s+(\w+)\s*;/g)) {
+        assert.ok(vVars.includes(fVar), `${m.userData.gm.kind}: varying ${fVar} declared in fragmentShader must exist in vertexShader`);
+      }
+      for (const [, uName] of (vs + "\n" + fs).matchAll(/\buniform\s+\w+\s+(\w+)\s*;/g)) {
+        if (!uName.startsWith("fog")) assert.ok(uName in m.uniforms, `${m.userData.gm.kind}: uniform ${uName} bound`);
+      }
+    }
+    vfxHooks.dispose?.();
+
+    // 14b. windPatch on holed MeshLambertMaterial (like flora.js tmat) without map vs with map, and MeshStandardMaterial twin
+    const floraBase = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // Emulate world/materials.js holed() injecting vViewPosition in fragmentShader before windPatch chains on
+    floraBase.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\nfloat _hole = length(vViewPosition);"); };
+    floraBase.customProgramCacheKey = () => "holed";
+    const gWind = gBase.clone();
+    gWind.setAttribute("wind", new THREE.BufferAttribute(new Float32Array(nV * 2).fill(0.4), 2));
+    const floraWind = plantMat(gWind, floraBase);
+    assert.equal(floraWind.map, null, "before async foliage texture loads, floraWind.map starts null (USE_MAP undefined)");
+
+    for (const [libKey, hasMap] of [["lambert", false], ["lambert", true], ["standard", false], ["standard", true]]) {
+      const sh = {
+        uniforms: {},
+        defines: { ...floraWind.defines },
+        vertexShader: ShaderLib[libKey].vertexShader,
+        fragmentShader: ShaderLib[libKey].fragmentShader,
+      };
+      floraWind.onBeforeCompile(sh, {});
+      const fsExp = stripInactiveUseMap(expandChunks(sh.fragmentShader), hasMap);
+      if (!hasMap) {
+        assert.ok(!fsExp.includes("vMapUv"), `${libKey} (no map): windPatch must not reference vMapUv outside #ifdef USE_MAP`);
+        assert.ok(!fsExp.includes("_folLeaf") && !fsExp.includes("_folBark"), `${libKey} (no map): windPatch must not reference _folLeaf/_folBark outside #ifdef USE_MAP`);
+      } else {
+        assert.ok(fsExp.includes("float _folLeaf"), `${libKey} (with map): windPatch declares _folLeaf inside USE_MAP`);
+        if (libKey === "standard") assert.ok(fsExp.includes("roughnessFactor = clamp(_fOrm.g"), "standard (with map): windPatch updates roughnessFactor");
+        assert.ok(fsExp.includes("uFolNrm"), `${libKey} (with map): windPatch applies uFolNrm`);
+      }
+    }
+
+    // 14c. plantMat on a shade.js twin with CompressedTexture in FOL_PBR must never warn 'Unable to serialize Texture'
+    const prevNrm = FOL_PBR.uFolNrm.value;
+    const prevWarn = console.warn;
+    const warns = [];
+    console.warn = (...a) => warns.push(a.join(" "));
+    try {
+      FOL_PBR.uFolNrm.value = new THREE.CompressedTexture([], 4, 4);
+      const pmTwin = twin(floraWind, true);
+      const reused = plantMat(gWind, pmTwin);
+      assert.strictEqual(reused, pmTwin, "plantMat recognizes existing wind twin without redundant cloning");
+      const forced = plantMat(gWind, Object.assign(new THREE.MeshStandardMaterial(), { userData: { realMap: new THREE.CompressedTexture([], 4, 4) } }));
+      assert.ok(forced.userData?.gm?.wind, "plantMat cleanly clones non-preserveGm material with Texture userData");
+      assert.ok(!warns.some((w) => w.includes("Unable to serialize Texture")), `unexpected Texture serialization warning: ${warns.join("; ")}`);
+    } finally {
+      console.warn = prevWarn;
+      FOL_PBR.uFolNrm.value = prevNrm;
+    }
+
+    // 14d. gpu.js lazy foliage alphaTest maskNode (map still null) & clutter sign TSL (gm.sign)
+    const folNoMapNode = nodeOf(floraWind);
+    assert.ok(folNoMapNode.maskNode !== null, "gpu.js keeps foliage alphaTest maskNode even before lazy map loads");
+
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const signTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    signTex.needsUpdate = true;
+    const signMat = preserveGm(new THREE.MeshLambertMaterial({
+      map: signTex, emissiveMap: signTex, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0, vertexColors: true,
+      userData: { gm: { sign: true } },
+    }));
+    const gSign = gBase.clone();
+    gSign.setAttribute("aFace", new THREE.BufferAttribute(new Float32Array(nV).fill(1), 1));
+    gSign.setAttribute("sgR", new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 1, 1, 0, 0, 1, 1]), 4));
+    const signInst = new THREE.InstancedMesh(nodeOf ? gSign : gSign, nodeOf(signMat), 2);
+    sc.add(signInst);
+    const wbSign = new THREE.WGSLNodeBuilder(signInst, makeRenderer(true), sc);
+    wbSign.material = signInst.material; wbSign.camera = cam; wbSign.build();
+    const sIdx = wbSign.fragmentShader.indexOf("fn main("), eIdx = wbSign.fragmentShader.indexOf(") ->", sIdx);
+    const signLocs = wbSign.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(signLocs.length > 0 && signLocs.length <= 14, `clutter sign WGSL fragment inputs <= 14 (got ${signLocs.length})`);
+    sc.remove(signInst);
+    signMat.dispose();
   }
 }
 

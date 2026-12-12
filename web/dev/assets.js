@@ -100,7 +100,7 @@ function sheet(f) {
   return sheets.get(f);
 }
 
-const spriteOf = (a) => [a.visual.sprite, a.visual.lod_far, a.visual.model].find((n) => n && S.spr?.models?.[n]) || null;
+const spriteOf = (a) => [a.visual?.sprite, a.visual?.lod_far, a.visual?.model, a.visual?.chars && `char_${a.visual.chars}`].find((n) => n && S.spr?.models?.[n]) || null;
 const spriteTurn = (a) => ((S.spr?.models?.[spriteOf(a)]?.headings || 1) > 1 ? Math.PI / 2 : 0);
 const byId = (id) => S.all.find((a) => a.id === id);
 
@@ -109,10 +109,11 @@ function cellOf(name, fine) {
   if (fine) {
     for (const mp of [...(S.spr.mips || [])].reverse()) {
       const c = mp.cells[name]?.[0];
-      if (c) return { c, file: mp.files[c[6]] };
+      if (c) return { c, file: mp.files[c[6] ?? 0] };
     }
   }
-  return S.spr.models[name] ? { c: S.spr.models[name].cells[0], file: S.spr.file } : null;
+  const c = S.spr.models[name]?.cells?.[0];
+  return c ? { c, file: S.spr.files?.[c[6] ?? 0] || S.spr.file } : null;
 }
 
 async function drawSprite(cv, name, fine) {

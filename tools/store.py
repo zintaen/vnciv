@@ -469,22 +469,51 @@ def web_kind(rel: str) -> str | None:
     return next((k for k in WEB_KINDS if rel.endswith(k)), None)
 
 
+def ignored_web_assets(root: Path = ROOT) -> set[str]:
+    """Exact web/assets/* paths listed in .gitignore (the live R2-hosted CDN binaries stripped from git)."""
+    gi = root / ".gitignore"
+    if not gi.is_file():
+        return set()
+    out = set()
+    for line in gi.read_text().splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        rel = s.lstrip("/")
+        if rel.startswith("web/assets/"):
+            out.add(rel)
+    return out
+
+
 def web_scan(root: Path = ROOT, files=None) -> dict:
-    """data/web-assets.json from the tracked web/assets binaries of WEB_MIN and more (all lazy: tests/
-    test_payload_budget.py caps any file fetched before a first frame at 200 kB)."""
+    """data/web-assets.json from tracked and .gitignore-ignored web/assets binaries of WEB_MIN and more (all lazy:
+    tests/test_payload_budget.py caps any file fetched before a first frame at 200 kB)."""
     old = load_web(root).get("files", {})
-    if files is None:  # tracked binaries, plus the listed ones that left git for the CDN (rehashed when present)
-        out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
-        files = {f for f in out.decode().split("\0") if f} | set(old)
+    auto = files is None
+    if auto:  # tracked binaries + on-disk binaries (including .gitignore'd CDN assets) + previously listed entries
+        found = set(old)
+        if (root / ".git").exists():
+            out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
+            found |= {f for f in out.decode().split("\0") if f}
+        assets_dir = root / "web/assets"
+        if assets_dir.is_dir():
+            for p in assets_dir.rglob("*"):
+                if p.is_file() and not p.is_symlink():
+                    found.add(p.relative_to(root).as_posix())
+        files = found
     man = {}
     for rel in sorted(files):
         p = root / rel
         if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old):  # (a listed file stays listed under WEB_MIN: the limit is when a file must leave git)
             sha = sha256_file(p)
             man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
-    for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back)
-        if rel not in man and not (root / rel).exists():
-            man[rel] = e
+    cdn_ignored = ignored_web_assets(root) if auto else set()
+    has_gi = (root / ".gitignore").is_file()
+    for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back; obsolete deleted entries not in .gitignore are pruned)
+        p = root / rel
+        if rel not in man and not p.exists() and not p.is_symlink():
+            if not auto or not has_gi or rel in cdn_ignored:
+                man[rel] = e
     doc = {"rule": f"web binaries of {WEB_MIN >> 10} kB and more, lazy only; served from {WEB_CDN}<name> "
                    "(bucket " + WEB_BUCKET + ", immutable); tools/store.py pull --web puts them at their paths",
            "cdn": WEB_CDN, "files": man}

@@ -1134,15 +1134,16 @@ globalThis.fetch = async (u) => {
     sc.remove(signInst);
     signMat.dispose();
 
-    // 14e. Async Chùa Cầu lantern placement even after addFrontLanterns() saturates street fronts
+    // 14e. Async Chùa Cầu lantern placement even after addFrontLanterns() saturates street fronts (with real dn frame projection)
     const { configure: cfgCities } = await import("./cities.js");
     cfgCities({ base: WEB.href, fetch: globalThis.fetch, search: "", host: "localhost" });
+    const dnJson = JSON.parse(readF(new URL("data/game/dn.json", WEB)).toString());
     const dnScene = new THREE.Scene();
     const fullFronts = Array.from({ length: 120 }, (_, i) => ({
       ax: i * 10, ay: 0, bx: i * 10 + 7, by: 0, h: 6, g: 0, style: "house_phoco",
     }));
     const dnHooks = vfxSys.build({
-      C: { id: "dn", map: { x: 5391.87, y: 4273.54 }, lmRows: [], places: [] },
+      C: { id: "dn", map: dnJson.map, origin: dnJson.origin, half_m: dnJson.half_m, lmRows: [], places: [] },
       ground: () => 0,
       scene: dnScene,
       bgeo: { kit: fullFronts },
@@ -1151,14 +1152,14 @@ globalThis.fetch = async (u) => {
     await new Promise((r) => setTimeout(r, 40));
     const vfxLant = dnScene.getObjectByName("vfxLanterns");
     assert.ok(vfxLant && vfxLant.count <= 360, `dn vfxLanterns created with capped count (${vfxLant?.count})`);
-    const ccX = (5445.6056 - 5391.87) * 200, ccY = (4273.54 - 4375.65697) * 200;
+    const ccX = 10568.12, ccY = -20458.43;
     const m4 = new THREE.Matrix4(), p3 = new THREE.Vector3();
     let nearChuaCau = 0;
     for (let i = 0; i < vfxLant.count; i++) {
       vfxLant.getMatrixAt(i, m4); p3.setFromMatrixPosition(m4);
       if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) nearChuaCau++;
     }
-    assert.ok(nearChuaCau >= 20, `async Chùa Cầu must still receive >= 20 lanterns when fronts saturate cap (got ${nearChuaCau})`);
+    assert.ok(nearChuaCau >= 20, `async Chùa Cầu must place >= 20 lanterns within 20 m of frame-projected [10568.1, -20458.4] (got ${nearChuaCau})`);
     dnHooks.dispose?.();
   }
 }

@@ -11,7 +11,7 @@ import { WIND } from "../assets.js";
 import { NIGHT } from "../world/materials.js";
 import { activeEvents } from "../events.js";
 import { loadLandmarks } from "../cities.js";
-import { siteXY } from "../landmarks.js";
+import { toLocal } from "../logic.js";
 import { now as clockNow } from "../../../core/clock.js";
 
 const TEMPLE_RE = /^(pagoda_|dinh_hall|temple_hall|shrine_small|caodai_temple|family_hall|assembly_hall|khmer_vihara|lma_.*(chua|pagoda|temple|dinh|den|mieu|onepillar|thienmu|thapbut|ponagar|tay|vihara))/i;
@@ -198,7 +198,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
   const rowXY = (r) => {
     if (r?.map && C?.map && (r.x == null || r.y == null || (r.x === 0 && r.y === 0 && !r.scene))) {
       const m = Array.isArray(r.map) ? r.map : [r.map.x, r.map.y];
-      if (Number.isFinite(m[0]) && Number.isFinite(m[1])) return siteXY({ map: m }, C.map, 200);
+      if (Number.isFinite(m[0]) && Number.isFinite(m[1])) return toLocal(C, m[0], m[1]);
     }
     return Number.isFinite(r?.x) && Number.isFinite(r?.y) ? [r.x, r.y] : null;
   };

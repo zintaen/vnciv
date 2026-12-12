@@ -48,6 +48,13 @@ const RATE = 8, BURST = 16; // messages per second per socket (token bucket); 3 
 // Whoever is not "it" when the time runs out wins. The game lives on the two sockets' attachments only (nothing stored).
 export const TAG_ACTS = ["ask", "yes", "no", "hit", "quit"];
 export const TAG_ASK_M = 30, TAG_HIT_M = 3, TAG_MS = 90e3, TAG_SAFE = 3e3, TAG_ASK_MS = 20e3, TAG_GAP = 5e3;
+// Living-world PvP, vehicle fire/explosion sync, passenger pillion/co-riding, and hospital 115 revival:
+export const VEH_KINDS = ["bicycle", "xichlo", "underbone", "scooter", "bagac", "sedan", "suv", "bus", "xuong", "boat_motor"];
+export const PVP_HIT_M = 3.0, PVP_HIT_MS = 350, PVP_RAM_M = 5.5, PVP_RAM_MS = 500, REVIVE_SAFE_MS = 5000;
+export const BURN_MS = 4000, BURN_GAP_MS = 3000, MAX_BURNS = 16, BLAST_R = 11, RIDE_JOIN_M = 4.0, SOOT_MS = 10000;
+export const ACT_MAX = 16, VEH_DMG_MAX = 3, WANTED_MAX = 4;
+const PVP_MOVE_DMG = [12, 16, 22];
+const VEH_MASS = { bicycle: 85, xichlo: 180, underbone: 170, scooter: 190, bagac: 550, sedan: 1450, suv: 2200, bus: 12000, xuong: 140, boat_motor: 420 };
 const WORLD_M = 16000; // |x|, |y| bound (metres from a scene's centre, or G5d a region cell's: 12.8 km + a scene's half)
 
 // A display name: 2–20 letters, digits, spaces and . - _ ' (any script); no links, no control characters.
@@ -80,7 +87,51 @@ export function parseClient(raw) {
     }
     case "pos": {
       const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M), r = num(m.r, 7);
-      return x == null || y == null || r == null ? null : { t: "pos", x, y, r };
+      if (x == null || y == null || r == null) return null;
+      const out = { t: "pos", x, y, r };
+      if (m.hp !== undefined) { const hp = idx(m.hp, 101); if (hp == null) return null; out.hp = hp; }
+      if (m.act !== undefined) { const act = idx(m.act, ACT_MAX); if (act == null) return null; out.act = act; }
+      if (m.veh !== undefined && m.veh !== null) { if (!VEH_KINDS.includes(m.veh)) return null; out.veh = m.veh; }
+      else if (m.veh === null) out.veh = null;
+      if (m.vd !== undefined) { const vd = idx(m.vd, VEH_DMG_MAX + 1); if (vd == null) return null; out.vd = vd; }
+      if (m.w !== undefined) { const w = idx(m.w, WANTED_MAX + 1); if (w == null) return null; out.w = w; }
+      return out;
+    }
+    case "hit": {
+      const to = typeof m.to === "string" && /^[0-9a-f]{8}$/.test(m.to) ? m.to : null;
+      const move = idx(m.move ?? 0, PVP_MOVE_DMG.length);
+      const dx = num(m.dx ?? 1, 1), dy = num(m.dy ?? 0, 1);
+      return to && move != null && dx != null && dy != null ? { t: "hit", to, move, dx, dy } : null;
+    }
+    case "ram": {
+      const to = typeof m.to === "string" && /^[0-9a-f]{8}$/.test(m.to) ? m.to : null;
+      const veh = VEH_KINDS.includes(m.veh) ? m.veh : null;
+      const speed = typeof m.speed === "number" && Number.isFinite(m.speed) && m.speed >= 0 && m.speed <= 60 ? Math.round(m.speed * 10) / 10 : null;
+      const dx = num(m.dx ?? 1, 1), dy = num(m.dy ?? 0, 1);
+      return to && veh && speed != null && dx != null && dy != null ? { t: "ram", to, veh, speed, dx, dy } : null;
+    }
+    case "veh": {
+      const vid = typeof m.vid === "string" && /^[a-zA-Z0-9_-]{1,16}$/.test(m.vid) ? m.vid : null;
+      if (!vid) return null;
+      if (m.a === "explode") return { t: "veh", a: "explode", vid };
+      if (m.a === "burn") {
+        const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M), kind = VEH_KINDS.includes(m.kind) ? m.kind : null;
+        return x != null && y != null && kind ? { t: "veh", a: "burn", vid, x, y, kind } : null;
+      }
+      return null;
+    }
+    case "ride": {
+      if (m.a === "leave") return { t: "ride", a: "leave" };
+      if (m.a === "join") {
+        const to = typeof m.to === "string" && /^[0-9a-f]{8}$/.test(m.to) ? m.to : null;
+        const seat = Number.isInteger(m.seat ?? 1) && (m.seat ?? 1) >= 1 && (m.seat ?? 1) <= 4 ? (m.seat ?? 1) : null;
+        return to && seat ? { t: "ride", a: "join", to, seat } : null;
+      }
+      return null;
+    }
+    case "revive": {
+      const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M);
+      return x != null && y != null ? { t: "revive", x, y } : null;
     }
     case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; } // (emotes and greetings: old clients; the page has chat since 2026-12-06)
     case "chat": return typeof m.text === "string" ? { t: "chat", text: m.text, near: m.near === true } : null; // (its text: chat.js cleanChat, with an answer)
@@ -161,11 +212,14 @@ export const resetStormCache = () => { stormCache = { at: -Infinity, feed: null 
 export async function eventsNow(env, now = Date.now()) { return activeEvents(questData, now, await stormFeed(env, now)); }
 
 const send = (ws, obj) => { try { ws.send(typeof obj === "string" ? obj : JSON.stringify(obj)); } catch { /* closed */ } };
-const peer = (a) => ({ id: a.id, name: a.name, home: a.home, look: a.look, x: a.x, y: a.y, r: a.r, k: a.ck }); // (k: a signed-in player's chat key)
+const peer = (a) => ({
+  id: a.id, name: a.name, home: a.home, look: a.look, x: a.x, y: a.y, r: a.r, k: a.ck,
+  ...(a.hp != null && a.hp !== 100 ? { hp: a.hp } : {}),
+}); // (k: a signed-in player's chat key)
 
 export class Room {
   // ring: the last RING chat lines (id → {id, pid, room, text, at}), in memory only, for reports to name (lost when the room sleeps)
-  constructor(state, env) { this.state = state; this.env = env; this.lastReport = 0; this.ring = new Map(); }
+  constructor(state, env) { this.state = state; this.env = env; this.lastReport = 0; this.ring = new Map(); this.burns = new Map(); }
 
   async fetch(req) {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
@@ -185,9 +239,8 @@ export class Room {
 
   others(ws) { return this.state.getWebSockets().filter((s) => s !== ws); }
 
-  async webSocketMessage(ws, raw) {
+  async webSocketMessage(ws, raw, now = Date.now()) {
     const a = ws.deserializeAttachment() || {};
-    const now = Date.now();
     if (!allow(a, now)) {
       ws.serializeAttachment(a);
       if (tooMuch(a)) ws.close(1008, "rate");
@@ -200,7 +253,7 @@ export class Room {
       // a signed-in player shows under the account's name (what the chat's reports and bans refer to)
       const acc = a.pid ? await account(this.env, a.pid, now) : null;
       if (!acc) { delete a.pid; delete a.ck; }
-      Object.assign(a, { name: acc?.name || m.name, home: m.home, look: m.look, x: a.x ?? 0, y: a.y ?? 0, r: a.r ?? 0 });
+      Object.assign(a, { name: acc?.name || m.name, home: m.home, look: m.look, x: a.x ?? 0, y: a.y ?? 0, r: a.r ?? 0, hp: a.hp ?? 100 });
       ws.serializeAttachment(a);
       const peers = this.others(ws).map((s) => s.deserializeAttachment()).filter((p) => p?.home).map(peer); // everyone's name and look; positions follow from nearby players
       send(ws, { t: "welcome", id: a.id, peers, n: this.count(), shard: parseRoom(a.room)?.shard ?? 0, chat: chatState(acc), ...(acc?.until ? { until: acc.until } : {}) });
@@ -214,8 +267,27 @@ export class Room {
     if (!a.home) { ws.serializeAttachment(a); return; } // nothing before hello
     if (m.t === "chat" || m.t === "report" || m.t === "block" || m.t === "age") { ws.serializeAttachment(a); return this.chat(ws, a, m, now); }
     if (m.t === "tag") return this.tag(ws, a, m, now);
+    if (m.t === "hit" || m.t === "ram") return this.combat(ws, a, m, now);
+    if (m.t === "veh") return this.vehicleSync(ws, a, m, now);
+    if (m.t === "ride") return this.rideSync(ws, a, m);
+    if (m.t === "revive") return this.reviveSync(ws, a, m, now);
     let out;
-    if (m.t === "pos") { a.x = m.x; a.y = m.y; a.r = m.r; out = { t: "pos", id: a.id, x: m.x, y: m.y, r: m.r }; }
+    if (m.t === "pos") {
+      a.x = m.x; a.y = m.y; a.r = m.r;
+      if (m.hp !== undefined) a.hp = m.hp;
+      if (m.act !== undefined) a.act = m.act;
+      if ("veh" in m) a.veh = m.veh;
+      if (m.vd !== undefined) a.vd = m.vd;
+      if (m.w !== undefined) a.w = m.w;
+      out = {
+        t: "pos", id: a.id, x: m.x, y: m.y, r: m.r,
+        ...(m.hp !== undefined ? { hp: m.hp } : {}),
+        ...(m.act !== undefined ? { act: m.act } : {}),
+        ...("veh" in m ? { veh: m.veh } : {}),
+        ...(m.vd !== undefined ? { vd: m.vd } : {}),
+        ...(m.w !== undefined ? { w: m.w } : {}),
+      };
+    }
     else if (m.t === "emote") out = { t: "emote", id: a.id, e: m.e };
     else out = { t: "greet", id: a.id, g: m.g };
     ws.serializeAttachment(a);
@@ -292,6 +364,123 @@ export class Room {
     return both({ a: "go", w: b.id, name: b.name, it: false, left: TAG_MS }, { a: "go", w: a.id, name: a.name, it: true, left: TAG_MS });
   }
 
+  // --- living-world multiplayer sync (PvP hit/ram, vehicle burn/explode, co-riding, 115 revival) ----------------
+  broadcastNear(origin, obj, include = null) {
+    const msg = JSON.stringify(obj);
+    if (include) send(include, msg);
+    for (const s of this.state.getWebSockets()) {
+      if (s === include) continue;
+      const b = s.deserializeAttachment();
+      if (b?.home && near(origin, b)) send(s, msg);
+    }
+  }
+
+  combat(ws, a, m, now) {
+    const s = this.others(ws).find((o) => o.deserializeAttachment()?.id === m.to);
+    const b = s?.deserializeAttachment();
+    if (!b?.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck)) return ws.serializeAttachment(a);
+    if ((b.safeUntil || 0) > now || (b.hp ?? 100) <= 0) return ws.serializeAttachment(a);
+
+    const dist = Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0));
+    let dmg = 0, kb = 0, knockdown = false;
+    if (m.t === "hit") {
+      if (now - (a.lastHitAt || 0) < PVP_HIT_MS || dist > PVP_HIT_M) return ws.serializeAttachment(a);
+      a.lastHitAt = now;
+      dmg = PVP_MOVE_DMG[m.move] ?? 12;
+      kb = m.move === 2 ? 6.8 : 2.6;
+      knockdown = m.move === 2;
+    } else {
+      if (now - (a.lastRamAt || 0) < PVP_RAM_MS || dist > PVP_RAM_M || m.speed < 2.2) return ws.serializeAttachment(a);
+      a.lastRamAt = now;
+      const mass = VEH_MASS[m.veh] || 200;
+      const massFactor = mass / (mass + 120);
+      dmg = Math.min(75, Math.max(4, Math.round(m.speed * 3.2 * massFactor)));
+      kb = Math.min(14, Math.max(2.0, m.speed * 0.7 * massFactor));
+      knockdown = m.speed >= 4.5;
+    }
+
+    const dl = Math.hypot(m.dx, m.dy) || Math.hypot((b.x || 0) - (a.x || 0), (b.y || 0) - (a.y || 0)) || 1;
+    const ux = Math.hypot(m.dx, m.dy) > 0.05 ? m.dx / Math.hypot(m.dx, m.dy) : ((b.x || 0) - (a.x || 0)) / dl;
+    const uy = Math.hypot(m.dx, m.dy) > 0.05 ? m.dy / Math.hypot(m.dx, m.dy) : ((b.y || 0) - (a.y || 0)) / dl;
+    const kx = Math.round(ux * kb * 10) / 10, ky = Math.round(uy * kb * 10) / 10;
+
+    b.hp = Math.max(0, (b.hp ?? 100) - dmg);
+    const state = b.hp <= 0 ? "ko" : knockdown ? "knockdown" : "stagger";
+    const hatOff = state !== "stagger";
+    ws.serializeAttachment(a);
+    s.serializeAttachment(b);
+    this.broadcastNear(b, {
+      t: "hurt", from: a.id, to: b.id, hp: b.hp, dmg, state, kx, ky, hatOff,
+      ...(m.t === "ram" ? { ram: 1, veh: m.veh } : { move: m.move }),
+    }, ws);
+  }
+
+  vehicleSync(ws, a, m, now) {
+    for (const [k, rec] of this.burns) if (now - rec.explodeAt > 60e3) this.burns.delete(k);
+    if (m.a === "burn") {
+      if (now - (a.lastBurnAt || 0) < BURN_GAP_MS || this.burns.size >= MAX_BURNS || this.burns.has(m.vid)) {
+        return ws.serializeAttachment(a);
+      }
+      a.lastBurnAt = now;
+      const explodeAt = now + BURN_MS;
+      this.burns.set(m.vid, { vid: m.vid, by: a.id, x: m.x, y: m.y, kind: m.kind, explodeAt, exploded: false });
+      ws.serializeAttachment(a);
+      this.broadcastNear(m, { t: "veh", a: "burn", id: a.id, vid: m.vid, x: m.x, y: m.y, kind: m.kind, explodeAt }, ws);
+      return;
+    }
+    const rec = this.burns.get(m.vid);
+    if (!rec || rec.exploded || now < rec.explodeAt - 250) return ws.serializeAttachment(a);
+    rec.exploded = true;
+    this.burns.delete(m.vid);
+    ws.serializeAttachment(a);
+    this.broadcastNear(rec, { t: "veh", a: "explode", id: a.id, vid: m.vid, x: rec.x, y: rec.y, radius: BLAST_R }, ws);
+
+    for (const s of this.state.getWebSockets()) {
+      const p = s.deserializeAttachment();
+      if (!p?.home || (p.hp ?? 100) <= 0 || (p.safeUntil || 0) > now) continue;
+      const dx = (p.x || 0) - rec.x, dy = (p.y || 0) - rec.y, d = Math.hypot(dx, dy);
+      if (d > BLAST_R) continue;
+      const falloff = Math.max(0.15, 1 - d / BLAST_R);
+      const dmg = Math.round(58 * falloff);
+      const kb = Math.round(Math.min(14, 12.5 * falloff) * 10) / 10;
+      const nx = d > 0.05 ? dx / d : 1, ny = d > 0.05 ? dy / d : 0;
+      p.hp = Math.max(0, (p.hp ?? 100) - dmg);
+      const state = p.hp <= 0 ? "ko" : "knockdown";
+      s.serializeAttachment(p);
+      this.broadcastNear(rec, {
+        t: "hurt", from: rec.by, to: p.id, hp: p.hp, dmg, state,
+        kx: Math.round(nx * kb * 10) / 10, ky: Math.round(ny * kb * 10) / 10,
+        blast: 1, soot: 1, hatOff: true,
+      });
+    }
+  }
+
+  rideSync(ws, a, m) {
+    if (m.a === "leave") {
+      delete a.ride;
+      ws.serializeAttachment(a);
+      this.broadcastNear(a, { t: "ride", a: "leave", id: a.id }, ws);
+      return;
+    }
+    const s = this.others(ws).find((o) => o.deserializeAttachment()?.id === m.to);
+    const b = s?.deserializeAttachment();
+    if (!b?.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck)) return ws.serializeAttachment(a);
+    if (Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) > RIDE_JOIN_M) return ws.serializeAttachment(a);
+    a.ride = { to: b.id, seat: m.seat };
+    ws.serializeAttachment(a);
+    this.broadcastNear(a, { t: "ride", a: "join", id: a.id, to: b.id, seat: m.seat }, ws);
+  }
+
+  reviveSync(ws, a, m, now) {
+    a.hp = 100;
+    a.x = m.x;
+    a.y = m.y;
+    a.safeUntil = now + REVIVE_SAFE_MS;
+    delete a.ride;
+    ws.serializeAttachment(a);
+    this.broadcastNear(a, { t: "revive", id: a.id, x: m.x, y: m.y, hp: 100 }, ws);
+  }
+
   // Wake when a date-based event starts or ends (and every STORM_MS for storms) while anyone is here; push the list.
   async arm(now) {
     if (!this.state.storage?.setAlarm) return;
@@ -318,6 +507,14 @@ export class Room {
     if (a.tg?.end > Date.now()) { // (a tag game ends when one of the two leaves)
       const s = this.others(ws).find((o) => o.deserializeAttachment()?.id === a.tg.w), b = s?.deserializeAttachment();
       if (b?.tg?.w === a.id) { delete b.tg; s.serializeAttachment(b); send(s, { t: "tag", a: "end", s: "left", name: a.name }); }
+    }
+    for (const o of this.others(ws)) { // clear any passenger riding in the departed player's vehicle
+      const ob = o.deserializeAttachment();
+      if (ob?.ride?.to === a.id) {
+        delete ob.ride;
+        o.serializeAttachment(ob);
+        this.broadcastNear(ob, { t: "ride", a: "leave", id: ob.id });
+      }
     }
     const msg = JSON.stringify({ t: "leave", id: a.id, n: this.count(ws) });
     for (const s of this.others(ws)) send(s, msg);

@@ -1,0 +1,217 @@
+// Player & NPC vitals, lighthearted 3-hit melee combat, helmet fall mitigation, spinning stars,
+// comedic ragdoll ground slide, street stall healing, and "115" hospital revival. Pure JS.
+
+export const MELEE_MOVES = Object.freeze([
+  { step: 0, name: "jab", dmg: 12, range: 1.9, cooldownMs: 320, staminaCost: 8, knockback: 2.2, dizzyMs: 0, forceKnockdown: false },
+  { step: 1, name: "hook", dmg: 16, range: 2.0, cooldownMs: 380, staminaCost: 12, knockback: 3.4, dizzyMs: 900, forceKnockdown: false },
+  { step: 2, name: "shove_kick", dmg: 22, range: 2.2, cooldownMs: 520, staminaCost: 18, knockback: 6.8, dizzyMs: 2400, forceKnockdown: true },
+]);
+
+export const REVIVE_SAFE_MS = 5000;
+export const HOSPITAL_DELAY_MS = 3000;
+export const COMBO_WINDOW_MS = 950;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** Create initial vitals & status state for a human actor. */
+export function createVitals({ maxHp = 100, maxStamina = 100, helmet = false } = {}) {
+  return {
+    hp: maxHp,
+    maxHp,
+    stamina: maxStamina,
+    maxStamina,
+    helmet: !!helmet,
+    state: "ok", // ok | stagger | knockdown | ko
+    dizzyMs: 0,
+    stateMs: 0,
+    safeUntil: 0,
+    sootMs: 0,
+    hatOff: false,
+    sandalOff: false,
+    comboStep: 0,
+    lastAttackAt: -Infinity,
+    attackReadyAt: 0,
+    blockActive: false,
+    hospitalMs: 0,
+  };
+}
+
+/** Whether actor can initiate a melee strike right now. */
+export function canMelee(vitals, now = 0) {
+  if (!vitals || vitals.state === "ko" || vitals.state === "knockdown") return false;
+  if (now < vitals.attackReadyAt) return false;
+  const nextStep = (now - vitals.lastAttackAt <= COMBO_WINDOW_MS) ? (vitals.comboStep + 1) % MELEE_MOVES.length : 0;
+  return vitals.stamina >= MELEE_MOVES[nextStep].staminaCost;
+}
+
+/** Consume stamina, advance 3-hit combo, and return the executed move (or null if blocked by cooldown/stamina). */
+export function startMelee(vitals, now = 0) {
+  if (!canMelee(vitals, now)) return null;
+  const step = (now - vitals.lastAttackAt <= COMBO_WINDOW_MS) ? (vitals.comboStep + 1) % MELEE_MOVES.length : 0;
+  const move = MELEE_MOVES[step];
+  vitals.stamina = clamp(vitals.stamina - move.staminaCost, 0, vitals.maxStamina);
+  vitals.comboStep = step;
+  vitals.lastAttackAt = now;
+  vitals.attackReadyAt = now + move.cooldownMs;
+  return { ...move };
+}
+
+/**
+ * Apply lighthearted cartoon-realistic damage with 5s revival shield, block mitigation,
+ * 50% helmet bonus against bike falls, spinning stars, and hat/sandal fly-off flags.
+ */
+export function applyDamage(vitals, hit = {}, now = 0) {
+  if (!vitals || vitals.state === "ko") return { applied: false, reason: "already_ko" };
+  if (now < (vitals.safeUntil || 0)) return { applied: false, reason: "safe_shield" };
+
+  const dmgIn = Math.max(0, hit.dmg || 0);
+  const knockback = Math.max(0, hit.knockback || 0);
+  const fromFall = !!hit.fromFall;
+  const isBlast = !!hit.fromBlast;
+
+  let mult = 1.0;
+  if (fromFall && vitals.helmet) mult *= 0.5;
+  if (vitals.blockActive && !fromFall && !isBlast) mult *= 0.4;
+
+  const finalDmg = Math.max(0, Math.round(dmgIn * mult));
+  vitals.hp = clamp(vitals.hp - finalDmg, 0, vitals.maxHp);
+
+  if (hit.sootMs > 0) vitals.sootMs = Math.max(vitals.sootMs, hit.sootMs);
+  if (hit.hatOff || knockback >= 6.0 || hit.forceKnockdown) vitals.hatOff = true;
+  if (hit.sandalOff || knockback >= 6.2) vitals.sandalOff = true;
+
+  let dizzyMs = hit.dizzyMs || 0;
+  if (vitals.hp <= 0) {
+    vitals.state = "ko";
+    vitals.stateMs = HOSPITAL_DELAY_MS;
+    vitals.hospitalMs = HOSPITAL_DELAY_MS;
+    vitals.dizzyMs = HOSPITAL_DELAY_MS;
+  } else if ((hit.forceKnockdown || knockback >= 5.0) && !(vitals.blockActive && !fromFall && !isBlast)) {
+    vitals.state = "knockdown";
+    vitals.stateMs = 1400;
+    dizzyMs = Math.max(dizzyMs, 2200);
+    vitals.dizzyMs = Math.max(vitals.dizzyMs, dizzyMs);
+  } else if (finalDmg > 0 || knockback >= 2.0) {
+    if (vitals.state !== "knockdown") {
+      vitals.state = "stagger";
+      vitals.stateMs = 450;
+    }
+    if (dizzyMs > 0) vitals.dizzyMs = Math.max(vitals.dizzyMs, dizzyMs);
+  }
+
+  return {
+    applied: true,
+    finalDmg,
+    hp: vitals.hp,
+    state: vitals.state,
+    stars: vitals.dizzyMs > 0,
+    hatOff: vitals.hatOff,
+    sandalOff: vitals.sandalOff,
+    sootMs: vitals.sootMs,
+  };
+}
+
+/** Restore full health at the nearest hospital/clinic with a 5-second anti-spawn-camp shield. */
+export function reviveAtHospital(vitals, hospitalPos = { x: 0, y: 0 }, now = 0) {
+  vitals.hp = vitals.maxHp;
+  vitals.stamina = vitals.maxStamina;
+  vitals.state = "ok";
+  vitals.stateMs = 0;
+  vitals.dizzyMs = 0;
+  vitals.hospitalMs = 0;
+  vitals.sootMs = 0;
+  vitals.hatOff = false;
+  vitals.sandalOff = false;
+  vitals.safeUntil = now + REVIVE_SAFE_MS;
+  return {
+    x: hospitalPos.x,
+    y: hospitalPos.y,
+    safeUntil: vitals.safeUntil,
+    banner: "ĐI CẤP CỨU 115!",
+  };
+}
+
+/** Restore HP and stamina when resting by a Vietnamese street food/drink stall (tra_da, pho, banh_mi). */
+export function healAtStall(vitals, stallKind = "tra_da", dt = 1.0) {
+  if (!vitals || vitals.state === "ko") return { hpAdded: 0, staminaAdded: 0 };
+  const rates = stallKind === "pho"
+    ? { hp: 45, stamina: 35 }
+    : stallKind === "banh_mi"
+      ? { hp: 40, stamina: 40 }
+      : { hp: 25, stamina: 45 };
+  const prevHp = vitals.hp;
+  const prevStam = vitals.stamina;
+  vitals.hp = clamp(vitals.hp + rates.hp * dt, 0, vitals.maxHp);
+  vitals.stamina = clamp(vitals.stamina + rates.stamina * dt, 0, vitals.maxStamina);
+  return { hpAdded: vitals.hp - prevHp, staminaAdded: vitals.stamina - prevStam };
+}
+
+/** Step status timers, natural stamina regen, and emit hospital revival ready signal when KO countdown finishes. */
+export function stepVitals(vitals, dt = 0.016) {
+  const ms = dt * 1000;
+  vitals.dizzyMs = Math.max(0, vitals.dizzyMs - ms);
+  vitals.sootMs = Math.max(0, vitals.sootMs - ms);
+
+  if (vitals.state === "stagger" || vitals.state === "knockdown") {
+    vitals.stateMs = Math.max(0, vitals.stateMs - ms);
+    if (vitals.stateMs <= 0) vitals.state = "ok";
+  } else if (vitals.state === "ko") {
+    vitals.hospitalMs = Math.max(0, vitals.hospitalMs - ms);
+    if (vitals.hospitalMs <= 0) return { needsHospitalRevive: true };
+  } else {
+    vitals.stamina = clamp(vitals.stamina + 12.0 * dt, 0, vitals.maxStamina);
+  }
+  return { needsHospitalRevive: false };
+}
+
+/** Create an airborne/sliding ragdoll body for inertial bike bail-outs or heavy knockdowns. */
+export function createRagdollBody({ x = 0, y = 0, z = 0.6, vx = 0, vy = 0, vz = 2.5, yaw = 0, spinRate = 5 } = {}) {
+  return { x, y, z, vx, vy, vz, yaw, roll: 0, spinRate, active: true, groundTimer: 0 };
+}
+
+/**
+ * Lightweight inertial ragdoll slide simulation: gravity arc, ground friction, and gentle wall bounce.
+ */
+export function stepRagdollSlide(body, dt = 0.016, hitFn = null) {
+  if (!body || !body.active) return false;
+  dt = Math.min(dt, 0.05);
+
+  body.vz -= 9.81 * dt;
+  const nx = body.x + body.vx * dt;
+  const ny = body.y + body.vy * dt;
+
+  if (hitFn && hitFn(nx, ny, 0.4)) {
+    body.vx *= -0.35;
+    body.vy *= -0.35;
+  } else {
+    body.x = nx;
+    body.y = ny;
+  }
+
+  body.z += body.vz * dt;
+  if (body.z <= 0) {
+    body.z = 0;
+    if (Math.abs(body.vz) > 1.8) body.vz = -body.vz * 0.28;
+    else body.vz = 0;
+
+    // Ground sliding friction slows the tumble smoothly
+    const friction = Math.exp(-5.2 * dt);
+    body.vx *= friction;
+    body.vy *= friction;
+    body.spinRate *= friction;
+    body.groundTimer += dt;
+  } else {
+    // Light air drag
+    body.vx *= 1 - 0.15 * dt;
+    body.vy *= 1 - 0.15 * dt;
+  }
+
+  body.roll += body.spinRate * dt;
+  const speed = Math.hypot(body.vx, body.vy);
+  if (body.z === 0 && speed < 0.25 && body.groundTimer > 0.35) {
+    body.vx = 0;
+    body.vy = 0;
+    body.active = false;
+  }
+  return body.active;
+}

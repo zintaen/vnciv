@@ -313,11 +313,7 @@ function attachListeners(S) {
   addEventListener("blur", d.onBlur);
 }
 
-register("feature", {
-  id: "living",
-  order: 80,
-
-  entered(S) {
+function onEntered(S) {
     const C = S.C || {};
     const region = regionOf(C.state_abbr);
     const hospitalPos = pickSafeHub(S, 140, 140);
@@ -363,9 +359,9 @@ register("feature", {
     };
     S.live?.setNpcOverrides?.(S.livingData.npcOverrides);
     attachListeners(S);
-  },
+}
 
-  key(S, k) {
+function onKey(S, k) {
     const d = S.livingData;
     if (!d) return;
     if (k === keyOf("block") && !S.live?.car && !S.air) { d.blockHeld = true; S.sound?.cue?.("block"); return true; }
@@ -374,24 +370,24 @@ register("feature", {
     if ((k === keyOf("forward") || k === "arrowup") && S.live?.car && isHumanPowered(S.live.car.st.kind)) {
       d.pedalTapUntil = Date.now() + 220;
     }
-  },
+}
 
-  mouseClick(S, btn) {
-    if (btn === 0) doPunch(S);
-  },
+function onMouseClick(S, btn) {
+  if (btn === 0) doPunch(S);
+}
 
-  mouseBtn(S, btn, down) {
-    const d = S.livingData;
-    if (!d || btn !== 2) return;
-    if (down && !S.dialogOpen() && !S.panelOpen() && !S.live?.car && !S.air) {
-      d.mouseBlockHeld = true;
-      S.sound?.cue?.("block");
-    } else if (!down) {
-      d.mouseBlockHeld = false;
-    }
-  },
+function onMouseBtn(S, btn, down) {
+  const d = S.livingData;
+  if (!d || btn !== 2) return;
+  if (down && !S.dialogOpen() && !S.panelOpen() && !S.live?.car && !S.air) {
+    d.mouseBlockHeld = true;
+    S.sound?.cue?.("block");
+  } else if (!down) {
+    d.mouseBlockHeld = false;
+  }
+}
 
-  driveInput(S) {
+function onDriveInput(S) {
     const d = S.livingData;
     if (!d) return;
     return {
@@ -400,9 +396,9 @@ register("feature", {
       helmet: d.vitals.helmet,
       riderSeated: true,
     };
-  },
+}
 
-  drive(S, driveEv) {
+function onDrive(S, driveEv) {
     const d = S.livingData, car = S.live?.car;
     if (!d || !car || !Array.isArray(driveEv)) return;
     const now = Date.now(), st = car.st, vh = st.health;
@@ -460,9 +456,9 @@ register("feature", {
     }
     if (st.kind === "xuong" && Math.abs(st.v) > 1.0 && Math.random() < 0.04) S.sound?.cue?.("paddle");
     else if (st.dyn?.coasting && Math.random() < 0.03) S.sound?.cue?.("freewheel");
-  },
+}
 
-  livingMove(S, dt) {
+function onLivingMove(S, dt) {
     const d = S.livingData;
     if (!d) return undefined;
     if (d.ridingPeerId) {
@@ -484,9 +480,9 @@ register("feature", {
       return { x: S.px, y: S.py, z: 0, yaw: S.ph, speed: 0 };
     }
     return undefined;
-  },
+}
 
-  frame(S, dt) {
+function onFrame(S, dt) {
     const d = S.livingData;
     if (!d || !S.world) return;
     const now = Date.now();
@@ -713,9 +709,9 @@ register("feature", {
       stars: d.world.wanted.stars,
       veh: vehHud,
     });
-  },
+}
 
-  near(S, best) {
+function onNear(S, best) {
     const d = S.livingData;
     if (!d || S.air || best?.kind === "occupied") return best;
     if (d.ridingPeerId) {
@@ -752,9 +748,9 @@ register("feature", {
       };
     }
     return best;
-  },
+}
 
-  netState(S) {
+function onNetState(S) {
     const d = S.livingData;
     if (!d) return undefined;
     const car = S.live?.car;
@@ -766,9 +762,9 @@ register("feature", {
       vd: Math.min(3, vd),
       w: d.world.wanted.stars,
     };
-  },
+}
 
-  hurt(S, m) {
+function onHurt(S, m) {
     const d = S.livingData;
     if (!d || !S.world) return;
     if (m.to === S.myId) {
@@ -792,9 +788,9 @@ register("feature", {
         d.fx?.setStars(peer.id, peer.cx, g, -peer.cy, m.state === "knockdown" || m.state === "ko");
       }
     }
-  },
+}
 
-  veh(S, m) {
+function onVeh(S, m) {
     const d = S.livingData;
     if (!d || !S.world || m.id === S.myId) return;
     const x = m.x - (S.cellOff?.[0] || 0), y = m.y - (S.cellOff?.[1] || 0);
@@ -807,32 +803,51 @@ register("feature", {
       S.sound?.cue?.("explode");
       d.world.bus.emit({ type: STIMULI.EXPLOSION, x, y, actorId: m.id, severity: 1.0 }, Date.now());
     }
-  },
+}
 
-  ride(S, m) {
+function onRide(S, m) {
     const d = S.livingData;
     if (!d) return;
     if (m.id === S.myId && m.a === "leave") d.ridingPeerId = null;
-  },
+}
 
-  revive(S, m) {
+function onRevive(S, m) {
     const d = S.livingData;
     if (!d || m.id === S.myId) return;
     const peer = S.peers?.get(m.id);
     if (peer) d.fx?.setStars(peer.id, peer.cx, S.world.surface(peer.cx, peer.cy), -peer.cy, false);
-  },
+}
 
-  exit(S) {
-    const d = S.livingData;
-    if (!d) return;
-    d.blockHeld = false;
-    d.mouseBlockHeld = false;
-    d.handbrakeHeld = false;
-    if (d.onUp) removeEventListener("keyup", d.onUp, true);
-    if (d.onBlur) removeEventListener("blur", d.onBlur);
-    d.fx?.dispose();
-    S.live?.setNpcOverrides?.(null);
-    S.livingData = null;
-    S.livingPose = null;
-  },
+function onExit(S) {
+  const d = S.livingData;
+  if (!d) return;
+  d.blockHeld = false;
+  d.mouseBlockHeld = false;
+  d.handbrakeHeld = false;
+  if (d.onUp) removeEventListener("keyup", d.onUp, true);
+  if (d.onBlur) removeEventListener("blur", d.onBlur);
+  d.fx?.dispose();
+  S.live?.setNpcOverrides?.(null);
+  S.livingData = null;
+  S.livingPose = null;
+}
+
+register("feature", {
+  id: "living",
+  order: 80,
+  entered: onEntered,
+  key: onKey,
+  mouseClick: onMouseClick,
+  mouseBtn: onMouseBtn,
+  driveInput: onDriveInput,
+  drive: onDrive,
+  livingMove: onLivingMove,
+  frame: onFrame,
+  near: onNear,
+  netState: onNetState,
+  hurt: onHurt,
+  veh: onVeh,
+  ride: onRide,
+  revive: onRevive,
+  exit: onExit,
 });

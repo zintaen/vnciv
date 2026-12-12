@@ -14,7 +14,7 @@ import "../../i18n/vi-game5b.js";
 import "../../i18n/vi-game5d.js";
 import "../../i18n/vi-fun.js";
 import "../../i18n/vi-chat.js";
-import "../../i18n/vi-living.js";
+import "../../i18n/vi-social.js";
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import * as L from "./logic.js";

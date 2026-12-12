@@ -32,6 +32,14 @@ export const MAX_HP_BY_KIND = Object.freeze({
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+function detRng(seed) {
+  let s = ((seed | 0) ^ 0x9e3779b9) >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
 /** Create initial vehicle durability state for `kind`. */
 export function createVehicleHealth(kind = "scooter", maxHp = MAX_HP_BY_KIND[kind] ?? 120) {
   specOf(kind);
@@ -75,7 +83,8 @@ export function speedScaleOf(vh) {
  * Apply structural damage to a vehicle and return state transition events.
  * Triggers lights breakage, slight steering pull on heavy impacts, and starts the 4s burn countdown at FIRE.
  */
-export function applyVehicleDamage(vh, amount, now = 0, { frontHit = false, overturned = false, rng = Math.random } = {}) {
+export function applyVehicleDamage(vh, amount, now = 0, { frontHit = false, overturned = false, rng = null } = {}) {
+  const rand = rng || detRng((now | 0) ^ Math.round((vh.hp || 0) * 13));
   const ev = [];
   if (vh.stage === DMG_STAGE.WRECK || vh.exploded) return ev;
 
@@ -83,11 +92,11 @@ export function applyVehicleDamage(vh, amount, now = 0, { frontHit = false, over
   if (amount > 0) vh.hp = clamp(vh.hp - amount, 0, vh.maxHp);
 
   if (frontHit && amount >= 10) {
-    if (!vh.brokenLightL && rng() < 0.65) vh.brokenLightL = true;
-    else if (!vh.brokenLightR && rng() < 0.65) vh.brokenLightR = true;
+    if (!vh.brokenLightL && rand() < 0.65) vh.brokenLightL = true;
+    else if (!vh.brokenLightR && rand() < 0.65) vh.brokenLightR = true;
   }
   if (amount >= 18) {
-    vh.steerBias = clamp(vh.steerBias + (rng() - 0.5) * 0.14, -0.18, 0.18);
+    vh.steerBias = clamp(vh.steerBias + (rand() - 0.5) * 0.14, -0.18, 0.18);
   }
 
   let next = stageOf(vh);
@@ -196,9 +205,10 @@ export function resolveVehicleImpact({
 /**
  * Step ongoing damage timers (sputtering stalls at black smoke, 4s burn countdown -> explosion, wreck cleanup at 45s).
  */
-export function stepVehicleHealth(vh, dt, now = 0, rng = Math.random) {
+export function stepVehicleHealth(vh, dt, now = 0, rng = null) {
+  const rand = rng || detRng((now | 0) ^ Math.round((vh.hp || 0) * 31));
   const ev = [];
-  if (vh.stage === DMG_STAGE.BLACK_SMOKE && rng() < 0.14 * dt) {
+  if (vh.stage === DMG_STAGE.BLACK_SMOKE && rand() < 0.14 * dt) {
     ev.push({ type: "stall", durationS: 0.6 });
   } else if (vh.stage === DMG_STAGE.FIRE && !vh.exploded) {
     vh.burnTimer = Math.max(0, vh.burnTimer - dt);

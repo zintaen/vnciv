@@ -14,6 +14,7 @@ import "../../i18n/vi-game5b.js";
 import "../../i18n/vi-game5d.js";
 import "../../i18n/vi-fun.js";
 import "../../i18n/vi-chat.js";
+import "../../i18n/vi-social.js";
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import * as L from "./logic.js";
@@ -417,7 +418,7 @@ class Session {
     };
     addEventListener("keydown", this.onKey, true);
     addEventListener("keyup", this.onKey, true);
-    this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
+    this.onBlur = () => { this.looked = false; this.keys.clear(); if (this.rMouse) { this.rMouse = false; this.hooks("mouseBtn", 2, false); } this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
     this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); this.hooks("hidden"); } else this.kick(); }; // (a closed tab resumes where it stood)
     this.onResize = () => { this.resize(); if (!this.entering) this.render(); };
@@ -425,13 +426,34 @@ class Session {
     addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVis);
     addEventListener("resize", this.onResize);
-    // look around: drag on the canvas; wheel / pinch to zoom
+    // look around: drag on the canvas; wheel / pinch to zoom; LMB quick tap = melee, RMB hold = guard
     const ptrs = new Map();
-    let pinch = 0;
-    this.canvas.addEventListener("pointerdown", (e) => { this.canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); this.canvas.focus({ preventScroll: true }); });
+    let pinch = 0, lDown = null;
+    this.rMouse = false;
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 2) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+        this.rMouse = true;
+        this.inputT = performance.now();
+        this.hooks("mouseBtn", 2, true);
+        this.canvas.focus({ preventScroll: true });
+        this.kick();
+        return;
+      }
+      try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (e.pointerType === "mouse" && e.button === 0) {
+        lDown = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      }
+      this.canvas.focus({ preventScroll: true });
+    });
     this.canvas.addEventListener("pointermove", (e) => {
       const p = ptrs.get(e.pointerId);
       if (!p) return;
+      if (lDown && e.pointerId === lDown.id && Math.hypot(e.clientX - lDown.x, e.clientY - lDown.y) > 6) {
+        lDown.moved = true;
+      }
       this.inputT = performance.now();
       if (ptrs.size === 2) {
         const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -447,7 +469,20 @@ class Session {
       }
       this.kick();
     });
-    const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+    const up = (e) => {
+      if (e.pointerType === "mouse" && e.button === 2) {
+        if (this.rMouse) { this.rMouse = false; this.hooks("mouseBtn", 2, false); }
+        return;
+      }
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) pinch = 0;
+      if (lDown && e.pointerId === lDown.id) {
+        if (e.type === "pointerup" && !lDown.moved && performance.now() - lDown.t < 260 && !this.dialogOpen() && !this.panelOpen()) {
+          this.hooks("mouseClick", 0);
+        }
+        lDown = null;
+      }
+    };
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
     this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.inputT = performance.now(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
@@ -493,11 +528,24 @@ class Session {
     let s = null, g, moved = 0;
     const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (car) this.vel[0] = this.vel[1] = 0;
-    if (car) { // G5d: riding the bicycle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
-      this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run") }));
-      this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
-      if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
-      g = this.world.surface(this.px, this.py);
+    const lm = this.answer("livingMove", dt, ts);
+    if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
+      const driveEv = this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run"), ...(this.answer("driveInput") || {}) }));
+      this.hooks("drive", driveEv, dt);
+      if (this.live.car) {
+        this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
+        if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
+        g = (VKINDS[car.st.kind]?.watercraft ? (this.world.water?.(this.px, this.py) ?? this.world.surface(this.px, this.py)) : this.world.surface(this.px, this.py)) + (car.st.bob || 0);
+      } else {
+        g = this.world.surface(this.px, this.py);
+      }
+    } else if (lm) {
+      this.vel[0] = this.vel[1] = 0;
+      this.px = lm.x; this.py = lm.y; this.ph = this.face = lm.yaw ?? this.ph;
+      g = this.world.surface(this.px, this.py) + (lm.z || 0);
+      this.me.position.set(this.px, g, -this.py);
+      this.me.rotation.y = Math.PI - this.face;
+      moved = lm.speed || 0;
     } else {
       let sp = pace[run ? 1 : 0];
       const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
@@ -537,7 +585,7 @@ class Session {
     const pose = car ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
     // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
     // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0 });
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
@@ -722,13 +770,13 @@ class Session {
       if (it.kind === "landmark" && d < it.r && d < ld) { lm = it; ld = d; }
     }
     this.minimap?.near(lm); // (a landmark within reach: its title once per arrival, as the reference's place names; no prompt)
-    // G5d: on the bicycle E gets off; on foot the player's own bicycle within 3 m can be ridden
-    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/hud.js)
+    // G5d: on the bicycle E gets off; on foot the player's own bicycle or nearby vehicle/ride can be used via unified E
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
+    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/living.js: unified E prompt)
     if (!best) best = this.answer("offer") || null; // (nothing near: a feature's standing offer, features/bike.js B)
     if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
-    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && best.prompt === this.near.prompt && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
@@ -740,6 +788,9 @@ class Session {
     } else if (best) this.near = best;
   }
   async use() {
+    if (!this.busy() && !this.air && (!this.near || this.near.kind === "callbike" || this.near.kind === "hijack" || this.near.kind === "ridejoin" || this.live.car)) {
+      this.checkNear(0);
+    }
     const it = this.near;
     if (!it || this.busy() || this.air) return;
     if (it.use) return it.use(); // (a feature's offer: features/bike.js, tag.js)
@@ -952,9 +1003,13 @@ class Session {
       welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.hooks("welcome", m); }, // (features/chat.js, tag.js)
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
-      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
+      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, hp: m.hp ?? p.hp, act: m.act, veh: m.veh, vd: m.vd, w: m.w, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
       chat: (m) => this.hooks("chatLine", m), chatx: (m) => this.hooks("chatState", m), // (features/chat.js: a line; a refusal or a report's thanks)
       tag: (m) => this.hooks("tag", m), // (features/tag.js: a challenge, its game, a refusal)
+      hurt: (m) => this.hooks("hurt", m),
+      veh: (m) => this.hooks("veh", m),
+      ride: (m) => this.hooks("ride", m),
+      revive: (m) => this.hooks("revive", m),
     });
   }
   addPeer(p) {
@@ -983,9 +1038,9 @@ class Session {
   }
   sendPos() {
     if (!this.room) return;
-    const now = Date.now(), key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)}`;
+    const now = Date.now(), extra = this.answer("netState") || null, key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)},${extra?.hp ?? ""},${extra?.vd ?? ""},${extra?.veh ?? ""}`;
     if ((key !== this.lastPos && now - this.lastSent > 250) || now - this.lastSent > 5000) {
-      this.room.send({ t: "pos", x: Math.round((this.px + this.cellOff[0]) * 10) / 10, y: Math.round((this.py + this.cellOff[1]) * 10) / 10, r: Math.round(this.ph * 10) / 10 });
+      this.room.send(net.packPos(this.px + this.cellOff[0], this.py + this.cellOff[1], this.ph, extra));
       this.lastPos = key; this.lastSent = now;
     }
   }

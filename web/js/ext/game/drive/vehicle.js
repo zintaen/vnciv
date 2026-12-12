@@ -4,9 +4,10 @@
 // is a bump (the vehicle bounces and slows, nothing breaks, nobody is hurt).
 import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
+import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
+import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
 
-/** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes). vmax m/s, accel m/s²,
- * brake m/s², wb wheelbase m, steer max rad, alat the lateral grip (m/s²) that caps the lock at speed, grip 1/s (how fast the motion follows the nose), r collision radius m. */
+/** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
 export const KINDS = {
   scooter: { alat: 6, group: "bike", vmax: 22, rev: 2, accel: 3.2, brake: 7, wb: 1.3, steer: 0.6, grip: 9, r: 0.9, bike: true },
   underbone: { alat: 6, group: "bike", vmax: 24, rev: 2, accel: 3, brake: 7, wb: 1.25, steer: 0.6, grip: 9, r: 0.9, bike: true },
@@ -201,13 +202,106 @@ export const toYaw = (h) => Math.PI / 2 - h;
  * right, else behind, the first not in a building) or null when still moving. */
 export function exit(list, st, hit = null) {
   if (Math.abs(st.v) >= 1) return null;
-  list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h });
+  list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h, ...(st.health ? { health: st.health } : {}) });
   const w = KINDS[st.kind].r * 0.6 + 0.8;
   for (const [ox, oy] of [[0, w], [0, -w], [-w - 1, 0]]) { // in the vehicle frame: +y left
     const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
     if (!hit || !hit(x, y, 0.4)) return { x, y, yaw: toYaw(st.h) };
   }
   return { x: st.x, y: st.y, yaw: toYaw(st.h) };
+}
+
+/** Ensure living-world dynamics (`dyn`) and durability (`health`) objects exist on vehicle state `st`. */
+export function attachLivingState(st) {
+  if (!st.dyn) st.dyn = createDriveState(st.kind, { x: st.x, y: st.y, h: st.h });
+  if (!st.health) st.health = createVehicleHealth(st.kind);
+  return st;
+}
+
+/**
+ * Living-world driving step combining distinct propulsion physics (specs.js), true mass-ratio crashes,
+ * hard-braking inertial bail-outs, and 4-stage vehicle burn/explosion (damage.js).
+ */
+export function stepLivingVehicle(st, input, dt, env = {}) {
+  attachLivingState(st);
+  const K = KINDS[st.kind], S = VEHICLE_SPECS[st.kind] || K, ev = [];
+  const now = env.now ?? Date.now();
+  const dyn = st.dyn, vh = st.health;
+
+  dyn.x = st.x; dyn.y = st.y; dyn.h = st.h; dyn.mh = st.mh; dyn.v = st.v;
+  dyn.steerBias = vh.steerBias || 0;
+
+  const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
+  st.onRoad = !!nr;
+  st.limit = nr ? limitOf(nr.e, K.group) : null;
+  st.hint = nr ? laneHint(nr, st) : null;
+
+  const dynEv = stepDriveDynamics(dyn, {
+    ...input,
+    offroad: !nr && !!env.graph && !K.free,
+    speedScale: speedScaleOf(vh),
+  }, clamp(dt, 0.001, 0.1), { now, water: env.water });
+  ev.push(...dynEv);
+
+  // Hard braking inertial flip on bikes/open vehicles
+  if (S.openCabin && dyn.decel > 12.5 && Math.abs(st.v) > 10.5 && input.riderSeated !== false) {
+    const imp = resolveVehicleImpact({
+      selfKind: st.kind, selfHealth: vh, selfSpeed: st.v, selfHeading: st.h,
+      otherMass: Infinity, hardBrakeDecel: dyn.decel, riderHelmet: !!input.helmet, riderSeated: true, now,
+    });
+    if (imp.bailOut) ev.push({ type: "impact", cause: "hard_brake", ...imp });
+  }
+
+  // World obstacle collision
+  if (K.watercraft && env.water && !env.water(dyn.x, dyn.y)) {
+    ev.push({ type: "bump", with: "shore", speed: Math.abs(dyn.v) });
+    dyn.v = -0.2 * dyn.v; dyn.x = st.x; dyn.y = st.y;
+  } else if (env.hit && env.hit(dyn.x, dyn.y, K.r * 0.6)) {
+    const speed = Math.abs(dyn.v);
+    ev.push({ type: "bump", with: "building", speed });
+    if (speed >= 2.5) {
+      const imp = resolveVehicleImpact({
+        selfKind: st.kind, selfHealth: vh, selfSpeed: dyn.v, selfHeading: dyn.h,
+        otherMass: Infinity, isWall: true, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
+      });
+      ev.push({ type: "impact", with: "building", speed, ...imp });
+      for (const he of imp.healthEvents) ev.push(he);
+    }
+    dyn.v = -0.25 * dyn.v; dyn.x = st.x; dyn.y = st.y;
+  }
+
+  // Other vehicle collisions (with mass-ratio knockback & structural damage)
+  for (const o of env.others || []) {
+    const dx = dyn.x - o.x, dy = dyn.y - o.y, d = Math.hypot(dx, dy), m = K.r * 0.6 + (o.r || 1);
+    if (d >= m || d === 0) continue;
+    dyn.x = o.x + (dx / d) * m;
+    dyn.y = o.y + (dy / d) * m;
+    const speed = Math.abs(dyn.v);
+    if (speed > 0.5) {
+      ev.push({ type: "bump", with: o.id, speed });
+      const oMass = o.mass ?? ((MAX_HP_BY_KIND[o.kind] || 140) * 10);
+      const imp = resolveVehicleImpact({
+        selfKind: st.kind, selfHealth: vh, selfSpeed: dyn.v, selfHeading: dyn.h,
+        otherMass: oMass, otherSpeed: o.v || 0, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
+      });
+      ev.push({ type: "impact", with: o.id, speed, other: o, ...imp });
+      for (const he of imp.healthEvents) ev.push(he);
+    }
+    dyn.v *= Math.max(0.2, 1 - 0.6 * ((o.mass || 1200) / ((S.mass || 200) + (o.mass || 1200))));
+  }
+
+  // Advance health timers (black-smoke stall, 4s burn countdown, explosion)
+  for (const he of stepVehicleHealth(vh, dt, now)) {
+    if (he.type === "stall") dyn.stalledUntil = now + (he.durationS || 0.6) * 1000;
+    ev.push(he);
+  }
+
+  st.x = dyn.x; st.y = dyn.y; st.h = dyn.h; st.mh = dyn.mh; st.v = dyn.v;
+  st.steer = dyn.steer; st.lean = dyn.lean; st.spin = dyn.spin;
+  st.bob = dyn.bob; st.roll = dyn.roll; st.wake = dyn.wake;
+  st.honk = Math.max(0, (st.honk || 0) - dt);
+  if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); }
+  return ev;
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -11,8 +11,9 @@ import game5bDict from "./vi-game5b.js";
 import game5dDict from "./vi-game5d.js";
 import look3dDict from "./vi-look3d.js";
 import n14LayersDict from "./vi-n14-layers.js";
+import socialDict from "./vi-social.js";
 
-export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-fun": funDict, "vi-game": gameDict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-look3d": look3dDict, "vi-n14-layers": n14LayersDict };
+export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-fun": funDict, "vi-game": gameDict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-look3d": look3dDict, "vi-n14-layers": n14LayersDict, "vi-social": socialDict };
 export const VI = Object.create(null);
 /** [key, [[file, text], ...]] for every key translated differently in more than one file. */
 export const CONFLICTS = [];

@@ -376,6 +376,71 @@ export function createSound({
       notes.forEach((f, i) => tone("sine", f, f, t0 + i * 0.075, 0.34, 0.055, 0.01));
       return true;
     }
+    if (kind === "punch") {
+      tone("triangle", 170, 58, t0, 0.11, 0.22, 0.004);
+      noiseBurst("bandpass", 900, 1.2, t0, 0.07, 0.14, false);
+      return true;
+    }
+    if (kind === "kick") {
+      tone("sine", 130, 42, t0, 0.16, 0.28, 0.004);
+      noiseBurst("lowpass", 600, 0.9, t0, 0.1, 0.18, true);
+      return true;
+    }
+    if (kind === "block") {
+      noiseBurst("bandpass", 1400, 2.0, t0, 0.06, 0.12, false);
+      tone("square", 260, 180, t0, 0.05, 0.06, 0.003);
+      return true;
+    }
+    if (kind === "horn") {
+      tone("square", 440, 435, t0, 0.12, 0.08, 0.01);
+      tone("square", 554, 550, t0 + 0.16, 0.14, 0.08, 0.01);
+      return true;
+    }
+    if (kind === "screech") {
+      noiseBurst("bandpass", 2400, 4.5, t0, 0.28, 0.09, false);
+      return true;
+    }
+    if (kind === "freewheel") {
+      strike(1900, t0, 0.03, 0.025, [1, 1.7]);
+      return true;
+    }
+    if (kind === "gear_shift") {
+      tone("sawtooth", 140, 210, t0, 0.09, 0.04, 0.01);
+      return true;
+    }
+    if (kind === "paddle") {
+      noiseBurst("lowpass", 650, 0.9, t0, 0.2, 0.08, true);
+      return true;
+    }
+    if (kind === "whistle") {
+      tone("sine", 2650, 2850, t0, 0.18, 0.09, 0.01);
+      tone("sine", 2750, 2550, t0 + 0.22, 0.18, 0.08, 0.01);
+      return true;
+    }
+    if (kind === "siren") {
+      tone("sawtooth", 680, 1020, t0, 0.28, 0.07, 0.02);
+      tone("sawtooth", 1020, 680, t0 + 0.28, 0.28, 0.07, 0.02);
+      return true;
+    }
+    if (kind === "fire") {
+      noiseBurst("bandpass", 1100, 1.4, t0, 0.18, 0.08, true);
+      return true;
+    }
+    if (kind === "explode") {
+      tone("sine", 110, 26, t0, 0.55, 0.36, 0.005);
+      noiseBurst("lowpass", 420, 0.7, t0, 0.75, 0.42, true);
+      return true;
+    }
+    if (kind === "ambulance") {
+      tone("sine", 784, 784, t0, 0.24, 0.08, 0.01);
+      tone("sine", 659, 659, t0 + 0.26, 0.24, 0.08, 0.01);
+      return true;
+    }
+    if (kind === "eat") {
+      tone("sine", 523.25, 659.25, t0, 0.12, 0.06, 0.01);
+      tone("sine", 659.25, 783.99, t0 + 0.12, 0.16, 0.06, 0.01);
+      return true;
+    }
     return false;
   }
 

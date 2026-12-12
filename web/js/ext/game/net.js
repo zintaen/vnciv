@@ -77,3 +77,26 @@ export function presence(room, hello, handlers, query = () => "") {
     close() { closed = true; clearTimeout(timer); try { ws?.close(1000); } catch { /* gone */ } },
   };
 }
+
+// --- living-world protocol packet builders (consumed in Phase 2 wiring) -----------------------------------------
+const r1 = (n) => Math.round(n * 10) / 10;
+
+/** Compact position packet carrying optional HP, action, vehicle, damage stage, and wanted stars. */
+export function packPos(x, y, r, extra = null) {
+  const out = { t: "pos", x: r1(x), y: r1(y), r: r1(r) };
+  if (!extra) return out;
+  if (extra.hp != null) out.hp = Math.max(0, Math.min(100, Math.round(extra.hp)));
+  if (extra.act != null) out.act = Math.max(0, Math.min(15, extra.act | 0));
+  if (extra.veh !== undefined) out.veh = extra.veh;
+  if (extra.vd != null) out.vd = Math.max(0, Math.min(3, extra.vd | 0));
+  if (extra.w != null) out.w = Math.max(0, Math.min(4, extra.w | 0));
+  return out;
+}
+
+export const netHit = (to, move = 0, dx = 1, dy = 0) => ({ t: "hit", to, move: move | 0, dx: r1(dx), dy: r1(dy) });
+export const netRam = (to, veh, speed, dx = 1, dy = 0) => ({ t: "ram", to, veh, speed: r1(speed), dx: r1(dx), dy: r1(dy) });
+export const netVehBurn = (vid, x, y, kind) => ({ t: "veh", a: "burn", vid, x: r1(x), y: r1(y), kind });
+export const netVehExplode = (vid) => ({ t: "veh", a: "explode", vid });
+export const netRideJoin = (to, seat = 1) => ({ t: "ride", a: "join", to, seat });
+export const netRideLeave = () => ({ t: "ride", a: "leave" });
+export const netRevive = (x, y) => ({ t: "revive", x: r1(x), y: r1(y) });

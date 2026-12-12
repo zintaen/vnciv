@@ -77,7 +77,8 @@ export function stepWanted(w, {
   let spotted = false;
   let closestOfficerDist = Infinity;
   for (const off of officers) {
-    if (off?.state === "ko") continue;
+    const st = off?.state ?? off?.vitals?.state;
+    if (st === "ko" || st === "knockdown") continue;
     const d = Math.hypot((off.x || 0) - playerPos.x, (off.y || 0) - playerPos.y);
     if (d < closestOfficerDist) closestOfficerDist = d;
     const r = (off.sightRadius ?? losRadius) * sightScale;

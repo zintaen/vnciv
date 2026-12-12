@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Group } from "../../../vendor/three/three.module.js";
-import { playerLayer } from "../pose.js";
+import { Group, Vector3 } from "../../../vendor/three/three.module.js";
+import { playerLayer, meleeCurve } from "../pose.js";
 import { createSound } from "../sound.js";
-import { KINDS, createVehicle, stepLivingVehicle } from "../drive/vehicle.js";
+import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
 
 function makeRigCharacter() {
   const root = new Group();
@@ -73,7 +73,7 @@ test("pose.js playerLayer drives pedaling, standPedal, paddling, 3-hit punches/k
 
   layer.st.living = { punchT: 0.5, punchStep: 1 };
   layer(ch, 1 / 30);
-  assert.ok(Math.abs(uaL.quaternion.x) > 0.2, "hook swings left upperarm");
+  assert.ok(Math.hypot(uaL.quaternion.x, uaL.quaternion.y, uaL.quaternion.z) > 0.3, "hook swings left upperarm");
   undo();
 
   layer.st.living = { punchT: 0.5, punchStep: 2 };
@@ -81,11 +81,83 @@ test("pose.js playerLayer drives pedaling, standPedal, paddling, 3-hit punches/k
   assert.ok(Math.abs(thR.quaternion.x) > 0.2, "shove_kick swings right leg");
   undo();
 
-  // 4. Knockdown tips hips horizontally
-  layer.st.living = { knockdown: true, ragdollRoll: 0.4 };
-  layer(ch, 1 / 30);
+  // 4. Knockdown tips hips horizontally onto ground and preserves limb geometry
+  for (let i = 0; i < 6; i++) {
+    layer.st.living = { knockdown: true, ragdollRoll: 0.4 };
+    layer(ch, 1 / 30);
+    if (i < 5) undo();
+  }
   assert.ok(Math.abs(hips.quaternion.x) > 0.4, "knockdown rotates hips onto ground");
+  assert.ok(hips.position.y < 0.45, `knockdown lowers hips onto pavement (y=${hips.position.y.toFixed(2)})`);
   undo();
+});
+
+test("pose.js meleeCurve & anatomical joint vectors (jab, horizontal hook, chambered kick, block)", () => {
+  const c0 = meleeCurve(0.14);
+  const c1 = meleeCurve(0.36);
+  const c2 = meleeCurve(0.95);
+  assert.ok(c0.windup > 0.8 && c0.impact < 0.1, "early phase is windup");
+  assert.ok(c1.impact > 0.9 && c1.windup === 0, "mid-snap reaches peak extension");
+  assert.ok(c2.impact < 0.05, "recovery settles back cleanly");
+
+  const wp = (root, name) => {
+    root.updateMatrixWorld(true);
+    return root.getObjectByName(name).getWorldPosition(new Vector3());
+  };
+
+  // Step 0: Right straight jab pushes hand_R forward +Z with no elbow hyperextension (+X forearm)
+  {
+    const { root, ch, layer, undo } = makeRigCharacter();
+    layer.st.living = { punchT: 0.36, punchStep: 0 };
+    layer(ch, 1 / 30);
+    const uaR = wp(root, "upperarm_R"), hR = wp(root, "hand_R");
+    const faR = root.getObjectByName("forearm_R");
+    assert.ok(hR.z - uaR.z > 0.30, `jab reaches forward +Z (dz=${(hR.z - uaR.z).toFixed(3)})`);
+    assert.ok(faR.quaternion.x <= 0, `forearm never bends backwards (qx=${faR.quaternion.x})`);
+    undo();
+  }
+
+  // Step 1: Sweeping left hook whips hand_L forward + across centerline while keeping elbow bent
+  {
+    const { root, ch, layer, undo } = makeRigCharacter();
+    layer.st.living = { punchT: 0.36, punchStep: 1 };
+    layer(ch, 1 / 30);
+    const sp = wp(root, "spine"), uaL = wp(root, "upperarm_L"), hL = wp(root, "hand_L");
+    assert.ok(hL.z - sp.z > 0.18, `hook punches forward (dz=${(hL.z - sp.z).toFixed(3)})`);
+    assert.ok(uaL.distanceTo(hL) < 0.39, "hook keeps elbow cleanly bent");
+    undo();
+  }
+
+  // Step 2: Push-kick chambers shin (+X) at windup, then extends foot forward & leans torso back
+  {
+    const { root, ch, layer, undo } = makeRigCharacter();
+    layer.st.living = { punchT: 0.14, punchStep: 2 };
+    layer(ch, 1 / 30);
+    const shR = root.getObjectByName("shin_R");
+    assert.ok(shR.quaternion.x > 0.45, `kick windup chambers knee backwards (+X shin, qx=${shR.quaternion.x.toFixed(2)})`);
+    undo();
+
+    layer.st.living = { punchT: 0.36, punchStep: 2 };
+    layer(ch, 1 / 30);
+    const thR = wp(root, "thigh_R"), fR = wp(root, "foot_R"), hips = wp(root, "hips"), head = wp(root, "head");
+    assert.ok(fR.z - thR.z > 0.50, `kick extends foot forward (dz=${(fR.z - thR.z).toFixed(3)})`);
+    assert.ok(head.z < hips.z, `torso leans back to counterbalance kick (head.z=${head.z.toFixed(3)})`);
+    undo();
+  }
+
+  // Guard block lifts both hands high in front of chin
+  {
+    const { root, ch, layer, undo } = makeRigCharacter();
+    for (let i = 0; i < 6; i++) {
+      layer.st.living = { block: true };
+      layer(ch, 1 / 30);
+      if (i < 5) undo();
+    }
+    const sp = wp(root, "spine"), hL = wp(root, "hand_L"), hR = wp(root, "hand_R");
+    assert.ok(hL.y > sp.y && hR.y > sp.y, "block keeps both hands above torso center");
+    assert.ok(hL.z > sp.z + 0.08 && hR.z > sp.z + 0.08, "block positions forearms forward");
+    undo();
+  }
 });
 
 test("sound.js supports all 14 living-world procedural cues without allocating or throwing", () => {
@@ -157,4 +229,13 @@ test("vehicle.js stepLivingVehicle supports all 10 kinds, hard-brake ejection, a
   const impact = evBrake.find((e) => e.type === "impact");
   assert.ok(impact?.bailOut?.ejected, "hard braking on moto at 18 m/s triggers inertial bail-out");
   assert.equal(impact.bailOut.helmetReduced, true);
+
+  // Normal low-speed dismount preserves vehicle damage health state
+  const parkedList = [];
+  const beat = createVehicle("sedan", 10, 20, 0);
+  beat.v = 0.2;
+  beat.health = { hp: 35, maxHp: 100, stage: 2, exploded: false };
+  const out = exitParked(parkedList, beat, null);
+  assert.ok(out && parkedList.length === 1);
+  assert.equal(parkedList[0].health.stage, 2, "normal getOff preserves smoked/damaged vehicle health");
 });

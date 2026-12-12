@@ -18,11 +18,9 @@ import { pickChatter } from "../social/chatter.js";
 import * as net from "../net.js";
 
 const G_ACT = () => t("Actions");
-addKey({ action: "punch", default: "j", order: 70, group: G_ACT, label: () => t("Punch / Kick"), run: (S) => doPunch(S) });
-addKey({ action: "block", default: "k", order: 71, group: G_ACT, label: () => t("Block attack") });
-addKey({ action: "hijack", default: "g", order: 72, group: G_ACT, label: () => t("Take / Bail vehicle"), run: (S) => doHijackOrBail(S) });
-addKey({ action: "rideJoin", default: "u", order: 73, group: G_ACT, label: () => t("Ride with player"), run: (S) => doRideJoin(S) });
-addKey({ action: "horn", default: "h", order: 74, group: G_ACT, label: () => t("Vehicle horn"), run: (S) => doHorn(S) });
+addKey({ action: "punch", default: "z", order: 70, group: G_ACT, label: () => t("Punch / Kick (LMB)"), run: (S) => doPunch(S) });
+addKey({ action: "block", default: "1", order: 71, group: G_ACT, label: () => t("Block attack (Hold RMB)") });
+addKey({ action: "horn", default: "2", order: 72, group: G_ACT, label: () => t("Vehicle horn"), run: (S) => doHorn(S) });
 
 const VEH_LABELS = {
   bicycle: () => t("Bicycle"),
@@ -57,6 +55,16 @@ function findStalls(world) {
     if (/phở|bún|cơm|bánh mì|trà|cà phê|chợ|quán/.test(lbl)) {
       const kind = /phở|bún|cơm/.test(lbl) ? "pho" : /bánh/.test(lbl) ? "banh_mi" : "tra_da";
       out.push({ id: `stall_${out.length}`, kind, x: it.x, y: it.y });
+    }
+  }
+  const kh = world?.kitHouses;
+  if (kh?.length) {
+    const kinds = ["tra_da", "pho", "banh_mi"];
+    for (let i = 0; i < kh.length && out.length < 40; i += 12) {
+      const h = kh[i];
+      if (h && Number.isFinite(h.ax) && Number.isFinite(h.bx)) {
+        out.push({ id: `shop_${i}`, kind: kinds[i % 3], x: (h.ax + h.bx) * 0.5, y: (h.ay + h.by) * 0.5 });
+      }
     }
   }
   return out;
@@ -95,12 +103,32 @@ function doPunch(S) {
     return;
   }
   const now = Date.now();
+  const camYaw = S.yaw ?? S.ph;
+  const cfx = Math.sin(camYaw), cfy = Math.cos(camYaw);
+  const curDiff = Math.abs(Math.atan2(Math.sin(camYaw - S.ph), Math.cos(camYaw - S.ph)));
+  let aimNpc = null, bestD = 2.7;
+  for (const npc of d.world.npcs.values()) {
+    if (npc.vitals.state === "ko") continue;
+    const dx = npc.x - S.px, dy = npc.y - S.py, dist = Math.hypot(dx, dy);
+    if (dist <= bestD && (dist < 0.25 || (dx / dist) * cfx + (dy / dist) * cfy > 0.15)) {
+      bestD = dist;
+      aimNpc = npc;
+    }
+  }
+  if (aimNpc) {
+    S.ph = S.face = Math.atan2(aimNpc.x - S.px, aimNpc.y - S.py);
+  } else if (!S.keys?.size && curDiff < 1.35) {
+    S.ph = S.face = camYaw;
+  }
+
   const player = { id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed: 0, vitals: d.vitals };
   const res = triggerPlayerMelee(d.world, player, now);
   if (!res.struck) return;
 
   d.punchUntil = now + res.move.cooldownMs;
   d.punchDuration = res.move.cooldownMs;
+  d.punchElapsed = 0;
+  d.punchActive = true;
   d.punchStep = res.move.step;
 
   if (res.hits.length) {
@@ -111,7 +139,7 @@ function doPunch(S) {
       if (npc && h.sandalOff) d.fx?.spawnFling("sandal", npc.x, S.world.surface(npc.x, npc.y), -npc.y, Math.cos(S.ph) * 2.8, 3.6, Math.sin(S.ph) * 2.8);
     }
   } else {
-    S.sound?.cue?.("punch");
+    S.sound?.cue?.(res.move.step === 2 ? "kick" : "punch");
   }
 
   // PvP hit check against online room peers within 3.0m
@@ -121,6 +149,7 @@ function doPunch(S) {
       if (!p.g?.visible) continue;
       const dx = p.x - S.px, dy = p.y - S.py, dist = Math.hypot(dx, dy);
       if (dist <= 2.9 && (dist < 0.2 || (dx / dist) * fx + (dy / dist) * fy > -0.25)) {
+        d.world.bus.emit({ type: STIMULI.PUNCH, x: p.x, y: p.y, actorId: S.myId || "me", targetId: p.id, severity: 0.9 }, now);
         S.room.send(net.netHit(p.id, res.move.step, fx, fy));
         break;
       }
@@ -181,7 +210,12 @@ function doHijackOrBail(S) {
     const v = Math.abs(S.live.car.st.v || 0);
     if (v <= 1.2) {
       const out = S.live.getOff(S.me);
-      if (out) { S.px = out.x; S.py = out.y; S.ph = S.face = out.yaw; S.near = null; S.checkNear(0); }
+      if (out) {
+        if (out.parkedEntry && out.st?.health && out.st.health.stage >= DMG_STAGE.WHITE_SMOKE) {
+          d.lingeringVehs.set(out.parkedEntry.id, { st: out.st, entry: out.parkedEntry });
+        }
+        S.px = out.x; S.py = out.y; S.ph = S.face = out.yaw; S.near = null; S.checkNear(0);
+      }
     } else {
       doBailOut(S, {
         vx: Math.cos(S.live.car.st.h) * v * 0.85,
@@ -203,9 +237,11 @@ function doHijackOrBail(S) {
       S.toast(t("This vehicle is wrecked!"));
       return;
     }
-    S.live.getOn(cand.item, S.me, { living: true });
-    d.switchedVehicle = true;
-    d.fx?.spawnChatter(S.myId || "me", S.px, S.world.surface(S.px, S.py), -S.py, "Lên xe!", 1.5);
+    if (S.live.getOn(cand.item, S.me, { living: true })) {
+      d.switchedVehicle = true;
+      S.near = null;
+      S.checkNear(0);
+    }
     return;
   }
 
@@ -272,7 +308,7 @@ function attachListeners(S) {
     if (k === keyOf("block")) d.blockHeld = false;
     if (k === (keyOf("jump") || " ")) d.handbrakeHeld = false;
   };
-  d.onBlur = () => { d.blockHeld = false; d.handbrakeHeld = false; };
+  d.onBlur = () => { d.blockHeld = false; d.mouseBlockHeld = false; d.handbrakeHeld = false; };
   addEventListener("keyup", d.onUp, true);
   addEventListener("blur", d.onBlur);
 }
@@ -299,24 +335,30 @@ register("feature", {
       vitals,
       fx,
       blockHeld: false,
+      mouseBlockHeld: false,
       handbrakeHeld: false,
       pedalTapUntil: 0,
       punchUntil: 0,
-      punchDuration: 320,
+      punchDuration: 380,
+      punchElapsed: 0,
+      punchActive: false,
       punchStep: 0,
       playerRagdoll: null,
       ridingPeerId: null,
+      activeCarId: null,
       switchedVehicle: false,
       burnSent: new Set(),
       explodeSent: new Set(),
       remoteBurns: new Map(),
       lingeringVehs: new Map(),
       npcOverrides: new Map(),
+      npcAttackTimes: new Map(),
       lastGear: 1,
       lastStars: 0,
       lastSirenAt: 0,
       lastFireAt: 0,
       lastWheelAt: 0,
+      lastFoodToastAt: -Infinity,
       lastChatterAt: new Map(),
     };
     S.live?.setNpcOverrides?.(S.livingData.npcOverrides);
@@ -326,11 +368,26 @@ register("feature", {
   key(S, k) {
     const d = S.livingData;
     if (!d) return;
-    if (k === keyOf("block")) { d.blockHeld = true; S.sound?.cue?.("block"); return true; }
+    if (k === keyOf("block") && !S.live?.car && !S.air) { d.blockHeld = true; S.sound?.cue?.("block"); return true; }
     if (k === (keyOf("jump") || " ") && S.live?.car) { d.handbrakeHeld = true; return true; }
     // Record rapid pedaling taps on W/Up without hijacking forward key
     if ((k === keyOf("forward") || k === "arrowup") && S.live?.car && isHumanPowered(S.live.car.st.kind)) {
       d.pedalTapUntil = Date.now() + 220;
+    }
+  },
+
+  mouseClick(S, btn) {
+    if (btn === 0) doPunch(S);
+  },
+
+  mouseBtn(S, btn, down) {
+    const d = S.livingData;
+    if (!d || btn !== 2) return;
+    if (down && !S.dialogOpen() && !S.panelOpen() && !S.live?.car && !S.air) {
+      d.mouseBlockHeld = true;
+      S.sound?.cue?.("block");
+    } else if (!down) {
+      d.mouseBlockHeld = false;
     }
   },
 
@@ -417,9 +474,14 @@ register("feature", {
       return { x: peer.cx - Math.sin(peer.r) * 0.55, y: peer.cy + Math.cos(peer.r) * 0.55, yaw: peer.r, speed: 0 };
     }
     if (d.playerRagdoll?.active) {
-      const alive = stepRagdollSlide(d.playerRagdoll, dt, S.world?.block?.hit || null);
+      const b = d.playerRagdoll;
+      const alive = stepRagdollSlide(b, dt, S.world?.block?.hit || null);
+      const rx = b.x, ry = b.y, rz = b.z || 0;
       if (!alive) d.playerRagdoll = null;
-      return { x: d.playerRagdoll ? d.playerRagdoll.x : S.px, y: d.playerRagdoll ? d.playerRagdoll.y : S.py, z: d.playerRagdoll?.z || 0, yaw: S.ph, speed: 0 };
+      return { x: rx, y: ry, z: rz, yaw: S.ph, speed: 0 };
+    }
+    if (d.vitals.state === "knockdown" || d.vitals.state === "ko") {
+      return { x: S.px, y: S.py, z: 0, yaw: S.ph, speed: 0 };
     }
     return undefined;
   },
@@ -428,7 +490,7 @@ register("feature", {
     const d = S.livingData;
     if (!d || !S.world) return;
     const now = Date.now();
-    d.vitals.blockActive = d.blockHeld && !S.live?.car;
+    d.vitals.blockActive = (d.blockHeld || d.mouseBlockHeld) && !S.live?.car && d.vitals.state !== "knockdown" && d.vitals.state !== "ko";
     d.vitals.helmet = decodeLook(S.lookCode()).hat === 2;
 
     // 1. Gather walkers + nearby vehicles into 40m living bubble
@@ -441,9 +503,41 @@ register("feature", {
     }
     const railVehs = [
       ...(S.live?.parked || []).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, controller: "empty" })),
-      ...(S.live?.nearAgents || []).slice(0, 40).map((a) => ({ id: `ai_${a.id}`, kind: "scooter", x: a.x, y: a.y, h: a.h, v: a.v, controller: "ai" })),
+      ...(S.live?.nearAgents || []).slice(0, 40).map((a) => ({
+        id: `ai_${a.id}`, kind: S.live?.mapTrafficKind ? S.live.mapTrafficKind(a.kind) : "scooter",
+        x: a.x, y: a.y, h: a.h, v: a.v, controller: "ai",
+      })),
     ];
     syncBubble(d.world, { id: S.myId || "me", x: S.px, y: S.py }, railNpcs, railVehs, now);
+
+    // Sync player's actively driven vehicle into social bubble so pedestrian collisions & blasts see it
+    const car = S.live?.car;
+    if (car) {
+      const prev = d.world.vehicles.get(car.id);
+      const specR = VEHICLE_SPECS[car.st.kind]?.r || 1.1;
+      d.world.vehicles.set(car.id, {
+        ...(prev || {}),
+        id: car.id,
+        kind: car.st.kind,
+        x: car.st.x,
+        y: car.st.y,
+        h: car.st.h,
+        r: specR,
+        controller: "player",
+        driverId: S.myId || "me",
+        drive: { ...(prev?.drive || {}), v: car.st.v || 0, h: car.st.h },
+        health: car.st.health,
+      });
+      d.activeCarId = car.id;
+    } else if (d.activeCarId) {
+      const old = d.world.vehicles.get(d.activeCarId);
+      if (old) {
+        old.controller = "empty";
+        old.driverId = null;
+        if (old.drive) old.drive.v = 0;
+      }
+      d.activeCarId = null;
+    }
 
     // 2. Step lingering burning vehicles parked on the street after player bailed out!
     for (const [id, lv] of d.lingeringVehs) {
@@ -474,7 +568,6 @@ register("feature", {
     // 3. Step social bubble + handle revival / busted / healing / chatter events
     const fw = freshWeather(S.clock?.weather);
     const rain = S.world.weather?.()?.rain ?? (fw ? rainLevel(fw.mm) : 0);
-    const car = S.live?.car;
     const speed = car ? Math.abs(car.st.v || 0) : Math.hypot(S.vel?.[0] || 0, S.vel?.[1] || 0);
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals,
@@ -488,6 +581,22 @@ register("feature", {
           d.lastChatterAt.set(ev.npcId, now);
           d.fx?.spawnChatter(ev.npcId, ev.x, S.world.surface(ev.x, ev.y), -ev.y, ev.text);
         }
+      } else if (ev.type === "ped_struck") {
+        if (ev.hatOff) d.fx?.spawnFling("hat", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.6, 4.4, -(ev.vy || 0) * 0.6);
+        if (ev.sandalOff) d.fx?.spawnFling("sandal", ev.x, S.world.surface(ev.x, ev.y), -ev.y, (ev.vx || 1) * 0.4, 3.8, -(ev.vy || 0) * 0.4);
+        if (ev.speed >= 4.5) S.sound?.cue?.("kick");
+      } else if (ev.type === "player_hurt") {
+        if (S.live?.car) S.live.eject(S.me);
+        if ((ev.kx || ev.ky || ev.kz) && ev.applied) {
+          d.playerRagdoll = createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: ev.kx || 0, vy: ev.ky || 0, vz: ev.kz || 4.0, yaw: S.ph });
+        }
+        const pg0 = S.world.surface(S.px, S.py);
+        if (ev.hatOff) d.fx?.spawnFling("hat", S.px, pg0, -S.py, (ev.kx || 2) * 0.4, 4.2, -(ev.ky || 0) * 0.4);
+        if (ev.sandalOff) d.fx?.spawnFling("sandal", S.px, pg0, -S.py, -(ev.ky || 2) * 0.4, 3.5, (ev.kx || 2) * 0.4);
+        S.sound?.cue?.("kick");
+      } else if (ev.type === "npc_strike_player") {
+        d.npcAttackTimes.set(ev.npcId, now);
+        S.sound?.cue?.(d.vitals.blockActive ? "block" : "punch");
       } else if (ev.type === "revive") {
         S.px = ev.x; S.py = ev.y;
         d.playerRagdoll = null;
@@ -497,12 +606,17 @@ register("feature", {
       } else if (ev.type === "busted") {
         if (car) S.live.eject(S.me);
         S.px = ev.x; S.py = ev.y;
+        d.playerRagdoll = null;
         S.minimap?.banner(ev.text, "police", 3400);
         S.sound?.cue?.("whistle");
       } else if (ev.type === "escaped") {
         S.toast(t("Evaded the patrol!"));
       } else if (ev.type === "food_heal") {
         S.sound?.cue?.("eat");
+        if (now - d.lastFoodToastAt > 6000) {
+          d.lastFoodToastAt = now;
+          S.toast(t("Street snack: HP restored!"));
+        }
       } else if (ev.type === "explode") {
         d.fx?.spawnExplosion(ev.x, S.world.surface(ev.x, ev.y), -ev.y);
         S.sound?.cue?.("explode");
@@ -523,12 +637,15 @@ register("feature", {
     d.npcOverrides.clear();
     for (const npc of d.world.npcs.values()) {
       const surfY = S.world.surface(npc.x, npc.y);
-      const activeOverride = npc.vitals.state !== "ok" || (npc.intent?.action && npc.intent.action !== "routine");
+      const activeOverride = npc.vitals.state !== "ok" || (npc.intent?.action && npc.intent.action !== "routine") || npc.dispatchedOfficer;
       if (activeOverride) {
         const isDown = npc.vitals.state === "knockdown" || npc.vitals.state === "ko";
-        const moveSpd = isDown ? 0 : npc.intent.action === "flee" ? 4.4 : npc.intent.action === "fight_back" || npc.intent.action === "chase_carjacker" ? 3.8 : 0;
-        const clip = isDown ? "roll" : moveSpd === 0 && (npc.intent.action === "gawk_crowd" || npc.intent.action === "call_police" || npc.intent.action === "chat_peer") ? "talk" : null;
-        d.npcOverrides.set(npc.id, { x: npc.x, y: npc.y, yaw: npc.yaw, speed: moveSpd, clip });
+        const moveSpd = isDown ? 0 : npc.intent.action === "flee" ? 4.4 : npc.intent.action === "fight_back" || npc.intent.action === "chase_carjacker" ? (npc.profile?.isOfficer ? 4.6 : 3.8) : 0;
+        const clip = isDown ? "idle" : moveSpd === 0 && (npc.intent.action === "gawk_crowd" || npc.intent.action === "call_police" || npc.intent.action === "chat_peer") ? "talk" : null;
+        const atkAt = d.npcAttackTimes.get(npc.id) || 0;
+        const atkDt = now - atkAt;
+        const attackT = atkDt >= 0 && atkDt < 360 ? atkDt / 360 : 0;
+        d.npcOverrides.set(npc.id, { x: npc.x, y: npc.y, yaw: npc.yaw, speed: moveSpd, clip, down: isDown, attackT });
       }
       d.fx?.setStars(npc.id, npc.x, surfY, -npc.y, (npc.vitals.dizzyMs || 0) > 0);
       d.fx?.setOfficerBeacon(npc.id, npc.x, surfY, -npc.y, !!(npc.profile?.isOfficer && d.world.wanted.stars > 0));
@@ -548,8 +665,16 @@ register("feature", {
     }
     d.fx?.update(dt, now);
 
-    // 7. Build pose.js livingPose overlay
-    const punchT = now < d.punchUntil ? 1 - (d.punchUntil - now) / Math.max(1, d.punchDuration) : 0;
+    // 7. Build pose.js livingPose overlay (frame-time delta ensures animations play smoothly even under low FPS)
+    let punchT = 0;
+    if (d.punchActive) {
+      d.punchElapsed += Math.max(0, dt * 1000);
+      if (d.punchElapsed >= d.punchDuration) {
+        d.punchActive = false;
+      } else {
+        punchT = d.punchElapsed / Math.max(1, d.punchDuration);
+      }
+    }
     const dyn = car?.st?.dyn;
     S.livingPose = {
       pedalPhase: car && VEHICLE_SPECS[car.st.kind]?.propulsion === "pedal" && !dyn?.coasting ? (dyn?.pedalPhase ?? 0) : null,
@@ -590,21 +715,43 @@ register("feature", {
     });
   },
 
-  offer(S) {
-    if (S.live?.car || S.air) return undefined;
+  near(S, best) {
+    const d = S.livingData;
+    if (!d || S.air || best?.kind === "occupied") return best;
+    if (d.ridingPeerId) {
+      return { kind: "rideleave", key: "use", prompt: t("Leave the ride"), use: () => doRideJoin(S) };
+    }
+    if (S.live?.car) {
+      const fast = Math.abs(S.live.car.st.v || 0) > 1.2;
+      return {
+        kind: "getoff",
+        key: "use",
+        prompt: fast ? t("Bail out of vehicle") : t("Get off vehicle"),
+        use: () => doHijackOrBail(S),
+      };
+    }
     if (S.room && S.peers) {
       for (const p of S.peers.values()) {
         if (p.g?.visible && p.veh && Math.hypot(p.x - S.px, p.y - S.py) <= 4.0) {
-          return { kind: "ridejoin", key: "rideJoin", prompt: t("Ride along with {name}", { name: p.name }), use: () => doRideJoin(S) };
+          return { kind: "ridejoin", key: "use", prompt: t("Ride along with {name}", { name: p.name }), use: () => doRideJoin(S) };
         }
       }
     }
-    const cand = S.live?.nearAnyVehicle?.(S.px, S.py, 4.2);
-    if (cand && cand.item?.id !== "mine") {
+    const cand = S.live?.nearAnyVehicle?.(S.px, S.py, 4.4);
+    if (cand) {
+      if (cand.item?.id === "mine") {
+        return { kind: "vehicle", p: cand.item, key: "use", prompt: t("Get on the bicycle"), use: () => doHijackOrBail(S) };
+      }
       const label = VEH_LABELS[cand.vehKind] ? VEH_LABELS[cand.vehKind]() : cand.vehKind;
-      return { kind: "hijack", key: "hijack", prompt: t("Take or hijack {veh}", { veh: label }), use: () => doHijackOrBail(S) };
+      return {
+        kind: "hijack",
+        p: cand.item,
+        key: "use",
+        prompt: cand.kind === "traffic" ? t("Hijack {veh}", { veh: label }) : t("Get on {veh}", { veh: label }),
+        use: () => doHijackOrBail(S),
+      };
     }
-    return undefined;
+    return best;
   },
 
   netState(S) {
@@ -614,7 +761,7 @@ register("feature", {
     const vd = car?.st?.health?.stage ?? 0;
     return {
       hp: d.vitals.hp,
-      act: d.vitals.state === "ko" ? 4 : d.vitals.state === "knockdown" ? 3 : d.punchUntil > Date.now() ? 2 : car ? 1 : 0,
+      act: d.vitals.state === "ko" ? 4 : d.vitals.state === "knockdown" ? 3 : d.punchActive || d.punchUntil > Date.now() ? 2 : car ? 1 : 0,
       veh: car?.st?.kind || null,
       vd: Math.min(3, vd),
       w: d.world.wanted.stars,
@@ -678,6 +825,9 @@ register("feature", {
   exit(S) {
     const d = S.livingData;
     if (!d) return;
+    d.blockHeld = false;
+    d.mouseBlockHeld = false;
+    d.handbrakeHeld = false;
     if (d.onUp) removeEventListener("keyup", d.onUp, true);
     if (d.onBlur) removeEventListener("blur", d.onBlur);
     d.fx?.dispose();

@@ -2,14 +2,14 @@
 // comedic ragdoll ground slide, street stall healing, and "115" hospital revival. Pure JS.
 
 export const MELEE_MOVES = Object.freeze([
-  { step: 0, name: "jab", dmg: 12, range: 1.9, cooldownMs: 320, staminaCost: 8, knockback: 2.2, dizzyMs: 0, forceKnockdown: false },
-  { step: 1, name: "hook", dmg: 16, range: 2.0, cooldownMs: 380, staminaCost: 12, knockback: 3.4, dizzyMs: 900, forceKnockdown: false },
-  { step: 2, name: "shove_kick", dmg: 22, range: 2.2, cooldownMs: 520, staminaCost: 18, knockback: 6.8, dizzyMs: 2400, forceKnockdown: true },
+  { step: 0, name: "jab", dmg: 12, range: 1.9, cooldownMs: 380, staminaCost: 8, knockback: 2.2, dizzyMs: 0, forceKnockdown: false },
+  { step: 1, name: "hook", dmg: 16, range: 2.0, cooldownMs: 440, staminaCost: 12, knockback: 3.4, dizzyMs: 900, forceKnockdown: false },
+  { step: 2, name: "shove_kick", dmg: 22, range: 2.2, cooldownMs: 560, staminaCost: 18, knockback: 6.8, dizzyMs: 2400, forceKnockdown: true },
 ]);
 
 export const REVIVE_SAFE_MS = 5000;
 export const HOSPITAL_DELAY_MS = 3000;
-export const COMBO_WINDOW_MS = 950;
+export const COMBO_WINDOW_MS = 1250;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 

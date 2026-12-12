@@ -406,7 +406,7 @@ class Session {
     };
     addEventListener("keydown", this.onKey, true);
     addEventListener("keyup", this.onKey, true);
-    this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
+    this.onBlur = () => { this.looked = false; this.keys.clear(); if (this.rMouse) { this.rMouse = false; this.hooks("mouseBtn", 2, false); } this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
     this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); this.hooks("hidden"); } else this.kick(); }; // (a closed tab resumes where it stood)
     this.onResize = () => { this.resize(); if (!this.entering) this.render(); };
@@ -414,13 +414,34 @@ class Session {
     addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVis);
     addEventListener("resize", this.onResize);
-    // look around: drag on the canvas; wheel / pinch to zoom
+    // look around: drag on the canvas; wheel / pinch to zoom; LMB quick tap = melee, RMB hold = guard
     const ptrs = new Map();
-    let pinch = 0;
-    this.canvas.addEventListener("pointerdown", (e) => { this.canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); this.canvas.focus({ preventScroll: true }); });
+    let pinch = 0, lDown = null;
+    this.rMouse = false;
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 2) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+        this.rMouse = true;
+        this.inputT = performance.now();
+        this.hooks("mouseBtn", 2, true);
+        this.canvas.focus({ preventScroll: true });
+        this.kick();
+        return;
+      }
+      try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (e.pointerType === "mouse" && e.button === 0) {
+        lDown = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      }
+      this.canvas.focus({ preventScroll: true });
+    });
     this.canvas.addEventListener("pointermove", (e) => {
       const p = ptrs.get(e.pointerId);
       if (!p) return;
+      if (lDown && e.pointerId === lDown.id && Math.hypot(e.clientX - lDown.x, e.clientY - lDown.y) > 6) {
+        lDown.moved = true;
+      }
       this.inputT = performance.now();
       if (ptrs.size === 2) {
         const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -436,7 +457,20 @@ class Session {
       }
       this.kick();
     });
-    const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+    const up = (e) => {
+      if (e.pointerType === "mouse" && e.button === 2) {
+        if (this.rMouse) { this.rMouse = false; this.hooks("mouseBtn", 2, false); }
+        return;
+      }
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) pinch = 0;
+      if (lDown && e.pointerId === lDown.id) {
+        if (e.type === "pointerup" && !lDown.moved && performance.now() - lDown.t < 260 && !this.dialogOpen() && !this.panelOpen()) {
+          this.hooks("mouseClick", 0);
+        }
+        lDown = null;
+      }
+    };
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
     this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.inputT = performance.now(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
@@ -724,13 +758,13 @@ class Session {
       if (it.kind === "landmark" && d < it.r && d < ld) { lm = it; ld = d; }
     }
     this.minimap?.near(lm); // (a landmark within reach: its title once per arrival, as the reference's place names; no prompt)
-    // G5d: on the bicycle E gets off; on foot the player's own bicycle within 3 m can be ridden
-    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/hud.js)
+    // G5d: on the bicycle E gets off; on foot the player's own bicycle or nearby vehicle/ride can be used via unified E
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
+    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/living.js: unified E prompt)
     if (!best) best = this.answer("offer") || null; // (nothing near: a feature's standing offer, features/bike.js B)
     if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
-    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && best.prompt === this.near.prompt && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
@@ -741,6 +775,9 @@ class Session {
     } else if (best) this.near = best;
   }
   async use() {
+    if (!this.busy() && !this.air && (!this.near || this.near.kind === "callbike" || this.near.kind === "hijack" || this.near.kind === "ridejoin" || this.live.car)) {
+      this.checkNear(0);
+    }
     const it = this.near;
     if (!it || this.busy() || this.air) return;
     if (it.use) return it.use(); // (a feature's offer: features/bike.js, tag.js)

@@ -235,6 +235,23 @@ export function createLive(S) {
     }
     life?.update(S.px, S.py, S);
     crowd.update(dt, eye);
+    for (const [idx, m] of members) {
+      if (!m.c?.object) continue;
+      const ov = npcOverrides?.get(`npc_${idx}`) || npcOverrides?.get(idx);
+      const tgt = ov?.down ? 1 : 0;
+      m._downW = (m._downW || 0) + (tgt - (m._downW || 0)) * Math.min(1, dt * 12);
+      const obj = m.c.object;
+      if (m._downW > 1e-3) {
+        obj.rotation.order = "YXZ";
+        obj.rotation.set(-Math.PI * 0.45 * m._downW, m.ry ?? m.yaw, 0.14 * m._downW);
+        obj.position.y += 0.14 * m._downW;
+      } else if (ov?.attackT > 0) {
+        obj.rotation.order = "YXZ";
+        obj.rotation.set(0.22 * Math.sin(ov.attackT * Math.PI), m.ry ?? m.yaw, 0);
+      } else if (obj.rotation.x || obj.rotation.z) {
+        obj.rotation.set(0, m.ry ?? m.yaw, 0);
+      }
+    }
     S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
   }
   function drawParked() {
@@ -357,14 +374,16 @@ export function createLive(S) {
   /** Get off (E, only when nearly stopped): → {x, y, yaw} or null (still moving). */
   function getOff(me) {
     if (!car) return null;
-    const out = exitParked(parked, car.st, world.block.hit);
+    const st = car.st;
+    const out = exitParked(parked, st, world.block.hit);
     if (!out) return null;
-    if (car.mine) { mine = parked[parked.length - 1]; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
+    const parkedEntry = parked[parked.length - 1];
+    if (car.mine) { mine = parkedEntry; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
     if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
     car.v.dispose();
     car = null;
     world.setRide?.(null);
-    return out;
+    return { ...out, st, parkedEntry };
   }
   /** A new figure for the player while on the vehicle (a look change): it takes the seat. */
   function remount(me) {
@@ -412,7 +431,7 @@ export function createLive(S) {
     crowd.o.nearR = q === "clean" ? 30 : 45;
   }
   return {
-    init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, getOn, hijackTraffic, eject, callBike, myBike, getOff, remount, drive, setQuality,
+    init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, getOn, hijackTraffic, eject, callBike, myBike, getOff, remount, drive, setQuality,
     setNpcOverrides(m) { npcOverrides = m; },
     get car() { return car; }, get parked() { return parked; }, get nearAgents() { return nearAgents; },
     get members() { return members; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },

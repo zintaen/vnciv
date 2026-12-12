@@ -6,6 +6,12 @@ import { pickChatter } from "./chatter.js";
 
 const COMMIT_MIN_MS = 1600;
 
+function awayPos(npc, sx, sy, dist = 18) {
+  const dx = npc.x - sx, dy = npc.y - sy, d = Math.hypot(dx, dy);
+  const ux = d > 1e-3 ? dx / d : 1, uy = d > 1e-3 ? dy / d : 0;
+  return { x: npc.x + ux * dist, y: npc.y + uy * dist };
+}
+
 /**
  * Evaluate Utility AI scores for one promoted NPC and choose a stable, personality-driven action.
  * Respects commitment hysteresis so urgent threats (FIRE_WARNING, EXPLOSION) preempt smoothly without jittering.
@@ -38,6 +44,12 @@ export function evaluateNpcDecision(npc, ctx = {}) {
     push("routine", 0.35, null, null, null, false);
   }
 
+  // Active police / patrol responders pursue wanted players even before nearby combat stimuli refresh
+  if (npc.profile?.isOfficer && (ctx.wantedStars || 0) > 0 && (ctx.wantedPos || ctx.player)) {
+    const tgt = ctx.wantedPos || { x: ctx.player.x, y: ctx.player.y };
+    push("fight_back", 2.15, ctx.player?.id || null, { x: tgt.x, y: tgt.y }, "police_shout", true);
+  }
+
   // Analyze perceived world stimuli
   for (const s of stimuli) {
     const isVictim = s.targetId === npc.id;
@@ -46,10 +58,8 @@ export function evaluateNpcDecision(npc, ctx = {}) {
 
     if (s.type === STIMULI.FIRE_WARNING || s.type === STIMULI.EXPLOSION) {
       // Everyone clears away from imminent blast or fire
-      const awayX = npc.x + (npc.x - s.x || 1);
-      const awayY = npc.y + (npc.y - s.y || 0);
       const ck = s.type === STIMULI.FIRE_WARNING ? "fire_panic" : "explosion_shock";
-      push("flee", 2.4 + s.strength, s.actorId, { x: awayX, y: awayY }, ck, true);
+      push("flee", 2.4 + s.strength, s.actorId, awayPos(npc, s.x, s.y), ck, true);
       continue;
     }
 
@@ -58,18 +68,14 @@ export function evaluateNpcDecision(npc, ctx = {}) {
         if (traits.bravery + traits.temper >= 1.05 && hpRatio >= 0.35) {
           push("fight_back", 1.7 + traits.temper * 0.6, s.actorId, { x: s.x, y: s.y }, "hit_angry", true);
         } else {
-          const awayX = npc.x + (npc.x - s.x || 1);
-          const awayY = npc.y + (npc.y - s.y || 0);
-          push("flee", 1.65 + (1 - traits.bravery) * 0.6, s.actorId, { x: awayX, y: awayY }, "flee_scared", true);
+          push("flee", 1.65 + (1 - traits.bravery) * 0.6, s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
       } else if (npc.profile?.isOfficer || npc.profile?.isSecurity) {
         push("fight_back", 1.85, s.actorId, { x: s.x, y: s.y }, "police_shout", true);
       } else {
         // Bystander reaction: flee if timid, call police if lawful, gawk & film if curious (classic VN street scene!)
         if (traits.bravery < 0.4 && s.dist < 10) {
-          const awayX = npc.x + (npc.x - s.x || 1);
-          const awayY = npc.y + (npc.y - s.y || 0);
-          push("flee", 1.25 + (0.45 - traits.bravery), s.actorId, { x: awayX, y: awayY }, "flee_scared", true);
+          push("flee", 1.25 + (0.45 - traits.bravery), s.actorId, awayPos(npc, s.x, s.y), "flee_scared", true);
         }
         if (traits.lawfulness >= 0.6 && s.severity >= 0.55) {
           push("call_police", 1.05 + traits.lawfulness * 0.45, s.actorId, { x: s.x, y: s.y }, "police_shout", false);
@@ -91,9 +97,7 @@ export function evaluateNpcDecision(npc, ctx = {}) {
         if (traits.bravery >= 0.45 && traits.temper >= 0.55) {
           push("chase_carjacker", 1.9, s.actorId, { x: s.x, y: s.y }, "carjack_angry", true);
         } else {
-          const awayX = npc.x + (npc.x - s.x || 1);
-          const awayY = npc.y + (npc.y - s.y || 0);
-          push("flee", 1.75, s.actorId, { x: awayX, y: awayY }, "carjack_scared", true);
+          push("flee", 1.75, s.actorId, awayPos(npc, s.x, s.y), "carjack_scared", true);
         }
       } else if (npc.profile?.isOfficer) {
         push("fight_back", 1.95, s.actorId, { x: s.x, y: s.y }, "police_shout", true);

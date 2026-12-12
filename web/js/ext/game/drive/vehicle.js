@@ -193,7 +193,7 @@ export const toYaw = (h) => Math.PI / 2 - h;
  * right, else behind, the first not in a building) or null when still moving. */
 export function exit(list, st, hit = null) {
   if (Math.abs(st.v) >= 1) return null;
-  list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h });
+  list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h, ...(st.health ? { health: st.health } : {}) });
   const w = KINDS[st.kind].r * 0.6 + 0.8;
   for (const [ox, oy] of [[0, w], [0, -w], [-w - 1, 0]]) { // in the vehicle frame: +y left
     const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;

@@ -214,3 +214,84 @@ test("40m living bubble promotes capped NPCs, protects fighters from demotion, a
   const ev = stepSocialWorld(world, player, 0.05, 1800);
   assert.ok(Array.isArray(ev));
 });
+
+test("audit fixes: empty-air whiff triggers 0 stars, witness cooldown caps heat, vehicle bumps peds, wall collision & police dispatch work", () => {
+  const world = createSocialWorld({ region: "south" });
+  const player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals() };
+  const rail = Array.from({ length: 10 }, (_, i) => ({
+    id: `w_${i}`, seed: i + 10, x: 5 + i * 0.5, y: 6, role: "bystander",
+  }));
+  syncBubble(world, player, rail, [], 1000);
+  for (const n of world.npcs.values()) {
+    n.profile.isOfficer = false;
+    n.profile.traits.lawfulness = 0.95;
+  }
+
+  // 1. Whiffed punch in empty air -> 0 crime stimuli, 0 wanted stars
+  const whiff = triggerPlayerMelee(world, player, 1200);
+  assert.equal(whiff.struck, true);
+  assert.equal(whiff.hits.length, 0);
+  assert.equal(world.bus.queryNear(0, 0, 50, 1200).length, 0, "empty-air punch emits no crime stimulus");
+  stepSocialWorld(world, player, 0.05, 1250);
+  assert.equal(world.wanted.stars, 0, "empty-air punch causes 0 wanted stars");
+
+  // 2. Real hit witnessed by 10 lawful NPCs -> only 1 witness heat bump (+15) -> stays 1 star (40 heat < 60)
+  const victim = world.npcs.get("w_0");
+  victim.x = 0.1;
+  victim.y = 1.2;
+  const hit = triggerPlayerMelee(world, player, 2000);
+  assert.equal(hit.hits.length, 1);
+  stepSocialWorld(world, player, 0.05, 2050);
+  assert.equal(world.wanted.stars, 1, "witness report cooldown prevents multi-star escalation from one hit");
+
+  // 3. Dispatched officers replace missing cops & knocked-down officer cannot bust player
+  const officerCount = [...world.npcs.values()].filter((n) => n.profile.isOfficer).length;
+  assert.ok(officerCount >= 2, `dynamic responder dispatch assigned ${officerCount} officers`);
+  const off = [...world.npcs.values()].find((n) => n.profile.isOfficer);
+  off.x = 0.5;
+  off.y = 0.5;
+  off.vitals.state = "knockdown";
+  const evKoOff = stepWanted(world.wanted, { playerPos: player, playerSpeed: 0, officers: [off], dt: 3.0, now: 2500 });
+  assert.equal(evKoOff.some((e) => e.type === "busted"), false, "knocked-down officer cannot bust player");
+
+  // 4. Calm routine NPC & AI vehicle positions continuously sync in syncBubble
+  const w9 = world.npcs.get("w_9");
+  w9.vitals.state = "ok";
+  w9.intent = { action: "routine", score: 0.35 };
+  w9.dispatchedOfficer = false;
+  syncBubble(world, player, [{ id: "w_9", x: 12.5, y: 14.5, yaw: 1.1 }], [{ id: "ai_1", kind: "underbone", x: 3, y: 4, h: 0.5, v: 5, controller: "ai" }], 2600);
+  assert.equal(w9.x, 12.5);
+  assert.equal(world.vehicles.get("ai_1").kind, "underbone");
+  syncBubble(world, player, [], [{ id: "ai_1", kind: "underbone", x: 8, y: 9, h: 0.5, v: 6, controller: "ai" }], 2700);
+  assert.equal(world.vehicles.get("ai_1").x, 8);
+
+  // 5. Player-driven vehicle strikes pedestrian once per 900ms cooldown
+  const ped = world.npcs.get("w_1");
+  ped.vitals.state = "ok";
+  ped.x = 20;
+  ped.y = 20;
+  world.vehicles.set("drv", {
+    id: "drv", kind: "sedan", x: 20, y: 20, h: 0, r: 1.5,
+    controller: "player", driverId: "me", drive: { v: 10, h: 0 }, health: { stage: 0 },
+  });
+  const evCar1 = stepSocialWorld(world, player, 0.05, 3000);
+  const evCar2 = stepSocialWorld(world, player, 0.05, 3100);
+  assert.equal(evCar1.filter((e) => e.type === "ped_struck" && e.npcId === "w_1").length, 1);
+  assert.equal(evCar2.filter((e) => e.type === "ped_struck" && e.npcId === "w_1").length, 0, "900ms vehicle impact cooldown");
+
+  // 6. NPC fleeing / chasing obeys wall hit(x,y) and sets Three.js m.yaw orientation (atan2(dy,dx)+PI/2)
+  const w6 = createSocialWorld({ region: "north" });
+  syncBubble(w6, { id: "p", x: 0, y: 0, yaw: 0, vitals: createVitals() }, [{ id: "runner", seed: 1, x: 0, y: 0 }], [], 100);
+  const runner = w6.npcs.get("runner");
+  runner.intent = { action: "flee", urgent: true, score: 9, targetPos: { x: 20, y: 0 } };
+  runner.commitUntil = 99999;
+  const hitWall = (x) => x > 0.1; // wall immediately ahead in +x
+  stepSocialWorld(w6, { id: "p", x: -30, y: -30, yaw: 0, speed: 0, vitals: createVitals() }, 0.1, 200, { hit: hitWall });
+  assert.ok(runner.x <= 0.1, `NPC respects wall boundary (x=${runner.x})`);
+  runner.x = 0;
+  runner.y = 0;
+  runner.intent = { action: "flee", urgent: true, score: 9, targetPos: { x: 20, y: 0 } };
+  runner.commitUntil = 99999;
+  stepSocialWorld(w6, { id: "p", x: -30, y: -30, yaw: 0, speed: 0, vitals: createVitals() }, 0.1, 300); // free east (+x) move
+  assert.ok(Math.abs(runner.yaw - Math.PI / 2) < 0.05, `moving east sets Three.js yaw ~PI/2 (got ${runner.yaw})`);
+});

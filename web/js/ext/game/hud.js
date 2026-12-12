@@ -65,7 +65,7 @@ function inRing(r, x, y) {
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
 const FLOAT = [".gm-clock", ".gm-place", ".gm-toast"];
-const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle)\b/; // (the canvas, overlays, the landmark's passing title)
+const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle|gm-lbanner)\b/; // (the canvas, overlays, the landmark's passing title and 115 banner)
 const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
 export function settle(root) {
   const fl = FLOAT.map((q) => root.querySelector(q)).filter(Boolean);
@@ -106,7 +106,14 @@ export function attach(S) {
   el.innerHTML = `<div class="gm-mini"><canvas width="160" height="160" aria-hidden="true"></canvas><span class="gm-nbadge" aria-hidden="true">N</span></div>
     <div class="gm-place" aria-live="polite"><b class="gm-street"></b><i class="gm-ward"></i></div>
     <div class="gm-clock" aria-live="off"><b></b><small></small></div>
-    <div class="gm-lmtitle" aria-live="polite" hidden></div>`;
+    <div class="gm-lmtitle" aria-live="polite" hidden></div>
+    <div class="gm-living" aria-live="off">
+      <div class="gm-lrow"><span class="gm-llab">HP</span><div class="gm-lbar"><i class="gm-hpfill"></i></div><b class="gm-hpval">100</b><span class="gm-shield" hidden>🛡</span></div>
+      <div class="gm-lrow"><span class="gm-llab">ST</span><div class="gm-lbar"><i class="gm-stfill"></i></div><b class="gm-stval">100</b></div>
+      <div class="gm-stars" hidden></div>
+      <div class="gm-vehinfo" hidden></div>
+    </div>
+    <div class="gm-lbanner" aria-live="assertive" hidden></div>`;
   S.el.appendChild(el);
   S.el.classList.add("gm-hud-on");
   // laid out again (next frame, once) when a box shows, hides, comes or goes, or changes size (a toast, the card, the
@@ -123,7 +130,10 @@ export function attach(S) {
   const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d"), badge = el.querySelector(".gm-nbadge");
   const px = 160, dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
-  let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, loaded = Promise.resolve();
+  let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, banT = 0, loaded = Promise.resolve();
+  const hpFill = el.querySelector(".gm-hpfill"), hpVal = el.querySelector(".gm-hpval"), shEl = el.querySelector(".gm-shield");
+  const stFill = el.querySelector(".gm-stfill"), stVal = el.querySelector(".gm-stval");
+  const starsEl = el.querySelector(".gm-stars"), vehEl = el.querySelector(".gm-vehinfo"), banEl = el.querySelector(".gm-lbanner");
   let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
   const R = 130; // m from the centre to the minimap's rim
   function entered() {
@@ -181,6 +191,34 @@ export function attach(S) {
       if (now - drawT >= 66) { drawT = now; draw(); } // (≤ 15 a second)
       if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
+      if (banT && performance.now() > banT) { banT = 0; banEl.hidden = true; }
+    },
+    /** Update desktop HUD bars: hp, stamina, shield, stars (0..4), vehicle readout { label, kmh, mode, hpPct, fire }. */
+    living(snap = {}) {
+      const hp = Math.max(0, Math.min(100, Math.round(snap.hp ?? 100)));
+      const st = Math.max(0, Math.min(100, Math.round(snap.stamina ?? 100)));
+      hpFill.style.width = `${hp}%`; hpVal.textContent = String(hp);
+      stFill.style.width = `${st}%`; stVal.textContent = String(st);
+      shEl.hidden = !snap.shield;
+      const stars = Math.max(0, Math.min(4, snap.stars | 0));
+      starsEl.hidden = stars <= 0;
+      if (stars > 0) starsEl.textContent = `${"★".repeat(stars)}${"☆".repeat(4 - stars)}`;
+      if (snap.veh) {
+        vehEl.hidden = false;
+        const hpTxt = snap.veh.hpPct < 99 ? ` · ${Math.round(snap.veh.hpPct)}%` : "";
+        const fireTxt = snap.veh.fire ? " 🔥" : "";
+        vehEl.textContent = `${snap.veh.label} · ${Math.round(snap.veh.kmh)} km/h${snap.veh.mode ? ` · ${snap.veh.mode}` : ""}${hpTxt}${fireTxt}`;
+      } else {
+        vehEl.hidden = true;
+      }
+    },
+    /** Show a lighthearted center banner ("ĐI CẤP CỨU 115!" or "Mời về phường uống nước chè!"). */
+    banner(text, tone = "med", ms = 3000) {
+      if (!text) return;
+      banEl.textContent = text;
+      banEl.dataset.tone = tone;
+      banEl.hidden = false;
+      banT = performance.now() + ms;
     },
     /** A landmark within reach: its name in the middle of the screen, once per arrival. */
     near(best) {
@@ -229,4 +267,19 @@ export const CSS = `
 @keyframes gm-lm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
+.gm-living { position: absolute; left: 18px; bottom: 54px; width: 196px; padding: 8px 10px; border-radius: 10px; background: rgba(14, 20, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(6px); color: #fff; font: 500 11px/1.3 var(--sans, system-ui); display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 3; }
+.gm-lrow { display: flex; align-items: center; gap: 6px; }
+.gm-llab { width: 18px; opacity: .75; font-size: 10px; letter-spacing: .06em; }
+.gm-lbar { flex: 1; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.gm-hpfill, .gm-stfill { display: block; height: 100%; border-radius: 99px; transition: width .12s linear; }
+.gm-hpfill { background: linear-gradient(90deg, #e24b3b, #ff7058); width: 100%; }
+.gm-stfill { background: linear-gradient(90deg, #1ea878, #5ee0aa); width: 100%; }
+.gm-hpval, .gm-stval { width: 24px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; }
+.gm-shield { font-size: 12px; line-height: 1; }
+.gm-stars { font-size: 14px; letter-spacing: 3px; color: #ffd447; text-shadow: 0 0 8px rgba(255, 68, 68, 0.85); padding-top: 1px; animation: gm-siren .65s infinite alternate; }
+.gm-stars[hidden], .gm-vehinfo[hidden], .gm-lbanner[hidden] { display: none; }
+@keyframes gm-siren { from { filter: drop-shadow(0 0 3px #2589ff); } to { filter: drop-shadow(0 0 5px #ff3b30); } }
+.gm-vehinfo { font-size: 11px; opacity: .92; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-lbanner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 6; padding: 10px 20px; border-radius: 12px; font: 700 22px var(--sans, system-ui); letter-spacing: .04em; color: #fff; background: rgba(18, 25, 34, 0.88); border: 2px solid #ffd447; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); pointer-events: none; text-align: center; }
+.gm-lbanner[data-tone="police"] { border-color: #4aa3ff; }
 `;

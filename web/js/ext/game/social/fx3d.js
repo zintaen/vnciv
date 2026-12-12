@@ -1,0 +1,411 @@
+// Decoupled 3D visual effects for living-world social events, dizzy stars, hat/sandal fly-offs,
+// 4-stage vehicle smoke/fire/explosion blasts, and police pursuit beacons.
+// Pure Three.js + Canvas sprites; cleanly disposed on scene exit.
+import {
+  BoxGeometry, CanvasTexture, Color, ConeGeometry, DoubleSide, Group,
+  IcosahedronGeometry, Mesh, MeshBasicMaterial, RingGeometry, Sprite,
+  SpriteMaterial, SRGBColorSpace,
+} from "../../../vendor/three/three.module.js";
+
+const MAX_CHATTERS = 4;
+const CHATTER_MIN_GAP_M = 4.5;
+const MAX_FLINGS = 12;
+const MAX_PARTICLES = 64;
+const MAX_BLASTS = 6;
+
+const wrapLines = (ctx, text, maxW) => {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  for (const w of words) {
+    const last = lines.length - 1;
+    if (last >= 0 && ctx.measureText(`${lines[last]} ${w}`).width <= maxW) lines[last] += ` ${w}`;
+    else lines.push(w);
+  }
+  if (lines.length > 2) lines.splice(1, lines.length, `${lines.slice(1).join(" ").slice(0, 32)}…`);
+  return lines.length ? lines : ["!"];
+};
+
+function makeChatterSprite(text) {
+  const c = document.createElement("canvas");
+  const ctx = c.getContext("2d");
+  const dpr = 2;
+  ctx.font = `600 ${14 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
+  const lines = wrapLines(ctx, text, 210 * dpr);
+  const maxW = Math.max(64 * dpr, ...lines.map((l) => ctx.measureText(l).width));
+  const w = Math.ceil(maxW + 24 * dpr);
+  const h = Math.ceil((18 * lines.length + 18) * dpr);
+  c.width = w;
+  c.height = h;
+
+  ctx.font = `600 ${14 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
+  ctx.textBaseline = "top";
+  // Cream bubble with brown outline + small tail
+  ctx.fillStyle = "rgba(255, 250, 236, 0.96)";
+  ctx.strokeStyle = "#5c3d22";
+  ctx.lineWidth = 2 * dpr;
+  const bh = h - 7 * dpr;
+  ctx.beginPath();
+  ctx.roundRect(dpr, dpr, w - 2 * dpr, bh, 9 * dpr);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(w * 0.5 - 6 * dpr, bh);
+  ctx.lineTo(w * 0.5, h - dpr);
+  ctx.lineTo(w * 0.5 + 6 * dpr, bh);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#2b1d12";
+  lines.forEach((l, i) => ctx.fillText(l, 12 * dpr, (7 + i * 18) * dpr));
+
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  const mat = new SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  const spr = new Sprite(mat);
+  spr.scale.set((w / dpr) * 0.0062, (h / dpr) * 0.0062, 1);
+  spr.renderOrder = 10;
+  return { spr, tex, mat };
+}
+
+/**
+ * Create a self-contained 3D FX manager bound to a Three.js scene.
+ */
+export function createLivingFx3d(scene) {
+  const root = new Group();
+  root.name = "living_fx3d";
+  scene.add(root);
+
+  const chatters = [];
+  const starsByActor = new Map();
+  const beaconsByActor = new Map();
+  const vehicleTimers = new Map();
+  const flings = [];
+  const blasts = [];
+  const particles = [];
+
+  // Shared lightweight geometries & reusable materials
+  const pGeo = new IcosahedronGeometry(0.32, 0);
+  const starGeo = new IcosahedronGeometry(0.065, 0);
+  const hatGeo = new ConeGeometry(0.24, 0.14, 10);
+  const sandalGeo = new BoxGeometry(0.11, 0.04, 0.24);
+  const blastGeo = new IcosahedronGeometry(1, 1);
+  const ringGeo = new RingGeometry(0.78, 1.0, 28);
+  ringGeo.rotateX(-Math.PI / 2);
+
+  const starMat = new MeshBasicMaterial({ color: 0xffd740 });
+  const beaconMatR = new MeshBasicMaterial({ color: 0xff2b2b });
+  const beaconMatB = new MeshBasicMaterial({ color: 0x2488ff });
+  const hatMat = new MeshBasicMaterial({ color: 0xd9c27a });
+  const sandalMat = new MeshBasicMaterial({ color: 0x2e86c1 });
+
+  const particlePool = [];
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    const m = new Mesh(pGeo, new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }));
+    m.visible = false;
+    root.add(m);
+    particlePool.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, age: 0, maxAge: 1, s0: 0.4, s1: 1.8 });
+  }
+
+  function spawnParticle({ x, y, z, vx, vy, vz, color, maxAge = 0.9, s0 = 0.4, s1 = 1.8, op = 0.7 }) {
+    let slot = particlePool.find((p) => !p.active);
+    if (!slot) {
+      slot = particles.shift() || particlePool[0];
+    } else {
+      particles.push(slot);
+    }
+    slot.active = true;
+    slot.age = 0;
+    slot.maxAge = maxAge;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.vz = vz;
+    slot.s0 = s0;
+    slot.s1 = s1;
+    slot.op = op;
+    slot.mesh.material.color.setHex(color);
+    slot.mesh.material.opacity = op;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.setScalar(s0);
+    slot.mesh.visible = true;
+  }
+
+  function spawnChatter(actorId, x, y, z, text, ttl = 2.6) {
+    if (!text) return;
+    // Skip if another bystander already has a fresh bubble right beside this spot so bubbles never overlap
+    const tooClose = chatters.find((c) => c.actorId !== actorId && Math.hypot(c.x - x, c.z - z) < CHATTER_MIN_GAP_M && c.age < 1.6);
+    if (tooClose) return;
+    // Replace existing bubble from same actor to avoid stacking
+    const prevIdx = chatters.findIndex((c) => c.actorId === actorId);
+    if (prevIdx >= 0) {
+      const old = chatters.splice(prevIdx, 1)[0];
+      root.remove(old.spr);
+      old.tex.dispose();
+      old.mat.dispose();
+    }
+    if (chatters.length >= MAX_CHATTERS) {
+      const drop = chatters.shift();
+      root.remove(drop.spr);
+      drop.tex.dispose();
+      drop.mat.dispose();
+    }
+    const { spr, tex, mat } = makeChatterSprite(text);
+    spr.position.set(x, y + 2.05, z);
+    root.add(spr);
+    chatters.push({ actorId, spr, tex, mat, age: 0, ttl, x, y, z });
+  }
+
+  function trackActor(actorId, x, y, z) {
+    for (const c of chatters) {
+      if (c.actorId === actorId) {
+        c.x = x;
+        c.y = y;
+        c.z = z;
+      }
+    }
+    const st = starsByActor.get(actorId);
+    if (st) st.position.set(x, y + 1.85, z);
+    const bc = beaconsByActor.get(actorId);
+    if (bc) bc.position.set(x, y + 2.05, z);
+  }
+
+  function setStars(actorId, x, y, z, active) {
+    let g = starsByActor.get(actorId);
+    if (!active) {
+      if (g) {
+        root.remove(g);
+        starsByActor.delete(actorId);
+      }
+      return;
+    }
+    if (!g) {
+      g = new Group();
+      for (let i = 0; i < 3; i++) {
+        const s = new Mesh(starGeo, starMat);
+        const a = (i * Math.PI * 2) / 3;
+        s.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
+        g.add(s);
+      }
+      root.add(g);
+      starsByActor.set(actorId, g);
+    }
+    g.position.set(x, y + 1.85, z);
+  }
+
+  function setOfficerBeacon(actorId, x, y, z, active) {
+    let g = beaconsByActor.get(actorId);
+    if (!active) {
+      if (g) {
+        root.remove(g);
+        beaconsByActor.delete(actorId);
+      }
+      return;
+    }
+    if (!g) {
+      g = new Group();
+      const l = new Mesh(starGeo, beaconMatR);
+      const r = new Mesh(starGeo, beaconMatB);
+      l.position.x = -0.14;
+      r.position.x = 0.14;
+      g.add(l, r);
+      root.add(g);
+      beaconsByActor.set(actorId, g);
+    }
+    g.position.set(x, y + 2.05, z);
+  }
+
+  function spawnFling(kind, x, y, z, vx = 1.5, vy = 4.2, vz = -1.2) {
+    if (flings.length >= MAX_FLINGS) {
+      const old = flings.shift();
+      root.remove(old.mesh);
+    }
+    const mesh = new Mesh(kind === "sandal" ? sandalGeo : hatGeo, kind === "sandal" ? sandalMat : hatMat);
+    mesh.position.set(x, y + (kind === "hat" ? 1.65 : 0.2), z);
+    root.add(mesh);
+    flings.push({ mesh, groundY: y + 0.04, vx, vy, vz, age: 0, maxAge: 2.5 });
+  }
+
+  function updateVehicleFx(vid, x, y, z, stage, dt) {
+    if (!stage || stage <= 0 || stage >= 4) {
+      vehicleTimers.delete(vid);
+      return;
+    }
+    const acc = (vehicleTimers.get(vid) || 0) + dt;
+    const interval = stage === 1 ? 0.22 : stage === 2 ? 0.12 : 0.07;
+    if (acc < interval) {
+      vehicleTimers.set(vid, acc);
+      return;
+    }
+    vehicleTimers.set(vid, 0);
+
+    const jx = (Math.random() - 0.5) * 0.45;
+    const jz = (Math.random() - 0.5) * 0.45;
+    if (stage === 1) {
+      spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.4, vy: 1.5, vz: jz * 0.4, color: 0xe6e8eb, maxAge: 1.1, s0: 0.45, s1: 1.7, op: 0.55 });
+    } else if (stage === 2) {
+      spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.5, vy: 2.1, vz: jz * 0.5, color: 0x3b3f45, maxAge: 1.25, s0: 0.55, s1: 2.2, op: 0.78 });
+      if (Math.random() < 0.35) {
+        spawnParticle({ x: x + jx, y: y + 0.65, z: z + jz, vx: (Math.random() - 0.5) * 3, vy: 2.4, vz: (Math.random() - 0.5) * 3, color: 0xffa726, maxAge: 0.35, s0: 0.16, s1: 0.05, op: 0.95 });
+      }
+    } else if (stage === 3) {
+      const flameCol = Math.random() < 0.55 ? 0xff6d00 : 0xffd54f;
+      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 3.1, vz: jz * 0.8, color: flameCol, maxAge: 0.55, s0: 0.75, s1: 1.35, op: 0.9 });
+      spawnParticle({ x: x + jx, y: y + 1.25, z: z + jz, vx: jx * 0.5, vy: 2.6, vz: jz * 0.5, color: 0x262626, maxAge: 1.3, s0: 0.7, s1: 2.6, op: 0.75 });
+    }
+  }
+
+  function spawnExplosion(x, y, z) {
+    if (blasts.length >= MAX_BLASTS) {
+      const old = blasts.shift();
+      root.remove(old.ball, old.ring);
+      old.ballMat.dispose();
+      old.ringMat.dispose();
+    }
+    const ballMat = new MeshBasicMaterial({ color: 0xff7b1a, transparent: true, opacity: 0.95, depthWrite: false });
+    const ringMat = new MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false });
+    const ball = new Mesh(blastGeo, ballMat);
+    const ring = new Mesh(ringGeo, ringMat);
+    ball.position.set(x, y + 0.8, z);
+    ring.position.set(x, y + 0.12, z);
+    ball.scale.setScalar(0.5);
+    ring.scale.setScalar(0.8);
+    root.add(ball, ring);
+    blasts.push({ ball, ring, ballMat, ringMat, age: 0, maxAge: 0.7 });
+
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI * 2) / 14 + Math.random() * 0.25;
+      const sp = 3.5 + Math.random() * 4.5;
+      spawnParticle({
+        x, y: y + 0.7, z,
+        vx: Math.cos(a) * sp, vy: 3.5 + Math.random() * 4.0, vz: Math.sin(a) * sp,
+        color: i % 2 === 0 ? 0xff9100 : 0x2c2c2c,
+        maxAge: 1.25, s0: 0.65, s1: 2.4, op: 0.88,
+      });
+    }
+  }
+
+  function update(dt = 0.016, now = performance.now()) {
+    // Chatter float & fade
+    for (let i = chatters.length - 1; i >= 0; i--) {
+      const c = chatters[i];
+      c.age += dt;
+      if (c.age >= c.ttl) {
+        root.remove(c.spr);
+        c.tex.dispose();
+        c.mat.dispose();
+        chatters.splice(i, 1);
+      } else {
+        const left = c.ttl - c.age;
+        c.mat.opacity = left < 0.4 ? Math.max(0, left / 0.4) : 1;
+        c.spr.position.set(c.x, c.y + 2.05 + Math.sin(c.age * 3) * 0.04, c.z);
+      }
+    }
+
+    // Dizzy stars rotation
+    for (const g of starsByActor.values()) {
+      g.rotation.y += dt * 5.2;
+    }
+
+    // Police alternating strobe
+    const flash = Math.floor(now / 180) % 2 === 0;
+    for (const g of beaconsByActor.values()) {
+      if (g.children[0]) g.children[0].visible = flash;
+      if (g.children[1]) g.children[1].visible = !flash;
+    }
+
+    // Flung hats & sandals ballistic tumble
+    for (let i = flings.length - 1; i >= 0; i--) {
+      const f = flings[i];
+      f.age += dt;
+      if (f.age >= f.maxAge) {
+        root.remove(f.mesh);
+        flings.splice(i, 1);
+        continue;
+      }
+      f.vy -= 9.81 * dt;
+      f.mesh.position.x += f.vx * dt;
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.position.z += f.vz * dt;
+      f.mesh.rotation.x += dt * 8.5;
+      f.mesh.rotation.z += dt * 6.0;
+      if (f.mesh.position.y <= f.groundY) {
+        f.mesh.position.y = f.groundY;
+        f.vy = Math.abs(f.vy) > 1.2 ? -f.vy * 0.35 : 0;
+        f.vx *= 0.65;
+        f.vz *= 0.65;
+      }
+    }
+
+    // Smoke/fire particle pool update
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.age += dt;
+      if (p.age >= p.maxAge) {
+        p.active = false;
+        p.mesh.visible = false;
+        particles.splice(i, 1);
+      } else {
+        const u = p.age / p.maxAge;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.setScalar(p.s0 + (p.s1 - p.s0) * u);
+        p.mesh.material.opacity = p.op * (1 - u);
+      }
+    }
+
+    // Blast fireball + shockwave ring
+    for (let i = blasts.length - 1; i >= 0; i--) {
+      const b = blasts[i];
+      b.age += dt;
+      if (b.age >= b.maxAge) {
+        root.remove(b.ball, b.ring);
+        b.ballMat.dispose();
+        b.ringMat.dispose();
+        blasts.splice(i, 1);
+      } else {
+        const u = b.age / b.maxAge;
+        b.ball.scale.setScalar(0.5 + 3.8 * Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5));
+        b.ballMat.color.lerpColors(new Color(0xffb74d), new Color(0x422b1d), u);
+        b.ballMat.opacity = Math.max(0, 0.95 * (1 - u * u));
+        b.ring.scale.setScalar(0.8 + 10.2 * u);
+        b.ringMat.opacity = Math.max(0, 0.85 * (1 - u));
+      }
+    }
+  }
+
+  function dispose() {
+    for (const c of chatters) { root.remove(c.spr); c.tex.dispose(); c.mat.dispose(); }
+    chatters.length = 0;
+    for (const f of flings) root.remove(f.mesh);
+    flings.length = 0;
+    for (const b of blasts) { root.remove(b.ball, b.ring); b.ballMat.dispose(); b.ringMat.dispose(); }
+    blasts.length = 0;
+    for (const p of particlePool) p.mesh.material.dispose();
+    pGeo.dispose();
+    starGeo.dispose();
+    hatGeo.dispose();
+    sandalGeo.dispose();
+    blastGeo.dispose();
+    ringGeo.dispose();
+    starMat.dispose();
+    beaconMatR.dispose();
+    beaconMatB.dispose();
+    hatMat.dispose();
+    sandalMat.dispose();
+    root.removeFromParent();
+  }
+
+  return {
+    spawnChatter,
+    trackActor,
+    setStars,
+    setOfficerBeacon,
+    spawnFling,
+    updateVehicleFx,
+    spawnExplosion,
+    update,
+    dispose,
+  };
+}

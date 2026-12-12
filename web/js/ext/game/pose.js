@@ -30,7 +30,7 @@ export const LOCK = { reach: 0.3, tau: 0.08 };
 export const LAYER_TAU = 0.12;
 
 const _q = new Quaternion(), _q2 = new Quaternion(), _p = new Vector3(), _k = new Vector3(), _a = new Vector3(), _v = new Vector3(), _w = new Vector3();
-const AX = new Vector3(1, 0, 0), AZ = new Vector3(0, 0, 1);
+const AX = new Vector3(1, 0, 0), UP_AXIS = new Vector3(0, 1, 0), AZ = new Vector3(0, 0, 1);
 
 /** Turn bone b by the world-space rotation q (its parent's world matrix current). */
 function turnW(b, q) {
@@ -38,23 +38,26 @@ function turnW(b, q) {
   b.quaternion.premultiply(_q2.clone().invert().multiply(q).multiply(_q2)); // (parent⁻¹ · q · parent, then the bone's own)
 }
 
-/** A layer for one Character c: returns c.layer's function. st: {v (m/s), pose (a clip or null), crouch 0..1, wall -1..1}. */
+/** A layer for one Character c: returns c.layer's function. st: {v (m/s), pose (a clip or null), crouch 0..1, wall -1..1, living?}. */
 export function playerLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { lean: 0, lift: 0, crouch: 0, roll: 0 }, st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0 };
+  const s = { lean: 0, lift: 0, crouch: 0, roll: 0 }, st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0, living: null };
   const idleHip = (rig.hip - 0.008); // (the idle clip's hips, reference size)
   const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } }; // (per foot: the locked ankle, world; the offset easing out)
   const lastRoot = new Vector3(NaN, NaN, NaN);
-  let idleT = 0;
+  let idleT = 0, livClock = 0;
   const held = () => lock.L.p || lock.R.p || lock.L.off.lengthSq() + lock.R.off.lengthSq() > 1e-8;
   const fn = (ch, dt = st.dt) => { // (dt: the mixer's step, so a figure driven without the mode's frame still eases)
+    livClock += Math.max(0, dt || 0);
+    const liv = st.living;
+    const hasLiv = !!(liv && (liv.pedalPhase != null || liv.rowPhase != null || (liv.punchT || 0) > 0 || liv.block || liv.knockdown || liv.ko || liv.dizzy));
     const k = 1 - Math.exp(-dt / LAYER_TAU), gait = !st.pose;
     idleT = gait && st.v < 0.05 ? idleT + dt : 0;
     s.lean += ((gait ? lerpT(LEAN, st.v) : 0) - s.lean) * k;
     s.lift += ((gait && !st.wall ? lerpT(LIFT, st.v) : 0) - s.lift) * k;
     s.crouch += ((gait ? st.crouch : 0) - s.crouch) * k;
     s.roll += (st.wall * WALL_ROLL - s.roll) * k;
-    if (Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) < 1e-3 && !(gait && !st.wall && st.v > 0.05) && !held()) {
+    if (!hasLiv && Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) < 1e-3 && !(gait && !st.wall && st.v > 0.05) && !held()) {
       o.updateMatrixWorld(true);
       o.getWorldPosition(lastRoot);
       lock.L.release = lock.R.release = false;
@@ -63,7 +66,9 @@ export function playerLayer(c, rig) {
     const hips = bone("hips"), spine = bone("spine"), head = bone("head");
     if (!hips || !spine) return;
     const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
-    for (const n of ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R"]) if (bone(n)) keep(bone(n));
+    const boneList = ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R"];
+    if (hasLiv) boneList.push("upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R");
+    for (const n of boneList) if (bone(n)) keep(bone(n));
     o.updateMatrixWorld(true);
     const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
     const root = o.getWorldPosition(_w), rootX = root.x, rootY = root.y, rootZ = root.z;
@@ -114,8 +119,9 @@ export function playerLayer(c, rig) {
     if (s.roll) { hips.quaternion.premultiply(_q.setFromAxisAngle(AZ, s.roll)); o.updateMatrixWorld(true); }
     const lean = s.lean + s.crouch * CROUCH.lean;
     if (lean) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
-    // the legs: the ankles back where the clip put them (the roll swings the feet with the body: a wall run's feet are off the ground)
-    for (const l of legs) {
+    // the legs: the ankles back where the clip put them (skip when living pedaling, kick or knockdown drives legs explicitly)
+    const skipLegIk = !!(liv && (liv.pedalPhase != null || ((liv.punchT || 0) > 0 && liv.punchStep === 2) || liv.knockdown || liv.ko));
+    if (!skipLegIk) for (const l of legs) {
       if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
       o.updateMatrixWorld(true);
       const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
@@ -128,6 +134,68 @@ export function playerLayer(c, rig) {
       turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(l.T, P).normalize()).clone());
       o.updateMatrixWorld(true);
       l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(l.Q)); // (the sole as the clip had it)
+    }
+
+    // Living-world procedural overlays (real pedaling, boat paddling, 3-hit punches/kick, guard, knockdown, dizzy wobble)
+    if (hasLiv) {
+      if (liv.knockdown || liv.ko) {
+        hips.quaternion.premultiply(_q.setFromAxisAngle(AX, Math.PI * 0.46));
+        if (liv.ragdollRoll) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, liv.ragdollRoll));
+      } else {
+        if (liv.pedalPhase != null) {
+          const ph = liv.pedalPhase, thL = bone("thigh_L"), shL = bone("shin_L"), thR = bone("thigh_R"), shR = bone("shin_R");
+          if (thL) thL.quaternion.multiply(_q.setFromAxisAngle(AX, Math.sin(ph) * 0.55 - 0.55));
+          if (shL) shL.quaternion.multiply(_q.setFromAxisAngle(AX, Math.max(0.15, (1 - Math.sin(ph)) * 0.65)));
+          if (thR) thR.quaternion.multiply(_q.setFromAxisAngle(AX, Math.sin(ph + Math.PI) * 0.55 - 0.55));
+          if (shR) shR.quaternion.multiply(_q.setFromAxisAngle(AX, Math.max(0.15, (1 - Math.sin(ph + Math.PI)) * 0.65)));
+          if (liv.standPedal) {
+            hips.position.y += (0.10 * scale) / hips.parent.getWorldScale(_v).y;
+            hips.quaternion.multiply(_q.setFromAxisAngle(AZ, Math.cos(ph) * 0.08));
+            spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.22));
+          }
+        }
+        if (liv.rowPhase != null) {
+          const rp = liv.rowPhase, uaL = bone("upperarm_L"), faL = bone("forearm_L"), uaR = bone("upperarm_R"), faR = bone("forearm_R");
+          const pull = Math.sin(rp);
+          spine.quaternion.multiply(_q.setFromAxisAngle(AX, pull * 0.25));
+          if (uaL) uaL.quaternion.multiply(_q.setFromAxisAngle(AX, -0.75 + pull * 0.45));
+          if (faL) faL.quaternion.multiply(_q.setFromAxisAngle(AX, -0.55 - pull * 0.35));
+          if (uaR) uaR.quaternion.multiply(_q.setFromAxisAngle(AX, -0.75 + pull * 0.45));
+          if (faR) faR.quaternion.multiply(_q.setFromAxisAngle(AX, -0.55 - pull * 0.35));
+        }
+        if ((liv.punchT || 0) > 0) {
+          const sw = Math.sin(Math.min(1, Math.max(0, liv.punchT)) * Math.PI);
+          const step = liv.punchStep | 0;
+          if (step === 0) {
+            const ua = bone("upperarm_R"), fa = bone("forearm_R");
+            if (ua) ua.quaternion.multiply(_q.setFromAxisAngle(AX, -1.35 * sw));
+            if (fa) fa.quaternion.multiply(_q.setFromAxisAngle(AX, 0.35 * sw));
+            spine.quaternion.multiply(_q.setFromAxisAngle(UP_AXIS, 0.25 * sw));
+          } else if (step === 1) {
+            const ua = bone("upperarm_L"), fa = bone("forearm_L");
+            if (ua) ua.quaternion.multiply(_q.setFromAxisAngle(AX, -1.25 * sw));
+            if (fa) fa.quaternion.multiply(_q.setFromAxisAngle(AZ, -0.45 * sw));
+            spine.quaternion.multiply(_q.setFromAxisAngle(UP_AXIS, -0.3 * sw));
+          } else {
+            const thR = bone("thigh_R"), shR = bone("shin_R");
+            if (thR) thR.quaternion.multiply(_q.setFromAxisAngle(AX, -1.15 * sw));
+            if (shR) shR.quaternion.multiply(_q.setFromAxisAngle(AX, 0.45 * sw));
+            spine.quaternion.multiply(_q.setFromAxisAngle(AX, -0.22 * sw));
+          }
+        } else if (liv.block) {
+          for (const sd of ["L", "R"]) {
+            const ua = bone("upperarm_" + sd), fa = bone("forearm_" + sd);
+            if (ua) ua.quaternion.multiply(_q.setFromAxisAngle(AX, -0.95));
+            if (fa) fa.quaternion.multiply(_q.setFromAxisAngle(AX, -0.9));
+          }
+        }
+        if (liv.dizzy) {
+          const wob = Math.sin(livClock * 6.0) * 0.14;
+          spine.quaternion.multiply(_q.setFromAxisAngle(AZ, wob));
+          head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -wob * 1.3));
+        }
+      }
+      o.updateMatrixWorld(true);
     }
   };
   fn.st = st; fn.s = s;

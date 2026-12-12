@@ -18,7 +18,6 @@ import h3Dict from "./vi-h3.js";
 import hexlifeDict from "./vi-hexlife.js";
 import homeDict from "./vi-home.js";
 import landDict from "./vi-land.js";
-import livingDict from "./vi-living.js";
 import lookDict from "./vi-look.js";
 import mapiabDict from "./vi-mapiab.js";
 import n14Dict from "./vi-n14.js";
@@ -45,4 +44,4 @@ import whenDict from "./vi-when.js";
 import wildlifeDict from "./vi-wildlife.js";
 import worldDict from "./vi-world.js";
 
-export const FILES = { "vi-data-more": dataMoreDict, "vi-advisors": advisorsDict, "vi-analysis": analysisDict, "vi-atmos": atmosDict, "vi-communes": communesDict, "vi-culture": cultureDict, "vi-divlife": divlifeDict, "vi-env": envDict, "vi-explore": exploreDict, "vi-flows": flowsDict, "vi-gameatlas": gameatlasDict, "vi-geo": geoDict, "vi-h3": h3Dict, "vi-hexlife": hexlifeDict, "vi-home": homeDict, "vi-land": landDict, "vi-living": livingDict, "vi-look": lookDict, "vi-mapiab": mapiabDict, "vi-n14": n14Dict, "vi-notebook": notebookDict, "vi-now": nowDict, "vi-npc": npcDict, "vi-osmfull": osmfullDict, "vi-people": peopleDict, "vi-photos": photosDict, "vi-poi": poiDict, "vi-present": presentDict, "vi-presentdata": presentdataDict, "vi-presentlayers": presentlayersDict, "vi-regions": regionsDict, "vi-sky": skyDict, "vi-society": societyDict, "vi-sound": soundDict, "vi-story": storyDict, "vi-street": streetDict, "vi-tableview": tableviewDict, "vi-timeseek": timeseekDict, "vi-twofive": twofiveDict, "vi-when": whenDict, "vi-wildlife": wildlifeDict, "vi-world": worldDict };
+export const FILES = { "vi-data-more": dataMoreDict, "vi-advisors": advisorsDict, "vi-analysis": analysisDict, "vi-atmos": atmosDict, "vi-communes": communesDict, "vi-culture": cultureDict, "vi-divlife": divlifeDict, "vi-env": envDict, "vi-explore": exploreDict, "vi-flows": flowsDict, "vi-gameatlas": gameatlasDict, "vi-geo": geoDict, "vi-h3": h3Dict, "vi-hexlife": hexlifeDict, "vi-home": homeDict, "vi-land": landDict, "vi-look": lookDict, "vi-mapiab": mapiabDict, "vi-n14": n14Dict, "vi-notebook": notebookDict, "vi-now": nowDict, "vi-npc": npcDict, "vi-osmfull": osmfullDict, "vi-people": peopleDict, "vi-photos": photosDict, "vi-poi": poiDict, "vi-present": presentDict, "vi-presentdata": presentdataDict, "vi-presentlayers": presentlayersDict, "vi-regions": regionsDict, "vi-sky": skyDict, "vi-society": societyDict, "vi-sound": soundDict, "vi-story": storyDict, "vi-street": streetDict, "vi-tableview": tableviewDict, "vi-timeseek": timeseekDict, "vi-twofive": twofiveDict, "vi-when": whenDict, "vi-wildlife": wildlifeDict, "vi-world": worldDict };

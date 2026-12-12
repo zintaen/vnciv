@@ -143,8 +143,8 @@ export function resolveVehicleImpact({
     }
   }
 
-  // Inertial bail-out (hard braking over handlebars on bikes, or violent collisions, or jumping off moving rides)
-  const brakeBail = riderSeated && K.openCabin && hardBrakeDecel > 14.0 && absV > 7.5;
+  // Inertial bail-out (emergency hard braking over handlebars on bikes at speed, violent collisions, or jumping off moving rides)
+  const brakeBail = riderSeated && K.openCabin && hardBrakeDecel > 12.5 && absV > 10.5;
   const crashBail = riderSeated && relSpeed > K.bailSpeed / Math.max(0.25, massFactor) && (isWall || otherMass >= K.mass * 0.35);
   const jumpBail = riderSeated && voluntaryJump && absV > 4.5;
 

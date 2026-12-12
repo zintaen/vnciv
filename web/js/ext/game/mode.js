@@ -14,6 +14,7 @@ import "../../i18n/vi-game5b.js";
 import "../../i18n/vi-game5d.js";
 import "../../i18n/vi-fun.js";
 import "../../i18n/vi-chat.js";
+import "../../i18n/vi-living.js";
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import * as L from "./logic.js";
@@ -481,11 +482,24 @@ class Session {
     let s = null, g, moved = 0;
     const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (car) this.vel[0] = this.vel[1] = 0;
-    if (car) { // G5d: riding the bicycle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
-      this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run") }));
-      this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
-      if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
-      g = this.world.surface(this.px, this.py);
+    const lm = this.answer("livingMove", dt, ts);
+    if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
+      const driveEv = this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run"), ...(this.answer("driveInput") || {}) }));
+      this.hooks("drive", driveEv, dt);
+      if (this.live.car) {
+        this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
+        if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
+        g = this.world.surface(this.px, this.py) + (car.st.bob || 0);
+      } else {
+        g = this.world.surface(this.px, this.py);
+      }
+    } else if (lm) {
+      this.vel[0] = this.vel[1] = 0;
+      this.px = lm.x; this.py = lm.y; this.ph = this.face = lm.yaw ?? this.ph;
+      g = this.world.surface(this.px, this.py) + (lm.z || 0);
+      this.me.position.set(this.px, g, -this.py);
+      this.me.rotation.y = Math.PI - this.face;
+      moved = lm.speed || 0;
     } else {
       let sp = pace[run ? 1 : 0];
       const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
@@ -525,7 +539,7 @@ class Session {
     const pose = car ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
     // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
     // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0 });
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
@@ -939,9 +953,13 @@ class Session {
       welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.hooks("welcome", m); }, // (features/chat.js, tag.js)
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
-      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
+      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, hp: m.hp ?? p.hp, act: m.act, veh: m.veh, vd: m.vd, w: m.w, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
       chat: (m) => this.hooks("chatLine", m), chatx: (m) => this.hooks("chatState", m), // (features/chat.js: a line; a refusal or a report's thanks)
       tag: (m) => this.hooks("tag", m), // (features/tag.js: a challenge, its game, a refusal)
+      hurt: (m) => this.hooks("hurt", m),
+      veh: (m) => this.hooks("veh", m),
+      ride: (m) => this.hooks("ride", m),
+      revive: (m) => this.hooks("revive", m),
     });
   }
   addPeer(p) {
@@ -970,9 +988,9 @@ class Session {
   }
   sendPos() {
     if (!this.room) return;
-    const now = Date.now(), key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)}`;
+    const now = Date.now(), extra = this.answer("netState") || null, key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)},${extra?.hp ?? ""},${extra?.vd ?? ""},${extra?.veh ?? ""}`;
     if ((key !== this.lastPos && now - this.lastSent > 250) || now - this.lastSent > 5000) {
-      this.room.send({ t: "pos", x: Math.round((this.px + this.cellOff[0]) * 10) / 10, y: Math.round((this.py + this.cellOff[1]) * 10) / 10, r: Math.round(this.ph * 10) / 10 });
+      this.room.send(net.packPos(this.px + this.cellOff[0], this.py + this.cellOff[1], this.ph, extra));
       this.lastPos = key; this.lastSent = now;
     }
   }

@@ -119,7 +119,8 @@ export function createLayer({ shadows = true } = {}) {
       // trucks and boxy vehicles read as near-black silhouettes on the map, loop 2D; the sky light makes up the rest)
       const dark = 1 - 0.72 * (o.night || 0);
       sun.intensity = (0.45 + 1.35 * day) * dark;
-      hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * (1 - NIGHT_A * (o.night || 0)) ** 2.2 - sun.intensity * (0.65 + 0.35 * d[1]));
+      const sunLuma = 0.2126 * sun.color.r + 0.7152 * sun.color.g + 0.0722 * sun.color.b;
+      hemi.intensity = Math.max((0.7 + 0.25 * day) * dark, DAY_LIGHT * (1 - NIGHT_A * (o.night || 0)) ** 2.2 - sun.intensity * sunLuma * (0.65 + 0.35 * d[1]));
       const em = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
       litMat.emissiveIntensity = em; for (const m of litMats) m.emissiveIntensity = em;
       const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);

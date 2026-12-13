@@ -355,7 +355,12 @@ class Session {
         A = await kitA;
         const order = { animals: 0, vehicles: 1, trees: 2, people: 3, boats: 4 };
         packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
-        if (packs[0] === "animals") A.loadPack("animals"); // claim a slot for the tiny 182 KB animals pack before w.late() queues landmarks
+        if (packs[0] === "animals") {
+          await A.loadPack("animals"); // tiny 182 KB (0 images): load before w.late() queues landmarks/LODs
+          if (stop()) return;
+          w.kitLife();
+          packs = packs.slice(1);
+        }
       } catch (e) { console.warn("game: late kit", e); }
       if (stop()) return;
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)

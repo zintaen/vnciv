@@ -350,11 +350,17 @@ class Session {
     afterFrame().then(() => afterFrame()).then(async () => {
       if (stop()) return;
       if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (explicit clean pref only; avoids 3+ s SwiftShader stall)
-      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
+      let A = null, packs = [];
       try {
-        const A = await kitA;
-        const order = { vehicles: 0, animals: 1, trees: 2, people: 3, boats: 4 };
-        const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
+        A = await kitA;
+        const order = { animals: 0, vehicles: 1, trees: 2, people: 3, boats: 4 };
+        packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
+        if (packs[0] === "animals") A.loadPack("animals"); // claim a slot for the tiny 182 KB animals pack before w.late() queues landmarks
+      } catch (e) { console.warn("game: late kit", e); }
+      if (stop()) return;
+      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
+      if (!A) return;
+      try {
         for (const p of packs) {
           await idleTurn();
           if (stop()) return;

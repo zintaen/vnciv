@@ -524,7 +524,7 @@ async function loadLevel(pack, f, lv) {
       const e = full.get(n);
       if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
     }
-  }, isLm ? 2 : 1, true);
+  }, isLm ? 1 : 2, true);
 }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so

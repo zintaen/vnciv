@@ -105,6 +105,14 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   A.requestDraw();
   for (let k = 0; k < 2; k++) await raf();
   await settled();
+  if (cam.scale > 40 && A.atlas25d?.stats && A.twofive?.stats?.mode === "models") {
+    await sleep(300); A.requestDraw(); await raf();
+    for (const wt0 = realNow(); realNow() - wt0 < 60000 && !(A.atlas25d.stats.q > 0 && A.atlas25d.stats.alpha >= 0.8 * A.atlas25d.alphaOf(cam.scale) && !A.atlas25d.stats.queued && A.atlas25d.stats.tiles > 0); ) {
+      A.requestDraw();
+      await sleep(150);
+    }
+    await raf();
+  }
   const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
   // (the figures and the ground they are judged on from one state of the land: the city art's layout follows the water and
   // the sites, render/art/city.js waterV, and the coast, the lakes and the sites arrive lazily; one arriving between the

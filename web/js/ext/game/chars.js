@@ -30,7 +30,7 @@ import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryU
 import { gunzip } from "../../app/worldbin.js";
 import { preserveGm } from "./detail/mask.js";
 import { angDiff, free, turnTo } from "../../core/util.js";
-import { ktxOK, ktxWait, loadKTX2 } from "./world/ktx2.js";
+import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -249,7 +249,7 @@ function loadFaceTex(faceSet = null) {
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
-      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return x; }).catch(() => webp(k, srgb))
+      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
@@ -302,7 +302,7 @@ function loadTex(tier) {
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
     const get = (k, srgb) => !f[k] ? Promise.resolve(null)
-      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((t) => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t; }).catch(() => webp(k, srgb))
+      : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
       const [a, b, c, d, cl, cln, e] = arr;
@@ -316,9 +316,21 @@ function loadTex(tier) {
 /** Upgrade active WebP character textures to KTX2 once world.js sets the WebGL renderer. */
 export function refreshCharTex() {
   if (!L || !ktxOK()) return;
-  if (texTier && !texIsKtx) loadTex(texTier);
+  if (!texTier || !texIsKtx) loadTex(texTier || "m");
   if (facesP && !faceIsKtx) loadFaceTex();
 }
+onKtxRendererChange(() => {
+  texTier = null; texIsKtx = false; faceIsKtx = false; texSeq++;
+  for (const k of ["tSkin", "tSkinN", "tFab", "tFabN", "tCloth", "tClothN", "tHair", "tFace", "tFaceN"]) {
+    TEX[k].value?.dispose?.(); TEX[k].value = null;
+  }
+  TEX.uOn.value = 0; TEX.uFace.value = 0;
+  for (const s of FACE_SETS) {
+    const ft = FACE_TEX[s];
+    ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
+    ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null;
+  }
+});
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
 function autoQuality() {
   const n = globalThis.navigator;

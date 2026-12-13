@@ -17,12 +17,59 @@ const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#bcb19e",
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
 const out3 = [0, 0, 0];
 
+let normScratch = null;
+function computeNormalsQ8(pos, idx) {
+  const n = pos.length;
+  if (!normScratch || normScratch.length < n) {
+    if (normScratch) free(normScratch);
+    normScratch = new Float32Array(n);
+  } else {
+    normScratch.fill(0, 0, n);
+  }
+  const ns = normScratch;
+  const addFace = (i0, i1, i2) => {
+    const a = i0 * 3, b = i1 * 3, c = i2 * 3;
+    const ax = pos[a], ay = pos[a + 1], az = pos[a + 2];
+    const bx = pos[b], by = pos[b + 1], bz = pos[b + 2];
+    const cx = pos[c], cy = pos[c + 1], cz = pos[c + 2];
+    const cbx = cx - bx, cby = cy - by, cbz = cz - bz;
+    const abx = ax - bx, aby = ay - by, abz = az - bz;
+    const nx = cby * abz - cbz * aby;
+    const ny = cbz * abx - cbx * abz;
+    const nz = cbx * aby - cby * abx;
+    ns[a] += nx; ns[a + 1] += ny; ns[a + 2] += nz;
+    ns[b] += nx; ns[b + 1] += ny; ns[b + 2] += nz;
+    ns[c] += nx; ns[c + 1] += ny; ns[c + 2] += nz;
+  };
+  if (idx) {
+    for (let i = 0; i + 2 < idx.length; i += 3) addFace(idx[i], idx[i + 1], idx[i + 2]);
+  } else {
+    for (let i = 0, v = n / 3; i + 2 < v; i += 3) addFace(i, i + 1, i + 2);
+  }
+  const out = new Int8Array(n);
+  for (let i = 0; i < n; i += 3) {
+    const x = ns[i], y = ns[i + 1], z = ns[i + 2];
+    const l = Math.hypot(x, y, z);
+    if (l > 0) {
+      const k = 127 / l;
+      out[i] = Math.max(-127, Math.min(127, Math.round(x * k)));
+      out[i + 1] = Math.max(-127, Math.min(127, Math.round(y * k)));
+      out[i + 2] = Math.max(-127, Math.min(127, Math.round(z * k)));
+    }
+  }
+  return new BufferAttribute(out, 3, true);
+}
+function freeGeoScratch() {
+  if (normScratch) { free(normScratch); normScratch = null; }
+}
+
 /** Geometry from geom.js arrays; flat = a ground layer (normals straight up), else normals from the faces. */
-function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (normal: given, C14's sliced builds)
+function geo({ position, color, index, uv, kitc, normal, colorScratch }, flat = true) { // (normal: given, C14's sliced builds)
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
-  g.setAttribute("color", packColor(color));
-  if (g.attributes.color.array !== color) free(color);
+  const colAttr = packColor(color, !!colorScratch);
+  g.setAttribute("color", colAttr);
+  if (!colorScratch && colAttr.array !== color) free(color);
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2, true)); // (geom.js Buf.out: normalized int16, × KITC_M)
   g.setIndex(new BufferAttribute(index, 1));
@@ -32,7 +79,7 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
     if (g.attributes.normal.array !== normal) free(normal);
   }
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
-  else { g.computeVertexNormals(); const fn = g.attributes.normal.array; g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(fn); }
+  else { g.setAttribute("normal", computeNormalsQ8(position, index)); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
   // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost
   // WebGL context rebuilds the scene (mode.js)
@@ -44,9 +91,9 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
 /** Vertex colours packed for the GPU, the role-play's largest share (a float colour is 12 bytes a vertex): 8 bits when
  * every value is an 8-bit one (geom.js hex3 paints: exact), else 16 bits (shaded paints: within 1e-5, so the shaders'
  * colour tests, the lit night glass, see the same values); floats past [0, 1] stay floats. */
-function packColor(c) {
+function packColor(c, copyOnFloat = false) {
   let u8 = true;
-  for (const v of c) { if (!(v >= 0 && v <= 1)) return new BufferAttribute(c, 3); if (u8 && Math.abs(v * 255 - Math.round(v * 255)) > 1e-3) u8 = false; }
+  for (const v of c) { if (!(v >= 0 && v <= 1)) return new BufferAttribute(copyOnFloat ? c.slice() : c, 3); if (u8 && Math.abs(v * 255 - Math.round(v * 255)) > 1e-3) u8 = false; }
   if (u8) return q8({ array: c, itemSize: 3 }, Uint8Array, 255);
   const o = new Uint16Array(c.length); for (let i = 0; i < c.length; i++) o[i] = Math.round(c[i] * 65535);
   return new BufferAttribute(o, 3, true);
@@ -437,7 +484,7 @@ function facade(kind, px, seed) {
   let builtPbr = null;
   const ensurePbr = () => {
     if (builtPbr) return builtPbr;
-    const pbrPx = kind === "shop" ? Math.min(px, 128) : kind === "glass" ? Math.min(px, 32) : Math.min(px, 64);
+    const pbrPx = kind === "glass" ? Math.min(px, 32) : Math.min(px, 64);
     const SP = pbrPx * 8, qp = pbrPx / 32, ps = SP / S, total = SP * SP;
     const H = new Uint8Array(total);
     const pD = new Uint8Array(total * 4);
@@ -924,7 +971,6 @@ function groundBake(C, rows, half, N) {
   cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
-  releaseTexCpu(tex, true);
   return tex;
 }
 const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#7fa956") } };
@@ -1169,4 +1215,4 @@ function wireMat(opts = {}) {
   return m;
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, freeGeoScratch, M, merge, NIGHT, tinted, instanced, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };

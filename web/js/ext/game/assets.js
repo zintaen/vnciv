@@ -12,8 +12,8 @@
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
-  LinearSRGBColorSpace, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
-  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader,
+  LinearSRGBColorSpace, Matrix3, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
+  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
@@ -155,6 +155,21 @@ function copyAttr(src, dst, off, count, size, def = null) {
     for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = def[k];
   }
 }
+function copyQ8(src, dst, off, count, size, scale, def = null) {
+  const lo = dst instanceof Uint8Array ? 0 : -scale;
+  if (src) {
+    if (!src.isInterleavedBufferAttribute && src.normalized && src.array instanceof dst.constructor && src.itemSize === size) {
+      dst.set(src.array.subarray(0, count * size), off * size);
+    } else if (!src.isInterleavedBufferAttribute && src.normalized && src.array instanceof dst.constructor && src.itemSize > size) {
+      const a = src.array, stride = src.itemSize;
+      for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = a[i * stride + k];
+    } else {
+      for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = Math.max(lo, Math.min(scale, Math.round(src.getComponent(i, k) * scale)));
+    }
+  } else if (def) {
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = Math.max(lo, Math.min(scale, Math.round(def[k] * scale)));
+  }
+}
 
 export const KIT_NIGHT = { uLamps: { value: 0 } };
 function kitGltfMat(m) {
@@ -274,30 +289,30 @@ export async function parsePack(buf, surf = false) {
       nv += a.position.count; ni += s.index ? s.index.count : a.position.count;
       hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm;
     }
-    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), tint = new Uint8Array(nv);
+    const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), tint = new Uint8Array(nv);
     const sc = surf ? new Uint8Array(nv) : null;
-    const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Float32Array(nv * 4) : null;
-    const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Float32Array(nv * 2) : null;
+    const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Int8Array(nv * 4) : null;
+    const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Uint8Array(nv * 2) : null;
     const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const g = new BufferGeometry(), wrappedMats = [];
     let vo = 0, io = 0;
     prims.forEach((pm, mi) => {
       const s = pm.geometry, a = s.attributes, c = a.color, cnt = a.position.count;
       copyAttr(a.position, pos, vo, cnt, 3);
-      copyAttr(a.normal, nrm, vo, cnt, 3, [0, 1, 0]);
+      copyQ8(a.normal, nrm, vo, cnt, 3, 127, [0, 1, 0]);
       if (c) {
-        copyAttr(c, col, vo, cnt, 3, [1, 1, 1]);
+        copyQ8(c, col, vo, cnt, 3, 255, [1, 1, 1]);
         for (let i = 0; i < cnt; i++) {
           if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
           else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
         }
       } else {
-        for (let i = 0; i < cnt; i++) { col[(vo + i) * 3] = col[(vo + i) * 3 + 1] = col[(vo + i) * 3 + 2] = 1; }
+        col.fill(255, vo * 3, (vo + cnt) * 3);
       }
       if (uv) copyAttr(a.uv, uv, vo, cnt, 2, [0, 0]);
-      if (tan) copyAttr(a.tangent, tan, vo, cnt, 4, [1, 0, 0, 1]);
+      if (tan) copyQ8(a.tangent, tan, vo, cnt, 4, 127, [1, 0, 0, 1]);
       if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
-      if (rm) copyAttr(a._rm, rm, vo, cnt, 2, [0.8, 0]);
+      if (rm) copyQ8(a._rm, rm, vo, cnt, 2, 255, [0.8, 0]);
       const pIdx = s.index, ic = pIdx ? pIdx.count : cnt;
       if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + vo;
       else for (let i = 0; i < ic; i++) idx[io + i] = vo + i;
@@ -306,21 +321,22 @@ export async function parsePack(buf, surf = false) {
       vo += cnt; io += ic;
       s.dispose();
     });
+    if (!isIdentity(o.matrixWorld)) {
+      const nm = new Matrix3().getNormalMatrix(o.matrixWorld), v = new Vector3();
+      for (let i = 0; i < pos.length; i += 3) { v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(o.matrixWorld); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }
+      for (let i = 0; i < nrm.length; i += 3) { v.set(nrm[i] / 127, nrm[i + 1] / 127, nrm[i + 2] / 127).applyMatrix3(nm).normalize(); nrm[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); nrm[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); nrm[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
+      if (tan) for (let i = 0; i < tan.length; i += 4) { v.set(tan[i] / 127, tan[i + 1] / 127, tan[i + 2] / 127).transformDirection(o.matrixWorld); tan[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); tan[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); tan[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
+    }
     g.setAttribute("position", new BufferAttribute(pos, 3));
-    g.setAttribute("normal", new BufferAttribute(nrm, 3));
-    g.setAttribute("color", new BufferAttribute(col, 3));
+    g.setAttribute("normal", new BufferAttribute(nrm, 3, true));
+    g.setAttribute("color", new BufferAttribute(col, 3, true));
     g.setAttribute("tint", new BufferAttribute(tint, 1));
     if (sc) g.setAttribute("surf", new BufferAttribute(sc, 1));
     if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
-    if (tan) g.setAttribute("tangent", new BufferAttribute(tan, 4));
+    if (tan) g.setAttribute("tangent", new BufferAttribute(tan, 4, true));
     if (wind) g.setAttribute("wind", new BufferAttribute(wind, 2));
-    if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2));
+    if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2, true));
     g.setIndex(new BufferAttribute(idx, 1));
-    if (!isIdentity(o.matrixWorld)) g.applyMatrix4(o.matrixWorld);
-    g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(nrm);
-    if (g.attributes.tangent) { g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127)); free(tan); }
-    g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255)); free(col);
-    if (g.attributes.rm) { g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255)); free(rm); }
     g.computeBoundingBox(); g.computeBoundingSphere();
     g.name = o.name; g.userData = { ...o.userData, _mats: wrappedMats };
     out.set(o.name, g);

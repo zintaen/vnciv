@@ -274,6 +274,8 @@ class Session {
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
     this.release();
     this.el.classList.remove("gm-intro");
+    await idleTurn();
+    if (S !== this) return false;
     this.C = C; this.cityId = id;
     const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
@@ -353,7 +355,7 @@ class Session {
         const order = { vehicles: 0, trees: 1, animals: 2, people: 3, boats: 4 };
         const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
         for (const p of packs) {
-          await nextTurn();
+          await idleTurn();
           if (stop()) return;
           await A.loadPack(p);
           if (stop()) return;

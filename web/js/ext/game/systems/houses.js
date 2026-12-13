@@ -4,12 +4,12 @@
 // kitBlock.
 import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid } from "../geom.js";
+import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createBuildScratch, freeBuildScratch } from "../geom.js";
 import { hidden } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
 import { free } from "../../../core/util.js";
@@ -87,31 +87,39 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     return m;
   };
   const fars = [];
-  for (const rows of tileRows) {
-    const b = buildings(rows, ground, { ...bopt, withFar: true }); // (the far boxes in the same pass: b.far)
-    bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
-    for (const o of b.kit) bgeo.kit.push(o);
-    for (const o of b.blocks) bgeo.blocks.push(o);
-    for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
-    const bg = geo(b, false);
-    bg.computeBoundingBox();
-    const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
-    bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
-    for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
-    const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
-    t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
-    const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
-    if (dg) {
-      const g2 = new BufferGeometry();
-      for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
-      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
-      t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+  const buildScratch = createBuildScratch();
+  let farM = null;
+  try {
+    for (const rows of tileRows) {
+      const b = buildings(rows, ground, { ...bopt, withFar: true, scratch: buildScratch }); // (the far boxes in the same pass: b.far)
+      bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
+      for (const o of b.kit) bgeo.kit.push(o);
+      for (const o of b.blocks) bgeo.blocks.push(o);
+      for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
+      const bg = geo(b, false);
+      bg.computeBoundingBox();
+      const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
+      bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
+      for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
+      const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
+      t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
+      const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
+      if (dg) {
+        const g2 = new BufferGeometry();
+        for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
+        g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
+        t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+      }
+      fars.push(b.far);
+      tileLod.push(t);
     }
-    fars.push(b.far);
-    tileLod.push(t);
+    freeBuildScratch(buildScratch);
+    farM = fars.length ? (() => { const fb = joinFar(fars), fg = geo(fb, false); for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat); return tileOne(fg, facadeMats, new Vector3()); })() : null;
+  } finally {
+    freeBuildScratch(buildScratch);
+    freeGeoScratch();
+    fars.length = 0;
   }
-  const farM = fars.length ? (() => { const fb = joinFar(fars), fg = geo(fb, false); for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat); return tileOne(fg, facadeMats, new Vector3()); })() : null;
-  fars.length = 0;
   /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
   function TILE_D() { return w.lodTier === "clean" ? [280, 200] : [420, 240]; }
   let tileKey = "";

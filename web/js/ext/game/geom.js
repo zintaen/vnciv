@@ -38,6 +38,7 @@ export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
  *  a scene's half is <= 2500 m, NO_KIT lands at the edge. kitq: one value as stored. */
 export const KITC_M = 4096;
 export const kitq = (v) => Math.max(-32767, Math.min(32767, Math.round((v / KITC_M) * 32767)));
+const KITQ_NO = kitq(NO_KIT);
 /** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
  *  not as JS number arrays copied at the end (half the transient heap while a scene is built). */
 class Grow {
@@ -56,14 +57,35 @@ class Grow {
   get v() { return this.a.subarray(0, this.length); }
 }
 class Buf {
-  constructor(uv = false, kit = false) { this.p = new Grow(); this.c = new Grow(); this.i = new Grow(Uint32Array); this.uv = uv ? new Grow() : null; this.k = kit ? new Grow() : null; this.tag = null; }
+  constructor(uv = false, kit = false, hasIdx = true) {
+    this.p = new Grow();
+    this.c = new Grow();
+    this.i = hasIdx ? new Grow(Uint32Array) : null;
+    this.uv = uv ? new Grow() : null;
+    this.k = kit ? new Grow(Int16Array) : null;
+    this.tag = null;
+  }
   get n() { return this.p.length / 3; }
-  v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); if (this.k) this.k.push(this.tag ? this.tag[0] : NO_KIT, this.tag ? this.tag[1] : NO_KIT); return this.p.length / 3 - 1; }
-  out() {
-    const o = { position: this.p.v.slice(), color: this.c.v.slice(), index: this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v) };
+  v(x, y, z, c, u = 0, w = 0) {
+    this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w);
+    if (this.k) this.k.push(this.tag ? kitq(this.tag[0]) : KITQ_NO, this.tag ? kitq(this.tag[1]) : KITQ_NO);
+    return this.p.length / 3 - 1;
+  }
+  reset() {
+    this.p.length = 0; this.c.length = 0;
+    if (this.i) this.i.length = 0;
+    if (this.uv) this.uv.length = 0;
+    if (this.k) this.k.length = 0;
+    this.tag = null;
+  }
+  dispose() { free(this.p.a, this.c.a, this.i?.a, this.uv?.a, this.k?.a); }
+  out(keep = false, colorView = false) {
+    const o = { position: this.p.v.slice(), color: colorView ? this.c.v : this.c.v.slice() };
+    if (colorView) o.colorScratch = true;
+    if (this.i) o.index = this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v);
     if (this.uv) o.uv = this.uv.v.slice();
-    if (this.k) { const v = this.k.v, k = (o.kitc = new Int16Array(v.length)); for (let i = 0; i < v.length; i++) k[i] = kitq(v[i]); } // (16 bits here: no float copy made only to be packed)
-    free(this.p.a, this.c.a, this.i.a, this.uv?.a, this.k?.a); // (the growable buffers: copied, gone now, not at the next GC)
+    if (this.k) o.kitc = this.k.v.slice();
+    if (!keep) this.dispose();
     return o;
   }
 }
@@ -179,10 +201,35 @@ export function pickRoof(shares, r, fallback = "flat") {
   for (const k in shares || {}) { acc += shares[k] * 100; if (r < acc) return k; }
   return fallback;
 }
+/** Allocate reusable geometry scratch buffers for per-tile buildings() calls; release via freeBuildScratch(). */
+export function createBuildScratch() {
+  return {
+    near: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
+    far: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
+  };
+}
+/** Release ArrayBuffers held by a createBuildScratch() instance. */
+export function freeBuildScratch(s) {
+  if (!s) return;
+  for (const p of [s.near, s.far]) {
+    if (!p) continue;
+    p.b.dispose();
+    for (const a of p.idx) free(a.a);
+  }
+}
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => new Grow(Uint32Array)), kit = [], blocks = [];
+  const sc = opts.scratch, keep = !!sc;
+  const scratchPass = (slot) => {
+    if (slot) {
+      slot.b.reset();
+      for (const a of slot.idx) a.length = 0;
+      return slot;
+    }
+    return { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) };
+  };
+  const near = scratchPass(sc?.near), b = near.b, idx = near.idx, kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
-  const F = opts.withFar && !opts.far ? { b: new Buf(true, true), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) } : null;
+  const F = opts.withFar && !opts.far ? scratchPass(sc?.far) : null;
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -444,17 +491,18 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     b.tag = null;
     n++;
   });
-  const o = { ...pack(b, idx), n, tanks, kit, blocks, styles };
-  if (F) o.far = { ...pack(F.b, F.idx), n };
+  const o = { ...pack(b, idx, keep, keep), n, tanks, kit, blocks, styles };
+  if (F) o.far = { ...pack(F.b, F.idx, keep, false), n };
   return o;
 }
 /** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */
-function pack(b, idx) {
-  const out = b.out(), groups = [];
-  const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
+function pack(b, idx, keep = false, colorView = false) {
+  const out = b.out(keep, colorView), groups = [];
+  const total = idx.reduce((s, a) => s + a.length, 0);
+  const all = new (out.position.length / 3 > 65535 ? Uint32Array : Uint16Array)(total);
   let at = 0;
-  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; free(list.a); });
-  free(out.index); // (Buf.out's own index: the lists by material replace it)
+  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; if (!keep) free(list.a); });
+  if (out.index) free(out.index); // (Buf.out's own index: the lists by material replace it)
   return { ...out, index: all, groups };
 }
 /** One building as buildings() draws it with opts.far: the oriented box with a flat roof, no details (the same numbers:

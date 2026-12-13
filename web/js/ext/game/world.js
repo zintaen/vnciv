@@ -132,7 +132,7 @@ export async function buildWorld(C, opts) {
   // the build; lodTier: the look's tier, setLodTier; kitAt: where the kit was last laid, systems/kit.js; lastView: the
   // last view(); lifeKinds: divlife's picks, setLifeKinds; ext: the shared traffic sim's agents, systems/traffic.js)
   Object.assign(w, { groundAll, surface, gpu, renderer, aniso, scene, sky, camera, disposables, keep, on, view, setDay, kitLife,
-    levelsOn: false, disposed: false, lodTier: "real", kitAt: null, lastView: null, lifeKinds: opts.lifeKinds || null, nowT: 0, ext: null, chain: null, signs: null, rainLevel: 0, cloudLevel: 0 });
+    levelsOn: false, disposed: false, lodTier: opts.lodTier === "clean" ? "clean" : "real", kitAt: null, lastView: null, lifeKinds: opts.lifeKinds || null, nowT: 0, ext: null, chain: null, signs: null, rainLevel: 0, cloudLevel: 0 });
   for (const s of registered("scene")) {
     if (s.pause) await pause();
     built.push([s, s.build?.(w) || s]);
@@ -184,9 +184,11 @@ export async function buildWorld(C, opts) {
     kitLife();
     for (const x of on("lifeKindsAfter")) x.lifeKindsAfter(w);
   }
+  let lodSynced = false;
   /** The look's tier for the LOD levels and the kit's ranges (look/shade.js): "real" | "clean". */
   function setLodTier(t) {
-    if (t === w.lodTier) return;
+    if (t === w.lodTier && lodSynced) return;
+    lodSynced = true;
     w.lodTier = t; for (const x of on("lodTier")) x.lodTier(t, w); w.kitAt = null;
     if (w.levelsOn) { loadDetail(t !== "clean"); w.applyTex?.(t === "clean"); }
     // clean: only the buildings and landmarks cast shadows (the small instanced things do not)

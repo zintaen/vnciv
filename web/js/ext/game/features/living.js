@@ -313,8 +313,9 @@ function attachListeners(S) {
     const k = e.key?.toLowerCase();
     if (k === keyOf("block")) d.blockHeld = false;
     if (k === (keyOf("jump") || " ")) d.handbrakeHeld = false;
+    if (k === keyOf("forward") || k === "arrowup") d.lastPedalUpAt = Date.now();
   };
-  d.onBlur = () => { d.blockHeld = false; d.mouseBlockHeld = false; d.handbrakeHeld = false; };
+  d.onBlur = () => { d.blockHeld = false; d.mouseBlockHeld = false; d.handbrakeHeld = false; d.pedalTapPulse = false; };
   addEventListener("keyup", d.onUp, true);
   addEventListener("blur", d.onBlur);
 }
@@ -340,7 +341,8 @@ function onEntered(S) {
       blockHeld: false,
       mouseBlockHeld: false,
       handbrakeHeld: false,
-      pedalTapUntil: 0,
+      pedalTapPulse: false,
+      lastPedalUpAt: 0,
       punchUntil: 0,
       punchDuration: 380,
       punchElapsed: 0,
@@ -375,7 +377,7 @@ function onKey(S, k) {
     if (k === (keyOf("jump") || " ") && S.live?.car) { d.handbrakeHeld = true; return true; }
     // Record rapid pedaling taps on W/Up without hijacking forward key
     if ((k === keyOf("forward") || k === "arrowup") && S.live?.car && isHumanPowered(S.live.car.st.kind)) {
-      d.pedalTapUntil = Date.now() + 220;
+      if (Date.now() - d.lastPedalUpAt < 380) d.pedalTapPulse = true;
     }
 }
 
@@ -397,8 +399,10 @@ function onMouseBtn(S, btn, down) {
 function onDriveInput(S) {
     const d = S.livingData;
     if (!d) return;
+    const pedalTap = !!d.pedalTapPulse;
+    d.pedalTapPulse = false;
     return {
-      pedalTap: Date.now() < d.pedalTapUntil,
+      pedalTap,
       handbrake: d.handbrakeHeld,
       helmet: d.vitals.helmet,
       riderSeated: true,

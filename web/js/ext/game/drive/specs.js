@@ -17,7 +17,7 @@ export const VEHICLE_SPECS = {
     group: "bike", propulsion: "pedal", mass: 85, vmax: 12.7, pace: 9.5, rev: 1.0,
     accel: 3.2, brake: 6.2, drag: 0.35, wb: 1.16, steer: 0.62, alat: 5.0, grip: 9.0, r: 0.6,
     seats: 1, openCabin: true, bailSpeed: 7.5, tipFactor: 0.15, bike: true, free: true,
-    staminaDrain: 0.8, staminaSprintDrain: 15.6,
+    staminaDrain: 0.5, staminaSprintDrain: 15.6,
   },
   xichlo: {
     group: "bike", propulsion: "pedal", mass: 180, vmax: 7.5, pace: 5.8, rev: 1.2,

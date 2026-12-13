@@ -311,6 +311,9 @@ export function createLive(S) {
   };
   function nearAnyVehicle(x, y, maxD = 4.5) {
     if (car) return null;
+    if (mine && parked.includes(mine) && Math.hypot(mine.x - x, mine.y - y) <= Math.min(2.5, maxD)) {
+      return { kind: "parked", item: mine, vehKind: mine.kind, x: mine.x, y: mine.y };
+    }
     let best = null, bd = maxD;
     for (const p of parked) {
       const d = Math.hypot(p.x - x, p.y - y);
@@ -460,7 +463,7 @@ export function createLive(S) {
           ...parked.filter((p) => !KINDS[p.kind]?.watercraft).slice(0, 120).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 500, v: 0 })),
           ...nearAgents.slice(0, 60).map((a) => {
             const k = mapTrafficKind(a.kind);
-            return { id: `t_${a.id}`, kind: k, x: a.x, y: a.y, r: KINDS[k]?.r || 1, mass: VEHICLE_SPECS[k]?.mass || 1200, v: a.v || 0 };
+            return { id: `t_${a.id}`, kind: k, x: a.x, y: a.y, h: a.h, r: KINDS[k]?.r || 1, mass: VEHICLE_SPECS[k]?.mass || 1200, v: a.v || 0 };
           }),
         ];
     const water = opts.water ?? (isBoat ? ((x, y) => (world.space?.wet?.(x, y) ?? (world.water?.(x, y) != null))) : null);

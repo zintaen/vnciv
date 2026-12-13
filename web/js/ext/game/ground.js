@@ -110,7 +110,7 @@ export function loadGroundTextures(G) {
       if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
       return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
     };
-    const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`).then((t) => { // (one 8-layer array, GPU-compressed)
+    const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`, { priority: 1 }).then((t) => { // (one 8-layer array, GPU-compressed)
       t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
       return releaseTexCpu(t, true);
     }) : Promise.reject(new Error("no KTX2"))).catch(() => webp(k, srgb));

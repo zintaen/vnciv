@@ -128,6 +128,19 @@ export function sync() {
 const gpuName = (r) => { try { const gl = r.getContext(), x = gl.getExtension("WEBGL_debug_renderer_info"); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ""); } catch { return ""; } };
 const nav = globalThis.navigator || {};
 
+/** Resolve the starting look tier ('real' | 'clean') before loading assets or building the world. */
+export function initialTier(renderer, { phone = false, pref = "auto", store = null, prev = null } = {}) {
+  const p = readPref(pref);
+  if (p !== "auto") return p;
+  if (prev?.state?.().auto) return prev.state().auto;
+  const sig = `${gpuName(renderer)}|${globalThis.devicePixelRatio || 1}`;
+  let saved = null;
+  try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
+  if (saved?.sig === sig && saved.tier) return saved.tier;
+  const guess = classify({ gpu: gpuName(renderer), memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
+  return guess.probe ? "real" : guess.tier;
+}
+
 /**
  * Attach the look to a world (world.js buildWorld's result; the WebGPU path is left as it is). opts: {phone, pref,
  * store (localStorage-like or null), prev (the last scene's look: its tier and probe carry over), onTier(tier) (called

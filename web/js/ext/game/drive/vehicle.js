@@ -274,20 +274,27 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   for (const o of env.others || []) {
     const dx = dyn.x - o.x, dy = dyn.y - o.y, d = Math.hypot(dx, dy), m = K.r * 0.6 + (o.r || 1);
     if (d >= m || d === 0) continue;
+    const nx = (o.x - dyn.x) / d, ny = (o.y - dyn.y) / d;
+    const selfVx = Math.cos(dyn.h) * dyn.v, selfVy = Math.sin(dyn.h) * dyn.v;
+    const otherVx = o.h !== undefined ? Math.cos(o.h) * (o.v || 0) : 0;
+    const otherVy = o.h !== undefined ? Math.sin(o.h) * (o.v || 0) : 0;
+    const closing = Math.max(0, (selfVx - otherVx) * nx + (selfVy - otherVy) * ny);
     dyn.x = o.x + (dx / d) * m;
     dyn.y = o.y + (dy / d) * m;
     const speed = Math.abs(dyn.v);
     if (speed > 0.5) {
       ev.push({ type: "bump", with: o.id, speed });
-      const oMass = o.mass ?? ((MAX_HP_BY_KIND[o.kind] || 140) * 10);
-      const imp = resolveVehicleImpact({
-        selfKind: st.kind, selfHealth: vh, selfSpeed: dyn.v, selfHeading: dyn.h,
-        otherMass: oMass, otherSpeed: o.v || 0, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
-      });
-      ev.push({ type: "impact", with: o.id, speed, other: o, ...imp });
-      for (const he of imp.healthEvents) ev.push(he);
+      if (closing >= 2.5) {
+        const oMass = o.mass ?? ((MAX_HP_BY_KIND[o.kind] || 140) * 10);
+        const imp = resolveVehicleImpact({
+          selfKind: st.kind, selfHealth: vh, selfSpeed: closing, selfHeading: dyn.h,
+          otherMass: oMass, otherSpeed: 0, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
+        });
+        ev.push({ type: "impact", with: o.id, speed: closing, other: o, ...imp });
+        for (const he of imp.healthEvents) ev.push(he);
+      }
     }
-    dyn.v *= Math.max(0.2, 1 - 0.6 * ((o.mass || 1200) / ((S.mass || 200) + (o.mass || 1200))));
+    dyn.v *= closing >= 2.5 ? Math.max(0.2, 1 - 0.6 * ((o.mass || 1200) / ((S.mass || 200) + (o.mass || 1200)))) : 0.92;
   }
 
   // Advance health timers (black-smoke stall, 4s burn countdown, explosion)

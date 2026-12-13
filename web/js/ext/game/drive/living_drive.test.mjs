@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   VEHICLE_SPECS, VEHICLE_KINDS, specOf, isHumanPowered, createDriveState, stepDriveDynamics,
 } from "./specs.js";
+import { createVehicle, stepLivingVehicle } from "./vehicle.js";
 import {
   DMG_STAGE, FIRE_COUNTDOWN_S, BLAST_RADIUS_M, BLAST_SOOT_MS, createVehicleHealth,
   stageOf, speedScaleOf, applyVehicleDamage, resolveVehicleImpact, stepVehicleHealth, computeBlastEffects,
@@ -133,4 +134,33 @@ test("mass-ratio impact, helmet 50% fall reduction, hard-brake ejection, and 4-s
 
   const clearEv = stepVehicleHealth(sedanH, 0.1, 7100 + 46000);
   assert.ok(clearEv.some((e) => e.type === "wreck_clear"));
+});
+
+test("stepLivingVehicle distinguishes grazing side-brushes from head-on impacts", () => {
+  const graze = createVehicle("bicycle", 0, 0, 0);
+  graze.v = 10;
+  const grazeEv = stepLivingVehicle(graze, { throttle: 1 }, 0.05, {
+    now: 1000,
+    others: [{ id: "side", kind: "sedan", x: 0, y: 1.1, r: 2.2, mass: 1450 }],
+  });
+  assert.ok(grazeEv.some((e) => e.type === "bump" && e.with === "side"), "grazing emits bump");
+  assert.ok(!grazeEv.some((e) => e.type === "impact"), "grazing beside another vehicle does not emit impact or eject");
+
+  const headOn = createVehicle("bicycle", 0, 0, 0);
+  headOn.v = 11;
+  const hitEv = stepLivingVehicle(headOn, { throttle: 1 }, 0.05, {
+    now: 2000,
+    others: [{ id: "ahead", kind: "bus", x: 2.0, y: 0, r: 4.5, mass: 12000 }],
+  });
+  const impact = hitEv.find((e) => e.type === "impact" && e.with === "ahead");
+  assert.equal(impact?.bailOut?.ejected, true, "head-on collision with heavy vehicle triggers bail-out");
+});
+
+test("bicycle sustains 6s pace followed by 6s boosted sprint without premature exhaustion", () => {
+  const bike = createDriveState("bicycle", { stamina: 100 });
+  for (let i = 0; i < 180; i++) stepDriveDynamics(bike, { throttle: 1 }, 1 / 30);
+  assert.ok(bike.v > 9.3 && bike.v <= 9.51, `6s seated pace reaches ${bike.v}`);
+  for (let i = 0; i < 180; i++) stepDriveDynamics(bike, { throttle: 1, boost: true }, 1 / 30);
+  assert.equal(bike.exhausted, false, "6s pace + 6s boost stays unexhausted");
+  assert.ok(bike.v > 12.4 && bike.v <= 12.71, `6s boost holds ${bike.v}`);
 });

@@ -242,4 +242,5 @@ for (const sheet of A.TRIM_SHEETS) {
   assert.equal(ts.orm.flipY, false);
   assert.equal(ts.orm.colorSpace, LinearSRGBColorSpace);
 }
+assert.equal(typeof A.setAssetTier, "function", "setAssetTier exported");
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

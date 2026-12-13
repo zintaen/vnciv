@@ -35,6 +35,28 @@ const mats = new Map();
 
 const gltfTexs = new Map(); // cached glTF URI textures across packs
 const gltfMats = new WeakMap(); // glTF Material → kit-patched Material
+const MAX_PACK_INFLIGHT = 2;
+let packInflight = 0;
+const packQueue = [];
+let assetTier = "real";
+const deferredPbr = [];
+const deferredByMat = new WeakMap();
+let deferredFolPbr = null;
+
+async function withPackSlot(fn) {
+  if (packInflight >= MAX_PACK_INFLIGHT) {
+    await new Promise((resolve) => packQueue.push(resolve));
+  } else {
+    packInflight++;
+  }
+  try {
+    return await fn();
+  } finally {
+    if (globalThis.document) await new Promise((r) => setTimeout(r, 0));
+    if (packQueue.length) packQueue.shift()();
+    else if (packInflight > 0) packInflight--;
+  }
+}
 
 export const TRIM_SHEETS = ["arch_trim", "trim_heritage", "trim_indochine", "trim_modern", "trim_highland"];
 export const TRIM_FILES = Object.fromEntries(TRIM_SHEETS.map((s) => [s, {
@@ -89,7 +111,7 @@ export async function loadTrimSheet(sheet = "arch_trim") {
 }
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); deferredPbr.length = 0; deferredFolPbr = null; }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -206,6 +228,7 @@ vKl = 0.0;
 /** GLB bytes → Map(name → geometry in merge() layout, node transform applied; multi-primitive / PBR textures supported). */
 export async function parsePack(buf, surf = false) {
   const loader = new GLTFLoader();
+  const skippedTex = new Map();
   loader.register((parser) => ({
     name: "VncivGltfTex",
     loadTexture(textureIndex) {
@@ -219,13 +242,58 @@ export async function parsePack(buf, surf = false) {
         return loadGltfTexUri(srcDef.uri, texDef.name || srcDef.name || srcDef.uri || `img_${srcIndex}`, { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType });
       }
       if (!srcDef.uri) return null; // embedded bufferView: let GLTFLoader decode via Blob in browser
-      return loadGltfTexUri(srcDef.uri, texDef.name || srcDef.name || srcDef.uri, { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType });
+      const name = texDef.name || srcDef.name || srcDef.uri;
+      const opts = { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType };
+      if (assetTier === "clean" && /_(normal|orm)\.(webp|ktx2)(\?|$)/i.test(srcDef.uri)) {
+        skippedTex.set(textureIndex, { uri: srcDef.uri, name, opts });
+        return Promise.resolve(null);
+      }
+      return loadGltfTexUri(srcDef.uri, name, opts);
     },
   }));
   const gltf = await loader.parseAsync(buf, globalThis.document && E().base ? url("") : "");
   gltf.scene.updateMatrixWorld(true);
   const json = gltf.parser?.json || {};
   const out = new Map();
+  const tmpBufs = new Set();
+  const addAb = (a) => {
+    const ab = a?.isInterleavedBufferAttribute ? a.data?.array?.buffer : a?.array?.buffer;
+    if (ab instanceof ArrayBuffer && ab !== buf) tmpBufs.add(ab);
+  };
+  const collectTmpBufs = (geom) => {
+    if (!geom) return;
+    addAb(geom.index);
+    for (const a of Object.values(geom.attributes || {})) addAb(a);
+  };
+  const recordDeferred = (srcMat, pbr) => {
+    if (!skippedTex.size || !srcMat || !pbr) return;
+    const matAssoc = gltf.parser?.associations?.get(srcMat);
+    const mDef = matAssoc?.materials !== undefined ? json.materials?.[matAssoc.materials] : null;
+    if (!mDef) return;
+    const byTexIdx = new Map();
+    const addSlot = (idx, slot) => {
+      if (idx === undefined || !skippedTex.has(idx)) return;
+      let slots = byTexIdx.get(idx);
+      if (!slots) byTexIdx.set(idx, (slots = []));
+      if (!slots.includes(slot)) slots.push(slot);
+    };
+    addSlot(mDef.normalTexture?.index, "normalMap");
+    addSlot(mDef.pbrMetallicRoughness?.metallicRoughnessTexture?.index, "roughnessMap");
+    addSlot(mDef.pbrMetallicRoughness?.metallicRoughnessTexture?.index, "metalnessMap");
+    addSlot(mDef.occlusionTexture?.index, "aoMap");
+    if (!byTexIdx.size) return;
+    let seen = deferredByMat.get(pbr);
+    if (!seen) deferredByMat.set(pbr, (seen = new Set()));
+    for (const [idx, slots] of byTexIdx) {
+      const spec = skippedTex.get(idx);
+      if (!spec || seen.has(spec.uri)) continue;
+      seen.add(spec.uri);
+      const entry = { mat: pbr, slots, spec, disposed: false };
+      const onDisp = () => { entry.disposed = true; pbr.removeEventListener?.("dispose", onDisp); };
+      pbr.addEventListener?.("dispose", onDisp);
+      deferredPbr.push(entry);
+    }
+  };
   const visit = (o) => {
     const assoc = gltf.parser?.associations?.get(o);
     const isMultiMesh = o.isGroup && assoc?.meshes !== undefined;
@@ -278,6 +346,7 @@ export async function parsePack(buf, surf = false) {
       g.computeBoundingBox(); g.computeBoundingSphere();
       g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
       out.set(o.name, g);
+      collectTmpBufs(s);
       s.dispose();
       return;
     }
@@ -326,11 +395,13 @@ export async function parsePack(buf, surf = false) {
       if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + baseV;
       else for (let i = 0; i < ic; i++) idx[io + i] = baseV + i;
       g.addGroup(io, ic, mi);
-      wrappedMats.push(kitGltfMat(pm.material));
+      const pbr = kitGltfMat(pm.material);
+      recordDeferred(pm.material, pbr);
+      wrappedMats.push(pbr);
       if (!sharedVerts) vo += cnt;
       io += ic;
     });
-    for (const pm of prims) pm.geometry.dispose();
+    for (const pm of prims) { collectTmpBufs(pm.geometry); pm.geometry.dispose(); }
     if (!isIdentity(o.matrixWorld)) {
       const nm = new Matrix3().getNormalMatrix(o.matrixWorld), v = new Vector3();
       for (let i = 0; i < pos.length; i += 3) { v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(o.matrixWorld); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }
@@ -352,6 +423,16 @@ export async function parsePack(buf, surf = false) {
     out.set(o.name, g);
   };
   visit(gltf.scene);
+  const outBufs = new Set();
+  for (const g of out.values()) {
+    const ib = g.index?.array?.buffer;
+    if (ib instanceof ArrayBuffer) outBufs.add(ib);
+    for (const a of Object.values(g.attributes || {})) {
+      const ab = a?.array?.buffer;
+      if (ab instanceof ArrayBuffer) outBufs.add(ab);
+    }
+  }
+  for (const ab of tmpBufs) if (!outBufs.has(ab)) free(ab);
   return out;
 }
 
@@ -366,16 +447,18 @@ export function loadPack(pack) {
       const man = await lodTable();
       const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
       for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
-      const r = await E().fetch(url(p.file));
-      if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
-      const raw = await r.arrayBuffer();
-      const buf = await gunzip(raw);
-      free(raw);
-      if (!buf) throw new Error("no DecompressionStream");
-      const m = await parsePack(buf, pack.startsWith("lma-"));
-      free(buf);
-      for (const [n, g] of m) ready.set(n, g);
-      return m;
+      return withPackSlot(async () => {
+        const r = await E().fetch(url(p.file));
+        if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
+        const raw = await r.arrayBuffer();
+        const buf = await gunzip(raw);
+        free(raw);
+        if (!buf) throw new Error("no DecompressionStream");
+        const m = await parsePack(buf, pack.startsWith("lma-"));
+        free(buf);
+        for (const [n, g] of m) ready.set(n, g);
+        return m;
+      });
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
@@ -412,19 +495,21 @@ export const levelsIdle = async () => { let n; do { n = levelP.size; await Promi
 export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
 
 async function loadLevel(pack, f, lv) {
-  const r = await E().fetch(url(f));
-  if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
-  const raw = await r.arrayBuffer();
-  const buf = await gunzip(raw);
-  free(raw);
-  if (!buf) throw new Error("no DecompressionStream");
-  const m = await parsePack(buf, pack.startsWith("lma-"));
-  free(buf);
-  for (const [n, g] of m) {
-    ready.set(`${n}@${lv}`, g);
-    const e = full.get(n);
-    if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
-  }
+  return withPackSlot(async () => {
+    const r = await E().fetch(url(f));
+    if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
+    const raw = await r.arrayBuffer();
+    const buf = await gunzip(raw);
+    free(raw);
+    if (!buf) throw new Error("no DecompressionStream");
+    const m = await parsePack(buf, pack.startsWith("lma-"));
+    free(buf);
+    for (const [n, g] of m) {
+      ready.set(`${n}@${lv}`, g);
+      const e = full.get(n);
+      if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
+    }
+  });
 }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so
@@ -762,17 +847,20 @@ function texOf(key) {
       x.userData = { ...x.userData, shared: true };
       return releaseTexCpu(x, true);
     };
+    const wantPbr = key === "fol" && assetTier !== "clean";
+    if (key === "fol" && !wantPbr) deferredFolPbr = { fn, fo, loadMap };
+    else if (key === "fol") deferredFolPbr = null;
     const [x, xn, xo] = await Promise.all([
       loadMap(f, false),
-      fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
-      fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
+      wantPbr && fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
+      wantPbr && fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
     ]);
     t.tex = x;
     if (key === "fol" && xn && xo) {
       FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
     }
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }
-    if (key === "fol") await loadBarkArrays();
+    if (key === "fol" && wantPbr) await loadBarkArrays();
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
   return t;
 }
@@ -786,6 +874,7 @@ onKtxRendererChange(() => {
   mats.clear(); fol = new WeakMap();
   for (const p of gltfTexs.values()) p.then((t) => t?.dispose?.()).catch(() => {});
   gltfTexs.clear();
+  deferredPbr.length = 0; deferredFolPbr = null;
   for (const t of texs.values()) t.tex?.dispose?.();
   texs.clear();
   barkLoadP = null;
@@ -795,6 +884,37 @@ onKtxRendererChange(() => {
   }
   FOL_PBR.uFolPbrOn.value = 0; FOL_PBR.uBarkOn.value = 0;
 });
+
+/** Set asset texture detail tier ('real' | 'clean'); clean skips unused normal/ORM maps and hydrates them if switched back to real. */
+export function setAssetTier(tier) {
+  const next = tier === "clean" ? "clean" : "real";
+  if (next === assetTier) return;
+  assetTier = next;
+  if (next !== "real") return;
+  for (const entry of deferredPbr.splice(0, deferredPbr.length)) {
+    if (entry.disposed) continue;
+    const { mat, slots, spec } = entry;
+    loadGltfTexUri(spec.uri, spec.name, spec.opts).then((tex) => {
+      if (!tex || entry.disposed) return;
+      for (const slot of slots) mat[slot] = tex;
+      mat.needsUpdate = true;
+    }).catch(() => {});
+  }
+  if (deferredFolPbr) {
+    const { fn, fo, loadMap } = deferredFolPbr;
+    deferredFolPbr = null;
+    Promise.all([
+      fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
+      fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
+    ]).then(([xn, xo]) => {
+      if (assetTier !== "real") return;
+      if (xn && xo) {
+        FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
+      }
+      return loadBarkArrays();
+    }).catch(() => {});
+  }
+}
 let depthM = null;
 /** The shadow material of every plant: the wind, and the card's map and alphaTest (three copies them from the mesh's). */
 export function plantDepth() {

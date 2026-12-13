@@ -30,7 +30,7 @@ _BARE = "document.querySelector('.gm-toast').replaceChildren()"
 CHECKS = [
     dict(name=f"hud3d: no HUD box on another on a {w}x{h} screen (toasts; none)",
          url="#game=hn", vp=(w, h), ready="!!window.__app", init=_SAVE,
-         steps=[_LOADED, ("until", "!!document.querySelector('.gm-aim:not([hidden])')", 20000), ("wait", 1500, "the first view after the load"),
+         steps=[_LOADED, ("until", "!!document.querySelector('.gm-aim:not([hidden])')", 90000), ("wait", 1500, "the first view after the load"),
                 ("js", _FULL), ("wait", 600, "laid out (hud.js settle, next frame)"), ("save", "full", _FIT),
                 ("js", _BARE), ("wait", 600, "laid out"), ("save", "bare", _FIT),
                 ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],

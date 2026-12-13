@@ -26,7 +26,7 @@ def gh(*a):
 def main(runs):
     seen = {}
     for run in runs:
-        for line in gh("run", "view", run, "--json", "jobs", "-q", '.jobs[]|select(.name|startswith("regress "))|.databaseId').split():
+        for line in gh("run", "view", run, "--json", "jobs", "-q", '.jobs[]|select((.name|startswith("regress ")) and .conclusion != "skipped")|.databaseId').split():
             per = {}
             for name, s in LINE.findall(gh("run", "view", "--job", line, "--log")):
                 per[name] = per.get(name, 0) + float(s)

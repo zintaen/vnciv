@@ -146,6 +146,11 @@ export function createLife2D(H) {
             H.hit(x, y, LIFE_K, ref);
             continue;
           }
+          if (kv?.chars) { // a rigged figure without a kit far LOD: its baked sprite
+            qp(`char:${kv.chars}`, 0, fx, fy, m.v ? gaitT((m.v * ms) / 1000) : NaN, x, y + V.ps * 0.9, k1, al * V.sprU);
+            H.hit(x, y, LIFE_K, ref);
+            continue;
+          }
           if (a.who === "animal") continue; // (an animal only as its model)
           const lk = lookOf(a.who, sd, (sd * 7.31) % 1, x, y, o);
           const pose = a.pose === "farm" ? "plant" : null;

@@ -6,7 +6,7 @@
 // blended per vertex by the touching 100 m cells' classes and the region's soil; paddy water and ponds that mirror the
 // hour's sky with ripples. The real look (MeshStandardMaterial twin) reads albedo, normals and roughness; the clean look
 // (Lambert) reads the albedo only: the same data, albedo-forward. Illustrative surface over the measured land use.
-import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { preserveGm } from "./detail/mask.js";
 import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Vector2, Vector3 } from "../../vendor/three/three.module.js";
 
@@ -96,6 +96,12 @@ export function weightsAt(G, mx, my) {
 
 /** The PBR layer arrays (lazy, after the first tiles): the size of the device's tier (ground.json sizes). */
 let texP = null;
+onKtxRendererChange(() => {
+  texP = null;
+  GROUND.uGA.value?.dispose?.(); GROUND.uGN.value?.dispose?.();
+  GROUND.uGA.value = GROUND.uGN.value = null;
+  GROUND.uTex.value = 0;
+});
 export function loadGroundTextures(G) {
   return (texP ??= (async () => {
     const N = G.doc.sizes.desk, base = new URL("assets/game/tex/ground/", document.baseURI).href;
@@ -104,9 +110,9 @@ export function loadGroundTextures(G) {
       if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
       return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
     };
-    const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`).then((t) => { // (one 8-layer array, GPU-compressed)
+    const one = (k, srgb) => (ktxOK() ? loadKTX2(base + `${k}_${N}.ktx2`, { priority: 1 }).then((t) => { // (one 8-layer array, GPU-compressed)
       t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8;
-      return t;
+      return releaseTexCpu(t, true);
     }) : Promise.reject(new Error("no KTX2"))).catch(() => webp(k, srgb));
     const webp = async (k, srgb) => { // (two files of 4 layers each, stacked into one strip: one bitmap, sliced by texImage3D)
       const [a, b] = await Promise.all([half(`${k}_${N}_a.webp`), half(`${k}_${N}_b.webp`)]);

@@ -26,7 +26,7 @@
 import random as F_random
 from math import cos as F_cos, sin as F_sin, sqrt as F_sqrt
 
-from foliage_atlas import uv as F_uv  # noqa: E402
+from foliage_atlas import BARK_UV as F_BARK_UV, uv as F_uv  # noqa: E402
 
 F_UP = (0.0, 1.0, 0.0)
 F_BARK = "#6f5f4e"
@@ -79,9 +79,15 @@ def F_soil(A, x, z, r=0.45):
     A.add(lathe([(r, 0.0), (r * 0.6, 0.03), (0, 0.04)], 7), "#3a3026", M(x, 0, z))  # noqa: F821
 
 
-def F_limb(A, pts, r0, r1, col=F_BARK, seg=5):
+def F_add_bark(A, part, col, bark="smooth", m=None, tint=0, flat=False):
+    """Add a trunk/limb/culm part with its bark PBR tag encoded in CELLS['white'] TEXCOORD_0."""
+    uv = [F_BARK_UV[bark]] * len(part[0]) if bark in F_BARK_UV else None
+    A.add(part, col, m=m, tint=tint, flat=flat, uv=uv)
+
+
+def F_limb(A, pts, r0, r1, col=F_BARK, seg=5, bark="smooth"):
     n = len(pts)
-    A.add(sweep(pts, [r0 + (r1 - r0) * i / (n - 1) for i in range(n)], seg), col)  # noqa: F821
+    F_add_bark(A, sweep(pts, [r0 + (r1 - r0) * i / (n - 1) for i in range(n)], seg), col, bark=bark)  # noqa: F821
 
 
 # Organic branching helpers (Murray/pipe-model radius tapering, curved multi-segment limbs,
@@ -118,7 +124,7 @@ def F_curved_pts(p0, p1, arch=0.0, lift=0.0, bend=0.0, steps=4, rnd=None):
 
 
 def F_branch_node(A, rnd, p0, p1, r0, r1, col=F_BARK, order=1, max_order=3, arch=0.0, lift=0.0,
-                  bend=0.0, forks=2, seg=5, tip_fork=True, sub_tip_fork=True, tips=None):
+                  bend=0.0, forks=2, seg=5, tip_fork=True, sub_tip_fork=True, tips=None, bark="smooth"):
     """Recursive multi-order tapered branch & twig builder returning terminal twig (pos, dir) pairs."""
     if tips is None:
         tips = []
@@ -126,7 +132,7 @@ def F_branch_node(A, rnd, p0, p1, r0, r1, col=F_BARK, order=1, max_order=3, arch
     pts = F_curved_pts(p0, p1, arch=arch, lift=lift, bend=bend, steps=steps, rnd=rnd)
     r0_safe = max(0.012, float(r0))
     r1_safe = max(0.008, min(r0_safe * 0.92, float(r1)))
-    F_limb(A, pts, r0_safe, r1_safe, col=col, seg=seg)
+    F_limb(A, pts, r0_safe, r1_safe, col=col, seg=seg, bark=bark)
     span = F_v(pts[-1], pts[0], -1.0)
     L = F_sqrt(span[0] * span[0] + span[1] * span[1] + span[2] * span[2])
     if L < 0.05 or order >= max_order:
@@ -162,7 +168,7 @@ def F_branch_node(A, rnd, p0, p1, r0, r1, col=F_BARK, order=1, max_order=3, arch
                 A, rnd, bp, sub_end, cr, max(0.008, cr * 0.40), col=col,
                 order=order + 1, max_order=max_order,
                 arch=-sub_L * 0.04, lift=sub_L * 0.08, bend=sub_L * 0.05 * sgn,
-                forks=0, seg=max(3, seg - 1), tip_fork=sub_tip_fork, sub_tip_fork=False, tips=tips,
+                forks=0, seg=max(3, seg - 1), tip_fork=sub_tip_fork, sub_tip_fork=False, tips=tips, bark=bark,
             )
     if tip_fork:
         c_radii = F_pipe_radii(r1_safe * 1.15, (0.5, 0.5))
@@ -176,7 +182,7 @@ def F_branch_node(A, rnd, p0, p1, r0, r1, col=F_BARK, order=1, max_order=3, arch
             ))
             t_L = max(0.24, min(0.95, L * rnd.uniform(0.24, 0.34)))
             t_end = F_v(pts[-1], t_dir, t_L)
-            F_limb(A, [pts[-1], t_end], tr, max(0.007, tr * 0.45), col=col, seg=3)
+            F_limb(A, [pts[-1], t_end], tr, max(0.007, tr * 0.45), col=col, seg=3, bark=bark)
             tips.append((t_end, t_dir))
     else:
         tips.append((pts[-1], F_n(span)))
@@ -197,10 +203,10 @@ def F_shell(rnd, crown, inner=0.55, below=0.6):
 
 
 def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bark=F_BARK, tint=0, inner=0.55, out=0.5,
-              limb_r=0.14, cards=2, vol=False):
+              limb_r=0.14, cards=2, vol=False, bark_kind="smooth"):
     """A trunk (pts, radii) forking at `fork` into curved multi-order limbs and twigs, with nclump leaf clumps
     over the crown (vol: through the whole crown volume at any orientation, F_clump)."""
-    A.add(sweep(trunk[0], trunk[1], 8), bark)  # noqa: F821
+    F_add_bark(A, sweep(trunk[0], trunk[1], 8), bark, bark=bark_kind)  # noqa: F821
     cx, cy, cz, rx, ry, rz = crown
     max_ord = 3 if limb_r >= 0.1 else 2
     for i in range(nlimb):
@@ -211,7 +217,7 @@ def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bar
         F_branch_node(
             A, rnd, fork, end, limb_r, max(0.014, limb_r * 0.24), col=bark,
             order=1, max_order=max_ord, arch=dy * 0.14, lift=0.0, bend=rnd.uniform(-0.25, 0.25),
-            forks=2, seg=5, tip_fork=True, sub_tip_fork=True,
+            forks=2, seg=5, tip_fork=True, sub_tip_fork=True, bark=bark_kind,
         )
     c = (cx, cy, cz)
     for _ in range(nclump):
@@ -248,8 +254,8 @@ def F_frond_v(A, top, a, L, droop, w, col, up=0.5, n=6, cell="frond", fold=0.35)
 def palm_coconut(A):
     rnd = F_random.Random(11)
     pts = [(1.2 * (k / 9) ** 1.7, 9.2 * k / 9, 0.2 * (k / 9) ** 2) for k in range(10)]
-    A.add(sweep(pts, [0.24, 0.19, 0.17, 0.165, 0.16, 0.155, 0.15, 0.145, 0.14, 0.14], 9), "#8f7c66")  # noqa: F821
-    A.add(lathe([(0.34, 0), (0.24, 0.35), (0, 0.4)], 9), "#7d6a56")  # noqa: F821 (root bole)
+    F_add_bark(A, sweep(pts, [0.24, 0.19, 0.17, 0.165, 0.16, 0.155, 0.15, 0.145, 0.14, 0.14], 9), "#8f7c66", bark="palm")  # noqa: F821
+    F_add_bark(A, lathe([(0.34, 0), (0.24, 0.35), (0, 0.4)], 9), "#7d6a56", bark="palm")  # noqa: F821 (root bole)
     top = F_v(pts[-1], (0, 0.15, 0))
     A.add(blob(0.3, 7, 4), "#6f6a3a", M(*top, 0, 0, 0, 1, 1.3, 1))  # noqa: F821
     for i in range(21):
@@ -265,14 +271,28 @@ def palm_coconut(A):
         A.add(sphere(0.13, 7, 5), "#7a8a3a" if i % 3 else "#9a7a3a", M(top[0] + sin(a) * 0.32, top[1] - 0.4 - 0.12 * (i % 3), top[2] + cos(a) * 0.32, 0, 0, 0, 1, 1.15, 1))  # noqa: F821
 
 
+@replace("palm_royal", "trees", note="cau vua (Roystonea regia): straight bulged grey trunk, smooth green crownshaft, 13 pinnate fronds, ~12 m")
+def palm_royal(A):
+    rnd = F_random.Random(110)
+    F_add_bark(A, lathe([(0.30, 0), (0.33, 1.5), (0.38, 3.6), (0.30, 6.5), (0.24, 9.0)], 8), "#b5b0a5", bark="palm")  # noqa: F821
+    F_add_bark(A, lathe([(0.24, 9.0), (0.27, 10.0), (0.22, 11.0), (0, 11.4)], 8), "#6f9a4a", bark="smooth")  # noqa: F821
+    top = (0.0, 11.2, 0.0)
+    for i in range(10):
+        a = 2.399 * i + rnd.uniform(-0.08, 0.08)
+        L = 3.5 + (i % 2) * 0.4
+        F_frond_v(A, top, a, L, 0.85 + 0.15 * (i % 2), 0.65, rnd.choice(["#3f7a32", "#4a8a3a", "#36702c"]), up=0.55, n=5)
+    for i in range(3):  # young upright fronds at crown centre
+        F_frond_v(A, top, 2.094 * i + 0.4, 2.3, 0.25, 0.42, "#55943e", up=1.25, n=4)
+
+
 @replace("palm_areca", "trees2", note="cau (Areca catechu): very slender straight ringed grey trunk (~0.12 m across), smooth green "
          "crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m")
 def palm_areca(A):
     rnd = F_random.Random(12)
     pts = [(0.3 * (k / 6) ** 2, 10.4 * k / 6, 0) for k in range(7)]
-    A.add(sweep(pts, [0.085, 0.07, 0.065, 0.062, 0.06, 0.058, 0.058], 7), "#a8a596")  # noqa: F821
+    F_add_bark(A, sweep(pts, [0.085, 0.07, 0.065, 0.062, 0.06, 0.058, 0.058], 7), "#a8a596", bark="palm")  # noqa: F821
     x = pts[-1][0]
-    A.add(lathe([(0.065, 10.35), (0.1, 10.7), (0.095, 11.3), (0.06, 11.55), (0, 11.7)], 7), "#7aa04a", M(x, 0, 0))  # noqa: F821
+    F_add_bark(A, lathe([(0.065, 10.35), (0.1, 10.7), (0.095, 11.3), (0.06, 11.55), (0, 11.7)], 7), "#7aa04a", bark="smooth", m=M(x, 0, 0))  # noqa: F821
     top = (x, 11.5, 0)
     for i in range(9):
         a = 2.399 * i
@@ -285,7 +305,7 @@ def palm_areca(A):
 # ======================================================== bamboo ========================================================
 def F_culm(A, rnd, base, a, L, lean, cards=7, cols=("#7a9a3c", "#8aa444", "#9aab4a")):
     pts = [(base[0] + sin(a) * L * lean * (k / 5) ** 1.8, base[1] + L * k / 5 * (1 - 0.12 * (k / 5) ** 2), base[2] + cos(a) * L * lean * (k / 5) ** 1.8) for k in range(6)]  # noqa: F821
-    A.add(sweep(pts, [0.06, 0.055, 0.05, 0.042, 0.03, 0.018], 5), rnd.choice(cols))  # noqa: F821
+    F_add_bark(A, sweep(pts, [0.06, 0.055, 0.05, 0.042, 0.03, 0.018], 5), rnd.choice(cols), bark="bamboo")  # noqa: F821
     c = (base[0], base[1] + L * 0.55, base[2])
     for j in range(cards):  # leaf sprays along the upper culm, drooping outward
         f = 0.35 + 0.65 * j / max(1, cards - 1)
@@ -324,13 +344,13 @@ def bamboo_grove(A):
 def tree_bang(A):
     rnd = F_random.Random(1)
     bark = "#5f4a36"
-    A.add(sweep([(0, 0, 0), (0.06, 2.1, -0.02), (-0.02, 4.3, 0.06), (0.02, 6.8, 0.02), (0, 8.95, 0)],
-                [0.31, 0.24, 0.20, 0.13, 0.04], 8), bark)  # noqa: F821
-    A.add(lathe([(0.44, 0), (0.31, 0.28), (0, 0.34)], 8), bark)  # noqa: F821
+    F_add_bark(A, sweep([(0, 0, 0), (0.06, 2.1, -0.02), (-0.02, 4.3, 0.06), (0.02, 6.8, 0.02), (0, 8.95, 0)],
+                        [0.31, 0.24, 0.20, 0.13, 0.04], 8), bark, bark="smooth")  # noqa: F821
+    F_add_bark(A, lathe([(0.44, 0), (0.31, 0.28), (0, 0.34)], 8), bark, bark="smooth")  # noqa: F821
     for k in range(5):  # subtle root flares seated cleanly at ground level
         a = 6.283 * k / 5 + 0.35
         F_limb(A, [(0.22 * F_sin(a), 0.42, 0.22 * F_cos(a)), (0.40 * F_sin(a), 0.02, 0.40 * F_cos(a))],
-               0.085, 0.022, col=bark, seg=4)
+               0.085, 0.022, col=bark, seg=4, bark="smooth")
     leaf_cols = ["#5f9a45", "#6aa64c", "#558f3e", "#68a24a"]
     tiers = [(3.6, 3.45, 5, 2, True), (5.05, 2.90, 5, 2, True), (6.45, 2.30, 5, 2, True),
              (7.75, 1.60, 4, 1, True), (8.9, 0.90, 3, 1, False)]
@@ -364,32 +384,36 @@ def tree_bang(A):
 def tree_dau(A):
     rnd = F_random.Random(3)
     F_broadleaf(A, rnd, ([(0, 0, 0), (0.1, 6, 0), (0.15, 13, 0.1), (0.1, 19.5, 0)], [0.55, 0.42, 0.34, 0.22]), (0.1, 19.0, 0),
-              (0, 21.3, 0, 4.4, 2.6, 4.2), 6, 120, 1.9, "broad_large", ["#557f3a", "#628f44", "#4a7a36", "#6a9a4a"], "#9a9184", vol=True)
+              (0, 21.3, 0, 4.4, 2.6, 4.2), 6, 120, 1.9, "broad_large", ["#557f3a", "#628f44", "#4a7a36", "#6a9a4a"], "#9a9184", vol=True, bark_kind="fissured")
     for k in range(5):  # buttresses
         a = 6.283 * k / 5 + 0.3
-        A.add(sweep([(0.35 * sin(a), 1.6, 0.35 * cos(a)), (0.9 * sin(a), 0.45, 0.9 * cos(a)), (1.3 * sin(a), 0, 1.3 * cos(a))], [0.22, 0.12, 0.04], 5, 0.5), "#8a8174")  # noqa: F821
+        F_add_bark(A, sweep([(0.35 * sin(a), 1.6, 0.35 * cos(a)), (0.9 * sin(a), 0.45, 0.9 * cos(a)), (1.3 * sin(a), 0, 1.3 * cos(a))], [0.22, 0.12, 0.04], 5, 0.5), "#8a8174", bark="fissured")  # noqa: F821
 
 
-@replace("tree_phuong", "trees2", note="phượng vĩ (Delonix regia): short trunk, spreading limbs, a flat umbrella crown of fine "
+@replace("tree_phuong", "trees2", note="phượng vĩ (Delonix regia): short trunk, spreading multi-order limbs, a flat umbrella crown of fine "
          "bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)")
 def tree_phuong(A):
     rnd = F_random.Random(21)
-    A.add(lathe([(0.5, 0), (0.36, 0.5), (0.3, 2.6), (0.2, 3.0)], 8), "#7d6e5e")  # noqa: F821
-    for i in range(6):
-        a = 6.283 * i / 6 + 0.3
-        tip = (sin(a) * 5.0, 7.0, cos(a) * 5.0)  # noqa: F821
-        F_limb(A, [(0, 2.4, 0), (sin(a) * 2.0, 5.2, cos(a) * 2.0), tip], 0.24, 0.06, "#7d6e5e")  # noqa: F821
+    bark = "#7d6e5e"
+    F_add_bark(A, lathe([(0.5, 0), (0.36, 0.5), (0.3, 2.6), (0.2, 3.0)], 8), bark, bark="smooth")  # noqa: F821
     c = (0, 6.0, 0)
-    for _ in range(170):
-        r = 6.3 * rnd.random() ** 0.55
+    for i in range(6):
+        a = 6.283 * i / 6 + 0.3 + rnd.uniform(-0.14, 0.14)
+        p1 = (sin(a) * 5.2, 7.1 + rnd.uniform(-0.2, 0.2), cos(a) * 5.2)  # noqa: F821
+        tips = F_branch_node(A, rnd, (0, 2.4, 0), p1, 0.23, 0.045, col=bark, order=1, max_order=3,
+                             arch=-0.2, lift=0.45, bend=rnd.uniform(-0.25, 0.25), forks=2, seg=5, bark="smooth")
+        for tp, _ in tips:
+            F_clump(A, rnd, F_v(tp, (0, 0.25, 0)), rnd.uniform(1.85, 2.45), "feathery", "#ffffff", c, tint=1, out=0.75, tilt=0.28)
+    for _ in range(155):
+        r = 6.4 * rnd.random() ** 0.55
         a = rnd.uniform(0, 6.283)
-        p = (sin(a) * r, 8.2 - 0.12 * r * r / 6.3 * 1.2 + rnd.uniform(-0.5, 0.5), cos(a) * r)  # noqa: F821
+        p = (sin(a) * r, 8.2 - 0.12 * r * r / 6.3 * 1.2 + rnd.uniform(-0.45, 0.45), cos(a) * r)  # noqa: F821
         F_clump(A, rnd, p, rnd.uniform(1.8, 2.4), "feathery", "#ffffff", c, tint=1, out=0.7, tilt=0.3)
 
 
 def F_pine(A, rnd, x, z, h, y0=0.0, n=None, per=3):
     """Pinus kesiya: a reddish fissured bole, whorls of upturned branches with needle tufts; crown in the upper half."""
-    A.add(lathe([(h * 0.022, 0), (h * 0.016, h * 0.4), (h * 0.01, h * 0.8), (0, h)], 7), "#7a4a32", M(x, y0, z))  # noqa: F821
+    F_add_bark(A, lathe([(h * 0.022, 0), (h * 0.016, h * 0.4), (h * 0.01, h * 0.8), (0, h)], 7), "#7a4a32", bark="fissured", m=M(x, y0, z))  # noqa: F821
     n = n or int(h * 2.4)
     c = (x, y0 + h * 0.72, z)
     for k in range(int(h / 2.2)):
@@ -398,7 +422,7 @@ def F_pine(A, rnd, x, z, h, y0=0.0, n=None, per=3):
         for j in range(3):
             a = rnd.uniform(0, 6.283)
             tip = (x + sin(a) * L, y + L * 0.3, z + cos(a) * L)  # noqa: F821
-            F_limb(A, [(x, y, z), tip], 0.07 * h / 20 + 0.02, 0.02, "#6a4030", 4)
+            F_limb(A, [(x, y, z), tip], 0.07 * h / 20 + 0.02, 0.02, "#6a4030", 4, bark="fissured")
             for q in range(per):
                 F_clump(A, rnd, F_v((x, y, z), F_v(tip, (x, y, z), -1), 0.45 + 0.9 * q / per), (rnd.uniform(1.2, 1.7) * h / 22 + 0.4) * (3 / per) ** 0.5, "pine",
                       rnd.choice(["#2f5536", "#365e3b", "#2a4d31", "#3d6640"]), c, out=0.55, tilt=0.4)
@@ -448,24 +472,24 @@ def F_banyan(A, rnd, R, H, roots, n):
     secs = []
     for y, r, f in ((0.0, 0.16 * R, 0.03 * R), (0.6, 0.12 * R, 0.022 * R), (0.15 * H, 0.09 * R, 0.016 * R), (0.37 * H, 0.085 * R, 0.012 * R)):
         secs.append([((r + f * sin(7 * a + y)) * sin(a), y, (r + f * sin(7 * a + y)) * cos(a)) for a in [6.283 * k / 20 for k in range(20)]])  # noqa: F821
-    A.add(loft(secs), bark)  # noqa: F821
+    F_add_bark(A, loft(secs), bark, bark="fissured")  # noqa: F821
     for k in range(7):
         a = 6.283 * k / 7 + 0.3
-        A.add(sweep([(0.1 * R * sin(a), 1.4, 0.1 * R * cos(a)), (0.18 * R * sin(a), 0.4, 0.18 * R * cos(a)), (0.25 * R * sin(a), -0.05, 0.25 * R * cos(a))], [0.4, 0.22, 0.08], 6, 0.6), bark2)  # noqa: F821
+        F_add_bark(A, sweep([(0.1 * R * sin(a), 1.4, 0.1 * R * cos(a)), (0.18 * R * sin(a), 0.4, 0.18 * R * cos(a)), (0.25 * R * sin(a), -0.05, 0.25 * R * cos(a))], [0.4, 0.22, 0.08], 6, 0.6), bark2, bark="fissured")  # noqa: F821
     top = 0.37 * H
     for k in range(6):
         a = 6.283 * k / 6 + rnd.uniform(-0.3, 0.3)
         L = R * rnd.uniform(0.32, 0.42)
         p1 = (sin(a) * L * 0.45, top + 0.12 * H, cos(a) * L * 0.45)  # noqa: F821
         p2 = (sin(a) * L, top + 0.22 * H, cos(a) * L)  # noqa: F821
-        A.add(sweep([(0, top - 0.3, 0), p1, p2], [0.05 * R, 0.03 * R, 0.012 * R], 7), bark)  # noqa: F821
+        F_add_bark(A, sweep([(0, top - 0.3, 0), p1, p2], [0.05 * R, 0.03 * R, 0.012 * R], 7), bark, bark="fissured")  # noqa: F821
         for j in range(roots):
             t = rnd.uniform(0.3, 1.0)
             x, y, z = F_v(p1, F_v(p2, p1, -1), t)
             pillar = j == 0
-            yb = 0.0 if pillar else rnd.uniform(0.1, 0.35) * H
-            A.add(sweep([(x, y, z), (x + rnd.uniform(-0.1, 0.1), (y + yb) / 2, z + rnd.uniform(-0.1, 0.1)), (x, yb, z)],  # noqa: F821
-                        [0.12, 0.13, 0.18] if pillar else [0.04, 0.03, 0.015], 5 if pillar else 3), bark2)
+            yb = 0.0 if pillar else rnd.uniform(0.08, 0.32) * H
+            F_add_bark(A, sweep([(x, y, z), (x + rnd.uniform(-0.1, 0.1), (y + yb) / 2, z + rnd.uniform(-0.1, 0.1)), (x, yb, z)],  # noqa: F821
+                                [0.12, 0.13, 0.18] if pillar else [0.04, 0.03, 0.015], 5 if pillar else 3), bark2, bark="fissured")
     c = (0, 0.7 * H, 0)
     for _ in range(n):
         u, w = rnd.uniform(-1, 1), rnd.uniform(-1, 1)
@@ -527,10 +551,10 @@ def _F_buttresses(A, x, z, n, r0, r1, h, col, phase=0.3):
 def F_eucalyptus(A, rnd, x=0.0, z=0.0, h=22.0):
     """Eucalyptus camaldulensis: tall pale smooth trunk with peeling bark strips, open multi-order limbs, drooping grey-green leaves."""
     pts = [(x + 0.6 * (k / 5) ** 1.5, h * 0.68 * k / 5, z) for k in range(6)]
-    A.add(sweep(pts, [0.32, 0.26, 0.22, 0.18, 0.14, 0.10], 7), "#dcd6c8")  # noqa: F821
+    F_add_bark(A, sweep(pts, [0.32, 0.26, 0.22, 0.18, 0.14, 0.10], 7), "#dcd6c8", bark="smooth")  # noqa: F821
     for y in (1.5, 4.0, 7.5):
         ox = x + 0.6 * (y / (h * 0.68)) ** 1.5
-        A.add(cyl(0.30 - y * 0.012, 0.31 - y * 0.012, 0.8, 7), "#a89a84", M(ox, y, z))  # noqa: F821
+        F_add_bark(A, cyl(0.30 - y * 0.012, 0.31 - y * 0.012, 0.8, 7), "#a89a84", bark="smooth", m=M(ox, y, z))  # noqa: F821
     fork = pts[-1]
     c = (x + 0.4, h * 0.82, z)
     cols = ["#7d9a76", "#6f8c6a", "#88a37e"]
@@ -559,8 +583,8 @@ def tree_bach_dan(A):
 def tree_gao(A):
     rnd = F_random.Random(27)
     bark, limb_c = "#8a8478", "#6a5e52"
-    A.add(sweep([(0, 0, 0), (0.05, 5.0, 0), (-0.04, 11.0, 0.05), (0.02, 16.5, 0), (0, 19.3, 0)],
-                [0.72, 0.50, 0.38, 0.22, 0.05], 8), bark)  # noqa: F821
+    F_add_bark(A, sweep([(0, 0, 0), (0.05, 5.0, 0), (-0.04, 11.0, 0.05), (0.02, 16.5, 0), (0, 19.3, 0)],
+                        [0.72, 0.50, 0.38, 0.22, 0.05], 8), bark, bark="fissured")  # noqa: F821
     _F_buttresses(A, 0, 0, 5, 0.65, 1.85, 2.8, bark, phase=0.4)
     for t_idx, (y, L, cnt) in enumerate(((8.0, 4.8, 4), (11.2, 4.0, 4), (14.2, 3.1, 3), (17.0, 2.1, 3))):
         tier_off = t_idx * 2.39996
@@ -582,7 +606,7 @@ def tree_gao(A):
 def tree_su(A):
     rnd = F_random.Random(271)
     bark = "#8f8a7a"
-    A.add(sweep([(0, 0, 0), (0.05, 0.7, 0.03), (-0.02, 1.55, 0.02)], [0.24, 0.20, 0.17], 7), bark)  # noqa: F821
+    F_add_bark(A, sweep([(0, 0, 0), (0.05, 0.7, 0.03), (-0.02, 1.55, 0.02)], [0.24, 0.20, 0.17], 7), bark, bark="smooth")  # noqa: F821
     c = (0.0, 2.4, 0.0)
     for i in range(5):
         a = 6.283 * i / 5 + rnd.uniform(-0.32, 0.32)
@@ -628,7 +652,7 @@ def F_tram(A, rnd, x=0.0, z=0.0, h=13.0, cheap=False):
     """Melaleuca cajuputi: slender pale papery trunk, narrow ascending twigs, columnar grey-green crown."""
     pts = [(x, 0.0, z), (x + rnd.uniform(-0.15, 0.2), h * 0.42, z + rnd.uniform(-0.1, 0.1)),
            (x + rnd.uniform(-0.1, 0.15), h * 0.78, z + rnd.uniform(-0.1, 0.15)), (x, h * 0.96, z)]
-    A.add(sweep(pts, [0.16, 0.12, 0.08, 0.035], 6 if not cheap else 5), "#d8ccb4")  # noqa: F821
+    F_add_bark(A, sweep(pts, [0.16, 0.12, 0.08, 0.035], 6 if not cheap else 5), "#d8ccb4", bark="fissured")  # noqa: F821
     cols = ["#6e8a5e", "#5e7b52", "#7a956a"]
     c = (x, h * 0.72, z)
     n_b = 4 if cheap else 6
@@ -654,7 +678,7 @@ def tree_tram(A):
 def F_dipterocarp(A, rnd, x=0.0, z=0.0, h=14.0, cheap=False):
     """Dry-forest dipterocarp (rừng khộp): crooked dark fire-scorched trunk, multi-order limbs, large tinted leaves."""
     p = [(x, 0.0, z), (x + 0.28, h * 0.34, z - 0.1), (x - 0.18, h * 0.62, z + 0.18)]
-    A.add(sweep(p, [h * 0.028, h * 0.02, h * 0.013], 6 if not cheap else 5), "#4e4036")  # noqa: F821
+    F_add_bark(A, sweep(p, [h * 0.028, h * 0.02, h * 0.013], 6 if not cheap else 5), "#4e4036", bark="fissured")  # noqa: F821
     fork = p[-1]
     c = (x, h * 0.78, z)
     n_b = 4 if cheap else 6
@@ -664,7 +688,7 @@ def F_dipterocarp(A, rnd, x=0.0, z=0.0, h=14.0, cheap=False):
         end = (x + F_sin(a) * r, h * rnd.uniform(0.76, 0.94), z + F_cos(a) * r)
         tips = F_branch_node(A, rnd, fork, end, h * 0.011, 0.018, col="#4e4036", order=1, max_order=2 if cheap else 3,
                              arch=0.18, lift=0.15, bend=rnd.uniform(-0.2, 0.2), forks=1 if cheap else 2,
-                             seg=4 if not cheap else 3, tip_fork=True, sub_tip_fork=not cheap)
+                             seg=4 if not cheap else 3, tip_fork=True, sub_tip_fork=not cheap, bark="fissured")
         for tp, _ in tips:
             F_clump(A, rnd, tp, rnd.uniform(1.65, 2.2) * (h / 14.0), "broad_large", "#ffffff", c, tint=1, out=0.65, n=2, tilt=0.4)
     for _ in range(8 if cheap else 24):
@@ -836,6 +860,47 @@ def crop_pepper(A):
             a = rnd.uniform(0, 6.283)
             F_clump(A, rnd, (x + sin(a) * r, y, cos(a) * r), rnd.uniform(0.5, 0.7), "broad_glossy",  # noqa: F821
                   rnd.choice(["#2f6a30", "#3a7a38", "#2a5f2a"]), (x, y, 0), out=0.4)
+
+
+# ======================================================== rice paddies & cover ============================================
+# Rice paddy patches (vnkit_n.py overrides): 4.4 m field tile + dyke, 8 x 8 crossed leaf-card rice hills
+# so rice paddies sway and render with crisp culm/panicle cards instead of primitive cones.
+F_PADDY_STAGES = {
+    "flooded": ("#4c706a", 0.16, 0.11, "rice", ["#86c45e", "#7cbb55", "#92cc66"]),
+    "young": ("#4b6a52", 0.34, 0.18, "rice", ["#6fb048", "#78b84e", "#66a842"]),
+    "green": ("#3a5230", 0.78, 0.28, "rice", ["#4f9a3c", "#4a9238", "#58a242"]),
+    "ripe": ("#5c5234", 0.88, 0.32, "rice_ripe", ["#d9b43a", "#d0a832", "#e0bc48"]),
+    "stubble": ("#766848", 0.16, 0.16, "stubble", ["#c9b27a", "#bca46a", "#d4bc86"]),
+}
+
+
+def F_paddy(A, stage):
+    soil, h, w, cell, cols = F_PADDY_STAGES[stage]
+    rnd = F_random.Random(sum(map(ord, stage)) + 17)
+    A.add(box(4.4, 0.16, 4.4), "#8a7a4a", M(0, 0.0, 0))  # noqa: F821
+    A.add(box(3.9, 0.08, 3.9), soil, M(0, 0.12, 0))  # noqa: F821
+    if stage == "flooded":
+        A.add(cyl(0.7, 0.7, 0.01, 12), "#d6ecf2", M(0.5, 0.17, -0.4))  # noqa: F821
+    n = 8
+    for i in range(n):
+        for j in range(n):
+            x, z = -1.6 + 3.2 * i / (n - 1) + rnd.uniform(-0.03, 0.03), -1.6 + 3.2 * j / (n - 1) + rnd.uniform(-0.03, 0.03)
+            hh = h * rnd.uniform(0.85, 1.12)
+            a = rnd.uniform(0, 3.1416)
+            lean = (rnd.uniform(-0.08, 0.08) * hh, 0, rnd.uniform(-0.08, 0.08) * hh)
+            col = rnd.choice(cols)
+            for k in range(2):
+                s = (sin(a + k * 1.5708) * w / 2, 0, cos(a + k * 1.5708) * w / 2)  # noqa: F821
+                F_card(A, (x, 0.16, z), F_v((0, hh, 0), lean), s, cell, col, F_n((lean[0], 1, lean[2])), fl=(0.05, 1.0))
+
+
+for _F_ps in F_PADDY_STAGES:
+    def _F_mkp(st):
+        def fn(A):
+            F_paddy(A, st)
+        return fn
+    replace(f"rice_paddy_patch_{_F_ps}", "nature", ao_r=0.3, note=f"ruộng lúa, stage {_F_ps}: a 4.4 m paddy tile with its dyke and "
+            f"crossed leaf-card hills ({_F_ps})")(_F_mkp(_F_ps))
 
 
 # ======================================================== cover (ground cover, lazy pack) ===============================

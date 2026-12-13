@@ -170,7 +170,9 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
         p.m = m;
       }
       const m = p.m, IM = m.instanceMatrix.array, IC = m.instanceColor.array, LF = m.geometry.attributes.lodF.array, f = p.fade, idx = p.idx;
-      m.material = wear(m.material);
+      const bm = dress(m);
+      m.material = wear(bm);
+      if (bm?.map && m.material.map !== bm.map) { m.material.map = bm.map; m.material.needsUpdate = true; }
       for (let j = 0; j < n; j++) {
         const tt = treeTiles[idx[j * 2]], i = idx[j * 2 + 1];
         IM.set(tt.far.instanceMatrix.array.subarray(i * 16, i * 16 + 16), j * 16);

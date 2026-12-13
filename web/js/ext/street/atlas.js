@@ -27,6 +27,7 @@ export function frameOf(f, fps, t) {
 export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
   if (id.startsWith("kith:")) return viaModel("kith", ctx, id.slice(5), v, dx, dy, x, y, unit, t); // (a structure at its true size: unit = its height)
   if (id.startsWith("kit:")) return viaModel("kit", ctx, id.slice(4), v, dx, dy, x, y, unit, t); // (an entity-catalog model by its kit name, 1 m units)
+  if (id.startsWith("char:")) return viaModel("char", ctx, id.slice(5), v, dx, dy, x, y, unit, t); // (a rigged chars.json figure by its char id, 1 m units)
   return viaModel("main", ctx, id, v, dx, dy, x, y, unit, t);
 }
 
@@ -36,6 +37,7 @@ export function drawArchetype(ctx, a, v, dx, dy, t, x, y, unit) {
   const st = a.visual?.stickers?.[0];
   if (st) return viaModel(st[0], ctx, st[1], st[2] || v, dx, dy, x, y, unit, t);
   const m = a.visual?.lod_far ?? a.visual?.model; // (a rigged figure's far LOD)
+  if (!m && a.visual?.chars) return viaModel("char", ctx, a.visual.chars, v, dx, dy, x, y, unit, t);
   return viaModel("kitv", ctx, Array.isArray(m) ? m[v % m.length] : m, v, dx, dy, x, y, unit, t);
 }
 

@@ -23,4 +23,5 @@ import "./tile-lines.js";
 import "./tile-trees.js";
 import "./traffic.js";
 import "./vessels.js";
+import "./vfx.js";
 import "./walkers.js";

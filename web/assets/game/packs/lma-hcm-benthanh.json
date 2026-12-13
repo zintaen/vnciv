@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-benthanh.glb.gz",
-  "bytes": 555874,
-  "glb_bytes": 2321984,
+  "bytes": 557338,
+  "glb_bytes": 2535560,
   "assets": [
    "lma_benthanh"
   ]
@@ -135,6 +135,7 @@
    "tint": [],
    "note": "Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q3232879",
@@ -248,7 +249,7 @@
      "file": "lma-hcm-benthanh.glb.gz",
      "tris": 30864,
      "verts": 53348,
-     "bytes": 555874,
+     "bytes": 557338,
      "screen": 0.25
     },
     {
@@ -256,7 +257,7 @@
      "file": "lod/lma-hcm-benthanh-l1.glb.gz",
      "tris": 7256,
      "verts": 13647,
-     "bytes": 164941,
+     "bytes": 165333,
      "screen": 0.1
     },
     {
@@ -264,7 +265,7 @@
      "file": "lod/lma-hcm-benthanh-l2.glb.gz",
      "tris": 824,
      "verts": 1420,
-     "bytes": 21124,
+     "bytes": 21220,
      "screen": 0.04
     },
     {
@@ -272,7 +273,7 @@
      "file": "lod/lma-hcm-benthanh-l3.glb.gz",
      "tris": 656,
      "verts": 1084,
-     "bytes": 16459,
+     "bytes": 16556,
      "screen": 0
     }
    ]

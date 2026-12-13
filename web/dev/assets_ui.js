@@ -1,0 +1,1009 @@
+// UI components, CyberSkill Ink & Gold renderers, icons, toasts, and modal dialogs for web/dev/assets.html.
+
+export const DOM_VI = {
+  person: "Người",
+  vehicle: "Xe cộ",
+  vessel: "Tàu thuyền",
+  aircraft: "Máy bay",
+  rail: "Đường sắt",
+  animal: "Động vật",
+  flora: "Cây cối",
+  building: "Công trình",
+  structure: "Cấu trúc",
+  prop: "Đồ vật",
+  fx: "Hiệu ứng",
+};
+
+export const DOM_TONE = {
+  person: "blue",
+  vehicle: "amber",
+  flora: "teal",
+  building: "magenta",
+  structure: "violet",
+  animal: "teal",
+  vessel: "blue",
+  prop: "amber",
+  rail: "violet",
+  fx: "magenta",
+  aircraft: "blue",
+};
+
+export const REGION_LABELS = [
+  ["red_river", "Đồng bằng sông Hồng"],
+  ["north_mountains", "Trung du & Miền núi Bắc"],
+  ["central_coast", "Duyên hải miền Trung"],
+  ["highlands", "Tây Nguyên"],
+  ["south_east", "Đông Nam Bộ"],
+  ["mekong", "ĐBSCL (Miền Tây)"],
+];
+
+export const WHERE_LABELS = [
+  ["city", "Đô thị"],
+  ["town", "Thị trấn"],
+  ["village", "Làng quê"],
+  ["market", "Chợ"],
+  ["highway", "Quốc lộ"],
+  ["port", "Cảng / Bến"],
+  ["field", "Đồng ruộng"],
+  ["plantation", "Đồn điền"],
+  ["forest", "Rừng"],
+  ["highland", "Vùng cao"],
+  ["river", "Sông"],
+  ["lake", "Hồ"],
+  ["wetland", "Đất ngập nước"],
+  ["coast", "Ven biển"],
+  ["island", "Đảo"],
+  ["sea", "Biển khơi"],
+];
+
+export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+export function fmtBytes(n) {
+  const v = Number(n) || 0;
+  if (v < 1024) return `${v} B`;
+  if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} kB`;
+  return `${(v / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function fmtInt(n) {
+  return (Number(n) || 0).toLocaleString("vi-VN");
+}
+
+export function fmtTime(iso) {
+  if (!iso) return "-";
+  try {
+    return new Date(iso).toLocaleString("vi-VN", { hour12: false });
+  } catch {
+    return iso;
+  }
+}
+
+export const ICONS = {
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4m0 4h.01M10.3 3.9 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
+  err: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6m0-6 6 6"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4m0-4h.01"/></svg>',
+  cube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z"/><path d="M12 22V12m0 0 8-5.5M12 12 4 6.5"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/></svg>',
+  person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="7" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>',
+  image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.5 19H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.2 9.5a3.5 3.5 0 0 1 .3 9.5Z"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>',
+  undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg>',
+};
+
+export function badge(label, { tone = "primary", variant = "soft", size = "sm", icon = "" } = {}) {
+  const ic = icon ? `<span class="cs-badge-icon" aria-hidden="true">${icon}</span>` : "";
+  return `<span class="cs-badge" data-variant="${esc(variant)}" data-tone="${esc(tone)}" data-size="${esc(size)}">${ic}<span class="cs-badge-label">${esc(label)}</span></span>`;
+}
+
+export function cdnBadge(status) {
+  if (status === "synced") return badge("CDN khớp", { tone: "success", icon: ICONS.check });
+  if (status === "modified") return badge("Chờ web-push", { tone: "warning", icon: ICONS.warn });
+  if (status === "missing") return badge("Thiếu cục bộ", { tone: "danger", icon: ICONS.err });
+  if (status === "oversized") return badge("Vượt 200 kB (CDN)", { tone: "warning", icon: ICONS.warn });
+  return badge("Trong Git", { tone: "primary", icon: ICONS.info });
+}
+
+export function showToast({ title, description = "", tone = "info", actionLabel = "", onAction = null, timeout = 6500 }) {
+  const root = document.getElementById("toast-root");
+  if (!root) return;
+  const el = document.createElement("div");
+  el.className = "studio-toast";
+  el.dataset.tone = tone;
+  el.setAttribute("role", tone === "danger" ? "alert" : "status");
+  const icon = tone === "success" ? ICONS.check : tone === "warning" ? ICONS.warn : tone === "danger" ? ICONS.err : ICONS.info;
+  el.innerHTML = `
+    <span class="cs-toast-icon" aria-hidden="true">${icon}</span>
+    <div class="cs-toast-text">
+      <p class="cs-toast-title">${esc(title)}</p>
+      ${description ? `<p class="cs-toast-description">${esc(description)}</p>` : ""}
+      ${actionLabel ? `<div class="cs-toast-action"><button type="button" class="cs-button" data-variant="secondary" data-size="sm">${esc(actionLabel)}</button></div>` : ""}
+    </div>
+    <button type="button" class="cs-dialog-close" aria-label="Đóng thông báo">${ICONS.close}</button>
+  `;
+  const remove = () => el.remove();
+  el.querySelector(".cs-dialog-close").onclick = remove;
+  if (actionLabel && onAction) {
+    el.querySelector(".cs-toast-action button").onclick = () => { remove(); onAction(); };
+  }
+  root.append(el);
+  if (timeout > 0) setTimeout(remove, timeout);
+}
+
+export function showConfirmDialog({ title, description, confirmLabel = "Xác nhận", cancelLabel = "Hủy", tone = "danger", onConfirm }) {
+  const root = document.getElementById("modal-root");
+  if (!root) return;
+  root.innerHTML = `
+    <div class="studio-modal-host" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <div class="studio-modal-backdrop" data-close="1"></div>
+      <div class="studio-modal-panel">
+        <div class="cs-dialog-header">
+          <span class="cs-dialog-icon" data-tone="${esc(tone)}" aria-hidden="true">${tone === "danger" ? ICONS.warn : ICONS.info}</span>
+          <div class="cs-dialog-heading">
+            <h2 class="cs-dialog-title" id="dlg-title">${esc(title)}</h2>
+            <p class="cs-dialog-description">${esc(description)}</p>
+          </div>
+          <button type="button" class="cs-dialog-close" data-close="1" aria-label="Đóng hộp thoại">${ICONS.close}</button>
+        </div>
+        <div class="cs-dialog-footer">
+          <button type="button" class="cs-button" data-variant="ghost" data-close="1">${esc(cancelLabel)}</button>
+          <button type="button" class="cs-button" data-variant="${tone === "danger" ? "danger" : "primary"}" id="dlg-confirm">${esc(confirmLabel)}</button>
+        </div>
+      </div>
+    </div>
+  `;
+  const close = () => { root.innerHTML = ""; };
+  root.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
+  root.querySelector("#dlg-confirm").onclick = async () => { close(); await onConfirm?.(); };
+}
+
+export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", spriteOf }) {
+  const kitEntries = Object.entries(kitAssets || {});
+  const pbrCount = kitEntries.filter(([, a]) => a.pbr).length;
+  const kitTotal = kitEntries.length || 1;
+  const pbrPct = Math.round((pbrCount / kitTotal) * 100);
+  const charCount = all.filter((a) => a.visual.chars).length;
+  const spriteCount = all.filter((a) => spriteOf(a)).length;
+  const totalBytes = (ov?.packs || []).reduce((s, p) => s + (p.bytes || 0), 0);
+  const cdnCounts = ov?.cdn?.counts || { total: 0, synced: 0, modified: 0, missing: 0, oversized_local: 0 };
+  const dirtyCount = (ov?.cdn?.dirty || []).length;
+
+  // Domain stats
+  const domMap = new Map();
+  for (const a of all) {
+    if (!domMap.has(a.domain)) domMap.set(a.domain, { total: 0, pbr: 0, char: 0, sprite: 0 });
+    const d = domMap.get(a.domain);
+    d.total++;
+    if (a.visual.chars) d.char++;
+    else if (kitAssets[a.visual.model]?.pbr) d.pbr++;
+    if (spriteOf(a)) d.sprite++;
+  }
+
+  // Queue tabs
+  const nonPbr = all
+    .filter((a) => a.visual.model && !kitAssets[a.visual.model]?.pbr)
+    .sort((a, b) => (b.visual.tris || 0) - (a.visual.tris || 0));
+  const noSprite = all.filter((a) => !spriteOf(a));
+  const heavyPacks = [...(ov?.packs || [])].sort((a, b) => b.bytes - a.bytes).slice(0, 20);
+  const dirtyFiles = ov?.cdn?.dirty || [];
+
+  let queueRowsHtml = "";
+  if (queueTab === "non_pbr") {
+    queueRowsHtml = nonPbr.length
+      ? `<table class="cs-table">
+          <thead class="cs-table-header"><tr class="cs-table-row">
+            <th class="cs-table-head">Thực thể</th><th class="cs-table-head">Nhóm</th>
+            <th class="cs-table-head">Gói 3D</th><th class="cs-table-head" data-align="end" data-numeric>Tam giác</th>
+            <th class="cs-table-head" data-align="end">Thao tác</th>
+          </tr></thead>
+          <tbody class="cs-table-body">${nonPbr.slice(0, 24).map((a) => `
+            <tr class="cs-table-row">
+              <td class="cs-table-cell"><b>${esc(a.name.vi)}</b><br><span class="cs-caption studio-mono">${esc(a.id)}</span></td>
+              <td class="cs-table-cell">${badge(DOM_VI[a.domain] || a.domain, { tone: DOM_TONE[a.domain] || "blue" })}</td>
+              <td class="cs-table-cell studio-mono">${esc(a.visual.pack || "-")}</td>
+              <td class="cs-table-cell" data-align="end" data-numeric>${fmtInt(a.visual.tris || 0)}</td>
+              <td class="cs-table-cell" data-align="end">
+                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-id="${esc(a.id)}">Nâng cấp 3D</button>
+              </td>
+            </tr>`).join("")}
+          </tbody></table>`
+      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Tất cả mô hình kit đã đạt chuẩn PBR</h3></div>`;
+  } else if (queueTab === "no_sprite") {
+    queueRowsHtml = noSprite.length
+      ? `<table class="cs-table">
+          <thead class="cs-table-header"><tr class="cs-table-row">
+            <th class="cs-table-head">Thực thể</th><th class="cs-table-head">Nhóm</th>
+            <th class="cs-table-head">Nguồn 3D</th><th class="cs-table-head" data-align="end">Thao tác</th>
+          </tr></thead>
+          <tbody class="cs-table-body">${noSprite.map((a) => `
+            <tr class="cs-table-row">
+              <td class="cs-table-cell"><b>${esc(a.name.vi)}</b><br><span class="cs-caption studio-mono">${esc(a.id)}</span></td>
+              <td class="cs-table-cell">${badge(DOM_VI[a.domain] || a.domain, { tone: DOM_TONE[a.domain] || "blue" })}</td>
+              <td class="cs-table-cell studio-mono">${esc(a.visual.model || a.visual.chars || "-")}</td>
+              <td class="cs-table-cell" data-align="end">
+                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-id="${esc(a.id)}">Mở Studio</button>
+              </td>
+            </tr>`).join("")}
+          </tbody></table>`
+      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Đủ sprite 2D cho toàn bộ danh mục</h3></div>`;
+  } else if (queueTab === "heavy_packs") {
+    queueRowsHtml = `<table class="cs-table">
+      <thead class="cs-table-header"><tr class="cs-table-row">
+        <th class="cs-table-head">Gói 3D</th><th class="cs-table-head" data-align="end" data-numeric>Số mẫu</th>
+        <th class="cs-table-head" data-align="end" data-numeric>Nén (.glb.gz)</th><th class="cs-table-head">Trạng thái CDN</th>
+        <th class="cs-table-head" data-align="end">Thao tác</th>
+      </tr></thead>
+      <tbody class="cs-table-body">${heavyPacks.map((p) => `
+        <tr class="cs-table-row">
+          <td class="cs-table-cell studio-mono"><b>${esc(p.id)}</b></td>
+          <td class="cs-table-cell" data-align="end" data-numeric>${p.asset_count}</td>
+          <td class="cs-table-cell" data-align="end" data-numeric>${fmtBytes(p.bytes)}</td>
+          <td class="cs-table-cell">${cdnBadge(p.cdn_status)}</td>
+          <td class="cs-table-cell" data-align="end">
+            <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-jump-pack="${esc(p.id)}">Xem mẫu</button>
+          </td>
+        </tr>`).join("")}
+      </tbody></table>`;
+  } else {
+    queueRowsHtml = dirtyFiles.length
+      ? `<table class="cs-table">
+          <thead class="cs-table-header"><tr class="cs-table-row">
+            <th class="cs-table-head">Đường dẫn tệp</th><th class="cs-table-head" data-align="end" data-numeric>Dung lượng</th>
+            <th class="cs-table-head">Trạng thái</th>
+          </tr></thead>
+          <tbody class="cs-table-body">${dirtyFiles.map((f) => `
+            <tr class="cs-table-row">
+              <td class="cs-table-cell studio-mono">${esc(f.path)}</td>
+              <td class="cs-table-cell" data-align="end" data-numeric>${fmtBytes(f.bytes)}</td>
+              <td class="cs-table-cell">${cdnBadge(f.status)}</td>
+            </tr>`).join("")}
+          </tbody></table>`
+      : `<div class="cs-empty-state" data-size="sm"><div class="cs-empty-state-icon">${ICONS.check}</div><h3 class="cs-empty-state-title">Mọi tệp CDN đều khớp với data/web-assets.json</h3><p class="cs-empty-state-description">Không có tệp nào thay đổi cục bộ hoặc vượt ngưỡng 200 KiB chưa quét.</p></div>`;
+  }
+
+  return `
+    <section class="cs-card studio-hero" data-surface="ink" data-theme="dark">
+      <div class="studio-hero-copy">
+        <span class="cs-overline">Asset Studio · Ink &amp; Gold</span>
+        <h2 class="cs-h2">Trung tâm nâng cấp tài sản 2D/3D</h2>
+        <p class="cs-body">Xuất từng mô hình riêng lẻ sang Blender, thay thế trực tiếp mô hình 3D vào gói nhiều thực thể, kiểm tra kích thước thật, chuẩn hóa mặt đất và đồng bộ sprite 2D + CDN ngay trên máy.</p>
+        <div class="studio-hero-actions">
+          <button type="button" class="cs-button" data-variant="accent" id="btn-hero-upgrade">${ICONS.spark}<span>Duyệt ${nonPbr.length} thực thể chưa lên PBR</span></button>
+          <button type="button" class="cs-button" data-variant="secondary" data-run-job="regen">Chạy Regen danh mục</button>
+          <button type="button" class="cs-button" data-variant="ghost" data-jump-view="pipeline">Mở Pipeline &amp; Sao lưu</button>
+        </div>
+      </div>
+      <div class="studio-hero-meter">
+        <div class="cs-meter">
+          <span class="cs-meter-label">Tiến độ nâng cấp PBR (Kit 3D)</span>
+          <span class="cs-meter-value">${pbrCount} / ${kitTotal} (${pbrPct}%)</span>
+          <div class="cs-meter-track" role="progressbar" aria-valuenow="${pbrPct}" aria-valuemin="0" aria-valuemax="100">
+            <div class="cs-meter-indicator" style="width:${pbrPct}%"></div>
+          </div>
+        </div>
+        <div class="studio-inline-row">
+          ${dirtyCount ? badge(`${dirtyCount} tệp chờ đồng bộ CDN`, { tone: "warning", icon: ICONS.warn }) : badge(`CDN đồng bộ ${cdnCounts.synced}/${cdnCounts.total}`, { tone: "success", icon: ICONS.check })}
+          ${ov?.tools?.blender ? badge("Blender sẵn sàng", { tone: "info", icon: ICONS.check }) : badge("Không có Blender", { tone: "warning", icon: ICONS.warn })}
+        </div>
+      </div>
+    </section>
+
+    <section class="studio-stats-grid" aria-label="Thống kê kho tài nguyên">
+      <article class="cs-stat">
+        <span class="cs-stat-label">Thực thể danh mục</span>
+        <span class="cs-stat-value">${fmtInt(all.length)}</span>
+        <span class="cs-icon-tile" data-tone="blue" aria-hidden="true">${ICONS.cube}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">Trên ${domMap.size} nhóm thực thể</span></div>
+      </article>
+      <article class="cs-stat">
+        <span class="cs-stat-label">Mô hình Kit 3D PBR</span>
+        <span class="cs-stat-value">${fmtInt(pbrCount)} / ${fmtInt(kitTotal)}</span>
+        <span class="cs-icon-tile" data-tone="teal" aria-hidden="true">${ICONS.spark}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(nonPbr.length)} thực thể danh mục chưa PBR</span></div>
+      </article>
+      <article class="cs-stat">
+        <span class="cs-stat-label">Nhân vật Rigged</span>
+        <span class="cs-stat-value">${fmtInt(charCount)}</span>
+        <span class="cs-icon-tile" data-tone="violet" aria-hidden="true">${ICONS.person}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">MakeHuman + 26 animation clips</span></div>
+      </article>
+      <article class="cs-stat">
+        <span class="cs-stat-label">Sprite 2D đã nướng</span>
+        <span class="cs-stat-value">${fmtInt(spriteCount)} / ${fmtInt(all.length)}</span>
+        <span class="cs-icon-tile" data-tone="amber" aria-hidden="true">${ICONS.image}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtInt(all.length - spriteCount)} thực thể dùng sticker</span></div>
+      </article>
+      <article class="cs-stat">
+        <span class="cs-stat-label">Gói 3D &amp; CDN</span>
+        <span class="cs-stat-value">${fmtInt((ov?.packs || []).length)} gói</span>
+        <span class="cs-icon-tile" data-tone="magenta" aria-hidden="true">${ICONS.cloud}</span>
+        <div class="cs-stat-meta"><span class="cs-stat-hint">${fmtBytes(totalBytes)} tổng gzip · ${dirtyCount} thay đổi</span></div>
+      </article>
+    </section>
+
+    <section class="studio-form-stack">
+      <div class="studio-section-head">
+        <h3 class="cs-h3">Phân bổ theo nhóm thực thể</h3>
+        <span class="cs-caption">Nhấn vào từng nhóm để lọc và mở Studio nâng cấp</span>
+      </div>
+      <div class="studio-domain-grid">
+        ${[...domMap.entries()].sort((a, b) => b[1].total - a[1].total).map(([d, s]) => {
+          const done = s.pbr + s.char;
+          const pct = Math.round((done / Math.max(1, s.total)) * 100);
+          const tone = DOM_TONE[d] || "blue";
+          return `<button type="button" class="cs-card studio-domain-card" data-interactive="" data-jump-domain="${esc(d)}">
+            <div class="studio-domain-top">
+              <div class="studio-inline-row">
+                <span class="cs-icon-tile" data-tone="${esc(tone)}" data-size="sm" aria-hidden="true">${ICONS.cube}</span>
+                <span class="cs-card-title">${esc(DOM_VI[d] || d)}</span>
+              </div>
+              <span class="cs-badge" data-variant="soft" data-tone="${esc(tone)}" data-size="sm"><span class="cs-badge-label">${s.total}</span></span>
+            </div>
+            <div class="cs-meter" data-tone="primary">
+              <span class="cs-caption">PBR / Rigged</span>
+              <span class="cs-meter-value">${done}/${s.total} (${pct}%)</span>
+              <div class="cs-meter-track"><div class="cs-meter-indicator" style="width:${pct}%"></div></div>
+            </div>
+          </button>`;
+        }).join("")}
+      </div>
+    </section>
+
+    <section class="cs-card">
+      <div class="studio-section-head">
+        <div class="cs-card-header">
+          <h3 class="cs-card-title">Hàng đợi kiểm tra &amp; nâng cấp nhanh</h3>
+          <p class="cs-card-description">Ưu tiên các mẫu nhiều tam giác chưa chuyển PBR, thực thể thiếu sprite 2D hoặc tệp đang chờ đẩy CDN.</p>
+        </div>
+        ${dirtyCount ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="web-scan">Chạy web-scan</button>` : ""}
+      </div>
+      <div class="cs-tabs">
+        <div class="cs-tabs-list" role="tablist">
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="non_pbr" ${queueTab === "non_pbr" ? "data-active" : ""}>Chưa lên PBR (${nonPbr.length})</button>
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="no_sprite" ${queueTab === "no_sprite" ? "data-active" : ""}>Thiếu Sprite 2D (${noSprite.length})</button>
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="heavy_packs" ${queueTab === "heavy_packs" ? "data-active" : ""}>Gói 3D nặng nhất (${heavyPacks.length})</button>
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="cdn_dirty" ${queueTab === "cdn_dirty" ? "data-active" : ""}>Chờ đồng bộ CDN (${dirtyFiles.length})</button>
+        </div>
+        <div class="cs-tabs-panel">
+          <div class="cs-table-scroll">${queueRowsHtml}</div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+export function renderCatalogBrowserHtml({ rows, viewMode = "grid", kitAssets, spriteOf }) {
+  const showRows = rows.slice(0, 120);
+  const clipped = rows.length > showRows.length;
+  const header = `
+    <div class="studio-section-head">
+      <div>
+        <h2 class="cs-h3">Danh mục thực thể (${fmtInt(rows.length)})</h2>
+        <p class="cs-caption">Chọn thực thể ở cột trái hoặc nhấn thẻ bên dưới để mở Studio 3D/2D. ${clipped ? `Đang hiển thị ${showRows.length} mục đầu tiên.` : ""}</p>
+      </div>
+      <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Chế độ xem danh sách">
+        <button type="button" class="cs-segmented-control-item" data-browser-mode="grid" ${viewMode === "grid" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Lưới thẻ</span></button>
+        <button type="button" class="cs-segmented-control-item" data-browser-mode="table" ${viewMode === "table" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bảng chi tiết</span></button>
+      </div>
+    </div>
+  `;
+  if (!rows.length) {
+    return `${header}<div class="cs-empty-state"><div class="cs-empty-state-icon">${ICONS.info}</div><h3 class="cs-empty-state-title">Không có thực thể phù hợp bộ lọc</h3><p class="cs-empty-state-description">Hãy thử từ khóa khác hoặc bấm Xóa lọc ở cột trái.</p></div>`;
+  }
+  if (viewMode === "table") {
+    return `${header}
+      <div class="cs-table-scroll">
+        <table class="cs-table">
+          <thead class="cs-table-header"><tr class="cs-table-row">
+            <th class="cs-table-head">Tên</th><th class="cs-table-head">Nhóm</th>
+            <th class="cs-table-head">Gói / Loại</th><th class="cs-table-head">Chuẩn 3D</th>
+            <th class="cs-table-head" data-align="end" data-numeric>Tam giác</th>
+            <th class="cs-table-head" data-align="end">Mở</th>
+          </tr></thead>
+          <tbody class="cs-table-body">${showRows.map((a) => {
+            const isChar = !!a.visual.chars;
+            const isPbr = !isChar && !!kitAssets[a.visual.model]?.pbr;
+            return `<tr class="cs-table-row">
+              <td class="cs-table-cell"><b>${esc(a.name.vi)}</b><br><span class="cs-caption studio-mono">${esc(a.id)}</span></td>
+              <td class="cs-table-cell">${badge(DOM_VI[a.domain] || a.domain, { tone: DOM_TONE[a.domain] || "blue" })}</td>
+              <td class="cs-table-cell studio-mono">${esc(isChar ? `chars:${a.visual.chars}` : (a.visual.pack || "-"))}</td>
+              <td class="cs-table-cell">${isChar ? badge("Rigged", { tone: "info", icon: ICONS.person }) : isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Vertex color", { tone: "warning", icon: ICONS.warn })}</td>
+              <td class="cs-table-cell" data-align="end" data-numeric>${fmtInt(a.visual.tris || 0)}</td>
+              <td class="cs-table-cell" data-align="end"><button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-open-id="${esc(a.id)}">Studio</button></td>
+            </tr>`;
+          }).join("")}</tbody>
+        </table>
+      </div>`;
+  }
+  return `${header}
+    <div class="studio-browser-grid">
+      ${showRows.map((a) => {
+        const isChar = !!a.visual.chars;
+        const isPbr = !isChar && !!kitAssets[a.visual.model]?.pbr;
+        const tone = DOM_TONE[a.domain] || "blue";
+        const sp = spriteOf(a);
+        return `<article class="cs-card studio-entity-card" data-interactive="" data-open-id="${esc(a.id)}">
+          <div class="studio-entity-card-thumb"><canvas width="128" height="128" data-card-sprite="${esc(sp || "")}"></canvas></div>
+          <div class="cs-card-header">
+            <h3 class="cs-card-title">${esc(a.name.vi)}</h3>
+            <p class="cs-card-description studio-mono">${esc(a.id)}</p>
+          </div>
+          <div class="studio-inline-row">
+            ${badge(DOM_VI[a.domain] || a.domain, { tone })}
+            ${isChar ? badge("Rigged", { tone: "info", icon: ICONS.person }) : isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Chưa PBR", { tone: "warning", icon: ICONS.warn })}
+            ${badge(`${fmtInt(a.visual.tris || 0)} tris`, { tone: "primary" })}
+          </div>
+        </article>`;
+      }).join("")}
+    </div>`;
+}
+
+export function infoTableHtml(a) {
+  const v = a.visual;
+  const p = a.provenance || {};
+  const row = (k, val) => `<tr class="cs-table-row"><th class="cs-table-head">${esc(k)}</th><td class="cs-table-cell">${val}</td></tr>`;
+  const J = (val) => `<code class="studio-code-inline">${esc(JSON.stringify(val))}</code>`;
+  const swatches = (ps) => (ps || []).map((pair) => [pair].flat().map((c) => `<span class="studio-swatch" title="${esc(c)}" style="background:${esc(c)}"></span>`).join(" ")).join(" &nbsp; ");
+  return `<div class="cs-table-scroll"><table class="cs-table"><tbody class="cs-table-body">
+    ${row("ID danh mục", `<code class="studio-code-inline">${esc(a.id)}</code>`)}
+    ${row("Tên (VI / EN)", `${esc(a.name.vi)} / ${esc(a.name.en)}`)}
+    ${row("Phân loại", `${esc(DOM_VI[a.domain] || a.domain)} › ${esc(a.class)} › ${esc(a.kind)}`)}
+    ${row("Kích thước thật (m)", `${J(v.scale?.true_m)} <span class="cs-caption">rộng × cao × dài · đơn vị 2D: ${esc(v.scale?.unit || "-")}</span>`)}
+    ${row("Màu sơn", swatches(v.paints) || "-")}
+    ${row("Phần nhuộm (tint)", J(v.tint))}
+    ${row("Tam giác (LOD0)", `<span class="studio-mono">${fmtInt(v.tris || 0)}</span>`)}
+    ${row("Mẫu 3D", `${J(v.model)} · gói ${J(v.pack)} · LOD ${J(v.lods)}`)}
+    ${row("Nhân vật (chars)", `${J(v.chars)} · xa ${J(v.lod_far)}`)}
+    ${row("Sprite 2D", `${J(v.sprite)} · sticker ${J(v.stickers)}`)}
+    ${row("Di chuyển", J(a.motion))}
+    ${row("Nơi sống", J(a.habitat))}
+    ${row("Thời gian", J(a.time))}
+    ${row("Nhóm & tỉ lệ", `${J(a.group)} · ${J(a.share)}`)}
+    ${row("Nguồn gốc", `<b>${esc(p.nature)}</b> ${esc(p.note)}<br>${(p.sources || []).map((s) => (s.url ? `<a class="cs-link" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title))).join("<br>")}`)}
+  </tbody></table></div>`;
+}
+
+export function formHtml({ kind, rec, hairs, props, pair }) {
+  const life = { ...(rec.life || {}) };
+  delete life.paints;
+  const regions = new Set(life.regions || []);
+  const wheres = new Set(life.where || []);
+  const grp = Array.isArray(life.group) ? life.group : [1, 1];
+  const lifeHelper = kind === "kit" || kind === "char" ? `
+    <div class="studio-life-helpers">
+      <div class="cs-field">
+        <span class="cs-field-label cs-caption">Vùng miền (trống = toàn quốc)</span>
+        <div class="studio-chip-grid">${REGION_LABELS.map(([id, lb]) => `<button type="button" class="studio-chip-toggle" data-life-region="${esc(id)}" aria-pressed="${regions.has(id) ? "true" : "false"}">${esc(lb)}</button>`).join("")}</div>
+      </div>
+      <div class="cs-field">
+        <span class="cs-field-label cs-caption">Nơi xuất hiện</span>
+        <div class="studio-chip-grid">${WHERE_LABELS.map(([id, lb]) => `<button type="button" class="studio-chip-toggle" data-life-where="${esc(id)}" aria-pressed="${wheres.has(id) ? "true" : "false"}">${esc(lb)}</button>`).join("")}</div>
+      </div>
+      <div class="studio-filter-row">
+        <div class="cs-field"><label class="cs-field-label cs-caption" for="e-grp-min">Nhóm tối thiểu</label><input id="e-grp-min" class="cs-input" data-size="sm" type="number" min="1" max="500" value="${esc(grp[0] ?? 1)}"></div>
+        <div class="cs-field"><label class="cs-field-label cs-caption" for="e-grp-max">Nhóm tối đa</label><input id="e-grp-max" class="cs-input" data-size="sm" type="number" min="1" max="500" value="${esc(grp[1] ?? 1)}"></div>
+      </div>
+    </div>
+  ` : "";
+
+  if (kind === "char") {
+    return `<div class="studio-form-stack">
+      <div class="cs-field">
+        <label class="cs-field-label" for="e-note">Ghi chú (tên tiếng Việt đứng trước dấu “:”)</label>
+        <input type="text" class="cs-input" data-size="sm" id="e-note" value="${esc(rec.note)}">
+      </div>
+      <div class="studio-paint-row">
+        <label class="cs-caption">Màu A <input type="color" id="e-pa" value="${esc(rec.paints[0])}"></label>
+        <label class="cs-caption">Màu B <input type="color" id="e-pb" value="${esc(rec.paints[1])}"></label>
+        <label class="cs-caption">Da <input type="color" id="e-skin" value="${esc(rec.skin)}"></label>
+      </div>
+      <div class="studio-filter-row">
+        <div class="cs-field">
+          <label class="cs-field-label" for="e-hair">Tóc</label>
+          <select id="e-hair" class="cs-input studio-select" data-size="sm">${[rec.hair, ...hairs].filter((x, i, l) => l.indexOf(x) === i).map((h) => `<option ${h === rec.hair ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>
+        </div>
+        <div class="cs-field">
+          <label class="cs-field-label" for="e-hat">Mũ</label>
+          <select id="e-hat" class="cs-input studio-select" data-size="sm"><option value="">(không)</option>${props.filter((p) => p.startsWith("hat_")).map((h) => `<option ${h === rec.hat ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>
+        </div>
+      </div>
+      <div class="cs-field">
+        <label class="cs-field-label" for="e-scale">Tỉ lệ cơ thể (cao ≈ 1,66 m × tỉ lệ; 0,5–1,5)</label>
+        <div class="studio-inline-row">
+          <input type="range" id="e-scale-range" min="0.5" max="1.5" step="0.01" value="${esc(rec.scale)}">
+          <input type="text" class="cs-input studio-mono" data-size="sm" id="e-scale" value="${esc(rec.scale)}" style="width:96px">
+        </div>
+      </div>
+      ${lifeHelper}
+      <div class="cs-field">
+        <label class="cs-field-label" for="e-life">Tham số “life” (JSON)</label>
+        <textarea class="cs-input cs-textarea studio-mono" id="e-life" rows="6">${esc(JSON.stringify(life, null, 1))}</textarea>
+      </div>
+    </div>`;
+  }
+
+  const ps = rec.life?.paints || [];
+  return `<div class="studio-form-stack">
+    <div class="cs-field">
+      <label class="cs-field-label" for="e-note">Ghi chú (tên tiếng Việt đứng trước dấu “:”)</label>
+      <input type="text" class="cs-input" data-size="sm" id="e-note" value="${esc(rec.note)}">
+    </div>
+    <div class="cs-field">
+      <span class="cs-field-label">Màu sơn (cặp A, B cho phần nhuộm; ◉ = xem trước)</span>
+      <div id="e-paints" class="studio-paint-list">${ps.map((p, i) => `
+        <div class="studio-paint-row">
+          <label class="cs-caption"><input type="radio" name="pp" value="${i}" ${i === pair ? "checked" : ""} aria-label="Xem trước cặp màu ${i + 1}"> #${i + 1}</label>
+          <input type="color" value="${esc(p[0])}" aria-label="Màu A cặp ${i + 1}">
+          <input type="color" value="${esc(p[1] || "#5b3a24")}" aria-label="Màu B cặp ${i + 1}">
+          <button type="button" class="cs-button" data-variant="ghost" data-size="sm" data-del="${i}">Xóa</button>
+        </div>`).join("")}
+      </div>
+      <div class="studio-inline-row">
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="e-addp">+ Thêm cặp màu</button>
+        ${rec.tint?.length ? "" : '<span class="cs-caption">(mẫu này chưa đánh dấu phần nhuộm)</span>'}
+      </div>
+    </div>
+    <div class="cs-field">
+      <label class="cs-field-label" for="e-size-ro">Kích thước thật (m) — đo từ GLB</label>
+      <input type="text" id="e-size-ro" class="cs-input studio-mono" data-size="sm" value="${esc(JSON.stringify(rec.size))}" disabled>
+    </div>
+    ${lifeHelper}
+    <div class="cs-field">
+      <label class="cs-field-label" for="e-life">Tham số “life” (JSON)</label>
+      <textarea class="cs-input cs-textarea studio-mono" id="e-life" rows="6">${esc(JSON.stringify(life, null, 1))}</textarea>
+    </div>
+  </div>`;
+}
+
+export function preflightDiffHtml({ oldRec, staged, previewStats }) {
+  if (!staged) return "";
+  const oldSize = oldRec?.size || [0, 0, 0];
+  const newSize = previewStats?.size || staged.rawSize.map((x) => Number(x.toFixed(2)));
+  const newMin = previewStats?.min || staged.rawMin.map((x) => Number(x.toFixed(3)));
+  const warnings = [];
+  if (Math.abs(newMin[1]) > 0.03) warnings.push(`Đáy mô hình đang ở y = ${newMin[1]} m (nên bật Đặt đáy sát mặt đất)`);
+  if (staged.tris > 25000) warnings.push(`Số tam giác cao (${fmtInt(staged.tris)} tris) — cân nhắc giảm lưới trong Blender`);
+  if (staged.tris > (oldRec?.tris || 0) * 5 && staged.tris > 4000) warnings.push(`Nặng hơn ${Math.round(staged.tris / Math.max(1, oldRec?.tris || 1))}x bản gốc`);
+  return `
+    <div class="cs-table-scroll">
+      <table class="cs-table">
+        <thead class="cs-table-header"><tr class="cs-table-row">
+          <th class="cs-table-head">Chỉ số</th><th class="cs-table-head">Bản hiện tại</th><th class="cs-table-head">Bản mới (sau chỉnh)</th>
+        </tr></thead>
+        <tbody class="cs-table-body">
+          <tr class="cs-table-row"><td class="cs-table-cell">Kích thước (m)</td><td class="cs-table-cell studio-mono">${esc(oldSize.join(" × "))}</td><td class="cs-table-cell studio-mono"><b>${esc(newSize.join(" × "))}</b></td></tr>
+          <tr class="cs-table-row"><td class="cs-table-cell">Đáy min Y (m)</td><td class="cs-table-cell studio-mono">${esc((oldRec?.min || [0, 0, 0])[1])}</td><td class="cs-table-cell studio-mono">${esc(newMin[1])}</td></tr>
+          <tr class="cs-table-row"><td class="cs-table-cell">Đỉnh / Tam giác</td><td class="cs-table-cell studio-mono">${fmtInt(oldRec?.verts || 0)} / ${fmtInt(oldRec?.tris || 0)}</td><td class="cs-table-cell studio-mono"><b>${fmtInt(staged.verts)} / ${fmtInt(staged.tris)}</b></td></tr>
+          <tr class="cs-table-row"><td class="cs-table-cell">Vật liệu / Texture</td><td class="cs-table-cell">${oldRec?.pbr ? "PBR" : "Vertex color"}</td><td class="cs-table-cell">${staged.materials} mat · ${staged.textures} tex</td></tr>
+        </tbody>
+      </table>
+    </div>
+    ${warnings.length ? `<div class="cs-alert" data-tone="warning"><span class="cs-alert-icon" aria-hidden="true">${ICONS.warn}</span><div class="cs-alert-content"><span class="cs-alert-title">Lưu ý trước khi ghi vào gói</span><p class="cs-alert-description">${esc(warnings.join(" · "))}</p></div></div>` : ""}
+  `;
+}
+
+export function renderDetailHtml({
+  a,
+  kind,
+  name,
+  rec,
+  hairs,
+  props,
+  clips,
+  files,
+  lods,
+  activeLod,
+  viewerState,
+  staged,
+  compareMode,
+  transformOpts,
+  previewStats,
+  overviewTools,
+  sandbox,
+  pair,
+}) {
+  const tone = DOM_TONE[a.domain] || "blue";
+  const isPbr = kind === "kit" && !!rec?.pbr;
+  const sbQ = sandbox ? "&sandbox=1" : "";
+  const exportUrl = kind ? `/dev-api/export-model?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(name)}${sbQ}` : "";
+  const activeTris = lods.find((l) => l.level === activeLod)?.tris ?? a.visual.tris ?? 0;
+
+  const lodButtons = [0, 1, 2, 3].map((lv) => {
+    const entry = lods.find((l) => l.level === lv);
+    const has = lv === 0 || !!entry;
+    return `<button type="button" class="cs-segmented-control-item" data-lod="${lv}" ${activeLod === lv ? "data-pressed" : ""} ${has ? "" : "disabled"} title="${entry ? `${fmtInt(entry.tris)} tam giác` : "Chưa có LOD này"}">
+      <span class="cs-segmented-control-label">LOD${lv}${entry ? ` · ${fmtInt(entry.tris)}` : ""}</span>
+    </button>`;
+  }).join("");
+
+  const upgradeSection = kind === "kit" ? `
+    <div class="cs-card">
+      <div class="cs-card-header">
+        <h3 class="cs-card-title">Nâng cấp / Thay thế mô hình 3D (${esc(name)})</h3>
+        <p class="cs-card-description">Thay riêng thực thể này bên trong gói <code class="studio-code-inline">${esc(a.visual.pack)}.glb.gz</code> mà không ảnh hưởng các thực thể khác. Tự tạo sao lưu cục bộ trước khi ghi.</p>
+      </div>
+      <div class="cs-file-upload">
+        <button type="button" class="cs-file-upload-zone" id="upgrade-dropzone">
+          <span class="cs-file-upload-icon" aria-hidden="true">${ICONS.upload}</span>
+          <span>${staged ? `Đã nạp: ${esc(staged.file.name)} (${fmtBytes(staged.file.size)})` : "Kéo thả tệp .glb hoặc .glb.gz vào đây, hoặc nhấn để chọn"}</span>
+          <span class="cs-file-upload-hint">Hỗ trợ GLB xuất từ Blender, Meshy, Tripo (tắt nén Draco/Meshopt)</span>
+        </button>
+        <input id="upgrade-glb" type="file" accept=".glb,.gz" hidden>
+      </div>
+      ${staged ? `
+        <div id="preflight-diff">${preflightDiffHtml({ oldRec: rec, staged, previewStats })}</div>
+        <div class="studio-form-stack">
+          <div class="cs-field">
+            <span class="cs-field-label cs-caption">Xoay quanh trục đứng (Y)</span>
+            <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Xoay trục Y">
+              ${[0, 90, 180, 270].map((deg) => `<button type="button" class="cs-segmented-control-item" data-rot="${deg}" ${Number(transformOpts.rotate_y) === deg ? "data-pressed" : ""}><span class="cs-segmented-control-label">${deg}°</span></button>`).join("")}
+            </div>
+          </div>
+          <div class="studio-transform-grid">
+            <div class="cs-field">
+              <label class="cs-field-label cs-caption" for="opt-target-h">Chiều cao mục tiêu (m, 0 = theo tỉ lệ)</label>
+              <div class="studio-inline-row">
+                <input id="opt-target-h" class="cs-input studio-mono" data-size="sm" type="number" step="0.05" min="0" value="${esc(transformOpts.target_height)}" style="flex:1">
+                <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="btn-match-h">Khớp gốc (${esc(rec?.size?.[1] ?? 1)} m)</button>
+              </div>
+            </div>
+            <div class="cs-field">
+              <label class="cs-field-label cs-caption" for="opt-scale">Hệ số tỉ lệ (scale)</label>
+              <input id="opt-scale" class="cs-input studio-mono" data-size="sm" type="number" step="0.05" min="0.01" max="100" value="${esc(transformOpts.scale)}" ${Number(transformOpts.target_height) > 0 ? "disabled" : ""}>
+            </div>
+          </div>
+          <div class="studio-switch-list">
+            <label class="cs-choice-label">
+              <button type="button" role="switch" aria-checked="${transformOpts.snap_ground ? "true" : "false"}" class="cs-switch" id="sw-snap" ${transformOpts.snap_ground ? "data-checked" : ""}><span class="cs-switch-thumb" ${transformOpts.snap_ground ? "data-checked" : ""}></span></button>
+              <span class="cs-choice-text">Đặt đáy mô hình sát mặt đất (y = 0)</span>
+            </label>
+            <label class="cs-choice-label">
+              <button type="button" role="switch" aria-checked="${transformOpts.center_xz ? "true" : "false"}" class="cs-switch" id="sw-center" ${transformOpts.center_xz ? "data-checked" : ""}><span class="cs-switch-thumb" ${transformOpts.center_xz ? "data-checked" : ""}></span></button>
+              <span class="cs-choice-text">Căn giữa tâm theo trục X / Z</span>
+            </label>
+          </div>
+          <div class="studio-inline-row">
+            <button type="button" class="cs-button" data-variant="accent" id="btn-apply-upgrade">${ICONS.spark}<span>Áp dụng nâng cấp 3D vào gói</span></button>
+            <button type="button" class="cs-button" data-variant="ghost" id="btn-clear-staged">Hủy bản xem trước</button>
+          </div>
+        </div>
+      ` : ""}
+      <div class="studio-inline-row">
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-lod="${esc(a.visual.pack || "")}" ${overviewTools?.blender ? "" : "disabled title='Cần Blender trên máy để tạo LOD'"}>Tạo lại LOD cho gói ${esc(a.visual.pack || "")}</button>
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="bake2d">Nướng lại Sprite 2D</button>
+      </div>
+    </div>
+  ` : "";
+
+  return `
+    <div class="studio-detail-stack">
+      <div class="studio-detail-header">
+        <div class="studio-form-stack" style="gap:var(--space-2)">
+          <nav class="cs-breadcrumbs" aria-label="Vị trí">
+            <ol class="cs-breadcrumbs-list">
+              <li class="cs-breadcrumbs-item"><button type="button" class="cs-button" data-variant="link" data-size="sm" id="btn-back-grid">Thực thể 2D/3D</button></li>
+              <li class="cs-breadcrumbs-separator" aria-hidden="true">/</li>
+              <li class="cs-breadcrumbs-item"><span class="cs-caption">${esc(DOM_VI[a.domain] || a.domain)}</span></li>
+              <li class="cs-breadcrumbs-separator" aria-hidden="true">/</li>
+              <li class="cs-breadcrumbs-item"><span class="cs-caption studio-mono">${esc(a.id)}</span></li>
+            </ol>
+          </nav>
+          <div class="studio-inline-row">
+            <h2 class="cs-h2">${esc(a.name.vi)}</h2>
+            <span class="cs-caption">${esc(a.name.en)}</span>
+          </div>
+          <div class="studio-inline-row">
+            ${badge(DOM_VI[a.domain] || a.domain, { tone })}
+            ${kind === "char" ? badge("Nhân vật Rigged", { tone: "info", icon: ICONS.person }) : isPbr ? badge("PBR", { tone: "success", icon: ICONS.check }) : badge("Vertex Color", { tone: "warning", icon: ICONS.warn })}
+            ${badge(`${fmtInt(activeTris)} tris · LOD${activeLod}`, { tone: "primary" })}
+            ${a.visual.pack ? badge(`Gói: ${a.visual.pack}`, { tone: "primary" }) : ""}
+          </div>
+        </div>
+        <div class="studio-inline-row">
+          ${exportUrl ? `<a class="cs-button" data-variant="secondary" data-size="sm" href="${esc(exportUrl)}" download>${ICONS.download}<span>Tải GLB hiện tại</span></a>` : ""}
+          <div class="cs-button-group">
+            <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="btn-prev-entity" title="Thực thể trước ([)">← Trước</button>
+            <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="btn-next-entity" title="Thực thể kế tiếp (])">Sau →</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-stage-grid">
+        <div class="cs-card studio-viewport-card">
+          <div class="studio-viewport-toolbar">
+            ${kind === "kit" ? `<div class="cs-segmented-control" data-size="sm" role="group" aria-label="Mức LOD">${lodButtons}</div>` : `<span class="cs-caption">Xem trước nhân vật 3D thời gian thực</span>`}
+            <div class="studio-inline-row">
+              <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Ánh sáng">
+                ${[["studio", "Studio"], ["day", "Ngày"], ["sunset", "Hoàng hôn"], ["night", "Đêm"]].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-light="${k}" ${viewerState.light === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+              </div>
+              <button type="button" class="cs-button" data-variant="${viewerState.wireframe ? "primary" : "quiet"}" data-size="sm" data-vopt="wireframe">Khung dây</button>
+              <button type="button" class="cs-button" data-variant="${viewerState.showGrid ? "primary" : "quiet"}" data-size="sm" data-vopt="showGrid">Lưới 1m</button>
+              <button type="button" class="cs-button" data-variant="${viewerState.showBounds ? "primary" : "quiet"}" data-size="sm" data-vopt="showBounds">Khung bao</button>
+              <button type="button" class="cs-button" data-variant="${viewerState.autoRotate ? "primary" : "quiet"}" data-size="sm" data-vopt="autoRotate">Tự xoay</button>
+              <button type="button" class="cs-button" data-variant="ghost" data-size="sm" id="btn-reset-cam">Đặt lại góc nhìn</button>
+            </div>
+          </div>
+
+          <div class="studio-viewport-wrap">
+            <div class="studio-viewport-overlay">
+              <span class="cs-badge" data-variant="soft" data-tone="${staged && compareMode === "new" ? "accent" : "primary"}" data-size="sm">
+                <span class="cs-badge-label">${staged ? (compareMode === "new" ? "Đang xem: MÔ HÌNH MỚI (chưa lưu)" : "Đang xem: BẢN HIỆN TẠI") : "Kéo trái để xoay · Shift/Phải để dịch chuyển · Cuộn để phóng"}</span>
+              </span>
+              ${staged ? `
+                <div class="cs-segmented-control" data-size="sm" role="group" aria-label="So sánh cũ mới">
+                  <button type="button" class="cs-segmented-control-item" data-compare="old" ${compareMode === "old" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản cũ</span></button>
+                  <button type="button" class="cs-segmented-control-item" data-compare="new" ${compareMode === "new" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản mới</span></button>
+                </div>
+              ` : ""}
+            </div>
+            <div id="v3-host"></div>
+          </div>
+
+          ${kind === "char" ? `
+            <div class="studio-anim-bar">
+              <button type="button" class="cs-button" data-variant="secondary" data-size="sm" id="btn-anim-toggle">${viewerState.animPaused ? "▶ Tiếp tục" : "⏸ Tạm dừng"}</button>
+              <label class="cs-caption" for="anim-clip">Động tác</label>
+              <select id="anim-clip" class="cs-input studio-select" data-size="sm" style="width:180px">
+                ${clips.map((c) => `<option value="${esc(c)}" ${viewerState.activeClip === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+              </select>
+              <label class="cs-caption" for="anim-speed">Tốc độ (<span id="anim-speed-val">${viewerState.animSpeed}</span>x)</label>
+              <input type="range" id="anim-speed" min="0.25" max="2" step="0.25" value="${esc(viewerState.animSpeed)}">
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="studio-2d-col">
+          <div class="cs-card studio-2d-card">
+            <div class="cs-card-header"><h3 class="cs-card-title">2D: Sprite bản đồ vẽ</h3></div>
+            <canvas id="sprite" class="studio-checker-canvas" width="400" height="400"></canvas>
+            <p class="cs-caption" id="sp-note"></p>
+          </div>
+          <div class="cs-card studio-2d-card">
+            <div class="cs-card-header"><h3 class="cs-card-title">2D: Chiếu xiên trực tiếp</h3></div>
+            <div id="flat-host" class="studio-checker-canvas"></div>
+            <p class="cs-caption">Cập nhật ngay khi đổi màu, động tác hoặc mô hình mới.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-two-col">
+        <div class="studio-form-stack">
+          ${upgradeSection}
+          <div class="cs-card">
+            <div class="cs-card-header">
+              <h3 class="cs-card-title">Tệp nguồn trên đĩa (thay trực tiếp cùng đường dẫn)</h3>
+              <p class="cs-card-description">Thay toàn bộ tệp gói GLB, tệp LOD hoặc ảnh sprite 2D tương ứng.</p>
+            </div>
+            <ul class="studio-files-list" id="files">
+              ${files.map(([p, what, bytes, cdnSt], i) => `
+                <li class="studio-file-item">
+                  <div class="studio-section-head">
+                    <code class="studio-code-inline">${esc(p)}</code>
+                    <div class="studio-inline-row">${cdnBadge(cdnSt)}<span class="cs-caption studio-mono">${bytes ? fmtBytes(bytes) : "-"}</span></div>
+                  </div>
+                  <span class="cs-caption">${esc(what)}</span>
+                  <div class="studio-inline-row">
+                    <input type="file" id="f${i}" accept="${p.endsWith(".glb.gz") ? ".glb,.gz" : "." + p.split(".").pop()}" style="flex:1;min-width:0">
+                    <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-path="${esc(p)}" data-i="${i}">Thay tệp</button>
+                  </div>
+                </li>`).join("")}
+            </ul>
+          </div>
+        </div>
+
+        <div class="cs-card">
+          <div class="cs-card-header">
+            <h3 class="cs-card-title">Chỉnh sửa: ${esc(kind === "char" ? "chars.json" : kind ? `packs/${a.visual.pack}.json` : "(chỉ đọc)")} › ${esc(name || a.id)}</h3>
+            <p class="cs-card-description">Lưu sẽ ghi thẳng vào nguồn và tự chạy <code class="studio-code-inline">tools/regen.py</code>.</p>
+          </div>
+          <div id="form">${kind ? formHtml({ kind, rec, hairs, props, pair }) : '<p class="cs-caption">Thực thể này chưa có nguồn kit hoặc chars chỉnh sửa được.</p>'}</div>
+          ${kind ? `<div class="studio-save-row"><button type="button" class="cs-button" id="save">Lưu &amp; Regen</button><span id="status"></span></div>` : ""}
+        </div>
+      </div>
+
+      <div class="cs-card">
+        <div class="cs-card-header"><h3 class="cs-card-title">Thông tin danh mục &amp; Nguồn gốc</h3></div>
+        <div id="info">${infoTableHtml(a)}</div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderPacksHtml({ packs = [], filter = "all", query = "", tools = {} }) {
+  const q = query.trim().toLowerCase();
+  const rows = packs.filter((p) => {
+    if (q && !p.id.toLowerCase().includes(q) && !p.file.toLowerCase().includes(q)) return false;
+    if (filter === "core") return p.is_core;
+    if (filter === "hcm") return p.scenes.includes("hcm");
+    if (filter === "hn") return p.scenes.includes("hn");
+    if (filter === "dn") return p.scenes.includes("dn");
+    if (filter === "cdn") return p.cdn_status !== "local";
+    return true;
+  });
+  return `
+    <div class="studio-section-head">
+      <div>
+        <h2 class="cs-h2">Gói 3D &amp; Ngân sách (${rows.length} / ${packs.length})</h2>
+        <p class="cs-caption">Quản lý dung lượng từng gói .glb.gz, tỉ lệ mô hình PBR, các mức LOD và thay thế hàng loạt.</p>
+      </div>
+      <div class="studio-inline-row">
+        <input id="pack-q" class="cs-input" data-size="sm" type="search" placeholder="Tìm tên gói…" value="${esc(query)}" style="width:210px" aria-label="Tìm tên gói">
+        <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Lọc gói">
+          ${[["all", "Tất cả"], ["core", "Core"], ["hcm", "TP.HCM"], ["hn", "Hà Nội"], ["dn", "Đà Nẵng"], ["cdn", "Trên CDN"]].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-pack-filter="${k}" ${filter === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+        </div>
+      </div>
+    </div>
+    <div class="cs-card">
+      <div class="cs-table-scroll">
+        <table class="cs-table">
+          <thead class="cs-table-header"><tr class="cs-table-row">
+            <th class="cs-table-head">Gói</th><th class="cs-table-head" data-align="end" data-numeric>Mẫu</th>
+            <th class="cs-table-head">Chuẩn PBR</th><th class="cs-table-head" data-align="end" data-numeric>Nén (.glb.gz)</th>
+            <th class="cs-table-head" data-align="end" data-numeric>GLB gốc</th><th class="cs-table-head">LOD</th>
+            <th class="cs-table-head">CDN</th><th class="cs-table-head" data-align="end">Thao tác</th>
+          </tr></thead>
+          <tbody class="cs-table-body">
+            ${rows.map((p) => {
+              const pct = Math.round((p.pbr_count / Math.max(1, p.asset_count)) * 100);
+              return `<tr class="cs-table-row">
+                <td class="cs-table-cell"><b class="studio-mono">${esc(p.id)}</b>${p.is_core ? ` ${badge("Core", { tone: "info" })}` : ""}${p.scenes.length ? ` <span class="cs-caption">${esc(p.scenes.join(", "))}</span>` : ""}</td>
+                <td class="cs-table-cell" data-align="end" data-numeric>${p.asset_count}</td>
+                <td class="cs-table-cell">${p.pbr_count}/${p.asset_count} (${pct}%)</td>
+                <td class="cs-table-cell" data-align="end" data-numeric>${fmtBytes(p.bytes)}</td>
+                <td class="cs-table-cell" data-align="end" data-numeric>${fmtBytes(p.glb_bytes)}</td>
+                <td class="cs-table-cell studio-mono studio-nowrap">${esc(p.lod_levels.map((l) => `L${l}`).join(" "))}</td>
+                <td class="cs-table-cell studio-nowrap">${cdnBadge(p.cdn_status)}</td>
+                <td class="cs-table-cell" data-align="end">
+                  <div class="studio-inline-row" style="justify-content:flex-end">
+                    <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-jump-pack="${esc(p.id)}">Xem mẫu</button>
+                    <button type="button" class="cs-button" data-variant="quiet" data-size="sm" data-swap-pack-file="${esc(p.file)}">Thay gói</button>
+                    <button type="button" class="cs-button" data-variant="quiet" data-size="sm" data-run-lod="${esc(p.id)}" ${tools.blender ? "" : "disabled title='Cần Blender'"}>Tạo LOD</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+export function renderTexturesHtml({ textures = [], group = "all", query = "", cacheBust = 0 }) {
+  const q = query.trim().toLowerCase();
+  const rows = textures.filter((t) => (group === "all" || t.group === group) && (!q || t.name.toLowerCase().includes(q) || t.path.toLowerCase().includes(q)));
+  return `
+    <div class="studio-section-head">
+      <div>
+        <h2 class="cs-h2">Textures &amp; Sprite 2D (${rows.length})</h2>
+        <p class="cs-caption">Quản lý texture PBR, vật liệu nền, trang phục nhân vật và các tấm sprite 2D đã nướng.</p>
+      </div>
+      <div class="studio-inline-row">
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="bake2d">${ICONS.image}<span>Nướng lại toàn bộ Sprite 2D</span></button>
+      </div>
+    </div>
+    <div class="studio-section-head">
+      <div class="cs-segmented-control" data-size="sm" role="group" aria-label="Nhóm texture">
+        ${[["all", "Tất cả"], ["tex", "Vật liệu game"], ["ground", "Mặt đất"], ["chars", "Nhân vật"], ["twofive", "Sprite 2D"]].map(([k, lb]) => `<button type="button" class="cs-segmented-control-item" data-tex-group="${k}" ${group === k ? "data-pressed" : ""}><span class="cs-segmented-control-label">${lb}</span></button>`).join("")}
+      </div>
+      <input id="tex-q" class="cs-input" data-size="sm" type="search" placeholder="Tìm tệp texture…" value="${esc(query)}" style="width:230px" aria-label="Tìm texture">
+    </div>
+    <div class="cs-alert" data-tone="info">
+      <span class="cs-alert-icon" aria-hidden="true">${ICONS.info}</span>
+      <div class="cs-alert-content">
+        <span class="cs-alert-title">Ghi chú về KTX2</span>
+        <p class="cs-alert-description">Sau khi thay texture WebP gốc trong <code class="studio-code-inline">web/assets/game/tex/</code>, chạy <code class="studio-code-inline">uv run --with numpy --with pillow python tools/ktx2_twins.py --encoder &lt;dir&gt;</code> để tạo lại bản nén GPU KTX2 tương ứng.</p>
+      </div>
+    </div>
+    <div class="studio-tex-grid">
+      ${rows.map((t, i) => `
+        <article class="cs-card studio-tex-card">
+          <div class="studio-tex-preview">
+            ${t.ext === "ktx2" ? `<span class="cs-icon-tile" data-tone="violet" data-size="lg">${ICONS.image}</span>` : `<img src="../${esc(t.path.replace(/^web\//, ""))}?v=${cacheBust}" alt="${esc(t.name)}" loading="lazy">`}
+          </div>
+          <div class="cs-card-header">
+            <h3 class="cs-card-title studio-mono">${esc(t.name)}</h3>
+            <p class="cs-card-description studio-mono">${esc(t.path)}</p>
+          </div>
+          <div class="studio-inline-row">
+            ${badge(fmtBytes(t.bytes), { tone: "primary" })}
+            ${t.has_ktx2 ? badge(`KTX2 · ${fmtBytes(t.ktx2_bytes)}`, { tone: "violet" }) : ""}
+            ${cdnBadge(t.cdn_status)}
+          </div>
+          <div class="studio-inline-row">
+            <input type="file" id="tex-up-${i}" accept=".webp,.png,.ktx2" style="flex:1;min-width:0">
+            <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-tex-swap="${esc(t.path)}" data-idx="${i}">Thay ảnh</button>
+          </div>
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+export function renderPipelineHtml({ ov, activeJob, jobs = [] }) {
+  const dirty = ov?.cdn?.dirty || [];
+  const backups = ov?.backups || [];
+  const running = activeJob && (activeJob.status === "queued" || activeJob.status === "running");
+  return `
+    <div class="studio-section-head">
+      <div>
+        <h2 class="cs-h2">Pipeline cục bộ, Đồng bộ CDN &amp; Sao lưu</h2>
+        <p class="cs-caption">Chạy các tác vụ build lại danh mục, quét CDN, nướng sprite 2D hoặc khôi phục lại phiên bản trước.</p>
+      </div>
+    </div>
+
+    <div class="studio-two-col">
+      <section class="cs-card">
+        <div class="cs-card-header">
+          <h3 class="cs-card-title">Tác vụ Pipeline cục bộ</h3>
+          <p class="cs-card-description">Chỉ chạy 1 tác vụ tại một thời điểm trên máy cục bộ.</p>
+        </div>
+        <div class="studio-inline-row">
+          <button type="button" class="cs-button" data-variant="primary" data-run-job="regen" ${running ? "disabled" : ""}>Chạy tools/regen.py</button>
+          <button type="button" class="cs-button" data-variant="secondary" data-run-job="bake2d" ${running ? "disabled" : ""}>Nướng lại Sprite 2D</button>
+          <button type="button" class="cs-button" data-variant="secondary" data-run-job="web-scan" ${running ? "disabled" : ""}>Quét CDN (web-scan)</button>
+        </div>
+        ${activeJob ? `
+          <div class="cs-progress" data-tone="${activeJob.status === "error" ? "danger" : "primary"}">
+            <span class="cs-progress-label">${esc(activeJob.action)}${activeJob.pack ? ` (${esc(activeJob.pack)})` : ""} — ${activeJob.status === "done" ? "Hoàn tất" : activeJob.status === "error" ? "Thất bại" : "Đang chạy…"}</span>
+            <span class="cs-progress-value">${activeJob.exit_code ?? "…"}</span>
+            <div class="cs-progress-track"><div class="cs-progress-indicator" ${running ? "data-indeterminate" : `style="width:${activeJob.status === "done" ? 100 : 100}%"`}></div></div>
+          </div>
+          <pre id="job-log" class="studio-log-box">${esc((activeJob.log || []).join("\n") || "Đang chờ log…")}</pre>
+        ` : `<p class="cs-caption">Chưa có tác vụ nào chạy trong phiên này. Nhấn một nút phía trên để bắt đầu.</p>`}
+        ${jobs.length ? `<div class="studio-inline-row"><span class="cs-caption">Lịch sử gần đây:</span>${jobs.slice(0, 5).map((j) => badge(`${j.action} (${j.status})`, { tone: j.status === "done" ? "success" : j.status === "error" ? "danger" : "info" })).join(" ")}</div>` : ""}
+      </section>
+
+      <section class="cs-card">
+        <div class="cs-card-header">
+          <h3 class="cs-card-title">Đồng bộ CDN (data/web-assets.json)</h3>
+          <p class="cs-card-description">Tệp &ge; 200 KiB phải quét lại manifest và đẩy lên Cloudflare R2 (<code class="studio-code-inline">vnciv-tiles</code>) trước khi tạo PR.</p>
+        </div>
+        ${dirty.length ? `
+          <div class="cs-table-scroll">
+            <table class="cs-table">
+              <thead class="cs-table-header"><tr class="cs-table-row"><th class="cs-table-head">Tệp</th><th class="cs-table-head" data-align="end" data-numeric>Kích thước</th><th class="cs-table-head">Trạng thái</th></tr></thead>
+              <tbody class="cs-table-body">${dirty.map((d) => `<tr class="cs-table-row"><td class="cs-table-cell studio-mono">${esc(d.path)}</td><td class="cs-table-cell" data-align="end" data-numeric>${fmtBytes(d.bytes)}</td><td class="cs-table-cell">${cdnBadge(d.status)}</td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        ` : `<div class="cs-alert" data-tone="success"><span class="cs-alert-icon" aria-hidden="true">${ICONS.check}</span><div class="cs-alert-content"><span class="cs-alert-title">Đồng bộ sạch</span><p class="cs-alert-description">Tất cả ${ov?.cdn?.counts?.total || 0} tệp CDN đều khớp mã băm SHA-256.</p></div></div>`}
+        <div class="cs-code-block">
+          <div class="cs-code-block-header"><span class="cs-code-block-title">Lệnh đẩy lên CDN khi hoàn tất chỉnh sửa</span><span class="cs-code-block-language">zsh</span></div>
+          <pre class="cs-code-block-pre"><code>uv run python tools/store.py web-scan
+uv run python tools/store.py web-push
+uv run python tools/store.py web-verify</code></pre>
+        </div>
+      </section>
+    </div>
+
+    <section class="cs-card">
+      <div class="cs-card-header">
+        <h3 class="cs-card-title">Lịch sử sao lưu cục bộ (${backups.length})</h3>
+        <p class="cs-card-description">Tự động lưu tối đa 40 bản trước mỗi lần thay mô hình hoặc thay tệp (nằm ngoài repo tại ~/.cache/vnciv-dev-backups).</p>
+      </div>
+      ${backups.length ? `
+        <div class="cs-table-scroll">
+          <table class="cs-table">
+            <thead class="cs-table-header"><tr class="cs-table-row">
+              <th class="cs-table-head">Thời gian</th><th class="cs-table-head">Thao tác</th>
+              <th class="cs-table-head">Thực thể / Tệp</th><th class="cs-table-head">Tệp đã sao lưu</th>
+              <th class="cs-table-head" data-align="end">Khôi phục</th>
+            </tr></thead>
+            <tbody class="cs-table-body">${backups.map((b) => `
+              <tr class="cs-table-row">
+                <td class="cs-table-cell studio-mono">${esc(fmtTime(b.ts))}</td>
+                <td class="cs-table-cell">${badge(b.action || "save", { tone: "info" })}</td>
+                <td class="cs-table-cell studio-mono"><b>${esc(b.asset || "-")}</b>${b.pack ? ` (${esc(b.pack)})` : ""}</td>
+                <td class="cs-table-cell cs-caption">${esc((b.files || []).map((f) => `${f.rel} (${fmtBytes(f.bytes)})`).join(", "))}</td>
+                <td class="cs-table-cell" data-align="end"><button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-restore-id="${esc(b.id)}">${ICONS.undo}<span>Khôi phục</span></button></td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      ` : `<p class="cs-caption">Chưa có bản sao lưu nào.</p>`}
+    </section>
+  `;
+}

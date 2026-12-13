@@ -22,7 +22,7 @@ env:
 jobs:
   measure:
     name: memory main ${{ matrix.part }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER == 'mac' && fromJSON('["self-hosted","macOS","ARM64","vnciv"]') || fromJSON('["ubuntu-latest"]') }}
     timeout-minutes: 30
     strategy:
       matrix:
@@ -31,14 +31,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: runner.os != 'macOS'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Web binaries, packed data
         run: |
           python3 tools/store.py pull --web
           python3 -c "from pipeline.build.pack import ensure; ensure()"
       - id: dev
+        if: runner.os != 'macOS'
         run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: runner.os != 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             web/dev/h3
@@ -50,7 +53,7 @@ jobs:
       - run: sh tools/ci_browser.sh
       # main's copy of Playwright's browser for gates.yml (a PR's cache is its own; every PR can read main's). Saved
       # only, never restored here: main's figures keep the browser installed with its system packages, as the memory job
-      - if: matrix.part == '0/3'
+      - if: runner.os != 'macOS' && matrix.part == '0/3'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true  # (the key exists after the first push with this version)
         with:
@@ -81,6 +84,8 @@ jobs:
           merge-multiple: true
           path: mem-main
       - id: k
+        env:
+          CI_RUNNER_OS: ${{ vars.CI_RUNNER == 'mac' && 'macOS' || 'Linux' }}
         run: |
           echo "key=$(python3 tools/ci_memory.py key "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
           echo "hist=$(python3 tools/ci_memory.py histkey)" >> "$GITHUB_OUTPUT"

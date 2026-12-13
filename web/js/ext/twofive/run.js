@@ -68,7 +68,7 @@ export function start(app) {
     atlasLoad ??= fetch(new URL("assets/twofive/sprites.json", document.baseURI)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((index) => {
       const img = new Image();
       img.decoding = "async";
-      img.src = new URL(`assets/twofive/${index.file}`, document.baseURI).href;
+      img.src = new URL(`assets/twofive/${index.files?.[0] ?? index.file}`, document.baseURI).href;
       // (copied once into a canvas: drawing from the <img> makes the map canvas convert the whole atlas each frame,
       // street/atlas.js's finding: 5–12 ms on a 4×-throttled phone)
       return img.decode().then(() => {
@@ -143,7 +143,10 @@ export function start(app) {
       if (m.pxPerM >= pxm / 1.5) break; // (it covers the size: done; while it loads, the finest loaded meanwhile)
     }
     if (best) return best;
-    return { c: e.cells[i], ppm: e.pxPerM, img: atlas.img };
+    const c = e.cells[i];
+    if (!c) return null;
+    const pg = c[6] ?? 0, img = pg > 0 && atlas.index.files?.[pg] ? pageOf(atlas.index.files[pg]) : atlas.img;
+    return img ? { c, ppm: e.pxPerM, img } : null;
   }
 
   // --- the frame: opened before every layer draws, rendered after they all queued ------------------------------------
@@ -190,7 +193,7 @@ export function start(app) {
     }
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
-    if (frame.on && L?.tableIn) {
+    if (frame.on && L?.tableIn && L.info(m.asset)) {
       const lv = levelOf(m.asset);
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
@@ -210,7 +213,7 @@ export function start(app) {
     const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
-    const mpu = metresPerUnit(m, atlas.index.models[m.asset].size);
+    const mpu = metresPerUnit(m, as);
     // (a baked cell holds ppm px per metre; past MAX_UP css px per cell px it reads as a blurred block, so a building or
     // plant asked bigger than that is drawn at MAX_UP: a little smaller, still sharp)
     const T = ctx.getTransform(), d = ctx.canvas.width / app.cam.w, hy = Math.hypot(T.a, T.b);

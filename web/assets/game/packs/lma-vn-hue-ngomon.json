@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hue-ngomon.glb.gz",
-  "bytes": 373877,
-  "glb_bytes": 1349412,
+  "bytes": 374667,
+  "glb_bytes": 1468168,
   "assets": [
    "lma_ngomon"
   ]
@@ -91,6 +91,7 @@
    "tint": [],
    "note": "Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Quần thể Di tích Cố đô Huế",
@@ -225,7 +226,7 @@
      "file": "lma-vn-hue-ngomon.glb.gz",
      "tris": 26792,
      "verts": 29644,
-     "bytes": 373877,
+     "bytes": 374667,
      "screen": 0.25
     },
     {
@@ -233,7 +234,7 @@
      "file": "lod/lma-vn-hue-ngomon-l1.glb.gz",
      "tris": 12690,
      "verts": 14226,
-     "bytes": 214697,
+     "bytes": 215093,
      "screen": 0.1
     },
     {
@@ -241,7 +242,7 @@
      "file": "lod/lma-vn-hue-ngomon-l2.glb.gz",
      "tris": 3206,
      "verts": 3765,
-     "bytes": 64473,
+     "bytes": 64678,
      "screen": 0.04
     },
     {
@@ -249,7 +250,7 @@
      "file": "lod/lma-vn-hue-ngomon-l3.glb.gz",
      "tris": 1607,
      "verts": 2128,
-     "bytes": 34794,
+     "bytes": 34928,
      "screen": 0
     }
    ]

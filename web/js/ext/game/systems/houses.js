@@ -4,12 +4,12 @@
 // kitBlock.
 import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid } from "../geom.js";
+import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid, createBuildScratch, freeBuildScratch, createFarAccum, finishFarAccum, freeFarAccum } from "../geom.js";
 import { hidden } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, prewarmPbr, roofTex, COLONIAL_WIKI, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, freeGeoScratch, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
 import { free } from "../../../core/util.js";
@@ -54,18 +54,10 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
   const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
-  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
-  const tileRows = [...tiles.values()];
-  for (const rows of tileRows) {
-    const b = buildings(rows, ground, { ...bopt, withFar: true }); // (the far boxes in the same pass: b.far)
-    bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
-    for (const o of b.kit) bgeo.kit.push(o);
-    for (const o of b.blocks) bgeo.blocks.push(o);
-    for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
-  }
-  const px = 64;
-  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
-  for (const f of kinds) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); }
+  const isClean = w.lodTier === "clean" || occ;
+  const pxFor = (k) => (isClean ? 64 : (k === "shop" || k === "house" ? 256 : 128));
+  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(w.renderer, k, pxFor(k), s, aniso));
+  for (const f of kinds) { if (!f.map.userData?.shared) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); } }
   const bmats = [];
   bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];
   // glass: a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
@@ -73,13 +65,14 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
   for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) surfaced(facadeMats[k], SURF.plaster, "wall"); // (the surface atlas, lmdraw.js)
   texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
-  const rtex = keep(roofTex());
   facadeMats[MAT.ROOF] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.plaster); // (a cement roof)
-  facadeMats[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box"), SURF.rooftile, "roof"); // (ngói, tôn)
-  texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
+  facadeMats[MAT.PITCH] = surfaced(holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box"), SURF.rooftile, "roof"); // (ngói, tôn: 1024^2 PBR in real, roof_ngoi_albedo in clean)
+  texUse.push([facadeMats[MAT.PITCH], "roof_ngoi", 1]);
   if (occ) { const grey = holed(new MeshLambertMaterial({ color: "#a3a19c" }), "box"); for (let k = 0; k < facadeMats.length; k++) facadeMats[k] = grey; }
   // PBR hints for the real look (look/shade.js): plaster and paint rough, tiles a little less, glass keeps its own
   for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };
+  const bgeo = { n: 0, styles: {}, tanks: [], kit: [], blocks: [] };
+  const tileRows = [...tiles.values()];
   // building tiles (≈250 m, frustum-culled by the camera and the shadow pass), each in three meshes crossfaded by the
   // distance of each vertex from the camera (assets.js lodPatch): near = the footprints with their roofs; its details
   // (awnings, balconies, parapets, stair heads) within TILE_D[1]; far = one oriented box with a flat roof per
@@ -93,30 +86,48 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     m.castShadow = m.receiveShadow = true; scene.add(m);
     return m;
   };
-  const fars = [];
-  for (let ti = 0; ti < bgeo.tiles.length; ti++) {
-    const b = bgeo.tiles[ti];
-    bgeo.tiles[ti] = null;
-    if (!b) continue;
-    const bg = geo(b, false);
-    bg.computeBoundingBox();
-    const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
-    bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
-    for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
-    const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
-    t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
-    const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
-    if (dg) {
-      const g2 = new BufferGeometry();
-      for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
-      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
-      t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+  const totalFarRows = tileRows.reduce((s, r) => s + r.length, 0);
+  let farAccum = totalFarRows ? createFarAccum(totalFarRows) : null;
+  const buildScratch = createBuildScratch();
+  let farM = null;
+  try {
+    for (const rows of tileRows) {
+      const b = buildings(rows, ground, { ...bopt, farInto: farAccum, scratch: buildScratch }); // (the far boxes accumulated in the same pass)
+      bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
+      for (const o of b.kit) bgeo.kit.push(o);
+      for (const o of b.blocks) bgeo.blocks.push(o);
+      for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
+      const bg = geo(b, false);
+      bg.computeBoundingBox();
+      const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
+      bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
+      for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
+      const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
+      t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
+      const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
+      if (dg) {
+        const g2 = new BufferGeometry();
+        for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
+        g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
+        t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+      }
+      tileLod.push(t);
     }
-    fars.push(b.far);
-    tileLod.push(t);
+    free(grid.h);
+    bopt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
+    freeBuildScratch(buildScratch);
+    if (farAccum && farAccum.b.n) {
+      const fb = finishFarAccum(farAccum);
+      farAccum = null;
+      const fg = geo(fb, false);
+      for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat);
+      farM = tileOne(fg, facadeMats, new Vector3());
+    }
+  } finally {
+    freeFarAccum(farAccum);
+    freeBuildScratch(buildScratch);
+    freeGeoScratch();
   }
-  const farM = fars.length ? (() => { const fb = joinFar(fars), fg = geo(fb, false); for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat); return tileOne(fg, facadeMats, new Vector3()); })() : null;
-  fars.length = 0;
   /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
   function TILE_D() { return w.lodTier === "clean" ? [280, 200] : [420, 240]; }
   let tileKey = "";
@@ -136,8 +147,6 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]); farM.geometry.attributes.lodF.needsUpdate = true; }
     tileKey = key;
   }
-  delete bgeo.tiles;
-  bopt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   w.aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
   const block = blocker(allB, half);
@@ -169,29 +178,6 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail]) if (m && !m.visible) { m.visible = true; off.push(m); } },
   };
 } });
-
-/** The tiles' far boxes (geom.js pack: {position, color, uv, kitc, index, groups by mat}, in scene metres) as one: the
- *  arrays end to end, the indices regrouped by material (each offset by its tile's first vertex). Each tile's arrays
- *  are freed as they are copied (core/util.js free: at once, not at the next GC), so the join holds about one copy. */
-function joinFar(fars) {
-  const cat = (k) => { if (!fars[0][k]) return undefined; const a = new fars[0][k].constructor(fars.reduce((n, f) => n + f[k].length, 0)); let o = 0; for (const f of fars) { a.set(f[k], o); o += f[k].length; free(f[k]); f[k] = null; } return a; };
-  const byMat = new Map();
-  let v0 = 0, n = 0;
-  for (const f of fars) {
-    for (const gr of f.groups) { if (!byMat.has(gr.mat)) byMat.set(gr.mat, []); byMat.get(gr.mat).push([f.index, gr.start, gr.count, v0]); n += gr.count; }
-    v0 += f.position.length / 3;
-  }
-  const index = new Uint32Array(n), groups = [];
-  let o = 0;
-  for (const [mat, list] of [...byMat].sort((a, b) => a[0] - b[0])) {
-    const start = o;
-    for (const [ix, st, c, off] of list) for (let i = 0; i < c; i++) index[o++] = ix[st + i] + off;
-    groups.push({ start, count: o - start, mat });
-  }
-  for (const f of fars) { free(f.index); f.index = null; }
-  const one = { position: cat("position"), color: cat("color"), uv: cat("uv"), kitc: cat("kitc"), index, groups };
-  return one; // (not `return {`: systems.test.mjs reads a top-level `return {` as a build's hooks)
-}
 
 export const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 const P3 = (a) => a.map(hex3);

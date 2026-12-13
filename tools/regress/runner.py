@@ -49,14 +49,88 @@ def known_failures(path=KNOWN):
     return out
 
 
+CHECK_SCOPE = {
+    "010_layout.py": "2d",
+    "020_battery.py": "2d",
+    "030_layers_link.py": "2d",
+    "040_now.py": "2d",
+    "050_at_links.py": "2d",
+    "060_history.py": "2d",
+    "070_docks.py": "2d",
+    "080_keyboard.py": "2d",
+    "090_lens_loading.py": "2d",
+    "100_share.py": "2d",
+    "110_datahub.py": "2d",
+    "120_topbar.py": "2d",
+    "130_roleplay.py": "both",
+    "140_review_fixes.py": "both",
+    "150_home.py": "2d",
+    "160_one_opener.py": "both",
+    "170_notebook.py": "2d",
+    "180_motion3d.py": "3d",
+    "190_motion2d.py": "2d",
+    "200_panels.py": "2d",
+    "210_camera3d.py": "3d",
+    "210_loop2d_coast.py": "2d",
+    "211_loop2d_life.py": "2d",
+    "212_loop2d_city.py": "2d",
+    "213_loop2d_water.py": "2d",
+    "214_loop2d_battery_models.py": "2d",
+    "220_country3d.py": "3d",
+    "220_map_release.py": "both",
+    "230_accuracy.py": "3d",
+    "230_atlas25d.py": "both",
+    "230_cityview_units.py": "2d",
+    "230_gamestate.py": "3d",
+    "230_parity.py": "both",
+    "240_ants.py": "2d",
+    "240_squares2d.py": "2d",
+    "245_lakes2d.py": "2d",
+    "250_chat.py": "3d",
+    "250_look3d.py": "3d",
+    "250_zoom2d.py": "2d",
+    "251_fun3d.py": "3d",
+    "251_zoomfast.py": "2d",
+    "252_tag.py": "3d",
+    "253_fun_defaults.py": "3d",
+    "253_look3d_shots.py": "3d",
+    "254_fps3d.py": "3d",
+    "254_fun_reference.py": "3d",
+    "255_fog3d.py": "3d",
+    "255_hud_glass.py": "3d",
+    "256_fun_keys.py": "3d",
+    "256_game_i18n.py": "3d",
+    "257_hud_fit.py": "3d",
+    "258_fun_anim.py": "3d",
+    "259_hud_reference.py": "3d",
+    "260_assets.py": "both",
+    "260_collide3d.py": "3d",
+    "260_light3d.py": "3d",
+    "261_desktop3d.py": "3d",
+    "261_night_models2d.py": "2d",
+    "262_lamps3d.py": "3d",
+    "263_shadowcut3d.py": "3d",
+    "270_signals3d.py": "3d",
+    "271_seamless3d.py": "3d",
+}
+
+
 def checks(folder=CHECKS_DIR):
     """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
-    REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
-    that are their own script (the memory gate, which CI runs on its own against main), except those marked ci=True;
-    REGRESS_SHARD=i/n keeps shard i of n (shard(): balanced by the recorded times)."""
-    out, only = [], [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
+    REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_SCOPE=2d|3d|all filters checks
+    by CHECK_SCOPE (with "both" always included, and unlisted files defaulting to "both"); REGRESS_NO_CMD=1 leaves out
+    the checks that are their own script (the memory gate, which CI runs on its own against main), except those marked
+    ci=True; REGRESS_SHARD=i/n keeps shard i of n (shard(): balanced by the recorded times)."""
+    out = []
+    only = [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
+    scope = os.environ.get("REGRESS_SCOPE", "").strip()
+    if scope not in ("2d", "3d"):
+        scope = ""
     for f in sorted(folder.glob("*.py")):
         if only and not f.name.startswith(tuple(only)):
+            continue
+        file_scope = CHECK_SCOPE.get(f.name, "both")
+        if scope and file_scope not in (scope, "both"):
             continue
         spec = importlib.util.spec_from_file_location(f"regress.checks.{f.stem}", f)
         m = importlib.util.module_from_spec(spec)

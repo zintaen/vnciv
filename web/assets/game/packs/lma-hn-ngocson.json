@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-ngocson.glb.gz",
-  "bytes": 405157,
-  "glb_bytes": 1096928,
+  "bytes": 405714,
+  "glb_bytes": 1189376,
   "assets": [
    "lma_ngocson"
   ]
@@ -159,6 +159,7 @@
    "tint": [],
    "note": "Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q3517494",
@@ -336,7 +337,7 @@
      "file": "lma-hn-ngocson.glb.gz",
      "tris": 28560,
      "verts": 23066,
-     "bytes": 405157,
+     "bytes": 405714,
      "screen": 0.25
     },
     {
@@ -344,7 +345,7 @@
      "file": "lod/lma-hn-ngocson-l1.glb.gz",
      "tris": 14278,
      "verts": 12256,
-     "bytes": 255142,
+     "bytes": 255560,
      "screen": 0.1
     },
     {
@@ -352,7 +353,7 @@
      "file": "lod/lma-hn-ngocson-l2.glb.gz",
      "tris": 5712,
      "verts": 4859,
-     "bytes": 108762,
+     "bytes": 109021,
      "screen": 0.04
     },
     {
@@ -360,7 +361,7 @@
      "file": "lod/lma-hn-ngocson-l3.glb.gz",
      "tris": 1712,
      "verts": 1936,
-     "bytes": 42382,
+     "bytes": 42515,
      "screen": 0
     }
    ]

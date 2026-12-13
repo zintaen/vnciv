@@ -38,10 +38,11 @@ export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
  *  a scene's half is <= 2500 m, NO_KIT lands at the edge. kitq: one value as stored. */
 export const KITC_M = 4096;
 export const kitq = (v) => Math.max(-32767, Math.min(32767, Math.round((v / KITC_M) * 32767)));
+const KITQ_NO = kitq(NO_KIT);
 /** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
  *  not as JS number arrays copied at the end (half the transient heap while a scene is built). */
 class Grow {
-  constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
+  constructor(T = Float32Array, cap = 1024) { this.a = new T(Math.max(16, cap)); this.length = 0; }
   push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
     if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); free(this.a); this.a = b; } // (the outgrown one goes now)
     const a = this.a;
@@ -56,14 +57,50 @@ class Grow {
   get v() { return this.a.subarray(0, this.length); }
 }
 class Buf {
-  constructor(uv = false, kit = false) { this.p = new Grow(); this.c = new Grow(); this.i = new Grow(Uint32Array); this.uv = uv ? new Grow() : null; this.k = kit ? new Grow() : null; this.tag = null; }
+  constructor(uv = false, kit = false, hasIdx = true, cap = 0) {
+    this.p = new Grow(Float32Array, cap ? cap * 3 : 1024);
+    this.c = new Grow(Float32Array, cap ? cap * 3 : 1024);
+    this.i = hasIdx ? new Grow(Uint32Array, cap ? cap * 6 : 1024) : null;
+    this.uv = uv ? new Grow(Float32Array, cap ? cap * 2 : 1024) : null;
+    this.k = kit ? new Grow(Int16Array, cap ? cap * 2 : 1024) : null;
+    this.tag = null;
+  }
   get n() { return this.p.length / 3; }
-  v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); if (this.k) this.k.push(this.tag ? this.tag[0] : NO_KIT, this.tag ? this.tag[1] : NO_KIT); return this.p.length / 3 - 1; }
-  out() {
-    const o = { position: this.p.v.slice(), color: this.c.v.slice(), index: this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v) };
+  v(x, y, z, c, u = 0, w = 0) {
+    this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w);
+    if (this.k) this.k.push(this.tag ? kitq(this.tag[0]) : KITQ_NO, this.tag ? kitq(this.tag[1]) : KITQ_NO);
+    return this.p.length / 3 - 1;
+  }
+  reset() {
+    this.p.length = 0; this.c.length = 0;
+    if (this.i) this.i.length = 0;
+    if (this.uv) this.uv.length = 0;
+    if (this.k) this.k.length = 0;
+    this.tag = null;
+  }
+  dispose() { free(this.p.a, this.c.a, this.i?.a, this.uv?.a, this.k?.a); }
+  out(keep = false, colorView = false, take = false) {
+    if (take && !keep) {
+      const takeOrSlice = (g) => {
+        if (g.length > 0 && g.length >= g.a.length * 0.5) return g.v;
+        const s = g.v.slice(); free(g.a); return s;
+      };
+      const o = { position: takeOrSlice(this.p), color: colorView ? this.c.v : takeOrSlice(this.c) };
+      if (colorView) o.colorScratch = true;
+      if (this.i) {
+        if (this.p.length / 3 > 65535) o.index = takeOrSlice(this.i);
+        else { o.index = new Uint16Array(this.i.v); free(this.i.a); }
+      }
+      if (this.uv) o.uv = takeOrSlice(this.uv);
+      if (this.k) o.kitc = takeOrSlice(this.k);
+      return o;
+    }
+    const o = { position: this.p.v.slice(), color: colorView ? this.c.v : this.c.v.slice() };
+    if (colorView) o.colorScratch = true;
+    if (this.i) o.index = this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v);
     if (this.uv) o.uv = this.uv.v.slice();
-    if (this.k) { const v = this.k.v, k = (o.kitc = new Int16Array(v.length)); for (let i = 0; i < v.length; i++) k[i] = kitq(v[i]); } // (16 bits here: no float copy made only to be packed)
-    free(this.p.a, this.c.a, this.i.a, this.uv?.a, this.k?.a); // (the growable buffers: copied, gone now, not at the next GC)
+    if (this.k) o.kitc = this.k.v.slice();
+    if (!keep) this.dispose();
     return o;
   }
 }
@@ -179,10 +216,53 @@ export function pickRoof(shares, r, fallback = "flat") {
   for (const k in shares || {}) { acc += shares[k] * 100; if (r < acc) return k; }
   return fallback;
 }
+/** Allocate reusable geometry scratch buffers for per-tile buildings() calls; release via freeBuildScratch(). */
+export function createBuildScratch() {
+  return {
+    near: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
+    far: { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) },
+  };
+}
+/** Release ArrayBuffers held by a createBuildScratch() instance. */
+export function freeBuildScratch(s) {
+  if (!s) return;
+  for (const p of [s.near, s.far]) {
+    if (!p) continue;
+    p.b.dispose();
+    for (const a of p.idx) free(a.a);
+  }
+}
+/** Allocate one shared far-box accumulator across all building tiles so far boxes need no per-tile slice or joinFar concat. */
+export function createFarAccum(estBuildings = 0) {
+  return {
+    b: new Buf(true, true, false, Math.max(256, estBuildings * 20)),
+    idx: Array.from({ length: 8 }, () => new Grow(Uint32Array, Math.max(256, estBuildings * 4))),
+  };
+}
+/** Finalize a createFarAccum() accumulator into packed geometry buffers, freeing scratch arrays immediately. */
+export function finishFarAccum(acc) {
+  return pack(acc.b, acc.idx, false, false, true);
+}
+/** Release ArrayBuffers held by an unfinished createFarAccum() instance on error/abort. */
+export function freeFarAccum(acc) {
+  if (!acc) return;
+  acc.b.dispose();
+  for (const a of acc.idx) free(a.a);
+}
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => new Grow(Uint32Array)), kit = [], blocks = [];
+  const sc = opts.scratch, keep = !!sc;
+  const scratchPass = (slot) => {
+    if (slot) {
+      slot.b.reset();
+      for (const a of slot.idx) a.length = 0;
+      return slot;
+    }
+    return { b: new Buf(true, true, false), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) };
+  };
+  const near = scratchPass(sc?.near), b = near.b, idx = near.idx, kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
-  const F = opts.withFar && !opts.far ? { b: new Buf(true, true), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) } : null;
+  const farAccum = !opts.far ? (opts.farInto || null) : null;
+  const F = farAccum || (opts.withFar && !opts.far ? scratchPass(sc?.far) : null);
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -288,10 +368,16 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       quad(mat, a, c, d, e); // outward for a counter-clockwise ring (x east, z = -north)
       if (st === "tube" && i === front && detail && h >= 5.5) { // an awning over the shop and a plain sign board (no text)
         const nx = (B.y - A.y) / L, ny = -(B.x - A.x) / L, inA = 0.08, aw = AWNING[hsh(k, 3) % AWNING.length], sg = SIGN[hsh(k, 4) % SIGN.length];
-        const y0 = g + Math.min(3, fh * 0.92), out = 1.1;
+        const awShade = [aw[0] * 0.76, aw[1] * 0.76, aw[2] * 0.76], awSide = [aw[0] * 0.65, aw[1] * 0.65, aw[2] * 0.65];
+        const y0 = g + Math.min(3, fh * 0.92), out = Math.min(1.05, Math.max(0.55, roadD(wx + wnx * 1.5, wy + wny * 1.5) - 1.8));
         const p1 = b.v(A.x + nx * 0.05, y0, -(A.y + ny * 0.05), aw), p2 = b.v(B.x + nx * 0.05, y0, -(B.y + ny * 0.05), aw);
-        const p3 = b.v(B.x + nx * out, y0 - 0.45, -(B.y + ny * out), aw), p4 = b.v(A.x + nx * out, y0 - 0.45, -(A.y + ny * out), aw);
+        const p3 = b.v(B.x + nx * out, y0 - 0.42, -(B.y + ny * out), aw), p4 = b.v(A.x + nx * out, y0 - 0.42, -(A.y + ny * out), aw);
         idx[MAT.DETAIL].push(p1, p4, p3, p1, p3, p2); // (double-sided material)
+        // Front valance lip & side brackets for 3D awning thickness
+        const v3 = b.v(B.x + nx * out, y0 - 0.56, -(B.y + ny * out), awShade), v4 = b.v(A.x + nx * out, y0 - 0.56, -(A.y + ny * out), awShade);
+        idx[MAT.DETAIL].push(p4, v4, v3, p4, v3, p3);
+        const w1 = b.v(A.x + nx * 0.05, y0 - 0.42, -(A.y + ny * 0.05), awSide), w2 = b.v(B.x + nx * 0.05, y0 - 0.42, -(B.y + ny * 0.05), awSide);
+        idx[MAT.DETAIL].push(p1, w1, p4, p2, p3, w2);
         const s0 = y0 + 0.35, s1 = Math.min(g + h - 0.3, s0 + 0.8), fA = 0.1, fB = 0.9;
         const sx = (f) => A.x + (B.x - A.x) * f + nx * inA, sy = (f) => A.y + (B.y - A.y) * f + ny * inA;
         if (s1 > s0 + 0.3) quad(MAT.DETAIL, b.v(sx(fA), s0, -sy(fA), sg), b.v(sx(fB), s0, -sy(fB), sg), b.v(sx(fB), s1, -sy(fB), sg), b.v(sx(fA), s1, -sy(fA), sg));
@@ -312,6 +398,36 @@ export function buildings(rows, ground = () => 0, opts = {}) {
             const pa = 0.15 + (hsh(k, 70 + s) % 40) / 100, pb = pa + 0.18 + (hsh(k, 80 + s) % 30) / 100;
             Q(P3(pa, o + 0.05, y + 0.95), P3(pb, o + 0.05, y + 0.95), P3(pb, o + 0.08, y + 1.35), P3(pa, o + 0.08, y + 1.35), lc);
             Q(P3(pa, o + 0.08, y + 1.35), P3(pb, o + 0.08, y + 1.35), P3(pb, o - 0.35, y + 1.4), P3(pa, o - 0.35, y + 1.4), fl);
+          }
+        }
+      } else if (detail && !opts.far && !(kh && i === front) && !bw?.has(i) && (mat === MAT.HOUSE || mat === MAT.APT) && h >= 4.0 && L >= 3.2 && a0 < 0.45 && roadD(wx + wnx * 2.5, wy + wny * 2.5) < 28) {
+        // Lightweight 3D eaves, shallow balcony slabs/railings & window hoods on street-facing residential/mid-rise walls
+        const nx = wnx, ny = wny, eaveOut = Math.min(0.62, Math.max(0.35, roadD(wx + nx * 1.5, wy + ny * 1.5) - 2.0));
+        const P3 = (f, o, y) => [A.x + (B.x - A.x) * f + nx * o, y, -(A.y + (B.y - A.y) * f + ny * o)];
+        const Q = (p, q, r2, s2, c) => quad(MAT.DETAIL, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
+        const ec = st === "house" ? NGOI[hsh(k, 91 + i) % NGOI.length] : [paint[0] * 0.85, paint[1] * 0.85, paint[2] * 0.85];
+        const ecDark = [ec[0] * 0.72, ec[1] * 0.72, ec[2] * 0.72];
+        const yE = g + Math.min(3.1, fh * 0.92), ef0 = 0.08, ef1 = 0.92;
+        if (hsh(k, 92 + i) % 100 < 72) {
+          Q(P3(ef0, 0.02, yE), P3(ef1, 0.02, yE), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ec);
+          Q(P3(ef0, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ecDark);
+        }
+        const rc = RAIL[hsh(k, 93 + i) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.62, paint[1] * 0.62, paint[2] * 0.62];
+        for (let s = 1; s < Math.min(storeys, 4); s++) {
+          const roll = hsh(k, 100 + i * 11 + s) % 100;
+          const y = g + s * fh;
+          if (roll < 42 && L >= 3.6) { // shallow 3D balcony slab + rail
+            const o = 0.58, f0 = 0.14, f1 = 0.86;
+            Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC);
+            Q(P3(f0, o, y - 0.12), P3(f1, o, y - 0.12), P3(f1, o, y), P3(f0, o, y), slabC);
+            Q(P3(f1, 0, y - 0.12), P3(f0, 0, y - 0.12), P3(f0, o, y - 0.12), P3(f1, o, y - 0.12), under);
+            Q(P3(f0, o, y), P3(f1, o, y), P3(f1, o, y + 0.88), P3(f0, o, y + 0.88), rc);
+            Q(P3(f0, 0, y), P3(f0, o, y), P3(f0, o, y + 0.88), P3(f0, 0, y + 0.88), rc);
+            Q(P3(f1, o, y), P3(f1, 0, y), P3(f1, 0, y + 0.88), P3(f1, o, y + 0.88), rc);
+          } else if (roll < 74) { // projecting window eyebrow hood (ô văng)
+            const yH = y + fh * 0.78, oH = 0.34, f0 = 0.18, f1 = 0.82;
+            Q(P3(f0, 0.02, yH), P3(f1, 0.02, yH), P3(f1, oH, yH - 0.08), P3(f0, oH, yH - 0.08), slabC);
+            Q(P3(f1, 0.02, yH - 0.08), P3(f0, 0.02, yH - 0.08), P3(f0, oH, yH - 0.08), P3(f1, oH, yH - 0.08), under);
           }
         }
       }
@@ -356,11 +472,16 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
       }
     } else {
-      // pitched roof over the oriented box, eaves 0.3 m out
-      const { cx: ox, cy: oy, ux, uy, L, W } = box, hl = L / 2 + 0.3, hw = W / 2 + 0.3;
+      // pitched roof over the oriented box, overhanging eaves (0.38 m near detail, 0.30 m far)
+      const { cx: ox, cy: oy, ux, uy, L, W } = box, ov = detail ? 0.38 : 0.3, hl = L / 2 + ov, hw = W / 2 + ov;
       const P2 = (a, w, z) => [ox + ux * a - uy * w, oy + uy * a + ux * w, z];
       const rise = roof === "tonlow" ? Math.min(2.2, W * 0.12) : roof === "ton" ? Math.min(1.4, W * 0.25) : Math.min(3.2, W * 0.42);
       const rc = tag?.roofColour ? hex3(tag.roofColour) : roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
+      const fascC = [rc[0] * 0.72, rc[1] * 0.72, rc[2] * 0.72];
+      const eaveTrim = (pa, pb, drop = 0.12) => {
+        if (!detail) return;
+        quad(MAT.DETAIL, b.v(pa[0], pa[2] - drop, -pa[1], fascC), b.v(pb[0], pb[2] - drop, -pb[1], fascC), b.v(pb[0], pb[2], -pb[1], fascC), b.v(pa[0], pa[2], -pa[1], fascC));
+      };
       const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope; tile rows run across it
       const tri = (mat, pa, pb, pc, w2, run2) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, 0, 0), b.v(pb[0], pb[2], -pb[1], rc, w2, 0), b.v(pc[0], pc[2], -pc[1], rc, w2 / 2, run2));
       // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (1000 + t·run2, s·len) for tôn, else (s·len, t·run2): the
@@ -375,6 +496,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       if (roof === "ton") { // single slope: high on one long side
         const lo = top0 - 0.1, hi = top0 + rise;
         slope(P2(-hl, -hw, lo), P2(hl, -hw, lo), P2(hl, hw, hi), P2(-hl, hw, hi), 2 * hl, Math.hypot(2 * hw, rise));
+        eaveTrim(P2(-hl, -hw, lo), P2(hl, -hw, lo), 0.10);
         // the gaps under the high side (wall colour)
         const tw = (pa, pb, pc) => { const q = [pa, pb, pc].map((p) => b.v(p[0], p[2], -p[1], wallC)); idx[MAT.ROOF].push(q[0], q[1], q[2]); };
         tw(P2(-hl, -hw, lo), P2(-hl, hw, hi), P2(-hl, hw, lo)); tw(P2(hl, -hw, lo), P2(hl, hw, hi), P2(hl, hw, lo));
@@ -386,12 +508,15 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         slope(P2(hl, hw, top0), P2(-hl, hw, top0), P2(-rl, 0, z1), P2(rl, 0, z1), 2 * hl, run2);
         tri(MAT.PITCH, P2(hl, -hw, top0), P2(hl, hw, top0), P2(rl, 0, z1), 2 * hw, run2);
         tri(MAT.PITCH, P2(-hl, hw, top0), P2(-hl, -hw, top0), P2(-rl, 0, z1), 2 * hw, run2);
+        eaveTrim(P2(-hl, -hw, top0), P2(hl, -hw, top0)); eaveTrim(P2(hl, hw, top0), P2(-hl, hw, top0));
+        eaveTrim(P2(hl, -hw, top0), P2(hl, hw, top0)); eaveTrim(P2(-hl, hw, top0), P2(-hl, -hw, top0));
       } else { // gable (ngói, tonlow): ridge along the long axis, end walls in the wall colour
         const z1 = top0 + rise;
         slope(P2(-hl, -hw, top0), P2(hl, -hw, top0), P2(hl, 0, z1), P2(-hl, 0, z1), 2 * hl, run2);
         slope(P2(hl, hw, top0), P2(-hl, hw, top0), P2(-hl, 0, z1), P2(hl, 0, z1), 2 * hl, run2);
+        eaveTrim(P2(-hl, -hw, top0), P2(hl, -hw, top0)); eaveTrim(P2(hl, hw, top0), P2(-hl, hw, top0));
         for (const s of [-1, 1]) {
-          const q = [P2(s * (hl - 0.3), -hw + 0.3, top0), P2(s * (hl - 0.3), hw - 0.3, top0), P2(s * (hl - 0.3), 0, z1 - 0.15)].map((p) => b.v(p[0], p[2], -p[1], wallC));
+          const q = [P2(s * (hl - ov), -hw + ov, top0), P2(s * (hl - ov), hw - ov, top0), P2(s * (hl - ov), 0, z1 - 0.15)].map((p) => b.v(p[0], p[2], -p[1], wallC));
           idx[MAT.ROOF].push(q[0], q[1], q[2]);
         }
       }
@@ -399,17 +524,18 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     b.tag = null;
     n++;
   });
-  const o = { ...pack(b, idx), n, tanks, kit, blocks, styles };
-  if (F) o.far = { ...pack(F.b, F.idx), n };
+  const o = { ...pack(b, idx, keep, keep), n, tanks, kit, blocks, styles };
+  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep, false), n };
   return o;
 }
 /** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */
-function pack(b, idx) {
-  const out = b.out(), groups = [];
-  const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
+function pack(b, idx, keep = false, colorView = false, take = false) {
+  const out = b.out(keep, colorView, take), groups = [];
+  const total = idx.reduce((s, a) => s + a.length, 0);
+  const all = new (out.position.length / 3 > 65535 ? Uint32Array : Uint16Array)(total);
   let at = 0;
-  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; free(list.a); });
-  free(out.index); // (Buf.out's own index: the lists by material replace it)
+  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; if (!keep) free(list.a); });
+  if (out.index) free(out.index); // (Buf.out's own index: the lists by material replace it)
   return { ...out, index: all, groups };
 }
 /** One building as buildings() draws it with opts.far: the oriented box with a flat roof, no details (the same numbers:
@@ -446,7 +572,9 @@ function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
 
 /** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */
 export function polygons(rows, colour, lift, ground = () => 0) {
-  const b = new Buf(true), c = hex3(colour);
+  let verts = 0;
+  for (const row of rows) if (row.length >= 6) verts += row.length >> 1;
+  const b = new Buf(true, false, true, Math.max(64, verts)), c = hex3(colour);
   for (const row of rows) {
     let pts = ring(row, 0);
     if (pts.length < 3) continue;
@@ -455,12 +583,14 @@ export function polygons(rows, colour, lift, ground = () => 0) {
     for (const p of pts) b.v(p.x, ground(p.x, p.y) + lift, -p.y, c, p.x, p.y); // uv = metres (ground textures repeat in world space)
     for (const [a, d, e] of ShapeUtils.triangulateShape(pts, [])) b.i.push(base + a, base + d, base + e);
   }
-  return b.out();
+  return b.out(false, false, true);
 }
 
 /** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
 export function ribbons(rows, style, ground = () => 0) {
-  const b = new Buf(true);
+  let segs = 0;
+  for (const row of rows) if (row.length >= 5) segs += ((row.length - 1) >> 1) - 1;
+  const b = new Buf(true, false, true, Math.max(256, segs * 4));
   for (const row of rows) {
     const s = style(row[0], row);
     if (!s) continue;
@@ -476,7 +606,7 @@ export function ribbons(rows, style, ground = () => 0) {
       b.i.push(a, d, e, a, e, f);
     }
   }
-  return b.out();
+  return b.out(false, false, true);
 }
 
 /** Points inside polygons, about one per `area` m² (seeded, capped): trees in parks. Over the cap, every polygon gets

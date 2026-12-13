@@ -96,6 +96,7 @@ Stored locally for offline Blender tooling and agent workflows (not shipped to b
 - **Infinigen** ([princeton-vl/infinigen](https://github.com/princeton-vl/infinigen)) — BSD 3-Clause Licence; used strictly
   as an algorithmic reference (`src/infinigen/assets/objects/trees/tree.py`) for Murray/pipe-model radius tapering and
   multi-order tree branching in `tools/blender/vnkit_c_foliage.py` (no Infinigen runtime code or assets are shipped).
+- **CyberSkill Design System** (`web/dev/vendor/cyberskill-design/`, compiled `styles.css` and self-hosted fonts from `@cyberskill/design@3.4.0`) — CyberSkill, used strictly for the local dev asset manager (`web/dev/assets.html`; `web/dev/` is excluded from `tools/build.py` and never shipped to production). See [web/dev/vendor/cyberskill-design/LICENSE](web/dev/vendor/cyberskill-design/LICENSE) and [web/dev/vendor/cyberskill-design/THIRD-PARTY-NOTICES.md](web/dev/vendor/cyberskill-design/THIRD-PARTY-NOTICES.md).
 
 ## Data
 

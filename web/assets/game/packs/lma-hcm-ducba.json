@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-ducba.glb.gz",
-  "bytes": 689087,
-  "glb_bytes": 2596520,
+  "bytes": 690647,
+  "glb_bytes": 2834720,
   "assets": [
    "lma_ducba"
   ]
@@ -135,6 +135,7 @@
    "tint": [],
    "note": "Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q428129",
@@ -242,7 +243,7 @@
      "file": "lma-hcm-ducba.glb.gz",
      "tris": 35580,
      "verts": 59504,
-     "bytes": 689087,
+     "bytes": 690647,
      "screen": 0.25
     },
     {
@@ -250,7 +251,7 @@
      "file": "lod/lma-hcm-ducba-l1.glb.gz",
      "tris": 17790,
      "verts": 34572,
-     "bytes": 531846,
+     "bytes": 532759,
      "screen": 0.1
     },
     {
@@ -258,7 +259,7 @@
      "file": "lod/lma-hcm-ducba-l2.glb.gz",
      "tris": 5692,
      "verts": 9705,
-     "bytes": 137201,
+     "bytes": 137608,
      "screen": 0.04
     },
     {
@@ -266,7 +267,7 @@
      "file": "lod/lma-hcm-ducba-l3.glb.gz",
      "tris": 964,
      "verts": 1498,
-     "bytes": 21562,
+     "bytes": 21652,
      "screen": 0
     }
    ]

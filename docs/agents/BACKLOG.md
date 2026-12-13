@@ -375,12 +375,7 @@ Handoff 2026-12-01 (previous session):
   The kit keeps its copy: the 2.5D layer's renderer is disposed at A1's close, so the next one uploads from it.
   The 2D map's river index (water.js riverIndex, 20 MB of JS heap) let go while covered changed nothing (B 286.2
   without, 287.8 with): the true JS peak is not set during A1. Left as is.
-- Regress on game time (ci-speed, 2026-12-09): three 3D checks still poll the wall clock while the page's own frames
-  drive what they wait on (tests/test_regress_waits.py lets them through with a `/* (wall clock: …) */` reason):
-  210_camera3d (the off-square street tiles), 253_fun_defaults and 256_fun_keys (jumps and charges under held keys).
-  They pass on CI today, but CI's software GL draws ~1 s a frame, the cause of 270/271's 150 s tile. Move them onto
-  stepped game time (window blurred, G.update at 30 Hz, a yield every 3 steps, as 270/271 since b057a691) and drop the
-  markers.
+- Regress on game time (ci-speed, 2026-12-09; completed 2026-12-13): `210_camera3d`, `253_fun_defaults`, `256_fun_keys`, and `250_look3d` were moved onto stepped game time (`blur`, `G.update` at 30 Hz, `focus`), removing the wall-clock polling markers.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

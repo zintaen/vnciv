@@ -1,0 +1,211 @@
+{
+ "pack": {
+  "file": "lma-vn-dk1.glb.gz",
+  "bytes": 25094,
+  "glb_bytes": 117628,
+  "assets": [
+   "lma_nhagian_dk1"
+  ]
+ },
+ "assets": {
+  "lma_nhagian_dk1": {
+   "pack": "lma-vn-dk1",
+   "size": [
+    17.24,
+    32.24,
+    16.54
+   ],
+   "min": [
+    -8.62,
+    -5.645,
+    -8.596
+   ],
+   "foot": [
+    [
+     -8.6,
+     -7.5
+    ],
+    [
+     -8.6,
+     -7.6
+    ],
+    [
+     -8.5,
+     -7.6
+    ],
+    [
+     -5.8,
+     -7.9
+    ],
+    [
+     -3.3,
+     -7.9
+    ],
+    [
+     3.3,
+     -7.9
+    ],
+    [
+     8.5,
+     -7.6
+    ],
+    [
+     8.6,
+     -7.6
+    ],
+    [
+     8.6,
+     -7.5
+    ],
+    [
+     8.6,
+     7.5
+    ],
+    [
+     8.6,
+     7.6
+    ],
+    [
+     8.5,
+     7.6
+    ],
+    [
+     1.0,
+     8.6
+    ],
+    [
+     -1.0,
+     8.6
+    ],
+    [
+     -8.5,
+     7.6
+    ],
+    [
+     -8.6,
+     7.6
+    ],
+    [
+     -8.6,
+     7.5
+    ]
+   ],
+   "verts": 2360,
+   "tris": 1528,
+   "tint": [],
+   "note": "Nhà giàn DK1: offshore steel truss jacket, multi-deck platform, H-marked helipad, radome & beacon",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Nhà giàn DK1",
+    "id": "vn:nha-gian-dk1",
+    "front": 0.0,
+    "osm": "point/dk1",
+    "lon": 110.65,
+    "lat": 8.15
+   },
+   "materials": {
+    "dk_beacon": [
+     "#ff4a3a",
+     0.2,
+     0.0,
+     "glass"
+    ],
+    "dk_deck": [
+     "#788086",
+     0.72,
+     0.25,
+     "metal"
+    ],
+    "dk_flag": [
+     "#c82422",
+     0.75,
+     0.0,
+     "plain"
+    ],
+    "dk_glass": [
+     "#ffe49e",
+     0.22,
+     0.0,
+     "glass"
+    ],
+    "dk_heli_y": [
+     "#f0c832",
+     0.55,
+     0.0,
+     "paving"
+    ],
+    "dk_jacket": [
+     "#5c6c78",
+     0.48,
+     0.72,
+     "metal"
+    ],
+    "dk_radome": [
+     "#f2f4f6",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "dk_rail": [
+     "#e8c448",
+     0.48,
+     0.75,
+     "metal"
+    ],
+    "dk_roof": [
+     "#d8e0e6",
+     0.45,
+     0.45,
+     "metal"
+    ],
+    "dk_solar": [
+     "#223c62",
+     0.2,
+     0.35,
+     "glass"
+    ],
+    "dk_steel": [
+     "#d6dce0",
+     0.34,
+     0.88,
+     "metal"
+    ],
+    "dk_wall": [
+     "#e8ecf0",
+     0.56,
+     0.15,
+     "plaster"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhagian_dk1": {
+   "pack": "lma-vn-dk1",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 19.365,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-dk1.glb.gz",
+     "tris": 1528,
+     "verts": 2360,
+     "bytes": 25094,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-dk1-l2.glb.gz",
+     "tris": 636,
+     "verts": 1194,
+     "bytes": 20362,
+     "screen": 0.04
+    }
+   ]
+  }
+ }
+}

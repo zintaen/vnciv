@@ -142,10 +142,20 @@ export function occupancy(cell = 6) {
 }
 
 /** Footprint radius (m) of the shop-front things, for the clearance checks. */
-export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25, table_plastic: 0.45, moto_park_scooter: 1.0, moto_park_underbone: 1.0 };
-/** Their bodies [width, length] (m, the model's x and z): the catalog's true_m (prop.street.*, prop.stall.cart,
+export const FRONT_R = {
+  pot_plant: 0.3, pot_tall: 0.3, planter_box: 0.58, sign_frame_v: 0.3, ban_tho_ong_dia: 0.35, o_du_via_he: 1.35,
+  stall_cart: 0.9, stall_banhmi: 1.05, stall_coffee: 0.78, stall_nuocmia: 1.05, tra_da: 0.78,
+  stools_set: 0.8, stool_plastic: 0.25, table_plastic: 0.45,
+  moto_park_scooter: 1.0, moto_park_underbone: 1.0,
+};
+/** Their bodies [width, length] (m, the model's x and z): the catalog's true_m (prop.street.*, prop.stall.*,
  *  prop.sign.frame_v; the parked bikes as vehicle.motorbike.scooter / underbone), held equal by world.test.mjs. */
-export const FRONT_BODY = { pot_plant: [0.7, 0.88], pot_tall: [1.18, 1.05], sign_frame_v: [0.7, 0.44], stall_cart: [1.75, 1.22], stools_set: [1.46, 1.37], stool_plastic: [0.3, 0.31], table_plastic: [0.62, 0.62], moto_park_scooter: [0.71, 2.04], moto_park_underbone: [0.68, 2.02] };
+export const FRONT_BODY = {
+  pot_plant: [0.7, 0.88], pot_tall: [1.18, 1.05], planter_box: [1.02, 0.3], sign_frame_v: [0.7, 0.44], ban_tho_ong_dia: [0.58, 0.48], o_du_via_he: [2.44, 2.44],
+  stall_cart: [1.75, 1.22], stall_banhmi: [1.86, 1.67], stall_coffee: [1.26, 1.25], stall_nuocmia: [1.86, 1.21], tra_da: [1.11, 1.34],
+  stools_set: [1.46, 1.37], stool_plastic: [0.3, 0.31], table_plastic: [0.62, 0.62],
+  moto_park_scooter: [0.71, 2.04], moto_park_underbone: [0.68, 2.02],
+};
 const yawH = (yaw) => -Math.PI / 2 + yaw; // (a model's +z turned by three's yaw → its heading from east in scene metres)
 /** The discs of front thing [name, x, y, yaw]. */
 export const frontDiscs = ([name, x, y, yaw]) => { const [W, L] = FRONT_BODY[name] || [0.6, 0.6]; return bodyDiscs(x, y, yawH(yaw), W, L); };
@@ -163,19 +173,39 @@ export function frontProps(o, sp, hk, P) {
   const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out, rr = FRONT_R[name] || 0.3, ds = frontDiscs([name, x, y, yaw]); if (sp.clear(x, y) >= rr && !sp.hit(x, y, rr * 0.8) && !sp.wet(x, y) && own(ds) && !occ?.hits(ds, street)) res.push([name, x, y, yaw, pa, pb]); };
   const side = hk(o.k, 114) % 2 ? 1 : -1, edge = Lf / 2 - 0.45;
   const v = hk(o.k, 110) % 100;
-  if (v < 50) put(v < 34 ? "pot_plant" : "pot_tall", side * edge, 0.55, o.yaw + v, P.POTC[v % 6]);
-  if (hk(o.k, 115) % 100 < 30) put("pot_plant", -side * edge, 0.5, o.yaw + 1.3, P.POTC[(v + 3) % 6]);
+  if (v < 46) put(v < 30 ? "pot_plant" : "pot_tall", side * edge, 0.55, o.yaw + v, P.POTC[v % 6]);
+  else if (v < 74) put("planter_box", side * (edge - 0.15), 0.42, o.yaw, P.POTC[v % 6]); // bồn cây vỉa hè
+  if (hk(o.k, 115) % 100 < 32) put(v < 50 ? "pot_plant" : "planter_box", -side * (edge - 0.1), 0.48, o.yaw + (v < 50 ? 1.3 : 0), P.POTC[(v + 3) % 6]);
   if (hk(o.k, 111) % 100 < 32) put("sign_frame_v", -side * (edge - 0.1), 0.42, o.yaw, P.SIGNC[hk(o.k, 116) % 8]);
+  if (hk(o.k, 118) % 100 < 36) put("ban_tho_ong_dia", side * Math.max(0.35, edge - 0.55), 0.32, o.yaw); // bàn thờ ông Địa
   const st = hk(o.k, 112) % 100;
-  if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]); }
-  else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
-  else if (st < 36) { // a sidewalk eatery: a low table with stools round it
-    put("table_plastic", side * 0.2, 1.4, o.yaw + st, P.STOOLC[st % 4]);
-    for (let s = 0; s < 4; s++) { const a = s * 1.571 + st * 0.3; put("stool_plastic", side * 0.2 + Math.cos(a) * 0.55, 1.4 + Math.sin(a) * 0.55, o.yaw + s, P.STOOLC[(st + s + 1) % 4]); }
+  if (st < 6) {
+    put("stall_banhmi", side * 0.4, 1.65, o.yaw, o.awning);
+    put("stools_set", -side * 1.25, 1.85, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]);
+    put("o_du_via_he", -side * 1.15, 1.8, o.yaw + st, P.SIGNC[st % 8]);
+  } else if (st < 11) {
+    put("stall_coffee", side * 0.45, 1.55, o.yaw, o.awning);
+    put("stools_set", -side * 1.15, 1.8, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]);
+    put("o_du_via_he", -side * 1.1, 1.75, o.yaw + st, P.SIGNC[st % 8]);
+  } else if (st < 15) {
+    put(st % 2 ? "stall_nuocmia" : "tra_da", side * 0.4, 1.6, o.yaw, o.awning);
+    for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.4 + s * 0.5), 1.35 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
+    put("o_du_via_he", -side * 0.9, 1.6, o.yaw + st, P.SIGNC[st % 8]);
+  } else if (st < 20) {
+    put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning);
+    put("stools_set", -side * 1.3, 1.9, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]);
+    put("o_du_via_he", -side * 1.15, 1.85, o.yaw + st, P.SIGNC[st % 8]);
+  } else if (st < 31) {
+    for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
+  } else if (st < 40) { // a sidewalk eatery / iced-tea corner: a low table or trà đá tray with stools round it
+    put(st < 35 ? "tra_da" : "table_plastic", side * 0.2, 1.4, o.yaw + st, P.STOOLC[st % 4]);
+    const r = st < 35 ? 0.85 : 0.6;
+    for (let s = 0; s < 4; s++) { const a = s * 1.571 + st * 0.3; put("stool_plastic", side * 0.2 + Math.cos(a) * r, 1.4 + Math.sin(a) * r, o.yaw + s, P.STOOLC[(st + s + 1) % 4]); }
+    if (st < 35) put("o_du_via_he", side * 0.2, 1.4, o.yaw + st, P.SIGNC[st % 8]);
   }
   // the shop's motorbikes, nose to the door, side by side on the sidewalk (none where a cart or stools are out;
   // each kept whole off the carriageway: FRONT_R 1 m from its middle)
-  if (st >= 36 && P.MOTOC) {
+  if (st >= 40 && P.MOTOC) {
     const nb = Math.min(Math.floor(Lf / 0.72), [1, 2, 3, 4, 5, 6, 8][hk(o.k, 117) % 7]);
     for (let b = 0; b < nb; b++) {
       const h = hk(o.k, 130 + b);

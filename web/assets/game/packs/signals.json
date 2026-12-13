@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "signals.glb.gz",
-  "bytes": 3497,
-  "glb_bytes": 8776,
+  "bytes": 9123,
+  "glb_bytes": 25800,
   "assets": [
    "traffic_light"
   ]
@@ -11,19 +11,20 @@
   "traffic_light": {
    "pack": "signals",
    "size": [
-    0.5,
-    3.3,
-    0.55
+    0.52,
+    3.32,
+    0.58
    ],
    "min": [
-    -0.25,
+    -0.26,
     0.0,
-    -0.15
+    -0.16
    ],
-   "verts": 352,
-   "tris": 272,
+   "verts": 952,
+   "tris": 836,
    "tint": [],
-   "note": "đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a grey side post, black housing with visors, ~3.3 m; lights = the lens centres the run time lights by phase",
+   "note": "đèn tín hiệu giao thông: a three-aspect head (red over yellow over green) on a galvanized post with concrete plinth, target backplate, black housings & curved hooded visors, ~3.3 m; lights = the lens centres the run time lights by phase",
+   "pbr": true,
    "lights": {
     "red": [
      [
@@ -55,38 +56,38 @@
    "pack": "signals",
    "kind": "kit",
    "class": "prop",
-   "radius": 1.673,
+   "radius": 1.685,
    "lods": [
     {
      "level": 0,
      "file": "signals.glb.gz",
-     "tris": 272,
-     "verts": 352,
-     "bytes": 3497,
+     "tris": 836,
+     "verts": 952,
+     "bytes": 9123,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/signals-l1.glb.gz",
-     "tris": 136,
-     "verts": 246,
-     "bytes": 3039,
+     "tris": 418,
+     "verts": 665,
+     "bytes": 7622,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/signals-l2.glb.gz",
-     "tris": 120,
-     "verts": 216,
-     "bytes": 2804,
+     "tris": 228,
+     "verts": 438,
+     "bytes": 5475,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/signals-l3.glb.gz",
-     "tris": 48,
-     "verts": 97,
-     "bytes": 1659,
+     "tris": 132,
+     "verts": 267,
+     "bytes": 3597,
      "screen": 0
     }
    ]

@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-hoian.glb.gz",
-  "bytes": 138014,
-  "glb_bytes": 435076,
+  "bytes": 138347,
+  "glb_bytes": 472032,
   "assets": [
    "lma_chuacau"
   ]
@@ -99,6 +99,7 @@
    "tint": [],
    "note": "Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q1091054",
@@ -209,7 +210,7 @@
      "file": "lma-vn-hoian.glb.gz",
      "tris": 10740,
      "verts": 9194,
-     "bytes": 138014,
+     "bytes": 138347,
      "screen": 0.25
     },
     {
@@ -217,7 +218,7 @@
      "file": "lod/lma-vn-hoian-l1.glb.gz",
      "tris": 5370,
      "verts": 5605,
-     "bytes": 106030,
+     "bytes": 106295,
      "screen": 0.1
     },
     {
@@ -225,7 +226,7 @@
      "file": "lod/lma-vn-hoian-l2.glb.gz",
      "tris": 2148,
      "verts": 3394,
-     "bytes": 59128,
+     "bytes": 59295,
      "screen": 0.04
     },
     {
@@ -233,7 +234,7 @@
      "file": "lod/lma-vn-hoian-l3.glb.gz",
      "tris": 644,
      "verts": 921,
-     "bytes": 17530,
+     "bytes": 17625,
      "screen": 0
     }
    ]

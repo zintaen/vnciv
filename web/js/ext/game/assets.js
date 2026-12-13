@@ -11,14 +11,15 @@
 // parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
-  MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter, NearestMipmapLinearFilter,
-  NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, Texture, TextureLoader,
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DoubleSide, FloatType, LinearFilter, LinearMipmapLinearFilter,
+  LinearSRGBColorSpace, Matrix3, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, MirroredRepeatWrapping, NearestFilter,
+  NearestMipmapLinearFilter, NearestMipmapNearestFilter, LinearMipmapNearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Texture, TextureLoader, Vector3,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
-import { ktxOK, loadKTX2 } from "./world/ktx2.js";
-import { preserveGm } from "./detail/mask.js";
+import { free } from "../../core/util.js";
+import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { cloneGm, preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
 let env = null; // {fetch, base}: the browser's by default; tests pass their own with configure()
@@ -34,9 +35,104 @@ const mats = new Map();
 
 const gltfTexs = new Map(); // cached glTF URI textures across packs
 const gltfMats = new WeakMap(); // glTF Material → kit-patched Material
+const MAX_PACK_INFLIGHT = 2;
+let packInflight = 0;
+const packQueue = [];
+let assetTier = "real";
+const deferredPbr = [];
+const deferredByMat = new WeakMap();
+let deferredFolPbr = null;
+
+function watchDeferredDispose(pbr, entry) {
+  const onDisp = () => { entry.disposed = true; pbr.removeEventListener?.("dispose", onDisp); };
+  pbr.addEventListener?.("dispose", onDisp);
+}
+
+let packEpoch = 0, packEpochDirty = false, packSeq = 0;
+function currentPackEpoch() {
+  if (!packEpochDirty) {
+    packEpochDirty = true;
+    const t = setTimeout(() => { packEpochDirty = false; packEpoch++; }, 0);
+    t.unref?.();
+  }
+  return packEpoch;
+}
+
+async function withPackSlot(fn, priority = 0, epoch = 0) {
+  if (packInflight >= MAX_PACK_INFLIGHT) {
+    await new Promise((resolve) => {
+      const seq = packSeq++;
+      const entry = { priority, epoch, seq, resolve };
+      const idx = packQueue.findIndex((q) => q.priority < priority || (q.priority === priority && q.epoch < epoch));
+      if (idx === -1) packQueue.push(entry);
+      else packQueue.splice(idx, 0, entry);
+    });
+  } else {
+    packInflight++;
+  }
+  try {
+    return await fn();
+  } finally {
+    if (globalThis.document) await new Promise((r) => setTimeout(r, 0));
+    if (packQueue.length) packQueue.shift().resolve();
+    else if (packInflight > 0) packInflight--;
+  }
+}
+
+export const TRIM_SHEETS = ["arch_trim", "trim_heritage", "trim_indochine", "trim_modern", "trim_highland"];
+export const TRIM_FILES = Object.fromEntries(TRIM_SHEETS.map((s) => [s, {
+  albedo: `tex/${s}_albedo.webp`,
+  normal: `tex/${s}_normal.webp`,
+  orm: `tex/${s}_orm.webp`,
+}]));
+const texColorSpace = (s) => (/(_albedo|albedo)\./i.test(s || "") ? SRGBColorSpace : LinearSRGBColorSpace);
+
+function loadGltfTexUri(uri, name = uri, opts = {}) {
+  const wrapS = opts.wrapS ?? RepeatWrapping, wrapT = opts.wrapT ?? ClampToEdgeWrapping;
+  const magFilter = opts.magFilter ?? LinearFilter, minFilter = opts.minFilter ?? LinearMipmapLinearFilter;
+  if (!globalThis.document) {
+    const t = new Texture();
+    t.name = name;
+    t.flipY = false; t.colorSpace = texColorSpace(uri || name);
+    t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
+    t.userData = { uri, mimeType: opts.mimeType || "image/webp" };
+    return Promise.resolve(t);
+  }
+  const href = /^(data:|blob:|https?:)/i.test(uri) ? uri : url(uri);
+  const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
+  let p = gltfTexs.get(key);
+  if (!p) {
+    const webp = () => new TextureLoader().loadAsync(href);
+    const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
+    p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
+      t.name = name;
+      t.flipY = false;
+      t.colorSpace = texColorSpace(uri || name);
+      t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
+      t.anisotropy = 4;
+      t.userData = { ...t.userData, uri, mimeType: opts.mimeType || "image/webp", shared: true };
+      if (!t.isCompressedTexture) t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
+      return releaseTexCpu(t, true);
+    });
+    gltfTexs.set(key, p);
+  }
+  return p;
+}
+
+/** Preload or fetch {albedo, normal, orm} Texture triplet for a trim sheet ('arch_trim' | 'trim_heritage' | ...). */
+export async function loadTrimSheet(sheet = "arch_trim") {
+  const f = TRIM_FILES[sheet] || TRIM_FILES[`trim_${sheet}`];
+  if (!f) throw new Error(`unknown trim sheet "${sheet}"`);
+  const [albedo, normal, orm] = await Promise.all([
+    loadGltfTexUri(f.albedo),
+    loadGltfTexUri(f.normal),
+    loadGltfTexUri(f.orm),
+  ]);
+  return { albedo, normal, orm };
+}
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); deferredPbr.length = 0; deferredFolPbr = null; packEpoch = 0; packEpochDirty = false; packSeq = 0; }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -102,6 +198,21 @@ function copyAttr(src, dst, off, count, size, def = null) {
     for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = def[k];
   }
 }
+function copyQ8(src, dst, off, count, size, scale, def = null) {
+  const lo = dst instanceof Uint8Array ? 0 : -scale;
+  if (src) {
+    if (!src.isInterleavedBufferAttribute && src.normalized && src.array instanceof dst.constructor && src.itemSize === size) {
+      dst.set(src.array.subarray(0, count * size), off * size);
+    } else if (!src.isInterleavedBufferAttribute && src.normalized && src.array instanceof dst.constructor && src.itemSize > size) {
+      const a = src.array, stride = src.itemSize;
+      for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = a[i * stride + k];
+    } else {
+      for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = Math.max(lo, Math.min(scale, Math.round(src.getComponent(i, k) * scale)));
+    }
+  } else if (def) {
+    for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) dst[(off + i) * size + k] = Math.max(lo, Math.min(scale, Math.round(def[k] * scale)));
+  }
+}
 
 export const KIT_NIGHT = { uLamps: { value: 0 } };
 function kitGltfMat(m) {
@@ -138,6 +249,7 @@ vKl = 0.0;
 /** GLB bytes → Map(name → geometry in merge() layout, node transform applied; multi-primitive / PBR textures supported). */
 export async function parsePack(buf, surf = false) {
   const loader = new GLTFLoader();
+  const skippedTex = new Map();
   loader.register((parser) => ({
     name: "VncivGltfTex",
     loadTexture(textureIndex) {
@@ -148,35 +260,60 @@ export async function parsePack(buf, surf = false) {
       const wrapS = GLTF_WRAP[sampler.wrapS] || RepeatWrapping, wrapT = GLTF_WRAP[sampler.wrapT] || RepeatWrapping;
       const magFilter = GLTF_FILT[sampler.magFilter] || LinearFilter, minFilter = GLTF_FILT[sampler.minFilter] || LinearMipmapLinearFilter;
       if (!globalThis.document) {
-        const t = new Texture();
-        t.name = texDef.name || srcDef.name || srcDef.uri || `img_${srcIndex}`;
-        t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
-        t.userData = { uri: srcDef.uri, mimeType: srcDef.mimeType };
-        return Promise.resolve(t);
+        return loadGltfTexUri(srcDef.uri, texDef.name || srcDef.name || srcDef.uri || `img_${srcIndex}`, { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType });
       }
       if (!srcDef.uri) return null; // embedded bufferView: let GLTFLoader decode via Blob in browser
-      const href = /^(data:|blob:|https?:)/i.test(srcDef.uri) ? srcDef.uri : url(srcDef.uri);
-      const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
-      let p = gltfTexs.get(key);
-      if (!p) {
-        const webp = () => new TextureLoader().loadAsync(href);
-        const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
-        p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
-          t.name = texDef.name || srcDef.name || srcDef.uri;
-          t.flipY = false; t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
-          t.anisotropy = 4;
-          if (!t.isCompressedTexture) t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
-          return t;
-        });
-        gltfTexs.set(key, p);
+      const name = texDef.name || srcDef.name || srcDef.uri;
+      const opts = { wrapS, wrapT, magFilter, minFilter, mimeType: srcDef.mimeType };
+      if (assetTier === "clean" && /_(normal|orm)\.(webp|ktx2)(\?|$)/i.test(srcDef.uri)) {
+        skippedTex.set(textureIndex, { uri: srcDef.uri, name, opts });
+        return Promise.resolve(null);
       }
-      return p;
+      return loadGltfTexUri(srcDef.uri, name, opts);
     },
   }));
   const gltf = await loader.parseAsync(buf, globalThis.document && E().base ? url("") : "");
   gltf.scene.updateMatrixWorld(true);
   const json = gltf.parser?.json || {};
   const out = new Map();
+  const tmpBufs = new Set();
+  const addAb = (a) => {
+    const ab = a?.isInterleavedBufferAttribute ? a.data?.array?.buffer : a?.array?.buffer;
+    if (ab instanceof ArrayBuffer && ab !== buf) tmpBufs.add(ab);
+  };
+  const collectTmpBufs = (geom) => {
+    if (!geom) return;
+    addAb(geom.index);
+    for (const a of Object.values(geom.attributes || {})) addAb(a);
+  };
+  const recordDeferred = (srcMat, pbr) => {
+    if (!skippedTex.size || !srcMat || !pbr) return;
+    const matAssoc = gltf.parser?.associations?.get(srcMat);
+    const mDef = matAssoc?.materials !== undefined ? json.materials?.[matAssoc.materials] : null;
+    if (!mDef) return;
+    const byTexIdx = new Map();
+    const addSlot = (idx, slot) => {
+      if (idx === undefined || !skippedTex.has(idx)) return;
+      let slots = byTexIdx.get(idx);
+      if (!slots) byTexIdx.set(idx, (slots = []));
+      if (!slots.includes(slot)) slots.push(slot);
+    };
+    addSlot(mDef.normalTexture?.index, "normalMap");
+    addSlot(mDef.pbrMetallicRoughness?.metallicRoughnessTexture?.index, "roughnessMap");
+    addSlot(mDef.pbrMetallicRoughness?.metallicRoughnessTexture?.index, "metalnessMap");
+    addSlot(mDef.occlusionTexture?.index, "aoMap");
+    if (!byTexIdx.size) return;
+    let seen = deferredByMat.get(pbr);
+    if (!seen) deferredByMat.set(pbr, (seen = new Set()));
+    for (const [idx, slots] of byTexIdx) {
+      const spec = skippedTex.get(idx);
+      if (!spec || seen.has(spec.uri)) continue;
+      seen.add(spec.uri);
+      const entry = { mat: pbr, slots, spec, disposed: false };
+      watchDeferredDispose(pbr, entry);
+      deferredPbr.push(entry);
+    }
+  };
   const visit = (o) => {
     const assoc = gltf.parser?.associations?.get(o);
     const isMultiMesh = o.isGroup && assoc?.meshes !== undefined;
@@ -222,97 +359,136 @@ export async function parsePack(buf, surf = false) {
       // (normals, tangents, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
       // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
       // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
-      if (!keepNrm) g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
-      if (g.attributes.tangent && !keepTan) g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127));
-      if (!(g.attributes.color.array instanceof Uint8Array)) g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
-      if (g.attributes.rm && !keepRm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
+      if (!keepNrm) { const a = g.attributes.normal.array; g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(a); }
+      if (g.attributes.tangent && !keepTan) { const a = g.attributes.tangent.array; g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127)); free(a); }
+      if (!(g.attributes.color.array instanceof Uint8Array)) { const a = g.attributes.color.array; g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255)); free(a); }
+      if (g.attributes.rm && !keepRm) { const a = g.attributes.rm.array; g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255)); free(a); }
       g.computeBoundingBox(); g.computeBoundingSphere();
       g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
       out.set(o.name, g);
+      collectTmpBufs(s);
       s.dispose();
       return;
     }
 
     // Multi-primitive or explicit glTF material mesh: merge primitives into one BufferGeometry with groups + _mats
-    let nv = 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false;
+    const s0 = prims[0].geometry, a0 = s0.attributes;
+    const sharedVerts = prims.length > 1 && prims.every((pm) => {
+      const a = pm.geometry.attributes;
+      return a.position === a0.position && a.normal === a0.normal && a.color === a0.color
+        && a.uv === a0.uv && a.tangent === a0.tangent && a._wind === a0._wind && a._rm === a0._rm;
+    });
+    let nv = sharedVerts ? a0.position.count : 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false;
     for (const pm of prims) {
       const s = pm.geometry, a = s.attributes;
-      nv += a.position.count; ni += s.index ? s.index.count : a.position.count;
+      if (!sharedVerts) nv += a.position.count;
+      ni += s.index ? s.index.count : a.position.count;
       hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm;
     }
-    const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), tint = new Uint8Array(nv);
+    const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), tint = new Uint8Array(nv);
     const sc = surf ? new Uint8Array(nv) : null;
-    const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Float32Array(nv * 4) : null;
-    const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Float32Array(nv * 2) : null;
+    const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Int8Array(nv * 4) : null;
+    const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Uint8Array(nv * 2) : null;
     const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const g = new BufferGeometry(), wrappedMats = [];
     let vo = 0, io = 0;
     prims.forEach((pm, mi) => {
       const s = pm.geometry, a = s.attributes, c = a.color, cnt = a.position.count;
-      copyAttr(a.position, pos, vo, cnt, 3);
-      copyAttr(a.normal, nrm, vo, cnt, 3, [0, 1, 0]);
-      if (c) {
-        copyAttr(c, col, vo, cnt, 3, [1, 1, 1]);
-        for (let i = 0; i < cnt; i++) {
-          if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
-          else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
+      if (!sharedVerts || mi === 0) {
+        copyAttr(a.position, pos, vo, cnt, 3);
+        copyQ8(a.normal, nrm, vo, cnt, 3, 127, [0, 1, 0]);
+        if (c) {
+          copyQ8(c, col, vo, cnt, 3, 255, [1, 1, 1]);
+          for (let i = 0; i < cnt; i++) {
+            if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
+            else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
+          }
+        } else {
+          col.fill(255, vo * 3, (vo + cnt) * 3);
         }
-      } else {
-        for (let i = 0; i < cnt; i++) { col[(vo + i) * 3] = col[(vo + i) * 3 + 1] = col[(vo + i) * 3 + 2] = 1; }
+        if (uv) copyAttr(a.uv, uv, vo, cnt, 2, [0, 0]);
+        if (tan) copyQ8(a.tangent, tan, vo, cnt, 4, 127, [1, 0, 0, 1]);
+        if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
+        if (rm) copyQ8(a._rm, rm, vo, cnt, 2, 255, [0.8, 0]);
       }
-      if (uv) copyAttr(a.uv, uv, vo, cnt, 2, [0, 0]);
-      if (tan) copyAttr(a.tangent, tan, vo, cnt, 4, [1, 0, 0, 1]);
-      if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
-      if (rm) copyAttr(a._rm, rm, vo, cnt, 2, [0.8, 0]);
-      const pIdx = s.index, ic = pIdx ? pIdx.count : cnt;
-      if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + vo;
-      else for (let i = 0; i < ic; i++) idx[io + i] = vo + i;
+      const pIdx = s.index, ic = pIdx ? pIdx.count : cnt, baseV = sharedVerts ? 0 : vo;
+      if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + baseV;
+      else for (let i = 0; i < ic; i++) idx[io + i] = baseV + i;
       g.addGroup(io, ic, mi);
-      wrappedMats.push(kitGltfMat(pm.material));
-      vo += cnt; io += ic;
-      s.dispose();
+      const pbr = kitGltfMat(pm.material);
+      recordDeferred(pm.material, pbr);
+      wrappedMats.push(pbr);
+      if (!sharedVerts) vo += cnt;
+      io += ic;
     });
+    for (const pm of prims) { collectTmpBufs(pm.geometry); pm.geometry.dispose(); }
+    if (!isIdentity(o.matrixWorld)) {
+      const nm = new Matrix3().getNormalMatrix(o.matrixWorld), v = new Vector3();
+      for (let i = 0; i < pos.length; i += 3) { v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(o.matrixWorld); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }
+      for (let i = 0; i < nrm.length; i += 3) { v.set(nrm[i] / 127, nrm[i + 1] / 127, nrm[i + 2] / 127).applyMatrix3(nm).normalize(); nrm[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); nrm[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); nrm[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
+      if (tan) for (let i = 0; i < tan.length; i += 4) { v.set(tan[i] / 127, tan[i + 1] / 127, tan[i + 2] / 127).transformDirection(o.matrixWorld); tan[i] = Math.max(-127, Math.min(127, Math.round(v.x * 127))); tan[i + 1] = Math.max(-127, Math.min(127, Math.round(v.y * 127))); tan[i + 2] = Math.max(-127, Math.min(127, Math.round(v.z * 127))); }
+    }
     g.setAttribute("position", new BufferAttribute(pos, 3));
-    g.setAttribute("normal", new BufferAttribute(nrm, 3));
-    g.setAttribute("color", new BufferAttribute(col, 3));
+    g.setAttribute("normal", new BufferAttribute(nrm, 3, true));
+    g.setAttribute("color", new BufferAttribute(col, 3, true));
     g.setAttribute("tint", new BufferAttribute(tint, 1));
     if (sc) g.setAttribute("surf", new BufferAttribute(sc, 1));
     if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
-    if (tan) g.setAttribute("tangent", new BufferAttribute(tan, 4));
+    if (tan) g.setAttribute("tangent", new BufferAttribute(tan, 4, true));
     if (wind) g.setAttribute("wind", new BufferAttribute(wind, 2));
-    if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2));
+    if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2, true));
     g.setIndex(new BufferAttribute(idx, 1));
-    if (!isIdentity(o.matrixWorld)) g.applyMatrix4(o.matrixWorld);
-    g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
-    if (g.attributes.tangent) g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127));
-    g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
-    if (g.attributes.rm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
     g.computeBoundingBox(); g.computeBoundingSphere();
     g.name = o.name; g.userData = { ...o.userData, _mats: wrappedMats };
     out.set(o.name, g);
   };
   visit(gltf.scene);
+  const binBody = gltf.parser?.extensions?.KHR_binary_glTF?.body;
+  if (binBody instanceof ArrayBuffer && binBody !== buf) tmpBufs.add(binBody);
+  gltf.parser?.cache?.removeAll?.();
+  gltf.parser?.associations?.clear?.();
+  const outBufs = new Set();
+  for (const g of out.values()) {
+    const ib = g.index?.array?.buffer;
+    if (ib instanceof ArrayBuffer) outBufs.add(ib);
+    for (const a of Object.values(g.attributes || {})) {
+      const ab = a?.array?.buffer;
+      if (ab instanceof ArrayBuffer) outBufs.add(ab);
+    }
+  }
+  for (const ab of tmpBufs) if (!outBufs.has(ab)) free(ab);
   return out;
 }
 
 /** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). Only the
  * pack's base level comes (LOD0): coarser levels are fetched per level when an
- * instance first needs one (needLevel), never all up front. */
-export function loadPack(pack) {
+ * instance first needs one (needLevel), never all up front.
+ * @param {string} pack
+ * @param {{priority?: number}} [opts]
+ */
+export function loadPack(pack, opts = undefined) {
   if (!packs.has(pack)) {
+    const isLm = pack.startsWith("lma-");
+    const prio = typeof opts?.priority === "number" ? opts.priority : (isLm ? 2 : 3);
+    const epoch = isLm ? currentPackEpoch() : 0;
     packs.set(pack, (async () => {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
       const man = await lodTable();
       const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
       for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
-      const r = await E().fetch(url(p.file));
-      if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
-      const buf = await gunzip(await r.arrayBuffer());
-      if (!buf) throw new Error("no DecompressionStream");
-      const m = await parsePack(buf, pack.startsWith("lma-"));
-      for (const [n, g] of m) ready.set(n, g);
-      return m;
+      return withPackSlot(async () => {
+        const r = await E().fetch(url(p.file));
+        if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
+        const raw = await r.arrayBuffer();
+        const buf = await gunzip(raw);
+        free(raw);
+        if (!buf) throw new Error("no DecompressionStream");
+        const m = await parsePack(buf, isLm);
+        free(buf);
+        for (const [n, g] of m) ready.set(n, g);
+        return m;
+      }, prio, epoch);
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
@@ -349,13 +525,22 @@ export const levelsIdle = async () => { let n; do { n = levelP.size; await Promi
 export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
 
 async function loadLevel(pack, f, lv) {
-  const r = await E().fetch(url(f));
-  if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
-  for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()), pack.startsWith("lma-"))) {
-    ready.set(`${n}@${lv}`, g);
-    const e = full.get(n);
-    if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
-  }
+  const isLm = pack.startsWith("lma-"), epoch = isLm ? currentPackEpoch() : 0;
+  return withPackSlot(async () => {
+    const r = await E().fetch(url(f));
+    if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
+    const raw = await r.arrayBuffer();
+    const buf = await gunzip(raw);
+    free(raw);
+    if (!buf) throw new Error("no DecompressionStream");
+    const m = await parsePack(buf, isLm);
+    free(buf);
+    for (const [n, g] of m) {
+      ready.set(`${n}@${lv}`, g);
+      const e = full.get(n);
+      if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
+    }
+  }, isLm ? 2 : 3, epoch);
 }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so
@@ -366,7 +551,10 @@ export const lodFull = (name) => { const e = full.get(name); return e && e.lods.
 
 /** Load several packs at once (never rejects); resolves to the number of assets available. */
 export async function loadKit(list) {
-  await Promise.all(list.map(loadPack));
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(2, list.length) }, async () => {
+    while (i < list.length) await loadPack(list[i++]);
+  }));
   return assetNames().length;
 }
 
@@ -500,6 +688,29 @@ export function kitMaterial(o = {}) {
 /** The wind every plant sways in: the game loop advances uWindTime (s) once a frame (world.js draw); uWindStrength 0
  * calm … 1 a fresh breeze … 2 a gale (weather may set it). */
 export const WIND = { uWindTime: { value: 0 }, uWindStrength: { value: 1 } };
+const _fol1 = (r, g, b) => { const t = new DataTexture(new Uint8Array([r, g, b, 255]), 1, 1, RGBAFormat); t.needsUpdate = true; return t; };
+const _bark1 = (r, g, b) => {
+  const buf = new Uint8Array(16);
+  for (let i = 0; i < 4; i++) { buf[i * 4] = r; buf[i * 4 + 1] = g; buf[i * 4 + 2] = b; buf[i * 4 + 3] = 255; }
+  const t = new DataArrayTexture(buf, 1, 1, 4); t.needsUpdate = true; return t;
+};
+export const BARK_KINDS = ["smooth", "fissured", "palm", "bamboo"];
+const FOL_DUMMIES = {
+  uFolNrm: _fol1(128, 128, 255),
+  uFolOrm: _fol1(255, 132, 0),
+  uBarkAlb: _bark1(225, 225, 225),
+  uBarkNrm: _bark1(128, 128, 255),
+  uBarkOrm: _bark1(240, 200, 0),
+};
+export const FOL_PBR = {
+  uFolNrm: { value: FOL_DUMMIES.uFolNrm },
+  uFolOrm: { value: FOL_DUMMIES.uFolOrm },
+  uFolPbrOn: { value: 0 },
+  uBarkAlb: { value: FOL_DUMMIES.uBarkAlb },
+  uBarkNrm: { value: FOL_DUMMIES.uBarkNrm },
+  uBarkOrm: { value: FOL_DUMMIES.uBarkOrm },
+  uBarkOn: { value: 0 },
+};
 // per vertex `wind` (GLB _WIND, tools/blender/vnkit_lib.py): x = bend (follows the sway, ×0.6 m at strength 1; 0 at the
 // ground), y = flutter (leaf-card tips); the phase from the instance's position, so no two trees move as one
 const WIND_V = `{ mat4 wm = modelMatrix;
@@ -515,8 +726,10 @@ const WIND_V = `{ mat4 wm = modelMatrix;
 /** The wind patch (chain it into any onBeforeCompile of a plant's material; a geometry without `wind` must not use it). */
 export function windPatch(s) {
   Object.assign(s.uniforms, WIND);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;")
-    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
+  const folPbr = s.defines?.KIT_FOL_PBR !== undefined && s.fragmentShader.includes("#include <map_fragment>") && !s.fragmentShader.includes("KIT_IMP");
+  if (folPbr) Object.assign(s.uniforms, FOL_PBR);
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;" + (folPbr ? "\nvarying vec4 vFolInfo;" : ""))
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (folPbr ? "vFolInfo = vec4(position, step(0.02, wind.y));\n" : "") + WIND_V + (s.vertexShader.includes("varying float vLeaf;") ? "\nvLeaf = max(vLeaf, step(0.01, wind.y));\nvPlant = 1.0;" : ""));
   if (s.vertexShader.includes("varying float vLeaf;")) { // a plant's limbs and trunk too fade with its leaves round the eye and on the sightline to the player
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vPlant;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vPlant;").replace("if (vLeaf > 0.5) { // leaves dissolve", "if (vLeaf > 0.5 || vPlant > 0.5) { // leaves dissolve");
@@ -542,35 +755,197 @@ vPA = paintA; vPB = paintB;
 vPA = vec3(1.0); vPB = vec3(1.0);
 #endif
 #endif`);
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : ""))
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : "")
+    + (folPbr ? `varying vec4 vFolInfo;
+uniform sampler2D uFolNrm;
+uniform sampler2D uFolOrm;
+uniform float uFolPbrOn;
+uniform sampler2DArray uBarkAlb;
+uniform sampler2DArray uBarkNrm;
+uniform sampler2DArray uBarkOrm;
+uniform float uBarkOn;
+` : ""))
     .replace("#include <map_fragment>", `#include <map_fragment>
 #if defined(KIT_IMP) && defined(USE_MAP)
 { float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta);${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
+#endif${folPbr ? `
+#ifdef USE_MAP
+float _folLeaf = step(0.5, vFolInfo.w);
+float _folBark = (1.0 - _folLeaf) * step(0.040, vMapUv.x) * (1.0 - step(0.063, vMapUv.x)) * (1.0 - step(0.188, vMapUv.y));
+float _barkK = step(0.060, vMapUv.y) + step(0.103, vMapUv.y) + step(0.145, vMapUv.y);
+vec3 _bp = vFolInfo.xyz / 1.15;
+vec3 _bn = normalize(cross(dFdx(vFolInfo.xyz), dFdy(vFolInfo.xyz)) + 1e-6);
+vec3 _bw = pow(abs(_bn), vec3(4.0)); _bw /= max(_bw.x + _bw.y + _bw.z, 1e-5);
+vec2 _bux = _bp.zy, _buy = _bp.xz, _buz = _bp.xy;
+vec3 _bAlb = texture(uBarkAlb, vec3(_bux, _barkK)).rgb * _bw.x + texture(uBarkAlb, vec3(_buy, _barkK)).rgb * _bw.y + texture(uBarkAlb, vec3(_buz, _barkK)).rgb * _bw.z;
+vec3 _bOrm = texture(uBarkOrm, vec3(_bux, _barkK)).rgb * _bw.x + texture(uBarkOrm, vec3(_buy, _barkK)).rgb * _bw.y + texture(uBarkOrm, vec3(_buz, _barkK)).rgb * _bw.z;
+vec3 _fOrm = texture2D(uFolOrm, vMapUv).rgb;
+if (_folBark > 0.5 && uBarkOn > 0.5) {
+  diffuseColor.rgb *= _bAlb * _bOrm.r;
+} else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
+  diffuseColor.rgb *= _fOrm.r;
+}
+#endif` : ""}`);
+  if (folPbr && s.fragmentShader.includes("#include <roughnessmap_fragment>")) {
+    s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+#ifdef USE_MAP
+if (_folBark > 0.5 && uBarkOn > 0.5) roughnessFactor = clamp(_bOrm.g, 0.04, 1.0);
+else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) roughnessFactor = clamp(_fOrm.g, 0.04, 1.0);
 #endif`);
+  }
+  if (folPbr && s.fragmentShader.includes("#include <normal_fragment_maps>")) {
+    s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+#ifdef USE_MAP
+if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
+  vec3 _fn = texture2D(uFolNrm, vMapUv).xyz * 2.0 - 1.0;
+  vec3 _dp1 = dFdx(-vViewPosition), _dp2 = dFdy(-vViewPosition);
+  vec2 _duv1 = dFdx(vMapUv), _duv2 = dFdy(vMapUv);
+  float _det = _duv1.x * _duv2.y - _duv1.y * _duv2.x;
+  if (abs(_det) > 1e-8) {
+    float _sg = _det > 0.0 ? 1.0 : -1.0;
+    vec3 _t = normalize((_dp1 * _duv2.y - _dp2 * _duv1.y) * _sg + 1e-9);
+    vec3 _b = normalize((_dp2 * _duv1.x - _dp1 * _duv2.x) * _sg + 1e-9);
+    normal = normalize(normal + (_t * _fn.x + _b * _fn.y) * 0.78);
+  }
+} else if (_folBark > 0.5 && uBarkOn > 0.5) {
+  vec2 _nx = texture(uBarkNrm, vec3(_bux, _barkK)).xy * 2.0 - 1.0;
+  vec2 _ny = texture(uBarkNrm, vec3(_buy, _barkK)).xy * 2.0 - 1.0;
+  vec2 _nz = texture(uBarkNrm, vec3(_buz, _barkK)).xy * 2.0 - 1.0;
+  vec3 _nObj = vec3(0.0, _nx.y, _nx.x) * _bw.x + vec3(_ny.x, 0.0, _ny.y) * _bw.y + vec3(_nz.x, _nz.y, 0.0) * _bw.z;
+  vec3 _dp1 = dFdx(-vViewPosition), _dp2 = dFdy(-vViewPosition);
+  vec3 _fp1 = dFdx(vFolInfo.xyz), _fp2 = dFdy(vFolInfo.xyz);
+  vec3 _r2 = cross(_dp2, normal), _r1 = cross(normal, _dp1);
+  vec3 _vX = normalize(_r2 * _fp1.x + _r1 * _fp2.x + 1e-9);
+  vec3 _vY = normalize(_r2 * _fp1.y + _r1 * _fp2.y + 1e-9);
+  vec3 _vZ = normalize(_r2 * _fp1.z + _r1 * _fp2.z + 1e-9);
+  normal = normalize(normal + (_vX * _nObj.x + _vY * _nObj.y + _vZ * _nObj.z) * 0.85);
+}
+#endif`);
+  }
 }
 const texs = new Map(); // map key ("fol" = the leaf atlas, else an impostor file) → {tex, users: Set of materials}
+let barkLoadP = null;
+function loadBarkArrays() {
+  if (barkLoadP || !globalThis.document || typeof Image !== "function") return barkLoadP;
+  const setArr = (alb, nrm, orm) => {
+    for (const [k, t, srgb] of [["uBarkAlb", alb, true], ["uBarkNrm", nrm, false], ["uBarkOrm", orm, false]]) {
+      t.flipY = false; t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = 4;
+      t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
+      t.userData = { ...t.userData, shared: true };
+      FOL_PBR[k].value = releaseTexCpu(t, true);
+    }
+    FOL_PBR.uBarkOn.value = 1;
+  };
+  const webpArr = async () => {
+    const loadImg = (u) => new Promise((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = url(u); });
+    const pack = async (suffix, srgb) => {
+      const imgs = await Promise.all(BARK_KINDS.map((k) => loadImg(`tex/bark_${k}_${suffix}.webp`)));
+      const sz = 512, c = document.createElement("canvas"); c.width = sz; c.height = sz;
+      const ctx = c.getContext("2d", { willReadFrequently: true }), buf = new Uint8Array(sz * sz * 4 * imgs.length);
+      imgs.forEach((im, i) => { ctx.clearRect(0, 0, sz, sz); ctx.drawImage(im, 0, 0, sz, sz); buf.set(ctx.getImageData(0, 0, sz, sz).data, i * sz * sz * 4); });
+      c.width = c.height = 0;
+      const arr = new DataArrayTexture(buf, sz, sz, imgs.length);
+      arr.generateMipmaps = true; arr.minFilter = LinearMipmapLinearFilter; arr.magFilter = LinearFilter;
+      arr.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace; arr.needsUpdate = true;
+      return arr;
+    };
+    setArr(...(await Promise.all([pack("albedo", true), pack("normal", false), pack("orm", false)])));
+  };
+  barkLoadP = (ktxOK()
+    ? Promise.all([loadKTX2(url("tex/bark_albedo.ktx2")), loadKTX2(url("tex/bark_normal.ktx2")), loadKTX2(url("tex/bark_orm.ktx2"))]).then(([a, n, o]) => setArr(a, n, o)).catch(webpArr)
+    : webpArr()).catch((e) => console.warn("game assets: bark", e.message));
+  return barkLoadP;
+}
 function texOf(key) {
   let t = texs.get(key);
   if (t) return t;
   texs.set(key, (t = { tex: null, users: new Set(), p: null }));
   if (globalThis.document) t.p = (async () => { // the leaf atlas tier: the largest ≤ lod.json budgets.tiers[tier].maxTex (tools/foliage_tex.py)
-    let f = key;
+    let f = key, fn = null, fo = null;
     if (key === "fol") {
-      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 1024;
-      f = "tex/" + m.albedo.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0].file;
+      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 2048;
+      const pick = (arr) => arr?.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0]?.file;
+      f = "tex/" + pick(m.albedo);
+      const nf = pick(m.normal), of_ = pick(m.orm);
+      if (nf) fn = "tex/" + nf;
+      if (of_) fo = "tex/" + of_;
     }
-    // the leaf atlas compressed where the transcoder may run (world/ktx2.js: tools/ktx2_twins.py, rows as the WebP's)
-    const webp = () => new TextureLoader().loadAsync(url(f));
-    const x = key === "fol" && ktxOK() ? await loadKTX2(url(f.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
-    x.flipY = false; x.anisotropy = 4; // (glTF UVs; values used as they are, like the vertex colours)
+    const loadMap = async (rel, linear) => {
+      const webp = () => new TextureLoader().loadAsync(url(rel));
+      const x = key === "fol" && ktxOK() ? await loadKTX2(url(rel.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
+      x.flipY = false; x.anisotropy = 4;
+      if (linear) x.colorSpace = LinearSRGBColorSpace;
+      x.userData = { ...x.userData, shared: true };
+      return releaseTexCpu(x, true);
+    };
+    const wantPbr = key === "fol" && assetTier !== "clean";
+    if (key === "fol" && !wantPbr) deferredFolPbr = { fn, fo, loadMap };
+    else if (key === "fol") deferredFolPbr = null;
+    const [x, xn, xo] = await Promise.all([
+      loadMap(f, false),
+      wantPbr && fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
+      wantPbr && fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
+    ]);
     t.tex = x;
+    if (key === "fol" && xn && xo) {
+      FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
+    }
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }
+    if (key === "fol" && wantPbr) await loadBarkArrays();
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
   return t;
 }
 /** Settles when every plant texture asked for so far has loaded or failed (tools/twofive_bake.py waits on it). */
-export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p));
-const fol = new WeakMap(), isFol = new WeakSet();
+export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p).concat(barkLoadP ? [barkLoadP] : []));
+let fol = new WeakMap();
+const isFol = new WeakSet();
+onKtxRendererChange(() => {
+  packs.clear(); ready.clear(); lods.clear(); levelP.clear();
+  for (const m of mats.values()) m.dispose();
+  mats.clear(); fol = new WeakMap();
+  for (const p of gltfTexs.values()) p.then((t) => t?.dispose?.()).catch(() => {});
+  gltfTexs.clear();
+  deferredPbr.length = 0; deferredFolPbr = null;
+  for (const t of texs.values()) t.tex?.dispose?.();
+  texs.clear();
+  barkLoadP = null;
+  for (const [k, dummy] of Object.entries(FOL_DUMMIES)) {
+    if (FOL_PBR[k].value && FOL_PBR[k].value !== dummy) FOL_PBR[k].value.dispose?.();
+    FOL_PBR[k].value = dummy;
+  }
+  FOL_PBR.uFolPbrOn.value = 0; FOL_PBR.uBarkOn.value = 0;
+});
+
+/** Set asset texture detail tier ('real' | 'clean'); clean skips unused normal/ORM maps and hydrates them if switched back to real. */
+export function setAssetTier(tier) {
+  const next = tier === "clean" ? "clean" : "real";
+  if (next === assetTier) return;
+  assetTier = next;
+  if (next !== "real") return;
+  for (const entry of deferredPbr.splice(0, deferredPbr.length)) {
+    if (entry.disposed) continue;
+    const { mat, slots, spec } = entry;
+    loadGltfTexUri(spec.uri, spec.name, spec.opts).then((tex) => {
+      if (!tex || entry.disposed) return;
+      for (const slot of slots) mat[slot] = tex;
+      mat.needsUpdate = true;
+    }).catch(() => {});
+  }
+  if (deferredFolPbr) {
+    const { fn, fo, loadMap } = deferredFolPbr;
+    deferredFolPbr = null;
+    Promise.all([
+      fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
+      fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
+    ]).then(([xn, xo]) => {
+      if (assetTier !== "real") return;
+      if (xn && xo) {
+        FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
+      }
+      return loadBarkArrays();
+    }).catch(() => {});
+  }
+}
 let depthM = null;
 /** The shadow material of every plant: the wind, and the card's map and alphaTest (three copies them from the mesh's). */
 export function plantDepth() {
@@ -581,19 +956,37 @@ export function plantDepth() {
  * and for leaf cards (uv) the atlas map (the impostor render for a last level), alphaTest, two-sided. Missing map =
  * the vertex colours. Other geometry: base itself. */
 export function plantMat(g, base) {
-  if (!g?.attributes.wind || isFol.has(base)) return base;
-  const key = g.attributes.uv ? g.userData?.impostor || "fol" : "", by = fol.get(base) || new Map();
+  const key = g.attributes.uv ? g.userData?.impostor || "fol" : "";
+  const isFolAtlas = key === "fol";
+  if (!g?.attributes.wind || isFol.has(base) || (base.userData?.gm?.wind === WIND
+      && (isFolAtlas ? !!base.userData.gm.folPbr : key ? !!base.userData.gm.imp : !base.userData.gm.folPbr && !base.userData.gm.imp))) {
+    return base;
+  }
+  const by = fol.get(base) || new Map();
   fol.set(base, by);
   let m = by.get(key);
   if (m) return m;
-  m = base.clone();
+  // Strip non-JSON refs (gm, Texture values e.g. from shade.js twin() / world.js texUse) so Material.copy never warns on Texture serialization
+  const ud = base.userData, stashed = [];
+  if (ud) {
+    for (const k of Object.keys(ud)) {
+      if (k === "gm" || ud[k]?.isTexture) { stashed.push([k, ud[k]]); delete ud[k]; }
+    }
+  }
+  try { m = base.clone(); }
+  finally { if (ud) for (const [k, v] of stashed) ud[k] = v; }
   const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
-  m.customProgramCacheKey = () => ck.call(base) + "|wind";
+  m.customProgramCacheKey = () => ck.call(base) + (isFolAtlas ? "|wind|folpbr" : "|wind");
   if (base.onBeforeRender) m.onBeforeRender = base.onBeforeRender;
-  m.userData = { ...base.userData, gm: { ...base.userData?.gm, wind: WIND, ...(key && key !== "fol" ? { imp: true } : {}) } };
+  const baseGm = cloneGm(base.userData?.gm) || {};
+  m.userData = { ...m.userData, gm: { ...baseGm, wind: WIND, ...(key && !isFolAtlas ? { imp: true } : isFolAtlas ? { folPbr: FOL_PBR } : {}) } };
   preserveGm(m);
-  if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
+  if (key) {
+    const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m);
+    if (!isFolAtlas) m.defines = { ...m.defines, KIT_IMP: "" };
+    else m.defines = { ...m.defines, KIT_FOL_PBR: "" };
+  }
   track(m);
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
   isFol.add(m); by.set(key, m);

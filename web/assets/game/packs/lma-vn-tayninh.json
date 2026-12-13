@@ -1,0 +1,195 @@
+{
+ "pack": {
+  "file": "lma-vn-tayninh.glb.gz",
+  "bytes": 47811,
+  "glb_bytes": 222140,
+  "assets": [
+   "lma_toathanhtn"
+  ]
+ },
+ "assets": {
+  "lma_toathanhtn": {
+   "pack": "lma-vn-tayninh",
+   "size": [
+    92.07,
+    36.72,
+    26.05
+   ],
+   "min": [
+    -46.175,
+    0.0,
+    -13.018
+   ],
+   "foot": [
+    [
+     -43.9,
+     -5.4
+    ],
+    [
+     -43.9,
+     -5.6
+    ],
+    [
+     -42.3,
+     -9.9
+    ],
+    [
+     -41.7,
+     -10.4
+    ],
+    [
+     -34.9,
+     -10.6
+    ],
+    [
+     39.0,
+     -12.2
+    ],
+    [
+     45.6,
+     -5.9
+    ],
+    [
+     45.9,
+     3.3
+    ],
+    [
+     39.6,
+     10.0
+    ],
+    [
+     -34.3,
+     12.6
+    ],
+    [
+     -41.1,
+     12.8
+    ],
+    [
+     -41.7,
+     12.3
+    ],
+    [
+     -43.5,
+     8.0
+    ],
+    [
+     -43.5,
+     7.8
+    ]
+   ],
+   "verts": 4556,
+   "tris": 2838,
+   "tint": [],
+   "note": "Tòa Thánh Tây Ninh: twin 36 m front bell/drum towers, Nghinh Phong tower, Cửu Trùng Đài nave & Bát Quái dome",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Q10831162",
+    "id": "vn:q10831162",
+    "front": 4.7403,
+    "osm": "way/1410833383",
+    "lon": 106.1334347,
+    "lat": 11.3038527
+   },
+   "materials": {
+    "tt_coral": [
+     "#eba296",
+     0.76,
+     0.0,
+     "plaster"
+    ],
+    "tt_glass": [
+     "#ffe49e",
+     0.24,
+     0.0,
+     "glass"
+    ],
+    "tt_gold": [
+     "#f2d674",
+     0.3,
+     0.85,
+     "gilt"
+    ],
+    "tt_iron": [
+     "#cfd8dc",
+     0.42,
+     0.85,
+     "metal"
+    ],
+    "tt_jade": [
+     "#9ad0c4",
+     0.7,
+     0.0,
+     "plaster"
+    ],
+    "tt_ochre": [
+     "#f4de9c",
+     0.78,
+     0.0,
+     "plaster"
+    ],
+    "tt_plinth": [
+     "#ccc4b4",
+     0.86,
+     0.0,
+     "stone"
+    ],
+    "tt_shut": [
+     "#dce8dc",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "tt_tile": [
+     "#edd8ce",
+     0.56,
+     0.0,
+     "tiles"
+    ],
+    "tt_trim": [
+     "#faf5e8",
+     0.65,
+     0.0,
+     "plaster"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_toathanhtn": {
+   "pack": "lma-vn-tayninh",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 49.788,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-tayninh.glb.gz",
+     "tris": 2838,
+     "verts": 4556,
+     "bytes": 47811,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-tayninh-l2.glb.gz",
+     "tris": 876,
+     "verts": 1768,
+     "bytes": 31797,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-tayninh-l3.glb.gz",
+     "tris": 300,
+     "verts": 598,
+     "bytes": 11856,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

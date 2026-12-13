@@ -7,6 +7,7 @@ def pe_person(A, top=W, bottom=W, t_top=1, t_bot=2, hair="short", hair_c=HAIR, l
               arms=((0, 0), (0, 0)), stoop=0.0, s=1.0, girth=1.0, feet=DARK, face=True,
               hat=None, hat_col=None, gender=0.5, age=0.5, height=None, target_tris=400, face_mask=False):
     """MakeHuman standing figure returning (torso, head matrix, [hand_L, hand_R], anchor dict)."""
+    A.pbr = True
     h = height if height is not None else round(1.69 * s, 2)
     anc = mh_figure(  # noqa: F821
         A, top=top, bottom=bottom, t_top=t_top, t_bot=t_bot,

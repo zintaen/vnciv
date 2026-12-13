@@ -48,6 +48,15 @@ export const RESELECT = { units: 4, s: 2.5 };
 export const needSelect = (last, mx, my, now, how) => !last || last.how !== how || Math.hypot(mx - last.x, my - last.y) > (how === "air" ? 12 : RESELECT.units) || (how !== "walk" && now - last.at > RESELECT.s);
 /** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
+/** Apply fade weight `f` (0..1) to a single Material or Material[] (streamed landmarks may carry material arrays). */
+export function fadeMaterials(material, f) {
+  for (const m of Array.isArray(material) ? material : [material]) {
+    if (!m) continue;
+    m.opacity = f;
+    m.transparent = f < 1 || !!m.userData?.fadeAlpha;
+    m.depthWrite = f > 0.5 && !m.userData?.fadeAlpha;
+  }
+}
 
 /** A tile built again (trees, life, fine heights): every live copy of `key` (the first under `key`, rebuilds under
  *  `key#n`) starts fading out; → the map key for the new one. */
@@ -157,7 +166,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => endsW(), look: () => W?.look?.facadeMats, lodTier: () => W?.lodTier, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
+      detail = Dm.createDetail({ root, renderer: W?.renderer, roadK: o.roadK, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => endsW(), look: () => W?.look?.facadeMats, lodTier: () => W?.lodTier, streetTex: () => W?.streetTex?.(), kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
@@ -274,7 +283,7 @@ export function createStream(world, o) {
     for (const v of tiles.values()) if (v.cells && v.died == null) for (const c of v.cells) relevel(c, Math.hypot(Math.max(c.x0 - mx, 0, mx - c.x0 - c.side), Math.max(c.y0 - my, 0, my - c.y0 - c.side))); // (the regional life's kit models cell by cell, as the street tiles')
     for (const [k, v] of tiles) {
       const f = fadeAt(v.born, v.died, tn);
-      for (const m of v.mats) { m.opacity = f; m.transparent = f < 1 || !!m.userData.fadeAlpha; m.depthWrite = f > 0.5 && !m.userData.fadeAlpha; }
+      for (const m of v.mats) fadeMaterials(m, f);
       v.g.visible = f > 0;
       if (v.died != null && tn - v.died > FADE) { root.remove(v.g); drop(v.g); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
     }
@@ -289,8 +298,9 @@ export function createStream(world, o) {
     if (tn - siteT > 0.5) { siteT = tn; sitesTick(mx, my, tn); }
     for (const s of S) {
       if (!s.obj) continue;
-      const f = fadeAt(s.born, s.died, tn), m = s.obj.material;
-      m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; s.obj.visible = f > 0;
+      const f = fadeAt(s.born, s.died, tn);
+      fadeMaterials(s.obj.material, f);
+      s.obj.visible = f > 0;
       if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
     }
   }
@@ -426,7 +436,11 @@ export function createStream(world, o) {
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];
     detail?.dispose(); cover?.dispose();
-    root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
+    root.traverse((n) => {
+      if (!n.isMesh) return;
+      n.geometry.dispose();
+      for (const m of Array.isArray(n.material) ? n.material : [n.material]) m?.dispose?.();
+    });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     for (const sys of registered("tile")) sys.dispose?.(st);
     LD?.dispose();

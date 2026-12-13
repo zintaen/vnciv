@@ -227,5 +227,27 @@ test("parked vehicles, enter and exit", () => {
   v.v = 0; const spot = exit(list, v);
   assert.ok(spot && Math.hypot(spot.x - v.x, spot.y - v.y) > 1 && near(spot.yaw, toYaw(v.h)) && list.at(-1).kind === v.kind);
 });
+test("xichlo, bagac and xuong watercraft physics + shoreline collision", () => {
+  const g = buildGraph([[1, -500, 0, 500, 0]]);
+  const xichlo = createVehicle("xichlo", 0, 120, 0);
+  for (let k = 0; k < 160; k++) stepVehicle(xichlo, { throttle: 1 }, 0.05, { graph: g });
+  assert.ok(xichlo.v > 4 && xichlo.v <= KINDS.xichlo.pace + 1e-6, `xichlo cruises at pedal pace (${xichlo.v})`);
+  const bagac = createVehicle("bagac", 0, -1.6, 0);
+  for (let k = 0; k < 200; k++) stepVehicle(bagac, { throttle: 1 }, 0.05, { graph: g });
+  assert.ok(bagac.v > 10 && bagac.v <= KINDS.bagac.pace + 1e-6, `bagac holds cargo pace (${bagac.v})`);
+  const xuong = createVehicle("xuong", 0, 0, 0);
+  const water = (x, y) => x < 20 && Math.abs(y) < 30;
+  for (let k = 0; k < 60; k++) stepVehicle(xuong, { throttle: 1 }, 0.05, { graph: g, water });
+  assert.ok(!xuong.onRoad && xuong.limit === null && xuong.v > 5 && xuong.wake > 0, "xuong ignores road graph and wakes on water");
+  let shoreBump = false;
+  for (let k = 0; k < 120; k++) {
+    if (stepVehicle(xuong, { throttle: 1 }, 0.05, { water }).some((e) => e.type === "bump" && e.with === "shore")) shoreBump = true;
+  }
+  assert.ok(shoreBump && xuong.x < 20, "xuong stops at dry land shoreline");
+  const docks = [{ id: "boat0", kind: "xuong", x: 18, y: 0, h: Math.PI }];
+  assert.equal(nearestParked(docks, 19.5, 1, 3), docks[0]);
+  const boarded = enter(docks, docks[0]);
+  assert.equal(boarded.kind, "xuong");
+});
 
 console.log(`drive: ${n} tests passed`);

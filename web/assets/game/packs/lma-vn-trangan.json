@@ -1,0 +1,209 @@
+{
+ "pack": {
+  "file": "lma-vn-trangan.glb.gz",
+  "bytes": 53810,
+  "glb_bytes": 195636,
+  "assets": [
+   "lma_trangan"
+  ]
+ },
+ "assets": {
+  "lma_trangan": {
+   "pack": "lma-vn-trangan",
+   "size": [
+    79.47,
+    15.66,
+    80.2
+   ],
+   "min": [
+    -39.344,
+    0.0,
+    -40.329
+   ],
+   "foot": [
+    [
+     -32.0,
+     9.9
+    ],
+    [
+     -28.0,
+     -7.5
+    ],
+    [
+     -27.3,
+     -8.4
+    ],
+    [
+     -21.0,
+     -15.0
+    ],
+    [
+     -14.6,
+     -21.5
+    ],
+    [
+     -8.5,
+     -27.5
+    ],
+    [
+     -6.8,
+     -28.5
+    ],
+    [
+     8.7,
+     -32.5
+    ],
+    [
+     21.2,
+     -20.2
+    ],
+    [
+     28.9,
+     8.4
+    ],
+    [
+     24.9,
+     16.5
+    ],
+    [
+     16.9,
+     24.6
+    ],
+    [
+     8.9,
+     28.8
+    ],
+    [
+     -21.3,
+     20.4
+    ]
+   ],
+   "verts": 4014,
+   "tris": 2406,
+   "tint": [],
+   "note": "Tràng An Boat Wharf Terminal: OSM way/474685617 winged hall, Tam Quan gatehouse, sampan lagoon & karst crags",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Tràng An - Tam Cốc - Bích Động",
+    "id": "vn:trang-an-tam-coc-bich-dong",
+    "front": 2.3649,
+    "osm": "way/474685617",
+    "lon": 105.9180722,
+    "lat": 20.2527151
+   },
+   "materials": {
+    "ta_boat": [
+     "#7a5838",
+     0.75,
+     0.0,
+     "wood"
+    ],
+    "ta_gold": [
+     "#edd178",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "ta_karst": [
+     "#a8a395",
+     0.92,
+     0.0,
+     "stone"
+    ],
+    "ta_lamp": [
+     "#ffe296",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "ta_moss": [
+     "#727f60",
+     0.94,
+     0.0,
+     "moss"
+    ],
+    "ta_pave": [
+     "#dcc8b4",
+     0.84,
+     0.0,
+     "paving"
+    ],
+    "ta_plaster": [
+     "#ece0c6",
+     0.84,
+     0.0,
+     "plaster"
+    ],
+    "ta_stone": [
+     "#cbc4b6",
+     0.86,
+     0.0,
+     "stone"
+    ],
+    "ta_tile": [
+     "#eedad0",
+     0.6,
+     0.0,
+     "tiles"
+    ],
+    "ta_timber": [
+     "#b8967a",
+     0.72,
+     0.0,
+     "wood"
+    ],
+    "ta_water": [
+     "#2e5f58",
+     0.16,
+     0.15,
+     "glass"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_trangan": {
+   "pack": "lma-vn-trangan",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 42.001,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-trangan.glb.gz",
+     "tris": 2406,
+     "verts": 4014,
+     "bytes": 53810,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-trangan-l1.glb.gz",
+     "tris": 1202,
+     "verts": 2440,
+     "bytes": 46642,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-trangan-l2.glb.gz",
+     "tris": 480,
+     "verts": 1050,
+     "bytes": 20739,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-trangan-l3.glb.gz",
+     "tris": 324,
+     "verts": 738,
+     "bytes": 14820,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -113,19 +113,24 @@ function preview(canvas, make = avatar) {
   scene.add(new HemisphereLight("#dfeaff", "#b49a78", 1.5), sun);
   const tile = new Mesh(merge([[new CylinderGeometry(1.1, 1.18, 0.16, 32), "#86b45e", M(0, -0.08, 0)], [new CylinderGeometry(1.18, 1.22, 0.1, 32), "#cfc6b4", M(0, -0.2, 0)]]), new MeshLambertMaterial({ vertexColors: true }));
   scene.add(tile);
+  // Character dialog preview renders on its own WebGL context while the world's KTX2 textures may clear CPU mipmaps;
+  // swap rigged char materials here to a plain vertex-colored fallback (keep hair cards' tiny tHair texture).
+  const prevMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  const stripTex = () => { av?.traverse((o) => { if (o.isMesh && o.material?.userData?.gm?.char && o.material !== prevMat) o.material = prevMat; }); };
   let av = null;
   return {
-    set(look) { if (av) { scene.remove(av); av.userData.dispose(); } av = make(look) || avatar(look); scene.add(av); },
+    set(look) { if (av) { scene.remove(av); av.userData.dispose(); } av = make(look) || avatar(look); stripTex(); scene.add(av); },
     render(t, dt = 1 / 30) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (w && h && (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio()))) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
       if (!av) return;
+      stripTex();
       const walking = t % 8 < 4.5;
       av.rotation.y = t * 0.55;
       av.userData.anim(dt, walking ? 1 : 0, false);
       renderer.render(scene, cam);
     },
-    dispose() { if (av) av.userData.dispose(); tile.geometry.dispose(); tile.material.dispose(); renderer.dispose(); },
+    dispose() { if (av) av.userData.dispose(); tile.geometry.dispose(); tile.material.dispose(); prevMat.dispose(); renderer.dispose(); },
   };
 }
 

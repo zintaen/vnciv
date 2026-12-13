@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-baotangphunu.glb.gz",
-  "bytes": 54909,
-  "glb_bytes": 376456,
+  "bytes": 55211,
+  "glb_bytes": 411392,
   "assets": [
    "lma_baotangphunu"
   ]
@@ -59,6 +59,7 @@
    "tint": [],
    "note": "Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing)",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q10743287",
@@ -124,15 +125,23 @@
      "file": "lma-hn-baotangphunu.glb.gz",
      "tris": 4344,
      "verts": 8688,
-     "bytes": 54909,
+     "bytes": 55211,
      "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-baotangphunu-l1.glb.gz",
+     "tris": 4032,
+     "verts": 8364,
+     "bytes": 73962,
+     "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-baotangphunu-l2.glb.gz",
      "tris": 1128,
      "verts": 2370,
-     "bytes": 28600,
+     "bytes": 28754,
      "screen": 0.04
     },
     {
@@ -140,7 +149,7 @@
      "file": "lod/lma-hn-baotangphunu-l3.glb.gz",
      "tris": 1056,
      "verts": 2260,
-     "bytes": 28400,
+     "bytes": 28534,
      "screen": 0
     }
    ]

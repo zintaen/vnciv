@@ -1,0 +1,165 @@
+{
+ "pack": {
+  "file": "lma-vn-dalat.glb.gz",
+  "bytes": 25437,
+  "glb_bytes": 109884,
+  "assets": [
+   "lma_gadalat"
+  ]
+ },
+ "assets": {
+  "lma_gadalat": {
+   "pack": "lma-vn-dalat",
+   "size": [
+    32.12,
+    16.1,
+    39.87
+   ],
+   "min": [
+    -16.059,
+    0.0,
+    -19.934
+   ],
+   "foot": [
+    [
+     -15.2,
+     13.5
+    ],
+    [
+     -9.2,
+     3.6
+    ],
+    [
+     -6.5,
+     -0.5
+    ],
+    [
+     -1.8,
+     -7.6
+    ],
+    [
+     -0.4,
+     -9.8
+    ],
+    [
+     6.3,
+     -19.3
+    ],
+    [
+     15.2,
+     -13.5
+    ],
+    [
+     9.2,
+     -3.6
+    ],
+    [
+     6.5,
+     0.5
+    ],
+    [
+     1.8,
+     7.6
+    ],
+    [
+     0.4,
+     9.8
+    ],
+    [
+     -6.3,
+     19.3
+    ]
+   ],
+   "verts": 2231,
+   "tris": 1196,
+   "tint": [],
+   "note": "Ga Đà Lạt: 3-peaked Langbiang Art-Deco station hall, giant gable clock, arched stained glass & moss tiles",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Q3096348",
+    "id": "vn:q3096348",
+    "front": 4.1329,
+    "osm": "relation/17877171",
+    "lon": 108.45445,
+    "lat": 11.94158
+   },
+   "materials": {
+    "gdl_clock": [
+     "#f6f2e4",
+     0.5,
+     0.0,
+     "plain"
+    ],
+    "gdl_gframe": [
+     "#ded8cc",
+     0.55,
+     0.0,
+     "wood"
+    ],
+    "gdl_glass": [
+     "#ffe09a",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "gdl_iron": [
+     "#4c5458",
+     0.42,
+     0.8,
+     "metal"
+    ],
+    "gdl_plinth": [
+     "#bfb7a6",
+     0.86,
+     0.0,
+     "stone"
+    ],
+    "gdl_rail": [
+     "#cfd6da",
+     0.44,
+     0.85,
+     "metal"
+    ],
+    "gdl_tile": [
+     "#e8d6cc",
+     0.56,
+     0.0,
+     "tiles"
+    ],
+    "gdl_trim": [
+     "#f8f4e8",
+     0.68,
+     0.0,
+     "plaster"
+    ],
+    "gdl_wall": [
+     "#f3e3b4",
+     0.8,
+     0.0,
+     "plaster"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_gadalat": {
+   "pack": "lma-vn-dalat",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 22.194,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-dalat.glb.gz",
+     "tris": 1196,
+     "verts": 2231,
+     "bytes": 25437,
+     "screen": 0.25
+    }
+   ]
+  }
+ }
+}

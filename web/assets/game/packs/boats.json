@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "boats.glb.gz",
-  "bytes": 160614,
-  "glb_bytes": 374436,
+  "bytes": 246921,
+  "glb_bytes": 782792,
   "assets": [
    "boat_thung",
    "boat_ghe",
@@ -15,21 +15,22 @@
   "boat_barge": {
    "pack": "boats",
    "size": [
-    6.04,
-    3.96,
+    6.28,
+    6.22,
     26.0
    ],
    "min": [
-    -3.02,
+    -3.14,
     0.0,
     -13.0
    ],
-   "verts": 187,
-   "tris": 198,
+   "verts": 961,
+   "tris": 862,
    "tint": [
     1
    ],
    "note": "sà lan: river sand barge with a stern wheelhouse; paint A = hull",
+   "pbr": true,
    "life": {
     "cls": "boat",
     "regions": [
@@ -68,8 +69,8 @@
     -0.204,
     -6.81
    ],
-   "verts": 3554,
-   "tris": 4208,
+   "verts": 3661,
+   "tris": 4220,
    "tint": [
     1
    ],
@@ -112,8 +113,8 @@
     -0.327,
     -3.232
    ],
-   "verts": 2197,
-   "tris": 1920,
+   "verts": 2241,
+   "tris": 1932,
    "tint": [
     1
    ],
@@ -156,8 +157,8 @@
     -0.112,
     -1.0
    ],
-   "verts": 2385,
-   "tris": 2066,
+   "verts": 2548,
+   "tris": 2126,
    "tint": [],
    "note": "thuyền thúng: a round basket boat 1.9 m across, woven bamboo coated in tar outside, the weave showing inside, a thick bamboo hoop rim, a seat plank and a paddle",
    "pbr": true,
@@ -203,7 +204,7 @@
     -0.4,
     -7.525
    ],
-   "verts": 6070,
+   "verts": 6137,
    "tris": 4992,
    "tint": [
     1
@@ -239,31 +240,39 @@
    "pack": "boats",
    "kind": "kit",
    "class": "vehicle",
-   "radius": 13.371,
+   "radius": 13.563,
    "lods": [
     {
      "level": 0,
      "file": "boats.glb.gz",
-     "tris": 198,
-     "verts": 187,
-     "bytes": 160614,
+     "tris": 862,
+     "verts": 961,
+     "bytes": 246921,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/boats-l1.glb.gz",
-     "tris": 98,
-     "verts": 142,
-     "bytes": 101846,
+     "tris": 430,
+     "verts": 693,
+     "bytes": 174483,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/boats-l2.glb.gz",
-     "tris": 72,
-     "verts": 121,
-     "bytes": 49898,
+     "tris": 172,
+     "verts": 230,
+     "bytes": 84831,
      "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats-l3.glb.gz",
+     "tris": 132,
+     "verts": 198,
+     "bytes": 37510,
+     "screen": 0
     }
    ]
   },
@@ -276,33 +285,33 @@
     {
      "level": 0,
      "file": "boats.glb.gz",
-     "tris": 4208,
-     "verts": 3554,
-     "bytes": 160614,
+     "tris": 4220,
+     "verts": 3661,
+     "bytes": 246921,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/boats-l1.glb.gz",
-     "tris": 2104,
-     "verts": 2063,
-     "bytes": 101846,
+     "tris": 2110,
+     "verts": 2099,
+     "bytes": 174483,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/boats-l2.glb.gz",
-     "tris": 840,
-     "verts": 1094,
-     "bytes": 49898,
+     "tris": 844,
+     "verts": 1130,
+     "bytes": 84831,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/boats-l3.glb.gz",
      "tris": 252,
-     "verts": 417,
-     "bytes": 19863,
+     "verts": 435,
+     "bytes": 37510,
      "screen": 0
     }
    ]
@@ -316,33 +325,33 @@
     {
      "level": 0,
      "file": "boats.glb.gz",
-     "tris": 1920,
-     "verts": 2197,
-     "bytes": 160614,
+     "tris": 1932,
+     "verts": 2241,
+     "bytes": 246921,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/boats-l1.glb.gz",
-     "tris": 960,
-     "verts": 1346,
-     "bytes": 101846,
+     "tris": 966,
+     "verts": 1376,
+     "bytes": 174483,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/boats-l2.glb.gz",
-     "tris": 384,
-     "verts": 690,
-     "bytes": 49898,
+     "tris": 386,
+     "verts": 703,
+     "bytes": 84831,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/boats-l3.glb.gz",
-     "tris": 180,
-     "verts": 394,
-     "bytes": 19863,
+     "tris": 192,
+     "verts": 417,
+     "bytes": 37510,
      "screen": 0
     }
    ]
@@ -356,33 +365,33 @@
     {
      "level": 0,
      "file": "boats.glb.gz",
-     "tris": 2066,
-     "verts": 2385,
-     "bytes": 160614,
+     "tris": 2126,
+     "verts": 2548,
+     "bytes": 246921,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/boats-l1.glb.gz",
-     "tris": 1032,
-     "verts": 1371,
-     "bytes": 101846,
+     "tris": 1062,
+     "verts": 1445,
+     "bytes": 174483,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/boats-l2.glb.gz",
-     "tris": 412,
-     "verts": 640,
-     "bytes": 49898,
+     "tris": 424,
+     "verts": 660,
+     "bytes": 84831,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/boats-l3.glb.gz",
-     "tris": 122,
-     "verts": 247,
-     "bytes": 19863,
+     "tris": 126,
+     "verts": 255,
+     "bytes": 37510,
      "screen": 0
     }
    ]
@@ -397,24 +406,24 @@
      "level": 0,
      "file": "boats.glb.gz",
      "tris": 4992,
-     "verts": 6070,
-     "bytes": 160614,
+     "verts": 6137,
+     "bytes": 246921,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/boats-l1.glb.gz",
      "tris": 2496,
-     "verts": 3132,
-     "bytes": 101846,
+     "verts": 3199,
+     "bytes": 174483,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/boats-l2.glb.gz",
      "tris": 998,
-     "verts": 1327,
-     "bytes": 49898,
+     "verts": 1334,
+     "bytes": 84831,
      "screen": 0.04
     },
     {
@@ -422,7 +431,7 @@
      "file": "lod/boats-l3.glb.gz",
      "tris": 298,
      "verts": 532,
-     "bytes": 19863,
+     "bytes": 37510,
      "screen": 0
     }
    ]

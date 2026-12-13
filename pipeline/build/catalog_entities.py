@@ -84,9 +84,17 @@ TAXONOMY = [
     (r"^(.+)$", "prop", "street", "{0}"),
 ]
 # the chars.json figure that stands in for a map model near the camera (role-play)
-CHAR_MODEL = {"man": "walker_base", "woman": None, "aodai": "walker_aodai", "farmer": "walker_nonla", "vendor": None,
-              "office": "walker_office", "worker": "walker_hivis", "elder": "walker_elderly", "farmer_f": "walker_aobaba",
-              "office_f": None, "rider": "walker_raincoat", "child": "walker_school"}
+CHAR_MODEL = {
+    "man": "walker_base", "woman": None, "aodai": "walker_aodai", "farmer": "walker_nonla", "vendor": None,
+    "office": "walker_office", "worker": "walker_hivis", "elder": "walker_elderly", "farmer_f": "walker_aobaba",
+    "office_f": None, "rider": "walker_raincoat", "child": "walker_school",
+    "vendor_ganh": "vendor_ganh_fruit", "artisan": "artisan_artisan",
+    "monk": "walker_monk", "monk_khmer": "walker_monk_khmer",
+    "tay_f": "walker_tay_f", "cham_f": "walker_cham_f",
+    "student_aodai": "walker_student_aodai", "school_boy": "walker_school_boy",
+    "xeom_driver": "walker_xeom_driver", "hmong_m": "walker_hmong_m", "dao_m": "walker_dao_m",
+    "fisherman": "walker_fisherman", "guard": "walker_guard", "porter": "walker_porter",
+}
 MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehicle": ("driver", [2, 16], ["road"]),
          "vessel": ("sailor", [0.5, 8], ["river", "sea"]), "rail": ("driver", [5, 30], ["rail"]),
          "animal": ("walker", [0.3, 1.5], ["field", "trail"])}
@@ -249,7 +257,7 @@ def char_archetype(cid, c, models):
     return {
         "id": f"person.{cls}.{_slug(cid)}" if not model else None,
         "name": _name(c.get("note"), cid), "domain": "person", "class": cls, "kind": _slug(cid),
-        "visual": {"model": model if model in models else None, "pack": None, "lods": [0, 1, 2], "chars": cid, "sprite": None,
+        "visual": {"model": model if model in models else None, "pack": None, "lods": [0, 1, 2], "chars": cid, "sprite": f"char_{cid}",
                    "stickers": [], "scale": {"true_m": [0.5, round(1.66 * c.get("scale", 1), 2), 0.3], "unit": "m"},
                    "paints": [list(c["paints"])] if c.get("paints") else [], "tint": [1, 2], "tris": c.get("tris", 0)},
         "anim": {"clips": {"idle": "idle_old" if "elder" in cid else "idle", "move": "walk_old" if "elder" in cid else "walk_child" if c.get("role") == "child" else "walk"}, "speed_ref_mps": 1.3},
@@ -291,7 +299,7 @@ def build():
         if model in by_model:  # one source: the rigged figure; the kit model is its far LOD (the 3D crowd past the rigged
             # ring, the 2D sprite), drawn at the figure's height (one height per archetype)
             v = by_model[model]["visual"]
-            v["chars"], v["lod_far"], v["model"] = cid, v["model"], None
+            v["chars"], v["lod_far"], v["model"], v["sprite"] = cid, v["model"], None, f"char_{cid}"
             h0, v["scale"]["true_m"][1] = v["scale"]["true_m"][1], round(1.66 * c.get("scale", 1), 2)
             v["scale"]["lod_k"] = round(v["scale"]["true_m"][1] / h0, 3)  # (the far LOD's scale: its own height → the figure's)
             by_model[model].setdefault("anim", {"clips": {"idle": "idle", "move": "walk"}, "speed_ref_mps": 1.3})

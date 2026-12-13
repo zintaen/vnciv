@@ -1,0 +1,187 @@
+{
+ "pack": {
+  "file": "lma-vn-soctrang.glb.gz",
+  "bytes": 52002,
+  "glb_bytes": 213816,
+  "assets": [
+   "lma_chuakhmer"
+  ]
+ },
+ "assets": {
+  "lma_chuakhmer": {
+   "pack": "lma-vn-soctrang",
+   "size": [
+    36.12,
+    19.85,
+    35.93
+   ],
+   "min": [
+    -17.987,
+    0.0,
+    -17.721
+   ],
+   "foot": [
+    [
+     -13.5,
+     7.7
+    ],
+    [
+     -7.1,
+     -13.9
+    ],
+    [
+     -6.9,
+     -13.9
+    ],
+    [
+     13.4,
+     -7.8
+    ],
+    [
+     13.5,
+     -7.8
+    ],
+    [
+     13.5,
+     -7.6
+    ],
+    [
+     7.1,
+     13.8
+    ],
+    [
+     7.0,
+     13.9
+    ],
+    [
+     6.9,
+     13.9
+    ],
+    [
+     -13.5,
+     7.8
+    ]
+   ],
+   "verts": 4347,
+   "tris": 2836,
+   "tint": [],
+   "note": "Chùa Dơi (Mahatup Pagoda): Khmer Theravada vihara, Naga stairs, triple-tier roof, corner chedi stupas",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Q10748406",
+    "id": "vn:q10748406",
+    "front": 1.2793,
+    "osm": "way/669125230",
+    "lon": 105.9719943,
+    "lat": 9.5788548
+   },
+   "materials": {
+    "kh_gold": [
+     "#edd178",
+     0.3,
+     0.82,
+     "gilt"
+    ],
+    "kh_lamp": [
+     "#ffe49e",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "kh_pave": [
+     "#d2c8b8",
+     0.88,
+     0.0,
+     "paving"
+    ],
+    "kh_relief": [
+     "#f5e8c8",
+     0.58,
+     0.2,
+     "gilt"
+    ],
+    "kh_roof": [
+     "#f0e2d0",
+     0.45,
+     0.0,
+     "tiles"
+    ],
+    "kh_sand": [
+     "#d8d1c2",
+     0.82,
+     0.0,
+     "stone"
+    ],
+    "kh_shut": [
+     "#dce6d8",
+     0.62,
+     0.0,
+     "wood"
+    ],
+    "kh_stone": [
+     "#cbc5b8",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "kh_wall": [
+     "#f2dfae",
+     0.8,
+     0.0,
+     "plaster"
+    ],
+    "kh_wood": [
+     "#784c34",
+     0.72,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_chuakhmer": {
+   "pack": "lma-vn-soctrang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 23.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-soctrang.glb.gz",
+     "tris": 2836,
+     "verts": 4347,
+     "bytes": 52002,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-soctrang-l1.glb.gz",
+     "tris": 1524,
+     "verts": 3119,
+     "bytes": 50519,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-soctrang-l2.glb.gz",
+     "tris": 972,
+     "verts": 2022,
+     "bytes": 34551,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-soctrang-l3.glb.gz",
+     "tris": 132,
+     "verts": 264,
+     "bytes": 5674,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

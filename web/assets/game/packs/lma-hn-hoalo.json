@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hn-hoalo.glb.gz",
-  "bytes": 71521,
+  "bytes": 71676,
   "glb_bytes": 421164,
   "assets": [
    "lma_hoalo"
@@ -175,7 +175,7 @@
      "file": "lma-hn-hoalo.glb.gz",
      "tris": 4430,
      "verts": 8898,
-     "bytes": 71521,
+     "bytes": 71676,
      "screen": 0.25
     },
     {
@@ -183,7 +183,7 @@
      "file": "lod/lma-hn-hoalo-l1.glb.gz",
      "tris": 968,
      "verts": 1553,
-     "bytes": 23515,
+     "bytes": 23565,
      "screen": 0.1
     },
     {
@@ -191,7 +191,7 @@
      "file": "lod/lma-hn-hoalo-l2.glb.gz",
      "tris": 560,
      "verts": 948,
-     "bytes": 13350,
+     "bytes": 13383,
      "screen": 0.04
     },
     {
@@ -199,7 +199,7 @@
      "file": "lod/lma-hn-hoalo-l3.glb.gz",
      "tris": 408,
      "verts": 772,
-     "bytes": 10475,
+     "bytes": 10501,
      "screen": 0
     }
    ]

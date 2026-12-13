@@ -92,8 +92,19 @@ def build():
             print(f"ASSET {pack}/{r['name']}: {len(r['tris'])} tris, size {r['size']}")
         if dry:
             continue
+        for a, r in zip(assets, recs):
+            has_mat_prim = any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            if (r.get("rm") or has_mat_prim or getattr(a, "pbr", False)) and not r.get("rm"):
+                me = col.objects[a.name].data
+                rms = [tuple(a.fc[p.index][3:5]) for p in me.polygons for _ in p.loop_indices] if hasattr(a, "fc") else []
+                if len(rms) != len(r.get("loops", ())):
+                    rms = [(0.8, 0.0)] * len(r["loops"])
+                r["rm"] = rms
+                r.setdefault("attrs", {})["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+            elif r.get("rm"):
+                r.setdefault("attrs", {}).setdefault("_RM", {"componentType": 5121, "normalized": True, "type": "VEC2", "values": r["rm"]})
         tmp = os.path.join(OUT, f"_{pack}.glb")  # noqa: F821
-        raw = write_glb(recs, tmp)  # noqa: F821
+        raw = write_glb(recs, tmp, **trim_glb_resources(recs))  # noqa: F821
         os.remove(tmp)
         gz = gzip.compress(raw, 9, mtime=0)
         with open(os.path.join(OUT, f"{pack}.glb.gz"), "wb") as f:  # noqa: F821
@@ -104,8 +115,9 @@ def build():
         for r in recs:
             n = r["name"]
             _norm(LIFE.get(n))
+            is_pbr = bool(r.get("rm")) or any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
             kit["assets"][n] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
-                                "tint": r["tint"], "note": r["note"], **({"pbr": True} if r.get("rm") else {}),
+                                "tint": r["tint"], "note": r["note"], **({"pbr": True} if is_pbr else {}),
                                 **({"lights": LIGHTS[n]} if n in LIGHTS else {}), **({"plates": PLATES[n]} if n in PLATES else {}),
                                 **({"life": LIFE[n]} if n in LIFE else {})}
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")

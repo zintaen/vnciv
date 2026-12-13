@@ -682,6 +682,498 @@ globalThis.fetch = async (u) => {
     assert.ok(sh.fragmentShader.includes("smoothstep(55.0, 145.0, vWireD)") && sh.fragmentShader.includes("smoothstep(0.24, 0.38, vWireEl)") && !sh.fragmentShader.includes("discard"));
     sd.geometry.dispose(); sd.material.dispose(); wm.dispose(); wr.dispose();
   }
+
+  // 9. M0-C: 1024x1024 World & Roof PBR contracts (detailFiles tiering, MAT.PITCH dual ngoi/ton, MAT.GLASS PBR, world surfaces <= 14 frag inputs, look/shade.js sync)
+  {
+    const { detailFiles, facade } = await import("./world/materials.js");
+    const { twin, sync } = await import("./look/shade.js");
+    const cleanList = detailFiles(true, true);
+    const realList = detailFiles(true, false);
+    assert.ok(cleanList.every(([, k, f]) => k === "albedo" && f.endsWith("_albedo.ktx2")), "clean tier loads albedo-only KTX2");
+    assert.equal(realList.length, 21, "real tier loads 7x3 = 21 PBR textures");
+    for (const n of ["asphalt", "paving", "grass", "tiles", "glass", "roof_ngoi", "roof_ton"]) {
+      for (const k of ["albedo", "normal", "orm"]) assert.ok(realList.some(([rn, rk]) => rn === n && rk === k), `real detailFiles includes ${n}_${k}`);
+    }
+
+    const mainSig = (src, label) => {
+      const start = src.indexOf("fn main(");
+      const end = src.indexOf(") ->", start);
+      assert.ok(start >= 0 && end > start, `${label} must emit fn main(...) ->`);
+      return src.slice(start, end);
+    };
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+
+    // MAT.PITCH dual ngoi/ton WebGL + WebGPU
+    const pitchBase = surfaced(holed(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), "box"), SURF.rooftile, "roof");
+    const pitchStd = twin(pitchBase, true);
+    const pitchSh = {
+      shaderID: "standard",
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {\n#include <color_fragment>\n#include <normal_fragment_maps>\n}",
+    };
+    pitchStd.onBeforeCompile(pitchSh, {});
+    assert.ok(pitchSh.fragmentShader.includes("vSfU.x > 500.0") && pitchSh.fragmentShader.includes("uSfAltAlb"), "MAT.PITCH WebGL dispatches roof_ngoi vs roof_ton via vSfU.x > 500.0");
+    assert.ok(pitchSh.fragmentShader.includes("sfOrm.g") && pitchSh.fragmentShader.includes("sfOrm.b"), "MAT.PITCH WebGL reads ORM roughness and metalness");
+    const pitchInst = new THREE.InstancedMesh(gBase, nodeOf(pitchBase, new THREE.InstancedMesh(gBase, pitchBase, 1)), 1);
+    checkBuild("M0C-pitch-roof", pitchInst);
+    sc.add(pitchInst);
+    const pb = new THREE.WGSLNodeBuilder(pitchInst, makeRenderer(true), sc);
+    pb.material = pitchInst.material; pb.camera = cam; pb.build();
+    const pLocs = mainSig(pb.fragmentShader, "M0C-pitch-roof").match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(pLocs.length > 0 && pLocs.length <= 14, `MAT.PITCH fragment inputs must be <= 14 (got ${pLocs.length})`);
+
+    // MAT.GLASS PBR WebGL + WebGPU
+    const fg = facade("glass", 64, 15);
+    const glassMat = holed(new THREE.MeshStandardMaterial({ vertexColors: true, map: fg.map, emissiveMap: fg.lit, emissive: new Color("#fff"), roughness: 0.22, metalness: 0.45 }), "box");
+    const glassSh = {
+      shaderID: "standard",
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {\n#include <color_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>\n}",
+    };
+    glassMat.onBeforeCompile(glassSh, {});
+    assert.ok(glassSh.fragmentShader.includes("uGlOrm") && glassSh.fragmentShader.includes("uGlNrm"), "MAT.GLASS WebGL binds glass PBR normal+ORM");
+    const glassInst = new THREE.InstancedMesh(gBase, nodeOf(glassMat), 1);
+    checkBuild("M0C-glass", glassInst);
+    sc.add(glassInst);
+    const gb = new THREE.WGSLNodeBuilder(glassInst, makeRenderer(true), sc);
+    gb.material = glassInst.material; gb.camera = cam; gb.build();
+    const gLocs = mainSig(gb.fragmentShader, "M0C-glass").match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(gLocs.length > 0 && gLocs.length <= 14, `MAT.GLASS fragment inputs must be <= 14 (got ${gLocs.length})`);
+
+    // World surfaces (asphalt, paving, grass) WebGPU
+    for (const [label, cls] of [["asphalt", SURF.asphalt], ["paving", SURF.paving], ["grass", SURF.grass]]) {
+      const wm2 = surfaced(new THREE.MeshLambertMaterial({ vertexColors: true }), cls);
+      const mesh2 = new THREE.Mesh(gBase, nodeOf(wm2));
+      checkBuild(`M0C-${label}`, mesh2);
+      sc.add(mesh2);
+      const wb2 = new THREE.WGSLNodeBuilder(mesh2, makeRenderer(true), sc);
+      wb2.material = mesh2.material; wb2.camera = cam; wb2.build();
+      const locs = mainSig(wb2.fragmentShader, `M0C-${label}`).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(locs.length > 0 && locs.length <= 14, `M0C-${label} fragment inputs must be <= 14 (got ${locs.length})`);
+    }
+
+    // look/shade.js sync copies dynamic PBR maps when both sides support them
+    const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const stdTwin = twin(lam, true);
+    lam.normalMap = tex;
+    sync();
+    assert.equal(stdTwin.normalMap, tex, "look/shade.js sync propagates normalMap");
+    pitchBase.dispose(); glassMat.dispose(); fg.map.dispose(); fg.lit.dispose(); lam.dispose();
+  }
+
+  // 10. M1-A: Multi-trim BatchedMesh (lmTrimBatch) floodlight/window sync + WebGPU TSL parity (<= 14 frag inputs, ORM preserved)
+  {
+    const { registered } = await import("./registry.js");
+    const { LM_NIGHT, lmTrimMaterial } = await import("./lmdraw.js");
+    const { RMU, LODU, TRIM_SHEETS } = await import("./assets.js");
+    const A = await import("./assets.js");
+    globalThis.document = undefined;
+    A.configure({ base: WEB.href, fetch: globalThis.fetch });
+    await A.loadPack("lma-hn-cotco_hn");
+    globalThis.document = docMock;
+    const lmSys = registered("scene").find((s) => s.id === "landmarks");
+    const scLm = new Scene(), camLm = new PerspectiveCamera(55, 16 / 9, 0.5, 1000);
+    const hooks = lmSys.build({
+      C: { id: "hn", lmRows: [{ id: 2, name: "Cột cờ Hà Nội", asset: "lma_cotco_hn", x: 0, y: 0 }], landmarks: [], statues: [] },
+      ground: () => 0, ground0: () => 0, scene: scLm, camera: camLm,
+      renderer: { domElement: { clientHeight: 900 }, extensions: { has: () => false } },
+      levelsOn: false, lodTier: "real",
+    });
+    const trimBatchMesh = scLm.children.find((o) => o.name === "lmTrimBatch");
+    assert.ok(trimBatchMesh, "lmTrimBatch BatchedMesh created for trim-sheet landmark");
+    const trimSh = {
+      shaderID: "standard",
+      uniforms: {},
+      vertexShader: "#include <common>\n#include <begin_vertex>\n#include <project_vertex>",
+      fragmentShader: "#include <common>\nvoid main() {\n#include <color_fragment>\n#include <metalnessmap_fragment>\n#include <normal_fragment_maps>\n#include <emissivemap_fragment>\n}",
+    };
+    trimBatchMesh.material.onBeforeCompile(trimSh, {});
+    assert.ok(trimSh.uniforms.uLmN === LM_NIGHT && trimSh.uniforms.uLmBatch?.value, "lmTrimBatch shares LM_NIGHT + uLmBatch");
+    assert.ok(trimSh.fragmentShader.includes("vLmF * diffuseColor.rgb * uLmN"), "lmTrimBatch WebGL applies landmark night floodlight");
+    assert.ok(trimSh.fragmentShader.includes("vLmW") && trimSh.fragmentShader.includes("vLmFade"), "lmTrimBatch WebGL applies night windows + fade");
+    const decls = trimSh.vertexShader.match(/\buniform\s+float\s+uLodRest\b/g) || [];
+    assert.ok(decls.length <= 1, `lmTrimBatch declared uLodRest ${decls.length} times`);
+    hooks.dispose?.();
+
+    const mainSig = (src, label) => {
+      const start = src.indexOf("fn main(");
+      const end = src.indexOf(") ->", start);
+      assert.ok(start >= 0 && end > start, `${label} must emit fn main(...) ->`);
+      return src.slice(start, end);
+    };
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const trimTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    trimTex.needsUpdate = true;
+    const gTrim = gBase.clone();
+    gTrim.setAttribute("tangent", new THREE.BufferAttribute(new Float32Array(nV * 4).fill(1), 4));
+    for (const shName of TRIM_SHEETS) {
+      const srcMat = new THREE.MeshStandardMaterial({
+        name: `${shName}_cutout`, side: THREE.DoubleSide, vertexColors: true,
+        map: trimTex, normalMap: trimTex, roughnessMap: trimTex, metalnessMap: trimTex, aoMap: trimTex, alphaTest: 0.45,
+      });
+      const lmMat = lmTrimMaterial(srcMat, { flood: [1, 0.9, 0.7], windows: true }, 25);
+      lmMat.userData.gm.lod = LODU;
+      const lmBatchObj = new THREE.BatchedMesh(4, nV + 4, gTrim.index.count + 4, nodeOf(lmMat));
+      lmBatchObj.addGeometry(gTrim);
+      checkBuild(`M1A-lmTrim-${shName}`, lmBatchObj);
+      sc.add(lmBatchObj);
+      const wb = new THREE.WGSLNodeBuilder(lmBatchObj, makeRenderer(true), sc);
+      wb.material = lmBatchObj.material; wb.camera = cam; wb.build();
+      const locs = mainSig(wb.fragmentShader, `M1A-lmTrim-${shName}`).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(locs.length > 0 && locs.length <= 14, `M1A-lmTrim-${shName} fragment inputs must be <= 14 (got ${locs.length})`);
+      assert.ok(lmBatchObj.material.roughnessNode === null && lmBatchObj.material.metalnessNode === null, `${shName}: ORM roughnessMap/metalnessMap not overridden by rm fallback`);
+      sc.remove(lmBatchObj);
+      srcMat.dispose(); lmMat.dispose();
+    }
+    // Kit trim material preserves roughnessMap/metalnessMap on WebGPU too
+    const kitTrim = holed(new THREE.MeshStandardMaterial({
+      name: "trim_heritage_cutout", side: THREE.DoubleSide, vertexColors: true,
+      map: trimTex, normalMap: trimTex, roughnessMap: trimTex, metalnessMap: trimTex, aoMap: trimTex, alphaTest: 0.45,
+    }), "kit");
+    kitTrim.userData.gm.rm = RMU;
+    kitTrim.userData.gm.lod = LODU;
+    const kitTrimNode = nodeOf(kitTrim);
+    assert.ok(kitTrimNode.roughnessNode === null && kitTrimNode.metalnessNode === null, "kit trim preserves ORM maps on WebGPU");
+    checkBuild("M1A-kitTrim-heritage", new THREE.InstancedMesh(gTrim, kitTrimNode, 1));
+    kitTrim.dispose();
+  }
+
+  // 11. M2-A: Botanical foliage 2048 PBR (normal/ORM) + 4-layer bark array WebGL & WebGPU shader contract
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { plantMat, kitMaterial, plantDepth, FOL_PBR } = await import("./assets.js");
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const gFol = gBase.clone();
+    gFol.setAttribute("wind", new THREE.BufferAttribute(new Float32Array(nV * 2).fill(0.4), 2));
+    gFol.setAttribute("lodF", new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 48, 59, 0, 0, 48, 59]), 4));
+    const folMat = plantMat(gFol, kitMaterial());
+    assert.ok(folMat.userData.gm.folPbr === FOL_PBR, "fol plantMat attaches FOL_PBR hint");
+    assert.ok(folMat.defines?.KIT_FOL_PBR !== undefined, "fol plantMat enables KIT_FOL_PBR define");
+
+    // WebGL patch compile on Standard (real PBR twin) and plantDepth
+    const shStd = {
+      uniforms: {},
+      defines: { ...folMat.defines },
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+    folMat.onBeforeCompile(shStd, {});
+    assert.ok(shStd.vertexShader.includes("vFolInfo") && shStd.fragmentShader.includes("uBarkAlb") && shStd.fragmentShader.includes("uFolNrm"),
+      "windPatch injects foliage normal/ORM + 4-layer bark PBR on Standard twin");
+    const shDepth = { uniforms: {}, defines: {}, vertexShader: ShaderLib.depth.vertexShader, fragmentShader: ShaderLib.depth.fragmentShader };
+    plantDepth().onBeforeCompile(shDepth, {});
+    assert.ok(!shDepth.fragmentShader.includes("uBarkAlb"), "plantDepth does not bind bark/foliage PBR samplers");
+
+    // WebGPU TSL build check with WGSLNodeBuilder (<= 14 fragment inputs, <= 16 vertex inputs)
+    const folInst = new THREE.InstancedMesh(gFol, nodeOf(folMat), 2);
+    sc.add(folInst);
+    assert.ok(folInst.material.isMeshStandardNodeMaterial, "folPbr promotes plantMat to MeshStandardNodeMaterial");
+    const wb = new THREE.WGSLNodeBuilder(folInst, makeRenderer(true), sc);
+    wb.material = folInst.material; wb.camera = cam; wb.build();
+    const sIdx = wb.fragmentShader.indexOf("fn main("), eIdx = wb.fragmentShader.indexOf(") ->", sIdx);
+    assert.ok(sIdx >= 0 && eIdx > sIdx, "M2A-folPbr must emit fn main(...) ->");
+    const fragLocs = wb.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(fragLocs.length > 0 && fragLocs.length <= 14, `M2A-folPbr fragment inputs must be <= 14 (got ${fragLocs.length})`);
+    assert.ok(wb.fragmentShader.includes("texture_2d_array") && wb.fragmentShader.includes("texture_2d<"),
+      "M2A-folPbr WGSL emits 2d_array (bark) + 2d (foliage) texture bindings");
+    sc.remove(folInst);
+  }
+
+  // 12. M3-A: Character 4x4 fabric atlas + 4-set face TSL parity (<= 14 fragment inputs) & persona privacy check
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { FIELDS } = await import("./npc/persona.js");
+    assert.ok(!("gender" in FIELDS) && !Object.values(FIELDS).includes("gender"), "npc/persona.js must never store or transmit gender");
+    const { createRenderer } = await import("./gpu.js");
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const dummy = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    dummy.needsUpdate = true;
+    const tex = {
+      tSkin: { value: dummy }, tSkinN: { value: dummy }, tFab: { value: dummy }, tFabN: { value: dummy },
+      tCloth: { value: dummy }, tClothN: { value: dummy }, tHair: { value: dummy }, uOn: { value: 1 },
+      tFace: { value: dummy }, tFaceN: { value: dummy }, uFace: { value: 1 },
+    };
+    const faceTex = { tFace: { value: dummy }, tFaceN: { value: dummy }, uFace: { value: 1 } };
+    const charSrc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+    charSrc.userData.gm = { char: { mode: "face", tex, faceTex, quality: "real" } };
+    const gChar = gBase.clone();
+    gChar.setAttribute("mat", new THREE.BufferAttribute(new Float32Array(nV).fill(1), 1));
+    gChar.setAttribute("_fab", new THREE.BufferAttribute(new Float32Array(nV).fill(9), 1));
+    const charMesh = new THREE.Mesh(gChar, nodeOf(charSrc));
+    sc.add(charMesh);
+    const wb = new THREE.WGSLNodeBuilder(charMesh, makeRenderer(true), sc);
+    wb.material = charMesh.material; wb.camera = cam; wb.build();
+    const sIdx = wb.fragmentShader.indexOf("fn main("), eIdx = wb.fragmentShader.indexOf(") ->", sIdx);
+    assert.ok(sIdx >= 0 && eIdx > sIdx, "M3A-charFace must emit fn main(...) ->");
+    const fragLocs = wb.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(fragLocs.length > 0 && fragLocs.length <= 14, `M3A-charFace fragment inputs must be <= 14 (got ${fragLocs.length})`);
+    sc.remove(charMesh);
+    charSrc.dispose();
+  }
+
+  // 13. M4-B: Water reflection/rain-ripple + Wet road puddle PBR + Cultural VFX (smoke/flags/lanterns) WebGL & WebGPU parity (<= 14 frag inputs)
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { waterMat, RAINU } = await import("./world/materials.js");
+    const { RAINU: SKY_RAINU } = await import("./systems/sky.js");
+    const { twin } = await import("./look/shade.js");
+    assert.strictEqual(RAINU, SKY_RAINU, "sky.js re-exports shared RAINU");
+
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const checkWgsl = (obj, label) => {
+      sc.add(obj);
+      const wb = new THREE.WGSLNodeBuilder(obj, makeRenderer(true), sc);
+      wb.material = obj.material; wb.camera = cam; wb.build();
+      const sIdx = wb.fragmentShader.indexOf("fn main("), eIdx = wb.fragmentShader.indexOf(") ->", sIdx);
+      assert.ok(sIdx >= 0 && eIdx > sIdx, `${label} must emit fn main(...) ->`);
+      const locs = wb.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(locs.length > 0 && locs.length <= 14, `${label} fragment inputs must be <= 14 (got ${locs.length})`);
+      sc.remove(obj);
+      return wb;
+    };
+
+    // Water reflection + circular raindrop ripples
+    const wm = waterMat();
+    assert.ok(wm.uniforms.uRain === RAINU.uRain && wm.uniforms.skyMid, "waterMat exposes uRain + skyMid uniforms");
+    assert.ok(wm.fragmentShader.includes("wRainRing") && wm.fragmentShader.includes("ng = smoothstep(0.45, 1.0, glow)"), "waterMat WebGL keeps night damp + raindrop ripples");
+    checkWgsl(new THREE.Mesh(gBase, nodeOf(wm)), "M4B-water");
+    wm.dispose();
+
+    // Wet road (asphalt & paving) WebGL + WebGPU <= 14 frag inputs
+    for (const [cls, label] of [[SURF.asphalt, "asphalt"], [SURF.paving, "paving"]]) {
+      const roadBase = surfaced(new THREE.MeshLambertMaterial({ vertexColors: true }), cls, "flat");
+      const roadStd = twin(roadBase, true);
+      const sh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+      roadStd.onBeforeCompile(sh, {});
+      assert.ok(sh.uniforms.uWet === RAINU.uWet && sh.uniforms.uRain === RAINU.uRain, `${label}: surfaced binds RAINU uniforms`);
+      assert.ok(sh.fragmentShader.includes("sfPud") && sh.fragmentShader.includes("0.68"), `${label}: wet road puddle darkening & roughness drop`);
+      checkWgsl(new THREE.Mesh(gBase, nodeOf(roadStd)), `M4B-wet-${label}`);
+      roadBase.dispose();
+    }
+
+    // VFX materials (smoke / flag / lantern) WebGPU node parity
+    const gSmoke = gBase.clone(); gSmoke.setAttribute("aSeed", new THREE.InstancedBufferAttribute(new Float32Array(8), 4));
+    const mSmoke = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_smoke", uTime: { value: 0 }, uWindStrength: { value: 1 } } }, transparent: true });
+    checkWgsl(new THREE.InstancedMesh(gSmoke, nodeOf(mSmoke), 2), "M4B-vfx-smoke");
+
+    const gFlag = gBase.clone(); gFlag.setAttribute("aFlag", new THREE.InstancedBufferAttribute(new Float32Array(8), 4));
+    const mFlag = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_flag", uWindTime: { value: 0 }, uWindStrength: { value: 1 } } }, side: THREE.DoubleSide });
+    const wbFlag = checkWgsl(new THREE.InstancedMesh(gFlag, nodeOf(mFlag), 2), "M4B-vfx-flag");
+    assert.ok(wbFlag.fragmentShader.includes("0.80901699") && wbFlag.fragmentShader.includes("0.381966"), "vfx_flag WGSL emits 5-point star5 SDF");
+    {
+      const dispAt = wbFlag.vertexShader.indexOf("positionLocal.z ="), instAt = wbFlag.vertexShader.indexOf("instanceIndex ] * vec4");
+      assert.ok(dispAt >= 0 && instAt > dispAt, "vfx_flag displaces positionLocal in local space before instanceMatrix");
+    }
+
+    const gLant = gBase.clone();
+    gLant.setAttribute("aLanternCol", new THREE.InstancedBufferAttribute(new Float32Array(6).fill(1), 3));
+    gLant.setAttribute("aPhase", new THREE.InstancedBufferAttribute(new Float32Array(2), 1));
+    const mLant = new THREE.ShaderMaterial({ userData: { gm: { kind: "vfx_lantern", uWindTime: { value: 0 }, uWindStrength: { value: 1 }, uLamps: { value: 1 } } } });
+    const wbLant = checkWgsl(new THREE.InstancedMesh(gLant, nodeOf(mLant), 2), "M4B-vfx-lantern");
+    {
+      const dispAt = wbLant.vertexShader.indexOf("positionLocal.x ="), instAt = wbLant.vertexShader.indexOf("instanceIndex ] * vec4");
+      assert.ok(dispAt >= 0 && instAt > dispAt, "vfx_lantern displaces positionLocal in local space before instanceMatrix");
+    }
+  }
+
+  // 14. Stage 3 R1: WebGL shader compile/identifier contracts (vfx_smoke/flag/lantern, windPatch ±map, fol alphaTest, clutter sign TSL, twin clone safety)
+  {
+    const { ShaderLib, ShaderChunk } = await import("../../vendor/three/three.module.js");
+    const { registered } = await import("./registry.js");
+    const { plantMat, FOL_PBR } = await import("./assets.js");
+    const { twin } = await import("./look/shade.js");
+    const { preserveGm } = await import("./detail/mask.js");
+    await import("./systems/vfx.js");
+
+    const expandChunks = (src, depth = 0) => depth > 8 ? src : src.replace(/#include\s+<([^>]+)>/g, (_, k) => expandChunks(ShaderChunk[k] || "", depth + 1));
+    const stripInactiveUseMap = (src, hasMap, hasKitImp = false) => {
+      // Evaluate #ifdef USE_MAP / #if defined(...USE_MAP...) blocks cleanly so unguarded vMapUv / _folLeaf references fail
+      const lines = src.split("\n"), out = [], stack = [];
+      for (const ln of lines) {
+        const t = ln.trim();
+        if (/^#(if|ifdef|ifndef)\b/.test(t)) {
+          let active = true;
+          if (t.includes("USE_MAP") && !hasMap) active = false;
+          if (t.includes("KIT_IMP") && !hasKitImp) active = false;
+          if (/^#ifndef\s+USE_MAP\b/.test(t)) active = !hasMap;
+          stack.push({ active, keepDirective: !t.includes("USE_MAP") && !t.includes("KIT_IMP") });
+          if (stack.at(-1).keepDirective && stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (/^#elif\b/.test(t) && stack.length) {
+          const top = stack.at(-1);
+          if (!top.keepDirective) {
+            let active = true;
+            if (t.includes("USE_MAP") && !hasMap) active = false;
+            if (t.includes("KIT_IMP") && !hasKitImp) active = false;
+            top.active = !top.active && active;
+          } else if (stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (/^#else\b/.test(t) && stack.length) {
+          const top = stack.at(-1);
+          if (!top.keepDirective) top.active = !top.active;
+          else if (stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (/^#endif\b/.test(t) && stack.length) {
+          const top = stack.pop();
+          if (top.keepDirective && stack.every((x) => x.active)) out.push(ln);
+          continue;
+        }
+        if (stack.every((x) => x.active)) out.push(ln);
+      }
+      return out.join("\n");
+    };
+
+    // 14a. vfx.js builds smoke, flag, and Hội An Chùa Cầu lanterns (even when landmark has scene: null & map coords)
+    const vfxSys = registered("scene").find((s) => s.id === "vfx");
+    assert.ok(vfxSys, "vfx system registered");
+    const vfxScene = new THREE.Scene();
+    const vfxHooks = vfxSys.build({
+      C: {
+        id: "dn",
+        map: { x: 5391.87, y: 4273.54 },
+        lmRows: [{ name: "Chùa Thiên Mụ", asset: "pagoda_tiered", x: 10, y: 20 }],
+        places: [],
+        reg: {
+          landmarks: [
+            { id: "vn:q1091054", name: "Chùa Cầu", scene: null, tier: "A", asset: "lma_chuacau", wd: "Q1091054", x: 0, y: 0, map: [5445.6056, 4375.65697] },
+          ],
+        },
+      },
+      ground: () => 0,
+      scene: vfxScene,
+      bgeo: { kit: [] },
+    });
+    const vfxMats = vfxScene.children.map((c) => c.material).filter((m) => m?.isShaderMaterial);
+    assert.equal(vfxMats.length, 3, "vfx builds smoke, flag, and Chùa Cầu lantern ShaderMaterials");
+    for (const m of vfxMats) {
+      const vs = expandChunks(m.vertexShader), fs = expandChunks(m.fragmentShader);
+      assert.ok(!vs.includes("cameraViewMatrix") && !fs.includes("cameraViewMatrix"), `${m.userData.gm.kind}: must use viewMatrix, not cameraViewMatrix`);
+      const vVars = [...vs.matchAll(/\bvarying\s+\w+\s+(\w+)\s*;/g)].map((x) => x[1]);
+      for (const [, fVar] of fs.matchAll(/\bvarying\s+\w+\s+(\w+)\s*;/g)) {
+        assert.ok(vVars.includes(fVar), `${m.userData.gm.kind}: varying ${fVar} declared in fragmentShader must exist in vertexShader`);
+      }
+      for (const [, uName] of (vs + "\n" + fs).matchAll(/\buniform\s+\w+\s+(\w+)\s*;/g)) {
+        if (!uName.startsWith("fog")) assert.ok(uName in m.uniforms, `${m.userData.gm.kind}: uniform ${uName} bound`);
+      }
+    }
+    vfxHooks.dispose?.();
+
+    // 14b. windPatch on holed MeshLambertMaterial (like flora.js tmat) without map vs with map, and MeshStandardMaterial twin
+    const floraBase = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // Emulate world/materials.js holed() injecting vViewPosition in fragmentShader before windPatch chains on
+    floraBase.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\nfloat _hole = length(vViewPosition);"); };
+    floraBase.customProgramCacheKey = () => "holed";
+    const gWind = gBase.clone();
+    gWind.setAttribute("wind", new THREE.BufferAttribute(new Float32Array(nV * 2).fill(0.4), 2));
+    const floraWind = plantMat(gWind, floraBase);
+    assert.equal(floraWind.map, null, "before async foliage texture loads, floraWind.map starts null (USE_MAP undefined)");
+
+    for (const [libKey, hasMap] of [["lambert", false], ["lambert", true], ["standard", false], ["standard", true]]) {
+      const sh = {
+        uniforms: {},
+        defines: { ...floraWind.defines },
+        vertexShader: ShaderLib[libKey].vertexShader,
+        fragmentShader: ShaderLib[libKey].fragmentShader,
+      };
+      floraWind.onBeforeCompile(sh, {});
+      const fsExp = stripInactiveUseMap(expandChunks(sh.fragmentShader), hasMap);
+      if (!hasMap) {
+        assert.ok(!fsExp.includes("vMapUv"), `${libKey} (no map): windPatch must not reference vMapUv outside #ifdef USE_MAP`);
+        assert.ok(!fsExp.includes("_folLeaf") && !fsExp.includes("_folBark"), `${libKey} (no map): windPatch must not reference _folLeaf/_folBark outside #ifdef USE_MAP`);
+      } else {
+        assert.ok(fsExp.includes("float _folLeaf"), `${libKey} (with map): windPatch declares _folLeaf inside USE_MAP`);
+        if (libKey === "standard") assert.ok(fsExp.includes("roughnessFactor = clamp(_fOrm.g"), "standard (with map): windPatch updates roughnessFactor");
+        assert.ok(fsExp.includes("uFolNrm"), `${libKey} (with map): windPatch applies uFolNrm`);
+      }
+    }
+
+    // 14c. plantMat on a shade.js twin with CompressedTexture in FOL_PBR must never warn 'Unable to serialize Texture'
+    const prevNrm = FOL_PBR.uFolNrm.value;
+    const prevWarn = console.warn;
+    const warns = [];
+    console.warn = (...a) => warns.push(a.join(" "));
+    try {
+      FOL_PBR.uFolNrm.value = new THREE.CompressedTexture([], 4, 4);
+      const pmTwin = twin(floraWind, true);
+      const reused = plantMat(gWind, pmTwin);
+      assert.strictEqual(reused, pmTwin, "plantMat recognizes existing wind twin without redundant cloning");
+      const forced = plantMat(gWind, Object.assign(new THREE.MeshStandardMaterial(), { userData: { realMap: new THREE.CompressedTexture([], 4, 4) } }));
+      assert.ok(forced.userData?.gm?.wind, "plantMat cleanly clones non-preserveGm material with Texture userData");
+      assert.ok(!warns.some((w) => w.includes("Unable to serialize Texture")), `unexpected Texture serialization warning: ${warns.join("; ")}`);
+    } finally {
+      console.warn = prevWarn;
+      FOL_PBR.uFolNrm.value = prevNrm;
+    }
+
+    // 14d. gpu.js lazy foliage alphaTest maskNode (map still null) & clutter sign TSL (gm.sign)
+    const folNoMapNode = nodeOf(floraWind);
+    assert.ok(folNoMapNode.maskNode !== null, "gpu.js keeps foliage alphaTest maskNode even before lazy map loads");
+
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const signTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    signTex.needsUpdate = true;
+    const signMat = preserveGm(new THREE.MeshLambertMaterial({
+      map: signTex, emissiveMap: signTex, emissive: new THREE.Color("#ffffff"), emissiveIntensity: 0, vertexColors: true,
+      userData: { gm: { sign: true } },
+    }));
+    const gSign = gBase.clone();
+    gSign.setAttribute("aFace", new THREE.BufferAttribute(new Float32Array(nV).fill(1), 1));
+    gSign.setAttribute("sgR", new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 1, 1, 0, 0, 1, 1]), 4));
+    const signInst = new THREE.InstancedMesh(nodeOf ? gSign : gSign, nodeOf(signMat), 2);
+    sc.add(signInst);
+    const wbSign = new THREE.WGSLNodeBuilder(signInst, makeRenderer(true), sc);
+    wbSign.material = signInst.material; wbSign.camera = cam; wbSign.build();
+    const sIdx = wbSign.fragmentShader.indexOf("fn main("), eIdx = wbSign.fragmentShader.indexOf(") ->", sIdx);
+    const signLocs = wbSign.fragmentShader.slice(sIdx, eIdx).match(/@location\(\s*\d+\s*\)/g) || [];
+    assert.ok(signLocs.length > 0 && signLocs.length <= 14, `clutter sign WGSL fragment inputs <= 14 (got ${signLocs.length})`);
+    sc.remove(signInst);
+    signMat.dispose();
+
+    // 14e. Async Chùa Cầu lantern placement even after addFrontLanterns() saturates street fronts (with real dn frame projection)
+    const { configure: cfgCities } = await import("./cities.js");
+    cfgCities({ base: WEB.href, fetch: globalThis.fetch, search: "", host: "localhost" });
+    const dnJson = JSON.parse(readF(new URL("data/game/dn.json", WEB)).toString());
+    const dnScene = new THREE.Scene();
+    const fullFronts = Array.from({ length: 120 }, (_, i) => ({
+      ax: i * 10, ay: 0, bx: i * 10 + 7, by: 0, h: 6, g: 0, style: "house_phoco",
+    }));
+    let surfH = 0;
+    const dnHooks = vfxSys.build({
+      C: { id: "dn", map: dnJson.map, origin: dnJson.origin, half_m: dnJson.half_m, lmRows: [], places: [] },
+      ground: () => 0,
+      surface: () => surfH,
+      scene: dnScene,
+      bgeo: { kit: fullFronts },
+    });
+    // Wait for async loadLandmarks() inside vfx.js to resolve and rebuild vfxLanterns
+    await new Promise((r) => setTimeout(r, 40));
+    const vfxLant = dnScene.getObjectByName("vfxLanterns");
+    assert.ok(vfxLant && vfxLant.count <= 360, `dn vfxLanterns created with capped count (${vfxLant?.count})`);
+    const ccX = 10568.12, ccY = -20458.43;
+    const m4 = new THREE.Matrix4(), p3 = new THREE.Vector3();
+    let nearChuaCau = 0;
+    for (let i = 0; i < vfxLant.count; i++) {
+      vfxLant.getMatrixAt(i, m4); p3.setFromMatrixPosition(m4);
+      if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) nearChuaCau++;
+    }
+    assert.ok(nearChuaCau >= 20, `async Chùa Cầu must place >= 20 lanterns within 20 m of frame-projected [10568.1, -20458.4] (got ${nearChuaCau})`);
+    // Simulate player moving off-square to Chùa Cầu before stream terrain pumps, then terrain rising to 5.02 m
+    dnHooks.follow?.(ccX, ccY);
+    surfH = 5.02;
+    dnHooks.update?.(1.0);
+    let minCcY = Infinity;
+    for (let i = 0; i < vfxLant.count; i++) {
+      vfxLant.getMatrixAt(i, m4); p3.setFromMatrixPosition(m4);
+      if (Math.hypot(p3.x - ccX, -p3.z - ccY) < 20) minCcY = Math.min(minCcY, p3.y);
+    }
+    assert.ok(minCcY >= 7.5, `Chùa Cầu lantern Y must resync above 5.02 m bridge surface via follow/update (got ${minCcY})`);
+    dnHooks.dispose?.();
+  }
 }
 
 console.log("shader_contracts ok");

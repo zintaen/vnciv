@@ -3,17 +3,42 @@
 import { ConeGeometry } from "../../../vendor/three/three.module.js";
 import { archetypesOf, slotOf, visualOf } from "../../../core/entities.js";
 import { register } from "../registry.js";
-import { vehicleAt } from "../logic.js";
+import { along, vehicleAt } from "../logic.js";
 import { getAsset, needLevel } from "../assets.js";
 import { track } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, out3, M, merge, tinted, instanced, paint } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { boatPlan, scheduledAt, vnMin } from "../world/place.js";
 
+function planMoored(boats, wet, max = 16) {
+  const out = [], q = [0, 0, 0];
+  for (const b of boats) {
+    if (!b.p || out.length >= max) continue;
+    for (let f = 0.2; f <= 0.85 && out.length < max; f += 0.32) {
+      along(b.p, b.p.len * f, q);
+      const nx = Math.sin(q[2]), ny = -Math.cos(q[2]);
+      for (const sgn of [1, -1]) {
+        let d = 2;
+        while (d < 90 && wet(q[0] + nx * sgn * d, q[1] + ny * sgn * d)) d += 2;
+        if (d > 4 && d < 90) {
+          const x = q[0] + nx * sgn * (d - 2.2), y = q[1] + ny * sgn * (d - 2.2);
+          if (wet(x, y) && out.every((o) => Math.hypot(o.x - x, o.y - y) > 40)) {
+            out.push({ id: `boat${out.length}`, kind: out.length % 4 === 3 ? "boat_motor" : "xuong", x, y, h: q[2] });
+            break;
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
 register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
   const { C, occ, sp, sched, scene, ground0, railG } = w;
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
   const boats = occ ? [] : [...boatPlan(C, sp), ...sched.filter((o) => o.kind === "ferry").map((o) => ({ sched: o }))]; // (world/place.js: river boats where the water is wide enough, ferries by their timetable)
+  const dockedBoats = occ ? [] : planMoored(boats, (x, y) => sp.wet(x, y));
+  if (sp) sp.dockedBoats = dockedBoats;
   const catalogVessels = () => {
     const sl = slotOf("vessel", "river"), arch = archetypesOf("vessel");
     if (!arch.length) return [];
@@ -32,7 +57,7 @@ register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
   carM.count = trains.length * CARS; carM.frustumCulled = false; scene.add(carM);
   trains.forEach((o, i) => { for (let c = 0; c < CARS; c++) paint(carM, i * CARS + c, o.kind === "metro" ? "#f4f6f7" : "#f0ece2", o.kind === "metro" ? "#2e86c1" : "#1e5e3a"); });
   w.sched = null; // (the timetables are the boats' and trains' now)
-  Object.assign(w, { boats, trains });
+  Object.assign(w, { boats, dockedBoats, trains });
   return {
     update(t) {
       boats.forEach((b, i) => {

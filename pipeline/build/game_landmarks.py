@@ -44,7 +44,17 @@ BONUS = {"world_heritage": 40, "wonder": 30, "special_relic": 20, "passport": 10
 # places no list names but the role-play models (tools/blender/lm): (name, name_en, Wikidata, lon, lat, state) at the
 # OSM feature carrying that Wikidata tag (way/205794912, way/631074476)
 CURATED = [("Chùa Thiên Mụ", "Thiên Mụ Pagoda", "Q975568", 107.54503, 16.45239, "HUE"),
-           ("Chùa Cầu", "Japanese Covered Bridge", "Q1091054", 108.32603, 15.87715, "DNA")]
+           ("Chùa Cầu", "Japanese Covered Bridge", "Q1091054", 108.32603, 15.87715, "DNA"),
+           ("Cầu Cần Thơ", "Cần Thơ Bridge", None, 105.81214, 10.03445, "CTH"),
+           ("Chợ nổi Cái Răng", "Cái Răng Floating Market", None, 105.74501, 10.00316, "CTH"),
+           ("Nhà rông Kon Klor", "Kon Klor Communal House", None, 108.03442, 14.34824, "QNG"),
+           ("Nhà thờ chính tòa Kon Tum", "Kon Tum Wooden Cathedral", None, 108.01321, 14.34508, "QNG"),
+           ("Ga Đà Lạt", "Đà Lạt Railway Station", "Q3096348", 108.45445, 11.94158, "LDO"),
+           ("Nhà hát Lớn Hải Phòng", "Haiphong Opera House", "Q5639462", 106.68182, 20.85750, "HPH"),
+           ("Nhà thờ đá Sa Pa", "Sa Pa Stone Church", None, 103.84228, 22.33512, "LCA"),
+           ("Tòa Thánh Tây Ninh", "Tây Ninh Holy See", "Q10831162", 106.13349, 11.30387, "TNI"),
+           ("Hải đăng Kê Gà", "Kê Gà Lighthouse", None, 107.99158, 10.69529, "LDO"),
+           ("Nhà giàn DK1", "DK1 Offshore Platform", None, 110.65000, 8.15000, "HCM")]
 BONUS_TEXT = ("fame = the number of Wikipedia language editions with an article on the place (Wikidata sitelinks, "
               "read {date}; 0 when no Wikidata item is known) + {world_heritage} if it is (a component of) a UNESCO World "
               "Heritage site in wonders.json + {wonder} if it is one of wonders.json's curated landmarks + "
@@ -66,7 +76,7 @@ STRUCT_TAGS = {
     "bridge:structure": None, "wikidata": None,
 }
 NOT_STRUCT = re.compile(r"^(Vườn quốc gia|Vịnh|Hang|Động|Núi|Đảo|Hồ|Sông|Bãi|Biển|Đại học|Trường|Khu bảo tồn|Rừng|"
-                        r"Công viên|Ga |Bến xe|Bệnh viện|Sân bay|Phố đi bộ)", re.I)
+                        r"Công viên|Ga (?!Đà Lạt\b)|Bến xe|Bệnh viện|Sân bay|Phố đi bộ)", re.I)
 NAT_KINDS = {"natural"}
 
 
@@ -536,9 +546,10 @@ def _dist(a, b):
 # --- types (the parametric templates; also the worship rules of sacred.json) -------------------------------------------
 CHAMPA = {"QTR", "HUE", "DNA", "QNG", "GLA", "DLA", "KHO", "LDO"}
 TYPE_NAMES = [  # (template, name regex on the folded name)
-    ("khmer", r"^(chua|wat|vat)\b.*\b(khmer|kh'mer)|\bsomrong|\bxiem can\b|\bang\b"),
+    ("khmer", r"^(chua|wat|vat)\b.*\b(khmer|kh'mer)|\bsomrong|\bxiem can\b|\bang\b|\bchua doi\b"),
     ("cham_tower", r"^(thap|po )\b.*\b(po|cham|ba|nhan|banh it|doi|duong long|hoa lai|my son|cham)\b|^thap ba ponagar"),
     ("flag_tower", r"^cot co\b"),
+    ("tower", r"^(hai dang|nha gian)\b"),
     ("church", r"^(nha tho|giao xu|giao ho|nha nguyen|dan vien|thanh duong(?! hoi giao)|hoi thanh|vuong cung thanh duong|"
                r"cathedral|church)"),
     ("caodai", r"^(thanh that|toa thanh|dien tho phat mau)"),
@@ -681,6 +692,12 @@ def scene_items(s, raw, keep=frozenset()):
             if hold:
                 b = min(hold, key=lambda b: abs(ring_area(b["ring"])))
                 parts = [p for p in near(x, y) if p["part"] and inside(b["ring"], *p["c"])] or [b]
+            elif t.get("wikidata") == "Q3096348":  # Ga Đà Lạt node sits beside the station hall way
+                st = [(math.dist(b["c"], (x, y)), b) for b in near(x, y, 2)
+                      if not b["part"] and b["tags"].get("building") == "train_station"]
+                if st:
+                    b = min(st, key=lambda p: p[0])[1]
+                    ring, (x, y), parts = b["ring"], b["c"], [b]
         out.append(dict(name=name, name_en=t.get("name:en"), tags=t, osm=f["osm"], ring=ring, x=x, y=y, parts=parts,
                         line=line if f.get("line") else None,
                         wd=t.get("wikidata") if re.match(r"^Q\d+$", t.get("wikidata", "")) else None,
@@ -892,7 +909,9 @@ def placement_issues(r, roads, rail, water, model=None):
 def kit_models():
     """{(scene or None, wd or name): [(asset, landmark)]} from kit.json assets that carry a "landmark" key
     (tools/blender/vnkit_lm.py; scene None: a place outside the scenes, landmark carrying osm, lon, lat, front)."""
-    p = ROOT / "web/assets/game/kit.json"
+    import os
+    from pathlib import Path
+    p = Path(os.environ.get("VN_KIT_JSON", ROOT / "web/assets/game/kit.json"))
     kit = json.loads(p.read_text()) if p.exists() else {"assets": {}}
     out = {}
     for n, a in sorted(kit["assets"].items()):
@@ -941,6 +960,7 @@ def build():
             c["wd"] = by_title(c["title"], c["lon"], c["lat"], 5000)
     nat = merge_candidates([dict(c, src=" + ".join(c.pop("srcs"))) for c in nat])
     models = kit_models()
+    country_wds = {c[2] for c in CURATED if c[2]}
     entries, used = [], set()
     for s in sc:
         items = per[s["id"]]
@@ -950,7 +970,8 @@ def build():
             if not o["wd"]:
                 wp = o["wp"] or ""
                 o["wd"] = by_title(wp[3:] if wp.startswith("vi:") else o["name"], lon, lat, 1000)
-        items = per[s["id"]] = merge_same_item(items)
+        items = per[s["id"]] = [o for o in merge_same_item(items)
+                                if not (s["id"] not in ("dn", "hcm", "hn") and o["wd"] in country_wds)]
         # a list item joins one feature: the one with its Wikidata item, else the nearest of the same name
         hits = {}
         for k, c in enumerate(nat):

@@ -102,6 +102,7 @@ def mat_add(name, hexc, rough, metal, surf=None):
 
 
 from vnkit_lib import trim_glb_resources  # noqa: E402
+from vnkit_trim import resolve_band  # noqa: E402
 
 
 class LmAsset(Asset):  # noqa: F821
@@ -114,14 +115,20 @@ class LmAsset(Asset):  # noqa: F821
             USED.setdefault(self.name, set()).add(col)
             code = SURF[surf_of(col)]
             col = MAT[col][0]
+        elif kw.get("trim") is not None:
+            tr = kw["trim"]
+            band = tr["band"] if isinstance(tr, dict) else tr
+            sh = tr.get("sheet", kw.get("sheet")) if isinstance(tr, dict) else kw.get("sheet")
+            _, _, binfo = resolve_band(band, sheet=sh)
+            code = SURF.get(binfo["surf"], 0)
         n0 = len(self.F)
         super().add(part, col, m, 2 * code / 15, flat, bev, **kw)
         self.__dict__.setdefault("fm", []).append((n0, len(self.F), name))
         return self
 
-    def add_trim(self, part, col, trim, m=None, flat=False, bev=0.0, mat=None, tile=None):
-        """Add a part with Architectural Trim Sheet UVs (`trim` band from vnkit_trim.BANDS) while preserving SURF."""
-        return self.add(part, col, m=m, flat=flat, bev=bev, trim=trim, mat=mat, tile=tile)
+    def add_trim(self, part, col, trim, m=None, flat=False, bev=0.0, mat=None, tile=None, sheet=None):
+        """Add a part with Architectural Trim Sheet UVs (`trim` band from vnkit_trim, optional `sheet`) while preserving SURF."""
+        return self.add(part, col, m=m, flat=flat, bev=bev, trim=trim, mat=mat, tile=tile, sheet=sheet)
 
     def plate(self, pts, col):
         """One flat face (three-space points in order, its front counter-clockwise) of material col, as it is."""
@@ -465,6 +472,36 @@ def build():
             recs.append(r)
         if prev:
             continue
+        by_hex = {v[0]: k for k, v in MAT.items()}
+        for A, r in zip(assets, recs):
+            has_mat_prim = any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            if r.get("rm") or has_mat_prim or getattr(A, "pbr", False):
+                names = [by_hex.get("#%02x%02x%02x" % tuple(round(x * 255) for x in c[:3]), "other") for c in A.fc]
+                for i0, i1, nm in getattr(A, "fm", []):
+                    names[i0:i1] = [nm] * (i1 - i0)
+                ob = col.objects[A.name]
+                existing_rm = r.get("rm")
+                fuv = getattr(A, "fuv", ())
+                rms = []
+                idx = 0
+                for p in ob.data.polygons:
+                    pi = p.index
+                    is_trim = pi < len(fuv) and fuv[pi] is not None
+                    nm = names[pi] if pi < len(names) else "other"
+                    for _ in p.loop_indices:
+                        if is_trim and existing_rm and idx < len(existing_rm):
+                            rms.append(existing_rm[idx])
+                        elif nm in MAT:
+                            rms.append(tuple(MAT[nm][1:3]))
+                        elif existing_rm and idx < len(existing_rm):
+                            rms.append(existing_rm[idx])
+                        else:
+                            rms.append((0.8, 0.0))
+                        idx += 1
+                if len(rms) != len(r.get("loops", ())):
+                    rms = [(0.8, 0.0)] * len(r["loops"])
+                r["rm"] = rms
+                r.setdefault("attrs", {})["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
         tmp = os.path.join(OUT, f"_{pack}.glb")  # noqa: F821
         raw = write_glb(recs, tmp, **trim_glb_resources(recs))  # noqa: F821
         os.remove(tmp)
@@ -485,8 +522,9 @@ def build():
                                    **({"site": [m["site"][0], round(m["site"][1], 1)]} if m["site"] else {}),
                                    **({"trees": [[round(x, 2), round(y, 2), round(z, 2), k, round(h, 2)] for x, y, z, k, h in m["trees"]]}
                                       if m["trees"] else {})}})
+            is_pbr = bool(r.get("rm")) or any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
             e = {"pack": pack, "size": r["size"], "min": r["min"], "foot": r["foot"], "verts": r["verts"], "tris": r["tri_count"],
-                 "tint": r["tint"], "note": r["note"], "lod": 0, **({"pbr": True} if r.get("rm") else {}), **where,
+                 "tint": r["tint"], "note": r["note"], "lod": 0, **({"pbr": True} if is_pbr else {}), **where,
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]

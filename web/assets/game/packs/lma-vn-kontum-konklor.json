@@ -1,0 +1,175 @@
+{
+ "pack": {
+  "file": "lma-vn-kontum-konklor.glb.gz",
+  "bytes": 27273,
+  "glb_bytes": 173240,
+  "assets": [
+   "lma_konklor"
+  ]
+ },
+ "assets": {
+  "lma_konklor": {
+   "pack": "lma-vn-kontum-konklor",
+   "size": [
+    23.0,
+    23.18,
+    14.0
+   ],
+   "min": [
+    -11.5,
+    -0.03,
+    -7.0
+   ],
+   "foot": [
+    [
+     -9.2,
+     -0.1
+    ],
+    [
+     -9.0,
+     -0.9
+    ],
+    [
+     -8.3,
+     -2.5
+    ],
+    [
+     8.3,
+     -2.5
+    ],
+    [
+     9.0,
+     -0.9
+    ],
+    [
+     9.2,
+     -0.1
+    ],
+    [
+     9.2,
+     0.1
+    ],
+    [
+     9.0,
+     0.9
+    ],
+    [
+     8.3,
+     2.5
+    ],
+    [
+     -8.3,
+     2.5
+    ],
+    [
+     -9.0,
+     0.9
+    ],
+    [
+     -9.2,
+     0.1
+    ]
+   ],
+   "verts": 3576,
+   "tris": 1984,
+   "tint": [],
+   "note": "Nhà rông Kon Klor: towering 22 m Ba Na axe-blade thatch roof on hardwood stilts with woven bamboo walls",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Nhà rông Kon Klor",
+    "id": "vn:nha-rong-kon-klor",
+    "front": 3.1416,
+    "osm": "node/4133919102",
+    "lon": 108.0344239,
+    "lat": 14.3482375
+   },
+   "materials": {
+    "kr_bamboo": [
+     "#ded2a8",
+     0.8,
+     0.0,
+     "wood"
+    ],
+    "kr_deck": [
+     "#c8a982",
+     0.76,
+     0.0,
+     "wood"
+    ],
+    "kr_hearth": [
+     "#ffb050",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "kr_pave": [
+     "#c4b092",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "kr_stone": [
+     "#bcb4a4",
+     0.88,
+     0.0,
+     "stone"
+    ],
+    "kr_thatch": [
+     "#e2d4b0",
+     0.9,
+     0.0,
+     "tiles"
+    ],
+    "kr_timber": [
+     "#967456",
+     0.78,
+     0.0,
+     "wood"
+    ],
+    "kr_totem": [
+     "#b83c2a",
+     0.65,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_konklor": {
+   "pack": "lma-vn-kontum-konklor",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 17.765,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-kontum-konklor.glb.gz",
+     "tris": 1984,
+     "verts": 3576,
+     "bytes": 27273,
+     "screen": 0.25
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-kontum-konklor-l2.glb.gz",
+     "tris": 672,
+     "verts": 1548,
+     "bytes": 21246,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-kontum-konklor-l3.glb.gz",
+     "tris": 276,
+     "verts": 592,
+     "bytes": 7501,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

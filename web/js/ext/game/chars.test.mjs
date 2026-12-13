@@ -48,6 +48,8 @@ for (const [t, set] of Object.entries(lod.tiers)) {
 }
 assert.ok(!("s" in lod.tiers), "phone 's' tier removed");
 assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
+assert.equal(lod.fabrics.length, 16, "4x4 fabric atlas");
+for (const fb of ["raw_silk", "brocade", "linen", "raincoat"]) assert.ok(lod.fabrics.includes(fb), `fabric ${fb}`);
 
 assert.equal(await C.loadChars(), null, "a failed load resolves to null");
 flaky = false;
@@ -63,6 +65,7 @@ assert.ok(L, "loaded on the next call (not disabled until a reload)");
   assert.deepEqual(got.sort(), C.charFiles(man, "man").map((k) => `chars/${man.files[k].file}`).sort(), "loadChar: its LOD0 + its body's hair");
   assert.ok(C.character("man", { lod: 1 }), "LOD1 needs no LOD0");
   assert.deepEqual(await C.texFiles("m"), Object.values(lod.tiers.m).map((f) => `chars/tex/${f.file}`));
+  assert.equal((await C.texFiles("f")).length, 8, "4 distinct face sets (albedo + normal)");
   for (const id of C.charIds()) assert.equal(await C.loadChar(id), true, id);
   assert.equal(await C.loadChar("nobody"), false);
 }
@@ -168,7 +171,8 @@ for (const id of C.charIds()) {
     assert.ok(moved > 20 && moved < g.attributes.position.count / 4, `${id} blink moves the lids only (${moved})`);
     c.dispose();
   }
-  for (const k of Object.keys(man.hair).filter((k) => k.startsWith("cards_"))) assert.ok(man.hair[k].tris > 100, k);
+  for (const k of Object.keys(man.hair).filter((k) => k.startsWith("cards_"))) assert.ok(man.hair[k].tris > 100 && man.hair[k].file, k);
+  assert.ok(man.hairs.length >= 15, `expanded hairstyles (${man.hairs.length})`);
   for (const st of man.hairs) if (st !== "shaved") assert.ok(man.hair[`cards_${st}_m1`] && man.hair[`cards_${st}_f1`], `cards ${st}`);
   const a = C.character("aodai");
   a.play("walk", 0);
@@ -179,16 +183,30 @@ for (const id of C.charIds()) {
   a.expression("smile", 1); a.update(1 / 30);
   assert.equal(a.mesh.morphTargetInfluences[a.mesh.morphTargetDictionary.smile], 1);
   a.dispose();
+  const sa = C.character("student_aodai");
+  sa.play("walk", 0);
+  const sf2 = sa.object.getObjectByName("flap_F2");
+  let smoved = 0;
+  for (let k = 0; k < 20; k++) { sa.object.position.z += 0.05; sa.update(1 / 30); smoved = Math.max(smoved, Math.abs(sf2.rotation.x)); }
+  assert.ok(smoved > 0.01, `student_aodai lower panel swings (${smoved.toFixed(3)})`);
+  sa.dispose();
+  const vg = C.character("vendor_ganh");
+  vg.play("idle", 0);
+  assert.ok(vg.propObjs.get("prop_ganh")?.visible, "vendor_ganh carries prop_ganh");
+  vg.dispose();
 }
 
 // the face tier: real quality only, a denser head bound to the character's skeleton, LOD0's head skin hidden
 {
   const q = C.charQuality();
   C.setCharQuality("real");
-  const c = C.character("man");
-  c.face(true);
-  for (let k = 0; k < 50 && !c.faceMesh; k++) await new Promise((r) => setTimeout(r, 20));
+  const c = C.character("man"), cw = C.character("woman");
+  c.face(true); cw.face(true);
+  for (let k = 0; k < 50 && (!c.faceMesh || !cw.faceMesh); k++) await new Promise((r) => setTimeout(r, 20));
   assert.ok(c.faceMesh?.isSkinnedMesh && c.faceMesh.skeleton === c.mesh.skeleton, "face mesh bound");
+  assert.notEqual(c.faceMesh.material, cw.faceMesh.material, "4-set face materials differ by body (m1 vs f1)");
+  assert.equal(c.faceMesh.material.customProgramCacheKey(), cw.faceMesh.material.customProgramCacheKey(), "face materials share shader program");
+  cw.dispose();
   assert.ok(c.faceMesh.geometry.index.count / 3 > 2000 && man.faces.face_m1.tris > 2000, "denser head");
   assert.ok(c.faceMesh.morphTargetDictionary.blink !== undefined, "face morphs");
   c.expression("smile", 1); c.update(1 / 30);
@@ -229,6 +247,7 @@ for (const id of C.charIds()) {
 
 // options: hair styles (player bodies), hats, skin tone, build; quality switch
 {
+  C.setCharQuality("real");
   const c = C.character("woman", { hair: "bun", hat: "hat_nonla", skin: man.skins[3], build: 2 });
   assert.ok(c.hairMesh?.isSkinnedMesh && c.hairMesh.skeleton === c.mesh.skeleton, "hair bound to the body's skeleton");
   assert.ok(c.propObjs.get("hat_nonla")?.visible, "hat shown");
@@ -237,6 +256,12 @@ for (const id of C.charIds()) {
   const i = tint.indexOf(3);
   assert.ok(i >= 0 && col[i * 3] <= parseInt(sk.slice(1, 3), 16) / 255 + 1e-6, "skin tone applied");
   for (const st of man.hairs) { c.setHair(st); assert.ok(c.hairMesh, `hair ${st}`); }
+  c.setHair("bob");
+  const bobPart = man.hair.cards_bob_f1.file;
+  assert.ok(L.parts.has(bobPart), "setHair initiated lazy hair cards load");
+  await L.parts.get(bobPart);
+  for (let k = 0; k < 50 && !c.cards; k++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(c.cards?.isSkinnedMesh && L.cards.has("cards_bob_f1"), "lazy hair cards load on demand");
   c.setHat(null); assert.ok(!c.propObjs.get("hat_nonla").visible, "hat off");
   C.setCharQuality("clean"); assert.equal(C.charQuality(), "clean"); assert.ok(c.mesh.material.isMeshLambertMaterial && c.hairMesh.material === c.mesh.material);
   C.setCharQuality("real"); assert.ok(c.mesh.material.isMeshStandardMaterial);
@@ -258,38 +283,67 @@ for (const id of C.charIds()) {
 for (const [vid, vs] of Object.entries(man.vehicles)) {
   const v = C.vehicle(vid), world = new Group();
   world.add(v.object);
-  // wheels touch the ground and spin / steer
   world.updateMatrixWorld(true);
-  for (const w of v.wheels) {
-    const p = w.node.getWorldPosition(new Vector3());
-    assert.ok(Math.abs(p.y - w.r) < 0.01, `${vid} wheel at ${p.y} vs r ${w.r}`);
+  if (vs.kind === "boat") {
+    assert.equal(v.wheels.length, 0, `${vid} watercraft has 0 wheels`);
+    assert.equal(vs.watercraft, true, `${vid} watercraft flag`);
+    assert.equal(v.watercraft, true, `${vid} instance watercraft flag`);
+  } else {
+    const wantWheels = vs.kind === "bike" ? 2 : vs.kind === "trike" ? 3 : 4;
+    assert.equal(v.wheels.length, wantWheels, `${vid} wheel count`);
+    // wheels touch the ground and spin / steer
+    for (const w of v.wheels) {
+      const p = w.node.getWorldPosition(new Vector3());
+      assert.ok(Math.abs(p.y - w.r) < 0.01, `${vid} wheel at ${p.y} vs r ${w.r}`);
+    }
+    v.update(0.1, 5, 0.3);
+    for (const w of v.wheels) assert.ok(Math.abs(w.node.rotation.x - (0.5 / w.r) % (2 * Math.PI)) < 1e-9, `${vid} spin`);
+    assert.ok(v.wheels.some((w) => w.steer || w.node.parent === v.steer), `${vid} steers`);
+    if (vs.kind === "bike") {
+      assert.ok(v.steer && Math.abs(v.steer.rotation.y - 0.3) < 1e-9);
+      assert.ok(v.wheels.some((w) => w.node.parent === v.steer), "front wheel on the fork");
+    } else if (vs.kind === "trike") {
+      assert.ok(v.steer && Math.abs(v.steer.rotation.y - 0.3) < 1e-9, `${vid} trike steer pivot`);
+      if (vid === "xichlo") {
+        const steered = v.wheels.filter((w) => w.steer);
+        assert.equal(steered.length, 2, "xichlo steers 2 front wheels");
+        for (const w of steered) assert.ok(Math.abs(w.node.rotation.y - 0.3) < 1e-9);
+      } else {
+        assert.ok(v.wheels.some((w) => w.node.parent === v.steer), `${vid} front wheel on fork`);
+      }
+    } else {
+      assert.ok(v.steering, `${vid} steering wheel`);
+      for (const w of v.wheels) if (w.steer) assert.ok(Math.abs(w.node.rotation.y - 0.3) < 1e-9);
+    }
+    v.update(0, 0, 0);
   }
-  v.update(0.1, 5, 0.3);
-  for (const w of v.wheels) assert.ok(Math.abs(w.node.rotation.x - (0.5 / w.r) % (2 * Math.PI)) < 1e-9, `${vid} spin`);
-  assert.ok(v.wheels.some((w) => w.steer || w.node.parent === v.steer), `${vid} steers`);
-  if (vs.kind === "bike") { assert.ok(v.steer && Math.abs(v.steer.rotation.y - 0.3) < 1e-9); assert.ok(v.wheels.some((w) => w.node.parent === v.steer), "front wheel on the fork"); }
-  else { assert.ok(v.steering, `${vid} steering wheel`); for (const w of v.wheels) if (w.steer) assert.ok(Math.abs(w.node.rotation.y - 0.3) < 1e-9); }
-  v.update(0, 0, 0);
-  // the rider / driver: feet on the floorboard, pegs or floor; hands on the grips or the steering wheel
+  // the rider / driver / paddler: feet on the floorboard, pegs or deck; hands on grips, steering wheel, or oar
   for (const seat of Object.keys(vs.anchors)) {
     const c = C.character("man");
     C.mount(c, v, seat);
     const clip = man.clips[vs.seats[seat]];
+    const seatPos = v.seats[seat].getWorldPosition(new Vector3());
     for (let k = 0; k < 8; k++) {
       c.mixer.setTime((k / 8) * clip.duration); world.updateMatrixWorld(true);
       const sole = Math.min(minY(boneVerts(c, "foot_L")), minY(boneVerts(c, "foot_R")));
-      const seatY = v.seats[seat].getWorldPosition(new Vector3()).y;
-      const floor = vs.kind === "bike" ? man.layouts.bike.foot_y : seatY - man.layouts.car.seat_h + man.layouts.car.floor;
+      const seatY = seatPos.y;
+      const isBikeRider = (vs.kind === "bike") || (vs.kind === "trike" && seat === "seat");
+      const floor = isBikeRider ? man.layouts.bike.foot_y : seatY - man.layouts.car.seat_h + man.layouts.car.floor;
       assert.ok(Math.abs(sole - floor) < 0.02, `${vid}/${seat}: soles at ${sole.toFixed(3)}, floor ${floor.toFixed(3)}`);
       if (seat !== "seat") continue;
       for (const side of ["L", "R"]) {
         const h = palm(c, side);
-        if (vs.kind === "bike") {
-          const g = man.layouts.bike.grip, want = new Vector3(side === "L" ? g[0] : -g[0], g[1], g[2]);
-          assert.ok(h.distanceTo(want) < 0.03, `${vid}: hand ${side} ${h.toArray().map((x) => x.toFixed(2))} vs grip`);
-        } else {
+        if (isBikeRider) {
+          const g = man.layouts.bike.grip, bs = man.layouts.bike.seat;
+          const want = new Vector3((side === "L" ? g[0] : -g[0]) + seatPos.x - bs[0], g[1] + seatPos.y - bs[1], g[2] + seatPos.z - bs[2]);
+          assert.ok(h.distanceTo(want) < 0.03, `${vid}: hand ${side} ${h.toArray().map((x) => x.toFixed(2))} vs grip ${want.toArray().map((x) => x.toFixed(2))}`);
+        } else if (v.steering) {
           const d = h.distanceTo(v.steering.getWorldPosition(new Vector3()));
           assert.ok(Math.abs(d - (vid === "bus" ? 0.2 : 0.15)) < 0.07, `${vid}: hand ${side} ${d.toFixed(3)} m from the steering hub`);
+        } else {
+          // xuong paddle clip: hands stay comfortably within seated paddling reach in front of seat
+          const rel = h.clone().sub(seatPos);
+          assert.ok(rel.z > 0.05 && rel.z < 0.55 && rel.y > 0.20 && rel.y < 0.65, `${vid}: hand ${side} at ${rel.toArray().map((x) => x.toFixed(2))}`);
         }
       }
     }

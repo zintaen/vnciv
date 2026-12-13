@@ -27,6 +27,15 @@ export function computeNormals(pos, index) {
   return n;
 }
 
+/** Quantize accumulated vertex normals into an Int8Array [-127, 127], freeing the Float32Array accumulator immediately. */
+function computeNormalsQ8(pos, index) {
+  const n = computeNormals(pos, index);
+  const out = new Int8Array(n.length);
+  for (let i = 0; i < n.length; i++) out[i] = Math.max(-127, Math.min(127, Math.round(n[i] * 127)));
+  free(n);
+  return out;
+}
+
 export function mergeParts(parts) {
   if (!parts?.length) return null;
   if (parts.length === 1) { delete parts[0].kitc; return parts[0]; }
@@ -83,7 +92,7 @@ export function buildBuildings(m) {
     free(b.position, b.color, b.uv, b.index);
     return null;
   }
-  b.normal = computeNormals(b.position, b.index);
+  b.normal = computeNormalsQ8(b.position, b.index);
   return { position: b.position, color: b.color, normal: b.normal, uv: b.uv, index: b.index, groups: b.groups };
 }
 

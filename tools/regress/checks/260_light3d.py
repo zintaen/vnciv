@@ -24,7 +24,7 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 # the stepped clock and the frame read back (the drawing buffer's rows run from the bottom)
 _COMMON = ("const G = __game, w = G.world, gl = w.renderer.getContext(), T = (ms) => new Promise((ok) => setTimeout(ok, ms));"
            " dispatchEvent(new Event('blur')); let ts = performance.now();"
-           " const step = (n) => { for (let i = 0; i < n; i++) { ts += 1000 / 30; G.update(1 / 30, ts / 1000); if (i >= n - 12) G.render(); } }; /* (game time steps every frame; only the last 12 are drawn: the lamps place every 10th draw and their shadow maps turn every 2nd. Drawing every step cost ~1 s a frame on CI's software GL and ran a shard out of time) */"
+           " const step = (n) => { for (let i = 0; i < n; i++) { ts += 1000 / 30; G.update(1 / 30, ts / 1000); if (i >= n - 2) G.render(); } }; /* (game time steps every frame; only the last 2 are drawn: the sun's CSM shadow map updates every 2nd draw. Drawing extra frames cost ~25 s a frame on CI's software GL) */"
            " const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;"
            " const grab = () => { G.render(); G.render(); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }; /* (two draws: the sun's shadow map is redrawn every second one) */"
            " const luma = (px, i) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];")
@@ -33,7 +33,7 @@ _SHADOW = ("(async () => { " + _COMMON +
            " const sun = w.look.sun, d = sun.position.clone(); if (!sun.isSunLight) d.sub(sun.target.position); d.normalize();"
            " const x0 = G.px, y0 = G.py, cam = w.camera, scr = (x, y, z) => { const v = cam.position.clone().set(x, y, z).project(cam); return [(v.x + 1) / 2 * W, (v.y + 1) / 2 * H]; };"
            " for (const [dx, dy] of [[0, 0], [0, 10], [0, -10], [10, 0], [-10, 0], [0, 20], [0, -20], [20, 0], [-20, 0]]) for (const yaw of [0, 1.571, 3.142, 4.712]) {"
-           "  G.px = x0 + dx; G.py = y0 + dy; G.yaw = yaw; step(40); await T(300); step(3);"
+           "  G.px = x0 + dx; G.py = y0 + dy; G.yaw = yaw; step(40); await T(300); step(2);"
            "  const gy = w.surface(G.px, G.py), f = [G.px, gy, -G.py], a = scr(...f), b = scr(f[0], gy + 1.75, f[2]);"
            "  const seg = (p) => { const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy); };"
            "  /* (where the body's points 0.6 … 1.5 m up fall on the ground, off the figure itself on screen) */"
@@ -46,14 +46,14 @@ _SHADOW = ("(async () => { " + _COMMON +
            "  return { ratio: Math.round(Math.min(...on.map((v, i) => v / off[i])) * 1000) / 1000, at: [dx, dy, yaw], cascades: sun.isSunLight ? sun.shadow.getViewportCount() : 1 };"
            " } return { ratio: null }; })()")
 _NIGHT = ("(async () => { " + _COMMON +
-          " G.look?.force('real'); G.setHour(21.5); step(45); await T(600); step(3);"
+          " G.look?.force('real'); G.setHour(21.5); step(45); await T(600); step(2);"
           " const px = grab(); let n180 = 0, nTop = 0, r = 0, g = 0, b = 0, n = 0;"
           " for (let y = Math.floor(H * 0.7); y < Math.floor(H * 0.9); y++) for (let x = 0; x < W; x++) { nTop++; if (luma(px, (y * W + x) * 4) >= 180) n180++; } /* (the band 10 … 30 % from the top: the facades over the water, not the lamp's head above them nor its pool on the road below) */"
           " for (let y = 0; y < Math.floor(H * 0.35); y += 2) for (let x = Math.floor(W * 0.2); x < W * 0.8; x += 2) { const i = (y * W + x) * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; } /* (the street in the lower third, the view's middle) */"
           " return { hot: Math.round(n180 / nTop * 1e5) / 1e3, low: [r / n, g / n, b / n].map(Math.round) }; })()")
 # the mid-tones under the sky line (the frame's lower 60 %: road, sidewalk, facades) at an hour: mean light and colour
 _MID = lambda hour: ("(async () => { " + _COMMON +
-                     f" G.look?.force('real'); G.setHour({hour}); step(45); await T(600); step(3);"
+                     f" G.look?.force('real'); G.setHour({hour}); step(45); await T(600); step(2);"
                      " const px = grab(); let l = 0, r = 0, g = 0, b = 0, n = 0;"
                      " for (let y = Math.floor(H * 0.05); y < Math.floor(H * 0.65); y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; l += luma(px, i); r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }"
                      " return { luma: Math.round(l / n * 10) / 10, rgb: [r / n, g / n, b / n].map(Math.round) }; })()")

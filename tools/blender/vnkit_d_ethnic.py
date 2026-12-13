@@ -42,11 +42,16 @@ def _sleeve_bands(A, anc, cols, off=0.04):
             A.add(cyl(0.052, 0.052, 0.024, 8), c, hm @ M(0, off + 0.026 * k, 0))
 
 
+def _mh_eth(A, **kw):
+    A.pbr = True
+    return mh_figure(A, **kw)  # noqa: F821
+
+
 # --- H'Mông Hoa (Flower H'Mông, Bắc Hà)
 @asset("walker_hmong_f", "people2", note="H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring")
 def walker_hmong_f(A):
-    anc = mh_figure(A, top=INDIGO, bottom=INDIGO, t_top=0, t_bot=0, hair="short", gender=0.0, height=1.69,
-                    hat="headwrap", hat_col="#d0558f", target_tris=340)  # noqa: F821
+    anc = _mh_eth(A, top=INDIGO, bottom=INDIGO, t_top=0, t_bot=0, hair="short", gender=0.0, height=1.69,
+                  hat="headwrap", hat_col="#d0558f", target_tris=340)
     y = anc["y"]
     _bands(A, [(y["ankle"] + 0.16, y["ankle"] + 0.23, 0.24, 0.23, "#c8263a"),
                (y["ankle"] + 0.23, y["ankle"] + 0.32, 0.23, 0.21, "#e2b623"),
@@ -63,7 +68,7 @@ def walker_hmong_f(A):
 # --- H'Mông Đen (Black H'Mông, Sa Pa) man
 @asset("walker_hmong_m", "people2", note="H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers")
 def walker_hmong_m(A):
-    anc = mh_figure(A, top=BLACK_INDIGO, bottom=BLACK_INDIGO, t_top=0, t_bot=0, gender=1.0, height=1.69, target_tris=420)  # noqa: F821
+    anc = _mh_eth(A, top=BLACK_INDIGO, bottom=BLACK_INDIGO, t_top=0, t_bot=0, gender=1.0, height=1.69, target_tris=420)
     y = anc["y"]
     _ring(A, y["neck"] + 0.005, 0.075, "#2f8a4a", h=0.025, seg=10)
     _ring(A, y["neck"] - 0.02, 0.095, "#c8263a", h=0.022, seg=10)
@@ -74,8 +79,8 @@ def walker_hmong_m(A):
 # --- Dao Đỏ (Red Dao) woman
 @asset("walker_dao_f", "people2", note="Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin")
 def walker_dao_f(A):
-    anc = mh_figure(A, top=BLACK_INDIGO, bottom="#18181e", t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.75,
-                    hat="headwrap", hat_col="#d02a2a", target_tris=340)  # noqa: F821
+    anc = _mh_eth(A, top=BLACK_INDIGO, bottom="#18181e", t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.75,
+                  hat="headwrap", hat_col="#d02a2a", target_tris=340)
     y = anc["y"]
     _bands(A, [(y["knee"] + 0.02, y["waist"], 0.21, 0.16, BLACK_INDIGO)])
     _ring(A, y["waist"] + 0.01, 0.165, "#e2b623", h=0.045, seg=10)
@@ -94,8 +99,8 @@ def walker_dao_f(A):
 # --- Dao Đỏ man
 @asset("walker_dao_m", "people2", note="Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers")
 def walker_dao_m(A):
-    anc = mh_figure(A, top=INDIGO, bottom=BLACK_INDIGO, t_top=0, t_bot=0, gender=1.0, height=1.69,
-                    hat="headwrap", hat_col=BLACK_INDIGO, target_tris=400)  # noqa: F821
+    anc = _mh_eth(A, top=INDIGO, bottom=BLACK_INDIGO, t_top=0, t_bot=0, gender=1.0, height=1.69,
+                  hat="headwrap", hat_col=BLACK_INDIGO, target_tris=400)
     A.add(box(0.04, 0.34, 0.025), "#c8263a", anc["torso"] @ M(0.065, -0.02, 0.11))
     for k in range(5):
         A.add(box(0.02, 0.02, 0.012), SILVER, anc["torso"] @ M(-0.12, 0.10 - k * 0.038, 0.075))
@@ -104,8 +109,8 @@ def walker_dao_m(A):
 # --- Thái Đen (Black Thái) woman
 @asset("walker_thai_f", "people2", note="Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends")
 def walker_thai_f(A):
-    anc = mh_figure(A, top=BLACK_INDIGO, bottom="#141418", t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.69,
-                    hat="headwrap", hat_col=INDIGO, target_tris=360)  # noqa: F821
+    anc = _mh_eth(A, top=BLACK_INDIGO, bottom="#141418", t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.69,
+                  hat="headwrap", hat_col=INDIGO, target_tris=360)
     y = anc["y"]
     _bands(A, [(y["ankle"] + 0.04, y["waist"], 0.175, 0.155, "#141418")], seg=12)
     for k in range(4):
@@ -117,8 +122,8 @@ def walker_thai_f(A):
 # --- Tày woman
 @asset("walker_tay_f", "people2", note="Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace")
 def walker_tay_f(A):
-    anc = mh_figure(A, top=INDIGO, bottom=INDIGO, t_top=0, t_bot=0, hair="short", gender=0.0, height=1.69,
-                    hat="headwrap", hat_col="#16161a", target_tris=360)  # noqa: F821
+    anc = _mh_eth(A, top=INDIGO, bottom=INDIGO, t_top=0, t_bot=0, hair="short", gender=0.0, height=1.69,
+                  hat="headwrap", hat_col="#16161a", target_tris=360)
     y = anc["y"]
     _bands(A, [(y["ankle"] + 0.22, y["waist"], 0.195, 0.155, INDIGO)], seg=12)
     _ring(A, y["waist"] + 0.01, 0.162, "#e58aa6", h=0.035, seg=10)
@@ -129,7 +134,7 @@ def walker_tay_f(A):
 # --- Ê Đê woman
 @asset("walker_ede_f", "people2", note="Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel")
 def walker_ede_f(A):
-    anc = mh_figure(A, top=BLACK_INDIGO, bottom=BLACK_INDIGO, t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.69, target_tris=350)  # noqa: F821
+    anc = _mh_eth(A, top=BLACK_INDIGO, bottom=BLACK_INDIGO, t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.69, target_tris=350)
     y = anc["y"]
     _bands(A, [(y["ankle"] + 0.03, y["ankle"] + 0.07, 0.182, 0.182, "#c8263a"),
                (y["ankle"] + 0.07, y["ankle"] + 0.095, 0.182, 0.181, "#f0ede4"),
@@ -144,7 +149,7 @@ def walker_ede_f(A):
 # --- Gia Rai woman
 @asset("walker_giarai_f", "people2", note="Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve")
 def walker_giarai_f(A):
-    anc = mh_figure(A, top=BLACK_INDIGO, bottom=INDIGO, t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.69, target_tris=350)  # noqa: F821
+    anc = _mh_eth(A, top=BLACK_INDIGO, bottom=INDIGO, t_top=0, t_bot=0, hair="bun", gender=0.0, height=1.69, target_tris=350)
     y = anc["y"]
     _bands(A, [(y["ankle"] + 0.08, y["ankle"] + 0.13, 0.182, 0.181, "#c8263a"),
                (y["ankle"] + 0.13, y["ankle"] + 0.17, 0.181, 0.180, "#f0ede4"),
@@ -161,8 +166,8 @@ def walker_giarai_f(A):
 # --- Chăm woman
 @asset("walker_cham_f", "people2", note="Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress")
 def walker_cham_f(A):
-    anc = mh_figure(A, top=W, bottom="#1c1c22", t_top=1, t_bot=0, hair="short", gender=0.0, height=1.72,
-                    hat="headwrap", hat_col="#efece4", target_tris=360)  # noqa: F821
+    anc = _mh_eth(A, top=W, bottom="#1c1c22", t_top=1, t_bot=0, hair="short", gender=0.0, height=1.72,
+                  hat="headwrap", hat_col="#efece4", target_tris=360)
     y = anc["y"]
     _bands(A, [(y["ankle"] + 0.04, y["ankle"] + 0.28, 0.175, 0.18, "#1c1c22")], seg=12)
     A.add(lathe([(0.20, y["ankle"] + 0.26), (0.155, y["waist"])], 12), W, tint=1)

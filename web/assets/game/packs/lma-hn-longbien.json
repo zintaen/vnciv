@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-longbien.glb.gz",
-  "bytes": 133788,
-  "glb_bytes": 676204,
+  "bytes": 134142,
+  "glb_bytes": 738436,
   "assets": [
    "lma_longbien"
   ]
@@ -95,6 +95,7 @@
    "tint": [],
    "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q2670019",
@@ -177,7 +178,7 @@
      "file": "lma-hn-longbien.glb.gz",
      "tris": 8794,
      "verts": 15512,
-     "bytes": 133788,
+     "bytes": 134142,
      "screen": 0.25
     },
     {
@@ -185,7 +186,7 @@
      "file": "lod/lma-hn-longbien-l1.glb.gz",
      "tris": 3088,
      "verts": 4302,
-     "bytes": 60149,
+     "bytes": 60330,
      "screen": 0.1
     },
     {
@@ -193,7 +194,7 @@
      "file": "lod/lma-hn-longbien-l2.glb.gz",
      "tris": 1744,
      "verts": 1902,
-     "bytes": 27307,
+     "bytes": 27385,
      "screen": 0.04
     },
     {
@@ -201,7 +202,7 @@
      "file": "lod/lma-hn-longbien-l3.glb.gz",
      "tris": 526,
      "verts": 963,
-     "bytes": 14804,
+     "bytes": 14870,
      "screen": 0
     }
    ]

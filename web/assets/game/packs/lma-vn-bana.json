@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-bana.glb.gz",
-  "bytes": 274198,
-  "glb_bytes": 581456,
+  "bytes": 738103,
+  "glb_bytes": 2359164,
   "assets": [
    "lma_cauvang"
   ]
@@ -142,11 +142,12 @@
      21.9
     ]
    ],
-   "verts": 22144,
+   "verts": 48375,
    "tris": 37616,
    "tint": [],
    "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q55954790",
@@ -158,8 +159,8 @@
    },
    "materials": {
     "cv_deck": [
-     "#8a7660",
-     0.8,
+     "#cbb89e",
+     0.68,
      0.0,
      "wood"
     ],
@@ -169,11 +170,17 @@
      0.85,
      "gilt"
     ],
+    "cv_gold_trim": [
+     "#e2ad32",
+     0.3,
+     0.88,
+     "gilt"
+    ],
     "cv_hand_crack": [
      "#4e4a42",
      0.95,
      0.0,
-     "plaster"
+     "stone"
     ],
     "cv_hand_moss": [
      "#56623f",
@@ -182,14 +189,14 @@
      "moss"
     ],
     "cv_hand_stone": [
-     "#6c675c",
-     0.95,
+     "#787368",
+     0.92,
      0.0,
-     "plaster"
+     "stone"
     ],
     "cv_rock": [
-     "#6a645a",
-     0.95,
+     "#8c8478",
+     0.9,
      0.0,
      "stone"
     ],
@@ -199,9 +206,15 @@
      0.7,
      "metal"
     ],
-    "white": [
-     "#f7f7f2",
-     0.6,
+    "cv_steel_trim": [
+     "#8a9298",
+     0.38,
+     0.85,
+     "metal"
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
      0.0,
      "plain"
     ]
@@ -220,32 +233,32 @@
      "level": 0,
      "file": "lma-vn-bana.glb.gz",
      "tris": 37616,
-     "verts": 22144,
-     "bytes": 274198,
+     "verts": 48375,
+     "bytes": 738103,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-vn-bana-l1.glb.gz",
      "tris": 18808,
-     "verts": 12140,
-     "bytes": 173537,
+     "verts": 32327,
+     "bytes": 532572,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-vn-bana-l2.glb.gz",
      "tris": 7522,
-     "verts": 5747,
-     "bytes": 83129,
+     "verts": 13534,
+     "bytes": 250555,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-vn-bana-l3.glb.gz",
      "tris": 2256,
-     "verts": 2667,
-     "bytes": 31681,
+     "verts": 4640,
+     "bytes": 85158,
      "screen": 0
     }
    ]

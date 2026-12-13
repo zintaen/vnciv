@@ -5,8 +5,7 @@ from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOC
 # The checks wait on the game's own time (features/fun.js F.t) and highest feet (F.peak), never on wall time, except the
 # charge, which the player holds by the clock (as 251_fun3d).
 _H = ("const G = __game, T = (ms) => new Promise((ok) => setTimeout(ok, ms)), k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
-      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: also waits on jumps and charges driven by the page's own frames under held keys; not yet on game time, BACKLOG loop3d) */ return f(); };"
-      " const game = async (s) => { const t1 = (G.fun.t || 0) + s; await until(() => G.fun.t >= t1, 120000); };"
+      " const until = async (f, ms) => { for (const t0 = Date.now(); !f() && Date.now() - t0 < ms;) await T(50); /* (wall clock: waits only on the fun module's lazy import, not on frames) */ return f(); };"
       " const Q = (s) => document.querySelector(s);"
       # (the Controls tab's key caps: {action: shown key}, and whether any key shows twice)
       " const caps = async () => { Q('.gm-gear').click(); Q('.gm-tab[data-tab=controls]').click(); await T(100);"
@@ -22,13 +21,17 @@ _STEPS = lambda js: [("until", "window.__game && __game.world && document.queryS
 # K, and X turned the view).
 _NEW = ("(async () => { " + _H +
         " const c = pick(await caps());"
-        " await until(() => G.fun, 20000); await game(0.3); k('keydown', ' '); k('keyup', ' '); await until(() => G.fun.b?.air && G.fun.b.vz < 1, 60000);"
-        " k('keydown', 'x'); k('keyup', 'x'); await game(0.1); const glide = G.fun.b.glide; await until(() => !G.fun.b.air, 120000);"
-        " G.fun.peak = 0; k('keydown', 'c'); await T(1100); k('keyup', 'c'); await until(() => G.fun.b?.air, 20000); await until(() => !G.fun.b.air, 120000);"
-        " return [c, true, glide, Math.round(G.fun.peak)]; })()")
+        " await until(() => G.fun, 20000); dispatchEvent(new Event('blur')); let tsH = performance.now() / 1000;"
+        " const tick = () => { __skip(1000 / 30); G.update(1 / 30, (tsH += 1 / 30)); };"
+        " const game = (s) => { for (let i = 0; i < Math.round(s * 30); i++) tick(); };"
+        " const stepTo = (f, s) => { for (let i = 0; i < s * 30 && !f(); i++) tick(); return f(); };"
+        " game(0.3); k('keydown', ' '); k('keyup', ' '); stepTo(() => G.fun.b?.air && G.fun.b.vz < 1, 10);"
+        " k('keydown', 'x'); k('keyup', 'x'); game(0.1); const glide = G.fun.b.glide; stepTo(() => !G.fun.b.air, 60);"
+        " G.fun.peak = 0; k('keydown', 'c'); game(1.1); k('keyup', 'c'); stepTo(() => G.fun.b?.air, 5); stepTo(() => !G.fun.b.air, 60);"
+        " dispatchEvent(new Event('focus')); return [c, true, glide, Math.round(G.fun.peak)]; })()")
 CHECKS = [
     dict(name="fun keys: a new player has the glider on X, the charge jump on C, X and C work in play",
-         url="#game=hn", ready="!!window.__app", init=_SAVE + _FUN + " localStorage.removeItem('vnciv-game-keys')", steps=_STEPS(_NEW),
+         url="#game=hn", ready="!!window.__app", init=CLOCK + "; " + _SAVE + _FUN + " localStorage.removeItem('vnciv-game-keys')", steps=_STEPS(_NEW),
          expect="S.r[0] === 'X,C' && S.r[1] && S.r[2] === true && S.r[3] > 10 || (console.log(JSON.stringify(S.r)), false)"),
     # A player who rebound the jump only takes the new defaults.
     dict(name="fun keys: a player who rebound another key gets the new defaults",

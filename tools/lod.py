@@ -76,7 +76,11 @@ def mesh_tris(js):
 
 def image(js, bin_, tex):
     """The PIL image a textureInfo points at (embedded in the GLB)."""
-    v = js["bufferViews"][js["images"][js["textures"][tex["index"]]["source"]]["bufferView"]]
+    im_def = js["images"][js["textures"][tex["index"]]["source"]]
+    if "bufferView" not in im_def:
+        uri = im_def.get("uri", "<unknown>")
+        fail(f"image {uri!r} uses an external URI (not embedded bufferView); trim-sheet / external-URI packs must use --kind kit")
+    v = js["bufferViews"][im_def["bufferView"]]
     o = v.get("byteOffset", 0)
     return Image.open(io.BytesIO(bin_[o:o + v["byteLength"]]))
 
@@ -145,7 +149,7 @@ def main():
     ap.add_argument("--encoder")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--manifest")
-    ap.add_argument("--atlas", default=str(OUT / "tex/foliage-1024.webp"))  # leaf cards: impostor renders (kit plants)
+    ap.add_argument("--atlas", default=str(OUT / "tex/foliage-2048.webp"))  # leaf cards: impostor renders (kit plants)
     a = ap.parse_args()
     out, src = Path(a.out).resolve(), Path(a.src).resolve()
     man_path = Path(a.manifest).resolve() if a.manifest else out / "lod.json"
@@ -156,6 +160,8 @@ def main():
     data = gzip.decompress(data) if src.suffix == ".gz" else data
     js, bin_ = read_glb(data)
 
+    if a.kind == "textured" and any("bufferView" not in im for im in js.get("images", ())):
+        fail("external-URI / trim-sheet packs must use --kind kit (not --kind textured)")
     tris = mesh_tris(js)
     maps = {n: source_maps(js, bin_, n) for n in tris} if a.kind == "textured" else {}
 

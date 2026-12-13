@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hn-thehuc.glb.gz",
-  "bytes": 88466,
-  "glb_bytes": 218032,
+  "bytes": 147457,
+  "glb_bytes": 542680,
   "assets": [
    "lma_thehuc"
   ]
@@ -11,7 +11,7 @@
   "lma_thehuc": {
    "pack": "lma-hn-thehuc",
    "size": [
-    51.17,
+    51.96,
     7.25,
     17.45
    ],
@@ -86,11 +86,12 @@
      0.9
     ]
    ],
-   "verts": 9587,
-   "tris": 10534,
+   "verts": 10820,
+   "tris": 10586,
    "tint": [],
    "note": "The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hn",
     "key": "Q10752403",
@@ -98,11 +99,23 @@
     "front": 1.6705
    },
    "materials": {
+    "dainghien_battrang": [
+     "#cfb4a4",
+     0.84,
+     0.0,
+     "paving"
+    ],
     "dainghien_plaster": [
      "#b9ad94",
      0.9,
      0.0,
      "plaster"
+    ],
+    "dainghien_tile_trim": [
+     "#c8a898",
+     0.72,
+     0.0,
+     "tiles"
     ],
     "gilt": [
      "#c99a3a",
@@ -129,10 +142,16 @@
      "stone"
     ],
     "thehuc_deck": [
-     "#6e4b32",
-     0.75,
+     "#a68a72",
+     0.68,
      0.0,
      "wood"
+    ],
+    "thehuc_plaque_trim": [
+     "#eae0d8",
+     0.45,
+     0.0,
+     "lacquer"
     ],
     "thehuc_red": [
      "#8c1712",
@@ -140,11 +159,11 @@
      0.0,
      "lacquer"
     ],
-    "tile_old": [
-     "#7c4a36",
-     0.8,
+    "thehuc_red_wood": [
+     "#b8382c",
+     0.55,
      0.0,
-     "tiles"
+     "lacquer"
     ]
    },
    "night": "flood"
@@ -155,38 +174,38 @@
    "pack": "lma-hn-thehuc",
    "kind": "kit",
    "class": "landmark",
-   "radius": 26.007,
+   "radius": 26.392,
    "lods": [
     {
      "level": 0,
      "file": "lma-hn-thehuc.glb.gz",
-     "tris": 10534,
-     "verts": 9587,
-     "bytes": 88466,
+     "tris": 10586,
+     "verts": 10820,
+     "bytes": 147457,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/lma-hn-thehuc-l1.glb.gz",
-     "tris": 5266,
-     "verts": 6037,
-     "bytes": 57892,
+     "tris": 5292,
+     "verts": 6491,
+     "bytes": 110792,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/lma-hn-thehuc-l2.glb.gz",
-     "tris": 2106,
-     "verts": 2616,
-     "bytes": 24238,
+     "tris": 2116,
+     "verts": 2956,
+     "bytes": 48509,
      "screen": 0.04
     },
     {
      "level": 3,
      "file": "lod/lma-hn-thehuc-l3.glb.gz",
-     "tris": 632,
-     "verts": 936,
-     "bytes": 9339,
+     "tris": 634,
+     "verts": 1158,
+     "bytes": 20237,
      "screen": 0
     }
    ]

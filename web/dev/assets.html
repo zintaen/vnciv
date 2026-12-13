@@ -1,68 +1,163 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quản lý tài sản 2D/3D — vnciv (dev)</title>
+  <title>Kho Tài Nguyên 2D/3D — vnciv Studio (dev)</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
-  <style>
-    :root { --bg: #f3f1ec; --card: #fff; --ink: #222; --dim: #6b6b6b; --line: #ddd8cc; --acc: #2f6db5; }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, sans-serif; }
-    body { display: grid; grid-template-columns: 300px 1fr; grid-template-rows: auto 1fr; height: 100vh; }
-    header { grid-column: 1 / 3; display: flex; gap: 14px; align-items: center; padding: 8px 14px; background: #24364a; color: #efe4c6; }
-    header h1 { margin: 0; font-size: 16px; font-weight: 600; }
-    header a { color: #ecd08e; font-size: 12px; }
-    header .sp { flex: 1; }
-    #sandbox { display: none; background: #c8302a; color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
-    aside { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-    aside .f { padding: 8px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); }
-    aside input, aside select { width: 100%; padding: 4px 6px; }
-    #list { overflow: auto; flex: 1; }
-    #list .row { display: flex; gap: 8px; align-items: center; padding: 3px 8px; cursor: pointer; border-bottom: 1px solid #eee9de; }
-    #list .row:hover { background: #e9e5da; }
-    #list .row.on { background: #d8e4f3; }
-    #list canvas { width: 36px; height: 36px; flex: none; background: #e6e2d6; border-radius: 3px; }
-    #list .t { overflow: hidden; } #list .t b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #list .t small { color: var(--dim); white-space: nowrap; }
-    main { overflow: auto; padding: 12px 16px 40px; }
-    .views { display: grid; grid-template-columns: 220px 220px 1fr; gap: 10px; }
-    .box { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
-    .box h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
-    #sprite, #flat { width: 200px; height: 200px; background: #dcd6c4; display: block; }
-    #view3d { width: 100%; height: 360px; display: block; background: #cfd6d8; cursor: grab; }
-    table { border-collapse: collapse; width: 100%; } td { padding: 3px 6px; border-bottom: 1px solid #eee9de; vertical-align: top; }
-    td:first-child { color: var(--dim); width: 150px; } code { font-size: 12px; word-break: break-all; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-    .form label { display: block; margin: 6px 0 2px; color: var(--dim); }
-    .form input[type=text], .form textarea, .form select { width: 100%; font: 12px ui-monospace, monospace; padding: 4px; }
-    .form textarea { height: 170px; }
-    .paint { display: flex; gap: 4px; align-items: center; margin: 2px 0; }
-    button { font: inherit; padding: 4px 10px; border: 1px solid #9aa6b5; border-radius: 4px; background: #fff; cursor: pointer; }
-    button.main { background: var(--acc); color: #fff; border-color: var(--acc); font-weight: 600; }
-    #status { margin-left: 10px; } .err { color: #b8322a; } .ok { color: #2f7a3a; }
-    .files li { margin: 4px 0; } .muted { color: var(--dim); }
-  </style>
+  <script>
+    try {
+      const t = localStorage.getItem("vnciv-assets-theme");
+      if (t === "light" || t === "dark" || t === "system") document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="vendor/cyberskill-design/fonts/fonts.css">
+  <link rel="stylesheet" href="vendor/cyberskill-design/styles.css">
+  <link rel="stylesheet" href="assets.css">
 </head>
 <body>
-  <header>
-    <h1>Quản lý tài sản 2D/3D</h1>
-    <span id="count" class="muted"></span>
-    <span id="sandbox">SANDBOX: lưu vào bản sao tạm, không phải repo</span>
-    <span class="sp"></span>
-    <span class="muted">Trang cũ (chỉ để tham khảo):</span>
-    <a href="art.html">nét vẽ ô bản đồ 2D</a>
-    <a href="people.html">dàn nhân vật 3D</a>
-  </header>
-  <aside>
-    <div class="f">
-      <input id="q" type="search" placeholder="Tìm theo tên hoặc id…">
-      <select id="dom"><option value="">Mọi nhóm</option></select>
+  <header class="studio-topbar">
+    <div class="studio-brand">
+      <button type="button" class="cs-button cs-icon-button studio-nav-toggle" id="btn-nav-toggle" data-variant="ghost" data-size="sm" aria-label="Bật/tắt menu điều hướng">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <span class="cs-icon-tile" data-tone="primary" data-size="sm" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z"/><path d="M12 22V12m0 0 8-5.5M12 12 4 6.5"/></svg>
+      </span>
+      <div class="studio-brand-text">
+        <h1 class="cs-h4">Kho Tài Nguyên 2D/3D</h1>
+        <span class="cs-caption">vnciv Asset Studio · chỉ chạy cục bộ 127.0.0.1</span>
+      </div>
+      <span class="cs-badge" data-variant="soft" data-tone="primary" data-size="sm">DEV</span>
+      <span id="sandbox" class="cs-badge" data-variant="solid" data-tone="warning" data-size="sm" hidden>SANDBOX · BẢN SAO TẠM</span>
     </div>
-    <div id="list"></div>
-  </aside>
-  <main id="detail"><p class="muted">Chọn một thực thể ở cột trái.</p></main>
+
+    <div class="studio-topbar-search">
+      <div class="cs-input-group cs-search-field" data-size="sm">
+        <span class="cs-input-adornment" data-side="start" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <input id="global-q" class="cs-input" type="search" placeholder="Tìm nhanh thực thể, id, gói…" aria-label="Tìm nhanh tài nguyên">
+        <span class="cs-input-adornment" data-side="end"><kbd class="cs-kbd">/</kbd></span>
+      </div>
+    </div>
+
+    <div class="studio-topbar-actions">
+      <button type="button" id="job-pill" class="cs-button" data-variant="soft" data-tone="info" data-size="sm" hidden></button>
+      <div class="cs-segmented-control" id="theme-switch" data-size="sm" role="group" aria-label="Giao diện màu">
+        <button type="button" class="cs-segmented-control-item" data-theme-val="light"><span class="cs-segmented-control-label">Sáng</span></button>
+        <button type="button" class="cs-segmented-control-item" data-theme-val="dark"><span class="cs-segmented-control-label">Tối</span></button>
+        <button type="button" class="cs-segmented-control-item" data-theme-val="system"><span class="cs-segmented-control-label">Hệ thống</span></button>
+      </div>
+      <nav class="studio-legacy-links" aria-label="Trang tham khảo cũ">
+        <a class="cs-link cs-caption" href="art.html">Ô bản đồ 2D</a>
+        <a class="cs-link cs-caption" href="people.html">Nhân vật 3D</a>
+        <a class="cs-link cs-caption" href="trailer.html">Trailer</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="studio-shell">
+    <aside class="studio-rail" id="studio-rail" aria-label="Điều hướng chính">
+      <nav class="cs-side-nav">
+        <ul class="cs-side-nav-list" id="main-nav">
+          <li>
+            <button type="button" class="cs-side-nav-item" data-view="overview" aria-current="page">
+              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg></span>
+              <span class="cs-side-nav-label">Tổng quan</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="cs-side-nav-item" data-view="entities">
+              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 21v-9m0 0 8-4.5M12 12 4 7.5"/></svg></span>
+              <span class="cs-side-nav-label">Thực thể 2D/3D</span>
+              <span class="cs-side-nav-badge" id="nav-count">0</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="cs-side-nav-item" data-view="packs">
+              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Z"/><path d="M3 7.5 12 12l9-4.5"/></svg></span>
+              <span class="cs-side-nav-label">Gói 3D &amp; Ngân sách</span>
+              <span class="cs-side-nav-badge" id="nav-packs-count">-</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="cs-side-nav-item" data-view="textures">
+              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg></span>
+              <span class="cs-side-nav-label">Textures &amp; Sprite 2D</span>
+              <span class="cs-side-nav-badge" id="nav-tex-count">-</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="cs-side-nav-item" data-view="pipeline">
+              <span class="cs-side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v3m0 12v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M3 12h3m12 0h3M4.9 19.1l2.1-2.1m10-10 2.1-2.1"/><circle cx="12" cy="12" r="4"/></svg></span>
+              <span class="cs-side-nav-label">Pipeline &amp; Đồng bộ</span>
+              <span class="cs-side-nav-badge" id="nav-cdn-badge">0</span>
+            </button>
+          </li>
+        </ul>
+
+        <div class="cs-side-nav-group">
+          <div class="cs-side-nav-group-label">Nhóm thực thể</div>
+          <ul class="cs-side-nav-list" id="domain-nav"></ul>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="studio-main" id="studio-main">
+      <section id="view-overview" class="studio-view"></section>
+
+      <section id="view-entities" class="studio-view studio-entities" hidden>
+        <div class="studio-entity-rail">
+          <div class="studio-rail-filters">
+            <div class="cs-field">
+              <label class="cs-field-label cs-caption" for="q">Tìm thực thể</label>
+              <input id="q" class="cs-input" data-size="sm" type="search" placeholder="Tên tiếng Việt, id, tiếng Anh…">
+            </div>
+            <div class="studio-filter-row">
+              <select id="dom" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo nhóm"><option value="">Mọi nhóm</option></select>
+              <select id="uf" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo nâng cấp">
+                <option value="">Mọi trạng thái</option>
+                <option value="non_pbr">Chưa lên PBR</option>
+                <option value="pbr">Đã PBR</option>
+                <option value="char">Nhân vật Rigged</option>
+                <option value="no_sprite">Thiếu Sprite 2D</option>
+                <option value="tinted">Có phần nhuộm màu</option>
+              </select>
+            </div>
+            <div class="studio-filter-row">
+              <select id="pack-filter" class="cs-input studio-select" data-size="sm" aria-label="Lọc theo gói 3D"><option value="">Mọi gói 3D</option></select>
+              <select id="sort" class="cs-input studio-select" data-size="sm" aria-label="Sắp xếp">
+                <option value="name">Tên A–Z</option>
+                <option value="tris_desc">Tam giác giảm dần</option>
+                <option value="tris_asc">Tam giác tăng dần</option>
+                <option value="pack">Theo gói 3D</option>
+              </select>
+            </div>
+            <div class="studio-rail-meta">
+              <span id="count" class="cs-caption">0 thực thể</span>
+              <button type="button" id="btn-reset-filters" class="cs-button" data-variant="ghost" data-size="sm" hidden>Xóa lọc</button>
+            </div>
+          </div>
+          <div id="list" role="listbox" aria-label="Danh sách thực thể"></div>
+        </div>
+
+        <div class="studio-workspace" id="entities-workspace">
+          <div id="catalog-browser"></div>
+          <div id="detail" hidden></div>
+        </div>
+      </section>
+
+      <section id="view-packs" class="studio-view" hidden></section>
+      <section id="view-textures" class="studio-view" hidden></section>
+      <section id="view-pipeline" class="studio-view" hidden></section>
+    </main>
+  </div>
+
+  <div id="toast-root" class="studio-toast-viewport" aria-live="polite" aria-relevant="additions"></div>
+  <div id="modal-root"></div>
+
   <script type="module" src="assets.js"></script>
 </body>
 </html>

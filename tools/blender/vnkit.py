@@ -182,6 +182,7 @@ def walker_aobaba(A):
 
 @asset("walker_school", "people", note="school uniform: white shirt, navy trousers, red scarf, a backpack (paint A)")
 def walker_school(A):
+    A.pbr = True
     anc = mh_figure(A, top="#f7f5ef", bottom="#24304f", t_top=0, t_bot=0, age=0.22, gender=0.5, height=1.53, target_tris=440)
     t, y = anc["torso"], anc["y"]
     A.add(cone(0.07, 0.16, 3), "#d0312d", M(0, y["neck"] - 0.05, 0.072, pi, 0, 0, 1, 1, 0.28))
@@ -231,21 +232,29 @@ def mirrors(A, y, z, half=0.28):
 
 
 def scooter_body(A, L=1.85, e=False):
-    wheel(A, 0, 0.25, L * 0.35, 0.25, 0.11)
-    wheel(A, 0, 0.25, -L * 0.33, 0.25, 0.12)
-    A.add(box(0.44, 0.78, 0.14), W, M(0, 0.68, L * 0.3, -0.32), tint=1, bev=0.05)            # front apron
-    A.add(box(0.2, 0.12, 0.42), W, M(0, 0.33, L * 0.36, 0.25), tint=1, bev=0.04)              # front fender
-    A.add(box(0.34, 0.07, 0.58), "#3a3d42", M(0, 0.32, 0.02), bev=0.02)                        # floorboard
-    A.add(capsule(0.23, 0.55, 10, 6), W, M(0, 0.55, -L * 0.22, pi / 2, 0, 0, 1, 1, 0.82), tint=1)  # rear body
-    A.add(box(0.31, 0.1, 0.66), DARK, M(0, 0.79, -L * 0.2), bev=0.04)                          # seat
-    A.add(box(0.5, 0.1, 0.17), W, M(0, 1.02, L * 0.33, -0.2), tint=1, bev=0.04)               # handlebar cover
-    headlamp(A, 1.0, L * 0.39) if e else headlamp(A, 0.86, L * 0.4)
+    for zw, rw, ww in ((L * 0.35, 0.25, 0.11), (-L * 0.33, 0.25, 0.12)):
+        A.add(cyl(rw, rw, ww, 14), "tyre", M(0, rw, zw, 0, 0, pi / 2))
+        A.add(cyl(rw * 0.56, rw * 0.56, ww + 0.015, 10), "alu", M(0, rw, zw, 0, 0, pi / 2))
+        A.add(cyl(rw * 0.22, rw * 0.22, ww + 0.03, 8), "steel_dark", M(0, rw, zw, 0, 0, pi / 2))
+    for sx in (1, -1):
+        A.add(cyl(0.02, 0.02, 0.50, 6), "steel_dark", M(sx * 0.06, 0.52, L * 0.31, -0.32, 0, 0))
+    A.add(box(0.44, 0.78, 0.14), "paint", M(0, 0.68, L * 0.3, -0.32), tint=1, bev=0.05)            # front apron
+    A.add(box(0.2, 0.12, 0.42), "paint", M(0, 0.33, L * 0.36, 0.25), tint=1, bev=0.04)              # front fender
+    A.add(box(0.34, 0.07, 0.58), "plastic_black", M(0, 0.32, 0.02), bev=0.02)                       # floorboard
+    A.add(box(0.30, 0.015, 0.50), "rubber", M(0, 0.36, 0.02))                                       # floor mat
+    A.add(capsule(0.23, 0.55, 12, 6), "paint", M(0, 0.55, -L * 0.22, pi / 2, 0, 0, 1, 1, 0.82), tint=1)  # rear body
+    A.add(box(0.31, 0.1, 0.66), "vinyl", M(0, 0.79, -L * 0.2), bev=0.04)                            # seat
+    A.add(box(0.5, 0.1, 0.17), "paint", M(0, 1.02, L * 0.33, -0.2), tint=1, bev=0.04)               # handlebar cover
+    A.add(sphere(0.07, 8, 5), "glass_lamp", M(0, 1.0 if e else 0.86, L * (0.39 if e else 0.4), 0, 0, 0, 1, 0.8, 0.6))
     if e:
-        A.add(box(0.36, 0.04, 0.03), "#e8f4ff", M(0, 0.86, L * 0.38))
-    A.add(box(0.14, 0.06, 0.04), "#b8322a", M(0, 0.64, -L * 0.48))
+        A.add(box(0.36, 0.04, 0.03), "glass_lamp", M(0, 0.86, L * 0.38))
+    A.add(box(0.14, 0.06, 0.04), "lens_red", M(0, 0.64, -L * 0.48))
     if not e:
-        A.add(cyl(0.04, 0.04, 0.5, 6), "#8a8e93", M(-0.17, 0.3, -L * 0.3, pi / 2 - 0.15, 0, 0))
-    mirrors(A, 1.05, L * 0.33)
+        A.add(cyl(0.04, 0.04, 0.5, 8), "steel_dark", M(-0.17, 0.3, -L * 0.3, pi / 2 - 0.15, 0, 0))
+    for sx in (1, -1):
+        A.add(cyl(0.008, 0.008, 0.22, 5), "steel_dark", M(sx * 0.28, 1.13, L * 0.33, 0, 0, -sx * 0.4))
+        A.add(sphere(0.045, 6, 4), "plastic_black", M(sx * 0.35, 1.24, L * 0.33, 0, 0, 0, 1, 0.7, 0.4))
+        A.add(cyl(0.015, 0.015, 0.12, 6), "rubber", M(sx * 0.25, 1.02, L * 0.31, 0, 0, pi / 2))
 
 
 @asset("veh_scooter", "vehicles", note="xe tay ga; paint A = body, paint B = rider's shirt")
@@ -273,22 +282,27 @@ def veh_underbone(A):
 
 def underbone_body(A):
     L = 1.9
-    wheel(A, 0, 0.29, L * 0.33, 0.29, 0.08, 12)
-    wheel(A, 0, 0.29, -L * 0.33, 0.29, 0.09, 12)
-    A.add(sweep([(0, 0.98, L * 0.27), (0, 0.6, L * 0.12), (0, 0.42, -0.05), (0, 0.6, -0.4), (0, 0.72, -L * 0.33)], 0.05, 6), W, tint=1)
-    A.add(box(0.36, 0.5, 0.1), W, M(0, 0.62, L * 0.2, -0.35), tint=1, bev=0.04)
-    A.add(capsule(0.17, 0.4, 8, 4), W, M(0, 0.6, -0.42, pi / 2, 0, 0, 1, 1.15, 0.8), tint=1)
-    A.add(box(0.26, 0.24, 0.32), "#6a6e73", M(0, 0.35, -0.02), bev=0.03)
-    A.add(cyl(0.035, 0.035, 0.75, 6), "#b9bdc2", M(-0.15, 0.3, -0.42, pi / 2 - 0.1, 0, 0))
-    A.add(box(0.27, 0.09, 0.62), DARK, M(0, 0.8, -0.32), bev=0.035)
-    A.add(box(0.28, 0.03, 0.3), "#3a3d42", M(0, 0.86, -L * 0.42))
+    for zw, rw, ww in ((L * 0.33, 0.29, 0.08), (-L * 0.33, 0.29, 0.09)):
+        A.add(cyl(rw, rw, ww, 14), "tyre", M(0, rw, zw, 0, 0, pi / 2))
+        A.add(cyl(rw * 0.58, rw * 0.58, ww + 0.012, 10), "chrome", M(0, rw, zw, 0, 0, pi / 2))
+        A.add(cyl(rw * 0.22, rw * 0.22, ww + 0.025, 8), "alu", M(0, rw, zw, 0, 0, pi / 2))
+    A.add(sweep([(0, 0.98, L * 0.27), (0, 0.6, L * 0.12), (0, 0.42, -0.05), (0, 0.6, -0.4), (0, 0.72, -L * 0.33)], 0.05, 8), "paint", tint=1)
+    A.add(box(0.36, 0.5, 0.1), "paint", M(0, 0.62, L * 0.2, -0.35), tint=1, bev=0.04)
+    A.add(capsule(0.17, 0.4, 10, 4), "paint", M(0, 0.6, -0.42, pi / 2, 0, 0, 1, 1.15, 0.8), tint=1)
+    A.add(box(0.26, 0.24, 0.32), "alu", M(0, 0.35, -0.02), bev=0.03)
+    A.add(cyl(0.035, 0.035, 0.75, 8), "chrome", M(-0.15, 0.3, -0.42, pi / 2 - 0.1, 0, 0))
+    A.add(box(0.27, 0.09, 0.62), "vinyl", M(0, 0.8, -0.32), bev=0.035)
+    A.add(box(0.28, 0.03, 0.3), "steel_dark", M(0, 0.86, -L * 0.42))
+    A.add(box(0.14, 0.06, 0.04), "lens_red", M(0, 0.76, -L * 0.49))
     for sx in (1, -1):
-        A.add(cyl(0.02, 0.02, 0.7, 5), "#b9bdc2", M(sx * 0.07, 0.62, L * 0.31, -0.3, 0, 0))
-    A.add(box(0.56, 0.04, 0.04), DARK, M(0, 1.02, L * 0.25))
-    A.add(box(0.22, 0.16, 0.16), W, M(0, 0.98, L * 0.29, -0.2), tint=1, bev=0.04)
-    headlamp(A, 0.98, L * 0.34, 0.06)
-    A.add(box(0.2, 0.08, 0.5), W, M(0, 0.6, L * 0.36, 0.3), tint=1, bev=0.03)
-    mirrors(A, 1.02, L * 0.25)
+        A.add(cyl(0.02, 0.02, 0.7, 6), "chrome", M(sx * 0.07, 0.62, L * 0.31, -0.3, 0, 0))
+        A.add(cyl(0.008, 0.008, 0.22, 5), "steel_dark", M(sx * 0.28, 1.10, L * 0.25, 0, 0, -sx * 0.4))
+        A.add(sphere(0.045, 6, 4), "plastic_black", M(sx * 0.35, 1.21, L * 0.25, 0, 0, 0, 1, 0.7, 0.4))
+        A.add(cyl(0.015, 0.015, 0.12, 6), "rubber", M(sx * 0.24, 1.02, L * 0.25, 0, 0, pi / 2))
+    A.add(box(0.56, 0.04, 0.04), "steel_dark", M(0, 1.02, L * 0.25))
+    A.add(box(0.22, 0.16, 0.16), "paint", M(0, 0.98, L * 0.29, -0.2), tint=1, bev=0.04)
+    A.add(sphere(0.06, 8, 5), "glass_lamp", M(0, 0.98, L * 0.34, 0, 0, 0, 1, 0.8, 0.6))
+    A.add(box(0.2, 0.08, 0.5), "paint", M(0, 0.6, L * 0.36, 0.3), tint=1, bev=0.03)
 
 
 def _hs_add_part(A, V, F, col, tint=0, flat=False):
@@ -1429,70 +1443,111 @@ def boat_trawler(A):
 @asset("boat_barge", "boats", note="sà lan: river sand barge with a stern wheelhouse; paint A = hull")
 def boat_barge(A):
     L, Wd = 26.0, 6.0
-    A.add(loft([rsec(Wd * 0.9, 0.0, 1.6, -L / 2, 0.4), rsec(Wd, 0.0, 1.6, -L / 2 + 1, 0.5), rsec(Wd, 0.0, 1.6, L / 2 - 2.5, 0.5), rsec(Wd * 0.85, 0.5, 1.8, L / 2, 0.4)]), W, tint=1)
-    A.add(box(Wd + 0.04, 0.25, L * 0.96), "#2a2a2c", M(0, 0.2, 0))
-    A.add(lathe([(2.6, 0), (2.2, 0.8), (1.2, 1.5), (0, 1.8)], 10), "#c9a46a", M(0, 1.6, 2.0, 0, 0, 0, 1, 1, 3.2))
+    A.add(loft([rsec(Wd * 0.9, 0.0, 1.6, -L / 2, 0.4), rsec(Wd, 0.0, 1.6, -L / 2 + 1, 0.5), rsec(Wd, 0.0, 1.6, L / 2 - 2.5, 0.5), rsec(Wd * 0.85, 0.5, 1.8, L / 2, 0.4)]), "paint", tint=1)
+    A.add(box(Wd + 0.04, 0.25, L * 0.96), "steel_dark", M(0, 0.2, 0))
+    # Cargo coaming + weathered timber walkway planks + rubber fenders along hull sides
+    A.add(box(Wd * 0.88, 0.10, L * 0.72), "#ffffff", M(0, 1.62, 1.6), trim="go_nha_san", sheet="highland")
+    for sx in (1, -1):
+        A.add(box(0.16, 0.45, L * 0.65), "rust", M(sx * (Wd * 0.44), 1.82, 1.6))
+        for kz in range(-9, 10, 3):
+            A.add(cyl(0.24, 0.24, 0.16, 10), "tyre", M(sx * (Wd * 0.51), 0.95, kz, 0, 0, pi / 2))
+    A.add(lathe([(2.6, 0), (2.2, 0.8), (1.2, 1.5), (0, 1.8)], 10), "straw", M(0, 1.6, 2.0, 0, 0, 0, 1, 1, 3.2))
+    # Stern wheelhouse with aluminium window trim, steel roof, mast & handrails
     A.add(box(3.0, 2.2, 2.6), "#f4f1e8", M(0, 2.7, -L / 2 + 2.0), bev=0.08)
-    A.add(box(3.04, 0.6, 2.64), GLASS, M(0, 3.2, -L / 2 + 2.0))
+    A.add(box(3.04, 0.65, 2.64), "#ffffff", M(0, 3.2, -L / 2 + 2.0), trim="khung_kinh_nhom", sheet="modern")
     A.add(box(3.4, 0.15, 3.0), "#3d7a52", M(0, 3.88, -L / 2 + 2.0))
+    A.add(cyl(0.06, 0.08, 2.2, 6), "alu", M(0, 4.95, -L / 2 + 2.0))
+    A.add(sphere(0.14, 8, 5), "glass_lamp", M(0, 6.08, -L / 2 + 2.0))
+    for sx in (1, -1):
+        A.add(cyl(0.03, 0.03, 2.8, 6), "chrome", M(sx * 1.55, 4.35, -L / 2 + 2.0, pi / 2, 0, 0))
 
 
 # ======================================================== props ========================================================
-@asset("pole_transformer", "props", note="concrete power pole with crossarms, insulators, a transformer platform, cable coils")
+@asset("pole_transformer", "props", wear=0.35, note="concrete power pole with galvanized crossarms, ceramic insulators, finned twin transformers, HV bushings, cable coils & meter box")
 def pole_transformer(A):
-    A.add(lathe([(0.2, 0), (0.17, 4), (0.11, 10)], 8), "#b9b4aa")
+    # Tapered spun concrete pole + collar bands + footing pad
+    A.add(cyl(0.24, 0.26, 0.08, 12), "concrete", M(0, 0.04, 0))
+    A.add(lathe([(0.20, 0), (0.17, 4.0), (0.11, 10.0)], 12), "concrete")
+    for y in (2.8, 5.5, 8.4, 9.2):
+        r = 0.20 - 0.009 * y
+        A.add(cyl(r + 0.022, r + 0.022, 0.06, 10), "galv", M(0, y, 0))
+    # Dual galvanized steel crossarms with diagonal braces & ribbed ceramic insulators
     for y, w in ((9.3, 2.2), (8.5, 1.8)):
-        A.add(box(w, 0.12, 0.12), "#8f8a80", M(0, y, 0))
+        A.add(box(w, 0.10, 0.10), "galv", M(0, y, 0.04))
+        for sx in (-1, 1):
+            A.add(sweep([(0, y - 0.42, 0.04), (sx * w * 0.32, y - 0.04, 0.04)], 0.015, 4), "galv")
         for x in (-w / 2 + 0.15, 0.25, w / 2 - 0.15):
-            A.add(lathe([(0.06, 0), (0.08, 0.06), (0.05, 0.12), (0.07, 0.18), (0, 0.24)], 6), "#e8e4dc", M(x, y + 0.06, 0))
-    A.add(box(1.6, 0.1, 0.8), "#6f6a62", M(0, 5.6, 0.45))
+            A.add(cyl(0.018, 0.018, 0.08, 6), "galv", M(x, y + 0.06, 0.04))
+            A.add(lathe([(0.055, 0), (0.08, 0.04), (0.045, 0.09), (0.075, 0.14), (0.04, 0.19), (0.065, 0.23), (0, 0.26)], 10),
+                  "ceramic_glaze", M(x, y + 0.08, 0.04))
+    # Cantilever transformer cradle + gussets + twin finned oil tanks + HV ceramic bushings
+    A.add(box(1.6, 0.10, 0.78), "steel_dark", M(0, 5.6, 0.44), bev=0.01)
+    for sx in (-1, 1):
+        A.add(sweep([(sx * 0.62, 4.95, 0.08), (sx * 0.62, 5.58, 0.72)], 0.025, 5), "steel_dark")
     for x in (-0.45, 0.45):
-        A.add(cyl(0.28, 0.28, 0.9, 10), "#8a9096", M(x, 6.1, 0.5))
-        A.add(cyl(0.3, 0.3, 0.06, 10), "#6f757b", M(x, 6.58, 0.5))
+        A.add(cyl(0.27, 0.27, 0.90, 14), "alu", M(x, 6.10, 0.50))
+        A.add(cyl(0.30, 0.30, 0.06, 14), "steel_dark", M(x, 6.58, 0.50))
+        # Vertical cooling radiator fins around tank perimeter
+        for k in range(6):
+            ang = k * pi / 3
+            A.add(box(0.025, 0.72, 0.09), "steel", M(x + sin(ang) * 0.28, 6.08, 0.50 + cos(ang) * 0.28, 0, ang, 0))
         for k in range(3):
-            A.add(cyl(0.025, 0.025, 0.25, 5), "#e8e4dc", M(x - 0.12 + k * 0.12, 6.72, 0.5))
-    for y in (7.2, 4.8):  # coils of spare cable
-        A.add(lathe([(0.25, -0.06), (0.32, 0), (0.25, 0.06), (0.18, 0)], 10), DARK, M(0, y, -0.25, pi / 2, 0, 0))
-    A.add(box(0.3, 0.45, 0.2), "#7a7e83", M(0, 3.0, 0.22), bev=0.02)
+            bx = x - 0.12 + k * 0.12
+            A.add(lathe([(0.032, 0), (0.038, 0.06), (0.022, 0.12), (0.034, 0.18), (0.018, 0.24), (0, 0.26)], 8),
+                  "ceramic_glaze", M(bx, 6.61, 0.50))
+    for y in (7.2, 4.8):  # coiled riser cables
+        A.add(lathe([(0.25, -0.05), (0.31, 0), (0.25, 0.05), (0.19, 0)], 12), "tar", M(0, y, -0.25, pi / 2, 0, 0))
+    # Low-mounted galvanized meter cabinet with warning placard
+    A.add(box(0.34, 0.48, 0.22), "alu", M(0, 3.0, 0.22), bev=0.02)
+    A.add(box(0.14, 0.12, 0.01), "sign_yellow", M(0, 3.05, 0.335))
 
 
-@asset("street_lamp", "props", note="street lamp: the arm reaches +z over the road (head at z≈1.9, y≈7.3)")
+@asset("street_lamp", "props", wear=0.2, note="street lamp: bolted galvanized fluted column + sweeping arm + finned luminaire housing + diffuser glass (head at z≈1.9, y≈7.3)")
 def street_lamp(A):
-    A.add(lathe([(0.16, 0), (0.16, 0.5), (0.1, 0.6), (0.07, 7.2)], 8), "#5f666b")
-    A.add(sweep([(0, 7.0, 0), (0, 7.45, 0.4), (0, 7.5, 1.0), (0, 7.4, 1.8)], 0.045, 6), "#5f666b")
-    A.add(box(0.36, 0.14, 0.72), "#4f565b", M(0, 7.33, 1.9), bev=0.04)
-    A.add(box(0.28, 0.03, 0.56), "#fff2c8", M(0, 7.25, 1.9))
+    A.add(box(0.36, 0.04, 0.36), "steel_dark", M(0, 0.02, 0), bev=0.008)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            A.add(cyl(0.014, 0.014, 0.05, 6), "galv", M(sx * 0.13, 0.045, sz * 0.13))
+    A.add(lathe([(0.16, 0.04), (0.15, 0.55), (0.105, 0.65), (0.068, 7.20)], 10), "galv")
+    A.add(box(0.08, 0.36, 0.03), "steel_dark", M(0, 1.35, 0.115))  # handhole hatch
+    A.add(sweep([(0, 7.0, 0), (0, 7.45, 0.4), (0, 7.5, 1.0), (0, 7.4, 1.8)], 0.042, 8), "galv")
+    A.add(cyl(0.065, 0.075, 0.12, 8), "steel_dark", M(0, 7.36, 1.56, pi / 2, 0, 0))
+    A.add(box(0.36, 0.13, 0.72), "alu", M(0, 7.33, 1.9), bev=0.04)
+    for zf in (1.68, 1.82, 1.96, 2.10):
+        A.add(box(0.32, 0.02, 0.04), "steel_dark", M(0, 7.40, zf))
+    A.add(box(0.28, 0.035, 0.56), "glass_lamp", M(0, 7.25, 1.9), bev=0.01)
 
 
 @asset("stall_cart", "props", note="xe đẩy street-food cart with a glass case; paint A = awning")
 def stall_cart(A):
-    A.add(box(1.5, 0.8, 0.7), "#c9a46a", M(0, 0.62, 0), bev=0.03)
-    A.add(box(1.4, 0.45, 0.6), "#d8e6ea", M(0, 1.25, 0), bev=0.02)
+    A.add(box(1.5, 0.8, 0.7), "wood", M(0, 0.62, 0), bev=0.03)
+    A.add(box(1.4, 0.45, 0.6), "glass", M(0, 1.25, 0), bev=0.02)
     for x in (-0.68, 0.68):
         for z in (-0.28, 0.28):
-            A.add(box(0.04, 0.47, 0.04), METAL, M(x, 1.25, z))
+            A.add(box(0.04, 0.47, 0.04), "alu", M(x, 1.25, z))
     for x in (-0.55, 0.55):
-        wheel(A, x, 0.2, -0.3, 0.2, 0.05, 10)
+        A.add(cyl(0.2, 0.2, 0.05, 10), "tyre", M(x, 0.2, -0.3, 0, 0, pi / 2))
+        A.add(cyl(0.1, 0.1, 0.07, 8), "alu", M(x, 0.2, -0.3, 0, 0, pi / 2))
     for x in (-0.7, 0.7):
-        A.add(cyl(0.025, 0.025, 1.3, 5), METAL, M(x, 2.1, -0.32))
-    A.add(box(1.8, 0.05, 1.3), W, M(0, 2.78, 0.1, 0.12, 0, 0), tint=1)
-    A.add(box(1.8, 0.2, 0.02), W, M(0, 2.66, 0.75), tint=1)
+        A.add(cyl(0.025, 0.025, 1.3, 6), "alu", M(x, 2.1, -0.32))
+    A.add(box(1.8, 0.05, 1.3), "paint_matte", M(0, 2.78, 0.1, 0.12, 0, 0), tint=1)
+    A.add(box(1.8, 0.2, 0.02), "paint_matte", M(0, 2.66, 0.75), tint=1)
     for i, c in enumerate(["#e8c35a", "#d8483a", "#7bbf6a"]):
         A.add(sphere(0.12, 7, 5), c, M(-0.4 + i * 0.4, 1.16, 0))
-    A.add(cyl(0.2, 0.2, 0.25, 10), "#b9bdc2", M(-0.45, 1.6, 0))
+    A.add(cyl(0.2, 0.2, 0.25, 10), "alu", M(-0.45, 1.6, 0))
 
 
 @asset("stool_plastic", "props", note="ghế nhựa: low plastic stool; paint A")
 def stool_plastic(A):
-    A.add(lathe([(0.15, 0), (0.15, 0.03), (0.13, 0.25), (0.15, 0.27), (0.15, 0.3), (0, 0.3)], 12), W, tint=1)
+    A.add(lathe([(0.15, 0), (0.15, 0.03), (0.13, 0.25), (0.15, 0.27), (0.15, 0.3), (0, 0.3)], 12), "paint_matte", tint=1)
 
 
 @asset("table_plastic", "props", note="bàn nhựa: low plastic table; paint A")
 def table_plastic(A):
-    A.add(box(0.7, 0.04, 0.5), W, M(0, 0.48, 0), tint=1, bev=0.015)
+    A.add(box(0.7, 0.04, 0.5), "paint_matte", M(0, 0.48, 0), tint=1, bev=0.015)
     for sx in (1, -1):
         for sz in (1, -1):
-            A.add(cyl(0.025, 0.03, 0.46, 6), W, M(sx * 0.3, 0.23, sz * 0.2), tint=1)
+            A.add(cyl(0.025, 0.03, 0.46, 6), "paint_matte", M(sx * 0.3, 0.23, sz * 0.2), tint=1)
 
 
 @asset("stools_set", "props", note="a low table (paint A) with four stools (paint B) and two glasses")
@@ -1500,84 +1555,124 @@ def stools_set(A):
     table_plastic(A)
     for i in range(4):
         a = i * pi / 2 + 0.3
-        A.add(lathe([(0.15, 0), (0.13, 0.25), (0.15, 0.27), (0.15, 0.3), (0, 0.3)], 12), W, M(sin(a) * 0.6, 0, cos(a) * 0.48), tint=2)
+        A.add(lathe([(0.15, 0), (0.13, 0.25), (0.15, 0.27), (0.15, 0.3), (0, 0.3)], 12), "paint_matte", M(sin(a) * 0.6, 0, cos(a) * 0.48), tint=2)
     for x in (-0.12, 0.15):
-        A.add(cyl(0.035, 0.03, 0.1, 8), "#c88a3a", M(x, 0.55, 0.05))
+        A.add(cyl(0.035, 0.03, 0.1, 8), "glass", M(x, 0.55, 0.05))
 
 
-@asset("pot_plant", "props", note="a glazed pot (paint A) with a leafy plant")
+@asset("pot_plant", "props", wear=0.25, note="a glazed pot (paint A) with potting soil, upright canes and a leafy plant")
 def pot_plant(A):
-    A.add(lathe([(0.16, 0), (0.22, 0.1), (0.25, 0.4), (0.27, 0.45), (0.22, 0.47), (0, 0.45)], 12), W, tint=1)
+    A.add(lathe([(0.15, 0), (0.17, 0.04), (0.22, 0.12), (0.25, 0.40), (0.275, 0.45), (0.24, 0.48), (0.20, 0.44), (0, 0.44)], 14),
+          "paint_matte", tint=1)
+    A.add(cyl(0.21, 0.21, 0.02, 12), "#3a2a1c", M(0, 0.44, 0))
+    for k in range(4):
+        ang = k * pi / 2 + 0.4
+        A.add(cyl(0.012, 0.016, 0.42, 5), "wood_dark", M(sin(ang) * 0.07, 0.62, cos(ang) * 0.07, cos(ang) * 0.16, 0, -sin(ang) * 0.16))
     rnd = random.Random(9)
-    crown(A, rnd, 0, 0.85, 0, 0.35, 0.4, 0.35, 5, LEAF, 0.55, 0.8, 0.9)
+    crown(A, rnd, 0, 0.85, 0, 0.356, 0.4, 0.35, 5, LEAF, 0.55, 0.8, 0.9)
 
 
-@asset("pot_tall", "props", note="a tall planter with a small clipped tree (cây cảnh); paint A = pot")
+@asset("pot_tall", "props", wear=0.25, note="a tall fluted planter with a clipped ornamental bonsai tree (cây cảnh); paint A = pot")
 def pot_tall(A):
-    A.add(lathe([(0.2, 0), (0.24, 0.7), (0.28, 0.75), (0, 0.72)], 10), W, tint=1)
-    A.add(lathe([(0.05, 0.7), (0.04, 1.4), (0, 1.5)], 6), "#6b4f35")
+    A.add(lathe([(0.18, 0), (0.21, 0.05), (0.19, 0.10), (0.24, 0.68), (0.285, 0.74), (0.24, 0.76), (0.20, 0.71), (0, 0.71)], 14),
+          "paint_matte", tint=1)
+    A.add(cyl(0.22, 0.22, 0.02, 12), "#3a2a1c", M(0, 0.71, 0))
+    A.add(sweep([(0, 0.71, 0), (0.04, 1.05, 0.03), (-0.03, 1.38, -0.02)], [0.055, 0.042, 0.028], 7), "wood_dark")
+    for a, yb in ((0.4, 1.25), (2.5, 1.35), (4.6, 1.15)):
+        A.add(sweep([(0, yb, 0), (sin(a) * 0.22, yb + 0.15, cos(a) * 0.22)], [0.025, 0.015], 5), "wood_dark")
     rnd = random.Random(11)
     crown(A, rnd, 0, 1.75, 0, 0.5, 0.45, 0.5, 6, ["#4f8a3c", "#5c9845", "#3f7a32"], 0.55, 0.75, 0.85)
 
 
-@asset("planter_box", "props", note="a balcony flower box with flowers")
+@asset("planter_box", "props", wear=0.3, note="a brick planter box with coping rim, soil and flowering shrubs")
 def planter_box(A):
-    A.add(box(1.0, 0.25, 0.3), "#b4502e", M(0, 0.125, 0), bev=0.02)
+    A.add_trim(box(0.98, 0.22, 0.28), "#e8d8cc", {"band": "gach_bat_trang", "sheet": "heritage"}, M(0, 0.11, 0), bev=0.01)
+    A.add(box(1.02, 0.04, 0.30), "stone", M(0, 0.23, 0), bev=0.008)
+    A.add(box(0.92, 0.02, 0.22), "#3a2a1c", M(0, 0.245, 0))
     rnd = random.Random(12)
     for i in range(6):
         x = -0.4 + i * 0.16
-        A.add(blob(0.12), rnd.choice(LEAF), M(x, 0.33, 0, 0, i, 0, 1, 0.8, 1))
+        A.add(cyl(0.01, 0.014, 0.12, 5), "wood_dark", M(x, 0.28, 0))
+        A.add(blob(0.115, 6, 4), rnd.choice(LEAF), M(x, 0.34, 0, 0, i, 0, 1, 0.8, 1))
         A.add(sphere(0.045, 5, 4), rnd.choice(["#e74c3c", "#f1c40f", "#e84393", "#ffffff"]), M(x + 0.03, 0.43, 0.06))
 
 
-@asset("sign_frame_v", "props", note="biển dọc: a vertical blank signboard (paint A) in a frame; no text")
+@asset("sign_frame_v", "props", wear=0.25, note="biển dọc: a vertical backlit signboard (paint A) in a dark steel box frame with mounting brackets; no text")
 def sign_frame_v(A):
-    A.add(box(0.7, 2.6, 0.16), "#3a3d42", M(0, 1.3, 0), bev=0.02)
-    A.add(box(0.62, 2.5, 0.18), W, M(0, 1.3, 0), tint=1)
+    A.add(box(0.7, 2.6, 0.16), "steel_dark", M(0, 1.3, 0), bev=0.02)
+    for y in (0.04, 2.56):
+        A.add(box(0.70, 0.04, 0.18), "alu", M(0, y, 0))
+    A.add(box(0.62, 2.48, 0.18), "paint", M(0, 1.3, 0), tint=1)
     for y in (0.6, 2.0):
-        A.add(box(0.06, 0.06, 0.3), METAL, M(0, y, -0.2))
+        A.add(box(0.06, 0.06, 0.30), "galv", M(0, y, -0.20))
+        A.add(box(0.12, 0.14, 0.025), "steel_dark", M(0, y, -0.34))
 
 
-@asset("sign_frame_h", "props", note="a horizontal blank shop sign (paint A) with a frame (paint B); no text")
+@asset("sign_frame_h", "props", wear=0.25, note="a horizontal shop fascia sign (paint A) in a framed box (paint B) with gooseneck lamps; no text")
 def sign_frame_h(A):
-    A.add(box(3.6, 0.9, 0.14), W, M(0, 0.45, 0.07), tint=2, bev=0.02)
-    A.add(box(3.4, 0.74, 0.16), W, M(0, 0.45, 0.08), tint=1)
+    A.add(box(3.6, 0.9, 0.14), "paint_matte", M(0, 0.45, 0.07), tint=2, bev=0.02)
+    A.add(box(3.4, 0.74, 0.16), "paint", M(0, 0.45, 0.08), tint=1)
+    for sx in (-1, 1):
+        A.add(box(0.06, 0.90, 0.15), "alu", M(sx * 1.77, 0.45, 0.07))
+    for x in (-1.1, 0.0, 1.1):
+        A.add(sweep([(x, 0.88, 0.08), (x, 1.06, 0.24), (x, 0.98, 0.34)], 0.015, 5), "steel_dark")
+        A.add(cone(0.07, 0.08, 8), "steel_dark", M(x, 0.96, 0.34))
+        A.add(sphere(0.035, 6, 4), "glass_lamp", M(x, 0.92, 0.34))
 
 
-@asset("water_tank_h", "props", note="bồn inox: a horizontal stainless water tank on a stand")
+@asset("water_tank_h", "props", wear=0.2, note="bồn inox: a horizontal stainless-steel water tank (modern inox trim) with stiffening ribs, manhole & galvanized cradle")
 def water_tank_h(A):
     for x in (-0.5, 0.5):
         for z in (-0.35, 0.35):
-            A.add(box(0.05, 0.6, 0.05), "#7a7e83", M(x, 0.3, z))
-    A.add(box(1.3, 0.05, 0.8), "#7a7e83", M(0, 0.6, 0))
-    A.add(lathe([(0, -0.8), (0.3, -0.78), (0.42, -0.7), (0.45, -0.6), (0.45, 0.6), (0.42, 0.7), (0.3, 0.78), (0, 0.8)], 12), "#d5d9dd", M(0, 1.08, 0, 0, 0, pi / 2))
-    for x in (-0.4, 0.4):
-        A.add(cyl(0.47, 0.47, 0.06, 12), "#a9aeb3", M(x, 1.08, 0, 0, 0, pi / 2))
-    A.add(cyl(0.08, 0.08, 0.12, 8), "#a9aeb3", M(0, 1.58, 0))
+            A.add(box(0.055, 0.62, 0.055), "galv", M(x, 0.31, z), bev=0.006)
+        A.add(box(0.04, 0.05, 0.72), "galv", M(x, 0.25, 0))
+    A.add(box(1.32, 0.05, 0.82), "galv", M(0, 0.62, 0), bev=0.008)
+    A.add(box(0.04, 0.68, 0.04), "galv", M(0, 0.34, 0, 0, 0, 0.65))
+    A.add_trim(lathe([(0, -0.8), (0.3, -0.78), (0.42, -0.7), (0.45, -0.6), (0.45, 0.6), (0.42, 0.7), (0.3, 0.78), (0, 0.8)], 14),
+               "#ffffff", {"band": "inox", "sheet": "modern"}, M(0, 1.08, 0, 0, 0, pi / 2))
+    for x in (-0.42, -0.14, 0.14, 0.42):
+        A.add(cyl(0.465, 0.465, 0.045, 14), "chrome", M(x, 1.08, 0, 0, 0, pi / 2))
+    A.add(cyl(0.11, 0.11, 0.09, 10), "alu", M(0, 1.56, 0))
+    A.add(cyl(0.125, 0.125, 0.025, 10), "chrome", M(0, 1.615, 0))
+    A.add(cyl(0.022, 0.022, 0.14, 6), "gold_leaf", M(0.62, 1.02, 0.36, pi / 2, 0, 0))
 
 
-@asset("water_tank_v", "props", note="a vertical water tank on a low stand")
+@asset("water_tank_v", "props", wear=0.2, note="bồn inox đứng: vertical ribbed stainless-steel water tank (modern inox trim) on a galvanized tripod/quad stand")
 def water_tank_v(A):
-    A.add(box(0.9, 0.3, 0.9), "#8a8e93", M(0, 0.15, 0))
-    A.add(lathe([(0.42, 0.3), (0.45, 0.35), (0.45, 1.4), (0.42, 1.48), (0.2, 1.55), (0, 1.56)], 12), "#d5d9dd")
-    for y in (0.6, 1.1):
-        A.add(cyl(0.46, 0.46, 0.04, 12), "#a9aeb3", M(0, y, 0))
+    A.add(cyl(0.46, 0.48, 0.05, 14), "galv", M(0, 0.32, 0))
+    for k in range(4):
+        ang = k * pi / 2 + pi / 4
+        A.add(box(0.05, 0.32, 0.05), "galv", M(sin(ang) * 0.38, 0.16, cos(ang) * 0.38, 0, ang, 0), bev=0.006)
+    for k in range(2):
+        A.add(box(0.76, 0.04, 0.04), "galv", M(0, 0.14, 0, 0, k * pi / 2, 0))
+    A.add_trim(lathe([(0.42, 0.34), (0.45, 0.39), (0.45, 1.38), (0.42, 1.46), (0.20, 1.54), (0, 1.56)], 14),
+               "#ffffff", {"band": "inox", "sheet": "modern"})
+    for y in (0.58, 0.84, 1.12):
+        A.add(cyl(0.46, 0.46, 0.035, 14), "chrome", M(0, y, 0))
+    A.add(cyl(0.11, 0.11, 0.06, 10), "alu", M(0.14, 1.55, 0))
+    A.add(cyl(0.02, 0.02, 0.18, 6), "steel", M(-0.14, 1.61, 0))
 
 
-@asset("antenna_tv", "props", note="a TV antenna on a mast")
+@asset("antenna_tv", "props", wear=0.15, note="a galvanized TV Yagi antenna on a clamped mast")
 def antenna_tv(A):
-    A.add(cyl(0.025, 0.03, 3.0, 5), "#8a8e93", M(0, 1.5, 0))
-    A.add(box(0.03, 0.03, 1.4), "#8a8e93", M(0, 2.9, 0))
+    A.add(cyl(0.025, 0.032, 3.0, 8), "galv", M(0, 1.5, 0))
+    for y in (0.15, 0.85):
+        A.add(cyl(0.045, 0.045, 0.04, 8), "steel_dark", M(0, y, 0))
+    A.add(box(0.035, 0.035, 1.4), "alu", M(0, 2.9, 0))
+    A.add(box(0.05, 0.06, 0.08), "plastic_black", M(0, 2.9, -0.35))
     for k in range(6):
         w = 1.1 - k * 0.12
-        A.add(box(w, 0.02, 0.02), "#8a8e93", M(0, 2.9, -0.6 + k * 0.24))
+        A.add(cyl(0.008, 0.008, w, 5), "alu", M(0, 2.9, -0.6 + k * 0.24, 0, 0, pi / 2))
 
 
-@asset("antenna_dish", "props", note="a small satellite dish on a bracket")
+@asset("antenna_dish", "props", wear=0.15, note="a small parabolic satellite dish on a galvanized bracket with LNB horn")
 def antenna_dish(A):
-    A.add(cyl(0.03, 0.03, 0.8, 6), "#8a8e93", M(0, 0.4, 0))
-    A.add(lathe([(0.02, 0), (0.25, 0.04), (0.38, 0.1), (0.36, 0.11), (0.0, 0.05)], 12), "#e8e6e0", M(0, 0.95, 0.1, -1.1, 0, 0))
-    A.add(cyl(0.012, 0.012, 0.42, 4), "#8a8e93", M(0, 1.05, 0.3, -1.1, 0, 0))
+    A.add(box(0.14, 0.03, 0.14), "steel_dark", M(0, 0.015, 0))
+    A.add(cyl(0.03, 0.035, 0.8, 8), "galv", M(0, 0.4, 0))
+    A.add(box(0.09, 0.11, 0.09), "steel_dark", M(0, 0.84, 0.04))
+    A.add(lathe([(0.02, 0), (0.25, 0.04), (0.38, 0.1), (0.36, 0.11), (0.0, 0.05)], 16), "sign_white", M(0, 0.95, 0.1, -1.1, 0, 0))
+    A.add(sweep([(0, 0.86, 0.06), (0, 1.02, 0.28), (0, 1.16, 0.42)], 0.014, 5), "galv")
+    A.add(cyl(0.032, 0.022, 0.09, 8), "plastic_black", M(0, 1.18, 0.44, -0.9, 0, 0))
 
 
 # ======================================================== animals ======================================================
@@ -2241,6 +2336,17 @@ def main():
         col = bpy.data.collections.new(pack)
         bpy.context.scene.collection.children.link(col)
         recs = [a.build(col) for a in assets]
+        for a, r in zip(assets, recs):
+            has_mat_prim = any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            if (r.get("rm") or has_mat_prim or getattr(a, "pbr", False)) and not r.get("rm"):
+                me = col.objects[a.name].data
+                rms = [tuple(a.fc[p.index][3:5]) for p in me.polygons for _ in p.loop_indices] if hasattr(a, "fc") else []
+                if len(rms) != len(r.get("loops", ())):
+                    rms = [(0.8, 0.0)] * len(r["loops"])
+                r["rm"] = rms
+                r.setdefault("attrs", {})["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+            elif r.get("rm"):
+                r.setdefault("attrs", {}).setdefault("_RM", {"componentType": 5121, "normalized": True, "type": "VEC2", "values": r["rm"]})
         raw = write_glb(recs, os.path.join(OUT, f"_{pack}.glb"), **trim_glb_resources(recs))
         os.remove(os.path.join(OUT, f"_{pack}.glb"))
         gz = gzip.compress(raw, 9, mtime=0)
@@ -2250,7 +2356,8 @@ def main():
         for k in [k for k, v in kit["assets"].items() if v["pack"] == pack]:
             del kit["assets"][k]
         for r in recs:
-            kit["assets"][r["name"]] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"], **({"pbr": True} if r.get("rm") else {})}
+            is_pbr = bool(r.get("rm")) or any(pr.get("material") is not None for pr in r.get("primitives") or ()) or r.get("material") is not None
+            kit["assets"][r["name"]] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"], **({"pbr": True} if is_pbr else {})}
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     kit["version"] = 1
     kit["format"] = "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2"

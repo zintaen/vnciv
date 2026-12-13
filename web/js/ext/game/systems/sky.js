@@ -5,7 +5,8 @@ import { Color, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, Vector
 import { SunLight } from "../../../vendor/three/addons/lights/SunLight.js";
 import { register } from "../registry.js";
 import { createRain } from "../rain.js";
-import { skyDome, HOLE, NIGHT, SUNU } from "../world/materials.js";
+import { skyDome, HOLE, NIGHT, RAINU, SUNU } from "../world/materials.js";
+export { RAINU };
 
 /** Exponential Height Fog + Aerial Perspective (Rayleigh cool distance scatter + sun-directional Mie forward scatter),
  *  installed once into Three's fog chunks while strictly preserving scene.fog.near / scene.fog.far on THREE.Fog. */
@@ -82,7 +83,7 @@ export const SUN_FAR = 170;
 // the light rig's balance (tools/regress/checks/260_light3d.py holds the look they give)
 // (the day's lift is light on the surfaces, DAY_SUN and DAY_SKY, not exposure: an exposure of 1.3 lifted the sky and the
 // far haze with it, into ACES's shoulder, and from 200 m up the pale far city and the haze over it went flat; 253_look3d_shots)
-const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
+const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#987cb4", NIGHT_GROUND = "#4a3a34";
 register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   installFog();
   const { scene, camera, renderer, sky } = w;
@@ -118,14 +119,17 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   const SKY = { night: [C3("#0b1428"), C3("#18223c"), C3("#2a3350")], dusk: [C3("#4f5f92"), C3("#b98aa6"), C3("#f2ac78")], noon: [C3("#6fa2d4"), C3("#9fc4e4"), C3("#e2e7e4")] };
   const mix3 = (a, b, f) => a.map((c, i) => c.clone().lerp(b[i], f));
   // the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky
-  let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12;
+  let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12, lastWetT = null;
   w.rainLevel ??= 0; w.cloudLevel ??= 0;
   function setWeather({ rain: rl = 0, cloud = 0 } = {}) {
-    wx = { rain: rl, cloud: Math.max(0, Math.min(1, cloud / 100)) };
-    w.rainLevel = rl;
+    const r = Math.max(0, Math.min(1, rl || 0));
+    wx = { rain: r, cloud: Math.max(0, Math.min(1, cloud / 100)) };
+    w.rainLevel = r;
     w.cloudLevel = wx.cloud;
-    if (rl > 0 && !rain) rain = createRain(scene, camera);
-    rain?.set(rl);
+    RAINU.uRain.value = r;
+    if (r > 0.01 && RAINU.uWet.value < r * 0.6) RAINU.uWet.value = Math.min(1, r * 0.65);
+    if (r > 0 && !rain) rain = createRain(scene, camera);
+    rain?.set(r);
     return w.setDay(lastHour);
   }
   Object.assign(w, { hemi, sun, SH, dome, follow, setWeather });
@@ -135,7 +139,19 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       dome.position.copy(camera.position);
       HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
     },
-    update(t) { rain?.tick(t); domeU.t.value = t % 1e5; }, // (the clouds drift)
+    update(t) {
+      rain?.tick(t);
+      domeU.t.value = t % 1e5; // (the clouds drift)
+      RAINU.uTime.value = t % 3600;
+      const dt = lastWetT == null ? 0.016 : Math.max(0, Math.min(0.1, t - lastWetT));
+      lastWetT = t;
+      const target = wx.rain > 0 ? Math.max(0.35, Math.min(1, 0.35 + wx.rain * 0.65)) : 0;
+      const cur = RAINU.uWet.value;
+      if (Math.abs(target - cur) > 1e-4) {
+        const rate = target > cur ? 0.35 : 0.06; // wets in ~2-3 s, dries gradually after rain stops
+        RAINU.uWet.value = target > cur ? Math.min(target, cur + dt * rate) : Math.max(target, cur - dt * rate);
+      }
+    },
     setDay(d) {
       const hour = d.hour;
       lastHour = hour;
@@ -146,7 +162,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       if (csm) sun.position.copy(sunDir);
       // the dusk window (about 17:15–18:30 in Vietnam): a low sun turns #ffb070
       const lo = el < 0 ? 0 : 1 - Math.min(1, Math.max(0, (el - 0.05) / 0.3));
-      sun.color.set(el < 0 ? "#9fb4e8" : "#fff1d6").lerp(new Color("#ffb070"), lo);
+      sun.color.set(el < 0 ? "#aab0e8" : "#fff1d6").lerp(new Color("#ffb070"), lo);
       const dusk = el >= 0 ? lo : Math.max(0, 1 + el / 0.12); // the low sun and the first minutes after it (the post grade warms it)
       // a strong key and a weaker sky fill by day (shadows read; the old fill flattened them), a soft moon at night;
       // the night's fill a warm purple (owner 2026-12-08: dark streets with pools of lamp light, never black or navy)
@@ -176,8 +192,8 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       scene.userData.sun.up = sunUp;
       w.chain?.setSun?.(sunDir, sunUp);
       renderer.toneMappingExposure = 1.0 + dusk * DUSK_EXP + night * NIGHT_EXP; // (night was 0.45: lit windows and lamps blew out into white blobs; dusk brighter: the reference's golden dusk)
-      Object.assign(d, { day, night, lit, el, top, hor, sunDir, dusk });
+      Object.assign(d, { day, night, lit, el, top, mid, hor, sunDir, dusk });
     },
-    dispose() { rain?.dispose(); rain = null; },
+    dispose() { rain?.dispose(); rain = null; RAINU.uRain.value = 0; RAINU.uWet.value = 0; },
   };
 } });

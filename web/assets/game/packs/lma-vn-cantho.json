@@ -1,0 +1,203 @@
+{
+ "pack": {
+  "file": "lma-vn-cantho.glb.gz",
+  "bytes": 183443,
+  "glb_bytes": 828284,
+  "assets": [
+   "lma_caucantho"
+  ]
+ },
+ "assets": {
+  "lma_caucantho": {
+   "pack": "lma-vn-cantho",
+   "size": [
+    788.56,
+    181.85,
+    649.36
+   ],
+   "min": [
+    -394.282,
+    -4.0,
+    -324.682
+   ],
+   "foot": [
+    [
+     -392.6,
+     -306.7
+    ],
+    [
+     -379.4,
+     -323.0
+    ],
+    [
+     -376.3,
+     -321.8
+    ],
+    [
+     -199.7,
+     -191.4
+    ],
+    [
+     -198.6,
+     -190.5
+    ],
+    [
+     227.6,
+     157.1
+    ],
+    [
+     390.9,
+     303.9
+    ],
+    [
+     392.6,
+     306.7
+    ],
+    [
+     379.4,
+     323.0
+    ],
+    [
+     376.3,
+     321.8
+    ],
+    [
+     199.7,
+     191.4
+    ],
+    [
+     198.6,
+     190.5
+    ],
+    [
+     -227.6,
+     -157.1
+    ],
+    [
+     -390.9,
+     -303.9
+    ]
+   ],
+   "verts": 17366,
+   "tris": 9708,
+   "tint": [],
+   "note": "Cần Thơ Bridge: 550 m main cable-stayed span, twin 175.3 m inverted-Y pylons, 144 fan stays",
+   "lod": 0,
+   "pbr": true,
+   "landmark": {
+    "scene": null,
+    "key": "Cầu Cần Thơ",
+    "id": "vn:cau-can-tho",
+    "front": 0.8866,
+    "osm": "way/908825458",
+    "lon": 105.8101598,
+    "lat": 10.0328288
+   },
+   "materials": {
+    "cct_asphalt": [
+     "#4d5156",
+     0.88,
+     0.0,
+     "paving"
+    ],
+    "cct_beacon": [
+     "#ff4a3a",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "cct_conc": [
+     "#edeae2",
+     0.78,
+     0.0,
+     "stone"
+    ],
+    "cct_girder": [
+     "#6e7c8a",
+     0.42,
+     0.65,
+     "metal"
+    ],
+    "cct_lamp": [
+     "#ffe6b0",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "cct_mark": [
+     "#e8c456",
+     0.65,
+     0.0,
+     "paving"
+    ],
+    "cct_pier_moss": [
+     "#d5d3c6",
+     0.88,
+     0.0,
+     "moss"
+    ],
+    "cct_rail": [
+     "#d6dade",
+     0.42,
+     0.85,
+     "metal"
+    ],
+    "cct_steel": [
+     "#dde2e6",
+     0.28,
+     0.88,
+     "metal"
+    ],
+    "cct_walk": [
+     "#ded8ce",
+     0.65,
+     0.0,
+     "paving"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_caucantho": {
+   "pack": "lma-vn-cantho",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 507.349,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-cantho.glb.gz",
+     "tris": 9708,
+     "verts": 17366,
+     "bytes": 183443,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-cantho-l1.glb.gz",
+     "tris": 4854,
+     "verts": 9384,
+     "bytes": 147505,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-cantho-l2.glb.gz",
+     "tris": 1940,
+     "verts": 4456,
+     "bytes": 69726,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-cantho-l3.glb.gz",
+     "tris": 1392,
+     "verts": 3354,
+     "bytes": 54108,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

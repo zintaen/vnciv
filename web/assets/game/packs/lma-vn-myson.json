@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-vn-myson.glb.gz",
-  "bytes": 100766,
-  "glb_bytes": 506416,
+  "bytes": 101121,
+  "glb_bytes": 552708,
   "assets": [
    "lma_myson"
   ]
@@ -115,6 +115,7 @@
    "tint": [],
    "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": null,
     "key": "Q391406",
@@ -384,7 +385,7 @@
      "file": "lma-vn-myson.glb.gz",
      "tris": 7078,
      "verts": 11527,
-     "bytes": 100766,
+     "bytes": 101121,
      "screen": 0.25
     },
     {
@@ -392,7 +393,7 @@
      "file": "lod/lma-vn-myson-l1.glb.gz",
      "tris": 2850,
      "verts": 4082,
-     "bytes": 53037,
+     "bytes": 53163,
      "screen": 0.1
     },
     {
@@ -400,7 +401,7 @@
      "file": "lod/lma-vn-myson-l2.glb.gz",
      "tris": 984,
      "verts": 1218,
-     "bytes": 19111,
+     "bytes": 19176,
      "screen": 0.04
     },
     {
@@ -408,7 +409,7 @@
      "file": "lod/lma-vn-myson-l3.glb.gz",
      "tris": 424,
      "verts": 554,
-     "bytes": 9886,
+     "bytes": 9937,
      "screen": 0
     }
    ]

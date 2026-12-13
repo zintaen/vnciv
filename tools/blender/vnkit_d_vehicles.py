@@ -78,6 +78,14 @@ def vh_lens(A, x, y, z, rx, ry, mat, ry_rot=0.0, depth=0.03):
     A.add(sphere(1.0, 8, 3, y0=0.0), mat, M(x, y, z, pi / 2, ry_rot, 0, rx, depth, ry))  # noqa: F821
 
 
+def vh_plate(A, x, y, z, w=0.19, h=0.13, rx=0.0, ry=0.0, col="sign_white", rear=False):
+    dz = 1 if rear else -1
+    m = M(x, y, z, rx, ry, 0)  # noqa: F821
+    A.add(box(w + 0.012, h + 0.012, 0.005), "steel_dark", m @ M(0, 0, 0.004 * dz))  # noqa: F821
+    A.add(box(w + 0.006, h + 0.006, 0.006), "#ffffff", m @ M(0, 0, 0.002 * dz), trim="inox", sheet="modern")  # noqa: F821
+    A.add(box(w, h, 0.008), col, m)  # noqa: F821
+
+
 def vh_lit(name, head, tail, half, ind=None):
     """kit.json lights: head / tail lists; indicators at ±half on the first head and tail lamp heights."""
     L = {"head": [list(p) for p in head], "tail": [list(p) for p in tail], "left": [], "right": []}
@@ -120,10 +128,34 @@ def vh_life(name, where, regions=None, hours=None, share=0.02, weather=None, mon
 
 
 def vh_sub(A, fn, m):
-    """Build fn(sub) at the origin and graft it under matrix m."""
+    """Build fn(sub) at the origin and graft it under matrix m (preserving UVs, trim mats, PBR)."""
+    from mathutils import Vector
     sub = Asset("_", "_")  # noqa: F821
     fn(sub)
-    _graft(A, sub, m)  # noqa: F821
+    o = len(A.V)
+    for L, v in ((sub.UV, None), (sub.FL, 0.0), (sub.NN, None)):
+        L.extend([v] * (len(sub.V) - len(L)))
+    for L, v in ((A.UV, None), (A.FL, 0.0), (A.NN, None)):
+        L.extend([v] * (o - len(L)))
+    sub.fuv.extend([None] * (len(sub.F) - len(sub.fuv)))
+    sub.fmat.extend([None] * (len(sub.F) - len(sub.fmat)))
+    A.fuv.extend([None] * (len(A.F) - len(A.fuv)))
+    A.fmat.extend([None] * (len(A.F) - len(A.fmat)))
+    A.V.extend(tuple(m @ Vector(v)) for v in sub.V)
+    A.UV.extend(sub.UV)
+    A.FL.extend(sub.FL)
+    nm = m.to_3x3()
+    A.NN.extend(tuple((nm @ Vector(n)).normalized()) if n is not None else None for n in sub.NN)
+    if getattr(sub, "has_uv", False):
+        A.has_uv = True
+    if getattr(sub, "has_trim", False):
+        A.has_trim = True
+    if getattr(sub, "pbr", False):
+        A.pbr = True
+    for f, c, t, fl, fuv, fm in zip(sub.F, sub.fc, sub.ft, sub.ff, sub.fuv, sub.fmat):
+        A.F.append(tuple(i + o for i in f))
+        A.fc.append(c); A.ft.append(t); A.ff.append(fl)
+        A.fuv.append(fuv); A.fmat.append(fm)
 
 
 def vh_rider(A, z, seat, helmet="#c0392b", reach=0.5, bar_y=1.0, lean=0.18, hat="helmet", t_shirt=2, shirt=W):  # noqa: F821
@@ -182,9 +214,12 @@ def vh_ub(A, old=False, rack=True):
             A.add(sweep([(sx * 0.1, 0.79, -0.62), (sx * 0.11, 0.84, -0.72), (sx * 0.11, 0.84, -0.95)], 0.011, 4), "chrome")  # noqa: F821
         vh_rod(A, (0.11, 0.84, -0.95), (-0.11, 0.84, -0.95), 0.01, "chrome", 4)
     A.add(box(0.15, 0.06, 0.05), "lens_red", M(0, 0.77, -0.95))  # noqa: F821
-    A.add(box(0.19, 0.13, 0.01), "sign_white", M(0, 0.58, -0.97, 0.25, 0, 0))  # noqa: F821 blank plate
+    for sx in (1, -1):
+        vh_lens(A, sx * 0.12, 0.75, -0.92, 0.024, 0.018, "lens_amber", pi + sx * 0.45)  # noqa: F821
+    vh_plate(A, 0, 0.58, -0.97, 0.19, 0.13, rx=0.25, rear=True)
     A.add(sweep([(-0.03, 0.27, 0.35), (-0.1, 0.17, 0.05), (-0.14, 0.24, -0.2)], 0.022, 5), "chrome")  # noqa: F821
     A.add(capsule(0.05, 0.42, 6, 1), "chrome", M(-0.15, 0.27, -0.42, pi / 2 + 0.12, 0, 0))  # noqa: F821 muffler
+    A.add(box(0.012, 0.06, 0.24), "#ffffff", M(-0.19, 0.27, -0.42, 0.12, 0, 0), trim="inox", sheet="modern")  # noqa: F821 heat shield
 
 
 def vh_ub_rider(A, shirt=W, helmet="#2f6db5", hat="helmet", z=-0.28):  # noqa: F821
@@ -242,7 +277,8 @@ def vh_scoot(A, lead=False):
         A.add(sweep([(0.15, 0.9, -0.7), (0.15, 0.94, -0.95)], 0.016, 4), "alu")  # noqa: F821 grab handle
     A.add(loft([rsec(0.1, 0.16, 0.42, z, 0.04) for z in (-0.2, -0.66)]), "alu", M(0.14, 0, 0))  # noqa: F821 CVT case
     A.add(capsule(0.05, 0.3, 8, 2), "steel_dark", M(-0.16, 0.3, -0.62, pi / 2 + 0.12, 0, 0))  # noqa: F821
-    A.add(box(0.19, 0.13, 0.01), "sign_white", M(0, 0.5, -1.06, 0.2, 0, 0))  # noqa: F821
+    A.add(box(0.012, 0.06, 0.24), "#ffffff", M(-0.205, 0.3, -0.62, 0.12, 0, 0), trim="inox", sheet="modern")  # noqa: F821
+    vh_plate(A, 0, 0.5, -1.06, 0.19, 0.13, rx=0.2, rear=True)
 
 
 @asset("veh_scooter_big", VH_PACK, wear=0.25,  # noqa: F821
@@ -445,12 +481,14 @@ def vh_bagac(A):
     A.add(loft([rsec(0.26, 0.72, 0.8, z, 0.035) for z in (0.3, -0.05)]), "vinyl")  # noqa: F821
     vh_rod(A, (0, 0.42, 0.1), (0, 0.46, -0.2), 0.03, "steel_dark", 6)
     A.add(box(1.08, 0.06, 1.5), "steel_dark", M(0, 0.47, -0.55))  # noqa: F821
-    A.add(box(1.0, 0.025, 1.46), "wood_weathered", M(0, 0.51, -0.55))  # noqa: F821
+    A.add(box(1.0, 0.025, 1.46), "#ffffff", M(0, 0.51, -0.55), trim="go_nha_san", sheet="highland")  # noqa: F821
     for sx in (1, -1):
         vh_wheel(A, sx * 0.52, 0.27, -0.62, 0.27, 0.09, "steel")
         A.add(box(0.035, 0.16, 1.5), "steel_dark", M(sx * 0.53, 0.6, -0.55))  # noqa: F821
         A.add(box(0.12, 0.05, 0.04), "lens_red", M(sx * 0.45, 0.6, -1.31))  # noqa: F821
+        A.add(box(0.06, 0.05, 0.04), "lens_amber", M(sx * 0.35, 0.6, -1.31))  # noqa: F821
     A.add(box(1.08, 0.16, 0.035), "steel_dark", M(0, 0.6, -1.29))  # noqa: F821
+    vh_plate(A, 0, 0.44, -1.31, 0.19, 0.13, col="sign_yellow", rear=True)
     vh_rider(A, 0.35, 0.82, reach=0.5, bar_y=1.03, shirt=W)  # noqa: F821
     return head
 
@@ -545,14 +583,16 @@ def veh_xeloi(A):
     dz = 1.25
     vh_sub(A, lambda s: (vh_ub(s, rack=False), vh_ub_rider(s, helmet="#d8483a")), M(0, 0, dz))  # noqa: F821
     vh_rod(A, (0, 0.6, dz - 0.92), (0, 0.55, 0.0), 0.03, "steel_dark", 6)
-    A.add(box(1.2, 0.06, 1.7), "wood_weathered", M(0, 0.55, -0.85))  # noqa: F821 floor
+    A.add(box(1.2, 0.06, 1.7), "#ffffff", M(0, 0.55, -0.85), trim="go_nha_san", sheet="highland")  # noqa: F821 floor
     for sx in (1, -1):
         vh_wheel(A, sx * 0.68, 0.28, -0.9, 0.28, 0.09, "steel")
         A.add(box(0.04, 0.32, 1.7), "paint", M(sx * 0.6, 0.74, -0.85), tint=1)  # noqa: F821 sides
-        A.add(box(0.28, 0.05, 1.5), "wood", M(sx * 0.44, 0.88, -0.9))  # noqa: F821 benches
+        A.add(box(0.28, 0.05, 1.5), "#ffffff", M(sx * 0.44, 0.88, -0.9), trim="go_lim", sheet="heritage")  # noqa: F821 benches
         for z in (0.0, -1.7):
             vh_rod(A, (sx * 0.58, 0.58, z), (sx * 0.58, 1.85, z), 0.02, "steel_dark", 4)
         A.add(box(0.12, 0.05, 0.04), "lens_red", M(sx * 0.5, 0.7, -1.72))  # noqa: F821
+        A.add(box(0.06, 0.05, 0.04), "lens_amber", M(sx * 0.4, 0.7, -1.72))  # noqa: F821
+    vh_plate(A, 0, 0.62, -1.72, 0.19, 0.13, col="sign_yellow", rear=True)
     A.add(box(1.0 if False else 1.3, 0.04, 1.9), "#3d6f9a", M(0, 1.87, -0.85))  # noqa: F821 tarp roof
     vh_sub(A, lambda s: vh_pillion(s, 0, 0.88, "#e8c84a", None, hair=True), M(-0.36, 0, -0.95, 0, pi / 2, 0))  # noqa: F821
     tail = [(0.5, 0.7, -1.74), (-0.5, 0.7, -1.74)]
@@ -568,13 +608,15 @@ def vh_cab(A, zf, W_, y0, h, d, grille="plastic_black"):
     hh = h - y0
     vh_slab(A, (h - 0.12, zf - 0.06), (h - hh * 0.5, zf + 0.012), W_ * 0.86, 0.03, "glass")
     for sx in (1, -1):
-        A.add(box(0.03, hh * 0.36, d * 0.42), "glass", M(sx * W_ / 2, h - hh * 0.28, zf - d * 0.35))  # noqa: F821
-        A.add(box(0.28, 0.13, 0.04), "glass_lamp", M(sx * W_ * 0.35, y0 + 0.16, zf + 0.01))  # noqa: F821
-        A.add(box(0.1, 0.1, 0.04), "lens_amber", M(sx * W_ * 0.46, y0 + 0.16, zf + 0.01))  # noqa: F821
+        A.add(box(0.03, hh * 0.36, d * 0.42), "#ffffff", M(sx * W_ / 2, h - hh * 0.28, zf - d * 0.35), trim="khung_kinh_nhom", sheet="modern")  # noqa: F821
+        A.add(box(0.32, 0.15, 0.035), "chrome", M(sx * W_ * 0.35, y0 + 0.16, zf + 0.005))  # noqa: F821
+        A.add(box(0.24, 0.12, 0.042), "glass_lamp", M(sx * W_ * 0.33, y0 + 0.16, zf + 0.01))  # noqa: F821
+        A.add(box(0.1, 0.1, 0.042), "lens_amber", M(sx * W_ * 0.46, y0 + 0.16, zf + 0.01))  # noqa: F821
         vh_rod(A, (sx * W_ / 2, h - 0.45, zf - 0.2), (sx * (W_ / 2 + 0.2), h - 0.4, zf - 0.1), 0.015, "steel_dark", 4)
         A.add(box(0.06, 0.32, 0.14), "plastic_black", M(sx * (W_ / 2 + 0.2), h - 0.55, zf - 0.1))  # noqa: F821
     A.add(box(W_ * 0.6, hh * 0.18, 0.03), grille, M(0, y0 + hh * 0.3, zf + 0.005))  # noqa: F821
     A.add(box(W_, 0.2, 0.16), "steel_dark", M(0, y0 - 0.06, zf - 0.02))  # noqa: F821 bumper
+    vh_plate(A, 0, y0 - 0.06, zf + 0.065, 0.42, 0.11, col="sign_yellow")
     return [(sx * W_ * 0.35, y0 + 0.16, zf + 0.03) for sx in (1, -1)]
 
 
@@ -586,8 +628,10 @@ def vh_axles(A, W_, zs, r, w=0.3, dual=(), hub="steel"):
 
 def vh_rear(A, W_, y, z, tail=True):
     pts = [(sx * (W_ / 2 - 0.15), y, z - 0.02) for sx in (1, -1)]
-    for p in pts:
+    for sx, p in zip((1, -1), pts):
         A.add(box(0.22, 0.12, 0.04), "lens_red", M(*p))  # noqa: F821
+        A.add(box(0.09, 0.12, 0.04), "lens_amber", M(p[0] - sx * 0.16, p[1], p[2]))  # noqa: F821
+    vh_plate(A, 0, y, z - 0.02, 0.42, 0.11, col="sign_yellow", rear=True)
     return pts
 
 
@@ -702,16 +746,21 @@ def veh_minibus(A):
                 rsec(1.96, 0.42, 1.3, 2.4, 0.12), rsec(1.86, 0.48, 1.08, 2.9, 0.1)]), "paint", tint=1)
     vh_slab(A, (2.3, 1.38), (1.35, 2.36), 1.78, 0.04, "glass")
     for sx in (1, -1):
-        A.add(box(0.03, 0.62, 3.6), "glass", M(sx * W_ / 2, 1.72, -0.75))  # noqa: F821
-        A.add(box(0.26, 0.14, 0.04), "glass_lamp", M(sx * 0.68, 0.92, 2.9))  # noqa: F821
+        A.add(box(0.03, 0.62, 3.6), "#ffffff", M(sx * W_ / 2, 1.72, -0.75), trim="khung_kinh_nhom", sheet="modern")  # noqa: F821
+        A.add(box(0.32, 0.16, 0.035), "chrome", M(sx * 0.68, 0.92, 2.895))  # noqa: F821
+        A.add(box(0.22, 0.13, 0.042), "glass_lamp", M(sx * 0.65, 0.92, 2.9))  # noqa: F821
+        A.add(box(0.09, 0.12, 0.042), "lens_amber", M(sx * 0.80, 0.92, 2.9))  # noqa: F821
         A.add(box(0.12, 0.4, 0.04), "lens_red", M(sx * 0.88, 1.2, -2.91))  # noqa: F821
+        A.add(box(0.12, 0.12, 0.04), "lens_amber", M(sx * 0.88, 1.46, -2.91))  # noqa: F821
         vh_rod(A, (sx * 1.0, 1.4, 1.7), (sx * 1.15, 1.45, 1.8), 0.015, "steel_dark", 4)
         A.add(box(0.06, 0.26, 0.12), "plastic_black", M(sx * 1.17, 1.38, 1.8))  # noqa: F821
     A.add(box(0.02, 1.7, 1.0), "plastic_black", M(-W_ / 2 - 0.005, 1.3, 0.7))  # noqa: F821 sliding door seam
-    A.add(box(0.03, 0.62, 1.0), "glass", M(-W_ / 2 - 0.02, 1.72, 0.7))  # noqa: F821
+    A.add(box(0.03, 0.62, 1.0), "#ffffff", M(-W_ / 2 - 0.02, 1.72, 0.7), trim="khung_kinh_nhom", sheet="modern")  # noqa: F821
     A.add(box(0.9, 0.22, 0.04), "plastic_black", M(0, 0.85, 2.92))  # noqa: F821 grille
     A.add(box(W_, 0.18, 0.12), "plastic_black", M(0, 0.5, 2.88))  # noqa: F821
     A.add(box(1.4, 0.5, 0.03), "glass", M(0, 1.75, -2.91))  # noqa: F821 rear window
+    vh_plate(A, 0, 0.5, 2.945, 0.44, 0.11, col="sign_yellow")
+    vh_plate(A, 0, 0.72, -2.915, 0.44, 0.11, col="sign_yellow", rear=True)
     vh_axles(A, W_, (1.99, -1.76), 0.35, 0.21, hub="alu")
     vh_lit("veh_minibus", [(0.68, 0.92, 2.92), (-0.68, 0.92, 2.92)], [(0.88, 1.2, -2.93), (-0.88, 1.2, -2.93)], 0.98)
     vh_life("veh_minibus", ["city", "highway", "town"], share=0.04)
@@ -724,19 +773,25 @@ def veh_coach_seats(A):
     L, W_, H = 12.0, 2.5, 3.45
     A.add(loft([rsec(W_ * 0.96, 0.45, H - 0.1, -L / 2, 0.3), rsec(W_, 0.4, H, -L / 2 + 0.2, 0.35),  # noqa: F821
                 rsec(W_, 0.4, H, L / 2 - 0.5, 0.35), rsec(W_ * 0.96, 0.45, H - 0.15, L / 2, 0.3)]), "paint", tint=1)
-    A.add(box(W_ + 0.02, 1.05, L * 0.84), "glass", M(0, 2.55, -0.55))  # noqa: F821
+    A.add(box(W_ + 0.02, 1.05, L * 0.84), "#ffffff", M(0, 2.55, -0.55), trim="khung_kinh_nhom", sheet="modern")  # noqa: F821
     vh_slab(A, (H - 0.2, L / 2 - 0.25), (1.2, L / 2 + 0.015), W_ * 0.92, 0.04, "glass")
     A.add(box(W_ + 0.03, 0.22, L * 0.9), W, M(0, 1.75, -0.3), tint=2)  # noqa: F821 band
+    A.add(box(W_ + 0.035, 0.05, L * 0.9), "#ffffff", M(0, 1.62, -0.3), trim="inox", sheet="modern")  # noqa: F821
     for z in (-2.5, -0.9, 0.7):
         A.add(box(W_ + 0.03, 0.75, 0.025), "steel_dark", M(0, 0.95, z))  # noqa: F821 luggage bay seams
-    A.add(box(1.6, 0.3, 2.4), "#d9dcdf", M(0, H + 0.15, -0.8))  # noqa: F821 roof AC
-    A.add(box(0.03, 2.2, 0.9), "glass", M(-W_ / 2 - 0.01, 1.6, L / 2 - 0.9))  # noqa: F821 front door
+    A.add(box(1.6, 0.3, 2.4), "#d9dcdf", M(0, H + 0.15, -0.8), trim="ton_chong_nong", sheet="modern")  # noqa: F821 roof AC
+    A.add(box(0.03, 2.2, 0.9), "#ffffff", M(-W_ / 2 - 0.01, 1.6, L / 2 - 0.9), trim="khung_kinh_nhom", sheet="modern")  # noqa: F821 front door
     for sx in (1, -1):
         A.add(sweep([(sx * 1.2, 2.9, L / 2 - 0.2), (sx * 1.45, 2.8, L / 2 + 0.15), (sx * 1.35, 2.2, L / 2 + 0.35)], 0.025, 4), "plastic_black")  # noqa: F821
         A.add(box(0.12, 0.35, 0.08), "plastic_black", M(sx * 1.35, 2.05, L / 2 + 0.35))  # noqa: F821
-        A.add(box(0.35, 0.14, 0.04), "glass_lamp", M(sx * 0.9, 0.8, L / 2 + 0.01))  # noqa: F821
+        A.add(box(0.42, 0.16, 0.035), "chrome", M(sx * 0.9, 0.8, L / 2 + 0.005))  # noqa: F821
+        A.add(box(0.28, 0.12, 0.042), "glass_lamp", M(sx * 0.86, 0.8, L / 2 + 0.01))  # noqa: F821
+        A.add(box(0.11, 0.12, 0.042), "lens_amber", M(sx * 1.04, 0.8, L / 2 + 0.01))  # noqa: F821
         A.add(box(0.18, 0.45, 0.04), "lens_red", M(sx * 1.05, 1.1, -L / 2 - 0.01))  # noqa: F821
+        A.add(box(0.16, 0.12, 0.04), "lens_amber", M(sx * 1.05, 1.4, -L / 2 - 0.01))  # noqa: F821
     A.add(box(1.4, 0.5, 0.03), "plastic_black", M(0, 1.2, -L / 2 - 0.01))  # noqa: F821 engine grille
+    vh_plate(A, 0, 0.6, L / 2 + 0.015, 0.46, 0.12, col="sign_yellow")
+    vh_plate(A, 0, 0.72, -L / 2 - 0.015, 0.46, 0.12, col="sign_yellow", rear=True)
     vh_axles(A, W_, (3.55, -2.55), 0.52, 0.3, dual=(-2.55,))
     vh_lit("veh_coach_seats", [(0.9, 0.8, 6.02), (-0.9, 0.8, 6.02)], [(1.05, 1.1, -6.02), (-1.05, 1.1, -6.02)], 1.25)
     vh_life("veh_coach_seats", ["highway", "city", "town", "coast"], share=0.04)
@@ -755,14 +810,17 @@ def vh_tractor_unit(A, zf):
                     0.12, 6, scale_y=0.5), "paint", tint=1)  # fenders
     A.add(box(1.0, 0.9, 0.05), "chrome", M(0, 1.25, zf + 0.01))  # noqa: F821 grille
     A.add(box(W_, 0.3, 0.25), "chrome", M(0, 0.62, zf + 0.05))  # noqa: F821 bumper
+    vh_plate(A, 0, 0.62, zf + 0.18, 0.44, 0.11, col="sign_yellow")
     A.add(loft([rsec(W_, 0.95, 3.0, zf - 3.9, 0.2), rsec(W_, 0.95, 3.25, zf - 3.3, 0.2), rsec(W_, 0.95, 2.95, zf - 1.95, 0.15)]),  # noqa: F821
           "paint", tint=1)  # sleeper + cab
     vh_slab(A, (2.85, zf - 2.2), (2.05, zf - 1.9), 2.2, 0.03, "glass")
     for sx in (1, -1):
-        A.add(box(0.03, 0.6, 0.9), "glass", M(sx * W_ / 2, 2.4, zf - 2.5))  # noqa: F821
+        A.add(box(0.03, 0.6, 0.9), "#ffffff", M(sx * W_ / 2, 2.4, zf - 2.5), trim="khung_kinh_nhom", sheet="modern")  # noqa: F821
         A.add(cyl(0.09, 0.09, 2.6, 8), "chrome", M(sx * 1.32, 2.4, zf - 3.7))  # noqa: F821 stacks
         A.add(cyl(0.3, 0.3, 1.2, 10), "alu", M(sx * 0.85, 0.8, zf - 3.0, pi / 2, 0, 0))  # noqa: F821 fuel tanks
-        A.add(box(0.3, 0.15, 0.05), "glass_lamp", M(sx * 0.95, 0.95, zf - 0.3))  # noqa: F821
+        A.add(box(0.34, 0.17, 0.045), "chrome", M(sx * 0.95, 0.95, zf - 0.305))  # noqa: F821
+        A.add(box(0.24, 0.14, 0.052), "glass_lamp", M(sx * 0.92, 0.95, zf - 0.3))  # noqa: F821
+        A.add(box(0.09, 0.14, 0.052), "lens_amber", M(sx * 1.07, 0.95, zf - 0.3))  # noqa: F821
         vh_rod(A, (sx * 1.25, 2.3, zf - 2.1), (sx * 1.4, 2.2, zf - 1.9), 0.02, "chrome", 4)
         A.add(box(0.08, 0.45, 0.18), "chrome", M(sx * 1.42, 2.1, zf - 1.9))  # noqa: F821
     A.add(cyl(0.6, 0.6, 0.12, 10), "steel_dark", M(0, 1.12, zf - 5.6))  # noqa: F821 fifth wheel

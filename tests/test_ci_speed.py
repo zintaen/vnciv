@@ -11,9 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from ci_changes import heavy  # noqa: E402
+from ci_changes import heavy, scope  # noqa: E402
 import ci_memory  # noqa: E402
-from regress.runner import TIMES, checks, shard  # noqa: E402
+from regress.runner import CHECK_SCOPE, TIMES, checks, shard  # noqa: E402
 
 OUT = """PEAK heap (total, sampled, for reference) 297.1 MB · after GC 179.2 MB  errors: {e}
 run 1/1: memory B {b} · GPU 54 · churn (c) {c} · true JS 187.0 · renderer RSS 754.7 · sampled 297.1 MB
@@ -29,11 +29,31 @@ class Shards(unittest.TestCase):
         finally:
             del os.environ["REGRESS_NO_CMD"]
         times = json.loads(TIMES.read_text())
-        for n in (13, 16):
+        for n in (4, 8, 13, 14, 16):
             parts = [shard(todo, i, n) for i in range(n)]
             self.assertEqual(sorted(id(c) for p in parts for c in p), sorted(id(c) for c in todo))
             loads = [sum(times.get(c["name"], 60) for c in p) for p in parts]
             self.assertLess(max(loads), 1.1 * sum(loads) / n, f"{n} shards: {loads}")
+
+    def test_regress_scope_partition(self):
+        os.environ["REGRESS_NO_CMD"] = "1"
+        try:
+            os.environ.pop("REGRESS_SCOPE", None)
+            all_names = [c["name"] for c in checks()]
+            os.environ["REGRESS_SCOPE"] = "2d"
+            d2 = {c["name"] for c in checks()}
+            os.environ["REGRESS_SCOPE"] = "3d"
+            d3 = {c["name"] for c in checks()}
+        finally:
+            os.environ.pop("REGRESS_NO_CMD", None)
+            os.environ.pop("REGRESS_SCOPE", None)
+        self.assertTrue(d2 and d3)
+        self.assertLess(d2, set(all_names))
+        self.assertLess(d3, set(all_names))
+        self.assertEqual(d2 | d3, set(all_names))
+        self.assertIn("2d", CHECK_SCOPE.values())
+        self.assertIn("3d", CHECK_SCOPE.values())
+        self.assertIn("both", CHECK_SCOPE.values())
 
     def test_untimed_round_robin(self):
         todo = [{"name": n} for n in "abcdef"]
@@ -79,12 +99,46 @@ class Memory(unittest.TestCase):
             self.assertEqual(ci_memory.compare(head + main, hist=hist, main_sha="z"), 0)  # median 288.5: 286.7 ok
             self.assertEqual(ci_memory.compare([part(d, "head", 0, 330.0)] + main, hist=hist, main_sha="z"), 1)  # a real rise still fails
 
+    def test_memory_key_separates_os(self):
+        prev = os.environ.get("CI_RUNNER_OS")
+        try:
+            os.environ["CI_RUNNER_OS"] = "Linux"
+            k_lin = ci_memory.key("abc123")
+            os.environ["CI_RUNNER_OS"] = "macOS"
+            k_mac = ci_memory.key("abc123")
+            self.assertNotEqual(k_lin, k_mac)
+            self.assertNotEqual(k_lin, ci_memory.key("def456"))
+        finally:
+            if prev is None:
+                os.environ.pop("CI_RUNNER_OS", None)
+            else:
+                os.environ["CI_RUNNER_OS"] = prev
+
+    def test_free_port(self):
+        p = ci_memory._free_port()
+        self.assertIsInstance(p, int)
+        self.assertGreater(p, 0)
+        self.assertNotEqual(p, 8787)
+
 
 class Changes(unittest.TestCase):
     def test_whitelist(self):
         self.assertFalse(heavy(["docs/agents/BACKLOG.md", "README.md", "docs/img/x.png"]))
         for paths in ([], ["web/js/main.js"], ["docs/a.md", "tools/regress/runner.py"], ["web/README.md"], [".github/workflows/gates.yml"]):
             self.assertTrue(heavy(paths), paths)
+
+    def test_scope_classification(self):
+        self.assertEqual(scope(["docs/agents/BACKLOG.md", "README.md"]), "none")
+        self.assertEqual(scope([]), "all")
+        self.assertEqual(scope(["web/js/ext/game/mode.js", "web/js/ext/game/features/living.js", "tools/regress/checks/250_look3d.py", "web/js/i18n/vi-game.js", "tests/test_game_look.py"]), "3d")
+        self.assertEqual(scope(["web/js/ext/game/assets.js"]), "all")
+        self.assertEqual(scope(["web/js/ext/game/detail/tiles.js"]), "all")
+        self.assertEqual(scope(["web/js/ext/game/chars.js", "web/js/ext/game/mode.js"]), "all")
+        self.assertEqual(scope(["web/js/render/map.js", "web/js/ext/people/life2d.js", "tools/regress/checks/211_loop2d_life.py", "web/assets/map/a.json"]), "2d")
+        self.assertEqual(scope(["web/js/ext/game/mode.js", "web/js/render/map.js"]), "all")
+        self.assertEqual(scope(["web/js/core/rules.js"]), "all")
+        self.assertEqual(scope(["web/js/ext/atlas25d/run.js"]), "all")
+        self.assertEqual(scope([".github/workflows/gates.yml"]), "all")
 
 
 class Gates(unittest.TestCase):
@@ -115,6 +169,22 @@ class Gates(unittest.TestCase):
         self.assertTrue(verdict("210_camera3d.py", "success"))
         self.assertFalse(verdict("210_camera3d.py", "failure"))
         self.assertFalse(verdict("210_camera3d.py", "skipped"))  # skipped though files were listed: a failed need
+
+    def test_scope_gating_in_gates_job(self):
+        import subprocess
+        wf = (ROOT / ".github/workflows/gates.yml").read_text()
+        gates = wf.split("\n  gates:\n", 1)[1].split("\n\n  ", 1)[0]
+        script = textwrap.dedent(gates.split("        run: |\n", 1)[1])
+
+        def ok(heavy_v, run_3d, regress_res, three_d_res):
+            env = {"PLAN": "success", "HEAVY": heavy_v, "SCOPE": "2d" if run_3d == "false" and heavy_v == "true" else "3d",
+                   "RUN_3D": run_3d, "LIGHT": "success", "REGRESS": regress_res, "THREE_D_RESULTS": three_d_res,
+                   "CHECKS": "", "DRAFT_REGRESS": "skipped", "PATH": os.environ["PATH"]}
+            return subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True).returncode == 0
+        self.assertTrue(ok("true", "false", "success", "skipped skipped skipped"))  # 2D-only skips validate/memory
+        self.assertTrue(ok("true", "true", "success", "success success success"))
+        self.assertFalse(ok("true", "true", "success", "skipped skipped skipped"))
+        self.assertFalse(ok("true", "false", "skipped", "skipped skipped skipped"))
 
     def test_files_select_their_checks(self):
         """REGRESS_FILES (the plan's list) keeps exactly the checks of the files named."""

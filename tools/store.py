@@ -41,9 +41,11 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -469,22 +471,51 @@ def web_kind(rel: str) -> str | None:
     return next((k for k in WEB_KINDS if rel.endswith(k)), None)
 
 
+def ignored_web_assets(root: Path = ROOT) -> set[str]:
+    """Exact web/assets/* paths listed in .gitignore (the live R2-hosted CDN binaries stripped from git)."""
+    gi = root / ".gitignore"
+    if not gi.is_file():
+        return set()
+    out = set()
+    for line in gi.read_text().splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        rel = s.lstrip("/")
+        if rel.startswith("web/assets/"):
+            out.add(rel)
+    return out
+
+
 def web_scan(root: Path = ROOT, files=None) -> dict:
-    """data/web-assets.json from the tracked web/assets binaries of WEB_MIN and more (all lazy: tests/
-    test_payload_budget.py caps any file fetched before a first frame at 200 kB)."""
+    """data/web-assets.json from tracked and .gitignore-ignored web/assets binaries of WEB_MIN and more (all lazy:
+    tests/test_payload_budget.py caps any file fetched before a first frame at 200 kB)."""
     old = load_web(root).get("files", {})
-    if files is None:  # tracked binaries, plus the listed ones that left git for the CDN (rehashed when present)
-        out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
-        files = {f for f in out.decode().split("\0") if f} | set(old)
+    auto = files is None
+    if auto:  # tracked binaries + on-disk binaries (including .gitignore'd CDN assets) + previously listed entries
+        found = set(old)
+        if (root / ".git").exists():
+            out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
+            found |= {f for f in out.decode().split("\0") if f}
+        assets_dir = root / "web/assets"
+        if assets_dir.is_dir():
+            for p in assets_dir.rglob("*"):
+                if p.is_file() and not p.is_symlink():
+                    found.add(p.relative_to(root).as_posix())
+        files = found
     man = {}
     for rel in sorted(files):
         p = root / rel
         if web_kind(rel) and p.is_file() and not p.is_symlink() and (p.stat().st_size >= WEB_MIN or rel in old):  # (a listed file stays listed under WEB_MIN: the limit is when a file must leave git)
             sha = sha256_file(p)
             man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
-    for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back)
-        if rel not in man and not (root / rel).exists():
-            man[rel] = e
+    cdn_ignored = ignored_web_assets(root) if auto else set()
+    has_gi = (root / ".gitignore").is_file()
+    for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back; obsolete deleted entries not in .gitignore are pruned)
+        p = root / rel
+        if rel not in man and not p.exists() and not p.is_symlink():
+            if not auto or not has_gi or rel in cdn_ignored:
+                man[rel] = e
     doc = {"rule": f"web binaries of {WEB_MIN >> 10} kB and more, lazy only; served from {WEB_CDN}<name> "
                    "(bucket " + WEB_BUCKET + ", immutable); tools/store.py pull --web puts them at their paths",
            "cdn": WEB_CDN, "files": man}
@@ -554,21 +585,97 @@ def web_verify(root: Path = ROOT) -> list[str]:
     return bad
 
 
+def _cache_dir() -> Path | None:
+    d = os.environ.get("VNCIV_STORE_CACHE", "").strip()
+    return Path(d) if d else None
+
+
+def _cache_get(sha: str, dest: Path, expected_bytes: int | None = None) -> bool:
+    c = _cache_dir()
+    if not c:
+        return False
+    src = c / sha[:2] / sha
+    try:
+        st = src.stat()
+    except OSError:
+        return False
+    if not src.is_file() or (expected_bytes is not None and st.st_size != expected_bytes):
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f"{dest.name}.part.{os.getpid()}.{threading.get_ident()}")
+    try:
+        try:
+            os.link(src, tmp)
+        except OSError:
+            shutil.copy2(src, tmp)
+        tmp.replace(dest)
+        return True
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _cache_put(sha: str, src: Path) -> None:
+    c = _cache_dir()
+    if not c:
+        return
+    dst = c / sha[:2] / sha
+    if dst.exists():
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{sha}.tmp.{os.getpid()}.{threading.get_ident()}")
+    try:
+        try:
+            os.link(src, tmp)
+        except OSError:
+            shutil.copy2(src, tmp)
+        tmp.replace(dst)
+    except OSError:
+        pass
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def web_key(root: Path = ROOT) -> str:
+    man = load_web(root).get("files", {})
+    raw = "\n".join(f"{rel}:{man[rel]['sha256']}" for rel in sorted(man))
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
 def web_pull(root: Path = ROOT, get=fetch) -> int:
-    """Put every listed web binary in place; a local file with the right hash is left alone (no network)."""
-    man, n = load_web(root), 0
-    for rel, e in man.get("files", {}).items():
+    """Put every listed web binary in place; a local file (or VNCIV_STORE_CACHE entry) with the right hash is left alone."""
+    man = load_web(root)
+    files = man.get("files", {})
+    todo = []
+    cached = 0
+    for rel, e in files.items():
         p = root / rel
         if p.is_file() and p.stat().st_size == e["bytes"] and sha256_file(p) == e["sha256"]:
+            _cache_put(e["sha256"], p)
             continue
+        if _cache_get(e["sha256"], p, e["bytes"]):
+            cached += 1
+            continue
+        todo.append((rel, e, p))
+
+    def pull_one(item):
+        rel, e, p = item
         b = get(man["cdn"] + e["name"])
         if b is None or hashlib.sha256(b).hexdigest() != e["sha256"]:
-            sys.exit(f"pull --web: {rel}: the CDN copy {man['cdn']}{e['name']} is {'missing' if b is None else 'different'}")
+            raise SystemExit(f"pull --web: {rel}: the CDN copy {man['cdn']}{e['name']} is {'missing' if b is None else 'different'}")
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b)
-        n += 1
-    print(f"pull --web: {n} fetched, {len(man.get('files', {})) - n} already in place")
-    return n
+        _cache_put(e["sha256"], p)
+
+    if todo:
+        if get is fetch and len(todo) > 1:
+            with cf.ThreadPoolExecutor(8) as ex:
+                list(ex.map(pull_one, todo))
+        else:
+            for item in todo:
+                pull_one(item)
+    n = len(todo)
+    print(f"pull --web: {n} fetched, {cached} cached, {len(files) - n - cached} already in place")
+    return n + cached
 
 
 def dev_archives(root: Path = ROOT) -> list[dict]:
@@ -591,11 +698,17 @@ def dev_archives(root: Path = ROOT) -> list[dict]:
 
 
 def dev_pull(root: Path = ROOT) -> int:
-    """Put every tile archive at web/<dev_url> from the CDN (streamed, hash-checked); a matching file is left alone."""
+    """Put every tile archive at web/<dev_url> from the CDN (or VNCIV_STORE_CACHE); a matching file is left alone."""
     n = 0
+    cached = 0
     for a in dev_archives(root):
         p = root / "web" / a["dev_url"]
         if p.is_file() and p.stat().st_size == a.get("bytes", p.stat().st_size) and sha256_file(p) == a["sha256"]:
+            _cache_put(a["sha256"], p)
+            continue
+        if _cache_get(a["sha256"], p, a.get("bytes")):
+            cached += 1
+            print(f"pull --dev: {a['dev_url']} (cached, {p.stat().st_size >> 20} MB)", flush=True)
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".part")
@@ -613,10 +726,11 @@ def dev_pull(root: Path = ROOT) -> int:
             tmp.unlink()
             sys.exit(f"pull --dev: {a['url']} does not match its sha256 in the manifest")
         tmp.replace(p)
+        _cache_put(a["sha256"], p)
         n += 1
         print(f"pull --dev: {a['dev_url']} ({p.stat().st_size >> 20} MB)", flush=True)
-    print(f"pull --dev: {n} fetched, {len(dev_archives(root)) - n} already in place")
-    return n
+    print(f"pull --dev: {n} fetched, {cached} cached, {len(dev_archives(root)) - n - cached} already in place")
+    return n + cached
 
 
 def main(argv):
@@ -641,6 +755,8 @@ def main(argv):
         sys.exit(1 if bad else 0)
     elif cmd == "pull" and "--web" in args:
         web_pull()
+    elif cmd == "web-key":
+        print(web_key())
     elif cmd == "pull" and "--dev" in args:
         dev_pull()
     elif cmd == "dev-key":

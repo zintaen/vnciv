@@ -14,6 +14,7 @@ import "../../i18n/vi-game5b.js";
 import "../../i18n/vi-game5d.js";
 import "../../i18n/vi-fun.js";
 import "../../i18n/vi-chat.js";
+import "../../i18n/vi-social.js";
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import * as L from "./logic.js";
@@ -31,6 +32,18 @@ import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
+const VEHICLE_PROMPT = {
+  bicycle: "Get on the bicycle",
+  xichlo: "Get on the cyclo",
+  bagac: "Get on the cargo trike",
+  xuong: "Board the sampan",
+  boat_motor: "Board the motorboat",
+  scooter: "Get on the motorbike",
+  underbone: "Get on the motorbike",
+  sedan: "Get in the car",
+  suv: "Get in the car",
+  bus: "Board the bus",
+};
 // swimming (the reference's, measured on its own player state): the feet 1.25 m under the water's surface; the body eases
 // in and out with this time constant (s); the stroke's speed follows the keys with this one (s: the water's drag, its ~1 s
 // from a standstill to 1.5 m/s)
@@ -204,7 +217,7 @@ class Session {
     if (this.renderer && this.world?.renderer === this.renderer) keepPrograms(this.renderer);
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
-    this.bubbles = []; this.world = null; this.C = null; this.near = null;
+    this.bubbles = []; this.world = null; this.C = null; this.near = null; this._rekind = null;
   }
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
@@ -220,14 +233,17 @@ class Session {
   async enter(id) {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
+    const t0 = performance.now();
+    const wantGpu = /[?&]gpu=webgpu\b/.test(location.search);
+    if (!wantGpu && !this.renderer && this.canvas) this.renderer = this.W.initRenderer(this.canvas);
+    const initTier = this.renderer && this.LK?.initialTier ? this.LK.initialTier(this.renderer, { pref: gfxGet(), store: store(), prev: this.lastLook }) : (gfxGet() === "plain" || gfxGet() === "clean" ? "clean" : "real");
     // clean graphics tier: the old scene is let go before the new one loads and is built (never two
     // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
-    if ((gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
+    if ((gfxGet() === "plain" || gfxGet() === "clean" || initTier === "clean" || this.world?.lodTier === "clean") && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
     }
-    const t0 = performance.now();
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
@@ -239,7 +255,7 @@ class Session {
     const life3d = import("./life3d.js"), kindsP = life3d.then((L) => L.prefetch()).catch(() => null);
     const lmReg = K.loadLandmarks().catch((e) => { console.warn("game: no landmarks", e); return null; });
     let late = [];
-    const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
+    const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => { A.setAssetTier?.(initTier); return A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])); })
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
     let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
     let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
@@ -253,18 +269,22 @@ class Session {
       return false;
     }
     // ?gpu=webgpu: the experimental WebGPU renderer (gpu.js; falls back to its WebGL 2 backend), measured, not the default
-    const gpu = /[?&]gpu=webgpu\b/.test(location.search) ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
+    const gpu = wantGpu ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
     if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
     this.release();
     this.el.classList.remove("gm-intro");
+    await idleTurn();
+    if (S !== this) return false;
     this.C = C; this.cityId = id;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn });
+    let lifeMod = null, lifeVm = null;
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
+    this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => { import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
@@ -329,18 +349,40 @@ class Session {
     const w = this.world; // after the first frames: the late packs, textures, the country layer — outside rAF turns
     const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const stop = () => this.world !== w || S !== this;
-    afterFrame().then(() => afterFrame()).then(async () => {
+    afterFrame().then(async () => {
+      if (stop()) return;
+      let A = null, packs = [], anP = null;
+      try {
+        A = await kitA;
+        if (stop()) return;
+        const order = { animals: 0, vehicles: 1, trees: 2, people: 3, boats: 4 };
+        packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
+        if (packs[0] === "animals") {
+          anP = A.loadPack("animals", { priority: 4 }); // after frame 1 (stays lazy); prio 4 avoids background starvation
+          packs = packs.slice(1);
+        }
+      } catch (e) { console.warn("game: late kit", e); }
+      await afterFrame();
       if (stop()) return;
       if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (explicit clean pref only; avoids 3+ s SwiftShader stall)
-      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       try {
-        const A = await kitA;
-        const order = { vehicles: 0, trees: 1, animals: 2, people: 3, boats: 4 };
-        const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
+        if (anP) {
+          await anP; // tiny 182 KB (0 images): load and pose before w.late() queues landmarks/LODs
+          if (stop()) return;
+          w.kitLife();
+          w.tick((Date.now() / 1000) % 86400);
+        }
+      } catch (e) { console.warn("game: late kit", e); }
+      if (stop()) return;
+      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
+      if (!A) return;
+      try {
         for (const p of packs) {
-          await nextTurn();
+          await idleTurn();
           if (stop()) return;
           await A.loadPack(p);
+          if (stop()) return;
+          await nextTurn();
           if (stop()) return;
           w.kitLife();
         }
@@ -405,7 +447,7 @@ class Session {
     };
     addEventListener("keydown", this.onKey, true);
     addEventListener("keyup", this.onKey, true);
-    this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
+    this.onBlur = () => { this.looked = false; this.keys.clear(); if (this.rMouse) { this.rMouse = false; this.hooks("mouseBtn", 2, false); } this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
     this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); this.hooks("hidden"); } else this.kick(); }; // (a closed tab resumes where it stood)
     this.onResize = () => { this.resize(); if (!this.entering) this.render(); };
@@ -413,13 +455,34 @@ class Session {
     addEventListener("focus", this.onFocus);
     document.addEventListener("visibilitychange", this.onVis);
     addEventListener("resize", this.onResize);
-    // look around: drag on the canvas; wheel / pinch to zoom
+    // look around: drag on the canvas; wheel / pinch to zoom; LMB quick tap = melee, RMB hold = guard
     const ptrs = new Map();
-    let pinch = 0;
-    this.canvas.addEventListener("pointerdown", (e) => { this.canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); this.canvas.focus({ preventScroll: true }); });
+    let pinch = 0, lDown = null;
+    this.rMouse = false;
+    this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.canvas.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button === 2) {
+        try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+        this.rMouse = true;
+        this.inputT = performance.now();
+        this.hooks("mouseBtn", 2, true);
+        this.canvas.focus({ preventScroll: true });
+        this.kick();
+        return;
+      }
+      try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (e.pointerType === "mouse" && e.button === 0) {
+        lDown = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      }
+      this.canvas.focus({ preventScroll: true });
+    });
     this.canvas.addEventListener("pointermove", (e) => {
       const p = ptrs.get(e.pointerId);
       if (!p) return;
+      if (lDown && e.pointerId === lDown.id && Math.hypot(e.clientX - lDown.x, e.clientY - lDown.y) > 6) {
+        lDown.moved = true;
+      }
       this.inputT = performance.now();
       if (ptrs.size === 2) {
         const [a, b] = [...ptrs.values()], d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -435,7 +498,20 @@ class Session {
       }
       this.kick();
     });
-    const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = 0; };
+    const up = (e) => {
+      if (e.pointerType === "mouse" && e.button === 2) {
+        if (this.rMouse) { this.rMouse = false; this.hooks("mouseBtn", 2, false); }
+        return;
+      }
+      ptrs.delete(e.pointerId);
+      if (ptrs.size < 2) pinch = 0;
+      if (lDown && e.pointerId === lDown.id) {
+        if (e.type === "pointerup" && !lDown.moved && performance.now() - lDown.t < 260 && !this.dialogOpen() && !this.panelOpen()) {
+          this.hooks("mouseClick", 0);
+        }
+        lDown = null;
+      }
+    };
     this.canvas.addEventListener("pointerup", up);
     this.canvas.addEventListener("pointercancel", up);
     this.canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.inputT = performance.now(); this.dist = Math.max(2.5, Math.min(80, this.dist * Math.exp(e.deltaY * 0.001))); this.kick(); }, { passive: false });
@@ -481,11 +557,24 @@ class Session {
     let s = null, g, moved = 0;
     const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (car) this.vel[0] = this.vel[1] = 0;
-    if (car) { // G5d: riding the bicycle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
-      this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run") }));
-      this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
-      if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
-      g = this.world.surface(this.px, this.py);
+    const lm = this.answer("livingMove", dt, ts);
+    if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
+      const driveEv = this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run"), ...(this.answer("driveInput") || {}) }));
+      this.hooks("drive", driveEv, dt);
+      if (this.live.car) {
+        this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
+        if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
+        g = (VKINDS[car.st.kind]?.watercraft ? (this.world.water?.(this.px, this.py) ?? this.world.surface(this.px, this.py)) : this.world.surface(this.px, this.py)) + (car.st.bob || 0);
+      } else {
+        g = this.world.surface(this.px, this.py);
+      }
+    } else if (lm) {
+      this.vel[0] = this.vel[1] = 0;
+      this.px = lm.x; this.py = lm.y; this.ph = this.face = lm.yaw ?? this.ph;
+      g = this.world.surface(this.px, this.py) + (lm.z || 0);
+      this.me.position.set(this.px, g, -this.py);
+      this.me.rotation.y = Math.PI - this.face;
+      moved = lm.speed || 0;
     } else {
       let sp = pace[run ? 1 : 0];
       const cy = this.carry; // (fun mode: a landing faster than the walk carries its speed on while the walk is held; features/fun.js, fun.js carried)
@@ -525,7 +614,7 @@ class Session {
     const pose = car ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
     // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
     // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0 });
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
@@ -686,7 +775,15 @@ class Session {
   /** The fixed hour, or null (the clock). */
   fixedHour() { return this.hour; }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
-  setHour(h) { this.hour = h == null ? null : +h; if (this.world) { this.setDay(); this.live?.life?.rekind?.(this.hourMs()); } }
+  setHour(h) {
+    this.hour = h == null ? null : +h;
+    if (this.world) {
+      this.setDay();
+      if (this.live?.life) this.live.life.rekind?.(this.hourMs());
+      else this._rekind?.(this.hourMs());
+      this.world.tick((Date.now() / 1000) % 86400);
+    }
+  }
   /** The time the scene's life follows: now, or today at the fixed hour (Vietnam time). */
   hourMs() { const now = Date.now(); return this.hour == null ? null : now - ((now + VN_MS) % 864e5) + this.hour * 3.6e6; }
   setDay() {
@@ -710,23 +807,27 @@ class Session {
       if (it.kind === "landmark" && d < it.r && d < ld) { lm = it; ld = d; }
     }
     this.minimap?.near(lm); // (a landmark within reach: its title once per arrival, as the reference's place names; no prompt)
-    // G5d: on the bicycle E gets off; on foot the player's own bicycle within 3 m can be ridden
-    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/hud.js)
+    // G5d: on the bicycle E gets off; on foot the player's own bicycle or nearby vehicle/ride can be used via unified E
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
+    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/living.js: unified E prompt)
     if (!best) best = this.answer("offer") || null; // (nothing near: a feature's standing offer, features/bike.js B)
     if (this.air) best = null; // (fun mode's jump, glider, swing or wall run: no prompt, and E does nothing, until the feet are down)
-    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && best.prompt === this.near.prompt && (best.kind === "getoff" || best.kind === "callbike" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
-        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "vehicle" ? t("Get on the bicycle") : t("Get off (stop first)");
+        const isBoat = best.kind === "getoff" && !!VKINDS[this.live.car?.st?.kind]?.watercraft;
+        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "vehicle" ? t(VEHICLE_PROMPT[best.p?.kind] || "Get on the vehicle") : t(isBoat ? "Step ashore (stop first)" : "Get off (stop first)");
         pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>${esc(keyName(keyOf(best.key || "use")))}</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
     } else if (best) this.near = best;
   }
   async use() {
+    if (!this.busy() && !this.air && (!this.near || this.near.kind === "callbike" || this.near.kind === "hijack" || this.near.kind === "ridejoin" || this.live.car)) {
+      this.checkNear(0);
+    }
     const it = this.near;
     if (!it || this.busy() || this.air) return;
     if (it.use) return it.use(); // (a feature's offer: features/bike.js, tag.js)
@@ -939,9 +1040,13 @@ class Session {
       welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.hooks("welcome", m); }, // (features/chat.js, tag.js)
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
-      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
+      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, hp: m.hp ?? p.hp, act: m.act, veh: m.veh, vd: m.vd, w: m.w, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
       chat: (m) => this.hooks("chatLine", m), chatx: (m) => this.hooks("chatState", m), // (features/chat.js: a line; a refusal or a report's thanks)
       tag: (m) => this.hooks("tag", m), // (features/tag.js: a challenge, its game, a refusal)
+      hurt: (m) => this.hooks("hurt", m),
+      veh: (m) => this.hooks("veh", m),
+      ride: (m) => this.hooks("ride", m),
+      revive: (m) => this.hooks("revive", m),
     });
   }
   addPeer(p) {
@@ -970,9 +1075,9 @@ class Session {
   }
   sendPos() {
     if (!this.room) return;
-    const now = Date.now(), key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)}`;
+    const now = Date.now(), extra = this.answer("netState") || null, key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)},${extra?.hp ?? ""},${extra?.vd ?? ""},${extra?.veh ?? ""}`;
     if ((key !== this.lastPos && now - this.lastSent > 250) || now - this.lastSent > 5000) {
-      this.room.send({ t: "pos", x: Math.round((this.px + this.cellOff[0]) * 10) / 10, y: Math.round((this.py + this.cellOff[1]) * 10) / 10, r: Math.round(this.ph * 10) / 10 });
+      this.room.send(net.packPos(this.px + this.cellOff[0], this.py + this.cellOff[1], this.ph, extra));
       this.lastPos = key; this.lastSent = now;
     }
   }
@@ -1038,8 +1143,8 @@ class Session {
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
     this.live?.drop(); this.hooks("exit"); // (features: chat.js, tag.js, hud.js)
     this.stream?.dispose(); this.stream = null;
-    const rr = this.world?.renderer;
-    this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
+    const rr = this.world?.renderer || this.renderer;
+    this.look?.dispose(); this.world?.dispose(true); this.W?.disposeFacadeCache?.(rr); this.W?.clearKtxRenderer?.(rr); rr?.dispose(); this.renderer = null; // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.hooks("exited"); // (features/fun.js)

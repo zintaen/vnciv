@@ -1,306 +1,1178 @@
-// The asset manager (dev only, never built): every entity of the catalog (web/data/catalog) with its 2D look (the
-// sprite the 2D map draws, and a live plan-oblique preview of the model as the map projects it), its 3D model (the
-// kit pack through ext/game/assets.js, a rigged figure through ext/game/chars.js), its catalog fields, and an editor
-// that saves into the entity's one definition (packs/<pack>.json or chars.json) through `pipeline serve`'s local API
-// (pipeline/devapi.py), which then runs tools/regen.py. Open http://127.0.0.1:8765/dev/assets.html (?sandbox=1: saves
-// go to a temporary copy, as the regress check does; #<archetype id> opens one).
-import * as THREE from "../js/vendor/three/three.module.js";
-import * as K from "../js/ext/game/assets.js";
-import * as C from "../js/ext/game/chars.js";
-import { obliqueMatrix } from "../js/ext/twofive/proj.js";
+// Main controller for the local Asset Studio dashboard (web/dev/assets.html).
+// Preserves the regress contract (window.__ready, window.__assets, #list .row, #e-note, #save, #status)
+// while adding CyberSkill dashboard views, single-model GLB upgrade, LOD/lighting/animation inspection,
+// CDN sync tracking, local backups, and background pipeline job polling.
+import { createViewer } from "./assets_viewer.js";
+import {
+  DOM_VI,
+  DOM_TONE,
+  ICONS,
+  esc,
+  fmtBytes,
+  fmtInt,
+  showToast,
+  showConfirmDialog,
+  renderOverviewHtml,
+  renderCatalogBrowserHtml,
+  renderDetailHtml,
+  preflightDiffHtml,
+  formHtml,
+  infoTableHtml,
+  renderPacksHtml,
+  renderTexturesHtml,
+  renderPipelineHtml,
+} from "./assets_ui.js";
 
 const P = new URLSearchParams(location.search);
-const SB = P.get("sandbox") === "1" ? "&sandbox=1" : "";
-const base = new URL("../", location.href).href;
-K.configure({ base }); C.configure({ base });
-const DOM_VI = { person: "Người", vehicle: "Xe", vessel: "Tàu thuyền", aircraft: "Máy bay", rail: "Tàu hỏa", animal: "Động vật",
-  flora: "Cây cối", building: "Công trình", structure: "Cấu trúc", prop: "Đồ vật", fx: "Hiệu ứng" };
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const getJ = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : r.json().catch(() => ({})).then((j) => Promise.reject(new Error(j.error || `${u}: ${r.status}`)))));
+const SAND = P.get("sandbox") === "1";
+const SB = SAND ? "&sandbox=1" : "";
+const $ = (s, root = document) => root.querySelector(s);
 
-// --- the catalog and the 2D sprites --------------------------------------------------------------------------------
-const index = await getJ("../data/catalog/index.json");
-let all = [];
-const loadCatalog = async () => { all = (await Promise.all(Object.values(index.domains).map((d) => getJ(`../data/catalog/${d.file}`)))).flatMap((d) => d.archetypes); };
-await loadCatalog();
-const spr = await getJ("../assets/twofive/sprites.json");
-const sheets = new Map();
-const sheet = (f) => {
-  if (!sheets.has(f)) sheets.set(f, new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `../assets/twofive/${f}`; }));
-  return sheets.get(f);
+const getJ = async (u) => {
+  const r = await fetch(u, { cache: "no-store" });
+  if (r.ok) return r.json();
+  const j = await r.json().catch(() => ({}));
+  throw new Error(j.error || `${u}: ${r.status}`);
 };
-const spriteOf = (a) => [a.visual.sprite, a.visual.lod_far, a.visual.model].find((n) => n && spr.models[n]) || null;
-/** The sprite's first cell (paint 0, heading 0): the finest sheet that has it, else the base sheet. */
-function cellOf(name, fine) {
-  if (fine) for (const mp of [...(spr.mips || [])].reverse()) { const c = mp.cells[name]?.[0]; if (c) return { c, file: mp.files[c[6]] }; }
-  return spr.models[name] ? { c: spr.models[name].cells[0], file: spr.file } : null;
+
+const postJ = async (u, body) => {
+  const r = await fetch(u, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `${u}: ${r.status}`);
+  return j;
+};
+
+const viewer = createViewer();
+
+const S = {
+  view: "overview",
+  index: null,
+  all: [],
+  spr: null,
+  kit: null,
+  lod: null,
+  chars: null,
+  ov: null,
+  filteredRows: [],
+  queueTab: "non_pbr",
+  browserMode: "grid",
+  packFilter: "all",
+  packQuery: "",
+  texGroup: "all",
+  texQuery: "",
+  texBust: Date.now(),
+  activeJob: null,
+  jobs: [],
+  jobTimer: 0,
+  ed: {
+    a: null,
+    kind: null,
+    name: null,
+    rec: null,
+    pair: 0,
+    hairs: [],
+    props: [],
+    clips: [],
+    lods: [],
+    activeLod: 0,
+    staged: null,
+    compareMode: "old",
+    previewStats: null,
+    transformOpts: { rotate_y: 0, scale: 1, target_height: 0, snap_ground: true, center_xz: true },
+  },
+};
+
+const sheets = new Map();
+function clearSheetCache() { sheets.clear(); }
+function sheet(f) {
+  if (!sheets.has(f)) {
+    sheets.set(f, new Promise((ok) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => ok(null);
+      i.src = `../assets/twofive/${f}?v=${S.texBust}`;
+    }));
+  }
+  return sheets.get(f);
 }
+
+const spriteOf = (a) => [a.visual?.sprite, a.visual?.lod_far, a.visual?.model, a.visual?.chars && `char_${a.visual.chars}`].find((n) => n && S.spr?.models?.[n]) || null;
+const spriteTurn = (a) => ((S.spr?.models?.[spriteOf(a)]?.headings || 1) > 1 ? Math.PI / 2 : 0);
+const byId = (id) => S.all.find((a) => a.id === id);
+
+function cellOf(name, fine) {
+  if (!S.spr) return null;
+  if (fine) {
+    for (const mp of [...(S.spr.mips || [])].reverse()) {
+      const c = mp.cells[name]?.[0];
+      if (c) return { c, file: mp.files[c[6] ?? 0] };
+    }
+  }
+  const c = S.spr.models[name]?.cells?.[0];
+  return c ? { c, file: S.spr.files?.[c[6] ?? 0] || S.spr.file } : null;
+}
+
 async function drawSprite(cv, name, fine) {
-  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  if (!cv) return false;
+  const g = cv.getContext("2d");
+  const W = cv.width;
+  const H = cv.height;
   g.clearRect(0, 0, W, H);
-  const e = name && cellOf(name, fine), im = e && (await sheet(e.file));
+  const e = name && cellOf(name, fine);
+  const im = e && (await sheet(e.file));
   if (!im) return false;
-  const [x, y, w, h] = e.c, k = Math.min((W - 4) / w, (H - 4) / h, fine ? 4 : 8);
+  const [x, y, w, h] = e.c;
+  const k = Math.min((W - 4) / w, (H - 4) / h, fine ? 4 : 8);
   g.imageSmoothingEnabled = k < 1;
   g.drawImage(im, x, y, w, h, (W - w * k) / 2, (H - h * k) / 2, w * k, h * k);
   return true;
 }
 
-// --- the list ------------------------------------------------------------------------------------------------------
-for (const d of Object.keys(index.domains)) $("#dom").add(new Option(`${DOM_VI[d] || d} (${index.domains[d].count})`, d));
+async function loadData(reloadOv = true) {
+  const [index, spr, kit, lod, chars] = await Promise.all([
+    getJ("../data/catalog/index.json"),
+    getJ("../assets/twofive/sprites.json"),
+    getJ("../assets/game/kit.json"),
+    getJ("../assets/game/lod.json"),
+    getJ("../assets/game/chars/chars.json"),
+  ]);
+  S.index = index;
+  S.spr = spr;
+  S.kit = kit;
+  S.lod = lod;
+  S.chars = chars;
+  S.all = (await Promise.all(Object.values(index.domains).map((d) => getJ(`../data/catalog/${d.file}`)))).flatMap((d) => d.archetypes);
+  if (reloadOv) await refreshOverview();
+}
+
+async function refreshOverview() {
+  try {
+    S.ov = await getJ(`/dev-api/overview?x=1${SB}`);
+    window.__assets.overview = S.ov;
+  } catch (e) {
+    S.ov = null;
+    console.warn("overview:", e);
+  }
+  updateNavBadges();
+}
+
+function updateNavBadges() {
+  $("#nav-count").textContent = String(S.all.length);
+  $("#nav-packs-count").textContent = String(S.ov?.packs?.length ?? Object.keys(S.kit?.packs || {}).length);
+  $("#nav-tex-count").textContent = String(S.ov?.textures?.length ?? "-");
+  const dirty = (S.ov?.cdn?.dirty || []).length;
+  const cdnEl = $("#nav-cdn-badge");
+  cdnEl.textContent = dirty ? `${dirty} chờ` : "Sạch";
+}
+
+function populateFilters() {
+  const domSel = $("#dom");
+  const curDom = domSel.value;
+  domSel.innerHTML = '<option value="">Mọi nhóm</option>';
+  for (const d of Object.keys(S.index.domains)) {
+    domSel.add(new Option(`${DOM_VI[d] || d} (${S.index.domains[d].count})`, d));
+  }
+  domSel.value = curDom;
+
+  const packSel = $("#pack-filter");
+  const curPack = packSel.value;
+  packSel.innerHTML = '<option value="">Mọi gói 3D</option>';
+  for (const p of Object.keys(S.kit?.packs || {}).sort()) {
+    packSel.add(new Option(`${p} (${S.kit.packs[p].assets.length})`, p));
+  }
+  packSel.value = curPack;
+
+  $("#domain-nav").innerHTML = Object.keys(S.index.domains).map((d) => {
+    const tone = DOM_TONE[d] || "blue";
+    return `<li>
+      <button type="button" class="cs-side-nav-item" data-jump-domain="${esc(d)}">
+        <span class="cs-side-nav-icon cs-tone" data-tone="${esc(tone)}" aria-hidden="true"><span class="studio-domain-dot"></span></span>
+        <span class="cs-side-nav-label">${esc(DOM_VI[d] || d)}</span>
+        <span class="cs-side-nav-badge">${S.index.domains[d].count}</span>
+      </button>
+    </li>`;
+  }).join("");
+  wireCommonActions($("#domain-nav"));
+}
+
+// --- Theme ----------------------------------------------------------------------------------------------------------
+function syncThemeUI() {
+  const cur = document.documentElement.dataset.theme || "light";
+  document.querySelectorAll("#theme-switch [data-theme-val]").forEach((b) => {
+    if (b.dataset.themeVal === cur) b.setAttribute("data-pressed", "");
+    else b.removeAttribute("data-pressed");
+  });
+}
+
+function setTheme(val) {
+  document.documentElement.dataset.theme = val;
+  try { localStorage.setItem("vnciv-assets-theme", val); } catch {}
+  syncThemeUI();
+  viewer.refreshTheme();
+}
+
+// --- Entity List Filtering & Catalog Browser ------------------------------------------------------------------------
+function filterEntities() {
+  const q = ($("#q").value || "").trim().toLowerCase();
+  const dom = $("#dom").value;
+  const uf = $("#uf").value;
+  const pk = $("#pack-filter").value;
+  const sort = $("#sort").value;
+  const kitAssets = S.kit?.assets || {};
+
+  const rows = S.all.filter((a) => {
+    if (dom && a.domain !== dom) return false;
+    if (pk && a.visual.pack !== pk) return false;
+    if (uf === "non_pbr" && !(a.visual.model && !kitAssets[a.visual.model]?.pbr)) return false;
+    if (uf === "pbr" && !(a.visual.model && kitAssets[a.visual.model]?.pbr)) return false;
+    if (uf === "char" && !a.visual.chars) return false;
+    if (uf === "no_sprite" && spriteOf(a)) return false;
+    if (uf === "tinted" && !(a.visual.tint?.length)) return false;
+    if (q && !`${a.id} ${a.name.vi} ${a.name.en} ${a.visual.pack || ""} ${a.visual.model || ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if (sort === "tris_desc") rows.sort((a, b) => (b.visual.tris || 0) - (a.visual.tris || 0));
+  else if (sort === "tris_asc") rows.sort((a, b) => (a.visual.tris || 0) - (b.visual.tris || 0));
+  else if (sort === "pack") rows.sort((a, b) => (a.visual.pack || "zzz").localeCompare(b.visual.pack || "zzz") || a.name.vi.localeCompare(b.name.vi, "vi"));
+  else rows.sort((a, b) => a.name.vi.localeCompare(b.name.vi, "vi"));
+
+  S.filteredRows = rows;
+  const hasFilter = !!(q || dom || uf || pk);
+  $("#btn-reset-filters").hidden = !hasFilter;
+  return rows;
+}
+
 function renderList() {
-  const q = $("#q").value.trim().toLowerCase(), dom = $("#dom").value;
-  const rows = all.filter((a) => (!dom || a.domain === dom) && (!q || `${a.id} ${a.name.vi} ${a.name.en}`.toLowerCase().includes(q)));
-  $("#list").innerHTML = rows.map((a) => `<div class="row" data-id="${esc(a.id)}"><canvas width="72" height="72"></canvas><div class="t"><b>${esc(a.name.vi)}</b><small>${esc(a.id)}</small></div></div>`).join("");
+  const rows = filterEntities();
+  const kitAssets = S.kit?.assets || {};
+  $("#list").innerHTML = rows.map((a) => {
+    const isChar = !!a.visual.chars;
+    const isPbr = !isChar && !!kitAssets[a.visual.model]?.pbr;
+    const on = S.ed.a?.id === a.id ? " on" : "";
+    const pill = isChar
+      ? '<span class="studio-row-pill" data-char="1">Rig</span>'
+      : isPbr
+        ? '<span class="studio-row-pill" data-pbr="1">PBR</span>'
+        : `<span class="studio-row-pill">${fmtInt(a.visual.tris || 0)}</span>`;
+    return `<div class="row${on}" role="option" aria-selected="${on ? "true" : "false"}" data-id="${esc(a.id)}">
+      <canvas width="72" height="72"></canvas>
+      <div class="t"><b>${esc(a.name.vi)}</b><small>${esc(a.id)}</small></div>
+      ${pill}
+    </div>`;
+  }).join("");
+
   $("#list").querySelectorAll(".row").forEach((r) => {
     r.onclick = () => { location.hash = r.dataset.id; };
-    const a = byId(r.dataset.id); drawSprite(r.querySelector("canvas"), spriteOf(a), false);
+    const a = byId(r.dataset.id);
+    if (a) drawSprite(r.querySelector("canvas"), spriteOf(a), false);
   });
-  $("#count").textContent = `${rows.length} / ${all.length} thực thể`;
+
+  $("#count").textContent = `${rows.length} / ${S.all.length} thực thể`;
   window.__assets.count = rows.length;
+  if (S.view === "entities" && !S.ed.a) renderCatalogBrowser();
 }
-const byId = (id) => all.find((a) => a.id === id);
-$("#q").oninput = renderList; $("#dom").onchange = renderList;
 
-// --- 3D (one scene; the 3D view and the plan-oblique 2D preview are two cameras on it) ---------------------------------
-const cv3 = document.createElement("canvas"); cv3.id = "view3d";
-const cvF = document.createElement("canvas"); cvF.id = "flat"; cvF.width = cvF.height = 400;
-const R = new THREE.WebGLRenderer({ canvas: cv3, antialias: true });
-R.outputColorSpace = THREE.SRGBColorSpace; R.shadowMap.enabled = true; R.setPixelRatio(Math.min(devicePixelRatio, 2));
-const RF = new THREE.WebGLRenderer({ canvas: cvF, antialias: true, alpha: true }); RF.setPixelRatio(1); RF.setClearColor(0, 0);
-const scene = new THREE.Scene(); scene.background = new THREE.Color("#cfd6d8");
-const sun = new THREE.DirectionalLight("#fff4e6", 2.4); sun.position.set(4, 8, 6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-scene.add(new THREE.HemisphereLight("#dfe8f2", "#8c8270", 1.1), sun, sun.target);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#b8b3a6" }));
-ground.receiveShadow = true; ground.layers.set(1); scene.add(ground);
-const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 5000); cam.layers.enable(1);
-const flatCam = new THREE.Camera();
-const orbit = { yaw: 0.7, pitch: 0.35, dist: 5, target: new THREE.Vector3() };
-let obj = null, fig = null, box = new THREE.Box3();
-function place() {
-  const { yaw, pitch, dist, target } = orbit;
-  cam.position.set(target.x + dist * Math.cos(pitch) * Math.sin(yaw), target.y + dist * Math.sin(pitch), target.z + dist * Math.cos(pitch) * Math.cos(yaw));
-  cam.lookAt(target);
+function renderCatalogBrowser() {
+  const host = $("#catalog-browser");
+  host.innerHTML = renderCatalogBrowserHtml({
+    rows: S.filteredRows,
+    viewMode: S.browserMode,
+    kitAssets: S.kit?.assets || {},
+    spriteOf,
+  });
+  host.querySelectorAll("canvas[data-card-sprite]").forEach((cv) => {
+    const name = cv.dataset.cardSprite;
+    if (name) drawSprite(cv, name, true);
+  });
+  host.querySelectorAll("[data-browser-mode]").forEach((b) => {
+    b.onclick = () => { S.browserMode = b.dataset.browserMode; renderCatalogBrowser(); };
+  });
+  host.querySelectorAll("[data-open-id]").forEach((el) => {
+    el.onclick = () => { location.hash = el.dataset.openId; };
+  });
 }
-let drag = null;
-cv3.onpointerdown = (e) => { drag = [e.clientX, e.clientY]; cv3.setPointerCapture(e.pointerId); };
-cv3.onpointermove = (e) => { if (!drag) return; orbit.yaw -= (e.clientX - drag[0]) * 0.01; orbit.pitch = Math.max(-0.2, Math.min(1.5, orbit.pitch + (e.clientY - drag[1]) * 0.01)); drag = [e.clientX, e.clientY]; place(); };
-cv3.onpointerup = () => { drag = null; };
-cv3.onwheel = (e) => { e.preventDefault(); orbit.dist *= Math.exp(e.deltaY * 0.001); place(); };
-const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
 
-function show(o) {
-  if (obj) { scene.remove(obj); obj.traverse?.((n) => { if (n.isInstancedMesh) n.dispose(); }); }
-  obj = o; scene.add(o); o.traverse((n) => { n.castShadow = true; });
-  o.updateMatrixWorld(true); box.setFromObject(o);
-  if (box.isEmpty()) box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
-  const size = box.getSize(new THREE.Vector3()), span = Math.max(size.x, size.y, size.z, 0.3);
-  box.getCenter(orbit.target); orbit.dist = span * 2.2;
-  ground.scale.set(span * 6, 1, span * 6); ground.position.set(orbit.target.x, 0, orbit.target.z);
-  Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 0.1, far: span * 20 });
-  sun.position.set(orbit.target.x + span * 2, span * 4, orbit.target.z + span * 3); sun.target.position.copy(orbit.target);
-  sun.shadow.camera.updateProjectionMatrix(); cam.far = span * 50; cam.near = span / 200; cam.updateProjectionMatrix(); place();
-  // the 2D preview: the map's plan-oblique projection (twofive/proj.js) at the baked sprite's first heading (a turning
-  // figure faces east, a still one is unturned: twofive/bake.js), fitted to the model
-  const turn = (spr.models[spriteOf(ed.a)]?.headings || 1) > 1 ? Math.PI / 2 : 0, rot = new THREE.Matrix4().makeRotationY(turn);
-  const b = box.clone().applyMatrix4(rot), sz = b.getSize(new THREE.Vector3());
-  const A = [1, 0, 0, -1, 0, 0], W = cvF.width, zc = (b.min.z + b.max.z) / 2, hc = (b.min.y + b.max.y) / 2;
-  const s = 0.85 * Math.min(W / Math.max(0.1, sz.x), W / Math.max(0.1, sz.z + 0.8 * sz.y));
-  const M = new THREE.Matrix4().fromArray(obliqueMatrix({ x: (b.min.x + b.max.x) / 2, y: zc - 0.8 * hc, scale: s, w: W, h: W }, A, new Array(16)));
-  flatCam.projectionMatrix.copy(M.multiply(rot));
-  flatCam.projectionMatrixInverse.copy(flatCam.projectionMatrix).invert();
-}
-let last = performance.now();
-R.setAnimationLoop((now) => {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  fig?.update(dt);
-  if (!cv3.isConnected) return;
-  const w = cv3.clientWidth, h = cv3.clientHeight;
-  if (cv3.width !== Math.round(w * R.getPixelRatio())) { R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  R.render(scene, cam); RF.render(scene, flatCam);
-});
-
-/** The 3D object of an entity as the game draws it: a kit model (paints on its tinted parts), or its rigged figure. */
-async function build3d(a, rec, geo = null) {
-  if (a.visual.chars) {
-    await C.loadChars(); await C.loadChar(a.visual.chars);
-    fig = C.character(a.visual.chars, { paints: rec.paints, skin: rec.skin, hair: rec.hair || undefined, hat: rec.hat ?? null });
-    fig.object.scale.setScalar(rec.scale); fig.play("idle", 0);
-    const g = new THREE.Group(); g.add(fig.object); return g;
+// --- View Switching & Non-Entity Views ------------------------------------------------------------------------------
+function setView(view, { keepDetail = false, clearHash = false } = {}) {
+  S.view = view;
+  if (clearHash && location.hash) {
+    history.replaceState(null, "", location.pathname + location.search);
   }
-  fig = null;
-  if (!a.visual.model) return new THREE.Group();
-  let as = null;
-  if (geo) as = { geometry: geo, material: K.kitMaterial() };
-  else { await K.loadPack(a.visual.pack); as = K.getAsset(a.visual.model); }
-  if (!as) throw new Error(`no model ${a.visual.model} in pack ${a.visual.pack}`);
-  const m = new THREE.InstancedMesh(as.geometry, as.material, 1);
-  m.setMatrixAt(0, new THREE.Matrix4());
-  const pair = (rec.life?.paints || [])[ed.pair || 0], pa = new THREE.InstancedBufferAttribute(new Float32Array(pair ? rgb(pair[0]) : [1, 1, 1]), 3);
-  const pb = new THREE.InstancedBufferAttribute(new Float32Array(pair?.[1] ? rgb(pair[1]) : [1, 1, 1]), 3);
-  as.geometry.setAttribute("paintA", pa); as.geometry.setAttribute("paintB", pb);
-  K.dress(m); m.frustumCulled = false;
-  return m;
+  document.querySelectorAll("#main-nav .cs-side-nav-item").forEach((b) => {
+    if (b.dataset.view === view) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  for (const name of ["overview", "entities", "packs", "textures", "pipeline"]) {
+    $(`#view-${name}`).hidden = name !== view;
+  }
+  $("#studio-rail").classList.remove("open");
+
+  if (view === "overview") renderOverview();
+  else if (view === "entities") {
+    if (!keepDetail) {
+      S.ed.a = null;
+      window.__assets.opened = null;
+      $("#detail").hidden = true;
+      $("#catalog-browser").hidden = false;
+      renderCatalogBrowser();
+    } else {
+      $("#catalog-browser").hidden = !!S.ed.a;
+      $("#detail").hidden = !S.ed.a;
+    }
+  } else if (view === "packs") renderPacks();
+  else if (view === "textures") renderTextures();
+  else if (view === "pipeline") renderPipeline();
 }
 
-// --- the detail and the editor ---------------------------------------------------------------------------------------
-const ed = { a: null, kind: null, name: null, rec: null, pair: 0, geo: null };
-const lodJ = getJ("../assets/game/lod.json"), kitJ = getJ("../assets/game/kit.json");
+function wireCommonActions(scope) {
+  scope.querySelectorAll("[data-open-id]").forEach((el) => {
+    el.onclick = () => { location.hash = el.dataset.openId; };
+  });
+  scope.querySelectorAll("[data-jump-domain]").forEach((el) => {
+    el.onclick = () => {
+      $("#dom").value = el.dataset.jumpDomain;
+      $("#uf").value = "";
+      $("#pack-filter").value = "";
+      renderList();
+      setView("entities", { clearHash: true });
+    };
+  });
+  scope.querySelectorAll("[data-jump-pack]").forEach((el) => {
+    el.onclick = () => {
+      $("#pack-filter").value = el.dataset.jumpPack;
+      $("#dom").value = "";
+      $("#uf").value = "";
+      renderList();
+      setView("entities", { clearHash: true });
+    };
+  });
+  scope.querySelectorAll("[data-jump-view]").forEach((el) => {
+    el.onclick = () => setView(el.dataset.jumpView, { clearHash: true });
+  });
+  scope.querySelectorAll("[data-run-job]").forEach((el) => {
+    el.onclick = () => runJob(el.dataset.runJob);
+  });
+  scope.querySelectorAll("[data-run-lod]").forEach((el) => {
+    el.onclick = () => runJob("lod", el.dataset.runLod);
+  });
+}
+
+function renderOverview() {
+  const el = $("#view-overview");
+  el.innerHTML = renderOverviewHtml({
+    all: S.all,
+    kitAssets: S.kit?.assets || {},
+    ov: S.ov,
+    queueTab: S.queueTab,
+    spriteOf,
+  });
+  const heroBtn = $("#btn-hero-upgrade", el);
+  if (heroBtn) {
+    heroBtn.onclick = () => {
+      $("#dom").value = "";
+      $("#pack-filter").value = "";
+      $("#uf").value = "non_pbr";
+      $("#sort").value = "tris_desc";
+      renderList();
+      setView("entities", { clearHash: true });
+    };
+  }
+  el.querySelectorAll("[data-queue-tab]").forEach((t) => {
+    t.onclick = () => { S.queueTab = t.dataset.queueTab; renderOverview(); };
+  });
+  wireCommonActions(el);
+}
+
+function renderPacks() {
+  const el = $("#view-packs");
+  el.innerHTML = renderPacksHtml({
+    packs: S.ov?.packs || [],
+    filter: S.packFilter,
+    query: S.packQuery,
+    tools: S.ov?.tools || {},
+  });
+  const qEl = $("#pack-q", el);
+  if (qEl) {
+    qEl.oninput = () => { S.packQuery = qEl.value; renderPacks(); $("#pack-q", el)?.focus(); };
+  }
+  el.querySelectorAll("[data-pack-filter]").forEach((b) => {
+    b.onclick = () => { S.packFilter = b.dataset.packFilter; renderPacks(); };
+  });
+  el.querySelectorAll("[data-swap-pack-file]").forEach((b) => {
+    b.onclick = () => promptRawFileSwap(b.dataset.swapPackFile, ".glb,.gz");
+  });
+  wireCommonActions(el);
+}
+
+function renderTextures() {
+  const el = $("#view-textures");
+  el.innerHTML = renderTexturesHtml({
+    textures: S.ov?.textures || [],
+    group: S.texGroup,
+    query: S.texQuery,
+    cacheBust: S.texBust,
+  });
+  const qEl = $("#tex-q", el);
+  if (qEl) {
+    qEl.oninput = () => { S.texQuery = qEl.value; renderTextures(); $("#tex-q", el)?.focus(); };
+  }
+  el.querySelectorAll("[data-tex-group]").forEach((b) => {
+    b.onclick = () => { S.texGroup = b.dataset.texGroup; renderTextures(); };
+  });
+  el.querySelectorAll("[data-tex-swap]").forEach((b) => {
+    b.onclick = async () => {
+      const inp = $(`#tex-up-${b.dataset.idx}`, el);
+      await swapFile(b.dataset.texSwap, inp);
+    };
+  });
+  wireCommonActions(el);
+}
+
+function renderPipeline() {
+  const el = $("#view-pipeline");
+  el.innerHTML = renderPipelineHtml({ ov: S.ov, activeJob: S.activeJob, jobs: S.jobs });
+  el.querySelectorAll("[data-restore-id]").forEach((b) => {
+    b.onclick = () => confirmRestore(b.dataset.restoreId);
+  });
+  wireCommonActions(el);
+  const log = $("#job-log", el);
+  if (log) log.scrollTop = log.scrollHeight;
+}
+
+// --- Entity Editor, Upgrade & Actions --------------------------------------------------------------------------------
+const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
+const status = (t, cls = "") => {
+  const s = $("#status");
+  if (!s) return;
+  s.textContent = t;
+  s.className = cls;
+};
+
 async function filesOf(a) {
   const out = [];
+  const cdnMap = new Map((S.ov?.cdn?.dirty || []).map((x) => [x.path, x.status]));
+  const statusOf = (rel) => {
+    if (cdnMap.has(rel)) return cdnMap.get(rel);
+    const hit = S.ov?.packs?.find((p) => p.file === rel)?.cdn_status || S.ov?.textures?.find((t) => t.path === rel || t.ktx2_path === rel)?.cdn_status;
+    return hit || "local";
+  };
   if (a.visual.chars) {
-    const m = await C.loadChars().then(() => getJ("../assets/game/chars/chars.json"));
-    for (const k of C.charFiles(m, a.visual.chars)) out.push([`web/assets/game/chars/${m.files[k].file}`, "GLB nhân vật"]);
+    const m = S.chars || (await getJ("../assets/game/chars/chars.json"));
+    const baseKey = `people-${a.visual.chars}`;
+    if (m.files[baseKey]) {
+      const rel = `web/assets/game/chars/${m.files[baseKey].file}`;
+      out.push([rel, "GLB nhân vật (LOD0)", m.files[baseKey].bytes, statusOf(rel)]);
+    }
+    const hairKey = `people-hair-${m.characters[a.visual.chars]?.body}`;
+    if (m.files[hairKey]) {
+      const rel = `web/assets/game/chars/${m.files[hairKey].file}`;
+      out.push([rel, "GLB tóc dùng chung theo dáng người", m.files[hairKey].bytes, statusOf(rel)]);
+    }
   }
   if (a.visual.model) {
-    const kit = await kitJ, lod = (await lodJ).assets[a.visual.model];
-    out.push([`web/assets/game/${kit.packs[a.visual.pack].file}`, `GLB gói ${a.visual.pack} (LOD0, mọi mẫu trong gói)`]);
-    for (const l of lod?.lods || []) if (l.level) out.push([`web/assets/game/${l.file}`, `GLB LOD${l.level}`]);
+    const pInfo = S.kit?.packs?.[a.visual.pack];
+    const rel = `web/assets/game/${pInfo.file}`;
+    out.push([rel, `GLB gói ${a.visual.pack} (LOD0, gồm ${pInfo.assets.length} mẫu)`, pInfo.bytes, statusOf(rel)]);
+    for (const l of S.lod?.assets?.[a.visual.model]?.lods || []) {
+      if (l.level) {
+        const lrel = `web/assets/game/${l.file}`;
+        out.push([lrel, `GLB LOD${l.level}`, l.bytes, statusOf(lrel)]);
+      }
+    }
   }
-  const s = spriteOf(a);
-  if (s) {
-    out.push([`web/assets/twofive/${spr.file}`, "ảnh sprite 2D (cả tấm)"]);
-    const f = cellOf(s, true); if (f && f.file !== spr.file) out.push([`web/assets/twofive/${f.file}`, "ảnh sprite 2D mịn (cả tấm)"]);
+  const sp = spriteOf(a);
+  if (sp && S.spr) {
+    const baseRel = `web/assets/twofive/${S.spr.file}`;
+    out.push([baseRel, "Ảnh sprite 2D tổng hợp (cả tấm)", 0, statusOf(baseRel)]);
+    const fine = cellOf(sp, true);
+    if (fine && fine.file !== S.spr.file) {
+      const fRel = `web/assets/twofive/${fine.file}`;
+      out.push([fRel, "Ảnh sprite 2D chi tiết (cả tấm)", 0, statusOf(fRel)]);
+    }
   }
   return out;
 }
-const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-const J = (v) => `<code>${esc(JSON.stringify(v))}</code>`;
-const swatches = (ps) => (ps || []).map((p) => [p].flat().map((c) => `<span title="${esc(c)}" style="display:inline-block;width:14px;height:14px;border:1px solid #888;background:${esc(c)}"></span>`).join("")).join(" &nbsp; ");
-function infoTable(a) {
-  const v = a.visual, p = a.provenance || {};
-  return `<table>${row("id", `<code>${esc(a.id)}</code>`)}${row("tên", `${esc(a.name.vi)} / ${esc(a.name.en)}`)}
-    ${row("nhóm", `${esc(DOM_VI[a.domain] || a.domain)} › ${esc(a.class)} › ${esc(a.kind)}`)}
-    ${row("kích thước thật (m)", `${J(v.scale?.true_m)} <span class="muted">x, cao, dài; đơn vị ký hiệu 2D ${esc(v.scale?.unit || "-")}</span>`)}
-    ${row("màu sơn", swatches(v.paints) || "-")}${row("phần nhuộm (tint)", J(v.tint))}${row("tam giác", v.tris)}
-    ${row("mẫu 3D", `${J(v.model)} gói ${J(v.pack)} LOD ${J(v.lods)}`)}${row("nhân vật (chars)", `${J(v.chars)} xa: ${J(v.lod_far)}`)}
-    ${row("sprite 2D", `${J(v.sprite)} sticker ${J(v.stickers)}`)}${row("di chuyển", J(a.motion))}${row("nơi sống", J(a.habitat))}
-    ${row("thời gian", J(a.time))}${row("nhóm đi cùng", J(a.group))}${row("tỉ lệ", J(a.share))}
-    ${row("nguồn gốc", `<b>${esc(p.nature)}</b> ${esc(p.note)}<br>${(p.sources || []).map((s) => (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title))).join("<br>")}`)}</table>`;
-}
-function formHtml() {
-  const r = ed.rec, life = { ...(r.life || {}) };
-  delete life.paints;
-  if (ed.kind === "char") {
-    return `<label>Ghi chú (tên tiếng Việt đứng trước dấu “:”)</label><input type="text" id="e-note" value="${esc(r.note)}">
-      <div class="paint">Màu A <input type="color" id="e-pa" value="${esc(r.paints[0])}"> Màu B <input type="color" id="e-pb" value="${esc(r.paints[1])}">
-      Da <input type="color" id="e-skin" value="${esc(r.skin)}"></div>
-      <label>Tóc</label><select id="e-hair">${[r.hair, ...ed.hairs].filter((x, i, l) => l.indexOf(x) === i).map((h) => `<option ${h === r.hair ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>
-      <label>Mũ</label><select id="e-hat"><option value="">(không)</option>${ed.props.filter((p) => p.startsWith("hat_")).map((h) => `<option ${h === r.hat ? "selected" : ""}>${h}</option>`).join("")}</select>
-      <label>Tỉ lệ cơ thể (cao ≈ 1,66 m × tỉ lệ; 0,5–1,5)</label><input type="text" id="e-scale" value="${r.scale}">
-      <label>Tham số “life” (JSON: vùng, nơi, giờ, tháng, nhóm, tỉ lệ)</label><textarea id="e-life">${esc(JSON.stringify(life, null, 1))}</textarea>`;
-  }
-  const ps = r.life?.paints || [];
-  return `<label>Ghi chú (tên tiếng Việt đứng trước dấu “:”)</label><input type="text" id="e-note" value="${esc(r.note)}">
-    <label>Màu sơn (cặp A, B cho phần nhuộm; cặp đầu là mặc định; ◉ = xem trước)</label>
-    <div id="e-paints">${ps.map((p, i) => `<div class="paint"><input type="radio" name="pp" value="${i}" ${i === ed.pair ? "checked" : ""}>
-      <input type="color" value="${esc(p[0])}"><input type="color" value="${esc(p[1] || "#5b3a24")}"><button data-del="${i}">xóa</button></div>`).join("")}</div>
-    <button id="e-addp">+ cặp màu</button> ${r.tint?.length ? "" : `<span class="muted">(mẫu này không có phần nhuộm: màu sơn không đổi hình)</span>`}
-    <label>Kích thước (m) — đo từ GLB, chỉ đọc; muốn đổi thì thay tệp GLB</label><input type="text" value="${esc(JSON.stringify(r.size))}" disabled>
-    <label>Tham số “life” (JSON: vùng, nơi, giờ, tháng, nhóm, tỉ lệ, sticker…)</label><textarea id="e-life">${esc(JSON.stringify(life, null, 1))}</textarea>`;
-}
-/** The record the form holds (throws on bad JSON). */
+
 function collect() {
-  const r = structuredClone(ed.rec), life = JSON.parse($("#e-life").value || "{}");
+  const ed = S.ed;
+  const r = structuredClone(ed.rec);
+  const life = JSON.parse($("#e-life").value || "{}");
   r.note = $("#e-note").value;
   if (ed.kind === "char") {
-    r.paints = [$("#e-pa").value, $("#e-pb").value]; r.skin = $("#e-skin").value; r.hair = $("#e-hair").value; r.hat = $("#e-hat").value || null;
-    r.scale = Number($("#e-scale").value.replace(",", ".")); r.life = life;
+    r.paints = [$("#e-pa").value, $("#e-pb").value];
+    r.skin = $("#e-skin").value;
+    r.hair = $("#e-hair").value;
+    r.hat = $("#e-hat").value || null;
+    r.scale = Number($("#e-scale").value.replace(",", "."));
+    r.life = life;
   } else {
-    const ps = [...document.querySelectorAll("#e-paints .paint")].map((d) => [...d.querySelectorAll("input[type=color]")].map((i) => i.value));
+    const ps = [...document.querySelectorAll("#e-paints .studio-paint-row")].map((d) => [...d.querySelectorAll("input[type=color]")].map((i) => i.value));
     r.life = { ...life, ...(ps.length || r.life?.paints ? { paints: ps } : {}) };
   }
   return r;
 }
-const status = (t, cls = "") => { const s = $("#status"); s.textContent = t; s.className = cls; };
-let previewT = 0, gen = 0;
-async function preview() {
-  const my = ++gen;
-  try {
-    const r = collect();
-    const o = await build3d(ed.a, r, ed.geo);
-    if (my === gen) show(o);
-    status("Xem trước: chưa lưu", "muted");
-  } catch (e) { status(`Chưa xem trước được: ${e.message}`, "err"); }
+
+function syncLifeHelpersToTextarea() {
+  const ta = $("#e-life");
+  if (!ta) return;
+  let life;
+  try { life = JSON.parse(ta.value || "{}"); } catch { return; }
+  const regs = [...document.querySelectorAll("[data-life-region][aria-pressed='true']")].map((b) => b.dataset.lifeRegion);
+  const wheres = [...document.querySelectorAll("[data-life-where][aria-pressed='true']")].map((b) => b.dataset.lifeWhere);
+  life.regions = regs.length ? regs : null;
+  life.where = wheres.length ? wheres : [];
+  const gmin = Number($("#e-grp-min")?.value);
+  const gmax = Number($("#e-grp-max")?.value);
+  if (Number.isFinite(gmin) && Number.isFinite(gmax) && gmin >= 1 && gmax >= gmin) {
+    life.group = [Math.round(gmin), Math.round(gmax)];
+  }
+  ta.value = JSON.stringify(life, null, 1);
 }
+
+function syncTextareaToLifeHelpers() {
+  const ta = $("#e-life");
+  if (!ta) return;
+  let life;
+  try { life = JSON.parse(ta.value || "{}"); } catch { return; }
+  const regs = new Set(life.regions || []);
+  const wheres = new Set(life.where || []);
+  document.querySelectorAll("[data-life-region]").forEach((b) => {
+    b.setAttribute("aria-pressed", regs.has(b.dataset.lifeRegion) ? "true" : "false");
+  });
+  document.querySelectorAll("[data-life-where]").forEach((b) => {
+    b.setAttribute("aria-pressed", wheres.has(b.dataset.lifeWhere) ? "true" : "false");
+  });
+  if (Array.isArray(life.group)) {
+    if ($("#e-grp-min")) $("#e-grp-min").value = life.group[0] ?? 1;
+    if ($("#e-grp-max")) $("#e-grp-max").value = life.group[1] ?? 1;
+  }
+}
+
+let previewT = 0;
+let previewSeq = 0;
+async function preview(preserveOrbit = true) {
+  const ed = S.ed;
+  if (!ed.a) return;
+  const seq = ++previewSeq;
+  try {
+    if (ed.staged && ed.compareMode === "new") {
+      ed.previewStats = viewer.showStagedUpload(ed.staged, ed.transformOpts, spriteTurn(ed.a), preserveOrbit);
+      const diff = $("#preflight-diff");
+      if (diff) diff.innerHTML = preflightDiffHtml({ oldRec: ed.rec, staged: ed.staged, previewStats: ed.previewStats });
+      status("Đang xem trước mô hình mới (chưa áp dụng vào gói)", "");
+      return;
+    }
+    const r = ed.kind ? collect() : null;
+    await viewer.buildCatalog3d(ed.a, r, {
+      pair: ed.pair,
+      lod: ed.activeLod,
+      turn: spriteTurn(ed.a),
+      preserveOrbit,
+    });
+    if (seq === previewSeq && ed.kind) status("Xem trước: chưa lưu", "");
+  } catch (e) {
+    status(`Chưa xem trước được: ${e.message}`, "err");
+  }
+}
+
 function wireForm() {
   const f = $("#form");
-  f.oninput = () => { clearTimeout(previewT); previewT = setTimeout(preview, 150); };
+  if (!f || !S.ed.kind) return;
+  f.oninput = (e) => {
+    if (e.target.id === "e-scale-range" && $("#e-scale")) $("#e-scale").value = e.target.value;
+    if (e.target.id === "e-scale" && $("#e-scale-range")) $("#e-scale-range").value = e.target.value;
+    if (e.target.id === "e-grp-min" || e.target.id === "e-grp-max") syncLifeHelpersToTextarea();
+    if (e.target.id === "e-life") syncTextareaToLifeHelpers();
+    clearTimeout(previewT);
+    previewT = setTimeout(() => preview(true), 140);
+  };
   f.onclick = (e) => {
-    const t = e.target;
-    if (t.name === "pp") { ed.pair = +t.value; preview(); }
-    if (t.dataset.del) { e.preventDefault(); ed.rec = collect(); ed.rec.life.paints.splice(+t.dataset.del, 1); ed.pair = 0; $("#form").innerHTML = formHtml(); preview(); }
-    if (t.id === "e-addp") { e.preventDefault(); ed.rec = collect(); (ed.rec.life ||= {}).paints = [...(ed.rec.life.paints || []), ["#b8322a", "#2a2622"]]; $("#form").innerHTML = formHtml(); preview(); }
+    const t = e.target.closest("button, input");
+    if (!t) return;
+    if (t.name === "pp") {
+      S.ed.pair = +t.value;
+      preview(true);
+    } else if (t.dataset.lifeRegion) {
+      t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      syncLifeHelpersToTextarea();
+    } else if (t.dataset.lifeWhere) {
+      t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      syncLifeHelpersToTextarea();
+    } else if (t.dataset.del !== undefined) {
+      e.preventDefault();
+      S.ed.rec = collect();
+      S.ed.rec.life.paints.splice(+t.dataset.del, 1);
+      S.ed.pair = 0;
+      $("#form").innerHTML = formHtml(S.ed);
+      wireForm();
+      preview(true);
+    } else if (t.id === "e-addp") {
+      e.preventDefault();
+      S.ed.rec = collect();
+      (S.ed.rec.life ||= {}).paints = [...(S.ed.rec.life.paints || []), ["#b8322a", "#2a2622"]];
+      $("#form").innerHTML = formHtml(S.ed);
+      wireForm();
+      preview(true);
+    }
   };
 }
 
 async function save() {
+  const ed = S.ed;
   let rec;
-  try { rec = collect(); } catch (e) { return status(`JSON sai: ${e.message}`, "err"); }
+  try {
+    rec = collect();
+  } catch (e) {
+    status(`JSON sai: ${e.message}`, "err");
+    return;
+  }
   status("Đang lưu và chạy regen…");
-  const r = await fetch(`/dev-api/entity?x=1${SB}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: ed.kind, id: ed.name, record: rec }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) return status(`Không lưu: ${j.error || r.status}`, "err");
-  ed.rec = (await getJ(`/dev-api/source?kind=${ed.kind}&id=${encodeURIComponent(ed.name)}${SB}`)).record;
-  if (!SB) { await loadCatalog(); $("#info").innerHTML = infoTable(byId(ed.a.id) || ed.a); }
-  status(`Đã lưu ${j.saved}${j.sandbox ? " (sandbox)" : ""}${j.regen_ok === false ? ` — regen LỖI: ${j.regen.join(" ")}` : j.regen ? " — regen xong" : ""}. Ảnh sprite 2D đã nướng chỉ đổi khi chạy lại tools/twofive_bake.py.`, j.regen_ok === false ? "err" : "ok");
-  window.__assets.saved = j;
+  try {
+    const j = await postJ(`/dev-api/entity?x=1${SB}`, { kind: ed.kind, id: ed.name, record: rec });
+    ed.rec = (await getJ(`/dev-api/source?kind=${ed.kind}&id=${encodeURIComponent(ed.name)}${SB}`)).record;
+    if (!SAND) {
+      await loadData(true);
+      const updated = byId(ed.a.id) || ed.a;
+      ed.a = updated;
+      if ($("#info")) $("#info").innerHTML = infoTableHtml(updated);
+      renderList();
+    }
+    status(
+      `Đã lưu ${j.saved}${j.sandbox ? " (sandbox)" : ""}${j.regen_ok === false ? ` — regen LỖI: ${(j.regen || []).join(" ")}` : j.regen ? " — regen xong" : ""}. Sprite 2D đã nướng đổi khi chạy lại tools/twofive_bake.py.`,
+      j.regen_ok === false ? "err" : "ok",
+    );
+    window.__assets.saved = j;
+    showToast({ title: "Đã lưu cấu hình thực thể", description: j.saved, tone: j.regen_ok === false ? "warning" : "success" });
+  } catch (e) {
+    status(`Không lưu: ${e.message}`, "err");
+    showToast({ title: "Lưu thất bại", description: e.message, tone: "danger" });
+  }
 }
 
 async function swapFile(path, input) {
-  const f = input.files[0];
-  if (!f) return status("Chọn tệp trước", "err");
+  const f = input?.files?.[0];
+  if (!f) {
+    showToast({ title: "Chưa chọn tệp", description: "Hãy chọn tệp thay thế trước.", tone: "warning" });
+    return;
+  }
   status(`Đang thay ${path}…`);
-  const r = await fetch(`/dev-api/file?path=${encodeURIComponent(path)}${SB}`, { method: "POST", body: f });
-  const j = await r.json().catch(() => ({}));
-  status(r.ok ? `Đã thay ${path}${j.note ? ` — ${j.note}` : ""}${j.regen_ok === false ? " — regen LỖI" : ""}. Tải lại trang để xem.` : `Không thay: ${j.error || r.status}`, r.ok ? "ok" : "err");
-}
-/** A chosen GLB of the entity's pack, previewed before it is saved. */
-async function previewGlb(input) {
-  const f = input.files[0];
-  if (!f || !ed.a.visual.model || !/\.glb(\.gz)?$/.test(f.name)) return;
-  let buf = await f.arrayBuffer();
-  if (f.name.endsWith(".gz")) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  const geos = await K.parsePack(buf);
-  ed.geo = geos.get(ed.a.visual.model) || null;
-  if (!ed.geo) return status(`Tệp mới không có mẫu ${ed.a.visual.model}`, "err");
-  await preview(); status("Xem trước GLB mới: chưa lưu", "muted");
+  try {
+    const r = await fetch(`/dev-api/file?path=${encodeURIComponent(path)}${SB}`, { method: "POST", body: f });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    viewer.resetAssetCaches();
+    clearSheetCache();
+    S.texBust = Date.now();
+    if (!SAND) await loadData(true);
+    else await refreshOverview();
+    if (S.view === "textures") renderTextures();
+    if (S.view === "packs") renderPacks();
+    if (S.ed.a) await open(S.ed.a.id, { preserveStaged: false });
+    status(`Đã thay ${path}${j.note ? ` — ${j.note}` : ""}`, "ok");
+    showToast({
+      title: `Đã thay ${path}`,
+      description: j.note || "Tệp nguồn đã được cập nhật.",
+      tone: "success",
+      actionLabel: j.backup_id ? "Hoàn tác" : "",
+      onAction: j.backup_id ? () => restoreBackup(j.backup_id) : null,
+    });
+  } catch (e) {
+    status(`Không thay: ${e.message}`, "err");
+    showToast({ title: "Thay tệp thất bại", description: e.message, tone: "danger" });
+  }
 }
 
-async function open(id) {
+function promptRawFileSwap(path, accept) {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = accept;
+  inp.onchange = () => swapFile(path, inp);
+  inp.click();
+}
+
+async function stageUpgradeFile(file) {
+  if (!file || !S.ed.a) return;
+  try {
+    status("Đang phân tích tệp GLB…");
+    const staged = await viewer.parseUploadedGlb(file);
+    viewer.disposeStaged(S.ed.staged);
+    S.ed.staged = staged;
+    S.ed.compareMode = "new";
+    S.ed.previewStats = viewer.showStagedUpload(staged, S.ed.transformOpts, spriteTurn(S.ed.a), false);
+    mountDetailDom();
+    showToast({
+      title: `Đã nạp ${file.name}`,
+      description: `${fmtInt(staged.verts)} đỉnh · ${fmtInt(staged.tris)} tam giác. Chỉnh xoay/tỉ lệ rồi nhấn Áp dụng nâng cấp.`,
+      tone: "info",
+    });
+  } catch (e) {
+    status(e.message, "err");
+    showToast({ title: "Không đọc được GLB", description: e.message, tone: "danger" });
+  }
+}
+
+async function applyUpgrade() {
+  const ed = S.ed;
+  if (!ed.staged || !ed.a || ed.kind !== "kit") return;
+  const o = ed.transformOpts;
+  const qs = new URLSearchParams({
+    id: ed.name,
+    rotate_y: String(o.rotate_y || 0),
+    scale: String(o.scale || 1),
+    target_height: String(o.target_height || 0),
+    center_xz: o.center_xz ? "1" : "0",
+    snap_ground: o.snap_ground ? "1" : "0",
+  });
+  if (SAND) qs.set("sandbox", "1");
+
+  const btn = $("#btn-apply-upgrade");
+  if (btn) btn.disabled = true;
+  status("Đang chuẩn hóa và ghép mô hình vào gói…");
+  try {
+    const r = await fetch(`/dev-api/replace-model?${qs.toString()}`, { method: "POST", body: ed.staged.file });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+
+    viewer.disposeStaged(ed.staged);
+    ed.staged = null;
+    ed.compareMode = "old";
+    ed.previewStats = null;
+    viewer.resetAssetCaches();
+    if (!SAND) await loadData(true);
+    else await refreshOverview();
+    renderList();
+    await open(ed.a.id);
+    showToast({
+      title: `Đã nâng cấp 3D cho ${ed.name}`,
+      description: j.note || `Tam giác mới: ${fmtInt(j.new_stats?.tris || 0)}. Nhớ chạy lại LOD / Sprite 2D nếu cần.`,
+      tone: "success",
+      actionLabel: j.backup_id ? "Hoàn tác" : "",
+      onAction: j.backup_id ? () => restoreBackup(j.backup_id) : null,
+    });
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    status(`Nâng cấp thất bại: ${e.message}`, "err");
+    showToast({ title: "Không thể ghép mô hình", description: e.message, tone: "danger" });
+  }
+}
+
+async function restoreBackup(backupId) {
+  try {
+    const j = await postJ(`/dev-api/restore?x=1${SB}`, { backup_id: backupId });
+    viewer.resetAssetCaches();
+    clearSheetCache();
+    S.texBust = Date.now();
+    if (!SAND) await loadData(true);
+    else await refreshOverview();
+    renderList();
+    if (S.view === "pipeline") renderPipeline();
+    if (S.ed.a) await open(S.ed.a.id);
+    showToast({
+      title: "Đã khôi phục bản sao lưu",
+      description: (j.restored || []).join(", "),
+      tone: "success",
+    });
+  } catch (e) {
+    showToast({ title: "Khôi phục thất bại", description: e.message, tone: "danger" });
+  }
+}
+
+function confirmRestore(backupId) {
+  showConfirmDialog({
+    title: "Khôi phục bản sao lưu cũ?",
+    description: "Thao tác này sẽ ghi đè lại tệp gói / metadata hiện tại bằng bản đã sao lưu trước đó, sau đó tự chạy tools/regen.py.",
+    confirmLabel: "Khôi phục ngay",
+    tone: "danger",
+    onConfirm: () => restoreBackup(backupId),
+  });
+}
+
+// --- Background Jobs ------------------------------------------------------------------------------------------------
+function updateJobPill() {
+  const pill = $("#job-pill");
+  const j = S.activeJob;
+  if (!j) { pill.hidden = true; return; }
+  pill.hidden = false;
+  if (j.status === "running" || j.status === "queued") {
+    pill.dataset.tone = "info";
+    pill.textContent = `Đang chạy: ${j.action}…`;
+  } else if (j.status === "done") {
+    pill.dataset.tone = "success";
+    pill.textContent = `Xong: ${j.action}`;
+  } else {
+    pill.dataset.tone = "danger";
+    pill.textContent = `Lỗi: ${j.action}`;
+  }
+}
+
+async function pollJob(jid) {
+  clearInterval(S.jobTimer);
+  const step = async () => {
+    try {
+      const j = await getJ(`/dev-api/job?id=${encodeURIComponent(jid)}`);
+      S.activeJob = j;
+      S.jobs = [j, ...S.jobs.filter((x) => x.id !== j.id)];
+      updateJobPill();
+      if (S.view === "pipeline") renderPipeline();
+      if (j.status === "done" || j.status === "error") {
+        clearInterval(S.jobTimer);
+        S.jobTimer = 0;
+        viewer.resetAssetCaches();
+        clearSheetCache();
+        S.texBust = Date.now();
+        await loadData(true);
+        renderList();
+        if (S.view === "pipeline") renderPipeline();
+        else if (S.view === "overview") renderOverview();
+        else if (S.view === "packs") renderPacks();
+        else if (S.view === "textures") renderTextures();
+        if (S.ed.a) await open(S.ed.a.id);
+        showToast({
+          title: j.status === "done" ? `Tác vụ ${j.action} hoàn tất` : `Tác vụ ${j.action} thất bại`,
+          description: (j.log || []).slice(-2).join(" · "),
+          tone: j.status === "done" ? "success" : "danger",
+        });
+      }
+    } catch {
+      clearInterval(S.jobTimer);
+      S.jobTimer = 0;
+    }
+  };
+  S.jobTimer = setInterval(step, 700);
+}
+
+async function runJob(action, pack = null) {
+  if (SAND) {
+    showToast({ title: "Đang ở chế độ Sandbox", description: "Không chạy tác vụ nền ghi vào repo khi mở ?sandbox=1.", tone: "warning" });
+    return;
+  }
+  try {
+    const j = await postJ("/dev-api/job", { action, pack });
+    S.activeJob = j.job;
+    updateJobPill();
+    showToast({ title: `Đã khởi chạy ${action}`, description: "Xem tiến độ ở mục Pipeline & Đồng bộ.", tone: "info" });
+    if (S.view === "pipeline") renderPipeline();
+    pollJob(j.job.id);
+  } catch (e) {
+    showToast({ title: `Không chạy được ${action}`, description: e.message, tone: "danger" });
+  }
+}
+
+// --- Detail Mount & Wiring ------------------------------------------------------------------------------------------
+function mountDetailDom() {
+  const ed = S.ed;
+  const a = ed.a;
+  const d = $("#detail");
+  d.innerHTML = renderDetailHtml({
+    a,
+    kind: ed.kind,
+    name: ed.name,
+    rec: ed.rec,
+    hairs: ed.hairs,
+    props: ed.props,
+    clips: ed.clips,
+    files: ed.files || [],
+    lods: ed.lods,
+    activeLod: ed.activeLod,
+    viewerState: viewer.state,
+    staged: ed.staged,
+    compareMode: ed.compareMode,
+    transformOpts: ed.transformOpts,
+    previewStats: ed.previewStats,
+    overviewTools: S.ov?.tools || {},
+    sandbox: SAND,
+    pair: ed.pair,
+  });
+
+  $("#flat-host").append(viewer.cvF);
+  $("#v3-host").append(viewer.cv3);
+  const sp = spriteOf(a);
+  drawSprite($("#sprite"), sp, true).then((ok) => {
+    const note = $("#sp-note");
+    if (note) note.textContent = ok ? `${sp} (ảnh đã nướng)` : "Chưa có sprite đã nướng: bản đồ vẽ sticker.";
+  });
+
+  wireForm();
+  if ($("#save")) $("#save").onclick = save;
+  $("#btn-back-grid").onclick = () => {
+    viewer.disposeStaged(S.ed.staged);
+    S.ed.staged = null;
+    setView("entities", { keepDetail: false, clearHash: true });
+  };
+  $("#btn-prev-entity").onclick = () => stepEntity(-1);
+  $("#btn-next-entity").onclick = () => stepEntity(1);
+  $("#btn-reset-cam").onclick = () => viewer.resetCamera();
+
+  d.querySelectorAll("[data-lod]").forEach((b) => {
+    b.onclick = () => {
+      S.ed.activeLod = +b.dataset.lod;
+      d.querySelectorAll("[data-lod]").forEach((x) => {
+        if (+x.dataset.lod === S.ed.activeLod) x.setAttribute("data-pressed", "");
+        else x.removeAttribute("data-pressed");
+      });
+      preview(true);
+    };
+  });
+  d.querySelectorAll("[data-light]").forEach((b) => {
+    b.onclick = () => {
+      viewer.setOption("light", b.dataset.light);
+      d.querySelectorAll("[data-light]").forEach((x) => {
+        if (x.dataset.light === b.dataset.light) x.setAttribute("data-pressed", "");
+        else x.removeAttribute("data-pressed");
+      });
+    };
+  });
+  d.querySelectorAll("[data-vopt]").forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.vopt;
+      const next = !viewer.state[k];
+      viewer.setOption(k, next);
+      b.dataset.variant = next ? "primary" : "quiet";
+    };
+  });
+  d.querySelectorAll("[data-compare]").forEach((b) => {
+    b.onclick = () => {
+      S.ed.compareMode = b.dataset.compare;
+      d.querySelectorAll("[data-compare]").forEach((x) => {
+        if (x.dataset.compare === S.ed.compareMode) x.setAttribute("data-pressed", "");
+        else x.removeAttribute("data-pressed");
+      });
+      preview(true);
+    };
+  });
+
+  // Character animation bar
+  if ($("#btn-anim-toggle")) {
+    $("#btn-anim-toggle").onclick = () => {
+      const next = !viewer.state.animPaused;
+      viewer.setOption("animPaused", next);
+      $("#btn-anim-toggle").textContent = next ? "▶ Tiếp tục" : "⏸ Tạm dừng";
+    };
+  }
+  if ($("#anim-clip")) {
+    $("#anim-clip").onchange = (e) => viewer.playClip(e.target.value);
+  }
+  if ($("#anim-speed")) {
+    $("#anim-speed").oninput = (e) => {
+      const v = Number(e.target.value);
+      viewer.setOption("animSpeed", v);
+      if ($("#anim-speed-val")) $("#anim-speed-val").textContent = String(v);
+    };
+  }
+
+  // Upgrade dropzone & transform controls
+  const dz = $("#upgrade-dropzone");
+  const upInp = $("#upgrade-glb");
+  if (dz && upInp) {
+    dz.onclick = () => upInp.click();
+    dz.ondragover = (e) => { e.preventDefault(); dz.setAttribute("data-dragging", ""); };
+    dz.ondragleave = () => dz.removeAttribute("data-dragging");
+    dz.ondrop = (e) => {
+      e.preventDefault();
+      dz.removeAttribute("data-dragging");
+      const file = e.dataTransfer?.files?.[0];
+      if (file) stageUpgradeFile(file);
+    };
+    upInp.onchange = () => { if (upInp.files[0]) stageUpgradeFile(upInp.files[0]); };
+  }
+  d.querySelectorAll("[data-rot]").forEach((b) => {
+    b.onclick = () => {
+      S.ed.transformOpts.rotate_y = +b.dataset.rot;
+      d.querySelectorAll("[data-rot]").forEach((x) => {
+        if (+x.dataset.rot === S.ed.transformOpts.rotate_y) x.setAttribute("data-pressed", "");
+        else x.removeAttribute("data-pressed");
+      });
+      preview(true);
+    };
+  });
+  if ($("#opt-target-h")) {
+    $("#opt-target-h").oninput = (e) => {
+      S.ed.transformOpts.target_height = Math.max(0, Number(e.target.value) || 0);
+      if ($("#opt-scale")) $("#opt-scale").disabled = S.ed.transformOpts.target_height > 0;
+      preview(true);
+    };
+  }
+  if ($("#btn-match-h")) {
+    $("#btn-match-h").onclick = () => {
+      const h = Number(S.ed.rec?.size?.[1] || 1);
+      S.ed.transformOpts.target_height = h;
+      if ($("#opt-target-h")) $("#opt-target-h").value = String(h);
+      if ($("#opt-scale")) $("#opt-scale").disabled = true;
+      preview(true);
+    };
+  }
+  if ($("#opt-scale")) {
+    $("#opt-scale").oninput = (e) => {
+      S.ed.transformOpts.scale = Math.max(0.01, Number(e.target.value) || 1);
+      preview(true);
+    };
+  }
+  if ($("#sw-snap")) {
+    $("#sw-snap").onclick = () => {
+      const next = !S.ed.transformOpts.snap_ground;
+      S.ed.transformOpts.snap_ground = next;
+      $("#sw-snap").setAttribute("aria-checked", next ? "true" : "false");
+      $("#sw-snap").toggleAttribute("data-checked", next);
+      $("#sw-snap .cs-switch-thumb").toggleAttribute("data-checked", next);
+      preview(true);
+    };
+  }
+  if ($("#sw-center")) {
+    $("#sw-center").onclick = () => {
+      const next = !S.ed.transformOpts.center_xz;
+      S.ed.transformOpts.center_xz = next;
+      $("#sw-center").setAttribute("aria-checked", next ? "true" : "false");
+      $("#sw-center").toggleAttribute("data-checked", next);
+      $("#sw-center .cs-switch-thumb").toggleAttribute("data-checked", next);
+      preview(true);
+    };
+  }
+  if ($("#btn-apply-upgrade")) $("#btn-apply-upgrade").onclick = applyUpgrade;
+  if ($("#btn-clear-staged")) {
+    $("#btn-clear-staged").onclick = () => {
+      viewer.disposeStaged(S.ed.staged);
+      S.ed.staged = null;
+      S.ed.compareMode = "old";
+      S.ed.previewStats = null;
+      mountDetailDom();
+      preview(false);
+    };
+  }
+
+  $("#files").onclick = (e) => {
+    const btn = e.target.closest("[data-path]");
+    if (btn) swapFile(btn.dataset.path, $(`#f${btn.dataset.i}`));
+  };
+  wireCommonActions(d);
+}
+
+async function open(id, { preserveStaged = false } = {}) {
   const a = byId(id);
   if (!a) return;
-  document.querySelectorAll("#list .row").forEach((r) => r.classList.toggle("on", r.dataset.id === id));
-  Object.assign(ed, { a, kind: a.visual.chars ? "char" : a.visual.model ? "kit" : null, name: a.visual.chars || a.visual.model, pair: 0, geo: null });
-  const d = $("#detail");
-  d.innerHTML = `<h2 style="margin:0 0 8px">${esc(a.name.vi)} <small class="muted">${esc(a.id)}</small></h2>
-    <div class="views"><div class="box"><h3>2D: sprite bản đồ vẽ</h3><canvas id="sprite" width="400" height="400"></canvas><p class="muted" id="sp-note"></p></div>
-    <div class="box"><h3>2D: xem trước trực tiếp</h3><div id="flat-host"></div><p class="muted">Mẫu 3D chiếu xiên như bản đồ (twofive/proj.js), theo chỉnh sửa.</p></div>
-    <div class="box"><h3>3D: kéo để xoay, cuộn để phóng</h3><div id="v3-host"></div></div></div>
-    <div class="grid2"><div class="box"><h3>Thông tin trong danh mục</h3><div id="info">${infoTable(a)}</div></div>
-    <div class="box form"><h3>Chỉnh sửa: ${ed.kind === "char" ? "chars.json" : ed.kind ? `packs/${esc(a.visual.pack)}.json` : "(không có nguồn sửa được)"} › ${esc(ed.name)}</h3><div id="form"></div>
-    <p><button class="main" id="save">Lưu</button><span id="status"></span></p>
-    <h3 style="margin-top:14px">Tệp (thay bằng tệp mới, cùng đường dẫn)</h3><ul class="files" id="files"></ul></div></div>`;
-  $("#flat-host").append(cvF); $("#v3-host").append(cv3);
-  const sp = spriteOf(a);
-  $("#sp-note").textContent = (await drawSprite($("#sprite"), sp, true)) ? `${sp} (ảnh đã nướng)` : "Chưa có sprite đã nướng: bản đồ vẽ sticker.";
-  if (!ed.kind) { $("#form").textContent = "Thực thể này chưa có mẫu 3D hay nhân vật."; return; }
-  if (ed.kind === "char") { const m = await getJ("../assets/game/chars/chars.json"); ed.hairs = m.hairs; ed.props = Object.keys(m.props); }
-  ed.rec = (await getJ(`/dev-api/source?kind=${ed.kind}&id=${encodeURIComponent(ed.name)}${SB}`)).record;
-  $("#form").innerHTML = formHtml(); wireForm();
-  $("#save").onclick = save;
-  $("#files").innerHTML = (await filesOf(a)).map(([p, what], i) => `<li><code>${esc(p)}</code> <span class="muted">${what}</span><br>
-    <input type="file" id="f${i}" accept="${p.endsWith(".glb.gz") ? ".glb,.gz" : "." + p.split(".").pop()}"> <button data-path="${esc(p)}" data-i="${i}">Thay tệp</button></li>`).join("");
-  $("#files").onclick = (e) => { const p = e.target.dataset.path; if (p) swapFile(p, $(`#f${e.target.dataset.i}`)); };
-  $("#files").onchange = (e) => previewGlb(e.target);
-  await preview();
+  const same = S.ed.a?.id === id;
+  if (!preserveStaged || !same) {
+    viewer.disposeStaged(S.ed.staged);
+    S.ed.staged = null;
+    S.ed.compareMode = "old";
+    S.ed.previewStats = null;
+  }
+  const kind = a.visual.chars ? "char" : a.visual.model ? "kit" : null;
+  const name = a.visual.chars || a.visual.model || null;
+  S.ed.a = a;
+  S.ed.kind = kind;
+  S.ed.name = name;
+  S.ed.pair = 0;
+  S.ed.activeLod = 0;
+
+  setView("entities", { keepDetail: true });
+  document.querySelectorAll("#list .row").forEach((r) => {
+    const on = r.dataset.id === id;
+    r.classList.toggle("on", on);
+    r.setAttribute("aria-selected", on ? "true" : "false");
+    if (on) r.scrollIntoView({ block: "nearest" });
+  });
+
+  if (kind === "char") {
+    const m = S.chars || (await getJ("../assets/game/chars/chars.json"));
+    S.ed.hairs = m.hairs || [];
+    S.ed.props = Object.keys(m.props || {});
+    S.ed.clips = Object.keys(m.clips || {});
+    S.ed.lods = [];
+  } else if (kind === "kit") {
+    S.ed.lods = S.lod?.assets?.[name]?.lods || [];
+  } else {
+    S.ed.lods = [];
+  }
+
+  S.ed.rec = kind ? (await getJ(`/dev-api/source?kind=${kind}&id=${encodeURIComponent(name)}${SB}`)).record : null;
+  S.ed.files = await filesOf(a);
+  mountDetailDom();
+  await preview(false);
   window.__assets.opened = id;
 }
 
-window.__assets = { count: 0, open: (id) => open(id), opened: null, saved: null, collect: () => collect(), save: () => save() };
-if (SB) $("#sandbox").style.display = "inline";
+function stepEntity(delta) {
+  if (!S.filteredRows.length) return;
+  const idx = S.ed.a ? S.filteredRows.findIndex((x) => x.id === S.ed.a.id) : -1;
+  const next = S.filteredRows[(idx + delta + S.filteredRows.length) % S.filteredRows.length];
+  if (next) location.hash = next.id;
+}
+
+// --- Boot & Global Wiring -------------------------------------------------------------------------------------------
+window.__assets = {
+  count: 0,
+  open: (id) => open(id),
+  opened: null,
+  saved: null,
+  overview: null,
+  collect: () => collect(),
+  save: () => save(),
+  setView: (v) => setView(v, { clearHash: v !== "entities" }),
+};
+
+if (SAND) $("#sandbox").hidden = false;
+
+$("#btn-nav-toggle").onclick = () => $("#studio-rail").classList.toggle("open");
+$("#job-pill").onclick = () => setView("pipeline", { clearHash: true });
+
+document.querySelectorAll("#main-nav .cs-side-nav-item").forEach((b) => {
+  b.onclick = () => setView(b.dataset.view, { clearHash: b.dataset.view !== "entities" });
+});
+document.querySelectorAll("#theme-switch [data-theme-val]").forEach((b) => {
+  b.onclick = () => setTheme(b.dataset.themeVal);
+});
+syncThemeUI();
+
+$("#global-q").oninput = (e) => {
+  $("#q").value = e.target.value;
+  renderList();
+  if (e.target.value.trim() && S.view !== "entities") setView("entities", { clearHash: true });
+};
+
+$("#q").oninput = () => { $("#global-q").value = $("#q").value; renderList(); };
+$("#dom").onchange = renderList;
+$("#uf").onchange = renderList;
+$("#pack-filter").onchange = renderList;
+$("#sort").onchange = renderList;
+$("#btn-reset-filters").onclick = () => {
+  $("#q").value = "";
+  $("#global-q").value = "";
+  $("#dom").value = "";
+  $("#uf").value = "";
+  $("#pack-filter").value = "";
+  renderList();
+};
+
+addEventListener("keydown", (e) => {
+  const tag = document.activeElement?.tagName;
+  const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  if (e.key === "/" && !typing) {
+    e.preventDefault();
+    $("#global-q").focus();
+  } else if (e.key === "Escape" && $("#modal-root").innerHTML) {
+    $("#modal-root").innerHTML = "";
+  } else if (!typing && S.view === "entities" && S.ed.a && (e.key === "[" || e.key === "]")) {
+    stepEntity(e.key === "]" ? 1 : -1);
+  }
+});
+
+addEventListener("hashchange", () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id) open(id);
+});
+
+await loadData(true);
+populateFilters();
 renderList();
-addEventListener("hashchange", () => open(decodeURIComponent(location.hash.slice(1))));
-if (location.hash.length > 1) await open(decodeURIComponent(location.hash.slice(1)));
+
+if (location.hash.length > 1) {
+  await open(decodeURIComponent(location.hash.slice(1)));
+} else {
+  setView("overview");
+}
 window.__ready = true;

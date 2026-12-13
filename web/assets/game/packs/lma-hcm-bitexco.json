@@ -1,8 +1,8 @@
 {
  "pack": {
   "file": "lma-hcm-bitexco.glb.gz",
-  "bytes": 62088,
-  "glb_bytes": 338988,
+  "bytes": 62249,
+  "glb_bytes": 368904,
   "assets": [
    "lma_bitexco"
   ]
@@ -159,6 +159,7 @@
    "tint": [],
    "note": "Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad",
    "lod": 0,
+   "pbr": true,
    "landmark": {
     "scene": "hcm",
     "key": "Q638512",
@@ -206,7 +207,7 @@
      "file": "lma-hcm-bitexco.glb.gz",
      "tris": 6464,
      "verts": 7434,
-     "bytes": 62088,
+     "bytes": 62249,
      "screen": 0.25
     },
     {
@@ -214,7 +215,7 @@
      "file": "lod/lma-hcm-bitexco-l1.glb.gz",
      "tris": 3232,
      "verts": 4550,
-     "bytes": 58963,
+     "bytes": 59103,
      "screen": 0.1
     },
     {
@@ -222,7 +223,7 @@
      "file": "lod/lma-hcm-bitexco-l2.glb.gz",
      "tris": 1291,
      "verts": 2013,
-     "bytes": 25963,
+     "bytes": 26061,
      "screen": 0.04
     },
     {
@@ -230,7 +231,7 @@
      "file": "lod/lma-hcm-bitexco-l3.glb.gz",
      "tris": 971,
      "verts": 1609,
-     "bytes": 21298,
+     "bytes": 21382,
      "screen": 0
     }
    ]

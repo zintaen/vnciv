@@ -12,7 +12,7 @@ import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   LineSegments,
 } from "../../../vendor/three/three.module.js";
-import { geo, ROAD, WALK, KERB, WATER, cachedFacade, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
+import { geo, freeGeoScratch, ROAD, WALK, KERB, WATER, cachedFacade, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
@@ -177,7 +177,7 @@ export function createDetail(o) {
     // (o.roadK: the atlas's 2.5D world draws its streets wider than true, as the 2D map's roads; the role-play true)
     const K = o.roadK || 1, wOf = (row) => K * D.widthOf(row);
     const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: wOf(row) });
-    const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = true; g.add(x); } };
+    const add = (b, m) => { if (b.index.length) { const x = new Mesh(geo(b), m); x.receiveShadow = true; g.add(x); } else free(b.position, b.color, b.uv, b.index); };
     // the water: the tile's OSM water areas and its waterways at their real width (the country layer's 100 m cells and
     // river strokes step aside under the tile: mask.js)
     if (p.water?.length) add(polygons(p.water, WATER, 0.08, gr), mats.layer.water);
@@ -244,6 +244,7 @@ export function createDetail(o) {
         else if (e.bldgGeom?.index?.length) {
           const b = e.bldgGeom; e.bldgGeom = null;
           const bg = geo(b, false);
+          freeGeoScratch();
           for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
           bg.computeBoundingSphere();
           syncGlass();
@@ -267,6 +268,7 @@ export function createDetail(o) {
           let b; while (!(b = mg.next()).done) yield "merge";
           b = b.value;
           const bg = geo(b, false);
+          freeGeoScratch();
           for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
           bg.computeBoundingSphere();
           syncGlass();

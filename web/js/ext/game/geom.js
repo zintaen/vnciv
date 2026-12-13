@@ -42,7 +42,7 @@ const KITQ_NO = kitq(NO_KIT);
 /** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
  *  not as JS number arrays copied at the end (half the transient heap while a scene is built). */
 class Grow {
-  constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
+  constructor(T = Float32Array, cap = 1024) { this.a = new T(Math.max(16, cap)); this.length = 0; }
   push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
     if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); free(this.a); this.a = b; } // (the outgrown one goes now)
     const a = this.a;
@@ -57,12 +57,12 @@ class Grow {
   get v() { return this.a.subarray(0, this.length); }
 }
 class Buf {
-  constructor(uv = false, kit = false, hasIdx = true) {
-    this.p = new Grow();
-    this.c = new Grow();
-    this.i = hasIdx ? new Grow(Uint32Array) : null;
-    this.uv = uv ? new Grow() : null;
-    this.k = kit ? new Grow(Int16Array) : null;
+  constructor(uv = false, kit = false, hasIdx = true, cap = 0) {
+    this.p = new Grow(Float32Array, cap ? cap * 3 : 1024);
+    this.c = new Grow(Float32Array, cap ? cap * 3 : 1024);
+    this.i = hasIdx ? new Grow(Uint32Array, cap ? cap * 6 : 1024) : null;
+    this.uv = uv ? new Grow(Float32Array, cap ? cap * 2 : 1024) : null;
+    this.k = kit ? new Grow(Int16Array, cap ? cap * 2 : 1024) : null;
     this.tag = null;
   }
   get n() { return this.p.length / 3; }
@@ -79,7 +79,22 @@ class Buf {
     this.tag = null;
   }
   dispose() { free(this.p.a, this.c.a, this.i?.a, this.uv?.a, this.k?.a); }
-  out(keep = false, colorView = false) {
+  out(keep = false, colorView = false, take = false) {
+    if (take && !keep) {
+      const takeOrSlice = (g) => {
+        if (g.length > 0 && g.length >= g.a.length * 0.5) return g.v;
+        const s = g.v.slice(); free(g.a); return s;
+      };
+      const o = { position: takeOrSlice(this.p), color: colorView ? this.c.v : takeOrSlice(this.c) };
+      if (colorView) o.colorScratch = true;
+      if (this.i) {
+        if (this.p.length / 3 > 65535) o.index = takeOrSlice(this.i);
+        else { o.index = new Uint16Array(this.i.v); free(this.i.a); }
+      }
+      if (this.uv) o.uv = takeOrSlice(this.uv);
+      if (this.k) o.kitc = takeOrSlice(this.k);
+      return o;
+    }
     const o = { position: this.p.v.slice(), color: colorView ? this.c.v : this.c.v.slice() };
     if (colorView) o.colorScratch = true;
     if (this.i) o.index = this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v);
@@ -217,6 +232,23 @@ export function freeBuildScratch(s) {
     for (const a of p.idx) free(a.a);
   }
 }
+/** Allocate one shared far-box accumulator across all building tiles so far boxes need no per-tile slice or joinFar concat. */
+export function createFarAccum(estBuildings = 0) {
+  return {
+    b: new Buf(true, true, false, Math.max(256, estBuildings * 20)),
+    idx: Array.from({ length: 8 }, () => new Grow(Uint32Array, Math.max(256, estBuildings * 4))),
+  };
+}
+/** Finalize a createFarAccum() accumulator into packed geometry buffers, freeing scratch arrays immediately. */
+export function finishFarAccum(acc) {
+  return pack(acc.b, acc.idx, false, false, true);
+}
+/** Release ArrayBuffers held by an unfinished createFarAccum() instance on error/abort. */
+export function freeFarAccum(acc) {
+  if (!acc) return;
+  acc.b.dispose();
+  for (const a of acc.idx) free(a.a);
+}
 export function buildings(rows, ground = () => 0, opts = {}) {
   const sc = opts.scratch, keep = !!sc;
   const scratchPass = (slot) => {
@@ -229,7 +261,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   };
   const near = scratchPass(sc?.near), b = near.b, idx = near.idx, kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
-  const F = opts.withFar && !opts.far ? scratchPass(sc?.far) : null;
+  const farAccum = !opts.far ? (opts.farInto || null) : null;
+  const F = farAccum || (opts.withFar && !opts.far ? scratchPass(sc?.far) : null);
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -492,12 +525,12 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     n++;
   });
   const o = { ...pack(b, idx, keep, keep), n, tanks, kit, blocks, styles };
-  if (F) o.far = { ...pack(F.b, F.idx, keep, false), n };
+  if (F && !farAccum) o.far = { ...pack(F.b, F.idx, keep, false), n };
   return o;
 }
 /** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */
-function pack(b, idx, keep = false, colorView = false) {
-  const out = b.out(keep, colorView), groups = [];
+function pack(b, idx, keep = false, colorView = false, take = false) {
+  const out = b.out(keep, colorView, take), groups = [];
   const total = idx.reduce((s, a) => s + a.length, 0);
   const all = new (out.position.length / 3 > 65535 ? Uint32Array : Uint16Array)(total);
   let at = 0;
@@ -539,7 +572,9 @@ function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
 
 /** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */
 export function polygons(rows, colour, lift, ground = () => 0) {
-  const b = new Buf(true), c = hex3(colour);
+  let verts = 0;
+  for (const row of rows) if (row.length >= 6) verts += row.length >> 1;
+  const b = new Buf(true, false, true, Math.max(64, verts)), c = hex3(colour);
   for (const row of rows) {
     let pts = ring(row, 0);
     if (pts.length < 3) continue;
@@ -548,12 +583,14 @@ export function polygons(rows, colour, lift, ground = () => 0) {
     for (const p of pts) b.v(p.x, ground(p.x, p.y) + lift, -p.y, c, p.x, p.y); // uv = metres (ground textures repeat in world space)
     for (const [a, d, e] of ShapeUtils.triangulateShape(pts, [])) b.i.push(base + a, base + d, base + e);
   }
-  return b.out();
+  return b.out(false, false, true);
 }
 
 /** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
 export function ribbons(rows, style, ground = () => 0) {
-  const b = new Buf(true);
+  let segs = 0;
+  for (const row of rows) if (row.length >= 5) segs += ((row.length - 1) >> 1) - 1;
+  const b = new Buf(true, false, true, Math.max(256, segs * 4));
   for (const row of rows) {
     const s = style(row[0], row);
     if (!s) continue;
@@ -569,7 +606,7 @@ export function ribbons(rows, style, ground = () => 0) {
       b.i.push(a, d, e, a, e, f);
     }
   }
-  return b.out();
+  return b.out(false, false, true);
 }
 
 /** Points inside polygons, about one per `area` m² (seeded, capped): trees in parks. Over the cap, every polygon gets

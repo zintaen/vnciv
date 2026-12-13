@@ -75,8 +75,12 @@ function geo({ position, color, index, uv, kitc, normal, colorScratch }, flat = 
   g.setIndex(new BufferAttribute(index, 1));
   // (normals at 8 bits, as the kit's, assets.js q8: a normal moves < 0.4 %)
   if (normal) {
-    g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
-    if (g.attributes.normal.array !== normal) free(normal);
+    if (normal instanceof Int8Array) {
+      g.setAttribute("normal", new BufferAttribute(normal, 3, true));
+    } else {
+      g.setAttribute("normal", q8({ array: normal, itemSize: 3 }, Int8Array, 127));
+      if (g.attributes.normal.array !== normal) free(normal);
+    }
   }
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
   else { g.setAttribute("normal", computeNormalsQ8(position, index)); }
@@ -948,24 +952,40 @@ function groundBake(C, rows, half, N) {
   const x = cv.getContext("2d", { willReadFrequently: true });
   const P = (px, py) => [(px + half) / m, (half - py) / m];
   const path = (row, from, close) => { x.beginPath(); for (let i = from; i + 1 < row.length; i += 2) { const [a, b] = P(row[i], row[i + 1]); if (i === from) x.moveTo(a, b); else x.lineTo(a, b); } if (close) x.closePath(); };
-  const o = new Float32Array(N * N);
+  const skipWater = C.base === "sea" && !C.land?.length;
+  // Pack R (buildings), G (buildings+roads+parks), B (water/land) in one canvas before a single getImageData().
+  x.globalCompositeOperation = "source-over";
+  if (skipWater) {
+    x.fillStyle = "#000000"; x.fillRect(0, 0, N, N);
+  } else {
+    x.fillStyle = "#0000ff"; x.fillRect(0, 0, N, N);
+    x.fillStyle = x.strokeStyle = "#000000"; x.lineCap = x.lineJoin = "round";
+    for (const w of C.water || []) { path(w, 0, true); x.fill(); }
+    for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); }
+    if (C.land?.length) { x.fillStyle = "#0000ff"; for (const l of C.land) { path(l, 0, true); x.fill(); } }
+  }
+  x.globalCompositeOperation = "lighter";
+  x.fillStyle = x.strokeStyle = "#ff0000";
+  for (const row of rows) { path(row, 2, true); x.fill(); }
+  x.fillStyle = x.strokeStyle = "#00ff00"; x.lineCap = x.lineJoin = "round";
+  for (const row of rows) { path(row, 2, true); x.fill(); }
+  for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); }
+  for (const p of C.parks || []) { path(p, 0, true); x.fill(); }
+  const d = x.getImageData(0, 0, N, N).data;
+  const o = new Uint16Array(N * N);
   const data = new Uint8Array(N * N * 4);
-  const packLayer = (ch, rad, draw, skipDraw = false) => {
-    if (skipDraw) o.fill(0);
-    else {
-      x.fillStyle = "#fff"; x.fillRect(0, 0, N, N); x.fillStyle = x.strokeStyle = "#000"; x.lineCap = x.lineJoin = "round"; draw();
-      const d = x.getImageData(0, 0, N, N).data;
-      for (let i = 0; i < o.length; i++) o[i] = d[i * 4] / 255;
-    }
+  const blurLayer = (ch, rad, invert, skip = false) => {
+    if (skip) o.fill(0);
+    else for (let i = 0; i < o.length; i++) o[i] = (invert ? 255 - d[i * 4 + ch] : d[i * 4 + ch]) * 256;
     blur(o, N, rad);
     for (let j = 0; j < N; j++) {
       const srcRow = (N - 1 - j) * N, dstRow = j * N * 4;
-      for (let i = 0; i < N; i++) data[dstRow + i * 4 + ch] = o[srcRow + i] * 255;
+      for (let i = 0; i < N; i++) data[dstRow + i * 4 + ch] = (o[srcRow + i] + 128) >> 8;
     }
   };
-  packLayer(0, Math.max(1, Math.round(2.5 / m)), () => { for (const row of rows) { path(row, 2, true); x.fill(); } });
-  packLayer(1, Math.max(1, Math.round(9 / m)), () => { for (const row of rows) { path(row, 2, true); x.fill(); } for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); } for (const p of C.parks || []) { path(p, 0, true); x.fill(); } });
-  packLayer(2, Math.max(1, Math.round(14 / m)), () => { for (const w of C.water || []) { path(w, 0, true); x.fill(); } for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); } if (C.land?.length) { x.fillStyle = "#fff"; for (const l of C.land) { path(l, 0, true); x.fill(); } } }, C.base === "sea" && !C.land?.length);
+  blurLayer(0, Math.max(1, Math.round(2.5 / m)), true);
+  blurLayer(1, Math.max(1, Math.round(9 / m)), true);
+  blurLayer(2, Math.max(1, Math.round(14 / m)), false, skipWater);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
   free(o);
   cv.width = cv.height = 0;
@@ -1055,7 +1075,7 @@ async function loadTextures(renderer, clean = false) {
   if (!worldPbrCache) {
     const files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
     let fi = 0;
-    worldPbrCache = Promise.all(Array.from({ length: 3 }, async () => {
+    worldPbrCache = Promise.all(Array.from({ length: 2 }, async () => {
       while (fi < files.length) {
         const idx = fi++, [name, kind, file] = files[idx];
         try {

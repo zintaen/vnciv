@@ -737,7 +737,6 @@ function texOf(key) {
   if (globalThis.document) t.p = (async () => { // the leaf atlas tier: the largest ≤ lod.json budgets.tiers[tier].maxTex (tools/foliage_tex.py)
     let f = key, fn = null, fo = null;
     if (key === "fol") {
-      loadBarkArrays();
       const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 2048;
       const pick = (arr) => arr?.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0]?.file;
       f = "tex/" + pick(m.albedo);
@@ -763,6 +762,7 @@ function texOf(key) {
       FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
     }
     for (const m of t.users) { m.map = x; m.needsUpdate = true; }
+    if (key === "fol") await loadBarkArrays();
   })().catch((e) => console.warn("game assets: foliage", key, e.message));
   return t;
 }

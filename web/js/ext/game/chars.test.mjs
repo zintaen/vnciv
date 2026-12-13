@@ -247,6 +247,7 @@ for (const id of C.charIds()) {
 
 // options: hair styles (player bodies), hats, skin tone, build; quality switch
 {
+  C.setCharQuality("real");
   const c = C.character("woman", { hair: "bun", hat: "hat_nonla", skin: man.skins[3], build: 2 });
   assert.ok(c.hairMesh?.isSkinnedMesh && c.hairMesh.skeleton === c.mesh.skeleton, "hair bound to the body's skeleton");
   assert.ok(c.propObjs.get("hat_nonla")?.visible, "hat shown");

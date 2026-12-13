@@ -223,6 +223,9 @@ console.warn = warn;
   const l1 = A.getAsset("street_lamp@1"), l0 = A.getAsset("street_lamp");
   assert.ok(l1.geometry.index.count < l0.geometry.index.count, "LOD1 is coarser");
   assert.ok(!A.assetNames().some((n) => n.includes("@")));
+  const pg0 = A.getAsset("pagoda_gate_hall").geometry, pgMeta = A.lodFull("pagoda_gate_hall")?.lods?.[0];
+  assert.ok(pg0.groups.length >= 2 && pgMeta && pg0.attributes.position.count === pgMeta.verts, "shared-vertex multi-primitive mesh keeps single vertex buffer");
+  assert.ok(A.getAsset("veh_bus").geometry.groups.length >= 2, "veh_bus keeps multi-primitive material groups");
 }
 // Trim sheets (M1-A): all 5 trim sheets (arch_trim + 4x 2048x2048) have WebP + KTX2 twins and load with flipY=false + proper colorSpace
 for (const sheet of A.TRIM_SHEETS) {

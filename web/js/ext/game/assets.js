@@ -283,10 +283,17 @@ export async function parsePack(buf, surf = false) {
     }
 
     // Multi-primitive or explicit glTF material mesh: merge primitives into one BufferGeometry with groups + _mats
-    let nv = 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false;
+    const s0 = prims[0].geometry, a0 = s0.attributes;
+    const sharedVerts = prims.length > 1 && prims.every((pm) => {
+      const a = pm.geometry.attributes;
+      return a.position === a0.position && a.normal === a0.normal && a.color === a0.color
+        && a.uv === a0.uv && a.tangent === a0.tangent && a._wind === a0._wind && a._rm === a0._rm;
+    });
+    let nv = sharedVerts ? a0.position.count : 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false;
     for (const pm of prims) {
       const s = pm.geometry, a = s.attributes;
-      nv += a.position.count; ni += s.index ? s.index.count : a.position.count;
+      if (!sharedVerts) nv += a.position.count;
+      ni += s.index ? s.index.count : a.position.count;
       hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm;
     }
     const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), tint = new Uint8Array(nv);
@@ -298,29 +305,32 @@ export async function parsePack(buf, surf = false) {
     let vo = 0, io = 0;
     prims.forEach((pm, mi) => {
       const s = pm.geometry, a = s.attributes, c = a.color, cnt = a.position.count;
-      copyAttr(a.position, pos, vo, cnt, 3);
-      copyQ8(a.normal, nrm, vo, cnt, 3, 127, [0, 1, 0]);
-      if (c) {
-        copyQ8(c, col, vo, cnt, 3, 255, [1, 1, 1]);
-        for (let i = 0; i < cnt; i++) {
-          if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
-          else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
+      if (!sharedVerts || mi === 0) {
+        copyAttr(a.position, pos, vo, cnt, 3);
+        copyQ8(a.normal, nrm, vo, cnt, 3, 127, [0, 1, 0]);
+        if (c) {
+          copyQ8(c, col, vo, cnt, 3, 255, [1, 1, 1]);
+          for (let i = 0; i < cnt; i++) {
+            if (surf) { sc[vo + i] = Math.round(c.getComponent(i, 3) * 15); tint[vo + i] = 0; }
+            else tint[vo + i] = Math.round(c.getComponent(i, 3) * 2);
+          }
+        } else {
+          col.fill(255, vo * 3, (vo + cnt) * 3);
         }
-      } else {
-        col.fill(255, vo * 3, (vo + cnt) * 3);
+        if (uv) copyAttr(a.uv, uv, vo, cnt, 2, [0, 0]);
+        if (tan) copyQ8(a.tangent, tan, vo, cnt, 4, 127, [1, 0, 0, 1]);
+        if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
+        if (rm) copyQ8(a._rm, rm, vo, cnt, 2, 255, [0.8, 0]);
       }
-      if (uv) copyAttr(a.uv, uv, vo, cnt, 2, [0, 0]);
-      if (tan) copyQ8(a.tangent, tan, vo, cnt, 4, 127, [1, 0, 0, 1]);
-      if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
-      if (rm) copyQ8(a._rm, rm, vo, cnt, 2, 255, [0.8, 0]);
-      const pIdx = s.index, ic = pIdx ? pIdx.count : cnt;
-      if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + vo;
-      else for (let i = 0; i < ic; i++) idx[io + i] = vo + i;
+      const pIdx = s.index, ic = pIdx ? pIdx.count : cnt, baseV = sharedVerts ? 0 : vo;
+      if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + baseV;
+      else for (let i = 0; i < ic; i++) idx[io + i] = baseV + i;
       g.addGroup(io, ic, mi);
       wrappedMats.push(kitGltfMat(pm.material));
-      vo += cnt; io += ic;
-      s.dispose();
+      if (!sharedVerts) vo += cnt;
+      io += ic;
     });
+    for (const pm of prims) pm.geometry.dispose();
     if (!isIdentity(o.matrixWorld)) {
       const nm = new Matrix3().getNormalMatrix(o.matrixWorld), v = new Vector3();
       for (let i = 0; i < pos.length; i += 3) { v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(o.matrixWorld); pos[i] = v.x; pos[i + 1] = v.y; pos[i + 2] = v.z; }

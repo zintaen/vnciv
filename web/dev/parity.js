@@ -50,8 +50,8 @@ export async function map2d({ scene, t, rpx = 420 }) {
   const t0 = performance.now();
   // (the reply for t itself: a jump of hours makes the worker run the new window from its start, seconds on a slow CI
   // runner, and until then the handle holds the last reply, for the time before)
-  while (performance.now() - t0 < 120000 && !(sc.state === 2 && sc.art && sc.sim?.advance(t, 50) && [null, t].includes(sc.sim.at?.() ?? null))) { A.requestDraw(); await sleep(250); }
-  await sleep(2500); // (every reply since asks for t)
+  while (performance.now() - t0 < 120000 && !(sc.state === 2 && sc.art && sc.sim?.advance(t, 50) && [null, t].includes(sc.sim.at?.() ?? null))) { A.requestDraw(); await sleep(100); }
+  await sleep(300); // (every reply since asks for t)
   if (!sc.sim) return { error: `no sim for ${scene}`, state: sc.state };
   const R = await ref(scene, t), V = sc.sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y }));
   // models mode: the 2.5D layer takes the square's vehicles over once their models are in (twofive/run.js owns)
@@ -99,20 +99,22 @@ export async function map2d({ scene, t, rpx = 420 }) {
   return out;
 }
 
-export async function game3d({ t, settle = 4000 }) {
+export async function game3d({ t, settle = 400 }) {
   const G = globalThis.__game, live = G.live, sim = live.sim, adv = sim?.advance;
   // the role-play's sim brakes for the player and the zebra crossers (core/sim.js: obstacles, stated: the state then
   // differs from the map's until the next window), and a catch-up from the window's start carries that through queues and
   // spawns well past 60 m of the player (hcm and can-tho, on a 4x-throttled SwiftShader run: up to 134 m, one kind). The
   // check is about the rest, the same scene + time ⇒ the same agents, so the steps it measures go without obstacles
   if (sim) sim.advance = (tt, b) => adv(tt, b, []);
-  try { return await game3dAt(G, live, t, settle); } finally { if (sim) sim.advance = adv; }
+  window.dispatchEvent(new Event("blur")); // (no 3D SwiftShader draws competing with the worker sim step)
+  try { return await game3dAt(G, live, t, settle); } finally { window.dispatchEvent(new Event("focus")); if (sim) sim.advance = adv; }
 }
 async function game3dAt(G, live, t, settle) {
   Date.now = () => t * 1000;
   const t0 = performance.now();
-  while (performance.now() - t0 < 120000 && !(live.sim && live.sim.advance(t, 50) && [null, t].includes(live.sim.at?.() ?? null))) await sleep(250); // (the reply for t itself: map2d)
+  while (performance.now() - t0 < 120000 && !(live.sim && live.sim.advance(t, 50) && [null, t].includes(live.sim.at?.() ?? null))) await sleep(100); // (the reply for t itself: map2d)
   await sleep(settle);
+  live.sim?.advance(t, 50);
   if (!live.sim) return { error: "no sim" };
   const R = await ref(G.cityId, t), px = G.px, py = G.py, DRAW_R = G.phone ? 260 : 450;
   const V = live.sim.agents.map((a) => ({ id: a.id, kind: a.kind, x: a.x, y: a.y }));

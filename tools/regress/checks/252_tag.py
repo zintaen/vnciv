@@ -15,7 +15,7 @@ SENT = "__sent.filter((m) => m.t === 'tag').map((m) => m.a + (m.to ? ':' + m.to 
 
 def steps(challenge):
     return [("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
-            ("js", ROOM), ("until", "__game.peers.get('zz000001')?.g.visible", 20000),
+            ("js", ROOM), ("until", "__game.peers.get('zz000001')?.g.visible", 60000),
             *challenge,
             ("save", "asked", SENT),
             # a challenge arrives: the card, Y accepts

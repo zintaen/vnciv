@@ -60,6 +60,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          CI_RUNNER: ${{ vars.CI_RUNNER }}
           USE_MAC: ${{ vars.CI_RUNNER == 'mac' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo != null && !github.event.pull_request.head.repo.fork && github.event.pull_request.head.repo.full_name == github.repository)) }}
         run: |
           if [ "$EVENT" = pull_request ]; then
@@ -75,8 +76,11 @@ jobs:
           if [ "$USE_MAC" = true ]; then
             runner='["self-hosted","macOS","ARM64","vnciv"]'; runner_os=macOS
             case "$scope" in 2d|3d) shards='["0/4","1/4","2/4","3/4"]' ;; *) shards='["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' ;; esac
-          else
+          elif [ "$CI_RUNNER" = ubuntu-x64 ]; then
             runner='["ubuntu-latest"]'; runner_os=Linux
+            case "$scope" in 2d|3d) shards='["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' ;; *) shards='["0/14","1/14","2/14","3/14","4/14","5/14","6/14","7/14","8/14","9/14","10/14","11/14","12/14","13/14"]' ;; esac
+          else
+            runner='["ubuntu-24.04-arm"]'; runner_os=Linux-ARM64
             case "$scope" in 2d|3d) shards='["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' ;; *) shards='["0/14","1/14","2/14","3/14","4/14","5/14","6/14","7/14","8/14","9/14","10/14","11/14","12/14","13/14"]' ;; esac
           fi
           echo "main $main, scope: $scope, heavy: $heavy, 3d: $run_3d, runner: $runner_os (draft: ${DRAFT:-n/a}), draft's checks: ${checks:-none}"
@@ -171,7 +175,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PW }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ env.PW }}
       - name: Smoke test the build in Chromium
         run: |
           sh tools/ci_browser.sh
@@ -299,7 +303,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PW }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ env.PW }}
       - run: sh tools/ci_browser.sh
       - if: runner.os != 'macOS'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -353,7 +357,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PW }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ env.PW }}
       - run: sh tools/ci_browser.sh
       - if: runner.os != 'macOS'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

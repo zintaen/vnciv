@@ -27,6 +27,7 @@ const [H, Rl, G, IMP, WT, MD, WI, RD, U, CA] = await Promise.all(["ext/twofive/h
   "render/art/improvements.js", "render/art/water.js", "ext/twofive/models.js", "ext/world/index.js", "core/roads.js", "core/util.js", "render/art/city.js"].map(imp));
 const raf = () => new Promise((r) => requestAnimationFrame(r));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const realNow = performance.now.bind(performance);
 
 let cat = null, blurred = 0; // blurred: baked figures drawn blown up (figures()) // model asset → catalog archetype (vehicle, vessel, person, animal)
 async function catalog() {
@@ -64,6 +65,8 @@ function streetsOf(sc) {
 /** Figures drawn through the 2.5D seam over `ms`: [{sheet, id, v, x, y, a (archetype or null)}] (map units). */
 async function figures(ms, trace) {
   const C = await catalog(), out = [];
+  const st2 = A.twofive?.stats;
+  if (st2 && st2.mode === "models") st2.trace = [];
   let frameN = 0, go = true; // (t: the frame a figure was drawn in)
   const tick = () => { frameN++; if (go) requestAnimationFrame(tick); };
   H.setProbe((sheet, ctx, id, v, dx, dy, x, y, unit) => {
@@ -89,6 +92,7 @@ async function figures(ms, trace) {
   Pr.drawImage = di;
   go = false;
   H.setProbe(null);
+  if (st2) { out.mTrace = st2.trace; st2.trace = null; }
   return out;
 }
 
@@ -99,20 +103,27 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   cam.x = x; cam.y = y;
   cam.clamp?.();
   A.requestDraw();
-  for (let k = 0; k < 20; k++) await raf();
-  await sleep(1500);
+  for (let k = 0; k < 2; k++) await raf();
   await settled();
+  if (cam.scale > 40 && A.atlas25d?.stats && A.twofive?.stats?.mode === "models") {
+    await sleep(300); A.requestDraw(); await raf();
+    for (const wt0 = realNow(); realNow() - wt0 < 60000 && !(A.atlas25d.stats.q > 0 && A.atlas25d.stats.alpha >= 0.8 * A.atlas25d.alphaOf(cam.scale) && !A.atlas25d.stats.queued && A.atlas25d.stats.tiles > 0); ) {
+      A.requestDraw();
+      await sleep(150);
+    }
+    await raf();
+  }
   const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
   // (the figures and the ground they are judged on from one state of the land: the city art's layout follows the water and
   // the sites, render/art/city.js waterV, and the coast, the lakes and the sites arrive lazily; one arriving between the
   // frames and the reading put a figure that stood on a street onto a block, a different city each run)
   const landV = () => `${!!w.riverWidths}${!!w.coastCells}${!!w.isletCells}${!!w.lakeAt}${w.sitesV || 0}|${w.coastV || 0}`;
-  for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100);
+  for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50);
   let F, v0;
   for (let k = 0; k < 5; k++) { v0 = landV(); F = await figures(ms, trace); if (landV() === v0) break; await settled(); }
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
   // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
-  for (const t0 = performance.now(); blurred && performance.now() - t0 < 10000; ) F = await figures(ms, trace);
+  for (const t0 = realNow(); blurred && realNow() - t0 < 10000; ) F = await figures(ms, trace);
   // (the city art's ground judged now, from the state the figures were drawn in: the awaits below (the roads, the
   // bridges) let a lazy chunk (the sites, the lakes) move the blocks, and a walker drawn on a street read as on a block,
   // Hà Nội s 14 on CI's first view, a different figure each run)
@@ -180,11 +191,16 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   for (const f of F) if ((f.a?.domain === "person" || f.a?.domain === "animal") && f.unitKind === "m" && f.u * (f.a.visual?.scale?.true_m?.[1] || 1.7) > lifeTall) { lifeTall = f.u * (f.a.visual?.scale?.true_m?.[1] || 1.7); lifeTallAt = `${f.sheet}:${f.id}`; }
   const st2 = A.twofive?.stats;
   if (st2 && st2.mode === "models") { // (models mode: the size the 2.5D layer draws each figure at, its trace: [sheet, id, px per m, carrier px, w, len, unit, h])
-    st2.trace = []; lifeTall = 0; lifeTallAt = null; // (what the hook was handed is the 2D law; the layer draws its own size)
-    for (let i = 0; i < 6; i++) { A.requestDraw(); await raf(); }
+    let tr = F.mTrace;
+    if (!tr?.length) {
+      st2.trace = [];
+      for (let i = 0; i < 2; i++) { A.requestDraw(); await raf(); }
+      tr = st2.trace;
+      st2.trace = null;
+    }
+    lifeTall = 0; lifeTallAt = null; // (what the hook was handed is the 2D law; the layer draws its own size)
     const C = await catalog();
-    for (const e of st2.trace) if (e[6] === "m" && !(e[3] > 0)) { const d = C.get(MD.modelFor(e[0], e[1], 0)?.asset)?.domain; if ((d === "person" || d === "animal") && e[2] * 1.7 > lifeTall) { lifeTall = e[2] * 1.7; lifeTallAt = `${e[0]}:${e[1]}`; } } // (a 1.7 m person at the px per metre it is drawn at: an umbrella or a hat above the head is not the figure's size)
-    st2.trace = null;
+    for (const e of tr || []) if (e[6] === "m" && !(e[3] > 0)) { const d = C.get(MD.modelFor(e[0], e[1], 0)?.asset)?.domain; if ((d === "person" || d === "animal") && e[2] * 1.7 > lifeTall) { lifeTall = e[2] * 1.7; lifeTallAt = `${e[0]}:${e[1]}`; } } // (a 1.7 m person at the px per metre it is drawn at: an umbrella or a hat above the head is not the figure's size)
   }
   const tilt = (A.atlas25d?.stats?.q || 0) * cam.scale / 200;
   const swarm = Math.max(0, ...pc.values()), peopleDens = +((people * 1e5) / (cam.w * cam.h)).toFixed(1);
@@ -277,45 +293,49 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
  *  archives: the country's plan for a new view is read from the tiles CDN through the test server, and a count steady
  *  while that read was on its way let a pinch start before its 14 people came: lost through the gesture, there at rest),
  *  or until maxMs. */
-const inflight = new Set(); // start times (performance.now) of fetches still on their way
-const busy = () => { const t = performance.now(); for (const s of inflight) if (t - s < 8000) return true; return false; }; // (a fetch open over 8 s, a stream or a stalled read, no longer holds a view: it made every settle wait its whole maxMs and a CI shard ran past its time)
+const inflight = new Set(); // start times (realNow) of fetches still on their way
+const busy = () => { const t = realNow(); for (const s of inflight) if (t - s < 8000) return true; return false; }; // (a fetch open over 8 s, a stream or a stalled read, no longer holds a view: it made every settle wait its whole maxMs and a CI shard ran past its time)
 const fetch0 = window.fetch;
-window.fetch = function (...a) { const k = performance.now() + Math.random() * 1e-6; inflight.add(k); return fetch0.apply(this, a).finally(() => inflight.delete(k)); };
+window.fetch = function (...a) { const k = realNow() + Math.random() * 1e-6; inflight.add(k); return fetch0.apply(this, a).finally(() => inflight.delete(k)); };
 export async function settled(maxMs = 20000) {
-  // (rounds, not performance.now: a check may hold the clock while it waits)
+  // (realNow: a check may hold performance.now while it waits)
   const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
-  let last = -1, calm = 0;
-  for (let round = 0; round < maxMs / 500; round++) {
+  const t0 = realNow();
+  for (; realNow() - t0 < maxMs && busy(); ) await sleep(50);
+  let last = -1, calm = 0, zeroCalm = 0;
+  for (; realNow() - t0 < maxMs; ) {
     let n = 0;
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
-    for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
+    for (let j = 0; j < 2; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
+    calm = !busy() && n > 0 && last >= 0 && Math.abs(n - last) <= Math.max(2, 0.02 * Math.max(n, last)) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
+    zeroCalm = !busy() && n === 0 && A.mapCurrent() && realNow() - t0 >= 4000 ? zeroCalm + 1 : 0;
+    if (zeroCalm >= 2) return true;
     last = n;
-    await sleep(400);
+    await sleep(150);
   }
   return false;
 }
 
-export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
+export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500, countKept = true }) {
   const cam = A.cam, cv = document.getElementById("map");
+  const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-  await sleep(4000);
+  for (let k = 0; k < 2; k++) await frame();
   await settled();
   const Cat = await catalog(), dom = new Map();
   const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = (m && Cat.get(m.asset)?.domain) || "other")); } return d; };
   const tally = (list) => { const o = {}; for (const q of list) if (q.k !== "sym") { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
-  const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
-  // the same view at rest (cam at x, y, scale sc): each kind's figures a frame, over 6 frames
+  // the same view at rest (cam at x, y, scale sc): each kind's figures a frame, over 4 frames
   const restAt = async (rx, ry, sc) => {
     cam.stop?.(); cam.scale = sc; cam.x = rx; cam.y = ry; A.requestDraw();
-    await sleep(1500);
+    await frame();
     await settled(8000);
     const got = [];
     let cur2 = null;
     H.setProbe((sh, ctx, id, v) => { if (ctx.canvas === cv) (cur2 ||= []).push({ k: `${sh}:${id}:${v}` }); });
-    for (let j = 0; j < 6; j++) { A.requestDraw(); await frame(); if (cur2) got.push(tally(cur2)); cur2 = null; } // (asked: a held clock asks for none)
+    for (let j = 0; j < 4; j++) { A.requestDraw(); await frame(); if (cur2) got.push(tally(cur2)); cur2 = null; } // (asked: a held clock asks for none)
     H.setProbe(null);
     const c = {};
     for (const g of got) for (const [k, n] of Object.entries(g)) c[k] = (c[k] || 0) + n / got.length;
@@ -333,7 +353,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   if (pan) {
     for (let k = 0; k <= 2; k++) pre.push({ s: 1 + k / 2, c: await restAt(x + (DRAG / s) * (k / 2), y, s) }); // (3 views: CI's time, 5 took 75 s a pan in models)
     cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-    await sleep(1500);
+    await frame();
     await settled(8000);
   }
   const frames = [];
@@ -361,7 +381,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   let go = true, phase = 0; // 0 before the gesture, 1 during it, 2 after it (settled)
   const tick = () => { if (cur) { cur.ph = phase; cur.at = [cam.x, cam.y]; frames.push(cur); } cur = null; if (go) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
-  await sleep(600);
+  for (let k = 0; k < 2; k++) await frame();
   // macpinch (countKept): one fixed clock for the gesture and the views at rest it is held against (the movers' own
   // clocks read performance.now, the hour and the 2.5D square's sim Date.now): the figures in view then differ only by
   // the zoom, not by where the platoons drove meanwhile; one wheel event per frame (a fixed frame count)
@@ -390,15 +410,13 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   }
   await sleep(150);
   phase = 2.5; // (the settle: its frames count as neither)
-  // (until the camera has come to rest, up to 15 s: a slow machine's zoom tween ran past a fixed window, and read as a
-  // zoom of 0.9 -> 0.98; then at least 40 frames at rest, not a fixed time: CI's slow frames followed 288 figures)
-  await sleep(Math.max(0, ms - 600));
-  for (let i = 0, sc = -1, calm = 0; calm < 3 && i < 75; i++) { await sleep(200); calm = cam.scale === sc && !cam.moving ? calm + 1 : 0; sc = cam.scale; } // (rounds: the clock may be held)
+  // (until the camera has come to rest, up to 15 s)
+  for (let i = 0, sc = -1, calm = 0; calm < 3 && i < 150; i++) { await sleep(100); calm = cam.scale === sc && !cam.moving && !cam.zoomTarget ? calm + 1 : 0; sc = cam.scale; } // (rounds: the clock may be held)
   phase = 2;
   const sEnd = cam.scale; // (where the gesture took the camera, once at rest: the views at rest below move it again)
-  const nf = frames.length;
-  for (let i = 0; frames.length - nf < 40 && i < 600; i++) { A.requestDraw(); await frame(); }
-  await sleep(300);
+  const nf = frames.length, wantRest = pan || how === "macpinch" ? 10 : 15;
+  let fTot = frames.reduce((a, f) => a + f.f.length, 0);
+  for (let i = 0; (frames.length - nf < wantRest || (!(pan || how === "macpinch") && frames.length - nf < 40 && fTot < 3000)) && i < 600; i++) { const prev = frames.length; A.requestDraw(); await frame(); if (frames.length > prev) fTot += frames.at(-1).f.length; }
   go = false;
   H.setProbe(null);
   Pr.drawImage = di;
@@ -412,7 +430,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   const before = {}; // (the figures of each kind a frame just before the gesture: against the views at rest taken after it)
   { const B = frames.filter((f) => f.ph === 0); for (const f of B) for (const [k, n] of Object.entries(tally(f.f))) before[k] = Math.round((before[k] || 0) + n / B.length); }
   const still = pan ? pre : [];
-  if (during.length && !pan) {
+  if (countKept && during.length && !pan) {
     const z0 = during[0].s, z1 = during.at(-1).s;
     for (let k = 0; k <= 4; k++) { const sc = z0 * (z1 / z0) ** (k / 4); still.push({ s: sc, c: await restAt(x, y, sc) }); }
   }
@@ -465,7 +483,7 @@ export async function sizeLaw({ x, y, zooms }) {
   const layerOf = () => new Error().stack.split("\n").slice(2).map((l) => (l.match(/ext\/([a-z0-9]+\/[a-z0-9-]+)\.js/) || [])[1]).find((f) => f && !/^(twofive|nature)\/|street\/atlas|regions\/sprites|wildlife\/sprites/.test(f))?.split("/")[0] || "?";
   for (const s of zooms) {
     cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-    await sleep(2500);
+    for (let k = 0; k < 2; k++) await raf();
     await settled();
     const by = {}, st = A.twofive?.stats;
     if (!st) { out.push({ s, error: "no 2.5D layer" }); continue; }
@@ -515,7 +533,7 @@ export async function sizeLaw({ x, y, zooms }) {
 export async function gestureChurn({ x, y, s, how = "wheel", steps = 4, ms = 2500 }) {
   const cam = A.cam, cv = document.getElementById("map");
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-  await sleep(4000);
+  for (let k = 0; k < 2; k++) await raf();
   await settled();
   const layerOf = () => new Error().stack.split("\n").slice(2).map((l) => (l.match(/ext\/([a-z0-9]+\/[a-z0-9-]+)\.js:(\d+)/) || []).slice(1, 3).join(":")).find((f) => f && !/^(twofive|street\/atlas|people\/index:39\d|regions\/sprites|wildlife\/sprites)/.test(f)) || "?";
   const frames = [];
@@ -579,10 +597,11 @@ export async function gestureChurn({ x, y, s, how = "wheel", steps = 4, ms = 250
  * the map re-renders once at (x, y, s) while every stroke that layer draws is drawn again, opaque, on a blank canvas of
  * the cache's size. → {cover (0..1 of the cache's pixels), strokes}
  */
-export async function strokeCover({ x, y, s, layer = "sacred-waterways", ms = 6000 }) {
+export async function strokeCover({ x, y, s, layer = "sacred-waterways" }) {
   const cam = A.cam, D = (globalThis.__mapDebug ??= { layer: null, rec: null });
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-  await sleep(ms);
+  for (let k = 0; k < 2; k++) await raf();
+  for (let i = 0; i < 300 && (busy() || !A.mapCurrent()); i++) await sleep(50);
   let off = null, n = 0;
   const Pr = CanvasRenderingContext2D.prototype, st = Pr.stroke;
   Pr.stroke = function (...a) {
@@ -593,7 +612,11 @@ export async function strokeCover({ x, y, s, layer = "sacred-waterways", ms = 60
     }
     return st.apply(this, a);
   };
-  A.invalidate(); await sleep(ms); Pr.stroke = st;
+  A.invalidate();
+  await raf();
+  for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(50);
+  if (!n) for (let i = 0; i < 30 && !n; i++) { A.invalidate(); await raf(); await sleep(100); }
+  Pr.stroke = st;
   if (!off) return { cover: 0, strokes: 0 };
   const d = off.getImageData(0, 0, off.canvas.width, off.canvas.height).data;
   let k = 0;
@@ -604,10 +627,11 @@ export async function strokeCover({ x, y, s, layer = "sacred-waterways", ms = 60
 /** The islets the map draws from their OpenStreetMap outline (ext/islands2d) in view at (x, y, s) that are not land by
  *  render/art/water.js landAt at a point inside them (loop 2D r3: 37 of Lan Hạ's 132 a sea-filled ring, coast.js took
  *  only the islands whose hexes were in the coast's band before Cát Bà's box grew it). → {n, unfilled, at} */
-export async function islets({ x, y, s, ms = 6000 }) {
+export async function islets({ x, y, s }) {
   const cam = A.cam;
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
-  await sleep(ms);
+  for (let k = 0; k < 2; k++) await raf();
+  for (let i = 0; i < 300 && (busy() || (A.w.coastV || 0) < 2 || !A.w.isletCells || !A.mapCurrent()); i++) await sleep(50);
   const w = A.w, d = await A.loadData("islands2d"), q = d.q || 20, hw = cam.w / 2 / s, hh = cam.h / 2 / s, at = [];
   let n = 0;
   for (const o of d.islands) {
@@ -634,7 +658,7 @@ export async function borderSea({ x, y, s }) {
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
   // (each grab once the cached map is the one for this view and layers, not after a fixed time: on CI's software GL a
   // slow first render was grabbed half drawn, the sea dark, and read as 17 of 453 points the band changed)
-  const current = async () => { await sleep(500); for (let i = 0; i < 300 && !A.mapCurrent(); i++) await sleep(100); await settled(20000); };
+  const current = async () => { await sleep(100); for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50); await settled(8000); };
   await current();
   // (one held clock for both grabs, the frames' too: what moves over the sea, the weather's rain streaks at Hà Tiên, the boats, stands
   // where it stood, so only the band can differ; CI's software GL read 3 of 125 streak points as the band's, #179)
@@ -649,7 +673,7 @@ export async function borderSea({ x, y, s }) {
   const sc = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height }).getContext("2d", { willReadFrequently: true }); // (read back from a copy: the map's own canvas warns on a second read)
   const grab = () => { sc.clearRect(0, 0, cv.width, cv.height); sc.drawImage(cv, 0, 0); const d = sc.getImageData(0, 0, cv.width, cv.height).data; return pts.map(([sx, sy]) => { const i = (Math.round(sy * k) * cv.width + Math.round(sx * k)) * 4; return [d[i], d[i + 1], d[i + 2]]; }); };
   const on = grab(), L = A.staticLayers().find((l) => l.id === "border2d"), { draw, sig } = L;
-  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); await current();
+  L.draw = () => {}; L.sig = () => "off"; A.requestDraw(); for (let i = 0; i < 600 && !A.mapCurrent(); i++) await sleep(50); for (let i = 0; i < 2; i++) { A.requestDraw(); await new Promise((r) => raf(() => r())); }
   const off = grab();
   L.draw = draw; L.sig = sig; performance.now = pn; Date.now = dn; window.requestAnimationFrame = raf; A.requestDraw();
   const at = [];

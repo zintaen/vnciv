@@ -22,8 +22,8 @@ async function redraw(A, ms = 1200) { A.requestDraw(); for (let k = 0; k < 6; k+
 // every street tile of the view (not only the square's: till then the map holds the picture without the street layers,
 // so the "on" grab had no veil, streets or footprints; CI on a cold CDN, #107: lao-cai 0.57 with 108 view tiles)
 async function current(A, max = 60000) {
-  for (const t0 = performance.now(); performance.now() - t0 < max && !(A.streets.gate.ok && A.mapCurrent()); ) { A.requestDraw(); await sleep(100); }
-  A.requestDraw(); for (let k = 0; k < 3; k++) await raf();
+  for (const t0 = performance.now(); performance.now() - t0 < max && !(A.streets.gate.ok && A.mapCurrent()); ) { A.requestDraw(); await sleep(50); }
+  A.requestDraw(); for (let k = 0; k < 2; k++) await raf();
 }
 
 /** → {id, built, covered, cover, tiles} for scene id at zoom s (built 0: no footprint in the square's core). */
@@ -35,23 +35,25 @@ export async function cover(id, { s = 40, ms = 1200, max = 60000 } = {}) {
   const [cx, cy, r0] = sc.disc;
   cam.stop?.(); cam.scale = Math.min(s, cam.maxScale); cam.x = cx; cam.y = cy; cam.clamp?.();
   S.bld = true;
-  await redraw(A, 300);
+  A.requestDraw();
+  await raf();
   // the square's roads and every tile over its box derived (a tile that failed is dropped from the map and asked again)
   const U = 4, b = sc.box, keys = [];
   for (let x = Math.floor(b[0] / U); x <= Math.floor(b[2] / U); x++) for (let y = Math.floor(b[1] / U); y <= Math.floor(b[3] / U); y++) keys.push(`${x}/${y}`);
-  for (const t0 = performance.now(); performance.now() - t0 < max; await sleep(300)) {
+  for (const t0 = performance.now(); performance.now() - t0 < max; await sleep(100)) {
     S.bldOf(sc.box); A.requestDraw();
     if (sc.state === 2 && keys.every((k) => S.bldTiles.get(k) != null || !S.bldTiles.has(k)) && keys.some((k) => S.bldTiles.get(k))) break;
   }
-  await redraw(A, ms);
+  A.invalidate();
+  await raf();
   await current(A, max);
   const on = pixels();
   S.bld = false;
-  await redraw(A, ms);
+  A.invalidate();
+  await raf();
   await current(A, max);
   const off = pixels();
   S.bld = true;
-  await redraw(A, 200);
   const cells = new Map();
   for (const k of keys) {
     const e = S.bldTiles.get(k);

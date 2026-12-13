@@ -5,9 +5,9 @@ CHECKS = [
     # --- review fixes (live deploy): the player's figure, vehicles, trips, sign-in on a new device ---
     dict(name="game: a look change keeps the rigged character, also on a vehicle, and getting off still works",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me.userData.char"),
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me.userData.char", 180000),
                 # (parked vehicles are planned once the world core's road graph and sim exist, in idle time: wait for them)
-                ("until", "__game.live.parked.length > 0"), ("wait", 500), ("js", "window.dispatchEvent(new Event('blur'))"),  # (then no frames: software GL is slow)
+                ("until", "__game.live.parked.length > 0", 60000), ("wait", 500), ("js", "window.dispatchEvent(new Event('blur'))"),  # (then no frames: software GL is slow)
                 ("js", "__game.setLook('121050')"),
                 # (humans: a look whose body part is not loaded yet streams in, then swaps in: wait for it)
                 ("until", "__game.me.userData.char && __game.me.parent === __game.world.scene && __game.lookWant === '121050'", 30000), ("save", "rig", "!!__game.me.userData.char && __game.me.parent === __game.world.scene"),
@@ -19,7 +19,7 @@ CHECKS = [
     dict(name="game: signing in on a new device closes the forced character dialog and opens the home city with the account's look",
          steps=[("js", "localStorage.removeItem('vnciv-game'); localStorage.removeItem('vnciv-save')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
                 ("js", "__game.signedIn({name: 'Lan', home: 'HN', look: '121050', email: 'lan@example.com'}, false)"),
-                ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"),
+                ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden", 180000),
                 ("save", "s", "[document.querySelector('.gm-dialog').hidden, __game.save.char.look, !!__game.mustCreate]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.s.join() === 'true,121050,false' || (console.log(JSON.stringify(S)), false)"),
     # (the download fails until __allow: every try while the scene opens fails, however its loads interleave)
@@ -27,7 +27,7 @@ CHECKS = [
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
                               "(() => { const f = window.fetch, w = console.warn; let n = 0; window.fetch = (u, ...a) => (/chars\\/people-base\\.glb\\.gz/.test(String(u)) && !window.__allow && ++n ? Promise.resolve(new Response(null, {status: 503})) : f(u, ...a));"
                               " console.warn = (...a) => (/^game chars/.test(String(a[0])) ? 0 : w(...a)); })()",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1500, "every download fails until __allow: the window shows the figure stays missing"),
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500, "every download fails until __allow: the window shows the figure stays missing"),
                 ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("until", "!!__game.me.userData.char", 30000), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
@@ -38,7 +38,7 @@ CHECKS = [
                               "(() => { const f = window.fetch, w = console.warn; let held = false; window.fetch = (u, ...a) => (/chars\\/people-base\\.glb\\.gz/.test(String(u)) && !held && (held = true)"
                               " ? new Promise((ok) => { const t = setInterval(() => { if (window.__allow) { clearInterval(t); ok(new Response(null, {status: 503})); } }, 50); }) : f(u, ...a));"
                               " console.warn = (...a) => (/^game chars/.test(String(a[0])) ? 0 : w(...a)); })()",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"),
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000),
                 ("save", "first", "!!__game.me.userData.char"), ("js", "__game.live.init().then((ok) => { window.__ok = ok; }); window.__allow = true"),
                 ("until", "window.__ok !== undefined", 60000), ("save", "ok", "window.__ok")],
          expect="S.first === false && S.ok === true || (console.log(JSON.stringify(S)), false)"),

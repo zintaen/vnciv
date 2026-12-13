@@ -74,7 +74,7 @@ jobs:
           case "$scope" in 3d|all) run_3d=true ;; *) run_3d=false ;; esac
           if [ "$USE_MAC" = true ]; then
             runner='["self-hosted","macOS","ARM64","vnciv"]'; runner_os=macOS
-            shards='["0/4","1/4","2/4","3/4"]'
+            case "$scope" in 2d|3d) shards='["0/4","1/4","2/4","3/4"]' ;; *) shards='["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' ;; esac
           else
             runner='["ubuntu-latest"]'; runner_os=Linux
             case "$scope" in 2d|3d) shards='["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' ;; *) shards='["0/14","1/14","2/14","3/14","4/14","5/14","6/14","7/14","8/14","9/14","10/14","11/14","12/14","13/14"]' ;; esac
@@ -268,7 +268,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.heavy == 'true'
     runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

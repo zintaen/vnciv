@@ -233,17 +233,17 @@ class Session {
   async enter(id) {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
-    // clean graphics tier: the old scene is let go before the new one loads and is built (never two
-    // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
-    if ((gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
-      this.release();
-      await idleTurn(); // (idle time: V8 collects there)
-      if (S !== this) return false;
-    }
     const t0 = performance.now();
     const wantGpu = /[?&]gpu=webgpu\b/.test(location.search);
     if (!wantGpu && !this.renderer && this.canvas) this.renderer = this.W.initRenderer(this.canvas);
     const initTier = this.renderer && this.LK?.initialTier ? this.LK.initialTier(this.renderer, { pref: gfxGet(), store: store(), prev: this.lastLook }) : (gfxGet() === "plain" || gfxGet() === "clean" ? "clean" : "real");
+    // clean graphics tier: the old scene is let go before the new one loads and is built (never two
+    // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
+    if ((gfxGet() === "plain" || gfxGet() === "clean" || initTier === "clean" || this.world?.lodTier === "clean") && this.world) {
+      this.release();
+      await idleTurn(); // (idle time: V8 collects there)
+      if (S !== this) return false;
+    }
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
@@ -353,7 +353,7 @@ class Session {
       w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
       try {
         const A = await kitA;
-        const order = { vehicles: 0, trees: 1, animals: 2, people: 3, boats: 4 };
+        const order = { vehicles: 0, animals: 1, trees: 2, people: 3, boats: 4 };
         const packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
         for (const p of packs) {
           await idleTurn();

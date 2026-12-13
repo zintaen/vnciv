@@ -10,6 +10,7 @@ import { KIT_NIGHT, batchTexture, getAsset, lodEntry, lodFull, needLevel } from 
 import { tmpM, tmpQ, tmpS, tmpP, UP, instanced, FACADE_KIT, KITU, holed } from "../world/materials.js";
 import { kitHouse, kitBlock, blockCost, hk, FRONT_P } from "./houses.js";
 import { frontProps, frontKey, frontOrder } from "../world/place.js";
+import { free } from "../../../core/util.js";
 
 const batchGeos = new WeakMap();
 let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
@@ -88,6 +89,14 @@ function batchParts(key0, src) {
   }
   batchGeos.set(cacheKey, parts);
   return parts;
+}
+function freeBatch(mesh, bd) {
+  if (mesh) {
+    const g = mesh.geometry;
+    if (g) { free(g.index?.array); for (const k in g.attributes) free(g.attributes[k]?.array); }
+    free(mesh._matricesTexture?.image?.data, mesh._indirectTexture?.image?.data, mesh._colorsTexture?.image?.data);
+  }
+  if (bd?.data) free(bd.data);
 }
 
 register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
@@ -204,6 +213,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         const nextBd = batchTexture(nextCap);
         nextBd.data.set(b.bd.data.subarray(0, Math.min(b.bd.data.length, nextBd.data.length)));
         b.bd.tex.dispose();
+        free(b.bd.data);
         b.bd = nextBd;
         b.mesh.userData.batchData = nextBd.tex; b.mesh.userData.uBatchData = nextBd.tex;
         b.cap = nextCap;
@@ -491,7 +501,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       }
     },
     dispose() {
-      for (const b of batches.values()) { scene.remove(b.mesh); b.mesh.dispose(); b.bd.tex.dispose(); }
+      for (const b of batches.values()) { scene.remove(b.mesh); b.mesh.dispose(); b.bd.tex.dispose(); freeBatch(b.mesh, b.bd); }
       batches.clear();
       kmat0.dispose();
       for (const m of trimMats.values()) m.dispose();

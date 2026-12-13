@@ -64,7 +64,9 @@ async function glb(file) {
   const buf = await gunzip(raw);
   free(raw);
   if (!buf) throw new Error("no DecompressionStream");
-  return new GLTFLoader().parseAsync(buf, "");
+  const gltf = await new GLTFLoader().parseAsync(buf, "");
+  free(buf);
+  return gltf;
 }
 
 /** A float copy of an attribute's first n components (dequantized). */

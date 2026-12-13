@@ -43,9 +43,19 @@ const deferredPbr = [];
 const deferredByMat = new WeakMap();
 let deferredFolPbr = null;
 
-async function withPackSlot(fn) {
+function watchDeferredDispose(pbr, entry) {
+  const onDisp = () => { entry.disposed = true; pbr.removeEventListener?.("dispose", onDisp); };
+  pbr.addEventListener?.("dispose", onDisp);
+}
+
+async function withPackSlot(fn, priority = 0, lifo = false) {
   if (packInflight >= MAX_PACK_INFLIGHT) {
-    await new Promise((resolve) => packQueue.push(resolve));
+    await new Promise((resolve) => {
+      const idx = packQueue.findIndex((q) => (lifo ? q.priority <= priority : q.priority < priority));
+      const entry = { priority, resolve };
+      if (idx === -1) packQueue.push(entry);
+      else packQueue.splice(idx, 0, entry);
+    });
   } else {
     packInflight++;
   }
@@ -53,7 +63,7 @@ async function withPackSlot(fn) {
     return await fn();
   } finally {
     if (globalThis.document) await new Promise((r) => setTimeout(r, 0));
-    if (packQueue.length) packQueue.shift()();
+    if (packQueue.length) packQueue.shift().resolve();
     else if (packInflight > 0) packInflight--;
   }
 }
@@ -289,8 +299,7 @@ export async function parsePack(buf, surf = false) {
       if (!spec || seen.has(spec.uri)) continue;
       seen.add(spec.uri);
       const entry = { mat: pbr, slots, spec, disposed: false };
-      const onDisp = () => { entry.disposed = true; pbr.removeEventListener?.("dispose", onDisp); };
-      pbr.addEventListener?.("dispose", onDisp);
+      watchDeferredDispose(pbr, entry);
       deferredPbr.push(entry);
     }
   };
@@ -423,6 +432,10 @@ export async function parsePack(buf, surf = false) {
     out.set(o.name, g);
   };
   visit(gltf.scene);
+  const binBody = gltf.parser?.extensions?.KHR_binary_glTF?.body;
+  if (binBody instanceof ArrayBuffer && binBody !== buf) tmpBufs.add(binBody);
+  gltf.parser?.cache?.removeAll?.();
+  gltf.parser?.associations?.clear?.();
   const outBufs = new Set();
   for (const g of out.values()) {
     const ib = g.index?.array?.buffer;
@@ -447,6 +460,7 @@ export function loadPack(pack) {
       const man = await lodTable();
       const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
       for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
+      const isLm = pack.startsWith("lma-");
       return withPackSlot(async () => {
         const r = await E().fetch(url(p.file));
         if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
@@ -454,11 +468,11 @@ export function loadPack(pack) {
         const buf = await gunzip(raw);
         free(raw);
         if (!buf) throw new Error("no DecompressionStream");
-        const m = await parsePack(buf, pack.startsWith("lma-"));
+        const m = await parsePack(buf, isLm);
         free(buf);
         for (const [n, g] of m) ready.set(n, g);
         return m;
-      });
+      }, isLm ? 2 : 3, isLm);
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
@@ -495,6 +509,7 @@ export const levelsIdle = async () => { let n; do { n = levelP.size; await Promi
 export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
 
 async function loadLevel(pack, f, lv) {
+  const isLm = pack.startsWith("lma-");
   return withPackSlot(async () => {
     const r = await E().fetch(url(f));
     if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
@@ -502,14 +517,14 @@ async function loadLevel(pack, f, lv) {
     const buf = await gunzip(raw);
     free(raw);
     if (!buf) throw new Error("no DecompressionStream");
-    const m = await parsePack(buf, pack.startsWith("lma-"));
+    const m = await parsePack(buf, isLm);
     free(buf);
     for (const [n, g] of m) {
       ready.set(`${n}@${lv}`, g);
       const e = full.get(n);
       if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
     }
-  });
+  }, isLm ? 2 : 1, true);
 }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so

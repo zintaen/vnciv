@@ -11,6 +11,7 @@ import { LM_NIGHT, NIGHT_LM, lmMaterial, lmTrimMaterial, modelMesh, modelExtras,
 import { getAsset, assetInfo, kitPlaces, lodEntry, lodFull, packOf, loadPack, needLevel, levelDone, kitInfo, dress } from "../assets.js";
 import { M, merge } from "../world/materials.js";
 import { box } from "../world/meshes.js";
+import { free } from "../../../core/util.js";
 
 const lmGeos = new WeakMap();
 let rmSlab = new Uint8Array(0), uvSlab = new Float32Array(0), tanSlab = new Int8Array(0);
@@ -93,6 +94,14 @@ function lmBatchParts(src) {
   lmGeos.set(key, parts);
   return parts;
 }
+function freeBatch(mesh, bd) {
+  if (mesh) {
+    const g = mesh.geometry;
+    if (g) { free(g.index?.array); for (const k in g.attributes) free(g.attributes[k]?.array); }
+    free(mesh._matricesTexture?.image?.data, mesh._indirectTexture?.image?.data, mesh._colorsTexture?.image?.data);
+  }
+  if (bd?.data) free(bd.data);
+}
 
 register("scene", { id: "landmarks", order: 300, build(w) {
   const { C, ground, ground0, scene, camera, renderer } = w;
@@ -136,6 +145,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       const nextLmBd = lmBatchTexture(nextCap);
       nextLmBd.data.set(lmBatch.lmBd.data.subarray(0, Math.min(lmBatch.lmBd.data.length, nextLmBd.data.length)));
       lmBatch.lmBd.tex.dispose();
+      free(lmBatch.lmBd.data);
       lmBatch.lmBd = nextLmBd;
       lmBatch.mesh.userData.lmBatch = nextLmBd.tex;
       lmBatch.mesh.userData.uLmBatch = nextLmBd.tex;
@@ -176,6 +186,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       const nextLmBd = lmBatchTexture(nextCap);
       nextLmBd.data.set(tb.lmBd.data.subarray(0, Math.min(tb.lmBd.data.length, nextLmBd.data.length)));
       tb.lmBd.tex.dispose();
+      free(tb.lmBd.data);
       tb.lmBd = nextLmBd;
       tb.mesh.userData.lmBatch = nextLmBd.tex;
       tb.mesh.userData.uLmBatch = nextLmBd.tex;
@@ -380,8 +391,8 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       for (const tb of trimBatches.values()) tb.mesh.material = wear(tb.mat0, w.lodTier !== "clean");
     },
     dispose() {
-      if (lmBatch) { scene.remove(lmBatch.mesh); lmBatch.mesh.dispose(); lmBatch.lmBd.tex.dispose(); lmBatch.mat0.dispose(); lmBatch = null; }
-      for (const tb of trimBatches.values()) { scene.remove(tb.mesh); tb.mesh.dispose(); tb.lmBd.tex.dispose(); tb.mat0.dispose(); }
+      if (lmBatch) { scene.remove(lmBatch.mesh); lmBatch.mesh.dispose(); lmBatch.lmBd.tex.dispose(); freeBatch(lmBatch.mesh, lmBatch.lmBd); lmBatch.mat0.dispose(); lmBatch = null; }
+      for (const tb of trimBatches.values()) { scene.remove(tb.mesh); tb.mesh.dispose(); tb.lmBd.tex.dispose(); freeBatch(tb.mesh, tb.lmBd); tb.mat0.dispose(); }
       trimBatches.clear();
     },
   };

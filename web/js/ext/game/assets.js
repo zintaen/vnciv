@@ -48,11 +48,22 @@ function watchDeferredDispose(pbr, entry) {
   pbr.addEventListener?.("dispose", onDisp);
 }
 
-async function withPackSlot(fn, priority = 0, lifo = false) {
+let packEpoch = 0, packEpochDirty = false, packSeq = 0;
+function currentPackEpoch() {
+  if (!packEpochDirty) {
+    packEpochDirty = true;
+    const t = setTimeout(() => { packEpochDirty = false; packEpoch++; }, 0);
+    t.unref?.();
+  }
+  return packEpoch;
+}
+
+async function withPackSlot(fn, priority = 0, epoch = 0) {
   if (packInflight >= MAX_PACK_INFLIGHT) {
     await new Promise((resolve) => {
-      const idx = packQueue.findIndex((q) => (lifo ? q.priority <= priority : q.priority < priority));
-      const entry = { priority, resolve };
+      const seq = packSeq++;
+      const entry = { priority, epoch, seq, resolve };
+      const idx = packQueue.findIndex((q) => q.priority < priority || (q.priority === priority && q.epoch < epoch));
       if (idx === -1) packQueue.push(entry);
       else packQueue.splice(idx, 0, entry);
     });
@@ -121,7 +132,7 @@ export async function loadTrimSheet(sheet = "arch_trim") {
 }
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); deferredPbr.length = 0; deferredFolPbr = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); gltfTexs.clear(); deferredPbr.length = 0; deferredFolPbr = null; packEpoch = 0; packEpochDirty = false; packSeq = 0; }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -454,6 +465,7 @@ export async function parsePack(buf, surf = false) {
  * instance first needs one (needLevel), never all up front. */
 export function loadPack(pack) {
   if (!packs.has(pack)) {
+    const epoch = currentPackEpoch();
     packs.set(pack, (async () => {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
@@ -472,7 +484,7 @@ export function loadPack(pack) {
         free(buf);
         for (const [n, g] of m) ready.set(n, g);
         return m;
-      }, isLm ? 2 : 3, isLm);
+      }, isLm ? 2 : 3, epoch);
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
@@ -509,7 +521,7 @@ export const levelsIdle = async () => { let n; do { n = levelP.size; await Promi
 export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
 
 async function loadLevel(pack, f, lv) {
-  const isLm = pack.startsWith("lma-");
+  const isLm = pack.startsWith("lma-"), epoch = currentPackEpoch();
   return withPackSlot(async () => {
     const r = await E().fetch(url(f));
     if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
@@ -524,7 +536,7 @@ async function loadLevel(pack, f, lv) {
       const e = full.get(n);
       if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
     }
-  }, isLm ? 1 : 2, true);
+  }, isLm ? 2 : 3, epoch);
 }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so

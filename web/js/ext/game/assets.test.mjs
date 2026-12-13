@@ -243,4 +243,46 @@ for (const sheet of A.TRIM_SHEETS) {
   assert.equal(ts.orm.colorSpace, LinearSRGBColorSpace);
 }
 assert.equal(typeof A.setAssetTier, "function", "setAssetTier exported");
+// Epoch-FIFO pack queue: same-epoch FIFO, newer-epoch preemption at equal priority, non-lma pack/level prio 3 > lma prio 2
+{
+  const seen = [], gates = [];
+  A.configure({
+    base: WEB.href,
+    fetch: async (u) => {
+      const f = String(u).split("/").pop();
+      if (f === "lma-hn-hoalo.glb.gz" || f === "lma-hn-nhatholon.glb.gz") {
+        seen.push(f);
+        await new Promise((r) => gates.push(r));
+      } else if (f.endsWith(".glb.gz")) {
+        seen.push(f);
+      }
+      return A_ENV.fetch(u);
+    },
+  });
+  await A.manifest();
+  await A.lodTable();
+  const micro = async (n = 4) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
+  const p1 = A.loadPack("lma-hn-hoalo");
+  const p2 = A.loadPack("lma-hn-nhatholon");
+  await micro();
+  const qA = A.loadPack("lma-hn-cotco_hn");
+  const qB = A.loadPack("lma-hn-longbien");
+  await micro();
+  await new Promise((r) => setTimeout(r, 0)); // next macrotask -> epoch 1
+  const qNewLm = A.loadPack("lma-hcm-dinhdoclap");
+  assert.equal(A.needLevel("street_lamp", 1), false);
+  const qAn = A.loadPack("animals");
+  await micro();
+  assert.equal(gates.length, 2, "two slots held busy while queue forms");
+  for (const r of gates) r();
+  await Promise.all([p1, p2, qA, qB, qNewLm, qAn, A.levelsIdle()]);
+  assert.deepEqual(seen.slice(2), [
+    "props-l1.glb.gz",
+    "animals.glb.gz",
+    "lma-hcm-dinhdoclap.glb.gz",
+    "lma-hn-cotco_hn.glb.gz",
+    "lma-hn-longbien.glb.gz",
+  ], `unexpected Epoch-FIFO pack order: ${seen.join(", ")}`);
+  A.configure(A_ENV);
+}
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

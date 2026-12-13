@@ -83,7 +83,7 @@ export const SUN_FAR = 170;
 // the light rig's balance (tools/regress/checks/260_light3d.py holds the look they give)
 // (the day's lift is light on the surfaces, DAY_SUN and DAY_SKY, not exposure: an exposure of 1.3 lifted the sky and the
 // far haze with it, into ACES's shoulder, and from 200 m up the pale far city and the haze over it went flat; 253_look3d_shots)
-const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#8a7cb0", NIGHT_GROUND = "#4a3a34";
+const KEY = 0.45, FILL = 0.15, DAY_SUN = 0.35, DAY_SKY = 0.2, MOON = 0.28, DUSK_EXP = 0.4, NIGHT_EXP = 0.2, NIGHT_SKY = "#987cb4", NIGHT_GROUND = "#4a3a34";
 register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   installFog();
   const { scene, camera, renderer, sky } = w;
@@ -162,7 +162,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       if (csm) sun.position.copy(sunDir);
       // the dusk window (about 17:15–18:30 in Vietnam): a low sun turns #ffb070
       const lo = el < 0 ? 0 : 1 - Math.min(1, Math.max(0, (el - 0.05) / 0.3));
-      sun.color.set(el < 0 ? "#9fb4e8" : "#fff1d6").lerp(new Color("#ffb070"), lo);
+      sun.color.set(el < 0 ? "#aab0e8" : "#fff1d6").lerp(new Color("#ffb070"), lo);
       const dusk = el >= 0 ? lo : Math.max(0, 1 + el / 0.12); // the low sun and the first minutes after it (the post grade warms it)
       // a strong key and a weaker sky fill by day (shadows read; the old fill flattened them), a soft moon at night;
       // the night's fill a warm purple (owner 2026-12-08: dark streets with pools of lamp light, never black or navy)

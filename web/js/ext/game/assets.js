@@ -17,7 +17,8 @@ import {
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
-import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { free } from "../../core/util.js";
+import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { cloneGm, preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
@@ -66,9 +67,9 @@ function loadGltfTexUri(uri, name = uri, opts = {}) {
       t.colorSpace = texColorSpace(uri || name);
       t.wrapS = wrapS; t.wrapT = wrapT; t.magFilter = magFilter; t.minFilter = minFilter;
       t.anisotropy = 4;
-      t.userData = { ...t.userData, uri, mimeType: opts.mimeType || "image/webp" };
+      t.userData = { ...t.userData, uri, mimeType: opts.mimeType || "image/webp", shared: true };
       if (!t.isCompressedTexture) t.generateMipmaps = minFilter !== NearestFilter && minFilter !== LinearFilter;
-      return t;
+      return releaseTexCpu(t, true);
     });
     gltfTexs.set(key, p);
   }
@@ -255,10 +256,10 @@ export async function parsePack(buf, surf = false) {
       // (normals, tangents, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
       // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
       // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
-      if (!keepNrm) g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
-      if (g.attributes.tangent && !keepTan) g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127));
-      if (!(g.attributes.color.array instanceof Uint8Array)) g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
-      if (g.attributes.rm && !keepRm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
+      if (!keepNrm) { const a = g.attributes.normal.array; g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(a); }
+      if (g.attributes.tangent && !keepTan) { const a = g.attributes.tangent.array; g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127)); free(a); }
+      if (!(g.attributes.color.array instanceof Uint8Array)) { const a = g.attributes.color.array; g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255)); free(a); }
+      if (g.attributes.rm && !keepRm) { const a = g.attributes.rm.array; g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255)); free(a); }
       g.computeBoundingBox(); g.computeBoundingSphere();
       g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
       out.set(o.name, g);
@@ -316,10 +317,10 @@ export async function parsePack(buf, surf = false) {
     if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2));
     g.setIndex(new BufferAttribute(idx, 1));
     if (!isIdentity(o.matrixWorld)) g.applyMatrix4(o.matrixWorld);
-    g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
-    if (g.attributes.tangent) g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127));
-    g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
-    if (g.attributes.rm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
+    g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(nrm);
+    if (g.attributes.tangent) { g.setAttribute("tangent", q8(g.attributes.tangent, Int8Array, 127)); free(tan); }
+    g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255)); free(col);
+    if (g.attributes.rm) { g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255)); free(rm); }
     g.computeBoundingBox(); g.computeBoundingSphere();
     g.name = o.name; g.userData = { ...o.userData, _mats: wrappedMats };
     out.set(o.name, g);
@@ -341,9 +342,12 @@ export function loadPack(pack) {
       for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
       const r = await E().fetch(url(p.file));
       if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
-      const buf = await gunzip(await r.arrayBuffer());
+      const raw = await r.arrayBuffer();
+      const buf = await gunzip(raw);
+      free(raw);
       if (!buf) throw new Error("no DecompressionStream");
       const m = await parsePack(buf, pack.startsWith("lma-"));
+      free(buf);
       for (const [n, g] of m) ready.set(n, g);
       return m;
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
@@ -384,7 +388,13 @@ export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0
 async function loadLevel(pack, f, lv) {
   const r = await E().fetch(url(f));
   if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
-  for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()), pack.startsWith("lma-"))) {
+  const raw = await r.arrayBuffer();
+  const buf = await gunzip(raw);
+  free(raw);
+  if (!buf) throw new Error("no DecompressionStream");
+  const m = await parsePack(buf, pack.startsWith("lma-"));
+  free(buf);
+  for (const [n, g] of m) {
     ready.set(`${n}@${lv}`, g);
     const e = full.get(n);
     if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
@@ -399,7 +409,10 @@ export const lodFull = (name) => { const e = full.get(name); return e && e.lods.
 
 /** Load several packs at once (never rejects); resolves to the number of assets available. */
 export async function loadKit(list) {
-  await Promise.all(list.map(loadPack));
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(2, list.length) }, async () => {
+    while (i < list.length) await loadPack(list[i++]);
+  }));
   return assetNames().length;
 }
 
@@ -540,13 +553,20 @@ const _bark1 = (r, g, b) => {
   const t = new DataArrayTexture(buf, 1, 1, 4); t.needsUpdate = true; return t;
 };
 export const BARK_KINDS = ["smooth", "fissured", "palm", "bamboo"];
+const FOL_DUMMIES = {
+  uFolNrm: _fol1(128, 128, 255),
+  uFolOrm: _fol1(255, 132, 0),
+  uBarkAlb: _bark1(225, 225, 225),
+  uBarkNrm: _bark1(128, 128, 255),
+  uBarkOrm: _bark1(240, 200, 0),
+};
 export const FOL_PBR = {
-  uFolNrm: { value: _fol1(128, 128, 255) },
-  uFolOrm: { value: _fol1(255, 132, 0) },
+  uFolNrm: { value: FOL_DUMMIES.uFolNrm },
+  uFolOrm: { value: FOL_DUMMIES.uFolOrm },
   uFolPbrOn: { value: 0 },
-  uBarkAlb: { value: _bark1(225, 225, 225) },
-  uBarkNrm: { value: _bark1(128, 128, 255) },
-  uBarkOrm: { value: _bark1(240, 200, 0) },
+  uBarkAlb: { value: FOL_DUMMIES.uBarkAlb },
+  uBarkNrm: { value: FOL_DUMMIES.uBarkNrm },
+  uBarkOrm: { value: FOL_DUMMIES.uBarkOrm },
   uBarkOn: { value: 0 },
 };
 // per vertex `wind` (GLB _WIND, tools/blender/vnkit_lib.py): x = bend (follows the sway, ×0.6 m at strength 1; 0 at the
@@ -669,7 +689,8 @@ function loadBarkArrays() {
     for (const [k, t, srgb] of [["uBarkAlb", alb, true], ["uBarkNrm", nrm, false], ["uBarkOrm", orm, false]]) {
       t.flipY = false; t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = 4;
       t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
-      FOL_PBR[k].value = t;
+      t.userData = { ...t.userData, shared: true };
+      FOL_PBR[k].value = releaseTexCpu(t, true);
     }
     FOL_PBR.uBarkOn.value = 1;
   };
@@ -680,6 +701,7 @@ function loadBarkArrays() {
       const sz = 512, c = document.createElement("canvas"); c.width = sz; c.height = sz;
       const ctx = c.getContext("2d", { willReadFrequently: true }), buf = new Uint8Array(sz * sz * 4 * imgs.length);
       imgs.forEach((im, i) => { ctx.clearRect(0, 0, sz, sz); ctx.drawImage(im, 0, 0, sz, sz); buf.set(ctx.getImageData(0, 0, sz, sz).data, i * sz * sz * 4); });
+      c.width = c.height = 0;
       const arr = new DataArrayTexture(buf, sz, sz, imgs.length);
       arr.generateMipmaps = true; arr.minFilter = LinearMipmapLinearFilter; arr.magFilter = LinearFilter;
       arr.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace; arr.needsUpdate = true;
@@ -712,7 +734,8 @@ function texOf(key) {
       const x = key === "fol" && ktxOK() ? await loadKTX2(url(rel.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
       x.flipY = false; x.anisotropy = 4;
       if (linear) x.colorSpace = LinearSRGBColorSpace;
-      return x;
+      x.userData = { ...x.userData, shared: true };
+      return releaseTexCpu(x, true);
     };
     const [x, xn, xo] = await Promise.all([
       loadMap(f, false),
@@ -729,7 +752,23 @@ function texOf(key) {
 }
 /** Settles when every plant texture asked for so far has loaded or failed (tools/twofive_bake.py waits on it). */
 export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p).concat(barkLoadP ? [barkLoadP] : []));
-const fol = new WeakMap(), isFol = new WeakSet();
+let fol = new WeakMap();
+const isFol = new WeakSet();
+onKtxRendererChange(() => {
+  packs.clear(); ready.clear(); lods.clear(); levelP.clear();
+  for (const m of mats.values()) m.dispose();
+  mats.clear(); fol = new WeakMap();
+  for (const p of gltfTexs.values()) p.then((t) => t?.dispose?.()).catch(() => {});
+  gltfTexs.clear();
+  for (const t of texs.values()) t.tex?.dispose?.();
+  texs.clear();
+  barkLoadP = null;
+  for (const [k, dummy] of Object.entries(FOL_DUMMIES)) {
+    if (FOL_PBR[k].value && FOL_PBR[k].value !== dummy) FOL_PBR[k].value.dispose?.();
+    FOL_PBR[k].value = dummy;
+  }
+  FOL_PBR.uFolPbrOn.value = 0; FOL_PBR.uBarkOn.value = 0;
+});
 let depthM = null;
 /** The shadow material of every plant: the wind, and the card's map and alphaTest (three copies them from the mesh's). */
 export function plantDepth() {

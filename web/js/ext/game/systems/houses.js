@@ -9,7 +9,7 @@ import { hidden } from "../landmarks.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { getAsset, kitPlaces, kitInfo } from "../assets.js";
 import { lookTags, blocker } from "../logic.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, cachedFacade, prewarmPbr, COLONIAL_WIKI, holed } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 import { frontProps } from "../world/place.js";
 import { free } from "../../../core/util.js";
@@ -54,19 +54,10 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
   const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
-  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
-  const tileRows = [...tiles.values()];
-  for (const rows of tileRows) {
-    const b = buildings(rows, ground, { ...bopt, withFar: true }); // (the far boxes in the same pass: b.far)
-    bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
-    for (const o of b.kit) bgeo.kit.push(o);
-    for (const o of b.blocks) bgeo.blocks.push(o);
-    for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
-  }
   const isClean = w.lodTier === "clean" || occ;
   const pxFor = (k) => (isClean ? 64 : (k === "shop" || k === "house" ? 256 : 128));
-  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, pxFor(k), s));
-  for (const f of kinds) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); }
+  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(w.renderer, k, pxFor(k), s, aniso));
+  for (const f of kinds) { if (!f.map.userData?.shared) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); } }
   const bmats = [];
   bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];
   // glass: a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
@@ -80,6 +71,8 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   if (occ) { const grey = holed(new MeshLambertMaterial({ color: "#a3a19c" }), "box"); for (let k = 0; k < facadeMats.length; k++) facadeMats[k] = grey; }
   // PBR hints for the real look (look/shade.js): plaster and paint rough, tiles a little less, glass keeps its own
   for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };
+  const bgeo = { n: 0, styles: {}, tanks: [], kit: [], blocks: [] };
+  const tileRows = [...tiles.values()];
   // building tiles (≈250 m, frustum-culled by the camera and the shadow pass), each in three meshes crossfaded by the
   // distance of each vertex from the camera (assets.js lodPatch): near = the footprints with their roofs; its details
   // (awnings, balconies, parapets, stair heads) within TILE_D[1]; far = one oriented box with a flat roof per
@@ -94,10 +87,12 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     return m;
   };
   const fars = [];
-  for (let ti = 0; ti < bgeo.tiles.length; ti++) {
-    const b = bgeo.tiles[ti];
-    bgeo.tiles[ti] = null;
-    if (!b) continue;
+  for (const rows of tileRows) {
+    const b = buildings(rows, ground, { ...bopt, withFar: true }); // (the far boxes in the same pass: b.far)
+    bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v);
+    for (const o of b.kit) bgeo.kit.push(o);
+    for (const o of b.blocks) bgeo.blocks.push(o);
+    for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
     const bg = geo(b, false);
     bg.computeBoundingBox();
     const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
@@ -136,7 +131,6 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
     if (farM && key !== tileKey) { farM.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]); farM.geometry.attributes.lodF.needsUpdate = true; }
     tileKey = key;
   }
-  delete bgeo.tiles;
   bopt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   w.aoMs = performance.now() - ta0; // (footprints + baked AO + normals)

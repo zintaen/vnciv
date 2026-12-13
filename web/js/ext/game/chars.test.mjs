@@ -256,7 +256,7 @@ for (const id of C.charIds()) {
   assert.ok(i >= 0 && col[i * 3] <= parseInt(sk.slice(1, 3), 16) / 255 + 1e-6, "skin tone applied");
   for (const st of man.hairs) { c.setHair(st); assert.ok(c.hairMesh, `hair ${st}`); }
   c.setHair("bob");
-  await new Promise((r) => setTimeout(r, 40));
+  for (let k = 0; k < 100 && !c.cards; k++) await new Promise((r) => setTimeout(r, 20));
   assert.ok(c.cards?.isSkinnedMesh && L.cards.has("cards_bob_f1"), "lazy hair cards load on demand");
   c.setHat(null); assert.ok(!c.propObjs.get("hat_nonla").visible, "hat off");
   C.setCharQuality("clean"); assert.equal(C.charQuality(), "clean"); assert.ok(c.mesh.material.isMeshLambertMaterial && c.hairMesh.material === c.mesh.material);

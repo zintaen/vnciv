@@ -5,7 +5,7 @@
 // clean look). The scene's diorama (world.js) and the country layer (stream.js) both draw with it.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
-import { ktxOK, loadKTX2 } from "./world/ktx2.js";
+import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { RAINU, WORLD_PBR } from "./world/materials.js";
 import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
@@ -32,6 +32,12 @@ const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0, 0, 0, 
 export const SURF = { plaster: 1, tiles: 2, paving: 7, grass: 15, asphalt: 16, soil: 17, rooftile: 18, ton: 19, slab: 20 };
 const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
 let texP = null;
+onKtxRendererChange(() => {
+  texP = null;
+  TEX.lmAlb.value?.dispose?.(); TEX.lmNrm.value?.dispose?.();
+  TEX.lmAlb.value = TEX.lmNrm.value = null;
+  TEX.lmOn.value = 0;
+});
 /** The atlas (lazy: the scene asks for it after its first frame, world.js; until then the materials draw their plain
  *  colours, lmOn 0). Only in the look's real tier: the clean one (weak GPUs, software renderers) draws the small
  *  detail maps instead and skips the download, the transcode and the upload (CI's software GL: the 2048 × 2560 atlas
@@ -43,7 +49,7 @@ export function loadDetail(real = true) {
   texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
     a.anisotropy = n.anisotropy = 8;
     // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
-    for (const t of [a, n]) t.onUpdate = () => { if (t.isCompressedTexture) t.mipmaps = []; else { const { width, height } = t.image; t.image.close?.(); t.image = { width, height }; } t.onUpdate = null; };
+    for (const t of [a, n]) releaseTexCpu(t, true);
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
 }

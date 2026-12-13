@@ -29,7 +29,7 @@ import { clone as cloneSkinned } from "../../vendor/three/addons/utils/SkeletonU
 import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { gunzip } from "../../app/worldbin.js";
 import { preserveGm } from "./detail/mask.js";
-import { angDiff, turnTo } from "../../core/util.js";
+import { angDiff, free, turnTo } from "../../core/util.js";
 import { ktxOK, ktxWait, loadKTX2 } from "./world/ktx2.js";
 
 let env = null; // {fetch, base}
@@ -45,7 +45,7 @@ const hex3 = (h) => {
 };
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
@@ -60,7 +60,9 @@ export function manifest() {
 async function glb(file) {
   const r = await E().fetch(url(file));
   if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-  const buf = await gunzip(await r.arrayBuffer());
+  const raw = await r.arrayBuffer();
+  const buf = await gunzip(raw);
+  free(raw);
   if (!buf) throw new Error("no DecompressionStream");
   return new GLTFLoader().parseAsync(buf, "");
 }
@@ -235,8 +237,12 @@ function cardMaterial() {
 /** The face tier ("f": denser heads with lids, close-range face textures), loaded on the first face(true) in "real".
  * Resolves to Map(id → geometry) or null. */
 let facesP = null, faceIsKtx = false;
-function loadFaceTex() {
+const faceLoaded = new Set();
+function loadFaceTex(faceSet = null) {
+  if (faceSet) faceLoaded.add(faceSet);
   if (!globalThis.document) return;
+  const sets = faceSet ? [faceSet] : [...faceLoaded];
+  if (!sets.length) return;
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
@@ -245,11 +251,13 @@ function loadFaceTex() {
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
       ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
-    for (const s of FACE_SETS) {
+    for (const s of sets) {
+      const ft = FACE_TEX[s];
+      if (!ft || ft._ktx === ktx) continue;
+      ft._ktx = ktx;
       const ka = t[`face_${s}`] ? `face_${s}` : "face", kb = t[`facen_${s}`] ? `facen_${s}` : "facen";
       Promise.all([get(ka, true), get(kb, false)]).then(([a, b]) => {
-        if (!a || !b) return;
-        const ft = FACE_TEX[s];
+        if (!a || !b) { if (ft._ktx === ktx) ft._ktx = null; return; }
         ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
         if (s === "young_m") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
@@ -268,7 +276,6 @@ function loadFaces() {
       for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
       out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
     }
-    loadFaceTex();
     return out;
   })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
 }
@@ -733,6 +740,7 @@ class Character {
       const f = F?.get(`face_${this.spec.body}`);
       if (!f || !this.faceOn || this.faceMesh || L.quality !== "real") return;
       const fset = FACE_SET[this.spec.body] || "young_m";
+      loadFaceTex(fset);
       L.matHide ??= charMat("real", "hide");
       L.matFaces ??= {};
       const mf = (L.matFaces[fset] ??= charMat("real", "face", fset));

@@ -906,12 +906,22 @@ def publish_extract():
     import hashlib
     import subprocess
     import tempfile
+    import urllib.error
+    import urllib.request
     sys.path.insert(0, str(ROOT / "tools"))
     import store
     gz, sha, url = gz_extract()
     if json.loads(PUBLISHED.read_text())["sha256"] != sha:
         sys.exit(f"{EXTRACT.name} is not the one {PUBLISHED.name} names: run --extract, commit {PUBLISHED.name}")
-    if store.fetch(url) is None:
+    def _head_ok(u):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(u, method="HEAD", headers={"User-Agent": "vnciv-store"}), timeout=30) as r:
+                return r.status == 200
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return False
+            raise
+    if not _head_ok(url):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "a.gz"
             f.write_bytes(gz)

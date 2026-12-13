@@ -12,7 +12,7 @@ import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, MeshStandardMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
   LineSegments,
 } from "../../../vendor/three/three.module.js";
-import { geo, ROAD, WALK, KERB, WATER, facade, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
+import { geo, ROAD, WALK, KERB, WATER, cachedFacade, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP, wireMat } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, zebraBands, polygons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
@@ -56,7 +56,7 @@ export function createDetail(o) {
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
   // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
   const px = o.lodTier?.() === "clean" ? 64 : 128;
-  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
+  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(o.renderer, k, px, s));
   let pbrIdx = 0, rulesCache = null;
   D.loadRules().then((r) => { rulesCache = r; }).catch(() => {});
   const tileFade = (m) => m;
@@ -662,7 +662,7 @@ export function createDetail(o) {
     tiles.clear(); DET.uDetN.value = 0;
     W?.terminate?.(); pending.clear();
     mats.all.forEach((m) => m.dispose());
-    for (const k of kinds) { k.map.dispose(); k.lit.dispose(); }
+    for (const k of kinds) { if (!k.map.userData?.shared) k.map.dispose(); if (!k.lit.userData?.shared) k.lit.dispose(); }
     Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }

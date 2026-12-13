@@ -1,8 +1,8 @@
 {
  "what": "The accuracy gate's OSM extract (tools/accuracy.py --extract; OpenStreetMap contributors, ODbL), gzipped on the tiles CDN under its content hash (--publish): tools/accuracy.py --fetch puts it at data/interim/osmfull/accuracy.sqlite",
- "url": "https://tiles.atlasvn.online/osm/accuracy-059eef4016cfe78a0c29.sqlite.gz",
- "sha256": "059eef4016cfe78a0c29621daa74bf9af71c8fcbd9ccb3a3b1a73ed6b6e770c2",
- "bytes": 24622166,
- "sqlite_sha256": "25effd14aceeb917206326611ae4c8b7eb4a2f42444588dec6f454781f62152f",
+ "url": "https://tiles.atlasvn.online/osm/accuracy-a1ebe4335d0ca88842c2.sqlite.gz",
+ "sha256": "a1ebe4335d0ca88842c2a30d8b7d9df2b6fcf8fd548c957b7a960f1750133306",
+ "bytes": 24625923,
+ "sqlite_sha256": "2a374850687a2925456253844805ab1495c578c2d9b9a5560f889ba93d358f2d",
  "osm_date": "2026-11-27"
 }

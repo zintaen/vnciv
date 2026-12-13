@@ -241,6 +241,8 @@ class Session {
       if (S !== this) return false;
     }
     const t0 = performance.now();
+    const wantGpu = /[?&]gpu=webgpu\b/.test(location.search);
+    if (!wantGpu && !this.renderer && this.canvas) this.renderer = this.W.initRenderer(this.canvas);
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
@@ -266,7 +268,7 @@ class Session {
       return false;
     }
     // ?gpu=webgpu: the experimental WebGPU renderer (gpu.js; falls back to its WebGL 2 backend), measured, not the default
-    const gpu = /[?&]gpu=webgpu\b/.test(location.search) ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
+    const gpu = wantGpu ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
     if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
@@ -1106,8 +1108,8 @@ class Session {
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
     this.live?.drop(); this.hooks("exit"); // (features: chat.js, tag.js, hud.js)
     this.stream?.dispose(); this.stream = null;
-    const rr = this.world?.renderer;
-    this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
+    const rr = this.world?.renderer || this.renderer;
+    this.look?.dispose(); this.world?.dispose(true); this.W?.disposeFacadeCache?.(rr); this.W?.clearKtxRenderer?.(rr); rr?.dispose(); this.renderer = null; // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.hooks("exited"); // (features/fun.js)

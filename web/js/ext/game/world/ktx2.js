@@ -3,13 +3,21 @@
 // The textures go to the GPU compressed (ASTC / BC7 / ETC2 / BC1: 0.5-1 byte a texel in place of 4). Where the page's
 // CSP or the browser forbids the transcoder (no 'wasm-unsafe-eval' or no blob: workers, an old browser, the WebGPU
 // path), ktxOK() is false and every caller loads its WebP twin as before; a KTX2 load that fails falls back the same way.
+import { free } from "../../../core/util.js";
+
 let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null, rendererKnown = false;
-const waiters = [];
+const waiters = [], onReset = new Set();
+
+/** Register a cache reset callback invoked when the active WebGLRenderer instance changes. */
+export const onKtxRendererChange = (fn) => { onReset.add(fn); };
 
 /** The WebGL renderer the transcoder picks its GPU formats for (world.js, once it is made). */
 export function setKtxRenderer(r) {
-  R = r?.isWebGLRenderer ? r : null; ok = null; rendererKnown = true;
+  const next = r?.isWebGLRenderer ? r : null;
+  const changed = !!R && R !== next;
+  R = next; ok = null; rendererKnown = !!next;
   while (waiters.length) waiters.shift()();
+  if (changed) for (const fn of onReset) fn();
 }
 
 /** Resolves with ktxOK() once setKtxRenderer() has run (or after timeoutMs for standalone callers). */
@@ -34,12 +42,38 @@ export function ktxOK() {
   return ok;
 }
 
+/** Release CPU backing ArrayBuffers or ImageBitmap once a texture uploads to the GPU. */
+export function releaseTexCpu(t, eager = false) {
+  if (!t) return t;
+  if (!t.onUpdate) {
+    t.onUpdate = () => {
+      t.onUpdate = null;
+      if (Array.isArray(t.mipmaps) && t.mipmaps.length) {
+        for (const m of t.mipmaps) if (m?.data) { free(m.data); m.data = null; }
+        t.mipmaps = [];
+      }
+      if (t.image?.data) {
+        free(t.image.data);
+        t.image.data = null;
+      } else if (!t.isCompressedTexture && !t.isCompressedArrayTexture && t.image && typeof t.image.close === "function") {
+        const { width, height } = t.image;
+        t.image.close();
+        t.image = { width, height };
+      }
+    };
+  }
+  if (eager && R && !R.getContext?.()?.isContextLost?.()) {
+    try { R.initTexture(t); } catch { /* uploaded on first draw instead */ }
+  }
+  return t;
+}
+
 /** The texture at url (CompressedTexture, or CompressedArrayTexture for a layered file); rejects on any failure. */
 export async function loadKTX2(url) {
   busy++; clearTimeout(idle);
   try {
     ld ??= import("../../../vendor/three/addons/loaders/KTX2Loader.js").then(({ KTX2Loader }) =>
-      new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).setWorkerLimit(1).detectSupport(R));
+      new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).setWorkerLimit(2).detectSupport(R));
     // a transcoder that never starts (its worker failing under the CSP: three's KTX2Loader then never settles): when no
     // load has finished 60 s after the transcoder's files arrived (init: its worker can start), the pending loads take
     // their WebP twins and later ones skip KTX2. The clock starts there, not at the first ask: a slow download is no dead

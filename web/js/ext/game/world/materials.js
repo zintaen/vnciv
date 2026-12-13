@@ -4,7 +4,7 @@ import {
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
-import { ktxOK, loadKTX2 } from "./ktx2.js";
+import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./ktx2.js";
 import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
 import { getAsset, kitMaterial, kitPatch, lodPatch, q8, rmBind, RMU, LODU, BATCHU } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
@@ -32,7 +32,7 @@ function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (no
     if (g.attributes.normal.array !== normal) free(normal);
   }
   else if (flat) { const n = new Int8Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 127; g.setAttribute("normal", new BufferAttribute(n, 3, true)); }
-  else { g.computeVertexNormals(); g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); }
+  else { g.computeVertexNormals(); const fn = g.attributes.normal.array; g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127)); free(fn); }
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
   // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost
   // WebGL context rebuilds the scene (mode.js)
@@ -172,11 +172,6 @@ function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale
 // --- facade atlases: 8 × 8 tiles (a window bay × a storey), row 0 = the ground floor; a second canvas holds the
 // windows lit at night (a seeded share of them, so streets do not light up in a grid); paired PBR normal + (windowMask,
 // roughness, metalness) maps drive MeshStandardMaterial + tangent-space Interior Mapping on the "real" look tier. ---
-let facadeH = null, bakeBuf = null;
-function detachTexData(tex) {
-  tex.onUpdate = null;
-  if (tex.image?.data) { free(tex.image.data); tex.image.data = null; }
-}
 function linkFacadeDispose(map, getBuilt) {
   map.addEventListener("dispose", () => {
     const b = getBuilt();
@@ -444,8 +439,7 @@ function facade(kind, px, seed) {
     if (builtPbr) return builtPbr;
     const pbrPx = kind === "shop" ? Math.min(px, 128) : kind === "glass" ? Math.min(px, 32) : Math.min(px, 64);
     const SP = pbrPx * 8, qp = pbrPx / 32, ps = SP / S, total = SP * SP;
-    if (!facadeH || facadeH.length < total) facadeH = new Uint8Array(total);
-    const H = facadeH.subarray(0, total);
+    const H = new Uint8Array(total);
     const pD = new Uint8Array(total * 4);
     const br = Math.round(baseRough * 255);
     // Small 64x64 tileable plaster micro-grain for crisp stucco/lime-wash normal relief at 128-256 px/tile
@@ -507,6 +501,7 @@ function facade(kind, px, seed) {
         nD[o + 3] = 255;
       }
     }
+    free(H);
     const dt = (d) => {
       const tx = new DataTexture(d, SP, SP);
       tx.wrapS = tx.wrapT = RepeatWrapping;
@@ -515,10 +510,11 @@ function facade(kind, px, seed) {
       tx.magFilter = LinearFilter;
       tx.anisotropy = 4;
       tx.needsUpdate = true;
-      tx.onUpdate = detachTexData;
+      releaseTexCpu(tx, true);
       return tx;
     };
     builtPbr = { normal: dt(nD), pbr: dt(pD) };
+    if (map.userData.shared) { builtPbr.normal.userData.shared = true; builtPbr.pbr.userData.shared = true; }
     map.userData.facadeNormal = builtPbr.normal;
     map.userData.facadePbr = builtPbr.pbr;
     return builtPbr;
@@ -528,6 +524,37 @@ function facade(kind, px, seed) {
   map.userData.facadeKind = kind;
   linkFacadeDispose(map, () => builtPbr);
   return { map, lit: litTex };
+}
+const facadeCache = new WeakMap();
+/** Share deterministic facade atlases per WebGL renderer so scene switches and street tiles reuse GPU textures. */
+function cachedFacade(renderer, kind, px, seed, aniso = 4) {
+  const pxDraw = kind === "shop" ? px : Math.min(px, 128);
+  if (!renderer) {
+    const f = facade(kind, pxDraw, seed);
+    f.map.anisotropy = f.lit.anisotropy = aniso;
+    return f;
+  }
+  let byKey = facadeCache.get(renderer);
+  if (!byKey) facadeCache.set(renderer, (byKey = new Map()));
+  const key = `${kind}|${pxDraw}|${seed}`;
+  let f = byKey.get(key);
+  if (!f) {
+    f = facade(kind, pxDraw, seed);
+    f.map.anisotropy = f.lit.anisotropy = aniso;
+    f.map.userData.shared = true;
+    f.lit.userData.shared = true;
+    if (renderer.isWebGLRenderer && !renderer.getContext?.()?.isContextLost?.()) {
+      try { renderer.initTexture(f.map); renderer.initTexture(f.lit); } catch { /* uploaded on first draw */ }
+    }
+    byKey.set(key, f);
+  }
+  return f;
+}
+function disposeFacadeCache(renderer) {
+  const byKey = renderer && facadeCache.get(renderer);
+  if (!byKey) return;
+  facadeCache.delete(renderer);
+  for (const f of byKey.values()) { f.map.dispose(); f.lit.dispose(); }
 }
 /** Slice the 5×512 Sobel PBR map bakes across yieldFn() turns before first compile so startup never stalls synchronously. */
 async function prewarmPbr(facadeMats, yieldFn) {
@@ -874,8 +901,7 @@ function groundBake(C, rows, half, N) {
   const x = cv.getContext("2d", { willReadFrequently: true });
   const P = (px, py) => [(px + half) / m, (half - py) / m];
   const path = (row, from, close) => { x.beginPath(); for (let i = from; i + 1 < row.length; i += 2) { const [a, b] = P(row[i], row[i + 1]); if (i === from) x.moveTo(a, b); else x.lineTo(a, b); } if (close) x.closePath(); };
-  if (!bakeBuf || bakeBuf.length < N * N) bakeBuf = new Float32Array(N * N);
-  const o = bakeBuf.subarray(0, N * N);
+  const o = new Float32Array(N * N);
   const data = new Uint8Array(N * N * 4);
   const packLayer = (ch, rad, draw, skipDraw = false) => {
     if (skipDraw) o.fill(0);
@@ -894,9 +920,11 @@ function groundBake(C, rows, half, N) {
   packLayer(1, Math.max(1, Math.round(9 / m)), () => { for (const row of rows) { path(row, 2, true); x.fill(); } for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); } for (const p of C.parks || []) { path(p, 0, true); x.fill(); } });
   packLayer(2, Math.max(1, Math.round(14 / m)), () => { for (const w of C.water || []) { path(w, 0, true); x.fill(); } for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); } if (C.land?.length) { x.fillStyle = "#fff"; for (const l of C.land) { path(l, 0, true); x.fill(); } } }, C.base === "sea" && !C.land?.length);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  free(o);
   cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+  releaseTexCpu(tex, true);
   return tex;
 }
 const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#7fa956") } };
@@ -956,6 +984,11 @@ export const detailFiles = (ktx, clean = false) => {
   return out;
 };
 let worldPbrCache = null;
+onKtxRendererChange(() => {
+  worldPbrCache = null;
+  WORLD_PBR.on.value = 0;
+  for (const n of REAL_NAMES) for (const k of REAL_KINDS) { WORLD_PBR[n][k].value?.dispose?.(); WORLD_PBR[n][k].value = null; }
+});
 async function loadTextures(renderer, clean = false) {
   // KTX2 where the page and browser allow the Basis transcoder (world/ktx2.js), else (or when a file fails) the WebP twin
   const ktx = ktxOK(), base = new URL("assets/game/tex/", document.baseURI).href; // (page-relative: the built bundle moves the modules)
@@ -973,14 +1006,6 @@ async function loadTextures(renderer, clean = false) {
     }).catch((e) => console.warn("game: texture", name, kind, e))));
     return out;
   }
-  const CLEAN_SET = new Set(CLEAN_NAMES);
-  const releaseCpu = (t, closeBitmap) => {
-    t.onUpdate = () => {
-      if (closeBitmap && t.isCompressedTexture) t.mipmaps = [];
-      else if (closeBitmap && t.image) { const { width, height } = t.image; t.image.close?.(); t.image = { width, height }; }
-      t.onUpdate = null;
-    };
-  };
   if (!worldPbrCache) {
     const files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
     let fi = 0;
@@ -988,8 +1013,7 @@ async function loadTextures(renderer, clean = false) {
       while (fi < files.length) {
         const idx = fi++, [name, kind, file] = files[idx];
         try {
-          const t = await fetchOne(name, kind, file);
-          if (kind !== "albedo" || !CLEAN_SET.has(name)) releaseCpu(t, true);
+          const t = releaseTexCpu(await fetchOne(name, kind, file), true);
           WORLD_PBR[name][kind].value = t;
           rows[idx] = [name, kind, t];
         } catch (e) { console.warn("game: texture", name, kind, e); }
@@ -999,17 +1023,7 @@ async function loadTextures(renderer, clean = false) {
       return rows;
     });
   }
-  const rows = await worldPbrCache;
-  // Return fresh albedo handles for world.js texUse (world.js clones and disposes returned entries)
-  await Promise.all(CLEAN_NAMES.map(async (name) => {
-    const master = WORLD_PBR[name]?.albedo?.value;
-    if (master && (master.isCompressedTexture ? master.mipmaps?.length : master.image?.width)) {
-      (out[name] ||= {}).albedo = master.clone();
-    } else if (rows) {
-      const file = `${name}_albedo.${ktx ? "ktx2" : "webp"}`;
-      try { (out[name] ||= {}).albedo = await fetchOne(name, "albedo", file); } catch (e) { console.warn("game: texture", name, "albedo", e); }
-    }
-  }));
+  await worldPbrCache;
   return out;
 }
 
@@ -1155,4 +1169,4 @@ function wireMat(opts = {}) {
   return m;
 }
 
-export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, cachedFacade, disposeFacadeCache, prewarmPbr, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, SUNU, KITU, holed, blur, groundBake, GB, grounded, TEX, WORLD_PBR, loadTextures, skyDome, waterMat, wireMat };

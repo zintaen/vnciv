@@ -131,8 +131,8 @@ CHECKS = [
     dict(name="rules 2D: no boat or ship on land at any seaport or fishing harbour (s 8)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z'); __app.emit?.('clock')"),
                 ("js", "Promise.all([import('./dev/probe2d.js'), import('./js/render/art/water.js'), __app.loadData('flows')]).then(async ([m, W, fl]) => { const pts = []; for (const p of [...(fl.ports || []), ...(fl.fishing || [])]) if (!pts.some((q) => Math.hypot(q[0] - p.x, q[1] - p.y) < 120)) pts.push([p.x, p.y]);"
-                       " const out = { views: pts.length, seam: 0, lane: 0, at: [], boats: 0 }; for (const [x, y] of pts) { const r = await m.check({ x, y, s: 8, ms: 900, glyphs: false }); out.seam += r.boatsOnLand; if (r.boatsOnLand) out.at.push(['seam', x, y, r.boatsOnLandAt[0]]);"
-                       " for (let i = 0, v = -1; i < 20 && v !== __app.w.coastV; i++) { v = __app.w.coastV; __app.requestDraw(); await new Promise((r) => setTimeout(r, 300)); } await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));"
+                       " const out = { views: pts.length, seam: 0, lane: 0, at: [], boats: 0 }; for (const [x, y] of pts) { const r = await m.check({ x, y, s: 8, ms: 500, glyphs: false }); out.seam += r.boatsOnLand; if (r.boatsOnLand) out.at.push(['seam', x, y, r.boatsOnLandAt[0]]);"
+                       " for (let i = 0; i < 40 && (__app.w.coastV || 0) < 2; i++) { __app.requestDraw(); await new Promise((r) => setTimeout(r, 100)); }"
                        " const T = __app.traffic, w = __app.w, s = __app.cam.scale; for (let k = 0; T && k < T.drawn(); k++) { const o = T.at(k); if (o.kind !== 'ship') continue; out.boats++; if (!W.waterDrawnAt(w, o.x, o.y, s, 3 / s)) { out.lane++; out.at.push(['traffic', Math.round(o.x), Math.round(o.y)]); } } }"
                        " window.__BC = out; })"),
                 ("until", "!!window.__BC", 600000)],

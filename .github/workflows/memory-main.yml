@@ -22,7 +22,7 @@ env:
 jobs:
   measure:
     name: memory main ${{ matrix.part }}
-    runs-on: ${{ vars.CI_RUNNER == 'mac' && fromJSON('["self-hosted","macOS","ARM64","vnciv"]') || fromJSON('["ubuntu-latest"]') }}
+    runs-on: ${{ vars.CI_RUNNER == 'mac' && fromJSON('["self-hosted","macOS","ARM64","vnciv"]') || vars.CI_RUNNER == 'ubuntu-x64' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-24.04-arm"]') }}
     timeout-minutes: 30
     strategy:
       matrix:
@@ -58,7 +58,7 @@ jobs:
         continue-on-error: true  # (the key exists after the first push with this version)
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PW }}
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ env.PW }}
       - name: perf_heap on main
         env:
           PART: ${{ matrix.part }}
@@ -85,7 +85,7 @@ jobs:
           path: mem-main
       - id: k
         env:
-          CI_RUNNER_OS: ${{ vars.CI_RUNNER == 'mac' && 'macOS' || 'Linux' }}
+          CI_RUNNER_OS: ${{ vars.CI_RUNNER == 'mac' && 'macOS' || vars.CI_RUNNER == 'ubuntu-x64' && 'Linux' || 'Linux-ARM64' }}
         run: |
           echo "key=$(python3 tools/ci_memory.py key "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
           echo "hist=$(python3 tools/ci_memory.py histkey)" >> "$GITHUB_OUTPUT"

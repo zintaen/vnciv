@@ -45,7 +45,7 @@ CHECKS = [
     # trackpad stream (small deltas, momentum, stop) over the cached map's symbol-scale stamps (icons, trees past
     # GROW_RPX), which no longer grow with the scaled bitmap and shrink back at the settle (main.js drawSymbols)
     *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp,
-           steps=[DAY, ("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
+           steps=[DAY, ("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}', countKept: false }})); window.__ZC = R; }})"),
                   ("until", "!!window.__ZC", 120000)],
            expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
       for how, path, url, vp, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), [0.9, 3], 0),

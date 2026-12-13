@@ -18,7 +18,7 @@ _RUN = ("(async () => { const G = __game, w = G.world, gl = w.renderer.getContex
         " const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;"
         " const low = () => { G.render(); const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); let s = 0, n = 0;"
         "   for (let y = 0; y < Math.floor(H * 0.45); y += 2) for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; s += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]; n++; } return s / n; };"
-        " G.look?.force('real'); G.setHour(15); G.pitch = 0.16; G.dist = 7; G.camD = 7; G.yaw = -0.4; step(45); await T(600); step(3);"
+        " G.look?.force('real'); G.setHour(15); G.pitch = 0.16; G.dist = 7; G.camD = 7; G.yaw = -0.4; step(45, 0); await T(600); step(3, 1);"
         " const p0 = C.position.clone(), q0 = C.quaternion.clone(), out = [];"
         " for (const extra of [0, 1]) {"
         "   C.position.copy(p0).y += 200; C.quaternion.copy(q0); C.updateMatrixWorld(); G.render(); G.render(); for (let i = 0; i < extra; i++) G.render();"

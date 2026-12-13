@@ -104,15 +104,25 @@ class Memory(unittest.TestCase):
         try:
             os.environ["CI_RUNNER_OS"] = "Linux"
             k_lin = ci_memory.key("abc123")
+            os.environ["CI_RUNNER_OS"] = "Linux-ARM64"
+            k_arm = ci_memory.key("abc123")
             os.environ["CI_RUNNER_OS"] = "macOS"
             k_mac = ci_memory.key("abc123")
-            self.assertNotEqual(k_lin, k_mac)
+            self.assertEqual(len({k_lin, k_arm, k_mac}), 3)
             self.assertNotEqual(k_lin, ci_memory.key("def456"))
         finally:
             if prev is None:
                 os.environ.pop("CI_RUNNER_OS", None)
             else:
                 os.environ["CI_RUNNER_OS"] = prev
+
+    def test_playwright_cache_keys_include_arch(self):
+        for wf in ("gates.yml", "memory-main.yml"):
+            txt = (ROOT / ".github/workflows" / wf).read_text()
+            keys = [ln.strip() for ln in txt.splitlines() if "playwright-" in ln and "key:" in ln]
+            self.assertTrue(keys, wf)
+            for k in keys:
+                self.assertIn("${{ runner.arch }}", k, f"{wf}: {k}")
 
     def test_free_port(self):
         p = ci_memory._free_port()

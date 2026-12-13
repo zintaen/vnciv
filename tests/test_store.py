@@ -191,6 +191,33 @@ class WebBinariesTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 store.web_pull(root, get=lambda u: b"tampered")
 
+    def test_web_cache_and_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "tree"
+            cache = Path(d) / "cache"
+            (root / "data").mkdir(parents=True)
+            big = root / "web/assets/game/big.glb.gz"
+            big.parent.mkdir(parents=True)
+            body = os.urandom(store.WEB_MIN + 7)
+            big.write_bytes(body)
+            store.web_scan(root, files=["web/assets/game/big.glb.gz"])
+            k1 = store.web_key(root)
+            self.assertEqual(len(k1), 16)
+            self.assertEqual(store.web_key(root), k1)
+            prev = os.environ.get("VNCIV_STORE_CACHE")
+            os.environ["VNCIV_STORE_CACHE"] = str(cache)
+            try:
+                self.assertEqual(store.web_pull(root, get=lambda u: self.fail("should populate cache from disk")), 0)
+                big.unlink()
+                # Cache hit populates without network
+                self.assertEqual(store.web_pull(root, get=lambda u: self.fail("should hit VNCIV_STORE_CACHE")), 1)
+                self.assertEqual(big.read_bytes(), body)
+            finally:
+                if prev is None:
+                    os.environ.pop("VNCIV_STORE_CACHE", None)
+                else:
+                    os.environ["VNCIV_STORE_CACHE"] = prev
+
     def test_scan_disk_gitignore_and_prune(self):
         """Auto web_scan discovers .gitignore'd >= WEB_MIN files on disk, keeps R2-stripped .gitignore entries, and prunes obsolete deleted ones."""
         with tempfile.TemporaryDirectory() as d:

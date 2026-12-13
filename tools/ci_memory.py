@@ -25,9 +25,11 @@ also to $GITHUB_STEP_SUMMARY, with where main's figures came from (--baseline).
 import json
 import os
 import re
+import socket
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -49,7 +51,7 @@ def key(main_sha, root=Path(__file__).resolve().parent.parent, prefix="memory-ma
     import hashlib
     sys.path.insert(0, str(root / "tools"))
     from regress.runner import checks
-    h = hashlib.sha256(os.environ.get("PW", "").encode())
+    h = hashlib.sha256((os.environ.get("PW", "") + "\0" + os.environ.get("CI_RUNNER_OS", "")).encode())
     for f in KEYED:
         h.update((root / f).read_bytes())
     h.update(json.dumps([[c["name"], c["cmd"]] for c in checks() if c.get("cmd") and "perf_heap" in c["cmd"][0]]).encode())
@@ -83,18 +85,45 @@ def journeys(out, rc):
     return runs, budget, err
 
 
+def _free_port():
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        if port != 8787:
+            return port
+
+
+def _start_server(tree):
+    lock_path = Path(tempfile.gettempdir()) / "vnciv-ci-mem-port.lock"
+    with open(lock_path, "w") as lf:
+        try:
+            import fcntl
+            fcntl.flock(lf, fcntl.LOCK_EX)
+        except ImportError:
+            pass
+        port = _free_port()
+        srv = subprocess.Popen([sys.executable, "-m", "pipeline", "serve", str(port)], cwd=tree, stdout=subprocess.DEVNULL)
+        for _ in range(120):
+            if srv.poll() is not None:
+                port = _free_port()
+                srv = subprocess.Popen([sys.executable, "-m", "pipeline", "serve", str(port)], cwd=tree, stdout=subprocess.DEVNULL)
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/index.html", timeout=5).close()
+                return srv, port
+            except OSError:
+                time.sleep(0.2)
+    srv.terminate()
+    raise RuntimeError(f"pipeline serve did not start on port {port}")
+
+
 def measure(head, tree, out_path, runs=None, part="0/1"):
     sys.path.insert(0, str(head / "tools"))
     from regress.runner import checks
     k, K = map(int, part.split("/"))
     res = {}
-    srv = subprocess.Popen([sys.executable, "-m", "pipeline", "serve", str(PORT)], cwd=tree, stdout=subprocess.DEVNULL)
-    for _ in range(120):
-        try:
-            urllib.request.urlopen(f"http://127.0.0.1:{PORT}/index.html", timeout=5)
-            break
-        except OSError:
-            time.sleep(1)
+    srv, port = _start_server(tree)
+    base = f"http://127.0.0.1:{port}/"
     try:
         for c in (x for x in checks() if x.get("cmd") and "perf_heap" in x["cmd"][0]):
             args, own = list(c["cmd"][1:]), 1
@@ -108,7 +137,7 @@ def measure(head, tree, out_path, runs=None, part="0/1"):
             rec = res[c["name"]] = {"runs": [], "budget": None, "err": None, "s": 0}
             for j in mine:
                 t = time.time()
-                p = subprocess.run([sys.executable, str(head / c["cmd"][0]), f"http://127.0.0.1:{PORT}/", *args, "--runs", "1"], cwd=head,
+                p = subprocess.run([sys.executable, str(head / c["cmd"][0]), base, *args, "--runs", "1"], cwd=head,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=3600)
                 print(f"--- {c['name']} journey {j + 1}/{n}\n{p.stdout}", flush=True)
                 got, budget, err = journeys(p.stdout, p.returncode)

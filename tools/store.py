@@ -41,9 +41,11 @@ import hashlib
 import hmac
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -583,21 +585,97 @@ def web_verify(root: Path = ROOT) -> list[str]:
     return bad
 
 
+def _cache_dir() -> Path | None:
+    d = os.environ.get("VNCIV_STORE_CACHE", "").strip()
+    return Path(d) if d else None
+
+
+def _cache_get(sha: str, dest: Path, expected_bytes: int | None = None) -> bool:
+    c = _cache_dir()
+    if not c:
+        return False
+    src = c / sha[:2] / sha
+    try:
+        st = src.stat()
+    except OSError:
+        return False
+    if not src.is_file() or (expected_bytes is not None and st.st_size != expected_bytes):
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f"{dest.name}.part.{os.getpid()}.{threading.get_ident()}")
+    try:
+        try:
+            os.link(src, tmp)
+        except OSError:
+            shutil.copy2(src, tmp)
+        tmp.replace(dest)
+        return True
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _cache_put(sha: str, src: Path) -> None:
+    c = _cache_dir()
+    if not c:
+        return
+    dst = c / sha[:2] / sha
+    if dst.exists():
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".{sha}.tmp.{os.getpid()}.{threading.get_ident()}")
+    try:
+        try:
+            os.link(src, tmp)
+        except OSError:
+            shutil.copy2(src, tmp)
+        tmp.replace(dst)
+    except OSError:
+        pass
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def web_key(root: Path = ROOT) -> str:
+    man = load_web(root).get("files", {})
+    raw = "\n".join(f"{rel}:{man[rel]['sha256']}" for rel in sorted(man))
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+
 def web_pull(root: Path = ROOT, get=fetch) -> int:
-    """Put every listed web binary in place; a local file with the right hash is left alone (no network)."""
-    man, n = load_web(root), 0
-    for rel, e in man.get("files", {}).items():
+    """Put every listed web binary in place; a local file (or VNCIV_STORE_CACHE entry) with the right hash is left alone."""
+    man = load_web(root)
+    files = man.get("files", {})
+    todo = []
+    cached = 0
+    for rel, e in files.items():
         p = root / rel
         if p.is_file() and p.stat().st_size == e["bytes"] and sha256_file(p) == e["sha256"]:
+            _cache_put(e["sha256"], p)
             continue
+        if _cache_get(e["sha256"], p, e["bytes"]):
+            cached += 1
+            continue
+        todo.append((rel, e, p))
+
+    def pull_one(item):
+        rel, e, p = item
         b = get(man["cdn"] + e["name"])
         if b is None or hashlib.sha256(b).hexdigest() != e["sha256"]:
-            sys.exit(f"pull --web: {rel}: the CDN copy {man['cdn']}{e['name']} is {'missing' if b is None else 'different'}")
+            raise SystemExit(f"pull --web: {rel}: the CDN copy {man['cdn']}{e['name']} is {'missing' if b is None else 'different'}")
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b)
-        n += 1
-    print(f"pull --web: {n} fetched, {len(man.get('files', {})) - n} already in place")
-    return n
+        _cache_put(e["sha256"], p)
+
+    if todo:
+        if get is fetch and len(todo) > 1:
+            with cf.ThreadPoolExecutor(8) as ex:
+                list(ex.map(pull_one, todo))
+        else:
+            for item in todo:
+                pull_one(item)
+    n = len(todo)
+    print(f"pull --web: {n} fetched, {cached} cached, {len(files) - n - cached} already in place")
+    return n + cached
 
 
 def dev_archives(root: Path = ROOT) -> list[dict]:
@@ -620,11 +698,17 @@ def dev_archives(root: Path = ROOT) -> list[dict]:
 
 
 def dev_pull(root: Path = ROOT) -> int:
-    """Put every tile archive at web/<dev_url> from the CDN (streamed, hash-checked); a matching file is left alone."""
+    """Put every tile archive at web/<dev_url> from the CDN (or VNCIV_STORE_CACHE); a matching file is left alone."""
     n = 0
+    cached = 0
     for a in dev_archives(root):
         p = root / "web" / a["dev_url"]
         if p.is_file() and p.stat().st_size == a.get("bytes", p.stat().st_size) and sha256_file(p) == a["sha256"]:
+            _cache_put(a["sha256"], p)
+            continue
+        if _cache_get(a["sha256"], p, a.get("bytes")):
+            cached += 1
+            print(f"pull --dev: {a['dev_url']} (cached, {p.stat().st_size >> 20} MB)", flush=True)
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".part")
@@ -642,10 +726,11 @@ def dev_pull(root: Path = ROOT) -> int:
             tmp.unlink()
             sys.exit(f"pull --dev: {a['url']} does not match its sha256 in the manifest")
         tmp.replace(p)
+        _cache_put(a["sha256"], p)
         n += 1
         print(f"pull --dev: {a['dev_url']} ({p.stat().st_size >> 20} MB)", flush=True)
-    print(f"pull --dev: {n} fetched, {len(dev_archives(root)) - n} already in place")
-    return n
+    print(f"pull --dev: {n} fetched, {cached} cached, {len(dev_archives(root)) - n - cached} already in place")
+    return n + cached
 
 
 def main(argv):
@@ -670,6 +755,8 @@ def main(argv):
         sys.exit(1 if bad else 0)
     elif cmd == "pull" and "--web" in args:
         web_pull()
+    elif cmd == "web-key":
+        print(web_key())
     elif cmd == "pull" and "--dev" in args:
         dev_pull()
     elif cmd == "dev-key":

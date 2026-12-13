@@ -36,14 +36,19 @@ env:
 
 jobs:
   plan:
-    name: plan (draft, changed files, main's memory figures)
+    name: plan (draft, changed files, runner, main's memory figures)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       heavy: ${{ steps.p.outputs.heavy }}
+      scope: ${{ steps.p.outputs.scope }}
+      run_3d: ${{ steps.p.outputs.run_3d }}
       checks: ${{ steps.p.outputs.checks }}
       main: ${{ steps.p.outputs.main }}
       key: ${{ steps.p.outputs.key }}
+      runner: ${{ steps.p.outputs.runner }}
+      runner_os: ${{ steps.p.outputs.runner_os }}
+      shards: ${{ steps.p.outputs.shards }}
       cached: ${{ steps.c.outputs.cache-hit == 'true' }}
       trees: ${{ steps.c.outputs.cache-hit == 'true' && '["head"]' || '["head", "main"]' }}
     steps:
@@ -55,19 +60,39 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           DRAFT: ${{ github.event.pull_request.draft }}
+          USE_MAC: ${{ vars.CI_RUNNER == 'mac' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo != null && !github.event.pull_request.head.repo.fork && github.event.pull_request.head.repo.full_name == github.repository)) }}
         run: |
           if [ "$EVENT" = pull_request ]; then
             main=$(git rev-parse HEAD^1)
-            heavy=$(git diff --name-only HEAD^1 HEAD | python3 tools/ci_changes.py)
+            scope=$(git diff --name-only HEAD^1 HEAD | python3 tools/ci_changes.py --scope)
             # a draft: the checks files it adds or changes (diff against main's commit), comma-separated (REGRESS_FILES)
-            [ "$DRAFT" = true ] && heavy=false && checks=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- 'tools/regress/checks/*.py' | xargs -rn1 basename | paste -sd, -)
+            [ "$DRAFT" = true ] && scope=none && checks=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD -- 'tools/regress/checks/*.py' | xargs -rn1 basename | paste -sd, -)
           else
-            main=$(git ls-remote origin refs/heads/main | cut -f1); heavy=true
+            main=$(git ls-remote origin refs/heads/main | cut -f1); scope=all
           fi
-          echo "main $main, heavy gates: $heavy (draft: ${DRAFT:-n/a}), draft's checks files: ${checks:-none}"
-          { echo "heavy=$heavy"; echo "checks=$checks"; echo "main=$main"; echo "key=$(python3 tools/ci_memory.py key "$main")"; } >> "$GITHUB_OUTPUT"
+          [ "$scope" = none ] && heavy=false || heavy=true
+          case "$scope" in 3d|all) run_3d=true ;; *) run_3d=false ;; esac
+          if [ "$USE_MAC" = true ]; then
+            runner='["self-hosted","macOS","ARM64","vnciv"]'; runner_os=macOS
+            shards='["0/4","1/4","2/4","3/4"]'
+          else
+            runner='["ubuntu-latest"]'; runner_os=Linux
+            case "$scope" in 2d|3d) shards='["0/8","1/8","2/8","3/8","4/8","5/8","6/8","7/8"]' ;; *) shards='["0/16","1/16","2/16","3/16","4/16","5/16","6/16","7/16","8/16","9/16","10/16","11/16","12/16","13/16","14/16","15/16"]' ;; esac
+          fi
+          echo "main $main, scope: $scope, heavy: $heavy, 3d: $run_3d, runner: $runner_os (draft: ${DRAFT:-n/a}), draft's checks: ${checks:-none}"
+          {
+            echo "heavy=$heavy"
+            echo "scope=$scope"
+            echo "run_3d=$run_3d"
+            echo "checks=$checks"
+            echo "main=$main"
+            echo "runner=$runner"
+            echo "runner_os=$runner_os"
+            echo "shards=$shards"
+            echo "key=$(CI_RUNNER_OS="$runner_os" python3 tools/ci_memory.py key "$main")"
+          } >> "$GITHUB_OUTPUT"
       - id: c
-        if: steps.p.outputs.heavy == 'true'
+        if: steps.p.outputs.run_3d == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: mem-main
@@ -186,7 +211,7 @@ jobs:
   validate-world:
     name: validate_world (full)
     needs: plan
-    if: needs.plan.outputs.heavy == 'true'
+    if: needs.plan.outputs.run_3d == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -242,39 +267,38 @@ jobs:
     name: regress ${{ matrix.shard }}
     needs: plan
     if: needs.plan.outputs.heavy == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), balanced over the
-        # shards (REGRESS_SHARD, tools/regress/runner.py shard: longest first onto the least-loaded shard by
-        # tools/regress/timings.json; refresh it with tools/regress/timings.py): ~235 min of checks (run 48245520793,
-        # after 260-262 drew only their last frames), ~14.7 min a shard over 16, so a retry of the longest check
-        # (~9 min) stays inside the 25 min limit. 16, not 14: ~20 jobs run at once, the other 10 jobs hold slots for
-        # their first 0.3-6 min, so 9 shards start late either way; 14 shards finish ~1 min later (each 2.1 min longer). A failed check runs once more
-        # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
-        # the regress-flakes-* artifact) for the loops to harden; one listed in
-        # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
-        shard: ["0/16", "1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16"]
+        # every check in the active scope (REGRESS_SCOPE: all, 2d, or 3d), balanced over the shards (REGRESS_SHARD,
+        # tools/regress/runner.py shard: longest first onto the least-loaded shard by tools/regress/timings.json). A failed
+        # check runs once more and fails the gate only if it fails twice; every first-try failure goes to the flake report.
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: runner.os != 'macOS'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: python3 tools/store.py pull --web
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: runner.os != 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ env.PW }}
       - run: sh tools/ci_browser.sh
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: runner.os != 'macOS'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       # no web/dev archives here: the test server relays the tile archives from the tiles CDN (pipeline/__main__.py)
       - name: Regress (the memory checks run in the memory job)
         env:
+          REGRESS_SCOPE: ${{ needs.plan.outputs.scope }}
           REGRESS_SHARD: ${{ matrix.shard }}
+          REGRESS_BASE: http://127.0.0.1:0/
           REGRESS_NO_CMD: "1"
           REGRESS_RETRY: "1"
           REGRESS_FLAKES: regress-flakes.json
@@ -292,25 +316,29 @@ jobs:
     needs: plan
     # a draft that adds or changes tools/regress/checks/*.py runs those files' checks, as a shard does (retry once)
     if: needs.plan.outputs.checks != ''
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: runner.os != 'macOS'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - run: python3 tools/store.py pull --web
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: runner.os != 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ env.PW }}
       - run: sh tools/ci_browser.sh
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: runner.os != 'macOS'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
       - name: Regress (the changed checks files)
         env:
           REGRESS_FILES: ${{ needs.plan.outputs.checks }}
+          REGRESS_BASE: http://127.0.0.1:0/
           REGRESS_NO_CMD: "1"
           REGRESS_RETRY: "1"
           REGRESS_FLAKES: regress-flakes.json
@@ -326,8 +354,8 @@ jobs:
   memory:
     name: memory ${{ matrix.tree }} ${{ matrix.part }}
     needs: plan
-    if: needs.plan.outputs.heavy == 'true'
-    runs-on: ubuntu-latest
+    if: needs.plan.outputs.run_3d == 'true'
+    runs-on: ${{ fromJSON(needs.plan.outputs.runner) }}
     timeout-minutes: 30  # (one journey of each path: direct entry ~6-9 min on a runner, from the map ~2)
     strategy:
       fail-fast: false
@@ -348,7 +376,8 @@ jobs:
           persist-credentials: false
           ref: ${{ needs.plan.outputs.main }}
           path: .main
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: runner.os != 'macOS'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: The tree to measure
         id: t
         run: echo "dir=$([ '${{ matrix.tree }}' = main ] && echo .main || echo .)" >> "$GITHUB_OUTPUT"
@@ -359,8 +388,10 @@ jobs:
           python3 -c "from pipeline.build.pack import ensure; ensure()"
       # (main's pipeline serve may not relay the archives from the CDN yet: its tree gets local copies)
       - id: dev
+        if: runner.os != 'macOS'
         run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: runner.os != 'macOS'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             web/dev/h3
@@ -374,7 +405,16 @@ jobs:
         run: |
           python3 tools/store.py pull --dev
           if [ "$DIR" != . ]; then
-            mkdir -p "$DIR/web/dev" && cp -al web/dev/h3 web/dev/game web/dev/country web/dev/streets "$DIR/web/dev/"
+            python3 -c "import os, shutil; from pathlib import Path
+          dst = Path(os.environ['DIR']) / 'web/dev'
+          for d in ('h3', 'game', 'country', 'streets'):
+            src = Path('web/dev') / d
+            for p in src.rglob('*'):
+              if p.is_file():
+                t = dst / d / p.relative_to(src); t.parent.mkdir(parents=True, exist_ok=True)
+                if not t.exists():
+                  try: os.link(p, t)
+                  except OSError: shutil.copy2(p, t)"
             python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import store; store.dev_pull(Path('$DIR').resolve())"
           fi
       - run: sh tools/ci_browser.sh
@@ -393,7 +433,7 @@ jobs:
   memory-compare:
     name: memory (head vs main)
     needs: [plan, memory]
-    if: needs.plan.outputs.heavy == 'true'
+    if: needs.plan.outputs.run_3d == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -413,6 +453,8 @@ jobs:
           fail-on-cache-miss: true
       # main's churn history (memory-main.yml): churn is judged against the median of main's recent measurements
       - id: h
+        env:
+          CI_RUNNER_OS: ${{ needs.plan.outputs.runner_os }}
         run: echo "hist=$(python3 tools/ci_memory.py histkey)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -447,15 +489,20 @@ jobs:
         env:
           PLAN: ${{ needs.plan.result }}
           HEAVY: ${{ needs.plan.outputs.heavy }}
+          SCOPE: ${{ needs.plan.outputs.scope }}
+          RUN_3D: ${{ needs.plan.outputs.run_3d }}
           LIGHT: ${{ needs.unit.result }} ${{ needs.i18n.result }} ${{ needs.build.result }} ${{ needs.data.result }} ${{ needs.accuracy.result }}
-          HEAVY_RESULTS: ${{ needs.validate-world.result }} ${{ needs.regress.result }} ${{ needs.memory.result }} ${{ needs.memory-compare.result }}
+          REGRESS: ${{ needs.regress.result }}
+          THREE_D_RESULTS: ${{ needs.validate-world.result }} ${{ needs.memory.result }} ${{ needs.memory-compare.result }}
           CHECKS: ${{ needs.plan.outputs.checks }}
           DRAFT_REGRESS: ${{ needs.regress-draft.result }}
         run: |
-          echo "plan $PLAN (heavy gates: $HEAVY); fast gates: $LIGHT; heavy gates: $HEAVY_RESULTS; draft's checks ($CHECKS): $DRAFT_REGRESS"
+          : "${RUN_3D:=$HEAVY}" "${REGRESS:=${HEAVY_RESULTS:-}}"
+          echo "plan $PLAN (heavy: $HEAVY, scope: ${SCOPE:-all}, 3d: $RUN_3D); fast gates: $LIGHT; regress: $REGRESS; 3d gates: $THREE_D_RESULTS; draft's checks ($CHECKS): $DRAFT_REGRESS"
           [ "$PLAN" = success ] || exit 1
           for r in $LIGHT; do [ "$r" = success ] || exit 1; done
           # (skipped only when the plan said so: a draft or docs only; a skip from a failed need fails here)
-          for r in $HEAVY_RESULTS; do [ "$r" = success ] || { [ "$HEAVY" = false ] && [ "$r" = skipped ]; } || exit 1; done
+          for r in $REGRESS; do [ "$r" = success ] || { [ "$HEAVY" = false ] && [ "$r" = skipped ]; } || exit 1; done
+          for r in $THREE_D_RESULTS; do [ "$r" = success ] || { [ "$RUN_3D" = false ] && [ "$r" = skipped ]; } || exit 1; done
           # (skipped only when the plan listed no checks file: not a draft, or a draft that touches none)
           [ "$DRAFT_REGRESS" = success ] || { [ -z "$CHECKS" ] && [ "$DRAFT_REGRESS" = skipped ]; } || exit 1

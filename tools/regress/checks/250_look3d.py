@@ -9,17 +9,20 @@ _LOADED = ("until", "window.__game && __game.world && document.querySelector('.g
 _REST = ("(() => { const G = __game, c = G.world.camera, g = G.world.surface(G.px, G.py);"
          " return [Math.round(Math.hypot(c.position.x - G.px, -c.position.z - G.py) * 100) / 100, Math.round((c.position.y - g) * 100) / 100, Math.round(c.fov * 10) / 10]; })()")
 _K = "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true }));"
+_MOVE = (_K + " (() => { const G = __game; G.yaw = G.ph; dispatchEvent(new Event('blur')); let ts = performance.now() / 1000;"
+         " const stepTo = (f) => { for (let i = 0; i < 150 && !f(); i++) G.update(1 / 30, (ts += 1 / 30)); };"
+         " __k('keydown', 'w'); stepTo(() => Math.hypot(...G.vel) > 4.6); window.__w = Math.round(Math.hypot(...G.vel) * 100) / 100;"
+         " __k('keydown', 'Shift'); stepTo(() => Math.hypot(...G.vel) > 9.2 && G.world.camera.fov > 56.6);"
+         " window.__rn = [Math.round(Math.hypot(...G.vel) * 100) / 100, Math.round(G.world.camera.fov * 10) / 10];"
+         " __k('keyup', 'w'); __k('keyup', 'Shift'); const p0 = [G.px, G.py]; stepTo(() => Math.hypot(...G.vel) === 0);"
+         " window.__st = Math.round(Math.hypot(G.px - p0[0], G.py - p0[1]) * 100) / 100; dispatchEvent(new Event('focus')); })()")
 CHECKS = [
     dict(name="look3d: the camera rides 5 m behind and 2.3 m up; walk 4.7 m/s, run 9.3 m/s with a wider view; a stop within 1 m; the 60 fps choice",
          url="#game=hn", ready="!!window.__app", init=_SAVE,
          steps=[_LOADED, ("wait", 2500, "the player's first view after the load"),
                 ("save", "rest", _REST),
-                ("js", _K + " __game.yaw = __game.ph; __k('keydown', 'w')"), ("until", "Math.hypot(...__game.vel) > 4.6", 45000),
-                ("save", "walk", "Math.round(Math.hypot(...__game.vel) * 100) / 100"),
-                ("js", "__k('keydown', 'Shift')"), ("until", "Math.hypot(...__game.vel) > 9.2 && __game.world.camera.fov > 56.5", 45000),
-                ("save", "run", "[Math.round(Math.hypot(...__game.vel) * 100) / 100, Math.round(__game.world.camera.fov * 10) / 10]"),
-                ("js", "__k('keyup', 'w'); __k('keyup', 'Shift'); window.__p0 = [__game.px, __game.py]"), ("until", "Math.hypot(...__game.vel) === 0", 45000),
-                ("save", "stop", "Math.round(Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) * 100) / 100"),
+                ("js", _MOVE),
+                ("save", "walk", "__w"), ("save", "run", "__rn"), ("save", "stop", "__st"),
                 ("js", "__game.panel(true); __game.renderTab('display'); const b = document.querySelector('.gm-tabbody [name=fps]'); b.value = '60'; b.dispatchEvent(new Event('change')); __game.panel(false)"),
                 ("save", "fps", "[Math.round(__game.frameMs * 10) / 10, localStorage.getItem('vnciv-game-fps')]"),
                 ("js", "localStorage.removeItem('vnciv-game-fps'); __game.exit()"), ("wait", 800, TEARDOWN)],
@@ -38,8 +41,8 @@ _PANEL = ("(async () => { const G = __game, T = (ms) => new Promise((ok) => setT
           " document.querySelector('.gm-tab[data-tab=fixture]').click(); const fx = !!document.querySelector('.gm-tabbody .fx-tab');"
           " document.querySelector('.gm-tab[data-tab=controls]').click(); document.querySelector('[data-rebind=forward]').click(); k('keydown', 'i'); k('keyup', 'i');"
           " const cap = document.querySelector('[data-rebind=forward]').textContent; document.querySelector('.gm-gear').click(); await T(200);"
-          " const walk = async (key) => { const p = [G.px, G.py], d = () => Math.hypot(G.px - p[0], G.py - p[1]); G.canvas.focus(); k('keydown', key); for (let i = 0; i < 40 && d() < 1.5; i++) await T(200); k('keyup', key); await T(600); return Math.round(d() * 10) / 10; }; /* (held until 1.5 m or 8 s: CI's slow frames run the game slower than the clock) */"
-          " const byI = await walk('i'), byW = await walk('w');"
+          " const walk = (key) => { const p = [G.px, G.py], d = () => Math.hypot(G.px - p[0], G.py - p[1]); G.canvas.focus(); dispatchEvent(new Event('blur')); let ts = performance.now() / 1000; k('keydown', key); for (let i = 0; i < 60 && d() < 1.5; i++) G.update(1 / 30, (ts += 1 / 30)); k('keyup', key); for (let i = 0; i < 15; i++) G.update(1 / 30, (ts += 1 / 30)); dispatchEvent(new Event('focus')); return Math.round(d() * 10) / 10; };"
+          " const byI = walk('i'), byW = walk('w');"
           " document.querySelector('.gm-gear').click(); document.querySelector('[data-resetkeys]').click(); const back = document.querySelector('[data-rebind=forward]').textContent;"
           " document.querySelector('.gm-tab[data-tab=display]').click(); const v = document.querySelector('.gm-tabbody [name=view]'); v.value = 'cinema'; v.dispatchEvent(new Event('change'));"
           " const fov = G.fov; /* (the view's field of view; the camera eases to it) */ v.value = 'explore'; v.dispatchEvent(new Event('change')); document.querySelector('.gm-gear').click();"

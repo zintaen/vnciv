@@ -4,6 +4,15 @@
 # some runs. Otherwise security.ubuntu.com times out for hours on some runners (apt exit 100, "Could not wait for server
 # fd"), so apt retries each file; if the packages still fail, Chromium is installed alone (the runner image already has
 # its libraries, and some fonts) with a warning in the log.
+if [ "$(uname -s)" = "Darwin" ]; then
+  if uv run --no-project --with "$PW" python -c \
+    "from playwright.sync_api import sync_playwright as s; p = s().start(); p.chromium.launch().close(); p.stop()" 2>/dev/null; then
+    echo "Chromium launches (macOS cache)"
+    exit 0
+  fi
+  uv run --no-project --with "$PW" playwright install chromium
+  exit $?
+fi
 if [ -d "$HOME/.cache/ms-playwright" ] && uv run --no-project --with "$PW" python -c \
   "from playwright.sync_api import sync_playwright as s; p = s().start(); p.chromium.launch().close(); p.stop()"; then
   echo "Chromium from the cache launches: no apt"

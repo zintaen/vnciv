@@ -217,7 +217,7 @@ class Session {
     if (this.renderer && this.world?.renderer === this.renderer) keepPrograms(this.renderer);
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
-    this.bubbles = []; this.world = null; this.C = null; this.near = null;
+    this.bubbles = []; this.world = null; this.C = null; this.near = null; this._rekind = null;
   }
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
@@ -278,9 +278,11 @@ class Session {
     await idleTurn();
     if (S !== this) return false;
     this.C = C; this.cityId = id;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier });
+    let lifeMod = null, lifeVm = null;
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
+    this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
@@ -347,19 +349,28 @@ class Session {
     const w = this.world; // after the first frames: the late packs, textures, the country layer — outside rAF turns
     const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const stop = () => this.world !== w || S !== this;
-    afterFrame().then(() => afterFrame()).then(async () => {
+    afterFrame().then(async () => {
       if (stop()) return;
-      if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (explicit clean pref only; avoids 3+ s SwiftShader stall)
-      let A = null, packs = [];
+      let A = null, packs = [], anP = null;
       try {
         A = await kitA;
+        if (stop()) return;
         const order = { animals: 0, vehicles: 1, trees: 2, people: 3, boats: 4 };
         packs = late.filter((p) => p !== "boats" || C.rivers?.length).sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9));
         if (packs[0] === "animals") {
-          await A.loadPack("animals"); // tiny 182 KB (0 images): load before w.late() queues landmarks/LODs
+          anP = A.loadPack("animals", { priority: 4 }); // after frame 1 (stays lazy); prio 4 avoids background starvation
+          packs = packs.slice(1);
+        }
+      } catch (e) { console.warn("game: late kit", e); }
+      await afterFrame();
+      if (stop()) return;
+      if (gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (explicit clean pref only; avoids 3+ s SwiftShader stall)
+      try {
+        if (anP) {
+          await anP; // tiny 182 KB (0 images): load and pose before w.late() queues landmarks/LODs
           if (stop()) return;
           w.kitLife();
-          packs = packs.slice(1);
+          w.tick((Date.now() / 1000) % 86400);
         }
       } catch (e) { console.warn("game: late kit", e); }
       if (stop()) return;
@@ -764,7 +775,15 @@ class Session {
   /** The fixed hour, or null (the clock). */
   fixedHour() { return this.hour; }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
-  setHour(h) { this.hour = h == null ? null : +h; if (this.world) { this.setDay(); this.live?.life?.rekind?.(this.hourMs()); } }
+  setHour(h) {
+    this.hour = h == null ? null : +h;
+    if (this.world) {
+      this.setDay();
+      if (this.live?.life) this.live.life.rekind?.(this.hourMs());
+      else this._rekind?.(this.hourMs());
+      this.world.tick((Date.now() / 1000) % 86400);
+    }
+  }
   /** The time the scene's life follows: now, or today at the fixed hour (Vietnam time). */
   hourMs() { const now = Date.now(); return this.hour == null ? null : now - ((now + VN_MS) % 864e5) + this.hour * 3.6e6; }
   setDay() {

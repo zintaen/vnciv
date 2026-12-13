@@ -462,17 +462,21 @@ export async function parsePack(buf, surf = false) {
 
 /** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). Only the
  * pack's base level comes (LOD0): coarser levels are fetched per level when an
- * instance first needs one (needLevel), never all up front. */
-export function loadPack(pack) {
+ * instance first needs one (needLevel), never all up front.
+ * @param {string} pack
+ * @param {{priority?: number}} [opts]
+ */
+export function loadPack(pack, opts = undefined) {
   if (!packs.has(pack)) {
-    const epoch = currentPackEpoch();
+    const isLm = pack.startsWith("lma-");
+    const prio = typeof opts?.priority === "number" ? opts.priority : (isLm ? 2 : 3);
+    const epoch = isLm ? currentPackEpoch() : 0;
     packs.set(pack, (async () => {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
       const man = await lodTable();
       const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
       for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
-      const isLm = pack.startsWith("lma-");
       return withPackSlot(async () => {
         const r = await E().fetch(url(p.file));
         if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
@@ -484,7 +488,7 @@ export function loadPack(pack) {
         free(buf);
         for (const [n, g] of m) ready.set(n, g);
         return m;
-      }, isLm ? 2 : 3, epoch);
+      }, prio, epoch);
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
@@ -521,7 +525,7 @@ export const levelsIdle = async () => { let n; do { n = levelP.size; await Promi
 export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
 
 async function loadLevel(pack, f, lv) {
-  const isLm = pack.startsWith("lma-"), epoch = currentPackEpoch();
+  const isLm = pack.startsWith("lma-"), epoch = isLm ? currentPackEpoch() : 0;
   return withPackSlot(async () => {
     const r = await E().fetch(url(f));
     if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);

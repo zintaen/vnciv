@@ -243,7 +243,7 @@ for (const sheet of A.TRIM_SHEETS) {
   assert.equal(ts.orm.colorSpace, LinearSRGBColorSpace);
 }
 assert.equal(typeof A.setAssetTier, "function", "setAssetTier exported");
-// Epoch-FIFO pack queue: same-epoch FIFO, newer-epoch preemption at equal priority, non-lma pack/level prio 3 > lma prio 2
+// Epoch-FIFO for lma-* landmarks (newer-epoch preemption), strict FIFO for non-lma packs/levels (prio 3), explicit prio > 3
 {
   const seen = [], gates = [];
   A.configure({
@@ -273,12 +273,18 @@ assert.equal(typeof A.setAssetTier, "function", "setAssetTier exported");
   assert.equal(A.needLevel("street_lamp", 1), false);
   const qAn = A.loadPack("animals");
   await micro();
+  await new Promise((r) => setTimeout(r, 0)); // next macrotask -> non-lma keeps epoch 0 (FIFO after animals)
+  const qBoat = A.loadPack("boats");
+  const qUrgent = A.loadPack("vehicles", { priority: 4 });
+  await micro();
   assert.equal(gates.length, 2, "two slots held busy while queue forms");
   for (const r of gates) r();
-  await Promise.all([p1, p2, qA, qB, qNewLm, qAn, A.levelsIdle()]);
+  await Promise.all([p1, p2, qA, qB, qNewLm, qAn, qBoat, qUrgent, A.levelsIdle()]);
   assert.deepEqual(seen.slice(2), [
+    "vehicles.glb.gz",
     "props-l1.glb.gz",
     "animals.glb.gz",
+    "boats.glb.gz",
     "lma-hcm-dinhdoclap.glb.gz",
     "lma-hn-cotco_hn.glb.gz",
     "lma-hn-longbien.glb.gz",

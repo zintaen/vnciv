@@ -5,7 +5,7 @@ CHECKS = [
     # --- map layers in the link ---
     dict(name="empty layers= means the defaults, layers=none turns every layer off", url="#layers=",
          steps=[("settle",), ("save", "empty", f"[{ON}('roads'), location.hash.includes('layers'), __app.state.showResources]"),
-                ("goto", "#layers=none"), ("settle",)],
+                ("goto", "#layers=none"), ("until", f"location.hash.includes('layers=none') && {ON}('roads')===false", 15000), ("settle",)],
          expect=f"S.empty[0]===true && S.empty[1]===false && S.empty[2]===false && {ON}('roads')===false && location.hash.includes('layers=none')"),
     dict(name="each preset sets exactly its documented set, leaves military alone, one history entry; a switch after it is Custom",
          url="#layers=roads,rail", steps=preset_steps(), expect=PRESET_EXPECT),

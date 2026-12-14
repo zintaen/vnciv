@@ -10,8 +10,9 @@ CHECKS = [
                 ("until", "__game.live.parked.length > 0", 60000), ("wait", 500), ("js", "window.dispatchEvent(new Event('blur'))"),  # (then no frames: software GL is slow)
                 ("js", "__game.setLook('121050')"),
                 # (humans: a look whose body part is not loaded yet streams in, then swaps in: wait for it)
-                ("until", "__game.me.userData.char && __game.me.parent === __game.world.scene && __game.lookWant === '121050'", 30000), ("save", "rig", "!!__game.me.userData.char && __game.me.parent === __game.world.scene"),
+                ("until", "__game.me.userData.char && __game.me.parent === __game.world.scene && __game.lookWant === '121050'", 90000), ("save", "rig", "!!__game.me.userData.char && __game.me.parent === __game.world.scene"),
                 ("js", "window.__on = __game.live.getOn(__game.live.parked[0], __game.me); __game.setLook('221050')"),
+                ("until", "__game.me.userData.char && __game.lookWant === '221050' && __game.me.parent && __game.me.parent !== __game.world.scene", 90000),
                 ("save", "seat", "[__on, !!__game.live.car, !!__game.me.userData.char, !!__game.me.parent && __game.me.parent !== __game.world.scene]"),
                 ("js", "__game.live.car.st.v = 0; window.__off = __game.live.getOff(__game.me)"),
                 ("save", "off", "[!!__off, !__game.live.car, __game.me.parent === __game.world.scene]"), ("js", "__game.exit()"), ("wait", 800, TEARDOWN)],

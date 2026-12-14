@@ -29,8 +29,13 @@ export async function frame(o) {
       hx: T.a * dx + T.c * dy, hy: T.b * dx + T.d * dy, u: unit * k, t, at: performance.now() });
   });
   await new Promise((done) => {
-    const end = performance.now() + (o.ms ?? 2500);
-    const tick = () => { if (cur.length) { frames.push(cur); cur = []; } if (performance.now() < end) requestAnimationFrame(tick); else done(); };
+    const start = performance.now(), end = start + (o.ms ?? 2500);
+    const tick = () => {
+      if (cur.length) { frames.push(cur); cur = []; }
+      const now = performance.now();
+      if (now < end || (frames.length < 4 && now < start + 8000)) requestAnimationFrame(tick);
+      else done();
+    };
     requestAnimationFrame(tick);
   });
   setProbe(null);
@@ -73,7 +78,11 @@ export async function frame(o) {
       const turn = (best.hx || best.hy) && (b.hx || b.hy) ? (best.hx * b.hx + best.hy * b.hy) / (Math.hypot(best.hx, best.hy) * Math.hypot(b.hx, b.hy)) : 1;
       if (turn < 0.7) { out.turns = (out.turns || 0) + 1; continue; } // (turning between the samples: a U-turn at a path's end)
       if (b.hx || b.hy) {
-        const ang = (Math.acos(Math.max(-1, Math.min(1, (b.hx * vx + b.hy * vy) / (Math.hypot(b.hx, b.hy) * sp)))) * 180) / Math.PI;
+        const h1 = Math.hypot(best.hx, best.hy), h2 = Math.hypot(b.hx, b.hy);
+        let mx = (h1 ? best.hx / h1 : 0) + (h2 ? b.hx / h2 : 0);
+        let my = (h1 ? best.hy / h1 : 0) + (h2 ? b.hy / h2 : 0);
+        if (Math.hypot(mx, my) < 1e-3) { mx = b.hx; my = b.hy; }
+        const ang = (Math.acos(Math.max(-1, Math.min(1, (mx * vx + my * vy) / (Math.hypot(mx, my) * sp)))) * 180) / Math.PI;
         if (ang > TOL) out.bad.push({ why: ang > 120 ? "moves backwards" : "faces off its way", key: b.key, ang: Math.round(ang), sp: +sp.toFixed(1), at: [Math.round(b.x), Math.round(b.y)] });
       }
       if (walker) {

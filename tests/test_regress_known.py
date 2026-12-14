@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from regress.runner import checks, known_failures, verdict  # noqa: E402
 
-MAX = 9  # lower it with each fix or retired check, never raise it
+MAX = 0  # lower it with each fix or retired check, never raise it
 
 
 class KnownFailures(unittest.TestCase):

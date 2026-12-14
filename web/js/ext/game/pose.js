@@ -130,17 +130,35 @@ function updateLivingState(s, liv, st, stepDt) {
   const kFast = 1 - Math.exp(-stepDt / 0.045);
   const kHold = 1 - Math.exp(-stepDt / 0.09);
   const kFoot = 1 - Math.exp(-stepDt / 0.085);
+  const kStand = 1 - Math.exp(-stepDt / 0.035);
   s.stance += ((punching || blocking || s.combatHold > 0 ? 1 : 0) - s.stance) * kHold;
   s.blockW += ((blocking ? 1 : 0) - s.blockW) * kFast;
-  s.fallW += ((falling ? 1 : 0) - s.fallW) * (1 - Math.exp(-stepDt / 0.035));
+  if (getup) s.fallW = 0;
+  else s.fallW += ((falling ? 1 : 0) - s.fallW) * (1 - Math.exp(-stepDt / 0.035));
   s.pedalW += ((pedaling ? 1 : 0) - s.pedalW) * (1 - Math.exp(-stepDt / 0.035));
+  s.standW += ((pedaling && liv?.standPedal ? 1 : 0) - s.standW) * kStand;
   s.footDownW += ((footDown ? 1 : 0) - s.footDownW) * kFoot;
 
-  const hasSteer = isTwoWheelSeat && Math.abs(liv?.vehSteer || 0) > 0.015;
+  const rowing = liv?.rowPhase != null;
+  if (rowing) s.lastRowPhase = liv.rowPhase;
+  s.rowW += ((rowing ? 1 : 0) - s.rowW) * (1 - Math.exp(-stepDt / 0.065));
+
+  const targetSteer = isTwoWheelSeat ? Math.max(-0.65, Math.min(0.65, liv?.vehSteer || 0)) : 0;
+  s.steerA += (targetSteer - s.steerA) * (1 - Math.exp(-stepDt / 0.055));
+
+  const act = (!pedaling && !footDown && st.pose !== "seat" && liv?.npcAction) ? liv.npcAction : null;
+  if (act) s.lastAct = act;
+  s.actW += ((act ? 1 : 0) - s.actW) * (1 - Math.exp(-stepDt / 0.095));
+  if (s.actW <= 1e-3 && !act) s.lastAct = null;
+
+  s.dizzyW += ((liv?.dizzy ? 1 : 0) - s.dizzyW) * (1 - Math.exp(-stepDt / 0.12));
+
+  const hasSteer = Math.abs(s.steerA) > 1e-3;
   const hasLiv = !!(
     punching || blocking || falling || getup || hitting || hijacking || pedaling || footDown ||
-    hasSteer || liv?.npcAction || liv?.rowPhase != null || liv?.dizzy ||
-    s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.pedalW > 1e-3 || s.footDownW > 1e-3
+    hasSteer || rowing || act || liv?.dizzy ||
+    s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.pedalW > 1e-3 ||
+    s.standW > 1e-3 || s.footDownW > 1e-3 || s.rowW > 1e-3 || s.actW > 1e-3 || s.dizzyW > 1e-3
   );
   const needsFingers = !!(punching || blocking || (hijacking && liv.hijackPhase.startsWith("pull")) || s.stance > 0.05);
   return { hasLiv, needsFingers, punching, blocking, falling, getup, hitting, hijacking, footDown, pedaling, hasSteer };
@@ -178,22 +196,22 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     const u = Math.max(0, Math.min(1, liv.getupT));
     if (u < 0.45) {
       const p = smooth01(u / 0.45);
-      const drop = Math.max(0.25, rig.hip - 0.18) * (1 - 0.35 * p);
+      const drop = Math.max(0.25, rig.hip - 0.16) * (1 - 0.35 * p);
       hips.position.y -= (drop * scale) / hipsParentY;
-      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.44 * (1 - 0.52 * p)));
+      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.46 * (1 - 0.54 * p)));
       slerpYXZ(spine, 0.68 * p, 0.15 * p, 0, 1);
       if (head) slerpYXZ(head, -0.35 * p, 0, 0, 1);
-      slerpYXZ(uaL, -0.85 * p - 0.25 * (1 - p), 0.12, 0.25, 1);
-      slerpYXZ(faL, -0.35, 0, 0, 1);
-      slerpYXZ(uaR, -0.90 * p - 0.25 * (1 - p), -0.12, -0.25, 1);
-      slerpYXZ(faR, -0.30, 0, 0, 1);
-      slerpYXZ(thR, -1.10 * p, 0, -0.10, 1);
-      slerpYXZ(shR, 1.55 * p, 0, 0, 1);
-      slerpYXZ(thL, -0.35 * p, 0, 0.12, 1);
-      slerpYXZ(shL, 0.55 * p, 0, 0, 1);
+      slerpYXZ(uaL, -0.85 * p - 0.25 * (1 - p), 0.18 * (1 - p) + 0.12 * p, 0.78 * (1 - p) + 0.25 * p, 1);
+      slerpYXZ(faL, -0.45 * (1 - p) - 0.35 * p, 0, 0, 1);
+      slerpYXZ(uaR, -0.90 * p - 0.25 * (1 - p), -0.18 * (1 - p) - 0.12 * p, -0.78 * (1 - p) - 0.25 * p, 1);
+      slerpYXZ(faR, -0.45 * (1 - p) - 0.30 * p, 0, 0, 1);
+      slerpYXZ(thR, -0.18 * (1 - p) - 1.10 * p, 0, -0.12 * (1 - p) - 0.10 * p, 1);
+      slerpYXZ(shR, 0.34 * (1 - p) + 1.55 * p, 0, 0, 1);
+      slerpYXZ(thL, -0.28 * (1 - p) - 0.35 * p, 0, 0.16 * (1 - p) + 0.12 * p, 1);
+      slerpYXZ(shL, 0.52 * (1 - p) + 0.55 * p, 0, 0, 1);
     } else {
       const p = smooth01((u - 0.45) / 0.55);
-      const drop = Math.max(0.25, rig.hip - 0.18) * 0.65 * (1 - p);
+      const drop = Math.max(0.25, rig.hip - 0.16) * 0.65 * (1 - p);
       hips.position.y -= (drop * scale) / hipsParentY;
       hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.21 * (1 - p)));
       const wRem = 1 - p;
@@ -255,7 +273,7 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
   }
 
   if (hasSteer) {
-    const sa = Math.max(-0.65, Math.min(0.65, liv.vehSteer || 0));
+    const sa = s.steerA;
     slerpMulYXZ(spine, 0, sa * 0.16, 0, 1);
     if (head) slerpMulYXZ(head, 0, sa * 0.28, 0, 1);
     if (uaL) slerpMulYXZ(uaL, sa * 0.28, -sa * 0.12, 0, 1);
@@ -270,19 +288,20 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     slerpMulYXZ(shL, Math.max(0.15, (1 - Math.sin(ph)) * 0.65), 0, 0, pw);
     slerpMulYXZ(thR, Math.sin(ph + Math.PI) * 0.55 - 0.55, 0, 0, pw);
     slerpMulYXZ(shR, Math.max(0.15, (1 - Math.sin(ph + Math.PI)) * 0.65), 0, 0, pw);
-    if (liv.standPedal) {
-      hips.position.y += (0.11 * scale * pw) / hipsParentY;
-      hips.quaternion.multiply(_q.setFromAxisAngle(AZ, Math.cos(ph) * 0.08 * pw));
-      spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.22 * pw));
+    if (s.standW > 1e-3) {
+      const sw = pw * s.standW;
+      hips.position.y += (0.11 * scale * sw) / hipsParentY;
+      hips.quaternion.multiply(_q.setFromAxisAngle(AZ, Math.cos(ph) * 0.08 * sw));
+      spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.22 * sw));
     }
   }
-  if (liv?.rowPhase != null) {
-    const rp = liv.rowPhase, pull = Math.sin(rp);
-    spine.quaternion.multiply(_q.setFromAxisAngle(AX, pull * 0.25));
-    slerpMulYXZ(uaL, -0.75 + pull * 0.45, 0, 0.08, 1);
-    slerpMulYXZ(faL, -0.55 - pull * 0.35, 0, 0, 1);
-    slerpMulYXZ(uaR, -0.75 + pull * 0.45, 0, -0.08, 1);
-    slerpMulYXZ(faR, -0.55 - pull * 0.35, 0, 0, 1);
+  if (s.rowW > 1e-3) {
+    const rp = s.lastRowPhase, rw = s.rowW, pull = Math.sin(rp);
+    spine.quaternion.multiply(_q.setFromAxisAngle(AX, pull * 0.25 * rw));
+    slerpMulYXZ(uaL, -0.75 + pull * 0.45, 0, 0.08, rw);
+    slerpMulYXZ(faL, -0.55 - pull * 0.35, 0, 0, rw);
+    slerpMulYXZ(uaR, -0.75 + pull * 0.45, 0, -0.08, rw);
+    slerpMulYXZ(faR, -0.55 - pull * 0.35, 0, 0, rw);
   }
 
   // Carjacking pull-out & vehicle mounting / entry sequences
@@ -442,40 +461,40 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       slerpMulYXZ(faL, -0.55 * hw, 0, 0, hw);
       slerpMulYXZ(uaR, -0.42 * hw, 0, -0.35 * hw, hw);
       slerpMulYXZ(faR, -0.55 * hw, 0, 0, hw);
-    } else if (liv?.npcAction && !pedaling && !s.footDownW && st.pose !== "seat") {
-      const act = liv.npcAction;
+    } else if (s.lastAct && s.actW > 1e-3 && !pedaling && !s.footDownW && st.pose !== "seat") {
+      const act = s.lastAct, aw = s.actW;
       if (act === "flee") {
         const w = Math.sin(livClock * 11) * 0.18;
-        slerpMulYXZ(spine, 0.18, 0, 0, 0.85);
-        slerpMulYXZ(uaL, -0.75 + w, 0, 0.25, 0.72);
-        slerpMulYXZ(faL, -1.35, 0, 0, 0.72);
-        slerpMulYXZ(uaR, -0.75 - w, 0, -0.25, 0.72);
-        slerpMulYXZ(faR, -1.35, 0, 0, 0.72);
+        slerpMulYXZ(spine, 0.18, 0, 0, 0.85 * aw);
+        slerpMulYXZ(uaL, -0.75 + w, 0, 0.25, 0.72 * aw);
+        slerpMulYXZ(faL, -1.35, 0, 0, 0.72 * aw);
+        slerpMulYXZ(uaR, -0.75 - w, 0, -0.25, 0.72 * aw);
+        slerpMulYXZ(faR, -1.35, 0, 0, 0.72 * aw);
       } else if (act === "call_police") {
-        slerpYXZ(uaR, -1.18, 0.26, -0.18, 0.9);
-        slerpYXZ(faR, -2.08, 0, 0, 0.9);
-        if (head) slerpMulYXZ(head, -0.05, -0.12, -0.10, 0.85);
-        slerpYXZ(uaL, -0.35 + 0.10 * Math.sin(livClock * 4.5), 0.08, 0.14, 0.75);
-        slerpYXZ(faL, -0.65, 0, 0, 0.75);
+        slerpYXZ(uaR, -1.18, 0.26, -0.18, 0.9 * aw);
+        slerpYXZ(faR, -2.08, 0, 0, 0.9 * aw);
+        if (head) slerpMulYXZ(head, -0.05, -0.12, -0.10, 0.85 * aw);
+        slerpYXZ(uaL, -0.35 + 0.10 * Math.sin(livClock * 4.5), 0.08, 0.14, 0.75 * aw);
+        slerpYXZ(faL, -0.65, 0, 0, 0.75 * aw);
       } else if (act === "gawk_crowd") {
-        slerpMulYXZ(spine, 0.08, 0, 0, 0.7);
-        slerpYXZ(uaL, -0.92, -0.24, -0.12, 0.8);
-        slerpYXZ(faL, -1.52, 0, 0, 0.8);
-        slerpYXZ(uaR, -0.92, 0.24, 0.12, 0.8);
-        slerpYXZ(faR, -1.52, 0, 0, 0.8);
+        slerpMulYXZ(spine, 0.08, 0, 0, 0.7 * aw);
+        slerpYXZ(uaL, -0.92, -0.24, -0.12, 0.8 * aw);
+        slerpYXZ(faL, -1.52, 0, 0, 0.8 * aw);
+        slerpYXZ(uaR, -0.92, 0.24, 0.12, 0.8 * aw);
+        slerpYXZ(faR, -1.52, 0, 0, 0.8 * aw);
       } else if (act === "police_halt") {
-        slerpYXZ(uaL, -1.38, -0.12, 0.12, 0.82);
-        slerpYXZ(faL, -0.22, 0, 0, 0.82);
-        if (uaR && liv.speed < 0.2) {
-          slerpYXZ(uaR, -0.52, 0.14, -0.14, 0.75);
-          slerpYXZ(faR, -0.88, 0, 0, 0.75);
+        slerpYXZ(uaL, -1.38, -0.12, 0.12, 0.82 * aw);
+        slerpYXZ(faL, -0.22, 0, 0, 0.82 * aw);
+        if (uaR && liv?.speed < 0.2) {
+          slerpYXZ(uaR, -0.52, 0.14, -0.14, 0.75 * aw);
+          slerpYXZ(faR, -0.88, 0, 0, 0.75 * aw);
         }
       }
     }
   }
 
-  if (liv?.dizzy) {
-    const wob = Math.sin(livClock * 6.0) * 0.14;
+  if (s.dizzyW > 1e-3) {
+    const wob = Math.sin(livClock * 6.0) * 0.14 * s.dizzyW;
     spine.quaternion.multiply(_q.setFromAxisAngle(AZ, wob));
     head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -wob * 1.3));
   }
@@ -485,7 +504,7 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
 /** A layer for the player's Character c: returns c.layer's function. st: {v (m/s), pose (clip or null), crouch, wall, living}. */
 export function playerLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, pedalW: 0, footDownW: 0, combatHold: 0 };
+  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0 };
   const st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0, living: null };
   const idleHip = (rig.hip - 0.008);
   const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } };
@@ -596,7 +615,7 @@ export function playerLayer(c, rig) {
 /** Lightweight skeletal living overlay for Crowd NPCs and near-traffic 2-wheeler riders (reuses full GTA melee/hit/knockdown/foot-down). */
 export function npcLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { stance: 0, blockW: 0, fallW: 0, pedalW: 0, footDownW: 0, combatHold: 0 };
+  const s = { stance: 0, blockW: 0, fallW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0 };
   const st = { pose: null, dt: 0, living: null };
   let livClock = 0;
   const fn = (ch, dt = st.dt) => {

@@ -349,6 +349,10 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
     }
     C.dismount(c, world);
     assert.equal(c.object.parent, world);
+    assert.equal(c.name, "idle");
+    const rootY = c.object.position.y;
+    const minFootAfter = Math.min(minY(boneVerts(c, "foot_L")), minY(boneVerts(c, "foot_R")));
+    assert.ok(minFootAfter >= rootY - 0.08, `${vid}/${seat}: dismount stands upright with feet above ground (${(minFootAfter - rootY).toFixed(3)})`);
     c.dispose();
   }
 }

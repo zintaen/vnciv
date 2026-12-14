@@ -209,6 +209,7 @@ export async function compileSliced(renderer, scene, camera, yieldFn = microYiel
     const queued = new Set();
     scene.traverseVisible((o) => {
       if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+      if (camera.layers && o.layers && !o.layers.test(camera.layers)) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const keys = [];
       for (const m of mats) {
@@ -402,6 +403,11 @@ export function postChain(renderer) {
           r.setRenderTarget?.(target);
           if (hasParallel && typeof r.compileAsync === "function") await r.compileAsync(quad, cam);
           else r.compile?.(quad, cam);
+        }
+        if (!cancelled?.()) {
+          camera.layers.set(1);
+          r.setRenderTarget?.(null);
+          await compileSliced(r, scene, camera, yieldFn, cancelled, 4);
         }
       } finally {
         camera.layers.mask = prevMask;

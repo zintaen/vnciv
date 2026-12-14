@@ -138,8 +138,12 @@ function doPunch(S) {
   d.punchActive = true;
   d.punchStep = res.move.step;
 
+  let hitAny = res.hits.length > 0;
   if (res.hits.length) {
-    S.sound?.cue?.(res.move.step === 2 ? "kick" : "punch");
+    const hardHit = res.hits.some((h) => h.knockdown || h.ko || h.hatOff || h.sandalOff);
+    S.sound?.cue?.(hardHit ? "bonk" : res.move.step === 2 ? "kick" : "punch");
+    S.hitStop?.(res.move.step >= 2 ? 55 : 38);
+    S.shake?.(res.move.step >= 2 ? 0.20 : 0.10, res.move.step >= 2 ? 240 : 160);
     for (const h of res.hits) {
       const npc = d.world.npcs.get(h.id);
       if (npc) {
@@ -149,8 +153,6 @@ function doPunch(S) {
         if (h.sandalOff) d.fx?.spawnFling("sandal", npc.x, ng, -npc.y, Math.cos(S.ph) * 2.8, 3.6, Math.sin(S.ph) * 2.8);
       }
     }
-  } else {
-    S.sound?.cue?.(res.move.step === 2 ? "kick" : "punch");
   }
 
   // PvP hit check against online room peers within 3.0m
@@ -162,10 +164,17 @@ function doPunch(S) {
       if (dist <= 2.9 && (dist < 0.2 || (dx / dist) * fx + (dy / dist) * fy > -0.25)) {
         d.world.bus.emit({ type: STIMULI.PUNCH, x: p.x, y: p.y, actorId: S.myId || "me", targetId: p.id, severity: 0.9 }, now);
         S.room.send(net.netHit(p.id, res.move.step, fx, fy));
+        if (!hitAny) {
+          S.sound?.cue?.(res.move.step === 2 ? "kick" : "punch");
+          S.hitStop?.(40);
+          S.shake?.(0.14, 180);
+          hitAny = true;
+        }
         break;
       }
     }
   }
+  if (!hitAny) S.sound?.cue?.("whiff");
 }
 
 function doBailOut(S, bailOut, causeMsg) {
@@ -328,6 +337,7 @@ function doHijackOrBail(S, explicitCand = null) {
     ejected: false,
   };
   addOffense(d.world.wanted, "CARJACK", now, { x: S.px, y: S.py });
+  S.sound?.cue?.("carjack_pull");
   S.sound?.cue?.("horn");
 }
 
@@ -502,10 +512,13 @@ function onDrive(S, driveEv) {
       } else if (ev.type === "impact") {
         if (ev.bailOut) {
           S.sound?.cue?.("screech");
+          S.hitStop?.(48);
+          S.shake?.(0.28, 300);
           doBailOut(S, ev.bailOut, t("You got bumped off the bike!"));
           return;
         } else if (ev.vehDmg > 12) {
-          S.sound?.cue?.("kick");
+          S.sound?.cue?.("crash");
+          S.shake?.(Math.min(0.28, 0.08 + ev.vehDmg * 0.008), 240);
         }
         // Online vehicle ram sync
         if (S.room && S.peers && ev.speed >= 2.5) {
@@ -521,6 +534,8 @@ function onDrive(S, driveEv) {
       } else if (ev.type === "explode") {
         d.fx?.spawnExplosion(st.x, vehSurfaceY(S, st), -st.y);
         S.sound?.cue?.("explode");
+        S.hitStop?.(55);
+        S.shake?.(0.42, 480);
         if (S.room && !d.explodeSent.has(car.id)) {
           d.explodeSent.add(car.id);
           S.room.send(net.netVehExplode(car.id));
@@ -700,6 +715,9 @@ function onFrame(S, dt) {
           st.health.stage = DMG_STAGE.WRECK;
           d.fx?.spawnExplosion(st.x, vehSurfaceY(S, st), -st.y);
           S.sound?.cue?.("explode");
+          const att = Math.max(0, 1 - Math.hypot(st.x - S.px, st.y - S.py) / 35);
+          if (att > 0.05) S.shake?.(0.42 * att, 480);
+          if (att > 0.45) S.hitStop?.(50);
           d.world.bus.emit({ type: STIMULI.EXPLOSION, x: st.x, y: st.y, actorId: S.myId || "me", severity: 1.0 }, now);
           if (S.room && !d.explodeSent.has(id)) {
             d.explodeSent.add(id);
@@ -755,12 +773,17 @@ function onFrame(S, dt) {
         const pg0 = S.world.surface(S.px, S.py);
         if (ev.hatOff) d.fx?.spawnFling("hat", S.px, pg0, -S.py, (ev.kx || 2) * 0.4, 4.2, -(ev.ky || 0) * 0.4);
         if (ev.sandalOff) d.fx?.spawnFling("sandal", S.px, pg0, -S.py, -(ev.ky || 2) * 0.4, 3.5, (ev.kx || 2) * 0.4);
-        S.sound?.cue?.("kick");
+        S.hitStop?.(48);
+        S.shake?.(0.24, 280);
+        S.sound?.cue?.("bonk");
+        if ((d.vitals.dizzyMs || 0) > 0) S.sound?.cue?.("dizzy");
       } else if (ev.type === "npc_attack_start") {
         S.sound?.cue?.((ev.step | 0) >= 2 ? "kick" : "punch");
       } else if (ev.type === "npc_strike_player") {
         if (ev.applied && ev.finalDmg > 0) {
           d.fx?.spawnHitSpark?.(S.px, S.world.surface(S.px, S.py), -S.py, (ev.step | 0) >= 2);
+          S.shake?.(d.vitals.blockActive ? 0.07 : 0.16, d.vitals.blockActive ? 110 : 200);
+          if (!d.vitals.blockActive && (ev.step | 0) >= 2) S.hitStop?.(40);
         }
         S.sound?.cue?.(d.vitals.blockActive ? "block" : "punch");
       } else if (ev.type === "arrest_warning") {
@@ -807,6 +830,9 @@ function onFrame(S, dt) {
       } else if (ev.type === "explode") {
         d.fx?.spawnExplosion(ev.x, S.world.surface(ev.x, ev.y), -ev.y);
         S.sound?.cue?.("explode");
+        const att = Math.max(0, 1 - Math.hypot(ev.x - S.px, ev.y - S.py) / 35);
+        if (att > 0.05) S.shake?.(0.42 * att, 480);
+        if (att > 0.45) S.hitStop?.(50);
       }
     }
 

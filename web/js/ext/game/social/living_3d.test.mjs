@@ -84,14 +84,38 @@ test("pose.js playerLayer drives pedaling, standPedal, paddling, 3-hit punches/k
   assert.ok(Math.abs(thR.quaternion.x) > 0.2, "shove_kick swings right leg");
   undo();
 
-  // 4. Knockdown tips hips horizontally onto ground and preserves limb geometry
+  // 4. Knockdown tips hips horizontally onto ground and transitions smoothly into getup with zero freeze
   for (let i = 0; i < 6; i++) {
     layer.st.living = { knockdown: true, ragdollRoll: 0.4 };
     layer(ch, 1 / 30);
     if (i < 5) undo();
   }
+  const kdHipY = hips.position.y;
   assert.ok(Math.abs(hips.quaternion.x) > 0.4, "knockdown rotates hips onto ground");
-  assert.ok(hips.position.y < 0.45, `knockdown lowers hips onto pavement (y=${hips.position.y.toFixed(2)})`);
+  assert.ok(kdHipY < 0.45, `knockdown lowers hips onto pavement (y=${kdHipY.toFixed(2)})`);
+  undo();
+
+  layer.st.living = { getupT: 0.02 };
+  layer(ch, 1 / 30);
+  assert.ok(Math.abs(hips.position.y - kdHipY) < 0.01 && Math.abs(hips.quaternion.x) > 0.4, "knockdown -> getup begins continuously from supine pose with zero snap");
+  undo();
+  layer.st.living = { getupT: 0.40 };
+  layer(ch, 1 / 30);
+  assert.ok(hips.position.y > kdHipY + 0.15, "getup progressively raises hips back toward standing");
+  undo();
+
+  // 5. npcAction & rowPhase blend smoothly out back to neutral when cleared
+  for (let i = 0; i < 5; i++) {
+    layer.st.living = { npcAction: "flee" };
+    layer(ch, 1 / 30);
+    if (i < 4) undo();
+  }
+  const activeArm = Math.hypot(uaR.quaternion.x, uaR.quaternion.y, uaR.quaternion.z);
+  undo();
+  layer.st.living = {};
+  layer(ch, 1 / 30);
+  const fadeArm = Math.hypot(uaR.quaternion.x, uaR.quaternion.y, uaR.quaternion.z);
+  assert.ok(activeArm > 0.25 && fadeArm > 0.05 && fadeArm < activeArm, `npcAction blends smoothly toward neutral (${fadeArm.toFixed(3)} < ${activeArm.toFixed(3)})`);
   undo();
 });
 
@@ -210,6 +234,7 @@ test("sound.js supports all 14 living-world procedural cues without allocating o
   const cues = [
     "punch", "kick", "block", "horn", "screech", "freewheel",
     "gear_shift", "paddle", "whistle", "siren", "fire", "explode", "ambulance", "eat",
+    "whiff", "bonk", "dizzy", "crash", "carjack_pull",
   ];
   for (const c of cues) {
     assert.equal(s.cue(c), true, `cue('${c}') returned true`);

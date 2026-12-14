@@ -68,7 +68,11 @@ _LIVING_CHECK = r"""(async () => {
 
     G.live.car.st.v = 0;
     const off = G.live.getOff(G.me);
-    if (off) { G.px = off.x; G.py = off.y; }
+    if (off) { G.px = off.x; G.py = off.y; G.near = null; G.checkNear(0); }
+    G.update(1 / 30, (ts += 1 / 30));
+    G.me.updateMatrixWorld(true);
+    const dismountFootRel = G.me.getObjectByName('foot_L').getWorldPosition(G.me.position.clone()).y - W.surface(G.px, G.py);
+    footRelMoving = footRelMoving + (dismountFootRel >= -0.05 ? 0 : -10);
   }
 
   // 4. Staged traffic carjack preserves exact kind & paint and spawns ejected driver
@@ -109,7 +113,27 @@ _LIVING_CHECK = r"""(async () => {
     }
   }
 
-  // 5. Wanted escalation dispatches uniformed dynamic officers without mutating civilian workers
+  // 5. Wave 1 game feel: hit-stop + damped shake decay to zero, and continuous knockdown -> getup transition
+  G.hitStop(45);
+  G.shake(0.18, 120);
+  const shakeStarted = G.shakeMag > 0 && G.hitStopMs > 0;
+  for (let i = 0; i < 8; i++) G.update(1 / 30, (ts += 1 / 30));
+  const shakeSettled = G.shakeMag === 0 && G.hitStopMs === 0;
+
+  d.vitals.state = 'knockdown';
+  for (let i = 0; i < 6; i++) G.update(1 / 30, (ts += 1 / 30));
+  G.me.updateMatrixWorld(true);
+  const kdHipY = G.me.getObjectByName('hips').position.y;
+  d.vitals.state = 'getup';
+  d.vitals.stateMs = 800;
+  G.update(1 / 30, (ts += 1 / 30));
+  G.me.updateMatrixWorld(true);
+  const guHipY = G.me.getObjectByName('hips').position.y;
+  const getupSmooth = kdHipY < 0.55 && guHipY >= kdHipY - 1e-4;
+  d.vitals.state = 'ok';
+  d.vitals.stateMs = 0;
+
+  // 6. Wanted escalation dispatches uniformed dynamic officers without mutating civilian workers
   G.px = 0; G.py = 0; G.ph = G.face = 0;
   G.livingData.world.npcs.set('civ_worker_test', {
     id: 'civ_worker_test', seed: 1, char: 'worker', paints: ['#3b5a7a', '#3a3d46'],
@@ -135,6 +159,7 @@ _LIVING_CHECK = r"""(async () => {
     gotOn, footDownStopped, footDownMoving,
     footDelta: (footRelStopped != null && footRelMoving != null) ? Math.round((footRelMoving - footRelStopped) * 1000) / 1000 : null,
     hijackOk, hijackDetail,
+    shakeStarted, shakeSettled, getupSmooth,
     copsCount: cops.length, copsOk, civIntact,
   };
 })()"""
@@ -150,7 +175,8 @@ CHECKS = [
             "S.r && !S.r.err && S.r.hubsInScene && S.r.hubMeshes >= 15"
             " && S.r.punch0?.active && S.r.punch0?.step === 0 && S.r.punch0?.t > 0 && S.r.punch1Step === 1"
             " && S.r.gotOn && S.r.footDownStopped && !S.r.footDownMoving && S.r.footDelta > 0.10"
-            " && S.r.hijackOk && S.r.copsOk && S.r.civIntact || (console.log(JSON.stringify(S.r)), false)"
+            " && S.r.hijackOk && S.r.shakeStarted && S.r.shakeSettled && S.r.getupSmooth && S.r.copsOk && S.r.civIntact"
+            " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),
 ]

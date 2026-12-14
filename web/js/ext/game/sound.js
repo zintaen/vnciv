@@ -314,10 +314,35 @@ export function createSound({
 
   const SHOT = {
     horn: (t0, k) => {
-      const f = 380 + rnd() * 160;
-      tone("square", f, f, t0, 0.16 + rnd() * 0.14, 0.05 * k);
-      if (rnd() < 0.4) tone("square", f * 1.25, f * 1.25, t0 + 0.24, 0.18, 0.05 * k);
+      if (rnd() < 0.65) {
+        const f = 500 + rnd() * 120;
+        tone("square", f, f, t0, 0.095, 0.045 * k, 0.005);
+        tone("square", f, f, t0 + 0.145, 0.115, 0.045 * k, 0.005);
+      } else {
+        const f = 320 + rnd() * 80;
+        tone("square", f, f, t0, 0.18 + rnd() * 0.12, 0.05 * k);
+        if (rnd() < 0.4) tone("square", f * 1.25, f * 1.25, t0 + 0.24, 0.18, 0.05 * k);
+      }
     },
+    moto_pass: (t0, k) => {
+      const o = ac.createOscillator(), f = filt("lowpass", 520, 1.1), g = ac.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(90, t0);
+      o.frequency.linearRampToValueAtTime(175, t0 + 0.28);
+      o.frequency.exponentialRampToValueAtTime(108, t0 + 0.65);
+      env(g, t0, 0.08, 0.65, 0.032 * k);
+      o.connect(f).connect(g).connect(limiter);
+      track(o, false);
+      o.start(t0);
+      o.stop(t0 + 0.68);
+    },
+    bike_chime: (t0, k) => strike(1560 + rnd() * 140, t0, 0.42, 0.045 * k, [1, 2.02, 3.01]),
+    cafe_clink: (t0, k) => {
+      const f = 2950 + rnd() * 550;
+      strike(f, t0, 0.16, 0.025 * k, [1, 1.48]);
+      if (rnd() < 0.45) strike(f * 1.07, t0 + 0.12, 0.13, 0.018 * k, [1, 1.48]);
+    },
+    cicada: (t0, k) => noiseBurst("bandpass", 4400, 12, t0, 1.1 + rnd() * 0.7, 0.03 * k, false),
     bell: (t0, k) => strike(180 + rnd() * 30, t0, 4.5, 0.16 * k),
     gong: (t0, k) => strike(95, t0, 6.5, 0.2 * k, [1, 1.5, 2.1, 2.9]),
     church: (t0, k) => { for (let i = 0; i < 3; i++) strike(523, t0 + i * 1.6, 3.2, 0.13 * k, [1, 2, 3, 4.2]); },
@@ -413,13 +438,16 @@ export function createSound({
       return true;
     }
     if (kind === "whistle") {
-      tone("sine", 2650, 2850, t0, 0.18, 0.09, 0.01);
-      tone("sine", 2750, 2550, t0 + 0.22, 0.18, 0.08, 0.01);
+      for (let i = 0; i < 3; i++) {
+        const f = 2700 + i * 75;
+        tone("sine", f, f + 220, t0 + i * 0.13, 0.10, 0.085, 0.008);
+      }
       return true;
     }
     if (kind === "siren") {
-      tone("sawtooth", 680, 1020, t0, 0.28, 0.07, 0.02);
-      tone("sawtooth", 1020, 680, t0 + 0.28, 0.28, 0.07, 0.02);
+      tone("sawtooth", 640, 1120, t0, 0.30, 0.068, 0.02);
+      tone("sawtooth", 1120, 640, t0 + 0.30, 0.30, 0.068, 0.02);
+      tone("sine", 1480, 1820, t0 + 0.10, 0.12, 0.035, 0.01);
       return true;
     }
     if (kind === "fire") {
@@ -432,13 +460,39 @@ export function createSound({
       return true;
     }
     if (kind === "ambulance") {
-      tone("sine", 784, 784, t0, 0.24, 0.08, 0.01);
-      tone("sine", 659, 659, t0 + 0.26, 0.24, 0.08, 0.01);
+      tone("sine", 670, 670, t0, 0.19, 0.075, 0.01);
+      tone("sine", 920, 920, t0 + 0.20, 0.20, 0.075, 0.01);
+      tone("sine", 670, 670, t0 + 0.41, 0.19, 0.07, 0.01);
       return true;
     }
     if (kind === "eat") {
       tone("sine", 523.25, 659.25, t0, 0.12, 0.06, 0.01);
       tone("sine", 659.25, 783.99, t0 + 0.12, 0.16, 0.06, 0.01);
+      return true;
+    }
+    if (kind === "whiff") {
+      noiseBurst("bandpass", 1600, 1.8, t0, 0.09, 0.09, true);
+      tone("sine", 340, 140, t0, 0.08, 0.06, 0.005);
+      return true;
+    }
+    if (kind === "bonk") {
+      tone("triangle", 320, 130, t0, 0.12, 0.24, 0.004);
+      tone("sine", 240, 420, t0 + 0.04, 0.09, 0.11, 0.005);
+      return true;
+    }
+    if (kind === "dizzy") {
+      [1046.5, 880, 1318.5].forEach((f, i) => tone("sine", f, f * 0.98, t0 + i * 0.08, 0.12, 0.055, 0.006));
+      return true;
+    }
+    if (kind === "crash") {
+      tone("sawtooth", 145, 38, t0, 0.22, 0.26, 0.004);
+      noiseBurst("bandpass", 1850, 1.4, t0, 0.18, 0.18, false);
+      noiseBurst("lowpass", 480, 0.8, t0, 0.24, 0.22, true);
+      return true;
+    }
+    if (kind === "carjack_pull") {
+      noiseBurst("bandpass", 780, 1.3, t0, 0.15, 0.12, true);
+      tone("triangle", 160, 260, t0, 0.10, 0.08, 0.01);
       return true;
     }
     return false;

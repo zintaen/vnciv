@@ -632,6 +632,7 @@ class Character {
     const a = this.action(name), old = this.mix ? [...this.mix] : this.current ? [this.current] : [];
     const w = live01(a); // (a clip still fading out goes on from its pose and weight: a restart from 0 popped the limbs)
     if (!w) a.reset();
+    if (fade <= 0) a.stopFading?.();
     a.setEffectiveTimeScale(1).setEffectiveWeight(1);
     for (const o of old) if (o !== a) { if (fade > 0) fadeTo(o, fade, 0); else o.stop(); }
     if ((old.length || w) && fade > 0) fadeTo(a, fade, 1, w);
@@ -891,12 +892,16 @@ export function mount(c, v, seat = "seat") {
   c.play(v.spec.seats[seat], 0.2);
 }
 
-/** Take a character off (it keeps its world position under `parent`) and stand it up. */
+/** Take a character off (it keeps its world position under `parent`) and stand it up immediately on ground. */
 export function dismount(c, parent) {
+  if (c.undo) { for (const [o, q, y] of c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } c.undo = null; }
+  if (c.layer?.s) { c.layer.s.footDownW = 0; c.layer.s.pedalW = 0; c.layer.s.standW = 0; c.layer.s.steerA = 0; }
   parent.attach(c.object);
   const yaw = c.object.rotation.y;
   c.object.rotation.set(0, yaw, 0);
-  c.play("idle", 0.2);
+  c.play("idle", 0);
+  c.mixer.update(0);
+  c.object.updateMatrixWorld(true);
 }
 
 // --- baked poses for far crowds ---------------------------------------------------------------------------------

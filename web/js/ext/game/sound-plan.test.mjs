@@ -131,3 +131,14 @@ test("NaN and Infinity telemetry inputs produce strictly finite beds, emitters, 
   assert.equal(res.emitters[0].id, "ok1");
   assert.ok(Number.isFinite(res.emitters[0].pitch) && Number.isFinite(res.emitters[0].gain));
 });
+
+test("Vietnamese street ambient event rates follow time of day and traffic/markets", () => {
+  const rushRoad = P({ x: 200, y: 305, hour: 8 });
+  const mktMorning = P({ x: 100, y: 15, hour: 8 });
+  const noon = P({ x: 200, y: -200, hour: 13 });
+  const night = P({ x: 200, y: 305, hour: 1 });
+  assert.ok(rushRoad.events.moto_pass > night.events.moto_pass && rushRoad.events.moto_pass > 0);
+  assert.ok(mktMorning.events.bike_chime > 0 && night.events.bike_chime === 0);
+  assert.ok(mktMorning.events.cafe_clink > P({ x: 100, y: 15, hour: 1 }).events.cafe_clink);
+  assert.ok(noon.events.cicada > 0 && night.events.cicada === 0);
+});

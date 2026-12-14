@@ -182,6 +182,10 @@ export function plan({
       frogs: night * dry * clamp(water + 0.2) * (riding ? 0 : 8),
       rooster: dawn * (1 - road) * (riding ? 0 : 3),
       train: !riding ? rail * 3 : 0,
+      moto_pass: riding ? 0 : traffic * 10 * (1 - 0.5 * rn),
+      bike_chime: riding ? 0 : (market * 4 + road * 2) * day * dry,
+      cafe_clink: riding ? 0 : (market * 5 + road * 1.5) * clamp(dawn + (hr >= 6.5 && hr <= 9.5 ? 1 : 0) + (hr >= 18.5 && hr <= 22 ? 0.9 : 0)) * dry,
+      cicada: riding ? 0 : day * dry * (hr >= 10 && hr <= 16.5 ? 1 : 0) * (1 - 0.55 * main) * 5,
     },
   };
 }

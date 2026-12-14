@@ -113,6 +113,7 @@ class Session {
     this.raf = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
     this.online = null; this.player = null; this.room = null; this.inRoom = 0;
     this.lastSent = 0; this.lastPos = ""; this.near = null; this.nearT = 0;
+    this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
     this.stats = {}; this.cellOff = [0, 0];
     window.__game = this;
   }
@@ -233,6 +234,7 @@ class Session {
   async enter(id) {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
+    this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
     const t0 = performance.now();
     const wantGpu = /[?&]gpu=webgpu\b/.test(location.search);
     if (!wantGpu && !this.renderer && this.canvas) this.renderer = this.W.initRenderer(this.canvas);
@@ -298,7 +300,17 @@ class Session {
     this.yaw = st.yaw; this.ph = this.face = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C) { if (!finalFigure(this.me)) this.setLook(this.lookCode()); } });
+    this.live.init(this.lookCode()).then((ok) => {
+      if (ok && S === this && this.C === C) {
+        if (!finalFigure(this.me)) this.setLook(this.lookCode());
+        const w0 = this.world;
+        setTimeout(() => {
+          if (S === this && this.C === C && this.world === w0) {
+            w0?.compilePending?.(() => new Promise((r) => setTimeout(r, 0)), () => S !== this || this.C !== C, 4);
+          }
+        }, 60);
+      }
+    });
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
     this.gs.dispatch({ t: "city", id }); this.keepPos();
@@ -323,6 +335,7 @@ class Session {
     const nextTurn = () => new Promise((r) => setTimeout(r, 0));
     try {
       const isClean = gfxGet() === "plain" || gfxGet() === "clean" || this.world.lodTier === "clean" || this.look?.state?.().tier === "clean";
+      import("./world/ktx2.js").then((k) => k.prewarmKtx2?.()).catch(() => {});
       if (!isClean) {
         await this.world.prewarmPbr?.(nextTurn);
         if (S !== this || this.C !== C) return false;
@@ -548,7 +561,24 @@ class Session {
     }
     this.kick(); // the city is alive (traffic, walkers): frames continue while the window is focused
   }
+  hitStop(ms = 48) {
+    const v = Math.max(0, Math.min(80, +ms || 0));
+    if (v > (this.hitStopMs || 0)) this.hitStopMs = v;
+  }
+  shake(mag = 0.14, durMs = 260) {
+    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    const m = Math.max(0, Math.min(0.45, +mag || 0));
+    const d = Math.max(0.04, Math.min(0.6, (+durMs || 260) / 1000));
+    this.shakeMag = Math.max(this.shakeMag || 0, m);
+    this.shakeDur = Math.max(this.shakeDur || 0, d);
+    this.shakeT = Math.max(this.shakeT || 0, d);
+  }
   update(dt, ts) {
+    const rawDt = dt;
+    if (this.hitStopMs > 0 && !this.fun?.s?.on) {
+      this.hitStopMs = Math.max(0, this.hitStopMs - rawDt * 1000);
+      dt = rawDt * 0.12;
+    }
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0);
     const run = k.has("run");
@@ -685,6 +715,17 @@ class Session {
       this.camD = len * this.camF;
       this.world.camera.position.set(tx + ex * this.camF, ty + ez * this.camF, tz - ey * this.camF);
       this.world.camera.lookAt(tx, ty, tz);
+    }
+    if (this.shakeT > 0) {
+      this.shakeT = Math.max(0, this.shakeT - rawDt);
+      this.shakePhase += rawDt * 58;
+      const sk = this.shakeDur > 0 ? (this.shakeT / this.shakeDur) ** 2 : 0;
+      const amp = this.shakeMag * sk * 0.24;
+      if (amp > 1e-4) {
+        this.world.camera.translateX(Math.sin(this.shakePhase * 1.13) * amp);
+        this.world.camera.translateY(Math.cos(this.shakePhase * 1.71) * amp * 0.72);
+      }
+      if (this.shakeT <= 0) { this.shakeMag = 0; this.shakeDur = 0; }
     }
     // the field of view widens a little with speed: +2° running, up to +8° at a vehicle's speed
     const sp = car ? Math.abs(car.st.v) : moved, fovT = this.fov + (car ? 8 * Math.min(1, sp / 12) : sp > pace[0] + 0.5 ? 2 : 0);
@@ -1122,6 +1163,7 @@ class Session {
   exit() {
     if (S !== this) return;
     S = null;
+    this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
     this.stop();
     this.dropPreview();
     clearTimeout(this.dayT); clearInterval(this.fpsT); // (the session's timers go with it; the minute's setDay leaves the FPS meter alone)

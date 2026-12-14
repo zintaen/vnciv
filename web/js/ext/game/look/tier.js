@@ -10,10 +10,10 @@ export const TIERS = ["real", "clean"];
 export const PREFS = ["auto", "real", "clean"]; // ⚙️ "Tự động / Chân thực / Nhẹ"
 export const PREF_KEY = "vnciv-game-gfx", PROBE_KEY = "vnciv-game-tier";
 
-/** The stored choice ("auto" | "real" | "clean"); the old values ("fx" = effects on, "plain" = off) map onto it. */
+/** The stored choice ("auto" | "real" | "clean"); default is "real", and old values ("fx" = effects on, "plain" = off) map onto it. */
 export function readPref(v) {
   if (v === "plain") return "clean";
-  return PREFS.includes(v) ? v : "auto";
+  return PREFS.includes(v) ? v : "real";
 }
 
 // software rasterisers and GPUs too slow for the real look at a city's scale (renderer strings, case-insensitive)

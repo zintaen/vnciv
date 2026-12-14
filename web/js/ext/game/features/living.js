@@ -12,6 +12,7 @@ import { applyDamage, startMelee, createVitals, reviveAtHospital, createRagdollB
 import { createLivingFx3d } from "../social/fx3d.js";
 import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver } from "../social/bubble.js";
 import { resolveCityHubs, createCityHubs3d } from "../social/hubs3d.js";
+import { recordSocialAction } from "../social/reputation.js";
 import { evaluateNpcDecision, attemptVehicleHijack } from "../social/brain.js";
 import { STIMULI } from "../social/stimulus.js";
 import { addOffense } from "../social/wanted.js";
@@ -43,6 +44,104 @@ const REGION_BY_STATE = {
   // Central & Highlands
   HUE: "central", QTR: "central", QNG: "central", KHO: "central", GLA: "central", DLA: "central", LDO: "central",
 };
+const UMBRELLA_COLORS = ["#2b6f9e", "#c84b31", "#3a8c5c", "#d49b2a", "#7b4e8d", "#334e68"];
+
+function buildShelters(hubs, world) {
+  const out = [];
+  if (hubs?.hospital) out.push({ x: hubs.hospital.x, y: hubs.hospital.y, r: 3.2 });
+  if (hubs?.station) out.push({ x: hubs.station.x, y: hubs.station.y, r: 3.0 });
+  if (hubs?.phoShop) out.push({ x: hubs.phoShop.x, y: hubs.phoShop.y, r: 3.2 });
+  const kh = world?.kitHouses;
+  if (kh?.length) {
+    const stride = Math.max(1, Math.floor(kh.length / 36));
+    for (let i = 0; i < kh.length && out.length < 40; i += stride) {
+      const h = kh[i];
+      if (!h || !Number.isFinite(h.ax) || !Number.isFinite(h.bx)) continue;
+      const mx = (h.ax + h.bx) * 0.5, my = (h.ay + h.by) * 0.5;
+      const nx = -(h.by - h.ay), ny = h.bx - h.ax, l = Math.hypot(nx, ny) || 1;
+      const ax = mx + (nx / l) * 1.4, ay = my + (ny / l) * 1.4;
+      if (!world.block?.hit?.(ax, ay, 0.5)) out.push({ x: ax, y: ay, r: 2.2 });
+    }
+  }
+  return out;
+}
+
+function doEatPho(S, stallPos = null) {
+  const d = S.livingData;
+  if (!d || S.live?.car) return;
+  const now = Date.now();
+  d.vitals.hp = Math.min(d.vitals.maxHp, d.vitals.hp + 45);
+  d.vitals.stamina = Math.min(d.vitals.maxStamina, d.vitals.stamina + 60);
+  d.eatUntil = now + 1100;
+  recordSocialAction(d.world.reputation, "eat_stall", now);
+  S.sound?.cue?.("eat");
+  const tx = stallPos?.x ?? d.hubs?.phoShop?.x ?? S.px;
+  const ty = stallPos?.y ?? d.hubs?.phoShop?.y ?? S.py;
+  const line = pickChatter("eat_stall", { region: d.region }, now);
+  if (line && d.fx) d.fx.spawnChatter("pho_vendor", tx, S.world.surface(tx, ty) + 0.4, -ty, line, 2.8);
+  S.toast(t("Hot phở & iced tea: energy restored!"));
+}
+
+function doClinicHeal(S) {
+  const d = S.livingData;
+  if (!d || S.live?.car) return;
+  const now = Date.now();
+  d.vitals.hp = d.vitals.maxHp;
+  d.vitals.stamina = d.vitals.maxStamina;
+  d.vitals.dizzyMs = 0;
+  d.vitals.sootMs = 0;
+  recordSocialAction(d.world.reputation, "clinic_heal", now);
+  S.sound?.cue?.("eat");
+  const h = d.hubs?.hospital;
+  const line = pickChatter("clinic_heal", { region: d.region }, now);
+  if (h && line && d.fx) d.fx.spawnChatter("clinic_nurse", h.x, S.world.surface(h.x, h.y) + 0.4, -h.y, line, 2.8);
+  S.toast(t("Clinic 115: health restored!"));
+}
+
+function doStationApology(S) {
+  const d = S.livingData;
+  if (!d || d.world.wanted.stars !== 1) return;
+  const now = Date.now();
+  d.lastApologyAt = now;
+  d.world.wanted.stars = 0;
+  d.world.wanted.heat = 0;
+  d.world.wanted.evadeMsLeft = 0;
+  recordSocialAction(d.world.reputation, "station_apology", now);
+  S.sound?.cue?.("whistle");
+  const st = d.hubs?.station;
+  const line = pickChatter("station_apology", { region: d.region }, now);
+  if (st && line && d.fx) d.fx.spawnChatter("station_duty", st.x, S.world.surface(st.x, st.y) + 0.4, -st.y, line, 3.0);
+  S.toast(t("Friendly apology accepted — enjoyed iced tea at the ward station!"));
+}
+
+function doHailXeOm(S, npc) {
+  const d = S.livingData;
+  if (!d || S.live?.car || !S.live?.parked) return;
+  const now = Date.now();
+  d.lastHailAt = now;
+  const h = Math.PI / 2 - S.ph;
+  const bx = S.px + Math.sin(S.ph) * 0.9, by = S.py + Math.cos(S.ph) * 0.9;
+  const item = {
+    id: `hail_${npc?.id || "xeom"}_${now}`,
+    kind: "scooter",
+    x: bx,
+    y: by,
+    h,
+    paint: "#2a8b55",
+    rideable: true,
+  };
+  S.live.parked.push(item);
+  if (S.live.getOn(item, S.me, { living: true })) {
+    d.switchedVehicle = true;
+    S.near = null;
+    S.checkNear?.(0);
+    recordSocialAction(d.world.reputation, "friendly_ride", now);
+    S.sound?.cue?.("horn");
+    const line = pickChatter("friendly_ride", npc?.profile || { region: d.region }, now);
+    if (line && d.fx) d.fx.spawnChatter(npc?.id || "xe_om", bx, S.world.surface(bx, by), -by, line, 2.8);
+    S.toast(t("Friendly xe ôm ride! Press E to hop off."));
+  }
+}
 
 function regionOf(abbr) {
   return REGION_BY_STATE[abbr] || "north";
@@ -337,6 +436,7 @@ function doHijackOrBail(S, explicitCand = null) {
     ejected: false,
   };
   addOffense(d.world.wanted, "CARJACK", now, { x: S.px, y: S.py });
+  recordSocialAction(d.world.reputation, "carjack", now);
   S.sound?.cue?.("carjack_pull");
   S.sound?.cue?.("horn");
 }
@@ -385,6 +485,7 @@ function onEntered(S) {
     const stationPos = hubs.station;
     const world = createSocialWorld({ region, hospitalPos, stationPos });
     world.stalls = findStalls(S.world);
+    if (hubs.phoShop) world.stalls.unshift({ id: "hub_pho", kind: "pho", x: hubs.phoShop.x, y: hubs.phoShop.y });
 
     const look = decodeLook(S.lookCode());
     const vitals = createVitals({ maxHp: 100, maxStamina: 100, helmet: look.hat === 2 });
@@ -395,6 +496,7 @@ function onEntered(S) {
       region,
       hubs,
       hubs3d,
+      shelters: buildShelters(hubs, S.world),
       world,
       vitals,
       fx,
@@ -403,6 +505,7 @@ function onEntered(S) {
       handbrakeHeld: false,
       pedalTapPulse: false,
       lastPedalUpAt: 0,
+      eatUntil: 0,
       punchUntil: 0,
       punchDuration: 380,
       punchElapsed: 0,
@@ -421,6 +524,7 @@ function onEntered(S) {
       lingeringVehs: new Map(),
       npcOverrides: new Map(),
       activeDynIds: new Set(),
+      umbrellaIds: new Set(),
       lastGear: 1,
       lastStars: 0,
       lastSirenAt: 0,
@@ -428,6 +532,8 @@ function onEntered(S) {
       lastWheelAt: 0,
       lastFoodToastAt: -Infinity,
       lastClinicToastAt: -Infinity,
+      lastApologyAt: -Infinity,
+      lastHailAt: -Infinity,
       lastChatterAt: new Map(),
     };
     S.live?.setNpcOverrides?.(S.livingData.npcOverrides);
@@ -738,7 +844,7 @@ function onFrame(S, dt) {
     const playerAttacking = !!(d.punchActive || d.punchUntil > now);
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals,
-    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit });
+    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit });
     d.switchedVehicle = false;
 
     if (d.vitals.state === "ok" && !car && d.hubs?.hospital) {
@@ -849,6 +955,7 @@ function onFrame(S, dt) {
     // 5. Sync promoted & dynamic NPCs to Crowd (true actualSpeed, full skeletal combat/hit/getup overlays, police uniforms + baton)
     d.npcOverrides.clear();
     const seenDyn = new Set();
+    const seenUmb = new Set();
     for (const npc of d.world.npcs.values()) {
       const surfY = S.world.surface(npc.x, npc.y);
       const isDown = npc.vitals.state === "knockdown" || npc.vitals.state === "ko";
@@ -858,12 +965,14 @@ function onFrame(S, dt) {
       const hitT = !isDown && !isGetup && hitDt >= 0 && hitDt < 380 ? hitDt / 380 : 0;
       const punchT = npc.attack ? Math.max(0.01, Math.min(0.99, (now - npc.attack.startedAt) / Math.max(1, npc.attack.durationMs))) : 0;
       const punchStep = npc.attack?.step ?? 0;
+      const spd = npc.actualSpeed ?? 0;
       const act = npc.intent?.action;
       let npcAction = null;
       if (act === "flee" || act === "dodge_horn") npcAction = "flee";
-      else if (act === "call_police" && (npc.actualSpeed || 0) < 0.2) npcAction = "call_police";
-      else if (act === "gawk_crowd" && (npc.actualSpeed || 0) < 0.2) npcAction = "gawk_crowd";
-      else if (npc.profile?.isOfficer && d.world.wanted.stars > 0 && !punchT && !isDown) npcAction = "police_halt";
+      else if (act === "call_police" && spd < 0.2) npcAction = "call_police";
+      else if (act === "gawk_crowd" && spd < 0.2) npcAction = "gawk_crowd";
+      else if (act === "morning_exercise" && spd < 0.25) npcAction = "morning_exercise";
+      else if (npc.profile?.isOfficer && d.world.wanted.stars > 0 && !punchT && !isDown) npcAction = spd < 0.8 ? "police_halt" : "police_chase";
 
       const living = {
         punchT,
@@ -875,9 +984,8 @@ function onFrame(S, dt) {
         getupT,
         dizzy: (npc.vitals.dizzyMs || 0) > 0,
         npcAction,
-        speed: npc.actualSpeed ?? 0,
+        speed: spd,
       };
-      const spd = npc.actualSpeed ?? 0;
       const clip = (isDown || isGetup) ? "idle" : (act === "chat_peer" && spd < 0.15) ? "talk" : null;
       const baton = !!(npc.profile?.isOfficer && d.world.wanted.stars > 0);
       const ragZ = d.world.ragdolls.get(npc.id)?.z || 0;
@@ -906,9 +1014,22 @@ function onFrame(S, dt) {
           });
         }
       }
+      const wantUmb = !!(npc.intent?.umbrella && rain >= 0.2 && !isDown && !npc.profile?.isOfficer);
+      if (wantUmb) {
+        const uCol = UMBRELLA_COLORS[Math.abs(npc.seed | 0) % UMBRELLA_COLORS.length];
+        d.fx?.setUmbrella(npc.id, npc.x, surfY, -npc.y, npc.yaw, uCol, true);
+        seenUmb.add(npc.id);
+        d.umbrellaIds.add(npc.id);
+      }
       d.fx?.setStars(npc.id, npc.x, surfY, -npc.y, (npc.vitals.dizzyMs || 0) > 0);
       d.fx?.setOfficerBeacon(npc.id, npc.x, surfY, -npc.y, baton);
       d.fx?.trackActor(npc.id, npc.x, surfY, -npc.y);
+    }
+    for (const uid of [...d.umbrellaIds]) {
+      if (!seenUmb.has(uid)) {
+        d.fx?.setUmbrella(uid, 0, 0, 0, 0, "#2b6f9e", false);
+        d.umbrellaIds.delete(uid);
+      }
     }
     for (const did of [...d.activeDynIds]) {
       if (!seenDyn.has(did)) {
@@ -969,6 +1090,7 @@ function onFrame(S, dt) {
       getupT: pGetupT,
       ragdollRoll: d.playerRagdoll?.roll || 0,
       dizzy: (d.vitals.dizzyMs || 0) > 0,
+      npcAction: (!car && d.eatUntil > now) ? "eat_meal" : null,
     };
 
     // 8. Push state to HUD bars
@@ -1026,6 +1148,26 @@ function onNear(S, best) {
       }
     }
     const cand = S.live?.nearAnyVehicle?.(S.px, S.py, 4.5, S.ph);
+    const hasCloseTraffic = !!(cand && cand.kind === "traffic" && Math.hypot(cand.x - S.px, cand.y - S.py) <= 2.2);
+    if (!hasCloseTraffic) {
+      const ps = d.hubs?.phoShop;
+      if (ps && Math.hypot(ps.x - S.px, ps.y - S.py) <= 4.2) {
+        return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, ps) };
+      }
+      for (const st of d.world.stalls || []) {
+        if (Math.hypot(st.x - S.px, st.y - S.py) <= 2.6) {
+          return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, st) };
+        }
+      }
+      const hosp = d.hubs?.hospital;
+      if (hosp && Math.hypot(hosp.x - S.px, hosp.y - S.py) <= 4.2 && (d.vitals.hp < d.vitals.maxHp || d.vitals.stamina < d.vitals.maxStamina || d.vitals.dizzyMs > 0)) {
+        return { kind: "clinic_heal", key: "use", prompt: t("Rest at Clinic 115"), use: () => doClinicHeal(S) };
+      }
+      const stat = d.hubs?.station;
+      if (stat && Math.hypot(stat.x - S.px, stat.y - S.py) <= 4.2 && d.world.wanted.stars === 1) {
+        return { kind: "station_apology", key: "use", prompt: t("Apologize at ward station"), use: () => doStationApology(S) };
+      }
+    }
     if (cand) {
       if (cand.item?.id === "mine") {
         return { kind: "vehicle", p: cand.item, key: "use", prompt: t("Get on the bicycle"), use: () => doHijackOrBail(S, cand) };
@@ -1038,6 +1180,17 @@ function onNear(S, best) {
         prompt: cand.kind === "traffic" ? t("Hijack {veh}", { veh: label }) : t("Get on {veh}", { veh: label }),
         use: () => doHijackOrBail(S, cand),
       };
+    }
+    if (d.world.wanted.stars === 0) {
+      let bestXe = null, bestD = 3.4;
+      for (const npc of d.world.npcs.values()) {
+        if (npc.vitals?.state !== "ok" || npc.inVehicleId || npc.profile?.role !== "xe_om") continue;
+        const dist = Math.hypot(npc.x - S.px, npc.y - S.py);
+        if (dist < bestD) { bestD = dist; bestXe = npc; }
+      }
+      if (bestXe) {
+        return { kind: "hail_ride", key: "use", prompt: t("Hail friendly xe ôm"), use: () => doHailXeOm(S, bestXe) };
+      }
     }
     return best;
 }
@@ -1121,6 +1274,7 @@ function onExit(S) {
   if (d.onBlur) removeEventListener("blur", d.onBlur);
   for (const did of d.activeDynIds || []) S.live?.removeDynamicNpc?.(did);
   d.activeDynIds?.clear();
+  d.umbrellaIds?.clear();
   d.hubs3d?.dispose();
   d.fx?.dispose();
   S.live?.setNpcOverrides?.(null);

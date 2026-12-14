@@ -941,16 +941,36 @@ globalThis.fetch = async (u) => {
     checkWgsl(new THREE.Mesh(gBase, nodeOf(wm)), "M4B-water");
     wm.dispose();
 
-    // Wet road (asphalt & paving) WebGL + WebGPU <= 14 frag inputs
+    // Wet road (asphalt & paving) WebGL + WebGPU <= 14 frag inputs (check both "physical" runtime MeshStandardMaterial ID and "standard")
     for (const [cls, label] of [[SURF.asphalt, "asphalt"], [SURF.paving, "paving"]]) {
       const roadBase = surfaced(new THREE.MeshLambertMaterial({ vertexColors: true }), cls, "flat");
       const roadStd = twin(roadBase, true);
-      const sh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
-      roadStd.onBeforeCompile(sh, {});
-      assert.ok(sh.uniforms.uWet === RAINU.uWet && sh.uniforms.uRain === RAINU.uRain, `${label}: surfaced binds RAINU uniforms`);
-      assert.ok(sh.fragmentShader.includes("sfPud") && sh.fragmentShader.includes("0.68"), `${label}: wet road puddle darkening & roughness drop`);
+      for (const sid of ["physical", "standard"]) {
+        const sh = { shaderID: sid, uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+        roadStd.onBeforeCompile(sh, {});
+        assert.ok(sh.uniforms.uWet === RAINU.uWet && sh.uniforms.uRain === RAINU.uRain, `${label} (${sid}): surfaced binds RAINU uniforms`);
+        assert.ok(sh.fragmentShader.includes("sfPud") && sh.fragmentShader.includes("0.68"), `${label} (${sid}): wet road puddle darkening & roughness drop`);
+      }
       checkWgsl(new THREE.Mesh(gBase, nodeOf(roadStd)), `M4B-wet-${label}`);
       roadBase.dispose();
+    }
+    // Landmark & facade PBR contracts also fire under runtime shaderID === "physical"
+    {
+      const { lmMaterial } = await import("./lmdraw.js");
+      const lm = lmMaterial({}, 20, {}, true);
+      const shLm = { shaderID: "physical", uniforms: { uLmF: { value: new THREE.Color() } }, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+      lm.onBeforeCompile(shLm, {});
+      assert.ok(shLm.fragmentShader.includes("lmNrm") && shLm.fragmentShader.includes("roughnessFactor"), "lmMaterial (physical): binds DETAIL_N");
+      lm.dispose();
+
+      const { facade } = await import("./world/materials.js");
+      const fgPbr = facade("glass", 64, 15);
+      const gmPbr = holed(new THREE.MeshStandardMaterial({ vertexColors: true, map: fgPbr.map, emissiveMap: fgPbr.lit, emissive: new Color("#fff"), roughness: 0.22, metalness: 0.45 }), "box");
+      const shFac = { shaderID: "physical", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+      gmPbr.onBeforeCompile(shFac, {});
+      assert.ok(shFac.fragmentShader.includes("uGlOrm") && shFac.fragmentShader.includes("fWin"), "holed facade (physical): binds uGlOrm & interior parallax");
+      gmPbr.dispose();
+      fgPbr.map.dispose(); fgPbr.lit.dispose();
     }
 
     // VFX materials (smoke / flag / lantern) WebGPU node parity

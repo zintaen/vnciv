@@ -67,8 +67,8 @@ const M_UNIT = 200; // metres per atlas map unit
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
 const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
-const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
-const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
+const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "real" (the default), "auto" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
+const gfxGet = () => { try { return localStorage.getItem(GFX) || "real"; } catch { return "real"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
@@ -647,8 +647,8 @@ class Session {
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
+    this.live.frame(dt, clock, this.world.camera.position); // (syncs liveTrafficIds before world.tick draws traffic)
     this.world.tick(clock);
-    this.live.frame(dt, clock, this.world.camera.position);
     const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
     this.stream.update(mx, my, "walk");
     this.occupiedHere(mx, my);
@@ -794,7 +794,7 @@ class Session {
     }
   }
   /** The graphics choice (look/shade.js): "auto", "real" or "clean" (old "plain" / "fx" mapped onto it). */
-  gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "auto" : g; }
+  gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "real" : g; }
   /** Set the graphics choice, kept in this browser (the Display tab, mode/settings.js). */
   setGfx(v) {
     try { localStorage.setItem(GFX, v); } catch { /* private mode: this session only */ }

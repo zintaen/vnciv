@@ -324,7 +324,7 @@ export function postChain(renderer) {
       thr = 1.6 - f * 0.25;
       comp.uniforms.bloom.value = (0.35 + f * 0.25) * bloomK;
       comp.uniforms.balance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
-      comp.uniforms.sat.value = 1.08 - f * 0.1 + dusk * 0.12;
+      comp.uniforms.sat.value = 1.12 - f * 0.14 + dusk * 0.10;
     },
     render(scene, camera, focus, labels = true) {
       const bg = scene.background;

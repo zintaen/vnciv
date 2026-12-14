@@ -9,6 +9,7 @@ import { pickChatter } from "./chatter.js";
 import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES, BATON_MOVE } from "./combat.js";
 import { createWantedState, addOffense, stepWanted } from "./wanted.js";
 import { evaluateNpcDecision } from "./brain.js";
+import { createReputationState, recordSocialAction } from "./reputation.js";
 
 export const PROMOTE_R = 40;
 export const DEMOTE_R = 55;
@@ -28,6 +29,7 @@ export function createSocialWorld({ region = "north", hospitalPos = { x: 120, y:
     stalls: [], // [{ id, kind: "tra_da"|"pho"|"banh_mi", x, y }]
     bus: createStimulusBus(),
     wanted: createWantedState(),
+    reputation: createReputationState(),
     ragdolls: new Map(),
     pendingEvents: [],
     lastCleanupAt: 0,
@@ -295,6 +297,7 @@ export function triggerPlayerMelee(world, player, now = 0) {
         x: npc.x, y: npc.y, actorId: player.id, targetId: npc.id, severity: 0.9,
       }, now);
       addOffense(world.wanted, npc.profile?.isOfficer ? "HIT_OFFICER" : "ASSAULT_PED", now, { x: player.x, y: player.y });
+      recordSocialAction(world.reputation, npc.profile?.isOfficer ? "hit_officer" : "assault", now);
       hits.push({ id: npc.id, ...res });
     }
   }
@@ -323,6 +326,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         world.bus.emit({ type: STIMULI.EXPLOSION, x: veh.x, y: veh.y, actorId: veh.driverId, severity: 1.0 }, now);
         if (veh.driverId === player.id) {
           addOffense(world.wanted, "VEHICLE_EXPLOSION", now, { x: veh.x, y: veh.y });
+          recordSocialAction(world.reputation, "explosion", now);
         }
         const targets = [
           { id: player.id, x: player.x, y: player.y, mass: 75, helmet: player.vitals.helmet },
@@ -389,6 +393,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         }, now);
         if (veh.driverId === player.id) {
           addOffense(world.wanted, npc.profile.isOfficer ? "HIT_OFFICER" : "BUMP_PED", now, { x: veh.x, y: veh.y });
+          recordSocialAction(world.reputation, npc.profile.isOfficer ? "hit_officer" : "assault", now);
         }
         events.push({
           type: "ped_struck", npcId: npc.id, x: npc.x, y: npc.y,
@@ -509,6 +514,14 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     stepVitals(npc.vitals, dt);
     if (npc.inVehicleId) { npc.actualSpeed = 0; continue; }
     const stimuli = world.bus.queryNear(npc.x, npc.y, 45, now);
+    let nearestAwning = env.nearestAwning || null;
+    if (!nearestAwning && env.shelters?.length && (env.weather?.rain || 0) >= 0.25) {
+      let bestD = 28;
+      for (const sh of env.shelters) {
+        const ds = Math.hypot(sh.x - npc.x, sh.y - npc.y);
+        if (ds < bestD) { bestD = ds; nearestAwning = sh; }
+      }
+    }
     const intent = evaluateNpcDecision(npc, {
       player,
       stimuli,
@@ -518,7 +531,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       wantedPos: { x: player.x, y: player.y },
       hour: env.hour ?? 10,
       weather: env.weather || {},
-      nearestAwning: env.nearestAwning || null,
+      nearestAwning,
       now,
     });
 
@@ -590,9 +603,11 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         ? 4.4
         : intent.action === "dodge_horn"
           ? 3.4
-          : combatPlayer
-            ? (npc.profile?.isOfficer ? 4.5 : 3.8)
-            : 1.5;
+          : intent.action === "shelter_rain"
+            ? 3.2
+            : combatPlayer
+              ? (npc.profile?.isOfficer ? 4.5 : 3.8)
+              : 1.5;
 
       if (combatPlayer && distPlayer <= 1.85 && now - npc.lastAttackAt >= (npc.profile?.isOfficer ? 1050 : 1250)) {
         npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
@@ -603,7 +618,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         npc.attack = { step, startedAt: now, durationMs: 460, hitAtMs: 205, hitApplied: false };
         npc.lastAttackAt = now;
         events.push({ type: "npc_attack_start", npcId: npc.id, step, x: npc.x, y: npc.y });
-      } else if (d > (combatPlayer ? 0.35 : 1.3) && (!combatPlayer || distPlayer > 1.20)) {
+      } else if (d > (combatPlayer ? 0.35 : intent.action === "shelter_rain" ? 1.4 : 1.3) && (!combatPlayer || distPlayer > 1.20)) {
         moveNpcAvoidingWalls(npc, dx, dy, speed, dt, env.hit || null);
       } else {
         const look = combatPlayer ? player : (targetPos.lookAt || targetPos);

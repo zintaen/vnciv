@@ -2,8 +2,8 @@
 // 4-stage vehicle smoke/fire/explosion blasts, and police pursuit beacons.
 // Pure Three.js + Canvas sprites; cleanly disposed on scene exit.
 import {
-  BoxGeometry, CanvasTexture, Color, ConeGeometry, DoubleSide, Group,
-  IcosahedronGeometry, Mesh, MeshBasicMaterial, RingGeometry, Sprite,
+  BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
+  IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, RingGeometry, SphereGeometry, Sprite,
   SpriteMaterial, SRGBColorSpace,
 } from "../../../vendor/three/three.module.js";
 
@@ -69,6 +69,51 @@ function makeChatterSprite(text) {
   return { spr, tex, mat };
 }
 
+function makeStarTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  g.addColorStop(0, "rgba(255, 224, 92, 0.55)");
+  g.addColorStop(0.6, "rgba(255, 210, 64, 0.18)");
+  g.addColorStop(1, "rgba(255, 210, 64, 0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+
+  ctx.fillStyle = "#ffe45e";
+  ctx.strokeStyle = "#b86b08";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 19 : 8.2;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+function makeGlowDotTexture(innerRgb, midRgba) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
+  g.addColorStop(0, innerRgb);
+  g.addColorStop(0.35, midRgba);
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
 /**
  * Create a self-contained 3D FX manager bound to a Three.js scene.
  */
@@ -80,6 +125,8 @@ export function createLivingFx3d(scene) {
   const chatters = [];
   const starsByActor = new Map();
   const beaconsByActor = new Map();
+  const umbrellasByActor = new Map();
+  const umbrellaMats = new Map();
   const vehicleTimers = new Map();
   const flings = [];
   const blasts = [];
@@ -87,16 +134,20 @@ export function createLivingFx3d(scene) {
 
   // Shared lightweight geometries & reusable materials
   const pGeo = new IcosahedronGeometry(0.32, 0);
-  const starGeo = new IcosahedronGeometry(0.065, 0);
   const hatGeo = new ConeGeometry(0.24, 0.14, 10);
   const sandalGeo = new BoxGeometry(0.11, 0.04, 0.24);
   const blastGeo = new IcosahedronGeometry(1, 1);
   const ringGeo = new RingGeometry(0.78, 1.0, 28);
   ringGeo.rotateX(-Math.PI / 2);
+  const umbCanopyGeo = new SphereGeometry(0.54, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.44);
+  umbCanopyGeo.scale(1, 0.58, 1);
+  umbCanopyGeo.translate(0, -0.06, 0);
+  const umbShaftGeo = new CylinderGeometry(0.011, 0.011, 0.96, 6);
+  umbShaftGeo.translate(0, -0.24, 0);
 
-  const starMat = new MeshBasicMaterial({ color: 0xffd740 });
-  const beaconMatR = new MeshBasicMaterial({ color: 0xff2b2b });
-  const beaconMatB = new MeshBasicMaterial({ color: 0x2488ff });
+  let starTex = null, starSprMat = null;
+  let beaconTexR = null, beaconTexB = null, beaconSprMatR = null, beaconSprMatB = null;
+  const umbShaftMat = new MeshLambertMaterial({ color: 0x26262a });
   const hatMat = new MeshBasicMaterial({ color: 0xd9c27a });
   const sandalMat = new MeshBasicMaterial({ color: 0x2e86c1 });
 
@@ -165,9 +216,11 @@ export function createLivingFx3d(scene) {
       }
     }
     const st = starsByActor.get(actorId);
-    if (st) st.position.set(x, y + 1.85, z);
+    if (st) st.position.set(x, y + 1.88, z);
     const bc = beaconsByActor.get(actorId);
-    if (bc) bc.position.set(x, y + 2.05, z);
+    if (bc) bc.position.set(x, y + 2.12, z);
+    const um = umbrellasByActor.get(actorId);
+    if (um) um.position.set(x, y + 1.98, z);
   }
 
   function setStars(actorId, x, y, z, active) {
@@ -180,17 +233,22 @@ export function createLivingFx3d(scene) {
       return;
     }
     if (!g) {
+      if (!starTex) {
+        starTex = makeStarTexture();
+        starSprMat = new SpriteMaterial({ map: starTex, transparent: true, depthWrite: false });
+      }
       g = new Group();
       for (let i = 0; i < 3; i++) {
-        const s = new Mesh(starGeo, starMat);
+        const s = new Sprite(starSprMat);
+        s.scale.set(0.14, 0.14, 1);
         const a = (i * Math.PI * 2) / 3;
-        s.position.set(Math.cos(a) * 0.32, 0, Math.sin(a) * 0.32);
+        s.position.set(Math.cos(a) * 0.26, 0, Math.sin(a) * 0.26);
         g.add(s);
       }
       root.add(g);
       starsByActor.set(actorId, g);
     }
-    g.position.set(x, y + 1.85, z);
+    g.position.set(x, y + 1.88, z);
   }
 
   function setOfficerBeacon(actorId, x, y, z, active) {
@@ -203,16 +261,54 @@ export function createLivingFx3d(scene) {
       return;
     }
     if (!g) {
+      if (!beaconTexR) {
+        beaconTexR = makeGlowDotTexture("rgba(255,230,230,0.95)", "rgba(255,48,48,0.68)");
+        beaconTexB = makeGlowDotTexture("rgba(225,240,255,0.95)", "rgba(42,138,255,0.68)");
+        beaconSprMatR = new SpriteMaterial({ map: beaconTexR, transparent: true, opacity: 0.72, depthWrite: false });
+        beaconSprMatB = new SpriteMaterial({ map: beaconTexB, transparent: true, opacity: 0.72, depthWrite: false });
+      }
       g = new Group();
-      const l = new Mesh(starGeo, beaconMatR);
-      const r = new Mesh(starGeo, beaconMatB);
-      l.position.x = -0.14;
-      r.position.x = 0.14;
+      const l = new Sprite(beaconSprMatR);
+      const r = new Sprite(beaconSprMatB);
+      l.scale.set(0.11, 0.11, 1);
+      r.scale.set(0.11, 0.11, 1);
+      l.position.x = -0.09;
+      r.position.x = 0.09;
       g.add(l, r);
       root.add(g);
       beaconsByActor.set(actorId, g);
     }
-    g.position.set(x, y + 2.05, z);
+    g.position.set(x, y + 2.12, z);
+  }
+
+  function setUmbrella(actorId, x, y, z, yaw = 0, hexColor = "#2b6f9e", active = true) {
+    let g = umbrellasByActor.get(actorId);
+    if (!active) {
+      if (g) {
+        root.remove(g);
+        umbrellasByActor.delete(actorId);
+      }
+      return;
+    }
+    if (!g) {
+      let cm = umbrellaMats.get(hexColor);
+      if (!cm) {
+        cm = new MeshLambertMaterial({ color: hexColor, side: DoubleSide });
+        umbrellaMats.set(hexColor, cm);
+      }
+      g = new Group();
+      const holder = new Group();
+      holder.position.set(-0.16, 0, 0.10);
+      holder.rotation.set(0.10, 0, 0.14);
+      const canopy = new Mesh(umbCanopyGeo, cm);
+      const shaft = new Mesh(umbShaftGeo, umbShaftMat);
+      holder.add(canopy, shaft);
+      g.add(holder);
+      root.add(g);
+      umbrellasByActor.set(actorId, g);
+    }
+    g.position.set(x, y + 1.98, z);
+    g.rotation.y = yaw;
   }
 
   function spawnFling(kind, x, y, z, vx = 1.5, vy = 4.2, vz = -1.2) {
@@ -402,15 +498,23 @@ export function createLivingFx3d(scene) {
     for (const b of blasts) { root.remove(b.ball, b.ring); b.ballMat.dispose(); b.ringMat.dispose(); }
     blasts.length = 0;
     for (const p of particlePool) p.mesh.material.dispose();
+    umbrellasByActor.clear();
+    for (const m of umbrellaMats.values()) m.dispose();
+    umbrellaMats.clear();
     pGeo.dispose();
-    starGeo.dispose();
     hatGeo.dispose();
     sandalGeo.dispose();
     blastGeo.dispose();
     ringGeo.dispose();
-    starMat.dispose();
-    beaconMatR.dispose();
-    beaconMatB.dispose();
+    umbCanopyGeo.dispose();
+    umbShaftGeo.dispose();
+    umbShaftMat.dispose();
+    starTex?.dispose();
+    starSprMat?.dispose();
+    beaconTexR?.dispose();
+    beaconTexB?.dispose();
+    beaconSprMatR?.dispose();
+    beaconSprMatB?.dispose();
     hatMat.dispose();
     sandalMat.dispose();
     root.removeFromParent();
@@ -421,6 +525,7 @@ export function createLivingFx3d(scene) {
     trackActor,
     setStars,
     setOfficerBeacon,
+    setUmbrella,
     spawnFling,
     updateVehicleFx,
     spawnExplosion,

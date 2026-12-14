@@ -7,9 +7,9 @@ import { plantMat } from "../assets.js";
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, Texture } from "../../../vendor/three/three.module.js";
 import { readFileSync } from "node:fs";
 
-// the stored choice: old values map onto the three options
-assert.equal(readPref(null), "auto"); assert.equal(readPref("fx"), "auto"); assert.equal(readPref("plain"), "clean");
-assert.equal(readPref("real"), "real"); assert.equal(readPref("bogus"), "auto");
+// the stored choice: default is "real", old values map onto the three options
+assert.equal(readPref(null), "real"); assert.equal(readPref("fx"), "real"); assert.equal(readPref("plain"), "clean");
+assert.equal(readPref("real"), "real"); assert.equal(readPref("auto"), "auto"); assert.equal(readPref("bogus"), "real");
 
 // first guess (desktop only)
 assert.equal(classify({ gpu: "Google SwiftShader" }).tier, "clean");

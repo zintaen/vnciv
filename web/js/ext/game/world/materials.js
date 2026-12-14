@@ -13,7 +13,8 @@ import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, he
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
 const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }];
-const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, not new white stone)
+const WATER_REFL_DUMMY = (() => { const tx = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); tx.needsUpdate = true; return tx; })();
+const GROUND = "#c9c1af", WATER = "#2d8ca8", PARK = "#76b04d", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, sunlit park greens)
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
 const out3 = [0, 0, 0];
 
@@ -657,8 +658,8 @@ vec3 grime(vec3 c, vec3 w) {
   float u = w.x + w.z, blot = gmN(w.xz * 0.11 + w.y * 0.07) * 0.6 + gmN(vec2(u * 0.9, w.y * 0.45)) * 0.4;
   float streak = smoothstep(0.62, 0.95, gmN(vec2(u * 4.3, w.y * 0.12))) * smoothstep(0.35, 0.8, gmN(vec2(u * 0.7, w.y * 0.6 + 3.1)));
   float k = smoothstep(0.08, 0.45, dot(c, vec3(0.3, 0.59, 0.11))); // (linear light: a cream wall ≈ 0.7)
-  vec3 dirt = vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.88, 0.8);
-  return mix(c, dirt, k * (0.14 + 0.26 * blot)) * (1.0 - k * (0.16 * blot + 0.22 * streak));
+  vec3 dirt = vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.95, 0.91, 0.84);
+  return mix(c, dirt, k * (0.09 + 0.16 * blot)) * (1.0 - k * (0.11 * blot + 0.15 * streak));
 }`;
 // tree crowns (green vertices of the tree material): leaf clusters of light and shade instead of flat facets, and a
 // ragged outline where the crown turns away from the eye (fragments dropped by a noise that rises toward the rim)
@@ -811,7 +812,7 @@ vWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
 vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
-    const isStdPbr = hasFacPbr && s.shaderID === "standard";
+    const isStdPbr = hasFacPbr && (s.shaderID === "standard" || s.shaderID === "physical");
     const isGlassPbr = hasGlassPbr && isStdPbr;
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\n" + (useHole || leafy ? "uniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" : "") + (isStdPbr ? "uniform sampler2D uFacPbr;\nuniform sampler2D uFacNrm;\n" : "") + (isGlassPbr ? "uniform float uGlOn;\nuniform sampler2D uGlAlb;\nuniform sampler2D uGlNrm;\nuniform sampler2D uGlOrm;\n" : "") + GRIME)
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + (leafy ? "if (vLeaf < 0.5) diffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + LEAFY : "diffuseColor.rgb = grime(diffuseColor.rgb, vWp);"));
@@ -993,7 +994,7 @@ function groundBake(C, rows, half, N) {
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
   return tex;
 }
-const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#7fa956") } };
+const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#6ca34a") } };
 /**
  * A flat layer that reads the ground bake: its colour darkened by the contact shadow (ao 0..1); grass = bare ground
  * grows grass patches far from buildings and roads (a noise pattern in world space).
@@ -1101,39 +1102,56 @@ async function loadTextures(renderer, clean = false) {
 function skyDome() {
   const m = new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new Color("#7fb2e0") }, mid: { value: new Color("#a9c8e4") }, hor: { value: new Color("#e8eef0") }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color("#fff1d6") }, night: { value: 0 }, t: { value: 0 }, cov: { value: 0.35 } },
+    uniforms: { top: { value: new Color("#4b8bd4") }, mid: { value: new Color("#83bce8") }, hor: { value: new Color("#dcecf0") }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color("#fff0d0") }, night: { value: 0 }, t: { value: 0 }, cov: { value: 0.35 } },
     vertexShader: "varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sun; uniform vec3 sunC; uniform float night; uniform float t; uniform float cov; varying vec3 vD;
       float hs(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1.0, 0.0)), f.x), mix(hs(i + vec2(0.0, 1.0)), hs(i + 1.0), f.x), f.y); }
       float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
+      float billow(vec2 p) { float a = vn(p), b = vn(p * 2.1 + 4.3), c = vn(p * 4.4 - 1.9); return a * 0.58 + b * 0.28 + c * 0.14; }
       void main() {
         vec3 d = normalize(vD);
         float h = clamp(d.y, -0.2, 1.0);
-        vec3 c = h < 0.18 ? mix(hor, mid, smoothstep(0.0, 0.18, h)) : mix(mid, top, smoothstep(0.18, 0.7, h));
+        vec3 c = h < 0.20 ? mix(hor, mid, smoothstep(0.0, 0.20, h)) : mix(mid, top, smoothstep(0.20, 0.72, h));
         float s = max(dot(d, normalize(sun)), 0.0), low = 1.0 - smoothstep(0.05, 0.45, sun.y);
-        c += sunC * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * (0.25 + 0.35 * low)) * (1.0 - night * 0.8);
+        c += sunC * (pow(s, 600.0) * 2.2 + pow(s, 11.0) * (0.28 + 0.36 * low)) * (1.0 - night * 0.8);
         vec3 gs = d * 260.0, q = floor(gs), f = fract(gs) - 0.5;
         float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
         float star = step(0.9965, st) * smoothstep(0.28, 0.04, length(f)) * (0.45 + 0.55 * fract(st * 91.7));
         c += vec3(0.92, 0.95, 1.0) * star * night * smoothstep(0.05, 0.4, h) * (1.0 - cov);
-        // clouds: each layer a plane at its own height (the uv grows toward the horizon), cut by a coverage threshold
+        // Sculptural Ghibli cumulus cloud banks + high airy wisps
         vec2 sd = normalize(sun.xz + 1e-4);
         float deepNight = smoothstep(0.55, 1.0, night);
-        vec3 litDay = mix(vec3(0.97, 0.97, 0.98), sunC * 1.15 + vec3(0.12, 0.02, 0.08), low) * (1.0 - night * 0.82);
-        vec3 shadeDay = mix(mix(hor, top, 0.45) * 0.82, vec3(0.42, 0.40, 0.52), low * 0.5) * (1.0 - night * 0.6);
+        vec3 litDay = mix(vec3(1.0, 0.99, 0.97), sunC * 1.2 + vec3(0.10, 0.03, 0.06), low) * (1.0 - night * 0.82);
+        vec3 shadeDay = mix(mix(hor, top, 0.55) * vec3(0.70, 0.78, 0.92), vec3(0.42, 0.40, 0.54), low * 0.5) * (1.0 - night * 0.62);
         vec3 lit = mix(litDay, mix(hor, top, 0.35) * 1.15, deepNight);
         vec3 shade = mix(shadeDay, top * 0.65, deepNight);
-        float fade = smoothstep(0.0, 0.08, h);
+        float fade = smoothstep(0.015, 0.11, h);
+        // 2-layer towering cumulus domes in the upper-mid sky + drifting cirrus wisps
         for (int k = 0; k < 3; k++) {
-          float fk = float(k), hgt = 0.12 + fk * 0.15, sc = 0.3 + fk * 0.45, sp = 0.004 + fk * 0.003;
-          vec2 uv = d.xz / (h + hgt) * sc * vec2(1.0, 1.0 + fk) + vec2(t * sp, t * sp * 0.4) + fk * 13.1;
-          float n = fbm(uv), th = 0.72 - cov * 0.3 + fk * 0.05;
-          float a = smoothstep(th, th + 0.04 + fk * 0.06, n) * fade * (k == 0 ? 1.0 - smoothstep(0.1, 0.3, h) : k == 1 ? 0.8 : 0.45);
-          float sunward = fbm(uv + sd * 0.12) - n; // (thinner toward the sun: that edge lit)
-          vec3 cc = mix(shade, lit, clamp(0.55 - sunward * 6.0 + 0.25 * s, 0.0, 1.0));
+          float fk = float(k), hgt = 0.14 + fk * 0.16, sc = k == 0 ? 0.55 : k == 1 ? 0.95 : 1.75, sp = 0.0035 + fk * 0.0025;
+          vec2 uv = d.xz / (max(h, 0.0) + hgt) * sc * vec2(1.0, 1.15) + vec2(t * sp, t * sp * 0.35) + fk * 17.3;
+          float n = k < 2 ? billow(uv + vec2(fbm(uv * 0.65) * 0.45)) : fbm(uv);
+          float th = (k == 0 ? 0.60 : k == 1 ? 0.64 : 0.72) - cov * 0.28 + fk * 0.03;
+          float sharpEdge = k < 2 ? 0.055 : 0.14;
+          float a = smoothstep(th, th + sharpEdge, n) * fade * (k == 0 ? (1.0 - smoothstep(0.18, 0.42, h)) * 0.92 : k == 1 ? 0.88 : 0.42);
+          float nSun = k < 2 ? billow(uv + sd * 0.16 + vec2(fbm((uv + sd * 0.16) * 0.65) * 0.45)) : fbm(uv + sd * 0.12);
+          float dome = smoothstep(th, th + 0.24, n);
+          float sunEdge = clamp(0.45 + (n - nSun) * 6.5 + dome * 0.38 + pow(s, 3.0) * 0.32, 0.0, 1.0);
+          vec3 cc = mix(shade, lit, sunEdge);
+          cc += sunC * (pow(s, 14.0) * 0.22 * (1.0 - dome * 0.6)) * (1.0 - night * 0.8);
           c = mix(c, cc, a);
         }
+        // Subtle atmospheric distant mountain horizon silhouette (2 soft layered ridges near y = 0..0.055)
+        float az = atan(d.z, d.x);
+        float mFar = 0.012 + 0.024 * (0.5 + 0.5 * sin(az * 4.0 + 0.7) * 0.6 + 0.4 * sin(az * 11.0 - 1.3)) + 0.008 * sin(az * 23.0 + 2.1);
+        float mNear = 0.004 + 0.016 * (0.5 + 0.5 * sin(az * 6.0 + 2.4) * 0.65 + 0.35 * cos(az * 15.0 + 0.4));
+        float mA1 = smoothstep(mFar + 0.004, mFar - 0.002, h) * step(-0.04, h);
+        float mA2 = smoothstep(mNear + 0.003, mNear - 0.001, h) * step(-0.04, h);
+        vec3 ridge1 = mix(mix(hor, top, 0.36) * vec3(0.84, 0.91, 1.02), vec3(0.55, 0.45, 0.62), low * 0.45) * (1.0 - deepNight * 0.75);
+        vec3 ridge2 = mix(mix(hor, top, 0.48) * vec3(0.75, 0.85, 0.96), vec3(0.42, 0.35, 0.50), low * 0.45) * (1.0 - deepNight * 0.78);
+        c = mix(c, ridge1, mA1 * 0.62);
+        c = mix(c, ridge2, mA2 * 0.78);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -1158,7 +1176,7 @@ function waterMat() {
   const m = preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "water" } },
     fog: true, transparent: false,
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2a6f8f") }, shallow: { value: new Color("#5fae9f") }, sky: { value: new Color("#cfe3ee") }, skyMid: { value: new Color("#a9c8e4") }, skyTop: { value: new Color("#7fb2e0") }, refl: { value: new Color("#3d5a3c") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 }, uRain: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 } }]),
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#1f6f8e") }, shallow: { value: new Color("#4dc0b4") }, sky: { value: new Color("#cfe3ee") }, skyMid: { value: new Color("#83bce8") }, skyTop: { value: new Color("#4b8bd4") }, refl: { value: new Color("#366045") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff0d0") }, glow: { value: 0 }, uRain: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 }, uReflTex: { value: WATER_REFL_DUMMY }, uReflOn: { value: 0 }, uReflMat: { value: new Matrix4() } }]),
     vertexShader: `varying vec3 vW;
       #include <fog_pars_vertex>
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
@@ -1166,7 +1184,7 @@ function waterMat() {
       }`,
     fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
       #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
-      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       vec2 wRainRing(vec2 q, float tm) {
@@ -1194,8 +1212,8 @@ function waterMat() {
         float dry = texture2D(uGB, gq).b; // 0.5 at the shore … 0 deep
         float near = min(min(texture2D(uGB, gq + go).b, texture2D(uGB, gq - go).b), min(texture2D(uGB, gq + go.yx).b, texture2D(uGB, gq - go.yx).b));
         float open = smoothstep(SHORE_OPEN.x, SHORE_OPEN.y, min(dry, near));
-        float depth = max(smoothstep(0.55, 0.05, dry), 0.6 * (1.0 - open)); // (a pool or pond the bake reads as dry: its own depth, not the shallows')
-        vec3 c = mix(shallow, deep, depth) * (1.0 + 0.05 * w1 * fade);
+        float depth = max(smoothstep(0.55, 0.05, dry), 0.6 * (1.0 - open));
+        vec3 c = mix(shallow, deep, depth) * (1.0 + 0.06 * w1 * fade);
         vec3 r = reflect(-v, n);
         float ry = max(r.y, 0.0);
         vec3 sk = ry < 0.18 ? mix(sky, skyMid, smoothstep(0.0, 0.18, ry)) : mix(skyMid, skyTop, smoothstep(0.18, 0.58, ry));
@@ -1203,11 +1221,25 @@ function waterMat() {
         sk = mix(sk, mix(sky, sunC * 0.6 + skyMid * 0.4, 0.35), wisp * 0.14 * (1.0 - glow * 0.7));
         float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)) * open; // where the shore reflects
         float ng = smoothstep(0.45, 1.0, glow);
-        sk = mix(sk, refl, band * 0.75) * (1.0 - ng * 0.52);
-        c = mix(c, sk, clamp(0.14 + fr * 0.62 + band * 0.25, 0.0, 0.94));
-        c = mix(c, vec3(0.86, 0.9, 0.86) * (1.0 - ng * 0.85), smoothstep(0.47, 0.56, dry) * 0.35 * open); // a light line at the edge
+        if (uReflOn > 0.5) {
+          vec4 rc = uReflMat * vec4(vW, 1.0);
+          if (rc.w > 0.01) {
+            vec2 ruv = rc.xy / rc.w * 0.5 + 0.5 + n.xz * (0.042 * fade);
+            if (ruv.x > 0.002 && ruv.x < 0.998 && ruv.y > 0.002 && ruv.y < 0.998) {
+              vec3 plan = texture2D(uReflTex, clamp(ruv, 0.004, 0.996)).rgb;
+              sk = mix(sk, plan, 0.86);
+            }
+          }
+        } else {
+          sk = mix(sk, refl, band * 0.75) * (1.0 - ng * 0.52);
+        }
+        float reflW = uReflOn > 0.5 ? clamp(0.18 + fr * 0.74, 0.0, 0.95) : clamp(0.14 + fr * 0.62 + band * 0.25, 0.0, 0.94);
+        c = mix(c, sk, reflW);
+        float foamWave = sin(dry * 54.0 - t * 2.2 + sin(p.x * 0.35 + p.y * 0.35)) * 0.5 + 0.5;
+        float foamBand = smoothstep(0.44, 0.56, dry) * mix(0.45, 0.95, foamWave) * open;
+        c = mix(c, vec3(0.92, 0.96, 0.95) * (1.0 - ng * 0.85), foamBand * 0.48); // stylized shoreline foam ripples
         float sdot = max(dot(r, normalize(sun)), 0.0);
-        c += sunC * (pow(sdot, 90.0) * 1.8 + pow(sdot, 14.0) * 0.22);
+        c += sunC * (pow(sdot, 96.0) * 1.9 + pow(sdot, 14.0) * 0.24);
         c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);
         #include <fog_fragment>

@@ -87,6 +87,36 @@ export const CHATTER = Object.freeze({
     central: ["ĐI CẤP CỨU 115! Bác sĩ bảo giữ gìn sức khỏe nghe!"],
     south: ["ĐI CẤP CỨU 115! Vào trạm y tế nghỉ mệt 3 giây là khỏe re!"],
   },
+  eat_stall: {
+    north: ["Bát phở nóng hổi, ăn xong khỏe re nha!", "Làm thêm cốc trà đá mát ruột nào bác!"],
+    central: ["Tô bún nóng nghi ngút, ăn vô lấy sức liền!", "Ngồi nhâm nhi ly trà đá cho đỡ mệt nghe!"],
+    south: ["Tô phở tái nạm nóng hổi đây, ăn khỏe liền!", "Ly trà đá miễn phí mời bạn giải khát nè!"],
+  },
+  rain_shelter: {
+    north: ["Trời đổ mưa rồi, vô hiên trú tạm đi bác!", "Mưa rào bất chợt quá, đứng nép vào mái hiên nhé!"],
+    central: ["Mưa rồi bà con ơi, vô mái hiên núp chút cho khô!", "Trời trở mưa, chạy vô hiên đứng chung cho vui!"],
+    south: ["Mưa Sài Gòn tới rồi, tấp vô hiên trú chung nha!", "Đứng nép dưới mái hiên chút là tạnh liền à!"],
+  },
+  friendly_ride: {
+    north: ["Lên xe chú chở đi dạo một vòng nha!", "Bác đi đâu em chở miễn phí một cuốc cho vui!"],
+    central: ["Lên xe anh chở dạo phố hóng gió nghe!", "Ngồi chắc vô rồi mình vi vu quanh phường nè!"],
+    south: ["Lên xe chú chở đi hóng mát một vòng nè con!", "Đi đâu để anh tài xế thân thiện chở cho nha!"],
+  },
+  clinic_heal: {
+    north: ["Nghỉ chút uống cốc nước đường là khỏe liền nha!", "Bác sĩ đo huyết áp ổn rồi, đi đứng cẩn thận nhé!"],
+    central: ["Nằm nghỉ một lát cho lại sức rồi đi tiếp nghe!", "Trạm y tế luôn mở cửa đón bà con nghỉ chân!"],
+    south: ["Nghỉ xíu uống ly nước đường là hồi máu đầy bình nha!", "Bác sĩ dặn nhớ đội nón bảo hiểm cho an toàn nghe!"],
+  },
+  station_apology: {
+    north: ["Biết lỗi thế là tốt, làm chén trà đá rồi về nha!", "Lần sau chấp hành tốt nhé công dân gương mẫu!"],
+    central: ["Nhận lỗi đàng hoàng là đáng khen, uống trà rồi về đi!", "Rút kinh nghiệm lần sau đi đứng nhẹ nhàng nghe bạn!"],
+    south: ["Biết sửa sai là ngon lành, uống ly trà đá rồi về nha!", "Giải hòa vui vẻ, chúc bạn dạo phố an toàn!"],
+  },
+  morning_exercise: {
+    north: ["Một hai ba bốn! Tập thể dục sáng cho dẻo dai nào!", "Không khí buổi sớm trong lành quá bà con ơi!"],
+    central: ["Vươn vai hít thở sâu, sáng sớm khỏe khoắn quá!", "Một hai ba bốn, tập đều tay cho gân cốt dẻo dai!"],
+    south: ["Sáng sớm tập vài động tác cho sung sức cả ngày!", "Vươn vai hít thở, sáng nay trời đẹp quá chừng!"],
+  },
 });
 
 /** Pick a fitting Vietnamese chatter string by situation key, profile region, and seed integer. */

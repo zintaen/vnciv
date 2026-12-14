@@ -106,10 +106,16 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # from dappled leaf shadows through cut-out crowns and shimmer improves (5.52 → 5.20 noon, 4.83 → 4.69 air), while
 # replacing broken opaque foliage squares and capsule placeholders shifts street-noon far/near luma slightly darker
 # (138.0 → 129.9, 170.0 → 159.4 on SW_GL, keeping both Metal and SW_GL within ±12). MARGIN is strictly unchanged.
+# Moved with Milestone 1 of wt/vn-complete-upgrade: owner-requested default "real" tier (tier.js, replacing "auto" ->
+# "clean" software fallback), unlocked shaderID: "physical" PBR across buildings/streets/ground (lmdraw.js, materials.js),
+# and Sunwind Stage A sky/water/meadow, measured across both default GL and REGRESS_SW_GL=1 (34 tiles, warns: 0).
+# Shimmer improves across all shots (5.20 → 4.93 street-noon, 4.69 → 2.35 air-noon), skyline fill improves (0.928 →
+# 0.956 noon, 0.908 → 0.944 dusk), and street-dusk ground detail rises +622% (11.8 → 85.2); street-noon/air-noon sharp &
+# contrast reflect real-tier FXAA/GTAO/AgX/puddle smoothing vs un-antialiased clean Lambert. MARGIN is strictly unchanged.
 BASE = {
-    "street-noon": {"sharp": 1375, "ground": 187.3, "shimmer": 5.20, "fill": 0.928, "haze": 0.003, "sky": [128.8, 53.1], "far": [129.9, 52.2], "near": [159.4, 43.1]},
-    "air-noon": {"sharp": 1370, "ground": 2071, "shimmer": 4.69, "fill": None, "haze": 0.059, "sky": [172.4, 7.3], "far": [200.1, 20.5], "near": [161.8, 53.7]},
-    "street-dusk": {"sharp": 623, "ground": 11.8, "shimmer": 3.27, "fill": 0.908, "haze": 0.003, "sky": [87.2, 36.1], "far": [86.9, 35.0], "near": [82.4, 20.0]},
+    "street-noon": {"sharp": 550, "ground": 70.7, "shimmer": 4.929, "fill": 0.956, "haze": 0.001, "sky": [141.7, 37.7], "far": [145.6, 36.2], "near": [170.7, 30.2]},
+    "air-noon": {"sharp": 380.3, "ground": 1037.8, "shimmer": 2.348, "fill": None, "haze": 0.059, "sky": [186.7, 6.1], "far": [187.3, 9.3], "near": [170.8, 28.4]},
+    "street-dusk": {"sharp": 498.1, "ground": 85.2, "shimmer": 4.696, "fill": 0.944, "haze": 0.002, "sky": [105.2, 52.1], "far": [88.2, 30.0], "near": [83.9, 19.0]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

@@ -26,6 +26,7 @@ const AWNING = P(["#a8352b", "#2b6f9e", "#2f7046", "#c8742a", "#8a8f94", "#c09a2
 const SIGN = P(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]);
 const COLONIAL = P(["#dcb453", "#e2c46e", "#e4d6b2", "#e6e0d6", "#d9bf80", "#e0cb92"]); // G1.7: ochre and cream lime washes
 const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
+const PLINTH = P(["#989184", "#7d776b"]), SHUTTER = P(["#2d5a42", "#684329"]), BOUG = P(["#d93a7a", "#ea5d40", "#f0a62e"]);
 /** Material slots of the building mesh (world.js gives each a material). */
 // DETAIL: awnings, signs, balconies, parapets and roof stair heads (drawn in the roof material; world.js draws them near only)
 export const MAT = { SHOP: 0, PLAIN: 1, HOUSE: 2, APT: 3, GLASS: 4, ROOF: 5, PITCH: 6, DETAIL: 7 };
@@ -393,11 +394,15 @@ export function buildings(rows, ground = () => 0, opts = {}) {
           Q(P3(f1, 0, y - 0.14), P3(f0, 0, y - 0.14), P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), under); // underside (shaded)
           Q(P3(f0, o, y), P3(f1, o, y), P3(f1, o, y + 0.95), P3(f0, o, y + 0.95), rc); // rail
           Q(P3(f0, 0, y), P3(f0, o, y), P3(f0, o, y + 0.95), P3(f0, 0, y + 0.95), rc); Q(P3(f1, o, y), P3(f1, 0, y), P3(f1, 0, y + 0.95), P3(f1, o, y + 0.95), rc);
-          if (hsh(k, 30 + s) % 100 < 55) { // plants on the rail
+          if (hsh(k, 30 + s) % 100 < 55) { // plants on the rail + cascading bougainvillea vines
             const lc = LEAF[hsh(k, 40 + s) % LEAF.length], fl = hsh(k, 50 + s) % 100 < 30 ? BLOOM[hsh(k, 60 + s) % BLOOM.length] : lc;
             const pa = 0.15 + (hsh(k, 70 + s) % 40) / 100, pb = pa + 0.18 + (hsh(k, 80 + s) % 30) / 100;
             Q(P3(pa, o + 0.05, y + 0.95), P3(pb, o + 0.05, y + 0.95), P3(pb, o + 0.08, y + 1.35), P3(pa, o + 0.08, y + 1.35), lc);
             Q(P3(pa, o + 0.08, y + 1.35), P3(pb, o + 0.08, y + 1.35), P3(pb, o - 0.35, y + 1.4), P3(pa, o - 0.35, y + 1.4), fl);
+            if (!opts.far && hsh(k, 52 + s) % 100 < 30) {
+              const vc = BOUG[hsh(k, 54 + s) % BOUG.length], drop = 0.38 + (hsh(k, 56 + s) % 17) / 100;
+              Q(P3(pa, o + 0.06, y + 0.96 - drop), P3(pb, o + 0.06, y + 0.96 - drop), P3(pb, o + 0.08, y + 0.98), P3(pa, o + 0.08, y + 0.98), vc);
+            }
           }
         }
       } else if (detail && !opts.far && !(kh && i === front) && !bw?.has(i) && (mat === MAT.HOUSE || mat === MAT.APT) && h >= 4.0 && L >= 3.2 && a0 < 0.45 && roadD(wx + wnx * 2.5, wy + wny * 2.5) < 28) {
@@ -412,11 +417,18 @@ export function buildings(rows, ground = () => 0, opts = {}) {
           Q(P3(ef0, 0.02, yE), P3(ef1, 0.02, yE), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ec);
           Q(P3(ef0, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.31), P3(ef1, eaveOut, yE - 0.22), P3(ef0, eaveOut, yE - 0.22), ecDark);
         }
+        if (st === "tube" || st === "house") { // Grounded Stone / Terrazzo Plinth Molding (0.50m tall, 0.07m out)
+          const plC = PLINTH[hsh(k, 94 + i) % PLINTH.length], plTop = [plC[0] * 0.78, plC[1] * 0.78, plC[2] * 0.78];
+          Q(P3(0.01, 0.07, g), P3(0.99, 0.07, g), P3(0.99, 0.07, g + 0.50), P3(0.01, 0.07, g + 0.50), plC);
+          Q(P3(0.01, 0.01, g + 0.50), P3(0.99, 0.01, g + 0.50), P3(0.99, 0.07, g + 0.50), P3(0.01, 0.07, g + 0.50), plTop);
+        }
         const rc = RAIL[hsh(k, 93 + i) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.62, paint[1] * 0.62, paint[2] * 0.62];
+        const shutC = SHUTTER[hsh(k, 110 + i) % SHUTTER.length], shutSide = [shutC[0] * 0.72, shutC[1] * 0.72, shutC[2] * 0.72];
+        const hoodC = NGOI[hsh(k, 115 + i) % NGOI.length], hoodUnder = [hoodC[0] * 0.68, hoodC[1] * 0.68, hoodC[2] * 0.68];
         for (let s = 1; s < Math.min(storeys, 4); s++) {
           const roll = hsh(k, 100 + i * 11 + s) % 100;
           const y = g + s * fh;
-          if (roll < 42 && L >= 3.6) { // shallow 3D balcony slab + rail
+          if (roll < 42 && L >= 3.6) { // shallow 3D balcony slab + rail + optional bougainvillea cascade
             const o = 0.58, f0 = 0.14, f1 = 0.86;
             Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC);
             Q(P3(f0, o, y - 0.12), P3(f1, o, y - 0.12), P3(f1, o, y), P3(f0, o, y), slabC);
@@ -424,10 +436,32 @@ export function buildings(rows, ground = () => 0, opts = {}) {
             Q(P3(f0, o, y), P3(f1, o, y), P3(f1, o, y + 0.88), P3(f0, o, y + 0.88), rc);
             Q(P3(f0, 0, y), P3(f0, o, y), P3(f0, o, y + 0.88), P3(f0, 0, y + 0.88), rc);
             Q(P3(f1, o, y), P3(f1, 0, y), P3(f1, 0, y + 0.88), P3(f1, o, y + 0.88), rc);
-          } else if (roll < 74) { // projecting window eyebrow hood (ô văng)
-            const yH = y + fh * 0.78, oH = 0.34, f0 = 0.18, f1 = 0.82;
-            Q(P3(f0, 0.02, yH), P3(f1, 0.02, yH), P3(f1, oH, yH - 0.08), P3(f0, oH, yH - 0.08), slabC);
-            Q(P3(f1, 0.02, yH - 0.08), P3(f0, 0.02, yH - 0.08), P3(f0, oH, yH - 0.08), P3(f1, oH, yH - 0.08), under);
+            if ((st === "tube" || st === "house") && hsh(k, 120 + i * 7 + s) % 100 < 30) {
+              const pa = 0.24, pb = 0.56, vc = BOUG[hsh(k, 124 + s) % BOUG.length], lc = LEAF[hsh(k, 125 + s) % LEAF.length];
+              const drop = 0.35 + (hsh(k, 126 + s) % 20) / 100;
+              Q(P3(pa, o + 0.04, y + 0.86), P3(pb, o + 0.04, y + 0.86), P3(pb, o + 0.04, y + 1.14), P3(pa, o + 0.04, y + 1.14), lc);
+              Q(P3(pa, o + 0.06, y + 0.88 - drop), P3(pb, o + 0.06, y + 0.88 - drop), P3(pb, o + 0.06, y + 0.90), P3(pa, o + 0.06, y + 0.90), vc);
+            }
+          } else if (roll < 78) { // 3D louvered shutters flanking window bays + pitched terracotta mini-hoods
+            const nBays = L >= 5.4 ? 2 : 1, sw = 0.32 / L, wSpan = Math.min(0.24, 0.95 / L);
+            const yw0 = y + fh * 0.24, yw1 = Math.min(y + fh * 0.78, yw0 + 1.15);
+            for (let bIdx = 0; bIdx < nBays; bIdx++) {
+              const fc = nBays === 1 ? 0.5 : (bIdx === 0 ? 0.30 : 0.70);
+              const l0 = Math.max(0.05, fc - wSpan - sw), l1 = Math.max(0.06, fc - wSpan);
+              const r0 = Math.min(0.94, fc + wSpan), r1 = Math.min(0.95, fc + wSpan + sw);
+              Q(P3(l0, 0.09, yw0), P3(l1, 0.09, yw0), P3(l1, 0.09, yw1), P3(l0, 0.09, yw1), shutC);
+              Q(P3(l1, 0.02, yw0), P3(l1, 0.09, yw0), P3(l1, 0.09, yw1), P3(l1, 0.02, yw1), shutSide);
+              Q(P3(r0, 0.09, yw0), P3(r1, 0.09, yw0), P3(r1, 0.09, yw1), P3(r0, 0.09, yw1), shutC);
+              Q(P3(r0, 0.09, yw0), P3(r0, 0.02, yw0), P3(r0, 0.02, yw1), P3(r0, 0.09, yw1), shutSide);
+              Q(P3(l0, 0.02, yw1 + 0.06), P3(r1, 0.02, yw1 + 0.06), P3(r1, 0.22, yw1 - 0.04), P3(l0, 0.22, yw1 - 0.04), hoodC);
+              Q(P3(r1, 0.02, yw1 - 0.04), P3(l0, 0.02, yw1 - 0.04), P3(l0, 0.22, yw1 - 0.04), P3(r1, 0.22, yw1 - 0.04), hoodUnder);
+            }
+            if ((st === "tube" || st === "house") && hsh(k, 121 + i * 7 + s) % 100 < 30) {
+              const pa = 0.36, pb = 0.64, vc = BOUG[hsh(k, 128 + s) % BOUG.length], lc = LEAF[hsh(k, 129 + s) % LEAF.length];
+              const drop = 0.35 + (hsh(k, 130 + s) % 20) / 100;
+              Q(P3(pa, 0.10, yw0), P3(pb, 0.10, yw0), P3(pb, 0.10, yw0 + 0.18), P3(pa, 0.10, yw0 + 0.18), lc);
+              Q(P3(pa, 0.12, yw0 - drop), P3(pb, 0.12, yw0 - drop), P3(pb, 0.12, yw0 + 0.04), P3(pa, 0.12, yw0 + 0.04), vc);
+            }
           }
         }
       }

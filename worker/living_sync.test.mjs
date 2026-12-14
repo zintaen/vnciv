@@ -132,6 +132,39 @@ assert.deepEqual(P.parseClient(JSON.stringify(N.netRevive(100, 200))), { t: "rev
   const cCount = c.sent.length;
   await room.webSocketMessage(a, JSON.stringify(N.netHit("cccc0003", 0, 1, 0)), t + 2000);
   assert.equal(c.sent.length, cCount);
+
+  // 3. Hardening invariants:
+  // (a) burn beyond BURN_DIST_M (25m) is rejected
+  t += 10_000;
+  await room.webSocketMessage(a, JSON.stringify({ t: "pos", x: 10, y: 10, r: 0 }), t);
+  const bLenFarBurn = b.sent.length;
+  await room.webSocketMessage(a, JSON.stringify(N.netVehBurn("veh_far", 10 + P.BURN_DIST_M + 5, 10, "sedan")), t);
+  assert.equal(b.sent.length, bLenFarBurn, "remote burn past 25m must be ignored");
+
+  // (b) revive while alive (hp > 0) is rejected
+  const aLenRev = a.sent.length;
+  await room.webSocketMessage(c, JSON.stringify(N.netRevive(0, 0)), t);
+  assert.equal(a.sent.length, aLenRev, "revive while alive must be ignored");
+
+  // (c) KO detaches riding passenger (emits ride:leave), and stale pos cannot revive KO'd hp
+  await room.webSocketMessage(b, JSON.stringify({ t: "pos", x: 10.5, y: 10, r: 0 }), t);
+  await room.webSocketMessage(b, JSON.stringify(N.netRideJoin("aaaa0001", 1)), t);
+  assert.ok(b.deserializeAttachment().ride, "B joined ride");
+  // Move B to 11.5, KO B via hits while riding
+  await room.webSocketMessage(b, JSON.stringify({ t: "pos", x: 11.5, y: 10, r: 0 }), t);
+  for (let k = 0; k < 5 && (b.deserializeAttachment().hp ?? 100) > 0; k++) {
+    t += 500;
+    await room.webSocketMessage(a, JSON.stringify(N.netHit("bbbb0002", 2, 1, 0)), t);
+  }
+  assert.equal(b.deserializeAttachment().hp, 0, "B is KO");
+  assert.equal(b.deserializeAttachment().ride, undefined, "KO clears passenger ride state");
+  assert.ok(a.sent.some((m) => m.t === "ride" && m.a === "leave" && m.id === "bbbb0002"), "KO emits ride:leave");
+
+  // Stale pos packet carrying hp:100 while KO'd does not revive B
+  t += 400;
+  await room.webSocketMessage(b, JSON.stringify(N.packPos(11.5, 10, 0, { hp: 100 })), t);
+  assert.equal(b.deserializeAttachment().hp, 0, "stale pos cannot undo server KO hp");
+  assert.equal(a.sent.at(-1).hp, 0, "relayed pos keeps hp=0 while KO");
 }
 
 console.log("living sync tests ok");

@@ -10,15 +10,29 @@ export const TIERS = ["real", "clean"];
 export const PREFS = ["auto", "real", "clean"]; // ⚙️ "Tự động / Chân thực / Nhẹ"
 export const PREF_KEY = "vnciv-game-gfx", PROBE_KEY = "vnciv-game-tier";
 
-/** The stored choice ("auto" | "real" | "clean"); the old values ("fx" = effects on, "plain" = off) map onto it. */
+/** The stored choice ("auto" | "real" | "clean"); default is "real", and old values ("fx" = effects on, "plain" = off) map onto it. */
 export function readPref(v) {
   if (v === "plain") return "clean";
-  return PREFS.includes(v) ? v : "auto";
+  return PREFS.includes(v) ? v : "real";
 }
 
 // software rasterisers and GPUs too slow for the real look at a city's scale (renderer strings, case-insensitive)
 const SOFT = /swiftshader|llvmpipe|softpipe|microsoft basic|software|mesa offscreen/i;
 const WEAK = /mali-[24t]|mali-g(31|51|52|57|68)\b|adreno \(tm\) ?[2-5]\d\d|adreno [2-5]\d\d|powervr|sgx|videocore|intel\(r\) (hd|uhd) graphics( [1-6]\d\d)?\b|gma/i;
+
+export const isSoftwareGpu = (gpu = "") => SOFT.test(gpu);
+
+/** Read the active WebGL/WebGPU renderer name string safely. */
+export function rendererName(r) {
+  try {
+    const gl = r?.getContext?.();
+    if (!gl) return "";
+    const ext = gl.getExtension?.("WEBGL_debug_renderer_info");
+    return String(gl.getParameter?.(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+  } catch {
+    return "";
+  }
+}
 
 /**
  * A first guess before any frame: gpu = the WebGL renderer string (WEBGL_debug_renderer_info, may be ""), memory =

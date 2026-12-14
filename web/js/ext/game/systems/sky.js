@@ -116,7 +116,7 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   // light by the hour in Vietnam (UTC+7): the sun's arc, a warm dusk, a blue night; windows, lamps and stars at night
   const C3 = (h) => new Color(h);
   // [top, middle band, horizon] (owner 2026-12-06: a dusk of violet, pink and orange)
-  const SKY = { night: [C3("#0b1428"), C3("#18223c"), C3("#2a3350")], dusk: [C3("#4f5f92"), C3("#b98aa6"), C3("#f2ac78")], noon: [C3("#6fa2d4"), C3("#9fc4e4"), C3("#e2e7e4")] };
+  const SKY = { night: [C3("#0b1428"), C3("#18223c"), C3("#2a3350")], dusk: [C3("#4f5f92"), C3("#b98aa6"), C3("#f2ac78")], noon: [C3("#4b8bd4"), C3("#83bce8"), C3("#dcecf0")] };
   const mix3 = (a, b, f) => a.map((c, i) => c.clone().lerp(b[i], f));
   // the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky
   let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12, lastWetT = null;
@@ -162,13 +162,13 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       if (csm) sun.position.copy(sunDir);
       // the dusk window (about 17:15–18:30 in Vietnam): a low sun turns #ffb070
       const lo = el < 0 ? 0 : 1 - Math.min(1, Math.max(0, (el - 0.05) / 0.3));
-      sun.color.set(el < 0 ? "#aab0e8" : "#fff1d6").lerp(new Color("#ffb070"), lo);
+      sun.color.set(el < 0 ? "#aab0e8" : "#fff0d0").lerp(new Color("#ffb070"), lo);
       const dusk = el >= 0 ? lo : Math.max(0, 1 + el / 0.12); // the low sun and the first minutes after it (the post grade warms it)
       // a strong key and a weaker sky fill by day (shadows read; the old fill flattened them), a soft moon at night;
       // the night's fill a warm purple (owner 2026-12-08: dark streets with pools of lamp light, never black or navy)
       sun.intensity = el < 0 ? MOON : (0.45 + 1.55 * day) * (1 + KEY * day) * (1 + DAY_SUN * day);
       hemi.intensity = (0.75 + 0.25 * day) * (1 - FILL * day) * (1 + DAY_SKY * day);
-      hemi.color.set(el < 0 ? NIGHT_SKY : "#dfeaff").lerp(new Color("#ffc07a"), dusk * 0.5); hemi.groundColor.set(el < 0 ? NIGHT_GROUND : "#b49a78"); // (dusk: a golden sky fill)
+      hemi.color.set(el < 0 ? NIGHT_SKY : "#c8e2ff").lerp(new Color("#ffc07a"), dusk * 0.5); hemi.groundColor.set(el < 0 ? NIGHT_GROUND : "#96a374"); // (dusk: a golden sky fill; day: fresh sunlit meadow bounce)
       const [top, mid, hor] = day < 0.5 ? mix3(SKY.night, SKY.dusk, day * 2) : mix3(SKY.dusk, SKY.noon, (day - 0.5) * 2);
       const du = domeU;
       const grey = Math.max(wx.rain, wx.cloud * 0.6); // overcast: a greyer sky, a weaker sun

@@ -9,36 +9,36 @@
   {
    "size": 1024,
    "file": "foliage-1024.webp",
-   "bytes": 319374
+   "bytes": 355014
   },
   {
    "size": 2048,
    "file": "foliage-2048.webp",
-   "bytes": 777276
+   "bytes": 862090
   }
  ],
  "normal": [
   {
    "size": 1024,
    "file": "foliage-1024_normal.webp",
-   "bytes": 203758
+   "bytes": 199972
   },
   {
    "size": 2048,
    "file": "foliage-2048_normal.webp",
-   "bytes": 663592
+   "bytes": 663620
   }
  ],
  "orm": [
   {
    "size": 1024,
    "file": "foliage-1024_orm.webp",
-   "bytes": 35948
+   "bytes": 36178
   },
   {
    "size": 2048,
    "file": "foliage-2048_orm.webp",
-   "bytes": 106830
+   "bytes": 108060
   }
  ]
 }

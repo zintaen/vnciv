@@ -9,6 +9,7 @@ import {
   stepVitals, createRagdollBody, stepRagdollSlide,
 } from "./combat.js";
 import { createWantedState, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
+import { createReputationState, recordSocialAction, reputationTier } from "./reputation.js";
 import { evaluateNpcDecision, attemptVehicleHijack, detectAiTrafficFenderBenders } from "./brain.js";
 import {
   PROMOTE_R, DEMOTE_R, MAX_ACTIVE_NPCS, createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver,
@@ -389,4 +390,39 @@ test("PR 0 behavior & combat upgrades: getup phase, windup telegraph/cancel, uni
   assert.equal(ws.arrestHoldS, 0, "arrest hold does not advance while actively punching");
   const evWarn = stepWanted(ws, { playerPos: { x: 0, y: 0 }, playerSpeed: 0, playerAttacking: false, officers: nearOff, dt: 0.7, now: 900 });
   assert.ok(evWarn.some((e) => e.type === "arrest_warning"), "emits arrest_warning at 0.6s hold");
+});
+
+test("Wave 2: reputation tiers, morning exercise, rain shelter steering, and friendly chatter", () => {
+  const rep = createReputationState();
+  assert.equal(reputationTier(rep.score), "normal");
+  for (let i = 0; i < 4; i++) recordSocialAction(rep, "eat_stall", 100 + i);
+  assert.equal(reputationTier(rep.score), "friendly");
+  assert.equal(rep.goodActions, 4);
+  for (let i = 0; i < 3; i++) recordSocialAction(rep, "carjack", 200 + i);
+  assert.equal(reputationTier(rep.score), "troublemaker");
+
+  // Morning exercise at 6:30 for calm seniors/friendly NPCs
+  const sen = {
+    id: "senior_1", seed: 1, x: 0, y: 0,
+    profile: { id: "senior_1", role: "cu_gia", region: "north", speech: "warm", isOfficer: false, hasUmbrella: false, hasRaincoat: false, traits: { bravery: 0.4, temper: 0.2, curiosity: 0.4, lawfulness: 0.8, friendliness: 0.8 } },
+    vitals: createVitals(), commitUntil: 0,
+  };
+  const mDec = evaluateNpcDecision(sen, { hour: 6.5, weather: { rain: 0 }, now: 1000 });
+  assert.equal(mDec.action, "morning_exercise");
+  assert.ok(pickChatter("morning_exercise", sen.profile, 1).length > 5);
+
+  // Heavy rain shelters toward nearest awning inside stepSocialWorld
+  const wRain = createSocialWorld({ region: "south" });
+  const player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals() };
+  syncBubble(wRain, player, [{ id: "rain_ped", seed: 4, x: 2, y: 0, yaw: 0 }], [], 1000);
+  const np = wRain.npcs.get("rain_ped");
+  np.profile.hasUmbrella = false;
+  np.profile.hasRaincoat = false;
+  np.profile.isOfficer = false;
+  stepSocialWorld(wRain, player, 0.25, 2000, { hour: 14, weather: { rain: 0.9 }, shelters: [{ x: 10, y: 0, r: 2.5 }] });
+  assert.equal(np.intent.action, "shelter_rain");
+  assert.ok(np.x > 2.2, "pedestrian moves toward shelter awning in heavy rain");
+  for (const k of ["eat_stall", "rain_shelter", "friendly_ride", "clinic_heal", "station_apology", "morning_exercise"]) {
+    assert.ok(pickChatter(k, { region: "central" }, 2).length > 5, `chatter key ${k} present`);
+  }
 });

@@ -149,7 +149,7 @@ Handoff 2026-12-01 (previous session):
     measure (hn ~43, hcm ~86; main 39 / 89).
   - Any console warning fails a regress check.
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
-- CI-only regress failures (software GL, slower runner; pass locally on a GPU), in tools/regress/known_failures.txt with their causes: empty layers=, phone drag long task, motion2d (evening), pile up [models], city-tile habitat share (both modes). Make them wait on conditions (frames drawn, figures counted) rather than fixed frames or times, then take the lines off and lower MAX in tests/test_regress_known.py.
+- FIXED (Wave 4A, 2026-12-14): All entries in `tools/regress/known_failures.txt` cleared (`MAX = 0`) using condition-based `until` waits (`030_layers_link`, `080_keyboard`, `140_review_fixes`) and midpoint secant heading + minimum 4-frame capture (`web/dev/motion.js`).
 
 - From main's review of HCM s12 21:30 models (2026-12-02):
   - (fixed locally, next PR) a dense white speckle cloud over District 1: the 2.5D square traffic's lamp glows on
@@ -287,7 +287,7 @@ Handoff 2026-12-01 (previous session):
     vehicles grow there. Today the sim traffic is 3–6 px at s 160 because the lanes are true width.
   - Few people at s 160 in a city centre: life2d's country plan has ~30 living items in a 1.9 × 1.3 km view at Dinh Độc
     Lập (most of its items are stalls and furniture). The figure count comes from the plan's density, not the zoom.
-- The built site (tools/build.py dist + smoke_built.py, local 2026-12-06) requests /core/simworker.js without the js/ prefix: 404 ×3 in the phone deep-link run (the worker is at js/core/simworker.js); the sim then runs in-thread. Not seen in CI's smoke logs; find which entry's `new URL("../../core/simworker.js", import.meta.url)` resolves against the wrong base.
+- FIXED (Wave 4D, 2026-12-14): `tools/build.py` `rewrite_worker_urls` now rewrites `new Worker(new URL(..., import.meta.url))` calls against `document.baseURI` (`js/<wf>`), preventing split chunks in `js/chunks/` from resolving workers to `/core/simworker.js`.
 - Phố tier at true scale (after #106, 2026-12-06): with people at true size (core/scale.js worldLaw, ≥ 6 px) fewer than 10 read in a TP.HCM block at s 160 although ~100 walkers are drawn a frame (grey figures on grey pavement). Make it lively by density along sidewalks and at markets and by contrast (lighter clothes, a small contact shadow), never by size.
 
 ## loop3d
@@ -398,7 +398,7 @@ Handoff 2026-12-01 (previous session):
 - W3 (resolved in PR #181): `tree_bach_dan` LOD0–3 + impostor, `midrise` LOD1–3, `trees2/3` LOD2–3 + impostors landed; `house_cap4` stays LOD0–1 (672 tris).
 - W4 (11 multi-order `vnkit_c_foliage.py` trees + cross-card impostors), W5 (Trim Sheet PBR + interior mapping `nhaong`/`midrise` + 40 `lm/*` landmarks), W6 (MakeHuman + hair cards + Cycles bakes + KTX2 + GPU instanced skinning): resolved in PR #181 (runtime cap `2048 MB GPU / 3072 MB RAM` per `DECISIONS.md` 2026-12-10).
 - 2.5D follow-up: animals in the band handed to the 3D world's own life at true size, where memory allows.
-- CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.
+- FIXED (Wave 4A, 2026-12-14): `"back walks lens, city, city view in order"` switched to explicit transition `until` waits + `__app.hash.flush()`; `known_failures.txt` cleared to `0` (`MAX = 0`).
 
 - MED (2026-12-04, from the f5-hue sweep): 9 of 31 national parks with an OSM outline (osm_protected) have their
   Wikidata point outside it: Chư Yang Sin 40.6 km, Lò Gò–Xa Mát 12.4 km, Tà Đùng 3.2 km, Sông Thanh 2.1 km, Xuân Thủy
@@ -410,7 +410,4 @@ Handoff 2026-12-01 (previous session):
 - LOW, parked (2026-12-07, 3D perf): the merged far-box mesh (#122) is never culled; split into 3×3-tile chunks (branch wt/far-chunks, 38beb7c0) it wins only on software GL (66.8 → 58.7 ms, floor 48.7) and not on a real GPU (Apple M5 Metal: desktop air 8.4 → 11.3 ms, run noise 1–5 ms; ~96 draw calls in place of 6).
 
 ## build (any role)
-- **LOW, payload (2026-12-07, perf study):** GLSL comments ship in the build. Shader template strings keep their `//`
-  comments through esbuild (roughly 1.5-2 kB raw gzip in `ext/game`: ground.js 33 lines, world/materials.js 18, post.js,
-  lmdraw.js, chars.js, assets.js). Fix in tools/build.py: strip `//` comments inside template literals that hold GLSL
-  (`gl_`, `void main`, `#include`) in dist/, then rerun the shader regress checks. Static built budget caps were retired in `DECISIONS.md` 2026-12-10.
+- FIXED (Wave 4D, 2026-12-14): `tools/build.py` `strip_glsl_comments` strips `//` single-line comments inside GLSL template literals during production build staging (checked by `tests/test_build_glsl.py`, `shader_contracts.test.mjs`, and `smoke_built.py`).

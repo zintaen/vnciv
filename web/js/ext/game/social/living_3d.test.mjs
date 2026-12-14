@@ -343,7 +343,7 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
     assert.ok(Array.isArray(ch.undo) && ch.undo.length > 0, `${hp} drives bones`);
     undo();
   }
-  for (const act of ["flee", "call_police", "gawk_crowd", "police_halt"]) {
+  for (const act of ["flee", "call_police", "gawk_crowd", "police_halt", "police_chase", "morning_exercise", "eat_meal"]) {
     layer.st.living = { npcAction: act };
     layer(ch, 1 / 30);
     assert.ok(Array.isArray(ch.undo) && ch.undo.length > 0, `${act} drives bones`);

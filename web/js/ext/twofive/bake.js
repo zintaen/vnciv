@@ -220,7 +220,7 @@ async function loadKitBatch(batch, lvs) {
   await plantsReady();
 }
 
-export async function bake({ landmarks = [], mip = 0, prev = 0 } = {}) {
+export async function bake({ landmarks = [], mip = 0, prev = 0, only = null } = {}) {
   const cachedFetch = makeCachedFetch();
   assetsConfigure({ fetch: cachedFetch });
   const kitDoc = await manifest();
@@ -232,9 +232,14 @@ export async function bake({ landmarks = [], mip = 0, prev = 0 } = {}) {
     const z = o.size || kitInfo(o.name)?.size || [1, 1, 1];
     return FIGURE_MAX_PX / Math.max(z[0], z[2]) / 1.5;
   };
-  const list = mip
+  const onlySet = Array.isArray(only) && only.length ? new Set(only) : null;
+  const baseList = mip
     ? bakeList([], extra).filter((o) => o.law && !o.landmark && need(o) > Math.max(o.pxPerM, prev)).map((o) => ({ ...o, pxPerM: mip }))
     : bakeList(landmarks, extra);
+  const list = onlySet ? baseList.filter((o) => onlySet.has(o.name)) : baseList;
+  if (!list.length) {
+    return { png: "", pngs: [], index: { version: 2, sun: SUN, models: {} }, size: [0, 0], sizes: [] };
+  }
 
   const kitList = list.filter((o) => !o.chars);
   const charList = list.filter((o) => o.chars);

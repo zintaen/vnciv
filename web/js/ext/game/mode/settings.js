@@ -57,12 +57,14 @@ register("tab", { id: "display", order: 30, label: () => t("Display"), render(S,
   const p = S.gfxPref(), now = S.look?.state(), view = get("vnciv-game-view", "explore");
   const opt = (v, cur, label) => `<option value="${v}"${v === cur ? " selected" : ""}>${esc(label)}</option>`;
   const lookNote = (n) => `${t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices.")}${n ? ` ${t("Now: {look}", { look: n.tier === "real" ? t("Realistic") : t("Light") })}` : ""}`;
-  el.innerHTML = `<label class="gm-srow">${esc(t("View"))} <select name="view">${Object.keys(VIEWS).map((v) => opt(v, view, `${txt(VIEW_NAME[v])} · ${VIEWS[v][0]}° · ${VIEWS[v][1]} m`)).join("")}</select></label>
-    <label class="gm-srow">${esc(t("Graphics"))} <select name="gfx">${opt("auto", p, t("Automatic (by this device)"))}${opt("real", p, t("Realistic"))}${opt("clean", p, t("Light"))}</select></label>
+  el.innerHTML = `<h4>${esc(t("Camera & graphics"))}</h4>
+    <label class="gm-srow"><span>${esc(t("View"))}</span><select name="view">${Object.keys(VIEWS).map((v) => opt(v, view, `${txt(VIEW_NAME[v])} · ${VIEWS[v][0]}° · ${VIEWS[v][1]} m`)).join("")}</select></label>
+    <label class="gm-srow"><span>${esc(t("Graphics"))}</span><select name="gfx">${opt("auto", p, t("Automatic (by this device)"))}${opt("real", p, t("Realistic"))}${opt("clean", p, t("Light"))}</select></label>
     <p class="gm-muted gm-look">${esc(lookNote(now))}</p>
-    <label class="gm-srow">${esc(t("Frame cap"))} <select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>
-    <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}> ${esc(t("Show FPS"))}</label>
-    ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}> ${esc(t("Minimap north-up"))}</label>` : ""}
+    <h4>${esc(t("Performance & HUD"))}</h4>
+    <label class="gm-srow"><span>${esc(t("Frame cap"))}</span><select name="fps">${opt("auto", String(S.fps || "auto"), t("Automatic: 60 fps while you move, 30 when idle"))}${opt("30", String(S.fps), "30 fps")}${opt("60", String(S.fps), t("60 fps (smoother, uses more power)"))}</select></label>
+    <label class="gm-check"><input type="checkbox" name="showfps"${S.fpsT ? " checked" : ""}><span>${esc(t("Show FPS"))}</span></label>
+    ${S.minimap ? `<label class="gm-check"><input type="checkbox" name="northup"${S.minimap.north ? " checked" : ""}><span>${esc(t("Minimap north-up"))}</span></label>` : ""}
 `;
   el.querySelector("[name=view]").onchange = (e) => { set("vnciv-game-view", e.target.value); S.applyView(e.target.value); };
   el.querySelector("[name=gfx]").onchange = (e) => { S.setGfx(e.target.value); el.querySelector(".gm-look").textContent = lookNote(S.look?.state()); };
@@ -78,7 +80,7 @@ register("tab", { id: "audio", order: 35, label: () => t("Audio"), render(S, el)
   const rawVol = +get("vnciv-game-volume", "0.6");
   const vol = S.sound ? S.sound.volume : Math.min(1, Math.max(0, Number.isFinite(rawVol) ? rawVol : 0.6));
   const pct = Math.round(vol * 100);
-  el.innerHTML = `<label class="gm-check"><input type="checkbox" name="sound"${on ? " checked" : ""}> ${esc(t("Spatial audio"))}</label>
+  el.innerHTML = `<label class="gm-check"><input type="checkbox" name="sound"${on ? " checked" : ""}><span>${esc(t("Spatial audio"))}</span></label>
     <label class="gm-srow"><span>${esc(t("Master volume"))}</span><input type="range" name="volume" min="0" max="100" value="${pct}"></label>
     <p class="gm-muted">${esc(t("Procedural spatial audio synthesised in your browser (traffic, weather, streets and landmarks). Press {k} to mute.", { k: keyName(keyOf("sound")) }))}</p>`;
   el.querySelector("[name=sound]").onchange = (e) => {
@@ -96,7 +98,7 @@ register("tab", { id: "audio", order: 35, label: () => t("Audio"), render(S, el)
 
 register("tab", { id: "online", order: 40, label: () => t("Online"), render(S, el) {
   const n = S.netState === "on" ? t("{n} players nearby", { n: int(S.inRoom) }) : ""; // (as the reference: the count under the switch, nothing more)
-  el.innerHTML = `<label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}> ${esc(t("Show other players"))}</label>${n ? `<p class="gm-muted">${esc(n)}</p>` : ""}`;
+  el.innerHTML = `<label class="gm-check"><input type="checkbox" name="peers"${S.hidePeers ? "" : " checked"}><span>${esc(t("Show other players"))}</span></label>${n ? `<p class="gm-muted">${esc(n)}</p>` : ""}`;
   el.querySelector("[name=peers]").onchange = (e) => { S.hidePeers = !e.target.checked; set("vnciv-game-peers", S.hidePeers ? "off" : "on"); };
 } });
 

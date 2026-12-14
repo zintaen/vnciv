@@ -452,7 +452,7 @@
      "file": "trees.glb.gz",
      "tris": 1206,
      "verts": 1789,
-     "bytes": 153269,
+     "bytes": 154371,
      "screen": 0.25
     },
     {
@@ -460,7 +460,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 602,
      "verts": 919,
-     "bytes": 108310,
+     "bytes": 108862,
      "screen": 0.1
     },
     {
@@ -468,7 +468,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 258,
      "verts": 522,
-     "bytes": 58662,
+     "bytes": 58831,
      "screen": 0.04
     },
     {
@@ -483,7 +483,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees-imp.webp",
-    "bytes": 36942
+    "bytes": 38698
    }
   },
   "bamboo_grove": {
@@ -497,7 +497,7 @@
      "file": "trees3.glb.gz",
      "tris": 2510,
      "verts": 3400,
-     "bytes": 398999,
+     "bytes": 401129,
      "screen": 0.25
     },
     {
@@ -505,7 +505,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 1252,
      "verts": 1862,
-     "bytes": 259690,
+     "bytes": 261700,
      "screen": 0.1
     },
     {
@@ -513,7 +513,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 568,
      "verts": 1214,
-     "bytes": 135045,
+     "bytes": 135513,
      "screen": 0.04
     },
     {
@@ -528,7 +528,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 59930
+    "bytes": 62576
    }
   },
   "ban_tho": {
@@ -3906,7 +3906,7 @@
      "file": "trees2.glb.gz",
      "tris": 376,
      "verts": 594,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -3914,7 +3914,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 252,
      "verts": 379,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -3922,7 +3922,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 144,
      "verts": 286,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -4066,7 +4066,7 @@
      "file": "trees3.glb.gz",
      "tris": 1708,
      "verts": 3006,
-     "bytes": 398999,
+     "bytes": 401129,
      "screen": 0.25
     },
     {
@@ -4074,7 +4074,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 1306,
      "verts": 2270,
-     "bytes": 259690,
+     "bytes": 261700,
      "screen": 0.1
     },
     {
@@ -4082,7 +4082,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 628,
      "verts": 1089,
-     "bytes": 135045,
+     "bytes": 135513,
      "screen": 0.04
     },
     {
@@ -4097,7 +4097,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 59930
+    "bytes": 62576
    }
   },
   "forest_evergreen": {
@@ -4111,7 +4111,7 @@
      "file": "trees3.glb.gz",
      "tris": 6282,
      "verts": 10740,
-     "bytes": 398999,
+     "bytes": 401129,
      "screen": 0.25
     },
     {
@@ -4119,7 +4119,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 3286,
      "verts": 5427,
-     "bytes": 259690,
+     "bytes": 261700,
      "screen": 0.1
     },
     {
@@ -4127,7 +4127,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 1256,
      "verts": 2143,
-     "bytes": 135045,
+     "bytes": 135513,
      "screen": 0.04
     },
     {
@@ -4142,7 +4142,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 59930
+    "bytes": 62576
    }
   },
   "forest_pine": {
@@ -4156,7 +4156,7 @@
      "file": "trees3.glb.gz",
      "tris": 2676,
      "verts": 5028,
-     "bytes": 398999,
+     "bytes": 401129,
      "screen": 0.25
     },
     {
@@ -4164,7 +4164,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 2130,
      "verts": 4242,
-     "bytes": 259690,
+     "bytes": 261700,
      "screen": 0.1
     },
     {
@@ -4172,7 +4172,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 1836,
      "verts": 3724,
-     "bytes": 135045,
+     "bytes": 135513,
      "screen": 0.04
     },
     {
@@ -4187,7 +4187,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 59930
+    "bytes": 62576
    }
   },
   "forest_tram": {
@@ -4201,7 +4201,7 @@
      "file": "trees3.glb.gz",
      "tris": 2970,
      "verts": 4752,
-     "bytes": 398999,
+     "bytes": 401129,
      "screen": 0.25
     },
     {
@@ -4209,7 +4209,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 1716,
      "verts": 2935,
-     "bytes": 259690,
+     "bytes": 261700,
      "screen": 0.1
     },
     {
@@ -4217,7 +4217,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 822,
      "verts": 1537,
-     "bytes": 135045,
+     "bytes": 135513,
      "screen": 0.04
     },
     {
@@ -4232,7 +4232,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 59930
+    "bytes": 62576
    }
   },
   "fx_fire_a": {
@@ -5366,7 +5366,7 @@
      "file": "trees2.glb.gz",
      "tris": 1768,
      "verts": 2278,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -5374,7 +5374,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 884,
      "verts": 1011,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -5382,7 +5382,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 708,
      "verts": 870,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -5406,7 +5406,7 @@
      "file": "trees2.glb.gz",
      "tris": 856,
      "verts": 1193,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -5414,7 +5414,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 428,
      "verts": 499,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -5422,7 +5422,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 396,
      "verts": 476,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -5566,7 +5566,7 @@
      "file": "trees2.glb.gz",
      "tris": 452,
      "verts": 882,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     }
    ]
@@ -7758,7 +7758,7 @@
      "file": "trees2.glb.gz",
      "tris": 1232,
      "verts": 1622,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -7766,7 +7766,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 888,
      "verts": 1225,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -7774,7 +7774,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 612,
      "verts": 752,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -8686,7 +8686,7 @@
      "file": "trees2.glb.gz",
      "tris": 468,
      "verts": 622,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -8694,7 +8694,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 324,
      "verts": 396,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -8702,7 +8702,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 236,
      "verts": 293,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -8717,7 +8717,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "palm_coconut": {
@@ -8731,7 +8731,7 @@
      "file": "trees.glb.gz",
      "tris": 1308,
      "verts": 1088,
-     "bytes": 153269,
+     "bytes": 154371,
      "screen": 0.25
     },
     {
@@ -8739,7 +8739,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 882,
      "verts": 907,
-     "bytes": 108310,
+     "bytes": 108862,
      "screen": 0.1
     },
     {
@@ -8747,7 +8747,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 654,
      "verts": 711,
-     "bytes": 58662,
+     "bytes": 58831,
      "screen": 0.04
     },
     {
@@ -8762,7 +8762,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees-imp.webp",
-    "bytes": 36942
+    "bytes": 38698
    }
   },
   "palm_royal": {
@@ -8776,7 +8776,7 @@
      "file": "trees.glb.gz",
      "tris": 370,
      "verts": 389,
-     "bytes": 153269,
+     "bytes": 154371,
      "screen": 0.25
     },
     {
@@ -8784,7 +8784,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 308,
      "verts": 369,
-     "bytes": 108310,
+     "bytes": 108862,
      "screen": 0.1
     },
     {
@@ -8792,7 +8792,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 276,
      "verts": 334,
-     "bytes": 58662,
+     "bytes": 58831,
      "screen": 0.04
     },
     {
@@ -8807,7 +8807,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees-imp.webp",
-    "bytes": 36942
+    "bytes": 38698
    }
   },
   "pho_stall": {
@@ -9045,7 +9045,7 @@
      "file": "trees3.glb.gz",
      "tris": 6168,
      "verts": 9768,
-     "bytes": 398999,
+     "bytes": 401129,
      "screen": 0.25
     },
     {
@@ -9053,7 +9053,7 @@
      "file": "lod/trees3-l1.glb.gz",
      "tris": 3626,
      "verts": 5872,
-     "bytes": 259690,
+     "bytes": 261700,
      "screen": 0.1
     },
     {
@@ -9061,7 +9061,7 @@
      "file": "lod/trees3-l2.glb.gz",
      "tris": 1252,
      "verts": 2232,
-     "bytes": 135045,
+     "bytes": 135513,
      "screen": 0.04
     },
     {
@@ -9076,7 +9076,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees3-imp.webp",
-    "bytes": 59930
+    "bytes": 62576
    }
   },
   "planter_box": {
@@ -9687,7 +9687,7 @@
      "file": "trees2.glb.gz",
      "tris": 228,
      "verts": 402,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     }
    ]
@@ -9959,7 +9959,7 @@
      "file": "trees2.glb.gz",
      "tris": 556,
      "verts": 692,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -9967,7 +9967,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 278,
      "verts": 558,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -9975,7 +9975,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 110,
      "verts": 208,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11295,7 +11295,7 @@
      "file": "trees2.glb.gz",
      "tris": 1712,
      "verts": 2048,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11303,7 +11303,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 856,
      "verts": 1416,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11311,7 +11311,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 558,
      "verts": 948,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11455,7 +11455,7 @@
      "file": "trees2.glb.gz",
      "tris": 936,
      "verts": 1732,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11463,7 +11463,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 696,
      "verts": 1256,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11471,7 +11471,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 258,
      "verts": 452,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11486,7 +11486,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_ban": {
@@ -11500,7 +11500,7 @@
      "file": "trees2.glb.gz",
      "tris": 1236,
      "verts": 2294,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11508,7 +11508,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 834,
      "verts": 1510,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11516,7 +11516,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 464,
      "verts": 784,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11531,7 +11531,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_bang": {
@@ -11545,7 +11545,7 @@
      "file": "trees.glb.gz",
      "tris": 2692,
      "verts": 5003,
-     "bytes": 153269,
+     "bytes": 154371,
      "screen": 0.25
     },
     {
@@ -11553,7 +11553,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 2108,
      "verts": 3793,
-     "bytes": 108310,
+     "bytes": 108862,
      "screen": 0.1
     },
     {
@@ -11561,7 +11561,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 1048,
      "verts": 1678,
-     "bytes": 58662,
+     "bytes": 58831,
      "screen": 0.04
     },
     {
@@ -11576,7 +11576,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees-imp.webp",
-    "bytes": 36942
+    "bytes": 38698
    }
   },
   "tree_bang_lang": {
@@ -11590,7 +11590,7 @@
      "file": "trees2.glb.gz",
      "tris": 1268,
      "verts": 2358,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11598,7 +11598,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 854,
      "verts": 1550,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11606,7 +11606,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 442,
      "verts": 743,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11621,7 +11621,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_dau": {
@@ -11635,7 +11635,7 @@
      "file": "trees.glb.gz",
      "tris": 1414,
      "verts": 2510,
-     "bytes": 153269,
+     "bytes": 154371,
      "screen": 0.25
     },
     {
@@ -11643,7 +11643,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 792,
      "verts": 1340,
-     "bytes": 108310,
+     "bytes": 108862,
      "screen": 0.1
     },
     {
@@ -11651,7 +11651,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 370,
      "verts": 648,
-     "bytes": 58662,
+     "bytes": 58831,
      "screen": 0.04
     },
     {
@@ -11666,7 +11666,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees-imp.webp",
-    "bytes": 36942
+    "bytes": 38698
    }
   },
   "tree_dipterocarp": {
@@ -11680,7 +11680,7 @@
      "file": "trees2.glb.gz",
      "tris": 896,
      "verts": 1704,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11688,7 +11688,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 754,
      "verts": 1416,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11696,7 +11696,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 276,
      "verts": 491,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11711,7 +11711,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_evergreen_tall": {
@@ -11725,7 +11725,7 @@
      "file": "trees2.glb.gz",
      "tris": 1484,
      "verts": 2700,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11733,7 +11733,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 974,
      "verts": 1742,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11741,7 +11741,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 400,
      "verts": 715,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11756,7 +11756,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_gao": {
@@ -11770,7 +11770,7 @@
      "file": "trees2.glb.gz",
      "tris": 2024,
      "verts": 3744,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11778,7 +11778,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 1312,
      "verts": 2310,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11786,7 +11786,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 568,
      "verts": 983,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11801,7 +11801,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_keo": {
@@ -11815,7 +11815,7 @@
      "file": "trees2.glb.gz",
      "tris": 796,
      "verts": 1408,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11823,7 +11823,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 444,
      "verts": 783,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11831,7 +11831,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 266,
      "verts": 469,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11846,7 +11846,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_me": {
@@ -11860,7 +11860,7 @@
      "file": "trees2.glb.gz",
      "tris": 1424,
      "verts": 2670,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11868,7 +11868,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 930,
      "verts": 1700,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11876,7 +11876,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 498,
      "verts": 852,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11891,7 +11891,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_phuong": {
@@ -11905,7 +11905,7 @@
      "file": "trees2.glb.gz",
      "tris": 1568,
      "verts": 2908,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -11913,7 +11913,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 1042,
      "verts": 1880,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -11921,7 +11921,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 368,
      "verts": 677,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -11936,7 +11936,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_sao": {
@@ -11950,7 +11950,7 @@
      "file": "trees.glb.gz",
      "tris": 1308,
      "verts": 2412,
-     "bytes": 153269,
+     "bytes": 154371,
      "screen": 0.25
     },
     {
@@ -11958,7 +11958,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 908,
      "verts": 1634,
-     "bytes": 108310,
+     "bytes": 108862,
      "screen": 0.1
     },
     {
@@ -11966,7 +11966,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 476,
      "verts": 793,
-     "bytes": 58662,
+     "bytes": 58831,
      "screen": 0.04
     },
     {
@@ -11981,7 +11981,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees-imp.webp",
-    "bytes": 36942
+    "bytes": 38698
    }
   },
   "tree_sau": {
@@ -11995,7 +11995,7 @@
      "file": "trees2.glb.gz",
      "tris": 1388,
      "verts": 2572,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -12003,7 +12003,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 960,
      "verts": 1736,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -12011,7 +12011,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 496,
      "verts": 842,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -12026,7 +12026,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_su": {
@@ -12040,7 +12040,7 @@
      "file": "trees2.glb.gz",
      "tris": 658,
      "verts": 1126,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -12048,7 +12048,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 392,
      "verts": 693,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -12056,7 +12056,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 338,
      "verts": 585,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -12071,7 +12071,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_thong": {
@@ -12085,7 +12085,7 @@
      "file": "trees2.glb.gz",
      "tris": 836,
      "verts": 1648,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -12093,7 +12093,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 610,
      "verts": 1231,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -12101,7 +12101,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 496,
      "verts": 1003,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -12116,7 +12116,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tree_tram": {
@@ -12130,7 +12130,7 @@
      "file": "trees2.glb.gz",
      "tris": 636,
      "verts": 1160,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -12138,7 +12138,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 476,
      "verts": 881,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     },
     {
@@ -12146,7 +12146,7 @@
      "file": "lod/trees2-l2.glb.gz",
      "tris": 252,
      "verts": 447,
-     "bytes": 153165,
+     "bytes": 153589,
      "screen": 0.04
     },
     {
@@ -12161,7 +12161,7 @@
    "impostor": {
     "level": 3,
     "file": "lod/trees2-imp.webp",
-    "bytes": 94612
+    "bytes": 97390
    }
   },
   "tw_crown": {
@@ -16439,7 +16439,7 @@
      "file": "trees2.glb.gz",
      "tris": 396,
      "verts": 684,
-     "bytes": 434623,
+     "bytes": 437108,
      "screen": 0.25
     },
     {
@@ -16447,7 +16447,7 @@
      "file": "lod/trees2-l1.glb.gz",
      "tris": 288,
      "verts": 566,
-     "bytes": 286960,
+     "bytes": 288352,
      "screen": 0.1
     }
    ]

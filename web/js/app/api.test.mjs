@@ -75,5 +75,19 @@ assert.equal(secs.at(-1).items.find((x) => x.id === "palette").value, "hc");
   assert.ok(!M.sections().some((g) => g.items.some((x) => ANALYSIS.includes(x.id))), "data overlays are themes, not layer rows");
   assert.ok(THEMES_ON_MAP.every((x) => ANALYSIS.includes(x.toggle)));
   assert.equal(M.count().total, its.filter((x) => !["analysis", "display", "live"].includes(x.tier)).length);
+
+  // layers=none stays "none" while def:false switches register before def:true switches finish loading
+  {
+    const regN = {};
+    const HN = { register: (k, h) => { regN[k] = h; }, update() {}, value: () => null };
+    const MN = createMapToggles({ hash: HN, onChange() {} });
+    let tradeOn = false, roadsOn = true;
+    regN.layers.set("none");
+    MN.add({ id: "trade", default: false, get: () => tradeOn, set: (v) => { tradeOn = v; } });
+    assert.equal(regN.layers.get(), "none", "layers=none kept before def:true toggles arrive");
+    MN.add({ id: "roads", default: true, get: () => roadsOn, set: (v) => { roadsOn = v; } });
+    assert.equal(roadsOn, false, "def:true toggle receives false from layers=none");
+    assert.equal(regN.layers.get(), "none");
+  }
 }
 console.log("api.test.mjs ok");

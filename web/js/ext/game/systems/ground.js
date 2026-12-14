@@ -1,6 +1,6 @@
 // The ground: a warm paved base with a faint grain (and the ground bake), the parks, the water, islands and reefs, the
 // rivers, the streets (sidewalk band, kerb line, carriageway, zebras and markings) and the rail; the water's shader.
-import { DoubleSide, MeshLambertMaterial, Mesh, PlaneGeometry } from "../../../vendor/three/three.module.js";
+import { DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { polygons, ribbons, zebras, markings, offsetRow, topOf } from "../geom.js";
 import { setSky as groundSky } from "../ground.js";
@@ -10,9 +10,10 @@ import { ROAD, GROUND, WATER, PARK, WALK, KERB, geo, noiseTex, groundBake, GB, g
 import { PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../../core/space.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { wear } from "../look/shade.js";
+import { isSoftwareGpu, rendererName } from "../look/tier.js";
 
-register("scene", { id: "ground", order: 100, build(w) {
-  const { C, half, relief, ground0, ground, sea, allB, scene, keep, aniso, zebraW } = w;
+register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
+  const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso, zebraW } = w;
   // ground: a warm paved base with a faint grain
   const size = half * 2 + 1200, gseg = relief > 15 ? 48 : 1;
   const gg = new PlaneGeometry(size, size, gseg, gseg);
@@ -28,7 +29,8 @@ register("scene", { id: "ground", order: 100, build(w) {
   groundM.receiveShadow = true; scene.add(groundM);
   const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half;
-  if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; }
+  const waterMeshes = [];
+  if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; waterMeshes.push(groundM); }
 
   const flat = (c, o = {}, ao = 0, rough = 0.88) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: c, ...o }); m.userData.pbr = { roughness: rough }; return ao ? grounded(m, ao) : m; };
   const texUse = w.texUse = []; // [material, texture name, mode] — filled in when the KTX2 files arrive (houses.js: the glass; clean tier: the small albedos)
@@ -40,11 +42,11 @@ register("scene", { id: "ground", order: 100, build(w) {
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, surfaced(flat(-1, {}, 0.45, 0.90), SURF.grass)).material, "grass", 1]);
   }
-  if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false);
+  if (C.water?.length) waterMeshes.push(add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false));
   if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
-  if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false);
+  if (riverRows.length) waterMeshes.push(add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false));
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
@@ -74,8 +76,114 @@ register("scene", { id: "ground", order: 100, build(w) {
   }
   const water = wmat.uniforms;
   let dusk3 = 0;
+
+  // Half-resolution live planar reflection for lake/river water in WebGL "real" tier
+  let reflRT = null, reflCam = null, reflW = 0, reflH = 0, lastReflT = -Infinity, inRefl = false, curT = 0;
+  const _sz = new Vector2(), _dir = new Vector3(), _tgt = new Vector3(), _lastPos = new Vector3(Infinity, 0, 0), _lastDir = new Vector3();
+  const _clipWorld = new Plane(), _clipView = new Plane(), _clipN = new Vector3(0, 1, 0), _domeOrig = new Vector3();
+  const softGpu = isSoftwareGpu(rendererName(renderer));
+  const canPlanar = waterMeshes.length > 0 && !w.gpu && !softGpu && renderer?.isWebGLRenderer && typeof WebGLRenderTarget === "function";
+  let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
+  if (canPlanar && !sea) {
+    for (const wm of waterMeshes) {
+      wm.geometry?.computeBoundingBox?.();
+      const bb = wm.geometry?.boundingBox;
+      if (!bb) continue;
+      if (bb.min.x < wMinX) wMinX = bb.min.x;
+      if (bb.max.x > wMaxX) wMaxX = bb.max.x;
+      if (bb.min.z < wMinZ) wMinZ = bb.min.z;
+      if (bb.max.z > wMaxZ) wMaxZ = bb.max.z;
+    }
+  }
+  const updatePlanarReflection = () => {
+    if (!canPlanar || inRefl || w.lodTier === "clean" || !w.levelsOn) {
+      water.uReflOn.value = 0;
+      return;
+    }
+    if (!sea && wMinX <= wMaxX && (camera.position.x < wMinX - 280 || camera.position.x > wMaxX + 280 || camera.position.z < wMinZ - 280 || camera.position.z > wMaxZ + 280)) {
+      water.uReflOn.value = 0;
+      return;
+    }
+    const wy = sea
+      ? ground0(camera.position.x, -camera.position.z) - 0.3
+      : ground0(camera.position.x, -camera.position.z) + 0.115;
+    if (camera.position.y <= wy + 0.08) { water.uReflOn.value = 0; return; }
+    renderer.getSize(_sz);
+    if (_sz.x < 16 || _sz.y < 16) return;
+    const pr = Math.min(renderer.getPixelRatio?.() || 1, 1.5);
+    const rw = Math.max(128, Math.round(_sz.x * pr * 0.42)), rh = Math.max(96, Math.round(_sz.y * pr * 0.42));
+    if (!reflRT) {
+      reflRT = new WebGLRenderTarget(rw, rh, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
+      reflCam = new PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
+      reflCam.layers.set(0);
+      reflW = rw; reflH = rh;
+    } else if (rw !== reflW || rh !== reflH) {
+      reflRT.setSize(rw, rh);
+      reflW = rw; reflH = rh;
+    }
+    camera.getWorldDirection(_dir);
+    const camMoved = _lastPos.distanceToSquared(camera.position) > 0.01 || _lastDir.dot(_dir) < 0.99996;
+    if (!camMoved && Math.abs(curT - lastReflT) < 0.12) {
+      water.uReflOn.value = 1;
+      return;
+    }
+    _lastPos.copy(camera.position); _lastDir.copy(_dir); lastReflT = curT;
+    reflCam.fov = camera.fov; reflCam.aspect = camera.aspect; reflCam.near = camera.near; reflCam.far = camera.far; reflCam.zoom = camera.zoom;
+    reflCam.updateProjectionMatrix();
+    reflCam.position.set(camera.position.x, 2 * wy - camera.position.y, camera.position.z);
+    _tgt.set(camera.position.x + _dir.x * 100, 2 * wy - (camera.position.y + _dir.y * 100), camera.position.z + _dir.z * 100);
+    reflCam.up.set(0, 1, 0);
+    reflCam.lookAt(_tgt);
+    reflCam.updateMatrixWorld(true);
+
+    // Oblique near-plane clipping (Lengyel 2007) at water level so DoubleSide ground/roads below wy never occlude reflections
+    const clipY = wy + 0.005;
+    _clipWorld.set(_clipN, -clipY);
+    _clipView.copy(_clipWorld).applyMatrix4(reflCam.matrixWorldInverse);
+    const cx = _clipView.normal.x, cy = _clipView.normal.y, cz = _clipView.normal.z, cw = _clipView.constant;
+    const P = reflCam.projectionMatrix.elements;
+    const qx = (Math.sign(cx) + P[8]) / P[0];
+    const qy = (Math.sign(cy) + P[9]) / P[5];
+    const qz = -1;
+    const qw = (1 + P[10]) / P[14];
+    const cDotQ = cx * qx + cy * qy + cz * qz + cw * qw;
+    if (cDotQ > 1e-4) {
+      const s = 2 / cDotQ;
+      P[2] = cx * s;
+      P[6] = cy * s;
+      P[10] = cz * s + 1;
+      P[14] = cw * s;
+    }
+
+    inRefl = true;
+    const prevRT = renderer.getRenderTarget?.() ?? null;
+    const prevSm = renderer.shadowMap.autoUpdate;
+    const vis = waterMeshes.map((m) => { const v = m.visible; m.visible = false; return v; });
+    if (w.dome) {
+      _domeOrig.copy(w.dome.position);
+      w.dome.position.copy(reflCam.position);
+    }
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      renderer.setRenderTarget(reflRT);
+      renderer.clear();
+      renderer.render(scene, reflCam);
+      water.uReflTex.value = reflRT.texture;
+      water.uReflMat.value.multiplyMatrices(reflCam.projectionMatrix, reflCam.matrixWorldInverse);
+      water.uReflOn.value = 1;
+    } finally {
+      if (w.dome) w.dome.position.copy(_domeOrig);
+      for (let i = 0; i < waterMeshes.length; i++) waterMeshes[i].visible = vis[i];
+      renderer.shadowMap.autoUpdate = prevSm;
+      renderer.setRenderTarget(prevRT);
+      inRefl = false;
+    }
+  };
+
   return {
+    draw: updatePlanarReflection,
     update(t) {
+      curT = t;
       water.t.value = t % 3600;
       const envT = w.env?.(), wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
       for (const m of wetMats) {
@@ -87,9 +195,16 @@ register("scene", { id: "ground", order: 100, build(w) {
     },
     setDay({ night, dusk = 0, el, top, mid, hor, sunDir }) {
       dusk3 = dusk;
-      water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.04 : 1); water.glow.value = night;
+      lastReflT = -Infinity;
+      _lastPos.set(Infinity, 0, 0);
+      water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#366045"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.04 : 1); water.glow.value = night;
       groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
-      water.deep.value.set(el < 0 ? "#06131e" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#0b222a" : "#5fae9f");
+      water.deep.value.set(el < 0 ? "#06131e" : "#1f6f8e"); water.shallow.value.set(el < 0 ? "#0b222a" : "#4dc0b4");
+    },
+    dispose() {
+      reflRT?.dispose();
+      reflRT = null;
+      water.uReflOn.value = 0;
     },
   };
 } });

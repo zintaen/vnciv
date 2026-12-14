@@ -39,7 +39,9 @@ export function evaluateNpcDecision(npc, ctx = {}) {
 
   // Baseline daily schedule or rain reaction
   if (sched.seekShelter) {
-    push("shelter_rain", 0.52, null, ctx.nearestAwning || null, "rain_react", false);
+    push("shelter_rain", 0.52, null, ctx.nearestAwning || null, "rain_shelter", false);
+  } else if (sched.activity === "morning_exercise") {
+    push("morning_exercise", 0.48, null, null, "morning_exercise", false);
   } else {
     push("routine", 0.35, null, null, null, false);
   }

@@ -123,7 +123,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 23706 kB)
+## Assets (mirrors kit.json; total 23712 kB)
 
 
 ### `animals` — animals.glb.gz, 182.1 kB (5 assets)
@@ -822,7 +822,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `vendor_ganh_fruit` | 0.8×1.6×2.1 | 1004 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
 | `vendor_ganh_flowers` | 0.9×1.6×2.2 | 964 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
 
-### `trees` — trees.glb.gz, 149.7 kB (6 assets)
+### `trees` — trees.glb.gz, 150.8 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -833,7 +833,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `palm_royal` | 7.2×13.5×7.4 | 370 | — | cau vua (Roystonea regia): straight bulged grey trunk, smooth green crownshaft, 13 pinnate fronds, ~12 m |
 | `bamboo_clump` | 9.7×10.5×9.4 | 1206 | — | bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m) |
 
-### `trees2` — trees2.glb.gz, 424.4 kB (23 assets)
+### `trees2` — trees2.glb.gz, 426.9 kB (23 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -861,7 +861,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `water_hyacinth` | 4.9×0.9×2.4 | 396 | — | lục bình: a ~5 x 3 m floating raft of glossy rosettes with lavender flower spikes, drifting on Mekong rivers (origin at the water surface) |
 | `lagoon_stakes` | 11.6×5.0×27.7 | 452 | — | đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V (nò sáo), with a small stilt watch hut; origin at the water surface |
 
-### `trees3` — trees3.glb.gz, 389.6 kB (6 assets)
+### `trees3` — trees3.glb.gz, 391.7 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|

@@ -67,6 +67,7 @@ CHAR_EDIT = ("note", "paints", "skin", "hair", "hat", "scale", "life")
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 PACK_RE = re.compile(r"^[a-z0-9_-]+$")
 ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+MODEL_RE = re.compile(r"^[a-z0-9_][a-z0-9_-]{0,63}$")
 MAGIC = {
     ".webp": lambda b: b[:4] == b"RIFF" and b[8:12] == b"WEBP",
     ".png": lambda b: b[:8] == b"\x89PNG\r\n\x1a\n",
@@ -697,6 +698,7 @@ def _job_snapshot(job: dict) -> dict:
         "id": job["id"],
         "action": job["action"],
         "pack": job.get("pack"),
+        "model": job.get("model"),
         "status": job["status"],
         "started_at": job["started_at"],
         "finished_at": job["finished_at"],
@@ -717,38 +719,64 @@ def get_job(jid: str) -> dict:
         return _job_snapshot(_JOBS[jid])
 
 
-def _job_commands(action: str, pack: str | None, root: Path) -> list[list[str]]:
+def _bake2d_cmd(only: str | None = None) -> list[str]:
+    extra = ["--only", only] if only else []
+    if importlib.util.find_spec("playwright") is not None and importlib.util.find_spec("PIL") is not None:
+        return [sys.executable, "tools/twofive_bake.py", *extra]
+    if shutil.which("uv"):
+        return ["uv", "run", "--with", "playwright", "--with", "pillow", "python", "tools/twofive_bake.py", *extra]
+    raise Bad("Cần Playwright + Pillow hoặc `uv` để nướng sprite 2D")
+
+
+def _validate_pack_for_lod(pack: str | None, root: Path) -> str:
+    if not isinstance(pack, str) or not PACK_RE.fullmatch(pack):
+        raise Bad("Tên gói không hợp lệ")
+    if not (root / PACKS / f"{pack}.json").is_file() or not (root / GAME / f"{pack}.glb.gz").is_file():
+        raise Bad(f"Không tìm thấy gói {pack!r}")
+    return pack
+
+
+def _job_commands(action: str, pack: str | None, root: Path, model: str | None = None) -> list[list[str]]:
     if action == "regen":
         return [[sys.executable, "tools/regen.py"]]
     if action == "web-scan":
         return [[sys.executable, "tools/store.py", "web-scan"]]
     if action == "bake2d":
-        if importlib.util.find_spec("playwright") is not None and importlib.util.find_spec("PIL") is not None:
-            return [[sys.executable, "tools/twofive_bake.py"]]
-        if shutil.which("uv"):
-            return [["uv", "run", "--with", "playwright", "--with", "pillow", "python", "tools/twofive_bake.py"]]
-        raise Bad("Cần Playwright + Pillow hoặc `uv` để nướng sprite 2D")
+        return [_bake2d_cmd()]
+    if action == "bake2d-one":
+        if not isinstance(model, str) or not MODEL_RE.fullmatch(model):
+            raise Bad("Tên mô hình không hợp lệ")
+        return [_bake2d_cmd(model)]
     if action == "lod":
-        if not isinstance(pack, str) or not PACK_RE.fullmatch(pack):
-            raise Bad("Tên gói không hợp lệ")
-        if not (root / PACKS / f"{pack}.json").is_file() or not (root / GAME / f"{pack}.glb.gz").is_file():
-            raise Bad(f"Không tìm thấy gói {pack!r}")
+        _validate_pack_for_lod(pack, root)
         if not _find_blender():
             raise Bad("Không tìm thấy Blender trên máy để tạo lại LOD")
         return [
             [sys.executable, "tools/lod.py", f"{GAME}/{pack}.glb.gz", "--pack", pack, "--kind", "kit"],
             [sys.executable, "tools/regen.py"],
         ]
+    if action == "rebake-asset":
+        if not isinstance(model, str) or not MODEL_RE.fullmatch(model):
+            raise Bad("Tên mô hình không hợp lệ")
+        cmds: list[list[str]] = []
+        if pack:
+            _validate_pack_for_lod(pack, root)
+            if _find_blender():
+                cmds.append([sys.executable, "tools/lod.py", f"{GAME}/{pack}.glb.gz", "--pack", pack, "--kind", "kit"])
+        cmds.append(_bake2d_cmd(model))
+        cmds.append([sys.executable, "tools/regen.py"])
+        return cmds
     raise Bad(f"Tác vụ không được hỗ trợ: {action!r}")
 
 
-def start_job(action: str, pack: str | None = None, root: Path = ROOT) -> dict:
-    cmds = _job_commands(action, pack, root)
+def start_job(action: str, pack: str | None = None, root: Path = ROOT, model: str | None = None) -> dict:
+    cmds = _job_commands(action, pack, root, model=model)
     jid = uuid.uuid4().hex[:12]
     job = {
         "id": jid,
         "action": action,
         "pack": pack,
+        "model": model,
         "status": "queued",
         "started_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "finished_at": None,
@@ -840,6 +868,16 @@ def _bool_arg(q: dict, key: str, default: bool = False) -> bool:
     return raw in ("1", "true", "True", "yes", "on")
 
 
+def _parse_transform_opts(q: dict) -> dict:
+    return {
+        "rotate_y": _float_arg(q, "rotate_y", 0.0),
+        "scale": _float_arg(q, "scale", 1.0),
+        "target_height": _float_arg(q, "target_height", 0.0),
+        "center_xz": _bool_arg(q, "center_xz", False),
+        "snap_ground": _bool_arg(q, "snap_ground", False),
+    }
+
+
 def handle(h, root: Path = ROOT):
     """GET or POST /dev-api/… on a http.server handler h."""
     u = urlsplit(h.path)
@@ -870,6 +908,7 @@ def handle(h, root: Path = ROOT):
         if h.command != "POST" or u.path not in (
             "/dev-api/entity",
             "/dev-api/file",
+            "/dev-api/validate-model",
             "/dev-api/replace-model",
             "/dev-api/restore",
             "/dev-api/job",
@@ -877,7 +916,7 @@ def handle(h, root: Path = ROOT):
             return reply(h, 404, {"error": "no such endpoint"})
         if not origin_ok(h.headers.get("Origin"), h.headers.get("Host"), port):
             return reply(h, 403, {"error": "Origin: only this server's own pages may save"})
-        cap = MAX_MODEL_UPLOAD if u.path == "/dev-api/replace-model" else MAX_BYTES
+        cap = MAX_MODEL_UPLOAD if u.path in ("/dev-api/replace-model", "/dev-api/validate-model") else MAX_BYTES
         n = int(h.headers.get("Content-Length") or -1)
         if not 0 < n <= cap:
             return reply(h, 413, {"error": f"body: 1 … {cap} bytes, with a Content-Length"})
@@ -887,8 +926,14 @@ def handle(h, root: Path = ROOT):
             if sand:
                 return reply(h, 400, {"error": "Không chạy tác vụ nền ở chế độ sandbox"})
             j = json.loads(body)
-            job = start_job(j.get("action"), j.get("pack"), root)
+            job = start_job(j.get("action"), j.get("pack"), root, model=j.get("model"))
             return reply(h, 202, {"ok": True, "job": job})
+
+        if u.path == "/dev-api/validate-model":
+            opts = _parse_transform_opts(q)
+            old_rec = source("kit", q.get("id"), out) if q.get("id") else None
+            res = glb_merge.validate_upload_glb(body, old_rec=old_rec, opts=opts)
+            return reply(h, 200, res | {"sandbox": sand})
 
         with LOCK:
             if u.path == "/dev-api/entity":
@@ -899,13 +944,7 @@ def handle(h, root: Path = ROOT):
                 bid = save_file(q.get("path"), body, root, out, backup_dir=bdir)
                 res = {"ok": True, "saved": q.get("path"), "backup_id": bid, "note": cdn_note(q.get("path"), root, out)}
             elif u.path == "/dev-api/replace-model":
-                opts = {
-                    "rotate_y": _float_arg(q, "rotate_y", 0.0),
-                    "scale": _float_arg(q, "scale", 1.0),
-                    "target_height": _float_arg(q, "target_height", 0.0),
-                    "center_xz": _bool_arg(q, "center_xz", False),
-                    "snap_ground": _bool_arg(q, "snap_ground", False),
-                }
+                opts = _parse_transform_opts(q)
                 res = replace_model(q.get("id"), body, opts=opts, root=root, out=out, backup_dir=bdir)
             else:  # /dev-api/restore
                 j = json.loads(body)

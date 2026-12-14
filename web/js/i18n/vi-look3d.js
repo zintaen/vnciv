@@ -61,6 +61,8 @@ const D = {
   "Show other players": "Hiện người chơi khác",
   "Menu and settings (Esc closes)": "Menu và cài đặt (Esc để đóng)",
   "Menu and settings": "Menu và cài đặt",
+  "Camera & graphics": "Góc nhìn & đồ họa",
+  "Performance & HUD": "Hiệu năng & giao diện",
 };
 addDict("vi-look3d", D);
 export default D;

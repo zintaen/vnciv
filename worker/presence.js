@@ -51,7 +51,7 @@ export const TAG_ASK_M = 30, TAG_HIT_M = 3, TAG_MS = 90e3, TAG_SAFE = 3e3, TAG_A
 // Living-world PvP, vehicle fire/explosion sync, passenger pillion/co-riding, and hospital 115 revival:
 export const VEH_KINDS = ["bicycle", "xichlo", "underbone", "scooter", "bagac", "sedan", "suv", "bus", "xuong", "boat_motor"];
 export const PVP_HIT_M = 3.0, PVP_HIT_MS = 350, PVP_RAM_M = 5.5, PVP_RAM_MS = 500, REVIVE_SAFE_MS = 5000;
-export const BURN_MS = 4000, BURN_GAP_MS = 3000, MAX_BURNS = 16, BLAST_R = 11, RIDE_JOIN_M = 4.0, SOOT_MS = 10000;
+export const BURN_MS = 4000, BURN_GAP_MS = 3000, MAX_BURNS = 16, BLAST_R = 11, BURN_DIST_M = 25, RIDE_JOIN_M = 4.0, SOOT_MS = 10000;
 export const ACT_MAX = 16, VEH_DMG_MAX = 3, WANTED_MAX = 4;
 const PVP_MOVE_DMG = [12, 16, 22];
 const VEH_MASS = { bicycle: 85, xichlo: 180, underbone: 170, scooter: 190, bagac: 550, sedan: 1450, suv: 2200, bus: 12000, xuong: 140, boat_motor: 420 };
@@ -273,15 +273,17 @@ export class Room {
     if (m.t === "revive") return this.reviveSync(ws, a, m, now);
     let out;
     if (m.t === "pos") {
+      const alive = (a.hp ?? 100) > 0;
       a.x = m.x; a.y = m.y; a.r = m.r;
-      if (m.hp !== undefined) a.hp = m.hp;
+      if (m.hp !== undefined && alive) a.hp = m.hp;
       if (m.act !== undefined) a.act = m.act;
       if ("veh" in m) a.veh = m.veh;
       if (m.vd !== undefined) a.vd = m.vd;
       if (m.w !== undefined) a.w = m.w;
+      const hpOut = m.hp !== undefined ? (alive ? m.hp : a.hp) : undefined;
       out = {
         t: "pos", id: a.id, x: m.x, y: m.y, r: m.r,
-        ...(m.hp !== undefined ? { hp: m.hp } : {}),
+        ...(hpOut !== undefined ? { hp: hpOut } : {}),
         ...(m.act !== undefined ? { act: m.act } : {}),
         ...("veh" in m ? { veh: m.veh } : {}),
         ...(m.vd !== undefined ? { vd: m.vd } : {}),
@@ -375,6 +377,14 @@ export class Room {
     }
   }
 
+  detachIfRiding(sock, att) {
+    if (!att.ride) return false;
+    delete att.ride;
+    sock.serializeAttachment(att);
+    this.broadcastNear(att, { t: "ride", a: "leave", id: att.id }, sock);
+    return true;
+  }
+
   combat(ws, a, m, now) {
     const s = this.others(ws).find((o) => o.deserializeAttachment()?.id === m.to);
     const b = s?.deserializeAttachment();
@@ -413,12 +423,14 @@ export class Room {
       t: "hurt", from: a.id, to: b.id, hp: b.hp, dmg, state, kx, ky, hatOff,
       ...(m.t === "ram" ? { ram: 1, veh: m.veh } : { move: m.move }),
     }, ws);
+    if (state === "ko") this.detachIfRiding(s, b);
   }
 
   vehicleSync(ws, a, m, now) {
     for (const [k, rec] of this.burns) if (now - rec.explodeAt > 60e3) this.burns.delete(k);
     if (m.a === "burn") {
-      if (now - (a.lastBurnAt || 0) < BURN_GAP_MS || this.burns.size >= MAX_BURNS || this.burns.has(m.vid)) {
+      if (now - (a.lastBurnAt || 0) < BURN_GAP_MS || this.burns.size >= MAX_BURNS || this.burns.has(m.vid)
+          || Math.hypot(m.x - (a.x || 0), m.y - (a.y || 0)) > BURN_DIST_M) {
         return ws.serializeAttachment(a);
       }
       a.lastBurnAt = now;
@@ -452,6 +464,7 @@ export class Room {
         kx: Math.round(nx * kb * 10) / 10, ky: Math.round(ny * kb * 10) / 10,
         blast: 1, soot: 1, hatOff: true,
       });
+      if (state === "ko") this.detachIfRiding(s, p);
     }
   }
 
@@ -472,9 +485,13 @@ export class Room {
   }
 
   reviveSync(ws, a, m, now) {
+    if ((a.hp ?? 100) > 0 || now - (a.lastReviveAt || 0) < REVIVE_SAFE_MS) {
+      return ws.serializeAttachment(a);
+    }
     a.hp = 100;
     a.x = m.x;
     a.y = m.y;
+    a.lastReviveAt = now;
     a.safeUntil = now + REVIVE_SAFE_MS;
     delete a.ride;
     ws.serializeAttachment(a);

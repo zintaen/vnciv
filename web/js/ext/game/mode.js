@@ -30,6 +30,7 @@ import { settings, MOVE } from "./mode/settings.js";
 import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
+import { isSoftwareGpu, rendererName } from "./look/tier.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
 const VEHICLE_PROMPT = {
@@ -67,8 +68,9 @@ const M_UNIT = 200; // metres per atlas map unit
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A player's figure is final: the rigged character at LOD0 (not the procedural avatar, not LOD1 while LOD0 streams in). */
 const finalFigure = (o) => !!o?.userData.char && !o.userData.char.lod;
-const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
-const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
+const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "real" (the default), "auto" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
+const gfxRaw = () => { try { return localStorage.getItem(GFX); } catch { return null; } };
+const gfxGet = () => gfxRaw() || "real";
 const store = () => { try { return localStorage; } catch { return null; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN, your display name, home province and avatar look. The PIN itself never leaves your device: the page sends only a slow, salted derivation of it, which the server hashes again with its own secret."),
@@ -112,7 +114,7 @@ class Session {
     this.peers = new Map(); this.bubbles = [];
     this.raf = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
     this.online = null; this.player = null; this.room = null; this.inRoom = 0;
-    this.lastSent = 0; this.lastPos = ""; this.near = null; this.nearT = 0;
+    this.lastSent = 0; this.lastPos = ""; this.near = null; this.nearT = 0; this._stepDt = null;
     this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
     this.stats = {}; this.cellOff = [0, 0];
     window.__game = this;
@@ -238,10 +240,12 @@ class Session {
     const t0 = performance.now();
     const wantGpu = /[?&]gpu=webgpu\b/.test(location.search);
     if (!wantGpu && !this.renderer && this.canvas) this.renderer = this.W.initRenderer(this.canvas);
-    const initTier = this.renderer && this.LK?.initialTier ? this.LK.initialTier(this.renderer, { pref: gfxGet(), store: store(), prev: this.lastLook }) : (gfxGet() === "plain" || gfxGet() === "clean" ? "clean" : "real");
+    const explicitGfx = gfxRaw() != null;
+    const initTier = this.renderer && this.LK?.initialTier ? this.LK.initialTier(this.renderer, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook }) : (gfxGet() === "plain" || gfxGet() === "clean" ? "clean" : "real");
     // clean graphics tier: the old scene is let go before the new one loads and is built (never two
     // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
-    if ((gfxGet() === "plain" || gfxGet() === "clean" || initTier === "clean" || this.world?.lodTier === "clean") && this.world) {
+    const isSoft = isSoftwareGpu(rendererName(this.renderer));
+    if ((gfxGet() === "plain" || gfxGet() === "clean" || initTier === "clean" || this.world?.lodTier === "clean" || isSoft) && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
@@ -281,12 +285,12 @@ class Session {
     if (S !== this) return false;
     this.C = C; this.cityId = id;
     let lifeMod = null, lifeVm = null;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
@@ -575,6 +579,7 @@ class Session {
   }
   update(dt, ts) {
     const rawDt = dt;
+    if (rawDt > 0) this._stepDt = rawDt;
     if (this.hitStopMs > 0 && !this.fun?.s?.on) {
       this.hitStopMs = Math.max(0, this.hitStopMs - rawDt * 1000);
       dt = rawDt * 0.12;
@@ -647,8 +652,8 @@ class Session {
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
+    this.live.frame(dt, clock, this.world.camera.position); // (syncs liveTrafficIds before world.tick draws traffic)
     this.world.tick(clock);
-    this.live.frame(dt, clock, this.world.camera.position);
     const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
     this.stream.update(mx, my, "walk");
     this.occupiedHere(mx, my);
@@ -775,7 +780,9 @@ class Session {
     // the places' labels (owner 2026-12-08, the reference's): plain text at LABEL_A, fading to 0 over LABEL_FADE s while
     // it lies on a HUD box (the boxes read at most every 250 ms) or a near crown is in front (regress 210 measures crowns)
     if (!(now - this.hudT < 250)) { this.hudT = now; this.hudBoxes = [...this.el.querySelectorAll(HUD_BOXES)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").map((e) => e.getBoundingClientRect()); }
-    const step = Math.min(0.1, (now - (this.labT ?? now)) / 1000) / LABEL_FADE * LABEL_A; this.labT = now;
+    const labDt = this._stepDt != null ? this._stepDt : Math.max(0, (now - (this.labT ?? now)) / 1000);
+    this._stepDt = null;
+    const step = Math.min(0.1, labDt) / LABEL_FADE * LABEL_A; this.labT = now;
     const pad = 6;
     for (const it of this.world.items) {
       if (it.mk) {
@@ -794,7 +801,7 @@ class Session {
     }
   }
   /** The graphics choice (look/shade.js): "auto", "real" or "clean" (old "plain" / "fx" mapped onto it). */
-  gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "auto" : g; }
+  gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "real" : g; }
   /** Set the graphics choice, kept in this browser (the Display tab, mode/settings.js). */
   setGfx(v) {
     try { localStorage.setItem(GFX, v); } catch { /* private mode: this session only */ }

@@ -41,7 +41,7 @@ const CSS = `
 .gm-set { position: absolute; top: max(52px, var(--gm-top, 52px)); right: 8px; width: min(380px, calc(100% - 16px)); max-height: calc(100% - var(--gm-top, 52px) - 40px); overflow: auto; background: rgba(16,25,35,.94); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 10px 12px; }
 .gm-set[hidden] { display: none; }
 .gm-set { background: var(--glass); border-color: var(--glass-line); color: var(--hud-ink); border-radius: 14px; padding: 18px 20px; transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1); }
-.gm-set .gm-muted, .gm-set small { color: var(--hud-ink); opacity: .62; }
+.gm-set .gm-muted, .gm-set small { color: var(--hud-ink); opacity: .76; }
 @starting-style { .gm-set { opacity: 0; transform: translateY(-6px); } }
 html.no-motion .gm-set { transition: none; }
 .gm-set input[type=checkbox] { appearance: none; -webkit-appearance: none; flex: none; width: 40px; height: 22px; margin: 0 8px 0 0; padding: 0; border-radius: 11px; background: rgba(246,238,242,.08); border: 1px solid rgba(246,238,242,.22); position: relative; cursor: pointer; vertical-align: middle; transition: background .2s; }
@@ -107,6 +107,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-aimring { position: absolute; width: 14px; height: 14px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid rgba(246,238,242,.85); border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.35); }
 /* --- the reference's HUD (owner 2026-12-08): its places, sizes and type; our glass ---------------------------------------- */
 .gm-set { z-index: 3; top: 66px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 78px); padding: 22px 20px 16px; font-weight: 300;
+  background: rgba(12,17,26,.48); border-color: rgba(246,238,242,.22); box-shadow: 0 12px 36px rgba(0,0,0,.42);
   transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1), display .3s allow-discrete, overlay .3s allow-discrete; }
 .gm-set[hidden] { display: none; opacity: 0; transform: translateY(-8px) scale(.98); }
 @starting-style { .gm-set { opacity: 0; transform: translateY(-8px) scale(.98); } }
@@ -117,11 +118,23 @@ html:lang(vi) .gm-set .gm-tabs { justify-content: space-between; gap: 4px; } htm
 .gm-set { scrollbar-width: none; } /* (the reference's panel scrolls with no bar beside the tabs) */
 .gm-set .gm-tabbody h4 { margin: 14px 0 6px; font-size: 10px; font-weight: 400; letter-spacing: .26em; opacity: .62; color: var(--hud-ink); }
 .gm-set .gm-krow > span, .gm-set .gm-srow { font-size: 14px; font-weight: 300; }
+.gm-set .gm-srow { padding: 4px 0; min-height: 36px; }
+.gm-set .gm-srow > select { width: 56%; max-width: 58%; text-overflow: ellipsis; appearance: none; -webkit-appearance: none;
+  background: rgba(255,255,255,.11) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' stroke='%23f6eef2' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+  border: 1px solid rgba(246,238,242,.22); border-radius: 8px; color: var(--hud-ink); font: 400 12px var(--sans, system-ui); padding: 6px 28px 6px 10px; min-height: 32px; cursor: pointer; }
+.gm-set .gm-srow > select:hover, .gm-set .gm-srow > select:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e44; }
+.gm-set .gm-srow > select option { background: #141b24; color: #f6eef2; }
+.gm-set input[type=range] { accent-color: #ecd08e; cursor: pointer; }
+.gm-set .gm-check { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; box-sizing: border-box; padding: 9px 0; border-top: 1px solid rgba(246,238,242,.09); font-size: 14px; font-weight: 300; cursor: pointer; }
+.gm-set .gm-check > span { flex: 1; line-height: 1.35; }
+.gm-set .gm-check input[type=checkbox] { order: 2; margin: 0; }
+.gm-set .gm-look { font-size: 12px; line-height: 1.45; margin: 2px 0 10px; }
 .gm-set :is(.gm-kcap, .gm-fun-key) { min-width: 92px; min-height: 30px; padding: 3px 8px; font-size: 12px; font-weight: 400; letter-spacing: .04em; text-transform: none; }
 .gm-fun-master { border: 1px solid rgba(246,238,242,.22); border-radius: 12px; padding: 14px 16px; margin-bottom: 6px; }
+.gm-fun-master .gm-check { padding: 0; border-top: 0; }
 .gm-fun-master .gm-check > span { font-size: 15px; letter-spacing: .3em; text-transform: uppercase; font-weight: 400; }
 .gm-fun-master .gm-check small { letter-spacing: 0; text-transform: none; font-style: italic; }
-.gm-set .gm-fun-row .gm-check { display: flex; align-items: center; gap: 14px !important; } .gm-set .gm-fun-row .gm-check input { margin: 0; } /* (the reference's: the switch, then the name over its hint) */
+.gm-set .gm-fun-row .gm-check { display: flex; align-items: center; justify-content: flex-start; gap: 14px !important; padding: 0; border-top: 0; } .gm-set .gm-fun-row .gm-check input { order: 0; margin: 0; } /* (the reference's: the switch, then the name over its hint) */
 .gm-fun-master .gm-check input { order: 2; margin-left: auto; } /* (its master switch on the right) */
 .gm-fun-toys .gm-fun-row { padding: 8px 0; border-top: 1px solid rgba(246,238,242,.1); }
 .gm-fun-toys small { font-style: italic; }

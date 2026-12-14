@@ -16,6 +16,7 @@ import {
   renderCatalogBrowserHtml,
   renderDetailHtml,
   preflightDiffHtml,
+  evaluatePreflight,
   formHtml,
   infoTableHtml,
   renderPacksHtml,
@@ -360,6 +361,12 @@ function wireCommonActions(scope) {
   scope.querySelectorAll("[data-run-lod]").forEach((el) => {
     el.onclick = () => runJob("lod", el.dataset.runLod);
   });
+  scope.querySelectorAll("[data-bake-one]").forEach((el) => {
+    el.onclick = () => runJob("bake2d-one", null, el.dataset.bakeOne);
+  });
+  scope.querySelectorAll("[data-rebake-asset]").forEach((el) => {
+    el.onclick = () => runJob("rebake-asset", el.dataset.rebakePack || null, el.dataset.rebakeAsset);
+  });
 }
 
 function renderOverview() {
@@ -555,25 +562,63 @@ function syncTextareaToLifeHelpers() {
 
 let previewT = 0;
 let previewSeq = 0;
+function syncPreflightDom() {
+  const ed = S.ed;
+  if (!ed.staged) return;
+  const diff = $("#preflight-diff");
+  if (diff) diff.innerHTML = preflightDiffHtml({ oldRec: ed.rec, staged: ed.staged, previewStats: ed.previewStats });
+  const btn = $("#btn-apply-upgrade");
+  if (btn) btn.disabled = evaluatePreflight({ oldRec: ed.rec, staged: ed.staged, previewStats: ed.previewStats }).hasErrors;
+}
+
+function syncCompareHud() {
+  const ed = S.ed;
+  const hud = $("#studio-ab-hud");
+  if (hud) hud.hidden = !(ed.staged && ed.compareMode === "ab");
+  const badge = $("#viewport-mode-badge");
+  if (badge) {
+    badge.dataset.tone = ed.staged && ed.compareMode !== "old" ? "accent" : "primary";
+    const lbl = $(".cs-badge-label", badge);
+    if (lbl) {
+      lbl.textContent = ed.staged
+        ? (ed.compareMode === "ab" ? "So sánh A/B · AgX · Thước đo (m)" : ed.compareMode === "new" ? "Đang xem: MÔ HÌNH MỚI (chưa lưu)" : "Đang xem: BẢN HIỆN TẠI")
+        : "Kéo trái để xoay · Shift/Phải để dịch chuyển · Cuộn để phóng";
+    }
+  }
+}
+
 async function preview(preserveOrbit = true) {
   const ed = S.ed;
   if (!ed.a) return;
   const seq = ++previewSeq;
   try {
+    const r = ed.kind ? collect() : null;
+    if (ed.staged && ed.compareMode === "ab") {
+      ed.previewStats = await viewer.showSideBySideForCatalog(ed.a, r, ed.staged, ed.transformOpts, {
+        pair: ed.pair,
+        lod: ed.activeLod,
+        turn: spriteTurn(ed.a),
+        preserveOrbit,
+      });
+      syncPreflightDom();
+      syncCompareHud();
+      status("Đang so sánh A/B song song (bên phải là mô hình mới, chưa lưu)", "");
+      return;
+    }
     if (ed.staged && ed.compareMode === "new") {
       ed.previewStats = viewer.showStagedUpload(ed.staged, ed.transformOpts, spriteTurn(ed.a), preserveOrbit);
-      const diff = $("#preflight-diff");
-      if (diff) diff.innerHTML = preflightDiffHtml({ oldRec: ed.rec, staged: ed.staged, previewStats: ed.previewStats });
+      syncPreflightDom();
+      syncCompareHud();
       status("Đang xem trước mô hình mới (chưa áp dụng vào gói)", "");
       return;
     }
-    const r = ed.kind ? collect() : null;
     await viewer.buildCatalog3d(ed.a, r, {
       pair: ed.pair,
       lod: ed.activeLod,
       turn: spriteTurn(ed.a),
       preserveOrbit,
     });
+    syncCompareHud();
     if (seq === previewSeq && ed.kind) status("Xem trước: chưa lưu", "");
   } catch (e) {
     status(`Chưa xem trước được: ${e.message}`, "err");
@@ -702,12 +747,13 @@ async function stageUpgradeFile(file) {
     const staged = await viewer.parseUploadedGlb(file);
     viewer.disposeStaged(S.ed.staged);
     S.ed.staged = staged;
-    S.ed.compareMode = "new";
-    S.ed.previewStats = viewer.showStagedUpload(staged, S.ed.transformOpts, spriteTurn(S.ed.a), false);
+    S.ed.compareMode = "ab";
+    S.ed.previewStats = null;
     mountDetailDom();
+    await preview(false);
     showToast({
       title: `Đã nạp ${file.name}`,
-      description: `${fmtInt(staged.verts)} đỉnh · ${fmtInt(staged.tris)} tam giác. Chỉnh xoay/tỉ lệ rồi nhấn Áp dụng nâng cấp.`,
+      description: `${fmtInt(staged.verts)} đỉnh · ${fmtInt(staged.tris)} tam giác. Đang so sánh A/B với bản gốc.`,
       tone: "info",
     });
   } catch (e) {
@@ -846,13 +892,13 @@ async function pollJob(jid) {
   S.jobTimer = setInterval(step, 700);
 }
 
-async function runJob(action, pack = null) {
+async function runJob(action, pack = null, model = null) {
   if (SAND) {
     showToast({ title: "Đang ở chế độ Sandbox", description: "Không chạy tác vụ nền ghi vào repo khi mở ?sandbox=1.", tone: "warning" });
     return;
   }
   try {
-    const j = await postJ("/dev-api/job", { action, pack });
+    const j = await postJ("/dev-api/job", { action, pack, model });
     S.activeJob = j.job;
     updateJobPill();
     showToast({ title: `Đã khởi chạy ${action}`, description: "Xem tiến độ ở mục Pipeline & Đồng bộ.", tone: "info" });
@@ -872,6 +918,7 @@ function mountDetailDom() {
     a,
     kind: ed.kind,
     name: ed.name,
+    spriteName: spriteOf(a),
     rec: ed.rec,
     hairs: ed.hairs,
     props: ed.props,
@@ -945,6 +992,8 @@ function mountDetailDom() {
       preview(true);
     };
   });
+  syncPreflightDom();
+  syncCompareHud();
 
   // Character animation bar
   if ($("#btn-anim-toggle")) {
@@ -1113,6 +1162,17 @@ window.__assets = {
   collect: () => collect(),
   save: () => save(),
   setView: (v) => setView(v, { clearHash: v !== "entities" }),
+  stageGlb: (file) => stageUpgradeFile(file),
+  setCompare: (m) => {
+    S.ed.compareMode = m;
+    document.querySelectorAll("[data-compare]").forEach((x) => {
+      if (x.dataset.compare === m) x.setAttribute("data-pressed", "");
+      else x.removeAttribute("data-pressed");
+    });
+    return preview(true);
+  },
+  compareMode: () => S.ed.compareMode,
+  viewerState: () => ({ ...viewer.state }),
 };
 
 if (SAND) $("#sandbox").hidden = false;

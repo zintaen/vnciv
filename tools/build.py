@@ -19,6 +19,7 @@ The build fails if a bundled module that is not an entry uses import.meta.url (i
 if embed.js no longer runs before i18n.js reads the saved language.
 """
 import json
+import posixpath
 import re
 import shutil
 import subprocess
@@ -52,7 +53,222 @@ def sub_once(text, old, new, what):
     return text.replace(old, new)
 
 
-def stage(src):
+_GLSL_MARKER_RE = re.compile(r"\b(?:gl_\w+|void\s+main\s*\(|uniform\s+\w+|varying\s+\w+)\b|#include\s*<")
+_GLSL_COMMENT_RE = re.compile(r"[ \t]*(?<!http:)(?<!https:)//[^\n]*")
+_GLSL_BLANKS_RE = re.compile(r"\n(?:[ \t]*\n)+")
+_WORKER_URL_RE = re.compile(r"""(new\s+Worker\(\s*)new\s+URL\(\s*(["'])([^"']+)\2\s*,\s*import\.meta\.url\s*\)""")
+_REGEX_PREV_KEYWORDS = {"return", "typeof", "case", "throw", "else", "in", "of", "yield", "await", "delete", "void", "new"}
+
+
+def _clean_glsl_chunk(chunk: str) -> str:
+    chunk = _GLSL_COMMENT_RE.sub("", chunk)
+    return _GLSL_BLANKS_RE.sub("\n", chunk)
+
+
+def strip_glsl_comments(src: str) -> str:
+    """Strip single-line GLSL `//` comments inside GLSL template literals without altering JS or `${...}` expressions."""
+    out: list[str] = []
+    n = len(src)
+    i = 0
+    prev_sig = ""
+    prev_word = ""
+
+    def scan_string(q: str, pos: int) -> tuple[str, int]:
+        j = pos + 1
+        while j < n:
+            ch = src[j]
+            if ch == "\\":
+                j += 2
+                continue
+            if ch == q:
+                return src[pos:j + 1], j + 1
+            j += 1
+        return src[pos:], n
+
+    def scan_regex(pos: int) -> tuple[str, int]:
+        j = pos + 1
+        in_cls = False
+        while j < n:
+            ch = src[j]
+            if ch == "\\":
+                j += 2
+                continue
+            if ch == "[" and not in_cls:
+                in_cls = True
+            elif ch == "]" and in_cls:
+                in_cls = False
+            elif ch == "/" and not in_cls:
+                j += 1
+                while j < n and src[j].isalpha():
+                    j += 1
+                return src[pos:j], j
+            elif ch == "\n":
+                break
+            j += 1
+        return src[pos:pos + 1], pos + 1
+
+    def scan_expr(pos: int) -> tuple[str, int]:
+        """Scan inside `${ ... }` up to matching `}`, recursively stripping nested GLSL template literals."""
+        depth = 1
+        j = pos
+        chars: list[str] = []
+        p_sig = "{"
+        p_word = ""
+        while j < n and depth > 0:
+            ch = src[j]
+            if ch in ("'", '"'):
+                lit, j = scan_string(ch, j)
+                chars.append(lit)
+                p_sig, p_word = ch, ""
+            elif ch == "`":
+                lit, j = scan_template(j)
+                chars.append(lit)
+                p_sig, p_word = "`", ""
+            elif ch == "/" and j + 1 < n and src[j + 1] == "/":
+                end = src.find("\n", j + 2)
+                j2 = n if end < 0 else end + 1
+                chars.append(src[j:j2])
+                j = j2
+            elif ch == "/" and j + 1 < n and src[j + 1] == "*":
+                end = src.find("*/", j + 2)
+                j2 = n if end < 0 else end + 2
+                chars.append(src[j:j2])
+                j = j2
+            elif ch == "/" and (p_sig in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "~", "+", "-", "*", "%", "^", "<", ">") or p_word in _REGEX_PREV_KEYWORDS):
+                lit, j = scan_regex(j)
+                chars.append(lit)
+                p_sig, p_word = "/", ""
+            elif ch == "{":
+                depth += 1
+                chars.append(ch)
+                j += 1
+                p_sig, p_word = "{", ""
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return "".join(chars), j + 1
+                chars.append(ch)
+                j += 1
+                p_sig, p_word = "}", ""
+            else:
+                chars.append(ch)
+                if ch.isalnum() or ch in ("_", "$"):
+                    start_w = j
+                    while j + 1 < n and (src[j + 1].isalnum() or src[j + 1] in ("_", "$")):
+                        j += 1
+                        if j > start_w:
+                            chars.append(src[j])
+                    p_word = src[start_w:j + 1]
+                    p_sig = "w"
+                elif not ch.isspace():
+                    p_sig, p_word = ch, ""
+                j += 1
+        return "".join(chars), n
+
+    def scan_template(pos: int) -> tuple[str, int]:
+        j = pos + 1
+        static_parts: list[str] = []
+        expr_parts: list[str] = []
+        buf: list[str] = []
+        while j < n:
+            ch = src[j]
+            if ch == "\\":
+                buf.append(src[j:j + 2])
+                j += 2
+            elif ch == "`":
+                static_parts.append("".join(buf))
+                j += 1
+                break
+            elif ch == "$" and j + 1 < n and src[j + 1] == "{":
+                static_parts.append("".join(buf))
+                buf.clear()
+                expr, j = scan_expr(j + 2)
+                expr_parts.append(expr)
+            else:
+                buf.append(ch)
+                j += 1
+        else:
+            static_parts.append("".join(buf))
+
+        joined_static = "\n".join(static_parts)
+        is_glsl = bool(_GLSL_MARKER_RE.search(joined_static))
+        rebuilt: list[str] = ["`"]
+        for idx, part in enumerate(static_parts):
+            rebuilt.append(_clean_glsl_chunk(part) if is_glsl else part)
+            if idx < len(expr_parts):
+                rebuilt.append("${" + expr_parts[idx] + "}")
+        rebuilt.append("`")
+        return "".join(rebuilt), j
+
+    while i < n:
+        ch = src[i]
+        if ch in ("'", '"'):
+            lit, i = scan_string(ch, i)
+            out.append(lit)
+            prev_sig, prev_word = ch, ""
+        elif ch == "`":
+            lit, i = scan_template(i)
+            out.append(lit)
+            prev_sig, prev_word = "`", ""
+        elif ch == "/" and i + 1 < n and src[i + 1] == "/":
+            end = src.find("\n", i + 2)
+            i2 = n if end < 0 else end + 1
+            out.append(src[i:i2])
+            i = i2
+        elif ch == "/" and i + 1 < n and src[i + 1] == "*":
+            end = src.find("*/", i + 2)
+            i2 = n if end < 0 else end + 2
+            out.append(src[i:i2])
+            i = i2
+        elif ch == "/" and (prev_sig in ("", "=", "(", "[", ",", ":", ";", "!", "&", "|", "?", "{", "}", "~", "+", "-", "*", "%", "^", "<", ">") or prev_word in _REGEX_PREV_KEYWORDS):
+            lit, i = scan_regex(i)
+            out.append(lit)
+            prev_sig, prev_word = "/", ""
+        else:
+            out.append(ch)
+            if ch.isalnum() or ch in ("_", "$"):
+                start_w = i
+                while i + 1 < n and (src[i + 1].isalnum() or src[i + 1] in ("_", "$")):
+                    i += 1
+                    out.append(src[i])
+                prev_word = src[start_w:i + 1]
+                prev_sig = "w"
+            elif not ch.isspace():
+                prev_sig, prev_word = ch, ""
+            i += 1
+    return "".join(out)
+
+
+def rewrite_worker_urls(src: Path, js_out: str = "js") -> list[str]:
+    """Rewrite module worker `new URL(rel, import.meta.url)` to `document.baseURI`-relative `<js_out>/<wf>` and return worker entries."""
+    workers: list[str] = []
+    seen: set[str] = set()
+    vendor = src / "vendor"
+    for p in sorted(src.rglob("*.js")):
+        if vendor in p.parents:
+            continue
+        rel = p.relative_to(src).as_posix()
+        txt = p.read_text()
+        if "import.meta.url" not in txt:
+            continue
+
+        def repl(m: re.Match) -> str:
+            w = m.group(3)
+            wf = posixpath.normpath(posixpath.join(posixpath.dirname(rel), w))
+            if not (src / wf).exists():
+                raise SystemExit(f"build: {rel}: missing worker target {wf}")
+            if wf not in seen:
+                seen.add(wf)
+                workers.append(wf)
+            return f'{m.group(1)}new URL("{js_out}/{wf}", document.baseURI)'
+
+        new_txt = _WORKER_URL_RE.sub(repl, txt)
+        if new_txt != txt:
+            p.write_text(new_txt)
+    return workers
+
+
+def stage(src, js_out="js"):
     """Patch the staged copy of web/js so esbuild can split it (the source keeps its dev-friendly form)."""
     p = src / "ext/index.js"
     s = p.read_text()
@@ -72,7 +288,17 @@ def stage(src):
                  "i18n.js")
     p.write_text(s)
     (src / "boot.entry.js").write_text('import "./app/boot.js";\n' + VI_HINT)
-    return [f"ext/{x[2:]}" for x in specs]
+
+    vendor = src / "vendor"
+    for jf in src.rglob("*.js"):
+        if vendor in jf.parents:
+            continue
+        raw = jf.read_text()
+        stripped = strip_glsl_comments(raw)
+        if stripped != raw:
+            jf.write_text(stripped)
+    workers = rewrite_worker_urls(src, js_out=js_out)
+    return [f"ext/{x[2:]}" for x in specs], workers
 
 
 def esbuild(cwd, *args):
@@ -100,7 +326,7 @@ def bundle(out, js_out="js"):
     with tempfile.TemporaryDirectory() as tmp:
         src = Path(tmp) / "js"
         shutil.copytree(WEB / "js", src, ignore=shutil.ignore_patterns("*.test.mjs", "*.test.js"))
-        exts = stage(src)
+        exts, workers = stage(src, js_out=js_out)
         dest = (out / js_out).resolve()
         entries = ["main.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
         esbuild(src, *entries, "--bundle", "--splitting", "--format=esm", f"--outdir={dest}", "--outbase=.",
@@ -108,19 +334,15 @@ def bundle(out, js_out="js"):
         meta = json.loads(Path(tmp, "meta.json").read_text())
         esbuild(src, "boot.entry.js", "--bundle", "--format=esm", f"--outfile={dest}/app/boot.js")
         # module workers: their own standalone entries at their source paths
-        entry_srcs = {Path(e).as_posix() for e in entries}
+        entry_srcs = {Path(e).as_posix() for e in [*entries, *workers]}
         for f in meta["inputs"]:
-            if f in entry_srcs:
+            if f in entry_srcs or f.startswith("vendor/"):
                 continue
             code = (src / f).read_text()
-            if "import.meta.url" in code and "new Worker" not in code:
+            if "import.meta.url" in code:
                 raise SystemExit(f"build: {f} uses import.meta.url but is bundled into a chunk; make it an entry in tools/build.py")
-        for f in list(meta["inputs"]):
-            for w in re.findall(r"""new Worker\(\s*new URL\(\s*["']([^"']+)["']\s*,\s*import\.meta\.url""", (src / f).read_text()):
-                wf = (Path(f).parent / w).as_posix()
-                if Path(f).as_posix() not in entry_srcs:
-                    raise SystemExit(f"build: {f} starts a worker but is not an entry (its URL would resolve against a chunk)")
-                esbuild(src, wf, "--bundle", "--format=esm", f"--outfile={dest}/{wf}")
+        for wf in workers:
+            esbuild(src, wf, "--bundle", "--format=esm", f"--outfile={dest}/{wf}")
         rel = lambda p: (src / p).resolve().relative_to(out.resolve()).as_posix()  # noqa: E731 (metafile paths are relative to src)
         meta["outputs"] = {rel(k): {**v, "imports": [{**i, "path": rel(i["path"])} for i in v["imports"]]} for k, v in meta["outputs"].items()}
     # embed.js swaps localStorage before i18n.js reads the saved language (test_embed.py checks the same in the source)

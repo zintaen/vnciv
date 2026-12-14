@@ -192,7 +192,7 @@ varying float vLmLodT;
     Object.assign(s.uniforms, TEX, { lmTile: { value: LM_TILE }, lmRough: { value: LM_ROUGH }, lmMetal: { value: LM_METAL } });
     s.vertexShader = s.vertexShader.replace("#include <common>", DETAIL_V[0]).replace("#include <project_vertex>", DETAIL_V[1]);
     s.fragmentShader = s.fragmentShader.replace("uniform vec3 uLmF;", "uniform vec3 uLmF;\n" + DETAIL_F)
-      .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", s.shaderID === "standard" ? DETAIL_N : "#include <normal_fragment_maps>");
+      .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", (s.shaderID === "standard" || s.shaderID === "physical") ? DETAIL_N : "#include <normal_fragment_maps>");
   };
   m.customProgramCacheKey = () => `lm${night ? 1 : 0}${surf ? 1 : 0}`;
   m.userData.gm = {
@@ -478,7 +478,7 @@ export function surfaced(m, cls, kind = "flat") {
   const isRoad = !alt && (cls === SURF.asphalt || cls === SURF.paving);
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
-    if (s.shaderID !== "standard") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
+    if (s.shaderID !== "standard" && s.shaderID !== "physical") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
     if (slot) {
       Object.assign(s.uniforms, { uSfOn: WORLD_PBR.on, uSfAlb: slot.albedo, uSfNrm: slot.normal, uSfOrm: slot.orm });
       if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm });

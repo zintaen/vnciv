@@ -846,7 +846,7 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 153269,
+   "bytes": 154371,
    "glb_bytes": 376076,
    "assets": [
     "tree_bang",
@@ -859,7 +859,7 @@
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 434623,
+   "bytes": 437108,
    "glb_bytes": 1038152,
    "assets": [
     "tree_phuong",
@@ -889,7 +889,7 @@
   },
   "trees3": {
    "file": "trees3.glb.gz",
-   "bytes": 398999,
+   "bytes": 401129,
    "glb_bytes": 1024132,
    "assets": [
     "forest_evergreen",
@@ -30201,6 +30201,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 24275156,
+ "total_bytes": 24280873,
  "lod": "lod.json"
 }

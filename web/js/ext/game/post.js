@@ -12,11 +12,18 @@ import {
 const VERT = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 // a 4-tap box at the corners of the centre texel ("dual filter" down): a blur that halves the size
 const DOWN = `uniform sampler2D src; uniform vec2 px; uniform float thr; varying vec2 vUv;
+  vec3 safe3(vec3 v) {
+    return vec3(
+      v.r >= 0.0 && v.r < 65000.0 ? min(v.r, 8.0) : 0.0,
+      v.g >= 0.0 && v.g < 65000.0 ? min(v.g, 8.0) : 0.0,
+      v.b >= 0.0 && v.b < 65000.0 ? min(v.b, 8.0) : 0.0
+    );
+  }
   void main() {
-    vec3 c = texture2D(src, vUv).rgb * 4.0 + texture2D(src, vUv - px).rgb + texture2D(src, vUv + px).rgb + texture2D(src, vUv + vec2(px.x, -px.y)).rgb + texture2D(src, vUv - vec2(px.x, -px.y)).rgb;
+    vec3 c = safe3(texture2D(src, vUv).rgb) * 4.0 + safe3(texture2D(src, vUv - px).rgb) + safe3(texture2D(src, vUv + px).rgb) + safe3(texture2D(src, vUv + vec2(px.x, -px.y)).rgb) + safe3(texture2D(src, vUv - vec2(px.x, -px.y)).rgb);
     c /= 8.0;
     if (thr > 0.0) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(thr, thr * 1.6, l); }
-    gl_FragColor = vec4(min(c, vec3(32.0)), 1.0);
+    gl_FragColor = vec4(min(c, vec3(8.0)), 1.0);
   }`;
 // a tent up (added onto the next level up)
 const UP = `uniform sampler2D src; uniform vec2 px; varying vec2 vUv;
@@ -106,6 +113,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
   uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   vec3 viewP(vec2 uv, float d) { vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+  vec3 safeFin(vec3 v) { return vec3(v.r >= 0.0 && v.r < 65000.0 ? v.r : 0.0, v.g >= 0.0 && v.g < 65000.0 ? v.g : 0.0, v.b >= 0.0 && v.b < 65000.0 ? v.b : 0.0); }
   float fxLuma(vec3 rgb) { vec3 r = max(rgb, 0.0); return dot(r / (1.0 + r), vec3(0.299, 0.587, 0.114)); }
   void main() {
     vec3 c = texture2D(tScene, vUv).rgb;
@@ -175,9 +183,9 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
     float coc = max(smoothstep(max(focus * 2.5, 90.0), max(focus * 9.0, 420.0), z), smoothstep(focus * 0.3, focus * 0.1, z) * 0.3);
     coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
-    c = mix(c, texture2D(tH2, vUv).rgb, smoothstep(0.08, 0.65, coc));
-    c = mix(c, texture2D(tH4, vUv).rgb, smoothstep(0.45, 1.0, coc));
-    c += texture2D(tBloom, vUv).rgb * bloom;
+    c = mix(safeFin(c), safeFin(texture2D(tH2, vUv).rgb), smoothstep(0.08, 0.65, coc));
+    c = mix(c, safeFin(texture2D(tH4, vUv).rgb), smoothstep(0.45, 1.0, coc));
+    c += safeFin(texture2D(tBloom, vUv).rgb) * bloom;
     // grading in linear light: saturation, a colour balance by the hour, a soft vignette (tone mapping comes after)
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = max(mix(vec3(l), c, sat), 0.0) * balance;
@@ -322,9 +330,9 @@ export function postChain(renderer) {
     setNight(f, dusk = 0) {
       nf = f; df = dusk;
       thr = 1.6 - f * 0.25;
-      comp.uniforms.bloom.value = (0.35 + f * 0.25) * bloomK;
+      comp.uniforms.bloom.value = (0.16 + f * 0.44) * bloomK;
       comp.uniforms.balance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
-      comp.uniforms.sat.value = 1.08 - f * 0.1 + dusk * 0.12;
+      comp.uniforms.sat.value = 1.12 - f * 0.14 + dusk * 0.10;
     },
     render(scene, camera, focus, labels = true) {
       const bg = scene.background;

@@ -1,6 +1,6 @@
 // 3D & 2D Studio rendering engine for web/dev/assets.html.
-// Manages the interactive Three.js viewport (#view3d), live plan-oblique 2D projection (#flat),
-// LOD level previews, lighting presets, character animation playback, and staged GLB comparison.
+// Manages the interactive Three.js viewport (#view3d) with AgX tone mapping, live plan-oblique 2D projection (#flat),
+// 3D metric ruler overlay, side-by-side A/B scissor comparison, LOD/lighting presets, character animation, and GLB inspection.
 import * as THREE from "../js/vendor/three/three.module.js";
 import { GLTFLoader } from "../js/vendor/three/addons/loaders/GLTFLoader.js";
 import * as K from "../js/ext/game/assets.js";
@@ -21,6 +21,45 @@ const LIGHT_PRESETS = {
 
 const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
 
+function setLayerRecursive(node, layer) {
+  node.layers.set(layer);
+  for (const ch of node.children || []) setLayerRecursive(ch, layer);
+}
+
+function makeTextSprite(text, { color = "#f8fafc", bg = "rgba(15, 23, 42, 0.84)", border = "rgba(148, 163, 184, 0.45)", worldHeight = 0.24 } = {}) {
+  const cv = document.createElement("canvas");
+  const ctx = cv.getContext("2d");
+  const fontPx = 28;
+  const padX = 16;
+  const padY = 10;
+  ctx.font = `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  const textW = Math.ceil(ctx.measureText(text).width);
+  cv.width = Math.max(64, textW + padX * 2);
+  cv.height = fontPx + padY * 2;
+  ctx.font = `600 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(1, 1, cv.width - 2, cv.height - 2, 10);
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, cv.width * 0.5, cv.height * 0.5 + 1);
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(worldHeight * (cv.width / cv.height), worldHeight, 1);
+  sp.renderOrder = 10;
+  sp.layers.set(1);
+  return sp;
+}
+
 export function createViewer() {
   const cv3 = document.createElement("canvas");
   cv3.id = "view3d";
@@ -31,11 +70,14 @@ export function createViewer() {
 
   const R = new THREE.WebGLRenderer({ canvas: cv3, antialias: true });
   R.outputColorSpace = THREE.SRGBColorSpace;
+  R.toneMapping = THREE.AgXToneMapping;
+  R.toneMappingExposure = 1.0;
   R.shadowMap.enabled = true;
   R.setPixelRatio(Math.min(devicePixelRatio, 2));
 
   const RF = new THREE.WebGLRenderer({ canvas: cvF, antialias: true, alpha: true });
   RF.outputColorSpace = THREE.SRGBColorSpace;
+  RF.toneMapping = THREE.NoToneMapping;
   RF.setPixelRatio(1);
   RF.setClearColor(0, 0);
 
@@ -59,7 +101,13 @@ export function createViewer() {
   grid.visible = false;
   scene.add(grid);
 
+  const rulerGroup = new THREE.Group();
+  rulerGroup.layers.set(1);
+  rulerGroup.visible = true;
+  scene.add(rulerGroup);
+
   let boxHelper = null;
+  let boxHelperB = null;
   const cam = new THREE.PerspectiveCamera(35, 1, 0.05, 5000);
   cam.layers.enable(1);
   const flatCam = new THREE.Camera();
@@ -69,6 +117,8 @@ export function createViewer() {
     wireframe: false,
     showGrid: false,
     showBounds: false,
+    showRuler: true,
+    agx: true,
     autoRotate: false,
     light: "studio",
     bgMode: "auto", // auto | light | dark
@@ -78,6 +128,8 @@ export function createViewer() {
   };
 
   let obj = null;
+  let objB = null;
+  let abMode = false;
   let fig = null;
   let activeMaterials = [];
   const box = new THREE.Box3();
@@ -146,6 +198,93 @@ export function createViewer() {
     }
   }
 
+  function clearRuler() {
+    while (rulerGroup.children.length) {
+      const ch = rulerGroup.children.pop();
+      rulerGroup.remove(ch);
+      ch.geometry?.dispose?.();
+      for (const m of (Array.isArray(ch.material) ? ch.material : [ch.material])) {
+        if (!m) continue;
+        m.map?.dispose?.();
+        m.dispose?.();
+      }
+    }
+  }
+
+  function rebuildRuler(b) {
+    clearRuler();
+    const sz = b.getSize(new THREE.Vector3());
+    const span = Math.max(sz.x, sz.y, sz.z, 0.3);
+    const step = b.max.y <= 4 ? 0.5 : b.max.y <= 12 ? 1.0 : b.max.y <= 30 ? 2.0 : 5.0;
+    const maxH = Math.max(2.0, Math.ceil((Math.max(b.max.y, 1.7) * 1.12) / step) * step);
+    const poleX = b.max.x + Math.max(0.22, span * 0.14);
+    const poleZ = (b.min.z + b.max.z) * 0.5;
+    const poleW = Math.max(0.025, Math.min(0.14, span * 0.015));
+    const tickW = Math.max(0.10, Math.min(0.45, span * 0.045));
+    const labelH = Math.max(0.16, Math.min(1.4, span * 0.08));
+
+    const bandSteps = Math.max(1, Math.round(maxH / step));
+    const matLight = new THREE.MeshBasicMaterial({ color: "#f8fafc" });
+    const matDark = new THREE.MeshBasicMaterial({ color: "#1e293b" });
+    for (let i = 0; i < bandSteps; i++) {
+      const y0 = i * step;
+      const segH = Math.min(step, maxH - y0);
+      if (segH <= 0) break;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(poleW, segH, poleW), i % 2 === 0 ? matDark : matLight);
+      band.position.set(poleX, y0 + segH * 0.5, poleZ);
+      rulerGroup.add(band);
+    }
+
+    const tickMat = new THREE.MeshBasicMaterial({ color: "#334155" });
+    for (let i = 0; i <= bandSteps; i++) {
+      const y = Number((i * step).toFixed(3));
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(tickW, Math.max(0.008, poleW * 0.35), Math.max(0.008, poleW * 0.35)), tickMat);
+      tick.position.set(poleX - tickW * 0.35, y, poleZ);
+      rulerGroup.add(tick);
+      if (step >= 1 || i % 2 === 0 || Math.abs(y - maxH) < 0.01) {
+        const lbl = Number.isInteger(y) ? `${y} m` : `${y.toFixed(1)} m`;
+        const sp = makeTextSprite(lbl, { worldHeight: labelH });
+        sp.position.set(poleX + labelH * 1.15, Math.max(labelH * 0.45, y), poleZ);
+        rulerGroup.add(sp);
+      }
+    }
+
+    if (maxH <= 12) {
+      const humanY = 1.66;
+      const lineLen = Math.max(0.4, (poleX - b.min.x) + tickW);
+      const refMat = new THREE.MeshBasicMaterial({ color: "#f59e0b" });
+      const refBar = new THREE.Mesh(new THREE.BoxGeometry(lineLen, Math.max(0.012, poleW * 0.45), Math.max(0.012, poleW * 0.45)), refMat);
+      refBar.position.set((b.min.x + poleX) * 0.5, humanY, poleZ);
+      rulerGroup.add(refBar);
+      const refSp = makeTextSprite("1.66 m (người)", {
+        color: "#fef3c7",
+        bg: "rgba(180, 83, 9, 0.90)",
+        border: "rgba(251, 191, 36, 0.8)",
+        worldHeight: labelH * 0.92,
+      });
+      refSp.position.set(poleX + labelH * 2.1, humanY, poleZ);
+      rulerGroup.add(refSp);
+    }
+
+    const barZ = b.max.z + Math.max(0.18, span * 0.08);
+    const barW = Math.max(0.25, sz.x);
+    const footMat = new THREE.MeshBasicMaterial({ color: "#0ea5e9" });
+    const footBar = new THREE.Mesh(new THREE.BoxGeometry(barW, Math.max(0.012, poleW * 0.45), Math.max(0.016, poleW * 0.55)), footMat);
+    footBar.position.set((b.min.x + b.max.x) * 0.5, 0.01, barZ);
+    rulerGroup.add(footBar);
+    const dimSp = makeTextSprite(`${sz.x.toFixed(2)} × ${sz.y.toFixed(2)} × ${sz.z.toFixed(2)} m`, {
+      color: "#e0f2fe",
+      bg: "rgba(12, 74, 110, 0.88)",
+      border: "rgba(56, 189, 248, 0.7)",
+      worldHeight: labelH * 0.95,
+    });
+    dimSp.position.set((b.min.x + b.max.x) * 0.5, labelH * 0.55, barZ + poleW * 2);
+    rulerGroup.add(dimSp);
+
+    setLayerRecursive(rulerGroup, 1);
+    rulerGroup.visible = !!state.showRuler;
+  }
+
   function clearCurrentObject() {
     for (const m of activeMaterials) {
       if (m && "wireframe" in m) m.wireframe = false;
@@ -156,12 +295,26 @@ export function createViewer() {
       boxHelper.dispose();
       boxHelper = null;
     }
-    if (!obj) return;
-    scene.remove(obj);
-    obj.traverse?.((n) => {
-      if (n.isInstancedMesh) n.dispose();
-    });
-    obj = null;
+    if (boxHelperB) {
+      scene.remove(boxHelperB);
+      boxHelperB.dispose();
+      boxHelperB = null;
+    }
+    if (obj) {
+      scene.remove(obj);
+      obj.traverse?.((n) => {
+        if (n.isInstancedMesh) n.dispose();
+      });
+      obj = null;
+    }
+    if (objB) {
+      scene.remove(objB);
+      objB.traverse?.((n) => {
+        if (n.isInstancedMesh) n.dispose();
+      });
+      objB = null;
+    }
+    abMode = false;
   }
 
   function disposeStaged(staged) {
@@ -180,7 +333,7 @@ export function createViewer() {
 
   function collectMaterials(o) {
     const seen = new Set();
-    o.traverse?.((n) => {
+    o?.traverse?.((n) => {
       if (!n.material) return;
       for (const m of (Array.isArray(n.material) ? n.material : [n.material])) {
         if (m) seen.add(m);
@@ -189,18 +342,8 @@ export function createViewer() {
     return [...seen];
   }
 
-  function showObject(o, turn = 0, preserveOrbit = false) {
-    clearCurrentObject();
-    obj = o;
-    scene.add(o);
-    o.traverse((n) => {
-      if (n.isMesh) n.castShadow = true;
-    });
-    activeMaterials = collectMaterials(o);
-    applyWireframe();
-
-    o.updateMatrixWorld(true);
-    box.setFromObject(o);
+  function frameBounds(b, turn = 0, preserveOrbit = false) {
+    box.copy(b);
     if (box.isEmpty()) box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
     const size = box.getSize(new THREE.Vector3());
     const span = Math.max(size.x, size.y, size.z, 0.3);
@@ -219,11 +362,6 @@ export function createViewer() {
     grid.position.set(orbit.baseTarget.x, 0.002, orbit.baseTarget.z);
     grid.visible = state.showGrid;
 
-    boxHelper = new THREE.Box3Helper(box, "#f4ba17");
-    boxHelper.layers.set(1);
-    boxHelper.visible = state.showBounds;
-    scene.add(boxHelper);
-
     Object.assign(sun.shadow.camera, { left: -span * 1.3, right: span * 1.3, top: span * 1.3, bottom: -span * 1.3, near: 0.1, far: span * 20 });
     sun.position.set(orbit.baseTarget.x + span * 2, span * 4, orbit.baseTarget.z + span * 3);
     sun.target.position.copy(orbit.baseTarget);
@@ -235,7 +373,29 @@ export function createViewer() {
 
     flatHeadingTurn = turn;
     updateFlatCam();
+    rebuildRuler(box);
     applyEnvironment();
+  }
+
+  function showObject(o, turn = 0, preserveOrbit = false) {
+    clearCurrentObject();
+    obj = o;
+    scene.add(o);
+    o.traverse((n) => {
+      if (n.isMesh) n.castShadow = true;
+    });
+    activeMaterials = collectMaterials(o);
+    applyWireframe();
+
+    o.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.isEmpty()) b.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
+    boxHelper = new THREE.Box3Helper(b.clone(), "#f4ba17");
+    boxHelper.layers.set(1);
+    boxHelper.visible = state.showBounds;
+    scene.add(boxHelper);
+
+    frameBounds(b, turn, preserveOrbit);
   }
 
   function updateFlatCam() {
@@ -268,19 +428,77 @@ export function createViewer() {
     const pr = R.getPixelRatio();
     if (cv3.width !== Math.round(w * pr) || cv3.height !== Math.round(h * pr)) {
       R.setSize(w, h, false);
-      cam.aspect = w / h;
-      cam.updateProjectionMatrix();
     }
-    R.render(scene, cam);
+
+    if (abMode && obj && objB) {
+      const half = Math.max(1, Math.floor(w / 2));
+      const aspectHalf = half / h;
+      const abZoom = aspectHalf < 1.05 ? 1.05 / Math.max(0.38, aspectHalf) : 1;
+      const savedPos = cam.position.clone();
+      if (abZoom > 1) {
+        cam.position.copy(orbit.target).addScaledVector(savedPos.clone().sub(orbit.target), abZoom);
+        cam.lookAt(orbit.target);
+      }
+      R.setScissorTest(true);
+
+      cam.aspect = aspectHalf;
+      cam.updateProjectionMatrix();
+      obj.visible = true;
+      objB.visible = false;
+      if (boxHelper) boxHelper.visible = state.showBounds;
+      if (boxHelperB) boxHelperB.visible = false;
+      R.setViewport(0, 0, half, h);
+      R.setScissor(0, 0, half, h);
+      R.render(scene, cam);
+
+      cam.aspect = Math.max(1, w - half) / h;
+      cam.updateProjectionMatrix();
+      obj.visible = false;
+      objB.visible = true;
+      if (boxHelper) boxHelper.visible = false;
+      if (boxHelperB) boxHelperB.visible = state.showBounds;
+      R.setViewport(half, 0, Math.max(1, w - half), h);
+      R.setScissor(half, 0, Math.max(1, w - half), h);
+      R.render(scene, cam);
+
+      R.setScissorTest(false);
+      R.setViewport(0, 0, w, h);
+      cam.position.copy(savedPos);
+      cam.lookAt(orbit.target);
+      obj.visible = true;
+      objB.visible = true;
+      if (boxHelper) boxHelper.visible = state.showBounds;
+      if (boxHelperB) boxHelperB.visible = state.showBounds;
+    } else {
+      R.setScissorTest(false);
+      R.setViewport(0, 0, w, h);
+      const targetAspect = w / h;
+      if (Math.abs(cam.aspect - targetAspect) > 1e-4) {
+        cam.aspect = targetAspect;
+        cam.updateProjectionMatrix();
+      }
+      R.render(scene, cam);
+    }
+
     if (cvF.isConnected) {
       const prevBg = scene.background;
+      const prevA = obj?.visible;
+      const prevB = objB?.visible;
+      if (abMode && obj && objB) {
+        obj.visible = false;
+        objB.visible = true;
+      }
       scene.background = null;
       RF.render(scene, flatCam);
       scene.background = prevBg;
+      if (abMode && obj && objB) {
+        obj.visible = prevA;
+        objB.visible = prevB;
+      }
     }
   });
 
-  async function buildCatalog3d(a, rec, { pair = 0, lod = 0, turn = 0, preserveOrbit = false, clip = null } = {}) {
+  async function buildCatalogObject(a, rec, { pair = 0, lod = 0, clip = null } = {}) {
     if (a.visual.chars) {
       await C.loadChars();
       await C.loadChar(a.visual.chars);
@@ -289,23 +507,20 @@ export function createViewer() {
       if (cMan?.clips?.[targetClip]?.file && !C.hasClip(targetClip)) {
         await C.loadPart(cMan.clips[targetClip].file);
       }
-      fig = C.character(a.visual.chars, {
+      const loadedFig = C.character(a.visual.chars, {
         paints: rec.paints,
         skin: rec.skin,
         hair: rec.hair || undefined,
         hat: rec.hat ?? null,
       });
-      fig.object.scale.setScalar(rec.scale);
-      fig.play(C.hasClip(targetClip) ? targetClip : "idle", 0);
+      loadedFig.object.scale.setScalar(rec.scale);
+      loadedFig.play(C.hasClip(targetClip) ? targetClip : "idle", 0);
       const g = new THREE.Group();
-      g.add(fig.object);
-      showObject(g, turn, preserveOrbit);
-      return;
+      g.add(loadedFig.object);
+      return { object: g, loadedFig };
     }
-    fig = null;
     if (!a.visual.model) {
-      showObject(new THREE.Group(), turn, preserveOrbit);
-      return;
+      return { object: new THREE.Group(), loadedFig: null };
     }
     await K.lodTable();
     await K.loadPack(a.visual.pack);
@@ -326,7 +541,13 @@ export function createViewer() {
     as.geometry.setAttribute("paintB", pb);
     K.dress(m);
     m.frustumCulled = false;
-    showObject(m, turn, preserveOrbit);
+    return { object: m, loadedFig: null };
+  }
+
+  async function buildCatalog3d(a, rec, { pair = 0, lod = 0, turn = 0, preserveOrbit = false, clip = null } = {}) {
+    const built = await buildCatalogObject(a, rec, { pair, lod, clip });
+    fig = built.loadedFig;
+    showObject(built.object, turn, preserveOrbit);
   }
 
   /** Parse an uploaded .glb or .glb.gz in browser and inspect raw mesh stats before transforming. */
@@ -346,32 +567,80 @@ export function createViewer() {
       throw new Error("GLB có nén Draco/Meshopt — hãy xuất lại từ Blender ở chế độ glTF Binary thường (tắt Compression).");
     }
     const gltf = await new GLTFLoader().parseAsync(buf, "");
+    const clonedDefaults = new Map();
+    const fixDefaultMat = (m) => {
+      if (!m || !m.isMeshStandardMaterial) return m;
+      const isUnnamedDefault = !json.materials?.length || (!m.name && m.metalness === 1 && m.roughness === 1
+        && !m.map && !m.metalnessMap && !m.roughnessMap && !m.normalMap);
+      if (!isUnnamedDefault) return m;
+      if (!clonedDefaults.has(m)) {
+        const cloned = m.clone();
+        cloned.metalness = 0.0;
+        cloned.roughness = 0.8;
+        clonedDefaults.set(m, cloned);
+      }
+      return clonedDefaults.get(m);
+    };
+    gltf.scene.traverse((n) => {
+      if (!n.isMesh || !n.material) return;
+      n.material = Array.isArray(n.material) ? n.material.map(fixDefaultMat) : fixDefaultMat(n.material);
+    });
     gltf.scene.updateMatrixWorld(true);
     const rawBox = new THREE.Box3().setFromObject(gltf.scene);
     if (rawBox.isEmpty()) throw new Error("GLB không có lưới 3D nào");
     let verts = 0;
     let tris = 0;
-    let mats = 0;
-    let textures = 0;
+    let nonFiniteVerts = 0;
+    let missingNormals = false;
+    let missingUvsWithTex = false;
     const matSet = new Set();
     const texSet = new Set();
+    const hasPbrMaps = { baseColor: false, normal: false, orm: false };
+    let maxTexDim = 0;
+    let minRoughness = null;
+
     gltf.scene.traverse((n) => {
       if (!n.isMesh) return;
       const pos = n.geometry?.attributes?.position;
-      if (pos) verts += pos.count;
+      if (pos) {
+        verts += pos.count;
+        for (let i = 0; i < pos.count; i++) {
+          if (!Number.isFinite(pos.getX(i)) || !Number.isFinite(pos.getY(i)) || !Number.isFinite(pos.getZ(i))) {
+            nonFiniteVerts++;
+          }
+        }
+      }
+      if (!n.geometry?.attributes?.normal) missingNormals = true;
       const idx = n.geometry?.index;
       tris += idx ? Math.floor(idx.count / 3) : pos ? Math.floor(pos.count / 3) : 0;
-      for (const m of (Array.isArray(n.material) ? n.material : [n.material])) {
+      const ms = Array.isArray(n.material) ? n.material : [n.material];
+      let meshHasTex = false;
+      for (const m of ms) {
         if (!m) continue;
         matSet.add(m);
-        for (const v of Object.values(m)) if (v?.isTexture) texSet.add(v);
+        if (typeof m.roughness === "number" && Number.isFinite(m.roughness)) {
+          minRoughness = minRoughness === null ? m.roughness : Math.min(minRoughness, m.roughness);
+        }
+        if (m.map) { hasPbrMaps.baseColor = true; meshHasTex = true; }
+        if (m.normalMap) { hasPbrMaps.normal = true; meshHasTex = true; }
+        if (m.roughnessMap || m.metalnessMap || m.aoMap) { hasPbrMaps.orm = true; meshHasTex = true; }
+        if (m.emissiveMap) meshHasTex = true;
+        for (const v of Object.values(m)) {
+          if (v?.isTexture) {
+            texSet.add(v);
+            const iw = v.image?.width || 0;
+            const ih = v.image?.height || 0;
+            if (Math.max(iw, ih) > maxTexDim) maxTexDim = Math.max(iw, ih);
+          }
+        }
       }
+      if (meshHasTex && !n.geometry?.attributes?.uv) missingUvsWithTex = true;
     });
-    mats = matSet.size;
-    textures = texSet.size;
+
     const rawSize = rawBox.getSize(new THREE.Vector3());
     return {
       file,
+      fileBytes: file.size,
       buf,
       scene: gltf.scene,
       rawBox,
@@ -379,13 +648,18 @@ export function createViewer() {
       rawMin: [rawBox.min.x, rawBox.min.y, rawBox.min.z],
       verts,
       tris,
-      materials: mats,
-      textures,
+      materials: matSet.size,
+      textures: texSet.size,
+      nonFiniteVerts,
+      missingNormals,
+      missingUvsWithTex,
+      hasPbrMaps,
+      maxTexDim,
+      minRoughness: minRoughness !== null ? Number(minRoughness.toFixed(3)) : null,
     };
   }
 
-  function showStagedUpload(staged, opts = {}, turn = 0, preserveOrbit = true) {
-    fig = null;
+  function buildStagedRoot(staged, opts = {}) {
     const model = staged.scene;
     model.removeFromParent();
     model.updateMatrixWorld(true);
@@ -422,12 +696,56 @@ export function createViewer() {
     root.updateMatrixWorld(true);
 
     const bFinal = new THREE.Box3().setFromObject(root);
+    if (bFinal.isEmpty()) bFinal.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
     const sz = bFinal.getSize(new THREE.Vector3());
-    showObject(root, turn, preserveOrbit);
     return {
+      root,
+      box: bFinal,
       size: [Number(sz.x.toFixed(2)), Number(sz.y.toFixed(2)), Number(sz.z.toFixed(2))],
       min: [Number(bFinal.min.x.toFixed(3)), Number(bFinal.min.y.toFixed(3)), Number(bFinal.min.z.toFixed(3))],
     };
+  }
+
+  function showStagedUpload(staged, opts = {}, turn = 0, preserveOrbit = true) {
+    fig = null;
+    const { root, size, min } = buildStagedRoot(staged, opts);
+    showObject(root, turn, preserveOrbit);
+    return { size, min };
+  }
+
+  async function showSideBySideForCatalog(a, rec, staged, opts = {}, { pair = 0, lod = 0, turn = 0, preserveOrbit = true } = {}) {
+    const built = await buildCatalogObject(a, rec, { pair, lod });
+    const stagedBuilt = buildStagedRoot(staged, opts);
+    clearCurrentObject();
+    fig = built.loadedFig;
+    obj = built.object;
+    objB = stagedBuilt.root;
+    abMode = true;
+    scene.add(obj, objB);
+    for (const rootObj of [obj, objB]) {
+      rootObj.traverse((n) => {
+        if (n.isMesh) n.castShadow = true;
+      });
+    }
+    activeMaterials = [...collectMaterials(obj), ...collectMaterials(objB)];
+    applyWireframe();
+
+    obj.updateMatrixWorld(true);
+    objB.updateMatrixWorld(true);
+    const boxA = new THREE.Box3().setFromObject(obj);
+    if (boxA.isEmpty()) boxA.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
+    const boxB = stagedBuilt.box;
+    boxHelper = new THREE.Box3Helper(boxA.clone(), "#f4ba17");
+    boxHelper.layers.set(1);
+    boxHelper.visible = state.showBounds;
+    boxHelperB = new THREE.Box3Helper(boxB.clone(), "#22c55e");
+    boxHelperB.layers.set(1);
+    boxHelperB.visible = state.showBounds;
+    scene.add(boxHelper, boxHelperB);
+
+    const unionBox = boxA.clone().union(boxB);
+    frameBounds(unionBox, turn, preserveOrbit);
+    return { size: stagedBuilt.size, min: stagedBuilt.min };
   }
 
   return {
@@ -451,7 +769,16 @@ export function createViewer() {
       state[key] = val;
       if (key === "wireframe") applyWireframe();
       if (key === "showGrid") grid.visible = !!val;
-      if (key === "showBounds" && boxHelper) boxHelper.visible = !!val;
+      if (key === "showRuler") rulerGroup.visible = !!val;
+      if (key === "showBounds") {
+        if (boxHelper) boxHelper.visible = !!val;
+        if (boxHelperB) boxHelperB.visible = !!val;
+      }
+      if (key === "agx") {
+        R.toneMapping = val ? THREE.AgXToneMapping : THREE.NoToneMapping;
+        R.toneMappingExposure = 1.0;
+        applyEnvironment();
+      }
       if (key === "light" || key === "bgMode") applyEnvironment();
     },
     playClip: async (clipName) => {
@@ -467,5 +794,6 @@ export function createViewer() {
     buildCatalog3d,
     parseUploadedGlb,
     showStagedUpload,
+    showSideBySideForCatalog,
   };
 }

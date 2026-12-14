@@ -558,15 +558,69 @@ export function formHtml({ kind, rec, hairs, props, pair }) {
   </div>`;
 }
 
+export function evaluatePreflight({ oldRec, staged, previewStats }) {
+  if (!staged) return { hasErrors: false, checks: [] };
+  const oldSize = oldRec?.size || [0, 0, 0];
+  const newSize = previewStats?.size || (staged.rawSize || [0, 0, 0]).map((x) => Number(x.toFixed(2)));
+  const newMin = previewStats?.min || (staged.rawMin || [0, 0, 0]).map((x) => Number(x.toFixed(3)));
+  const checks = [];
+
+  checks.push({ id: "gltf", level: "ok", label: "Định dạng glTF 2.0", detail: "Không dùng Draco/Meshopt" });
+
+  const badVerts = Number(staged.nonFiniteVerts || 0);
+  checks.push(badVerts > 0
+    ? { id: "finite", level: "error", label: "Đỉnh hữu hạn", detail: `${badVerts} đỉnh NaN/Infinity — không thể ghép` }
+    : { id: "finite", level: "ok", label: "Đỉnh hữu hạn", detail: `${fmtInt(staged.verts)} đỉnh hợp lệ` });
+
+  const fBytes = Number(staged.fileBytes ?? staged.file?.size ?? 0);
+  checks.push(fBytes > 25 * 1024 * 1024
+    ? { id: "cap", level: "error", label: "Giới hạn Cloudflare 25 MiB", detail: `${fmtBytes(fBytes)} vượt 25 MB` }
+    : { id: "cap", level: "ok", label: "Giới hạn Cloudflare 25 MiB", detail: fmtBytes(fBytes) });
+
+  if (staged.missingNormals || staged.missingUvsWithTex) {
+    const miss = [staged.missingNormals ? "thiếu NORMAL" : "", staged.missingUvsWithTex ? "có texture nhưng thiếu UV" : ""].filter(Boolean).join("; ");
+    checks.push({ id: "attrs", level: "warn", label: "Thuộc tính NORMAL & UV", detail: miss });
+  } else {
+    checks.push({ id: "attrs", level: "ok", label: "Thuộc tính NORMAL & UV", detail: "Đầy đủ" });
+  }
+
+  const maxTex = Number(staged.maxTexDim || 0);
+  checks.push(maxTex > 2048
+    ? { id: "tex", level: "warn", label: "Texture (<= 2048 px)", detail: `${maxTex} px vượt 2048 px` }
+    : { id: "tex", level: "ok", label: "Texture (<= 2048 px)", detail: maxTex ? `${maxTex} px` : "Không dùng texture" });
+
+  const minR = staged.minRoughness;
+  checks.push(minR !== null && minR !== undefined && minR < 0.14
+    ? { id: "rough", level: "warn", label: "Sàn roughness (>= 0.14)", detail: `${minR} quá bóng, dễ loé bloom` }
+    : { id: "rough", level: "ok", label: "Sàn roughness (>= 0.14)", detail: minR != null ? `min ${minR}` : "Mặc định PBR" });
+
+  checks.push(Math.abs(newMin[1]) > 0.03
+    ? { id: "ground", level: "warn", label: "Đáy sát mặt đất (minY ≈ 0)", detail: `minY = ${newMin[1]} m (nên bật Đặt đáy sát mặt đất)` }
+    : { id: "ground", level: "ok", label: "Đáy sát mặt đất (minY ≈ 0)", detail: `minY = ${newMin[1]} m` });
+
+  if ((oldSize[1] || 0) > 0) {
+    const ratio = newSize[1] / oldSize[1];
+    checks.push(ratio < 0.25 || ratio > 4.0
+      ? { id: "scale", level: "warn", label: "Tỉ lệ chiều cao", detail: `${newSize[1]} m / ${oldSize[1]} m (${ratio.toFixed(2)}x)` }
+      : { id: "scale", level: "ok", label: "Tỉ lệ chiều cao", detail: `${newSize[1]} m (${ratio.toFixed(2)}x gốc)` });
+  }
+
+  const oldTris = Number(oldRec?.tris || 0);
+  const heavy = staged.tris > 25000 || (oldTris > 0 && staged.tris > oldTris * 5 && staged.tris > 4000);
+  checks.push(heavy
+    ? { id: "tris", level: "warn", label: "Ngân sách tam giác", detail: `${fmtInt(staged.tris)} tris (gốc ${fmtInt(oldTris)})` }
+    : { id: "tris", level: "ok", label: "Ngân sách tam giác", detail: `${fmtInt(staged.tris)} tris` });
+
+  return { hasErrors: checks.some((c) => c.level === "error"), checks };
+}
+
 export function preflightDiffHtml({ oldRec, staged, previewStats }) {
   if (!staged) return "";
   const oldSize = oldRec?.size || [0, 0, 0];
   const newSize = previewStats?.size || staged.rawSize.map((x) => Number(x.toFixed(2)));
   const newMin = previewStats?.min || staged.rawMin.map((x) => Number(x.toFixed(3)));
-  const warnings = [];
-  if (Math.abs(newMin[1]) > 0.03) warnings.push(`Đáy mô hình đang ở y = ${newMin[1]} m (nên bật Đặt đáy sát mặt đất)`);
-  if (staged.tris > 25000) warnings.push(`Số tam giác cao (${fmtInt(staged.tris)} tris) — cân nhắc giảm lưới trong Blender`);
-  if (staged.tris > (oldRec?.tris || 0) * 5 && staged.tris > 4000) warnings.push(`Nặng hơn ${Math.round(staged.tris / Math.max(1, oldRec?.tris || 1))}x bản gốc`);
+  const { hasErrors, checks } = evaluatePreflight({ oldRec, staged, previewStats });
+  const iconOf = (lv) => (lv === "error" ? ICONS.err : lv === "warn" ? ICONS.warn : ICONS.check);
   return `
     <div class="cs-table-scroll">
       <table class="cs-table">
@@ -581,7 +635,15 @@ export function preflightDiffHtml({ oldRec, staged, previewStats }) {
         </tbody>
       </table>
     </div>
-    ${warnings.length ? `<div class="cs-alert" data-tone="warning"><span class="cs-alert-icon" aria-hidden="true">${ICONS.warn}</span><div class="cs-alert-content"><span class="cs-alert-title">Lưu ý trước khi ghi vào gói</span><p class="cs-alert-description">${esc(warnings.join(" · "))}</p></div></div>` : ""}
+    <ul class="studio-check-list" aria-label="Kiểm định trước khi thay thế">
+      ${checks.map((c) => `
+        <li class="studio-check-item" data-level="${esc(c.level)}">
+          <span class="studio-check-icon" aria-hidden="true">${iconOf(c.level)}</span>
+          <span class="studio-check-label">${esc(c.label)}</span>
+          <span class="studio-check-detail">${esc(c.detail)}</span>
+        </li>`).join("")}
+    </ul>
+    ${hasErrors ? `<div class="cs-alert" data-tone="danger"><span class="cs-alert-icon" aria-hidden="true">${ICONS.err}</span><div class="cs-alert-content"><span class="cs-alert-title">Không thể ghép mô hình</span><p class="cs-alert-description">Hãy xử lý các mục báo lỗi màu đỏ trước khi áp dụng.</p></div></div>` : ""}
   `;
 }
 
@@ -589,6 +651,7 @@ export function renderDetailHtml({
   a,
   kind,
   name,
+  spriteName,
   rec,
   hairs,
   props,
@@ -672,8 +735,20 @@ export function renderDetailHtml({
         </div>
       ` : ""}
       <div class="studio-inline-row">
-        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-lod="${esc(a.visual.pack || "")}" ${overviewTools?.blender ? "" : "disabled title='Cần Blender trên máy để tạo LOD'"}>Tạo lại LOD cho gói ${esc(a.visual.pack || "")}</button>
-        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="bake2d">Nướng lại Sprite 2D</button>
+        <button type="button" class="cs-button" data-variant="primary" data-size="sm" data-rebake-asset="${esc(name)}" data-rebake-pack="${esc(a.visual.pack || "")}" ${spriteName ? "" : "disabled"}>Tạo lại LOD + Sprite 2D (1-click)</button>
+        ${spriteName ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-bake-one="${esc(spriteName)}">Nướng Sprite riêng</button>` : ""}
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-lod="${esc(a.visual.pack || "")}" ${overviewTools?.blender ? "" : "disabled title='Cần Blender trên máy để tạo LOD'"}>Tạo lại LOD cả gói ${esc(a.visual.pack || "")}</button>
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="bake2d">Nướng toàn bộ Sprite 2D</button>
+      </div>
+    </div>
+  ` : kind === "char" ? `
+    <div class="cs-card">
+      <div class="cs-card-header">
+        <h3 class="cs-card-title">Sprite 2D cho nhân vật (${esc(name)})</h3>
+        <p class="cs-card-description">Nướng lại nhanh khung hình sprite 2D của nhân vật này mà không chạy lại toàn bộ các mẫu khác.</p>
+      </div>
+      <div class="studio-inline-row">
+        <button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-bake-one="char_${esc(name)}">Nướng lại Sprite 2D (char_${esc(name)})</button>
       </div>
     </div>
   ` : "";
@@ -721,6 +796,8 @@ export function renderDetailHtml({
               </div>
               <button type="button" class="cs-button" data-variant="${viewerState.wireframe ? "primary" : "quiet"}" data-size="sm" data-vopt="wireframe">Khung dây</button>
               <button type="button" class="cs-button" data-variant="${viewerState.showGrid ? "primary" : "quiet"}" data-size="sm" data-vopt="showGrid">Lưới 1m</button>
+              <button type="button" class="cs-button" data-variant="${viewerState.showRuler ? "primary" : "quiet"}" data-size="sm" data-vopt="showRuler">Thước đo (m)</button>
+              <button type="button" class="cs-button" data-variant="${viewerState.agx ? "primary" : "quiet"}" data-size="sm" data-vopt="agx">AgX</button>
               <button type="button" class="cs-button" data-variant="${viewerState.showBounds ? "primary" : "quiet"}" data-size="sm" data-vopt="showBounds">Khung bao</button>
               <button type="button" class="cs-button" data-variant="${viewerState.autoRotate ? "primary" : "quiet"}" data-size="sm" data-vopt="autoRotate">Tự xoay</button>
               <button type="button" class="cs-button" data-variant="ghost" data-size="sm" id="btn-reset-cam">Đặt lại góc nhìn</button>
@@ -729,15 +806,21 @@ export function renderDetailHtml({
 
           <div class="studio-viewport-wrap">
             <div class="studio-viewport-overlay">
-              <span class="cs-badge" data-variant="soft" data-tone="${staged && compareMode === "new" ? "accent" : "primary"}" data-size="sm">
-                <span class="cs-badge-label">${staged ? (compareMode === "new" ? "Đang xem: MÔ HÌNH MỚI (chưa lưu)" : "Đang xem: BẢN HIỆN TẠI") : "Kéo trái để xoay · Shift/Phải để dịch chuyển · Cuộn để phóng"}</span>
+              <span id="viewport-mode-badge" class="cs-badge" data-variant="soft" data-tone="${staged && compareMode !== "old" ? "accent" : "primary"}" data-size="sm">
+                <span class="cs-badge-label">${staged ? (compareMode === "ab" ? "So sánh A/B · AgX · Thước đo (m)" : compareMode === "new" ? "Đang xem: MÔ HÌNH MỚI (chưa lưu)" : "Đang xem: BẢN HIỆN TẠI") : "Kéo trái để xoay · Shift/Phải để dịch chuyển · Cuộn để phóng"}</span>
               </span>
               ${staged ? `
                 <div class="cs-segmented-control" data-size="sm" role="group" aria-label="So sánh cũ mới">
                   <button type="button" class="cs-segmented-control-item" data-compare="old" ${compareMode === "old" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản cũ</span></button>
                   <button type="button" class="cs-segmented-control-item" data-compare="new" ${compareMode === "new" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Bản mới</span></button>
+                  <button type="button" class="cs-segmented-control-item" data-compare="ab" ${compareMode === "ab" ? "data-pressed" : ""}><span class="cs-segmented-control-label">Song song A/B</span></button>
                 </div>
               ` : ""}
+            </div>
+            <div id="studio-ab-hud" class="studio-ab-hud" ${staged && compareMode === "ab" ? "" : "hidden"}>
+              <div class="studio-ab-divider" aria-hidden="true"></div>
+              <span class="studio-ab-label-left">A · Bản hiện tại</span>
+              <span class="studio-ab-label-right">B · Bản mới</span>
             </div>
             <div id="v3-host"></div>
           </div>

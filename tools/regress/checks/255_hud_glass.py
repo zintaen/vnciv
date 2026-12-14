@@ -26,6 +26,7 @@ _HUD = ("(async () => { const G = __game, Q = (s) => document.querySelector(s), 
         " const credit = (() => { const c = Q('.gm-note'); if (!seen(c)) return false; const r = c.getBoundingClientRect(), cs = getComputedStyle(c); return /OpenStreetMap/.test(c.textContent) && r.height <= 20 && alpha(cs.backgroundColor) === 0 && r.bottom <= innerHeight && r.right <= innerWidth; })();"
         " Q('.gm-gear').click(); const inPanel = seen(Q('.gm-exit')) && !!Q('.gm-exit').closest('.gm-setfoot');"
         " Q('.gm-tab[data-tab=fun]').click(); for (let i = 0; i < 40 && !Q('.gm-tabbody [data-fun=on]'); i++) await T(100);"
+        " await Promise.all(Q('.gm-set').getAnimations().map((a) => a.finished.catch(() => {})));"
         " const set = getComputedStyle(Q('.gm-set')), sw = Q('.gm-tabbody [data-fun=on]').getBoundingClientRect(), hud = getComputedStyle(Q('.gm-hud')).visibility;"
         " const panel = [alpha(set.backgroundColor) <= 0.5 && /blur/.test(set.backdropFilter || set.webkitBackdropFilter), Math.round(sw.width), Math.round(sw.height), hud];"
         " Q('.gm-gear').click();"

@@ -700,6 +700,7 @@ export function createMapToggles({ hash, onChange }) {
   function hashGet() {
     const list = hashed();
     const waiting = pending();
+    if (wanted?.has("none") && !waiting.length && !list.some(isOn)) return "none";
     if (!waiting.length && list.every((t) => isOn(t) === t.def)) return wanted && !list.length ? [...wanted].join(",") : null;
     const on = [...new Set(list.filter(isOn).map((t) => t.item.id)), ...waiting];
     return on.length ? on.join(",") : "none";

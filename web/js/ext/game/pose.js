@@ -16,7 +16,7 @@ export const LIFT = [[0.5, 0], [3, 1]];
 export const CROUCH = { drop: 0.26, lean: 0.45 };
 /** Wall run: the body's roll (rad) with the feet toward the wall. */
 export const WALL_ROLL = 0.5;
-/** The foot lock: released past `reach` (m, reference size) from the clip's ankle; after, the offset fades in tau (s). */
+/** The foot lock: released past `reach` (m, reference size) from the clip's ankle or when coming to rest; after, the offset fades in tau (s). */
 export const LOCK = { reach: 0.3, tau: 0.08 };
 /** s: how fast each part of the layer follows its target. */
 export const LAYER_TAU = 0.12;
@@ -342,15 +342,15 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       slerpYXZ(uaR, -0.52 * duck, -0.1, -0.25, duck);
     }
   } else {
-    // Combat guard stance base
+    // Combat guard stance base (+X is character left -> positive rz lifts left arm outward, negative rz lifts right arm outward)
     if (s.stance > 0.01 || punching) {
       const gw = punching ? 1 : s.stance;
       if (!pedaling && !s.footDownW && liv?.rowPhase == null) {
         hips.position.y -= (0.04 * scale * gw) / hipsParentY;
-        slerpYXZ(uaL, -0.82, -0.22, -0.18, gw * 0.9);
-        slerpYXZ(faL, -1.82, 0, 0, gw * 0.9);
-        slerpYXZ(uaR, -0.76, 0.22, 0.18, gw * 0.9);
-        slerpYXZ(faR, -1.85, 0, 0, gw * 0.9);
+        slerpYXZ(uaL, -0.68, 0.16, 0.26, gw * 0.9);
+        slerpYXZ(faL, -1.28, 0, 0, gw * 0.9);
+        slerpYXZ(uaR, -0.52, -0.18, -0.32, gw * 0.9);
+        slerpYXZ(faR, -1.42, 0, 0, gw * 0.9);
         curlFist(bone, "L", gw);
         curlFist(bone, "R", gw);
       }
@@ -368,14 +368,14 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpMulYXZ(hips, 0, hipY, 0, active);
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.65, -spY * 0.95, 0, active);
-        const rX = -0.76 + 0.34 * windup - 1.02 * impact;
-        const rY = 0.22 - 0.32 * windup - 0.54 * impact;
-        const rZ = 0.18 - 0.30 * windup - 0.10 * impact;
-        const rEl = -1.85 - 0.12 * windup + 1.77 * impact;
+        const rX = -0.52 + 0.28 * windup - 1.06 * impact;
+        const rY = -0.18 + 0.24 * windup - 0.16 * impact;
+        const rZ = -0.32 - 0.14 * windup + 0.16 * impact;
+        const rEl = -1.42 - 0.16 * windup + 1.28 * impact;
         slerpYXZ(uaR, rX, rY, rZ, active);
-        slerpYXZ(faR, Math.min(-0.08, rEl), 0, 0, active);
-        slerpYXZ(uaL, -0.88 - 0.08 * impact, -0.24, -0.20, active);
-        slerpYXZ(faL, -1.96, 0, 0, active);
+        slerpYXZ(faR, Math.min(-0.10, rEl), 0, 0, active);
+        slerpYXZ(uaL, -0.74 - 0.08 * impact, 0.16, 0.28, active);
+        slerpYXZ(faL, -1.36, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       } else if (step === 1) {
@@ -386,32 +386,32 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.92, 0, active);
         if (uaL) {
-          const abd = 1.32 * windup + 1.46 * impact + 0.20 * Math.max(0, 1 - windup - impact);
-          const yaw = 0.36 * windup - 0.68 * impact;
+          const abd = 0.85 * windup + 1.05 * impact + 0.26 * Math.max(0, 1 - windup - impact);
+          const yaw = 0.34 * windup - 0.56 * impact;
           _q2.setFromAxisAngle(UP_AXIS, yaw).multiply(_q3.setFromAxisAngle(AZ, abd));
           uaL.quaternion.slerp(_q2, Math.min(1, active));
         }
-        slerpYXZ(faL, -1.32, 0, 0, active);
-        slerpYXZ(uaR, -0.88 - 0.08 * impact, 0.24, 0.22, active);
-        slerpYXZ(faR, -1.98, 0, 0, active);
+        slerpYXZ(faL, -1.12, 0, 0, active);
+        slerpYXZ(uaR, -0.64 - 0.08 * impact, -0.18, -0.32, active);
+        slerpYXZ(faR, -1.46, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       } else if (step === 3) {
-        // Police overhead-to-diagonal patrol baton swing + tight left guard
+        // Police overhead-to-diagonal outward baton swing + outside left guard (keeps baton clear of head/neck)
         const hipY = -0.18 * windup + 0.28 * impact;
-        const spX = -0.06 * windup + 0.20 * impact;
-        const spY = -0.28 * windup + 0.50 * impact;
+        const spX = -0.06 * windup + 0.18 * impact;
+        const spY = -0.26 * windup + 0.44 * impact;
         slerpMulYXZ(hips, 0, hipY, 0, active);
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.85, 0, active);
-        const rX = -0.82 - 1.05 * windup - 0.18 * impact;
-        const rY = -0.15 - 0.35 * windup + 0.85 * impact;
-        const rZ = -0.10 - 0.32 * windup + 0.45 * impact;
-        const rEl = -1.25 - 0.35 * windup + 0.85 * impact;
+        const rX = -0.65 - 0.96 * windup - 0.18 * impact;
+        const rY = 0.26 * windup - 0.12 * impact;
+        const rZ = -0.44 * windup - 0.28 * (1 - windup);
+        const rEl = -0.72 - 0.24 * windup + 0.42 * impact;
         slerpYXZ(uaR, rX, rY, rZ, active);
-        slerpYXZ(faR, Math.min(-0.18, rEl), 0, 0, active);
-        slerpYXZ(uaL, -0.86, -0.22, -0.20, active);
-        slerpYXZ(faL, -1.85, 0, 0, active);
+        slerpYXZ(faR, Math.min(-0.22, rEl), 0, 0, active);
+        slerpYXZ(uaL, -0.65, 0.18, 0.28, active);
+        slerpYXZ(faL, -1.22, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       } else {
@@ -432,22 +432,22 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpYXZ(thR, thPitch, -0.05 * impact, -0.05, legW);
         slerpYXZ(shR, shBend, 0, 0, legW);
         slerpYXZ(ftR, 0.28 * windup - 0.26 * impact, 0, 0, legW);
-        slerpYXZ(uaR, -0.45 * windup + 0.48 * impact, -0.10, -0.35 * impact, active);
-        slerpYXZ(faR, -1.15, 0, 0, active);
-        slerpYXZ(uaL, -0.92, -0.16, 0.24, active);
-        slerpYXZ(faL, -1.85, 0, 0, active);
+        slerpYXZ(uaR, -0.35 * windup + 0.42 * impact, -0.12, -0.36, active);
+        slerpYXZ(faR, -1.08, 0, 0, active);
+        slerpYXZ(uaL, -0.82, 0.18, 0.26, active);
+        slerpYXZ(faL, -1.38, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       }
     } else if (s.blockW > 0.01) {
       const bw = s.blockW;
       hips.position.y -= (0.065 * scale * bw) / hipsParentY;
-      slerpMulYXZ(spine, 0.18, 0, 0, bw);
-      if (head) slerpMulYXZ(head, 0.10, 0, 0, bw);
-      slerpYXZ(uaL, -1.06, -0.24, -0.20, bw);
-      slerpYXZ(faL, -2.05, 0, 0, bw);
-      slerpYXZ(uaR, -1.06, 0.24, 0.20, bw);
-      slerpYXZ(faR, -2.05, 0, 0, bw);
+      slerpMulYXZ(spine, 0.16, 0, 0, bw);
+      if (head) slerpMulYXZ(head, 0.08, 0, 0, bw);
+      slerpYXZ(uaL, -1.02, 0.16, 0.24, bw);
+      slerpYXZ(faL, -1.46, 0, 0, bw);
+      slerpYXZ(uaR, -1.02, -0.16, -0.24, bw);
+      slerpYXZ(faR, -1.46, 0, 0, bw);
       curlFist(bone, "L", bw);
       curlFist(bone, "R", bw);
     } else if (hitting) {
@@ -471,24 +471,38 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpMulYXZ(uaR, -0.75 - w, 0, -0.25, 0.72 * aw);
         slerpMulYXZ(faR, -1.35, 0, 0, 0.72 * aw);
       } else if (act === "call_police") {
-        slerpYXZ(uaR, -1.18, 0.26, -0.18, 0.9 * aw);
-        slerpYXZ(faR, -2.08, 0, 0, 0.9 * aw);
+        slerpYXZ(uaR, -1.08, -0.18, -0.22, 0.9 * aw);
+        slerpYXZ(faR, -1.92, 0, 0, 0.9 * aw);
         if (head) slerpMulYXZ(head, -0.05, -0.12, -0.10, 0.85 * aw);
-        slerpYXZ(uaL, -0.35 + 0.10 * Math.sin(livClock * 4.5), 0.08, 0.14, 0.75 * aw);
-        slerpYXZ(faL, -0.65, 0, 0, 0.75 * aw);
+        slerpYXZ(uaL, -0.28 + 0.08 * Math.sin(livClock * 4.5), 0.08, 0.18, 0.75 * aw);
+        slerpYXZ(faL, -0.55, 0, 0, 0.75 * aw);
       } else if (act === "gawk_crowd") {
         slerpMulYXZ(spine, 0.08, 0, 0, 0.7 * aw);
-        slerpYXZ(uaL, -0.92, -0.24, -0.12, 0.8 * aw);
-        slerpYXZ(faL, -1.52, 0, 0, 0.8 * aw);
-        slerpYXZ(uaR, -0.92, 0.24, 0.12, 0.8 * aw);
-        slerpYXZ(faR, -1.52, 0, 0, 0.8 * aw);
+        slerpYXZ(uaL, -0.82, 0.16, 0.22, 0.8 * aw);
+        slerpYXZ(faL, -1.38, 0, 0, 0.8 * aw);
+        slerpYXZ(uaR, -0.82, -0.16, -0.22, 0.8 * aw);
+        slerpYXZ(faR, -1.38, 0, 0, 0.8 * aw);
       } else if (act === "police_halt") {
-        slerpYXZ(uaL, -1.38, -0.12, 0.12, 0.82 * aw);
-        slerpYXZ(faL, -0.22, 0, 0, 0.82 * aw);
-        if (uaR && liv?.speed < 0.2) {
-          slerpYXZ(uaR, -0.52, 0.14, -0.14, 0.75 * aw);
-          slerpYXZ(faR, -0.88, 0, 0, 0.75 * aw);
-        }
+        slerpYXZ(uaL, -1.30, 0.06, 0.16, 0.82 * aw);
+        slerpYXZ(faL, -0.18, 0, 0, 0.82 * aw);
+        slerpYXZ(uaR, -0.36, -0.10, -0.26, 0.78 * aw);
+        slerpYXZ(faR, -0.72, 0, 0, 0.78 * aw);
+      } else if (act === "police_chase") {
+        const swingR = Math.sin(livClock * 10) * 0.14;
+        slerpYXZ(uaR, -0.24 + swingR, -0.06, -0.24, 0.82 * aw);
+        slerpYXZ(faR, -0.62, 0, 0, 0.82 * aw);
+      } else if (act === "morning_exercise") {
+        const lift = 0.5 - 0.5 * Math.cos(livClock * 2.8);
+        slerpYXZ(uaL, -0.25 - 1.55 * lift, 0.12, 0.26 + 0.42 * lift, 0.85 * aw);
+        slerpYXZ(faL, -0.28 - 0.22 * lift, 0, 0, 0.85 * aw);
+        slerpYXZ(uaR, -0.25 - 1.55 * lift, -0.12, -0.26 - 0.42 * lift, 0.85 * aw);
+        slerpYXZ(faR, -0.28 - 0.22 * lift, 0, 0, 0.85 * aw);
+      } else if (act === "eat_meal") {
+        const bite = Math.max(0, Math.sin(livClock * 3.2));
+        slerpYXZ(uaR, -0.65 - 0.35 * bite, -0.12, -0.18, 0.85 * aw);
+        slerpYXZ(faR, -1.45 - 0.32 * bite, 0, 0, 0.85 * aw);
+        slerpYXZ(uaL, -0.68, 0.14, 0.16, 0.78 * aw);
+        slerpYXZ(faL, -1.25, 0, 0, 0.78 * aw);
       }
     }
   }
@@ -544,16 +558,17 @@ export function playerLayer(c, rig) {
     const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
     lastRoot.set(rootX, rootY, rootZ);
     const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
-    const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2;
+    const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
     for (const l of legs) {
       l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
-      const m = l.m, down = locking && l.A.y <= ground;
+      const m = l.m, down = locking && !idleStop && l.A.y <= ground;
       if (jumped || flags.falling || flags.getup) {
         m.p = null; m.off.set(0, 0, 0); m.release = false;
       } else if (m.p) {
         const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
-        if (d > maxStretch || (idleT > 0.3 && d > idleReach)) {
-          const cl = d > idleReach ? idleReach / d : 1;
+        if (d > maxStretch || (idleT > 0.3 && d > idleReach) || idleStop) {
+          const releaseReach = idleStop ? 0.12 * scale : idleReach;
+          const cl = d > releaseReach ? releaseReach / d : 1;
           m.off.set(dx * cl, 0, dz * cl);
           m.p = null;
           m.release = true;

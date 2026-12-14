@@ -152,6 +152,41 @@ _LIVING_CHECK = r"""(async () => {
   const cops = [...d.world.npcs.values()].filter((n) => n.dispatchedOfficer);
   const copsOk = cops.length >= 2 && cops.every((c) => c.dynamic === true && (c.char === 'police' || c.char === 'guard')) && cops.some((c) => c.char === 'police');
   const civIntact = d.world.npcs.get('civ_worker_test')?.char === 'worker';
+  d.world.wanted.stars = 0; d.world.wanted.heat = 0;
+
+  // 7. Milestone 1 additions: setLiveTrafficIds, "real" default, dark frosted Display <select>, walkable phoShop heal + reputation, upright idle feet
+  const hasLiveTrafficHook = typeof W.setLiveTrafficIds === 'function';
+  const lookSt = G.look?.state?.();
+  const defaultTierReal = G.gfxPref?.() === 'real' && lookSt?.pref === 'real' && (lookSt?.why === 'software renderer' ? lookSt?.tier === 'clean' : lookSt?.tier === 'real');
+  G.panel(true);
+  G.renderTab('display');
+  const gfxSel = document.querySelector('.gm-set select[name="gfx"]');
+  const selBg = gfxSel ? getComputedStyle(gfxSel).backgroundColor : '';
+  const darkDisplaySelect = Boolean(gfxSel && selBg && selBg !== 'rgb(255, 255, 255)');
+  G.panel(false);
+
+  const ps = d.hubs?.phoShop;
+  let phoMeshes = 0;
+  d.hubs3d.root.traverse((o) => { if (o.isMesh) phoMeshes++; });
+  let phoHealOk = false;
+  if (ps) {
+    G.px = ps.x; G.py = ps.y; G.ph = G.face = 0;
+    d.vitals.hp = 50;
+    const rep0 = d.world.reputation?.score || 0;
+    G.update(1 / 30, (ts += 1 / 30));
+    G.checkNear(0);
+    if (G.near?.kind === 'eat_pho') await G.use();
+    phoHealOk = d.vitals.hp >= 90 && (d.world.reputation?.score || 0) > rep0;
+  }
+
+  for (let i = 0; i < 15; i++) G.update(1 / 30, (ts += 1 / 30));
+  G.me.updateMatrixWorld(true);
+  const hipP = G.me.getObjectByName('hips').getWorldPosition(G.me.position.clone());
+  const fLP = G.me.getObjectByName('foot_L').getWorldPosition(G.me.position.clone());
+  const fRP = G.me.getObjectByName('foot_R').getWorldPosition(G.me.position.clone());
+  const midX = (fLP.x + fRP.x) * 0.5, midZ = (fLP.z + fRP.z) * 0.5;
+  const idleOffset = Math.hypot(hipP.x - midX, hipP.z - midZ);
+  const idleUpright = idleOffset < 0.14;
 
   return {
     hubsInScene, hubMeshes,
@@ -161,6 +196,8 @@ _LIVING_CHECK = r"""(async () => {
     hijackOk, hijackDetail,
     shakeStarted, shakeSettled, getupSmooth,
     copsCount: cops.length, copsOk, civIntact,
+    hasLiveTrafficHook, defaultTierReal, darkDisplaySelect, phoMeshes, phoHealOk,
+    idleOffset: Math.round(idleOffset * 1000) / 1000, idleUpright,
   };
 })()"""
 
@@ -172,10 +209,11 @@ CHECKS = [
         init=_INIT,
         steps=_LOAD + [("save", "r", _LIVING_CHECK)] + _END,
         expect=(
-            "S.r && !S.r.err && S.r.hubsInScene && S.r.hubMeshes >= 15"
+            "S.r && !S.r.err && S.r.hubsInScene && S.r.hubMeshes >= 35"
             " && S.r.punch0?.active && S.r.punch0?.step === 0 && S.r.punch0?.t > 0 && S.r.punch1Step === 1"
             " && S.r.gotOn && S.r.footDownStopped && !S.r.footDownMoving && S.r.footDelta > 0.10"
             " && S.r.hijackOk && S.r.shakeStarted && S.r.shakeSettled && S.r.getupSmooth && S.r.copsOk && S.r.civIntact"
+            " && S.r.hasLiveTrafficHook && S.r.defaultTierReal && S.r.darkDisplaySelect && S.r.phoHealOk && S.r.idleUpright"
             " || (console.log(JSON.stringify(S.r)), false)"
         ),
     ),

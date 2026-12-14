@@ -12,7 +12,7 @@
 //   const look = attachLook(world, {phone, pref: "auto" | "real" | "clean", store: localStorage});
 //   look.set("clean")        // the ⚙️ choice; look.state() → {pref, tier, why, probe, scale, ao, level, twins}
 import { AgXToneMapping, MeshLambertMaterial, MeshStandardMaterial, NeutralToneMapping, Vector2 } from "../../../vendor/three/three.module.js";
-import { Adapt, classify, fromProbe, median, PROBE_KEY, readPref } from "./tier.js";
+import { Adapt, classify, fromProbe, isSoftwareGpu, median, PROBE_KEY, readPref } from "./tier.js";
 
 // the properties both kinds share; DYN = those the world changes while playing (copied to the twin every draw)
 const SHARED = ["name", "color", "map", "vertexColors", "emissive", "emissiveMap", "emissiveIntensity", "normalMap", "normalScale", "side", "transparent",
@@ -129,33 +129,34 @@ const gpuName = (r) => { try { const gl = r.getContext(), x = gl.getExtension("W
 const nav = globalThis.navigator || {};
 
 /** Resolve the starting look tier ('real' | 'clean') before loading assets or building the world. */
-export function initialTier(renderer, { phone = false, pref = "auto", store = null, prev = null } = {}) {
-  const p = readPref(pref);
-  if (p !== "auto") return p;
+export function initialTier(renderer, { phone = false, pref = "auto", explicit = true, store = null, prev = null } = {}) {
+  const p = readPref(pref), gpu = gpuName(renderer);
+  if (p !== "auto") return !explicit && p === "real" && isSoftwareGpu(gpu) ? "clean" : p;
   if (prev?.state?.().auto) return prev.state().auto;
-  const sig = `${gpuName(renderer)}|${globalThis.devicePixelRatio || 1}`;
+  const sig = `${gpu}|${globalThis.devicePixelRatio || 1}`;
   let saved = null;
   try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
   if (saved?.sig === sig && saved.tier) return saved.tier;
-  const guess = classify({ gpu: gpuName(renderer), memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
+  const guess = classify({ gpu, memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
   return guess.probe ? "real" : guess.tier;
 }
 
 /**
  * Attach the look to a world (world.js buildWorld's result; the WebGPU path is left as it is). opts: {phone, pref,
- * store (localStorage-like or null), prev (the last scene's look: its tier and probe carry over), onTier(tier) (called
- * when the tier changes: the people's quality, chars.js setCharQuality)}.
+ * explicit, store (localStorage-like or null), prev (the last scene's look: its tier and probe carry over), onTier(tier)
+ * (called when the tier changes: the people's quality, chars.js setCharQuality)}.
  */
-export function attachLook(world, { phone = false, pref = "auto", store = null, prev = null, onTier = null } = {}) {
+export function attachLook(world, { phone = false, pref = "auto", explicit = true, store = null, prev = null, onTier = null } = {}) {
   const L = world.look, R = world.renderer, scene = world.scene;
   if (!L || world.gpu) return null;
-  const sig = `${gpuName(R)}|${globalThis.devicePixelRatio || 1}`;
+  const gpu = gpuName(R), sig = `${gpu}|${globalThis.devicePixelRatio || 1}`;
+  let explicitPref = explicit;
   let saved = null;
   try { saved = JSON.parse(store?.getItem(PROBE_KEY) || "null"); } catch { /* none */ }
-  const guess = classify({ gpu: gpuName(R), memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
+  const guess = classify({ gpu, memory: nav.deviceMemory, cores: nav.hardwareConcurrency, phone });
   const st = { pref: readPref(pref), why: guess.why, probe: prev?.state().probe ?? (saved?.sig === sig ? saved.ms : null), auto: prev?.state().auto ?? (saved?.sig === sig ? saved.tier : guess.tier) };
   let mode = null, adapt = null, scale = 1, ao = true, n = 0, base = null, probing = null, last = 0, dead = false;
-  const tierOf = () => (st.pref === "auto" ? st.auto : st.pref);
+  const tierOf = () => (st.pref === "auto" ? st.auto : (!explicitPref && st.pref === "real" && isSoftwareGpu(gpu) ? "clean" : st.pref));
   const P = phone ? 1 : 0;
   const gl = (() => { try { return R.getContext?.() || null; } catch { return null; } })();
   let tq = (() => { try { return gl?.getExtension?.("EXT_disjoint_timer_query_webgl2") || null; } catch { return null; } })();
@@ -254,7 +255,7 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
   else { start(); world.ready.then(() => { if (!dead && mode) sweep(scene, mode === "real"); }); }
   return {
     /** The ⚙️ choice: "auto" | "real" | "clean". */
-    set(p) { st.pref = readPref(p); probeArmed = false; freeQueries(); probing = null; start(); },
+    set(p) { explicitPref = true; st.pref = readPref(p); probeArmed = false; freeQueries(); probing = null; start(); },
     state: () => ({ ...st, tier: mode, scale, ao, level: adapt?.state.level ?? 0, probing: !!probing, twins: twins.size }),
     /** For measuring: force a tier and scale without the ladder (null = back to the ladder). */
     force(tier, s = 1) { probeArmed = false; freeQueries(); if (!tier) return start(); adapt = null; probing = null; scale = s; ao = true; apply(tier); },

@@ -6,6 +6,7 @@ Reuses `tools.glbsplit` (`read_glb`, `subset`, `gz`) so buffer-view strides and 
 """
 from __future__ import annotations
 
+import io
 import json
 import math
 import struct
@@ -374,17 +375,215 @@ def _append_indices(dst_bvs: list[dict], dst_accs: list[dict], dst_bin: bytearra
     return len(dst_accs) - 1
 
 
-def _build_single_asset_glb(target_name: str, upload_bytes: bytes, opts: dict | None = None) -> tuple[bytes, dict]:
+def _compute_post_matrix(lo0: np.ndarray, hi0: np.ndarray, opts: dict | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Compute user scale/rotation + snap/center helpers without touching vertex buffers."""
     opts = opts or {}
     rotate_y = float(opts.get("rotate_y") or 0.0)
     scale = float(opts.get("scale") if opts.get("scale") is not None else 1.0)
     target_height = float(opts.get("target_height") or 0.0)
-    center_xz = bool(opts.get("center_xz", False))
-    snap_ground = bool(opts.get("snap_ground", False))
     if not (0.001 <= scale <= 1000.0):
         raise GlbError("Tỉ lệ scale phải nằm trong khoảng 0.001 … 1000")
     if target_height < 0.0 or target_height > 5000.0:
         raise GlbError("Chiều cao mục tiêu không hợp lệ")
+    raw_dy = float(hi0[1] - lo0[1])
+    eff_scale = (target_height / max(raw_dy, 1e-4)) if target_height > 0.0 else scale
+
+    piv = np.array([(lo0[0] + hi0[0]) * 0.5, lo0[1], (lo0[2] + hi0[2]) * 0.5], dtype=np.float64)
+    rad = math.radians(rotate_y)
+    c_y, s_y = math.cos(rad), math.sin(rad)
+    rs3 = np.array([
+        [c_y * eff_scale, 0.0, s_y * eff_scale],
+        [0.0, eff_scale, 0.0],
+        [-s_y * eff_scale, 0.0, c_y * eff_scale],
+    ], dtype=np.float64)
+    m_user = np.eye(4, dtype=np.float64)
+    if abs(rotate_y) > 1e-9 or abs(eff_scale - 1.0) > 1e-9:
+        t_back = np.eye(4, dtype=np.float64)
+        t_back[:3, 3] = piv
+        t_piv = np.eye(4, dtype=np.float64)
+        t_piv[:3, 3] = -piv
+        m_rs = np.eye(4, dtype=np.float64)
+        m_rs[:3, :3] = rs3
+        m_user = t_back @ m_rs @ t_piv
+    return m_user, np.array([eff_scale], dtype=np.float64)
+
+
+def _image_dim(blob: bytes) -> tuple[int, int]:
+    if len(blob) >= 24 and blob[:8] == b"\x89PNG\r\n\x1a\n":
+        w, h = struct.unpack_from(">II", blob, 16)
+        return int(w), int(h)
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(blob)) as im:
+            return int(im.width), int(im.height)
+    except Exception:
+        return 0, 0
+
+
+def validate_upload_glb(upload_bytes: bytes, old_rec: dict | None = None, opts: dict | None = None) -> dict:
+    """Inspect a raw or gzipped upload GLB against vnciv budgets/rules without modifying pack files."""
+    opts = opts or {}
+    checks: list[dict] = []
+    file_bytes = len(upload_bytes or b"")
+    cap_bytes = 25 << 20
+    if file_bytes > cap_bytes:
+        checks.append({"id": "size_cap", "level": "error", "label": "Giới hạn Cloudflare 25 MiB",
+                       "detail": f"{file_bytes / (1024 * 1024):.2f} MB vượt 25 MB"})
+    else:
+        checks.append({"id": "size_cap", "level": "ok", "label": "Giới hạn Cloudflare 25 MiB",
+                       "detail": f"{file_bytes / 1024:.1f} kB"})
+
+    try:
+        raw = unwrap_glb(upload_bytes)
+        j, bin_data = read_glb(raw)
+    except GlbError as exc:
+        checks.append({"id": "gltf_valid", "level": "error", "label": "Định dạng glTF 2.0 / không nén", "detail": str(exc)})
+        return {"ok": False, "stats": {"file_bytes": file_bytes}, "checks": checks}
+
+    checks.append({"id": "gltf_valid", "level": "ok", "label": "Định dạng glTF 2.0 / không nén", "detail": "Hợp lệ, không Draco/Meshopt"})
+
+    instances = _scene_mesh_instances(j)
+    raw_prims = []
+    lo0 = np.array([math.inf, math.inf, math.inf], dtype=np.float64)
+    hi0 = np.array([-math.inf, -math.inf, -math.inf], dtype=np.float64)
+    non_finite = 0
+    missing_normals = False
+    missing_uvs_tex = False
+    total_verts = 0
+    total_tris = 0
+
+    for ni, world_m in instances:
+        mesh = j["meshes"][j["nodes"][ni]["mesh"]]
+        for prim in mesh.get("primitives") or []:
+            attrs = prim.get("attributes") or {}
+            if "POSITION" not in attrs:
+                continue
+            pos = _accessor_float(j, bin_data, attrs["POSITION"])
+            if len(pos) == 0:
+                continue
+            tris = _tri_indices(j, bin_data, prim, len(pos))
+            if len(tris) == 0:
+                continue
+            wpos = (np.hstack([pos, np.ones((len(pos), 1), dtype=np.float64)]) @ world_m.T)[:, :3]
+            bad = int(len(wpos) - np.isfinite(wpos).all(axis=1).sum())
+            non_finite += bad
+            if bad == 0:
+                lo0 = np.minimum(lo0, wpos.min(axis=0))
+                hi0 = np.maximum(hi0, wpos.max(axis=0))
+            if "NORMAL" not in attrs:
+                missing_normals = True
+            if prim.get("material") is not None and "TEXCOORD_0" not in attrs:
+                mat_def = (j.get("materials") or [])[int(prim["material"])]
+                pbr_def = mat_def.get("pbrMetallicRoughness") or {}
+                if pbr_def.get("baseColorTexture") or pbr_def.get("metallicRoughnessTexture") or mat_def.get("normalTexture"):
+                    missing_uvs_tex = True
+            total_verts += int(len(pos))
+            total_tris += int(len(tris))
+            raw_prims.append((prim, world_m, pos, tris))
+
+    if non_finite > 0 or not raw_prims or not np.all(np.isfinite(lo0)) or float(np.max(hi0 - lo0)) < 1e-5:
+        detail = f"{non_finite} đỉnh NaN/Infinity" if non_finite > 0 else "Không có lưới 3D hợp lệ hoặc kích thước bằng 0"
+        checks.append({"id": "geometry", "level": "error", "label": "Hình học hữu hạn & hợp lệ", "detail": detail})
+        return {"ok": False, "stats": {"file_bytes": file_bytes, "verts": total_verts, "tris": total_tris, "non_finite": non_finite}, "checks": checks}
+
+    m_user, _ = _compute_post_matrix(lo0, hi0, opts)
+    lo1 = np.array([math.inf, math.inf, math.inf], dtype=np.float64)
+    hi1 = np.array([-math.inf, -math.inf, -math.inf], dtype=np.float64)
+    for _, world_m, pos, _ in raw_prims:
+        m_tot = m_user @ world_m
+        tpos = (np.hstack([pos, np.ones((len(pos), 1), dtype=np.float64)]) @ m_tot.T)[:, :3]
+        lo1 = np.minimum(lo1, tpos.min(axis=0))
+        hi1 = np.maximum(hi1, tpos.max(axis=0))
+
+    shift = np.zeros(3, dtype=np.float64)
+    if opts.get("center_xz", False):
+        shift[0] = -(lo1[0] + hi1[0]) * 0.5
+        shift[2] = -(lo1[2] + hi1[2]) * 0.5
+    if opts.get("snap_ground", False):
+        shift[1] = -lo1[1]
+    lo = lo1 + shift
+    hi = hi1 + shift
+    size = [round(float(x), 2) for x in (hi - lo)]
+    min_pt = [round(float(x), 3) for x in lo]
+
+    checks.append({"id": "geometry", "level": "ok", "label": "Hình học hữu hạn & hợp lệ",
+                   "detail": f"{total_verts} đỉnh · {total_tris} tam giác"})
+
+    if missing_normals or missing_uvs_tex:
+        parts = []
+        if missing_normals:
+            parts.append("thiếu NORMAL (sẽ tự tính)")
+        if missing_uvs_tex:
+            parts.append("có texture nhưng thiếu UV")
+        checks.append({"id": "attrs", "level": "warn", "label": "Thuộc tính NORMAL & UV", "detail": "; ".join(parts)})
+    else:
+        checks.append({"id": "attrs", "level": "ok", "label": "Thuộc tính NORMAL & UV", "detail": "Đầy đủ"})
+
+    max_tex_dim = 0
+    for im in j.get("images") or []:
+        if "bufferView" in im:
+            bv = j["bufferViews"][int(im["bufferView"])]
+            off = int(bv.get("byteOffset", 0))
+            w, h = _image_dim(bin_data[off:off + int(bv["byteLength"])])
+            max_tex_dim = max(max_tex_dim, w, h)
+    if max_tex_dim > 2048:
+        checks.append({"id": "tex_dim", "level": "warn", "label": "Độ phân giải texture (<= 2048 px)", "detail": f"{max_tex_dim} px vượt 2048 px"})
+    else:
+        checks.append({"id": "tex_dim", "level": "ok", "label": "Độ phân giải texture (<= 2048 px)", "detail": f"{max_tex_dim} px" if max_tex_dim else "Không dùng texture nhúng"})
+
+    min_rough = None
+    for mat in j.get("materials") or []:
+        rf = (mat.get("pbrMetallicRoughness") or {}).get("roughnessFactor")
+        if rf is not None:
+            rval = float(rf)
+            min_rough = rval if min_rough is None else min(min_rough, rval)
+    if min_rough is not None and min_rough < 0.14:
+        checks.append({"id": "roughness", "level": "warn", "label": "Sàn roughness (>= 0.14)", "detail": f"Thấp ({min_rough:.2f}), dễ loé bloom"})
+    else:
+        checks.append({"id": "roughness", "level": "ok", "label": "Sàn roughness (>= 0.14)",
+                       "detail": f"min {min_rough:.2f}" if min_rough is not None else "Mặc định PBR"})
+
+    if abs(min_pt[1]) > 0.03:
+        checks.append({"id": "ground", "level": "warn", "label": "Đáy sát mặt đất (minY ≈ 0)", "detail": f"minY = {min_pt[1]} m"})
+    else:
+        checks.append({"id": "ground", "level": "ok", "label": "Đáy sát mặt đất (minY ≈ 0)", "detail": f"minY = {min_pt[1]} m"})
+
+    old_h = float((old_rec or {}).get("size", [0, 0, 0])[1] or 0)
+    if old_h > 0:
+        ratio = size[1] / old_h
+        if ratio < 0.25 or ratio > 4.0:
+            checks.append({"id": "scale_ratio", "level": "warn", "label": "Tỉ lệ chiều cao so với gốc",
+                           "detail": f"{size[1]} m / {old_h} m ({ratio:.2f}x)"})
+        else:
+            checks.append({"id": "scale_ratio", "level": "ok", "label": "Tỉ lệ chiều cao so với gốc",
+                           "detail": f"{size[1]} m ({ratio:.2f}x gốc)"})
+
+    old_tris = int((old_rec or {}).get("tris") or 0)
+    if total_tris > 25000 or (old_tris > 0 and total_tris > old_tris * 5 and total_tris > 4000):
+        checks.append({"id": "tris", "level": "warn", "label": "Ngân sách tam giác",
+                       "detail": f"{total_tris} tris (gốc {old_tris})"})
+    else:
+        checks.append({"id": "tris", "level": "ok", "label": "Ngân sách tam giác", "detail": f"{total_tris} tris"})
+
+    return {
+        "ok": not any(c["level"] == "error" for c in checks),
+        "stats": {
+            "file_bytes": file_bytes,
+            "size": size,
+            "min": min_pt,
+            "verts": total_verts,
+            "tris": total_tris,
+            "max_tex_dim": max_tex_dim,
+            "min_roughness": min_rough,
+        },
+        "checks": checks,
+    }
+
+
+def _build_single_asset_glb(target_name: str, upload_bytes: bytes, opts: dict | None = None) -> tuple[bytes, dict]:
+    opts = opts or {}
+    center_xz = bool(opts.get("center_xz", False))
+    snap_ground = bool(opts.get("snap_ground", False))
 
     raw = unwrap_glb(upload_bytes)
     j, bin_data = read_glb(raw)
@@ -409,32 +608,18 @@ def _build_single_asset_glb(target_name: str, upload_bytes: bytes, opts: dict | 
             if len(tris) == 0:
                 continue
             wpos = (np.hstack([pos, np.ones((len(pos), 1), dtype=np.float64)]) @ world_m.T)[:, :3]
+            if not np.all(np.isfinite(wpos)):
+                raise GlbError("Mô hình chứa đỉnh NaN/Infinity không hợp lệ")
             lo0 = np.minimum(lo0, wpos.min(axis=0))
             hi0 = np.maximum(hi0, wpos.max(axis=0))
             raw_prims.append((prim, world_m, pos, tris))
 
     if not raw_prims or not np.all(np.isfinite(lo0)):
         raise GlbError("GLB tải lên không có tam giác hợp lệ")
+    if float(np.max(hi0 - lo0)) < 1e-5:
+        raise GlbError("Kích thước mô hình bằng 0")
 
-    raw_dy = float(hi0[1] - lo0[1])
-    eff_scale = (target_height / max(raw_dy, 1e-4)) if target_height > 0.0 else scale
-
-    # Build user rotation + scale around raw footprint center so rotating/scaling keeps placement predictable
-    piv = np.array([(lo0[0] + hi0[0]) * 0.5, lo0[1], (lo0[2] + hi0[2]) * 0.5], dtype=np.float64)
-    rad = math.radians(rotate_y)
-    c_y, s_y = math.cos(rad), math.sin(rad)
-    rs3 = np.array([[c_y * eff_scale, 0.0, s_y * eff_scale],
-                    [0.0, eff_scale, 0.0],
-                    [-s_y * eff_scale, 0.0, c_y * eff_scale]], dtype=np.float64)
-    m_user = np.eye(4, dtype=np.float64)
-    if abs(rotate_y) > 1e-9 or abs(eff_scale - 1.0) > 1e-9:
-        t_back = np.eye(4, dtype=np.float64)
-        t_back[:3, 3] = piv
-        t_piv = np.eye(4, dtype=np.float64)
-        t_piv[:3, 3] = -piv
-        m_rs = np.eye(4, dtype=np.float64)
-        m_rs[:3, :3] = rs3
-        m_user = t_back @ m_rs @ t_piv
+    m_user, _ = _compute_post_matrix(lo0, hi0, opts)
 
     # Second pass: compute transformed AABB for center_xz / snap_ground shift
     lo1 = np.array([math.inf, math.inf, math.inf], dtype=np.float64)
@@ -442,8 +627,12 @@ def _build_single_asset_glb(target_name: str, upload_bytes: bytes, opts: dict | 
     for _, world_m, pos, _ in raw_prims:
         m_tot = m_user @ world_m
         tpos = (np.hstack([pos, np.ones((len(pos), 1), dtype=np.float64)]) @ m_tot.T)[:, :3]
+        if not np.all(np.isfinite(tpos)):
+            raise GlbError("Mô hình chứa đỉnh NaN/Infinity không hợp lệ")
         lo1 = np.minimum(lo1, tpos.min(axis=0))
         hi1 = np.maximum(hi1, tpos.max(axis=0))
+    if float(np.max(hi1 - lo1)) < 1e-5:
+        raise GlbError("Kích thước mô hình bằng 0")
 
     shift = np.zeros(3, dtype=np.float64)
     if center_xz:

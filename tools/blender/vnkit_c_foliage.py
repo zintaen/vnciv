@@ -68,10 +68,20 @@ def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=2, aspect=1.0
         d = F_n(F_v(F_v(F_s(F_UP, 1 - out), o, out), (rnd.uniform(-tilt, tilt), 0, rnd.uniform(-tilt, tilt))))
     a = rnd.uniform(0, 6.283)
     s1 = F_n(F_x(d, (sin(a), 0.3, cos(a))))  # noqa: F821
-    nrm = F_n(F_v(o, F_UP, 0.6))
+    nrm = F_n(F_v(o, F_UP, 0.72))
+    c_out = col
+    if not tint and isinstance(col, str) and col.startswith("#") and len(col) == 7:
+        h_rel = max(-1.0, min(1.0, (p[1] - centre[1]) * 0.35))
+        gain = 1.0 + 0.10 * h_rel
+        warm = 0.03 * h_rel
+        r, g, b = (int(col[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+        rr = max(0, min(255, round(255 * r * (gain + warm))))
+        gg = max(0, min(255, round(255 * g * (gain + warm * 0.4))))
+        bb = max(0, min(255, round(255 * b * (gain - warm))))
+        c_out = f"#{rr:02x}{gg:02x}{bb:02x}"
     for k in range(n):
         s = s1 if k == 0 else F_n(F_x(d, s1)) if k == 1 else F_n(F_v(s1, F_x(d, s1)))
-        F_card(A, F_v(p, d, -size * 0.5 * aspect), F_s(d, size * aspect), F_s(s, size * 0.5), cell, col, nrm, tint)
+        F_card(A, F_v(p, d, -size * 0.5 * aspect), F_s(d, size * aspect), F_s(s, size * 0.5), cell, c_out, nrm, tint)
 
 
 def F_soil(A, x, z, r=0.45):

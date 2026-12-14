@@ -6,10 +6,145 @@
 // canopy past `uCover` (ground.js), so the field goes on where the instances stop.
 //
 //   const cv = createCover(world, stream);  cv.update(px, py) every frame;  cv.setStage("ripe");  cv.dispose()
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Mesh, MeshLambertMaterial } from "../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Mesh, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { countryRules, loadCatalog, loadDomain, visualOf } from "../../core/entities.js";
-import { getAsset, levelsOf, loadPack, needLevel } from "./assets.js";
+import { getAsset, levelsOf, loadPack, needLevel, windPatch } from "./assets.js";
 import { GROUND, groundAttrs, groundMaterial } from "./ground.js";
+import { track, wear } from "./look/shade.js";
+
+// --- Procedural Sunwind meadow grass, wildflowers & shoreline reeds (GPU-instanced, wind-animated) -------------------
+const FLOWER_PALETTE = [
+  new Color("#fff9ea"), // white daisy
+  new Color("#f8c630"), // golden sunflower / marigold
+  new Color("#ee5b3c"), // coral poppy
+  new Color("#f288a8"), // soft lotus pink
+];
+const GRASS_TINTS = [
+  new Color("#ffffff"),
+  new Color("#e5f2b4"),
+  new Color("#cce69e"),
+  new Color("#f4ecae"),
+];
+const REED_TINTS = [
+  new Color("#ffffff"),
+  new Color("#e6eab8"),
+  new Color("#cfe0a8"),
+];
+
+function buildRibbonBuffer(tris) {
+  // tris: array of [x, y, z, nx, ny, nz, r, g, b, wx, wy] vertices (3 per triangle)
+  const n = tris.length;
+  const pos = new Float32Array(n * 3);
+  const norm = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+  const wind = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const v = tris[i];
+    pos[i * 3] = v[0]; pos[i * 3 + 1] = v[1]; pos[i * 3 + 2] = v[2];
+    const nl = Math.hypot(v[3], v[4], v[5]) || 1;
+    norm[i * 3] = v[3] / nl; norm[i * 3 + 1] = v[4] / nl; norm[i * 3 + 2] = v[5] / nl;
+    col[i * 3] = v[6]; col[i * 3 + 1] = v[7]; col[i * 3 + 2] = v[8];
+    wind[i * 2] = v[9]; wind[i * 2 + 1] = v[10];
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(pos, 3));
+  g.setAttribute("normal", new BufferAttribute(norm, 3));
+  g.setAttribute("color", new BufferAttribute(col, 3));
+  g.setAttribute("wind", new BufferAttribute(wind, 2));
+  g.computeBoundingSphere();
+  return g;
+}
+
+function makeMeadowGrassGeo() {
+  const verts = [];
+  const blades = [
+    [0.0, 0.0, 0.0, 0.38, 0.055, 0.14],
+    [0.62, -0.02, 0.04, 0.43, 0.058, 0.14],
+    [1.26, 0.05, 0.02, 0.34, 0.052, 0.16],
+    [2.51, -0.04, 0.03, 0.41, 0.054, 0.13],
+    [3.77, 0.03, -0.04, 0.31, 0.050, 0.15],
+    [5.03, -0.03, -0.02, 0.36, 0.052, 0.17],
+  ];
+  const c0 = [0.16, 0.34, 0.11], c1 = [0.36, 0.64, 0.20], c2 = [0.72, 0.85, 0.38];
+  for (const [ang, ox, oz, h, w0, arch] of blades) {
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const pt = (r, up, fwd, c, wx, wy) => [
+      ox + ca * r + sa * fwd, up, oz - sa * r + ca * fwd,
+      sa * 0.25, 0.96, ca * 0.25, c[0], c[1], c[2], wx, wy,
+    ];
+    const bL = pt(-w0 * 0.5, 0.0, 0.0, c0, 0, 0);
+    const bR = pt(w0 * 0.5, 0.0, 0.0, c0, 0, 0);
+    const mL = pt(-w0 * 0.32, h * 0.52, arch * 0.35, c1, 0.14, 0.08);
+    const mR = pt(w0 * 0.32, h * 0.52, arch * 0.35, c1, 0.14, 0.08);
+    const tip = pt(0.0, h, arch, c2, 0.36, 0.24);
+    verts.push(bL, bR, mR, bL, mR, mL, mL, mR, tip);
+  }
+  return buildRibbonBuffer(verts);
+}
+
+function makeWildflowerGeo() {
+  const verts = [];
+  const cs0 = [0.40, 0.58, 0.34], cs1 = [0.56, 0.76, 0.48];
+  const h = 0.34, tipZ = 0.04;
+  // Crossed slender stem + 2 small basal leaves
+  for (const ang of [0, Math.PI / 2]) {
+    const ca = Math.cos(ang), sa = Math.sin(ang), w = 0.014;
+    const p = (u, y, f, c, wx, wy) => [ca * u + sa * f, y, -sa * u + ca * f, sa * 0.3, 0.92, ca * 0.3, c[0], c[1], c[2], wx, wy];
+    const a = p(-w, 0, 0, cs0, 0, 0), b = p(w, 0, 0, cs0, 0, 0);
+    const c = p(w * 0.7, h, tipZ, cs1, 0.38, 0.22), d = p(-w * 0.7, h, tipZ, cs1, 0.38, 0.22);
+    verts.push(a, b, c, a, c, d);
+  }
+  for (const s of [-1, 1]) {
+    const b0 = [0, 0.06, 0, 0.2 * s, 0.96, 0.1, cs0[0], cs0[1], cs0[2], 0.04, 0.02];
+    const b1 = [0.02 * s, 0.10, 0.03, 0.2 * s, 0.96, 0.1, cs1[0], cs1[1], cs1[2], 0.08, 0.05];
+    const tp = [0.11 * s, 0.16, 0.01, 0.2 * s, 0.96, 0.1, cs1[0], cs1[1], cs1[2], 0.14, 0.09];
+    verts.push(b0, b1, tp);
+  }
+  // 5-petal cupped blossom at tip (white vertex colors so instanceColor tints cleanly)
+  const cp = [0.98, 0.98, 0.98], cc = [0.96, 0.86, 0.42];
+  const bx = 0, by = h, bz = tipZ;
+  for (let i = 0; i < 5; i++) {
+    const a0 = (i * Math.PI * 2) / 5, a1 = ((i + 0.55) * Math.PI * 2) / 5, a2 = ((i - 0.55) * Math.PI * 2) / 5;
+    const rad = 0.082;
+    const ctr = [bx, by + 0.005, bz, 0, 0.94, 0.34, cc[0], cc[1], cc[2], 0.40, 0.26];
+    const p1 = [bx + Math.cos(a2) * rad * 0.55, by + 0.02 + Math.sin(a2) * 0.015, bz + Math.sin(a2) * rad * 0.55, 0, 0.94, 0.34, cp[0], cp[1], cp[2], 0.42, 0.30];
+    const tip = [bx + Math.cos(a0) * rad, by + 0.035 + Math.sin(a0) * 0.022, bz + Math.sin(a0) * rad, 0, 0.94, 0.34, cp[0], cp[1], cp[2], 0.44, 0.32];
+    const p2 = [bx + Math.cos(a1) * rad * 0.55, by + 0.02 + Math.sin(a1) * 0.015, bz + Math.sin(a1) * rad * 0.55, 0, 0.94, 0.34, cp[0], cp[1], cp[2], 0.42, 0.30];
+    verts.push(ctr, p1, tip, ctr, tip, p2);
+  }
+  return buildRibbonBuffer(verts);
+}
+
+function makeShoreReedGeo() {
+  const verts = [];
+  const stalks = [
+    [0.1, 0.0, 0.0, 0.92, 0.042, 0.16],
+    [1.7, 0.05, -0.03, 0.78, 0.038, 0.18],
+    [3.2, -0.04, 0.04, 1.02, 0.044, 0.14],
+    [4.8, 0.03, 0.05, 0.74, 0.036, 0.15],
+  ];
+  const c0 = [0.22, 0.41, 0.17], c1 = [0.36, 0.55, 0.23], c2 = [0.71, 0.64, 0.33];
+  for (const [ang, ox, oz, h, w0, arch] of stalks) {
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const pt = (r, up, fwd, c, wx, wy) => [
+      ox + ca * r + sa * fwd, up, oz - sa * r + ca * fwd,
+      sa * 0.25, 0.96, ca * 0.25, c[0], c[1], c[2], wx, wy,
+    ];
+    const bL = pt(-w0 * 0.5, 0, 0, c0, 0, 0), bR = pt(w0 * 0.5, 0, 0, c0, 0, 0);
+    const mL = pt(-w0 * 0.32, h * 0.56, arch * 0.4, c1, 0.26, 0.10), mR = pt(w0 * 0.32, h * 0.56, arch * 0.4, c1, 0.26, 0.10);
+    const tL = pt(-w0 * 0.14, h, arch, c2, 0.58, 0.28), tR = pt(w0 * 0.14, h, arch, c2, 0.58, 0.28);
+    verts.push(bL, bR, mR, bL, mR, mL, mL, mR, tR, mL, tR, tL);
+  }
+  return buildRibbonBuffer(verts);
+}
+
+function makeMeadowMat(key, rough = 0.85) {
+  const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  m.userData.pbr = { roughness: rough, metalness: 0, env: 0.42 };
+  m.onBeforeCompile = (s) => windPatch(s);
+  m.customProgramCacheKey = () => key;
+  return track(m);
+}
 
 /** Around the player: no plants within `clear` m, heights scaled from `low` at r0 to full at r1 (cover.test.mjs: within
  * 6 m no plant taller than 0.6 × a 1.6 m eye). */
@@ -436,6 +571,209 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     return { built, remaining: dirty.length - built };
   }
 
+  // --- Procedural Sunwind meadow & shoreline GPU-instanced cover (active immediately without waiting for kit) ---
+  const MEADOW_CHUNK = 12;
+  const meadowChunks = new Map();
+  let lastMeadowEmit = null, lastMeadowTier = null;
+  const meadowRes = {
+    geos: [makeMeadowGrassGeo(), makeWildflowerGeo(), makeShoreReedGeo()],
+    mats: [makeMeadowMat("meadow_grass", 0.86), makeMeadowMat("meadow_flower", 0.78), makeMeadowMat("shore_reed", 0.84)],
+    meshes: [null, null, null],
+  };
+  const MEADOW_CAPS = {
+    real: [4200, 800, 360],
+    clean: [1400, 240, 120],
+  };
+  const MEADOW_PALETTES = [GRASS_TINTS, FLOWER_PALETTE, REED_TINTS];
+  function ensureMeadowMesh(kindIdx, maxCap) {
+    let im = meadowRes.meshes[kindIdx];
+    const m = wear(meadowRes.mats[kindIdx]);
+    if (im && im.instanceMatrix.count >= maxCap) {
+      if (im.material !== m) im.material = m;
+      return im;
+    }
+    if (im) { root.remove(im); im.dispose(); }
+    im = new InstancedMesh(meadowRes.geos[kindIdx], m, maxCap);
+    im.frustumCulled = false;
+    im.castShadow = false;
+    im.receiveShadow = true;
+    im.count = 0;
+    im.name = ["meadow_grass", "meadow_flower", "shore_reed"][kindIdx];
+    im.setColorAt(0, MEADOW_PALETTES[kindIdx][0]);
+    meadowRes.meshes[kindIdx] = im;
+    root.add(im);
+    return im;
+  }
+  const MEADOW_OUT_CLS = new Set([3, 5, 6, 9, 11, 13, 14, 15]);
+  function buildMeadowChunk(ch) {
+    const xMin = ch.ci * MEADOW_CHUNK, xMax = xMin + MEADOW_CHUNK;
+    const yMin = ch.cj * MEADOW_CHUNK, yMax = yMin + MEADOW_CHUNK;
+    const wet = world.space?.wet;
+    const hit = world.block?.hit;
+    const occHit = world.space?.occ?.hit;
+    const clearFn = world.space?.clear;
+    const gKind = world.groundKind;
+    const surf = world.surface;
+    const arrs = [[], [], []]; // [x, y, z, yaw, sx, sy, colorIdx]
+    const pushItem = (kindIdx, x, y, z, yaw, sx, sy, cIdx) => {
+      arrs[kindIdx].push(x, y, z, yaw, sx, sy, cIdx);
+    };
+
+    // 1. Dense grass + wildflower cover on city parks, natural waterbanks, and countryside meadows (step = 0.95m)
+    const step = 0.95;
+    const i0 = Math.floor(xMin / step), i1 = Math.floor((xMax - 1e-6) / step);
+    const j0 = Math.floor(yMin / step), j1 = Math.floor((yMax - 1e-6) / step);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const x = (i + 0.15 + h2(i, j, 31) * 0.7) * step;
+      const y = (j + 0.15 + h2(i, j, 32) * 0.7) * step;
+      if (x < xMin || x >= xMax || y < yMin || y >= yMax) continue;
+      const u = h2(i, j, 33);
+      if (inSq(x, y)) {
+        const pH = park ? park(x, y) : null;
+        const inParkSpot = pH != null;
+        let isBank = false;
+        if (!inParkSpot) {
+          if (!wet || (gKind && gKind(x, y) === "pave")) continue;
+          if ((clearFn?.(x, y) ?? 0) <= 1.6) continue;
+          if (!(wet(x + 3.2, y) || wet(x - 3.2, y) || wet(x, y + 3.2) || wet(x, y - 3.2))) continue;
+          isBank = true;
+        }
+        if (wet?.(x, y) || hit?.(x, y, 0.55) || occHit?.(x, y, 0.4)) continue;
+        const z = surf ? surf(x, y) : (inParkSpot ? pH : 0);
+        if (z == null) continue;
+        const gProb = inParkSpot ? 0.78 : 0.48;
+        const yaw = h2(i, j, 34) * 6.2832;
+        if (u < gProb) {
+          const sc = 0.75 + h2(i, j, 35) * 0.60;
+          const ci = Math.floor(h2(i, j, 36) * GRASS_TINTS.length);
+          pushItem(0, x, y, z, yaw, sc * (0.9 + h2(i, j, 37) * 0.25), sc, ci);
+        } else if (isBank || h2(Math.floor(x / 6), Math.floor(y / 6), 19) > 0.40) {
+          const fProb = inParkSpot ? 0.93 : 0.60;
+          if (u < fProb && h2(i, j, 38) < 0.75) {
+            const sc = 0.82 + h2(i, j, 39) * 0.45;
+            const ci = Math.floor(h2(Math.floor(x / 8), Math.floor(y / 8), 40) * FLOWER_PALETTE.length * 0.85 + h2(i, j, 41) * FLOWER_PALETTE.length * 0.35) % FLOWER_PALETTE.length;
+            pushItem(1, x, y, z, yaw, sc, sc, ci);
+          }
+        }
+      } else {
+        if (probe.off?.(x, y)) continue;
+        const cls = probe.cls(x, y);
+        if (!MEADOW_OUT_CLS.has(cls)) continue;
+        const z0 = probe.h(x, y);
+        if (z0 == null) continue;
+        const z = z0 + (probe.dz ? probe.dz(x, y) : 0);
+        const yaw = h2(i, j, 34) * 6.2832;
+        if (u < 0.56) {
+          const sc = 0.78 + h2(i, j, 35) * 0.55;
+          pushItem(0, x, y, z, yaw, sc, sc, Math.floor(h2(i, j, 36) * GRASS_TINTS.length));
+        } else if (u < 0.68) {
+          const sc = 0.85 + h2(i, j, 39) * 0.4;
+          pushItem(1, x, y, z, yaw, sc, sc, Math.floor(h2(i, j, 41) * FLOWER_PALETTE.length));
+        }
+      }
+    }
+
+    // 2. Lakeshore & riverside reeds along non-paved city edges (1.5m step)
+    if (wet) {
+      const rs = 1.5;
+      const ri0 = Math.floor(xMin / rs), ri1 = Math.floor((xMax - 1e-6) / rs);
+      const rj0 = Math.floor(yMin / rs), rj1 = Math.floor((yMax - 1e-6) / rs);
+      for (let j = rj0; j <= rj1; j++) for (let i = ri0; i <= ri1; i++) {
+        const x = (i + 0.2 + h2(i, j, 51) * 0.6) * rs;
+        const y = (j + 0.2 + h2(i, j, 52) * 0.6) * rs;
+        if (x < xMin || x >= xMax || y < yMin || y >= yMax || !inSq(x, y)) continue;
+        if (h2(i, j, 53) > 0.55) continue;
+        if (wet(x, y) || hit?.(x, y, 0.5) || occHit?.(x, y, 0.4)) continue;
+        if (gKind && gKind(x, y) === "pave") continue;
+        if ((clearFn?.(x, y) ?? 9) <= 1.2) continue;
+        if (!(wet(x + 1.6, y) || wet(x - 1.6, y) || wet(x, y + 1.6) || wet(x, y - 1.6))) continue;
+        const z = surf ? surf(x, y) : 0;
+        const sc = 0.78 + h2(i, j, 54) * 0.45;
+        pushItem(2, x, y, z, h2(i, j, 55) * 6.2832, sc, sc, Math.floor(h2(i, j, 56) * REED_TINTS.length));
+      }
+    }
+
+    ch.bins = arrs.map((a) => (a.length ? new Float32Array(a) : null));
+    ch.dirty = false;
+  }
+
+  function stepMeadow(px, py, deadline) {
+    const tier = world.lodTier === "clean" ? "clean" : "real";
+    const Rm = tier === "clean" ? 18 : 34;
+    const evictR = Rm + MEADOW_CHUNK * 1.5;
+    for (const [key, ch] of meadowChunks) {
+      if (Math.abs((ch.ci + 0.5) * MEADOW_CHUNK - px) > evictR || Math.abs((ch.cj + 0.5) * MEADOW_CHUNK - py) > evictR) {
+        meadowChunks.delete(key);
+      }
+    }
+    const ci0 = Math.floor((px - Rm) / MEADOW_CHUNK), ci1 = Math.floor((px + Rm) / MEADOW_CHUNK);
+    const cj0 = Math.floor((py - Rm) / MEADOW_CHUNK), cj1 = Math.floor((py + Rm) / MEADOW_CHUNK);
+    const dirty = [];
+    for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
+      const x0 = ci * MEADOW_CHUNK, y0 = cj * MEADOW_CHUNK;
+      const dx = Math.max(x0 - px, 0, px - (x0 + MEADOW_CHUNK)), dy = Math.max(y0 - py, 0, py - (y0 + MEADOW_CHUNK));
+      if (dx * dx + dy * dy > Rm * Rm) continue;
+      const key = `${ci},${cj}`;
+      let ch = meadowChunks.get(key);
+      if (!ch) { ch = { ci, cj, dirty: true, bins: null }; meadowChunks.set(key, ch); }
+      if (ch.dirty) dirty.push({ ch, d2: dx * dx + dy * dy });
+    }
+    if (!dirty.length) return { built: 0, tier, Rm };
+    dirty.sort((a, b) => a.d2 - b.d2);
+    let built = 0;
+    for (let i = 0; i < dirty.length; i++) {
+      if (i > 0 && performance.now() >= deadline) break;
+      buildMeadowChunk(dirty[i].ch);
+      built++;
+    }
+    return { built, tier, Rm };
+  }
+
+  function emitMeadow(px, py, tier, Rm) {
+    const caps = MEADOW_CAPS[tier];
+    const Rm2 = Rm * Rm;
+    const counts = [0, 0, 0];
+    const ims = [
+      ensureMeadowMesh(0, caps[0]),
+      ensureMeadowMesh(1, caps[1]),
+      ensureMeadowMesh(2, caps[2]),
+    ];
+    const ci0 = Math.floor((px - Rm) / MEADOW_CHUNK), ci1 = Math.floor((px + Rm) / MEADOW_CHUNK);
+    const cj0 = Math.floor((py - Rm) / MEADOW_CHUNK), cj1 = Math.floor((py + Rm) / MEADOW_CHUNK);
+    for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
+      const ch = meadowChunks.get(`${ci},${cj}`);
+      if (!ch || ch.dirty || !ch.bins) continue;
+      for (let k = 0; k < 3; k++) {
+        const buf = ch.bins[k];
+        if (!buf) continue;
+        const im = ims[k], cap = caps[k], pal = MEADOW_PALETTES[k];
+        const mArr = im.instanceMatrix.array, cArr = im.instanceColor.array;
+        for (let q = 0; q < buf.length && counts[k] < cap; q += 7) {
+          const x = buf[q], y = buf[q + 1], z = buf[q + 2], yaw = buf[q + 3], sx = buf[q + 4], sy0 = buf[q + 5], cIdx = buf[q + 6] | 0;
+          const r2 = (x - px) ** 2 + (y - py) ** 2;
+          if (r2 > Rm2 || r2 < EYE.clear * EYE.clear) continue;
+          const r = Math.sqrt(r2);
+          const nearFade = r < 3.2 ? 0.55 + 0.45 * ((r - EYE.clear) / (3.2 - EYE.clear)) : 1.0;
+          const farFade = r > Rm * 0.72 ? Math.max(0.35, (Rm - r) / (Rm * 0.28)) : 1.0;
+          const sy = sy0 * nearFade * farFade;
+          const c = Math.cos(yaw), sn = Math.sin(yaw), o = counts[k] * 16;
+          mArr[o] = c * sx; mArr[o + 1] = 0; mArr[o + 2] = -sn * sx; mArr[o + 3] = 0;
+          mArr[o + 4] = 0; mArr[o + 5] = sy; mArr[o + 6] = 0; mArr[o + 7] = 0;
+          mArr[o + 8] = sn * sx; mArr[o + 9] = 0; mArr[o + 10] = c * sx; mArr[o + 11] = 0;
+          mArr[o + 12] = x; mArr[o + 13] = z; mArr[o + 14] = -y; mArr[o + 15] = 1;
+          const tint = pal[cIdx % pal.length], co = counts[k] * 3;
+          cArr[co] = tint.r; cArr[co + 1] = tint.g; cArr[co + 2] = tint.b;
+          counts[k]++;
+        }
+      }
+    }
+    for (let k = 0; k < 3; k++) {
+      ims[k].count = counts[k];
+      ims[k].instanceMatrix.needsUpdate = true;
+      ims[k].instanceColor.needsUpdate = true;
+    }
+  }
+
   const api = {
     root,
     /** The terraces' rise at scene metres (x, y) near the player (0 elsewhere): stream.heightAt adds it. */
@@ -443,8 +781,15 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     /** Every frame with the player's scene metres: incrementally updates dirty chunks within per-frame budget. */
     update(px, py) {
       want = [px, py];
-      if (!ready || dead) return;
+      if (dead) return;
       const deadline = performance.now() + budgetMs;
+      const md = stepMeadow(px, py, deadline);
+      if (md.built > 0 || !lastMeadowEmit || lastMeadowTier !== md.tier || Math.hypot(px - lastMeadowEmit[0], py - lastMeadowEmit[1]) >= 2.5) {
+        emitMeadow(px, py, md.tier, md.Rm);
+        lastMeadowEmit = [px, py];
+        lastMeadowTier = md.tier;
+      }
+      if (!ready) return;
       const terr = stepTerraces(px, py, deadline);
       const cov = stepCover(px, py, deadline, terr.built === 0);
       if (cov.built > 0 || !lastEmit || Math.hypot(px - lastEmit[0], py - lastEmit[1]) >= 3 || emitDirty) {
@@ -456,14 +801,38 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     /** A finer ground tile came in (stream.js build; map units x0, y0, side): mark overlapping chunks dirty where the
      *  player stands (an idle game sends no update), only when it lies under the plants' or the terraces' ring. */
     again(x0, y0, side) {
-      if (!want || !ready || dead) return;
+      if (dead) return;
+      if (!want) {
+        if (side == null) {
+          for (const ch of meadowChunks.values()) ch.dirty = true;
+          lastMeadowEmit = null;
+        }
+        return;
+      }
+      const pxW = want[0], pyW = want[1];
       if (side != null) {
-        const px = mX(want[0], want[1]), py = mY(want[0], want[1]), r = (Math.max(R(), tR()) + 50) / M;
+        const px = mX(pxW, pyW), py = mY(pxW, pyW), r = (Math.max(R(), tR(), 36) + 50) / M;
         if (px < x0 - r || px > x0 + side + r || py < y0 - r || py > y0 + side + r) return;
+      }
+      const mPad = MEADOW_CHUNK / M;
+      let mDirty = false;
+      for (const ch of meadowChunks.values()) {
+        if (side == null) { ch.dirty = true; mDirty = true; continue; }
+        const cx = mX((ch.ci + 0.5) * MEADOW_CHUNK, (ch.cj + 0.5) * MEADOW_CHUNK);
+        const cy = mY((ch.ci + 0.5) * MEADOW_CHUNK, (ch.cj + 0.5) * MEADOW_CHUNK);
+        if (cx >= x0 - mPad && cx <= x0 + side + mPad && cy >= y0 - mPad && cy <= y0 + side + mPad) {
+          ch.dirty = true;
+          mDirty = true;
+        }
+      }
+      if (mDirty) lastMeadowEmit = null;
+      if (!ready) {
+        if (mDirty) { api.update(...want); kick?.(); }
+        return;
       }
       memo.clear();
       tAt = null;
-      const Rm = Rmax(), pxW = want[0], pyW = want[1];
+      const Rm = Rmax();
       for (const [key, ch] of coverChunks) {
         if (side == null) {
           const x0 = ch.ci * CHUNK_M, y0 = ch.cj * CHUNK_M;
@@ -497,6 +866,8 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     reset() {
       memo.clear(); lastEmit = null; tAt = null; emitDirty = true;
       coverChunks.clear();
+      meadowChunks.clear(); lastMeadowEmit = null;
+      for (const im of meadowRes.meshes) if (im) im.count = 0;
       for (const ch of terrChunks.values()) { if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); } }
       terrChunks.clear();
       for (const m of meshes.values()) m.count = 0;
@@ -519,10 +890,23 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
       let dirty = 0;
       for (const ch of coverChunks.values()) if (ch.dirty) dirty++;
       for (const ch of terrChunks.values()) if (ch.dirty) dirty++;
-      return { meshes: meshes.size, instances: [...meshes.values()].reduce((s, m) => s + m.count, 0), chunks: coverChunks.size, terraceChunks: terrChunks.size, dirty };
+      for (const ch of meadowChunks.values()) if (ch.dirty) dirty++;
+      const meadowInstances = meadowRes.meshes.reduce((s, m) => s + (m ? m.count : 0), 0);
+      return {
+        meshes: meshes.size + meadowRes.meshes.filter(Boolean).length,
+        instances: [...meshes.values()].reduce((s, m) => s + m.count, 0) + meadowInstances,
+        chunks: coverChunks.size,
+        terraceChunks: terrChunks.size,
+        dirty,
+      };
     },
     dispose() {
       dead = true; GROUND.uCover.value = 0;
+      meadowChunks.clear();
+      for (const im of meadowRes.meshes) if (im) { root.remove(im); im.dispose(); }
+      for (const g of meadowRes.geos) g.dispose();
+      for (const m of meadowRes.mats) m.dispose();
+      meadowRes.meshes.fill(null);
       for (const ch of terrChunks.values()) ch.mesh?.geometry.dispose();
       terrChunks.clear(); coverChunks.clear(); buckets.clear();
       tmat?.dispose();

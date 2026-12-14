@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Group, Vector3 } from "../../../vendor/three/three.module.js";
-import { playerLayer, meleeCurve } from "../pose.js";
+import { playerLayer, npcLayer, meleeCurve } from "../pose.js";
+import { resolveCityHubs } from "./hubs3d.js";
+import { createLive } from "../live.js";
+import { VEH } from "../../street/mix.js";
 import { createSound } from "../sound.js";
 import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
 
@@ -238,4 +241,116 @@ test("vehicle.js stepLivingVehicle supports all 10 kinds, hard-brake ejection, a
   const out = exitParked(parkedList, beat, null);
   assert.ok(out && parkedList.length === 1);
   assert.equal(parkedList[0].health.stage, 2, "normal getOff preserves smoked/damaged vehicle health");
+});
+
+test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, resolveCityHubs, and vehicle paint/variant roundtrip", () => {
+  // 1. npcLayer covers baton_swing, directional hitT, 2-stage getupT, 2-bone footDown IK, hijack phases, npcAction, and clean undo
+  const { root, ch, layer, undo } = (() => {
+    const r = new Group();
+    const mk = (name, parent, y = 0, x = 0) => {
+      const g = new Group(); g.name = name; g.position.set(x, y, 0); parent.add(g); return g;
+    };
+    const hips = mk("hips", r, 0.85);
+    const spine = mk("spine", hips, 0.25);
+    mk("head", spine, 0.45);
+    for (const sd of ["L", "R"]) {
+      const sx = sd === "L" ? 0.10 : -0.10;
+      const t = mk("thigh_" + sd, hips, -0.05, sx);
+      const s = mk("shin_" + sd, t, -0.37);
+      mk("foot_" + sd, s, -0.37);
+      const ua = mk("upperarm_" + sd, spine, 0.28, sx * 1.5);
+      const fa = mk("forearm_" + sd, ua, -0.23);
+      mk("hand_" + sd, fa, -0.22);
+    }
+    const cObj = {};
+    const lyr = npcLayer({ object: r }, { hip: 0.85, ankle: 0.065, leg: [0.37, 0.37] });
+    const un = () => {
+      if (cObj.undo) {
+        for (const [b, q, y] of cObj.undo) { b.quaternion.copy(q); if (y !== null) b.position.y = y; }
+        cObj.undo = null;
+      }
+    };
+    return { root: r, ch: cObj, layer: lyr, undo: un };
+  })();
+  const wpY = (nm) => { root.updateMatrixWorld(true); return root.getObjectByName(nm).getWorldPosition(new Vector3()).y; };
+
+  // baton_swing (punchStep: 3)
+  layer.st.living = { punchT: 0.38, punchStep: 3 };
+  layer(ch, 1 / 30);
+  assert.ok(Math.hypot(...root.getObjectByName("upperarm_R").quaternion.toArray().slice(0, 3)) > 0.2, "baton_swing animates right arm");
+  undo();
+  assert.ok(Math.abs(root.getObjectByName("upperarm_R").quaternion.x) < 1e-6);
+
+  // directional hitT & 2-stage getupT
+  layer.st.living = { hitT: 0.4, hitDir: "front" };
+  layer(ch, 1 / 30);
+  assert.ok(Math.abs(root.getObjectByName("spine").quaternion.x) > 0.05, "hitT flinches spine");
+  undo();
+
+  const hipY0 = root.getObjectByName("hips").position.y;
+  layer.st.living = { getupT: 0.3 };
+  layer(ch, 1 / 30);
+  assert.ok(root.getObjectByName("hips").position.y < hipY0 - 0.1, "getupT lowers hips mid-recovery");
+  undo();
+  assert.ok(Math.abs(root.getObjectByName("hips").position.y - hipY0) < 1e-6);
+
+  // 2-bone left-leg ground IK footDown (lowers foot_L toward pavement relative to neutral seated pose)
+  const neutralFootY = wpY("foot_L");
+  const thL = root.getObjectByName("thigh_L");
+  thL.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -1.1);
+  const seatedFootY = wpY("foot_L");
+  for (let i = 0; i < 12; i++) {
+    layer.st.pose = "seat";
+    layer.st.living = { footDown: true, vehKind: "scooter" };
+    layer(ch, 1 / 20);
+    if (i < 11) undo();
+  }
+  const plantedFootY = wpY("foot_L");
+  assert.ok(plantedFootY < seatedFootY - 0.05, `footDown IK lowers foot_L (${plantedFootY.toFixed(3)} < ${seatedFootY.toFixed(3)}, neutral=${neutralFootY.toFixed(3)})`);
+  undo();
+  thL.quaternion.set(0, 0, 0, 1);
+
+  // hijackPhase + npcAction gestures + undo
+  for (const hp of ["pull_bike", "pull_car", "mount_bike"]) {
+    layer.st.pose = null;
+    layer.st.living = { hijackPhase: hp, hijackT: 0.5 };
+    layer(ch, 1 / 30);
+    assert.ok(Array.isArray(ch.undo) && ch.undo.length > 0, `${hp} drives bones`);
+    undo();
+  }
+  for (const act of ["flee", "call_police", "gawk_crowd", "police_halt"]) {
+    layer.st.living = { npcAction: act };
+    layer(ch, 1 / 30);
+    assert.ok(Array.isArray(ch.undo) && ch.undo.length > 0, `${act} drives bones`);
+    undo();
+  }
+
+  // 2. resolveCityHubs returns roadside hospital + station separated cleanly
+  const hubs = resolveCityHubs({
+    px: 0, py: 0,
+    C: { half_m: 220, start: { x: 0, y: 0 }, roads: [[2, -100, 10, 100, 10], [2, -80, -70, 80, -70]], landmarks: [] },
+    world: { block: { hit: () => false }, space: { wet: () => false } },
+  });
+  assert.ok(hubs.hospital && Number.isFinite(hubs.hospital.x) && Number.isFinite(hubs.hospital.y));
+  assert.ok(hubs.station && Number.isFinite(hubs.station.x) && Number.isFinite(hubs.station.y));
+  assert.ok(Math.hypot(hubs.hospital.x - hubs.station.x, hubs.hospital.y - hubs.station.y) >= 40);
+
+  // 3. mapTrafficVehicle + parked exit preserve exact kind, paint and variant
+  const liveApi = createLive({ C: { id: "hcm" }, stats: {} });
+  const taxiIdx = VEH.findIndex((v) => v.id === "taxi");
+  const delivIdx = VEH.findIndex((v) => v.id === "delivery");
+  assert.ok(taxiIdx >= 0 && delivIdx >= 0);
+  const mappedTaxi = liveApi.mapTrafficVehicle({ kind: taxiIdx, id: 7 });
+  assert.equal(mappedTaxi.kind, "sedan");
+  assert.equal(mappedTaxi.variant, "taxi");
+  assert.equal(mappedTaxi.paint, "#f4f1e8");
+  const mappedDeliv = liveApi.mapTrafficVehicle({ kind: delivIdx, id: 9 });
+  assert.equal(mappedDeliv.kind, "underbone");
+  assert.equal(mappedDeliv.variant, "delivery");
+  assert.equal(mappedDeliv.riderChar, "xeom_driver");
+  const stCar = createVehicle(mappedTaxi.kind, 12, -8, 0.4);
+  stCar.v = 0;
+  const outList = [];
+  const exitPos = exitParked(outList, stCar, null);
+  assert.ok(exitPos && outList.length === 1 && outList[0].kind === mappedTaxi.kind);
 });

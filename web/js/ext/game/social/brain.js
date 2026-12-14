@@ -111,6 +111,10 @@ export function evaluateNpcDecision(npc, ctx = {}) {
     if (s.type === STIMULI.TRAFFIC_JAM) {
       push("argue_traffic", 0.85, s.actorId, { x: s.x, y: s.y }, "traffic_jam_honk", false);
     }
+
+    if (s.type === STIMULI.HORN && s.dist <= 10.5 && !npc.profile?.isOfficer) {
+      push("dodge_horn", 1.35, s.actorId, awayPos(npc, s.x, s.y, 4.5), "horn_startle", true);
+    }
   }
 
   // Peaceful NPC-NPC interactions when calm

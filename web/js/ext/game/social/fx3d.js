@@ -285,6 +285,25 @@ export function createLivingFx3d(scene) {
     }
   }
 
+  function spawnHitSpark(x, y, z, heavy = false) {
+    const count = heavy ? 8 : 5;
+    for (let i = 0; i < count; i++) {
+      const a = (i * Math.PI * 2) / count + (Math.random() - 0.5) * 0.5;
+      const sp = (heavy ? 3.2 : 2.1) + Math.random() * 1.6;
+      spawnParticle({
+        x, y: y + 1.15, z,
+        vx: Math.cos(a) * sp,
+        vy: 1.0 + Math.random() * 2.2,
+        vz: Math.sin(a) * sp,
+        color: i % 2 === 0 ? 0xffe066 : 0xffffff,
+        maxAge: 0.24,
+        s0: heavy ? 0.28 : 0.20,
+        s1: 0.04,
+        op: 0.95,
+      });
+    }
+  }
+
   function update(dt = 0.016, now = performance.now()) {
     // Chatter float & fade
     for (let i = chatters.length - 1; i >= 0; i--) {
@@ -405,6 +424,7 @@ export function createLivingFx3d(scene) {
     spawnFling,
     updateVehicleFx,
     spawnExplosion,
+    spawnHitSpark,
     update,
     dispose,
   };

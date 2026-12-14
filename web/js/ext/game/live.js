@@ -20,12 +20,12 @@ import { graphFor } from "../../core/simworker.js";
 import { DT as SIM_DT } from "../../core/sim.js";
 import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS, toYaw } from "./drive/vehicle.js";
-import { VEH } from "../street/mix.js";
+import { angDiff, hashStr as hash } from "../../core/util.js";
+import { VEH, agentPaint } from "../street/mix.js";
 import { VEHICLE_SPECS } from "./drive/specs.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
-import { playerLayer } from "./pose.js";
-import { hashStr as hash } from "../../core/util.js";
+import { playerLayer, npcLayer } from "./pose.js";
 const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
@@ -100,11 +100,15 @@ export function lookChar(code) {
 
 export function createLive(S) {
   let life = null, vehmix = null, schools = null, places = null;
-  let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], docked = [], parkedAt = null, mine = null, members = new Map();
+  let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], docked = [], parkedAt = null, mine = null, members = new Map(), dynamicMembers = new Map();
   const FAR = 150, DRAW_R = 450, nearAgents = [];
   const shown = new Map(); // parked id → {obj, kind}
-  const pools = new Map(); // kind → [vehicle objects]
-  let car = null, world = null, C = null, gen = 0, npcOverrides = null;
+  const pools = new Map(); // poolKey → [vehicle objects]
+  const heroTraffic = new Map(); // agent id → { id, kind, variant, paint, vehObj, rider, ... }
+  const heroVehPool = new Map(); // `${kind}|${variant}|${paint}` → [vehObj]
+  const heroRiderPool = new Map(); // `${char}|${hat}` → [Character]
+  const liveTrafficIds = new Set();
+  let car = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
 
   /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
@@ -130,7 +134,7 @@ export function createLive(S) {
     if (!(await init()) || my !== gen) return;
     if (docked.length) drawParked();
     const isClean = charQuality() === "clean";
-    crowd = new Crowd(w.scene, { near: isClean ? 10 : 28, nearR: isClean ? 30 : 45, farR: FAR, frames: 8, lod2R: 70, shadows: true,
+    crowd = new Crowd(w.scene, { near: isClean ? 12 : 36, nearR: isClean ? 30 : 48, farR: FAR, frames: 8, lod2R: 70, shadows: true,
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -159,15 +163,29 @@ export function createLive(S) {
       warm();
     });
   }
+  function clearHeroTraffic() {
+    for (const e of heroTraffic.values()) {
+      e.rider?.dispose?.();
+      e.vehObj?.dispose?.();
+    }
+    heroTraffic.clear();
+    for (const list of heroVehPool.values()) for (const v of list) v.dispose?.();
+    for (const list of heroRiderPool.values()) for (const r of list) r.dispose?.();
+    heroVehPool.clear();
+    heroRiderPool.clear();
+    liveTrafficIds.clear();
+    world?.setLiveTrafficIds?.(null);
+  }
   function drop() {
     gen++;
+    clearHeroTraffic();
     life?.dispose(); life = null;
-    crowd?.dispose(); crowd = null; members.clear();
+    crowd?.dispose(); crowd = null; members.clear(); dynamicMembers.clear();
     for (const s of shown.values()) s.obj.dispose();
     for (const list of pools.values()) for (const o of list) o.dispose();
     shown.clear(); pools.clear();
     if (car) { car.v.dispose(); car = null; }
-    sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear();
+    sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
     world = null; C = null; // (the released scene is not kept alive by these closures: mode.release)
   }
@@ -220,7 +238,9 @@ export function createLive(S) {
     if (sim) {
       // (the ridden body grown by how far it moves in one of the sim's fixed steps: the sim sees it only at its steps, and a
       // bicycle backing off a bump drove into a motorbike's path between two of them)
-      const obst = [car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 }, ...(world.crossers?.() || [])]; // (and the walkers on a zebra)
+      const baseObst = car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: Math.max(KINDS[car.st.kind].r, BODY_L / 2) + Math.abs(car.st.v) * SIM_DT } : { x: S.px, y: S.py, v: 0, r: 0.6 };
+      const extraObst = extraObstaclesFn ? extraObstaclesFn() : [];
+      const obst = [baseObst, ...(world.crossers?.() || []), ...(Array.isArray(extraObst) ? extraObst : [])];
       sim.advance(Date.now() / 1000, 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       const nowMs = Date.now();
@@ -238,6 +258,7 @@ export function createLive(S) {
         if (mine) parked.push(mine);
       } // (the player's own bike stays where it was left) // (sized by the catalog, on the ground no trunk, post, shop row or life group holds)
       drawParked();
+      syncHeroTraffic(dt);
     }
     // locals: positions from world.js, figures by persona
     const list = world.walkers(clock);
@@ -254,42 +275,164 @@ export function createLive(S) {
       if (ov) {
         m.x = ov.x; m.y = world.surface(ov.x, ov.y) + (ov.z || 0); m.z = -ov.y;
         m.yaw = ov.yaw ?? (w.h + Math.PI / 2); m.speed = ov.speed ?? 0; m.clip = ov.clip ?? null;
+        m.living = ov.living || null; m.priority = !!ov.priority; m.baton = !!ov.baton; m.pose = ov.pose || null;
+        m._px = ov.x; m._py = ov.y;
       } else {
-        m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = w.clip || null;
+        let spd = w.v;
+        if (dt > 0.004 && m._px != null) {
+          const dispSpd = Math.hypot(w.x - m._px, w.y - m._py) / dt;
+          if (dispSpd < 0.25 && spd > 0.4) spd = dispSpd;
+        }
+        m._px = w.x; m._py = w.y;
+        m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = spd; m.clip = w.clip || null;
+        m.living = null; m.priority = false; m.baton = false; m.pose = null;
       }
       ws.push(w);
     }
     life?.update(S.px, S.py, S);
     crowd.update(dt, eye);
-    for (const [idx, m] of members) {
-      if (!m.c?.object) continue;
-      const ov = npcOverrides?.get(`npc_${idx}`) || npcOverrides?.get(idx);
-      const tgt = ov?.down ? 1 : 0;
-      m._downW = (m._downW || 0) + (tgt - (m._downW || 0)) * Math.min(1, dt * 12);
-      const obj = m.c.object;
-      if (m._downW > 1e-3) {
-        obj.rotation.order = "YXZ";
-        obj.rotation.set(-Math.PI * 0.45 * m._downW, m.ry ?? m.yaw, 0.14 * m._downW);
-        obj.position.y += 0.14 * m._downW;
-      } else if (ov?.attackT > 0) {
-        obj.rotation.order = "YXZ";
-        obj.rotation.set(0.22 * Math.sin(ov.attackT * Math.PI), m.ry ?? m.yaw, 0);
-      } else if (obj.rotation.x || obj.rotation.z) {
-        obj.rotation.set(0, m.ry ?? m.yaw, 0);
+    S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
+  }
+  function releaseHeroEntry(e) {
+    if (e.rider) {
+      e.rider.layer = null;
+      if (e.rider.undo) { for (const [o, q, y] of e.rider.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } e.rider.undo = null; }
+      e.rider.object.removeFromParent();
+      const rk = `${e.riderChar}|${e.riderHat || ""}`;
+      (heroRiderPool.get(rk) || heroRiderPool.set(rk, []).get(rk)).push(e.rider);
+    }
+    if (e.vehObj) {
+      e.vehObj.object.removeFromParent();
+      const vk = `${e.kind}|${e.variant || ""}|${e.paint || ""}`;
+      (heroVehPool.get(vk) || heroVehPool.set(vk, []).get(vk)).push(e.vehObj);
+    }
+  }
+  function syncHeroTraffic(dt) {
+    if (!world || !vehicleIds().length) return;
+    const isClean = charQuality() === "clean";
+    const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 6 : 14;
+    const cands = [];
+    for (const a of nearAgents) {
+      if (hiddenAgents.has(a.id) || (a.alpha || 1) <= 0.02) continue;
+      const d = Math.hypot(a.x - S.px, a.y - S.py);
+      const keep = heroTraffic.has(a.id) ? d <= rExit : d <= rEnter;
+      if (!keep) continue;
+      const info = mapTrafficVehicle(a);
+      if (!info.heroOk || !vehicleIds().includes(info.kind)) continue;
+      cands.push({ a, d, info });
+    }
+    cands.sort((x, y) => x.d - y.d);
+    if (cands.length > cap) cands.length = cap;
+    const want = new Set(cands.map((c) => c.a.id));
+    for (const [id, e] of heroTraffic) {
+      if (!want.has(id)) {
+        releaseHeroEntry(e);
+        heroTraffic.delete(id);
       }
     }
-    S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
+    liveTrafficIds.clear();
+    const safeDt = Math.max(dt || 0.016, 1e-3);
+    for (const { a, info } of cands) {
+      let e = heroTraffic.get(a.id);
+      if (!e || e.kind !== info.kind || e.variant !== info.variant || e.paint !== info.paint) {
+        if (e) { releaseHeroEntry(e); heroTraffic.delete(a.id); }
+        const vk = `${info.kind}|${info.variant || ""}|${info.paint || ""}`;
+        const vehObj = heroVehPool.get(vk)?.pop() || vehicle(info.kind, { paint: info.paint, variant: info.variant });
+        if (!vehObj) continue;
+        let rider = null;
+        if (info.riderChar) {
+          const rk = `${info.riderChar}|${info.riderHat || ""}`;
+          rider = heroRiderPool.get(rk)?.pop() || character(info.riderChar, { lod: 1, paints: [info.riderShirt, "#2f3a4f"], hat: info.riderHat });
+          if (rider) {
+            rider.paints(info.riderShirt, "#2f3a4f");
+            mount(rider, vehObj);
+          }
+        }
+        vehObj.object.rotation.order = "YXZ";
+        world.scene.add(vehObj.object);
+        e = { id: a.id, kind: info.kind, variant: info.variant, paint: info.paint, riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt, vehObj, rider, prevH: a.h, steer: 0, idleLean: 0 };
+        heroTraffic.set(a.id, e);
+      }
+      if (!e.vehObj.object.parent) world.scene.add(e.vehObj.object);
+      const al = Math.max(0, Math.min(1, a.alpha ?? 1));
+      const f = al < 1 ? al * al * (3 - 2 * al) : 1;
+      e.vehObj.object.position.set(a.x, ground(a.x, a.y) - (1 - f) * 0.6, -a.y);
+      e.vehObj.object.scale.setScalar(f);
+      const dh = angDiff(e.prevH, a.h);
+      e.prevH = a.h;
+      const tgtSteer = Math.max(-0.45, Math.min(0.45, (dh / safeDt) * 0.35));
+      e.steer += (tgtSteer - e.steer) * Math.min(1, dt * 10);
+      const spd = a.v || 0;
+      const isTwo = e.kind === "scooter" || e.kind === "underbone" || e.kind === "bicycle";
+      const stopped = isTwo && Math.abs(spd) < 0.45;
+      e.idleLean += ((stopped ? -0.105 : 0) - e.idleLean) * Math.min(1, dt * 8);
+      e.vehObj.object.rotation.set(0, a.h + Math.PI / 2, e.idleLean);
+      e.vehObj.update(dt, spd, e.steer);
+      if (e.rider) {
+        e.rider.layer ??= npcLayer(e.rider, rig());
+        Object.assign(e.rider.layer.st, { pose: "seat", dt, living: { footDown: stopped, vehKind: e.kind, vehSteer: e.steer, vehSpeed: spd } });
+        e.rider.update(dt);
+      }
+      liveTrafficIds.add(a.id);
+    }
+    world.setLiveTrafficIds?.(liveTrafficIds.size ? liveTrafficIds : null);
+  }
+  function upsertDynamicNpc(id, spec) {
+    if (!crowd || !world) return null;
+    let m = dynamicMembers.get(id);
+    if (!m) {
+      m = crowd.add({
+        char: spec.char || "man",
+        paints: spec.paints || null,
+        skin: spec.skin || null,
+        hat: spec.hat,
+        priority: true,
+        baton: !!spec.baton,
+        living: spec.living || null,
+        pose: spec.pose || null,
+        x: spec.x || 0,
+        y: world.surface(spec.x || 0, spec.y || 0) + (spec.z || 0),
+        z: -(spec.y || 0),
+        yaw: spec.yaw ?? 0,
+        speed: spec.speed ?? 0,
+        clip: spec.clip ?? null,
+      });
+      dynamicMembers.set(id, m);
+    } else {
+      m.x = spec.x; m.y = world.surface(spec.x, spec.y) + (spec.z || 0); m.z = -spec.y;
+      m.yaw = spec.yaw ?? m.yaw; m.speed = spec.speed ?? 0; m.clip = spec.clip ?? null;
+      m.living = spec.living || null; m.priority = true; m.baton = !!spec.baton; m.pose = spec.pose || null;
+      if (spec.hat !== undefined) m.hat = spec.hat;
+    }
+    return m;
+  }
+  function removeDynamicNpc(id) {
+    const m = dynamicMembers.get(id);
+    if (!m) return;
+    crowd?.remove(m);
+    dynamicMembers.delete(id);
   }
   function drawParked() {
     const cap = 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
     const keep = new Set(near.map((a) => a[1].id));
-    for (const [id, s] of shown) if (!keep.has(id)) { s.obj.object.removeFromParent(); (pools.get(s.kind) || pools.set(s.kind, []).get(s.kind)).push(s.obj); shown.delete(id); }
+    for (const [id, s] of shown) {
+      if (!keep.has(id)) {
+        s.obj.object.removeFromParent();
+        const pk = `${s.kind}|${s.variant || ""}|${s.paint || ""}`;
+        (pools.get(pk) || pools.set(pk, []).get(pk)).push(s.obj);
+        shown.delete(id);
+      }
+    }
     for (const [, p] of near) {
+      const paint = p.paint || PAINTS[hash(String(p.id)) % PAINTS.length];
+      const variant = p.variant || null;
+      p.paint ||= paint;
       let s = shown.get(p.id);
       if (!s) {
-        const obj = pools.get(p.kind)?.pop() || vehicle(p.kind, { paint: PAINTS[hash(p.id) % PAINTS.length] });
+        const pk = `${p.kind}|${variant || ""}|${paint}`;
+        const obj = pools.get(pk)?.pop() || vehicle(p.kind, { paint, variant });
         if (!obj) continue;
-        s = { obj, kind: p.kind }; shown.set(p.id, s); world.scene.add(obj.object);
+        s = { obj, kind: p.kind, paint, variant }; shown.set(p.id, s); world.scene.add(obj.object);
       }
       const y = KINDS[p.kind]?.watercraft ? (world.water?.(p.x, p.y) ?? world.surface(p.x, p.y)) : world.surface(p.x, p.y);
       s.obj.object.position.set(p.x, y, -p.y); s.obj.object.rotation.set(0, p.h + Math.PI / 2, 0);
@@ -299,30 +442,44 @@ export function createLive(S) {
   // --- vehicles ---------------------------------------------------------------------------------------------------------
   const rideables = () => parked.filter((p) => p.rideable || p === mine);
   const nearVehicle = (x, y) => (car ? null : nearestParked(rideables(), x, y, 4.5));
-  // Find nearest parked vehicle (including own bike `mine`) or slow AI traffic agent for GTA-style mounting/hijacking
-  const mapTrafficKind = (idx) => {
-    const id = VEH[idx]?.id || "scooter";
-    if (id === "bicycle" || id === "xichlo") return id;
-    if (id === "underbone" || id === "sport" || id === "delivery" || id === "cargo") return "underbone";
-    if (id === "scooter" || id === "escooter") return "scooter";
-    if (id === "suv" || id === "mpv" || id === "pickup") return "suv";
-    if (id === "bus" || id === "coach" || id === "boxtruck" || id === "container") return "bus";
-    return "sedan";
-  };
-  function nearAnyVehicle(x, y, maxD = 4.5) {
+  /** Exact visual + drivable mapping from shared traffic sim agent (preserving paint, variant & rider appearance). */
+  function mapTrafficVehicle(agent) {
+    const id = VEH[agent?.kind]?.id || "scooter";
+    const [defPaint, defShirt] = agentPaint(agent?.kind || 0, agent?.id || 0);
+    if (id === "taxi") return { kind: "sedan", variant: "taxi", paint: "#f4f1e8", riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "delivery") return { kind: "underbone", variant: "delivery", paint: defPaint, riderChar: "xeom_driver", riderShirt: "#2f8e4a", riderHat: "hat_helmet", heroOk: true };
+    if (id === "scooter" || id === "escooter") return { kind: "scooter", variant: id, paint: defPaint, riderChar: (agent?.id || 0) % 2 ? "woman" : "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
+    if (id === "underbone" || id === "sport" || id === "cargo") return { kind: "underbone", variant: id, paint: defPaint, riderChar: "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
+    if (id === "bicycle") return { kind: "bicycle", variant: id, paint: defPaint, riderChar: (agent?.id || 0) % 2 ? "woman" : "man", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
+    if (id === "xichlo") return { kind: "xichlo", variant: id, paint: defPaint, riderChar: "rider", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
+    if (id === "sedan" || id === "hatch") return { kind: "sedan", variant: id, paint: defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "suv" || id === "mpv" || id === "pickup") return { kind: "suv", variant: id, paint: defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "bus" || id === "coach") return { kind: "bus", variant: id, paint: id === "bus" ? "#2f7f8f" : defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
+    return { kind: "suv", variant: id, paint: defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: false };
+  }
+  const mapTrafficKind = (idx) => mapTrafficVehicle({ kind: idx, id: 0 }).kind;
+  function nearAnyVehicle(x, y, maxD = 4.5, facingYaw = null) {
     if (car) return null;
-    if (mine && parked.includes(mine) && Math.hypot(mine.x - x, mine.y - y) <= Math.min(2.5, maxD)) {
-      return { kind: "parked", item: mine, vehKind: mine.kind, x: mine.x, y: mine.y };
-    }
-    let best = null, bd = maxD;
+    const scoreOf = (cx, cy, d) => {
+      if (facingYaw == null || d <= 0.4) return d;
+      const b = Math.atan2(cx - x, cy - y);
+      return d + (1 - Math.cos(b - facingYaw)) * 0.35;
+    };
+    let best = null, bs = Infinity;
     for (const p of parked) {
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d < bd) { bd = d; best = { kind: "parked", item: p, vehKind: p.kind, x: p.x, y: p.y }; }
+      if (d < maxD) {
+        const sc = scoreOf(p.x, p.y, d);
+        if (sc < bs) { bs = sc; best = { kind: "parked", item: p, vehKind: p.kind, x: p.x, y: p.y }; }
+      }
     }
     for (const a of nearAgents) {
       if (Math.abs(a.v || 0) > 6.5) continue;
       const d = Math.hypot(a.x - x, a.y - y);
-      if (d < bd) { bd = d; best = { kind: "traffic", item: a, vehKind: mapTrafficKind(a.kind), x: a.x, y: a.y }; }
+      if (d < maxD) {
+        const sc = scoreOf(a.x, a.y, d);
+        if (sc < bs) { bs = sc; best = { kind: "traffic", item: a, vehKind: mapTrafficKind(a.kind), x: a.x, y: a.y }; }
+      }
     }
     return best;
   }
@@ -339,10 +496,12 @@ export function createLive(S) {
     const di = docked.indexOf(p);
     if (di >= 0) docked.splice(di, 1);
     const s = shown.get(p.id);
+    const paint = p.paint || s?.paint || PAINTS[hash(String(p.id)) % PAINTS.length];
+    const variant = p.variant ?? s?.variant ?? null;
     const hasModel = (k) => vehicleIds().includes(k);
     const isBoat = !!KINDS[p.kind]?.watercraft;
     const visualKind = hasModel(p.kind) ? p.kind : (isBoat ? null : (KINDS[p.kind]?.bike ? "bicycle" : "sedan"));
-    const obj = s?.obj || (visualKind ? vehicle(visualKind, { paint: PAINTS[hash(p.id) % PAINTS.length] }) : null);
+    const obj = s?.obj || (visualKind ? vehicle(visualKind, { paint, variant }) : null);
     if (!obj) {
       parked.push(p);
       if (di >= 0) docked.push(p);
@@ -353,27 +512,113 @@ export function createLive(S) {
     if (!s) world.scene.add(obj.object);
     obj.object.rotation.order = "YXZ";
     mount(c, obj); me.userData.seated = true;
-    car = { st, v: obj, mine: p.mine, rideable: !!p.rideable, docked: di >= 0, living: !!opts.living, id: p.id || `p_${Date.now()}` };
+    car = { st, v: obj, riderObj: me, mine: p.mine, rideable: !!p.rideable, docked: di >= 0, living: !!opts.living, id: p.id || `p_${Date.now()}`, paint, variant };
     place();
     return true;
   }
-  /** Hijack a nearby AI traffic agent's vehicle: hides the rail agent and spawns a drivable instance. */
-  function hijackTraffic(agent, me) {
-    const c = me?.userData.char;
-    if (!c || !agent || car) return null;
-    const kind = mapTrafficKind(agent.kind);
-    const visualKind = vehicleIds().includes(kind) ? kind : (KINDS[kind]?.bike ? "bicycle" : "sedan");
-    const obj = vehicle(visualKind, { paint: PAINTS[hash(String(agent.id)) % PAINTS.length] });
-    if (!obj) return null;
-    world.scene.add(obj.object);
-    obj.object.rotation.order = "YXZ";
-    const st = attachLivingState(createVehicle(kind, agent.x, agent.y, agent.h));
-    st.v = Math.min(4, Math.abs(agent.v || 0));
-    mount(c, obj); me.userData.seated = true;
+  /** Phase 1 of GTA carjacking: freeze/detach exact hero traffic vehicle + seated driver without model or paint swap. */
+  function beginHijackTraffic(agent) {
+    if (!agent || car || !world) return null;
     hiddenAgents.set(agent.id, Date.now() + 60000);
-    car = { st, v: obj, mine: false, rideable: true, docked: false, living: true, id: `ai_${agent.id}` };
+    const info = mapTrafficVehicle(agent);
+    const visualKind = vehicleIds().includes(info.kind) ? info.kind : (KINDS[info.kind]?.bike ? "bicycle" : "sedan");
+    const activeHero = heroTraffic.get(agent.id);
+    let vehObj = null, driverChar = null;
+    if (activeHero && activeHero.vehObj) {
+      heroTraffic.delete(agent.id);
+      liveTrafficIds.delete(agent.id);
+      world.setLiveTrafficIds?.(liveTrafficIds.size ? liveTrafficIds : null);
+      vehObj = activeHero.vehObj;
+      driverChar = activeHero.rider;
+      if (driverChar) {
+        driverChar.layer = null;
+        if (driverChar.undo) { for (const [o, q, y] of driverChar.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } driverChar.undo = null; }
+      }
+      vehObj.object.scale.setScalar(1);
+    } else {
+      vehObj = vehicle(visualKind, { paint: info.paint, variant: info.variant });
+      if (!vehObj) return null;
+      vehObj.object.rotation.order = "YXZ";
+      vehObj.object.position.set(agent.x, ground(agent.x, agent.y), -agent.y);
+      vehObj.object.rotation.set(0, agent.h + Math.PI / 2, 0);
+      world.scene.add(vehObj.object);
+      if (info.riderChar) {
+        driverChar = character(info.riderChar, { lod: 1, paints: [info.riderShirt, "#2f3a4f"], hat: info.riderHat });
+        if (driverChar) { mount(driverChar, vehObj); driverChar.update(0); }
+      }
+    }
+    vehObj.object.rotation.z = 0;
+    return {
+      id: agent.id,
+      agent,
+      vehObj,
+      driverChar,
+      kind: info.kind,
+      visualKind,
+      paint: info.paint,
+      variant: info.variant,
+      riderChar: info.riderChar || "man",
+      riderPaints: [info.riderShirt, "#2f3a4f"],
+      riderHat: info.riderHat,
+      x: agent.x,
+      y: agent.y,
+      h: agent.h,
+      v: agent.v || 0,
+      isBike: !!KINDS[info.kind]?.bike,
+      canceled: false,
+    };
+  }
+  /** Phase 2: yank driver out onto the street and hand over their exact appearance for a dynamic Crowd NPC. */
+  function ejectStagedDriver(staged) {
+    if (!staged) return null;
+    if (staged.driverChar) {
+      staged.driverChar.dispose?.();
+      staged.driverChar = null;
+    }
+    const sideDist = staged.isBike ? 0.95 : 1.35;
+    const ex = staged.x + Math.sin(staged.h) * sideDist;
+    const ey = staged.y - Math.cos(staged.h) * sideDist;
+    return {
+      x: ex,
+      y: ey,
+      yaw: staged.h + Math.PI / 2,
+      char: staged.riderChar,
+      paints: staged.riderPaints,
+      hat: staged.riderHat,
+    };
+  }
+  /** Phase 3: mount player onto the exact staged vehicle with zero swap or reset. */
+  function completeHijackMount(staged, me, opts = {}) {
+    if (!staged || staged.canceled || !me?.userData?.char || car) {
+      cancelHijack(staged);
+      return null;
+    }
+    if (staged.driverChar) ejectStagedDriver(staged);
+    const st = attachLivingState(createVehicle(staged.kind, staged.x, staged.y, staged.h));
+    st.v = 0;
+    mount(me.userData.char, staged.vehObj);
+    me.userData.seated = true;
+    car = {
+      st, v: staged.vehObj, riderObj: me, mine: false, rideable: true, docked: false, living: opts.living !== false,
+      id: `ai_${staged.id}`, paint: staged.paint, variant: staged.variant,
+    };
     place();
-    return { car, kind, agent };
+    return { car, kind: staged.kind, agent: staged.agent };
+  }
+  function cancelHijack(staged) {
+    if (!staged || staged.canceled) return;
+    staged.canceled = true;
+    staged.driverChar?.dispose?.();
+    staged.vehObj?.dispose?.();
+    staged.driverChar = null;
+  }
+  /** Immediate traffic hijack helper wrapping begin + eject + mount (preserves exact paint & variant). */
+  function hijackTraffic(agent, me) {
+    const staged = beginHijackTraffic(agent);
+    if (!staged) return null;
+    const drv = ejectStagedDriver(staged);
+    const mounted = completeHijackMount(staged, me, { living: true });
+    return mounted ? { ...mounted, driver: drv } : null;
   }
   /** Eject or bail out from the current vehicle at ANY speed (keeps damaged vehicle parked on the street). */
   function eject(me) {
@@ -388,7 +633,7 @@ export function createLive(S) {
       const cy = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
       if (!hitFn || !hitFn(cx, cy, 0.4)) { ex = cx; ey = cy; break; }
     }
-    const pk = { id: wasMine ? "mine" : vid, kind: st.kind, x: st.x, y: st.y, h: st.h, mine: wasMine, rideable: car.rideable, docked: car.docked, health: st.health };
+    const pk = { id: wasMine ? "mine" : vid, kind: st.kind, x: st.x, y: st.y, h: st.h, mine: wasMine, rideable: car.rideable, docked: car.docked, health: st.health, paint: car.paint, variant: car.variant };
     parked.push(pk);
     if (wasMine) mine = pk;
     if (car.docked) docked.push(pk);
@@ -425,6 +670,7 @@ export function createLive(S) {
     const out = exitParked(parked, st, isBoat ? ((x, y, r) => world.block.hit(x, y, r) || !!world.space?.wet?.(x, y)) : world.block.hit);
     if (!out) return null;
     const parkedEntry = parked[parked.length - 1];
+    Object.assign(parkedEntry, { paint: car.paint, variant: car.variant });
     if (car.mine) { mine = parkedEntry; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
     else if (car.rideable) { parkedEntry.rideable = true; if (car.docked) docked.push(parkedEntry); }
     if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
@@ -444,8 +690,14 @@ export function createLive(S) {
     const st = car.st, o = car.v.object, K = KINDS[st.kind], dyn = st.dyn;
     ride.x = st.x; ride.y = st.y; ride.h = st.h; world.setRide?.(ride);
     const baseY = gy ?? (K.watercraft ? (world.water?.(st.x, st.y) ?? ground(st.x, st.y)) : ground(st.x, st.y));
+    const idleBikeLean = K.bike ? ((st._idleLean ??= 0) + (((Math.abs(st.v || 0) < 0.45 ? -0.105 : 0) - (st._idleLean || 0)) * 0.18)) : 0;
+    if (K.bike) st._idleLean = idleBikeLean;
     o.position.set(st.x, baseY + (st.bob || 0), -st.y);
-    o.rotation.set(-(dyn?.pitch || 0), st.h + Math.PI / 2, (K.bike ? st.lean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0));
+    o.rotation.set(-(dyn?.pitch || 0), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0));
+    if (car.riderObj?.userData?.seated) {
+      if (car.riderObj.position.lengthSq() > 1e-6) car.riderObj.position.set(0, 0, 0);
+      car.riderObj.quaternion.identity();
+    }
   }
   let ground = (x, y) => world.surface(x, y); // (world.js surface: on the carriageway, the kerb or the sidewalk as drawn)
   /** One driving step (input from vehicle.keyInput / touchInput) → events. */
@@ -481,12 +733,16 @@ export function createLive(S) {
   }
   function setQuality(q) {
     if (!crowd?.o) return;
-    crowd.o.near = q === "clean" ? 10 : 28;
-    crowd.o.nearR = q === "clean" ? 30 : 45;
+    crowd.o.near = q === "clean" ? 12 : 36;
+    crowd.o.nearR = q === "clean" ? 30 : 48;
   }
   return {
-    init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, getOn, hijackTraffic, eject, callBike, myBike, getOff, remount, drive, setQuality,
+    init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,
+    beginHijackTraffic, ejectStagedDriver, completeHijackMount, cancelHijack, hijackTraffic,
+    eject, callBike, myBike, getOff, remount, drive, setQuality,
+    upsertDynamicNpc, removeDynamicNpc,
     setNpcOverrides(m) { npcOverrides = m; },
+    setExtraObstacles(fn) { extraObstaclesFn = fn; },
     get car() { return car; }, get parked() { return parked; }, get nearAgents() { return nearAgents; },
     get members() { return members; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
     get life() { return life; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),

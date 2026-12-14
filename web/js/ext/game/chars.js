@@ -18,7 +18,7 @@
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
-  AnimationMixer, BufferAttribute, BufferGeometry, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
+  AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
@@ -31,6 +31,7 @@ import { gunzip } from "../../app/worldbin.js";
 import { preserveGm } from "./detail/mask.js";
 import { angDiff, free, turnTo } from "../../core/util.js";
 import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { npcLayer } from "./pose.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -391,7 +392,7 @@ function ingest(lb, p) {
 }
 
 /** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
-export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "vehicles"]; // (lod1*: tools/chars_split.py)
+export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "people-lod1j", "vehicles"]; // (lod1*: tools/chars_split.py)
 /** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
 export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
 
@@ -549,7 +550,7 @@ class Character {
     this.skin = o.skin || s.skin;
     this.paints(...(o.paints || s.paints));
     this.mixer = new AnimationMixer(this.object);
-    this.actions = new Map(); this.current = null; this.name = null; this.propObjs = new Map();
+    this.actions = new Map(); this.current = null; this.name = null; this.propObjs = new Map(); this.forcedProps = new Set();
     if (this.hat) this.showProps(null);
     live.add(this);
   }
@@ -605,6 +606,13 @@ class Character {
   /** A hat prop id (manifest `hats` or the character's own) or null. */
   setHat(id) { this.hat = id || null; this.showProps(this.name); this.layers(); }
 
+  /** Force-show or clear an extra prop id (such as `prop_baton` on active police) over clip props. */
+  setForcedProp(id, on) {
+    if (on) { if (this.forcedProps.has(id)) return; this.forcedProps.add(id); }
+    else { if (!this.forcedProps.has(id)) return; this.forcedProps.delete(id); }
+    this.showProps(this.name);
+  }
+
   action(name) {
     let a = this.actions.get(name);
     if (!a) {
@@ -645,7 +653,7 @@ class Character {
    * (feet planted at any speed, through starts, stops and walk ↔ run). From another clip it cross-fades in `fade` s. */
   move(speed, fade = 0.25) {
     const enter = !this.mix;
-    this.gv = speed;
+    this.gv = Number.isFinite(speed) ? speed : 0;
     if (enter) { // (from a pose clip or nothing: that one fades out, the gait set fades in)
       if (this.current) { if (fade > 0) fadeTo(this.current, fade, 0); else this.current.stop(); }
       this.mix = new Set(); this.gk = null; this.fadeIn = this.current && fade > 0 ? fade : 0;
@@ -686,7 +694,7 @@ class Character {
   setPhase(p) { this.phase0 = p; if (this.mix) for (const a of this.mix) { const c = a.getClip(); if (L.m.clips[c.name].speed) a.time = p * c.duration; } }
 
   showProps(name) {
-    const c = name ? L.m.clips[name] : {}, want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : [])]);
+    const c = name ? L.m.clips[name] : {}, want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : []), ...(this.forcedProps || [])]);
     if (this.hat) want.add(this.hat);
     for (const p of want) {
       if (this.propObjs.has(p)) continue;
@@ -772,6 +780,7 @@ class Character {
 
   dispose() {
     this.face(false);
+    this.forcedProps?.clear();
     live.delete(this);
     this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.object);
     this.mesh.skeleton?.dispose(); // its bone texture (one per figure on the GPU; tools/perf_heap.py saw them pile up per scene)
@@ -802,6 +811,44 @@ export const rig = () => L?.m.rig;
  * steering wheel), seats: {seat, seat2}, update(dt, speed, steerAngle), dispose()}. Speed in m/s along +z; steerAngle
  * in radians, positive = left (+x). Bike lean is the caller's (object.rotation.z).
  */
+let varCache = null;
+function attachVehicleVariant(object, id, variant) {
+  if (!variant) return;
+  if (!varCache) {
+    const taxiGeo = new BoxGeometry(0.46, 0.14, 0.22);
+    const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
+    const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
+    const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
+    varCache = {
+      taxiGeo, delivGeo, lidGeo, barGeo,
+      taxiMat: new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }),
+      delivMat: new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }),
+      lidMat: new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }),
+      barR: new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0x550808, roughness: 0.3 }),
+      barB: new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x082255, roughness: 0.3 }),
+    };
+  }
+  if (variant === "taxi" && id === "sedan") {
+    const sign = new Mesh(varCache.taxiGeo, varCache.taxiMat);
+    sign.name = "_var_taxi"; sign.position.set(0, 1.54, 0.14); sign.castShadow = true;
+    object.add(sign);
+  } else if (variant === "delivery" && (id === "underbone" || id === "scooter")) {
+    const box = new Mesh(varCache.delivGeo, varCache.delivMat);
+    box.name = "_var_delivery"; box.position.set(0, 0.96, -0.58); box.castShadow = true;
+    const lid = new Mesh(varCache.lidGeo, varCache.lidMat);
+    lid.position.set(0, 0.18, 0);
+    box.add(lid);
+    object.add(box);
+  } else if (variant === "police" && (id === "sedan" || id === "suv")) {
+    const y = id === "suv" ? 1.80 : 1.53;
+    const g = new Group(); g.name = "_var_police"; g.position.set(0, y, 0.12);
+    const l = new Mesh(varCache.barGeo, varCache.barR); l.position.x = -0.17;
+    const r = new Mesh(varCache.barGeo, varCache.barB); r.position.x = 0.17;
+    g.add(l, r);
+    object.add(g);
+  }
+}
+
 export function vehicle(id, o = {}) {
   if (!L) return null;
   const spec = L.m.vehicles[id], object = L.vehicles.get(id).clone(true), paint = o.paint || spec.paint;
@@ -810,6 +857,7 @@ export function vehicle(id, o = {}) {
     if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
     n.material = /_glass$/.test(n.name) ? L.glass : L.veh;
   });
+  attachVehicleVariant(object, id, o.variant);
   const get = (k) => object.getObjectByName(`${id}_${k}`);
   const steer = spec.steer ? get("steer") : null, steering = spec.steering ? get("steering") : null;
   const wheels = spec.wheels.map((w) => {
@@ -1258,7 +1306,7 @@ export class Crowd {
   }
 
   add(m) {
-    const h = { char: "man", paints: null, skin: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m };
+    const h = { char: "man", paints: null, skin: null, hat: undefined, living: null, priority: false, baton: false, pose: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m };
     h.paints ||= L.m.characters[h.char].paints;
     h.skin ||= L.m.characters[h.char].skin;
     this.members.add(h);
@@ -1269,6 +1317,11 @@ export class Crowd {
 
   release(h) {
     if (!h.c) return;
+    if (h.c.undo) { for (const [o, q, y] of h.c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } h.c.undo = null; }
+    h.c.layer = null;
+    h.c.setForcedProp("prop_baton", false);
+    h.c.object.rotation.set(0, 0, 0);
+    h.c.setHat(L.m.characters[h.char].hat);
     h.c.face(false);
     h.c.object.removeFromParent();
     (this.pool.get(h.char) || this.pool.set(h.char, []).get(h.char)).push(h.c);
@@ -1358,7 +1411,10 @@ export class Crowd {
     }
     // near: the closest ones (a little stickier for those already animated, so the boundary does not flicker)
     // (a member's LOD0 streams in on approach, loadChar: until it is in, the member stays a LOD1 batch)
-    const cand = list.filter((h) => h.d < nearR * (h.c ? 1.1 : 1) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false))).sort((a, b) => a.d - (a.c ? 2 : 0) - (b.d - (b.c ? 2 : 0)));
+    const prio = (x) => (x.priority || x.living ? -100 : 0);
+    const cand = list
+      .filter((h) => h.d < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false)))
+      .sort((a, b) => (a.d + prio(a) - (a.c ? 2 : 0)) - (b.d + prio(b) - (b.c ? 2 : 0)));
     const nearSet = new Set(cand.slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;
@@ -1369,11 +1425,22 @@ export class Crowd {
     for (const h of list) {
       if (nearSet.has(h)) {
         let fresh = false;
-        if (!h.c) { h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {}); h.c.paints(...h.paints, h.skin); h.c.name = null; fresh = true; }
+        if (!h.c) {
+          h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {});
+          h.c.paints(...h.paints, h.skin);
+          h.c.setHat(h.hat === undefined ? L.m.characters[h.char].hat : h.hat);
+          h.c.name = null;
+          fresh = true;
+        } else if (h.hat !== undefined && h.c.hat !== (h.hat || null)) {
+          h.c.setHat(h.hat);
+        }
         const c = h.c;
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.ry, 0);
         c.face(h.d < (this.o.faceR ?? 6));
+        c.layer = h.living ? (c._npcLay ??= npcLayer(c, rig())) : null;
+        if (c.layer) Object.assign(c.layer.st, { living: h.living, pose: h.pose || null, dt });
+        c.setForcedProp("prop_baton", !!h.baton);
         if (h.clip) {
           const a = c.play(h.name, fresh ? 0 : 0.25);
           a.timeScale = h.ts;

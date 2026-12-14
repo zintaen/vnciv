@@ -57,6 +57,11 @@ export const CHATTER = Object.freeze({
     central: ["Mời về trụ sở uống trà tâm sự!", "Lần sau đi đứng đàng hoàng nghe!"],
     south: ["Mời về phường uống trà đá giải nhiệt!", "Nghỉ mệt chút trên phường rồi về nha!"],
   },
+  horn_startle: {
+    north: ["Bấm còi giật hết cả mình!", "Từ từ thôi bác ơi, để em tránh!"],
+    central: ["Ui chao bấm chi mà to rứa!", "Từ từ chút mô, em nép vô liền!"],
+    south: ["Bấm còi hết hồn luôn trời ơi!", "Đi từ từ thôi bác tài ơi, em né nè!"],
+  },
   rain_react: {
     north: ["Mưa bất chợt quá, bung ô thôi!", "Trú tạm mái hiên đã bà con ơi!"],
     central: ["Mưa rào tới rồi, kiếm chỗ núp thôi!", "Ướt hết cả áo dài rồi nè!"],

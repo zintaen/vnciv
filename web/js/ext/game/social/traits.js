@@ -6,6 +6,7 @@ export const ROLES = Object.freeze([
   "xe_om", "tra_da", "bao_ve", "thanh_nien", "hoc_sinh", "cong_nhan",
   "du_khach", "cong_an", "dan_phong", "cu_gia", "hang_rong", "van_phong",
 ]);
+const CIVILIAN_ROLES = ROLES.filter((r) => r !== "cong_an" && r !== "dan_phong");
 
 const JOB_ROLE_MAP = {
   pupil: "hoc_sinh",
@@ -30,9 +31,9 @@ export function deriveSocialProfile(personaOrSeed, { region = "north", roleOverr
 
   let role = roleOverride && ROLES.includes(roleOverride) ? roleOverride : null;
   if (!role && isObj && personaOrSeed.job && JOB_ROLE_MAP[personaOrSeed.job]) {
-    role = r() < 0.72 ? JOB_ROLE_MAP[personaOrSeed.job] : ROLES[Math.floor(r() * (ROLES.length - 1))];
+    role = r() < 0.72 ? JOB_ROLE_MAP[personaOrSeed.job] : CIVILIAN_ROLES[Math.floor(r() * CIVILIAN_ROLES.length)];
   }
-  if (!role) role = ROLES[Math.floor(r() * ROLES.length)];
+  if (!role) role = CIVILIAN_ROLES[Math.floor(r() * CIVILIAN_ROLES.length)];
 
   let bravery = 0.2 + r() * 0.65;
   let temper = 0.15 + r() * 0.7;

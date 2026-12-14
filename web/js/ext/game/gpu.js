@@ -697,7 +697,7 @@ function build(m, one = false) {
           const ab = focus.sub(eye), L = length(ab), d = ab.div(max(L, 0.001)), tp = dot(positionWorld.sub(eye), d);
           const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), smoothstep(tp.mul(0.1).add(3.6), tp.mul(0.08).add(2.6), length(positionWorld.sub(eye).sub(d.mul(tp)))), float(0));
           const over = select(positionWorld.y.greaterThan(eye.y.sub(0.5)), float(1).sub(smoothstep(7.0, 8.5, length(positionWorld.xz.sub(eye.xz)))), float(0));
-          const gone = max(max(float(1).sub(smoothstep(2.5, 5.0, distance(positionWorld, eye))), line), over);
+          const gone = max(max(float(1).sub(smoothstep(3.4, 4.9, distance(positionWorld, eye))), line), over);
           const ign = interleavedGradientNoise(screenCoordinate.xy);
           const isLeafOrPlant = leafFlag.greaterThan(0.5).or(plantFlag.greaterThan(0.5));
           keep.assign(keep.and(not(isLeafOrPlant.and(gone.greaterThan(ign)))));

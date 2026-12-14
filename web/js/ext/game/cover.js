@@ -801,16 +801,38 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     /** A finer ground tile came in (stream.js build; map units x0, y0, side): mark overlapping chunks dirty where the
      *  player stands (an idle game sends no update), only when it lies under the plants' or the terraces' ring. */
     again(x0, y0, side) {
-      for (const ch of meadowChunks.values()) ch.dirty = true;
-      lastMeadowEmit = null;
-      if (!want || !ready || dead) return;
+      if (dead) return;
+      if (!want) {
+        if (side == null) {
+          for (const ch of meadowChunks.values()) ch.dirty = true;
+          lastMeadowEmit = null;
+        }
+        return;
+      }
+      const pxW = want[0], pyW = want[1];
       if (side != null) {
-        const px = mX(want[0], want[1]), py = mY(want[0], want[1]), r = (Math.max(R(), tR()) + 50) / M;
+        const px = mX(pxW, pyW), py = mY(pxW, pyW), r = (Math.max(R(), tR(), 36) + 50) / M;
         if (px < x0 - r || px > x0 + side + r || py < y0 - r || py > y0 + side + r) return;
+      }
+      const mPad = MEADOW_CHUNK / M;
+      let mDirty = false;
+      for (const ch of meadowChunks.values()) {
+        if (side == null) { ch.dirty = true; mDirty = true; continue; }
+        const cx = mX((ch.ci + 0.5) * MEADOW_CHUNK, (ch.cj + 0.5) * MEADOW_CHUNK);
+        const cy = mY((ch.ci + 0.5) * MEADOW_CHUNK, (ch.cj + 0.5) * MEADOW_CHUNK);
+        if (cx >= x0 - mPad && cx <= x0 + side + mPad && cy >= y0 - mPad && cy <= y0 + side + mPad) {
+          ch.dirty = true;
+          mDirty = true;
+        }
+      }
+      if (mDirty) lastMeadowEmit = null;
+      if (!ready) {
+        if (mDirty) { api.update(...want); kick?.(); }
+        return;
       }
       memo.clear();
       tAt = null;
-      const Rm = Rmax(), pxW = want[0], pyW = want[1];
+      const Rm = Rmax();
       for (const [key, ch] of coverChunks) {
         if (side == null) {
           const x0 = ch.ci * CHUNK_M, y0 = ch.cj * CHUNK_M;

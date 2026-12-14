@@ -20,6 +20,20 @@ export function readPref(v) {
 const SOFT = /swiftshader|llvmpipe|softpipe|microsoft basic|software|mesa offscreen/i;
 const WEAK = /mali-[24t]|mali-g(31|51|52|57|68)\b|adreno \(tm\) ?[2-5]\d\d|adreno [2-5]\d\d|powervr|sgx|videocore|intel\(r\) (hd|uhd) graphics( [1-6]\d\d)?\b|gma/i;
 
+export const isSoftwareGpu = (gpu = "") => SOFT.test(gpu);
+
+/** Read the active WebGL/WebGPU renderer name string safely. */
+export function rendererName(r) {
+  try {
+    const gl = r?.getContext?.();
+    if (!gl) return "";
+    const ext = gl.getExtension?.("WEBGL_debug_renderer_info");
+    return String(gl.getParameter?.(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+  } catch {
+    return "";
+  }
+}
+
 /**
  * A first guess before any frame: gpu = the WebGL renderer string (WEBGL_debug_renderer_info, may be ""), memory =
  * navigator.deviceMemory (GB, may be undefined), cores = navigator.hardwareConcurrency, phone = the mode's phone flag.

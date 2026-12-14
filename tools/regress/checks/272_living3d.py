@@ -156,7 +156,8 @@ _LIVING_CHECK = r"""(async () => {
 
   // 7. Milestone 1 additions: setLiveTrafficIds, "real" default, dark frosted Display <select>, walkable phoShop heal + reputation, upright idle feet
   const hasLiveTrafficHook = typeof W.setLiveTrafficIds === 'function';
-  const defaultTierReal = G.look?.state?.()?.tier === 'real' && G.gfxPref?.() === 'real';
+  const lookSt = G.look?.state?.();
+  const defaultTierReal = G.gfxPref?.() === 'real' && lookSt?.pref === 'real' && (lookSt?.why === 'software renderer' ? lookSt?.tier === 'clean' : lookSt?.tier === 'real');
   G.panel(true);
   G.renderTab('display');
   const gfxSel = document.querySelector('.gm-set select[name="gfx"]');

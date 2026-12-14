@@ -17,7 +17,7 @@ export const CROUCH = { drop: 0.26, lean: 0.45 };
 /** Wall run: the body's roll (rad) with the feet toward the wall. */
 export const WALL_ROLL = 0.5;
 /** The foot lock: released past `reach` (m, reference size) from the clip's ankle or when coming to rest; after, the offset fades in tau (s). */
-export const LOCK = { reach: 0.12, tau: 0.08 };
+export const LOCK = { reach: 0.3, tau: 0.08 };
 /** s: how fast each part of the layer follows its target. */
 export const LAYER_TAU = 0.12;
 
@@ -558,7 +558,7 @@ export function playerLayer(c, rig) {
     const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
     lastRoot.set(rootX, rootY, rootZ);
     const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
-    const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.15 && idleT > 0.10;
+    const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
     for (const l of legs) {
       l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
       const m = l.m, down = locking && !idleStop && l.A.y <= ground;
@@ -567,7 +567,8 @@ export function playerLayer(c, rig) {
       } else if (m.p) {
         const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
         if (d > maxStretch || (idleT > 0.3 && d > idleReach) || idleStop) {
-          const cl = d > idleReach ? idleReach / d : 1;
+          const releaseReach = idleStop ? 0.12 * scale : idleReach;
+          const cl = d > releaseReach ? releaseReach / d : 1;
           m.off.set(dx * cl, 0, dz * cl);
           m.p = null;
           m.release = true;

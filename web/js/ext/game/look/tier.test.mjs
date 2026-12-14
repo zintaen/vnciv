@@ -1,8 +1,8 @@
 // node web/js/ext/game/look/tier.test.mjs — device tiers and the adaptive quality ladder (look/tier.js).
 import assert from "node:assert/strict";
-import { classify, fromProbe, readPref, median, Adapt } from "./tier.js";
+import { classify, fromProbe, readPref, median, Adapt, isSoftwareGpu } from "./tier.js";
 import { lodLevel, lodBands, lodFade } from "./lod.js";
-import { wear, sync } from "./shade.js";
+import { initialTier, wear, sync } from "./shade.js";
 import { plantMat } from "../assets.js";
 import { BufferAttribute, BufferGeometry, DoubleSide, MeshLambertMaterial, MeshStandardMaterial, Texture } from "../../../vendor/three/three.module.js";
 import { readFileSync } from "node:fs";
@@ -19,6 +19,13 @@ assert.equal(classify({ gpu: "", memory: 2, cores: 8 }).tier, "clean");
 assert.equal(classify({ gpu: "Intel(R) HD Graphics 520" }).tier, "clean");
 assert.equal(classify({ gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)", memory: 8, cores: 8 }).tier, "real");
 assert.equal(classify().tier, "real"); // nothing known: the probe decides
+assert.equal(isSoftwareGpu("Google SwiftShader"), true);
+assert.equal(isSoftwareGpu("ANGLE (Apple, ANGLE Metal Renderer: Apple M2)"), false);
+const mkR = (gpu) => ({ getContext: () => ({ getExtension: () => null, getParameter: () => gpu }) });
+assert.equal(initialTier(mkR("ANGLE (Apple, ANGLE Metal Renderer: Apple M2)"), { pref: "real", explicit: false }), "real");
+assert.equal(initialTier(mkR("Google SwiftShader"), { pref: "real", explicit: false }), "clean");
+assert.equal(initialTier(mkR("Google SwiftShader"), { pref: "real", explicit: true }), "real");
+assert.equal(initialTier(mkR("ANGLE (Apple, ANGLE Metal Renderer: Apple M2)"), { pref: "clean", explicit: true }), "clean");
 
 assert.equal(median([5, 1, 3]), 3); assert.equal(median([4, 1, 3, 2]), 2.5);
 assert.equal(fromProbe(9), "real"); assert.equal(fromProbe(15), "clean");

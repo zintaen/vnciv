@@ -10,6 +10,7 @@ import { ROAD, GROUND, WATER, PARK, WALK, KERB, geo, noiseTex, groundBake, GB, g
 import { PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../../core/space.js";
 import { SURF, surfaced } from "../lmdraw.js";
 import { wear } from "../look/shade.js";
+import { isSoftwareGpu, rendererName } from "../look/tier.js";
 
 register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso, zebraW } = w;
@@ -80,9 +81,26 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   let reflRT = null, reflCam = null, reflW = 0, reflH = 0, lastReflT = -Infinity, inRefl = false, curT = 0;
   const _sz = new Vector2(), _dir = new Vector3(), _tgt = new Vector3(), _lastPos = new Vector3(Infinity, 0, 0), _lastDir = new Vector3();
   const _clipWorld = new Plane(), _clipView = new Plane(), _clipN = new Vector3(0, 1, 0), _domeOrig = new Vector3();
-  const canPlanar = waterMeshes.length > 0 && !w.gpu && renderer?.isWebGLRenderer && typeof WebGLRenderTarget === "function";
+  const softGpu = isSoftwareGpu(rendererName(renderer));
+  const canPlanar = waterMeshes.length > 0 && !w.gpu && !softGpu && renderer?.isWebGLRenderer && typeof WebGLRenderTarget === "function";
+  let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
+  if (canPlanar && !sea) {
+    for (const wm of waterMeshes) {
+      wm.geometry?.computeBoundingBox?.();
+      const bb = wm.geometry?.boundingBox;
+      if (!bb) continue;
+      if (bb.min.x < wMinX) wMinX = bb.min.x;
+      if (bb.max.x > wMaxX) wMaxX = bb.max.x;
+      if (bb.min.z < wMinZ) wMinZ = bb.min.z;
+      if (bb.max.z > wMaxZ) wMaxZ = bb.max.z;
+    }
+  }
   const updatePlanarReflection = () => {
     if (!canPlanar || inRefl || w.lodTier === "clean" || !w.levelsOn) {
+      water.uReflOn.value = 0;
+      return;
+    }
+    if (!sea && wMinX <= wMaxX && (camera.position.x < wMinX - 280 || camera.position.x > wMaxX + 280 || camera.position.z < wMinZ - 280 || camera.position.z > wMaxZ + 280)) {
       water.uReflOn.value = 0;
       return;
     }

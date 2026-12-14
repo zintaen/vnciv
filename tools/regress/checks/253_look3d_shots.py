@@ -16,7 +16,7 @@ from regress.common import *  # noqa: F401,F403
 
 # the clock is pinned (common.py RUN_CLOCK): CI's runs entered at whatever hour they ran, and the scene's first haze,
 # its life and its light follow the hour of entry (the far band was bimodal between runs)
-_SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
+_SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-gfx', 'real')"
 # the page's frames can be held: window.__hold queues the callbacks until __resume()
 HOLD = ("(()=>{const r=requestAnimationFrame.bind(window);let q=[];window.__hold=false;"
         "window.requestAnimationFrame=cb=>{if(window.__hold){q.push(cb);return 0}return r(cb)};"
@@ -112,10 +112,15 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # Shimmer improves across all shots (5.20 → 4.93 street-noon, 4.69 → 2.35 air-noon), skyline fill improves (0.928 →
 # 0.956 noon, 0.908 → 0.944 dusk), and street-dusk ground detail rises +622% (11.8 → 85.2); street-noon/air-noon sharp &
 # contrast reflect real-tier FXAA/GTAO/AgX/puddle smoothing vs un-antialiased clean Lambert. MARGIN is strictly unchanged.
+# Moved with Milestone 2 + CI SW-GL planar reflection skip (half-float HDR bloom removing specular fireflies + foliage
+# bark/leaf roughness floors 0.55/0.44 + SW-GL planar reflection skip): measured across both local REGRESS_SW_GL=1
+# (street-noon sharp 537.6/ground 70.7, air-noon sky [185.3, 6.8]/far [186.8, 9.7], street-dusk sharp 492.5/ground 85.4)
+# and CI ubuntu-24.04-arm (run 49296343908: air-noon sky [178.1, 15.4]/far [191.1, 6.5]), taking the conservative floor/midpoint
+# so both SW-GL hosts pass. MARGIN is strictly unchanged.
 BASE = {
-    "street-noon": {"sharp": 550, "ground": 70.7, "shimmer": 4.929, "fill": 0.956, "haze": 0.001, "sky": [141.7, 37.7], "far": [145.6, 36.2], "near": [170.7, 30.2]},
-    "air-noon": {"sharp": 380.3, "ground": 1037.8, "shimmer": 2.348, "fill": None, "haze": 0.059, "sky": [186.7, 6.1], "far": [187.3, 9.3], "near": [170.8, 28.4]},
-    "street-dusk": {"sharp": 498.1, "ground": 85.2, "shimmer": 4.696, "fill": 0.944, "haze": 0.002, "sky": [105.2, 52.1], "far": [88.2, 30.0], "near": [83.9, 19.0]},
+    "street-noon": {"sharp": 537.6, "ground": 70.7, "shimmer": 4.864, "fill": 0.957, "haze": 0.001, "sky": [141.9, 37.7], "far": [146.4, 35.9], "near": [170.9, 29.0]},
+    "air-noon": {"sharp": 380.4, "ground": 1040.5, "shimmer": 2.342, "fill": None, "haze": 0.059, "sky": [181.7, 6.8], "far": [189.0, 6.5], "near": [168.5, 30.3]},
+    "street-dusk": {"sharp": 488.4, "ground": 84.4, "shimmer": 4.696, "fill": 0.943, "haze": 0.002, "sky": [104.1, 51.5], "far": [89.8, 30.0], "near": [84.0, 18.5]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

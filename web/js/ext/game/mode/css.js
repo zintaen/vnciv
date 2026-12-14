@@ -107,7 +107,7 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-aimring { position: absolute; width: 14px; height: 14px; margin: -8.5px 0 0 -8.5px; border: 1.5px solid rgba(246,238,242,.85); border-radius: 50%; box-shadow: 0 0 2px rgba(0,0,0,.35); }
 /* --- the reference's HUD (owner 2026-12-08): its places, sizes and type; our glass ---------------------------------------- */
 .gm-set { z-index: 3; top: 66px; right: 12px; width: min(380px, calc(100% - 24px)); max-height: calc(100% - 78px); padding: 22px 20px 16px; font-weight: 300;
-  background: rgba(12,17,26,.84); border-color: rgba(246,238,242,.22); box-shadow: 0 12px 36px rgba(0,0,0,.42);
+  background: rgba(12,17,26,.48); border-color: rgba(246,238,242,.22); box-shadow: 0 12px 36px rgba(0,0,0,.42);
   transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1), display .3s allow-discrete, overlay .3s allow-discrete; }
 .gm-set[hidden] { display: none; opacity: 0; transform: translateY(-8px) scale(.98); }
 @starting-style { .gm-set { opacity: 0; transform: translateY(-8px) scale(.98); } }

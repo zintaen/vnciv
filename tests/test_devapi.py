@@ -9,8 +9,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy as np
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 from pipeline import devapi as D
+from pipeline import glb_merge as G
 from tests.test_glb_merge import _CUBE_TRIS, _CUBE_VERTS, _make_glb
+from tools import twofive_bake as TB
 
 
 def glb(names):
@@ -147,6 +156,99 @@ class DevApi(unittest.TestCase):
         for bad_action, bad_pack in [("rm_rf", None), ("lod", "../bad"), ("lod", "nope")]:
             with self.assertRaises(D.Bad):
                 D.start_job(bad_action, bad_pack, self.root)
+
+    def test_validate_upload_glb(self):
+        # 1. Clean grounded GLB -> ok=True, no error/warn
+        valid = _make_glb([{"name": "b", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS}], color_mode=None)
+        r_ok = G.validate_upload_glb(valid, old_rec={"size": [1.0, 1.0, 1.0], "tris": 12}, opts={"snap_ground": True, "center_xz": True})
+        self.assertTrue(r_ok["ok"])
+        self.assertEqual([c["level"] for c in r_ok["checks"] if c["level"] == "error"], [])
+
+        # 2. Warnings: floating minY, low roughness < 0.14, large scale ratio
+        shiny_mat = [{"pbrMetallicRoughness": {"baseColorFactor": [0.8, 0.8, 0.8, 1.0], "roughnessFactor": 0.05}}]
+        shiny = _make_glb([{"name": "b", "verts": _CUBE_VERTS + np.array([0, 2.0, 0], dtype=np.float32), "tris": _CUBE_TRIS, "material": 0}],
+                          materials=shiny_mat, color_mode=None)
+        r_warn = G.validate_upload_glb(shiny, old_rec={"size": [1.0, 1.0, 1.0], "tris": 12}, opts={"snap_ground": False, "scale": 10.0})
+        self.assertTrue(r_warn["ok"])
+        warn_ids = {c["id"] for c in r_warn["checks"] if c["level"] == "warn"}
+        self.assertTrue({"roughness", "ground", "scale_ratio"}.issubset(warn_ids), warn_ids)
+
+        # 3. Blocking errors: NaN vertices & Draco compression
+        nan_verts = np.array(_CUBE_VERTS, dtype=np.float32)
+        nan_verts[0, 0] = np.nan
+        nan_glb = _make_glb([{"name": "b", "verts": nan_verts, "tris": _CUBE_TRIS}], color_mode=None)
+        r_nan = G.validate_upload_glb(nan_glb)
+        self.assertFalse(r_nan["ok"])
+        self.assertTrue(any(c["level"] == "error" for c in r_nan["checks"]))
+
+        draco_glb = _make_glb([{"name": "b", "verts": _CUBE_VERTS, "tris": _CUBE_TRIS}], extensions=["KHR_draco_mesh_compression"], color_mode=None)
+        r_draco = G.validate_upload_glb(draco_glb)
+        self.assertFalse(r_draco["ok"])
+        self.assertEqual(r_draco["checks"][1]["id"], "gltf_valid")
+        self.assertEqual(r_draco["checks"][1]["level"], "error")
+
+    def test_job_commands_bake2d_and_rebake(self):
+        cmds_one = D._job_commands("bake2d-one", None, self.root, model="buffalo")
+        self.assertEqual(len(cmds_one), 1)
+        self.assertIn("--only", cmds_one[0])
+        self.assertIn("buffalo", cmds_one[0])
+
+        cmds_rebake = D._job_commands("rebake-asset", "animals", self.root, model="buffalo")
+        flat = " ".join(" ".join(c) for c in cmds_rebake)
+        self.assertIn("tools/twofive_bake.py --only buffalo", flat)
+        self.assertIn("tools/regen.py", flat)
+
+        for bad_model in ("", "../evil", "bad/id", "BadName"):
+            with self.assertRaises(D.Bad):
+                D._job_commands("bake2d-one", None, self.root, model=bad_model)
+            with self.assertRaises(D.Bad):
+                D._job_commands("rebake-asset", "animals", self.root, model=bad_model)
+
+    @unittest.skipUnless(Image is not None, "pillow not installed")
+    def test_patch_atlas_layer(self):
+        import io
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+
+        base_img = Image.new("RGBA", (TB.ATLAS_W, 128), (0, 0, 0, 0))
+        base_img.paste(Image.new("RGBA", (32, 32), (255, 0, 0, 255)), (0, 0))
+        base_img.paste(Image.new("RGBA", (32, 32), (0, 255, 0, 255)), (64, 0))
+        base_img.save(tmp / "sprites.webp", "WEBP", lossless=True)
+
+        # In-place patch when new cell fits inside old slot (24x24 <= 32x32)
+        src1 = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        src1.paste(Image.new("RGBA", (24, 24), (0, 0, 255, 255)), (0, 0))
+        b1 = io.BytesIO()
+        src1.save(b1, "PNG")
+        files1, sizes1, cells1 = TB.patch_atlas_layer(
+            tmp, "sprites", ["sprites.webp"], [[TB.ATLAS_W, 128]],
+            {"buffalo": [[0, 0, 32, 32, 10, 20]], "dog": [[64, 0, 32, 32, 12, 22]]},
+            [b1.getvalue()],
+            {"buffalo": [[0, 0, 24, 24, 8, 16]]},
+        )
+        self.assertEqual(files1, ["sprites.webp"])
+        self.assertEqual(sizes1, [[TB.ATLAS_W, 128]])
+        self.assertEqual(cells1["buffalo"][0][:4], [0, 0, 24, 24])
+        patched = Image.open(tmp / "sprites.webp").convert("RGBA")
+        self.assertGreater(patched.getpixel((5, 5))[2], 200)
+        self.assertEqual(patched.getpixel((28, 28))[3], 0)  # cleared old margin
+        self.assertGreater(patched.getpixel((70, 10))[1], 200)  # sibling untouched
+
+        # Shelf-append when new cell grows beyond old 24x24 slot (64x64)
+        src2 = Image.new("RGBA", (64, 64), (240, 200, 40, 255))
+        b2 = io.BytesIO()
+        src2.save(b2, "PNG")
+        files2, sizes2, cells2 = TB.patch_atlas_layer(
+            tmp, "sprites", files1, sizes1, cells1,
+            [b2.getvalue()],
+            {"buffalo": [[0, 0, 64, 64, 30, 50]]},
+        )
+        self.assertEqual(sizes2, [[TB.ATLAS_W, 192]])
+        self.assertEqual(cells2["buffalo"][0][:4], [0, 128, 64, 64])
+        appended = Image.open(tmp / "sprites.webp").convert("RGBA")
+        self.assertEqual(appended.getpixel((5, 5))[3], 0)  # old slot cleared
+        self.assertGreater(appended.getpixel((10, 140))[0], 200)  # newly appended crop present
+        self.assertGreater(appended.getpixel((70, 10))[1], 200)  # sibling still untouched
 
 
 if __name__ == "__main__":

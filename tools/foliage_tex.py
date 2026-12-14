@@ -97,18 +97,20 @@ class Cell:
             mid.append((cx, cy))
             left.append((cx + px * W * w * k, cy + py * W * w))
             right.append((cx - px * W * w * k, cy - py * W * w))
-        lo, hi = lum * (0.87 + 0.08 * self.r.random()), lum * (1.0 + 0.06 * self.r.random())
+        lo, hi = lum * (0.85 + 0.07 * self.r.random()), lum * (1.01 + 0.06 * self.r.random())
+        hi_cast = (min(1.0, cast[0] * 1.05), cast[1], max(0.74, cast[2] * 0.91))
+        lo_cast = (max(0.76, cast[0] * 0.91), min(1.0, cast[1] * 0.96), max(0.72, cast[2] * 0.95))
         p_left = [self.P(*p) for p in left + mid[::-1]]
         p_right = [self.P(*p) for p in right + mid[::-1]]
-        self.d.polygon(p_left, fill=col(hi, cast))
-        self.d.polygon(p_right, fill=col(lo, cast))
+        self.d.polygon(p_left, fill=col(hi, hi_cast))
+        self.d.polygon(p_right, fill=col(lo, lo_cast))
 
         # Height & self-AO: overlapping leaves rise smoothly from shadow to sunlit ridge
         self._layer += 1
-        base_h = 0.32 + 0.26 * ((self._layer % 5) / 4.0)
-        self.hd.polygon(p_left, fill=_hcol(base_h + 0.10))
+        base_h = 0.34 + 0.26 * ((self._layer % 5) / 4.0)
+        self.hd.polygon(p_left, fill=_hcol(base_h + 0.11))
         self.hd.polygon(p_right, fill=_hcol(base_h + 0.04))
-        ao_v = int(max(165, min(255, round((0.76 + 0.24 * (0.5 + 0.5 * ((self._layer % 3) / 2.0))) * 255))))
+        ao_v = int(max(162, min(255, round((0.75 + 0.25 * (0.5 + 0.5 * ((self._layer % 3) / 2.0))) * 255))))
         self.ad.polygon(p_left + p_right, fill=(ao_v, ao_v, ao_v, 255))
 
         rib_w = max(1, int(W * self.h * 0.11))
@@ -121,8 +123,8 @@ class Cell:
                 rx1, ry1 = right[min(n, j + 1)]
                 lmx, lmy = mx0 + (lx1 - mx0) * 0.82, my0 + (ly1 - my0) * 0.82
                 rmx, rmy = mx0 + (rx1 - mx0) * 0.82, my0 + (ry1 - my0) * 0.82
-                self.d.line([self.P(mx0, my0), self.P(lmx, lmy)], fill=col(min(1.0, hi * 1.07), cast), width=vw)
-                self.d.line([self.P(mx0, my0), self.P(rmx, rmy)], fill=col(min(1.0, lo * 1.07), cast), width=vw)
+                self.d.line([self.P(mx0, my0), self.P(lmx, lmy)], fill=col(min(1.0, hi * 1.07), hi_cast), width=vw)
+                self.d.line([self.P(mx0, my0), self.P(rmx, rmy)], fill=col(min(1.0, lo * 1.07), lo_cast), width=vw)
                 self.hd.line([self.P(mx0, my0), self.P(lmx, lmy)], fill=_hcol(min(1.0, base_h + 0.22)), width=vw)
                 self.hd.line([self.P(mx0, my0), self.P(rmx, rmy)], fill=_hcol(min(1.0, base_h + 0.18)), width=vw)
 

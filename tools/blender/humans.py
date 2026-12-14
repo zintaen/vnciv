@@ -630,6 +630,9 @@ class Dresser:
             return ids
         P = V[ids]
         o = np.full(len(ids), off)
+        if name == "top":
+            sh_taper = np.where((self.arm[ids] > 0.30) & (P[:, 1] > self.y["elbow"]), 0.62, 1.0)
+            o = o * sh_taper
         if flare:
             o += flare * np.clip((self.y["knee"] - P[:, 1]) / (self.y["knee"] - self.y["ankle"]), 0, 1) ** 1.5
         if hem_flare:
@@ -683,7 +686,7 @@ class Dresser:
         src = ids
         is_cloth_garment = name in ("top", "trousers", "vest", "skirt", "legwrap", "poncho", "robe", "tunic", "apron", "sash")
         if cloth_sim is None:
-            cloth_sim = is_cloth_garment and name not in ("vest", "band", "belt") and (flare > 0 or smooth >= 5 or off >= 0.012)
+            cloth_sim = is_cloth_garment and name not in ("top", "trousers", "vest", "band", "belt", "poncho") and (flare > 0 or smooth >= 5 or off >= 0.012)
         sol = solidify if (is_cloth_garment or name in ("boots", "collar", "band")) else 0.0
         if "bpy" in sys.modules and (cloth_sim or sol > 0):
             # Pin borders, shoulders/armholes, waistbands, and covered trouser waist/hips so inner layers do not billow
@@ -702,6 +705,10 @@ class Dresser:
                 j = ((Pa[:, None, :] - Vb[None, :, :]) ** 2).sum(2).argmin(1)
                 dist = ((Pa - Vb[j]) * Nb[j]).sum(1)
                 mc = np.where(Pa[:, 1] > cov_hem + 0.005, 0.0018, max(0.0095, off * 0.62)) if cov_hem is not None else np.full(len(Pa), min_clear)
+                if name == "top" and src is not None:
+                    src_sl = src[a0:a0 + 512]
+                    arm_mask = self.arm[src_sl] > 0.30
+                    mc = np.where(arm_mask, np.minimum(mc, 0.0055), mc)
                 bad = dist < mc
                 if bad.any():
                     P[a0:a0 + 512][bad] += Nb[j[bad]] * (mc[bad] - dist[bad])[:, None]

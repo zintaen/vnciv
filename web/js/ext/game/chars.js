@@ -355,14 +355,14 @@ function vehMaterials(q) {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 rm;\nvarying vec2 vRm;\nuniform float uHasRm;\n")
       .replace("#include <color_vertex>", "#include <color_vertex>\nvRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRm;\n")
-      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = clamp(vRm.x, 0.04, 1.0);\nmetalnessFactor = clamp(vRm.y, 0.0, 1.0);");
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = clamp(vRm.x, 0.14, 1.0);\nmetalnessFactor = clamp(vRm.y, 0.0, 1.0);");
   };
   veh.customProgramCacheKey = () => "chars-veh-real";
   const prev = veh.onBeforeRender;
   veh.onBeforeRender = function (r, sc, c, g, o, grp) { VEH_RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0; prev?.call(this, r, sc, c, g, o, grp); };
   veh.userData.gm = { rm: VEH_RMU };
   preserveGm(veh);
-  const glass = new MeshStandardMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.06, metalness: 0.1 });
+  const glass = new MeshStandardMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.14, metalness: 0.1 });
   return { veh, glass };
 }
 
@@ -734,17 +734,28 @@ class Character {
       const fm = this.faceMesh;
       if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
     }
-    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai"));
+    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai"));
     if (this.panels.length && dt > 0) {
       const pos = this.object.getWorldPosition(_v), sp = this.lastPos ? pos.distanceTo(this.lastPos) / dt : 0;
+      const tNow = this.mixer.time + (pos.x + pos.z) * 0.25;
+      const yawNow = this.object.rotation.y, dyaw = this.lastYaw == null ? 0 : Math.atan2(Math.sin(yawNow - this.lastYaw), Math.cos(yawNow - this.lastYaw)) / dt;
       this.lastPos = (this.lastPos || new Vector3()).copy(pos);
-      for (const p of this.panels) {
+      this.lastYaw = yawNow;
+      for (let pi = 0; pi < this.panels.length; pi++) {
+        const p = this.panels[pi];
         const ang = p.a.rotation.x, w = p.prev === null ? 0 : (ang - p.prev) / dt;
         p.prev = ang;
-        const sgn = p.a.name === "flap_F" ? 1 : -1, target = -w * 0.05 + sgn * Math.min(0.35, sp * 0.08);
-        p.v += (60 * (target - p.x) - 9 * p.v) * dt; p.x += p.v * dt;
-        p.x = Math.max(-0.6, Math.min(0.6, p.x));
+        const phase = tNow + pi * 1.4;
+        const breeze = Math.sin(phase * 2.6) * 0.07 + Math.sin(phase * 5.1) * 0.035;
+        const sgn = p.a.name === "flap_F" ? 1 : -1;
+        const target = -w * 0.05 + sgn * Math.min(0.42, sp * 0.085) + breeze * (0.55 + Math.min(0.75, sp * 0.14));
+        p.v += (62 * (target - p.x) - 9 * p.v) * dt; p.x += p.v * dt;
+        p.x = Math.max(-0.65, Math.min(0.65, p.x));
+        if (sp > 2.0) p.a.rotation.x += sgn * Math.min(0.18, (sp - 2.0) * 0.025);
         p.b.rotation.x += p.x;
+        const targetZ = Math.max(-0.24, Math.min(0.24, dyaw * 0.04 + (Math.sin(phase * 3.1) * 0.04 + Math.cos(phase * 5.7) * 0.025) * (0.6 + Math.min(0.9, sp * 0.16))));
+        p.rz += (targetZ - p.rz) * Math.min(1, dt * 8);
+        p.b.rotation.z = p.rz;
       }
     }
   }

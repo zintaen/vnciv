@@ -551,8 +551,8 @@ def skin(n, R, baked_n=None, baked_ao=None):
     """Skin albedo + roughness + Blender-baked Multires tangent-space normal map (+Y up)."""
     fine = fbm(n, 64, 3, 21)
     pores = dots(n, int(n * n * 0.005), 0.9, 1.5, 31)
-    a = 1 - 0.006 * (fine - 0.5) - 0.006 * pores
-    col = np.stack([a, a * 0.99, a * 0.985], -1)
+    a = 1 - 0.006 * (fine - 0.5) - 0.0045 * pores
+    col = np.stack([a, a * 0.986, a * 0.974], -1)
     if baked_ao is not None:
         ao = 0.88 + 0.12 * baked_ao[..., 0]
         col *= ao[..., None]
@@ -569,7 +569,9 @@ def skin(n, R, baked_n=None, baked_ao=None):
     edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 4, 0, 1)
     lines = (np.sin(np.arange(n) * 1.4)[None, :] * 0.5 + 0.5) ** 2
     col *= (1 - 0.10 * edge - 0.03 * lp * lines)[..., None]
-    rough = 0.58 + 0.03 * pores - 0.2 * lp
+    col[..., 0] *= (1 + 0.04 * lp)
+    col[..., 1] *= (1 - 0.015 * lp)
+    rough = 0.58 + 0.025 * pores - 0.2 * lp
     h = -0.04 * pores + 0.55 * blur(lp, 3) + 0.40 * blur(R["nose"], 4) - 0.08 * lp * lines + 0.08 * br * strokes
     micro_n = normal_from(h, 0.45)
     nm = combine_normals(baked_n, micro_n, 1.0, 0.45) if baked_n is not None else micro_n
@@ -583,15 +585,15 @@ def tile(kind, n, baked_n=None, baked_ao=None):
     if kind == "cotton":
         warp, weft = np.sin(x * 48) * 0.5 + 0.5, np.sin(y * 48) * 0.5 + 0.5
         h = np.where((np.floor(x * 48 / np.pi) + np.floor(y * 48 / np.pi)) % 2 == 0, warp, weft)
-        alb, rough = 0.9 + 0.08 * h - 0.05 * (f - 0.5), 0.9 - 0.04 * h
+        alb, rough = 0.89 + 0.095 * h - 0.05 * (f - 0.5), 0.9 - 0.04 * h
     elif kind == "silk":
-        h = (np.sin(x * 160) * 0.5 + 0.5) * 0.25 + 0.15 * np.sin(x * 6 + y * 4)
-        alb, rough = 0.97 + 0.03 * h, 0.40 + 0.06 * h
+        h = (np.sin(x * 160) * 0.5 + 0.5) * 0.29 + 0.17 * np.sin(x * 6 + y * 4)
+        alb, rough = 0.965 + 0.035 * h, 0.40 + 0.06 * h
     elif kind == "denim":
         tw = np.sin((x + y) * 40) * 0.5 + 0.5
         sp = (fbm(n, 32, 2, 5) > 0.62).astype(float)
         h = tw
-        alb, rough = 0.8 + 0.12 * tw + 0.12 * sp, 0.85
+        alb, rough = 0.78 + 0.14 * tw + 0.13 * sp, 0.85
     elif kind == "khaki":
         tw = np.sin((x * 2 + y) * 30) * 0.5 + 0.5
         h = tw
@@ -617,7 +619,7 @@ def tile(kind, n, baked_n=None, baked_ao=None):
         slub = np.sin(x * 36 + 2.0 * f) * 0.5 + 0.5
         weft = np.sin(y * 40 + 1.5 * fbm(n, 8, 2, 111)) * 0.5 + 0.5
         h = np.where((np.floor(x * 36 / np.pi) + np.floor(y * 40 / np.pi)) % 2 == 0, slub, weft)
-        alb, rough = 0.88 + 0.10 * h - 0.06 * (f - 0.5), 0.78 - 0.08 * h
+        alb, rough = 0.865 + 0.115 * h - 0.06 * (f - 0.5), 0.78 - 0.08 * h
     elif kind == "brocade":  # thổ cẩm: woven geometric diamond/chevron brocade relief
         dia = np.abs(((x / np.pi * 4.0) % 2.0) - 1.0) + np.abs(((y / np.pi * 4.0) % 2.0) - 1.0)
         motif = ((dia < 0.85) | (np.abs(dia - 1.0) < 0.18)).astype(float)
@@ -627,7 +629,7 @@ def tile(kind, n, baked_n=None, baked_ao=None):
     elif kind == "linen":  # vải lanh / gai: organic handspun hemp/linen weave
         warp, weft = np.sin(x * 32) * 0.5 + 0.5, np.sin(y * 32) * 0.5 + 0.5
         h = np.where((np.floor(x * 32 / np.pi) + np.floor(y * 32 / np.pi)) % 2 == 0, warp, weft)
-        alb, rough = 0.86 + 0.10 * h - 0.06 * (f - 0.5), 0.90 - 0.05 * h
+        alb, rough = 0.845 + 0.115 * h - 0.06 * (f - 0.5), 0.90 - 0.05 * h
     elif kind == "raincoat":  # vải áo mưa: coated ripstop PVC/nylon
         grid = np.maximum((np.cos(x * 28) > 0.90).astype(float), (np.cos(y * 28) > 0.90).astype(float))
         cr = np.abs(np.sin(x * 2 + 3 * f) * np.sin(y * 2 - 2.5 * f))
@@ -650,8 +652,8 @@ def tile(kind, n, baked_n=None, baked_ao=None):
     a = np.broadcast_to(np.asarray(alb, float), (n, n)).copy()
     if baked_ao is not None:
         a *= (0.82 + 0.18 * baked_ao[..., 0])
-    micro_n = normal_from(np.asarray(h, float), 1.05)
-    nm = combine_normals(baked_n, micro_n, 0.85, 0.8) if baked_n is not None else micro_n
+    micro_n = normal_from(np.asarray(h, float), 1.18)
+    nm = combine_normals(baked_n, micro_n, 0.85, 0.85) if baked_n is not None else micro_n
     return np.stack([a, a, a, np.broadcast_to(np.asarray(rough, float), (n, n))], -1), nm
 
 

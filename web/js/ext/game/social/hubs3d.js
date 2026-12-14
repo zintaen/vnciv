@@ -416,16 +416,21 @@ export function createCityHubs3d(scene, world, hubs) {
   const sSign = new Mesh(geo(new PlaneGeometry(3.6, 0.88)), sSignMat);
   sSign.position.set(0, 3.35, 0.85);
 
-  // Trực ban desk, wall flag with gold star panel, and right-side trà đá guest table + stools
+  // Trực ban desk, outdoor waving flag on corner flagpole, and right-side trà đá guest table + stools
   const sDesk = new Mesh(geo(new BoxGeometry(1.75, 0.78, 0.68)), matWood);
   sDesk.position.set(-0.65, 0.43, -2.35); sDesk.castShadow = true;
   const sDeskLamp = new Mesh(geo(new CylinderGeometry(0.08, 0.11, 0.24, 10)), matTeal);
   sDeskLamp.position.set(-1.25, 0.94, -2.30);
-  const flagBg = new Mesh(geo(new BoxGeometry(1.25, 0.82, 0.04)), matRed);
-  flagBg.position.set(-0.65, 1.92, -2.95);
-  const flagStar = new Mesh(geo(new CylinderGeometry(0.16, 0.16, 0.05, 5)), matGold);
+  const flagPole = new Mesh(geo(new CylinderGeometry(0.022, 0.026, 2.35, 8)), matSteel);
+  flagPole.position.set(-2.35, 2.05, 0.35);
+  const flagPivot = new Group();
+  flagPivot.position.set(-2.35, 2.95, 0.35);
+  const flagBg = new Mesh(geo(new BoxGeometry(0.95, 0.62, 0.03)), matRed);
+  flagBg.position.set(0.49, 0, 0);
+  const flagStar = new Mesh(geo(new CylinderGeometry(0.13, 0.13, 0.04, 5)), matGold);
   flagStar.rotation.x = Math.PI / 2;
-  flagStar.position.set(-0.65, 1.92, -2.92);
+  flagStar.position.set(0.49, 0, 0);
+  flagPivot.add(flagBg, flagStar);
   const teaTable = new Mesh(geo(new BoxGeometry(0.92, 0.54, 0.64)), matWood);
   teaTable.position.set(1.55, 0.31, -1.65); teaTable.castShadow = true;
   const teapot = new Mesh(geo(new CylinderGeometry(0.08, 0.10, 0.14, 10)), matWhite);
@@ -434,7 +439,7 @@ export function createCityHubs3d(scene, world, hubs) {
   sStool1.position.set(1.12, 0.21, -1.05);
   const sStool2 = new Mesh(geo(new CylinderGeometry(0.17, 0.19, 0.34, 10)), matWood);
   sStool2.position.set(1.92, 0.21, -1.05);
-  sGrp.add(sFloor, sBack, sWallL, sWallR, sRoof, sGoldTrim, sLamp, sSign, sDesk, sDeskLamp, flagBg, flagStar, teaTable, teapot, sStool1, sStool2);
+  sGrp.add(sFloor, sBack, sWallL, sWallR, sRoof, sGoldTrim, sLamp, sSign, sDesk, sDeskLamp, flagPole, flagPivot, teaTable, teapot, sStool1, sStool2);
 
   // -----------------------------------------------------------------------------------------------
   // 3. Walkable Open-Front QUÁN PHỞ & TRÀ ĐÁ shophouse with pitched terracotta roof & steaming broth pot
@@ -538,6 +543,7 @@ export function createCityHubs3d(scene, world, hubs) {
       ambLightL.visible = pulse;
       ambLightR.visible = !pulse;
       const t = (now * 0.00055) % 1;
+      flagPivot.rotation.y = Math.sin(now * 0.0034) * 0.22 + Math.sin(now * 0.0071) * 0.06;
       for (const sp of steamPuffs) {
         const u = (t + sp.phase) % 1;
         sp.mesh.position.set(-0.65 + Math.sin(u * Math.PI * 2) * 0.06, 1.38 + u * 0.85, -2.55);

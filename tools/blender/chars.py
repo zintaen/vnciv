@@ -606,15 +606,15 @@ def sandals(D, col="#3b2f28"):
 
 def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki"):
     D.garment("trousers", D.bottom(waist or D.y["waist"] - 0.01, cuff or ANKLE + 0.045), col, tint=tint,
-              off=0.014 if loose else 0.011, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
+              off=0.012 if loose else 0.009, flare=0.03 if loose else 0.0, ratio=0.25, smooth=8 if loose else 4, fab=fab)
 
 
-def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False, hem_flare=None, ratio=0.17):
+def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False, hem_flare=None, ratio=0.27):
     sl = {"short": D.y["elbow"] + 0.07, "long": D.y["wrist"] + 0.025, "none": D.y["shoulder"] + 0.2}[sleeve]
     hem = hem if hem is not None else (D.y["waist"] - 0.06 if tucked else D.y["hip"] - 0.03)
     if hem_flare is None and not tucked and hem < D.y["waist"] - 0.08:
         hem_flare = (D.y["waist"], hem, 0.012)
-    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.010 if tucked else 0.018), hem_flare=hem_flare, ratio=ratio, smooth=smooth, fab=fab)
+    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.009 if tucked else 0.013), hem_flare=hem_flare, ratio=ratio, smooth=smooth, fab=fab)
     if binding and not tucked:  # the neckline's binding (a narrow bias strip): a clean edge
         ring_tube(D, neck_loop(D), 0.0045, col, tint=tint, fab=fab)
 
@@ -850,9 +850,31 @@ def red_scarf(D):
 
 
 def backpack(D):
-    zb = D.V[D.B.body][np.abs(D.V[D.B.body, 1] - D.y["shoulder"] + 0.15) < 0.02, 2].min()
-    V, F = P(box(0.26, 0.32, 0.12), M(0, D.y["shoulder"] - 0.17, zb - 0.065))
-    D.add_mesh("backpack", V, F, W, "spine", tint=1)
+    ys = D.y["shoulder"]
+    V_tr = D.V[D.B.body][D.arm[D.B.body] < 0.5]
+    zb_band = V_tr[np.abs(V_tr[:, 1] - (ys - 0.15)) < 0.025, 2]
+    zb = float(zb_band.min()) if len(zb_band) else float(D.V[D.B.body][:, 2].min())
+    zf_band = V_tr[(np.abs(V_tr[:, 1] - (ys - 0.09)) < 0.025) & (np.abs(V_tr[:, 0]) < 0.11), 2]
+    zf = float(zf_band.max()) if len(zf_band) else (D.neck_z + 0.09)
+    yt_band = V_tr[(np.abs(V_tr[:, 1] - ys) < 0.045) & (np.abs(V_tr[:, 0]) < 0.12), 1]
+    yt = float(yt_band.max()) if len(yt_band) else (ys + 0.02)
+    V, F = P(hs_bevel(box(0.24, 0.31, 0.105), 0.028, 2), M(0, ys - 0.17, zb - 0.052))
+    D.add_mesh("backpack", V, F, W, "spine", tint=1, fab="canvas")
+    V, F = P(hs_bevel(box(0.19, 0.125, 0.036), 0.012, 2), M(0, ys - 0.245, zb - 0.108))
+    D.add_mesh("backpack_pouch", V, F, W, "spine", tint=1, fab="canvas")
+    V, F = P(box(0.15, 0.009, 0.008), M(0, ys - 0.20, zb - 0.126))
+    D.add_mesh("backpack_zip", V, F, "#c8ccd2", "spine", mat=0)
+    V, F = P(sweep([(-0.04, ys - 0.015, zb - 0.04), (-0.03, ys + 0.025, zb - 0.04), (0.0, ys + 0.035, zb - 0.04),
+                    (0.03, ys + 0.025, zb - 0.04), (0.04, ys - 0.015, zb - 0.04)], 0.008, 6), M())
+    D.add_mesh("backpack_handle", V, F, "#2b303a", "spine", fab="canvas")
+    for sx in (1, -1):
+        V, F = P(cyl(0.026, 0.024, 0.095, 8), M(sx * 0.122, ys - 0.24, zb - 0.055))
+        D.add_mesh("backpack_side", V, F, "#2b303a", "spine", fab="canvas")
+        pts = [(sx * 0.075, ys - 0.04, zb - 0.012), (sx * 0.088, yt + 0.018, (zb + zf) * 0.5),
+               (sx * 0.095, ys - 0.09, zf + 0.022), (sx * 0.115, ys - 0.25, (zb + zf) * 0.45),
+               (sx * 0.105, ys - 0.30, zb - 0.012)]
+        V, F = P(sweep(pts, 0.010, 6), M())
+        D.add_mesh("backpack_strap", V, F, "#2b303a", "spine", fab="canvas")
 
 
 # --- skirts, bands, wraps (everyday sets and the ethnic dress of CHARS.md "Ethnic dress references") ------------------
@@ -1568,10 +1590,14 @@ def p_cap(A):
 @prop("prop_baton", "hand_R", "black rubberized police patrol baton held forward in the right hand")
 def p_baton(A):
     x, y, z = hand_at()
-    A.add(cyl(0.017, 0.015, 0.48, 10), "#202226", M(x, y, z + 0.14, pi / 2, 0, 0))
-    A.add(cyl(0.019, 0.019, 0.13, 10), "#141518", M(x, y, z - 0.01, pi / 2, 0, 0))
-    A.add(cyl(0.028, 0.028, 0.014, 12), "#2d3036", M(x, y, z + 0.058, pi / 2, 0, 0))
-    A.add(sphere(0.021, 8, 6), "#141518", M(x, y, z - 0.08))
+    tilt = 0.10
+    rx = pi / 2 + tilt
+    s_t, c_t = sin(tilt), cos(tilt)
+    pt = lambda d: (x, y - s_t * d, z + c_t * d)
+    A.add(cyl(0.017, 0.015, 0.48, 10), "#202226", M(*pt(0.14), rx, 0, 0))
+    A.add(cyl(0.019, 0.019, 0.13, 10), "#141518", M(*pt(-0.01), rx, 0, 0))
+    A.add(cyl(0.028, 0.028, 0.014, 12), "#2d3036", M(*pt(0.058), rx, 0, 0))
+    A.add(sphere(0.021, 8, 6), "#141518", M(*pt(-0.08)))
 
 
 @prop("hat_police", "head", "mũ kê-pi công an: olive crown, red cap band, gold chin cord, star emblem, black curved peak visor")
@@ -1891,10 +1917,11 @@ def clip(name, T, fps=24, n=None, **meta):
 def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.35, elbow=0.25, width=0.09, z0=0.0, heel=0.4, strike=0.25, path=(), arm0=0.0, pump=0.3):
     s = Pose()
     D = stride * sigma
-    s.hip = Vector((0, hip_y + bob * cos(4 * pi * (u - peak)), 0))
+    sw = sin(2 * pi * u)
+    s.hip = Vector((-0.014 * sw, hip_y + bob * cos(4 * pi * (u - peak)), 0))
     c = cos(2 * pi * u)
-    s.q["hips"] = E(0, -twist * c, 0)
-    s.q["spine"] = E(lean, 2 * twist * c, 0)
+    s.q["hips"] = E(0, -twist * c, -0.028 * sw)
+    s.q["spine"] = E(lean, 2 * twist * c, 0.032 * sw)
     s.q["head"] = E(-lean * 0.6, -twist * c, 0)
     feet, swing = {}, set()
     for side, ph, sx in (("L", 0.0, 1), ("R", 0.5, -1)):
@@ -1903,23 +1930,26 @@ def gait(u, stride, sigma, lift, hip_y, bob, peak, lean=0.05, twist=0.08, arm=0.
         if path and (u + ph) % 1.0 >= sigma:
             swing.add(side)
     place_legs(s, feet, swing=swing)
-    s.q["upperarm_L"] = E(arm0 + arm * c, 0, 0.13)  # + = back; arm0: swing biased back (hands stay by the chest)
-    s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.13)
+    s.q["upperarm_L"] = E(arm0 + arm * c, 0, 0.095)  # + = back; arm0: swing biased back (hands stay by the chest)
+    s.q["upperarm_R"] = E(arm0 - arm * c, 0, -0.095)
     s.q["forearm_L"] = E(-elbow - pump * arm * max(0, -c), 0, 0)  # pump: the elbow bends more as the arm comes forward
     s.q["forearm_R"] = E(-elbow - pump * arm * max(0, c), 0, 0)
+    s.curl(0.24)
     return s
 
 
-def stand(u, drop=0.008, sway=0.01, stoop=0.0, back=0.0, width=0.1):
+def stand(u, drop=0.008, sway=0.012, stoop=0.0, back=0.0, width=0.105):
     s = Pose()
-    s.hip = Vector((sway * sin(2 * pi * u), HIP - drop + 0.003 * sin(4 * pi * u), -back))
-    s.q["hips"] = E(0, 0, -0.025 * sin(2 * pi * u))
-    s.q["spine"] = E(0.02 + stoop + 0.01 * sin(4 * pi * u), 0, 0.025 * sin(2 * pi * u))
+    s.hip = Vector((0.015 + sway * sin(2 * pi * u), HIP - drop + 0.004 * sin(4 * pi * u), -back))
+    s.q["hips"] = E(0, 0.03, -0.028 - 0.016 * sin(2 * pi * u))
+    s.q["spine"] = E(0.015 + stoop + 0.012 * sin(4 * pi * u), -0.03, 0.028 + 0.016 * sin(2 * pi * u))
     s.q["head"] = E(-stoop * 0.7 + 0.03 * sin(4 * pi * u + 1), 0.3 * sin(2 * pi * u) * smooth(abs(sin(2 * pi * u)) * 2), 0)
-    place_legs(s, {"L": (Vector((width, ANKLE, 0.0)), 0.0), "R": (Vector((-width, ANKLE, 0.0)), 0.0)})
-    for side, sx in (("L", 1), ("R", -1)):
-        s.q["upperarm_" + side] = E(0.04 * sin(2 * pi * u + sx), 0, sx * (0.13 + 0.015 * sin(4 * pi * u)))
-        s.q["forearm_" + side] = E(-0.15, 0, 0)
+    place_legs(s, {"L": (Vector((width, ANKLE, 0.032)), 0.0), "R": (Vector((-width, ANKLE, -0.024)), 0.0)})
+    s.q["upperarm_L"] = E(0.02 + 0.032 * sin(2 * pi * u + 1), 0.04, 0.08 + 0.012 * sin(4 * pi * u))
+    s.q["upperarm_R"] = E(-0.02 + 0.032 * sin(2 * pi * u - 1), -0.04, -0.085 - 0.012 * sin(4 * pi * u))
+    s.q["forearm_L"] = E(-0.22 - 0.03 * sin(4 * pi * u), 0, 0)
+    s.q["forearm_R"] = E(-0.26 - 0.03 * sin(4 * pi * u + 0.5), 0, 0)
+    s.curl(0.22)
     return s
 
 
@@ -1930,7 +1960,7 @@ def k_idle(u):
 
 @clip("walk", 1.0, n=80, speed=1.4, stride=1.4, keepProps=True, ground="feet")
 def k_walk(u):
-    return gait(u, 1.4, 0.6, 0.06, HIP - 0.025, 0.015, 0.3, z0=-0.04, heel=0.75, strike=0.3)
+    return gait(u, 1.4, 0.6, 0.06, HIP - 0.025, 0.015, 0.3, elbow=0.30, z0=-0.04, heel=0.75, strike=0.3)
 
 
 @clip("run", 0.7, n=100, speed=3.8, stride=2.66, keepProps=True, ground="feet", flight=True)
@@ -2568,7 +2598,7 @@ class VB:
             self.steer["pos"] = tuple(c * k for c in self.steer["pos"])
 
 
-def bike_common(B, rw, wb_f, wb_r, tw, pegs=True, **wk):
+def bike_common(B, rw, wb_f, wb_r, tw, pegs=True, mirrors=True, grip_mat="rubber", **wk):
     S = BIKE0["seat"]
     head_pt = (0, 0.95, wb_f - 0.27)
     rake = atan2(head_pt[2] - wb_f, head_pt[1] - rw)  # negative: the axis leans back
@@ -2588,13 +2618,14 @@ def bike_common(B, rw, wb_f, wb_r, tw, pegs=True, **wk):
     st.add(sweep([(-gx - 0.02, gy, gz + 0.01), (-gx * 0.45, gy + 0.01, gz + 0.03), (0, gy - 0.01, gz + 0.04),
                   (gx * 0.45, gy + 0.01, gz + 0.03), (gx + 0.02, gy, gz + 0.01)], 0.015, 10), "chrome")
     for sx in (1, -1):
-        # Rubber textured grip + bar end weight + brake lever + mirror stalk + mirror housing
-        st.add(cyl(0.024, 0.024, 0.115, 12), "rubber", M(sx * gx, gy, gz + 0.01, 0, 0, pi / 2))
+        # Grip + bar end weight + brake lever + optional rear-view mirror stalk/housing
+        st.add(cyl(0.024, 0.024, 0.115, 12), grip_mat, M(sx * gx, gy, gz + 0.01, 0, 0, pi / 2))
         st.add(cyl(0.022, 0.022, 0.02, 10), "chrome", M(sx * (gx + 0.065), gy, gz + 0.01, 0, 0, pi / 2))
         st.add(sweep([(sx * (gx - 0.05), gy - 0.01, gz + 0.045), (sx * (gx + 0.03), gy - 0.01, gz + 0.065)], 0.007, 6), "alu")
-        st.add(sweep([(sx * 0.14, gy + 0.01, gz + 0.02), (sx * 0.19, gy + 0.12, gz + 0.03), (sx * 0.25, gy + 0.18, gz + 0.04)], 0.006, 6), "steel_dark")
-        st.add(hs_bevel(box(0.095, 0.062, 0.028), 0.008, 2), "plastic_black", M(sx * 0.27, gy + 0.19, gz + 0.04, 0, -sx * 0.25, -sx * 0.12))
-        st.add(box(0.082, 0.048, 0.005), "chrome", M(sx * 0.27, gy + 0.19, gz + 0.025, 0, -sx * 0.25, -sx * 0.12))
+        if mirrors:
+            st.add(sweep([(sx * (gx - 0.05), gy + 0.03, gz + 0.015), (sx * (gx - 0.01), gy + 0.14, gz + 0.025), (sx * (gx + 0.05), gy + 0.20, gz + 0.035)], 0.006, 6), "chrome")
+            st.add(hs_bevel(box(0.095, 0.062, 0.028), 0.008, 2), "plastic_black", M(sx * (gx + 0.06), gy + 0.21, gz + 0.035, 0, -sx * 0.25, -sx * 0.12))
+            st.add(box(0.082, 0.048, 0.005), "chrome", M(sx * (gx + 0.06), gy + 0.21, gz + 0.020, 0, -sx * 0.25, -sx * 0.12))
     # Telescopic front fork tubes + triple-clamp + axle clamp + brake caliper
     for sx in (1, -1):
         st.add(sweep([(sx * 0.072, rw, wb_f), (sx * 0.072, (rw + gy) * 0.55, (wb_f + gz) * 0.5 + 0.03)], 0.026, 12), "alu")
@@ -2618,9 +2649,10 @@ def v_scooter(B):
         rsec(0.34, fy + 0.44, fy + 0.56, 0.38, 0.08),
     ])
     b.add(hs_subd(apron, levels=1, support_w=0.012), "paint", tint=1)
-    # Recessed front V-grille + headlamp bezel + amber turn signals
+    # Recessed front V-grille + headlamp bezel + chrome emblem trim + amber turn signals
     b.add(hs_bevel(box(0.20, 0.16, 0.04), 0.008, 2), "plastic_black", M(0, fy + 0.34, 0.46, -0.25))
     b.add(hs_bevel(box(0.14, 0.10, 0.03), 0.006, 2), "glass_lamp", M(0, fy + 0.34, 0.47, -0.25))
+    b.add(box(0.065, 0.018, 0.014), "chrome", M(0, fy + 0.45, 0.425, -0.22))
     for sx in (1, -1):
         b.add(hs_bevel(box(0.055, 0.08, 0.03), 0.006, 2), "lens_amber", M(sx * 0.14, fy + 0.34, 0.43, -0.22, sx * 0.28))
     # Stepped floorboard + non-slip rubber mat + inner leg shield + belly pan
@@ -2687,6 +2719,7 @@ def v_underbone(B):
     b.add(sweep([(0, 0.86, wf - 0.26), (0, 0.55, 0.18), (0, 0.40, -0.02), (0, 0.54, S[2] - 0.2), (0, S[1] - 0.06, wr + 0.06)], 0.042, 12), "paint", tint=1)
     shield = loft([rsec(0.24, 0.42, 0.52, 0.24, 0.05), rsec(0.34, 0.48, 0.68, 0.30, 0.07), rsec(0.28, 0.68, 0.82, 0.26, 0.05)])
     b.add(hs_subd(shield, 1, 0.01), "paint", tint=1)
+    b.add(box(0.06, 0.02, 0.012), "chrome", M(0, 0.72, 0.31, -0.15))
     rear_cowl = loft([rsec(0.20, S[1] - 0.18, S[1] - 0.05, 0.0, 0.05), rsec(0.30, S[1] - 0.18, S[1] - 0.04, S[2] - 0.22, 0.07),
                       rsec(0.20, S[1] - 0.14, S[1] - 0.04, wr - 0.14, 0.04)])
     b.add(hs_subd(rear_cowl, 1, 0.01), "paint", tint=1)
@@ -2731,11 +2764,11 @@ def v_underbone(B):
     st.add(hs_subd(loft(u_secs), 1, 0.006), "paint", tint=1)
 
 
-@vehicle("bicycle", "xe đạp (town bicycle with rattan front basket and rear rack), hard-surface tubular frame & 24-spoke wheels; paint A = frame", "#2f6a58", "bike", "ride")
+@vehicle("bicycle", "xe đạp (town bicycle with leather panniers, bedroll, rattan basket flowers & chrome dynamo lamp), hard-surface tubular frame & 24-spoke wheels; paint A = frame", "#2f6a58", "bike", "ride")
 def v_bicycle(B):
     rw, wf, wr = 0.3, 0.5, -0.5
     S = BIKE0["seat"]
-    st = bike_common(B, rw, wf, wr, 0.03, pegs=False, ring=True, spokes=24)
+    st = bike_common(B, rw, wf, wr, 0.03, pegs=False, mirrors=False, grip_mat="#5a351e", ring=True, spokes=24)
     B.anchors.pop("seat2", None)
     b = B.part("body", ground=True)
     fy = BIKE0["foot_y"]
@@ -2772,6 +2805,16 @@ def v_bicycle(B):
     for z in (-0.12, 0.0, 0.12):
         b.add(box(0.17, 0.008, 0.016), "steel_dark", M(0, rw * 2 + 0.06, wr + z))
     b.add(box(0.04, 0.035, 0.015), "lens_red", M(0, rw * 2 + 0.05, wr - 0.15))
+    # Paired cognac leather rear pannier saddlebags + brass clasps + rolled slate-blue canvas bedroll
+    for sx in (-1, 1):
+        b.add(hs_bevel(box(0.095, 0.23, 0.27), 0.014, 2), "#8b4a26", M(sx * 0.14, rw + 0.16, wr - 0.02))
+        b.add(hs_bevel(box(0.102, 0.055, 0.275), 0.008, 2), "#6e371a", M(sx * 0.14, rw + 0.26, wr - 0.02, 0, 0, sx * 0.06))
+        for bz in (-0.075, 0.055):
+            b.add(box(0.014, 0.16, 0.024), "#3e2010", M(sx * 0.188, rw + 0.19, wr - 0.02 + bz))
+            b.add(box(0.016, 0.022, 0.026), "#d4a842", M(sx * 0.190, rw + 0.12, wr - 0.02 + bz))
+    b.add(cyl(0.068, 0.068, 0.28, 12), "#3c5a78", M(0, rw * 2 + 0.135, wr + 0.02, 0, 0, pi / 2))
+    for lx in (-0.08, 0.08):
+        b.add(cyl(0.071, 0.071, 0.016, 12), "#3e2010", M(lx, rw * 2 + 0.135, wr + 0.02, 0, 0, pi / 2))
     # Curved mudguards (arcs over front and rear wheels) + fender stays + brake calipers
     for cz, a0, a1, par in ((wr, 0.35, 2.65, b), (wf, 0.45, 2.55, st)):
         pts = [(0, rw + sin(a0 + (a1 - a0) * k / 14) * (rw + 0.032), cz + cos(a0 + (a1 - a0) * k / 14) * (rw + 0.032)) for k in range(15)]
@@ -2785,17 +2828,21 @@ def v_bicycle(B):
     b.add(hs_bevel(box(0.024, 0.07, 0.036), 0.005, 1), "steel_dark", M(0.064, rw - 0.05, wr + 0.02))
     for sx in (1, -1):
         b.add(cyl(0.016, 0.016, 0.045, 10), "chrome", M(sx * 0.048, S[1] - 0.045, S[2] - 0.07))
-    # Woven rattan front basket with SubD rim + slats + fork stays + front dynamo headlamp + bell
+    # Woven rattan front basket with wildflower bouquet, chrome-rimmed bullet dynamo headlamp & bell
     gx, gy, gz = BIKE0["grip"]
     st.add(cyl(0.022, 0.020, 0.020, 12), "chrome", M(0.11, gy + 0.03, gz + 0.01))
     bsk = loft([rsec(0.24, gy - 0.25, gy - 0.08, gz + 0.12, 0.03), rsec(0.32, gy - 0.25, gy - 0.06, gz + 0.28, 0.04)])
     st.add(hs_subd(bsk, 2, 0.008), "rattan")
     st.add(hs_bevel(box(0.31, 0.025, 0.22), 0.006, 2), "wood_dark", M(0, gy - 0.055, gz + 0.20))
+    for fx, fz, fcol in ((-0.07, 0.18, "#f8c630"), (0.01, 0.22, "#ee5b3c"), (0.07, 0.17, "#fff9ea"), (-0.02, 0.15, "#f8c630")):
+        st.add(cyl(0.006, 0.005, 0.08, 5), "#558b3c", M(fx, gy - 0.07, gz + fz, 0.25, 0, -fx * 1.4))
+        st.add(sphere(0.024, 6, 4), fcol, M(fx * 1.1, gy - 0.035, gz + fz + 0.015))
     for sx in (1, -1):
         st.add(sweep([(sx * 0.08, rw, wf), (sx * 0.11, gy - 0.26, gz + 0.20)], 0.006, 6), "steel_dark")
         st.add(sweep([(sx * gx, gy, gz), (0, 0.84, wf - 0.24)], 0.004, 5), "plastic_black")
-    st.add(cyl(0.032, 0.022, 0.065, 14), "chrome", M(0, gy - 0.29, gz + 0.31, pi / 2, 0, 0))
-    st.add(cyl(0.028, 0.028, 0.012, 14), "glass_lamp", M(0, gy - 0.29, gz + 0.345, pi / 2, 0, 0))
+    bullet_prof = [(0.0, 0.0), (0.022, 0.004), (0.032, 0.024), (0.036, 0.058), (0.039, 0.072), (0.032, 0.074)]
+    st.add(lathe(bullet_prof, 14), "chrome", M(0, gy - 0.29, gz + 0.28, pi / 2, 0, 0))
+    st.add(cyl(0.031, 0.031, 0.010, 14), "glass_lamp", M(0, gy - 0.29, gz + 0.354, pi / 2, 0, 0))
 
 
 def rsec(w, y0, y1, z, c=0.12):

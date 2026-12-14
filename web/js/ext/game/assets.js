@@ -605,7 +605,7 @@ vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;
     .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
 #ifdef STANDARD
 #ifndef USE_ROUGHNESSMAP
-roughnessFactor = clamp(vRm.x, 0.04, 1.0);
+roughnessFactor = clamp(vRm.x, 0.14, 1.0);
 #endif
 #ifndef USE_METALNESSMAP
 metalnessFactor = clamp(vRm.y, 0.0, 1.0);
@@ -789,8 +789,8 @@ if (_folBark > 0.5 && uBarkOn > 0.5) {
   if (folPbr && s.fragmentShader.includes("#include <roughnessmap_fragment>")) {
     s.fragmentShader = s.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
 #ifdef USE_MAP
-if (_folBark > 0.5 && uBarkOn > 0.5) roughnessFactor = clamp(_bOrm.g, 0.04, 1.0);
-else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) roughnessFactor = clamp(_fOrm.g, 0.04, 1.0);
+if (_folBark > 0.5 && uBarkOn > 0.5) roughnessFactor = clamp(_bOrm.g, 0.55, 1.0);
+else if (_folLeaf > 0.5 && uFolPbrOn > 0.5) roughnessFactor = clamp(_fOrm.g, 0.44, 1.0);
 #endif`);
   }
   if (folPbr && s.fragmentShader.includes("#include <normal_fragment_maps>")) {

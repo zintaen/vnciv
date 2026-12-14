@@ -112,6 +112,7 @@ CHECK_SCOPE = {
     "263_shadowcut3d.py": "3d",
     "270_signals3d.py": "3d",
     "271_seamless3d.py": "3d",
+    "272_living3d.py": "3d",
 }
 
 

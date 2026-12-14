@@ -106,7 +106,8 @@ register("scene", { id: "traffic", order: 800, build(w) {
       }
     }
   };
-  Object.assign(w, { vehicles, near, carNear, setTraffic });
+  const setLiveTrafficIds = (ids) => { w.liveTrafficIds = ids || null; };
+  Object.assign(w, { vehicles, near, carNear, setTraffic, setLiveTrafficIds });
   return {
     update(t) {
       const ext = w.ext;
@@ -127,6 +128,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
       if (ext) {
         for (const p of tpools.values()) { p.far.reset(); p.near?.reset(); }
         for (let pass = 0; pass < 2; pass++) for (const a of ext.agents) {
+          if (w.liveTrafficIds?.has(a.id)) continue;
           if (near(a.x, a.y, 35) !== (pass === 0)) continue;
           const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
           if (f <= 0.01) continue;

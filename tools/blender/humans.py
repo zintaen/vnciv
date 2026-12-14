@@ -635,16 +635,17 @@ class Dresser:
         if hem_flare:
             a, b, m = hem_flare
             o += m * np.clip((a - P[:, 1]) / (a - b), 0, 1) ** 1.5
-        outer_cov = ([p for p in self.pieces if p.name in ("top", "poncho", "skirt", "robe", "tunic") and p.V[:, 1].min() < self.y["waist"] - 0.08]
+        outer_cov = ([p for p in self.pieces if p.name in ("top", "vest", "poncho", "skirt", "robe", "tunic") and p.V[:, 1].min() < self.y["waist"] - 0.04]
                      if name == "trousers" else [])
         cov_hem = min((p.V[:, 1].min() for p in outer_cov), default=None)
         cov_mask = np.clip((P[:, 1] - (cov_hem + 0.005)) / 0.035, 0.0, 1.0) if cov_hem is not None else np.zeros(len(ids))
         if cov_hem is not None:
             o = o * (1.0 - cov_mask) + 0.0035 * cov_mask
-        # the neckline lies on the skin: taper moderately while keeping enough clearance above decimated skin chords
+        # the neckline lies on the skin for base shirts, NOT for outer fitted layers like vest/band
         ring = border_rings(len(ids), F, 3)
         neck = V[ids, 1] > self.y["shoulder"] - 0.08
-        o = np.where(neck & (ring < 3), np.minimum(o, 0.0075 + 0.003 * ring), o)
+        if name not in ("vest", "band", "belt"):
+            o = np.where(neck & (ring < 3), np.minimum(o, 0.0075 + 0.003 * ring), o)
         N = self.N[ids].copy()
         if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
             N[:, 1] *= 0.3
@@ -682,8 +683,8 @@ class Dresser:
         src = ids
         is_cloth_garment = name in ("top", "trousers", "vest", "skirt", "legwrap", "poncho", "robe", "tunic", "apron", "sash")
         if cloth_sim is None:
-            cloth_sim = is_cloth_garment and (flare > 0 or smooth >= 5 or off >= 0.012)
-        sol = solidify if (is_cloth_garment or name in ("boots", "collar")) else 0.0
+            cloth_sim = is_cloth_garment and name not in ("vest", "band", "belt") and (flare > 0 or smooth >= 5 or off >= 0.012)
+        sol = solidify if (is_cloth_garment or name in ("boots", "collar", "band")) else 0.0
         if "bpy" in sys.modules and (cloth_sim or sol > 0):
             # Pin borders, shoulders/armholes, waistbands, and covered trouser waist/hips so inner layers do not billow
             pin_w = np.where(ring == 0, 1.0, np.where((P[:, 1] > self.y["shoulder"] - 0.06) | (np.abs(P[:, 1] - self.y["waist"]) < 0.04), 0.9, 0.15))
@@ -731,10 +732,37 @@ class Dresser:
                     s = r_out / rp
                     P[i, 0] = ctr[0] + dx * s
                     P[i, 2] = ctr[1] + dz * s
-        if name in ("skirt", "apron", "sash", "belt", "vest", "poncho"):
+        if name in ("vest", "band"):
+            # Fitted outer layers (hi-vis vest over top trunk; reflective bands over vest): push out along underlying trunk
+            # surface normals, strictly excluding arm/sleeve vertices so armpits never flare into jagged spikes.
+            target_names = ("vest",) if (name == "band" and any(p.name == "vest" for p in self.pieces)) else ("top",)
+            inner = [p for p in self.pieces if p.name in target_names]
+            if inner:
+                ip = inner[-1]
+                Ni = vnormals(ip.V, ip.F)
+                mask_t = (self.arm[ip.src] < 0.15) if ip.src is not None else np.ones(len(ip.V), bool)
+                Vt, Nt = ip.V[mask_t], Ni[mask_t]
+                if len(Vt):
+                    min_gap = 0.0042 if name == "band" else 0.0085
+                    for a0 in range(0, len(P), 512):
+                        Pa = P[a0:a0 + 512]
+                        j = ((Pa[:, None, :] - Vt[None, :, :]) ** 2).sum(2).argmin(1)
+                        dvec = Pa - Vt[j]
+                        sep = np.linalg.norm(dvec, axis=1)
+                        dist = (dvec * Nt[j]).sum(1)
+                        bad = (sep < 0.055) & (dist < min_gap)
+                        if bad.any():
+                            P[a0:a0 + 512][bad] += Nt[j[bad]] * (min_gap - dist[bad])[:, None]
+        elif name in ("skirt", "apron", "sash", "belt", "poncho"):
             inner = [p for p in self.pieces if p.name in ("top", "trousers")]
             if inner:
-                V_in = np.vstack([ip.V for ip in inner])
+                parts_in = []
+                for ip in inner:
+                    if ip.name == "top" and ip.src is not None:
+                        parts_in.append(ip.V[self.arm[ip.src] < 0.5])
+                    else:
+                        parts_in.append(ip.V)
+                V_in = np.vstack(parts_in) if parts_in else np.zeros((0, 3))
                 for i in range(len(P)):
                     py = P[i, 1]
                     band = V_in[np.abs(V_in[:, 1] - py) < 0.028]

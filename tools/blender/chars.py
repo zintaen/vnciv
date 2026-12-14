@@ -609,12 +609,12 @@ def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki"):
               off=0.014 if loose else 0.011, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
 
 
-def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False, hem_flare=None):
+def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False, hem_flare=None, ratio=0.17):
     sl = {"short": D.y["elbow"] + 0.07, "long": D.y["wrist"] + 0.025, "none": D.y["shoulder"] + 0.2}[sleeve]
     hem = hem if hem is not None else (D.y["waist"] - 0.06 if tucked else D.y["hip"] - 0.03)
     if hem_flare is None and not tucked and hem < D.y["waist"] - 0.08:
         hem_flare = (D.y["waist"], hem, 0.012)
-    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.010 if tucked else 0.018), hem_flare=hem_flare, ratio=0.17, smooth=smooth, fab=fab)
+    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.010 if tucked else 0.018), hem_flare=hem_flare, ratio=ratio, smooth=smooth, fab=fab)
     if binding and not tucked:  # the neckline's binding (a narrow bias strip): a clean edge
         ring_tube(D, neck_loop(D), 0.0045, col, tint=tint, fab=fab)
 
@@ -680,33 +680,36 @@ def buttons(D, n=5, col="#e9e2d2", y0=None):
 
 
 def khan_ran(D):
-    """khăn rằn: a black-and-white checked scarf knotted round the neck, fitted clear of skin/collar with tails over the chest."""
+    """khăn rằn: a black-and-white checked scarf knotted smoothly round the neck (clamped clear of sleeves), with tails over the chest."""
     y0 = D.y["neck"] - 0.022
-    r, n, m = 0.016, 36, 4
+    r, n, m = 0.013, 32, 8
     zc = D.neck_z
-    surf_pts = [D.V[D.B.body]] + [p.V for p in D.pieces if p.name in ("top", "collar")]
+    trunk_body = D.V[D.B.body][D.arm[D.B.body] < 0.5]
+    surf_pts = [trunk_body] + [p.V[D.arm[p.src] < 0.5] if p.src is not None else p.V for p in D.pieces if p.name in ("top", "collar")]
     S = np.vstack(surf_pts)
+    # Exclude lateral shoulder flare so scarf stays tightly draped around neck/collarbone
+    nd = np.hypot(S[:, 0], S[:, 2] - zc)
+    S = S[nd < D.neck_r + 0.075]
     V, F = [], []
-    # Fit each ring station outside actual neck/shoulder/top surface so checkered scarf never clips skin or collar
     ring_c = []
     for i in range(n):
         a = 2 * pi * i / n
         sa, ca = sin(a), cos(a)
-        yi = y0 + 0.012 * abs(sa) - 0.010 * ca
-        band = S[np.abs(S[:, 1] - yi) < 0.024]
-        r_req = D.neck_r + 0.014
+        yi = y0 + 0.008 * abs(sa) - 0.008 * ca
+        band = S[np.abs(S[:, 1] - yi) < 0.020]
+        r_req = D.neck_r + 0.012
         if len(band):
             dx, dz = band[:, 0], band[:, 2] - zc
             proj = dx * sa + dz * ca
             perp = np.abs(dx * ca - dz * sa)
-            hit = band[(proj > 0) & (perp < 0.028)]
+            hit = band[(proj > 0) & (perp < 0.024)]
             if len(hit):
                 r_req = max(r_req, float((hit[:, 0] * sa + (hit[:, 2] - zc) * ca).max()))
-        R_i = r_req + r + 0.010
+        r_req = min(r_req, D.neck_r + 0.044)
+        R_i = r_req + r + 0.007
         ring_c.append((a, yi, R_i))
-    # Smooth R_i lightly round the neck
     Rs = np.array([c[2] for c in ring_c])
-    for _ in range(2):
+    for _ in range(5):
         Rs = (np.roll(Rs, 1) + 2 * Rs + np.roll(Rs, -1)) / 4
     Rs = np.maximum(Rs, np.array([c[2] for c in ring_c]))
     for (a, yi, _), R_i in zip(ring_c, Rs):
@@ -719,29 +722,29 @@ def khan_ran(D):
             i2, j2 = (i + 1) % n, (j + 1) % m
             F.append((i * m + j, i2 * m + j, i2 * m + j2, i * m + j2))
     V2, F2, C = [], [], []
-    for k, f in enumerate(F):  # checks: alternate by ring segment and around the tube
+    for k, f in enumerate(F):
         c = HU.hexc("#1c1b1a" if ((k // m) + (k % m)) % 2 == 0 else "#ece8df")
         o = len(V2)
         V2 += [V[i] for i in f]
         F2.append(tuple(range(o, o + 4)))
         C += [c] * 4
     D.add_mesh("scarf", V2, F2, W, "spine", colors=C)
-    zf0 = zc + Rs[0] + r * 0.4
+    zf0 = zc + Rs[0] + r * 0.35
     for sx in (1, -1):  # the knot's two tails: 5 × 2 checks each, hugging outside chest/top
         V, F = [], []
         z_prev = zf0
         for k in range(5):
-            yy = y0 - 0.015 - k * 0.026
-            cx = sx * 0.02 + sx * k * 0.006
-            band = S[(np.abs(S[:, 1] - yy) < 0.02) & (np.abs(S[:, 0] - cx) < 0.03)]
-            zk = max(z_prev - 0.006, float(band[:, 2].max()) + 0.010 if len(band) else zf0)
+            yy = y0 - 0.014 - k * 0.025
+            cx = sx * 0.018 + sx * k * 0.005
+            band = S[(np.abs(S[:, 1] - yy) < 0.018) & (np.abs(S[:, 0] - cx) < 0.026)]
+            zk = max(z_prev - 0.006, float(band[:, 2].max()) + 0.008 if len(band) else zf0)
             z_prev = zk
             for t in (-1, 1):
-                V.append((cx + t * 0.022, yy, zk))
+                V.append((cx + t * 0.019, yy, zk))
         F = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(4)]
         V3, F3, C3 = [], [], []
         for k, f in enumerate(F):
-            for t in range(2):  # split each row in two checks
+            for t in range(2):
                 a, b_, c_, d = (V[i] for i in f)
                 mid1 = tuple((np_ + nq) / 2 for np_, nq in zip(a, b_))
                 mid2 = tuple((np_ + nq) / 2 for np_, nq in zip(d, c_))
@@ -783,12 +786,37 @@ def ao_ba_ba(D, tint=1, col=W, fab="cotton"):
 
 
 def hi_vis(D):
-    """A hi-vis vest (orange, two reflective bands) over the shirt."""
+    """A tailored hi-vis safety vest (orange, two crisp unbroken silver reflective bands) fitted cleanly over the shirt trunk."""
     hem = D.y["hip"] - 0.02
-    D.garment("vest", D.top(hem, 9.0, 0.06, 0.09), "#f2711c", off=0.024, cover=False, ratio=0.25, smooth=10, fab="hivis")
-    for y in (D.y["waist"] + 0.02, D.y["waist"] + 0.14):
-        m = D.top(y - 0.02, 9.0, 0.06, 0.09) & (D.V[:, 1] <= y + 0.02)
-        D.garment("band", m, "#d7dde2", off=0.028, cover=False, ratio=0.4, smooth=10, fab="plastic")
+    D.garment("vest", D.top(hem, 9.0, 0.045, 0.075), "#f2711c", off=0.020, cover=False,
+              ratio=0.85, smooth=4, cloth_sim=False, solidify=0.0024, fab="hivis")
+    vest_p = next(p for p in reversed(D.pieces) if p.name == "vest")
+    hh = 0.017
+    n_seg = 36
+    for y_mid in (D.y["waist"] + 0.015, D.y["waist"] + 0.115):
+        sl = vest_p.V[np.abs(vest_p.V[:, 1] - y_mid) < 0.045]
+        cx, cz = float(sl[:, 0].mean()), float(sl[:, 2].mean())
+        ang_v = np.arctan2(sl[:, 0] - cx, sl[:, 2] - cz)
+        rad_v = np.hypot(sl[:, 0] - cx, sl[:, 2] - cz)
+        r_raw = np.zeros(n_seg)
+        for i in range(n_seg):
+            a = 2 * pi * i / n_seg
+            da = np.abs((ang_v - a + pi) % (2 * pi) - pi)
+            near = rad_v[da < 0.24]
+            r_raw[i] = float(near.max()) if len(near) else float(rad_v.mean())
+        r = r_raw + 0.0070
+        for _ in range(2):
+            r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
+        r = np.maximum(r, r_raw + 0.0055)
+        V_b, F_b = [], []
+        for i in range(n_seg):
+            a = 2 * pi * i / n_seg
+            x_i, z_i = cx + r[i] * sin(a), cz + r[i] * cos(a)
+            V_b += [(x_i, y_mid - hh, z_i), (x_i, y_mid + hh, z_i)]
+            i2 = (i + 1) % n_seg
+            F_b.append((2 * i, 2 * i2, 2 * i2 + 1, 2 * i + 1))
+        V_b = np.array(V_b)
+        D.add_mesh("band", V_b, F_b, "#e8eef3", D.nearest_w(V_b), ratio=1.0, fab="plastic")
 
 
 def tie(D, col="#7a2a2a"):
@@ -963,7 +991,7 @@ def c_office(D):
 
 @char("worker", "m2", "worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat", ("#3b5a7a", "#3a3d46"), skin=2, hat="hat_hard")
 def c_worker(D):
-    shirt(D, "long", neck=0.03)
+    shirt(D, "long", tucked=True, neck=0.03, smooth=4)
     hi_vis(D)
     trousers(D)
     D.garment("boots", D.feet(ANKLE + 0.09), "#3a3029", off=0.009, ratio=0.3, floor=0.0, fab="leather")
@@ -1346,6 +1374,39 @@ def c_porter(D):
     D.garment("boots", D.feet(ANKLE + 0.08), "#3a3029", off=0.008, ratio=0.3, floor=0.0, fab="leather")
 
 
+@char("police", "m1", "urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, chest badge, belt, trousers, boots, kepi cap",
+      ("#6b7c4f", "#4f5e3a"), skin=1, hair_style="short", hat="hat_police",
+      life=dict(where=["city", "town"], hours=[6, 22], share=0.02))
+def c_police(D):
+    shirt(D, "short", tint=1, tucked=True, neck=-0.012, front_drop=0.0, fab="cotton", ratio=0.55)
+    collar(D, col="#6b7c4f", tint=1, h=0.034, off=0.009, fab="cotton")
+    top_p = next((p for p in reversed(D.pieces) if p.name == "top"), None)
+    top_v = top_p.V if top_p is not None else D.V[D.B.body]
+    # Red Công an collar rank tabs and shoulder epaulettes seated flush on top of shirt shoulders
+    for sx in (1, -1):
+        V, F = P(box(0.024, 0.015, 0.012), M(sx * 0.058, D.y["neck"] - 0.016, D.neck_z + 0.068, 0.15, sx * 0.25))
+        D.add_mesh("badge", V, F, "#b82824", "spine")
+        sh_pts = top_v[(np.abs(top_v[:, 0] - sx * 0.13) < 0.035) & (np.abs(top_v[:, 2] - D.neck_z) < 0.035)]
+        sh_y = float(sh_pts[:, 1].max()) + 0.008 if len(sh_pts) else (D.y["shoulder"] + 0.055)
+        V, F = P(box(0.088, 0.012, 0.036), M(sx * 0.135, sh_y, D.neck_z - 0.004, 0, 0, -sx * 0.18))
+        D.add_mesh("epaulette", V, F, "#b82824", "spine")
+        V, F = P(box(0.072, 0.006, 0.014), M(sx * 0.135, sh_y + 0.006, D.neck_z - 0.004, 0, 0, -sx * 0.18))
+        D.add_mesh("epaulette_bar", V, F, "#e4ba3b", "spine", mat=0)
+    # Brass chest nameplate over right chest fitted to shirt front surface + buttons
+    by = D.y["neck"] - 0.14
+    ch_pts = top_v[(np.abs(top_v[:, 1] - by) < 0.025) & (np.abs(top_v[:, 0] + 0.082) < 0.03) & (top_v[:, 2] > D.neck_z)]
+    cz = float(ch_pts[:, 2].max()) + 0.005 if len(ch_pts) else (D.neck_z + 0.125)
+    V, F = P(box(0.058, 0.020, 0.010), M(-0.082, by, cz, -0.08))
+    D.add_mesh("chest_badge", V, F, "#d9b23c", "spine", mat=0)
+    buttons(D, 4, "#c8b25a")
+    trousers(D, tint=2, fab="wool")
+    belt(D, "#241d17")
+    wz = float(top_v[(np.abs(top_v[:, 1] - (D.y["waist"] - 0.035)) < 0.025) & (np.abs(top_v[:, 0]) < 0.03), 2].max()) + 0.014 if len(top_v) else (D.neck_z + 0.115)
+    V, F = P(box(0.044, 0.032, 0.014), M(0, D.y["waist"] - 0.035, wz))
+    D.add_mesh("buckle", V, F, "#d9b23c", "hips", mat=0)
+    shoes(D, "#1b1a1c")
+
+
 # where the first characters live (the later ones say it in @char(life=...)); illustrative shares
 for _cid, _l in dict(man=dict(where=["city", "town", "village", "market"], share=0.2), woman=dict(where=["city", "town", "village", "market"], share=0.2),
                      aodai=dict(where=["city", "town"], hours=[6, 20], share=0.05),
@@ -1504,12 +1565,95 @@ def p_cap(A):
     A.add(cyl(0.09, 0.09, 0.008, 12), W, M(0, t - 0.072, 0.1, 0.18, 0, 0, 1, 1, 0.75))
 
 
-@prop("hat_hard", "head", "hard hat (worker): dome with a brim")
+@prop("prop_baton", "hand_R", "black rubberized police patrol baton held forward in the right hand")
+def p_baton(A):
+    x, y, z = hand_at()
+    A.add(cyl(0.017, 0.015, 0.48, 10), "#202226", M(x, y, z + 0.14, pi / 2, 0, 0))
+    A.add(cyl(0.019, 0.019, 0.13, 10), "#141518", M(x, y, z - 0.01, pi / 2, 0, 0))
+    A.add(cyl(0.028, 0.028, 0.014, 12), "#2d3036", M(x, y, z + 0.058, pi / 2, 0, 0))
+    A.add(sphere(0.021, 8, 6), "#141518", M(x, y, z - 0.08))
+
+
+@prop("hat_police", "head", "mũ kê-pi công an: olive crown, red cap band, gold chin cord, star emblem, black curved peak visor")
+def p_police(A):
+    t = HEAD_TOP
+    yc = t - 0.072
+    # Fitted dark liner + red band + flared olive saucer crown (generous clearance for m1 hair)
+    A.add(cyl(0.125, 0.122, 0.024, 18), "#1f2024", M(0, yc - 0.012, -0.008, -0.04, 0, 0, 0.96, 1.0, 1.09))
+    A.add(cyl(0.129, 0.125, 0.034, 18), "#b82824", M(0, yc + 0.012, -0.008, -0.04, 0, 0, 0.96, 1.0, 1.09))
+    A.add(lathe([(0.128, 0.0), (0.144, 0.030), (0.150, 0.048), (0.142, 0.054), (0.0, 0.058)], 18), "#5b6c43",
+          M(0, yc + 0.024, -0.006, -0.05, 0, 0, 0.98, 1.0, 1.12))
+    # Gold chin cord along the lower brow + small gold-and-red front badge emblem
+    v_n = 11
+    c_ang = [(-0.90 + 1.80 * k / (v_n - 1)) for k in range(v_n)]
+    A.add(sweep([(0.124 * sin(a), yc - 0.003, -0.008 + 0.142 * cos(a)) for a in c_ang], 0.0035, 6), "#e0b844")
+    A.add(cyl(0.017, 0.017, 0.007, 12), "#e0b844", M(0, yc + 0.016, 0.132, pi / 2 - 0.08, 0, 0, 0.9, 1.0, 1.25))
+    A.add(sphere(0.009, 8, 6), "#c8262a", M(0, yc + 0.016, 0.136, 0, 0, 0, 1.0, 1.0, 0.45))
+    # Curved glossy black peak visor hugging brow
+    v_secs = []
+    for a in c_ang:
+        ca, sa = cos(a), sin(a)
+        x0, z0 = 0.118 * sa, -0.008 + 0.135 * ca
+        y_base = yc - 0.014 - 0.012 * (a * a)
+        reach = 0.048 * max(0.0, cos(a * 0.92)) ** 0.65
+        v_secs.append([
+            (x0 * 0.96, y_base - 0.003, z0 - 0.005),
+            (x0 + 0.009 * sa, y_base - 0.014, z0 + reach),
+            (x0 + 0.009 * sa, y_base - 0.007, z0 + reach),
+            (x0 * 0.96, y_base + 0.004, z0 - 0.005),
+        ])
+    v_V, v_F = [], []
+    for s in v_secs:
+        v_V.extend(s)
+    for k in range(v_n - 1):
+        for i in range(4):
+            i2 = (i + 1) % 4
+            v_F.append((k * 4 + i, (k + 1) * 4 + i, (k + 1) * 4 + i2, k * 4 + i2))
+    v_F.extend([(0, 3, 2, 1), ((v_n - 1) * 4, (v_n - 1) * 4 + 1, (v_n - 1) * 4 + 2, (v_n - 1) * 4 + 3)])
+    A.add((v_V, v_F), "#1b1c1f")
+
+
+@prop("hat_hard", "head", "hard hat (worker): clean smooth dome, front peak visor, subtle curved crown ridge")
 def p_hard(A):
     t = HEAD_TOP
-    A.add(sphere(0.12, 16, 9, y0=0.0), "#f2c230", M(0, t - 0.075, -0.005, 0, 0, 0, 1, 0.95, 1.1))
-    A.add(cyl(0.135, 0.14, 0.012, 16), "#e0b020", M(0, t - 0.07, 0.0, 0, 0, 0, 1, 1, 1.15))
-    A.add(box(0.02, 0.05, 0.25), "#e0b020", M(0, t + 0.04, -0.005))
+    # Generous clearance dome matching hat_helmet so m2 forehead/hair never pokes through
+    A.add(sphere(0.142, 18, 10, y0=-0.05), "#f2c230", M(0, t - 0.090, -0.008, -0.08, 0, 0, 0.97, 0.98, 1.12))
+    # Rolled lower rim bead around the shell
+    A.add(cyl(0.144, 0.146, 0.014, 18), "#e0b020", M(0, t - 0.092, -0.008, -0.08, 0, 0, 0.98, 1.0, 1.13))
+    # Curved construction front peak visor
+    v_n = 11
+    v_ang = [(-0.88 + 1.76 * k / (v_n - 1)) for k in range(v_n)]
+    v_secs = []
+    for a in v_ang:
+        ca, sa = cos(a), sin(a)
+        x0, z0 = 0.132 * sa, -0.008 + 0.150 * ca
+        y_base = t - 0.100 - 0.012 * (a * a)
+        reach = 0.046 * max(0.0, cos(a * 0.92)) ** 0.7
+        v_secs.append([
+            (x0 * 0.96, y_base - 0.004, z0 - 0.006),
+            (x0 + 0.009 * sa, y_base - 0.011, z0 + reach),
+            (x0 + 0.009 * sa, y_base - 0.003, z0 + reach),
+            (x0 * 0.96, y_base + 0.005, z0 - 0.006),
+        ])
+    v_V, v_F = [], []
+    for s in v_secs:
+        v_V.extend(s)
+    for k in range(v_n - 1):
+        for i in range(4):
+            i2 = (i + 1) % 4
+            v_F.append((k * 4 + i, (k + 1) * 4 + i, (k + 1) * 4 + i2, k * 4 + i2))
+    v_F.extend([(0, 3, 2, 1), ((v_n - 1) * 4, (v_n - 1) * 4 + 1, (v_n - 1) * 4 + 2, (v_n - 1) * 4 + 3)])
+    A.add((v_V, v_F), "#e8b824")
+    # Subtle low-profile curved crown stiffening rib (hugs dome contour, no shark-fin plank)
+    rib_pts = []
+    yc0, zc0 = t - 0.090, -0.008
+    for k in range(9):
+        phi = -0.95 + 1.90 * k / 8
+        rx = 0.0
+        ry = yc0 + 0.143 * 0.98 * cos(phi)
+        rz = zc0 + 0.143 * 1.12 * sin(phi)
+        rib_pts.append((rx, ry, rz))
+    A.add(sweep(rib_pts, 0.010, 6), "#e5b522")
 
 
 HATS = ["hat_nonla", "hat_helmet", "hat_cap"]  # = logic.js LOOK.hat (1..3; 0 none)
@@ -3143,10 +3287,15 @@ def build_people(col_root):
         faces.append((f"face_{bid}", m))
         print(f"  face_{bid}: {len(m['T'])} tris")
     # one skin for every figure: IBM' = T(centre - bone rest) · S(half) folds the dequantization in
+    CDN_CTR = [0.00014859437942504883, 0.8045068979263306, -0.006241127848625183]
+    CDN_HALF = 0.8159632682800293
     lo = np.min([m["V"].min(0) for _, _, m in meshes], 0)  # (the face tier's heads lie inside this box)
     hi = np.max([m["V"].max(0) for _, _, m in meshes], 0)
-    ctr = [float(c) for c in (lo + hi) / 2]
-    half = float((hi - lo).max() / 2 * 1.001)
+    if np.all(np.abs(lo - CDN_CTR) <= CDN_HALF) and np.all(np.abs(hi - CDN_CTR) <= CDN_HALF):
+        ctr, half = list(CDN_CTR), CDN_HALF
+    else:
+        ctr = [float(c) for c in (lo + hi) / 2]
+        half = float((hi - lo).max() / 2 * 1.001)
     skin = g.skin([nodes[b] for b, _, _ in BONES],
                   [col_m(Matrix.Translation(Vector(ctr) - REST[b]) @ Matrix.Diagonal((half, half, half, 1))) for b, _, _ in BONES])
     for mid, kind, m in meshes:

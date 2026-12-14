@@ -7,8 +7,13 @@ export const MELEE_MOVES = Object.freeze([
   { step: 2, name: "shove_kick", dmg: 22, range: 2.2, cooldownMs: 560, staminaCost: 18, knockback: 6.8, dizzyMs: 2400, forceKnockdown: true },
 ]);
 
+export const BATON_MOVE = Object.freeze({
+  step: 3, name: "baton_swing", dmg: 12, range: 2.1, cooldownMs: 520, staminaCost: 0, knockback: 2.8, dizzyMs: 600, forceKnockdown: false,
+});
+
 export const REVIVE_SAFE_MS = 5000;
 export const HOSPITAL_DELAY_MS = 3000;
+export const GETUP_MS = 850;
 export const COMBO_WINDOW_MS = 1250;
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,11 +26,13 @@ export function createVitals({ maxHp = 100, maxStamina = 100, helmet = false } =
     stamina: maxStamina,
     maxStamina,
     helmet: !!helmet,
-    state: "ok", // ok | stagger | knockdown | ko
+    state: "ok", // ok | stagger | knockdown | getup | ko
     dizzyMs: 0,
     stateMs: 0,
     safeUntil: 0,
     sootMs: 0,
+    lastHitAt: -Infinity,
+    hitDir: "front",
     hatOff: false,
     sandalOff: false,
     comboStep: 0,
@@ -38,7 +45,7 @@ export function createVitals({ maxHp = 100, maxStamina = 100, helmet = false } =
 
 /** Whether actor can initiate a melee strike right now. */
 export function canMelee(vitals, now = 0) {
-  if (!vitals || vitals.state === "ko" || vitals.state === "knockdown") return false;
+  if (!vitals || vitals.state === "ko" || vitals.state === "knockdown" || vitals.state === "getup") return false;
   if (now < vitals.attackReadyAt) return false;
   const nextStep = (now - vitals.lastAttackAt <= COMBO_WINDOW_MS) ? (vitals.comboStep + 1) % MELEE_MOVES.length : 0;
   return vitals.stamina >= MELEE_MOVES[nextStep].staminaCost;
@@ -75,6 +82,10 @@ export function applyDamage(vitals, hit = {}, now = 0) {
 
   const finalDmg = Math.max(0, Math.round(dmgIn * mult));
   vitals.hp = clamp(vitals.hp - finalDmg, 0, vitals.maxHp);
+  if (finalDmg > 0 || knockback >= 1.5) {
+    vitals.lastHitAt = now;
+    vitals.hitDir = hit.dir || "front";
+  }
 
   if (hit.sootMs > 0) vitals.sootMs = Math.max(vitals.sootMs, hit.sootMs);
   if (hit.hatOff || knockback >= 6.0 || hit.forceKnockdown) vitals.hatOff = true;
@@ -152,9 +163,15 @@ export function stepVitals(vitals, dt = 0.016) {
   vitals.dizzyMs = Math.max(0, vitals.dizzyMs - ms);
   vitals.sootMs = Math.max(0, vitals.sootMs - ms);
 
-  if (vitals.state === "stagger" || vitals.state === "knockdown") {
+  if (vitals.state === "stagger" || vitals.state === "getup") {
     vitals.stateMs = Math.max(0, vitals.stateMs - ms);
     if (vitals.stateMs <= 0) vitals.state = "ok";
+  } else if (vitals.state === "knockdown") {
+    vitals.stateMs = Math.max(0, vitals.stateMs - ms);
+    if (vitals.stateMs <= 0) {
+      vitals.state = "getup";
+      vitals.stateMs = GETUP_MS;
+    }
   } else if (vitals.state === "ko") {
     vitals.hospitalMs = Math.max(0, vitals.hospitalMs - ms);
     if (vitals.hospitalMs <= 0) return { needsHospitalRevive: true };

@@ -1,12 +1,5 @@
-// The player's own figure: a runtime layer over the clips (acceptance 2026-12-08, the reference's posture; others' figures
-// and the crowd play the clips as they are). After the mixer, each frame (chars.js Character.layer):
-// - running, the hips at their standing height (the clips' knees bend lower: up to 7 % low) as far as the planted feet
-//   reach, and the trunk leaning forward with the speed (the reference's hips → head: ~9° walking, ~11° at 9.3 and 12 m/s);
-// - charging a jump (fun mode's C), a crouch that deepens with the charge;
-// - running along a wall, the body rolled with the feet toward the wall (as the reference's), not the upright ground gait.
-// - over the gait, a planted foot stays where it was set down (a foot lock): a turn or a stop slid the stance foot with
-//   the body (a 180° turn 77–88 cm, the reference's 53); lifted, it eases back to the clip's place (LOCK.tau).
-// The legs are re-solved after the hips move (two bones, the knee a hinge), so the feet stay where the clip put them.
+// The player's & active NPCs' skeletal runtime layer over animation clips (acceptance 2026-12-08, the reference's posture,
+// plus living-world GTA melee, hit-react, knockdown/getup, motorbike/bicycle stopped foot-down, handlebar steer, and carjacking).
 import { Euler, Quaternion, Vector3 } from "../../vendor/three/three.module.js";
 
 /** Pure: piecewise-linear table [[x, y], …] at x (clamped at its ends). */
@@ -15,8 +8,7 @@ export function lerpT(tab, x) {
   for (let i = 1; i < tab.length; i++) if (x <= tab[i][0]) { const [a, p] = tab[i - 1], [b, q] = tab[i]; return p + ((q - p) * (x - a)) / (b - a); }
   return tab[tab.length - 1][1];
 }
-/** Spine lean added (rad) by the speed (m/s): ours lean 6.6° / 4.6° / 5.7° (hips → head) at 4.7 / 9.3 / 12 m/s, the
- * reference's 9.1° / 10.7° / 11.2°. (The spine turns about its own root, so the hips → head line turns less than it.) */
+/** Spine lean added (rad) by the speed (m/s): ours lean 6.6° / 4.6° / 5.7° (hips → head) at 4.7 / 9.3 / 12 m/s. */
 export const LEAN = [[0.5, 0], [2, 0.03], [4.7, 0.06], [9.3, 0.15], [12, 0.13]];
 /** How much of the gap to the standing hips height is lifted, by speed (m/s): none standing, all once running. */
 export const LIFT = [[0.5, 0], [3, 1]];
@@ -31,8 +23,8 @@ export const LAYER_TAU = 0.12;
 
 /**
  * Pure 3-phase martial easing curve over normalized swing progress `t` in (0, 1):
- * - `windup`: anticipation coil over [0, 0.28]
- * - `impact`: explosive snap over (0.16, 0.32], held crisp through 0.52, then smooth damped retract
+ * - `windup`: anticipation coil over [0, 0.25]
+ * - `impact`: explosive snap over (0.15, 0.28], held crisp through 0.56, then smooth damped retract
  * - `active`: smooth envelope tapering in/out at swing boundaries
  */
 export function meleeCurve(t) {
@@ -54,15 +46,31 @@ export function meleeCurve(t) {
   return { windup, impact, active: Math.max(0, Math.min(1, active)) };
 }
 
+const FINGERS = ["index", "middle", "ring", "pinky"];
+const BASE_BONES = ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R"];
+const HAND_BONES = [];
+for (const sd of ["L", "R"]) {
+  for (const f of FINGERS) HAND_BONES.push(`${f}_1_${sd}`, `${f}_2_${sd}`);
+  HAND_BONES.push(`thumb_1_${sd}`, `thumb_2_${sd}`);
+}
+const TWO_WHEELERS = new Set(["scooter", "underbone", "bicycle"]);
+
 const _q = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _qt = new Quaternion();
-const _e = new Euler(0, 0, 0, "YXZ");
-const _p = new Vector3(), _k = new Vector3(), _a = new Vector3(), _v = new Vector3(), _w = new Vector3();
+const _qTh0 = new Quaternion(), _qSh0 = new Quaternion(), _qFt0 = new Quaternion();
+const _qTh1 = new Quaternion(), _qSh1 = new Quaternion(), _qFt1 = new Quaternion();
+const _e = new Euler(0, 0, 0, "YXZ"), _eXyz = new Euler(0, 0, 0, "XYZ");
+const _p = new Vector3(), _k = new Vector3(), _a = new Vector3(), _v = new Vector3(), _w = new Vector3(), _tgt = new Vector3();
 const AX = new Vector3(1, 0, 0), UP_AXIS = new Vector3(0, 1, 0), AZ = new Vector3(0, 0, 1);
+
+function smooth01(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
 
 /** Turn bone b by the world-space rotation q (its parent's world matrix current). */
 function turnW(b, q) {
   b.parent.getWorldQuaternion(_q2);
-  b.quaternion.premultiply(_q2.clone().invert().multiply(q).multiply(_q2)); // (parent⁻¹ · q · parent, then the bone's own)
+  b.quaternion.premultiply(_q2.clone().invert().multiply(q).multiply(_q2));
 }
 
 function slerpYXZ(b, rx, ry, rz, w) {
@@ -77,40 +85,423 @@ function slerpMulYXZ(b, rx, ry, rz, w) {
   b.quaternion.slerp(_q2, Math.min(1, w));
 }
 
-/** A layer for one Character c: returns c.layer's function. st: {v (m/s), pose (a clip or null), crouch 0..1, wall -1..1, living?}. */
+/** Curl fingers + thumb into a clenched fist (matches chars.py Pose.curl axes). */
+function curlFist(bone, side, weight = 1) {
+  const w = Math.max(0, Math.min(1, weight));
+  if (w <= 1e-3) return;
+  const sx = side === "L" ? 1 : -1;
+  for (let k = 0; k < FINGERS.length; k++) {
+    const f = FINGERS[k];
+    const b1 = bone(`${f}_1_${side}`), b2 = bone(`${f}_2_${side}`);
+    if (b1) {
+      _qt.setFromEuler(_eXyz.set(0, 0, -sx * 1.38));
+      b1.quaternion.slerp(_qt, w);
+    }
+    if (b2) {
+      _qt.setFromEuler(_eXyz.set(0, 0, -sx * 1.62));
+      b2.quaternion.slerp(_qt, w);
+    }
+  }
+  const t1 = bone(`thumb_1_${side}`), t2 = bone(`thumb_2_${side}`);
+  if (t1) {
+    _qt.setFromEuler(_eXyz.set(0, -sx * 0.72, -sx * 0.38));
+    t1.quaternion.slerp(_qt, w);
+  }
+  if (t2) {
+    _qt.setFromEuler(_eXyz.set(0, 0, -sx * 0.85));
+    t2.quaternion.slerp(_qt, w);
+  }
+}
+
+/** Compute shared living-world animation weights into `s`. Returns true if any living bone overlay is active. */
+function updateLivingState(s, liv, st, stepDt) {
+  const punching = !!((liv?.punchT || 0) > 0 && (liv?.punchT || 0) < 1);
+  const blocking = !!(liv?.block && !punching);
+  const falling = !!(liv?.knockdown || liv?.ko);
+  const getup = !!((liv?.getupT || 0) > 0 && (liv?.getupT || 0) < 1 && !falling);
+  const hitting = !!((liv?.hitT || 0) > 0 && (liv?.hitT || 0) < 1 && !falling && !punching);
+  const hijacking = !!((liv?.hijackT || 0) > 0 && (liv?.hijackT || 0) < 1 && liv?.hijackPhase);
+  const isTwoWheelSeat = st.pose === "seat" && (!liv?.vehKind || TWO_WHEELERS.has(liv.vehKind));
+  const footDown = !!(isTwoWheelSeat && liv?.footDown);
+  const pedaling = !footDown && liv?.pedalPhase != null;
+  if (punching || blocking) s.combatHold = 0.22;
+  else s.combatHold = Math.max(0, s.combatHold - stepDt);
+
+  const kFast = 1 - Math.exp(-stepDt / 0.045);
+  const kHold = 1 - Math.exp(-stepDt / 0.09);
+  const kFoot = 1 - Math.exp(-stepDt / 0.085);
+  s.stance += ((punching || blocking || s.combatHold > 0 ? 1 : 0) - s.stance) * kHold;
+  s.blockW += ((blocking ? 1 : 0) - s.blockW) * kFast;
+  s.fallW += ((falling ? 1 : 0) - s.fallW) * (1 - Math.exp(-stepDt / 0.035));
+  s.pedalW += ((pedaling ? 1 : 0) - s.pedalW) * (1 - Math.exp(-stepDt / 0.035));
+  s.footDownW += ((footDown ? 1 : 0) - s.footDownW) * kFoot;
+
+  const hasSteer = isTwoWheelSeat && Math.abs(liv?.vehSteer || 0) > 0.015;
+  const hasLiv = !!(
+    punching || blocking || falling || getup || hitting || hijacking || pedaling || footDown ||
+    hasSteer || liv?.npcAction || liv?.rowPhase != null || liv?.dizzy ||
+    s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.pedalW > 1e-3 || s.footDownW > 1e-3
+  );
+  const needsFingers = !!(punching || blocking || (hijacking && liv.hijackPhase.startsWith("pull")) || s.stance > 0.05);
+  return { hasLiv, needsFingers, punching, blocking, falling, getup, hitting, hijacking, footDown, pedaling, hasSteer };
+}
+
+/**
+ * Shared procedural overlay used by both `playerLayer` and `npcLayer` for combat, hit-react,
+ * skeletal knockdown + getup, 2-wheeler foot-down (`chống chân`), handlebar steering, carjacking, and NPC gestures.
+ */
+function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags, livClock) {
+  const { punching, getup, hitting, hijacking, pedaling, hasSteer } = flags;
+  const hips = bone("hips"), spine = bone("spine"), head = bone("head");
+  const uaL = bone("upperarm_L"), faL = bone("forearm_L"), uaR = bone("upperarm_R"), faR = bone("forearm_R");
+  const thL = bone("thigh_L"), shL = bone("shin_L"), ftL = bone("foot_L");
+  const thR = bone("thigh_R"), shR = bone("shin_R"), ftR = bone("foot_R");
+
+  if (s.fallW > 0.01) {
+    const fw = s.fallW;
+    hips.position.y -= (Math.max(0.25, rig.hip - 0.16) * scale * fw) / hipsParentY;
+    hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.46 * fw));
+    if (liv?.ragdollRoll) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, liv.ragdollRoll * fw));
+    slerpYXZ(uaL, -0.25, 0.18, 0.78, fw);
+    slerpYXZ(faL, -0.45, 0, 0, fw);
+    slerpYXZ(uaR, -0.25, -0.18, -0.78, fw);
+    slerpYXZ(faR, -0.45, 0, 0, fw);
+    slerpYXZ(thL, -0.28, 0, 0.16, fw);
+    slerpYXZ(shL, 0.52, 0, 0, fw);
+    slerpYXZ(thR, -0.18, 0, -0.12, fw);
+    slerpYXZ(shR, 0.34, 0, 0, fw);
+    o.updateMatrixWorld(true);
+    return;
+  }
+
+  if (getup) {
+    const u = Math.max(0, Math.min(1, liv.getupT));
+    if (u < 0.45) {
+      const p = smooth01(u / 0.45);
+      const drop = Math.max(0.25, rig.hip - 0.18) * (1 - 0.35 * p);
+      hips.position.y -= (drop * scale) / hipsParentY;
+      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.44 * (1 - 0.52 * p)));
+      slerpYXZ(spine, 0.68 * p, 0.15 * p, 0, 1);
+      if (head) slerpYXZ(head, -0.35 * p, 0, 0, 1);
+      slerpYXZ(uaL, -0.85 * p - 0.25 * (1 - p), 0.12, 0.25, 1);
+      slerpYXZ(faL, -0.35, 0, 0, 1);
+      slerpYXZ(uaR, -0.90 * p - 0.25 * (1 - p), -0.12, -0.25, 1);
+      slerpYXZ(faR, -0.30, 0, 0, 1);
+      slerpYXZ(thR, -1.10 * p, 0, -0.10, 1);
+      slerpYXZ(shR, 1.55 * p, 0, 0, 1);
+      slerpYXZ(thL, -0.35 * p, 0, 0.12, 1);
+      slerpYXZ(shL, 0.55 * p, 0, 0, 1);
+    } else {
+      const p = smooth01((u - 0.45) / 0.55);
+      const drop = Math.max(0.25, rig.hip - 0.18) * 0.65 * (1 - p);
+      hips.position.y -= (drop * scale) / hipsParentY;
+      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.21 * (1 - p)));
+      const wRem = 1 - p;
+      slerpMulYXZ(spine, 0.55 * wRem, 0, 0, wRem);
+      slerpYXZ(uaL, -0.65, 0, 0.22, wRem);
+      slerpYXZ(faL, -0.55, 0, 0, wRem);
+      slerpYXZ(uaR, -0.65, 0, -0.22, wRem);
+      slerpYXZ(faR, -0.55, 0, 0, wRem);
+      slerpYXZ(thR, -0.85 * wRem, 0, 0, wRem);
+      slerpYXZ(shR, 1.15 * wRem, 0, 0, wRem);
+      slerpYXZ(thL, -0.30 * wRem, 0, 0, wRem);
+      slerpYXZ(shL, 0.45 * wRem, 0, 0, wRem);
+    }
+    o.updateMatrixWorld(true);
+    return;
+  }
+
+  // Motorbike / bicycle idle foot-down ("chống chân") + handlebar steering arm follow-through
+  if (st.pose === "seat" && s.footDownW > 0.01 && thL && shL && ftL) {
+    const fw = s.footDownW;
+    // Counter-tilt upper torso slightly to stay balanced upright against the bike's -6° (-0.105 rad) left lean
+    spine.quaternion.multiply(_q.setFromAxisAngle(AZ, 0.095 * fw));
+    head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -0.05 * fw));
+    o.updateMatrixWorld(true);
+
+    const vehObj = o.parent?.parent;
+    const seatWorldY = o.getWorldPosition(_w).y;
+    const groundY = vehObj ? vehObj.getWorldPosition(_v).y : (seatWorldY - 0.78);
+    // Compute left ground foot anchor in world space (+x to rider's left, slightly forward)
+    if (o.parent) {
+      _tgt.set(0.28, (groundY - seatWorldY) + (rig.ankle + 0.012) * scale, 0.14);
+      o.localToWorld(_tgt);
+      _tgt.y = groundY + (rig.ankle + 0.012) * scale;
+    } else {
+      _tgt.set(o.position.x + 0.28, groundY + (rig.ankle + 0.012) * scale, o.position.z + 0.14);
+    }
+
+    _qTh0.copy(thL.quaternion); _qSh0.copy(shL.quaternion); _qFt0.copy(ftL.quaternion);
+    const P = thL.getWorldPosition(_p), K = shL.getWorldPosition(_k), A = ftL.getWorldPosition(_a);
+    const la = K.distanceTo(P), lb = A.distanceTo(K);
+    const L = Math.min(la + lb - 0.015, Math.max(Math.abs(la - lb) + 1e-4, _tgt.distanceTo(P)));
+    const nowAng = _v.subVectors(P, K).angleTo(_w.subVectors(A, K));
+    const wantAng = Math.acos(Math.max(-1, Math.min(1, (la * la + lb * lb - L * L) / (2 * la * lb))));
+    const hinge = _w.copy(AX).applyQuaternion(thL.getWorldQuaternion(_q));
+    turnW(shL, _q2.setFromAxisAngle(hinge, nowAng - wantAng).clone());
+    o.updateMatrixWorld(true);
+    ftL.getWorldPosition(A);
+    turnW(thL, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(_tgt, P).normalize()).clone());
+    o.updateMatrixWorld(true);
+    // Level the left shoe sole nearly horizontal on the pavement (countering bike -0.105 rad lean)
+    const charQ = o.getWorldQuaternion(_q2);
+    const shW = shL.getWorldQuaternion(_q3);
+    _qFt1.copy(shW).invert().multiply(charQ).multiply(_qt.setFromEuler(_e.set(0.04, 0, 0.10 * fw, "YXZ")));
+    _qTh1.copy(thL.quaternion); _qSh1.copy(shL.quaternion);
+
+    thL.quaternion.copy(_qTh0).slerp(_qTh1, fw);
+    shL.quaternion.copy(_qSh0).slerp(_qSh1, fw);
+    ftL.quaternion.copy(_qFt0).slerp(_qFt1, fw);
+  }
+
+  if (hasSteer) {
+    const sa = Math.max(-0.65, Math.min(0.65, liv.vehSteer || 0));
+    slerpMulYXZ(spine, 0, sa * 0.16, 0, 1);
+    if (head) slerpMulYXZ(head, 0, sa * 0.28, 0, 1);
+    if (uaL) slerpMulYXZ(uaL, sa * 0.28, -sa * 0.12, 0, 1);
+    if (faL) slerpMulYXZ(faL, -sa * 0.14, 0, 0, 1);
+    if (uaR) slerpMulYXZ(uaR, -sa * 0.28, -sa * 0.12, 0, 1);
+    if (faR) slerpMulYXZ(faR, sa * 0.14, 0, 0, 1);
+  }
+
+  if (s.pedalW > 0.01 && liv?.pedalPhase != null) {
+    const ph = liv.pedalPhase, pw = s.pedalW;
+    slerpMulYXZ(thL, Math.sin(ph) * 0.55 - 0.55, 0, 0, pw);
+    slerpMulYXZ(shL, Math.max(0.15, (1 - Math.sin(ph)) * 0.65), 0, 0, pw);
+    slerpMulYXZ(thR, Math.sin(ph + Math.PI) * 0.55 - 0.55, 0, 0, pw);
+    slerpMulYXZ(shR, Math.max(0.15, (1 - Math.sin(ph + Math.PI)) * 0.65), 0, 0, pw);
+    if (liv.standPedal) {
+      hips.position.y += (0.11 * scale * pw) / hipsParentY;
+      hips.quaternion.multiply(_q.setFromAxisAngle(AZ, Math.cos(ph) * 0.08 * pw));
+      spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.22 * pw));
+    }
+  }
+  if (liv?.rowPhase != null) {
+    const rp = liv.rowPhase, pull = Math.sin(rp);
+    spine.quaternion.multiply(_q.setFromAxisAngle(AX, pull * 0.25));
+    slerpMulYXZ(uaL, -0.75 + pull * 0.45, 0, 0.08, 1);
+    slerpMulYXZ(faL, -0.55 - pull * 0.35, 0, 0, 1);
+    slerpMulYXZ(uaR, -0.75 + pull * 0.45, 0, -0.08, 1);
+    slerpMulYXZ(faR, -0.55 - pull * 0.35, 0, 0, 1);
+  }
+
+  // Carjacking pull-out & vehicle mounting / entry sequences
+  if (hijacking) {
+    const u = Math.max(0, Math.min(1, liv.hijackT));
+    const phase = liv.hijackPhase;
+    if (phase === "pull_bike" || phase === "pull_car") {
+      const reach = Math.sin(Math.min(1, u / 0.45) * Math.PI * 0.5);
+      const yank = u > 0.38 ? smooth01((u - 0.38) / 0.36) * (1 - 0.35 * smooth01((u - 0.74) / 0.26)) : 0;
+      const a = Math.sin(u * Math.PI);
+      const spX = 0.26 * reach - 0.14 * yank;
+      const spY = phase === "pull_car" ? (-0.28 * reach + 0.58 * yank) : (0.18 * reach - 0.52 * yank);
+      slerpMulYXZ(spine, spX, spY, 0, a);
+      if (head) slerpMulYXZ(head, -spX * 0.4, -spY * 0.6, 0, a);
+      slerpYXZ(uaL, -1.25 * reach + 0.72 * yank, -0.22 + 0.4 * yank, -0.18, a);
+      slerpYXZ(faL, -0.35 - 1.15 * yank, 0, 0, a);
+      slerpYXZ(uaR, -1.30 * reach + 0.78 * yank, 0.22 - 0.4 * yank, 0.18, a);
+      slerpYXZ(faR, -0.32 - 1.10 * yank, 0, 0, a);
+      curlFist(bone, "L", a);
+      curlFist(bone, "R", a);
+    } else if (phase === "mount_bike" || phase === "dismount_bike") {
+      const arc = Math.sin(u * Math.PI);
+      slerpMulYXZ(spine, 0.22 * arc, -0.15 * arc, 0, arc);
+      slerpYXZ(thR, -1.05 * arc, -0.18 * arc, -0.82 * arc, arc);
+      slerpYXZ(shR, 1.32 * arc, 0, 0, arc);
+      slerpYXZ(uaL, -0.78 * arc, -0.15, 0.12, arc);
+      slerpYXZ(faL, -0.75 * arc, 0, 0, arc);
+      slerpYXZ(uaR, -0.78 * arc, 0.15, -0.12, arc);
+      slerpYXZ(faR, -0.75 * arc, 0, 0, arc);
+    } else if (phase === "enter_car") {
+      const duck = Math.sin(u * Math.PI);
+      hips.position.y -= (0.22 * scale * duck) / hipsParentY;
+      slerpMulYXZ(spine, 0.42 * duck, -0.18 * duck, 0, duck);
+      if (head) slerpMulYXZ(head, 0.25 * duck, 0, 0, duck);
+      slerpYXZ(thL, -0.65 * duck, 0, 0.08, duck);
+      slerpYXZ(shL, 0.85 * duck, 0, 0, duck);
+      slerpYXZ(uaL, -0.52 * duck, 0.1, 0.25, duck);
+      slerpYXZ(uaR, -0.52 * duck, -0.1, -0.25, duck);
+    }
+  } else {
+    // Combat guard stance base
+    if (s.stance > 0.01 || punching) {
+      const gw = punching ? 1 : s.stance;
+      if (!pedaling && !s.footDownW && liv?.rowPhase == null) {
+        hips.position.y -= (0.04 * scale * gw) / hipsParentY;
+        slerpYXZ(uaL, -0.82, -0.22, -0.18, gw * 0.9);
+        slerpYXZ(faL, -1.82, 0, 0, gw * 0.9);
+        slerpYXZ(uaR, -0.76, 0.22, 0.18, gw * 0.9);
+        slerpYXZ(faR, -1.85, 0, 0, gw * 0.9);
+        curlFist(bone, "L", gw);
+        curlFist(bone, "R", gw);
+      }
+    }
+
+    if (punching) {
+      const u = Math.max(0, Math.min(1, liv.punchT));
+      const { windup, impact, active } = meleeCurve(u);
+      const step = liv.punchStep | 0;
+
+      if (step === 0) {
+        const hipY = -0.14 * windup + 0.22 * impact;
+        const spX = 0.06 * windup + 0.16 * impact;
+        const spY = -0.24 * windup + 0.44 * impact;
+        slerpMulYXZ(hips, 0, hipY, 0, active);
+        slerpMulYXZ(spine, spX, spY, 0, active);
+        if (head) slerpMulYXZ(head, -spX * 0.65, -spY * 0.95, 0, active);
+        const rX = -0.76 + 0.34 * windup - 1.02 * impact;
+        const rY = 0.22 - 0.32 * windup - 0.54 * impact;
+        const rZ = 0.18 - 0.30 * windup - 0.10 * impact;
+        const rEl = -1.85 - 0.12 * windup + 1.77 * impact;
+        slerpYXZ(uaR, rX, rY, rZ, active);
+        slerpYXZ(faR, Math.min(-0.08, rEl), 0, 0, active);
+        slerpYXZ(uaL, -0.88 - 0.08 * impact, -0.24, -0.20, active);
+        slerpYXZ(faL, -1.96, 0, 0, active);
+        curlFist(bone, "L", active);
+        curlFist(bone, "R", active);
+      } else if (step === 1) {
+        const hipY = 0.14 * windup - 0.28 * impact;
+        const spX = 0.05 * windup + 0.16 * impact;
+        const spY = 0.30 * windup - 0.64 * impact;
+        slerpMulYXZ(hips, 0, hipY, 0, active);
+        slerpMulYXZ(spine, spX, spY, 0, active);
+        if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.92, 0, active);
+        if (uaL) {
+          const abd = 1.32 * windup + 1.46 * impact + 0.20 * Math.max(0, 1 - windup - impact);
+          const yaw = 0.36 * windup - 0.68 * impact;
+          _q2.setFromAxisAngle(UP_AXIS, yaw).multiply(_q3.setFromAxisAngle(AZ, abd));
+          uaL.quaternion.slerp(_q2, Math.min(1, active));
+        }
+        slerpYXZ(faL, -1.32, 0, 0, active);
+        slerpYXZ(uaR, -0.88 - 0.08 * impact, 0.24, 0.22, active);
+        slerpYXZ(faR, -1.98, 0, 0, active);
+        curlFist(bone, "L", active);
+        curlFist(bone, "R", active);
+      } else if (step === 3) {
+        // Police overhead-to-diagonal patrol baton swing + tight left guard
+        const hipY = -0.18 * windup + 0.28 * impact;
+        const spX = -0.06 * windup + 0.20 * impact;
+        const spY = -0.28 * windup + 0.50 * impact;
+        slerpMulYXZ(hips, 0, hipY, 0, active);
+        slerpMulYXZ(spine, spX, spY, 0, active);
+        if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.85, 0, active);
+        const rX = -0.82 - 1.05 * windup - 0.18 * impact;
+        const rY = -0.15 - 0.35 * windup + 0.85 * impact;
+        const rZ = -0.10 - 0.32 * windup + 0.45 * impact;
+        const rEl = -1.25 - 0.35 * windup + 0.85 * impact;
+        slerpYXZ(uaR, rX, rY, rZ, active);
+        slerpYXZ(faR, Math.min(-0.18, rEl), 0, 0, active);
+        slerpYXZ(uaL, -0.86, -0.22, -0.20, active);
+        slerpYXZ(faL, -1.85, 0, 0, active);
+        curlFist(bone, "L", active);
+        curlFist(bone, "R", active);
+      } else {
+        // Front push-kick
+        const reChamber = u > 0.55 ? 0.55 * Math.sin(((u - 0.55) / 0.45) * Math.PI) : 0;
+        const chamber = Math.min(1, windup + reChamber);
+        hips.position.y -= (0.04 * scale * active) / hipsParentY;
+        slerpMulYXZ(hips, 0, 0.18 * impact, 0, active);
+        const spX = -0.14 * windup - 0.30 * impact;
+        const spY = -0.12 * windup + 0.26 * impact;
+        slerpMulYXZ(spine, spX, spY, 0, active);
+        if (head) slerpMulYXZ(head, -spX * 0.85, -spY * 0.75, 0, active);
+        const legW = Math.min(1, active);
+        slerpYXZ(thL, -0.22 * (chamber + impact * 0.8), 0, 0.08, legW);
+        slerpYXZ(shL, 0.38 * (chamber + impact * 0.8), 0, 0, legW);
+        const thPitch = -Math.min(1.62, 1.56 * windup + 1.48 * impact + 0.55 * reChamber);
+        const shBend = Math.max(0.08, 1.78 * chamber * (1 - 0.90 * impact) + 0.10 * impact);
+        slerpYXZ(thR, thPitch, -0.05 * impact, -0.05, legW);
+        slerpYXZ(shR, shBend, 0, 0, legW);
+        slerpYXZ(ftR, 0.28 * windup - 0.26 * impact, 0, 0, legW);
+        slerpYXZ(uaR, -0.45 * windup + 0.48 * impact, -0.10, -0.35 * impact, active);
+        slerpYXZ(faR, -1.15, 0, 0, active);
+        slerpYXZ(uaL, -0.92, -0.16, 0.24, active);
+        slerpYXZ(faL, -1.85, 0, 0, active);
+        curlFist(bone, "L", active);
+        curlFist(bone, "R", active);
+      }
+    } else if (s.blockW > 0.01) {
+      const bw = s.blockW;
+      hips.position.y -= (0.065 * scale * bw) / hipsParentY;
+      slerpMulYXZ(spine, 0.18, 0, 0, bw);
+      if (head) slerpMulYXZ(head, 0.10, 0, 0, bw);
+      slerpYXZ(uaL, -1.06, -0.24, -0.20, bw);
+      slerpYXZ(faL, -2.05, 0, 0, bw);
+      slerpYXZ(uaR, -1.06, 0.24, 0.20, bw);
+      slerpYXZ(faR, -2.05, 0, 0, bw);
+      curlFist(bone, "L", bw);
+      curlFist(bone, "R", bw);
+    } else if (hitting) {
+      const hw = Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, liv.hitT)), 0.6));
+      const dSign = liv.hitDir === "back" ? 1 : -1;
+      const lat = liv.hitDir === "left" ? 0.18 : liv.hitDir === "right" ? -0.18 : 0;
+      hips.position.y -= (0.03 * scale * hw) / hipsParentY;
+      slerpMulYXZ(spine, 0.28 * dSign * hw, lat * hw, 0, hw);
+      if (head) slerpMulYXZ(head, 0.26 * dSign * hw, -lat * 0.7 * hw, 0, hw);
+      slerpMulYXZ(uaL, -0.42 * hw, 0, 0.35 * hw, hw);
+      slerpMulYXZ(faL, -0.55 * hw, 0, 0, hw);
+      slerpMulYXZ(uaR, -0.42 * hw, 0, -0.35 * hw, hw);
+      slerpMulYXZ(faR, -0.55 * hw, 0, 0, hw);
+    } else if (liv?.npcAction && !pedaling && !s.footDownW && st.pose !== "seat") {
+      const act = liv.npcAction;
+      if (act === "flee") {
+        const w = Math.sin(livClock * 11) * 0.18;
+        slerpMulYXZ(spine, 0.18, 0, 0, 0.85);
+        slerpMulYXZ(uaL, -0.75 + w, 0, 0.25, 0.72);
+        slerpMulYXZ(faL, -1.35, 0, 0, 0.72);
+        slerpMulYXZ(uaR, -0.75 - w, 0, -0.25, 0.72);
+        slerpMulYXZ(faR, -1.35, 0, 0, 0.72);
+      } else if (act === "call_police") {
+        slerpYXZ(uaR, -1.18, 0.26, -0.18, 0.9);
+        slerpYXZ(faR, -2.08, 0, 0, 0.9);
+        if (head) slerpMulYXZ(head, -0.05, -0.12, -0.10, 0.85);
+        slerpYXZ(uaL, -0.35 + 0.10 * Math.sin(livClock * 4.5), 0.08, 0.14, 0.75);
+        slerpYXZ(faL, -0.65, 0, 0, 0.75);
+      } else if (act === "gawk_crowd") {
+        slerpMulYXZ(spine, 0.08, 0, 0, 0.7);
+        slerpYXZ(uaL, -0.92, -0.24, -0.12, 0.8);
+        slerpYXZ(faL, -1.52, 0, 0, 0.8);
+        slerpYXZ(uaR, -0.92, 0.24, 0.12, 0.8);
+        slerpYXZ(faR, -1.52, 0, 0, 0.8);
+      } else if (act === "police_halt") {
+        slerpYXZ(uaL, -1.38, -0.12, 0.12, 0.82);
+        slerpYXZ(faL, -0.22, 0, 0, 0.82);
+        if (uaR && liv.speed < 0.2) {
+          slerpYXZ(uaR, -0.52, 0.14, -0.14, 0.75);
+          slerpYXZ(faR, -0.88, 0, 0, 0.75);
+        }
+      }
+    }
+  }
+
+  if (liv?.dizzy) {
+    const wob = Math.sin(livClock * 6.0) * 0.14;
+    spine.quaternion.multiply(_q.setFromAxisAngle(AZ, wob));
+    head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -wob * 1.3));
+  }
+  o.updateMatrixWorld(true);
+}
+
+/** A layer for the player's Character c: returns c.layer's function. st: {v (m/s), pose (clip or null), crouch, wall, living}. */
 export function playerLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, pedalW: 0, combatHold: 0 };
+  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, pedalW: 0, footDownW: 0, combatHold: 0 };
   const st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0, living: null };
-  const idleHip = (rig.hip - 0.008); // (the idle clip's hips, reference size)
-  const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } }; // (per foot: the locked ankle, world; the offset easing out)
+  const idleHip = (rig.hip - 0.008);
+  const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } };
   const lastRoot = new Vector3(NaN, NaN, NaN);
   let idleT = 0, livClock = 0;
   const held = () => lock.L.p || lock.R.p || lock.L.off.lengthSq() + lock.R.off.lengthSq() > 1e-8;
-  const fn = (ch, dt = st.dt) => { // (dt: the mixer's step, so a figure driven without the mode's frame still eases)
+  const fn = (ch, dt = st.dt) => {
     const stepDt = Math.max(0, dt || 0);
     livClock += stepDt;
     const liv = st.living;
-    const punching = !!((liv?.punchT || 0) > 0 && (liv?.punchT || 0) < 1);
-    const blocking = !!(liv?.block && !punching);
-    const falling = !!(liv?.knockdown || liv?.ko);
-    const pedaling = liv?.pedalPhase != null;
-    if (punching || blocking) s.combatHold = 0.22; else s.combatHold = Math.max(0, s.combatHold - stepDt);
+    const flags = updateLivingState(s, liv, st, stepDt);
+    const { hasLiv, needsFingers, punching, pedaling } = flags;
 
-    const kSlow = 1 - Math.exp(-stepDt / LAYER_TAU);
-    const kFast = 1 - Math.exp(-stepDt / 0.045);
-    const kHold = 1 - Math.exp(-stepDt / 0.09);
-    s.stance += ((punching || blocking || s.combatHold > 0 ? 1 : 0) - s.stance) * kHold;
-    s.blockW += ((blocking ? 1 : 0) - s.blockW) * kFast;
-    s.fallW += ((falling ? 1 : 0) - s.fallW) * (1 - Math.exp(-stepDt / 0.035));
-    s.pedalW += ((pedaling ? 1 : 0) - s.pedalW) * (1 - Math.exp(-stepDt / 0.035));
-
-    const hasLiv = !!(
-      punching || blocking || falling || pedaling || liv?.rowPhase != null || liv?.dizzy ||
-      s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.pedalW > 1e-3
-    );
     const gait = !st.pose;
     idleT = gait && st.v < 0.05 ? idleT + stepDt : 0;
+    const kSlow = 1 - Math.exp(-stepDt / LAYER_TAU);
     s.lean += ((gait ? lerpT(LEAN, st.v) : 0) - s.lean) * kSlow;
     s.lift += ((gait && !st.wall ? lerpT(LIFT, st.v) : 0) - s.lift) * kSlow;
     s.crouch += ((gait ? st.crouch : 0) - s.crouch) * kSlow;
@@ -124,21 +515,21 @@ export function playerLayer(c, rig) {
     const hips = bone("hips"), spine = bone("spine"), head = bone("head");
     if (!hips || !spine) return;
     const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
-    const boneList = ["hips", "spine", "head", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R"];
-    if (hasLiv) boneList.push("upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R");
+    const boneList = hasLiv ? BASE_BONES : BASE_BONES.slice(0, 9);
     for (const n of boneList) if (bone(n)) keep(bone(n));
+    if (needsFingers) for (const n of HAND_BONES) if (bone(n)) keep(bone(n));
     o.updateMatrixWorld(true);
     const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
     const root = o.getWorldPosition(_w), rootX = root.x, rootY = root.y, rootZ = root.z;
     const jumpCap = Math.max(1.5, st.v * Math.max(stepDt, 0.05) * 2.5 + 1.0) * scale;
     const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
     lastRoot.set(rootX, rootY, rootZ);
-    const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall;
+    const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
     const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2;
     for (const l of legs) {
       l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
       const m = l.m, down = locking && l.A.y <= ground;
-      if (jumped) {
+      if (jumped || flags.falling || flags.getup) {
         m.p = null; m.off.set(0, 0, 0); m.release = false;
       } else if (m.p) {
         const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
@@ -160,186 +551,69 @@ export function playerLayer(c, rig) {
       }
       l.T = m.p ? new Vector3(m.p.x, l.A.y, m.p.z) : l.A.clone().add(m.off);
     }
-    // the hips' move (m, world): up toward the standing height as far as the planted feet reach, down for the crouch
     let dy = 0;
-    if (s.lift > 1e-3 && gait && s.fallW < 0.1) { // (only over the gait: a clip's own low hips, the roll's tuck, are no knees to straighten)
+    if (s.lift > 1e-3 && gait && s.fallW < 0.1 && !flags.getup) {
       const hy = (hips.getWorldPosition(_p).y - o.getWorldPosition(_w).y) / scale;
       dy = Math.max(0, idleHip - hy) * s.lift * scale;
       const R = (rig.leg[0] + rig.leg[1]) * scale * 0.98;
       for (const l of legs) {
-        if (l.A.y > ground) continue; // (a foot in the air lets the hips up; a planted one holds them within its reach)
+        if (l.A.y > ground) continue;
         const P = l.t.getWorldPosition(_p), dxz = Math.hypot(P.x - l.T.x, P.z - l.T.z);
         dy = Math.min(dy, Math.max(0, Math.sqrt(Math.max(0, R * R - dxz * dxz)) - (P.y - l.T.y)));
       }
     }
     dy -= s.crouch * CROUCH.drop * scale;
     const hipsParentY = hips.parent.getWorldScale(_v).y;
-    if (dy) { hips.position.y += dy / hipsParentY; o.updateMatrixWorld(true); }
+    if (dy && !flags.falling && !flags.getup) { hips.position.y += dy / hipsParentY; o.updateMatrixWorld(true); }
     if (s.roll) { hips.quaternion.premultiply(_q.setFromAxisAngle(AZ, s.roll)); o.updateMatrixWorld(true); }
     const lean = s.lean + s.crouch * CROUCH.lean;
-    if (lean && s.fallW < 0.2) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
-    // the legs: the ankles back where the clip put them (skip when living pedaling, kick, or knockdown drives legs explicitly)
+    if (lean && s.fallW < 0.2 && !flags.getup) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
     const kickActive = punching && ((liv.punchStep | 0) === 2);
-    const skipLegIk = pedaling || kickActive || s.fallW > 0.05 || s.pedalW > 0.05;
-    if (!skipLegIk) for (const l of legs) {
+    const skipLegIk = pedaling || kickActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || (flags.hijacking && (liv.hijackPhase === "mount_bike" || liv.hijackPhase === "dismount_bike" || liv.hijackPhase === "enter_car"));
+    if (!skipLegIk && !st.pose) for (const l of legs) {
       if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
       o.updateMatrixWorld(true);
       const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
       const a = K.distanceTo(P), b = A.distanceTo(K), L = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, l.T.distanceTo(P)));
       const now = _v.subVectors(P, K).angleTo(_w.subVectors(A, K)), want = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - L * L) / (2 * a * b))));
-      const hinge = _w.copy(AX).applyQuaternion(l.t.getWorldQuaternion(_q)); // (the knee turns about the thigh's x: more bend = the shin back)
+      const hinge = _w.copy(AX).applyQuaternion(l.t.getWorldQuaternion(_q));
       turnW(l.s, _q2.setFromAxisAngle(hinge, now - want).clone());
       o.updateMatrixWorld(true);
       l.f.getWorldPosition(A);
       turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(l.T, P).normalize()).clone());
       o.updateMatrixWorld(true);
-      l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(l.Q)); // (the sole as the clip had it)
+      l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(l.Q));
     }
 
-    // Living-world procedural overlays (real pedaling, boat paddling, 3-phase fluent punches/kick, guard, grounded knockdown, dizzy)
     if (hasLiv) {
-      const uaL = bone("upperarm_L"), faL = bone("forearm_L"), uaR = bone("upperarm_R"), faR = bone("forearm_R");
-      const thL = bone("thigh_L"), shL = bone("shin_L"), thR = bone("thigh_R"), shR = bone("shin_R"), ftR = bone("foot_R");
-
-      if (s.fallW > 0.01) {
-        const fw = s.fallW;
-        hips.position.y -= (Math.max(0.25, rig.hip - 0.16) * scale * fw) / hipsParentY;
-        hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.46 * fw));
-        if (liv?.ragdollRoll) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, liv.ragdollRoll * fw));
-        slerpYXZ(uaL, -0.25, 0.15, 0.72, fw);
-        slerpYXZ(faL, -0.45, 0, 0, fw);
-        slerpYXZ(uaR, -0.25, -0.15, -0.72, fw);
-        slerpYXZ(faR, -0.45, 0, 0, fw);
-        slerpYXZ(thL, -0.22, 0, 0.14, fw);
-        slerpYXZ(shL, 0.42, 0, 0, fw);
-        slerpYXZ(thR, -0.22, 0, -0.14, fw);
-        slerpYXZ(shR, 0.42, 0, 0, fw);
-      } else {
-        if (s.pedalW > 0.01 && liv?.pedalPhase != null) {
-          const ph = liv.pedalPhase, pw = s.pedalW;
-          slerpMulYXZ(thL, Math.sin(ph) * 0.55 - 0.55, 0, 0, pw);
-          slerpMulYXZ(shL, Math.max(0.15, (1 - Math.sin(ph)) * 0.65), 0, 0, pw);
-          slerpMulYXZ(thR, Math.sin(ph + Math.PI) * 0.55 - 0.55, 0, 0, pw);
-          slerpMulYXZ(shR, Math.max(0.15, (1 - Math.sin(ph + Math.PI)) * 0.65), 0, 0, pw);
-          if (liv.standPedal) {
-            hips.position.y += (0.11 * scale * pw) / hipsParentY;
-            hips.quaternion.multiply(_q.setFromAxisAngle(AZ, Math.cos(ph) * 0.08 * pw));
-            spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.22 * pw));
-          }
-        }
-        if (liv?.rowPhase != null) {
-          const rp = liv.rowPhase, pull = Math.sin(rp);
-          spine.quaternion.multiply(_q.setFromAxisAngle(AX, pull * 0.25));
-          slerpMulYXZ(uaL, -0.75 + pull * 0.45, 0, 0.08, 1);
-          slerpMulYXZ(faL, -0.55 - pull * 0.35, 0, 0, 1);
-          slerpMulYXZ(uaR, -0.75 + pull * 0.45, 0, -0.08, 1);
-          slerpMulYXZ(faR, -0.55 - pull * 0.35, 0, 0, 1);
-        }
-
-        // Smooth combat guard stance base while punching or recovering
-        if (s.stance > 0.01 || punching) {
-          const gw = punching ? 1 : s.stance;
-          if (!pedaling && liv?.rowPhase == null) {
-            hips.position.y -= (0.04 * scale * gw) / hipsParentY;
-            slerpYXZ(uaL, -0.82, -0.22, -0.18, gw * 0.9);
-            slerpYXZ(faL, -1.82, 0, 0, gw * 0.9);
-            slerpYXZ(uaR, -0.76, 0.22, 0.18, gw * 0.9);
-            slerpYXZ(faR, -1.85, 0, 0, gw * 0.9);
-          }
-        }
-
-        if (punching) {
-          const u = Math.max(0, Math.min(1, liv.punchT));
-          const { windup, impact, active } = meleeCurve(u);
-          const step = liv.punchStep | 0;
-
-          if (step === 0) {
-            // Right straight jab: coil right on windup, whip hip & spine left on extension, left fist guards chin
-            const hipY = -0.14 * windup + 0.22 * impact;
-            const spX = 0.06 * windup + 0.16 * impact;
-            const spY = -0.24 * windup + 0.44 * impact;
-            slerpMulYXZ(hips, 0, hipY, 0, active);
-            slerpMulYXZ(spine, spX, spY, 0, active);
-            if (head) slerpMulYXZ(head, -spX * 0.65, -spY * 0.95, 0, active);
-
-            // Punching right arm aims horizontally at shoulder height along +Z (compensates spine +0.16 lean and +0.44 turn)
-            const rX = -0.76 + 0.34 * windup - 1.02 * impact;
-            const rY = 0.22 - 0.32 * windup - 0.54 * impact;
-            const rZ = 0.18 - 0.30 * windup - 0.10 * impact;
-            const rEl = -1.85 - 0.12 * windup + 1.77 * impact;
-            slerpYXZ(uaR, rX, rY, rZ, active);
-            slerpYXZ(faR, Math.min(-0.08, rEl), 0, 0, active);
-            // Off-hand tight chin guard
-            slerpYXZ(uaL, -0.88 - 0.08 * impact, -0.24, -0.20, active);
-            slerpYXZ(faL, -1.96, 0, 0, active);
-          } else if (step === 1) {
-            // Sweeping left hook: abduct shoulder horizontally + whip torso right
-            const hipY = 0.14 * windup - 0.28 * impact;
-            const spX = 0.05 * windup + 0.16 * impact;
-            const spY = 0.30 * windup - 0.64 * impact;
-            slerpMulYXZ(hips, 0, hipY, 0, active);
-            slerpMulYXZ(spine, spX, spY, 0, active);
-            if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.92, 0, active);
-
-            // Explicit Ry(yawY) * Rz(abductZ) swings elbow out & horizontally whips fist forward-across
-            if (uaL) {
-              const abd = 1.32 * windup + 1.46 * impact + 0.20 * Math.max(0, 1 - windup - impact);
-              const yaw = 0.36 * windup - 0.68 * impact;
-              _q2.setFromAxisAngle(UP_AXIS, yaw).multiply(_q3.setFromAxisAngle(AZ, abd));
-              uaL.quaternion.slerp(_q2, Math.min(1, active));
-            }
-            slerpYXZ(faL, -1.32, 0, 0, active);
-            // Off-hand tight chin guard
-            slerpYXZ(uaR, -0.88 - 0.08 * impact, 0.24, 0.22, active);
-            slerpYXZ(faR, -1.98, 0, 0, active);
-          } else {
-            // Front push-kick: chamber knee high -> snap shin forward -> counterbalance torso back
-            const reChamber = u > 0.55 ? 0.55 * Math.sin(((u - 0.55) / 0.45) * Math.PI) : 0;
-            const chamber = Math.min(1, windup + reChamber);
-            hips.position.y -= (0.04 * scale * active) / hipsParentY;
-            slerpMulYXZ(hips, 0, 0.18 * impact, 0, active);
-            const spX = -0.14 * windup - 0.30 * impact;
-            const spY = -0.12 * windup + 0.26 * impact;
-            slerpMulYXZ(spine, spX, spY, 0, active);
-            if (head) slerpMulYXZ(head, -spX * 0.85, -spY * 0.75, 0, active);
-
-            // Planted left leg brace
-            const legW = Math.min(1, active);
-            slerpYXZ(thL, -0.22 * (chamber + impact * 0.8), 0, 0.08, legW);
-            slerpYXZ(shL, 0.38 * (chamber + impact * 0.8), 0, 0, legW);
-
-            // Kicking right leg: high thigh lift + knee chamber snapping into push-kick
-            const thPitch = -Math.min(1.62, 1.56 * windup + 1.48 * impact + 0.55 * reChamber);
-            const shBend = Math.max(0.08, 1.78 * chamber * (1 - 0.90 * impact) + 0.10 * impact);
-            slerpYXZ(thR, thPitch, -0.05 * impact, -0.05, legW);
-            slerpYXZ(shR, shBend, 0, 0, legW);
-            slerpYXZ(ftR, 0.28 * windup - 0.26 * impact, 0, 0, legW);
-
-            // Dynamic arm counterbalance
-            slerpYXZ(uaR, -0.45 * windup + 0.48 * impact, -0.10, -0.35 * impact, active);
-            slerpYXZ(faR, -1.15, 0, 0, active);
-            slerpYXZ(uaL, -0.92, -0.16, 0.24, active);
-            slerpYXZ(faL, -1.85, 0, 0, active);
-          }
-        } else if (s.blockW > 0.01) {
-          const bw = s.blockW;
-          hips.position.y -= (0.065 * scale * bw) / hipsParentY;
-          slerpMulYXZ(spine, 0.18, 0, 0, bw);
-          if (head) slerpMulYXZ(head, 0.10, 0, 0, bw);
-          slerpYXZ(uaL, -1.06, -0.24, -0.20, bw);
-          slerpYXZ(faL, -2.05, 0, 0, bw);
-          slerpYXZ(uaR, -1.06, 0.24, 0.20, bw);
-          slerpYXZ(faR, -2.05, 0, 0, bw);
-        }
-
-        if (liv?.dizzy) {
-          const wob = Math.sin(livClock * 6.0) * 0.14;
-          spine.quaternion.multiply(_q.setFromAxisAngle(AZ, wob));
-          head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -wob * 1.3));
-        }
-      }
-      o.updateMatrixWorld(true);
+      applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags, livClock);
     }
+  };
+  fn.st = st; fn.s = s;
+  return fn;
+}
+
+/** Lightweight skeletal living overlay for Crowd NPCs and near-traffic 2-wheeler riders (reuses full GTA melee/hit/knockdown/foot-down). */
+export function npcLayer(c, rig) {
+  const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
+  const s = { stance: 0, blockW: 0, fallW: 0, pedalW: 0, footDownW: 0, combatHold: 0 };
+  const st = { pose: null, dt: 0, living: null };
+  let livClock = 0;
+  const fn = (ch, dt = st.dt) => {
+    const stepDt = Math.max(0, dt || 0);
+    livClock += stepDt;
+    const liv = st.living;
+    const flags = updateLivingState(s, liv, st, stepDt);
+    if (!flags.hasLiv) return;
+    const hips = bone("hips"), spine = bone("spine");
+    if (!hips || !spine) return;
+    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
+    for (const n of BASE_BONES) if (bone(n)) keep(bone(n));
+    if (flags.needsFingers) for (const n of HAND_BONES) if (bone(n)) keep(bone(n));
+    o.updateMatrixWorld(true);
+    const scale = o.getWorldScale(_v).y;
+    const hipsParentY = hips.parent.getWorldScale(_w).y;
+    applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags, livClock);
   };
   fn.st = st; fn.s = s;
   return fn;

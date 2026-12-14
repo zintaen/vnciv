@@ -5,13 +5,13 @@ import { ROLES, deriveSocialProfile, desiredSchedule } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
 import { pickChatter } from "./chatter.js";
 import {
-  MELEE_MOVES, createVitals, startMelee, applyDamage, reviveAtHospital, healAtStall,
+  MELEE_MOVES, BATON_MOVE, GETUP_MS, createVitals, canMelee, startMelee, applyDamage, reviveAtHospital, healAtStall,
   stepVitals, createRagdollBody, stepRagdollSlide,
 } from "./combat.js";
 import { createWantedState, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
 import { evaluateNpcDecision, attemptVehicleHijack, detectAiTrafficFenderBenders } from "./brain.js";
 import {
-  PROMOTE_R, DEMOTE_R, MAX_ACTIVE_NPCS, createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld,
+  PROMOTE_R, DEMOTE_R, MAX_ACTIVE_NPCS, createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver,
 } from "./bubble.js";
 
 test("persona.js FIELDS remain untouched while traits derive deterministic profiles and schedules", () => {
@@ -22,6 +22,10 @@ test("persona.js FIELDS remain untouched while traits derive deterministic profi
   assert.deepEqual(p1, p2);
   assert.ok(ROLES.includes(p1.role));
   for (const v of Object.values(p1.traits)) assert.ok(v >= 0 && v <= 1);
+  for (let i = 0; i < 50; i++) {
+    assert.equal(deriveSocialProfile(`civ_seed_${i}`, { region: "south" }).isOfficer, false);
+  }
+  assert.equal(deriveSocialProfile("cop_override", { region: "south", roleOverride: "cong_an" }).isOfficer, true);
 
   const night = desiredSchedule(p1, 1.0, { rain: 0 });
   const rush = desiredSchedule(p1, 17.5, { rain: 0 });
@@ -294,4 +298,95 @@ test("audit fixes: empty-air whiff triggers 0 stars, witness cooldown caps heat,
   runner.commitUntil = 99999;
   stepSocialWorld(w6, { id: "p", x: -30, y: -30, yaw: 0, speed: 0, vitals: createVitals() }, 0.1, 300); // free east (+x) move
   assert.ok(Math.abs(runner.yaw - Math.PI / 2) < 0.05, `moving east sets Three.js yaw ~PI/2 (got ${runner.yaw})`);
+});
+
+test("PR 0 behavior & combat upgrades: getup phase, windup telegraph/cancel, uniformed police dispatch, ejected driver, horn dodge, arrest pause", () => {
+  // 1. knockdown -> getup (GETUP_MS=850) -> ok, canMelee false until ok
+  const v = createVitals({ maxHp: 120, maxStamina: 100 });
+  applyDamage(v, { dmg: 20, knockback: 6.5, forceKnockdown: true }, 100);
+  assert.equal(v.state, "knockdown");
+  assert.equal(canMelee(v, 200), false);
+  for (let i = 0; i < 15; i++) stepVitals(v, 0.1); // 1500ms > 1400ms knockdown
+  assert.equal(v.state, "getup");
+  assert.ok(v.stateMs > 0 && v.stateMs <= GETUP_MS);
+  assert.equal(canMelee(v, 1700), false, "cannot attack while getting up");
+  for (let i = 0; i < 10; i++) stepVitals(v, 0.1);
+  assert.equal(v.state, "ok");
+  assert.equal(canMelee(v, 3000), true);
+
+  // 2. Telegraphed NPC melee: npc_attack_start fires before hitAtMs; stagger cancels windup; hit turns victim toward player
+  const w = createSocialWorld({ region: "south" });
+  const player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals({ maxHp: 100 }) };
+  syncBubble(w, player, [{ id: "f_0", seed: 5, x: 0.2, y: 1.4, yaw: 0, char: "man" }], [], 1000);
+  const f = w.npcs.get("f_0");
+  f.profile.isOfficer = false;
+  f.profile.traits = { bravery: 0.95, temper: 0.95, curiosity: 0.1, lawfulness: 0.1, friendliness: 0.1 };
+  f.vitals.hp = 100;
+  f.intent = { action: "fight_back", urgent: true, score: 5, targetId: "me", targetPos: { x: 0, y: 0 } };
+  f.commitUntil = 9000;
+  const evWindup = stepSocialWorld(w, player, 0.05, 1100);
+  assert.ok(evWindup.some((e) => e.type === "npc_attack_start" && e.npcId === "f_0"), "NPC emits windup telegraph first");
+  assert.equal(evWindup.some((e) => e.type === "npc_strike_player"), false, "no instant damage on telegraph frame");
+  assert.equal(player.vitals.hp, 100);
+  // Interrupt NPC during windup via player melee -> cancels attack & turns NPC toward player
+  f.yaw = Math.PI;
+  const interrupt = triggerPlayerMelee(w, player, 1180);
+  assert.equal(interrupt.hits.length, 1);
+  assert.equal(f.attack, null, "staggering an NPC during windup cancels its strike");
+  assert.ok(Math.abs(f.yaw) < 0.4, `struck NPC turns toward player (yaw=${f.yaw.toFixed(2)})`);
+  const evAfterCancel = stepSocialWorld(w, player, 0.25, 1450);
+  assert.equal(evAfterCancel.some((e) => e.type === "npc_strike_player"), false);
+
+  // Allow fresh windup to complete past hitAtMs (205ms) -> strike lands
+  f.vitals.state = "ok"; f.vitals.stateMs = 0;
+  f.x = 0.2; f.y = 1.2;
+  f.lastAttackAt = 0;
+  f.intent = { action: "fight_back", urgent: true, score: 5, targetId: "me", targetPos: { x: 0, y: 0 } };
+  const evW2 = stepSocialWorld(w, player, 0.05, 3000);
+  assert.ok(evW2.some((e) => e.type === "npc_attack_start"));
+  const evHit = stepSocialWorld(w, player, 0.25, 3250);
+  assert.ok(evHit.some((e) => e.type === "npc_strike_player" && e.npcId === "f_0"));
+  assert.ok(player.vitals.hp < 100);
+  assert.equal(BATON_MOVE.step, 3);
+
+  // 3. Uniformed dynamic police dispatch leaves civilian workers untouched
+  const wCop = createSocialWorld({ region: "south" });
+  const p2 = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals() };
+  syncBubble(wCop, p2, [{ id: "civ_0", seed: 2, x: 0.1, y: 1.2, char: "worker", role: "worker" }], [], 1000);
+  const civ = wCop.npcs.get("civ_0");
+  civ.char = "worker";
+  civ.profile.isOfficer = false;
+  addOffense(wCop.wanted, "ASSAULT_PED", 1100, { x: 0, y: 0 });
+  stepSocialWorld(wCop, p2, 0.05, 1150);
+  assert.equal(civ.char, "worker", "civilian worker char is never mutated into a cop");
+  assert.equal(civ.profile.isOfficer, false);
+  const cops = [...wCop.npcs.values()].filter((n) => n.dispatchedOfficer);
+  assert.ok(cops.length >= 2, "dispatches dedicated dynamic officers");
+  for (const c of cops) {
+    assert.equal(c.dynamic, true);
+    assert.ok(c.char === "police" || c.char === "guard", `expected uniformed char, got ${c.char}`);
+  }
+
+  // 4. registerEjectedDriver spawns dynamic knocked-down NPC
+  const ej = registerEjectedDriver(wCop, { id: "ej_1", x: 4, y: 5, yaw: 0.3, char: "rider", hat: "hat_helmet", now: 1200 });
+  assert.ok(ej && ej.dynamic === true && ej.vitals.state === "knockdown" && wCop.npcs.get("ej_1") === ej);
+
+  // 5. STIMULI.HORN within 10.5m triggers dodge_horn
+  const bus = createStimulusBus();
+  bus.emit({ type: STIMULI.HORN, x: 5, y: 0, actorId: "me", severity: 0.6 }, 5000);
+  const civDec = evaluateNpcDecision({
+    id: "ped_h", seed: 1, x: 10, y: 0,
+    profile: { id: "ped_h", role: "vendor", region: "south", speech: "playful", isOfficer: false, traits: { bravery: 0.4, temper: 0.2, curiosity: 0.2, lawfulness: 0.5, friendliness: 0.5 } },
+    vitals: createVitals(), commitUntil: 0,
+  }, { stimuli: bus.queryNear(10, 0, 20, 5000), now: 5000 });
+  assert.equal(civDec.action, "dodge_horn");
+
+  // 6. stepWanted with playerAttacking pauses arrestHoldS and emits arrest_warning at 0.6s
+  const ws = createWantedState();
+  addOffense(ws, "ASSAULT_PED", 100, { x: 0, y: 0 });
+  const nearOff = [{ x: 1.0, y: 0, vitals: { state: "ok" } }];
+  stepWanted(ws, { playerPos: { x: 0, y: 0 }, playerSpeed: 0, playerAttacking: true, officers: nearOff, dt: 1.0, now: 200 });
+  assert.equal(ws.arrestHoldS, 0, "arrest hold does not advance while actively punching");
+  const evWarn = stepWanted(ws, { playerPos: { x: 0, y: 0 }, playerSpeed: 0, playerAttacking: false, officers: nearOff, dt: 0.7, now: 900 });
+  assert.ok(evWarn.some((e) => e.type === "arrest_warning"), "emits arrest_warning at 0.6s hold");
 });

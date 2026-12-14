@@ -842,7 +842,7 @@ export function stepNpcCrowd(crowd, dt, ctx, WP, WH, WV) {
           if (!onFoot || onFoot(nx, ny)) { o.x = nx; o.y = ny; speed = step / (dt || 1); }
         }
         targetYaw = Math.atan2(pdy, pdx);
-        o.clip = "talk";
+        o.clip = speed > 0.15 ? null : "talk";
       }
     }
 

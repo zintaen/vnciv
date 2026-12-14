@@ -61,6 +61,7 @@ export function stepWanted(w, {
   playerPos = { x: 0, y: 0 },
   playerSpeed = 0,
   playerKo = false,
+  playerAttacking = false,
   inAlley = false,
   switchedVehicle = false,
   officers = [],
@@ -85,9 +86,13 @@ export function stepWanted(w, {
     if (d <= r) spotted = true;
   }
 
-  // Check arrest when cornered and slow/KO
-  if (closestOfficerDist <= ARREST_RADIUS_M && (playerKo || Math.abs(playerSpeed) < 1.0)) {
+  // Check arrest when cornered and slow/KO (paused while actively throwing punches/kicks in defense)
+  if (closestOfficerDist <= ARREST_RADIUS_M && (playerKo || (Math.abs(playerSpeed) < 1.0 && !playerAttacking))) {
+    const prevHold = w.arrestHoldS;
     w.arrestHoldS += dt;
+    if (prevHold < 0.6 && w.arrestHoldS >= 0.6 && !playerKo) {
+      ev.push({ type: "arrest_warning", at: now });
+    }
     if (w.arrestHoldS >= ARREST_HOLD_S || playerKo) {
       w.heat = 0;
       w.stars = 0;

@@ -6,7 +6,7 @@ import { createVehicleHealth, resolveVehicleImpact, stepVehicleHealth, computeBl
 import { deriveSocialProfile } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
 import { pickChatter } from "./chatter.js";
-import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, healAtStall, reviveAtHospital, createRagdollBody } from "./combat.js";
+import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES, BATON_MOVE } from "./combat.js";
 import { createWantedState, addOffense, stepWanted } from "./wanted.js";
 import { evaluateNpcDecision } from "./brain.js";
 
@@ -74,8 +74,53 @@ function isProtectedFromDemote(npc, now) {
   if (!npc) return false;
   if (npc.vitals?.state !== "ok" || (npc.vitals?.dizzyMs || 0) > 0 || (npc.vitals?.sootMs || 0) > 0) return true;
   if (npc.intent?.urgent || npc.commitUntil > now) return true;
-  if (npc.profile?.isOfficer && npc.chasing) return true;
+  if (npc.profile?.isOfficer && (npc.chasing || npc.dispatchedOfficer)) return true;
   return false;
+}
+
+/** Register a pulled-out traffic driver directly into world.npcs & ragdolls so they visibly tumble, get up, and react. */
+export function registerEjectedDriver(world, {
+  id, x, y, yaw = 0, char = "rider", paints = ["#3b5a7a", "#2f3a4f"], hat = null,
+  profile = null, reaction = "chase_carjacker", pushX = 2.5, pushY = 0, now = 0,
+} = {}) {
+  if (!world || !id) return null;
+  const prof = profile || deriveSocialProfile(id, { region: world.region || "south" });
+  const vitals = createVitals({ maxHp: 90, helmet: hat === "hat_helmet" });
+  const npc = {
+    id,
+    seed: Math.abs([...String(id)].reduce((h, c) => ((h * 31 + c.charCodeAt(0)) | 0), 7)),
+    dynamic: true,
+    char,
+    paints,
+    hat,
+    x,
+    y,
+    yaw,
+    vx: 0,
+    vy: 0,
+    actualSpeed: 0,
+    profile: prof,
+    vitals,
+    intent: {
+      action: reaction || "chase_carjacker",
+      targetId: "me",
+      targetPos: { x, y },
+      score: 2.1,
+      urgent: true,
+    },
+    commitUntil: now + 5000,
+    inVehicleId: null,
+    lastAttackAt: -Infinity,
+    attack: null,
+    attackCount: 0,
+    pendingChatter: null,
+  };
+  applyDamage(vitals, { dmg: 8, knockback: 5.5, dizzyMs: 1800, forceKnockdown: true }, now);
+  world.npcs.set(id, npc);
+  world.ragdolls.set(id, createRagdollBody({
+    x, y, z: 0.25, vx: pushX, vy: pushY, vz: 2.2, yaw, spinRate: 4.5,
+  }));
+  return npc;
 }
 
 function isVehicleProtected(v) {
@@ -96,7 +141,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
   // Continuously keep calm rail-bound NPCs synced with their visual rail positions
   for (const n of railNpcs) {
     const npc = world.npcs.get(n.id);
-    if (npc && npc.vitals.state === "ok" && (!npc.intent || npc.intent.action === "routine") && !world.ragdolls.has(n.id) && !npc.dispatchedOfficer) {
+    if (npc && !npc.dynamic && npc.vitals.state === "ok" && (!npc.intent || npc.intent.action === "routine") && !world.ragdolls.has(n.id) && !npc.dispatchedOfficer) {
       npc.x = n.x;
       npc.y = n.y;
       if (n.yaw != null) npc.yaw = n.yaw;
@@ -126,6 +171,10 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
       commitUntil: 0,
       inVehicleId: n.inVehicleId || null,
       lastAttackAt: -Infinity,
+      attack: null,
+      attackCount: 0,
+      actualSpeed: 0,
+      dynamic: false,
       pendingChatter: null,
     };
     world.npcs.set(npc.id, npc);
@@ -181,6 +230,7 @@ export function syncBubble(world, player, railNpcs = [], railVehicles = [], now 
   const demotedNpcs = [];
   for (const [id, npc] of world.npcs) {
     const d = Math.hypot(npc.x - player.x, npc.y - player.y);
+    if (npc.dispatchedOfficer && (world.wanted?.stars || 0) > 0 && d <= DEMOTE_R + 25) continue;
     if (d > DEMOTE_R && !isProtectedFromDemote(npc, now)) {
       world.npcs.delete(id);
       demotedNpcs.push(id);
@@ -229,6 +279,11 @@ export function triggerPlayerMelee(world, player, now = 0) {
     if (res.applied) {
       const nx = d > 0.05 ? dx / d : fx;
       const ny = d > 0.05 ? dy / d : fy;
+      // Turn the struck NPC immediately toward attacker and cancel mid-swing windup on hit
+      npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
+      if (res.state === "stagger" || res.state === "knockdown" || res.state === "ko") {
+        npc.attack = null;
+      }
       if (move.knockback >= 3.0) {
         world.ragdolls.set(npc.id, createRagdollBody({
           x: npc.x, y: npc.y, z: 0.1,
@@ -374,38 +429,90 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     }
   }
 
-  // 5. Dynamic police responder dispatch + NPC brains & movement
+  // 5. Uniformed dynamic police responder dispatch (dedicated police/guard units, never mutating civilians)
   if (world.wanted.stars >= 1) {
     const need = Math.min(4, world.wanted.stars + 1);
     let healthyOff = 0;
-    for (const n of allNpcs) if (n.profile?.isOfficer && n.vitals.state === "ok") healthyOff++;
-    if (healthyOff < need) {
-      const cands = allNpcs
-        .filter((n) => !n.profile?.isOfficer && n.vitals.state === "ok" && !n.inVehicleId && !world.ragdolls.has(n.id))
-        .map((n) => ({ n, d: Math.hypot(n.x - player.x, n.y - player.y) }))
-        .sort((a, b) => Math.abs(a.d - 24) - Math.abs(b.d - 24));
-      for (let i = 0; i < Math.min(need - healthyOff, cands.length); i++) {
-        cands[i].n.profile.isOfficer = true;
-        cands[i].n.dispatchedOfficer = true;
+    for (const n of world.npcs.values()) if (n.profile?.isOfficer && n.vitals.state === "ok" && Math.hypot(n.x - player.x, n.y - player.y) <= DEMOTE_R + 25) healthyOff++;
+    for (let idx = 0; idx < need && healthyOff < need; idx++) {
+      const offId = `off_${idx}`;
+      if (world.npcs.has(offId)) continue;
+      const isGuardFirst = world.wanted.stars === 1 && idx === 0;
+      const spawnDist = 22 + (idx % 3) * 3.5;
+      let ox = player.x + Math.cos(idx * 1.9 + 0.4) * spawnDist;
+      let oy = player.y + Math.sin(idx * 1.9 + 0.4) * spawnDist;
+      if (env.hit) {
+        let found = false;
+        for (let a = 0; a < 12; a++) {
+          const ang = idx * 1.9 + a * (Math.PI / 6);
+          const cx = player.x + Math.cos(ang) * spawnDist, cy = player.y + Math.sin(ang) * spawnDist;
+          if (!env.hit(cx, cy, 0.5)) { ox = cx; oy = cy; found = true; break; }
+        }
+        if (!found) continue;
       }
+      const offChar = isGuardFirst ? "guard" : "police";
+      const offPaints = isGuardFirst ? ["#6e849c", "#263244"] : ["#6b7c4f", "#4f5e3a"];
+      const offHat = isGuardFirst ? "hat_cap" : "hat_police";
+      const profile = deriveSocialProfile(offId, { region: world.region, roleOverride: "cong_an" });
+      profile.isOfficer = true;
+      world.npcs.set(offId, {
+        id: offId,
+        seed: 900 + idx,
+        dynamic: true,
+        dispatchedOfficer: true,
+        char: offChar,
+        paints: offPaints,
+        hat: offHat,
+        x: ox,
+        y: oy,
+        yaw: Math.atan2(player.y - oy, player.x - ox) + Math.PI / 2,
+        vx: 0,
+        vy: 0,
+        actualSpeed: 0,
+        profile,
+        vitals: createVitals({ maxHp: 110, helmet: false }),
+        intent: { action: "fight_back", targetId: player.id, targetPos: { x: player.x, y: player.y }, score: 2.2, urgent: true },
+        commitUntil: now + 3000,
+        inVehicleId: null,
+        lastAttackAt: -Infinity,
+        attack: null,
+        attackCount: 0,
+        pendingChatter: idx === 0 ? pickChatter("police_shout", profile, Math.floor(now)) : null,
+      });
+      healthyOff++;
     }
   } else {
-    for (const n of allNpcs) {
+    for (const [id, n] of world.npcs) {
       if (n.dispatchedOfficer) {
         n.profile.isOfficer = false;
         n.dispatchedOfficer = false;
+        if (n.dynamic) {
+          const d = Math.hypot(n.x - player.x, n.y - player.y);
+          if (d > 24 || now - (n.lastAttackAt || 0) > 8000) world.npcs.delete(id);
+        }
       }
     }
   }
 
-  for (const npc of allNpcs) {
+  const activeNpcs = [...world.npcs.values()];
+  const ringOrder = new Map();
+  let ringIdx = 0;
+  for (const n of activeNpcs) {
+    if (n.vitals.state === "ok" && (n.intent?.action === "fight_back" || n.intent?.action === "chase_carjacker" || n.profile?.isOfficer)) {
+      ringOrder.set(n.id, ringIdx++);
+    }
+  }
+  const totalRing = Math.max(1, ringIdx);
+
+  for (const npc of activeNpcs) {
+    const x0 = npc.x, y0 = npc.y;
     stepVitals(npc.vitals, dt);
-    if (npc.inVehicleId) continue;
+    if (npc.inVehicleId) { npc.actualSpeed = 0; continue; }
     const stimuli = world.bus.queryNear(npc.x, npc.y, 45, now);
     const intent = evaluateNpcDecision(npc, {
       player,
       stimuli,
-      nearbyNpcs: allNpcs,
+      nearbyNpcs: activeNpcs,
       nearbyStalls: world.stalls,
       wantedStars: world.wanted.stars,
       wantedPos: { x: player.x, y: player.y },
@@ -429,38 +536,117 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       }
     }
 
-    if (npc.vitals.state === "ok" && !world.ragdolls.has(npc.id) && intent.targetPos) {
-      const targetPos = intent.targetId === player.id && (intent.action === "fight_back" || intent.action === "chase_carjacker")
-        ? { x: player.x, y: player.y }
-        : intent.targetPos;
+    const canAct = npc.vitals.state === "ok" && !world.ragdolls.has(npc.id);
+    if (!canAct) {
+      npc.attack = null;
+      npc.actualSpeed = 0;
+      continue;
+    }
+
+    // Telegraphed GTA melee attack state machine (windup -> timed hit -> recover)
+    if (npc.attack) {
+      const distP = Math.hypot(player.x - npc.x, player.y - npc.y);
+      const elapsed = now - npc.attack.startedAt;
+      if (distP > 2.45) {
+        npc.attack = null;
+      } else {
+        npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
+        if (elapsed >= npc.attack.hitAtMs && !npc.attack.hitApplied) {
+          npc.attack.hitApplied = true;
+          if (distP <= 2.25) {
+            const move = npc.attack.step === 3 ? BATON_MOVE : MELEE_MOVES[npc.attack.step] || MELEE_MOVES[0];
+            const pRes = applyDamage(player.vitals, {
+              dmg: move.dmg,
+              knockback: move.knockback,
+              dizzyMs: move.dizzyMs,
+              dir: "front",
+            }, now);
+            events.push({
+              type: "npc_strike_player",
+              npcId: npc.id,
+              step: npc.attack.step,
+              x: npc.x,
+              y: npc.y,
+              ...pRes,
+            });
+          }
+        }
+        if (elapsed >= npc.attack.durationMs) npc.attack = null;
+      }
+    } else if (intent.targetPos) {
+      const combatPlayer = (intent.action === "fight_back" || intent.action === "chase_carjacker") && intent.targetId === player.id;
+      let targetPos = combatPlayer ? { x: player.x, y: player.y } : intent.targetPos;
+      if (combatPlayer && totalRing > 1) {
+        const slot = ringOrder.get(npc.id) || 0;
+        const baseA = Math.atan2(npc.y - player.y, npc.x - player.x);
+        const spreadA = baseA + (slot - (totalRing - 1) * 0.5) * 0.52;
+        targetPos = { x: player.x + Math.cos(spreadA) * 1.42, y: player.y + Math.sin(spreadA) * 1.42 };
+      }
       const dx = targetPos.x - npc.x;
       const dy = targetPos.y - npc.y;
       const d = Math.hypot(dx, dy);
+      const distPlayer = Math.hypot(player.x - npc.x, player.y - npc.y);
       const speed = intent.action === "flee"
         ? 4.4
-        : intent.action === "fight_back" || intent.action === "chase_carjacker"
-          ? (npc.profile?.isOfficer ? 4.6 : 3.8)
-          : 1.5;
-      if (d > 1.3) {
+        : intent.action === "dodge_horn"
+          ? 3.4
+          : combatPlayer
+            ? (npc.profile?.isOfficer ? 4.5 : 3.8)
+            : 1.5;
+
+      if (combatPlayer && distPlayer <= 1.85 && now - npc.lastAttackAt >= (npc.profile?.isOfficer ? 1050 : 1250)) {
+        npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
+        npc.attackCount = (npc.attackCount || 0) + 1;
+        const step = npc.profile?.isOfficer
+          ? (npc.attackCount % 3 === 0 ? 1 : 3)
+          : (npc.attackCount % 3);
+        npc.attack = { step, startedAt: now, durationMs: 460, hitAtMs: 205, hitApplied: false };
+        npc.lastAttackAt = now;
+        events.push({ type: "npc_attack_start", npcId: npc.id, step, x: npc.x, y: npc.y });
+      } else if (d > (combatPlayer ? 0.35 : 1.3) && (!combatPlayer || distPlayer > 1.20)) {
         moveNpcAvoidingWalls(npc, dx, dy, speed, dt, env.hit || null);
       } else {
-        const look = targetPos.lookAt || targetPos;
+        const look = combatPlayer ? player : (targetPos.lookAt || targetPos);
         if (look) npc.yaw = Math.atan2(look.y - npc.y, look.x - npc.x) + Math.PI / 2;
-        if ((intent.action === "fight_back" || intent.action === "chase_carjacker") && intent.targetId === player.id && now - npc.lastAttackAt >= 1200) {
-          npc.lastAttackAt = now;
-          const pRes = applyDamage(player.vitals, { dmg: 8, knockback: 2.0 }, now);
-          events.push({ type: "npc_strike_player", npcId: npc.id, ...pRes });
-        }
       }
+    }
+    npc._x0 = x0; npc._y0 = y0;
+  }
+
+  // Personal-space separation between active moving/fighting NPCs (>= 0.85m apart)
+  for (let i = 0; i < activeNpcs.length; i++) {
+    const a = activeNpcs[i];
+    if (a.vitals.state !== "ok" || !a.intent || a.intent.action === "routine") continue;
+    for (let j = i + 1; j < activeNpcs.length; j++) {
+      const b = activeNpcs[j];
+      if (b.vitals.state !== "ok" || !b.intent || b.intent.action === "routine") continue;
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      if (d > 1e-4 && d < 0.85) {
+        const push = (0.85 - d) * 0.45, ux = dx / d, uy = dy / d;
+        const ax = a.x - ux * push, ay = a.y - uy * push;
+        const bx = b.x + ux * push, by = b.y + uy * push;
+        if (!env.hit || !env.hit(ax, ay, 0.35)) { a.x = ax; a.y = ay; }
+        if (!env.hit || !env.hit(bx, by, 0.35)) { b.x = bx; b.y = by; }
+      }
+    }
+  }
+  const safeDt = Math.max(dt, 1e-3);
+  for (const npc of activeNpcs) {
+    if (npc._x0 !== undefined) {
+      npc.actualSpeed = (npc.vitals.state !== "ok" || world.ragdolls.has(npc.id) || npc.attack)
+        ? 0
+        : Math.hypot(npc.x - npc._x0, npc.y - npc._y0) / safeDt;
+      delete npc._x0; delete npc._y0;
     }
   }
 
   // 6. Wanted pursuit step
-  const officers = allNpcs.filter((n) => n.profile?.isOfficer);
+  const officers = activeNpcs.filter((n) => n.profile?.isOfficer);
   const wEv = stepWanted(world.wanted, {
     playerPos: player,
     playerSpeed: player.speed || 0,
     playerKo: player.vitals.state === "ko",
+    playerAttacking: !!env.playerAttacking,
     inAlley: !!env.inAlley,
     switchedVehicle: !!env.switchedVehicle,
     officers,

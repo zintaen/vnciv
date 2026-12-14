@@ -22,6 +22,8 @@ const D = {
   "Engine trouble — black smoke!": "Xe bốc khói đen, máy khục khặc rồi!",
   "Vehicle on fire! Jump out now!": "Xe bốc lửa rồi! Nhảy ra mau!",
   "Evaded the patrol!": "Đã cắt đuôi tổ tuần tra!",
+  "Police are moving in — keep moving!": "Công an đang áp sát, đừng đứng yên!",
+  "Clinic 115: health restored!": "Trạm Y Tế 115: hồi phục sức khỏe!",
   "You left the ride.": "Đã xuống khỏi xe bạn chơi.",
   "Joined {name}'s ride.": "Đã ngồi nhờ xe của {name}.",
   "Street snack: HP restored!": "Nghỉ chân quán vỉa hè, hồi sức khỏe re!",

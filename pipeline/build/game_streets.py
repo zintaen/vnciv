@@ -973,7 +973,7 @@ def build():
                                          "4": "residential", "5": "pedestrian", "6": "service"},
         "sources": ["h3_osm_vietnam", "h3_ms_buildings", "game_google_buildings", "game_ghsl_height_100m", "law36_2024",
                     "core_qcvn41_2024"] + (["mapillary_points"] if mly else []),
-        "attribution": ATTRIBUTION + ("; Mapillary map features (CC BY-SA 4.0: the detected street furniture)" if mly else ""),
+        "attribution": ATTRIBUTION + ("; Traffic sign data: Mapillary (ODbL 1.0)" if mly else ""),
         "infer": {"file": "data/catalog/infer.json", "map": "data/catalog/osm_map.json"},
         "totals": {"tiles": len(tiles), "tiles_selected": len(want),
                    "city_tiles": len(city), "city_empty": [list(k) for k in city_empty], "bytes": len(data),

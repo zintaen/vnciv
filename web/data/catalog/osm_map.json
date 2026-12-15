@@ -1570,7 +1570,7 @@
   }
  },
  "mapillary": {
-  "note": "Mapillary map features (point detections only, no images; source mapillary_points, CC BY-SA 4.0): object_value prefix → catalog id (the longest prefix), and the dedupe radius (m) per id prefix: a detection within that distance of an OpenStreetMap thing of the same id prefix is dropped (OpenStreetMap wins). Traffic signs and street lamps are the point: OpenStreetMap has 883 and 1,005 in the whole country.",
+  "note": "Mapillary traffic-sign detections (derived positions and types only, no photos or tiles; source mapillary_points, ODbL 1.0 under Mapillary's OSM compatibility guidance, published in web/data/game/mapillary-signs.json): object_value prefix → catalog id (the longest prefix), and the dedupe radius (m) per id prefix: a detection within that distance of an OpenStreetMap thing of the same id prefix is dropped (OpenStreetMap wins).",
   "values": {
    "object--street-light": "prop.street.street_lamp",
    "object--support--utility-pole": "prop.power.pole",

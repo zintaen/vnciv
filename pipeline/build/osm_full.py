@@ -276,13 +276,13 @@ def _seg_d(px, py, S):
     return np.hypot(ax + t * dx - px, ay + t * dy - py), t
 
 
-def tile_extras(tx, ty, H, local, rings, roads, M):
+def tile_extras(tx, ty, H, local, rings, roads, M, include_mapillary=False):
     """The full-tag store's things for street tile (tx, ty): local(lon array, lat array) → (x list, y list) in the tile's
     metres; rings: the tile's own footprints (local, for shop signs on walls); roads: rows [cls, x0, y0, …] (local).
     → {parts: [(ring, tags)], things: {arch: [ids], pts: [[a, x, y, heading, nature]], lines: [[a, nature, x0, y0, …]]},
     count: {family: n}}. nature 0 = measured (place and kind from OSM), 1 = measured place, kind from the fill rule
-    (a tree without a species: arch index -1, the client's region mix), 2 = detected by Mapillary (fetch_mapillary's
-    cache; OSM wins within osm_map.json mapillary.dedupe_m)."""
+    (a tree without a species: arch index -1, the client's region mix), 2 = detected by Mapillary (when
+    include_mapillary=True; by default Mapillary signs live in their own separate ODbL layer web/data/game/mapillary-signs.json)."""
     from .game_city import inside_ring, clip_line, simplify_line
     db = _db()
     rows = tile_rows(db, tx, ty, fams=POINT_FAMS + LINE_FAMS + ("building_part",), pad=1)
@@ -357,8 +357,8 @@ def tile_extras(tx, ty, H, local, rings, roads, M):
             continue
         pts.append([A(a), round(x, 1), round(y, 1), round(hd, 2), nature])
         count[fam] = count.get(fam, 0) + 1
-    mf = MLY / f"{tx}_{ty}.json"  # Mapillary's detections where OpenStreetMap has none (nature 2: detected, CC BY-SA 4.0)
-    if mf.exists() and (Y := mly_map()):
+    mf = MLY / f"{tx}_{ty}.json"  # Mapillary detections (ODbL 1.0; kept separate by default via mapillary_signs.py)
+    if include_mapillary and mf.exists() and (Y := mly_map()):
         for a, x, y in mly_things(json.loads(mf.read_text()), local, H, pts, lambda i: arch[i] if i >= 0 else None, Y):
             hd = 0.0
             if len(S):
@@ -592,10 +592,13 @@ def fetch_google():
     mf.write_text(json.dumps(old, indent=1) + "\n")
 
 
-# --- Mapillary map features (point detections only, no images): source mapillary_points, CC BY-SA 4.0 ---------------
+# --- Mapillary map features (derived sign metadata only, no images): source mapillary_points, ODbL 1.0 ---------------
 MLY = RAW / "big" / "mapillary_points"
 MLY_TOKEN_FILE = "~/.config/vnciv/mapillary_token"
 MLY_API = "https://graph.mapillary.com/map_features"
+MLY_DEFAULT_CITIES = ("hn", "dn", "hcm")
+MLY_CITY_PROVS = {"hn": "VN01", "dn": "VN48", "hcm": "VN79"}
+MLY_SCENE_R_M = 6000
 
 
 def mly_token():
@@ -624,28 +627,206 @@ def tile_bbox(tx, ty):
     return min(lo), min(la), max(lo), max(la)
 
 
-def _mly_tile(job):
+def _is_occupied_tile(k):
+    try:
+        from .game_streets import occupied
+        return occupied(k)
+    except Exception:
+        return False
+
+
+def mly_tiles(cities=MLY_DEFAULT_CITIES, scope="urban", manifest_path=ROOT / "web" / "data" / "game" / "manifest.json",
+              store_path=STORE):
+    """Target z12 tiles for fetch_mapillary: scope 'scene' | 'urban' (default) | 'province' | 'all'.
+    Always excludes Hoàng Sa (occupied) and returns a deterministically sorted [(tx, ty), ...]."""
+    from pathlib import Path
+    if scope not in ("scene", "urban", "province", "all"):
+        raise ValueError(f"Unknown Mapillary scope {scope!r} (expected scene, urban, province, or all)")
+    manifest_path, store_path = Path(manifest_path), Path(store_path)
+    if isinstance(cities, str):
+        cities = [c.strip() for c in cities.split(",") if c.strip()]
+    else:
+        cities = [c.strip() for c in cities if str(c).strip()]
+
+    have_store = store_path.exists()
+    db = sqlite3.connect(f"file:{store_path}?mode=ro", uri=True) if have_store else None
+    try:
+        if scope == "all":
+            if db is None:
+                raise FileNotFoundError(f"Missing {store_path} for scope='all'")
+            raw = {(int(tx), int(ty)) for tx, ty in db.execute("SELECT DISTINCT tx, ty FROM feat").fetchall()}
+            return sorted(k for k in raw if not _is_occupied_tile(k))
+
+        if not cities:
+            cities = list(MLY_DEFAULT_CITIES)
+        man = json.loads(manifest_path.read_text(encoding="utf-8"))
+        by_id = {c["id"]: c for c in man.get("cities", [])}
+        selected = []
+        for cid in cities:
+            if cid not in by_id:
+                raise ValueError(f"Unknown city id {cid!r} in {manifest_path}")
+            selected.append(by_id[cid])
+
+        prov_idx_map = {}
+        if db is not None:
+            meta = dict(db.execute("SELECT k, v FROM meta").fetchall())
+            provs = json.loads(meta.get("provinces", "[]"))
+            by_code = {code: i for i, (code, _, _) in enumerate(provs, 1)}
+            by_name = {nm.lower(): i for i, (_, nm, _) in enumerate(provs, 1)}
+            for c in selected:
+                pcode = MLY_CITY_PROVS.get(c["id"])
+                pid = by_code.get(pcode) if pcode else by_name.get(str(c.get("province", "")).lower())
+                if pid is not None:
+                    prov_idx_map[c["id"]] = pid
+
+        out = set()
+        if scope == "scene":
+            all_db = {(int(tx), int(ty)) for tx, ty in db.execute("SELECT DISTINCT tx, ty FROM feat").fetchall()} if db else None
+            for c in selected:
+                mx, my = c["map"]["x"], c["map"]["y"]
+                hu = c["half_m"] / 200.0
+                for tx in range(math.floor((mx - hu) / SIDE), math.floor((mx + hu) / SIDE) + 1):
+                    for ty in range(math.floor((my - hu) / SIDE), math.floor((my + hu) / SIDE) + 1):
+                        if all_db is None or (tx, ty) in all_db:
+                            out.add((tx, ty))
+            return sorted(k for k in out if not _is_occupied_tile(k))
+
+        if scope == "province":
+            if db is None:
+                raise FileNotFoundError(f"Missing {store_path} for scope='province'")
+            pids = sorted({prov_idx_map[c["id"]] for c in selected if c["id"] in prov_idx_map})
+            if not pids:
+                return []
+            q = f"SELECT DISTINCT tx, ty FROM feat WHERE prov IN ({','.join('?' * len(pids))})"
+            out = {(int(tx), int(ty)) for tx, ty in db.execute(q, pids).fetchall()}
+            return sorted(k for k in out if not _is_occupied_tile(k))
+
+        # scope == "urban": union of city_tiles in those provinces + 6 km around each requested scene origin
+        from .game_streets import city_tiles
+        urban_tiles = city_tiles()
+        r_units = MLY_SCENE_R_M / 200.0 + SIDE
+        for c in selected:
+            mx, my = c["map"]["x"], c["map"]["y"]
+            pid = prov_idx_map.get(c["id"])
+            if db is not None and pid is not None:
+                ptiles = {(int(tx), int(ty)) for tx, ty in db.execute("SELECT DISTINCT tx, ty FROM feat WHERE prov=?", (pid,)).fetchall()}
+                out |= ptiles & urban_tiles
+                out |= {(tx, ty) for tx, ty in ptiles
+                        if math.hypot((tx + 0.5) * SIDE - mx, (ty + 0.5) * SIDE - my) <= r_units}
+            else:
+                x0, x1 = math.floor((mx - r_units) / SIDE), math.floor((mx + r_units) / SIDE)
+                y0, y1 = math.floor((my - r_units) / SIDE), math.floor((my + r_units) / SIDE)
+                for tx in range(x0, x1 + 1):
+                    for ty in range(y0, y1 + 1):
+                        if math.hypot((tx + 0.5) * SIDE - mx, (ty + 0.5) * SIDE - my) <= r_units:
+                            out.add((tx, ty))
+        return sorted(k for k in out if not _is_occupied_tile(k))
+    finally:
+        if db is not None:
+            db.close()
+
+
+class _RateLimiter:
+    """Thread-safe request pacer (global requests/sec + shared Retry-After pause on HTTP 429)."""
+
+    def __init__(self, rps=2.0):
+        import threading
+        self._lock = threading.Lock()
+        self._interval = 1.0 / max(float(rps), 0.05) if rps and rps > 0 else 0.0
+        self._next = 0.0
+        self._pause_until = 0.0
+
+    def wait(self):
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                target = max(self._next, self._pause_until, now)
+                wait_s = target - now
+                if wait_s <= 0:
+                    self._next = now + self._interval
+                    return
+                self._next = target + self._interval
+            time.sleep(wait_s)
+            with self._lock:
+                if time.monotonic() >= self._pause_until:
+                    return
+
+    def backoff(self, seconds):
+        delay = max(0.0, float(seconds))
+        if delay <= 0:
+            return
+        with self._lock:
+            until = time.monotonic() + delay
+            if until > self._pause_until:
+                self._pause_until = until
+            if until > self._next:
+                self._next = until
+        time.sleep(delay)
+
+
+def _retry_after(headers, fallback):
+    if not headers:
+        return fallback
+    val = headers.get("Retry-After")
+    if not val:
+        return fallback
+    try:
+        return max(0.5, float(val))
+    except ValueError:
+        return fallback
+
+
+def _mly_tile(tx, ty, token, limiter=None, out_dir=MLY, opener=None):
     """One street tile's map features → data/raw/big/mapillary_points/<tx>_<ty>.json [[value, lon, lat, last_seen_ms]]
-    (a full page splits the box in four)."""
+    (a full page splits the box in four; respects rate limits and Retry-After)."""
+    import random
+    import urllib.error
     import urllib.parse
     import urllib.request
-    tx, ty, token = job
-    out = MLY / f"{tx}_{ty}.json"
+    from pathlib import Path
+    out_dir = Path(out_dir)
+    out = out_dir / f"{tx}_{ty}.json"
     if out.exists():
         return tx, ty, -1
+    out_dir.mkdir(parents=True, exist_ok=True)
+    open_fn = opener or urllib.request.urlopen
     rows, boxes = [], [tile_bbox(tx, ty)]
     while boxes:
         b = boxes.pop()
         q = urllib.parse.urlencode(dict(access_token=token, fields="id,object_value,geometry,last_seen_at", limit=2000,
                                         bbox=",".join(f"{v:.6f}" for v in b)))
-        for k in range(4):
+        data = None
+        for k in range(6):
+            if limiter is not None:
+                limiter.wait()
             try:
-                data = json.loads(urllib.request.urlopen(f"{MLY_API}?{q}", timeout=60).read()).get("data", [])
+                resp = open_fn(f"{MLY_API}?{q}", timeout=60)
+                try:
+                    data = json.loads(resp.read()).get("data", [])
+                finally:
+                    if hasattr(resp, "close"):
+                        resp.close()
                 break
+            except urllib.error.HTTPError as e:  # (the message names no URL: it carries the token)
+                if e.code in (401, 403):
+                    raise RuntimeError(f"Mapillary: authentication failed (HTTP {e.code}) — check {MLY_TOKEN_FILE}") from None
+                if e.code == 429:
+                    if k == 5:
+                        raise RuntimeError(f"Mapillary tile {tx}/{ty}: HTTP 429") from None
+                    delay = _retry_after(getattr(e, "headers", None), min(300.0, 15.0 * (2 ** k))) + random.uniform(0.1, 0.5)
+                    if limiter is not None:
+                        limiter.backoff(delay)
+                    else:
+                        time.sleep(delay)
+                    continue
+                if e.code in (500, 502, 503, 504) and k < 5:
+                    time.sleep(min(60.0, float(2 ** k)) + random.uniform(0.05, 0.25))
+                    continue
+                raise RuntimeError(f"Mapillary tile {tx}/{ty}: HTTP {e.code}") from None
             except Exception as e:  # (the message names no URL: it carries the token)
-                if k == 3:
+                if k == 5:
                     raise RuntimeError(f"Mapillary tile {tx}/{ty}: {type(e).__name__}") from None
-                time.sleep(2 ** k)
+                time.sleep(min(60.0, float(2 ** k)))
         if len(data) >= 2000 and b[2] - b[0] > 1e-3:
             mx, my = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
             boxes += [(b[0], b[1], mx, my), (mx, b[1], b[2], my), (b[0], my, mx, b[3]), (mx, my, b[2], b[3])]
@@ -660,24 +841,37 @@ def _mly_tile(job):
     return tx, ty, len(rows)
 
 
-def fetch_mapillary(workers=4):
-    """Map features (traffic signs, street lights, poles, hydrants, benches, bins …) over every street tile with OSM
-    data, cached per tile (a rerun resumes). Skipped with a message when there is no token."""
-    from multiprocessing import Pool
+def fetch_mapillary(workers=2, cities=MLY_DEFAULT_CITIES, scope="urban", rps=2.0, limit=None):
+    """Map features (traffic signs) over target cities' street tiles, cached per tile (a rerun resumes).
+    Respects rate limits and starts with Hà Nội, Đà Nẵng, Hồ Chí Minh City by default. Skipped without a token."""
+    from concurrent.futures import ThreadPoolExecutor
     token = mly_token()
     if not token:
         print(f"    Mapillary: no token ({MLY_TOKEN_FILE} or $MAPILLARY_TOKEN): skipped", flush=True)
         return
+    if isinstance(cities, str):
+        cities = [c.strip() for c in cities.split(",") if c.strip()]
+    else:
+        cities = list(cities)
     MLY.mkdir(parents=True, exist_ok=True)
-    tiles = _db().execute("SELECT DISTINCT tx, ty FROM feat").fetchall()
-    n = got = 0
-    with Pool(workers) as pool:
-        for tx, ty, k in pool.imap_unordered(_mly_tile, [(tx, ty, token) for tx, ty in tiles], chunksize=8):
-            n += 1; got += max(k, 0)
-            if n % 2000 == 0:
-                print(f"    Mapillary: {n:,} / {len(tiles):,} tiles, {got:,} features", flush=True)
-    (MLY / "manifest.json").write_text(json.dumps(dict(retrieved=time.strftime("%Y-%m-%d"), tiles=n, features_new=got,
-                                                       endpoint=MLY_API, fields="object_value, geometry, last_seen_at")) + "\n")
+    tiles = mly_tiles(cities=cities, scope=scope)
+    if limit is not None:
+        tiles = tiles[:max(0, int(limit))]
+    limiter = _RateLimiter(rps=rps)
+    n = got = skipped = 0
+    with ThreadPoolExecutor(max_workers=max(1, int(workers))) as pool:
+        for tx, ty, k in pool.map(lambda xy: _mly_tile(xy[0], xy[1], token, limiter=limiter), tiles):
+            n += 1
+            if k < 0:
+                skipped += 1
+            else:
+                got += k
+            if n % 100 == 0 or n == len(tiles):
+                print(f"    Mapillary ({','.join(cities) or 'all'}/{scope}): {n:,} / {len(tiles):,} tiles "
+                      f"({skipped:,} cached), {got:,} new features", flush=True)
+    (MLY / "manifest.json").write_text(json.dumps(dict(
+        retrieved=time.strftime("%Y-%m-%d"), cities=cities, scope=scope, tiles=n, tiles_cached=skipped,
+        features_new=got, endpoint=MLY_API, fields="object_value, geometry, last_seen_at")) + "\n")
 
 
 def _prefix(table, v):
@@ -727,4 +921,13 @@ if __name__ == "__main__":
     elif what == "fetch_google":
         fetch_google()
     elif what == "fetch_mapillary":
-        fetch_mapillary()
+        import argparse
+        ap = argparse.ArgumentParser(prog="python -m pipeline.build.osm_full fetch_mapillary")
+        ap.add_argument("--cities", default=",".join(MLY_DEFAULT_CITIES))
+        ap.add_argument("--scope", choices=("scene", "urban", "province", "all"), default="urban")
+        ap.add_argument("--workers", type=int, default=2)
+        ap.add_argument("--rps", type=float, default=2.0)
+        ap.add_argument("--limit", type=int, default=None)
+        args = ap.parse_args(sys.argv[2:])
+        fetch_mapillary(workers=args.workers, cities=[c.strip() for c in args.cities.split(",") if c.strip()],
+                        scope=args.scope, rps=args.rps, limit=args.limit)

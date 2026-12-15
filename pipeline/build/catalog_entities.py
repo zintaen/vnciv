@@ -94,7 +94,7 @@ CHAR_MODEL = {
     "student_aodai": "walker_student_aodai", "school_boy": "walker_school_boy",
     "xeom_driver": "walker_xeom_driver", "hmong_m": "walker_hmong_m", "dao_m": "walker_dao_m",
     "fisherman": "walker_fisherman", "guard": "walker_guard", "porter": "walker_porter",
-    "police": None,
+    "police": None, "doctor": None,
 }
 MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehicle": ("driver", [2, 16], ["road"]),
          "vessel": ("sailor", [0.5, 8], ["river", "sea"]), "rail": ("driver", [5, 30], ["rail"]),

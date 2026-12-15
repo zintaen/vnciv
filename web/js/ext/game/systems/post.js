@@ -6,6 +6,7 @@ import { postChain } from "../post.js";
 import { MAT } from "../geom.js";
 import { wear } from "../look/shade.js";
 import { RAINU } from "../world/materials.js";
+import { glassMaterial, setVehicleEnv } from "../chars.js";
 
 register("scene", { id: "post", order: 995, build(w) {
   const { renderer, gpu, dome } = w;
@@ -26,6 +27,9 @@ register("scene", { id: "post", order: 995, build(w) {
   }
   setPost(w.opts.post !== false);
   w.setPost = setPost;
+  w.glassMats = w.glassMats || [];
+  const cg = glassMaterial();
+  if (cg && !w.glassMats.includes(cg)) w.glassMats.push(cg);
   w.env = () => envRT?.texture || null;
   return {
     setDay(d) {
@@ -39,15 +43,27 @@ register("scene", { id: "post", order: 995, build(w) {
         groundM.color.copy(DAY_GND).lerp(DUSK_GND, dusk).lerp(NIGHT_GND, night);
         envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
         w.facadeMats[MAT.GLASS].envMap = envRT.texture; w.facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
+        setVehicleEnv(envRT.texture);
+        const curGlass = glassMaterial();
+        if (curGlass && !w.glassMats.includes(curGlass)) w.glassMats.push(curGlass);
+        for (const m of w.glassMats) {
+          if (m.isMeshStandardMaterial && m.envMap !== envRT.texture) { m.envMap = envRT.texture; m.needsUpdate = true; }
+          const gm = wear(m);
+          if (!gm.isMeshStandardMaterial) continue;
+          if (gm.envMap !== envRT.texture) { gm.envMap = envRT.texture; gm.needsUpdate = true; }
+          gm.envMapIntensity = m.userData?.pbr?.env ?? 1.35;
+        }
         const wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
+        const wetRamp = Math.min(1, Math.max(0, (wet - 0.005) / 0.25));
+        const wetIntensity = wet > 0.005 ? dryEnv + (Math.max(dryEnv, 1.1 * wet) - dryEnv) * wetRamp : dryEnv;
         for (const m of w.wetMats || []) {
           const wm = wear(m);
           if (!wm.isMeshStandardMaterial) continue;
           if (wm.envMap !== envRT.texture) { wm.envMap = envRT.texture; wm.needsUpdate = true; }
-          wm.envMapIntensity = wet > 0.005 ? 0.45 + 0.55 * wet : dryEnv;
+          wm.envMapIntensity = wetIntensity;
         }
       }
     },
-    dispose() { w.chain?.dispose(); envRT?.dispose(); envRT = null; envKey = ""; pmrem?.dispose(); groundG?.dispose(); groundM?.dispose(); },
+    dispose() { setVehicleEnv(null); w.chain?.dispose(); envRT?.dispose(); envRT = null; envKey = ""; pmrem?.dispose(); groundG?.dispose(); groundM?.dispose(); },
   };
 } });

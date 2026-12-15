@@ -2119,9 +2119,10 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 
 * **GameState v2** (localStorage `vnciv-save`): `{v: 2, at (last change, ms), char: {name, home, former, look} | null,
   city, pos: {city, x, y, yaw} | null, stamps: {key: ms}, done: {quest id: ms}, trips: [{at, mode, to, state}] (≤ 300),
-  npcs: {id: {met, days, day, last, topics (≤ 40)}} (≤ 300 most recent)}`. Changed only by `reduce(state, event, now)`
-  (events `char`, `city`, `pos`, `stamp`, `quest`, `trip`, `meet`, `heard`; an event that changes nothing returns the
-  same object); the Session reads it as `s.save` and writes through `s.gs.dispatch`.
+  npcs: {id: {met, days, day, last, topics (≤ 40)}} (≤ 300 most recent), vnd: int [0, 999999999] (default 50000),
+  wardrobe: string[] (≤ 64), questProgress: {id: int} (≤ 200)}`. Changed only by `reduce(state, event, now)`
+  (events `char`, `city`, `pos`, `stamp`, `quest`, `trip`, `meet`, `heard`, `vnd`, `wardrobe`, `questProgress`; an event
+  that changes nothing returns the same object); the Session reads it as `s.save` and writes through `s.gs.dispatch`.
 * **v1 → v2**: the three v1 keys `vnciv-game` `{v: 1, char, stamps, city, pos}`, `vnciv-game-play` `{v: 1, done,
   trips}`, `vnciv-game-npc` `{v: 1, npcs}`: a key found on load replaces its part of the v2 state, then is removed
   (`fromV1`); `toV1` gives them back. `migrate(o)`: the current version is shaped field by field, a newer one is refused.

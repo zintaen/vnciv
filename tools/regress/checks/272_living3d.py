@@ -175,11 +175,18 @@ _LIVING_CHECK = r"""(async () => {
     const rep0 = d.world.reputation?.score || 0;
     G.update(1 / 30, (ts += 1 / 30));
     G.checkNear(0);
-    if (G.near?.kind === 'eat_pho') await G.use();
+    if (G.near?.kind === 'eat_pho') {
+      await G.use();
+      const foodBtn = document.querySelector('.gm-dialog:not([hidden]) [data-food="pho_bo"]') || document.querySelector('.gm-dialog:not([hidden]) [data-food]');
+      if (foodBtn) {
+        foodBtn.click();
+        G.closeDialog?.();
+      }
+    }
     phoHealOk = d.vitals.hp >= 90 && (d.world.reputation?.score || 0) > rep0;
   }
 
-  for (let i = 0; i < 15; i++) G.update(1 / 30, (ts += 1 / 30));
+  for (let i = 0; i < 105; i++) G.update(1 / 30, (ts += 1 / 30));
   G.me.updateMatrixWorld(true);
   const hipP = G.me.getObjectByName('hips').getWorldPosition(G.me.position.clone());
   const fLP = G.me.getObjectByName('foot_L').getWorldPosition(G.me.position.clone());

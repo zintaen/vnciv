@@ -13,7 +13,7 @@
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, localOf, OBLIQUE } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
-import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
+import { modelFor, metresPerUnit, yawOf, BOOST, cueOf, figScale, syncPersonScales } from "./models.js";
 import { setModelDraw, setAside, setOut, setFit, CARRIER } from "./hook.js";
 import { archetypesOf, buildingHeight, loadDomain } from "../../core/entities.js";
 import { symbolPxPerM, worldLaw, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M, TRUE_MIN_PX, buildingPx } from "../../core/scale.js";
@@ -26,7 +26,7 @@ const TAU = 2 * Math.PI;
 export function start(app) {
   const M = app.motion, S = app.streets;
   if (!M || app.twofive) return; // (ext/atlas25d may start it first)
-  for (const d of ["building", "structure"]) loadDomain(d); // (their true heights: buildingHeight, below)
+  for (const d of ["building", "structure", "person"]) loadDomain(d).then((ok) => { if (ok) { if (d === "person") syncPersonScales(); app.requestDraw?.(); } }); // (their true heights: buildingHeight, personLodK, below)
   const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
   const times = [];
@@ -191,14 +191,14 @@ export function start(app) {
       const ks = (L?.info(m.asset) ?? atlas?.index.models[m.asset])?.size, hpx = ((ks?.[1] ?? 2) * app.cam.scale) / M_PER_U;
       if (hpx < TRUE_MIN_PX) { if (!(trueSet.get(m.asset) && Rpx(app.cam) >= FLOOR_RPX)) { stats.trace?.push([sheet, id, 0, 0, 0, 0, "true", 0]); return true; } tup = FLOOR_PX / hpx; }
     }
-    const a = ctx.globalAlpha;
+    const a = ctx.globalAlpha, lk = figScale(m);
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn && L.info(m.asset)) {
       const lv = levelOf(m.asset);
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
+        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? (figPx(ks) * lk) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
         if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0), m.unit, ks?.[1] ?? 0]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
@@ -209,7 +209,7 @@ export function start(app) {
       // (its level is on the way: its baked sprite meanwhile)
     }
     if (!needAtlas()) return false;
-    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? (tup * app.cam.scale) / M_PER_U : m.unit !== "h" ? figPx(as) : 0;
+    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? (tup * app.cam.scale) / M_PER_U : m.unit !== "h" ? figPx(as) * lk : 0;
     const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)

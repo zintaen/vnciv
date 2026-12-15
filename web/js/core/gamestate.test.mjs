@@ -20,6 +20,7 @@ const seeded = () => mem({ ...Object.fromEntries(Object.entries(V1).map(([k, v])
   assert.deepEqual(s, {
     v: 2, at: 0, char: { name: "Lan", home: "HN", former: "Huế", look: "021050" }, city: "hn", pos: V1["vnciv-game"].pos,
     stamps: V1["vnciv-game"].stamps, done: V1["vnciv-game-play"].done, trips: V1["vnciv-game-play"].trips, npcs: V1["vnciv-game-npc"].npcs,
+    vnd: GS.DEFAULT_VND, wardrobe: [], questProgress: {},
   });
   assert.deepEqual([...st.m.keys()], [GS.KEY], "only the v2 key is left");
   assert.deepEqual(GS.load(st), s, "and it reads back the same");
@@ -79,11 +80,30 @@ assert.deepEqual(GS.migrate(JSON.parse(JSON.stringify(GS.load(seeded())))), GS.l
   assert.deepEqual({ ...s.npcs.a, topics: undefined }, { met: 3, days: 2, day: "2026-12-02", last: now + 864e5, topics: undefined });
   r({ t: "heard", id: "a", topic: "me" }); r({ t: "heard", id: "a", topic: "me" }); assert.deepEqual(s.npcs.a.topics, ["me"]);
   same({ t: "nope" });
+  // VNĐ economy, wardrobe, questProgress
+  assert.equal(s.vnd, GS.DEFAULT_VND);
+  r({ t: "vnd", delta: 25000, reason: "xe_om" }); assert.equal(s.vnd, 75000);
+  same({ t: "vnd", delta: -80000, reason: "too_expensive" }); // rejected atomically
+  same({ t: "vnd", delta: 0, reason: "noop" });
+  r({ t: "vnd", delta: -30000, reason: "repair" }); assert.equal(s.vnd, 45000);
+  r({ t: "vnd", delta: 9999999999, reason: "cap" }); assert.equal(s.vnd, GS.MAX_VND);
+  same({ t: "vnd", delta: 100, reason: "at_cap" });
+  r({ t: "wardrobe", item: "aodai" }); assert.deepEqual(s.wardrobe, ["aodai"]);
+  same({ t: "wardrobe", item: "aodai" }); same({ t: "wardrobe", item: "" });
+  r({ t: "questProgress", id: "xe_om_daily", delta: 1 }); assert.equal(s.questProgress.xe_om_daily, 1);
+  r({ t: "questProgress", id: "xe_om_daily", delta: 2 }); assert.equal(s.questProgress.xe_om_daily, 3);
+  same({ t: "questProgress", id: "xe_om_daily", delta: 0 });
+  r({ t: "questProgress", id: "xe_om_daily", set: 5 }); assert.equal(s.questProgress.xe_om_daily, 5);
+  same({ t: "questProgress", id: "xe_om_daily", set: 5 });
   assert.equal(s.at, now);
   for (let i = 0; i < 320; i++) r({ t: "meet", id: `n${i}` }, now + 1e6 + i);
   assert.equal(Object.keys(s.npcs).length, GS.NPCS); assert.ok(!s.npcs.a && s.npcs.n319, "the least recent go");
   // round trip through JSON (serialisable) and clean()
   assert.deepEqual(GS.clean(JSON.parse(JSON.stringify(s))), s);
+  const clamped = GS.clean({ ...GS.empty(), vnd: -50, wardrobe: ["aodai", "aodai", 123], questProgress: { q1: 2.9, bad: NaN } });
+  assert.equal(clamped.vnd, 0);
+  assert.deepEqual(clamped.wardrobe, ["aodai"]);
+  assert.deepEqual(clamped.questProgress, { q1: 2 });
 }
 
 // --- the store: every change is written; a refused write never throws ------------------------------------------------

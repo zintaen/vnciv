@@ -208,7 +208,7 @@ test("zero-asset sound starts lazily on gesture, updates listener + 6 pooled pan
       assert.equal(snd.cue("bike_whirr", { speed: 8 }), true);
       assert.equal(snd.cue("boat_swish"), true);
       assert.equal(snd.cue("landmark"), true);
-      for (const c of ["whiff", "bonk", "dizzy", "crash", "carjack_pull"]) assert.equal(snd.cue(c), true, `cue '${c}' plays cleanly`);
+      for (const c of ["whiff", "bonk", "dizzy", "crash", "carjack_pull", "camera", "pho_clink", "horn_jam", "vendor_cry"]) assert.equal(snd.cue(c), true, `cue '${c}' plays cleanly`);
 
       // Focus/visibility suspend & resume
       env.win.emit("blur");

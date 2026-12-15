@@ -132,7 +132,8 @@ export function edgeFade(sc, x, y) {
 // on every static render cost ~6 ms a square.
 const VEIL_PX = 512;
 function veilOf(sc, w, cols) {
-  if (sc.veil && sc.veilFor === cols) return sc.veil;
+  const cv = w.coastV || 0, hasLakes = !!w.lakePaths;
+  if (sc.veil && sc.veilFor === cols && sc.veilCoastV === cv && sc.veilLakes === hasLakes) return sc.veil;
   const F = baseField(w, cols);
   if (!F) return null;
   const b = sc.box, k = VEIL_PX / Math.max(b[2] - b[0], b[3] - b[1]);
@@ -148,7 +149,7 @@ function veilOf(sc, w, cols) {
   g.globalCompositeOperation = "destination-out";
   const sv = VEIL_RPX1 / w.grid.R;
   drawRivers(g, w, { s: sv, Rpx: VEIL_RPX1 });
-  sc.veil = c; sc.veilFor = cols;
+  sc.veil = c; sc.veilFor = cols; sc.veilCoastV = cv; sc.veilLakes = hasLakes;
   return c;
 }
 // one scratch canvas for a square's veil and streets (allocated at street zoom only, grown as needed)
@@ -348,14 +349,17 @@ export async function install(app) {
   // All or nothing (owner 2026-12-06: no frame mixes two zooms' styles): a view's street data (squares' road docs,
   // footprints) draws once all of it has landed; till then the sig stays put, so one re-render (main.js cross-fades it)
   const gate = { ok: false, wait: false, keys: [], sq: [] };
+  let bldCoastV = -1;
   const fpIn = () => !!FP && !(FP instanceof Promise);
   const gateOk = () => (!gate.wait || fpIn()) && gate.sq.every((sc) => sc.state >= 2) && gate.keys.every((k) => bldTiles.get(k) || !bldTiles.has(k)); // (a failed tile: not waited for)
-  const gateSig = () => `${gateOk() ? ver : "p"}|${app.atlas25d?.world ? 1 : 0}`;
+  const gateSig = () => `${gateOk() ? ver : "p"}|${app.atlas25d?.world ? 1 : 0}|${app.w?.coastV || 0}|${app.w?.lakePaths ? 1 : 0}`;
   app.registerStaticLayer({
     id: "streets-gate", z: 0, minRpx: MIN_RPX,
     visible: () => on && !had,
     sig: gateSig,
     draw(ctx, vp, w, o) {
+      const cv = w.coastV || 0;
+      if (bldCoastV !== cv) { bldCoastV = cv; if (bldTiles.size) { bldTiles.clear(); ver++; } }
       const v = [vp.x0, vp.y0, vp.x1, vp.y1], boxes = [];
       gate.sq = [];
       for (const sc of scenes.values()) {

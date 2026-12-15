@@ -19,7 +19,7 @@ export const isRoom = (id) => ROOMS.includes(id) || (typeof id === "string" && /
 // the 34 provinces of 2025 (web/data/states.json abbr; tests/test check it)
 export const PROVINCES = ["AGI", "BNI", "CMA", "CTH", "CBA", "DNA", "DLA", "DBI", "DNI", "DTH", "GLA", "HN", "HTI", "HPH", "HUE",
   "HYE", "KHO", "LCH", "LDO", "LSO", "LCA", "NAN", "NBI", "PTH", "QNG", "QNI", "QTR", "SLA", "TNI", "TNG", "THO", "HCM", "TQU", "VLO"];
-export const N_EMOTES = 8, N_GREETS = 8; // indexes into the client's lists (ext/game/data.js EMOTES, GREETS)
+export const N_EMOTES = 8, N_GREETS = 8; // 0=wave, 1=clink, 2=thumbs_up, 3=laugh, 4=bow, 5=sit_sip, 6=photo_pose, 7=celebrate (M4-Net co-op)
 export const ROOM_CAP = 120;
 // G4b sharding: a scene past ROOM_CAP spills into more Durable Objects, "hcm" (shard 0, the G0 name), "hcm~1", …
 // The Counter picks the shard (worker/index.js asks it before connecting): a party member's shard when the client names
@@ -53,6 +53,9 @@ export const VEH_KINDS = ["bicycle", "xichlo", "underbone", "scooter", "bagac", 
 export const PVP_HIT_M = 3.0, PVP_HIT_MS = 350, PVP_RAM_M = 5.5, PVP_RAM_MS = 500, REVIVE_SAFE_MS = 5000;
 export const BURN_MS = 4000, BURN_GAP_MS = 3000, MAX_BURNS = 16, BLAST_R = 11, BURN_DIST_M = 25, RIDE_JOIN_M = 4.0, SOOT_MS = 10000;
 export const ACT_MAX = 16, VEH_DMG_MAX = 3, WANTED_MAX = 4;
+export const RACE_ACTS = ["ask", "yes", "no", "cp", "quit"];
+export const RACE_CP_MAX = 64, RACE_MS_MAX = 3600e3;
+export const SNAP_M = 30, SNAP_GAP_MS = 1500;
 const PVP_MOVE_DMG = [12, 16, 22];
 const VEH_MASS = { bicycle: 85, xichlo: 180, underbone: 170, scooter: 190, bagac: 550, sedan: 1450, suv: 2200, bus: 12000, xuong: 140, boat_motor: 420 };
 const WORLD_M = 16000; // |x|, |y| bound (metres from a scene's centre, or G5d a region cell's: 12.8 km + a scene's half)
@@ -133,7 +136,32 @@ export function parseClient(raw) {
       const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M);
       return x != null && y != null ? { t: "revive", x, y } : null;
     }
-    case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; } // (emotes and greetings: old clients; the page has chat since 2026-12-06)
+    case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; }
+    case "race": {
+      if (!RACE_ACTS.includes(m.a)) return null;
+      const out = { t: "race", a: m.a };
+      if (m.to !== undefined) {
+        if (typeof m.to !== "string" || !/^[0-9a-f]{8}$/.test(m.to)) return null;
+        out.to = m.to;
+      }
+      if (m.id !== undefined) {
+        if (typeof m.id !== "string" || !/^[a-zA-Z0-9_-]{1,32}$/.test(m.id)) return null;
+        out.id = m.id;
+      }
+      if (m.n !== undefined) {
+        if (!Number.isInteger(m.n) || m.n < 0 || m.n > RACE_CP_MAX) return null;
+        out.n = m.n;
+      }
+      if (m.ms !== undefined) {
+        if (typeof m.ms !== "number" || !Number.isFinite(m.ms) || m.ms < 0 || m.ms > RACE_MS_MAX) return null;
+        out.ms = Math.round(m.ms);
+      }
+      return out;
+    }
+    case "snap": {
+      const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M);
+      return x != null && y != null ? { t: "snap", x, y } : null;
+    }
     case "chat": return typeof m.text === "string" ? { t: "chat", text: m.text, near: m.near === true } : null; // (its text: chat.js cleanChat, with an answer)
     case "age": return m.ok === true ? { t: "age" } : null; // ("I am 13 or older", once per account: chat.js confirmAge)
     case "report": return typeof m.m === "string" && /^[0-9a-f]{8}$/.test(m.m) ? { t: "report", m: m.m } : null;
@@ -271,6 +299,8 @@ export class Room {
     if (m.t === "veh") return this.vehicleSync(ws, a, m, now);
     if (m.t === "ride") return this.rideSync(ws, a, m);
     if (m.t === "revive") return this.reviveSync(ws, a, m, now);
+    if (m.t === "race") return this.raceSync(ws, a, m, now);
+    if (m.t === "snap") return this.snapSync(ws, a, m, now);
     let out;
     if (m.t === "pos") {
       const alive = (a.hp ?? 100) > 0;
@@ -296,7 +326,7 @@ export class Room {
     const msg = JSON.stringify(out);
     for (const s of this.others(ws)) {
       const b = s.deserializeAttachment();
-      if (b?.home && near(a, b)) send(s, msg);
+      if (b?.home && near(a, b) && !a.blocks?.includes(b.ck) && !b.blocks?.includes(a.ck)) send(s, msg);
     }
     if (now - this.lastReport > 60e3) await this.report();
   }
@@ -496,6 +526,47 @@ export class Room {
     delete a.ride;
     ws.serializeAttachment(a);
     this.broadcastNear(a, { t: "revive", id: a.id, x: m.x, y: m.y, hp: 100 }, ws);
+  }
+
+  raceSync(ws, a, m) {
+    const out = {
+      t: "race",
+      a: m.a,
+      from: a.id,
+      name: a.name,
+      ...(m.to !== undefined ? { to: m.to } : {}),
+      ...(m.id !== undefined ? { id: m.id } : {}),
+      ...(m.n !== undefined ? { n: m.n } : {}),
+      ...(m.ms !== undefined ? { ms: m.ms } : {}),
+    };
+    if (m.to) {
+      const s = this.others(ws).find((o) => o.deserializeAttachment()?.id === m.to);
+      const b = s?.deserializeAttachment();
+      if (!b?.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck) || !near(a, b)) return ws.serializeAttachment(a);
+      ws.serializeAttachment(a);
+      send(s, out);
+      return;
+    }
+    ws.serializeAttachment(a);
+    const msg = JSON.stringify(out);
+    for (const s of this.others(ws)) {
+      const b = s.deserializeAttachment();
+      if (!b?.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck)) continue;
+      if (near(a, b)) send(s, msg);
+    }
+  }
+
+  snapSync(ws, a, m, now) {
+    if (now - (a.lastSnapAt || 0) < SNAP_GAP_MS) return ws.serializeAttachment(a);
+    if (Math.hypot(m.x - (a.x || 0), m.y - (a.y || 0)) > SNAP_M) return ws.serializeAttachment(a);
+    a.lastSnapAt = now;
+    ws.serializeAttachment(a);
+    const msg = JSON.stringify({ t: "snap", id: a.id, name: a.name, x: m.x, y: m.y });
+    for (const s of this.others(ws)) {
+      const b = s.deserializeAttachment();
+      if (!b?.home || a.blocks?.includes(b.ck) || b.blocks?.includes(a.ck)) continue;
+      if (Math.hypot((b.x || 0) - m.x, (b.y || 0) - m.y) <= SNAP_M) send(s, msg);
+    }
   }
 
   // Wake when a date-based event starts or ends (and every STORM_MS for storms) while anyone is here; push the list.

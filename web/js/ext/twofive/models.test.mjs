@@ -39,3 +39,38 @@ console.log("twofive models ok");
   assert.ok(cueOf(modelFor("main", "sampan"), "sampan", 1)[0] > 0);
 }
 console.log("twofive cues ok");
+// 2.5D character heights: every person archetype's scale.lod_k matches personLodK / figScale and brings kit.json size[1] to true_m[1]
+{
+  const { personLodK, figScale, syncPersonScales } = await import("./models.js");
+  const { useCatalog } = await import("../../core/entities.js");
+  const personCat = JSON.parse(readFileSync(new URL("../../../data/catalog/person.json", import.meta.url)));
+  assert.equal(personLodK("walker_school"), 1, "before catalog load, defaults to 1");
+  useCatalog({ archetypes: personCat.archetypes });
+  syncPersonScales();
+  let checked = 0;
+  for (const a of personCat.archetypes) {
+    const v = a.visual, lk = v.scale?.lod_k;
+    const asset = v.lod_far || v.model || (v.chars ? `char_${v.chars}` : null);
+    if (!asset) continue;
+    if (lk != null) {
+      assert.equal(personLodK(asset), lk, `${a.id} (${asset}) lod_k`);
+      if (v.lod_far) {
+        const h0 = kit.assets[v.lod_far]?.size?.[1];
+        assert.ok(Math.abs(h0 * personLodK(v.lod_far) - v.scale.true_m[1]) < 0.015, `${a.id}: ${h0} * ${lk} vs ${v.scale.true_m[1]}`);
+      }
+      if (v.lod_far && v.chars) {
+        assert.equal(personLodK(`char_${v.chars}`), 1, `${a.id}: rigged char_${v.chars} stays at 1`);
+      }
+      checked++;
+    } else {
+      assert.equal(personLodK(asset), 1, `${a.id} (${asset}) without lod_k stays 1`);
+    }
+  }
+  assert.ok(checked >= 20, `expected >= 20 lod_k person archetypes, got ${checked}`);
+  assert.equal(figScale(modelFor("main", "school")), 0.888);
+  assert.equal(figScale(modelFor("kit", "walker_school_boy")), 1.351);
+  assert.equal(figScale(modelFor("char", "child")), 1);
+  assert.equal(figScale(modelFor("main", "scooter")), 1);
+  assert.equal(figScale(modelFor("kith", "lma_ngomon")), 1);
+  console.log(`twofive person lod_k ok (${checked} archetypes)`);
+}

@@ -54,6 +54,7 @@ MAT = {
     "glass_lamp": ("#f6f1dc", 0.08, 0.0),
     "lens_red": ("#b42a24", 0.15, 0.0),
     "lens_amber": ("#e8902a", 0.15, 0.0),
+    "beacon": ("#e03434", 0.12, 0.0),
     "bamboo": ("#c9a66b", 0.62, 0.0),
     "bamboo_old": ("#9c8158", 0.75, 0.0),
     "rattan": ("#b8925a", 0.7, 0.0),
@@ -408,6 +409,8 @@ def _white_uv():
 
 
 class Asset:
+    LAMP_MAT = {"glass_lamp": 1, "lens_red": 2, "lens_amber": 3, "beacon": 4}
+
     def __init__(self, name, pack, ground=True, ao_r=None, note="", wear=0.0, pbr=False):
         """wear (culture3d): 0..1 baked grime: dust toward the ground, blotchy dirt (value noise ~0.35 m), a touch of
         roughness; tinted parts get it too, so every instance paint looks used. pbr: export _RM even if all matte."""
@@ -415,10 +418,10 @@ class Asset:
         self.wear, self.pbr = wear, pbr
         self.V, self.F, self.fc, self.ft, self.ff = [], [], [], [], []
         self.UV, self.FL, self.NN, self.has_uv = [], [], [], False
-        self.fuv, self.fmat, self.has_trim = [], [], False
+        self.fuv, self.fmat, self.flamp, self.has_trim = [], [], [], False
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, uv=None, flutter=None, nrm=None,
-            trim=None, mat=None, tile=None, sheet=None):
+            trim=None, mat=None, tile=None, sheet=None, lamp=None):
         """uv / flutter / nrm (leaf cards, vnkit_c_foliage.py): per vertex of the part (after m), the atlas UV
         (foliage_atlas.py; parts without one point at its white cell), the flutter weight 0..1 and a shading normal
         (else the corner normal).
@@ -456,6 +459,8 @@ class Asset:
         if mat is not None:
             self.pbr = True
 
+        lamp_code = int(lamp) if lamp is not None else self.LAMP_MAT.get(col, 0)
+
         if col in MAT:
             col, rough, metal = MAT[col]
             self.pbr = True
@@ -471,6 +476,7 @@ class Asset:
             self.ff.append(flat)
             self.fuv.append(fuvs[fi])
             self.fmat.append(mat)
+            self.flamp.append(lamp_code)
         return self
 
     def add_trim(self, part, col, trim, m=None, tint=0, flat=False, bev=0.0, mat=None, tile=None, sheet=None):
@@ -484,6 +490,7 @@ class Asset:
             L.extend([v] * (len(self.V) - len(L)))
         self.fuv.extend([None] * (len(self.F) - len(self.fuv)))
         self.fmat.extend([None] * (len(self.F) - len(self.fmat)))
+        self.flamp.extend([0] * (len(self.F) - len(self.flamp)))
 
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([tuple(C @ Vector(v)) for v in self.V], [], self.F)
@@ -514,7 +521,7 @@ class Asset:
             r = math.sqrt(u)
             dirs.append(Vector((r * cos(a), r * sin(a), math.sqrt(1 - u))))
         nrm = [CI.to_3x3() @ Vector(n.vector) for n in me.corner_normals]
-        cache, loops, rms, corner, loop_uvs = {}, [], [], [], []
+        cache, loops, rms, lamps, corner, loop_uvs = {}, [], [], [], [], []
         col_attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'CORNER')
         self.pbr = self.pbr or any(tuple(c[3:]) != RM0 for c in self.fc)  # (grafted parts carry their material too)
         rm_attr = me.color_attributes.new("RM", 'FLOAT_COLOR', 'CORNER') if self.pbr else None
@@ -526,6 +533,7 @@ class Asset:
         for p in me.polygons:
             base, tint = self.fc[p.index], self.ft[p.index]
             fuv = self.fuv[p.index]
+            flamp = self.flamp[p.index]
             for local_i, li in enumerate(p.loop_indices):
                 vi = me.loops[li].vertex_index
                 n = Vector(self.NN[vi]).normalized() if self.NN[vi] is not None else nrm[li].normalized()
@@ -560,6 +568,7 @@ class Asset:
                     loop_uvs.append(uv_val)
                     uv_layer.data[li].uv = (uv_val[0], 1.0 - uv_val[1])  # Blender UV v=0 is bottom
                 loops.append((tuple(self.V[vi]), tuple(n), rgba))
+                lamps.append(flamp)
                 corner.append(vi)
 
         me.color_attributes.active_color = col_attr
@@ -570,6 +579,8 @@ class Asset:
         attrs = {}
         if rms:
             attrs["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+        if any(lamps):
+            attrs["_LAMP"] = {"componentType": 5121, "normalized": True, "type": "SCALAR", "values": [(c / 4.0,) for c in lamps]}
         if self.has_uv:
             if self.has_trim:
                 # Trim sheet UVs may tile horizontally > 1.0 -> FLOAT VEC2

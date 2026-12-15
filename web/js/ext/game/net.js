@@ -51,8 +51,8 @@ export async function available() {
 }
 
 /**
- * Presence socket for one city room. handlers: {welcome, join, pos, leave, emote, greet, state(s: "on"|"off"|"full")}.
- * Reconnects with back-off while open. Returns {send(obj), close()}. query() (G4b): extra "&pref=<shard>" asked on
+ * Presence socket for one city room. handlers: {welcome, join, pos, leave, emote, greet, ride, race, snap, hurt, veh, revive, tag, chat, chatx, onMsg, state(s: "on"|"off"|"full")}.
+ * Reconnects with back-off while open. Returns {send(obj), rehello(), close()}. query() (G4b): extra "&pref=<shard>" asked on
  * every (re)connect, so a party is kept together in a scene's shard.
  */
 export function presence(room, hello, handlers, query = () => "") {
@@ -63,7 +63,9 @@ export function presence(room, hello, handlers, query = () => "") {
     ws.onmessage = (e) => {
       let m;
       try { m = JSON.parse(e.data); } catch { return; }
+      if (!m || typeof m !== "object") return;
       handlers[m.t]?.(m);
+      handlers.onMsg?.(m);
     };
     ws.onclose = (e) => {
       handlers.state?.("off");
@@ -100,3 +102,21 @@ export const netVehExplode = (vid) => ({ t: "veh", a: "explode", vid });
 export const netRideJoin = (to, seat = 1) => ({ t: "ride", a: "join", to, seat });
 export const netRideLeave = () => ({ t: "ride", a: "leave" });
 export const netRevive = (x, y) => ({ t: "revive", x: r1(x), y: r1(y) });
+
+/** Build a co-op checkpoint race packet: a = "ask"|"yes"|"no"|"cp"|"quit". */
+export function sendRace(a, opts = null) {
+  const out = { t: "race", a: String(a || "") };
+  if (opts && typeof opts === "object") {
+    if (opts.to != null) out.to = String(opts.to);
+    if (opts.id != null) out.id = String(opts.id).slice(0, 32);
+    if (opts.n != null && Number.isFinite(opts.n)) out.n = Math.max(0, Math.min(64, Math.round(opts.n)));
+    if (opts.ms != null && Number.isFinite(opts.ms)) out.ms = Math.max(0, Math.round(opts.ms));
+  }
+  return out;
+}
+
+/** Build a group-photo shutter signal packet at world/cell metres (x, y). */
+export const sendSnap = (x, y) => ({ t: "snap", x: r1(x), y: r1(y) });
+/** Build a quick-emote packet (index 0..7). */
+export const sendEmote = (e) => ({ t: "emote", e: Math.max(0, Math.min(7, e | 0)) });
+export { sendRace as netRace, sendSnap as netSnap, sendEmote as netEmote };

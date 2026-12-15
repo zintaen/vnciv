@@ -7,6 +7,7 @@ export const V = 2, KEY = "vnciv-save";
 export const V1 = { game: "vnciv-game", play: "vnciv-game-play", npc: "vnciv-game-npc" };
 const GONE = ["vnciv-game-journey"]; // removed features' keys (the generation journey, 2026-11-30)
 export const TRIPS = 300, NPCS = 300, TOPICS = 40;
+export const DEFAULT_VND = 50000, MAX_VND = 999999999, WARDROBE_MAX = 64, QUEST_PROG_MAX = 200;
 
 /** @typedef {{name: string, home: string, former: string, look: string}} Char  look: 6 hex digits (logic.js LOOK) */
 /** @typedef {{city: string, x: number, y: number, yaw: number}} Pos  local metres of the scene `city` */
@@ -23,6 +24,9 @@ export const TRIPS = 300, NPCS = 300, TOPICS = 40;
  * @property {Object<string, number>} done  quests done: id → ms
  * @property {Trip[]} trips  the last TRIPS travel legs
  * @property {Object<string, NpcRec>} npcs  what the NPCS most recent locals remember
+ * @property {number} vnd  player wallet in VNĐ [0, 999999999]
+ * @property {string[]} wardrobe  unlocked outfit / accessory ids
+ * @property {Object<string, number>} questProgress  per-quest or per-job progress counters
  */
 
 /** A scene id as the manifest writes them (a slug); checked against the manifest before use. */
@@ -30,6 +34,24 @@ export const cityId = (v) => (typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,39}
 const str = (s, n) => (typeof s === "string" ? s.slice(0, n) : "");
 const obj = (o) => (o && typeof o === "object" && !Array.isArray(o) ? o : {});
 const times = (o) => Object.fromEntries(Object.entries(obj(o)).filter(([k, v]) => k.length <= 200 && Number.isFinite(v)));
+const vndOk = (v) => (Number.isFinite(v) ? Math.max(0, Math.min(MAX_VND, Math.trunc(v))) : DEFAULT_VND);
+const wardrobeOk = (w) => {
+  if (!Array.isArray(w)) return [];
+  const seen = new Set();
+  for (const x of w) {
+    if (typeof x !== "string") continue;
+    const id = x.trim().slice(0, 40);
+    if (id) seen.add(id);
+    if (seen.size >= WARDROBE_MAX) break;
+  }
+  return [...seen];
+};
+const questProgressOk = (p) => Object.fromEntries(
+  Object.entries(obj(p))
+    .filter(([k, v]) => k.length > 0 && k.length <= 80 && Number.isFinite(v))
+    .slice(0, QUEST_PROG_MAX)
+    .map(([k, v]) => [k, Math.max(0, Math.trunc(v))]),
+);
 /** The position, kept only when it belongs to `city`. */
 export const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5 ? { city, x: p.x, y: p.y, yaw: p.yaw } : null);
 const charOk = (c) => (c && typeof c === "object" ? { name: str(c.name, 40), home: str(c.home, 8), former: str(c.former, 80), look: str(c.look, 6) } : null);
@@ -44,7 +66,10 @@ function capNpcs(npcs) {
 }
 
 /** @returns {GameState} */
-export const empty = () => ({ v: V, at: 0, char: null, city: null, pos: null, stamps: {}, done: {}, trips: [], npcs: {} });
+export const empty = () => ({
+  v: V, at: 0, char: null, city: null, pos: null, stamps: {}, done: {}, trips: [], npcs: {},
+  vnd: DEFAULT_VND, wardrobe: [], questProgress: {},
+});
 
 /** A v2 object (from storage or a decrypted cloud copy) shaped field by field; null when it is not one. */
 export function clean(o) {
@@ -54,6 +79,9 @@ export function clean(o) {
     v: V, at: Number.isFinite(o.at) ? o.at : 0, char: charOk(o.char), city, pos: posOk(o.pos, city), stamps: times(o.stamps), done: times(o.done),
     trips: (Array.isArray(o.trips) ? o.trips : []).map(tripOk).filter(Boolean).slice(-TRIPS),
     npcs: capNpcs(Object.fromEntries(Object.entries(obj(o.npcs)).filter(([id]) => id.length <= 80).map(([id, r]) => [id, recOk(r)]))),
+    vnd: vndOk(o.vnd),
+    wardrobe: wardrobeOk(o.wardrobe),
+    questProgress: questProgressOk(o.questProgress),
   };
 }
 
@@ -87,7 +115,8 @@ export const migrate = (o) => (o?.v === V ? clean(o) : null);
 const vnDay = (ms) => new Date(ms + 7 * 36e5).toISOString().slice(0, 10);
 /**
  * → a new state, or `s` itself when the event changes nothing ("a new stamp" vs "had it"). Events: char {char}, city
- * {id} (drops the spot), pos {x, y, yaw}, stamp {k}, quest {id}, trip {mode, to, state}, meet {id}, heard {id, topic}.
+ * {id} (drops the spot), pos {x, y, yaw}, stamp {k}, quest {id}, trip {mode, to, state}, meet {id}, heard {id, topic},
+ * vnd {delta, reason}, wardrobe {item}, questProgress {id, delta?, set?}.
  * @param {GameState} s
  * @returns {GameState}
  */
@@ -109,6 +138,37 @@ export function reduce(s, e, now) {
       if (!r) return s;
       const topics = r.topics.includes(e.topic) ? r.topics : [...r.topics, e.topic].slice(-TOPICS);
       return { ...s, ...at, npcs: { ...s.npcs, [e.id]: { ...r, topics, last: now } } };
+    }
+    case "vnd": {
+      const cur = vndOk(s.vnd);
+      const d = Number.isFinite(e.delta) ? Math.trunc(e.delta) : 0;
+      if (!d || cur + d < 0) return s;
+      const next = Math.max(0, Math.min(MAX_VND, cur + d));
+      return next === cur ? s : { ...s, ...at, vnd: next };
+    }
+    case "wardrobe": {
+      const item = typeof e.item === "string" ? e.item.trim().slice(0, 40) : "";
+      const list = Array.isArray(s.wardrobe) ? s.wardrobe : [];
+      if (!item || list.includes(item) || list.length >= WARDROBE_MAX) return s;
+      return { ...s, ...at, wardrobe: [...list, item] };
+    }
+    case "questProgress": {
+      const id = typeof e.id === "string" ? e.id.trim().slice(0, 80) : "";
+      if (!id) return s;
+      const prevMap = s.questProgress || {};
+      const has = Object.prototype.hasOwnProperty.call(prevMap, id);
+      const prev = has && Number.isFinite(prevMap[id]) ? Math.max(0, Math.trunc(prevMap[id])) : 0;
+      const rawNext = Number.isFinite(e.set)
+        ? Math.trunc(e.set)
+        : Number.isFinite(e.delta)
+          ? prev + Math.trunc(e.delta)
+          : prev;
+      const next = Math.max(0, rawNext);
+      if (next === prev && (has || !Number.isFinite(e.set))) return s;
+      const merged = { ...prevMap, [id]: next };
+      const keys = Object.keys(merged);
+      if (keys.length > QUEST_PROG_MAX) delete merged[keys[0]];
+      return { ...s, ...at, questProgress: merged };
     }
     default: return s;
   }

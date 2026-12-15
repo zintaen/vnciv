@@ -638,7 +638,9 @@ class Dresser:
         if hem_flare:
             a, b, m = hem_flare
             o += m * np.clip((a - P[:, 1]) / (a - b), 0, 1) ** 1.5
-        outer_cov = ([p for p in self.pieces if p.name in ("top", "vest", "poncho", "skirt", "robe", "tunic") and p.V[:, 1].min() < self.y["waist"] - 0.04]
+        outer_cov = ([p for p in self.pieces if p.name in ("top", "vest", "poncho", "skirt", "robe", "tunic", "coat_skirt") and p.V[:, 1].min() < self.y["waist"] - 0.04]
+                     if name == "trousers" else [])
+        clamp_cov = (outer_cov + [p for p in self.pieces if p.name in ("panel_f", "panel_b")]
                      if name == "trousers" else [])
         cov_hem = min((p.V[:, 1].min() for p in outer_cov), default=None)
         cov_mask = np.clip((P[:, 1] - (cov_hem + 0.005)) / 0.035, 0.0, 1.0) if cov_hem is not None else np.zeros(len(ids))
@@ -712,10 +714,11 @@ class Dresser:
                 bad = dist < mc
                 if bad.any():
                     P[a0:a0 + 512][bad] += Nb[j[bad]] * (mc[bad] - dist[bad])[:, None]
-        if outer_cov:
-            # Keep covered inner trousers cleanly inside enclosing outer tunics/skirts (horizontal radial clamp)
-            V_out = np.vstack([op.V for op in outer_cov])
-            y_lo, y_hi = cov_hem + 0.006, max(op.V[:, 1].max() for op in outer_cov) - 0.008
+        if clamp_cov:
+            # Keep covered inner trousers cleanly inside enclosing outer tunics/skirts/panels (horizontal radial clamp)
+            V_out = np.vstack([op.V for op in clamp_cov])
+            y_lo = min(op.V[:, 1].min() for op in clamp_cov) + 0.006
+            y_hi = max(op.V[:, 1].max() for op in clamp_cov) - 0.008
             for i in range(len(P)):
                 py = P[i, 1]
                 if not (y_lo <= py <= y_hi):

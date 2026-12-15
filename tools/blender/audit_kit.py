@@ -18,6 +18,7 @@ import json
 import math
 import os
 import re
+import struct
 import sys
 import tempfile
 from pathlib import Path
@@ -354,6 +355,36 @@ def audit_kit(want_packs, want_assets, review_dir=None):
     return results
 
 
+def _prep_glb_for_blender_import(raw_glb: bytes) -> bytes:
+    """Validate _LAMP accessors and strip normalized UBYTE SCALAR custom attributes before Blender's glTF import
+    (Blender 5.3 io_scene_gltf2 throws TypeError when loading normalized UNSIGNED_BYTE SCALAR into INT attributes)."""
+    if len(raw_glb) < 20 or raw_glb[:4] != b"glTF":
+        return raw_glb
+    l0, ctype = struct.unpack_from("<II", raw_glb, 12)
+    if ctype != 0x4E4F534A:
+        return raw_glb
+    doc = json.loads(raw_glb[20:20 + l0])
+    accs = doc.get("accessors", [])
+    bad_attrs = set()
+    for mesh in doc.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            attrs = prim.get("attributes", {})
+            for name, idx in list(attrs.items()):
+                acc = accs[idx]
+                if name == "_LAMP":
+                    if acc.get("componentType") != 5121 or not acc.get("normalized") or acc.get("type") != "SCALAR":
+                        raise SystemExit(f"audit_kit: invalid _LAMP accessor on {mesh.get('name')}: {acc}")
+                if name.startswith("_") and acc.get("componentType") == 5121 and acc.get("normalized") and acc.get("type") == "SCALAR":
+                    bad_attrs.add((id(attrs), name))
+                    del attrs[name]
+    if not bad_attrs:
+        return raw_glb
+    js = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    rest = raw_glb[20 + l0:]
+    return struct.pack("<IIII", 0x46546C67, 2, 20 + len(js) + len(rest), len(js)) + b"JSON" + js + rest
+
+
 def audit_chars(char_ids=None):
     chars_dir = ROOT / "web/assets/game/chars"
     if not char_ids:
@@ -368,7 +399,7 @@ def audit_chars(char_ids=None):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         with tempfile.TemporaryDirectory() as td:
             glb_path = Path(td) / f"people-{cid}.glb"
-            glb_path.write_bytes(gzip.decompress(gz_path.read_bytes()))
+            glb_path.write_bytes(_prep_glb_for_blender_import(gzip.decompress(gz_path.read_bytes())))
             bpy.ops.import_scene.gltf(filepath=str(glb_path))
 
         arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
@@ -445,7 +476,7 @@ def audit_vehicles_chars(vehicle_ids=None, review_dir=None, tri_cap=18000):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     with tempfile.TemporaryDirectory() as td:
         glb_path = Path(td) / "vehicles.glb"
-        glb_path.write_bytes(gzip.decompress(gz_path.read_bytes()))
+        glb_path.write_bytes(_prep_glb_for_blender_import(gzip.decompress(gz_path.read_bytes())))
         bpy.ops.import_scene.gltf(filepath=str(glb_path))
 
     roots = {

@@ -59,11 +59,13 @@ class GLB:
         return i
 
     def mesh(self, rec, joints=None, box=None):
-        """rec: {name, loops: [(pos, nrm, rgba)…], tris[, rm: [(rough, metal)…]]}; joints: one joint index per loop
+        """rec: {name, loops: [(pos, nrm, rgba)…], tris[, rm: [(rough, metal)…], lamp: [0..4…]}; joints: one joint index per loop
         (rigid skinning), quantized in the uniform box (centre, half) given (shared by every figure, so that one skin
         fits them all). Returns (mesh index, centre, half 3-list)."""
         L = rec["loops"]
         rm_list = rec.get("rm") or rec.get("attrs", {}).get("_RM", {}).get("values")
+        lamp_raw = rec.get("lamp")
+        lamp_attr = rec.get("attrs", {}).get("_LAMP", {}).get("values")
         if box:
             ctr, half = list(box[0]), [box[1]] * 3
         else:
@@ -71,18 +73,27 @@ class GLB:
             hi = [max(p[0][i] for p in L) for i in range(3)]
             ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
             half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
-        index_of, P, N, Cc, J, Rm, remap = {}, [], [], [], [], [], []
+        index_of, P, N, Cc, J, Rm, Lp, remap = {}, [], [], [], [], [], [], []
         for k, (pos, nrm, rgba) in enumerate(L):
             q = tuple(_q((pos[i] - ctr[i]) / half[i]) for i in range(3))
             n = tuple(max(-127, min(127, round(c * 127))) for c in nrm)
             c = tuple(max(0, min(255, round(x * 255))) for x in rgba)
             j = joints[k] if joints else 0
             rm = tuple(max(0, min(255, round(x * 255))) for x in rm_list[k]) if rm_list else None
-            key = (q, n, c, j, rm)
+            if lamp_raw is not None:
+                lp = max(0, min(255, round(lamp_raw[k] * 255 / 4)))
+            elif lamp_attr is not None:
+                lv = lamp_attr[k]
+                lp = max(0, min(255, round((lv[0] if isinstance(lv, (tuple, list)) else lv) * 255)))
+            else:
+                lp = None
+            key = (q, n, c, j, rm, lp)
             if key not in index_of:
                 index_of[key] = len(P); P.append(q); N.append(n); Cc.append(c); J.append(j)
                 if rm is not None:
                     Rm.append(rm)
+                if lp is not None:
+                    Lp.append(lp)
             remap.append(index_of[key])
         idx = [remap[i] for t in rec["tris"] for i in t]
         big = len(P) > 65535
@@ -94,6 +105,8 @@ class GLB:
         }
         if Rm:
             a["_RM"] = self.acc(b"".join(struct.pack("<BBxx", *rm) for rm in Rm), UBYTE, len(Rm), "VEC2", 4, 34962, normalized=True)
+        if Lp:
+            a["_LAMP"] = self.acc(b"".join(struct.pack("<Bxxx", lp) for lp in Lp), UBYTE, len(Lp), "SCALAR", 4, 34962, normalized=True)
         if joints:
             a["JOINTS_0"] = self.acc(b"".join(struct.pack("<BBBB", j, 0, 0, 0) for j in J), UBYTE, len(J), "VEC4", 4, 34962)
             a["WEIGHTS_0"] = self.acc(struct.pack("<BBBB", 255, 0, 0, 0) * len(J), UBYTE, len(J), "VEC4", 4, 34962, normalized=True)

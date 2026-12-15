@@ -329,4 +329,74 @@ function lotsAt(Rpx, only = null) {
   console.log(`river index: ${n} points, ${hits} on a river, as a scan of every river`);
   delete w.riverWidths;
 }
+// 12. Urban lakes (lakes2d: Hồ Tây, Hồ Trúc Bạch, Hồ Hoàn Kiếm): wetNear detects narrow urban lakes even between
+//     sparse 6.25-unit lattice centres so cityGroundAt stays 0 over lake water at s 6–40.
+{
+  const { gunzipSync } = await import("node:zlib");
+  const { lakeIndex } = await import("../../ext/water2d/lakes.js");
+  const ld = JSON.parse(gunzipSync(readFileSync(new URL("../../../assets/map/lakes2d.json.gz", import.meta.url))));
+  const q = ld.q || 20;
+  const lakes = ld.lakes.map((o) => {
+    const rings = [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r0 of o.r) {
+      const n = r0.length / 2, xs = new Float64Array(n), ys = new Float64Array(n);
+      let x = 0, y = 0;
+      for (let k = 0; k < n; k++) { x += r0[2 * k]; y += r0[2 * k + 1]; const X = xs[k] = x / q, Y = ys[k] = y / q; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+      rings.push({ xs, ys });
+    }
+    return { rings, box: [x0, y0, x1, y1] };
+  });
+  w.lakeAt = lakeIndex(lakes);
+  let checked = 0;
+  const onLake = [];
+  for (const s of [6, 10, 12, 20, 40]) {
+    const Rpx = R * s;
+    for (let x = 4108; x <= 4135; x += 0.5) for (let y = 1486; y <= 1515; y += 0.5) {
+      let deep = w.lakeAt(x, y);
+      for (let a = 0; deep && a < 8; a++) deep = w.lakeAt(x + Math.cos(a * 0.785) * 0.5, y + Math.sin(a * 0.785) * 0.5);
+      if (!deep) continue;
+      checked++;
+      if (C.cityGroundAt(w, x, y, Rpx) !== 0) onLake.push([s, +x.toFixed(2), +y.toFixed(2)]);
+    }
+  }
+  assert.ok(checked > 500, `too few HN lake samples: ${checked}`);
+  assert.deepEqual(onLake, [], `city art on HN urban lakes: ${JSON.stringify(onLake.slice(0, 6))}`);
+  // Also verify whole-hex tiles (s = 6, 10 <= LATTICE_RPX): every wet point inside hexPath(0, 0, R, 0.97) is punched
+  // out in cityLayout.holes regardless of wobble, and shore towers do not overhang Hồ Tây [4116.77, 1499.03].
+  const pip = (poly, x, y) => {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  };
+  const isoInv = (x, y) => { const ox = x / 0.866, oy = y / 0.5; return [(ox + oy) / 2, (oy - ox) / 2]; };
+  const hexRho = (x, y) => Math.max(Math.abs(x), 0.5 * Math.abs(x) + 0.866 * Math.abs(y)) / (0.866 * R);
+  const htPt = [4116.77, 1499.03], htCell = grid.cellAt(...htPt), htCx = grid.cx(htCell), htCy = grid.cy(htCell);
+  const htDx = htPt[0] - htCx, htDy = htPt[1] - htCy, htCity = w.cityByCell.get(htCell);
+  for (const s of [6, 10]) {
+    const Rpx = R * s, lay = C.hexLay(w, htCell, htCity, s), L = C.cityLayout(htCity, htCell, R, Rpx, lay);
+    let missed = 0;
+    for (let x = -R; x <= R; x += 0.5) for (let y = -R; y <= R; y += 0.5) {
+      if (hexRho(x, y) > 0.97 || !w.lakeAt(htCx + x, htCy + y)) continue;
+      if (!L.holes.some((hl) => { const [u, v] = isoInv(x - hl.x, y - hl.y); return Math.max(Math.abs(u), Math.abs(v)) <= L.half + 1e-6; })) missed++;
+    }
+    assert.equal(missed, 0, `s=${s}: ${missed} wet points inside hexPath(0.97) missing from holes`);
+    let cur = [], hits = 0;
+    const ctx = {
+      ...mockCtx({ alpha: [], fill: [] }),
+      beginPath: () => { cur = []; },
+      moveTo: (x, y) => { cur.push([x, y]); },
+      lineTo: (x, y) => { cur.push([x, y]); },
+      fill: (arg) => { if (!arg && cur.length >= 3 && pip(cur, htDx, htDy)) hits++; },
+      fillRect: (x, y, wd, ht) => { if (htDx >= x && htDx <= x + wd && htDy >= y && htDy <= y + ht) hits++; },
+    };
+    C.drawCityTile(ctx, htCity, 0, 0, R, { Rpx, s, lod: "near", stateColor: [200, 60, 60], seed: htCell, lay, part: "build" });
+    assert.equal(hits, 0, `s=${s}: shore buildings overhang Hồ Tây [4116.77, 1499.03] (${hits} fills)`);
+  }
+  console.log(`urban lakes: ${checked} HN lake samples at s 6–40, 0 on city art; Hồ Tây whole-hex holes & overhang ok at s 6, 10`);
+  delete w.lakeAt;
+}
 console.log("city.test ok");

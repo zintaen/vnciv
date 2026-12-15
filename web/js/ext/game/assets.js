@@ -222,11 +222,12 @@ function kitGltfMat(m) {
   // Convert / wrap glTF PBR MeshStandardMaterial so kitPatch (paintA/paintB, _rm, lodF) + night windows + shade.js twin() work cleanly
   const pbr = m.isMeshStandardMaterial ? m : new MeshStandardMaterial({ color: m.color, vertexColors: true, roughness: 0.8, metalness: 0.0 });
   pbr.vertexColors = true;
-  pbr.userData = { ...pbr.userData, gm: { ...pbr.userData?.gm, kit: KIT_NIGHT, rm: RMU, lod: LODU, batch: BATCHU }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
+  pbr.userData = { ...pbr.userData, gm: { ...pbr.userData?.gm, kit: KIT_NIGHT, rm: RMU, lamp: LAMPU, lod: LODU, batch: BATCHU }, pbr: { roughness: pbr.roughness ?? 0.8, metalness: pbr.metalness ?? 0.0 } };
   pbr.onBeforeCompile = (s) => {
     kitPatch(s);
-    Object.assign(s.uniforms, KIT_NIGHT);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
+    s.uniforms.uLamps ??= KIT_NIGHT.uLamps;
+    const hasVKlV = s.vertexShader.includes("varying float vKl;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>${hasVKlV ? "" : "\nvarying float vKl;"}`)
       .replace("#include <project_vertex>", `#include <project_vertex>
 #ifdef USE_BATCHING
 vKl = step(0.5, fract(sin(dot(batchingMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
@@ -235,7 +236,9 @@ vKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7
 #else
 vKl = 0.0;
 #endif`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
+    const hasVKlF = s.fragmentShader.includes("varying float vKl;");
+    const hasULamps = s.fragmentShader.includes("uniform float uLamps;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${hasVKlF ? "" : "\nvarying float vKl;"}${hasULamps ? "" : "\nuniform float uLamps;"}`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
   };
   pbr.customProgramCacheKey = () => `kit${pbr.alphaTest ? "|a" : ""}|pbr`;
@@ -349,6 +352,12 @@ export async function parsePack(buf, surf = false) {
       if (s.attributes._wind) g.setAttribute("wind", new BufferAttribute(f32(s.attributes._wind), 2)); // (plants: bend, flutter; WIND)
       const keepRm = idMat && srcRm?.array instanceof Uint8Array && srcRm.normalized && !srcRm.isInterleavedBufferAttribute;
       if (srcRm) g.setAttribute("rm", keepRm ? new BufferAttribute(srcRm.array.slice(), 2, true) : new BufferAttribute(f32(srcRm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
+      const srcLamp = s.attributes._lamp || s.attributes._LAMP;
+      if (srcLamp) {
+        const lamp = new Float32Array(srcLamp.count);
+        for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
+        g.setAttribute("lamp", new BufferAttribute(lamp, 1));
+      }
       if (surf) { // tier-A landmark packs (lma-*): the alpha is the surface class (tools/blender/vnkit_lm.py SURF; lmdraw.js), not a tint
         const sc = new Uint8Array(c.count);
         for (let i = 0; i < c.count; i++) { sc[i] = Math.round(c.getComponent(i, 3) * 15); tint[i] = 0; }
@@ -378,17 +387,18 @@ export async function parsePack(buf, surf = false) {
       return a.position === a0.position && a.normal === a0.normal && a.color === a0.color
         && a.uv === a0.uv && a.tangent === a0.tangent && a._wind === a0._wind && a._rm === a0._rm;
     });
-    let nv = sharedVerts ? a0.position.count : 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false;
+    let nv = sharedVerts ? a0.position.count : 0, ni = 0, hasUv = false, hasTan = false, hasWind = false, hasRm = false, hasLamp = false;
     for (const pm of prims) {
       const s = pm.geometry, a = s.attributes;
       if (!sharedVerts) nv += a.position.count;
       ni += s.index ? s.index.count : a.position.count;
-      hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm;
+      hasUv ||= !!a.uv; hasTan ||= !!a.tangent; hasWind ||= !!a._wind; hasRm ||= !!a._rm; hasLamp ||= !!(a._lamp || a._LAMP);
     }
     const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), tint = new Uint8Array(nv);
     const sc = surf ? new Uint8Array(nv) : null;
     const uv = hasUv ? new Float32Array(nv * 2) : null, tan = hasTan ? new Int8Array(nv * 4) : null;
     const wind = hasWind ? new Float32Array(nv * 2) : null, rm = hasRm ? new Uint8Array(nv * 2) : null;
+    const lamp = hasLamp ? new Float32Array(nv) : null;
     const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
     const g = new BufferGeometry(), wrappedMats = [];
     let vo = 0, io = 0;
@@ -410,6 +420,10 @@ export async function parsePack(buf, surf = false) {
         if (tan) copyQ8(a.tangent, tan, vo, cnt, 4, 127, [1, 0, 0, 1]);
         if (wind) copyAttr(a._wind, wind, vo, cnt, 2, [0, 0]);
         if (rm) copyQ8(a._rm, rm, vo, cnt, 2, 255, [0.8, 0]);
+        if (lamp) {
+          const sl = a._lamp || a._LAMP;
+          if (sl) for (let i = 0; i < cnt; i++) lamp[vo + i] = Math.round(sl.getComponent(i, 0) * 4);
+        }
       }
       const pIdx = s.index, ic = pIdx ? pIdx.count : cnt, baseV = sharedVerts ? 0 : vo;
       if (pIdx) for (let i = 0; i < ic; i++) idx[io + i] = pIdx.getX(i) + baseV;
@@ -437,6 +451,7 @@ export async function parsePack(buf, surf = false) {
     if (tan) g.setAttribute("tangent", new BufferAttribute(tan, 4, true));
     if (wind) g.setAttribute("wind", new BufferAttribute(wind, 2));
     if (rm) g.setAttribute("rm", new BufferAttribute(rm, 2, true));
+    if (lamp) g.setAttribute("lamp", new BufferAttribute(lamp, 1));
     g.setIndex(new BufferAttribute(idx, 1));
     g.computeBoundingBox(); g.computeBoundingSphere();
     g.name = o.name; g.userData = { ...o.userData, _mats: wrappedMats };
@@ -562,6 +577,7 @@ export async function loadKit(list) {
  * instanced() adds them), plus per-vertex PBR roughness/metalness (attribute rm, defaulting to 0.8/0.0 when absent).
  * Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
 export const RMU = { uHasRm: { value: 0 } };
+export const LAMPU = { uHasLamp: { value: 0 }, uLamps: KIT_NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
 const emptyBatch = new DataTexture(new Float32Array(16), 4, 1, RGBAFormat, FloatType);
 emptyBatch.magFilter = emptyBatch.minFilter = NearestFilter; emptyBatch.generateMipmaps = false; emptyBatch.needsUpdate = true;
 export const BATCHU = { uBatchData: { value: emptyBatch } };
@@ -579,6 +595,8 @@ export function rmBind(m) {
   const prev = m.onBeforeRender;
   m.onBeforeRender = function (r, sc, c, g, o, grp) {
     RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
+    LAMPU.uHasLamp.value = g?.attributes?.lamp ? 1 : 0;
+    LAMPU.uPoliceBeacon.value = o?.userData?.policeBeacon ?? 0;
     const bt = o?.userData?.batchData ?? o?.userData?.uBatchData;
     if (bt) BATCHU.uBatchData.value = bt;
     prev?.call(this, r, sc, c, g, o, grp);
@@ -587,10 +605,26 @@ export function rmBind(m) {
 }
 export function kitPatch(s) {
   Object.assign(s.uniforms, LODU, RMU);
+  s.uniforms.uHasLamp ??= LAMPU.uHasLamp;
+  s.uniforms.uPoliceBeacon ??= LAMPU.uPoliceBeacon;
+  s.uniforms.uLamps ??= KIT_NIGHT.uLamps;
   s.uniforms.uBatchData ??= BATCHU.uBatchData;
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\nattribute vec2 rm;\nvarying vec2 vRm;\nuniform float uHasRm;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif\n" + LOD_V)
+  const vDecl = [
+    !s.vertexShader.includes("attribute float tint;") && "attribute float tint;",
+    !s.vertexShader.includes("attribute vec2 rm;") && "attribute vec2 rm;",
+    !s.vertexShader.includes("attribute float lamp;") && "attribute float lamp;",
+    !s.vertexShader.includes("varying vec2 vRm;") && "varying vec2 vRm;",
+    !s.vertexShader.includes("varying float vLamp;") && "varying float vLamp;",
+    !s.vertexShader.includes("varying float vLampSide;") && "varying float vLampSide;",
+    !s.vertexShader.includes("uniform float uHasRm;") && "uniform float uHasRm;",
+    !s.vertexShader.includes("uniform float uHasLamp;") && "uniform float uHasLamp;",
+    !s.vertexShader.includes("attribute vec3 paintA;") && "#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif",
+  ].filter(Boolean).join("\n");
+  s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${vDecl ? vDecl + "\n" : ""}` + LOD_V)
     .replace("#include <color_vertex>", `#include <color_vertex>
 vRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);
+vLamp = uHasLamp > 0.5 ? lamp : 0.0;
+vLampSide = position.x;
 #ifdef USE_BATCHING
 { int bIdx = int(getIndirectIndex(gl_DrawID));
   ivec2 bUv = ivec2((bIdx & 1023) * 4, bIdx >> 10);
@@ -601,7 +635,14 @@ vRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);
 vColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;
 #endif`)
     .replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRm;")
+  const fDecl = [
+    !s.fragmentShader.includes("varying vec2 vRm;") && "varying vec2 vRm;",
+    !s.fragmentShader.includes("varying float vLamp;") && "varying float vLamp;",
+    !s.fragmentShader.includes("varying float vLampSide;") && "varying float vLampSide;",
+    !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
+    !s.fragmentShader.includes("uniform float uPoliceBeacon;") && "uniform float uPoliceBeacon;",
+  ].filter(Boolean).join("\n");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${fDecl ? "\n" + fDecl : ""}`)
     .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
 #ifdef STANDARD
 #ifndef USE_ROUGHNESSMAP
@@ -610,7 +651,17 @@ roughnessFactor = clamp(vRm.x, 0.14, 1.0);
 #ifndef USE_METALNESSMAP
 metalnessFactor = clamp(vRm.y, 0.0, 1.0);
 #endif
-#endif`);
+#endif`)
+    .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+if (vLamp > 0.5) {
+  vec3 kLc = vLamp < 1.5 ? vec3(3.0, 2.6, 1.8) * uLamps
+    : vLamp < 2.5 ? vec3(2.2, 0.15, 0.10) * uLamps
+    : vLamp < 3.5 ? vec3(2.4, 1.30, 0.12) * uLamps
+    : (vLampSide < 0.0
+      ? vec3(3.2, 0.12, 0.10) * max(0.0, uPoliceBeacon)
+      : vec3(0.12, 0.45, 3.4) * max(0.0, -uPoliceBeacon));
+  totalEmissiveRadiance += kLc;
+}`);
   lodFrag(s);
 }
 /** The LOD crossfade alone (for a material without the kit's paints, e.g. world.js's building tiles). */
@@ -675,7 +726,7 @@ export function kitMaterial(o = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = kitPatch;
   m.customProgramCacheKey = () => "kit";
-  m.userData.gm = { ...m.userData?.gm, kit: {}, rm: RMU, lod: LODU, batch: BATCHU }; // (the WebGPU path rebuilds it with the paints: gpu.js)
+  m.userData.gm = { ...m.userData?.gm, kit: {}, rm: RMU, lamp: LAMPU, lod: LODU, batch: BATCHU }; // (the WebGPU path rebuilds it with the paints: gpu.js)
   m.userData.pbr = { roughness: 0.8, metalness: 0.0 };
   rmBind(m);
   preserveGm(m);

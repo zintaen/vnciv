@@ -2,11 +2,14 @@
 // (cờ Tổ quốc / cờ phướn), and Hội An / festival night lanterns (đèn lồng). One instanced draw call per effect type,
 // zero per-frame GC allocations, WebGL + WebGPU (gpu.js) parity, clean dispose().
 import {
-  CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial,
-  PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, UniformsLib, UniformsUtils, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DataTexture, DoubleSide,
+  InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial,
+  PlaneGeometry, Quaternion, RGBAFormat, ShaderMaterial, SphereGeometry, SRGBColorSpace, UniformsLib, UniformsUtils, Vector3,
 } from "../../../vendor/three/three.module.js";
+import { mergeGeometries } from "../../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { register } from "../registry.js";
 import { preserveGm } from "../detail/mask.js";
+import { track } from "../look/shade.js";
 import { WIND } from "../assets.js";
 import { NIGHT } from "../world/materials.js";
 import { activeEvents } from "../events.js";
@@ -20,6 +23,122 @@ const FLAG_RE = /^(flag_tower|dinh_hall|cong_lang|assembly_hall|lma_.*(cotco|ngo
 const BUNTING_RE = /^(pagoda_|dinh_hall|temple_hall|caodai_temple|khmer_vihara|cong_lang|lma_.*(chua|pagoda|temple|dinh|den|thienmu|thapbut|ponagar|vihara))/i;
 const HOIAN_LM_RE = /chuacau|q5965459|q1091054|chùa cầu|hội an|hoi an/i;
 const HOIAN_HOUSE_RE = /(old_house|house_phoco|phoco)/i;
+const FEATURED_CITY_RE = /^(hn|hue|hcm|dn|can-tho|hoi-an)$/i;
+
+const SHOP_SIGNS = [
+  ["PHỞ BÒ", "GIA TRUYỀN", "#a81d18", "#ffe26a", "#ffcf54"],
+  ["CÀ PHÊ", "SỮA ĐÁ · TRÀ ĐÁ", "#2e1f16", "#f7ecd0", "#ffba68"],
+  ["NHÀ THUỐC", "ĐẠT CHUẨN GPP", "#166838", "#ffffff", "#8ff0b6"],
+  ["TẠP HÓA", "BÁN BUÔN · BÁN LẺ", "#1d4b94", "#ffffff", "#85c7ff"],
+  ["SỬA XE", "RỬA XE · VÁ VỎ", "#22252a", "#ffd542", "#ff7048"],
+  ["BÁNH MÌ", "NÓNG GIÒN", "#b84514", "#fff6df", "#ffd078"],
+  ["CƠM TẤM", "SƯỜN BÌ CHẢ", "#9e1c24", "#fff3d0", "#ff9e7d"],
+  ["TRÀ ĐÁ", "VỈA HÈ · GIẢI KHÁT", "#1a6d62", "#f4fff8", "#6cf2df"],
+  ["BÚN CHẢ", "HÀ NỘI", "#b8231e", "#f5d23c", "#ffe08a"],
+  ["BÚN BÒ", "HUẾ · GIA TRUYỀN", "#7a1d42", "#fff0c8", "#ff8ab8"],
+  ["HỦ TIẾU", "NAM VANG", "#1f4e9a", "#ffe678", "#88c8ff"],
+  ["CẮT TÓC", "GỘI ĐẦU", "#272a30", "#f4f6f8", "#6ee2ff"],
+  ["CHÈ", "CUNG ĐÌNH", "#8a4814", "#fff4cf", "#ffca6e"],
+  ["ĐIỆN THOẠI", "SIM THẺ · PHỤ KIỆN", "#134e7a", "#ffffff", "#66d8ff"],
+  ["MAY ĐO", "ÁO DÀI · ÂU PHỤC", "#5e2256", "#ffefc8", "#f79ef0"],
+  ["QUÁN ĂN", "BÌNH DÂN", "#c0392b", "#ffffff", "#ffd27a"],
+];
+
+function makeSignAtlas() {
+  const cols = 4, rows = 4, cw = 128, ch = 64, W = cols * cw, H = rows * ch;
+  const c = typeof document !== "undefined" ? document.createElement?.("canvas") : null;
+  const g = c?.getContext?.("2d");
+  if (!g) {
+    const data = new Uint8Array(cols * rows * 4);
+    const tmp = new Color();
+    for (let i = 0; i < SHOP_SIGNS.length; i++) {
+      tmp.set(SHOP_SIGNS[i][2]);
+      data[i * 4] = Math.round(tmp.r * 255);
+      data[i * 4 + 1] = Math.round(tmp.g * 255);
+      data[i * 4 + 2] = Math.round(tmp.b * 255);
+      data[i * 4 + 3] = 255;
+    }
+    const tex = new DataTexture(data, cols, rows, RGBAFormat);
+    tex.colorSpace = SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  c.width = W; c.height = H;
+  for (let i = 0; i < SHOP_SIGNS.length; i++) {
+    const [t1, t2, bg, fg, led] = SHOP_SIGNS[i];
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    g.fillStyle = bg;
+    g.fillRect(x, y, cw, ch);
+    g.strokeStyle = led;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(x + 3, y + 3); g.lineTo(x + cw - 3, y + 3);
+    g.lineTo(x + cw - 3, y + ch - 3); g.lineTo(x + 3, y + ch - 3);
+    g.closePath();
+    g.stroke();
+    g.fillStyle = fg;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = 'bold 21px "Be Vietnam Pro", system-ui, sans-serif';
+    g.fillText(t1, x + cw * 0.5, y + 23);
+    g.font = '600 10px "Be Vietnam Pro", system-ui, sans-serif';
+    g.fillText(t2, x + cw * 0.5, y + 46);
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeSignGeo() {
+  const parts = [];
+  const box = new BoxGeometry(1, 0.44, 0.06);
+  const bc = new Float32Array(box.attributes.position.count * 3);
+  for (let i = 0; i < bc.length; i += 3) { bc[i] = 0.20; bc[i + 1] = 0.22; bc[i + 2] = 0.25; }
+  box.setAttribute("color", new BufferAttribute(bc, 3));
+  box.setAttribute("aFace", new BufferAttribute(new Float32Array(box.attributes.position.count), 1));
+  parts.push(box);
+
+  const face = new PlaneGeometry(0.94, 0.38);
+  face.translate(0, 0, 0.032);
+  const fc = new Float32Array(face.attributes.position.count * 3).fill(1);
+  face.setAttribute("color", new BufferAttribute(fc, 3));
+  face.setAttribute("aFace", new BufferAttribute(new Float32Array(face.attributes.position.count).fill(1), 1));
+  parts.push(face);
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+function makeCloudGeo() {
+  const puffs = [
+    [0, 0.2, 0, 1.35, 0.85, 1.05],
+    [-1.15, -0.05, 0.22, 0.95, 0.68, 0.85],
+    [1.18, 0.02, -0.18, 1.02, 0.72, 0.88],
+    [-0.45, 0.52, -0.35, 0.88, 0.72, 0.82],
+    [0.52, 0.48, 0.36, 0.82, 0.65, 0.78],
+  ];
+  const parts = puffs.map(([px, py, pz, sx, sy, sz]) => {
+    const s = new SphereGeometry(1, 7, 5);
+    s.scale(sx, sy, sz);
+    s.translate(px, py, pz);
+    const pos = s.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const t = Math.max(0, Math.min(1, (pos.getY(i) + 0.7) / 1.8));
+      col[i * 3] = 0.78 + 0.22 * t;
+      col[i * 3 + 1] = 0.82 + 0.18 * t;
+      col[i * 3 + 2] = 0.89 + 0.11 * t;
+    }
+    s.setAttribute("color", new BufferAttribute(col, 3));
+    return s;
+  });
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
 
 const LANTERN_PAL = [
   [0.95, 0.24, 0.18], // crimson silk
@@ -229,6 +348,22 @@ register("scene", { id: "vfx", order: 978, build(w) {
     if (HOIAN_LM_RE.test(p.name || "") || HOIAN_LM_RE.test(p.id || "")) pushHoian(p.x, p.y);
   }
 
+  const waterPts = [];
+  for (const r of C.rivers || []) {
+    if (r[0] <= 0) continue;
+    for (let i = 1; i + 1 < r.length && waterPts.length < 240; i += 4) waterPts.push([r[i], r[i + 1]]);
+  }
+  for (const wp of C.water || []) {
+    if (wp.length >= 2 && waterPts.length < 320) waterPts.push([wp[0], wp[1]]);
+  }
+  const isRiverside = (x, y) => {
+    for (let i = 0; i < waterPts.length; i++) {
+      if (Math.hypot(x - waterPts[i][0], y - waterPts[i][1]) < 95) return true;
+    }
+    return false;
+  };
+  const isFeaturedCity = FEATURED_CITY_RE.test(C?.id || "");
+
   const MAX_LANTERNS = 360, ANCHOR_RESERVE = 64;
   const addFrontLanterns = () => {
     const genCap = C?.map || hoianAnchors.length ? MAX_LANTERNS - ANCHOR_RESERVE : MAX_LANTERNS;
@@ -236,14 +371,16 @@ register("scene", { id: "vfx", order: 978, build(w) {
       const f = kitFronts[i], mx = (f.ax + f.bx) * 0.5, my = (f.ay + f.by) * 0.5;
       const nearHoian = hoianAnchors.some(([hx, hy]) => Math.hypot(mx - hx, my - hy) < 220);
       const isOldHouse = HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || "");
+      const riverside = isFeaturedCity && isRiverside(mx, my);
+      const oldQuarter = isFeaturedCity && ((C?.id === "hn" || C?.id === "hue" || C?.id === "hoi-an") ? i % 5 === 0 : i % 8 === 0);
       if (isFest && i % 6 === 0 && flagList.length < 160 && !lanternList.length) {
         const yaw = Math.atan2(f.by - f.ay, f.bx - f.ax);
         flagList.push({ x: mx, y: my, kind: isTet && i % 12 === 0 ? 1 : 0, h: 4.4, yaw });
       }
       const cap = nearHoian || isOldHouse ? MAX_LANTERNS : genCap;
-      if ((nearHoian || isOldHouse || (isFest && i % 4 === 0)) && lanternList.length < cap) {
+      if ((nearHoian || isOldHouse || riverside || oldQuarter || (isFest && i % 4 === 0)) && lanternList.length < cap) {
         const dx = f.bx - f.ax, dy = f.by - f.ay, L = Math.hypot(dx, dy) || 1;
-        const n = Math.min(5, Math.max(3, Math.round(L / 1.4)));
+        const n = (nearHoian || isOldHouse) ? Math.min(5, Math.max(3, Math.round(L / 1.4))) : Math.min(3, Math.max(2, Math.round(L / 2.2)));
         const baseY = Math.max(surf(mx, my), f.g ?? 0) + Math.min(4.2, Math.max(2.6, (f.h || 4) * 0.72));
         for (let k = 0; k < n && lanternList.length < cap; k++) {
           const t = (k + 0.5) / n, sag = 0.35 * 4 * t * (1 - t);
@@ -291,12 +428,12 @@ register("scene", { id: "vfx", order: 978, build(w) {
     }
   };
 
-  if (isFest || hoianAnchors.length || kitFronts.some((f) => HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || ""))) {
+  if (isFest || hoianAnchors.length || isFeaturedCity || kitFronts.some((f) => HOIAN_HOUSE_RE.test(f.asset || f.model || f.style || ""))) {
     addFrontLanterns();
   }
   if (hoianAnchors.length) addAnchorFallbackLanterns(0);
 
-  const ownedGeo = [], ownedMat = [], ownedMesh = [];
+  const ownedGeo = [], ownedMat = [], ownedMesh = [], ownedTex = [];
   const M4 = new Matrix4(), Q4 = new Quaternion(), P3 = new Vector3(), S3 = new Vector3();
 
   // 1. Temple incense smoke (1 draw call)
@@ -445,6 +582,155 @@ register("scene", { id: "vfx", order: 978, build(w) {
   };
   syncLanternMesh();
 
+  // 4. Instanced emissive Vietnamese shopfront signboards mapped onto bgeo.kit shopfronts
+  let signMat = null, signIm = null;
+  if (kitFronts.length && !C?.occupier_built) {
+    const picked = [];
+    const MAX_SIGNS = 640;
+    for (let i = 0; i < kitFronts.length && picked.length < MAX_SIGNS; i++) {
+      const f = kitFronts[i];
+      const L = Math.hypot(f.bx - f.ax, f.by - f.ay);
+      if (L < 2.6 || L > 12) continue;
+      if (((f.k || i) % 10) >= 6) continue;
+      picked.push([f, L, (i * 7 + (f.k || 0)) % SHOP_SIGNS.length]);
+    }
+    if (picked.length) {
+      const atlas = makeSignAtlas();
+      ownedTex.push(atlas);
+      const geo = makeSignGeo();
+      const rect = new InstancedBufferAttribute(new Float32Array(picked.length * 4), 4);
+      geo.setAttribute("sgR", rect);
+      signMat = track(preserveGm(new MeshLambertMaterial({
+        map: atlas,
+        emissiveMap: atlas,
+        emissive: new Color("#ffffff"),
+        emissiveIntensity: lastLit > 0.05 ? lastLit * 1.25 : 0,
+        vertexColors: true,
+      })));
+      signMat.onBeforeCompile = (s) => {
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", "#include <common>\nattribute vec4 sgR;\nattribute float aFace;\nvarying float vSignFace;")
+          .replace("#include <uv_vertex>", "#include <uv_vertex>\nvSignFace = aFace;\n#ifdef USE_MAP\nvMapUv = uv * sgR.zw + sgR.xy;\n#endif\n#ifdef USE_EMISSIVEMAP\nvEmissiveMapUv = uv * sgR.zw + sgR.xy;\n#endif");
+        s.fragmentShader = s.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vSignFace;")
+          .replace("#include <map_fragment>", "#ifdef USE_MAP\nvec4 sampledDiffuseColor = texture2D( map, vMapUv );\ndiffuseColor *= mix( vec4( 1.0 ), sampledDiffuseColor, step( 0.5, vSignFace ) );\n#endif")
+          .replace("#include <emissivemap_fragment>", "#ifdef USE_EMISSIVEMAP\nvec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );\ntotalEmissiveRadiance *= emissiveColor.rgb * step( 0.5, vSignFace );\n#endif");
+      };
+      signMat.customProgramCacheKey = () => "sign3d";
+      signMat.userData.gm = { sign: true };
+      signIm = new InstancedMesh(geo, signMat, picked.length);
+      signIm.name = "vfxShopSigns";
+      signIm.castShadow = false;
+      signIm.receiveShadow = false;
+      const UP_V = new Vector3(0, 1, 0);
+      for (let i = 0; i < picked.length; i++) {
+        const [f, L, cell] = picked[i];
+        const mx = (f.ax + f.bx) * 0.5, my = (f.ay + f.by) * 0.5;
+        const yaw = f.yaw ?? Math.atan2(f.by - f.ay, f.bx - f.ax);
+        const fx = Math.sin(yaw), fz = Math.cos(yaw);
+        const sy = Math.max(surf(mx, my), f.g ?? 0) + Math.min(3.55, Math.max(2.65, (f.h || 4) * 0.66));
+        const sw = Math.min(2.6, Math.max(1.3, L * 0.44));
+        P3.set(mx + fx * 0.22, sy, -my + fz * 0.22);
+        Q4.setFromAxisAngle(UP_V, yaw);
+        S3.set(sw, 1.25, 1);
+        M4.compose(P3, Q4, S3);
+        signIm.setMatrixAt(i, M4);
+        const col = cell % 4, row = Math.floor(cell / 4);
+        rect.setXYZW(i, col / 4, 1 - (row + 1) / 4, 0.25, 0.25);
+      }
+      rect.needsUpdate = true;
+      signIm.instanceMatrix.needsUpdate = true;
+      signIm.computeBoundingSphere();
+      if (w.gpu) { w.gpu.fixGeo?.(geo, signIm); signIm.material = w.gpu.nodeOf?.(signMat, signIm) || signMat; }
+      scene.add(signIm);
+      ownedGeo.push(geo); ownedMat.push(signMat); ownedMesh.push(signIm);
+    }
+  }
+
+  // 5. 3D multi-layer drifting cumulus cloud clusters (y = 320m, 480m, 640m)
+  const CLOUD_LAYERS = [320, 480, 640];
+  const CLOUDS_PER_LAYER = 28;
+  const CLOUD_N = CLOUD_LAYERS.length * CLOUDS_PER_LAYER;
+  const CLOUD_SPAN = 4400;
+  const cloudGeo = makeCloudGeo();
+  const cloudMat = new MeshLambertMaterial({
+    color: 0xffffff,
+    emissive: new Color(0x000000),
+    emissiveIntensity: 1,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    fog: true,
+  });
+  const cloudIm = new InstancedMesh(cloudGeo, cloudMat, CLOUD_N);
+  cloudIm.name = "vfxClouds";
+  cloudIm.castShadow = false;
+  cloudIm.receiveShadow = false;
+  cloudIm.frustumCulled = false;
+  const cloudData = new Float32Array(CLOUD_N * 9); // x0, y, z0, sx, sy, sz, yaw, layer, thresh
+  const cloudWrap = (v, center) => center + (((v - center + CLOUD_SPAN * 0.5) % CLOUD_SPAN) + CLOUD_SPAN) % CLOUD_SPAN - CLOUD_SPAN * 0.5;
+  const h01 = (n) => {
+    const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  for (let i = 0; i < CLOUD_N; i++) {
+    const li = i % CLOUD_LAYERS.length;
+    const alt = CLOUD_LAYERS[li] + (h01(i * 3 + 1) - 0.5) * 28;
+    const x0 = (h01(i * 5 + 2) - 0.5) * CLOUD_SPAN;
+    const z0 = (h01(i * 7 + 3) - 0.5) * CLOUD_SPAN;
+    const sx = 28 + h01(i * 11 + 4) * 34 + li * 8;
+    const sy = 11 + h01(i * 13 + 5) * 10;
+    const sz = 22 + h01(i * 17 + 6) * 26 + li * 6;
+    const yaw = h01(i * 19 + 7) * Math.PI * 2;
+    const thresh = (i + 0.5) / CLOUD_N;
+    const off = i * 9;
+    cloudData[off] = x0; cloudData[off + 1] = alt; cloudData[off + 2] = z0;
+    cloudData[off + 3] = sx; cloudData[off + 4] = sy; cloudData[off + 5] = sz;
+    cloudData[off + 6] = yaw; cloudData[off + 7] = li; cloudData[off + 8] = thresh;
+  }
+  const UP_C = new Vector3(0, 1, 0), CLOUD_DAY = new Color(0xffffff), CLOUD_RAIN = new Color(0x5d6673), CLOUD_DUSK = new Color(0xffbe8a), CLOUD_NIGHT = new Color(0x1e2840), CLOUD_EM_DUSK = new Color(0xff8a48), CLOUD_EM_NIGHT = new Color(0x1c253d);
+  let lastCloudT = 0, lastDusk = 0, lastNight = 0;
+  const updateClouds = (t, px, py) => {
+    lastCloudT = t;
+    const cov = Math.max(0.1, Math.min(1, w.cloudLevel ?? 0.35));
+    const maxTh = 0.25 + 0.78 * cov;
+    const ws = 0.5 + 0.5 * (WIND.uWindStrength?.value ?? 1);
+    const cx = px || 0, cz = -(py || 0);
+    for (let i = 0; i < CLOUD_N; i++) {
+      const off = i * 9;
+      const li = cloudData[off + 7], th = cloudData[off + 8];
+      const vis = Math.max(0, Math.min(1, (maxTh - th + 0.12) / 0.16));
+      if (vis <= 0.005) {
+        S3.set(0, 0, 0);
+        M4.makeScale(0, 0, 0);
+        cloudIm.setMatrixAt(i, M4);
+        continue;
+      }
+      const sp = (2.0 + li * 1.15) * ws;
+      const wx = cloudWrap(cloudData[off] + t * sp * 0.85, cx);
+      const wz = cloudWrap(cloudData[off + 2] + t * sp * 0.52, cz);
+      P3.set(wx, cloudData[off + 1], wz);
+      Q4.setFromAxisAngle(UP_C, cloudData[off + 6]);
+      S3.set(cloudData[off + 3] * vis, cloudData[off + 4] * vis, cloudData[off + 5] * vis);
+      M4.compose(P3, Q4, S3);
+      cloudIm.setMatrixAt(i, M4);
+    }
+    cloudIm.instanceMatrix.needsUpdate = true;
+    const rain = Math.max(0, Math.min(1, w.rainLevel ?? 0));
+    cloudMat.color.copy(CLOUD_DAY).lerp(CLOUD_DUSK, lastDusk * 0.72).lerp(CLOUD_RAIN, rain * 0.76).lerp(CLOUD_NIGHT, lastNight * 0.85);
+    const emDusk = lastDusk * 0.36 * (1 - rain * 0.65), emNight = lastNight * 0.14;
+    cloudMat.emissive.setRGB(
+      CLOUD_EM_DUSK.r * emDusk + CLOUD_EM_NIGHT.r * emNight,
+      CLOUD_EM_DUSK.g * emDusk + CLOUD_EM_NIGHT.g * emNight,
+      CLOUD_EM_DUSK.b * emDusk + CLOUD_EM_NIGHT.b * emNight,
+    );
+    cloudMat.opacity = Math.max(0.28, Math.min(0.88, 0.52 + cov * 0.28 + rain * 0.14 - lastNight * 0.14));
+  };
+  updateClouds(0, 0, 0);
+  scene.add(cloudIm);
+  ownedGeo.push(cloudGeo); ownedMat.push(cloudMat); ownedMesh.push(cloudIm);
+
   let disposed = false;
   if (C?.map && typeof globalThis.fetch === "function") {
     try {
@@ -472,18 +758,24 @@ register("scene", { id: "vfx", order: 978, build(w) {
     },
     update(t) {
       if (t - lastProbeT >= 0.4) { lastProbeT = t; resyncHeights(lastPx, lastPy); }
+      updateClouds(t, lastPx, lastPy);
     },
     setDay(d) {
       lastLit = d?.lit ?? NIGHT.uLamps.value;
+      lastDusk = d?.dusk ?? 0;
+      lastNight = d?.night ?? 0;
       if (lanternIm) lanternIm.visible = lastLit > 0.02 || hoianAnchors.length > 0;
+      if (signMat) signMat.emissiveIntensity = lastLit > 0.05 ? lastLit * 1.25 : 0;
+      updateClouds(lastCloudT, lastPx, lastPy);
     },
     dispose() {
       disposed = true;
       for (const m of ownedMesh) scene.remove(m);
       for (const g of ownedGeo) g.dispose();
       for (const m of ownedMat) m.dispose();
-      ownedMesh.length = 0; ownedGeo.length = 0; ownedMat.length = 0;
-      lanternIm = null;
+      for (const tx of ownedTex) tx.dispose();
+      ownedMesh.length = 0; ownedGeo.length = 0; ownedMat.length = 0; ownedTex.length = 0;
+      lanternIm = null; signIm = null; signMat = null;
     },
   };
 } });

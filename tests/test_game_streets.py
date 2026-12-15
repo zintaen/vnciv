@@ -115,6 +115,24 @@ class Archive(unittest.TestCase):
                     self.assertEqual(set(t["core"]), {"strings", "nodes", "ways", "edges", "ctrl", "restrictions", "signs", "plates"})
             self.assertGreater(n, 3)
 
+    def test_west_hcm_tiles_populated(self):
+        """R5(b): West TP.HCM tiles 1135–1138 / 1804–1807 exist in the streets archive with non-empty roads & buildings."""
+        from pmtiles.reader import Reader, MmapSource
+        m = json.loads(MAN.read_text())
+        with open(ROOT / "web" / m["archive"]["dev_url"], "rb") as f:
+            r = Reader(MmapSource(f))
+            for x in range(1135, 1139):
+                for y in range(1804, 1808):
+                    g = r.get(gs.Z, x, y)
+                    self.assertIsNotNone(g, f"missing West TP.HCM tile {gs.Z}/{x}/{y}")
+                    self.assertLessEqual(len(g), gs.MAX_GZ, f"{gs.Z}/{x}/{y} exceeds MAX_GZ")
+                    t = json.loads(gzip.decompress(g))
+                    self.assertEqual((t["z"], t["x"], t["y"], t["half_m"]), (gs.Z, x, y, gs.H))
+                    self.assertGreater(len(t["roads"]), 0, f"{gs.Z}/{x}/{y} has no roads")
+                    self.assertGreater(sum(t["ctx"]), 0, f"{gs.Z}/{x}/{y} has no buildings")
+                    nb, nm = t["ctx"]
+                    self.assertTrue(nb <= len(t["buildings"]) and nm <= len(t["buildings_ms"]))
+
 
 @unittest.skipUnless(shutil.which("node"), "node missing")
 class Client(unittest.TestCase):

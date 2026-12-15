@@ -5,7 +5,7 @@
 // the people met (G5b personas: fictional locals, name and province only) and the passport's stamps (read from the
 // save). A shareable card (1200 × 630 PNG) is drawn here on a canvas; nothing is uploaded unless the player shares it.
 
-export const STORE = "vnciv-game-journal", MAX_PHOTOS = 12, MAX_ITEMS = 400;
+export const STORE = "vnciv-game-journal", MAX_PHOTOS = 24, MAX_ITEMS = 400;
 export const KINDS = { dish: "🍜", craft: "🧺", festival: "🏮", view: "🏞️", market: "🛶", architecture: "🏛️", heritage: "🎭" };
 
 export function loadJ(storage) {
@@ -34,11 +34,21 @@ export function addPerson(j, p, city, now = Date.now()) {
   return true;
 }
 /** A photo as kept, or null: {src (JPEG data URL), city, place, at, and for the notebook's postcards x, y (atlas map
- *  units where it was taken) and wx {t °C, mm/h, cloud %} (the live weather there then, when it was fresh)}. */
+ *  units where it was taken) and wx {t °C, mm/h, cloud %} (the live weather there then, when it was fresh)}.
+ *  Also preserves optional Photo Mode landmark metadata: id, lmId, scene, caption, fov, hour. */
 export function photoOk(ph) {
-  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ph?.src || "")) return null;
+  const src = ph?.src || ph?.dataUrl || "";
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src)) return null;
   const n = (v, k = 10) => (Number.isFinite(v) ? Math.round(v * k) / k : null), w = ph.wx;
-  const out = { src: ph.src, city: String(ph.city || "").slice(0, 40), place: String(ph.place || "").slice(0, 80), at: Number.isFinite(ph.at) ? ph.at : Date.now() };
+  const city = String(ph.city || ph.scene || "").slice(0, 40);
+  const place = String(ph.place || ph.caption || "").slice(0, 80);
+  const out = { src, city, place, at: Number.isFinite(ph.at) ? ph.at : Date.now() };
+  if (typeof ph.id === "string" && ph.id) out.id = ph.id.slice(0, 80);
+  if (typeof ph.lmId === "string" && ph.lmId) out.lmId = ph.lmId.slice(0, 120);
+  if (typeof ph.scene === "string" && ph.scene) out.scene = ph.scene.slice(0, 40);
+  if (typeof ph.caption === "string" && ph.caption) out.caption = ph.caption.slice(0, 120);
+  if (Number.isFinite(ph.fov)) out.fov = Math.round(ph.fov * 10) / 10;
+  if (Number.isFinite(ph.hour)) out.hour = Math.round(ph.hour * 10) / 10;
   if (n(ph.x) != null && n(ph.y) != null) { out.x = n(ph.x); out.y = n(ph.y); }
   if (w && n(w.t) != null) out.wx = { t: n(w.t), mm: n(w.mm) ?? 0, cloud: n(w.cloud, 1) ?? 0 };
   return out;
@@ -49,6 +59,29 @@ export function addPhoto(j, ph) {
   j.photos.push(p);
   while (j.photos.length > MAX_PHOTOS) j.photos.shift();
   return true;
+}
+/** Add a Photo Mode landmark snapshot to the journal album and return the stored record (or null). */
+export function addLandmarkPhoto(j, entry) {
+  const at = Number.isFinite(entry?.at) ? entry.at : Date.now();
+  const scene = String(entry?.scene || entry?.city || "").slice(0, 40);
+  const caption = String(entry?.caption || entry?.place || "").slice(0, 120);
+  const lmId = entry?.lmId ? String(entry.lmId).slice(0, 120) : (scene && caption ? `lm:${scene}:${caption}` : "");
+  const id = entry?.id ? String(entry.id).slice(0, 80) : `ph_${at}_${(j.photos?.length || 0) + 1}`;
+  const p = photoOk({ ...entry, id, lmId, scene, city: scene, caption, place: caption || scene, at });
+  if (!p) return null;
+  j.photos.push(p);
+  while (j.photos.length > MAX_PHOTOS) j.photos.shift();
+  return p;
+}
+/** Extract landmark passport stamps (`"lm:<city>:<name>" -> timestamp`) sorted newest first. */
+export function landmarkStamps(stamps = {}) {
+  return Object.entries(stamps || {})
+    .filter(([k, v]) => k.startsWith("lm:") && Number.isFinite(v))
+    .map(([k, at]) => {
+      const parts = k.slice(3).split(":");
+      return { key: k, city: parts[0] || "", name: parts.slice(1).join(":") || k, at };
+    })
+    .sort((a, b) => b.at - a.at);
 }
 /** Counts for the card and the header. */
 export function counts(j, stamps = {}) {

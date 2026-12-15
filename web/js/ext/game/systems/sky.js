@@ -6,6 +6,7 @@ import { SunLight } from "../../../vendor/three/addons/lights/SunLight.js";
 import { register } from "../registry.js";
 import { createRain } from "../rain.js";
 import { skyDome, HOLE, NIGHT, RAINU, SUNU } from "../world/materials.js";
+import { KIT_NIGHT } from "../assets.js";
 export { RAINU };
 
 /** Exponential Height Fog + Aerial Perspective (Rayleigh cool distance scatter + sun-directional Mie forward scatter),
@@ -184,13 +185,14 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
       // lamps and windows: in from a sun 0.15 high (about 17:30), full at sunset, and on through the night
       const lit = Math.max(night, Math.min(1, Math.max(0, (0.15 - el) / 0.15)));
       NIGHT.uLamps.value = lit;
+      KIT_NIGHT.uLamps.value = lit;
       const sunUp = el > 0 ? Math.min(1, el / 0.12) : 0;
       SUNU.uSunDir.value.copy(sunDir);
       SUNU.uSunColor.value.copy(sun.color).multiplyScalar(el < 0 ? 0 : Math.min(1.5, sun.intensity * 0.45));
       SUNU.uSunUp.value = sunUp;
       (scene.userData.sun ||= { dir: new Vector3(), up: 1 }).dir.copy(sunDir);
       scene.userData.sun.up = sunUp;
-      w.chain?.setSun?.(sunDir, sunUp);
+      w.chain?.setSun?.(sunDir, sunUp, dusk);
       renderer.toneMappingExposure = 1.0 + dusk * DUSK_EXP + night * NIGHT_EXP; // (night was 0.45: lit windows and lamps blew out into white blobs; dusk brighter: the reference's golden dusk)
       Object.assign(d, { day, night, lit, el, top, mid, hor, sunDir, dusk });
     },

@@ -15,7 +15,7 @@ export const LOOK = {
     "Bob", "Ponytail", "Twin braids", "Topknot", "Undercut",
     "Side part", "Layered long", "Pixie", "Slick back", "Bangs long", "Wavy mid",
   ],
-  outfit: ["Áo dài", "Áo bà ba", "T-shirt", "Shirt", "Jacket"],
+  outfit: ["Áo dài", "Áo bà ba", "T-shirt", "School uniform", "Xe ôm jacket", "Doctor 115 coat", "Traffic patrol uniform"],
   hat: ["None", "Nón lá", "Helmet", "Cap"],
   skin: ["#f1c9a5", "#dcae84", "#b98460", "#8d5a3b"],
   colour: ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#1b2631", "#e67e22"],

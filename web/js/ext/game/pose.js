@@ -62,10 +62,19 @@ const _e = new Euler(0, 0, 0, "YXZ"), _eXyz = new Euler(0, 0, 0, "XYZ"), _m4 = n
 const _p = new Vector3(), _k = new Vector3(), _a = new Vector3(), _v = new Vector3(), _w = new Vector3(), _tgt = new Vector3();
 const _vX = new Vector3(), _vY = new Vector3(), _vZ = new Vector3(), _vPole = new Vector3(), _front = new Vector3();
 const _pL = new Vector3(), _pR = new Vector3();
+const _ikOut = {
+  knee: { x: 0, y: 0, z: 0 },
+  target: { x: 0, y: 0, z: 0 },
+  upDir: { x: 0, y: 0, z: 0 },
+  loDir: { x: 0, y: 0, z: 0 },
+  poleNorm: { x: 0, y: 0, z: 0 },
+  dn: { x: 0, y: 0, z: 0 },
+  dist: 0,
+};
 const AX = new Vector3(1, 0, 0), UP_AXIS = new Vector3(0, 1, 0), AZ = new Vector3(0, 0, 1);
 
 /** Pure analytical 2-bone IK vector solver with explicit sagittal knee pole (matches chars.py limb()). */
-export function solveTwoBoneVectors(hipPos, targetPos, upperLen = 0.42, lowerLen = 0.42, poleDir = { x: 0, y: 0, z: 1 }) {
+export function solveTwoBoneVectors(hipPos, targetPos, upperLen = 0.42, lowerLen = 0.42, poleDir = { x: 0, y: 0, z: 1 }, out = null) {
   const dx = targetPos.x - hipPos.x, dy = targetPos.y - hipPos.y, dz = targetPos.z - hipPos.z;
   const rawD = Math.hypot(dx, dy, dz) || 1e-6;
   const minL = Math.abs(upperLen - lowerLen) + 1e-4;
@@ -86,19 +95,27 @@ export function solveTwoBoneVectors(hipPos, targetPos, upperLen = 0.42, lowerLen
   const cosA = Math.max(-1, Math.min(1, (upperLen * upperLen + L * L - lowerLen * lowerLen) / (2 * upperLen * L)));
   const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
   const upX = ux * cosA + px * sinA, upY = uy * cosA + py * sinA, upZ = uz * cosA + pz * sinA;
-  const knee = { x: hipPos.x + upX * upperLen, y: hipPos.y + upY * upperLen, z: hipPos.z + upZ * upperLen };
-  const target = { x: hipPos.x + ux * L, y: hipPos.y + uy * L, z: hipPos.z + uz * L };
-  const loDx = target.x - knee.x, loDy = target.y - knee.y, loDz = target.z - knee.z;
+  const kx = hipPos.x + upX * upperLen, ky = hipPos.y + upY * upperLen, kz = hipPos.z + upZ * upperLen;
+  const tx = hipPos.x + ux * L, ty = hipPos.y + uy * L, tz = hipPos.z + uz * L;
+  const loDx = tx - kx, loDy = ty - ky, loDz = tz - kz;
   const loLen = Math.hypot(loDx, loDy, loDz) || 1;
-  return {
-    knee,
-    target,
-    upDir: { x: upX, y: upY, z: upZ },
-    loDir: { x: loDx / loLen, y: loDy / loLen, z: loDz / loLen },
-    poleNorm: { x: px, y: py, z: pz },
-    dn: { x: ux, y: uy, z: uz },
-    dist: L,
+  const res = out || {
+    knee: { x: 0, y: 0, z: 0 },
+    target: { x: 0, y: 0, z: 0 },
+    upDir: { x: 0, y: 0, z: 0 },
+    loDir: { x: 0, y: 0, z: 0 },
+    poleNorm: { x: 0, y: 0, z: 0 },
+    dn: { x: 0, y: 0, z: 0 },
+    dist: 0,
   };
+  res.knee.x = kx; res.knee.y = ky; res.knee.z = kz;
+  res.target.x = tx; res.target.y = ty; res.target.z = tz;
+  res.upDir.x = upX; res.upDir.y = upY; res.upDir.z = upZ;
+  res.loDir.x = loDx / loLen; res.loDir.y = loDy / loLen; res.loDir.z = loDz / loLen;
+  res.poleNorm.x = px; res.poleNorm.y = py; res.poleNorm.z = pz;
+  res.dn.x = ux; res.dn.y = uy; res.dn.z = uz;
+  res.dist = L;
+  return res;
 }
 
 function orientLimbFrame(bone, dirVec, sideX) {
@@ -125,7 +142,7 @@ function solveLegIKWithPole(o, thBone, shBone, ftBone, targetWorld, poleWorld, f
   const P = thBone.getWorldPosition(_p), K = shBone.getWorldPosition(_k), A = ftBone.getWorldPosition(_a);
   const aLen = K.distanceTo(P), bLen = A.distanceTo(K);
   if (aLen < 1e-4 || bLen < 1e-4) return false;
-  const res = solveTwoBoneVectors(P, targetWorld, aLen, bLen, poleWorld);
+  const res = solveTwoBoneVectors(P, targetWorld, aLen, bLen, poleWorld, _ikOut);
   const pn = res.poleNorm, dn = res.dn;
   _w.set(pn.y * dn.z - pn.z * dn.y, pn.z * dn.x - pn.x * dn.z, pn.x * dn.y - pn.y * dn.x);
   if (_w.lengthSq() < 1e-10) return false;
@@ -950,11 +967,11 @@ export function playerLayer(c, rig) {
     if (runBase) {
       const jumpCap = Math.max(1.5, st.v * Math.max(stepDt, 0.05) * 2.5 + 1.0) * scale;
       const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
-      const turnedHard = Number.isFinite(lastYaw) && Math.abs(_wrapA(o.rotation.y - lastYaw)) > 0.32;
+      const turnedHard = Number.isFinite(lastYaw) && Math.abs(_wrapA(o.rotation.y - lastYaw)) > 1.1;
       lastRoot.set(rootX, rootY, rootZ);
       lastYaw = o.rotation.y;
-      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup && st.v <= 2.8 * scale;
-      const maxStretch = 0.28 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
+      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
+      const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
       for (const l of legs) {
         l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
         const m = l.m, down = locking && !idleStop && l.A.y <= ground;

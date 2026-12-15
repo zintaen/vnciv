@@ -96,7 +96,7 @@ function makeStarTexture() {
 
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
-  return tex;
+  return fire ? (_fireTex = tex) : (_smokeTex = tex);
 }
 
 function makeGlowDotTexture(innerRgb, midRgba) {
@@ -113,10 +113,12 @@ function makeGlowDotTexture(innerRgb, midRgba) {
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
-  return tex;
+  return fire ? (_fireTex = tex) : (_smokeTex = tex);
 }
 
+let _smokeTex = null, _fireTex = null;
 function makeSoftPuffTexture(fire = false) {
+  if (fire ? _fireTex : _smokeTex) return fire ? _fireTex : _smokeTex;
   const c = document.createElement("canvas");
   c.width = c.height = 96;
   const ctx = c.getContext("2d");
@@ -137,7 +139,7 @@ function makeSoftPuffTexture(fire = false) {
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
-  return tex;
+  return fire ? (_fireTex = tex) : (_smokeTex = tex);
 }
 
 /**
@@ -569,8 +571,6 @@ export function createLivingFx3d(scene) {
     hatGeo.dispose();
     sandalGeo.dispose();
     ringGeo.dispose();
-    smokeTex.dispose();
-    flameTex.dispose();
     umbCanopyGeo.dispose();
     umbShaftGeo.dispose();
     umbShaftMat.dispose();

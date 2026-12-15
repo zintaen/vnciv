@@ -42,7 +42,7 @@ register("scene", { id: "traffic", order: 800, build(w) {
     byKind[k].push(v);
   }
   // G1.5 kit LOD: pools of instances refilled every frame, the kit's model near the player, the procedural one farther
-  const NEAR_V = 120; // (the kit models are 1.3–4.6 k triangles: extend near vehicle LOD out to 120 m for sharp silhouette fidelity)
+  const NEAR_V = 90; // (the kit models are 1.3–4.6 k triangles: keep hero traffic radius balanced for memory churn)
   const near = (x, y, R) => Math.abs(x - pl[0]) < R && Math.abs(y - pl[1]) < R;
   const vmat = tinted();
   const vmesh = byKind.map((list, k) => {

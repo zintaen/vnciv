@@ -350,7 +350,7 @@ export function createLive(S) {
   function syncHeroTraffic(dt) {
     if (!world || !vehicleIds().length) return;
     const isClean = charQuality() === "clean";
-    const rEnter = isClean ? 28 : 48, rExit = isClean ? 34 : 54, cap = isClean ? 10 : 22;
+    const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 6 : 14;
     const cands = [];
     for (const a of nearAgents) {
       if (hiddenAgents.has(a.id) || (a.alpha || 1) <= 0.02) continue;

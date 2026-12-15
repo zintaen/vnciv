@@ -223,7 +223,7 @@ export function kitBlock(w, o) {
 /** One kit house: modules on the front line, the roof over the footprint, roof things and shop-front things. */
 export function kitHouse(w, o) {
   const { kput, clutter, hasMid, sp, surface } = w;
-  const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), nm = Lf > 5.4 ? Math.max(2, Math.round(Lf / 4.2)) : 1, sx = Lf / (4 * nm);
+  const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), nm = Lf > 5.4 ? Math.min(4, Math.max(2, Math.round(Lf / 4.5))) : 1, sx = Lf / (4 * nm);
   const tall = o.h >= 15 && hasMid, g0 = tall ? 4.2 : 3.6; // G1.7: a narrow mid-rise (5+ storeys) takes the shophouse-block modules
   const nf = Math.max(0, Math.round((o.h - g0) / 3.3)), sy = o.h / (g0 + 3.3 * nf);
   const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), cy = Math.cos(o.yaw), balc = hk(o.k, 89) % 100 < 50;

@@ -111,11 +111,13 @@ function makeSignGeo() {
   return merged;
 }
 
+let _cloudTex = null;
 function makeCloudTexture() {
+  if (_cloudTex) return _cloudTex;
   if (typeof document === "undefined") {
     const tex = new DataTexture(new Uint8Array([255, 255, 255, 220, 255, 255, 255, 220, 255, 255, 255, 220, 255, 255, 255, 220]), 2, 2);
     tex.needsUpdate = true;
-    return tex;
+    return (_cloudTex = tex);
   }
   const c = document.createElement("canvas");
   c.width = 256; c.height = 128;
@@ -148,7 +150,7 @@ function makeCloudTexture() {
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
-  return tex;
+  return (_cloudTex = tex);
 }
 
 function makeCloudGeo() {
@@ -697,7 +699,6 @@ register("scene", { id: "vfx", order: 978, build(w) {
   const CLOUD_N = CLOUD_LAYERS.length * CLOUDS_PER_LAYER;
   const CLOUD_SPAN = 4400;
   const cloudTex = makeCloudTexture();
-  ownedTex.push(cloudTex);
   const cloudGeo = makeCloudGeo();
   const cloudMat = new MeshLambertMaterial({
     map: cloudTex,

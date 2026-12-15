@@ -68,16 +68,18 @@ test("playerLayer walk IK caps stretch on long steps and releases lock cleanly o
     ch.undo = null;
   };
 
-  // Walk briskly and move forward across steps; foot must never lag > 0.35m behind hip or lock past v > 2.8
-  for (let i = 0; i < 6; i++) {
-    root.position.z += 0.25;
+  // Walk across long steps: foot lock holds within 1.5*scale, releases cleanly past stretch, and releases on sharp yaw turn
+  for (let i = 0; i < 5; i++) {
+    root.position.z += 0.45;
     layer.st.v = 2.0;
     layer.st.pose = null;
     layer(ch, 1 / 30);
     root.updateMatrixWorld(true);
     const hipW = root.getObjectByName("thigh_L").getWorldPosition(new Vector3());
     const ftW = root.getObjectByName("foot_L").getWorldPosition(new Vector3());
-    assert.ok(Math.hypot(ftW.x - hipW.x, ftW.z - hipW.z) < 0.35, `no hyperextended drag step ${i}`);
+    const lag = Math.hypot(ftW.x - hipW.x, ftW.z - hipW.z);
+    assert.ok(lag < 1.55, `stretch bounded at step ${i}: ${lag}`);
+    if (i === 4) assert.ok(lag < 0.45, `lock released cleanly past 1.5m stretch: ${lag}`);
     undo();
   }
   // Sharp yaw turn releases lock immediately

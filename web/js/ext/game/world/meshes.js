@@ -75,7 +75,7 @@ const SHIRT = SHIRTS.map((i) => PAL[i]), CONTAINER = [22, 23, 24].map((i) => PAL
 // inside: a baked ambient occlusion in the vertex colours). bàng: wide tiers ~7 m; sao/dầu: a tall straight trunk and a
 // narrow crown ~14 m; a round crown ~7 m. Blob normals point out from each blob's centre, so low-poly shapes light softly.
 function blob(r) {
-  const g = new IcosahedronGeometry(r, 1), p = g.attributes.position, n = g.attributes.normal;
+  const g = new IcosahedronGeometry(r, 0), p = g.attributes.position, n = g.attributes.normal;
   for (let i = 0; i < p.count; i++) { tmpP.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); n.setXYZ(i, tmpP.x, tmpP.y, tmpP.z); }
   return g;
 }
@@ -105,39 +105,37 @@ function treeGeos() {
   return [shadeCrown(merge(bang), 2.8, 6.2, 3.1), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }
 
-/** The far trees (look: beyond TREE_D of the camera): trunk + 5-plane radial + 2-tier lobate billboard crown with spherical outward normals & baked AO. */
+/** The far trees (look: beyond TREE_D of the camera): trunk + crossed-card billboard crown with spherical outward normals & baked AO. */
 function lowTrees() {
   const T = (h, r) => new CylinderGeometry(r * 0.6, r, h, 4, 1, true);
   const cards = (rx, ry) => {
-    const pos = [], nrm = [], uv = [], N = 12;
-    const emit = (pts, cy0 = 0) => {
+    const pos = [], nrm = [], uv = [], N = 8;
+    const emit = (pts) => {
       const n = (x, y, z) => { const L = Math.hypot(x / rx, y / ry + 0.35, z / rx) || 1; return [x / rx / L, (y / ry + 0.35) / L, z / rx / L]; };
       const push = (a, b, c) => {
         for (const [vx, vy, vz, u, v] of [a, b, c]) { pos.push(vx, vy, vz); uv.push(u, v); nrm.push(...n(vx, vy, vz)); }
       };
       for (let k = 0; k < N; k++) {
-        const a = pts[k], b = pts[(k + 1) % N], c = [0, cy0, 0, 0.5, 0.5];
+        const a = pts[k], b = pts[(k + 1) % N], c = [0, 0, 0, 0.5, 0.5];
         push(c, a, b); push(c, b, a);
       }
     };
-    for (let k = 0; k < 5; k++) {
-      const yaw = (k * Math.PI) / 5, tilt = (k - 2) * 0.08, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
+    for (let k = 0; k < 3; k++) {
+      const yaw = (k * Math.PI) / 3, tilt = (k - 1) * 0.12, cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
       const pts = [];
       for (let i = 0; i < N; i++) {
-        const th = (i / N) * Math.PI * 2, lob = 0.84 + 0.16 * Math.sin(th * 3 + k), lx = Math.cos(th) * rx * lob, ly = Math.sin(th) * ry * lob;
+        const th = (i / N) * Math.PI * 2, lob = i % 2 ? 0.84 : 1.0, lx = Math.cos(th) * rx * lob, ly = Math.sin(th) * ry * lob;
         const wy = ly * ct, wz = ly * st;
         pts.push([lx * cy + wz * sy, wy, -lx * sy + wz * cy, 0.5 + 0.5 * Math.cos(th) * lob, 0.5 + 0.5 * Math.sin(th) * lob]);
       }
-      emit(pts, 0);
+      emit(pts);
     }
-    for (const [yOff, sc] of [[-ry * 0.18, 0.98], [ry * 0.28, 0.84]]) {
-      const ptsH = [];
-      for (let i = 0; i < N; i++) {
-        const th = (i / N) * Math.PI * 2, lob = 0.80 + 0.18 * Math.cos(th * 4 + yOff), lx = Math.cos(th) * rx * sc * lob, lz = Math.sin(th) * rx * sc * lob;
-        ptsH.push([lx, yOff + lz * 0.08, lz, 0.5 + 0.5 * Math.cos(th) * lob, 0.5 + 0.5 * Math.sin(th) * lob]);
-      }
-      emit(ptsH, yOff);
+    const ptsH = [];
+    for (let i = 0; i < N; i++) {
+      const th = (i / N) * Math.PI * 2, lob = i % 2 ? 0.82 : 0.96, lx = Math.cos(th) * rx * lob, lz = Math.sin(th) * rx * lob;
+      ptsH.push([lx, ry * 0.18 + lz * 0.1, lz, 0.5 + 0.5 * Math.cos(th) * lob, 0.5 + 0.5 * Math.sin(th) * lob]);
     }
+    emit(ptsH);
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
     g.setAttribute("normal", new BufferAttribute(new Float32Array(nrm), 3));

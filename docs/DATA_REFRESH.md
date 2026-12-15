@@ -305,3 +305,19 @@ content (`objects/<sha[:2]>/<sha>`), so a rename or a re-download of the same by
      then open the file in an editor and write three lines: `R2_ACCOUNT_ID=…`, `R2_ACCESS_KEY_ID=…`,
      `R2_SECRET_ACCESS_KEY=…` (never in the repo, never in a shell history).
   4. `uv run python tools/store.py status` must print the bucket line without starting wrangler (no "npm notice").
+
+### Public tiles & CDN lifecycle (`vnciv-tiles`)
+
+`vnciv-tiles` (`https://tiles.atlasvn.online/`) serves content-addressed lazy web assets (`data/web-assets.json`),
+PMTiles archives (`web/data/h3.json`, `web/data/game/*.json`), and the OSM accuracy extract
+(`data/accuracy-extract.json`). With S3 credentials (`CLOUDFLARE_ACCOUNT_ID` or `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY` in env or `~/.config/vnciv/r2.env`):
+
+- **Incremental upload**: `uv run python tools/store.py web-push [--dry-run]` checks which `assets/*` already match by
+  size and uploads only missing or changed blobs (`--force` re-uploads all), then verify with `web-verify`.
+- **Audit**: `uv run python tools/store.py cdn-status` summarizes live, `origin/main`-kept, and unused blobs by scope
+  (`assets`, `pmtiles`, `osm`).
+- **Prune old blobs**: `uv run python tools/store.py cdn-gc` (dry-run by default; add `--apply`, optional `--scope` /
+  `--min-age-days` / `--no-keep-ref`) removes orphaned blobs while keeping every manifest entry and `origin/main` ref.
+- **Targeted delete**: `uv run python tools/store.py cdn-delete <key ...> [--apply] [--force]` deletes explicit keys
+  (refusing live/kept keys unless `--force`).

@@ -718,7 +718,7 @@ class Session {
         p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
         p.lab.position.set(p.cx, pg + (p.g.userData.top ?? TOP) + GAP_M, -p.cy);
       }
-      if (p.ridingTo !== this.myId) {
+      if (!p.ridingTo || p.ridingTo !== this.myId) {
         p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
       }
     }

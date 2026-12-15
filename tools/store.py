@@ -13,10 +13,13 @@ Large lazy web binaries (the site's sprite sheets, ground textures, big kit pack
 first frame) go to the public tiles CDN under content-hash names, listed in data/web-assets.json (committed: path →
 sha256, bytes, name). The site keeps its paths: `pull --web` puts each file in place from the CDN (CI and a fresh clone).
     uv run python tools/store.py web-scan              # refresh data/web-assets.json from the tracked files
-    uv run python tools/store.py web-push --dry-run    # the exact uploads (file, size, hash name, destination)
-    uv run python tools/store.py web-push              # owner: upload them (wrangler login or CLOUDFLARE_API_TOKEN)
+    uv run python tools/store.py web-push --dry-run    # the exact uploads (incremental: skips existing CDN blobs)
+    uv run python tools/store.py web-push [--force]    # owner: upload missing/changed blobs (S3 when configured, else wrangler)
     uv run python tools/store.py web-verify            # every CDN copy answers with the manifest's hash
     uv run python tools/store.py pull --web            # fetch missing or changed ones (a match is left alone)
+    uv run python tools/store.py cdn-status            # audit vnciv-tiles bucket: live vs kept vs unused blobs
+    uv run python tools/store.py cdn-gc [--apply] [--scope all|assets|pmtiles|osm] [--min-age-days N]
+    uv run python tools/store.py cdn-delete <key ...> [--apply] [--force]  # delete explicit vnciv-tiles keys
 
 The tile archives the site reads from web/dev/ on localhost (h3, game scenes, country, streets; the regress suite, the
 memory gate and validate_world read them) are named in web/data/h3.json and web/data/game/*.json (file, url, dev_url,
@@ -48,7 +51,9 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -190,13 +195,13 @@ def part_keys(sha: str, parts: int) -> list[str]:
 
 # ---------------------------------------------------------------------------------------------------- transports
 
-def sigv4(method, host, path, payload_hash, key_id, secret, region, when, headers=None) -> dict:
-    """AWS Signature V4 headers (no query string), as R2's S3 API wants them."""
+def sigv4(method, host, path, payload_hash, key_id, secret, region, when, headers=None, query="") -> dict:
+    """AWS Signature V4 headers, as R2's S3 API wants them."""
     amz = when.strftime("%Y%m%dT%H%M%SZ")
     h = {k.lower(): v for k, v in (headers or {}).items()}
     h |= {"host": host, "x-amz-date": amz, "x-amz-content-sha256": payload_hash}
     names = ";".join(sorted(h))
-    canon = "\n".join([method, path, "", *(f"{k}:{h[k].strip()}" for k in sorted(h)), "", names, payload_hash])
+    canon = "\n".join([method, path, query, *(f"{k}:{h[k].strip()}" for k in sorted(h)), "", names, payload_hash])
     scope = f"{amz[:8]}/{region}/s3/aws4_request"
     to_sign = "\n".join(["AWS4-HMAC-SHA256", amz, scope, hashlib.sha256(canon.encode()).hexdigest()])
     k = ("AWS4" + secret).encode()
@@ -211,14 +216,22 @@ class S3:
     def __init__(self, account, key_id, secret, bucket=BUCKET):
         self.host, self.key_id, self.secret, self.bucket = f"{account}.r2.cloudflarestorage.com", key_id, secret, bucket
 
-    def _req(self, method, key, body=b""):
-        path = f"/{self.bucket}/{key}"
+    def _req(self, method, key, body=b"", headers=None, query=""):
+        path = f"/{self.bucket}" if not key else f"/{self.bucket}/{key}"
         h = sigv4(method, self.host, path, hashlib.sha256(body).hexdigest(), self.key_id, self.secret, "auto",
-                  dt.datetime.now(dt.timezone.utc))
-        req = urllib.request.Request(f"https://{self.host}{path}", data=body if method == "PUT" else None,
-                                     method=method, headers=h)
+                  dt.datetime.now(dt.timezone.utc), headers=headers, query=query)
+        url = f"https://{self.host}{path}" + (f"?{query}" if query else "")
+        req = urllib.request.Request(url, data=body if method == "PUT" else None, method=method, headers=h)
         with urllib.request.urlopen(req, timeout=600) as r:
             return r.read()
+
+    def put_object(self, key: str, body: bytes, content_type: str | None = None, cache_control: str | None = None):
+        headers = {}
+        if content_type:
+            headers["content-type"] = content_type
+        if cache_control:
+            headers["cache-control"] = cache_control
+        return retried(lambda: self._req("PUT", key, body, headers=headers or None))
 
     def put_many(self, pairs):
         with cf.ThreadPoolExecutor(8) as ex:
@@ -232,9 +245,33 @@ class S3:
                 return None
             raise
 
+    def list_objects(self, prefix: str = "") -> list[dict]:
+        out, token = [], None
+        ns = {"s": "http://s3.amazonaws.com/doc/2006-03-01/"}
+        while True:
+            params = [("list-type", "2")]
+            if prefix:
+                params.append(("prefix", prefix))
+            if token:
+                params.append(("continuation-token", token))
+            params.sort()
+            qs = "&".join(f"{urllib.parse.quote(a, safe='-_.~')}={urllib.parse.quote(b, safe='-_.~')}" for a, b in params)
+            xml = ET.fromstring(retried(lambda: self._req("GET", "", query=qs)))
+            for c in xml.findall("s:Contents", ns):
+                out.append({
+                    "key": c.findtext("s:Key", default="", namespaces=ns),
+                    "size": int(c.findtext("s:Size", default="0", namespaces=ns)),
+                    "last_modified": c.findtext("s:LastModified", default="", namespaces=ns),
+                })
+            if xml.findtext("s:IsTruncated", namespaces=ns) == "true":
+                token = xml.findtext("s:NextContinuationToken", namespaces=ns)
+            else:
+                break
+        return out
+
     def delete(self, keys):
         with cf.ThreadPoolExecutor(8) as ex:
-            list(ex.map(lambda k: self._req("DELETE", k), keys))
+            list(ex.map(lambda k: retried(lambda: self._req("DELETE", k)), keys))
 
 
 class Wrangler:
@@ -284,6 +321,30 @@ def backend():
     if len(k) == 3:
         return S3(k["R2_ACCOUNT_ID"], k["R2_ACCESS_KEY_ID"], k["R2_SECRET_ACCESS_KEY"])
     return Wrangler()
+
+
+def tiles_keys() -> dict:
+    """S3 credentials for vnciv-tiles (env or ~/.config/vnciv/r2.env; accepts CLOUDFLARE_ACCOUNT_ID or R2_ACCOUNT_ID)."""
+    names = ("R2_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+    env = {k: os.environ[k] for k in names if k in os.environ}
+    f = Path.home() / ".config/vnciv/r2.env"
+    if f.exists():
+        for line in f.read_text().splitlines():
+            k, _, v = line.strip().removeprefix("export ").partition("=")
+            if k in names and v:
+                env.setdefault(k, v.strip().strip("\"'"))
+    acc = env.get("R2_ACCOUNT_ID") or env.get("CLOUDFLARE_ACCOUNT_ID")
+    kid, sec = env.get("R2_ACCESS_KEY_ID"), env.get("R2_SECRET_ACCESS_KEY")
+    if acc and kid and sec:
+        return {"R2_ACCOUNT_ID": acc, "R2_ACCESS_KEY_ID": kid, "R2_SECRET_ACCESS_KEY": sec}
+    return {}
+
+
+def tiles_backend() -> S3 | None:
+    k = tiles_keys()
+    if len(k) == 3:
+        return S3(k["R2_ACCOUNT_ID"], k["R2_ACCESS_KEY_ID"], k["R2_SECRET_ACCESS_KEY"], WEB_BUCKET)
+    return None
 
 
 # ---------------------------------------------------------------------------------------------------- commands
@@ -459,6 +520,8 @@ def status(be, root: Path = ROOT):
 # ---------------------------------------------------------------------------------------------------- web binaries
 
 WEB_MANIFEST = "data/web-assets.json"
+ACCURACY_MANIFEST = "data/accuracy-extract.json"
+TILES_ORIGIN = "https://tiles.atlasvn.online/"
 WEB_BUCKET, WEB_PREFIX, WEB_CDN = "vnciv-tiles", "assets/", "https://tiles.atlasvn.online/assets/"
 WEB_MIN = 200 << 10  # bytes: smaller files stay in git
 WEB_KINDS = (".webp", ".png", ".jpg", ".ktx2", ".glb.gz", ".wasm", ".json.gz")
@@ -534,19 +597,258 @@ def web_push_cmds(root: Path = ROOT) -> list[tuple[str, dict, list[str]]]:
             for rel, e in load_web(root).get("files", {}).items()]
 
 
-def web_push(root: Path = ROOT, dry=True):
+def _pmtiles_files_from_doc(doc) -> set[str]:
+    out = set()
+
+    def walk_o(o):
+        if isinstance(o, dict):
+            if ({"url", "dev_url", "sha256"} <= o.keys() or ("sha256" in o and str(o.get("file", "")).endswith(".pmtiles"))) and o.get("file"):
+                out.add(str(o["file"]))
+            elif "url" in o and "sha256" in o and str(o["url"]).startswith(TILES_ORIGIN) and str(o["url"]).endswith(".pmtiles"):
+                out.add(str(o["url"]).removeprefix(TILES_ORIGIN))
+            for v in o.values():
+                walk_o(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk_o(v)
+    if doc:
+        walk_o(doc)
+    return out
+
+
+def _manifest_tiles_keys(web_doc: dict | None, tile_docs: list[dict], acc_doc: dict | None) -> dict[str, set[str]]:
+    assets = {WEB_PREFIX + e["name"] for e in (web_doc or {}).get("files", {}).values() if e.get("name")}
+    pmtiles = set()
+    for d in tile_docs:
+        pmtiles |= _pmtiles_files_from_doc(d)
+    osm = set()
+    url = str((acc_doc or {}).get("url") or "")
+    if url.startswith(TILES_ORIGIN):
+        osm.add(url.removeprefix(TILES_ORIGIN))
+    return {"assets": assets, "pmtiles": pmtiles, "osm": osm}
+
+
+def cdn_live_keys(root: Path = ROOT) -> dict[str, set[str]]:
+    web_doc = load_web(root)
+    tile_paths = [root / "web/data/h3.json", *sorted((root / "web/data/game").glob("*.json"))]
+    tile_docs = [json.loads(p.read_text()) for p in tile_paths if p.exists()]
+    acc_p = root / ACCURACY_MANIFEST
+    acc_doc = json.loads(acc_p.read_text()) if acc_p.exists() else None
+    return _manifest_tiles_keys(web_doc, tile_docs, acc_doc)
+
+
+def cdn_ref_keys(ref: str, root: Path = ROOT) -> set[str]:
+    if not (root / ".git").exists():
+        return set()
+    ls = subprocess.run(
+        ["git", "ls-tree", "-r", "--name-only", ref, "--", WEB_MANIFEST, ACCURACY_MANIFEST, "web/data/h3.json", "web/data/game"],
+        cwd=root, capture_output=True, text=True,
+    )
+    if ls.returncode != 0:
+        return set()
+    paths = [p for p in ls.stdout.splitlines() if p.endswith(".json")]
+    if not paths:
+        return set()
+
+    def git_json(rel):
+        r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=root, capture_output=True, text=True)
+        return json.loads(r.stdout) if r.returncode == 0 else None
+
+    web_doc = git_json(WEB_MANIFEST) if WEB_MANIFEST in paths else None
+    acc_doc = git_json(ACCURACY_MANIFEST) if ACCURACY_MANIFEST in paths else None
+    tile_docs = [d for p in paths if p == "web/data/h3.json" or p.startswith("web/data/game/") if (d := git_json(p)) is not None]
+    by_scope = _manifest_tiles_keys(web_doc, tile_docs, acc_doc)
+    return {k for ks in by_scope.values() for k in ks}
+
+
+def default_keep_refs(root: Path = ROOT) -> list[str]:
+    if not (root / ".git").exists():
+        return []
+    r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", "origin/main"],
+                       cwd=root, capture_output=True, text=True)
+    return ["origin/main"] if r.returncode == 0 else []
+
+
+def _cdn_head_size(url: str) -> int | None:
+    def head():
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "vnciv-store"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            cl = r.headers.get("Content-Length")
+            return int(cl) if cl is not None else None
+    try:
+        return retried(head)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def web_push(root: Path = ROOT, dry=True, force=False, s3=None, head_fn=None):
     cmds = web_push_cmds(root)
-    total = sum(e["bytes"] for _, e, _ in cmds)
-    print(f"{len(cmds)} files, {total / (1 << 20):.1f} MB → {WEB_CDN}")
-    for rel, e, cmd in cmds:
+    if s3 is None and head_fn is None:
+        s3 = tiles_backend()
+    if force:
+        todo, skipped = cmds, 0
+    elif s3 is not None:
+        remote = {o["key"]: o["size"] for o in s3.list_objects(WEB_PREFIX)}
+        todo = [(rel, e, cmd) for rel, e, cmd in cmds if remote.get(WEB_PREFIX + e["name"]) != e["bytes"]]
+        skipped = len(cmds) - len(todo)
+    else:
+        fn = head_fn or _cdn_head_size
+        if head_fn is None and len(cmds) > 1:
+            with cf.ThreadPoolExecutor(8) as ex:
+                sizes = list(ex.map(lambda item: fn(WEB_CDN + item[1]["name"]), cmds))
+        else:
+            sizes = [fn(WEB_CDN + e["name"]) for _, e, _ in cmds]
+        todo = [item for item, sz in zip(cmds, sizes) if sz != item[1]["bytes"]]
+        skipped = len(cmds) - len(todo)
+    todo_bytes = sum(e["bytes"] for _, e, _ in todo)
+    print(f"{len(todo)} to upload ({todo_bytes / (1 << 20):.1f} MB), {skipped} already on CDN → {WEB_CDN}")
+    for rel, e, _ in todo:
         print(f"{rel}\t{e['bytes']}\t{e['name']}\t{WEB_CDN}{e['name']}")
-        if not dry:
+    if not dry and todo:
+        for rel, e, _ in todo:
             if sha256_file(root / rel) != e["sha256"]:
                 sys.exit(f"{rel} changed since web-scan; run web-scan first")
-            subprocess.run(cmd, cwd=root, check=True)
-    if dry:
+        if s3 is not None:
+            def upload_one(item):
+                rel, e, _ = item
+                s3.put_object(WEB_PREFIX + e["name"], (root / rel).read_bytes(),
+                              content_type=WEB_TYPES[web_kind(rel)], cache_control=IMMUTABLE)
+            with cf.ThreadPoolExecutor(min(8, len(todo))) as ex:
+                list(ex.map(upload_one, todo))
+        else:
+            for _, _, cmd in todo:
+                subprocess.run(cmd, cwd=root, check=True)
+    elif dry and s3 is None and todo:
         print("\n# the commands (run from the repository root):")
-        print("\n".join(" ".join(f"'{a}'" if " " in a else a for a in cmd) for _, _, cmd in cmds))
+        print("\n".join(" ".join(f"'{a}'" if " " in a else a for a in cmd) for _, _, cmd in todo))
+    return len(todo), skipped
+
+
+def _key_scope(key: str) -> str | None:
+    if key.startswith(WEB_PREFIX):
+        return "assets"
+    if key.endswith(".pmtiles") and "/" not in key:
+        return "pmtiles"
+    if key.startswith("osm/accuracy-"):
+        return "osm"
+    return None
+
+
+def _parse_iso(ts: str) -> dt.datetime | None:
+    if not ts:
+        return None
+    try:
+        return dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def cdn_audit(objects: list[dict], live_by_scope: dict[str, set[str]], kept_keys=(), scope: str = "all",
+              min_age_days: float = 0.0, now: dt.datetime | None = None) -> dict:
+    if scope not in ("all", "assets", "pmtiles", "osm"):
+        raise ValueError(f"unknown cdn scope {scope!r}")
+    now = now or dt.datetime.now(dt.timezone.utc)
+    live_all = {k for ks in live_by_scope.values() for k in ks}
+    kept_set = set(kept_keys) - live_all
+    cats = {name: [] for name in ("live", "kept", "recent", "unused", "other_scope", "unknown")}
+    for obj in sorted(objects, key=lambda o: o["key"]):
+        key = obj["key"]
+        ks = _key_scope(key)
+        if key in live_all:
+            cats["live"].append(obj)
+        elif key in kept_set:
+            cats["kept"].append(obj)
+        elif ks is None:
+            cats["unknown"].append(obj)
+        elif scope != "all" and ks != scope:
+            cats["other_scope"].append(obj)
+        else:
+            lm = _parse_iso(obj.get("last_modified", ""))
+            age_days = (now - lm).total_seconds() / 86400 if lm else 0.0
+            if min_age_days > 0 and age_days < min_age_days:
+                cats["recent"].append(obj)
+            else:
+                cats["unused"].append(obj)
+    return {"live_by_scope": live_by_scope, "kept_set": kept_set, **cats}
+
+
+def _resolve_cdn_state(s3, root: Path = ROOT, keep_refs=None, scope: str = "all", min_age_days: float = 0.0):
+    refs = default_keep_refs(root) if keep_refs is None else list(keep_refs)
+    kept_keys = set().union(*(cdn_ref_keys(r, root) for r in refs)) if refs else set()
+    live_by_scope = cdn_live_keys(root)
+    objects = s3.list_objects()
+    audit = cdn_audit(objects, live_by_scope, kept_keys, scope=scope, min_age_days=min_age_days)
+    return audit, refs, objects
+
+
+def cdn_status(s3, root: Path = ROOT, keep_refs=None) -> dict:
+    audit, refs, objects = _resolve_cdn_state(s3, root=root, keep_refs=keep_refs)
+    total_b = sum(o["size"] for o in objects)
+    print(f"bucket {WEB_BUCKET}: {len(objects)} objects, {total_b / 1e9:.2f} GB ({total_b / FREE_TIER:.0%} of 10 GB free tier)")
+    for label, items in (("live", audit["live"]), ("kept (" + (",".join(refs) or "none") + ")", audit["kept"]),
+                         ("unused", audit["unused"]), ("unknown", audit["unknown"])):
+        b = sum(o["size"] for o in items)
+        print(f"  {label:28s}: {len(items):4d} objs, {b / 1e6:8.2f} MB")
+    for sc in ("assets", "pmtiles", "osm"):
+        sub = [o for o in audit["unused"] if _key_scope(o["key"]) == sc]
+        if sub:
+            print(f"    unused {sc:19s}: {len(sub):4d} objs, {sum(o['size'] for o in sub) / 1e6:8.2f} MB")
+    if audit["unused"]:
+        print("  top unused:")
+        for o in sorted(audit["unused"], key=lambda x: (-x["size"], x["key"]))[:12]:
+            print(f"    {o['size'] / 1e6:7.2f} MB  {(o.get('last_modified') or '')[:10]}  {o['key']}")
+    return audit
+
+
+def cdn_gc(s3, root: Path = ROOT, apply=False, scope: str = "all", min_age_days: float = 0.0, keep_refs=None) -> list[str]:
+    audit, refs, _ = _resolve_cdn_state(s3, root=root, keep_refs=keep_refs, scope=scope, min_age_days=min_age_days)
+    unused = audit["unused"]
+    freed = sum(o["size"] for o in unused)
+    print(f"cdn-gc (scope={scope}, min_age={min_age_days:g}d, keep_refs={refs or 'none'}): "
+          f"{len(unused)} unused objects ({freed / 1e6:.2f} MB)")
+    for o in sorted(unused, key=lambda x: (-x["size"], x["key"]))[:25]:
+        print(f"  {o['size'] / 1e6:7.2f} MB  {(o.get('last_modified') or '')[:10]}  {o['key']}")
+    if len(unused) > 25:
+        print(f"  ... and {len(unused) - 25} more")
+    keys = [o["key"] for o in unused]
+    if not apply:
+        if keys:
+            print("dry-run: pass --apply to delete unused objects")
+        return keys
+    if keys:
+        s3.delete(keys)
+        print(f"deleted {len(keys)} objects ({freed / 1e6:.2f} MB)")
+    return keys
+
+
+def cdn_delete(s3, keys: list[str], root: Path = ROOT, apply=False, force=False, keep_refs=None) -> list[str]:
+    norm = list(dict.fromkeys(k.lstrip("/") for k in keys if k))
+    if not norm:
+        sys.exit("cdn-delete: specify at least one object key")
+    refs = default_keep_refs(root) if keep_refs is None else list(keep_refs)
+    live_all = {k for ks in cdn_live_keys(root).values() for k in ks}
+    kept = (set().union(*(cdn_ref_keys(r, root) for r in refs)) if refs else set()) - live_all
+    if not force:
+        protected = [k for k in norm if k in live_all or k in kept]
+        if protected:
+            sys.exit(f"refusing to delete live/kept CDN keys without --force: {', '.join(protected)}")
+    present = {o["key"]: o["size"] for o in s3.list_objects()}
+    targets = [k for k in norm if k in present]
+    for k in norm:
+        if k not in present:
+            print(f"  ! not in {WEB_BUCKET}: {k}")
+    total_b = sum(present[k] for k in targets)
+    print(f"cdn-delete: {len(targets)} target objects ({total_b / 1e6:.2f} MB)")
+    if not apply:
+        if targets:
+            print("dry-run: pass --apply to delete target objects")
+        return targets
+    if targets:
+        s3.delete(targets)
+        print(f"deleted {len(targets)} objects ({total_b / 1e6:.2f} MB)")
+    return targets
 
 
 def retried(do, tries: int = 4):
@@ -748,11 +1050,44 @@ def main(argv):
     elif cmd == "web-scan":
         print(f"{len(web_scan()['files'])} files in {WEB_MANIFEST}")
     elif cmd == "web-push":
-        web_push(dry="--dry-run" in args)
+        web_push(dry="--dry-run" in args, force="--force" in args)
     elif cmd == "web-verify":
         bad = web_verify()
         print("\n".join(bad) or "every CDN copy matches")
         sys.exit(1 if bad else 0)
+    elif cmd in ("cdn-status", "cdn-gc", "cdn-delete"):
+        s3 = tiles_backend()
+        if s3 is None:
+            sys.exit("vnciv-tiles S3 keys missing: set CLOUDFLARE_ACCOUNT_ID (or R2_ACCOUNT_ID), "
+                     "R2_ACCESS_KEY_ID, and R2_SECRET_ACCESS_KEY in env or ~/.config/vnciv/r2.env")
+        keep_refs, scope, min_age, pos = None, "all", 0.0, []
+        i = 0
+        while i < len(args):
+            a = args[i]
+            if a == "--no-keep-ref":
+                keep_refs = []
+            elif a == "--keep-ref" and i + 1 < len(args):
+                keep_refs = [*(keep_refs or []), args[i + 1]]
+                i += 1
+            elif a == "--scope" and i + 1 < len(args):
+                scope = args[i + 1]
+                i += 1
+            elif a == "--min-age-days" and i + 1 < len(args):
+                min_age = float(args[i + 1])
+                i += 1
+            elif a in ("--apply", "--dry-run", "--force"):
+                pass
+            else:
+                pos.append(a)
+            i += 1
+        if cmd == "cdn-status":
+            cdn_status(s3, keep_refs=keep_refs)
+        elif cmd == "cdn-gc":
+            cdn_gc(s3, apply="--apply" in args and "--dry-run" not in args,
+                   scope=scope, min_age_days=min_age, keep_refs=keep_refs)
+        else:
+            cdn_delete(s3, pos, apply="--apply" in args and "--dry-run" not in args,
+                       force="--force" in args, keep_refs=keep_refs)
     elif cmd == "pull" and "--web" in args:
         web_pull()
     elif cmd == "web-key":

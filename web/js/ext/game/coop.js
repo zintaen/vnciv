@@ -544,7 +544,7 @@ export function createCoopManager(S) {
     if (!p.g) return true;
 
     const g = p.g;
-    if (driverId === S.myId) {
+    if (S.myId && driverId === S.myId) {
       const v = S.live?.car?.v;
       if (!v) return false;
       const ch = g.userData?.char;
@@ -589,7 +589,7 @@ export function createCoopManager(S) {
     const tmpPos = new Vector3();
     for (const p of S.peers.values()) {
       if (!p.ridingTo) continue;
-      if (p.ridingTo === S.myId) {
+      if (S.myId && p.ridingTo === S.myId) {
         if (!S.live?.car?.v) {
           detachPillion(p.id);
           continue;

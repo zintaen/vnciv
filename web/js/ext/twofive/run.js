@@ -165,6 +165,7 @@ export function start(app) {
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
   // most 0.8 of the lane or river drawn under it)
   const figPx = (size) => Math.min(carrierFit(uprightFit(lawPx(), size), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
+  const scaledSize = (sz, lk) => (lk === 1 || !sz ? sz : [sz[0] * lk, sz[1] * lk, sz[2] * lk]);
   // The catalog's buildings, structures and stalls (market stalls, food carts, a row of parked motorbikes) at their true
   // size, never on the figures' law: a 2.5 m market stall on it stood 50 px wide over TP.HCM's markets, larger than the
   // houses beside it (loop 2D); and whatever the catalog itself sizes by its true height (scale.unit "h": a village
@@ -198,8 +199,8 @@ export function start(app) {
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const ks = L.info(m.asset)?.size, size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? (figPx(ks) * lk) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
-        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0), m.unit, ks?.[1] ?? 0]);
+        const ks = L.info(m.asset)?.size, ts = scaledSize(ks, lk), size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? (figPx(ts) * lk) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
+        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (size * s) / lk, CARRIER.px, ts?.[0] ?? 0, Math.max(ts?.[0] ?? 0, ts?.[2] ?? 0), m.unit, ts?.[1] ?? 0]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
         L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
@@ -209,7 +210,7 @@ export function start(app) {
       // (its level is on the way: its baked sprite meanwhile)
     }
     if (!needAtlas()) return false;
-    const as = atlas.index.models[m.asset]?.size, pxm = m.unit === "true" ? (tup * app.cam.scale) / M_PER_U : m.unit !== "h" ? figPx(as) * lk : 0;
+    const as = atlas.index.models[m.asset]?.size, ts = scaledSize(as, lk), pxm = m.unit === "true" ? (tup * app.cam.scale) / M_PER_U : m.unit !== "h" ? figPx(ts) * lk : 0;
     const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
@@ -218,7 +219,7 @@ export function start(app) {
     // plant asked bigger than that is drawn at MAX_UP: a little smaller, still sharp)
     const T = ctx.getTransform(), d = ctx.canvas.width / app.cam.w, hy = Math.hypot(T.a, T.b);
     const k = m.unit !== "h" ? (pxm * d) / hy / c.ppm : (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * hy) / d; // (up: css px per cell px)
-    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d, CARRIER.px, as?.[0] ?? 0, Math.max(as?.[0] ?? 0, as?.[2] ?? 0), m.unit, as?.[1] ?? 0]);
+    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d / lk, CARRIER.px, ts?.[0] ?? 0, Math.max(ts?.[0] ?? 0, ts?.[2] ?? 0), m.unit, ts?.[1] ?? 0]);
     const u = up > MAX_UP && m.unit === "h" ? (k * MAX_UP) / up : k, q = c.c, X = T.a * x + T.c * y + T.e - q[4] * u * hy, Y = T.b * x + T.d * y + T.f - q[5] * u * hy;
     // (culled off the canvas: an unseen stamp still costs a software canvas its draw call)
     if (X > ctx.canvas.width || Y > ctx.canvas.height || X + q[2] * u * hy < 0 || Y + q[3] * u * hy < 0) return true;

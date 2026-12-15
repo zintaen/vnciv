@@ -25,22 +25,8 @@ Findings outside your scope go into [BACKLOG.md](BACKLOG.md) under the owning ro
 never conflict.
 
 ## Landing on main (each session lands its own work; nobody merges by hand)
-The heavy gates run on GitHub Actions (`.github/workflows/gates.yml`) on every pull request to main: unit tests clean
-and with the web/dev archives, every node test, i18n untranslated 0, `regen.py --check`, `build + smoke` (`smoke_built.py`),
-full `validate_world`, the regress suite in 16 shards balanced by each check's time
-(`tools/regress/timings.json`; rules-2D in sprites and models mode included; Playwright's browser cached by the runner OS and version), and the memory gate measured on the PR
-head against main's figures (`tools/ci_memory.py`; stored on each push to main by `memory-main.yml`, else measured in
-the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke, accuracy, ~8 min), plus the
-regress checks of each `tools/regress/checks/*.py` file it adds or changes (job regress-draft); the full regress,
-memory and validate_world run once it is marked ready and on every later push, and are skipped for a change to docs
-only (`tools/ci_changes.py`). Main is
-protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here
-depends on one machine's lock. A regress check that fails and then passes on its one retry is logged FLAKY.
-`tools/regress/known_failures.txt` lists the checks that fail on CI's runners but pass on main locally (a runner
-difference: timing, software GL), each as `<name> | <cause>`: they run and show in the job summary as KNOWN, but
-block nothing. The list only shrinks (`tests/test_regress_known.py` holds its maximum); a real bug goes to
-BACKLOG.md, never onto the list. `REGRESS_SW_GL=1` runs regress on software GL (SwiftShader) on a machine with a GPU,
-to tell the two apart.
+The heavy gates run on CI (`.github/workflows/gates.yml`) on every pull request to main, as parallel jobs. Runners follow `vars.CI_RUNNER`: self-hosted macOS ARM64 (`["self-hosted","macOS","ARM64","vnciv"]`, 8 shards for `scope=all` or 4 shards for `2d`/`3d`), `ubuntu-x64` (`ubuntu-latest`), or `ubuntu-24.04-arm` (default fallback, 14 shards for `all` or 8 for `2d`/`3d`). Checks covered: unit tests clean and with the web/dev archives, every node test, i18n untranslated 0, `regen.py --check`, `build + smoke` (`smoke_built.py`), full `validate_world`, scoped regress shards balanced by each check's time (`tools/regress/timings.json` and `CHECK_SCOPE` in `tools/regress/runner.py`), and the desktop memory gate measured on the PR head against main's figures (`tools/ci_memory.py`; stored on each push to main by `memory-main.yml`, else measured in the run). A draft PR runs only the fast gates (unit, data, i18n, build + smoke, accuracy), plus the regress checks of each `tools/regress/checks/*.py` file it adds or changes (job `regress-draft`); the full regress, memory and `validate_world` run once it is marked ready and on every later push, and are skipped for a change to docs only (`tools/ci_changes.py --scope` returning `none`). Main is protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here depends on one machine's lock. A regress check that fails and then passes on its one retry is logged FLAKY.
+`tools/regress/known_failures.txt` is currently empty (`0` entries, guarded by `tests/test_regress_known.py` against re-growing). A real bug goes to BACKLOG.md or is fixed directly, never deferred onto `known_failures.txt`. `REGRESS_SW_GL=1` runs regress on software GL (SwiftShader) on a machine with a GPU.
 1. `git fetch && git merge origin/main`, then `uv run python tools/store.py pull --web` (and `pull --dev` if you keep
    local archives), then `uv run python tools/regen.py --check`.
 2. Local quick checks only: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated
@@ -86,9 +72,8 @@ Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary ch
   churn ratchet (no worse than main) on the desktop measurement.
 - Lazy loading & platform limits: role-play phases load in order (first/late/landmarks/levels/people); every static
   file under Cloudflare Workers' 25 MiB hard cap (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`); no `.blend`
-  files or symlinks tracked in git.
-- Large binaries of 200 kB or more go to the `.gitignore` CDN block, then `tools/store.py web-scan`. The owner runs
-  `web-push` and `web-verify` before anything that needs it can land.
+  files or symlinks tracked in git. Static size/polygon budget caps were retired in 2026-12-10 (`DECISIONS.md`) in favour of runtime budgets.
+- Large binaries of 200 kB or more go to the `.gitignore` CDN block, then `tools/store.py web-scan` (and `tools/store.py web-prune` when cleaning orphaned/stale CDN assets). The owner runs `web-push` and `web-verify` (including `-y --prune` when removing deprecated assets) before anything that needs it can land.
 
 ## Rules that every change keeps
 - One definition per entity: a catalog archetype plus one model source feeds 2D, 2.5D and 3D. Renderers hold no kind

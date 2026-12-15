@@ -4,11 +4,7 @@ vnciv is a living atlas of Vietnam built only from public, cited data, plus a ro
 data into a self-guided cultural trip across the country. Two products, one world:
 
 - **2D atlas** = the all-round atlas: breadth and accuracy of sourced data, alive at every zoom.
-- **Role-play (Nhập vai)** = travel, not action: culture, food, crafts, architecture, landscapes, people. No violence,
-  no crime, original look (not a clone of any game), no teleport. Free-text chat for signed-in players only, with
-  moderation (owner 2026-12-06; see Privacy). Since 2026-12-08 the 3D mode's UI and behaviour follow the reference sim
-  the owner named; only the environment is Vietnam's. Features the reference lacks were removed (passport, travel legs,
-  notebook, quests, party, NPC talk, sounds, cloud save, …), archived in git as tag `archive/game3d-extras-2026-12`.
+- **Role-play (Nhập vai)** = 3D exploration & living-world simulation across Vietnam (`web/js/ext/game/`): walk, cycle, drive motorbikes/cars/boats, experience NPC routines, traffic, police pursuit, 115 emergency medical revival, combat/stun/knockdown, weather & co-op sync. Free-text chat for signed-in players only, with moderation (owner 2026-12-06; see Privacy). The older travel-leg/passport/quest/journal/sound/cloud-save extras from December 2026 were archived in git as tag `archive/game3d-extras-2026-12` before the living-world pillars (`#187`–`#193`) landed on `main`.
 
 Shapes of every file and API are in [DATA_CONTRACTS.md](DATA_CONTRACTS.md); this page is the map, not the reference.
 
@@ -60,21 +56,8 @@ catalog archetype (data, not code), `catalog/infer.json` holds the illustrative 
 with an id; measured beats modelled beats illustrative, and every placed thing keeps its nature), and
 `pipeline/build/osm_full.py` keeps the full-tag store the street tiles are built from.
 
-Core modules are pure (no DOM, no three.js, no unseeded randomness, no game imports), node-tested, builders in
-`pipeline/build/core_*.py`. The same branch splits `game/world.js` and `game/mode.js` by concern.
+Core modules (`web/js/core/`) are pure (no DOM, no three.js, no unseeded randomness, no game imports), node-tested, builders in `pipeline/build/core_*.py`. The world core (`util`, `roads`, `clock`, `sim`, `places`, `entities`, `life`, `rules`, `gamestate`) is merged on `main`, and `ext/game/` is split into focused modules under `systems/`, `features/`, `world/`, `social/`, `drive/`, `look/`, `mode/`.
 
-### Gaps on `main` today (closed by wt/core once merged)
-
-| Area | 2D | 3D |
-|---|---|---|
-| Roads | `ext_living_roads.py` (motorways snapped to the grid) | `game_city.py` / `game_country.py` own classes |
-| Moving things | `ext/flows`, `ext/traffic`, `ext/people` | `game/drive/traffic.js` |
-| Time | `ext/living` (seasons, growth, night) + live weather | `game/events.js` (Tết, Trung thu, storms) only |
-| Places | poi, geo, relics, wildlife, regions | `web/data/game/*`; 2D does not read `game/culture.json` |
-| Code size | — | `game/world.js` ~1.6k lines, `game/mode.js` ~1.2k lines |
-
-Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring. The 2.5D entity layer (role-play models on the
-map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DATA_CONTRACTS "2.5D entity layer").
 The intermediate 2.5D atlas is `ext/atlas25d` (a late extension): past the 2D map's old closest zoom (40 px per map unit)
 the map zooms on to 160 and tilts, over 40–100, into a plan-oblique view of the role-play's own world (the country
 stream and the street tiles, `game/stream.js`), drawn with twofive's renderer under the map's labels; one engine, two
@@ -93,7 +76,7 @@ one helper (`app.lift`, read by render/map.js `toScreen` and main.js `hitLayer`)
 | a browser regression check | `tools/regress/checks/<NNN>_<feature>.py` (`CHECKS = [...]`, helpers from `regress.common`) | `tools/regress/runner.py` (CLI `tools/regress.py "<filter>"`) |
 | a schema's field table in the docs | a `<!-- schema: <path>#<pointer> -->` / `<!-- /schema -->` pair in its own section | `tools/docs.py` |
 | a merge record | nothing | `tools/changelog.py` → CHANGELOG.md, ROADMAP "Stream merges" |
-| a large lazy binary (≥ 200 kB) | the file, then `tools/store.py web-scan` | `data/web-assets.json`; the owner uploads (`web-push`), `pull --web` restores |
+| a large lazy binary (≥ 200 kB) | the file, then `tools/store.py web-scan` (`web-prune` when retiring unused CDN files) | `data/web-assets.json`; the owner uploads (`web-push`), `pull --web` restores |
 | a role-play world system (drawn in the scene square) | `web/js/ext/game/systems/<id>.js`: `register("scene", {id, order, pause?, at?, build(w) → {update, view, setDay, dispose, …}})`; reads shared things from `w`, publishes its own there | `tools/registry.py` → `systems/index.js`; world.js runs them by order (keeps the build sequence: RNG draws, scene order) |
 | a country-layer tile system | `web/js/ext/game/systems/tile-<id>.js`: `register("tile", {id, order, init?(st), build(tile, st), dispose?(st)})` | same list; stream.js runs them per tile |
 | a role-play feature hook (HUD button, key, card action, scene events) | `web/js/ext/game/features/<id>.js`: `register("feature", {id, order, open, live, entered, used, button, act, key, exit, exited, …})`; its module a literal `import()` there | `tools/registry.py` → `features/index.js`; mode.js calls the hooks. Inside the game feature, which is itself one atlas extension (`ext/game/manifest.json`) |
@@ -183,5 +166,5 @@ player.
 - Every feature names its home: welcome card, 🎬, 📊 / place cards, 🔍, 🎮 (contextual, no menus),
   or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
 - Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).
-- Default clean: first open = the map + one card; personal features are opt-in.
+- No teleport (`game=` / deep links resume the player where they last stood). Both `app.ui.addTopButton` and `ext/game` follow one-opener rules on the top bar.
 - Effects off or reduced motion gives a still, fully informative state. Illustrative motion is labelled as such.

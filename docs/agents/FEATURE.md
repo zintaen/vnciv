@@ -20,40 +20,22 @@ Builds new features and the diversity and quality waves, while the two loop sess
 
 ## Priorities inside the feature session
 - P0: a live regression the owner reports. Revert or hotfix first, before anything else lands.
-- P1: the 2.5D atlas. P2: owner-visible 2D/3D fixes that aren't loop work (e.g. the city view on real communes).
-- P3: foundations (types, CI tests, parity gate, accuracy gate, KTX2). P4: big refactors that touch shared files
-  (GameState wiring into mode.js). These wait until P1 and the loops' mode.js work have landed.
-- Heavy-run order across the session's helpers: landing > P1 > P2 > P3 > P4. At most 3 active streams at a time (landing + 2): finish and land one before starting the next (owner, 2026-12-01: fast and finished beats many in parallel on one machine).
+- P1: 3D living world realism, desktop graphics fidelity ("real" default, WebGPU opt-in parity, smooth skeletal IK), and core foundations.
+- P2: owner-visible 2D/2.5D/3D fixes and Asset Studio (`web/dev/assets.html`) authoring workflows.
+- P3: CI speed & scoped regress shards (`tools/ci_changes.py`), parity/accuracy gates, KTX2 textures, and Cloudflare R2 asset pruning (`tools/store.py web-prune`).
+- At most 3 active streams in parallel (landing + 2): finish and land one before starting the next unless isolated by worktree and file ownership.
 
 ## Model per helper
-- Opus: design, debugging, 3D/2.5D rendering, anything that touches shared core or needs judgement.
-- Sonnet: mechanical work with clear specs: CI workflows, docs, measurement scripts, data plumbing, gate runs.
-- Haiku: lookups and file surveys.
+- Planning / complex architecture, 3D/2.5D rendering, skeletal IK & shared core: deep reasoning.
+- Execution / mechanical specs: CI workflows, docs, measurement scripts, data plumbing, gate runs.
 
-## Current plan (owner decisions)
-1. **2.5D atlas** (`wt/atlas25d`).
-   - The map stays flat up to zoom 40, then tilts into a plan-oblique view of the shared 3D world, up to zoom 160,
-     before A1.
-   - The 2D figures stay a constant on-screen size across the band.
-   - The world shows only where tiles have loaded.
-   - The memory gate is in COMMON.md.
-2. **Game-readiness.** The plan follows the architecture review (a local document, written for the owner). The
-   likely order:
-   - (a) character controller and camera;
-   - (b) separating game state from rendering, with the core moving to TypeScript;
-   - (c) asset pipeline and animated characters;
-   - (d) content authoring for quests, NPCs and dialogue.
-   Owner decisions (2026-12-01):
-   - **CSP:** allow `wasm-unsafe-eval` for self-hosted wasm only, so KTX2 texture compression (the basis transcoder
-     on our own CDN) can be turned on. No wasm from other origins.
-   - **Cloud save now** (not file export first). The rules:
-     - The save is a versioned GameState with migrations.
-     - It is encrypted on the device with a key derived from the player's PIN, and the Worker stores only ciphertext.
-     - Personal data (age, gender, appearance details) is never readable server-side.
-     - Deleting the account deletes the save.
-   - Cloud save details (owner, 2026-12-01). The opt-in box on the sign-in forms is **off by default**: explicit
-     consent, per Decree 13. The raw PIN never leaves the device. The client sends only a value derived from it (a
-     slow KDF with a per-account salt plus the server pepper), and the save key is derived on a separate path. The
-     6-digit PIN space stays a known limit, and the privacy notes must say so plainly. Branch `wt/f4-state`:
-     708dc37 (core, new files), 0076225 (wiring, to rebase after T1 and loop3d land).
-3. **Diversity and quality waves** W1–W6 in BACKLOG.md, coordinated with the loops that own the files.
+## Current state & owner decisions (landed through PR #193)
+1. **Desktop-first quality & default `"real"` look** (`DECISIONS.md` 2026-12-10): mobile 3D mode and static polygon/texture byte caps were retired. `localStorage["vnciv-game-gfx"]` defaults to `"real"` ("Chân thực") with dynamic auto-60fps/30fps idle throttling (`drs.js`, `mode.js`), optional `?gpu=webgpu` opt-in renderer (`post_webgpu.js`, `world/materials.js` WGSL-safe shaders), and `clean` ("Nhẹ") as a fallback for slow GPUs.
+2. **Living-world 3D pillars** (PRs `#187`–`#193`):
+   - Social & living simulation (`web/js/ext/game/social/`, `features/living.js`): humanoid personalities/routines, GTA-style melee combos/hit-react/knockdown/revival, 115 emergency medical response & clinic hubs, wanted heat & police pursuit/baton patrol, vehicle inertia/damage/fire/explosion & staged carjacking, and co-op living-world sync via `worker/presence.js`.
+   - Art & character pipeline (Blender 5.x `tools/blender/vnkit_c*.py`, `chars.py`, `foliage_tex.py`, `game_textures.py`, Asset Studio `web/dev/assets.html`): procedural textures, PBR trim/interior mapping, 4-set KTX2/WebP character face sheets (`f`), AO/bevel upgrades across vehicles and heritage landmarks.
+3. **2.5D atlas** (`ext/atlas25d`): landed — tilts past zoom 40 into the shared 3D world up to zoom 160 before opening 3D role-play.
+4. **Game-readiness & Security/Privacy rules** (owner decisions 2026-12-01, updated 2026-12-08):
+   - **CSP:** allow `'wasm-unsafe-eval'` for self-hosted Basis KTX2 wasm only; no wasm from other origins.
+   - **Local & Cloud Save:** unified versioned `GameState` (`web/js/core/gamestate.js`, `vnciv-save`). Cloud save (`worker/save.js`) encrypted client-side with PIN-derived key (retained in backend, UI retired 2026-12-08 per ref-sim alignment).
+5. **Diversity and quality waves W1–W6 & Pillars 1–4**: landed on `main` (`#181`, `#187`, `#191`, `#192`, `#193`). Remaining visual/accuracy polish focuses on true OSM street/sign geometry, pedestrian/bicycle/combat IK, car drivers, entity scale realism, and soft atmospheric VFX/foliage.

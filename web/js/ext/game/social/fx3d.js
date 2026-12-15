@@ -69,7 +69,11 @@ function makeChatterSprite(text) {
   return { spr, tex, mat };
 }
 
+let _starTex = null;
+const _glowTex = new Map();
+
 function makeStarTexture() {
+  if (_starTex) return _starTex;
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const ctx = c.getContext("2d");
@@ -96,10 +100,12 @@ function makeStarTexture() {
 
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
-  return fire ? (_fireTex = tex) : (_smokeTex = tex);
+  return (_starTex = tex);
 }
 
 function makeGlowDotTexture(innerRgb, midRgba) {
+  const key = `${innerRgb}|${midRgba}`;
+  if (_glowTex.has(key)) return _glowTex.get(key);
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const ctx = c.getContext("2d");
@@ -113,7 +119,8 @@ function makeGlowDotTexture(innerRgb, midRgba) {
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
-  return fire ? (_fireTex = tex) : (_smokeTex = tex);
+  _glowTex.set(key, tex);
+  return tex;
 }
 
 let _smokeTex = null, _fireTex = null;
@@ -574,10 +581,7 @@ export function createLivingFx3d(scene) {
     umbCanopyGeo.dispose();
     umbShaftGeo.dispose();
     umbShaftMat.dispose();
-    starTex?.dispose();
     starSprMat?.dispose();
-    beaconTexR?.dispose();
-    beaconTexB?.dispose();
     beaconSprMatR?.dispose();
     beaconSprMatB?.dispose();
     hatMat.dispose();

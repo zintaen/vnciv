@@ -55,8 +55,8 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: PAVE.kerb })), ground)), surfaced(flat(-3, {}, 0.45, 0.82), SURF.slab));
     const am = add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: PAVE.road(c) })), ground)), surfaced(flat(-4, {}, 0.45, 0.84), SURF.asphalt)).material;
     texUse.push([am, "asphalt", 1]); wetMats.push(am);
-    add(geo(zebras(C.lines, zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
-    add(geo(markings(C.roads, (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), ground)), flat(-6)); // (lanes and one-way from the world core)
+    add(geo(zebras(C.lines.filter((r) => r[0] < 6), zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
+    add(geo(markings(C.roads.filter((r) => r[0] < 6), (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), ground)), flat(-6)); // (lanes and one-way from the world core)
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)

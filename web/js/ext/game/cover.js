@@ -14,16 +14,16 @@ import { track, wear } from "./look/shade.js";
 
 // --- Procedural Sunwind meadow grass, wildflowers & shoreline reeds (GPU-instanced, wind-animated) -------------------
 const FLOWER_PALETTE = [
-  new Color("#fff9ea"), // white daisy
-  new Color("#f8c630"), // golden sunflower / marigold
-  new Color("#ee5b3c"), // coral poppy
-  new Color("#f288a8"), // soft lotus pink
+  new Color("#fff8e7"), // white jasmine / daisy
+  new Color("#ffcf2e"), // golden marigold / cúc vàng
+  new Color("#ff663d"), // warm coral
+  new Color("#e8488a"), // bougainvillea magenta
 ];
 const GRASS_TINTS = [
   new Color("#ffffff"),
-  new Color("#e5f2b4"),
-  new Color("#cce69e"),
-  new Color("#f4ecae"),
+  new Color("#eaf5bd"),
+  new Color("#cfe89a"),
+  new Color("#f5eeaa"),
 ];
 const REED_TINTS = [
   new Color("#ffffff"),
@@ -638,24 +638,25 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
         const inParkSpot = pH != null;
         let isBank = false;
         if (!inParkSpot) {
-          if (!wet || (gKind && gKind(x, y) === "pave")) continue;
-          if ((clearFn?.(x, y) ?? 0) <= 1.6) continue;
+          if (!wet) continue;
+          const nearPark = !!(park && (park(x + 3.5, y) != null || park(x - 3.5, y) != null || park(x, y + 3.5) != null || park(x, y - 3.5) != null));
+          if (!nearPark) continue;
           if (!(wet(x + 3.2, y) || wet(x - 3.2, y) || wet(x, y + 3.2) || wet(x, y - 3.2))) continue;
           isBank = true;
         }
         if (wet?.(x, y) || hit?.(x, y, 0.55) || occHit?.(x, y, 0.4)) continue;
         const z = surf ? surf(x, y) : (inParkSpot ? pH : 0);
         if (z == null) continue;
-        const gProb = inParkSpot ? 0.78 : 0.48;
+        const gProb = inParkSpot ? 0.84 : 0.48;
         const yaw = h2(i, j, 34) * 6.2832;
         if (u < gProb) {
-          const sc = 0.75 + h2(i, j, 35) * 0.60;
+          const sc = (inParkSpot ? 0.85 : 0.75) + h2(i, j, 35) * (inParkSpot ? 0.67 : 0.60);
           const ci = Math.floor(h2(i, j, 36) * GRASS_TINTS.length);
           pushItem(0, x, y, z, yaw, sc * (0.9 + h2(i, j, 37) * 0.25), sc, ci);
-        } else if (isBank || h2(Math.floor(x / 6), Math.floor(y / 6), 19) > 0.40) {
-          const fProb = inParkSpot ? 0.93 : 0.60;
-          if (u < fProb && h2(i, j, 38) < 0.75) {
-            const sc = 0.82 + h2(i, j, 39) * 0.45;
+        } else if (isBank || h2(Math.floor(x / 6), Math.floor(y / 6), 19) > 0.36) {
+          const fProb = inParkSpot ? 0.96 : 0.62;
+          if (u < fProb && h2(i, j, 38) < 0.78) {
+            const sc = 0.84 + h2(i, j, 39) * 0.48;
             const ci = Math.floor(h2(Math.floor(x / 8), Math.floor(y / 8), 40) * FLOWER_PALETTE.length * 0.85 + h2(i, j, 41) * FLOWER_PALETTE.length * 0.35) % FLOWER_PALETTE.length;
             pushItem(1, x, y, z, yaw, sc, sc, ci);
           }
@@ -688,6 +689,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
         const y = (j + 0.2 + h2(i, j, 52) * 0.6) * rs;
         if (x < xMin || x >= xMax || y < yMin || y >= yMax || !inSq(x, y)) continue;
         if (h2(i, j, 53) > 0.55) continue;
+        if (!park || park(x, y) == null) continue;
         if (wet(x, y) || hit?.(x, y, 0.5) || occHit?.(x, y, 0.4)) continue;
         if (gKind && gKind(x, y) === "pave") continue;
         if ((clearFn?.(x, y) ?? 9) <= 1.2) continue;

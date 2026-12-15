@@ -2,7 +2,7 @@
 // rivers, the streets (sidewalk band, kerb line, carriageway, zebras and markings) and the rail; the water's shader.
 import { DoubleSide, HalfFloatType, LinearFilter, MeshLambertMaterial, Mesh, PerspectiveCamera, Plane, PlaneGeometry, Vector2, Vector3, WebGLRenderTarget } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
-import { polygons, ribbons, zebras, markings, offsetRow, topOf } from "../geom.js";
+import { polygons, polygonBorders, ribbons, zebras, markings, offsetRow, topOf } from "../geom.js";
 import { setSky as groundSky } from "../ground.js";
 import { kitInfo } from "../assets.js";
 import { rng } from "../logic.js";
@@ -41,8 +41,12 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, surfaced(flat(-1, {}, 0.45, 0.90), SURF.grass)).material, "grass", 1]);
+    add(geo(polygonBorders(C.parks, "#c8c0b0", "#989083", 0.06, -0.32, 0.28, ground, 0.10), false), surfaced(flat(-1, {}, 0.45, 0.86), SURF.slab));
   }
-  if (C.water?.length) { const wm = add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false); wm.renderOrder = 2; waterMeshes.push(wm); }
+  if (C.water?.length) {
+    const wm = add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false); wm.renderOrder = 2; waterMeshes.push(wm);
+    if (!sea) add(geo(polygonBorders(C.water, "#b9b1a2", "#75726a", 0.135, -0.34, 0.55, ground0, 0, true), false), surfaced(flat(-1, {}, 0.48, 0.88), SURF.slab));
+  }
   if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);

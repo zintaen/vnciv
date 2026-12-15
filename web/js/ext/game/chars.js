@@ -155,7 +155,7 @@ function charMat(q, mode = "", faceSet = null) {
   m.onBeforeCompile = (s) => texPatch(s, q === "real", mode, false, faceSet);
   m.customProgramCacheKey = () => "people-" + q + mode;
   if (mode === "face") { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } // (wins the overlap band)
-  m.userData.gm = { char: { mode, tex: TEX, quality: q, ...(faceSet ? { faceTex: FACE_TEX[faceSet] } : {}) } };
+  m.userData.gm = { char: { mode, tex: TEX, quality: q, lamps: NIGHT, ...(faceSet ? { faceTex: FACE_TEX[faceSet] } : {}) } };
   return preserveGm(m);
 }
 // Shared texture uniforms (chars/tex, procedural + Blender bakes, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
@@ -184,12 +184,13 @@ vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv *
  * (head UVs: tFace / tFaceN instead of the body's skin maps). */
 function texPatch(s, full, mode = "", packed = false, faceSet = null) {
   const FT = (mode === "face" && faceSet && FACE_TEX[faceSet]) || TEX;
-  Object.assign(s.uniforms, TEX);
+  Object.assign(s.uniforms, TEX, { uLamps: NIGHT.uLamps });
   if (FT !== TEX) { s.uniforms.tFace = FT.tFace; s.uniforms.tFaceN = FT.tFaceN; s.uniforms.uFace = FT.uFace; }
   const SK = mode === "face" ? "tFace" : "tSkin", SKN = mode === "face" ? "tFaceN" : "tSkinN", ON = mode === "face" ? "uFace" : "uOn";
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + (packed ? VSH_PACKED : VSH))
     .replace("#include <begin_vertex>", `#include <begin_vertex>\n${packed ? "vMat = aTag.y; vFab = aTag.z;" : "vMat = mat; vFab = _fab;"} vUv2 = uv;`);
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FSH)
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamps;\n"}` + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
       ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 6.0) discard;" : ""}
       float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.88 : vMat < 3.5 ? 0.5 : 0.82;
@@ -222,9 +223,17 @@ function texPatch(s, full, mode = "", packed = false, faceSet = null) {
         normal = pnorm(normal, -vViewPosition, vUv2, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 1.15 : 1.05)));
       }`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (soft warm wrap lighting + rim)
-        float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
-        totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.085, 0.036, 0.024) + vec3(0.18, 0.065, 0.035) * (0.35 + 0.65 * rim)); }`);
+      { float dayK = 1.0 - 0.65 * uLamps;
+        if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (soft warm wrap lighting + rim)
+          float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
+          totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.085, 0.036, 0.024) + vec3(0.18, 0.065, 0.035) * (0.35 + 0.65 * rim)) * (0.65 + 0.35 * dayK);
+        } else if (vMat > 1.5 && vMat < 2.5) { // cloth: subtle sunlit silhouette rim separation
+          float rimC = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.8);
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.05, 0.99, 0.90) * rimC * 0.14 * dayK;
+        } else if (vMat > 2.5 && vMat < 3.5) { // hair: subtle sunlit edge sheen
+          float rimH = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.2);
+          totalEmissiveRadiance += vec3(0.14, 0.12, 0.10) * rimH * dayK;
+        } }`);
 }
 /** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, Kajiya–Kay-style highlight along the
  * strand (the tangent from the UV's v direction). */
@@ -1370,7 +1379,7 @@ function crowdMaterial() {
       .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : tint < 2.5 ? paintB : paintC;\n#endif");
   };
   crowdMat.customProgramCacheKey = () => "people-crowd-" + q;
-  crowdMat.userData.gm = { people: { tex: TEX, quality: q } }; // (the WebGPU path rebuilds it with the paints: gpu.js)
+  crowdMat.userData.gm = { people: { tex: TEX, quality: q, lamps: NIGHT } }; // (the WebGPU path rebuilds it with the paints: gpu.js)
   return preserveGm(crowdMat);
 }
 
@@ -1388,7 +1397,7 @@ function crowdSkinMaterial() {
       .replace("#include <begin_vertex>", CROWD_SKIN_V);
   };
   crowdSkinMat.customProgramCacheKey = () => "people-crowd-skin-" + q;
-  crowdSkinMat.userData.gm = { people: { poseUni: POSE_U.tPose, packed: true, tex: TEX, quality: q } };
+  crowdSkinMat.userData.gm = { people: { poseUni: POSE_U.tPose, packed: true, tex: TEX, quality: q, lamps: NIGHT } };
   return preserveGm(crowdSkinMat);
 }
 

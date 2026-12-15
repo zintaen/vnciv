@@ -1,6 +1,7 @@
 data/raw/
 data/interim/
 __pycache__/
+.env
 .venv/
 *.zip
 reference/

@@ -14,7 +14,7 @@ import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
 const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }, { w: 3.8, c: "#484a4f" }, { w: 2, c: "#b5ac98" }];
 const WATER_REFL_DUMMY = (() => { const tx = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); tx.needsUpdate = true; return tx; })();
-const GROUND = "#c9c1af", WATER = "#2d8ca8", PARK = "#76b04d", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, sunlit park greens)
+const GROUND = "#c9c1af", WATER = "#2d8ca8", PARK = "#5a9938", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, sunlit park greens)
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
 const out3 = [0, 0, 0];
 
@@ -976,7 +976,7 @@ function groundBake(C, rows, half, N) {
   const P = (px, py) => [(px + half) / m, (half - py) / m];
   const path = (row, from, close) => { x.beginPath(); for (let i = from; i + 1 < row.length; i += 2) { const [a, b] = P(row[i], row[i + 1]); if (i === from) x.moveTo(a, b); else x.lineTo(a, b); } if (close) x.closePath(); };
   const skipWater = C.base === "sea" && !C.land?.length;
-  // Pack R (buildings), G (buildings+roads+parks), B (water/land) in one canvas before a single getImageData().
+  // Pack R (buildings), G (buildings+roads), B (water/land) in one canvas before a single getImageData().
   x.globalCompositeOperation = "source-over";
   if (skipWater) {
     x.fillStyle = "#000000"; x.fillRect(0, 0, N, N);
@@ -993,7 +993,6 @@ function groundBake(C, rows, half, N) {
   x.fillStyle = x.strokeStyle = "#00ff00"; x.lineCap = x.lineJoin = "round";
   for (const row of rows) { path(row, 2, true); x.fill(); }
   for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); }
-  for (const p of C.parks || []) { path(p, 0, true); x.fill(); }
   const d = x.getImageData(0, 0, N, N).data;
   const o = new Uint16Array(N * N);
   const data = new Uint8Array(N * N * 4);
@@ -1016,7 +1015,7 @@ function groundBake(C, rows, half, N) {
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
   return tex;
 }
-const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#6ca34a") } };
+const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#559234") } };
 /**
  * A flat layer that reads the ground bake: its colour darkened by the contact shadow (ao 0..1); grass = bare ground
  * grows grass patches far from buildings and roads (a noise pattern in world space).

@@ -83,10 +83,16 @@ The role-play street tiles read a newer Geofabrik extract this way (each step's 
 3. Delete `data/interim/osmfull/streets/` (the builder's first-pass caches) and run
    `uv run --group h3 python -m pipeline.build.game_streets`. Google Open Buildings (`game_google_buildings`) changes
    only with a new version: `… osm_full fetch_google` re-streams the tiles that are not in `data/raw/big/game_google_buildings/`.
-   Mapillary's map features (`mapillary_points`, optional): `… osm_full fetch_mapillary` (4 workers) reads the client
-   token from `~/.config/vnciv/mapillary_token` (chmod 600) or `$MAPILLARY_TOKEN` (never printed or committed; no
-   token: skipped with a message) and caches each street tile in `data/raw/big/mapillary_points/` (a rerun fetches only
-   the missing tiles); the next `game_streets` build draws them where OpenStreetMap has none (osm_map.json `mapillary`).
+   Mapillary traffic-sign detections (`mapillary_points`, optional, ODbL 1.0): `… osm_full fetch_mapillary`
+   reads the client token from `~/.config/vnciv/mapillary_token` (chmod 600) or `$MAPILLARY_TOKEN` (never printed or
+   committed; no token: skipped with a message). Default `--scope nationwide` intersects z8 `mly1_public` coverage with
+   Vietnam OSM tiles and fetches only covered z14 `mly_map_feature_traffic_sign` tiles (`--workers 6`, `--rps 10.0`,
+   decodes points into JSON in `data/raw/big/mapillary_points/z14_*.json` without saving raw `.mvt` tiles); city/province
+   Graph API scopes (`--scope urban|scene|province|all --cities hn,dn,hcm`) remain available too. Reruns resume only
+   missing tiles. Then run `uv run --group h3 python -m pipeline.build.mapillary_signs` to write the separate,
+   publicly downloadable ODbL 1.0 layer (`web/data/game/mapillary-signs.json` index + gzipped spatial GeoJSON shards in
+   `web/data/game/mapillary-signs/*.geojson.gz`, displayed alongside OSM in 3D scenes and street tiles) and
+   `uv run python tools/regen.py` to refresh `sources.json`, `data-licences.json`, and i18n.
 
 ### NSO monthly report (`nso_monthly_2026`: lenses growth_2026, industry_jobs_2026)
 

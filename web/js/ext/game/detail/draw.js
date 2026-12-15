@@ -23,6 +23,7 @@ import { SURF, surfaced } from "../lmdraw.js";
 import { occupancy, SIG_R } from "../world/place.js";
 import { headState, zebraHead } from "../world/heads.js";
 import { signSpots } from "../world/spots.js";
+import { ensureMapillaryForTile, loadMapillarySigns, mapillaryTileSpots } from "../world/mapillary.js";
 import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { buildBuildings } from "./worker.js";
@@ -51,9 +52,16 @@ const ROWS_PER_SLICE = 100; // buildings in the first geom.js call (a step; then
 export function createDetail(o) {
   const R = RANGE, root = new Group();
   root.name = "street detail"; o.root.add(root);
-  let manP = null, dead = false, busy = false, last = null, frameKey = "", pumping = false;
+  let manP = null, dead = false, busy = false, last = null, frameKey = "", pumping = false, mlyLayer = null;
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, fa, gen, born, died, shown, sim, drive, grid}
-  const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
+  const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, mapillary: 0, steps: {} };
+  loadMapillarySigns().then((layer) => {
+    if (dead || !layer || (!layer.features.length && !layer.shards?.length)) return;
+    mlyLayer = layer;
+    for (const e of tiles.values()) {
+      if (e.plan?.signs) { e.plan.signs = null; if (e.L) delete e.L.signs; }
+    }
+  }).catch(() => {});
   // shared textures and one shared static material set across all street tiles (no fragment discard so SwiftShader keeps Early-Z)
   const px = o.lodTier?.() === "clean" ? 64 : 128;
   const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => cachedFacade(o.renderer, k, px, s));
@@ -572,6 +580,7 @@ export function createDetail(o) {
       if (k === "signs" && e.born) e.plan.signs ??= tileSigns(e, f);
       if (!e.born || !e.plan[k]?.length) continue;
       const L = (e.L ??= {})[k] ??= toScene(e, e.plan[k], f);
+      if (k === "signs" && o.onMapillary && L.some((q) => q.mapillary)) o.onMapillary(mlyLayer);
       for (const q of L) if (Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) out.push(q);
     }
     return out;
@@ -588,11 +597,27 @@ export function createDetail(o) {
     e.grid ??= polyGrid(e.plan.all, 2);
     e.wet ??= [polyGrid(e.plan.water || []), segGrid((e.plan.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2)];
     const sp = { road, clear: (x, y, l) => road.clear(x, y, l), hit: (x, y, r) => e.grid.touch(x, y, r), wet: (x, y) => e.wet[0].inside(x, y) >= 0 || e.wet[1].clear(x, y, 1) < 0 };
-    return signSpots(core, sp).filter((q) => {
+    const base = signSpots(core, sp).filter((q) => {
       if (Math.abs(q.x) > e.H || Math.abs(q.y) > e.H) return false;
       const [sx, sy] = f.toL(q.x + e.ox, q.y + e.oy);
       return Math.max(Math.abs(sx), Math.abs(sy)) > hl;
     });
+    if (!mlyLayer) return base;
+    if (mlyLayer.shards?.length) {
+      ensureMapillaryForTile(mlyLayer, e).then((added) => {
+        if (!dead && added > 0 && tiles.get(e.key) === e) {
+          e.plan.signs = null;
+          if (e.L) delete e.L.signs;
+        }
+      }).catch(() => {});
+    }
+    if (!mlyLayer.features.length) return base;
+    const { spots: ms, dropIndices } = mapillaryTileSpots(mlyLayer, e, sp, base, f, hl);
+    if (!ms.length) return base;
+    stats.mapillary += ms.length - (e.mlyN || 0);
+    e.mlyN = ms.length;
+    o.onMapillary?.(mlyLayer);
+    return base.filter((_, i) => !dropIndices.has(i)).concat(ms);
   }
   /** The traffic lights (tiles.js plan heads, world/heads.js: their phase is the tile sim's own, headState), the
    *  street-name plates and QCVN 41 signs (world/spots.js: world/signs.js draws them with the square's own) and the

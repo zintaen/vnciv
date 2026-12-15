@@ -11,6 +11,7 @@
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
 import { signSpots } from "./spots.js";
+import { mapillarySceneSpots } from "./mapillary.js";
 
 export const SIGN_R = 140, TEXT = { n: 16, r: 70 }, CACHE = 48;
 const KERB = 1.0; // m past the carriageway's edge (the sidewalk band starts 0.35 m out)
@@ -67,7 +68,7 @@ const split = (t) => { const w = t.split(" "), k = Math.ceil(w.length / 2); retu
  */
 export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null } = {}) {
   const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = SIGN_R, T = TEXT;
-  const tex = new Map(), quads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0 };
+  const tex = new Map(), quads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0, mapillary: 0 };
   let asked = false;
   const texOf = (face, w, h) => {
     const key = `${face}|${w}x${h}`;
@@ -125,11 +126,20 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     for (let i = faceN; i < quads.length; i++) quads[i].grp.removeFromParent();
     stats.faces = faceN;
   }
+  function addMapillary(layer, C, space) {
+    const base = spots.filter((s) => !s.mapillary);
+    const { spots: added, dropIndices } = mapillarySceneSpots(layer, C, space, base);
+    const kept = base.filter((_, i) => !dropIndices.has(i));
+    spots.splice(0, spots.length, ...kept, ...added);
+    stats.spots = spots.length;
+    stats.mapillary = added.length;
+    return added.length;
+  }
   function dispose() {
     for (const q of quads) { q.grp.removeFromParent(); q.mesh.material.dispose(); }
     for (const t of tex.values()) t.dispose();
     for (const g of geos.values()) g.dispose();
     tex.clear(); quads.length = 0;
   }
-  return { relay, dispose, stats, spots };
+  return { relay, addMapillary, dispose, stats, spots };
 }

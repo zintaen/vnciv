@@ -69,6 +69,9 @@ html.no-motion .gm-set input[type=checkbox], html.no-motion .gm-set input[type=c
 .gm-setfoot .gm-btn[hidden] { display: none; }
 .gm-note { position: absolute; right: 8px; bottom: calc(2px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 16px); margin: 0; font: 400 10px var(--sans, system-ui); color: var(--hud-ink); opacity: .55; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; }
 .gm-note a { color: inherit; }
+.mly-credit { display: inline-flex; align-items: center; gap: 3px; vertical-align: bottom; }
+.mly-logo { width: 11px; height: 11px; flex: none; display: inline-block; }
+@media (max-width: 440px) { .gm-note:has(.mly-credit) { font-size: 9px; } .gm-note:has(.mly-credit) .mly-logo { width: 10px; height: 10px; } }
 .gm-notesrc { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .gm-srclist { position: absolute; right: 8px; bottom: 22px; z-index: 5; width: min(340px, calc(100% - 16px)); max-height: 50%; overflow: auto; padding: 12px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--hud-ink); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font: 300 12px var(--sans, system-ui); }
 .gm-srclist[hidden] { display: none; }

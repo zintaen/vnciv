@@ -12,6 +12,7 @@ for display alongside OpenStreetMap data.
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import json
 import math
 import re
@@ -24,9 +25,14 @@ from .game_city import OCCUPIED
 from .osm_full import MLY, STORE
 
 OUT = ROOT / "web" / "data" / "game" / "mapillary-signs.json"
+SHARDS_DIR = ROOT / "web" / "data" / "game" / "mapillary-signs"
 MANIFEST = ROOT / "web" / "data" / "game" / "manifest.json"
 M_PER_DEG_LAT = 111_320.0
 CELL_DEG = 0.0002  # ~22 m spatial hash bucket
+SHARD_THRESHOLD = 4000
+MAX_SHARD_FEATS = 12000
+MAX_SHARD_DEPTH = 11
+VN_QUAD_BOUNDS = (102.0, 8.0, 118.0, 24.0)
 WARN_BYTES = 20 * 1024 * 1024  # warn before approaching Cloudflare Workers' 25 MiB cap
 _SPEED_RE = re.compile(r"^regulatory--maximum-speed-limit-(\d+)\b")
 _PRIMARY_CITIES = ("hn", "dn", "hcm")
@@ -240,10 +246,47 @@ def _load_raw_rows(raw_dir: Path) -> list:
     return rows
 
 
+def _split_quad(box, items, max_n=MAX_SHARD_FEATS, depth=0, max_depth=MAX_SHARD_DEPTH, path=""):
+    """Deterministically partition features into spatial quadtree leaves bounded by <= max_n features."""
+    if not items:
+        return []
+    if len(items) <= max_n or depth >= max_depth:
+        lons = [f["geometry"]["coordinates"][0] for f in items]
+        lats = [f["geometry"]["coordinates"][1] for f in items]
+        tight = [round(min(lons), 5), round(min(lats), 5), round(max(lons), 5), round(max(lats), 5)]
+        return [(f"q{path or '0'}", tight, items)]
+    x0, y0, x1, y1 = box
+    mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+    qs = [
+        ([], (x0, y0, mx, my), "0"),
+        ([], (mx, y0, x1, my), "1"),
+        ([], (x0, my, mx, y1), "2"),
+        ([], (mx, my, x1, y1), "3"),
+    ]
+    for f in items:
+        lon, lat = f["geometry"]["coordinates"]
+        idx = (1 if lon >= mx else 0) + (2 if lat >= my else 0)
+        qs[idx][0].append(f)
+    out = []
+    for sub, sb, ch in qs:
+        if sub:
+            out.extend(_split_quad(sb, sub, max_n=max_n, depth=depth + 1, max_depth=max_depth, path=path + ch))
+    return out
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+
+
 def build(raw_dir: Path = MLY, out_path: Path = OUT, store_path: Path = STORE,
-          manifest_path: Path = MANIFEST) -> dict:
-    """Build web/data/game/mapillary-signs.json from cached Mapillary tile files."""
+          manifest_path: Path = MANIFEST, shards_dir: Path | None = None,
+          shard_threshold: int = SHARD_THRESHOLD) -> dict:
+    """Build web/data/game/mapillary-signs.json (and .geojson.gz spatial shards when > shard_threshold)."""
     raw_dir, out_path = Path(raw_dir), Path(out_path)
+    sdir = Path(shards_dir) if shards_dir is not None else out_path.with_suffix("")
     cities_meta = []
     if Path(manifest_path).exists():
         cities_meta = json.loads(Path(manifest_path).read_text(encoding="utf-8")).get("cities", [])
@@ -251,10 +294,11 @@ def build(raw_dir: Path = MLY, out_path: Path = OUT, store_path: Path = STORE,
     osm_signs = load_osm_signs(store_path) if raw_rows else ()
     features = build_features(raw_rows, osm_signs=osm_signs, cities_meta=cities_meta)
     cities = sorted({f["properties"]["city"] for f in features})
-    doc = {
+    built = dt.date.today().isoformat()
+    common = {
         "type": "FeatureCollection",
-        "version": 1,
-        "built": dt.date.today().isoformat(),
+        "version": 2,
+        "built": built,
         "sources": ["mapillary_points"],
         "license": "ODbL 1.0",
         "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
@@ -266,19 +310,58 @@ def build(raw_dir: Path = MLY, out_path: Path = OUT, store_path: Path = STORE,
             "not Mapillary photos or tiles). Displayed alongside OpenStreetMap data; OpenStreetMap-mapped signs win "
             "within 10 m."
         ),
-        "cities": cities,
-        "count": len(features),
-        "features": features,
     }
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
-    tmp = out_path.with_suffix(".part")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(out_path)
-    size = out_path.stat().st_size
-    if size > WARN_BYTES:
-        print(f"    WARNING: {out_path} is {size / (1 << 20):.1f} MiB (approaching 25 MiB Cloudflare limit)", flush=True)
-    print(f"    mapillary_signs: {len(features):,} signs across {cities or ['none']} → {out_path}", flush=True)
+
+    if len(features) <= shard_threshold:
+        if sdir.exists():
+            for stale in sdir.glob("*.geojson.gz"):
+                stale.unlink()
+        doc = {**common, "cities": cities, "count": len(features), "features": features}
+        raw_bytes = (json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+        _atomic_write_bytes(out_path, raw_bytes)
+        if len(raw_bytes) > WARN_BYTES:
+            print(f"    WARNING: {out_path} is {len(raw_bytes) / (1 << 20):.1f} MiB (approaching 25 MiB Cloudflare limit)",
+                  flush=True)
+        print(f"    mapillary_signs: {len(features):,} signs across {cities or ['none']} → {out_path}", flush=True)
+        return doc
+
+    sdir.mkdir(parents=True, exist_ok=True)
+    leaves = _split_quad(VN_QUAD_BOUNDS, features)
+    keep_names = set()
+    shards = []
+    tot_gz = 0
+    max_gz = 0
+    for sid, bounds, lf in leaves:
+        fname = f"{sid}.geojson.gz"
+        keep_names.add(fname)
+        sdoc = {
+            **common,
+            "shard": sid,
+            "bounds": bounds,
+            "count": len(lf),
+            "features": lf,
+        }
+        sbytes = (json.dumps(sdoc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+        gz_bytes = gzip.compress(sbytes, compresslevel=6, mtime=0)
+        _atomic_write_bytes(sdir / fname, gz_bytes)
+        shards.append({
+            "id": sid,
+            "file": f"{sdir.name}/{fname}",
+            "bounds": bounds,
+            "count": len(lf),
+            "bytes": len(gz_bytes),
+        })
+        tot_gz += len(gz_bytes)
+        if len(gz_bytes) > max_gz:
+            max_gz = len(gz_bytes)
+    for stale in sdir.glob("*.geojson.gz"):
+        if stale.name not in keep_names:
+            stale.unlink()
+    shards.sort(key=lambda s: s["id"])
+    doc = {**common, "cities": cities, "count": len(features), "shards": shards, "features": []}
+    _atomic_write_bytes(out_path, (json.dumps(doc, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8"))
+    print(f"    mapillary_signs: {len(features):,} signs across {len(cities)} areas in {len(shards)} shards "
+          f"({tot_gz / (1 << 20):.2f} MiB gz total, max {max_gz / 1024:.0f} KiB) → {out_path}", flush=True)
     return doc
 
 

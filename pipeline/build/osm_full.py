@@ -596,6 +596,8 @@ def fetch_google():
 MLY = RAW / "big" / "mapillary_points"
 MLY_TOKEN_FILE = "~/.config/vnciv/mapillary_token"
 MLY_API = "https://graph.mapillary.com/map_features"
+MLY_TILES_API = "https://tiles.mapillary.com/maps/vtp/mly_map_feature_traffic_sign/2/14"
+MLY_COV_API = "https://tiles.mapillary.com/maps/vtp/mly1_public/2/8"
 MLY_DEFAULT_CITIES = ("hn", "dn", "hcm")
 MLY_CITY_PROVS = {"hn": "VN01", "dn": "VN48", "hcm": "VN79"}
 MLY_SCENE_R_M = 6000
@@ -842,8 +844,15 @@ def _mly_tile(tx, ty, token, limiter=None, out_dir=MLY, opener=None):
 
 
 def fetch_mapillary(workers=2, cities=MLY_DEFAULT_CITIES, scope="urban", rps=2.0, limit=None):
-    """Map features (traffic signs) over target cities' street tiles, cached per tile (a rerun resumes).
-    Respects rate limits and starts with Hà Nội, Đà Nẵng, Hồ Chí Minh City by default. Skipped without a token."""
+    """Map features (traffic signs) cached per tile (a rerun resumes).
+    scope='nationwide' uses coverage-guided z14 vector tiles across all of Vietnam;
+    city/province scopes use Graph API boxes starting with Hà Nội, Đà Nẵng, Hồ Chí Minh City."""
+    if scope == "nationwide":
+        return fetch_mapillary_nationwide(
+            workers=6 if workers is None else workers,
+            rps=10.0 if rps is None else rps,
+            limit=limit,
+        )
     from concurrent.futures import ThreadPoolExecutor
     token = mly_token()
     if not token:
@@ -857,9 +866,9 @@ def fetch_mapillary(workers=2, cities=MLY_DEFAULT_CITIES, scope="urban", rps=2.0
     tiles = mly_tiles(cities=cities, scope=scope)
     if limit is not None:
         tiles = tiles[:max(0, int(limit))]
-    limiter = _RateLimiter(rps=rps)
+    limiter = _RateLimiter(rps=2.0 if rps is None else rps)
     n = got = skipped = 0
-    with ThreadPoolExecutor(max_workers=max(1, int(workers))) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, int(2 if workers is None else workers))) as pool:
         for tx, ty, k in pool.map(lambda xy: _mly_tile(xy[0], xy[1], token, limiter=limiter), tiles):
             n += 1
             if k < 0:
@@ -869,9 +878,346 @@ def fetch_mapillary(workers=2, cities=MLY_DEFAULT_CITIES, scope="urban", rps=2.0
             if n % 100 == 0 or n == len(tiles):
                 print(f"    Mapillary ({','.join(cities) or 'all'}/{scope}): {n:,} / {len(tiles):,} tiles "
                       f"({skipped:,} cached), {got:,} new features", flush=True)
-    (MLY / "manifest.json").write_text(json.dumps(dict(
-        retrieved=time.strftime("%Y-%m-%d"), cities=cities, scope=scope, tiles=n, tiles_cached=skipped,
-        features_new=got, endpoint=MLY_API, fields="object_value, geometry, last_seen_at")) + "\n")
+    (MLY / "manifest.json").write_text(json.dumps({
+        f"mapillary_points/{','.join(cities) or 'all'}_{scope}": dict(
+            url=MLY_API, retrieved=time.strftime("%Y-%m-%d"), cities=cities, scope=scope,
+            tiles=n, tiles_cached=skipped, features_new=got, fields="object_value, geometry, last_seen_at")
+    }, indent=1) + "\n")
+
+
+# --- Nationwide traffic-sign vector tiles (z8 coverage -> z14 traffic_sign MVT, zero deps) ----------------------
+def _mvt_varint(b, i):
+    v = s = 0
+    while True:
+        c = b[i]
+        i += 1
+        v |= (c & 0x7F) << s
+        if not (c & 0x80):
+            return v, i
+        s += 7
+
+
+def _mvt_zigzag(n):
+    return (n >> 1) ^ -(n & 1)
+
+
+def _mvt_skip(b, i, wt):
+    if wt == 0:
+        _, i = _mvt_varint(b, i)
+    elif wt == 1:
+        i += 8
+    elif wt == 2:
+        ln, i = _mvt_varint(b, i)
+        i += ln
+    elif wt == 5:
+        i += 4
+    return i
+
+
+def _decode_mvt_layers(raw):
+    """Decode Mapbox Vector Tile protobuf (optionally gzip-compressed) -> {name: (extent, keys, vals, [feat_bytes])}."""
+    import gzip
+    import struct
+    if not raw:
+        return {}
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    layers = {}
+    i, n = 0, len(raw)
+    while i < n:
+        tag, i = _mvt_varint(raw, i)
+        fn, wt = tag >> 3, tag & 7
+        if fn == 3 and wt == 2:
+            ln, i = _mvt_varint(raw, i)
+            buf = raw[i:i + ln]
+            i += ln
+            name, ext, keys, vals, feats = "", 4096, [], [], []
+            j, m = 0, len(buf)
+            while j < m:
+                t2, j = _mvt_varint(buf, j)
+                f2, w2 = t2 >> 3, t2 & 7
+                if w2 == 0:
+                    v, j = _mvt_varint(buf, j)
+                    if f2 == 5:
+                        ext = v
+                elif w2 == 2:
+                    l2, j = _mvt_varint(buf, j)
+                    sub = buf[j:j + l2]
+                    j += l2
+                    if f2 == 1:
+                        name = sub.decode("utf-8", "replace")
+                    elif f2 == 3:
+                        keys.append(sub.decode("utf-8", "replace"))
+                    elif f2 == 4:
+                        k, p, val = 0, len(sub), None
+                        while k < p:
+                            t3, k = _mvt_varint(sub, k)
+                            f3, w3 = t3 >> 3, t3 & 7
+                            if f3 == 1 and w3 == 2:
+                                l3, k = _mvt_varint(sub, k)
+                                val = sub[k:k + l3].decode("utf-8", "replace")
+                                k += l3
+                            elif w3 == 0:
+                                v3, k = _mvt_varint(sub, k)
+                                val = _mvt_zigzag(v3) if f3 == 6 else (bool(v3) if f3 == 7 else v3)
+                            elif w3 == 1:
+                                val = struct.unpack("<d", sub[k:k + 8])[0]
+                                k += 8
+                            elif w3 == 5:
+                                val = struct.unpack("<f", sub[k:k + 4])[0]
+                                k += 4
+                            else:
+                                k = _mvt_skip(sub, k, w3)
+                        vals.append(val)
+                    elif f2 == 2:
+                        feats.append(sub)
+                else:
+                    j = _mvt_skip(buf, j, w2)
+            layers[name] = (ext, keys, vals, feats)
+        else:
+            i = _mvt_skip(raw, i, wt)
+    return layers
+
+
+def _mvt_feature(sub):
+    """Parse one MVT Feature -> (gtype, tags_list, geom_list)."""
+    j, m = 0, len(sub)
+    tags, geom, gtype = [], [], 0
+    while j < m:
+        t2, j = _mvt_varint(sub, j)
+        f2, w2 = t2 >> 3, t2 & 7
+        if f2 == 3 and w2 == 0:
+            gtype, j = _mvt_varint(sub, j)
+        elif w2 == 2 and f2 in (2, 4):
+            l2, j = _mvt_varint(sub, j)
+            end = j + l2
+            arr = tags if f2 == 2 else geom
+            while j < end:
+                v, j = _mvt_varint(sub, j)
+                arr.append(v)
+        else:
+            j = _mvt_skip(sub, j, w2)
+    return gtype, tags, geom
+
+
+def _mvt_points_ll(raw, z, tx, ty, layer="traffic_sign"):
+    """Decode Point/MultiPoint features from MVT `layer` -> [(lon, lat, props), ...]."""
+    layers = _decode_mvt_layers(raw)
+    info = layers.get(layer)
+    if not info:
+        return []
+    ext, keys, vals, feats = info
+    n = float(1 << z)
+    out = []
+    for sub in feats:
+        gtype, tags, geom = _mvt_feature(sub)
+        if gtype != 1 or not geom:
+            continue
+        props = {keys[tags[k]]: vals[tags[k + 1]]
+                 for k in range(0, len(tags) - 1, 2)
+                 if tags[k] < len(keys) and tags[k + 1] < len(vals)}
+        k = cx = cy = 0
+        while k < len(geom):
+            cmd_int = geom[k]
+            k += 1
+            cmd, cnt = cmd_int & 7, cmd_int >> 3
+            if cmd == 1:
+                for _ in range(cnt):
+                    if k + 1 >= len(geom):
+                        break
+                    cx += _mvt_zigzag(geom[k])
+                    cy += _mvt_zigzag(geom[k + 1])
+                    k += 2
+                    if 0 <= cx <= ext and 0 <= cy <= ext:
+                        lon = (tx + cx / ext) / n * 360.0 - 180.0
+                        lat = math.degrees(math.atan(math.sinh(math.pi * (1.0 - 2.0 * (ty + cy / ext) / n))))
+                        out.append((lon, lat, props))
+            elif cmd == 2:
+                k += 2 * cnt
+    return out
+
+
+def _mvt_z14_coverage(raw, z, tx, ty):
+    """Extract covered z14 Web Mercator tile coordinates (tx14, ty14) from a lower-zoom coverage MVT."""
+    layers = _decode_mvt_layers(raw)
+    if not layers:
+        return set()
+    scale = float(1 << (14 - z))
+    out = set()
+    for ext, _, _, feats in layers.values():
+        for sub in feats:
+            _, _, geom = _mvt_feature(sub)
+            k = cx = cy = 0
+            prev = None
+            while k < len(geom):
+                cmd_int = geom[k]
+                k += 1
+                cmd, cnt = cmd_int & 7, cmd_int >> 3
+                if cmd in (1, 2):
+                    for _ in range(cnt):
+                        if k + 1 >= len(geom):
+                            break
+                        cx += _mvt_zigzag(geom[k])
+                        cy += _mvt_zigzag(geom[k + 1])
+                        k += 2
+                        gx = tx * scale + cx * scale / ext
+                        gy = ty * scale + cy * scale / ext
+                        if cmd == 2 and prev is not None:
+                            steps = max(1, int(math.hypot(gx - prev[0], gy - prev[1]) * 2))
+                            for st in range(steps + 1):
+                                u = st / steps
+                                out.add((int(prev[0] + (gx - prev[0]) * u), int(prev[1] + (gy - prev[1]) * u)))
+                        else:
+                            out.add((int(gx), int(gy)))
+                        prev = (gx, gy)
+                elif cmd == 7:
+                    prev = None
+    return out
+
+
+def _ll_to_merc(lon, lat, z):
+    n = 1 << z
+    lat = max(-85.05112878, min(85.05112878, float(lat)))
+    tx = max(0, min(n - 1, int((float(lon) + 180.0) / 360.0 * n)))
+    r = math.radians(lat)
+    ty = max(0, min(n - 1, int((1.0 - math.asinh(math.tan(r)) / math.pi) / 2.0 * n)))
+    return tx, ty
+
+
+def mly_vn_z14_tiles(store_path=STORE):
+    """Distinct z14 and z8 Web Mercator tiles covering OSM features in Vietnam (excluding occupied Hoàng Sa)."""
+    from pathlib import Path
+    store_path = Path(store_path)
+    if not store_path.exists():
+        raise FileNotFoundError(f"Missing {store_path} for nationwide Mapillary coverage discovery")
+    db = sqlite3.connect(f"file:{store_path}?mode=ro", uri=True)
+    try:
+        rows = db.execute(
+            "SELECT DISTINCT CAST(floor(lon*100) AS INT), CAST(floor(lat*100) AS INT) FROM feat "
+            "WHERE NOT (lon BETWEEN 111.0 AND 113.0 AND lat BETWEEN 15.5 AND 17.3)"
+        ).fetchall()
+    finally:
+        db.close()
+    vn_z14, vn_z8 = set(), set()
+    for a, b in rows:
+        tx14, ty14 = _ll_to_merc((a + 0.5) / 100.0, (b + 0.5) / 100.0, 14)
+        vn_z14.add((tx14, ty14))
+        vn_z8.add((tx14 >> 6, ty14 >> 6))
+    return vn_z14, vn_z8
+
+
+def _mly_fetch_bytes(url_no_token, token, label, limiter=None, opener=None, timeout=30):
+    """Fetch binary Mapillary endpoint safely (retries 429/5xx, treats 204/404 as empty, never leaks token)."""
+    import random
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    sep = "&" if "?" in url_no_token else "?"
+    full_url = f"{url_no_token}{sep}{urllib.parse.urlencode(dict(access_token=token))}"
+    open_fn = opener or urllib.request.urlopen
+    for k in range(6):
+        if limiter is not None:
+            limiter.wait()
+        try:
+            resp = open_fn(full_url, timeout=timeout)
+            try:
+                return resp.read()
+            finally:
+                if hasattr(resp, "close"):
+                    resp.close()
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise RuntimeError(f"Mapillary: authentication failed (HTTP {e.code}) — check {MLY_TOKEN_FILE}") from None
+            if e.code in (204, 404):
+                return b""
+            if e.code == 429:
+                if k == 5:
+                    raise RuntimeError(f"Mapillary {label}: HTTP 429") from None
+                delay = _retry_after(getattr(e, "headers", None), min(120.0, 5.0 * (2 ** k))) + random.uniform(0.1, 0.4)
+                if limiter is not None:
+                    limiter.backoff(delay)
+                else:
+                    time.sleep(delay)
+                continue
+            if e.code in (500, 502, 503, 504) and k < 5:
+                time.sleep(min(60.0, float(2 ** k)) + random.uniform(0.05, 0.25))
+                continue
+            raise RuntimeError(f"Mapillary {label}: HTTP {e.code}") from None
+        except Exception as e:
+            if k == 5:
+                raise RuntimeError(f"Mapillary {label}: {type(e).__name__}") from None
+            time.sleep(min(60.0, float(2 ** k)))
+    return b""
+
+
+def mly_coverage_z14(token, vn_z14, vn_z8, limiter=None, opener=None):
+    """Fetch z8 mly1_public coverage tiles and intersect with vn_z14 -> sorted [(tx14, ty14), ...]."""
+    cov_z14 = set()
+    for tx8, ty8 in sorted(vn_z8):
+        raw = _mly_fetch_bytes(f"{MLY_COV_API}/{tx8}/{ty8}", token, f"coverage z8 {tx8}/{ty8}",
+                               limiter=limiter, opener=opener, timeout=30)
+        if raw:
+            cov_z14 |= _mvt_z14_coverage(raw, 8, tx8, ty8)
+    return sorted(vn_z14 & cov_z14)
+
+
+def _mly_vtp_tile(tx14, ty14, token, limiter=None, out_dir=MLY, opener=None):
+    """One z14 traffic_sign vector tile -> data/raw/big/mapillary_points/z14_<tx>_<ty>.json
+    holding [[object_value, lon, lat, last_seen_at]]. Never writes raw MVT to disk."""
+    from pathlib import Path
+    out_dir = Path(out_dir)
+    out = out_dir / f"z14_{tx14}_{ty14}.json"
+    if out.exists():
+        return tx14, ty14, -1
+    out_dir.mkdir(parents=True, exist_ok=True)
+    raw = _mly_fetch_bytes(f"{MLY_TILES_API}/{tx14}/{ty14}", token, f"tile z14 {tx14}/{ty14}",
+                           limiter=limiter, opener=opener, timeout=30)
+    rows = []
+    if raw:
+        for lon, lat, props in _mvt_points_ll(raw, 14, tx14, ty14, layer="traffic_sign"):
+            if 111.0 <= lon <= 113.0 and 15.5 <= lat <= 17.3:
+                continue
+            rows.append([props.get("value"), round(lon, 7), round(lat, 7), props.get("last_seen_at")])
+    tmp = out.with_suffix(".part")
+    tmp.write_text(json.dumps(rows))
+    tmp.replace(out)
+    return tx14, ty14, len(rows)
+
+
+def fetch_mapillary_nationwide(workers=6, rps=10.0, limit=None, out_dir=MLY, store_path=STORE):
+    """Nationwide Vietnam Mapillary traffic signs via coverage-guided z14 vector tiles (~7,075 tiles vs 289k)."""
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    token = mly_token()
+    if not token:
+        print(f"    Mapillary: no token ({MLY_TOKEN_FILE} or $MAPILLARY_TOKEN): skipped", flush=True)
+        return
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    vn_z14, vn_z8 = mly_vn_z14_tiles(store_path=store_path)
+    limiter = _RateLimiter(rps=rps)
+    tiles = mly_coverage_z14(token, vn_z14, vn_z8, limiter=limiter)
+    print(f"    Mapillary (nationwide): {len(vn_z8)} z8 coverage blocks -> {len(tiles):,} covered z14 tiles "
+          f"(from {len(vn_z14):,} Vietnam OSM z14)", flush=True)
+    if limit is not None:
+        tiles = tiles[:max(0, int(limit))]
+    n = got = skipped = 0
+    with ThreadPoolExecutor(max_workers=max(1, int(workers))) as pool:
+        for tx14, ty14, k in pool.map(lambda xy: _mly_vtp_tile(xy[0], xy[1], token, limiter=limiter, out_dir=out_dir), tiles):
+            n += 1
+            if k < 0:
+                skipped += 1
+            else:
+                got += k
+            if n % 250 == 0 or n == len(tiles):
+                print(f"    Mapillary (nationwide): {n:,} / {len(tiles):,} z14 tiles "
+                      f"({skipped:,} cached), {got:,} new signs", flush=True)
+    (out_dir / "manifest.json").write_text(json.dumps({
+        "mapillary_points/nationwide": dict(
+            url=MLY_TILES_API, retrieved=time.strftime("%Y-%m-%d"), scope="nationwide",
+            source_api="mly_map_feature_traffic_sign/2/14", coverage_z8=len(vn_z8),
+            tiles=n, tiles_cached=skipped, features_new=got, fields="value, geometry, last_seen_at")
+    }, indent=1) + "\n")
 
 
 def _prefix(table, v):
@@ -924,9 +1270,9 @@ if __name__ == "__main__":
         import argparse
         ap = argparse.ArgumentParser(prog="python -m pipeline.build.osm_full fetch_mapillary")
         ap.add_argument("--cities", default=",".join(MLY_DEFAULT_CITIES))
-        ap.add_argument("--scope", choices=("scene", "urban", "province", "all"), default="urban")
-        ap.add_argument("--workers", type=int, default=2)
-        ap.add_argument("--rps", type=float, default=2.0)
+        ap.add_argument("--scope", choices=("nationwide", "scene", "urban", "province", "all"), default="nationwide")
+        ap.add_argument("--workers", type=int, default=None)
+        ap.add_argument("--rps", type=float, default=None)
         ap.add_argument("--limit", type=int, default=None)
         args = ap.parse_args(sys.argv[2:])
         fetch_mapillary(workers=args.workers, cities=[c.strip() for c in args.cities.split(",") if c.strip()],

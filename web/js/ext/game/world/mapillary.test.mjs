@@ -1,10 +1,13 @@
 // node web/js/ext/game/world/mapillary.test.mjs — separate ODbL Mapillary traffic-sign layer: loading,
 // z12 tile indexing, kerb placement (OSM wins, inferred signs replaced, buildings/water avoided), Section 11 credit.
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import {
   configure,
   reset,
   loadMapillarySigns,
+  ensureMapillaryForScene,
+  ensureMapillaryForTile,
   mapillarySceneSpots,
   mapillaryTileSpots,
   mapillaryCreditHtml,
@@ -125,6 +128,79 @@ const toLonLat = (x, y) => [ORIGIN.lon + x / KX, ORIGIN.lat + y / KY];
   assert.ok(html.includes("<svg") && html.includes("mly-logo"));
   assert.ok(html.includes("Traffic sign data: Mapillary"));
   assert.ok(!/OpenStreetMap/i.test(html), "Mapillary credit kept separate from OSM");
+}
+
+// 5. Sharded .geojson.gz lazy loading: ensureMapillaryForScene & ensureMapillaryForTile fetch only overlapping shards
+{
+  const hnPt = toLonLat(40, 10);
+  const hcmPt = [106.70098, 10.77689];
+  const [hcmMx, hcmMy] = lonLatToMap(hcmPt[0], hcmPt[1]);
+  const hcmTile = { x: Math.floor(hcmMx / 4), y: Math.floor(hcmMy / 4) };
+  const idx = {
+    type: "FeatureCollection",
+    license: "ODbL 1.0",
+    attribution: "Traffic sign data: Mapillary",
+    sources: ["mapillary_points"],
+    count: 2,
+    features: [],
+    shards: [
+      { id: "q0", file: "mapillary-signs/q0.geojson.gz", bounds: [105.8, 21.0, 105.9, 21.1], count: 1, bytes: 100 },
+      { id: "q1", file: "mapillary-signs/q1.geojson.gz", bounds: [106.6, 10.7, 106.8, 10.85], count: 1, bytes: 100 },
+    ],
+  };
+  const s0 = {
+    type: "FeatureCollection",
+    features: [{ type: "Feature", geometry: { type: "Point", coordinates: hnPt }, properties: { qcvn: "P.127:50", arch: "prop.sign.prohibit", city: "hn" } }],
+  };
+  const s1 = {
+    type: "FeatureCollection",
+    features: [{ type: "Feature", geometry: { type: "Point", coordinates: hcmPt }, properties: { qcvn: "P.102", arch: "prop.sign.noentry", city: "hcm" } }],
+  };
+  const fetched = [];
+  configure({
+    base: "https://example.test/app/",
+    fetch: async (u) => {
+      fetched.push(u);
+      if (u.endsWith("mapillary-signs.json")) return { ok: true, status: 200, json: async () => idx };
+      if (u.endsWith("q0.geojson.gz")) return { ok: true, status: 200, arrayBuffer: async () => gzipSync(Buffer.from(JSON.stringify(s0))) };
+      if (u.endsWith("q1.geojson.gz")) return { ok: true, status: 200, arrayBuffer: async () => gzipSync(Buffer.from(JSON.stringify(s1))) };
+      return { ok: false, status: 404 };
+    },
+  });
+  const layer = await loadMapillarySigns();
+  assert.equal(layer.count, 2);
+  assert.equal(layer.features.length, 0);
+  const nHn = await ensureMapillaryForScene(layer, { origin: ORIGIN, half_m: 1500 });
+  assert.equal(nHn, 1);
+  assert.equal(layer.features.length, 1);
+  assert.deepEqual(fetched, [
+    "https://example.test/app/data/game/mapillary-signs.json",
+    "https://example.test/app/data/game/mapillary-signs/q0.geojson.gz",
+  ]);
+  // Re-calling does not refetch
+  assert.equal(await ensureMapillaryForScene(layer, { origin: ORIGIN, half_m: 1500 }), 1);
+  assert.equal(fetched.length, 2);
+  // Tile overlapping HCM fetches q1.geojson.gz
+  const nHcm = await ensureMapillaryForTile(layer, hcmTile);
+  assert.equal(nHcm, 1);
+  assert.equal(layer.features.length, 2);
+  assert.equal(fetched[2], "https://example.test/app/data/game/mapillary-signs/q1.geojson.gz");
+  reset();
+}
+
+// 6. Post spacing & QCVN specificity: specific speed-limit sign beats generic W.201/P.130 stacked on same kerb spot
+{
+  const C = { origin: ORIGIN, half_m: 500, roads: [[2, -100, 0, 100, 0]], buildings: [], water: [], land: [], rivers: [] };
+  const sp = createSpace(C, { roads: C.roads });
+  const features = [
+    { lon: toLonLat(30, -7.2)[0], lat: toLonLat(30, -7.2)[1], qcvn: "W.201", arch: "prop.sign.warn" },
+    { lon: toLonLat(31.5, -7.2)[0], lat: toLonLat(31.5, -7.2)[1], qcvn: "P.130", arch: "prop.sign.prohibit" },
+    { lon: toLonLat(30.4, -7.2)[0], lat: toLonLat(30.4, -7.2)[1], qcvn: "P.127:60", arch: "prop.sign.prohibit" },
+  ];
+  const { spots } = mapillarySceneSpots({ features }, C, sp, []);
+  assert.equal(spots.length, 1);
+  assert.equal(spots[0].face, "#v60");
+  assert.equal(spots[0].code, "P.127");
 }
 
 console.log("mapillary tests passed");

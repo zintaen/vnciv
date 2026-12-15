@@ -1,44 +1,9 @@
-"""tools/regress checks: separate ODbL Mapillary traffic-sign layer in 3D, Section 11 attribution, and Data Hub download."""
-import json
+"""tools/regress checks: unmocked nationwide sharded ODbL Mapillary layer in 3D, Section 11 attribution, and Data Hub download."""
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, RUN_CLOCK, TEARDOWN, …)
-
-# 3 real road points near Hồ Hoàn Kiếm inside `hn` (x_east, y_north ~ 149/52, 138/185, 117/-214 m from origin)
-_FIXTURE = json.dumps({
-    "type": "FeatureCollection",
-    "version": 1,
-    "built": "2026-12-15",
-    "sources": ["mapillary_points"],
-    "license": "ODbL 1.0",
-    "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
-    "attribution": "Traffic sign data: Mapillary",
-    "mapillary_url": "https://www.mapillary.com",
-    "cities": ["hn"],
-    "count": 3,
-    "features": [
-        {
-            "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [105.8538977, 21.0295877]},
-            "properties": {"qcvn": "P.127:50", "arch": "prop.sign.prohibit", "v": "regulatory--maximum-speed-limit-50--g1", "city": "hn"},
-        },
-        {
-            "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [105.8537950, 21.0307801]},
-            "properties": {"qcvn": "P.102", "arch": "prop.sign.noentry", "v": "regulatory--no-entry--g1", "city": "hn"},
-        },
-        {
-            "type": "Feature",
-            "geometry": {"type": "Point", "coordinates": [105.8535938, 21.0271953]},
-            "properties": {"qcvn": "R.122", "arch": "prop.sign.prohibit", "v": "regulatory--stop--g1", "city": "hn"},
-        },
-    ],
-})
 
 _INIT = (
     "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); "
     + RUN_CLOCK
-    + " { const F = window.fetch.bind(window); const FX = " + json.dumps(_FIXTURE) + ";"
-    " window.fetch = (u, o) => String(u).split('?')[0].endsWith('data/game/mapillary-signs.json')"
-    " ? Promise.resolve(new Response(FX, { status: 200, headers: { 'Content-Type': 'application/json' } })) : F(u, o); }"
 )
 
 _CHECK_3D = (
@@ -65,10 +30,22 @@ _CHECK_3D = (
 _CHECK_FILE = (
     "(async () => {"
     " const r1 = await fetch('data/game/mapillary-signs.json'), j1 = await r1.json();"
+    " const firstShard = Array.isArray(j1?.shards) ? j1.shards[0] : null;"
+    " let s0 = null;"
+    " if (firstShard) {"
+    "   const rs = await fetch('data/game/' + firstShard.file);"
+    "   const ab = await rs.arrayBuffer(), u8 = new Uint8Array(ab);"
+    "   const dec = (u8[0] === 0x1f && u8[1] === 0x8b)"
+    "     ? await new Response(new Blob([ab]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()"
+    "     : ab;"
+    "   s0 = JSON.parse(new TextDecoder().decode(dec));"
+    " }"
     " const r2 = await fetch('data/data-licences.json'), j2 = await r2.json();"
     " const ent = j2?.files?.['game/mapillary-signs.json'];"
     " return {"
     "   status: r1.status, type: j1?.type, license: j1?.license, attribution: j1?.attribution,"
+    "   count: j1?.count || 0, shardCount: j1?.shards?.length || 0,"
+    "   s0Ok: !!s0 && s0.type === 'FeatureCollection' && s0.license === 'ODbL 1.0' && s0.count === s0.features?.length && s0.count > 0,"
     "   hasSrc: Array.isArray(j1?.sources) && j1.sources.includes('mapillary_points'),"
     "   lic: ent?.licence, conflicts: ent?.conflicts,"
     " }; })()"
@@ -76,20 +53,20 @@ _CHECK_FILE = (
 
 CHECKS = [
     dict(
-        name="mapillary3d: separate ODbL sign layer places signs on HN roads and shows visible Mapillary logo + link + ODbL download separate from OSM",
+        name="mapillary3d: unmocked sharded ODbL layer places real signs on HN roads and shows Mapillary logo + link + ODbL download separate from OSM",
         url="#game=hn",
         ready="!!window.__app",
         init=_INIT,
         steps=[
-            ("until", "window.__game?.world?.stats?.signs?.mapillary > 0 && !!document.querySelector('.gm-note .mly-credit')", 180000),
+            ("until", "window.__game?.world?.stats?.signs?.mapillary >= 50 && !!document.querySelector('.gm-note .mly-credit')", 180000),
             ("save", "r", _CHECK_3D),
             ("js", "__game.exit()"),
             ("wait", 800, TEARDOWN),
         ],
-        expect="S.r.signs >= 1 && S.r.noteOk && S.r.osmOk && S.r.mlyOk && S.r.svgOk && S.r.listOk || (console.log(JSON.stringify(S.r)), false)",
+        expect="S.r.signs >= 50 && S.r.noteOk && S.r.osmOk && S.r.mlyOk && S.r.svgOk && S.r.listOk || (console.log(JSON.stringify(S.r)), false)",
     ),
     dict(
-        name="mapillary data: shipped data/game/mapillary-signs.json is valid ODbL FeatureCollection with zero licence conflicts",
+        name="mapillary data: shipped sharded mapillary-signs.json + .geojson.gz decompresses to valid ODbL FeatureCollection with zero licence conflicts",
         url="#an=download",
         ready=READY,
         steps=[
@@ -99,6 +76,7 @@ CHECKS = [
         ],
         expect="S.f.status === 200 && S.f.type === 'FeatureCollection' && S.f.license === 'ODbL 1.0'"
                " && S.f.attribution === 'Traffic sign data: Mapillary' && S.f.hasSrc"
+               " && S.f.count > 100000 && S.f.shardCount >= 50 && S.f.s0Ok"
                " && JSON.stringify(S.f.lic) === '[\"odbl\"]' && S.f.conflicts.length === 0 && S.dl"
                " || (console.log(JSON.stringify(S)), false)",
     ),

@@ -107,6 +107,6 @@ The role-play street tiles also hold building footprints from Microsoft Global M
 2.0) and Google Open Buildings v3 (CC BY 4.0 or ODbL 1.0 at the user's option; used under ODbL here, together with
 OpenStreetMap), and heights from GHS-BUILT-H R2023A (European Commission JRC, CC BY 4.0).
 Traffic sign data: [Mapillary](https://www.mapillary.com) (derived traffic-sign positions and types via the Mapillary Map
-Features API; no Mapillary photos or tiles), published as a separate downloadable ODbL 1.0 layer
-(`web/data/game/mapillary-signs.json`) under Mapillary's OpenStreetMap compatibility guidance and displayed alongside
-OpenStreetMap data.
+Features API; no Mapillary photos or raw vector tiles), published nationwide as a separate downloadable ODbL 1.0
+GeoJSON layer (`web/data/game/mapillary-signs.json` index + spatial shards `web/data/game/mapillary-signs/*.geojson.gz`)
+under Mapillary's OpenStreetMap compatibility guidance and displayed alongside OpenStreetMap data.

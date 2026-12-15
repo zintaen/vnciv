@@ -23,7 +23,7 @@ import { SURF, surfaced } from "../lmdraw.js";
 import { occupancy, SIG_R } from "../world/place.js";
 import { headState, zebraHead } from "../world/heads.js";
 import { signSpots } from "../world/spots.js";
-import { loadMapillarySigns, mapillaryTileSpots } from "../world/mapillary.js";
+import { ensureMapillaryForTile, loadMapillarySigns, mapillaryTileSpots } from "../world/mapillary.js";
 import { thingRadius } from "../../../core/rules/contact.js";
 import { detailWorker } from "./spawn.js";
 import { buildBuildings } from "./worker.js";
@@ -56,7 +56,7 @@ export function createDetail(o) {
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, fa, gen, born, died, shown, sim, drive, grid}
   const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, mapillary: 0, steps: {} };
   loadMapillarySigns().then((layer) => {
-    if (dead || !layer?.features?.length) return;
+    if (dead || !layer || (!layer.features.length && !layer.shards?.length)) return;
     mlyLayer = layer;
     for (const e of tiles.values()) {
       if (e.plan?.signs) { e.plan.signs = null; if (e.L) delete e.L.signs; }
@@ -602,10 +602,20 @@ export function createDetail(o) {
       const [sx, sy] = f.toL(q.x + e.ox, q.y + e.oy);
       return Math.max(Math.abs(sx), Math.abs(sy)) > hl;
     });
-    if (!mlyLayer?.features?.length) return base;
+    if (!mlyLayer) return base;
+    if (mlyLayer.shards?.length) {
+      ensureMapillaryForTile(mlyLayer, e).then((added) => {
+        if (!dead && added > 0 && tiles.get(e.key) === e) {
+          e.plan.signs = null;
+          if (e.L) delete e.L.signs;
+        }
+      }).catch(() => {});
+    }
+    if (!mlyLayer.features.length) return base;
     const { spots: ms, dropIndices } = mapillaryTileSpots(mlyLayer, e, sp, base, f, hl);
     if (!ms.length) return base;
-    stats.mapillary += ms.length;
+    stats.mapillary += ms.length - (e.mlyN || 0);
+    e.mlyN = ms.length;
     o.onMapillary?.(mlyLayer);
     return base.filter((_, i) => !dropIndices.has(i)).concat(ms);
   }

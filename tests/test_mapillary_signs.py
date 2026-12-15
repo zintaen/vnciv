@@ -1,4 +1,5 @@
-"""Tests for Mapillary traffic-sign fetch scoping, rate-limit handling, and ODbL GeoJSON builder."""
+"""Tests for Mapillary traffic-sign fetch scoping, rate-limit handling, MVT decoder, and ODbL GeoJSON builder."""
+import gzip
 import io
 import json
 import sqlite3
@@ -120,6 +121,158 @@ class MapillaryFetchTest(unittest.TestCase):
             self.assertNotIn("access_token", msg)
 
 
+def _varint_bytes(v: int) -> bytes:
+    out = bytearray()
+    while v >= 0x80:
+        out.append((v & 0x7F) | 0x80)
+        v >>= 7
+    out.append(v)
+    return bytes(out)
+
+
+def _pb_bytes(fn: int, data: bytes) -> bytes:
+    return _varint_bytes((fn << 3) | 2) + _varint_bytes(len(data)) + data
+
+
+def _pb_int(fn: int, v: int) -> bytes:
+    return _varint_bytes((fn << 3) | 0) + _varint_bytes(v)
+
+
+def _zigzag_u(n: int) -> int:
+    return (n << 1) if n >= 0 else ((-n) << 1) - 1
+
+
+def _build_mvt_tile(layer_name: str, features: list[tuple[int, dict, list[int]]], ext: int = 4096) -> bytes:
+    keys, key_idx = [], {}
+    vals_pb, val_idx = [], {}
+
+    def k_id(k: str) -> int:
+        if k not in key_idx:
+            key_idx[k] = len(keys)
+            keys.append(k)
+        return key_idx[k]
+
+    def v_id(v) -> int:
+        tk = (type(v).__name__, v)
+        if tk not in val_idx:
+            val_idx[tk] = len(vals_pb)
+            if isinstance(v, str):
+                vals_pb.append(_pb_bytes(1, v.encode("utf-8")))
+            else:
+                vals_pb.append(_pb_int(4, int(v)))
+        return val_idx[tk]
+
+    feat_pbs = []
+    for gtype, props, geom in features:
+        tags = []
+        for k, v in props.items():
+            tags.extend((k_id(k), v_id(v)))
+        f_pb = b"".join([
+            _pb_bytes(2, b"".join(_varint_bytes(t) for t in tags)),
+            _pb_int(3, gtype),
+            _pb_bytes(4, b"".join(_varint_bytes(g) for g in geom)),
+        ])
+        feat_pbs.append(_pb_bytes(2, f_pb))
+
+    layer_pb = b"".join([
+        _pb_bytes(1, layer_name.encode("utf-8")),
+        *feat_pbs,
+        *[_pb_bytes(3, k.encode("utf-8")) for k in keys],
+        *[_pb_bytes(4, vp) for vp in vals_pb],
+        _pb_int(5, ext),
+    ])
+    return _pb_bytes(3, layer_pb)
+
+
+class MapillaryVtpTest(unittest.TestCase):
+    def test_decode_synthetic_mvt_points_and_gzip(self):
+        geom_pt = [(1 << 3) | 1, _zigzag_u(2048), _zigzag_u(2048)]
+        geom_buf = [(1 << 3) | 1, _zigzag_u(-10), _zigzag_u(2048)]  # outside tile buffer -> filtered
+        mvt = _build_mvt_tile("traffic_sign", [
+            (1, {"value": "regulatory--stop--g1", "last_seen_at": 1700000000000}, geom_pt),
+            (1, {"value": "regulatory--no-entry--g1", "last_seen_at": 1700000000000}, geom_buf),
+        ])
+        for payload in (mvt, gzip.compress(mvt)):
+            pts = OF._mvt_points_ll(payload, 14, 13009, 7212)
+            self.assertEqual(len(pts), 1)
+            lon, lat, props = pts[0]
+            self.assertEqual(props["value"], "regulatory--stop--g1")
+            self.assertEqual(props["last_seen_at"], 1700000000000)
+            self.assertAlmostEqual(lon, (13009 + 0.5) / 16384 * 360.0 - 180.0, places=5)
+            self.assertTrue(20.9 < lat < 21.1)
+
+        # Coverage z8 line -> z14 tiles
+        cov_mvt = _build_mvt_tile("sequence", [(2, {}, [(1 << 3) | 1, _zigzag_u(0), _zigzag_u(0),
+                                                        (1 << 3) | 2, _zigzag_u(64), _zigzag_u(64)])])
+        z14s = OF._mvt_z14_coverage(cov_mvt, 8, 203, 112)
+        self.assertIn((203 * 64, 112 * 64), z14s)
+        self.assertIn((203 * 64 + 1, 112 * 64 + 1), z14s)
+
+    def test_vtp_tile_429_404_401_and_hoang_sa_exclusion(self):
+        # Compute z14 tile containing Hoàng Sa (112.33, 16.83)
+        hs_tx, hs_ty = OF._ll_to_merc(112.33, 16.83, 14)
+        hn_tx, hn_ty = OF._ll_to_merc(105.8539, 21.0295, 14)
+        geom_mid = [(1 << 3) | 1, _zigzag_u(2048), _zigzag_u(2048)]
+        hn_mvt = _build_mvt_tile("traffic_sign", [
+            (1, {"value": "regulatory--stop--g1", "last_seen_at": 1700000000000}, geom_mid),
+        ])
+        hs_mvt = _build_mvt_tile("traffic_sign", [
+            (1, {"value": "regulatory--stop--g1", "last_seen_at": 1700000000000}, geom_mid),
+        ])
+
+        # 1. HTTP 429 + Retry-After -> retries and writes atomic file
+        calls = 0
+
+        def fake_open_429(url, timeout=30):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {"Retry-After": "1"}, None)
+            return io.BytesIO(hn_mvt)
+
+        with tempfile.TemporaryDirectory() as td, mock.patch("pipeline.build.osm_full.time.sleep") as slp:
+            td = Path(td)
+            res = OF._mly_vtp_tile(hn_tx, hn_ty, "MLY|SECRET", out_dir=td, opener=fake_open_429)
+            self.assertEqual(res, (hn_tx, hn_ty, 1))
+            self.assertEqual(calls, 2)
+            self.assertTrue(slp.called)
+            out_f = td / f"z14_{hn_tx}_{hn_ty}.json"
+            self.assertTrue(out_f.exists())
+            self.assertFalse(out_f.with_suffix(".part").exists())
+            # Cached on second call
+            self.assertEqual(OF._mly_vtp_tile(hn_tx, hn_ty, "MLY|SECRET", out_dir=td, opener=fake_open_429),
+                             (hn_tx, hn_ty, -1))
+
+        # 2. HTTP 404 -> writes empty [] cache
+        def fake_404(url, timeout=30):
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            self.assertEqual(OF._mly_vtp_tile(hn_tx, hn_ty, "MLY|SECRET", out_dir=td, opener=fake_404),
+                             (hn_tx, hn_ty, 0))
+            self.assertEqual(json.loads((td / f"z14_{hn_tx}_{hn_ty}.json").read_text()), [])
+
+        # 3. HTTP 401 -> fail fast without leaking secret or URL
+        secret = "MLY|TOP_SECRET_VTP_888"
+
+        def fake_401(url, timeout=30):
+            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(RuntimeError) as ctx:
+                OF._mly_vtp_tile(hn_tx, hn_ty, secret, out_dir=Path(td), opener=fake_401)
+            self.assertIn("401", str(ctx.exception))
+            self.assertNotIn(secret, str(ctx.exception))
+            self.assertNotIn("access_token", str(ctx.exception))
+
+        # 4. Occupied Hoàng Sa points skipped even if present in MVT
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            res = OF._mly_vtp_tile(hs_tx, hs_ty, "MLY|SECRET", out_dir=td, opener=lambda u, timeout=30: io.BytesIO(hs_mvt))
+            self.assertEqual(res, (hs_tx, hs_ty, 0))
+
+
 class MapillarySignsBuilderTest(unittest.TestCase):
     def test_build_dedupes_osm_self_hoang_sa_and_non_signs(self):
         cities_meta = [
@@ -168,14 +321,59 @@ class MapillarySignsBuilderTest(unittest.TestCase):
             self.assertEqual(parsed["sources"], ["mapillary_points"])
             self.assertEqual(parsed["count"], 1)
 
+    def test_build_sharded_odbl_geojson_gz(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            raw_dir = td / "raw"
+            raw_dir.mkdir()
+            (raw_dir / "z14_hn_hcm.json").write_text(json.dumps([
+                ["regulatory--stop--g1", 105.85390, 21.02959, 1700000000000],
+                ["regulatory--maximum-speed-limit-50--g1", 106.70098, 10.77689, 1700000000000],
+                ["regulatory--no-entry--g1", 108.22080, 16.06780, 1700000000000],
+            ]))
+            out_path = td / "mapillary-signs.json"
+            doc = MS.build(raw_dir=raw_dir, out_path=out_path, store_path=td / "none.sqlite", shard_threshold=1)
+            self.assertEqual(doc["count"], 3)
+            self.assertEqual(doc["features"], [])
+            self.assertEqual(len(doc["shards"]), 1)
+            sh = doc["shards"][0]
+            shard_file = td / sh["file"]
+            self.assertTrue(shard_file.exists())
+            self.assertEqual(sh["count"], 3)
+            self.assertEqual(sh["bytes"], shard_file.stat().st_size)
+            sdoc = json.loads(gzip.decompress(shard_file.read_bytes()).decode("utf-8"))
+            self.assertEqual(sdoc["type"], "FeatureCollection")
+            self.assertEqual(sdoc["license"], "ODbL 1.0")
+            self.assertEqual(sdoc["attribution"], "Traffic sign data: Mapillary")
+            self.assertEqual(sdoc["sources"], ["mapillary_points"])
+            self.assertEqual(sdoc["count"], 3)
+            self.assertEqual(len(sdoc["features"]), 3)
+
     def test_committed_layer_and_licence_catalog(self):
-        out = ROOT / "web/data/game/mapillary-signs.json"
+        game_dir = ROOT / "web/data/game"
+        out = game_dir / "mapillary-signs.json"
         self.assertTrue(out.exists())
         doc = json.loads(out.read_text(encoding="utf-8"))
         self.assertEqual(doc["type"], "FeatureCollection")
         self.assertEqual(doc["license"], "ODbL 1.0")
         self.assertEqual(doc["attribution"], "Traffic sign data: Mapillary")
         self.assertEqual(doc["sources"], ["mapillary_points"])
+        self.assertGreater(doc["count"], 100_000)
+        self.assertEqual(doc["features"], [])
+        shards = doc.get("shards") or []
+        self.assertGreaterEqual(len(shards), 50)
+        total = 0
+        for s in shards:
+            p = game_dir / s["file"]
+            self.assertTrue(p.exists(), f"missing shard {s['file']}")
+            self.assertLess(p.stat().st_size, 5 * 1024 * 1024)
+            total += s["count"]
+        self.assertEqual(total, doc["count"])
+        for s in (shards[0], max(shards, key=lambda x: x["bytes"])):
+            sdoc = json.loads(gzip.decompress((game_dir / s["file"]).read_bytes()).decode("utf-8"))
+            self.assertEqual(sdoc["type"], "FeatureCollection")
+            self.assertEqual(sdoc["license"], "ODbL 1.0")
+            self.assertEqual(len(sdoc["features"]), s["count"])
 
         dl = json.loads((ROOT / "web/data/data-licences.json").read_text(encoding="utf-8"))
         self.assertEqual(dl["sources"].get("mapillary_points"), "odbl")

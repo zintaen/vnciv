@@ -3,8 +3,8 @@ pipeline/build/game_streets.py). The OSM extract itself is "h3_osm_vietnam" (pip
 footprints "h3_ms_buildings", the GHSL heights "game_ghsl_height_100m", the province outlines "hdx_cod_ab_vnm".
 
     uv run --group h3 python -m pipeline.build.osm_full fetch_google   # ~10.6 GB streamed, ~1.9 GB kept (data/raw/big)
-    uv run --group h3 python -m pipeline.build.osm_full fetch_mapillary --cities hn,dn,hcm
-    uv run --group h3 python -m pipeline.build.mapillary_signs       # → web/data/game/mapillary-signs.json (ODbL)
+    uv run --group h3 python -m pipeline.build.osm_full fetch_mapillary
+    uv run --group h3 python -m pipeline.build.mapillary_signs       # → web/data/game/mapillary-signs.json + shards (ODbL)
                                                                      # needs token: ~/.config/vnciv/mapillary_token
                                                                      # (chmod 600) or $MAPILLARY_TOKEN; skipped without
 """
@@ -26,14 +26,14 @@ SOURCES = [
          publisher="Mapillary", homepage="https://www.mapillary.com",
          license="ODbL 1.0 (derived traffic-sign metadata under Mapillary's OpenStreetMap compatibility guidance; "
                  "covers derived sign data only, not Mapillary photos or tiles)",
-         description="Derived traffic-sign positions and types detected in Mapillary street-level imagery (documented "
-         "Graph API map_features: object_value, geometry, last_seen_at; no Mapillary photos or tiles), fetched within "
-         "standard API limits starting with Hà Nội, Đà Nẵng and Hồ Chí Minh City. Published as a separate, publicly "
-         "downloadable ODbL 1.0 GeoJSON layer (web/data/game/mapillary-signs.json) and displayed alongside "
-         "OpenStreetMap data (OpenStreetMap-mapped signs win within 10 m). Attribution: 'Traffic sign data: Mapillary' "
-         "with the Mapillary logo linked to mapillary.com, separate from OpenStreetMap. The client token is the user's "
-         "own (never stored in the repository).",
-         used_for=["Role-play 3D scenes and street tiles: real traffic-sign positions and types where OpenStreetMap "
-                   "has none (separate downloadable ODbL layer, starting with Hà Nội, Đà Nẵng and Hồ Chí Minh City)"],
+         description="Derived traffic-sign positions and types across Vietnam detected in Mapillary street-level imagery "
+         "(documented Map Features API v4: value, geometry, last_seen_at; no Mapillary photos or raw vector tiles), "
+         "fetched within standard API limits. Published as a separate, publicly downloadable ODbL 1.0 GeoJSON layer "
+         "(web/data/game/mapillary-signs.json index + web/data/game/mapillary-signs/*.geojson.gz spatial shards) and "
+         "displayed alongside OpenStreetMap data (OpenStreetMap-mapped signs win within 10 m). Attribution: "
+         "'Traffic sign data: Mapillary' with the Mapillary logo linked to mapillary.com, separate from OpenStreetMap. "
+         "The client token is the user's own (never stored in the repository).",
+         used_for=["Role-play 3D scenes and street tiles nationwide: real traffic-sign positions and types where "
+                   "OpenStreetMap has none (separate downloadable ODbL layer)"],
          files=[]),
 ]

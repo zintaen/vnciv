@@ -35,9 +35,10 @@ Buildings v3 (CC BY 4.0 or ODbL 1.0) is used under ODbL, with the OpenStreetMap 
 street tiles).
 
 Derived traffic-sign metadata from Mapillary (`mapillary_points`: positions and sign types detected via the Mapillary
-Map Features API; no Mapillary photos or tiles) is published as a separate, publicly downloadable
-[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) layer (`web/data/game/mapillary-signs.json`, also linked in
-📊 Số liệu → Tải về) under Mapillary's OpenStreetMap compatibility guidance and displayed alongside OpenStreetMap data.
+Map Features API; no Mapillary photos or raw vector tiles) is published as a separate, publicly downloadable
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) GeoJSON layer across Vietnam
+(`web/data/game/mapillary-signs.json` index + spatial shards `web/data/game/mapillary-signs/*.geojson.gz`, also linked
+in 📊 Số liệu → Tải về) under Mapillary's OpenStreetMap compatibility guidance and displayed alongside OpenStreetMap data.
 Attribution: `"Traffic sign data: Mapillary"` with the visible Mapillary logo linked to
 [mapillary.com](https://www.mapillary.com) (Section 11 of Mapillary Terms of Use), kept separate from
 `"© OpenStreetMap contributors"`. The ODbL guidance covers derived sign data only, not Mapillary photos or tiles.

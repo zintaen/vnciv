@@ -96,13 +96,157 @@ export function isHumanPowered(kind) {
 export function createDriveState(kind = "scooter", { x = 0, y = 0, h = 0, stamina = 100 } = {}) {
   specOf(kind);
   return {
-    kind, x, y, h, mh: h, v: 0, prevV: 0, decel: 0,
+    kind, x, y, h, mh: h, v: 0, vx: 0, vy: 0, latV: 0, yawRate: 0, prevV: 0, decel: 0,
     steer: 0, lean: 0, pitch: 0, tipRoll: 0, spin: 0,
     gear: 1, rpm: 0.15,
     pedalPhase: 0, rowPhase: 0, cadence: 0, standPedal: false, coasting: false, exhausted: false,
     stamina: clamp(stamina, 0, 100), pedalBurst: 0,
     bob: 0, roll: 0, wake: 0, steerBias: 0, speedScale: 1, stalledUntil: 0,
+    _syncV: 0, _syncMh: h,
   };
+}
+
+/** Sync 2D world velocity `(vx, vy)` if caller directly mutated scalar `v` or `mh`. */
+export function syncDriveVelocity(st) {
+  if (st._syncV !== st.v || st._syncMh !== st.mh || !Number.isFinite(st.vx) || !Number.isFinite(st.vy)) {
+    const dir = st.mh ?? st.h ?? 0;
+    const v = st.v || 0;
+    st.vx = Math.cos(dir) * v;
+    st.vy = Math.sin(dir) * v;
+    st._syncV = st.v;
+    st._syncMh = st.mh;
+  }
+}
+
+/**
+ * Resolve 2D motion against a boolean obstacle/shore probe with normal estimation, tangent sliding,
+ * restitution bounce, scrub, and yaw kick.
+ */
+export function resolveWallImpact(st, hitFn, r, dt, { restitution = 0.25, scrub = 0.20, isWater = false } = {}) {
+  syncDriveVelocity(st);
+  const vx0 = st.vx, vy0 = st.vy;
+  const nxPos = st.x + vx0 * dt;
+  const nyPos = st.y + vy0 * dt;
+  const blocked = isWater ? (x, y) => !hitFn(x, y) : (x, y) => !!hitFn(x, y, r);
+  if (!blocked(nxPos, nyPos)) {
+    st.x = nxPos;
+    st.y = nyPos;
+    return null;
+  }
+  const hitX = blocked(nxPos, st.y);
+  const hitY = blocked(st.x, nyPos);
+  let wnx = 0, wny = 0;
+  if (hitX && !hitY) {
+    wnx = -Math.sign(vx0 || Math.cos(st.h) || 1);
+    st.y = nyPos;
+  } else if (!hitX && hitY) {
+    wny = -Math.sign(vy0 || Math.sin(st.h) || 1);
+    st.x = nxPos;
+  } else {
+    const eps = Math.max(0.2, r * 0.35);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const cx = Math.cos(a), cy = Math.sin(a);
+      if (!blocked(nxPos + cx * eps, nyPos + cy * eps)) {
+        wnx += cx;
+        wny += cy;
+      }
+    }
+    const nl = Math.hypot(wnx, wny);
+    if (nl > 1e-4) {
+      wnx /= nl; wny /= nl;
+    } else {
+      const sp = Math.hypot(vx0, vy0) || 1;
+      wnx = -vx0 / sp; wny = -vy0 / sp;
+    }
+  }
+  const tx = -wny, ty = wnx;
+  const vn = vx0 * wnx + vy0 * wny;
+  const vt = vx0 * tx + vy0 * ty;
+  const vnOut = vn < 0 ? -restitution * vn : vn;
+  const vtOut = vt * (1 - clamp(scrub * (0.4 + Math.min(1, Math.abs(vn) / 6)), 0, 0.72));
+  st.vx = vnOut * wnx + vtOut * tx;
+  st.vy = vnOut * wny + vtOut * ty;
+  const ch = Math.cos(st.h), sh = Math.sin(st.h);
+  st.v = st.vx * ch + st.vy * sh;
+  const spd = Math.hypot(st.vx, st.vy);
+  st.mh = spd > 0.15 ? Math.atan2(st.vy, st.vx) : st.h;
+  if (Math.abs(vt) > 0.5 && vn < -0.5) {
+    const tangYaw = Math.atan2(ty * Math.sign(vt), tx * Math.sign(vt));
+    const dh = wrap(tangYaw - st.h);
+    const kick = clamp(dh * 0.18 * Math.min(1, Math.abs(vn) / 8), -0.4, 0.4);
+    st.h = wrap(st.h + kick * 0.35);
+    st.yawRate = (st.yawRate || 0) + kick * 2.2;
+  }
+  st._syncV = st.v;
+  st._syncMh = st.mh;
+  return {
+    speed: Math.max(Math.abs(vn), Math.hypot(vx0, vy0)),
+    normalSpeed: Math.abs(vn),
+    tangentialSpeed: Math.abs(vt),
+    wnx, wny,
+  };
+}
+
+/**
+ * Step 2D vehicle velocity vector, yaw inertia, lateral grip/drift, and rolling drag for one step.
+ * Shared by both `stepDriveDynamics` and `stepVehicle`.
+ */
+export function integrateVelocityAndYaw(st, K, { steerCmd = 0, handbrake = false, waterSteerBoost = false, accelDelta = 0, noThrottleCoast = false, cap = Infinity, slope = 0, dt = 0.016 } = {}) {
+  syncDriveVelocity(st);
+  const ch0 = Math.cos(st.h), sh0 = Math.sin(st.h);
+  let vFwd = st.vx * ch0 + st.vy * sh0;
+  let vLat = -st.vx * sh0 + st.vy * ch0;
+
+  vFwd += accelDelta;
+  if (noThrottleCoast) {
+    const rollDrag = K.watercraft
+      ? K.drag * 1.45
+      : clamp((K.drag || 0.4) * (0.38 - Math.min(0.14, Math.log10(Math.max(100, K.mass || 200)) * 0.03)), 0.10, 0.28);
+    const aeroDrag = (K.watercraft ? 0.005 : 0.52 / Math.max(85, K.mass || 200)) * vFwd * vFwd;
+    vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), (rollDrag + aeroDrag) * dt);
+  }
+  if (vFwd > cap && slope >= -0.02) {
+    vFwd = Math.max(cap, vFwd - K.brake * 0.45 * dt);
+  }
+  if (handbrake) {
+    vFwd -= Math.sign(vFwd) * Math.min(Math.abs(vFwd), Math.max(4.5, K.brake * 0.85) * dt);
+  }
+
+  const lock = Math.min(K.steer, Math.atan((K.alat * K.wb) / Math.max(1, vFwd * vFwd)));
+  const targetSteer = clamp(steerCmd, -1, 1) * lock;
+  const steerRate = (K.mass || 200) > 4000 ? 4.2 : (K.mass || 200) > 1000 ? 5.6 : 7.5;
+  st.steer += (targetSteer - st.steer) * Math.min(1, steerRate * dt);
+
+  const steerV = waterSteerBoost && Math.abs(vFwd) < 0.8 ? (vFwd <= 0 ? -0.8 : 0.8) : vFwd;
+  const yawTarget = (-steerV * Math.tan(st.steer)) / K.wb;
+  const yawTau = clamp(0.03 + Math.sqrt((K.mass || 200) / 1450) * 0.085, 0.03, 0.26);
+  st.yawRate = (st.yawRate || 0) + (yawTarget - (st.yawRate || 0)) * Math.min(1, dt / yawTau);
+  const dH = st.yawRate * dt;
+  st.h = wrap(st.h + dH);
+
+  // Rotate existing momentum vector into new heading frame -> induce true centripetal slip & drift
+  const cD = Math.cos(dH), sD = Math.sin(dH);
+  const vFwdRot = vFwd * cD + vLat * sD;
+  const vLatRot = -vFwd * sD + vLat * cD;
+
+  const speedGripScale = 1 / (1 + Math.abs(vFwdRot) * 0.018);
+  const massGripScale = clamp(Math.pow(200 / Math.max(85, K.mass || 200), 0.14), 0.65, 1.15);
+  const latGrip = K.grip * speedGripScale * massGripScale * (handbrake ? 0.20 : 1);
+  vLat = vLatRot * Math.exp(-latGrip * dt);
+  const totalSpd = Math.hypot(vFwdRot, vLatRot);
+  const slipFrac = totalSpd > 0.3 ? Math.abs(vLatRot) / totalSpd : 0;
+  vFwd = vFwdRot * (1 - Math.min(0.45, slipFrac * (handbrake ? 0.55 : 0.75) * dt));
+
+  const ch = Math.cos(st.h), sh = Math.sin(st.h);
+  st.vx = vFwd * ch - vLat * sh;
+  st.vy = vFwd * sh + vLat * ch;
+  st.v = vFwd;
+  st.latV = vLat;
+  st.mh = Math.hypot(st.vx, st.vy) > 0.15 ? Math.atan2(st.vy, st.vx) : st.h;
+  st._syncV = st.v;
+  st._syncMh = st.mh;
+  return { yaw: st.yawRate, latAccel: Math.abs(vFwd * st.yawRate) + Math.abs(vLat * latGrip * 0.35) };
 }
 
 /** Effective gear index (1..4) and torque multiplier for geared bikes (underbone). */
@@ -170,21 +314,24 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
     st.exhausted = false;
   }
 
-  // Acceleration curve per propulsion type
+  // Acceleration / braking / slope deltas along current heading
+  syncDriveVelocity(st);
+  const vCur = st.vx * Math.cos(st.h) + st.vy * Math.sin(st.h);
+  let accelDelta = 0;
   if (stalled) {
     ev.push({ type: "stall" });
-  } else if ((thr > 0 || st.pedalBurst > 0) && st.v >= -0.2 && cap > 0) {
+  } else if ((thr > 0 || st.pedalBurst > 0) && vCur >= -0.2 && cap > 0) {
     const driveInput = Math.max(thr, st.pedalBurst > 0.05 ? 1 : 0);
     let accelGain = K.accel;
     if (K.propulsion === "geared" && K.gears) {
       const prevGear = st.gear;
-      const g = gearCurve(K, st.v);
+      const g = gearCurve(K, vCur);
       st.gear = g.gear;
       st.rpm = g.rpm;
       accelGain *= g.mult;
       if (st.gear !== prevGear) ev.push({ type: "gear_shift", gear: st.gear });
     } else {
-      st.rpm = clamp(0.15 + 0.85 * (Math.abs(st.v) / Math.max(1, K.vmax)), 0.15, 1.0);
+      st.rpm = clamp(0.15 + 0.85 * (Math.abs(vCur) / Math.max(1, K.vmax)), 0.15, 1.0);
     }
 
     if (K.propulsion === "pedal") {
@@ -196,60 +343,43 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
       accelGain *= (st.exhausted ? 0.58 : boost ? 1.32 : 1.0) * pulse;
     }
 
-    const headroom = Math.max(0, 1 - (Math.max(0, st.v) / Math.max(0.5, cap)) ** 3);
-    st.v += accelGain * driveInput * headroom * dt;
+    const headroom = Math.max(0, 1 - (Math.max(0, vCur) / Math.max(0.5, cap)) ** 3);
+    accelDelta += accelGain * driveInput * headroom * dt;
   } else if (K.propulsion === "geared" && K.gears) {
-    const g = gearCurve(K, st.v);
+    const g = gearCurve(K, vCur);
     st.gear = g.gear;
     st.rpm = Math.max(0.12, g.rpm * 0.7);
   } else {
-    st.rpm = clamp(0.12 + 0.7 * (Math.abs(st.v) / Math.max(1, K.vmax)), 0.12, 1.0);
+    st.rpm = clamp(0.12 + 0.7 * (Math.abs(vCur) / Math.max(1, K.vmax)), 0.12, 1.0);
   }
 
   // Gravity on slope (downhill coasting accelerates bikes even with throttle 0!)
   if (Math.abs(slope) > 0.005 && !K.watercraft) {
-    st.v -= 9.81 * Math.sin(slope) * 0.65 * dt;
+    accelDelta -= 9.81 * Math.sin(slope) * 0.65 * dt;
   }
 
   // Braking & reversing
   if (brk > 0) {
-    if (st.v > 0.3) st.v = Math.max(0, st.v - K.brake * brk * dt);
-    else st.v = Math.max(-K.rev, st.v - K.accel * 0.65 * brk * dt);
+    if (vCur > 0.3) accelDelta -= Math.min(vCur, K.brake * brk * dt);
+    else accelDelta += Math.max(-K.rev - vCur, -K.accel * 0.65 * brk * dt);
   }
-  if (thr > 0 && st.v < -0.2) st.v = Math.min(0, st.v + K.brake * thr * dt);
+  if (thr > 0 && vCur < -0.2) accelDelta += Math.min(-vCur, K.brake * thr * dt);
 
-  // Rolling / water drag & excess cap settle
-  if (!thr && !brk && st.pedalBurst <= 0.05) {
-    const dragFactor = K.watercraft ? 2.2 : 2.6;
-    st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (K.drag + 0.004 * st.v * st.v) * dt * dragFactor);
-  }
-  if (st.v > cap && slope >= -0.02) {
-    st.v = Math.max(cap, st.v - K.brake * 0.45 * dt);
-  }
-  if (input.handbrake) {
-    st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), Math.max(4.5, K.brake * 0.85) * dt);
-  }
-
-  // Steering & drift-lite
-  const lock = Math.min(K.steer, Math.atan((K.alat * K.wb) / Math.max(1, st.v * st.v)));
-  const steerCmd = clamp((input.steer || 0) + (st.steerBias || 0), -1, 1);
-  const targetSteer = steerCmd * lock;
-  st.steer += (targetSteer - st.steer) * Math.min(1, 6 * dt);
-
-  const steerV = K.watercraft && Math.abs(st.v) < 0.8 && (thr || brk) ? (brk && st.v <= 0 ? -0.8 : 0.8) : st.v;
-  const yaw = (-steerV * Math.tan(st.steer)) / K.wb;
-  st.h = wrap(st.h + yaw * dt);
-
-  const grip = K.grip * (input.handbrake ? 0.25 : 1);
-  const slip = wrap(st.h - st.mh);
-  st.mh = wrap(st.mh + slip * Math.min(1, grip * dt));
-  st.v *= 1 - Math.min(0.5, Math.abs(Math.sin(slip)) * 0.8 * dt);
+  const { yaw, latAccel } = integrateVelocityAndYaw(st, K, {
+    steerCmd: (input.steer || 0) + (st.steerBias || 0),
+    handbrake: !!input.handbrake,
+    waterSteerBoost: K.watercraft && (thr > 0 || brk > 0),
+    accelDelta,
+    noThrottleCoast: !thr && !brk && st.pedalBurst <= 0.05,
+    cap,
+    slope,
+    dt,
+  });
 
   // Lean, pitch & three-wheeler (bagac/xichlo) inside wheel lift
   if (K.bike) {
     st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
   }
-  const latAccel = Math.abs(st.v * yaw);
   const targetTip = clamp((latAccel / Math.max(1, K.alat)) * (K.tipFactor || 0.2) * Math.sign(-yaw), -0.65, 0.65);
   st.tipRoll += (targetTip - st.tipRoll) * Math.min(1, 6 * dt);
   if (K.tipThreshold && latAccel > K.tipThreshold) {
@@ -285,20 +415,16 @@ export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
 
   st.spin = (st.spin + (st.v * dt) / 0.3) % (Math.PI * 2);
 
-  // Integrate position with optional obstacle/shore collision checks
-  const mdir = st.v >= 0 ? st.mh : st.h;
-  const nx = st.x + Math.cos(mdir) * st.v * dt;
-  const ny = st.y + Math.sin(mdir) * st.v * dt;
-
-  if (K.watercraft && env.water && !env.water(nx, ny)) {
-    ev.push({ type: "bump", with: "shore", speed: Math.abs(st.v) });
-    st.v = -0.2 * st.v;
-  } else if (env.hit && env.hit(nx, ny, K.r * 0.6)) {
-    ev.push({ type: "bump", with: "building", speed: Math.abs(st.v) });
-    st.v = -0.25 * st.v;
+  // Integrate 2D position with normal/tangent obstacle & shoreline collision resolution
+  if (K.watercraft && env.water) {
+    const shore = resolveWallImpact(st, env.water, K.r * 0.6, dt, { restitution: 0.20, scrub: 0.25, isWater: true });
+    if (shore) ev.push({ type: "bump", with: "shore", ...shore });
+  } else if (env.hit) {
+    const wall = resolveWallImpact(st, env.hit, K.r * 0.6, dt, { restitution: 0.25, scrub: 0.20 });
+    if (wall) ev.push({ type: "bump", with: "building", ...wall });
   } else {
-    st.x = nx;
-    st.y = ny;
+    st.x += st.vx * dt;
+    st.y += st.vy * dt;
   }
 
   return ev;

@@ -684,16 +684,15 @@ if (vLeaf > 0.5) {
   if (gmN(vWp.xy * 3.7 + vWp.z * 2.3) * 0.5 + lc * 0.5 < rim * rim * rim * 0.9 - 0.1) discard;
 }
 #endif
-if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 3.4 m, whole from 4.9 m) and on the sightline to
-  // the player (the building hole's uniforms; a 2.6 m tube growing to ~4 m at the player, so a wide canopy never hangs
-  // over the rider), so the camera never sits in a crown nor looks through one at the player;
-  // every other crown keeps its leaves (a 9 m fade round the eye stripped whole near trees to their branches)
-  vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
-  float line = tp > 0.0 && tp < L - 1.0 ? smoothstep(3.6 + 0.1 * tp, 2.6 + 0.08 * tp, length(vWp - uEye - d * tp)) : 0.0;
-  // and a canopy over the camera (leaves above the eye within 7 m of it, whole again by 8.5 m): seen from under it, a
-  // crown filled the top of the view with half-dissolved leaves (main's review, riding under a tree-lined street)
-  float over = vWp.y > uEye.y - 0.5 ? 1.0 - smoothstep(7.0, 8.5, length(vWp.xz - uEye.xz)) : 0.0;
-  float gone = max(max(1.0 - smoothstep(3.4, 4.9, distance(vWp, uEye)), line), over);
+if (vLeaf > 0.5) { // leaves dissolve (dithered) round the eye (gone within 2.6 m, whole from 4.0 m) and on the sightline to
+  // the player (a tight 1.8 m tube growing slightly toward the player, using non-inverted smoothstep + max(tp, 0) so
+  // edge0 <= edge1 always holds in GLSL, keeping nearby sidewalk trees intact during 360 camera orbits)
+  vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d); float tp0 = max(tp, 0.0);
+  float line = tp > 0.0 && tp < L - 1.0 ? 1.0 - smoothstep(1.8 + 0.06 * tp0, 2.8 + 0.08 * tp0, length(vWp - uEye - d * tp)) : 0.0;
+  // and a canopy directly over the camera eye (tight 3.2..4.8 m column above eye.y + 0.25..1.4 so nearby street canopies
+  // never shimmer or dissolve horizontally while orbiting)
+  float over = vWp.y > uEye.y + 0.25 ? (1.0 - smoothstep(3.2, 4.8, length(vWp.xz - uEye.xz))) * smoothstep(uEye.y + 0.25, uEye.y + 1.4, vWp.y) : 0.0;
+  float gone = max(max(1.0 - smoothstep(2.6, 4.0, distance(vWp, uEye)), line), over);
   // (interleaved gradient noise, Jimenez 2014: a fine grain instead of the 4 × 4 ordered pattern's coarse stipple; no
   // texture, no GPU memory)
   if (gone > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;

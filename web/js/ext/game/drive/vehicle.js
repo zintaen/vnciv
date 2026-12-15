@@ -4,7 +4,7 @@
 // is a bump (the vehicle bounces and slows, nothing breaks, nobody is hurt).
 import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
 import { bodyDiscs as bodyAt } from "../world/place.js";
-import { VEHICLE_SPECS, createDriveState, stepDriveDynamics } from "./specs.js";
+import { VEHICLE_SPECS, createDriveState, stepDriveDynamics, syncDriveVelocity, resolveWallImpact, integrateVelocityAndYaw } from "./specs.js";
 import { createVehicleHealth, speedScaleOf, resolveVehicleImpact, stepVehicleHealth, MAX_HP_BY_KIND } from "./damage.js";
 
 /** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes + 4 extended VN classes). */
@@ -30,8 +30,9 @@ const ROAD_D = 9; // m from a centre line still "on the road"
 export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
   if (!KINDS[kind]) throw new Error(`unknown vehicle ${kind}`);
   return {
-    kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null, bob: 0, roll: 0, wake: 0,
+    kind, x, y, h, mh: h, v: 0, vx: 0, vy: 0, latV: 0, yawRate: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null, bob: 0, roll: 0, wake: 0,
     suspPitch: 0, suspPitchV: 0, suspRoll: 0, suspRollV: 0, suspHeave: 0, suspHeaveV: 0, braking: false, turnSignal: 0, _prevV: 0, _prevH: h,
+    _syncV: 0, _syncMh: h,
   };
 }
 
@@ -54,7 +55,7 @@ export function stepSuspension(st, dt, prevV = st._prevV ?? st.v, prevH = st._pr
   const latA = clamp(st.v * yawRate, -16, 16);
   const noRoadSusp = !!K.watercraft || st.kind === "bicycle";
   const tPitch = noRoadSusp ? 0 : clamp(accel * (K.bike ? 0.0055 : 0.0085), -0.14, 0.14);
-  const tRoll = (K.watercraft || K.bike || st.kind === "xichlo") ? 0 : clamp(latA * 0.0095, -0.16, 0.16);
+  const tRoll = (K.watercraft || K.bike || st.kind === "xichlo") ? 0 : clamp(latA * 0.0095 + (st.latV || 0) * 0.012, -0.16, 0.16);
   const tHeave = noRoadSusp ? 0 : clamp(-Math.abs(accel) * 0.0012 - Math.abs(latA) * 0.0008, -0.12, 0.12);
   const omega = K.bike ? 11.0 : 8.5, zeta = 0.78;
   [st.suspPitch, st.suspPitchV] = springStep(st.suspPitch || 0, st.suspPitchV || 0, tPitch, omega, zeta, safeDt);
@@ -68,6 +69,74 @@ export function stepSuspension(st, dt, prevV = st._prevV ?? st.v, prevH = st._pr
   st._prevV = st.v;
   st._prevH = st.h;
   return st;
+}
+
+function applyCrashJolt(st, impactSpeed, sideSign = 0) {
+  const j = clamp(impactSpeed * 0.06, 0, 0.85);
+  st.suspPitchV = clamp((st.suspPitchV || 0) - j, -1.6, 1.6);
+  st.suspHeaveV = clamp((st.suspHeaveV || 0) - j * 0.25, -0.6, 0.6);
+  if (sideSign) st.suspRollV = clamp((st.suspRollV || 0) + sideSign * j * 0.65, -1.4, 1.4);
+}
+
+function resolveOtherVehicles(st, others, selfRadius, selfMass, ev, { isLiving = false, vh = null, input = null, now = 0, joltTarget = st } = {}) {
+  if (!others?.length) return;
+  syncDriveVelocity(st);
+  const ch = Math.cos(st.h), sh = Math.sin(st.h);
+  for (const o of others) {
+    const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy), m = selfRadius + (o.r || 1);
+    if (d >= m) continue;
+    const nx = d > 1e-6 ? dx / d : -ch;
+    const ny = d > 1e-6 ? dy / d : -sh;
+    st.x = o.x + nx * m;
+    st.y = o.y + ny * m;
+
+    const otherVx = o.vx ?? (o.h !== undefined ? Math.cos(o.h) * (o.v || 0) : 0);
+    const otherVy = o.vy ?? (o.h !== undefined ? Math.sin(o.h) * (o.v || 0) : 0);
+    const rvx = st.vx - otherVx, rvy = st.vy - otherVy;
+    const tx = -ny, ty = nx;
+    const closing = -(rvx * nx + rvy * ny);
+    const relVt = rvx * tx + rvy * ty;
+    const speed = Math.hypot(st.vx, st.vy);
+
+    const oMass = o.mass ?? (VEHICLE_SPECS[o.kind]?.mass || ((o.r || 1) >= 3.5 ? 8000 : 1200));
+    const massShare = oMass === Infinity ? 1.0 : oMass / (selfMass + oMass);
+
+    if (speed > 0.5 || closing > 0.5) {
+      ev.push({ type: "bump", with: o.id, speed: Math.max(speed, closing) });
+      if (isLiving && closing >= 2.5) {
+        const imp = resolveVehicleImpact({
+          selfKind: st.kind, selfHealth: vh, selfSpeed: closing, selfHeading: st.h,
+          otherMass: oMass, otherSpeed: 0, riderHelmet: !!input?.helmet, riderSeated: input?.riderSeated !== false, now,
+        });
+        ev.push({ type: "impact", with: o.id, speed: closing, other: o, ...imp });
+        for (const he of imp.healthEvents) ev.push(he);
+      }
+    }
+
+    if (closing > 0) {
+      const restitution = 0.22;
+      const dvN = (1 + restitution) * closing * massShare;
+      const scrub = 0.22 * massShare;
+      st.vx += dvN * nx - relVt * scrub * tx;
+      st.vy += dvN * ny - relVt * scrub * ty;
+      const sideLever = ch * ny - sh * nx;
+      const yawKick = clamp(sideLever * closing * massShare * 0.12, -0.45, 0.45);
+      st.h = wrap(st.h + yawKick * 0.25);
+      st.yawRate = (st.yawRate || 0) + yawKick * 1.8;
+      applyCrashJolt(joltTarget, closing * massShare, Math.sign(sideLever));
+    } else {
+      // Gentle side-graze scrub without throwing vehicle backwards
+      const grazeFactor = 1 - 0.06 * massShare;
+      st.vx *= grazeFactor;
+      st.vy *= grazeFactor;
+    }
+
+    const ch1 = Math.cos(st.h), sh1 = Math.sin(st.h);
+    st.v = st.vx * ch1 + st.vy * sh1;
+    st.mh = Math.hypot(st.vx, st.vy) > 0.15 ? Math.atan2(st.vy, st.vx) : st.h;
+    st._syncV = st.v;
+    st._syncMh = st.mh;
+  }
 }
 
 /** The speed the gas holds on a road: its limit (a motorbike BIKE_PACE of it), never over the kind's top speed; with
@@ -86,38 +155,36 @@ export function cruiseCap(st, boost = false, vmax = KINDS[st.kind].vmax) {
  * rad), limit (m/s or null), onRoad, hint {dx, dy, dh} (lane-keeping: the right-lane centre and its heading error).
  */
 export function stepVehicle(st, input, dt, env = {}) {
-  const K = KINDS[st.kind], ev = [];
+  const K = KINDS[st.kind], S = VEHICLE_SPECS[st.kind] || K, ev = [];
   dt = Math.min(dt, 0.1);
   const prevV = st.v, prevH = st.h;
   const thr = clamp(input.throttle || 0, 0, 1), brk = clamp(input.brake || 0, 0, 1);
-  // the road under the vehicle: limit and lane hint (watercraft stay on water and ignore road lanes)
   const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
   st.onRoad = !!nr; st.limit = nr ? limitOf(nr.e, K.group) : null; st.hint = nr ? laneHint(nr, st) : null;
   const vmax = K.vmax * (K.watercraft || nr || !env.graph || K.free ? 1 : OFFROAD);
-  // speed: near-full pull up to the cap, then it holds there (3D-4: was a taper to the top speed, sluggish to 40 km/h)
   const cap = cruiseCap(st, input.boost, vmax);
-  if (thr > 0 && st.v >= -0.2) st.v += K.accel * thr * Math.max(0, 1 - (Math.max(0, st.v) / cap) ** 3) * dt;
-  if (thr > 0 && st.v > cap) st.v = Math.max(cap, st.v - K.brake * 0.3 * dt); // onto a slower road: eases down to it
+
+  syncDriveVelocity(st);
+  const vCur = st.vx * Math.cos(st.h) + st.vy * Math.sin(st.h);
+  let accelDelta = 0;
+  if (thr > 0 && vCur >= -0.2) accelDelta += K.accel * thr * Math.max(0, 1 - (Math.max(0, vCur) / cap) ** 3) * dt;
+  if (thr > 0 && vCur > cap) accelDelta -= Math.min(vCur - cap, K.brake * 0.3 * dt);
   if (brk > 0) {
-    if (st.v > 0.3) st.v = Math.max(0, st.v - K.brake * brk * dt);
-    else st.v = Math.max(-K.rev, st.v - K.accel * 0.6 * brk * dt); // stopped: reverse
+    if (vCur > 0.3) accelDelta -= Math.min(vCur, K.brake * brk * dt);
+    else accelDelta += Math.max(-K.rev - vCur, -K.accel * 0.6 * brk * dt);
   }
-  if (thr > 0 && st.v < -0.2) st.v = Math.min(0, st.v + K.brake * thr * dt);
-  if (!thr && !brk) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (0.4 + 0.004 * st.v * st.v) * dt * (K.watercraft ? 2.2 : 3)); // rolling / water drag
-  if (st.v > vmax) st.v = Math.max(vmax, st.v - K.brake * 0.5 * dt); // off the road: slows to the cap
-  if (input.handbrake) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), 4 * dt);
-  // steering: the lock shrinks with speed so v²·tan(steer)/wb stays within the kind's lateral grip; eased
-  const lock = Math.min(K.steer, Math.atan((K.alat * K.wb) / Math.max(1, st.v * st.v)));
-  const target = clamp(input.steer || 0, -1, 1) * lock;
-  st.steer += (target - st.steer) * Math.min(1, 6 * dt);
-  const steerV = K.watercraft && Math.abs(st.v) < 0.8 && (thr || brk) ? (brk && st.v <= 0 ? -0.8 : 0.8) : st.v;
-  const yaw = (-steerV * Math.tan(st.steer)) / K.wb; // steer right (+) turns clockwise (h decreases)
-  st.h = wrap(st.h + yaw * dt);
-  // drift-lite: the motion heading follows the nose at `grip` (the handbrake loosens it)
-  const grip = K.grip * (input.handbrake ? 0.25 : 1);
-  const slip = wrap(st.h - st.mh);
-  st.mh = wrap(st.mh + slip * Math.min(1, grip * dt));
-  st.v *= 1 - Math.min(0.5, Math.abs(Math.sin(slip)) * 0.8 * dt); // sliding scrubs speed
+  if (thr > 0 && vCur < -0.2) accelDelta += Math.min(-vCur, K.brake * thr * dt);
+
+  const { yaw } = integrateVelocityAndYaw(st, S, {
+    steerCmd: input.steer || 0,
+    handbrake: !!input.handbrake,
+    waterSteerBoost: K.watercraft && (thr > 0 || brk > 0),
+    accelDelta,
+    noThrottleCoast: !thr && !brk,
+    cap: vmax,
+    dt,
+  });
+
   if (K.bike) st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
   if (K.watercraft) {
     st.wake = clamp(Math.abs(st.v) / K.vmax, 0, 1);
@@ -125,25 +192,25 @@ export function stepVehicle(st, input, dt, env = {}) {
     st.bob = Math.sin(st.spin * 1.4) * 0.035 + st.wake * 0.03;
   }
   st.spin = (st.spin + (st.v * dt) / 0.3) % (2 * Math.PI);
-  // move, bumping off buildings, dry shore (for watercraft), and other vehicles
-  const mdir = st.v >= 0 ? st.mh : st.h;
-  const nx = st.x + Math.cos(mdir) * st.v * dt, ny = st.y + Math.sin(mdir) * st.v * dt;
-  if (K.watercraft && env.water && !env.water(nx, ny)) {
-    ev.push({ type: "bump", with: "shore", speed: Math.abs(st.v) });
-    st.v = -0.2 * st.v;
-  } else if (env.hit && env.hit(nx, ny, K.r * 0.6)) {
-    ev.push({ type: "bump", with: "building", speed: Math.abs(st.v) });
-    st.v = -0.25 * st.v;
-  } else { st.x = nx; st.y = ny; }
-  for (const o of env.others || []) {
-    const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy), m = K.r * 0.6 + (o.r || 1);
-    if (d >= m || d === 0) continue;
-    st.x = o.x + (dx / d) * m; st.y = o.y + (dy / d) * m; // pushed out
-    if (Math.abs(st.v) > 0.5) ev.push({ type: "bump", with: o.id, speed: Math.abs(st.v) });
-    st.v *= 0.4;
+
+  if (K.watercraft && env.water) {
+    const shore = resolveWallImpact(st, env.water, K.r * 0.6, dt, { restitution: 0.20, scrub: 0.25, isWater: true });
+    if (shore) ev.push({ type: "bump", with: "shore", ...shore });
+  } else if (env.hit) {
+    const wall = resolveWallImpact(st, env.hit, K.r * 0.6, dt, { restitution: 0.25, scrub: 0.20 });
+    if (wall) {
+      ev.push({ type: "bump", with: "building", ...wall });
+      applyCrashJolt(st, wall.normalSpeed, 0);
+    }
+  } else {
+    st.x += st.vx * dt;
+    st.y += st.vy * dt;
   }
+
+  resolveOtherVehicles(st, env.others, K.r * 0.6, S.mass || 500, ev, { isLiving: false, joltTarget: st });
+
   st.honk = Math.max(0, st.honk - dt);
-  if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); } // ≤ one honk per 1.2 s
+  if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); }
   stepSuspension(st, dt, prevV, prevH, input);
   return ev;
 }
@@ -270,6 +337,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   const dyn = st.dyn, vh = st.health;
 
   dyn.x = st.x; dyn.y = st.y; dyn.h = st.h; dyn.mh = st.mh; dyn.v = st.v;
+  dyn.vx = st.vx; dyn.vy = st.vy; dyn.yawRate = st.yawRate || 0; dyn._syncV = st._syncV; dyn._syncMh = st._syncMh;
   dyn.steerBias = vh.steerBias || 0;
 
   const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
@@ -281,8 +349,22 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
     ...input,
     offroad: !nr && !!env.graph && !K.free,
     speedScale: speedScaleOf(vh),
-  }, clamp(dt, 0.001, 0.1), { now, water: env.water });
-  ev.push(...dynEv);
+  }, clamp(dt, 0.001, 0.1), { now, water: env.water, hit: env.hit });
+  for (const de of dynEv) {
+    ev.push(de);
+    if (de.type === "bump" && de.with === "building") {
+      const impSpd = de.normalSpeed ?? de.speed ?? 0;
+      if (impSpd >= 2.5) {
+        const imp = resolveVehicleImpact({
+          selfKind: st.kind, selfHealth: vh, selfSpeed: impSpd, selfHeading: dyn.h,
+          otherMass: Infinity, isWall: true, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
+        });
+        ev.push({ type: "impact", with: "building", speed: impSpd, ...imp });
+        for (const he of imp.healthEvents) ev.push(he);
+      }
+      applyCrashJolt(st, de.normalSpeed ?? de.speed ?? 0, 0);
+    }
+  }
 
   // Hard braking inertial flip on bikes/open vehicles
   if (S.openCabin && dyn.decel > 12.5 && Math.abs(st.v) > 10.5 && input.riderSeated !== false) {
@@ -293,50 +375,10 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
     if (imp.bailOut) ev.push({ type: "impact", cause: "hard_brake", ...imp });
   }
 
-  // World obstacle collision
-  if (K.watercraft && env.water && !env.water(dyn.x, dyn.y)) {
-    ev.push({ type: "bump", with: "shore", speed: Math.abs(dyn.v) });
-    dyn.v = -0.2 * dyn.v; dyn.x = st.x; dyn.y = st.y;
-  } else if (env.hit && env.hit(dyn.x, dyn.y, K.r * 0.6)) {
-    const speed = Math.abs(dyn.v);
-    ev.push({ type: "bump", with: "building", speed });
-    if (speed >= 2.5) {
-      const imp = resolveVehicleImpact({
-        selfKind: st.kind, selfHealth: vh, selfSpeed: dyn.v, selfHeading: dyn.h,
-        otherMass: Infinity, isWall: true, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
-      });
-      ev.push({ type: "impact", with: "building", speed, ...imp });
-      for (const he of imp.healthEvents) ev.push(he);
-    }
-    dyn.v = -0.25 * dyn.v; dyn.x = st.x; dyn.y = st.y;
-  }
-
-  // Other vehicle collisions (with mass-ratio knockback & structural damage)
-  for (const o of env.others || []) {
-    const dx = dyn.x - o.x, dy = dyn.y - o.y, d = Math.hypot(dx, dy), m = K.r * 0.6 + (o.r || 1);
-    if (d >= m || d === 0) continue;
-    const nx = (o.x - dyn.x) / d, ny = (o.y - dyn.y) / d;
-    const selfVx = Math.cos(dyn.h) * dyn.v, selfVy = Math.sin(dyn.h) * dyn.v;
-    const otherVx = o.h !== undefined ? Math.cos(o.h) * (o.v || 0) : 0;
-    const otherVy = o.h !== undefined ? Math.sin(o.h) * (o.v || 0) : 0;
-    const closing = Math.max(0, (selfVx - otherVx) * nx + (selfVy - otherVy) * ny);
-    dyn.x = o.x + (dx / d) * m;
-    dyn.y = o.y + (dy / d) * m;
-    const speed = Math.abs(dyn.v);
-    if (speed > 0.5) {
-      ev.push({ type: "bump", with: o.id, speed });
-      if (closing >= 2.5) {
-        const oMass = o.mass ?? ((MAX_HP_BY_KIND[o.kind] || 140) * 10);
-        const imp = resolveVehicleImpact({
-          selfKind: st.kind, selfHealth: vh, selfSpeed: closing, selfHeading: dyn.h,
-          otherMass: oMass, otherSpeed: 0, riderHelmet: !!input.helmet, riderSeated: input.riderSeated !== false, now,
-        });
-        ev.push({ type: "impact", with: o.id, speed: closing, other: o, ...imp });
-        for (const he of imp.healthEvents) ev.push(he);
-      }
-    }
-    dyn.v *= closing >= 2.5 ? Math.max(0.2, 1 - 0.6 * ((o.mass || 1200) / ((S.mass || 200) + (o.mass || 1200)))) : 0.92;
-  }
+  // Other vehicle collisions (with mass-ratio momentum transfer, oblique bounce & structural damage)
+  resolveOtherVehicles(dyn, env.others, K.r * 0.6, S.mass || 200, ev, {
+    isLiving: true, vh, input, now, joltTarget: st,
+  });
 
   // Advance health timers (black-smoke stall, 4s burn countdown, explosion)
   for (const he of stepVehicleHealth(vh, dt, now)) {
@@ -345,6 +387,8 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   }
 
   st.x = dyn.x; st.y = dyn.y; st.h = dyn.h; st.mh = dyn.mh; st.v = dyn.v;
+  st.vx = dyn.vx; st.vy = dyn.vy; st.latV = dyn.latV; st.yawRate = dyn.yawRate;
+  st._syncV = dyn._syncV; st._syncMh = dyn._syncMh;
   st.steer = dyn.steer; st.lean = dyn.lean; st.spin = dyn.spin;
   st.bob = dyn.bob; st.roll = dyn.roll; st.wake = dyn.wake;
   st.honk = Math.max(0, (st.honk || 0) - dt);

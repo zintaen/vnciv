@@ -532,16 +532,18 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     if (id === player.id) {
       player.x = body.x;
       player.y = body.y;
+      player.ragdollRoll = body.roll;
     } else if (world.npcs.has(id)) {
       const n = world.npcs.get(id);
       n.x = body.x;
       n.y = body.y;
+      n.ragdollRoll = body.roll;
     }
     if (!alive) world.ragdolls.delete(id);
   }
 
   // 4. Player vitals & "ĐI CẤP CỨU 115!" hospital revival + street stall healing
-  const pv = stepVitals(player.vitals, dt);
+  const pv = stepVitals(player.vitals, dt, { ragdollActive: !!(player.ragdollActive || world.ragdolls.has(player.id)) });
   if (pv.needsHospitalRevive) {
     const rev = reviveAtHospital(player.vitals, world.hospitalPos, now);
     player.x = rev.x;
@@ -713,7 +715,8 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
 
   for (const npc of activeNpcs) {
     const x0 = npc.x, y0 = npc.y;
-    stepVitals(npc.vitals, dt);
+    stepVitals(npc.vitals, dt, { ragdollActive: world.ragdolls.has(npc.id) });
+    if (npc.vitals.state === "ok" && npc.ragdollRoll) npc.ragdollRoll = 0;
     if (npc.inVehicleId) { npc.actualSpeed = 0; continue; }
     const stimuli = world.bus.queryNear(npc.x, npc.y, 45, now);
     let nearestAwning = env.nearestAwning || null;

@@ -124,13 +124,12 @@ register("scene", { id: "walkers", order: 950, build(w) {
       for (let i = 0; i < crowd.length; i++) {
         const o = crowd[i];
         out3[0] = WP[2 * i]; out3[1] = WP[2 * i + 1]; out3[2] = WH[i];
-        let sc = 1;
-        if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR * 0.9) continue; sc = Math.min(1, (d - cutR * 0.9) / (cutR * 0.1)); }
+        if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR) continue; }
         const g = surface(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
         const kn = WK[i % WK.length], ownPool = wpool.get(kn), kp = ownPool || fallbackPool;
         if (!kp?.ok()) continue;
-        const ks = sc * (WS?.get(ownPool ? kn : fallbackName) || 1);
+        const ks = WS?.get(ownPool ? kn : fallbackName) || 1;
         tmpM.compose(tmpP.set(out3[0], g + bob, -out3[1]), tmpQ, tmpS.set(ks, ks, ks));
         kp.put(tmpM, wpaint[i]);
       }

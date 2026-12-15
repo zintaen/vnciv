@@ -7,6 +7,10 @@ import { createLive } from "../live.js";
 import { VEH } from "../../street/mix.js";
 import { createSound } from "../sound.js";
 import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
+import { canPlayerMountVehicle, doHijackOrBail } from "../features/living.js";
+import { registered } from "../registry.js";
+import { createSocialWorld } from "./bubble.js";
+import { createVitals, createRagdollBody } from "./combat.js";
 
 function makeRigCharacter() {
   const root = new Group();
@@ -378,4 +382,72 @@ test("PR 0 3D rigs & hubs: npcLayer baton/hit/getup/footDown IK/hijack/actions, 
   const outList = [];
   const exitPos = exitParked(outList, stCar, null);
   assert.ok(exitPos && outList.length === 1 && outList[0].kind === mappedTaxi.kind);
+});
+
+test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/ragdoll and cancels active mountSeq", () => {
+  const livingFeat = registered("feature").find((f) => f.id === "living");
+  assert.ok(livingFeat, "living feature registered");
+
+  let getOnCalled = 0;
+  const cand = { kind: "parked", vehKind: "xichlo", x: 1, y: 0, item: { id: "park_1", kind: "xichlo", x: 1, y: 0, h: 0 } };
+  const mkS = () => ({
+    px: 0, py: 0, ph: 0, face: 0, myId: "me", near: null,
+    me: { userData: {} },
+    world: { surface: () => 0, walkers: () => [], block: { hit: () => false }, solid: () => false },
+    live: {
+      car: null,
+      parked: [cand.item],
+      nearAgents: [],
+      crowd: null,
+      nearAnyVehicle: () => cand,
+      getOn: () => { getOnCalled++; return true; },
+      cancelHijack: () => {},
+    },
+    checkNear: () => {},
+    toast: () => {},
+    livingData: {
+      region: "north",
+      world: createSocialWorld({ region: "north" }),
+      vitals: createVitals({ maxHp: 100, maxStamina: 100 }),
+      playerRagdoll: null,
+      settledRagdollRoll: 0,
+      hijackSeq: null,
+      mountSeq: null,
+      activeHijack: null,
+      ridingPeerId: null,
+      activeCarId: null,
+      lastChatterAt: new Map(),
+      npcOverrides: new Map(),
+      activeDynIds: new Set(),
+      umbrellaIds: new Set(),
+      remoteBurns: new Map(),
+      lingeringVehs: new Map(),
+    },
+  });
+
+  const S = mkS();
+  assert.equal(canPlayerMountVehicle(S.livingData), true);
+  assert.equal(livingFeat.near(S, null)?.kind, "hijack", "near returns vehicle prompt when ok");
+
+  for (const state of ["knockdown", "ko", "getup"]) {
+    S.livingData.vitals.state = state;
+    S.livingData.vitals.stateMs = 800;
+    S.livingData.playerRagdoll = null;
+    assert.equal(canPlayerMountVehicle(S.livingData), false, `${state} blocks mount`);
+    assert.equal(livingFeat.near(S, null), null, `onNear hides vehicle prompt in ${state}`);
+    doHijackOrBail(S, cand);
+    assert.equal(S.livingData.mountSeq, null, `doHijackOrBail ignores mount in ${state}`);
+    assert.equal(S.livingData.hijackSeq, null, `doHijackOrBail ignores hijack in ${state}`);
+    assert.equal(getOnCalled, 0);
+  }
+
+  // Active ragdoll also blocks mount even if state were externally reset, and cancels an in-flight mountSeq
+  S.livingData.vitals.state = "ok";
+  S.livingData.mountSeq = { item: cand.item, vehKind: "xichlo", isBike: true, x0: 0, y0: 0, x: 1, y: 0, startedAt: Date.now() - 1000, durMs: 420 };
+  S.livingData.playerRagdoll = createRagdollBody({ x: 0, y: 0, z: 0.7, vx: 4, vy: 0, vz: 2 });
+  assert.equal(canPlayerMountVehicle(S.livingData), false);
+  const mv = livingFeat.livingMove(S, 0.05);
+  assert.equal(S.livingData.mountSeq, null, "ragdoll immediately cancels pending mountSeq");
+  assert.equal(getOnCalled, 0, "cancelled mountSeq never calls getOn");
+  assert.ok(mv && Number.isFinite(mv.z) && mv.z > 0.5, "ragdoll simulation advances cleanly instead of freezing");
 });

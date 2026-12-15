@@ -16,7 +16,6 @@ register("scene", { id: "traffic", order: 800, build(w) {
   const { C, occ, start, pl, pool, surface, camera } = w;
   const camDir = new Vector3();
   const tStats = w.trafficStats = { culled: 0, drawn: 0 };
-  let tickN = 0;
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
   // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
   const LOCAL_V = occ ? 0 : 150; // (G1.6: denser near the player)
@@ -114,7 +113,6 @@ register("scene", { id: "traffic", order: 800, build(w) {
   Object.assign(w, { vehicles, near, carNear, setTraffic, setLiveTrafficIds });
   return {
     update(t) {
-      tickN++;
       tStats.culled = 0; tStats.drawn = 0;
       const ext = w.ext;
       const R = ext ? ext.r : 0;
@@ -131,14 +129,15 @@ register("scene", { id: "traffic", order: 800, build(w) {
         for (let i = 0; i < k.list.length; i++) {
           const v = k.list[i];
           vehicleAt(v, t, out3);
-          let sc = 1;
-          if (R) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < R) continue; sc = Math.min(1, (d - R) / (R * 0.2)); }
+          if (R) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < R) continue; }
           const dx = out3[0] - camX, dz = -out3[1] - camZ, dCam = Math.hypot(dx, dz);
           if (dCam > farMax || (dCam > 28 && dx * fx + dz * fz < -18)) { tStats.culled++; continue; }
           tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2); // path heading (x east, y north) → yaw of a +z-facing model
           const use = k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far;
-          const sy = (v._sz != null && dCam > 130 && ((tickN + i) & 7) !== 0) ? v._sz : (v._sz = surface(out3[0], out3[1]));
-          tmpM.compose(tmpP.set(out3[0], sy + (use === k.near ? k.dy : 0) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
+          const sy = (v._sz != null && dCam > 120 && Math.hypot(out3[0] - v._sx, out3[1] - v._sy) < 1.5)
+            ? v._sz
+            : (v._sx = out3[0], v._sy = out3[1], v._sz = surface(out3[0], out3[1]));
+          tmpM.compose(tmpP.set(out3[0], sy + (use === k.near ? k.dy : 0), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
           use.put(tmpM, k.paints[i]);
           tStats.drawn++;
         }
@@ -148,16 +147,17 @@ register("scene", { id: "traffic", order: 800, build(w) {
         for (const p of tpools.values()) { p.far.reset(); p.near?.reset(); }
         for (let pass = 0; pass < 2; pass++) for (let i = 0; i < ext.agents.length; i++) {
           const a = ext.agents[i];
-          if (w.liveTrafficIds?.has(a.id)) continue;
+          if (w.liveTrafficIds?.has(a.id) || (a.alpha ?? 1) <= 0.02) continue;
           if (near(a.x, a.y, 35) !== (pass === 0)) continue;
           const dx = a.x - camX, dz = -a.y - camZ, dCam = Math.hypot(dx, dz);
           if (dCam > farMax || (dCam > 28 && dx * fx + dz * fz < -18)) { tStats.culled++; continue; }
-          const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
-          if (f <= 0.01) continue;
+          const p = tpool(a.kind);
           tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
           const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
-          const sy = (a._sz != null && dCam > 130 && ((tickN + i) & 7) !== 0) ? a._sz : (a._sz = surface(a.x, a.y));
-          tmpM.compose(tmpP.set(a.x, sy + (use === p.near ? p.dy : 0) * f - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
+          const sy = (a._sid === a.id && a._sz != null && dCam > 120 && Math.hypot(a.x - a._sx, a.y - a._sy) < 1.5)
+            ? a._sz
+            : (a._sid = a.id, a._sx = a.x, a._sy = a.y, a._sz = surface(a.x, a.y));
+          tmpM.compose(tmpP.set(a.x, sy + (use === p.near ? p.dy : 0), -a.y), tmpQ, tmpS.set(1, 1, 1));
           if (use.ok()) { use.put(tmpM, tpaint(a)); tStats.drawn++; }
         }
         for (const p of tpools.values()) { p.far.done(); p.near?.done(); }

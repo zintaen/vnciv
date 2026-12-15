@@ -133,3 +133,115 @@ assert.deepEqual(paceOf("elder"), [1.6, 1.6]); assert.deepEqual(paceOf("man"), [
     cl.dispose();
   } finally { globalThis.document = prevDoc; }
 }
+// QCVN 41:2019 sign coverage/kerb clearance (world/spots.js), road markings + painted kerbs (geom.js), and valid GLSL smoothstep (lmdraw.js)
+{
+  const { signModel, signFace, signSpots } = await import("./world/spots.js");
+  const { createSpace, lanesOn, PAVE } = await import("../../core/space.js");
+  const { markings, zebras } = await import("./geom.js");
+  assert.equal(signModel({ code: "P.102", group: "prohibition" }), "sign_noentry");
+  assert.equal(signModel({ code: "R.122", group: "mandatory" }), "sign_prohibit");
+  assert.equal(signModel({ code: "DP.135", group: "end of prohibition" }), "sign_prohibit");
+  assert.equal(signFace({ code: "P.127", value: "50" }), "#v50");
+  assert.equal(signFace({ code: "R.122" }), "#stop");
+  assert.equal(signFace({ code: "P.130" }), "#P.130");
+  assert.equal(signFace({ code: "DP.135" }), "#DP.135");
+  assert.equal(signFace({ code: "W.208" }), null, "baked GLB warning/mandatory models keep face slots free");
+
+  const sp = createSpace({ buildings: [], water: [], rivers: [], land: [] }, { roads: [[1, -80, 0, 80, 0], [2, 0, -80, 0, 80]] });
+  const spots = signSpots({
+    nodes: [{ x: 0, y: 0, e: [] }],
+    edges: [],
+    plates: [],
+    signs: [
+      { code: "P.127", value: "50", group: "prohibition", x: 30, y: -3.5, h: 0, src: 1 },
+      { code: "P.130", value: null, group: "prohibition", x: 30.2, y: -3.5, h: 0, src: 1 }, // overlaps P.127 -> deduplicated/shifted
+      { code: "P.102", value: null, group: "prohibition", x: -30, y: 0, h: 0, src: 0 },
+    ],
+  }, sp);
+  assert.ok(spots.length >= 2 && spots.every((s) => sp.clear(s.x, s.y) >= 0.50 && !sp.hit(s.x, s.y, 0.42)), "no signs in carriageway");
+  assert.ok(Math.hypot(spots[0].x - spots[1].x, spots[0].y - spots[1].y) >= 1.4, "overlapping signs separated cleanly");
+
+  const roads = [[1, -60, 0, 0, 0], [1, 0, 0, 60, 0], [2, 0, -60, 0, 60]];
+  const mk = markings(roads, (r) => lanesOn(null, r[0], 16));
+  const zb = zebras(roads, () => 12);
+  assert.ok(mk.index.length > 0 && zb.index.length > 0 && zb.index.length % 6 === 0);
+  // Confirm painted kerbs appear near PAVE.kerb + 0.004 and lane markings near PAVE.mark
+  let hasKerbPaint = false, hasMark = false;
+  for (let i = 1; i < mk.position.length; i += 3) {
+    if (Math.abs(mk.position[i] - (PAVE.kerb + 0.004)) < 1e-4) hasKerbPaint = true;
+    if (Math.abs(mk.position[i] - PAVE.mark) < 1e-4) hasMark = true;
+  }
+  assert.ok(hasKerbPaint && hasMark, "geom.js markings emits both QCVN road markings and painted kerbs");
+
+  const lmSrc = readFileSync(new URL("./lmdraw.js", import.meta.url), "utf8");
+  for (const m of lmSrc.matchAll(/smoothstep\(\s*([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)\s*,/g)) {
+    assert.ok(Number(m[1]) <= Number(m[2]), `lmdraw.js smoothstep(${m[1]}, ${m[2]}) must have edge0 <= edge1`);
+  }
+}
+// R1 ground & scale invariants: traffic.js and walkers.js keep full scale=1 on exact surface(x,y) across handoffs
+{
+  const { Matrix4, Quaternion, Vector3 } = await import("../../vendor/three/three.module.js");
+  await import("./systems/traffic.js");
+  await import("./systems/walkers.js");
+  const { mkPool } = await (() => ({
+    mkPool: (out) => ({
+      reset() { out.length = 0; },
+      done() {},
+      ok() { return true; },
+      put(m, paint) { out.push({ m: m.clone(), paint }); },
+    }),
+  }))();
+  const tSys = registered("scene").find((s) => s.id === "traffic");
+  const wSys = registered("scene").find((s) => s.id === "walkers");
+  const tOut = [], wOut = [];
+  const surfFn = (x, y) => 1.2 + Math.sin(x * 0.05) * 0.8 + y * 0.01;
+  const wMock = {
+    C: { id: "hn", drive: [[1, -200, 0, 200, 0]], roads: [[1, -200, 0, 200, 0]], lines: [], half_m: 300 },
+    occ: false,
+    start: { x: 0, y: 0 },
+    pl: [0, 0],
+    crowd: [],
+    surface: surfFn,
+    zebraW: () => 4,
+    sp: { clear: () => 5, hit: () => false, wet: () => false },
+    pool: () => mkPool(tOut),
+    camera: { position: new Vector3(0, 5, 0), getWorldDirection: (v) => v.set(1, 0, 0) },
+    FAR_R: 400,
+    nowT: 0,
+  };
+  const tHooks = tSys.build(wMock);
+  // Test spawning/despawning vehicles: alpha<=0.02 hidden, alpha=0.15 drawn at exact surface & scale 1 (zero 0.6m underground sink!)
+  wMock.setTraffic([
+    { id: 101, kind: 0, x: 40, y: 0, h: 0, alpha: 0.01 },
+    { id: 102, kind: 0, x: 45, y: 0, h: 0, alpha: 0.15 },
+    { id: 103, kind: 0, x: 160, y: 0, h: 0, alpha: 0.5 },
+  ], 250);
+  tHooks.update(1.0);
+  assert.equal(tOut.length, 2, "alpha<=0.02 skipped; visible low-alpha agents rendered at full scale");
+  const pos = new Vector3(), quat = new Quaternion(), sc = new Vector3();
+  tOut[0].m.decompose(pos, quat, sc);
+  assert.ok(Math.abs(pos.y - surfFn(45, 0)) < 1e-4, `traffic vehicle sits strictly on surface (y=${pos.y.toFixed(4)} vs ${surfFn(45, 0).toFixed(4)})`);
+  assert.ok(Math.abs(sc.x - 1) < 1e-6 && Math.abs(sc.y - 1) < 1e-6, `no scale-from-0 shrink (sc=${sc.x})`);
+  // Re-test slot reuse at dCam > 120: swapping agent id at slot updates height immediately without stale cache
+  tOut[1].m.decompose(pos, quat, sc);
+  assert.ok(Math.abs(pos.y - surfFn(160, 0)) < 1e-4);
+  wMock.setTraffic([{ id: 999, kind: 0, x: 195, y: 10, h: 0, alpha: 0.8 }], 250);
+  tHooks.update(1.1);
+  tOut[0].m.decompose(pos, quat, sc);
+  assert.ok(Math.abs(pos.y - surfFn(195, 10)) < 1e-4, "reused agent slot updates surface elevation cleanly");
+
+  // Test walkers.js non-overlapping cutR & zero scale shrink
+  wMock.pool = () => mkPool(wOut);
+  wMock.crowd.push({ x: 140, y: 0, a: 0, rad: 0, w: 0, ph: 0 }, { x: 155, y: 0, a: 0, rad: 0, w: 0, ph: 0 });
+  const wHooks = wSys.build(wMock);
+  wMock.cutCrowd(150);
+  wHooks.update(1.0);
+  // All walkers drawn by walkers.js must be >= 150m from pl and have unit scale (1.0)
+  for (const item of wOut) {
+    item.m.decompose(pos, quat, sc);
+    assert.ok(Math.hypot(pos.x, -pos.z) >= 149.9, `walkers.js skips inside cutR (d=${Math.hypot(pos.x, -pos.z).toFixed(1)})`);
+    assert.ok(Math.abs(sc.x - 1) < 1e-6, `walkers.js keeps full scale 1.0 near cutR (sc=${sc.x})`);
+    assert.ok(pos.y >= surfFn(pos.x, -pos.z) - 1e-4, "walkers.js never sinks below surface");
+  }
+  void Matrix4;
+}

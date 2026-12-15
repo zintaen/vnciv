@@ -269,6 +269,7 @@ export function createLive(S) {
 
   // --- each frame -------------------------------------------------------------------------------------------------------
   const ws = [];
+  const _crowdAnchor = { x: 0, z: 0 };
   function frame(dt, clock, eye) {
     if (!world || !crowd) return;
     const c0 = performance.now();
@@ -330,7 +331,9 @@ export function createLive(S) {
       ws.push(w);
     }
     life?.update(S.px, S.py, S);
-    crowd.update(dt, eye);
+    _crowdAnchor.x = S.px;
+    _crowdAnchor.z = -S.py;
+    crowd.update(dt, eye, _crowdAnchor);
     S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
   }
   function releaseHeroEntry(e) {
@@ -342,6 +345,7 @@ export function createLive(S) {
       (heroRiderPool.get(rk) || heroRiderPool.set(rk, []).get(rk)).push(e.rider);
     }
     if (e.vehObj) {
+      e.vehObj.object.scale.setScalar(1);
       e.vehObj.object.removeFromParent();
       const vk = `${e.kind}|${e.variant || ""}|${e.paint || ""}`;
       (heroVehPool.get(vk) || heroVehPool.set(vk, []).get(vk)).push(e.vehObj);
@@ -353,7 +357,7 @@ export function createLive(S) {
     const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 6 : 14;
     const cands = [];
     for (const a of nearAgents) {
-      if (hiddenAgents.has(a.id) || (a.alpha || 1) <= 0.02) continue;
+      if (hiddenAgents.has(a.id) || (a.alpha ?? 1) <= 0.02 || !Number.isFinite(a.x) || !Number.isFinite(a.y)) continue;
       const d = Math.hypot(a.x - S.px, a.y - S.py);
       const keep = heroTraffic.has(a.id) ? d <= rExit : d <= rEnter;
       if (!keep) continue;
@@ -389,16 +393,15 @@ export function createLive(S) {
           }
         }
         vehObj.object.rotation.order = "YXZ";
+        vehObj.object.scale.setScalar(1);
         world.scene.add(vehObj.object);
-        e = { id: a.id, kind: info.kind, variant: info.variant, paint: info.paint, riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt, vehObj, rider, prevH: a.h, prevV: a.v || 0, steer: 0, idleLean: 0 };
+        e = { id: a.id, kind: info.kind, variant: info.variant, paint: info.paint, riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt, vehObj, rider, prevH: a.h, prevV: a.v || 0, steer: 0, idleLean: 0, pedalPhase: 0 };
         heroTraffic.set(a.id, e);
       }
       if (!e.vehObj.object.parent) world.scene.add(e.vehObj.object);
-      const al = Math.max(0, Math.min(1, a.alpha ?? 1));
-      const f = al < 1 ? al * al * (3 - 2 * al) : 1;
       const gp = vehGround(a.x, a.y, a.h, e.kind, ground);
-      e.vehObj.object.position.set(a.x, gp.y - (1 - f) * 0.6, -a.y);
-      e.vehObj.object.scale.setScalar(f);
+      e.vehObj.object.position.set(a.x, gp.y, -a.y);
+      e.vehObj.object.scale.setScalar(1);
       const dh = angDiff(e.prevH, a.h);
       e.prevH = a.h;
       const tgtSteer = Math.max(-0.45, Math.min(0.45, (dh / safeDt) * 0.35));
@@ -595,6 +598,7 @@ export function createLive(S) {
       }
       const gp = vehGround(p.x, p.y, p.h, p.kind, world.surface);
       s.obj.object.rotation.order = "YXZ";
+      s.obj.object.scale.setScalar(1);
       s.obj.object.position.set(p.x, gp.y, -p.y); s.obj.object.rotation.set(-gp.pitch, p.h + Math.PI / 2, gp.roll);
     }
   }
@@ -672,7 +676,8 @@ export function createLive(S) {
     if (s) shown.delete(p.id);
     if (!s) world.scene.add(obj.object);
     obj.object.rotation.order = "YXZ";
-    mount(c, obj); me.userData.seated = true;
+    obj.object.scale.setScalar(1);
+    mount(c, obj, "seat", opts.mountFade ?? 0.2); me.userData.seated = true;
     car = { st, v: obj, riderObj: me, mine: p.mine, rideable: !!p.rideable, docked: di >= 0, living: !!opts.living, id: p.id || `p_${Date.now()}`, paint, variant };
     place();
     return true;
@@ -758,7 +763,7 @@ export function createLive(S) {
     if (staged.driverChar) ejectStagedDriver(staged);
     const st = attachLivingState(createVehicle(staged.kind, staged.x, staged.y, staged.h));
     st.v = 0;
-    mount(me.userData.char, staged.vehObj);
+    mount(me.userData.char, staged.vehObj, "seat", opts.mountFade ?? 0.2);
     me.userData.seated = true;
     car = {
       st, v: staged.vehObj, riderObj: me, mine: false, rideable: true, docked: false, living: opts.living !== false,
@@ -799,7 +804,13 @@ export function createLive(S) {
     parked.push(pk);
     if (wasMine) mine = pk;
     if (car.docked) docked.push(pk);
-    if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
+    if (me?.userData.char) {
+      dismount(me.userData.char, world.scene);
+      me.userData.seated = false;
+      me.position.set(ex, world.surface(ex, ey), -ey);
+      me.rotation.y = Math.PI - toYaw(st.h);
+      me.updateMatrixWorld?.(true);
+    }
     clearJobPassenger();
     car.v.dispose();
     car = null;
@@ -836,7 +847,13 @@ export function createLive(S) {
     Object.assign(parkedEntry, { paint: car.paint, variant: car.variant });
     if (car.mine) { mine = parkedEntry; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
     else if (car.rideable) { parkedEntry.rideable = true; if (car.docked) docked.push(parkedEntry); }
-    if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
+    if (me?.userData.char) {
+      dismount(me.userData.char, world.scene);
+      me.userData.seated = false;
+      me.position.set(out.x, world.surface(out.x, out.y), -out.y);
+      me.rotation.y = Math.PI - out.yaw;
+      me.updateMatrixWorld?.(true);
+    }
     clearJobPassenger();
     car.v.dispose();
     car = null;
@@ -853,19 +870,24 @@ export function createLive(S) {
   function vehGround(x, y, h, kind, groundFn) {
     const K = KINDS[kind];
     if (K?.watercraft) return { y: world.water?.(x, y) ?? groundFn(x, y), pitch: 0, roll: 0 };
-    const hl = K?.bike ? 0.62 : kind === "bus" ? 3.2 : (kind === "xichlo" || kind === "bagac") ? 0.85 : 1.4;
-    const hw = K?.bike ? 0.12 : kind === "bus" ? 1.05 : (kind === "xichlo" || kind === "bagac") ? 0.38 : 0.78;
+    const hl = kind === "bicycle" ? 0.59 : K?.bike ? 0.58 : kind === "bus" ? 3.25 : (kind === "xichlo" || kind === "bagac") ? 0.82 : kind === "suv" ? 1.47 : 1.38;
+    const hw = K?.bike ? 0.12 : kind === "bus" ? 0.96 : (kind === "xichlo" || kind === "bagac") ? 0.48 : kind === "suv" ? 0.78 : 0.73;
     const ch = Math.cos(h), sh = Math.sin(h);
     const yc = groundFn(x, y);
-    const clampS = (v) => Math.max(yc - 0.16, Math.min(yc + 0.28, v));
-    const yf = clampS(groundFn(x + ch * hl, y + sh * hl));
-    const yr = clampS(groundFn(x - ch * hl, y - sh * hl));
-    const pitch = Math.max(-0.32, Math.min(0.32, Math.atan2(yf - yr, 2 * hl)));
-    if (K?.bike) return { y: Math.max(yc, (yf + yr) * 0.5), pitch, roll: 0 };
-    const yl = clampS(groundFn(x - sh * hw, y + ch * hw));
-    const yrr = clampS(groundFn(x + sh * hw, y - ch * hw));
-    const roll = Math.max(-0.24, Math.min(0.24, Math.atan2(yl - yrr, 2 * hw)));
-    return { y: Math.max(yc, (yf + yr) * 0.5, (yl + yrr) * 0.5), pitch, roll };
+    const clampS = (v) => Math.max(yc - 0.18, Math.min(yc + 0.30, v));
+    if (K?.bike) {
+      const yf = clampS(groundFn(x + ch * hl, y + sh * hl));
+      const yr = clampS(groundFn(x - ch * hl, y - sh * hl));
+      const pitch = Math.max(-0.32, Math.min(0.32, Math.atan2(yf - yr, 2 * hl)));
+      return { y: Math.max(yc, (yf + yr) * 0.5), pitch, roll: 0 };
+    }
+    const yfl = clampS(groundFn(x + ch * hl - sh * hw, y + sh * hl + ch * hw));
+    const yfr = clampS(groundFn(x + ch * hl + sh * hw, y + sh * hl - ch * hw));
+    const yrl = clampS(groundFn(x - ch * hl - sh * hw, y - sh * hl + ch * hw));
+    const yrr = clampS(groundFn(x - ch * hl + sh * hw, y - sh * hl - ch * hw));
+    const pitch = Math.max(-0.32, Math.min(0.32, Math.atan2((yfl + yfr - yrl - yrr) * 0.5, 2 * hl)));
+    const roll = Math.max(-0.24, Math.min(0.24, Math.atan2((yfl + yrl - yfr - yrr) * 0.5, 2 * hw)));
+    return { y: Math.max(yc, (yfl + yfr + yrl + yrr) * 0.25), pitch, roll };
   }
   function place(gy) {
     const st = car.st, o = car.v.object, K = KINDS[st.kind], dyn = st.dyn;
@@ -874,8 +896,9 @@ export function createLive(S) {
     const baseY = gy ?? gp.y;
     const idleBikeLean = K.bike ? ((st._idleLean ??= 0) + (((Math.abs(st.v || 0) < 0.45 ? -0.105 : 0) - (st._idleLean || 0)) * 0.18)) : 0;
     if (K.bike) st._idleLean = idleBikeLean;
+    const pitchTerm = st.suspPitch ?? dyn?.pitch ?? 0;
     o.position.set(st.x, baseY + (st.bob || 0) + (st.suspHeave || 0), -st.y);
-    o.rotation.set(-((dyn?.pitch || 0) + (st.suspPitch || 0) + (gp?.pitch || 0)), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0) + (st.suspRoll || 0) + (gp?.roll || 0));
+    o.rotation.set(-(pitchTerm + (gp?.pitch || 0)), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0) + (st.suspRoll || 0) + (gp?.roll || 0));
     if (car.riderObj?.userData?.seated) {
       if (car.riderObj.position.lengthSq() > 1e-6) car.riderObj.position.set(0, 0, 0);
       car.riderObj.quaternion.identity();
@@ -894,7 +917,7 @@ export function createLive(S) {
     const others = isBoat
       ? parked.filter((p) => KINDS[p.kind]?.watercraft).slice(0, 60).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 350, v: 0 }))
       : [
-          ...parked.filter((p) => !KINDS[p.kind]?.watercraft).slice(0, 120).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 500, v: 0 })),
+          ...parked.filter((p) => !KINDS[p.kind]?.watercraft).slice(0, 120).map((p) => ({ id: p.id, kind: p.kind, x: p.x, y: p.y, h: p.h, r: KINDS[p.kind]?.r || 1, mass: VEHICLE_SPECS[p.kind]?.mass || 500, v: 0 })),
           ...nearAgents.slice(0, 60).map((a) => {
             const k = mapTrafficKind(a.kind);
             return { id: `t_${a.id}`, kind: k, x: a.x, y: a.y, h: a.h, r: KINDS[k]?.r || 1, mass: VEHICLE_SPECS[k]?.mass || 1200, v: a.v || 0 };
@@ -913,7 +936,7 @@ export function createLive(S) {
     const st = car.st, tNow = performance.now() / 1000;
     const isBrake = !!(st.braking || (input && (input.brake > 0.1 || input.handbrake)));
     const turnSig = st.turnSignal ?? (Math.abs(st.steer) > 0.12 ? Math.sign(st.steer) : 0);
-    car.v.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: isBrake, turn: turnSig, t: tNow });
+    car.v.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: isBrake, turn: turnSig, t: tNow, isPlayer: true });
     if (!isBoat && world.vfx) {
       const spd = Math.abs(st.v || 0), isTwo = !!KINDS[st.kind]?.bike;
       const gx = st.x, gy = st.y, gz = world.surface(gx, gy);

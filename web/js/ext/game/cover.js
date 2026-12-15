@@ -8,28 +8,49 @@
 //   const cv = createCover(world, stream);  cv.update(px, py) every frame;  cv.setStage("ripe");  cv.dispose()
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Mesh, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { countryRules, loadCatalog, loadDomain, visualOf } from "../../core/entities.js";
-import { getAsset, levelsOf, loadPack, needLevel, windPatch } from "./assets.js";
+import { getAsset, levelsOf, loadPack, needLevel, WIND, windPatch } from "./assets.js";
 import { GROUND, groundAttrs, groundMaterial } from "./ground.js";
 import { track, wear } from "./look/shade.js";
 
-// --- Procedural Sunwind meadow grass, wildflowers & shoreline reeds (GPU-instanced, wind-animated) -------------------
+// --- Procedural Sunwind meadow grass, diverse Vietnamese wildflowers, sunflowers, reeds & lotus (GPU-instanced) ---
 const FLOWER_PALETTE = [
-  new Color("#fff8e7"), // white jasmine / daisy
-  new Color("#ffcf2e"), // golden marigold / cúc vàng
-  new Color("#ff663d"), // warm coral
-  new Color("#e8488a"), // bougainvillea magenta
+  new Color("#fffdf5"), // xuyến chi (snow-white daisy)
+  new Color("#ffd420"), // cúc vàng (vibrant marigold)
+  new Color("#ffe96b"), // cúc bơ vàng sáng (sunlit buttercup)
+  new Color("#ff8a3d"), // hoa đồng nội cam (warm tangerine wildflower)
+  new Color("#ff708c"), // hoa hồng bụi (soft rose-coral wildflower)
+];
+const SUNFLOWER_TINTS = [
+  new Color("#ffffff"),
+  new Color("#fff5cc"),
+  new Color("#ffea9e"),
+  new Color("#ffe078"),
 ];
 const GRASS_TINTS = [
   new Color("#ffffff"),
-  new Color("#eaf5bd"),
-  new Color("#cfe89a"),
-  new Color("#f5eeaa"),
+  new Color("#e6fb9c"),
+  new Color("#caf27c"),
+  new Color("#f5f696"),
+  new Color("#b4ea72"),
+];
+const STEM_TINTS = [
+  new Color("#ffffff"),
+  new Color("#dff6a4"),
+  new Color("#c8ee88"),
+  new Color("#edf9bc"),
 ];
 const REED_TINTS = [
   new Color("#ffffff"),
-  new Color("#e6eab8"),
-  new Color("#cfe0a8"),
+  new Color("#e8ecb8"),
+  new Color("#d1e2a8"),
 ];
+const LOTUS_TINTS = [
+  new Color("#ffffff"),
+  new Color("#f4fff4"),
+  new Color("#fff8f0"),
+];
+// Unscaled peak heights (m) of each procedural geometry; used in emitMeadow() to enforce EYE clearance (<= 0.96 m within 6 m)
+export const MEADOW_MAX_H = [0.52, 0.45, 0.80, 0.92, 0.24, 0.40];
 
 function buildRibbonBuffer(tris) {
   // tris: array of [x, y, z, nx, ny, nz, r, g, b, wx, wy] vertices (3 per triangle)
@@ -57,65 +78,174 @@ function buildRibbonBuffer(tris) {
 
 function makeMeadowGrassGeo() {
   const verts = [];
+  // 24 lush layered arching blades spanning a fuller Sunwind-style clump: deep emerald base -> vibrant leaf green -> sunlit chartreuse tips
   const blades = [
-    [0.0, 0.0, 0.0, 0.42, 0.056, 0.15],
-    [0.57, -0.02, 0.04, 0.46, 0.060, 0.16],
-    [1.14, 0.05, 0.02, 0.35, 0.052, 0.14],
-    [1.71, -0.05, 0.04, 0.38, 0.050, 0.17],
-    [2.28, 0.04, -0.03, 0.44, 0.056, 0.15],
-    [2.85, -0.03, 0.05, 0.31, 0.048, 0.14],
-    [3.42, 0.03, -0.04, 0.39, 0.054, 0.16],
-    [3.99, -0.04, -0.02, 0.28, 0.046, 0.13],
-    [4.56, 0.06, 0.03, 0.45, 0.058, 0.16],
-    [5.13, -0.02, -0.05, 0.33, 0.050, 0.15],
-    [5.70, 0.02, 0.06, 0.37, 0.052, 0.18],
+    [0.00, 0.00, 0.00, 0.49, 0.068, 0.19],
+    [0.26, -0.05, 0.07, 0.51, 0.070, 0.20],
+    [0.52, 0.08, 0.03, 0.41, 0.060, 0.17],
+    [0.78, -0.09, 0.06, 0.45, 0.064, 0.21],
+    [1.05, 0.06, -0.07, 0.48, 0.066, 0.19],
+    [1.31, -0.05, 0.10, 0.34, 0.056, 0.16],
+    [1.57, 0.05, -0.09, 0.43, 0.062, 0.20],
+    [1.83, -0.08, -0.04, 0.28, 0.052, 0.15],
+    [2.09, 0.10, 0.04, 0.47, 0.065, 0.18],
+    [2.36, -0.04, -0.10, 0.38, 0.058, 0.17],
+    [2.62, 0.04, 0.10, 0.42, 0.060, 0.21],
+    [2.88, 0.12, -0.02, 0.30, 0.054, 0.16],
+    [3.14, -0.12, 0.04, 0.36, 0.058, 0.18],
+    [3.40, 0.02, -0.12, 0.46, 0.064, 0.19],
+    [3.66, -0.02, 0.13, 0.25, 0.050, 0.16],
+    [3.93, 0.15, 0.09, 0.37, 0.056, 0.18],
+    [4.19, -0.14, -0.09, 0.40, 0.058, 0.20],
+    [4.45, 0.09, -0.15, 0.32, 0.054, 0.16],
+    [4.71, -0.16, 0.11, 0.29, 0.052, 0.17],
+    [4.97, 0.16, -0.11, 0.44, 0.062, 0.21],
+    [5.24, -0.11, -0.15, 0.23, 0.050, 0.14],
+    [5.50, 0.13, 0.15, 0.35, 0.056, 0.18],
+    [5.76, 0.00, 0.17, 0.27, 0.052, 0.15],
+    [6.02, -0.08, -0.17, 0.52, 0.068, 0.20],
   ];
-  const c0 = [0.14, 0.34, 0.11], c1 = [0.38, 0.68, 0.21], c2 = [0.76, 0.88, 0.40];
+  const c0 = [0.11, 0.34, 0.09], c1 = [0.36, 0.74, 0.19], c2 = [0.82, 0.96, 0.38];
   for (const [ang, ox, oz, h, w0, arch] of blades) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const pt = (r, up, fwd, c, wx, wy) => [
       ox + ca * r + sa * fwd, up, oz - sa * r + ca * fwd,
-      sa * 0.25, 0.96, ca * 0.25, c[0], c[1], c[2], wx, wy,
+      sa * 0.22, 0.96, ca * 0.22, c[0], c[1], c[2], wx, wy,
     ];
     const bL = pt(-w0 * 0.5, 0.0, 0.0, c0, 0, 0);
     const bR = pt(w0 * 0.5, 0.0, 0.0, c0, 0, 0);
-    const mL = pt(-w0 * 0.32, h * 0.52, arch * 0.35, c1, 0.14, 0.08);
-    const mR = pt(w0 * 0.32, h * 0.52, arch * 0.35, c1, 0.14, 0.08);
+    const mL = pt(-w0 * 0.34, h * 0.52, arch * 0.36, c1, 0.14, 0.08);
+    const mR = pt(w0 * 0.34, h * 0.52, arch * 0.36, c1, 0.14, 0.08);
     const tip = pt(0.0, h, arch, c2, 0.36, 0.24);
     verts.push(bL, bR, mR, bL, mR, mL, mL, mR, tip);
   }
   return buildRibbonBuffer(verts);
 }
 
+function pushBlossom(verts, bx, by, bz, rad, petals, petalCol, ctrCol, tiltX = 0.28, tiltYaw = 0, wBend = 0.40, wFlut = 0.28) {
+  const cy = Math.cos(tiltYaw), sy = Math.sin(tiltYaw);
+  const ct = Math.cos(tiltX), st = Math.sin(tiltX);
+  const xform = (lx, ly, lz) => {
+    const ty = ly * ct - lz * st, tz = ly * st + lz * ct;
+    return [bx + lx * cy + tz * sy, by + ty, bz - lx * sy + tz * cy];
+  };
+  const n = xform(0, 1, 0);
+  const nx = n[0] - bx, ny = n[1] - by, nz = n[2] - bz;
+  const cPt = xform(0, 0.012, 0);
+  const ctr = [cPt[0], cPt[1], cPt[2], nx, ny, nz, ctrCol[0], ctrCol[1], ctrCol[2], wBend, wFlut];
+  for (let i = 0; i < petals; i++) {
+    const a0 = (i * Math.PI * 2) / petals;
+    const a1 = ((i + 0.42) * Math.PI * 2) / petals;
+    const a2 = ((i - 0.42) * Math.PI * 2) / petals;
+    const p1 = xform(Math.cos(a2) * rad * 0.44, 0.012, Math.sin(a2) * rad * 0.44);
+    const tp = xform(Math.cos(a0) * rad, 0.028, Math.sin(a0) * rad);
+    const p2 = xform(Math.cos(a1) * rad * 0.44, 0.012, Math.sin(a1) * rad * 0.44);
+    verts.push(
+      ctr,
+      [p1[0], p1[1], p1[2], nx, ny, nz, petalCol[0], petalCol[1], petalCol[2], wBend + 0.02, wFlut + 0.02],
+      [tp[0], tp[1], tp[2], nx, ny, nz, petalCol[0], petalCol[1], petalCol[2], wBend + 0.04, wFlut + 0.04],
+      ctr,
+      [tp[0], tp[1], tp[2], nx, ny, nz, petalCol[0], petalCol[1], petalCol[2], wBend + 0.04, wFlut + 0.04],
+      [p2[0], p2[1], p2[2], nx, ny, nz, petalCol[0], petalCol[1], petalCol[2], wBend + 0.02, wFlut + 0.02],
+    );
+  }
+}
+
+// Blossom heads ONLY (stems & leaves live in non-flower-tinted makeFlowerStemGeo() so pink/coral tints never dye foliage)
+const WILDFLOWER_STEMS = [
+  [0.00, 0.00, 0.00, 0.40, 0.05, 0.092, 0.22, 0.2],
+  [-0.08, 0.04, 1.8, 0.33, 0.05, 0.082, -0.28, 1.9],
+  [0.07, -0.05, 3.7, 0.27, 0.04, 0.074, 0.30, 3.8],
+  [-0.04, -0.08, 5.1, 0.36, 0.05, 0.080, 0.24, 5.2],
+];
+
 function makeWildflowerGeo() {
   const verts = [];
-  const cs0 = [0.40, 0.58, 0.34], cs1 = [0.56, 0.76, 0.48];
-  const h = 0.34, tipZ = 0.04;
-  // Crossed slender stem + 2 small basal leaves
-  for (const ang of [0, Math.PI / 2]) {
-    const ca = Math.cos(ang), sa = Math.sin(ang), w = 0.014;
-    const p = (u, y, f, c, wx, wy) => [ca * u + sa * f, y, -sa * u + ca * f, sa * 0.3, 0.92, ca * 0.3, c[0], c[1], c[2], wx, wy];
-    const a = p(-w, 0, 0, cs0, 0, 0), b = p(w, 0, 0, cs0, 0, 0);
-    const c = p(w * 0.7, h, tipZ, cs1, 0.38, 0.22), d = p(-w * 0.7, h, tipZ, cs1, 0.38, 0.22);
+  for (const [ox, oz, , h, lean, rad, tiltX, tiltYaw] of WILDFLOWER_STEMS) {
+    const tipX = ox + Math.cos(tiltYaw) * lean, tipZ = oz + Math.sin(tiltYaw) * lean;
+    pushBlossom(verts, tipX, h, tipZ, rad, 8, [0.99, 0.99, 0.98], [1.00, 0.80, 0.16], tiltX, tiltYaw, h * 1.05, h * 0.72);
+  }
+  return buildRibbonBuffer(verts);
+}
+
+// Non-flower-tinted lush emerald stems & basal leaves paired cleanly under wildflowers & sunflowers
+function makeFlowerStemGeo() {
+  const verts = [];
+  const cs0 = [0.16, 0.42, 0.11], cs1 = [0.34, 0.68, 0.19];
+  for (const [ox, oz, ang, h, lean, , , tiltYaw] of WILDFLOWER_STEMS) {
+    const ca = Math.cos(ang), sa = Math.sin(ang), w = 0.015;
+    const tipX = ox + Math.cos(tiltYaw) * lean, tipZ = oz + Math.sin(tiltYaw) * lean;
+    const p = (u, y, bx, bz, c, wx, wy) => [bx + ca * u, y, bz - sa * u, sa * 0.3, 0.92, ca * 0.3, c[0], c[1], c[2], wx, wy];
+    const a = p(-w, 0, ox, oz, cs0, 0, 0), b = p(w, 0, ox, oz, cs0, 0, 0);
+    const c = p(w * 0.7, h, tipX, tipZ, cs1, h * 1.0, h * 0.6), d = p(-w * 0.7, h, tipX, tipZ, cs1, h * 1.0, h * 0.6);
     verts.push(a, b, c, a, c, d);
+    // Crossed stalk face so stems never vanish edge-on
+    const c2 = Math.cos(ang + Math.PI / 2), s2 = Math.sin(ang + Math.PI / 2);
+    const p2 = (u, y, bx, bz, cCol, wx, wy) => [bx + c2 * u, y, bz - s2 * u, s2 * 0.3, 0.92, c2 * 0.3, cCol[0], cCol[1], cCol[2], wx, wy];
+    const a2 = p2(-w, 0, ox, oz, cs0, 0, 0), b2 = p2(w, 0, ox, oz, cs0, 0, 0);
+    const c2v = p2(w * 0.7, h, tipX, tipZ, cs1, h * 1.0, h * 0.6), d2 = p2(-w * 0.7, h, tipX, tipZ, cs1, h * 1.0, h * 0.6);
+    verts.push(a2, b2, c2v, a2, c2v, d2);
   }
-  for (const s of [-1, 1]) {
-    const b0 = [0, 0.06, 0, 0.2 * s, 0.96, 0.1, cs0[0], cs0[1], cs0[2], 0.04, 0.02];
-    const b1 = [0.02 * s, 0.10, 0.03, 0.2 * s, 0.96, 0.1, cs1[0], cs1[1], cs1[2], 0.08, 0.05];
-    const tp = [0.11 * s, 0.16, 0.01, 0.2 * s, 0.96, 0.1, cs1[0], cs1[1], cs1[2], 0.14, 0.09];
-    verts.push(b0, b1, tp);
+  // Lush basal green leaf rosette around stem bases (peak y = 0.22m <= 0.44m)
+  for (let i = 0; i < 6; i++) {
+    const la = (i / 6) * Math.PI * 2 + 0.3;
+    const ca = Math.cos(la), sa = Math.sin(la);
+    const b0 = [ca * 0.01, 0.03, sa * 0.01, sa * 0.22, 0.95, ca * 0.22, cs0[0], cs0[1], cs0[2], 0.03, 0.02];
+    const m1 = [ca * 0.07 - sa * 0.032, 0.13, sa * 0.07 + ca * 0.032, sa * 0.22, 0.95, ca * 0.22, cs1[0], cs1[1], cs1[2], 0.09, 0.06];
+    const m2 = [ca * 0.07 + sa * 0.032, 0.13, sa * 0.07 - ca * 0.032, sa * 0.22, 0.95, ca * 0.22, cs1[0], cs1[1], cs1[2], 0.09, 0.06];
+    const tp = [ca * 0.16, 0.19, sa * 0.16, sa * 0.22, 0.92, ca * 0.22, cs1[0], cs1[1], cs1[2], 0.16, 0.11];
+    verts.push(b0, m1, tp, b0, tp, m2);
   }
-  // 5-petal cupped blossom at tip (white vertex colors so instanceColor tints cleanly)
-  const cp = [0.98, 0.98, 0.98], cc = [0.96, 0.86, 0.42];
-  const bx = 0, by = h, bz = tipZ;
-  for (let i = 0; i < 5; i++) {
-    const a0 = (i * Math.PI * 2) / 5, a1 = ((i + 0.55) * Math.PI * 2) / 5, a2 = ((i - 0.55) * Math.PI * 2) / 5;
-    const rad = 0.082;
-    const ctr = [bx, by + 0.005, bz, 0, 0.94, 0.34, cc[0], cc[1], cc[2], 0.40, 0.26];
-    const p1 = [bx + Math.cos(a2) * rad * 0.55, by + 0.02 + Math.sin(a2) * 0.015, bz + Math.sin(a2) * rad * 0.55, 0, 0.94, 0.34, cp[0], cp[1], cp[2], 0.42, 0.30];
-    const tip = [bx + Math.cos(a0) * rad, by + 0.035 + Math.sin(a0) * 0.022, bz + Math.sin(a0) * rad, 0, 0.94, 0.34, cp[0], cp[1], cp[2], 0.44, 0.32];
-    const p2 = [bx + Math.cos(a1) * rad * 0.55, by + 0.02 + Math.sin(a1) * 0.015, bz + Math.sin(a1) * rad * 0.55, 0, 0.94, 0.34, cp[0], cp[1], cp[2], 0.42, 0.30];
-    verts.push(ctr, p1, tip, ctr, tip, p2);
+  return buildRibbonBuffer(verts);
+}
+
+function makeSunflowerGeo() {
+  const verts = [];
+  // Primary sunlit bloom (0.68m) + secondary side blooms (0.50m, 0.56m); green stalks & leaves sit in makeFlowerStemGeo()
+  const stalks = [
+    [0.00, 0.00, 0.68, 0.04, 0.06, 0.165, 0.62, 0.25],
+    [-0.08, 0.06, 0.50, -0.05, 0.04, 0.125, 0.54, 2.35],
+    [0.07, -0.05, 0.56, 0.04, -0.04, 0.105, 0.58, 4.45],
+  ];
+  for (const [ox, oz, h, lx, lz, rad, tiltX, tiltYaw] of stalks) {
+    // Tilted 12-petal golden sunflower head with deep chocolate seed disk
+    const bx = ox + lx, by = h, bz = oz + lz;
+    const cy = Math.cos(tiltYaw), sy = Math.sin(tiltYaw), ct = Math.cos(tiltX), st = Math.sin(tiltX);
+    const xf = (x, y, z) => {
+      const ty = y * ct - z * st, tz = y * st + z * ct;
+      return [bx + x * cy + tz * sy, by + ty, bz - x * sy + tz * cy];
+    };
+    const nv = xf(0, 1, 0);
+    const nx = nv[0] - bx, ny = nv[1] - by, nz = nv[2] - bz;
+    const cTip = xf(0, 0.025, 0);
+    const ctrV = [cTip[0], cTip[1], cTip[2], nx, ny, nz, 0.24, 0.12, 0.04, 0.38, 0.24];
+    const petals = 12, dr = rad * 0.44;
+    for (let i = 0; i < petals; i++) {
+      const a0 = (i * Math.PI * 2) / petals;
+      const a1 = ((i + 0.5) * Math.PI * 2) / petals;
+      const a2 = ((i - 0.5) * Math.PI * 2) / petals;
+      const d1 = xf(Math.cos(a2) * dr, 0.012, Math.sin(a2) * dr);
+      const d2 = xf(Math.cos(a1) * dr, 0.012, Math.sin(a1) * dr);
+      const p1 = xf(Math.cos(a2) * rad * 0.58, 0.004, Math.sin(a2) * rad * 0.58);
+      const p2 = xf(Math.cos(a1) * rad * 0.58, 0.004, Math.sin(a1) * rad * 0.58);
+      const tip = xf(Math.cos(a0) * rad, 0.018, Math.sin(a0) * rad);
+      verts.push(
+        ctrV,
+        [d1[0], d1[1], d1[2], nx, ny, nz, 0.42, 0.20, 0.06, 0.38, 0.24],
+        [d2[0], d2[1], d2[2], nx, ny, nz, 0.42, 0.20, 0.06, 0.38, 0.24],
+      );
+      verts.push(
+        [d1[0], d1[1], d1[2], nx, ny, nz, 0.98, 0.74, 0.10, 0.40, 0.26],
+        [p1[0], p1[1], p1[2], nx, ny, nz, 1.00, 0.82, 0.16, 0.42, 0.28],
+        [tip[0], tip[1], tip[2], nx, ny, nz, 1.00, 0.94, 0.36, 0.44, 0.32],
+        [d1[0], d1[1], d1[2], nx, ny, nz, 0.98, 0.74, 0.10, 0.40, 0.26],
+        [tip[0], tip[1], tip[2], nx, ny, nz, 1.00, 0.94, 0.36, 0.44, 0.32],
+        [d2[0], d2[1], d2[2], nx, ny, nz, 0.98, 0.74, 0.10, 0.40, 0.26],
+        [d2[0], d2[1], d2[2], nx, ny, nz, 0.98, 0.74, 0.10, 0.40, 0.26],
+        [tip[0], tip[1], tip[2], nx, ny, nz, 1.00, 0.94, 0.36, 0.44, 0.32],
+        [p2[0], p2[1], p2[2], nx, ny, nz, 1.00, 0.82, 0.16, 0.42, 0.28],
+      );
+    }
   }
   return buildRibbonBuffer(verts);
 }
@@ -123,29 +253,71 @@ function makeWildflowerGeo() {
 function makeShoreReedGeo() {
   const verts = [];
   const stalks = [
-    [0.1, 0.0, 0.0, 0.92, 0.042, 0.16],
-    [1.7, 0.05, -0.03, 0.78, 0.038, 0.18],
-    [3.2, -0.04, 0.04, 1.02, 0.044, 0.14],
-    [4.8, 0.03, 0.05, 0.74, 0.036, 0.15],
+    [0.1, 0.00, 0.00, 0.84, 0.042, 0.16, true],
+    [1.6, 0.05, -0.03, 0.72, 0.038, 0.18, false],
+    [3.1, -0.04, 0.04, 0.88, 0.044, 0.15, true],
+    [4.4, 0.03, 0.05, 0.66, 0.036, 0.15, false],
+    [5.5, -0.05, -0.04, 0.78, 0.038, 0.17, false],
   ];
-  const c0 = [0.22, 0.41, 0.17], c1 = [0.36, 0.55, 0.23], c2 = [0.71, 0.64, 0.33];
-  for (const [ang, ox, oz, h, w0, arch] of stalks) {
+  const c0 = [0.20, 0.41, 0.16], c1 = [0.38, 0.59, 0.23], c2 = [0.76, 0.72, 0.42];
+  for (const [ang, ox, oz, h, w0, arch, hasPlume] of stalks) {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const pt = (r, up, fwd, c, wx, wy) => [
       ox + ca * r + sa * fwd, up, oz - sa * r + ca * fwd,
       sa * 0.25, 0.96, ca * 0.25, c[0], c[1], c[2], wx, wy,
     ];
     const bL = pt(-w0 * 0.5, 0, 0, c0, 0, 0), bR = pt(w0 * 0.5, 0, 0, c0, 0, 0);
-    const mL = pt(-w0 * 0.32, h * 0.56, arch * 0.4, c1, 0.26, 0.10), mR = pt(w0 * 0.32, h * 0.56, arch * 0.4, c1, 0.26, 0.10);
-    const tL = pt(-w0 * 0.14, h, arch, c2, 0.58, 0.28), tR = pt(w0 * 0.14, h, arch, c2, 0.58, 0.28);
+    const mL = pt(-w0 * 0.32, h * 0.56, arch * 0.4, c1, 0.24, 0.10), mR = pt(w0 * 0.32, h * 0.56, arch * 0.4, c1, 0.24, 0.10);
+    const tL = pt(-w0 * 0.14, h, arch, c2, 0.52, 0.26), tR = pt(w0 * 0.14, h, arch, c2, 0.52, 0.26);
     verts.push(bL, bR, mR, bL, mR, mL, mL, mR, tR, mL, tR, tL);
+    if (hasPlume) {
+      // Soft cream-tan cỏ lau reed plume head
+      const p0 = [0.88, 0.82, 0.62], p1 = [0.96, 0.92, 0.78];
+      const q0 = pt(0, h - 0.14, arch * 0.84, p0, 0.46, 0.20);
+      const qL = pt(-0.048, h - 0.04, arch * 0.96, p1, 0.52, 0.26);
+      const qR = pt(0.048, h - 0.04, arch * 0.96, p1, 0.52, 0.26);
+      const qT = pt(0, h + 0.03, arch * 1.04, p1, 0.56, 0.30);
+      verts.push(q0, qL, qT, q0, qT, qR);
+    }
   }
+  return buildRibbonBuffer(verts);
+}
+
+function makeLotusGeo() {
+  const verts = [];
+  // 3 notched circular lotus/lily pads floating on water (y ~ 0.015..0.03)
+  const pads = [
+    [0.00, 0.00, 0.18, 0.4],
+    [-0.24, 0.14, 0.14, 2.2],
+    [0.21, 0.16, 0.12, 4.1],
+  ];
+  const pIn = [0.16, 0.44, 0.17], pOut = [0.34, 0.64, 0.26];
+  for (const [px, pz, rad, rot] of pads) {
+    const ctr = [px, 0.016, pz, 0, 1, 0, pIn[0], pIn[1], pIn[2], 0.02, 0.01];
+    const segs = 7;
+    for (let i = 0; i < segs; i++) {
+      const a0 = rot + 0.25 + (i / segs) * (Math.PI * 2 - 0.5);
+      const a1 = rot + 0.25 + ((i + 1) / segs) * (Math.PI * 2 - 0.5);
+      const v0 = [px + Math.cos(a0) * rad, 0.022, pz + Math.sin(a0) * rad, 0, 1, 0, pOut[0], pOut[1], pOut[2], 0.04, 0.02];
+      const v1 = [px + Math.cos(a1) * rad, 0.022, pz + Math.sin(a1) * rad, 0, 1, 0, pOut[0], pOut[1], pOut[2], 0.04, 0.02];
+      verts.push(ctr, v0, v1);
+    }
+  }
+  // Delicate pink/cream cupped lotus blossom rising above the main pad
+  const bx = 0.04, by = 0.02, bz = -0.03, sh = 0.17;
+  verts.push(
+    [bx - 0.01, by, bz, 0, 0.9, 0.3, 0.22, 0.48, 0.18, 0.02, 0.01],
+    [bx + 0.01, by, bz, 0, 0.9, 0.3, 0.22, 0.48, 0.18, 0.02, 0.01],
+    [bx, by + sh, bz, 0, 0.9, 0.3, 0.36, 0.64, 0.26, 0.12, 0.08],
+  );
+  pushBlossom(verts, bx, by + sh, bz, 0.095, 6, [0.99, 0.72, 0.83], [0.98, 0.85, 0.32], 0.15, 0.3, 0.14, 0.10);
   return buildRibbonBuffer(verts);
 }
 
 function makeMeadowMat(key, rough = 0.85) {
   const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   m.userData.pbr = { roughness: rough, metalness: 0, env: 0.42 };
+  m.userData.gm = { wind: WIND };
   m.onBeforeCompile = (s) => windPatch(s);
   m.customProgramCacheKey = () => key;
   return track(m);
@@ -576,20 +748,29 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     return { built, remaining: dirty.length - built };
   }
 
-  // --- Procedural Sunwind meadow & shoreline GPU-instanced cover (active immediately without waiting for kit) ---
+  // --- Procedural Sunwind meadow, sunflower & shoreline GPU-instanced cover (active immediately without waiting for kit) ---
   const MEADOW_CHUNK = 12;
+  const MEADOW_KINDS = 6;
   const meadowChunks = new Map();
   let lastMeadowEmit = null, lastMeadowTier = null;
   const meadowRes = {
-    geos: [makeMeadowGrassGeo(), makeWildflowerGeo(), makeShoreReedGeo()],
-    mats: [makeMeadowMat("meadow_grass", 0.86), makeMeadowMat("meadow_flower", 0.78), makeMeadowMat("shore_reed", 0.84)],
-    meshes: [null, null, null],
+    geos: [makeMeadowGrassGeo(), makeWildflowerGeo(), makeSunflowerGeo(), makeShoreReedGeo(), makeLotusGeo(), makeFlowerStemGeo()],
+    mats: [
+      makeMeadowMat("meadow_grass", 0.86),
+      makeMeadowMat("meadow_flower", 0.78),
+      makeMeadowMat("meadow_sunflower", 0.76),
+      makeMeadowMat("shore_reed", 0.84),
+      makeMeadowMat("water_lotus", 0.72),
+      makeMeadowMat("meadow_stems", 0.85),
+    ],
+    meshes: new Array(MEADOW_KINDS).fill(null),
   };
   const MEADOW_CAPS = {
-    real: [4200, 800, 360],
-    clean: [1400, 240, 120],
+    real: [8400, 1800, 720, 420, 280, 2520],
+    clean: [2400, 480, 180, 140, 80, 660],
   };
-  const MEADOW_PALETTES = [GRASS_TINTS, FLOWER_PALETTE, REED_TINTS];
+  const MEADOW_PALETTES = [GRASS_TINTS, FLOWER_PALETTE, SUNFLOWER_TINTS, REED_TINTS, LOTUS_TINTS, STEM_TINTS];
+  const MEADOW_NAMES = ["meadow_grass", "meadow_flower", "meadow_sunflower", "shore_reed", "water_lotus", "meadow_stems"];
   function ensureMeadowMesh(kindIdx, maxCap) {
     let im = meadowRes.meshes[kindIdx];
     const m = wear(meadowRes.mats[kindIdx]);
@@ -603,7 +784,8 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     im.castShadow = false;
     im.receiveShadow = true;
     im.count = 0;
-    im.name = ["meadow_grass", "meadow_flower", "shore_reed"][kindIdx];
+    im.visible = false;
+    im.name = MEADOW_NAMES[kindIdx];
     im.setColorAt(0, MEADOW_PALETTES[kindIdx][0]);
     meadowRes.meshes[kindIdx] = im;
     root.add(im);
@@ -619,18 +801,19 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     const clearFn = world.space?.clear;
     const gKind = world.groundKind;
     const surf = world.surface;
-    const arrs = [[], [], []]; // [x, y, z, yaw, sx, sy, colorIdx]
+    const waterH = world.water;
+    const arrs = Array.from({ length: MEADOW_KINDS }, () => []); // [x, y, z, yaw, sx, sy, colorIdx]
     const pushItem = (kindIdx, x, y, z, yaw, sx, sy, cIdx) => {
       arrs[kindIdx].push(x, y, z, yaw, sx, sy, cIdx);
     };
 
-    // 1. Dense grass + wildflower cover on city parks, natural waterbanks, and countryside meadows (step = 0.95m)
-    const step = 0.95;
+    // 1. Lush Sunwind grass, wildflower & sunflower clusters on city parks, waterbanks, and countryside meadows (step = 0.66m)
+    const step = 0.66;
     const i0 = Math.floor(xMin / step), i1 = Math.floor((xMax - 1e-6) / step);
     const j0 = Math.floor(yMin / step), j1 = Math.floor((yMax - 1e-6) / step);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const x = (i + 0.15 + h2(i, j, 31) * 0.7) * step;
-      const y = (j + 0.15 + h2(i, j, 32) * 0.7) * step;
+      const x = (i + 0.12 + h2(i, j, 31) * 0.76) * step;
+      const y = (j + 0.12 + h2(i, j, 32) * 0.76) * step;
       if (x < xMin || x >= xMax || y < yMin || y >= yMax) continue;
       const u = h2(i, j, 33);
       if (inSq(x, y)) {
@@ -644,22 +827,29 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           if (!(wet(x + 3.2, y) || wet(x - 3.2, y) || wet(x, y + 3.2) || wet(x, y - 3.2))) continue;
           isBank = true;
         }
-        if (wet?.(x, y) || hit?.(x, y, 0.55) || occHit?.(x, y, 0.4)) continue;
+        if (wet?.(x, y) || hit?.(x, y, 0.55) || occHit?.(x, y, 0.4) || (clearFn && clearFn(x, y) < 0.35)) continue;
         const z = surf ? surf(x, y) : (inParkSpot ? pH : 0);
         if (z == null) continue;
-        const gProb = inParkSpot ? 0.84 : 0.48;
+        const gProb = inParkSpot ? 0.88 : 0.58;
         const yaw = h2(i, j, 34) * 6.2832;
         if (u < gProb) {
-          const sc = (inParkSpot ? 0.85 : 0.75) + h2(i, j, 35) * (inParkSpot ? 0.67 : 0.60);
+          const sc = (inParkSpot ? 0.88 : 0.76) + h2(i, j, 35) * (inParkSpot ? 0.58 : 0.52);
           const ci = Math.floor(h2(i, j, 36) * GRASS_TINTS.length);
-          pushItem(0, x, y, z, yaw, sc * (0.9 + h2(i, j, 37) * 0.25), sc, ci);
-        } else if (isBank || h2(Math.floor(x / 6), Math.floor(y / 6), 19) > 0.36) {
-          const fProb = inParkSpot ? 0.96 : 0.62;
-          if (u < fProb && h2(i, j, 38) < 0.78) {
-            const sc = 0.84 + h2(i, j, 39) * 0.48;
-            const ci = Math.floor(h2(Math.floor(x / 8), Math.floor(y / 8), 40) * FLOWER_PALETTE.length * 0.85 + h2(i, j, 41) * FLOWER_PALETTE.length * 0.35) % FLOWER_PALETTE.length;
-            pushItem(1, x, y, z, yaw, sc, sc, ci);
-          }
+          pushItem(0, x, y, z, yaw, sc * (0.94 + h2(i, j, 37) * 0.24), sc, ci);
+        }
+        const sunPatch = h2(Math.floor(x / 7), Math.floor(y / 7), 43);
+        const flwPatch = h2(Math.floor(x / 6), Math.floor(y / 6), 19);
+        const stemCi = Math.floor(h2(i, j, 49) * STEM_TINTS.length);
+        if ((isBank || sunPatch > 0.48) && u > (inParkSpot ? 0.78 : 0.58) && h2(i, j, 44) < 0.68) {
+          const sc = 0.86 + h2(i, j, 45) * 0.34;
+          const ci = Math.floor(h2(i, j, 46) * SUNFLOWER_TINTS.length);
+          pushItem(2, x, y, z, yaw, sc, sc, ci);
+          pushItem(5, x, y, z, yaw, sc * 1.15, sc * 1.68, stemCi);
+        } else if ((isBank || flwPatch > 0.28) && u > (inParkSpot ? 0.42 : 0.34) && h2(i, j, 38) < 0.74) {
+          const sc = 0.86 + h2(i, j, 39) * 0.42;
+          const ci = Math.floor(h2(Math.floor(x / 8), Math.floor(y / 8), 40) * FLOWER_PALETTE.length * 0.85 + h2(i, j, 41) * FLOWER_PALETTE.length * 0.35) % FLOWER_PALETTE.length;
+          pushItem(1, x, y, z, yaw, sc, sc, ci);
+          pushItem(5, x, y, z, yaw, sc, sc, stemCi);
         }
       } else {
         if (probe.off?.(x, y)) continue;
@@ -669,34 +859,53 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
         if (z0 == null) continue;
         const z = z0 + (probe.dz ? probe.dz(x, y) : 0);
         const yaw = h2(i, j, 34) * 6.2832;
-        if (u < 0.56) {
-          const sc = 0.78 + h2(i, j, 35) * 0.55;
+        const stemCi = Math.floor(h2(i, j, 49) * STEM_TINTS.length);
+        if (u < 0.66) {
+          const sc = 0.82 + h2(i, j, 35) * 0.52;
           pushItem(0, x, y, z, yaw, sc, sc, Math.floor(h2(i, j, 36) * GRASS_TINTS.length));
-        } else if (u < 0.68) {
-          const sc = 0.85 + h2(i, j, 39) * 0.4;
+        }
+        if (u > 0.46 && u < 0.76) {
+          const sc = 0.86 + h2(i, j, 39) * 0.38;
           pushItem(1, x, y, z, yaw, sc, sc, Math.floor(h2(i, j, 41) * FLOWER_PALETTE.length));
+          pushItem(5, x, y, z, yaw, sc, sc, stemCi);
+        } else if (u >= 0.76 && u < 0.86 && (cls === 6 || cls === 14 || cls === 15) && h2(Math.floor(x / 9), Math.floor(y / 9), 47) > 0.48) {
+          const sc = 0.85 + h2(i, j, 45) * 0.34;
+          pushItem(2, x, y, z, yaw, sc, sc, Math.floor(h2(i, j, 46) * SUNFLOWER_TINTS.length));
+          pushItem(5, x, y, z, yaw, sc * 1.15, sc * 1.68, stemCi);
         }
       }
     }
 
-    // 2. Lakeshore & riverside reeds along non-paved city edges (1.5m step)
+    // 2. Lakeshore & riverside reeds + floating lotus pads along non-paved city edges (1.45m step)
     if (wet) {
-      const rs = 1.5;
+      const rs = 1.45;
       const ri0 = Math.floor(xMin / rs), ri1 = Math.floor((xMax - 1e-6) / rs);
       const rj0 = Math.floor(yMin / rs), rj1 = Math.floor((yMax - 1e-6) / rs);
       for (let j = rj0; j <= rj1; j++) for (let i = ri0; i <= ri1; i++) {
         const x = (i + 0.2 + h2(i, j, 51) * 0.6) * rs;
         const y = (j + 0.2 + h2(i, j, 52) * 0.6) * rs;
         if (x < xMin || x >= xMax || y < yMin || y >= yMax || !inSq(x, y)) continue;
-        if (h2(i, j, 53) > 0.55) continue;
+        if (wet(x, y)) {
+          // Shallow water lotus pads within 1.2..3.4m of dry park bank, well clear of bridges/roads
+          if (!waterH || h2(i, j, 61) > 0.34) continue;
+          if ((clearFn?.(x, y) ?? 9) <= 3.5) continue;
+          const wh = waterH(x, y);
+          if (wh == null) continue;
+          const nearBank = !!(park && (park(x + 2.8, y) != null || park(x - 2.8, y) != null || park(x, y + 2.8) != null || park(x, y - 2.8) != null));
+          if (!nearBank) continue;
+          const sc = 0.85 + h2(i, j, 62) * 0.40;
+          pushItem(4, x, y, wh + 0.015, h2(i, j, 63) * 6.2832, sc, sc, Math.floor(h2(i, j, 64) * LOTUS_TINTS.length));
+          continue;
+        }
+        if (h2(i, j, 53) > 0.58) continue;
         if (!park || park(x, y) == null) continue;
-        if (wet(x, y) || hit?.(x, y, 0.5) || occHit?.(x, y, 0.4)) continue;
+        if (hit?.(x, y, 0.5) || occHit?.(x, y, 0.4)) continue;
         if (gKind && gKind(x, y) === "pave") continue;
         if ((clearFn?.(x, y) ?? 9) <= 1.2) continue;
         if (!(wet(x + 1.6, y) || wet(x - 1.6, y) || wet(x, y + 1.6) || wet(x, y - 1.6))) continue;
         const z = surf ? surf(x, y) : 0;
-        const sc = 0.78 + h2(i, j, 54) * 0.45;
-        pushItem(2, x, y, z, h2(i, j, 55) * 6.2832, sc, sc, Math.floor(h2(i, j, 56) * REED_TINTS.length));
+        const sc = 0.78 + h2(i, j, 54) * 0.42;
+        pushItem(3, x, y, z, h2(i, j, 55) * 6.2832, sc, sc, Math.floor(h2(i, j, 56) * REED_TINTS.length));
       }
     }
 
@@ -739,21 +948,17 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
   function emitMeadow(px, py, tier, Rm) {
     const caps = MEADOW_CAPS[tier];
     const Rm2 = Rm * Rm;
-    const counts = [0, 0, 0];
-    const ims = [
-      ensureMeadowMesh(0, caps[0]),
-      ensureMeadowMesh(1, caps[1]),
-      ensureMeadowMesh(2, caps[2]),
-    ];
+    const counts = new Array(MEADOW_KINDS).fill(0);
+    const ims = Array.from({ length: MEADOW_KINDS }, (_, k) => ensureMeadowMesh(k, caps[k]));
     const ci0 = Math.floor((px - Rm) / MEADOW_CHUNK), ci1 = Math.floor((px + Rm) / MEADOW_CHUNK);
     const cj0 = Math.floor((py - Rm) / MEADOW_CHUNK), cj1 = Math.floor((py + Rm) / MEADOW_CHUNK);
     for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) {
       const ch = meadowChunks.get(`${ci},${cj}`);
       if (!ch || ch.dirty || !ch.bins) continue;
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < MEADOW_KINDS; k++) {
         const buf = ch.bins[k];
         if (!buf) continue;
-        const im = ims[k], cap = caps[k], pal = MEADOW_PALETTES[k];
+        const im = ims[k], cap = caps[k], pal = MEADOW_PALETTES[k], maxH = MEADOW_MAX_H[k];
         const mArr = im.instanceMatrix.array, cArr = im.instanceColor.array;
         for (let q = 0; q < buf.length && counts[k] < cap; q += 7) {
           const x = buf[q], y = buf[q + 1], z = buf[q + 2], yaw = buf[q + 3], sx = buf[q + 4], sy0 = buf[q + 5], cIdx = buf[q + 6] | 0;
@@ -762,7 +967,8 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           const r = Math.sqrt(r2);
           const nearFade = r < 3.2 ? 0.55 + 0.45 * ((r - EYE.clear) / (3.2 - EYE.clear)) : 1.0;
           const farFade = r > Rm * 0.72 ? Math.max(0.35, (Rm - r) / (Rm * 0.28)) : 1.0;
-          const sy = sy0 * nearFade * farFade;
+          let sy = sy0 * nearFade * farFade;
+          if (r < 6.0 && maxH * sy > 0.92) sy = 0.92 / maxH;
           const c = Math.cos(yaw), sn = Math.sin(yaw), o = counts[k] * 16;
           mArr[o] = c * sx; mArr[o + 1] = 0; mArr[o + 2] = -sn * sx; mArr[o + 3] = 0;
           mArr[o + 4] = 0; mArr[o + 5] = sy; mArr[o + 6] = 0; mArr[o + 7] = 0;
@@ -774,10 +980,12 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
         }
       }
     }
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < MEADOW_KINDS; k++) {
       ims[k].count = counts[k];
+      ims[k].visible = counts[k] > 0;
       ims[k].instanceMatrix.needsUpdate = true;
       ims[k].instanceColor.needsUpdate = true;
+      if (counts[k] > 0) ims[k].computeBoundingSphere();
     }
   }
 

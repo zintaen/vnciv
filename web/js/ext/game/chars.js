@@ -18,7 +18,7 @@
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
-  AdditiveBlending, AnimationMixer, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
+  AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Euler, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
@@ -34,6 +34,7 @@ import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./
 import { NIGHT } from "./world/materials.js";
 import { track, wear } from "./look/shade.js";
 import { npcLayer } from "./pose.js";
+import { attachVehLights } from "./world/veh_lights.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -922,107 +923,8 @@ export const rig = () => L?.m.rig;
  * steering wheel), seats: {seat, seat2}, update(dt, speed, steerAngle), dispose()}. Speed in m/s along +z; steerAngle
  * in radians, positive = left (+x). Bike lean is the caller's (object.rotation.z).
  */
-let vehLtCache = null;
-const vehBoxCache = new Map();
-function ensureVehLights() {
-  if (vehLtCache) return vehLtCache;
-  let beamTex = null;
-  if (typeof document !== "undefined") {
-    const c = document.createElement("canvas");
-    c.width = 64; c.height = 64;
-    const x = c.getContext("2d");
-    if (x) {
-      const g = x.createLinearGradient(0, 64, 0, 0);
-      g.addColorStop(0, "rgba(255,244,210,0.42)");
-      g.addColorStop(0.45, "rgba(255,238,195,0.16)");
-      g.addColorStop(1, "rgba(255,230,180,0)");
-      x.fillStyle = g;
-      x.beginPath();
-      x.moveTo(22, 64); x.lineTo(42, 64); x.lineTo(64, 0); x.lineTo(0, 0); x.closePath();
-      x.fill();
-    }
-    beamTex = new CanvasTexture(c);
-  }
-  const qGeo = new PlaneGeometry(1, 1);
-  const beamGeo = new PlaneGeometry(1, 1);
-  beamGeo.rotateX(-Math.PI / 2);
-  beamGeo.translate(0, 0, 0.5);
-  const hlMat = new MeshBasicMaterial({ color: "#fff5d8", toneMapped: false, side: DoubleSide });
-  const tailMat = new MeshBasicMaterial({ color: "#b81d18", toneMapped: false, side: DoubleSide });
-  const brkMat = new MeshBasicMaterial({ color: "#ff3026", toneMapped: false, side: DoubleSide });
-  const ambMat = new MeshBasicMaterial({ color: "#ffaa1d", toneMapped: false, side: DoubleSide });
-  const beamMat = new MeshBasicMaterial({
-    map: beamTex, color: "#fff1c9", transparent: true, opacity: 0.48,
-    depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10,
-  });
-  vehLtCache = { qGeo, beamGeo, hlMat, tailMat, brkMat, ambMat, beamMat };
-  return vehLtCache;
-}
-function attachVehLights(object, id, spec) {
-  if (spec?.watercraft || id === "bicycle") {
-    return () => {};
-  }
-  const lt = ensureVehLights();
-  let bb = vehBoxCache.get(id);
-  if (!bb) {
-    bb = new Box3().setFromObject(object);
-    vehBoxCache.set(id, bb);
-  }
-  const minX = bb.min.x, maxX = bb.max.x, minY = bb.min.y, maxY = bb.max.y, minZ = bb.min.z, maxZ = bb.max.z;
-  const isTwo = id === "scooter" || id === "underbone" || id === "bagac" || id === "xichlo";
-  const hw = Math.max(0.18, (maxX - minX) * 0.5);
-  const lyF = minY + (maxY - minY) * (isTwo ? 0.56 : 0.42);
-  const lyR = minY + (maxY - minY) * (isTwo ? 0.52 : 0.46);
-  const lx = isTwo ? hw * 0.46 : hw * 0.66;
-  const lw = isTwo ? 0.12 : 0.22, lh = isTwo ? 0.10 : 0.13;
-  const grp = new Group();
-  grp.name = "_veh_lights";
-  const mk = (mat, sx, sy, x, y, z) => {
-    const m = new Mesh(lt.qGeo, mat);
-    m.scale.set(sx, sy, 1);
-    m.position.set(x, y, z);
-    grp.add(m);
-    return m;
-  };
-  const hls = isTwo
-    ? [mk(lt.hlMat, lw * 1.15, lh * 1.15, 0, lyF, maxZ + 0.015)]
-    : [mk(lt.hlMat, lw, lh, lx, lyF, maxZ + 0.015), mk(lt.hlMat, lw, lh, -lx, lyF, maxZ + 0.015)];
-  const beam = new Mesh(lt.beamGeo, lt.beamMat);
-  beam.scale.set(isTwo ? 3.2 : 5.4, 1, isTwo ? 8.5 : 11.5);
-  beam.position.set(0, Math.max(0.05, minY + 0.05), maxZ - 0.1);
-  beam.visible = false;
-  grp.add(beam);
-  const tails = isTwo
-    ? [mk(lt.tailMat, 0.14, 0.08, 0, lyR, minZ - 0.015)]
-    : [mk(lt.tailMat, 0.20, 0.10, lx, lyR, minZ - 0.015), mk(lt.tailMat, 0.20, 0.10, -lx, lyR, minZ - 0.015)];
-  const brks = isTwo
-    ? [mk(lt.brkMat, 0.18, 0.11, 0, lyR + 0.01, minZ - 0.02)]
-    : [mk(lt.brkMat, 0.25, 0.13, lx, lyR, minZ - 0.02), mk(lt.brkMat, 0.25, 0.13, -lx, lyR, minZ - 0.02)];
-  const sigL = [mk(lt.ambMat, 0.10, 0.09, lx + 0.06, lyR, minZ - 0.02), mk(lt.ambMat, 0.09, 0.08, lx + 0.04, lyF, maxZ + 0.02)];
-  const sigR = [mk(lt.ambMat, 0.10, 0.09, -(lx + 0.06), lyR, minZ - 0.02), mk(lt.ambMat, 0.09, 0.08, -(lx + 0.04), lyF, maxZ + 0.02)];
-  for (const m of [...hls, ...tails, ...brks, ...sigL, ...sigR]) m.visible = false;
-  object.add(grp);
-  let lastH = false, lastB = false, lastSL = false, lastSR = false;
-  return ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0 } = {}) => {
-    const h = !!headlights, b = !!brake;
-    const blink = (turn !== 0 || hazard) && Math.sin(t * 9.0) > 0;
-    const sL = blink && (turn > 0 || hazard);
-    const sR = blink && (turn < 0 || hazard);
-    if (h !== lastH) {
-      lastH = h;
-      beam.visible = h;
-      for (const m of hls) m.visible = h;
-      for (const m of tails) m.visible = h && !lastB;
-    }
-    if (b !== lastB) {
-      lastB = b;
-      for (const m of brks) m.visible = b;
-      for (const m of tails) m.visible = lastH && !b;
-    }
-    if (sL !== lastSL) { lastSL = sL; for (const m of sigL) m.visible = sL; }
-    if (sR !== lastSR) { lastSR = sR; for (const m of sigR) m.visible = sR; }
-  };
-}
+// Vehicle light assemblies (pools, lens flares, volumetric cones) live in world/veh_lights.js.
+
 
 let varCache = null;
 function attachVehicleVariant(object, id, variant) {
@@ -1138,6 +1040,7 @@ export function vehicle(id, o = {}) {
   });
   const seats = {};
   for (const k in spec.anchors) seats[k] = get(k);
+  // HOOK: veh_lights
   const setLights = attachVehLights(object, id, spec);
   const v = {
     object, spec, wheels, steer, steering, crank, pedalL, pedalR, seats, watercraft: !!spec.watercraft,
@@ -1181,12 +1084,12 @@ export function vehicle(id, o = {}) {
 }
 
 /** Put a character on a vehicle seat ("seat" = the rider / driver, "seat2" = the passenger) and play its pose. */
-export function mount(c, v, seat = "seat") {
+export function mount(c, v, seat = "seat", fade = 0.2) {
   const s = v.seats[seat];
   if (!s) throw new Error(`${v.spec.id || "vehicle"} has no ${seat}`);
   s.add(c.object);
   c.object.position.set(0, 0, 0); c.object.quaternion.identity();
-  c.play(v.spec.seats[seat], 0.2);
+  c.play(v.spec.seats[seat], fade);
 }
 
 /** Take a character off (it keeps its world position under `parent`) and stand it up immediately on ground. */
@@ -1194,7 +1097,9 @@ export function dismount(c, parent) {
   if (c.undo) { for (const [o, q, y] of c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } c.undo = null; }
   if (c.layer?.s) { c.layer.s.footDownW = 0; c.layer.s.pedalW = 0; c.layer.s.standW = 0; c.layer.s.steerA = 0; }
   parent.attach(c.object);
-  const yaw = c.object.rotation.y;
+  _eTmp.setFromQuaternion(c.object.quaternion, "YXZ");
+  const yaw = _eTmp.y;
+  c.object.rotation.order = "XYZ";
   c.object.rotation.set(0, yaw, 0);
   c.play("idle", 0);
   c.mixer.update(0);
@@ -1693,7 +1598,7 @@ export class Crowd {
     b.mesh = mesh; b.cap = cap;
   }
 
-  update(dt, eye) {
+  update(dt, eye, anchor = null) {
     const { near, nearR, farR, frames } = this.o, list = [];
     for (const h of this.members) {
       const s = L.m.characters[h.char];
@@ -1707,7 +1612,8 @@ export class Crowd {
       if (name !== h.name) h.name = name;
       h.ts = ts;
       h.phase = (h.phase + (dt * ts) / c.duration) % 1;
-      h.d = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z);
+      h.dEye = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z);
+      h.d = anchor ? Math.hypot(h.x - anchor.x, h.z - anchor.z) : h.dEye;
       h.s = c.seat ? 1 : s.scale;
       list.push(h);
     }
@@ -1715,8 +1621,8 @@ export class Crowd {
     // (a member's LOD0 streams in on approach, loadChar: until it is in, the member stays a LOD1 batch)
     const prio = (x) => (x.priority || x.living ? -100 : 0);
     const cand = list
-      .filter((h) => h.d < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false)))
-      .sort((a, b) => (a.d + prio(a) - (a.c ? 2 : 0)) - (b.d + prio(b) - (b.c ? 2 : 0)));
+      .filter((h) => h.dEye < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false)))
+      .sort((a, b) => (a.dEye + prio(a) - (a.c ? 2 : 0)) - (b.dEye + prio(b) - (b.c ? 2 : 0)));
     const nearSet = new Set(cand.slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;
@@ -1739,7 +1645,7 @@ export class Crowd {
         const c = h.c;
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.ry, 0);
-        c.face(h.d < (this.o.faceR ?? 6));
+        c.face(h.dEye < (this.o.faceR ?? 6));
         c.layer = h.living ? (c._npcLay ??= npcLayer(c, rig())) : null;
         if (c.layer) Object.assign(c.layer.st, { living: h.living, pose: h.pose || null, dt });
         c.setForcedProp("prop_baton", !!h.baton);
@@ -1753,13 +1659,13 @@ export class Crowd {
         }
         c.update(dt);
         this.live++;
-      } else if (h.d < farR && h.d > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, Math.min(1, (farR - h.d) / (farR * 0.1)),
+      } else if (h.d < farR && h.dEye > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, 1,
         L.m.clips[h.name].speed ? Math.floor(h.phase * IFR) % IFR : IFR, h.paints[0], h.paints[1], h.skin, eye)) {
         this.impostors++;
       } else if (h.d < farR) {
-        const lod = h.d > this.o.lod2R ? 2 : 1, fr = lod === 2 ? Math.min(4, frames) : frames;
+        const lod = h.dEye > this.o.lod2R ? 2 : 1, fr = lod === 2 ? Math.min(4, frames) : frames;
         const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * fr) % fr : 0, pt = c.speed ? (k / fr) * c.duration : 0;
-        const f = Math.min(1, (farR - h.d) / (farR * 0.1)) * h.s;
+        const f = h.s;
         _m.compose(_v.set(h.x, h.y, h.z), _q.setFromAxisAngle(_up, h.ry), _s.set(f, f, f));
         if (this.gpuSkin) {
           const pose = poseOf(h.char, h.name, pt), b = this.skinBatch(h.char, lod);
@@ -1816,4 +1722,4 @@ export class Crowd {
   }
 }
 export const liveChars = () => live;
-const _q = new Quaternion(), _s = new Vector3(), _up = new Vector3(0, 1, 0);
+const _q = new Quaternion(), _s = new Vector3(), _up = new Vector3(0, 1, 0), _eTmp = new Euler(0, 0, 0, "YXZ");

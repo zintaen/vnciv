@@ -227,6 +227,7 @@ function updateLivingState(s, liv, st, stepDt) {
   const isTwoWheelSeat = st.pose === "seat" && (!liv?.vehKind || TWO_WHEELERS.has(liv.vehKind));
   const footDown = !!(isTwoWheelSeat && liv?.footDown);
   const pedaling = !footDown && liv?.pedalPhase != null;
+  const motoSeated = !!(st.pose === "seat" && !pedaling && (liv?.vehKind === "scooter" || liv?.vehKind === "underbone"));
   if (punching || blocking) s.combatHold = 0.22;
   else s.combatHold = Math.max(0, s.combatHold - stepDt);
 
@@ -236,8 +237,68 @@ function updateLivingState(s, liv, st, stepDt) {
   const kStand = 1 - Math.exp(-stepDt / 0.035);
   s.stance += ((punching || blocking || s.combatHold > 0 ? 1 : 0) - s.stance) * kHold;
   s.blockW += ((blocking ? 1 : 0) - s.blockW) * kFast;
-  if (getup) s.fallW = 0;
-  else s.fallW += ((falling ? 1 : 0) - s.fallW) * (1 - Math.exp(-stepDt / 0.035));
+
+  const isStoolAction = liv?.npcAction === "sit_stool" || liv?.npcAction === "eat_meal" || liv?.npcAction === "sip_tea";
+  const allowSeatedAction = isStoolAction && (!liv?.vehKind || liv.vehKind === "stool_plastic");
+  const act = (!pedaling && !footDown && (st.pose !== "seat" || allowSeatedAction) && liv?.npcAction) ? liv.npcAction : null;
+  if (act) s.lastAct = act;
+  s.actW += ((act ? 1 : 0) - s.actW) * (1 - Math.exp(-stepDt / 0.095));
+  if (s.actW <= 1e-3 && !act) s.lastAct = null;
+
+  // Continuous 4-phase knockdown -> settled supine/prone -> multi-stage getup -> smooth stand blend
+  if (falling) {
+    if (s.fallW < 0.15) s.fallPitchDir = liv?.hitDir === "back" ? 1 : -1;
+    s.fallW += (1 - s.fallW) * (1 - Math.exp(-stepDt / 0.085));
+    if (Number.isFinite(liv?.ragdollRoll)) {
+      const rNorm = _wrapA(liv.ragdollRoll);
+      s.fallRoll = _wrapA(s.fallRoll + _wrapA(rNorm - s.fallRoll) * (1 - Math.exp(-stepDt / 0.065)));
+    }
+    s.getupW = 0;
+    s.getupU = 0;
+  } else if (getup) {
+    if (s.getupW <= 1e-3) {
+      s.fallAnchorW = s.fallW > 0.1 ? s.fallW : 1;
+      s.fallRoll = _wrapA(s.fallW <= 0.01 && Number.isFinite(liv?.ragdollRoll) ? liv.ragdollRoll : (s.fallRoll || 0));
+      s.getupU = 0;
+    }
+    s.getupW = 1;
+    s.getupU = Math.max(s.getupU, Math.max(0, Math.min(1, liv.getupT)));
+    s.fallW = 0;
+  } else {
+    const interrupted = !!(act || punching || blocking || hijacking || footDown || pedaling || hitting);
+    if (s.getupW > 1e-3 && s.getupU >= 0.75 && !interrupted) {
+      s.getupW *= Math.exp(-stepDt / 0.11);
+      if (s.getupW <= 1e-3) {
+        s.getupW = 0;
+        s.getupU = 0;
+        s.fallRoll = 0;
+        s.fallAnchorW = 1;
+      }
+    } else if (s.getupW > 1e-3) {
+      s.getupW = 0;
+      s.getupU = 0;
+      s.fallRoll = 0;
+      s.fallAnchorW = 1;
+    } else if (s.fallW > 1e-3) {
+      s.fallW *= Math.exp(-stepDt / 0.14);
+      if (s.fallW <= 1e-3) {
+        s.fallW = 0;
+        s.fallRoll = 0;
+      }
+    }
+  }
+
+  if (hijacking && (liv.hijackPhase === "enter_car" || liv.hijackPhase === "mount_bike")) {
+    s.hijackTailPhase = liv.hijackPhase;
+    s.hijackTailW = 1;
+  } else if (s.hijackTailW > 1e-3) {
+    s.hijackTailW *= Math.exp(-stepDt / 0.055);
+    if (s.hijackTailW <= 1e-3) { s.hijackTailW = 0; s.hijackTailPhase = null; }
+  }
+
+  if (punching && (liv.punchStep | 0) === 2) s.kickTailW = 0.45;
+  else if (s.kickTailW > 1e-3) s.kickTailW *= Math.exp(-stepDt / 0.05);
+
   s.pedalW += ((pedaling ? 1 : 0) - s.pedalW) * (1 - Math.exp(-stepDt / 0.035));
   s.standW += ((pedaling && liv?.standPedal ? 1 : 0) - s.standW) * kStand;
   s.footDownW += ((footDown ? 1 : 0) - s.footDownW) * kFoot;
@@ -249,30 +310,24 @@ function updateLivingState(s, liv, st, stepDt) {
   const targetSteer = isTwoWheelSeat ? Math.max(-0.65, Math.min(0.65, liv?.vehSteer || 0)) : 0;
   s.steerA += (targetSteer - s.steerA) * (1 - Math.exp(-stepDt / 0.055));
 
-  const isStoolAction = liv?.npcAction === "sit_stool" || liv?.npcAction === "eat_meal" || liv?.npcAction === "sip_tea";
-  const allowSeatedAction = isStoolAction && (!liv?.vehKind || liv.vehKind === "stool_plastic");
-  const act = (!pedaling && !footDown && (st.pose !== "seat" || allowSeatedAction) && liv?.npcAction) ? liv.npcAction : null;
-  if (act) s.lastAct = act;
-  s.actW += ((act ? 1 : 0) - s.actW) * (1 - Math.exp(-stepDt / 0.095));
-  if (s.actW <= 1e-3 && !act) s.lastAct = null;
-
   s.dizzyW += ((liv?.dizzy ? 1 : 0) - s.dizzyW) * (1 - Math.exp(-stepDt / 0.12));
   const wantUmb = !!(liv?.umbrella && !falling && !getup && st.pose !== "seat");
   s.umbrellaW = (s.umbrellaW || 0) + ((wantUmb ? 1 : 0) - (s.umbrellaW || 0)) * (1 - Math.exp(-stepDt / 0.14));
 
   const hasSteer = Math.abs(s.steerA) > 1e-3;
   const hasLiv = !!(
-    punching || blocking || falling || getup || hitting || hijacking || pedaling || footDown ||
+    punching || blocking || falling || getup || hitting || hijacking || pedaling || footDown || motoSeated ||
     hasSteer || rowing || act || liv?.dizzy || wantUmb ||
-    s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.pedalW > 1e-3 ||
-    s.standW > 1e-3 || s.footDownW > 1e-3 || s.rowW > 1e-3 || s.actW > 1e-3 || s.dizzyW > 1e-3 || s.umbrellaW > 1e-3
+    s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.getupW > 1e-3 || s.pedalW > 1e-3 ||
+    s.standW > 1e-3 || s.footDownW > 1e-3 || s.rowW > 1e-3 || s.actW > 1e-3 || s.dizzyW > 1e-3 ||
+    s.umbrellaW > 1e-3 || s.hijackTailW > 1e-3 || s.kickTailW > 1e-3
   );
   const needsFingers = !!(
     punching || blocking || wantUmb || s.umbrellaW > 0.05 ||
     (hijacking && (liv.hijackPhase.startsWith("pull") || liv.hijackPhase === "enter_car" || liv.hijackPhase === "exit_car")) ||
     s.stance > 0.05
   );
-  return { hasLiv, needsFingers, punching, blocking, falling, getup, hitting, hijacking, footDown, pedaling, hasSteer, allowSeatedAction };
+  return { hasLiv, needsFingers, punching, blocking, falling, getup: !!(getup || s.getupW > 1e-3), getupActive: getup, hitting, hijacking, footDown, pedaling, hasSteer, allowSeatedAction };
 }
 
 /**
@@ -288,82 +343,197 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
 
   if (s.fallW > 0.01) {
     const fw = s.fallW;
-    hips.position.y -= (Math.max(0.25, rig.hip - 0.16) * scale * fw) / hipsParentY;
-    hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.46 * fw));
-    if (liv?.ragdollRoll) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, liv.ragdollRoll * fw));
-    slerpYXZ(uaL, -0.25, 0.18, 0.78, fw);
-    slerpYXZ(faL, -0.45, 0, 0, fw);
-    slerpYXZ(uaR, -0.25, -0.18, -0.78, fw);
-    slerpYXZ(faR, -0.45, 0, 0, fw);
-    slerpYXZ(thL, -0.28, 0, 0.16, fw);
-    slerpYXZ(shL, 0.52, 0, 0, fw);
-    slerpYXZ(thR, -0.18, 0, -0.12, fw);
-    slerpYXZ(shR, 0.34, 0, 0, fw);
+    const pDir = s.fallPitchDir || -1;
+    const recoil = Math.sin(Math.min(1, fw) * Math.PI) * 0.24;
+    const rollSide = Math.abs(Math.sin(s.fallRoll || 0));
+    const restClear = 0.17 + rollSide * 0.04;
+    hips.position.y -= (Math.max(0.25, rig.hip - restClear) * scale * fw) / hipsParentY;
+    hips.quaternion.premultiply(_q.setFromAxisAngle(AX, pDir * Math.PI * 0.46 * fw));
+    if (Math.abs(s.fallRoll) > 1e-4) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, s.fallRoll * fw));
+    const breath = fw > 0.78 ? Math.sin(livClock * 2.4) * 0.035 : 0;
+    const dizzyHead = (fw > 0.65 && liv?.dizzy) ? Math.sin(livClock * 3.3) * 0.14 : 0;
+    slerpMulYXZ(spine, -pDir * recoil + breath, 0, 0, fw);
+    if (head) slerpMulYXZ(head, pDir * recoil * 0.6, dizzyHead, dizzyHead * 0.45, fw);
+    slerpYXZ(uaL, -0.22 - 0.16 * recoil, 0.16, 0.48 - 0.18 * rollSide, fw);
+    slerpYXZ(faL, -0.52, 0, 0, fw);
+    slerpYXZ(uaR, -0.22 - 0.16 * recoil, -0.16, -0.48 + 0.18 * rollSide, fw);
+    slerpYXZ(faR, -0.52, 0, 0, fw);
+    slerpYXZ(thL, -0.22 * (1 - 0.5 * rollSide), 0, 0.12, fw);
+    slerpYXZ(shL, 0.42, 0, 0, fw);
+    slerpYXZ(thR, -0.14 * (1 - 0.5 * rollSide), 0, -0.10, fw);
+    slerpYXZ(shR, 0.28, 0, 0, fw);
     o.updateMatrixWorld(true);
     return;
   }
 
-  if (getup) {
-    const u = Math.max(0, Math.min(1, liv.getupT));
-    if (u < 0.45) {
-      const p = smooth01(u / 0.45);
-      const drop = Math.max(0.25, rig.hip - 0.16) * (1 - 0.35 * p);
-      hips.position.y -= (drop * scale) / hipsParentY;
-      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.46 * (1 - 0.54 * p)));
-      slerpYXZ(spine, 0.68 * p, 0.15 * p, 0, 1);
-      if (head) slerpYXZ(head, -0.35 * p, 0, 0, 1);
-      slerpYXZ(uaL, -0.85 * p - 0.25 * (1 - p), 0.18 * (1 - p) + 0.12 * p, 0.78 * (1 - p) + 0.25 * p, 1);
-      slerpYXZ(faL, -0.45 * (1 - p) - 0.35 * p, 0, 0, 1);
-      slerpYXZ(uaR, -0.90 * p - 0.25 * (1 - p), -0.18 * (1 - p) - 0.12 * p, -0.78 * (1 - p) - 0.25 * p, 1);
-      slerpYXZ(faR, -0.45 * (1 - p) - 0.30 * p, 0, 0, 1);
-      slerpYXZ(thR, -0.18 * (1 - p) - 1.10 * p, 0, -0.12 * (1 - p) - 0.10 * p, 1);
-      slerpYXZ(shR, 0.34 * (1 - p) + 1.55 * p, 0, 0, 1);
-      slerpYXZ(thL, -0.28 * (1 - p) - 0.35 * p, 0, 0.16 * (1 - p) + 0.12 * p, 1);
-      slerpYXZ(shL, 0.52 * (1 - p) + 0.55 * p, 0, 0, 1);
+  if (s.getupW > 1e-3) {
+    const gw = s.getupW;
+    const u = Math.max(0, Math.min(1, s.getupU));
+    const anchor = s.fallAnchorW || 1;
+    const pDir = s.fallPitchDir || -1;
+    const rollFrom = _wrapA(s.fallRoll || 0);
+    const rollSign = rollFrom >= 0 ? 1 : -1;
+    // Split large prone roll recovery smoothly across stages 1..3 via shortest-angle delta (never snaps across +-PI)
+    const r1 = Math.abs(rollFrom) > 1.2 ? rollSign * Math.max(0.58, Math.abs(rollFrom) * 0.66) : rollSign * 0.58;
+    const r2 = Math.abs(rollFrom) > 1.2 ? rollSign * Math.min(0.85, Math.abs(r1) * 0.44) : rollSign * 0.24;
+    const dRoll1 = _wrapA(r1 - rollFrom);
+    const dRoll2 = _wrapA(r2 - r1);
+    const dRoll3 = _wrapA(0 - r2);
+    const rollSide = Math.abs(Math.sin(rollFrom));
+    const dropRest = Math.max(0.25, rig.hip - (0.17 + rollSide * 0.04)) * anchor;
+    let drop = 0, pitchX = 0, rollZ = 0;
+
+    if (u < 0.26) {
+      // Stage 1: roll onto hip & brace arm (shortest-angle roll step)
+      const p = smooth01(u / 0.26);
+      drop = dropRest * (1 - 0.08 * p);
+      pitchX = pDir * Math.PI * 0.46 * anchor * (1 - 0.16 * p);
+      rollZ = _wrapA(rollFrom + dRoll1 * p);
+      hips.position.y -= (drop * scale * gw) / hipsParentY;
+      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, pitchX * gw));
+      if (Math.abs(rollZ) > 1e-4) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, rollZ * gw));
+      slerpMulYXZ(spine, 0.26 * p, 0.16 * p, -0.12 * p, gw);
+      if (head) slerpMulYXZ(head, -0.16 * p, -0.12 * p, 0, gw);
+      slerpYXZ(uaL, -0.22 * (1 - p) - 0.85 * p, 0.16 * (1 - p) + 0.18 * p, 0.48 * (1 - p) + 0.34 * p, gw);
+      slerpYXZ(faL, -0.52 * (1 - p) - 0.25 * p, 0, 0, gw);
+      slerpYXZ(uaR, -0.22 * (1 - p) - 0.48 * p, -0.16, -0.48 * (1 - p) - 0.24 * p, gw);
+      slerpYXZ(faR, -0.52 * (1 - p) - 0.65 * p, 0, 0, gw);
+      slerpYXZ(thR, -0.14 * (1 - p) - 0.62 * p, 0, -0.10 * (1 - p) - 0.12 * p, gw);
+      slerpYXZ(shR, 0.28 * (1 - p) + 0.92 * p, 0, 0, gw);
+      slerpYXZ(thL, -0.22 * (1 - p) - 0.28 * p, 0, 0.12, gw);
+      slerpYXZ(shL, 0.42 + 0.24 * p, 0, 0, gw);
+    } else if (u < 0.54) {
+      // Stage 2: plant hand on ground & press torso up
+      const p = smooth01((u - 0.26) / 0.28);
+      drop = dropRest * (0.92 - 0.36 * p);
+      pitchX = pDir * Math.PI * 0.46 * anchor * (0.84 - 0.44 * p);
+      rollZ = _wrapA(r1 + dRoll2 * p);
+      hips.position.y -= (drop * scale * gw) / hipsParentY;
+      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, pitchX * gw));
+      if (Math.abs(rollZ) > 1e-4) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, rollZ * gw));
+      slerpMulYXZ(spine, 0.26 + 0.34 * p, 0.16 * (1 - p), -0.12 * (1 - p), gw);
+      if (head) slerpMulYXZ(head, -0.16 - 0.18 * p, -0.12 * (1 - p), 0, gw);
+      slerpYXZ(uaL, -0.85 - 0.12 * p, 0.18 * (1 - p), 0.34 * (1 - 0.35 * p), gw);
+      slerpYXZ(faL, -0.25 - 0.15 * p, 0, 0, gw);
+      slerpYXZ(uaR, -0.48 - 0.32 * p, -0.16 * (1 - 0.4 * p), -0.24, gw);
+      slerpYXZ(faR, -0.65 + 0.20 * p, 0, 0, gw);
+      slerpYXZ(thR, -0.62 - 0.48 * p, 0, -0.12, gw);
+      slerpYXZ(shR, 0.92 + 0.52 * p, 0, 0, gw);
+      slerpYXZ(thL, -0.28 - 0.18 * p, 0, 0.12, gw);
+      slerpYXZ(shL, 0.66 + 0.16 * p, 0, 0, gw);
+    } else if (u < 0.80) {
+      // Stage 3: push up onto one knee (half-kneel) & level torso roll to 0
+      const p = smooth01((u - 0.54) / 0.26);
+      drop = dropRest * (0.56 - 0.30 * p);
+      pitchX = pDir * Math.PI * 0.46 * anchor * (0.40 - 0.28 * p);
+      rollZ = _wrapA(r2 + dRoll3 * p);
+      hips.position.y -= (drop * scale * gw) / hipsParentY;
+      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, pitchX * gw));
+      if (Math.abs(rollZ) > 1e-4) hips.quaternion.multiply(_q.setFromAxisAngle(AZ, rollZ * gw));
+      slerpMulYXZ(spine, 0.60 * (1 - 0.55 * p), 0, 0, gw);
+      if (head) slerpMulYXZ(head, -0.34 * (1 - 0.6 * p), 0, 0, gw);
+      slerpYXZ(uaL, -0.97 * (1 - 0.45 * p), 0.08, 0.22 * (1 - 0.3 * p), gw);
+      slerpYXZ(faL, -0.40 - 0.20 * p, 0, 0, gw);
+      slerpYXZ(uaR, -0.80 * (1 - 0.40 * p), -0.08, -0.24 * (1 - 0.3 * p), gw);
+      slerpYXZ(faR, -0.45 - 0.20 * p, 0, 0, gw);
+      slerpYXZ(thR, -1.10 + 0.45 * p, 0, -0.12 * (1 - p), gw);
+      slerpYXZ(shR, 1.44 - 0.56 * p, 0, 0, gw);
+      slerpYXZ(thL, -0.46 + 0.16 * p, 0, 0.12 * (1 - p), gw);
+      slerpYXZ(shL, 0.82 - 0.38 * p, 0, 0, gw);
     } else {
-      const p = smooth01((u - 0.45) / 0.55);
-      const drop = Math.max(0.25, rig.hip - 0.16) * 0.65 * (1 - p);
-      hips.position.y -= (drop * scale) / hipsParentY;
-      hips.quaternion.premultiply(_q.setFromAxisAngle(AX, -Math.PI * 0.21 * (1 - p)));
-      const wRem = 1 - p;
-      slerpMulYXZ(spine, 0.55 * wRem, 0, 0, wRem);
-      slerpYXZ(uaL, -0.65, 0, 0.22, wRem);
-      slerpYXZ(faL, -0.55, 0, 0, wRem);
-      slerpYXZ(uaR, -0.65, 0, -0.22, wRem);
-      slerpYXZ(faR, -0.55, 0, 0, wRem);
-      slerpYXZ(thR, -0.85 * wRem, 0, 0, wRem);
-      slerpYXZ(shR, 1.15 * wRem, 0, 0, wRem);
-      slerpYXZ(thL, -0.30 * wRem, 0, 0, wRem);
-      slerpYXZ(shL, 0.45 * wRem, 0, 0, wRem);
+      // Stage 4: rise to balanced stand & blend smoothly out into idle
+      const p = smooth01((u - 0.80) / 0.20);
+      const wRem = (1 - p) * gw;
+      drop = dropRest * 0.26 * (1 - p);
+      pitchX = pDir * Math.PI * 0.46 * anchor * 0.12 * (1 - p);
+      hips.position.y -= (drop * scale * gw) / hipsParentY;
+      if (Math.abs(pitchX * gw) > 1e-4) hips.quaternion.premultiply(_q.setFromAxisAngle(AX, pitchX * gw));
+      if (wRem > 1e-3) {
+        slerpMulYXZ(spine, 0.27 * wRem, 0, 0, wRem);
+        slerpYXZ(uaL, -0.53, 0, 0.15, wRem);
+        slerpYXZ(faL, -0.60, 0, 0, wRem);
+        slerpYXZ(uaR, -0.48, 0, -0.17, wRem);
+        slerpYXZ(faR, -0.65, 0, 0, wRem);
+        slerpYXZ(thR, -0.65 * wRem, 0, 0, wRem);
+        slerpYXZ(shR, 0.88 * wRem, 0, 0, wRem);
+        slerpYXZ(thL, -0.30 * wRem, 0, 0, wRem);
+        slerpYXZ(shL, 0.44 * wRem, 0, 0, wRem);
+      }
     }
-    o.updateMatrixWorld(true);
-    return;
+    if (flags.getupActive) {
+      o.updateMatrixWorld(true);
+      return;
+    }
   }
 
-  // Motorbike / bicycle idle foot-down ("chống chân") + handlebar steering arm follow-through
-  if (st.pose === "seat" && s.footDownW > 0.01 && thL && shL && ftL) {
+  // Motorbike / bicycle idle foot-down ("chống chân") + scooter/underbone floorboard/footpeg sole seating
+  const isMoto = liv?.vehKind === "scooter" || liv?.vehKind === "underbone";
+  if (st.pose === "seat" && ((s.footDownW > 0.01 && thL && shL && ftL) || (isMoto && thL && shL && ftL && thR && shR && ftR))) {
     const fw = s.footDownW;
-    // Counter-tilt upper torso slightly to stay balanced upright against the bike's -6° (-0.105 rad) left lean
-    spine.quaternion.multiply(_q.setFromAxisAngle(AZ, 0.095 * fw));
-    head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -0.05 * fw));
-    o.updateMatrixWorld(true);
+    if (fw > 0.01) {
+      // Slight hip saddle-shift & upper torso counter-tilt against the bike's -6° (-0.105 rad) left lean
+      hips.position.y -= (0.032 * scale * fw) / hipsParentY;
+      spine.quaternion.multiply(_q.setFromAxisAngle(AZ, 0.095 * fw));
+      head?.quaternion.multiply(_q.setFromAxisAngle(AZ, -0.05 * fw));
+      o.updateMatrixWorld(true);
+    }
 
     const vehObj = o.parent?.parent;
     const seatWorldY = o.getWorldPosition(_w).y;
-    const groundY = vehObj ? vehObj.getWorldPosition(_v).y : (seatWorldY - 0.78);
-    // Compute left ground foot anchor in world space (+x to rider's left, slightly forward)
-    if (o.parent) {
-      _tgt.set(0.28, (groundY - seatWorldY) + (rig.ankle + 0.012) * scale, 0.14);
-      o.localToWorld(_tgt);
-      _tgt.y = groundY + (rig.ankle + 0.012) * scale;
-    } else {
-      _tgt.set(o.position.x + 0.28, groundY + (rig.ankle + 0.012) * scale, o.position.z + 0.14);
+    const groundY = vehObj ? vehObj.getWorldPosition(_v).y : (seatWorldY - 0.779);
+    const charQ = o.getWorldQuaternion(_q3);
+    const deckY = (liv?.vehKind === "scooter" ? 0.388 : 0.380) + (rig.ankle + 0.008) * scale;
+    const deckAnkleX = 0.165, deckAnkleZ = 0.177;
+
+    if (isMoto) {
+      // Right foot always remains cleanly on top of the scooter floorboard / underbone footpeg
+      if (vehObj) {
+        _pR.set(-deckAnkleX, deckY, deckAnkleZ);
+        vehObj.localToWorld(_pR);
+      } else {
+        _pR.set(o.position.x - deckAnkleX, groundY + deckY, o.position.z + deckAnkleZ - 0.177);
+      }
+      _vPole.set(-0.14, 0, 0.99).applyQuaternion(charQ).normalize();
+      _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(-0.04, 0, 0, "YXZ")));
+      solveLegIKWithPole(o, thR, shR, ftR, _pR, _vPole, _qFtLevel, 1);
     }
 
-    const charQ = o.getWorldQuaternion(_q3);
-    _vPole.set(0.18, 0, 0.98).applyQuaternion(charQ).normalize();
-    _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(0.04, 0, 0.10 * fw, "YXZ")));
-    solveLegIKWithPole(o, thL, shL, ftL, _tgt, _vPole, _qFtLevel, fw);
+    if (fw > 0.01) {
+      // Compute left ground foot anchor outside the floorboard edge with level road sole clearance
+      if (o.parent) {
+        _tgt.set(0.275, (groundY - seatWorldY) + (rig.ankle + 0.016) * scale, 0.02);
+        o.localToWorld(_tgt);
+        _tgt.y = groundY + (rig.ankle + 0.016) * scale;
+      } else {
+        _tgt.set(o.position.x + 0.275, groundY + (rig.ankle + 0.016) * scale, o.position.z + 0.02);
+      }
+      if (isMoto && fw < 0.999) {
+        if (vehObj) {
+          _pL.set(deckAnkleX, deckY, deckAnkleZ);
+          vehObj.localToWorld(_pL);
+        } else {
+          _pL.set(o.position.x + deckAnkleX, groundY + deckY, o.position.z + deckAnkleZ - 0.177);
+        }
+        _tgt.lerpVectors(_pL, _tgt, fw);
+      }
+      if (vehObj) vehObj.getWorldQuaternion(_qt);
+      else _qt.copy(charQ);
+      _vZ.set(0, 0, 1).applyQuaternion(_qt);
+      const worldYaw = Math.atan2(_vZ.x, _vZ.z);
+      _vPole.set(0.18, 0, 0.98).applyQuaternion(charQ).normalize();
+      _qFtLevel.setFromEuler(_e.set(-0.02, worldYaw + 0.08 * fw, 0, "YXZ"));
+      solveLegIKWithPole(o, thL, shL, ftL, _tgt, _vPole, _qFtLevel, isMoto ? 1 : fw);
+    } else if (isMoto) {
+      if (vehObj) {
+        _pL.set(deckAnkleX, deckY, deckAnkleZ);
+        vehObj.localToWorld(_pL);
+      } else {
+        _pL.set(o.position.x + deckAnkleX, groundY + deckY, o.position.z + deckAnkleZ - 0.177);
+      }
+      _vPole.set(0.14, 0, 0.99).applyQuaternion(charQ).normalize();
+      _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(-0.04, 0, 0, "YXZ")));
+      solveLegIKWithPole(o, thL, shL, ftL, _pL, _vPole, _qFtLevel, 1);
+    }
   }
 
   if (hasSteer) {
@@ -553,6 +723,18 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpYXZ(uaL, -0.52 * (1 - p), 0, 0.26 * (1 - p), 1);
         slerpYXZ(faL, -0.54 * (1 - p), 0, 0, 1);
       }
+    } else if (s.kickTailW > 1e-3) {
+      const kw = s.kickTailW;
+      slerpYXZ(thR, -0.18 * kw, 0, 0, kw);
+      slerpYXZ(shR, 0.28 * kw, 0, 0, kw);
+    }
+  }
+  if (!hijacking && s.hijackTailW > 1e-3 && st.pose === "seat") {
+    const tw = s.hijackTailW;
+    if (s.hijackTailPhase === "enter_car") {
+      slerpMulYXZ(spine, 0.12 * tw, 0, 0, tw);
+      slerpYXZ(uaL, -0.56, 0, 0.14, tw);
+      slerpYXZ(faL, -0.68, 0, 0, tw);
     }
   } else {
     // Combat guard stance base (+X is character left -> positive rz lifts left arm outward, negative rz lifts right arm outward)
@@ -803,6 +985,18 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpYXZ(uaL, -0.30 - 0.42 * gL - 0.10 * Math.sin(tChat * 4.2 + 1.2) * gL, 0.10 + 0.12 * gL, 0.16 + 0.14 * gL, 0.85 * aw);
         slerpYXZ(faL, -0.56 - 0.68 * gL - 0.15 * Math.cos(tChat * 4.2 + 1.2) * gL, 0, 0, 0.85 * aw);
       }
+    } else if (s.kickTailW > 1e-3) {
+      const kw = s.kickTailW;
+      slerpYXZ(thR, -0.18 * kw, 0, 0, kw);
+      slerpYXZ(shR, 0.28 * kw, 0, 0, kw);
+    }
+  }
+  if (!hijacking && s.hijackTailW > 1e-3 && st.pose === "seat") {
+    const tw = s.hijackTailW;
+    if (s.hijackTailPhase === "enter_car") {
+      slerpMulYXZ(spine, 0.12 * tw, 0, 0, tw);
+      slerpYXZ(uaL, -0.56, 0, 0.14, tw);
+      slerpYXZ(faL, -0.68, 0, 0, tw);
     }
   }
 
@@ -890,7 +1084,7 @@ function applyHeadLookAt(head, spine, target, o, bodyYaw, stepDt, s) {
 /** A layer for the player's Character c: returns c.layer's function. st: {v (m/s), pose (clip or null), crouch, wall, living}. */
 export function playerLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, lookYaw: 0, lookPitch: 0 };
+  const s = { lean: 0, lift: 0, crouch: 0, roll: 0, stance: 0, blockW: 0, fallW: 0, fallPitchDir: -1, fallRoll: 0, getupW: 0, getupU: 0, fallAnchorW: 1, hijackTailW: 0, hijackTailPhase: null, kickTailW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, lookYaw: 0, lookPitch: 0 };
   const st = { v: 0, pose: null, crouch: 0, wall: 0, dt: 0, living: null, footGround: null, lookTarget: null };
   const idleHip = (rig.hip - 0.008);
   const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } };
@@ -1061,7 +1255,7 @@ export function playerLayer(c, rig) {
 /** Lightweight skeletal living overlay for Crowd NPCs and near-traffic 2-wheeler riders (reuses full GTA melee/hit/knockdown/foot-down). */
 export function npcLayer(c, rig) {
   const o = c.object, B = {}, bone = (n) => (B[n] ??= o.getObjectByName(n));
-  const s = { stance: 0, blockW: 0, fallW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, lookYaw: 0, lookPitch: 0 };
+  const s = { stance: 0, blockW: 0, fallW: 0, fallPitchDir: -1, fallRoll: 0, getupW: 0, getupU: 0, fallAnchorW: 1, hijackTailW: 0, hijackTailPhase: null, kickTailW: 0, pedalW: 0, standW: 0, footDownW: 0, rowW: 0, steerA: 0, actW: 0, lastAct: null, lastRowPhase: 0, dizzyW: 0, combatHold: 0, umbrellaW: 0, ikDrop: 0, lookYaw: 0, lookPitch: 0 };
   const st = { pose: null, dt: 0, living: null, lookTarget: null };
   let livClock = 0;
   const fn = (ch, dt = st.dt) => {

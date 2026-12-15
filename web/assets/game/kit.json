@@ -157,7 +157,7 @@
   },
   "lma-hcm-baotang_mythuat": {
    "file": "lma-hcm-baotang_mythuat.glb.gz",
-   "bytes": 638219,
+   "bytes": 638292,
    "glb_bytes": 3004896,
    "assets": [
     "lma_baotang_mythuat"
@@ -165,7 +165,7 @@
   },
   "lma-hcm-baotang_tp": {
    "file": "lma-hcm-baotang_tp.glb.gz",
-   "bytes": 550704,
+   "bytes": 550886,
    "glb_bytes": 2680172,
    "assets": [
     "lma_baotang_tp"
@@ -173,7 +173,7 @@
   },
   "lma-hcm-benthanh": {
    "file": "lma-hcm-benthanh.glb.gz",
-   "bytes": 557338,
+   "bytes": 557626,
    "glb_bytes": 2535560,
    "assets": [
     "lma_benthanh"
@@ -189,7 +189,7 @@
   },
   "lma-hcm-buudien": {
    "file": "lma-hcm-buudien.glb.gz",
-   "bytes": 405258,
+   "bytes": 405481,
    "glb_bytes": 1943168,
    "assets": [
     "lma_buudien"
@@ -197,7 +197,7 @@
   },
   "lma-hcm-conrua": {
    "file": "lma-hcm-conrua.glb.gz",
-   "bytes": 43966,
+   "bytes": 43948,
    "glb_bytes": 180840,
    "assets": [
     "lma_conrua"
@@ -205,15 +205,15 @@
   },
   "lma-hcm-dinhdoclap": {
    "file": "lma-hcm-dinhdoclap.glb.gz",
-   "bytes": 113430,
-   "glb_bytes": 899336,
+   "bytes": 118413,
+   "glb_bytes": 919168,
    "assets": [
     "lma_dinhdoclap"
    ]
   },
   "lma-hcm-ducba": {
    "file": "lma-hcm-ducba.glb.gz",
-   "bytes": 690647,
+   "bytes": 690586,
    "glb_bytes": 2834720,
    "assets": [
     "lma_ducba"
@@ -221,7 +221,7 @@
   },
   "lma-hcm-nhahat": {
    "file": "lma-hcm-nhahat.glb.gz",
-   "bytes": 365299,
+   "bytes": 365208,
    "glb_bytes": 1672400,
    "assets": [
     "lma_nhahat"
@@ -229,7 +229,7 @@
   },
   "lma-hcm-ubnd": {
    "file": "lma-hcm-ubnd.glb.gz",
-   "bytes": 383659,
+   "bytes": 383840,
    "glb_bytes": 1843280,
    "assets": [
     "lma_ubnd"
@@ -592,8 +592,8 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 1853463,
-   "glb_bytes": 6995004,
+   "bytes": 1870584,
+   "glb_bytes": 7056956,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
@@ -753,8 +753,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 1121439,
-   "glb_bytes": 4456928,
+   "bytes": 1125917,
+   "glb_bytes": 4466440,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -846,8 +846,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 154371,
-   "glb_bytes": 376076,
+   "bytes": 159353,
+   "glb_bytes": 386660,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -859,8 +859,8 @@
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 437108,
-   "glb_bytes": 1038152,
+   "bytes": 451203,
+   "glb_bytes": 1069592,
    "assets": [
     "tree_phuong",
     "tree_sau",
@@ -1665,15 +1665,15 @@
    "size": [
     9.66,
     10.48,
-    9.42
+    9.44
    ],
    "min": [
     -4.333,
     0,
     -5.437
    ],
-   "verts": 1789,
-   "tris": 1206,
+   "verts": 2181,
+   "tris": 1402,
    "tint": [],
    "note": "bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m)",
    "life": {
@@ -4363,8 +4363,8 @@
     -0.008,
     -1.376
    ],
-   "verts": 864,
-   "tris": 400,
+   "verts": 1048,
+   "tris": 492,
    "tint": [
     1
    ],
@@ -5144,7 +5144,7 @@
    "pack": "regional",
    "size": [
     4.63,
-    3.82,
+    3.85,
     1.5
    ],
    "min": [
@@ -5152,8 +5152,8 @@
     0.0,
     -0.767
    ],
-   "verts": 888,
-   "tris": 504,
+   "verts": 1240,
+   "tris": 680,
    "tint": [],
    "note": "hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai",
    "life": {
@@ -10477,7 +10477,7 @@
    "pack": "lma-hcm-dinhdoclap",
    "size": [
     100.63,
-    26.0,
+    33.95,
     101.65
    ],
    "min": [
@@ -10515,8 +10515,12 @@
      -7.9
     ],
     [
-     19.9,
-     21.9
+     26.7,
+     16.9
+    ],
+    [
+     14.3,
+     28.3
     ],
     [
      -12.3,
@@ -10527,8 +10531,8 @@
      29.2
     ]
    ],
-   "verts": 18994,
-   "tris": 10096,
+   "verts": 19410,
+   "tris": 10348,
    "tint": [],
    "note": "Independence Palace: stone bamboo-node screens, slab floors, roof terrace",
    "lod": 0,
@@ -10546,6 +10550,18 @@
      0.0,
      "stone"
     ],
+    "ddl_flag_gold": [
+     "#ffdd00",
+     0.55,
+     0.0,
+     "plain"
+    ],
+    "ddl_flag_red": [
+     "#da251d",
+     0.72,
+     0.0,
+     "plain"
+    ],
     "ddl_stone": [
      "#e6e2d6",
      0.8,
@@ -10557,6 +10573,12 @@
      0.85,
      0.0,
      "plaster"
+    ],
+    "ddl_water": [
+     "#246e7d",
+     0.18,
+     0.05,
+     "plain"
     ],
     "glass_dark": [
      "#1a2a36",
@@ -19028,84 +19050,84 @@
   "sign_indicate": {
    "pack": "nature",
    "size": [
-    0.86,
-    2.68,
-    0.32
+    0.72,
+    2.62,
+    0.28
    ],
    "min": [
-    -0.43,
+    -0.36,
     0.0,
-    -0.16
+    -0.14
    ],
-   "verts": 314,
-   "tris": 216,
+   "verts": 634,
+   "tris": 504,
    "tint": [],
-   "note": "biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)",
+   "note": "biển chỉ dẫn: QCVN 41 I-series 0.70 m blue square with white rim on striped post",
    "pbr": true
   },
   "sign_mandatory": {
    "pack": "nature",
    "size": [
-    0.81,
-    2.66,
-    0.32
+    0.71,
+    2.62,
+    0.28
    ],
    "min": [
-    -0.406,
+    -0.356,
     0.0,
-    -0.16
+    -0.14
    ],
-   "verts": 506,
-   "tris": 432,
+   "verts": 826,
+   "tris": 720,
    "tint": [],
-   "note": "biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)",
+   "note": "biển hiệu lệnh: QCVN 41 R-series 0.70 m blue disc with white arrow on striped post",
    "pbr": true
   },
   "sign_noentry": {
    "pack": "nature",
    "size": [
-    0.81,
-    2.66,
-    0.32
+    0.71,
+    2.62,
+    0.28
    ],
    "min": [
-    -0.406,
+    -0.356,
     0.0,
-    -0.16
+    -0.14
    ],
-   "verts": 400,
-   "tris": 340,
+   "verts": 720,
+   "tris": 628,
    "tint": [],
-   "note": "cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)",
+   "note": "cấm đi ngược chiều: QCVN 41 P.102 0.70 m solid red disc with white bar on striped post",
    "pbr": true
   },
   "sign_post_plate": {
    "pack": "nature",
    "size": [
-    1.3,
-    2.5,
-    0.28
+    1.08,
+    2.71,
+    0.24
    ],
    "min": [
-    -0.65,
+    -0.54,
     0.0,
-    -0.14
+    -0.12
    ],
    "verts": 248,
    "tris": 172,
    "tint": [],
-   "note": "a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m",
+   "note": "a long urban street-name board 1.0 x 0.34 m on double post, plates.face = text slot",
    "pbr": true,
    "plates": {
     "face": {
      "center": [
       0,
-      2.2,
-      0.1
+      2.52,
+      0.07
      ],
      "size": [
-      1.2,
-      0.42
+      0.98,
+      0.28
      ]
     }
    }
@@ -19113,32 +19135,32 @@
   "sign_prohibit": {
    "pack": "nature",
    "size": [
-    0.81,
-    2.66,
-    0.32
+    0.71,
+    2.62,
+    0.28
    ],
    "min": [
-    -0.406,
+    -0.356,
     0.0,
-    -0.16
+    -0.14
    ],
-   "verts": 488,
-   "tris": 424,
+   "verts": 808,
+   "tris": 712,
    "tint": [
     1
    ],
-   "note": "biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the ring, so it can be recoloured for the no-entry red disc; no lettering",
+   "note": "biển cấm: QCVN 41 0.70 m red-ringed white disc on red-white striped post (P-series); paint A = ring",
    "pbr": true,
    "plates": {
     "face": {
      "center": [
       0,
       2.25,
-      0.1
+      0.082
      ],
      "size": [
-      0.6,
-      0.6
+      0.54,
+      0.54
      ]
     }
    }
@@ -19146,30 +19168,30 @@
   "sign_ql": {
    "pack": "nature",
    "size": [
-    0.84,
+    0.72,
     2.92,
-    0.32
+    0.28
    ],
    "min": [
-    -0.42,
+    -0.36,
     0.0,
-    -0.16
+    -0.14
    ],
-   "verts": 278,
-   "tris": 208,
+   "verts": 638,
+   "tris": 532,
    "tint": [],
-   "note": "biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m",
+   "note": "biển số hiệu quốc lộ (QL): blue shield with white rim on striped post, ~2.9 m",
    "pbr": true,
    "plates": {
     "face": {
      "center": [
       0,
-      2.55,
-      0.1
+      2.54,
+      0.078
      ],
      "size": [
-      0.62,
-      0.56
+      0.54,
+      0.48
      ]
     }
    }
@@ -19177,30 +19199,30 @@
   "sign_street": {
    "pack": "nature",
    "size": [
-    1.62,
-    2.82,
-    0.32
+    0.92,
+    2.77,
+    0.28
    ],
    "min": [
-    -0.81,
+    -0.46,
     0.0,
-    -0.16
+    -0.14
    ],
    "verts": 272,
    "tris": 196,
    "tint": [],
-   "note": "biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m",
+   "note": "biển tên đường: QCVN 41 I.4xx 0.90 x 0.30 m blue street-name plate on sleek corner post",
    "pbr": true,
    "plates": {
     "face": {
      "center": [
       0,
-      2.5,
-      0.1
+      2.55,
+      0.07
      ],
      "size": [
-      1.52,
-      0.32
+      0.84,
+      0.24
      ]
     }
    }
@@ -19208,19 +19230,19 @@
   "sign_warn": {
    "pack": "nature",
    "size": [
-    1.12,
-    2.89,
-    0.32
+    0.72,
+    2.6,
+    0.28
    ],
    "min": [
-    -0.56,
+    -0.36,
     0.0,
-    -0.16
+    -0.14
    ],
-   "verts": 302,
-   "tris": 208,
+   "verts": 622,
+   "tris": 496,
    "tint": [],
-   "note": "biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)",
+   "note": "biển cảnh báo: QCVN 41 W-series 0.70 m equilateral yellow triangle with red rim on striped post",
    "pbr": true
   },
   "speaker_karaoke": {
@@ -20250,8 +20272,8 @@
     -0.014,
     -3.381
    ],
-   "verts": 1280,
-   "tris": 640,
+   "verts": 1560,
+   "tris": 780,
    "tint": [],
    "note": "hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge",
    "life": {
@@ -20869,7 +20891,7 @@
   "tree_phuong": {
    "pack": "trees2",
    "size": [
-    15.5,
+    15.53,
     9.98,
     17.02
    ],
@@ -20878,8 +20900,8 @@
     0,
     -8.729
    ],
-   "verts": 2908,
-   "tris": 1568,
+   "verts": 3672,
+   "tris": 1950,
    "tint": [
     1
    ],
@@ -21055,8 +21077,8 @@
     0.0,
     -4.44
    ],
-   "verts": 1648,
-   "tris": 836,
+   "verts": 2048,
+   "tris": 1036,
    "tint": [],
    "note": "thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m)",
    "life": {
@@ -30201,6 +30223,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 24280873,
+ "total_bytes": 24327309,
  "lod": "lod.json"
 }

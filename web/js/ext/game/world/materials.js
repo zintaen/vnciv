@@ -1,6 +1,6 @@
 // Role-play diorama (split from world.js by concern): shared constants, geometry merging, materials and shaders (paint, night lamps, the see-through hole, ground bake), canvas textures (facades, roofs, labels), the sky dome and the water.
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, Vector4, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { KITC_M, buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
@@ -12,7 +12,7 @@ import { track } from "../look/shade.js";
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
-const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }];
+const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }, { w: 3.8, c: "#484a4f" }, { w: 2, c: "#b5ac98" }];
 const WATER_REFL_DUMMY = (() => { const tx = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); tx.needsUpdate = true; return tx; })();
 const GROUND = "#c9c1af", WATER = "#2d8ca8", PARK = "#76b04d", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, sunlit park greens)
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
@@ -1197,8 +1197,15 @@ export const RAINU = { uRain: { value: 0 }, uWet: { value: 0 }, uTime: { value: 
 function waterMat() {
   const m = preserveGm(new ShaderMaterial({
     userData: { gm: { kind: "water" } },
-    fog: true, transparent: false,
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#1f6f8e") }, shallow: { value: new Color("#4dc0b4") }, sky: { value: new Color("#cfe3ee") }, skyMid: { value: new Color("#83bce8") }, skyTop: { value: new Color("#4b8bd4") }, refl: { value: new Color("#366045") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff0d0") }, glow: { value: 0 }, uRain: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 }, uReflTex: { value: WATER_REFL_DUMMY }, uReflOn: { value: 0 }, uReflMat: { value: new Matrix4() } }]),
+    fog: true, transparent: true, depthWrite: false,
+    uniforms: UniformsUtils.merge([UniformsLib.fog, {
+      t: { value: 0 }, deep: { value: new Color("#196e84") }, shallow: { value: new Color("#49c8bd") },
+      sky: { value: new Color("#cfe3ee") }, skyMid: { value: new Color("#83bce8") }, skyTop: { value: new Color("#4b8bd4") },
+      refl: { value: new Color("#366045") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff0d0") },
+      glow: { value: 0 }, uRain: { value: 0 }, uOpaque: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 },
+      uReflTex: { value: WATER_REFL_DUMMY }, uReflOn: { value: 0 }, uReflMat: { value: new Matrix4() },
+      uRipples: { value: Array.from({ length: 8 }, () => new Vector4(0, 0, -99, 0)) },
+    }]),
     vertexShader: `varying vec3 vW;
       #include <fog_pars_vertex>
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
@@ -1206,7 +1213,7 @@ function waterMat() {
       }`,
     fragmentShader: `#define SHORE_M ${SHORE.m.toFixed(1)}
       #define SHORE_OPEN vec2(${SHORE.open[0].toFixed(2)}, ${SHORE.open[1].toFixed(2)})
-      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; varying vec3 vW;
+      uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyMid; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform float uRain; uniform float uOpaque; uniform sampler2D uGB; uniform float uGHalf; uniform sampler2D uReflTex; uniform float uReflOn; uniform mat4 uReflMat; uniform vec4 uRipples[8]; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       vec2 wRainRing(vec2 q, float tm) {
@@ -1221,15 +1228,34 @@ function waterMat() {
       }
       void main() {
         vec2 p = vW.xz;
-        float w1 = sin(p.x * 0.21 + t * 1.1) + sin(p.y * 0.17 - t * 0.9) * 0.8 + sin((p.x + p.y) * 0.53 + t * 1.7) * 0.35 + sin((p.x - p.y) * 1.3 - t * 2.3) * 0.15;
-        float dx = cos(p.x * 0.21 + t * 1.1) * 0.21 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 + cos((p.x - p.y) * 1.3 - t * 2.3) * 0.2;
-        float dz = cos(p.y * 0.17 - t * 0.9) * 0.14 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 - cos((p.x - p.y) * 1.3 - t * 2.3) * 0.2;
-        float fade = clamp(1.0 - length(cameraPosition - vW) / 260.0, 0.0, 1.0); // small ripples only near the eye (no stripes far off)
+        float w1 = sin(p.x * 0.21 + t * 1.1) + sin(p.y * 0.17 - t * 0.9) * 0.8 + sin((p.x + p.y) * 0.53 + t * 1.7) * 0.35 + sin((p.x - p.y) * 1.3 - t * 2.3) * 0.15 + sin(p.x * 3.1 - p.y * 2.7 + t * 2.9) * 0.08;
+        float dx = cos(p.x * 0.21 + t * 1.1) * 0.21 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 + cos((p.x - p.y) * 1.3 - t * 2.3) * 0.20 + cos(p.x * 3.1 - p.y * 2.7 + t * 2.9) * 0.24;
+        float dz = cos(p.y * 0.17 - t * 0.9) * 0.14 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 - cos((p.x - p.y) * 1.3 - t * 2.3) * 0.20 - cos(p.x * 3.1 - p.y * 2.7 + t * 2.9) * 0.21;
+        float fade = clamp(1.0 - length(cameraPosition - vW) / 260.0, 0.0, 1.0); // small ripples only near the eye
         float rFade = clamp(1.0 - length(cameraPosition - vW) / 75.0, 0.0, 1.0) * uRain;
         vec2 rr = (wRainRing(p * 0.85, t * 1.15) + wRainRing(p * 1.42 + 11.3, t * 1.35)) * rFade * 0.32;
-        vec3 n = normalize(vec3(-dx * 0.14 * fade + rr.x, 1.0, -dz * 0.14 * fade + rr.y));
+        vec2 ripGrad = vec2(0.0);
+        float ripFoam = 0.0;
+        for (int i = 0; i < 8; i++) {
+          vec4 rp = uRipples[i];
+          if (rp.w <= 0.01) continue;
+          float age = mod(t - rp.z + 3600.0, 3600.0);
+          if (age >= 0.0 && age < 3.6) {
+            vec2 dv = p - rp.xy;
+            float d = length(dv);
+            if (d < 14.0) {
+              float rad = 0.22 + age * 2.35;
+              float env = exp(-abs(d - rad) * 1.45) * exp(-age * 0.85) * smoothstep(0.0, 0.08, age) * rp.w;
+              float wave = sin((d - rad) * 9.5);
+              ripGrad += (dv / max(d, 1e-4)) * cos((d - rad) * 9.5) * env * 0.42;
+              ripFoam += max(0.0, wave) * env * 0.45;
+            }
+          }
+        }
+        vec3 n = normalize(vec3(-dx * 0.15 * fade + rr.x + ripGrad.x, 1.0, -dz * 0.15 * fade + rr.y + ripGrad.y));
         vec3 v = normalize(cameraPosition - vW);
-        float fr = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+        float ndv = max(dot(n, v), 0.0);
+        float fr = 0.04 + 0.96 * pow(1.0 - ndv, 3.6);
         vec2 gq = vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf), go = vec2(SHORE_M / (2.0 * uGHalf), 0.0);
         float dry = texture2D(uGB, gq).b; // 0.5 at the shore … 0 deep
         float near = min(min(texture2D(uGB, gq + go).b, texture2D(uGB, gq - go).b), min(texture2D(uGB, gq + go.yx).b, texture2D(uGB, gq - go.yx).b));
@@ -1249,21 +1275,25 @@ function waterMat() {
             vec2 ruv = rc.xy / rc.w * 0.5 + 0.5 + n.xz * (0.042 * fade);
             if (ruv.x > 0.002 && ruv.x < 0.998 && ruv.y > 0.002 && ruv.y < 0.998) {
               vec3 plan = texture2D(uReflTex, clamp(ruv, 0.004, 0.996)).rgb;
-              sk = mix(sk, plan, 0.86);
+              sk = mix(sk, plan, 0.82);
             }
           }
         } else {
-          sk = mix(sk, refl, band * 0.75) * (1.0 - ng * 0.52);
+          sk = mix(sk, refl, band * 0.68) * (1.0 - ng * 0.52);
         }
-        float reflW = uReflOn > 0.5 ? clamp(0.18 + fr * 0.74, 0.0, 0.95) : clamp(0.14 + fr * 0.62 + band * 0.25, 0.0, 0.94);
+        float reflW = uReflOn > 0.5 ? clamp(0.10 + fr * 0.46, 0.08, 0.58) : clamp(0.10 + fr * 0.42 + band * 0.16, 0.08, 0.56);
         c = mix(c, sk, reflW);
+        float caustic = pow(max(0.0, sin(p.x * 2.1 + t * 1.8) * cos(p.y * 2.3 - t * 1.5)), 2.0) * smoothstep(0.06, 0.56, dry) * fade * (1.0 - ng);
+        c += sunC * caustic * 0.18;
         float foamWave = sin(dry * 54.0 - t * 2.2 + sin(p.x * 0.35 + p.y * 0.35)) * 0.5 + 0.5;
         float foamBand = smoothstep(0.44, 0.56, dry) * mix(0.45, 0.95, foamWave) * open;
-        c = mix(c, vec3(0.92, 0.96, 0.95) * (1.0 - ng * 0.85), foamBand * 0.48); // stylized shoreline foam ripples
+        float totFoam = clamp(foamBand * 0.48 + ripFoam, 0.0, 0.85);
+        c = mix(c, vec3(0.92, 0.97, 0.96) * (1.0 - ng * 0.85), totFoam);
         float sdot = max(dot(r, normalize(sun)), 0.0);
         c += sunC * (pow(sdot, 96.0) * 1.9 + pow(sdot, 14.0) * 0.24);
         c += vec3(1.0, 0.72, 0.4) * glow * (mix(0.05, 0.01, ng) * fr + band * mix(0.18, 0.032, ng) * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
-        gl_FragColor = vec4(c, 1.0);
+        float alpha = uOpaque > 0.5 ? 1.0 : clamp(0.46 + depth * 0.30 + fr * 0.28 + totFoam * 0.30, 0.44, 0.94);
+        gl_FragColor = vec4(c, alpha);
         #include <fog_fragment>
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

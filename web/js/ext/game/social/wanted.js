@@ -36,6 +36,19 @@ export function createWantedState() {
   };
 }
 
+/** Clear active wanted stars, heat, evasion and arrest timers (e.g. upon 115 hospital revival). */
+export function clearWanted(w) {
+  if (!w) return w;
+  w.heat = 0;
+  w.stars = 0;
+  w.lastSeenAt = 0;
+  w.lastSeenPos = null;
+  w.evadeMsLeft = 0;
+  w.arrestHoldS = 0;
+  w.evading = false;
+  return w;
+}
+
 /** Add an offense (key from OFFENSES or numeric heat), updating stars and resetting evasion cooldown. */
 export function addOffense(w, offense, now = 0, pos = null) {
   const delta = typeof offense === "number" ? offense : (OFFENSES[offense] ?? 0);

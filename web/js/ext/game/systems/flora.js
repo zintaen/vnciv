@@ -8,6 +8,7 @@ import { getAsset, needLevel, dress, kitInfo, lodFull } from "../assets.js";
 import { lodBands } from "../look/lod.js";
 import { wear } from "../look/shade.js";
 import { tmpM, tmpQ, tmpS, tmpP, UP, holed } from "../world/materials.js";
+import { hex3 } from "../geom.js";
 import { lowTrees } from "../world/meshes.js";
 import { vnParts, now as clockNow } from "../../../core/clock.js";
 import { free } from "../../../core/util.js";
@@ -16,7 +17,29 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
   const { ground, scene, camera, renderer, disposables, tile, treeR: r, tgs, treeAt } = w;
   const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
-  const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
+  const GREEN_FOL = ["#5fa342", "#4b8b38", "#6bb34a", "#427d32"].map(hex3);
+  const WHITE3 = [1, 1, 1], DIP_BROWN = hex3("#a4642e"), DIP_OLIVE = hex3("#7a8a3a"), DIP_GREEN = hex3("#5f8a3a"), SU_FALLBACK = hex3("#f2a6c0");
+  const BLOOM_MONTHS = { tree_phuong: [5, 6, 7], tree_bang_lang: [4, 5, 6], tree_gao: [3, 4], tree_ban: [2, 3, 4] };
+  const modelPaints = new Map();
+  for (const a of archetypesOf("flora")) {
+    const m = visualOf(a.id)?.model, ps = visualOf(a.id)?.paints;
+    if (m && ps?.length && !modelPaints.has(m)) modelPaints.set(m, ps.map((p) => hex3(Array.isArray(p) ? p[0] : p)));
+  }
+  const treePaint = (baseName, seedIdx) => {
+    if (!kitInfo(baseName)?.tint?.includes(1)) return WHITE3;
+    const idx = Math.abs(Math.round(seedIdx));
+    const ps = modelPaints.get(baseName);
+    if (baseName === "tree_su") return ps?.length ? ps[idx % ps.length] : SU_FALLBACK;
+    if (baseName === "tree_dipterocarp") {
+      if ((month === 12 || month <= 3) && (idx % 4) === 0) return DIP_BROWN;
+      return idx % 2 ? DIP_OLIVE : DIP_GREEN;
+    }
+    const bm = BLOOM_MONTHS[baseName];
+    if (bm && bm.includes(month) && ps?.length && (idx % 10) < 6) return ps[0];
+    return GREEN_FOL[idx % GREEN_FOL.length];
+  };
+  const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), kitTmat = holed(new MeshLambertMaterial({ vertexColors: true }), "kit", true), lowTG = lowTrees();
+  disposables.push(tmat, kitTmat);
   // the kit's trees (bàng, sao, dầu, or regional species) in LOD0 (near) and LOD1 (mid), and lowTrees() beyond;
   // procedural tgs[k] stands in for the near/mid bands until the kit packs arrive
   const treeTiles = [];
@@ -76,7 +99,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       const ms = [new InstancedMesh(tgs[k], tmat, list.length)];
       ms[0].castShadow = true;
       list.forEach(([x, y], i) => {
-        const s = 0.82 + r() * 0.36, ry = r() * 6.28, sy = s * (0.9 + r() * 0.25), c = new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[(i * 7 + k) % leaf.length]);
+        const s = 0.84 + r() * 0.30, ry = r() * 6.28, sy = s * (0.92 + r() * 0.18), c = new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[(i * 7 + k) % leaf.length]);
         tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
         for (const m of ms) { m.setMatrixAt(i, tmpM); m.setColorAt(i, c); }
       });
@@ -102,7 +125,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     return { mid: mk(tgs[k], false), mids: mk(tgs[k], true), low: mk(lowTG[k], false) }; // (mids: inside the shadow box, casting)
   });
   const kitPools = new Map(); // `${modelKey}|${cast}` → { m, cap, idx, fade, modelKey, cast }
-  const dropKitGeo = (g) => { for (const k of Object.keys(g.attributes)) if (k !== "lodF") g.deleteAttribute(k); g.setIndex(null); g.dispose(); };
+  const dropKitGeo = (g) => { for (const k of Object.keys(g.attributes)) if (k !== "lodF" && k !== "paintA" && k !== "paintB") g.deleteAttribute(k); g.setIndex(null); g.dispose(); };
   /** The distance (camera → tree) where the mid-band trees give way to lowTrees(). */
   const TREE_D = () => (w.lodTier === "clean" ? 80 : 220); // (220, owner 2026-12-06: the full shapes farther; the same instance buffers, no GPU memory)
   const tbAt = [Infinity, Infinity, 0];
@@ -157,19 +180,30 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
     for (const p of kitPools.values()) {
       const n = p.idx.length >> 1;
       if (!n) { if (p.m) { p.m.count = 0; p.m.visible = false; } continue; }
+      const baseName = p.modelKey.split("@")[0], tinted = !!kitInfo(baseName)?.tint?.includes(1);
       if (n > p.cap) {
-        if (p.m) { scene.remove(p.m); free(p.m.instanceMatrix.array, p.m.instanceColor?.array, p.m.geometry.attributes.lodF?.array); dropKitGeo(p.m.geometry); p.m.dispose(); }
+        if (p.m) {
+          scene.remove(p.m);
+          free(p.m.instanceMatrix.array, p.m.instanceColor?.array, p.m.geometry.attributes.lodF?.array, p.m.geometry.attributes.paintA?.array, p.m.geometry.attributes.paintB?.array);
+          dropKitGeo(p.m.geometry); p.m.dispose();
+        }
         p.cap = Math.ceil(n * 1.4) + 16;
-        const m = new InstancedMesh(getAsset(p.modelKey).geometry, tmat, p.cap);
+        const m = new InstancedMesh(getAsset(p.modelKey).geometry, tinted ? kitTmat : tmat, p.cap);
         dress(m);
         m.material = wear(m.material);
         m.instanceColor = new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3);
         m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(p.cap * 4), 4));
+        if (tinted) {
+          m.geometry.setAttribute("paintA", new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3));
+          m.geometry.setAttribute("paintB", new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3));
+        }
         m.castShadow = !!p.cast;
         m.count = 0; m.visible = false; w.markRefl?.(m); scene.add(m);
         p.m = m;
       }
-      const m = p.m, IM = m.instanceMatrix.array, IC = m.instanceColor.array, LF = m.geometry.attributes.lodF.array, f = p.fade, idx = p.idx;
+      const m = p.m, IM = m.instanceMatrix.array, IC = m.instanceColor.array, LF = m.geometry.attributes.lodF.array;
+      const PA = tinted ? m.geometry.attributes.paintA?.array : null, PB = tinted ? m.geometry.attributes.paintB?.array : null;
+      const f = p.fade, idx = p.idx;
       const bm = dress(m);
       m.material = wear(bm);
       if (bm?.map && m.material.map !== bm.map) { m.material.map = bm.map; m.material.needsUpdate = true; }
@@ -178,9 +212,15 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
         IM.set(tt.far.instanceMatrix.array.subarray(i * 16, i * 16 + 16), j * 16);
         IC.set(tt.far.instanceColor.array.subarray(i * 3, i * 3 + 3), j * 3);
         LF.set(f, j * 4);
+        if (PA && PB) {
+          const pa = treePaint(baseName, tt.x * 13 + tt.y * 7 + i);
+          PA[j * 3] = pa[0]; PA[j * 3 + 1] = pa[1]; PA[j * 3 + 2] = pa[2];
+          PB[j * 3] = 1; PB[j * 3 + 1] = 1; PB[j * 3 + 2] = 1;
+        }
       }
       m.castShadow = !!p.cast; m.count = n; m.visible = true;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.lodF.needsUpdate = true;
+      if (PA && PB) m.geometry.attributes.paintA.needsUpdate = m.geometry.attributes.paintB.needsUpdate = true;
       m.computeBoundingSphere();
     }
   }

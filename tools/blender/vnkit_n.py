@@ -1294,111 +1294,122 @@ def seagrass_tuft(A):
 
 
 # ======================================================== road signs (QCVN 41:2019) =====================================
-def spost(A, h=2.6, clamp_y=2.25):
-    cyy(A, 0.14, 0.16, 0.06, 0, 0.0, 0, "concrete", 10)
-    A.add(cyl(0.08, 0.08, 0.025, 8), "steel_dark", M(0, 0.065, 0))
-    cyy(A, 0.035, 0.04, h, 0, 0.0, 0, "galv", 10)
+def spost(A, h=2.6, clamp_y=2.25, striped=True):
+    cyy(A, 0.12, 0.14, 0.06, 0, 0.0, 0, "concrete", 10)
+    A.add(cyl(0.075, 0.075, 0.025, 8), "steel_dark", M(0, 0.065, 0))
+    if striped:
+        y = 0.08
+        top_stripe = min(h - 0.45, clamp_y - 0.35)
+        band = 0.25
+        idx = 0
+        while y < top_stripe:
+            bh = min(band, top_stripe - y)
+            col = "sign_red" if (idx % 2 == 0) else "sign_white"
+            cyy(A, 0.036, 0.038, bh, 0, y, 0, col, 10)
+            y += bh
+            idx += 1
+        if h > y:
+            cyy(A, 0.035, 0.037, h - y, 0, y, 0, "galv", 10)
+    else:
+        cyy(A, 0.034, 0.038, h, 0, 0.0, 0, "galv", 10)
     cyy(A, 0.04, 0.04, 0.03, 0, h - 0.015, 0, "steel_dark", 10)
-    # Mounting channel & U-clamps behind the sign plate (kept behind z <= 0.045)
-    bxy(A, 0.10, 0.05, 0.04, 0, clamp_y + 0.18, 0.025, "steel_dark")
-    bxy(A, 0.10, 0.05, 0.04, 0, clamp_y - 0.18, 0.025, "steel_dark")
+    # Mounting channel & U-clamps behind the sign plate (kept behind z <= 0.03)
+    bxy(A, 0.09, 0.045, 0.035, 0, clamp_y + 0.14, 0.018, "steel_dark")
+    bxy(A, 0.09, 0.045, 0.035, 0, clamp_y - 0.14, 0.018, "steel_dark")
 
 
-def sdisc(A, r, y, rim, fill, z=0.05):
-    A.add(cyl(r + 0.01, r + 0.01, 0.015, 22), "alu", M(0, y, z - 0.02, pi / 2, 0, 0))
-    A.add(cyl(r, r, 0.05, 22), rim, M(0, y, z, pi / 2, 0, 0))
-    A.add(cyl(r - 0.06, r - 0.06, 0.05, 22), fill, M(0, y, z + 0.012, pi / 2, 0, 0))
+def sdisc(A, r, y, rim, fill, z=0.045):
+    A.add(cyl(r + 0.01, r + 0.01, 0.014, 22), "alu", M(0, y, z - 0.018, pi / 2, 0, 0))
+    A.add(cyl(r, r, 0.045, 22), rim, M(0, y, z, pi / 2, 0, 0))
+    A.add(cyl(r - 0.055, r - 0.055, 0.045, 22), fill, M(0, y, z + 0.010, pi / 2, 0, 0))
 
 
-def sarrow(A, y, kind="up", s=1.0, z=0.09, col="sign_white"):
+def sarrow(A, y, kind="up", s=1.0, z=0.075, col="sign_white"):
     if kind == "up":
-        plate3(A, [(-0.05 * s, y - 0.22 * s), (0.05 * s, y - 0.22 * s), (0.05 * s, y + 0.05 * s), (-0.05 * s, y + 0.05 * s)], z, z + 0.01, col)
-        plate3(A, [(-0.17 * s, y + 0.05 * s), (0.17 * s, y + 0.05 * s), (0, y + 0.25 * s)], z, z + 0.01, col)
+        plate3(A, [(-0.045 * s, y - 0.19 * s), (0.045 * s, y - 0.19 * s), (0.045 * s, y + 0.04 * s), (-0.045 * s, y + 0.04 * s)], z, z + 0.01, col)
+        plate3(A, [(-0.14 * s, y + 0.04 * s), (0.14 * s, y + 0.04 * s), (0, y + 0.21 * s)], z, z + 0.01, col)
     else:
         g = 1 if kind == "right" else -1
-        plate3(A, [(-0.2 * s, y - 0.05 * s), (0.05 * g * s + 0.1 * s * g, y - 0.05 * s), (0.05 * g * s + 0.1 * s * g, y + 0.05 * s), (-0.2 * s, y + 0.05 * s)] if g > 0 else
-               [(0.2 * s, y - 0.05 * s), (-0.15 * s, y - 0.05 * s), (-0.15 * s, y + 0.05 * s), (0.2 * s, y + 0.05 * s)], z, z + 0.01, col)
-        plate3(A, [(g * 0.1 * s, y - 0.17 * s), (g * 0.1 * s, y + 0.17 * s), (g * 0.33 * s, y)], z, z + 0.01, col)
+        plate3(A, [(-0.18 * s, y - 0.045 * s), (0.045 * g * s + 0.08 * s * g, y - 0.045 * s), (0.045 * g * s + 0.08 * s * g, y + 0.045 * s), (-0.18 * s, y + 0.045 * s)] if g > 0 else
+               [(0.18 * s, y - 0.045 * s), (-0.125 * s, y - 0.045 * s), (-0.125 * s, y + 0.045 * s), (0.18 * s, y + 0.045 * s)], z, z + 0.01, col)
+        plate3(A, [(g * 0.08 * s, y - 0.14 * s), (g * 0.08 * s, y + 0.14 * s), (g * 0.28 * s, y)], z, z + 0.01, col)
 
 
-@asset("sign_prohibit", PACK, wear=0.15, note="biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the "
-       "ring, so it can be recoloured for the no-entry red disc; no lettering")
+@asset("sign_prohibit", PACK, wear=0.15, note="biển cấm: QCVN 41 0.70 m red-ringed white disc on red-white striped post (P-series); paint A = ring")
 def sign_prohibit(A):
-    spost(A)
-    A.add(cyl(0.41, 0.41, 0.015, 22), "alu", M(0, 2.25, 0.032, pi / 2, 0, 0))
-    A.add(cyl(0.4, 0.4, 0.05, 22), "sign_red", M(0, 2.25, 0.05, pi / 2, 0, 0), tint=1)
-    A.add(cyl(0.33, 0.33, 0.05, 22), "sign_white", M(0, 2.25, 0.062, pi / 2, 0, 0))
-    plate3(A, [(-0.2, 2.2), (0.2, 2.2), (0.2, 2.3), (-0.2, 2.3)], 0.09, 0.1, "plastic_black")
-    PLATES["sign_prohibit"] = {"face": {"center": [0, 2.25, 0.1], "size": [0.6, 0.6]}}
+    spost(A, striped=True)
+    A.add(cyl(0.36, 0.36, 0.014, 22), "alu", M(0, 2.25, 0.026, pi / 2, 0, 0))
+    A.add(cyl(0.35, 0.35, 0.04, 22), "sign_red", M(0, 2.25, 0.042, pi / 2, 0, 0), tint=1)
+    A.add(cyl(0.28, 0.28, 0.04, 22), "sign_white", M(0, 2.25, 0.052, pi / 2, 0, 0))
+    plate3(A, [(-0.16, 2.21), (0.16, 2.21), (0.16, 2.29), (-0.16, 2.29)], 0.072, 0.08, "plastic_black")
+    PLATES["sign_prohibit"] = {"face": {"center": [0, 2.25, 0.082], "size": [0.54, 0.54]}}
 
 
-@asset("sign_noentry", PACK, wear=0.15, note="cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)")
+@asset("sign_noentry", PACK, wear=0.15, note="cấm đi ngược chiều: QCVN 41 P.102 0.70 m solid red disc with white bar on striped post")
 def sign_noentry(A):
-    spost(A)
-    A.add(cyl(0.41, 0.41, 0.015, 22), "alu", M(0, 2.25, 0.032, pi / 2, 0, 0))
-    A.add(cyl(0.4, 0.4, 0.05, 22), "sign_red", M(0, 2.25, 0.05, pi / 2, 0, 0))
-    plate3(A, [(-0.28, 2.18), (0.28, 2.18), (0.28, 2.32), (-0.28, 2.32)], 0.08, 0.09, "sign_white")
+    spost(A, striped=True)
+    A.add(cyl(0.36, 0.36, 0.014, 22), "alu", M(0, 2.25, 0.026, pi / 2, 0, 0))
+    A.add(cyl(0.35, 0.35, 0.04, 22), "sign_red", M(0, 2.25, 0.042, pi / 2, 0, 0))
+    plate3(A, [(-0.24, 2.19), (0.24, 2.19), (0.24, 2.31), (-0.24, 2.31)], 0.062, 0.072, "sign_white")
 
 
-@asset("sign_warn", PACK, wear=0.15, note="biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)")
+@asset("sign_warn", PACK, wear=0.15, note="biển cảnh báo: QCVN 41 W-series 0.70 m equilateral yellow triangle with red rim on striped post")
 def sign_warn(A):
-    spost(A, 2.5, clamp_y=2.22)
-    plate3(A, [(-0.56, 1.87), (0.56, 1.87), (0, 2.89)], 0.035, 0.05, "alu")
-    plate3(A, [(-0.55, 1.88), (0.55, 1.88), (0, 2.88)], 0.05, 0.08, "sign_red")
-    plate3(A, [(-0.4, 1.97), (0.4, 1.97), (0, 2.68)], 0.08, 0.1, "sign_yellow")
-    plate3(A, [(-0.035, 2.2), (0.035, 2.2), (0.035, 2.5), (-0.035, 2.5)], 0.1, 0.11, "plastic_black")
-    plate3(A, [(-0.04, 2.08), (0.04, 2.08), (0.04, 2.16), (-0.04, 2.16)], 0.1, 0.11, "plastic_black")
+    spost(A, 2.5, clamp_y=2.22, striped=True)
+    plate3(A, [(-0.36, 1.97), (0.36, 1.97), (0, 2.60)], 0.028, 0.042, "alu")
+    plate3(A, [(-0.35, 1.98), (0.35, 1.98), (0, 2.59)], 0.042, 0.065, "sign_red")
+    plate3(A, [(-0.26, 2.04), (0.26, 2.04), (0, 2.48)], 0.065, 0.080, "sign_yellow")
+    plate3(A, [(-0.025, 2.18), (0.025, 2.18), (0.025, 2.38), (-0.025, 2.38)], 0.080, 0.088, "plastic_black")
+    plate3(A, [(-0.028, 2.10), (0.028, 2.10), (0.028, 2.15), (-0.028, 2.15)], 0.080, 0.088, "plastic_black")
 
 
-@asset("sign_mandatory", PACK, wear=0.15, note="biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)")
+@asset("sign_mandatory", PACK, wear=0.15, note="biển hiệu lệnh: QCVN 41 R-series 0.70 m blue disc with white arrow on striped post")
 def sign_mandatory(A):
-    spost(A)
-    A.add(cyl(0.41, 0.41, 0.015, 22), "alu", M(0, 2.25, 0.032, pi / 2, 0, 0))
-    A.add(cyl(0.4, 0.4, 0.05, 22), "sign_white", M(0, 2.25, 0.05, pi / 2, 0, 0))
-    A.add(cyl(0.37, 0.37, 0.05, 22), "sign_blue", M(0, 2.25, 0.062, pi / 2, 0, 0))
-    sarrow(A, 2.25, "up", 1.5, 0.09, "sign_white")
+    spost(A, striped=True)
+    A.add(cyl(0.36, 0.36, 0.014, 22), "alu", M(0, 2.25, 0.026, pi / 2, 0, 0))
+    A.add(cyl(0.35, 0.35, 0.04, 22), "sign_white", M(0, 2.25, 0.042, pi / 2, 0, 0))
+    A.add(cyl(0.32, 0.32, 0.04, 22), "sign_blue", M(0, 2.25, 0.052, pi / 2, 0, 0))
+    sarrow(A, 2.25, "up", 1.3, 0.072, "sign_white")
 
 
-@asset("sign_indicate", PACK, wear=0.15, note="biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)")
+@asset("sign_indicate", PACK, wear=0.15, note="biển chỉ dẫn: QCVN 41 I-series 0.70 m blue square with white rim on striped post")
 def sign_indicate(A):
-    spost(A)
-    plate3(A, [(-0.43, 1.82), (0.43, 1.82), (0.43, 2.68), (-0.43, 2.68)], 0.035, 0.05, "alu")
-    plate3(A, [(-0.42, 1.83), (0.42, 1.83), (0.42, 2.67), (-0.42, 2.67)], 0.05, 0.07, "sign_white")
-    plate3(A, [(-0.37, 1.88), (0.37, 1.88), (0.37, 2.62), (-0.37, 2.62)], 0.07, 0.09, "sign_blue")
-    sarrow(A, 2.25, "up", 1.7, 0.09, "sign_white")
+    spost(A, striped=True)
+    plate3(A, [(-0.36, 1.89), (0.36, 1.89), (0.36, 2.61), (-0.36, 2.61)], 0.028, 0.042, "alu")
+    plate3(A, [(-0.35, 1.90), (0.35, 1.90), (0.35, 2.60), (-0.35, 2.60)], 0.042, 0.058, "sign_white")
+    plate3(A, [(-0.31, 1.94), (0.31, 1.94), (0.31, 2.56), (-0.31, 2.56)], 0.058, 0.072, "sign_blue")
+    sarrow(A, 2.25, "up", 1.4, 0.072, "sign_white")
 
 
-@asset("sign_street", PACK, wear=0.15, note="biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot "
-       "plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m")
+@asset("sign_street", PACK, wear=0.15, note="biển tên đường: QCVN 41 I.4xx 0.90 x 0.30 m blue street-name plate on sleek corner post")
 def sign_street(A):
-    spost(A, 2.8, clamp_y=2.50)
-    plate3(A, [(-0.81, 2.29), (0.81, 2.29), (0.81, 2.71), (-0.81, 2.71)], 0.035, 0.05, "alu")
-    plate3(A, [(-0.8, 2.3), (0.8, 2.3), (0.8, 2.7), (-0.8, 2.7)], 0.05, 0.08, "sign_white")
-    plate3(A, [(-0.76, 2.34), (0.76, 2.34), (0.76, 2.66), (-0.76, 2.66)], 0.08, 0.1, "sign_blue")
-    PLATES["sign_street"] = {"face": {"center": [0, 2.5, 0.1], "size": [1.52, 0.32]}}
+    spost(A, 2.75, clamp_y=2.55, striped=False)
+    plate3(A, [(-0.46, 2.39), (0.46, 2.39), (0.46, 2.71), (-0.46, 2.71)], 0.025, 0.040, "alu")
+    plate3(A, [(-0.45, 2.40), (0.45, 2.40), (0.45, 2.70), (-0.45, 2.70)], 0.040, 0.055, "sign_white")
+    plate3(A, [(-0.42, 2.43), (0.42, 2.43), (0.42, 2.67), (-0.42, 2.67)], 0.055, 0.068, "sign_blue")
+    PLATES["sign_street"] = {"face": {"center": [0, 2.55, 0.07], "size": [0.84, 0.24]}}
 
 
-@asset("sign_ql", PACK, wear=0.15, note="biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route "
-       "number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m")
+@asset("sign_ql", PACK, wear=0.15, note="biển số hiệu quốc lộ (QL): blue shield with white rim on striped post, ~2.9 m")
 def sign_ql(A):
-    spost(A, 2.9, clamp_y=2.55)
-    sh = [(-0.42, 2.9), (0.42, 2.9), (0.42, 2.5), (0, 2.05), (-0.42, 2.5)]
-    plate3(A, sh, 0.035, 0.05, "alu")
-    plate3(A, sh, 0.05, 0.08, "sign_white")
-    plate3(A, [(x * 0.88, 2.5 + (y - 2.5) * 0.88) for x, y in sh], 0.08, 0.1, "sign_blue")
-    PLATES["sign_ql"] = {"face": {"center": [0, 2.55, 0.1], "size": [0.62, 0.56]}}
+    spost(A, 2.9, clamp_y=2.55, striped=True)
+    sh = [(-0.36, 2.86), (0.36, 2.86), (0.36, 2.50), (0, 2.12), (-0.36, 2.50)]
+    plate3(A, sh, 0.028, 0.042, "alu")
+    plate3(A, sh, 0.042, 0.062, "sign_white")
+    plate3(A, [(x * 0.88, 2.5 + (y - 2.5) * 0.88) for x, y in sh], 0.062, 0.075, "sign_blue")
+    PLATES["sign_ql"] = {"face": {"center": [0, 2.54, 0.078], "size": [0.54, 0.48]}}
 
 
-@asset("sign_post_plate", PACK, wear=0.15, note="a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m")
+@asset("sign_post_plate", PACK, wear=0.15, note="a long urban street-name board 1.0 x 0.34 m on double post, plates.face = text slot")
 def sign_post_plate(A):
-    for x in (-0.5, 0.5):
-        cyy(A, 0.12, 0.14, 0.05, x, 0.0, 0, "concrete", 8)
-        cyy(A, 0.03, 0.035, 2.5, x, 0.0, 0, "galv", 8)
-        bxy(A, 0.09, 0.05, 0.04, x, 2.20, 0.025, "steel_dark")
-    plate3(A, [(-0.65, 1.94), (0.65, 1.94), (0.65, 2.46), (-0.65, 2.46)], 0.035, 0.05, "alu")
-    plate3(A, [(-0.64, 1.95), (0.64, 1.95), (0.64, 2.45), (-0.64, 2.45)], 0.05, 0.08, "sign_white")
-    plate3(A, [(-0.6, 1.99), (0.6, 1.99), (0.6, 2.41), (-0.6, 2.41)], 0.08, 0.1, "sign_blue")
-    PLATES["sign_post_plate"] = {"face": {"center": [0, 2.2, 0.1], "size": [1.2, 0.42]}}
+    for x in (-0.36, 0.36):
+        cyy(A, 0.11, 0.12, 0.05, x, 0.0, 0, "concrete", 8)
+        cyy(A, 0.028, 0.032, 2.65, x, 0.0, 0, "galv", 8)
+        bxy(A, 0.08, 0.045, 0.035, x, 2.48, 0.018, "steel_dark")
+    plate3(A, [(-0.54, 2.33), (0.54, 2.33), (0.54, 2.71), (-0.54, 2.71)], 0.025, 0.040, "alu")
+    plate3(A, [(-0.53, 2.34), (0.53, 2.34), (0.53, 2.70), (-0.53, 2.70)], 0.040, 0.055, "sign_white")
+    plate3(A, [(-0.49, 2.38), (0.49, 2.38), (0.49, 2.66), (-0.49, 2.66)], 0.055, 0.068, "sign_blue")
+    PLATES["sign_post_plate"] = {"face": {"center": [0, 2.52, 0.07], "size": [0.98, 0.28]}}
 
 
 def build():

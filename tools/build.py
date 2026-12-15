@@ -328,7 +328,7 @@ def bundle(out, js_out="js"):
         shutil.copytree(WEB / "js", src, ignore=shutil.ignore_patterns("*.test.mjs", "*.test.js"))
         exts, workers = stage(src, js_out=js_out)
         dest = (out / js_out).resolve()
-        entries = ["main.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
+        entries = ["main.js", "travel.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
         esbuild(src, *entries, "--bundle", "--splitting", "--format=esm", f"--outdir={dest}", "--outbase=.",
                 "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json")
         meta = json.loads(Path(tmp, "meta.json").read_text())
@@ -379,6 +379,17 @@ def build(out):
     i, j = html.index(START), html.index(END)
     html = html[: i + len(START)] + "\n" + "\n".join(f'  <link rel="modulepreload" href="{f}">' for f in pre) + "\n  " + html[j:]
     (out / "index.html").write_text(html)
+    # travel.html: standalone 3D shell at /travel — populate its modulepreload list too
+    th = out / "travel.html"
+    if th.exists():
+        thtml = th.read_text()
+        tpre = eval_order(meta, "js/travel.js")[::-1]
+        for d in re.findall(r"""import\(\s*["'](\./[^"']+)["']\s*\)""", (WEB / "js/travel.js").read_text()):
+            if d[2:] in by_src:
+                tpre += [f for f in eval_order(meta, by_src[d[2:]])[::-1] if f not in tpre]
+        ti, tj = thtml.index(START), thtml.index(END)
+        thtml = thtml[: ti + len(START)] + "\n" + "\n".join(f'  <link rel="modulepreload" href="{f}">' for f in tpre) + "\n  " + thtml[tj:]
+        th.write_text(thtml)
     files = [p for p in (out / "js").rglob("*.js")]
     print(f"build: {out}: {len(files)} js files, {sum(p.stat().st_size for p in files) // 1024} KiB; "
           f"main + {len(pre) - 1} static chunks preloaded; css inlined: {', '.join(INLINE_CSS)}")

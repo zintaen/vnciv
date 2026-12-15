@@ -59,3 +59,63 @@ def lma_dinhdoclap(A, L):
     hx, hz = sin(ax) * L["axis"][1] * 0.28, -cos(ax) * L["axis"][1] * 0.28
     A.add(cyl(8.0, 8.0, 0.06, 48), "white", M(hx, 24.13, hz))
     A.add(cyl(7.4, 7.4, 0.08, 48), "concrete", M(hx, 24.14, hz))
+    # NE ceremonial entrance (facing Nam Kỳ Khởi Nghĩa x Lê Duẩn): projecting porte-cochère canopy, steps, crescent lotus pools & roof flagpole
+    pond_water = mat_add("ddl_water", "#246e7d", 0.18, 0.05)
+    flag_red = mat_add("ddl_flag_red", "#da251d", 0.72, 0.0)
+    flag_gold = mat_add("ddl_flag_gold", "#ffdd00", 0.55, 0.0)
+    # Outward NE front wall vector (from edge #12 -> #14 mid at +19.2,+21.2 map toward Nam Kỳ Khởi Nghĩa x Lê Duẩn)
+    _wx, _wy = -12.2 - 50.9, 50.1 - (-8.0)
+    _wl = hypot(_wx, _wy) or 1.0
+    tx, ty = _wx / _wl, _wy / _wl
+    nf_x, nf_y = ty, -tx
+    fx0, fy0 = 19.2, 21.2  # midpoint on front wall `out`
+    # Stepped ceremonial landing & projecting cantilevered canopy kept inside the 2.0 m terrace envelope
+    for si, (sw, sd, sy0, sh) in enumerate(((18.0, 1.95, 0.0, 0.38), (16.4, 1.65, 0.38, 0.38), (14.8, 1.35, 0.76, 0.38), (13.4, 1.05, 1.14, 0.38))):
+        step_p = [
+            (fx0 - tx * sw * 0.5 - nf_x * 1.4, fy0 - ty * sw * 0.5 - nf_y * 1.4),
+            (fx0 + tx * sw * 0.5 - nf_x * 1.4, fy0 + ty * sw * 0.5 - nf_y * 1.4),
+            (fx0 + tx * sw * 0.5 + nf_x * sd, fy0 + ty * sw * 0.5 + nf_y * sd),
+            (fx0 - tx * sw * 0.5 + nf_x * sd, fy0 - ty * sw * 0.5 + nf_y * sd),
+        ]
+        A.add_trim(prism(to3(step_p), sh, sy0), stone, "stone")
+    canopy_p = [
+        (fx0 - tx * 8.4 - nf_x * 1.5, fy0 - ty * 8.4 - nf_y * 1.5),
+        (fx0 + tx * 8.4 - nf_x * 1.5, fy0 + ty * 8.4 - nf_y * 1.5),
+        (fx0 + tx * 8.4 + nf_x * 1.9, fy0 + ty * 8.4 + nf_y * 1.9),
+        (fx0 - tx * 8.4 + nf_x * 1.9, fy0 - ty * 8.4 + nf_y * 1.9),
+    ]
+    A.add_trim(prism(to3(canopy_p), 0.55, 6.95), stone, "stone_cornice")
+    for s_off in (-7.2, 7.2):
+        px, py = fx0 + tx * s_off + nf_x * 1.1, fy0 + ty * s_off + nf_y * 1.1
+        A.add_trim(box(0.55, 5.45, 0.55), stone, "stone", M(px, 1.5 + 2.725, -py))
+    # Flanking terrace lotus pools along NE wings (strictly within the 2.0 m terrace apron)
+    for s_side in (-1, 1):
+        pcx = fx0 + tx * (s_side * 22.0) + nf_x * 0.9
+        pcy = fy0 + ty * (s_side * 22.0) + nf_y * 0.9
+        rim_p = [
+            (pcx - tx * 5.2 - nf_x * 1.2, pcy - ty * 5.2 - nf_y * 1.2),
+            (pcx + tx * 5.2 - nf_x * 1.2, pcy + ty * 5.2 - nf_y * 1.2),
+            (pcx + tx * 4.6 + nf_x * 0.9, pcy + ty * 4.6 + nf_y * 0.9),
+            (pcx - tx * 4.6 + nf_x * 0.9, pcy - ty * 4.6 + nf_y * 0.9),
+        ]
+        A.add_trim(prism(to3(rim_p), 0.34, 1.50), stone, "stone")
+        wat_p = offset(rim_p, -0.35)
+        A.add(prism(to3(wat_p), 0.08, 1.72), pond_water)
+    # White ceremonial rooftop flagpole + Vietnamese red/gold flag above NE front terrace
+    fpx, fpy = fx0 - nf_x * 1.5, fy0 - nf_y * 1.5
+    A.add(cyl(0.45, 0.55, 0.35, 16), "concrete", M(fpx, 24.28, -fpy))
+    A.add(cyl(0.06, 0.11, 9.5, 10), "white", M(fpx, 24.45 + 4.75, -fpy))
+    flag_poly = [
+        (fpx, fpy),
+        (fpx + tx * 2.7, fpy + ty * 2.7),
+        (fpx + tx * 2.7 + nf_x * 0.12, fpy + ty * 2.7 + nf_y * 0.12),
+        (fpx + nf_x * 0.12, fpy + nf_y * 0.12),
+    ]
+    A.add(prism(to3(flag_poly), 1.8, 31.8), flag_red)
+    star_poly = [
+        (fpx + tx * 1.15 - nf_x * 0.03, fpy + ty * 1.15 - nf_y * 0.03),
+        (fpx + tx * 1.55 - nf_x * 0.03, fpy + ty * 1.55 - nf_y * 0.03),
+        (fpx + tx * 1.55 + nf_x * 0.15, fpy + ty * 1.55 + nf_y * 0.15),
+        (fpx + tx * 1.15 + nf_x * 0.15, fpy + ty * 1.15 + nf_y * 0.15),
+    ]
+    A.add(prism(to3(star_poly), 0.42, 32.49), flag_gold)

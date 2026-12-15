@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-ubnd.glb.gz",
-  "bytes": 383659,
+  "bytes": 383840,
   "glb_bytes": 1843280,
   "assets": [
    "lma_ubnd"
@@ -209,7 +209,7 @@
      "file": "lma-hcm-ubnd.glb.gz",
      "tris": 23774,
      "verts": 38581,
-     "bytes": 383659,
+     "bytes": 383840,
      "screen": 0.25
     },
     {
@@ -217,7 +217,7 @@
      "file": "lod/lma-hcm-ubnd-l1.glb.gz",
      "tris": 6130,
      "verts": 10388,
-     "bytes": 154940,
+     "bytes": 154959,
      "screen": 0.1
     },
     {
@@ -225,7 +225,7 @@
      "file": "lod/lma-hcm-ubnd-l2.glb.gz",
      "tris": 1152,
      "verts": 1808,
-     "bytes": 24276,
+     "bytes": 24279,
      "screen": 0.04
     },
     {

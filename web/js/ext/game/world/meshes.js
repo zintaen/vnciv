@@ -34,16 +34,22 @@ function vehicleGeo(id) {
       if (id === "cargo") p.push([box(1.0 * big, 0.6, 0.8), "#8a5a2e", M(0, 1.0, -0.6)], [box(0.9, 0.2, 0.7), "#c7d9d2", M(0, 1.4, -0.6)]);
     }
   } else if (cls === "car") {
-    const cab = { sedan: [-0.22, 0.52, 0.5], hatch: [-0.3, 0.6, 0.52], suv: [-0.2, 0.62, 0.62], mpv: [-0.05, 0.78, 0.62], pickup: [0.1, 0.32, 0.6], taxi: [-0.22, 0.52, 0.5] }[id];
-    const h0 = id === "suv" || id === "pickup" ? 0.42 : 0.32, body = id === "suv" || id === "mpv" ? 0.72 : 0.62;
-    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) p.push([wheel(0.33, 0.24), "#22201e", M(sx * (W / 2 - 0.12), 0.33, sz * L * 0.32)]);
-    p.push([box(W, body, L), "#ffffff", M(0, h0 + body / 2, 0), 1]);
-    const cl = L * cab[1], cz = L * (cab[0] + 0.0), ch = cab[2];
-    p.push([box(W * 0.86, ch, cl), "#ffffff", M(0, h0 + body + ch / 2, cz), 1]);
-    p.push([box(W * 0.88, ch * 0.7, cl * 0.92), "#22303c", M(0, h0 + body + ch * 0.42, cz)], [box(W * 0.8, ch * 0.66, cl * 1.02), "#22303c", M(0, h0 + body + ch * 0.4, cz)]);
-    p.push([box(0.3, 0.12, 0.05), "#fff3c4", M(W * 0.32, h0 + body * 0.7, L / 2), 3], [box(0.3, 0.12, 0.05), "#fff3c4", M(-W * 0.32, h0 + body * 0.7, L / 2), 3]);
-    p.push([box(0.3, 0.1, 0.05), "#b8322a", M(W * 0.34, h0 + body * 0.75, -L / 2), 4], [box(0.3, 0.1, 0.05), "#b8322a", M(-W * 0.34, h0 + body * 0.75, -L / 2), 4]);
-    if (id === "taxi") p.push([box(0.5, 0.18, 0.25), "#ffd85a", M(0, h0 + body + ch + 0.09, cz)]);
+    const cab = { sedan: [-0.18, 0.48, 0.46], hatch: [-0.24, 0.56, 0.48], suv: [-0.18, 0.58, 0.58], mpv: [-0.05, 0.74, 0.58], pickup: [0.10, 0.34, 0.56], taxi: [-0.18, 0.48, 0.46] }[id];
+    const h0 = id === "suv" || id === "pickup" ? 0.40 : 0.30, body = id === "suv" || id === "mpv" ? 0.66 : 0.56;
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) p.push([wheel(0.32, 0.24), "#22201e", M(sx * (W / 2 - 0.12), 0.32, sz * L * 0.32)]);
+    p.push([box(W * 0.98, body * 0.85, L * 0.94), "#ffffff", M(0, h0 + body * 0.42, 0), 1]);
+    p.push([box(W * 0.94, body * 0.36, L * 0.99), "#ffffff", M(0, h0 + body * 0.74, 0), 1]);
+    p.push([box(W * 0.96, 0.14, L * 1.01), "#2b2e33", M(0, h0 + 0.08, 0)]); // tapered bumpers & rockers
+    p.push([box(W * 0.58, 0.16, 0.06), "#1f2328", M(0, h0 + body * 0.42, L * 0.49)]); // front grille
+    const cl = L * cab[1], cz = L * cab[0], ch = cab[2];
+    p.push([box(W * 0.82, ch * 0.92, cl * 0.84), "#ffffff", M(0, h0 + body + ch * 0.45, cz), 1]); // roof
+    p.push([box(W * 0.78, ch * 0.82, 0.08), "#22303c", M(0, h0 + body + ch * 0.40, cz + cl * 0.44, -0.48)]); // raked windshield
+    p.push([box(W * 0.76, ch * 0.76, 0.08), "#22303c", M(0, h0 + body + ch * 0.38, cz - cl * 0.44, 0.46)]); // raked rear window
+    p.push([box(W * 0.84, ch * 0.66, cl * 0.76), "#22303c", M(0, h0 + body + ch * 0.42, cz)]);
+    p.push([box(0.32, 0.36, 0.24), "#ffffff", M(-W * 0.2, h0 + body + 0.16, cz + cl * 0.14), 2], [new IcosahedronGeometry(0.11, 1), "#d4a682", M(-W * 0.2, h0 + body + 0.42, cz + cl * 0.14)]);
+    p.push([box(0.3, 0.12, 0.05), "#fff3c4", M(W * 0.32, h0 + body * 0.66, L / 2), 3], [box(0.3, 0.12, 0.05), "#fff3c4", M(-W * 0.32, h0 + body * 0.66, L / 2), 3]);
+    p.push([box(0.3, 0.1, 0.05), "#b8322a", M(W * 0.34, h0 + body * 0.72, -L / 2), 4], [box(0.3, 0.1, 0.05), "#b8322a", M(-W * 0.34, h0 + body * 0.72, -L / 2), 4]);
+    if (id === "taxi") p.push([box(0.5, 0.16, 0.24), "#ffd85a", M(0, h0 + body + ch * 0.92 + 0.08, cz)]);
     if (id === "pickup") p.push([box(W * 0.9, 0.3, L * 0.38), "#3a3530", M(0, h0 + body + 0.02, -L * 0.28)]);
   } else {
     for (const [sx, sz] of [[1, 0.36], [-1, 0.36], [1, -0.3], [-1, -0.3]]) p.push([wheel(0.5, 0.35), "#22201e", M(sx * (W / 2 - 0.2), 0.5, sz * L)]);
@@ -52,9 +58,11 @@ function vehicleGeo(id) {
       const H = id === "coach" ? 3.3 : 2.9;
       p.push([box(W, H - 0.5, L), "#ffffff", M(0, 0.45 + (H - 0.5) / 2, 0), 1]);
       p.push([box(W + 0.02, 0.85, L * 0.86), "#22303c", M(0, H - 0.75, -L * 0.04)], [box(W * 0.9, 1.1, 0.05), "#22303c", M(0, H - 0.95, L / 2)]);
+      p.push([box(0.36, 0.42, 0.26), "#2b5282", M(-W * 0.26, H - 1.25, L / 2 - 0.42)], [new IcosahedronGeometry(0.12, 1), "#d4a682", M(-W * 0.26, H - 0.92, L / 2 - 0.42)]);
       p.push([box(W * 0.9, 0.12, L * 0.9), "#f4f1e8", M(0, H - 0.02, 0)]);
     } else {
       p.push([box(W, 1.9, 2.0), "#ffffff", M(0, 1.45, L / 2 - 1.0), 1], [box(W * 0.92, 0.75, 0.05), "#22303c", M(0, 1.85, L / 2 + 0.01)]);
+      p.push([box(0.34, 0.38, 0.24), "#ffffff", M(-W * 0.22, 1.62, L / 2 - 0.4), 2], [new IcosahedronGeometry(0.11, 1), "#d4a682", M(-W * 0.22, 1.92, L / 2 - 0.4)]);
       p.push([box(W, id === "container" ? 2.6 : 2.4, L - 2.3), id === "container" ? "#ffffff" : "#f4f1e8", M(0, 0.6 + (id === "container" ? 1.3 : 1.2), -1.15), id === "container" ? 2 : 0]);
     }
   }
@@ -85,16 +93,16 @@ function shadeCrown(g, y0, y1, rad) {
 function treeGeos() {
   const trunk = "#6b4f35", G = ["#5f9a45", "#6aa64c", "#4f8a3c", "#76b055", "#588f3e"];
   const bang = [[new CylinderGeometry(0.13, 0.22, 3.4, 6, 1, true), trunk, M(0, 1.7, 0, 0.04, 0, 0.05)]];
-  [[3.3, 2.8, 6], [4.4, 2.2, 5], [5.4, 1.4, 3]].forEach(([y, R, n], t) => { // three tiers of leaf layers, full enough to close into one crown
-    for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + t; bang.push([blob(1.3), G[(k + t) % 5], M(Math.cos(a) * R * 0.55, y + (k % 2) * 0.2, Math.sin(a) * R * 0.55, 0, a, 0, 1.2, 0.78, 1.2)]); }
+  [[3.1, 3.0, 7], [4.1, 2.5, 6], [5.0, 1.8, 4], [5.8, 1.0, 2]].forEach(([y, R, n], t) => { // 4 tiers of natural organic leaf clusters
+    for (let k = 0; k < n; k++) { const a = (k / n) * 6.283 + t * 0.9; bang.push([blob(1.25), G[(k + t) % 5], M(Math.cos(a) * R * 0.56, y + (k % 2) * 0.22, Math.sin(a) * R * 0.56, 0, a, 0, 1.25, 0.72, 1.25)]); }
   });
   const sao = [[new CylinderGeometry(0.16, 0.26, 10, 6, 1, true), "#7a6450", M(0, 5, 0)]];
   [[0, 10.4, 0, 1.6], [0.9, 11.6, 0.4, 1.3], [-0.8, 12, -0.5, 1.25], [0.2, 13.2, -0.2, 1.1], [-0.3, 9.6, 0.8, 1.15], [0.6, 9.9, -0.9, 1.1]]
     .forEach(([x, y, z, r], k) => sao.push([blob(r), G[k % 5], M(x, y, z, 0, k, 0, 1, 1.15, 1)]));
   const round = [[new CylinderGeometry(0.15, 0.24, 2.8, 6, 1, true), trunk, M(0, 1.4, 0)]];
-  [[0, 4.4, 0, 1.9], [1.3, 4.0, 0.5, 1.4], [-1.2, 4.1, -0.5, 1.4], [0.4, 4.0, -1.3, 1.35], [-0.5, 4.2, 1.3, 1.35], [0.2, 5.6, 0.1, 1.3]]
+  [[0, 4.4, 0, 1.85], [1.3, 4.0, 0.5, 1.4], [-1.2, 4.1, -0.5, 1.4], [0.4, 4.0, -1.3, 1.35], [-0.5, 4.2, 1.3, 1.35], [0.2, 5.6, 0.1, 1.3], [0.8, 5.1, 0.7, 1.1]]
     .forEach(([x, y, z, r], k) => round.push([blob(r), G[(k + 2) % 5], M(x, y, z, 0, k * 0.7, 0, 1, 0.85, 1)]));
-  return [shadeCrown(merge(bang), 2.9, 5.8, 3), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
+  return [shadeCrown(merge(bang), 2.8, 6.2, 3.1), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }
 
 /** The far trees (look: beyond TREE_D of the camera): trunk + crossed-card billboard crown with spherical outward normals & baked AO. */

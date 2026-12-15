@@ -936,6 +936,10 @@ function onFrame(S, dt) {
     const roadNear = d.world.roadGraph ? (x, y, maxD) => nearestRoadPoint(d.world.roadGraph, x, y, maxD) : null;
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals,
+      vehicleId: car?.id || null,
+      vehicleKind: car?.st?.kind || null,
+      vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "bus")),
+      vehicleYaw: car?.st?.h ?? S.ph,
     }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, solid: S.world?.solid, roadNear });
     d.switchedVehicle = false;
     d.pursuitVehs = d.world.pursuit?.units?.size ? [...d.world.pursuit.units.values()] : [];
@@ -987,11 +991,32 @@ function onFrame(S, dt) {
           if (!d.vitals.blockActive && (ev.step | 0) >= 2) S.hitStop?.(40);
         }
         S.sound?.cue?.(d.vitals.blockActive ? "block" : "punch");
+      } else if (ev.type === "npc_pull_car_start") {
+        S.sound?.cue?.(ev.isOfficer ? "whistle" : "door");
+        S.toast(ev.isOfficer ? t("Police are opening your door!") : t("Someone is trying to pull you out!"));
+      } else if (ev.type === "player_yanked_from_car") {
+        cancelPendingSequences(S, d);
+        if (S.live?.car) {
+          const out = S.live.eject(S.me);
+          const vehH = out?.st?.h ?? S.ph;
+          const lx = -Math.sin(vehH), ly = Math.cos(vehH);
+          const dx = (out?.st?.x ?? S.px) + lx * 1.45, dy = (out?.st?.y ?? S.py) + ly * 1.45;
+          if (!S.world.block.hit?.(dx, dy, 0.35)) { S.px = dx; S.py = dy; }
+          else if (out) { S.px = out.x; S.py = out.y; }
+          S.ph = S.face = Math.atan2(ev.y - S.py, ev.x - S.px) + Math.PI / 2;
+        }
+        applyDamage(d.vitals, { dmg: 6, knockback: 2.2, dir: "side" }, now);
+        S.shake?.(0.16, 220);
+        S.sound?.cue?.("bonk");
+        S.toast(ev.isOfficer ? t("Pulled out of the car by police!") : t("Dragged out of the car!"));
       } else if (ev.type === "arrest_warning") {
         S.toast(t("Police are moving in — keep moving!"));
       } else if (ev.type === "revive") {
         cancelPendingSequences(S, d);
         if (S.live?.car) S.live.eject(S.me);
+        d.lastStars = 0;
+        d.pursuitVehs = [];
+        d.pursuitSiren = null;
         const hyaw = d.hubs?.hospital?.yaw ?? 0;
         S.px = ev.x + Math.sin(hyaw) * 1.5;
         S.py = ev.y - Math.cos(hyaw) * 1.5;
@@ -1148,6 +1173,9 @@ function onFrame(S, dt) {
     d.fx?.trackActor(S.myId || "me", S.px, pg, -S.py);
     if (car?.st?.health) {
       d.fx?.updateVehicleFx(car.id, car.st.x, vehSurfaceY(S, car.st), -car.st.y, car.st.health.stage, dt);
+    }
+    if (car?.st && !["bicycle", "xichlo", "xuong"].includes(car.st.kind)) {
+      d.fx?.emitExhaust?.(car.id, car.st.x, vehSurfaceY(S, car.st), -car.st.y, car.st.h, car.st.v, dt);
     }
     for (const [vid, rb] of d.remoteBurns) {
       if (now > rb.explodeAt + 1500) { d.remoteBurns.delete(vid); continue; }

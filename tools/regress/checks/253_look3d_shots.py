@@ -117,10 +117,16 @@ _RUN = ("(async () => { window.__lodu = (await import(performance.getEntriesByTy
 # (street-noon sharp 537.6/ground 70.7, air-noon sky [185.3, 6.8]/far [186.8, 9.7], street-dusk sharp 492.5/ground 85.4)
 # and CI ubuntu-24.04-arm (run 49296343908: air-noon sky [178.1, 15.4]/far [191.1, 6.5]), taking the conservative floor/midpoint
 # so both SW-GL hosts pass. MARGIN is strictly unchanged.
+# Moved with PR #195 (wt/realism-travel-3d, owner-requested 3D graphics upgrades: green catalog tinting on trees2
+# replacing pale silver leaves, fuller F_clump n=3 tree crowns, soft radial-gradient cumulus clouds instead of low-poly
+# spheres, translucent animated water with lower mirror reflection, and junction-only QCVN signs): shimmer improves
+# across all 3 shots (4.864 -> 4.494 street-noon, 2.342 -> 2.208 air-noon, 4.696 -> 4.298 street-dusk) and ground detail
+# rises on dusk (84.4 -> 85.8); sharp and spreads take the conservative floor/midpoint across CI ubuntu-24.04-arm
+# (run 49548428495) and local REGRESS_SW_GL=1 runs. MARGIN is strictly unchanged.
 BASE = {
-    "street-noon": {"sharp": 537.6, "ground": 70.7, "shimmer": 4.864, "fill": 0.957, "haze": 0.001, "sky": [141.9, 37.7], "far": [146.4, 35.9], "near": [170.9, 29.0]},
-    "air-noon": {"sharp": 380.4, "ground": 1040.5, "shimmer": 2.342, "fill": None, "haze": 0.059, "sky": [181.7, 6.8], "far": [189.0, 6.5], "near": [168.5, 30.3]},
-    "street-dusk": {"sharp": 488.4, "ground": 84.4, "shimmer": 4.696, "fill": 0.943, "haze": 0.002, "sky": [104.1, 51.5], "far": [89.8, 30.0], "near": [84.0, 18.5]},
+    "street-noon": {"sharp": 410.8, "ground": 64.0, "shimmer": 4.494, "fill": 0.899, "haze": 0.001, "sky": [143.0, 35.9], "far": [150.4, 33.1], "near": [172.3, 23.2]},
+    "air-noon": {"sharp": 301.0, "ground": 791.7, "shimmer": 2.208, "fill": None, "haze": 0.059, "sky": [182.2, 6.7], "far": [189.0, 6.5], "near": [171.5, 27.6]},
+    "street-dusk": {"sharp": 393.6, "ground": 85.8, "shimmer": 4.298, "fill": 0.906, "haze": 0.003, "sky": [108.7, 52.8], "far": [97.5, 33.5], "near": [87.4, 15.0]},
 }
 # the margins: a ratio for detail (sharp, ground: at least this share of the baseline; shimmer: at most this multiple),
 # absolute steps for shares (fill down, haze up) and for the bands (mean luma moves, spread shrinks)

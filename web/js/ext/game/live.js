@@ -411,10 +411,12 @@ export function createLive(S) {
       e.idleLean += ((stopped ? -0.105 : 0) - e.idleLean) * Math.min(1, dt * 8);
       e.vehObj.object.rotation.set(-gp.pitch, a.h + Math.PI / 2, e.idleLean + gp.roll);
       e.vehObj.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: decel < -1.8 || (spd < 0.25 && dh === 0), turn: Math.abs(e.steer) > 0.14 ? Math.sign(e.steer) : 0, t: Date.now() / 1000 });
-      e.vehObj.update(dt, spd, e.steer);
+      const pedalingBike = e.kind === "bicycle" && !stopped && spd > 0.4;
+      if (pedalingBike) e.pedalPhase = ((e.pedalPhase || 0) + (spd / 0.62) * dt) % (Math.PI * 2);
+      e.vehObj.update(dt, spd, e.steer, e.kind === "bicycle" ? (pedalingBike ? e.pedalPhase : null) : undefined);
       if (e.rider) {
         e.rider.layer ??= npcLayer(e.rider, rig());
-        Object.assign(e.rider.layer.st, { pose: "seat", dt, living: { footDown: stopped, vehKind: e.kind, vehSteer: e.steer, vehSpeed: spd } });
+        Object.assign(e.rider.layer.st, { pose: "seat", dt, living: { footDown: stopped, pedalPhase: pedalingBike ? e.pedalPhase : null, vehKind: e.kind, vehSteer: e.steer, vehSpeed: spd } });
         e.rider.update(dt);
       }
       liveTrafficIds.add(a.id);
@@ -442,8 +444,15 @@ export function createLive(S) {
         vehObj.object.rotation.order = "YXZ";
         world.scene.add(vehObj.object);
         let rider = null;
-        if (!u.dismounted && u.role === "police_moto") {
-          rider = character("police", { lod: 1, paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" });
+        const pursuitCrew = u.role === "police_moto"
+          ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" }
+          : u.role === "police_truck"
+            ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: null }
+            : u.variant === "ambulance"
+              ? { char: "doctor", paints: ["#f4f6f8", "#2d6a8e"], hat: null }
+              : null;
+        if (!u.dismounted && pursuitCrew) {
+          rider = character(pursuitCrew.char, { lod: 1, paints: pursuitCrew.paints, hat: pursuitCrew.hat });
           if (rider) mount(rider, vehObj);
         }
         e = { id: u.id, kind: u.kind, variant: u.variant, vehObj, rider };
@@ -452,9 +461,18 @@ export function createLive(S) {
       if (u.dismounted && e.rider) {
         e.rider.dispose?.();
         e.rider = null;
-      } else if (!u.dismounted && !e.rider && u.role === "police_moto") {
-        const rider = character("police", { lod: 1, paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" });
-        if (rider) { mount(rider, e.vehObj); e.rider = rider; }
+      } else if (!u.dismounted && !e.rider) {
+        const pursuitCrew = u.role === "police_moto"
+          ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" }
+          : u.role === "police_truck"
+            ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: null }
+            : u.variant === "ambulance"
+              ? { char: "doctor", paints: ["#f4f6f8", "#2d6a8e"], hat: null }
+              : null;
+        if (pursuitCrew) {
+          const rider = character(pursuitCrew.char, { lod: 1, paints: pursuitCrew.paints, hat: pursuitCrew.hat });
+          if (rider) { mount(rider, e.vehObj); e.rider = rider; }
+        }
       }
       const gp = vehGround(u.x, u.y, u.h, u.kind, ground);
       e.vehObj.object.position.set(u.x, gp.y, -u.y);
@@ -588,16 +606,17 @@ export function createLive(S) {
   function mapTrafficVehicle(agent) {
     const id = VEH[agent?.kind]?.id || "scooter";
     const [defPaint, defShirt] = agentPaint(agent?.kind || 0, agent?.id || 0);
-    if (id === "taxi") return { kind: "sedan", variant: "taxi", paint: "#f4f1e8", riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
+    const carDriver = ["office", "office_f", "man", "woman", "rider"][Math.abs(agent?.id || 0) % 5];
+    if (id === "taxi") return { kind: "sedan", variant: "taxi", paint: "#f4f1e8", riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
     if (id === "delivery") return { kind: "underbone", variant: "delivery", paint: defPaint, riderChar: "xeom_driver", riderShirt: "#2f8e4a", riderHat: "hat_helmet", heroOk: true };
     if (id === "scooter" || id === "escooter") return { kind: "scooter", variant: id, paint: defPaint, riderChar: (agent?.id || 0) % 2 ? "woman" : "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
     if (id === "underbone" || id === "sport" || id === "cargo") return { kind: "underbone", variant: id, paint: defPaint, riderChar: "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
     if (id === "bicycle") return { kind: "bicycle", variant: id, paint: defPaint, riderChar: (agent?.id || 0) % 2 ? "woman" : "man", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
     if (id === "xichlo") return { kind: "xichlo", variant: id, paint: defPaint, riderChar: "rider", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
-    if (id === "sedan" || id === "hatch") return { kind: "sedan", variant: id, paint: defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "suv" || id === "mpv" || id === "pickup") return { kind: "suv", variant: id, paint: defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "bus" || id === "coach") return { kind: "bus", variant: id, paint: id === "bus" ? "#2f7f8f" : defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: true };
-    return { kind: "suv", variant: id, paint: defPaint, riderChar: null, riderShirt: defShirt, riderHat: null, heroOk: false };
+    if (id === "sedan" || id === "hatch") return { kind: "sedan", variant: id, paint: defPaint, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "suv" || id === "mpv" || id === "pickup") return { kind: "suv", variant: id, paint: defPaint, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "bus" || id === "coach") return { kind: "bus", variant: id, paint: id === "bus" ? "#2f7f8f" : defPaint, riderChar: "man", riderShirt: "#2b5282", riderHat: null, heroOk: true };
+    return { kind: "suv", variant: id, paint: defPaint, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: false };
   }
   const mapTrafficKind = (idx) => mapTrafficVehicle({ kind: idx, id: 0 }).kind;
   function nearAnyVehicle(x, y, maxD = 4.5, facingYaw = null) {
@@ -916,7 +935,15 @@ export function createLive(S) {
         }
       }
     }
-    car.v.update(dt, car.st.v, car.st.steer);
+    const pedPh = car.st.dyn?.propulsion === "pedal" ? (car.st.dyn.coasting ? null : car.st.dyn.pedalPhase) : undefined;
+    car.v.update(dt, car.st.v, car.st.steer, pedPh);
+    if ((car.st.kind === "xuong" || car.st.kind === "boat_motor") && Math.abs(car.st.v) > 0.6) {
+      car._boatRip = (car._boatRip || 0) + dt;
+      if (car._boatRip >= 0.38) {
+        car._boatRip = 0;
+        world.splash?.(car.st.x, car.st.y, Math.min(1.1, 0.4 + Math.abs(car.st.v) * 0.08));
+      }
+    }
     return ev;
   }
   function setQuality(q) {

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-baotang_mythuat.glb.gz",
-  "bytes": 638219,
+  "bytes": 638292,
   "glb_bytes": 3004896,
   "assets": [
    "lma_baotang_mythuat"
@@ -127,7 +127,7 @@
      "file": "lma-hcm-baotang_mythuat.glb.gz",
      "tris": 35080,
      "verts": 63439,
-     "bytes": 638219,
+     "bytes": 638292,
      "screen": 0.25
     },
     {
@@ -135,7 +135,7 @@
      "file": "lod/lma-hcm-baotang_mythuat-l1.glb.gz",
      "tris": 16508,
      "verts": 32389,
-     "bytes": 422638,
+     "bytes": 422854,
      "screen": 0.1
     },
     {
@@ -143,7 +143,7 @@
      "file": "lod/lma-hcm-baotang_mythuat-l2.glb.gz",
      "tris": 944,
      "verts": 1408,
-     "bytes": 24209,
+     "bytes": 24218,
      "screen": 0.04
     }
    ]

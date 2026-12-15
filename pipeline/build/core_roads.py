@@ -494,24 +494,26 @@ def build_scene(c, raw):
                 signs.append([f"P.127:{ms}", p[0], p[1], p[2], k, 1])
             if fl & F_LAW_NO_MOTO and any(not (o[2] & F_NO_MOTO) for o in others):
                 signs.append(["P.104", p[0], p[1], p[2], k, 2])
-    # street-name plates
+    # street-name plates (real junctions only: >= 2 distinct named drivable ways cls <= 4; one corner post per node)
     plates, last = [], {}
     for v, ks in enumerate(adj):
-        if len(ks) < 3:
+        driv_names = {ways[edges[k][2]][11] for k in ks if ways[edges[k][2]][1] <= 4 and ways[edges[k][2]][11] >= 0}
+        if len(driv_names) < 2:
             continue
+        x, y = nodes[v]
         seen = set()
         for k in ks:
             w = ways[edges[k][2]]
-            if w[11] < 0 or w[1] == 7 or w[11] in seen:
+            if w[11] < 0 or w[1] > 4 or w[11] in seen:
                 continue
             seen.add(w[11])
-            x, y = nodes[v]
             if any(math.hypot(x - a, y - b) < 150 for a, b in last.get(w[11], ())):
                 continue
             p = along(epts[k], 7, 6, rev=edges[k][1] == v)
             if p and abs(p[0]) <= H and abs(p[1]) <= H:
                 plates.append([w[11], p[0], p[1], p[2]])
                 last.setdefault(w[11], []).append((x, y))
+                break
     signs = [s for s in signs if abs(s[1]) <= K and abs(s[2]) <= K]
     return dict(
         schema=1, id=c["id"], name=c["name"], origin=dict(lon=c["lon"], lat=c["lat"]), half_m=H, pad_m=PAD_M,

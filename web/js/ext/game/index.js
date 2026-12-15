@@ -29,7 +29,15 @@ export function install(app) {
     return loadingMode.then((m) => m.open(app, { counts, ...opts })).catch((err) => { loadingMode = null; console.error("game: the mode did not load", err); });
   }
   app.ui?.addTopButton?.({ id: "btn-game", menu: true, section: "map", icon: "🎮", label: t("Role-play (game)"),
-    title: t("Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)"), onClick: () => { const c = app.twofive?.street?.id; app.twofive?.closeStreet?.(false); open(c ? { city: c } : undefined); } }); // (from the 3D street view, A1: the mode opens where the player last was; no teleport)
+    title: t("Nhập vai: walk a 3D city built from open data, meet other explorers (Esc leaves)"), onClick: () => {
+      const c = app.twofive?.street?.id;
+      app.twofive?.closeStreet?.(false);
+      if (typeof location !== "undefined" && !/[?&](?:embed|overlay)=1\b/.test(location.search)) {
+        location.assign(c ? `/travel#game=${encodeURIComponent(c)}` : "/travel");
+        return;
+      }
+      open(c ? { city: c } : undefined);
+    } }); // (from the 3D street view, A1: the mode opens on `/travel` where the player last was; in-page overlay stays available for embed/open())
   app.game = { open, get mode() { return mode; }, get counts() { return counts; } };
   // a link with game=<scene id> (#…&game=hn) opens the mode in that scene (an unknown id: the picker); so does Forward onto a game entry
   const fromLink = () => { const m = /[#&]game=([a-z0-9][a-z0-9-]{1,39})(?:&|$)/.exec(location.hash); if (m && !mode?.isOpen?.()) open({ city: m[1] }); };

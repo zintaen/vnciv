@@ -119,14 +119,56 @@ export function keepMs(C, sp) {
   return kept;
 }
 
+const _clip = [0, 0, 0, 0, 0, 0];
+function clipSegBox(x0, y0, x1, y1, H) {
+  const dx = x1 - x0, dy = y1 - y0;
+  let t0 = 0, t1 = 1;
+  for (let k = 0; k < 4; k++) {
+    const p = k === 0 ? -dx : k === 1 ? dx : k === 2 ? -dy : dy;
+    const q = k === 0 ? x0 + H : k === 1 ? H - x0 : k === 2 ? y0 + H : H - y0;
+    if (p === 0) { if (q < 0) return false; }
+    else {
+      const r = q / p;
+      if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+      else { if (r < t0) return false; if (r < t1) t1 = r; }
+    }
+  }
+  _clip[0] = x0 + dx * t0; _clip[1] = y0 + dy * t0;
+  _clip[2] = x0 + dx * t1; _clip[3] = y0 + dy * t1;
+  _clip[4] = t0; _clip[5] = t1;
+  return true;
+}
+
+function coreRowsClipped(coreEdges, H, clsMin = 6, clsMax = 6) {
+  const rows = [], edges = new Map();
+  for (const e of coreEdges) {
+    if ((e.flags & 16) || e.cls < clsMin || e.cls > clsMax || !e.pts || e.pts.length < 4 || (e.len != null && e.len < 6)) continue;
+    let cur = null;
+    for (let i = 0; i + 3 < e.pts.length; i += 2) {
+      if (!clipSegBox(e.pts[i], e.pts[i + 1], e.pts[i + 2], e.pts[i + 3], H)) { if (cur) { rows.push(cur); edges.set(cur, e); cur = null; } continue; }
+      if (!cur) cur = [e.cls, _clip[0], _clip[1], _clip[2], _clip[3]];
+      else cur.push(_clip[2], _clip[3]);
+      if (_clip[5] < 1) { rows.push(cur); edges.set(cur, e); cur = null; }
+    }
+    if (cur && cur.length >= 5) { rows.push(cur); edges.set(cur, e); }
+  }
+  return { rows, edges };
+}
+
 /** The scene's fitted ground plan: {roads, buildings, buildings_ms, drive, narrow, lines (the scene rows)} (see the
  *  head; narrow: fitRoads'; edges: Map(scene row → its world-core edge) or null; each piece's `src` is its scene row); drive: the scene rows wide
  *  enough all along for the illustrative f(t) vehicles (logic.js planVehicles: lanes 3.2 m out on classes ≤ 1, 1.8 m
  *  on the others, plus half a car). */
 export function fitScene(C) {
-  const edges = C.coreRoads ? rowEdges(C.roads || [], C.coreRoads.edges) : null; // (C.coreRoads: core/roads.js decodeRoads of the scene's file)
-  const widths = edges && new Map([...edges].map(([r, e]) => [r, edgeWidth(e)]));
-  const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(C.roads || [], buildings, widths);
+  const baseRows = [...(C.roads || [])];
+  const edges = C.coreRoads ? rowEdges(baseRows, C.coreRoads.edges) : null; // (C.coreRoads: core/roads.js decodeRoads of the scene's file)
+  if (C.coreRoads?.edges?.length && C.coreRoads.edges[0]?.pts) {
+    const extra = coreRowsClipped(C.coreRoads.edges, C.half_m || 1500, 6, 6);
+    for (const r of extra.rows) { baseRows.push(r); edges?.set(r, extra.edges.get(r)); }
+  }
+  let widths = null;
+  if (edges) { widths = new Map(); for (const [r, e] of edges) widths.set(r, edgeWidth(e)); }
+  const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(baseRows, buildings, widths);
   let rail = C.rail;
   if ((C.rail || []).some((r) => r[0] === 1)) {
     const bg = polyGrid(buildings, 2);
@@ -134,7 +176,7 @@ export function fitScene(C) {
   }
   const sp = createSpace({ ...C, buildings, buildings_ms: [], rail }, { roads });
   const drive = (C.roads || []).filter((r) => r[0] > 4 || (narrow.get(r) ?? Infinity) >= (r[0] <= 1 ? 8.2 : 5.4));
-  const out = { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [], space: sp, edges };
+  const out = { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: baseRows, space: sp, edges };
   if (C.rail) out.rail = rail;
   return out;
 }

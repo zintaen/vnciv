@@ -577,6 +577,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
     lanternIm.instanceMatrix.needsUpdate = true;
     lanternIm.visible = lastLit > 0.02 || hoianAnchors.length > 0;
     if (w.gpu) { w.gpu.fixGeo?.(geo, lanternIm); lanternIm.material = w.gpu.nodeOf?.(mat, lanternIm) || mat; }
+    w.markRefl?.(lanternIm);
     scene.add(lanternIm);
     ownedGeo.push(geo); ownedMat.push(mat); ownedMesh.push(lanternIm);
   };
@@ -642,6 +643,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
       signIm.instanceMatrix.needsUpdate = true;
       signIm.computeBoundingSphere();
       if (w.gpu) { w.gpu.fixGeo?.(geo, signIm); signIm.material = w.gpu.nodeOf?.(signMat, signIm) || signMat; }
+      w.markRefl?.(signIm);
       scene.add(signIm);
       ownedGeo.push(geo); ownedMat.push(signMat); ownedMesh.push(signIm);
     }
@@ -728,8 +730,90 @@ register("scene", { id: "vfx", order: 978, build(w) {
     cloudMat.opacity = Math.max(0.28, Math.min(0.88, 0.52 + cov * 0.28 + rain * 0.14 - lastNight * 0.14));
   };
   updateClouds(0, 0, 0);
-  scene.add(cloudIm);
+  scene.add(w.markRefl?.(cloudIm) || cloudIm);
   ownedGeo.push(cloudGeo); ownedMat.push(cloudMat); ownedMesh.push(cloudIm);
+
+  // 5. Pooled wheel water spray & braking skid decals (zero per-frame heap allocations)
+  const SPRAY_CAP = 128, SKID_CAP = 192;
+  const sprayPool = Array.from({ length: SPRAY_CAP }, () => ({ active: false, life: 0, maxLife: 0.45, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 0.4 }));
+  let sprayCursor = 0, lastUpdT = null;
+  const sprayMat = new MeshBasicMaterial({ color: "#e6f0f8", transparent: true, opacity: 0.44, depthWrite: false, side: DoubleSide });
+  const sprayGeo = mergeGeometries([new PlaneGeometry(1, 1), new PlaneGeometry(1, 1).rotateY(Math.PI / 2)]);
+  const sprayIm = new InstancedMesh(sprayGeo, sprayMat, SPRAY_CAP);
+  sprayIm.name = "vfxWheelSpray";
+  sprayIm.frustumCulled = false; sprayIm.count = 0; sprayIm.visible = false;
+  scene.add(sprayIm);
+  ownedGeo.push(sprayGeo); ownedMat.push(sprayMat); ownedMesh.push(sprayIm);
+
+  const skidPool = Array.from({ length: SKID_CAP }, () => ({ active: false, born: 0, x: 0, y: 0, z: 0, yaw: 0, scale: 1 }));
+  let skidCursor = 0, skidCurT = 0;
+  const skidGeo = new PlaneGeometry(0.24, 0.92);
+  skidGeo.rotateX(-Math.PI / 2);
+  const skidMat = new MeshBasicMaterial({ color: "#1a1b1f", transparent: true, opacity: 0.44, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12 });
+  const skidIm = new InstancedMesh(skidGeo, skidMat, SKID_CAP);
+  skidIm.name = "vfxSkidMarks";
+  skidIm.frustumCulled = false; skidIm.count = 0; skidIm.visible = false;
+  scene.add(skidIm);
+  ownedGeo.push(skidGeo); ownedMat.push(skidMat); ownedMesh.push(skidIm);
+
+  const vfxStats = { sprayActive: 0, skidActive: 0, spraySpawned: 0, skidSpawned: 0 };
+  const spawnSpray = (x, y, z, vx = 0, vy = 1.4, vz = 0, scale = 0.42) => {
+    const p = sprayPool[sprayCursor++ % SPRAY_CAP];
+    p.active = true; p.life = 0; p.maxLife = 0.38 + (sprayCursor % 5) * 0.04;
+    p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = scale;
+    vfxStats.spraySpawned++;
+  };
+  const spawnSkid = (x, y, z, yaw = 0, scale = 1) => {
+    const k = skidPool[skidCursor++ % SKID_CAP];
+    k.active = true; k.born = skidCurT;
+    k.x = x; k.y = y + 0.028; k.z = z; k.yaw = yaw; k.scale = scale;
+    vfxStats.skidSpawned++;
+  };
+  const syncSprayAndSkids = (t) => {
+    const dt = lastUpdT == null ? 0.016 : Math.max(0, Math.min(0.1, t - lastUpdT));
+    lastUpdT = t;
+    skidCurT = t;
+    let sn = 0;
+    Q4.identity();
+    for (let i = 0; i < SPRAY_CAP; i++) {
+      const p = sprayPool[i];
+      if (!p.active) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) { p.active = false; continue; }
+      const u = p.life / p.maxLife;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vy -= 4.8 * dt;
+      const sc = p.s0 * (0.65 + u * 1.35) * (1 - u * 0.45);
+      P3.set(p.x, p.y, p.z);
+      S3.set(sc, sc, sc);
+      M4.compose(P3, Q4, S3);
+      sprayIm.setMatrixAt(sn++, M4);
+    }
+    sprayIm.count = sn;
+    sprayIm.visible = sn > 0;
+    if (sn > 0) sprayIm.instanceMatrix.needsUpdate = true;
+    vfxStats.sprayActive = sn;
+
+    let kn = 0;
+    for (let i = 0; i < SKID_CAP; i++) {
+      const k = skidPool[i];
+      if (!k.active) continue;
+      const age = t - k.born;
+      if (age > 18 || age < -1) { k.active = false; continue; }
+      const fade = age > 14 ? Math.max(0.05, 1 - (age - 14) / 4) : 1;
+      P3.set(k.x, k.y, k.z);
+      Q4.setFromAxisAngle(UP_AXIS, k.yaw);
+      S3.set(k.scale * fade, 1, k.scale);
+      M4.compose(P3, Q4, S3);
+      skidIm.setMatrixAt(kn++, M4);
+    }
+    skidIm.count = kn;
+    skidIm.visible = kn > 0;
+    if (kn > 0) skidIm.instanceMatrix.needsUpdate = true;
+    vfxStats.skidActive = kn;
+  };
+  const UP_AXIS = new Vector3(0, 1, 0);
+  w.vfx = { spawnSpray, spawnSkid, stats: vfxStats };
 
   let disposed = false;
   if (C?.map && typeof globalThis.fetch === "function") {
@@ -759,6 +843,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
     update(t) {
       if (t - lastProbeT >= 0.4) { lastProbeT = t; resyncHeights(lastPx, lastPy); }
       updateClouds(t, lastPx, lastPy);
+      syncSprayAndSkids(t);
     },
     setDay(d) {
       lastLit = d?.lit ?? NIGHT.uLamps.value;

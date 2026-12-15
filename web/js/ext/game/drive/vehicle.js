@@ -29,7 +29,45 @@ const ROAD_D = 9; // m from a centre line still "on the road"
 /** A vehicle state. */
 export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
   if (!KINDS[kind]) throw new Error(`unknown vehicle ${kind}`);
-  return { kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null, bob: 0, roll: 0, wake: 0 };
+  return {
+    kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null, bob: 0, roll: 0, wake: 0,
+    suspPitch: 0, suspPitchV: 0, suspRoll: 0, suspRollV: 0, suspHeave: 0, suspHeaveV: 0, braking: false, turnSignal: 0, _prevV: 0, _prevH: h,
+  };
+}
+
+function springStep(pos, vel, target, omega, zeta, dt) {
+  const steps = dt > 0.03 ? 2 : 1, h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const a = omega * omega * (target - pos) - 2 * zeta * omega * vel;
+    vel += a * h;
+    pos += vel * h;
+  }
+  return [pos, vel];
+}
+
+/** Update critically-damped 2nd-order suspension pitch/roll/heave and brake/signal flags on a vehicle state. */
+export function stepSuspension(st, dt, prevV = st._prevV ?? st.v, prevH = st._prevH ?? st.h, input = null) {
+  const K = KINDS[st.kind] || {};
+  const safeDt = Math.max(0.004, Math.min(0.1, dt || 0.016));
+  const accel = clamp((st.v - prevV) / safeDt, -18, 18);
+  const yawRate = wrap(st.h - prevH) / safeDt;
+  const latA = clamp(st.v * yawRate, -16, 16);
+  const noRoadSusp = !!K.watercraft || st.kind === "bicycle";
+  const tPitch = noRoadSusp ? 0 : clamp(accel * (K.bike ? 0.0055 : 0.0085), -0.14, 0.14);
+  const tRoll = (K.watercraft || K.bike || st.kind === "xichlo") ? 0 : clamp(latA * 0.0095, -0.16, 0.16);
+  const tHeave = noRoadSusp ? 0 : clamp(-Math.abs(accel) * 0.0012 - Math.abs(latA) * 0.0008, -0.12, 0.12);
+  const omega = K.bike ? 11.0 : 8.5, zeta = 0.78;
+  [st.suspPitch, st.suspPitchV] = springStep(st.suspPitch || 0, st.suspPitchV || 0, tPitch, omega, zeta, safeDt);
+  [st.suspRoll, st.suspRollV] = springStep(st.suspRoll || 0, st.suspRollV || 0, tRoll, omega, zeta, safeDt);
+  [st.suspHeave, st.suspHeaveV] = springStep(st.suspHeave || 0, st.suspHeaveV || 0, tHeave, omega * 1.15, zeta, safeDt);
+  st.suspPitch = clamp(st.suspPitch, -0.14, 0.14);
+  st.suspRoll = clamp(st.suspRoll, -0.16, 0.16);
+  st.suspHeave = clamp(st.suspHeave, -0.12, 0.12);
+  st.braking = !!(input?.handbrake || ((input?.brake || 0) > 0.1 && st.v >= -0.25) || accel < -2.2);
+  st.turnSignal = Math.abs(st.steer || 0) > 0.12 ? (st.steer < 0 ? 1 : -1) : 0;
+  st._prevV = st.v;
+  st._prevH = st.h;
+  return st;
 }
 
 /** The speed the gas holds on a road: its limit (a motorbike BIKE_PACE of it), never over the kind's top speed; with
@@ -50,6 +88,7 @@ export function cruiseCap(st, boost = false, vmax = KINDS[st.kind].vmax) {
 export function stepVehicle(st, input, dt, env = {}) {
   const K = KINDS[st.kind], ev = [];
   dt = Math.min(dt, 0.1);
+  const prevV = st.v, prevH = st.h;
   const thr = clamp(input.throttle || 0, 0, 1), brk = clamp(input.brake || 0, 0, 1);
   // the road under the vehicle: limit and lane hint (watercraft stay on water and ignore road lanes)
   const nr = K.watercraft ? null : (env.graph?.near(st.x, st.y, ROAD_D) || null);
@@ -105,6 +144,7 @@ export function stepVehicle(st, input, dt, env = {}) {
   }
   st.honk = Math.max(0, st.honk - dt);
   if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); } // ≤ one honk per 1.2 s
+  stepSuspension(st, dt, prevV, prevH, input);
   return ev;
 }
 
@@ -226,6 +266,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   attachLivingState(st);
   const K = KINDS[st.kind], S = VEHICLE_SPECS[st.kind] || K, ev = [];
   const now = env.now ?? Date.now();
+  const prevV = st.v, prevH = st.h;
   const dyn = st.dyn, vh = st.health;
 
   dyn.x = st.x; dyn.y = st.y; dyn.h = st.h; dyn.mh = st.mh; dyn.v = st.v;
@@ -308,6 +349,7 @@ export function stepLivingVehicle(st, input, dt, env = {}) {
   st.bob = dyn.bob; st.roll = dyn.roll; st.wake = dyn.wake;
   st.honk = Math.max(0, (st.honk || 0) - dt);
   if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); }
+  stepSuspension(st, dt, prevV, prevH, input);
   return ev;
 }
 

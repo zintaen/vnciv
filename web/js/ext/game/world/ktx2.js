@@ -33,9 +33,9 @@ function releaseSlot() {
 /** Register a cache reset callback invoked when the active WebGLRenderer instance changes. */
 export const onKtxRendererChange = (fn) => { onReset.add(fn); };
 
-/** The WebGL renderer the transcoder picks its GPU formats for (world.js, once it is made). */
+/** The WebGL or WebGPU renderer the transcoder picks its GPU formats for (world.js, once initialized). */
 export function setKtxRenderer(r) {
-  const next = r?.isWebGLRenderer ? r : null;
+  const next = r?.isWebGLRenderer || r?.isWebGPURenderer ? r : null;
   const changed = !!R && R !== next;
   R = next; ok = null; rendererKnown = !!next;
   while (waiters.length) waiters.shift()();
@@ -84,7 +84,7 @@ export function releaseTexCpu(t, eager = false) {
       }
     };
   }
-  if (eager && R && !R.getContext?.()?.isContextLost?.()) {
+  if (eager && R?.isWebGLRenderer && !R.getContext?.()?.isContextLost?.()) {
     try { R.initTexture(t); } catch { /* uploaded on first draw instead */ }
   }
   return t;

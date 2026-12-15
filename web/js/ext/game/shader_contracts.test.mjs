@@ -1194,6 +1194,91 @@ globalThis.fetch = async (u) => {
     assert.ok(minCcY >= 7.5, `Chùa Cầu lantern Y must resync above 5.02 m bridge surface via follow/update (got ${minCcY})`);
     dnHooks.dispose?.();
   }
+
+  // 15. Group 2 + Group 4: Interior Mapping, dual-octave wet road ripples, volumetric lamp cones,
+  //     water planar reflection uniforms/WGSL, createGpuPostChain, detectWebGpu, & WGSL attribute/fragment budgets
+  {
+    const { ShaderLib } = await import("../../vendor/three/three.module.js");
+    const { facade, waterMat, RAINU } = await import("./world/materials.js");
+    const { twin } = await import("./look/shade.js");
+    const { detectWebGpu, createGpuPostChain } = await import("./gpu.js");
+
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.5, 1000);
+    const checkWgslBudget = (obj, label, { allowInstanced = false } = {}) => {
+      sc.add(obj);
+      const wb = new THREE.WGSLNodeBuilder(obj, makeRenderer(true), sc);
+      wb.material = obj.material; wb.camera = cam; wb.build();
+      const fs = wb.fragmentShader || "", vs = wb.vertexShader || "";
+      const sF = fs.indexOf("fn main("), eF = fs.indexOf(") ->", sF);
+      assert.ok(sF >= 0 && eF > sF, `${label} WGSL emits fragment main`);
+      const fragLocs = fs.slice(sF, eF).match(/@location\(\s*\d+\s*\)/g) || [];
+      assert.ok(fragLocs.length > 0 && fragLocs.length <= 14, `${label} WGSL fragment inputs <= 14 (got ${fragLocs.length})`);
+      const sV = vs.indexOf("fn main("), eV = vs.indexOf(") ->", sV);
+      if (sV >= 0 && eV > sV) {
+        const vertLocs = vs.slice(sV, eV).match(/@location\(\s*\d+\s*\)/g) || [];
+        assert.ok(vertLocs.length <= 16, `${label} WGSL vertex inputs <= 16 (got ${vertLocs.length})`);
+      }
+      if (!allowInstanced) {
+        assert.ok(Object.keys(obj.geometry.attributes).length <= 16, `${label} attribute count <= 16`);
+      }
+      sc.remove(obj);
+      return wb;
+    };
+
+    // 15a. Enhanced Interior Mapping: GLSL (shop shelf/strip/glow clamp <= 1.45, zero extra varyings) & TSL WGSL parity
+    const fgPbr = facade("glass", 64, 15);
+    const holedBase = holed(new THREE.MeshStandardMaterial({
+      vertexColors: true, map: fgPbr.map, emissiveMap: fgPbr.lit,
+      emissive: new THREE.Color("#ffffff"), roughness: 0.22, metalness: 0.45,
+    }), "box");
+    const baseSh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    const baseVaryings = (ShaderLib.standard.vertexShader.match(/\bvarying\b/g) || []).length;
+    const facSh = { shaderID: "standard", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    holedBase.onBeforeCompile(facSh, {});
+    assert.ok(facSh.fragmentShader.includes("isShop") && facSh.fragmentShader.includes("min(1.45"), "holed Interior Mapping includes shop variant & <= 1.45 room glow clamp");
+    assert.ok((facSh.vertexShader.match(/\bvarying\b/g) || []).length <= baseVaryings + 3, "holed vertex shader stays within compact varying budget");
+    checkWgslBudget(new THREE.Mesh(gBase, nodeOf(holedBase)), "G2-interior-mapping");
+    holedBase.dispose();
+    fgPbr.map.dispose(); fgPbr.lit.dispose();
+    void baseSh;
+
+    // 15b. Dual-octave wet road rain ripples (65->18m distance fade, WebGL + WGSL)
+    const roadWet = twin(surfaced(new THREE.MeshLambertMaterial({ vertexColors: true }), SURF.asphalt, "flat"), true);
+    const roadSh = { shaderID: "physical", uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+    roadWet.onBeforeCompile(roadSh, {});
+    assert.ok(roadSh.fragmentShader.includes("ripFade") && roadSh.fragmentShader.includes("rq2"), "surfaced asphalt binds dual-octave rain ripple GLSL");
+    checkWgslBudget(new THREE.Mesh(gBase, nodeOf(roadWet)), "G2-wet-asphalt-ripples");
+    roadWet.dispose();
+
+    // 15c. Volumetric night streetlamp cones (WGSL <= 14 frag inputs, opacity capped <= 0.28)
+    const mCone = new THREE.ShaderMaterial({
+      userData: { gm: { kind: "vfx_lamp_cone", uLit: { value: 1 }, uRain: RAINU.uRain }, look: false },
+      transparent: true,
+    });
+    const wbCone = checkWgslBudget(new THREE.InstancedMesh(gBase, nodeOf(mCone), 2), "G2-vfx-lamp-cone", { allowInstanced: true });
+    assert.ok(wbCone.fragmentShader.includes("0.28"), "vfx_lamp_cone WGSL enforces <= 0.28 opacity cap");
+    mCone.dispose();
+
+    // 15d. WebGPU planar water reflection uniforms + TSL WGSL compile
+    const wmPlanar = waterMat();
+    assert.ok("uReflTex" in wmPlanar.uniforms && "uReflMat" in wmPlanar.uniforms && "uReflOn" in wmPlanar.uniforms, "waterMat exposes planar reflection uniforms");
+    wmPlanar.uniforms.uReflOn.value = 1;
+    checkWgslBudget(new THREE.Mesh(gBase, nodeOf(wmPlanar)), "G4-water-planar-refl");
+    wmPlanar.dispose();
+
+    // 15e. detectWebGpu probe + createGpuPostChain API
+    const probeNone = await detectWebGpu();
+    assert.equal(probeNone.ok, false, "detectWebGpu rejects environments without WebGPU API");
+    const fakeRenderer = makeRenderer(true);
+    const chain = createGpuPostChain(fakeRenderer, sc, cam);
+    for (const fnName of ["setFx", "setSun", "setNight", "setSize", "setDrs", "getDrs", "render", "dispose"]) {
+      assert.equal(typeof chain[fnName], "function", `createGpuPostChain exposes ${fnName}()`);
+    }
+    assert.equal(chain.getDrs(), 1);
+    assert.equal(chain.setDrs(0.8), true);
+    assert.equal(chain.getDrs(), 0.8);
+    chain.dispose();
+  }
 }
 
 console.log("shader_contracts ok");

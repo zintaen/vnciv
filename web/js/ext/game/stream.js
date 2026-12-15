@@ -88,6 +88,10 @@ export function stripGeo(list) {
   return g;
 }
 
+let mkCountryWorker = null;
+/** Register the factory creating the country tile builder worker (called from index.js). */
+export function setCountryWorker(mk) { mkCountryWorker = mk; }
+
 /** G5d: the road of a cruise (a draped leg, country.drapePath: [x, y, z] frame metres, z above sea level) as a strip
  * w m wide, `base` the scene's terrain base; dispose() with the mesh. */
 export function roadMesh(xyz, base, w = 9) {
@@ -123,6 +127,7 @@ export function createStream(world, o) {
   placeRoot();
   const tiles = new Map(); // key → {key, z, x0, y0, side, mesh (Group), born, died, pos (Float32Array grid), G, trees, houses}
   const queue = []; // [{key, t (raw tile), opts}]
+  const cInflightKeys = new Set();
   const now = () => performance.now() / 1000;
   // the tile systems' state for this stream (systems/tile-*.js: init here, build(tile, st) per tile, dispose(st) with
   // the stream; keep: their shared shapes, which a tile's drop leaves alone)
@@ -132,10 +137,10 @@ export function createStream(world, o) {
   // the sea (and any missing tile) at 0 m under everything, following the eye
   const seaR = 30000;
   const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2, 16, 16).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
-  sea.position.y = -base - 0.6; sea.renderOrder = -2; sea.userData.part = "sea"; root.add(sea); // (part: ext/atlas25d leaves it out: the 2D map shows where no tile is)
+  sea.position.y = -base - 0.6; sea.renderOrder = -2; sea.userData.part = "sea"; sea.layers.enable(2); root.add(sea); // (part: ext/atlas25d leaves it out: the 2D map shows where no tile is)
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
-  const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0, life: 0, vessels: 0 };
+  const stats = { tiles: 0, loads: 0, builds: 0, workerBuilds: 0, buildMs: 0, get queued() { return queue.length + cInflightKeys.size; }, sites: 0, life: 0, vessels: 0 };
   // divworld: regional life near the player (countrylife.js + countrydraw.js, a lazy chunk with the catalog): regional
   // houses, stands of the land use's crops and forests, herds, farmers, birds, yard animals, stalls, traffic on the
   // country roads, wildlife at its places, river boats; and the vessels on the sea
@@ -195,10 +200,47 @@ export function createStream(world, o) {
     cut = cutter(list, M, (n) => kit?.assets?.[n]);
   }).catch((e) => console.warn("game: landmark sites", e));
 
+  let cWorker = null, cWorkerFailed = false, cNextId = 1, epoch = 0;
+  const cPending = new Map();
+  function ensureCountryWorker() {
+    if (cWorker || cWorkerFailed || !mkCountryWorker || dead) return cWorker;
+    try {
+      const w = mkCountryWorker();
+      if (!w) { cWorkerFailed = true; return null; }
+      w.onmessage = (e) => {
+        const msg = e.data;
+        if (!msg) return;
+        const job = cPending.get(msg.id);
+        if (!job) return;
+        cPending.delete(msg.id);
+        if (msg.ok) job.resolve(msg.built);
+        else job.reject(new Error(msg.error || "countryworker error"));
+      };
+      w.onerror = () => {
+        cWorkerFailed = true;
+        for (const job of cPending.values()) job.reject(new Error("countryworker failed"));
+        cPending.clear();
+        cWorker = null;
+      };
+      cWorker = w;
+    } catch {
+      cWorkerFailed = true;
+      cWorker = null;
+    }
+    return cWorker;
+  }
+  const buildViaWorker = (t, origin, opts) => {
+    const w = ensureCountryWorker();
+    if (!w) return Promise.resolve({ built: K.buildTile(t, origin, opts), fromWorker: false });
+    return new Promise((resolve, reject) => {
+      const id = cNextId++;
+      cPending.set(id, { resolve: (built) => resolve({ built, fromWorker: true }), reject });
+      w.postMessage({ id, cmd: "build", tile: t, origin, opts });
+    }).catch(() => ({ built: K.buildTile(t, origin, opts), fromWorker: false }));
+  };
+
   const offset = (x0, y0) => [(x0 - frame.x) * M, (frame.y - y0) * M]; // a tile corner in frame metres (X east, Y north)
-  function build(key, t, opts) {
-    const c0 = performance.now(), s = K.side(t.z), x0 = t.x * s, y0 = t.y * s;
-    const b = K.buildTile(t, { x: x0, y: y0 }, { palette, trees: opts.trees, houses: opts.houses, treeDensity: 2 }); // (real3: twice the clumps, systems/tile-trees.js treeG: the slopes' canopy)
+  function finishBuild(key, t, opts, b, x0, y0, s, c0, fromWorker) {
     const [ox, oy] = offset(x0, y0), g = new Group();
     g.position.set(ox, -base, -oy);
     const edge = half ? half + 560 : 0, { a: fa, b: fb, c: fc, d: fd, tx: ftx, ty: fty } = F, fdet = fa * fd - fb * fc;
@@ -213,8 +255,33 @@ export function createStream(world, o) {
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     tiles.set(twinKey(tiles, key, now(), stats.builds), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers, cells: life?.cells?.length ? life.cells : null }); // (divworld: the decoded tile only where traffic reads its lines)
-    stats.builds++; stats.buildMs += performance.now() - c0;
+    stats.tiles = tiles.size;
+    stats.builds++;
+    if (fromWorker) stats.workerBuilds++;
+    stats.buildMs += performance.now() - c0;
     if (t.z === 9) cover?.again(x0, y0, s); // (real3: the plants on the ground that just came in, when it is under them)
+  }
+  function build(key, t, opts) {
+    const c0 = performance.now(), s = K.side(t.z), x0 = t.x * s, y0 = t.y * s;
+    const bOpts = { palette, trees: opts.trees, houses: opts.houses, treeDensity: 2 }; // (real3: twice the clumps, systems/tile-trees.js treeG: the slopes' canopy)
+    const w = ensureCountryWorker();
+    if (!w) {
+      finishBuild(key, t, opts, K.buildTile(t, { x: x0, y: y0 }, bOpts), x0, y0, s, c0, false);
+      return;
+    }
+    const buildEpoch = epoch;
+    cInflightKeys.add(key);
+    buildViaWorker(t, { x: x0, y: y0 }, bOpts).then(({ built, fromWorker }) => {
+      cInflightKeys.delete(key);
+      if (dead || buildEpoch !== epoch) {
+        free(built?.mesh?.positions, built?.mesh?.normals, built?.mesh?.colors, built?.mesh?.indices, built?.trees, built?.houses);
+        if (built?.lines) for (const l of built.lines) free(l.pts);
+        if (!dead) o.kick?.();
+        return;
+      }
+      finishBuild(key, t, opts, built, x0, y0, s, performance.now(), fromWorker);
+      o.kick?.();
+    });
   }
   /** A tile's own arrays let go once they are on the GPU (drawn, never read again: the bounds are computed first);
    *  `keep` (the terrain's positions: heightAt reads them) stays. A lost WebGL context rebuilds the scene (mode.js). */
@@ -232,9 +299,8 @@ export function createStream(world, o) {
     idle((dl) => {
       pumping = false;
       if (dead) return;
-      // nearest first; one tile per idle slot (two when the slot is long)
+      // nearest first; up to two tiles per idle slot (two when the slot is long)
       for (let k = 0; k < 2 && queue.length; k++) { const q = queue.shift(); build(q.key, q.t, q.opts); if (!dl || dl.timeRemaining() < 12) break; }
-      stats.queued = queue.length;
       o.kick?.(); // (the new tiles fade in: frames, even when the player stands still)
       if (queue.length) pump();
     });
@@ -256,6 +322,7 @@ export function createStream(world, o) {
         if (have && (have.trees || !trees) && !moved && have.fine === fine) return;
         const qd = queue.find((q) => q.key === key);
         if (qd) { if (life) qd.opts.near = [mx, my]; return; } // (still waiting: built with the life zone of now)
+        if (cInflightKeys.has(key)) return;
         let t = await K.getTile(z, x, y); stats.loads++;
         if (!t || dead) return;
         const f = fine && await K.fineHeights(x, y).catch(() => null);
@@ -279,7 +346,7 @@ export function createStream(world, o) {
     detail?.update(mx, my, how);
     // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
     // LIVE_MAX: retire stale tiles once the build queue empties or tiles accumulate past cap
-    if (!queue.length || tiles.size > 160) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
+    if ((!queue.length && !cInflightKeys.size) || tiles.size > 160) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
     for (const v of tiles.values()) if (v.cells && v.died == null) for (const c of v.cells) relevel(c, Math.hypot(Math.max(c.x0 - mx, 0, mx - c.x0 - c.side), Math.max(c.y0 - my, 0, my - c.y0 - c.side))); // (the regional life's kit models cell by cell, as the street tiles')
     for (const [k, v] of tiles) {
       const f = fadeAt(v.born, v.died, tn);
@@ -410,6 +477,8 @@ export function createStream(world, o) {
   }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
   function setFrame(f, b2 = base, h2 = half, C2 = null) {
+    epoch++;
+    cInflightKeys.clear();
     const e0 = half ? half + 560 : 0;
     for (const v of tiles.values()) { // tiles cut around the old square are built again without the cut
       const S = v.side * M;
@@ -431,7 +500,9 @@ export function createStream(world, o) {
     });
   }
   function dispose() {
-    dead = true; queue.length = 0;
+    dead = true; epoch++; queue.length = 0; cInflightKeys.clear();
+    cPending.clear();
+    if (cWorker) { cWorker.terminate?.(); cWorker = null; }
     for (const v of tiles.values()) drop(v.g);
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];

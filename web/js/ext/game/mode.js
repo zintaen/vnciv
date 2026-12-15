@@ -33,6 +33,7 @@ import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import { isSoftwareGpu, rendererName } from "./look/tier.js";
+import { createDrs } from "./drs.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
 const VEHICLE_PROMPT = {
@@ -241,8 +242,24 @@ class Session {
     if (this.world) this.el.classList.add("gm-xfade");
     this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
     const t0 = performance.now();
-    const wantGpu = /[?&]gpu=webgpu\b/.test(location.search);
+    const gpuParam = /[?&]gpu=(webgpu|auto)\b/.exec(location.search)?.[1] || "";
+    const forceGpu = gpuParam === "webgpu", autoGpu = gpuParam === "auto";
+    let gpu = null;
+    if (forceGpu || autoGpu) {
+      const mod = await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; });
+      if (mod) {
+        if (forceGpu) gpu = mod;
+        else if ((await mod.detectWebGpu?.())?.ok) gpu = mod;
+      }
+      if (S !== this) return false;
+    }
+    const wantGpu = !!gpu;
     if (!wantGpu && !this.renderer && this.canvas) this.renderer = this.W.initRenderer(this.canvas);
+    this._rafPrevTs = 0;
+    this.drs = createDrs({
+      disabled: isSoftwareGpu(rendererName(this.renderer)),
+      onScale: (s) => this.world?.chain?.()?.setDrs?.(s),
+    });
     const explicitGfx = gfxRaw() != null;
     const initTier = this.renderer && this.LK?.initialTier ? this.LK.initialTier(this.renderer, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook }) : (gfxGet() === "plain" || gfxGet() === "clean" ? "clean" : "real");
     // clean graphics tier: the old scene is let go before the new one loads and is built (never two
@@ -277,8 +294,7 @@ class Session {
       this.el.classList.remove("gm-xfade");
       return false;
     }
-    // ?gpu=webgpu: the experimental WebGPU renderer (gpu.js; falls back to its WebGL 2 backend), measured, not the default
-    const gpu = wantGpu ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
+    // ?gpu=webgpu / ?gpu=auto: WebGPU renderer (gpu.js), resolved cleanly above
     if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
@@ -295,9 +311,10 @@ class Session {
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
+    this._syncDrs();
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
-    if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
+    if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; this._syncDrs(); }
     this.world.renderer.setClearColor(this.world.scene.background);
     this.me = this.figure(this.lookCode());
     this.world.scene.add(this.me);
@@ -542,7 +559,7 @@ class Session {
     if (S !== this || this.raf || !(this.world || this.pv) || document.hidden || !this.looked || (this.entering && this.world && !this.pv)) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
-  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
+  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this._rafPrevTs = 0; }
   /** The frame gap: the saved choice (30 / 60); else 60 while the player gives input (a key held,
    *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
    *  while fun mode is on (acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
@@ -557,12 +574,15 @@ class Session {
     this.raf = 0;
     if (S !== this || !(this.world || this.pv)) return;
     if (ts - this.last >= this.frameMs - 2) {
+      const gap = this._rafPrevTs ? ts - this._rafPrevTs : 0;
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
       this.last = ts;
+      this._rafPrevTs = ts;
       const c0 = performance.now();
       if (this.world) { this.update(dt, ts / 1000); this.costU += performance.now() - c0; this.render(); }
       this.pv?.render(ts / 1000, dt);
       this.cost += performance.now() - c0; this.costN++;
+      if (this.drs && this.world && this.frameMs <= 20 && gap > 0) this.drs.sample(gap);
       if (this.world && this.firstMs == null) this.firstMs = Math.round(performance.now() - this.t0);
       this.frames++;
     }
@@ -700,7 +720,11 @@ class Session {
     const pose = car ? null : lm?.clip || (this.sink > 0.5 ? "swim" : this.pose || null); // (fun mode's air poses: features/fun.js; the swim; pillion seat)
     // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
     // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
-    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
+    const footGround = (!car && !this.swim && this.world?.surface) ? (wx, wz) => this.world.surface(wx, -wz) : null;
+    const nearLook = (!car && this.near?.x != null && Math.hypot(this.near.x - this.px, this.near.y - this.py) < 6)
+      ? { x: this.near.x, y: (this.world?.surface?.(this.near.x, this.near.y) ?? g) + 1.15, z: -this.near.y }
+      : null;
+    this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null, footGround, lookTarget: this.livingPose?.lookTarget || nearLook });
     this.hooks("frame", dt); // (features/hud.js: the minimap)
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.live.frame(dt, clock, this.world.camera.position); // (syncs liveTrafficIds before world.tick draws traffic)
@@ -857,10 +881,17 @@ class Session {
   }
   /** The graphics choice (look/shade.js): "auto", "real" or "clean" (old "plain" / "fx" mapped onto it). */
   gfxPref() { const g = gfxGet(); return g === "plain" ? "clean" : g === "fx" ? "real" : g; }
+  /** Keep DRS enabled state and current resolution scale in sync with renderer + post chain. */
+  _syncDrs() {
+    if (!this.drs || !this.world) return;
+    this.drs.setDisabled(isSoftwareGpu(rendererName(this.world.renderer)) || !this.world.chain?.());
+    if (!this.drs.disabled) this.world.chain?.()?.setDrs?.(this.drs.scale);
+  }
   /** Set the graphics choice, kept in this browser (the Display tab, mode/settings.js). */
   setGfx(v) {
     try { localStorage.setItem(GFX, v); } catch { /* private mode: this session only */ }
     if (this.look) this.look.set(v); else this.world?.setPost(v !== "clean");
+    this._syncDrs();
     this.resize(); this.render();
   }
   /** The world clock at this scene (core/clock.js worldAt, the same as the 2D atlas): the live GFS rain and cloud on

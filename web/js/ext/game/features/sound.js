@@ -36,7 +36,7 @@ const activeTrainScratch = [];
 const stateScratch = {
   C: null, x: 0, y: 0, yaw: 0, pitch: 0, hour: 12, region: "north",
   rain: 0, wind: 0, thunder: false, vehicle: "walk", speed: 0,
-  shelter: 0, waterDist: Infinity, jam: false, nearPho: false, pursuitSiren: false,
+  shelter: 0, waterDist: Infinity, jam: false, nearPho: false, pursuitSiren: false, emsSiren: false,
   nearVehicles: activeVehScratch, nearTrains: activeTrainScratch,
 };
 
@@ -208,6 +208,7 @@ export function readTelemetry(S) {
   stateScratch.jam = stoppedNear >= 4;
   stateScratch.nearPho = distToPho < 18;
   stateScratch.pursuitSiren = stars >= 3 && closestVehDist < 85;
+  stateScratch.emsSiren = !!S.livingData?.world?.ems?.siren?.audible;
   return stateScratch;
 }
 

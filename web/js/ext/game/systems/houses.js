@@ -111,6 +111,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
         g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
         t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
       }
+      w.markRefl?.(t.near); w.markRefl?.(t.detail);
       tileLod.push(t);
     }
     free(grid.h);
@@ -122,6 +123,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
       const fg = geo(fb, false);
       for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat);
       farM = tileOne(fg, facadeMats, new Vector3());
+      w.markRefl?.(farM);
     }
   } finally {
     freeFarAccum(farAccum);

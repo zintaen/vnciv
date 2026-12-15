@@ -571,6 +571,7 @@ function onEntered(S) {
       freeWarningUsed: false,
       pursuitVehs: [],
       pursuitSiren: world.pursuit.siren,
+      emsSiren: world.ems?.siren || null,
       punchUntil: 0,
       punchDuration: 380,
       punchElapsed: 0,
@@ -702,6 +703,8 @@ function onDrive(S, driveEv) {
             }
           }
         }
+      } else if (ev.type === "ems_dispatched" || ev.type === "ems_revived") {
+        S.sound?.cue?.("ambulance");
       } else if (ev.type === "explode") {
         d.fx?.spawnExplosion(st.x, vehSurfaceY(S, st), -st.y);
         S.sound?.cue?.("explode");
@@ -937,6 +940,7 @@ function onFrame(S, dt) {
     d.switchedVehicle = false;
     d.pursuitVehs = d.world.pursuit?.units?.size ? [...d.world.pursuit.units.values()] : [];
     d.pursuitSiren = d.world.pursuit?.siren || d.pursuitSiren;
+    d.emsSiren = d.world.ems?.siren || d.emsSiren;
 
     if (d.vitals.state === "ok" && !car && d.hubs?.hospital) {
       const dHosp = Math.hypot(d.hubs.hospital.x - S.px, d.hubs.hospital.y - S.py);
@@ -1024,6 +1028,8 @@ function onFrame(S, dt) {
           d.lastFoodToastAt = now;
           S.toast(t("Street snack: HP restored!"));
         }
+      } else if (ev.type === "ems_dispatched" || ev.type === "ems_revived") {
+        S.sound?.cue?.("ambulance");
       } else if (ev.type === "explode") {
         d.fx?.spawnExplosion(ev.x, S.world.surface(ev.x, ev.y), -ev.y);
         S.sound?.cue?.("explode");
@@ -1066,6 +1072,9 @@ function onFrame(S, dt) {
       else if (npc.profile?.isOfficer && d.world.wanted.stars > 0 && !punchT && !isDown) npcAction = spd < 0.8 ? "police_halt" : "police_chase";
       else if (npc.npcAction) npcAction = npc.npcAction;
 
+      const wantUmb = !!(npc.intent?.umbrella && rain >= 0.2 && !isDown && !npc.profile?.isOfficer);
+      const lookPeer = (act === "chat_peer" || act === "gawk_crowd") ? npc.intent?.targetPos : (Math.hypot(S.px - npc.x, S.py - npc.y) < 6 && !isDown ? { x: S.px, y: S.py } : null);
+      const lookTarget = lookPeer ? { x: lookPeer.x, y: S.world.surface(lookPeer.x, lookPeer.y) + 1.45, z: -lookPeer.y } : null;
       const living = {
         punchT,
         punchStep,
@@ -1075,6 +1084,8 @@ function onFrame(S, dt) {
         ko: npc.vitals.state === "ko",
         getupT,
         dizzy: (npc.vitals.dizzyMs || 0) > 0,
+        umbrella: wantUmb,
+        lookTarget,
         npcAction,
         stoolGesture: npc.stoolGesture || null,
         chatPhase: npc.chatPhase || 0,
@@ -1101,14 +1112,13 @@ function onFrame(S, dt) {
           living,
         });
       } else {
-        const activeOverride = npc.vitals.state !== "ok" || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0;
+        const activeOverride = npc.vitals.state !== "ok" || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
         if (activeOverride) {
           d.npcOverrides.set(npc.id, {
             x: npc.x, y: npc.y, z: ragZ, yaw: npc.yaw, speed: spd, clip, priority: true, baton, living,
           });
         }
       }
-      const wantUmb = !!(npc.intent?.umbrella && rain >= 0.2 && !isDown && !npc.profile?.isOfficer);
       if (wantUmb) {
         const uCol = UMBRELLA_COLORS[Math.abs(npc.seed | 0) % UMBRELLA_COLORS.length];
         d.fx?.setUmbrella(npc.id, npc.x, surfY, -npc.y, npc.yaw, uCol, true);

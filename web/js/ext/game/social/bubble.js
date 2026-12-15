@@ -13,6 +13,8 @@ import { createReputationState, recordSocialAction } from "./reputation.js";
 import {
   createPursuitState, stepPursuit, getPursuitRenderList, nearestRoadPoint,
 } from "./pursuit.js";
+import { createEmsState, stepEms, getEmsVehicles, getEmsSirenState } from "./ems.js";
+export { getEmsVehicles, getEmsSirenState };
 
 export const PROMOTE_R = 40;
 export const DEMOTE_R = 55;
@@ -58,6 +60,7 @@ export function pickDialogue(kind, profile = {}, seed = 0) {
 /** Create the top-level living world container. */
 export function createSocialWorld({ region = "north", hospitalPos = { x: 120, y: 120 }, stationPos = { x: -120, y: -120 }, graph = null } = {}) {
   const pursuit = createPursuitState();
+  const ems = createEmsState();
   return {
     region,
     hospitalPos,
@@ -65,6 +68,8 @@ export function createSocialWorld({ region = "north", hospitalPos = { x: 120, y:
     roadGraph: graph,
     pursuit,
     pursuitSiren: pursuit.siren,
+    ems,
+    emsSiren: ems.siren,
     npcs: new Map(),
     vehicles: new Map(),
     officers: new Map(),
@@ -777,7 +782,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       const dy = targetPos.y - npc.y;
       const d = Math.hypot(dx, dy);
       const distPlayer = Math.hypot(player.x - npc.x, player.y - npc.y);
-      const speed = intent.action === "flee"
+      const speed = (intent.action === "flee"
         ? 4.4
         : intent.action === "dodge_horn"
           ? 3.4
@@ -785,7 +790,12 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
             ? 3.2
             : combatPlayer
               ? (npc.profile?.isOfficer ? 4.5 : 3.8)
-              : 1.5;
+              : 1.5) * (intent.action === "routine" ? (intent.speedScale || 1) : 1);
+      if ((env.weather?.rain || 0) >= 0.25 && !npc.profile?.isOfficer && now - (npc._rainChatterAt || -Infinity) > 26000) {
+        npc._rainChatterAt = now;
+        const line = pickChatter("rain_react", npc.profile, Math.floor(now) + (npc.seed || 0));
+        if (line) events.push({ type: "chatter", npcId: npc.id, x: npc.x, y: npc.y, text: line });
+      }
 
       const stopDist = combatPlayer
         ? 0.35
@@ -986,6 +996,20 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       player.y = we.y;
     }
     events.push(we);
+  }
+
+  // 7. 115 Ambulance Responder state machine for KO'd civilian NPCs
+  if (world.ems) {
+    const eEv = stepEms(world.ems, {
+      graph: world.roadGraph,
+      hospitalPos: world.hospitalPos,
+      npcs: activeNpcs,
+      playerPos: player,
+      dt,
+      now,
+    });
+    world.emsSiren = world.ems.siren;
+    for (const ee of eEv) events.push(ee);
   }
 
   return events;

@@ -112,7 +112,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
   let lmBusy = 0;
   const lmGeo = landmarkModels(C, ground);
   w.statueDiscs = (C.statues || []).map((r) => [r.x, r.y, 2.6]); // (systems/placement.js: the plinths hold their ground)
-  if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
+  if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; w.markRefl?.(lm); scene.add(lm); }
   // Consolidated BatchedMeshes for all tier-A surf landmarks sharing lmMaterial + arch_trim primitives
   let lmBatch = null;
   const trimBatches = new Map(), lmM = new Matrix4();
@@ -130,6 +130,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmBatch";
       mesh.userData.lmBatch = lmBd.tex;
       mesh.userData.uLmBatch = lmBd.tex;
+      w.markRefl?.(mesh);
       scene.add(mesh);
       lmBatch = { mesh, mat0, lmBd, cap: maxInst, n: 0, geoIds: new Map() };
       return lmBatch;
@@ -170,6 +171,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       mesh.castShadow = mesh.receiveShadow = true; mesh.name = "lmTrimBatch";
       mesh.userData.lmBatch = lmBd.tex;
       mesh.userData.uLmBatch = lmBd.tex;
+      w.markRefl?.(mesh);
       scene.add(mesh);
       tb = { mesh, mat0, lmBd, cap: maxInst, n: 0, geoIds: new Map(), dirty: false };
       trimBatches.set(sig, tb);
@@ -201,7 +203,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     // OSM parts with a type template (flat-shaded, both sides)
     const modelled = new Set();
     // (each a Group of the accents/trees; its LOD geometry sits in lmBatch)
-    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); scene.add(grp); const s = { name, x, y, g, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0); };
+    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); w.markRefl?.(grp); scene.add(grp); const s = { name, x, y, g, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0); };
     for (const r of lmRows) {
       if (!r.asset || !kitInfo(r.asset)) continue;
       lmAt(r.asset, r.x, r.y, Math.min(...footprint(r, kitInfo(r.asset)).map(([x, y]) => ground0(x, y))), r); // (the unlifted ground: a bridge stands on the river bed)
@@ -209,7 +211,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
     }
     for (const [n, a] of kitPlaces(C.id)) lmAt(n, a.place.x, a.place.y, ground0(a.place.x, a.place.y), null); // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
     const lm = shapeMesh(lmRows, ground, modelled);
-    if (lm) scene.add(lm);
+    if (lm) { w.markRefl?.(lm); scene.add(lm); }
   }
   // tier-A models with their LOD levels (lod.json, the look/lod.js bands and dithered crossfade, as the kit): a level is
   // fetched when the place falls in its band, or while the camera closes in, within LM_PREFETCH of it (nearest place
@@ -235,7 +237,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
           lmBusy--;
           if (w.disposed) return;
           lmPart(s, l);
-          if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], ground); if (s.shape) scene.add(s.shape); } // (no model after all: its parametric form)
+          if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], ground); if (s.shape) { w.markRefl?.(s.shape); scene.add(s.shape); } } // (no model after all: its parametric form)
         };
         (l ? levelDone(s.name, l) : loadPack(packOf(s.name))).then(done, done);
       }
@@ -370,6 +372,7 @@ register("scene", { id: "landmarks", order: 300, build(w) {
       try { s.grp.add(m); if (renderer.extensions?.has("KHR_parallel_shader_compile")) await renderer.compileAsync(m, camera, scene); } catch { /* compiled on first draw instead */ }
     }
     if (w.disposed) return;
+    w.markRefl?.(m);
     s.grp.add(m);
     if (first) { if (w.levelsOn) lmFades.push({ mats, t0: performance.now() / 1000 }); else for (const mt of mats) { mt.opacity = 1; mt.transparent = false; } }
   }

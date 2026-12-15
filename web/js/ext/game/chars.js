@@ -18,7 +18,7 @@
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
-  AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
+  AdditiveBlending, AnimationMixer, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
@@ -222,9 +222,9 @@ function texPatch(s, full, mode = "", packed = false, faceSet = null) {
         normal = pnorm(normal, -vViewPosition, vUv2, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 1.15 : 1.05)));
       }`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (a warm lift in the shade and at the rim)
+      if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (soft warm wrap lighting + rim)
         float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
-        totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.07, 0.03, 0.022) + vec3(0.14, 0.05, 0.035) * rim); }`);
+        totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.085, 0.036, 0.024) + vec3(0.18, 0.065, 0.035) * (0.35 + 0.65 * rim)); }`);
 }
 /** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, Kajiya–Kay-style highlight along the
  * strand (the tangent from the UV's v direction). */
@@ -910,6 +910,108 @@ export const rig = () => L?.m.rig;
  * steering wheel), seats: {seat, seat2}, update(dt, speed, steerAngle), dispose()}. Speed in m/s along +z; steerAngle
  * in radians, positive = left (+x). Bike lean is the caller's (object.rotation.z).
  */
+let vehLtCache = null;
+const vehBoxCache = new Map();
+function ensureVehLights() {
+  if (vehLtCache) return vehLtCache;
+  let beamTex = null;
+  if (typeof document !== "undefined") {
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 64;
+    const x = c.getContext("2d");
+    if (x) {
+      const g = x.createLinearGradient(0, 64, 0, 0);
+      g.addColorStop(0, "rgba(255,244,210,0.42)");
+      g.addColorStop(0.45, "rgba(255,238,195,0.16)");
+      g.addColorStop(1, "rgba(255,230,180,0)");
+      x.fillStyle = g;
+      x.beginPath();
+      x.moveTo(22, 64); x.lineTo(42, 64); x.lineTo(64, 0); x.lineTo(0, 0); x.closePath();
+      x.fill();
+    }
+    beamTex = new CanvasTexture(c);
+  }
+  const qGeo = new PlaneGeometry(1, 1);
+  const beamGeo = new PlaneGeometry(1, 1);
+  beamGeo.rotateX(-Math.PI / 2);
+  beamGeo.translate(0, 0, 0.5);
+  const hlMat = new MeshBasicMaterial({ color: "#fff5d8", toneMapped: false, side: DoubleSide });
+  const tailMat = new MeshBasicMaterial({ color: "#b81d18", toneMapped: false, side: DoubleSide });
+  const brkMat = new MeshBasicMaterial({ color: "#ff3026", toneMapped: false, side: DoubleSide });
+  const ambMat = new MeshBasicMaterial({ color: "#ffaa1d", toneMapped: false, side: DoubleSide });
+  const beamMat = new MeshBasicMaterial({
+    map: beamTex, color: "#fff1c9", transparent: true, opacity: 0.48,
+    depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10,
+  });
+  vehLtCache = { qGeo, beamGeo, hlMat, tailMat, brkMat, ambMat, beamMat };
+  return vehLtCache;
+}
+function attachVehLights(object, id, spec) {
+  if (spec?.watercraft || id === "bicycle") {
+    return () => {};
+  }
+  const lt = ensureVehLights();
+  let bb = vehBoxCache.get(id);
+  if (!bb) {
+    bb = new Box3().setFromObject(object);
+    vehBoxCache.set(id, bb);
+  }
+  const minX = bb.min.x, maxX = bb.max.x, minY = bb.min.y, maxY = bb.max.y, minZ = bb.min.z, maxZ = bb.max.z;
+  const isTwo = id === "scooter" || id === "underbone" || id === "bagac" || id === "xichlo";
+  const hw = Math.max(0.18, (maxX - minX) * 0.5);
+  const lyF = minY + (maxY - minY) * (isTwo ? 0.56 : 0.42);
+  const lyR = minY + (maxY - minY) * (isTwo ? 0.52 : 0.46);
+  const lx = isTwo ? hw * 0.46 : hw * 0.66;
+  const lw = isTwo ? 0.12 : 0.22, lh = isTwo ? 0.10 : 0.13;
+  const grp = new Group();
+  grp.name = "_veh_lights";
+  const mk = (mat, sx, sy, x, y, z) => {
+    const m = new Mesh(lt.qGeo, mat);
+    m.scale.set(sx, sy, 1);
+    m.position.set(x, y, z);
+    grp.add(m);
+    return m;
+  };
+  const hls = isTwo
+    ? [mk(lt.hlMat, lw * 1.15, lh * 1.15, 0, lyF, maxZ + 0.015)]
+    : [mk(lt.hlMat, lw, lh, lx, lyF, maxZ + 0.015), mk(lt.hlMat, lw, lh, -lx, lyF, maxZ + 0.015)];
+  const beam = new Mesh(lt.beamGeo, lt.beamMat);
+  beam.scale.set(isTwo ? 3.2 : 5.4, 1, isTwo ? 8.5 : 11.5);
+  beam.position.set(0, Math.max(0.05, minY + 0.05), maxZ - 0.1);
+  beam.visible = false;
+  grp.add(beam);
+  const tails = isTwo
+    ? [mk(lt.tailMat, 0.14, 0.08, 0, lyR, minZ - 0.015)]
+    : [mk(lt.tailMat, 0.20, 0.10, lx, lyR, minZ - 0.015), mk(lt.tailMat, 0.20, 0.10, -lx, lyR, minZ - 0.015)];
+  const brks = isTwo
+    ? [mk(lt.brkMat, 0.18, 0.11, 0, lyR + 0.01, minZ - 0.02)]
+    : [mk(lt.brkMat, 0.25, 0.13, lx, lyR, minZ - 0.02), mk(lt.brkMat, 0.25, 0.13, -lx, lyR, minZ - 0.02)];
+  const sigL = [mk(lt.ambMat, 0.10, 0.09, lx + 0.06, lyR, minZ - 0.02), mk(lt.ambMat, 0.09, 0.08, lx + 0.04, lyF, maxZ + 0.02)];
+  const sigR = [mk(lt.ambMat, 0.10, 0.09, -(lx + 0.06), lyR, minZ - 0.02), mk(lt.ambMat, 0.09, 0.08, -(lx + 0.04), lyF, maxZ + 0.02)];
+  for (const m of [...hls, ...tails, ...brks, ...sigL, ...sigR]) m.visible = false;
+  object.add(grp);
+  let lastH = false, lastB = false, lastSL = false, lastSR = false;
+  return ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0 } = {}) => {
+    const h = !!headlights, b = !!brake;
+    const blink = (turn !== 0 || hazard) && Math.sin(t * 9.0) > 0;
+    const sL = blink && (turn > 0 || hazard);
+    const sR = blink && (turn < 0 || hazard);
+    if (h !== lastH) {
+      lastH = h;
+      beam.visible = h;
+      for (const m of hls) m.visible = h;
+      for (const m of tails) m.visible = h && !lastB;
+    }
+    if (b !== lastB) {
+      lastB = b;
+      for (const m of brks) m.visible = b;
+      for (const m of tails) m.visible = lastH && !b;
+    }
+    if (sL !== lastSL) { lastSL = sL; for (const m of sigL) m.visible = sL; }
+    if (sR !== lastSR) { lastSR = sR; for (const m of sigR) m.visible = sR; }
+  };
+}
+
 let varCache = null;
 function attachVehicleVariant(object, id, variant) {
   if (!variant) return;
@@ -918,6 +1020,9 @@ function attachVehicleVariant(object, id, variant) {
     const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
     const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
     const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
+    const ambCrossHGeo = new BoxGeometry(0.34, 0.03, 0.10);
+    const ambCrossVGeo = new BoxGeometry(0.10, 0.03, 0.34);
+    const ambSideGeo = new BoxGeometry(0.02, 0.12, 1.45);
     const motoMastGeo = new BoxGeometry(0.06, 0.24, 0.06);
     const motoBarGeo = new BoxGeometry(0.14, 0.09, 0.11);
     const motoFrontGeo = new BoxGeometry(0.08, 0.06, 0.05);
@@ -932,10 +1037,11 @@ function attachVehicleVariant(object, id, variant) {
       this.emissiveIntensity = v < 0 ? 0.65 + 2.4 * (-v) : 0.25;
     };
     varCache = {
-      taxiGeo, delivGeo, lidGeo, barGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
+      taxiGeo, delivGeo, lidGeo, barGeo, ambCrossHGeo, ambCrossVGeo, ambSideGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
       taxiMat: track(preserveGm(new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }))),
       delivMat: track(preserveGm(new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }))),
       lidMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }))),
+      ambRedMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd92626, emissive: 0x4a0909, roughness: 0.35 }))),
       motoMastMat: track(preserveGm(new MeshStandardMaterial({ color: 0x25282c, roughness: 0.45, metalness: 0.6 }))),
       barR,
       barB,
@@ -973,6 +1079,17 @@ function attachVehicleVariant(object, id, variant) {
     fr.position.set(0.09, 0.78, 0.56);
     g.add(mast, l, r, fl, fr);
     object.add(g);
+  } else if (variant === "ambulance") {
+    const y = id === "suv" ? 1.82 : 1.56;
+    const g = new Group(); g.name = "_var_ambulance";
+    const barL = new Mesh(varCache.barGeo, wear(varCache.barR)); barL.position.set(-0.18, y, 0.26);
+    const barR = new Mesh(varCache.barGeo, wear(varCache.barB)); barR.position.set(0.18, y, 0.26);
+    const ch = new Mesh(varCache.ambCrossHGeo, wear(varCache.ambRedMat)); ch.position.set(0, y - 0.03, -0.35);
+    const cv = new Mesh(varCache.ambCrossVGeo, wear(varCache.ambRedMat)); cv.position.set(0, y - 0.03, -0.35);
+    const sL = new Mesh(varCache.ambSideGeo, wear(varCache.ambRedMat)); sL.position.set(0.88, 0.72, -0.1);
+    const sR = new Mesh(varCache.ambSideGeo, wear(varCache.ambRedMat)); sR.position.set(-0.88, 0.72, -0.1);
+    g.add(barL, barR, ch, cv, sL, sR);
+    object.add(g);
   }
 }
 
@@ -986,7 +1103,7 @@ export function vehicle(id, o = {}) {
     n.material = /_glass$/.test(n.name) ? gw : L.veh;
   });
   attachVehicleVariant(object, id, o.variant);
-  const isPolice = o.variant === "police" || o.variant === "police_moto";
+  const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
   const syncBeacon = () => {
     if (!isPolice) return 0;
@@ -1005,6 +1122,7 @@ export function vehicle(id, o = {}) {
   });
   const seats = {};
   for (const k in spec.anchors) seats[k] = get(k);
+  const setLights = attachVehLights(object, id, spec);
   const v = {
     object, spec, wheels, steer, steering, seats, watercraft: !!spec.watercraft,
     setBeacon(on = true, t = null) {
@@ -1012,6 +1130,7 @@ export function vehicle(id, o = {}) {
       if (t != null) beaconTime = t;
       return syncBeacon();
     },
+    setLights,
     update(dt, speed = 0, steerAngle = 0) {
       for (const w of wheels) {
         w.spin = (w.spin + (speed * dt) / w.r) % (Math.PI * 2);

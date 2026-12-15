@@ -42,8 +42,8 @@ tools/regen.py`, then commit; CI runs `tools/regen.py --check` and fails on a st
 merge table are the exception: a PR never regenerates or commits them (every PR rewriting them from its own history
 made them conflict in almost every PR). The owner, or a session the owner asks, refreshes both now and then with
 `python3 tools/changelog.py` on a fresh `origin/main`, in a PR that touches only those two files.
-Large lazy binaries (≥ 200 kB) are listed in `data/web-assets.json` (`tools/store.py web-scan`); CI and a fresh clone
-restore them with `python3 tools/store.py pull --web`; only the owner uploads (`web-push`).
+Large lazy binaries (≥ 200 kB) are listed in `data/web-assets.json` (`tools/store.py web-scan`; `web-prune` cleans unreferenced entries); CI and a fresh clone
+restore them with `python3 tools/store.py pull --web`; only the owner uploads (`web-push` / `web-verify`).
 
 ## Streams, worktrees and merges
 
@@ -78,7 +78,7 @@ without a stated reason in the commit message. The tree scan for symlinks and ab
 - [ ] `uv run python -m unittest discover -s tests` passes; new invariants tested in `tests/test_<stream>.py`
 - [ ] Node tests for touched modules (`*.test.mjs`); `node --input-type=module --check` on changed JS
 - [ ] `python3 tools/i18n/gen.py` → untranslated 0; `node tools/i18n/check_dups.mjs`; `tools/check_format.mjs` vi/en
-- [ ] Lazy loading and Cloudflare 25 MiB per-file limits verified (`tests/test_payload_budget.py`, `tests/test_repo_budget.py`)
+- [ ] Type & lint checks pass (`npx --yes -p typescript@7.0.2 tsc -p tsconfig.check.json`) and desktop runtime budgets hold (`perf_heap.py --desktop --budget 3072 --gpu-budget 2048`)
 - [ ] Browser: `uv run --with playwright python tools/shot.py URL OUT.png W H "JS"`, vi + en, 1440×900,
       no console errors; 0 rAF when idle/unfocused
 - [ ] UI structure respected (`app.layout`, one opener per feature); the feature's home named in the report

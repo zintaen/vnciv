@@ -149,7 +149,7 @@ Handoff 2026-12-01 (previous session):
     measure (hn ~43, hcm ~86; main 39 / 89).
   - Any console warning fails a regress check.
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
-- FIXED (Wave 4A, 2026-12-14): All entries in `tools/regress/known_failures.txt` cleared (`MAX = 0`) using condition-based `until` waits (`030_layers_link`, `080_keyboard`, `140_review_fixes`) and midpoint secant heading + minimum 4-frame capture (`web/dev/motion.js`).
+- Remaining low/medium 2D observations kept open below; items fixed before PR #193 (including `known_failures.txt` cleared to 0, `251_zoomfast`, `motion2d`, worker URL resolution, GLSL stripping, 2.5D atlas `ext/atlas25d`) are on `main`.
 
 - From main's review of HCM s12 21:30 models (2026-12-02):
   - (fixed locally, next PR) a dense white speckle cloud over District 1: the 2.5D square traffic's lamp glows on
@@ -291,91 +291,18 @@ Handoff 2026-12-01 (previous session):
 - Phố tier at true scale (after #106, 2026-12-06): with people at true size (core/scale.js worldLaw, ≥ 6 px) fewer than 10 read in a TP.HCM block at s 160 although ~100 walkers are drawn a frame (grey figures on grey pavement). Make it lively by density along sidewalks and at markets and by contrast (lighter clothes, a small contact shadow), never by size.
 
 ## loop3d
-- Owner report 2026-12-01 (park in a city scene, riding):
-  - Many NPCs stand still in groups.
-  - Two people styles are mixed at odd sizes: the big-headed low-poly figures next to the rigged MakeHuman people.
-    One archetype should have one model source and one height range (catalog true_m).
-  - Group members interpenetrate.
-  - Owner ruling: only the character or vehicle the player controls may go anywhere (grass, parks), and it may not
-    pass through entities or solids. NPC vehicles stay on carriageways (offCarriageway); NPC people on walkable
-    ground.
-  - The street-name sign shows only the current road. At a T-junction or crossroads it must also show the crossing
-    roads' names.
-Handoff 2026-12-01 (previous session):
-- **Branch `wt/loop3d`, head 2d2ff1c, historical handoff (2026-12-01):** merged; runtime budgets updated to desktop-only `2048 MB GPU / 3072 MB RAM` and static built payload caps (`test_payload_built`) + mobile 3D mode retired per `DECISIONS.md` 2026-12-10.
-- **WIP:** `.worktrees/loop3d/HANDOFF.patch`, untracked and untested. Apply it and gate it first.
-  - Free orbit: Q/R orbit and V re-centres. Walking or driving doesn't swing the view back within 4 s of the last
-    look-around. Pitch range 0.02–1.45.
-  - Leaf fade only within 2.5–5 m and on the camera–player sightline. The 9 m fade stripped near crowns bare; that is
-    probably the owner's "dead stick" bàng.
-  - A regress check for the orbit.
-- **Parking cause:**
-  - `drive/vehicle.js planParked` puts cars at laneOffset + 0.9 lane, which is on the sidewalk, with no slot sizing.
-  - `world/place.js frontProps` puts shop-front bike rows on the same sidewalk, and the two don't know about each
-    other.
-  - Riders on parked bikes: find the pool or model that carries a rider.
-  - Fix with one shared occupancy check and slots sized from the catalog.
-- **Baselines** (B / GPU / churn):
-  - main direct 195.4 / 96 / 213.5; branch direct 205.1 / 96 / 199.5;
-  - main map 256.6 / 75 / 395.5; branch map 242.9 / 76 / 388.3.
-- **Fails on main too (2026-12-01, 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity"
-  needs `am > 50`, but #game=hn has only 2 animals, and their moving windows come out at 0, 10 or 50 from run to run
-  (main twice: am 50 then 0; walkers pass). The floor depends on the clock. Scale it by the animal count, or seed the
-  animals.
-- **Fragile:**
-  - The hn lake start depends on start.js heuristics: the central-landmark weight, the 0.5 preference and the 8%
-    share. Re-run 210 after any crown or landmark change.
-  - start.js's cover model assumes the default camera (dist 16, pitch 0.34, 1440×900).
-  - If the catalog fetch takes over 1.5 s, the trees can still swap.
-- **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too: am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3. Owner exception: listed in tools/regress/known_failures.txt as REAL BUG until 2026-12-04 (shown red in the job summary, non-blocking); after that date tests/test_regress_known.py fails every PR, so the fix must remove the line and lower MAX. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
-
-- Handoff 2026-12-01 (this session): branch `wt/loop3d` at fc1052e, pushed, not landed. The heavy gates were
-  cancelled at main's request while the landing queue cleared.
-  - e0763e0: free orbit (drag or Z / X; V re-centres; follows again 4 s after the last look-around; Q stays quests);
-    leaves fade only within 2.5–5 m and on the sightline.
-  - 80f3d3f: one occupancy of the ground (place.js); parked vehicles at the kerb sized by the catalog; the validate
-    `occupied` gate; walking people always rigged; the xe ôm as the standing driver; `lod_far` / `lod_k` (school
-    1.35 m); junction plates name the crossing streets.
-  - 23f17e6: perf_heap GPU counts KTX2 and array textures.
-  - 50803c7: an endless loop in planParked where the graph's street is not drawn.
-  - efa4b4b: motion3d follows the fixed hour (also alone as wt/loop3d-motion 151103a, queued by main).
-  - a67144e: no standing group on a stroll loop.
-  - fc1052e: the player never passes through a thing (world.solid).
-  - Gates done: unit and JS tests, i18n, regen; validate --no-sim over 65 scenes (`occupied` 0); regress 210 city
-    checks.
-  - Still to run: the 210 orbit check, the full validate, a full regress (perf_heap ×5 both paths; re-baseline GPU
-    with the new count), and build + payload.
-  - Done in #20: the street tiles' things and the sidewalk walkers are solid to the player.
-- Desktop runtime budget (`DECISIONS.md` 2026-12-10, `perf_heap.py --desktop`): `B <= 3072 MB`, `GPU <= 2048 MB`.
-- Street-tile water asymmetry: fixed on the client, no archive rebuild or upload needed (the owner steps that were
-  here are dropped). Each tile plants and draws only its own square's water and land (detail/tiles.js ownRings), plus
-  core/space dry(). validate --only-streets: props in water 28 -> 0, gated at 0 in tests/test_validate_world.py.
-- Open, 2026-12-02 (the loop paused for features; pick these up when loop3d resumes):
-  - The stroller step of regress 210 needs an hn park group at 19:00 (G.setHour(19), -757/-1385). A change to life
-    plans or the hn parks can leave it with no stroller (`S.r[3]` null): re-pick the spot, don't drop the step.
-  - Regress 210's off-square street-tile tree is now searched until the tiles are in (it polls for up to 60 s; it
-    came back null on CI after a fixed 20 s). If it fails, read the saved `S.r[1]` first.
-  - perf_heap needs a server that answers byte ranges (PMTiles). A plain `python -m http.server` hangs the from-map path
-    and holds the heavy lock. Use the regress runner's server (it serves itself), or wrap the run in `timeout`.
-  - The crown fade's fine dither (interleaved gradient noise) has only been checked on screenshots, with no check
-    that measures it.
-  - Life-group slots on street tiles and water: 0 now, through the same wet test; keep it in view after any planner
-    change.
-- LOW (F3, 2026-12-03): desktop, player at the lake (0, -1850), camera yaw 0: the building nearest the camera differs
-  run to run with the same code, frozen clock and seeded Math.random (none, a brown block, a grey slab or a glass
-  tower: 1.2 M px between two runs). Likely street-tile load order. It makes before/after shots there unreliable;
-  compare two runs of one build first.
-- MEDIUM (F3, 2026-12-03): drop CPU copies of shared kit/asset geometries in A1, up to −25 MB B (perf_heap
-  --atlas25d). At the A1 step 24.6 MB of attribute arrays stay on the CPU after every mesh is uploaded: the kit and
-  asset packs keep theirs for reuse (game/assets.js). Candidate too: the 2D map's own ~65 MB of heap stays resident
-  while A1 covers it.
-  Done (F3, 2026-12-04, wt/f3-kitgeo): measured at the A1 step, the kit packs hold only 4.6 MB (2.9 MB of it in the
-  scene); the 24.6 MB was the scene's own geo() arrays never drawn yet (building tiles' hidden levels, 21.5 MB). A1 now
-  runs world.uploadAll: ArrayBuffers −14 MB, B median 295.4 → 287.8, A1 GPU 48 → 67.
-  The kit keeps its copy: the 2.5D layer's renderer is disposed at A1's close, so the next one uploads from it.
-  The 2D map's river index (water.js riverIndex, 20 MB of JS heap) let go while covered changed nothing (B 286.2
-  without, 287.8 with): the true JS peak is not set during A1. Left as is.
-- Regress on game time (ci-speed, 2026-12-09; completed 2026-12-13): `210_camera3d`, `253_fun_defaults`, `256_fun_keys`, and `250_look3d` were moved onto stepped game time (`blur`, `G.update` at 30 Hz, `focus`), removing the wall-clock polling markers.
+- All earlier 2026-12-01..2026-12-09 handoff items (free orbit, parking occupancy, winter bàng, street-tile water asymmetry, stepped game-time regress, known failures = 0, and desktop-only budgets `B <= 3072 MB`, `GPU <= 2048 MB`) are landed on `main` (PRs `#181`–`#193`).
+- Recent 3D features landed in `#187`–`#193`: Asset Studio (`web/dev/assets.html`), `social/*` + `features/living.js` (NPC routines/personas, GTA combat & 115 ambulance revival, police wanted/pursuit, vehicle damage/fire/explosion & staged carjacking, co-op multiplayer sync), default `"real"` quality + auto-60fps DRS, and opt-in `?gpu=webgpu` renderer (`post_webgpu.js`).
+- Notes to keep in mind when editing 3D:
+  - `validate --no-sim` and full `validate_world` check all 65 scenes and `occupied === 0`.
+  - `perf_heap.py --desktop` uses PMTiles byte-range serving (`pipeline serve` or regress runner server; plain `http.server` hangs `--from-map`).
+  - **Open owner-reported polish items (queued next):**
+    - Traffic 4-wheelers (`sedan`/`suv`/`bus`) & pursuit trucks/ambulances need seated 3D drivers.
+    - Bicycle pedaling needs a real rotating crankset/pedals pivot and 2-bone analytical leg IK; walking legs need sagittal-plane pole IK without axial twist and realistic foot-lock speed caps.
+    - Melee punches/kicks/block/hit-react need full-body athletic weight transfer and footwork.
+    - Hospital revival at `HP = 0` must clear wanted stars and active pursuit units.
+    - Streets & signs: exact 1 m OSM geometry from `core/roads`, zero mid-block street-name plates, single-pole multi-board junctions, authentic QCVN 41:2019 sizes & red-white striped poles, clear Dinh Độc Lập front orientation.
+    - Proportions & visuals: realistic car heights (~1.48 m sedan, ~1.74 m SUV), urban tree heights, building bays, soft volumetric-style clouds (`vfxClouds`), soft billboard smoke/flame sprites (`fx3d`), lush foliage/grass, and separated `/travel` 3D route.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park

@@ -26,9 +26,7 @@ main").
 
 ## Gates this loop added (keep them green)
 regress 210–214 (`REGRESS_FILES=210_loop2d,211,212,213,214`: the 2D loop's checks by theme, each with its models
-variants, and the rules-2D battery in models mode). A new check goes into the file of its theme (210 coast and border,
-211 life, 212 city art, 213 water), or into a new numbered file for a new theme; each file ends with
-`CHECKS += models_variants(CHECKS)`, so a "rules 2D" check runs in sprites and models mode:
+variants, and the rules-2D battery in models mode), plus `240_ants`, `240_squares2d`, `245_lakes2d`, `250_zoom2d`, `251_zoomfast`, and `261_night_models2d` (`CHECK_SCOPE` `"2d"` / `"both"` in `tools/regress/runner.py`). All 2D motion/living checks pin `Date.now` via `DAY` or `RUN_CLOCK` (`tests/test_regress_clock.py`). Each rules-2D theme file ends with `CHECKS += models_variants(CHECKS)`, so checks run in both sprites and models mode:
 - habitatOk ≤ 1% outside city tiles, city-tile share ≤ 13%
 - crowd per 32 px cell
 - offRoad of regional cyclos
@@ -46,43 +44,5 @@ variants, and the rules-2D battery in models mode). A new check goes into the fi
 Kinematics ratchets in core/rules/kinematics.test.mjs: hard stops < 1.0 and jumps < 0.25 per 1000 samples.
 Sim: overlap, wrongWay and redRun stay 0 in `validate_world`; stuck within noise of main.
 
-## Backlog in priority order (owner reports, 2026-12-01; screenshots were in the owner's chat)
-1. **Small figures keep their size during a scroll** (e.g. the "đưa đón học sinh" school-run activity), then snap on
-   release. Every figure, activities included, must follow the size law frame by frame during wheel and pinch.
-2. **Sliding while scrolling.** Add two probe metrics during wheel and pinch, in both modes:
-   - anchorDrift: the px distance between a figure's ground anchor and where the base map shows that point. Target
-     ≤ 1 px.
-   - setChurn: the share of figures appearing or disappearing per wheel step, per layer (people/life2d, country plan,
-     twofive, regions glyphs, street things, hexlife). It must be small and monotone: zooming in only adds.
-
-   Fix with one shared transform for all layers during a gesture, and a stable, monotone selection per layer.
-3. **Density by data.** Côn Đảo (about 10k residents) shows hundreds of figures. Life density must follow population
-   and land use per area. Shadows must be bounded by true height and sun angle.
-4. **Waterways too dense.** Mekong and HCM outskirts at village zoom show every ditch and drain as a 3 px blue line.
-   - Width comes from class plus the OSM width tag (river > canal > stream > ditch/drain).
-   - Each class has its own zoom range: ditches only at street zoom, small canals from village zoom.
-   - Small classes get a lighter colour and a thinner line.
-   - Waterways go under roads.
-
-   Gate: waterway stroke coverage ≤ 8% of the view at Cần Thơ and Long An, L4/L5.
-5. **Static crowds.** People at markets and activity places stand frozen in rings and overlap. Fix in core/life,
-   which is shared with 3D:
-   - seeded milling between stalls, entrances and seats;
-   - catalog walker speeds;
-   - no overlaps;
-   - crowd size by place type and hour.
-
-   Gates at Cần Thơ and Hà Nội L4/L5:
-   - ≥ 60% of place-bound figures move within 5 s;
-   - 0 overlapping person pairs;
-   - a ring/regularity metric stays under a bound.
-6. **M4: Sông Hậu drawn twice at Cần Thơ** (#at=4098.7,7635.8,40).
-   - The river is one ribbon in two colours: the scene square's veil recolours part of it.
-   - River labels sit on a mismatched patch of water colour.
-   - The rule: one river reads as one colour and one edge across the square's boundary.
-7. **L3**: a dead-end road cap near the Cambodian border (#at=4287,7050,40).
-8. When the 2.5D atlas (ext/atlas25d) lands, extend sweep2d to zoom 160 and add a pass with the tilt forced on.
-9. Structural, tracked in BACKLOG.md W1: the painted fallbacks and kind lists in the 2D renderers.
-
-## Handoff from the previous loop session
-See the "loop2d" section of [BACKLOG.md](BACKLOG.md) for the branch state at handoff.
+## Historical notes & resolved items
+Items 1–8 from the 2026-12-01 backlog (scroll size law, anchorDrift / setChurn, density by data, waterways styling & 8% gate, active crowds in `core/life`, Sông Hậu veil, L3 road clip, 2.5D atlas `ext/atlas25d`, `motion2d` clock pinning, and `known_failures.txt` cleared to 0) have been landed on `main`; see [BACKLOG.md](BACKLOG.md) `"loop2d"` for the few remaining low/medium map observations and [DECISIONS.md](../DECISIONS.md) (paused unless explicitly started by owner).

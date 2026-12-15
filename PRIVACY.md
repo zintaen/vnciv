@@ -19,7 +19,7 @@ issue.
   - no IP address and no user agent is stored (only the browser family). For rate limiting, requests are counted per
     salted hash of the IP and the day; those rows are deleted after 2 days. Error and event rows are kept.
   - nothing is sent when the browser has **Do Not Track** or **Global Privacy Control** on, or on localhost.
-- **Performance telemetry**: _pending; this line will describe it if and when it ships._
+- **Performance telemetry** (`web/js/app/perf.js` → `worker/perf.js`, `worker/migrations/0003_perf.sql`): anonymized coarse performance buckets (`POST /api/perf`) sent at session end; no personal identifiers.
 - **Contact form** (Author dialog; `web/js/app/contact.js` → `supabase/functions/vnciv-contact`,
   `supabase/migrations/20261128120000_contact.sql`): stores the name (optional), email and message you send, the
   language, the page URL, your browser's user agent and a salted hash of your IP (never the raw IP), and e-mails the
@@ -53,10 +53,7 @@ scene last arrived in and its time, and one row per scored item per week with th
 older than 12 weeks are deleted daily. The weekly board (`/api/game/board`) is public and shows display name, home
 province and points of the top 20.
 
-**Online presence** (`worker/presence.js`, Cloudflare Durable Objects): while you are connected, other players within
-about 400 m see your display name, home province, avatar and movements; there is no chat, only preset greetings and
-emotes. The connection holds your IP address in memory to cap connections per address; nothing is kept after you
-leave. The public count (`/api/presence/count`) is numbers per room and per home province only.
+- **Online presence** (`worker/presence.js`, Cloudflare Durable Objects): while you are connected, other players in your area see your display name, home province, avatar, movements, vehicle/combat/living-world state, and signed-in player chat (`worker/chat.js`, room-wide or `/` within 30 m). The connection holds your IP address in memory to cap connections per address; nothing is kept after you leave. The public count (`/api/presence/count`) is numbers per room and per home province only.
 
 **Co-op parties** (`worker/party.js`): members see each other's name, home province, avatar and scene while the party
 exists; nothing is stored. (The page no longer offers parties since 8 December 2026.)

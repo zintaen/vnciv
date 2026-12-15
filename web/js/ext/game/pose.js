@@ -766,6 +766,9 @@ export function playerLayer(c, rig) {
   let idleT = 0, livClock = 0;
   const held = () => lock.L.p || lock.R.p || lock.L.off.lengthSq() + lock.R.off.lengthSq() > 1e-8;
   const fn = (ch, dt = st.dt) => {
+    const fg = st.footGround, lt = st.lookTarget;
+    st.footGround = null;
+    st.lookTarget = null;
     const stepDt = Math.max(0, dt || 0);
     livClock += stepDt;
     const liv = st.living;
@@ -779,71 +782,6 @@ export function playerLayer(c, rig) {
     s.lift += ((gait && !st.wall ? lerpT(LIFT, st.v) : 0) - s.lift) * kSlow;
     s.crouch += ((gait ? st.crouch : 0) - s.crouch) * kSlow;
     s.roll += (st.wall * WALL_ROLL - s.roll) * kSlow;
-    const wantSlopeIk = !!(gait && st.footGround && !flags.falling && !flags.getup && !s.footDownW && st.v < 2.2);
-    const wantLook = !!(st.lookTarget || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
-    if (!hasLiv && !wantSlopeIk && !wantLook && Math.abs(s.ikDrop) < 1e-4 && Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) < 1e-3 && !(gait && !st.wall && st.v > 0.05) && !held()) {
-      o.updateMatrixWorld(true);
-      o.getWorldPosition(lastRoot);
-      lock.L.release = lock.R.release = false;
-      return;
-    }
-    const hips = bone("hips"), spine = bone("spine"), head = bone("head");
-    if (!hips || !spine) return;
-    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
-    const boneList = hasLiv ? BASE_BONES : BASE_BONES.slice(0, 9);
-    for (const n of boneList) if (bone(n)) keep(bone(n));
-    if (needsFingers) for (const n of HAND_BONES) if (bone(n)) keep(bone(n));
-    o.updateMatrixWorld(true);
-    const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
-    const root = o.getWorldPosition(_w), rootX = root.x, rootY = root.y, rootZ = root.z;
-    const jumpCap = Math.max(1.5, st.v * Math.max(stepDt, 0.05) * 2.5 + 1.0) * scale;
-    const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
-    lastRoot.set(rootX, rootY, rootZ);
-    const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
-    const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
-    for (const l of legs) {
-      l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
-      const m = l.m, down = locking && !idleStop && l.A.y <= ground;
-      if (jumped || flags.falling || flags.getup) {
-        m.p = null; m.off.set(0, 0, 0); m.release = false;
-      } else if (m.p) {
-        const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
-        if (d > maxStretch || (idleT > 0.3 && d > idleReach) || idleStop) {
-          const releaseReach = idleStop ? 0.12 * scale : idleReach;
-          const cl = d > releaseReach ? releaseReach / d : 1;
-          m.off.set(dx * cl, 0, dz * cl);
-          m.p = null;
-          m.release = true;
-        } else if (!down) {
-          m.off.set(dx, 0, dz);
-          m.p = null;
-        }
-      }
-      else if (!m.p) m.off.multiplyScalar(fade);
-      if (down && !m.p && (!m.release || m.off.lengthSq() <= settleSq)) {
-        m.p = l.A.clone().add(m.off);
-        m.off.set(0, 0, 0);
-        m.release = false;
-      }
-      l.T = m.p ? new Vector3(m.p.x, l.A.y, m.p.z) : l.A.clone().add(m.off);
-    }
-    let dy = 0;
-    if (s.lift > 1e-3 && gait && s.fallW < 0.1 && !flags.getup) {
-      const hy = (hips.getWorldPosition(_p).y - o.getWorldPosition(_w).y) / scale;
-      dy = Math.max(0, idleHip - hy) * s.lift * scale;
-      const R = (rig.leg[0] + rig.leg[1]) * scale * 0.98;
-      for (const l of legs) {
-        if (l.A.y > ground) continue;
-        const P = l.t.getWorldPosition(_p), dxz = Math.hypot(P.x - l.T.x, P.z - l.T.z);
-        dy = Math.min(dy, Math.max(0, Math.sqrt(Math.max(0, R * R - dxz * dxz)) - (P.y - l.T.y)));
-      }
-    }
-    dy -= s.crouch * CROUCH.drop * scale;
-    const hipsParentY = hips.parent.getWorldScale(_v).y;
-    if (dy && !flags.falling && !flags.getup) { hips.position.y += dy / hipsParentY; o.updateMatrixWorld(true); }
-    if (s.roll) { hips.quaternion.premultiply(_q.setFromAxisAngle(AZ, s.roll)); o.updateMatrixWorld(true); }
-    const lean = s.lean + s.crouch * CROUCH.lean;
-    if (lean && s.fallW < 0.2 && !flags.getup) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
     const kickActive = punching && ((liv.punchStep | 0) === 2);
     const stoolActive = s.actW > 0.05 && s.lastAct === "sit_stool";
     const hijackLegs = flags.hijacking && (
@@ -852,39 +790,112 @@ export function playerLayer(c, rig) {
       liv.hijackPhase === "pull_bike" || liv.hijackPhase === "pull_car"
     );
     const skipLegIk = pedaling || kickActive || stoolActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || hijackLegs;
-    if (!skipLegIk && !st.pose) for (const l of legs) {
-      if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
+    const wantSlopeIk = !!(gait && fg && !skipLegIk && !flags.falling && Math.abs(st.v) < 0.35);
+    const wantLook = !!(lt || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
+    const runBase = !!(hasLiv || Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) >= 1e-3 || (gait && !st.wall && st.v > 0.05) || held());
+    if (!runBase && !wantSlopeIk && !wantLook) {
+      s.ikDrop = 0;
       o.updateMatrixWorld(true);
-      const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
-      const a = K.distanceTo(P), b = A.distanceTo(K), L = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, l.T.distanceTo(P)));
-      const now = _v.subVectors(P, K).angleTo(_w.subVectors(A, K)), want = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - L * L) / (2 * a * b))));
-      const hinge = _w.copy(AX).applyQuaternion(l.t.getWorldQuaternion(_q));
-      turnW(l.s, _q2.setFromAxisAngle(hinge, now - want).clone());
-      o.updateMatrixWorld(true);
-      l.f.getWorldPosition(A);
-      turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(l.T, P).normalize()).clone());
-      o.updateMatrixWorld(true);
-      l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(l.Q));
+      o.getWorldPosition(lastRoot);
+      lock.L.release = lock.R.release = false;
+      return;
     }
-
-    let slopeIk = null;
-    if (wantSlopeIk && legs.length >= 2) {
-      const fL0 = bone("foot_L")?.getWorldPosition(_p), hL = fL0 ? st.footGround(fL0.x, fL0.z) : rootY;
-      const fR0 = bone("foot_R")?.getWorldPosition(_k), hR = fR0 ? st.footGround(fR0.x, fR0.z) : rootY;
-      slopeIk = footSlopeOffset(hL, hR, rootY, scale, rig.leg[0], rig.leg[1]);
-      if (slopeIk.active) {
+    const hips = bone("hips"), spine = bone("spine"), head = bone("head");
+    if (!hips || !spine) return;
+    o.updateMatrixWorld(true);
+    const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
+    const root = o.getWorldPosition(_w), rootX = root.x, rootY = root.y, rootZ = root.z;
+    const probeSlope = () => {
+      if (!wantSlopeIk || legs.length < 2) { s.ikDrop = 0; return null; }
+      const fL0 = bone("foot_L")?.getWorldPosition(_p), hL = fL0 ? fg(fL0.x, fL0.z) : rootY;
+      const fR0 = bone("foot_R")?.getWorldPosition(_k), hR = fR0 ? fg(fR0.x, fR0.z) : rootY;
+      const res = footSlopeOffset(hL, hR, rootY, scale, rig.leg[0], rig.leg[1]);
+      if (res.active) {
         const kIk = stepDt > 0 ? 1 - Math.exp(-stepDt / 0.09) : 1;
-        s.ikDrop += (slopeIk.hipDrop - s.ikDrop) * kIk;
-        slopeIk.hL = hL; slopeIk.hR = hR;
+        s.ikDrop += (res.hipDrop - s.ikDrop) * kIk;
+        res.hL = hL; res.hR = hR;
       } else {
         s.ikDrop = 0;
       }
-    } else if (!wantSlopeIk) {
-      s.ikDrop = 0;
-    }
-    if (!hasLiv && !slopeIk?.active && !wantLook && Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) < 1e-3 && !(gait && !st.wall && st.v > 0.05) && !held()) {
-      o.updateMatrixWorld(true);
+      return res;
+    };
+    let slopeIk = !runBase ? probeSlope() : null;
+    if (!runBase && !slopeIk?.active && !wantLook) {
+      lastRoot.set(rootX, rootY, rootZ);
+      lock.L.release = lock.R.release = false;
       return;
+    }
+    const undo = (ch.undo = []), keep = (b) => undo.push([b, b.quaternion.clone(), b === hips ? b.position.y : null]);
+    const boneList = hasLiv ? BASE_BONES : BASE_BONES.slice(0, 9);
+    for (const n of boneList) if (bone(n)) keep(bone(n));
+    if (needsFingers) for (const n of HAND_BONES) if (bone(n)) keep(bone(n));
+    const hipsParentY = hips.parent.getWorldScale(_v).y;
+    if (runBase) {
+      const jumpCap = Math.max(1.5, st.v * Math.max(stepDt, 0.05) * 2.5 + 1.0) * scale;
+      const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
+      lastRoot.set(rootX, rootY, rootZ);
+      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
+      const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
+      for (const l of legs) {
+        l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
+        const m = l.m, down = locking && !idleStop && l.A.y <= ground;
+        if (jumped || flags.falling || flags.getup) {
+          m.p = null; m.off.set(0, 0, 0); m.release = false;
+        } else if (m.p) {
+          const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
+          if (d > maxStretch || (idleT > 0.3 && d > idleReach) || idleStop) {
+            const releaseReach = idleStop ? 0.12 * scale : idleReach;
+            const cl = d > releaseReach ? releaseReach / d : 1;
+            m.off.set(dx * cl, 0, dz * cl);
+            m.p = null;
+            m.release = true;
+          } else if (!down) {
+            m.off.set(dx, 0, dz);
+            m.p = null;
+          }
+        }
+        else if (!m.p) m.off.multiplyScalar(fade);
+        if (down && !m.p && (!m.release || m.off.lengthSq() <= settleSq)) {
+          m.p = l.A.clone().add(m.off);
+          m.off.set(0, 0, 0);
+          m.release = false;
+        }
+        l.T = m.p ? new Vector3(m.p.x, l.A.y, m.p.z) : l.A.clone().add(m.off);
+      }
+      let dy = 0;
+      if (s.lift > 1e-3 && gait && s.fallW < 0.1 && !flags.getup) {
+        const hy = (hips.getWorldPosition(_p).y - o.getWorldPosition(_w).y) / scale;
+        dy = Math.max(0, idleHip - hy) * s.lift * scale;
+        const R = (rig.leg[0] + rig.leg[1]) * scale * 0.98;
+        for (const l of legs) {
+          if (l.A.y > ground) continue;
+          const P = l.t.getWorldPosition(_p), dxz = Math.hypot(P.x - l.T.x, P.z - l.T.z);
+          dy = Math.min(dy, Math.max(0, Math.sqrt(Math.max(0, R * R - dxz * dxz)) - (P.y - l.T.y)));
+        }
+      }
+      dy -= s.crouch * CROUCH.drop * scale;
+      if (dy && !flags.falling && !flags.getup) { hips.position.y += dy / hipsParentY; o.updateMatrixWorld(true); }
+      if (s.roll) { hips.quaternion.premultiply(_q.setFromAxisAngle(AZ, s.roll)); o.updateMatrixWorld(true); }
+      const lean = s.lean + s.crouch * CROUCH.lean;
+      if (lean && s.fallW < 0.2 && !flags.getup) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
+      if (!skipLegIk && !st.pose) for (const l of legs) {
+        if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
+        o.updateMatrixWorld(true);
+        const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
+        const a = K.distanceTo(P), b = A.distanceTo(K), L = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, l.T.distanceTo(P)));
+        const now = _v.subVectors(P, K).angleTo(_w.subVectors(A, K)), want = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - L * L) / (2 * a * b))));
+        const hinge = _w.copy(AX).applyQuaternion(l.t.getWorldQuaternion(_q));
+        turnW(l.s, _q2.setFromAxisAngle(hinge, now - want).clone());
+        o.updateMatrixWorld(true);
+        l.f.getWorldPosition(A);
+        turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(l.T, P).normalize()).clone());
+        o.updateMatrixWorld(true);
+        l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(l.Q));
+      }
+      slopeIk = probeSlope();
+    } else {
+      lastRoot.set(rootX, rootY, rootZ);
+      lock.L.release = lock.R.release = false;
     }
     if (!skipLegIk && slopeIk?.active && legs.length >= 2) {
       if (s.ikDrop > 1e-4 && !flags.falling && !flags.getup) {
@@ -893,10 +904,14 @@ export function playerLayer(c, rig) {
       }
       const hs = [slopeIk.hL, slopeIk.hR];
       for (let i = 0; i < 2 && i < legs.length; i++) {
-        const l = legs[i], tgY = hs[i] + rig.ankle * scale;
+        const l = legs[i], dh = Math.max(-0.22 * scale, Math.min(0.22 * scale, hs[i] - rootY));
         const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
+        const origX = A.x, origY = A.y, origZ = A.z;
+        if (Math.abs(dh) < 0.015 * scale || origY > rootY + (rig.ankle + 0.08) * scale) continue;
+        const footQ = l.f.getWorldQuaternion(_q3);
+        const tgY = origY + dh;
         const aLen = K.distanceTo(P), bLen = A.distanceTo(K);
-        const T = _w.set(A.x, tgY, A.z);
+        const T = _w.set(origX, tgY, origZ);
         const L = Math.min(aLen + bLen - 1e-4, Math.max(Math.abs(aLen - bLen) + 1e-4, T.distanceTo(P)));
         const curA = _v.subVectors(P, K).angleTo(_w.subVectors(A, K));
         const wantA = Math.acos(Math.max(-1, Math.min(1, (aLen * aLen + bLen * bLen - L * L) / (2 * aLen * bLen))));
@@ -904,15 +919,16 @@ export function playerLayer(c, rig) {
         turnW(l.s, _q2.setFromAxisAngle(hinge, curA - wantA).clone());
         o.updateMatrixWorld(true);
         l.f.getWorldPosition(A);
-        turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.set(A.x, tgY, A.z).sub(P).normalize()).clone());
+        turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.set(origX, tgY, origZ).sub(P).normalize()).clone());
         o.updateMatrixWorld(true);
+        l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(footQ));
       }
     }
     if (hasLiv) {
       applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags, livClock);
     }
     if (wantLook && !flags.falling && !flags.getup) {
-      applyHeadLookAt(head, spine, st.lookTarget || liv?.lookTarget || null, o, o.rotation.y, stepDt, s);
+      applyHeadLookAt(head, spine, lt || liv?.lookTarget || null, o, o.rotation.y, stepDt, s);
     }
   };
   fn.st = st; fn.s = s;
@@ -926,11 +942,13 @@ export function npcLayer(c, rig) {
   const st = { pose: null, dt: 0, living: null, lookTarget: null };
   let livClock = 0;
   const fn = (ch, dt = st.dt) => {
+    const lt = st.lookTarget;
+    st.lookTarget = null;
     const stepDt = Math.max(0, dt || 0);
     livClock += stepDt;
     const liv = st.living;
     const flags = updateLivingState(s, liv, st, stepDt);
-    const wantLook = !!(st.lookTarget || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
+    const wantLook = !!(lt || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
     if (!flags.hasLiv && !wantLook) return;
     const hips = bone("hips"), spine = bone("spine"), head = bone("head");
     if (!hips || !spine) return;
@@ -942,7 +960,7 @@ export function npcLayer(c, rig) {
     const hipsParentY = hips.parent.getWorldScale(_w).y;
     if (flags.hasLiv) applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags, livClock);
     if (wantLook && !flags.falling && !flags.getup) {
-      applyHeadLookAt(head, spine, st.lookTarget || liv?.lookTarget || null, o, o.rotation.y, stepDt, s);
+      applyHeadLookAt(head, spine, lt || liv?.lookTarget || null, o, o.rotation.y, stepDt, s);
     }
   };
   fn.st = st; fn.s = s;

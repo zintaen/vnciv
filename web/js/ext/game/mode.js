@@ -33,6 +33,7 @@ import { entryOf, keyOf, keyName } from "./keys.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
 import { isSoftwareGpu, rendererName } from "./look/tier.js";
+import { mapillaryCreditHtml } from "./world/mapillary.js";
 import { createDrs } from "./drs.js";
 import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 const EYE = 1.6, SHOULDER = 0.7; // first person's eye height and the over-the-shoulder offset (m)
@@ -304,8 +305,9 @@ class Session {
     await idleTurn();
     if (S !== this) return false;
     this.C = C; this.cityId = id;
+    this._mlyCredit = false; this._streamAttr = null;
     let lifeMod = null, lifeVm = null;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
@@ -313,7 +315,7 @@ class Session {
     this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     this._syncDrs();
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this), onMapillary: this.onMapillary.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; this._syncDrs(); }
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -342,17 +344,15 @@ class Session {
     this.hooks("entered", id); // (features/hud.js)
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
-    // the corner credit (as the reference's one plain line; ODbL needs it) and, for Hoàng Sa, the sovereignty note
-    // the view's one faint credit line (owner 2026-12-08): "© OpenStreetMap contributors · Sources"; Sources opens the
-    // small glass list of every source (the licences: the attributions one tap away). Hoàng Sa's note leads the line.
-    const osm = t("© {osm} contributors", { osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }); // (our own dictionary: no user text)
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + `${osm} · <button type="button" class="gm-notesrc" aria-expanded="false" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
-    const list = this.$(".gm-srclist"), src = [`${osm} (ODbL)`, "GHSL (European Commission, JRC)"];
-    if (C.buildings_ms?.length || this.stream?.detail) src.push("Microsoft Global ML Building Footprints (ODbL)", "Google Open Buildings (ODbL)"); // (C14, osmfull: the street tiles' sources too)
-    if (this.stream?.detail?.stats?.sources?.includes("mapillary_points")) src.push("Mapillary (CC BY-SA 4.0)");
-    list.id = "gm-srclist"; list.hidden = true;
-    list.innerHTML = `<h3>${esc(t("Sources"))}</h3><ul>${src.map((x) => `<li>${x}</li>`).join("")}</ul>`;
-    this.stream.attribution.then((attr) => { if (attr && this.C === C) list.querySelector("ul").insertAdjacentHTML("beforeend", `<li>${esc(attr.slice(Math.max(0, attr.indexOf("produced using"))))}</li>`); });
+    this._mlyCredit ||= !!(this.world?.stats?.signs?.mapillary);
+    this.$(".gm-srclist").hidden = true;
+    this.renderCredits(C);
+    this.stream.attribution.then((attr) => {
+      if (attr && this.C === C) {
+        this._streamAttr = attr.slice(Math.max(0, attr.indexOf("produced using")));
+        this.renderCredits(C);
+      }
+    });
     this.setDay();
     this.resize();
     this.update(0, performance.now() / 1000); // place the camera, then pre-warm PBR maps and compile shaders in slices
@@ -1242,6 +1242,30 @@ class Session {
   hud() { if (this.tab === "online" && this.panelOpen?.()) this.renderTab(); }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
+  onMapillary() {
+    if (!this.C || this._mlyCredit) return;
+    this._mlyCredit = true;
+    this.renderCredits(this.C);
+  }
+  renderCredits(C = this.C) {
+    if (!C) return;
+    // the corner credit (as the reference's one plain line; ODbL needs it) and, for Hoàng Sa, the sovereignty note
+    // the view's one faint credit line (owner 2026-12-08): "© OpenStreetMap contributors · Sources"; Sources opens the
+    // small glass list of every source (the licences: the attributions one tap away). Hoàng Sa's note leads the line.
+    const osm = t("© {osm} contributors", { osm: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }); // (our own dictionary: no user text)
+    const occ = !C.occupied_since && this._occ ? `<b class="gm-occ">${esc(this.occupiedNote(this._occ))} · </b>` : "";
+    const mly = this._mlyCredit ? ` · ${mapillaryCreditHtml(t, esc)}` : "";
+    const list = this.$(".gm-srclist");
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + occ + `${osm}${mly} · <button type="button" class="gm-notesrc" aria-expanded="${String(!list?.hidden)}" aria-controls="gm-srclist">${esc(t("Sources"))}</button>`;
+    const src = [`${osm} (ODbL)`, "GHSL (European Commission, JRC)"];
+    if (C.buildings_ms?.length || this.stream?.detail) src.push("Microsoft Global ML Building Footprints (ODbL)", "Google Open Buildings (ODbL)"); // (C14, osmfull: the street tiles' sources too)
+    if (this._mlyCredit) {
+      src.push(`${mapillaryCreditHtml(t, esc)} (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a> · <a href="data/game/mapillary-signs.json" download>${esc(t("Download ODbL layer"))}</a>)`);
+    }
+    if (this._streamAttr) src.push(esc(this._streamAttr));
+    list.id = "gm-srclist";
+    list.innerHTML = `<h3>${esc(t("Sources"))}</h3><ul>${src.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  }
   /** The credit line's sources list: toggle, or on = true / false. → open */
   sources(on) {
     const l = this.$(".gm-srclist"), btn = this.$(".gm-notesrc");

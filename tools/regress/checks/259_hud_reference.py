@@ -15,7 +15,7 @@ _H = ("const G = __game, Q = (s) => document.querySelector(s), R = (e) => e.getB
 # The credit (owner 2026-12-08): one short faint line, "© OpenStreetMap contributors · Sources"; its Sources opens a small
 # glass list of every source (the licences: reachable in one tap), a tap elsewhere closes it.
 _CREDIT = (" const note = Q('.gm-note'), ns = getComputedStyle(note), sb = Q('.gm-notesrc'); sb?.click(); const lst = Q('.gm-srclist'), items = lst ? lst.querySelectorAll('li').length : 0, shown = seen(lst);"
-           " G.canvas.click(); const credit = [note.textContent.trim().length < 60, +ns.opacity < 0.7, /OpenStreetMap/.test(note.textContent), shown && items >= 2 && /OpenStreetMap/.test(lst.textContent), lst?.hidden === true];")
+           " G.canvas.click(); const credit = [note.textContent.trim().length < (note.querySelector('.mly-credit') ? 95 : 60), +ns.opacity < 0.7, /OpenStreetMap/.test(note.textContent), shown && items >= 2 && /OpenStreetMap/.test(lst.textContent), lst?.hidden === true];")
 # Desktop: the pill at the bottom left (18 px in, 32 px high, its Enter key), the panel in its place while open; the
 # minimap 18 px from the corner, the clock centred at the top; the prompt's key a plain letter, 62 px up; the settings'
 # title, its tabs on one line, the run key's chip "L Shift", the foot's caps pills (in Vietnamese, the default: none cut) with Resume across; the fun tab's

@@ -118,7 +118,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
   void main() {
     vec3 c = texture2D(tScene, vUv).rgb;
     vec2 e = 1.0 / res;
-    // high-contrast silhouette FXAA: tames isolated 1px aliased edges without blurring road/paving/facade textures
+    // high-contrast silhouette FXAA 3.11 edge-span search: tames silhouette aliasing cleanly without blurring street/facade grain
     {
       float lC = fxLuma(c);
       float lN = fxLuma(texture2D(tScene, vUv + vec2(0.0, e.y)).rgb);
@@ -128,7 +128,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
       float lMin = min(lC, min(min(lN, lS), min(lE, lW)));
       float lMax = max(lC, max(max(lN, lS), max(lE, lW)));
       float lRange = lMax - lMin;
-      if (lRange > max(0.075, lMax * 0.16)) {
+      if (lRange > max(0.06, lMax * 0.14)) {
         float lNW = fxLuma(texture2D(tScene, vUv + vec2(-e.x, e.y)).rgb);
         float lNE = fxLuma(texture2D(tScene, vUv + vec2(e.x, e.y)).rgb);
         float lSW = fxLuma(texture2D(tScene, vUv + vec2(-e.x, -e.y)).rgb);
@@ -137,11 +137,37 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
         float edgeH = abs(lNW + lNE - 2.0 * lN) + 2.0 * abs(lEW - 2.0 * lC) + abs(lSW + lSE - 2.0 * lS);
         float edgeV = abs(lNW + lSW - 2.0 * lW) + 2.0 * abs(lNS - 2.0 * lC) + abs(lNE + lSE - 2.0 * lE);
         bool isHoriz = edgeH >= edgeV;
-        float g1 = abs((isHoriz ? lN : lE) - lC), g2 = abs((isHoriz ? lS : lW) - lC);
-        vec2 off = isHoriz ? vec2(0.0, (g1 >= g2 ? 1.0 : -1.0) * e.y) : vec2((g1 >= g2 ? 1.0 : -1.0) * e.x, 0.0);
+        float lP1 = isHoriz ? lN : lE, lP2 = isHoriz ? lS : lW;
+        float g1 = abs(lP1 - lC), g2 = abs(lP2 - lC);
+        float stepSign = g1 >= g2 ? 1.0 : -1.0;
+        vec2 edgeN = isHoriz ? vec2(0.0, stepSign * e.y) : vec2(stepSign * e.x, 0.0);
+        vec2 edgeT = isHoriz ? vec2(e.x, 0.0) : vec2(0.0, e.y);
+        float lPerp = g1 >= g2 ? lP1 : lP2;
+        float lAvgEdge = 0.5 * (lC + lPerp), gradScaled = max(g1, g2) * 0.25;
+        vec2 uvMid = vUv + edgeN * 0.5;
+        float dNeg = 4.0, dPos = 4.0, endN = 0.0, endP = 0.0;
+        bool doneN = false, doneP = false;
+        for (int s = 0; s < 4; s++) {
+          float sp = s == 0 ? 1.0 : s == 1 ? 1.5 : s == 2 ? 2.0 : 4.0;
+          if (!doneN) {
+            endN = fxLuma(texture2D(tScene, uvMid - edgeT * sp).rgb) - lAvgEdge;
+            doneN = abs(endN) >= gradScaled;
+            if (doneN) dNeg = sp;
+          }
+          if (!doneP) {
+            endP = fxLuma(texture2D(tScene, uvMid + edgeT * sp).rgb) - lAvgEdge;
+            doneP = abs(endP) >= gradScaled;
+            if (doneP) dPos = sp;
+          }
+        }
+        bool isCenterNeg = (lC - lAvgEdge) < 0.0;
+        float dMin = min(dNeg, dPos), dSpan = max(dNeg + dPos, 1e-4);
+        bool goodSpan = (dNeg <= dPos ? (endN < 0.0) : (endP < 0.0)) != isCenterNeg;
+        float spanOffset = goodSpan ? (0.5 - dMin / dSpan) : 0.0;
         float lAvg = (2.0 * (lNS + lEW) + lNW + lNE + lSW + lSE) / 12.0;
-        float subpix = smoothstep(0.14, 1.0, clamp(abs(lAvg - lC) / max(lRange, 1e-4), 0.0, 1.0));
-        if (subpix > 0.01) c = mix(c, texture2D(tScene, vUv + off * (subpix * 0.75)).rgb, 0.68 * subpix);
+        float subpix = smoothstep(0.16, 1.0, clamp(abs(lAvg - lC) / max(lRange, 1e-4), 0.0, 1.0)) * 0.62;
+        float finalOff = max(spanOffset, subpix);
+        if (finalOff > 0.01) c = mix(c, texture2D(tScene, vUv + edgeN * finalOff).rgb, 0.78);
       }
     }
     float d0 = texture2D(tDepth, vUv).x;
@@ -331,6 +357,7 @@ export function postChain(renderer) {
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
   let thr = 2.05, aoOn = true, bloomK = 1, nf = 0, df = 0, aoW = 1, aoH = 1;
+  let drsScale = 1, lastSizeW = 0, lastSizeH = 0;
   return {
     /** The look (look/shade.js): ao on/off, dof strength, tilt = the miniature's top/bottom blur, bloom
      * scale, vignette. Values left out are kept. */
@@ -348,7 +375,8 @@ export function postChain(renderer) {
       sunSet = true;
     },
     setSize(w, h) {
-      const pr = renderer.getPixelRatio(), W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
+      if (w > 0 && h > 0) { lastSizeW = w; lastSizeH = h; }
+      const pr = renderer.getPixelRatio() * drsScale, W = Math.max(1, Math.round((lastSizeW || w) * pr)), H = Math.max(1, Math.round((lastSizeH || h) * pr));
       sceneRT.setSize(W, H);
       const s = (k) => [Math.max(1, Math.round(W / k)), Math.max(1, Math.round(H / k))];
       [aoW, aoH] = s(2);
@@ -454,6 +482,14 @@ export function postChain(renderer) {
         r.setRenderTarget?.(prevRT);
       }
     },
+    setDrs(s) {
+      const next = Math.max(0.5, Math.min(1, +s || 1));
+      if (Math.abs(next - drsScale) < 0.004) return false;
+      drsScale = next;
+      if (lastSizeW > 0 && lastSizeH > 0) this.setSize(lastSizeW, lastSizeH);
+      return true;
+    },
+    getDrs() { return drsScale; },
     dispose() { for (const x of [sceneRT, aoRT, aoRT2, h2, h4, b8, b16, b32, down, up, ao, aoBlur, comp, tri]) x?.dispose(); sceneRT.depthTexture.dispose(); },
   };
 }

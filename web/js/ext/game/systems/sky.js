@@ -93,18 +93,25 @@ register("scene", { id: "sky", order: 50, at: { update: 150 }, build(w) {
   // bikes and poles cast sharp shadows, mid for blocks, and the far one out to SUN_FAR for landmarks); the WebGPU path
   // keeps one directional box round the player
   const csm = !w.gpu, sun = csm ? new SunLight("#fff1d6", 2.4) : new DirectionalLight("#fff1d6", 2.4);
-  const SH = csm ? Math.round(SUN_FAR / 1.6) : 120; // (systems/kit.js inShadow: the casters within SH × 1.6 of the player)
+  const SH = csm ? Math.round(SUN_FAR / 1.6) : 65; // (systems/kit.js inShadow: the casters within SH × 1.6 of the player)
   if (csm) sun.target = new Object3D(); // (the player's spot, as the box's centre was: kit.js asks it)
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(csm ? 1024 : 2048, csm ? 1024 : 2048);
   if (csm) { sun.shadow.camera.near = 0.5; sun.shadow.camera.far = SUN_FAR; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.04; sun.shadow.radius = 1.5; }
-  else { Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; sun.shadow.radius = 3; }
+  else { Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 }); sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.12; sun.shadow.radius = 2; }
   scene.add(hemi, sun, sun.target);
   const dome = skyDome(), domeU = dome.material.uniforms; scene.add(dome); // (uniforms kept: gpu.js swaps the material)
-  const sunDir = new Vector3(0.4, 0.8, 0.3);
+  w.markRefl?.(hemi); w.markRefl?.(sun); w.markRefl?.(sun.target); w.markRefl?.(dome);
+  const sunDir = new Vector3(0.4, 0.8, 0.3), aimFwd = new Vector3();
   /** G5d: follow a point without re-planning the local life (a ride or a cruise far from the player's spot). */
   function aim(x, y, z) {
-    const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;
+    let ax = x, ay = y;
+    if (!csm && camera?.getWorldDirection) {
+      camera.getWorldDirection(aimFwd);
+      const fl = Math.hypot(aimFwd.x, aimFwd.z);
+      if (fl > 1e-3) { ax += (aimFwd.x / fl) * 26; ay -= (aimFwd.z / fl) * 26; }
+    }
+    const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(ax / tex) * tex, sz = Math.round(-ay / tex) * tex;
     sun.target.position.set(sx, z, sz);
     if (csm) sun.position.copy(sunDir); // (the cascaded sun is a direction; its cascades follow the camera)
     else sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);

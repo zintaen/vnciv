@@ -2,22 +2,120 @@
 // its own WebGL 2 backend where the browser has no WebGPU). The WebGL path's shader patches (onBeforeCompile) and GLSL
 // materials do not run there, so nodeify() rebuilds them as node materials (TSL) from the hints world.js / assets.js /
 // chars.js / lmdraw.js / ground.js / rain.js / mask.js leave in material.userData.gm.
-import { WebGPURenderer, MeshLambertNodeMaterial, MeshStandardNodeMaterial, MeshBasicNodeMaterial, LineBasicNodeMaterial, PointsNodeMaterial } from "../../vendor/three/three.webgpu.js";
+import { WebGPURenderer, PMREMGenerator, RenderPipeline, PostProcessing, RenderTarget, MeshLambertNodeMaterial, MeshStandardNodeMaterial, MeshBasicNodeMaterial, LineBasicNodeMaterial, PointsNodeMaterial } from "../../vendor/three/three.webgpu.js";
 import {
-  BufferAttribute, Color, DataArrayTexture, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, NearestFilter, RGBAFormat, UnsignedByteType,
+  AdditiveBlending, BufferAttribute, Color, DataArrayTexture, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, NearestFilter, RGBAFormat, UnsignedByteType,
 } from "../../vendor/three/three.module.js";
 import {
   Fn, If, OnObjectUpdate, abs, add, attribute, atan, batchIndirectIndex, bitAnd, bool, buffer, cameraPosition,
   cameraProjectionMatrix, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, distance, dot, exp, faceDirection, float,
   floor, fract, instanceColor, instanceIndex, instancedBufferAttribute, instancedDynamicBufferAttribute, int, interleavedGradientNoise, inversesqrt, ivec2, length,
   mat3, mat4, max, min, mix, mod, modelWorldMatrix, normalLocal, normalViewGeometry, normalWorldGeometry, normalize,
-  not, or, positionGeometry, positionLocal, positionWorld, pow, referenceAttribute, reflect, screenCoordinate, select, shiftRight, sin,
+  not, or, pass, positionGeometry, positionLocal, positionWorld, pow, referenceAttribute, reflect, renderOutput, screenCoordinate, screenUV, select, shiftRight, sin,
   smoothstep, sqrt, step, storage, texture, uniform, uniformArray, uv, varyingProperty, vec2, vec3, vec4, vertexColor,
 } from "../../vendor/three/three.tsl.js";
 import { KITC_M } from "./geom.js";
 import { SHORE } from "./world/materials.js";
 
-export { WebGPURenderer };
+export { WebGPURenderer, PMREMGenerator, RenderPipeline, PostProcessing, RenderTarget };
+
+const SOFT_WEBGPU_RE = /swiftshader|llvmpipe|softpipe|microsoft basic|warp/i;
+/** Detect whether a genuine hardware WebGPU adapter is available (`?gpu=auto` rejects fallback/software adapters). */
+export async function detectWebGpu() {
+  const gpuApi = globalThis.navigator?.gpu;
+  if (!gpuApi || typeof gpuApi.requestAdapter !== "function") return { ok: false, reason: "no-webgpu" };
+  try {
+    const adapter = await gpuApi.requestAdapter({ powerPreference: "high-performance" });
+    if (!adapter) return { ok: false, reason: "no-adapter" };
+    if (adapter.isFallbackAdapter) return { ok: false, reason: "fallback-adapter" };
+    const info = adapter.info || (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo().catch(() => ({})) : {}) || {};
+    const sig = `${info.vendor || ""} ${info.architecture || ""} ${info.device || ""} ${info.description || ""}`;
+    if (SOFT_WEBGPU_RE.test(sig)) return { ok: false, reason: "software-adapter", info };
+    return { ok: true, reason: "hardware", info };
+  } catch (e) {
+    return { ok: false, reason: e?.message || "probe-error" };
+  }
+}
+
+/** TSL post-processing chain for WebGPURenderer implementing the exact `postChain` API. */
+export function createGpuPostChain(renderer, scene, camera) {
+  let drsScale = 1, lastW = 0, lastH = 0, vig = 0.28, nf = 0, df = 0, pipeline = null, scenePass = null, broken = false;
+  const uBalance = uniform(new Color(1.03, 1.0, 0.96));
+  const uSat = uniform(1.12);
+  const uVig = uniform(vig);
+  const ensurePipeline = (sc, cam) => {
+    if (pipeline || broken) return pipeline;
+    try {
+      pipeline = new RenderPipeline(renderer);
+      pipeline.outputColorTransform = false;
+      scenePass = pass(sc, cam);
+      const src = scenePass.getTextureNode("output");
+      const outCol = Fn(() => {
+        const rgb = src.rgb.mul(uBalance);
+        const luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+        const satRgb = mix(vec3(luma), rgb, uSat);
+        const rad = length(screenUV.sub(0.5));
+        const vMask = float(1).sub(smoothstep(0.32, 0.95, rad).mul(uVig));
+        return vec4(max(satRgb.mul(vMask), vec3(0)), 1.0);
+      })();
+      pipeline.outputNode = renderOutput(outCol);
+    } catch {
+      broken = true;
+      pipeline = null;
+    }
+    return pipeline;
+  };
+  return {
+    setFx({ vignette } = {}) {
+      if (vignette != null) { vig = vignette; uVig.value = vignette; }
+    },
+    setSun(dir, upVal = 1, duskVal = null) {
+      if (duskVal != null) df = duskVal;
+      void dir; void upVal;
+    },
+    setNight(f, dusk = 0) {
+      nf = f; df = dusk;
+      uBalance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
+      uSat.value = 1.12 - f * 0.14 + dusk * 0.10;
+    },
+    setSize(w, h) {
+      if (w > 0 && h > 0) { lastW = w; lastH = h; }
+      scenePass?.setResolutionScale?.(drsScale);
+    },
+    setDrs(s) {
+      const next = Math.max(0.5, Math.min(1, +s || 1));
+      if (Math.abs(next - drsScale) < 0.004) return false;
+      drsScale = next;
+      scenePass?.setResolutionScale?.(drsScale);
+      if (lastW > 0 && lastH > 0) this.setSize(lastW, lastH);
+      return true;
+    },
+    getDrs() { return drsScale; },
+    render(sc, cam, focus, labels = true) {
+      cam.layers.set(0);
+      const p = ensurePipeline(sc, cam);
+      if (p && !broken) {
+        if (scenePass) { scenePass.scene = sc; scenePass.camera = cam; }
+        try { p.render(); } catch { broken = true; renderer.render(sc, cam); }
+      } else {
+        renderer.render(sc, cam);
+      }
+      if (labels) {
+        const ac = renderer.autoClear, bg = sc.background;
+        renderer.autoClear = false; sc.background = null;
+        cam.layers.set(1); renderer.render(sc, cam);
+        renderer.autoClear = ac; sc.background = bg;
+      }
+      cam.layers.enableAll();
+      void focus;
+    },
+    dispose() {
+      pipeline?.dispose?.();
+      pipeline = null;
+      scenePass = null;
+    },
+  };
+}
 
 const live = (get) => uniform(get()).onRenderUpdate(get);
 const mkTex = () => { const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, RGBAFormat, UnsignedByteType); t.needsUpdate = true; return t; };
@@ -298,6 +396,7 @@ function build(m, one = false) {
   if (g.kind === "vfx_smoke") return vfxSmoke(g);
   if (g.kind === "vfx_flag") return vfxFlag(g);
   if (g.kind === "vfx_lantern") return vfxLantern(g);
+  if (g.kind === "vfx_lamp_cone") return vfxLampCone(g);
   if (g.kind === "clutter_sign" || g.clutterSign || g.sign) return clutterSignMat(m);
   if (g.rain) return rainMat(m.uniforms);
   if (g.charImpostor) return charImpostorMat(m.uniforms);
@@ -951,9 +1050,11 @@ function build(m, one = false) {
       const fBw = select(hasDet, normalize(dp2.mul(duv1.x).sub(dp1.mul(duv2.x)).mul(sg).add(1e-9)), normalize(cross(Nw, fTw)));
 
       const rd = vec3(dot(Vw, fTw), dot(Vw, fBw), dot(Vw, Nw));
-      const cellUV = fract(uv().mul(8.0));
-      const roomId = floor(uv().mul(8.0)).add(floor(positionWorld.xz.mul(0.17)));
-      const rh = gmH(roomId), depth = float(0.55).add(rh.mul(0.35));
+      const isShop = float(1).sub(smoothstep(4.2, 4.8, positionWorld.y));
+      const rScale = mix(vec2(8.0, 8.0), vec2(5.5, 4.0), isShop);
+      const cellUV = fract(uv().mul(rScale));
+      const roomId = floor(uv().mul(rScale)).add(floor(positionWorld.xz.mul(0.17)));
+      const rh = gmH(roomId), rh2 = fract(rh.mul(4.3)), depth = float(0.55).add(rh.mul(0.35));
       const tx = select(rd.x.greaterThan(0), float(1), float(0)).sub(cellUV.x).div(select(rd.x.greaterThan(0), max(rd.x, 1e-4), min(rd.x, -1e-4)));
       const ty = select(rd.y.greaterThan(0), float(1), float(0)).sub(cellUV.y).div(select(rd.y.greaterThan(0), max(rd.y, 1e-4), min(rd.y, -1e-4)));
       const tz = depth.negate().div(min(rd.z, -1e-4));
@@ -962,18 +1063,23 @@ function build(m, one = false) {
       const hitBack = tz.lessThanEqual(tx).and(tz.lessThanEqual(ty));
       const hitCeil = not(hitBack).and(ty.lessThanEqual(tx)).and(rd.y.greaterThan(0));
       const hitFloor = not(hitBack).and(ty.lessThanEqual(tx)).and(rd.y.lessThanEqual(0));
-      const wallCol = mix(vec3(0.55, 0.50, 0.44), vec3(0.42, 0.48, 0.54), step(0.55, rh));
+      const aptWall = mix(mix(vec3(0.56, 0.50, 0.43), vec3(0.41, 0.48, 0.55), step(0.35, rh)), vec3(0.47, 0.54, 0.49), step(0.72, rh2));
+      const shopWall = mix(vec3(0.68, 0.54, 0.36), vec3(0.76, 0.62, 0.44), rh2);
+      const wallCol = mix(aptWall, shopWall, isShop);
+      const shopShelf = isShop.mul(step(hp.y, 0.38)).mul(step(0.14, hp.x)).mul(step(hp.x, 0.86));
+      const backCol = mix(wallCol.mul(float(0.72).add(smoothstep(0, 0.2, hp.y).mul(0.28))), vec3(0.36, 0.22, 0.14).mul(float(0.8).add(step(0.5, fract(hp.x.mul(8.0))).mul(0.35))), shopShelf.mul(0.72));
       const surfCol0 = select(
-        hitBack, wallCol.mul(float(0.72).add(smoothstep(0, 0.2, hp.y).mul(0.28))),
-        select(hitCeil, vec3(0.75, 0.72, 0.66), select(hitFloor, vec3(0.28, 0.23, 0.19), wallCol.mul(0.62))),
+        hitBack, backCol,
+        select(hitCeil, mix(vec3(0.75, 0.72, 0.66), vec3(0.86, 0.80, 0.68), isShop), select(hitFloor, mix(vec3(0.28, 0.23, 0.19), vec3(0.38, 0.32, 0.25), isShop), wallCol.mul(0.62))),
       );
-      const blind = step(0.35, fract(rh.mul(7.3))).mul(step(float(1).sub(float(0.18).add(fract(rh.mul(3.1)).mul(0.22))), hp.y));
-      const surfCol = mix(surfCol0, vec3(0.78, 0.72, 0.60), blind.mul(0.45));
+      const blind = step(0.35, fract(rh.mul(7.3))).mul(step(float(1).sub(float(0.18).add(fract(rh.mul(3.1)).mul(0.22))), hp.y)).mul(float(1).sub(isShop.mul(0.85)));
+      const blindCol = mix(vec3(0.78, 0.72, 0.60), vec3(0.84, 0.66, 0.58), step(0.5, fract(rh.mul(9.7))));
+      const surfCol = mix(surfCol0, blindCol, blind.mul(0.45));
       const cAO = smoothstep(0.0, 0.18, min(min(hp.x, float(1).sub(hp.x)), min(hp.y, float(1).sub(hp.y))).add(select(hitBack, 0.05, 0.12)));
       const atten = exp(tHit.mul(-0.85)).mul(float(0.55).add(cAO.mul(0.45)));
       const ndotv = clamp(rd.z.negate().div(max(length(rd), 1e-4)), 0, 1);
       const fresnel = pow(float(1).sub(ndotv), 3.0);
-      const roomC = mix(surfCol.mul(atten).mul(0.55), c.mul(0.85), fresnel);
+      const roomC = mix(surfCol.mul(atten).mul(mix(0.55, 0.65, isShop)), c.mul(0.85), fresnel);
       c.assign(mix(c, roomC, fWin.mul(0.82)));
       if (g.glassPbr) {
         const glOn = live(() => g.glassPbr.on.value), gUv = uv().mul(4.4);
@@ -1408,12 +1514,18 @@ function build(m, one = false) {
           const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
           const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(orm0.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
           sfW.assign(normalize(mix(sfW, sfN, sfPud.mul(0.88))));
+          const ripFade = smoothstep(65.0, 18.0, length(cameraPosition.sub(positionWorld)));
           const rq = positionWorld.xz.mul(1.45), ri = floor(rq), rf = fract(rq).sub(0.5);
           const rh = lmH(ri), rph = fract(uTm.mul(1.2).add(rh));
           const rdv = rf.sub(vec2(rh, fract(rh.mul(13.7))).sub(0.5).mul(0.5));
           const rd = length(rdv), rrad = rph.mul(0.44);
-          const rrng = sin(rd.sub(rrad).mul(42.0)).mul(exp(abs(rd.sub(rrad)).mul(-14.0))).mul(float(1).sub(rph)).mul(smoothstep(0.0, 0.06, rph)).mul(smoothstep(0.45, 0.08, rd)).mul(uRain).mul(sfPud);
-          const rg = rdv.div(max(rd, 1e-4)).mul(rrng).mul(0.25);
+          const rrng = sin(rd.sub(rrad).mul(42.0)).mul(exp(abs(rd.sub(rrad)).mul(-14.0))).mul(float(1).sub(rph)).mul(smoothstep(0.0, 0.06, rph)).mul(smoothstep(0.45, 0.08, rd));
+          const rq2 = positionWorld.xz.mul(2.35).add(vec2(3.7, 7.1)), ri2 = floor(rq2), rf2 = fract(rq2).sub(0.5);
+          const rh2 = lmH(ri2), rph2 = fract(uTm.mul(1.45).add(rh2));
+          const rdv2 = rf2.sub(vec2(rh2, fract(rh2.mul(17.3))).sub(0.5).mul(0.48));
+          const rd2 = length(rdv2), rrad2 = rph2.mul(0.42);
+          const rrng2 = sin(rd2.sub(rrad2).mul(38.0)).mul(exp(abs(rd2.sub(rrad2)).mul(-13.0))).mul(float(1).sub(rph2)).mul(smoothstep(0.0, 0.06, rph2)).mul(smoothstep(0.44, 0.08, rd2));
+          const rg = rdv.div(max(rd, 1e-4)).mul(rrng).mul(0.65).add(rdv2.div(max(rd2, 1e-4)).mul(rrng2).mul(0.45)).mul(0.25).mul(uRain).mul(sfPud).mul(ripFade);
           sfW.assign(normalize(sfW.add(vec3(rg.x, 0.0, rg.y))));
         }
         nView.assign(select(sfOn.greaterThan(0.5), sfW.transformNormalByViewMatrix(cameraViewMatrix), nView));
@@ -1560,7 +1672,9 @@ function build(m, one = false) {
           const fTw = select(hasDet, normalize(dp1.mul(duv2.y).sub(dp2.mul(duv1.y)).mul(sg).add(1e-9)), normalize(cross(vec3(0, 1, 0), Nw).add(1e-9)));
           const fBw = select(hasDet, normalize(dp2.mul(duv1.x).sub(dp1.mul(duv2.x)).mul(sg).add(1e-9)), normalize(cross(Nw, fTw)));
           const rd = vec3(dot(Vw, fTw), dot(Vw, fBw), dot(Vw, Nw));
-          const cellUV = fract(uv().mul(8.0)), roomId = floor(uv().mul(8.0)).add(floor(positionWorld.xz.mul(0.17)));
+          const isShop = float(1).sub(smoothstep(4.2, 4.8, positionWorld.y));
+          const rScale = mix(vec2(8.0, 8.0), vec2(5.5, 4.0), isShop);
+          const cellUV = fract(uv().mul(rScale)), roomId = floor(uv().mul(rScale)).add(floor(positionWorld.xz.mul(0.17)));
           const rh = gmH(roomId), depth = float(0.55).add(rh.mul(0.35));
           const tx = select(rd.x.greaterThan(0), float(1), float(0)).sub(cellUV.x).div(select(rd.x.greaterThan(0), max(rd.x, 1e-4), min(rd.x, -1e-4)));
           const ty = select(rd.y.greaterThan(0), float(1), float(0)).sub(cellUV.y).div(select(rd.y.greaterThan(0), max(rd.y, 1e-4), min(rd.y, -1e-4)));
@@ -1569,8 +1683,8 @@ function build(m, one = false) {
           const hitBack = tz.lessThanEqual(tx).and(tz.lessThanEqual(ty)), hitCeil = not(hitBack).and(ty.lessThanEqual(tx)).and(rd.y.greaterThan(0));
           const cAO = smoothstep(0.0, 0.18, min(min(hp.x, float(1).sub(hp.x)), min(hp.y, float(1).sub(hp.y))).add(select(hitBack, 0.05, 0.12)));
           const atten = exp(tHit.mul(-0.85)).mul(float(0.55).add(cAO.mul(0.45)));
-          const lamp = select(hitCeil, smoothstep(0.28, 0.12, length(hp.xz.sub(vec2(0.5, depth.mul(-0.5))))), float(0));
-          const fRoomGlow = float(0.38).add(atten.mul(0.62)).add(lamp.mul(1.15));
+          const lamp = select(hitCeil, smoothstep(mix(0.28, 0.38, isShop), 0.12, length(hp.xz.sub(vec2(0.5, depth.mul(-0.5))))), float(0));
+          const fRoomGlow = min(1.45, float(0.38).add(atten.mul(0.62)).add(lamp.mul(mix(0.95, 1.05, isShop))));
           em.addAssign(baseE.mul(mix(1.0, fRoomGlow, fWin)));
         } else {
           em.addAssign(baseE);
@@ -1634,7 +1748,7 @@ function build(m, one = false) {
       if (isStd && (g.people || g.char)) {
         const rim = pow(float(1).sub(abs(dot(normalize(cameraPosition.sub(positionWorld)), normalize(normalWorldGeometry)))), 2.5);
         const vc = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(0.8, 0.6, 0.5);
-        const skinGlow = vc.mul(vec3(0.07, 0.03, 0.022).add(vec3(0.14, 0.05, 0.035).mul(rim)));
+        const skinGlow = vc.mul(vec3(0.085, 0.036, 0.024).add(vec3(0.18, 0.065, 0.035).mul(float(0.35).add(rim.mul(0.65)))));
         em.addAssign(select(vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5)), skinGlow, vec3(0)));
       }
 
@@ -1788,8 +1902,21 @@ function water(u) {
     const sk1 = mix(sk0, mix(uSky, uSunC.mul(0.6).add(uMid.mul(0.4)), 0.35), wisp.mul(0.14).mul(float(1).sub(glow.mul(0.7))));
     const band = smoothstep(0.08, 0.42, dry).mul(float(1).sub(smoothstep(0.5, 0.62, dry))).mul(open);
     const ng = smoothstep(0.45, 1.0, glow);
-    const sk = mix(sk1, uniform(u.refl.value), band.mul(0.75)).mul(float(1).sub(ng.mul(0.52)));
-    c = mix(c, sk, clamp(float(0.14).add(fr.mul(0.62)).add(band.mul(0.25)), 0, 0.94));
+    const skBase = mix(sk1, uniform(u.refl.value), band.mul(0.75)).mul(float(1).sub(ng.mul(0.52)));
+    const uReflOn = live(() => u.uReflOn?.value ?? 0);
+    const uReflMat = u.uReflMat ? live(() => u.uReflMat.value) : null;
+    const reflTex = u.uReflTex ? texHandle(() => u.uReflTex.value, "waterRefl", "2d") : null;
+    let sk = skBase, reflW = clamp(float(0.14).add(fr.mul(0.62)).add(band.mul(0.25)), 0, 0.94);
+    if (uReflMat && reflTex) {
+      const rc = uReflMat.mul(vec4(positionWorld, 1.0));
+      const ruv = rc.xy.div(max(rc.w, 1e-4)).mul(0.5).add(0.5).add(n.xz.mul(fade.mul(0.042)));
+      const inBounds = rc.w.greaterThan(0.01).and(ruv.x.greaterThan(0.002)).and(ruv.x.lessThan(0.998)).and(ruv.y.greaterThan(0.002)).and(ruv.y.lessThan(0.998));
+      const plan = reflTex.sample(clamp(ruv, 0.004, 0.996)).rgb;
+      const skPlan = mix(sk1, plan, 0.86);
+      sk = select(uReflOn.greaterThan(0.5).and(inBounds), skPlan, skBase);
+      reflW = select(uReflOn.greaterThan(0.5), clamp(float(0.18).add(fr.mul(0.74)), 0, 0.95), reflW);
+    }
+    c = mix(c, sk, reflW);
     c = mix(c, vec3(0.86, 0.9, 0.86).mul(float(1).sub(ng.mul(0.85))), smoothstep(0.47, 0.56, dry).mul(0.35).mul(open));
     const sdot = max(dot(r, normalize(uniform(u.sun.value))), 0);
     c = c.add(vec3(uSunC).mul(pow(sdot, 90.0).mul(1.8).add(pow(sdot, 14.0).mul(0.22))));
@@ -1930,6 +2057,28 @@ function vfxLantern(g) {
     const ribs = float(0.86).add(sin(vUv.y.mul(28.0)).mul(0.14));
     const cap = step(0.14, vUv.y).mul(float(1).sub(step(0.86, vUv.y)));
     return vCol.mul(ribs).mul(mix(0.35, 1.0, cap)).mul(float(0.45).add(uLamps.mul(1.85))).mul(mix(0.25, 1.0, cap));
+  })();
+  return m;
+}
+
+function vfxLampCone(g) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2, fog: false });
+  const uLit = live(() => g.uLit?.value ?? 0), uRain = live(() => g.uRain?.value ?? 0);
+  const vY = varyingProperty("float", "vLcY");
+  const origSetup = m.setupPosition.bind(m);
+  m.setupPosition = function (builder) {
+    vY.assign(clamp(positionGeometry.y.add(3.3).div(6.6), 0.0, 1.0));
+    return origSetup(builder);
+  };
+  m.colorNode = Fn(() => vec3(1.0, 0.80, 0.48))();
+  m.opacityNode = Fn(() => {
+    const V = normalize(cameraPosition.sub(positionWorld));
+    const N = normalize(normalWorldGeometry);
+    const nv = abs(dot(N, V));
+    const edge = pow(clamp(nv, 0.0, 1.0), 1.65);
+    const vert = smoothstep(0.0, 0.55, vY).mul(smoothstep(1.0, 0.78, vY));
+    const distFade = float(1.0).sub(smoothstep(55.0, 95.0, length(cameraPosition.sub(positionWorld))));
+    return min(0.28, edge.mul(vert).mul(distFade).mul(uLit).mul(float(0.20).add(clamp(uRain, 0.0, 1.0).mul(0.08))));
   })();
   return m;
 }

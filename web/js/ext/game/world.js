@@ -92,7 +92,7 @@ export async function buildWorld(C, opts) {
   // comes up there) the ground and the buildings are the stream's (setFar: the country layer's terrain, the street
   // tiles' buildings), for the player and the traffic. lawn — the parks' and islands' polygons as drawn (systems/ground.js,
   // geom.js topOf).
-  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null };
+  const w = { C, opts, pause, half, allB, sea, occ, relief, base, ground0, ground, zebraW, sp0, sched, far: null, lawn: null, REFL_LAYER, markRefl, gpuInited: !opts.gpu };
   const groundAll = (x, y) => (w.far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? w.far.ground(x, y) ?? ground(x, y) : ground(x, y));
   // the one surface every foot and wheel stands on (core/space.js surfaceOf): the street ribbons as drawn below
   // (carriageway, kerb, sidewalk band on ground(), so on a raised bridge deck too), a park's lawn, else the base
@@ -108,7 +108,7 @@ export async function buildWorld(C, opts) {
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
   const renderer = shared || (gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: true, powerPreference: "high-performance" }));
-  setKtxRenderer(renderer); refreshCharTex(); // (the KTX2 textures' GPU formats: world/ktx2.js; the WebGPU path keeps the WebP ones)
+  if (!gpu) { setKtxRenderer(renderer); refreshCharTex(); } // (WebGPU initializes KTX2 after await renderer.init() in gate)
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -236,7 +236,7 @@ export async function buildWorld(C, opts) {
     }
   }
   function resize(cw, ch) { renderer.setSize(cw, ch, false); camera.aspect = cw / ch; camera.updateProjectionMatrix(); w.chain?.setSize(cw, ch); }
-  const stats = w.stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(w.bakeMs), aoMs: Math.round(w.aoMs), buildings: w.bgeo.n, styles: w.bgeo.styles, vehicles: w.vehicles.length, boats: w.boats.length, trains: w.trains.length, walkers: w.crowd.length, trees: w.treeAt.reduce((s, a) => s + a.length, 0), poles: w.poles.length, lamps: w.lamps.length, kitHouses: w.kitHouses.length, kit: w.kitStats, get signs() { return w.signs?.stats || null; }, buildMs: Math.round(performance.now() - t0) };
+  const stats = w.stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(w.bakeMs), aoMs: Math.round(w.aoMs), buildings: w.bgeo.n, styles: w.bgeo.styles, vehicles: w.vehicles.length, boats: w.boats.length, trains: w.trains.length, walkers: w.crowd.length, trees: w.treeAt.reduce((s, a) => s + a.length, 0), poles: w.poles.length, lamps: w.lamps.length, kitHouses: w.kitHouses.length, kit: w.kitStats, get signs() { return w.signs?.stats || null; }, get drs() { return w.chain?.getDrs?.() ?? 1; }, get refl() { return w.reflStats || null; }, get signals() { return w.signalStats || null; }, get traffic() { return w.trafficStats || null; }, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
     w.disposed = true;
     for (const x of on("dispose")) x.dispose(w);
@@ -291,7 +291,7 @@ export async function buildWorld(C, opts) {
     }
     return "soil";
   };
-  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
+  const out = { solidAt, water, crowns: (x, y, R) => w.crowns?.(x, y, R) || [], park: (x, y) => (w.park ? w.park(x, y) : -Infinity), space: w.sp, solid, setPeopleSolid: (f) => { w.peopleAt = f; }, setRide: (b) => { w.ride = b; }, bodyAt: (x, y, r, fx = x, fy = y) => !!w.walkerAt?.(x, y, r, fx, fy) || !!w.peopleAt?.(x, y, r, fx, fy) || !!w.carAt?.(x, y, r, fx, fy), occupant: (x, y, r) => w.sp?.occ?.hit(x, y, r) || null, setLifeKinds, setObstacles: w.setObstacles, look, setLodTier, get lodTier() { return w.lodTier; }, base, follow: (x, y, z) => { w.follow?.(x, y, z); for (const h of on("follow")) h.follow(x, y, z, w); }, setTraffic: w.setTraffic, setLiveTrafficIds: w.setLiveTrafficIds, setSignals: w.setSignals, setLightGraph: (g, H) => w.setLightGraph?.(g, H), lights: () => w.lights?.() || [], crossers: w.crossers, cutCrowd: w.cutCrowd, setFar: (f) => { w.far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items: w.items, walkers: w.walkers, setDay, setWeather: w.setWeather, dispose, stats, along, block: walk, start: w.start, draw, resize, setPost: w.setPost, post: () => !!w.chain, chain: () => w.chain, prewarmPbr: (yieldFn) => w.prewarmPbr?.(yieldFn), compilePending: (yieldFn, cancelled, sliceMs = 6) => (gpu || w.disposed ? Promise.resolve() : w.chain?.compilePending ? w.chain.compilePending(renderer, scene, camera, yieldFn, cancelled, sliceMs) : compileSliced(renderer, scene, camera, yieldFn, cancelled, sliceMs)), agents: () => w.ext?.agents || EMPTY_ARR, trains: () => w.trains || EMPTY_ARR, weather: () => { weatherOut.rain = w.rainLevel ?? 0; weatherOut.cloud = w.cloudLevel ?? 0; return weatherOut; }, groundKind, ready: w.ready, inited: w.inited, gpu: !!gpu, countryReady: w.countryReady, kitLife, late: () => w.openGate(), uploadAll, kitHouses: w.kitHouses, kitBlocks: w.kitBlocks, streetTex: () => w.streetTex || null, get vfx() { return w.vfx || null; }, life: () => ({ vehicles: w.vehicles, crowd: w.crowd, animals: w.animals }) };
   w.setDay = (h) => out.setDay(h);
   return out;
 }
@@ -301,7 +301,14 @@ export async function buildWorld(C, opts) {
 register("scene", { id: "gate", order: 980, build(w) {
   const { gpu, renderer, keep, scene, on } = w;
   // the KTX2 detail textures arrive after the first frame (no wait for them): then set on their materials
-  const inited = gpu ? renderer.init() : Promise.resolve();
+  const inited = gpu
+    ? renderer.init().then(() => {
+        if (w.disposed) return;
+        w.gpuInited = true;
+        setKtxRenderer(renderer);
+        refreshCharTex();
+      })
+    : Promise.resolve();
   let openGate = null; // late(): after the first frame (the WebGPU path waits for the textures before it, so no gate)
   const gate = new Promise((r) => { openGate = r; });
   if (gpu) openGate();
@@ -362,4 +369,12 @@ register("scene", { id: "gate", order: 980, build(w) {
 } });
 
 export { terrainGeo } from "./systems/country.js";
+export const REFL_LAYER = 2;
+export function markRefl(obj, on = true) {
+  obj?.traverse?.((c) => {
+    if (on) c.layers?.enable?.(REFL_LAYER);
+    else c.layers?.disable?.(REFL_LAYER);
+  });
+  return obj;
+}
 export { vehicleGeo, skyDome };

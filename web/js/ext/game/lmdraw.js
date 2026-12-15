@@ -452,12 +452,18 @@ ${isRoad ? "float sfPud = 0.0; vec2 sfPudRip = vec2(0.0);\n" : ""}if (uSfOn > 0.
     diffuseColor.rgb *= mix(1.0, 0.68, max(sfDamp * 0.45, sfPud));
     sfW = normalize(mix(sfW, sfN, sfPud * 0.88));
     if (uRain > 0.02 && sfPud > 0.05) {
-      vec2 rq = vSfP.xz * 1.45, ri = floor(rq), rf = fract(rq) - 0.5;
-      float rh = lmH(ri), rph = fract(uRainTime * 1.2 + rh);
-      vec2 rdv = rf - (vec2(rh, fract(rh * 13.7)) - 0.5) * 0.5;
-      float rd = length(rdv), rrad = rph * 0.44;
-      float rrng = sin((rd - rrad) * 42.0) * exp(-abs(rd - rrad) * 14.0) * (1.0 - rph) * smoothstep(0.0, 0.06, rph) * smoothstep(0.45, 0.08, rd) * uRain * sfPud;
-      vec2 rg = (rdv / max(rd, 1e-4)) * rrng * 0.25;
+      float ripFade = smoothstep(65.0, 18.0, length(cameraPosition - vSfP));
+      vec2 rq1 = vSfP.xz * 1.45, ri1 = floor(rq1), rf1 = fract(rq1) - 0.5;
+      float rh1 = lmH(ri1), rph1 = fract(uRainTime * 1.2 + rh1);
+      vec2 rdv1 = rf1 - (vec2(rh1, fract(rh1 * 13.7)) - 0.5) * 0.5;
+      float rd1 = length(rdv1), rrad1 = rph1 * 0.44;
+      float rrng1 = sin((rd1 - rrad1) * 42.0) * exp(-abs(rd1 - rrad1) * 14.0) * (1.0 - rph1) * smoothstep(0.0, 0.06, rph1) * smoothstep(0.45, 0.08, rd1);
+      vec2 rq2 = vSfP.xz * 2.35 + vec2(3.7, 7.1), ri2 = floor(rq2), rf2 = fract(rq2) - 0.5;
+      float rh2 = lmH(ri2), rph2 = fract(uRainTime * 1.45 + rh2);
+      vec2 rdv2 = rf2 - (vec2(rh2, fract(rh2 * 17.3)) - 0.5) * 0.48;
+      float rd2 = length(rdv2), rrad2 = rph2 * 0.42;
+      float rrng2 = sin((rd2 - rrad2) * 38.0) * exp(-abs(rd2 - rrad2) * 13.0) * (1.0 - rph2) * smoothstep(0.0, 0.06, rph2) * smoothstep(0.44, 0.08, rd2);
+      vec2 rg = ((rdv1 / max(rd1, 1e-4)) * rrng1 * 0.65 + (rdv2 / max(rd2, 1e-4)) * rrng2 * 0.45) * 0.25 * uRain * sfPud * ripFade;
       sfPudRip = rg;
       sfW = normalize(sfW + vec3(rg.x, 0.0, rg.y));
     }

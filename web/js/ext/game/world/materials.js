@@ -853,8 +853,10 @@ fWin = smoothstep(0.25, 0.65, fPbr.r);
   } else { fTw = normalize(cross(vec3(0.0, 1.0, 0.0), Nw) + 1e-9); fBw = normalize(cross(Nw, fTw)); }
   if (fWin > 0.01) {
     vec3 rd = vec3(dot(Vw, fTw), dot(Vw, fBw), dot(Vw, Nw));
-    vec2 cellUV = fract(vMapUv * 8.0), roomId = floor(vMapUv * 8.0) + floor(vWp.xz * 0.17);
-    float rh = gmH(roomId), depth = 0.55 + 0.35 * rh;
+    float isShop = 1.0 - smoothstep(4.2, 4.8, vWp.y);
+    vec2 rScale = mix(vec2(8.0, 8.0), vec2(5.5, 4.0), isShop);
+    vec2 cellUV = fract(vMapUv * rScale), roomId = floor(vMapUv * rScale) + floor(vWp.xz * 0.17);
+    float rh = gmH(roomId), rh2 = fract(rh * 4.3), depth = 0.55 + 0.35 * rh;
     vec3 p0 = vec3(cellUV, 0.0);
     float tx = ((rd.x > 0.0 ? 1.0 : 0.0) - p0.x) / (rd.x > 0.0 ? max(rd.x, 1e-4) : min(rd.x, -1e-4));
     float ty = ((rd.y > 0.0 ? 1.0 : 0.0) - p0.y) / (rd.y > 0.0 ? max(rd.y, 1e-4) : min(rd.y, -1e-4));
@@ -862,17 +864,24 @@ fWin = smoothstep(0.25, 0.65, fPbr.r);
     float tHit = min(min(tx, ty), tz);
     vec3 hp = p0 + rd * tHit;
     bool hitBack = tz <= tx && tz <= ty, hitCeil = !hitBack && ty <= tx && rd.y > 0.0, hitFloor = !hitBack && ty <= tx && rd.y <= 0.0;
-    vec3 wallCol = mix(vec3(0.55, 0.50, 0.44), vec3(0.42, 0.48, 0.54), step(0.55, rh));
-    vec3 surfCol = hitBack ? wallCol * (0.72 + 0.28 * smoothstep(0.0, 0.2, hp.y))
-      : hitCeil ? vec3(0.75, 0.72, 0.66) : hitFloor ? vec3(0.28, 0.23, 0.19) : wallCol * 0.62;
-    float blind = step(0.35, fract(rh * 7.3)) * step(1.0 - (0.18 + 0.22 * fract(rh * 3.1)), hp.y);
-    surfCol = mix(surfCol, vec3(0.78, 0.72, 0.60), blind * 0.45);
+    vec3 aptWall = mix(mix(vec3(0.56, 0.50, 0.43), vec3(0.41, 0.48, 0.55), step(0.35, rh)), vec3(0.47, 0.54, 0.49), step(0.72, rh2));
+    vec3 shopWall = mix(vec3(0.68, 0.54, 0.36), vec3(0.76, 0.62, 0.44), rh2);
+    vec3 wallCol = mix(aptWall, shopWall, isShop);
+    vec3 backCol = wallCol * (0.72 + 0.28 * smoothstep(0.0, 0.2, hp.y));
+    float shopShelf = isShop * step(hp.y, 0.38) * step(0.14, hp.x) * step(hp.x, 0.86);
+    backCol = mix(backCol, vec3(0.36, 0.22, 0.14) * (0.8 + 0.35 * step(0.5, fract(hp.x * 8.0))), shopShelf * 0.72);
+    vec3 surfCol = hitBack ? backCol
+      : hitCeil ? mix(vec3(0.75, 0.72, 0.66), vec3(0.86, 0.80, 0.68), isShop)
+      : hitFloor ? mix(vec3(0.28, 0.23, 0.19), vec3(0.38, 0.32, 0.25), isShop) : wallCol * 0.62;
+    float blind = step(0.35, fract(rh * 7.3)) * step(1.0 - (0.18 + 0.22 * fract(rh * 3.1)), hp.y) * (1.0 - isShop * 0.85);
+    vec3 blindCol = mix(vec3(0.78, 0.72, 0.60), vec3(0.84, 0.66, 0.58), step(0.5, fract(rh * 9.7)));
+    surfCol = mix(surfCol, blindCol, blind * 0.45);
     float cAO = smoothstep(0.0, 0.18, min(min(hp.x, 1.0 - hp.x), min(hp.y, 1.0 - hp.y)) + (hitBack ? 0.05 : 0.12));
     float atten = exp(-tHit * 0.85) * (0.55 + 0.45 * cAO);
-    float lamp = hitCeil ? smoothstep(0.28, 0.12, length(hp.xz - vec2(0.5, -depth * 0.5))) : 0.0;
+    float lamp = hitCeil ? smoothstep(mix(0.28, 0.38, isShop), 0.12, length(hp.xz - vec2(0.5, -depth * 0.5))) : 0.0;
     float ndotv = clamp(-rd.z / max(length(rd), 1e-4), 0.0, 1.0), fresnel = pow(1.0 - ndotv, 3.0);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(surfCol * atten * 0.55, diffuseColor.rgb * 0.85, fresnel), fWin * 0.82);
-    fRoomGlow = (0.38 + 0.62 * atten) + lamp * 1.15;
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(surfCol * atten * mix(0.55, 0.65, isShop), diffuseColor.rgb * 0.85, fresnel), fWin * 0.82);
+    fRoomGlow = min(1.45, (0.38 + 0.62 * atten) + lamp * mix(0.95, 1.05, isShop));
   }
 }
 ${isGlassPbr ? `if (uGlOn > 0.5) {

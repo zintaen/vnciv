@@ -1,9 +1,9 @@
 // Power poles with sagging wires and service drops to the house fronts, street lamps with their glow and their pools of
 // light at night. The kit relay (systems/kit.js) swaps the nearest poles for the kit's.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, InstancedMesh, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight, Points, PointsMaterial, SpotLight } from "../../../vendor/three/three.module.js";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, InstancedMesh, LineSegments, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, PointLight, Points, PointsMaterial, ShaderMaterial, SpotLight } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { getAsset } from "../assets.js";
-import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced, wireMat } from "../world/materials.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, M, merge, instanced, wireMat, RAINU } from "../world/materials.js";
 import { box } from "../world/meshes.js";
 
 // Night light (owner 2026-12-08: "no shadow when standing under a lamp"; pools of lamp light, dark streets between):
@@ -91,6 +91,54 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     pools.computeBoundingSphere(); pools.visible = false;
     scene.add(pools);
   }
+  const coneLitU = { value: 0 };
+  let cones = null;
+  if (lamps.length) {
+    const coneGeo = new ConeGeometry(3.4, 6.6, 10, 1, true);
+    const coneMat = new ShaderMaterial({
+      userData: { gm: { kind: "vfx_lamp_cone", uLit: coneLitU, uRain: RAINU.uRain }, look: false },
+      uniforms: { uLit: coneLitU, uRain: RAINU.uRain },
+      vertexShader: `varying vec3 vLcN; varying vec3 vLcV; varying float vLcY; varying float vLcD;
+        void main() {
+          vec4 wp = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            wp = instanceMatrix * wp;
+          #endif
+          vec4 wPos = modelMatrix * wp;
+          vec4 mv = viewMatrix * wPos;
+          vec3 wN = normal;
+          #ifdef USE_INSTANCING
+            wN = mat3(instanceMatrix) * wN;
+          #endif
+          vLcN = normalize(mat3(modelMatrix) * wN);
+          vLcV = normalize(cameraPosition - wPos.xyz);
+          vLcY = clamp((position.y + 3.3) / 6.6, 0.0, 1.0);
+          vLcD = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform float uLit; uniform float uRain;
+        varying vec3 vLcN; varying vec3 vLcV; varying float vLcY; varying float vLcD;
+        void main() {
+          float nv = abs(dot(normalize(vLcN), normalize(vLcV)));
+          float edge = pow(clamp(nv, 0.0, 1.0), 1.65);
+          float vert = smoothstep(0.0, 0.55, vLcY) * smoothstep(1.0, 0.78, vLcY);
+          float distFade = 1.0 - smoothstep(55.0, 95.0, vLcD);
+          float a = edge * vert * distFade * uLit * (0.20 + 0.08 * clamp(uRain, 0.0, 1.0));
+          gl_FragColor = vec4(1.0, 0.80, 0.48, min(0.28, a));
+        }`,
+      transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false,
+    });
+    cones = new InstancedMesh(coneGeo, coneMat, lamps.length);
+    cones.name = "vfxLampCones";
+    cones.castShadow = false; cones.receiveShadow = false;
+    for (let i = 0; i < lamps.length; i++) {
+      tmpM.compose(tmpP.set(lampHeads[i * 3], lampHeads[i * 3 + 1] - 3.35, lampHeads[i * 3 + 2]), tmpQ.identity(), tmpS.set(1, 1, 1));
+      cones.setMatrixAt(i, tmpM);
+    }
+    cones.computeBoundingSphere(); cones.visible = false;
+    if (w.gpu) { w.gpu.fixGeo?.(coneGeo, cones); cones.material = w.gpu.nodeOf?.(coneMat, cones) || coneMat; }
+    scene.add(cones);
+  }
   // the open shop fronts (a seeded share of the shophouses): a warm pool on the sidewalk 1.6 m out from the front
   const N = NIGHT_LIGHTS, shops = [];
   for (const o of bgeo.kit || []) {
@@ -153,7 +201,8 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       for (const p of fronts) p.intensity = 0;
     }
   }
-  Object.assign(w, { poles, lamps, poleFar, lampM, nightLights: { spots, fronts } });
+  Object.assign(w, { poles, lamps, poleFar, lampM, nightLights: { spots, fronts, cones } });
+  const syncCones = () => { if (cones) cones.visible = lit > 0.05 && w.lodTier !== "clean" && w.lampConesOn !== false; };
   return {
     draw() {
       if (!on) return;
@@ -163,8 +212,11 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
       if (k % 2 === 0) { const s = spots[(k / 2) % N.shadowed]; if (s?.castShadow) s.shadow.needsUpdate = true; }
       k++;
     },
+    lodTier() { syncCones(); },
     setDay({ lit: night }) { // (lit: lamps from a sun 0.15 high, systems/sky.js)
       lit = night;
+      coneLitU.value = night;
+      syncCones();
       if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
       if (glow) glow.material.opacity = night * (w.chain ? 0.4 : 1); // (the bloom adds its own halo)
       if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
@@ -177,6 +229,7 @@ register("scene", { id: "lamps", order: 500, at: { draw: 160 }, build(w) {
     dispose() {
       for (const s of spots) { s.removeFromParent(); s.target.removeFromParent(); s.shadow?.dispose?.(); s.dispose?.(); }
       for (const p of fronts) { p.removeFromParent(); p.dispose?.(); }
+      if (cones) { cones.removeFromParent(); cones.geometry.dispose(); cones.material.dispose(); cones = null; }
       shopPools?.geometry.dispose(); shopPools?.material.dispose();
     },
   };

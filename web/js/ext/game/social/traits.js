@@ -105,12 +105,12 @@ export function desiredSchedule(profile, hour = 9, weather = {}) {
 
   const umbrella = (lightRain || heavyRain) && !!profile.hasUmbrella;
   const raincoat = (lightRain || heavyRain) && !umbrella && !!profile.hasRaincoat;
-  const seekShelter = heavyRain && !umbrella && !raincoat && !profile.isOfficer;
+  const seekShelter = (lightRain || heavyRain) && !umbrella && !raincoat && !profile.isOfficer;
 
   if (seekShelter) {
     return {
       activity: "shelter_rain",
-      speedScale: 1.45,
+      speedScale: heavyRain ? 1.45 : 1.35,
       umbrella: false,
       raincoat: false,
       seekShelter: true,
@@ -119,7 +119,7 @@ export function desiredSchedule(profile, hour = 9, weather = {}) {
   }
 
   let activity = "stroll";
-  let speedScale = lightRain ? 1.25 : 1.0;
+  let speedScale = lightRain || heavyRain ? 1.35 : 1.0;
   let impatience = 0.25;
 
   if (h >= 5.5 && h < 7.5) {

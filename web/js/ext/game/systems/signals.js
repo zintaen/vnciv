@@ -12,27 +12,50 @@ import { tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
 
 export const R = 220, LIST_S = 0.5, CAP = 400; // m, s, heads drawn at most
 const MODEL = "traffic_light", LIT = { red: "#ff3b2f", yellow: "#ffbf1f", green: "#36e07a" };
+const STATE_CODE = { red: 0, yellow: 1, green: 2 };
 
 register("scene", { id: "signals", order: 975, build(w) {
   const { C, surface, pool } = w;
   let own = [], near = [], listAt = -1e9, body = null, lens = null, asked = false, H = null;
+  let camX = Infinity, camZ = Infinity, camYaw = Infinity, surfAge = 0, polesDirty = true;
+  const cachedHeads = []; // cached surface height & trig per head so stationary lights skip spatial queries
+  const prevState = new Int8Array(CAP);
+  prevState.fill(-1);
+  const stats = w.signalStats = { builds: 0, skips: 0, lensUpdates: 0, heads: 0 };
+  const sigPose = (hd) => {
+    const yaw = H.headYaw(hd.h);
+    return { hd, x: hd.x, y: hd.y, yaw, cos: Math.cos(yaw), sin: Math.sin(yaw), z: surface(hd.x, hd.y) };
+  };
   w.setLightGraph = (g, heads) => { // (the scene's own: its nodes inside the square, off its drawn carriageways)
     const h = C.half_m;
     H = heads;
     own = H.signalHeads(g, { keep: (n) => Math.abs(g.nodes[n].x) <= h && Math.abs(g.nodes[n].y) <= h, clear: w.sp ? (x, y) => w.sp.clear(x, y) : null });
     listAt = -1e9;
+    polesDirty = true;
   };
   w.lights = () => near; // (the heads drawn now: the regress checks read their phases)
   function list(t) {
     listAt = t;
     const x = w.camera.position.x, y = -w.camera.position.z, all = own.concat(w.far?.heads?.(x, y, R) || []);
-    near = all.filter((hd) => Math.abs(hd.x - x) < R && Math.abs(hd.y - y) < R).slice(0, CAP);
+    const next = all.filter((hd) => Math.abs(hd.x - x) < R && Math.abs(hd.y - y) < R).slice(0, CAP);
+    let same = next.length === near.length && t - surfAge < 2.0;
+    if (same) for (let i = 0; i < next.length; i++) if (next[i] !== near[i]) { same = false; break; }
+    near = next;
+    stats.heads = near.length;
+    if (!same) {
+      cachedHeads.length = 0;
+      if (H) for (let i = 0; i < near.length; i++) cachedHeads.push(sigPose(near[i]));
+      surfAge = t;
+      polesDirty = true;
+      prevState.fill(-1, 0, CAP);
+    }
     if (near.length && !body) {
       const a = getAsset(MODEL);
       if (!a) { if (!asked) { asked = true; const p = packOf(MODEL); if (p) loadPack(p).catch(() => {}); } return; }
       const L = kitInfo(MODEL)?.lights, g = new CircleGeometry(L?.r || 0.1, 12);
       body = pool(a.geometry, a.material, CAP);
       lens = Object.fromEntries(Object.entries(LIT).map(([k, c]) => [k, { at: L?.[k]?.[0] || [0, 3, 0.3], p: pool(g, new MeshBasicMaterial({ color: c, toneMapped: false }), CAP) }]));
+      polesDirty = true;
     }
   }
   return {
@@ -40,15 +63,45 @@ register("scene", { id: "signals", order: 975, build(w) {
       const t = Date.now() / 1000;
       if (Math.abs(t - listAt) > LIST_S) list(t);
       if (!body || !H) return;
-      body.reset(); for (const k in lens) lens[k].p.reset();
-      for (const hd of near) {
-        const z = surface(hd.x, hd.y), yaw = H.headYaw(hd.h);
-        tmpQ.setFromAxisAngle(UP, yaw);
-        tmpM.compose(tmpP.set(hd.x, z, -hd.y), tmpQ, tmpS.set(1, 1, 1)); body.put(tmpM);
-        const L = lens[H.headState(hd, t)], [ax, ay, az] = L.at, c = Math.cos(yaw), s = Math.sin(yaw);
-        tmpM.compose(tmpP.set(hd.x + ax * c + az * s, z + ay, -hd.y - ax * s + az * c), tmpQ, tmpS); L.p.put(tmpM);
+      if (!cachedHeads.length && near.length) {
+        for (let i = 0; i < near.length; i++) cachedHeads.push(sigPose(near[i]));
+        polesDirty = true;
       }
-      body.done(); for (const k in lens) lens[k].p.done();
+      const cp = w.camera.position, yaw = w.wedgeNow ? w.wedgeNow() : 0;
+      const camMoved = Math.hypot(cp.x - camX, cp.z - camZ) > 0.5 || Math.abs(Math.atan2(Math.sin(yaw - camYaw), Math.cos(yaw - camYaw))) > 0.035;
+      let lensDirty = polesDirty || camMoved;
+      for (let i = 0; i < cachedHeads.length; i++) {
+        const st = H.headState(cachedHeads[i].hd, t), code = STATE_CODE[st] ?? 0;
+        if (prevState[i] !== code) { prevState[i] = code; lensDirty = true; }
+      }
+      if (!polesDirty && !camMoved && !lensDirty) {
+        stats.skips++;
+        return;
+      }
+      if (polesDirty || camMoved) {
+        body.reset();
+        for (let i = 0; i < cachedHeads.length; i++) {
+          const c = cachedHeads[i];
+          tmpQ.setFromAxisAngle(UP, c.yaw);
+          tmpM.compose(tmpP.set(c.x, c.z, -c.y), tmpQ, tmpS.set(1, 1, 1));
+          body.put(tmpM);
+        }
+        body.done();
+        camX = cp.x; camZ = cp.z; camYaw = yaw;
+        polesDirty = false;
+        stats.builds++;
+      }
+      if (lensDirty) {
+        for (const k in lens) lens[k].p.reset();
+        for (let i = 0; i < cachedHeads.length; i++) {
+          const c = cachedHeads[i], st = H.headState(c.hd, t), L = lens[st], [ax, ay, az] = L.at;
+          tmpQ.setFromAxisAngle(UP, c.yaw);
+          tmpM.compose(tmpP.set(c.x + ax * c.cos + az * c.sin, c.z + ay, -c.y - ax * c.sin + az * c.cos), tmpQ, tmpS.set(1, 1, 1));
+          L.p.put(tmpM);
+        }
+        for (const k in lens) lens[k].p.done();
+        stats.lensUpdates++;
+      }
     },
   };
 } });

@@ -82,7 +82,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   const _sz = new Vector2(), _dir = new Vector3(), _tgt = new Vector3(), _lastPos = new Vector3(Infinity, 0, 0), _lastDir = new Vector3();
   const _clipWorld = new Plane(), _clipView = new Plane(), _clipN = new Vector3(0, 1, 0), _domeOrig = new Vector3();
   const softGpu = isSoftwareGpu(rendererName(renderer));
-  const canPlanar = waterMeshes.length > 0 && !w.gpu && !softGpu && renderer?.isWebGLRenderer && typeof WebGLRenderTarget === "function";
+  const canPlanar = waterMeshes.length > 0 && !softGpu && ((renderer?.isWebGLRenderer && typeof WebGLRenderTarget === "function") || (!!w.gpu && !!renderer?.isWebGPURenderer));
   let wMinX = Infinity, wMaxX = -Infinity, wMinZ = Infinity, wMaxZ = -Infinity;
   if (canPlanar && !sea) {
     for (const wm of waterMeshes) {
@@ -95,8 +95,10 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
       if (bb.max.z > wMaxZ) wMaxZ = bb.max.z;
     }
   }
+  const REFL_LAYER = w.REFL_LAYER ?? 2, REFL_FAR = 900, REFL_MIN_DT = 1 / 30;
+  const reflStats = w.reflStats = { mask: REFL_LAYER, far: REFL_FAR, renders: 0, skipped: 0, lastMs: 0 };
   const updatePlanarReflection = () => {
-    if (!canPlanar || inRefl || w.lodTier === "clean" || !w.levelsOn) {
+    if (!canPlanar || inRefl || (w.gpu && !w.gpuInited) || w.lodTier === "clean" || !w.levelsOn) {
       water.uReflOn.value = 0;
       return;
     }
@@ -113,9 +115,10 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     const pr = Math.min(renderer.getPixelRatio?.() || 1, 1.5);
     const rw = Math.max(128, Math.round(_sz.x * pr * 0.42)), rh = Math.max(96, Math.round(_sz.y * pr * 0.42));
     if (!reflRT) {
-      reflRT = new WebGLRenderTarget(rw, rh, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
-      reflCam = new PerspectiveCamera(camera.fov, camera.aspect, camera.near, camera.far);
-      reflCam.layers.set(0);
+      const RT = w.gpu?.RenderTarget || WebGLRenderTarget;
+      reflRT = new RT(rw, rh, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: true });
+      reflCam = new PerspectiveCamera(camera.fov, camera.aspect, camera.near, Math.min(camera.far, REFL_FAR));
+      reflCam.layers.set(REFL_LAYER);
       reflW = rw; reflH = rh;
     } else if (rw !== reflW || rh !== reflH) {
       reflRT.setSize(rw, rh);
@@ -123,12 +126,17 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     }
     camera.getWorldDirection(_dir);
     const camMoved = _lastPos.distanceToSquared(camera.position) > 0.01 || _lastDir.dot(_dir) < 0.99996;
-    if (!camMoved && Math.abs(curT - lastReflT) < 0.12) {
+    const elapsed = Math.abs(curT - lastReflT);
+    if (lastReflT > -1e6 && (elapsed < REFL_MIN_DT || (!camMoved && elapsed < 0.12))) {
+      reflStats.skipped++;
       water.uReflOn.value = 1;
       return;
     }
     _lastPos.copy(camera.position); _lastDir.copy(_dir); lastReflT = curT;
-    reflCam.fov = camera.fov; reflCam.aspect = camera.aspect; reflCam.near = camera.near; reflCam.far = camera.far; reflCam.zoom = camera.zoom;
+    reflCam.fov = camera.fov; reflCam.aspect = camera.aspect; reflCam.near = camera.near;
+    reflCam.far = Math.min(camera.far, REFL_FAR);
+    reflStats.far = reflCam.far;
+    reflCam.zoom = camera.zoom;
     reflCam.updateProjectionMatrix();
     reflCam.position.set(camera.position.x, 2 * wy - camera.position.y, camera.position.z);
     _tgt.set(camera.position.x + _dir.x * 100, 2 * wy - (camera.position.y + _dir.y * 100), camera.position.z + _dir.z * 100);
@@ -164,10 +172,13 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
       w.dome.position.copy(reflCam.position);
     }
     renderer.shadowMap.autoUpdate = false;
+    const rt0 = performance.now();
     try {
       renderer.setRenderTarget(reflRT);
       renderer.clear();
       renderer.render(scene, reflCam);
+      reflStats.renders++;
+      reflStats.lastMs = +(performance.now() - rt0).toFixed(2);
       water.uReflTex.value = reflRT.texture;
       water.uReflMat.value.multiplyMatrices(reflCam.projectionMatrix, reflCam.matrixWorldInverse);
       water.uReflOn.value = 1;

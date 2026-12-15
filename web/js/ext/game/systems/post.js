@@ -10,22 +10,65 @@ import { glassMaterial, setVehicleEnv } from "../chars.js";
 
 register("scene", { id: "post", order: 995, build(w) {
   const { renderer, gpu, dome } = w;
-  let sky3 = 0, dusk3 = 0, envKey = "";
-  const pmrem = gpu ? null : new PMREMGenerator(renderer), envScene = new Scene();
+  let sky3 = 0, dusk3 = 0, envKey = "", lastDay = null, postWant = w.opts.post !== false;
+  let pmrem = gpu ? null : new PMREMGenerator(renderer), envScene = new Scene();
   const DAY_GND = new Color("#8a765c"), DUSK_GND = new Color("#7a5238"), NIGHT_GND = new Color("#231a18");
   let envRT = null, groundG = null, groundM = null;
-  if (pmrem) {
+  const setupEnvScene = () => {
+    if (groundG) return;
     envScene.add(new Mesh(dome.geometry, dome.material));
     // warm earth/street lower-hemisphere bounce so downward-facing PBR normals never reflect bright sky or black
     groundG = new SphereGeometry(850, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
     groundM = new MeshBasicMaterial({ color: DAY_GND, side: BackSide, fog: false });
     envScene.add(new Mesh(groundG, groundM));
-  }
+  };
+  if (pmrem) setupEnvScene();
+  const bakeEnv = (d = lastDay) => {
+    if (!pmrem || !d || w.disposed) return;
+    const { night, dusk = 0 } = d;
+    const key = `${Math.round(night * 1000)}|${Math.round(dusk * 1000)}|${Math.round((d.el ?? 1) * 50)}`;
+    if (envRT && key === envKey) return;
+    envKey = key;
+    groundM.color.copy(DAY_GND).lerp(DUSK_GND, dusk).lerp(NIGHT_GND, night);
+    envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
+    w.facadeMats[MAT.GLASS].envMap = envRT.texture; w.facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
+    setVehicleEnv(envRT.texture);
+    const curGlass = glassMaterial();
+    if (curGlass && !w.glassMats.includes(curGlass)) w.glassMats.push(curGlass);
+    for (const m of w.glassMats) {
+      if (m.isMeshStandardMaterial && m.envMap !== envRT.texture) { m.envMap = envRT.texture; m.needsUpdate = true; }
+      const gm = wear(m);
+      if (!gm.isMeshStandardMaterial) continue;
+      if (gm.envMap !== envRT.texture) { gm.envMap = envRT.texture; gm.needsUpdate = true; }
+      gm.envMapIntensity = m.userData?.pbr?.env ?? 1.35;
+    }
+    const wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
+    const wetRamp = Math.min(1, Math.max(0, (wet - 0.005) / 0.25));
+    const wetIntensity = wet > 0.005 ? dryEnv + (Math.max(dryEnv, 1.1 * wet) - dryEnv) * wetRamp : dryEnv;
+    for (const m of w.wetMats || []) {
+      const wm = wear(m);
+      if (!wm.isMeshStandardMaterial) continue;
+      if (wm.envMap !== envRT.texture) { wm.envMap = envRT.texture; wm.needsUpdate = true; }
+      wm.envMapIntensity = wetIntensity;
+    }
+  };
   function setPost(on) {
+    postWant = !!on;
     if (!on && w.chain) { w.chain.dispose(); w.chain = null; }
-    if (on && !w.chain && !gpu) { w.chain = postChain(renderer); const v = renderer.getSize(new Vector2()); w.chain.setSize(v.x, v.y); w.chain.setNight(sky3, dusk3); }
+    if (on && !w.chain) {
+      if (!gpu) { w.chain = postChain(renderer); const v = renderer.getSize(new Vector2()); w.chain.setSize(v.x, v.y); w.chain.setNight(sky3, dusk3); }
+      else if (w.gpuInited) { w.chain = gpu.createGpuPostChain(renderer, w.scene, w.camera); const v = renderer.getSize(new Vector2()); w.chain.setSize(v.x, v.y); w.chain.setNight(sky3, dusk3); }
+    }
   }
-  setPost(w.opts.post !== false);
+  if (gpu && w.inited) {
+    w.inited.then(() => {
+      if (w.disposed) return;
+      if (!pmrem && gpu.PMREMGenerator) { pmrem = new gpu.PMREMGenerator(renderer); setupEnvScene(); }
+      if (postWant && !w.chain) setPost(true);
+      if (lastDay) bakeEnv(lastDay);
+    }).catch(() => {});
+  }
+  setPost(postWant);
   w.setPost = setPost;
   w.glassMats = w.glassMats || [];
   const cg = glassMaterial();
@@ -33,36 +76,11 @@ register("scene", { id: "post", order: 995, build(w) {
   w.env = () => envRT?.texture || null;
   return {
     setDay(d) {
+      lastDay = d;
       const { night, dusk = 0 } = d;
       w.chain?.setNight(night, dusk);
       sky3 = night; dusk3 = dusk;
-      if (pmrem) { // the glass towers reflect this hour's sky and warm street ground bounce
-        const key = `${Math.round(night * 1000)}|${Math.round(dusk * 1000)}|${Math.round((d.el ?? 1) * 50)}`;
-        if (envRT && key === envKey) return;
-        envKey = key;
-        groundM.color.copy(DAY_GND).lerp(DUSK_GND, dusk).lerp(NIGHT_GND, night);
-        envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
-        w.facadeMats[MAT.GLASS].envMap = envRT.texture; w.facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
-        setVehicleEnv(envRT.texture);
-        const curGlass = glassMaterial();
-        if (curGlass && !w.glassMats.includes(curGlass)) w.glassMats.push(curGlass);
-        for (const m of w.glassMats) {
-          if (m.isMeshStandardMaterial && m.envMap !== envRT.texture) { m.envMap = envRT.texture; m.needsUpdate = true; }
-          const gm = wear(m);
-          if (!gm.isMeshStandardMaterial) continue;
-          if (gm.envMap !== envRT.texture) { gm.envMap = envRT.texture; gm.needsUpdate = true; }
-          gm.envMapIntensity = m.userData?.pbr?.env ?? 1.35;
-        }
-        const wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
-        const wetRamp = Math.min(1, Math.max(0, (wet - 0.005) / 0.25));
-        const wetIntensity = wet > 0.005 ? dryEnv + (Math.max(dryEnv, 1.1 * wet) - dryEnv) * wetRamp : dryEnv;
-        for (const m of w.wetMats || []) {
-          const wm = wear(m);
-          if (!wm.isMeshStandardMaterial) continue;
-          if (wm.envMap !== envRT.texture) { wm.envMap = envRT.texture; wm.needsUpdate = true; }
-          wm.envMapIntensity = wetIntensity;
-        }
-      }
+      bakeEnv(d);
     },
     dispose() { setVehicleEnv(null); w.chain?.dispose(); envRT?.dispose(); envRT = null; envKey = ""; pmrem?.dispose(); groundG?.dispose(); groundM?.dispose(); },
   };

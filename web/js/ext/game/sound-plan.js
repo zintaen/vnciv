@@ -138,14 +138,14 @@ export function selectEmitters(nearVehicles, nearTrains, out = []) {
 /**
  * plan({f: features(C), x, y, hour, utcHours, region, rain 0..1, wind 0..1, thunder bool,
  *       vehicle: "walk"|"bike"|"car"|"rail"|"ferry"|"air", speed m/s, shelter 0..1,
- *       nearVehicles, nearTrains, waterDist, jam, nearPho, pursuitSiren}, scratchEmitters?)
+ *       nearVehicles, nearTrains, waterDist, jam, nearPho, pursuitSiren, emsSiren}, scratchEmitters?)
  * → {beds: {traffic, market, motor, rain, tin_rain, wind, waves, river, insects, boat, rail, siren},
  *    shelter, region, emitters, events}
  */
 export function plan({
   f, x = 0, y = 0, hour, utcHours, region = null, rain = 0, wind = 0, thunder = false,
   vehicle = "walk", speed = 0, shelter = 0, nearVehicles = null, nearTrains = null, waterDist = null,
-  jam = false, nearPho = false, pursuitSiren = false,
+  jam = false, nearPho = false, pursuitSiren = false, emsSiren = false,
 }, scratchEmitters = null) {
   const sf = f || {};
   const px = fin(x, 0), py = fin(y, 0);
@@ -178,7 +178,7 @@ export function plan({
   const horn_jam = !riding && jam ? (4.5 + 3.5 * Math.max(traffic, road)) * (1 - 0.35 * rn) : 0;
   const phoProx = nearPho ? 1 : att(nearest(sf.pho || [], px, py), REACH.pho);
   const pho_clink = !riding && phoProx > 0 ? (3.5 + 4.5 * phoProx) * clamp(0.45 + day * 0.45 + (hr >= 6 && hr <= 10 ? 0.5 : 0) + (hr >= 18 && hr <= 22.5 ? 0.4 : 0)) : 0;
-  const sirenOn = !!pursuitSiren;
+  const sirenOn = !!(pursuitSiren || emsSiren);
   const emitters = selectEmitters(nearVehicles, nearTrains, scratchEmitters || []);
 
   return {

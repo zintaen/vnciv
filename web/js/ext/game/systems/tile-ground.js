@@ -27,7 +27,7 @@ register("tile", {
       if (t.z === 9 && !st.gtex) st.gtex = loadGroundTextures(gdoc).then(st.kick); // (the PBR layers: once a near tile is in)
     }
     const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows);
-    const terr = new Mesh(geo, mat); terr.receiveShadow = true; g.add(terr); st.uploadOnce(geo, pos);
+    const terr = new Mesh(geo, mat); terr.receiveShadow = true; terr.layers.enable(2); g.add(terr); st.uploadOnce(geo, pos);
     mats.push(mat);
   },
 });

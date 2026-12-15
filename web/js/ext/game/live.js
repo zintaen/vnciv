@@ -26,7 +26,8 @@ import { VEHICLE_SPECS } from "./drive/specs.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { playerLayer, npcLayer } from "./pose.js";
-import { getPursuitVehicles } from "./social/bubble.js";
+import { getPursuitVehicles, getEmsVehicles } from "./social/bubble.js";
+import { NIGHT, RAINU } from "./world/materials.js";
 const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
@@ -251,7 +252,7 @@ export function createLive(S) {
         if (f?.pose && hasClip(f.pose)) { const a = c.play(f.pose, f.pose === "roll" ? ROLL_FADE : AIR_FADE); a.timeScale = f.rate ? Math.max(0.5, f.v / f.rate) : AIR_TS[f.pose] ?? 1; }
         else c.move(f ? f.v : k * pace[run ? 1 : 0], f ? AIR_FADE : 0.25);
       }
-      if (f && own) { c.layer = lay ??= playerLayer(c, rig()); Object.assign(lay.st, { v: f.v || 0, pose: o.userData.seated ? "seat" : f.pose && hasClip(f.pose) ? f.pose : null, crouch: f.crouch || 0, wall: f.wall || 0, living: f.living || null, dt }); }
+      if (f && own) { c.layer = lay ??= playerLayer(c, rig()); Object.assign(lay.st, { v: f.v || 0, pose: o.userData.seated ? "seat" : f.pose && hasClip(f.pose) ? f.pose : null, crouch: f.crouch || 0, wall: f.wall || 0, living: f.living || null, footGround: f.footGround || null, lookTarget: f.lookTarget || null, dt }); }
       c.update(dt);
     };
     // the stop's time constant (mode.js glide on release): the body's remaining way, v × tau, ends as the gait reaches its
@@ -389,7 +390,7 @@ export function createLive(S) {
         }
         vehObj.object.rotation.order = "YXZ";
         world.scene.add(vehObj.object);
-        e = { id: a.id, kind: info.kind, variant: info.variant, paint: info.paint, riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt, vehObj, rider, prevH: a.h, steer: 0, idleLean: 0 };
+        e = { id: a.id, kind: info.kind, variant: info.variant, paint: info.paint, riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt, vehObj, rider, prevH: a.h, prevV: a.v || 0, steer: 0, idleLean: 0 };
         heroTraffic.set(a.id, e);
       }
       if (!e.vehObj.object.parent) world.scene.add(e.vehObj.object);
@@ -403,10 +404,13 @@ export function createLive(S) {
       const tgtSteer = Math.max(-0.45, Math.min(0.45, (dh / safeDt) * 0.35));
       e.steer += (tgtSteer - e.steer) * Math.min(1, dt * 10);
       const spd = a.v || 0;
+      const decel = (spd - e.prevV) / safeDt;
+      e.prevV = spd;
       const isTwo = e.kind === "scooter" || e.kind === "underbone" || e.kind === "bicycle";
       const stopped = isTwo && Math.abs(spd) < 0.45;
       e.idleLean += ((stopped ? -0.105 : 0) - e.idleLean) * Math.min(1, dt * 8);
       e.vehObj.object.rotation.set(-gp.pitch, a.h + Math.PI / 2, e.idleLean + gp.roll);
+      e.vehObj.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: decel < -1.8 || (spd < 0.25 && dh === 0), turn: Math.abs(e.steer) > 0.14 ? Math.sign(e.steer) : 0, t: Date.now() / 1000 });
       e.vehObj.update(dt, spd, e.steer);
       if (e.rider) {
         e.rider.layer ??= npcLayer(e.rider, rig());
@@ -421,7 +425,7 @@ export function createLive(S) {
     if (!world || !vehicleIds().length) return;
     const sw = S.livingData?.world;
     const nowMs = Date.now();
-    const list = sw ? getPursuitVehicles(sw, nowMs) : [];
+    const list = sw ? [...getPursuitVehicles(sw, nowMs), ...getEmsVehicles(sw, nowMs)] : [];
     const keep = new Set();
     for (const u of list) {
       if (!u || !vehicleIds().includes(u.kind)) continue;
@@ -456,6 +460,7 @@ export function createLive(S) {
       e.vehObj.object.position.set(u.x, gp.y, -u.y);
       e.vehObj.object.rotation.set(-gp.pitch, u.h + Math.PI / 2, (u.lean || 0) + gp.roll);
       e.vehObj.setBeacon(true, nowMs / 1000 + (u.beacon?.phase || 0) * 0.4);
+      e.vehObj.setLights?.({ headlights: NIGHT.uLamps.value > 0.05 || u.variant === "police" || u.variant === "ambulance", brake: (u.v || 0) < 0.3, hazard: u.variant === "ambulance", t: nowMs / 1000 });
       e.vehObj.update(dt, u.v || 0, u.steer || 0);
       if (e.rider) {
         e.rider.layer ??= npcLayer(e.rider, rig());
@@ -850,8 +855,8 @@ export function createLive(S) {
     const baseY = gy ?? gp.y;
     const idleBikeLean = K.bike ? ((st._idleLean ??= 0) + (((Math.abs(st.v || 0) < 0.45 ? -0.105 : 0) - (st._idleLean || 0)) * 0.18)) : 0;
     if (K.bike) st._idleLean = idleBikeLean;
-    o.position.set(st.x, baseY + (st.bob || 0), -st.y);
-    o.rotation.set(-((dyn?.pitch || 0) + (gp?.pitch || 0)), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0) + (gp?.roll || 0));
+    o.position.set(st.x, baseY + (st.bob || 0) + (st.suspHeave || 0), -st.y);
+    o.rotation.set(-((dyn?.pitch || 0) + (st.suspPitch || 0) + (gp?.pitch || 0)), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0) + (st.suspRoll || 0) + (gp?.roll || 0));
     if (car.riderObj?.userData?.seated) {
       if (car.riderObj.position.lengthSq() > 1e-6) car.riderObj.position.set(0, 0, 0);
       car.riderObj.quaternion.identity();
@@ -886,6 +891,31 @@ export function createLive(S) {
       now: opts.now || Date.now(),
     });
     place();
+    const st = car.st, tNow = performance.now() / 1000;
+    const isBrake = !!(st.braking || (input && (input.brake > 0.1 || input.handbrake)));
+    const turnSig = st.turnSignal ?? (Math.abs(st.steer) > 0.12 ? Math.sign(st.steer) : 0);
+    car.v.setLights?.({ headlights: NIGHT.uLamps.value > 0.05, brake: isBrake, turn: turnSig, t: tNow });
+    if (!isBoat && world.vfx) {
+      const spd = Math.abs(st.v || 0), isTwo = !!KINDS[st.kind]?.bike;
+      const gx = st.x, gy = st.y, gz = world.surface(gx, gy);
+      const ch = Math.cos(st.h), sh = Math.sin(st.h);
+      if (RAINU.uWet.value > 0.15 && spd > 4.5 && tNow - (car._lastSpray || 0) >= 0.045) {
+        car._lastSpray = tNow;
+        const rx = gx - ch * 0.65, ry = gy - sh * 0.65;
+        world.vfx.spawnSpray(rx, gz + 0.18, -ry, -ch * spd * 0.25, 1.3 + spd * 0.08, sh * spd * 0.25, isTwo ? 0.32 : 0.48);
+      }
+      if ((input?.handbrake || (isBrake && spd > 5.5)) && tNow - (car._lastSkid || 0) >= 0.055) {
+        car._lastSkid = tNow;
+        const yaw = st.h + Math.PI / 2;
+        if (isTwo || st.kind === "xichlo") {
+          world.vfx.spawnSkid(gx - ch * 0.5, gz, -(gy - sh * 0.5), yaw, 0.85);
+        } else {
+          const hw = 0.72;
+          world.vfx.spawnSkid(gx - ch * 0.85 - sh * hw, gz, -(gy - sh * 0.85 + ch * hw), yaw, 1);
+          world.vfx.spawnSkid(gx - ch * 0.85 + sh * hw, gz, -(gy - sh * 0.85 - ch * hw), yaw, 1);
+        }
+      }
+    }
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;
   }

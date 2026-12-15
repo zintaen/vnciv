@@ -96,7 +96,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
       const m = new InstancedMesh(g.clone(), tmat, n);
       m.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3), 3);
       m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(n * 4), 4));
-      m.count = 0; m.castShadow = cast; scene.add(m);
+      m.count = 0; m.castShadow = cast; w.markRefl?.(m); scene.add(m);
       return m;
     };
     return { mid: mk(tgs[k], false), mids: mk(tgs[k], true), low: mk(lowTG[k], false) }; // (mids: inside the shadow box, casting)
@@ -166,7 +166,7 @@ register("scene", { id: "flora", order: 410, at: { draw: 150, view: 700, kitLife
         m.instanceColor = new InstancedBufferAttribute(new Float32Array(p.cap * 3), 3);
         m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(p.cap * 4), 4));
         m.castShadow = !!p.cast;
-        m.count = 0; m.visible = false; scene.add(m);
+        m.count = 0; m.visible = false; w.markRefl?.(m); scene.add(m);
         p.m = m;
       }
       const m = p.m, IM = m.instanceMatrix.array, IC = m.instanceColor.array, LF = m.geometry.attributes.lodF.array, f = p.fade, idx = p.idx;

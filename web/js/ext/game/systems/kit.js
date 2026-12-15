@@ -198,6 +198,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       mesh.receiveShadow = true; mesh.userData.cast0 = !!s; mesh.castShadow = !!s && w.lodTier !== "clean";
       const bd = batchTexture(maxInst);
       mesh.userData.batchData = bd.tex; mesh.userData.uBatchData = bd.tex;
+      w.markRefl?.(mesh);
       scene.add(mesh);
       b = { mesh, mat0, s, mKey, bd, cap: maxInst, instCount: 0, used: 0, geoIds: new Map() };
       batches.set(bKey, b);
@@ -285,7 +286,9 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
             else k.m.material = gpu.nodeOf(k.m.material, k.m);
             k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
             gpu.fixGeo(k.m.geometry, k.m);
-            k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= w.lodTier !== "clean"; scene.add(k.m);
+            k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= w.lodTier !== "clean";
+            if (FACADE_KIT.test(o.name)) w.markRefl?.(k.m);
+            scene.add(k.m);
           }
           if (!k.m) continue;
           const m = k.m, IM = m.instanceMatrix.array, A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB, F = m.geometry.attributes.lodF;

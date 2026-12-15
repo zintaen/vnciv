@@ -10,7 +10,8 @@ Start with ARCHITECTURE, then CONTRIBUTING before you change anything.
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How work is done: sourcing rules, isolation, worktrees and merges, i18n, verification, audits |
 | [DATA_CONTRACTS.md](DATA_CONTRACTS.md) | The reference: every data file's shape, the browser extension API, motion, layout, per-feature sections |
 | [DATA_REFRESH.md](DATA_REFRESH.md) | Each source's release schedule, its `pipeline refresh` command and gotchas |
-| [usability-test.md](usability-test.md) | Script for a 5-person moderated usability test (Vietnamese) |
+| [usability-test.md](usability-test.md) | Script for a 5-person moderated desktop usability test (Vietnamese) |
+| [agents/](agents/) | Agent role playbooks ([COMMON.md](agents/COMMON.md), [FEATURE.md](agents/FEATURE.md), [LOOP_2D.md](agents/LOOP_2D.md), [LOOP_3D.md](agents/LOOP_3D.md), [BACKLOG.md](agents/BACKLOG.md)) |
 
 Rule of thumb: a new feature updates DATA_CONTRACTS (shape/API), ROADMAP (status) and, if it chose between real
 options, DECISIONS. Phase specs are not kept as separate files; fold what lasts into these docs.

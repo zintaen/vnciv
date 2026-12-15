@@ -36,7 +36,7 @@ illustrated base on real boundaries, and a new data pipeline feeds it Vietnam's 
 | **Now** | The latest figure of every theme, live weather, air quality, quakes and storms, day–night, the lunar calendar and the season (Mùa nào đi đâu) |
 | **Journeys** | Present-day films over the map (Hành trình: a flight over Vietnam, the Mekong, the sea, the Central Highlands, the rice year, Tết) that end in the role-play mode, a guide and search |
 | **Living map** | Sea, rivers, clouds, traffic, day–night shading (illustrative; the **Effects** switch, or the system's reduced-motion setting, stills it) |
-| **Role-play** | 65 3D scenes, drivable roads, trips by road, rail, air and ferry, quests and stamps, optional account, co-op parties, a weekly province leaderboard |
+| **Role-play** | 65 3D scenes across all provinces & archipelagos, drivable roads & vehicles, living-world NPCs, combat/115 EMS/police pursuit, online presence & signed-in player chat |
 | **Share** | Every view is a link; share pictures, short videos and an `<iframe>` embed (**Thêm → Chia sẻ → Nhúng**, or `?embed=1`) |
 | **Languages** | Vietnamese (default) and English (the language item of the ⋯ menu, or `?lang=en`) |
 
@@ -52,10 +52,10 @@ git clone https://github.com/zintaen/vnciv.git && cd vnciv
 uv run python -m pipeline serve                 # open http://127.0.0.1:8765
 ```
 
-The same server runs the local asset manager, http://127.0.0.1:8765/dev/assets.html: every entity of the catalog with
-its 2D sprite and 3D model, editable (colours, parameters, file swaps). Save writes the entity's one definition
-(`web/assets/game/packs/<pack>.json` or `chars/chars.json`, `pipeline/devapi.py`) and runs `tools/regen.py`. It is a
-developer tool on 127.0.0.1 only; web/dev is never built into the site.
+The same server runs the local Asset Studio dashboard at http://127.0.0.1:8765/dev/assets.html: every entity of the catalog with
+its 2D sprite and 3D model, previewable and editable (`pipeline/devapi.py`). Save writes the entity's definition
+(`web/assets/game/packs/<pack>.json` or `chars/chars.json`) and runs `tools/regen.py`. It is a
+developer tool on 127.0.0.1 only; `web/dev` is never built into the site.
 
 Checks (the same ones CI runs before a deploy; tests that need `data/raw` skip on a fresh clone):
 

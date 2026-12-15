@@ -2795,8 +2795,7 @@ post, neutral tone mapping, pixel ratio ≤ 1.25 (phone 1). A material opts out 
   `Adapt` ladder while playing (30 fps loop): resolution 1 → 0.85 → 0.72, then AO off, then the clean tier (clean:
   down to 0.6); down after 2 s over 1.25× the frame, up after 6 s within 1.06× with work < 40 % of the frame; each drop
   doubles the hold before the next step up (≤ 120 s); 3 s settle after a change; gaps > 250 ms skipped.
-- ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `auto` (default) | `real` | `clean`; the old
-  values `fx` → auto, `plain` → clean. A locked choice never leaves its tier (the ladder still lowers resolution).
+- ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `"real"` (default, "Chân thực") | `"auto"` | `"clean"` ("Nhẹ"); the old values `fx` → auto, `plain` → clean. Optional `?gpu=webgpu` opts into WebGPURenderer + TSL/WGSL post chain (`post_webgpu.js`). A locked choice stays on its tier while DRS adjusts dynamic resolution scale (`drs.js`).
 - Measured 2026-11-30 (Apple M5, headless Chromium + ANGLE Metal; throughput = 30 draws then one GPU sync, since a
   lone sync costs ~2–5 ms there; triangles include the shadow pass): desktop 1440×900 real 2.9–3.8 ms/frame,
   1.38–1.48 M triangles, 392–591 calls; desktop clean 1.9–2.5 ms, 0.82–1.09 M, 306–445 calls; phone 390×844 @3× with
@@ -2812,13 +2811,7 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
   `lod/<pack>-l<N>.glb.gz` in the pack's exact format (assets.js parsePack reads them; same asset names). textured:
   every level `lod/<pack>-l<N>.glb.gz` without images, `tex: {map: [{level, file (WebP), size, bytes, colorSpace,
   ktx2?, ktx2Bytes?}]}` (full, ½, ¼, ⅛; maps baseColor, normal, orm, and normal_l<N> baked from the high-poly).
-- `budgets`: `lod` (share of LOD0's triangles 1 / 0.5 / 0.2 / 0.06, `screen` = bounding-sphere diameter / view height
-  0.25 / 0.10 / 0.04 / 0, `cull` small parts), `minTris`, `refViewH` 1080, class caps (triangles / texture side:
-  prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
-  over them), `tiers` (scene triangles include the shadow pass; real: lodBias 0, ≤ 2048 px textures, ≤ 1.6 M tris,
-  ≤ 1000 calls, ≤ 256 MB textures, 8 ms; clean: lodBias 1, ≤ 512 px, ≤ 350 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a
-  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); memory B, the true JS peak + ArrayBuffers held + DOM side (tools/perf_heap.py), ≤ 400 MB desktop, ≤ 300 MB phone with ≤ 100 MB GPU). Restated
-  2026-11-30 from the measurements below plus headroom: frame time is far under target.
+- `budgets`: `lod` (share of LOD0's triangles 1 / 0.5 / 0.2 / 0.06, `screen` = bounding-sphere diameter / view height 0.25 / 0.10 / 0.04 / 0, `cull` small parts), `minTris`, `refViewH` 1080, class caps (reference guidelines; static triangle/payload caps were retired on 2026-12-10 per `DECISIONS.md`). Desktop runtime memory caps (`tools/perf_heap.py`): B ≤ 3072 MB and GPU ≤ 2048 MB.
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
   out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
@@ -2856,28 +2849,20 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 
 | phase | what | when |
 |---|---|---|
-| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
+| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first`, `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the desktop texture tier (`m`) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
 | late | `assets.LATE` (boats only where the scene has rivers), the world's detail texture (`detailFiles`: the glass), the surface atlas of the streets and landmarks (`lmdraw.js loadDetail`) | after the first frame (`world.late()`) |
 | tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
 | coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
 | people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
 | lazy | culture packs, `vehicles2`, `nature`, the country layer's `lma-vn-*`, sounds (after a gesture, with sound on) | on need or never |
 
-Budgets (tests/test_payload_budget.py, measured through the loaders with a recording fetch, `node
-tests/payload_phases.mjs`, for hn, hcm, dn × desktop real 1080 px / phone clean lite 740 px): first entry ≤ 3,780 kB
-(3,029, hn desktop; 6,608 when every pack, level and the whole people file came up front); each file fetched before a
-first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560 and the desktop ground
-arrays' KTX2 700 / 550: see "KTX2 textures" below); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
-(1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
-scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
-view); the people ≤ 3.3 MB (every LOD0 + hair + the face tier); everything served ≤ 30 MB (every data and game
-file a visitor could pull; none of it up front).
+Runtime gates (`tests/test_repo_budget.py`, `tests/test_payload_budget.py`, `tools/perf_heap.py`) enforce Cloudflare's 25 MiB per-file limit, ordered lazy streaming phases (`first` before `late`), and desktop runtime budgets (`B <= 3072 MB`, `GPU <= 2048 MB`); legacy static byte/triangle budgets were retired in `DECISIONS.md` 2026-12-10.
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
 
-| | real (desktop) | clean / phone (phone in clean: tiles 240 / 180 m) |
+| | real (desktop) | clean (desktop fallback) |
 |---|---|---|
-| kit modules (nhà ống, blocks) | ≤ 170 m, 380 houses, blocks ≤ 190 m | ≤ 110 m, 120 houses (phone clean × 0.8) |
+| kit modules (nhà ống, blocks) | ≤ 170 m, 380 houses, blocks ≤ 190 m | ≤ 110 m, 120 houses |
 | kit instances | per instance in their lod.json band from the camera (no band edge nearer than 30 m), rebucketed every 6 m or 8° of turn, only inside the view's wedge (heading ± half the horizontal field + 25°, all within 30 m) | same, one level coarser |
 | building tiles (≈ 250 m) | near (footprints + roofs) to 420 m, details (awnings, balconies, parapets, stair heads) to 240 m, far = one oriented box + flat roof per building beyond; crossfaded by each vertex's own distance (a tile is wide) | 280 m / 200 m |
 | procedural trees | full shapes to 150 m, ~20-triangle trees beyond to 1.6 × FAR_R, per instance in the wedge | 80 m |
@@ -2924,8 +2909,7 @@ Source `h3_osm_vietnam`, © OpenStreetMap contributors, ODbL 1.0 (the files are 
 ### Near ground and ground cover (stream real3: ground.js, cover.js, tools/ground_textures.py)
 
 * `web/data/game/ground.json`: `layers` (8, in texture-array order: key, tile_m, optional linear `tint`, `source` {site,
-  id, url, licence}; `mean` linear albedo and `rough` written by the tool), `sizes` {desk 512, phone 256} (texture
-  tier by device, the same data), `near_m` {desk, phone}: [full, gone] metres of the textured ring, `classes` (country
+  id, url, licence}; `mean` linear albedo and `rough` written by the tool), `sizes` {desk 512} (legacy `s`/phone tier retired in `DECISIONS.md` 2026-12-10; `near_m` {desk}: [full, gone] metres of the textured ring), `classes` (country
   class id → layer weights; `soil` = the region's soil), `water_classes`, `soils` {vehmix region → layer key, default}.
 * `web/assets/game/tex/ground/albedo_<N>_{a,b}.webp` (N × 4N each, layers 0–3 and 4–7: sRGB albedo, alpha = roughness
   ≥ 0.5) and `normal_<N>_{a,b}.webp` (OpenGL tangent normals): layer strips top to bottom (two files: each under the

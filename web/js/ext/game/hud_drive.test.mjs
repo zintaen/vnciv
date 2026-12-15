@@ -208,4 +208,35 @@ function makeMockDoc() {
   assert.ok(DRIVE_HUD_CSS.includes(".gm-drivehud[hidden] { display: none !important; }"), "preserves hidden-on-foot CSS");
 }
 
+// 4. All 34 provinces & authentic mounted VN model + livery labels in driving HUD
+{
+  const states = JSON.parse(readFileSync(new URL("../../../data/states.json", import.meta.url), "utf8"));
+  for (const s of states) {
+    const p = formatVnPlate({ kind: "sedan", stateAbbr: s.abbr, id: `probe_${s.abbr}` });
+    assert.ok(p && p.tone === "white" && /^\d{2}[A-Z]-\d{3}\.\d{2}$/.test(p.text), `${s.abbr} plate: ${p?.text}`);
+  }
+  assert.ok(formatVnPlate({ kind: "sedan", stateAbbr: "DNA", id: "dn1" }).text.startsWith("43"));
+  assert.ok(formatVnPlate({ kind: "sedan", stateAbbr: "HUE", id: "h1" }).text.startsWith("75"));
+  assert.ok(formatVnPlate({ kind: "sedan", stateAbbr: "CTH", id: "c1" }).text.startsWith("65"));
+  assert.ok(formatVnPlate({ kind: "sedan", stateAbbr: "LDO", id: "l1" }).text.startsWith("49"));
+
+  const doc = makeMockDoc();
+  const root = doc.createElement("div");
+  doc.body.appendChild(root);
+  const hud = createDriveHud(root);
+  hud.update({
+    car: {
+      id: "tx_1",
+      variant: "taxi",
+      st: { kind: "sedan", v: 12, plate: "51G-842.19", modelLabel: "VINFAST VF E34 · XANH SM", health: { hp: 100, maxHp: 100, stage: 0 } },
+    },
+    cityId: "hcm",
+    stateAbbr: "HCM",
+  });
+  assert.equal(hud.el.querySelector(".gm-dh-name").textContent, "VINFAST VF E34 · XANH SM");
+  assert.equal(hud.el.querySelector(".gm-dh-plate").textContent, "51G-842.19");
+  assert.equal(hud.el.querySelector(".gm-dh-plate").dataset.tone, "yellow");
+  hud.dispose();
+}
+
 console.log("hud_drive ok");

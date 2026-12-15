@@ -55,16 +55,83 @@ export const PAL = [
   "#6f7a3a", // 24 olive tarpaulin
   "#c7d9d2", // 25 e-scooter pastel
   "#5b5f66", // 26 truck cab grey
+  "#00a89c", // 27 electric cyan-teal taxi / EV
+  "#1d7f46", // 28 emerald fleet taxi
+  "#1b4f8a", // 29 urban transit cobalt-blue bus
+  "#b92b27", // 30 urban transit crimson-red bus
+  "#c4cbd3", // 31 metallic silver
+  "#f5f4ef", // 32 pearl white
+  "#1d2026", // 33 obsidian black
+  "#8e1f24", // 34 metallic ruby red
+  "#284b7a", // 35 deep navy blue
+  "#4c5159", // 36 titanium graphite grey
+  "#2c7858", // 37 courier green
+  "#d4a238", // 38 champagne gold
+  "#2c8c96", // 39 mint teal e-scooter
+  "#9a2e22", // 40 maroon underbone
+  "#d4691c", // 41 courier amber-orange
 ];
 const SHIRTS = [9, 10, 11, 12, 13];
 
+export const VEHICLE_PALETTES = Object.freeze({
+  car: [32, 31, 33, 36, 35, 34, 1, 38],
+  scooter: [32, 33, 31, 34, 35, 17],
+  underbone: [33, 34, 35, 32, 40, 31],
+  escooter: [25, 39, 32, 27, 36],
+  taxi: [27, 16, 28],
+  bus: [21, 30, 29],
+  coach: [32, 29, 30, 31],
+  delivery: [33, 40, 35, 31],
+  bicycle: [3, 4, 6, 32, 33, 17],
+  xichlo: [3, 6, 14, 18],
+});
+
+export const LIVERY_PRESETS = Object.freeze({
+  taxi_ev: { key: "ev_cyan", paint: PAL[27], stripe: "#f4f1e8", stripe2: "#0a4c4b", roofSign: "#72f2e4", scheme: "yellow" },
+  taxi_classic: { key: "classic_taxi", paint: PAL[16], stripe: "#1d7f46", stripe2: "#b92b27", roofSign: "#ffd85a", scheme: "yellow" },
+  taxi_emerald: { key: "emerald_taxi", paint: PAL[28], stripe: "#f4f1e8", stripe2: "#ffd85a", roofSign: "#ffd85a", scheme: "yellow" },
+  bus_teal: { key: "city_bus_teal", paint: PAL[21], stripe: "#f4f1e8", stripe2: "#ffd85a", scheme: "yellow" },
+  bus_red: { key: "city_bus_red", paint: PAL[30], stripe: "#f5f4ef", stripe2: "#ffd85a", scheme: "yellow" },
+  bus_blue: { key: "city_bus_blue", paint: PAL[29], stripe: "#f5f4ef", stripe2: "#7ec4e8", scheme: "yellow" },
+  delivery_green: { key: "courier_green", shirt: PAL[37], box: PAL[37], helmet: PAL[37], scheme: "yellow" },
+  delivery_orange: { key: "courier_orange", shirt: PAL[41], box: PAL[41], helmet: PAL[41], scheme: "yellow" },
+});
+
+const LIGHT_PAINT_INDICES = new Set([1, 16, 17, 19, 25, 31, 32]);
+const TAXI_CYCLE = [LIVERY_PRESETS.taxi_ev, LIVERY_PRESETS.taxi_classic, LIVERY_PRESETS.taxi_emerald];
+const BUS_CYCLE = [LIVERY_PRESETS.bus_teal, LIVERY_PRESETS.bus_red, LIVERY_PRESETS.bus_blue];
+
 export { SHIRTS };
+
+/** Deterministic commercial/transit livery preset (generic visual tokens, no brand strings) for an agent. */
+export function agentLivery(kind, id = 0) {
+  const v = VEH[kind]?.id;
+  const idx = Math.abs(Number(id) || 0);
+  if (v === "taxi") return TAXI_CYCLE[idx % TAXI_CYCLE.length];
+  if (v === "bus") return BUS_CYCLE[idx % BUS_CYCLE.length];
+  if (v === "delivery") return idx % 3 === 2 ? LIVERY_PRESETS.delivery_orange : LIVERY_PRESETS.delivery_green;
+  return null;
+}
+
 /** The paints [body, rider/second] (hex) of a shared-sim agent (core/sim.js kind = VEH index, id): one rule for the
  *  role-play (world.js) and the atlas's 2.5D layer (ext/twofive), so the same vehicle wears the same colours in both. */
 export function agentPaint(kind, id) {
-  const c = VEH[kind]?.cls, v = VEH[kind]?.id, car = [1, 1, 1, 2, 2, 5, 3, 4, 6, 7], bike = [2, 14, 3, 16, 4, 5];
-  return [c === "car" ? (v === "taxi" ? "#f4f1e8" : PAL[car[id % car.length]]) : c === "big" ? (v === "bus" ? "#2f7f8f" : "#f4f1e8") : PAL[bike[id % bike.length]],
-    PAL[SHIRTS[((id * 3) % SHIRTS.length + (c !== "car" && c !== "big" && [1, 16].includes(bike[id % bike.length]) && SHIRTS[(id * 3) % SHIRTS.length] === 13 ? 1 : 0)) % SHIRTS.length]]]; // (a white shirt never on a white bike: the rider stands out)
+  const c = VEH[kind]?.cls, v = VEH[kind]?.id;
+  const idx = Math.abs(Number(id) || 0);
+  let bodyIdx;
+  if (v === "taxi") bodyIdx = VEHICLE_PALETTES.taxi[idx % VEHICLE_PALETTES.taxi.length];
+  else if (v === "bus") bodyIdx = VEHICLE_PALETTES.bus[idx % VEHICLE_PALETTES.bus.length];
+  else if (v === "coach") bodyIdx = VEHICLE_PALETTES.coach[idx % VEHICLE_PALETTES.coach.length];
+  else if (c === "car") bodyIdx = VEHICLE_PALETTES.car[idx % VEHICLE_PALETTES.car.length];
+  else if (c === "big") bodyIdx = 16;
+  else {
+    const bikeTable = VEHICLE_PALETTES[v] || VEHICLE_PALETTES.scooter;
+    bodyIdx = bikeTable[idx % bikeTable.length];
+  }
+  const shirtSlot = (idx * 3) % SHIRTS.length;
+  const avoidWhite = c !== "car" && c !== "big" && LIGHT_PAINT_INDICES.has(bodyIdx) && SHIRTS[shirtSlot] === 13;
+  const shirtIdx = SHIRTS[(shirtSlot + (avoidWhite ? 1 : 0)) % SHIRTS.length];
+  return [PAL[bodyIdx], PAL[shirtIdx]];
 }
 
 // --- the mix -----------------------------------------------------------------------------------------------------------

@@ -14,67 +14,211 @@
  */
 export const VEHICLE_SPECS = {
   bicycle: {
-    group: "bike", propulsion: "pedal", mass: 85, vmax: 12.7, pace: 9.5, rev: 1.0,
+    group: "bike", propulsion: "pedal", mass: 85, curbKg: 15, vmax: 12.7, pace: 9.5, rev: 1.0,
     accel: 3.2, brake: 6.2, drag: 0.35, wb: 1.16, steer: 0.62, alat: 5.0, grip: 9.0, r: 0.6,
     seats: 1, openCabin: true, bailSpeed: 7.5, tipFactor: 0.15, bike: true, free: true,
     staminaDrain: 0.5, staminaSprintDrain: 15.6,
   },
   xichlo: {
-    group: "bike", propulsion: "pedal", mass: 180, vmax: 7.5, pace: 5.8, rev: 1.2,
+    group: "bike", propulsion: "pedal", mass: 165, curbKg: 92, vmax: 7.2, pace: 5.5, rev: 1.2,
     accel: 1.2, brake: 5.0, drag: 0.48, wb: 1.5, steer: 0.68, alat: 4.2, grip: 8.0, r: 1.0,
     seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.65, bike: false, free: true,
     staminaDrain: 5.5, staminaSprintDrain: 18.0,
   },
   underbone: {
-    group: "bike", propulsion: "geared", mass: 170, vmax: 24.0, pace: null, rev: 2.0,
-    accel: 3.8, brake: 7.4, drag: 0.42, wb: 1.25, steer: 0.6, alat: 6.2, grip: 9.2, r: 0.9,
+    group: "bike", propulsion: "geared", mass: 100, curbKg: 100, vmax: 30.6, pace: null, rev: 2.0,
+    accel: 4.1, brake: 7.6, drag: 0.40, wb: 1.25, steer: 0.6, alat: 6.2, grip: 9.2, r: 0.9,
     seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.25, bike: true, free: false,
     gears: [
-      { maxV: 7, mult: 1.35 },
-      { maxV: 13, mult: 1.08 },
-      { maxV: 19, mult: 0.85 },
-      { maxV: 25, mult: 0.65 },
+      { maxV: 7.5, mult: 1.40 },
+      { maxV: 14.5, mult: 1.10 },
+      { maxV: 22.0, mult: 0.88 },
+      { maxV: 30.6, mult: 0.72 },
     ],
   },
   scooter: {
-    group: "bike", propulsion: "cvt", mass: 190, vmax: 22.0, pace: null, rev: 2.0,
-    accel: 3.3, brake: 7.2, drag: 0.42, wb: 1.3, steer: 0.6, alat: 6.0, grip: 9.0, r: 0.9,
+    group: "bike", propulsion: "cvt", mass: 115, curbKg: 115, vmax: 29.2, pace: null, rev: 2.0,
+    accel: 3.7, brake: 7.4, drag: 0.40, wb: 1.3, steer: 0.6, alat: 6.0, grip: 9.0, r: 0.9,
     seats: 2, openCabin: true, bailSpeed: 8.5, tipFactor: 0.22, bike: true, free: false,
   },
   bagac: {
-    group: "bike", propulsion: "heavy", mass: 550, vmax: 16.0, pace: 13.5, rev: 2.5,
-    accel: 2.1, brake: 5.8, drag: 0.55, wb: 1.62, steer: 0.62, alat: 4.5, grip: 6.8, r: 1.15,
+    group: "bike", propulsion: "heavy", mass: 420, curbKg: 380, vmax: 16.7, pace: 13.5, rev: 2.5,
+    accel: 2.2, brake: 5.8, drag: 0.55, wb: 1.62, steer: 0.62, alat: 4.5, grip: 6.8, r: 1.15,
     seats: 2, openCabin: true, bailSpeed: 10.5, tipFactor: 1.25, tipThreshold: 3.6, bike: false, free: false,
   },
   sedan: {
-    group: "car", propulsion: "car", mass: 1450, vmax: 42.0, pace: null, rev: 5.0,
-    accel: 3.6, brake: 8.5, drag: 0.36, wb: 2.7, steer: 0.55, alat: 7.2, grip: 6.2, r: 2.2,
+    group: "car", propulsion: "car", mass: 1320, curbKg: 1320, vmax: 48.6, pace: null, rev: 5.2,
+    accel: 3.8, brake: 8.8, drag: 0.34, wb: 2.7, steer: 0.55, alat: 7.3, grip: 6.4, r: 2.2,
     seats: 4, openCabin: false, bailSpeed: 22.0, tipFactor: 0.2, bike: false, free: false,
   },
   suv: {
-    group: "car", propulsion: "car", mass: 2200, vmax: 40.0, pace: null, rev: 5.0,
-    accel: 3.2, brake: 8.2, drag: 0.4, wb: 2.8, steer: 0.52, alat: 6.6, grip: 5.6, r: 2.3,
+    group: "car", propulsion: "car", mass: 2100, curbKg: 2100, vmax: 51.4, pace: null, rev: 5.2,
+    accel: 3.5, brake: 8.4, drag: 0.38, wb: 2.8, steer: 0.52, alat: 6.7, grip: 5.8, r: 2.3,
     seats: 5, openCabin: false, bailSpeed: 24.0, tipFactor: 0.28, bike: false, free: true,
   },
   bus: {
-    group: "big", propulsion: "heavy", mass: 12000, vmax: 27.0, pace: null, rev: 3.0,
-    accel: 1.35, brake: 4.8, drag: 0.46, wb: 6.0, steer: 0.58, alat: 3.4, grip: 4.2, r: 4.5,
+    group: "big", propulsion: "heavy", mass: 12000, curbKg: 8900, vmax: 25.0, pace: null, rev: 3.0,
+    accel: 1.45, brake: 5.0, drag: 0.45, wb: 6.0, steer: 0.58, alat: 3.4, grip: 4.2, r: 4.5,
     seats: 20, openCabin: false, bailSpeed: 28.0, tipFactor: 0.3, bike: false, free: false,
   },
   xuong: {
-    group: "boat", propulsion: "paddle", mass: 140, vmax: 11.0, pace: 8.5, rev: 2.5,
+    group: "boat", propulsion: "paddle", mass: 140, curbKg: 75, vmax: 10.5, pace: 8.2, rev: 2.5,
     accel: 2.1, brake: 3.2, drag: 0.65, wb: 2.4, steer: 0.58, alat: 3.0, grip: 3.2, r: 1.4,
     seats: 3, openCabin: true, bailSpeed: 12.0, tipFactor: 0.45, watercraft: true, bike: false, free: true,
     staminaDrain: 4.8, staminaSprintDrain: 15.0,
   },
   boat_motor: {
-    group: "boat", propulsion: "motorboat", mass: 420, vmax: 18.0, pace: 14.0, rev: 3.5,
-    accel: 3.2, brake: 4.4, drag: 0.52, wb: 3.0, steer: 0.52, alat: 4.2, grip: 3.8, r: 1.8,
+    group: "boat", propulsion: "motorboat", mass: 420, curbKg: 350, vmax: 19.4, pace: 14.5, rev: 3.5,
+    accel: 3.4, brake: 4.5, drag: 0.50, wb: 3.0, steer: 0.52, alat: 4.2, grip: 3.8, r: 1.8,
     seats: 4, openCabin: true, bailSpeed: 14.0, tipFactor: 0.35, watercraft: true, bike: false, free: true,
   },
 };
 
 export const VEHICLE_KINDS = Object.freeze(Object.keys(VEHICLE_SPECS));
+
+/** Authentic Vietnamese real-world vehicle trims & performance catalog by chassis class. */
+export const VN_VEHICLE_MODELS = Object.freeze({
+  underbone: Object.freeze([
+    { id: "wave_alpha_110", brand: "Honda", model: "Wave Alpha 110", displayName: "Honda Wave Alpha 110", curbKg: 97, vmaxKmh: 98, vmax: 27.2, accel: 3.9, weight: 62 },
+    { id: "yamaha_sirius", brand: "Yamaha", model: "Sirius", displayName: "Yamaha Sirius", curbKg: 100, vmaxKmh: 110, vmax: 30.6, accel: 4.3, weight: 38 },
+  ]),
+  scooter: Object.freeze([
+    { id: "honda_vision", brand: "Honda", model: "Vision", displayName: "Honda Vision", curbKg: 97, vmaxKmh: 95, vmax: 26.4, accel: 3.5, weight: 58 },
+    { id: "honda_sh160i", brand: "Honda", model: "SH 160i", displayName: "Honda SH 160i", curbKg: 133, vmaxKmh: 120, vmax: 33.3, accel: 4.4, weight: 28 },
+    { id: "vinfast_klara", brand: "VinFast", model: "Klara S", displayName: "VinFast Klara S", curbKg: 112, vmaxKmh: 78, vmax: 21.7, accel: 3.6, ev: true, weight: 14 },
+  ]),
+  sedan: Object.freeze([
+    { id: "toyota_vios", brand: "Toyota", model: "Vios", displayName: "Toyota Vios", curbKg: 1110, vmaxKmh: 175, vmax: 48.6, accel: 3.6, weight: 50 },
+    { id: "vinfast_vfe34", brand: "VinFast", model: "VF e34", displayName: "VinFast VF e34", curbKg: 1490, vmaxKmh: 150, vmax: 41.7, accel: 4.3, ev: true, weight: 30 },
+    { id: "vinfast_vf5", brand: "VinFast", model: "VF 5", displayName: "VinFast VF 5", curbKg: 1360, vmaxKmh: 140, vmax: 38.9, accel: 4.0, ev: true, weight: 20 },
+  ]),
+  suv: Object.freeze([
+    { id: "toyota_fortuner", brand: "Toyota", model: "Fortuner", displayName: "Toyota Fortuner", curbKg: 2100, vmaxKmh: 185, vmax: 51.4, accel: 3.4, weight: 65 },
+    { id: "vinfast_vf8", brand: "VinFast", model: "VF 8", displayName: "VinFast VF 8", curbKg: 2280, vmaxKmh: 200, vmax: 55.6, accel: 4.8, ev: true, weight: 35 },
+  ]),
+  bus: Object.freeze([
+    { id: "thaco_city_bus", brand: "Thaco", model: "City Bus", displayName: "Thaco City Bus", curbKg: 8900, vmaxKmh: 90, vmax: 25.0, accel: 1.45, weight: 60 },
+    { id: "samco_city_bus", brand: "Samco", model: "City Bus", displayName: "Samco City Bus", curbKg: 8700, vmaxKmh: 90, vmax: 25.0, accel: 1.45, weight: 40 },
+  ]),
+  bagac: Object.freeze([
+    { id: "xe_ba_gac", brand: "VN", model: "Xe ba gác", displayName: "Xe ba gác", curbKg: 380, vmaxKmh: 60, vmax: 16.7, accel: 2.2, weight: 100 },
+  ]),
+  xichlo: Object.freeze([
+    { id: "xich_lo", brand: "VN", model: "Xích lô", displayName: "Xích lô", curbKg: 92, vmaxKmh: 26, vmax: 7.2, accel: 1.2, weight: 100 },
+  ]),
+  bicycle: Object.freeze([
+    { id: "thong_nhat", brand: "Thống Nhất", model: "Xe đạp Thống Nhất", displayName: "Xe đạp Thống Nhất", curbKg: 15, vmaxKmh: 45, vmax: 12.7, accel: 3.2, weight: 100 },
+  ]),
+  xuong: Object.freeze([
+    { id: "xuong_ba_la", brand: "VN", model: "Xuồng ba lá", displayName: "Xuồng ba lá", curbKg: 75, vmaxKmh: 38, vmax: 10.5, accel: 2.1, weight: 100 },
+  ]),
+  boat_motor: Object.freeze([
+    { id: "cano_may", brand: "VN", model: "Ca nô máy", displayName: "Ca nô máy", curbKg: 350, vmaxKmh: 70, vmax: 19.4, accel: 3.4, weight: 100 },
+  ]),
+});
+
+/** Authentic Vietnamese fleet / service / emergency liveries. */
+export const VN_COMPANY_LIVERIES = Object.freeze({
+  ev_cyan: Object.freeze({ key: "ev_cyan", label: "Xanh SM", paint: "#00a89c", stripe: "#f4f1e8", stripe2: "#0a4c4b", roofSign: "#72f2e4", scheme: "yellow", preferredModelId: "vinfast_vfe34" }),
+  classic_taxi: Object.freeze({ key: "classic_taxi", label: "Vinasun", paint: "#f4f1e8", stripe: "#1d7f46", stripe2: "#b92b27", roofSign: "#ffd85a", scheme: "yellow", preferredModelId: "toyota_vios" }),
+  emerald_taxi: Object.freeze({ key: "emerald_taxi", label: "Mai Linh", paint: "#1d7f46", stripe: "#f4f1e8", stripe2: "#ffd85a", roofSign: "#ffd85a", scheme: "yellow", preferredModelId: "toyota_vios" }),
+  city_bus_teal: Object.freeze({ key: "city_bus_teal", label: "Xe buýt", paint: "#2f7f8f", stripe: "#f4f1e8", stripe2: "#ffd85a", scheme: "yellow", preferredModelId: "thaco_city_bus" }),
+  city_bus_red: Object.freeze({ key: "city_bus_red", label: "Xe buýt", paint: "#b92b27", stripe: "#f5f4ef", stripe2: "#ffd85a", scheme: "yellow", preferredModelId: "thaco_city_bus" }),
+  city_bus_blue: Object.freeze({ key: "city_bus_blue", label: "Xe buýt", paint: "#1b4f8a", stripe: "#f5f4ef", stripe2: "#7ec4e8", scheme: "yellow", preferredModelId: "samco_city_bus" }),
+  police: Object.freeze({ key: "police", label: "CSGT / 113", paint: "#f2f3ee", stripe: "#1e50a2", stripe2: "#d62e2e", scheme: "blue" }),
+  police_moto: Object.freeze({ key: "police_moto", label: "CSGT", paint: "#f2f3ee", stripe: "#1e50a2", stripe2: "#d62e2e", scheme: "blue" }),
+  ambulance: Object.freeze({ key: "ambulance", label: "Cấp cứu 115", paint: "#f4f1e8", stripe: "#d62e2e", stripe2: "#1e50a2", scheme: "blue" }),
+  courier_green: Object.freeze({ key: "courier_green", label: "Giao hàng", paint: "#2c7858", stripe: "#f4f1e8", stripe2: "#1e5e3a", scheme: "yellow" }),
+  courier_orange: Object.freeze({ key: "courier_orange", label: "Giao hàng", paint: "#d4691c", stripe: "#f4f1e8", stripe2: "#8f3d0b", scheme: "yellow" }),
+});
+
+function hashKey(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function pickWeightedModel(list, roll) {
+  let total = 0;
+  for (const m of list) total += m.weight || 1;
+  let r = roll % Math.max(1, total);
+  for (const m of list) {
+    r -= m.weight || 1;
+    if (r < 0) return m;
+  }
+  return list[0];
+}
+
+/** Deterministically resolve real VN brand/model trim, performance spec, and optional fleet livery label. */
+export function resolveVehicleModel({
+  kind = "scooter",
+  variant = "",
+  paint = "",
+  livery = null,
+  seed = 0,
+  id = "",
+} = {}) {
+  const k = VEHICLE_SPECS[kind] ? kind : "scooter";
+  const v = String(variant || "").toLowerCase();
+  const p = String(paint || "").toLowerCase();
+  const list = VN_VEHICLE_MODELS[k] || VN_VEHICLE_MODELS.scooter;
+  const livKey = typeof livery === "string" ? livery : livery?.key || "";
+
+  let resolvedLivery = null;
+  if (livKey && VN_COMPANY_LIVERIES[livKey]) resolvedLivery = VN_COMPANY_LIVERIES[livKey];
+  else if (v === "police" || v === "police_moto" || v === "ambulance") resolvedLivery = VN_COMPANY_LIVERIES[v];
+  else if (v === "delivery" || v === "ridehail") resolvedLivery = p === "#d4691c" ? VN_COMPANY_LIVERIES.courier_orange : VN_COMPANY_LIVERIES.courier_green;
+  else if (v === "taxi") {
+    if (p === "#00a89c") resolvedLivery = VN_COMPANY_LIVERIES.ev_cyan;
+    else if (p === "#1d7f46") resolvedLivery = VN_COMPANY_LIVERIES.emerald_taxi;
+    else if (p === "#f4f1e8") resolvedLivery = VN_COMPANY_LIVERIES.classic_taxi;
+    else {
+      const taxies = [VN_COMPANY_LIVERIES.ev_cyan, VN_COMPANY_LIVERIES.classic_taxi, VN_COMPANY_LIVERIES.emerald_taxi];
+      resolvedLivery = taxies[hashKey(`${k}|${v}|${seed}|${id}`) % taxies.length];
+    }
+  } else if (k === "bus") {
+    if (p === "#b92b27") resolvedLivery = VN_COMPANY_LIVERIES.city_bus_red;
+    else if (p === "#1b4f8a") resolvedLivery = VN_COMPANY_LIVERIES.city_bus_blue;
+    else resolvedLivery = VN_COMPANY_LIVERIES.city_bus_teal;
+  }
+
+  let entry = null;
+  if (v === "escooter" && k === "scooter") {
+    entry = list.find((m) => m.id === "vinfast_klara") || list[0];
+  } else if (v === "hatch" && k === "sedan") {
+    entry = list.find((m) => m.id === "vinfast_vf5") || list[0];
+  } else if (resolvedLivery?.preferredModelId) {
+    entry = list.find((m) => m.id === resolvedLivery.preferredModelId) || null;
+  }
+  if (!entry) {
+    entry = pickWeightedModel(list, hashKey(`${k}|${v}|${p}|${seed}|${id}`));
+  }
+
+  const base = VEHICLE_SPECS[k];
+  const liveryLabel = resolvedLivery?.label || "";
+  const upperModel = entry.displayName.toUpperCase();
+  const hudLabel = liveryLabel ? `${upperModel} · ${liveryLabel.toUpperCase()}` : upperModel;
+
+  return {
+    kind: k,
+    modelId: entry.id,
+    brand: entry.brand,
+    model: entry.model,
+    displayName: entry.displayName,
+    curbKg: entry.curbKg ?? base.curbKg ?? base.mass,
+    vmaxKmh: entry.vmaxKmh ?? Math.round(base.vmax * 3.6),
+    vmax: entry.vmax ?? base.vmax,
+    accel: entry.accel ?? base.accel,
+    ev: !!entry.ev,
+    livery: resolvedLivery ? resolvedLivery.key : null,
+    liverySpec: resolvedLivery,
+    liveryLabel,
+    hudLabel,
+  };
+}
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -93,7 +237,7 @@ export function isHumanPowered(kind) {
 }
 
 /** Create mutable dynamics state for one vehicle instance. */
-export function createDriveState(kind = "scooter", { x = 0, y = 0, h = 0, stamina = 100 } = {}) {
+export function createDriveState(kind = "scooter", { x = 0, y = 0, h = 0, stamina = 100, modelSpec = null } = {}) {
   specOf(kind);
   return {
     kind, x, y, h, mh: h, v: 0, vx: 0, vy: 0, latV: 0, yawRate: 0, prevV: 0, decel: 0,
@@ -102,6 +246,7 @@ export function createDriveState(kind = "scooter", { x = 0, y = 0, h = 0, stamin
     pedalPhase: 0, rowPhase: 0, cadence: 0, standPedal: false, coasting: false, exhausted: false,
     stamina: clamp(stamina, 0, 100), pedalBurst: 0,
     bob: 0, roll: 0, wake: 0, steerBias: 0, speedScale: 1, stalledUntil: 0,
+    modelSpec: modelSpec || null,
     _syncV: 0, _syncMh: h,
   };
 }
@@ -270,7 +415,8 @@ function gearCurve(spec, v) {
  * Returns events: [{ type: "wheel_lift"|"bump"|"stall"|"gear_shift", ... }]
  */
 export function stepDriveDynamics(st, input = {}, dt = 0.016, env = {}) {
-  const K = specOf(st.kind);
+  const baseK = specOf(st.kind);
+  const K = st.modelSpec ? { ...baseK, vmax: st.modelSpec.vmax ?? baseK.vmax, accel: st.modelSpec.accel ?? baseK.accel } : baseK;
   const ev = [];
   dt = clamp(dt, 0.001, 0.1);
   const now = env.now ?? 0;

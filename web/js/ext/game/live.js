@@ -21,8 +21,9 @@ import { DT as SIM_DT } from "../../core/sim.js";
 import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS, toYaw } from "./drive/vehicle.js";
 import { angDiff, hashStr as hash } from "../../core/util.js";
-import { VEH, agentPaint } from "../street/mix.js";
-import { VEHICLE_SPECS } from "./drive/specs.js";
+import { VEH, agentPaint, agentLivery } from "../street/mix.js";
+import { VEHICLE_SPECS, resolveVehicleModel } from "./drive/specs.js";
+import { makePlateSpec, stateAbbrFromCityId } from "./world/plates.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { playerLayer, npcLayer } from "./pose.js";
@@ -56,6 +57,7 @@ export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.09], k: 1 };
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
 export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
+const PARKED_PAINTS = ["#f5f4ef", "#c4cbd3", "#1d2026", "#4c5159", "#8e1f24", "#284b7a", "#2f7f8f", "#1d7f46", "#d4a238", "#9a2e22"];
 const BODY_L = 1.7; // m: the ridden bicycle's length (the catalog's xe đạp), nose to tail
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
@@ -132,6 +134,56 @@ export function createLive(S) {
   const pursuitEntries = new Map();
   let car = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
+
+  function sceneProvince() {
+    const sc = C || S?.C;
+    return sc?.state_abbr || stateAbbrFromCityId(sc?.id) || "HN";
+  }
+  function resolveVehIdentity({ id = "", kind = "scooter", variant = null, paint = null, livery = null, seed = 0, existingPlateSpec = null } = {}) {
+    const v = variant || "";
+    const livKey = typeof livery === "string" ? livery : livery?.key || null;
+    const sc = C || S?.C;
+    const plateSpec = existingPlateSpec && existingPlateSpec.text
+      ? existingPlateSpec
+      : makePlateSpec({
+          stateAbbr: sceneProvince(),
+          cityId: sc?.id || "",
+          kind,
+          variant: v,
+          seed,
+          id: String(id || seed || kind),
+        });
+    const modelSpec = resolveVehicleModel({ kind, variant: v, paint: paint || "", livery: livKey, seed, id: String(id || "") });
+    return {
+      plateSpec,
+      plate: plateSpec?.text || null,
+      modelSpec,
+      modelLabel: modelSpec.hudLabel,
+      livery: modelSpec.livery,
+    };
+  }
+  function stampCarMeta(targetCar, st, meta, variant) {
+    if (meta) {
+      targetCar.plateSpec = meta.plateSpec || null;
+      targetCar.plate = meta.plate || null;
+      targetCar.livery = meta.livery || null;
+      targetCar.modelSpec = meta.modelSpec || null;
+      targetCar.modelLabel = meta.modelLabel || null;
+    }
+    if (st) {
+      st.id = targetCar.id;
+      st.variant = variant ?? targetCar.variant ?? null;
+      st.paint = targetCar.paint;
+      if (meta) {
+        st.plateSpec = meta.plateSpec || null;
+        st.plate = meta.plate || null;
+        st.livery = meta.livery || null;
+        st.modelSpec = meta.modelSpec || null;
+        st.modelLabel = meta.modelLabel || null;
+        if (st.dyn) st.dyn.modelSpec = meta.modelSpec || null;
+      }
+    }
+  }
 
   /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
    * figure(code) can make it. → true when ready. */
@@ -381,8 +433,19 @@ export function createLive(S) {
       if (!e || e.kind !== info.kind || e.variant !== info.variant || e.paint !== info.paint) {
         if (e) { releaseHeroEntry(e); heroTraffic.delete(a.id); }
         const vk = `${info.kind}|${info.variant || ""}|${info.paint || ""}`;
-        const vehObj = heroVehPool.get(vk)?.pop() || vehicle(info.kind, { paint: info.paint, variant: info.variant });
+        const vehIdObj = resolveVehIdentity({
+          id: `ai_${a.id}`, kind: info.kind, variant: info.variant, paint: info.paint,
+          livery: info.livery, seed: a.id, existingPlateSpec: info.plateSpec,
+        });
+        const pooledVeh = heroVehPool.get(vk)?.pop() || null;
+        const vehObj = pooledVeh || vehicle(info.kind, {
+          paint: info.paint, variant: info.variant, livery: vehIdObj.livery, plateSpec: vehIdObj.plateSpec, modelSpec: vehIdObj.modelSpec,
+        });
         if (!vehObj) continue;
+        if (pooledVeh) {
+          vehObj.setLivery?.(info.variant, vehIdObj.livery, info.paint, vehIdObj.modelSpec);
+          vehObj.setPlate?.(vehIdObj.plateSpec);
+        }
         let rider = null;
         if (info.riderChar) {
           const rk = `${info.riderChar}|${info.riderHat || ""}`;
@@ -395,7 +458,13 @@ export function createLive(S) {
         vehObj.object.rotation.order = "YXZ";
         vehObj.object.scale.setScalar(1);
         world.scene.add(vehObj.object);
-        e = { id: a.id, kind: info.kind, variant: info.variant, paint: info.paint, riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt, vehObj, rider, prevH: a.h, prevV: a.v || 0, steer: 0, idleLean: 0, pedalPhase: 0 };
+        e = {
+          id: a.id, kind: info.kind, variant: info.variant, paint: info.paint,
+          livery: vehIdObj.livery, plateSpec: vehIdObj.plateSpec, plate: vehIdObj.plate,
+          modelSpec: vehIdObj.modelSpec, modelLabel: vehIdObj.modelLabel,
+          riderChar: info.riderChar, riderHat: info.riderHat, riderShirt: info.riderShirt,
+          vehObj, rider, prevH: a.h, prevV: a.v || 0, steer: 0, idleLean: 0, pedalPhase: 0,
+        };
         heroTraffic.set(a.id, e);
       }
       if (!e.vehObj.object.parent) world.scene.add(e.vehObj.object);
@@ -442,7 +511,8 @@ export function createLive(S) {
           e.vehObj?.dispose?.();
           pursuitEntries.delete(u.id);
         }
-        const vehObj = vehicle(u.kind, { paint: u.paint, variant: u.variant, beacon: true });
+        const pid = resolveVehIdentity({ id: u.id, kind: u.kind, variant: u.variant, paint: u.paint, livery: u.livery, seed: u.id });
+        const vehObj = vehicle(u.kind, { paint: u.paint, variant: u.variant, livery: pid.livery, plateSpec: pid.plateSpec, modelSpec: pid.modelSpec, beacon: true });
         if (!vehObj) continue;
         vehObj.object.rotation.order = "YXZ";
         world.scene.add(vehObj.object);
@@ -516,8 +586,11 @@ export function createLive(S) {
   function repaintCar(color) {
     if (!car || !world || !color) return false;
     car.paint = color;
-    if (car.st) car.st.paint = color;
-    const obj = vehicle(car.st.kind, { paint: color, variant: car.variant });
+    const idObj = resolveVehIdentity({
+      id: car.id, kind: car.st.kind, variant: car.variant, paint: color,
+      livery: car.livery, seed: hash(String(car.id || "")), existingPlateSpec: car.plateSpec,
+    });
+    const obj = vehicle(car.st.kind, { paint: color, variant: car.variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec });
     if (!obj) return false;
     obj.object.rotation.order = "YXZ";
     world.scene.add(obj.object);
@@ -528,6 +601,7 @@ export function createLive(S) {
     }
     car.v.dispose();
     car.v = obj;
+    stampCarMeta(car, car.st, idObj, car.variant);
     place();
     return true;
   }
@@ -578,9 +652,16 @@ export function createLive(S) {
       }
     }
     for (const [, p] of near) {
-      const paint = p.paint || PAINTS[hash(String(p.id)) % PAINTS.length];
+      const ph = hash(String(p.id));
       const variant = p.variant || null;
+      const paint = p.paint || (p.kind === "bus" ? "#2f7f8f" : variant === "taxi" ? "#00a89c" : PARKED_PAINTS[ph % PARKED_PAINTS.length]);
       p.paint ||= paint;
+      if (!p.plateSpec || !p.modelLabel) {
+        const idObj = resolveVehIdentity({
+          id: p.id, kind: p.kind, variant, paint, livery: p.livery, seed: ph, existingPlateSpec: p.plateSpec,
+        });
+        Object.assign(p, idObj);
+      }
       let s = shown.get(p.id);
       if (s && (s.paint !== paint || s.kind !== p.kind || s.variant !== variant)) {
         s.obj.object.removeFromParent();
@@ -591,8 +672,13 @@ export function createLive(S) {
       }
       if (!s) {
         const pk = `${p.kind}|${variant || ""}|${paint}`;
-        const obj = pools.get(pk)?.pop() || vehicle(p.kind, { paint, variant });
+        const pooled = pools.get(pk)?.pop() || null;
+        const obj = pooled || vehicle(p.kind, { paint, variant, livery: p.livery, plateSpec: p.plateSpec, modelSpec: p.modelSpec });
         if (!obj) continue;
+        if (pooled) {
+          obj.setLivery?.(variant, p.livery, paint, p.modelSpec);
+          obj.setPlate?.(p.plateSpec);
+        }
         obj.object.rotation.order = "YXZ";
         s = { obj, kind: p.kind, paint, variant }; shown.set(p.id, s); world.scene.add(obj.object);
       }
@@ -608,19 +694,26 @@ export function createLive(S) {
   const nearVehicle = (x, y) => (car ? null : nearestParked(rideables(), x, y, 4.5));
   /** Exact visual + drivable mapping from shared traffic sim agent (preserving paint, variant & rider appearance). */
   function mapTrafficVehicle(agent) {
-    const id = VEH[agent?.kind]?.id || "scooter";
-    const [defPaint, defShirt] = agentPaint(agent?.kind || 0, agent?.id || 0);
-    const carDriver = ["office", "office_f", "man", "woman", "rider"][Math.abs(agent?.id || 0) % 5];
-    if (id === "taxi") return { kind: "sedan", variant: "taxi", paint: "#f4f1e8", riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "delivery") return { kind: "underbone", variant: "delivery", paint: defPaint, riderChar: "xeom_driver", riderShirt: "#2f8e4a", riderHat: "hat_helmet", heroOk: true };
-    if (id === "scooter" || id === "escooter") return { kind: "scooter", variant: id, paint: defPaint, riderChar: (agent?.id || 0) % 2 ? "woman" : "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
-    if (id === "underbone" || id === "sport" || id === "cargo") return { kind: "underbone", variant: id, paint: defPaint, riderChar: "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
-    if (id === "bicycle") return { kind: "bicycle", variant: id, paint: defPaint, riderChar: (agent?.id || 0) % 2 ? "woman" : "man", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
-    if (id === "xichlo") return { kind: "xichlo", variant: id, paint: defPaint, riderChar: "rider", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
-    if (id === "sedan" || id === "hatch") return { kind: "sedan", variant: id, paint: defPaint, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "suv" || id === "mpv" || id === "pickup") return { kind: "suv", variant: id, paint: defPaint, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "bus" || id === "coach") return { kind: "bus", variant: id, paint: id === "bus" ? "#2f7f8f" : defPaint, riderChar: "man", riderShirt: "#2b5282", riderHat: null, heroOk: true };
-    return { kind: "suv", variant: id, paint: defPaint, riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: false };
+    const agKind = agent?.kind || 0;
+    const agId = agent?.id || 0;
+    const id = VEH[agKind]?.id || "scooter";
+    const [defPaint, defShirt] = agentPaint(agKind, agId);
+    const liv = agentLivery(agKind, agId);
+    const carDriver = ["office", "office_f", "man", "woman", "rider"][Math.abs(agId) % 5];
+    const meta = (kind, variant, paint = defPaint, livery = liv?.key || null) => {
+      const modelSpec = resolveVehicleModel({ kind, variant, paint, livery, seed: agId, id: `ai_${agId}` });
+      return { kind, variant, paint, livery: modelSpec.livery, modelLabel: modelSpec.hudLabel, modelSpec };
+    };
+    if (id === "taxi") return { ...meta("sedan", "taxi", defPaint), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "delivery") return { ...meta("underbone", "delivery", defPaint), riderChar: "xeom_driver", riderShirt: liv?.shirt || "#2f8e4a", riderHat: "hat_helmet", heroOk: true };
+    if (id === "scooter" || id === "escooter") return { ...meta("scooter", id, defPaint, null), riderChar: agId % 2 ? "woman" : "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
+    if (id === "underbone" || id === "sport" || id === "cargo") return { ...meta("underbone", id, defPaint, null), riderChar: "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
+    if (id === "bicycle") return { ...meta("bicycle", id, defPaint, null), riderChar: agId % 2 ? "woman" : "man", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
+    if (id === "xichlo") return { ...meta("xichlo", id, defPaint, null), riderChar: "rider", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
+    if (id === "sedan" || id === "hatch") return { ...meta("sedan", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "suv" || id === "mpv" || id === "pickup") return { ...meta("suv", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "bus" || id === "coach") return { ...meta("bus", id, defPaint), riderChar: "man", riderShirt: "#2b5282", riderHat: null, heroOk: true };
+    return { ...meta("suv", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: false };
   }
   const mapTrafficKind = (idx) => mapTrafficVehicle({ kind: idx, id: 0 }).kind;
   function nearAnyVehicle(x, y, maxD = 4.5, facingYaw = null) {
@@ -661,24 +754,31 @@ export function createLive(S) {
     const di = docked.indexOf(p);
     if (di >= 0) docked.splice(di, 1);
     const s = shown.get(p.id);
-    const paint = p.paint || s?.paint || PAINTS[hash(String(p.id)) % PAINTS.length];
     const variant = p.variant ?? s?.variant ?? null;
+    const paint = p.paint || s?.paint || (p.kind === "bus" ? "#2f7f8f" : PARKED_PAINTS[hash(String(p.id)) % PARKED_PAINTS.length]);
+    const idObj = resolveVehIdentity({
+      id: p.id, kind: p.kind, variant, paint, livery: p.livery,
+      seed: hash(String(p.id || "")), existingPlateSpec: p.plateSpec,
+    });
     const hasModel = (k) => vehicleIds().includes(k);
     const isBoat = !!KINDS[p.kind]?.watercraft;
     const visualKind = hasModel(p.kind) ? p.kind : (isBoat ? null : (KINDS[p.kind]?.bike ? "bicycle" : "sedan"));
-    const obj = s?.obj || (visualKind ? vehicle(visualKind, { paint, variant }) : null);
+    const obj = s?.obj || (visualKind ? vehicle(visualKind, { paint, variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec }) : null);
     if (!obj) {
       parked.push(p);
       if (di >= 0) docked.push(p);
       if (wasMine) mine = p;
       return false;
     }
+    if (s && !obj.plate && idObj.plateSpec) obj.setPlate?.(idObj.plateSpec);
+    if (s && !obj.badge && idObj.modelSpec) obj.setBadges?.({ modelSpec: idObj.modelSpec, variant, livery: idObj.livery });
     if (s) shown.delete(p.id);
     if (!s) world.scene.add(obj.object);
     obj.object.rotation.order = "YXZ";
     obj.object.scale.setScalar(1);
     mount(c, obj, "seat", opts.mountFade ?? 0.2); me.userData.seated = true;
     car = { st, v: obj, riderObj: me, mine: p.mine, rideable: !!p.rideable, docked: di >= 0, living: !!opts.living, id: p.id || `p_${Date.now()}`, paint, variant };
+    stampCarMeta(car, st, idObj, variant);
     place();
     return true;
   }
@@ -689,6 +789,10 @@ export function createLive(S) {
     const info = mapTrafficVehicle(agent);
     const visualKind = vehicleIds().includes(info.kind) ? info.kind : (KINDS[info.kind]?.bike ? "bicycle" : "sedan");
     const activeHero = heroTraffic.get(agent.id);
+    const idObj = resolveVehIdentity({
+      id: `ai_${agent.id}`, kind: info.kind, variant: info.variant, paint: info.paint,
+      livery: activeHero?.livery ?? info.livery, seed: agent.id, existingPlateSpec: activeHero?.plateSpec,
+    });
     let vehObj = null, driverChar = null;
     if (activeHero && activeHero.vehObj) {
       heroTraffic.delete(agent.id);
@@ -702,7 +806,7 @@ export function createLive(S) {
       }
       vehObj.object.scale.setScalar(1);
     } else {
-      vehObj = vehicle(visualKind, { paint: info.paint, variant: info.variant });
+      vehObj = vehicle(visualKind, { paint: info.paint, variant: info.variant, livery: idObj.livery, plateSpec: idObj.plateSpec, modelSpec: idObj.modelSpec });
       if (!vehObj) return null;
       vehObj.object.rotation.order = "YXZ";
       const gp = vehGround(agent.x, agent.y, agent.h, visualKind, ground);
@@ -724,6 +828,11 @@ export function createLive(S) {
       visualKind,
       paint: info.paint,
       variant: info.variant,
+      livery: idObj.livery,
+      plateSpec: idObj.plateSpec,
+      plate: idObj.plate,
+      modelSpec: idObj.modelSpec,
+      modelLabel: idObj.modelLabel,
       riderChar: info.riderChar || "man",
       riderPaints: [info.riderShirt, "#2f3a4f"],
       riderHat: info.riderHat,
@@ -769,6 +878,7 @@ export function createLive(S) {
       st, v: staged.vehObj, riderObj: me, mine: false, rideable: true, docked: false, living: opts.living !== false,
       id: `ai_${staged.id}`, paint: staged.paint, variant: staged.variant,
     };
+    stampCarMeta(car, st, staged, staged.variant);
     place();
     return { car, kind: staged.kind, agent: staged.agent };
   }
@@ -800,7 +910,12 @@ export function createLive(S) {
       const cy = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
       if (!hitFn || !hitFn(cx, cy, 0.4)) { ex = cx; ey = cy; break; }
     }
-    const pk = { id: wasMine ? "mine" : vid, kind: st.kind, x: st.x, y: st.y, h: st.h, mine: wasMine, rideable: car.rideable, docked: car.docked, health: st.health, paint: car.paint, variant: car.variant };
+    const pk = {
+      id: wasMine ? "mine" : vid, kind: st.kind, x: st.x, y: st.y, h: st.h,
+      mine: wasMine, rideable: car.rideable, docked: car.docked, health: st.health,
+      paint: car.paint, variant: car.variant, livery: car.livery,
+      plate: car.plate, plateSpec: car.plateSpec, modelLabel: car.modelLabel, modelSpec: car.modelSpec,
+    };
     parked.push(pk);
     if (wasMine) mine = pk;
     if (car.docked) docked.push(pk);
@@ -844,7 +959,10 @@ export function createLive(S) {
     const out = exitParked(parked, st, isBoat ? ((x, y, r) => world.block.hit(x, y, r) || !!world.space?.wet?.(x, y)) : world.block.hit);
     if (!out) return null;
     const parkedEntry = parked[parked.length - 1];
-    Object.assign(parkedEntry, { paint: car.paint, variant: car.variant });
+    Object.assign(parkedEntry, {
+      paint: car.paint, variant: car.variant, livery: car.livery,
+      plate: car.plate, plateSpec: car.plateSpec, modelLabel: car.modelLabel, modelSpec: car.modelSpec,
+    });
     if (car.mine) { mine = parkedEntry; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
     else if (car.rideable) { parkedEntry.rideable = true; if (car.docked) docked.push(parkedEntry); }
     if (me?.userData.char) {

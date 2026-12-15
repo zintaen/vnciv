@@ -3,6 +3,7 @@
 // Strictly hidden (display: none) when on foot (car == null) so default HUD regress gates remain clean.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
+import { provincePlateCodes, resolveStateAbbr, stateAbbrFromCityId } from "./world/plates.js";
 
 const STYLE_ID = "gm-drivehud-css";
 const DIAL_CX = 80;
@@ -33,21 +34,16 @@ const VEH_KEYS = {
   boat_motor: "Motorboat",
 };
 
-const CITY_PLATE = {
-  hn: "29", hcm: "51", dn: "43", "hai-phong": "15", "can-tho": "65", hue: "75",
-  "nha-trang": "79", "da-lat": "49", "vung-tau": "72", "bien-hoa": "60",
-  "binh-duong": "61", "ha-long": "14", vinh: "37", "thanh-hoa": "36",
-  "quy-nhon": "77", "buon-ma-thuot": "47", "phan-thiet": "86", "phu-quoc": "68",
-};
-const STATE_PLATE = {
-  HN: "29", HCM: "51", DAD: "43", HPH: "15", CTH: "65", HUE: "75",
-  KHO: "79", LDO: "49", BRV: "72", DNA: "60", BDU: "61", QNI: "14",
-  NAN: "37", THO: "36", BDI: "77", DLA: "47", BTH: "86", KGI: "68",
-  AGI: "67", CMA: "69", DTH: "66", GLA: "81", QNG: "76", QTR: "74",
-  TNI: "70", VLO: "64", LCI: "24", LSO: "12", SLN: "26", THN: "20",
-  PTU: "19", NBI: "35", HYE: "89", BNI: "99",
-};
 const UNPLATED_KINDS = new Set(["bicycle", "xichlo", "xuong"]);
+const CITY_CODE_HINT = {
+  hn: "29", hcm: "51", dn: "43", "hai-phong": "15", "can-tho": "65", hue: "75",
+  "nha-trang": "79", "da-lat": "49", "vung-tau": "72", "ba-ria": "72", "thu-dau-mot": "61",
+  "bien-hoa": "60", "binh-duong": "61", "ha-long": "14", vinh: "37", "thanh-hoa": "36",
+  "quy-nhon": "77", "buon-ma-thuot": "47", "phan-thiet": "86", "phu-quoc": "68",
+  "rach-gia": "68", "long-xuyen": "67", "nam-dinh": "18", "thai-binh": "17",
+  "hai-duong": "34", "bac-giang": "98", "bac-ninh": "99", "phan-rang-thap-cham": "85",
+  "tam-ky": "92", "tuy-hoa": "78", "my-tho": "63", "ben-tre": "71", "tra-vinh": "84",
+};
 
 function hash32(str) {
   let h = 2166136261 >>> 0;
@@ -64,8 +60,9 @@ function hash32(str) {
  * `tone`: `"white"` (civilian), `"yellow"` (commercial/bus), or `"blue"` (police/official).
  */
 export function formatVnPlate({ plate = null, kind = "", variant = "", cityId = "", stateAbbr = "", id = "" } = {}) {
-  const isPolice = variant === "police" || variant === "police_moto" || /^police/i.test(String(variant || ""));
-  const isComm = kind === "bus" || kind === "bagac" || variant === "taxi" || variant === "ridehail";
+  const vLow = String(variant || "").toLowerCase();
+  const isPolice = vLow === "police" || vLow === "police_moto" || vLow === "ambulance" || /^police/i.test(vLow);
+  const isComm = kind === "bus" || kind === "bagac" || vLow === "taxi" || vLow === "ridehail" || vLow === "delivery" || vLow === "coach";
   const tone = isPolice ? "blue" : isComm ? "yellow" : "white";
 
   if (plate != null && String(plate).trim()) {
@@ -73,14 +70,16 @@ export function formatVnPlate({ plate = null, kind = "", variant = "", cityId = 
   }
   if (UNPLATED_KINDS.has(kind)) return null;
 
-  let code = CITY_PLATE[cityId] || STATE_PLATE[stateAbbr] || "29";
+  const cid = String(cityId || "").trim().toLowerCase();
+  const resolvedAbbr = (stateAbbr && String(stateAbbr).trim()) || stateAbbrFromCityId(cid) || "";
+  const canonicalAbbr = resolveStateAbbr(resolvedAbbr, cid);
+  let code = CITY_CODE_HINT[cid] || provincePlateCodes(canonicalAbbr)[0] || "29";
   const isMoto = kind === "scooter" || kind === "underbone";
-  if (code === "51" && isMoto) code = "59";
-  if (!CITY_PLATE[cityId] && !STATE_PLATE[stateAbbr] && stateAbbr) {
-    code = String(11 + (hash32(String(stateAbbr)) % 88)).padStart(2, "0");
+  if ((code === "51" || canonicalAbbr === "HCM") && isMoto && (!CITY_CODE_HINT[cid] || cid === "hcm")) {
+    code = "59";
   }
 
-  const h = hash32(`${cityId}|${kind}|${variant}|${id}`);
+  const h = hash32(`${cid}|${canonicalAbbr}|${kind}|${vLow}|${id}`);
   const letters = "ABCDEFGHKLMNPSTUVXYZ";
   const ser = letters[h % letters.length];
   const n1 = String(100 + ((h >>> 5) % 900)).padStart(3, "0");
@@ -136,7 +135,7 @@ export const DRIVE_HUD_CSS = `
   right: 18px;
   bottom: 26px;
   z-index: 3;
-  width: 204px;
+  width: 226px;
   padding: 10px 13px 11px;
   border-radius: 20px;
   background: var(--glass, rgba(10, 15, 25, 0.44));
@@ -156,7 +155,7 @@ export const DRIVE_HUD_CSS = `
 .gm-drivehud[data-state="smoke"] { border-color: rgba(245, 176, 65, 0.55); }
 .gm-drivehud[data-state="fire"] { border-color: rgba(255, 82, 64, 0.82); box-shadow: 0 10px 28px rgba(255, 68, 48, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
 .gm-dh-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 18px; }
-.gm-dh-name { flex: 1; font-size: 10.5px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 250, 242, 0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-dh-name { flex: 1; font-size: 9.8px; font-weight: 500; letter-spacing: .07em; text-transform: uppercase; color: rgba(255, 250, 242, 0.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gm-dh-plate { flex: none; position: relative; padding: 1.5px 6px; border-radius: 3.5px; font: 700 9.5px/1.25 ui-monospace, "SF Mono", monospace; letter-spacing: .04em; background: #f8f6ee; color: #151820; border: 1px solid #2b313d; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 0 0 0.5px rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; }
 .gm-dh-plate[data-tone="yellow"] { background: #f2b929; color: #14161b; border-color: #825e0e; }
 .gm-dh-plate[data-tone="blue"] { background: #19479e; color: #ffffff; border-color: #8eb7ff; }
@@ -357,19 +356,19 @@ export function createDriveHud(root = globalThis.document?.body) {
       const smoke = !fire && (st.health?.stage >= 1 || hpPct <= 60);
       const state = fire ? "fire" : smoke ? "smoke" : "ok";
 
-      const rawName = snap.name ?? st.kind ?? "Vehicle";
-      const label = t(VEH_KEYS[rawName] || rawName);
+      const rawName = snap.modelLabel ?? st.modelLabel ?? car.modelLabel ?? snap.name ?? st.kind ?? "Vehicle";
+      const label = VEH_KEYS[rawName] ? t(VEH_KEYS[rawName]) : String(rawName);
       if (label !== prevName) {
         prevName = label;
         nameEl.textContent = label;
       }
 
       const plateInfo = formatVnPlate({
-        plate: snap.plate ?? st.plate ?? null,
+        plate: snap.plate ?? st.plate ?? car.plate ?? car.plateSpec?.text ?? null,
         kind,
         variant: snap.variant ?? car.variant ?? st.variant ?? "",
         cityId: snap.cityId ?? "",
-        stateAbbr: snap.stateAbbr ?? "",
+        stateAbbr: snap.stateAbbr ?? st.plateSpec?.localStateAbbr ?? car.plateSpec?.localStateAbbr ?? "",
         id: car.id ?? st.id ?? "",
       });
       const plateKey = plateInfo ? `${plateInfo.tone}|${plateInfo.text}` : "";

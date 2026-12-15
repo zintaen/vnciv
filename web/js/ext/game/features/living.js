@@ -6,7 +6,7 @@ import { register } from "../registry.js";
 import { addKey, keyOf } from "../keys.js";
 import { decodeLook, encodeLook } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
-import { VEHICLE_SPECS, isHumanPowered } from "../drive/specs.js";
+import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
 import { DMG_STAGE } from "../drive/damage.js";
 import { applyDamage, startMelee, createVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
@@ -183,6 +183,7 @@ function doHailXeOm(S, npc) {
   const item = {
     id: `hail_${npc?.id || "xeom"}_${now}`,
     kind: "scooter",
+    variant: "ridehail",
     x: bx,
     y: by,
     h,
@@ -1281,12 +1282,22 @@ function onFrame(S, dt) {
       if (spec?.propulsion === "pedal") mode = dyn?.exhausted ? t("Tired") : dyn?.standPedal ? t("Sprint pedal") : dyn?.coasting ? t("Coasting") : t("Pedal");
       else if (spec?.propulsion === "paddle") mode = t("Paddle");
       else if (spec?.propulsion === "geared") mode = t("Gear {n}", { n: dyn?.gear || 1 });
+      const modelInfo = car.st?.modelLabel
+        ? { hudLabel: car.st.modelLabel }
+        : resolveVehicleModel({
+            kind: k,
+            variant: car.variant ?? car.st?.variant ?? "",
+            paint: car.paint ?? car.st?.paint ?? "",
+            livery: car.livery ?? car.st?.livery ?? null,
+            id: car.id ?? car.st?.id ?? k,
+          });
       vehHud = {
-        label: (VEH_LABELS[k] ? VEH_LABELS[k]() : k),
+        label: modelInfo.hudLabel || (VEH_LABELS[k] ? VEH_LABELS[k]() : k),
         kmh: Math.abs(car.st.v || 0) * 3.6,
         mode,
         hpPct: vh ? (vh.hp / Math.max(1, vh.maxHp)) * 100 : 100,
         fire: vh?.stage === DMG_STAGE.FIRE,
+        plate: car.st?.plate ?? car.plate ?? null,
       };
     }
     const stam = car && isHumanPowered(car.st.kind) && dyn ? dyn.stamina : d.vitals.stamina;
@@ -1369,7 +1380,8 @@ function onNear(S, best) {
       if (cand.item?.id === "mine") {
         return { kind: "vehicle", p: cand.item, key: "use", prompt: t("Get on the bicycle"), use: () => doHijackOrBail(S, cand) };
       }
-      const label = VEH_LABELS[cand.vehKind] ? VEH_LABELS[cand.vehKind]() : cand.vehKind;
+      const modelLbl = cand.item?.modelSpec?.displayName || cand.item?.modelLabel;
+      const label = modelLbl || (VEH_LABELS[cand.vehKind] ? VEH_LABELS[cand.vehKind]() : cand.vehKind);
       return {
         kind: "hijack",
         p: cand.item,

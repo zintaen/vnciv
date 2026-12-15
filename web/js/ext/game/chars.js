@@ -35,6 +35,8 @@ import { NIGHT } from "./world/materials.js";
 import { track, wear } from "./look/shade.js";
 import { npcLayer } from "./pose.js";
 import { attachVehLights } from "./world/veh_lights.js";
+import { attachVehiclePlates } from "./world/plates.js";
+import { attachVehicleBadges, getLiveryDecalMaterial, probeVehicleBodyLayout } from "./world/veh_badges.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -363,6 +365,11 @@ const live = new Set(); // characters alive (their material follows setCharQuali
 const crowds = new Set(); // live Crowd instances (update batch materials on setCharQuality)
 const liveVehicles = new Set(); // spawned vehicles alive (their materials follow setCharQuality)
 const isVarMesh = (n) => /^_var_/.test(n.name) || /^_var_/.test(n.parent?.name || "");
+const isDecorMesh = (n) =>
+  /^_veh_(plate|badge)/.test(n.name) ||
+  /^_veh_(plates|badges)$/.test(n.parent?.name || "") ||
+  /^_veh_(plates|badges)$/.test(n.parent?.parent?.name || "") ||
+  /^_var_decal_/.test(n.material?.name || "");
 export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
 let lastVehEnv = null;
 /** Current vehicle glass PBR material (MeshStandardMaterial tracked via shade.js), or null before loadChars(). */
@@ -557,7 +564,7 @@ export function setCharQuality(q) {
   const gw = wear(L.glass, q === "real");
   for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n)) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
   for (const v of liveVehicles) v.object.traverse((n) => {
-    if (!n.isMesh) return;
+    if (!n.isMesh || isDecorMesh(n)) return;
     n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
   });
   for (const cr of crowds) { const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
@@ -927,82 +934,163 @@ export const rig = () => L?.m.rig;
 
 
 let varCache = null;
-function attachVehicleVariant(object, id, variant) {
-  if (!variant) return;
-  if (!varCache) {
-    const taxiGeo = new BoxGeometry(0.46, 0.14, 0.22);
-    const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
-    const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
-    const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
-    const ambCrossHGeo = new BoxGeometry(0.34, 0.03, 0.10);
-    const ambCrossVGeo = new BoxGeometry(0.10, 0.03, 0.34);
-    const ambSideGeo = new BoxGeometry(0.02, 0.12, 1.45);
-    const motoMastGeo = new BoxGeometry(0.06, 0.24, 0.06);
-    const motoBarGeo = new BoxGeometry(0.14, 0.09, 0.11);
-    const motoFrontGeo = new BoxGeometry(0.08, 0.06, 0.05);
-    const barR = track(preserveGm(new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0xff2424, emissiveIntensity: 0.25, roughness: 0.28 })));
-    const barB = track(preserveGm(new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x2a88ff, emissiveIntensity: 0.25, roughness: 0.28 })));
-    barR.onBeforeRender = function (r, sc, c, g, o) {
-      const v = o?.userData?.policeBeacon ?? 0;
-      this.emissiveIntensity = v > 0 ? 0.65 + 2.4 * v : 0.25;
-    };
-    barB.onBeforeRender = function (r, sc, c, g, o) {
-      const v = o?.userData?.policeBeacon ?? 0;
-      this.emissiveIntensity = v < 0 ? 0.65 + 2.4 * (-v) : 0.25;
-    };
-    varCache = {
-      taxiGeo, delivGeo, lidGeo, barGeo, ambCrossHGeo, ambCrossVGeo, ambSideGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
-      taxiMat: track(preserveGm(new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }))),
-      delivMat: track(preserveGm(new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }))),
-      lidMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }))),
-      ambRedMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd92626, emissive: 0x4a0909, roughness: 0.35 }))),
-      motoMastMat: track(preserveGm(new MeshStandardMaterial({ color: 0x25282c, roughness: 0.45, metalness: 0.6 }))),
-      barR,
-      barB,
-    };
+function initVarCache() {
+  if (varCache) return varCache;
+  const decalPlaneGeo = new PlaneGeometry(1, 1);
+  const taxiGeo = new BoxGeometry(0.46, 0.12, 0.18);
+  const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
+  const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
+  const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
+  const ambCrossHGeo = new BoxGeometry(0.34, 0.03, 0.10);
+  const ambCrossVGeo = new BoxGeometry(0.10, 0.03, 0.34);
+  const busWingStripeGeo = new BoxGeometry(0.014, 0.24, 1.5);
+  const motoMastGeo = new BoxGeometry(0.06, 0.24, 0.06);
+  const motoBarGeo = new BoxGeometry(0.14, 0.09, 0.11);
+  const motoFrontGeo = new BoxGeometry(0.08, 0.06, 0.05);
+  const barR = track(preserveGm(new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0xff2424, emissiveIntensity: 0.25, roughness: 0.28 })));
+  const barB = track(preserveGm(new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x2a88ff, emissiveIntensity: 0.25, roughness: 0.28 })));
+  barR.onBeforeRender = function (r, sc, c, g, o) {
+    const v = o?.userData?.policeBeacon ?? 0;
+    this.emissiveIntensity = v > 0 ? 0.65 + 2.4 * v : 0.25;
+  };
+  barB.onBeforeRender = function (r, sc, c, g, o) {
+    const v = o?.userData?.policeBeacon ?? 0;
+    this.emissiveIntensity = v < 0 ? 0.65 + 2.4 * (-v) : 0.25;
+  };
+  varCache = {
+    decalPlaneGeo, taxiGeo, delivGeo, lidGeo, barGeo, ambCrossHGeo, ambCrossVGeo,
+    busWingStripeGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
+    taxiMat: track(preserveGm(new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }))),
+    taxiCyanMat: track(preserveGm(new MeshStandardMaterial({ color: 0x00a89c, emissive: 0x0a5e58, roughness: 0.30 }))),
+    whiteStripeMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.40 }))),
+    delivMat: track(preserveGm(new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }))),
+    delivOrangeMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd4691c, roughness: 0.48 }))),
+    lidMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }))),
+    ambRedMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd92626, emissive: 0x4a0909, roughness: 0.35 }))),
+    motoMastMat: track(preserveGm(new MeshStandardMaterial({ color: 0x25282c, roughness: 0.45, metalness: 0.6 }))),
+    barR,
+    barB,
+  };
+  return varCache;
+}
+
+function addDoorDecals(parent, geo, mat, layout, { w, h, z = -0.04, yOffset = 0, xPad = 0.005 } = {}) {
+  for (const sx of [-1, 1]) {
+    const d = new Mesh(geo, mat);
+    d.position.set(sx * (layout.doorHalfW + xPad), layout.doorY + yOffset, z);
+    d.rotation.y = (sx * Math.PI) / 2;
+    d.scale.set(w, h, 1);
+    parent.add(d);
   }
+}
+
+function attachVehicleVariant(object, id, variant, o = {}) {
+  for (let i = object.children.length - 1; i >= 0; i--) {
+    if (/^_var_/.test(object.children[i].name)) object.remove(object.children[i]);
+  }
+  const livery = typeof o.livery === "string" ? o.livery : o.livery?.key || "";
+  if (!variant && id !== "bus" && !livery) return;
+  const c = initVarCache();
+  const qReal = L?.quality === "real";
+  const layout = probeVehicleBodyLayout(object, id);
+
   if (variant === "taxi" && id === "sedan") {
-    const sign = new Mesh(varCache.taxiGeo, wear(varCache.taxiMat));
-    sign.name = "_var_taxi"; sign.position.set(0, 1.54, 0.14); sign.castShadow = true;
+    const isEvCyan = livery === "ev_cyan" || String(o.paint || "").toLowerCase() === "#00a89c";
+    const isEmerald = livery === "emerald_taxi" || String(o.paint || "").toLowerCase() === "#1d7f46";
+    const roofY = layout.roofY + 0.055;
+    const sign = new Mesh(c.taxiGeo, wear(isEvCyan ? c.taxiCyanMat : c.taxiMat, qReal));
+    sign.name = "_var_taxi"; sign.position.set(0, roofY, 0.12); sign.castShadow = true;
+    const roofKey = isEvCyan ? "taxi_ev_roof" : isEmerald ? "taxi_emerald_roof" : "taxi_classic_roof";
+    const roofFaceMat = getLiveryDecalMaterial(roofKey, { emissive: isEvCyan ? 0x0a5e58 : 0x5c4706, emissiveIntensity: 0.35 });
+    for (const sz of [1, -1]) {
+      const f = new Mesh(c.decalPlaneGeo, roofFaceMat);
+      f.scale.set(0.42, 0.10, 1);
+      f.position.set(0, 0, sz * 0.092);
+      if (sz < 0) f.rotation.y = Math.PI;
+      sign.add(f);
+    }
     object.add(sign);
+
+    // Door decal script probed flush to local cabin door half-width
+    const livGroup = new Group();
+    livGroup.name = "_var_livery";
+    const doorKey = isEvCyan ? "taxi_ev_door" : isEmerald ? "taxi_emerald_door" : "taxi_classic_door";
+    addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(doorKey), layout, { w: 1.34, h: 0.20, z: -0.05 });
+    object.add(livGroup);
+  } else if (id === "bus") {
+    const livGroup = new Group();
+    livGroup.name = "_var_livery";
+    const paintLow = String(o.paint || "").toLowerCase();
+    const busDoorKey = (livery === "city_bus_blue" || paintLow === "#1b4f8a")
+      ? "bus_door_blue"
+      : (livery === "city_bus_red" || paintLow === "#b92b27")
+        ? "bus_door_red"
+        : "bus_door_teal";
+    addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(busDoorKey), layout, { w: 4.5, h: 0.34, z: -0.05, yOffset: 0.04, xPad: 0.006 });
+    const whiteMat = wear(c.whiteStripeMat, qReal);
+    for (const sx of [-1, 1]) {
+      for (const zOff of [-3.15, 3.05]) {
+        const wing = new Mesh(c.busWingStripeGeo, whiteMat);
+        wing.position.set(sx * (layout.doorHalfW + 0.002), layout.doorY + 0.04, zOff);
+        livGroup.add(wing);
+      }
+    }
+    // Front illuminated LED route board header proud of brow bezel
+    const hdr = new Mesh(c.decalPlaneGeo, getLiveryDecalMaterial("bus_route_board", { emissive: 0x8f5d0c, emissiveIntensity: 0.45 }));
+    hdr.name = "_var_bus_header";
+    hdr.position.set(0, layout.headerY ?? (layout.min.y + layout.height * 0.875), (layout.headerZ ?? layout.frontZ) + 0.012);
+    hdr.scale.set(1.48, 0.20, 1);
+    livGroup.add(hdr);
+    object.add(livGroup);
   } else if (variant === "delivery" && (id === "underbone" || id === "scooter")) {
-    const box = new Mesh(varCache.delivGeo, wear(varCache.delivMat));
+    const isOrange = livery === "courier_orange" || String(o.paint || "").toLowerCase() === "#d4691c";
+    const box = new Mesh(c.delivGeo, wear(isOrange ? c.delivOrangeMat : c.delivMat, qReal));
     box.name = "_var_delivery"; box.position.set(0, 0.96, -0.58); box.castShadow = true;
-    const lid = new Mesh(varCache.lidGeo, wear(varCache.lidMat));
+    const lid = new Mesh(c.lidGeo, wear(c.lidMat, qReal));
     lid.position.set(0, 0.18, 0);
     box.add(lid);
+    const boxDecalMat = getLiveryDecalMaterial(isOrange ? "delivery_orange_box" : "delivery_green_box");
+    for (const sx of [-1, 1]) {
+      const sd = new Mesh(c.decalPlaneGeo, boxDecalMat);
+      sd.position.set(sx * 0.203, 0, 0);
+      sd.rotation.y = (sx * Math.PI) / 2;
+      sd.scale.set(0.36, 0.24, 1);
+      box.add(sd);
+    }
     object.add(box);
   } else if (variant === "police" && (id === "sedan" || id === "suv")) {
-    const y = id === "suv" ? 1.80 : 1.53;
-    const g = new Group(); g.name = "_var_police"; g.position.set(0, y, 0.12);
-    const l = new Mesh(varCache.barGeo, wear(varCache.barR)); l.position.x = -0.17;
-    const r = new Mesh(varCache.barGeo, wear(varCache.barB)); r.position.x = 0.17;
-    g.add(l, r);
+    const y = layout.roofY + 0.045;
+    const g = new Group(); g.name = "_var_police";
+    const bar = new Group(); bar.position.set(0, y, 0.12);
+    const l = new Mesh(c.barGeo, wear(c.barR, qReal)); l.position.x = -0.17;
+    const r = new Mesh(c.barGeo, wear(c.barB, qReal)); r.position.x = 0.17;
+    bar.add(l, r);
+    g.add(bar);
+    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("police_door"), layout, { w: 1.34, h: 0.20, z: -0.05 });
     object.add(g);
   } else if (variant === "police_moto" && (id === "underbone" || id === "scooter")) {
     const g = new Group(); g.name = "_var_police";
-    const mast = new Mesh(varCache.motoMastGeo, wear(varCache.motoMastMat));
+    const mast = new Mesh(c.motoMastGeo, wear(c.motoMastMat, qReal));
     mast.position.set(0, 0.92, -0.74); mast.castShadow = true;
-    const l = new Mesh(varCache.motoBarGeo, wear(varCache.barR));
+    const l = new Mesh(c.motoBarGeo, wear(c.barR, qReal));
     l.position.set(-0.075, 1.12, -0.74);
-    const r = new Mesh(varCache.motoBarGeo, wear(varCache.barB));
+    const r = new Mesh(c.motoBarGeo, wear(c.barB, qReal));
     r.position.set(0.075, 1.12, -0.74);
-    const fl = new Mesh(varCache.motoFrontGeo, wear(varCache.barR));
-    fl.position.set(-0.09, 0.78, 0.56);
-    const fr = new Mesh(varCache.motoFrontGeo, wear(varCache.barB));
-    fr.position.set(0.09, 0.78, 0.56);
+    const fl = new Mesh(c.motoFrontGeo, wear(c.barR, qReal));
+    fl.position.set(-0.09, 0.78, (layout.frontZ || 0.56) + 0.005);
+    const fr = new Mesh(c.motoFrontGeo, wear(c.barB, qReal));
+    fr.position.set(0.09, 0.78, (layout.frontZ || 0.56) + 0.005);
     g.add(mast, l, r, fl, fr);
     object.add(g);
   } else if (variant === "ambulance") {
-    const y = id === "suv" ? 1.82 : 1.56;
+    const y = layout.roofY + 0.048;
     const g = new Group(); g.name = "_var_ambulance";
-    const barL = new Mesh(varCache.barGeo, wear(varCache.barR)); barL.position.set(-0.18, y, 0.26);
-    const barR = new Mesh(varCache.barGeo, wear(varCache.barB)); barR.position.set(0.18, y, 0.26);
-    const ch = new Mesh(varCache.ambCrossHGeo, wear(varCache.ambRedMat)); ch.position.set(0, y - 0.03, -0.35);
-    const cv = new Mesh(varCache.ambCrossVGeo, wear(varCache.ambRedMat)); cv.position.set(0, y - 0.03, -0.35);
-    const sL = new Mesh(varCache.ambSideGeo, wear(varCache.ambRedMat)); sL.position.set(0.88, 0.72, -0.1);
-    const sR = new Mesh(varCache.ambSideGeo, wear(varCache.ambRedMat)); sR.position.set(-0.88, 0.72, -0.1);
-    g.add(barL, barR, ch, cv, sL, sR);
+    const barL = new Mesh(c.barGeo, wear(c.barR, qReal)); barL.position.set(-0.18, y, 0.26);
+    const barR = new Mesh(c.barGeo, wear(c.barB, qReal)); barR.position.set(0.18, y, 0.26);
+    const ch = new Mesh(c.ambCrossHGeo, wear(c.ambRedMat, qReal)); ch.position.set(0, y - 0.025, -0.35);
+    const cv = new Mesh(c.ambCrossVGeo, wear(c.ambRedMat, qReal)); cv.position.set(0, y - 0.025, -0.35);
+    g.add(barL, barR, ch, cv);
+    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("ambulance_door"), layout, { w: 1.34, h: 0.21, z: -0.05 });
     object.add(g);
   }
 }
@@ -1016,7 +1104,7 @@ export function vehicle(id, o = {}) {
     if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
     n.material = /_glass$/.test(n.name) ? gw : L.veh;
   });
-  attachVehicleVariant(object, id, o.variant);
+  attachVehicleVariant(object, id, o.variant, o);
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
   const syncBeacon = () => {
@@ -1042,6 +1130,8 @@ export function vehicle(id, o = {}) {
   for (const k in spec.anchors) seats[k] = get(k);
   // HOOK: veh_lights
   const setLights = attachVehLights(object, id, spec);
+  let plateInfo = o.plateSpec ? attachVehiclePlates(object, id, o.plateSpec, { variant: o.variant, frontBadge: o.frontBadge }) : null;
+  let badgeInfo = attachVehicleBadges(object, id, { modelSpec: o.modelSpec, variant: o.variant, livery: o.livery });
   const v = {
     object, spec, wheels, steer, steering, crank, pedalL, pedalR, seats, watercraft: !!spec.watercraft,
     setBeacon(on = true, t = null) {
@@ -1050,6 +1140,20 @@ export function vehicle(id, o = {}) {
       return syncBeacon();
     },
     setLights,
+    setPlate(plateSpec, pOpts = {}) {
+      plateInfo = attachVehiclePlates(object, id, plateSpec, { variant: o.variant, frontBadge: o.frontBadge, ...pOpts });
+      return plateInfo;
+    },
+    setBadges(bOpts = {}) {
+      badgeInfo = attachVehicleBadges(object, id, { modelSpec: o.modelSpec, variant: o.variant, livery: o.livery, ...bOpts });
+      return badgeInfo;
+    },
+    setLivery(variant = o.variant, livery = o.livery, liveryPaint = o.paint ?? paint, modelSpec = o.modelSpec) {
+      attachVehicleVariant(object, id, variant, { ...o, variant, livery, paint: liveryPaint, modelSpec });
+      badgeInfo = attachVehicleBadges(object, id, { modelSpec, variant, livery });
+    },
+    get plate() { return plateInfo?.spec || null; },
+    get badge() { return badgeInfo?.brand || null; },
     pedalWorld(outL, outR) {
       if (!crank || !pedalL || !pedalR) return false;
       object.updateMatrixWorld(true);

@@ -445,8 +445,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 1035020,
-   "glb_bytes": 2814184
+   "bytes": 1085808,
+   "glb_bytes": 3034188
   },
   "faces": {
    "file": "faces.glb.gz",
@@ -454,7 +454,7 @@
    "glb_bytes": 431980
   }
  },
- "total_bytes": 11921843,
+ "total_bytes": 11972631,
  "faces": {
   "face_m1": {
    "verts": 1443,
@@ -3282,7 +3282,7 @@
  },
  "vehicles": {
   "scooter": {
-   "note": "xe tay ga (scooter Vision/SH), drivable: Vision/SH SubD V-apron, LED DRL & windshield cowl, 6-spoke wheels, steering pivot (raked) with front wheel; paint A = body",
+   "note": "xe tay ga (Honda Vision / SH 160i), drivable: flowing SubD V-apron & SH grille, LED DRL slits, open 6-twin-spoke wheels, flush stepped dual seat, steering visor; paint A = body",
    "paint": "#c8d4dc",
    "kind": "bike",
    "clip": "ride",
@@ -3294,22 +3294,22 @@
    "wheels": [
     {
      "node": "wheel_f",
-     "r": 0.2596,
+     "r": 0.2773,
      "steer": true,
      "pos": [
       0.0,
-      0.26,
-      0.555
+      0.277,
+      0.578
      ]
     },
     {
      "node": "wheel_r",
-     "r": 0.2596,
+     "r": 0.2773,
      "steer": false,
      "pos": [
       0.0,
-      0.26,
-      -0.614
+      0.277,
+      -0.625
      ]
     }
    ],
@@ -3325,22 +3325,40 @@
      -0.673
     ]
    },
+   "plates": {
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.4236,
+      -0.8968
+     ],
+     "rot": [
+      -0.24,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.1888,
+      0.1392
+     ]
+    }
+   },
    "steer": "steer",
    "steering": null,
    "crank": null,
    "glass": true,
    "watercraft": false,
    "size": [
-    0.85,
-    1.35,
-    1.8
+    1.0,
+    1.34,
+    1.84
    ],
-   "wheelbase": 1.168,
-   "verts": 9828,
-   "tris": 12076
+   "wheelbase": 1.204,
+   "verts": 13885,
+   "tris": 17500
   },
   "underbone": {
-   "note": "xe số (underbone Wave/Dream), drivable: step-through leg shield & fairings, wire-spoked wheels, engine/exhaust, steering pivot; paint A = body",
+   "note": "xe số (Honda Wave Alpha / Sirius 110), drivable: flared twin-wing yếm xe leg shield, 28 wire spokes, horizontal finned engine, full chain guard, diamond headlamp; paint A = body",
    "paint": "#b23a3a",
    "kind": "bike",
    "clip": "ride",
@@ -3352,21 +3370,21 @@
    "wheels": [
     {
      "node": "wheel_f",
-     "r": 0.295,
+     "r": 0.3009,
      "steer": true,
      "pos": [
       0.0,
-      0.295,
+      0.301,
       0.578
      ]
     },
     {
      "node": "wheel_r",
-     "r": 0.295,
+     "r": 0.3009,
      "steer": false,
      "pos": [
       0.0,
-      0.295,
+      0.301,
       -0.614
      ]
     }
@@ -3383,22 +3401,40 @@
      -0.673
     ]
    },
+   "plates": {
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.4708,
+      -0.8543
+     ],
+     "rot": [
+      -0.26,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.1888,
+      0.1392
+     ]
+    }
+   },
    "steer": "steer",
    "steering": null,
    "crank": null,
    "glass": false,
    "watercraft": false,
    "size": [
-    0.85,
-    1.35,
-    1.92
+    1.0,
+    1.34,
+    1.81
    ],
    "wheelbase": 1.192,
-   "verts": 8652,
-   "tris": 10820
+   "verts": 12656,
+   "tris": 16176
   },
   "bicycle": {
-   "note": "xe đạp Phượng Hoàng (VN mini/step-through bicycle with rattan basket, rear rack, chain guard & dynamo lamp), tubular frame & 24-spoke wheels; paint A = frame",
+   "note": "xe đạp Thống Nhất / Phượng Hoàng (VN step-through roadster with hollow wicker basket, rear spring carrier, chain guard & dynamo lamp); paint A = frame",
    "paint": "#2f6a58",
    "kind": "bike",
    "clip": "ride",
@@ -3448,16 +3484,16 @@
    "glass": false,
    "watercraft": false,
    "size": [
-    0.77,
+    0.76,
     1.11,
     1.91
    ],
    "wheelbase": 1.18,
-   "verts": 12915,
-   "tris": 13070
+   "verts": 13423,
+   "tris": 12742
   },
   "sedan": {
-   "note": "sedan, drivable: hard-surface SubD + wheel arches, 4 wheel pivots (front steer), steering-wheel pivot, recessed glass; paint A = body",
+   "note": "xe con (Toyota Vios / VinFast VF e34), drivable: Mirror+SubD monocoque body, circular arches, visible discs/calipers, chrome V-grille, plate mounts; paint A = body",
    "paint": "#d8dde2",
    "kind": "car",
    "clip": "drive",
@@ -3472,9 +3508,9 @@
      "r": 0.31,
      "steer": true,
      "pos": [
-      0.73,
+      0.74,
       0.31,
-      1.419
+      1.436
      ]
     },
     {
@@ -3482,9 +3518,9 @@
      "r": 0.31,
      "steer": false,
      "pos": [
-      0.73,
+      0.74,
       0.31,
-      -1.333
+      -1.349
      ]
     },
     {
@@ -3492,9 +3528,9 @@
      "r": 0.31,
      "steer": true,
      "pos": [
-      -0.73,
+      -0.74,
       0.31,
-      1.419
+      1.436
      ]
     },
     {
@@ -3502,23 +3538,57 @@
      "r": 0.31,
      "steer": false,
      "pos": [
-      -0.73,
+      -0.74,
       0.31,
-      -1.333
+      -1.349
      ]
     }
    ],
    "anchors": {
     "seat": [
-     0.378,
-     0.39,
+     0.383,
+     0.35,
      0.12
     ],
     "seat2": [
-     -0.378,
-     0.39,
+     -0.383,
+     0.35,
      0.12
     ]
+   },
+   "plates": {
+    "plate_F": {
+     "pos": [
+      0.0,
+      0.335,
+      2.1875
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.52,
+      0.11
+     ]
+    },
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.62,
+      -2.1622
+     ],
+     "rot": [
+      0.0,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.33,
+      0.165
+     ]
+    }
    },
    "steer": null,
    "steering": "steering",
@@ -3526,16 +3596,16 @@
    "glass": true,
    "watercraft": false,
    "size": [
-    1.97,
-    1.62,
-    4.45
+    1.94,
+    1.68,
+    4.42
    ],
-   "wheelbase": 2.752,
-   "verts": 13797,
-   "tris": 16448
+   "wheelbase": 2.784,
+   "verts": 11484,
+   "tris": 12204
   },
   "suv": {
-   "note": "SUV, drivable: hard-surface SubD + flared wheel arches, roof rails, skid plates; paint A = body",
+   "note": "xe SUV (Toyota Fortuner / VinFast VF 8), drivable: Mirror+SubD muscular arches, roof rails, side steps, skid plates, plate mounts; paint A = body",
    "paint": "#2f4f6f",
    "kind": "car",
    "clip": "drive",
@@ -3547,56 +3617,90 @@
    "wheels": [
     {
      "node": "wheel_fl",
-     "r": 0.36,
+     "r": 0.365,
      "steer": true,
      "pos": [
-      0.78,
-      0.36,
-      1.518
+      0.79,
+      0.365,
+      1.535
      ]
     },
     {
      "node": "wheel_rl",
-     "r": 0.36,
+     "r": 0.365,
      "steer": false,
      "pos": [
-      0.78,
-      0.36,
-      -1.426
+      0.79,
+      0.365,
+      -1.441
      ]
     },
     {
      "node": "wheel_fr",
-     "r": 0.36,
+     "r": 0.365,
      "steer": true,
      "pos": [
-      -0.78,
-      0.36,
-      1.518
+      -0.79,
+      0.365,
+      1.535
      ]
     },
     {
      "node": "wheel_rr",
-     "r": 0.36,
+     "r": 0.365,
      "steer": false,
      "pos": [
-      -0.78,
-      0.36,
-      -1.426
+      -0.79,
+      0.365,
+      -1.441
      ]
     }
    ],
    "anchors": {
     "seat": [
-     0.4,
-     0.47,
+     0.405,
+     0.43,
      0.15
     ],
     "seat2": [
-     -0.4,
-     0.47,
+     -0.405,
+     0.43,
      0.15
     ]
+   },
+   "plates": {
+    "plate_F": {
+     "pos": [
+      0.0,
+      0.415,
+      2.3345
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.52,
+      0.11
+     ]
+    },
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.75,
+      -2.3098
+     ],
+     "rot": [
+      0.0,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.33,
+      0.165
+     ]
+    }
    },
    "steer": null,
    "steering": "steering",
@@ -3604,16 +3708,16 @@
    "glass": true,
    "watercraft": false,
    "size": [
-    2.08,
-    1.88,
-    4.75
+    2.04,
+    1.87,
+    4.71
    ],
-   "wheelbase": 2.944,
-   "verts": 14696,
-   "tris": 17440
+   "wheelbase": 2.976,
+   "verts": 12562,
+   "tris": 13136
   },
   "bus": {
-   "note": "city bus, drivable: open-window body shell, PBR glass windows, visible interior seats & handrails, wheelhouse arches; paint A = body",
+   "note": "xe buýt thành phố (THACO / SAMCO city bus), drivable: SubD skirt & rounded roof brow, panoramic glass, bi-fold doors, AC pods, plate mounts; paint A = body",
    "paint": "#2f8f5b",
    "kind": "bus",
    "clip": "drive",
@@ -3670,22 +3774,56 @@
      3.9
     ]
    },
+   "plates": {
+    "plate_F": {
+     "pos": [
+      0.0,
+      0.46,
+      5.294
+     ],
+     "rot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "size": [
+      0.52,
+      0.11
+     ]
+    },
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.5,
+      -5.294
+     ],
+     "rot": [
+      0.0,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.33,
+      0.165
+     ]
+    }
+   },
    "steer": null,
    "steering": "steering",
    "crank": null,
    "glass": true,
    "watercraft": false,
    "size": [
-    2.98,
-    3.5,
-    10.84
+    2.8,
+    3.49,
+    10.74
    ],
    "wheelbase": 6.615,
-   "verts": 11363,
-   "tris": 12260
+   "verts": 11302,
+   "tris": 10672
   },
   "xichlo": {
-   "note": "xích lô (cyclo), drivable 3-wheeler: passenger tub on leaf springs between 24-spoke wheels, canopy bows, rear crankset & steering; paint A = body",
+   "note": "xích lô (cyclo), drivable 3-wheeler: passenger tub, connected steering stem + brass bell, striped green-cream canopy, plate mount; paint A = body",
    "paint": "#2f6a4a",
    "kind": "trike",
    "clip": "ride",
@@ -3738,6 +3876,24 @@
      0.48
     ]
    },
+   "plates": {
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.52,
+      -1.296
+     ],
+     "rot": [
+      0.0,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.19,
+      0.14
+     ]
+    }
+   },
    "steer": "steer",
    "steering": null,
    "crank": null,
@@ -3749,11 +3905,11 @@
     2.44
    ],
    "wheelbase": 1.6,
-   "verts": 12882,
-   "tris": 10804
+   "verts": 13346,
+   "tris": 11116
   },
   "bagac": {
-   "note": "xe ba gác máy (motorized cargo trike), drivable 3-wheeler: underbone front fork, cargo bed on 2 rear wheels, yellow plate & lamps; paint A = front",
+   "note": "xe ba gác máy (motorized cargo trike), drivable 3-wheeler: clean steel drop-side cargo bed, differential axle + leaf springs, rear fenders, plate mount; paint A = front",
    "paint": "#2f6db5",
    "kind": "trike",
    "clip": "ride",
@@ -3769,7 +3925,7 @@
      "pos": [
       0.0,
       0.27,
-      1.0
+      1.04
      ]
     },
     {
@@ -3800,22 +3956,40 @@
      0.203
     ]
    },
+   "plates": {
+    "plate_R": {
+     "pos": [
+      0.0,
+      0.45,
+      -1.398
+     ],
+     "rot": [
+      0.0,
+      3.1416,
+      0.0
+     ],
+     "size": [
+      0.19,
+      0.14
+     ]
+    }
+   },
    "steer": "steer",
    "steering": null,
    "crank": null,
    "glass": false,
    "watercraft": false,
    "size": [
-    1.1,
+    1.18,
     1.12,
-    2.39
+    2.75
    ],
-   "wheelbase": 1.62,
-   "verts": 7964,
-   "tris": 9012
+   "wheelbase": 1.66,
+   "verts": 10246,
+   "tris": 11244
   },
   "xuong": {
-   "note": "xuồng ba lá (Mekong wooden rowboat), drivable watercraft: hull ribs, gunwales, slatted duckboards, bench thwarts, bow lamp, oar; paint A = hull",
+   "note": "xuồng ba lá (Mekong wooden rowboat), drivable watercraft: tapered hull ribs, gunwales, duckboards, bench thwarts, bow lamp, oar; paint A = hull",
    "paint": "#7a4e2d",
    "kind": "boat",
    "clip": "paddle",
@@ -3844,15 +4018,15 @@
    "watercraft": true,
    "size": [
     1.19,
-    0.76,
+    0.74,
     4.61
    ],
    "wheelbase": 0.0,
-   "verts": 1678,
-   "tris": 1604
+   "verts": 1966,
+   "tris": 1796
   },
   "boat_motor": {
-   "note": "ca nô / thuyền máy (Mekong motorboat), drivable watercraft: hull ribs, console grab hoop, PBR windshield, bench seats, bow lamp & outboard motor with prop; paint A = hull",
+   "note": "ca nô / thuyền máy (Mekong motorboat), drivable watercraft: tapered fiberglass hull & cockpit floor, console hoop, curved windshield, outboard + prop; paint A = hull",
    "paint": "#2f4f7f",
    "kind": "boat",
    "clip": "drive",
@@ -3880,13 +4054,13 @@
    "glass": true,
    "watercraft": true,
    "size": [
-    1.9,
-    1.55,
+    1.89,
+    1.53,
     5.87
    ],
    "wheelbase": 0.0,
-   "verts": 2776,
-   "tris": 2896
+   "verts": 3838,
+   "tris": 4124
   }
  }
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  VEHICLE_SPECS, createDriveState, stepDriveDynamics, resolveWallImpact,
+  VEHICLE_SPECS, VN_VEHICLE_MODELS, VN_COMPANY_LIVERIES, createDriveState, stepDriveDynamics, resolveWallImpact, resolveVehicleModel,
 } from "./specs.js";
 
 test("longitudinal momentum & low rolling drag scale realistically by mass", () => {
@@ -21,7 +21,7 @@ test("longitudinal momentum & low rolling drag scale realistically by mass", () 
   // Genuine rolling inertia: sedan & bus retain most of their speed instead of screeching to a halt
   assert.ok(sedan.v > 12.5, `sedan coasts smoothly (${sedan.v.toFixed(2)} m/s)`);
   assert.ok(bus.v > 13.2, `12t bus retains more momentum than lighter vehicles (${bus.v.toFixed(2)} m/s)`);
-  assert.ok(bus.v > scooter.v, `12t bus (${bus.v.toFixed(2)}) out-coasts 190kg scooter (${scooter.v.toFixed(2)})`);
+  assert.ok(bus.v > scooter.v, `12t bus (${bus.v.toFixed(2)}) out-coasts 115kg scooter (${scooter.v.toFixed(2)})`);
   assert.ok(Math.abs(sedan.vx - sedan.v) < 1e-6 && Math.abs(sedan.vy) < 1e-6);
 });
 
@@ -57,4 +57,34 @@ test("resolveWallImpact deflects oblique hits along wall tangent instead of naiv
   assert.ok(car.vy > 6, `tangential velocity slides along wall instead of stopping (vy=${car.vy.toFixed(2)})`);
   assert.ok(car.y > 0.3, `car advances along free Y wall tangent (y=${car.y.toFixed(2)})`);
   assert.ok(VEHICLE_SPECS.bus.mass > VEHICLE_SPECS.suv.mass && VEHICLE_SPECS.suv.mass > VEHICLE_SPECS.sedan.mass);
+});
+
+test("real-world VN specs, vehicle model trims, and company liveries calibrate speed/weight cleanly", () => {
+  assert.equal(VEHICLE_SPECS.underbone.mass, 100);
+  assert.ok(VEHICLE_SPECS.underbone.vmax * 3.6 >= 108 && VEHICLE_SPECS.underbone.vmax * 3.6 <= 112);
+  assert.ok(VEHICLE_SPECS.sedan.vmax * 3.6 >= 172 && VEHICLE_SPECS.sedan.vmax * 3.6 <= 178);
+  assert.equal(VEHICLE_SPECS.suv.mass, 2100);
+  assert.ok(VEHICLE_SPECS.suv.vmax * 3.6 >= 182 && VEHICLE_SPECS.suv.vmax * 3.6 <= 188);
+  assert.ok(VEHICLE_SPECS.bus.vmax * 3.6 >= 88 && VEHICLE_SPECS.bus.vmax * 3.6 <= 92);
+  assert.equal(VEHICLE_SPECS.bicycle.curbKg, 15);
+
+  assert.ok(VN_VEHICLE_MODELS.underbone.some((m) => m.displayName.includes("Wave Alpha")));
+  assert.ok(VN_VEHICLE_MODELS.scooter.some((m) => m.displayName.includes("Vision")));
+  assert.ok(VN_VEHICLE_MODELS.scooter.some((m) => m.displayName.includes("SH 160i")));
+  assert.ok(VN_VEHICLE_MODELS.scooter.some((m) => m.displayName.includes("Klara")));
+  assert.ok(VN_VEHICLE_MODELS.bus.some((m) => m.brand === "Thaco"));
+  assert.ok(VN_VEHICLE_MODELS.bus.some((m) => m.brand === "Samco"));
+
+  const xanhSm = resolveVehicleModel({ kind: "sedan", variant: "taxi", paint: VN_COMPANY_LIVERIES.ev_cyan.paint, seed: 3 });
+  assert.equal(xanhSm.hudLabel, "VINFAST VF E34 · XANH SM");
+  const maiLinh = resolveVehicleModel({ kind: "sedan", variant: "taxi", paint: VN_COMPANY_LIVERIES.emerald_taxi.paint, seed: 3 });
+  assert.equal(maiLinh.hudLabel, "TOYOTA VIOS · MAI LINH");
+  const vinasun = resolveVehicleModel({ kind: "sedan", variant: "taxi", paint: VN_COMPANY_LIVERIES.classic_taxi.paint, seed: 3 });
+  assert.equal(vinasun.hudLabel, "TOYOTA VIOS · VINASUN");
+  const klara = resolveVehicleModel({ kind: "scooter", variant: "escooter", seed: 1 });
+  assert.equal(klara.displayName, "VinFast Klara S");
+
+  const stKlara = createDriveState("scooter", { modelSpec: klara });
+  for (let i = 0; i < 200; i++) stepDriveDynamics(stKlara, { throttle: 1 }, 0.05);
+  assert.ok(stKlara.v <= klara.vmax + 0.05 && stKlara.v > klara.vmax * 0.9, `Klara respects trim vmax ${stKlara.v.toFixed(2)}`);
 });

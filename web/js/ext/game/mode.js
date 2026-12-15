@@ -385,7 +385,9 @@ class Session {
     this.connect();
     this.kick();
     const w = this.world; // after the first frames: the late packs, textures, the country layer — outside rAF turns
-    const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const afterFrame = () => (!this.looked || document.hidden)
+      ? new Promise((r) => setTimeout(r, 16))
+      : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const stop = () => this.world !== w || S !== this;
     afterFrame().then(async () => {
       if (stop()) return;

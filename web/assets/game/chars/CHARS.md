@@ -184,7 +184,7 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | Chăm | Ninh Thuận, Bình Thuận; An Giang, Tây Ninh | central_coast, mekong | long áo dài sewn closed (no side slits) over a skirt (white for young, black for married women), headscarf (the woven chest / waist belts and earrings belong to the festival set: not modelled) | `walker_cham_f` (dress = paint A) | [Áo dài Chăm hút hồn du khách](https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html) |
 | Khmer (Nam Bộ) | Sóc Trăng, Trà Vinh, An Giang, Kiên Giang, Bạc Liêu | mekong | everyday dress like the Kinh (dark trousers, light shirt); the sampot is festival / wedding dress | not modelled separately: the everyday characters cover it (monks: another kit) | [Khmer costumes](https://english.vov.vn/en/culture/khmer-costumes-313773.vov) |
 
-## Contents (mirrors chars.json; total 11642 kB)
+## Contents (mirrors chars.json; total 11692 kB)
 
 
 ### Characters
@@ -266,16 +266,16 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 
 | id | kind | size x×y×z m | wheelbase | wheels | seats | tris | note |
 |---|---|---|---|---|---|---|---|
-| `scooter` | bike | 0.85×1.35×1.80 | 1.168 | 2 | seat, seat2 | 12076 | xe tay ga (scooter Vision/SH), drivable: Vision/SH SubD V-apron, LED DRL & windshield cowl, 6-spoke wheels, steering pivot (raked) with front wheel; paint A = body |
-| `underbone` | bike | 0.85×1.35×1.92 | 1.192 | 2 | seat, seat2 | 10820 | xe số (underbone Wave/Dream), drivable: step-through leg shield & fairings, wire-spoked wheels, engine/exhaust, steering pivot; paint A = body |
-| `bicycle` | bike | 0.77×1.11×1.91 | 1.18 | 2 | seat | 13070 | xe đạp Phượng Hoàng (VN mini/step-through bicycle with rattan basket, rear rack, chain guard & dynamo lamp), tubular frame & 24-spoke wheels; paint A = frame |
-| `sedan` | car | 1.97×1.62×4.45 | 2.752 | 4 | seat, seat2 | 16448 | sedan, drivable: hard-surface SubD + wheel arches, 4 wheel pivots (front steer), steering-wheel pivot, recessed glass; paint A = body |
-| `suv` | car | 2.08×1.88×4.75 | 2.944 | 4 | seat, seat2 | 17440 | SUV, drivable: hard-surface SubD + flared wheel arches, roof rails, skid plates; paint A = body |
-| `bus` | bus | 2.98×3.50×10.84 | 6.615 | 4 | seat | 12260 | city bus, drivable: open-window body shell, PBR glass windows, visible interior seats & handrails, wheelhouse arches; paint A = body |
-| `xichlo` | trike | 0.96×1.36×2.44 | 1.6 | 3 | seat, seat2 | 10804 | xích lô (cyclo), drivable 3-wheeler: passenger tub on leaf springs between 24-spoke wheels, canopy bows, rear crankset & steering; paint A = body |
-| `bagac` | trike | 1.10×1.12×2.39 | 1.62 | 3 | seat | 9012 | xe ba gác máy (motorized cargo trike), drivable 3-wheeler: underbone front fork, cargo bed on 2 rear wheels, yellow plate & lamps; paint A = front |
-| `xuong` | boat | 1.19×0.76×4.61 | 0.0 | 0 | seat, seat2 | 1604 | xuồng ba lá (Mekong wooden rowboat), drivable watercraft: hull ribs, gunwales, slatted duckboards, bench thwarts, bow lamp, oar; paint A = hull |
-| `boat_motor` | boat | 1.90×1.55×5.87 | 0.0 | 0 | seat, seat2 | 2896 | ca nô / thuyền máy (Mekong motorboat), drivable watercraft: hull ribs, console grab hoop, PBR windshield, bench seats, bow lamp & outboard motor with prop; paint A = hull |
+| `scooter` | bike | 1.00×1.34×1.84 | 1.204 | 2 | seat, seat2 | 17500 | xe tay ga (Honda Vision / SH 160i), drivable: flowing SubD V-apron & SH grille, LED DRL slits, open 6-twin-spoke wheels, flush stepped dual seat, steering visor; paint A = body |
+| `underbone` | bike | 1.00×1.34×1.81 | 1.192 | 2 | seat, seat2 | 16176 | xe số (Honda Wave Alpha / Sirius 110), drivable: flared twin-wing yếm xe leg shield, 28 wire spokes, horizontal finned engine, full chain guard, diamond headlamp; paint A = body |
+| `bicycle` | bike | 0.76×1.11×1.91 | 1.18 | 2 | seat | 12742 | xe đạp Thống Nhất / Phượng Hoàng (VN step-through roadster with hollow wicker basket, rear spring carrier, chain guard & dynamo lamp); paint A = frame |
+| `sedan` | car | 1.94×1.68×4.42 | 2.784 | 4 | seat, seat2 | 12204 | xe con (Toyota Vios / VinFast VF e34), drivable: Mirror+SubD monocoque body, circular arches, visible discs/calipers, chrome V-grille, plate mounts; paint A = body |
+| `suv` | car | 2.04×1.87×4.71 | 2.976 | 4 | seat, seat2 | 13136 | xe SUV (Toyota Fortuner / VinFast VF 8), drivable: Mirror+SubD muscular arches, roof rails, side steps, skid plates, plate mounts; paint A = body |
+| `bus` | bus | 2.80×3.49×10.74 | 6.615 | 4 | seat | 10672 | xe buýt thành phố (THACO / SAMCO city bus), drivable: SubD skirt & rounded roof brow, panoramic glass, bi-fold doors, AC pods, plate mounts; paint A = body |
+| `xichlo` | trike | 0.96×1.36×2.44 | 1.6 | 3 | seat, seat2 | 11116 | xích lô (cyclo), drivable 3-wheeler: passenger tub, connected steering stem + brass bell, striped green-cream canopy, plate mount; paint A = body |
+| `bagac` | trike | 1.18×1.12×2.75 | 1.66 | 3 | seat | 11244 | xe ba gác máy (motorized cargo trike), drivable 3-wheeler: clean steel drop-side cargo bed, differential axle + leaf springs, rear fenders, plate mount; paint A = front |
+| `xuong` | boat | 1.19×0.74×4.61 | 0.0 | 0 | seat, seat2 | 1796 | xuồng ba lá (Mekong wooden rowboat), drivable watercraft: tapered hull ribs, gunwales, duckboards, bench thwarts, bow lamp, oar; paint A = hull |
+| `boat_motor` | boat | 1.89×1.53×5.87 | 0.0 | 0 | seat, seat2 | 4124 | ca nô / thuyền máy (Mekong motorboat), drivable watercraft: tapered fiberglass hull & cockpit floor, console hoop, curved windshield, outboard + prop; paint A = hull |
 
 ### Hair (swappable, per player body)
 

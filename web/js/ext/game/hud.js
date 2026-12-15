@@ -213,11 +213,23 @@ export function attach(S) {
   S.el.classList.add("gm-hud-on");
   // laid out again (next frame, once) when a box shows, hides, comes or goes, or changes size (a toast, the card, the
   // street's lines, the Tết pill, the top bar)
-  let fitQ = 0;
-  const fit = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; settle(S.el); }); };
+  let fitQ = 0, fitDirty = false;
+  const fit = () => {
+    if (S.looked === false || document.hidden) { fitDirty = true; return; }
+    if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; fitDirty = false; settle(S.el); });
+  };
+  const onHudBlur = () => { if (fitQ) { cancelAnimationFrame(fitQ); fitQ = 0; fitDirty = true; } };
+  const onHudFocus = () => { if (fitDirty) fit(); };
+  addEventListener("blur", onHudBlur);
+  addEventListener("focus", onHudFocus);
   const ro = new ResizeObserver(fit), mo = new MutationObserver((list) => {
+    const insideSkip = (n) => {
+      const el = n?.nodeType === 1 ? n : n?.parentElement;
+      return !!(el && el.closest?.(".gm-c,.gm-loading,.gm-dialog,.gm-set,.gm-note,.gm-lmtitle,.gm-lbanner,.gm-drivehud"));
+    };
+    if (list.every((m) => insideSkip(m.target))) return;
     fit();
-    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) ro.observe(n);
+    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1 && !SKIP.test(n.className || "")) ro.observe(n);
   });
   const watch = (e) => { ro.observe(e); if (e === S.el || GROUP.test(e.className)) for (const c of e.children) watch(c); };
   watch(S.el);
@@ -341,6 +353,7 @@ export function attach(S) {
     entered,
     frame() { // (on the wall clock, not the game's frame time: a slow page (CI) still updates twice a second)
       const now = performance.now();
+      if (fitDirty) { fitDirty = false; settle(S.el); }
       if (now - drawT >= 66) { drawT = now; draw(); } // (≤ 15 a second)
       if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
@@ -435,7 +448,7 @@ export function attach(S) {
       x.translate(u, v); x.rotate(S.ph || 0); const a = 10 * dpr;
       x.beginPath(); x.moveTo(0, -a * 1.2); x.lineTo(a * 0.8, a); x.lineTo(0, a * 0.45); x.lineTo(-a * 0.8, a); x.closePath(); x.fillStyle = "#d9412b"; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 2 * dpr; x.stroke();
     },
-    dispose() { driveHud.dispose(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
+    dispose() { removeEventListener("blur", onHudBlur); removeEventListener("focus", onHudFocus); driveHud.dispose(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
   };
 }
 

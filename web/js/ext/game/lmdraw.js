@@ -366,11 +366,24 @@ const SF_FN = (cls, kind) => {
   vec2 sfQ = (sfL > 0.5 ? vec2(dot(vSfP.xz, vec2(-sfH.y, sfH.x) / sfL), vSfP.y) : vSfP.xz) / ${T(cls)};`
       : `float sfK = ${K(cls)}; vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${T(cls)};`;
   const mask = kind === "wall" ? "smoothstep(0.45, 0.7, dot(texture2D(map, vMapUv).rgb, vec3(0.3, 0.59, 0.11)))" : "1.0";
+  const flatBreak = kind === "flat"
+    ? `float sfMac = lmFbm(vSfP.xz * 0.075) * 0.65 + lmFbm(vSfP.xz * 0.23 + 4.1) * 0.35;
+  float sfDist = length(cameraPosition - vSfP);
+  float sfNear = 1.0 - smoothstep(14.0, 42.0, sfDist);
+  ${cls === SURF.slab ? `vec2 sfQ2 = vec2(sfQ.x * 0.61 - sfQ.y * 0.39, sfQ.x * 0.39 + sfQ.y * 0.61) * 0.63 + 1.7;
+  float sfWBlend = smoothstep(0.25, 0.75, lmFbm(vSfP.xz * 0.14 + 2.3)) * (1.0 - sfNear) * 0.72 * sfNotGrass;
+  sfA = mix(sfA, sfTex(lmAlb, sfQ2, sfK, sfGb) / 0.925, sfWBlend);
+  sfB = mix(sfB, sfTex(lmNrm, sfQ2, sfK, sfGb), sfWBlend);` : ""}
+  float sfTileJit = (lmH(floor(sfQ)) - 0.5) * 0.08;
+  ${cls === SURF.slab ? "float sfAlbStr = mix(mix(0.60, 1.0, sfNear), 1.0, 1.0 - sfNotGrass);" : "float sfAlbStr = 1.0;"}
+  float sfNStr = 0.80 * mix(0.42, 1.0, sfNear);`
+    : "float sfAlbStr = 1.0; float sfNStr = 0.8;";
   return `#include <normal_fragment_maps>
 if (lmOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
   ${uvp}
   float sfM = ${mask};
+  float sfNotGrass = 1.0;
 #ifdef STANDARD
   float sfGb = 0.85, sfStr = 0.88;
 #else
@@ -383,14 +396,17 @@ if (lmOn > 0.5) {
     float soil = smoothstep(0.0, 0.35, sfGr) * (1.0 - smoothstep(0.35, 0.8, sfGr)) * 0.75;
     sfA = mix(sfA, sfC, smoothstep(0.2, 0.6, sfGr));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.33, 0.24) * sfS, soil);
-    sfB = mix(sfB, vec3(0.5, 0.5, 0.5), sfGr); }
+    sfB = mix(sfB, vec3(0.5, 0.5, 0.5), sfGr);
+    sfNotGrass = 1.0 - sfGr; }
 #endif
-  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM * sfStr); // (real MSAA 4x: 0.85 bias / 0.88 strength; non-MSAA clean: 2.0 / 0.6)
+  ${flatBreak}
+  diffuseColor.rgb *= mix(vec3(1.0), sfA, sfM * sfStr * sfAlbStr); // (real MSAA 4x: 0.85 bias / 0.88 strength; non-MSAA clean: 2.0 / 0.6)
+  ${kind === "flat" ? "diffuseColor.rgb *= mix(vec3(1.0), vec3(0.91 + sfMac * 0.18 + sfTileJit * sfNotGrass), sfM);" : ""}
   // the tile's normal in a frame from the screen derivatives of the position and the tile's coordinates
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
   float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
-  vec3 sfW = normalize(sfN + 0.8 * sfM * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  vec3 sfW = normalize(sfN + sfNStr * sfM * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
   normal = normalize((viewMatrix * vec4(sfW, 0.0)).xyz);
 #ifdef STANDARD
   roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.4 + 1.2 * sfB.b, sfM), 0.04, 1.0);
@@ -399,7 +415,12 @@ if (lmOn > 0.5) {
 }`;
 };
 const PBR_SLOT = { [SURF.tiles]: "tiles", [SURF.paving]: "paving", [SURF.grass]: "grass", [SURF.asphalt]: "asphalt" };
-const SF_PBR_FN = (slot, alt, isRoad = false) => {
+const lmNoiseDecls = (s) => [
+  !s.fragmentShader.includes("float lmH(") && "float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+  !s.fragmentShader.includes("float lmN2(") && "float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }",
+  !s.fragmentShader.includes("float lmFbm(") && "float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }",
+].filter(Boolean).join("\n");
+const SF_PBR_FN = (slot, alt, isRoad = false, isGrass = false) => {
   const t0 = slot.tile.toFixed(2);
   if (alt) {
     const t1 = alt.tile.toFixed(2);
@@ -440,11 +461,15 @@ ${isRoad ? "float sfPud = 0.0; vec2 sfPudRip = vec2(0.0);\n" : ""}if (uSfOn > 0.
   vec3 sfA = texture2D(uSfAlb, sfQ).rgb / 0.842;
   diffuseColor.rgb *= mix(vec3(1.0), sfA * mix(1.0, sfOrm.r, 0.35), 0.88);
 #endif
+  float sfMac = lmFbm(vSfP.xz * 0.085) * 0.65 + lmFbm(vSfP.xz * 0.26 + 3.7) * 0.35;
+  ${isGrass ? "diffuseColor.rgb *= mix(vec3(0.76, 0.86, 0.68), vec3(1.00, 1.02, 0.82), sfMac);" : isRoad ? "diffuseColor.rgb *= (0.95 + sfMac * 0.10);" : ""}
   vec3 dp1 = dFdx(vSfP), dp2 = dFdy(vSfP); vec2 du1 = dFdx(sfQ), du2 = dFdy(sfQ);
   vec3 c2 = cross(dp2, sfN), c1 = cross(sfN, dp1), sfT = c2 * du1.x + c1 * du2.x, sfB2 = c2 * du1.y + c1 * du2.y;
   float sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
-  vec3 sfW = normalize(sfN + 0.82 * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
-  float sfR = ${isRoad ? "mix(0.86, 0.96, clamp((sfOrm.g - 0.55) / 0.40, 0.0, 1.0))" : "sfOrm.g"};
+  float sfNear = 1.0 - smoothstep(16.0, 56.0, length(cameraPosition - vSfP));
+  float sfNStr = ${isRoad ? "0.82 * mix(0.45, 1.0, sfNear)" : isGrass ? "0.80 * mix(0.45, 1.0, sfNear)" : "0.82"};
+  vec3 sfW = normalize(sfN + sfNStr * ((sfB.x * 2.0 - 1.0) * sfT * sfI + (sfB.y * 2.0 - 1.0) * sfB2 * sfI));
+  float sfR = ${isRoad ? "mix(0.86, 0.96, clamp((sfOrm.g - 0.55) / 0.40, 0.0, 1.0))" : isGrass ? "sfOrm.g * mix(1.08, 0.90, sfMac)" : "sfOrm.g"};
   ${isRoad ? `if (uWet > 0.005) {
     float sfPn = lmFbm(vSfP.xz * 0.16) * 0.65 + lmFbm(vSfP.xz * 0.47 + 5.3) * 0.35;
     float sfDamp = smoothstep(0.0, 0.35, uWet);
@@ -483,6 +508,7 @@ export function surfaced(m, cls, kind = "flat") {
   const slot = pbrKey ? WORLD_PBR[pbrKey] : null;
   const alt = kind === "roof" ? WORLD_PBR.roof_ton : null;
   const isRoad = !alt && (cls === SURF.asphalt || cls === SURF.paving);
+  const isGrass = !alt && cls === SURF.grass;
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
     if (s.shaderID !== "standard" && s.shaderID !== "physical") return; // (the clean look's Lambert twin, look/shade.js: small pre-atlas maps; on a software renderer the atlas's samples slowed every frame)
@@ -496,21 +522,19 @@ export function surfaced(m, cls, kind = "flat") {
         s.uniforms.uLamps ??= NIGHT.uLamps;
       }
       s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
-      const roadDecls = isRoad ? [
-        !s.fragmentShader.includes("uniform float uWet;") && "uniform float uWet;",
-        !s.fragmentShader.includes("uniform float uRain;") && "uniform float uRain;",
-        !s.fragmentShader.includes("uniform float uRainTime;") && "uniform float uRainTime;",
-        !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
-        !s.fragmentShader.includes("float lmH(") && "float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
-        !s.fragmentShader.includes("float lmN2(") && "float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }",
-        !s.fragmentShader.includes("float lmFbm(") && "float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }",
-      ].filter(Boolean).join("\n") : "";
+      const pbrDecls = [
+        isRoad && !s.fragmentShader.includes("uniform float uWet;") && "uniform float uWet;",
+        isRoad && !s.fragmentShader.includes("uniform float uRain;") && "uniform float uRain;",
+        isRoad && !s.fragmentShader.includes("uniform float uRainTime;") && "uniform float uRainTime;",
+        isRoad && !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
+        !alt && lmNoiseDecls(s),
+      ].filter(Boolean).join("\n");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vSfP; varying vec3 vSfN; varying vec2 vSfU;
 uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform sampler2D uSfOrm;
-${roadDecls}
+${pbrDecls}
 ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
-        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad));
+        .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad, isGrass));
       if (isRoad) {
         s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 #ifdef STANDARD
@@ -532,7 +556,8 @@ if (uWet > 0.05 && uLamps > 0.05 && sfPud > 0.15) {
     }
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\nvec3 sfTex(sampler2D t, vec2 p, float k, float g) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc * g, dFdy(p) * sc * g).rgb; } // (lmTex with its mip footprint × g)")
+    const sfNoise = lmNoiseDecls(s);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vSfP;\nvarying vec3 vSfN;\nvarying vec2 vSfU;\nuniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn;\n${sfNoise ? sfNoise + "\n" : ""}vec3 sfTex(sampler2D t, vec2 p, float k, float g) { vec2 sc = vec2(0.25, 0.2); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc * g, dFdy(p) * sc * g).rgb; } // (lmTex with its mip footprint × g)`)
       .replace("#include <normal_fragment_maps>", SF_FN(cls, kind));
   };
   m.customProgramCacheKey = () => `${key ? key.call(m) : ""}|sf${cls}${kind}${slot ? "p" : ""}`;

@@ -11,20 +11,20 @@ export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(
 const P = (a) => a.map(hex3);
 // G1.5: livelier fronts (lime yellow, ochre, mint, sky, pink, peach, turquoise), warm mid-rises, tinted glass
 const PAINT = {
-  tube: P(["#e2cf9e", "#dcbc78", "#d6ae92", "#c9d1bd", "#e0d6c4", "#bccbcc", "#d9b0a6", "#cfc2cf", "#e0c878", "#c4cca8", "#d8bb92", "#e4e0d6",
-    "#d8b45c", "#cf9f58", "#aec4b0", "#a9bccb", "#d4a299", "#cf9a80", "#98bdb6", "#dcb88f", "#c3cc99", "#b9b4aa"]),
-  house: P(["#e0d3b6", "#dbc49c", "#d2c0aa", "#e2dccf", "#c8d1c6", "#dcc8b0", "#dabb7c", "#d4b6a6", "#c4d1bc"]),
-  hall: P(["#d9d3c6", "#cfd2cf", "#e0d6c2", "#c8cfd4", "#e6dcc6"]),
-  mid: P(["#d8d2c6", "#c8cdcf", "#ddd3c0", "#c6cec8", "#dbd6ce", "#ddc9a2", "#d6be98", "#c6d4ca", "#e0cfbf", "#bccdd8", "#dcc398", "#d2d8c0"]),
+  tube: P(["#e5cfa0", "#dfbe74", "#d9ae8e", "#c4d1b6", "#e4d8be", "#b4cad0", "#dbafa2", "#d2c0cc", "#e4ca72", "#c0cda2", "#dcb98a", "#e6dfcf",
+    "#dbb356", "#d29d52", "#aac5ad", "#a4bccf", "#d79e92", "#d4987c", "#92bfb6", "#dfb586", "#c1cf94", "#cbbda6"]),
+  house: P(["#e4d4b2", "#dfc396", "#d7bfa2", "#e4dcc8", "#c4d2c0", "#dfc7a8", "#deb976", "#d7b39e", "#bed2b4"]),
+  hall: P(["#dcd5c6", "#cdd2cc", "#e3d6be", "#c5cfd6", "#e7dcc2"]),
+  mid: P(["#dcd3c2", "#c5ced2", "#e0d3bc", "#c2cfc6", "#ded6ca", "#e1c89c", "#dabf92", "#c0d5c8", "#e2ccb8", "#b7cde0", "#e0c290", "#cfdab9"]),
   tower: P(["#a9c3d6", "#93b0c6", "#b9ccd6", "#a2bcc0", "#c3d0dc", "#86aec4", "#8fbab4", "#b8a98c", "#9fb8c9"]),
-  plain: P(["#e2d8c3", "#dcd0b6", "#e4dccb", "#d9c6a6", "#cfd4c6", "#e0cab4"]),
+  plain: P(["#e5d9bf", "#dfd0b0", "#e6dcc6", "#ddc59e", "#ccd5c0", "#e2c8ad"]),
 };
-const ROOF_FLAT = P(["#b9b2a6", "#aaa49a", "#c4bdb0", "#9f9a92"]);
-const NGOI = P(["#b4502e", "#a8462a", "#c0613a", "#9c4a2c"]);
+const ROOF_FLAT = P(["#bab1a2", "#ada598", "#c6bdb0", "#a49c92"]);
+const NGOI = P(["#bc522e", "#ae472a", "#c8653c", "#a34c2c"]);
 const TON = P(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]);
 const AWNING = P(["#a8352b", "#2b6f9e", "#2f7046", "#c8742a", "#8a8f94", "#c09a2a"]);
 const SIGN = P(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]);
-const COLONIAL = P(["#dcb453", "#e2c46e", "#e4d6b2", "#e6e0d6", "#d9bf80", "#e0cb92"]); // G1.7: ochre and cream lime washes
+const COLONIAL = P(["#e2b750", "#e6c66b", "#e8d8b0", "#eae2d2", "#dfc17c", "#e4ce8e"]); // G1.7: ochre and cream lime washes
 const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
 const PLINTH = P(["#989184", "#7d776b"]), SHUTTER = P(["#2d5a42", "#684329"]), BOUG = P(["#d93a7a", "#ea5d40", "#f0a62e"]);
 /** Material slots of the building mesh (world.js gives each a material). */
@@ -351,11 +351,16 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       // baked AO: the wall's foot darker in a narrow lane than on an open street, its top lit unless a taller neighbour stands over it
       const wx = (A.x + B.x) / 2, wy = (A.y + B.y) / 2, wnx = L ? (B.y - A.y) / L : 0, wny = L ? -(B.x - A.x) / L : 0;
       const a0 = G ? aoAt(G, wx, wy, 0.5, wnx, wny) : 0.35, a1 = G ? aoAt(G, wx, wy, h - 0.5, wnx, wny) : 0;
-      const kf = 0.82 - 0.42 * a0, kt = 1.04 - 0.38 * a1;
+      const kf = 0.78 - 0.44 * a0, kt = 1.05 - 0.36 * a1;
       const foot = FOOT, top = TOP;
       foot[0] = paint[0] * kf; foot[1] = paint[1] * kf * 0.98; foot[2] = paint[2] * kf * 0.96; top[0] = paint[0] * kt; top[1] = paint[1] * kt; top[2] = paint[2] * kt;
       let mat = tag?.material === "glass" ? MAT.GLASS : FACADE[st], u0, u1;
-      if (st === "tube" && i === front) { mat = MAT.SHOP; u0 = col / 8; u1 = (col + 1) / 8; }
+      if (opts.far && st === "tube") {
+        if ((i & 1) === 1 && !tag?.material) { mat = MAT.HOUSE; u0 = (col + run / BAY.house) / 8; u1 = (col + (run + L) / BAY.house) / 8; }
+        else if (tag?.material === "glass") { mat = MAT.GLASS; u0 = (col + run / BAY.tube) / 8; u1 = (col + (run + L) / BAY.tube) / 8; }
+        else { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
+      }
+      else if (st === "tube" && i === front) { mat = MAT.SHOP; u0 = col / 8; u1 = (col + 1) / 8; }
       else if (i === altFront || (!opts.far && front < 0 && h >= 3 && st === "plain" && L >= 2 && a0 < 0.45 && roadD(wx + wnx * 3, wy + wny * 3) < 35)) {
         mat = tag?.material === "glass" ? MAT.GLASS : MAT.HOUSE; u0 = (col + run / BAY.house) / 8; u1 = (col + (run + L) / BAY.house) / 8;
       }
@@ -481,7 +486,11 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
     const top0 = g + h;
     if (roof === "flat") {
-      const rc0 = tag?.roofColour ? hex3(tag.roofColour) : st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
+      const rc0 = tag?.roofColour ? hex3(tag.roofColour)
+        : st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8]
+          : (opts.far && (st === "tube" || st === "house") && hsh(k, 5) % 100 < 38)
+            ? (hsh(k, 5) % 2 ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length])
+            : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
       const base = b.n;
       for (const p of pts) b.v(p.x, top0, -p.y, rc0);
       if (opts.far) idx[MAT.ROOF].push(base, base + 1, base + 2, base, base + 2, base + 3); // (the box's roof: as farRow)
@@ -587,10 +596,11 @@ function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
     const A = pts[i], B = pts[(i + 1) % 4], L = Math.hypot(B.x - A.x, B.y - A.y);
     const wx = (A.x + B.x) / 2, wy = (A.y + B.y) / 2, wnx = L ? (B.y - A.y) / L : 0, wny = L ? -(B.x - A.x) / L : 0;
     const a0 = G ? aoAt(G, wx, wy, 0.5, wnx, wny) : 0.35, a1 = G ? aoAt(G, wx, wy, h - 0.5, wnx, wny) : 0;
-    const kf = 0.82 - 0.42 * a0, kt = 1.04 - 0.38 * a1;
+    const kf = 0.78 - 0.44 * a0, kt = 1.05 - 0.36 * a1;
     FOOT[0] = paint[0] * kf; FOOT[1] = paint[1] * kf * 0.98; FOOT[2] = paint[2] * kf * 0.96; TOP[0] = paint[0] * kt; TOP[1] = paint[1] * kt; TOP[2] = paint[2] * kt;
     let mat = tag?.material === "glass" ? MAT.GLASS : FACADE[st], u0, u1;
-    if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
+    if (st === "tube" && !tag?.material && (i & 1) === 1) { mat = MAT.HOUSE; u0 = (col + run / BAY.house) / 8; u1 = (col + (run + L) / BAY.house) / 8; }
+    else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
     else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
     run += L;
     const vt = storeys / 8;
@@ -598,7 +608,11 @@ function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
     const d = b.v(B.x, g + h, -B.y, TOP, u1, vt), e = b.v(A.x, g + h, -A.y, TOP, u0, vt);
     idx[mat].push(a, c, d, a, d, e);
   }
-  const top0 = g + h, rc0 = st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
+  const top0 = g + h, rc0 = tag?.roofColour ? hex3(tag.roofColour)
+    : st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8]
+      : ((st === "tube" || st === "house") && hsh(k, 5) % 100 < 38)
+        ? (hsh(k, 5) % 2 ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length])
+        : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
   const base = b.n;
   for (const p of pts) b.v(p.x, top0, -p.y, rc0);
   idx[MAT.ROOF].push(base, base + 1, base + 2, base, base + 2, base + 3); // (a box's roof: two triangles, no earcut per building)
@@ -616,6 +630,62 @@ export function polygons(rows, colour, lift, ground = () => 0) {
     const base = b.n;
     for (const p of pts) b.v(p.x, ground(p.x, p.y) + lift, -p.y, c, p.x, p.y); // uv = metres (ground textures repeat in world space)
     for (const [a, d, e] of ShapeUtils.triangulateShape(pts, [])) b.i.push(base + a, base + d, base + e);
+  }
+  return b.out(false, false, true);
+}
+
+/** Borders along polygons (parks, water coping): flat coping ribbon on top + vertical drop skirt. */
+export function polygonBorders(rows, topColour, sideColour, topLift, botLift, width, ground = () => 0, inWidth = 0, inward = false) {
+  let verts = 0;
+  for (const row of rows) if (row.length >= 6) verts += row.length >> 1;
+  const b = new Buf(true, false, true, Math.max(64, verts * 8)), tc = hex3(topColour), sc = hex3(sideColour);
+  const dOut = width - inWidth, dWall = inward ? -inWidth : dOut;
+  for (const row of rows) {
+    let pts = ring(row, 0);
+    if (pts.length < 3) continue;
+    if (ringArea(row, 0) < 0) pts = pts.reverse();
+    const clean = [];
+    for (const p of pts) {
+      const prev = clean[clean.length - 1];
+      if (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) >= 0.15) clean.push(p);
+    }
+    if (clean.length > 1 && Math.hypot(clean[0].x - clean[clean.length - 1].x, clean[0].y - clean[clean.length - 1].y) < 0.15) clean.pop();
+    const n = clean.length;
+    if (n < 3) continue;
+    const nx = [], ny = [], mx = [], my = [], wg = [];
+    for (let i = 0; i < n; i++) {
+      const A = clean[i], B = clean[(i + 1) % n], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+      nx.push(dy / L); ny.push(-dx / L);
+    }
+    for (let i = 0; i < n; i++) {
+      const p0 = (i - 1 + n) % n;
+      let bx = nx[p0] + nx[i], by = ny[p0] + ny[i];
+      const bl = Math.hypot(bx, by);
+      if (bl < 1e-4) { bx = nx[i]; by = ny[i]; } else { bx /= bl; by /= bl; }
+      const s = Math.min(1.8, 1 / Math.max(0.55, bx * nx[i] + by * ny[i]));
+      mx.push(bx * s); my.push(by * s);
+      wg.push(ground(clean[i].x, clean[i].y));
+    }
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, A = clean[i], B = clean[j], gA = wg[i], gB = wg[j];
+      const axI = A.x - mx[i] * inWidth, ayI = A.y - my[i] * inWidth;
+      const axO = A.x + mx[i] * dOut, ayO = A.y + my[i] * dOut;
+      const bxI = B.x - mx[j] * inWidth, byI = B.y - my[j] * inWidth;
+      const bxO = B.x + mx[j] * dOut, byO = B.y + my[j] * dOut;
+      const t0 = b.v(axI, gA + topLift, -ayI, tc, axI, ayI);
+      const t1 = b.v(axO, gA + topLift, -ayO, tc, axO, ayO);
+      const t2 = b.v(bxO, gB + topLift, -byO, tc, bxO, byO);
+      const t3 = b.v(bxI, gB + topLift, -byI, tc, bxI, byI);
+      b.i.push(t0, t1, t2, t0, t2, t3);
+      const wxA = A.x + mx[i] * dWall, wyA = A.y + my[i] * dWall;
+      const wxB = B.x + mx[j] * dWall, wyB = B.y + my[j] * dWall;
+      const sbA = b.v(wxA, gA + botLift, -wyA, sc, wxA, wyA);
+      const sbB = b.v(wxB, gB + botLift, -wyB, sc, wxB, wyB);
+      const stB = b.v(wxB, gB + topLift, -wyB, sc, wxB, wyB);
+      const stA = b.v(wxA, gA + topLift, -wyA, sc, wxA, wyA);
+      if (inward) b.i.push(sbB, sbA, stA, sbB, stA, stB);
+      else b.i.push(sbA, sbB, stB, sbA, stB, stA);
+    }
   }
   return b.out(false, false, true);
 }

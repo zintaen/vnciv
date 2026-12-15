@@ -999,6 +999,13 @@ function build(m, one = false) {
         const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
         c.assign(select(sfOn.greaterThan(0.5), c.mul(mix(float(1), float(0.68), max(sfDamp.mul(0.45), sfPud))), c));
       }
+      const isGrassPbr = !sf.alt && sf.cls === 15;
+      const isRoadPbr = !sf.alt && (sf.cls === 7 || sf.cls === 16);
+      if (isGrassPbr || isRoadPbr) {
+        const sfMac = lmFbm(positionWorld.xz.mul(0.085)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.26).add(3.7)).mul(0.35));
+        const macCol = isGrassPbr ? mix(vec3(0.76, 0.86, 0.68), vec3(1.00, 1.02, 0.82), sfMac) : vec3(float(0.95).add(sfMac.mul(0.10)));
+        c.assign(select(sfOn.greaterThan(0.5), c.mul(macCol), c));
+      }
     }
 
     // Street surface atlas (lmdraw.js surfaced)
@@ -1023,6 +1030,7 @@ function build(m, one = false) {
         ? smoothstep(0.45, 0.7, dot(texSample(() => m.map, uv(), "map").rgb, vec3(0.3, 0.59, 0.11)))
         : float(1);
       const sfA0 = atlasSample(albTex, sfQ, sfK, 0.85).div(0.925).toVar();
+      let sfNotGrass = float(1);
       if (g.grounded?.grass) {
         const sfG = vec2(positionWorld.x, positionWorld.z.negate());
         const sfS = atlasSample(albTex, sfG.div(tileSoil), float(16), 0.85).div(0.925);
@@ -1030,8 +1038,22 @@ function build(m, one = false) {
         const soil = smoothstep(0.0, 0.35, sfGr).mul(float(1).sub(smoothstep(0.35, 0.8, sfGr))).mul(0.75);
         sfA0.assign(mix(sfA0, sfC, smoothstep(0.2, 0.6, sfGr)));
         c.assign(select(lmOn.greaterThan(0.5), mix(c, vec3(0.42, 0.33, 0.24).mul(sfS), soil), c));
+        sfNotGrass = float(1).sub(sfGr);
       }
-      c.assign(select(lmOn.greaterThan(0.5), c.mul(mix(vec3(1), sfA0, sfM.mul(0.88))), c));
+      let sfAlbStr = float(1);
+      if (sf.kind === "flat" && cls === 20) {
+        const sfNear = float(1).sub(smoothstep(14.0, 42.0, length(cameraPosition.sub(positionWorld))));
+        const sfQ2 = vec2(sfQ.x.mul(0.61).sub(sfQ.y.mul(0.39)), sfQ.x.mul(0.39).add(sfQ.y.mul(0.61))).mul(0.63).add(1.7);
+        const sfWBlend = smoothstep(0.25, 0.75, lmFbm(positionWorld.xz.mul(0.14).add(2.3))).mul(float(1).sub(sfNear)).mul(0.72).mul(sfNotGrass);
+        sfA0.assign(mix(sfA0, atlasSample(albTex, sfQ2, sfK, 0.85).div(0.925), sfWBlend));
+        sfAlbStr = mix(mix(0.60, 1.0, sfNear), float(1), float(1).sub(sfNotGrass));
+      }
+      c.assign(select(lmOn.greaterThan(0.5), c.mul(mix(vec3(1), sfA0, sfM.mul(0.88).mul(sfAlbStr))), c));
+      if (sf.kind === "flat") {
+        const sfMac = lmFbm(positionWorld.xz.mul(0.075)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.23).add(4.1)).mul(0.35));
+        const sfTileJit = lmH(floor(sfQ)).sub(0.5).mul(0.08);
+        c.assign(select(lmOn.greaterThan(0.5), c.mul(mix(vec3(1), vec3(float(0.91).add(sfMac.mul(0.18)).add(sfTileJit.mul(sfNotGrass))), sfM)), c));
+      }
     }
 
     // Facade PBR + tangent-space Interior Mapping
@@ -1274,7 +1296,12 @@ function build(m, one = false) {
         const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
         const orm0 = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
         const sfOrm = sf.alt ? select(sfTon, texHandle(() => sf.alt.orm.value, "sfAltOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb, orm0) : orm0;
+        const isGrass = !sf.alt && sf.cls === 15;
         let r = sf.wet ? mix(float(0.86), float(0.96), clamp(sfOrm.g.sub(0.55).div(0.40), 0.0, 1.0)) : sfOrm.g;
+        if (isGrass) {
+          const sfMac = lmFbm(positionWorld.xz.mul(0.085)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.26).add(3.7)).mul(0.35));
+          r = r.mul(mix(1.08, 0.90, sfMac));
+        }
         if (sf.wet) {
           const uWet = live(() => sf.wet.uWet.value);
           const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
@@ -1506,7 +1533,13 @@ function build(m, one = false) {
         const c2 = cross(dp2, sfN), c1 = cross(sfN, dp1);
         const sfT = c2.mul(dqX.x).add(c1.mul(dqY.x)), sfB2 = c2.mul(dqX.y).add(c1.mul(dqY.y));
         const sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
-        const str = sf.kind === "roof" ? 0.85 : 0.82;
+        const isGrassN = !sf.alt && sf.cls === 15;
+        const isRoadN = !sf.alt && (sf.cls === 7 || sf.cls === 16);
+        const sfNear = float(1).sub(smoothstep(16.0, 56.0, length(cameraPosition.sub(positionWorld))));
+        const str = sf.kind === "roof" ? float(0.85)
+          : isRoadN ? float(0.82).mul(mix(0.45, 1.0, sfNear))
+            : isGrassN ? float(0.80).mul(mix(0.45, 1.0, sfNear))
+              : float(0.82);
         const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(str))).toVar();
         if (sf.wet) {
           const uWet = live(() => sf.wet.uWet.value), uRain = live(() => sf.wet.uRain.value), uTm = live(() => sf.wet.uTime.value);
@@ -1556,12 +1589,19 @@ function build(m, one = false) {
           ? smoothstep(0.45, 0.7, dot(texSample(() => m.map, uv(), "map").rgb, vec3(0.3, 0.59, 0.11)))
           : float(1);
         const sfN = normalize(normalWorldGeometry).mul(faceDirection);
-        const sfB = atlasSample(nrmTex, sfQ, sfK, 0.85);
+        const sfNearF = float(1).sub(smoothstep(14.0, 42.0, length(cameraPosition.sub(positionWorld))));
+        const sfB0 = atlasSample(nrmTex, sfQ, sfK, 0.85);
+        const sfB = (sf.kind === "flat" && cls === 20)
+          ? (() => { const sfQ2 = vec2(sfQ.x.mul(0.61).sub(sfQ.y.mul(0.39)), sfQ.x.mul(0.39).add(sfQ.y.mul(0.61))).mul(0.63).add(1.7); const sw = smoothstep(0.25, 0.75, lmFbm(positionWorld.xz.mul(0.14).add(2.3))).mul(float(1).sub(sfNearF)).mul(0.72); return mix(sfB0, atlasSample(nrmTex, sfQ2, sfK, 0.85), sw); })()
+          : sfB0;
         const dp1 = dFdx(positionWorld), dp2 = dFdy(positionWorld), du1 = dFdx(sfQ), du2 = dFdy(sfQ);
         const c2 = cross(dp2, sfN), c1 = cross(sfN, dp1);
         const sfT = c2.mul(du1.x).add(c1.mul(du2.x)), sfB2 = c2.mul(du1.y).add(c1.mul(du2.y));
         const sfI = inversesqrt(max(max(dot(sfT, sfT), dot(sfB2, sfB2)), 1e-12));
-        const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(0.8).mul(sfM)));
+        const sfNStr = sf.kind === "flat"
+          ? float(0.80).mul(mix(0.42, 1.0, sfNearF))
+          : float(0.8);
+        const sfW = normalize(sfN.add(sfT.mul(sfI).mul(sfB.x.mul(2).sub(1)).add(sfB2.mul(sfI).mul(sfB.y.mul(2).sub(1))).mul(sfNStr).mul(sfM)));
         nView.assign(select(lmOn.greaterThan(0.5), sfW.transformNormalByViewMatrix(cameraViewMatrix), nView));
       }
       if (g.leafy) {
@@ -1746,10 +1786,18 @@ function build(m, one = false) {
       }
 
       if (isStd && (g.people || g.char)) {
-        const rim = pow(float(1).sub(abs(dot(normalize(cameraPosition.sub(positionWorld)), normalize(normalWorldGeometry)))), 2.5);
+        const lampsU = (g.people || g.char).lamps;
+        const uLamps = lampsU?.uLamps ? live(() => lampsU.uLamps.value) : float(0);
+        const dayK = float(1).sub(uLamps.mul(0.65));
+        const ndv = abs(dot(normalize(cameraPosition.sub(positionWorld)), normalize(normalWorldGeometry)));
         const vc = builder.hasGeometryAttribute("color") ? vertexColor().rgb : vec3(0.8, 0.6, 0.5);
-        const skinGlow = vc.mul(vec3(0.085, 0.036, 0.024).add(vec3(0.18, 0.065, 0.035).mul(float(0.35).add(rim.mul(0.65)))));
-        em.addAssign(select(vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5)), skinGlow, vec3(0)));
+        const rim = pow(float(1).sub(ndv), 2.5);
+        const skinGlow = vc.mul(vec3(0.085, 0.036, 0.024).add(vec3(0.18, 0.065, 0.035).mul(float(0.35).add(rim.mul(0.65))))).mul(float(0.65).add(dayK.mul(0.35)));
+        const clothGlow = vc.mul(vec3(1.05, 0.99, 0.90)).mul(pow(float(1).sub(ndv), 2.8)).mul(0.14).mul(dayK);
+        const hairGlow = vec3(0.14, 0.12, 0.10).mul(pow(float(1).sub(ndv), 3.2)).mul(dayK);
+        em.addAssign(select(vChar.x.greaterThan(0.5).and(vChar.x.lessThan(1.5)), skinGlow,
+          select(vChar.x.greaterThan(1.5).and(vChar.x.lessThan(2.5)), clothGlow,
+            select(vChar.x.greaterThan(2.5).and(vChar.x.lessThan(3.5)), hairGlow, vec3(0)))));
       }
 
       if (g.ground?.uni) {

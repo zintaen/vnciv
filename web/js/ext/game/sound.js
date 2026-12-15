@@ -163,18 +163,24 @@ export function createSound({
     rainFilter = filt("lowpass", 6500);
     const windBp = filt("bandpass", 520, 1.2);
     lfo(0.09, 140, windBp.frequency);
+    const sirenOsc = osc("sawtooth", 820);
+    lfo(1.35, 220, sirenOsc.frequency);
+    const sirenTrim = ac.createGain();
+    sirenTrim.gain.value = 0.22;
 
     beds = {
       traffic: bed(noise(true), filt("lowpass", 280), am(0.25, 0.22, 0.78)),
       market: bed(noise(true), filt("bandpass", 1050, 0.65), am(0.7, 0.22, 0.55), am(2.1, 0.18, 0.62)),
       motor: bed(osc("sawtooth", 46), filt("lowpass", 240), am(13, 0.35, 0.6)),
       rain: bed(noise(true), filt("highpass", 700), rainFilter),
+      tin_rain: bed(noise(false), filt("bandpass", 2250, 1.9), am(14, 0.34, 0.66)),
       wind: bed(noise(true), windBp, am(0.06, 0.28, 0.7)),
       waves: bed(noise(true), filt("lowpass", 460), am(0.11, 0.4, 0.6)),
       river: bed(noise(true), filt("bandpass", 1500, 0.8), am(5.5, 0.2, 0.7)),
       insects: bed(noise(false), filt("bandpass", 5200, 9), am(38, 0.5, 0.5)),
       boat: bed(osc("sawtooth", 38), filt("lowpass", 170), am(8, 0.4, 0.6)),
       rail: bed(noise(true), filt("lowpass", 320), am(4.5, 0.48, 0.52)),
+      siren: bed(sirenOsc, filt("bandpass", 1050, 1.4), sirenTrim),
     };
 
     // Reusable pool of 6 spatial PannerNode channels (zero per-frame AudioNode allocations)
@@ -312,6 +318,32 @@ export function createSound({
     s.stop(t0 + dur + 0.06);
   }
 
+  function vocalPhrase(notes, formantHz, t0, k) {
+    let t = t0;
+    for (let i = 0; i < notes.length; i++) {
+      const [f0, f1, dur, gap] = notes[i];
+      const o = ac.createOscillator(), f = filt("bandpass", formantHz, 3.0), g = ac.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+      env(g, t, Math.min(0.03, dur * 0.2), dur, 0.045 * k);
+      o.connect(f).connect(g).connect(limiter);
+      track(o, false);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+      t += dur + gap;
+    }
+  }
+
+  const VENDOR_CONTOURS = {
+    // North: Hà Nội "bánh mì nóng / xôi sáng" rising-falling crisp formant
+    north: { formant: 1250, notes: [[290, 340, 0.18, 0.04], [360, 260, 0.30, 0.05], [310, 420, 0.24, 0.04], [380, 250, 0.40, 0]] },
+    // Central: Huế / Đà Nẵng "bún bò / chè" lilting dip-and-rise warm formant
+    central: { formant: 980, notes: [[260, 215, 0.22, 0.05], [220, 330, 0.28, 0.06], [310, 240, 0.34, 0.05], [245, 295, 0.38, 0]] },
+    // South: TP.HCM / Mekong "hủ tiếu gõ / bánh giò" bright sing-song contour
+    south: { formant: 1420, notes: [[330, 390, 0.20, 0.04], [390, 310, 0.25, 0.04], [285, 360, 0.24, 0.05], [340, 230, 0.42, 0]] },
+  };
+
   const SHOT = {
     horn: (t0, k) => {
       if (rnd() < 0.65) {
@@ -322,6 +354,15 @@ export function createSound({
         const f = 320 + rnd() * 80;
         tone("square", f, f, t0, 0.18 + rnd() * 0.12, 0.05 * k);
         if (rnd() < 0.4) tone("square", f * 1.25, f * 1.25, t0 + 0.24, 0.18, 0.05 * k);
+      }
+    },
+    horn_jam: (t0, k) => {
+      const n = 3 + ((rnd() * 3) | 0);
+      let off = 0;
+      for (let i = 0; i < n; i++) {
+        const f = 460 + rnd() * 200;
+        tone("square", f, f * 0.99, t0 + off, 0.065 + rnd() * 0.04, 0.036 * k, 0.004);
+        off += 0.08 + rnd() * 0.09;
       }
     },
     moto_pass: (t0, k) => {
@@ -341,6 +382,26 @@ export function createSound({
       const f = 2950 + rnd() * 550;
       strike(f, t0, 0.16, 0.025 * k, [1, 1.48]);
       if (rnd() < 0.45) strike(f * 1.07, t0 + 0.12, 0.13, 0.018 * k, [1, 1.48]);
+    },
+    pho_clink: (t0, k) => {
+      const f = 2350 + rnd() * 650;
+      strike(f, t0, 0.20, 0.032 * k, [1, 2.15, 3.45]);
+      if (rnd() < 0.7) strike(f * 1.18, t0 + 0.09 + rnd() * 0.08, 0.15, 0.024 * k, [1, 1.9]);
+      if (rnd() < 0.4) strike(f * 0.88, t0 + 0.24, 0.18, 0.02 * k, [1, 2.3]);
+    },
+    vendor_cry: (t0, k, p) => {
+      const reg = p?.region && VENDOR_CONTOURS[p.region] ? p.region : "north";
+      const spec = VENDOR_CONTOURS[reg];
+      vocalPhrase(spec.notes, spec.formant, t0, k);
+      if (reg === "south") {
+        // Iconic southern "hủ tiếu gõ" bamboo clack
+        strike(920, t0 + 0.04, 0.06, 0.028 * k, [1, 2.4]);
+        strike(960, t0 + 0.18, 0.06, 0.028 * k, [1, 2.4]);
+      }
+    },
+    siren: (t0, k) => {
+      tone("sawtooth", 660, 1140, t0, 0.26, 0.052 * k, 0.015);
+      tone("sawtooth", 1140, 660, t0 + 0.26, 0.26, 0.052 * k, 0.015);
     },
     cicada: (t0, k) => noiseBurst("bandpass", 4400, 12, t0, 1.1 + rnd() * 0.7, 0.03 * k, false),
     bell: (t0, k) => strike(180 + rnd() * 30, t0, 4.5, 0.16 * k),
@@ -495,6 +556,16 @@ export function createSound({
       tone("triangle", 160, 260, t0, 0.10, 0.08, 0.01);
       return true;
     }
+    if (kind === "camera") {
+      noiseBurst("bandpass", 2800, 2.2, t0, 0.032, 0.11, false);
+      noiseBurst("bandpass", 1600, 1.8, t0 + 0.042, 0.038, 0.085, false);
+      tone("triangle", 950, 420, t0, 0.025, 0.045, 0.002);
+      return true;
+    }
+    if (kind === "pho_clink" || kind === "horn_jam" || kind === "vendor_cry") {
+      SHOT[kind](t0, 0.85, opts);
+      return true;
+    }
     return false;
   }
 
@@ -564,7 +635,7 @@ export function createSound({
     for (const k in p.events) {
       const r = p.events[k];
       if (r > 0.01 && rnd() < (r / 60) * (TICK / 1000)) {
-        SHOT[k]?.(now + rnd() * 0.15, Math.min(1, 0.3 + r / 6));
+        SHOT[k]?.(now + rnd() * 0.15, Math.min(1, 0.3 + r / 6), p);
       }
     }
   }

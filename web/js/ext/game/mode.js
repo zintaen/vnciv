@@ -15,11 +15,13 @@ import "../../i18n/vi-game5d.js";
 import "../../i18n/vi-fun.js";
 import "../../i18n/vi-chat.js";
 import "../../i18n/vi-social.js";
+import "../../i18n/vi-pillars.js";
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import * as L from "./logic.js";
 import * as GS from "../../core/gamestate.js";
 import * as net from "./net.js";
+import { createGamepadPoller } from "./gamepad.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { createLive, lookChar, paceOf, SWIM, WALK } from "./live.js";
@@ -109,6 +111,7 @@ class Session {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.gs = GS.store(store()); // the GameState (core/gamestate.js): read through this.save, changed only by this.gs.dispatch
     this.keys = new Set(); this.input = [0, 0];
+    this.gp = createGamepadPoller(); this._gpPrev = { jump: false, block: false };
     this.yaw = 0; this.pitch = L.CAM.pitch; this.dist = L.CAM.dist; this.fov = L.CAM.fov; this.vel = [0, 0]; // close behind the player, a little above (logic.js CAM); wheel or pinch to move out
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
@@ -220,7 +223,7 @@ class Session {
     if (this.renderer && this.world?.renderer === this.renderer) keepPrograms(this.renderer);
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
-    this.bubbles = []; this.world = null; this.C = null; this.near = null; this._rekind = null;
+    this.bubbles = []; this.world = null; this.C = null; this.near = null; this.nearCtx = null; this._rekind = null;
   }
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
@@ -545,7 +548,7 @@ class Session {
    *  while fun mode is on (acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
   get frameMs() {
     if (this.fps) return 1000 / this.fps;
-    const busy = this.fun?.s.on || this.keys?.size || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
+    const busy = this.fun?.s.on || this.keys?.size || this.gp?.state?.active || this.air || Math.abs(this.live?.car?.st.v || 0) > 0.5
       || performance.now() - this.inputT < IDLE_MS;
     return busy ? 1000 / 60 : 1000 / 30;
   }
@@ -585,16 +588,64 @@ class Session {
       dt = rawDt * 0.12;
     }
     const k = this.keys;
-    const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0);
-    const run = k.has("run");
+    const gp = this.gp?.poll();
+    const uiOpen = this.dialogOpen() || this.panelOpen();
+    if (gp?.active) this.inputT = performance.now();
+    if (gp && !uiOpen && (gp.camX || gp.camY)) {
+      this.yaw += gp.camX * 2.4 * dt;
+      this.pitch = Math.max(this.fp ? -1.1 : 0.02, Math.min(1.45, this.pitch + gp.camY * 1.6 * dt));
+      this.orbitT = ts;
+    }
+    const ix = ((k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0)) || (!uiOpen && gp ? gp.moveX : 0);
+    const iy = ((k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0)) || (!uiOpen && gp ? gp.moveY : 0);
+    const run = k.has("run") || (!uiOpen && gp ? gp.throttle > 0.45 : false);
     const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
+    if (gp && !uiOpen) {
+      if (gp.lbPressed) this.swapShoulder();
+      if (gp.rbPressed) this.nextView();
+      if (car) {
+        if (gp.blockPressed) this.use();
+        if (gp.bikeOrHonkPressed) entryOf(keyOf("horn"))?.run?.(this);
+      } else {
+        if (gp.jumpPressed) this.answer("key", keyOf("jump"));
+        if (this._gpPrev.jump && !gp.jump && this.fun?.held?.has("jump")) {
+          this.fun.held.delete("jump");
+          this.fun.released.add("jump");
+        }
+        if (gp.blockPressed) this.answer("key", keyOf("block"));
+        if (this._gpPrev.block && !gp.block && this.livingData) {
+          this.livingData.blockHeld = false;
+        }
+        if (gp.actionPressed) {
+          if (this.near && this.near.kind !== "callbike") this.use();
+          else entryOf(keyOf("punch"))?.run?.(this);
+        }
+        if (gp.bikeOrHonkPressed) entryOf(keyOf("bike"))?.run?.(this);
+      }
+      this._gpPrev.jump = gp.jump;
+      this._gpPrev.block = gp.block;
+    } else if (this._gpPrev) {
+      this._gpPrev.jump = false;
+      this._gpPrev.block = false;
+    }
     let s = null, g, moved = 0;
     const F = this.fun, pace = this.swim ? SWIM : F?.s.on && F.s.toys.charge && F.held.has("charge") && !F.b?.air ? F.m.CHARGE_PACE : paceOf(lookChar(this.lookCode()).id, !!F?.s.on), fx0 = this.px, fy0 = this.py; // (fun mode: the 12 m/s run; in the water: the swim)
     if (car) this.vel[0] = this.vel[1] = 0;
     const lm = this.answer("livingMove", dt, ts);
     if (car && !lm) { // G5d: riding any vehicle (drive/vehicle.js): forward / back = pedal / brake, left / right = steer
-      const driveEv = this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), boost: k.has("run"), ...(this.answer("driveInput") || {}) }));
+      const di = this.answer("driveInput") || {};
+      const gpGas = !uiOpen && gp ? Math.max(gp.throttle || 0, Math.max(0, gp.moveY || 0)) : 0;
+      const gpBrk = !uiOpen && gp ? Math.max(gp.brake || 0, Math.max(0, -(gp.moveY || 0))) : 0;
+      const driveEv = this.live.drive(dt, touchInput({
+        stickX: ix,
+        gas: Math.max(0, iy, gpGas),
+        brake: Math.max(0, -iy, gpBrk),
+        boost: run,
+        ...di,
+        handbrake: !!(di.handbrake || (!uiOpen && gp?.handbrake)),
+        honk: !!(di.honk || (!uiOpen && gp?.bikeOrHonkPressed)),
+      }));
       this.hooks("drive", driveEv, dt);
       if (this.live.car) {
         this.px = car.st.x; this.py = car.st.y; this.ph = this.face = toYaw(car.st.h);
@@ -646,7 +697,7 @@ class Session {
       this.face = L.turnFace(this.face ?? this.ph, this.ph, pace[run ? 1 : 0], dt); // (the figure turns toward the heading at a capped rate)
       this.me.rotation.y = Math.PI - this.face;
     }
-    const pose = car ? null : this.sink > 0.5 ? "swim" : this.pose || null; // (fun mode's air poses: features/fun.js; the swim)
+    const pose = car ? null : lm?.clip || (this.sink > 0.5 ? "swim" : this.pose || null); // (fun mode's air poses: features/fun.js; the swim; pillion seat)
     // (the gait strides at the speed along the figure's facing, backwards while it still faces away in a 180° turn: the
     // stance foot stays planted; striding on at the body's speed slid it 1.85 m over a walking 180°)
     this.me.userData.anim?.(dt, Math.min(1, moved / pace[run ? 1 : 0]), run, { v: car ? 0 : moved * Math.cos((this.face ?? this.ph) - this.ph), pose, rate: pose === "swim" ? SWIM[0] : 0, crouch: pose ? 0 : this.crouch || 0, wall: this.wallSide || 0, living: this.livingPose || null });
@@ -661,11 +712,15 @@ class Session {
     for (const p of this.peers.values()) {
       if (!p.g) continue;
       p.cx += (p.x - p.cx) * Math.min(1, dt * 6); p.cy += (p.y - p.cy) * Math.min(1, dt * 6);
-      const pg = this.world.surface(p.cx, p.cy);
-      p.g.position.set(p.cx, pg, -p.cy); p.g.rotation.y = Math.PI - p.r;
-      p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
-      p.lab.position.set(p.cx, pg + (p.g.userData.top ?? TOP) + GAP_M, -p.cy);
-      p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
+      if (!p.ridingTo) {
+        const pg = this.world.surface(p.cx, p.cy);
+        p.g.position.set(p.cx, pg, -p.cy); p.g.rotation.y = Math.PI - p.r;
+        p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
+        p.lab.position.set(p.cx, pg + (p.g.userData.top ?? TOP) + GAP_M, -p.cy);
+      }
+      if (!p.ridingTo || p.ridingTo !== this.myId) {
+        p.g.visible = p.lab.visible = !this.hidePeers && Date.now() - p.seen < 20000 && Math.hypot(p.cx - this.px, p.cy - this.py) < 450;
+      }
     }
     if (this.bubbles.length) this.bubbles = this.bubbles.filter((b) => {
       if (Date.now() > b.until) { this.world.scene.remove(b.s); b.s.material.map.dispose(); b.s.material.dispose(); return false; }
@@ -847,13 +902,15 @@ class Session {
   // --- interacting ------------------------------------------------------------------------------------------------------
   checkNear(now) {
     if (!this.world) return;
-    let best = null, bd = Infinity, lm = null, ld = Infinity;
+    let best = null, bd = Infinity, lm = null, ld = Infinity, nearMarket = false;
     for (const it of this.world.items) {
       const d = Math.hypot(it.x - this.px, it.y - this.py);
       if (it.lab) it.lab.visible = d < (it.kind === "landmark" ? 260 : 160); // only what is near: no wall of names on the skyline
       if (it.kind === "occupied" && d < it.r && d < bd) { best = it; bd = d; } // (the sovereignty note near Hoàng Sa's structures: the only item with a prompt)
       if (it.kind === "landmark" && d < it.r && d < ld) { lm = it; ld = d; }
+      if (it.kind === "market" && d < it.r) nearMarket = true;
     }
+    this.nearCtx = { market: nearMarket, landmark: lm?.data?.stamp?.stamp || null };
     this.minimap?.near(lm); // (a landmark within reach: its title once per arrival, as the reference's place names; no prompt)
     // G5d: on the bicycle E gets off; on foot the player's own bicycle or nearby vehicle/ride can be used via unified E
     if (this.live.car) best = { kind: "getoff" };
@@ -1095,6 +1152,9 @@ class Session {
       veh: (m) => this.hooks("veh", m),
       ride: (m) => this.hooks("ride", m),
       revive: (m) => this.hooks("revive", m),
+      emote: (m) => this.hooks("emote", m),
+      race: (m) => this.hooks("race", m),
+      snap: (m) => this.hooks("snap", m),
     });
   }
   addPeer(p) {
@@ -1114,6 +1174,7 @@ class Session {
     });
   }
   dropPeer(id) {
+    this.hooks("peerDrop", id);
     const p = this.peers.get(id);
     if (!p) return;
     this.world?.scene.remove(p.g, p.lab);

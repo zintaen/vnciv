@@ -186,11 +186,13 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
       curT = t;
       water.t.value = t % 3600;
       const envT = w.env?.(), wet = RAINU.uWet.value, dryEnv = 0.38 * (1 - 0.9 * dusk3);
+      const wetRamp = Math.min(1, Math.max(0, (wet - 0.005) / 0.25));
+      const wetIntensity = wet > 0.005 ? dryEnv + (Math.max(dryEnv, 1.1 * wet) - dryEnv) * wetRamp : dryEnv;
       for (const m of wetMats) {
         const wm = wear(m);
         if (!wm.isMeshStandardMaterial) continue;
         if (envT && wm.envMap !== envT) { wm.envMap = envT; wm.needsUpdate = true; }
-        wm.envMapIntensity = wet > 0.005 ? 0.45 + 0.55 * wet : dryEnv;
+        wm.envMapIntensity = wetIntensity;
       }
     },
     setDay({ night, dusk = 0, el, top, mid, hor, sunDir }) {

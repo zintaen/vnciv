@@ -108,7 +108,7 @@ const AO_BLUR = `uniform sampler2D tAO; uniform sampler2D tDepth; uniform vec2 d
     gl_FragColor = vec4(vec3(sum / max(wSum, 1e-4)), 1.0);
   }`;
 const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
-  uniform mat4 proj; uniform mat4 projInv; uniform vec2 res; uniform vec3 uSunView; uniform float uSunUp;
+  uniform mat4 proj; uniform mat4 projInv; uniform vec2 res; uniform vec3 uSunView; uniform float uSunUp; uniform float uDusk;
   uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
   uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
@@ -186,6 +186,36 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     c = mix(safeFin(c), safeFin(texture2D(tH2, vUv).rgb), smoothstep(0.08, 0.65, coc));
     c = mix(c, safeFin(texture2D(tH4, vUv).rgb), smoothstep(0.45, 1.0, coc));
     c += safeFin(texture2D(tBloom, vUv).rgb) * bloom;
+    // dawn/dusk crepuscular god-rays (radial screen-space scattering, 9 taps with sky depth mask)
+    if (uSunUp > 0.02 && uDusk > 0.05 && uSunView.z < 0.0) {
+      vec4 sunClip = proj * vec4(uSunView * 100.0, 1.0);
+      if (sunClip.w > 0.001) {
+        vec2 sunUv = (sunClip.xy / sunClip.w) * 0.5 + 0.5;
+        float sunDist = length(vUv - sunUv);
+        float sunInView = (1.0 - smoothstep(0.25, 1.35, sunDist)) * smoothstep(0.0, 0.25, -uSunView.z);
+        if (sunInView > 0.005) {
+          vec2 stepUv = (sunUv - vUv) * (0.72 / 9.0);
+          float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          vec2 suv = vUv + stepUv * dither;
+          float occ = 0.0;
+          float wSum = 0.0;
+          float decay = 1.0;
+          for (int i = 0; i < 9; i++) {
+            suv += stepUv;
+            if (suv.x >= 0.0 && suv.x <= 1.0 && suv.y >= 0.0 && suv.y <= 1.0) {
+              float skyMask = texture2D(tDepth, suv).x >= 0.999 ? 1.0 : 0.0;
+              occ += skyMask * decay;
+              wSum += decay;
+            }
+            decay *= 0.84;
+          }
+          float rayVal = wSum > 0.0 ? (occ / wSum) : 0.0;
+          float rayStr = uDusk * smoothstep(0.02, 0.25, uSunUp) * sunInView * 0.42;
+          c += vec3(1.0, 0.68, 0.34) * rayVal * rayStr;
+        }
+      }
+    }
+    c = safeFin(c);
     // grading in linear light: saturation, a colour balance by the hour, a soft vignette (tone mapping comes after)
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = max(mix(vec3(l), c, sat), 0.0) * balance;
@@ -293,14 +323,14 @@ export function postChain(renderer) {
   let sunSet = false;
   const comp = mat(COMP, {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT.texture }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
-    proj: { value: new Matrix4() }, projInv: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, uSunView: { value: new Vector3(0.4, 0.8, 0.3) }, uSunUp: { value: 1 },
+    proj: { value: new Matrix4() }, projInv: { value: new Matrix4() }, res: { value: new Vector2(1, 1) }, uSunView: { value: new Vector3(0.4, 0.8, 0.3) }, uSunUp: { value: 1 }, uDusk: { value: 0 },
     useAO: { value: 0.85 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: 1 }, bloom: { value: 0.6 },
     sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
-  let thr = 1.6, aoOn = true, bloomK = 1, nf = 0, df = 0, aoW = 1, aoH = 1;
+  let thr = 2.05, aoOn = true, bloomK = 1, nf = 0, df = 0, aoW = 1, aoH = 1;
   return {
     /** The look (look/shade.js): ao on/off, dof strength, tilt = the miniature's top/bottom blur, bloom
      * scale, vignette. Values left out are kept. */
@@ -311,9 +341,10 @@ export function postChain(renderer) {
       if (bloom != null) { bloomK = bloom; this.setNight(nf, df); }
       if (vignette != null) comp.uniforms.vignette.value = vignette;
     },
-    setSun(dir, upVal = 1) {
+    setSun(dir, upVal = 1, duskVal = null) {
       if (dir) sunWorld.copy(dir).normalize();
       comp.uniforms.uSunUp.value = upVal;
+      if (duskVal != null) comp.uniforms.uDusk.value = duskVal;
       sunSet = true;
     },
     setSize(w, h) {
@@ -329,8 +360,9 @@ export function postChain(renderer) {
      * richer. (The night's bloom keeps a high threshold: at 0.75 and × 1.1 every lit window bloomed into a white blob.) */
     setNight(f, dusk = 0) {
       nf = f; df = dusk;
-      thr = 1.6 - f * 0.25;
-      comp.uniforms.bloom.value = (0.16 + f * 0.44) * bloomK;
+      thr = 2.05 - f * 0.10;
+      comp.uniforms.uDusk.value = dusk;
+      comp.uniforms.bloom.value = (0.14 + f * 0.36) * bloomK;
       comp.uniforms.balance.value.setRGB(1.03 - f * 0.03 + dusk * 0.1, 1 - f * 0.05 + dusk * 0.02, 0.96 + f * 0.06 - dusk * 0.12);
       comp.uniforms.sat.value = 1.12 - f * 0.14 + dusk * 0.10;
     },

@@ -104,6 +104,9 @@ def write_glb(records, path, extras=None, materials=None, textures=None, images=
                 pr_attrs = dict(pr.get("attrs") or {})
                 if pr.get("rm") and "_RM" not in pr_attrs:
                     pr_attrs["_RM"] = {"componentType": UBYTE, "normalized": True, "type": "VEC2", "values": pr["rm"]}
+                if pr.get("lamp") and "_LAMP" not in pr_attrs:
+                    pr_attrs["_LAMP"] = {"componentType": UBYTE, "normalized": True, "type": "SCALAR",
+                                         "values": [(c / 4.0,) if not isinstance(c, (tuple, list)) else c for c in pr["lamp"]]}
                 attrs_out, remap, nv = pack_vertices(pr["loops"], pr_attrs, ctr, half)
                 idx_acc, nt = pack_indices(pr["tris"], remap)
                 gp = {"attributes": attrs_out, "indices": idx_acc}
@@ -116,6 +119,11 @@ def write_glb(records, path, extras=None, materials=None, textures=None, images=
             # Shared vertex pool (single primitive or multi-primitive sharing loops + attrs)
             if r.get("rm") and "attrs" not in r:  # culture3d PBR inputs (vnkit_lib): _RM = (roughness, metalness) uint8
                 r["attrs"] = {"_RM": {"componentType": UBYTE, "normalized": True, "type": "VEC2", "values": r["rm"]}}
+            if r.get("lamp"):
+                r.setdefault("attrs", {})
+                if "_LAMP" not in r["attrs"]:
+                    r["attrs"]["_LAMP"] = {"componentType": UBYTE, "normalized": True, "type": "SCALAR",
+                                           "values": [(c / 4.0,) if not isinstance(c, (tuple, list)) else c for c in r["lamp"]]}
             attrs_out, remap, tot_verts = pack_vertices(r["loops"], r.get("attrs", {}), ctr, half)
             if prims_spec:
                 mesh_prims = []

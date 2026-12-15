@@ -766,7 +766,17 @@ export function latticeSlots(city, cell, x, y, R, grid, built, w = null, s = 0) 
 // No block on drawn water (water.js waterDrawnAt) or under a map site's base (w.siteAt, ext/layers/model.js: sites stand
 // at their true point and the blocks yield): a tile near either gets lay {wet, site, key}, those lots left out.
 const RING6 = [0, 1, 2, 3, 4, 5].map((k) => [Math.cos(k * Math.PI / 3), Math.sin(k * Math.PI / 3)]);
-const wetNear = (w, x, y, s, rad) => riverHalfWidthAt(w, x, y, s, rad) > 0 || !landAt(w, x, y) || RING6.some(([a, b]) => !landAt(w, x + a * rad, y + b * rad)) || !!w.siteAt?.(x, y, s, rad);
+// Sub-sample lakes densely inside `rad` so narrow urban lakes (e.g. Hồ Hoàn Kiếm, 1.25 × 3.15 units) between the
+// 7 sparse ring points still attach `wetLay` and keep city blocks/pads off the water.
+function lakeNear(w, x, y, rad) {
+  const f = w.lakeAt;
+  if (!f) return false;
+  if (f(x, y)) return true;
+  const step = 0.6, r2 = (rad + step) ** 2;
+  for (let dx = -rad; dx <= rad; dx += step) for (let dy = -rad; dy <= rad; dy += step) if (dx * dx + dy * dy <= r2 && f(x + dx, y + dy)) return true;
+  return false;
+}
+const wetNear = (w, x, y, s, rad) => riverHalfWidthAt(w, x, y, s, rad) > 0 || !landAt(w, x, y) || RING6.some(([a, b]) => !landAt(w, x + a * rad, y + b * rad)) || lakeNear(w, x, y, rad) || !!w.siteAt?.(x, y, s, rad);
 const waterV = (w) => `${w.riverWidths ? 1 : 0}${w.coastCells ? 1 : 0}${w.isletCells ? 1 : 0}${w.lakeAt ? 1 : 0}${w.sitesV || 0}`; // (the lakes: a lazy chunk, after the first layouts)
 const wetLay = (w, X, Y) => ({ wet: (x, y, s, pad) => waterDrawnAt(w, X + x, Y + y, s, pad), site: (x, y, s, pad) => !!w.siteAt?.(X + x, Y + y, s, pad), key: `${X.toFixed(2)},${Y.toFixed(2)},${waterV(w)}` });
 /** {old: [dx, dy]} for a tile (X, Y, radius r) the city's old quarter reaches, else null. */
@@ -882,7 +892,7 @@ function gridLayout(cls, seed, R, Rpx, lay = null) {
   const half = L / 2, bh = half - sw / 2, kw = Math.max(0.9 / s, L * 0.05);
   // (a site's base: the block's middle within its half pitch, ponytail: a disc test on a diamond block, fine at lot scale;
   //  sample centre, 4 corners, and 4 diamond edge midpoints with pad half + kw so kerbs never paint over river edges)
-  const wet = (x, y) => wetAt && ([[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0], [-0.866 * half, -0.5 * half], [0.866 * half, -0.5 * half], [-0.866 * half, 0.5 * half], [0.866 * half, 0.5 * half]].some(([a, b]) => wetAt(x + a, y + b, s, half + kw)) || lay.site?.(x, y, s, half));
+  const wet = (x, y) => wetAt && ([[0, 0], [0, -half], [0, half], [-half * 1.732, 0], [half * 1.732, 0], [-0.866 * half, -0.5 * half], [0.866 * half, -0.5 * half], [-0.866 * half, 0.5 * half], [0.866 * half, 0.5 * half]].some(([a, b]) => wetAt(x + a, y + b, s, half + kw)) || (half > 1 && [[-0.866 * half, 0], [0.866 * half, 0], [-0.433 * half, -0.25 * half], [0.433 * half, -0.25 * half], [-0.433 * half, 0.25 * half], [0.433 * half, 0.25 * half]].some(([a, b]) => wetAt(x + a, y + b, s, half + kw))) || lay.site?.(x, y, s, half));
   const n = Math.ceil((R * 1.2) / L) + 1;
   const lots = [], fringe = [], holes = [];
   const H = (id, salt) => hash01(seed * 7919 + id, salt);
@@ -903,7 +913,7 @@ function gridLayout(cls, seed, R, Rpx, lay = null) {
       const rho = Math.max(...foot(x, y, half, half).map((q) => hexRho(q[0], q[1], R))) / wob;
       const rc = hexRho(x, y, R) / wob, k = core ? kAt(x, y) : null;
       const cut = rc > cls.extent * 0.68 && H(id, 10) < cls.ragged || core && H(id, 9) < (1 - k) ** 2 * Math.max(0, rc / cls.extent - 0.45) * 1.6;
-      if (rho <= 0.97 && wet(x, y)) { holes.push({ x, y }); continue; }
+      if (Math.min(...foot(x, y, half, half).map((q) => hexRho(q[0], q[1], R))) <= 0.97 && wet(x, y)) { holes.push({ x, y }); continue; }
       if (rho <= cls.extent && !cut) {
         const c = Math.max(0, Math.min(1, (k ?? c0 ?? 1 - rc / cls.extent) + (H(id, 11) - 0.5) * (c0 == null && k == null ? 0.16 : 0.6)));
         lots.push({ x, y, u, v, c, id, type: null });
@@ -1107,7 +1117,7 @@ function paintGrid(p, cls, seed, Rpx, capital, lay0 = null) {
 
   // 6. Everything that stands up.
   const items = [];
-  const hMax = R * (capital ? Math.min(cls.height, 0.24) : cls.height);
+  const hMax = (lat ? R : R * 0.62) * (capital ? Math.min(cls.height, 0.24) : cls.height);
   const big = bh * p.s >= 6; // blocks big enough to subdivide (css px)
   let tallest = null;
   for (const l of lots) {

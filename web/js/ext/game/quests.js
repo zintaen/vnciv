@@ -13,6 +13,8 @@ import { rngStr as rng } from "../../core/util.js";
 
 export const VN = 7 * 36e5, DAY = 864e5, WEEK = 7 * DAY;
 export const PTS = { daily: 20, weekly: 50, trip: 10, stamp: 5 };
+export const VND_REWARDS = { daily: 15000, weekly: 40000, stamp: 10000 };
+export const questVndReward = (q) => (q?.vnd != null ? q.vnd : VND_REWARDS[q?.set] ?? VND_REWARDS.daily);
 export const DWELL_S = 60; // seconds in the scene before a visit quest counts
 export const RUN_MS = 14; // m/s: a city scooter (walk 2.5 / run 5, live.js; vehicles faster); a stamp claim needs the trip from the start at it
 export const REACH_M = 300; // slack for the start point (the nearest road to the centre) and the stamp's reach
@@ -117,11 +119,13 @@ export function questMet(Q, q, ctx) {
   if (!(now >= q.from && now < q.to)) return false;
   const here = ctx.city === q.scene && ctx.arrived != null && now - ctx.arrived >= DWELL_S * 1000;
   switch (q.kind) {
-    case "market": return here && ("near" in ctx ? ctx.near === "market" : true);
+    case "market": return here && ("nearMarket" in ctx || "near" in ctx ? (!!ctx.nearMarket || ctx.near === "market") : true);
     case "fish": case "harvest": case "festival": return here;
     case "landmark":
       if (ctx.city !== q.scene || ctx.arrived == null) return false;
-      return "near" in ctx ? ctx.near === q.stamp : now - ctx.arrived >= walkMs(Q, q.stamp);
+      return "nearLandmark" in ctx || "near" in ctx
+        ? (ctx.nearLandmark === q.stamp || ctx.near === q.stamp)
+        : now - ctx.arrived >= walkMs(Q, q.stamp);
     case "home": return Q.scenes[ctx.city]?.state === ctx.home && ctx.arrived != null && now - ctx.arrived >= DWELL_S * 1000;
     case "trips": return (ctx.trips | 0) >= q.n;
     case "provinces": return (ctx.provinces | 0) >= q.n;
@@ -136,11 +140,37 @@ export function weekCounts(play, ms) {
   return { trips: list.length, provinces: new Set(list.map((x) => x.state)).size };
 }
 
+/** Numeric progress `{ n, of, pct }` for a daily or weekly quest in `ctx` / `save`. */
+export function questProgressOf(Q, q, ctx = {}, save = null) {
+  if (!q) return { n: 0, of: 1, pct: 0 };
+  if (save?.done?.[q.id]) return { n: q.n || 1, of: q.n || 1, pct: 100 };
+  if (q.kind === "trips") {
+    const n = Math.min(q.n || 1, Math.max(0, ctx.trips | 0));
+    return { n, of: q.n || 1, pct: Math.round((n / Math.max(1, q.n || 1)) * 100) };
+  }
+  if (q.kind === "provinces") {
+    const n = Math.min(q.n || 1, Math.max(0, ctx.provinces | 0));
+    return { n, of: q.n || 1, pct: Math.round((n / Math.max(1, q.n || 1)) * 100) };
+  }
+  if (q.kind === "landmark" || q.kind === "market" || q.kind === "fish" || q.kind === "harvest" || q.kind === "festival" || q.kind === "home") {
+    const inTarget = q.kind === "home" ? Q?.scenes?.[ctx.city]?.state === ctx.home : ctx.city === q.scene;
+    if (!inTarget) return { n: 0, of: 1, pct: 0 };
+    if (questMet(Q, q, ctx)) return { n: 1, of: 1, pct: 100 };
+    const elapsed = ctx.arrived != null ? Math.max(0, (ctx.now || 0) - ctx.arrived) : 0;
+    const need = q.kind === "landmark" ? Math.max(1000, walkMs(Q, q.stamp)) : DWELL_S * 1000;
+    const pct = Math.max(15, Math.min(95, Math.round((elapsed / Math.max(1, need)) * 100)));
+    return { n: 0, of: 1, pct };
+  }
+  const prog = save?.questProgress?.[q.id] | 0;
+  const of = q.n || 1;
+  return { n: Math.min(prog, of), of, pct: Math.round((Math.min(prog, of) / Math.max(1, of)) * 100) };
+}
+
 /** Achievements from the local save (stamps), the play log and the passport: [{id, n, of, done}]. */
 export function achievements(Q, save, play, passport) {
   const st = save?.stamps || {}, keys = Object.keys(st);
   const provs = new Set(keys.filter((k) => k.startsWith("city:")).map((k) => Q.scenes[k.slice(5)]?.state).filter(Boolean));
-  const lms = keys.filter((k) => k.startsWith("ps:")).length;
+  const lms = keys.filter((k) => k.startsWith("ps:") || k.startsWith("lm:")).length;
   const done = Object.keys(play.done), modes = new Set(play.trips.map((x) => x.mode));
   const days = [...new Set(done.filter((id) => id.startsWith("d:")).map((id) => id.slice(2, 12)))].sort();
   let streak = 0, run = 0;

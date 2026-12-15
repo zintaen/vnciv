@@ -167,9 +167,19 @@ function tinted(o = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, NIGHT);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\nattribute vec3 paintA;\nattribute vec3 paintB;\nvarying float vLamp;")
+    const vDecl = [
+      !s.vertexShader.includes("attribute float tint;") && "attribute float tint;",
+      !s.vertexShader.includes("attribute vec3 paintA;") && "attribute vec3 paintA;",
+      !s.vertexShader.includes("attribute vec3 paintB;") && "attribute vec3 paintB;",
+      !s.vertexShader.includes("varying float vLamp;") && "varying float vLamp;",
+    ].filter(Boolean).join("\n");
+    const fDecl = [
+      !s.fragmentShader.includes("varying float vLamp;") && "varying float vLamp;",
+      !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
+    ].filter(Boolean).join("\n");
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>${vDecl ? "\n" + vDecl : ""}`)
       .replace("#include <color_vertex>", "#include <color_vertex>\nvLamp = tint > 3.5 ? 2.0 : tint > 2.5 ? 1.0 : 0.0;\n#ifdef USE_INSTANCING\nvColor.rgb = tint < 0.5 || tint > 2.5 ? vColor.rgb : tint < 1.5 ? paintA : paintB;\n#endif");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLamp;\nuniform float uLamps;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${fDecl ? "\n" + fDecl : ""}`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += (vLamp > 1.5 ? vec3(2.2, 0.15, 0.1) : vec3(3.0, 2.6, 1.8)) * step(0.5, vLamp) * uLamps;");
   };
   m.customProgramCacheKey = () => "tinted";
@@ -733,7 +743,8 @@ function holed(m, tag = "", leafy = false, opts = {}) {
     if (tag === "kit") { // the kit's paints; at night a seeded half of the dark glass (per instance and floor) lit warm
       kitPatch(s);
       Object.assign(s.uniforms, NIGHT);
-      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
+      const hasVKlV = s.vertexShader.includes("varying float vKl;");
+      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>${hasVKlV ? "" : "\nvarying float vKl;"}`)
         .replace("#include <project_vertex>", `#include <project_vertex>
 #ifdef USE_BATCHING
 vKl = step(0.5, fract(sin(dot(batchingMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));
@@ -742,7 +753,9 @@ vKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7
 #else
 vKl = 0.0;
 #endif`);
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
+      const hasVKlF = s.fragmentShader.includes("varying float vKl;");
+      const hasULamps = s.fragmentShader.includes("uniform float uLamps;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>${hasVKlF ? "" : "\nvarying float vKl;"}${hasULamps ? "" : "\nuniform float uLamps;"}`)
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.6 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
     }
     if (useHole || leafy) Object.assign(s.uniforms, HOLE);

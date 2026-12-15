@@ -34,4 +34,34 @@ assert.ok(!QS.questMet(Q, mq, { ...ctx, near: "market", arrived: ctx.now - 1000 
 const home = QS.weekly(Q, now).find((q) => q.kind === "home");
 assert.ok(QS.questMet(Q, home, { ...ctx, now, city: "hn", arrived: now - 61e3 }));
 assert.ok(!QS.questMet(Q, home, { ...ctx, now, city: "hcm", arrived: now - 61e3 }));
+
+// Overlapping nearMarket + nearLandmark in the same ctx + lm: photo stamps counting toward landmarks_3
+const lq = [...Array(30)].map((_, i) => QS.daily(Q, now + i * 864e5).find((q) => q.kind === "landmark")).find(Boolean);
+assert.ok(lq);
+const bothCtx = {
+  now: Math.max(mq.from, lq.from) + 120e3,
+  city: mq.scene,
+  arrived: mq.from,
+  home: "HN",
+  trips: 0,
+  provinces: 0,
+  near: "market",
+  nearMarket: true,
+  nearLandmark: lq.stamp,
+};
+assert.ok(QS.questMet(Q, mq, bothCtx));
+assert.ok(QS.questMet(Q, lq, { ...bothCtx, city: lq.scene, arrived: lq.from, now: lq.from + 120e3 }));
+assert.ok(!QS.questMet(Q, lq, { ...bothCtx, city: lq.scene, arrived: lq.from, now: lq.from + 120e3, nearLandmark: null }));
+
+const lmSave = {
+  stamps: {
+    "ps:relic:dinh-doc-lap": now,
+    "lm:hn:Tháp Rùa": now,
+    "lm:hue:Cầu Trường Tiền": now,
+  },
+};
+const lmAch = Object.fromEntries(QS.achievements(Q, lmSave, p3, P).map((a) => [a.id, a]));
+assert.equal(lmAch.landmarks_3.n, 3);
+assert.equal(lmAch.landmarks_3.done, true);
+assert.equal(lmAch.landmarks_all.n, 3);
 console.log("quests tests ok");

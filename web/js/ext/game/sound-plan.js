@@ -5,11 +5,16 @@
 // stochastic one-shots with a rate (per minute).
 const TEMPLE = /chùa|đền|miếu|đình|thiền viện|pagoda|temple|shrine|monastery/i;
 const CHURCH = /nhà thờ|church|cathedral|basilica/i;
-export const REACH = { market: 160, temple: 140, church: 220, road: 70, main: 110, water: 160, rail: 260 }; // m: silent beyond
+const PHO = /phở|bún|hủ tiếu|cơm tấm|quán ăn|trà đá|noodle|pho/i;
+export const REGIONS = Object.freeze(["north", "central", "south"]);
+export const REACH = { market: 160, temple: 140, church: 220, road: 70, main: 110, water: 160, rail: 260, pho: 18 }; // m: silent beyond
 export const MAX_EMIT_DIST = 85;
 export const MAX_EMITTERS = 6;
 export const SPEED_OF_SOUND = 343; // m/s
 const CAP = 20000; // points kept per feature list: the nearest-point scan stays tiny
+
+/** Convert UTC hour (0–24) to Vietnam wall-clock hour (UTC+7, 0–24). */
+export const vnHourFromUtc = (utcHours) => (((Number.isFinite(utcHours) ? utcHours : 5) + 7) % 24 + 24) % 24;
 
 const thin = (pts) => { if (pts.length <= CAP) return pts; const k = Math.ceil(pts.length / CAP); return pts.filter((_, i) => i % k === 0); };
 const STEP = 40; // m between points along a line, so "nearest point" is within ~20 m of the line
@@ -29,15 +34,18 @@ const vertices = (rows, from) => {
 export function features(C) {
   const lm = C?.landmarks || [], nm = (l) => `${l.name || ""} ${l.name_en || ""}`;
   const roads = C?.roads || [];
+  const reg = C?.region === "north" || C?.region === "central" || C?.region === "south" ? C.region : null;
   return {
     market: (C?.markets || []).map((m) => [m.x, m.y]),
     temple: lm.filter((l) => TEMPLE.test(nm(l))).map((l) => [l.x, l.y]),
     church: lm.filter((l) => CHURCH.test(nm(l))).map((l) => [l.x, l.y]),
+    pho: lm.concat(C?.markets || []).filter((l) => PHO.test(nm(l))).map((l) => [l.x, l.y]),
     main: thin(vertices(roads.filter((r) => r[0] <= 1), 1)),
     road: thin(vertices(roads.filter((r) => r[0] <= 3), 1)),
     water: thin(vertices(C?.rivers, 1).concat(vertices(C?.water, 0))),
     rail: thin(vertices(C?.rail, 1)),
     sea: C?.base === "sea",
+    region: reg,
   };
 }
 
@@ -128,17 +136,22 @@ export function selectEmitters(nearVehicles, nearTrains, out = []) {
 }
 
 /**
- * plan({f: features(C), x, y, hour, rain 0..1, wind 0..1, thunder bool, vehicle: "walk"|"bike"|"car"|"rail"|"ferry"|"air",
- *       speed m/s, shelter 0..1, nearVehicles, nearTrains, waterDist}, scratchEmitters?)
- * → {beds: {traffic, market, motor, rain, wind, waves, river, insects, boat, rail}, shelter, emitters, events}
+ * plan({f: features(C), x, y, hour, utcHours, region, rain 0..1, wind 0..1, thunder bool,
+ *       vehicle: "walk"|"bike"|"car"|"rail"|"ferry"|"air", speed m/s, shelter 0..1,
+ *       nearVehicles, nearTrains, waterDist, jam, nearPho, pursuitSiren}, scratchEmitters?)
+ * → {beds: {traffic, market, motor, rain, tin_rain, wind, waves, river, insects, boat, rail, siren},
+ *    shelter, region, emitters, events}
  */
 export function plan({
-  f, x = 0, y = 0, hour = 12, rain = 0, wind = 0, thunder = false,
+  f, x = 0, y = 0, hour, utcHours, region = null, rain = 0, wind = 0, thunder = false,
   vehicle = "walk", speed = 0, shelter = 0, nearVehicles = null, nearTrains = null, waterDist = null,
+  jam = false, nearPho = false, pursuitSiren = false,
 }, scratchEmitters = null) {
   const sf = f || {};
   const px = fin(x, 0), py = fin(y, 0);
-  const hr = ((fin(hour, 12) % 24) + 24) % 24;
+  const rawHr = hour !== undefined && hour !== null ? fin(hour, 12) : utcHours !== undefined && utcHours !== null ? vnHourFromUtc(utcHours) : 12;
+  const hr = ((rawHr % 24) + 24) % 24;
+  const reg = region === "central" || region === "south" || region === "north" ? region : (sf.region || "north");
   const rn = clamp(rain), wn = clamp(wind), spd = Math.max(0, fin(speed, 0));
   const D = (k) => att(nearest(sf[k] || [], px, py), REACH[k]);
   const { day, night, dawn } = daylight(hr);
@@ -153,8 +166,19 @@ export function plan({
   const rush = 1 - Math.abs(hr - 8) / 3 > 0 || 1 - Math.abs(hr - 17.5) / 3 > 0 ? 1.25 : 1;
   const traffic = riding ? 0 : clamp((0.25 * road + 0.75 * main) * rush * (1 - 0.6 * night));
   const motor = vehicle === "bike" || vehicle === "car" ? clamp(0.35 + spd / 14) : 0;
-  const bell = temple * (dawn + ramp(hr, 16.5, 17.5) * (1 - ramp(hr, 18.5, 19.5)) > 0 ? 3 : 1);
-  const toll = church * ((hr % 6 < (1 / 60) * 2 && hr >= 5.99 && Math.round(hr) % 6 === 0) || Math.abs(hr % 6) < 0.03 ? 1 : 0);
+  const dusk = Math.max(0, 1 - Math.abs(hr - 17.75) / 1.25);
+  const bell = temple * (dawn + dusk > 0 ? 3 : 1);
+  const mod6 = ((hr % 6) + 6) % 6;
+  const toll = church * (mod6 < 0.04 || mod6 > 5.96 ? 1 : 0);
+  const tin_rain = sh > 0.15 && rn > 0 && !(riding && vehicle === "air")
+    ? clamp(rn * clamp(((sh - 0.15) / 0.85) * 0.75 + 0.25))
+    : 0;
+  const cryWin = Math.max(hr >= 5.5 && hr <= 9.5 ? 1 : 0, hr >= 19.5 && hr <= 22.5 ? 0.85 : 0);
+  const vendor_cry = riding ? 0 : cryWin * (0.65 + 1.35 * Math.max(road, market)) * (1 - 0.65 * rn);
+  const horn_jam = !riding && jam ? (4.5 + 3.5 * Math.max(traffic, road)) * (1 - 0.35 * rn) : 0;
+  const phoProx = nearPho ? 1 : att(nearest(sf.pho || [], px, py), REACH.pho);
+  const pho_clink = !riding && phoProx > 0 ? (3.5 + 4.5 * phoProx) * clamp(0.45 + day * 0.45 + (hr >= 6 && hr <= 10 ? 0.5 : 0) + (hr >= 18 && hr <= 22.5 ? 0.4 : 0)) : 0;
+  const sirenOn = !!pursuitSiren;
   const emitters = selectEmitters(nearVehicles, nearTrains, scratchEmitters || []);
 
   return {
@@ -163,19 +187,23 @@ export function plan({
       market,
       motor,
       rain: clamp(rn * (riding && vehicle === "air" ? 0.3 : 1 - 0.55 * sh)),
+      tin_rain,
       wind: clamp((0.12 + wn * 0.8 + (vehicle === "air" ? 0.5 : 0) + spd / 120) * (1 - 0.3 * sh)),
       waves: clamp((sf.sea ? 0.6 : 0) + water * 0.5) * (sf.sea || afloat ? 1 : 0.5),
       river: sf.sea ? 0 : clamp(water * 0.9),
       insects: clamp(night * (0.3 + 0.5 * water + 0.2) * dry * (1 - 0.25 * sh)) * (riding ? 0 : 1),
       boat: afloat ? 0.8 : 0,
       rail: vehicle === "rail" ? 0.8 : 0,
+      siren: sirenOn ? 0.65 : 0,
     },
     shelter: sh,
+    region: reg,
     emitters,
     events: {
       horn: riding ? (vehicle === "rail" ? 1 : 0) : (traffic * 14 + (vehicle === "bike" || vehicle === "car" ? 2 : 0)) * (1 - 0.5 * rn),
+      horn_jam,
       bell: bell * 4,
-      gong: temple * (dawn > 0 || (hr > 17 && hr < 19) ? 1.5 : 0.4),
+      gong: temple * (dawn > 0 || dusk > 0 ? 1.5 : 0.4),
       church: toll * 6,
       thunder: thunder ? 3 : 0,
       birds: day * dry * (riding ? 0 : 1) * (6 + 6 * water) * (1 - 0.5 * road),
@@ -185,7 +213,10 @@ export function plan({
       moto_pass: riding ? 0 : traffic * 10 * (1 - 0.5 * rn),
       bike_chime: riding ? 0 : (market * 4 + road * 2) * day * dry,
       cafe_clink: riding ? 0 : (market * 5 + road * 1.5) * clamp(dawn + (hr >= 6.5 && hr <= 9.5 ? 1 : 0) + (hr >= 18.5 && hr <= 22 ? 0.9 : 0)) * dry,
+      pho_clink,
+      vendor_cry,
       cicada: riding ? 0 : day * dry * (hr >= 10 && hr <= 16.5 ? 1 : 0) * (1 - 0.55 * main) * 5,
+      siren: sirenOn ? 12 : 0,
     },
   };
 }

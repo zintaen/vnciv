@@ -6,7 +6,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
 import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
-import { RAINU, WORLD_PBR } from "./world/materials.js";
+import { NIGHT, RAINU, WORLD_PBR } from "./world/materials.js";
 import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo, LODU, RMU, rmBind } from "./assets.js";
 import { preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
@@ -241,11 +241,11 @@ export function lmTrimMaterial(src, spec = nightSpec(null), top = 20, o = {}) {
     if (bt) u.uLmBatch.value = bt;
     Object.assign(s.uniforms, u, RMU);
     const hasLodRest = s.vertexShader.includes("uLodRest");
+    const hasRmAttr = s.vertexShader.includes("attribute vec2 rm;");
+    const hasVRmV = s.vertexShader.includes("varying vec2 vRm;");
+    const hasUHasRm = s.vertexShader.includes("uniform float uHasRm;");
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-attribute vec2 rm;
-varying vec2 vRm;
-uniform float uHasRm;
-varying float vLmH;
+${hasRmAttr ? "" : "attribute vec2 rm;\n"}${hasVRmV ? "" : "varying vec2 vRm;\n"}${hasUHasRm ? "" : "uniform float uHasRm;\n"}varying float vLmH;
 #ifdef USE_BATCHING
 uniform highp sampler2D uLmBatch;
 uniform float uLmTop;
@@ -283,9 +283,9 @@ vLmH = position.y;
   }
 }
 #endif`);
+    const hasVRmF = s.fragmentShader.includes("varying vec2 vRm;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec2 vRm;
-varying float vLmH;
+${hasVRmF ? "" : "varying vec2 vRm;\n"}varying float vLmH;
 uniform float uLmN;
 uniform float uLmTop;
 uniform float uLmW;
@@ -429,7 +429,7 @@ if (uSfOn > 0.5) {
 }`;
   }
   return `#include <normal_fragment_maps>
-if (uSfOn > 0.5) {
+${isRoad ? "float sfPud = 0.0; vec2 sfPudRip = vec2(0.0);\n" : ""}if (uSfOn > 0.5) {
   vec3 sfN = normalize(vSfN) * faceDirection;
   vec2 sfQ = vec2(vSfP.x, -vSfP.z) / ${t0};
   vec3 sfB = texture2D(uSfNrm, sfQ).rgb;
@@ -448,7 +448,7 @@ if (uSfOn > 0.5) {
   ${isRoad ? `if (uWet > 0.005) {
     float sfPn = lmFbm(vSfP.xz * 0.16) * 0.65 + lmFbm(vSfP.xz * 0.47 + 5.3) * 0.35;
     float sfDamp = smoothstep(0.0, 0.35, uWet);
-    float sfPud = smoothstep(0.60 - 0.34 * uWet, 0.80 - 0.26 * uWet, sfPn + (1.0 - sfOrm.r) * 0.20) * smoothstep(0.02, 0.18, uWet);
+    sfPud = smoothstep(0.60 - 0.34 * uWet, 0.80 - 0.26 * uWet, sfPn + (1.0 - sfOrm.r) * 0.20) * smoothstep(0.02, 0.18, uWet);
     diffuseColor.rgb *= mix(1.0, 0.68, max(sfDamp * 0.45, sfPud));
     sfW = normalize(mix(sfW, sfN, sfPud * 0.88));
     if (uRain > 0.02 && sfPud > 0.05) {
@@ -458,6 +458,7 @@ if (uSfOn > 0.5) {
       float rd = length(rdv), rrad = rph * 0.44;
       float rrng = sin((rd - rrad) * 42.0) * exp(-abs(rd - rrad) * 14.0) * (1.0 - rph) * smoothstep(0.0, 0.06, rph) * smoothstep(0.45, 0.08, rd) * uRain * sfPud;
       vec2 rg = (rdv / max(rd, 1e-4)) * rrng * 0.25;
+      sfPudRip = rg;
       sfW = normalize(sfW + vec3(rg.x, 0.0, rg.y));
     }
     sfR = mix(mix(sfR, sfR * 0.55, sfDamp), 0.10, sfPud);
@@ -482,17 +483,45 @@ export function surfaced(m, cls, kind = "flat") {
     if (slot) {
       Object.assign(s.uniforms, { uSfOn: WORLD_PBR.on, uSfAlb: slot.albedo, uSfNrm: slot.normal, uSfOrm: slot.orm });
       if (alt) Object.assign(s.uniforms, { uSfAltAlb: alt.albedo, uSfAltNrm: alt.normal, uSfAltOrm: alt.orm });
-      if (isRoad) Object.assign(s.uniforms, { uWet: RAINU.uWet, uRain: RAINU.uRain, uRainTime: RAINU.uTime });
+      if (isRoad) {
+        s.uniforms.uWet ??= RAINU.uWet;
+        s.uniforms.uRain ??= RAINU.uRain;
+        s.uniforms.uRainTime ??= RAINU.uTime;
+        s.uniforms.uLamps ??= NIGHT.uLamps;
+      }
       s.vertexShader = s.vertexShader.replace("#include <common>", SF_V[0]).replace("#include <project_vertex>", SF_V[1]);
+      const roadDecls = isRoad ? [
+        !s.fragmentShader.includes("uniform float uWet;") && "uniform float uWet;",
+        !s.fragmentShader.includes("uniform float uRain;") && "uniform float uRain;",
+        !s.fragmentShader.includes("uniform float uRainTime;") && "uniform float uRainTime;",
+        !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
+        !s.fragmentShader.includes("float lmH(") && "float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+        !s.fragmentShader.includes("float lmN2(") && "float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }",
+        !s.fragmentShader.includes("float lmFbm(") && "float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }",
+      ].filter(Boolean).join("\n") : "";
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 vSfP; varying vec3 vSfN; varying vec2 vSfU;
 uniform float uSfOn; uniform sampler2D uSfAlb; uniform sampler2D uSfNrm; uniform sampler2D uSfOrm;
-${isRoad ? `uniform float uWet; uniform float uRain; uniform float uRainTime;
-float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }
-float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }` : ""}
+${roadDecls}
 ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampler2D uSfAltOrm;" : ""}`)
         .replace("#include <normal_fragment_maps>", SF_PBR_FN(slot, alt, isRoad));
+      if (isRoad) {
+        s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+#ifdef STANDARD
+if (uWet > 0.05 && uLamps > 0.05 && sfPud > 0.15) {
+  vec3 sfV = normalize(vViewPosition);
+  float sfFr = pow(1.0 - max(dot(normal, sfV), 0.0), 3.0);
+  vec2 sfRp = vSfP.xz * 0.18 + sfPudRip * 2.5;
+  float sfNLamp = lmFbm(sfRp);
+  float sfNNeon = lmFbm(sfRp * 1.9 + 11.7);
+  vec3 sfAmber = vec3(1.0, 0.749, 0.40);
+  vec3 sfNeon = mix(vec3(0.22, 0.88, 0.96), vec3(1.0, 0.42, 0.38), smoothstep(0.42, 0.68, sfNNeon));
+  vec3 sfPudCol = mix(sfAmber, sfNeon, smoothstep(0.54, 0.78, sfNLamp) * 0.42);
+  float sfPudAmt = smoothstep(0.15, 0.65, sfPud) * smoothstep(0.05, 0.45, uWet) * smoothstep(0.05, 0.45, uLamps);
+  totalEmissiveRadiance += sfPudCol * (0.12 + 0.52 * sfFr) * (0.55 + 0.45 * sfNLamp) * sfPudAmt;
+}
+#endif`);
+      }
       return;
     }
     Object.assign(s.uniforms, TEX);
@@ -505,7 +534,7 @@ ${alt ? "uniform sampler2D uSfAltAlb; uniform sampler2D uSfAltNrm; uniform sampl
   m.userData.gm = {
     ...m.userData.gm,
     surface: slot
-      ? { kind, cls, pbr: WORLD_PBR, slot, alt, ...(isRoad && { wet: RAINU }) }
+      ? { kind, cls, pbr: WORLD_PBR, slot, alt, ...(isRoad && { wet: RAINU, lamps: NIGHT }) }
       : { kind, cls, tex: TEX, tile: LM_TILE, rough: LM_ROUGH, metal: LM_METAL },
   };
   preserveGm(m);

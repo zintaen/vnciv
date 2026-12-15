@@ -346,6 +346,7 @@ function build(m, one = false) {
   const vLu = g.ground ? varyingProperty("vec4", "vGmLu") : null;
   const vW0 = g.ground ? varyingProperty("vec4", "vGmW0") : null;
   const vW1 = g.ground ? varyingProperty("vec4", "vGmW1") : null;
+  const vLamp = g.lamp ? varyingProperty("vec2", "vGmLamp") : null; // x:lamp, y:side
 
   const origSetup = N.setupPosition.bind(N);
   N.setupPosition = function (builder) {
@@ -602,6 +603,11 @@ function build(m, one = false) {
         vAux.assign(vec4(lodTN, leafN, plantN, rustN));
       }
     }
+    if (vLamp) {
+      const hasL = g.lamp.uHasLamp ? live(() => g.lamp.uHasLamp.value) : float(1);
+      const lAttr = builder.hasGeometryAttribute("lamp") ? attribute("lamp", "float").mul(hasL) : float(0);
+      vLamp.assign(vec2(lAttr, pos0.x));
+    }
 
     return out;
   };
@@ -753,7 +759,12 @@ function build(m, one = false) {
     }
 
     // Apply albedo map unless specialized material handles it directly
-    if (m.map && !g.imp && !g.hair && builder.hasGeometryAttribute("uv")) {
+    if (g.sign && m.map && builder.hasGeometryAttribute("uv") && builder.hasGeometryAttribute("sgR") && builder.hasGeometryAttribute("aFace")) {
+      const sgR = attribute("sgR", "vec4");
+      const signUv = uv().mul(sgR.zw).add(sgR.xy);
+      const signFace = step(0.5, attribute("aFace", "float"));
+      c.mulAssign(mix(vec3(1), texSample(() => m.map, signUv, "map").rgb, signFace));
+    } else if (m.map && !g.imp && !g.hair && builder.hasGeometryAttribute("uv")) {
       c.mulAssign(texSample(() => m.map, uv(), "map").rgb);
     } else if (g.wind && !g.imp && builder.hasGeometryAttribute("uv")) {
       // Foliage atlas may load lazily via texOf("fol")
@@ -1525,16 +1536,18 @@ function build(m, one = false) {
     })();
   }
 
-  // --- Emissive node (lamps, kit windows, lm flood/windows, facadePbr roomGlow, leaf SSS, hair highlight, skin SSS, ground sky reflection)
-  const needEmissive = !!(g.tinted || (g.kit && !one) || g.lm?.night || useFacPbr || (g.leafy && g.sun) || g.hair?.tex || (isStd && (g.people || g.char)) || g.ground?.uni || m.emissiveMap);
+  // --- Emissive node (lamps, kit windows, lm flood/windows, facadePbr roomGlow, leaf SSS, hair highlight, skin SSS, ground sky reflection, wet night road puddles, signboards)
+  const needEmissive = !!(g.tinted || g.lamp || g.sign || (g.kit && !one) || g.lm?.night || useFacPbr || (g.leafy && g.sun) || g.hair?.tex || (isStd && (g.people || g.char)) || (isStd && g.surface?.pbr && g.surface?.wet && g.surface?.lamps) || g.ground?.uni || m.emissiveMap);
   if (needEmissive) {
     N.emissiveNode = Fn((_, builder) => {
       const em = vec3(0).toVar();
       if (m.emissiveMap || m.emissiveIntensity > 0) {
         const ei = live(() => m.emissiveIntensity);
         const ec = uniform(m.emissive);
+        const isSign = !!(g.sign && m.emissiveMap && builder.hasGeometryAttribute("uv") && builder.hasGeometryAttribute("sgR") && builder.hasGeometryAttribute("aFace"));
+        const signEmUv = isSign ? uv().mul(attribute("sgR", "vec4").zw).add(attribute("sgR", "vec4").xy) : uv();
         const baseE = m.emissiveMap && builder.hasGeometryAttribute("uv")
-          ? texSample(() => m.emissiveMap, uv(), "emissiveMap").rgb.mul(ec).mul(ei)
+          ? texSample(() => m.emissiveMap, signEmUv, "emissiveMap").rgb.mul(ec).mul(ei).mul(isSign ? step(0.5, attribute("aFace", "float")) : float(1))
           : vec3(ec).mul(ei);
         if (useFacPbr && builder.hasGeometryAttribute("uv")) {
           const fPbr = texSample(() => facPbrHint.pbr, uv(), "facPbr").rgb;
@@ -1639,6 +1652,42 @@ function build(m, one = false) {
           .add(uniform(U.uSunC.value).mul(pow(max(dot(r, normalize(uniform(U.uSun.value))), 0), 120.0)).mul(2.0).mul(float(1).sub(uNight)));
         const wet = groundWet(vLu, p, positionWorld.y, normalize(normalWorldGeometry), live(() => U.uMirror.value), uniform(G.geo ? 1 : 0));
         em.addAssign(skyIn.mul(fr).mul(wet).mul(mix(1.0, 0.35, uNight)));
+      }
+
+      if (g.lamp) {
+        const uLamps = live(() => g.lamp.uLamps?.value ?? 0);
+        const uBeac = live(() => g.lamp.uPoliceBeacon?.value ?? 0);
+        const lv = vLamp.x, ls = vLamp.y;
+        const beac = select(ls.lessThan(0.0), vec3(3.2, 0.12, 0.10).mul(max(0.0, uBeac)), vec3(0.12, 0.45, 3.4).mul(max(0.0, uBeac.negate())));
+        const lc = select(lv.lessThan(1.5), vec3(3.0, 2.6, 1.8).mul(uLamps),
+          select(lv.lessThan(2.5), vec3(2.2, 0.15, 0.10).mul(uLamps),
+            select(lv.lessThan(3.5), vec3(2.4, 1.30, 0.12).mul(uLamps), beac)));
+        em.addAssign(select(lv.greaterThan(0.5), lc, vec3(0)));
+      }
+
+      if (isStd && g.surface?.pbr && g.surface?.wet && g.surface?.lamps) {
+        const sf = g.surface, P = sf.pbr;
+        const sfOn = live(() => P.on.value);
+        const uWet = live(() => sf.wet.uWet.value);
+        const uLamps = live(() => sf.lamps.uLamps.value);
+        const sfQ = vec2(positionWorld.x, positionWorld.z.negate()).div(sf.slot.tile);
+        const dqX = dFdx(sfQ), dqY = dFdy(sfQ);
+        const sfOrm = texHandle(() => sf.slot.orm.value, "sfOrm", "2d").sample(sfQ).grad(dqX, dqY).rgb;
+        const sfPn = lmFbm(positionWorld.xz.mul(0.16)).mul(0.65).add(lmFbm(positionWorld.xz.mul(0.47).add(5.3)).mul(0.35));
+        const sfPud = smoothstep(float(0.60).sub(uWet.mul(0.34)), float(0.80).sub(uWet.mul(0.26)), sfPn.add(float(1).sub(sfOrm.r).mul(0.20))).mul(smoothstep(0.02, 0.18, uWet));
+        If(sfOn.greaterThan(0.5).and(uWet.greaterThan(0.05)).and(uLamps.greaterThan(0.05)).and(sfPud.greaterThan(0.15)), () => {
+          const uTime = live(() => sf.wet.uTime.value);
+          const sfV = normalize(cameraPosition.sub(positionWorld));
+          const sfN = normalize(normalWorldGeometry);
+          const sfGr = pow(float(1).sub(clamp(dot(sfN, sfV), 0.0, 1.0)), 3.0);
+          const sfRip = sin(positionWorld.x.mul(18.0).add(uTime.mul(6.5))).mul(sin(positionWorld.z.mul(18.0).sub(uTime.mul(5.8)))).mul(0.5).add(0.5);
+          const sfBand = fract(positionWorld.x.mul(0.037).add(positionWorld.z.mul(0.023)));
+          const sfNeon = mix(vec3(0.22, 0.92, 0.96), vec3(1.0, 0.36, 0.48), smoothstep(0.35, 0.72, sfBand));
+          const sfLamp = smoothstep(0.30, 0.85, lmFbm(positionWorld.xz.mul(0.09).add(2.7)));
+          const sfRefl = mix(sfNeon.mul(0.45), vec3(1.0, 0.75, 0.40).mul(1.15), sfLamp);
+          const sfStr = sfPud.mul(uLamps).mul(float(0.18).add(sfGr.mul(0.82))).mul(float(0.82).add(sfRip.mul(0.32)));
+          em.addAssign(sfRefl.mul(sfStr).mul(0.45));
+        });
       }
 
       return em;

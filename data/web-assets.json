@@ -28,14 +28,14 @@
    "name": "99d10b45eef171f7930a.glb.gz"
   },
   "web/assets/game/chars/people-hair-f1.glb.gz": {
-   "sha256": "6c5e5ad3127382321e1f8f82f097145787a9f5fcab59e5468e16fd153dadd2c9",
-   "bytes": 75653,
-   "name": "6c5e5ad3127382321e1f.glb.gz"
+   "sha256": "f2c012234c24bed9899031e4f87c01616b2e2306e5d658ffdab4530c1921c91a",
+   "bytes": 75679,
+   "name": "f2c012234c24bed98990.glb.gz"
   },
   "web/assets/game/chars/people-hair-m1.glb.gz": {
-   "sha256": "bd8ea5e3a2c6e32670df69da7a9bb3928b1fe816e79a0586bd81918f82d7c8ad",
-   "bytes": 84843,
-   "name": "bd8ea5e3a2c6e32670df.glb.gz"
+   "sha256": "4f0e55cb46707fecd5b43beb9e962d6bd0e42099e9470322b4ee0497e4551e2f",
+   "bytes": 83570,
+   "name": "4f0e55cb46707fecd5b4.glb.gz"
   },
   "web/assets/game/chars/tex/fabric_m.ktx2": {
    "sha256": "dc3ced6af1494d8d35984c0515c5a661696367cf2945ba9962f58107d9f826a4",
@@ -78,9 +78,9 @@
    "name": "80cb88a98004ddb0d916.webp"
   },
   "web/assets/game/chars/vehicles.glb.gz": {
-   "sha256": "ed45a52e7ee41bc87350f053309880ee9ef96950e67f4e3ecbfe21e72d1544be",
-   "bytes": 1015484,
-   "name": "ed45a52e7ee41bc87350.glb.gz"
+   "sha256": "f051d2304b7bfb0b1ebeeb4ec26eaec0a8f7b785ea565f9e4295e46879c19035",
+   "bytes": 1031713,
+   "name": "f051d2304b7bfb0b1ebe.glb.gz"
   },
   "web/assets/game/lma-dn-caurong.glb.gz": {
    "sha256": "2b73cb16cfdfde1dbb7b910a9a93e30f34785689f7939e8ec1e9fabbe601d4e6",
@@ -668,9 +668,9 @@
    "name": "4e1614bd5cb7e0c2bbda.webp"
   },
   "web/assets/twofive/sprites-12-2.webp": {
-   "sha256": "71c880ea20ecc9455de37ef3eff9223b6bd8b97cf29a86674185e47dfe15e505",
-   "bytes": 1444888,
-   "name": "71c880ea20ecc9455de3.webp"
+   "sha256": "e5a1852df9056d68058def04ed02a4b042ed6e28ff82111c46a12b1d549b326e",
+   "bytes": 1384402,
+   "name": "e5a1852df9056d68058d.webp"
   },
   "web/assets/twofive/sprites-24-0.webp": {
    "sha256": "f56d1fcacd6a58ba11d958bf51049b8611db747637d4bbb421ab7cbc41bcd05d",
@@ -683,14 +683,14 @@
    "name": "09f143ed38c5a992fedd.webp"
   },
   "web/assets/twofive/sprites-24-2.webp": {
-   "sha256": "09dc70556ce622f1ac5556ff04a45211e2ecbef80bc3cb3204217aac68a7f718",
-   "bytes": 1128338,
-   "name": "09dc70556ce622f1ac55.webp"
+   "sha256": "ec118085c3620712ab799f360c534bc0ccb914b719ebfff30fdc1c8bde2588a2",
+   "bytes": 1118684,
+   "name": "ec118085c3620712ab79.webp"
   },
   "web/assets/twofive/sprites.webp": {
-   "sha256": "79c966145e37cb6f08ae73c4490e06309291ad2edeeb603c449a8c81dd2faae4",
-   "bytes": 1164002,
-   "name": "79c966145e37cb6f08ae.webp"
+   "sha256": "ebc3daecd240ff3be38e7cacea1050b048b867851439b87cd62008d5639fe8fa",
+   "bytes": 1146168,
+   "name": "ebc3daecd240ff3be38e.webp"
   }
  }
 }

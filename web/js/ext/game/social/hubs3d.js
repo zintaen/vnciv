@@ -98,7 +98,8 @@ function pickRoadsideSpot(S, seedX, seedY, avoid = null, minSep = 55) {
 }
 
 /**
- * Resolve clean roadside positions for "Trạm Y Tế · Cấp Cứu 115", "Công An Phường", and "Quán Phở & Trà Đá".
+ * Resolve clean roadside positions for "Trạm Y Tế · Cấp Cứu 115", "Công An Phường",
+ * "Quán Phở & Trà Đá", "Tiệm Sửa Xe · Rửa Xe", "Tiệm Trang Phục", and "Bến Xích Lô · Xe Ôm".
  */
 export function resolveCityHubs(S) {
   const sx = S.C?.start?.x ?? S.px ?? 0;
@@ -109,10 +110,23 @@ export function resolveCityHubs(S) {
   const sSpot = pickRoadsideSpot(S, lmStat?.x ?? (sx - 78), lmStat?.y ?? (sy - 68), hSpot, 60);
   const lmPho = findLandmarkTarget(S, PHO_RX);
   const pSpot = pickRoadsideSpot(S, lmPho?.x ?? (sx + 28), lmPho?.y ?? (sy - 24), [hSpot, sSpot], 22);
+  const rSpot = pickRoadsideSpot(S, sx - 36, sy + 32, [hSpot, sSpot, pSpot], 22);
+  const tSpot = pickRoadsideSpot(S, sx + 42, sy + 24, [hSpot, sSpot, pSpot, rSpot], 22);
+  const cSpot = pickRoadsideSpot(S, sx - 20, sy - 38, [hSpot, sSpot, pSpot, rSpot, tSpot], 18);
+  const pyaw = pSpot.yaw || 0;
+  const lx = 0.90, lz = -1.30;
+  const stool = {
+    x: pSpot.x + lx * Math.cos(pyaw) + lz * Math.sin(pyaw),
+    y: pSpot.y + lx * Math.sin(pyaw) - lz * Math.cos(pyaw),
+    yaw: pyaw + Math.PI * 0.25,
+  };
   return {
     hospital: { ...hSpot, name: lmHosp?.name || "Trạm Y Tế · Cấp Cứu 115" },
     station: { ...sSpot, name: lmStat?.name || "Công An Phường" },
-    phoShop: { ...pSpot, name: lmPho?.name || "Quán Phở & Trà Đá" },
+    phoShop: { ...pSpot, stool, name: lmPho?.name || "Quán Phở & Trà Đá" },
+    repairShop: { ...rSpot, name: "Tiệm Sửa Xe · Rửa Xe" },
+    tailorShop: { ...tSpot, name: "Tiệm Trang Phục" },
+    cycloStand: { ...cSpot, name: "Bến Xích Lô · Xe Ôm" },
   };
 }
 
@@ -132,6 +146,38 @@ function makeSignTexture(title, subtitle, bgHex, fgHex, accentHex, emblem = "cro
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(58, 38, 12, 52);
     ctx.fillRect(38, 58, 52, 12);
+  } else if (emblem === "wrench") {
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(42, 86);
+    ctx.lineTo(84, 44);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(86, 42, 14, 0.7, Math.PI * 2 - 0.1);
+    ctx.stroke();
+  } else if (emblem === "hanger") {
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(64, 38, 10, Math.PI, Math.PI * 2.1);
+    ctx.moveTo(64, 48);
+    ctx.lineTo(32, 78);
+    ctx.lineTo(96, 78);
+    ctx.closePath();
+    ctx.stroke();
+  } else if (emblem === "sign") {
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.arc(64, 64, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = bgHex;
+    ctx.beginPath();
+    ctx.arc(54, 68, 10, 0, Math.PI * 2);
+    ctx.arc(76, 68, 10, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     // steaming bowl emblem
     ctx.fillStyle = accentHex;
@@ -533,6 +579,131 @@ export function createCityHubs3d(scene, world, hubs) {
   pGrp.add(pFloor, pBack, pWallL, pWallR, pRoofHip, pCeiling, pAwning, pSignBack, pSign, menuBoard, counter, glassCase, brothPot);
 
   root.add(hGrp, sGrp, pGrp);
+
+  // -----------------------------------------------------------------------------------------------
+  // 4. Walkable Open-Front TIỆM SỬA XE · RỬA XE (repair & repaint bay)
+  // -----------------------------------------------------------------------------------------------
+  if (hubs.repairShop) {
+    const rGrp = new Group();
+    const rgY = world.surface ? world.surface(hubs.repairShop.x, hubs.repairShop.y) : 0;
+    rGrp.position.set(hubs.repairShop.x, rgY, -hubs.repairShop.y);
+    rGrp.rotation.y = hubs.repairShop.yaw || 0;
+
+    const matTinBlue = mat(new MeshStandardMaterial({ color: 0x1e4c7a, roughness: 0.45, metalness: 0.35 }));
+    const matShopBlue = mat(new MeshStandardMaterial({ color: 0x2a669e, roughness: 0.65 }));
+    const rFloor = new Mesh(geo(new BoxGeometry(5.4, 0.04, 4.0)), matPlinth);
+    rFloor.position.set(0, 0.02, -1.4); rFloor.receiveShadow = true;
+    const rBack = new Mesh(geo(new BoxGeometry(5.4, 2.9, 0.22)), matShopBlue);
+    rBack.position.set(0, 1.47, -3.3); rBack.castShadow = true; rBack.receiveShadow = true;
+    const rSideGeo = geo(new BoxGeometry(0.22, 2.9, 3.6));
+    const rWallL = new Mesh(rSideGeo, matShopBlue); rWallL.position.set(-2.59, 1.47, -1.5); rWallL.castShadow = true;
+    const rWallR = new Mesh(rSideGeo, matShopBlue); rWallR.position.set(2.59, 1.47, -1.5); rWallR.castShadow = true;
+    const rRoof = new Mesh(geo(new BoxGeometry(5.7, 0.16, 4.3)), matTinBlue);
+    rRoof.position.set(0, 2.98, -1.35); rRoof.castShadow = true;
+    const rLamp = new Mesh(geo(new BoxGeometry(2.6, 0.06, 0.16)), matCoolLamp);
+    rLamp.position.set(0, 2.84, -1.5);
+
+    const rSignTex = tex(makeSignTexture("TIỆM SỬA XE · RỬA XE", "SỬA MÁY · ĐỔI MÀU SƠN", "#1e4c7a", "#ffe985", "#f2a93b", "wrench"));
+    const rSignMat = new MeshBasicMaterial({ map: rSignTex }); disposables.push(rSignMat);
+    const rSign = new Mesh(geo(new PlaneGeometry(3.8, 0.88)), rSignMat);
+    rSign.position.set(0, 3.28, 0.86);
+
+    const rBench = new Mesh(geo(new BoxGeometry(2.0, 0.88, 0.65)), matRed);
+    rBench.position.set(-1.35, 0.48, -2.65); rBench.castShadow = true;
+    const rBenchTop = new Mesh(geo(new BoxGeometry(2.06, 0.06, 0.70)), matSteel);
+    rBenchTop.position.set(-1.35, 0.94, -2.65);
+    const rComp = new Mesh(geo(new CylinderGeometry(0.22, 0.22, 0.78, 12)), matRed);
+    rComp.rotation.z = Math.PI / 2;
+    rComp.position.set(1.55, 0.36, -2.55); rComp.castShadow = true;
+    const tyreGeo = geo(new CylinderGeometry(0.32, 0.32, 0.18, 14));
+    for (let ti = 0; ti < 3; ti++) {
+      const tyre = new Mesh(tyreGeo, matDark);
+      tyre.position.set(1.95, 0.13 + ti * 0.19, -1.35);
+      tyre.castShadow = true;
+      rGrp.add(tyre);
+    }
+    const ramp = new Mesh(geo(new BoxGeometry(1.4, 0.06, 2.2)), matGold);
+    ramp.position.set(0.2, 0.07, -1.2);
+    rGrp.add(rFloor, rBack, rWallL, rWallR, rRoof, rLamp, rSign, rBench, rBenchTop, rComp, ramp);
+    root.add(rGrp);
+  }
+
+  // -----------------------------------------------------------------------------------------------
+  // 5. Walkable Open-Front TIỆM TRANG PHỤC (outfits & nón lá boutique)
+  // -----------------------------------------------------------------------------------------------
+  if (hubs.tailorShop) {
+    const tGrp = new Group();
+    const tgY = world.surface ? world.surface(hubs.tailorShop.x, hubs.tailorShop.y) : 0;
+    tGrp.position.set(hubs.tailorShop.x, tgY, -hubs.tailorShop.y);
+    tGrp.rotation.y = hubs.tailorShop.yaw || 0;
+
+    const matRose = mat(new MeshStandardMaterial({ color: 0x7b2d43, roughness: 0.6 }));
+    const tFloor = new Mesh(geo(new BoxGeometry(5.0, 0.04, 3.8)), matWood);
+    tFloor.position.set(0, 0.02, -1.3); tFloor.receiveShadow = true;
+    const tBack = new Mesh(geo(new BoxGeometry(5.0, 2.85, 0.22)), matCream);
+    tBack.position.set(0, 1.44, -3.1); tBack.castShadow = true; tBack.receiveShadow = true;
+    const tSideGeo = geo(new BoxGeometry(0.22, 2.85, 3.4));
+    const tWallL = new Mesh(tSideGeo, matCream); tWallL.position.set(-2.39, 1.44, -1.4); tWallL.castShadow = true;
+    const tWallR = new Mesh(tSideGeo, matCream); tWallR.position.set(2.39, 1.44, -1.4); tWallR.castShadow = true;
+    const tRoof = new Mesh(geo(new BoxGeometry(5.2, 0.20, 4.1)), matRose);
+    tRoof.position.set(0, 2.94, -1.25); tRoof.castShadow = true;
+    const tLamp = new Mesh(geo(new BoxGeometry(2.4, 0.06, 0.16)), matWarmLamp);
+    tLamp.position.set(0, 2.80, -1.4);
+
+    const tSignTex = tex(makeSignTexture("TIỆM TRANG PHỤC", "ÁO DÀI · ÁO BÀ BA · NÓN LÁ", "#7b2d43", "#fff6dc", "#ecd08e", "hanger"));
+    const tSignMat = new MeshBasicMaterial({ map: tSignTex }); disposables.push(tSignMat);
+    const tSign = new Mesh(geo(new PlaneGeometry(3.6, 0.86)), tSignMat);
+    tSign.position.set(0, 3.22, 0.85);
+
+    // Clothing rack with colourful garments + mirror + nón lá shelf
+    const rackBar = new Mesh(geo(new CylinderGeometry(0.025, 0.025, 2.1, 8)), matSteel);
+    rackBar.rotation.z = Math.PI / 2;
+    rackBar.position.set(-0.6, 1.48, -2.35);
+    const rackLegGeo = geo(new BoxGeometry(0.06, 1.48, 0.45));
+    const rl1 = new Mesh(rackLegGeo, matDark); rl1.position.set(-1.62, 0.76, -2.35);
+    const rl2 = new Mesh(rackLegGeo, matDark); rl2.position.set(0.42, 0.76, -2.35);
+    const robeGeo = geo(new BoxGeometry(0.22, 0.92, 0.34));
+    for (const [gx, col] of [[-1.3, 0xc23b4e], [-0.95, 0x2e86c1], [-0.6, 0xe6b422], [-0.25, 0x1e8449], [0.1, 0xf4f6f8]]) {
+      const gm = mat(new MeshStandardMaterial({ color: col, roughness: 0.68 }));
+      const gMesh = new Mesh(robeGeo, gm);
+      gMesh.position.set(gx, 1.0, -2.35);
+      tGrp.add(gMesh);
+    }
+    const mirrorFrame = new Mesh(geo(new BoxGeometry(0.86, 1.78, 0.08)), matGold);
+    mirrorFrame.position.set(1.55, 1.05, -2.75);
+    const mirrorGlass = new Mesh(geo(new PlaneGeometry(0.74, 1.66)), matGlass);
+    mirrorGlass.position.set(1.55, 1.05, -2.70);
+    const tCounter = new Mesh(geo(new BoxGeometry(1.15, 0.84, 0.56)), matWood);
+    tCounter.position.set(1.45, 0.44, -1.25); tCounter.castShadow = true;
+    const hatCone = new Mesh(geo(new ConeGeometry(0.24, 0.16, 14)), matOchre);
+    hatCone.position.set(1.45, 0.94, -1.25);
+    tGrp.add(tFloor, tBack, tWallL, tWallR, tRoof, tLamp, tSign, rackBar, rl1, rl2, mirrorFrame, mirrorGlass, tCounter, hatCone);
+    root.add(tGrp);
+  }
+
+  // -----------------------------------------------------------------------------------------------
+  // 6. Roadside BẾN XÍCH LÔ · XE ÔM dispatch marker
+  // -----------------------------------------------------------------------------------------------
+  if (hubs.cycloStand) {
+    const cGrp = new Group();
+    const cgY = world.surface ? world.surface(hubs.cycloStand.x, hubs.cycloStand.y) : 0;
+    cGrp.position.set(hubs.cycloStand.x, cgY, -hubs.cycloStand.y);
+    cGrp.rotation.y = hubs.cycloStand.yaw || 0;
+
+    const cMatGreen = mat(new MeshStandardMaterial({ color: 0x1f7a4c, roughness: 0.55 }));
+    const cPole = new Mesh(geo(new CylinderGeometry(0.05, 0.06, 2.25, 10)), matSteel);
+    cPole.position.set(-1.1, 1.12, 0); cPole.castShadow = true;
+    const cSignTex = tex(makeSignTexture("BẾN XÍCH LÔ · XE ÔM", "ĐÓN KHÁCH · DU LỊCH", "#1f7a4c", "#ffffff", "#ffd54f", "sign"));
+    const cSignMat = new MeshBasicMaterial({ map: cSignTex }); disposables.push(cSignMat);
+    const cBoard = new Mesh(geo(new BoxGeometry(1.55, 0.46, 0.08)), cMatGreen);
+    cBoard.position.set(-0.35, 2.05, 0);
+    const cFace = new Mesh(geo(new PlaneGeometry(1.48, 0.40)), cSignMat);
+    cFace.position.set(-0.35, 2.05, 0.045);
+    const cBench = new Mesh(geo(new BoxGeometry(1.4, 0.44, 0.44)), matWood);
+    cBench.position.set(0.45, 0.22, -0.35); cBench.castShadow = true;
+    cGrp.add(cPole, cBoard, cFace, cBench);
+    root.add(cGrp);
+  }
   scene.add(root);
 
   return {

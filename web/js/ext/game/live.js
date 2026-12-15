@@ -26,6 +26,7 @@ import { VEHICLE_SPECS } from "./drive/specs.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { playerLayer, npcLayer } from "./pose.js";
+import { getPursuitVehicles } from "./social/bubble.js";
 const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
@@ -69,13 +70,17 @@ export function charFor(p) {
     trader: f ? "vendor_ganh" : "vendor",
     office: f ? "office_f" : "office",
     teacher: f ? "office_f" : "office",
-    doctor: "office",
+    doctor: "doctor",
     factory: f ? "worker" : "guard",
     worker: p.look % 3 === 0 ? "porter" : "worker",
   }[p.job];
   return j || (p.look % 7 === 0 ? (f ? "student_aodai" : "aodai") : f ? "woman" : "man");
 }
-export const paintsFor = (p) => [PAINTS[(p?.look >>> 3) % PAINTS.length], TROU[(p?.look >>> 7) % TROU.length]];
+export const paintsFor = (p, ch = null) => {
+  if (ch === "doctor") return ["#f4f6f8", "#2d5a7b"];
+  if (ch === "police" || ch === "xeom_driver" || ch === "student_aodai" || ch === "school_boy" || ch === "guard" || ch === "monk" || ch === "monk_khmer") return undefined;
+  return [PAINTS[(p?.look >>> 3) % PAINTS.length], TROU[(p?.look >>> 7) % TROU.length]];
+};
 const NPC_SKINS = [...LOOK.skin, "#ebc095", "#d5ab7c", "#c38e63", "#9b6746"]; // warm / olive / tan Vietnamese undertone variants
 /** A local's skin tone: one of the warm/olive/tan tones by its look seed (no ethnic or regional rule). */
 export const skinFor = (p) => (p ? NPC_SKINS[(p.look >>> 11) % NPC_SKINS.length] : null);
@@ -91,10 +96,25 @@ const FEM_HAIR = new Set([1, 2, 5, 6, 7, 11, 12, 14, 15]);
 export function lookChar(code) {
   const L = decodeLook(code);
   const f = FEM_HAIR.has(L.hair); // long / feminine styles: the f1 body
-  const id = ["aodai", f ? "farmer_f" : "farmer", f ? "woman" : "man", f ? "office_f" : "office", f ? "woman" : "man"][L.outfit] || "man";
+  const id = [
+    "aodai",
+    f ? "farmer_f" : "farmer",
+    f ? "woman" : "man",
+    f ? "student_aodai" : "school_boy",
+    "xeom_driver",
+    "doctor",
+    "police",
+  ][L.outfit] || "man";
+  const iconic = L.outfit >= 3;
+  const defaultHat = id === "police" ? "hat_police" : id === "xeom_driver" ? "hat_helmet" : null;
   return {
-    id, paints: [LOOK.colour[L.colour], L.bottom ? LOOK.bottom[L.bottom] : id === "aodai" ? "#f7f3ea" : TROU[L.build % TROU.length]],
-    hair: HAIRS[L.hair], hat: HATS[L.hat] ?? null, skin: LOOK.skin[L.skin], build: L.build, hairColor: L.hairc ? LOOK.hairc[L.hairc] : null,
+    id,
+    paints: iconic ? undefined : [LOOK.colour[L.colour], L.bottom ? LOOK.bottom[L.bottom] : id === "aodai" ? "#f7f3ea" : TROU[L.build % TROU.length]],
+    hair: HAIRS[L.hair],
+    hat: HATS[L.hat] ?? defaultHat,
+    skin: LOOK.skin[L.skin],
+    build: L.build,
+    hairColor: L.hairc ? LOOK.hairc[L.hairc] : null,
   };
 }
 
@@ -108,7 +128,8 @@ export function createLive(S) {
   const heroVehPool = new Map(); // `${kind}|${variant}|${paint}` → [vehObj]
   const heroRiderPool = new Map(); // `${char}|${hat}` → [Character]
   const liveTrafficIds = new Set();
-  let car = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
+  const pursuitEntries = new Map();
+  let car = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
   const hiddenAgents = new Map(); // stolen AI traffic ids -> expiry timestamp ms
 
   /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
@@ -152,6 +173,7 @@ export function createLive(S) {
       if (my !== gen) return;
       const t0 = performance.now();
       graph = graphFor({ core, roads: C.roads || [], half: C.half_m }); // (the 2D map's sim builds the same: core/simworker.js)
+      if (S.livingData?.world) S.livingData.world.roadGraph = graph;
       S.stats.graphMs = Math.round(performance.now() - t0);
       w.setSignals?.(pedSignals(graph, lightAt)); // (zebra crossers walk on the pedestrian phase: the same graph the sim drives, worker or not)
       w.setLightGraph?.(graph, heads); // (the traffic lights drawn on the same graph: systems/signals.js)
@@ -176,9 +198,23 @@ export function createLive(S) {
     liveTrafficIds.clear();
     world?.setLiveTrafficIds?.(null);
   }
+  function clearJobPassenger() {
+    if (!jobPassenger) return;
+    jobPassenger.charObj?.dispose?.();
+    jobPassenger = null;
+  }
+  function clearPursuitVehicles() {
+    for (const e of pursuitEntries.values()) {
+      e.rider?.dispose?.();
+      e.vehObj?.dispose?.();
+    }
+    pursuitEntries.clear();
+  }
   function drop() {
     gen++;
     clearHeroTraffic();
+    clearPursuitVehicles();
+    clearJobPassenger();
     life?.dispose(); life = null;
     crowd?.dispose(); crowd = null; members.clear(); dynamicMembers.clear();
     for (const s of shown.values()) s.obj.dispose();
@@ -260,6 +296,8 @@ export function createLive(S) {
       drawParked();
       syncHeroTraffic(dt);
     }
+    syncPursuitVehicles(dt);
+    syncJobPassenger(dt);
     // locals: positions from world.js, figures by persona
     const list = world.walkers(clock);
     ws.length = 0;
@@ -268,7 +306,8 @@ export function createLive(S) {
       let m = members.get(w.i);
       if (!m) {
         const p = N && S.C?.state_abbr ? makePersona(N, S.C.state_abbr, `${C.id}:${w.i}`) : null;
-        m = crowd.add({ char: charFor(p), paints: paintsFor(p), skin: skinFor(p) });
+        const ch = charFor(p);
+        m = crowd.add({ char: ch, paints: paintsFor(p, ch), skin: skinFor(p) });
         m.persona = p; members.set(w.i, m);
       }
       const ov = npcOverrides?.get(`npc_${w.i}`) || npcOverrides?.get(w.i);
@@ -356,7 +395,8 @@ export function createLive(S) {
       if (!e.vehObj.object.parent) world.scene.add(e.vehObj.object);
       const al = Math.max(0, Math.min(1, a.alpha ?? 1));
       const f = al < 1 ? al * al * (3 - 2 * al) : 1;
-      e.vehObj.object.position.set(a.x, ground(a.x, a.y) - (1 - f) * 0.6, -a.y);
+      const gp = vehGround(a.x, a.y, a.h, e.kind, ground);
+      e.vehObj.object.position.set(a.x, gp.y - (1 - f) * 0.6, -a.y);
       e.vehObj.object.scale.setScalar(f);
       const dh = angDiff(e.prevH, a.h);
       e.prevH = a.h;
@@ -366,7 +406,7 @@ export function createLive(S) {
       const isTwo = e.kind === "scooter" || e.kind === "underbone" || e.kind === "bicycle";
       const stopped = isTwo && Math.abs(spd) < 0.45;
       e.idleLean += ((stopped ? -0.105 : 0) - e.idleLean) * Math.min(1, dt * 8);
-      e.vehObj.object.rotation.set(0, a.h + Math.PI / 2, e.idleLean);
+      e.vehObj.object.rotation.set(-gp.pitch, a.h + Math.PI / 2, e.idleLean + gp.roll);
       e.vehObj.update(dt, spd, e.steer);
       if (e.rider) {
         e.rider.layer ??= npcLayer(e.rider, rig());
@@ -376,6 +416,94 @@ export function createLive(S) {
       liveTrafficIds.add(a.id);
     }
     world.setLiveTrafficIds?.(liveTrafficIds.size ? liveTrafficIds : null);
+  }
+  function syncPursuitVehicles(dt) {
+    if (!world || !vehicleIds().length) return;
+    const sw = S.livingData?.world;
+    const nowMs = Date.now();
+    const list = sw ? getPursuitVehicles(sw, nowMs) : [];
+    const keep = new Set();
+    for (const u of list) {
+      if (!u || !vehicleIds().includes(u.kind)) continue;
+      keep.add(u.id);
+      let e = pursuitEntries.get(u.id);
+      if (!e || e.kind !== u.kind || e.variant !== u.variant) {
+        if (e) {
+          e.rider?.dispose?.();
+          e.vehObj?.dispose?.();
+          pursuitEntries.delete(u.id);
+        }
+        const vehObj = vehicle(u.kind, { paint: u.paint, variant: u.variant, beacon: true });
+        if (!vehObj) continue;
+        vehObj.object.rotation.order = "YXZ";
+        world.scene.add(vehObj.object);
+        let rider = null;
+        if (!u.dismounted && u.role === "police_moto") {
+          rider = character("police", { lod: 1, paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" });
+          if (rider) mount(rider, vehObj);
+        }
+        e = { id: u.id, kind: u.kind, variant: u.variant, vehObj, rider };
+        pursuitEntries.set(u.id, e);
+      }
+      if (u.dismounted && e.rider) {
+        e.rider.dispose?.();
+        e.rider = null;
+      } else if (!u.dismounted && !e.rider && u.role === "police_moto") {
+        const rider = character("police", { lod: 1, paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" });
+        if (rider) { mount(rider, e.vehObj); e.rider = rider; }
+      }
+      const gp = vehGround(u.x, u.y, u.h, u.kind, ground);
+      e.vehObj.object.position.set(u.x, gp.y, -u.y);
+      e.vehObj.object.rotation.set(-gp.pitch, u.h + Math.PI / 2, (u.lean || 0) + gp.roll);
+      e.vehObj.setBeacon(true, nowMs / 1000 + (u.beacon?.phase || 0) * 0.4);
+      e.vehObj.update(dt, u.v || 0, u.steer || 0);
+      if (e.rider) {
+        e.rider.layer ??= npcLayer(e.rider, rig());
+        const stopped = Math.abs(u.v || 0) < 0.45;
+        Object.assign(e.rider.layer.st, { pose: "seat", dt, living: { footDown: stopped, vehKind: u.kind, vehSteer: u.steer || 0, vehSpeed: u.v || 0 } });
+        e.rider.update(dt);
+      }
+    }
+    for (const [id, e] of pursuitEntries) {
+      if (!keep.has(id)) {
+        e.rider?.dispose?.();
+        e.vehObj?.dispose?.();
+        pursuitEntries.delete(id);
+      }
+    }
+  }
+  function syncJobPassenger(dt) {
+    const job = S.jobs?.getState?.() || null;
+    const p = job?.phase === "active" && job?.passenger ? job.passenger : null;
+    const vehOk = p && car?.v?.seats?.seat2 && (!job.requireVehicle?.length || job.requireVehicle.includes(car.st.kind));
+    if (!vehOk) { clearJobPassenger(); return; }
+    const key = `${p.char || "woman"}|${p.hat || ""}|${(p.paints || []).join(",")}`;
+    if (!jobPassenger || jobPassenger.key !== key || jobPassenger.mountedCar !== car.v) {
+      clearJobPassenger();
+      const ch = character(p.char || "woman", { lod: 1, paints: p.paints, hat: p.hat });
+      if (!ch) return;
+      mount(ch, car.v, "seat2");
+      jobPassenger = { key, charObj: ch, mountedCar: car.v };
+    }
+    jobPassenger.charObj.update(dt);
+  }
+  function repaintCar(color) {
+    if (!car || !world || !color) return false;
+    car.paint = color;
+    if (car.st) car.st.paint = color;
+    const obj = vehicle(car.st.kind, { paint: color, variant: car.variant });
+    if (!obj) return false;
+    obj.object.rotation.order = "YXZ";
+    world.scene.add(obj.object);
+    if (car.riderObj?.userData?.char) mount(car.riderObj.userData.char, obj);
+    if (jobPassenger?.charObj && obj.seats?.seat2) {
+      mount(jobPassenger.charObj, obj, "seat2");
+      jobPassenger.mountedCar = obj;
+    }
+    car.v.dispose();
+    car.v = obj;
+    place();
+    return true;
   }
   function upsertDynamicNpc(id, spec) {
     if (!crowd || !world) return null;
@@ -428,14 +556,23 @@ export function createLive(S) {
       const variant = p.variant || null;
       p.paint ||= paint;
       let s = shown.get(p.id);
+      if (s && (s.paint !== paint || s.kind !== p.kind || s.variant !== variant)) {
+        s.obj.object.removeFromParent();
+        const oldPk = `${s.kind}|${s.variant || ""}|${s.paint || ""}`;
+        (pools.get(oldPk) || pools.set(oldPk, []).get(oldPk)).push(s.obj);
+        shown.delete(p.id);
+        s = null;
+      }
       if (!s) {
         const pk = `${p.kind}|${variant || ""}|${paint}`;
         const obj = pools.get(pk)?.pop() || vehicle(p.kind, { paint, variant });
         if (!obj) continue;
+        obj.object.rotation.order = "YXZ";
         s = { obj, kind: p.kind, paint, variant }; shown.set(p.id, s); world.scene.add(obj.object);
       }
-      const y = KINDS[p.kind]?.watercraft ? (world.water?.(p.x, p.y) ?? world.surface(p.x, p.y)) : world.surface(p.x, p.y);
-      s.obj.object.position.set(p.x, y, -p.y); s.obj.object.rotation.set(0, p.h + Math.PI / 2, 0);
+      const gp = vehGround(p.x, p.y, p.h, p.kind, world.surface);
+      s.obj.object.rotation.order = "YXZ";
+      s.obj.object.position.set(p.x, gp.y, -p.y); s.obj.object.rotation.set(-gp.pitch, p.h + Math.PI / 2, gp.roll);
     }
   }
 
@@ -539,8 +676,9 @@ export function createLive(S) {
       vehObj = vehicle(visualKind, { paint: info.paint, variant: info.variant });
       if (!vehObj) return null;
       vehObj.object.rotation.order = "YXZ";
-      vehObj.object.position.set(agent.x, ground(agent.x, agent.y), -agent.y);
-      vehObj.object.rotation.set(0, agent.h + Math.PI / 2, 0);
+      const gp = vehGround(agent.x, agent.y, agent.h, visualKind, ground);
+      vehObj.object.position.set(agent.x, gp.y, -agent.y);
+      vehObj.object.rotation.set(-gp.pitch, agent.h + Math.PI / 2, gp.roll);
       world.scene.add(vehObj.object);
       if (info.riderChar) {
         driverChar = character(info.riderChar, { lod: 1, paints: [info.riderShirt, "#2f3a4f"], hat: info.riderHat });
@@ -638,6 +776,7 @@ export function createLive(S) {
     if (wasMine) mine = pk;
     if (car.docked) docked.push(pk);
     if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
+    clearJobPassenger();
     car.v.dispose();
     car = null;
     world.setRide?.(null);
@@ -674,6 +813,7 @@ export function createLive(S) {
     if (car.mine) { mine = parkedEntry; Object.assign(mine, { id: "mine", mine: true }); } // (left where the player got off)
     else if (car.rideable) { parkedEntry.rideable = true; if (car.docked) docked.push(parkedEntry); }
     if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
+    clearJobPassenger();
     car.v.dispose();
     car = null;
     world.setRide?.(null);
@@ -686,14 +826,32 @@ export function createLive(S) {
     return true;
   }
   const ride = { x: 0, y: 0, h: 0, len: BODY_L, w: 0.6, alpha: 1 }; // (the ridden body the walkers step out of: world.js setRide)
+  function vehGround(x, y, h, kind, groundFn) {
+    const K = KINDS[kind];
+    if (K?.watercraft) return { y: world.water?.(x, y) ?? groundFn(x, y), pitch: 0, roll: 0 };
+    const hl = K?.bike ? 0.62 : kind === "bus" ? 3.2 : (kind === "xichlo" || kind === "bagac") ? 0.85 : 1.4;
+    const hw = K?.bike ? 0.12 : kind === "bus" ? 1.05 : (kind === "xichlo" || kind === "bagac") ? 0.38 : 0.78;
+    const ch = Math.cos(h), sh = Math.sin(h);
+    const yc = groundFn(x, y);
+    const clampS = (v) => Math.max(yc - 0.16, Math.min(yc + 0.28, v));
+    const yf = clampS(groundFn(x + ch * hl, y + sh * hl));
+    const yr = clampS(groundFn(x - ch * hl, y - sh * hl));
+    const pitch = Math.max(-0.32, Math.min(0.32, Math.atan2(yf - yr, 2 * hl)));
+    if (K?.bike) return { y: Math.max(yc, (yf + yr) * 0.5), pitch, roll: 0 };
+    const yl = clampS(groundFn(x - sh * hw, y + ch * hw));
+    const yrr = clampS(groundFn(x + sh * hw, y - ch * hw));
+    const roll = Math.max(-0.24, Math.min(0.24, Math.atan2(yl - yrr, 2 * hw)));
+    return { y: Math.max(yc, (yf + yr) * 0.5, (yl + yrr) * 0.5), pitch, roll };
+  }
   function place(gy) {
     const st = car.st, o = car.v.object, K = KINDS[st.kind], dyn = st.dyn;
     ride.x = st.x; ride.y = st.y; ride.h = st.h; world.setRide?.(ride);
-    const baseY = gy ?? (K.watercraft ? (world.water?.(st.x, st.y) ?? ground(st.x, st.y)) : ground(st.x, st.y));
+    const gp = gy == null ? vehGround(st.x, st.y, st.h, st.kind, ground) : null;
+    const baseY = gy ?? gp.y;
     const idleBikeLean = K.bike ? ((st._idleLean ??= 0) + (((Math.abs(st.v || 0) < 0.45 ? -0.105 : 0) - (st._idleLean || 0)) * 0.18)) : 0;
     if (K.bike) st._idleLean = idleBikeLean;
     o.position.set(st.x, baseY + (st.bob || 0), -st.y);
-    o.rotation.set(-(dyn?.pitch || 0), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0));
+    o.rotation.set(-((dyn?.pitch || 0) + (gp?.pitch || 0)), st.h + Math.PI / 2, (K.bike ? st.lean + idleBikeLean : 0) + (dyn?.tipRoll || 0) + (st.roll || 0) + (gp?.roll || 0));
     if (car.riderObj?.userData?.seated) {
       if (car.riderObj.position.lengthSq() > 1e-6) car.riderObj.position.set(0, 0, 0);
       car.riderObj.quaternion.identity();
@@ -739,7 +897,7 @@ export function createLive(S) {
   return {
     init, onWorld, drop, figure, frame, nearVehicle, nearAnyVehicle, mapTrafficKind, mapTrafficVehicle, getOn,
     beginHijackTraffic, ejectStagedDriver, completeHijackMount, cancelHijack, hijackTraffic,
-    eject, callBike, myBike, getOff, remount, drive, setQuality,
+    eject, callBike, myBike, getOff, remount, repaintCar, drive, setQuality,
     upsertDynamicNpc, removeDynamicNpc,
     setNpcOverrides(m) { npcOverrides = m; },
     setExtraObstacles(fn) { extraObstaclesFn = fn; },

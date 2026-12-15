@@ -8,6 +8,7 @@ import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnHour, freshWeather, now as clockNow } from "../../core/clock.js";
 import * as L from "./logic.js";
+import { createDriveHud } from "./hud_drive.js";
 
 const CELL = 100; // m: the index's cells
 const COL = { ground: "#e9e2d0", park: "#a9c98a", water: "#8cc3dd", bld: "#cfc4ae", road: "#fffdf7", major: "#f6d58e", edge: "#b9ad94" };
@@ -65,7 +66,7 @@ function inRing(r, x, y) {
  *  feature's own): each moves down (translate) just clear of a box over its top edge, or, when a box lies across its
  *  lower part, ends above it (max-height: the card scrolls). One read pass, one write pass. → the boxes moved. */
 const FLOAT = [".gm-clock", ".gm-place", ".gm-toast"];
-const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle|gm-lbanner)\b/; // (the canvas, overlays, the landmark's passing title and 115 banner)
+const SKIP = /\b(gm-c|gm-loading|gm-dialog|gm-set|gm-note|gm-lmtitle|gm-lbanner|gm-drivehud)\b/; // (the canvas, overlays, the landmark's passing title, 115 banner and driving HUD)
 const GROUP = /\b(gm-top|gm-hud)\b/; // (holders: their children are the boxes)
 export function settle(root) {
   const fl = FLOAT.map((q) => root.querySelector(q)).filter(Boolean);
@@ -134,6 +135,8 @@ export function attach(S) {
   const hpFill = el.querySelector(".gm-hpfill"), hpVal = el.querySelector(".gm-hpval"), shEl = el.querySelector(".gm-shield");
   const stFill = el.querySelector(".gm-stfill"), stVal = el.querySelector(".gm-stval");
   const starsEl = el.querySelector(".gm-stars"), vehEl = el.querySelector(".gm-vehinfo"), banEl = el.querySelector(".gm-lbanner");
+  const driveHud = createDriveHud(S.el);
+  let lastVehSnap = null;
   let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
   const R = 130; // m from the centre to the minimap's rim
   function entered() {
@@ -192,6 +195,9 @@ export function attach(S) {
       if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
       if (banT && performance.now() > banT) { banT = 0; banEl.hidden = true; }
+      const car = S.live?.car || null;
+      if (!car && driveHud.el && !driveHud.el.hidden) driveHud.update({ car: null });
+      else if (car && !lastVehSnap) driveHud.update({ car, name: car.st?.kind, limitKmh: car.st?.limit ? Math.round(car.st.limit * 3.6) : 0 });
     },
     /** Update desktop HUD bars: hp, stamina, shield, stars (0..4), vehicle readout { label, kmh, mode, hpPct, fire }. */
     living(snap = {}) {
@@ -203,14 +209,19 @@ export function attach(S) {
       const stars = Math.max(0, Math.min(4, snap.stars | 0));
       starsEl.hidden = stars <= 0;
       if (stars > 0) starsEl.textContent = `${"★".repeat(stars)}${"☆".repeat(4 - stars)}`;
-      if (snap.veh) {
-        vehEl.hidden = false;
-        const hpTxt = snap.veh.hpPct < 99 ? ` · ${Math.round(snap.veh.hpPct)}%` : "";
-        const fireTxt = snap.veh.fire ? " 🔥" : "";
-        vehEl.textContent = `${snap.veh.label} · ${Math.round(snap.veh.kmh)} km/h${snap.veh.mode ? ` · ${snap.veh.mode}` : ""}${hpTxt}${fireTxt}`;
-      } else {
-        vehEl.hidden = true;
-      }
+      vehEl.hidden = true;
+      lastVehSnap = snap.veh || null;
+      const car = S.live?.car || null;
+      driveHud.update(car ? {
+        car,
+        name: snap.veh?.label || car.st?.kind,
+        speedKmh: snap.veh?.kmh ?? (Math.abs(car.st?.v || 0) * 3.6),
+        limitKmh: car.st?.limit ? Math.round(car.st.limit * 3.6) : 0,
+        gear: snap.veh?.mode || (car.st?.dyn?.gear ? t("Gear {n}", { n: car.st.dyn.gear }) : ""),
+        hp: car.st?.health?.hp ?? 100,
+        maxHp: car.st?.health?.maxHp ?? 100,
+        onFire: snap.veh?.fire ?? (car.st?.health?.stage >= 3),
+      } : { car: null });
     },
     /** Show a lighthearted center banner ("ĐI CẤP CỨU 115!" or "Mời về phường uống nước chè!"). */
     banner(text, tone = "med", ms = 3000) {
@@ -248,7 +259,7 @@ export function attach(S) {
       x.translate(u, v); x.rotate(-S.ph); const a = 10 * dpr;
       x.beginPath(); x.moveTo(0, -a * 1.2); x.lineTo(a * 0.8, a); x.lineTo(0, a * 0.45); x.lineTo(-a * 0.8, a); x.closePath(); x.fillStyle = "#d9412b"; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 2 * dpr; x.stroke();
     },
-    dispose() { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
+    dispose() { driveHud.dispose(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
   };
 }
 

@@ -309,5 +309,173 @@ class RetryTest(unittest.TestCase):
             store.time.sleep = sleep
 
 
+class FakeTilesS3:
+    """In-memory vnciv-tiles S3 backend recording uploads and deletions."""
+    def __init__(self, items=()):
+        self.o = {}
+        self.meta = {}
+        self.puts = []
+        self.deleted = []
+        for k, body, lm in items:
+            self.o[k] = body
+            self.meta[k] = {"key": k, "size": len(body), "last_modified": lm, "content_type": None, "cache_control": None}
+
+    def list_objects(self, prefix: str = "") -> list[dict]:
+        return [dict(m) for k, m in sorted(self.meta.items()) if k.startswith(prefix)]
+
+    def put_object(self, key: str, body: bytes, content_type: str | None = None, cache_control: str | None = None):
+        self.o[key] = body
+        self.meta[key] = {"key": key, "size": len(body), "last_modified": "2026-12-15T00:00:00Z",
+                          "content_type": content_type, "cache_control": cache_control}
+        self.puts.append((key, content_type, cache_control))
+
+    def delete(self, keys):
+        for k in keys:
+            self.o.pop(k, None)
+            self.meta.pop(k, None)
+            self.deleted.append(k)
+
+
+class TilesCdnLifecycleTest(unittest.TestCase):
+    """Incremental web-push, manifest live-key resolution, cdn-gc safety, and cdn-delete protection."""
+
+    def test_sigv4_with_query(self):
+        when = dt.datetime(2026, 12, 15, tzinfo=dt.timezone.utc)
+        empty = store.sigv4("GET", "acc.r2.cloudflarestorage.com", "/vnciv-tiles",
+                            hashlib.sha256(b"").hexdigest(), "KID", "SECRET", "auto", when)
+        with_q = store.sigv4("GET", "acc.r2.cloudflarestorage.com", "/vnciv-tiles",
+                             hashlib.sha256(b"").hexdigest(), "KID", "SECRET", "auto", when,
+                             query="list-type=2&prefix=assets%2F")
+        self.assertNotEqual(empty["authorization"], with_q["authorization"])
+        # Default empty query keeps AWS S3 test vector unchanged
+        aws = store.sigv4("GET", "examplebucket.s3.amazonaws.com", "/test.txt",
+                          hashlib.sha256(b"").hexdigest(), "AKIAIOSFODNN7EXAMPLE",
+                          "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1",
+                          dt.datetime(2013, 5, 24, tzinfo=dt.timezone.utc), {"Range": "bytes=0-9"})
+        self.assertTrue(aws["authorization"].endswith(
+            "Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"))
+
+    def test_web_push_incremental_and_force(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data").mkdir()
+            (root / "web/assets/game").mkdir(parents=True)
+            b1 = os.urandom(store.WEB_MIN + 11)
+            b2 = os.urandom(store.WEB_MIN + 22)
+            (root / "web/assets/game/one.glb.gz").write_bytes(b1)
+            (root / "web/assets/game/two.webp").write_bytes(b2)
+            man = store.web_scan(root, files=["web/assets/game/one.glb.gz", "web/assets/game/two.webp"])["files"]
+            k1 = "assets/" + man["web/assets/game/one.glb.gz"]["name"]
+            k2 = "assets/" + man["web/assets/game/two.webp"]["name"]
+
+            s3 = FakeTilesS3([(k1, b1, "2026-12-10T00:00:00Z"), (k2, b"wrong", "2026-12-10T00:00:00Z")])
+            up, skip = store.web_push(root, dry=True, s3=s3)
+            self.assertEqual((up, skip), (1, 1))
+            self.assertEqual(s3.puts, [])
+
+            up, skip = store.web_push(root, dry=False, s3=s3)
+            self.assertEqual((up, skip), (1, 1))
+            self.assertEqual(s3.puts, [(k2, "image/webp", store.IMMUTABLE)])
+            self.assertEqual(s3.o[k2], b2)
+
+            s3.puts.clear()
+            up, skip = store.web_push(root, dry=False, force=True, s3=s3)
+            self.assertEqual((up, skip), (2, 0))
+            self.assertEqual({p[0] for p in s3.puts}, {k1, k2})
+
+            # Fallback head_fn path also skips matching Content-Length in dry mode
+            heads = {store.WEB_CDN + man["web/assets/game/one.glb.gz"]["name"]: len(b1),
+                     store.WEB_CDN + man["web/assets/game/two.webp"]["name"]: len(b2)}
+            self.assertEqual(store.web_push(root, dry=True, head_fn=heads.get), (0, 2))
+
+    def _seed_manifests(self, root: Path):
+        (root / "data").mkdir(parents=True)
+        (root / "web/data/game").mkdir(parents=True)
+        (root / "data/web-assets.json").write_text(json.dumps({
+            "cdn": store.WEB_CDN,
+            "files": {"web/assets/game/live.glb.gz": {"sha256": "1" * 64, "bytes": 100, "name": "live_asset.glb.gz"}},
+        }))
+        (root / "web/data/h3.json").write_text(json.dumps({
+            "archive": {"file": "vnciv_h3_live.pmtiles", "url": store.TILES_ORIGIN + "vnciv_h3_live.pmtiles",
+                        "dev_url": "dev/h3/vnciv_h3_live.pmtiles", "sha256": "2" * 64, "bytes": 200},
+        }))
+        (root / "web/data/game/streets.json").write_text(json.dumps({
+            "archive": {"file": "vnciv_streets_live.pmtiles", "url": store.TILES_ORIGIN + "vnciv_streets_live.pmtiles",
+                        "dev_url": "dev/streets/vnciv_streets_live.pmtiles", "sha256": "3" * 64, "bytes": 300},
+            "pending": {"archive": {"file": "vnciv_streets_pending.pmtiles",
+                                    "url": store.TILES_ORIGIN + "vnciv_streets_pending.pmtiles",
+                                    "dev_url": "dev/streets/vnciv_streets_pending.pmtiles", "sha256": "4" * 64, "bytes": 400}},
+        }))
+        (root / "data/accuracy-extract.json").write_text(json.dumps({
+            "url": store.TILES_ORIGIN + "osm/accuracy-live.sqlite.gz", "sha256": "5" * 64,
+        }))
+
+    def test_cdn_live_keys_and_gc(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self._seed_manifests(root)
+            now = dt.datetime.now(dt.timezone.utc)
+            old_ts = (now - dt.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            new_ts = (now - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            items = [
+                ("assets/live_asset.glb.gz", b"x" * 10, old_ts),
+                ("vnciv_h3_live.pmtiles", b"x" * 20, old_ts),
+                ("vnciv_streets_live.pmtiles", b"x" * 30, old_ts),
+                ("vnciv_streets_pending.pmtiles", b"x" * 40, old_ts),
+                ("osm/accuracy-live.sqlite.gz", b"x" * 50, old_ts),
+                ("assets/dead_old.glb.gz", b"x" * 60, old_ts),
+                ("assets/dead_recent.webp", b"x" * 70, new_ts),
+                ("vnciv_streets_old.pmtiles", b"x" * 80, old_ts),
+                ("osm/accuracy-old.sqlite.gz", b"x" * 90, old_ts),
+                ("misc/keep.txt", b"x" * 15, old_ts),
+            ]
+            s3 = FakeTilesS3(items)
+
+            # Dry-run never deletes
+            dead_dry = store.cdn_gc(s3, root=root, apply=False, keep_refs=[])
+            self.assertEqual(set(dead_dry), {"assets/dead_old.glb.gz", "assets/dead_recent.webp",
+                                             "vnciv_streets_old.pmtiles", "osm/accuracy-old.sqlite.gz"})
+            self.assertEqual(s3.deleted, [])
+
+            # Scope="pmtiles" deletes only unused pmtiles, keeps live & pending
+            del_pm = store.cdn_gc(s3, root=root, apply=True, scope="pmtiles", keep_refs=[])
+            self.assertEqual(del_pm, ["vnciv_streets_old.pmtiles"])
+            self.assertNotIn("vnciv_streets_old.pmtiles", s3.o)
+            self.assertIn("vnciv_streets_pending.pmtiles", s3.o)
+
+            # min_age_days=7 spares recent dead asset and deletes old ones; unknown never deleted
+            del_old = store.cdn_gc(s3, root=root, apply=True, scope="all", min_age_days=7.0, keep_refs=[])
+            self.assertEqual(set(del_old), {"assets/dead_old.glb.gz", "osm/accuracy-old.sqlite.gz"})
+            self.assertIn("assets/dead_recent.webp", s3.o)
+            self.assertIn("misc/keep.txt", s3.o)
+            self.assertIn("assets/live_asset.glb.gz", s3.o)
+
+            # Audit protects kept_keys (simulating origin/main assets)
+            live = store.cdn_live_keys(root)
+            audit = store.cdn_audit(s3.list_objects(), live, kept_keys={"assets/dead_recent.webp"})
+            self.assertEqual([o["key"] for o in audit["kept"]], ["assets/dead_recent.webp"])
+            self.assertEqual(audit["unused"], [])
+
+    def test_cdn_delete_guards_live(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            self._seed_manifests(root)
+            s3 = FakeTilesS3([
+                ("assets/live_asset.glb.gz", b"live", "2026-12-10T00:00:00Z"),
+                ("assets/obsolete.webp", b"dead", "2026-12-01T00:00:00Z"),
+            ])
+            with self.assertRaises(SystemExit):
+                store.cdn_delete(s3, ["assets/live_asset.glb.gz"], root=root, apply=True, keep_refs=[])
+            self.assertIn("assets/live_asset.glb.gz", s3.o)
+
+            self.assertEqual(store.cdn_delete(s3, ["assets/obsolete.webp"], root=root, apply=False, keep_refs=[]),
+                             ["assets/obsolete.webp"])
+            self.assertIn("assets/obsolete.webp", s3.o)
+
+            self.assertEqual(store.cdn_delete(s3, ["assets/obsolete.webp"], root=root, apply=True, keep_refs=[]),
+                             ["assets/obsolete.webp"])
+            self.assertNotIn("assets/obsolete.webp", s3.o)
+
+
 if __name__ == "__main__":
     unittest.main()

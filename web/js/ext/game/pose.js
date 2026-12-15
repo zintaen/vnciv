@@ -146,7 +146,9 @@ function updateLivingState(s, liv, st, stepDt) {
   const targetSteer = isTwoWheelSeat ? Math.max(-0.65, Math.min(0.65, liv?.vehSteer || 0)) : 0;
   s.steerA += (targetSteer - s.steerA) * (1 - Math.exp(-stepDt / 0.055));
 
-  const act = (!pedaling && !footDown && st.pose !== "seat" && liv?.npcAction) ? liv.npcAction : null;
+  const isStoolAction = liv?.npcAction === "sit_stool" || liv?.npcAction === "eat_meal" || liv?.npcAction === "sip_tea";
+  const allowSeatedAction = isStoolAction && (!liv?.vehKind || liv.vehKind === "stool_plastic");
+  const act = (!pedaling && !footDown && (st.pose !== "seat" || allowSeatedAction) && liv?.npcAction) ? liv.npcAction : null;
   if (act) s.lastAct = act;
   s.actW += ((act ? 1 : 0) - s.actW) * (1 - Math.exp(-stepDt / 0.095));
   if (s.actW <= 1e-3 && !act) s.lastAct = null;
@@ -160,8 +162,12 @@ function updateLivingState(s, liv, st, stepDt) {
     s.stance > 1e-3 || s.blockW > 1e-3 || s.fallW > 1e-3 || s.pedalW > 1e-3 ||
     s.standW > 1e-3 || s.footDownW > 1e-3 || s.rowW > 1e-3 || s.actW > 1e-3 || s.dizzyW > 1e-3
   );
-  const needsFingers = !!(punching || blocking || (hijacking && liv.hijackPhase.startsWith("pull")) || s.stance > 0.05);
-  return { hasLiv, needsFingers, punching, blocking, falling, getup, hitting, hijacking, footDown, pedaling, hasSteer };
+  const needsFingers = !!(
+    punching || blocking ||
+    (hijacking && (liv.hijackPhase.startsWith("pull") || liv.hijackPhase === "enter_car" || liv.hijackPhase === "exit_car")) ||
+    s.stance > 0.05
+  );
+  return { hasLiv, needsFingers, punching, blocking, falling, getup, hitting, hijacking, footDown, pedaling, hasSteer, allowSeatedAction };
 }
 
 /**
@@ -304,42 +310,144 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     slerpMulYXZ(faR, -0.55 - pull * 0.35, 0, 0, rw);
   }
 
-  // Carjacking pull-out & vehicle mounting / entry sequences
+  // Carjacking pull-out & distinct 2-wheeler vs 4-wheeler/bus vehicle entry/exit sequences
   if (hijacking) {
     const u = Math.max(0, Math.min(1, liv.hijackT));
     const phase = liv.hijackPhase;
-    if (phase === "pull_bike" || phase === "pull_car") {
+    if (phase === "pull_bike") {
+      // 2-wheeler grab: step beside saddle, grab rider shoulder/collar, yank off bike
       const reach = Math.sin(Math.min(1, u / 0.45) * Math.PI * 0.5);
       const yank = u > 0.38 ? smooth01((u - 0.38) / 0.36) * (1 - 0.35 * smooth01((u - 0.74) / 0.26)) : 0;
       const a = Math.sin(u * Math.PI);
-      const spX = 0.26 * reach - 0.14 * yank;
-      const spY = phase === "pull_car" ? (-0.28 * reach + 0.58 * yank) : (0.18 * reach - 0.52 * yank);
+      const spX = 0.24 * reach - 0.14 * yank;
+      const spY = 0.18 * reach - 0.54 * yank;
       slerpMulYXZ(spine, spX, spY, 0, a);
       if (head) slerpMulYXZ(head, -spX * 0.4, -spY * 0.6, 0, a);
-      slerpYXZ(uaL, -1.25 * reach + 0.72 * yank, -0.22 + 0.4 * yank, -0.18, a);
-      slerpYXZ(faL, -0.35 - 1.15 * yank, 0, 0, a);
-      slerpYXZ(uaR, -1.30 * reach + 0.78 * yank, 0.22 - 0.4 * yank, 0.18, a);
-      slerpYXZ(faR, -0.32 - 1.10 * yank, 0, 0, a);
+      slerpYXZ(uaL, -1.22 * reach + 0.72 * yank, -0.22 + 0.4 * yank, -0.18, a);
+      slerpYXZ(faL, -0.35 - 1.12 * yank, 0, 0, a);
+      slerpYXZ(uaR, -1.28 * reach + 0.78 * yank, 0.22 - 0.4 * yank, 0.18, a);
+      slerpYXZ(faR, -0.32 - 1.08 * yank, 0, 0, a);
       curlFist(bone, "L", a);
       curlFist(bone, "R", a);
+    } else if (phase === "pull_car") {
+      // 4-wheeler/bus: reach to ~0.95m door handle & swing door open, then lean in & yank driver out
+      const a = Math.sin(u * Math.PI);
+      if (u < 0.28) {
+        const pDoor = smooth01(u / 0.28);
+        slerpMulYXZ(spine, 0.14 * pDoor, 0.22 * pDoor, 0, 1);
+        slerpYXZ(uaL, -1.04 * pDoor, -0.14 * pDoor, 0.46 * pDoor, 1);
+        slerpYXZ(faL, -0.38 - 0.55 * pDoor, 0, 0, 1);
+        slerpYXZ(uaR, -0.45 * pDoor, 0.1, -0.18, 1);
+        slerpYXZ(faR, -0.65 * pDoor, 0, 0, 1);
+        curlFist(bone, "L", pDoor);
+      } else {
+        const pYank = (u - 0.28) / 0.72;
+        const reach = Math.sin(Math.min(1, pYank / 0.4) * Math.PI * 0.5);
+        const yank = pYank > 0.35 ? smooth01((pYank - 0.35) / 0.38) * (1 - 0.3 * smooth01((pYank - 0.73) / 0.27)) : 0;
+        const spX = 0.28 * reach - 0.16 * yank;
+        const spY = -0.32 * reach + 0.64 * yank;
+        slerpMulYXZ(spine, spX, spY, 0, a);
+        if (head) slerpMulYXZ(head, -spX * 0.4, -spY * 0.55, 0, a);
+        slerpYXZ(uaL, -1.28 * reach + 0.75 * yank, -0.22 + 0.42 * yank, 0.28 * (1 - yank), a);
+        slerpYXZ(faL, -0.35 - 1.15 * yank, 0, 0, a);
+        slerpYXZ(uaR, -1.32 * reach + 0.80 * yank, 0.22 - 0.42 * yank, -0.18, a);
+        slerpYXZ(faR, -0.32 - 1.10 * yank, 0, 0, a);
+        curlFist(bone, "L", a);
+        curlFist(bone, "R", a);
+      }
     } else if (phase === "mount_bike" || phase === "dismount_bike") {
-      const arc = Math.sin(u * Math.PI);
-      slerpMulYXZ(spine, 0.22 * arc, -0.15 * arc, 0, arc);
-      slerpYXZ(thR, -1.05 * arc, -0.18 * arc, -0.82 * arc, arc);
-      slerpYXZ(shR, 1.32 * arc, 0, 0, arc);
-      slerpYXZ(uaL, -0.78 * arc, -0.15, 0.12, arc);
-      slerpYXZ(faL, -0.75 * arc, 0, 0, arc);
-      slerpYXZ(uaR, -0.78 * arc, 0.15, -0.12, arc);
-      slerpYXZ(faR, -0.75 * arc, 0, 0, arc);
+      // 2-wheeler: handlebar reach + high outward right-leg swing over saddle
+      const dirU = phase === "dismount_bike" ? (1 - u) : u;
+      const arc = Math.sin(dirU * Math.PI);
+      const legSwing = smooth01(Math.sin(Math.max(0, Math.min(1, (dirU - 0.15) / 0.72)) * Math.PI));
+      const barReach = Math.sin(dirU * Math.PI * 0.85);
+      hips.position.y += (0.045 * scale * legSwing) / hipsParentY;
+      slerpMulYXZ(spine, 0.24 * arc, -0.16 * legSwing, 0.08 * legSwing, Math.max(arc, 0.25));
+      if (head) slerpMulYXZ(head, -0.12 * arc, 0.10 * legSwing, 0, arc);
+      slerpYXZ(thR, -1.16 * legSwing, -0.22 * legSwing, -0.92 * legSwing, Math.max(arc, legSwing));
+      slerpYXZ(shR, 1.38 * legSwing, 0, 0, Math.max(arc, legSwing));
+      slerpYXZ(thL, -0.18 * arc, 0, 0.08 * arc, arc);
+      slerpYXZ(shL, 0.28 * arc, 0, 0, arc);
+      slerpYXZ(uaL, -0.78 * barReach, -0.14, 0.12, Math.max(arc, barReach));
+      slerpYXZ(faL, -0.74 * barReach, 0, 0, Math.max(arc, barReach));
+      slerpYXZ(uaR, -0.78 * barReach, 0.14, -0.12, Math.max(arc, barReach));
+      slerpYXZ(faR, -0.74 * barReach, 0, 0, Math.max(arc, barReach));
     } else if (phase === "enter_car") {
-      const duck = Math.sin(u * Math.PI);
-      hips.position.y -= (0.22 * scale * duck) / hipsParentY;
-      slerpMulYXZ(spine, 0.42 * duck, -0.18 * duck, 0, duck);
-      if (head) slerpMulYXZ(head, 0.25 * duck, 0, 0, duck);
-      slerpYXZ(thL, -0.65 * duck, 0, 0.08, duck);
-      slerpYXZ(shL, 0.85 * duck, 0, 0, duck);
-      slerpYXZ(uaL, -0.52 * duck, 0.1, 0.25, duck);
-      slerpYXZ(uaR, -0.52 * duck, -0.1, -0.25, duck);
+      // 4-wheeler/bus: (1) side step & arm reach to ~0.95m door handle, (2) door-swing wait & torso twist, (3) duck-in & sit
+      if (u < 0.30) {
+        const p = smooth01(u / 0.30);
+        const pullDoor = u > 0.16 ? smooth01((u - 0.16) / 0.14) : 0;
+        slerpMulYXZ(spine, 0.08 * p, 0.24 * p - 0.12 * pullDoor, 0, 1);
+        if (head) slerpMulYXZ(head, 0.04 * p, -0.14 * p, 0, 1);
+        // Left arm reaches forward/out to ~0.95m door handle then pulls door open
+        slerpYXZ(uaL, -1.02 * p + 0.16 * pullDoor, -0.12 * p, 0.46 * pullDoor, 1);
+        slerpYXZ(faL, -0.32 * p - 0.54 * pullDoor, 0, 0, 1);
+        slerpYXZ(uaR, -0.24 * p, -0.06, -0.16, 1);
+        slerpYXZ(faR, -0.38 * p, 0, 0, 1);
+        // Side step beside door
+        slerpYXZ(thL, -0.22 * Math.sin(p * Math.PI), 0, 0.18 * p, 1);
+        slerpYXZ(shL, 0.36 * Math.sin(p * Math.PI), 0, 0, 1);
+        curlFist(bone, "L", p * 0.85);
+      } else if (u < 0.56) {
+        const p = smooth01((u - 0.30) / 0.26);
+        hips.position.y -= (0.08 * scale * p) / hipsParentY;
+        slerpMulYXZ(spine, 0.12 + 0.14 * p, 0.12 + 0.44 * p, 0, 1);
+        if (head) slerpMulYXZ(head, 0.08 * p, -0.28 * p, 0, 1);
+        // Hold swinging door clear while right leg steps into cabin
+        slerpYXZ(uaL, -0.86 + 0.12 * p, -0.10, 0.48, 1);
+        slerpYXZ(faL, -0.84, 0, 0, 1);
+        slerpYXZ(uaR, -0.42 * p, 0.1, -0.24, 1);
+        slerpYXZ(faR, -0.62 * p, 0, 0, 1);
+        slerpYXZ(thR, -0.88 * p, -0.12 * p, -0.22 * p, 1);
+        slerpYXZ(shR, 1.04 * p, 0, 0, 1);
+        slerpYXZ(thL, -0.18 * (1 - p), 0, 0.14, 1);
+        slerpYXZ(shL, 0.26, 0, 0, 1);
+        curlFist(bone, "L", 0.75);
+      } else {
+        const p = smooth01((u - 0.56) / 0.44);
+        const duckArch = Math.sin(p * Math.PI);
+        hips.position.y -= ((0.08 + 0.22 * p) * scale) / hipsParentY;
+        slerpMulYXZ(spine, 0.26 + 0.34 * duckArch, 0.56 * (1 - p), 0, 1);
+        if (head) slerpMulYXZ(head, 0.28 * duckArch, -0.28 * (1 - p), 0, 1);
+        slerpYXZ(uaL, -0.74 + 0.18 * p, -0.08, 0.48 * (1 - p * 0.7), 1);
+        slerpYXZ(faL, -0.84 + 0.15 * p, 0, 0, 1);
+        slerpYXZ(uaR, -0.58, -0.08, -0.22, 1);
+        slerpYXZ(faR, -0.74, 0, 0, 1);
+        slerpYXZ(thR, -0.88 - 0.16 * p, 0, -0.10 * (1 - p), 1);
+        slerpYXZ(shR, 1.04 + 0.14 * p, 0, 0, 1);
+        slerpYXZ(thL, -0.96 * p, 0, 0.08, 1);
+        slerpYXZ(shL, 1.14 * p, 0, 0, 1);
+      }
+    } else if (phase === "exit_car") {
+      // 4-wheeler/bus exit: push door open, duck out of cabin, stand beside door, close door
+      if (u < 0.38) {
+        const p = smooth01(u / 0.38);
+        hips.position.y -= (0.24 * scale * (1 - 0.25 * p)) / hipsParentY;
+        slerpMulYXZ(spine, 0.34 * Math.sin(p * Math.PI * 0.8), -0.52 * p, 0, 1);
+        if (head) slerpMulYXZ(head, 0.24 * p, 0.24 * p, 0, 1);
+        slerpYXZ(uaL, -0.86 * p, -0.1, 0.44 * p, 1);
+        slerpYXZ(faL, -0.78 * p, 0, 0, 1);
+        slerpYXZ(thL, -0.62 * p, 0, 0.18 * p, 1);
+        slerpYXZ(shL, 0.80 * p, 0, 0, 1);
+        slerpYXZ(thR, -0.92 * (1 - 0.3 * p), 0, 0, 1);
+        slerpYXZ(shR, 1.08 * (1 - 0.3 * p), 0, 0, 1);
+      } else if (u < 0.74) {
+        const p = smooth01((u - 0.38) / 0.36);
+        hips.position.y -= (0.18 * scale * (1 - p)) / hipsParentY;
+        slerpMulYXZ(spine, 0.24 * (1 - p), -0.52 * (1 - 0.5 * p), 0, 1);
+        if (head) slerpMulYXZ(head, 0.16 * (1 - p), 0.24 * (1 - p), 0, 1);
+        slerpYXZ(uaL, -0.86 * (1 - 0.4 * p), -0.1, 0.44 * (1 - 0.4 * p), 1);
+        slerpYXZ(faL, -0.78 * (1 - 0.3 * p), 0, 0, 1);
+        slerpYXZ(thL, -0.62 * (1 - p), 0, 0.18 * (1 - p), 1);
+        slerpYXZ(shL, 0.80 * (1 - p), 0, 0, 1);
+        slerpYXZ(thR, -0.64 * (1 - p), 0, -0.12 * Math.sin(p * Math.PI), 1);
+        slerpYXZ(shR, 0.76 * (1 - p), 0, 0, 1);
+      } else {
+        const p = smooth01((u - 0.74) / 0.26);
+        slerpMulYXZ(spine, 0, -0.26 * (1 - p), 0, 1);
+        slerpYXZ(uaL, -0.52 * (1 - p), 0, 0.26 * (1 - p), 1);
+        slerpYXZ(faL, -0.54 * (1 - p), 0, 0, 1);
+      }
     }
   } else {
     // Combat guard stance base (+X is character left -> positive rz lifts left arm outward, negative rz lifts right arm outward)
@@ -461,7 +569,7 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       slerpMulYXZ(faL, -0.55 * hw, 0, 0, hw);
       slerpMulYXZ(uaR, -0.42 * hw, 0, -0.35 * hw, hw);
       slerpMulYXZ(faR, -0.55 * hw, 0, 0, hw);
-    } else if (s.lastAct && s.actW > 1e-3 && !pedaling && !s.footDownW && st.pose !== "seat") {
+    } else if (s.lastAct && s.actW > 1e-3 && !pedaling && !s.footDownW && (st.pose !== "seat" || flags.allowSeatedAction)) {
       const act = s.lastAct, aw = s.actW;
       if (act === "flee") {
         const w = Math.sin(livClock * 11) * 0.18;
@@ -503,6 +611,63 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         slerpYXZ(faR, -1.45 - 0.32 * bite, 0, 0, 0.85 * aw);
         slerpYXZ(uaL, -0.68, 0.14, 0.16, 0.78 * aw);
         slerpYXZ(faL, -1.25, 0, 0, 0.78 * aw);
+      } else if (act === "sip_tea") {
+        const sip = Math.max(0, Math.sin(livClock * 2.1));
+        slerpYXZ(uaR, -0.88 - 0.30 * sip, -0.10, -0.16, 0.85 * aw);
+        slerpYXZ(faR, -1.52 - 0.34 * sip, 0, 0, 0.85 * aw);
+        if (head) slerpMulYXZ(head, -0.08 * sip, 0, 0, 0.8 * aw);
+        slerpYXZ(uaL, -0.46, 0.10, 0.12, 0.75 * aw);
+        slerpYXZ(faL, -0.82, 0, 0, 0.75 * aw);
+      } else if (act === "sit_stool") {
+        // Seated knees ~95 deg on 0.30 m plastic sidewalk stool + forward lean + chopsticks/cup gesture
+        if (st.pose !== "seat") {
+          const stoolDrop = Math.max(0.28, rig.hip - 0.34);
+          hips.position.y -= (stoolDrop * scale * aw) / hipsParentY;
+          slerpYXZ(thL, -1.48, 0, 0.14, aw);
+          slerpYXZ(shL, 1.66, 0, 0, aw);
+          slerpYXZ(ftL, -0.16, 0, 0, aw);
+          slerpYXZ(thR, -1.48, 0, -0.14, aw);
+          slerpYXZ(shR, 1.66, 0, 0, aw);
+          slerpYXZ(ftR, -0.16, 0, 0, aw);
+        }
+        slerpMulYXZ(spine, 0.18 + 0.04 * Math.sin(livClock * 1.4), 0, 0, 0.88 * aw);
+        const sub = liv?.stoolGesture || (Math.floor(livClock / 4.2) % 2 === 0 ? "eat_meal" : "sip_tea");
+        if (sub === "sip_tea") {
+          const sip = Math.max(0, Math.sin(livClock * 2.2));
+          slerpYXZ(uaR, -0.92 - 0.30 * sip, -0.10, -0.16, 0.86 * aw);
+          slerpYXZ(faR, -1.58 - 0.32 * sip, 0, 0, 0.86 * aw);
+          if (head) slerpMulYXZ(head, -0.08 * sip, 0, 0, 0.8 * aw);
+          slerpYXZ(uaL, -0.48, 0.10, 0.12, 0.78 * aw);
+          slerpYXZ(faL, -0.84, 0, 0, 0.78 * aw);
+        } else {
+          const bite = Math.max(0, Math.sin(livClock * 3.1));
+          slerpYXZ(uaR, -0.78 - 0.34 * bite, -0.12, -0.18, 0.86 * aw);
+          slerpYXZ(faR, -1.50 - 0.34 * bite, 0, 0, 0.86 * aw);
+          slerpYXZ(uaL, -0.68, 0.14, 0.16, 0.80 * aw);
+          slerpYXZ(faL, -1.25, 0, 0, 0.80 * aw);
+        }
+      } else if (act === "hail_ride") {
+        // Raised right arm wave (~1.9 m reach) facing nearest carriageway
+        const wave = Math.sin(livClock * 7.5);
+        const waveCos = Math.cos(livClock * 7.5);
+        slerpMulYXZ(spine, -0.04, -0.08, 0, 0.78 * aw);
+        if (head) slerpMulYXZ(head, -0.06, -0.10, 0, 0.78 * aw);
+        slerpYXZ(uaR, -2.72, -0.08, -0.26 + 0.20 * wave, 0.92 * aw);
+        slerpYXZ(faR, -0.34 + 0.18 * waveCos, 0, 0, 0.92 * aw);
+        slerpYXZ(uaL, -0.16, 0.06, 0.14, 0.72 * aw);
+        slerpYXZ(faL, -0.24, 0, 0, 0.72 * aw);
+      } else if (act === "npc_chat") {
+        // Natural conversational upper-body yaw + alternating hand gestures for standing groups
+        const tChat = livClock + (liv?.chatPhase || 0);
+        const turn = Math.sin(tChat * 1.3);
+        const gR = smooth01(Math.max(0, turn));
+        const gL = smooth01(Math.max(0, -turn));
+        slerpMulYXZ(spine, 0.04 + 0.03 * Math.sin(tChat * 0.9), Math.sin(tChat * 1.45) * 0.16, 0, 0.84 * aw);
+        if (head) slerpMulYXZ(head, Math.sin(tChat * 2.6) * 0.07, Math.sin(tChat * 1.15 + 0.6) * 0.18, 0, 0.84 * aw);
+        slerpYXZ(uaR, -0.32 - 0.42 * gR - 0.10 * Math.sin(tChat * 4.2) * gR, -0.10 - 0.12 * gR, -0.16 - 0.14 * gR, 0.85 * aw);
+        slerpYXZ(faR, -0.58 - 0.68 * gR - 0.15 * Math.cos(tChat * 4.2) * gR, 0, 0, 0.85 * aw);
+        slerpYXZ(uaL, -0.30 - 0.42 * gL - 0.10 * Math.sin(tChat * 4.2 + 1.2) * gL, 0.10 + 0.12 * gL, 0.16 + 0.14 * gL, 0.85 * aw);
+        slerpYXZ(faL, -0.56 - 0.68 * gL - 0.15 * Math.cos(tChat * 4.2 + 1.2) * gL, 0, 0, 0.85 * aw);
       }
     }
   }
@@ -603,7 +768,13 @@ export function playerLayer(c, rig) {
     const lean = s.lean + s.crouch * CROUCH.lean;
     if (lean && s.fallW < 0.2 && !flags.getup) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
     const kickActive = punching && ((liv.punchStep | 0) === 2);
-    const skipLegIk = pedaling || kickActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || (flags.hijacking && (liv.hijackPhase === "mount_bike" || liv.hijackPhase === "dismount_bike" || liv.hijackPhase === "enter_car"));
+    const stoolActive = s.actW > 0.05 && s.lastAct === "sit_stool";
+    const hijackLegs = flags.hijacking && (
+      liv.hijackPhase === "mount_bike" || liv.hijackPhase === "dismount_bike" ||
+      liv.hijackPhase === "enter_car" || liv.hijackPhase === "exit_car" ||
+      liv.hijackPhase === "pull_bike" || liv.hijackPhase === "pull_car"
+    );
+    const skipLegIk = pedaling || kickActive || stoolActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || hijackLegs;
     if (!skipLegIk && !st.pose) for (const l of legs) {
       if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
       o.updateMatrixWorld(true);

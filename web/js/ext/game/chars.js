@@ -31,6 +31,8 @@ import { gunzip } from "../../app/worldbin.js";
 import { preserveGm } from "./detail/mask.js";
 import { angDiff, free, turnTo } from "../../core/util.js";
 import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { NIGHT } from "./world/materials.js";
+import { track, wear } from "./look/shade.js";
 import { npcLayer } from "./pose.js";
 
 let env = null; // {fetch, base}
@@ -46,7 +48,7 @@ const hex3 = (h) => {
 };
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
@@ -90,6 +92,14 @@ function prep(g, people = false) {
   g.setAttribute("tint", new BufferAttribute(tint, 1));
   if (people) g.setAttribute("mat", new BufferAttribute(mat, 1));
   if (g.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(g.attributes._rm, 2), 2));
+  const srcLamp = g.attributes._lamp || g.attributes._LAMP;
+  if (srcLamp) {
+    const lamp = new Float32Array(srcLamp.count);
+    for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
+    g.setAttribute("lamp", new BufferAttribute(lamp, 1));
+  } else if (!people) {
+    g.setAttribute("lamp", new BufferAttribute(new Float32Array(c.count), 1));
+  }
   return g;
 }
 
@@ -341,28 +351,100 @@ function autoQuality() {
 }
 const live = new Set(); // characters alive (their material follows setCharQuality)
 const crowds = new Set(); // live Crowd instances (update batch materials on setCharQuality)
-const VEH_RMU = { uHasRm: { value: 0 } };
-function vehMaterials(q) {
+const liveVehicles = new Set(); // spawned vehicles alive (their materials follow setCharQuality)
+const isVarMesh = (n) => /^_var_/.test(n.name) || /^_var_/.test(n.parent?.name || "");
+export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
+let lastVehEnv = null;
+/** Current vehicle glass PBR material (MeshStandardMaterial tracked via shade.js), or null before loadChars(). */
+export const glassMaterial = () => L?.glass || null;
+/** Sync vehicle glass PBR envMap with the post system's PMREM environment texture. */
+export function setVehicleEnv(tex) {
+  lastVehEnv = tex || null;
+  if (L?.glass && L.glass.envMap !== lastVehEnv) {
+    L.glass.envMap = lastVehEnv;
+    L.glass.needsUpdate = true;
+  }
+}
+/** Set shared fallback police beacon phase (-1 blue .. 0 off .. +1 red). */
+export function setPoliceBeacon(phase = 0) { VEH_RMU.uPoliceBeacon.value = phase; }
+
+function vehMaterials(q, reuseGlass = null) {
+  let glass = reuseGlass;
+  if (!glass) {
+    glass = new MeshStandardMaterial({
+      color: 0x9fb4c4,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      roughness: 0.05,
+      metalness: 0.08,
+      envMapIntensity: 1.35,
+    });
+    glass.userData.pbr = { roughness: 0.05, metalness: 0.08, env: 1.35 };
+    if (lastVehEnv) glass.envMap = lastVehEnv;
+    preserveGm(glass);
+    track(glass);
+  }
+  const patchLamp = (mat, isReal) => {
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, VEH_RMU);
+      const vDecl = [
+        !s.vertexShader.includes("attribute vec2 rm;") && "attribute vec2 rm;",
+        !s.vertexShader.includes("attribute float lamp;") && "attribute float lamp;",
+        !s.vertexShader.includes("varying vec2 vRm;") && "varying vec2 vRm;",
+        !s.vertexShader.includes("varying float vLamp;") && "varying float vLamp;",
+        !s.vertexShader.includes("varying float vLampSide;") && "varying float vLampSide;",
+        !s.vertexShader.includes("uniform float uHasRm;") && "uniform float uHasRm;",
+        !s.vertexShader.includes("uniform float uHasLamp;") && "uniform float uHasLamp;",
+      ].filter(Boolean).join("\n");
+      const fDecl = [
+        !s.fragmentShader.includes("varying vec2 vRm;") && "varying vec2 vRm;",
+        !s.fragmentShader.includes("varying float vLamp;") && "varying float vLamp;",
+        !s.fragmentShader.includes("varying float vLampSide;") && "varying float vLampSide;",
+        !s.fragmentShader.includes("uniform float uLamps;") && "uniform float uLamps;",
+        !s.fragmentShader.includes("uniform float uPoliceBeacon;") && "uniform float uPoliceBeacon;",
+      ].filter(Boolean).join("\n");
+      s.vertexShader = s.vertexShader
+        .replace("#include <common>", `#include <common>${vDecl ? "\n" + vDecl : ""}\n`)
+        .replace("#include <color_vertex>", "#include <color_vertex>\nvRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);\nvLamp = uHasLamp > 0.5 ? lamp : 0.0;\nvLampSide = position.x;");
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <common>", `#include <common>${fDecl ? "\n" + fDecl : ""}\n`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+if (vLamp > 0.5) {
+  vec3 vLc = vLamp < 1.5 ? vec3(3.0, 2.6, 1.8) * uLamps
+    : vLamp < 2.5 ? vec3(2.2, 0.15, 0.10) * uLamps
+    : vLamp < 3.5 ? vec3(2.4, 1.30, 0.12) * uLamps
+    : (vLampSide < 0.0
+      ? vec3(3.2, 0.12, 0.10) * max(0.0, uPoliceBeacon)
+      : vec3(0.12, 0.45, 3.4) * max(0.0, -uPoliceBeacon));
+  totalEmissiveRadiance += vLc;
+}`)
+        .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
+#ifdef STANDARD
+roughnessFactor = clamp(vRm.x, 0.14, 1.0);
+metalnessFactor = clamp(vRm.y, 0.0, 1.0);
+#endif`);
+    };
+    mat.customProgramCacheKey = () => "chars-veh";
+    const prev = mat.onBeforeRender;
+    mat.onBeforeRender = function (r, sc, c, g, o, grp) {
+      VEH_RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0;
+      VEH_RMU.uHasLamp.value = g?.attributes?.lamp ? 1 : 0;
+      VEH_RMU.uPoliceBeacon.value = o?.userData?.policeBeacon ?? 0;
+      prev?.call(this, r, sc, c, g, o, grp);
+    };
+    mat.userData.gm = { rm: VEH_RMU, lamp: VEH_RMU };
+    preserveGm(mat);
+    track(mat);
+    return mat;
+  };
   if (q === "clean") {
     return {
-      veh: new MeshLambertMaterial({ vertexColors: true }),
-      glass: new MeshLambertMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false }),
+      veh: patchLamp(new MeshLambertMaterial({ vertexColors: true }), false),
+      glass,
     };
   }
-  const veh = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.0 });
-  veh.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, VEH_RMU);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 rm;\nvarying vec2 vRm;\nuniform float uHasRm;\n")
-      .replace("#include <color_vertex>", "#include <color_vertex>\nvRm = uHasRm > 0.5 ? rm : vec2(0.8, 0.0);");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vRm;\n")
-      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nroughnessFactor = clamp(vRm.x, 0.14, 1.0);\nmetalnessFactor = clamp(vRm.y, 0.0, 1.0);");
-  };
-  veh.customProgramCacheKey = () => "chars-veh-real";
-  const prev = veh.onBeforeRender;
-  veh.onBeforeRender = function (r, sc, c, g, o, grp) { VEH_RMU.uHasRm.value = g?.attributes?.rm ? 1 : 0; prev?.call(this, r, sc, c, g, o, grp); };
-  veh.userData.gm = { rm: VEH_RMU };
-  preserveGm(veh);
-  const glass = new MeshStandardMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.14, metalness: 0.1 });
+  const veh = patchLamp(new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.0 }), true);
   return { veh, glass };
 }
 
@@ -414,7 +496,7 @@ export function loadChars() {
       o.traverse((n) => {
         if (!n.isMesh) return;
         prep(n.geometry);
-        n.material = /_glass$/.test(n.name) ? vm.glass : vm.veh;
+        n.material = /_glass$/.test(n.name) ? wear(vm.glass, quality === "real") : vm.veh;
         n.castShadow = !/_glass$/.test(n.name);
       });
       lb.vehicles.set(o.userData.id, o);
@@ -455,16 +537,21 @@ export function setCharQuality(q) {
   if (q !== "real" && q !== "clean") return;
   wantQ = q;
   if (!L || q === L.quality) return;
-  const old = L.mat, oldV = L.veh, oldG = L.glass, oldC = crowdMat, oldCS = crowdSkinMat;
+  const old = L.mat, oldV = L.veh, oldC = crowdMat, oldCS = crowdSkinMat;
   L.mat = charMat(q); L.quality = q;
-  const vm = vehMaterials(q); L.veh = vm.veh; L.glass = vm.glass;
+  const vm = vehMaterials(q, L.glass); L.veh = vm.veh; L.glass = vm.glass;
   crowdMat = crowdSkinMat = null;
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
   for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
-  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh) n.material = /_glass$/.test(n.name) ? L.glass : L.veh; });
+  const gw = wear(L.glass, q === "real");
+  for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n)) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
+  for (const v of liveVehicles) v.object.traverse((n) => {
+    if (!n.isMesh) return;
+    n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
+  });
   for (const cr of crowds) { const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
-  old.dispose(); oldV?.dispose(); oldG?.dispose(); oldC?.dispose(); oldCS?.dispose();
+  old.dispose(); oldV?.dispose(); oldC?.dispose(); oldCS?.dispose();
 }
 export const charQuality = () => L?.quality || null;
 
@@ -831,32 +918,60 @@ function attachVehicleVariant(object, id, variant) {
     const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
     const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
     const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
+    const motoMastGeo = new BoxGeometry(0.06, 0.24, 0.06);
+    const motoBarGeo = new BoxGeometry(0.14, 0.09, 0.11);
+    const motoFrontGeo = new BoxGeometry(0.08, 0.06, 0.05);
+    const barR = track(preserveGm(new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0xff2424, emissiveIntensity: 0.25, roughness: 0.28 })));
+    const barB = track(preserveGm(new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x2a88ff, emissiveIntensity: 0.25, roughness: 0.28 })));
+    barR.onBeforeRender = function (r, sc, c, g, o) {
+      const v = o?.userData?.policeBeacon ?? 0;
+      this.emissiveIntensity = v > 0 ? 0.65 + 2.4 * v : 0.25;
+    };
+    barB.onBeforeRender = function (r, sc, c, g, o) {
+      const v = o?.userData?.policeBeacon ?? 0;
+      this.emissiveIntensity = v < 0 ? 0.65 + 2.4 * (-v) : 0.25;
+    };
     varCache = {
-      taxiGeo, delivGeo, lidGeo, barGeo,
-      taxiMat: new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }),
-      delivMat: new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }),
-      lidMat: new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }),
-      barR: new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0x550808, roughness: 0.3 }),
-      barB: new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x082255, roughness: 0.3 }),
+      taxiGeo, delivGeo, lidGeo, barGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
+      taxiMat: track(preserveGm(new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }))),
+      delivMat: track(preserveGm(new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }))),
+      lidMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }))),
+      motoMastMat: track(preserveGm(new MeshStandardMaterial({ color: 0x25282c, roughness: 0.45, metalness: 0.6 }))),
+      barR,
+      barB,
     };
   }
   if (variant === "taxi" && id === "sedan") {
-    const sign = new Mesh(varCache.taxiGeo, varCache.taxiMat);
+    const sign = new Mesh(varCache.taxiGeo, wear(varCache.taxiMat));
     sign.name = "_var_taxi"; sign.position.set(0, 1.54, 0.14); sign.castShadow = true;
     object.add(sign);
   } else if (variant === "delivery" && (id === "underbone" || id === "scooter")) {
-    const box = new Mesh(varCache.delivGeo, varCache.delivMat);
+    const box = new Mesh(varCache.delivGeo, wear(varCache.delivMat));
     box.name = "_var_delivery"; box.position.set(0, 0.96, -0.58); box.castShadow = true;
-    const lid = new Mesh(varCache.lidGeo, varCache.lidMat);
+    const lid = new Mesh(varCache.lidGeo, wear(varCache.lidMat));
     lid.position.set(0, 0.18, 0);
     box.add(lid);
     object.add(box);
   } else if (variant === "police" && (id === "sedan" || id === "suv")) {
     const y = id === "suv" ? 1.80 : 1.53;
     const g = new Group(); g.name = "_var_police"; g.position.set(0, y, 0.12);
-    const l = new Mesh(varCache.barGeo, varCache.barR); l.position.x = -0.17;
-    const r = new Mesh(varCache.barGeo, varCache.barB); r.position.x = 0.17;
+    const l = new Mesh(varCache.barGeo, wear(varCache.barR)); l.position.x = -0.17;
+    const r = new Mesh(varCache.barGeo, wear(varCache.barB)); r.position.x = 0.17;
     g.add(l, r);
+    object.add(g);
+  } else if (variant === "police_moto" && (id === "underbone" || id === "scooter")) {
+    const g = new Group(); g.name = "_var_police";
+    const mast = new Mesh(varCache.motoMastGeo, wear(varCache.motoMastMat));
+    mast.position.set(0, 0.92, -0.74); mast.castShadow = true;
+    const l = new Mesh(varCache.motoBarGeo, wear(varCache.barR));
+    l.position.set(-0.075, 1.12, -0.74);
+    const r = new Mesh(varCache.motoBarGeo, wear(varCache.barB));
+    r.position.set(0.075, 1.12, -0.74);
+    const fl = new Mesh(varCache.motoFrontGeo, wear(varCache.barR));
+    fl.position.set(-0.09, 0.78, 0.56);
+    const fr = new Mesh(varCache.motoFrontGeo, wear(varCache.barB));
+    fr.position.set(0.09, 0.78, 0.56);
+    g.add(mast, l, r, fl, fr);
     object.add(g);
   }
 }
@@ -864,12 +979,23 @@ function attachVehicleVariant(object, id, variant) {
 export function vehicle(id, o = {}) {
   if (!L) return null;
   const spec = L.m.vehicles[id], object = L.vehicles.get(id).clone(true), paint = o.paint || spec.paint;
+  const gw = wear(L.glass, L.quality === "real");
   object.traverse((n) => {
     if (!n.isMesh) return;
     if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
-    n.material = /_glass$/.test(n.name) ? L.glass : L.veh;
+    n.material = /_glass$/.test(n.name) ? gw : L.veh;
   });
   attachVehicleVariant(object, id, o.variant);
+  const isPolice = o.variant === "police" || o.variant === "police_moto";
+  let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
+  const syncBeacon = () => {
+    if (!isPolice) return 0;
+    const on = beaconActive || NIGHT.uLamps.value > 0.05;
+    const phase = on ? (Math.sin(beaconTime * 14.0) >= 0 ? 1 : -1) : 0;
+    object.traverse((n) => { if (n.isMesh) n.userData.policeBeacon = phase; });
+    return phase;
+  };
+  if (isPolice) syncBeacon();
   const get = (k) => object.getObjectByName(`${id}_${k}`);
   const steer = spec.steer ? get("steer") : null, steering = spec.steering ? get("steering") : null;
   const wheels = spec.wheels.map((w) => {
@@ -879,8 +1005,13 @@ export function vehicle(id, o = {}) {
   });
   const seats = {};
   for (const k in spec.anchors) seats[k] = get(k);
-  return {
+  const v = {
     object, spec, wheels, steer, steering, seats, watercraft: !!spec.watercraft,
+    setBeacon(on = true, t = null) {
+      beaconActive = !!on;
+      if (t != null) beaconTime = t;
+      return syncBeacon();
+    },
     update(dt, speed = 0, steerAngle = 0) {
       for (const w of wheels) {
         w.spin = (w.spin + (speed * dt) / w.r) % (Math.PI * 2);
@@ -889,9 +1020,15 @@ export function vehicle(id, o = {}) {
       }
       if (steer) steer.rotation.y = steerAngle;
       if (steering) steering.rotation.z = -steerAngle * 3;
+      if (isPolice) {
+        beaconTime += dt;
+        syncBeacon();
+      }
     },
-    dispose() { object.removeFromParent(); },
+    dispose() { liveVehicles.delete(v); object.removeFromParent(); },
   };
+  liveVehicles.add(v);
+  return v;
 }
 
 /** Put a character on a vehicle seat ("seat" = the rider / driver, "seat2" = the passenger) and play its pose. */

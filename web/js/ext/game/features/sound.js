@@ -11,6 +11,20 @@ import { KINDS as VKINDS } from "../drive/vehicle.js";
 const EMPTY_ARR = [];
 const STORE_KEY = "vnciv-game-sound";
 const MAX_EMIT = 6;
+const SOUTH_STATES = new Set(["HCM", "DNI", "TNI", "VLO", "CTH", "AGI", "DTH", "CMA", "BDU", "BRI", "BLI", "BTR", "KGI", "LAN", "STG", "TVI", "HGI"]);
+const CENTRAL_STATES = new Set(["DNA", "HUE", "QTR", "QNG", "KHO", "GLA", "DLA", "LDO", "HTI", "NAN", "THO", "QBI", "QNA", "BDI", "PYE", "NTH", "BTH", "KTU", "DNO"]);
+const NORTH_STATES = new Set(["HN", "HPH", "QNI", "BNI", "HYE", "NBI", "PTH", "TNG", "TQU", "LCA", "LCH", "SLA", "DBI", "CBA", "LSO"]);
+
+export function regionOf(C) {
+  if (C?.region === "north" || C?.region === "central" || C?.region === "south") return C.region;
+  const abbr = typeof C?.state_abbr === "string" ? C.state_abbr.toUpperCase() : "";
+  if (SOUTH_STATES.has(abbr)) return "south";
+  if (CENTRAL_STATES.has(abbr)) return "central";
+  if (NORTH_STATES.has(abbr)) return "north";
+  const lat = C?.origin?.lat ?? C?.lat;
+  if (Number.isFinite(lat)) return lat >= 19.2 ? "north" : lat >= 12.0 ? "central" : "south";
+  return "north";
+}
 
 const wantsSound = () => { try { return localStorage.getItem(STORE_KEY) !== "off"; } catch { return true; } };
 
@@ -20,9 +34,10 @@ const activeVehScratch = [];
 const nearTrainScratch = [{ id: "", dx: 0, dz: 0, dist: 0, cls: "train", speed: 0, radialV: 0 }];
 const activeTrainScratch = [];
 const stateScratch = {
-  C: null, x: 0, y: 0, yaw: 0, pitch: 0, hour: 12,
+  C: null, x: 0, y: 0, yaw: 0, pitch: 0, hour: 12, region: "north",
   rain: 0, wind: 0, thunder: false, vehicle: "walk", speed: 0,
-  shelter: 0, waterDist: Infinity, nearVehicles: activeVehScratch, nearTrains: activeTrainScratch,
+  shelter: 0, waterDist: Infinity, jam: false, nearPho: false, pursuitSiren: false,
+  nearVehicles: activeVehScratch, nearTrains: activeTrainScratch,
 };
 
 function pushNearest(list, activeLen, maxLen, id, dx, dz, dist, cls, speed, radialV) {
@@ -58,6 +73,7 @@ export function readTelemetry(S) {
   // Nearby vehicles from shared-sim agents (zero allocation)
   const agents = w.agents?.() || S.live?.sim?.agents || EMPTY_ARR;
   let vn = 0;
+  let stoppedNear = 0;
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
     if (!a || (a.alpha != null && a.alpha < 0.3)) continue;
@@ -66,7 +82,10 @@ export function readTelemetry(S) {
     const dist = Math.hypot(dx, dz);
     if (dist > 85) continue;
     const spd = Math.abs(a.v || 0);
-    if (spd < 0.25) continue;
+    if (spd < 0.25) {
+      if (dist <= 55) stoppedNear++;
+      continue;
+    }
     const vx = Math.cos(a.h || 0) * (a.v || 0), vz = -Math.sin(a.h || 0) * (a.v || 0);
     const radialV = dist > 0.1 ? (dx * (vx - pvx) + dz * (vz - pvz)) / dist : 0;
     const cls = a.kind === 0 ? "bike" : a.kind === 2 ? "big" : "car";
@@ -112,6 +131,62 @@ export function readTelemetry(S) {
       }
     }
   }
+  const ld = S.livingData;
+  if (shelter < 0.85 && ld?.shelters?.length) {
+    for (let i = 0; i < ld.shelters.length; i++) {
+      const sh = ld.shelters[i];
+      if (sh && Math.hypot(sh.x - px, sh.y - py) < (sh.r || 2.5)) { shelter = Math.max(shelter, 0.85); break; }
+    }
+  }
+
+  // Phở hub / stall proximity (< 18 m)
+  let distToPho = S.near?.kind === "eat_pho" ? 0 : Infinity;
+  const phoHub = ld?.hubs?.phoShop;
+  if (phoHub) distToPho = Math.min(distToPho, Math.hypot(phoHub.x - px, phoHub.y - py));
+  const stalls = ld?.world?.stalls;
+  if (distToPho >= 18 && stalls?.length) {
+    for (let i = 0; i < stalls.length; i++) {
+      const st = stalls[i];
+      if (st && (st.kind === "pho" || st.id === "hub_pho")) {
+        const d = Math.hypot(st.x - px, st.y - py);
+        if (d < distToPho) distToPho = d;
+      }
+    }
+  }
+
+  // Pursuit siren check (stars >= 3 && closest patrol/pursuit vehicle < 85 m)
+  const stars = ld?.world?.wanted?.stars ?? S.stars ?? 0;
+  let closestVehDist = Infinity;
+  if (stars >= 3) {
+    const scanPursuit = (col) => {
+      if (!col) return;
+      if (Array.isArray(col)) {
+        for (let i = 0; i < col.length; i++) {
+          const u = col[i];
+          if (!u) continue;
+          const d = Math.hypot((u.x ?? 0) - px, (u.y ?? 0) - py);
+          if (d < closestVehDist) closestVehDist = d;
+        }
+      } else if (typeof col.values === "function") {
+        for (const u of col.values()) {
+          if (!u) continue;
+          const d = Math.hypot((u.x ?? 0) - px, (u.y ?? 0) - py);
+          if (d < closestVehDist) closestVehDist = d;
+        }
+      }
+    };
+    scanPursuit(ld?.pursuit?.units);
+    scanPursuit(ld?.pursuitVehs);
+    if (closestVehDist >= 85 && ld?.world?.vehicles?.size) {
+      for (const v of ld.world.vehicles.values()) {
+        if (v && (v.isPolice || v.police || v.pursuit || /^pol/i.test(v.id))) {
+          const d = Math.hypot((v.x ?? 0) - px, (v.y ?? 0) - py);
+          if (d < closestVehDist) closestVehDist = d;
+        }
+      }
+    }
+    if (closestVehDist >= 85 && vn > 0) closestVehDist = nearVehScratch[0].dist;
+  }
 
   const waterH = w.water?.(px, py);
   stateScratch.C = S.C;
@@ -120,13 +195,19 @@ export function readTelemetry(S) {
   stateScratch.yaw = S.yaw || 0;
   stateScratch.pitch = S.pitch || 0;
   stateScratch.hour = S.fixedHour?.() ?? S.hour ?? vnHour(clockNow());
+  stateScratch.region = regionOf(S.C);
   stateScratch.rain = rain;
   stateScratch.wind = wind;
   stateScratch.thunder = rain > 0.75;
-  stateScratch.vehicle = car ? (VKINDS[car.st.kind]?.bike ? "bike" : "car") : S.air ? "air" : S.swim ? "swim" : "walk";
+  stateScratch.vehicle = car
+    ? (VKINDS[car.st.kind]?.watercraft ? "ferry" : VKINDS[car.st.kind]?.bike ? "bike" : "car")
+    : S.air ? "air" : S.swim ? "swim" : "walk";
   stateScratch.speed = car ? Math.abs(car.st.v || 0) : Math.hypot(S.vel?.[0] || 0, S.vel?.[1] || 0);
   stateScratch.shelter = shelter;
   stateScratch.waterDist = waterH != null ? 0 : Infinity;
+  stateScratch.jam = stoppedNear >= 4;
+  stateScratch.nearPho = distToPho < 18;
+  stateScratch.pursuitSiren = stars >= 3 && closestVehDist < 85;
   return stateScratch;
 }
 

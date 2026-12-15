@@ -7,8 +7,8 @@ import { registered } from "./registry.js";
 import { WALK, RUN } from "./live.js";
 import { glide, CAM } from "./logic.js";
 
-// owner 2026-12-08 + R4 spatial audio + living world: registered role-play features
-assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "chat", "fun", "hud", "living", "sound", "tag"]);
+// owner 2026-12-08 + R4 spatial audio + living world + Release 5 Pillars: registered role-play features
+assert.deepEqual(registered("feature").map((f) => f.id).sort(), ["bike", "chat", "coop", "fun", "hud", "jobs", "living", "photo", "play", "sound", "tag"]);
 // the walking pace (owner 2026-12-06: the reference's 4.7 / 9.3 m/s)
 assert.deepEqual([WALK, RUN], [4.7, 9.3]);
 // inertia (logic.js glide): ≥ 95 % of the run in 0.25 s, a stop within 1 m, at 30 fps, 60 fps and a slow 10 fps

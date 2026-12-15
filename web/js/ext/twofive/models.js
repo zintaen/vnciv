@@ -18,6 +18,7 @@ const V_MORE = { bagac: ["veh_bagac_furniture", "veh_bagac"], courier: ["veh_cou
 
 import { PATTERN_NORTH, PATTERN_HIGH, R_MODELS } from "./kinds.js";
 export { patternVariant } from "./kinds.js";
+import { archetypesOf } from "../../core/entities.js";
 
 import { MOTO_M } from "./kinds.js";
 export { MOTO_M };
@@ -97,6 +98,28 @@ export function modelFor(sheet, kind, v = 0) {
 /** The sticker art fills its cell with a bold outline and sturdy proportions; a model of the same height reads smaller.
  *  These factors (measured against the sheets at close zoom) give the model the sticker's on-screen size. */
 export const BOOST = { m: 1.6, moto: 1.35, len: 1.15, h: 1, dim: 1 };
+
+let lodMap = null, lodAt = -1e9;
+/** Sync far-LOD height scales (`visual.scale.lod_k`) from registered `"person"` catalog archetypes. */
+export function syncPersonScales(rows = archetypesOf("person")) {
+  lodMap = new Map();
+  for (const a of rows) {
+    const v = a.visual, k = v?.scale?.lod_k;
+    if (!(k > 0)) continue;
+    for (const n of [v.lod_far, v.model].flat()) if (n) lodMap.set(n, k);
+    if (!v.lod_far && v.chars) lodMap.set(`char_${v.chars}`, k);
+  }
+  lodAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+  return lodMap;
+}
+/** Far-LOD height scale (`visual.scale.lod_k ?? 1`) for a person asset so its modelled height matches `true_m[1]`. */
+export function personLodK(asset) {
+  const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+  if (!lodMap || (!lodMap.size && now - lodAt > 50) || now - lodAt > 2000) syncPersonScales();
+  return lodMap.get(asset) ?? 1;
+}
+/** Per-model scale multiplier (`lod_k` for `unit === "m"` person figures, 1 otherwise). */
+export const figScale = (m) => (m?.unit === "m" ? personLodK(m.asset) : 1);
 
 /** Model metres per sheet unit: what one `unit` of the sticker call is in the model's own metres. size = kit.json
  *  size [x, y, z] (m). */

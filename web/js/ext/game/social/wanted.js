@@ -134,6 +134,8 @@ export function stepWanted(w, {
   return ev;
 }
 
+export const VEHICLE_PURSUIT_MIN_STARS = 3;
+
 /** Return desired Vietnamese law-enforcement units per star level. */
 export function desiredResponderPlan(stars) {
   switch (stars | 0) {
@@ -143,4 +145,18 @@ export function desiredResponderPlan(stars) {
     case 4: return { foot: 2, moto: 3, patrol_car: 3, label: "Nhiều tổ tuần tra phối hợp" };
     default: return { foot: 0, moto: 0, patrol_car: 0, label: "" };
   }
+}
+
+/** Return active 3-4 star pursuit vehicle counts mapped to vehicle variant roles (`police_moto`, `police_truck`). */
+export function pursuitVehicleCounts(stars) {
+  const s = Math.min(4, Math.max(0, stars | 0));
+  if (s < VEHICLE_PURSUIT_MIN_STARS) {
+    return { police_moto: 0, police_truck: 0, total: 0 };
+  }
+  const plan = desiredResponderPlan(s);
+  return {
+    police_moto: plan.moto,
+    police_truck: plan.patrol_car,
+    total: plan.moto + plan.patrol_car,
+  };
 }

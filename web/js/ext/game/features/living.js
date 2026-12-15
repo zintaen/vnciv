@@ -4,19 +4,22 @@
 import { t } from "../../../i18n.js";
 import { register } from "../registry.js";
 import { addKey, keyOf } from "../keys.js";
-import { decodeLook } from "../logic.js";
+import { decodeLook, encodeLook } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
 import { VEHICLE_SPECS, isHumanPowered } from "../drive/specs.js";
 import { DMG_STAGE } from "../drive/damage.js";
 import { applyDamage, startMelee, createVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
 import { createSocialWorld, syncBubble, triggerPlayerMelee, stepSocialWorld, registerEjectedDriver } from "../social/bubble.js";
+import { nearestRoadPoint } from "../social/pursuit.js";
 import { resolveCityHubs, createCityHubs3d } from "../social/hubs3d.js";
+import { openFoodShopDialog, openRepairShopDialog, openTailorShopDialog, openPoliceFineDialog } from "../economy.js";
 import { recordSocialAction } from "../social/reputation.js";
 import { evaluateNpcDecision, attemptVehicleHijack } from "../social/brain.js";
 import { STIMULI } from "../social/stimulus.js";
 import { addOffense } from "../social/wanted.js";
 import { pickChatter } from "../social/chatter.js";
+import { computeSeat2World } from "../coop.js";
 import * as net from "../net.js";
 
 const G_ACT = () => t("Actions");
@@ -51,6 +54,8 @@ function buildShelters(hubs, world) {
   if (hubs?.hospital) out.push({ x: hubs.hospital.x, y: hubs.hospital.y, r: 3.2 });
   if (hubs?.station) out.push({ x: hubs.station.x, y: hubs.station.y, r: 3.0 });
   if (hubs?.phoShop) out.push({ x: hubs.phoShop.x, y: hubs.phoShop.y, r: 3.2 });
+  if (hubs?.repairShop) out.push({ x: hubs.repairShop.x, y: hubs.repairShop.y, r: 3.2 });
+  if (hubs?.tailorShop) out.push({ x: hubs.tailorShop.x, y: hubs.tailorShop.y, r: 3.0 });
   const kh = world?.kitHouses;
   if (kh?.length) {
     const stride = Math.max(1, Math.floor(kh.length / 36));
@@ -66,19 +71,35 @@ function buildShelters(hubs, world) {
   return out;
 }
 
-function doEatPho(S, stallPos = null) {
+function doEatPho(S, stallPos = null, isHub = false) {
   const d = S.livingData;
   if (!d || S.live?.car) return;
+  const finishMeal = (res = null) => {
+    const now = Date.now();
+    d.eatLeftMs = isHub ? 2800 : 1200;
+    d.eatUntil = now + d.eatLeftMs;
+    d.eatStool = !!isHub;
+    d.eatGesture = res?.item?.id === "ca_phe_sua" || res?.item?.id === "tra_da" ? "sip_tea" : "eat_meal";
+    if (isHub && d.hubs?.phoShop?.stool) {
+      const st = d.hubs.phoShop.stool;
+      S.px = st.x; S.py = st.y;
+      S.ph = S.face = st.yaw;
+    }
+    recordSocialAction(d.world.reputation, "eat_stall", now);
+    S.sound?.cue?.("eat");
+    const tx = stallPos?.x ?? d.hubs?.phoShop?.x ?? S.px;
+    const ty = stallPos?.y ?? d.hubs?.phoShop?.y ?? S.py;
+    const line = pickChatter("eat_stall", { region: d.region }, now);
+    if (line && d.fx) d.fx.spawnChatter("pho_vendor", tx, S.world.surface(tx, ty) + 0.4, -ty, line, 2.8);
+  };
+  if (isHub) {
+    openFoodShopDialog(S, { vitals: d.vitals, onBought: (res) => finishMeal(res) });
+    return;
+  }
   const now = Date.now();
   d.vitals.hp = Math.min(d.vitals.maxHp, d.vitals.hp + 45);
   d.vitals.stamina = Math.min(d.vitals.maxStamina, d.vitals.stamina + 60);
-  d.eatUntil = now + 1100;
-  recordSocialAction(d.world.reputation, "eat_stall", now);
-  S.sound?.cue?.("eat");
-  const tx = stallPos?.x ?? d.hubs?.phoShop?.x ?? S.px;
-  const ty = stallPos?.y ?? d.hubs?.phoShop?.y ?? S.py;
-  const line = pickChatter("eat_stall", { region: d.region }, now);
-  if (line && d.fx) d.fx.spawnChatter("pho_vendor", tx, S.world.surface(tx, ty) + 0.4, -ty, line, 2.8);
+  finishMeal();
   S.toast(t("Hot phở & iced tea: energy restored!"));
 }
 
@@ -100,18 +121,56 @@ function doClinicHeal(S) {
 
 function doStationApology(S) {
   const d = S.livingData;
-  if (!d || d.world.wanted.stars !== 1) return;
-  const now = Date.now();
-  d.lastApologyAt = now;
-  d.world.wanted.stars = 0;
-  d.world.wanted.heat = 0;
-  d.world.wanted.evadeMsLeft = 0;
-  recordSocialAction(d.world.reputation, "station_apology", now);
-  S.sound?.cue?.("whistle");
-  const st = d.hubs?.station;
-  const line = pickChatter("station_apology", { region: d.region }, now);
-  if (st && line && d.fx) d.fx.spawnChatter("station_duty", st.x, S.world.surface(st.x, st.y) + 0.4, -st.y, line, 3.0);
-  S.toast(t("Friendly apology accepted — enjoyed iced tea at the ward station!"));
+  if (!d || d.world.wanted.stars < 1) return;
+  openPoliceFineDialog(S, {
+    wanted: d.world.wanted,
+    freeWarningUsed: !!d.freeWarningUsed,
+    onCleared: (res) => {
+      const now = Date.now();
+      if (res.warned) d.freeWarningUsed = true;
+      d.lastApologyAt = now;
+      recordSocialAction(d.world.reputation, "station_apology", now);
+      S.sound?.cue?.("whistle");
+      const st = d.hubs?.station;
+      const line = pickChatter("station_apology", { region: d.region }, now);
+      if (st && line && d.fx) d.fx.spawnChatter("station_duty", st.x, S.world.surface(st.x, st.y) + 0.4, -st.y, line, 3.0);
+    },
+  });
+}
+
+function doRepairShop(S) {
+  const d = S.livingData;
+  if (!d) return;
+  let target = S.live?.car || null;
+  if (!target) {
+    const near = S.live?.nearAnyVehicle?.(S.px, S.py, 7.0, S.ph);
+    if (near?.kind === "parked") target = near.item;
+  }
+  openRepairShopDialog(S, {
+    car: target,
+    onRepaired: () => { S.sound?.cue?.("bike_bell"); },
+    onRepainted: (res) => {
+      if (S.live?.car === target) S.live.repaintCar?.(res.color);
+      S.sound?.cue?.("ui");
+    },
+  });
+}
+
+function doTailorShop(S) {
+  openTailorShopDialog(S, {
+    onEquip: (item) => {
+      if (!item || !S.save?.char) return;
+      const lk = decodeLook(S.lookCode());
+      if (item.kind === "outfit" && item.lookOutfit != null) lk.outfit = item.lookOutfit;
+      if (item.kind === "hat" && item.lookHat != null) lk.hat = item.lookHat;
+      const nextCode = encodeLook(lk);
+      S.gs.dispatch({ t: "char", char: { ...S.save.char, look: nextCode } });
+      S.setLook(nextCode);
+      S.room?.rehello?.();
+      if (S.player) net.auth("profile", { name: S.save.char.name, home: S.save.char.home, look: nextCode });
+      S.sound?.cue?.("ui");
+    },
+  });
 }
 
 function doHailXeOm(S, npc) {
@@ -483,7 +542,7 @@ function onEntered(S) {
     const hubs = resolveCityHubs(S);
     const hospitalPos = hubs.hospital;
     const stationPos = hubs.station;
-    const world = createSocialWorld({ region, hospitalPos, stationPos });
+    const world = createSocialWorld({ region, hospitalPos, stationPos, graph: S.live?.graph || null });
     world.stalls = findStalls(S.world);
     if (hubs.phoShop) world.stalls.unshift({ id: "hub_pho", kind: "pho", x: hubs.phoShop.x, y: hubs.phoShop.y });
 
@@ -506,6 +565,12 @@ function onEntered(S) {
       pedalTapPulse: false,
       lastPedalUpAt: 0,
       eatUntil: 0,
+      eatLeftMs: 0,
+      eatStool: false,
+      eatGesture: "eat_meal",
+      freeWarningUsed: false,
+      pursuitVehs: [],
+      pursuitSiren: world.pursuit.siren,
       punchUntil: 0,
       punchDuration: 380,
       punchElapsed: 0,
@@ -736,11 +801,17 @@ function onLivingMove(S, dt) {
     }
     if (d.ridingPeerId) {
       const peer = S.peers?.get(d.ridingPeerId);
-      if (!peer || !peer.g?.visible) {
+      if (!peer || !peer.g?.visible || !peer.veh) {
         d.ridingPeerId = null;
+        S.room?.send?.(net.netRideLeave());
         return undefined;
       }
-      return { x: peer.cx - Math.sin(peer.r) * 0.55, y: peer.cy + Math.cos(peer.r) * 0.55, yaw: peer.r, speed: 0 };
+      const dx = Number.isFinite(peer.cx) ? peer.cx : (peer.x || 0);
+      const dy = Number.isFinite(peer.cy) ? peer.cy : (peer.y || 0);
+      const s2 = computeSeat2World({ x: dx, y: dy, z: Number.isFinite(peer.cz) ? peer.cz : 0, r: peer.r || 0 }, peer.veh);
+      const pg = S.world?.surface?.(dx, dy) ?? 0;
+      const pg2 = S.world?.surface?.(s2.x, s2.y) ?? pg;
+      return { x: s2.x, y: s2.y, z: pg - pg2 + s2.z, yaw: s2.yaw, speed: 0, clip: s2.clip };
     }
     if (d.playerRagdoll?.active) {
       const b = d.playerRagdoll;
@@ -838,14 +909,34 @@ function onFrame(S, dt) {
     }
 
     // 3. Step social bubble + handle revival / busted / healing / chatter events + clinic proximity heal
+    if (!d.world.roadGraph && S.live?.graph) d.world.roadGraph = S.live.graph;
     const fw = freshWeather(S.clock?.weather);
     const rain = S.world.weather?.()?.rain ?? (fw ? rainLevel(fw.mm) : 0);
     const speed = car ? Math.abs(car.st.v || 0) : Math.hypot(S.vel?.[0] || 0, S.vel?.[1] || 0);
+    if (d.eatLeftMs > 0 || d.eatStool || d.eatUntil > 0) {
+      if (car || speed > 0.35) {
+        d.eatLeftMs = 0;
+        d.eatUntil = 0;
+        d.eatStool = false;
+      } else if (d.eatLeftMs > 0) {
+        d.eatLeftMs = Math.max(0, d.eatLeftMs - dt * 1000);
+        if (d.eatLeftMs <= 0) {
+          d.eatUntil = 0;
+          d.eatStool = false;
+        }
+      } else if (now >= d.eatUntil) {
+        d.eatUntil = 0;
+        d.eatStool = false;
+      }
+    }
     const playerAttacking = !!(d.punchActive || d.punchUntil > now);
+    const roadNear = d.world.roadGraph ? (x, y, maxD) => nearestRoadPoint(d.world.roadGraph, x, y, maxD) : null;
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals,
-    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit });
+    }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, solid: S.world?.solid, roadNear });
     d.switchedVehicle = false;
+    d.pursuitVehs = d.world.pursuit?.units?.size ? [...d.world.pursuit.units.values()] : [];
+    d.pursuitSiren = d.world.pursuit?.siren || d.pursuitSiren;
 
     if (d.vitals.state === "ok" && !car && d.hubs?.hospital) {
       const dHosp = Math.hypot(d.hubs.hospital.x - S.px, d.hubs.hospital.y - S.py);
@@ -973,6 +1064,7 @@ function onFrame(S, dt) {
       else if (act === "gawk_crowd" && spd < 0.2) npcAction = "gawk_crowd";
       else if (act === "morning_exercise" && spd < 0.25) npcAction = "morning_exercise";
       else if (npc.profile?.isOfficer && d.world.wanted.stars > 0 && !punchT && !isDown) npcAction = spd < 0.8 ? "police_halt" : "police_chase";
+      else if (npc.npcAction) npcAction = npc.npcAction;
 
       const living = {
         punchT,
@@ -984,6 +1076,8 @@ function onFrame(S, dt) {
         getupT,
         dizzy: (npc.vitals.dizzyMs || 0) > 0,
         npcAction,
+        stoolGesture: npc.stoolGesture || null,
+        chatPhase: npc.chatPhase || 0,
         speed: spd,
       };
       const clip = (isDown || isGetup) ? "idle" : (act === "chat_peer" && spd < 0.15) ? "talk" : null;
@@ -1007,7 +1101,7 @@ function onFrame(S, dt) {
           living,
         });
       } else {
-        const activeOverride = npc.vitals.state !== "ok" || (act && act !== "routine") || npc.attack || hitT > 0 || getupT > 0;
+        const activeOverride = npc.vitals.state !== "ok" || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0;
         if (activeOverride) {
           d.npcOverrides.set(npc.id, {
             x: npc.x, y: npc.y, z: ragZ, yaw: npc.yaw, speed: spd, clip, priority: true, baton, living,
@@ -1090,7 +1184,8 @@ function onFrame(S, dt) {
       getupT: pGetupT,
       ragdollRoll: d.playerRagdoll?.roll || 0,
       dizzy: (d.vitals.dizzyMs || 0) > 0,
-      npcAction: (!car && d.eatUntil > now) ? "eat_meal" : null,
+      npcAction: (!car && (d.eatLeftMs > 0 || d.eatUntil > now)) ? (d.eatStool ? "sit_stool" : "eat_meal") : null,
+      stoolGesture: (!car && (d.eatLeftMs > 0 || d.eatUntil > now)) ? (d.eatGesture || "eat_meal") : null,
     };
 
     // 8. Push state to HUD bars
@@ -1127,6 +1222,10 @@ function onNear(S, best) {
     }
     if (S.live?.car) {
       const fast = Math.abs(S.live.car.st.v || 0) > 1.2;
+      const rs = d.hubs?.repairShop;
+      if (!fast && rs && Math.hypot(rs.x - S.px, rs.y - S.py) <= 5.5) {
+        return { kind: "repair_shop", key: "use", prompt: t("Sidewalk Repair & Paint Shop"), use: () => doRepairShop(S) };
+      }
       const isBoat = !!VEHICLE_SPECS[S.live.car.st.kind]?.watercraft;
       return {
         kind: "getoff",
@@ -1152,11 +1251,23 @@ function onNear(S, best) {
     if (!hasCloseTraffic) {
       const ps = d.hubs?.phoShop;
       if (ps && Math.hypot(ps.x - S.px, ps.y - S.py) <= 4.2) {
-        return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, ps) };
+        return { kind: "eat_pho", key: "use", prompt: t("Phở & Iced Coffee Stall"), use: () => doEatPho(S, ps, true) };
+      }
+      const rs = d.hubs?.repairShop;
+      if (rs && Math.hypot(rs.x - S.px, rs.y - S.py) <= 4.5) {
+        return { kind: "repair_shop", key: "use", prompt: t("Sidewalk Repair & Paint Shop"), use: () => doRepairShop(S) };
+      }
+      const ts = d.hubs?.tailorShop;
+      if (ts && Math.hypot(ts.x - S.px, ts.y - S.py) <= 4.5) {
+        return { kind: "tailor_shop", key: "use", prompt: t("Tailor & Outfit Shop"), use: () => doTailorShop(S) };
+      }
+      const cs = d.hubs?.cycloStand;
+      if (cs && Math.hypot(cs.x - S.px, cs.y - S.py) <= 4.0 && S.openJobs) {
+        return { kind: "cyclo_stand", key: "use", prompt: t("Street Mini-Jobs"), use: () => S.openJobs() };
       }
       for (const st of d.world.stalls || []) {
         if (Math.hypot(st.x - S.px, st.y - S.py) <= 2.6) {
-          return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, st) };
+          return { kind: "eat_pho", key: "use", prompt: t("Eat phở & iced tea"), use: () => doEatPho(S, st, false) };
         }
       }
       const hosp = d.hubs?.hospital;
@@ -1164,8 +1275,8 @@ function onNear(S, best) {
         return { kind: "clinic_heal", key: "use", prompt: t("Rest at Clinic 115"), use: () => doClinicHeal(S) };
       }
       const stat = d.hubs?.station;
-      if (stat && Math.hypot(stat.x - S.px, stat.y - S.py) <= 4.2 && d.world.wanted.stars === 1) {
-        return { kind: "station_apology", key: "use", prompt: t("Apologize at ward station"), use: () => doStationApology(S) };
+      if (stat && Math.hypot(stat.x - S.px, stat.y - S.py) <= 4.5 && d.world.wanted.stars >= 1) {
+        return { kind: "station_apology", key: "use", prompt: t("Ward Police Station"), use: () => doStationApology(S) };
       }
     }
     if (cand) {

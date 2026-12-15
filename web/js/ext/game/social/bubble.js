@@ -7,11 +7,11 @@ import { deriveSocialProfile } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
 import { pickChatter } from "./chatter.js";
 import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES, BATON_MOVE } from "./combat.js";
-import { createWantedState, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
+import { createWantedState, clearWanted, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
 import { evaluateNpcDecision } from "./brain.js";
 import { createReputationState, recordSocialAction } from "./reputation.js";
 import {
-  createPursuitState, stepPursuit, getPursuitRenderList, nearestRoadPoint,
+  createPursuitState, stepPursuit, getPursuitRenderList, nearestRoadPoint, computeSirenState, computeBeaconState,
 } from "./pursuit.js";
 import { createEmsState, stepEms, getEmsVehicles, getEmsSirenState } from "./ems.js";
 export { getEmsVehicles, getEmsSirenState };
@@ -546,7 +546,26 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     const rev = reviveAtHospital(player.vitals, world.hospitalPos, now);
     player.x = rev.x;
     player.y = rev.y;
-    events.push({ type: "revive", ...rev });
+    clearWanted(world.wanted);
+    if (world.pursuit) {
+      world.pursuit.units?.clear?.();
+      world.pursuit.siren = computeSirenState([], player, 0);
+      world.pursuit.beacon = computeBeaconState(now, false);
+      world.pursuitSiren = world.pursuit.siren;
+    }
+    for (const [id, n] of world.npcs) {
+      if (n.dispatchedOfficer || n.pursuitUnitId) {
+        world.npcs.delete(id);
+        continue;
+      }
+      n.attack = null;
+      n.pullingPlayer = null;
+      if (n.npcAction === "pull_door") n.npcAction = null;
+      if (n.intent && (n.intent.action === "fight_back" || n.intent.action === "chase_carjacker")) {
+        n.intent = null;
+      }
+    }
+    events.push({ type: "revive", ...rev, wantedCleared: true });
   } else if (player.vitals.state === "ok" && (player.speed || 0) < 0.8) {
     for (const stall of world.stalls) {
       if (Math.hypot(stall.x - player.x, stall.y - player.y) <= 2.6 && (player.vitals.hp < player.vitals.maxHp || player.vitals.stamina < player.vitals.maxStamina)) {
@@ -735,8 +754,75 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
     const canAct = npc.vitals.state === "ok" && !world.ragdolls.has(npc.id);
     if (!canAct) {
       npc.attack = null;
+      npc.pullingPlayer = null;
+      if (npc.npcAction === "pull_door") npc.npcAction = null;
       npc.actualSpeed = 0;
       continue;
+    }
+
+    const inEnclosedCar = !!(player.vehicleEnclosed || player.vehicleKind === "sedan" || player.vehicleKind === "suv" || player.vehicleKind === "bus");
+    if (inEnclosedCar) {
+      npc.attack = null;
+      const distP = Math.hypot(player.x - npc.x, player.y - npc.y);
+      const combatPlayer = (intent.action === "fight_back" || intent.action === "chase_carjacker") && intent.targetId === player.id;
+      if (npc.pullingPlayer) {
+        if (distP > 3.6 || Math.abs(player.speed || 0) > 3.6 || !combatPlayer) {
+          npc.pullingPlayer = null;
+          if (npc.npcAction === "pull_door") npc.npcAction = null;
+        } else {
+          npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
+          npc.npcAction = "pull_door";
+          npc.actualSpeed = 0;
+          if (now - npc.pullingPlayer.startedAt >= npc.pullingPlayer.durationMs) {
+            npc.pullingPlayer = null;
+            npc.npcAction = null;
+            npc.lastAttackAt = now;
+            events.push({
+              type: "player_yanked_from_car",
+              npcId: npc.id,
+              isOfficer: !!npc.profile?.isOfficer,
+              vehId: player.vehicleId || null,
+              x: npc.x,
+              y: npc.y,
+            });
+          }
+        }
+      } else if (combatPlayer) {
+        const anotherPulling = activeNpcs.some((o) => o !== npc && o.pullingPlayer);
+        if (!anotherPulling && distP <= 2.95 && Math.abs(player.speed || 0) <= 3.2 && now - (npc.lastPullAt || -Infinity) >= 1600) {
+          npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
+          npc.pullingPlayer = { startedAt: now, durationMs: 720 };
+          npc.lastPullAt = now;
+          npc.npcAction = "pull_door";
+          npc.actualSpeed = 0;
+          events.push({
+            type: "npc_pull_car_start",
+            npcId: npc.id,
+            isOfficer: !!npc.profile?.isOfficer,
+            vehId: player.vehicleId || null,
+            x: npc.x,
+            y: npc.y,
+          });
+          events.push({
+            type: "chatter",
+            npcId: npc.id,
+            x: npc.x,
+            y: npc.y,
+            text: npc.profile?.isOfficer ? "Xuống xe ngay!" : "Mở cửa ra!",
+          });
+        } else if (distP > 1.85) {
+          const speed = npc.profile?.isOfficer ? 4.5 : 3.8;
+          moveNpcAvoidingWalls(npc, player.x - npc.x, player.y - npc.y, speed, dt, env);
+        } else {
+          npc.yaw = Math.atan2(player.y - npc.y, player.x - npc.x) + Math.PI / 2;
+          npc.actualSpeed = 0;
+        }
+      }
+      npc._x0 = x0; npc._y0 = y0;
+      continue;
+    } else if (npc.pullingPlayer) {
+      npc.pullingPlayer = null;
+      if (npc.npcAction === "pull_door") npc.npcAction = null;
     }
 
     // Telegraphed GTA melee attack state machine (windup -> timed hit -> recover)

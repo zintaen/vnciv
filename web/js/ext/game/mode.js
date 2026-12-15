@@ -159,8 +159,8 @@ class Session {
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
-    // the atlas under the layer: out of reach (Tab, a screen reader, a click during a trip's flight) until exit()
-    this.inert = [...document.body.children].filter((n) => n !== el && !n.inert);
+    // the atlas under the layer (skipped on standalone `/travel`): out of reach until exit()
+    this.inert = this.opts.standalone ? [] : [...document.body.children].filter((n) => n !== el && !n.inert);
     for (const n of this.inert) n.inert = true;
     this.$ = (s) => el.querySelector(s);
     this.canvas = this.$(".gm-c");
@@ -183,11 +183,12 @@ class Session {
     this.app.twofive?.releaseSprites?.();
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
-    // The browser's Back acts as Esc instead of leaving the atlas: an entry of our own (same URL)
-    // The entry carries game=<city> (a link to it opens the mode there); a link that came with game= is first put back
-    // without it, so Back from the game lands on the atlas the link showed.
+    // The browser's Back acts as Esc instead of leaving the atlas on the overlay; standalone `/travel` keeps normal browser Back to `/`.
     const link = this.opts.city || L.hashCity(location.hash);
-    if (!EMBED) try {
+    if (!EMBED && this.opts.standalone) try {
+      history.replaceState(history.state, "", this.url(link));
+    } catch { /* sandboxed */ }
+    else if (!EMBED) try {
       if (L.hashCity(location.hash)) history.replaceState(history.state, "", this.url(null));
       history.pushState({ gm: 1 }, "", this.url(link));
       this.guard = true;
@@ -713,6 +714,14 @@ class Session {
       this.sink = (this.sink || 0) + ((this.swim ? 1 : 0) - (this.sink || 0)) * (1 - Math.exp(-dt / SWIM_EASE));
       if (this.sink < 1e-3) this.sink = 0; else g += (this.wl - SWIM_D - g) * this.sink;
       moved = dt > 0 ? Math.hypot(this.px - fx0, this.py - fy0) / dt : 0; // (against a wall: the feet stop with the body)
+      if (this.swim && !this._wasSwim) { this.world?.splash?.(this.px, this.py, 1.35); this._swimRipT = 0; }
+      else if (!this.swim && this._wasSwim) { this.world?.splash?.(this.px, this.py, 0.85); this._swimRipT = 0; }
+      this._wasSwim = this.swim;
+      if (this.swim) {
+        this._swimRipT = (this._swimRipT || 0) + dt;
+        if (moved > 0.35 && this._swimRipT >= 0.42) { this.world?.splash?.(this.px, this.py, 0.72); this._swimRipT = 0; }
+        else if (this._swimRipT >= 1.15) { this.world?.splash?.(this.px, this.py, 0.35); this._swimRipT = 0; }
+      }
       this.me.position.set(this.px, g, -this.py);
       this.face = L.turnFace(this.face ?? this.ph, this.ph, pace[run ? 1 : 0], dt); // (the figure turns toward the heading at a capped rate)
       this.me.rotation.y = Math.PI - this.face;
@@ -1273,6 +1282,9 @@ class Session {
     document.removeEventListener("visibilitychange", this.onVis); removeEventListener("resize", this.onResize);
     if (this.save.char) this.keepPos();
     const app = this.app;
+    const standaloneDest = this.opts.standalone
+      ? (this.C ? (() => { const [x, y] = L.toMap(this.C, this.px, this.py); return `/#at=${Math.round(x * 10) / 10},${Math.round(y * 10) / 10},6`; })() : "/")
+      : null;
     const place = () => { // back to the atlas over the spot where the player stood
       if (!this.C) return;
       const [x, y] = L.toMap(this.C, this.px, this.py);
@@ -1280,8 +1292,10 @@ class Session {
       app.markMoved?.();
     };
     removeEventListener("popstate", this.onPop);
-    // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
-    if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
+    // left by the button or Esc: drop our history entry first on overlay; standalone `/travel` navigates back to `/` after cleanup
+    if (!standaloneDest) {
+      if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
+    }
     this.live?.drop(); this.hooks("exit"); // (features: chat.js, tag.js, hud.js)
     this.stream?.dispose(); this.stream = null;
     const rr = this.world?.renderer || this.renderer;
@@ -1292,8 +1306,9 @@ class Session {
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();
-    document.getElementById("btn-game")?.focus?.();
     if (window.__game === this) window.__game = null;
+    if (standaloneDest) { location.assign(standaloneDest); return; }
+    document.getElementById("btn-game")?.focus?.();
   }
 }
 

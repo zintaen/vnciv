@@ -952,11 +952,14 @@ class Dresser:
 
     def face(self):
         """The face tier's mesh: the head skin (2 rings past the cut, drawn over LOD0's edge), denser, with head UVs
-        (cylindrical round the head, aligned on the eyes: tex/face_*.webp), lids included."""
+        (cylindrical round the head, aligned on the eyes: tex/face_*.webp), lids included. Excludes eroded covered scalp."""
         B, V = self.B, self.V
-        region = self.head_cut()
+        cut = self.head_cut()
+        region = cut.copy()
         for _ in range(2):
             region = region | np.array([any(region[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody
+        smask, *_ = self.scalp(front=0.012, nape=0.0, sides=0.03)
+        region = region & ~erode(smask, B.nbr, 4)
         ids, F = _sub(region, B.body_faces)
         P = V[ids]
         aged = np.full(len(ids), 4 if getattr(self, "aged", False) else 0)  # (fab 4: the face tier's wrinkles)
@@ -967,7 +970,7 @@ class Dresser:
             W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
             pieces.append(Piece("lids", LV, LF, self.skin_colors(ls) * 0.92, np.full(len(LV), 3), W, ratio=1.0, mat=1, src=ls))
         eye = V[B.eye_obj[1]]
-        zc = (V[region, 2].max() + V[region, 2].min()) / 2
+        zc = (V[cut, 2].max() + V[cut, 2].min()) / 2
         ey = eye[:, 1].mean()
         for p in pieces:  # head UVs: u by angle round the head (±1.9 rad over 0..1), v by height from the eyes
             p.FU = [tuple((float(np.clip(0.5 + np.arctan2(p.V[i][0], p.V[i][2] - zc) / 3.8, 0, 1)),

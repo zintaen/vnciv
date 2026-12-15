@@ -147,7 +147,7 @@ async function scene(C0, core) {
   out.props.water -= f.lamps.filter(([x, y]) => sp.wet(x, y)).length; // (lamps light bridges)
   // feet: every placed agent on the surface the 3D draws (world.js ground0 for the terrain, as the scene does)
   const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0, zb = ter?.z?.length ? Math.min(...ter.z) : 0;
-  const fk = feetChecker(rows, { ground: relief > 15 ? (x, y) => terrainAt(ter, half, x, y) - zb : () => 0, drawn: (c) => c <= 5, polys: [[C.parks, 0.05], [C.land, 0.16]], half });
+  const fk = feetChecker(rows, { ground: relief > 15 ? (x, y) => terrainAt(ter, half, x, y) - zb : () => 0, drawn: (c) => c <= 6, polys: [[C.parks, 0.05], [C.land, 0.16]], half });
   // one piece of ground, one thing: trunks, posts, the shops' front things, market stalls and parked vehicles (catalog
   // bodies) never reach into each other (world/place.js occupancy is what the placement asks; this counts independently)
   const bodies = [...f.trees.map(([x, y], i) => [x, y, TRUNK_R, `t${i}`, "trunk"]), ...f.poles.map(([x, y], i) => [x, y, POST_R, `p${i}`, "pole"]), ...f.lamps.map(([x, y], i) => [x, y, POST_R, `l${i}`, "lamp"]),

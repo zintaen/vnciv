@@ -2,8 +2,8 @@
 // 4-stage vehicle smoke/fire/explosion blasts, and police pursuit beacons.
 // Pure Three.js + Canvas sprites; cleanly disposed on scene exit.
 import {
-  BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
-  IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshLambertMaterial, RingGeometry, SphereGeometry, Sprite,
+  AdditiveBlending, BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group,
+  Mesh, MeshBasicMaterial, MeshLambertMaterial, NormalBlending, RingGeometry, SphereGeometry, Sprite,
   SpriteMaterial, SRGBColorSpace,
 } from "../../../vendor/three/three.module.js";
 
@@ -103,12 +103,38 @@ function makeGlowDotTexture(innerRgb, midRgba) {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
   const ctx = c.getContext("2d");
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
-  g.addColorStop(0, innerRgb);
-  g.addColorStop(0.35, midRgba);
-  g.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+  if (ctx && typeof ctx.createRadialGradient === "function") {
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
+    g.addColorStop(0, innerRgb);
+    g.addColorStop(0.35, midRgba);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
+function makeSoftPuffTexture(fire = false) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 96;
+  const ctx = c.getContext("2d");
+  if (ctx && typeof ctx.createRadialGradient === "function") {
+    const puffs = fire
+      ? [[48, 52, 32, 0.95], [42, 38, 24, 0.72], [55, 42, 22, 0.68]]
+      : [[48, 48, 36, 0.85], [34, 46, 26, 0.62], [60, 44, 24, 0.60], [46, 34, 22, 0.55]];
+    for (const [cx, cy, r, a] of puffs) {
+      const g = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+      g.addColorStop(0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.5, `rgba(245,245,245,${a * 0.45})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   return tex;
@@ -128,17 +154,18 @@ export function createLivingFx3d(scene) {
   const umbrellasByActor = new Map();
   const umbrellaMats = new Map();
   const vehicleTimers = new Map();
+  const exhaustTimers = new Map();
   const flings = [];
   const blasts = [];
   const particles = [];
 
-  // Shared lightweight geometries & reusable materials
-  const pGeo = new IcosahedronGeometry(0.32, 0);
+  // Shared lightweight geometries & reusable procedural Sprite textures
   const hatGeo = new ConeGeometry(0.24, 0.14, 10);
   const sandalGeo = new BoxGeometry(0.11, 0.04, 0.24);
-  const blastGeo = new IcosahedronGeometry(1, 1);
   const ringGeo = new RingGeometry(0.78, 1.0, 28);
   ringGeo.rotateX(-Math.PI / 2);
+  const smokeTex = makeSoftPuffTexture(false);
+  const flameTex = makeSoftPuffTexture(true);
   const umbCanopyGeo = new SphereGeometry(0.54, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.44);
   umbCanopyGeo.scale(1, 0.58, 1);
   umbCanopyGeo.translate(0, -0.06, 0);
@@ -153,13 +180,14 @@ export function createLivingFx3d(scene) {
 
   const particlePool = [];
   for (let i = 0; i < MAX_PARTICLES; i++) {
-    const m = new Mesh(pGeo, new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false }));
-    m.visible = false;
-    root.add(m);
-    particlePool.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, age: 0, maxAge: 1, s0: 0.4, s1: 1.8 });
+    const mat = new SpriteMaterial({ map: smokeTex, color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false });
+    const spr = new Sprite(mat);
+    spr.visible = false;
+    root.add(spr);
+    particlePool.push({ mesh: spr, mat, active: false, vx: 0, vy: 0, vz: 0, age: 0, maxAge: 1, s0: 0.4, s1: 1.8, op: 0.7, spin: 0 });
   }
 
-  function spawnParticle({ x, y, z, vx, vy, vz, color, maxAge = 0.9, s0 = 0.4, s1 = 1.8, op = 0.7 }) {
+  function spawnParticle({ x, y, z, vx, vy, vz, color, maxAge = 0.9, s0 = 0.4, s1 = 1.8, op = 0.7, fire = false }) {
     let slot = particlePool.find((p) => !p.active);
     if (!slot) {
       slot = particles.shift() || particlePool[0];
@@ -175,8 +203,12 @@ export function createLivingFx3d(scene) {
     slot.s0 = s0;
     slot.s1 = s1;
     slot.op = op;
-    slot.mesh.material.color.setHex(color);
-    slot.mesh.material.opacity = op;
+    slot.spin = (Math.random() - 0.5) * 1.8;
+    slot.mat.map = fire ? flameTex : smokeTex;
+    slot.mat.blending = fire ? AdditiveBlending : NormalBlending;
+    slot.mat.rotation = Math.random() * Math.PI * 2;
+    slot.mat.color.setHex(color);
+    slot.mat.opacity = op;
     slot.mesh.position.set(x, y, z);
     slot.mesh.scale.setScalar(s0);
     slot.mesh.visible = true;
@@ -338,17 +370,45 @@ export function createLivingFx3d(scene) {
     const jx = (Math.random() - 0.5) * 0.45;
     const jz = (Math.random() - 0.5) * 0.45;
     if (stage === 1) {
-      spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.4, vy: 1.5, vz: jz * 0.4, color: 0xe6e8eb, maxAge: 1.1, s0: 0.45, s1: 1.7, op: 0.55 });
+      spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.4, vy: 1.4, vz: jz * 0.4, color: 0xe6e8eb, maxAge: 1.15, s0: 0.35, s1: 1.65, op: 0.50 });
     } else if (stage === 2) {
-      spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.5, vy: 2.1, vz: jz * 0.5, color: 0x3b3f45, maxAge: 1.25, s0: 0.55, s1: 2.2, op: 0.78 });
-      if (Math.random() < 0.35) {
-        spawnParticle({ x: x + jx, y: y + 0.65, z: z + jz, vx: (Math.random() - 0.5) * 3, vy: 2.4, vz: (Math.random() - 0.5) * 3, color: 0xffa726, maxAge: 0.35, s0: 0.16, s1: 0.05, op: 0.95 });
+      spawnParticle({ x: x + jx, y: y + 0.75, z: z + jz, vx: jx * 0.5, vy: 2.0, vz: jz * 0.5, color: 0x3b3f45, maxAge: 1.30, s0: 0.45, s1: 2.25, op: 0.72 });
+      if (Math.random() < 0.38) {
+        spawnParticle({ x: x + jx, y: y + 0.65, z: z + jz, vx: (Math.random() - 0.5) * 2.6, vy: 2.2, vz: (Math.random() - 0.5) * 2.6, color: 0xffa726, maxAge: 0.35, s0: 0.24, s1: 0.08, op: 0.92, fire: true });
       }
     } else if (stage === 3) {
       const flameCol = Math.random() < 0.55 ? 0xff6d00 : 0xffd54f;
-      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 3.1, vz: jz * 0.8, color: flameCol, maxAge: 0.55, s0: 0.75, s1: 1.35, op: 0.9 });
-      spawnParticle({ x: x + jx, y: y + 1.25, z: z + jz, vx: jx * 0.5, vy: 2.6, vz: jz * 0.5, color: 0x262626, maxAge: 1.3, s0: 0.7, s1: 2.6, op: 0.75 });
+      spawnParticle({ x: x + jx, y: y + 0.8, z: z + jz, vx: jx * 0.8, vy: 2.9, vz: jz * 0.8, color: flameCol, maxAge: 0.52, s0: 0.65, s1: 1.35, op: 0.92, fire: true });
+      spawnParticle({ x: x + jx, y: y + 1.25, z: z + jz, vx: jx * 0.5, vy: 2.5, vz: jz * 0.5, color: 0x262626, maxAge: 1.35, s0: 0.62, s1: 2.55, op: 0.70 });
     }
+  }
+
+  function emitExhaust(vid, x, y, z, heading, speed, dt) {
+    if (Math.abs(speed) < 0.5) {
+      exhaustTimers.delete(vid);
+      return;
+    }
+    const acc = (exhaustTimers.get(vid) || 0) + dt;
+    const interval = Math.max(0.08, 0.22 - Math.abs(speed) * 0.012);
+    if (acc < interval) {
+      exhaustTimers.set(vid, acc);
+      return;
+    }
+    exhaustTimers.set(vid, 0);
+    const ch = Math.cos(heading), sh = Math.sin(heading);
+    spawnParticle({
+      x: x - ch * 0.95 + (Math.random() - 0.5) * 0.12,
+      y: y + 0.24,
+      z: z + sh * 0.95 + (Math.random() - 0.5) * 0.12,
+      vx: -ch * 0.55 + (Math.random() - 0.5) * 0.22,
+      vy: 0.65 + Math.random() * 0.25,
+      vz: sh * 0.55 + (Math.random() - 0.5) * 0.22,
+      color: 0xd0d6de,
+      maxAge: 0.65,
+      s0: 0.16,
+      s1: 0.62,
+      op: 0.24,
+    });
   }
 
   function spawnExplosion(x, y, z) {
@@ -358,25 +418,26 @@ export function createLivingFx3d(scene) {
       old.ballMat.dispose();
       old.ringMat.dispose();
     }
-    const ballMat = new MeshBasicMaterial({ color: 0xff7b1a, transparent: true, opacity: 0.95, depthWrite: false });
-    const ringMat = new MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false });
-    const ball = new Mesh(blastGeo, ballMat);
+    const ballMat = new SpriteMaterial({ map: flameTex, color: 0xff8a24, transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false });
+    const ringMat = new MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.82, side: DoubleSide, depthWrite: false });
+    const ball = new Sprite(ballMat);
     const ring = new Mesh(ringGeo, ringMat);
-    ball.position.set(x, y + 0.8, z);
+    ball.position.set(x, y + 1.0, z);
     ring.position.set(x, y + 0.12, z);
-    ball.scale.setScalar(0.5);
+    ball.scale.setScalar(1.2);
     ring.scale.setScalar(0.8);
     root.add(ball, ring);
-    blasts.push({ ball, ring, ballMat, ringMat, age: 0, maxAge: 0.7 });
+    blasts.push({ ball, ring, ballMat, ringMat, age: 0, maxAge: 0.72 });
 
-    for (let i = 0; i < 14; i++) {
-      const a = (i * Math.PI * 2) / 14 + Math.random() * 0.25;
-      const sp = 3.5 + Math.random() * 4.5;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI * 2) / 16 + Math.random() * 0.25;
+      const sp = 2.8 + Math.random() * 4.2;
+      const isFire = i % 2 === 0;
       spawnParticle({
-        x, y: y + 0.7, z,
-        vx: Math.cos(a) * sp, vy: 3.5 + Math.random() * 4.0, vz: Math.sin(a) * sp,
-        color: i % 2 === 0 ? 0xff9100 : 0x2c2c2c,
-        maxAge: 1.25, s0: 0.65, s1: 2.4, op: 0.88,
+        x, y: y + 0.75, z,
+        vx: Math.cos(a) * sp, vy: (isFire ? 2.8 : 3.6) + Math.random() * 3.5, vz: Math.sin(a) * sp,
+        color: isFire ? 0xff9100 : 0x35373c,
+        maxAge: isFire ? 0.72 : 1.35, s0: isFire ? 0.75 : 0.65, s1: isFire ? 1.85 : 2.65, op: 0.88, fire: isFire,
       });
     }
   }
@@ -393,9 +454,10 @@ export function createLivingFx3d(scene) {
         vz: Math.sin(a) * sp,
         color: i % 2 === 0 ? 0xffe066 : 0xffffff,
         maxAge: 0.24,
-        s0: heavy ? 0.28 : 0.20,
+        s0: heavy ? 0.26 : 0.18,
         s1: 0.04,
         op: 0.95,
+        fire: true,
       });
     }
   }
@@ -452,7 +514,7 @@ export function createLivingFx3d(scene) {
       }
     }
 
-    // Smoke/fire particle pool update
+    // Soft sprite smoke/fire particle pool update
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.age += dt;
@@ -462,11 +524,13 @@ export function createLivingFx3d(scene) {
         particles.splice(i, 1);
       } else {
         const u = p.age / p.maxAge;
+        const fadeIn = Math.min(1, u / 0.14);
         p.mesh.position.x += p.vx * dt;
         p.mesh.position.y += p.vy * dt;
         p.mesh.position.z += p.vz * dt;
         p.mesh.scale.setScalar(p.s0 + (p.s1 - p.s0) * u);
-        p.mesh.material.opacity = p.op * (1 - u);
+        p.mat.rotation += p.spin * dt;
+        p.mat.opacity = p.op * fadeIn * (1 - u);
       }
     }
 
@@ -481,8 +545,8 @@ export function createLivingFx3d(scene) {
         blasts.splice(i, 1);
       } else {
         const u = b.age / b.maxAge;
-        b.ball.scale.setScalar(0.5 + 3.8 * Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5));
-        b.ballMat.color.lerpColors(new Color(0xffb74d), new Color(0x422b1d), u);
+        b.ball.scale.setScalar(1.1 + 5.2 * Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5));
+        b.ballMat.color.lerpColors(new Color(0xffcc66), new Color(0x5c2410), u);
         b.ballMat.opacity = Math.max(0, 0.95 * (1 - u * u));
         b.ring.scale.setScalar(0.8 + 10.2 * u);
         b.ringMat.opacity = Math.max(0, 0.85 * (1 - u));
@@ -497,15 +561,16 @@ export function createLivingFx3d(scene) {
     flings.length = 0;
     for (const b of blasts) { root.remove(b.ball, b.ring); b.ballMat.dispose(); b.ringMat.dispose(); }
     blasts.length = 0;
-    for (const p of particlePool) p.mesh.material.dispose();
+    for (const p of particlePool) p.mat.dispose();
     umbrellasByActor.clear();
+    exhaustTimers.clear();
     for (const m of umbrellaMats.values()) m.dispose();
     umbrellaMats.clear();
-    pGeo.dispose();
     hatGeo.dispose();
     sandalGeo.dispose();
-    blastGeo.dispose();
     ringGeo.dispose();
+    smokeTex.dispose();
+    flameTex.dispose();
     umbCanopyGeo.dispose();
     umbShaftGeo.dispose();
     umbShaftMat.dispose();
@@ -528,6 +593,7 @@ export function createLivingFx3d(scene) {
     setUmbrella,
     spawnFling,
     updateVehicleFx,
+    emitExhaust,
     spawnExplosion,
     spawnHitSpark,
     update,

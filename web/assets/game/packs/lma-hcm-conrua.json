@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-conrua.glb.gz",
-  "bytes": 43966,
+  "bytes": 43948,
   "glb_bytes": 180840,
   "assets": [
    "lma_conrua"
@@ -192,7 +192,7 @@
      "file": "lma-hcm-conrua.glb.gz",
      "tris": 2110,
      "verts": 3753,
-     "bytes": 43966,
+     "bytes": 43948,
      "screen": 0.25
     },
     {
@@ -200,7 +200,7 @@
      "file": "lod/lma-hcm-conrua-l1.glb.gz",
      "tris": 1054,
      "verts": 2173,
-     "bytes": 34535,
+     "bytes": 34554,
      "screen": 0.1
     },
     {
@@ -208,7 +208,7 @@
      "file": "lod/lma-hcm-conrua-l2.glb.gz",
      "tris": 422,
      "verts": 986,
-     "bytes": 17508,
+     "bytes": 17520,
      "screen": 0.04
     },
     {
@@ -216,7 +216,7 @@
      "file": "lod/lma-hcm-conrua-l3.glb.gz",
      "tris": 126,
      "verts": 250,
-     "bytes": 6074,
+     "bytes": 6079,
      "screen": 0
     }
    ]

@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-buudien.glb.gz",
-  "bytes": 405258,
+  "bytes": 405481,
   "glb_bytes": 1943168,
   "assets": [
    "lma_buudien"
@@ -215,7 +215,7 @@
      "file": "lma-hcm-buudien.glb.gz",
      "tris": 24096,
      "verts": 40807,
-     "bytes": 405258,
+     "bytes": 405481,
      "screen": 0.25
     },
     {
@@ -223,7 +223,7 @@
      "file": "lod/lma-hcm-buudien-l1.glb.gz",
      "tris": 12048,
      "verts": 22553,
-     "bytes": 324539,
+     "bytes": 324642,
      "screen": 0.1
     },
     {
@@ -231,7 +231,7 @@
      "file": "lod/lma-hcm-buudien-l2.glb.gz",
      "tris": 1448,
      "verts": 2383,
-     "bytes": 35512,
+     "bytes": 35536,
      "screen": 0.04
     },
     {
@@ -239,7 +239,7 @@
      "file": "lod/lma-hcm-buudien-l3.glb.gz",
      "tris": 728,
      "verts": 1328,
-     "bytes": 20544,
+     "bytes": 20557,
      "screen": 0
     }
    ]

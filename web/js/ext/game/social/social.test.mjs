@@ -426,3 +426,60 @@ test("Wave 2: reputation tiers, morning exercise, rain shelter steering, and fri
     assert.ok(pickChatter(k, { region: "central" }, 2).length > 5, `chatter key ${k} present`);
   }
 });
+
+test("B5 hospital revival clears wanted stars & pursuit; enclosed car blocks direct punches and triggers door-yank first", () => {
+  // 1. B5: HP -> 0 hospital revival clears wanted stars, heat, pursuit units, and dispatched officers
+  const w = createSocialWorld({ region: "south", hospitalPos: { x: 120, y: -40 } });
+  const player = { id: "me", x: 0, y: 0, yaw: 0, speed: 0, vitals: createVitals({ maxHp: 100 }) };
+  addOffense(w.wanted, "VEHICLE_EXPLOSION", 1000, { x: 0, y: 0 });
+  assert.ok(w.wanted.stars >= 2);
+  stepSocialWorld(w, player, 0.05, 1100);
+  assert.ok([...w.npcs.values()].some((n) => n.dispatchedOfficer), "officers dispatched while wanted");
+  w.pursuit.units.set("unit_1", { id: "unit_1", x: 5, y: 5 });
+
+  applyDamage(player.vitals, { dmg: 200, forceKnockdown: true }, 1200);
+  assert.equal(player.vitals.state, "ko");
+  let revived = false;
+  let ts = 1200;
+  for (let i = 0; i < 40; i++) {
+    ts += 100;
+    const ev = stepSocialWorld(w, player, 0.1, ts);
+    if (ev.some((e) => e.type === "revive" && e.wantedCleared)) revived = true;
+  }
+  assert.equal(revived, true, "player revived at hospital");
+  assert.equal(w.wanted.stars, 0, "wanted stars cleared upon hospital revival");
+  assert.equal(w.wanted.heat, 0, "wanted heat cleared upon hospital revival");
+  assert.equal(w.pursuit.units.size, 0, "pursuit vehicles cleared upon hospital revival");
+  assert.equal([...w.npcs.values()].some((n) => n.dispatchedOfficer), false, "dispatched officers removed on revival");
+
+  // 2. Enclosed car (sedan) blocks direct NPC punches and triggers GTA door-yank first
+  const wCar = createSocialWorld({ region: "south" });
+  const pCar = {
+    id: "me", x: 0, y: 0, yaw: 0, speed: 0.5,
+    vehicleId: "veh_1", vehicleKind: "sedan", vehicleEnclosed: true,
+    vitals: createVitals({ maxHp: 100 }),
+  };
+  syncBubble(wCar, pCar, [{ id: "f_car", seed: 7, x: 0.3, y: 1.5, yaw: 0 }], [], 2000);
+  const npc = wCar.npcs.get("f_car");
+  npc.profile.traits = { bravery: 0.99, temper: 0.99, curiosity: 0.1, lawfulness: 0.1, friendliness: 0.1 };
+  wCar.bus.emit({ type: STIMULI.PUNCH, x: 0, y: 0, actorId: "me", targetId: "f_car", severity: 1 }, 2010);
+
+  const evStart = stepSocialWorld(wCar, pCar, 0.05, 2050);
+  assert.equal(evStart.some((e) => e.type === "npc_strike_player"), false, "no direct punch damage inside enclosed sedan");
+  assert.ok(evStart.some((e) => e.type === "npc_pull_car_start" && e.npcId === "f_car"), "starts door-yank animation inside enclosed car");
+  assert.equal(pCar.vitals.hp, 100, "player stays at 100 HP while still inside sedan");
+
+  // Speeding away > 3.6 m/s cancels the door yank cleanly
+  pCar.speed = 6.0;
+  const evAbort = stepSocialWorld(wCar, pCar, 0.2, 2300);
+  assert.equal(npc.pullingPlayer, null, "fast car aborts door yank");
+  assert.equal(evAbort.some((e) => e.type === "player_yanked_from_car"), false);
+
+  // Stopping lets hostile NPC complete door yank after 720ms
+  pCar.speed = 0.2;
+  npc.lastPullAt = 0;
+  const evRetry = stepSocialWorld(wCar, pCar, 0.05, 3000);
+  assert.ok(evRetry.some((e) => e.type === "npc_pull_car_start"));
+  const evYank = stepSocialWorld(wCar, pCar, 0.1, 3800);
+  assert.ok(evYank.some((e) => e.type === "player_yanked_from_car" && e.npcId === "f_car"), "completes door yank after 720ms");
+});

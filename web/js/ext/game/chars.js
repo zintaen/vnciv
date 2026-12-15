@@ -789,9 +789,12 @@ class Character {
       const t = L.props.get(p);
       if (!t) continue;
       const bone = this.object.getObjectByName(L.m.props[p].bone), o = t.clone();
-      if (L.m.props[p].bone === "head") { // hats are made for the reference head: fit this body's
-        const [dy, hs] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
-        o.scale.multiplyScalar(hs); o.position.multiplyScalar(hs); o.position.y += top + dy - top * hs;
+      if (L.m.props[p].bone === "head") { // hats are made for the reference head: fit this body's height, width/depth & skull Z center
+        const [dy, hs, dz = 0] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
+        const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
+        o.scale.multiplyScalar(hs); o.position.multiplyScalar(hs);
+        o.position.y += top + dy - top * hs;
+        o.position.z += zref + dz - zref * hs;
       }
       bone.add(o); this.propObjs.set(p, o);
     }
@@ -1115,6 +1118,10 @@ export function vehicle(id, o = {}) {
   if (isPolice) syncBeacon();
   const get = (k) => object.getObjectByName(`${id}_${k}`);
   const steer = spec.steer ? get("steer") : null, steering = spec.steering ? get("steering") : null;
+  const crank = spec.crank ? get("crank") : null;
+  const pedalL = crank ? get("pedal_L") : null, pedalR = crank ? get("pedal_R") : null;
+  let crankSpin = 0;
+  object.userData.pedals = crank && pedalL && pedalR ? { crank, L: pedalL, R: pedalR } : null;
   const wheels = spec.wheels.map((w) => {
     const node = get(w.node);
     node.rotation.order = "YXZ";
@@ -1124,14 +1131,21 @@ export function vehicle(id, o = {}) {
   for (const k in spec.anchors) seats[k] = get(k);
   const setLights = attachVehLights(object, id, spec);
   const v = {
-    object, spec, wheels, steer, steering, seats, watercraft: !!spec.watercraft,
+    object, spec, wheels, steer, steering, crank, pedalL, pedalR, seats, watercraft: !!spec.watercraft,
     setBeacon(on = true, t = null) {
       beaconActive = !!on;
       if (t != null) beaconTime = t;
       return syncBeacon();
     },
     setLights,
-    update(dt, speed = 0, steerAngle = 0) {
+    pedalWorld(outL, outR) {
+      if (!crank || !pedalL || !pedalR) return false;
+      object.updateMatrixWorld(true);
+      if (outL) pedalL.getWorldPosition(outL);
+      if (outR) pedalR.getWorldPosition(outR);
+      return true;
+    },
+    update(dt, speed = 0, steerAngle = 0, pedalPhase = undefined) {
       for (const w of wheels) {
         w.spin = (w.spin + (speed * dt) / w.r) % (Math.PI * 2);
         w.node.rotation.x = w.spin;
@@ -1139,6 +1153,13 @@ export function vehicle(id, o = {}) {
       }
       if (steer) steer.rotation.y = steerAngle;
       if (steering) steering.rotation.z = -steerAngle * 3;
+      if (crank) {
+        if (typeof pedalPhase === "number") crankSpin = pedalPhase;
+        else if (pedalPhase !== null && Math.abs(speed) > 0.35) crankSpin = (crankSpin + (speed * dt) / 0.62) % (Math.PI * 2);
+        crank.rotation.x = crankSpin;
+        if (pedalL) pedalL.rotation.x = -crankSpin;
+        if (pedalR) pedalR.rotation.x = -crankSpin;
+      }
       if (isPolice) {
         beaconTime += dt;
         syncBeacon();

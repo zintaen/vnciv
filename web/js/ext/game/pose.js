@@ -1,6 +1,6 @@
 // The player's & active NPCs' skeletal runtime layer over animation clips (acceptance 2026-12-08, the reference's posture,
 // plus living-world GTA melee, hit-react, knockdown/getup, motorbike/bicycle stopped foot-down, handlebar steer, and carjacking).
-import { Euler, Quaternion, Vector3 } from "../../vendor/three/three.module.js";
+import { Euler, Matrix4, Quaternion, Vector3 } from "../../vendor/three/three.module.js";
 
 /** Pure: piecewise-linear table [[x, y], …] at x (clamped at its ends). */
 export function lerpT(tab, x) {
@@ -57,10 +57,96 @@ const TWO_WHEELERS = new Set(["scooter", "underbone", "bicycle"]);
 
 const _q = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _qt = new Quaternion();
 const _qTh0 = new Quaternion(), _qSh0 = new Quaternion(), _qFt0 = new Quaternion();
-const _qTh1 = new Quaternion(), _qSh1 = new Quaternion(), _qFt1 = new Quaternion();
-const _e = new Euler(0, 0, 0, "YXZ"), _eXyz = new Euler(0, 0, 0, "XYZ");
+const _qTh1 = new Quaternion(), _qSh1 = new Quaternion(), _qFt1 = new Quaternion(), _qFtLevel = new Quaternion();
+const _e = new Euler(0, 0, 0, "YXZ"), _eXyz = new Euler(0, 0, 0, "XYZ"), _m4 = new Matrix4();
 const _p = new Vector3(), _k = new Vector3(), _a = new Vector3(), _v = new Vector3(), _w = new Vector3(), _tgt = new Vector3();
+const _vX = new Vector3(), _vY = new Vector3(), _vZ = new Vector3(), _vPole = new Vector3(), _front = new Vector3();
+const _pL = new Vector3(), _pR = new Vector3();
 const AX = new Vector3(1, 0, 0), UP_AXIS = new Vector3(0, 1, 0), AZ = new Vector3(0, 0, 1);
+
+/** Pure analytical 2-bone IK vector solver with explicit sagittal knee pole (matches chars.py limb()). */
+export function solveTwoBoneVectors(hipPos, targetPos, upperLen = 0.42, lowerLen = 0.42, poleDir = { x: 0, y: 0, z: 1 }) {
+  const dx = targetPos.x - hipPos.x, dy = targetPos.y - hipPos.y, dz = targetPos.z - hipPos.z;
+  const rawD = Math.hypot(dx, dy, dz) || 1e-6;
+  const minL = Math.abs(upperLen - lowerLen) + 1e-4;
+  const maxL = Math.max(minL + 1e-4, upperLen + lowerLen - 2e-4);
+  const L = Math.max(minL, Math.min(maxL, rawD));
+  const ux = dx / rawD, uy = dy / rawD, uz = dz / rawD;
+  let px = poleDir?.x ?? 0, py = poleDir?.y ?? 0, pz = poleDir?.z ?? 1;
+  const pDot = px * ux + py * uy + pz * uz;
+  px -= ux * pDot; py -= uy * pDot; pz -= uz * pDot;
+  let pLen = Math.hypot(px, py, pz);
+  if (pLen < 1e-5) {
+    px = Math.abs(uy) < 0.9 ? 0 : 1; py = 0; pz = Math.abs(uy) < 0.9 ? 1 : 0;
+    const fDot = px * ux + py * uy + pz * uz;
+    px -= ux * fDot; py -= uy * fDot; pz -= uz * fDot;
+    pLen = Math.hypot(px, py, pz) || 1;
+  }
+  px /= pLen; py /= pLen; pz /= pLen;
+  const cosA = Math.max(-1, Math.min(1, (upperLen * upperLen + L * L - lowerLen * lowerLen) / (2 * upperLen * L)));
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  const upX = ux * cosA + px * sinA, upY = uy * cosA + py * sinA, upZ = uz * cosA + pz * sinA;
+  const knee = { x: hipPos.x + upX * upperLen, y: hipPos.y + upY * upperLen, z: hipPos.z + upZ * upperLen };
+  const target = { x: hipPos.x + ux * L, y: hipPos.y + uy * L, z: hipPos.z + uz * L };
+  const loDx = target.x - knee.x, loDy = target.y - knee.y, loDz = target.z - knee.z;
+  const loLen = Math.hypot(loDx, loDy, loDz) || 1;
+  return {
+    knee,
+    target,
+    upDir: { x: upX, y: upY, z: upZ },
+    loDir: { x: loDx / loLen, y: loDy / loLen, z: loDz / loLen },
+    poleNorm: { x: px, y: py, z: pz },
+    dn: { x: ux, y: uy, z: uz },
+    dist: L,
+  };
+}
+
+function orientLimbFrame(bone, dirVec, sideX) {
+  _vY.set(-dirVec.x, -dirVec.y, -dirVec.z).normalize();
+  _front.crossVectors(sideX, _vY);
+  if (_front.lengthSq() < 1e-10) return false;
+  _front.normalize();
+  _vZ.copy(_front).addScaledVector(_vY, -_front.dot(_vY));
+  if (_vZ.lengthSq() < 1e-10) return false;
+  _vZ.normalize();
+  _vX.crossVectors(_vY, _vZ).normalize();
+  _m4.makeBasis(_vX, _vY, _vZ);
+  _qt.setFromRotationMatrix(_m4);
+  bone.parent.getWorldQuaternion(_q2);
+  bone.quaternion.copy(_q2.invert().multiply(_qt));
+  return true;
+}
+
+function solveLegIKWithPole(o, thBone, shBone, ftBone, targetWorld, poleWorld, footWorldQ = null, weight = 1) {
+  if (!thBone || !shBone || !ftBone || weight <= 1e-4) return false;
+  o.updateMatrixWorld(true);
+  const partial = weight < 0.9999;
+  if (partial) { _qTh0.copy(thBone.quaternion); _qSh0.copy(shBone.quaternion); _qFt0.copy(ftBone.quaternion); }
+  const P = thBone.getWorldPosition(_p), K = shBone.getWorldPosition(_k), A = ftBone.getWorldPosition(_a);
+  const aLen = K.distanceTo(P), bLen = A.distanceTo(K);
+  if (aLen < 1e-4 || bLen < 1e-4) return false;
+  const res = solveTwoBoneVectors(P, targetWorld, aLen, bLen, poleWorld);
+  const pn = res.poleNorm, dn = res.dn;
+  _w.set(pn.y * dn.z - pn.z * dn.y, pn.z * dn.x - pn.x * dn.z, pn.x * dn.y - pn.y * dn.x);
+  if (_w.lengthSq() < 1e-10) return false;
+  _w.normalize();
+  orientLimbFrame(thBone, res.upDir, _w);
+  o.updateMatrixWorld(true);
+  orientLimbFrame(shBone, res.loDir, _w);
+  o.updateMatrixWorld(true);
+  if (footWorldQ) {
+    shBone.getWorldQuaternion(_q2);
+    ftBone.quaternion.copy(_q2.invert().multiply(footWorldQ));
+  }
+  if (partial) {
+    _qTh1.copy(thBone.quaternion); _qSh1.copy(shBone.quaternion); _qFt1.copy(ftBone.quaternion);
+    thBone.quaternion.copy(_qTh0).slerp(_qTh1, weight);
+    shBone.quaternion.copy(_qSh0).slerp(_qSh1, weight);
+    if (footWorldQ) ftBone.quaternion.copy(_qFt0).slerp(_qFt1, weight);
+  }
+  o.updateMatrixWorld(true);
+  return true;
+}
 
 function smooth01(t) {
   const x = Math.max(0, Math.min(1, t));
@@ -257,27 +343,10 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       _tgt.set(o.position.x + 0.28, groundY + (rig.ankle + 0.012) * scale, o.position.z + 0.14);
     }
 
-    _qTh0.copy(thL.quaternion); _qSh0.copy(shL.quaternion); _qFt0.copy(ftL.quaternion);
-    const P = thL.getWorldPosition(_p), K = shL.getWorldPosition(_k), A = ftL.getWorldPosition(_a);
-    const la = K.distanceTo(P), lb = A.distanceTo(K);
-    const L = Math.min(la + lb - 0.015, Math.max(Math.abs(la - lb) + 1e-4, _tgt.distanceTo(P)));
-    const nowAng = _v.subVectors(P, K).angleTo(_w.subVectors(A, K));
-    const wantAng = Math.acos(Math.max(-1, Math.min(1, (la * la + lb * lb - L * L) / (2 * la * lb))));
-    const hinge = _w.copy(AX).applyQuaternion(thL.getWorldQuaternion(_q));
-    turnW(shL, _q2.setFromAxisAngle(hinge, nowAng - wantAng).clone());
-    o.updateMatrixWorld(true);
-    ftL.getWorldPosition(A);
-    turnW(thL, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(_tgt, P).normalize()).clone());
-    o.updateMatrixWorld(true);
-    // Level the left shoe sole nearly horizontal on the pavement (countering bike -0.105 rad lean)
-    const charQ = o.getWorldQuaternion(_q2);
-    const shW = shL.getWorldQuaternion(_q3);
-    _qFt1.copy(shW).invert().multiply(charQ).multiply(_qt.setFromEuler(_e.set(0.04, 0, 0.10 * fw, "YXZ")));
-    _qTh1.copy(thL.quaternion); _qSh1.copy(shL.quaternion);
-
-    thL.quaternion.copy(_qTh0).slerp(_qTh1, fw);
-    shL.quaternion.copy(_qSh0).slerp(_qSh1, fw);
-    ftL.quaternion.copy(_qFt0).slerp(_qFt1, fw);
+    const charQ = o.getWorldQuaternion(_q3);
+    _vPole.set(0.18, 0, 0.98).applyQuaternion(charQ).normalize();
+    _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(0.04, 0, 0.10 * fw, "YXZ")));
+    solveLegIKWithPole(o, thL, shL, ftL, _tgt, _vPole, _qFtLevel, fw);
   }
 
   if (hasSteer) {
@@ -292,16 +361,33 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
 
   if (s.pedalW > 0.01 && liv?.pedalPhase != null) {
     const ph = liv.pedalPhase, pw = s.pedalW;
-    slerpMulYXZ(thL, Math.sin(ph) * 0.55 - 0.55, 0, 0, pw);
-    slerpMulYXZ(shL, Math.max(0.15, (1 - Math.sin(ph)) * 0.65), 0, 0, pw);
-    slerpMulYXZ(thR, Math.sin(ph + Math.PI) * 0.55 - 0.55, 0, 0, pw);
-    slerpMulYXZ(shR, Math.max(0.15, (1 - Math.sin(ph + Math.PI)) * 0.65), 0, 0, pw);
     if (s.standW > 1e-3) {
       const sw = pw * s.standW;
       hips.position.y += (0.11 * scale * sw) / hipsParentY;
       hips.quaternion.multiply(_q.setFromAxisAngle(AZ, Math.cos(ph) * 0.08 * sw));
       spine.quaternion.multiply(_q.setFromAxisAngle(AX, 0.22 * sw));
+      o.updateMatrixWorld(true);
     }
+    const vehObj = o.parent?.parent;
+    const pedals = vehObj?.userData?.pedals;
+    const ankleYOff = (rig.ankle + 0.012) * scale;
+    if (pedals?.L && pedals?.R) {
+      vehObj.updateMatrixWorld(true);
+      pedals.L.getWorldPosition(_pL); _pL.y += ankleYOff;
+      pedals.R.getWorldPosition(_pR); _pR.y += ankleYOff;
+    } else {
+      const armR = 0.165 * scale;
+      _pL.set(0.11 * scale, -0.39 * scale + Math.sin(ph) * armR, 0.26 * scale + Math.cos(ph) * armR);
+      _pR.set(-0.11 * scale, -0.39 * scale - Math.sin(ph) * armR, 0.26 * scale - Math.cos(ph) * armR);
+      o.localToWorld(_pL);
+      o.localToWorld(_pR);
+    }
+    const charQ = o.getWorldQuaternion(_q3);
+    _qFtLevel.copy(charQ).multiply(_qt.setFromEuler(_e.set(0.05, 0, 0, "YXZ")));
+    _vPole.set(0.12, 0, 1).applyQuaternion(charQ).normalize();
+    solveLegIKWithPole(o, thL, shL, ftL, _pL, _vPole, _qFtLevel, pw);
+    _vPole.set(-0.12, 0, 1).applyQuaternion(charQ).normalize();
+    solveLegIKWithPole(o, thR, shR, ftR, _pR, _vPole, _qFtLevel, pw);
   }
   if (s.rowW > 1e-3) {
     const rp = s.lastRowPhase, rw = s.rowW, pull = Math.sin(rp);
@@ -456,11 +542,17 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
     if (s.stance > 0.01 || punching) {
       const gw = punching ? 1 : s.stance;
       if (!pedaling && !s.footDownW && liv?.rowPhase == null) {
-        hips.position.y -= (0.04 * scale * gw) / hipsParentY;
-        slerpYXZ(uaL, -0.68, 0.16, 0.26, gw * 0.9);
-        slerpYXZ(faL, -1.28, 0, 0, gw * 0.9);
-        slerpYXZ(uaR, -0.52, -0.18, -0.32, gw * 0.9);
-        slerpYXZ(faR, -1.42, 0, 0, gw * 0.9);
+        hips.position.y -= (0.045 * scale * gw) / hipsParentY;
+        if (!punching) {
+          slerpYXZ(thL, -0.22, 0.06, 0.10, gw * 0.55);
+          slerpYXZ(shL, 0.34, 0, 0, gw * 0.55);
+          slerpYXZ(thR, 0.10, -0.06, -0.08, gw * 0.55);
+          slerpYXZ(shR, 0.20, 0, 0, gw * 0.55);
+        }
+        slerpYXZ(uaL, -0.72, 0.16, 0.26, gw * 0.92);
+        slerpYXZ(faL, -1.32, 0, 0, gw * 0.92);
+        slerpYXZ(uaR, -0.56, -0.18, -0.32, gw * 0.92);
+        slerpYXZ(faR, -1.46, 0, 0, gw * 0.92);
         curlFist(bone, "L", gw);
         curlFist(bone, "R", gw);
       }
@@ -472,56 +564,69 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
       const step = liv.punchStep | 0;
 
       if (step === 0) {
-        const hipY = -0.14 * windup + 0.22 * impact;
-        const spX = 0.06 * windup + 0.16 * impact;
-        const spY = -0.24 * windup + 0.44 * impact;
+        const hipY = -0.16 * windup + 0.28 * impact;
+        const spX = 0.05 * windup + 0.19 * impact;
+        const spY = -0.28 * windup + 0.48 * impact;
+        hips.position.y -= (0.03 * scale * impact) / hipsParentY;
         slerpMulYXZ(hips, 0, hipY, 0, active);
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.65, -spY * 0.95, 0, active);
-        const rX = -0.52 + 0.28 * windup - 1.06 * impact;
-        const rY = -0.18 + 0.24 * windup - 0.16 * impact;
-        const rZ = -0.32 - 0.14 * windup + 0.16 * impact;
-        const rEl = -1.42 - 0.16 * windup + 1.28 * impact;
+        slerpYXZ(thL, -0.26 - 0.12 * impact, 0.05, 0.09, active * 0.85);
+        slerpYXZ(shL, 0.38 + 0.16 * impact, 0, 0, active * 0.85);
+        slerpYXZ(thR, 0.16 * impact - 0.08 * windup, -0.06, -0.08, active * 0.85);
+        slerpYXZ(shR, 0.24 + 0.12 * impact, 0, 0, active * 0.85);
+        const rX = -0.54 + 0.30 * windup - 1.08 * impact;
+        const rY = -0.18 + 0.26 * windup - 0.18 * impact;
+        const rZ = -0.32 - 0.14 * windup + 0.18 * impact;
+        const rEl = -1.44 - 0.18 * windup + 1.32 * impact;
         slerpYXZ(uaR, rX, rY, rZ, active);
         slerpYXZ(faR, Math.min(-0.10, rEl), 0, 0, active);
-        slerpYXZ(uaL, -0.74 - 0.08 * impact, 0.16, 0.28, active);
-        slerpYXZ(faL, -1.36, 0, 0, active);
+        slerpYXZ(uaL, -0.82 - 0.08 * impact, 0.18, 0.26, active);
+        slerpYXZ(faL, -1.42, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       } else if (step === 1) {
-        const hipY = 0.14 * windup - 0.28 * impact;
-        const spX = 0.05 * windup + 0.16 * impact;
-        const spY = 0.30 * windup - 0.64 * impact;
+        const hipY = 0.16 * windup - 0.32 * impact;
+        const spX = 0.05 * windup + 0.18 * impact;
+        const spY = 0.32 * windup - 0.68 * impact;
+        hips.position.y -= (0.04 * scale * impact) / hipsParentY;
         slerpMulYXZ(hips, 0, hipY, 0, active);
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.92, 0, active);
+        slerpYXZ(thL, -0.28 * (windup * 0.5 + impact), 0.12 * impact, 0.10, active * 0.85);
+        slerpYXZ(shL, 0.44 * (windup * 0.5 + impact), 0, 0, active * 0.85);
+        slerpYXZ(thR, 0.12 * impact, -0.08, -0.09, active * 0.85);
+        slerpYXZ(shR, 0.26 * (windup + impact), 0, 0, active * 0.85);
         if (uaL) {
-          const abd = 0.85 * windup + 1.05 * impact + 0.26 * Math.max(0, 1 - windup - impact);
-          const yaw = 0.34 * windup - 0.56 * impact;
+          const abd = 0.88 * windup + 1.06 * impact + 0.26 * Math.max(0, 1 - windup - impact);
+          const yaw = 0.36 * windup - 0.58 * impact;
           _q2.setFromAxisAngle(UP_AXIS, yaw).multiply(_q3.setFromAxisAngle(AZ, abd));
           uaL.quaternion.slerp(_q2, Math.min(1, active));
         }
-        slerpYXZ(faL, -1.12, 0, 0, active);
-        slerpYXZ(uaR, -0.64 - 0.08 * impact, -0.18, -0.32, active);
-        slerpYXZ(faR, -1.46, 0, 0, active);
+        slerpYXZ(faL, -1.16, 0, 0, active);
+        slerpYXZ(uaR, -0.70 - 0.08 * impact, -0.18, -0.32, active);
+        slerpYXZ(faR, -1.50, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       } else if (step === 3) {
         // Police overhead-to-diagonal outward baton swing + outside left guard (keeps baton clear of head/neck)
-        const hipY = -0.18 * windup + 0.28 * impact;
-        const spX = -0.06 * windup + 0.18 * impact;
-        const spY = -0.26 * windup + 0.44 * impact;
+        const hipY = -0.20 * windup + 0.32 * impact;
+        const spX = -0.06 * windup + 0.20 * impact;
+        const spY = -0.28 * windup + 0.48 * impact;
+        hips.position.y -= (0.04 * scale * impact) / hipsParentY;
         slerpMulYXZ(hips, 0, hipY, 0, active);
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.6, -spY * 0.85, 0, active);
-        const rX = -0.65 - 0.96 * windup - 0.18 * impact;
-        const rY = 0.26 * windup - 0.12 * impact;
+        slerpYXZ(thL, -0.28 * impact, 0.05, 0.10, active * 0.82);
+        slerpYXZ(shL, 0.42 * impact, 0, 0, active * 0.82);
+        const rX = -0.65 - 0.96 * windup - 0.20 * impact;
+        const rY = 0.26 * windup - 0.14 * impact;
         const rZ = -0.44 * windup - 0.28 * (1 - windup);
-        const rEl = -0.72 - 0.24 * windup + 0.42 * impact;
+        const rEl = -0.72 - 0.24 * windup + 0.44 * impact;
         slerpYXZ(uaR, rX, rY, rZ, active);
         slerpYXZ(faR, Math.min(-0.22, rEl), 0, 0, active);
-        slerpYXZ(uaL, -0.65, 0.18, 0.28, active);
-        slerpYXZ(faL, -1.22, 0, 0, active);
+        slerpYXZ(uaL, -0.68, 0.18, 0.28, active);
+        slerpYXZ(faL, -1.26, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       } else {
@@ -529,23 +634,23 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         const reChamber = u > 0.55 ? 0.55 * Math.sin(((u - 0.55) / 0.45) * Math.PI) : 0;
         const chamber = Math.min(1, windup + reChamber);
         hips.position.y -= (0.04 * scale * active) / hipsParentY;
-        slerpMulYXZ(hips, 0, 0.18 * impact, 0, active);
-        const spX = -0.14 * windup - 0.30 * impact;
+        slerpMulYXZ(hips, 0, 0.20 * impact, 0, active);
+        const spX = -0.15 * windup - 0.32 * impact;
         const spY = -0.12 * windup + 0.26 * impact;
         slerpMulYXZ(spine, spX, spY, 0, active);
         if (head) slerpMulYXZ(head, -spX * 0.85, -spY * 0.75, 0, active);
         const legW = Math.min(1, active);
-        slerpYXZ(thL, -0.22 * (chamber + impact * 0.8), 0, 0.08, legW);
-        slerpYXZ(shL, 0.38 * (chamber + impact * 0.8), 0, 0, legW);
-        const thPitch = -Math.min(1.62, 1.56 * windup + 1.48 * impact + 0.55 * reChamber);
-        const shBend = Math.max(0.08, 1.78 * chamber * (1 - 0.90 * impact) + 0.10 * impact);
+        slerpYXZ(thL, -0.24 * (chamber + impact * 0.85), 0.04, 0.09, legW);
+        slerpYXZ(shL, 0.40 * (chamber + impact * 0.85), 0, 0, legW);
+        const thPitch = -Math.min(1.62, 1.56 * windup + 1.50 * impact + 0.55 * reChamber);
+        const shBend = Math.max(0.08, 1.80 * chamber * (1 - 0.90 * impact) + 0.10 * impact);
         slerpYXZ(thR, thPitch, -0.05 * impact, -0.05, legW);
         slerpYXZ(shR, shBend, 0, 0, legW);
         slerpYXZ(ftR, 0.28 * windup - 0.26 * impact, 0, 0, legW);
         slerpYXZ(uaR, -0.35 * windup + 0.42 * impact, -0.12, -0.36, active);
         slerpYXZ(faR, -1.08, 0, 0, active);
-        slerpYXZ(uaL, -0.82, 0.18, 0.26, active);
-        slerpYXZ(faL, -1.38, 0, 0, active);
+        slerpYXZ(uaL, -0.84, 0.18, 0.26, active);
+        slerpYXZ(faL, -1.40, 0, 0, active);
         curlFist(bone, "L", active);
         curlFist(bone, "R", active);
       }
@@ -601,6 +706,16 @@ function applyLivingOverlay(o, bone, s, rig, scale, hipsParentY, st, liv, flags,
         const swingR = Math.sin(livClock * 10) * 0.14;
         slerpYXZ(uaR, -0.24 + swingR, -0.06, -0.24, 0.82 * aw);
         slerpYXZ(faR, -0.62, 0, 0, 0.82 * aw);
+      } else if (act === "pull_door") {
+        const pull = Math.sin(livClock * 9.5) * 0.5 + 0.5;
+        slerpMulYXZ(spine, 0.14 - 0.12 * pull, -0.24 + 0.42 * pull, 0, 0.9 * aw);
+        if (head) slerpMulYXZ(head, 0.06, 0.12 - 0.18 * pull, 0, 0.85 * aw);
+        slerpYXZ(uaL, -1.16 + 0.48 * pull, -0.18 + 0.24 * pull, 0.28, 0.92 * aw);
+        slerpYXZ(faL, -0.34 - 0.85 * pull, 0, 0, 0.92 * aw);
+        slerpYXZ(uaR, -1.12 + 0.44 * pull, 0.18 - 0.22 * pull, -0.22, 0.92 * aw);
+        slerpYXZ(faR, -0.32 - 0.82 * pull, 0, 0, 0.92 * aw);
+        curlFist(bone, "L", 0.9 * aw);
+        curlFist(bone, "R", 0.9 * aw);
       } else if (act === "morning_exercise") {
         const lift = 0.5 - 0.5 * Math.cos(livClock * 2.8);
         slerpYXZ(uaL, -0.25 - 1.55 * lift, 0.12, 0.26 + 0.42 * lift, 0.85 * aw);
@@ -763,7 +878,7 @@ export function playerLayer(c, rig) {
   const idleHip = (rig.hip - 0.008);
   const lock = { L: { p: null, off: new Vector3(), release: false }, R: { p: null, off: new Vector3(), release: false } };
   const lastRoot = new Vector3(NaN, NaN, NaN);
-  let idleT = 0, livClock = 0;
+  let idleT = 0, livClock = 0, lastYaw = NaN;
   const held = () => lock.L.p || lock.R.p || lock.L.off.lengthSq() + lock.R.off.lengthSq() > 1e-8;
   const fn = (ch, dt = st.dt) => {
     const fg = st.footGround, lt = st.lookTarget;
@@ -789,7 +904,7 @@ export function playerLayer(c, rig) {
       liv.hijackPhase === "enter_car" || liv.hijackPhase === "exit_car" ||
       liv.hijackPhase === "pull_bike" || liv.hijackPhase === "pull_car"
     );
-    const skipLegIk = pedaling || kickActive || stoolActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || hijackLegs;
+    const skipLegIk = pedaling || punching || kickActive || stoolActive || s.fallW > 0.05 || s.pedalW > 0.05 || s.footDownW > 0.05 || flags.getup || hijackLegs;
     const wantSlopeIk = !!(gait && fg && !skipLegIk && !flags.falling && Math.abs(st.v) < 0.35);
     const wantLook = !!(lt || liv?.lookTarget || Math.abs(s.lookYaw) > 1e-4 || Math.abs(s.lookPitch) > 1e-4);
     const runBase = !!(hasLiv || Math.abs(s.lean) + s.lift + s.crouch + Math.abs(s.roll) >= 1e-3 || (gait && !st.wall && st.v > 0.05) || held());
@@ -797,13 +912,14 @@ export function playerLayer(c, rig) {
       s.ikDrop = 0;
       o.updateMatrixWorld(true);
       o.getWorldPosition(lastRoot);
+      lastYaw = o.rotation.y;
       lock.L.release = lock.R.release = false;
       return;
     }
     const hips = bone("hips"), spine = bone("spine"), head = bone("head");
     if (!hips || !spine) return;
     o.updateMatrixWorld(true);
-    const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
+    const scale = o.getWorldScale(_v).y, legs = ["L", "R"].map((sd) => ({ sx: sd === "L" ? 0.08 : -0.08, t: bone("thigh_" + sd), s: bone("shin_" + sd), f: bone("foot_" + sd), m: lock[sd] })).filter((l) => l.t && l.s && l.f);
     const root = o.getWorldPosition(_w), rootX = root.x, rootY = root.y, rootZ = root.z;
     const probeSlope = () => {
       if (!wantSlopeIk || legs.length < 2) { s.ikDrop = 0; return null; }
@@ -822,6 +938,7 @@ export function playerLayer(c, rig) {
     let slopeIk = !runBase ? probeSlope() : null;
     if (!runBase && !slopeIk?.active && !wantLook) {
       lastRoot.set(rootX, rootY, rootZ);
+      lastYaw = o.rotation.y;
       lock.L.release = lock.R.release = false;
       return;
     }
@@ -833,14 +950,19 @@ export function playerLayer(c, rig) {
     if (runBase) {
       const jumpCap = Math.max(1.5, st.v * Math.max(stepDt, 0.05) * 2.5 + 1.0) * scale;
       const jumped = Number.isFinite(lastRoot.x) && (Math.hypot(rootX - lastRoot.x, rootZ - lastRoot.z) > jumpCap || Math.abs(rootY - lastRoot.y) > 1.5 * scale);
+      const turnedHard = Number.isFinite(lastYaw) && Math.abs(_wrapA(o.rotation.y - lastYaw)) > 0.32;
       lastRoot.set(rootX, rootY, rootZ);
-      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup;
-      const maxStretch = 1.5 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
+      lastYaw = o.rotation.y;
+      const ground = rootY + (rig.ankle + 0.04) * scale, fade = Math.exp(-stepDt / LOCK.tau), locking = gait && !st.wall && !flags.falling && !flags.getup && st.v <= 2.8 * scale;
+      const maxStretch = 0.28 * scale, idleReach = LOCK.reach * scale, settleSq = (0.02 * scale) ** 2, idleStop = st.v < 0.05 && idleT > 0.45;
       for (const l of legs) {
         l.A = l.f.getWorldPosition(new Vector3()); l.Q = l.f.getWorldQuaternion(new Quaternion());
         const m = l.m, down = locking && !idleStop && l.A.y <= ground;
-        if (jumped || flags.falling || flags.getup) {
-          m.p = null; m.off.set(0, 0, 0); m.release = false;
+        if (jumped || turnedHard || flags.falling || flags.getup || !locking) {
+          m.p = null;
+          if (jumped || flags.falling || flags.getup) m.off.set(0, 0, 0);
+          else m.off.clampLength(0, 0.12 * scale).multiplyScalar(fade);
+          m.release = false;
         } else if (m.p) {
           const dx = m.p.x - l.A.x, dz = m.p.z - l.A.z, d = Math.hypot(dx, dz);
           if (d > maxStretch || (idleT > 0.3 && d > idleReach) || idleStop) {
@@ -853,8 +975,7 @@ export function playerLayer(c, rig) {
             m.off.set(dx, 0, dz);
             m.p = null;
           }
-        }
-        else if (!m.p) m.off.multiplyScalar(fade);
+        } else if (!m.p) m.off.multiplyScalar(fade);
         if (down && !m.p && (!m.release || m.off.lengthSq() <= settleSq)) {
           m.p = l.A.clone().add(m.off);
           m.off.set(0, 0, 0);
@@ -878,23 +999,18 @@ export function playerLayer(c, rig) {
       if (s.roll) { hips.quaternion.premultiply(_q.setFromAxisAngle(AZ, s.roll)); o.updateMatrixWorld(true); }
       const lean = s.lean + s.crouch * CROUCH.lean;
       if (lean && s.fallW < 0.2 && !flags.getup) { spine.quaternion.multiply(_q.setFromAxisAngle(AX, lean)); head?.quaternion.multiply(_q.setFromAxisAngle(AX, -lean * 0.5)); }
-      if (!skipLegIk && !st.pose) for (const l of legs) {
-        if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
-        o.updateMatrixWorld(true);
-        const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
-        const a = K.distanceTo(P), b = A.distanceTo(K), L = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, l.T.distanceTo(P)));
-        const now = _v.subVectors(P, K).angleTo(_w.subVectors(A, K)), want = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - L * L) / (2 * a * b))));
-        const hinge = _w.copy(AX).applyQuaternion(l.t.getWorldQuaternion(_q));
-        turnW(l.s, _q2.setFromAxisAngle(hinge, now - want).clone());
-        o.updateMatrixWorld(true);
-        l.f.getWorldPosition(A);
-        turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.subVectors(l.T, P).normalize()).clone());
-        o.updateMatrixWorld(true);
-        l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(l.Q));
+      if (!skipLegIk && !st.pose) {
+        const charQ = o.getWorldQuaternion(_q3);
+        for (const l of legs) {
+          if (!dy && l.T.distanceToSquared(l.A) < 1e-8) continue;
+          _vPole.set(l.sx, 0, 1).applyQuaternion(charQ).normalize();
+          solveLegIKWithPole(o, l.t, l.s, l.f, l.T, _vPole, l.Q, 1);
+        }
       }
       slopeIk = probeSlope();
     } else {
       lastRoot.set(rootX, rootY, rootZ);
+      lastYaw = o.rotation.y;
       lock.L.release = lock.R.release = false;
     }
     if (!skipLegIk && slopeIk?.active && legs.length >= 2) {
@@ -902,26 +1018,16 @@ export function playerLayer(c, rig) {
         hips.position.y -= s.ikDrop / hipsParentY;
         o.updateMatrixWorld(true);
       }
-      const hs = [slopeIk.hL, slopeIk.hR];
+      const hs = [slopeIk.hL, slopeIk.hR], charQ = o.getWorldQuaternion(_q3);
       for (let i = 0; i < 2 && i < legs.length; i++) {
         const l = legs[i], dh = Math.max(-0.22 * scale, Math.min(0.22 * scale, hs[i] - rootY));
-        const P = l.t.getWorldPosition(_p), K = l.s.getWorldPosition(_k), A = l.f.getWorldPosition(_a);
+        const A = l.f.getWorldPosition(_a);
         const origX = A.x, origY = A.y, origZ = A.z;
         if (Math.abs(dh) < 0.015 * scale || origY > rootY + (rig.ankle + 0.08) * scale) continue;
-        const footQ = l.f.getWorldQuaternion(_q3);
-        const tgY = origY + dh;
-        const aLen = K.distanceTo(P), bLen = A.distanceTo(K);
-        const T = _w.set(origX, tgY, origZ);
-        const L = Math.min(aLen + bLen - 1e-4, Math.max(Math.abs(aLen - bLen) + 1e-4, T.distanceTo(P)));
-        const curA = _v.subVectors(P, K).angleTo(_w.subVectors(A, K));
-        const wantA = Math.acos(Math.max(-1, Math.min(1, (aLen * aLen + bLen * bLen - L * L) / (2 * aLen * bLen))));
-        const hinge = _w.copy(AX).applyQuaternion(l.t.getWorldQuaternion(_q));
-        turnW(l.s, _q2.setFromAxisAngle(hinge, curA - wantA).clone());
-        o.updateMatrixWorld(true);
-        l.f.getWorldPosition(A);
-        turnW(l.t, _q.setFromUnitVectors(_v.subVectors(A, P).normalize(), _w.set(origX, tgY, origZ).sub(P).normalize()).clone());
-        o.updateMatrixWorld(true);
-        l.f.quaternion.copy(l.s.getWorldQuaternion(_q).invert().multiply(footQ));
+        const footQ = l.f.getWorldQuaternion(_qFtLevel);
+        _vPole.set(l.sx, 0, 1).applyQuaternion(charQ).normalize();
+        _tgt.set(origX, origY + dh, origZ);
+        solveLegIKWithPole(o, l.t, l.s, l.f, _tgt, _vPole, footQ, 1);
       }
     }
     if (hasLiv) {

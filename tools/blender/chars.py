@@ -58,7 +58,9 @@ HIP = REST["hips"].y
 HEEL = 0.065  # ankle → back of the heel (the foot lands on it)
 GRIP = 0.075  # wrist joint → centre of the closed hand
 _hv = SK["V"][HU.base().body][HU.base().W18[HU.base().body, HU.BI["head"]] > 0.5]
-HEAD_TOP = float(_hv[:, 1].max())  # the reference head (hats are made for it)
+HEAD_TOP = float(_hv[:, 1].max())  # the reference head top (hats are made for it)
+_hv_top = _hv[_hv[:, 1] > HEAD_TOP - 0.12]
+HEAD_Z_REF = float(0.5 * (_hv_top[:, 2].min() + _hv_top[:, 2].max()))  # actual cranium Z center (~+0.036 m forward)
 
 
 def E(x=0.0, y=0.0, z=0.0):
@@ -204,8 +206,16 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
     FU_sc = HU.body_uv()
     ring_sc = HU.border_rings(len(P_sc), F_sc, 2)
     crown3 = np.array([0.015 if style not in ("bun", "topknot", "twin_braids") else 0.0, top - 0.015, (zf + zb) * 0.5 - 0.005])
-    head_c3 = np.array([0.0, top - 0.11, (zf + zb) * 0.5])
-    head_r = max(0.088, (zf - zb) * 0.48)
+    skull_v = D.V[D.B.body][D.B.W18[D.B.body, HU.BI["head"]] > 0.5]
+    sk_up = skull_v[skull_v[:, 1] > top - 0.135]
+    sk_c3 = np.array([0.0, top - 0.105, float(0.5 * (sk_up[:, 2].min() + sk_up[:, 2].max()))])
+    sk_rad3 = np.array([
+        max(0.088, float(np.abs(sk_up[:, 0]).max()) + 0.011),
+        max(0.112, float(top - sk_c3[1]) + 0.011),
+        max(0.098, 0.5 * float(sk_up[:, 2].max() - sk_up[:, 2].min()) + 0.011),
+    ])
+    head_c3 = sk_c3
+    head_r = max(0.092, (zf - zb) * 0.50)
     bun_c3 = np.array([0.0, top - 0.085, zb - 0.028])
     topknot_c3 = np.array([0.0, top + 0.016, (zf + zb) * 0.45])
     base_c = HU.hexc(col)
@@ -236,12 +246,12 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
         n_res = 7 if is_long_back else (6 if style in ("ponytail", "twin_braids") else 5)
         if layers >= 2:
             layer_cfgs = [
-                (0.024, 3200.0 * card_scale, 0.030, 2, n_res + 1, 0.45, 0.002, (0, 2), 0.78),
-                (0.028, 2100.0 * card_scale, 0.020, 2, n_res + 1, 0.32, 0.006, (2, 4), 0.96),
+                (0.024, 3200.0 * card_scale, 0.030, 2, n_res + 1, 0.45, 0.006, (0, 2), 0.78),
+                (0.028, 2100.0 * card_scale, 0.020, 2, n_res + 1, 0.32, 0.010, (2, 4), 0.96),
             ]
         else:
             layer_cfgs = [
-                (0.044, 850.0 * card_scale, 0.032, 1, max(4, n_res - 1), 0.48, 0.002, (0, 3), 0.85),
+                (0.044, 850.0 * card_scale, 0.032, 1, max(4, n_res - 1), 0.48, 0.005, (0, 3), 0.85),
             ]
 
         Vs_all, Fs_all, Cs_all, UVs_all = [], [], [], []
@@ -449,7 +459,7 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
                 BH.set_inputs(roll, {"Roll Radius": 0.012, "Roll Length": 0.06})
             frizz = BH.add_asset(hair_ob, "Frizz Hair Curves")
             BH.set_inputs(frizz, {"Distance": 0.0045 if style == "curly" else (0.0006 if style == "bun" else 0.0020), "Shape": -0.35})
-            BH.add_cards(hair_ob, surf_ob, width=width, segments=segs, bend=pi / 3, resample=resamp, root_scale=1.0, tip_scale=(0.75 if is_bun_knot else tip_sc))
+            BH.add_cards(hair_ob, surf_ob, width=width, segments=segs, bend=pi / 6, resample=resamp, root_scale=1.0, tip_scale=(0.75 if is_bun_knot else tip_sc))
 
             hair_ob.update_tag()
             dg = bpy.context.evaluated_depsgraph_get()
@@ -463,8 +473,17 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
             co_c = np.empty(nv * 3, dtype=np.float32)
             me_c.vertices.foreach_get("co", co_c)
             co_c = co_c.reshape(-1, 3)
-            # Back to three.js axes
+            # Back to three.js axes and push every upper-cranium card vertex cleanly outside skull ellipsoid
             V_c = co_c[:, [0, 2, 1]] * [1.0, 1.0, -1.0]
+            if not is_bun_knot:
+                upper_m = V_c[:, 1] > top - 0.145
+                if upper_m.any():
+                    rel_e = (V_c[upper_m] - sk_c3) / sk_rad3
+                    norm_e = np.linalg.norm(rel_e, axis=1, keepdims=True)
+                    push_e = norm_e[:, 0] < 1.0
+                    if push_e.any():
+                        idx_u = np.nonzero(upper_m)[0][push_e]
+                        V_c[idx_u] = sk_c3 + (rel_e[push_e] / np.maximum(norm_e[push_e], 1e-6)) * sk_rad3
             if "UVMap" in me_c.attributes:
                 uva = np.empty(len(me_c.loops) * 2, dtype=np.float32)
                 me_c.attributes["UVMap"].data.foreach_get("vector", uva)
@@ -554,19 +573,19 @@ def _eval_hair_cards(D, style, col, female=False, seed=5, layers=2, card_scale=1
 
 
 def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
-    """One hair style on the body of D (pieces named hair*): thin scalp under-cap + compact Hair Curves -> Hair Cards."""
+    """One hair style on the body of D (pieces named hair*): scalp under-cap + compact Hair Curves -> Hair Cards."""
     if style == "shaved":
         mask, *_ = D.scalp(front=0.012, nape=0.0, sides=0.03)
-        D.shell("hair", mask, "#4a423c", 0.004, cover=cover, ratio=0.5)
+        D.shell("hair", mask, "#4a423c", 0.006, cover=cover, ratio=0.6)
         return
     is_long_back = style in ("long", "layered_long", "bangs_long", "wavy_mid", "bob")
     front = (-0.012 if style not in ("bun", "topknot", "slick_back") else -0.008) + (0.002 if female else 0.0)
     mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or is_long_back else 0.0), sides=(0.0 if female or style in ("bob", "wavy_mid", "twin_braids") else 0.025))
-    D.shell("hair", mask, col, 0.0045, cover=cover, ratio=0.35)
+    D.shell("hair", mask, col, 0.009, cover=cover, ratio=0.55)
     # Compact inner Hair-Card silhouette layer (keeps people-hair-<body>.glb.gz compact for first-frame load)
     Vs, Fs, Cs, Wt, UVs = _eval_hair_cards(D, style, col, female=female, seed=7, layers=1, card_scale=0.32)
     if len(Vs):
-        D.add_mesh(f"hair_{style}", Vs, Fs, col, Wt, colors=Cs, ratio=0.55, mat=3, FU=UVs, custom_uv=True)
+        D.add_mesh(f"hair_{style}", Vs, Fs, col, Wt, colors=Cs, ratio=0.65, mat=3, FU=UVs, custom_uv=True)
 
 
 CARD_LEN = {
@@ -1570,13 +1589,18 @@ def dress(cid, bid, fn, meta):
 
 
 def head_fit(bid):
-    """Hat placement for a body: (dy, s) = head top offset and head-width ratio against the reference head."""
+    """Hat placement for a body: (dy, s, dz) = head top offset, max width/depth scale vs reference, and upper-skull Z center shift."""
     V, _ = body(bid)
     B = HU.base()
     hv = V[B.body][B.W18[B.body, HU.BI["head"]] > 0.5]
     hr = SK["V"][B.body][B.W18[B.body, HU.BI["head"]] > 0.5]
-    w = (hv[:, 0].max() - hv[:, 0].min()) / (hr[:, 0].max() - hr[:, 0].min())
-    return float(hv[:, 1].max() - HEAD_TOP), float(w)
+    y_top = float(hv[:, 1].max())
+    hv_up = hv[hv[:, 1] > y_top - 0.12]
+    hr_up = _hv_top
+    w = (hv_up[:, 0].max() - hv_up[:, 0].min()) / (hr_up[:, 0].max() - hr_up[:, 0].min())
+    d = (hv_up[:, 2].max() - hv_up[:, 2].min()) / (hr_up[:, 2].max() - hr_up[:, 2].min())
+    z_c = 0.5 * float(hv_up[:, 2].min() + hv_up[:, 2].max())
+    return float(y_top - HEAD_TOP), float(max(w, d) * 1.03), float(z_c - HEAD_Z_REF)
 
 
 # --- props: plain meshes made in the bind pose and hung on a bone (extras.bone) --------------------------------------
@@ -1640,46 +1664,46 @@ def p_ganh(A):
 
 @prop("hat_nonla", "head", "nón lá: smooth conical palm-leaf hat with rolled bamboo rim, leaf ribs, holding rings, and chin ribbon")
 def p_nonla(A):
-    t = HEAD_TOP
-    yb = t - 0.085  # the brim, around the head
-    # Closed manifold cone with rolled bamboo rim edge (no hollow brim gap)
+    t, zc = HEAD_TOP, HEAD_Z_REF
+    yb = t - 0.068  # brim clears forehead & hair cleanly around the crown
+    # Closed manifold cone with rolled bamboo rim edge centered on actual cranium Z
     prof = [
-        (0.0, yb + 0.176),
-        (0.103, yb + 0.089),
-        (0.205, yb + 0.002),
-        (0.208, yb - 0.003),
-        (0.202, yb - 0.007),
-        (0.197, yb - 0.002),
-        (0.098, yb + 0.083),
-        (0.0, yb + 0.165),
+        (0.0, yb + 0.184),
+        (0.109, yb + 0.093),
+        (0.215, yb + 0.002),
+        (0.218, yb - 0.003),
+        (0.212, yb - 0.007),
+        (0.207, yb - 0.002),
+        (0.104, yb + 0.087),
+        (0.0, yb + 0.173),
     ]
-    A.add(lathe(prof, 32), "#e6d3a0")
+    A.add(lathe(prof, 32), "#e6d3a0", M(0, 0, zc))
     for k in range(16):  # the palm leaves' overlapping edges: fine ribs from the tip to the brim
         a = 2 * pi * (k + 0.5) / 16
-        L = sqrt(0.205 ** 2 + 0.174 ** 2)
-        tilt = atan2(0.205, 0.174)
+        L = sqrt(0.215 ** 2 + 0.182 ** 2)
+        tilt = atan2(0.215, 0.182)
         A.add(cyl(0.0022, 0.0012, L, 4), "#c9b277" if k % 2 else "#d9c590",
-              M(sin(a) * 0.1035, yb + 0.090, cos(a) * 0.1035, 0, a, 0) @ M(0, 0, 0.0012, -tilt, 0, 0))
+              M(sin(a) * 0.108, yb + 0.094, zc + cos(a) * 0.108, 0, a, 0) @ M(0, 0, 0.0012, -tilt, 0, 0))
     for k in range(1, 5):  # the 4 bamboo rings that hold the leaves
-        r = 0.204 * (1 - k / 5)
-        A.add(lathe([(r + 0.002, yb + 0.174 * k / 5 - 0.0025), (r - 0.0025, yb + 0.174 * k / 5 + 0.0025)], 24), "#cdb67c")
+        r = 0.214 * (1 - k / 5)
+        A.add(lathe([(r + 0.002, yb + 0.182 * k / 5 - 0.0025), (r - 0.0025, yb + 0.182 * k / 5 + 0.0025)], 24), "#cdb67c", M(0, 0, zc))
     for sx in (1, -1):
-        A.add(sweep([(sx * 0.072, yb + 0.01, -0.005), (sx * 0.068, t - 0.15, 0.03), (sx * 0.045, t - 0.212, 0.066), (0, t - 0.226, 0.074)], 0.0032, 6), "#8a2f3a")
+        A.add(sweep([(sx * 0.074, yb + 0.01, zc - 0.005), (sx * 0.070, t - 0.15, zc + 0.025), (sx * 0.045, t - 0.212, zc + 0.055), (0, t - 0.226, zc + 0.062)], 0.0032, 6), "#8a2f3a")
 
 
 @prop("hat_helmet", "head", "mũ bảo hiểm: half-shell motorbike helmet with a curved fitted peak visor and chin strap")
 def p_helmet(A):
-    t = HEAD_TOP
-    A.add(sphere(0.148, 16, 10, y0=-0.1), W, M(0, t - 0.1, -0.01, -0.12, 0, 0, 1, 0.95, 1.1))
+    t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
+    A.add(sphere(0.148, 16, 10, y0=-0.1), W, M(0, t - 0.096, zc, -0.10, 0, 0, 1.0, 0.97, 1.12))
     # Curved shell-fitted peak visor wrapping the front brow rim (replaces flat protruding disc)
     v_n = 11
     v_ang = [(-0.85 + 1.70 * k / (v_n - 1)) for k in range(v_n)]
     v_secs = []
     for a in v_ang:
         ca, sa = cos(a), sin(a)
-        x0, z0 = 0.132 * sa, -0.01 + 0.152 * ca
-        y_base = t - 0.106 - 0.014 * (a * a)
-        reach = 0.036 * max(0.0, cos(a * 0.95)) ** 0.7
+        x0, z0 = 0.132 * sa, zc + 0.156 * ca
+        y_base = t - 0.102 - 0.014 * (a * a)
+        reach = 0.038 * max(0.0, cos(a * 0.95)) ** 0.7
         v_secs.append([
             (x0 * 0.96, y_base - 0.004, z0 - 0.006),
             (x0 + 0.008 * sa, y_base - 0.006, z0 + reach),
@@ -1696,14 +1720,14 @@ def p_helmet(A):
     v_F.extend([(0, 3, 2, 1), ((v_n - 1) * 4, (v_n - 1) * 4 + 1, (v_n - 1) * 4 + 2, (v_n - 1) * 4 + 3)])
     A.add((v_V, v_F), "#2a2622")
     for sx in (1, -1):
-        A.add(cyl(0.004, 0.004, 0.13, 4), "#1c1c1c", M(sx * 0.07, t - 0.19, 0.02))
+        A.add(cyl(0.004, 0.004, 0.13, 4), "#1c1c1c", M(sx * 0.07, t - 0.19, zc + 0.02))
 
 
 @prop("hat_cap", "head", "cap with a peak")
 def p_cap(A):
-    t = HEAD_TOP
-    A.add(sphere(0.105, 14, 8, y0=0.0), W, M(0, t - 0.07, -0.005, -0.1, 0, 0, 1, 0.9, 1.08))
-    A.add(cyl(0.09, 0.09, 0.008, 12), W, M(0, t - 0.072, 0.1, 0.18, 0, 0, 1, 1, 0.75))
+    t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
+    A.add(sphere(0.118, 16, 10, y0=-0.02), W, M(0, t - 0.072, zc, -0.08, 0, 0, 0.95, 0.95, 1.12))
+    A.add(cyl(0.096, 0.096, 0.009, 14), W, M(0, t - 0.068, zc + 0.112, 0.16, 0, 0, 1.0, 1.0, 0.78))
 
 
 @prop("prop_baton", "hand_R", "black rubberized police patrol baton held forward in the right hand")
@@ -1721,24 +1745,24 @@ def p_baton(A):
 
 @prop("hat_police", "head", "mũ kê-pi công an: olive crown, red cap band, gold chin cord, star emblem, black curved peak visor")
 def p_police(A):
-    t = HEAD_TOP
-    yc = t - 0.072
-    # Fitted dark liner + red band + flared olive saucer crown (generous clearance for m1 hair)
-    A.add(cyl(0.125, 0.122, 0.024, 18), "#1f2024", M(0, yc - 0.012, -0.008, -0.04, 0, 0, 0.96, 1.0, 1.09))
-    A.add(cyl(0.129, 0.125, 0.034, 18), "#b82824", M(0, yc + 0.012, -0.008, -0.04, 0, 0, 0.96, 1.0, 1.09))
-    A.add(lathe([(0.128, 0.0), (0.144, 0.030), (0.150, 0.048), (0.142, 0.054), (0.0, 0.058)], 18), "#5b6c43",
-          M(0, yc + 0.024, -0.006, -0.05, 0, 0, 0.98, 1.0, 1.12))
+    t, zc = HEAD_TOP, HEAD_Z_REF - 0.002
+    yc = t - 0.066
+    # Fitted dark liner + red band + flared olive saucer crown (centered cleanly on cranium Z)
+    A.add(cyl(0.126, 0.123, 0.026, 18), "#1f2024", M(0, yc - 0.012, zc, -0.04, 0, 0, 0.96, 1.0, 1.12))
+    A.add(cyl(0.130, 0.126, 0.036, 18), "#b82824", M(0, yc + 0.014, zc, -0.04, 0, 0, 0.96, 1.0, 1.12))
+    A.add(lathe([(0.128, 0.0), (0.146, 0.032), (0.152, 0.050), (0.144, 0.056), (0.0, 0.060)], 18), "#5b6c43",
+          M(0, yc + 0.026, zc, -0.05, 0, 0, 0.98, 1.0, 1.14))
     # Gold chin cord along the lower brow + small gold-and-red front badge emblem
     v_n = 11
     c_ang = [(-0.90 + 1.80 * k / (v_n - 1)) for k in range(v_n)]
-    A.add(sweep([(0.124 * sin(a), yc - 0.003, -0.008 + 0.142 * cos(a)) for a in c_ang], 0.0035, 6), "#e0b844")
-    A.add(cyl(0.017, 0.017, 0.007, 12), "#e0b844", M(0, yc + 0.016, 0.132, pi / 2 - 0.08, 0, 0, 0.9, 1.0, 1.25))
-    A.add(sphere(0.009, 8, 6), "#c8262a", M(0, yc + 0.016, 0.136, 0, 0, 0, 1.0, 1.0, 0.45))
+    A.add(sweep([(0.125 * sin(a), yc - 0.002, zc + 0.145 * cos(a)) for a in c_ang], 0.0035, 6), "#e0b844")
+    A.add(cyl(0.017, 0.017, 0.007, 12), "#e0b844", M(0, yc + 0.018, zc + 0.143, pi / 2 - 0.08, 0, 0, 0.9, 1.0, 1.25))
+    A.add(sphere(0.009, 8, 6), "#c8262a", M(0, yc + 0.018, zc + 0.147, 0, 0, 0, 1.0, 1.0, 0.45))
     # Curved glossy black peak visor hugging brow
     v_secs = []
     for a in c_ang:
         ca, sa = cos(a), sin(a)
-        x0, z0 = 0.118 * sa, -0.008 + 0.135 * ca
+        x0, z0 = 0.120 * sa, zc + 0.139 * ca
         y_base = yc - 0.014 - 0.012 * (a * a)
         reach = 0.048 * max(0.0, cos(a * 0.92)) ** 0.65
         v_secs.append([
@@ -1760,19 +1784,19 @@ def p_police(A):
 
 @prop("hat_hard", "head", "hard hat (worker): clean smooth dome, front peak visor, subtle curved crown ridge")
 def p_hard(A):
-    t = HEAD_TOP
-    # Generous clearance dome matching hat_helmet so m2 forehead/hair never pokes through
-    A.add(sphere(0.142, 18, 10, y0=-0.05), "#f2c230", M(0, t - 0.090, -0.008, -0.08, 0, 0, 0.97, 0.98, 1.12))
+    t, zc = HEAD_TOP, HEAD_Z_REF - 0.004
+    # Generous clearance dome centered on cranium Z so forehead/hair never pokes through
+    A.add(sphere(0.144, 18, 10, y0=-0.05), "#f2c230", M(0, t - 0.086, zc, -0.06, 0, 0, 0.97, 0.98, 1.14))
     # Rolled lower rim bead around the shell
-    A.add(cyl(0.144, 0.146, 0.014, 18), "#e0b020", M(0, t - 0.092, -0.008, -0.08, 0, 0, 0.98, 1.0, 1.13))
+    A.add(cyl(0.146, 0.148, 0.014, 18), "#e0b020", M(0, t - 0.088, zc, -0.06, 0, 0, 0.98, 1.0, 1.15))
     # Curved construction front peak visor
     v_n = 11
     v_ang = [(-0.88 + 1.76 * k / (v_n - 1)) for k in range(v_n)]
     v_secs = []
     for a in v_ang:
         ca, sa = cos(a), sin(a)
-        x0, z0 = 0.132 * sa, -0.008 + 0.150 * ca
-        y_base = t - 0.100 - 0.012 * (a * a)
+        x0, z0 = 0.132 * sa, zc + 0.156 * ca
+        y_base = t - 0.096 - 0.012 * (a * a)
         reach = 0.046 * max(0.0, cos(a * 0.92)) ** 0.7
         v_secs.append([
             (x0 * 0.96, y_base - 0.004, z0 - 0.006),
@@ -1791,12 +1815,12 @@ def p_hard(A):
     A.add((v_V, v_F), "#e8b824")
     # Subtle low-profile curved crown stiffening rib (hugs dome contour, no shark-fin plank)
     rib_pts = []
-    yc0, zc0 = t - 0.090, -0.008
+    yc0 = t - 0.086
     for k in range(9):
         phi = -0.95 + 1.90 * k / 8
         rx = 0.0
-        ry = yc0 + 0.143 * 0.98 * cos(phi)
-        rz = zc0 + 0.143 * 1.12 * sin(phi)
+        ry = yc0 + 0.145 * 0.98 * cos(phi)
+        rz = zc + 0.145 * 1.14 * sin(phi)
         rib_pts.append((rx, ry, rz))
     A.add(sweep(rib_pts, 0.010, 6), "#e5b522")
 
@@ -2020,7 +2044,7 @@ KB = 1.18  # bikes are modelled at 0.85 × and exported at real size (× KB)
 BIKE0 = dict(seat=(0, 0.66, -0.15), foot_y=0.32, foot=(0.14, 0.3), grip=(0.25, 0.9, 0.16), lean=0.18)  # model units
 BIKE = dict(seat=tuple(round(c * KB, 4) for c in BIKE0["seat"]), foot_y=round(BIKE0["foot_y"] * KB, 4),
             foot=tuple(round(c * KB, 4) for c in BIKE0["foot"]), grip=tuple(round(c * KB, 4) for c in BIKE0["grip"]), lean=BIKE0["lean"])
-CAR = dict(seat_h=0.3, floor=0.05, foot=(0.13, 0.6), grip=(0.15, 0.42, 0.33), recline=-0.2, wheel_c=(0.0, 0.42, 0.33))  # rel. seat
+CAR = dict(seat_h=0.17, floor=0.05, foot=(0.13, 0.6), grip=(0.15, 0.36, 0.33), recline=-0.2, wheel_c=(0.0, 0.36, 0.33))  # rel. seat
 SEAT_HIP = 0.09  # hip joint above the seat surface
 CLIPS = []
 
@@ -2079,7 +2103,7 @@ def k_idle(u):
 
 @clip("walk", 1.0, n=80, speed=1.4, stride=1.4, keepProps=True, ground="feet")
 def k_walk(u):
-    return gait(u, 1.4, 0.6, 0.06, HIP - 0.025, 0.015, 0.3, elbow=0.30, z0=-0.04, heel=0.75, strike=0.3)
+    return gait(u, 1.4, 0.6, 0.068, HIP - 0.025, 0.017, 0.3, lean=0.04, twist=0.09, arm=0.38, elbow=0.28, z0=-0.04, heel=0.72, strike=0.35)
 
 
 @clip("run", 0.7, n=100, speed=3.8, stride=2.66, keepProps=True, ground="feet", flight=True)
@@ -2708,9 +2732,9 @@ def vehicle(vid, note, paint, kind, clip_name):
 
 
 class VB:
-    """Collects a vehicle: named mesh parts (Asset), pivots (wheels, steering) and anchors (seats)."""
+    """Collects a vehicle: named mesh parts (Asset), pivots (wheels, steering, crank/pedals) and anchors (seats)."""
     def __init__(self, vid):
-        self.vid, self.parts, self.wheels, self.anchors, self.steer, self.steering = vid, {}, [], {}, None, None
+        self.vid, self.parts, self.wheels, self.anchors, self.steer, self.steering, self.crank = vid, {}, [], {}, None, None, None
 
     def part(self, name, ground=False):
         if name not in self.parts:
@@ -2722,12 +2746,22 @@ class VB:
         wheel_parts(A, r, w, **kw)
         self.wheels.append(dict(name=name, pos=pos, r=r, steer=steer, asset=A, under=under))
 
+    def set_crank(self, pos, arm_r, pedals, crank_asset, pedal_l_asset, pedal_r_asset):
+        self.crank = dict(pos=pos, arm_r=arm_r, pedals=pedals, crank_asset=crank_asset, pedal_l_asset=pedal_l_asset, pedal_r_asset=pedal_r_asset)
+
     def scale(self, k):
         """Uniform scale of everything (bikes are modelled at 0.85 × real size)."""
-        for A in list(self.parts.values()) + [w["asset"] for w in self.wheels]:
+        assets = list(self.parts.values()) + [w["asset"] for w in self.wheels]
+        if self.crank:
+            assets += [self.crank["crank_asset"], self.crank["pedal_l_asset"], self.crank["pedal_r_asset"]]
+        for A in assets:
             A.V = [tuple(c * k for c in v) for v in A.V]
         for w in self.wheels:
             w["pos"], w["r"] = tuple(c * k for c in w["pos"]), w["r"] * k
+        if self.crank:
+            self.crank["pos"] = tuple(c * k for c in self.crank["pos"])
+            self.crank["arm_r"] *= k
+            self.crank["pedals"] = {sd: tuple(c * k for c in p) for sd, p in self.crank["pedals"].items()}
         self.anchors = {a: tuple(c * k for c in p) for a, p in self.anchors.items()}
         if self.steer:
             self.steer["pos"] = tuple(c * k for c in self.steer["pos"])
@@ -2935,13 +2969,22 @@ def v_bicycle(B):
     saddle = loft([rsec(0.06, S[1] - 0.04, S[1], S[2] + 0.12, 0.02), rsec(0.11, S[1] - 0.04, S[1], S[2] + 0.02, 0.03),
                    rsec(0.16, S[1] - 0.04, S[1], S[2] - 0.11, 0.03)])
     b.add(hs_subd(saddle, 1, 0.008), "vinyl")
-    # Crankset, pedals, full enclosed chain guard, rear cassette, kickstand
-    b.add(cyl(0.072, 0.072, 0.012, 20), "alu", M(0.058, bb[1], bb[2], 0, 0, pi / 2))
+    # Rotating crankset + opposing crank arms + counter-rotating horizontal pedal pivots
+    dy0, dz0 = (fy - 0.02) - bb[1], (S[2] + fz) - bb[2]
+    arm_r = sqrt(dy0 * dy0 + dz0 * dz0)
+    crank_a = Asset(f"{B.vid}_crank", B.vid, ground=False, pbr=True)
+    crank_a.add(cyl(0.072, 0.072, 0.012, 20), "alu", M(0.058, 0, 0, 0, 0, pi / 2))
+    crank_a.add(cyl(0.016, 0.016, 2 * fx + 0.02, 10), "steel", M(0, 0, 0, 0, 0, pi / 2))
+    crank_a.add(sweep([(fx, 0, 0), (fx, dy0, dz0)], 0.011, 8), "alu")
+    crank_a.add(sweep([(-fx, 0, 0), (-fx, -dy0, -dz0)], 0.011, 8), "alu")
+    ped_l = Asset(f"{B.vid}_pedal_L", B.vid, ground=False, pbr=True)
+    ped_l.add(hs_bevel(box(0.088, 0.022, 0.095), 0.004, 1), "rubber", M(0.015, 0, 0))
+    ped_l.add(cyl(0.006, 0.006, 0.036, 6), "steel", M(-0.012, 0, 0, 0, 0, pi / 2))
+    ped_r = Asset(f"{B.vid}_pedal_R", B.vid, ground=False, pbr=True)
+    ped_r.add(hs_bevel(box(0.088, 0.022, 0.095), 0.004, 1), "rubber", M(-0.015, 0, 0))
+    ped_r.add(cyl(0.006, 0.006, 0.036, 6), "steel", M(0.012, 0, 0, 0, 0, pi / 2))
+    B.set_crank(bb, arm_r, {"L": (fx + 0.02, dy0, dz0), "R": (-(fx + 0.02), -dy0, -dz0)}, crank_a, ped_l, ped_r)
     b.add(cyl(0.032, 0.032, 0.016, 14), "steel", M(0.058, rw, wr, 0, 0, pi / 2))
-    b.add(cyl(0.016, 0.016, 2 * fx + 0.02, 10), "steel", M(0, bb[1], bb[2], 0, 0, pi / 2))
-    for sx in (1, -1):
-        b.add(sweep([(sx * fx, bb[1], bb[2]), (sx * fx, fy - 0.03, S[2] + fz)], 0.011, 8), "alu")
-        b.add(hs_bevel(box(0.088, 0.022, 0.095), 0.004, 1), "rubber", M(sx * (fx + 0.02), fy - 0.02, S[2] + fz))
     b.add(sweep([(0.064, bb[1] + 0.065, bb[2]), (0.064, rw + 0.028, wr)], 0.005, 6), "steel_dark")
     b.add(sweep([(0.064, bb[1] - 0.065, bb[2]), (0.064, rw - 0.028, wr)], 0.005, 6), "steel_dark")
     b.add(hs_bevel(box(0.035, 0.14, 0.44), 0.010, 2), "paint", M(0.066, (bb[1] + rw) * 0.5, (bb[2] + wr) * 0.5), tint=1)
@@ -3121,23 +3164,23 @@ def car_common(B, L, Wd, h0, body, ch, cab, rw, seat_z, seat2=True, suv=False):
 
 @vehicle("sedan", "sedan, drivable: hard-surface SubD + wheel arches, 4 wheel pivots (front steer), steering-wheel pivot, recessed glass; paint A = body", "#d8dde2", "car", "drive")
 def v_sedan(B):
-    car_common(B, 4.3, 1.76, 0.28, 0.56, 0.84, (0.12, 0.24, 0.66, 0.76), 0.32, 0.12)
+    car_common(B, 4.3, 1.72, 0.22, 0.50, 0.66, (0.12, 0.24, 0.66, 0.76), 0.31, 0.12)
 
 
 @vehicle("suv", "SUV, drivable: hard-surface SubD + flared wheel arches, roof rails, skid plates; paint A = body", "#2f4f6f", "car", "drive")
 def v_suv(B):
-    b = car_common(B, 4.6, 1.86, 0.42, 0.62, 0.8, (0.04, 0.1, 0.66, 0.77), 0.37, 0.15, suv=True)
+    b = car_common(B, 4.6, 1.82, 0.30, 0.58, 0.72, (0.04, 0.1, 0.66, 0.77), 0.36, 0.15, suv=True)
     for sx in (1, -1):
         # Roof rails with mounting stanchions + side running boards
-        b.add(sweep([(sx * 0.70, 1.86, -1.45), (sx * 0.70, 1.91, -1.35), (sx * 0.70, 1.91, 0.65), (sx * 0.70, 1.86, 0.75)], 0.022, 8), "alu")
-        b.add(hs_bevel(box(0.14, 0.04, 1.6), 0.008, 1), "plastic_black", M(sx * 0.90, 0.39, 0.0))
-    b.add(hs_bevel(box(1.1, 0.08, 0.08), 0.015, 2), "alu", M(0, 0.45, 2.27))
-    b.add(hs_bevel(box(1.1, 0.08, 0.08), 0.015, 2), "alu", M(0, 0.46, -2.27))
+        b.add(sweep([(sx * 0.68, 1.64, -1.45), (sx * 0.68, 1.69, -1.35), (sx * 0.68, 1.69, 0.65), (sx * 0.68, 1.64, 0.75)], 0.022, 8), "alu")
+        b.add(hs_bevel(box(0.14, 0.04, 1.6), 0.008, 1), "plastic_black", M(sx * 0.88, 0.28, 0.0))
+    b.add(hs_bevel(box(1.1, 0.08, 0.08), 0.015, 2), "alu", M(0, 0.34, 2.27))
+    b.add(hs_bevel(box(1.1, 0.08, 0.08), 0.015, 2), "alu", M(0, 0.35, -2.27))
 
 
 @vehicle("bus", "city bus, drivable: open-window body shell, PBR glass windows, visible interior seats & handrails, wheelhouse arches; paint A = body", "#2f8f5b", "bus", "drive")
 def v_bus(B):
-    L, Wd, H, h0, rw = 10.5, 2.5, 3.0, 0.35, 0.5
+    L, Wd, H, h0, rw = 10.5, 2.36, 2.95, 0.35, 0.5
     zf, zr = L * 0.33, -L * 0.3
     y_belt, y_roof = 1.32, 2.40
     b = B.part("body", ground=True)
@@ -3520,8 +3563,8 @@ def build_people(col_root):
         m1 = lod_mesh(D, 1, col, cid + "_lod1")
         m2 = lod_mesh(D, 2, col, cid + "_lod2")
         meshes += [(cid, "char", m0), (cid, "lod1", m1), (cid, "lod2", m2)]
-        dy, hs = head_fit(bid)
-        chars_meta[cid] = dict({k: v for k, v in meta.items() if k != "hair_col"}, scale=round(scale, 4), hat_fit=[round(dy, 4), round(hs, 4)],
+        dy, hs, dz = head_fit(bid)
+        chars_meta[cid] = dict({k: v for k, v in meta.items() if k != "hair_col"}, scale=round(scale, 4), hat_fit=[round(dy, 4), round(hs, 4), round(dz, 4)],
                                swap_hair=bid in SWAP)
         print(f"  {cid}: body {bid}, scale {scale:.3f}, LOD0 {len(m0['T'])} tris, LOD1 {len(m1['T'])}, LOD2 {len(m2['T'])}")
     hair_meta = {}
@@ -3583,12 +3626,29 @@ def build_people(col_root):
         gf.node(fid, None, mesh=mi, extras={"kind": "face", "id": fid})
         faces_meta[fid] = dict(verts=verts, tris=tris)
     props_meta = {}
+    head_prop_pts = {}
     for name, bone, fn, note, file in PROPS:
         A = Asset(name, "people", ground=False)
         fn(A)
+        if bone == "head":
+            head_prop_pts[name] = np.array(A.V, dtype=float)
         rec = offset(A.build(col), REST[bone])
         g.leaf(rec, None, name, extras={"kind": "prop", "id": name, "bone": bone})
         props_meta[name] = dict(bone=bone, note=note, verts=rec["verts"], tris=rec["tri_count"], **({"file": file} if file else {}))
+    # Build-time geometric clearance verification: no head/forehead vertex may poke outside any fitted hat
+    for cid, cmeta in chars_meta.items():
+        bid = next(b for c, b, _, _ in CHARS if c == cid)
+        V_b, _ = body(bid)
+        B_b = HU.base()
+        hv_b = V_b[B_b.body][B_b.W18[B_b.body, HU.BI["head"]] > 0.5]
+        dy, hs, dz = cmeta["hat_fit"]
+        hv_up = hv_b[hv_b[:, 1] > HEAD_TOP + dy - 0.065]
+        for hname, hpts in head_prop_pts.items():
+            hf = hpts * hs + np.array([0.0, HEAD_TOP + dy - HEAD_TOP * hs, HEAD_Z_REF + dz - HEAD_Z_REF * hs])
+            assert hf[:, 1].max() >= hv_up[:, 1].max() + 0.012, f"{cid}/{hname}: crown clearance too small"
+            assert hf[:, 2].max() >= hv_up[:, 2].max() + 0.004, f"{cid}/{hname}: forehead Z clearance failed ({hf[:, 2].max():.4f} < {hv_up[:, 2].max():.4f})"
+            assert hf[:, 2].min() <= hv_up[:, 2].min() - 0.004, f"{cid}/{hname}: back-head Z clearance failed ({hf[:, 2].min():.4f} > {hv_up[:, 2].min():.4f})"
+            assert np.abs(hf[:, 0]).max() >= np.abs(hv_up[:, 0]).max() + 0.004, f"{cid}/{hname}: side X clearance failed"
     clips_meta = {}
     for name, T, fps, fn, meta in CLIPS:
         times, poses = sample(name, T, fps, fn, once=meta.get("loop") is False)
@@ -3648,6 +3708,19 @@ def build_vehicles(col_root):
             g.leaf(rec, n, f"{vid}_{w['name']}_mesh")
             wheels.append(dict(node=w["name"], r=w["r"], steer=w["steer"] or w["under"] == "steer", pos=[round(c, 3) for c in pos]))
             tris += rec["tri_count"]; verts += rec["verts"]
+        crank_meta = None
+        if B.crank:
+            cr = B.crank
+            cn = g.node(f"{vid}_crank", root, translation=list(cr["pos"]), extras={"joint": "crank", "r": round(cr["arm_r"], 4)})
+            crec = cr["crank_asset"].build(col)
+            g.leaf(crec, cn, f"{vid}_crank_mesh")
+            tris += crec["tri_count"]; verts += crec["verts"]
+            for sd, pr_rec_asset in (("L", cr["pedal_l_asset"]), ("R", cr["pedal_r_asset"])):
+                pn = g.node(f"{vid}_pedal_{sd}", cn, translation=list(cr["pedals"][sd]), extras={"joint": f"pedal_{sd}"})
+                prec = pr_rec_asset.build(col)
+                g.leaf(prec, pn, f"{vid}_pedal_{sd}_mesh")
+                tris += prec["tri_count"]; verts += prec["verts"]
+            crank_meta = dict(pos=[round(c, 3) for c in cr["pos"]], r=round(cr["arm_r"], 4))
         anchors = {}
         for k, p in B.anchors.items():
             g.node(f"{vid}_{k}", root, translation=list(p), extras={"anchor": k})
@@ -3658,7 +3731,8 @@ def build_vehicles(col_root):
         zs = [w["pos"][2] for w in B.wheels]
         seats = {k: (meta["clip"] if k == "seat" else "pillion" if meta["kind"] == "bike" else "passenger") for k in anchors}
         meta_all[vid] = dict(meta, id=vid, seats=seats, wheels=wheels, anchors=anchors, steer=("steer" if B.steer else None),
-                             steering=("steering" if B.steering else None), glass=any(k == "glass" or k.endswith("_glass") for k in B.parts),
+                             steering=("steering" if B.steering else None), crank=crank_meta,
+                             glass=any(k == "glass" or k.endswith("_glass") for k in B.parts),
                              watercraft=(meta["kind"] == "boat"),
                              size=[round(hi[i] - lo[i], 2) for i in range(3)], wheelbase=round(max(zs) - min(zs), 3) if zs else 0.0,
                              verts=verts, tris=tris)
@@ -3719,7 +3793,7 @@ def main():
         "faces": faces_meta,
         "bones": [b for b, _, _ in BONES],
         "bones_rest": {b: list(p) for b, _, p in BONES},
-        "rig": {"leg": list(LEG), "arm": list(ARM), "ankle": ANKLE, "hip": REST["hips"].y, "grip": GRIP, "seat_hip": SEAT_HIP, "head_top": round(HEAD_TOP, 4)},
+        "rig": {"leg": list(LEG), "arm": list(ARM), "ankle": ANKLE, "hip": REST["hips"].y, "grip": GRIP, "seat_hip": SEAT_HIP, "head_top": round(HEAD_TOP, 4), "head_z": round(HEAD_Z_REF, 4)},
         "skins": SKINS, "hairs": HAIRS, "hats": HATS, "hair": hair_meta,
         "layouts": {"bike": BIKE, "car": CAR, "stool": STOOL},
         "characters": chars_meta, "clips": clips_meta, "props": props_meta, "vehicles": veh_meta,

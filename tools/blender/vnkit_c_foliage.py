@@ -58,7 +58,7 @@ def F_card(A, base, up, side, cell, col, nrm=None, tint=0, fl=(0.15, 1.0)):
     A.add((V, [(0, 1, 2, 3)]), col, tint=tint, uv=UV, flutter=[fl[0], fl[0], fl[1], fl[1]], nrm=[n] * 4)
 
 
-def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=2, aspect=1.0, tilt=0.35, vol=False):
+def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=3, aspect=1.0, tilt=0.35, vol=False):
     """n crossed cards centred on p, leaning out of the crown (out 0 = upright, 1 = along the outward direction); vol:
     any orientation around the crown volume (only a lean outward and up), so the crown reads as a mass, not a fan."""
     o = F_n((p[0] - centre[0], (p[1] - centre[1]) * 0.6, p[2] - centre[2]))

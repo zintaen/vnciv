@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-nhahat.glb.gz",
-  "bytes": 365299,
+  "bytes": 365208,
   "glb_bytes": 1672400,
   "assets": [
    "lma_nhahat"
@@ -179,7 +179,7 @@
      "file": "lma-hcm-nhahat.glb.gz",
      "tris": 22244,
      "verts": 34906,
-     "bytes": 365299,
+     "bytes": 365208,
      "screen": 0.25
     },
     {
@@ -187,7 +187,7 @@
      "file": "lod/lma-hcm-nhahat-l1.glb.gz",
      "tris": 11122,
      "verts": 20121,
-     "bytes": 292690,
+     "bytes": 292795,
      "screen": 0.1
     },
     {
@@ -195,7 +195,7 @@
      "file": "lod/lma-hcm-nhahat-l2.glb.gz",
      "tris": 2276,
      "verts": 2988,
-     "bytes": 49691,
+     "bytes": 49714,
      "screen": 0.04
     },
     {
@@ -203,7 +203,7 @@
      "file": "lod/lma-hcm-nhahat-l3.glb.gz",
      "tris": 1334,
      "verts": 1895,
-     "bytes": 31383,
+     "bytes": 31398,
      "screen": 0
     }
    ]

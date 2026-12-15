@@ -114,6 +114,7 @@ CHECK_SCOPE = {
     "271_seamless3d.py": "3d",
     "272_living3d.py": "3d",
     "275_release_pillars.py": "both",
+    "277_travel_route.py": "3d",
 }
 
 

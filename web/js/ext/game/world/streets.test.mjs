@@ -3,6 +3,7 @@
 // walkers on sidewalks only, boats on water only.
 import assert from "node:assert/strict";
 import { fitScene, fitRoads, snapBuildings, GAP } from "./streets.js";
+import { isRealJunction, signSpots } from "./spots.js";
 import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, buffaloCrossings, stepCrosser, MIN_GAP, stepWalker, crossing, pedSignals, surfaceRail } from "./place.js";
 import { zebraSpots } from "../geom.js";
 import { createSpace, segPoly } from "../../../core/space.js";
@@ -174,5 +175,39 @@ assert.ok(bf, "a buffalo walk across the residential street"); {
   for (const [px, py] of pf2.poles) for (const [tx, ty] of pf2.trees) {
     assert.ok(Math.hypot(px - tx, py - ty) >= 2.4, `pole (${px},${py}) too close to tree (${tx},${ty})`);
   }
+}
+// spots.js: mid-block service/footway nodes get 0 street plates; real 2-street junctions get 1 post with stacked boards; fitScene loads coreRoads
+{
+  const mkCore = () => {
+    const nodes = [{ x: -50, y: 0, e: [0, 1, 2] }, { x: 0, y: 0, e: [0, 3, 4] }, { x: 50, y: 0, e: [3] }, { x: -50, y: -40, e: [2] }, { x: 0, y: 50, e: [4] }];
+    const edges = [
+      { id: 0, a: 0, b: 1, cls: 2, flags: 0, oneway: 0, lanesF: 1, lanesB: 1, width: 8, name: "Lê Duẩn", pts: new Float64Array([-50, 0, 0, 0]) },
+      { id: 1, a: 1, b: 2, cls: 2, flags: 0, oneway: 0, lanesF: 1, lanesB: 1, width: 8, name: "Lê Duẩn", pts: new Float64Array([0, 0, 50, 0]) },
+      { id: 2, a: 0, b: 3, cls: 6, flags: 0, oneway: 0, lanesF: 1, lanesB: 1, width: 3.5, name: "", pts: new Float64Array([-50, 0, -50, -40]) },
+      { id: 3, a: 1, b: 2, cls: 2, flags: 0, oneway: 0, lanesF: 1, lanesB: 1, width: 8, name: "Lê Duẩn", pts: new Float64Array([0, 0, 50, 0]) },
+      { id: 4, a: 1, b: 4, cls: 2, flags: 0, oneway: 0, lanesF: 1, lanesB: 1, width: 8, name: "Nam Kỳ Khởi Nghĩa", pts: new Float64Array([0, 0, 0, 50]) },
+    ];
+    nodes[0].e = [0, 2]; nodes[1].e = [0, 3, 4];
+    const plates = [
+      { name: "Lê Duẩn", x: -43, y: -6, h: 0 }, // mid-block driveway node (cls 6): must be skipped
+      { name: "Lê Duẩn", x: 7, y: -6, h: 0 },   // real junction (Lê Duẩn x Nam Kỳ Khởi Nghĩa)
+    ];
+    return { nodes, edges, plates, signs: [] };
+  };
+  const core = mkCore();
+  assert.equal(isRealJunction(core, 0), false, "mid-block driveway node is not a street junction");
+  assert.equal(isRealJunction(core, 1), true, "intersection of 2 distinct named drivable streets is a real junction");
+  const spJ = createSpace({ buildings: [], water: [], rivers: [], land: [] }, { roads: [[2, -50, 0, 50, 0], [2, 0, 0, 0, 50]] });
+  const js = signSpots(core, spJ);
+  const posts = js.filter((s) => s.hasPost !== false);
+  const faces = new Set(js.map((s) => s.face));
+  assert.equal(posts.length, 1, "one corner post at real junction, 0 at mid-block node");
+  assert.ok(faces.has("Lê Duẩn") && faces.has("Nam Kỳ Khởi Nghĩa"), "corner post stacks both crossing street names");
+  assert.ok(js.every((s) => Math.hypot(s.x - (-43), s.y - (-6)) > 5), "no plate near mid-block node");
+
+  const tunnel6 = { id: 5, a: 0, b: 1, cls: 6, flags: 16, oneway: 0, lanesF: 1, lanesB: 1, width: 3.5, name: "Hầm", pts: new Float64Array([-40, 0, 40, 0]) };
+  const fc = fitScene({ half_m: 100, roads: [[3, -50, 20, 50, 20]], buildings: [], coreRoads: { edges: [...core.edges, tunnel6] } });
+  assert.ok(fc.roads.some((r) => r[0] === 3) && fc.roads.some((r) => r[0] === 6), "fitScene keeps continuous cls 3 roads and appends surface cls 6 driveways from coreRoads");
+  assert.ok(!fc.lines.some((r) => fc.edges?.get(r) === tunnel6), "fitScene excludes tunnel edges");
 }
 console.log(`streets.test: ok (${roads.length} pieces, ${people.length} walkers, ${boats.length} boats)`);

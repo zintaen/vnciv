@@ -34,6 +34,12 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        rel = self.path.split("?", 1)[0]
+        if rel in ("/travel", "/travel/"):
+            self.path = "/travel.html" + ("?" + self.path.split("?", 1)[1] if "?" in self.path else "")
+        return super().send_head()
+
     def log_message(self, *a):
         pass
 
@@ -164,13 +170,34 @@ def cdn_cors(root):
     return ok
 
 
+def check_travel(browser, base):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+    pg = ctx.new_page()
+    errs, bad = [], []
+    third = lambda m: m.text.startswith("Failed to load resource") and not m.location.get("url", "").startswith(base)  # noqa: E731
+    pg.on("console", lambda m: m.type == "error" and not third(m) and errs.append(m.text))
+    pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+    pg.on("response", lambda r: r.url.startswith(base) and r.status >= 400 and bad.append(f"{r.status} {r.url}"))
+    pg.goto(base + "travel")
+    for _ in range(120):
+        if pg.evaluate("Boolean(window.__game && !document.getElementById('map') && document.documentElement.lang === 'vi')"):
+            break
+        pg.wait_for_timeout(150)
+    ok = pg.evaluate("Boolean(window.__game && !document.getElementById('map') && !window.__app && document.querySelector('.gm'))")
+    miss = pg.evaluate("[...(window.__i18nMissing || [])]")
+    fails = ([] if ok else ["travel page failed to boot cleanly"]) + ([f"untranslated: {miss[:5]}"] if miss else []) + errs[:5] + bad[:5]
+    ctx.close()
+    print(f"{'FAIL' if fails else 'PASS'} /travel: standalone 3D route" + "".join(f"\n     {f}" for f in fails))
+    return not fails
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else "dist"
     base, n_ext = serve(root), len(list(Path(root, "js/ext").glob("*/index.js")))
     with sync_playwright() as p:
         browser = p.chromium.launch()
         gl = p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])  # (models mode: WebGL on the software renderer)
-        ok = all([check(browser, base, n_ext, *c) for c in CASES] + [check_world(gl, base)] + [cdn_cors(root)])
+        ok = all([check(browser, base, n_ext, *c) for c in CASES] + [check_travel(browser, base), check_world(gl, base), cdn_cors(root)])
         gl.close()
         browser.close()
     sys.exit(0 if ok else 1)

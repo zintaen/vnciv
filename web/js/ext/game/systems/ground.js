@@ -28,7 +28,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
   const groundM = new Mesh(gg, surfaced(grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true), SURF.slab)); // (stone slabs, grass and bare soil: lmdraw.js)
   groundM.receiveShadow = true; scene.add(groundM);
   const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-  wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half;
+  wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half; wmat.uniforms.uOpaque.value = sea ? 1 : 0;
   const waterMeshes = [];
   if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; waterMeshes.push(groundM); }
 
@@ -42,11 +42,11 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, surfaced(flat(-1, {}, 0.45, 0.90), SURF.grass)).material, "grass", 1]);
   }
-  if (C.water?.length) waterMeshes.push(add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false));
+  if (C.water?.length) { const wm = add(geo(polygons(C.water, WATER, 0.12, ground0)), wmat, false); wm.renderOrder = 2; waterMeshes.push(wm); }
   if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = w.lawn; w.lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
-  if (riverRows.length) waterMeshes.push(add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false));
+  if (riverRows.length) { const rm = add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false); rm.renderOrder = 2; waterMeshes.push(rm); }
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
@@ -191,6 +191,15 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     }
   };
 
+  let ripCursor = 0;
+  w.splash = (x, y, strength = 1.0) => {
+    const arr = water.uRipples?.value;
+    if (arr?.length) {
+      arr[ripCursor++ % arr.length].set(x, -y, curT % 3600, Math.max(0.15, Math.min(2.0, strength)));
+    }
+    w.vfx?.spawnSplash?.(x, w.water?.(x, y) ?? 0, -y, strength);
+  };
+
   return {
     draw: updatePlanarReflection,
     update(t) {
@@ -212,7 +221,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
       _lastPos.set(Infinity, 0, 0);
       water.sky.value.copy(hor); water.skyMid.value.copy(mid || hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#366045"); water.sun.value.copy(sunDir); water.sunC.value.copy(w.sun.color).multiplyScalar(el < 0 ? 0.04 : 1); water.glow.value = night;
       groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
-      water.deep.value.set(el < 0 ? "#06131e" : "#1f6f8e"); water.shallow.value.set(el < 0 ? "#0b222a" : "#4dc0b4");
+      water.deep.value.set(el < 0 ? "#06131e" : "#196e84"); water.shallow.value.set(el < 0 ? "#0b222a" : "#49c8bd");
     },
     dispose() {
       reflRT?.dispose();

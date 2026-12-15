@@ -51,20 +51,21 @@ the flag and put the anon key in `SUPABASE_ANON_KEY`; the form then sends it as 
 ## Check it
 
 ```sh
-curl -i -X POST "https://<project-ref>.supabase.co/functions/v1/contact" \
+curl -i -X POST "https://<project-ref>.supabase.co/functions/v1/vnciv-contact" \
   -H "Origin: https://atlasvn.online" -H "Content-Type: application/json" \
   -d "{\"email\":\"you@example.com\",\"message\":\"Hello from the deploy check\",\"website\":\"\",\"lang\":\"en\",\"opened_at\":0,\"sent_at\":5000}"
 # → 200 {"ok":true,"emailed":true}; a sixth message within the hour → 429 {"ok":false,"error":"rate_limited"}
 ```
 
 Messages: Supabase dashboard → Table editor → `vnciv_contact_messages` (only the service role can read it). Logs:
-dashboard → Edge Functions → contact → Logs.
+dashboard → Edge Functions → `vnciv-contact` → Logs.
 
 # Error reports and usage counts (Supabase)
 
 `web/js/app/telemetry.js` POSTs small JSON bodies to the Edge Function `vnciv-telemetry`
 (`functions/vnciv-telemetry/index.ts`, validation in `check.ts`), which stores them in `public.vnciv_client_errors`
-and `public.vnciv_events` (`migrations/20261128130000_telemetry.sql`).
+and `public.vnciv_events` (`migrations/20261128130000_telemetry.sql`). Field performance counters (`web/js/app/perf.js`)
+go to the site's Cloudflare Worker (`/api/perf`), not Supabase.
 
 What is sent, and what is not:
 

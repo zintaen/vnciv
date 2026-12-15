@@ -8,13 +8,13 @@
 // boards back to back (read walking along it from either side), a sign faces the drivers it is for. Budgets: the
 // models go through the kit's instancing (world.js kput: LOD, view wedge) within SIGN_R of the player; the drawn faces
 // for the nearest TEXT.n within TEXT.r only, their textures cached by text (≤ CACHE).
-import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
+import { BoxGeometry, CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
 import { getAsset, kitInfo, loadPack, packOf } from "../assets.js";
 import { signSpots } from "./spots.js";
 
 export const SIGN_R = 140, TEXT = { n: 16, r: 70 }, CACHE = 48;
-const KERB = 1.0; // m past the carriageway's edge (the sidewalk band starts 0.35 m out)
-const BLUE = "#1f5fbf";
+const KERB = 1.15; // m past the carriageway's edge (keeps posts well on sidewalk)
+const BLUE = "#0047ab";
 export { signSpots, crossing, signModel, signFace } from "./spots.js";
 
 // --- the faces --------------------------------------------------------------------------------------------------------
@@ -47,12 +47,13 @@ function faceCanvas(face, w, h) {
   const W = 512, H = Math.round((W * h) / w);
   c.width = W; c.height = H;
   x.fillStyle = BLUE; x.fillRect(0, 0, W, H);
-  x.strokeStyle = "#ffffff"; x.lineWidth = Math.max(3, H * 0.05); x.strokeRect(H * 0.08, H * 0.08, W - H * 0.16, H - H * 0.16);
+  x.strokeStyle = "#d8dce2"; x.lineWidth = Math.max(2, H * 0.03); x.strokeRect(1, 1, W - 2, H - 2);
+  x.strokeStyle = "#ffffff"; x.lineWidth = Math.max(3, H * 0.055); x.strokeRect(H * 0.08, H * 0.08, W - H * 0.16, H - H * 0.16);
   x.fillStyle = "#ffffff"; x.textAlign = "center"; x.textBaseline = "middle";
-  const t = face.toLocaleUpperCase("vi"), lines = H > 150 && t.length > 18 ? split(t) : [t];
+  const t = face.toLocaleUpperCase("vi"), lines = H > 140 && t.length > 18 ? split(t) : [t];
   let size = Math.min(H * (lines.length > 1 ? 0.34 : 0.56), 80);
-  const fit = () => { x.font = `bold ${size}px system-ui, "Segoe UI", Roboto, sans-serif`; return Math.max(...lines.map((l) => x.measureText(l).width)); };
-  while (fit() > W * 0.88 && size > 10) size -= 2;
+  const fit = () => { x.font = `700 ${size}px system-ui, "Segoe UI", Roboto, sans-serif`; return Math.max(...lines.map((l) => x.measureText(l).width)); };
+  while (fit() > W * 0.86 && size > 10) size -= 2;
   lines.forEach((l, i) => x.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * size * 1.1));
   return c;
 }
@@ -68,6 +69,8 @@ const split = (t) => { const w = t.split(" "), k = Math.ceil(w.length / 2); retu
 export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null } = {}) {
   const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = SIGN_R, T = TEXT;
   const tex = new Map(), quads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0 };
+  const backMat = new MeshLambertMaterial({ color: "#d8dde4" });
+  const stackGeo = (w, h) => { const k = `box|${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new BoxGeometry(w + 0.06, h + 0.05, 0.03))); return g; };
   let asked = false;
   const texOf = (face, w, h) => {
     const key = `${face}|${w}x${h}`;
@@ -99,8 +102,10 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     if (nearN && !getAsset(nearPool[0].s.model)) { if (!asked) { asked = true; const p = packOf("sign_street"); if (p) loadPack(p).then(() => again?.(), () => {}); } }
     for (let i = 0; i < nearN; i++) {
       const { d, s } = nearPool[i];
-      const g = surface(s.x, s.y) + (s.lift ? s.lift * ((kitInfo(s.model)?.plates?.face?.size[1] ?? 0.3) + 0.06) : 0); // (a crossing street's board above the first)
-      kput(s.model, s.x, g, -s.y, s.yaw, 1, 1, 1);
+      const baseG = surface(s.x, s.y);
+      const faceInfo = kitInfo(s.model)?.plates?.face;
+      const g = baseG + (s.lift ? s.lift * ((faceInfo?.size[1] ?? 0.3) + 0.08) : 0);
+      if (s.hasPost !== false) kput(s.model, s.x, baseG, -s.y, s.yaw, 1, 1, 1);
       if (s.face && d < T.r && getAsset(s.model)) {
         if (faceN < maxFaces || d < topFaces[faceN - 1].d) {
           let fe = faceN < maxFaces ? (facePool[faceN] || (facePool[faceN] = { d: 0, s: null, g: 0 })) : topFaces[maxFaces - 1];
@@ -115,10 +120,20 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
       const { s, g } = topFaces[i], f = kitInfo(s.model)?.plates?.face;
       if (!f) continue;
       let q = quads[i];
-      if (!q) { q = { grp: new Group(), mesh: new Mesh(geoOf(1, 1), new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 })) }; q.grp.add(q.mesh); quads.push(q); }
+      if (!q) {
+        const grp = new Group(), mesh = new Mesh(geoOf(1, 1), new MeshLambertMaterial({ transparent: true, alphaTest: 0.5 }));
+        const plate = new Mesh(stackGeo(1, 0.3), backMat);
+        plate.visible = false;
+        grp.add(plate, mesh);
+        q = { grp, mesh, plate };
+        quads.push(q);
+      }
       const [w, h] = f.size, t = texOf(s.face, w, h);
+      const zOff = s.hasPost === false ? 0.018 : f.center[2] + 0.004;
       q.mesh.geometry = geoOf(w, h); q.mesh.material.map = t; q.mesh.material.needsUpdate = true;
-      q.mesh.position.set(f.center[0], f.center[1], f.center[2] + 0.004); // (just in front of the face)
+      q.mesh.position.set(f.center[0], f.center[1], zOff);
+      q.plate.visible = s.hasPost === false && (s.lift || 0) > 0;
+      if (q.plate.visible) { q.plate.geometry = stackGeo(w, h); q.plate.position.set(0, f.center[1], 0); }
       q.grp.position.set(s.x, g, -s.y); q.grp.rotation.set(0, s.yaw, 0);
       if (!q.grp.parent) scene.add(q.grp);
     }
@@ -127,6 +142,7 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
   }
   function dispose() {
     for (const q of quads) { q.grp.removeFromParent(); q.mesh.material.dispose(); }
+    backMat.dispose();
     for (const t of tex.values()) t.dispose();
     for (const g of geos.values()) g.dispose();
     tex.clear(); quads.length = 0;

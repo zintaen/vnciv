@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-benthanh.glb.gz",
-  "bytes": 557338,
+  "bytes": 557626,
   "glb_bytes": 2535560,
   "assets": [
    "lma_benthanh"
@@ -249,7 +249,7 @@
      "file": "lma-hcm-benthanh.glb.gz",
      "tris": 30864,
      "verts": 53348,
-     "bytes": 557338,
+     "bytes": 557626,
      "screen": 0.25
     },
     {
@@ -257,7 +257,7 @@
      "file": "lod/lma-hcm-benthanh-l1.glb.gz",
      "tris": 7256,
      "verts": 13647,
-     "bytes": 165333,
+     "bytes": 165421,
      "screen": 0.1
     },
     {
@@ -265,7 +265,7 @@
      "file": "lod/lma-hcm-benthanh-l2.glb.gz",
      "tris": 824,
      "verts": 1420,
-     "bytes": 21220,
+     "bytes": 21217,
      "screen": 0.04
     },
     {
@@ -273,7 +273,7 @@
      "file": "lod/lma-hcm-benthanh-l3.glb.gz",
      "tris": 656,
      "verts": 1084,
-     "bytes": 16556,
+     "bytes": 16555,
      "screen": 0
     }
    ]

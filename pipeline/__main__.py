@@ -40,8 +40,11 @@ def _range_handler():
 
         def send_head(self):
             m = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+            rel = self.path.split("?", 1)[0]
+            if rel in ("/travel", "/travel/"):
+                self.path = "/travel.html" + ("?" + self.path.split("?", 1)[1] if "?" in self.path else "")
+                rel = "/travel.html"
             path = self.translate_path(self.path)
-            rel = self.path.split("?")[0]
             if rel.startswith("/dev/") and rel.endswith(".pmtiles") and not os.path.isfile(path):
                 return self.from_cdn(TILES_CDN + rel.rsplit("/", 1)[1])
             if not m or not os.path.isfile(path):

@@ -99,7 +99,7 @@ export async function buildWorld(C, opts) {
   // plane (0.3 m under the ground: the paving is drawn over it); off the square the street tiles' own (detail/draw.js
   // surface), else the country layer's ground. Players, locals, the rigged crowd, sim / planned / parked vehicles,
   // animals and the street furniture all ask this (tools/validate_world.mjs "feet" checks it against the ribbons).
-  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 5, off: (x, y) => { const h = w.lawn ? w.lawn(x, y) : -Infinity; return h > -Infinity ? h - ground(x, y) : -0.3; } });
+  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 6, off: (x, y) => { const h = w.lawn ? w.lawn(x, y) : -Infinity; return h > -Infinity ? h - ground(x, y) : -0.3; } });
   const surface = (x, y) => {
     if (w.far && (Math.abs(x) > half || Math.abs(y) > half)) { const s = w.far.surface?.(x, y); if (s != null) return s; if (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) return w.far.ground?.(x, y) ?? surfIn(x, y); }
     return surfIn(x, y);

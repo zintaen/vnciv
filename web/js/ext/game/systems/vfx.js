@@ -111,28 +111,70 @@ function makeSignGeo() {
   return merged;
 }
 
+function makeCloudTexture() {
+  if (typeof document === "undefined") {
+    const tex = new DataTexture(new Uint8Array([255, 255, 255, 220, 255, 255, 255, 220, 255, 255, 255, 220, 255, 255, 255, 220]), 2, 2);
+    tex.needsUpdate = true;
+    return tex;
+  }
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 128;
+  const x = c.getContext("2d");
+  if (x && typeof x.createRadialGradient === "function") {
+    const lobes = [
+      [128, 72, 62, 0.92, "255,253,248"],
+      [76, 82, 46, 0.85, "246,249,255"],
+      [180, 80, 48, 0.85, "246,249,255"],
+      [102, 54, 42, 0.90, "255,255,252"],
+      [154, 56, 40, 0.90, "255,255,252"],
+      [48, 92, 30, 0.65, "232,240,252"],
+      [208, 90, 32, 0.65, "232,240,252"],
+    ];
+    for (const [cx, cy, r, a, rgb] of lobes) {
+      const g = x.createRadialGradient(cx, cy, r * 0.14, cx, cy, r);
+      g.addColorStop(0, `rgba(${rgb},${a})`);
+      g.addColorStop(0.55, `rgba(${rgb},${a * 0.55})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      x.fillStyle = g;
+      x.beginPath();
+      x.arc(cx, cy, r, 0, Math.PI * 2);
+      x.fill();
+    }
+  } else if (x) {
+    x.fillStyle = "rgba(255,255,255,0.8)";
+    x.beginPath();
+    x.arc(128, 64, 52, 0, Math.PI * 2);
+    x.fill();
+  }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return tex;
+}
+
 function makeCloudGeo() {
-  const puffs = [
-    [0, 0.2, 0, 1.35, 0.85, 1.05],
-    [-1.15, -0.05, 0.22, 0.95, 0.68, 0.85],
-    [1.18, 0.02, -0.18, 1.02, 0.72, 0.88],
-    [-0.45, 0.52, -0.35, 0.88, 0.72, 0.82],
-    [0.52, 0.48, 0.36, 0.82, 0.65, 0.78],
+  // Multi-card layered cumulus billboards (soft painterly volumetric silhouette from any camera angle)
+  const cards = [
+    [0, 0.18, 0, 2.75, 1.45, 0],
+    [-0.15, 0.22, 0.18, 2.55, 1.38, 0.62],
+    [0.18, 0.14, -0.16, 2.50, 1.32, -0.62],
+    [0, 0.36, 0, 2.10, 1.15, 1.25],
+    [0, -0.10, 0, 2.65, 1.85, Math.PI * 0.5, true],
   ];
-  const parts = puffs.map(([px, py, pz, sx, sy, sz]) => {
-    const s = new SphereGeometry(1, 7, 5);
-    s.scale(sx, sy, sz);
-    s.translate(px, py, pz);
-    const pos = s.attributes.position;
+  const parts = cards.map(([px, py, pz, w, h, ry, horiz]) => {
+    const p = new PlaneGeometry(w, h);
+    if (horiz) p.rotateX(-Math.PI / 2);
+    else p.rotateY(ry);
+    p.translate(px, py, pz);
+    const pos = p.attributes.position;
     const col = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, Math.min(1, (pos.getY(i) + 0.7) / 1.8));
-      col[i * 3] = 0.78 + 0.22 * t;
-      col[i * 3 + 1] = 0.82 + 0.18 * t;
-      col[i * 3 + 2] = 0.89 + 0.11 * t;
+      const t = Math.max(0, Math.min(1, (pos.getY(i) + 0.55) / 1.55));
+      col[i * 3] = 0.80 + 0.20 * t;
+      col[i * 3 + 1] = 0.85 + 0.15 * t;
+      col[i * 3 + 2] = 0.93 + 0.07 * t;
     }
-    s.setAttribute("color", new BufferAttribute(col, 3));
-    return s;
+    p.setAttribute("color", new BufferAttribute(col, 3));
+    return p;
   });
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
@@ -649,20 +691,25 @@ register("scene", { id: "vfx", order: 978, build(w) {
     }
   }
 
-  // 5. 3D multi-layer drifting cumulus cloud clusters (y = 320m, 480m, 640m)
+  // 5. 3D multi-layer drifting soft painterly cumulus cloud clusters (y = 320m, 480m, 640m)
   const CLOUD_LAYERS = [320, 480, 640];
   const CLOUDS_PER_LAYER = 28;
   const CLOUD_N = CLOUD_LAYERS.length * CLOUDS_PER_LAYER;
   const CLOUD_SPAN = 4400;
+  const cloudTex = makeCloudTexture();
+  ownedTex.push(cloudTex);
   const cloudGeo = makeCloudGeo();
   const cloudMat = new MeshLambertMaterial({
+    map: cloudTex,
     color: 0xffffff,
     emissive: new Color(0x000000),
     emissiveIntensity: 1,
     vertexColors: true,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.78,
+    alphaTest: 0.02,
     depthWrite: false,
+    side: DoubleSide,
     fog: true,
   });
   const cloudIm = new InstancedMesh(cloudGeo, cloudMat, CLOUD_N);
@@ -763,6 +810,14 @@ register("scene", { id: "vfx", order: 978, build(w) {
     p.x = x; p.y = y; p.z = z; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = scale;
     vfxStats.spraySpawned++;
   };
+  const spawnSplash = (x, y, z, strength = 1.0) => {
+    const n = strength > 1.0 ? 10 : strength > 0.6 ? 6 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = ((i / n) * Math.PI * 2) + (sprayCursor % 7) * 0.17;
+      const spd = (0.7 + (i % 3) * 0.45) * (0.65 + strength * 0.5);
+      spawnSpray(x + Math.cos(a) * 0.18, y + 0.08, z + Math.sin(a) * 0.18, Math.cos(a) * spd, 1.15 + strength * 1.35 + (i % 2) * 0.3, Math.sin(a) * spd, 0.24 + strength * 0.12);
+    }
+  };
   const spawnSkid = (x, y, z, yaw = 0, scale = 1) => {
     const k = skidPool[skidCursor++ % SKID_CAP];
     k.active = true; k.born = skidCurT;
@@ -813,7 +868,7 @@ register("scene", { id: "vfx", order: 978, build(w) {
     vfxStats.skidActive = kn;
   };
   const UP_AXIS = new Vector3(0, 1, 0);
-  w.vfx = { spawnSpray, spawnSkid, stats: vfxStats };
+  w.vfx = { spawnSpray, spawnSplash, spawnSkid, stats: vfxStats };
 
   let disposed = false;
   if (C?.map && typeof globalThis.fetch === "function") {

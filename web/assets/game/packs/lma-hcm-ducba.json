@@ -1,7 +1,7 @@
 {
  "pack": {
   "file": "lma-hcm-ducba.glb.gz",
-  "bytes": 690647,
+  "bytes": 690586,
   "glb_bytes": 2834720,
   "assets": [
    "lma_ducba"
@@ -243,7 +243,7 @@
      "file": "lma-hcm-ducba.glb.gz",
      "tris": 35580,
      "verts": 59504,
-     "bytes": 690647,
+     "bytes": 690586,
      "screen": 0.25
     },
     {
@@ -251,7 +251,7 @@
      "file": "lod/lma-hcm-ducba-l1.glb.gz",
      "tris": 17790,
      "verts": 34572,
-     "bytes": 532759,
+     "bytes": 532760,
      "screen": 0.1
     },
     {

@@ -215,7 +215,7 @@
      "file": "lod/lma-hcm-bitexco-l1.glb.gz",
      "tris": 3232,
      "verts": 4550,
-     "bytes": 59103,
+     "bytes": 59106,
      "screen": 0.1
     },
     {
@@ -223,7 +223,7 @@
      "file": "lod/lma-hcm-bitexco-l2.glb.gz",
      "tris": 1291,
      "verts": 2013,
-     "bytes": 26061,
+     "bytes": 26067,
      "screen": 0.04
     },
     {
@@ -231,7 +231,7 @@
      "file": "lod/lma-hcm-bitexco-l3.glb.gz",
      "tris": 971,
      "verts": 1609,
-     "bytes": 21382,
+     "bytes": 21386,
      "screen": 0
     }
    ]

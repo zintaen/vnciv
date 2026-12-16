@@ -272,6 +272,7 @@ class Session {
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
     }
+    this.live.init(this.lookCode()); // (after motion.settled() and setQuality(initTier), in parallel with city/kit fetch; GC'd before buildWorld)
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js

@@ -331,7 +331,7 @@ class Session {
     if (S !== this || this.C !== C) return false;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init(this.lookCode()).then((ok) => {
+    const liveInitP = this.live.init(this.lookCode()).then((ok) => {
       if (ok && S === this && this.C === C) {
         if (!finalFigure(this.me)) this.setLook(this.lookCode());
         const w0 = this.world;
@@ -381,10 +381,12 @@ class Session {
         }
         if (soft && S === this && this.C === C && this.world) {
           // On software WebGL (SwiftShader/llvmpipe), warm-draw and flush the GPU queue before
-          // hiding .gm-loading so JIT shader compilation finishes inside the load window instead
-          // of stalling the first post-load rAF frames.
+          // hiding .gm-loading (including rigged player + crowd if already ready) so JIT shader
+          // compilation finishes inside the load window instead of stalling post-load rAF frames.
+          await Promise.race([liveInitP, new Promise((r) => setTimeout(r, 2000))]);
           await nextTurn();
           if (S === this && this.C === C && this.world) {
+            this.update(0, performance.now() / 1000);
             this.clearTop();
             this.world.draw(this.camD ?? this.dist);
             this.world.renderer?.getContext?.()?.finish?.();

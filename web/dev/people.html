@@ -7,18 +7,25 @@
   <meta name="robots" content="noindex">
   <link rel="icon" href="data:,">
   <style>
-    html, body { margin: 0; height: 100%; background: #cfd6d8; font: 13px system-ui, sans-serif; }
+    :root {
+      --people-bg: #cfd6d8;
+      --people-ui-bg: rgba(255, 255, 255, 0.87);
+    }
+    html, body { margin: 0; height: 100%; background: var(--people-bg); font: 13px system-ui, sans-serif; }
+    main { display: block; width: 100%; height: 100%; }
     canvas { display: block; width: 100%; height: 100%; }
-    #ui { position: fixed; top: 8px; left: 8px; background: #fffd; padding: 6px 8px; border-radius: 6px; }
+    .people-ui { position: fixed; top: 8px; left: 8px; background: var(--people-ui-bg); padding: 6px 8px; border-radius: 6px; }
   </style>
 </head>
 <body>
-  <div id="ui">
-    clip <select id="clip"></select> quality <select id="q"><option>real</option><option>clean</option></select>
+  <div id="ui" class="people-ui">
+    clip <select id="clip" aria-label="Animation clip"></select> quality <select id="q" aria-label="Character quality"><option>real</option><option>clean</option></select>
     <label><input type="checkbox" id="spin"> turn</label> <span id="info"></span>
     · <a href="assets.html">Quản lý tài sản 2D/3D (trang chính: xem, sửa)</a>
   </div>
-  <canvas id="c"></canvas>
+  <main>
+    <canvas id="c"></canvas>
+  </main>
   <script type="module">
     // Lineup of every character (dev only): ?clip=walk&q=clean&t=0.3&yaw=0.6&zoom=face&ids=man,woman&lod=1&veh=scooter
     import * as THREE from "../js/vendor/three/three.module.js";

@@ -2,7 +2,7 @@
 // (kput) and rebucketed by distance band and view wedge as the camera moves (kbucket); farSet / farFill keep a static
 // mesh's instances within FAR_R of the player; pool: an instanced mesh refilled every frame (vehicles, people,
 // animals). The kit houses and blocks are the houses system's (systems/houses.js kitHouse, kitBlock).
-import { BatchedMesh, BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
+import { BatchedMesh, BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, MeshStandardMaterial, Sphere, Vector3 } from "../../../vendor/three/three.module.js";
 import { register } from "../registry.js";
 import { lodBands, lodFade } from "../look/lod.js";
 import { track, wear } from "../look/shade.js";
@@ -148,21 +148,22 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   // rebucketed every KB_STEP m the camera moves; within the step (+ 10 %) of a band's edge an instance is in both
   // levels, which the shader crossfades by the camera's own distance (no popping)
   const LOD_MIN_D = 30; // (m: the first LOD edge is never nearer: a dithered crossfade a few metres away shows)
-  const KB_STEP = 6, kbAt = [Infinity, Infinity, 0];
-  // the view's wedge on the ground (the camera's heading ± half the horizontal field + 25°): instances outside it (and
-  // over 30 m off) are left out of a bucket; a turn of more than 8° rebuckets
+  const KB_STEP = 6, ORBIT_PAD = 16, kbAt = [Infinity, Infinity, 0];
+  // the view's wedge on the ground (the camera's heading ± half the horizontal field + 45°): instances inside 70 m
+  // are always kept across full 360° camera orbits; a turn of more than 4° rebuckets outer geometry
   const wedge = { fx: 0, fz: -1, cos: -1 }, fwd = new Vector3();
   function wedgeNow() {
     camera.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1;
     wedge.fx = fwd.x / L; wedge.fz = fwd.z / L;
-    const hh = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + (25 * Math.PI) / 180;
+    const padDeg = w.lodTier === "clean" ? 28 : 45;
+    const hh = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + (padDeg * Math.PI) / 180;
     wedge.cos = hh >= Math.PI ? -1 : Math.cos(hh);
     return Math.atan2(wedge.fx, wedge.fz);
   }
   // the shadow camera's box around the player (view()), as a circle on the ground with room for the sun's slant
   const inShadow = (x, z) => Math.hypot(x - sun.target.position.x, z - sun.target.position.z) < SH * 1.6 + 10;
-  const inWedge = (dx, dz, d) => d < 30 || (dx * wedge.fx + dz * wedge.fz) / d >= wedge.cos;
-  const turned = (at) => { const y = wedgeNow(); return Math.abs(Math.atan2(Math.sin(y - at[2]), Math.cos(y - at[2]))) > (8 * Math.PI) / 180; };
+  const inWedge = (dx, dz, d) => d < (w.lodTier === "clean" ? 34 : 70) || (dx * wedge.fx + dz * wedge.fz) / d >= wedge.cos;
+  const turned = (at) => { const y = wedgeNow(); return Math.abs(Math.atan2(Math.sin(y - at[2]), Math.cos(y - at[2]))) > (4 * Math.PI) / 180; };
   /** relay() → per asset: its instance matrices and paints (the buffers kput filled), then kbucket(). */
   function kflush() {
     for (const o of kits.values()) {
@@ -194,7 +195,8 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       const maxV = Math.max(baseV, Math.ceil(addV * 1.3) + 2048);
       const maxI = Math.max(baseI, Math.ceil(addI * 1.3) + 6144);
       const mesh = new BatchedMesh(maxInst, maxV, maxI, mat);
-      mesh.sortObjects = false; mesh.perObjectFrustumCulled = true; mesh.frustumCulled = false;
+      // perObjectFrustumCulled stays false because kbucket updates _matricesTexture directly and mutates geometry ids
+      mesh.sortObjects = false; mesh.perObjectFrustumCulled = false; mesh.frustumCulled = false;
       mesh.receiveShadow = true; mesh.userData.cast0 = !!s; mesh.castShadow = !!s && w.lodTier !== "clean";
       const bd = batchTexture(maxInst);
       mesh.userData.batchData = bd.tex; mesh.userData.uBatchData = bd.tex;
@@ -227,8 +229,11 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   }
   function kbucket() {
     const cx = camera.position.x, cz = camera.position.z;
-    if (Math.hypot(cx - kbAt[0], cz - kbAt[1]) < KB_STEP && !turned(kbAt)) return;
-    kbAt[0] = cx; kbAt[1] = cz; kbAt[2] = wedgeNow();
+    const hasPl = Array.isArray(w.pl) && Number.isFinite(w.pl[0]) && Number.isFinite(w.pl[1]);
+    const usePl = hasPl && Math.hypot(cx - w.pl[0], cz + w.pl[1]) <= 18;
+    const ax = usePl ? w.pl[0] : cx, az = usePl ? -w.pl[1] : cz;
+    if (Math.hypot(ax - kbAt[0], az - kbAt[1]) < KB_STEP && !turned(kbAt)) return;
+    kbAt[0] = ax; kbAt[1] = az; kbAt[2] = wedgeNow();
     const used = gpu ? new Set() : null, fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
     if (!gpu) for (const bucket of bPick.values()) { bucket.list.length = 0; bucket.need.clear(); }
     for (const o of kits.values()) {
@@ -239,20 +244,20 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       const F = w.levelsOn && lodFull(o.name);
       if (F && F.lods.length > (e?.lods.length || 1)) for (const b of lodBands(F, cfg)) {
         if (!b.level || e?.lods.some((l) => l.level === b.level)) continue;
-        const lo = b.from * 0.9 - KB_STEP, hi = b.to * 1.1 + KB_STEP;
+        const orbitPad = w.lodTier === "clean" ? 8 : ORBIT_PAD, lo = Math.max(0, b.from * 0.88 - orbitPad), hi = b.to * 1.12 + orbitPad;
         for (let i = 0; i < n; i++) {
-          const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+          const dx = X[i * 16 + 12] - ax, dz = X[i * 16 + 14] - az, d = Math.hypot(dx, dz);
           if (d >= lo && d < hi && inWedge(dx, dz, d)) { needLevel(o.name, b.level); break; }
         }
       }
       const cast = !FACADE_KIT.test(o.name); // (facades and roofs: the box casts the shadow)
       for (const b of bands) {
         const key0 = b.level ? `${o.name}@${b.level}` : o.name, fade = e ? lodFade(b) : NOFADE;
-        const lo = b.from * 0.9 - KB_STEP, hi = b.to * 1.1 + KB_STEP;
+        const orbitPad = w.lodTier === "clean" ? 8 : ORBIT_PAD, lo = Math.max(0, b.from * 0.88 - orbitPad), hi = b.to * 1.12 + orbitPad;
         if (!gpu) {
           const parts = batchParts(key0, getAsset(key0).geometry);
           for (let i = 0; i < n; i++) {
-            const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+            const dx = X[i * 16 + 12] - ax, dz = X[i * 16 + 14] - az, d = Math.hypot(dx, dz);
             if (d >= lo && d < hi && inWedge(dx, dz, d)) {
               const s = cast && inShadow(X[i * 16 + 12], X[i * 16 + 14]) ? 1 : 0;
               for (let pi = 0; pi < parts.length; pi++) {
@@ -269,7 +274,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
         // WebGPU fallback: two InstancedMeshes per level
         const pick = [[], []];
         for (let i = 0; i < n; i++) {
-          const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+          const dx = X[i * 16 + 12] - ax, dz = X[i * 16 + 14] - az, d = Math.hypot(dx, dz);
           if (d >= lo && d < hi && inWedge(dx, dz, d)) pick[cast && inShadow(X[i * 16 + 12], X[i * 16 + 14]) ? 1 : 0].push(i);
         }
         for (const s of [0, 1]) {
@@ -325,6 +330,9 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       }
       for (let j = count; j < b.used; j++) m.setVisibleAt(j, false);
       b.used = count;
+      if (!m.boundingSphere) m.boundingSphere = new Sphere();
+      m.boundingSphere.center.set(ax, 0, az);
+      m.boundingSphere.radius = 260;
       m.visible = true;
       m._matricesTexture.needsUpdate = true;
       b.bd.tex.needsUpdate = true;
@@ -498,6 +506,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
     levelsOn() { kbAt[0] = Infinity; },
     lodTier() {
       ranges();
+      kbAt[0] = Infinity;
       for (const b of batches.values()) {
         b.mesh.castShadow = !!b.s && w.lodTier !== "clean";
         if (!gpu) b.mesh.material = wear(b.mat0, w.lodTier !== "clean");

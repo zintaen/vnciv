@@ -361,13 +361,13 @@ export function renderOverviewHtml({ all, kitAssets, ov, queueTab = "non_pbr", s
         ${dirtyCount ? `<button type="button" class="cs-button" data-variant="secondary" data-size="sm" data-run-job="web-scan">Chạy web-scan</button>` : ""}
       </div>
       <div class="cs-tabs">
-        <div class="cs-tabs-list" role="tablist">
-          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="non_pbr" ${queueTab === "non_pbr" ? "data-active" : ""}>Chưa lên PBR (${nonPbr.length})</button>
-          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="no_sprite" ${queueTab === "no_sprite" ? "data-active" : ""}>Thiếu Sprite 2D (${noSprite.length})</button>
-          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="heavy_packs" ${queueTab === "heavy_packs" ? "data-active" : ""}>Gói 3D nặng nhất (${heavyPacks.length})</button>
-          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="cdn_dirty" ${queueTab === "cdn_dirty" ? "data-active" : ""}>Chờ đồng bộ CDN (${dirtyFiles.length})</button>
+        <div class="cs-tabs-list" role="tablist" aria-label="Hàng đợi kiểm tra">
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="non_pbr" aria-selected="${queueTab === "non_pbr" ? "true" : "false"}" tabindex="${queueTab === "non_pbr" ? "0" : "-1"}" ${queueTab === "non_pbr" ? "data-active" : ""}>Chưa lên PBR (${nonPbr.length})</button>
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="no_sprite" aria-selected="${queueTab === "no_sprite" ? "true" : "false"}" tabindex="${queueTab === "no_sprite" ? "0" : "-1"}" ${queueTab === "no_sprite" ? "data-active" : ""}>Thiếu Sprite 2D (${noSprite.length})</button>
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="heavy_packs" aria-selected="${queueTab === "heavy_packs" ? "true" : "false"}" tabindex="${queueTab === "heavy_packs" ? "0" : "-1"}" ${queueTab === "heavy_packs" ? "data-active" : ""}>Gói 3D nặng nhất (${heavyPacks.length})</button>
+          <button type="button" class="cs-tabs-tab" role="tab" data-queue-tab="cdn_dirty" aria-selected="${queueTab === "cdn_dirty" ? "true" : "false"}" tabindex="${queueTab === "cdn_dirty" ? "0" : "-1"}" ${queueTab === "cdn_dirty" ? "data-active" : ""}>Chờ đồng bộ CDN (${dirtyFiles.length})</button>
         </div>
-        <div class="cs-tabs-panel">
+        <div class="cs-tabs-panel" role="tabpanel">
           <div class="cs-table-scroll">${queueRowsHtml}</div>
         </div>
       </div>
@@ -883,7 +883,7 @@ export function renderDetailHtml({
             <p class="cs-card-description">Lưu sẽ ghi thẳng vào nguồn và tự chạy <code class="studio-code-inline">tools/regen.py</code>.</p>
           </div>
           <div id="form">${kind ? formHtml({ kind, rec, hairs, props, pair }) : '<p class="cs-caption">Thực thể này chưa có nguồn kit hoặc chars chỉnh sửa được.</p>'}</div>
-          ${kind ? `<div class="studio-save-row"><button type="button" class="cs-button" id="save">Lưu &amp; Regen</button><span id="status"></span></div>` : ""}
+          ${kind ? `<div class="studio-save-row"><button type="button" class="cs-button" id="save">Lưu &amp; Regen</button><span id="status" class="studio-status"></span></div>` : ""}
         </div>
       </div>
 

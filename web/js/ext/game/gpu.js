@@ -397,6 +397,7 @@ function build(m, one = false) {
   if (g.kind === "vfx_flag") return vfxFlag(g);
   if (g.kind === "vfx_lantern") return vfxLantern(g);
   if (g.kind === "vfx_lamp_cone") return vfxLampCone(g);
+  if (g.kind === "vfx_veh_cone") return vfxVehCone(g);
   if (g.kind === "clutter_sign" || g.clutterSign || g.sign) return clutterSignMat(m);
   if (g.rain) return rainMat(m.uniforms);
   if (g.charImpostor) return charImpostorMat(m.uniforms);
@@ -799,10 +800,10 @@ function build(m, one = false) {
         }
         if (H?.uEye && H?.uFocus) {
           const eye = uniform(H.uEye.value), focus = uniform(H.uFocus.value);
-          const ab = focus.sub(eye), L = length(ab), d = ab.div(max(L, 0.001)), tp = dot(positionWorld.sub(eye), d);
-          const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), smoothstep(tp.mul(0.1).add(3.6), tp.mul(0.08).add(2.6), length(positionWorld.sub(eye).sub(d.mul(tp)))), float(0));
-          const over = select(positionWorld.y.greaterThan(eye.y.sub(0.5)), float(1).sub(smoothstep(7.0, 8.5, length(positionWorld.xz.sub(eye.xz)))), float(0));
-          const gone = max(max(float(1).sub(smoothstep(3.4, 4.9, distance(positionWorld, eye))), line), over);
+          const ab = focus.sub(eye), L = length(ab), d = ab.div(max(L, 0.001)), tp = dot(positionWorld.sub(eye), d), tp0 = max(tp, 0.0);
+          const line = select(tp.greaterThan(0).and(tp.lessThan(L.sub(1))), float(1).sub(smoothstep(tp0.mul(0.06).add(1.8), tp0.mul(0.08).add(2.8), length(positionWorld.sub(eye).sub(d.mul(tp))))), float(0));
+          const over = select(positionWorld.y.greaterThan(eye.y.add(0.25)), float(1).sub(smoothstep(3.2, 4.8, length(positionWorld.xz.sub(eye.xz)))).mul(smoothstep(eye.y.add(0.25), eye.y.add(1.4), positionWorld.y)), float(0));
+          const gone = max(max(float(1).sub(smoothstep(2.6, 4.0, distance(positionWorld, eye))), line), over);
           const ign = interleavedGradientNoise(screenCoordinate.xy);
           const isLeafOrPlant = leafFlag.greaterThan(0.5).or(plantFlag.greaterThan(0.5));
           keep.assign(keep.and(not(isLeafOrPlant.and(gone.greaterThan(ign)))));
@@ -2146,6 +2147,29 @@ function vfxLampCone(g) {
     const vert = smoothstep(0.0, 0.55, vY).mul(smoothstep(1.0, 0.78, vY));
     const distFade = float(1.0).sub(smoothstep(55.0, 95.0, length(cameraPosition.sub(positionWorld))));
     return min(0.28, edge.mul(vert).mul(distFade).mul(uLit).mul(float(0.20).add(clamp(uRain, 0.0, 1.0).mul(0.08))));
+  })();
+  return m;
+}
+
+/** TSL node material matching veh_lights.js volumetric Fresnel headlight cone. */
+function vfxVehCone(g) {
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2, fog: false });
+  const uRain = live(() => g.uRain?.value ?? 0);
+  const vVcZ = varyingProperty("float", "vVcZ");
+  const origSetup = m.setupPosition.bind(m);
+  m.setupPosition = function (builder) {
+    vVcZ.assign(clamp(positionGeometry.z, 0.0, 1.0));
+    return origSetup(builder);
+  };
+  m.colorNode = Fn(() => vec3(1.0, 0.91, 0.72))();
+  m.opacityNode = Fn(() => {
+    const V = normalize(cameraPosition.sub(positionWorld));
+    const N = normalize(normalWorldGeometry);
+    const nv = abs(dot(N, V));
+    const edge = pow(clamp(nv, 0.0, 1.0), 1.85);
+    const zFade = smoothstep(0.0, 0.08, vVcZ).mul(float(1.0).sub(smoothstep(0.32, 1.0, vVcZ)));
+    const distFade = float(1.0).sub(smoothstep(38.0, 72.0, length(cameraPosition.sub(positionWorld))));
+    return min(0.18, edge.mul(zFade).mul(distFade).mul(float(0.11).add(clamp(uRain, 0.0, 1.0).mul(0.07))));
   })();
   return m;
 }

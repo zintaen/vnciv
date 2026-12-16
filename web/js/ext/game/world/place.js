@@ -128,9 +128,9 @@ export function occupancy(cell = 6) {
     has: (key) => own.has(key),
     /** The owner of the first disc (of an owner `only(key)` accepts) that a disc [x, y, r] reaches into by more than
      *  tol, or null. */
-    hit(x, y, r, only = null, tol = 0.05) {
+    hit(x, y, r, only = null, tol = 0.05, quiet = false) {
       if (!Number.isFinite(x + y + r)) return null;
-      if (o.need && !busy) { busy = true; try { o.need(x, y, r + 2); } finally { busy = false; } } // (the fills ask too: not again)
+      if (o.need && !busy && !quiet) { busy = true; try { o.need(x, y, r + 2); } finally { busy = false; } } // (the fills ask too: not again)
       const i0 = Math.floor((x - r - 1.2) / cell), i1 = Math.floor((x + r + 1.2) / cell), j0 = Math.floor((y - r - 1.2) / cell), j1 = Math.floor((y + r + 1.2) / cell);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const d of g.get(K(i, j)) || []) if ((!only || only(d[3])) && Math.hypot(d[0] - x, d[1] - y) < d[2] + r - tol) return d[3];
       return null;

@@ -1278,6 +1278,24 @@ globalThis.fetch = async (u) => {
     assert.equal(chain.setDrs(0.8), true);
     assert.equal(chain.getDrs(), 0.8);
     chain.dispose();
+
+    // 15f. R1 Volumetric vehicle headlight cone shader & vLeaf non-inverted sightline dither
+    const { ensureVehLights, disposeVehLightsCache } = await import("./world/veh_lights.js");
+    const assertOrderedSmoothstep = (src, label) => {
+      for (const m of src.matchAll(/smoothstep\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,/g)) {
+        assert.ok(Number(m[1]) <= Number(m[2]), `${label}: smoothstep(${m[1]}, ${m[2]}, ...) must have edge0 <= edge1`);
+      }
+    };
+    const vlc = ensureVehLights();
+    assertOrderedSmoothstep(vlc.coneMat.fragmentShader, "veh_lights coneMat");
+    const wbVehCone = checkWgslBudget(new THREE.Mesh(gBase, nodeOf(vlc.coneMat)), "R1-vfx-veh-cone");
+    assert.ok(wbVehCone.fragmentShader.includes("0.18"), "vfx_veh_cone WGSL enforces <= 0.18 opacity cap");
+    const matSrc = readFileSync(new URL("./world/materials.js", import.meta.url), "utf8");
+    const vLeafStart = matSrc.indexOf("if (vLeaf > 0.5)");
+    const vLeafBlock = matSrc.slice(vLeafStart, vLeafStart + 1400);
+    assertOrderedSmoothstep(vLeafBlock, "materials.js vLeaf");
+    assert.ok(vLeafBlock.includes("max(tp, 0.0)"), "vLeaf clamps tp >= 0 before smoothstep width computation");
+    disposeVehLightsCache();
   }
 }
 

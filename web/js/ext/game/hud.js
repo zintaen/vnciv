@@ -1,9 +1,9 @@
 // Role-play HUD (owner 2026-12-06), fetched as the mode opens (features/hud.js): top left a round minimap (heading-up,
 // or north-up with Y), drawn on a small 2D canvas from the scene's own roads, water, parks and buildings (not the
-// atlas's renderer: memory), with an N badge, the player's arrow and their own vehicle's dot; under it the street in
-// capitals and "Phường X, <province>" (web/data/game/hud/<scene>.json, pipeline/build/game_hud.py; two-level units
-// since 2025-07-01, no districts); top centre the clock (Vietnam time) with the live weather and °C; a landmark's name
-// in the middle on arrival; M the whole scene's map (to look at: no teleport).
+// atlas's renderer: memory), with an N badge, compass perimeter ticks, FOV cone, the player's arrow and their own
+// vehicle's dot; under it the street in capitals and "Phường X, <province>" (web/data/game/hud/<scene>.json,
+// pipeline/build/game_hud.py; two-level units since 2025-07-01, no districts); top centre the clock (Vietnam time)
+// with the live weather and °C; a landmark's name in the middle on arrival; M the whole scene's map (to look at: no teleport).
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnHour, freshWeather, now as clockNow } from "../../core/clock.js";
@@ -11,8 +11,54 @@ import * as L from "./logic.js";
 import { createDriveHud } from "./hud_drive.js";
 
 const CELL = 100; // m: the index's cells
-const COL = { ground: "#e9e2d0", park: "#a9c98a", water: "#8cc3dd", bld: "#cfc4ae", road: "#fffdf7", major: "#f6d58e", edge: "#b9ad94" };
+const COL = {
+  ground: "#ebe4d1",
+  park: "#9bc479",
+  parkEdge: "#7ea85d",
+  water: "#6ab8d6",
+  waterRim: "#9ed9ee",
+  bld: "#cfc2aa",
+  bldEdge: "#b3a48a",
+  road: "#fffef8",
+  roadCase: "#b7a788",
+  major: "#f6d482",
+  majorCase: "#c79744",
+  majorHi: "#fce9b6",
+};
 const NORTH = "vnciv-game-northup";
+
+const SVG_HEART = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8 14s-5.5-3.4-5.5-7.4A3.3 3.3 0 0 1 8 4.3a3.3 3.3 0 0 1 5.5 2.3C13.5 10.6 8 14 8 14z"/></svg>`;
+const SVG_BOLT = `<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M9.3 1.3 3.4 8.8h4.1l-.8 5.9 5.9-7.5H8.5l.8-5.9z"/></svg>`;
+const SVG_SHIELD = `<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.7 13 3.8v3.7c0 3.2-2.1 5.6-5 6.8-2.9-1.2-5-3.6-5-6.8V3.8L8 1.7z"/><path d="M8 4.4v6.7" stroke-width="1.2" opacity=".75"/></svg>`;
+const STAR_D = "M8 1.4l1.95 4 4.4.64-3.18 3.1.75 4.38L8 11.45 4.08 13.52l.75-4.38L1.65 6.04l4.4-.64z";
+
+function renderStarsSvg(stars) {
+  let out = "";
+  for (let i = 0; i < 4; i++) {
+    const on = i < stars;
+    out += `<svg class="gm-star${on ? " is-on" : ""}" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="${STAR_D}"/></svg>`;
+  }
+  return out;
+}
+
+function compassTicksSvg() {
+  const ticks = [];
+  for (let i = 0; i < 24; i++) {
+    const deg = i * 15;
+    const isCard = i % 6 === 0;
+    const isInter = !isCard && i % 3 === 0;
+    const r0 = isCard ? 72.5 : isInter ? 74 : 75.5;
+    const r1 = 78.5;
+    const sw = isCard ? 1.5 : isInter ? 1.1 : 0.75;
+    const op = isCard ? 0.85 : isInter ? 0.52 : 0.28;
+    ticks.push(`<line x1="80" y1="${r0}" x2="80" y2="${r1}" stroke="#fffaf0" stroke-width="${sw}" stroke-linecap="round" opacity="${op}" transform="rotate(${deg} 80 80)"/>`);
+  }
+  return `<svg class="gm-mini-compass" viewBox="0 0 160 160" aria-hidden="true">
+    <circle cx="80" cy="80" r="78.5" fill="none" stroke="rgba(255,250,238,0.42)" stroke-width="1"/>
+    <circle cx="80" cy="80" r="76.5" fill="none" stroke="rgba(16,22,32,0.22)" stroke-width="0.9"/>
+    ${ticks.join("")}
+  </svg>`;
+}
 
 /** The scene's shapes in 100 m cells: [kind, row, start] (start: the first coordinate's index in the row). */
 function index(C) {
@@ -40,18 +86,66 @@ function drawShapes(ctx, g, x, y, R, extra) {
     for (const e of g.get(i * 4099 + j) || []) if (!seen.has(e[1])) { seen.add(e[1]); list.push(e); }
   list.sort((a, b) => ORDER[a[0]] - ORDER[b[0]] || (a[0] === "road" ? b[1][0] - a[1][0] : 0)); // (small roads under the main ones)
   const path = (row, s, close) => { ctx.beginPath(); ctx.moveTo(row[s] - x, row[s + 1] - y); for (let i = s + 2; i + 1 < row.length; i += 2) ctx.lineTo(row[i] - x, row[i + 1] - y); if (close) ctx.closePath(); };
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const roads = [];
   for (const [kind, row, s] of list) {
-    if (kind === "road" || kind === "river") {
+    if (kind === "road") {
+      const w = [14, 12, 10, 8, 6, 4][row[0]] ?? 5;
+      roads.push({ row, s, w, cls: row[0], major: row[0] <= 2 });
+    } else if (kind === "river") {
+      const w = Math.max(6, row[0] || 0);
       path(row, s, false);
-      ctx.strokeStyle = kind === "river" ? COL.water : row[0] <= 2 ? COL.major : COL.road;
-      ctx.lineWidth = kind === "river" ? Math.max(6, row[0] || 0) : [14, 12, 10, 8, 6, 4][row[0]] ?? 5;
-      ctx.stroke();
-    } else { path(row, s, true); ctx.fillStyle = COL[kind]; ctx.fill(); }
+      ctx.strokeStyle = COL.waterRim; ctx.lineWidth = w + 2.4; ctx.stroke();
+      ctx.strokeStyle = COL.water; ctx.lineWidth = w; ctx.stroke();
+      ctx.strokeStyle = "rgba(224, 248, 255, 0.32)"; ctx.lineWidth = Math.max(1.8, w * 0.28); ctx.stroke();
+    } else {
+      path(row, s, true);
+      ctx.fillStyle = COL[kind];
+      ctx.fill();
+      if (kind === "park") { ctx.strokeStyle = COL.parkEdge; ctx.lineWidth = 1.2; ctx.stroke(); }
+      else if (kind === "water") { ctx.strokeStyle = COL.waterRim; ctx.lineWidth = 1.6; ctx.stroke(); }
+      else if (kind === "bld") { ctx.strokeStyle = COL.bldEdge; ctx.lineWidth = 0.85; ctx.stroke(); }
+    }
   }
-  ctx.strokeStyle = COL.road; ctx.lineWidth = 5;
-  for (const [, ways] of extra || []) for (const w of ways) { // (past the square: the named streets only)
+  // Named streets outside the square share the local road look
+  const extraRows = [];
+  for (const [, ways] of extra || []) for (const w of ways) {
     if (Math.abs(w[0] - x) > R + 400 && Math.abs(w[1] - y) > R + 400) continue;
-    ctx.beginPath(); ctx.moveTo(w[0] - x, w[1] - y); for (let i = 2; i + 1 < w.length; i += 2) ctx.lineTo(w[i] - x, w[i + 1] - y); ctx.stroke();
+    extraRows.push(w);
+  }
+  // Pass 1: warm road casings for clean seamless intersections
+  for (const r of roads) {
+    path(r.row, r.s, false);
+    ctx.strokeStyle = r.major ? COL.majorCase : COL.roadCase;
+    ctx.lineWidth = r.w + 2.4;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = COL.roadCase;
+  ctx.lineWidth = 7.4;
+  for (const w of extraRows) {
+    ctx.beginPath(); ctx.moveTo(w[0] - x, w[1] - y);
+    for (let i = 2; i + 1 < w.length; i += 2) ctx.lineTo(w[i] - x, w[i + 1] - y);
+    ctx.stroke();
+  }
+  // Pass 2: inner road surfaces & golden boulevard center highlights
+  for (const r of roads) {
+    path(r.row, r.s, false);
+    ctx.strokeStyle = r.major ? COL.major : COL.road;
+    ctx.lineWidth = r.w;
+    ctx.stroke();
+    if (r.cls <= 1) {
+      ctx.strokeStyle = COL.majorHi;
+      ctx.lineWidth = Math.max(2, r.w * 0.26);
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = COL.road;
+  ctx.lineWidth = 5;
+  for (const w of extraRows) {
+    ctx.beginPath(); ctx.moveTo(w[0] - x, w[1] - y);
+    for (let i = 2; i + 1 < w.length; i += 2) ctx.lineTo(w[i] - x, w[i + 1] - y);
+    ctx.stroke();
   }
 }
 const segD = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, u = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(ax + u * dx - px, ay + u * dy - py); };
@@ -104,13 +198,13 @@ export function settle(root) {
 export function attach(S) {
   const el = document.createElement("div");
   el.className = "gm-hud";
-  el.innerHTML = `<div class="gm-mini"><canvas width="160" height="160" aria-hidden="true"></canvas><span class="gm-nbadge" aria-hidden="true">N</span></div>
+  el.innerHTML = `<div class="gm-mini"><canvas width="160" height="160" aria-hidden="true"></canvas>${compassTicksSvg()}<span class="gm-nbadge" aria-hidden="true">N</span></div>
     <div class="gm-place" aria-live="polite"><b class="gm-street"></b><i class="gm-ward"></i></div>
     <div class="gm-clock" aria-live="off"><b></b><small></small></div>
     <div class="gm-lmtitle" aria-live="polite" hidden></div>
-    <div class="gm-living" aria-live="off">
-      <div class="gm-lrow"><span class="gm-llab">HP</span><div class="gm-lbar"><i class="gm-hpfill"></i></div><b class="gm-hpval">100</b><span class="gm-shield" hidden>🛡</span></div>
-      <div class="gm-lrow"><span class="gm-llab">ST</span><div class="gm-lbar"><i class="gm-stfill"></i></div><b class="gm-stval">100</b></div>
+    <div class="gm-living" aria-live="off" data-hp="ok">
+      <div class="gm-lrow"><span class="gm-llab gm-lheart" aria-label="HP">${SVG_HEART}</span><div class="gm-lbar"><i class="gm-hpfill"></i></div><b class="gm-hpval">100</b><span class="gm-shield" hidden aria-label="Shield">${SVG_SHIELD}</span></div>
+      <div class="gm-lrow"><span class="gm-llab gm-lbolt" aria-label="ST">${SVG_BOLT}</span><div class="gm-lbar"><i class="gm-stfill"></i></div><b class="gm-stval">100</b></div>
       <div class="gm-stars" hidden></div>
       <div class="gm-vehinfo" hidden></div>
     </div>
@@ -119,24 +213,39 @@ export function attach(S) {
   S.el.classList.add("gm-hud-on");
   // laid out again (next frame, once) when a box shows, hides, comes or goes, or changes size (a toast, the card, the
   // street's lines, the Tết pill, the top bar)
-  let fitQ = 0;
-  const fit = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; settle(S.el); }); };
+  let fitQ = 0, fitDirty = false;
+  const fit = () => {
+    if (S.looked === false || document.hidden) { fitDirty = true; return; }
+    if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; fitDirty = false; settle(S.el); });
+  };
+  const onHudBlur = () => { if (fitQ) { cancelAnimationFrame(fitQ); fitQ = 0; fitDirty = true; } };
+  const onHudFocus = () => { if (fitDirty) fit(); };
+  addEventListener("blur", onHudBlur);
+  addEventListener("focus", onHudFocus);
   const ro = new ResizeObserver(fit), mo = new MutationObserver((list) => {
+    const insideSkip = (n) => {
+      const el = n?.nodeType === 1 ? n : n?.parentElement;
+      return !!(el && el.closest?.(".gm-c,.gm-loading,.gm-dialog,.gm-set,.gm-note,.gm-lmtitle,.gm-lbanner,.gm-drivehud"));
+    };
+    if (list.every((m) => insideSkip(m.target))) return;
     fit();
-    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1) ro.observe(n);
+    for (const m of list) for (const n of m.addedNodes) if (n.nodeType === 1 && !SKIP.test(n.className || "")) ro.observe(n);
   });
   const watch = (e) => { ro.observe(e); if (e === S.el || GROUP.test(e.className)) for (const c of e.children) watch(c); };
   watch(S.el);
   mo.observe(S.el, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
-  const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d"), badge = el.querySelector(".gm-nbadge");
+  const mini = el.querySelector(".gm-mini"), cv = mini.querySelector("canvas"), ctx = cv.getContext("2d");
+  const badge = el.querySelector(".gm-nbadge"), compass = el.querySelector(".gm-mini-compass");
   const px = 160, dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = cv.height = Math.round(px * dpr); cv.style.width = cv.style.height = `${px}px`;
   let grid = null, hud = null, C = null, drawT = 0, placeT = 0, at = null, lastLm = null, lmT = 0, banT = 0, loaded = Promise.resolve();
+  const livingEl = el.querySelector(".gm-living");
   const hpFill = el.querySelector(".gm-hpfill"), hpVal = el.querySelector(".gm-hpval"), shEl = el.querySelector(".gm-shield");
   const stFill = el.querySelector(".gm-stfill"), stVal = el.querySelector(".gm-stval");
   const starsEl = el.querySelector(".gm-stars"), vehEl = el.querySelector(".gm-vehinfo"), banEl = el.querySelector(".gm-lbanner");
   const driveHud = createDriveHud(S.el);
   let lastVehSnap = null;
+  let prevStars = -1;
   let north = (() => { try { return localStorage.getItem(NORTH) === "1"; } catch { return false; } })();
   const R = 130; // m from the centre to the minimap's rim
   function entered() {
@@ -153,13 +262,66 @@ export function attach(S) {
     drawShapes(ctx, grid, x, y, R * 1.42, hud && !(Math.abs(x) < C.half_m && Math.abs(y) < C.half_m) ? hud.streets : null);
     const bike = S.myBike?.(); // (the player's own vehicle: PR5's B)
     if (bike) { ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(bike.x - x, bike.y - y, 6, 0, 7); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke(); }
+
+    // Camera FOV heading-cone wedge behind the player arrow
     ctx.setTransform(1, 0, 0, 1, cv.width / 2, cv.height / 2);
-    ctx.rotate(rot - S.ph); // the player's arrow: their heading against the map's up
+    ctx.save();
+    ctx.rotate((S.yaw || 0) - rot);
+    const fovHalf = Math.min(0.68, Math.max(0.32, ((S.fov || 55) * Math.PI) / 180 * 0.62));
+    const coneR = 54 * dpr;
+    const coneGrad = ctx.createRadialGradient(0, 0, 2 * dpr, 0, 0, coneR);
+    coneGrad.addColorStop(0, "rgba(255, 224, 140, 0.42)");
+    coneGrad.addColorStop(0.55, "rgba(246, 212, 130, 0.16)");
+    coneGrad.addColorStop(1, "rgba(246, 212, 130, 0)");
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, coneR, -Math.PI / 2 - fovHalf, -Math.PI / 2 + fovHalf);
+    ctx.closePath();
+    ctx.fillStyle = coneGrad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 248, 226, 0.22)";
+    ctx.lineWidth = 0.9 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(Math.sin(-fovHalf) * coneR * 0.72, -Math.cos(-fovHalf) * coneR * 0.72);
+    ctx.moveTo(0, 0); ctx.lineTo(Math.sin(fovHalf) * coneR * 0.72, -Math.cos(fovHalf) * coneR * 0.72);
+    ctx.stroke();
+    ctx.restore();
+
+    // Player arrow: their true heading against the map's up
+    ctx.save();
+    ctx.rotate((S.ph || 0) - rot);
     const a = 9 * dpr;
-    ctx.beginPath(); ctx.moveTo(0, -a * 1.2); ctx.lineTo(a * 0.8, a); ctx.lineTo(0, a * 0.45); ctx.lineTo(-a * 0.8, a); ctx.closePath();
-    ctx.fillStyle = "#d9412b"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -a * 1.24); ctx.lineTo(a * 0.8, a); ctx.lineTo(0, a * 0.44); ctx.lineTo(-a * 0.8, a); ctx.closePath();
+    ctx.fillStyle = "#e03e28"; ctx.fill();
+    ctx.strokeStyle = "#fffdf8"; ctx.lineWidth = 1.6 * dpr; ctx.stroke();
+    ctx.restore();
+
+    // Subtle inner lens vignette + upright E/S/W cardinal letters on perimeter
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const halfPx = cv.width / 2;
+    const vig = ctx.createRadialGradient(halfPx, halfPx, halfPx * 0.72, halfPx, halfPx, halfPx);
+    vig.addColorStop(0, "rgba(12, 18, 28, 0)");
+    vig.addColorStop(0.84, "rgba(12, 18, 28, 0.12)");
+    vig.addColorStop(1, "rgba(12, 18, 28, 0.34)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    const cr = (px / 2 - 12) * dpr;
+    ctx.font = `700 ${Math.round(7.5 * dpr)}px system-ui, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const [lbl, ang] of [["E", Math.PI / 2], ["S", Math.PI], ["W", -Math.PI / 2]]) {
+      const ca = ang - rot;
+      const lx = halfPx + Math.sin(ca) * cr, ly = halfPx - Math.cos(ca) * cr;
+      ctx.fillStyle = "rgba(12, 18, 28, 0.55)";
+      ctx.fillText(lbl, lx, ly + 0.7 * dpr);
+      ctx.fillStyle = "rgba(255, 250, 236, 0.9)";
+      ctx.fillText(lbl, lx, ly);
+    }
+
     const r = px / 2 - 10; // the N badge on the rim, where north is
     badge.style.transform = `translate(${Math.sin(-rot) * r}px, ${-Math.cos(-rot) * r}px)`;
+    if (compass) compass.style.transform = `rotate(${-rot}rad)`;
   }
   function place() {
     if (!C) return;
@@ -191,36 +353,63 @@ export function attach(S) {
     entered,
     frame() { // (on the wall clock, not the game's frame time: a slow page (CI) still updates twice a second)
       const now = performance.now();
+      if (fitDirty) { fitDirty = false; settle(S.el); }
       if (now - drawT >= 66) { drawT = now; draw(); } // (≤ 15 a second)
       if (now - placeT >= 500) { placeT = now; place(); clock(); }
       if (lmT && performance.now() > lmT) { lmT = 0; el.querySelector(".gm-lmtitle").hidden = true; }
       if (banT && performance.now() > banT) { banT = 0; banEl.hidden = true; }
       const car = S.live?.car || null;
-      if (!car && driveHud.el && !driveHud.el.hidden) driveHud.update({ car: null });
-      else if (car && !lastVehSnap) driveHud.update({ car, name: car.st?.kind, limitKmh: car.st?.limit ? Math.round(car.st.limit * 3.6) : 0 });
+      if (!car && driveHud.el && (!driveHud.el.hidden || driveHud.el.style.display !== "none")) {
+        driveHud.update({ car: null });
+      } else if (car && !lastVehSnap) {
+        driveHud.update({
+          car,
+          name: car.st?.kind,
+          limitKmh: car.st?.limit ? Math.round(car.st.limit * 3.6) : 0,
+          plate: car.st?.plate ?? null,
+          cityId: S.cityId,
+          stateAbbr: S.C?.state_abbr,
+        });
+      }
     },
-    /** Update desktop HUD bars: hp, stamina, shield, stars (0..4), vehicle readout { label, kmh, mode, hpPct, fire }. */
+    /** Update desktop HUD bars: hp, stamina, shield, stars (0..4), vehicle readout { label, kmh, mode, hpPct, fire, plate }. */
     living(snap = {}) {
       const hp = Math.max(0, Math.min(100, Math.round(snap.hp ?? 100)));
       const st = Math.max(0, Math.min(100, Math.round(snap.stamina ?? 100)));
       hpFill.style.width = `${hp}%`; hpVal.textContent = String(hp);
+      livingEl.dataset.hp = hp <= 25 ? "crit" : hp <= 50 ? "low" : "ok";
       stFill.style.width = `${st}%`; stVal.textContent = String(st);
       shEl.hidden = !snap.shield;
       const stars = Math.max(0, Math.min(4, snap.stars | 0));
       starsEl.hidden = stars <= 0;
-      if (stars > 0) starsEl.textContent = `${"★".repeat(stars)}${"☆".repeat(4 - stars)}`;
-      vehEl.hidden = true;
+      if (stars > 0 && stars !== prevStars) {
+        prevStars = stars;
+        starsEl.innerHTML = renderStarsSvg(stars);
+        starsEl.setAttribute("aria-label", `${stars}/4`);
+      } else if (stars <= 0) {
+        prevStars = 0;
+      }
       lastVehSnap = snap.veh || null;
       const car = S.live?.car || null;
+      const plate = snap.veh?.plate ?? car?.st?.plate ?? null;
+      if (!car && plate) {
+        vehEl.hidden = false;
+        vehEl.innerHTML = `${snap.veh?.label ? `<span>${esc(snap.veh.label)}</span>` : ""}<span class="gm-vplate">${esc(String(plate).trim().toUpperCase())}</span>`;
+      } else {
+        vehEl.hidden = true;
+      }
       driveHud.update(car ? {
         car,
         name: snap.veh?.label || car.st?.kind,
         speedKmh: snap.veh?.kmh ?? (Math.abs(car.st?.v || 0) * 3.6),
-        limitKmh: car.st?.limit ? Math.round(car.st.limit * 3.6) : 0,
+        limitKmh: snap.veh?.limitKmh ?? (car.st?.limit ? Math.round(car.st.limit * 3.6) : 0),
         gear: snap.veh?.mode || (car.st?.dyn?.gear ? t("Gear {n}", { n: car.st.dyn.gear }) : ""),
-        hp: car.st?.health?.hp ?? 100,
-        maxHp: car.st?.health?.maxHp ?? 100,
+        hp: snap.veh?.hp ?? car.st?.health?.hp ?? snap.veh?.hpPct ?? 100,
+        maxHp: snap.veh?.maxHp ?? car.st?.health?.maxHp ?? 100,
         onFire: snap.veh?.fire ?? (car.st?.health?.stage >= 3),
+        plate,
+        cityId: S.cityId,
+        stateAbbr: S.C?.state_abbr,
       } : { car: null });
     },
     /** Show a lighthearted center banner ("ĐI CẤP CỨU 115!" or "Mời về phường uống nước chè!"). */
@@ -256,41 +445,57 @@ export function attach(S) {
       x.font = `${12 * dpr}px system-ui, sans-serif`; x.textAlign = "center"; x.fillStyle = "#3b2f1e";
       for (const l of C.landmarks || []) { const u = c.width / 2 + l.x * k, v = c.height / 2 - l.y * k; x.beginPath(); x.arc(u, v, 3 * dpr, 0, 7); x.fill(); x.fillText(l.name, u, v - 6 * dpr); }
       const u = c.width / 2 + S.px * k, v = c.height / 2 - S.py * k;
-      x.translate(u, v); x.rotate(-S.ph); const a = 10 * dpr;
+      x.translate(u, v); x.rotate(S.ph || 0); const a = 10 * dpr;
       x.beginPath(); x.moveTo(0, -a * 1.2); x.lineTo(a * 0.8, a); x.lineTo(0, a * 0.45); x.lineTo(-a * 0.8, a); x.closePath(); x.fillStyle = "#d9412b"; x.fill(); x.strokeStyle = "#fff"; x.lineWidth = 2 * dpr; x.stroke();
     },
-    dispose() { driveHud.dispose(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
+    dispose() { removeEventListener("blur", onHudBlur); removeEventListener("focus", onHudFocus); driveHud.dispose(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(fitQ); el.remove(); S.el.classList.remove("gm-hud-on"); },
   };
 }
 
 export const CSS = `
 .gm-hud-on .gm-title { display: none; }
-.gm-mini { position: absolute; left: 18px; top: 18px; border-radius: 50%; overflow: hidden; box-shadow: 0 2px 10px #0006, 0 0 0 3px #fffc; pointer-events: none; line-height: 0; }
-.gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2b3440; color: #fff; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
-.gm-place { position: absolute; left: 8px; top: 186px; width: 180px; text-wrap: balance; text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; gap: 2px; }
-.gm-street { font: 400 11px var(--sans, system-ui); letter-spacing: .14em; }
-.gm-ward { font-size: 11px; line-height: 15px; opacity: .72; }
-.gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 1px 3px #000c; pointer-events: none; display: flex; flex-direction: column; }
-.gm-clock b { font: 400 17px var(--sans, system-ui); letter-spacing: .08em; font-variant-numeric: tabular-nums; }
-.gm-clock small { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .72; }
+.gm-mini { position: absolute; left: 18px; top: 18px; width: 160px; height: 160px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px rgba(255, 251, 240, 0.86), 0 0 0 4.5px rgba(20, 26, 36, 0.4), 0 8px 22px rgba(0, 0, 0, 0.36); pointer-events: none; line-height: 0; background: #ebe4d1; }
+.gm-mini::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.24), inset 0 -3px 10px rgba(10, 14, 22, 0.28); pointer-events: none; z-index: 1; }
+.gm-mini canvas { display: block; border-radius: 50%; }
+.gm-mini-compass { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.gm-nbadge { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: rgba(24, 32, 44, 0.92); border: 1.5px solid rgba(255, 250, 236, 0.9); color: #f6d58e; font: 700 10px/15px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); z-index: 2; }
+.gm-place { position: absolute; left: 4px; top: 186px; width: 188px; box-sizing: border-box; padding: 5px 10px 6px; border-radius: 12px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); text-wrap: balance; text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55); pointer-events: none; display: flex; flex-direction: column; gap: 1px; }
+.gm-street { font: 600 10.5px/15px var(--sans, system-ui); letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-ward { font-style: normal; font-size: 10.5px; line-height: 14px; color: rgba(246, 238, 242, 0.84); }
+.gm-clock { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 16px 6px; border-radius: 999px; background: rgba(12, 18, 28, 0.34); border: 1px solid rgba(255, 250, 240, 0.16); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); text-align: center; color: #fffaf2; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+.gm-clock b { font: 500 17px/1.15 var(--sans, system-ui); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+.gm-clock small { font-size: 10.5px; line-height: 1.25; letter-spacing: .14em; text-transform: uppercase; color: rgba(246, 238, 242, 0.8); }
+.gm-clock small:empty { display: none; }
 .gm-lmtitle { position: absolute; left: 50%; top: 13%; transform: translate(-50%, 0); font: 400 34px var(--sans, system-ui); text-transform: uppercase; color: #fff; text-shadow: 0 2px 12px #000a; letter-spacing: .2em; pointer-events: none; text-align: center; max-width: 80%; animation: gm-lm 4s ease both; }
 .gm-lmtitle[hidden] { display: none; }
 @keyframes gm-lm { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .gm-dmap { width: min(940px, 100%) !important; text-align: center; }
 .gm-bigmap { border-radius: 8px; max-width: 100%; height: auto !important; }
-.gm-living { position: absolute; left: 18px; bottom: 54px; width: 196px; padding: 8px 10px; border-radius: 10px; background: rgba(14, 20, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(6px); color: #fff; font: 500 11px/1.3 var(--sans, system-ui); display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 3; }
-.gm-lrow { display: flex; align-items: center; gap: 6px; }
-.gm-llab { width: 18px; opacity: .75; font-size: 10px; letter-spacing: .06em; }
-.gm-lbar { flex: 1; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
-.gm-hpfill, .gm-stfill { display: block; height: 100%; border-radius: 99px; transition: width .12s linear; }
-.gm-hpfill { background: linear-gradient(90deg, #e24b3b, #ff7058); width: 100%; }
+.gm-living { position: absolute; left: 18px; bottom: 58px; width: 192px; padding: 8px 11px; border-radius: 12px; background: var(--glass, rgba(10, 16, 26, 0.48)); border: 1px solid var(--glass-line, rgba(246, 238, 242, 0.18)); -webkit-backdrop-filter: blur(16px) saturate(1.18); backdrop-filter: blur(16px) saturate(1.18); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08); color: var(--hud-ink, #f6eef2); font: 500 11px/1.3 var(--sans, system-ui); display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 3; transition: border-color .2s ease, box-shadow .2s ease; }
+.gm-living[data-hp="low"] { border-color: rgba(245, 184, 73, 0.42); }
+.gm-living[data-hp="crit"] { border-color: rgba(255, 82, 71, 0.72); box-shadow: 0 6px 22px rgba(220, 38, 38, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+.gm-lrow { display: flex; align-items: center; gap: 7px; }
+.gm-llab { width: 14px; height: 14px; display: inline-grid; place-items: center; flex: none; opacity: .92; }
+.gm-lheart { color: #ff7a6b; }
+.gm-lbolt { color: #6be8b4; }
+.gm-lbar { flex: 1; height: 5px; border-radius: 99px; background: rgba(246, 238, 242, 0.15); overflow: hidden; }
+.gm-hpfill, .gm-stfill { display: block; height: 100%; border-radius: 99px; transition: width .12s linear, background .2s ease; }
+.gm-hpfill { background: linear-gradient(90deg, #dc4336, #ff7461); width: 100%; }
+.gm-living[data-hp="low"] .gm-hpfill { background: linear-gradient(90deg, #d9822b, #f5b849); }
+.gm-living[data-hp="crit"] .gm-hpfill { background: linear-gradient(90deg, #c92020, #ff4d42); animation: gm-hp-pulse .55s infinite alternate; }
+@keyframes gm-hp-pulse { from { opacity: .72; } to { opacity: 1; } }
 .gm-stfill { background: linear-gradient(90deg, #1ea878, #5ee0aa); width: 100%; }
-.gm-hpval, .gm-stval { width: 24px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; }
-.gm-shield { font-size: 12px; line-height: 1; }
-.gm-stars { font-size: 14px; letter-spacing: 3px; color: #ffd447; text-shadow: 0 0 8px rgba(255, 68, 68, 0.85); padding-top: 1px; animation: gm-siren .65s infinite alternate; }
+.gm-hpval, .gm-stval { width: 24px; text-align: right; font-variant-numeric: tabular-nums; font-size: 11px; color: #fffaf2; }
+.gm-shield { display: inline-grid; place-items: center; color: #72c8ff; filter: drop-shadow(0 0 4px rgba(114, 200, 255, 0.5)); }
+.gm-shield[hidden] { display: none; }
+.gm-stars { display: flex; align-items: center; gap: 4px; padding-top: 2px; animation: gm-siren .65s infinite alternate; }
+.gm-star { fill: rgba(255, 255, 255, 0.18); stroke: rgba(255, 255, 255, 0.22); stroke-width: .6; }
+.gm-star.is-on { fill: #ffd447; stroke: #fff4c2; }
 .gm-stars[hidden], .gm-vehinfo[hidden], .gm-lbanner[hidden] { display: none; }
 @keyframes gm-siren { from { filter: drop-shadow(0 0 3px #2589ff); } to { filter: drop-shadow(0 0 5px #ff3b30); } }
-.gm-vehinfo { font-size: 11px; opacity: .92; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-vehinfo { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; opacity: .95; border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gm-vplate { padding: 1px 5px; border-radius: 3px; background: #f8f6ee; color: #151820; border: 1px solid #2f3540; font: 700 9.5px/1.2 ui-monospace, monospace; letter-spacing: .04em; }
 .gm-lbanner { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 6; padding: 10px 20px; border-radius: 12px; font: 700 22px var(--sans, system-ui); letter-spacing: .04em; color: #fff; background: rgba(18, 25, 34, 0.88); border: 2px solid #ffd447; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); pointer-events: none; text-align: center; }
 .gm-lbanner[data-tone="police"] { border-color: #4aa3ff; }
+html.no-motion :is(.gm-living[data-hp="crit"] .gm-hpfill, .gm-stars) { animation: none; }
 `;

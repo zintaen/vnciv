@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glbsplit import gz as gzbytes, read_glb, subset  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game/chars"
-LOD1_PART = 4  # characters per LOD1/LOD2 part (each <= 200 kB gz with UVs + textures)
+LOD1_PART = 6  # characters per LOD1/LOD2 part (64 chars -> 10 packs people-lod1..lod1j matching BASE_FILES)
 CARDS_PART = 1  # hair-card meshes per lazy part (each <= 200 kB gz)
 
 

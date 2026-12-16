@@ -31,7 +31,7 @@
      1024,
      1024
     ],
-    "bytes": 68814
+    "bytes": 68006
    },
    "skinn": {
     "file": "skinn_m.webp",
@@ -39,7 +39,7 @@
      1024,
      1024
     ],
-    "bytes": 28324
+    "bytes": 22342
    },
    "fabric": {
     "file": "fabric_m.webp",
@@ -47,7 +47,7 @@
      2048,
      2048
     ],
-    "bytes": 364330
+    "bytes": 536464
    },
    "fabricn": {
     "file": "fabricn_m.webp",
@@ -55,7 +55,7 @@
      2048,
      2048
     ],
-    "bytes": 704990
+    "bytes": 1111350
    },
    "cloth": {
     "file": "cloth_m.webp",
@@ -63,7 +63,7 @@
      1024,
      1024
     ],
-    "bytes": 18932
+    "bytes": 4738
    },
    "clothn": {
     "file": "clothn_m.webp",
@@ -71,7 +71,7 @@
      1024,
      1024
     ],
-    "bytes": 31836
+    "bytes": 28066
    },
    "hair": {
     "file": "hair_m.webp",
@@ -79,79 +79,175 @@
      512,
      512
     ],
-    "bytes": 83932
+    "bytes": 27668
    }
   },
   "f": {
-   "face_young_m": {
-    "file": "face_young_m.webp",
+   "face_young_m_clean": {
+    "file": "face_young_m_clean.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 108360
+    "bytes": 95446
    },
-   "facen_young_m": {
-    "file": "facen_young_m.webp",
+   "facen_young_m_clean": {
+    "file": "facen_young_m_clean.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 13150
+    "bytes": 17284
    },
-   "face_young_f": {
-    "file": "face_young_f.webp",
+   "face_young_m_sharp": {
+    "file": "face_young_m_sharp.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 86310
+    "bytes": 95498
    },
-   "facen_young_f": {
-    "file": "facen_young_f.webp",
+   "facen_young_m_sharp": {
+    "file": "facen_young_m_sharp.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 13306
+    "bytes": 18856
    },
-   "face_mid_m": {
-    "file": "face_mid_m.webp",
+   "face_mid_m_weathered": {
+    "file": "face_mid_m_weathered.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 106658
+    "bytes": 115650
    },
-   "facen_mid_m": {
-    "file": "facen_mid_m.webp",
+   "facen_mid_m_weathered": {
+    "file": "facen_mid_m_weathered.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 15342
+    "bytes": 19386
    },
-   "face_mid_f": {
-    "file": "face_mid_f.webp",
+   "face_mid_m_mustache": {
+    "file": "face_mid_m_mustache.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 85556
+    "bytes": 114786
    },
-   "facen_mid_f": {
-    "file": "facen_mid_f.webp",
+   "facen_mid_m_mustache": {
+    "file": "facen_mid_m_mustache.webp",
     "size": [
      1024,
      1024
     ],
-    "bytes": 14310
+    "bytes": 20102
+   },
+   "face_elder_m": {
+    "file": "face_elder_m.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 114092
+   },
+   "facen_elder_m": {
+    "file": "facen_elder_m.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 21372
+   },
+   "face_young_f_soft": {
+    "file": "face_young_f_soft.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 67148
+   },
+   "facen_young_f_soft": {
+    "file": "facen_young_f_soft.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 16646
+   },
+   "face_young_f_makeup": {
+    "file": "face_young_f_makeup.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 68292
+   },
+   "facen_young_f_makeup": {
+    "file": "facen_young_f_makeup.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 17364
+   },
+   "face_mid_f_warm": {
+    "file": "face_mid_f_warm.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 80262
+   },
+   "facen_mid_f_warm": {
+    "file": "facen_mid_f_warm.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 19254
+   },
+   "face_elder_f": {
+    "file": "face_elder_f.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 81238
+   },
+   "facen_elder_f": {
+    "file": "facen_elder_f.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 21806
+   },
+   "face_child": {
+    "file": "face_child.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 64930
+   },
+   "facen_child": {
+    "file": "facen_child.webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 15476
    }
   }
  },
  "bytes": {
-  "m": 1301158,
-  "f": 442992
+  "m": 1798634,
+  "f": 1084888
  },
  "ktx2": {
   "format": "ktx2 (Basis ETC1S + mipmaps; bottom row first for flipY=false)",
@@ -162,7 +258,7 @@
      1024,
      1024
     ],
-    "bytes": 106634
+    "bytes": 83991
    },
    "skinn_m": {
     "file": "skinn_m.ktx2",
@@ -170,7 +266,7 @@
      1024,
      1024
     ],
-    "bytes": 57002
+    "bytes": 49252
    },
    "fabric_m": {
     "file": "fabric_m.ktx2",
@@ -178,7 +274,7 @@
      2048,
      2048
     ],
-    "bytes": 724976
+    "bytes": 942499
    },
    "fabricn_m": {
     "file": "fabricn_m.ktx2",
@@ -186,7 +282,7 @@
      2048,
      2048
     ],
-    "bytes": 821672
+    "bytes": 905014
    },
    "cloth_m": {
     "file": "cloth_m.ktx2",
@@ -194,7 +290,7 @@
      1024,
      1024
     ],
-    "bytes": 49556
+    "bytes": 24037
    },
    "clothn_m": {
     "file": "clothn_m.ktx2",
@@ -202,7 +298,7 @@
      1024,
      1024
     ],
-    "bytes": 82423
+    "bytes": 77314
    },
    "hair_m": {
     "file": "hair_m.ktx2",
@@ -210,73 +306,169 @@
      512,
      512
     ],
-    "bytes": 89577
+    "bytes": 51677
    },
-   "face_young_m": {
-    "file": "face_young_m.ktx2",
+   "face_young_m_clean": {
+    "file": "face_young_m_clean.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 113867
+    "bytes": 93038
    },
-   "facen_young_m": {
-    "file": "facen_young_m.ktx2",
+   "facen_young_m_clean": {
+    "file": "facen_young_m_clean.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 35066
+    "bytes": 46758
    },
-   "face_young_f": {
-    "file": "face_young_f.ktx2",
+   "face_young_m_sharp": {
+    "file": "face_young_m_sharp.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 104647
+    "bytes": 92633
    },
-   "facen_young_f": {
-    "file": "facen_young_f.ktx2",
+   "facen_young_m_sharp": {
+    "file": "facen_young_m_sharp.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 32675
+    "bytes": 47461
    },
-   "face_mid_m": {
-    "file": "face_mid_m.ktx2",
+   "face_mid_m_weathered": {
+    "file": "face_mid_m_weathered.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 115041
+    "bytes": 107939
    },
-   "facen_mid_m": {
-    "file": "facen_mid_m.ktx2",
+   "facen_mid_m_weathered": {
+    "file": "facen_mid_m_weathered.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 43974
+    "bytes": 56267
    },
-   "face_mid_f": {
-    "file": "face_mid_f.ktx2",
+   "face_mid_m_mustache": {
+    "file": "face_mid_m_mustache.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 111300
+    "bytes": 95740
    },
-   "facen_mid_f": {
-    "file": "facen_mid_f.ktx2",
+   "facen_mid_m_mustache": {
+    "file": "facen_mid_m_mustache.ktx2",
     "size": [
      1024,
      1024
     ],
-    "bytes": 39425
+    "bytes": 57958
+   },
+   "face_elder_m": {
+    "file": "face_elder_m.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 98055
+   },
+   "facen_elder_m": {
+    "file": "facen_elder_m.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 64060
+   },
+   "face_young_f_soft": {
+    "file": "face_young_f_soft.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 73155
+   },
+   "facen_young_f_soft": {
+    "file": "facen_young_f_soft.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 44094
+   },
+   "face_young_f_makeup": {
+    "file": "face_young_f_makeup.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 81335
+   },
+   "facen_young_f_makeup": {
+    "file": "facen_young_f_makeup.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 44912
+   },
+   "face_mid_f_warm": {
+    "file": "face_mid_f_warm.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 75789
+   },
+   "facen_mid_f_warm": {
+    "file": "facen_mid_f_warm.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 53903
+   },
+   "face_elder_f": {
+    "file": "face_elder_f.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 78771
+   },
+   "facen_elder_f": {
+    "file": "facen_elder_f.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 62048
+   },
+   "face_child": {
+    "file": "face_child.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 73405
+   },
+   "facen_child": {
+    "file": "facen_child.ktx2",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 42663
    }
   },
-  "bytes": 2527835
+  "bytes": 3523768
  }
 }

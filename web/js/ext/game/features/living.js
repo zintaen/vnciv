@@ -6,7 +6,7 @@ import { register } from "../registry.js";
 import { addKey, keyOf } from "../keys.js";
 import { decodeLook, encodeLook } from "../logic.js";
 import { vnHour, freshWeather, rainLevel, now as clockNow } from "../../../core/clock.js";
-import { VEHICLE_SPECS, isHumanPowered } from "../drive/specs.js";
+import { VEHICLE_SPECS, isHumanPowered, resolveVehicleModel } from "../drive/specs.js";
 import { DMG_STAGE } from "../drive/damage.js";
 import { applyDamage, startMelee, createVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide, GETUP_MS } from "../social/combat.js";
 import { createLivingFx3d } from "../social/fx3d.js";
@@ -103,6 +103,12 @@ function doEatPho(S, stallPos = null, isHub = false) {
   S.toast(t("Hot phở & iced tea: energy restored!"));
 }
 
+function syncPlayerHat(S, d) {
+  S.me?.userData?.char?.setHatVisible?.(!d?.vitals?.hatOff);
+}
+
+const wrapYaw = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 function doClinicHeal(S) {
   const d = S.livingData;
   if (!d || S.live?.car) return;
@@ -111,6 +117,10 @@ function doClinicHeal(S) {
   d.vitals.stamina = d.vitals.maxStamina;
   d.vitals.dizzyMs = 0;
   d.vitals.sootMs = 0;
+  d.vitals.hatOff = false;
+  d.vitals.hatOffMs = 0;
+  d.vitals.sandalOff = false;
+  syncPlayerHat(S, d);
   recordSocialAction(d.world.reputation, "clinic_heal", now);
   S.sound?.cue?.("eat");
   const h = d.hubs?.hospital;
@@ -162,10 +172,17 @@ function doTailorShop(S) {
       if (!item || !S.save?.char) return;
       const lk = decodeLook(S.lookCode());
       if (item.kind === "outfit" && item.lookOutfit != null) lk.outfit = item.lookOutfit;
-      if (item.kind === "hat" && item.lookHat != null) lk.hat = item.lookHat;
+      if (item.kind === "hat" && item.lookHat != null) {
+        lk.hat = item.lookHat;
+        if (S.livingData?.vitals) {
+          S.livingData.vitals.hatOff = false;
+          S.livingData.vitals.hatOffMs = 0;
+        }
+      }
       const nextCode = encodeLook(lk);
       S.gs.dispatch({ t: "char", char: { ...S.save.char, look: nextCode } });
       S.setLook(nextCode);
+      syncPlayerHat(S, S.livingData);
       S.room?.rehello?.();
       if (S.player) net.auth("profile", { name: S.save.char.name, home: S.save.char.home, look: nextCode });
       S.sound?.cue?.("ui");
@@ -175,7 +192,7 @@ function doTailorShop(S) {
 
 function doHailXeOm(S, npc) {
   const d = S.livingData;
-  if (!d || S.live?.car || !S.live?.parked) return;
+  if (!d || S.live?.car || !S.live?.parked || !canPlayerMountVehicle(d)) return;
   const now = Date.now();
   d.lastHailAt = now;
   const h = Math.PI / 2 - S.ph;
@@ -183,6 +200,7 @@ function doHailXeOm(S, npc) {
   const item = {
     id: `hail_${npc?.id || "xeom"}_${now}`,
     kind: "scooter",
+    variant: "ridehail",
     x: bx,
     y: by,
     h,
@@ -338,6 +356,7 @@ function doPunch(S) {
 function doBailOut(S, bailOut, causeMsg) {
   const d = S.livingData;
   if (!d || !S.live?.car) return;
+  cancelPendingSequences(S, d);
   const ej = S.live.eject(S.me);
   if (!ej) return;
   S.near = null;
@@ -358,6 +377,7 @@ function doBailOut(S, bailOut, causeMsg) {
   const g = S.world.surface(S.px, S.py);
   if (res.hatOff) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
   if (res.sandalOff) d.fx?.spawnFling("sandal", S.px, g, -S.py, -(bailOut?.vy || 2) * 0.4, 3.8, (bailOut?.vx || 2) * 0.4);
+  syncPlayerHat(S, d);
 
   d.playerRagdoll = createRagdollBody({
     x: S.px, y: S.py, z: 0.7,
@@ -367,9 +387,18 @@ function doBailOut(S, bailOut, causeMsg) {
     yaw: S.ph,
     spinRate: bailOut?.spinRate ?? 5.5,
   });
+  d.settledRagdollRoll = 0;
 
   if (bailOut?.helmetReduced) S.toast(t("Helmet absorbed 50% of the fall!"));
   else if (causeMsg) S.toast(causeMsg);
+}
+
+export function canPlayerMountVehicle(d) {
+  if (!d || !d.vitals) return false;
+  const st = d.vitals.state;
+  if (st === "knockdown" || st === "ko" || st === "getup") return false;
+  if (d.playerRagdoll?.active) return false;
+  return true;
 }
 
 function cancelPendingSequences(S, d) {
@@ -381,9 +410,10 @@ function cancelPendingSequences(S, d) {
   d.activeHijack = null;
 }
 
-function doHijackOrBail(S, explicitCand = null) {
+export function doHijackOrBail(S, explicitCand = null) {
   const d = S.livingData;
   if (!d || !S.world) return;
+  if (!canPlayerMountVehicle(d)) return;
   if (d.hijackSeq || d.mountSeq) return;
   const now = Date.now();
 
@@ -437,16 +467,21 @@ function doHijackOrBail(S, explicitCand = null) {
       }
       return;
     }
+    const vh = cand.item?.h ?? 0;
+    const sideDist = isBike ? 0.58 : 0.95;
     d.mountSeq = {
       item: cand.item,
       vehKind: cand.vehKind,
       isBike,
       x0: S.px,
       y0: S.py,
+      sx: cand.x - Math.sin(vh) * sideDist,
+      sy: cand.y + Math.cos(vh) * sideDist,
       x: cand.x,
       y: cand.y,
+      targetYaw: Math.PI / 2 - vh,
       startedAt: now,
-      durMs: 320,
+      durMs: isBike ? 560 : 760,
     };
     return;
   }
@@ -491,7 +526,7 @@ function doHijackOrBail(S, explicitCand = null) {
     sx,
     sy,
     startedAt: now,
-    durMs: 820,
+    durMs: 860,
     ejected: false,
   };
   addOffense(d.world.wanted, "CARJACK", now, { x: S.px, y: S.py });
@@ -509,6 +544,7 @@ function doRideJoin(S) {
     S.toast(t("You left the ride."));
     return;
   }
+  if (!canPlayerMountVehicle(d)) return;
   if (S.live.car) return;
   let best = null, bd = 4.0;
   for (const p of S.peers.values()) {
@@ -578,6 +614,7 @@ function onEntered(S) {
       punchActive: false,
       punchStep: 0,
       playerRagdoll: null,
+      settledRagdollRoll: 0,
       hijackSeq: null,
       mountSeq: null,
       activeHijack: null,
@@ -618,6 +655,7 @@ function onEntered(S) {
       return out;
     });
     attachListeners(S);
+    syncPlayerHat(S, S.livingData);
 }
 
 function onKey(S, k) {
@@ -729,11 +767,25 @@ function onDrive(S, driveEv) {
 function onLivingMove(S, dt) {
     const d = S.livingData;
     if (!d) return undefined;
+    syncPlayerHat(S, d);
     const now = Date.now();
+    if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
+    if (d.playerRagdoll?.active) {
+      const b = d.playerRagdoll;
+      const alive = stepRagdollSlide(b, dt, S.world?.block?.hit || null);
+      d.settledRagdollRoll = b.roll;
+      const rx = b.x, ry = b.y, rz = b.z || 0;
+      if (!alive) d.playerRagdoll = null;
+      return { x: rx, y: ry, z: rz, yaw: S.ph, speed: 0 };
+    }
+    if (d.vitals.state === "knockdown" || d.vitals.state === "ko" || d.vitals.state === "getup") {
+      return { x: S.px, y: S.py, z: 0, yaw: S.ph, speed: 0 };
+    }
     if (d.hijackSeq) {
       const h = d.hijackSeq, el = now - h.startedAt;
-      if (el < 380) {
-        const u = Math.max(0, Math.min(1, el / 380));
+      const pullMs = Math.min(380, Math.round(h.durMs * 0.46));
+      if (el < pullMs) {
+        const u = Math.max(0, Math.min(1, el / Math.max(1, pullMs)));
         d.activeHijack = { phase: h.staged.isBike ? "pull_bike" : "pull_car", t: u };
         const px = h.x0 + (h.sx - h.x0) * u, py = h.y0 + (h.sy - h.y0) * u;
         const yaw = Math.atan2(h.staged.x - px, h.staged.y - py);
@@ -765,13 +817,17 @@ function onLivingMove(S, dt) {
         }
       }
       if (el < h.durMs) {
-        const u = Math.max(0, Math.min(1, (el - 380) / Math.max(1, h.durMs - 380)));
+        const u = Math.max(0, Math.min(1, (el - pullMs) / Math.max(1, h.durMs - pullMs)));
         d.activeHijack = { phase: h.staged.isBike ? "mount_bike" : "enter_car", t: u };
-        const px = h.sx + (h.staged.x - h.sx) * u, py = h.sy + (h.staged.y - h.sy) * u;
-        const yaw = Math.atan2(h.staged.x - px, h.staged.y - py);
+        const slideT = h.staged.isBike ? Math.max(0, (u - 0.15) / 0.85) : Math.max(0, (u - 0.42) / 0.58);
+        const slideSm = slideT * slideT * (3 - 2 * slideT);
+        const px = h.sx + (h.staged.x - h.sx) * slideSm, py = h.sy + (h.staged.y - h.sy) * slideSm;
+        const sideYaw = Math.atan2(h.staged.x - h.sx, h.staged.y - h.sy);
+        const targetYaw = Math.PI / 2 - h.staged.h;
+        const yaw = sideYaw + wrapYaw(targetYaw - sideYaw) * slideSm;
         return { x: px, y: py, yaw, speed: 0 };
       }
-      S.live.completeHijackMount(h.staged, S.me, { living: true });
+      S.live.completeHijackMount(h.staged, S.me, { living: true, mountFade: h.staged.isBike ? 0.14 : 0.16 });
       S.px = h.staged.x; S.py = h.staged.y;
       S.ph = S.face = Math.PI / 2 - h.staged.h;
       d.switchedVehicle = true;
@@ -785,12 +841,28 @@ function onLivingMove(S, dt) {
       const m = d.mountSeq, el = now - m.startedAt;
       if (el < m.durMs) {
         const u = Math.max(0, Math.min(1, el / m.durMs));
-        d.activeHijack = { phase: m.isBike ? "mount_bike" : "enter_car", t: u };
-        const px = m.x0 + (m.x - m.x0) * u * 0.7, py = m.y0 + (m.y - m.y0) * u * 0.7;
-        const yaw = Math.atan2(m.x - m.x0, m.y - m.y0);
+        const sx = m.sx ?? m.x, sy = m.sy ?? m.y;
+        const sideYaw = Math.hypot(m.x - sx, m.y - sy) > 1e-4 ? Math.atan2(m.x - sx, m.y - sy) : Math.atan2(m.x - m.x0, m.y - m.y0);
+        const targetYaw = m.targetYaw ?? (m.item?.h != null ? Math.PI / 2 - m.item.h : sideYaw);
+        const appEnd = m.isBike ? 0.38 : 0.34;
+        if (u < appEnd) {
+          const p = u / appEnd;
+          d.activeHijack = null;
+          const px = m.x0 + (sx - m.x0) * p;
+          const py = m.y0 + (sy - m.y0) * p;
+          const yaw = Math.hypot(sx - m.x0, sy - m.y0) > 0.1 ? Math.atan2(sx - m.x0, sy - m.y0) : sideYaw;
+          return { x: px, y: py, yaw, speed: 2.2 };
+        }
+        const p = (u - appEnd) / (1 - appEnd);
+        d.activeHijack = { phase: m.isBike ? "mount_bike" : "enter_car", t: p };
+        const slideT = m.isBike ? Math.max(0, (p - 0.18) / 0.82) : Math.max(0, (p - 0.42) / 0.58);
+        const slideSm = slideT * slideT * (3 - 2 * slideT);
+        const px = sx + (m.x - sx) * slideSm;
+        const py = sy + (m.y - sy) * slideSm;
+        const yaw = sideYaw + wrapYaw(targetYaw - sideYaw) * slideSm;
         return { x: px, y: py, yaw, speed: 0 };
       }
-      S.live.getOn(m.item, S.me, { living: true });
+      S.live.getOn(m.item, S.me, { living: true, mountFade: m.isBike ? 0.14 : 0.16 });
       if (S.live.car) {
         S.px = S.live.car.st.x; S.py = S.live.car.st.y;
         S.ph = S.face = Math.PI / 2 - S.live.car.st.h;
@@ -815,16 +887,6 @@ function onLivingMove(S, dt) {
       const pg = S.world?.surface?.(dx, dy) ?? 0;
       const pg2 = S.world?.surface?.(s2.x, s2.y) ?? pg;
       return { x: s2.x, y: s2.y, z: pg - pg2 + s2.z, yaw: s2.yaw, speed: 0, clip: s2.clip };
-    }
-    if (d.playerRagdoll?.active) {
-      const b = d.playerRagdoll;
-      const alive = stepRagdollSlide(b, dt, S.world?.block?.hit || null);
-      const rx = b.x, ry = b.y, rz = b.z || 0;
-      if (!alive) d.playerRagdoll = null;
-      return { x: rx, y: ry, z: rz, yaw: S.ph, speed: 0 };
-    }
-    if (d.vitals.state === "knockdown" || d.vitals.state === "ko" || d.vitals.state === "getup") {
-      return { x: S.px, y: S.py, z: 0, yaw: S.ph, speed: 0 };
     }
     return undefined;
 }
@@ -936,12 +998,19 @@ function onFrame(S, dt) {
     const roadNear = d.world.roadGraph ? (x, y, maxD) => nearestRoadPoint(d.world.roadGraph, x, y, maxD) : null;
     const simEv = stepSocialWorld(d.world, {
       id: S.myId || "me", x: S.px, y: S.py, yaw: S.ph, speed, vitals: d.vitals,
+      ragdollActive: !!(d.playerRagdoll?.active),
       vehicleId: car?.id || null,
       vehicleKind: car?.st?.kind || null,
       vehicleEnclosed: !!(car && (car.st.kind === "sedan" || car.st.kind === "suv" || car.st.kind === "bus")),
       vehicleYaw: car?.st?.h ?? S.ph,
     }, dt, now, { hour: vnHour(clockNow()), weather: { rain }, shelters: d.shelters, switchedVehicle: d.switchedVehicle, playerAttacking, hit: S.world?.block?.hit, solid: S.world?.solid, roadNear });
     d.switchedVehicle = false;
+    if (!canPlayerMountVehicle(d)) {
+      cancelPendingSequences(S, d);
+      if (S.near && ["hijack", "vehicle", "ridejoin", "hail_ride", "eat_pho", "repair_shop", "tailor_shop", "cyclo_stand", "clinic_heal", "station_apology"].includes(S.near.kind)) {
+        S.near = null;
+      }
+    }
     d.pursuitVehs = d.world.pursuit?.units?.size ? [...d.world.pursuit.units.values()] : [];
     d.pursuitSiren = d.world.pursuit?.siren || d.pursuitSiren;
     d.emsSiren = d.world.ems?.siren || d.emsSiren;
@@ -978,6 +1047,7 @@ function onFrame(S, dt) {
         const pg0 = S.world.surface(S.px, S.py);
         if (ev.hatOff) d.fx?.spawnFling("hat", S.px, pg0, -S.py, (ev.kx || 2) * 0.4, 4.2, -(ev.ky || 0) * 0.4);
         if (ev.sandalOff) d.fx?.spawnFling("sandal", S.px, pg0, -S.py, -(ev.ky || 2) * 0.4, 3.5, (ev.kx || 2) * 0.4);
+        syncPlayerHat(S, d);
         S.hitStop?.(48);
         S.shake?.(0.24, 280);
         S.sound?.cue?.("bonk");
@@ -1029,6 +1099,7 @@ function onFrame(S, dt) {
         S.checkNear?.(0);
         S.minimap?.banner(ev.banner, "med", 3200);
         S.sound?.cue?.("ambulance");
+        syncPlayerHat(S, d);
         if (S.room) S.room.send(net.netRevive(S.px + (S.cellOff?.[0] || 0), S.py + (S.cellOff?.[1] || 0)));
       } else if (ev.type === "busted") {
         cancelPendingSequences(S, d);
@@ -1084,7 +1155,7 @@ function onFrame(S, dt) {
       const isGetup = npc.vitals.state === "getup";
       const getupT = isGetup ? Math.max(0.01, Math.min(0.99, 1 - (npc.vitals.stateMs || 0) / GETUP_MS)) : 0;
       const hitDt = now - (npc.vitals.lastHitAt || -Infinity);
-      const hitT = !isDown && !isGetup && hitDt >= 0 && hitDt < 380 ? hitDt / 380 : 0;
+      const hitT = !isDown && !isGetup && hitDt >= 0 && hitDt < 450 ? hitDt / 450 : 0;
       const punchT = npc.attack ? Math.max(0.01, Math.min(0.99, (now - npc.attack.startedAt) / Math.max(1, npc.attack.durationMs))) : 0;
       const punchStep = npc.attack?.step ?? 0;
       const spd = npc.actualSpeed ?? 0;
@@ -1108,7 +1179,9 @@ function onFrame(S, dt) {
         knockdown: npc.vitals.state === "knockdown",
         ko: npc.vitals.state === "ko",
         getupT,
+        ragdollRoll: d.world.ragdolls.get(npc.id)?.roll ?? npc.ragdollRoll ?? 0,
         dizzy: (npc.vitals.dizzyMs || 0) > 0,
+        hatOff: !!npc.vitals.hatOff,
         umbrella: wantUmb,
         lookTarget,
         npcAction,
@@ -1137,7 +1210,7 @@ function onFrame(S, dt) {
           living,
         });
       } else {
-        const activeOverride = npc.vitals.state !== "ok" || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
+        const activeOverride = npc.vitals.state !== "ok" || !!npc.vitals.hatOff || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
         if (activeOverride) {
           d.npcOverrides.set(npc.id, {
             x: npc.x, y: npc.y, z: ragZ, yaw: npc.yaw, speed: spd, clip, priority: true, baton, living,
@@ -1195,15 +1268,22 @@ function onFrame(S, dt) {
       }
     }
     const pHitDt = now - (d.vitals.lastHitAt || -Infinity);
-    const pHitT = (d.vitals.state === "ok" || d.vitals.state === "stagger") && pHitDt >= 0 && pHitDt < 380 ? pHitDt / 380 : 0;
+    const pHitT = (d.vitals.state === "ok" || d.vitals.state === "stagger") && pHitDt >= 0 && pHitDt < 450 ? pHitDt / 450 : 0;
+    syncPlayerHat(S, d);
     const pGetupT = d.vitals.state === "getup" ? Math.max(0.01, Math.min(0.99, 1 - (d.vitals.stateMs || 0) / GETUP_MS)) : 0;
     const dyn = car?.st?.dyn;
     const vehKind = car?.st?.kind || null;
     const vehSpeed = car?.st?.v || 0;
     const vehSteer = car?.st?.steer || 0;
     const footDown = !!(car && ["scooter", "underbone", "bicycle"].includes(vehKind) && Math.abs(vehSpeed) < 0.45);
+    const bRag = d.world.ragdolls.get(S.myId || "me");
+    if (bRag) d.settledRagdollRoll = bRag.roll;
+    if (d.vitals.state === "ok" && !d.playerRagdoll?.active && !bRag) d.settledRagdollRoll = 0;
+    const pRagRoll = d.playerRagdoll?.active
+      ? d.playerRagdoll.roll
+      : (bRag ? bRag.roll : ((d.vitals.state === "knockdown" || d.vitals.state === "ko" || d.vitals.state === "getup") ? (d.settledRagdollRoll || 0) : 0));
     S.livingPose = {
-      pedalPhase: (!footDown && car && VEHICLE_SPECS[vehKind]?.propulsion === "pedal" && !dyn?.coasting) ? (dyn?.pedalPhase ?? 0) : null,
+      pedalPhase: (!footDown && car && VEHICLE_SPECS[vehKind]?.propulsion === "pedal") ? (dyn?.pedalPhase ?? 0) : null,
       standPedal: !!dyn?.standPedal,
       rowPhase: car && VEHICLE_SPECS[vehKind]?.propulsion === "paddle" ? (dyn?.rowPhase ?? 0) : null,
       footDown,
@@ -1220,7 +1300,7 @@ function onFrame(S, dt) {
       knockdown: d.vitals.state === "knockdown",
       ko: d.vitals.state === "ko",
       getupT: pGetupT,
-      ragdollRoll: d.playerRagdoll?.roll || 0,
+      ragdollRoll: pRagRoll,
       dizzy: (d.vitals.dizzyMs || 0) > 0,
       npcAction: (!car && (d.eatLeftMs > 0 || d.eatUntil > now)) ? (d.eatStool ? "sit_stool" : "eat_meal") : null,
       stoolGesture: (!car && (d.eatLeftMs > 0 || d.eatUntil > now)) ? (d.eatGesture || "eat_meal") : null,
@@ -1234,12 +1314,22 @@ function onFrame(S, dt) {
       if (spec?.propulsion === "pedal") mode = dyn?.exhausted ? t("Tired") : dyn?.standPedal ? t("Sprint pedal") : dyn?.coasting ? t("Coasting") : t("Pedal");
       else if (spec?.propulsion === "paddle") mode = t("Paddle");
       else if (spec?.propulsion === "geared") mode = t("Gear {n}", { n: dyn?.gear || 1 });
+      const modelInfo = car.st?.modelLabel
+        ? { hudLabel: car.st.modelLabel }
+        : resolveVehicleModel({
+            kind: k,
+            variant: car.variant ?? car.st?.variant ?? "",
+            paint: car.paint ?? car.st?.paint ?? "",
+            livery: car.livery ?? car.st?.livery ?? null,
+            id: car.id ?? car.st?.id ?? k,
+          });
       vehHud = {
-        label: (VEH_LABELS[k] ? VEH_LABELS[k]() : k),
+        label: modelInfo.hudLabel || (VEH_LABELS[k] ? VEH_LABELS[k]() : k),
         kmh: Math.abs(car.st.v || 0) * 3.6,
         mode,
         hpPct: vh ? (vh.hp / Math.max(1, vh.maxHp)) * 100 : 100,
         fire: vh?.stage === DMG_STAGE.FIRE,
+        plate: car.st?.plate ?? car.plate ?? null,
       };
     }
     const stam = car && isHumanPowered(car.st.kind) && dyn ? dyn.stamina : d.vitals.stamina;
@@ -1258,6 +1348,7 @@ function onNear(S, best) {
     if (d.ridingPeerId) {
       return { kind: "rideleave", key: "use", prompt: t("Leave the ride"), use: () => doRideJoin(S) };
     }
+    if (!canPlayerMountVehicle(d)) return null;
     if (S.live?.car) {
       const fast = Math.abs(S.live.car.st.v || 0) > 1.2;
       const rs = d.hubs?.repairShop;
@@ -1321,7 +1412,8 @@ function onNear(S, best) {
       if (cand.item?.id === "mine") {
         return { kind: "vehicle", p: cand.item, key: "use", prompt: t("Get on the bicycle"), use: () => doHijackOrBail(S, cand) };
       }
-      const label = VEH_LABELS[cand.vehKind] ? VEH_LABELS[cand.vehKind]() : cand.vehKind;
+      const modelLbl = cand.item?.modelSpec?.displayName || cand.item?.modelLabel;
+      const label = modelLbl || (VEH_LABELS[cand.vehKind] ? VEH_LABELS[cand.vehKind]() : cand.vehKind);
       return {
         kind: "hijack",
         p: cand.item,
@@ -1373,6 +1465,8 @@ function onHurt(S, m) {
         if (S.live?.car && (m.blast || m.ram)) S.live.eject(S.me);
         d.playerRagdoll = createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: m.kx || 0, vy: m.ky || 0, vz: m.blast ? 4.5 : 2.5 });
       }
+      if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
+      syncPlayerHat(S, d);
       S.sound?.cue?.(m.blast ? "explode" : "kick");
     } else {
       const peer = S.peers?.get(m.to);
@@ -1428,6 +1522,7 @@ function onExit(S) {
   d.fx?.dispose();
   S.live?.setNpcOverrides?.(null);
   S.live?.setExtraObstacles?.(null);
+  S.me?.userData?.char?.setHatVisible?.(true);
   S.livingData = null;
   S.livingPose = null;
 }

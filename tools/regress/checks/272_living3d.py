@@ -150,7 +150,7 @@ _LIVING_CHECK = r"""(async () => {
     G.update(1 / 30, (ts += 1 / 30));
   }
   const cops = [...d.world.npcs.values()].filter((n) => n.dispatchedOfficer);
-  const copsOk = cops.length >= 2 && cops.every((c) => c.dynamic === true && (c.char === 'police' || c.char === 'guard')) && cops.some((c) => c.char === 'police');
+  const copsOk = cops.length >= 2 && cops.every((c) => c.dynamic === true && (c.char === 'police' || c.char === 'guard' || c.char === 'csgt')) && cops.some((c) => c.char === 'police' || c.char === 'csgt');
   const civIntact = d.world.npcs.get('civ_worker_test')?.char === 'worker';
   d.world.wanted.stars = 0; d.world.wanted.heat = 0;
 

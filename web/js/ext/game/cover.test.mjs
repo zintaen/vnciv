@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classWeights, groundAttrs } from "./ground.js";
-import { planCover, pickW, h2, terraceDz } from "./cover.js";
+import { planCover, pickW, h2, terraceDz, createCover, MEADOW_MAX_H } from "./cover.js";
+import { Matrix4, Scene } from "../../vendor/three/three.module.js";
 
 const doc = JSON.parse(readFileSync(new URL("../../../data/game/ground.json", import.meta.url)));
 const spawn = JSON.parse(readFileSync(new URL("../../../data/catalog/spawn.json", import.meta.url)));
@@ -55,4 +56,68 @@ console.log("eye ok");
   assert.equal(terraceDz(k, { ...P, h: () => 5 }, 3, 0), 0); assert.equal(terraceDz(k, { ...P, cls: () => 4 }, 3.3, 0), 0);
   assert.equal(terraceDz(k, { ...P, region: () => "highlands" }, 3.3, 0), 0); assert.equal(terraceDz(k, P, 3.3, 0, 50, 40), 0);
   console.log("terraces ok");
+}
+// Sunwind meadow & lotus cover: boundingSphere computed in emitMeadow(), diverse layers, and EYE <= 0.96 m within 6 m
+{
+  const prevDoc = globalThis.document, prevFetch = globalThis.fetch;
+  globalThis.document = { baseURI: new URL("../../../", import.meta.url).href };
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  try {
+    const scene = new Scene();
+    const world = {
+      scene,
+      lodTier: "real",
+      space: {
+        wet: (x, y) => x > 8,
+        clear: () => 12,
+        occ: { hit: () => false },
+      },
+      block: { hit: () => false },
+      groundKind: (x) => (x > 8 ? "water" : "park"),
+      surface: (x) => (x > 8 ? 0.12 : 0.05),
+      water: (x) => (x > 8 ? 0.12 : null),
+    };
+    const stream = {
+      F: { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 },
+      frame: { x: 0, y: 0 },
+      inPark: (x) => (x <= 8 ? 0.05 : null),
+      classAt: () => 6,
+      heightRaw: () => 0,
+    };
+    const cv = createCover(world, stream, { half: () => 100, budgetMs: 500 });
+    cv.update(0, 0);
+    const meshes = cv.root.children.filter((m) => m.isInstancedMesh);
+    assert.ok(meshes.length >= 4, `meadow layers created (${meshes.map((m) => m.name).join(",")})`);
+    const m4 = new Matrix4();
+    for (const im of meshes) {
+      if (im.count === 0) continue;
+      assert.ok(im.boundingSphere && im.boundingSphere.radius > 0, `${im.name}: boundingSphere computed in emitMeadow`);
+      const kIdx = ["meadow_grass", "meadow_flower", "meadow_sunflower", "shore_reed", "water_lotus", "meadow_stems"].indexOf(im.name);
+      assert.ok(kIdx >= 0, `known meadow layer ${im.name}`);
+      const pos = im.geometry.getAttribute("position").array;
+      let geoMaxY = -Infinity;
+      for (let j = 1; j < pos.length; j += 3) if (pos[j] > geoMaxY) geoMaxY = pos[j];
+      assert.ok(geoMaxY <= MEADOW_MAX_H[kIdx] + 1e-4, `${im.name} geoMaxY (${geoMaxY.toFixed(3)}) <= MEADOW_MAX_H (${MEADOW_MAX_H[kIdx]})`);
+      if (im.name === "meadow_flower" || im.name === "meadow_sunflower") {
+        const col = im.geometry.getAttribute("color").array;
+        for (let j = 0; j < col.length; j += 3) {
+          assert.ok(!(col[j + 1] > Math.max(col[j], col[j + 2]) * 1.1), `${im.name} keeps green stems/leaves separated from flower-tinted mesh`);
+        }
+      }
+      for (let i = 0; i < im.count; i++) {
+        im.getMatrixAt(i, m4);
+        const ix = m4.elements[12], iy = -m4.elements[14], sy = m4.elements[5];
+        const dist = Math.hypot(ix, iy);
+        assert.ok(dist >= 1.5 - 1e-6, `${im.name} respects EYE.clear`);
+        if (dist < 6.0) {
+          assert.ok(MEADOW_MAX_H[kIdx] * sy <= 0.6 * 1.6 + 1e-6, `${im.name} within 6m stays <= 0.96m (got ${(MEADOW_MAX_H[kIdx] * sy).toFixed(3)})`);
+        }
+      }
+    }
+    cv.dispose();
+    console.log("meadow sunwind ok");
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.fetch = prevFetch;
+  }
 }

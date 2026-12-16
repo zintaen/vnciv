@@ -36,10 +36,28 @@ FABRICS = [
     "raw_silk", "brocade", "linen", "raincoat", "satin", "burlap", "wool", "canvas",
 ]
 FACE_VARIANTS = {
-    "young_m": dict(gender=1.0, age=0.35, muscle=0.55, weight=0.50, height=0.51),
-    "young_f": dict(gender=0.0, age=0.32, muscle=0.42, weight=0.45, height=0.54),
-    "mid_m": dict(gender=1.0, age=0.76, muscle=0.50, weight=0.62, height=0.46),
-    "mid_f": dict(gender=0.0, age=0.78, muscle=0.40, weight=0.55, height=0.49),
+    "young_m_clean": dict(gender=1.0, age=0.36, muscle=0.52, weight=0.45, height=0.54),
+    "young_m_sharp": dict(gender=1.0, age=0.42, muscle=0.80, weight=0.50, height=0.64),
+    "mid_m_weathered": dict(gender=1.0, age=0.72, muscle=0.50, weight=0.64, height=0.46),
+    "mid_m_mustache": dict(gender=1.0, age=0.76, muscle=0.52, weight=0.66, height=0.46),
+    "elder_m": dict(gender=1.0, age=0.90, muscle=0.32, weight=0.42, height=0.44),
+    "young_f_soft": dict(gender=0.0, age=0.34, muscle=0.38, weight=0.42, height=0.55),
+    "young_f_makeup": dict(gender=0.0, age=0.38, muscle=0.48, weight=0.45, height=0.60),
+    "mid_f_warm": dict(gender=0.0, age=0.74, muscle=0.42, weight=0.58, height=0.50),
+    "elder_f": dict(gender=0.0, age=0.90, muscle=0.34, weight=0.44, height=0.48),
+    "child": dict(gender=0.5, age=0.17, muscle=0.50, weight=0.45, height=0.60),
+}
+FACE_STYLE = {
+    "young_m_clean": dict(tone=(1.00, 0.985, 0.97), brow=0.66, lash=0.74, brow_rgb=(0.20, 0.14, 0.11), lip=(0.042, -0.055, -0.052), lip_line=0.22, jaw=0.028, mustache=0.0, wing=0.0, age_k=0.0),
+    "young_m_sharp": dict(tone=(0.985, 0.965, 0.94), brow=0.72, lash=0.78, brow_rgb=(0.18, 0.13, 0.10), lip=(0.036, -0.058, -0.056), lip_line=0.24, jaw=0.055, mustache=0.0, wing=0.0, age_k=0.10),
+    "mid_m_weathered": dict(tone=(0.955, 0.935, 0.905), brow=0.68, lash=0.74, brow_rgb=(0.21, 0.16, 0.13), lip=(0.032, -0.055, -0.055), lip_line=0.24, jaw=0.110, mustache=0.0, wing=0.0, age_k=0.92),
+    "mid_m_mustache": dict(tone=(0.960, 0.942, 0.915), brow=0.70, lash=0.74, brow_rgb=(0.20, 0.15, 0.12), lip=(0.030, -0.055, -0.055), lip_line=0.23, jaw=0.095, mustache=0.76, wing=0.0, age_k=0.95),
+    "elder_m": dict(tone=(0.945, 0.928, 0.902), brow=0.46, lash=0.64, brow_rgb=(0.48, 0.44, 0.40), lip=(0.022, -0.048, -0.048), lip_line=0.22, jaw=0.065, mustache=0.36, wing=0.0, age_k=1.35),
+    "young_f_soft": dict(tone=(1.015, 0.995, 0.985), brow=0.58, lash=0.80, brow_rgb=(0.22, 0.16, 0.13), lip=(0.105, -0.082, -0.068), lip_line=0.20, jaw=0.0, mustache=0.0, wing=0.18, age_k=0.0),
+    "young_f_makeup": dict(tone=(1.018, 0.994, 0.982), brow=0.64, lash=0.88, brow_rgb=(0.19, 0.13, 0.11), lip=(0.155, -0.155, -0.135), lip_line=0.25, jaw=0.0, mustache=0.0, wing=0.58, age_k=0.0),
+    "mid_f_warm": dict(tone=(0.982, 0.962, 0.940), brow=0.58, lash=0.76, brow_rgb=(0.24, 0.18, 0.14), lip=(0.092, -0.075, -0.065), lip_line=0.21, jaw=0.0, mustache=0.0, wing=0.12, age_k=0.80),
+    "elder_f": dict(tone=(0.960, 0.942, 0.920), brow=0.42, lash=0.64, brow_rgb=(0.48, 0.44, 0.40), lip=(0.055, -0.055, -0.050), lip_line=0.20, jaw=0.0, mustache=0.0, wing=0.0, age_k=1.28),
+    "child": dict(tone=(1.015, 0.995, 0.980), brow=0.50, lash=0.74, brow_rgb=(0.24, 0.18, 0.14), lip=(0.088, -0.052, -0.044), lip_line=0.16, jaw=0.0, mustache=0.0, wing=0.0, age_k=0.0),
 }
 BLENDER = shutil.which("blender") or ("/opt/homebrew/bin/blender" if os.path.exists("/opt/homebrew/bin/blender") else None)
 
@@ -201,6 +219,11 @@ def _blender_bake_all(out_npz):
         if kind == "NORMAL":
             bg = arr[..., 2] < 0.25
             arr[bg] = (0.5, 0.5, 1.0)
+            # Suppress ray-cavity self-hit spikes (e.g. inner mouth lip crease backfaces)
+            cav = (arr[..., 2] < 0.52) & ~bg
+            if cav.any():
+                blend = np.clip((0.52 - arr[cav, 2]) / 0.30, 0.0, 1.0)[:, None]
+                arr[cav] = arr[cav] * (1.0 - blend) + np.array([0.5, 0.5, 1.0]) * blend
         elif kind == "AO":
             bg = (arr[..., 0] + arr[..., 1] + arr[..., 2]) < 0.01
             arr[bg] = (1.0, 1.0, 1.0)
@@ -245,12 +268,12 @@ def _blender_bake_all(out_npz):
 
     # Sculpted anatomical ridges & creases (clean smooth relief, no rough grid pitting):
     # - Brow ridge & arch relief, lip vermilion ridge & gentle vertical lip furrows, lid crease, joint creases
-    lip_mask = np.exp(-((ty - (eye_y - 0.056)) / 0.012) ** 2 - (tx / 0.028) ** 2) * (tz > 0.04)
-    lip_lines = np.sin(tx * 380.0) * 0.00038 * lip_mask
-    brow_mask = np.exp(-((ty - (eye_y + 0.028)) / 0.011) ** 2 - ((np.abs(tx) - 0.032) / 0.022) ** 2) * (tz > 0.04)
-    brow_hairs = np.sin(tx * 420.0 + ty * 160.0) * 0.00025 * brow_mask
-    lid_mask = np.exp(-((ty - (eye_y + 0.006)) / 0.006) ** 2 - ((np.abs(tx) - 0.031) / 0.016) ** 2) * (tz > 0.05)
-    lid_crease = -0.00075 * lid_mask
+    lip_mask = np.exp(-((ty - (eye_y - 0.070)) / 0.010) ** 2 - (tx / 0.026) ** 2) * (tz > 0.04)
+    lip_lines = np.sin(tx * 420.0) * 0.00032 * lip_mask
+    brow_mask = np.exp(-((ty - (eye_y + 0.024)) / 0.009) ** 2 - ((np.abs(tx) - 0.032) / 0.022) ** 2) * (tz > 0.04)
+    brow_hairs = np.sin(tx * 460.0 + ty * 180.0) * 0.00028 * brow_mask
+    lid_mask = np.exp(-((ty - (eye_y + 0.006)) / 0.005) ** 2 - ((np.abs(tx) - 0.031) / 0.016) ** 2) * (tz > 0.05)
+    lid_crease = -0.00080 * lid_mask
     knuckle = np.exp(-((ty - (wrist_y - 0.055)) / 0.015) ** 2) * (np.abs(tx) > 0.22) * (np.sin(tz * 220.0) * 0.0005)
     elbow_crease = np.exp(-((ty - elbow_y) / 0.03) ** 2) * (np.abs(tx) > 0.18) * np.sin(ty * 180.0) * 0.00045
     knee_crease = np.exp(-((ty - knee_y) / 0.035) ** 2) * (tz < 0.02) * np.sin(ty * 170.0) * 0.0005
@@ -259,10 +282,10 @@ def _blender_bake_all(out_npz):
     me_h.vertices.foreach_set("co", co_new.ravel())
     me_h.update()
 
-    skin_n_bake = bake_tex(body_low, body_high, "NORMAL", 1024, cage_extrusion=0.012, max_ray=0.025)
-    skin_ao_bake = bake_tex(body_low, body_high, "AO", 1024, cage_extrusion=0.012, max_ray=0.025)
+    skin_n_bake = bake_tex(body_low, body_high, "NORMAL", 1024, cage_extrusion=0.006, max_ray=0.012)
+    skin_ao_bake = bake_tex(body_low, body_high, "AO", 1024, cage_extrusion=0.006, max_ray=0.012)
 
-    # 2. Face Tier Sculpted Multires Bakes (4 distinct 1024x1024 sets: young_m, young_f, mid_m, mid_f)
+    # 2. Face Tier Sculpted Multires Bakes (10 distinct 1024x1024 sets across ages/genders/builds)
     face_bakes = {}
     for fset, macro in FACE_VARIANTS.items():
         V_f, _ = HU.fit(dict(HU.REF, **macro))
@@ -295,35 +318,42 @@ def _blender_bake_all(out_npz):
         fco = fco.reshape(-1, 3)
         fvn = fvn.reshape(-1, 3)
         ftx, fty, ftz = fco[:, 0], fco[:, 2], -fco[:, 1]
+        eye_y_f = float(V_f[B.eye_obj[1], 1].mean())
         is_male = macro["gender"] > 0.5
-        is_mid = macro["age"] > 0.6
-        f_lip = np.exp(-((fty - (eye_y - 0.056)) / 0.011) ** 2 - (ftx / 0.026) ** 2) * (ftz > 0.04)
-        f_brow = np.exp(-((fty - (eye_y + 0.028)) / 0.010) ** 2 - ((np.abs(ftx) - 0.032) / 0.020) ** 2) * (ftz > 0.04)
-        f_lid = np.exp(-((fty - (eye_y + 0.007)) / 0.005) ** 2 - ((np.abs(ftx) - 0.031) / 0.016) ** 2) * (ftz > 0.05)
+        age = macro["age"]
+        age_amp = 1.45 if age >= 0.85 else (1.05 if age >= 0.65 else 0.0)
+        # Actual MakeHuman lips span dy = -0.0796..-0.0611 below eye center (midpoint eye_y_f - 0.070)
+        f_lip = np.exp(-((fty - (eye_y_f - 0.070)) / 0.009) ** 2 - (ftx / 0.025) ** 2) * (ftz > 0.04)
+        f_lip_seam = np.exp(-((fty - (eye_y_f - 0.0705)) / 0.0022) ** 2 - (ftx / 0.022) ** 2) * (ftz > 0.04)
+        f_brow = np.exp(-((fty - (eye_y_f + 0.024)) / 0.008) ** 2 - ((np.abs(ftx) - 0.032) / 0.020) ** 2) * (ftz > 0.04)
+        f_lid = np.exp(-((fty - (eye_y_f + 0.006)) / 0.0042) ** 2 - ((np.abs(ftx) - 0.031) / 0.015) ** 2) * (ftz > 0.05)
+        f_nostril = np.exp(-((fty - (eye_y_f - 0.046)) / 0.006) ** 2 - ((np.abs(ftx) - 0.012) / 0.006) ** 2) * (ftz > 0.055)
         f_disp = (
-            np.sin(ftx * 400.0) * (0.00038 if is_male else 0.00044) * f_lip
-            + np.sin(ftx * 460.0 + fty * 180.0) * (0.00034 if is_male else 0.00024) * f_brow
-            - 0.0008 * f_lid
+            np.sin(ftx * 420.0) * (0.00030 if is_male else 0.00034) * f_lip
+            - 0.00045 * f_lip_seam
+            + np.sin(ftx * 480.0 + fty * 190.0) * (0.00045 if is_male else 0.00032) * f_brow
+            - 0.00105 * f_lid
+            - 0.00042 * f_nostril
         )
         if is_male:
-            # Subtle brow ridge prominence & jaw/cheek firmness
-            f_ridge = np.exp(-((fty - (eye_y + 0.026)) / 0.013) ** 2 - (ftx / 0.045) ** 2) * (ftz > 0.05)
-            f_disp += 0.00055 * f_ridge
-        if is_mid:
+            # Defined brow ridge overhang & cheekbone sculpting
+            f_ridge = np.exp(-((fty - (eye_y_f + 0.023)) / 0.011) ** 2 - (ftx / 0.044) ** 2) * (ftz > 0.05)
+            f_disp += (0.00095 if fset in ("young_m_sharp", "mid_m_mustache") else 0.00072) * f_ridge
+        if age_amp > 0:
             # Nasolabial fold, forehead furrows, crow's feet, under-eye creases
-            naso = np.exp(-((np.abs(ftx) - (0.022 + 0.014 * np.clip((eye_y - 0.02 - fty) / 0.05, 0, 1))) / 0.006) ** 2
-                          - ((fty - (eye_y - 0.040)) / 0.024) ** 2) * (ftz > 0.045)
-            fh_w = np.exp(-((fty - (eye_y + 0.058)) / 0.016) ** 2 - (ftx / 0.044) ** 2) * (ftz > 0.045)
-            crow = np.exp(-((np.abs(ftx) - 0.050) / 0.012) ** 2 - ((fty - (eye_y - 0.002)) / 0.010) ** 2) * (ftz > 0.03)
-            ueye = np.exp(-((np.abs(ftx) - 0.030) / 0.015) ** 2 - ((fty - (eye_y - 0.013)) / 0.005) ** 2) * (ftz > 0.045)
-            amp = 1.15 if is_male else 0.90
-            f_disp += amp * (-0.00075 * naso + 0.00036 * np.sin(fty * 340.0) * fh_w
-                             - 0.00030 * np.sin((fty - eye_y) * 520.0 + np.abs(ftx) * 180.0) * crow - 0.00045 * ueye)
+            naso = np.exp(-((np.abs(ftx) - (0.022 + 0.014 * np.clip((eye_y_f - 0.02 - fty) / 0.05, 0, 1))) / 0.0055) ** 2
+                          - ((fty - (eye_y_f - 0.044)) / 0.024) ** 2) * (ftz > 0.045)
+            fh_w = np.exp(-((fty - (eye_y_f + 0.058)) / 0.016) ** 2 - (ftx / 0.044) ** 2) * (ftz > 0.045)
+            crow = np.exp(-((np.abs(ftx) - 0.049) / 0.012) ** 2 - ((fty - (eye_y_f - 0.001)) / 0.010) ** 2) * (ftz > 0.03)
+            ueye = np.exp(-((np.abs(ftx) - 0.030) / 0.015) ** 2 - ((fty - (eye_y_f - 0.012)) / 0.0045) ** 2) * (ftz > 0.045)
+            amp = age_amp * (1.20 if is_male else 0.96)
+            f_disp += amp * (-0.00082 * naso + 0.00042 * np.sin(fty * 340.0) * fh_w
+                             - 0.00038 * np.sin((fty - eye_y_f) * 520.0 + np.abs(ftx) * 180.0) * crow - 0.00050 * ueye)
         fme.vertices.foreach_set("co", (fco + fvn * f_disp[:, None]).ravel())
         fme.update()
 
-        face_bakes[f"face_n_{fset}"] = bake_tex(face_low, face_high, "NORMAL", 1024, cage_extrusion=0.012, max_ray=0.025).astype(np.float32)
-        face_bakes[f"face_ao_{fset}"] = bake_tex(face_low, face_high, "AO", 1024, cage_extrusion=0.012, max_ray=0.025).astype(np.float32)
+        face_bakes[f"face_n_{fset}"] = bake_tex(face_low, face_high, "NORMAL", 1024, cage_extrusion=0.005, max_ray=0.010).astype(np.float32)
+        face_bakes[f"face_ao_{fset}"] = bake_tex(face_low, face_high, "AO", 1024, cage_extrusion=0.005, max_ray=0.010).astype(np.float32)
         for ob in (face_low, face_high):
             me_tmp = ob.data
             bpy.data.objects.remove(ob, do_unlink=True)
@@ -366,9 +396,9 @@ def _blender_bake_all(out_npz):
     cm.settings.compression_stiffness = 12.0
     cm.settings.bending_stiffness = 0.4
     cm.collision_settings.use_collision = True
-    cm.collision_settings.distance_min = 0.005
+    cm.collision_settings.distance_min = 0.008
 
-    for fr in range(1, 9):
+    for fr in range(1, 7):
         sc.frame_set(fr)
     dg = bpy.context.evaluated_depsgraph_get()
     cloth_sim_me = bpy.data.meshes.new_from_object(cloth_high.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
@@ -391,17 +421,17 @@ def _blender_bake_all(out_npz):
     cvn = cvn.reshape(-1, 3)
     cx, cy, cz = cco[:, 0], cco[:, 2], -cco[:, 1]
     arm_w = np.clip((np.abs(cx) - 0.16) / 0.06, 0.0, 1.0)
-    elbow_fold = np.exp(-((cy - elbow_y) / 0.045) ** 2) * arm_w * np.sin(cy * 150.0 + cx * 25.0) * 0.0028
-    armpit_fold = np.exp(-((cy - (D.y["shoulder"] - 0.08)) / 0.05) ** 2) * np.exp(-((np.abs(cx) - 0.14) / 0.04) ** 2) * np.sin(cy * 130.0 + cz * 90.0) * 0.0026
-    waist_fold = np.exp(-((cy - (D.y["waist"] - 0.02)) / 0.05) ** 2) * np.sin(cy * 145.0 + np.sin(cx * 35.0) * 1.4) * 0.0028
-    knee_fold = np.exp(-((cy - knee_y) / 0.055) ** 2) * (1.0 - arm_w) * np.sin(cy * 140.0 + cz * 30.0) * 0.0032
-    drape_pleat = np.sin(np.arctan2(cx, cz) * 12.0 + cy * 18.0) * 0.0016
+    elbow_fold = np.exp(-((cy - elbow_y) / 0.045) ** 2) * arm_w * np.sin(cy * 150.0 + cx * 25.0) * 0.0026
+    armpit_fold = np.exp(-((cy - (D.y["shoulder"] - 0.08)) / 0.045) ** 2) * np.exp(-((np.abs(cx) - 0.14) / 0.035) ** 2) * np.sin(cy * 120.0 + cz * 80.0) * 0.0018
+    waist_fold = np.exp(-((cy - (D.y["waist"] - 0.02)) / 0.05) ** 2) * np.sin(cy * 145.0 + np.sin(cx * 35.0) * 1.4) * 0.0026
+    knee_fold = np.exp(-((cy - knee_y) / 0.055) ** 2) * (1.0 - arm_w) * np.sin(cy * 140.0 + cz * 30.0) * 0.0030
+    drape_pleat = np.sin(np.arctan2(cx, cz) * 12.0 + cy * 18.0) * 0.0015
     c_disp = elbow_fold + armpit_fold + waist_fold + knee_fold + drape_pleat
     cme.vertices.foreach_set("co", (cco + cvn * c_disp[:, None]).ravel())
     cme.update()
 
-    cloth_n_bake = bake_tex(cloth_low, cloth_high, "NORMAL", 1024, cage_extrusion=0.025, max_ray=0.05)
-    cloth_ao_bake = bake_tex(cloth_low, cloth_high, "AO", 1024, cage_extrusion=0.025, max_ray=0.05)
+    cloth_n_bake = bake_tex(cloth_low, cloth_high, "NORMAL", 1024, cage_extrusion=0.015, max_ray=0.030)
+    cloth_ao_bake = bake_tex(cloth_low, cloth_high, "AO", 1024, cage_extrusion=0.015, max_ray=0.030)
 
     # 4. Fabric Swatch Cycles Normal + AO Bake (512x512 per tile -> 8 tiles in 2048x1024)
     # Build a planar swatch mesh and a subdivided high-res swatch to bake crisp weave + cloth tension normal/AO
@@ -550,11 +580,11 @@ def region_maps(n):
 def skin(n, R, baked_n=None, baked_ao=None):
     """Skin albedo + roughness + Blender-baked Multires tangent-space normal map (+Y up)."""
     fine = fbm(n, 64, 3, 21)
-    pores = dots(n, int(n * n * 0.005), 0.9, 1.5, 31)
-    a = 1 - 0.006 * (fine - 0.5) - 0.0045 * pores
-    col = np.stack([a, a * 0.986, a * 0.974], -1)
+    pores = dots(n, int(n * n * 0.0065), 0.75, 1.35, 31)
+    a = 1 - 0.010 * (fine - 0.5) - 0.0075 * pores
+    col = np.stack([a, a * 0.985, a * 0.972], -1)
     if baked_ao is not None:
-        ao = 0.88 + 0.12 * baked_ao[..., 0]
+        ao = 0.89 + 0.11 * baked_ao[..., 0].clip(0.72, 1.0)
         col *= ao[..., None]
 
     def blur(m, k=2):
@@ -562,19 +592,20 @@ def skin(n, R, baked_n=None, baked_ao=None):
             m = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
         return m
 
-    br = blur(R["brow"] ** 1.15, 2)
-    strokes = 0.6 + 0.4 * blur((np.sin(np.add.outer(np.arange(n) * 0.7, np.arange(n) * 2.0)) * 0.5 + 0.5), 1)
-    col *= (1 - 0.22 * (br * strokes).clip(0, 1))[..., None]
+    br = blur(R["brow"] ** 1.15, 1)
+    strokes = 0.62 + 0.38 * blur((np.sin(np.add.outer(np.arange(n) * 0.9, np.arange(n) * 2.4)) * 0.5 + 0.5), 1)
+    col *= (1 - 0.58 * (br * strokes).clip(0, 1))[..., None]
     lp = blur(R["lips"], 2)
     edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 4, 0, 1)
-    lines = (np.sin(np.arange(n) * 1.4)[None, :] * 0.5 + 0.5) ** 2
-    col *= (1 - 0.10 * edge - 0.03 * lp * lines)[..., None]
-    col[..., 0] *= (1 + 0.04 * lp)
-    col[..., 1] *= (1 - 0.015 * lp)
-    rough = 0.58 + 0.025 * pores - 0.2 * lp
-    h = -0.04 * pores + 0.55 * blur(lp, 3) + 0.40 * blur(R["nose"], 4) - 0.08 * lp * lines + 0.08 * br * strokes
-    micro_n = normal_from(h, 0.45)
-    nm = combine_normals(baked_n, micro_n, 1.0, 0.45) if baked_n is not None else micro_n
+    lines = (np.sin(np.arange(n) * 1.6)[None, :] * 0.5 + 0.5) ** 2
+    col *= (1 - 0.12 * edge - 0.035 * lp * lines)[..., None]
+    col[..., 0] *= (1 + 0.065 * lp)
+    col[..., 1] *= (1 - 0.030 * lp)
+    col[..., 2] *= (1 - 0.025 * lp)
+    rough = 0.58 + 0.030 * pores - 0.18 * lp
+    h = -0.05 * pores + 0.55 * blur(lp, 3) + 0.40 * blur(R["nose"], 4) - 0.10 * lp * lines + 0.10 * br * strokes
+    micro_n = normal_from(h, 0.55)
+    nm = combine_normals(baked_n, micro_n, 1.0, 0.55) if baked_n is not None else micro_n
     return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), nm
 
 
@@ -582,78 +613,93 @@ def skin(n, R, baked_n=None, baked_ao=None):
 def tile(kind, n, baked_n=None, baked_ao=None):
     y, x = np.mgrid[0:n, 0:n] / n * 2 * np.pi
     f = fbm(n, 4, 3, 100 + FABRICS.index(kind))
+    f2 = fbm(n, 16, 2, 140 + FABRICS.index(kind))
     if kind == "cotton":
-        warp, weft = np.sin(x * 48) * 0.5 + 0.5, np.sin(y * 48) * 0.5 + 0.5
-        h = np.where((np.floor(x * 48 / np.pi) + np.floor(y * 48 / np.pi)) % 2 == 0, warp, weft)
-        alb, rough = 0.89 + 0.095 * h - 0.05 * (f - 0.5), 0.9 - 0.04 * h
+        warp, weft = np.sin(x * 56) * 0.5 + 0.5, np.sin(y * 56) * 0.5 + 0.5
+        h = np.where((np.floor(x * 56 / np.pi) + np.floor(y * 56 / np.pi)) % 2 == 0, warp, weft)
+        slub = 0.035 * (np.sin(x * 14 + 2.0 * f2) * 0.5 + 0.5)
+        alb, rough = 0.87 + 0.11 * h - 0.05 * (f - 0.5) + slub, 0.90 - 0.06 * h
     elif kind == "silk":
-        h = (np.sin(x * 160) * 0.5 + 0.5) * 0.29 + 0.17 * np.sin(x * 6 + y * 4)
-        alb, rough = 0.965 + 0.035 * h, 0.40 + 0.06 * h
+        thread = np.sin(x * 180) * 0.5 + 0.5
+        drape = np.sin(x * 6 + y * 4) * 0.5 + 0.5
+        h = 0.35 * thread + 0.25 * drape
+        alb, rough = 0.945 + 0.055 * h, 0.36 + 0.08 * (1.0 - drape)
     elif kind == "denim":
-        tw = np.sin((x + y) * 40) * 0.5 + 0.5
-        sp = (fbm(n, 32, 2, 5) > 0.62).astype(float)
-        h = tw
-        alb, rough = 0.78 + 0.14 * tw + 0.13 * sp, 0.85
+        tw = np.sin((x + y) * 44) * 0.5 + 0.5
+        rib = np.sin(x * 22 + 1.2 * f2) * 0.5 + 0.5
+        slub_y = np.sin(y * 16 + 0.8 * f) * 0.5 + 0.5
+        h = 0.65 * tw + 0.20 * rib + 0.15 * slub_y
+        alb, rough = 0.80 + 0.14 * tw + 0.06 * rib - 0.05 * (f - 0.5), 0.86 - 0.05 * tw
     elif kind == "khaki":
-        tw = np.sin((x * 2 + y) * 30) * 0.5 + 0.5
-        h = tw
-        alb, rough = 0.9 + 0.07 * tw - 0.04 * (f - 0.5), 0.88
+        tw = np.sin((x * 2 + y) * 38) * 0.5 + 0.5
+        fine = np.sin((x - y * 2) * 76) * 0.5 + 0.5
+        h = 0.78 * tw + 0.22 * fine
+        alb, rough = 0.88 + 0.10 * tw - 0.04 * (f - 0.5), 0.87 - 0.05 * tw
     elif kind == "hivis":
-        hole = ((np.sin(x * 40) * np.sin(y * 40)) > 0.55).astype(float)
-        h = 1 - hole
-        alb, rough = 1 - 0.25 * hole, 0.7
+        hole = ((np.sin(x * 44) * np.sin(y * 44)) > 0.52).astype(float)
+        micro = np.sin(x * 88) * np.sin(y * 88) * 0.5 + 0.5
+        h = (1 - hole) * (0.75 + 0.25 * micro)
+        alb, rough = 0.96 - 0.24 * hole, 0.62 + 0.16 * hole
     elif kind == "plastic":
+        pebble = fbm(n, 32, 2, 16)
         cr = np.abs(np.sin(x * 3 + 4 * f) * np.sin(y * 2 - 3 * f))
-        h = cr
-        alb, rough = 0.95 + 0.05 * cr, 0.25 + 0.15 * cr
+        h = 0.65 * cr + 0.35 * pebble
+        alb, rough = 0.93 + 0.07 * cr, 0.24 + 0.14 * cr
     elif kind == "weave":
-        strip = np.sin(x * 12) * 0.5 + 0.5
-        vein = (np.sin(x * 96) * 0.5 + 0.5) ** 8
-        h = strip * 0.6 + vein * 0.4
-        alb, rough = 0.86 + 0.1 * strip - 0.08 * vein + 0.05 * (f - 0.5), 0.8
+        strip = np.sin(x * 16) * 0.5 + 0.5
+        knit = np.sin(y * 48 + np.where(np.floor(x * 16 / np.pi) % 2 == 0, x, -x) * 32) * 0.5 + 0.5
+        h = 0.55 * strip + 0.45 * knit
+        alb, rough = 0.84 + 0.12 * strip + 0.04 * knit - 0.05 * (f - 0.5), 0.84 - 0.06 * strip
     elif kind == "leather":
-        g = fbm(n, 24, 3, 9)
-        h = g
-        alb, rough = 0.88 + 0.12 * g, 0.55 + 0.2 * g
+        g1 = fbm(n, 28, 3, 9)
+        g2 = np.abs(np.sin(fbm(n, 16, 2, 19) * 14.0))
+        h = 0.70 * g1 + 0.30 * g2
+        alb, rough = 0.85 + 0.14 * g1 - 0.04 * (1.0 - g2), 0.44 + 0.22 * (1.0 - g1)
     elif kind == "raw_silk":  # vải thô / đũi: slubbed raw silk / linen blend
-        slub = np.sin(x * 36 + 2.0 * f) * 0.5 + 0.5
-        weft = np.sin(y * 40 + 1.5 * fbm(n, 8, 2, 111)) * 0.5 + 0.5
-        h = np.where((np.floor(x * 36 / np.pi) + np.floor(y * 40 / np.pi)) % 2 == 0, slub, weft)
-        alb, rough = 0.865 + 0.115 * h - 0.06 * (f - 0.5), 0.78 - 0.08 * h
-    elif kind == "brocade":  # thổ cẩm: woven geometric diamond/chevron brocade relief
-        dia = np.abs(((x / np.pi * 4.0) % 2.0) - 1.0) + np.abs(((y / np.pi * 4.0) % 2.0) - 1.0)
-        motif = ((dia < 0.85) | (np.abs(dia - 1.0) < 0.18)).astype(float)
-        tw = np.sin(x * 56) * np.sin(y * 56) * 0.5 + 0.5
-        h = 0.65 * motif + 0.35 * tw
-        alb, rough = 0.80 + 0.18 * motif + 0.04 * tw, 0.84 - 0.10 * motif
+        slub = np.sin(x * 42 + 2.2 * f2) * 0.5 + 0.5
+        weft = np.sin(y * 46 + 1.8 * fbm(n, 10, 2, 111)) * 0.5 + 0.5
+        knot = (fbm(n, 24, 2, 113) > 0.68).astype(float) * 0.25
+        h = np.where((np.floor(x * 42 / np.pi) + np.floor(y * 46 / np.pi)) % 2 == 0, slub, weft) + knot
+        alb, rough = 0.84 + 0.14 * h.clip(0, 1) - 0.06 * (f - 0.5), 0.80 - 0.10 * h.clip(0, 1)
+    elif kind == "brocade":  # thổ cẩm: rich stepped ethnic diamond & chevron woven relief
+        u4 = (x / np.pi * 4.0) % 2.0
+        v4 = (y / np.pi * 4.0) % 2.0
+        dia = np.abs(u4 - 1.0) + np.abs(v4 - 1.0)
+        chev = np.abs(((x / np.pi * 8.0 + np.abs(v4 - 1.0)) % 2.0) - 1.0)
+        motif = ((dia < 0.72) | (np.abs(dia - 0.98) < 0.14) | (chev < 0.22)).astype(float)
+        tw = np.sin(x * 64) * np.sin(y * 64) * 0.5 + 0.5
+        h = 0.62 * motif + 0.38 * tw
+        alb, rough = 0.79 + 0.19 * motif + 0.05 * tw, 0.86 - 0.12 * motif
     elif kind == "linen":  # vải lanh / gai: organic handspun hemp/linen weave
-        warp, weft = np.sin(x * 32) * 0.5 + 0.5, np.sin(y * 32) * 0.5 + 0.5
-        h = np.where((np.floor(x * 32 / np.pi) + np.floor(y * 32 / np.pi)) % 2 == 0, warp, weft)
-        alb, rough = 0.845 + 0.115 * h - 0.06 * (f - 0.5), 0.90 - 0.05 * h
+        warp, weft = np.sin(x * 36 + 0.6 * f2) * 0.5 + 0.5, np.sin(y * 36 + 0.6 * f) * 0.5 + 0.5
+        h = np.where((np.floor(x * 36 / np.pi) + np.floor(y * 36 / np.pi)) % 2 == 0, warp, weft)
+        alb, rough = 0.83 + 0.14 * h - 0.06 * (f - 0.5), 0.90 - 0.06 * h
     elif kind == "raincoat":  # vải áo mưa: coated ripstop PVC/nylon
-        grid = np.maximum((np.cos(x * 28) > 0.90).astype(float), (np.cos(y * 28) > 0.90).astype(float))
+        grid = np.maximum((np.cos(x * 32) > 0.90).astype(float), (np.cos(y * 32) > 0.90).astype(float))
         cr = np.abs(np.sin(x * 2 + 3 * f) * np.sin(y * 2 - 2.5 * f))
-        h = 0.4 * grid + 0.6 * cr
-        alb, rough = 0.94 + 0.06 * cr - 0.04 * grid, 0.22 + 0.12 * cr
+        h = 0.45 * grid + 0.55 * cr
+        alb, rough = 0.92 + 0.08 * cr - 0.05 * grid, 0.22 + 0.12 * cr
     elif kind == "satin":  # lụa tơ tằm bóng: lustrous diagonal silk twill
-        h = (np.sin(x * 120 + y * 60) * 0.5 + 0.5) * 0.25 + 0.18 * np.sin(x * 4 + y * 5)
-        alb, rough = 0.97 + 0.03 * h, 0.32 + 0.08 * h
+        h = (np.sin(x * 136 + y * 68) * 0.5 + 0.5) * 0.30 + 0.22 * np.sin(x * 4 + y * 5)
+        alb, rough = 0.955 + 0.045 * h, 0.30 + 0.09 * h
     elif kind == "burlap":  # vải bố: coarse jute weave
-        warp, weft = np.sin(x * 20) * 0.5 + 0.5, np.sin(y * 20) * 0.5 + 0.5
-        h = np.where((np.floor(x * 20 / np.pi) + np.floor(y * 20 / np.pi)) % 2 == 0, warp, weft)
-        alb, rough = 0.82 + 0.14 * h - 0.08 * (f - 0.5), 0.94 - 0.04 * h
+        warp, weft = np.sin(x * 24 + 0.5 * f2) * 0.5 + 0.5, np.sin(y * 24 + 0.5 * f) * 0.5 + 0.5
+        h = np.where((np.floor(x * 24 / np.pi) + np.floor(y * 24 / np.pi)) % 2 == 0, warp, weft)
+        alb, rough = 0.80 + 0.16 * h - 0.08 * (f - 0.5), 0.94 - 0.05 * h
     elif kind == "wool":  # dạ / len: soft felted herringbone
-        hb = np.sin((x + np.where(np.floor(x * 4 / np.pi) % 2 == 0, y, -y)) * 32) * 0.5 + 0.5
-        h = 0.65 * hb + 0.35 * fbm(n, 16, 2, 121)
-        alb, rough = 0.86 + 0.10 * hb - 0.05 * (f - 0.5), 0.91 - 0.04 * hb
+        hb = np.sin((x + np.where(np.floor(x * 6 / np.pi) % 2 == 0, y, -y)) * 38) * 0.5 + 0.5
+        fuzz = fbm(n, 24, 2, 121)
+        h = 0.68 * hb + 0.32 * fuzz
+        alb, rough = 0.84 + 0.12 * hb - 0.05 * (f - 0.5), 0.91 - 0.04 * hb
     else:  # canvas: heavy duck basket weave
-        h = (np.sin(x * 40) * 0.5 + 0.5 + np.sin(y * 40) * 0.5 + 0.5) * 0.5
-        alb, rough = 0.88 + 0.08 * h - 0.04 * (f - 0.5), 0.88
+        warp, weft = np.sin(x * 44) * 0.5 + 0.5, np.sin(y * 44) * 0.5 + 0.5
+        h = np.where((np.floor(x * 44 / np.pi) + np.floor(y * 44 / np.pi)) % 2 == 0, warp, weft)
+        alb, rough = 0.85 + 0.12 * h - 0.05 * (f - 0.5), 0.88 - 0.04 * h
     a = np.broadcast_to(np.asarray(alb, float), (n, n)).copy()
     if baked_ao is not None:
-        a *= (0.82 + 0.18 * baked_ao[..., 0])
-    micro_n = normal_from(np.asarray(h, float), 1.18)
-    nm = combine_normals(baked_n, micro_n, 0.85, 0.85) if baked_n is not None else micro_n
+        a *= (0.80 + 0.20 * baked_ao[..., 0])
+    micro_n = normal_from(np.asarray(h, float), 1.48)
+    nm = combine_normals(baked_n, micro_n, 0.90, 0.92) if baked_n is not None else micro_n
     return np.stack([a, a, a, np.broadcast_to(np.asarray(rough, float), (n, n))], -1), nm
 
 
@@ -672,37 +718,47 @@ def fabrics(t, baked_n=None, baked_ao=None):
 
 # --- hair strands for cards ------------------------------------------------------------------------------------------
 def hair(n):
-    """Multi-column strand atlas (4 columns across u): strands run along v (root 0 -> tip 1) with tapered wispy tips."""
+    """Multi-column dense silky hair lock atlas (4 columns across u): solid coverage (>= 0.88) over root & shaft so
+    alphaTest never punches scalp pinholes, tapering cleanly into layered pointed strand locks at bottom 22% tips."""
     u = np.arange(n) / n
     v = np.arange(n)[:, None] / n
-    r = np.random.default_rng(3)
+    r = np.random.default_rng(7)
     cov = np.zeros((n, n))
     shade = np.zeros((n, n))
     for col_i in range(4):
         u_lo, u_hi = col_i * 0.25, (col_i + 1) * 0.25
-        u_w = 0.25
-        density = 46 if col_i < 3 else 30  # 4th column: sparser wispy flyaway layer
-        for _ in range(density):
-            x0 = u_lo + r.uniform(0.02, 0.98) * u_w
-            w = r.uniform(0.0024, 0.0058) * (0.82 + 0.18 * np.sin(np.pi * v)) * (1.0 - 0.40 * v)
-            ln = r.uniform(0.65, 1.0)
-            wav = 0.004 * np.sin(v * r.uniform(5, 11) + r.random() * 6)
-            du = np.abs(u[None, :] - x0 - wav)
-            # Keep strands inside their own 0.25 atlas column so adjacent columns never bleed; soft root & tip taper
-            in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
-            root_fade = np.clip(v / 0.06, 0.35, 1.0)
-            tip_fade = np.clip((ln - v) / 0.28, 0, 1) ** 1.25
-            s = np.clip(1.0 - du / np.maximum(w, 1e-4), 0, 1) * (v < ln) * tip_fade * root_fade * in_col
-            root_shade = 0.72 + 0.28 * np.clip(v / 0.25, 0, 1)
-            cov = np.maximum(cov, s)
-            shade = np.maximum(shade, s * r.uniform(0.75, 1.0) * root_shade)
-    col = np.stack([shade, shade, shade], -1) * 0.88 + 0.12
-    return np.concatenate([col, cov[..., None]], -1)
+        su = (u[None, :] - u_lo) / 0.25
+        in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
+        # Continuous solid sheet across ribbon width (only 2.5% side fade) so horizontal/angled cards never stripe
+        edge_soft = np.clip((su - 0.005) / 0.025, 0.0, 1.0) * np.clip((0.995 - su) / 0.025, 0.0, 1.0)
+        tip_split = 0.72 if col_i == 3 else 0.78
+        base_cov = np.where(v < tip_split, 0.96, np.clip(1.0 - (v - tip_split) / (0.94 - tip_split), 0.0, 0.96)) * edge_soft
+        # Wide silky layered lock tips (zero narrow 2px gaps that jagged alphaTest could chew)
+        tips = np.zeros((n, n))
+        n_locks = 6 if col_i < 3 else 5
+        for li in range(n_locks):
+            cx = (li + 0.5) / n_locks + r.uniform(-0.02, 0.02)
+            lw = (0.165 if col_i < 3 else 0.130) * np.clip(1.0 - np.maximum(0.0, v - tip_split) / 0.28, 0.18, 1.0)
+            ll = r.uniform(0.88, 0.995)
+            wav = 0.020 * np.sin(v * r.uniform(6, 10) + li * 1.1)
+            dl = np.abs(su - cx - wav) / np.maximum(lw, 1e-3)
+            lk = np.clip(1.0 - dl * dl, 0.0, 1.0) * np.clip((ll - v) / 0.10, 0.0, 1.0) * edge_soft
+            tips = np.maximum(tips, lk)
+        c_col = np.maximum(base_cov, tips) * in_col
+        # Fine anisotropic strand streaks + subtle root depth + silky mid-shaft specular sheen in RGB
+        strands = (0.78 + 0.22 * np.sin(su * np.pi * (44 + col_i * 6) + 0.6 * np.sin(v * 9.0 + col_i)))
+        root_sh = 0.72 + 0.28 * np.clip(v / 0.22, 0.0, 1.0)
+        mid_glint = 0.10 * np.exp(-((v - 0.44) / 0.16) ** 2) * (0.6 + 0.4 * np.cos(su * np.pi * 24))
+        sh_col = np.clip(strands * root_sh + mid_glint, 0.0, 1.0)
+        cov = np.maximum(cov, c_col)
+        shade = np.maximum(shade, sh_col * (c_col > 0.05))
+    col = np.stack([shade, shade, shade], -1) * 0.86 + 0.14
+    return np.concatenate([col, cov[..., None]], -1).clip(0.0, 1.0)
 
 
 # --- the face tier "f": head UVs of humans.Dresser.face() -------------------------------------------------------------
-def face_maps(n):
-    """Region masks in the face tier's UV space, rasterized continuously across head triangles + pixel-exact brow/lash."""
+def face_maps(n, n_mesh=None):
+    """Region masks in the face tier's UV space: smooth mesh regions rasterized at n_mesh + pixel-exact 1024px brows/lashes/eyes."""
     import humans as HU
     B = HU.base()
     V = HU.skeleton()["V"]
@@ -716,32 +772,58 @@ def face_maps(n):
     u = np.clip(0.5 + np.arctan2(P_hd[:, 0], P_hd[:, 2] - zc) / 3.8, 0, 1)
     v = np.clip(0.55 + (P_hd[:, 1] - ey) / 0.3, 0, 1)
     vals = {"lips": B.lips[ids], "cheek": B.cheek[ids], "nose": B.nose[ids],
-            "px": P_hd[:, 0], "py": P_hd[:, 1], "pz": P_hd[:, 2],
             "jaw": B.W18[ids, HU.BI["jaw"]]}
     fuvs = [tuple((float(u[i]), float(v[i])) for i in f) for f in F_hd]
-    out = _rasterize_uv_maps(n, F_hd, fuvs, vals)
-    # Denormalize negative/signed world coords: _rasterize_uv_maps clips 0..1, so store shifted px/py/pz via explicit maps:
-    # Actually re-compute px, py, pz directly in analytic face UV space (exact continuous 3D surface for brow/lash/tzone!)
+    rm = _rasterize_uv_maps(n_mesh or n, F_hd, fuvs, vals)
+    out = {k: (_resize(m, n) if (n_mesh and n_mesh != n) else m).clip(0, 1) for k, m in rm.items()}
     yy, xx = np.mgrid[0:n, 0:n] / max(1, n - 1)
-    ang = (xx - 0.5) * 3.8
     py = ey + (yy - 0.55) * 0.3
-    # Eye centers (left & right) in face UV
     brow_m = np.zeros((n, n), dtype=np.float64)
     lash_m = np.zeros((n, n), dtype=np.float64)
+    lower_lash_m = np.zeros((n, n), dtype=np.float64)
+    orb_m = np.zeros((n, n), dtype=np.float64)
+    lid_line_m = np.zeros((n, n), dtype=np.float64)
+    tear_m = np.zeros((n, n), dtype=np.float64)
+    wing_m = np.zeros((n, n), dtype=np.float64)
     for side in (eye[:, 0] > 0, eye[:, 0] <= 0):
         e = eye[side].mean(0)
         ex_u = 0.5 + np.arctan2(e[0], e[2] - zc) / 3.8
-        # Arc distance from eye center along head circumference (~0.088 m radius)
+        # Arc distance from eye center along head circumference (~0.088 m radius); -dx = inner nose side, +dx = outer temple side
         dx = (xx - ex_u) * 3.8 * 0.088 * np.sign(e[0])
         dy = py - e[1]
-        arch = 0.027 + 0.0042 * np.cos(np.clip(dx / 0.036, -1, 1) * 1.4)
-        thick = 0.0052 * (1.0 - 0.42 * np.clip(dx / 0.036, 0.0, 1.0)) * (1.0 - 0.25 * np.clip(-dx / 0.022, 0.0, 1.0))
-        ok_x = np.exp(-np.maximum(0.0, np.abs(dx - 0.007) - 0.022) ** 2 / (2 * 0.004 ** 2))
-        brow_m = np.maximum(brow_m, ok_x * np.exp(-((dy - arch) / np.maximum(thick, 1e-4)) ** 2))
-        ed = np.hypot(dx, dy)
-        lash_m = np.maximum(lash_m, np.clip(1.0 - (ed - 0.011) / 0.004, 0, 1) * (dy > -0.003))
+        # Tapered anatomical eyebrow arch: gentle natural rise from inner head, softening cleanly into outer tail
+        t_b = np.clip((dx + 0.0135) / 0.037, 0.0, 1.0)
+        arch = 0.0176 + 0.0026 * np.sin(np.pi * t_b ** 0.85) - 0.0014 * np.clip((dx - 0.008) / 0.016, 0.0, 1.0)
+        thick = 0.0022 * (1.0 - 0.20 * np.clip(-dx / 0.014, 0.0, 1.0)) * (1.0 - 0.65 * np.clip((dx - 0.004) / 0.020, 0.0, 1.0))
+        ok_x = np.clip((dx + 0.0145) / 0.0055, 0.0, 1.0) ** 1.3 * np.clip((0.0245 - dx) / 0.010, 0.0, 1.0) ** 1.2
+        brow_m = np.maximum(brow_m, ok_x * np.exp(-((dy - arch) / np.maximum(thick, 3e-4)) ** 2))
+        # Crisp razor-sharp upper-eyelid lash rim + delicate outer lash ticks
+        upper_y = 0.0052 + 0.0020 * np.cos(np.clip(dx / 0.0135, -1, 1) * 1.45)
+        ok_l = np.clip((dx + 0.013) / 0.004, 0.0, 1.0) * np.clip((0.0142 - dx) / 0.0038, 0.0, 1.0)
+        l_thick = 0.00075 + 0.00035 * np.clip((dx + 0.002) / 0.014, 0.0, 1.0)
+        lash_m = np.maximum(lash_m, ok_l * np.exp(-((dy - upper_y) / l_thick) ** 2))
+        # Subtle lower outer lash shadow (adds eye depth without under-eye dark circles)
+        lower_y = -0.0048 - 0.0008 * np.cos(np.clip(dx / 0.013, -1, 1) * 1.4)
+        ok_ll = np.clip((dx + 0.003) / 0.006, 0.0, 1.0) * np.clip((0.0132 - dx) / 0.004, 0.0, 1.0)
+        lower_lash_m = np.maximum(lower_lash_m, ok_ll * np.exp(-((dy - lower_y) / 0.00085) ** 2))
+        # Crisp tapered outer eyeliner wing (only used when wing > 0)
+        wing_y = 0.0048 + 0.0024 * np.clip((dx - 0.0105) / 0.008, 0.0, 1.0)
+        ok_w = np.clip((dx - 0.007) / 0.004, 0.0, 1.0) * np.clip((0.019 - dx) / 0.005, 0.0, 1.0)
+        w_thick = 0.00085 * np.clip((0.019 - dx) / 0.009, 0.15, 1.0)
+        wing_m = np.maximum(wing_m, ok_w * np.exp(-((dy - wing_y) / w_thick) ** 2))
+        # Defined upper eyelid crease line & soft orbital bone shade + warm inner tear duct
+        lid_c_y = 0.0092 + 0.0024 * np.cos(np.clip(dx / 0.014, -1, 1) * 1.45)
+        ok_lc = np.clip((dx + 0.011) / 0.004, 0.0, 1.0) * np.clip((0.014 - dx) / 0.004, 0.0, 1.0)
+        lid_line_m = np.maximum(lid_line_m, ok_lc * np.exp(-((dy - lid_c_y) / 0.0014) ** 2))
+        orb_m = np.maximum(orb_m, ok_lc * np.exp(-((dy - (lid_c_y + 0.0025)) / 0.0055) ** 2))
+        tear_m = np.maximum(tear_m, np.exp(-((dx + 0.0118) / 0.0028) ** 2 - (dy / 0.0020) ** 2))
     out["brow"] = brow_m.clip(0, 1)
     out["lash"] = lash_m.clip(0, 1)
+    out["lower_lash"] = lower_lash_m.clip(0, 1)
+    out["wing"] = wing_m.clip(0, 1)
+    out["lid_line"] = lid_line_m.clip(0, 1)
+    out["orb"] = orb_m.clip(0, 1)
+    out["tear"] = tear_m.clip(0, 1)
     out["tzone"] = (np.exp(-((xx - 0.5) / 0.08) ** 2) * (py > ey + 0.012) + out["nose"]).clip(0, 1)
     return out
 
@@ -762,53 +844,106 @@ def _resize(arr, n):
                 arr[y1][:, x0] * fy * (1 - fx) + arr[y1][:, x1] * fy * fx)
 
 
-def face_tex(n, baked_n=None, baked_ao=None, variant="young_f"):
+def face_tex(n, baked_n=None, baked_ao=None, variant="young_f_soft", _maps=None):
     """Close-range 1024x1024 face detail + Blender Multires-baked tangent-space normal map (+Y up) per face variant."""
-    R = {k: _resize(m, n).clip(0, 1) for k, m in face_maps(256).items()}
+    R = _maps if _maps is not None else face_maps(n, n_mesh=256)
+    macro = FACE_VARIANTS.get(variant, FACE_VARIANTS["young_f_soft"])
+    st = FACE_STYLE.get(variant, FACE_STYLE["young_f_soft"])
     v_idx = list(FACE_VARIANTS).index(variant) if variant in FACE_VARIANTS else 0
-    is_male = variant.endswith("_m")
-    is_mid = variant.startswith("mid_")
+    is_male = macro["gender"] > 0.5
+    age_k = st["age_k"]
     fine = fbm(n, 64, 3, 71 + v_idx * 17)
-    pores = dots(n, int(n * n * (0.0065 if is_male else 0.0045)), 0.9, 1.6 if is_mid else 1.4, 73 + v_idx * 19)
-    a = 1 - 0.007 * (fine - 0.5) - (0.008 if is_male else 0.005) * pores
-    # Subtle warm/olive/tan undertone variation across the 4 face sets (multiplies vertex skin tint cleanly)
-    tone = {"young_m": (1.00, 0.985, 0.97), "young_f": (1.01, 0.995, 0.985),
-            "mid_m": (0.96, 0.945, 0.92), "mid_f": (0.98, 0.965, 0.945)}[variant]
+    pores = dots(n, int(n * n * (0.0085 if is_male else 0.0052)), 0.75, 1.45 if age_k > 0.5 else 1.25, 73 + v_idx * 19)
+    a = 1 - 0.010 * (fine - 0.5) - (0.011 if is_male else 0.006) * pores
+    tone = st["tone"]
     col = np.stack([a * tone[0], a * tone[1], a * tone[2]], -1)
     if baked_ao is not None:
-        col *= (0.89 + 0.11 * baked_ao[..., 0])[..., None]
-    blush = (0.016, -0.004, -0.008) if is_male else (0.030, -0.002, -0.008)
-    col *= (1 + np.stack(blush) * (R["cheek"] + R["nose"] * 0.7)[..., None])
+        ao_s = baked_ao[..., 0].copy()
+        for _ in range(4):
+            ao_s = sum(np.roll(np.roll(ao_s, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+        col *= (0.91 + 0.09 * ao_s.clip(0.75, 1.0))[..., None]
+    # Natural warm cheek flush, subtle nose tip warmth & inner tear-duct caruncle tint
+    blush = (0.018, -0.005, -0.010) if is_male else (0.044 if variant == "young_f_makeup" else 0.030, -0.004, -0.010)
+    col *= (1 + np.stack(blush) * (R["cheek"] + R["nose"] * 0.75)[..., None])
+    col *= (1 + np.array([0.08, -0.05, -0.06]) * R["tear"][..., None])
     yy, xx = np.mgrid[0:n, 0:n] / n
     sl = np.where(xx > 0.5, 1, -1)
-    hairs = 0.58 + 0.42 * (np.sin(yy * 1400 + sl * xx * 480 + 2.2 * fbm(n, 48, 2, 79 + v_idx * 7)) * 0.5 + 0.5)
-    br = np.clip((R["brow"] - (0.20 if is_male else 0.27)) / 0.45, 0, 1)
-    br = br * br * (3 - 2 * br)
-    brow_str = 0.42 if is_male else 0.32
-    col *= (1 - (br * (brow_str + 0.14 * hairs)).clip(0, 0.58))[..., None]
-    lp = R["lips"]
-    edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 6, 0, 1)
-    lines = (np.sin(xx * n * 1.0) * 0.5 + 0.5) ** 2
-    if not is_male:
-        col *= (1 + np.stack([0.04, -0.03, -0.02]) * lp[..., None])
-    col *= (1 - 0.12 * edge - 0.035 * lp * lines)[..., None]
-    col *= (1 - (0.44 if is_male else 0.54) * R["lash"])[..., None]
-    if is_male:
-        # Subtle lower-jaw/upper-lip beard shadow pores for mature/young male faces
-        jaw_m = R["jaw"] * (1.0 - lp) * np.clip((0.52 - yy) / 0.15, 0, 1)
-        stubble = dots(n, int(n * n * 0.004), 0.7, 1.1, 91 + v_idx) * jaw_m
-        col *= (1 - (0.045 if is_mid else 0.03) * jaw_m - 0.05 * stubble)[..., None]
-    if is_mid:
-        # Subtle forehead, nasolabial & under-eye crease shading
-        fh_m = np.exp(-((yy - 0.77) / 0.06) ** 2 - ((xx - 0.5) / 0.14) ** 2) * (0.5 + 0.5 * np.sin(yy * 180.0))
-        ue_m = np.exp(-((yy - 0.505) / 0.015) ** 2 - ((np.abs(xx - 0.5) - 0.075) / 0.04) ** 2)
-        col *= (1 - 0.055 * fh_m - 0.07 * ue_m)[..., None]
-    rough = (0.60 if is_mid else 0.57) - 0.10 * R["tzone"].clip(0, 1) - 0.22 * lp + 0.035 * pores
-    h = -0.04 * pores + 0.09 * br * hairs - 0.08 * lp * lines + 0.08 * edge * lp
-    if is_mid:
-        h += -0.07 * np.exp(-((yy - 0.77) / 0.06) ** 2 - ((xx - 0.5) / 0.14) ** 2) * np.sin(yy * 180.0)
-    micro_n = normal_from(h, 0.45)
-    nm = combine_normals(baked_n, micro_n, 1.0, 0.45) if baked_n is not None else micro_n
+    # Organic eyebrow fiber texture (noise-warped + soft core blend, zero artificial zebra stripes)
+    strand_noise = fbm(n, 128, 3, 79 + v_idx * 7)
+    fine_grain = fbm(n, 256, 2, 103 + v_idx * 11)
+    hairs = 0.58 + 0.42 * (0.60 * strand_noise + 0.40 * (np.sin(yy * 2100.0 + sl * xx * 760.0 + 7.5 * strand_noise) * 0.5 + 0.5))
+    hairs_core = 0.68 + 0.32 * fine_grain
+    br_core = np.clip((R["brow"] - 0.14) / 0.52, 0.0, 1.0)
+    br_alpha = np.clip(br_core * st["brow"] * (0.55 * hairs + 0.45 * hairs_core), 0.0, 0.84)
+    br_rgb = np.array(st["brow_rgb"], dtype=np.float64)[None, None, :]
+    col = col * (1.0 - br_alpha[..., None]) + br_rgb * br_alpha[..., None]
+    # Orbital crease + upper lid fold depth + nostril/alar contour shading
+    col *= (1 - (0.14 if is_male else 0.10) * R["orb"] - 0.16 * R["lid_line"])[..., None]
+    nostril_m = np.exp(-((np.abs(xx - 0.5) - 0.015) / 0.007) ** 2 - ((yy - 0.376) / 0.008) ** 2)
+    alar_m = np.exp(-((np.abs(xx - 0.5) - 0.032) / 0.005) ** 2 - ((yy - 0.386) / 0.011) ** 2)
+    philtrum_m = np.exp(-((np.abs(xx - 0.5) - 0.005) / 0.0035) ** 2 - ((yy - 0.356) / 0.012) ** 2)
+    col *= (1 - 0.18 * nostril_m - 0.07 * alar_m - 0.04 * philtrum_m)[..., None]
+    # Defined natural lips: sharpened vermilion border, Cupid's bow, crisp mouth parting line & corner depth
+    lp = np.clip((R["lips"] - 0.16) / 0.62, 0.0, 1.0)
+    lp_soft = R["lips"]
+    lp_s = lp.copy()
+    for _ in range(2):
+        lp_s = sum(np.roll(np.roll(lp_s, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+    edge = np.clip(np.hypot(np.roll(lp_s, 1, 0) - np.roll(lp_s, -1, 0), np.roll(lp_s, 1, 1) - np.roll(lp_s, -1, 1)) * 5.0, 0, 1)
+    lip_lines = (np.sin(xx * n * 0.24) * 0.5 + 0.5) ** 2
+    col *= (1 + np.stack(st["lip"]) * lp[..., None])
+    # Mouth parting line centered along y = 0.3145 with subtle smile corner upward curve
+    mouth_y = 0.3145 + 0.0020 * ((xx - 0.5) / 0.044) ** 2
+    mouth_part = np.exp(-((yy - mouth_y) / 0.0018) ** 2) * np.clip((0.045 - np.abs(xx - 0.5)) / 0.010, 0.0, 1.0)
+    mouth_corner = np.exp(-((np.abs(xx - 0.5) - 0.041) / 0.0055) ** 2 - ((yy - 0.316) / 0.005) ** 2)
+    under_lip = np.exp(-((xx - 0.5) / 0.028) ** 2 - ((yy - 0.278) / 0.007) ** 2)
+    col *= (1 - st["lip_line"] * mouth_part - 0.12 * mouth_corner - 0.055 * under_lip - 0.06 * edge - 0.03 * lp * lip_lines)[..., None]
+    # Crisp 1024px eyelash line + outer lash ticks + gentle lower-outer lash shadow + makeup wing
+    lash_ticks = 0.82 + 0.18 * (np.sin(xx * 950.0 + sl * yy * 420.0) * 0.5 + 0.5)
+    lash_str = (st["lash"] * R["lash"] * lash_ticks).clip(0.0, 0.90)
+    lash_str = np.maximum(lash_str, st["lash"] * 0.22 * R["lower_lash"])
+    if st.get("wing", 0.0) > 0:
+        lash_str = np.maximum(lash_str, st["wing"] * R["wing"])
+    lash_rgb = np.array([0.09, 0.07, 0.06])[None, None, :]
+    col = col * (1.0 - lash_str[..., None]) + lash_rgb * lash_str[..., None]
+    # Sharp stubble / groomed beard shadow (mid_m_weathered, mid_m_mustache, elder_m)
+    jaw_stubble = np.zeros((n, n), dtype=np.float64)
+    if is_male and st["jaw"] > 0:
+        jaw_m = R["jaw"] * (1.0 - lp_soft * 1.4) * np.clip((0.282 - yy) / 0.085, 0, 1) * np.clip((0.18 - np.abs(xx - 0.5)) / 0.07, 0, 1)
+        follicles = dots(n, int(n * n * 0.012), 0.55, 0.95, 91 + v_idx) * jaw_m
+        jaw_stubble = (st["jaw"] * 0.72 * jaw_m + st["jaw"] * 1.15 * follicles).clip(0.0, 0.34)
+        stub_rgb = np.array([0.36, 0.34, 0.32] if age_k > 1.1 else [0.18, 0.16, 0.15])[None, None, :]
+        col = col * (1.0 - jaw_stubble[..., None]) + stub_rgb * jaw_stubble[..., None]
+    # Crisp tailored mustache above upper lip (mid_m_mustache & sparse silver wisps on elder_m)
+    must_mask_all = np.zeros((n, n), dtype=np.float64)
+    if st["mustache"] > 0:
+        dx_m = xx - 0.5
+        must_y = 0.3545 - 0.0022 * (dx_m / 0.048) ** 2
+        must_h = 0.0078 * (1.0 - 0.40 * np.clip(np.abs(dx_m) / 0.050, 0.0, 1.0))
+        must_m = np.exp(-((yy - must_y) / np.maximum(must_h, 0.0025)) ** 2) * np.clip((0.052 - np.abs(dx_m)) / 0.014, 0.0, 1.0)
+        must_m *= (1.0 - np.clip(lp_s * 1.5, 0, 1)) * (1.0 - np.clip(nostril_m * 1.8, 0, 1))
+        m_hairs = 0.58 + 0.42 * (0.60 * strand_noise + 0.40 * (np.sin(dx_m * 2200.0 + sl * (yy - must_y) * 950.0 + 6.5 * strand_noise) * 0.5 + 0.5))
+        must_alpha = np.clip(st["mustache"] * must_m * m_hairs, 0.0, 0.84)
+        must_rgb = np.array([0.42, 0.39, 0.36] if age_k > 1.1 else [0.15, 0.12, 0.10])[None, None, :]
+        col = col * (1.0 - must_alpha[..., None]) + must_rgb * must_alpha[..., None]
+        must_mask_all = must_alpha
+    # Natural mid-age & elder creases (forehead lines, glabella, crow's feet, under-eye, nasolabial)
+    wrinkle_h = np.zeros((n, n), dtype=np.float64)
+    if age_k > 0:
+        fh_wave = np.sin(yy * 210.0 + 1.5 * np.sin(xx * 22.0))
+        fh_m = np.exp(-((yy - 0.77) / 0.055) ** 2 - ((xx - 0.5) / 0.13) ** 2) * np.clip(0.5 - 0.5 * fh_wave, 0, 1)
+        glab_m = np.exp(-((np.abs(xx - 0.5) - 0.011) / 0.0035) ** 2 - ((yy - 0.618) / 0.018) ** 2)
+        ue_m = np.exp(-((yy - 0.504) / 0.012) ** 2 - ((np.abs(xx - 0.5) - 0.078) / 0.036) ** 2) * (0.5 + 0.5 * np.sin(yy * 280.0))
+        crow_ang = np.arctan2(yy - 0.550, np.abs(xx - 0.5) - 0.120)
+        crow_m = np.exp(-(((np.abs(xx - 0.5) - 0.134) / 0.018) ** 2 + ((yy - 0.550) / 0.022) ** 2)) * np.clip(0.5 - 0.5 * np.cos(crow_ang * 10.0), 0, 1)
+        naso_x = 0.044 + 0.020 * np.clip((0.40 - yy) / 0.10, 0.0, 1.0)
+        naso_m = np.exp(-((np.abs(xx - 0.5) - naso_x) / 0.0055) ** 2 - ((yy - 0.358) / 0.042) ** 2)
+        col *= (1 - np.clip(age_k * (0.08 * fh_m + 0.09 * glab_m + 0.08 * ue_m + 0.08 * crow_m + 0.095 * naso_m), 0, 0.32))[..., None]
+        wrinkle_h = age_k * (-0.09 * fh_m - 0.08 * glab_m - 0.07 * ue_m - 0.07 * crow_m - 0.11 * naso_m)
+    rough = (0.64 if age_k > 0.5 else 0.58) - 0.10 * R["tzone"].clip(0, 1) - (0.08 if is_male else (0.18 if variant == "young_f_makeup" else 0.12)) * lp + 0.040 * pores
+    h = -0.055 * pores + 0.11 * br_alpha - 0.025 * lp * lip_lines + 0.035 * edge * lp - 0.05 * mouth_part + 0.08 * must_mask_all + 0.03 * jaw_stubble + wrinkle_h
+    micro_n = normal_from(h, 0.62)
+    nm = combine_normals(baked_n, micro_n, 1.0, 0.62) if baked_n is not None else micro_n
     return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), nm
 
 
@@ -911,8 +1046,11 @@ def main():
     files["fabric_m"] = dict(file="fabric_m.webp", size=[4 * t, 4 * t], bytes=save(A, "fabric_m.webp", 76))
     files["fabricn_m"] = dict(file="fabricn_m.webp", size=[4 * t, 4 * t], bytes=save(N, "fabricn_m.webp", 82))
 
-    cloth_ao = np.clip(0.74 + 0.26 * bakes["cloth_ao"], 0.0, 1.0)
-    cloth_rgba = np.concatenate([cloth_ao, np.full((sz, sz, 1), 0.88)], -1)
+    c_ao = bakes["cloth_ao"].copy()
+    for _ in range(2):
+        c_ao = sum(np.roll(np.roll(c_ao, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+    cloth_ao = np.clip(0.84 + 0.16 * c_ao.clip(0.55, 1.0), 0.0, 1.0)
+    cloth_rgba = np.concatenate([cloth_ao, np.full((sz, sz, 1), 0.86)], -1)
     files["cloth_m"] = dict(file="cloth_m.webp", size=[sz, sz], bytes=save(cloth_rgba, "cloth_m.webp", 78))
     files["clothn_m"] = dict(file="clothn_m.webp", size=[sz, sz], bytes=save(bakes["cloth_n"], "clothn_m.webp", 84))
 
@@ -920,16 +1058,19 @@ def main():
     files["hair_m"] = dict(file="hair_m.webp", size=[512, 512], bytes=save(h, "hair_m.webp", 88))
 
     face_tier = {}
+    f_maps = face_maps(1024, n_mesh=256)
     for fset in FACE_VARIANTS:
-        fa, fn_ = face_tex(1024, bakes[f"face_n_{fset}"], bakes[f"face_ao_{fset}"], variant=fset)
+        fa, fn_ = face_tex(1024, bakes[f"face_n_{fset}"], bakes[f"face_ao_{fset}"], variant=fset, _maps=f_maps)
         fk, fnk = f"face_{fset}", f"facen_{fset}"
         files[fk] = face_tier[fk] = dict(file=f"{fk}.webp", size=[1024, 1024], bytes=save(fa, f"{fk}.webp", 78))
         files[fnk] = face_tier[fnk] = dict(file=f"{fnk}.webp", size=[1024, 1024], bytes=save(fn_, f"{fnk}.webp", 84))
 
-    for stale in ("face_f.webp", "facen_f.webp", "face_f.ktx2", "facen_f.ktx2"):
-        sp = os.path.join(OUT, stale)
-        if os.path.exists(sp):
-            os.remove(sp)
+    for stem in ("face_f", "facen_f", "face_young_m", "facen_young_m", "face_young_f", "facen_young_f",
+                 "face_mid_m", "facen_mid_m", "face_mid_f", "facen_mid_f"):
+        for ext in ("webp", "ktx2"):
+            sp = os.path.join(OUT, f"{stem}.{ext}")
+            if os.path.exists(sp):
+                os.remove(sp)
 
     tiers = {
         "m": {k[:-2]: v for k, v in files.items() if k.endswith("_m") and k not in face_tier},

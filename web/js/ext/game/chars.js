@@ -18,7 +18,7 @@
 // Seated clips put the root on a seat anchor: vehicles' `seat` / `seat2` nodes, or the top centre of the kit's
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
-  AdditiveBlending, AnimationMixer, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
+  AnimationMixer, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, Euler, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LoopOnce, LoopRepeat, Matrix3,
   Matrix4, MeshDepthMaterial, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Quaternion, RGBAFormat, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
   RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
   HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
@@ -34,12 +34,16 @@ import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./
 import { NIGHT } from "./world/materials.js";
 import { track, wear } from "./look/shade.js";
 import { npcLayer } from "./pose.js";
+import { attachVehLights } from "./world/veh_lights.js";
+import { attachVehiclePlates } from "./world/plates.js";
+import { attachVehicleBadges, getLiveryDecalMaterial, probeVehicleBodyLayout } from "./world/veh_badges.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
 const url = (p) => new URL(`assets/game/chars/${p}`, E().base).href;
 let man = null, lib = null, L = null; // L: the loaded library (sync access once loadChars() resolved)
 let wantQ = null; // the look's tier when setCharQuality came before the load
+let inFlightChars = 0, inFlightCards = 0;
 const hexCache = new Map();
 const hex3 = (h) => {
   let c = hexCache.get(h);
@@ -48,8 +52,29 @@ const hex3 = (h) => {
 };
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; ft._hasNorm = false; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
+/** Dispose and detach cached painted geometry copies not currently referenced by any live Character or Vehicle. */
+export function prunePaintedCache() {
+  const used = new Set();
+  for (const c of live) {
+    for (const m of c.meshes) if (m?.geometry) used.add(m.geometry);
+    if (c.cards?.geometry) used.add(c.cards.geometry);
+    if (c.faceMesh?.geometry) used.add(c.faceMesh.geometry);
+  }
+  for (const v of liveVehicles) {
+    v.object?.traverse?.((n) => { if (n.isMesh && n.geometry) used.add(n.geometry); });
+  }
+  for (const [k, g] of paintedCache) {
+    if (used.has(g)) continue;
+    const ownCol = g.userData?._ownColor ? g.attributes.color : null;
+    for (const ak of Object.keys(g.attributes)) if (!ownCol || ak !== "color") g.deleteAttribute(ak);
+    g.setIndex(null);
+    if (ownCol) free(ownCol.array);
+    g.dispose();
+    paintedCache.delete(k);
+  }
+}
 
 /** chars.json (promise); null when it cannot be read. */
 export function manifest() {
@@ -60,16 +85,19 @@ export function manifest() {
   }));
 }
 
-async function glb(file) {
-  const r = await E().fetch(url(file));
-  if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-  const raw = await r.arrayBuffer();
+async function parseGlbRaw(raw) {
   const buf = await gunzip(raw);
   free(raw);
   if (!buf) throw new Error("no DecompressionStream");
   const gltf = await new GLTFLoader().parseAsync(buf, "");
   free(buf);
   return gltf;
+}
+
+async function glb(file) {
+  const r = await E().fetch(url(file));
+  if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
+  return parseGlbRaw(await r.arrayBuffer());
 }
 
 /** A float copy of an attribute's first n components (dequantized). */
@@ -79,26 +107,40 @@ function f32(a, n = a.itemSize) {
   return out;
 }
 
+function freeUnusedAttr(g, a) {
+  if (!a?.array?.buffer) return;
+  for (const k in g.attributes) if (g.attributes[k]?.array?.buffer === a.array.buffer) return;
+  free(a.array);
+}
+
 /** COLOR_0 → "color" (3 floats) + "tint" (0 keep, 1 paint A, 2 paint B, 3 skin tone), as the kit's merge() layout.
  * Props and vehicles: a = tint / 2 (as the kit). People (people = true): a = (tint + 4 × mat) / 16, mat 0 hard,
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
 function prep(g, people = false) {
-  const c = g.attributes.color, tint = new Float32Array(c.count), mat = new Float32Array(c.count);
+  const c = g.attributes.color, tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
   for (let i = 0; i < c.count; i++) {
     const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
-    tint[i] = v & 3; mat[i] = v >> 2;
+    tint[i] = v & 3; if (people) mat[i] = v >> 2;
   }
   g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
-  g.setAttribute("tint", new BufferAttribute(tint, 1));
-  if (people) g.setAttribute("mat", new BufferAttribute(mat, 1));
-  if (g.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(g.attributes._rm, 2), 2));
+  freeUnusedAttr(g, c);
+  g.setAttribute("tint", new BufferAttribute(tint, 1, false));
+  if (people) g.setAttribute("mat", new BufferAttribute(mat, 1, false));
+  const rmSrc = g.attributes._rm;
+  if (rmSrc) {
+    g.setAttribute("rm", new BufferAttribute(f32(rmSrc, 2), 2));
+    g.deleteAttribute("_rm");
+    freeUnusedAttr(g, rmSrc);
+  }
   const srcLamp = g.attributes._lamp || g.attributes._LAMP;
   if (srcLamp) {
-    const lamp = new Float32Array(srcLamp.count);
+    const lamp = new Uint8Array(srcLamp.count);
     for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
-    g.setAttribute("lamp", new BufferAttribute(lamp, 1));
+    g.setAttribute("lamp", new BufferAttribute(lamp, 1, false));
+    g.deleteAttribute("_lamp"); g.deleteAttribute("_LAMP");
+    freeUnusedAttr(g, srcLamp);
   } else if (!people) {
-    g.setAttribute("lamp", new BufferAttribute(new Float32Array(c.count), 1));
+    g.setAttribute("lamp", new BufferAttribute(new Uint8Array(c.count), 1, false));
   }
   return g;
 }
@@ -125,6 +167,7 @@ function hairTint(g, hex) {
   m = m / n || 1;
   for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
   out.setAttribute("color", new BufferAttribute(col, 3));
+  out.userData._ownColor = true;
   paintedCache.set(key, out);
   return out;
 }
@@ -141,14 +184,39 @@ function paint(g, a, b, skin) {
     for (let k = 0; k < 3; k++) col[i * 3 + k] = p ? base[i * 3 + k] * p[k] : base[i * 3 + k];
   }
   out.setAttribute("color", new BufferAttribute(col, 3));
+  out.userData._ownColor = true;
   return out;
 }
 
 /** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "m").
  * Without textures (before they arrive, or in node) both fall back to vertex colours. */
-const FACE_SETS = ["young_m", "young_f", "mid_m", "mid_f"];
-const FACE_SET = { m1: "young_m", ch: "young_m", f1: "young_f", m2: "mid_m", f2: "mid_f", el: "mid_f" };
+export const FACE_SETS = [
+  "young_m_clean", "young_m_sharp", "mid_m_weathered", "mid_m_mustache", "elder_m",
+  "young_f_soft", "young_f_makeup", "mid_f_warm", "elder_f", "child",
+];
+const FACE_SET = {
+  m1: "young_m_clean", m_slim: "young_m_clean", m_ath: "young_m_sharp",
+  m2: "mid_m_weathered", m_heavy: "mid_m_weathered", el_m: "elder_m",
+  f1: "young_f_soft", f_slim: "young_f_soft", f_tall: "young_f_makeup",
+  f2: "mid_f_warm", el: "elder_f", ch: "child",
+};
+const FACE_ID_SET = {
+  face_m1: "young_m_clean", face_m2: "mid_m_weathered", face_m3: "young_m_sharp", face_m4: "young_m_clean",
+  face_m5: "mid_m_weathered", face_m6: "mid_m_mustache", face_m7: "young_m_sharp", face_m8: "mid_m_mustache",
+  face_f1: "young_f_soft", face_f2: "mid_f_warm", face_f3: "young_f_soft", face_f4: "young_f_makeup",
+  face_f5: "young_f_makeup", face_f6: "mid_f_warm", face_f7: "young_f_soft",
+  face_el: "elder_f", face_el_m: "elder_m", face_ch: "child",
+};
+const FACE_LEGACY = {
+  young_m_clean: "young_m", young_m_sharp: "young_m",
+  mid_m_weathered: "mid_m", mid_m_mustache: "mid_m", elder_m: "mid_m",
+  young_f_soft: "young_f", young_f_makeup: "young_f",
+  mid_f_warm: "mid_f", elder_f: "mid_f", child: "young_m",
+};
+const LEGACY_TO_FACE_SET = { young_m: "young_m_clean", young_f: "young_f_soft", mid_m: "mid_m_weathered", mid_f: "mid_f_warm" };
+const BODY_FACE_FALLBACK = { m_slim: "face_m1", m_ath: "face_m1", m_heavy: "face_m2", el_m: "face_el", f_slim: "face_f1", f_tall: "face_f1" };
 const FACE_TEX = Object.fromEntries(FACE_SETS.map((s) => [s, { tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } }]));
+const normFaceSet = (s) => (s && FACE_TEX[s] ? s : LEGACY_TO_FACE_SET[s] || null);
 
 function charMat(q, mode = "", faceSet = null) {
   const m = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
@@ -268,6 +336,7 @@ function loadFaceTex(faceSet = null) {
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
+    const needNorm = (L?.quality || wantQ || autoQuality()) !== "clean";
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
@@ -275,14 +344,17 @@ function loadFaceTex(faceSet = null) {
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
-      if (!ft || ft._ktx === ktx) continue;
+      if (!ft || (ft._ktx === ktx && (!needNorm || ft._hasNorm))) continue;
       ft._ktx = ktx;
-      const ka = t[`face_${s}`] ? `face_${s}` : "face", kb = t[`facen_${s}`] ? `facen_${s}` : "facen";
-      Promise.all([get(ka, true), get(kb, false)]).then(([a, b]) => {
-        if (!a || !b) { if (ft._ktx === ktx) ft._ktx = null; return; }
+      ft._hasNorm = needNorm;
+      const leg = FACE_LEGACY[s] || "young_m";
+      const ka = t[`face_${s}`] ? `face_${s}` : t[`face_${leg}`] ? `face_${leg}` : "face";
+      const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
+      Promise.all([get(ka, true), needNorm ? get(kb, false) : Promise.resolve(null)]).then(([a, b]) => {
+        if (!a || (needNorm && !b)) { if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
         ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
-        if (s === "young_m") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
+        if (s === "young_m_clean") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
         faceIsKtx = ktx;
       });
     }
@@ -294,9 +366,8 @@ function loadFaces() {
     if (!f) return null;
     const g = await glb(f.file), out = new Map();
     for (const o of g.scene.children) if (o.userData.kind === "face") {
-      prep(o.geometry, true);
-      for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
-      out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
+      for (const [n2, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n2;
+      out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary, prepped: false });
     }
     return out;
   })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
@@ -308,22 +379,31 @@ let texMan = null;
 const texLod = () => (texMan ??= E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) texMan = null; return j; }));
 const TEX_KEYS = {
   m: ["skin", "skinn", "fabric", "fabricn", "cloth", "clothn", "hair"],
-  f: ["face_young_m", "facen_young_m", "face_young_f", "facen_young_f", "face_mid_m", "facen_mid_m", "face_mid_f", "facen_mid_f", "face", "facen"],
+  f: [
+    ...FACE_SETS.flatMap((s) => [`face_${s}`, `facen_${s}`]),
+    ...["young_m", "young_f", "mid_m", "mid_f"].flatMap((s) => [`face_${s}`, `facen_${s}`]),
+    "face", "facen",
+  ],
 };
 export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
 
 /** Load the textures of a tier ("m") once, in the background (the people draw without them meanwhile). */
-let texTier = null, texIsKtx = false, texSeq = 0;
+let texTier = null, texIsKtx = false, texHasNorm = false, texPendingKtx = false, texPendingNorm = false, texSeq = 0;
 function loadTex(tier) {
   if (!globalThis.document) return;
-  if (texTier === tier && (texIsKtx || !ktxOK())) return;
+  const wantNorm = tier !== "m" || (L?.quality || wantQ || autoQuality()) !== "clean";
+  const wantKtx = ktxOK();
+  if (texTier === tier && (texIsKtx || texPendingKtx || !wantKtx) && (!wantNorm || texHasNorm || texPendingNorm)) return;
   texTier = tier;
+  texPendingKtx = wantKtx;
+  texPendingNorm = wantNorm;
   const seq = ++texSeq;
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     if (!j || texTier !== tier || texSeq !== seq) return;
+    const needNorm = tier !== "m" || (L?.quality || wantQ || autoQuality()) !== "clean";
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
-    const get = (k, srgb) => !f[k] ? Promise.resolve(null)
+    const get = (k, srgb) => (!f[k] || (!needNorm && (k === "skinn" || k === "fabricn" || k === "clothn"))) ? Promise.resolve(null)
       : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
@@ -331,9 +411,12 @@ function loadTex(tier) {
       if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) x?.dispose?.(); return; }
       for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
       texIsKtx = ktx;
+      texHasNorm = needNorm;
       TEX.uOn.value = 1;
     });
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => {
+    if (texSeq === seq) { texPendingKtx = false; texPendingNorm = false; }
+  });
 }
 /** Upgrade active WebP character textures to KTX2 once world.js sets the WebGL renderer. */
 export function refreshCharTex() {
@@ -342,7 +425,7 @@ export function refreshCharTex() {
   if (facesP && !faceIsKtx) loadFaceTex();
 }
 onKtxRendererChange(() => {
-  texTier = null; texIsKtx = false; faceIsKtx = false; texSeq++;
+  texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; texSeq++;
   for (const k of ["tSkin", "tSkinN", "tFab", "tFabN", "tCloth", "tClothN", "tHair", "tFace", "tFaceN"]) {
     TEX[k].value?.dispose?.(); TEX[k].value = null;
   }
@@ -350,7 +433,7 @@ onKtxRendererChange(() => {
   for (const s of FACE_SETS) {
     const ft = FACE_TEX[s];
     ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
-    ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null;
+    ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null; ft._hasNorm = false;
   }
 });
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
@@ -362,6 +445,11 @@ const live = new Set(); // characters alive (their material follows setCharQuali
 const crowds = new Set(); // live Crowd instances (update batch materials on setCharQuality)
 const liveVehicles = new Set(); // spawned vehicles alive (their materials follow setCharQuality)
 const isVarMesh = (n) => /^_var_/.test(n.name) || /^_var_/.test(n.parent?.name || "");
+const isDecorMesh = (n) =>
+  /^_veh_(plate|badge)/.test(n.name) ||
+  /^_veh_(plates|badges)$/.test(n.parent?.name || "") ||
+  /^_veh_(plates|badges)$/.test(n.parent?.parent?.name || "") ||
+  /^_var_decal_/.test(n.material?.name || "");
 export const VEH_RMU = { uHasRm: { value: 0 }, uHasLamp: { value: 0 }, uLamps: NIGHT.uLamps, uPoliceBeacon: { value: 0 } };
 let lastVehEnv = null;
 /** Current vehicle glass PBR material (MeshStandardMaterial tracked via shade.js), or null before loadChars(). */
@@ -457,8 +545,17 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
   return { veh, glass };
 }
 
-/** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, each figure cloned
- * with this part's own copy of the skeleton (`root`), so its skin binds to bones in the same file. */
+function cloneTpl(entry) {
+  const tmp = new Group();
+  tmp.add(entry.root, entry.mesh);
+  const t = cloneSkinned(tmp);
+  tmp.remove(entry.root, entry.mesh);
+  t.userData.id = entry.mesh.userData.id;
+  return t;
+}
+
+/** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, storing each
+ * figure with this part's own copy of the skeleton (`root`) so cloneTpl() clones on first Character instantiation. */
 function ingest(lb, p) {
   for (const c of p.animations) lb.clips.set(c.name, c);
   const root = p.scene.getObjectByName("root");
@@ -474,16 +571,12 @@ function ingest(lb, p) {
     if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
     prep(o.geometry, true); o.material = lb.mat; o.castShadow = true;
     for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
-    const tmp = new Group();
-    tmp.add(root, o);
-    const t = cloneSkinned(tmp);
-    t.userData.id = o.userData.id;
-    (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, t);
+    (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, { root, mesh: o });
   }
 }
 
 /** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
-export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "people-lod1j", "vehicles"]; // (lod1*: tools/chars_split.py)
+export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "people-lod1j", "people-lod1k", "vehicles"]; // (lod1*: tools/chars_split.py)
 /** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
 export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
 
@@ -493,25 +586,37 @@ export function loadChars() {
   return (lib ??= (async () => {
     const m = await manifest();
     if (!m) throw new Error("no chars.json");
-    const parts = await Promise.all(BASE_FILES.filter((k) => m.files[k]).map((k) => glb(m.files[k].file)));
-    const v = parts.pop();
+    const keys = BASE_FILES.filter((k) => m.files[k]);
     const quality = wantQ || autoQuality();
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
-    for (const p of parts) ingest(lb, p);
-    for (const o of v.scene.children) {
-      if (o.userData.kind !== "vehicle") continue;
-      o.traverse((n) => {
-        if (!n.isMesh) return;
-        prep(n.geometry);
-        n.material = /_glass$/.test(n.name) ? wear(vm.glass, quality === "real") : vm.veh;
-        n.castShadow = !/_glass$/.test(n.name);
-      });
-      lb.vehicles.set(o.userData.id, o);
+    const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
+    const CHUNK = 5;
+    for (let i = 0; i < keys.length; i += CHUNK) {
+      const batch = await Promise.all(keys.slice(i, i + CHUNK).map(loadOne));
+      const bad = batch.find((r) => !r.ok);
+      if (bad) throw bad.e;
+      for (const { k, g } of batch) {
+        if (k === "vehicles") {
+          for (const o of g.scene.children) {
+            if (o.userData.kind !== "vehicle") continue;
+            o.traverse((n) => {
+              if (!n.isMesh) return;
+              prep(n.geometry);
+              n.material = /_glass$/.test(n.name) ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
+              n.castShadow = !/_glass$/.test(n.name);
+            });
+            lb.vehicles.set(o.userData.id, o);
+          }
+        } else {
+          ingest(lb, g);
+        }
+      }
     }
     L = lb;
-    loadTex("m");
+    if (wantQ && wantQ !== lb.quality) setCharQuality(wantQ);
+    else loadTex("m");
     return lb;
   })().catch((e) => { console.warn("game chars:", e.message); lib = null; return null; })); // (a failed load is tried again on the next call)
 }
@@ -552,14 +657,16 @@ export function setCharQuality(q) {
   crowdMat = crowdSkinMat = null;
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
+  if (q === "real" && facesP) loadFaceTex();
   for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
   const gw = wear(L.glass, q === "real");
   for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n)) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
   for (const v of liveVehicles) v.object.traverse((n) => {
     if (!n.isMesh) return;
+    if (isDecorMesh(n)) { n.material = wear(n.material, q === "real"); return; }
     n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
   });
-  for (const cr of crowds) { const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
+  for (const cr of crowds) { cr.setShadows?.(q !== "clean"); const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }
   old.dispose(); oldV?.dispose(); oldC?.dispose(); oldCS?.dispose();
 }
 export const charQuality = () => L?.quality || null;
@@ -627,15 +734,30 @@ const live01 = (a) => (a.isRunning() && a.weight > 0 ? a.getEffectiveWeight() / 
 function fadeTo(a, s, to, from = live01(a)) { a._scheduleFading(s, from, to); }
 
 const BUILD = [0.93, 1, 1.07]; // logic.js LOOK.build: slim, medium, broad (width only: the stride stays true)
+const OPEN_CROWN_HATS = new Set(["hat_nonla"]);
+const isGlassesProp = (id) => !!id && /^prop_(glasses|sunglasses)/i.test(id);
+const specGlassesOf = (sp) => (sp?.props || []).find(isGlassesProp) || null;
+const isEnclosingHat = (id) => !!id && !isGlassesProp(id) && !OPEN_CROWN_HATS.has(id);
+const isMaleBody = (b) => b === "m1" || b === "m2" || b === "m_slim" || b === "m_ath" || b === "m_heavy" || b === "el_m";
+const isFemaleBody = (b) => b === "f1" || b === "f2" || b === "f_slim" || b === "f_tall" || b === "el";
+const faceCompatible = (fid, body, charId = "") => {
+  if (!fid || !/^face_[a-z0-9_]+$/i.test(fid)) return false;
+  if (fid === "face_ch") return body === "ch" || charId === "school_boy" || charId === "child";
+  if (body === "ch") return false;
+  if (isMaleBody(body)) return /^face_(m\d+|el_m)$/.test(fid);
+  if (isFemaleBody(body)) return /^face_(f\d+|el)$/.test(fid);
+  return true;
+};
 
 class Character {
-  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, build: 0..2, lod: 0 | 1} */
+  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, glasses: prop id | null, faceId: id | null, faceSet: set | null, build: 0..2, lod: 0 | 1} */
   constructor(id, o = {}) {
     const s = L.m.characters[id];
     this.id = id; this.spec = s; this.lod = o.lod || 0;
-    this.object = cloneSkinned(this.tpl().get(id));
+    this.object = cloneTpl(this.tpl().get(id));
     this.object.scale.setScalar(s.scale);
-    if (o.build != null) this.object.scale.x *= BUILD[o.build] || 1;
+    this.build = o.build ?? null;
+    if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
     this.mesh.material = L.mat;
@@ -643,11 +765,23 @@ class Character {
     this.hairMesh = null; this.hairColor = o.hairColor || null;
     if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
     this.hat = o.hat === undefined ? s.hat : o.hat;
+    this.hatVisible = o.hatVisible !== false;
+    this.hatNode = null;
+    const specGlasses = specGlassesOf(s);
+    this.glasses = o.glasses === undefined ? specGlasses : (o.glasses || null);
+    this.faceId = (o.faceId && faceCompatible(o.faceId, s.body, id)) ? o.faceId : (s.face || `face_${s.body}`);
+    this.faceSet = normFaceSet(o.faceSet)
+      || normFaceSet(s.faceSet)
+      || FACE_ID_SET[this.faceId]
+      || FACE_SET[s.body]
+      || "young_m_clean";
     this.skin = o.skin || s.skin;
+    this.cardsAllowed = o.cards !== false;
+    this._crowd = !!o.crowd;
     this.paints(...(o.paints || s.paints));
     this.mixer = new AnimationMixer(this.object);
     this.actions = new Map(); this.current = null; this.name = null; this.propObjs = new Map(); this.forcedProps = new Set();
-    if (this.hat) this.showProps(null);
+    if (this.hat || this.glasses) this.showProps(null);
     live.add(this);
   }
 
@@ -656,25 +790,33 @@ class Character {
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    this.mesh.geometry = painted(this.tpl().get(this.id).children.find((n) => n.isSkinnedMesh).geometry, a, b, skin);
+    this.mesh.geometry = painted(this.tpl().get(this.id).mesh.geometry, a, b, skin);
     if (this.faceMesh && this.faceSkin !== skin) { const on = true; this.face(false); this.face(on); }
     this.faceSkin = skin;
     this.layers();
   }
 
-  /** "real" quality, near figures: hair cards for the current style (none under a helmet, cap or hard hat; none in clean). */
+  /** "real" quality, near figures: hair cards for the current style (none under an enclosing hat; visible under nón lá, surgical cap, or glasses; none in clean). */
   layers() {
     const style = this.spec.swap_hair ? this.hairStyle : this.spec.hair;
-    const key = !this.lod && L.quality === "real" && !(this.hat && this.hat !== "hat_nonla") ? `cards_${style}_${this.spec.body}` : null;
+    const hideCards = this.hat && this.hatVisible && isEnclosingHat(this.hat);
+    const key = this.cardsAllowed && !this.lod && L.quality === "real" && !hideCards ? `cards_${style}_${this.spec.body}` : null;
     if (key === this.cardsKey) return;
     this.cards?.removeFromParent(); this.cards = null;
     const g = key && L.cards.get(key);
     if (!g) {
       this.cardsKey = null;
       const part = key && L.m.hair?.[key]?.file;
-      if (part && this._cardsWait !== key) {
+      if (part && this._cardsWait !== key && (!this._crowd || L.parts.has(part) || inFlightCards < 2)) {
         this._cardsWait = key;
-        loadPart(part).then((ok) => { if (this._cardsWait === key) this._cardsWait = null; if (ok && live.has(this)) this.layers(); });
+        const countFlight = this._crowd && !L.parts.has(part);
+        if (countFlight) inFlightCards++;
+        loadPart(part).then((ok) => {
+          if (this._cardsWait === key) this._cardsWait = null;
+          if (ok && live.has(this)) this.layers();
+        }).finally(() => {
+          if (countFlight) inFlightCards = Math.max(0, inFlightCards - 1);
+        });
       }
       return;
     }
@@ -683,6 +825,14 @@ class Character {
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
     this.mesh.parent.add(h); this.cards = h;
+  }
+
+  /** Gate close-range hair cards for crowd members (default true for player & standalone characters). */
+  setCardsAllowed(on) {
+    const next = !!on;
+    if (this.cardsAllowed === next) return;
+    this.cardsAllowed = next;
+    this.layers();
   }
 
   /** A hair style from the manifest's `hairs` (the player's bodies only), or null for none. */
@@ -699,8 +849,57 @@ class Character {
     if (this.cardsKey !== undefined) this.layers();
   }
 
+  /** Update hair color tint on swapped hair + cards. */
+  setHairColor(hex) {
+    const next = hex || null;
+    if (this.hairColor === next) return;
+    this.hairColor = next;
+    if (this.spec.swap_hair) this.setHair(this.hairStyle);
+    this.cardsKey = undefined;
+    this.layers();
+  }
+
+  /** Update build width index (0..2) or null. */
+  setBuild(build) {
+    this.build = build ?? null;
+    const k = this.name && L.m.clips[this.name]?.seat ? 1 : this.spec.scale;
+    const bx = this.build != null ? (BUILD[this.build] || 1) : 1;
+    this.object.scale.set(k * bx, k, k);
+  }
+
   /** A hat prop id (manifest `hats` or the character's own) or null. */
   setHat(id) { this.hat = id || null; this.showProps(this.name); this.layers(); }
+
+  /** Toggle visibility of the worn head/hat accessory node without clearing `this.hat` (preserved across clip/look/seat changes). */
+  setHatVisible(visible) {
+    const next = !!visible;
+    const changed = this.hatVisible !== next;
+    this.hatVisible = next;
+    this.showProps(this.name);
+    if (changed && isEnclosingHat(this.hat)) this.layers();
+    return this.hatVisible;
+  }
+
+  /** Set or clear head eyewear prop (`prop_glasses_rect`, `prop_glasses_round`, `prop_sunglasses`, or null). */
+  setGlasses(id) {
+    const next = id || null;
+    if (this.glasses === next) return;
+    this.glasses = next;
+    this.showProps(this.name);
+  }
+
+  /** Override face mesh id and/or face texture set; refreshes active faceMesh if mounted. */
+  setFace(faceId = undefined, faceSet = undefined) {
+    const s = this.spec;
+    const nextId = faceId === undefined ? this.faceId : ((faceId && faceCompatible(faceId, s.body, this.id)) ? faceId : (s.face || `face_${s.body}`));
+    const nextSet = faceSet === undefined
+      ? (faceId !== undefined ? (FACE_ID_SET[nextId] || FACE_SET[s.body] || "young_m_clean") : this.faceSet)
+      : (normFaceSet(faceSet) || FACE_ID_SET[nextId] || FACE_SET[s.body] || "young_m_clean");
+    if (nextId === this.faceId && nextSet === this.faceSet) return;
+    this.faceId = nextId;
+    this.faceSet = nextSet;
+    if (this.faceMesh) { this.face(false); this.face(true); }
+  }
 
   /** Force-show or clear an extra prop id (such as `prop_baton` on active police) over clip props. */
   setForcedProp(id, on) {
@@ -741,7 +940,7 @@ class Character {
     this.current = a;
     if (name !== this.name) { this.name = name; this.showProps(name); }
     // seated clips are made for the vehicles' and the stool's real seats: drawn at the reference size (scale 1)
-    const k = L.m.clips[name].seat ? 1 : this.spec.scale, bx = this.object.scale.x / this.object.scale.y;
+    const k = L.m.clips[name].seat ? 1 : this.spec.scale, bx = this.build != null ? (BUILD[this.build] || 1) : 1;
     this.object.scale.set(k * bx, k, k);
     return a;
   }
@@ -791,14 +990,20 @@ class Character {
   setPhase(p) { this.phase0 = p; if (this.mix) for (const a of this.mix) { const c = a.getClip(); if (L.m.clips[c.name].speed) a.time = p * c.duration; } }
 
   showProps(name) {
-    const c = name ? L.m.clips[name] : {}, want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : []), ...(this.forcedProps || [])]);
+    const c = name ? L.m.clips[name] : {};
+    const specProps = (this.spec.props || []).filter((p) => !isGlassesProp(p));
+    const want = new Set([...(c.props || []), ...(c.keepProps ? specProps : []), ...(this.forcedProps || [])]);
     if (this.hat) want.add(this.hat);
+    if (this.glasses) want.add(this.glasses);
+    const isHatProp = (id) => !!id && !isGlassesProp(id) && (id === this.hat || /^hat_|helmet/i.test(id));
     for (const p of want) {
       if (this.propObjs.has(p)) continue;
       const t = L.props.get(p);
-      if (!t) continue;
-      const bone = this.object.getObjectByName(L.m.props[p].bone), o = t.clone();
-      if (L.m.props[p].bone === "head") { // hats are made for the reference head: fit this body's height, width/depth & skull Z center
+      if (!t || !L.m.props[p]) continue;
+      const bone = this.object.getObjectByName(L.m.props[p].bone);
+      if (!bone) continue;
+      const o = t.clone();
+      if (L.m.props[p].bone === "head") { // hats and eyewear are made for the reference head: fit this body's height, width/depth & skull Z center
         const [dy, hs, dz = 0] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
         const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
         o.scale.multiplyScalar(hs); o.position.multiplyScalar(hs);
@@ -807,7 +1012,17 @@ class Character {
       }
       bone.add(o); this.propObjs.set(p, o);
     }
-    for (const [p, o] of this.propObjs) o.visible = want.has(p);
+    for (const [p, o] of this.propObjs) o.visible = want.has(p) && (!isHatProp(p) || this.hatVisible);
+    let hatNode = (this.hat && !isGlassesProp(this.hat) && this.propObjs.get(this.hat)) || null;
+    const headBone = this.object.getObjectByName("head") || this.object.getObjectByName("Head");
+    if (headBone) {
+      for (const child of headBone.children) {
+        if (isGlassesProp(child.name) || !/^hat_|helmet/i.test(child.name)) continue;
+        if (!hatNode) hatNode = child;
+        if (!this.propObjs.has(child.name)) child.visible = this.hatVisible;
+      }
+    }
+    this.hatNode = hatNode;
   }
 
   /** The top of the head above the feet, in metres (the rig's head top at this body's scale): name plates and bubbles sit on it. */
@@ -833,7 +1048,7 @@ class Character {
       const fm = this.faceMesh;
       if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
     }
-    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai"));
+    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai" || this.id === "teacher_f"));
     if (this.panels.length && dt > 0) {
       const pos = this.object.getWorldPosition(_v), sp = this.lastPos ? pos.distanceTo(this.lastPos) / dt : 0;
       const tNow = this.mixer.time + (pos.x + pos.z) * 0.25;
@@ -870,13 +1085,14 @@ class Character {
     }
     if (this.faceMesh) return;
     loadFaces().then((F) => {
-      const f = F?.get(`face_${this.spec.body}`);
+      const f = F?.get(this.faceId) || (this.spec.face && F?.get(this.spec.face)) || F?.get(`face_${this.spec.body}`) || F?.get(BODY_FACE_FALLBACK[this.spec.body]) || F?.get("face_m1");
       if (!f || !this.faceOn || this.faceMesh || L.quality !== "real") return;
-      const fset = FACE_SET[this.spec.body] || "young_m";
+      const fset = FACE_TEX[this.faceSet] ? this.faceSet : (FACE_SET[this.spec.body] || "young_m_clean");
       loadFaceTex(fset);
       L.matHide ??= charMat("real", "hide");
       L.matFaces ??= {};
       const mf = (L.matFaces[fset] ??= charMat("real", "face", fset));
+      if (!f.prepped) { prep(f.geo, true); f.prepped = true; }
       const g = painted(f.geo, null, null, this.skin), m = new SkinnedMesh(g, mf);
       m.morphTargetDictionary = f.dict; m.morphTargetInfluences = new Array(Object.keys(f.dict || {}).length).fill(0);
       m.bind(this.mesh.skeleton, this.mesh.bindMatrix);
@@ -912,6 +1128,10 @@ export function character(id, o = {}) {
 
 /** Character and vehicle ids, clip names. */
 export const charIds = () => (L ? Object.keys(L.m.characters) : []);
+export const hasChar = (id) => !!(L && id && L.m.characters?.[id]);
+export const charSpec = (id) => (L && id ? L.m.characters?.[id] || null : null);
+export const hasProp = (id) => !!(L && id && (L.props.has(id) || L.m.props?.[id]));
+export const isCharsLoaded = () => !!L;
 export const vehicleIds = () => (L ? [...L.vehicles.keys()] : []);
 export const clipNames = () => (L ? [...L.clips.keys()] : []);
 /** The rig's numbers (chars.json rig: leg and arm lengths, ankle and hip heights, reference size). */
@@ -922,185 +1142,167 @@ export const rig = () => L?.m.rig;
  * steering wheel), seats: {seat, seat2}, update(dt, speed, steerAngle), dispose()}. Speed in m/s along +z; steerAngle
  * in radians, positive = left (+x). Bike lean is the caller's (object.rotation.z).
  */
-let vehLtCache = null;
-const vehBoxCache = new Map();
-function ensureVehLights() {
-  if (vehLtCache) return vehLtCache;
-  let beamTex = null;
-  if (typeof document !== "undefined") {
-    const c = document.createElement("canvas");
-    c.width = 64; c.height = 64;
-    const x = c.getContext("2d");
-    if (x) {
-      const g = x.createLinearGradient(0, 64, 0, 0);
-      g.addColorStop(0, "rgba(255,244,210,0.42)");
-      g.addColorStop(0.45, "rgba(255,238,195,0.16)");
-      g.addColorStop(1, "rgba(255,230,180,0)");
-      x.fillStyle = g;
-      x.beginPath();
-      x.moveTo(22, 64); x.lineTo(42, 64); x.lineTo(64, 0); x.lineTo(0, 0); x.closePath();
-      x.fill();
-    }
-    beamTex = new CanvasTexture(c);
-  }
-  const qGeo = new PlaneGeometry(1, 1);
-  const beamGeo = new PlaneGeometry(1, 1);
-  beamGeo.rotateX(-Math.PI / 2);
-  beamGeo.translate(0, 0, 0.5);
-  const hlMat = new MeshBasicMaterial({ color: "#fff5d8", toneMapped: false, side: DoubleSide });
-  const tailMat = new MeshBasicMaterial({ color: "#b81d18", toneMapped: false, side: DoubleSide });
-  const brkMat = new MeshBasicMaterial({ color: "#ff3026", toneMapped: false, side: DoubleSide });
-  const ambMat = new MeshBasicMaterial({ color: "#ffaa1d", toneMapped: false, side: DoubleSide });
-  const beamMat = new MeshBasicMaterial({
-    map: beamTex, color: "#fff1c9", transparent: true, opacity: 0.48,
-    depthWrite: false, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10,
-  });
-  vehLtCache = { qGeo, beamGeo, hlMat, tailMat, brkMat, ambMat, beamMat };
-  return vehLtCache;
-}
-function attachVehLights(object, id, spec) {
-  if (spec?.watercraft || id === "bicycle") {
-    return () => {};
-  }
-  const lt = ensureVehLights();
-  let bb = vehBoxCache.get(id);
-  if (!bb) {
-    bb = new Box3().setFromObject(object);
-    vehBoxCache.set(id, bb);
-  }
-  const minX = bb.min.x, maxX = bb.max.x, minY = bb.min.y, maxY = bb.max.y, minZ = bb.min.z, maxZ = bb.max.z;
-  const isTwo = id === "scooter" || id === "underbone" || id === "bagac" || id === "xichlo";
-  const hw = Math.max(0.18, (maxX - minX) * 0.5);
-  const lyF = minY + (maxY - minY) * (isTwo ? 0.56 : 0.42);
-  const lyR = minY + (maxY - minY) * (isTwo ? 0.52 : 0.46);
-  const lx = isTwo ? hw * 0.46 : hw * 0.66;
-  const lw = isTwo ? 0.12 : 0.22, lh = isTwo ? 0.10 : 0.13;
-  const grp = new Group();
-  grp.name = "_veh_lights";
-  const mk = (mat, sx, sy, x, y, z) => {
-    const m = new Mesh(lt.qGeo, mat);
-    m.scale.set(sx, sy, 1);
-    m.position.set(x, y, z);
-    grp.add(m);
-    return m;
-  };
-  const hls = isTwo
-    ? [mk(lt.hlMat, lw * 1.15, lh * 1.15, 0, lyF, maxZ + 0.015)]
-    : [mk(lt.hlMat, lw, lh, lx, lyF, maxZ + 0.015), mk(lt.hlMat, lw, lh, -lx, lyF, maxZ + 0.015)];
-  const beam = new Mesh(lt.beamGeo, lt.beamMat);
-  beam.scale.set(isTwo ? 3.2 : 5.4, 1, isTwo ? 8.5 : 11.5);
-  beam.position.set(0, Math.max(0.05, minY + 0.05), maxZ - 0.1);
-  beam.visible = false;
-  grp.add(beam);
-  const tails = isTwo
-    ? [mk(lt.tailMat, 0.14, 0.08, 0, lyR, minZ - 0.015)]
-    : [mk(lt.tailMat, 0.20, 0.10, lx, lyR, minZ - 0.015), mk(lt.tailMat, 0.20, 0.10, -lx, lyR, minZ - 0.015)];
-  const brks = isTwo
-    ? [mk(lt.brkMat, 0.18, 0.11, 0, lyR + 0.01, minZ - 0.02)]
-    : [mk(lt.brkMat, 0.25, 0.13, lx, lyR, minZ - 0.02), mk(lt.brkMat, 0.25, 0.13, -lx, lyR, minZ - 0.02)];
-  const sigL = [mk(lt.ambMat, 0.10, 0.09, lx + 0.06, lyR, minZ - 0.02), mk(lt.ambMat, 0.09, 0.08, lx + 0.04, lyF, maxZ + 0.02)];
-  const sigR = [mk(lt.ambMat, 0.10, 0.09, -(lx + 0.06), lyR, minZ - 0.02), mk(lt.ambMat, 0.09, 0.08, -(lx + 0.04), lyF, maxZ + 0.02)];
-  for (const m of [...hls, ...tails, ...brks, ...sigL, ...sigR]) m.visible = false;
-  object.add(grp);
-  let lastH = false, lastB = false, lastSL = false, lastSR = false;
-  return ({ headlights = false, brake = false, turn = 0, hazard = false, t = 0 } = {}) => {
-    const h = !!headlights, b = !!brake;
-    const blink = (turn !== 0 || hazard) && Math.sin(t * 9.0) > 0;
-    const sL = blink && (turn > 0 || hazard);
-    const sR = blink && (turn < 0 || hazard);
-    if (h !== lastH) {
-      lastH = h;
-      beam.visible = h;
-      for (const m of hls) m.visible = h;
-      for (const m of tails) m.visible = h && !lastB;
-    }
-    if (b !== lastB) {
-      lastB = b;
-      for (const m of brks) m.visible = b;
-      for (const m of tails) m.visible = lastH && !b;
-    }
-    if (sL !== lastSL) { lastSL = sL; for (const m of sigL) m.visible = sL; }
-    if (sR !== lastSR) { lastSR = sR; for (const m of sigR) m.visible = sR; }
-  };
-}
+// Vehicle light assemblies (pools, lens flares, volumetric cones) live in world/veh_lights.js.
+
 
 let varCache = null;
-function attachVehicleVariant(object, id, variant) {
-  if (!variant) return;
-  if (!varCache) {
-    const taxiGeo = new BoxGeometry(0.46, 0.14, 0.22);
-    const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
-    const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
-    const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
-    const ambCrossHGeo = new BoxGeometry(0.34, 0.03, 0.10);
-    const ambCrossVGeo = new BoxGeometry(0.10, 0.03, 0.34);
-    const ambSideGeo = new BoxGeometry(0.02, 0.12, 1.45);
-    const motoMastGeo = new BoxGeometry(0.06, 0.24, 0.06);
-    const motoBarGeo = new BoxGeometry(0.14, 0.09, 0.11);
-    const motoFrontGeo = new BoxGeometry(0.08, 0.06, 0.05);
-    const barR = track(preserveGm(new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0xff2424, emissiveIntensity: 0.25, roughness: 0.28 })));
-    const barB = track(preserveGm(new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x2a88ff, emissiveIntensity: 0.25, roughness: 0.28 })));
-    barR.onBeforeRender = function (r, sc, c, g, o) {
-      const v = o?.userData?.policeBeacon ?? 0;
-      this.emissiveIntensity = v > 0 ? 0.65 + 2.4 * v : 0.25;
-    };
-    barB.onBeforeRender = function (r, sc, c, g, o) {
-      const v = o?.userData?.policeBeacon ?? 0;
-      this.emissiveIntensity = v < 0 ? 0.65 + 2.4 * (-v) : 0.25;
-    };
-    varCache = {
-      taxiGeo, delivGeo, lidGeo, barGeo, ambCrossHGeo, ambCrossVGeo, ambSideGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
-      taxiMat: track(preserveGm(new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }))),
-      delivMat: track(preserveGm(new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }))),
-      lidMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }))),
-      ambRedMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd92626, emissive: 0x4a0909, roughness: 0.35 }))),
-      motoMastMat: track(preserveGm(new MeshStandardMaterial({ color: 0x25282c, roughness: 0.45, metalness: 0.6 }))),
-      barR,
-      barB,
-    };
+function initVarCache() {
+  if (varCache) return varCache;
+  const decalPlaneGeo = new PlaneGeometry(1, 1);
+  const taxiGeo = new BoxGeometry(0.46, 0.12, 0.18);
+  const delivGeo = new BoxGeometry(0.40, 0.34, 0.42);
+  const lidGeo = new BoxGeometry(0.42, 0.05, 0.44);
+  const barGeo = new BoxGeometry(0.32, 0.08, 0.16);
+  const ambCrossHGeo = new BoxGeometry(0.34, 0.03, 0.10);
+  const ambCrossVGeo = new BoxGeometry(0.10, 0.03, 0.34);
+  const busWingStripeGeo = new BoxGeometry(0.014, 0.24, 1.5);
+  const motoMastGeo = new BoxGeometry(0.06, 0.24, 0.06);
+  const motoBarGeo = new BoxGeometry(0.14, 0.09, 0.11);
+  const motoFrontGeo = new BoxGeometry(0.08, 0.06, 0.05);
+  const barR = track(preserveGm(new MeshStandardMaterial({ color: 0xd92b2b, emissive: 0xff2424, emissiveIntensity: 0.25, roughness: 0.28 })));
+  const barB = track(preserveGm(new MeshStandardMaterial({ color: 0x2478e6, emissive: 0x2a88ff, emissiveIntensity: 0.25, roughness: 0.28 })));
+  barR.onBeforeRender = function (r, sc, c, g, o) {
+    const v = o?.userData?.policeBeacon ?? 0;
+    this.emissiveIntensity = v > 0 ? 0.65 + 2.4 * v : 0.25;
+  };
+  barB.onBeforeRender = function (r, sc, c, g, o) {
+    const v = o?.userData?.policeBeacon ?? 0;
+    this.emissiveIntensity = v < 0 ? 0.65 + 2.4 * (-v) : 0.25;
+  };
+  varCache = {
+    decalPlaneGeo, taxiGeo, delivGeo, lidGeo, barGeo, ambCrossHGeo, ambCrossVGeo,
+    busWingStripeGeo, motoMastGeo, motoBarGeo, motoFrontGeo,
+    taxiMat: track(preserveGm(new MeshStandardMaterial({ color: 0xffd54f, emissive: 0x6b5208, roughness: 0.35 }))),
+    taxiCyanMat: track(preserveGm(new MeshStandardMaterial({ color: 0x00a89c, emissive: 0x0a5e58, roughness: 0.30 }))),
+    whiteStripeMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.40 }))),
+    delivMat: track(preserveGm(new MeshStandardMaterial({ color: 0x26994b, roughness: 0.48 }))),
+    delivOrangeMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd4691c, roughness: 0.48 }))),
+    lidMat: track(preserveGm(new MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.42 }))),
+    ambRedMat: track(preserveGm(new MeshStandardMaterial({ color: 0xd92626, emissive: 0x4a0909, roughness: 0.35 }))),
+    motoMastMat: track(preserveGm(new MeshStandardMaterial({ color: 0x25282c, roughness: 0.45, metalness: 0.6 }))),
+    barR,
+    barB,
+  };
+  return varCache;
+}
+
+function addDoorDecals(parent, geo, mat, layout, { w, h, z = -0.04, yOffset = 0, xPad = 0.005 } = {}) {
+  for (const sx of [-1, 1]) {
+    const d = new Mesh(geo, mat);
+    d.position.set(sx * (layout.doorHalfW + xPad), layout.doorY + yOffset, z);
+    d.rotation.y = (sx * Math.PI) / 2;
+    d.scale.set(w, h, 1);
+    parent.add(d);
   }
+}
+
+function attachVehicleVariant(object, id, variant, o = {}) {
+  for (let i = object.children.length - 1; i >= 0; i--) {
+    if (/^_var_/.test(object.children[i].name)) object.remove(object.children[i]);
+  }
+  const livery = typeof o.livery === "string" ? o.livery : o.livery?.key || "";
+  if (!variant && id !== "bus" && !livery) return;
+  const c = initVarCache();
+  const qReal = L?.quality === "real";
+  const layout = probeVehicleBodyLayout(object, id);
+
   if (variant === "taxi" && id === "sedan") {
-    const sign = new Mesh(varCache.taxiGeo, wear(varCache.taxiMat));
-    sign.name = "_var_taxi"; sign.position.set(0, 1.54, 0.14); sign.castShadow = true;
+    const isEvCyan = livery === "ev_cyan" || String(o.paint || "").toLowerCase() === "#00a89c";
+    const isEmerald = livery === "emerald_taxi" || String(o.paint || "").toLowerCase() === "#1d7f46";
+    const roofY = layout.roofY + 0.055;
+    const sign = new Mesh(c.taxiGeo, wear(isEvCyan ? c.taxiCyanMat : c.taxiMat, qReal));
+    sign.name = "_var_taxi"; sign.position.set(0, roofY, 0.12); sign.castShadow = true;
+    const roofKey = isEvCyan ? "taxi_ev_roof" : isEmerald ? "taxi_emerald_roof" : "taxi_classic_roof";
+    const roofFaceMat = getLiveryDecalMaterial(roofKey, { emissive: isEvCyan ? 0x0a5e58 : 0x5c4706, emissiveIntensity: 0.35 });
+    for (const sz of [1, -1]) {
+      const f = new Mesh(c.decalPlaneGeo, roofFaceMat);
+      f.scale.set(0.42, 0.10, 1);
+      f.position.set(0, 0, sz * 0.092);
+      if (sz < 0) f.rotation.y = Math.PI;
+      sign.add(f);
+    }
     object.add(sign);
+
+    // Door decal script probed flush to local cabin door half-width
+    const livGroup = new Group();
+    livGroup.name = "_var_livery";
+    const doorKey = isEvCyan ? "taxi_ev_door" : isEmerald ? "taxi_emerald_door" : "taxi_classic_door";
+    addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(doorKey), layout, { w: 1.34, h: 0.20, z: -0.05 });
+    object.add(livGroup);
+  } else if (id === "bus") {
+    const livGroup = new Group();
+    livGroup.name = "_var_livery";
+    const paintLow = String(o.paint || "").toLowerCase();
+    const busDoorKey = (livery === "city_bus_blue" || paintLow === "#1b4f8a")
+      ? "bus_door_blue"
+      : (livery === "city_bus_red" || paintLow === "#b92b27")
+        ? "bus_door_red"
+        : "bus_door_teal";
+    addDoorDecals(livGroup, c.decalPlaneGeo, getLiveryDecalMaterial(busDoorKey), layout, { w: 4.5, h: 0.34, z: -0.05, yOffset: 0.04, xPad: 0.006 });
+    const whiteMat = wear(c.whiteStripeMat, qReal);
+    for (const sx of [-1, 1]) {
+      for (const zOff of [-3.15, 3.05]) {
+        const wing = new Mesh(c.busWingStripeGeo, whiteMat);
+        wing.position.set(sx * (layout.doorHalfW + 0.002), layout.doorY + 0.04, zOff);
+        livGroup.add(wing);
+      }
+    }
+    // Front illuminated LED route board header proud of brow bezel
+    const hdr = new Mesh(c.decalPlaneGeo, getLiveryDecalMaterial("bus_route_board", { emissive: 0x8f5d0c, emissiveIntensity: 0.45 }));
+    hdr.name = "_var_bus_header";
+    hdr.position.set(0, layout.headerY ?? (layout.min.y + layout.height * 0.875), (layout.headerZ ?? layout.frontZ) + 0.012);
+    hdr.scale.set(1.48, 0.20, 1);
+    livGroup.add(hdr);
+    object.add(livGroup);
   } else if (variant === "delivery" && (id === "underbone" || id === "scooter")) {
-    const box = new Mesh(varCache.delivGeo, wear(varCache.delivMat));
+    const isOrange = livery === "courier_orange" || String(o.paint || "").toLowerCase() === "#d4691c";
+    const box = new Mesh(c.delivGeo, wear(isOrange ? c.delivOrangeMat : c.delivMat, qReal));
     box.name = "_var_delivery"; box.position.set(0, 0.96, -0.58); box.castShadow = true;
-    const lid = new Mesh(varCache.lidGeo, wear(varCache.lidMat));
+    const lid = new Mesh(c.lidGeo, wear(c.lidMat, qReal));
     lid.position.set(0, 0.18, 0);
     box.add(lid);
+    const boxDecalMat = getLiveryDecalMaterial(isOrange ? "delivery_orange_box" : "delivery_green_box");
+    for (const sx of [-1, 1]) {
+      const sd = new Mesh(c.decalPlaneGeo, boxDecalMat);
+      sd.position.set(sx * 0.203, 0, 0);
+      sd.rotation.y = (sx * Math.PI) / 2;
+      sd.scale.set(0.36, 0.24, 1);
+      box.add(sd);
+    }
     object.add(box);
   } else if (variant === "police" && (id === "sedan" || id === "suv")) {
-    const y = id === "suv" ? 1.80 : 1.53;
-    const g = new Group(); g.name = "_var_police"; g.position.set(0, y, 0.12);
-    const l = new Mesh(varCache.barGeo, wear(varCache.barR)); l.position.x = -0.17;
-    const r = new Mesh(varCache.barGeo, wear(varCache.barB)); r.position.x = 0.17;
-    g.add(l, r);
+    const y = layout.roofY + 0.045;
+    const g = new Group(); g.name = "_var_police";
+    const bar = new Group(); bar.position.set(0, y, 0.12);
+    const l = new Mesh(c.barGeo, wear(c.barR, qReal)); l.position.x = -0.17;
+    const r = new Mesh(c.barGeo, wear(c.barB, qReal)); r.position.x = 0.17;
+    bar.add(l, r);
+    g.add(bar);
+    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("police_door"), layout, { w: 1.34, h: 0.20, z: -0.05 });
     object.add(g);
   } else if (variant === "police_moto" && (id === "underbone" || id === "scooter")) {
     const g = new Group(); g.name = "_var_police";
-    const mast = new Mesh(varCache.motoMastGeo, wear(varCache.motoMastMat));
+    const mast = new Mesh(c.motoMastGeo, wear(c.motoMastMat, qReal));
     mast.position.set(0, 0.92, -0.74); mast.castShadow = true;
-    const l = new Mesh(varCache.motoBarGeo, wear(varCache.barR));
+    const l = new Mesh(c.motoBarGeo, wear(c.barR, qReal));
     l.position.set(-0.075, 1.12, -0.74);
-    const r = new Mesh(varCache.motoBarGeo, wear(varCache.barB));
+    const r = new Mesh(c.motoBarGeo, wear(c.barB, qReal));
     r.position.set(0.075, 1.12, -0.74);
-    const fl = new Mesh(varCache.motoFrontGeo, wear(varCache.barR));
-    fl.position.set(-0.09, 0.78, 0.56);
-    const fr = new Mesh(varCache.motoFrontGeo, wear(varCache.barB));
-    fr.position.set(0.09, 0.78, 0.56);
+    const fl = new Mesh(c.motoFrontGeo, wear(c.barR, qReal));
+    fl.position.set(-0.09, 0.78, (layout.frontZ || 0.56) + 0.005);
+    const fr = new Mesh(c.motoFrontGeo, wear(c.barB, qReal));
+    fr.position.set(0.09, 0.78, (layout.frontZ || 0.56) + 0.005);
     g.add(mast, l, r, fl, fr);
     object.add(g);
   } else if (variant === "ambulance") {
-    const y = id === "suv" ? 1.82 : 1.56;
+    const y = layout.roofY + 0.048;
     const g = new Group(); g.name = "_var_ambulance";
-    const barL = new Mesh(varCache.barGeo, wear(varCache.barR)); barL.position.set(-0.18, y, 0.26);
-    const barR = new Mesh(varCache.barGeo, wear(varCache.barB)); barR.position.set(0.18, y, 0.26);
-    const ch = new Mesh(varCache.ambCrossHGeo, wear(varCache.ambRedMat)); ch.position.set(0, y - 0.03, -0.35);
-    const cv = new Mesh(varCache.ambCrossVGeo, wear(varCache.ambRedMat)); cv.position.set(0, y - 0.03, -0.35);
-    const sL = new Mesh(varCache.ambSideGeo, wear(varCache.ambRedMat)); sL.position.set(0.88, 0.72, -0.1);
-    const sR = new Mesh(varCache.ambSideGeo, wear(varCache.ambRedMat)); sR.position.set(-0.88, 0.72, -0.1);
-    g.add(barL, barR, ch, cv, sL, sR);
+    const barL = new Mesh(c.barGeo, wear(c.barR, qReal)); barL.position.set(-0.18, y, 0.26);
+    const barR = new Mesh(c.barGeo, wear(c.barB, qReal)); barR.position.set(0.18, y, 0.26);
+    const ch = new Mesh(c.ambCrossHGeo, wear(c.ambRedMat, qReal)); ch.position.set(0, y - 0.025, -0.35);
+    const cv = new Mesh(c.ambCrossVGeo, wear(c.ambRedMat, qReal)); cv.position.set(0, y - 0.025, -0.35);
+    g.add(barL, barR, ch, cv);
+    addDoorDecals(g, c.decalPlaneGeo, getLiveryDecalMaterial("ambulance_door"), layout, { w: 1.34, h: 0.21, z: -0.05 });
     object.add(g);
   }
 }
@@ -1114,7 +1316,7 @@ export function vehicle(id, o = {}) {
     if (n.userData.tint?.includes(1)) n.geometry = painted(n.geometry, paint, null);
     n.material = /_glass$/.test(n.name) ? gw : L.veh;
   });
-  attachVehicleVariant(object, id, o.variant);
+  attachVehicleVariant(object, id, o.variant, o);
   const isPolice = o.variant === "police" || o.variant === "police_moto" || o.variant === "ambulance";
   let beaconActive = !!o.beacon, beaconTime = o.beaconPhase || 0;
   const syncBeacon = () => {
@@ -1131,6 +1333,12 @@ export function vehicle(id, o = {}) {
   const pedalL = crank ? get("pedal_L") : null, pedalR = crank ? get("pedal_R") : null;
   let crankSpin = 0;
   object.userData.pedals = crank && pedalL && pedalR ? { crank, L: pedalL, R: pedalR } : null;
+  object.userData.controls = {
+    steer: steer || null,
+    steering: steering || null,
+    steerRestQ: steer ? steer.quaternion.clone() : null,
+    steeringRestQ: steering ? steering.quaternion.clone() : null,
+  };
   const wheels = spec.wheels.map((w) => {
     const node = get(w.node);
     node.rotation.order = "YXZ";
@@ -1138,7 +1346,10 @@ export function vehicle(id, o = {}) {
   });
   const seats = {};
   for (const k in spec.anchors) seats[k] = get(k);
+  // HOOK: veh_lights
   const setLights = attachVehLights(object, id, spec);
+  let plateInfo = o.plateSpec ? attachVehiclePlates(object, id, o.plateSpec, { variant: o.variant, frontBadge: o.frontBadge }) : null;
+  let badgeInfo = attachVehicleBadges(object, id, { modelSpec: o.modelSpec, variant: o.variant, livery: o.livery });
   const v = {
     object, spec, wheels, steer, steering, crank, pedalL, pedalR, seats, watercraft: !!spec.watercraft,
     setBeacon(on = true, t = null) {
@@ -1147,6 +1358,20 @@ export function vehicle(id, o = {}) {
       return syncBeacon();
     },
     setLights,
+    setPlate(plateSpec, pOpts = {}) {
+      plateInfo = attachVehiclePlates(object, id, plateSpec, { variant: o.variant, frontBadge: o.frontBadge, ...pOpts });
+      return plateInfo;
+    },
+    setBadges(bOpts = {}) {
+      badgeInfo = attachVehicleBadges(object, id, { modelSpec: o.modelSpec, variant: o.variant, livery: o.livery, ...bOpts });
+      return badgeInfo;
+    },
+    setLivery(variant = o.variant, livery = o.livery, liveryPaint = o.paint ?? paint, modelSpec = o.modelSpec) {
+      attachVehicleVariant(object, id, variant, { ...o, variant, livery, paint: liveryPaint, modelSpec });
+      badgeInfo = attachVehicleBadges(object, id, { modelSpec, variant, livery });
+    },
+    get plate() { return plateInfo?.spec || null; },
+    get badge() { return badgeInfo?.brand || null; },
     pedalWorld(outL, outR) {
       if (!crank || !pedalL || !pedalR) return false;
       object.updateMatrixWorld(true);
@@ -1181,12 +1406,12 @@ export function vehicle(id, o = {}) {
 }
 
 /** Put a character on a vehicle seat ("seat" = the rider / driver, "seat2" = the passenger) and play its pose. */
-export function mount(c, v, seat = "seat") {
+export function mount(c, v, seat = "seat", fade = 0.2) {
   const s = v.seats[seat];
   if (!s) throw new Error(`${v.spec.id || "vehicle"} has no ${seat}`);
   s.add(c.object);
   c.object.position.set(0, 0, 0); c.object.quaternion.identity();
-  c.play(v.spec.seats[seat], 0.2);
+  c.play(v.spec.seats[seat], fade);
 }
 
 /** Take a character off (it keeps its world position under `parent`) and stand it up immediately on ground. */
@@ -1194,7 +1419,9 @@ export function dismount(c, parent) {
   if (c.undo) { for (const [o, q, y] of c.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } c.undo = null; }
   if (c.layer?.s) { c.layer.s.footDownW = 0; c.layer.s.pedalW = 0; c.layer.s.standW = 0; c.layer.s.steerA = 0; }
   parent.attach(c.object);
-  const yaw = c.object.rotation.y;
+  _eTmp.setFromQuaternion(c.object.quaternion, "YXZ");
+  const yaw = _eTmp.y;
+  c.object.rotation.order = "XYZ";
   c.object.rotation.set(0, yaw, 0);
   c.play("idle", 0);
   c.mixer.update(0);
@@ -1260,13 +1487,14 @@ export function bakePose(id, name, t = 0, lod = 1) {
 let crowdMat = null, crowdSkinMat = null, crowdDepthMat = null;
 const POSE_W = 256; // 41 bones × 4 RGBA texels = 164 ≤ 256
 let poseTex = null, poseData = null, poseCap = 0, poseCount = 0;
-const poseCache = new Map(), skinGeos = new Map();
+const poseCache = new Map(), bodyPoseCache = new Map(), skinGeos = new Map();
 const dummyPoseTex = new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType);
 dummyPoseTex.magFilter = dummyPoseTex.minFilter = NearestFilter;
 dummyPoseTex.generateMipmaps = false;
 dummyPoseTex.needsUpdate = true;
 const POSE_U = { tPose: { value: dummyPoseTex } };
 const _bm = new Matrix4(), _bmi = new Matrix4(), _pm = new Matrix4();
+const _pPos = new Vector3(), _pSc = new Vector3();
 
 function ensurePoseRow() {
   if (!poseTex) {
@@ -1291,32 +1519,65 @@ function ensurePoseRow() {
   return poseCount++;
 }
 
-/** Pose bone matrices stored once in poseTex + only the ~1-2 active prop bone transforms evaluated on CPU. */
+/** Pose bone matrices stored once in poseTex per (body, clip, t) + prop transforms evaluated from cached bone matrices. */
 function poseOf(id, name, t = 0) {
   name = clipFor(id, name);
   const key = `${id}|${name}|${t.toFixed(3)}`;
   let entry = poseCache.get(key);
   if (entry) return entry;
-  const c = new Character(id, { lod: 1 });
-  c.paints(null, null, null);
-  c.play(name, 0); c.mixer.setTime(t);
-  c.object.scale.setScalar(1);
-  c.object.updateMatrixWorld(true);
-  const m = c.mesh, sk = m.skeleton, row = ensurePoseRow(), base = row * POSE_W * 4;
-  _bmi.copy(m.bindMatrixInverse);
-  for (let j = 0; j < sk.bones.length; j++) {
-    _bm.multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
-    _bm.premultiply(_bmi).multiply(m.bindMatrix);
-    _bm.toArray(poseData, base + j * 16);
+  const s = L.m.characters[id];
+  const bKey = `${s.body}|${name}|${t.toFixed(3)}`;
+  let bp = bodyPoseCache.get(bKey);
+  if (!bp) {
+    const c = new Character(id, { lod: 1 });
+    c.paints(null, null, null);
+    c.play(name, 0); c.mixer.setTime(t);
+    c.object.scale.setScalar(1);
+    c.object.updateMatrixWorld(true);
+    const m = c.mesh, sk = m.skeleton, row = ensurePoseRow(), base = row * POSE_W * 4;
+    _bmi.copy(m.bindMatrixInverse);
+    for (let j = 0; j < sk.bones.length; j++) {
+      _bm.multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
+      _bm.premultiply(_bmi).multiply(m.bindMatrix);
+      _bm.toArray(poseData, base + j * 16);
+    }
+    poseTex.needsUpdate = true;
+    const bones = new Map();
+    for (const p of Object.values(L.m.props || {})) {
+      if (p?.bone && !bones.has(p.bone)) {
+        const bo = c.object.getObjectByName(p.bone);
+        if (bo) bones.set(p.bone, bo.matrixWorld.clone());
+      }
+    }
+    c.dispose();
+    bp = { row, bones };
+    bodyPoseCache.set(bKey, bp);
   }
-  poseTex.needsUpdate = true;
+  const cSpec = name ? L.m.clips[name] : {};
+  const specProps = (s.props || []).filter((p) => !isGlassesProp(p));
+  const want = new Set([...(cSpec?.props || []), ...(cSpec?.keepProps ? specProps : [])]);
+  if (s.hat) want.add(s.hat);
+  const specGlasses = specGlassesOf(s);
+  if (specGlasses) want.add(specGlasses);
   const props = [];
-  for (const [pid, o] of c.propObjs) {
-    if (!o.visible) continue;
-    props.push([pid, o.matrixWorld.clone(), o.geometry.index.count > 900]);
+  for (const pid of want) {
+    const tObj = L.props.get(pid), pMeta = L.m.props?.[pid];
+    if (!tObj || !pMeta) continue;
+    const boneW = bp.bones.get(pMeta.bone);
+    if (!boneW) continue;
+    _pPos.copy(tObj.position);
+    _pSc.copy(tObj.scale);
+    if (pMeta.bone === "head") {
+      const [dy, hs, dz = 0] = s.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
+      const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
+      _pSc.multiplyScalar(hs); _pPos.multiplyScalar(hs);
+      _pPos.y += top + dy - top * hs;
+      _pPos.z += zref + dz - zref * hs;
+    }
+    _pm.compose(_pPos, tObj.quaternion, _pSc).premultiply(boneW);
+    props.push([pid, _pm.clone(), tObj.geometry.index.count > 900]);
   }
-  c.dispose();
-  entry = { row, props };
+  entry = { row: bp.row, props };
   poseCache.set(key, entry);
   return entry;
 }
@@ -1325,17 +1586,17 @@ function skinBatchGeo(id, lod) {
   const key = `${id}|${lod}`;
   let g = skinGeos.get(key);
   if (g) return g;
-  const tpl = (lod === 2 ? L.lod2 : L.lod1).get(id), src = tpl.children.find((n) => n.isSkinnedMesh).geometry;
+  const src = (lod === 2 ? L.lod2 : L.lod1).get(id).mesh.geometry;
   g = new BufferGeometry();
   for (const k of ["position", "normal", "color", "skinIndex", "skinWeight", "uv"]) if (src.attributes[k]) g.setAttribute(k, src.attributes[k]);
-  const nv = src.attributes.position.count, tag = new Float32Array(nv * 3);
+  const nv = src.attributes.position.count, tag = new Uint8Array(nv * 3);
   const aT = src.attributes.tint, aM = src.attributes.mat, aF = src.attributes._fab;
   for (let i = 0; i < nv; i++) {
     tag[i * 3] = aT ? aT.getX(i) : 0;
     tag[i * 3 + 1] = aM ? aM.getX(i) : 4;
     tag[i * 3 + 2] = aF ? aF.getX(i) : 0;
   }
-  g.setAttribute("aTag", new BufferAttribute(tag, 3));
+  g.setAttribute("aTag", new BufferAttribute(tag, 3, false));
   g.setIndex(src.index);
   g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
   skinGeos.set(key, g);
@@ -1434,7 +1695,7 @@ const DIRS = 8, IFR = 4; // 8 directions × (4 walk frames + 1 standing) per cha
 export class Impostors {
   constructor(renderer, o = {}) {
     const [cw, ch] = o.cell || [48, 96], cols = 32, rows = 16;
-    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0, queue: [], pending: false });
+    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0, queue: [], pending: false, _lastMs: 0, _started: false });
     const W = cw * cols, H = ch * rows;
     this.rt = new WebGLRenderTarget(W, H); this.mk = new WebGLRenderTarget(W, H);
     this.scene = new Scene();
@@ -1501,17 +1762,34 @@ export class Impostors {
     if (this.pending || !this.queue.length) return;
     this.pending = true;
     const ric = globalThis.requestIdleCallback;
-    const run = (dl) => { this.pending = false; this.pump(dl ? Math.min(4, dl.timeRemaining()) : 4); this.schedule(); };
-    if (ric) ric(run, { timeout: 500 }); else setTimeout(() => run(null), 16);
+    const run = (dl) => {
+      this.pending = false;
+      this.pump(dl ? Math.min(4, dl.timeRemaining()) : 4);
+      this.schedule();
+    };
+    if (!this._started) {
+      this._started = true;
+      setTimeout(() => (ric ? ric(run, { timeout: 500 }) : setTimeout(() => run(null), 16)), 1200);
+    } else if (this._lastMs > 40) {
+      setTimeout(() => { this.pending = false; this.schedule(); }, L?.quality === "clean" ? 250 : 120);
+      this._lastMs = 0;
+    } else if (ric) {
+      ric(run, { timeout: 500 });
+    } else {
+      setTimeout(() => run(null), 16);
+    }
   }
 
   /** Render queued cells (one pose × 8 directions per step) for up to `ms` milliseconds. */
   pump(ms = 4) {
     const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < ms) {
+    while (this.queue.length) {
+      const p0 = performance.now();
       const q = this.queue[0];
       this.renderPose(q.id, q.s, q.f, q.pass);
+      this._lastMs = performance.now() - p0;
       if (++q.f > IFR) { q.f = 0; if (++q.pass > 1) { this.queue.shift(); this.slots.set(q.id, q.s); } }
+      if (performance.now() - t0 >= ms) break;
     }
   }
 
@@ -1530,7 +1808,10 @@ export class Impostors {
         if (!pass && g0.attributes.uv && g0.attributes.mat && g0.attributes._fab) {
           g.setAttribute("uv", g0.attributes.uv); g.setAttribute("mat", g0.attributes.mat); g.setAttribute("_fab", g0.attributes._fab);
         }
-        const t = g0.attributes.tint.array, base = g0.attributes.color.array, c3 = new Float32Array(t.length * 3);
+        const t = g0.attributes.tint.array, base = g0.attributes.color.array, need = t.length * 3;
+        if (!this._c3 || this._c3.length < need) this._c3 = new Float32Array(need);
+        const c3 = this._c3.subarray(0, need);
+        if (pass) c3.fill(0);
         for (let i = 0; i < t.length; i++) {
           if (pass) { if (t[i] > 0.5) c3[i * 3 + Math.round(t[i]) - 1] = 1; }
           else for (let k = 0; k < 3; k++) c3[i * 3 + k] = base[i * 3 + k];
@@ -1582,7 +1863,13 @@ export class Impostors {
     this.mesh.parent?.add(m); this.mesh.removeFromParent(); this.mesh = m;
   }
 
-  dispose() { this.queue.length = 0; this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); this.colM?.dispose(); this.maskM?.dispose(); }
+  dispose() {
+    this.queue.length = 0;
+    this.mesh.removeFromParent();
+    free(this.rect?.array, this.pA?.array, this.pB?.array, this.pC?.array, this.mesh?.instanceMatrix?.array, this._c3);
+    this._c3 = null;
+    this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); this.colM?.dispose(); this.maskM?.dispose();
+  }
 }
 
 // --- crowds: a few animated figures near the eye, baked-pose instancing further out ------------------------------
@@ -1608,7 +1895,8 @@ export class Crowd {
   }
 
   add(m) {
-    const h = { char: "man", paints: null, skin: null, hat: undefined, living: null, priority: false, baton: false, pose: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m };
+    const ch = L.m.characters[m?.char] ? m.char : "man";
+    const h = { char: ch, paints: null, skin: null, hat: undefined, glasses: undefined, faceId: undefined, faceSet: undefined, hair: undefined, hairColor: undefined, build: undefined, living: null, priority: false, baton: false, pose: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m, char: ch };
     h.paints ||= L.m.characters[h.char].paints;
     h.skin ||= L.m.characters[h.char].skin;
     this.members.add(h);
@@ -1623,7 +1911,16 @@ export class Crowd {
     h.c.layer = null;
     h.c.setForcedProp("prop_baton", false);
     h.c.object.rotation.set(0, 0, 0);
-    h.c.setHat(L.m.characters[h.char].hat);
+    const sp = L.m.characters[h.char];
+    const specGlasses = specGlassesOf(sp);
+    h.c.setCardsAllowed(false);
+    h.c.setHatVisible(true);
+    h.c.setHat(sp.hat);
+    h.c.setGlasses(specGlasses);
+    h.c.setFace(sp.face || `face_${sp.body}`, sp.faceSet || undefined);
+    h.c.setHairColor(null);
+    h.c.setBuild(null);
+    if (sp.swap_hair) h.c.setHair(sp.hair);
     h.c.face(false);
     h.c.object.removeFromParent();
     (this.pool.get(h.char) || this.pool.set(h.char, []).get(h.char)).push(h.c);
@@ -1669,18 +1966,21 @@ export class Crowd {
   grow(b) {
     const cap = Math.max(16, b.cap * 2), old = b.mesh;
     if (b.skinned) {
+      const prevPP = b.geo.attributes.aPaintPose;
       const PP = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-      if (old) PP.array.set(b.geo.attributes.aPaintPose.array);
+      if (old && prevPP) { PP.array.set(prevPP.array); free(prevPP.array); }
       b.geo.setAttribute("aPaintPose", PP);
       for (const k of ["paintB", "paintC"]) {
+        const prev = b.geo.attributes[k];
         const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        if (old) A.array.set(b.geo.attributes[k].array);
+        if (old && prev) { A.array.set(prev.array); free(prev.array); }
         b.geo.setAttribute(k, A);
       }
     } else {
       for (const k of ["paintA", "paintB", "paintC"]) {
+        const prev = b.geo.attributes[k];
         const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        if (old) A.array.set(b.geo.attributes[k].array);
+        if (old && prev) { A.array.set(prev.array); free(prev.array); }
         b.geo.setAttribute(k, A);
       }
     }
@@ -1688,12 +1988,23 @@ export class Crowd {
     mesh.castShadow = this.o.shadows;
     if (b.skinned && this.o.shadows) mesh.customDepthMaterial = crowdDepthMaterial();
     mesh.frustumCulled = false; mesh.userData.blob = true; // (systems/blobs.js)
-    if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
+    if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); free(old.instanceMatrix?.array); old.removeFromParent(); old.dispose(); }
     this.parent.add(mesh);
     b.mesh = mesh; b.cap = cap;
   }
 
-  update(dt, eye) {
+  /** Enable or disable shadow casting on crowd batches when graphics tier changes. */
+  setShadows(on) {
+    this.o.shadows = !!on;
+    for (const b of this.batches.values()) {
+      if (!b.mesh) continue;
+      b.mesh.castShadow = this.o.shadows;
+      if (b.skinned && this.o.shadows && !b.mesh.customDepthMaterial) b.mesh.customDepthMaterial = crowdDepthMaterial();
+    }
+    for (const pb of this.propBatches.values()) if (pb.mesh) pb.mesh.castShadow = this.o.shadows;
+  }
+
+  update(dt, eye, anchor = null) {
     const { near, nearR, farR, frames } = this.o, list = [];
     for (const h of this.members) {
       const s = L.m.characters[h.char];
@@ -1707,20 +2018,31 @@ export class Crowd {
       if (name !== h.name) h.name = name;
       h.ts = ts;
       h.phase = (h.phase + (dt * ts) / c.duration) % 1;
-      h.d = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z);
+      h.dEye = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z);
+      h.d = anchor ? Math.hypot(h.x - anchor.x, h.z - anchor.z) : h.dEye;
       h.s = c.seat ? 1 : s.scale;
       list.push(h);
     }
     // near: the closest ones (a little stickier for those already animated, so the boundary does not flicker)
     // (a member's LOD0 streams in on approach, loadChar: until it is in, the member stays a LOD1 batch)
     const prio = (x) => (x.priority || x.living ? -100 : 0);
-    const cand = list
-      .filter((h) => h.d < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false)))
-      .sort((a, b) => (a.d + prio(a) - (a.c ? 2 : 0)) - (b.d + prio(b) - (b.c ? 2 : 0)));
-    const nearSet = new Set(cand.slice(0, near));
+    const inRange = list
+      .filter((h) => h.dEye < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)))
+      .sort((a, b) => (a.dEye + prio(a) - (a.c ? 2 : 0)) - (b.dEye + prio(b) - (b.c ? 2 : 0)));
+    const topNear = inRange.slice(0, near);
+    if ((this._ticks = (this._ticks || 0) + 1) > 3) {
+      for (const h of topNear) {
+        if (inFlightChars >= 2) break;
+        if (!L.chars.has(h.char) && !L.parts.has(`people-${h.char}`)) {
+          inFlightChars++;
+          loadChar(h.char).finally(() => { inFlightChars = Math.max(0, inFlightChars - 1); });
+        }
+      }
+    }
+    const nearSet = new Set(inRange.filter((h) => L.chars.has(h.char)).slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;
-    if (this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
+    if (this.o.impostors !== false && this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
     this.imp?.begin();
     for (const b of this.batches.values()) b.n = 0;
     for (const pb of this.propBatches.values()) pb.n = 0;
@@ -1728,9 +2050,34 @@ export class Crowd {
       if (nearSet.has(h)) {
         let fresh = false;
         if (!h.c) {
-          h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {});
-          h.c.paints(...h.paints, h.skin);
-          h.c.setHat(h.hat === undefined ? L.m.characters[h.char].hat : h.hat);
+          const pooled = this.pool.get(h.char)?.pop() || null;
+          const sp = L.m.characters[h.char];
+          const specGlasses = specGlassesOf(sp);
+          const opt = {
+            paints: h.paints,
+            skin: h.skin,
+            hat: h.hat,
+            glasses: h.glasses,
+            faceId: h.faceId,
+            faceSet: h.faceSet,
+            hair: h.hair,
+            hairColor: h.hairColor,
+            build: h.build,
+            cards: h.dEye < 14,
+            crowd: true,
+          };
+          if (pooled) {
+            h.c = pooled;
+            h.c.setBuild(h.build);
+            h.c.setHairColor(h.hairColor);
+            if (sp.swap_hair) h.c.setHair(h.hair === undefined ? sp.hair : h.hair);
+            h.c.setFace(h.faceId, h.faceSet);
+            h.c.setGlasses(h.glasses === undefined ? specGlasses : h.glasses);
+            h.c.paints(...h.paints, h.skin);
+            h.c.setHat(h.hat === undefined ? sp.hat : h.hat);
+          } else {
+            h.c = new Character(h.char, opt);
+          }
           h.c.name = null;
           fresh = true;
         } else if (h.hat !== undefined && h.c.hat !== (h.hat || null)) {
@@ -1739,9 +2086,11 @@ export class Crowd {
         const c = h.c;
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.ry, 0);
-        c.face(h.d < (this.o.faceR ?? 6));
+        c.face(h.dEye < (this.o.faceR ?? 6));
+        c.setCardsAllowed(h.dEye < 14);
         c.layer = h.living ? (c._npcLay ??= npcLayer(c, rig())) : null;
         if (c.layer) Object.assign(c.layer.st, { living: h.living, pose: h.pose || null, dt });
+        c.setHatVisible(!h.living?.hatOff);
         c.setForcedProp("prop_baton", !!h.baton);
         if (h.clip) {
           const a = c.play(h.name, fresh ? 0 : 0.25);
@@ -1753,13 +2102,13 @@ export class Crowd {
         }
         c.update(dt);
         this.live++;
-      } else if (h.d < farR && h.d > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, Math.min(1, (farR - h.d) / (farR * 0.1)),
+      } else if (h.d < farR && h.dEye > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, 1,
         L.m.clips[h.name].speed ? Math.floor(h.phase * IFR) % IFR : IFR, h.paints[0], h.paints[1], h.skin, eye)) {
         this.impostors++;
       } else if (h.d < farR) {
-        const lod = h.d > this.o.lod2R ? 2 : 1, fr = lod === 2 ? Math.min(4, frames) : frames;
+        const lod = h.dEye > this.o.lod2R ? 2 : 1, fr = lod === 2 ? Math.min(4, frames) : frames;
         const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * fr) % fr : 0, pt = c.speed ? (k / fr) * c.duration : 0;
-        const f = Math.min(1, (farR - h.d) / (farR * 0.1)) * h.s;
+        const f = h.s;
         _m.compose(_v.set(h.x, h.y, h.z), _q.setFromAxisAngle(_up, h.ry), _s.set(f, f, f));
         if (this.gpuSkin) {
           const pose = poseOf(h.char, h.name, pt), b = this.skinBatch(h.char, lod);
@@ -1809,11 +2158,30 @@ export class Crowd {
     crowds.delete(this);
     for (const h of this.members) this.release(h);
     for (const cs of this.pool.values()) for (const c of cs) c.dispose();
-    for (const b of this.batches.values()) { b.mesh?.removeFromParent(); b.mesh?.dispose(); if (!b.skinned) b.geo.dispose(); else { for (const k of ["aPaintPose", "paintB", "paintC"]) b.geo.deleteAttribute(k); } }
-    for (const pb of this.propBatches.values()) { pb.mesh?.removeFromParent(); pb.mesh?.dispose(); }
+    for (const b of this.batches.values()) {
+      b.mesh?.removeFromParent();
+      free(b.mesh?.instanceMatrix?.array, b.mesh?.instanceColor?.array);
+      b.mesh?.dispose();
+      if (!b.skinned) {
+        free(b.geo.attributes.paintA?.array, b.geo.attributes.paintB?.array, b.geo.attributes.paintC?.array);
+        b.geo.dispose();
+      } else {
+        free(b.geo.attributes.aPaintPose?.array, b.geo.attributes.paintB?.array, b.geo.attributes.paintC?.array);
+        for (const k of Object.keys(b.geo.attributes)) {
+          if (k !== "aPaintPose" && k !== "paintB" && k !== "paintC") b.geo.deleteAttribute(k);
+        }
+        b.geo.setIndex(null);
+        b.geo.dispose();
+      }
+    }
+    for (const pb of this.propBatches.values()) {
+      pb.mesh?.removeFromParent();
+      free(pb.mesh?.instanceMatrix?.array);
+      pb.mesh?.dispose();
+    }
     this.imp?.dispose(); this.imp = null;
     this.members.clear(); this.pool.clear(); this.batches.clear(); this.propBatches.clear();
   }
 }
 export const liveChars = () => live;
-const _q = new Quaternion(), _s = new Vector3(), _up = new Vector3(0, 1, 0);
+const _q = new Quaternion(), _s = new Vector3(), _up = new Vector3(0, 1, 0), _eTmp = new Euler(0, 0, 0, "YXZ");

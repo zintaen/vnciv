@@ -17,7 +17,7 @@ export function readPref(v) {
 }
 
 // software rasterisers and GPUs too slow for the real look at a city's scale (renderer strings, case-insensitive)
-const SOFT = /swiftshader|llvmpipe|softpipe|microsoft basic|software|mesa offscreen/i;
+const SOFT = /swiftshader|llvmpipe|lavapipe|softpipe|swrast|warp|microsoft basic|software|mesa offscreen/i;
 const WEAK = /mali-[24t]|mali-g(31|51|52|57|68)\b|adreno \(tm\) ?[2-5]\d\d|adreno [2-5]\d\d|powervr|sgx|videocore|intel\(r\) (hd|uhd) graphics( [1-6]\d\d)?\b|gma/i;
 
 export const isSoftwareGpu = (gpu = "") => SOFT.test(gpu);

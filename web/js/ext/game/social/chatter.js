@@ -117,11 +117,101 @@ export const CHATTER = Object.freeze({
     central: ["Vươn vai hít thở sâu, sáng sớm khỏe khoắn quá!", "Một hai ba bốn, tập đều tay cho gân cốt dẻo dai!"],
     south: ["Sáng sớm tập vài động tác cho sung sức cả ngày!", "Vươn vai hít thở, sáng nay trời đẹp quá chừng!"],
   },
+  morning_jogger: {
+    north: ["Chạy đủ năm vòng hồ rồi đi làm bát phở nóng nào!", "Sáng sớm chạy bộ quanh phố thích thật đấy!"],
+    central: ["Chạy bộ dọc bờ sông đón gió sớm mát rười rượi!", "Giữ nhịp thở đều, sáng ni chạy thêm hai cây số nữa!"],
+    south: ["Chạy bộ buổi sáng xong làm ly cà phê sữa đá là hết bài!", "Tập chạy cho khỏe người, mai mốt đi phượt xuyên Việt!"],
+  },
+  sanitation_work: {
+    north: ["Quét dọn sớm cho đường phố sạch đẹp nào bà con ơi!", "Thu gom gọn gàng, mọi người bỏ rác đúng nơi quy định nhé!"],
+    central: ["Quét sạch tuyến phố trước giờ cao điểm cho thoáng đãng!", "Giữ vệ sinh chung để xóm phố mình luôn xanh sạch đẹp nghe!"],
+    south: ["Dọn sạch đường sá từ tinh mơ cho bà con đi làm mát mẻ!", "Thu gom xong xe rác là phố phường sạch bóng liền nè!"],
+  },
+  coffee_barista: {
+    north: ["Cà phê trứng, nâu đá phin truyền thống mới pha đây ạ!", "Mời bác ghé quán làm ly bạc xỉu thơm lừng buổi sáng!"],
+    central: ["Cà phê muối đậm đà mới ra lò đây cô bác ơi!", "Mời bạn ngồi ghế gỗ nhâm nhi ly cà phê sáng nghe!"],
+    south: ["Cà phê sữa đá Sài Gòn đậm vị, mang đi hay ngồi lại ạ?", "Trà đào cam sả mát lạnh mới pha xong luôn nè bạn ơi!"],
+  },
+  office_commute: {
+    north: ["Sắp tới giờ chấm công rồi, đi nhanh kẻo lỡ họp đầu tuần!", "Tranh thủ mua hộp xôi rồi lên văn phòng đúng giờ nào!"],
+    central: ["Hôm nay lịch họp kín mít, phải tới công ty sớm chút mới kịp!", "Đi làm sớm xíu cho đỡ kẹt xe ngã tư nè!"],
+    south: ["Mua ly cà phê mang theo rồi vô văn phòng chạy báo cáo liền!", "Sáng nay họp giao ban sớm, tranh thủ đi nhanh thôi bạn ơi!"],
+  },
+  tech_engineer: {
+    north: ["Lên công trường kiểm tra tiến độ sớm cho đỡ nắng!", "Code chạy thông rồi, ra làm cốc trà đá thư giãn tí thôi!"],
+    central: ["Đo đạc xong bản vẽ kỹ thuật rồi mình ghé quán ăn trưa nghe!", "Sửa xong lỗi hệ thống là nhẹ cả người luôn anh em ơi!"],
+    south: ["Đội mũ bảo hộ vô công trình kiểm tra an toàn kỹ thuật nha!", "Xong bản thiết kế với deploy mượt mà rồi, đi ăn trưa thôi!"],
+  },
+  student_teacher: {
+    north: ["Các em nhớ qua đường đúng vạch kẻ và đội mũ bảo hiểm nhé!", "Sắp vào tiết đầu rồi, tớ chạy nhanh sang giảng đường đây!"],
+    central: ["Thầy cô và học trò chúc nhau một ngày dạy tốt học tốt nghe!", "Tan tiết rồi, tụi mình ghé tiệm sách trước khi về đi!"],
+    south: ["Đi học đúng giờ nha các bạn ơi, sắp đánh trống vô lớp rồi!", "Cô giáo dặn ôn kỹ bài kiểm tra cuối tuần đó nghe!"],
+  },
+  traffic_police: {
+    north: ["Đội mũ bảo hiểm cài quai đúng quy định, đi đúng làn nhé bà con!", "Chú ý giảm tốc độ khi qua nút giao có đèn tín hiệu!"],
+    central: ["Bà con đi đúng phần đường làn đường để tránh ùn tắc nghe!", "Chấp hành tín hiệu giao thông vì an toàn của chính mình!"],
+    south: ["Tấp gọn vô lề khi dừng đèn đỏ, không vượt ẩu nha cô bác!", "Nhường đường cho người đi bộ qua vạch sơn trắng nhé mọi người!"],
+  },
+  firefighter_duty: {
+    north: ["Kiểm tra bình chữa cháy và lối thoát hiểm thường xuyên nhé bà con!", "Xe trực 114 luôn sẵn sàng ứng cứu 24/7!"],
+    central: ["Cẩn thận nguồn điện, bếp gas khi ra khỏi nhà nghe mọi người!", "Tổ phòng cháy chữa cháy đi kiểm tra an toàn khu dân cư đây!"],
+    south: ["Giữ hẻm thông thoáng để xe cứu hỏa dễ dàng tiếp cận khi cần nha!", "Chúc bà con một ngày bình an, phòng cháy hơn chữa cháy!"],
+  },
+  nurse_medical: {
+    north: ["Trời nắng nóng nhớ uống đủ nước và giữ gìn sức khỏe nhé bác!", "Phòng khám 115 luôn trực cấp cứu và tư vấn sức khỏe cho bà con!"],
+    central: ["Đo huyết áp định kỳ và giữ ấm khi trời trở gió nghe cô bác!", "Đội y tế lưu động sẵn sàng hỗ trợ bà con mọi lúc!"],
+    south: ["Bác sĩ y tá dặn nhớ ăn uống điều độ, đừng bỏ bữa sáng nha!", "Có dấu hiệu mệt mỏi cứ ghé trạm y tế 115 kiểm tra liền nhé!"],
+  },
+  chef_kitchen: {
+    north: ["Nồi nước dùng ninh xương từ năm giờ sáng thơm nức cả phố!", "Bếp mới ra mẻ bánh nóng giòn rụm mời thực khách ạ!"],
+    central: ["Mẻ bún bò mới nấu thơm lừng sả ruốc, mời cô bác thưởng thức!", "Đầu bếp chuẩn bị nguyên liệu tươi rói cho bữa trưa nay rồi!"],
+    south: ["Lửa bếp đỏ rực, món ngon nóng hổi sắp dọn ra bàn liền đây!", "Nước lèo ngọt thanh hầm từ xương ống, ăn một tô là ghiền liền!"],
+  },
+  tour_guide_walk: {
+    north: ["Mời cả đoàn mình đi chậm ngắm kiến trúc khu phố cổ ngàn năm!", "Phía trước là di tích lịch sử nổi tiếng, mọi người chuẩn bị chụp ảnh nhé!"],
+    central: ["Giới thiệu với quý khách nét đẹp cố đô trầm mặc bên dòng sông thơ mộng!", "Đoàn mình dừng chân nghe thuyết minh về ẩm thực địa phương nhé!"],
+    south: ["Chào mừng quý khách tham quan nhịp sống sôi động phương Nam!", "Chú ý giữ tư trang khi đi qua khu chợ sầm uất nha cả nhà ơi!"],
+  },
+  shipper_delivery: {
+    north: ["Alo anh ơi em giao đơn hỏa tốc tới trước cổng rồi ạ!", "Chạy nốt mấy đơn chiều rồi nghỉ tay uống cốc trà đá!"],
+    central: ["Đơn hàng giao nhanh tới liền đây chị ơi, nhận giúp em nghe!", "Tranh thủ giao xong trước giờ kẹt xe cho kịp đánh giá năm sao!"],
+    south: ["Shiper tới giao hàng nóng hổi đây ạ, mở cửa giùm em nha!", "Chạy giao hàng khắp phường mà thuộc từng con hẻm luôn rồi!"],
+  },
 });
+
+const ROLE_CHATTER_MAP = Object.freeze({
+  van_dong_vien: "morning_jogger",
+  lao_cong: "sanitation_work",
+  pha_che: "coffee_barista",
+  van_phong: "office_commute",
+  tai_chinh: "office_commute",
+  ky_su: "tech_engineer",
+  cong_nghe: "tech_engineer",
+  tho_dien: "tech_engineer",
+  hoc_sinh: "student_teacher",
+  sinh_vien: "student_teacher",
+  giao_vien: "student_teacher",
+  csgt: "traffic_police",
+  cong_an: "traffic_police",
+  linh_cuu_hoa: "firefighter_duty",
+  y_te: "nurse_medical",
+  dau_bep: "chef_kitchen",
+  huong_dan_vien: "tour_guide_walk",
+  du_khach: "tour_guide_walk",
+  shipper: "shipper_delivery",
+  tra_da: "vendor_invite",
+  hang_rong: "vendor_invite",
+});
+
+/** Return the authentic CHATTER key for a social role, falling back to `"greet_friendly"`. */
+export function roleChatterKey(role) {
+  return ROLE_CHATTER_MAP[role] || "greet_friendly";
+}
 
 /** Pick a fitting Vietnamese chatter string by situation key, profile region, and seed integer. */
 export function pickChatter(kind, profile = {}, seed = 0) {
-  const bucket = CHATTER[kind];
+  const resolvedKind = kind === "ambient_role" ? roleChatterKey(profile?.role) : kind;
+  const bucket = CHATTER[resolvedKind] || CHATTER[kind];
   if (!bucket) return "";
   const reg = profile?.region && bucket[profile.region] ? profile.region : "north";
   const lines = bucket[reg];

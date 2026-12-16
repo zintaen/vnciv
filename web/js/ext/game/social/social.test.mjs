@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FIELDS, makePersona } from "../npc/persona.js";
-import { ROLES, deriveSocialProfile, desiredSchedule } from "./traits.js";
+import { ROLES, JOB_ROLE_MAP, deriveSocialProfile, desiredSchedule } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
-import { pickChatter } from "./chatter.js";
+import { CHATTER, pickChatter, roleChatterKey } from "./chatter.js";
 import {
   MELEE_MOVES, BATON_MOVE, GETUP_MS, createVitals, canMelee, startMelee, applyDamage, reviveAtHospital, healAtStall,
   stepVitals, createRagdollBody, stepRagdollSlide,
@@ -365,7 +365,7 @@ test("PR 0 behavior & combat upgrades: getup phase, windup telegraph/cancel, uni
   assert.ok(cops.length >= 2, "dispatches dedicated dynamic officers");
   for (const c of cops) {
     assert.equal(c.dynamic, true);
-    assert.ok(c.char === "police" || c.char === "guard", `expected uniformed char, got ${c.char}`);
+    assert.ok(c.char === "police" || c.char === "guard" || c.char === "csgt", `expected uniformed char, got ${c.char}`);
   }
 
   // 4. registerEjectedDriver spawns dynamic knocked-down NPC
@@ -482,4 +482,37 @@ test("B5 hospital revival clears wanted stars & pursuit; enclosed car blocks dir
   assert.ok(evRetry.some((e) => e.type === "npc_pull_car_start"));
   const evYank = stepSocialWorld(wCar, pCar, 0.1, 3800);
   assert.ok(evYank.some((e) => e.type === "player_yanked_from_car" && e.npcId === "f_car"), "completes door yank after 720ms");
+});
+
+test("Round 3-v2: expanded Vietnamese societal ROLES, JOB_ROLE_MAP, schedules, and 3-region profession chatter", () => {
+  assert.ok(ROLES.length >= 28, `expanded ROLES count (${ROLES.length})`);
+  for (const job of ["pupil", "student", "homemaker", "retired", "factory", "office", "trader", "teacher", "doctor", "fisher", "farmer", "worker"]) {
+    assert.ok(Array.isArray(JOB_ROLE_MAP[job]) && JOB_ROLE_MAP[job].length >= 1, `JOB_ROLE_MAP covers NSO job ${job}`);
+  }
+  assert.equal(deriveSocialProfile("t_csgt", { region: "north", roleOverride: "csgt" }).isOfficer, true);
+
+  // Morning & daytime profession schedules
+  assert.equal(desiredSchedule({ role: "van_dong_vien", traits: { friendliness: 0.5 } }, 6.2, {}).activity, "morning_exercise");
+  assert.equal(desiredSchedule({ role: "lao_cong", traits: { friendliness: 0.5 } }, 6.0, {}).activity, "morning_sweep");
+  assert.equal(desiredSchedule({ role: "pha_che", traits: { friendliness: 0.5 } }, 6.5, {}).activity, "vend_stall");
+  assert.equal(desiredSchedule({ role: "giao_vien", traits: { friendliness: 0.5 } }, 9.0, {}).activity, "school");
+  assert.equal(desiredSchedule({ role: "sinh_vien", traits: { friendliness: 0.5 } }, 9.5, {}).activity, "school");
+  assert.equal(desiredSchedule({ role: "ky_su", traits: { friendliness: 0.5 } }, 10.0, {}).activity, "work_commute");
+  assert.equal(desiredSchedule({ role: "cong_nghe", traits: { friendliness: 0.5 } }, 10.0, {}).activity, "work_commute");
+  assert.equal(desiredSchedule({ role: "csgt", isOfficer: true, traits: { friendliness: 0.5 } }, 10.0, {}).activity, "patrol");
+  assert.equal(desiredSchedule({ role: "linh_cuu_hoa", traits: { friendliness: 0.5 } }, 10.0, {}).activity, "patrol");
+  assert.equal(desiredSchedule({ role: "y_te", traits: { friendliness: 0.5 } }, 10.0, {}).activity, "clinic_duty");
+  assert.equal(desiredSchedule({ role: "huong_dan_vien", traits: { friendliness: 0.5 } }, 10.0, {}).activity, "sightseeing");
+  assert.equal(desiredSchedule({ role: "shipper", traits: { friendliness: 0.5 } }, 10.0, {}).activity, "deliver_orders");
+
+  // 3-region chatter coverage for all new roles
+  const expectedRoles = ["van_dong_vien", "lao_cong", "pha_che", "van_phong", "ky_su", "cong_nghe", "sinh_vien", "giao_vien", "csgt", "linh_cuu_hoa", "y_te", "dau_bep", "huong_dan_vien", "shipper"];
+  for (const role of expectedRoles) {
+    const k = roleChatterKey(role);
+    assert.ok(CHATTER[k], `chatter bucket ${k} exists for ${role}`);
+    for (const region of ["north", "central", "south"]) {
+      const line = pickChatter("ambient_role", { role, region }, 1);
+      assert.ok(line.length > 8, `${role}/${region} chatter non-empty`);
+    }
+  }
 });

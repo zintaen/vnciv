@@ -3,6 +3,8 @@
 // while adding CyberSkill dashboard views, single-model GLB upgrade, LOD/lighting/animation inspection,
 // CDN sync tracking, local backups, and background pipeline job polling.
 import { createViewer } from "./assets_viewer.js";
+import { initVehiclesStudio } from "./assets_vehicles.js";
+import { initPeopleStudio } from "./assets_people.js";
 import {
   DOM_VI,
   DOM_TONE,
@@ -48,6 +50,21 @@ const postJ = async (u, body) => {
 };
 
 const viewer = createViewer();
+const vehiclesStudio = initVehiclesStudio({
+  viewer,
+  getOverview: () => S.ov,
+  refreshOverview: async () => {
+    await refreshOverview();
+    return S.ov;
+  },
+  sandbox: SAND,
+});
+const peopleStudio = initPeopleStudio({
+  viewer,
+  getChars: () => S.chars,
+  getOverview: () => S.ov,
+  sandbox: SAND,
+});
 
 const S = {
   view: "overview",
@@ -168,6 +185,8 @@ function updateNavBadges() {
   const dirty = (S.ov?.cdn?.dirty || []).length;
   const cdnEl = $("#nav-cdn-badge");
   cdnEl.textContent = dirty ? `${dirty} chờ` : "Sạch";
+  vehiclesStudio.setBadgeFromOverview(S.ov);
+  peopleStudio.setBadgeFromChars(S.chars);
 }
 
 function populateFilters() {
@@ -299,19 +318,28 @@ function renderCatalogBrowser() {
 }
 
 // --- View Switching & Non-Entity Views ------------------------------------------------------------------------------
-function setView(view, { keepDetail = false, clearHash = false } = {}) {
+const ALL_VIEWS = ["overview", "entities", "vehicles", "people", "packs", "textures", "pipeline"];
+
+function activateShellView(view) {
+  const prevView = S.view;
+  if (prevView === "vehicles" && view !== "vehicles") vehiclesStudio.leave();
+  if (prevView === "people" && view !== "people") peopleStudio.leave();
   S.view = view;
-  if (clearHash && location.hash) {
-    history.replaceState(null, "", location.pathname + location.search);
-  }
   document.querySelectorAll("#main-nav .cs-side-nav-item").forEach((b) => {
     if (b.dataset.view === view) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
-  for (const name of ["overview", "entities", "packs", "textures", "pipeline"]) {
+  for (const name of ALL_VIEWS) {
     $(`#view-${name}`).hidden = name !== view;
   }
   $("#studio-rail").classList.remove("open");
+}
+
+function setView(view, { keepDetail = false, clearHash = false } = {}) {
+  activateShellView(view);
+  if (clearHash && location.hash) {
+    history.replaceState(null, "", location.pathname + location.search);
+  }
 
   if (view === "overview") renderOverview();
   else if (view === "entities") {
@@ -325,9 +353,21 @@ function setView(view, { keepDetail = false, clearHash = false } = {}) {
       $("#catalog-browser").hidden = !!S.ed.a;
       $("#detail").hidden = !S.ed.a;
     }
-  } else if (view === "packs") renderPacks();
+  } else if (view === "vehicles") vehiclesStudio.render();
+  else if (view === "people") peopleStudio.render();
+  else if (view === "packs") renderPacks();
   else if (view === "textures") renderTextures();
   else if (view === "pipeline") renderPipeline();
+}
+
+async function openVehicleHash(vid) {
+  if (S.view !== "vehicles") activateShellView("vehicles");
+  await vehiclesStudio.openById(vid);
+}
+
+async function openCharHash(cid) {
+  if (S.view !== "people") activateShellView("people");
+  await peopleStudio.openById(cid);
 }
 
 function wireCommonActions(scope) {
@@ -389,8 +429,28 @@ function renderOverview() {
       setView("entities", { clearHash: true });
     };
   }
-  el.querySelectorAll("[data-queue-tab]").forEach((t) => {
-    t.onclick = () => { S.queueTab = t.dataset.queueTab; renderOverview(); };
+  const qTabs = [...el.querySelectorAll("[data-queue-tab]")];
+  const activateQTab = (tabEl, focusNext = false) => {
+    const key = tabEl.dataset.queueTab;
+    S.queueTab = key;
+    renderOverview();
+    if (focusNext) $(`[data-queue-tab="${CSS.escape(key)}"]`, $("#view-overview"))?.focus();
+  };
+  qTabs.forEach((t, idx) => {
+    t.onclick = () => activateQTab(t, false);
+    t.onkeydown = (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      const n = qTabs.length;
+      let nextIdx = -1;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % n;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + n) % n;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = n - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        activateQTab(qTabs[nextIdx], true);
+      }
+    };
   });
   wireCommonActions(el);
 }
@@ -457,7 +517,7 @@ const status = (t, cls = "") => {
   const s = $("#status");
   if (!s) return;
   s.textContent = t;
-  s.className = cls;
+  s.className = cls ? `studio-status ${cls}` : "studio-status";
 };
 
 async function filesOf(a) {
@@ -1173,6 +1233,8 @@ window.__assets = {
   },
   compareMode: () => S.ed.compareMode,
   viewerState: () => ({ ...viewer.state }),
+  vehicles: vehiclesStudio,
+  people: peopleStudio,
 };
 
 if (SAND) $("#sandbox").hidden = false;
@@ -1209,6 +1271,7 @@ $("#btn-reset-filters").onclick = () => {
 };
 
 addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
   const tag = document.activeElement?.tagName;
   const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   if (e.key === "/" && !typing) {
@@ -1216,14 +1279,19 @@ addEventListener("keydown", (e) => {
     $("#global-q").focus();
   } else if (e.key === "Escape" && $("#modal-root").innerHTML) {
     $("#modal-root").innerHTML = "";
-  } else if (!typing && S.view === "entities" && S.ed.a && (e.key === "[" || e.key === "]")) {
-    stepEntity(e.key === "]" ? 1 : -1);
+  } else if (!typing && (e.key === "[" || e.key === "]")) {
+    const delta = e.key === "]" ? 1 : -1;
+    if (S.view === "entities" && S.ed.a) stepEntity(delta);
+    else if (S.view === "vehicles") vehiclesStudio.step(delta);
+    else if (S.view === "people") peopleStudio.step(delta);
   }
 });
 
 addEventListener("hashchange", () => {
-  const id = decodeURIComponent(location.hash.slice(1));
-  if (id) open(id);
+  const raw = decodeURIComponent(location.hash.slice(1));
+  if (raw.startsWith("veh=")) openVehicleHash(raw.slice(4));
+  else if (raw.startsWith("char=")) openCharHash(raw.slice(5));
+  else if (raw) open(raw);
 });
 
 await loadData(true);
@@ -1231,7 +1299,10 @@ populateFilters();
 renderList();
 
 if (location.hash.length > 1) {
-  await open(decodeURIComponent(location.hash.slice(1)));
+  const rawHash = decodeURIComponent(location.hash.slice(1));
+  if (rawHash.startsWith("veh=")) await openVehicleHash(rawHash.slice(4));
+  else if (rawHash.startsWith("char=")) await openCharHash(rawHash.slice(5));
+  else await open(rawHash);
 } else {
   setView("overview");
 }

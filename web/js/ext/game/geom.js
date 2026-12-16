@@ -739,24 +739,67 @@ export function inside(row, x, y) {
   return c;
 }
 /**
- * Zebra crossings (G1.5): where two or more street pieces meet (shared end points, classes ≤ 4), across each main
- * street (class ≤ 3) a few metres back from the junction. A drawing rule, not mapped crossings.
+ * Zebra crossings (G1.5) & QCVN 41:2019 stop bars (7.1): where two or more street pieces meet (shared end points,
+ * classes <= 4), across each main street (class <= 3) a few metres back from the junction.
  */
 export function zebras(roads, width, ground = () => 0) {
   return zebraBands(zebraSpots(roads, width), ground);
 }
-/** The stripes of crossings at spots [{x, y, ux, uy, w}] (zebraSpots, world/heads.js crossingSpots): 0.55 m bars every
- *  1.1 m across the carriageway, 3 m long along it. */
-export function zebraBands(spots, ground = () => 0) {
-  const out = [];
-  for (const z of spots) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
-    const cx = z.x - z.uy * o, cy = z.y + z.ux * o;
-    out.push([0, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
-  }
-  return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
+
+function pushExactQuad(b, ax, ay, bx, by, cx, cy, dx, dy, c, lift, ground) {
+  const i0 = b.v(ax, ground(ax, ay) + lift, -ay, c, ax, ay);
+  const i1 = b.v(bx, ground(bx, by) + lift, -by, c, bx, by);
+  const i2 = b.v(cx, ground(cx, cy) + lift, -cy, c, cx, cy);
+  const i3 = b.v(dx, ground(dx, dy) + lift, -dy, c, dx, dy);
+  b.i.push(i0, i1, i2, i0, i2, i3);
 }
-/** Where zebras() draws its crossings: [{x, y (the crossing's middle), ux, uy (the street's direction), w (the
- *  carriageway's width, m), cls, row}]; width(cls, row) → m (0: none). Pedestrians cross there (world/place.js). */
+
+function pushSegQuad(b, x0, y0, x1, y1, hw, c, lift, ground) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+  if (L < 0.01) return;
+  const nx = (-dy / L) * hw, ny = (dx / L) * hw;
+  pushExactQuad(b, x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny, c, lift, ground);
+}
+
+function pushRibbonQuad(b, x0, y0, x1, y1, hw, c, lift, ground) {
+  if (Math.hypot(x1 - x0, y1 - y0) < 0.01) return;
+  const q = ribbonCorners(x0, y0, x1, y1, hw, ground);
+  const i0 = b.v(q[0], q[2] + lift, -q[1], c, q[0], q[1]);
+  const i1 = b.v(q[3], q[5] + lift, -q[4], c, q[3], q[4]);
+  const i2 = b.v(q[6], q[8] + lift, -q[7], c, q[6], q[7]);
+  const i3 = b.v(q[9], q[11] + lift, -q[10], c, q[9], q[10]);
+  b.i.push(i0, i1, i2, i0, i2, i3);
+}
+
+/**
+ * QCVN 41:2019 crosswalks (7.3: 0.46 m white bars every 0.96 m, 3.2 m long) + Vạch 7.1 stop bars (0.32 m solid
+ * white line 2.6 m upstream of the crosswalk across approaching lanes). Every shape emits quad pairs (% 6 indices).
+ */
+export function zebraBands(spots, ground = () => 0) {
+  const b = new Buf(false, false, true, Math.max(64, (spots?.length || 0) * 60));
+  const white = hex3("#f2f0e8"), lift = 0.25;
+  for (const z of spots || []) {
+    for (let o = -z.w / 2 + 0.55; o <= z.w / 2 - 0.5; o += 0.96) {
+      const cx = z.x - z.uy * o, cy = z.y + z.ux * o;
+      pushRibbonQuad(b, cx - z.ux * 1.6, cy - z.uy * 1.6, cx + z.ux * 1.6, cy + z.uy * 1.6, 0.23, white, lift, ground);
+    }
+    if (z.w >= 5.0) {
+      // Vạch 7.1 stop line upstream of crosswalk (right half per approach; both directions on mid-block OSM crossings)
+      const dirs = z.src === "osm" ? [1, -1] : [z.dir ?? 1];
+      for (const dSign of dirs) {
+        const sx = z.x - dSign * z.ux * 2.6, sy = z.y - dSign * z.uy * 2.6;
+        const o0 = dSign > 0 ? -z.w / 2 + 0.28 : 0.15;
+        const o1 = dSign > 0 ? -0.15 : z.w / 2 - 0.28;
+        if (o1 - o0 > 0.6) {
+          pushSegQuad(b, sx - z.uy * o0, sy + z.ux * o0, sx - z.uy * o1, sy + z.ux * o1, 0.16, white, lift, ground);
+        }
+      }
+    }
+  }
+  return b.out(false, false, true);
+}
+
+/** Where zebras() draws its crossings: [{x, y, ux, uy, w, cls, row, dir}]. Pedestrians cross there (world/place.js). */
 export function zebraSpots(roads, width) {
   const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [], cells = new Map();
   for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) n.set(key(r[i], r[i + 1]), (n.get(key(r[i], r[i + 1])) || 0) + 1);
@@ -764,14 +807,14 @@ export function zebraSpots(roads, width) {
     if (r[0] > 3 || r.length < 5) continue;
     const p = pathOf(r, 1), w = width(r[0], r);
     if (p.len < 30 || !(w > 0)) continue;
-    for (const [i, s] of [[1, 6 + w * 0.4], [r.length - 2, p.len - 6 - w * 0.4]]) {
+    for (const [i, s, dir] of [[1, 6 + w * 0.4, -1], [r.length - 2, p.len - 6 - w * 0.4, 1]]) {
       if ((n.get(key(r[i], r[i + 1])) || 0) < 2) continue;
       const a = along(p, s, [0, 0, 0]), ux = Math.cos(a[2]), uy = Math.sin(a[2]);
       const ci = Math.floor(a[0] / 14), cj = Math.floor(a[1] / 14);
       let taken = false;
       for (let di = -1; di <= 1 && !taken; di++) for (let dj = -1; dj <= 1 && !taken; dj++) for (const z of cells.get((ci + di) * 65536 + cj + dj) || []) if ((z.x - a[0]) ** 2 + (z.y - a[1]) ** 2 < 196) { taken = true; break; }
       if (taken) continue; // one crossing per spot (a 14 m grid: the scan over every crossing was quadratic)
-      const z = { x: a[0], y: a[1], ux, uy, w, cls: r[0], row: r };
+      const z = { x: a[0], y: a[1], ux, uy, w, cls: r[0], row: r, dir };
       out.push(z); const ck = ci * 65536 + cj; (cells.get(ck) || cells.set(ck, []).get(ck)).push(z);
     }
   }
@@ -789,26 +832,223 @@ export function offsetRow(row, o) {
   }
   return out;
 }
-/** Lane markings on the fitted pieces [cls, x0, y0, …] (w: drawn width) of classes 0–3 at least 5 m wide (residential
- *  streets and lanes go unmarked), after QCVN 41:2019 (illustrative): a two-way street's centre line yellow, dashed
- *  (vạch 1.1) or solid on classes 0–1 (1.2), white dashed lines between lanes of one direction (2.1); a one-way street
- *  only the white lines. lanes(row) → [forward, backward] (core/space.js lanesOn: driving on the right, the backward
- *  lanes on the row's left). */
+
+function pushDiamond76(b, cx, cy, ux, uy, col, lift, ground) {
+  // QCVN 41:2019 Vạch 7.6 pedestrian-ahead warning diamond (2.4 m along road x 0.96 m wide)
+  const L = 1.20, W = 0.48, t = 0.13;
+  const nx = -uy, ny = ux;
+  const pts = [
+    [cx + ux * L, cy + uy * L],
+    [cx + nx * W, cy + ny * W],
+    [cx - ux * L, cy - uy * L],
+    [cx - nx * W, cy - ny * W],
+  ];
+  const inPts = [
+    [cx + ux * (L - t * 2.2), cy + uy * (L - t * 2.2)],
+    [cx + nx * (W - t * 1.15), cy + ny * (W - t * 1.15)],
+    [cx - ux * (L - t * 2.2), cy - uy * (L - t * 2.2)],
+    [cx - nx * (W - t * 1.15), cy - ny * (W - t * 1.15)],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) & 3;
+    pushExactQuad(b, pts[i][0], pts[i][1], inPts[i][0], inPts[i][1], inPts[j][0], inPts[j][1], pts[j][0], pts[j][1], col, lift, ground);
+  }
+}
+
+function pushArrow93(b, cx, cy, ux, uy, turnSide, col, lift, ground) {
+  // QCVN 41:2019 Vạch 9.3 directional pavement arrow (turnSide: 0 straight, +1 straight+right, -1 straight+left)
+  const nx = -uy, ny = ux;
+  const pt = (s, o) => [cx + ux * s + nx * o, cy + uy * s + ny * o];
+  // Main stem (-1.30 .. +0.65 m)
+  const p0 = pt(-1.30, 0), p1 = pt(0.65, 0);
+  pushSegQuad(b, p0[0], p0[1], p1[0], p1[1], 0.085, col, lift, ground);
+  // Tapered arrowhead (1 convex dart quad so index count stays multiple of 6)
+  const tip = pt(1.35, 0), base = pt(0.55, 0), wingL = pt(0.45, 0.30), wingR = pt(0.45, -0.30);
+  pushExactQuad(b, tip[0], tip[1], wingL[0], wingL[1], base[0], base[1], wingR[0], wingR[1], col, lift, ground);
+  if (turnSide !== 0) {
+    // Secondary branch turning right (-1 in left-normal o) or left (+1 in left-normal o)
+    const sg = -turnSide;
+    const b0 = pt(-0.35, 0), b1 = pt(-0.15, sg * 0.42);
+    pushSegQuad(b, b0[0], b0[1], b1[0], b1[1], 0.07, col, lift, ground);
+    const bt = pt(-0.02, sg * 0.66), bw1 = pt(-0.32, sg * 0.48), bw2 = pt(-0.06, sg * 0.24);
+    pushExactQuad(b, bt[0], bt[1], bw1[0], bw1[1], b1[0], b1[1], bw2[0], bw2[1], col, lift, ground);
+  }
+}
+
+/**
+ * QCVN 41:2019 lane markings, edge lines (3.1), directional arrows (9.3), pedestrian-ahead diamonds (7.6),
+ * and black-white painted kerbs (`bó vỉa sơn trắng đen`) along fitted road rows [cls, x0, y0, ...].
+ */
 export function markings(rows, lanes, ground = () => 0) {
-  const out = [], YEL = 0, WHITE = 1;
-  for (const row of rows) {
+  const b = new Buf(false, false, true, Math.max(256, (rows?.length || 0) * 18));
+  const YEL = hex3("#f3c948"), WHITE = hex3("#f1efe6"), EDGE = hex3("#eae8df");
+  const KERB_BLK = hex3("#232629"), KERB_WHT = hex3("#ebe8dd");
+  const mLift = PAVE.mark, kLift = PAVE.kerb + 0.004;
+  const tmp = [0, 0, 0], tmp2 = [0, 0, 0];
+
+  const emitLineSegs = (lineRow, hw, col, lift, s0, s1) => {
+    if (s1 <= s0 + 0.5) return;
+    const pts = [];
+    let d = 0;
+    for (let i = 1; i + 3 < lineRow.length; i += 2) {
+      const x0 = lineRow[i], y0 = lineRow[i + 1], x1 = lineRow[i + 2], y1 = lineRow[i + 3];
+      const L = Math.hypot(x1 - x0, y1 - y0);
+      if (L < 0.01) continue;
+      const a = Math.max(s0, d), e = Math.min(s1, d + L);
+      if (e > a + 0.1) {
+        const t0 = (a - d) / L, t1 = (e - d) / L;
+        const ax = x0 + (x1 - x0) * t0, ay = y0 + (y1 - y0) * t0;
+        const bx = x0 + (x1 - x0) * t1, by = y0 + (y1 - y0) * t1;
+        if (!pts.length || Math.hypot(ax - pts[pts.length - 1][0], ay - pts[pts.length - 1][1]) > 0.05) pts.push([ax, ay]);
+        pts.push([bx, by]);
+      }
+      d += L;
+    }
+    if (pts.length < 2) return;
+    let prevL = -1, prevR = -1;
+    for (let k = 0; k < pts.length; k++) {
+      const [px, py] = pts[k];
+      let nx0 = 0, ny0 = 0, nx1 = 0, ny1 = 0, c0 = 0, c1 = 0;
+      if (k > 0) {
+        const dx = px - pts[k - 1][0], dy = py - pts[k - 1][1], L = Math.hypot(dx, dy);
+        if (L > 1e-4) { nx0 = -dy / L; ny0 = dx / L; c0 = 1; }
+      }
+      if (k + 1 < pts.length) {
+        const dx = pts[k + 1][0] - px, dy = pts[k + 1][1] - py, L = Math.hypot(dx, dy);
+        if (L > 1e-4) { nx1 = -dy / L; ny1 = dx / L; c1 = 1; }
+      }
+      let nx = nx0 + nx1, ny = ny0 + ny1, nL = Math.hypot(nx, ny), scale = hw;
+      if (nL < 1e-4) {
+        nx = c1 ? nx1 : nx0; ny = c1 ? ny1 : ny0;
+      } else {
+        nx /= nL; ny /= nL;
+        if (c0 && c1) {
+          const dot = nx * nx1 + ny * ny1;
+          scale = dot > 0.35 ? Math.min(hw * 1.6, hw / dot) : hw;
+        }
+      }
+      const lx = px + nx * scale, ly = py + ny * scale;
+      const rx = px - nx * scale, ry = py - ny * scale;
+      const curL = b.v(lx, ground(lx, ly) + lift, -ly, col, lx, ly);
+      const curR = b.v(rx, ground(rx, ry) + lift, -ry, col, rx, ry);
+      if (prevL >= 0) b.i.push(prevL, prevR, curR, prevL, curR, curL);
+      prevL = curL; prevR = curR;
+    }
+  };
+
+  const emitDashed = (lineRow, hw, col, dash, gap, s0, s1) => {
+    const p = pathOf(lineRow, 1);
+    for (let d = s0; d + dash < s1 && d < p.len; d += dash + gap) {
+      along(p, d, tmp);
+      along(p, Math.min(s1, d + dash), tmp2);
+      pushRibbonQuad(b, tmp[0], tmp[1], tmp2[0], tmp2[1], hw, col, mLift, ground);
+    }
+  };
+
+  for (const row of rows || []) {
     const c = row[0], w = row.w ?? ROAD_W[c];
     if (c > 3 || w < 5) continue;
-    const [f, b] = lanes(row), n = f + b;
+    const [f, bk] = lanes(row), n = f + bk;
+    const p = pathOf(row, 1);
+    const appEnd = c <= 1 && p.len > 40 ? 9 : 0;
+
+    // 1. Centerlines (Vạch 1.1 dashed, 1.2 solid, 1.3 double yellow) & same-direction lane lines (2.1/2.2)
     for (let k = 1; k < n; k++) {
-      const o = w / 2 - (k * w) / n, centre = b > 0 && f > 0 && k === b, line = o ? offsetRow(row, o) : row; // (o: to the row's left)
-      const solid = centre && c <= 1, dash = 3, gap = centre ? 3 : 4, kind = centre ? YEL : WHITE;
-      if (solid) { out.push([kind, ...line.slice(1)]); continue; }
-      const p = pathOf(line, 1);
-      for (let d = 2; d + dash < p.len; d += dash + gap) { const a = along(p, d, [0, 0, 0]), e = along(p, d + dash, [0, 0, 0]); out.push([kind, a[0], a[1], e[0], e[1]]); }
+      const o = w / 2 - (k * w) / n, centre = bk > 0 && f > 0 && k === bk;
+      if (centre && c <= 1 && n >= 4) {
+        // Vạch 1.3 double solid yellow centerline
+        for (const doff of [-0.13, 0.13]) {
+          emitLineSegs(offsetRow(row, o + doff), 0.062, YEL, mLift, 0, p.len);
+        }
+        continue;
+      }
+      const line = o ? offsetRow(row, o) : row;
+      const hw = centre ? 0.075 : 0.065;
+      const col = centre ? YEL : WHITE;
+      const dash = 3, gap = centre ? 6 : 6.5;
+      if (centre && (c <= 1 || (c === 2 && n >= 4))) {
+        emitLineSegs(line, hw, col, mLift, 0, p.len);
+      } else {
+        if (appEnd > 0) {
+          emitLineSegs(line, hw, col, mLift, 1.5, appEnd);
+          emitLineSegs(line, hw, col, mLift, p.len - appEnd, p.len - 1.5);
+        }
+        emitDashed(line, hw, col, dash, gap, appEnd > 0 ? appEnd + 2 : 2, p.len - (appEnd > 0 ? appEnd + 2 : 0));
+      }
+    }
+
+    // 2. Vạch 3.1 continuous white carriageway edge lines on primary/trunk boulevards (c <= 1, w >= 10)
+    if (c <= 1 && w >= 10 && p.len > w + 6) {
+      const eOff = w / 2 - 0.22, trim = w * 0.5 + 1.8;
+      emitLineSegs(offsetRow(row, eOff), 0.065, EDGE, mLift, trim, p.len - trim);
+      emitLineSegs(offsetRow(row, -eOff), 0.065, EDGE, mLift, trim, p.len - trim);
+    }
+
+    // 3. Vạch 9.3 directional arrows & Vạch 7.6 pedestrian-ahead diamonds on major street approaches
+    if (c <= 2 && w >= 7.5 && p.len >= 38) {
+      const sOff = w * 0.5 + 9.5;
+      if (f > 0 && sOff < p.len - 6) {
+        along(p, p.len - sOff, tmp);
+        const ux = Math.cos(tmp[2]), uy = Math.sin(tmp[2]);
+        for (let li = 0; li < f; li++) {
+          const lo = w / 2 - (bk + li + 0.5) * (w / n);
+          const turnSide = f >= 2 && li === f - 1 ? 1 : 0;
+          pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, ground);
+        }
+        if (c <= 1 && w >= 10 && p.len >= 48) {
+          const dOff = w * 0.5 + 15.5;
+          along(p, p.len - dOff, tmp);
+          const dux = Math.cos(tmp[2]), duy = Math.sin(tmp[2]);
+          const dlo = w / 2 - (bk + Math.min(f - 1, Math.floor(f / 2)) + 0.5) * (w / n);
+          pushDiamond76(b, tmp[0] - duy * dlo, tmp[1] + dux * dlo, dux, duy, WHITE, mLift, ground);
+        }
+      }
+      if (bk > 0 && sOff < p.len - 6) {
+        along(p, sOff, tmp);
+        const ux = -Math.cos(tmp[2]), uy = -Math.sin(tmp[2]);
+        for (let li = 0; li < bk; li++) {
+          const lo = w / 2 - (li + 0.5) * (w / n);
+          const turnSide = bk >= 2 && li === 0 ? 1 : 0;
+          pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, ground);
+        }
+        if (c <= 1 && w >= 10 && p.len >= 48) {
+          const dOff = w * 0.5 + 15.5;
+          along(p, dOff, tmp);
+          const dux = -Math.cos(tmp[2]), duy = -Math.sin(tmp[2]);
+          const dlo = w / 2 - (Math.floor(bk / 2) + 0.5) * (w / n);
+          pushDiamond76(b, tmp[0] - duy * dlo, tmp[1] + dux * dlo, dux, duy, WHITE, mLift, ground);
+        }
+      }
+    }
+
+    // 4. Black-and-white painted kerbs (`bó vỉa sơn trắng đen`): boulevard junction approaches (c <= 1)
+    const kerbClear = w * 0.5 + 1.5;
+    if (c <= 1 && p.len > kerbClear * 2 + 2) {
+      const kOff = w / 2 + 0.175, blk = 5.0;
+      const paintKerbSpan = (sA, sB) => {
+        let idx = 0;
+        for (let d = sA; d + 0.4 < sB; d += blk, idx++) {
+          const dEnd = Math.min(sB, d + blk);
+          along(p, d, tmp);
+          along(p, dEnd, tmp2);
+          const cCol = (idx & 1) === 0 ? KERB_WHT : KERB_BLK;
+          const u0x = Math.cos(tmp[2]), u0y = Math.sin(tmp[2]);
+          const u1x = Math.cos(tmp2[2]), u1y = Math.sin(tmp2[2]);
+          if (Math.hypot(tmp2[0] - tmp[0], tmp2[1] - tmp[1]) < 0.25) continue;
+          for (const sd of [-1, 1]) {
+            const o = sd * kOff;
+            const ax = tmp[0] - u0y * o, ay = tmp[1] + u0x * o;
+            const bx = tmp2[0] - u1y * o, by = tmp2[1] + u1x * o;
+            pushSegQuad(b, ax, ay, bx, by, 0.155, cCol, kLift, ground);
+          }
+        }
+      };
+      const cornerEnd = Math.min(kerbClear + 16.0, p.len * 0.45);
+      paintKerbSpan(kerbClear, cornerEnd);
+      paintKerbSpan(Math.max(cornerEnd + 1, p.len - cornerEnd), p.len - kerbClear);
     }
   }
-  return ribbons(out, (k) => (k === YEL ? { w: 0.18, c: "#f3d36b", lift: PAVE.mark } : { w: 0.14, c: "#f1efe6", lift: PAVE.mark }), ground);
+  return b.out(false, false, true);
 }
 
 /** The top of drawn geometry: bufs [{position, index}] as ribbons() / polygons() give (three.js space: x, height, −y)

@@ -117,7 +117,7 @@ class Session {
     this.yaw = 0; this.pitch = L.CAM.pitch; this.dist = L.CAM.dist; this.fov = L.CAM.fov; this.vel = [0, 0]; // close behind the player, a little above (logic.js CAM); wheel or pinch to move out
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
-    this.raf = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
+    this.raf = 0; this._kickT = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
     this.online = null; this.player = null; this.room = null; this.inRoom = 0;
     this.lastSent = 0; this.lastPos = ""; this.near = null; this.nearT = 0; this._stepDt = null;
     this.hitStopMs = 0; this.shakeT = 0; this.shakeDur = 0; this.shakeMag = 0; this.shakePhase = 0;
@@ -178,7 +178,6 @@ class Session {
     this.hooks("open"); // (features/fun.js)
     // --- G5d: locals, traffic and the bicycle (./live.js) ---
     this.live = createLive(this);
-    this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     this.hooks("live"); // (features/hud.js, bike.js)
     this.app.motion?.pause?.(true, "game");
     this.app.twofive?.releaseSprites?.();
@@ -208,7 +207,7 @@ class Session {
     } else if (S === this && !this.world) {
       this.$(".gm-loading").hidden = true;
       this.el.classList.add("gm-intro");
-      if (!this.save.char) this.charDialog(true); else this.failed();
+      if (!this.save.char) { this.live.init(this.lookCode()); this.charDialog(true); } else this.failed();
     }
     (net.apiHost() ? net.available() : Promise.resolve(null)).then((r) => {
       this.online = !!r;
@@ -267,11 +266,13 @@ class Session {
     // clean graphics tier: the old scene is let go before the new one loads and is built (never two
     // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
     const isSoft = isSoftwareGpu(rendererName(this.renderer));
+    this.live?.setQuality?.(initTier);
     if ((gfxGet() === "plain" || gfxGet() === "clean" || initTier === "clean" || this.world?.lodTier === "clean" || isSoft) && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
     }
+    this.live.init(this.lookCode()); // (after motion.settled() and setQuality(initTier), in parallel with city/kit fetch; GC'd before buildWorld)
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
@@ -310,9 +311,10 @@ class Session {
     const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
+    const soft = isSoft || (!gpu && isSoftwareGpu(rendererName(this.world.renderer)));
     this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     this._syncDrs();
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this), onMapillary: this.onMapillary.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
@@ -325,6 +327,8 @@ class Session {
     const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.face = this.yaw;
+    await idleTurn();
+    if (S !== this || this.C !== C) return false;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
     this.live.init(this.lookCode()).then((ok) => {
@@ -332,7 +336,7 @@ class Session {
         if (!finalFigure(this.me)) this.setLook(this.lookCode());
         const w0 = this.world;
         setTimeout(() => {
-          if (S === this && this.C === C && this.world === w0) {
+          if (S === this && this.C === C && this.world === w0 && !soft && (w0.chain?.() || w0.renderer?.extensions?.has?.("KHR_parallel_shader_compile"))) {
             w0?.compilePending?.(() => new Promise((r) => setTimeout(r, 0)), () => S !== this || this.C !== C, 4);
           }
         }, 60);
@@ -355,10 +359,10 @@ class Session {
     });
     this.setDay();
     this.resize();
-    this.update(0, performance.now() / 1000); // place the camera, then pre-warm PBR maps and compile shaders in slices
     this.entering = true;
     const nextTurn = () => new Promise((r) => setTimeout(r, 0));
     try {
+      this.update(0, performance.now() / 1000); // place the camera, then pre-warm PBR maps and compile shaders in slices
       const isClean = gfxGet() === "plain" || gfxGet() === "clean" || this.world.lodTier === "clean" || this.look?.state?.().tier === "clean";
       import("./world/ktx2.js").then((k) => k.prewarmKtx2?.()).catch(() => {});
       if (!isClean) {
@@ -369,11 +373,22 @@ class Session {
         const ch = this.world.chain?.() || this.world.look?.chain?.();
         if (ch?.compileAsync) {
           await ch.compileAsync(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C);
-        } else if (!gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
+        } else if (!gpu && !soft && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           const { compileSliced } = await import("./post.js");
           await compileSliced(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C, 6);
         } else if (gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
+        }
+        if (soft && S === this && this.C === C && this.world) {
+          // On software WebGL (SwiftShader/llvmpipe), warm-draw and flush the GPU queue before
+          // hiding .gm-loading so JIT shader compilation finishes inside the load window instead
+          // of stalling the first post-load rAF frames.
+          await nextTurn();
+          if (S === this && this.C === C && this.world) {
+            this.clearTop();
+            this.world.draw(this.camD ?? this.dist);
+            this.world.renderer?.getContext?.()?.finish?.();
+          }
         }
       } catch { /* compiled on first draw instead */ }
     } finally { this.entering = false; }
@@ -383,9 +398,15 @@ class Session {
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.room?.close(); this.room = null;
     this.connect();
-    this.kick();
+    if (soft) {
+      if (!this._kickT) this._kickT = setTimeout(() => { this._kickT = 0; this.kick(); }, 0);
+    } else {
+      this.kick();
+    }
     const w = this.world; // after the first frames: the late packs, textures, the country layer — outside rAF turns
-    const afterFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const afterFrame = () => (!this.looked || document.hidden)
+      ? new Promise((r) => setTimeout(r, 16))
+      : new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const stop = () => this.world !== w || S !== this;
     afterFrame().then(async () => {
       if (stop()) return;
@@ -557,10 +578,15 @@ class Session {
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
   kick() {
+    if (this._kickT) { clearTimeout(this._kickT); this._kickT = 0; }
     if (S !== this || this.raf || !(this.world || this.pv) || document.hidden || !this.looked || (this.entering && this.world && !this.pv)) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
-  stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this._rafPrevTs = 0; }
+  stop() {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    if (this._kickT) { clearTimeout(this._kickT); this._kickT = 0; }
+    this.raf = 0; this._rafPrevTs = 0;
+  }
   /** The frame gap: the saved choice (30 / 60); else 60 while the player gives input (a key held,
    *  a drag, the wheel or any game key in the last IDLE_MS), rides / drives or is off the ground (fun mode: S.air), and always
    *  while fun mode is on (acceptance 2026-12-08, the reference draws 60 at rest too); 30 once idle. The settings' choice sets it. */
@@ -574,6 +600,7 @@ class Session {
   frame(ts) {
     this.raf = 0;
     if (S !== this || !(this.world || this.pv)) return;
+    let workMs = 0;
     if (ts - this.last >= this.frameMs - 2) {
       const gap = this._rafPrevTs ? ts - this._rafPrevTs : 0;
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
@@ -582,12 +609,17 @@ class Session {
       const c0 = performance.now();
       if (this.world) { this.update(dt, ts / 1000); this.costU += performance.now() - c0; this.render(); }
       this.pv?.render(ts / 1000, dt);
-      this.cost += performance.now() - c0; this.costN++;
+      workMs = performance.now() - c0;
+      this.cost += workMs; this.costN++;
       if (this.drs && this.world && this.frameMs <= 20 && gap > 0) this.drs.sample(gap);
       if (this.world && this.firstMs == null) this.firstMs = Math.round(performance.now() - this.t0);
       this.frames++;
     }
-    this.kick(); // the city is alive (traffic, walkers): frames continue while the window is focused
+    if (workMs > 400) {
+      if (!this._kickT) this._kickT = setTimeout(() => { this._kickT = 0; this.kick(); }, 0);
+    } else {
+      this.kick(); // the city is alive (traffic, walkers): frames continue while the window is focused
+    }
   }
   hitStop(ms = 48) {
     const v = Math.max(0, Math.min(80, +ms || 0));
@@ -739,7 +771,7 @@ class Session {
     this.live.frame(dt, clock, this.world.camera.position); // (syncs liveTrafficIds before world.tick draws traffic)
     this.world.tick(clock);
     const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
-    this.stream.update(mx, my, "walk");
+    if (!this.entering) this.stream.update(mx, my, "walk");
     this.occupiedHere(mx, my);
     // peers: ease toward their last position
     for (const p of this.peers.values()) {

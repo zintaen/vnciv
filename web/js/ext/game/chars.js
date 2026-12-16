@@ -2042,7 +2042,7 @@ export class Crowd {
     const nearSet = new Set(inRange.filter((h) => L.chars.has(h.char)).slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;
-    if (this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
+    if (this.o.impostors !== false && this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
     this.imp?.begin();
     for (const b of this.batches.values()) b.n = 0;
     for (const pb of this.propBatches.values()) pb.n = 0;

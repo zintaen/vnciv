@@ -319,6 +319,98 @@ def _slotted_dish_wheel(A, r, ri, hw, sx, n_slots, dish_mat, lip_mat, seg=24, co
     return x_hub
 
 
+def _tread_lug_prism(w, c, t, skew=0.0):
+    """8-vertex skewed shoulder tread block centered at local origin; Y=circumferential, Z=radial."""
+    hw, hc, ht = w * 0.5, c * 0.5, t * 0.5
+    V = [
+        (-hw, -hc - skew, -ht), (hw, -hc + skew, -ht), (hw, hc + skew, -ht), (-hw, hc - skew, -ht),
+        (-hw, -hc - skew, ht), (hw, -hc + skew, ht), (hw, hc + skew, ht), (-hw, hc - skew, ht),
+    ]
+    F = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    return V, F
+
+
+def _add_tire_shoulder_lugs(A, r, hw, w, style, side=0, concave=False):
+    """Add crisp outer tire tread shoulder lugs strictly inside nominal radius `r` (preserves min_y = -r)."""
+    if style in ("bicycle_road", "bicycle_city", "bicycle_mtb", "offroad") or r < 0.14:
+        return
+    is_narrow = w < 0.14
+    n_lugs = 14 if is_narrow else (16 if style == "heavy" else 18)
+    sxs = (1, -1) if (side == 0 and not concave) else ((side,) if side != 0 else (1,))
+    if style == "heavy" and side == 0:
+        # Inner tire of dual rear assembly: single outer-shoulder lug ring keeps poly budget lean
+        sxs = (1, -1)
+    lug_w = max(0.012, hw * (0.26 if is_narrow else 0.30))
+    lug_t = max(0.004, min(0.010, r * (0.016 if is_narrow else 0.022)))
+    lug_c = max(0.012, (2 * pi * r / n_lugs) * 0.44)
+    skew = max(0.002, lug_c * 0.18)
+    r_outer_cap = r * 0.994
+    r_lug = sqrt(max(0.01, r_outer_cap * r_outer_cap - (lug_c * 0.5 + skew) ** 2)) - lug_t * 0.5 - 0.0002
+    x_mag = hw * (0.62 if is_narrow else 0.72)
+    for sx in sxs:
+        phase = (pi / n_lugs) if sx < 0 else 0.0
+        prism_geom = _tread_lug_prism(lug_w, lug_c, lug_t, skew=sx * skew)
+        for k in range(n_lugs):
+            a = phase + 2 * pi * k / n_lugs
+            A.add(prism_geom, "tyre", M(sx * x_mag, sin(a) * r_lug, cos(a) * r_lug, -a, 0, 0), flat=True)
+
+
+def _add_hub_fasteners_and_medallion(
+    A,
+    r,
+    x_pocket,
+    x_cap,
+    sx,
+    n_lug=5,
+    lug_r=None,
+    cap_r=None,
+    nut_r=None,
+    lip_col="alu",
+    med_col="chrome_dark",
+    stud_col="chrome",
+    ring_seg=14,
+):
+    """Build stepped lug-nut relief ring, hex fasteners with washers, and multi-layer center-cap hub medallion."""
+    lug_r = lug_r if lug_r is not None else r * 0.116
+    cap_r = cap_r if cap_r is not None else r * 0.084
+    nut_r = nut_r if nut_r is not None else r * 0.017
+    s = 1.0 if sx >= 0 else -1.0
+
+    # Recessed dark lug-well channel + outer machined relief flange collar
+    r_ch_in = max(cap_r * 0.94, lug_r - nut_r * 1.45)
+    r_ch_out = lug_r + nut_r * 1.55
+    r_lip_out = lug_r + nut_r * 2.25
+    well_prof = [
+        (r_ch_in, x_pocket - s * 0.008),
+        (r_ch_out, x_pocket - s * 0.008),
+        (r_ch_out, x_pocket + s * 0.001),
+        (r_ch_in, x_pocket + s * 0.001),
+    ]
+    lip_prof = [
+        (r_ch_out * 0.98, x_pocket - s * 0.002),
+        (r_lip_out, x_pocket - s * 0.002),
+        (r_lip_out - nut_r * 0.15, x_pocket + s * 0.006),
+        (r_ch_out * 0.98, x_pocket + s * 0.006),
+    ]
+    A.add(_revolve_ring_x(well_prof, ring_seg), "#16181c")
+    A.add(_revolve_ring_x(lip_prof, ring_seg), lip_col)
+
+    # Lug fastener washers + hex chrome lug nuts seated in the relief channel
+    phase = 0.0 if n_lug % 2 == 0 else 0.314
+    for k in range(n_lug):
+        la = phase + 2 * pi * k / n_lug
+        ly, lz = sin(la) * lug_r, cos(la) * lug_r
+        A.add(cyl(nut_r * 1.32, nut_r * 1.32, 0.007, 8), "steel_dark", M(x_pocket, ly, lz, 0, 0, pi / 2))
+        A.add(cyl(nut_r, nut_r, 0.016, 6), "chrome", M(x_pocket + s * 0.005, ly, lz, 0, 0, pi / 2))
+
+    if cap_r > 0:
+        # Multi-layer center-cap hub medallion (machined bezel + recessed medallion disc + raised emblem stud)
+        A.add(cyl(cap_r, cap_r * 0.94, 0.014, ring_seg), "chrome", M(x_cap, 0, 0, 0, 0, pi / 2))
+        A.add(cyl(cap_r * 0.78, cap_r * 0.78, 0.015, ring_seg), med_col, M(x_cap + s * 0.002, 0, 0, 0, 0, pi / 2))
+        A.add(cyl(cap_r * 0.34, cap_r * 0.28, 0.017, 10), stud_col, M(x_cap + s * 0.004, 0, 0, 0, 0, pi / 2))
+        A.add(box(0.005, cap_r * 0.14, cap_r * 0.56), stud_col, M(x_cap + s * 0.009, 0, 0), flat=True)
+
+
 def wheel_styled(
     A,
     r,
@@ -326,7 +418,7 @@ def wheel_styled(
     style="alloy5",
     rim="alu",
     spoke_c="alu",
-    caliper="plastic_red",
+    caliper="alu",
     ri_ratio=0.68,
     side=0,
     show_caliper=False,
@@ -412,23 +504,47 @@ def wheel_styled(
     )
     hw = w * 0.5
     r_tire = r - 0.006 if style == "offroad" else r
-    prof = [
-        (ri, -hw * 0.78),
-        (r_tire * 0.84, -hw * 0.98),
-        (r_tire * 0.94, -hw),
-        (r_tire * 0.985, -hw * 0.86),
-        (r_tire, -hw * 0.42),
-        (r_tire * 0.986, -hw * 0.28),
-        (r_tire, -hw * 0.14),
-        (r_tire, hw * 0.14),
-        (r_tire * 0.986, hw * 0.28),
-        (r_tire, hw * 0.42),
-        (r_tire * 0.985, hw * 0.86),
-        (r_tire * 0.94, hw),
-        (r_tire * 0.84, hw * 0.98),
-        (ri, hw * 0.78),
-    ]
+    if w >= 0.14 and style != "offroad":
+        prof = [
+            (ri, -hw * 0.78),
+            (r_tire * 0.84, -hw * 0.98),
+            (r_tire * 0.935, -hw),
+            (r_tire * 0.974, -hw * 0.86),
+            (r_tire * 0.976, -hw * 0.54),
+            (r_tire, -hw * 0.42),
+            (r_tire * 0.982, -hw * 0.26),
+            (r_tire, -hw * 0.14),
+            (r_tire * 0.982, 0.0),
+            (r_tire, hw * 0.14),
+            (r_tire * 0.982, hw * 0.26),
+            (r_tire, hw * 0.42),
+            (r_tire * 0.976, hw * 0.54),
+            (r_tire * 0.974, hw * 0.86),
+            (r_tire * 0.935, hw),
+            (r_tire * 0.84, hw * 0.98),
+            (ri, hw * 0.78),
+        ]
+    else:
+        prof = [
+            (ri, -hw * 0.78),
+            (r_tire * 0.84, -hw * 0.98),
+            (r_tire * 0.94, -hw),
+            (r_tire * 0.980, -hw * 0.84),
+            (r_tire * 0.982, -hw * 0.50),
+            (r_tire, -hw * 0.36),
+            (r_tire * 0.984, -hw * 0.22),
+            (r_tire, -hw * 0.10),
+            (r_tire, hw * 0.10),
+            (r_tire * 0.984, hw * 0.22),
+            (r_tire, hw * 0.36),
+            (r_tire * 0.982, hw * 0.50),
+            (r_tire * 0.980, hw * 0.84),
+            (r_tire * 0.94, hw),
+            (r_tire * 0.84, hw * 0.98),
+            (ri, hw * 0.78),
+        ]
     A.add(_revolve_ring_x(prof, seg), "tyre")
+    _add_tire_shoulder_lugs(A, r, hw, w, style, side=side, concave=concave)
     if style == "offroad":
         # Chunky off-road tread blocks seated strictly inside outer radius r (local Y=circumferential, Z=radial)
         lug_t, lug_c = 0.014, 0.036
@@ -468,7 +584,7 @@ def wheel_styled(
         return
 
     if style == "steel_cap":
-        # Pressed slotted steel dish wheel + convex chrome center dog-dish hubcap
+        # Pressed slotted steel dish wheel + convex chrome center dog-dish hubcap + lug relief ring
         rprof = [
             (ri * 0.88, -hw * 0.72), (ri * 1.02, -hw * 0.82), (ri * 1.02, -hw * 0.68), (ri * 0.88, -hw * 0.56),
             (ri * 0.88, hw * 0.56), (ri * 1.02, hw * 0.68), (ri * 1.02, hw * 0.82), (ri * 0.88, hw * 0.72),
@@ -478,31 +594,35 @@ def wheel_styled(
         for sx in sxs:
             x_hub = _slotted_dish_wheel(A, r, ri, hw, sx, n_sl, "steel_dark", "steel_dark", seg=seg, concave=False)
             A.add(cyl(ri * 0.42, ri * 0.46, 0.034, 16), "chrome", M(x_hub + sx * 0.016, 0, 0, 0, 0, sx * pi / 2))
-            if whitewall:
-                A.add(cyl(ri * 0.22, ri * 0.30, 0.020, 14), "paint", M(x_hub + sx * 0.028, 0, 0, 0, 0, sx * pi / 2), tint=1)
-            else:
-                A.add(cyl(ri * 0.20, ri * 0.24, 0.018, 14), "steel_dark", M(x_hub + sx * 0.028, 0, 0, 0, 0, sx * pi / 2))
+            med_col = "paint" if whitewall else "steel_dark"
+            A.add(cyl(ri * 0.24, ri * 0.30, 0.020, 14), med_col, M(x_hub + sx * 0.028, 0, 0, 0, 0, sx * pi / 2), tint=1 if whitewall else 0)
+            A.add(cyl(ri * 0.11, ri * 0.09, 0.014, 10), "chrome", M(x_hub + sx * 0.036, 0, 0, 0, 0, pi / 2))
             if r >= 0.24:
-                for k in range(5):
-                    la = 2 * pi * k / 5
-                    A.add(cyl(r * 0.017, r * 0.017, 0.016, 6), "chrome", M(x_hub + sx * 0.012, sin(la) * ri * 0.54, cos(la) * ri * 0.54, 0, 0, pi / 2))
+                _add_hub_fasteners_and_medallion(
+                    A, r, x_hub + sx * 0.008, x_hub + sx * 0.032, sx,
+                    n_lug=5, lug_r=ri * 0.54, cap_r=0.0, nut_r=r * 0.016,
+                    lip_col="steel", med_col=med_col, stud_col="chrome", ring_seg=14,
+                )
         return
 
     if style == "heavy":
-        # Commercial heavy truck / city bus slotted steel/alu dish wheel (convex front, deep concave rear dual)
+        # Commercial heavy truck / city bus slotted steel/alu dish wheel + lug-bolt relief ring + axle hub medallion
         rprof = [
             (ri * 0.88, -hw * 0.76), (ri * 1.02, -hw * 0.86), (ri * 1.02, -hw * 0.72), (ri * 0.88, -hw * 0.62),
             (ri * 0.88, hw * 0.62), (ri * 1.02, hw * 0.72), (ri * 1.02, hw * 0.86), (ri * 0.88, hw * 0.76),
         ]
         A.add(_revolve_ring_x(rprof, seg), rim)
+        n_hlug = 10 if r >= 0.45 else 8
         for sx in sxs:
             x_hub = _slotted_dish_wheel(A, r, ri, hw, sx, 8, rim, rim, seg=seg, concave=concave)
-            hub_off = sx * (w * 0.16 if concave else w * 0.08)
-            A.add(cyl(ri * 0.32, ri * 0.36, w * 0.22, 14), "steel_dark", M(x_hub + hub_off * 0.5, 0, 0, 0, 0, sx * pi / 2))
-            A.add(cyl(ri * 0.19, ri * 0.20, w * (0.34 if concave else 0.24), 12), "steel", M(x_hub + hub_off, 0, 0, 0, 0, pi / 2))
-            for k in range(8):
-                a = 2 * pi * k / 8
-                A.add(cyl(r * 0.022, r * 0.022, 0.026, 6), "chrome", M(x_hub + sx * 0.014, sin(a) * ri * 0.39, cos(a) * ri * 0.39, 0, 0, pi / 2))
+            hub_off = sx * (w * 0.15 if concave else w * 0.07)
+            A.add(cyl(ri * 0.30, ri * 0.34, w * 0.20, 14), "steel_dark", M(x_hub + hub_off * 0.5, 0, 0, 0, 0, sx * pi / 2))
+            A.add(cyl(ri * 0.18, ri * 0.19, w * (0.30 if concave else 0.21), 12), "steel", M(x_hub + hub_off, 0, 0, 0, 0, pi / 2))
+            _add_hub_fasteners_and_medallion(
+                A, r, x_hub + sx * 0.013, x_hub + hub_off + sx * w * (0.14 if concave else 0.10), sx,
+                n_lug=n_hlug, lug_r=ri * 0.41, cap_r=ri * 0.21, nut_r=r * 0.021,
+                lip_col=rim, med_col="steel_dark", stud_col="chrome", ring_seg=14,
+            )
         return
 
     # Two-tone rim barrel: outer machined lip + deep dark recessed inner wheel barrel (high-contrast brake well!)
@@ -556,17 +676,27 @@ def wheel_styled(
         cal_a = 1.08
         cal_w = min(0.044, hw * 0.36)
         cal_x = rotor_x + s_out * max(0.010, cal_w * 0.35)
+        is_perf = caliper in ("plastic_red", "gold_leaf")
+        cal_h = r * (0.26 if is_perf else 0.22)
+        cal_l = r * (0.14 if is_perf else 0.12)
         A.add(
-            hs_bevel(box(cal_w, r * 0.24, r * 0.13), 0.006, 2),
+            hs_bevel(box(cal_w, cal_h, cal_l), 0.006, 2),
             caliper,
             M(cal_x, sin(cal_a) * r_rot * 0.82, cos(cal_a) * r_rot * 0.82, -cal_a, 0, 0),
         )
-        A.add(box(cal_w * 0.65, r * 0.08, r * 0.05), "steel_dark", M(cal_x + s_out * 0.005, sin(cal_a) * r_rot * 0.82, cos(cal_a) * r_rot * 0.82, -cal_a, 0, 0), flat=True)
+        A.add(
+            box(cal_w * 0.72, cal_h * 0.36, cal_l * 0.42),
+            "steel_dark",
+            M(cal_x + s_out * 0.005, sin(cal_a) * r_rot * 0.82, cos(cal_a) * r_rot * 0.82, -cal_a, 0, 0),
+            flat=True,
+        )
     elif show_caliper and r >= 0.22:
         A.add(cyl(r * 0.40, r * 0.40, 0.008, 16), "steel", M(0, 0, 0, 0, 0, pi / 2))
 
     # Style-dispatched wheel faces
     sp_mat = "chrome_dark" if style == "offroad" else spoke_c
+    med_col = "#16181c" if caliper in ("plastic_red", "gold_leaf") else ("#1a2028" if style == "aero" else "chrome_dark")
+    stud_col = "gold_leaf" if caliper == "gold_leaf" else ("plastic_red" if caliper == "plastic_red" else "chrome")
     for sx in sxs:
         hx = sx * hw * (0.48 if side == 0 else 0.56)
         rx_out = sx * hw * (0.58 if side == 0 else 0.72)
@@ -583,14 +713,17 @@ def wheel_styled(
                 p0 = (sx * hw * 0.62, sin(a) * r * 0.16, cos(a) * r * 0.16)
                 p1 = (rx_out * 0.98, sin(a + 0.34) * ri * 0.90, cos(a + 0.34) * ri * 0.90)
                 A.add(_sculpted_spoke(p0, p1, r * 0.058, r * 0.038, r * 0.036, sx), "chrome")
-            # Flush aero center hub cap with silver trim ring
-            A.add(cyl(r * 0.21, r * 0.23, max(0.016, w * 0.12), 16), "#1f2228", M(sx * hw * 0.66, 0, 0, 0, 0, sx * pi / 2))
-            A.add(cyl(r * 0.12, r * 0.12, 0.016, 14), "chrome", M(sx * hw * 0.72, 0, 0, 0, 0, pi / 2))
+            # Flush aero center hub bowl with lug-nut relief ring & multi-layer center medallion
+            A.add(cyl(r * 0.20, r * 0.22, max(0.016, w * 0.12), 16), "#1f2228", M(sx * hw * 0.66, 0, 0, 0, 0, sx * pi / 2))
+            _add_hub_fasteners_and_medallion(
+                A, r, sx * hw * 0.71, sx * hw * 0.73, sx,
+                n_lug=5, lug_r=r * 0.126, cap_r=r * 0.092, nut_r=r * 0.016,
+                lip_col="chrome", med_col=med_col, stud_col=stud_col, ring_seg=14,
+            )
             continue
 
-        # Recessed center hub bowl + chrome hub badge
+        # Recessed center hub bowl
         A.add(cyl(r * 0.165, r * 0.195, max(0.016, w * 0.16), 14), sp_mat, M(hx, 0, 0, 0, 0, pi / 2))
-        A.add(cyl(r * 0.092, r * 0.092, 0.016, 12), "chrome", M(rx_out * 0.94, 0, 0, 0, 0, pi / 2))
 
         if style == "alloy5twin":
             # Crisp Y / twin-5 luxury spokes: unified root stem branching cleanly into a Y-fork!
@@ -633,9 +766,11 @@ def wheel_styled(
                 A.add(_sculpted_spoke(p0, p1, r * w0_r, r * w1_r, r * 0.044, sx), sp_mat)
 
         n_lug = 6 if style == "offroad" else 5
-        for k in range(n_lug):
-            la = 2 * pi * k / n_lug + (0.0 if n_lug == 6 else 0.314)
-            A.add(cyl(r * 0.020, r * 0.020, 0.018, 6), "chrome", M(rx_out * 0.92, sin(la) * r * 0.115, cos(la) * r * 0.115, 0, 0, pi / 2))
+        _add_hub_fasteners_and_medallion(
+            A, r, rx_out * 0.91, rx_out * 0.96, sx,
+            n_lug=n_lug, lug_r=r * 0.118, cap_r=r * 0.084, nut_r=r * 0.018,
+            lip_col=sp_mat, med_col=med_col, stud_col=stud_col, ring_seg=14,
+        )
 
 
 class PivotHandle:
@@ -756,6 +891,8 @@ class ArticulatedVB:
         st = sp.get("style", {})
         cat = sp.get("category", "")
         if cat == "car":
+            brand = sp.get("brand", "")
+            body = st.get("body", "")
             is_ev = bool(
                 st.get("aero_ev")
                 or st.get("ev")
@@ -765,20 +902,37 @@ class ArticulatedVB:
                     "car_vinfast_limo_green", "car_kia_ev9", "car_bmw_i3", "car_byd_atto3",
                 )
             )
+            is_exotic_gold = bool(
+                brand in ("Lamborghini", "Aston Martin", "Bentley", "Maserati", "Rolls-Royce")
+                or vid in ("car_audi_r8",)
+            )
+            is_sport_red = bool(
+                body in ("supercar", "coupe", "roadster")
+                or style == "sport"
+                or kw.get("show_caliper")
+                or vid in (
+                    "car_porsche_taycan", "car_porsche_cayenne", "car_porsche_macan",
+                    "car_porsche_panamera", "car_bmw_m3", "car_merc_g_class",
+                    "car_subaru_wrx", "car_ford_mustang", "car_chevy_camaro", "car_vw_golf",
+                )
+            )
             if is_ev and style not in ("steel_cap", "offroad"):
                 style = "aero"
-                kw.setdefault("caliper", "plastic_blue" if vid != "car_porsche_taycan" else "plastic_red")
             elif vid == "car_vinfast_vf3":
                 kw.setdefault("rim", "chrome_dark")
                 kw.setdefault("spoke_c", "chrome_dark")
-                kw.setdefault("caliper", "plastic_blue")
-            elif style == "sport":
-                brand = sp.get("brand", "")
-                kw.setdefault("caliper", "gold_leaf" if brand in ("Lamborghini", "Aston Martin", "Bentley") else "plastic_red")
-            elif style == "offroad":
+
+            # Color-coded calipers: gold/red on exotics & sports, satin silver/charcoal on commuters
+            if is_exotic_gold:
+                kw.setdefault("caliper", "gold_leaf")
+            elif is_sport_red:
                 kw.setdefault("caliper", "plastic_red")
-            elif style in ("alloy5twin", "alloy10"):
-                kw.setdefault("caliper", "plastic_blue" if st.get("body") in ("sedan", "wagon") else "plastic_red")
+            elif is_ev or style in ("alloy5twin", "alloy10"):
+                kw.setdefault("caliper", "chrome_dark")
+            elif style == "offroad":
+                kw.setdefault("caliper", "steel_dark")
+            else:
+                kw.setdefault("caliper", "alu")
         wheel_styled(A, r, w, style=style, **kw)
         self.wheels.append(dict(name=name, pos=tuple(pos), r=float(r), w=float(w), steer=bool(steer), asset=A, under=under))
 

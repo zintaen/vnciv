@@ -102,9 +102,11 @@ function loadGltfTexUri(uri, name = uri, opts = {}) {
   const key = `${href}|${wrapS}|${wrapT}|${magFilter}|${minFilter}`;
   let p = gltfTexs.get(key);
   if (!p) {
+    const seq = assetSeq;
     const webp = () => new TextureLoader().loadAsync(href);
     const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
     p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
+      if (assetSeq !== seq) { t?.dispose?.(); return null; }
       t.name = name;
       t.flipY = false;
       t.colorSpace = texColorSpace(uri || name);
@@ -875,10 +877,12 @@ if (_folLeaf > 0.5 && uFolPbrOn > 0.5) {
   }
 }
 const texs = new Map(); // map key ("fol" = the leaf atlas, else an impostor file) → {tex, users: Set of materials}
-let barkLoadP = null;
+let barkLoadP = null, assetSeq = 0;
 function loadBarkArrays() {
   if (barkLoadP || !globalThis.document || typeof Image !== "function") return barkLoadP;
+  const seq = assetSeq;
   const setArr = (alb, nrm, orm) => {
+    if (assetSeq !== seq) { alb?.dispose?.(); nrm?.dispose?.(); orm?.dispose?.(); return; }
     for (const [k, t, srgb] of [["uBarkAlb", alb, true], ["uBarkNrm", nrm, false], ["uBarkOrm", orm, false]]) {
       t.flipY = false; t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = 4;
       t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
@@ -911,10 +915,12 @@ function texOf(key) {
   let t = texs.get(key);
   if (t) return t;
   texs.set(key, (t = { tex: null, users: new Set(), p: null }));
+  const seq = assetSeq;
   if (globalThis.document) t.p = (async () => { // the leaf atlas tier: the largest ≤ lod.json budgets.tiers[tier].maxTex (tools/foliage_tex.py)
     let f = key, fn = null, fo = null;
     if (key === "fol") {
       const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.real?.maxTex || 2048;
+      if (assetSeq !== seq) return;
       const pick = (arr) => arr?.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0]?.file;
       f = "tex/" + pick(m.albedo);
       const nf = pick(m.normal), of_ = pick(m.orm);
@@ -924,6 +930,7 @@ function texOf(key) {
     const loadMap = async (rel, linear) => {
       const webp = () => new TextureLoader().loadAsync(url(rel));
       const x = key === "fol" && ktxOK() ? await loadKTX2(url(rel.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
+      if (assetSeq !== seq) { x?.dispose?.(); return null; }
       x.flipY = false; x.anisotropy = 4;
       if (linear) x.colorSpace = LinearSRGBColorSpace;
       x.userData = { ...x.userData, shared: true };
@@ -937,6 +944,7 @@ function texOf(key) {
       wantPbr && fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
       wantPbr && fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
     ]);
+    if (assetSeq !== seq || !x) { x?.dispose?.(); xn?.dispose?.(); xo?.dispose?.(); return; }
     t.tex = x;
     if (key === "fol" && xn && xo) {
       FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
@@ -951,6 +959,7 @@ export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p).
 let fol = new WeakMap();
 const isFol = new WeakSet();
 onKtxRendererChange(() => {
+  assetSeq++;
   packs.clear(); ready.clear(); lods.clear(); levelP.clear();
   for (const m of mats.values()) m.dispose();
   mats.clear(); fol = new WeakMap();

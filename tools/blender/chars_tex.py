@@ -730,10 +730,10 @@ def hair(n):
         su = (u[None, :] - u_lo) / 0.25
         in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
         # Continuous solid sheet across ribbon width with smooth tapered side wisps toward tip
-        side_wisp = 0.020 + 0.08 * np.clip((v - 0.62) / 0.38, 0.0, 1.0)
+        side_wisp = 0.014 + 0.065 * np.clip((v - 0.64) / 0.36, 0.0, 1.0)
         edge_soft = np.clip((su - 0.005) / side_wisp, 0.0, 1.0) * np.clip((0.995 - su) / side_wisp, 0.0, 1.0)
-        tip_split = 0.68 if col_i == 3 else 0.74
-        base_cov = np.where(v < tip_split, 0.98, np.clip(1.0 - (v - tip_split) / (0.90 - tip_split), 0.0, 0.98)) * edge_soft
+        tip_split = 0.74 if col_i == 3 else 0.78
+        base_cov = np.where(v < tip_split, 0.99, np.clip(1.0 - (v - tip_split) / (0.92 - tip_split), 0.0, 0.99)) * edge_soft
         # Layered feathered strand locks for organic hairline and fringe tips
         tips = np.zeros((n, n))
         n_locks = 8 if col_i < 3 else 7

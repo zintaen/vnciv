@@ -283,10 +283,13 @@ _R3_R4_JS = r"""(async () => {
   const sampleArm = (act, hijackPhase = null) => {
     d.eatUntil = act === 'sit_stool' ? Date.now() + 2000 : 0;
     d.eatStool = act === 'sit_stool';
-    G.livingPose.npcAction = act;
-    G.livingPose.hijackPhase = hijackPhase;
-    G.livingPose.hijackT = hijackPhase ? 0.5 : 0;
-    for (let i = 0; i < 6; i++) G.update(1 / 30, (ts += 1 / 30));
+    d.activeHijack = hijackPhase ? { phase: hijackPhase, t: 0.5 } : null;
+    for (let i = 0; i < 6; i++) {
+      G.livingPose.npcAction = act;
+      G.livingPose.hijackPhase = hijackPhase;
+      G.livingPose.hijackT = hijackPhase ? 0.5 : 0;
+      G.update(1 / 30, (ts += 1 / 30));
+    }
     G.me.updateMatrixWorld(true);
     const arm = G.me.getObjectByName('upperarm_R');
     const thigh = G.me.getObjectByName('thigh_R');
@@ -301,7 +304,7 @@ _R3_R4_JS = r"""(async () => {
   const pChat = sampleArm('npc_chat');
   const pEnterCar = sampleArm(null, 'enter_car');
   const pMountBike = sampleArm(null, 'mount_bike');
-  d.eatUntil = 0; d.eatStool = false; G.livingPose.npcAction = null; G.livingPose.hijackPhase = null; G.livingPose.hijackT = 0;
+  d.eatUntil = 0; d.eatStool = false; d.activeHijack = null; G.livingPose.npcAction = null; G.livingPose.hijackPhase = null; G.livingPose.hijackT = 0;
 
   // R4: Driving HUD visible while driving sedan with speed > 0 & durability bar
   const carItem = { id: 'reg_sedan', kind: 'sedan', x: G.px + 2, y: G.py, h: 0, paint: '#2e86c1', rideable: true };

@@ -1070,8 +1070,9 @@ export const detailFiles = (ktx, clean = false) => {
   for (const name of REAL_NAMES) for (const kind of REAL_KINDS) out.push([name, kind, `${name}_${kind}.${ext}`]);
   return out;
 };
-let worldPbrCache = null;
+let worldPbrCache = null, worldPbrSeq = 0;
 onKtxRendererChange(() => {
+  worldPbrSeq++;
   worldPbrCache = null;
   WORLD_PBR.on.value = 0;
   for (const n of REAL_NAMES) for (const k of REAL_KINDS) { WORLD_PBR[n][k].value?.dispose?.(); WORLD_PBR[n][k].value = null; }
@@ -1094,19 +1095,22 @@ async function loadTextures(renderer, clean = false) {
     return out;
   }
   if (!worldPbrCache) {
-    const files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
+    const seq = worldPbrSeq, files = detailFiles(ktx, false), rows = new Array(files.length).fill(null);
     let fi = 0;
     worldPbrCache = Promise.all(Array.from({ length: 2 }, async () => {
       while (fi < files.length) {
+        if (worldPbrSeq !== seq) return;
         const idx = fi++, [name, kind, file] = files[idx];
         try {
-          const t = releaseTexCpu(await fetchOne(name, kind, file), true);
+          const raw = await fetchOne(name, kind, file);
+          if (worldPbrSeq !== seq) { raw?.dispose?.(); return; }
+          const t = releaseTexCpu(raw, true);
           WORLD_PBR[name][kind].value = t;
           rows[idx] = [name, kind, t];
         } catch (e) { console.warn("game: texture", name, kind, e); }
       }
     })).then(() => {
-      if (rows.some(Boolean)) WORLD_PBR.on.value = 1;
+      if (worldPbrSeq === seq && rows.some(Boolean)) WORLD_PBR.on.value = 1;
       return rows;
     });
   }

@@ -31,8 +31,9 @@ const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0, 0, 0, 
 /** The street scene's surface classes (the codes above). */
 export const SURF = { plaster: 1, tiles: 2, paving: 7, grass: 15, asphalt: 16, soil: 17, rooftile: 18, ton: 19, slab: 20 };
 const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark and street material
-let texP = null;
+let texP = null, texSeq = 0;
 onKtxRendererChange(() => {
+  texSeq++;
   texP = null;
   TEX.lmAlb.value?.dispose?.(); TEX.lmNrm.value?.dispose?.();
   TEX.lmAlb.value = TEX.lmNrm.value = null;
@@ -44,9 +45,11 @@ onKtxRendererChange(() => {
  *  slowed every 3D check). */
 export function loadDetail(real = true) {
   if (texP || !globalThis.document || !real) return;
+  const seq = texSeq;
   const ld = new TextureLoader(), ktx = ktxOK(); // (KTX2 where the transcoder may run: world/ktx2.js; rows stored as flipY reads the WebP)
   const webp = (k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)).then((t) => { if (k === "albedo") t.colorSpace = SRGBColorSpace; return t; });
   texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
+    if (texSeq !== seq) { a?.dispose?.(); n?.dispose?.(); return; }
     a.anisotropy = n.anisotropy = 8;
     // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
     for (const t of [a, n]) releaseTexCpu(t, true);

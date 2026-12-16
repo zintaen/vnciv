@@ -51,6 +51,77 @@ def _smoothstep(t):
     return t * t * (3.0 - 2.0 * t)
 
 
+def _c2_cubic_spline(knots):
+    """Build a C2-continuous natural cubic spline evaluator `(y, dy/dz)` from `(z, y)` knots."""
+    pts = sorted(((float(z), float(y)) for z, y in knots), key=lambda p: p[0])
+    n = len(pts) - 1
+    if n <= 0:
+        y0 = pts[0][1] if pts else 0.0
+        return lambda _z: (y0, 0.0)
+    if n == 1:
+        z0, y0 = pts[0]
+        z1, y1 = pts[1]
+        dz = max(1e-6, z1 - z0)
+        m = (y1 - y0) / dz
+        return lambda z: (y0 + _clamp((z - z0) / dz, 0.0, 1.0) * (y1 - y0), m)
+
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    h = [max(1e-5, xs[i + 1] - xs[i]) for i in range(n)]
+    # Natural cubic spline tridiagonal solve for second derivatives M[0..n]
+    a = [0.0] * (n + 1)
+    b = [1.0] * (n + 1)
+    c = [0.0] * (n + 1)
+    d = [0.0] * (n + 1)
+    for i in range(1, n):
+        a[i] = h[i - 1]
+        b[i] = 2.0 * (h[i - 1] + h[i])
+        c[i] = h[i]
+        d[i] = 6.0 * ((ys[i + 1] - ys[i]) / h[i] - (ys[i] - ys[i - 1]) / h[i - 1])
+    for i in range(1, n + 1):
+        w = a[i] / b[i - 1] if abs(b[i - 1]) > 1e-12 else 0.0
+        b[i] -= w * c[i - 1]
+        d[i] -= w * d[i - 1]
+    M2 = [0.0] * (n + 1)
+    M2[n] = d[n] / b[n] if abs(b[n]) > 1e-12 else 0.0
+    for i in range(n - 1, -1, -1):
+        M2[i] = (d[i] - c[i] * M2[i + 1]) / b[i] if abs(b[i]) > 1e-12 else 0.0
+
+    def _eval(z):
+        if z <= xs[0]:
+            m0 = (ys[1] - ys[0]) / h[0] - (2.0 * M2[0] + M2[1]) * h[0] / 6.0
+            return ys[0], m0
+        if z >= xs[n]:
+            mn = (ys[n] - ys[n - 1]) / h[n - 1] + (M2[n - 1] + 2.0 * M2[n]) * h[n - 1] / 6.0
+            return ys[n], mn
+        lo, hi = 0, n - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if xs[mid] <= z:
+                lo = mid
+            else:
+                hi = mid - 1
+        i = lo
+        hi_len = h[i]
+        dx = z - xs[i]
+        dxr = xs[i + 1] - z
+        val = (
+            M2[i] * (dxr ** 3) / (6.0 * hi_len)
+            + M2[i + 1] * (dx ** 3) / (6.0 * hi_len)
+            + (ys[i] / hi_len - M2[i] * hi_len / 6.0) * dxr
+            + (ys[i + 1] / hi_len - M2[i + 1] * hi_len / 6.0) * dx
+        )
+        slope = (
+            -M2[i] * (dxr * dxr) / (2.0 * hi_len)
+            + M2[i + 1] * (dx * dx) / (2.0 * hi_len)
+            + (ys[i + 1] - ys[i]) / hi_len
+            - (M2[i + 1] - M2[i]) * hi_len / 6.0
+        )
+        return val, slope
+
+    return _eval
+
+
 def _car_profile(sp):
     """Derive brand- and model-specific sculptural, greenhouse, and trim traits to eliminate clone groups."""
     vid = sp["id"]
@@ -655,8 +726,8 @@ def _car_layout(sp):
             z_cab_back = z_door_end - 0.12
         z_roof_rear = z_cab_back + 0.04
     elif prof["is_911"]:
-        z_roof_rear = z_ws_top - 0.68
-        z_cab_back = max(z_rear + 0.25, zr - 0.74)
+        z_roof_rear = z_ws_top - 0.56
+        z_cab_back = max(z_rear + 0.58, zr - 0.42)
     elif is_mid_engine:
         z_roof_rear = z_door_end - 0.10
         z_cab_back = z_roof_rear - 0.08
@@ -668,7 +739,8 @@ def _car_layout(sp):
         z_cab_back = z_rear + 0.030
     elif is_liftback:
         if body == "coupe":
-            z_roof_rear = max(zr + 0.14, -L * 0.5 + 1.18)
+            # Long-hood fastback coupes (e.g. AMG GT): compact cab transitioning smoothly into long fastback hatch
+            z_roof_rear = max(zr + 0.20, min(z_ws_top - 0.52, -L * 0.5 + 1.48 if st.get("long_hood") else -L * 0.5 + 1.24))
         else:
             z_roof_rear = -L * 0.5 + _clamp(L * 0.225, 0.96, 1.14)
         z_cab_back = z_rear + 0.030
@@ -682,8 +754,12 @@ def _car_layout(sp):
         z_roof_rear = -L * 0.5 + rear_inset + 0.32
         z_cab_back = z_roof_rear
     elif is_fastback:
-        z_roof_rear = max(zr + 0.08, -L * 0.5 + (1.22 if body == "coupe" else 1.06))
-        z_cab_back = -L * 0.5 + 0.34
+        if body == "coupe" and seats <= 2:
+            z_roof_rear = max(zr + 0.22, min(z_ws_top - 0.62, -L * 0.5 + 1.56))
+            z_cab_back = max(z_rear + 0.44, zr - 0.56)
+        else:
+            z_roof_rear = max(zr + 0.08, -L * 0.5 + (1.22 if body == "coupe" else 1.06))
+            z_cab_back = -L * 0.5 + 0.38
     else:  # classic 3-box sedan
         z_roof_rear = -L * 0.5 + 1.10
         z_cab_back = -L * 0.5 + 0.54
@@ -898,6 +974,79 @@ def _roof_x_at(lay, z):
     return base
 
 
+def _fastback_c2_fn(lay):
+    """Return cached C2 spline evaluator `(y, dy/dz)` spanning roof -> glass -> decklid -> integrated ducktail."""
+    fn = lay.get("_fastback_c2")
+    if fn is not None:
+        return fn
+    zwt = lay["z_ws_top"]
+    zrr = lay["z_roof_rear"]
+    z_cb = lay["z_cab_back"]
+    z_rear = lay["z_rear"]
+    yr = lay["y_roof"] - 0.024
+    st = lay["st"]
+    prof = lay["prof"]
+    y_lip = _belt_y_at(lay, z_rear)
+
+    if prof["is_911"]:
+        y_cb_911 = max(y_lip + 0.032, _belt_y_at(lay, z_cb) - 0.006)
+        z_m1 = _lerp(zrr, z_cb, 0.54)
+        z_m2 = _lerp(z_cb, z_rear, 0.62)
+        knots = [
+            (zwt, yr),
+            (_lerp(zwt, zrr, 0.52), yr + 0.020),
+            (zrr, yr - 0.018),
+            (z_m1, _lerp(yr - 0.018, y_cb_911, 0.54)),
+            (z_cb, y_cb_911),
+            (z_m2, _belt_y_at(lay, z_m2) + 0.006),
+            (z_rear, y_lip + 0.028),
+        ]
+    elif lay["is_mid_engine"] and not lay["is_open_top"]:
+        duck = 0.008 if lay["id"] == "car_lamborghini_huracan" else (0.018 if st.get("spoiler") else 0.010)
+        z_m1 = _lerp(zrr, z_rear, 0.45)
+        z_m2 = _lerp(zrr, z_rear, 0.80)
+        knots = [
+            (zwt, yr),
+            (_lerp(zwt, zrr, 0.50), yr + 0.020),
+            (zrr, yr - 0.014),
+            (z_m1, _lerp(yr - 0.014, _belt_y_at(lay, z_m1) + 0.014, 0.72)),
+            (z_m2, _belt_y_at(lay, z_m2) + 0.008),
+            (z_rear, y_lip + duck),
+        ]
+    elif lay["is_liftback"] and not st.get("coupe_suv"):
+        min_yr_rear = (lay["seat_y"] + 0.785) if lay["rear_z"] is not None else (yr - 0.070)
+        y_rr = max(min_yr_rear, yr - (0.020 if lay["body"] == "coupe" else 0.048))
+        duck = 0.020 if (st.get("spoiler") or lay["id"] in ("car_audi_a7", "car_merc_amg_gt")) else 0.012
+        z_m1 = _lerp(zrr, z_rear, 0.52)
+        z_m2 = _lerp(zrr, z_rear, 0.84)
+        knots = [
+            (zwt, yr),
+            (_lerp(zwt, zrr, 0.50), yr + 0.020),
+            (zrr, y_rr),
+            (z_m1, _lerp(y_rr, y_lip + 0.016, 0.54)),
+            (z_m2, _belt_y_at(lay, z_m2) + 0.010),
+            (z_rear, y_lip + duck),
+        ]
+    else:
+        min_yr_rear = (lay["seat_y"] + 0.785) if lay["rear_z"] is not None else (yr - 0.068)
+        y_rr = max(min_yr_rear, yr - (0.022 if (lay["body"] == "coupe" and lay["seats"] <= 2) else 0.044))
+        duck = 0.028 if (st.get("spoiler") and lay["id"] in ("car_ford_mustang", "car_chevy_camaro", "car_hyundai_ioniq6")) else (0.020 if st.get("fastback") else 0.012)
+        y_cb_fb = max(y_lip + 0.026, _belt_y_at(lay, z_cb) + 0.004)
+        z_m2 = _lerp(z_cb, z_rear, 0.62)
+        knots = [
+            (zwt, yr),
+            (_lerp(zwt, zrr, 0.50), yr + 0.020),
+            (zrr, y_rr),
+            (_lerp(zrr, z_cb, 0.52), _lerp(y_rr, y_cb_fb, 0.54)),
+            (z_cb, y_cb_fb),
+            (z_m2, _belt_y_at(lay, z_m2) + 0.010),
+            (z_rear, y_lip + duck),
+        ]
+    fn = _c2_cubic_spline(knots)
+    lay["_fastback_c2"] = fn
+    return fn
+
+
 def _roof_y_at(lay, z):
     zc = lay["z_cowl"]
     zwt = lay["z_ws_top"]
@@ -905,8 +1054,22 @@ def _roof_y_at(lay, z):
     yr = lay["y_roof"] - 0.024
     st = lay["st"]
     prof = lay["prof"]
+
+    if z >= zwt:
+        u = _clamp((z - zwt) / max(0.05, zc - zwt), 0.0, 1.0)
+        return _lerp(yr, _belt_y_at(lay, zc), u)
+
+    use_c2 = bool(
+        prof["is_911"]
+        or (lay["is_mid_engine"] and not lay["is_open_top"])
+        or (lay["is_fastback"] and not lay["is_open_top"])
+        or (lay["is_liftback"] and not st.get("coupe_suv"))
+    )
+    if use_c2:
+        return _fastback_c2_fn(lay)(z)[0]
+
     is_slope = bool(st.get("coupe_suv") or st.get("fastback") or lay["body"] == "coupe")
-    if is_slope and not prof["is_911"]:
+    if is_slope:
         raw_drop = 0.088 if st.get("coupe_suv") else 0.068
         if lay["rear_z"] is not None:
             min_yr_rear = lay["seat_y"] + 0.78
@@ -914,22 +1077,13 @@ def _roof_y_at(lay, z):
         else:
             drop_r = raw_drop
     else:
-        drop_r = 0.048 if prof["is_round_bug"] else (0.020 if prof["is_911"] else 0.022)
+        drop_r = 0.048 if prof["is_round_bug"] else 0.022
 
-    if z >= zwt:
-        u = _clamp((z - zwt) / max(0.05, zc - zwt), 0.0, 1.0)
-        return _lerp(yr, _belt_y_at(lay, zc), u)
     if z <= zrr:
-        if prof["is_911"]:
-            u_r = _clamp((zrr - z) / max(0.10, zrr - lay["z_cab_back"]), 0.0, 1.0)
-            y_end = _belt_y_at(lay, lay["z_cab_back"]) + 0.008
-            return _lerp(yr - 0.020, y_end, _smoothstep(u_r)) + 0.018 * sin(u_r * pi)
         return yr - drop_r
     u = (zwt - z) / max(0.05, zwt - zrr)
     if prof["is_round_bug"]:
         return yr + 0.042 * sin(u * pi) - drop_r * (u ** 1.8)
-    if prof["is_911"]:
-        return yr + 0.024 * sin(u * pi) - drop_r * (u ** 1.5)
     arch = 0.024 * sin(u * pi)
     if is_slope:
         arch -= drop_r * (u ** 1.65)
@@ -1515,8 +1669,8 @@ def _build_grille(b, lay, y_ctr, w_max, h_max):
             _hbar(gw * 0.82, 0.013, y_ctr - gh * 0.24 + k * gh * 0.16, z_rel=0.014, mat=("chrome" if k in (1, 2) else "steel_dark"))
 
 
-def _build_headlamps(b, lay, y_lamp):
-    """Build brand-dispatched front headlamps & DRL signatures (zero generic sharp fallback!)."""
+def _build_headlamps(b, g, lay, y_lamp):
+    """Build layered front headlamps: dark reflector bucket, chrome projector shrouds, LED pupils/DRLs behind clear glass lenses."""
     lm = lay["st"].get("lamps", "sharp")
     gr = lay["st"].get("grille", "")
     W = lay["W"]
@@ -1524,12 +1678,18 @@ def _build_headlamps(b, lay, y_lamp):
     xf_lim = _side_section_x(lay, lay["L"] * 0.50 - lay["nose_sweep"])[3] - 0.022
     lx = W * 0.345
 
-    def _curved_lamp(x0, x1, y, h, z_rel=0.0, mat="plastic_black", thick=0.026):
+    def _curved_lamp(x0, x1, y, h, z_rel=0.0, mat="plastic_black", thick=0.022, target=None):
         xs = [_lerp(x0, x1, k / 3.0) for k in range(4)]
-        b.add(solid_loft([
+        (target or b).add(solid_loft([
             [(x, y - h * 0.5, _nose_z_at_x(lay, x) + z_rel) for x in xs],
             [(x, y + h * 0.5, _nose_z_at_x(lay, x) + z_rel) for x in xs],
         ], thick=thick), mat)
+
+    def _add_projector(px, py, r_shroud=0.020, shroud_mat="chrome", led_mat="led_drl"):
+        pz = _nose_z_at_x(lay, px)
+        pyaw = _nose_yaw_at_x(lay, px)
+        b.add(cyl(r_shroud, r_shroud * 0.84, 0.011, 12), shroud_mat, M(px, py, pz + 0.0045, pi / 2, pyaw, 0))
+        b.add(cyl(r_shroud * 0.58, r_shroud * 0.50, 0.010, 12), led_mat, M(px, py, pz + 0.0065, pi / 2, pyaw, 0))
 
     for sx in (1, -1):
         x_out_abs = min(xf_lim, lx + lw * 0.5)
@@ -1547,150 +1707,313 @@ def _build_headlamps(b, lay, y_lamp):
                     px = cx + sx * off
                     pz = _nose_z_at_x(lay, px)
                     pyaw = _nose_yaw_at_x(lay, px)
-                    b.add(cyl(rr + 0.010, rr + 0.010, 0.026, 14), "chrome", M(px, y_lamp, pz - 0.006, pi / 2, pyaw, 0))
-                    b.add(cyl(rr, rr, 0.018, 14), "glass_lamp", M(px, y_lamp, pz + 0.006, pi / 2, pyaw, 0))
+                    b.add(cyl(rr + 0.010, rr + 0.010, 0.022, 14), "chrome", M(px, y_lamp, pz - 0.004, pi / 2, pyaw, 0))
+                    b.add(cyl(rr * 0.92, rr * 0.92, 0.016, 14), "plastic_black", M(px, y_lamp, pz - 0.001, pi / 2, pyaw, 0))
+                    _add_projector(px, y_lamp, r_shroud=rr * 0.52, shroud_mat="chrome", led_mat="glass_lamp")
+                    g.add(cyl(rr, rr, 0.005, 14), "glass", M(px, y_lamp, pz + 0.016, pi / 2, pyaw, 0))
             elif lm == "round_pod":
-                # La Dalat fender-cheek pod headlamps
                 px = xo - sx * 0.02
                 pz = _nose_z_at_x(lay, px) + 0.012
-                b.add(cyl(r_out + 0.012, r_out + 0.012, 0.045, 14), "paint", M(px, y_lamp + 0.02, pz, pi / 2, yaw, 0), tint=1)
-                b.add(cyl(r_out, r_out, 0.018, 14), "glass_lamp", M(px, y_lamp + 0.02, pz + 0.020, pi / 2, yaw, 0))
+                b.add(cyl(r_out + 0.012, r_out + 0.012, 0.042, 14), "paint", M(px, y_lamp + 0.02, pz, pi / 2, yaw, 0), tint=1)
+                b.add(cyl(r_out * 0.92, r_out * 0.92, 0.018, 14), "plastic_black", M(px, y_lamp + 0.02, pz + 0.012, pi / 2, yaw, 0))
+                b.add(cyl(r_out * 0.54, r_out * 0.44, 0.012, 12), "chrome", M(px, y_lamp + 0.02, pz + 0.016, pi / 2, yaw, 0))
+                b.add(cyl(r_out * 0.34, r_out * 0.28, 0.010, 12), "glass_lamp", M(px, y_lamp + 0.02, pz + 0.018, pi / 2, yaw, 0))
+                g.add(cyl(r_out, r_out, 0.005, 14), "glass", M(px, y_lamp + 0.02, pz + 0.026, pi / 2, yaw, 0))
             else:
-                b.add(cyl(r_out + 0.012, r_out + 0.012, 0.030, 16), "chrome" if lm != "round_frog" else "plastic_black", M(cx, y_lamp, cz - 0.006, pi / 2, yaw, 0))
-                b.add(cyl(r_out, r_out, 0.020, 16), "glass_lamp", M(cx, y_lamp, cz + 0.006, pi / 2, yaw, 0))
+                b.add(cyl(r_out + 0.012, r_out + 0.012, 0.024, 16), "chrome" if lm != "round_frog" else "plastic_black", M(cx, y_lamp, cz - 0.004, pi / 2, yaw, 0))
+                b.add(cyl(r_out * 0.94, r_out * 0.94, 0.016, 16), "plastic_black", M(cx, y_lamp, cz - 0.001, pi / 2, yaw, 0))
+                _add_projector(cx, y_lamp, r_shroud=r_out * 0.50, shroud_mat="chrome", led_mat="led_drl" if lm == "round_frog" else "glass_lamp")
                 if lay["prof"]["is_round_bug"]:
-                    # Fiat 500 signature lower round frog fog/turn lamps
-                    b.add(cyl(0.034, 0.034, 0.022, 12), "glass_lamp", M(cx - sx * 0.03, y_lamp - 0.095, _nose_z_at_x(lay, cx - sx * 0.03) + 0.006, pi / 2, yaw, 0))
+                    # Fiat 500 signature lower round frog fog/turn lamps + halo DRL ring
+                    r_pts = [(cx + (r_out * 0.74) * cos(2 * pi * k / 14), y_lamp + (r_out * 0.74) * sin(2 * pi * k / 14), cz + 0.008) for k in range(15)]
+                    b.add(sweep(r_pts, 0.0045, 5), "led_drl")
+                    b.add(cyl(0.034, 0.034, 0.020, 12), "glass_lamp", M(cx - sx * 0.03, y_lamp - 0.095, _nose_z_at_x(lay, cx - sx * 0.03) + 0.006, pi / 2, yaw, 0))
                 elif lay["id"] == "car_porsche_911":
-                    # Porsche 911 4-point quad LED dots around central projector
-                    for dx_d, dy_d in ((-0.028, 0.028), (0.028, 0.028), (-0.028, -0.028), (0.028, -0.028)):
-                        b.add(box(0.014, 0.014, 0.010), "led_drl", M(cx + dx_d, y_lamp + dy_d, cz + 0.014, 0, yaw), flat=True)
+                    for dx_d, dy_d in ((-0.030, 0.030), (0.030, 0.030), (-0.030, -0.030), (0.030, -0.030)):
+                        b.add(box(0.013, 0.013, 0.007), "led_drl", M(cx + dx_d, y_lamp + dy_d, cz + 0.008, 0, yaw), flat=True)
                 else:
-                    b.add(cyl(0.018, 0.018, 0.014, 8), "lens_amber", M(xo - sx * 0.02, y_lamp - 0.042, _nose_z_at_x(lay, xo - sx * 0.02) - 0.004, pi / 2, yaw * 1.3, 0))
+                    b.add(cyl(0.016, 0.016, 0.012, 8), "lens_amber", M(xo - sx * 0.02, y_lamp - 0.042, _nose_z_at_x(lay, xo - sx * 0.02) - 0.004, pi / 2, yaw * 1.3, 0))
+                g.add(cyl(r_out, r_out, 0.005, 16), "glass", M(cx, y_lamp, cz + 0.016, pi / 2, yaw, 0))
 
         elif lm == "porsche_oval":
-            # Tilted Porsche oval housing with 4-point LED DRL dots
-            _curved_lamp(xi, xo, y_lamp + 0.01, 0.072, z_rel=0.002, mat="plastic_black", thick=0.024)
-            b.add(cyl(0.030, 0.030, 0.016, 12), "glass_lamp", M(cx, y_lamp + 0.01, cz + 0.012, pi / 2, yaw, 0))
-            for dx_d, dy_d in ((-0.035, 0.022), (0.035, 0.022), (-0.035, -0.022), (0.035, -0.022)):
-                b.add(box(0.014, 0.014, 0.012), "led_drl", M(cx + dx_d, y_lamp + 0.01 + dy_d, cz + 0.014, 0, yaw), flat=True)
+            _curved_lamp(xi, xo, y_lamp + 0.01, 0.072, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            _add_projector(cx, y_lamp + 0.01, r_shroud=0.026, shroud_mat="chrome", led_mat="led_drl")
+            for dx_d, dy_d in ((-0.038, 0.020), (0.038, 0.020), (-0.038, -0.020), (0.038, -0.020)):
+                b.add(box(0.013, 0.013, 0.007), "led_drl", M(cx + dx_d, y_lamp + 0.01 + dy_d, cz + 0.008, 0, yaw), flat=True)
+            _curved_lamp(xi, xo, y_lamp + 0.01, 0.068, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "vf_wing":
-            # Split corner projector pods ONLY (NO duplicate V-wing; _build_grille draws the single V-wing!)
-            _curved_lamp(xi, xo, y_lamp - 0.042, 0.056, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.90), y_lamp - 0.042, 0.036, z_rel=0.012, mat="glass_lamp", thick=0.014)
-            _curved_lamp(_lerp(xi, xo, 0.65), xo, y_lamp + 0.028, 0.016, z_rel=0.012, mat="led_drl", thick=0.010)
+            _curved_lamp(xi, xo, y_lamp - 0.042, 0.056, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for t_p in (0.30, 0.68):
+                _add_projector(_lerp(xi, xo, t_p), y_lamp - 0.042, r_shroud=0.017, shroud_mat="chrome_dark", led_mat="led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.65), xo, y_lamp + 0.028, 0.014, z_rel=0.008, mat="led_drl", thick=0.008)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp - 0.042, 0.050, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "vf3_block":
-            # VF3 rectangular LED headlamps inside full-width black front fascia mask
-            _curved_lamp(xi, xo, y_lamp + 0.018, 0.095, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.90), y_lamp + 0.026, 0.044, z_rel=0.010, mat="glass_lamp", thick=0.014)
-            _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.90), y_lamp - 0.010, 0.016, z_rel=0.012, mat="led_drl", thick=0.010)
+            _curved_lamp(xi, xo, y_lamp + 0.018, 0.095, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for t_p in (0.30, 0.68):
+                _add_projector(_lerp(xi, xo, t_p), y_lamp + 0.030, r_shroud=0.019, shroud_mat="chrome", led_mat="glass_lamp")
+            _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.92), y_lamp - 0.010, 0.014, z_rel=0.007, mat="led_drl", thick=0.007)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp + 0.018, 0.086, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "split_drl":
-            _curved_lamp(xi, xo, y_lamp + 0.048, 0.026, z_rel=0.010, mat="led_drl", thick=0.016)
-            _curved_lamp(_lerp(xi, xo, 0.16), _lerp(xi, xo, 0.88), y_lamp - 0.088, 0.088, z_rel=0.004, mat="plastic_black", thick=0.026)
-            _curved_lamp(_lerp(xi, xo, 0.24), _lerp(xi, xo, 0.80), y_lamp - 0.088, 0.062, z_rel=0.014, mat="glass_lamp", thick=0.014)
+            _curved_lamp(xi, xo, y_lamp + 0.048, 0.024, z_rel=0.004, mat="plastic_black", thick=0.014)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp + 0.048, 0.015, z_rel=0.010, mat="led_drl", thick=0.008)
+            _curved_lamp(_lerp(xi, xo, 0.16), _lerp(xi, xo, 0.88), y_lamp - 0.088, 0.088, z_rel=-0.004, mat="plastic_black", thick=0.022)
+            for dy_p in (-0.068, -0.106):
+                _add_projector(_lerp(xi, xo, 0.52), y_lamp + dy_p, r_shroud=0.018, shroud_mat="chrome", led_mat="led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.18), _lerp(xi, xo, 0.86), y_lamp - 0.088, 0.080, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "c_clamp":
-            _curved_lamp(xi, xo, y_lamp, 0.120, z_rel=0.002, mat="plastic_black", thick=0.026)
-            _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.80), y_lamp, 0.082, z_rel=0.012, mat="glass_lamp", thick=0.014)
-            zo = _nose_z_at_x(lay, xo - sx * 0.01) + 0.012
-            zi = _nose_z_at_x(lay, xi + sx * 0.04) + 0.014
-            b.add(sweep([(xi + sx * 0.04, y_lamp + 0.060, zi), (xo - sx * 0.01, y_lamp + 0.060, zo), (xo - sx * 0.01, y_lamp - 0.060, zo), (xi + sx * 0.04, y_lamp - 0.060, zi)], 0.010, 6), "led_drl")
+            _curved_lamp(xi, xo, y_lamp, 0.120, z_rel=-0.004, mat="plastic_black", thick=0.022)
+            for dy_p in (0.024, -0.024):
+                _add_projector(_lerp(xi, xo, 0.44), y_lamp + dy_p, r_shroud=0.019, shroud_mat="chrome", led_mat="led_drl")
+            zo = _nose_z_at_x(lay, xo - sx * 0.01) + 0.008
+            zi = _nose_z_at_x(lay, xi + sx * 0.04) + 0.009
+            b.add(sweep([(xi + sx * 0.04, y_lamp + 0.056, zi), (xo - sx * 0.012, y_lamp + 0.056, zo), (xo - sx * 0.012, y_lamp - 0.056, zo), (xi + sx * 0.04, y_lamp - 0.056, zi)], 0.007, 6), "led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp, 0.112, z_rel=0.017, mat="glass", thick=0.005, target=g)
 
         elif lm == "fang_drl":
-            _curved_lamp(xi, xo, y_lamp + 0.02, 0.064, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.92), y_lamp + 0.02, 0.040, z_rel=0.012, mat="glass_lamp", thick=0.014)
-            b.add(sweep([(xo - sx * 0.04, y_lamp + 0.01, _nose_z_at_x(lay, xo - sx * 0.04) + 0.014), (xo - sx * 0.03, y_lamp - 0.16, _nose_z_at_x(lay, xo - sx * 0.03) + 0.016)], 0.009, 6), "led_drl")
+            _curved_lamp(xi, xo, y_lamp + 0.02, 0.064, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for t_p in (0.28, 0.56, 0.80):
+                _add_projector(_lerp(xi, xo, t_p), y_lamp + 0.02, r_shroud=0.015, shroud_mat="chrome_dark", led_mat="led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.92), y_lamp + 0.040, 0.011, z_rel=0.008, mat="led_drl", thick=0.007)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp + 0.02, 0.058, z_rel=0.016, mat="glass", thick=0.005, target=g)
+            b.add(sweep([(xo - sx * 0.04, y_lamp + 0.01, _nose_z_at_x(lay, xo - sx * 0.04) + 0.014), (xo - sx * 0.03, y_lamp - 0.16, _nose_z_at_x(lay, xo - sx * 0.03) + 0.016)], 0.008, 6), "led_drl")
 
         elif lm == "tri_bar":
-            _curved_lamp(xi, xo, y_lamp, 0.068, z_rel=0.002, mat="plastic_black", thick=0.026)
+            _curved_lamp(xi, xo, y_lamp, 0.068, z_rel=-0.004, mat="plastic_black", thick=0.022)
+            _add_projector(_lerp(xi, xo, 0.18), y_lamp, r_shroud=0.017, shroud_mat="chrome_dark", led_mat="led_drl")
             for k in range(3):
-                px = _lerp(xi, xo, 0.25 + k * 0.25)
-                b.add(box(0.018, 0.050, 0.018), "led_drl", M(px, y_lamp, _nose_z_at_x(lay, px) + 0.014, 0, _nose_yaw_at_x(lay, px), -sx * 0.25), flat=True)
+                px = _lerp(xi, xo, 0.36 + k * 0.22)
+                b.add(box(0.015, 0.046, 0.010), "led_drl", M(px, y_lamp, _nose_z_at_x(lay, px) + 0.007, 0, _nose_yaw_at_x(lay, px), -sx * 0.25), flat=True)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp, 0.062, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "pixel_rect":
-            _curved_lamp(xi, xo, y_lamp, 0.072, z_rel=0.002, mat="plastic_black", thick=0.024)
-            for k in (-0.065, 0.065):
+            _curved_lamp(xi, xo, y_lamp, 0.072, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for k in (-0.062, 0.062):
                 px = cx + sx * k
-                b.add(box(0.076, 0.042, 0.016), "led_drl", M(px, y_lamp, _nose_z_at_x(lay, px) + 0.012, 0, _nose_yaw_at_x(lay, px)), flat=True)
+                pyaw = _nose_yaw_at_x(lay, px)
+                pz = _nose_z_at_x(lay, px)
+                b.add(box(0.082, 0.046, 0.008), "chrome_dark", M(px, y_lamp, pz + 0.004, 0, pyaw), flat=True)
+                b.add(box(0.068, 0.032, 0.009), "led_drl", M(px, y_lamp, pz + 0.007, 0, pyaw), flat=True)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp, 0.064, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "z_drl":
-            # Kia K5 signature Z/heartbeat amber-white DRL
-            _curved_lamp(xi, xo, y_lamp, 0.062, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.88), y_lamp + 0.006, 0.036, z_rel=0.012, mat="glass_lamp", thick=0.012)
+            _curved_lamp(xi, xo, y_lamp, 0.062, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for t_p in (0.34, 0.66):
+                _add_projector(_lerp(xi, xo, t_p), y_lamp + 0.008, r_shroud=0.015, shroud_mat="chrome", led_mat="led_drl")
             xm_z = _lerp(xi, xo, 0.65)
             b.add(sweep([
-                (xi, y_lamp - 0.026, _nose_z_at_x(lay, xi) + 0.014),
-                (xm_z, y_lamp - 0.030, _nose_z_at_x(lay, xm_z) + 0.014),
-                (xo, y_lamp + 0.022, _nose_z_at_x(lay, xo) + 0.010),
-                (xo - sx * 0.04, y_lamp + 0.048, _nose_z_at_x(lay, xo - sx * 0.04) + 0.008),
-            ], 0.008, 5), "led_drl")
+                (xi, y_lamp - 0.022, _nose_z_at_x(lay, xi) + 0.007),
+                (xm_z, y_lamp - 0.026, _nose_z_at_x(lay, xm_z) + 0.007),
+                (xo, y_lamp + 0.020, _nose_z_at_x(lay, xo) + 0.005),
+                (xo - sx * 0.04, y_lamp + 0.042, _nose_z_at_x(lay, xo - sx * 0.04) + 0.004),
+            ], 0.006, 5), "led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp, 0.056, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "boomerang":
-            # Kia Sportage bold outer boomerang DRL
-            _curved_lamp(xi, xo, y_lamp, 0.080, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.12), _lerp(xi, xo, 0.72), y_lamp, 0.048, z_rel=0.012, mat="glass_lamp", thick=0.012)
+            _curved_lamp(xi, xo, y_lamp, 0.080, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for t_p in (0.34, 0.60):
+                _add_projector(_lerp(xi, xo, t_p), y_lamp, r_shroud=0.017, shroud_mat="chrome", led_mat="led_drl")
             b.add(sweep([
-                (xo - sx * 0.02, y_lamp + 0.052, _nose_z_at_x(lay, xo - sx * 0.02) + 0.012),
-                (xi + sx * 0.03, y_lamp, _nose_z_at_x(lay, xi + sx * 0.03) + 0.016),
-                (xo - sx * 0.02, y_lamp - 0.052, _nose_z_at_x(lay, xo - sx * 0.02) + 0.012),
-            ], 0.009, 5), "led_drl")
+                (xo - sx * 0.02, y_lamp + 0.048, _nose_z_at_x(lay, xo - sx * 0.02) + 0.007),
+                (xi + sx * 0.03, y_lamp, _nose_z_at_x(lay, xi + sx * 0.03) + 0.009),
+                (xo - sx * 0.02, y_lamp - 0.048, _nose_z_at_x(lay, xo - sx * 0.02) + 0.007),
+            ], 0.007, 5), "led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp, 0.072, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         elif lm == "param_drl":
-            # Hyundai Tucson integrated parametric hidden-jewel LED wings
-            _curved_lamp(_lerp(xi, xo, 0.35), xo, y_lamp - 0.075, 0.072, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.42), _lerp(xi, xo, 0.92), y_lamp - 0.075, 0.046, z_rel=0.012, mat="glass_lamp", thick=0.012)
+            _curved_lamp(_lerp(xi, xo, 0.35), xo, y_lamp - 0.075, 0.072, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            _add_projector(_lerp(xi, xo, 0.65), y_lamp - 0.075, r_shroud=0.020, shroud_mat="chrome_dark", led_mat="led_drl")
+            _curved_lamp(_lerp(xi, xo, 0.38), _lerp(xi, xo, 0.94), y_lamp - 0.075, 0.064, z_rel=0.016, mat="glass", thick=0.005, target=g)
             for k in range(4):
                 px = _lerp(xi, xo, 0.18 + k * 0.24)
                 py = y_lamp + 0.018 + (k % 2) * 0.024
                 b.add(box(0.044, 0.022, 0.014), "led_drl", M(px, py, _nose_z_at_x(lay, px) + 0.016, 0, _nose_yaw_at_x(lay, px), sx * 0.32), flat=True)
 
         elif lm == "lightbar_drl":
-            _curved_lamp(xi, xo, y_lamp - 0.036, 0.066, z_rel=0.002, mat="plastic_black", thick=0.024)
-            _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.88), y_lamp - 0.036, 0.044, z_rel=0.012, mat="glass_lamp", thick=0.014)
-            _curved_lamp(xi, xo, y_lamp + 0.040, 0.020, z_rel=0.012, mat="led_drl", thick=0.012)
+            _curved_lamp(xi, xo, y_lamp - 0.036, 0.066, z_rel=-0.004, mat="plastic_black", thick=0.020)
+            for t_p in (0.32, 0.68):
+                _add_projector(_lerp(xi, xo, t_p), y_lamp - 0.036, r_shroud=0.018, shroud_mat="chrome", led_mat="led_drl")
+            _curved_lamp(xi, xo, y_lamp + 0.040, 0.018, z_rel=0.008, mat="led_drl", thick=0.009)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp - 0.036, 0.058, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
         else:
-            # Brand-specific signatures replacing ALL 98 generic 'sharp' / 'angular' / 'rect' headlamps!
             hh = 0.076 if lm == "rect" else 0.058 if lm == "angular" else 0.054
-            _curved_lamp(xi, xo, y_lamp, hh + 0.020, z_rel=0.002, mat="plastic_black", thick=0.026)
-            _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.84), y_lamp, hh * 0.66, z_rel=0.012, mat="glass_lamp", thick=0.014)
+            _curved_lamp(xi, xo, y_lamp, hh + 0.020, z_rel=-0.004, mat="plastic_black", thick=0.022)
+            # Dual/single recessed internal projector LED optics inside dark bucket
+            r_p = _clamp(hh * 0.31, 0.014, 0.020)
+            _add_projector(_lerp(xi, xo, 0.34), y_lamp, r_shroud=r_p, shroud_mat="chrome", led_mat="led_drl")
+            _add_projector(_lerp(xi, xo, 0.64), y_lamp, r_shroud=r_p * 0.90, shroud_mat="chrome_dark", led_mat="glass_lamp")
             if gr in ("bmw_kidney", "bmw_tall_kidney"):
-                # BMW twin U/L halo LED DRLs
                 for k in (-0.055, 0.055):
                     px = cx + sx * k
-                    pz = _nose_z_at_x(lay, px) + 0.016
-                    b.add(sweep([(px - 0.026, y_lamp + 0.014, pz), (px - 0.026, y_lamp - 0.018, pz), (px + 0.026, y_lamp - 0.018, pz), (px + 0.026, y_lamp + 0.014, pz)], 0.0055, 5), "led_drl")
+                    pz = _nose_z_at_x(lay, px) + 0.008
+                    b.add(sweep([(px - 0.024, y_lamp + 0.014, pz), (px - 0.024, y_lamp - 0.018, pz), (px + 0.024, y_lamp - 0.018, pz), (px + 0.024, y_lamp + 0.014, pz)], 0.0045, 5), "led_drl")
             elif gr in ("merc_star", "merc_classic", "panamericana", "maybach_vert"):
-                # Mercedes swept upper LED eyebrow + twin projector rings
-                _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.92), y_lamp + hh * 0.34, 0.014, z_rel=0.016, mat="led_drl", thick=0.010)
-                b.add(cyl(0.018, 0.018, 0.016, 10), "chrome", M(cx - sx * 0.03, y_lamp - 0.004, cz + 0.012, pi / 2, yaw, 0))
+                _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.90), y_lamp + hh * 0.34, 0.012, z_rel=0.008, mat="led_drl", thick=0.007)
             elif gr == "audi_single":
-                # Audi Matrix segmented upper LED ticks + lower slash
                 for k in range(5):
                     px = _lerp(xi, xo, 0.16 + k * 0.17)
-                    b.add(box(0.024, 0.011, 0.014), "led_drl", M(px, y_lamp + hh * 0.32, _nose_z_at_x(lay, px) + 0.016, 0, _nose_yaw_at_x(lay, px)), flat=True)
-                _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.85), y_lamp - hh * 0.32, 0.011, z_rel=0.016, mat="led_drl", thick=0.009)
+                    b.add(box(0.022, 0.010, 0.008), "led_drl", M(px, y_lamp + hh * 0.32, _nose_z_at_x(lay, px) + 0.008, 0, _nose_yaw_at_x(lay, px)), flat=True)
+                _curved_lamp(_lerp(xi, xo, 0.10), _lerp(xi, xo, 0.85), y_lamp - hh * 0.32, 0.010, z_rel=0.008, mat="led_drl", thick=0.007)
             elif gr == "lambo_y":
-                # Lamborghini Y-shaped LED DRL
                 xm = _lerp(xi, xo, 0.45)
-                b.add(sweep([(xi, y_lamp, _nose_z_at_x(lay, xi) + 0.016), (xm, y_lamp, _nose_z_at_x(lay, xm) + 0.016), (xo, y_lamp + 0.026, _nose_z_at_x(lay, xo) + 0.012)], 0.007, 5), "led_drl")
-                b.add(sweep([(xm, y_lamp, _nose_z_at_x(lay, xm) + 0.016), (xo, y_lamp - 0.026, _nose_z_at_x(lay, xo) + 0.012)], 0.007, 5), "led_drl")
+                b.add(sweep([(xi, y_lamp, _nose_z_at_x(lay, xi) + 0.008), (xm, y_lamp, _nose_z_at_x(lay, xm) + 0.008), (xo, y_lamp + 0.024, _nose_z_at_x(lay, xo) + 0.006)], 0.006, 5), "led_drl")
+                b.add(sweep([(xm, y_lamp, _nose_z_at_x(lay, xm) + 0.008), (xo, y_lamp - 0.024, _nose_z_at_x(lay, xo) + 0.006)], 0.006, 5), "led_drl")
             elif gr == "ferrari_wide":
-                # Ferrari swept L-blade fender LED
-                b.add(sweep([(xi, y_lamp - 0.018, _nose_z_at_x(lay, xi) + 0.014), (xo, y_lamp + 0.012, _nose_z_at_x(lay, xo) + 0.012), (xo - sx * 0.04, y_lamp + 0.068, _nose_z_at_x(lay, xo - sx * 0.04) + 0.008)], 0.008, 5), "led_drl")
+                b.add(sweep([(xi, y_lamp - 0.016, _nose_z_at_x(lay, xi) + 0.008), (xo, y_lamp + 0.012, _nose_z_at_x(lay, xo) + 0.007), (xo - sx * 0.04, y_lamp + 0.062, _nose_z_at_x(lay, xo - sx * 0.04) + 0.005)], 0.0065, 5), "led_drl")
             elif gr == "kodo":
-                # Mazda squinting halo lens + slim LED wing
-                b.add(cyl(0.022, 0.022, 0.016, 12), "chrome", M(cx, y_lamp, cz + 0.012, pi / 2, yaw, 0))
-                _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.90), y_lamp - hh * 0.30, 0.012, z_rel=0.016, mat="led_drl", thick=0.010)
+                _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.90), y_lamp - hh * 0.30, 0.011, z_rel=0.008, mat="led_drl", thick=0.007)
             else:
-                _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.86), y_lamp + hh * 0.30, 0.013, z_rel=0.016, mat="led_drl", thick=0.010)
-                _curved_lamp(_lerp(xi, xo, 0.84), xo, y_lamp, hh * 0.56, z_rel=0.010, mat="lens_amber", thick=0.014)
+                _curved_lamp(_lerp(xi, xo, 0.08), _lerp(xi, xo, 0.84), y_lamp + hh * 0.30, 0.011, z_rel=0.008, mat="led_drl", thick=0.007)
+                _curved_lamp(_lerp(xi, xo, 0.84), xo, y_lamp, hh * 0.50, z_rel=0.006, mat="lens_amber", thick=0.008)
+            _curved_lamp(_lerp(xi, xo, 0.04), _lerp(xi, xo, 0.96), y_lamp, hh + 0.012, z_rel=0.016, mat="glass", thick=0.005, target=g)
 
     if lm == "lightbar_drl":
-        _curved_lamp(-W * 0.35, W * 0.35, y_lamp + 0.040, 0.018, z_rel=0.014, mat="led_drl", thick=0.012)
+        _curved_lamp(-W * 0.35, W * 0.35, y_lamp + 0.040, 0.016, z_rel=0.010, mat="led_drl", thick=0.010)
+
+
+def _build_windshield_cowl(b, lay):
+    """Build recessed curved windshield cowl tray with slotted intake grille and articulated wiper arms/blades."""
+    zc = lay["z_cowl"]
+    zwt = lay["z_ws_top"]
+    xc_bot = _side_section_x(lay, zc)[4] - 0.020
+    xc_top = _roof_x_at(lay, zwt) - 0.020
+    y_cowl = _belt_y_at(lay, zc)
+    yc_top = _roof_y_at(lay, zwt)
+    hw_c = max(0.28, xc_bot - 0.036)
+    xs_c = [-hw_c, -hw_c * 0.5, 0.0, hw_c * 0.5, hw_c]
+
+    def _cowl_y(x):
+        return y_cowl + 0.012 * (1.0 - (abs(x) / max(0.2, hw_c)) ** 2)
+
+    def _cowl_z(x):
+        return zc + 0.028 * (1.0 - (abs(x) / max(0.2, hw_c)) ** 2)
+
+    # Recessed matte-black cowl plenum tray + deep dark air-intake slot channel
+    b.add(solid_loft([
+        [(x, _cowl_y(x) - 0.002, _cowl_z(x) - 0.010) for x in xs_c],
+        [(x, _cowl_y(x) - 0.004, _cowl_z(x) + 0.028) for x in xs_c],
+        [(x, _cowl_y(x) + 0.002, _cowl_z(x) + 0.062) for x in xs_c],
+    ], thick=0.012), "plastic_black")
+    b.add(solid_loft([
+        [(x * 0.88, _cowl_y(x * 0.88) + 0.003, _cowl_z(x * 0.88) + 0.014) for x in xs_c],
+        [(x * 0.88, _cowl_y(x * 0.88) + 0.003, _cowl_z(x * 0.88) + 0.044) for x in xs_c],
+    ], thick=0.006), "#101215")
+
+    # Transverse slotted cowl intake grille ribs (left & right clusters)
+    for side in (1, -1):
+        for k in range(5):
+            rx = side * _lerp(hw_c * 0.14, hw_c * 0.78, k / 4.0)
+            ry = _cowl_y(rx) + 0.006
+            rz = _cowl_z(rx) + 0.029
+            b.add(box(0.009, 0.007, 0.032), "steel_dark", M(rx, ry, rz), flat=True)
+
+    # Dual recessed wiper pivot hubs + articulated dark steel arms + curved rubber squeegee blades on lower glass
+    dz_ws = max(0.08, zc - zwt)
+    dy_ws = max(0.08, yc_top - y_cowl)
+    ws_dir_len = sqrt(dz_ws * dz_ws + dy_ws * dy_ws)
+    uy_ws = dy_ws / ws_dir_len
+    uz_ws = -dz_ws / ws_dir_len  # pointing upward/rearward along windshield glass
+    blade_w = _clamp(hw_c * 0.48, 0.20, 0.34)
+    pivots = (
+        (hw_c * 0.10, hw_c * 0.10 + blade_w * 0.92),
+        (-hw_c * 0.62, -hw_c * 0.62 + blade_w * 0.92),
+    )
+    for x_piv, x_tip in pivots:
+        x_tip = _clamp(x_tip, -hw_c + 0.06, hw_c - 0.06)
+        x_piv = _clamp(x_piv, -hw_c + 0.06, hw_c - 0.06)
+        yp = _cowl_y(x_piv) + 0.009
+        zp = _cowl_z(x_piv) + 0.008
+        b.add(cyl(0.010, 0.011, 0.014, 8), "plastic_black", M(x_piv, yp, zp))
+        # Short wiper arm climbing onto lower windshield glass
+        x_mid = _lerp(x_piv, x_tip, 0.42)
+        ym = _cowl_y(x_mid) + 0.014 + uy_ws * 0.038
+        zm = _cowl_z(x_mid) + 0.004 + uz_ws * 0.038
+        b.add(sweep([(x_piv, yp + 0.003, zp), (x_mid, ym, zm)], 0.0045, 5), "steel_dark")
+        # Swept rubber wiper blade lying flush just above windshield glass surface
+        x_b0 = _lerp(x_piv, x_tip, 0.14)
+        x_b1 = x_tip
+        xb_pts = [_lerp(x_b0, x_b1, t / 3.0) for t in range(4)]
+        blade_pts = []
+        for t_idx, bx in enumerate(xb_pts):
+            u_b = t_idx / 3.0
+            lift = 0.026 + 0.024 * u_b
+            blade_pts.append((bx, _cowl_y(bx) + 0.014 + uy_ws * lift, _cowl_z(bx) + 0.004 + uz_ws * lift))
+        b.add(sweep(blade_pts, 0.0055, 5), "rubber")
+
+
+def _build_fuel_or_ev_flap(b, lay):
+    """Build flush recessed quarter-panel fuel-filler (ICE) or front/rear fender EV charging port flap."""
+    L, zf, zr, ar, rw = lay["L"], lay["zf"], lay["zr"], lay["ar"], lay["rw"]
+    z_front = L * 0.50 - lay["nose_sweep"]
+    z_rear = lay["z_rear"]
+    is_ev = lay["is_ev"]
+
+    cands = []
+    if is_ev:
+        zf_a = zf + ar + 0.075
+        if zf_a < z_front - 0.22:
+            cands.append(("f", +1, min(z_front - 0.24, zf_a + 0.04)))
+        zf_b = 0.5 * (zf + lay["z_df1"] + 0.05)
+        if lay["z_df1"] + 0.06 < zf_b < z_front - 0.18:
+            cands.append(("f", +1, zf_b))
+
+    sx_r = +1 if is_ev else -1
+    zr_b = zr - ar - 0.085
+    if z_rear + 0.15 < zr_b < lay["z_door_end"] - 0.06:
+        cands.append(("r", sx_r, zr_b))
+    zr_a = 0.5 * (lay["z_door_end"] - 0.05 + (zr + ar + 0.06))
+    if zr + ar + 0.07 < zr_a < lay["z_door_end"] - 0.06:
+        cands.append(("r", sx_r, zr_a))
+    zr_ov = min(lay["z_door_end"] - 0.07, max(z_rear + 0.16, zr - ar * 0.80))
+    if z_rear + 0.12 < zr_ov < lay["z_door_end"] - 0.05:
+        cands.append(("r", sx_r, zr_ov))
+
+    chosen = None
+    for zone, sx, zc in cands:
+        wz = zf if zone == "f" else zr
+        yb = _belt_y_at(lay, zc)
+        ya = max(_arch_y(lay, zc), (rw + ar + 0.052) if abs(zc - wz) < ar + 0.06 else 0.0)
+        if yb - ya >= 0.12:
+            chosen = (sx, zc, _lerp(ya, yb, 0.58))
+            break
+    if chosen is None:
+        zc = 0.5 * (lay["z_door_end"] - 0.04 + z_rear + 0.10)
+        chosen = (sx_r, zc, 0.5 * (_arch_y(lay, zc) + _belt_y_at(lay, zc)))
+
+    sx, z_fl, y_fl = chosen
+    x_mid = _surface_x_at(lay, z_fl, y_fl)
+    dx_s = _surface_x_at(lay, z_fl, y_fl + 0.035) - _surface_x_at(lay, z_fl, y_fl - 0.035)
+    roll = atan2(dx_s, 0.070)  # surface normal tilt so flap hugs curved fender/quarter side
+    rz_tilt = -sx * roll
+
+    fw = 0.105 if is_ev else 0.088
+    fh = 0.078 if is_ev else 0.072
+    if lay["prof"]["is_corrugated"]:
+        x_mid += 0.005
+    m_fl = M(sx * (x_mid + 0.001), y_fl, z_fl, 0.0, 0.0, rz_tilt)
+    # Recessed dark perimeter shutline border + flush body-colored flap lid + push notch
+    b.add(box(0.005, fh + 0.009, fw + 0.009), "plastic_black", m_fl, flat=True)
+    b.add(hs_bevel(box(0.006, fh, fw), 0.0015, 2), "paint", M(sx * (x_mid + 0.0025), y_fl, z_fl, 0.0, 0.0, rz_tilt), tint=1)
+    b.add(box(0.007, fh * 0.34, 0.008), "plastic_black", M(sx * (x_mid + 0.003), y_fl, z_fl - fw * 0.34, 0.0, 0.0, rz_tilt), flat=True)
+    if is_ev:
+        b.add(box(0.007, 0.018, 0.006), "plastic_blue", M(sx * (x_mid + 0.0035), y_fl + fh * 0.22, z_fl + fw * 0.32, 0.0, 0.0, rz_tilt), flat=True)
+
+
+def _build_trunk_grab_and_camera(host, x_ctr, y_pos, z_pos, yaw=0.0):
+    """Build recessed rear trunk/hatch grab notch, license-plate lamp pods, and downward-angled backup camera housing."""
+    m = M(x_ctr, y_pos, z_pos, 0.0, yaw, 0.0)
+    host.add(hs_bevel(box(0.145, 0.026, 0.020), 0.003, 2), "plastic_black", m)
+    host.add(box(0.105, 0.014, 0.012), "#0e1014", m @ M(0, -0.005, -0.006), flat=True)
+    for lx_p in (-0.048, 0.048):
+        host.add(box(0.020, 0.008, 0.008), "glass_lamp", m @ M(lx_p, -0.006, -0.007), flat=True)
+    # Compact beveled backup camera pod + miniature dark lens barrel
+    host.add(hs_bevel(box(0.030, 0.020, 0.022), 0.003, 2), "plastic_black", m @ M(0.024, -0.004, -0.010))
+    host.add(cyl(0.007, 0.007, 0.010, 8), "chrome_dark", m @ M(0.024, -0.007, -0.018, pi / 2 + 0.28, 0, 0))
+    host.add(cyl(0.0045, 0.0045, 0.011, 8), "#101824", m @ M(0.024, -0.007, -0.019, pi / 2 + 0.28, 0, 0))
 
 
 def _build_taillights(b, tp, tr_l, tr_r, lay, ap, y_tail):
@@ -1801,7 +2124,8 @@ def _build_taillights(b, tp, tr_l, tr_r, lay, ap, y_tail):
             exs = (-W * 0.26,)
         ex_y = lay["h0"] + (0.072 if (prof["is_911"] or body == "supercar") else 0.064)
         ex_r = 0.030 if (body == "supercar" or prof["is_911"] or prof["rear_diffuser"]) else 0.025
-        ex_z_off = 0.048 if (prof["is_911"] or body == "supercar") else -0.002
+        is_tuck_fb = lay["id"] in ("car_merc_amg_gt", "car_ford_mustang", "car_chevy_camaro", "car_audi_a7")
+        ex_z_off = 0.056 if (prof["is_911"] or body == "supercar") else (0.022 if is_tuck_fb else -0.002)
         for ex in exs:
             ez = _tail_z_at_x(lay, ex) + ex_z_off
             eyaw = _tail_yaw_at_x(lay, ex) * 0.35
@@ -2151,9 +2475,9 @@ def _build_body_shell(B, lay, ap):
                 b.add(cyl(0.020, 0.020, 0.014, 12), "chrome", M(fx_fog - sx * 0.008, fog_y, fz_fog + 0.014, pi / 2, fyaw, 0))
                 b.add(cyl(0.014, 0.014, 0.016, 12), "glass_lamp", M(fx_fog - sx * 0.008, fog_y, fz_fog + 0.016, pi / 2, fyaw, 0))
 
-    # Front grille & headlamps cleanly proud of outer nose surface
+    # Front grille & layered internal projector/DRL headlamps behind clear glass lenses
     _build_grille(b, lay, gr_y, xf3 * 1.02, gr_h)
-    _build_headlamps(b, lay, y_no - 0.072)
+    _build_headlamps(b, g, lay, y_no - 0.072)
 
     # Front license plate mounted cleanly on bumper crossbeam ABOVE recessed lower air dam
     pf_y = (h0 + 0.145) if prof["is_vf3"] else _clamp(y_air_top + 0.036, h0 + 0.165, y_no - 0.11)
@@ -2161,16 +2485,13 @@ def _build_body_shell(B, lay, ap):
     b.add(box(0.53, 0.12, 0.016), "plastic_black", M(0, pf_y, pf_z - 0.008), flat=True)
     B.plate("F", (0.0, pf_y, pf_z + 0.004), rot=(0.0, 0.0, 0.0), size=(0.52, 0.11))
 
-    # Windshield cowl & wipers
-    w_cowl = _side_section_x(lay, lay["z_cowl"])[4] * 1.76
-    y_cowl = _belt_y_at(lay, lay["z_cowl"])
-    b.add(box(w_cowl, 0.034, 0.075), "plastic_black", M(0, y_cowl + 0.004, lay["z_cowl"] + 0.02), flat=True)
-    for wx_off in (-0.22, 0.22):
-        b.add(box(0.36, 0.012, 0.014), "rubber", M(wx_off, y_cowl + 0.026, lay["z_cowl"] + 0.01, 0, 0, 0.10), flat=True)
+    # Recessed windshield cowl intake strip & articulated wiper arms/blades
+    _build_windshield_cowl(b, lay)
 
     # 5. Greenhouse: Windshield, Sculpted A/B/C/D Pillars, Cantrails & Crowned Roof
     zc, zwt, zrr = lay["z_cowl"], lay["z_ws_top"], lay["z_roof_rear"]
     rb = lay["roof_band"]
+    y_cowl = _belt_y_at(lay, zc)
     xc_bot = _side_section_x(lay, zc)[4] - 0.016
     xc_top = _roof_x_at(lay, zwt)
     yc_top = _roof_y_at(lay, zwt)
@@ -2350,33 +2671,40 @@ def _build_body_shell(B, lay, ap):
             g.add(box((x_cb_t - 0.115) * 1.9, max(0.16, y_cb_t - y_cb_b - 0.06), 0.010), "glass", M(0, (y_cb_b + y_cb_t) * 0.5, z_cb), flat=True)
 
         elif lay["is_mid_engine"]:
-            # Mid-engine supercar: curved 3-station swept flying buttresses blending flush into rear haunches & engine cover!
+            # Mid-engine supercar: 7-station C2 curved flying buttresses blending flush into rear haunches & engine cover!
+            c2_me = _fastback_c2_fn(lay)
             z_butt_f = zrr + 0.02
             z_butt_r = z_rear + 0.02
-            z_butt_m = _lerp(z_butt_f, z_butt_r, 0.52)
             xb_top = _roof_x_at(lay, zrr)
             yb_top = _roof_y_at(lay, zrr)
-            xb_mid = _side_section_x(lay, z_butt_m)[4] - 0.016
-            yb_mid = _lerp(yb_top, _belt_y_at(lay, z_butt_r), 0.68)
             xb_bot = ap["xd_q"]
             yb_bot = _belt_y_at(lay, z_butt_r)
             x_eng_hw = ap["x_ap_roof"]
-            x_eng_mid = _lerp(ap["x_ap_roof"], ap["x_ap_belt"], 0.55)
             x_eng_bot = ap["x_ap_belt"]
             for sx in (1, -1):
-                # Swept flying buttress loft curving cleanly down to engine deck height (no tall bed walls!)
-                b.add(loft([
-                    [(sx * x_eng_hw, yb_top - 0.004, z_butt_f), (sx * xb_top, yb_top, z_butt_f),
-                     (sx * xb_top, yb_top - 0.11, z_butt_f), (sx * x_eng_hw, yb_top - 0.11, z_butt_f)],
-                    [(sx * x_eng_mid, yb_mid + 0.004, z_butt_m), (sx * xb_mid, yb_mid + 0.004, z_butt_m),
-                     (sx * xb_mid, yb_mid - 0.10, z_butt_m), (sx * x_eng_mid, yb_mid - 0.10, z_butt_m)],
-                    [(sx * x_eng_bot, yb_bot + 0.004, z_butt_r), (sx * xb_bot, yb_bot + 0.004, z_butt_r),
-                     (sx * xb_bot, yb_bot - 0.09, z_butt_r), (sx * x_eng_bot, yb_bot - 0.09, z_butt_r)],
-                ]), "paint", tint=1)
+                butt_secs = []
+                for k in range(7):
+                    tk = k / 6.0
+                    zk = _lerp(z_butt_f, z_butt_r, tk)
+                    sm = _smoothstep(tk)
+                    c2_y = c2_me(zk)[0]
+                    yb_outer = _lerp(yb_top, _belt_y_at(lay, zk) + 0.006, sm)
+                    x_in = _lerp(x_eng_hw, x_eng_bot, sm)
+                    x_out = _lerp(xb_top, _side_section_x(lay, zk)[4] - 0.016, sm)
+                    y_in_top = c2_y - 0.002 + 0.006 * sin(tk * pi)
+                    y_out_top = _lerp(y_in_top + 0.004, yb_outer, 0.65)
+                    drop_k = _lerp(0.105, 0.085, tk)
+                    butt_secs.append([
+                        (sx * x_in, y_in_top, zk),
+                        (sx * x_out, y_out_top, zk),
+                        (sx * x_out, y_out_top - drop_k, zk),
+                        (sx * x_in, y_in_top - drop_k, zk),
+                    ])
+                b.add(loft(butt_secs), "paint", tint=1)
                 # Seal lower rear quarter corner shoulder down to bumper sill
                 b.add(solid_loft([
                     [(sx * x_eng_bot, ap["y_sill_rear"] - 0.01, z_butt_r), (sx * xb_bot, ap["y_sill_rear"] - 0.01, z_butt_r)],
-                    [(sx * x_eng_bot, yb_bot + 0.004, z_butt_r), (sx * xb_bot, yb_bot + 0.004, z_butt_r)],
+                    [(sx * x_eng_bot, c2_me(z_butt_r)[0], z_butt_r), (sx * xb_bot, yb_bot + 0.006, z_butt_r)],
                 ], thick=0.032), "paint", tint=1)
                 # Dark side intake scoop behind door
                 zs_in = z_q_front - 0.04
@@ -2387,13 +2715,13 @@ def _build_body_shell(B, lay, ap):
                     z_bl_f, z_bl_r = z_q_front - 0.02, zr + 0.04
                     if z_bl_f - z_bl_r > 0.14:
                         zs_bl = _z_samples(z_bl_f, z_bl_r, lay)
-                        b.add(_make_side_panel(lay, sx, zs_bl, lambda z: _arch_y(lay, z) + 0.02, lambda z: _belt_y_at(lay, z) + 0.01, thick=0.016), "chrome_dark")
+                        b.add(_make_side_panel(lay, sx, zs_bl, lambda z: _arch_y(lay, z) + 0.02, lambda z: _belt_y_at(lay, z) + 0.008, thick=0.016), "chrome_dark")
                         b.add(solid_loft([
                             [(sx * (_side_section_x(lay, z_bl_f)[4] - 0.016), _belt_y_at(lay, z_bl_f), z_bl_f),
                              (sx * (_side_section_x(lay, z_bl_r)[4] - 0.016), _belt_y_at(lay, z_bl_r), z_bl_r)],
                             [(sx * (xb_top - 0.014), yb_top, zrr + 0.04),
-                             (sx * (_side_section_x(lay, z_bl_r)[4] - 0.016), _belt_y_at(lay, z_bl_r) + 0.04, z_bl_r)],
-                        ], thick=0.024), "chrome_dark")
+                             (sx * (_side_section_x(lay, z_bl_r)[4] - 0.016), _lerp(_belt_y_at(lay, z_bl_r), c2_me(z_bl_r)[0], 0.35), z_bl_r)],
+                        ], thick=0.022), "chrome_dark")
             b.add(box(x_eng_hw * 1.9, max(0.12, _belt_y_at(lay, z_butt_f) - lay["floor_y"]), 0.04), "leather_black", M(0, (lay["floor_y"] + _belt_y_at(lay, z_butt_f)) * 0.5, z_butt_f - 0.02), flat=True)
             g.add(box(x_eng_hw * 1.85, max(0.14, yb_top - _belt_y_at(lay, z_butt_f)), 0.010), "glass", M(0, (yb_top + _belt_y_at(lay, z_butt_f)) * 0.5, z_butt_f - 0.02), flat=True)
 
@@ -2456,20 +2784,22 @@ def _build_body_shell(B, lay, ap):
                         g.add(solid_loft(q_grid, thick=0.008), "glass")
                         b.add(sweep([(sx * (xc_q - 0.018), yc_q + 0.002, zq1 - 0.01), (sx * (xs_qt - 0.020), ys_qt + 0.002, zq0 + 0.01)], 0.008, 5), "plastic_black")
 
-                    # 7-station curved fastback C-pillar / haunch bridge connecting roof edge cleanly down to engine-lid shoulder
+                    # 9-station C2 curved fastback C-pillar / haunch bridge connecting roof edge smoothly down to engine-lid shoulder
+                    c2_911 = _fastback_c2_fn(lay)
                     row_in_911 = []
                     row_out_911 = []
-                    for k in range(7):
-                        tk = k / 6.0
+                    for k in range(9):
+                        tk = k / 8.0
                         zk = _lerp(zrr, z_deck, tk)
                         u_w = _clamp((zrr - zk) / max(0.08, zrr - z_sail_f), 0.0, 1.0)
-                        x_in_k = _lerp(xr_r - pw_c * 0.88, ap["x_ap_belt"], tk)
-                        y_in_k = _roof_y_at(lay, zk)
+                        x_in_k = _lerp(xr_r - pw_c * 0.88, ap["x_ap_belt"], _smoothstep(tk))
+                        y_in_k = c2_911(zk)[0]
                         x_fend_k = _side_section_x(lay, zk)[4] - 0.016
-                        y_fend_k = _belt_y_at(lay, zk) - 0.004
+                        y_fend_k = _belt_y_at(lay, zk)
                         if u_w < 1.0:
-                            x_out_k = _lerp(xr_r, x_fend_k, _smoothstep(u_w))
-                            y_out_k = _lerp(yr_r - 0.004, y_fend_k, u_w ** 1.30)
+                            su = _smoothstep(u_w)
+                            x_out_k = _lerp(xr_r, x_fend_k, su)
+                            y_out_k = _lerp(y_in_k - 0.002, y_fend_k, su)
                         else:
                             x_out_k = x_fend_k
                             y_out_k = y_fend_k
@@ -2502,22 +2832,55 @@ def _build_body_shell(B, lay, ap):
                         g.add(solid_loft(q_grid, thick=0.008), "glass")
                         b.add(sweep([(sx * (xc_q - 0.010), yc_q + 0.006, zq1), (sx * (xs_q - 0.010), ys_q + 0.006, zq0)], 0.012, 5), "chrome" if is_two_tone_luxury else "plastic_black")
 
-                    b.add(loft([
-                        [(sx * (xd_q - pw_c), ys_q - 0.010, z_sail_f), (sx * xs_q, ys_q - 0.010, z_sail_f),
-                         (sx * xd_q, yd_q - 0.010, z_deck), (sx * (xd_q - pw_c), yd_q - 0.010, z_deck)],
-                        [(sx * (xt1 - pw_c * 0.90), yt1 - 0.002, sail_top1), (sx * xt1, yt1 - 0.002, sail_top1),
-                         (sx * xr_r, yr_r - 0.002, zrr - 0.02), (sx * (xr_r - pw_c * 0.90), yr_r - 0.002, zrr - 0.02)],
-                    ]), sail_mat, tint=sail_tint)
+                    if lay["is_fastback"] and not lay["is_open_top"]:
+                        c2_fb = _fastback_c2_fn(lay)
+                        fb_secs = []
+                        for k in range(7):
+                            tk = k / 6.0
+                            sm = _smoothstep(tk)
+                            zf_k = _lerp(z_sail_f, sail_top1, tk)
+                            zr_k = _lerp(z_deck, zrr - 0.01, tk)
+                            x_in_f = _lerp(xd_q - pw_c, xt1 - pw_c * 0.90, sm)
+                            x_out_f = _lerp(xs_q, xt1, sm)
+                            x_out_r = _lerp(xd_q, xr_r, sm)
+                            x_in_r = _lerp(xd_q - pw_c, xr_r - pw_c * 0.90, sm)
+                            yf_in = c2_fb(zf_k)[0] - 0.002
+                            yf_out = _lerp(ys_q - 0.006, yt1 - 0.002, sm)
+                            yr_in = c2_fb(zr_k)[0] - 0.002
+                            yr_out = _lerp(yd_q - 0.006, yr_r - 0.002, sm)
+                            fb_secs.append([
+                                (sx * x_in_f, yf_in, zf_k),
+                                (sx * x_out_f, yf_out, zf_k),
+                                (sx * x_out_r, yr_out, zr_k),
+                                (sx * x_in_r, yr_in, zr_k),
+                            ])
+                        b.add(loft(fb_secs), sail_mat, tint=sail_tint)
+                    else:
+                        b.add(loft([
+                            [(sx * (xd_q - pw_c), ys_q - 0.010, z_sail_f), (sx * xs_q, ys_q - 0.010, z_sail_f),
+                             (sx * xd_q, yd_q - 0.010, z_deck), (sx * (xd_q - pw_c), yd_q - 0.010, z_deck)],
+                            [(sx * (xt1 - pw_c * 0.90), yt1 - 0.002, sail_top1), (sx * xt1, yt1 - 0.002, sail_top1),
+                             (sx * xr_r, yr_r - 0.002, zrr - 0.02), (sx * (xr_r - pw_c * 0.90), yr_r - 0.002, zrr - 0.02)],
+                        ]), sail_mat, tint=sail_tint)
 
-            # Fixed sloped rear windshield nested cleanly INSIDE fastback sails (7-station curved fastback for 911!)
+            # Fixed sloped rear windshield nested cleanly INSIDE fastback sails (9-station C2 spline for 911/fastback!)
             if prof["is_911"]:
+                rw_grid = []
+                for k in range(9):
+                    tk = k / 8.0
+                    zk = _lerp(z_deck, zrr, tk)
+                    xk = _lerp(ap["x_ap_belt"] - 0.022, xr_r - pw_c * 1.02, _smoothstep(tk))
+                    yk = _roof_y_at(lay, zk) - 0.005
+                    rw_grid.append([(-xk, yk, zk), (0.0, yk + 0.020, zk - 0.010), (xk, yk, zk)])
+                g.add(solid_loft(rw_grid, thick=0.008), "glass")
+            elif lay["is_fastback"] and not lay["is_open_top"]:
                 rw_grid = []
                 for k in range(7):
                     tk = k / 6.0
                     zk = _lerp(z_deck, zrr, tk)
-                    xk = _lerp(ap["x_ap_belt"] - 0.022, xr_r - pw_c * 1.02, tk)
-                    yk = _roof_y_at(lay, zk) - 0.005
-                    rw_grid.append([(-xk, yk, zk), (0.0, yk + 0.020, zk - 0.010), (xk, yk, zk)])
+                    xk = _lerp(xd_q - pw_c * 0.85, xr_r - pw_c * 0.78, _smoothstep(tk))
+                    yk = _roof_y_at(lay, zk) - 0.003
+                    rw_grid.append([(-xk, yk, zk), (0.0, yk + 0.016, zk - 0.010), (xk, yk, zk)])
                 g.add(solid_loft(rw_grid, thick=0.008), "glass")
             else:
                 zm_rw = (z_deck + zrr) * 0.5
@@ -2611,26 +2974,34 @@ def _build_body_shell(B, lay, ap):
             yc_b = _belt_y_at(lay, z_c_f)
 
             z_hb_edge = _tail_z_at_x(lay, x_ap_b) + 0.014
+            c2_lb = _fastback_c2_fn(lay) if not st.get("coupe_suv") else None
             for sx in (1, -1):
-                # Multi-station curved C/D-pillar sail blending smoothly down into curved rear quarter contour (ZERO corner overhang!)
+                # 6-station C2 curved C/D-pillar sail blending smoothly down into curved rear quarter contour (ZERO pinch/step!)
                 sail_secs = []
-                for k in range(4):
-                    tk = k / 3.0
+                for k in range(6):
+                    tk = k / 5.0
+                    sm = _smoothstep(tk)
                     zk_f = _lerp(z_c_f, zt_f, tk)
                     zk_in_r = _lerp(z_hb_edge, zrr, tk)
-                    xk_in = _lerp(x_ap_b, x_ap_r, tk)
-                    xk_of = _lerp(xc_b, xt_f, tk)
-                    xk_or = _lerp(xd_b, xr_r, tk)
+                    xk_in = _lerp(x_ap_b, x_ap_r, sm)
+                    xk_of = _lerp(xc_b, xt_f, sm)
+                    xk_or = _lerp(xd_b, xr_r, sm)
                     zk_out_r = _lerp(_tail_z_at_x(lay, xd_b) + 0.012, zrr, tk)
-                    arc_b = 0.016 * sin(tk * pi)
-                    y_seat_drop = -0.014 if k == 0 else 0.0
-                    yk_f = _lerp(yc_b - 0.006, yt_f + 0.002, tk) + arc_b + y_seat_drop
-                    yk_r = _lerp(yd_b - 0.006, yr_r + 0.002, tk) + arc_b + y_seat_drop
+                    if c2_lb is not None:
+                        yk_f_in = c2_lb(zk_f)[0]
+                        yk_r_in = c2_lb(zk_in_r)[0]
+                        yk_f_out = _lerp(yc_b, yt_f + 0.002, sm)
+                        yk_r_out = _lerp(yd_b, yr_r + 0.002, sm)
+                    else:
+                        arc_b = 0.016 * sin(tk * pi)
+                        yk_f_in = _lerp(yc_b - 0.002, yt_f + 0.002, tk) + arc_b
+                        yk_r_in = _lerp(yd_b - 0.002, yr_r + 0.002, tk) + arc_b
+                        yk_f_out, yk_r_out = yk_f_in, yk_r_in
                     sail_secs.append([
-                        (sx * xk_in, yk_f, zk_f),
-                        (sx * xk_of, yk_f, zk_f),
-                        (sx * xk_or, yk_r, zk_out_r),
-                        (sx * xk_in, yk_r, zk_in_r),
+                        (sx * xk_in, yk_f_in, zk_f),
+                        (sx * xk_of, yk_f_out, zk_f),
+                        (sx * xk_or, yk_r_out, zk_out_r),
+                        (sx * xk_in, yk_r_in, zk_in_r),
                     ])
                 b.add(loft(sail_secs), "paint", tint=1)
                 if z_q_front - z_c_f > 0.10:
@@ -2748,9 +3119,12 @@ def _build_body_shell(B, lay, ap):
                     b.add(_make_side_panel(lay, sx, zs_rb3, lambda z: h0 + 0.02, lambda z: h0 + 0.25, thick=0.064), "plastic_black")
             if prof["is_corrugated"]:
                 _add_corrugated_ribs(b, lay, z_rear + 0.06, z_q_start - 0.04, lay["rw"] + 0.12, _belt_y_at(lay, z_rear) - 0.02, sx)
-            b.add(box(0.030, max(0.16, lay["y_belt"] - lay["y_bed_floor"]), z_q_start - z_rear - 0.08),
-                  "plastic_black" if body in ("pickup", "cabover_truck") else "carpet",
-                  M(sx * x_trunk_half, (lay["y_bed_floor"] + lay["y_belt"]) * 0.5, (z_q_start + z_rear) * 0.5), flat=True)
+            zs_in_tr = [z_q_start - 0.04, _lerp(z_q_start - 0.04, z_rear + 0.04, 0.5), z_rear + 0.04]
+            if zs_in_tr[0] - zs_in_tr[-1] > 0.06:
+                b.add(solid_loft([
+                    [(sx * x_trunk_half, lay["y_bed_floor"], zz) for zz in zs_in_tr],
+                    [(sx * x_trunk_half, max(lay["y_bed_floor"] + 0.14, min(lay["y_belt"], _belt_y_at(lay, zz)) - 0.032), zz) for zz in zs_in_tr],
+                ], thick=0.028), "plastic_black" if body in ("pickup", "cabover_truck") else "carpet", flat=True)
 
             # Rear corner vertical fascia jambs closing [x_ap_belt .. xd_q] from y_sill_rear up to y_belt_r (ZERO corner voids!)
             if lay["trunk"] != "decklid":
@@ -2765,20 +3139,24 @@ def _build_body_shell(B, lay, ap):
                         [(x, y_c_hi, _tail_z_at_x(lay, x) + 0.012) for x in xs_c],
                     ], thick=0.034), "paint", tint=1)
             elif not lay["is_mid_engine"]:
-                # Flush painted rear quarter deck shoulders filling [x_ap_belt .. xd_q] next to decklid (eliminates trough!)
+                # Flush painted rear quarter deck shoulders filling [x_ap_belt .. xd_q] next to decklid (C2 seamless on fastbacks!)
                 z_d1 = lay["z_cab_back"]
                 z_d0 = z_rear + 0.01
                 if z_d1 - z_d0 > 0.04:
-                    zs_sh = _z_samples(z_d1, z_d0, lay)
+                    use_c2_sh = bool(prof["is_911"] or (lay["is_fastback"] and not lay["is_open_top"]))
+                    zs_sh = [_lerp(z_d1, z_d0, k / 5.0) for k in range(6)] if use_c2_sh else _z_samples(z_d1, z_d0, lay)
+                    c2_sh = _fastback_c2_fn(lay) if use_c2_sh else None
                     sh_grid = [
-                        [(sx * ap["x_ap_belt"], _belt_y_at(lay, zz), zz) for zz in zs_sh],
+                        [(sx * ap["x_ap_belt"], (c2_sh(zz)[0] - 0.002) if c2_sh else _belt_y_at(lay, zz), zz) for zz in zs_sh],
                         [(sx * (_side_section_x(lay, zz)[4] - 0.016), _belt_y_at(lay, zz), zz) for zz in zs_sh],
                     ]
                     b.add(solid_loft(sh_grid, thick=0.032), "paint", tint=1)
+                    y_in_cap = (c2_sh(z_d0)[0] - 0.002) if c2_sh else (ap["y_belt_r"] + 0.005)
                     b.add(solid_loft([
                         [(sx * _lerp(ap["x_ap_belt"], ap["xd_q"], k / 2.0), ap["y_belt_r"] - 0.11, _tail_z_at_x(lay, sx * _lerp(ap["x_ap_belt"], ap["xd_q"], k / 2.0)) + 0.012) for k in range(3)],
-                        [(sx * _lerp(ap["x_ap_belt"], ap["xd_q"], k / 2.0), ap["y_belt_r"] + 0.005, _tail_z_at_x(lay, sx * _lerp(ap["x_ap_belt"], ap["xd_q"], k / 2.0)) + 0.012) for k in range(3)],
+                        [(sx * _lerp(ap["x_ap_belt"], ap["xd_q"], k / 2.0), _lerp(y_in_cap, ap["y_belt_r"] + 0.005, k / 2.0), _tail_z_at_x(lay, sx * _lerp(ap["x_ap_belt"], ap["xd_q"], k / 2.0)) + 0.012) for k in range(3)],
                     ], thick=0.032), "paint", tint=1)
+        _build_fuel_or_ev_flap(b, lay)
 
         for sx in (1, -1):
             xr_j = _side_section_x(lay, lay["z_door_end"])[4] - 0.038
@@ -2832,12 +3210,14 @@ def _build_body_shell(B, lay, ap):
         b.add(box(_side_section_x(lay, z_t1)[4] * 1.92, max(0.10, _belt_y_at(lay, z_t1) - lay["y_bed_floor"]), 0.036),
               "leather_black", M(0, (lay["y_bed_floor"] + _belt_y_at(lay, z_t1)) * 0.5, z_t1), flat=True)
 
-    # Curved wrap-around Rear Bumper, Lower Valance & Sculpted Rear Diffuser (seamless corner wrap into rear fenders!)
+    # Curved wrap-around Rear Bumper, Tucked Sport Apron & Sculpted Rear Diffuser (seamless corner wrap into rear fenders!)
     nx_pts = [-1.0, -0.72, -0.38, 0.0, 0.38, 0.72, 1.0]
     xr0, xr1, xr2, xr3, xr4 = _side_section_x(lay, z_rear)
     y_sill_rear = ap["y_sill_rear"]
-    z_rb_bot = 0.098 if (prof["is_911"] or body == "supercar") else 0.028
-    z_rb_mid = 0.024 if (prof["is_911"] or body == "supercar") else 0.014
+    is_exotic_sport = bool(prof["is_911"] or body == "supercar")
+    is_tuck_sport = lay["id"] in ("car_merc_amg_gt", "car_ford_mustang", "car_chevy_camaro", "car_audi_a7")
+    z_rb_bot = 0.118 if is_exotic_sport else (0.064 if is_tuck_sport else 0.028)
+    z_rb_mid = 0.030 if is_exotic_sport else (0.018 if is_tuck_sport else 0.014)
     rb_grid = []
     for lvl_t, x_lvl, y_off, z_off in (
         (1.0, xr4 - 0.018, 0.0, 0.022),
@@ -2873,15 +3253,26 @@ def _build_body_shell(B, lay, ap):
             b.add(hs_bevel(box(W * 0.28, 0.092, 0.065), 0.008, 2), "plastic_black", M(sx * W * 0.30, h0 + 0.092, _tail_z_at_x(lay, sx * W * 0.30) - 0.004))
         b.add(hs_bevel(box(W * 0.34, 0.068, 0.056), 0.006, 2), "steel_dark", M(0.0, h0 + 0.072, _tail_z_at_x(lay, 0.0) + 0.004))
     else:
-        # Full-width lower valance + sculpted center diffuser / SUV skid insert
-        z_v_lo = 0.082 if (prof["is_911"] or body == "supercar") else 0.008
-        z_v_hi = 0.056 if (prof["is_911"] or body == "supercar") else 0.002
+        # Full-width tucked lower valance + sculpted center diffuser / heat-extractor vents / SUV skid insert
+        z_v_lo = 0.100 if is_exotic_sport else (0.046 if is_tuck_sport else 0.008)
+        z_v_hi = 0.068 if is_exotic_sport else (0.024 if is_tuck_sport else 0.002)
         rbump_grid = [
             [((xr0 - 0.022) * fx, h0 + 0.036, _tail_z_at_x(lay, (xr0 - 0.022) * fx) + z_v_lo) for fx in nx_pts],
             [((xr1 - 0.022) * fx, h0 + 0.112, _tail_z_at_x(lay, (xr1 - 0.022) * fx) + z_v_hi) for fx in nx_pts],
         ]
         b.add(solid_loft(rbump_grid, thick=0.028), "plastic_black")
-        if prof["is_sport_trim"] or prof["rear_diffuser"] or lay["id"] in ("car_mazda_3", "car_honda_civic", "car_kia_k3", "car_kia_k5"):
+        if is_exotic_sport or is_tuck_sport:
+            # Twin outer rear heat-extractor mesh vents flanking center license plate pocket
+            y_vt0 = max(h0 + 0.13, y_sill_rear - 0.075)
+            y_vt1 = max(y_vt0 + 0.034, y_sill_rear - 0.020)
+            z_vt_off = 0.012 if is_exotic_sport else 0.006
+            for sx in (1, -1):
+                xs_vt = [sx * _lerp(W * 0.19, W * 0.38, k / 2.0) for k in range(3)]
+                b.add(solid_loft([
+                    [(px, y_vt0, _tail_z_at_x(lay, px) + z_vt_off) for px in xs_vt],
+                    [(px, y_vt1, _tail_z_at_x(lay, px) + z_vt_off - 0.002) for px in xs_vt],
+                ], thick=0.016), "#101216")
+        if prof["is_sport_trim"] or prof["rear_diffuser"] or is_exotic_sport or is_tuck_sport or lay["id"] in ("car_mazda_3", "car_honda_civic", "car_kia_k3", "car_kia_k5"):
             df_w = W * 0.54
             df_xs = [df_w * 0.5 * fx for fx in (-1.0, -0.5, 0.0, 0.5, 1.0)]
             b.add(solid_loft([
@@ -3161,22 +3552,29 @@ def _build_doors(B, lay):
                     if not is_frameless:
                         dp.add(sweep([(sx * xb_f_eff, yb_f_eff, z_f_edge), (sx * xt_f, yt_f + 0.004, zf_top), (sx * xt_r, yt_r + 0.004, zr_top), (sx * xb_r, yb_r, z0 + 0.020)], 0.018, 6), sash_mat)
 
-        # 5. Front doors carry tucked aerodynamic side-view mirrors (clamped cleanly near W!)
+        # 5. Front doors carry sculpted aerodynamic side-view mirrors + recessed amber LED turn-signal strip (clamped cleanly near W!)
         if is_front:
             zm = z1 - 0.14
             ym = _belt_y_at(lay, zm) + 0.028
             xm = _side_section_x(lay, zm)[4]
-            x_cap_ctr = min(xm + 0.044, lay["W"] * 0.5 + 0.018)
-            dp.add(box(0.048, 0.024, 0.038), "plastic_black", M(sx * (xm + 0.010), ym - 0.008, zm), flat=True)
+            x_cap_ctr = min(xm + 0.044, lay["W"] * 0.5 + 0.012)
+            # Stalk arm + lower dark aero base trim
+            dp.add(box(0.046, 0.022, 0.036), "plastic_black", M(sx * (xm + 0.010), ym - 0.008, zm), flat=True)
+            dp.add(hs_bevel(box(0.092, 0.022, 0.070), 0.008, 2), "plastic_black", M(sx * x_cap_ctr, ym - 0.002, zm - 0.008))
             if st.get("lamps") == "vf3_block" or body == "mini_suv":
                 cap_mat, cap_tint = "plastic_black", 0
             elif lay["is_mini"] and st.get("roof_two_tone"):
                 cap_mat, cap_tint = "#f2f2ee", 0
             else:
                 cap_mat, cap_tint = "paint", 1
-            dp.add(hs_bevel(box(0.096, 0.064, 0.076), 0.013, 2), cap_mat, M(sx * x_cap_ctr, ym + 0.018, zm - 0.008), tint=cap_tint)
-            dp.add(box(0.068, 0.011, 0.012), "lens_amber", M(sx * (x_cap_ctr + 0.004), ym + 0.018, zm + 0.030), flat=True)
-            dp.add(box(0.070, 0.042, 0.009), "chrome", M(sx * x_cap_ctr, ym + 0.018, zm - 0.044), flat=True)
+            dp.add(hs_bevel(box(0.096, 0.052, 0.074), 0.012, 2), cap_mat, M(sx * x_cap_ctr, ym + 0.022, zm - 0.008), tint=cap_tint)
+            # Recessed dark channel + embedded wrap-around amber LED turn-signal light strip (reads front + side!)
+            dp.add(box(0.076, 0.014, 0.014), "#101216", M(sx * (x_cap_ctr + 0.004), ym + 0.015, zm + 0.024), flat=True)
+            dp.add(box(0.070, 0.009, 0.012), "lens_amber", M(sx * (x_cap_ctr + 0.006), ym + 0.015, zm + 0.029), flat=True)
+            dp.add(box(0.011, 0.009, 0.026), "lens_amber", M(sx * (x_cap_ctr + 0.044), ym + 0.015, zm + 0.014), flat=True)
+            # Rear mirror glass bezel + silver mirror face
+            dp.add(box(0.078, 0.048, 0.010), "plastic_black", M(sx * x_cap_ctr, ym + 0.019, zm - 0.041), flat=True)
+            dp.add(box(0.068, 0.040, 0.008), "chrome", M(sx * x_cap_ctr, ym + 0.019, zm - 0.045), flat=True)
 
 
 def _build_trunk(B, b_body, lay, ap):
@@ -3195,11 +3593,14 @@ def _build_trunk(B, b_body, lay, ap):
     tr_l = None
     tr_r = None
 
+    pr_y_r = lay["h0"] + (0.17 if prof["is_911"] else 0.21)
     if tk == "decklid":
         z_hinge = lay["z_trunk_hinge"]
-        y_hinge = _roof_y_at(lay, z_hinge) - 0.010 if lay["is_mid_engine"] else _belt_y_at(lay, z_hinge)
+        use_c2_deck = bool((prof["is_911"] or lay["is_mid_engine"] or lay["is_fastback"]) and not lay["is_open_top"])
+        c2_dk = _fastback_c2_fn(lay) if use_c2_deck else None
+        y_hinge = (c2_dk(z_hinge)[0] - 0.008) if (lay["is_mid_engine"] and c2_dk is not None) else ((_roof_y_at(lay, z_hinge) - 0.010) if lay["is_mid_engine"] else (c2_dk(z_hinge)[0] if c2_dk is not None else _belt_y_at(lay, z_hinge)))
         z_lip = _tail_z_at_x(lay, 0.0) + 0.012
-        y_lip = _belt_y_at(lay, z_rear)
+        y_lip = c2_dk(z_lip)[0] if c2_dk else _belt_y_at(lay, z_rear)
         ang_deck = 0.72 if lay["is_open_top"] else (0.64 if lay["is_mid_engine"] else 0.74)
         th = B.add_trunk("trunk", hinge_pos=(0.0, y_hinge, z_hinge), open_axis="x", open_angle=ang_deck, kind="decklid")
         tp = th.part()
@@ -3212,66 +3613,98 @@ def _build_trunk(B, b_body, lay, ap):
             deck_mat = "#181b20"
 
         if lay["is_mid_engine"] and not lay["is_open_top"]:
-            # Mid-engine swept 3-station louvered clamshell flush with flying buttresses (zero side gaps!)
+            # Mid-engine 7-station C2 contoured clamshell flush with flying buttresses + angled louvers!
+            c2_me = _fastback_c2_fn(lay)
             xh_top = x_hw_roof
-            z_lip_c = z_lip + 0.02
-            z_mid_d = _lerp(z_hinge, z_lip_c, 0.52)
-            y_mid_d = _lerp(_roof_y_at(lay, lay["z_roof_rear"]), y_lip, 0.68)
-            x_mid_d = _lerp(xh_top, x_hw, 0.55)
-            d_grid = [
-                [(-xh_top, y_hinge + 0.006, z_hinge), (0.0, y_hinge + 0.018, z_hinge), (xh_top, y_hinge + 0.006, z_hinge)],
-                [(-x_mid_d, y_mid_d + 0.002, z_mid_d), (0.0, y_mid_d + 0.014, z_mid_d), (x_mid_d, y_mid_d + 0.002, z_mid_d)],
-                [(-x_hw, y_lip + 0.004, _tail_z_at_x(lay, x_hw) + 0.016), (0.0, y_lip + 0.014, z_lip_c), (x_hw, y_lip + 0.004, _tail_z_at_x(lay, x_hw) + 0.016)],
-            ]
-            tp.add(solid_loft(d_grid, thick=0.024), "paint", tint=1)
-            # Engine bay viewing window + flush V8/V10 cooling louvers along swept deck contour
-            tg.add(solid_loft([
-                [(-xh_top * 0.84, y_hinge + 0.016, z_hinge - 0.04), (xh_top * 0.84, y_hinge + 0.016, z_hinge - 0.04)],
-                [(-x_mid_d * 0.84, y_mid_d + 0.014, z_mid_d), (x_mid_d * 0.84, y_mid_d + 0.014, z_mid_d)],
-                [(-x_hw * 0.82, y_lip + 0.015, z_lip_c + 0.08), (x_hw * 0.82, y_lip + 0.015, z_lip_c + 0.08)],
-            ], thick=0.008), "glass")
-            for k in range(5):
-                t_l = (k + 0.6) / 5.6
+            z_lip_c = z_lip + 0.012
+            d_grid = []
+            for k in range(7):
+                tk_k = k / 6.0
+                sm = _smoothstep(tk_k)
+                xk = _lerp(xh_top, x_hw, sm)
+                zk_c = _lerp(z_hinge, z_lip_c, tk_k)
+                zk_e = _lerp(z_hinge, _tail_z_at_x(lay, xk) + 0.014, tk_k)
+                yk_c = c2_me(zk_c)[0]
+                yk_e = c2_me(zk_e)[0]
+                d_grid.append([(-xk, yk_e - 0.004, zk_e), (0.0, yk_c + 0.008, zk_c), (xk, yk_e - 0.004, zk_e)])
+            y_end_c = c2_me(z_lip_c)[0]
+            y_end_e = c2_me(_tail_z_at_x(lay, x_hw) + 0.014)[0]
+            d_grid.append([(-x_hw * 0.96, y_end_e - 0.026, _tail_z_at_x(lay, x_hw) + 0.010), (0.0, y_end_c - 0.026, z_lip_c - 0.004), (x_hw * 0.96, y_end_e - 0.026, _tail_z_at_x(lay, x_hw) + 0.010)])
+            tp.add(solid_loft(d_grid, thick=0.022), "paint", tint=1)
+            # Engine bay viewing window + sculpted tangent-aligned V8/V10 cooling louvers along C2 contour
+            hw_grid_me = []
+            for k in range(7):
+                tk_k = k / 6.0
+                zk = _lerp(z_hinge - 0.04, z_lip_c + 0.14, tk_k)
+                xk = _lerp(xh_top, x_hw, _smoothstep(tk_k)) * 0.80
+                yk = c2_me(zk)[0] + 0.008
+                hw_grid_me.append([(-xk, yk, zk), (xk, yk, zk)])
+            tg.add(solid_loft(hw_grid_me, thick=0.008), "glass")
+            for k in range(6):
+                t_l = (k + 0.6) / 6.6
                 zz_l = _lerp(z_hinge - 0.06, z_lip_c + 0.12, t_l)
-                if t_l <= 0.52:
-                    yy_l = _lerp(y_hinge + 0.018, y_mid_d + 0.016, t_l / 0.52)
-                else:
-                    yy_l = _lerp(y_mid_d + 0.016, y_lip + 0.016, (t_l - 0.52) / 0.48)
-                tp.add(box(x_hw * 1.32, 0.012, 0.032), "plastic_black", M(0, yy_l + 0.008, zz_l, -0.16), flat=True)
-        else:
-            lip_drop = 0.030 if prof["is_911"] else 0.085
-            d_grid = [
-                [(-x_hw, y_hinge - 0.004, z_hinge), (0.0, y_hinge + 0.012, z_hinge), (x_hw, y_hinge - 0.004, z_hinge)],
-                [(-x_hw, y_lip, _tail_z_at_x(lay, x_hw) + 0.012), (0.0, y_lip + 0.012, z_lip), (x_hw, y_lip, _tail_z_at_x(lay, x_hw) + 0.012)],
-                [(-x_hw * 0.96, y_lip - lip_drop, _tail_z_at_x(lay, x_hw) + 0.006), (0.0, y_lip - lip_drop, z_lip - 0.004), (x_hw * 0.96, y_lip - lip_drop, _tail_z_at_x(lay, x_hw) + 0.006)],
-            ]
-            tp.add(solid_loft(d_grid, thick=0.026), deck_mat, tint=deck_tint)
-            if prof["is_911"]:
-                # Porsche 911 rear engine lid longitudinal cooling slats + curved integrated ducktail spoiler
-                for k_l in range(4):
-                    zz_l = _lerp(z_hinge - 0.05, z_lip + 0.08, (k_l + 0.5) / 4.0)
-                    yy_l = _lerp(y_hinge, y_lip, (k_l + 0.5) / 4.0)
-                    tp.add(box(x_hw * 1.18, 0.010, 0.022), "plastic_black", M(0, yy_l + 0.014, zz_l, -0.10), flat=True)
-                xs_dk = [-x_hw * 0.96, -x_hw * 0.50, 0.0, x_hw * 0.50, x_hw * 0.96]
+                yy_l, slope_l = c2_me(zz_l)
+                rx_l = -atan2(slope_l, 1.0) - 0.09
+                w_l = _lerp(xh_top, x_hw, _smoothstep(t_l)) * 1.32
+                tp.add(box(w_l, 0.008, 0.024), "#101216", M(0, yy_l + 0.006, zz_l, rx_l), flat=True)
+                tp.add(hs_bevel(box(w_l * 0.96, 0.009, 0.018), 0.002, 1), "chrome_dark", M(0, yy_l + 0.012, zz_l, rx_l - 0.06))
+            if st.get("spoiler") and lay["id"] == "car_lamborghini_huracan":
+                # Sculpted Huracan Performance contoured rear wing on swept swan-neck pylons (never brick slab)
+                xs_w = [-x_hw * 0.94, -x_hw * 0.48, 0.0, x_hw * 0.48, x_hw * 0.94]
+                y_w_lo = y_end_c + 0.068
                 tp.add(solid_loft([
-                    [(px, y_lip + 0.002, _tail_z_at_x(lay, px) + 0.078) for px in xs_dk],
-                    [(px, y_lip + 0.024, _tail_z_at_x(lay, px) + 0.036) for px in xs_dk],
-                    [(px, y_lip + 0.052, _tail_z_at_x(lay, px) + 0.002) for px in xs_dk],
-                ], thick=0.022), "paint", tint=1)
-        if not prof["is_911"]:
-            tp.add(box(x_hw * 1.35, 0.018, 0.018), "chrome", M(0, y_lip - 0.02, z_lip - 0.016), flat=True)
-        if st.get("spoiler") and not prof["is_911"]:
-            if prof["is_ioniq6"] or (body == "sedan" and lay["id"] not in ("car_bmw_m3", "car_subaru_wrx", "car_mitsu_lancer")):
-                # Sleek curved ducktail / lip spoiler (Ioniq 6, Civic, K5)
-                xs_sp = [-x_hw * 0.90, -x_hw * 0.45, 0.0, x_hw * 0.45, x_hw * 0.90]
-                tp.add(solid_loft([
-                    [(px, y_lip + 0.004, _tail_z_at_x(lay, px) + 0.065) for px in xs_sp],
-                    [(px, y_lip + 0.036, _tail_z_at_x(lay, px) + 0.002) for px in xs_sp],
-                ], thick=0.018), "paint", tint=1)
-            else:
-                tp.add(hs_bevel(box(x_hw * 1.84, 0.024, 0.14), 0.006, 2), "paint", M(0, y_lip + 0.092, z_lip + 0.05), tint=1)
+                    [(px, y_w_lo + 0.012 * (px / x_hw) ** 2, _tail_z_at_x(lay, px) + 0.095) for px in xs_w],
+                    [(px, y_w_lo + 0.024 + 0.012 * (px / x_hw) ** 2, _tail_z_at_x(lay, px) + 0.015) for px in xs_w],
+                ], thick=0.016), "chrome_dark")
                 for sx in (1, -1):
-                    tp.add(box(0.024, 0.082, 0.06), "plastic_black", M(sx * x_hw * 0.55, y_lip + 0.048, z_lip + 0.05), flat=True)
+                    tp.add(hs_bevel(box(0.014, 0.064, 0.13), 0.003, 2), "chrome_dark", M(sx * x_hw * 0.94, y_w_lo + 0.016, _tail_z_at_x(lay, sx * x_hw * 0.94) + 0.055))
+                    tp.add(box(0.018, 0.068, 0.055), "plastic_black", M(sx * x_hw * 0.50, y_end_c + 0.036, z_lip_c + 0.052, 0.24), flat=True)
+            _build_trunk_grab_and_camera(b_body, 0.0, pr_y_r + 0.098, _tail_z_at_x(lay, 0.0) + 0.006)
+        else:
+            lip_drop = 0.032 if prof["is_911"] else 0.082
+            if c2_dk is not None:
+                d_grid = []
+                for k in range(7):
+                    tk_k = k / 6.0
+                    zk_c = _lerp(z_hinge, z_lip, tk_k)
+                    zk_e = _lerp(z_hinge, _tail_z_at_x(lay, x_hw) + 0.012, tk_k)
+                    yc_k = c2_dk(zk_c)[0]
+                    ye_k = c2_dk(zk_e)[0]
+                    d_grid.append([(-x_hw, ye_k - 0.002, zk_e), (0.0, yc_k + 0.008, zk_c), (x_hw, ye_k - 0.002, zk_e)])
+                yc_end = c2_dk(z_lip)[0]
+                ye_end = c2_dk(_tail_z_at_x(lay, x_hw) + 0.012)[0]
+                d_grid.append([(-x_hw * 0.96, ye_end - lip_drop, _tail_z_at_x(lay, x_hw) + 0.006), (0.0, yc_end - lip_drop, z_lip - 0.004), (x_hw * 0.96, ye_end - lip_drop, _tail_z_at_x(lay, x_hw) + 0.006)])
+                tp.add(solid_loft(d_grid, thick=0.024), deck_mat, tint=deck_tint)
+            else:
+                d_grid = [
+                    [(-x_hw, y_hinge - 0.004, z_hinge), (0.0, y_hinge + 0.012, z_hinge), (x_hw, y_hinge - 0.004, z_hinge)],
+                    [(-x_hw, y_lip, _tail_z_at_x(lay, x_hw) + 0.012), (0.0, y_lip + 0.012, z_lip), (x_hw, y_lip, _tail_z_at_x(lay, x_hw) + 0.012)],
+                    [(-x_hw * 0.96, y_lip - lip_drop, _tail_z_at_x(lay, x_hw) + 0.006), (0.0, y_lip - lip_drop, z_lip - 0.004), (x_hw * 0.96, y_lip - lip_drop, _tail_z_at_x(lay, x_hw) + 0.006)],
+                ]
+                tp.add(solid_loft(d_grid, thick=0.026), deck_mat, tint=deck_tint)
+            if prof["is_911"]:
+                # Porsche 911 sculpted dark intake valley + tangent-aligned longitudinal cooling louvers + continuous C2 ducktail
+                for k_l in range(6):
+                    zz_l = _lerp(z_hinge - 0.04, z_lip + 0.09, (k_l + 0.5) / 6.0)
+                    yy_l, slope_l = c2_dk(zz_l)
+                    rx_l = -atan2(slope_l, 1.0) - 0.06
+                    tp.add(box(x_hw * 1.18, 0.006, 0.022), "#101216", M(0, yy_l + 0.016, zz_l, rx_l), flat=True)
+                    tp.add(hs_bevel(box(x_hw * 1.12, 0.007, 0.014), 0.002, 1), "chrome_dark", M(0, yy_l + 0.021, zz_l, rx_l - 0.04))
+                _build_trunk_grab_and_camera(b_body, 0.0, pr_y_r + 0.098, _tail_z_at_x(lay, 0.0) + 0.006)
+            else:
+                tp.add(box(x_hw * 1.35, 0.018, 0.018), "chrome", M(0, y_lip - 0.020, z_lip - 0.016), flat=True)
+                _build_trunk_grab_and_camera(tp, 0.0, y_lip - 0.042, z_lip - 0.014)
+                if st.get("spoiler") and not (lay["is_fastback"] and not lay["is_open_top"]):
+                    if prof["is_ioniq6"] or (body == "sedan" and lay["id"] not in ("car_bmw_m3", "car_subaru_wrx", "car_mitsu_lancer")):
+                        xs_sp = [-x_hw * 0.90, -x_hw * 0.45, 0.0, x_hw * 0.45, x_hw * 0.90]
+                        tp.add(solid_loft([
+                            [(px, y_lip + 0.004, _tail_z_at_x(lay, px) + 0.065) for px in xs_sp],
+                            [(px, y_lip + 0.036, _tail_z_at_x(lay, px) + 0.002) for px in xs_sp],
+                        ], thick=0.018), "paint", tint=1)
+                    else:
+                        tp.add(hs_bevel(box(x_hw * 1.84, 0.024, 0.14), 0.006, 2), "paint", M(0, y_lip + 0.092, z_lip + 0.05), tint=1)
+                        for sx in (1, -1):
+                            tp.add(box(0.024, 0.082, 0.06), "plastic_black", M(sx * x_hw * 0.55, y_lip + 0.048, z_lip + 0.05), flat=True)
 
     elif tk == "hatch":
         z_hinge = lay["z_roof_rear"]
@@ -3287,28 +3720,43 @@ def _build_trunk(B, b_body, lay, ap):
         tg = th.glass()
 
         if lay["is_mid_engine"]:
-            # Mid-engine hatch (Porsche Cayman): sloped fastback glass + louvers + flush rear deck!
+            # Mid-engine hatch (Porsche Cayman): 7-station C2 sloped fastback glass + cooling slats + flush rear deck!
+            c2_cm = _fastback_c2_fn(lay)
             h_grid = [
-                [(-x_hw, y_belt_r, _tail_z_at_x(lay, x_hw) + 0.014), (0.0, y_belt_r + 0.014, z_bot), (x_hw, y_belt_r, _tail_z_at_x(lay, x_hw) + 0.014)],
+                [(-x_hw, y_belt_r, _tail_z_at_x(lay, x_hw) + 0.014), (0.0, c2_cm(z_bot)[0] + 0.006, z_bot), (x_hw, y_belt_r, _tail_z_at_x(lay, x_hw) + 0.014)],
                 [(-x_hw, y_bot, _tail_z_at_x(lay, x_hw) + 0.010), (0.0, y_bot, z_bot - 0.006), (x_hw, y_bot, _tail_z_at_x(lay, x_hw) + 0.010)],
             ]
             tp.add(solid_loft(h_grid, thick=0.028), "paint", tint=1)
             for sx in (1, -1):
-                tp.add(sweep([(sx * (x_hw_roof - 0.01), y_hinge - 0.01, z_hinge), (sx * (x_hw - 0.01), y_belt_r, z_bot + 0.04)], 0.024, 6), "paint", tint=1)
-            hw_grid = [
-                [(-x_hw + 0.03, y_belt_r + 0.008, z_bot + 0.04), (0.0, y_belt_r + 0.016, z_bot + 0.03), (x_hw - 0.03, y_belt_r + 0.008, z_bot + 0.04)],
-                [(-x_hw_roof + 0.03, y_hinge - 0.006, z_hinge), (0.0, y_hinge + 0.008, z_hinge - 0.01), (x_hw_roof - 0.03, y_hinge - 0.006, z_hinge)],
-            ]
+                pil_cm = []
+                for k in range(7):
+                    tk_k = k / 6.0
+                    zk_p = _lerp(z_hinge, z_bot + 0.02, tk_k)
+                    pil_cm.append((sx * _lerp(x_hw_roof - 0.01, x_hw - 0.01, _smoothstep(tk_k)), c2_cm(zk_p)[0] - 0.004, zk_p))
+                tp.add(sweep(pil_cm, 0.024, 6), "paint", tint=1)
+            hw_grid = []
+            for k in range(7):
+                tk_k = k / 6.0
+                zk_g = _lerp(z_bot + 0.02, z_hinge, tk_k)
+                xk_g = _lerp(x_hw - 0.03, x_hw_roof - 0.03, _smoothstep(tk_k))
+                yk_g = c2_cm(zk_g)[0] - 0.002
+                hw_grid.append([(-xk_g, yk_g, zk_g), (0.0, yk_g + 0.012, zk_g - 0.008), (xk_g, yk_g, zk_g)])
             tg.add(solid_loft(hw_grid, thick=0.008), "glass")
+            _build_trunk_grab_and_camera(b_body, 0.0, pr_y_r + 0.098, _tail_z_at_x(lay, 0.0) + 0.006)
         else:
             # Standard Hatch / SUV / MPV / Coupe-SUV / Liftback: 5-station curved FLUSH lower hatch + curved inner card (zero poke-through!)
+            is_c2_lift = bool(lay["is_liftback"] and not st.get("coupe_suv"))
+            c2_lb_t = _fastback_c2_fn(lay) if is_c2_lift else None
             z_hb_ctr = z_bot if not lay["is_liftback"] else z_hb
             xs_h = [-x_hw, -x_hw * 0.5, 0.0, x_hw * 0.5, x_hw]
             row_top_h = []
             row_bot_h = []
             for px in xs_h:
                 zt_p = _tail_z_at_x(lay, px) + 0.014
-                yt_p = y_belt_r + (0.010 if abs(px) < 0.01 else 0.005 * (1.0 - (abs(px) / x_hw) ** 2))
+                if c2_lb_t is not None:
+                    yt_p = _lerp(c2_lb_t(zt_p)[0], y_belt_r, (abs(px) / x_hw) ** 1.6 * 0.45)
+                else:
+                    yt_p = y_belt_r + (0.010 if abs(px) < 0.01 else 0.005 * (1.0 - (abs(px) / x_hw) ** 2))
                 row_top_h.append((px, yt_p, zt_p))
                 row_bot_h.append((px, y_bot, _tail_z_at_x(lay, px) + 0.014))
             h_grid = [row_top_h, row_bot_h]
@@ -3323,7 +3771,7 @@ def _build_trunk(B, b_body, lay, ap):
                 [(px, y_bot + 0.024, _tail_z_at_x(lay, px) + 0.036) for px in xs_in],
             ]
             tp.add(solid_loft(in_grid, thick=0.012), "plastic_black")
-            if not st.get("panel_van"):
+            if not st.get("panel_van") and not is_c2_lift:
                 xs_tr = [-x_hw * 0.60, 0.0, x_hw * 0.60]
                 tp.add(solid_loft([
                     [(px, y_belt_r - 0.040, _tail_z_at_x(lay, px) - 0.003) for px in xs_tr],
@@ -3332,13 +3780,14 @@ def _build_trunk(B, b_body, lay, ap):
 
             z_hb_edge = _tail_z_at_x(lay, x_hw) + 0.014
             if lay["is_liftback"]:
-                # Coupe-SUV / Fastback Liftback: curved flush sloped roof-to-hatch header & 4-station arched hatch glass (ZERO visor step!)
-                crown_h = 0.040
-                def _lift_arc(tk):
+                crown_h = 0.032 if is_c2_lift else 0.040
+                def _lift_arc(tk, zq=None):
+                    if c2_lb_t is not None and zq is not None:
+                        return c2_lb_t(zq)[0]
                     return _lerp(y_belt_r + 0.006, y_hinge, tk) + 0.016 * sin(tk * pi)
 
                 z_hdr_lo = _lerp(z_bot, z_hinge, 0.86)
-                y_hdr_lo = _lift_arc(0.86)
+                y_hdr_lo = _lift_arc(0.86, z_hdr_lo)
                 xh_lo = _lerp(x_hw, x_hw_roof, 0.86)
                 tp.add(solid_loft([
                     [(-xh_lo, y_hdr_lo, z_hdr_lo), (0.0, y_hdr_lo + crown_h * 0.88, z_hdr_lo - 0.008), (xh_lo, y_hdr_lo, z_hdr_lo)],
@@ -3348,28 +3797,29 @@ def _build_trunk(B, b_body, lay, ap):
                 if prof["double_lip_spoiler"]:
                     for sx in (1, -1):
                         tp.add(hs_bevel(box(x_hw_roof * 0.72, 0.020, 0.085), 0.005, 2), "plastic_black", M(sx * x_hw_roof * 0.50, y_hinge + 0.018, z_hinge - 0.04, 0.22))
-                elif st.get("spoiler") or lay["is_coupe_suv"]:
+                elif (st.get("spoiler") or lay["is_coupe_suv"]) and not is_c2_lift:
                     xs_sp = [-x_hw * 0.90, -x_hw * 0.45, 0.0, x_hw * 0.45, x_hw * 0.90]
                     tp.add(solid_loft([
                         [(px, y_belt_r + 0.008, _tail_z_at_x(lay, px) + 0.052) for px in xs_sp],
                         [(px, y_belt_r + 0.032, _tail_z_at_x(lay, px) - 0.012) for px in xs_sp],
                     ], thick=0.016), hatch_mat, tint=hatch_tint)
 
+                n_st = 7 if is_c2_lift else 4
                 for sx in (1, -1):
                     pil_pts = []
-                    for k in range(4):
-                        tk = k / 3.0
+                    for k in range(n_st):
+                        tk = k / (n_st - 1)
                         zk = _lerp(z_hb_edge, z_hinge, tk)
-                        xk = _lerp(x_hw - 0.010, x_hw_roof - 0.010, tk)
-                        pil_pts.append((sx * xk, _lift_arc(tk), zk))
+                        xk = _lerp(x_hw - 0.010, x_hw_roof - 0.010, _smoothstep(tk) if is_c2_lift else tk)
+                        pil_pts.append((sx * xk, _lift_arc(tk, zk), zk))
                     tp.add(sweep(pil_pts, 0.022, 6), "plastic_black")
 
                 hw_grid = []
-                for k in range(4):
-                    tk = k / 3.0
+                for k in range(n_st):
+                    tk = k / (n_st - 1)
                     zk = _lerp(z_hb_edge, z_hinge, tk)
-                    xk = _lerp(x_hw - 0.022, x_hw_roof - 0.022, tk)
-                    yk = _lift_arc(tk)
+                    xk = _lerp(x_hw - 0.022, x_hw_roof - 0.022, _smoothstep(tk) if is_c2_lift else tk)
+                    yk = _lift_arc(tk, zk)
                     hw_grid.append([(-xk, yk, zk), (0.0, yk + crown_h * (0.35 + 0.55 * tk), zk - 0.008), (xk, yk, zk)])
                 tg.add(solid_loft(hw_grid, thick=0.008), "glass")
             else:
@@ -3388,7 +3838,11 @@ def _build_trunk(B, b_body, lay, ap):
                     [(-x_hw_roof + 0.02, y_hinge - 0.01, z_hinge), (0.0, y_hinge + 0.004, z_hinge - 0.01), (x_hw_roof - 0.02, y_hinge - 0.01, z_hinge)],
                 ]
                 tg.add(solid_loft(hw_grid, thick=0.008), "glass")
-            tp.add(box(0.30, 0.014, 0.014), "rubber", M(0.08, y_belt_r + 0.035, z_hb_ctr - 0.014, 0, 0, 0.14), flat=True)
+            tp.add(box(0.30, 0.014, 0.014), "rubber", M(0.08, (c2_lb_t(z_hb_ctr)[0] if c2_lb_t else y_belt_r) + 0.035, z_hb_ctr - 0.014, 0, 0, 0.14), flat=True)
+            if y_belt_r - 0.124 >= y_bot + 0.032:
+                _build_trunk_grab_and_camera(tp, 0.0, y_belt_r - 0.122, _tail_z_at_x(lay, 0.0) + 0.001)
+            else:
+                _build_trunk_grab_and_camera(b_body, 0.0, pr_y_r + 0.098, _tail_z_at_x(lay, 0.0) + 0.006)
 
     elif tk == "tailgate":
         y_floor = lay["y_bed_floor"]
@@ -3400,7 +3854,7 @@ def _build_trunk(B, b_body, lay, ap):
         tp_main = tp
         tp.add(hs_bevel(box(x_hw * 1.98, gate_h, 0.054), 0.008, 2), "paint", M(0, y_floor + gate_h * 0.5, z_hinge), tint=1)
         tp.add(box(x_hw * 1.88, gate_h * 0.88, 0.012), "plastic_black", M(0, y_floor + gate_h * 0.5, z_hinge + 0.032), flat=True)
-        tp.add(box(0.14, 0.042, 0.022), "plastic_black" if body == "pickup" else "chrome", M(0, y_top - 0.08, z_hinge - 0.032), flat=True)
+        _build_trunk_grab_and_camera(tp, 0.0, y_top - 0.08, z_hinge - 0.022)
         if st.get("spare_tail"):
             sw_y = y_floor + gate_h * 0.55
             sw_z = z_hinge - 0.075
@@ -3423,6 +3877,8 @@ def _build_trunk(B, b_body, lay, ap):
         tp.add(box(x_hw * 1.96, 0.050, 0.044), "paint", M(0, y_top - 0.025, z_hinge), tint=1, flat=True)
         tg.add(box(x_hw * 1.72, max(0.18, y_top - y_belt - 0.06), 0.008), "glass", M(0, (y_belt + y_top) * 0.5, z_hinge), flat=True)
         tp.add(box(0.032, 0.11, 0.024), "chrome", M(x_hw - 0.10, y_belt - 0.08, z_hinge - 0.034), flat=True)
+        cam_x = max(0.22, x_hw - 0.16) if st.get("spare_tail") else 0.0
+        _build_trunk_grab_and_camera(tp, cam_x, max(y_bot + 0.04, y_belt - 0.122), z_hinge - 0.020)
         if st.get("spare_tail"):
             sp_r = lay["rw"] * 0.90
             sp_x = 0.0 if prof["is_g_wagon"] else 0.10
@@ -3460,6 +3916,8 @@ def _build_trunk(B, b_body, lay, ap):
                 tp.add(box(half_w, 0.052, 0.040), "paint", M(cx, y_win_top_b - 0.026, z_hinge), tint=1, flat=True)
                 tg.add(box(max(0.14, half_w - 0.11), max(0.18, y_win_top_b - y_belt - 0.06), 0.008), "glass", M(cx, (y_belt + y_win_top_b) * 0.5, z_hinge), flat=True)
             tp.add(box(0.024, 0.11, 0.020), "plastic_black", M(sx * 0.06, y_belt - 0.08, z_hinge - 0.028), flat=True)
+            if sx > 0:
+                _build_trunk_grab_and_camera(tp, min(cx + 0.04, 0.16), max(y_bot + 0.04, y_belt - 0.122), z_hinge - 0.020)
 
     _build_taillights(b_body, tp_main, tr_l, tr_r, lay, ap, y_tail_pos)
 
@@ -3489,29 +3947,51 @@ def _build_interior(B, it, lay):
     it.add(box(cab_w, 0.030, max(0.50, z_fw - z_fl_end)), "carpet", M(0, floor_y - 0.015, (z_fw + z_fl_end) * 0.5), flat=True)
 
     # 2. Sculpted Dashboard, Driver Instrument Binnacle & Angled Infotainment Screen
-    dash_z = min(zc - 0.09, seat_z + CAR["wheel_c"][2] + 0.22)
-    dash_y = seat_y + CAR["wheel_c"][1] - 0.05
+    is_narrow_cab = bool(W < 1.74 or lay["is_mini"] or prof["is_vf3"] or "minio" in lay["id"])
+    st_z = min(zc - 0.14, seat_z + CAR["wheel_c"][2])
+    dash_depth = 0.20 if is_narrow_cab else 0.25
+    dash_z = min(zc - (0.055 if is_narrow_cab else 0.09), st_z + (0.245 if is_narrow_cab else 0.22))
+    dash_y = seat_y + CAR["wheel_c"][1] - (0.045 if is_narrow_cab else 0.05)
     dash_w = cab_w * 0.96
     dash_mat = "leather_tan" if st.get("two_tone_upper") else "plastic_black"
-    it.add(hs_bevel(box(dash_w, 0.20, 0.25), 0.018, 2), dash_mat, M(0, dash_y + 0.01, dash_z))
-    it.add(box(dash_w * 0.92, 0.016, 0.014), "alu" if not prof["is_vintage"] else "chrome", M(0, dash_y + 0.02, dash_z - 0.128), flat=True)
+    it.add(hs_bevel(box(dash_w, 0.19 if is_narrow_cab else 0.20, dash_depth), 0.018, 2), dash_mat, M(0, dash_y + 0.01, dash_z))
+    z_dash_face = dash_z - dash_depth * 0.5 - 0.003
+    it.add(box(dash_w * 0.92, 0.016, 0.014), "alu" if not prof["is_vintage"] else "chrome", M(0, dash_y + 0.02, z_dash_face), flat=True)
     for vx in (-dash_w * 0.36, -0.06, 0.06, dash_w * 0.36):
-        it.add(box(0.085, 0.032, 0.014), "steel_dark", M(vx, dash_y + 0.055, dash_z - 0.126), flat=True)
+        it.add(box(0.075 if is_narrow_cab else 0.085, 0.030, 0.014), "steel_dark", M(vx, dash_y + 0.055, z_dash_face + 0.002), flat=True)
     # Driver binnacle hood + backlit cluster
-    it.add(hs_bevel(box(0.28, 0.11, 0.12), 0.012, 2), "plastic_black", M(sx_d, dash_y + 0.11, dash_z - 0.05))
-    it.add(box(0.22, 0.065, 0.014), "#182c42", M(sx_d, dash_y + 0.105, dash_z - 0.115), flat=True)
-    # Angled center infotainment touchscreen (clear of driver hands/wheel; vintage classics get twin round analog dials)
+    binn_w = _clamp(W * 0.145, 0.20, 0.28) if is_narrow_cab else 0.28
+    binn_z = dash_z - (0.032 if is_narrow_cab else 0.05)
+    it.add(hs_bevel(box(binn_w, 0.105, 0.11 if is_narrow_cab else 0.12), 0.012, 2), "plastic_black", M(sx_d, dash_y + 0.105, binn_z))
+    it.add(box(binn_w * 0.78, 0.060, 0.014), "#182c42", M(sx_d, dash_y + 0.102, binn_z - (0.058 if is_narrow_cab else 0.065)), flat=True)
+    # Angled center infotainment touchscreen (recessed + shifted clear of narrow/micro-EV wheel rims while driver-readable)
     if prof["is_vintage"]:
         for dx_g in (-0.055, 0.055):
-            it.add(cyl(0.036, 0.036, 0.018, 12), "chrome", M(dx_g, dash_y + 0.08, dash_z - 0.122, pi / 2, 0, 0))
-            it.add(cyl(0.028, 0.028, 0.020, 12), "#14181e", M(dx_g, dash_y + 0.08, dash_z - 0.124, pi / 2, 0, 0))
+            it.add(cyl(0.036, 0.036, 0.018, 12), "chrome", M(dx_g, dash_y + 0.08, z_dash_face + 0.006, pi / 2, 0, 0))
+            it.add(cyl(0.028, 0.028, 0.020, 12), "#14181e", M(dx_g, dash_y + 0.08, z_dash_face + 0.004, pi / 2, 0, 0))
     else:
-        scr_w = 0.27 if (lay["is_ev"] or body in ("suv", "sedan", "crossover") and W >= 1.80) else 0.21
-        scr_m = M(0.0, dash_y + 0.136, dash_z - 0.104, 0.16, -0.11, 0.0)
-        it.add(box(0.08, 0.055, 0.055), "plastic_black", M(0.0, dash_y + 0.10, dash_z - 0.075), flat=True)
-        it.add(hs_bevel(box(scr_w, 0.132, 0.018), 0.006, 2), "alu", scr_m)
-        it.add(box(scr_w - 0.016, 0.114, 0.010), "#102238", scr_m @ M(0, 0, -0.008), flat=True)
-        it.add(box(scr_w - 0.036, 0.012, 0.006), "#38bdf8", scr_m @ M(0, -0.042, -0.012), flat=True)
+        x_wheel_in = sx_d - 0.165
+        if is_narrow_cab:
+            scr_w = _clamp((x_wheel_in - 0.020) * 1.38, 0.138, 0.186)
+            scr_h = 0.102
+            scr_x = max(-0.056, min(-0.016, x_wheel_in - 0.088 - scr_w * 0.5))
+            if x_wheel_in - (scr_x + scr_w * 0.5) < 0.082:
+                scr_w = max(0.132, (x_wheel_in - scr_x - 0.082) * 2.0)
+            scr_y = dash_y + 0.116
+            scr_z = dash_z - 0.072
+            scr_yaw = -0.08
+        else:
+            scr_w = 0.26 if (lay["is_ev"] or body in ("suv", "sedan", "crossover") and W >= 1.80) else 0.205
+            scr_h = 0.128
+            scr_x = max(-0.045, min(0.0, x_wheel_in - 0.080 - scr_w * 0.5))
+            scr_y = dash_y + 0.132
+            scr_z = dash_z - 0.094
+            scr_yaw = -0.10
+        scr_m = M(scr_x, scr_y, scr_z, 0.15, scr_yaw, 0.0)
+        it.add(box(0.074, 0.050, 0.055), "plastic_black", M(scr_x, scr_y - 0.026, scr_z + 0.028), flat=True)
+        it.add(hs_bevel(box(scr_w, scr_h, 0.016), 0.006, 2), "alu", scr_m)
+        it.add(box(scr_w - 0.016, scr_h - 0.018, 0.010), "#102238", scr_m @ M(0, 0, -0.007), flat=True)
+        it.add(box(scr_w - 0.036, 0.011, 0.006), "#38bdf8", scr_m @ M(0, -scr_h * 0.31, -0.011), flat=True)
 
     # 3. Sculpted Center Console + Armrest Box + Gear Selector (verified clear of seated driver legs/arms; omitted on 3-seat cabover bench)
     seat_mat = "leather_cream" if st.get("grille") in ("rr_pantheon", "maybach_vert") else (

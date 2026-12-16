@@ -351,14 +351,16 @@ function loadFaceTex(faceSet = null) {
   if (!globalThis.document) return;
   const sets = faceSet ? [faceSet] : [...faceLoaded];
   if (!sets.length) return;
+  const seq = texSeq;
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
+    if (texSeq !== seq) return;
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
     const needNorm = (L?.quality || wantQ || autoQuality()) !== "clean";
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
-      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.anisotropy = 8; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
+      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { if (texSeq !== seq) { x?.dispose?.(); return null; } x.anisotropy = 8; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
@@ -369,6 +371,7 @@ function loadFaceTex(faceSet = null) {
       const ka = t[`face_${s}`] ? `face_${s}` : t[`face_${leg}`] ? `face_${leg}` : "face";
       const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
       Promise.all([get(ka, true), needNorm ? get(kb, false) : Promise.resolve(null)]).then(([a, b]) => {
+        if (texSeq !== seq) { a?.dispose?.(); b?.dispose?.(); return; }
         if (!a || (needNorm && !b)) { if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
         ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
@@ -1071,7 +1074,7 @@ class Character {
     const m = this.mesh, d = m.morphTargetDictionary;
     if (d && m.morphTargetInfluences) {
       const I = m.morphTargetInfluences;
-      this.blinkT = (this.blinkT ?? Math.random() * 3) - dt;
+      this.blinkT = (this.blinkT ?? (0.35 + Math.random() * 3.5)) - dt;
       if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 4;
       if (d.blink !== undefined) I[d.blink] = this.blinkT < 0.14 ? Math.sin((this.blinkT / 0.14) * Math.PI) : 0;
       const talking = this.name === "talk", tt = this.mixer.time;

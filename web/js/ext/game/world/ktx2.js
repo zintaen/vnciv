@@ -6,7 +6,7 @@
 import { free } from "../../../core/util.js";
 
 const MAX_INFLIGHT = 2;
-let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null, rendererKnown = false;
+let R = null, ok = null, ld = null, busy = 0, idle = 0, works = false, dead = null, rendererKnown = false, epoch = 0;
 let inflight = 0;
 const queue = [];
 const waiters = [], onReset = new Set();
@@ -32,6 +32,8 @@ function releaseSlot() {
 
 /** Register a cache reset callback invoked when the active WebGLRenderer instance changes. */
 export const onKtxRendererChange = (fn) => { onReset.add(fn); };
+/** Current renderer generation counter, incremented whenever the active WebGLRenderer is replaced. */
+export const ktxEpoch = () => epoch;
 
 /** The WebGL or WebGPU renderer the transcoder picks its GPU formats for (world.js, once initialized). */
 export function setKtxRenderer(r) {
@@ -39,7 +41,7 @@ export function setKtxRenderer(r) {
   const changed = !!R && R !== next;
   R = next; ok = null; rendererKnown = !!next;
   while (waiters.length) waiters.shift()();
-  if (changed) for (const fn of onReset) fn();
+  if (changed) { epoch++; for (const fn of onReset) fn(); }
 }
 
 /** Resolves with ktxOK() once setKtxRenderer() has run (or after timeoutMs for standalone callers). */
@@ -67,9 +69,11 @@ export function ktxOK() {
 /** Release CPU backing ArrayBuffers or ImageBitmap once a texture uploads to the GPU. */
 export function releaseTexCpu(t, eager = false) {
   if (!t) return t;
+  const gen = epoch;
   if (!t.onUpdate) {
     t.onUpdate = () => {
       t.onUpdate = null;
+      if (gen !== epoch) return;
       if (Array.isArray(t.mipmaps) && t.mipmaps.length) {
         for (const m of t.mipmaps) if (m?.data) { free(m.data); m.data = null; }
         t.mipmaps = [];

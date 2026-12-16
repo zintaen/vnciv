@@ -289,9 +289,9 @@ class Session {
     let late = [];
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => { A.setAssetTier?.(initTier); return A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])); })
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
-    let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
+    let look = null, sched = [null, null], relief = null, pop = null; // (sched: the timetables: trains and ferries on them; offline = none)
     let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
-    try { [C, , look, sched, coreRoads] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href })]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    try { [C, , look, sched, coreRoads, relief, pop] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href }), K.loadRelief?.(id) ?? null, K.loadPop?.(id) ?? null]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [], statues: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier === "C" && /^Tượng/i.test(r.name) && !/Bồ Câu|Bông lúa/i.test(r.name) && Number.isFinite(r.x)) /* (a figure: not the dove, not the rice ear) */ || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -311,7 +311,7 @@ class Session {
     this.C = C; this.cityId = id;
     this._mlyCredit = false; this._streamAttr = null;
     let lifeMod = null, lifeVm = null;
-    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
+    const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], relief, pop, pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     const soft = isSoft || (!gpu && isSoftwareGpu(rendererName(this.world.renderer)));

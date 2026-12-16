@@ -5,6 +5,7 @@
 import { FILES as core, merge } from "./vi-core.js";
 import { FILES as more } from "./vi-more.js";
 import chatDict from "./vi-chat.js";
+import droneDict from "./vi-drone.js";
 import funDict from "./vi-fun.js";
 import gameDict from "./vi-game.js";
 import game5bDict from "./vi-game5b.js";
@@ -14,7 +15,7 @@ import n14LayersDict from "./vi-n14-layers.js";
 import pillarsDict from "./vi-pillars.js";
 import socialDict from "./vi-social.js";
 
-export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-fun": funDict, "vi-game": gameDict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-look3d": look3dDict, "vi-n14-layers": n14LayersDict, "vi-pillars": pillarsDict, "vi-social": socialDict };
+export const FILES = { ...core, ...more, "vi-chat": chatDict, "vi-drone": droneDict, "vi-fun": funDict, "vi-game": gameDict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-look3d": look3dDict, "vi-n14-layers": n14LayersDict, "vi-pillars": pillarsDict, "vi-social": socialDict };
 export const VI = Object.create(null);
 /** [key, [[file, text], ...]] for every key translated differently in more than one file. */
 export const CONFLICTS = [];

@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache } from "./chars.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
@@ -739,6 +739,7 @@ export function createLive(S) {
     shown.clear(); pools.clear();
     if (car) { car.v.dispose(); car = null; }
     clearPlateTextureCache();
+    prunePaintedCache();
     sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
     world = null; C = null; // (the released scene is not kept alive by these closures: mode.release)
@@ -1128,7 +1129,8 @@ export function createLive(S) {
     dynamicMembers.delete(id);
   }
   function drawParked() {
-    const cap = 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
+    const isClean = world.lodTier === "clean" || charQuality() === "clean";
+    const cap = isClean ? 8 : 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
     const keep = new Set(near.map((a) => a[1].id));
     for (const [id, s] of shown) {
       if (!keep.has(id)) {

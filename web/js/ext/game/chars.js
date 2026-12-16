@@ -54,6 +54,27 @@ const hex3 = (h) => {
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
 export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
+/** Dispose and detach cached painted geometry copies not currently referenced by any live Character or Vehicle. */
+export function prunePaintedCache() {
+  const used = new Set();
+  for (const c of live) {
+    for (const m of c.meshes) if (m?.geometry) used.add(m.geometry);
+    if (c.cards?.geometry) used.add(c.cards.geometry);
+    if (c.faceMesh?.geometry) used.add(c.faceMesh.geometry);
+  }
+  for (const v of liveVehicles) {
+    v.object?.traverse?.((n) => { if (n.isMesh && n.geometry) used.add(n.geometry); });
+  }
+  for (const [k, g] of paintedCache) {
+    if (used.has(g)) continue;
+    const ownCol = g.userData?._ownColor ? g.attributes.color : null;
+    for (const ak of Object.keys(g.attributes)) if (!ownCol || ak !== "color") g.deleteAttribute(ak);
+    g.setIndex(null);
+    if (ownCol) free(ownCol.array);
+    g.dispose();
+    paintedCache.delete(k);
+  }
+}
 
 /** chars.json (promise); null when it cannot be read. */
 export function manifest() {
@@ -86,6 +107,12 @@ function f32(a, n = a.itemSize) {
   return out;
 }
 
+function freeUnusedAttr(g, a) {
+  if (!a?.array?.buffer) return;
+  for (const k in g.attributes) if (g.attributes[k]?.array?.buffer === a.array.buffer) return;
+  free(a.array);
+}
+
 /** COLOR_0 → "color" (3 floats) + "tint" (0 keep, 1 paint A, 2 paint B, 3 skin tone), as the kit's merge() layout.
  * Props and vehicles: a = tint / 2 (as the kit). People (people = true): a = (tint + 4 × mat) / 16, mat 0 hard,
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
@@ -96,14 +123,22 @@ function prep(g, people = false) {
     tint[i] = v & 3; if (people) mat[i] = v >> 2;
   }
   g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
+  freeUnusedAttr(g, c);
   g.setAttribute("tint", new BufferAttribute(tint, 1, false));
   if (people) g.setAttribute("mat", new BufferAttribute(mat, 1, false));
-  if (g.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(g.attributes._rm, 2), 2));
+  const rmSrc = g.attributes._rm;
+  if (rmSrc) {
+    g.setAttribute("rm", new BufferAttribute(f32(rmSrc, 2), 2));
+    g.deleteAttribute("_rm");
+    freeUnusedAttr(g, rmSrc);
+  }
   const srcLamp = g.attributes._lamp || g.attributes._LAMP;
   if (srcLamp) {
     const lamp = new Uint8Array(srcLamp.count);
     for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
     g.setAttribute("lamp", new BufferAttribute(lamp, 1, false));
+    g.deleteAttribute("_lamp"); g.deleteAttribute("_LAMP");
+    freeUnusedAttr(g, srcLamp);
   } else if (!people) {
     g.setAttribute("lamp", new BufferAttribute(new Uint8Array(c.count), 1, false));
   }
@@ -132,6 +167,7 @@ function hairTint(g, hex) {
   m = m / n || 1;
   for (let i = 0; i < n; i++) { const l = (base[i * 3] * 0.3 + base[i * 3 + 1] * 0.59 + base[i * 3 + 2] * 0.11) / m; for (let k = 0; k < 3; k++) col[i * 3 + k] = Math.min(1, c[k] * l); }
   out.setAttribute("color", new BufferAttribute(col, 3));
+  out.userData._ownColor = true;
   paintedCache.set(key, out);
   return out;
 }
@@ -148,6 +184,7 @@ function paint(g, a, b, skin) {
     for (let k = 0; k < 3; k++) col[i * 3 + k] = p ? base[i * 3 + k] * p[k] : base[i * 3 + k];
   }
   out.setAttribute("color", new BufferAttribute(col, 3));
+  out.userData._ownColor = true;
   return out;
 }
 
@@ -539,15 +576,21 @@ export function loadChars() {
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
-    const peopleKeys = keys.filter((k) => k !== "vehicles");
-    for (let i = 0; i < peopleKeys.length; i += 2) {
-      const slice = peopleKeys.slice(i, i + 2);
-      const batch = await Promise.all(slice.map((k) => glb(m.files[k].file)));
-      for (const p of batch) ingest(lb, p);
-      await new Promise((r) => setTimeout(r, 0));
+    const fetchRaw = async (k) => {
+      const r = await E().fetch(url(m.files[k].file));
+      if (!r.ok) throw new Error(`${m.files[k].file}: HTTP ${r.status}`);
+      return r.arrayBuffer();
+    };
+    const raws = await Promise.all(keys.map(fetchRaw));
+    const vIdx = keys.indexOf("vehicles");
+    const peopleIdx = keys.map((_, i) => i).filter((i) => i !== vIdx);
+    for (const idx of peopleIdx) {
+      const raw = raws[idx]; raws[idx] = null;
+      ingest(lb, await parseGlbRaw(raw));
     }
-    if (keys.includes("vehicles")) {
-      const v = await glb(m.files.vehicles.file);
+    if (vIdx >= 0) {
+      const vRaw = raws[vIdx]; raws[vIdx] = null;
+      const v = await parseGlbRaw(vRaw);
       for (const o of v.scene.children) {
         if (o.userData.kind !== "vehicle") continue;
         o.traverse((n) => {
@@ -1805,7 +1848,13 @@ export class Impostors {
     this.mesh.parent?.add(m); this.mesh.removeFromParent(); this.mesh = m;
   }
 
-  dispose() { this.queue.length = 0; this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); this.colM?.dispose(); this.maskM?.dispose(); }
+  dispose() {
+    this.queue.length = 0;
+    this.mesh.removeFromParent();
+    free(this.rect?.array, this.pA?.array, this.pB?.array, this.pC?.array, this.mesh?.instanceMatrix?.array, this._c3);
+    this._c3 = null;
+    this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); this.colM?.dispose(); this.maskM?.dispose();
+  }
 }
 
 // --- crowds: a few animated figures near the eye, baked-pose instancing further out ------------------------------
@@ -1902,18 +1951,21 @@ export class Crowd {
   grow(b) {
     const cap = Math.max(16, b.cap * 2), old = b.mesh;
     if (b.skinned) {
+      const prevPP = b.geo.attributes.aPaintPose;
       const PP = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-      if (old) PP.array.set(b.geo.attributes.aPaintPose.array);
+      if (old && prevPP) { PP.array.set(prevPP.array); free(prevPP.array); }
       b.geo.setAttribute("aPaintPose", PP);
       for (const k of ["paintB", "paintC"]) {
+        const prev = b.geo.attributes[k];
         const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        if (old) A.array.set(b.geo.attributes[k].array);
+        if (old && prev) { A.array.set(prev.array); free(prev.array); }
         b.geo.setAttribute(k, A);
       }
     } else {
       for (const k of ["paintA", "paintB", "paintC"]) {
+        const prev = b.geo.attributes[k];
         const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        if (old) A.array.set(b.geo.attributes[k].array);
+        if (old && prev) { A.array.set(prev.array); free(prev.array); }
         b.geo.setAttribute(k, A);
       }
     }
@@ -1921,7 +1973,7 @@ export class Crowd {
     mesh.castShadow = this.o.shadows;
     if (b.skinned && this.o.shadows) mesh.customDepthMaterial = crowdDepthMaterial();
     mesh.frustumCulled = false; mesh.userData.blob = true; // (systems/blobs.js)
-    if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
+    if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); free(old.instanceMatrix?.array); old.removeFromParent(); old.dispose(); }
     this.parent.add(mesh);
     b.mesh = mesh; b.cap = cap;
   }
@@ -2093,10 +2145,13 @@ export class Crowd {
     for (const cs of this.pool.values()) for (const c of cs) c.dispose();
     for (const b of this.batches.values()) {
       b.mesh?.removeFromParent();
+      free(b.mesh?.instanceMatrix?.array, b.mesh?.instanceColor?.array);
       b.mesh?.dispose();
       if (!b.skinned) {
+        free(b.geo.attributes.paintA?.array, b.geo.attributes.paintB?.array, b.geo.attributes.paintC?.array);
         b.geo.dispose();
       } else {
+        free(b.geo.attributes.aPaintPose?.array, b.geo.attributes.paintB?.array, b.geo.attributes.paintC?.array);
         for (const k of Object.keys(b.geo.attributes)) {
           if (k !== "aPaintPose" && k !== "paintB" && k !== "paintC") b.geo.deleteAttribute(k);
         }
@@ -2104,7 +2159,11 @@ export class Crowd {
         b.geo.dispose();
       }
     }
-    for (const pb of this.propBatches.values()) { pb.mesh?.removeFromParent(); pb.mesh?.dispose(); }
+    for (const pb of this.propBatches.values()) {
+      pb.mesh?.removeFromParent();
+      free(pb.mesh?.instanceMatrix?.array);
+      pb.mesh?.dispose();
+    }
     this.imp?.dispose(); this.imp = null;
     this.members.clear(); this.pool.clear(); this.batches.clear(); this.propBatches.clear();
   }

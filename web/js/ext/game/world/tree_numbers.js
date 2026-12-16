@@ -22,6 +22,7 @@ import {
 import { getAsset, windPatch, WIND } from "../assets.js";
 import { holed } from "./materials.js";
 import { preserveGm } from "../detail/mask.js";
+import { free } from "../../../core/util.js";
 
 export const TREE_NUM_RANGE = 72;
 export const TREE_NUM_CAP = 320;
@@ -175,7 +176,7 @@ function makeLimeCollarTex() {
 
 function makePlateAtlasTex() {
   if (!globalThis.document?.createElement) return makeFallbackTex();
-  const W = 1024, H = 512, cw = W / ATLAS_COLS, ch = H / ATLAS_ROWS;
+  const W = 512, H = 256, cw = W / ATLAS_COLS, ch = H / ATLAS_ROWS;
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const ctx = c?.getContext?.("2d");
@@ -191,15 +192,15 @@ function makePlateAtlasTex() {
     ctx.fillStyle = "#f2f5f1";
     ctx.fillRect(x0 + 1, y0 + 1, cw - 2, ch - 2);
     ctx.strokeStyle = "#1b5a38";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x0 + 2.5, y0 + 2.5, cw - 5, ch - 5);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0 + 1.5, y0 + 1.5, cw - 3, ch - 3);
     ctx.fillStyle = "#8a948c";
-    ctx.fillRect(x0 + 5, y0 + ch / 2 - 1.5, 2.5, 3);
-    ctx.fillRect(x0 + cw - 7.5, y0 + ch / 2 - 1.5, 2.5, 3);
+    ctx.fillRect(x0 + 2.5, y0 + ch / 2 - 1, 1.5, 2);
+    ctx.fillRect(x0 + cw - 4, y0 + ch / 2 - 1, 1.5, 2);
     const label = String(idx + 1).padStart(3, "0");
     ctx.fillStyle = "#14261c";
-    ctx.font = '700 18px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-    ctx.fillText(label, x0 + cw / 2, y0 + ch / 2 + 1);
+    ctx.font = '700 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+    ctx.fillText(label, x0 + cw / 2, y0 + ch / 2 + 0.5);
   }
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
@@ -336,6 +337,7 @@ export function createTreeNumbers(w, treeTiles) {
   const cap = Math.min(TREE_NUM_CAP, entries.length);
   const collarTex = makeLimeCollarTex();
   const collarGeo = makeCollarGeo();
+  collarGeo.userData.own = true;
   const collarMat0 = holed(new MeshLambertMaterial({
     map: collarTex,
     alphaTest: 0.45,
@@ -363,6 +365,7 @@ export function createTreeNumbers(w, treeTiles) {
 
   const atlasTex = makePlateAtlasTex();
   const plaqueGeo = makePlaqueGeo();
+  plaqueGeo.userData.own = true;
   const sgR = new InstancedBufferAttribute(new Float32Array(cap * 4), 4);
   sgR.setUsage(DynamicDrawUsage);
   plaqueGeo.setAttribute("sgR", sgR);
@@ -385,7 +388,7 @@ export function createTreeNumbers(w, treeTiles) {
   const q4 = new Quaternion();
   const s3 = new Vector3();
   const UP = new Vector3(0, 1, 0);
-  const epsU = 0.75 / 1024, epsV = 0.75 / 512;
+  const epsU = 0.75 / 512, epsV = 0.75 / 256;
   const du = 1 / ATLAS_COLS - 2 * epsU, dv = 1 / ATLAS_ROWS - 2 * epsV;
 
   let lastX = Infinity, lastY = Infinity, lastKitSig = -1;
@@ -488,10 +491,14 @@ export function createTreeNumbers(w, treeTiles) {
   function dispose() {
     collarMesh.removeFromParent();
     plaqueMesh.removeFromParent();
-    collarGeo.dispose();
+    free(sgR.array, collarMesh.instanceMatrix?.array, plaqueMesh.instanceMatrix?.array);
+    for (const g of [collarGeo, plaqueGeo]) {
+      free(g.index?.array);
+      for (const k in g.attributes) free(g.attributes[k].array);
+      g.dispose();
+    }
     collarMat.dispose();
     collarTex.dispose();
-    plaqueGeo.dispose();
     plaqueMat.dispose();
     atlasTex.dispose();
   }

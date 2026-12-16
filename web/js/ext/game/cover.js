@@ -11,6 +11,7 @@ import { countryRules, loadCatalog, loadDomain, visualOf } from "../../core/enti
 import { getAsset, levelsOf, loadPack, needLevel, WIND, windPatch } from "./assets.js";
 import { GROUND, groundAttrs, groundMaterial } from "./ground.js";
 import { track, wear } from "./look/shade.js";
+import { free } from "../../core/util.js";
 
 // --- Procedural Sunwind meadow grass, diverse Vietnamese wildflowers, sunflowers, reeds & lotus (GPU-instanced) ---
 const FLOWER_PALETTE = [
@@ -752,6 +753,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
   const MEADOW_CHUNK = 12;
   const MEADOW_KINDS = 6;
   const meadowChunks = new Map();
+  const freeBins = (ch) => { if (ch?.bins) { for (const b of ch.bins) if (b) free(b); ch.bins = null; } };
   let lastMeadowEmit = null, lastMeadowTier = null;
   const meadowRes = {
     geos: [makeMeadowGrassGeo(), makeWildflowerGeo(), makeSunflowerGeo(), makeShoreReedGeo(), makeLotusGeo(), makeFlowerStemGeo()],
@@ -909,6 +911,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
       }
     }
 
+    freeBins(ch);
     ch.bins = arrs.map((a) => (a.length ? new Float32Array(a) : null));
     ch.dirty = false;
   }
@@ -919,6 +922,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     const evictR = Rm + MEADOW_CHUNK * 1.5;
     for (const [key, ch] of meadowChunks) {
       if (Math.abs((ch.ci + 0.5) * MEADOW_CHUNK - px) > evictR || Math.abs((ch.cj + 0.5) * MEADOW_CHUNK - py) > evictR) {
+        freeBins(ch);
         meadowChunks.delete(key);
       }
     }
@@ -1053,7 +1057,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           const x0 = ch.ci * CHUNK_M, y0 = ch.cj * CHUNK_M;
           const dx = Math.max(x0 - pxW, 0, pxW - (x0 + CHUNK_M)), dy = Math.max(y0 - pyW, 0, pyW - (y0 + CHUNK_M));
           if (dx * dx + dy * dy <= Rm * Rm) ch.dirty = true;
-          else coverChunks.delete(key);
+          else { if (ch.data) { free(ch.data); ch.data = null; } coverChunks.delete(key); }
           continue;
         }
         const cx = mX((ch.ci + 0.5) * CHUNK_M, (ch.cj + 0.5) * CHUNK_M);
@@ -1063,7 +1067,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           const x1 = ch.ci * CHUNK_M, y1 = ch.cj * CHUNK_M;
           const dx = Math.max(x1 - pxW, 0, pxW - (x1 + CHUNK_M)), dy = Math.max(y1 - pyW, 0, pyW - (y1 + CHUNK_M));
           if (dx * dx + dy * dy <= Rm * Rm) ch.dirty = true;
-          else coverChunks.delete(key);
+          else { if (ch.data) { free(ch.data); ch.data = null; } coverChunks.delete(key); }
         }
       }
       for (const ch of terrChunks.values()) {
@@ -1080,10 +1084,20 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     /** A new scene (another frame): clear cached chunks and re-plan incrementally on the next update. */
     reset() {
       memo.clear(); lastEmit = null; tAt = null; emitDirty = true;
+      for (const ch of coverChunks.values()) if (ch.data) { free(ch.data); ch.data = null; }
       coverChunks.clear();
+      for (const ch of meadowChunks.values()) freeBins(ch);
       meadowChunks.clear(); lastMeadowEmit = null;
       for (const im of meadowRes.meshes) if (im) im.count = 0;
-      for (const ch of terrChunks.values()) { if (ch.mesh) { root.remove(ch.mesh); ch.mesh.geometry.dispose(); } }
+      for (const ch of terrChunks.values()) {
+        if (ch.mesh) {
+          root.remove(ch.mesh);
+          const g = ch.mesh.geometry;
+          free(g.index?.array);
+          for (const k in g.attributes) free(g.attributes[k].array);
+          g.dispose();
+        }
+      }
       terrChunks.clear();
       for (const m of meshes.values()) m.count = 0;
     },
@@ -1117,15 +1131,35 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
     },
     dispose() {
       dead = true; GROUND.uCover.value = 0;
+      for (const ch of meadowChunks.values()) freeBins(ch);
       meadowChunks.clear();
-      for (const im of meadowRes.meshes) if (im) { root.remove(im); im.dispose(); }
-      for (const g of meadowRes.geos) g.dispose();
+      for (const im of meadowRes.meshes) if (im) {
+        root.remove(im);
+        free(im.instanceMatrix?.array, im.instanceColor?.array);
+        im.dispose();
+      }
+      for (const g of meadowRes.geos) {
+        free(g.index?.array);
+        for (const k in g.attributes) free(g.attributes[k].array);
+        g.dispose();
+      }
       for (const m of meadowRes.mats) m.dispose();
       meadowRes.meshes.fill(null);
-      for (const ch of terrChunks.values()) ch.mesh?.geometry.dispose();
+      for (const ch of terrChunks.values()) {
+        const g = ch.mesh?.geometry;
+        if (g) {
+          free(g.index?.array);
+          for (const k in g.attributes) free(g.attributes[k].array);
+          g.dispose();
+        }
+      }
+      for (const ch of coverChunks.values()) if (ch.data) { free(ch.data); ch.data = null; }
       terrChunks.clear(); coverChunks.clear(); buckets.clear();
       tmat?.dispose();
-      for (const m of meshes.values()) m.dispose();
+      for (const m of meshes.values()) {
+        free(m.instanceMatrix?.array, m.instanceColor?.array);
+        m.dispose();
+      }
       root.removeFromParent(); meshes.clear();
     },
   };

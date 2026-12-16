@@ -776,7 +776,7 @@ function pushRibbonQuad(b, x0, y0, x1, y1, hw, c, lift, ground) {
  * white line 2.6 m upstream of the crosswalk across approaching lanes). Every shape emits quad pairs (% 6 indices).
  */
 export function zebraBands(spots, ground = () => 0) {
-  const b = new Buf(true, false, true, Math.max(64, (spots?.length || 0) * 60));
+  const b = new Buf(false, false, true, Math.max(64, (spots?.length || 0) * 60));
   const white = hex3("#f2f0e8"), lift = 0.25;
   for (const z of spots || []) {
     for (let o = -z.w / 2 + 0.55; o <= z.w / 2 - 0.5; o += 0.96) {
@@ -881,7 +881,7 @@ function pushArrow93(b, cx, cy, ux, uy, turnSide, col, lift, ground) {
  * and black-white painted kerbs (`bó vỉa sơn trắng đen`) along fitted road rows [cls, x0, y0, ...].
  */
 export function markings(rows, lanes, ground = () => 0) {
-  const b = new Buf(true, false, true, Math.max(256, (rows?.length || 0) * 40));
+  const b = new Buf(false, false, true, Math.max(256, (rows?.length || 0) * 20));
   const YEL = hex3("#f3c948"), WHITE = hex3("#f1efe6"), EDGE = hex3("#eae8df");
   const KERB_BLK = hex3("#232629"), KERB_WHT = hex3("#ebe8dd");
   const mLift = PAVE.mark, kLift = PAVE.kerb + 0.004;
@@ -988,10 +988,10 @@ export function markings(rows, lanes, ground = () => 0) {
       }
     }
 
-    // 4. Black-and-white painted kerbs (`bó vỉa sơn trắng đen`): full boulevards (c <= 1) & 14 m junction corners (c <= 3)
+    // 4. Black-and-white painted kerbs (`bó vỉa sơn trắng đen`): boulevards (c <= 1) & 9 m junction corners on arterials (c === 2)
     const kerbClear = w * 0.5 + 1.5;
-    if (p.len > kerbClear * 2 + 2) {
-      const kOff = w / 2 + 0.175, blk = c <= 1 ? 2.0 : 1.5;
+    if (c <= 2 && p.len > kerbClear * 2 + 2) {
+      const kOff = w / 2 + 0.175, blk = c <= 1 ? 2.5 : 2.25;
       const paintKerbSpan = (sA, sB) => {
         let idx = 0;
         for (let d = sA; d + 0.4 < sB; d += blk, idx++) {
@@ -1013,7 +1013,7 @@ export function markings(rows, lanes, ground = () => 0) {
       if (c <= 1) {
         paintKerbSpan(kerbClear, p.len - kerbClear);
       } else {
-        const cornerEnd = Math.min(kerbClear + 13.5, p.len * 0.45);
+        const cornerEnd = Math.min(kerbClear + 9.0, p.len * 0.45);
         paintKerbSpan(kerbClear, cornerEnd);
         paintKerbSpan(Math.max(cornerEnd + 1, p.len - cornerEnd), p.len - kerbClear);
       }

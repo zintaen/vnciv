@@ -479,10 +479,13 @@ export function clearBadgeCache() {
     e.material?.dispose?.();
   }
   decalCache.clear();
+  bodyLayoutCache.clear();
   if (fallbackTex) { fallbackTex.dispose?.(); fallbackTex = null; }
 }
 
 // ---------- Dynamic Local Raycaster + Box3 Body Surface Probing ----------
+
+const bodyLayoutCache = new Map();
 
 const _invWorld = new Matrix4();
 const _meshBox = new Box3();
@@ -574,6 +577,11 @@ export function probeVehicleBodyLayout(object, id = "sedan") {
   const min = body.min.clone(), max = body.max.clone();
   const h = Math.max(0.2, max.y - min.y);
   const k = String(id || "sedan").toLowerCase();
+  const bKey = `${k}|${Math.round(min.x * 100)},${Math.round(min.y * 100)},${Math.round(min.z * 100)}|${Math.round(max.x * 100)},${Math.round(max.y * 100)},${Math.round(max.z * 100)}|${meshes.length}`;
+  const cached = bodyLayoutCache.get(bKey);
+  if (cached) {
+    return { ...cached, min: cached.min.clone(), max: cached.max.clone(), meshes };
+  }
 
   // Probe door panel half-width across cabin waist band (ignoring mirrors/wheels)
   const doorYFrac = k === "bus" ? 0.34 : 0.44;
@@ -608,7 +616,7 @@ export function probeVehicleBodyLayout(object, id = "sedan") {
   const rHit = pickVerticalFaceHit(object, meshes, rFracs, min.z - 0.5, 1, min.y, h, -1);
   const headerHit = k === "bus" ? rayHitLocal(object, meshes, 0, min.y + h * 0.875, max.z + 0.5, 0, 0, -1)?.point : null;
 
-  return {
+  const entry = {
     min,
     max,
     height: h,
@@ -621,6 +629,14 @@ export function probeVehicleBodyLayout(object, id = "sedan") {
     rearY: rHit ? rHit.y : (min.y + h * rFracs[0]),
     headerZ: Math.max(headerHit ? headerHit.z : -Infinity, max.z * 0.992, fHit ? fHit.z : -Infinity),
     headerY: headerHit ? headerHit.y : (min.y + h * 0.875),
+  };
+  if (bodyLayoutCache.size >= 64) bodyLayoutCache.delete(bodyLayoutCache.keys().next().value);
+  bodyLayoutCache.set(bKey, entry);
+
+  return {
+    ...entry,
+    min: entry.min.clone(),
+    max: entry.max.clone(),
     meshes,
   };
 }

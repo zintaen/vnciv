@@ -343,6 +343,7 @@ export function makePlateSpec({
 // ---------- LRU Shared Texture + Material Cache (<= PLATE_CACHE_CAP) ----------
 
 const plateCache = new Map();
+const plateMountCache = new Map();
 let fallbackTex = null;
 let plateRimMat = null;
 
@@ -506,9 +507,9 @@ export function getPlateAssets(spec, layout = "long") {
   let texture = null;
   if (typeof document !== "undefined") {
     const c = document.createElement("canvas");
-    if (layout === "long") { c.width = 512; c.height = 128; }
-    else if (layout === "short") { c.width = 384; c.height = 192; }
-    else { c.width = 256; c.height = 192; }
+    if (layout === "long") { c.width = 256; c.height = 64; }
+    else if (layout === "short") { c.width = 192; c.height = 96; }
+    else { c.width = 160; c.height = 120; }
     if (drawPlateToCanvas(c, spec, layout)) {
       texture = new CanvasTexture(c);
       texture.colorSpace = SRGBColorSpace;
@@ -550,6 +551,7 @@ export function clearPlateTextureCache() {
     entry.material?.dispose?.();
   }
   plateCache.clear();
+  plateMountCache.clear();
   if (fallbackTex) { fallbackTex.dispose?.(); fallbackTex = null; }
   if (plateRimMat) { plateRimMat.dispose?.(); plateRimMat = null; }
 }
@@ -749,23 +751,32 @@ export function attachVehiclePlates(object, id, spec, opts = {}) {
     const height = Math.max(0.2, _localBox.max.y - _localBox.min.y);
     const frontOffset = k === "scooter" || k === "underbone" ? 0.014 : 0.016;
     const rearOffset = k === "scooter" || k === "underbone" ? 0.016 : 0.016;
+    const mKey = `${k}|${Math.round(_localBox.min.x * 100)},${Math.round(_localBox.min.y * 100)},${Math.round(_localBox.min.z * 100)}|${Math.round(_localBox.max.x * 100)},${Math.round(_localBox.max.y * 100)},${Math.round(_localBox.max.z * 100)}|${opts.frontBadge === true ? 1 : 0}`;
+    let cachedMounts = plateMountCache.get(mKey);
+    if (!cachedMounts) {
+      cachedMounts = [];
+      for (const [side, cfg] of [["F", profile.F], ["R", profile.R]]) {
+        if (!cfg) continue;
+        if (cfg.badge && opts.frontBadge !== true) continue;
+        const isFront = side === "F";
+        const ty = _localBox.min.y + height * cfg.yFrac;
+        const fallbackZ = isFront ? _localBox.max.z : _localBox.min.z;
+        const surfZ = probeLocalSurfaceZ(object, ty, cfg.tolX, cfg.tolY, isFront, fallbackZ);
+        const pz = surfZ + (isFront ? frontOffset : -rearOffset);
+        const meshName = isFront ? "_veh_plate_F" : "_veh_plate_R";
+        cachedMounts.push({ side, meshName, ty, pz, tiltX: cfg.tiltX || 0, isFront, w: cfg.w, h: cfg.h, layout: cfg.layout });
+      }
+      if (plateMountCache.size >= 64) plateMountCache.delete(plateMountCache.keys().next().value);
+      plateMountCache.set(mKey, cachedMounts);
+    }
 
-    for (const [side, cfg] of [["F", profile.F], ["R", profile.R]]) {
-      if (!cfg) continue;
-      if (cfg.badge && opts.frontBadge !== true) continue;
-      const isFront = side === "F";
-      const ty = _localBox.min.y + height * cfg.yFrac;
-      const fallbackZ = isFront ? _localBox.max.z : _localBox.min.z;
-      const surfZ = probeLocalSurfaceZ(object, ty, cfg.tolX, cfg.tolY, isFront, fallbackZ);
-      const pz = surfZ + (isFront ? frontOffset : -rearOffset);
-
-      const meshName = isFront ? "_veh_plate_F" : "_veh_plate_R";
-      const { holder, face } = buildPlateMeshPair(meshName, spec, cfg.w, cfg.h, cfg.layout);
-      holder.position.set(0, ty, pz);
-      _euler.set(cfg.tiltX || 0, isFront ? 0 : Math.PI, 0, "YXZ");
+    for (const cm of cachedMounts) {
+      const { holder, face } = buildPlateMeshPair(cm.meshName, spec, cm.w, cm.h, cm.layout);
+      holder.position.set(0, cm.ty, cm.pz);
+      _euler.set(cm.tiltX, cm.isFront ? 0 : Math.PI, 0, "YXZ");
       holder.quaternion.setFromEuler(_euler);
       group.add(holder);
-      mounts.push({ side, name: meshName, mesh: face, layout: cfg.layout, fromAnchor: false });
+      mounts.push({ side: cm.side, name: cm.meshName, mesh: face, layout: cm.layout, fromAnchor: false });
     }
   }
 

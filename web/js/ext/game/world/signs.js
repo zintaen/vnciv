@@ -14,7 +14,7 @@ import { signSpots } from "./spots.js";
 import { mapillarySceneSpots } from "./mapillary.js";
 import { drawQcvnSignCanvas } from "./sign_art.js";
 
-export const SIGN_R = 140, TEXT = { n: 24, r: 70 }, CACHE = 80;
+export const SIGN_R = 140, TEXT = { n: 24, r: 70 }, CACHE = 48;
 const KERB = 1.15; // m past the carriageway's edge (keeps posts well on sidewalk)
 const BLUE = "#0047ab";
 export { signSpots, crossing, signModel, signFace } from "./spots.js";

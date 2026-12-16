@@ -43,6 +43,7 @@ const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI 
 const url = (p) => new URL(`assets/game/chars/${p}`, E().base).href;
 let man = null, lib = null, L = null; // L: the loaded library (sync access once loadChars() resolved)
 let wantQ = null; // the look's tier when setCharQuality came before the load
+let inFlightChars = 0, inFlightCards = 0;
 const hexCache = new Map();
 const hex3 = (h) => {
   let c = hexCache.get(h);
@@ -51,7 +52,7 @@ const hex3 = (h) => {
 };
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
@@ -63,16 +64,19 @@ export function manifest() {
   }));
 }
 
-async function glb(file) {
-  const r = await E().fetch(url(file));
-  if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-  const raw = await r.arrayBuffer();
+async function parseGlbRaw(raw) {
   const buf = await gunzip(raw);
   free(raw);
   if (!buf) throw new Error("no DecompressionStream");
   const gltf = await new GLTFLoader().parseAsync(buf, "");
   free(buf);
   return gltf;
+}
+
+async function glb(file) {
+  const r = await E().fetch(url(file));
+  if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
+  return parseGlbRaw(await r.arrayBuffer());
 }
 
 /** A float copy of an attribute's first n components (dequantized). */
@@ -86,22 +90,22 @@ function f32(a, n = a.itemSize) {
  * Props and vehicles: a = tint / 2 (as the kit). People (people = true): a = (tint + 4 × mat) / 16, mat 0 hard,
  * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
 function prep(g, people = false) {
-  const c = g.attributes.color, tint = new Float32Array(c.count), mat = new Float32Array(c.count);
+  const c = g.attributes.color, tint = new Uint8Array(c.count), mat = people ? new Uint8Array(c.count) : null;
   for (let i = 0; i < c.count; i++) {
     const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
-    tint[i] = v & 3; mat[i] = v >> 2;
+    tint[i] = v & 3; if (people) mat[i] = v >> 2;
   }
   g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
-  g.setAttribute("tint", new BufferAttribute(tint, 1));
-  if (people) g.setAttribute("mat", new BufferAttribute(mat, 1));
+  g.setAttribute("tint", new BufferAttribute(tint, 1, false));
+  if (people) g.setAttribute("mat", new BufferAttribute(mat, 1, false));
   if (g.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(g.attributes._rm, 2), 2));
   const srcLamp = g.attributes._lamp || g.attributes._LAMP;
   if (srcLamp) {
-    const lamp = new Float32Array(srcLamp.count);
+    const lamp = new Uint8Array(srcLamp.count);
     for (let i = 0; i < srcLamp.count; i++) lamp[i] = Math.round(srcLamp.getComponent(i, 0) * 4);
-    g.setAttribute("lamp", new BufferAttribute(lamp, 1));
+    g.setAttribute("lamp", new BufferAttribute(lamp, 1, false));
   } else if (!people) {
-    g.setAttribute("lamp", new BufferAttribute(new Float32Array(c.count), 1));
+    g.setAttribute("lamp", new BufferAttribute(new Uint8Array(c.count), 1, false));
   }
   return g;
 }
@@ -149,9 +153,33 @@ function paint(g, a, b, skin) {
 
 /** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "m").
  * Without textures (before they arrive, or in node) both fall back to vertex colours. */
-const FACE_SETS = ["young_m", "young_f", "mid_m", "mid_f"];
-const FACE_SET = { m1: "young_m", ch: "young_m", f1: "young_f", m2: "mid_m", f2: "mid_f", el: "mid_f" };
+export const FACE_SETS = [
+  "young_m_clean", "young_m_sharp", "mid_m_weathered", "mid_m_mustache", "elder_m",
+  "young_f_soft", "young_f_makeup", "mid_f_warm", "elder_f", "child",
+];
+const FACE_SET = {
+  m1: "young_m_clean", m_slim: "young_m_clean", m_ath: "young_m_sharp",
+  m2: "mid_m_weathered", m_heavy: "mid_m_weathered", el_m: "elder_m",
+  f1: "young_f_soft", f_slim: "young_f_soft", f_tall: "young_f_makeup",
+  f2: "mid_f_warm", el: "elder_f", ch: "child",
+};
+const FACE_ID_SET = {
+  face_m1: "young_m_clean", face_m2: "mid_m_weathered", face_m3: "young_m_sharp", face_m4: "young_m_clean",
+  face_m5: "mid_m_weathered", face_m6: "mid_m_mustache", face_m7: "young_m_sharp", face_m8: "mid_m_mustache",
+  face_f1: "young_f_soft", face_f2: "mid_f_warm", face_f3: "young_f_soft", face_f4: "young_f_makeup",
+  face_f5: "young_f_makeup", face_f6: "mid_f_warm", face_f7: "young_f_soft",
+  face_el: "elder_f", face_el_m: "elder_m", face_ch: "child",
+};
+const FACE_LEGACY = {
+  young_m_clean: "young_m", young_m_sharp: "young_m",
+  mid_m_weathered: "mid_m", mid_m_mustache: "mid_m", elder_m: "mid_m",
+  young_f_soft: "young_f", young_f_makeup: "young_f",
+  mid_f_warm: "mid_f", elder_f: "mid_f", child: "young_m",
+};
+const LEGACY_TO_FACE_SET = { young_m: "young_m_clean", young_f: "young_f_soft", mid_m: "mid_m_weathered", mid_f: "mid_f_warm" };
+const BODY_FACE_FALLBACK = { m_slim: "face_m1", m_ath: "face_m1", m_heavy: "face_m2", el_m: "face_el", f_slim: "face_f1", f_tall: "face_f1" };
 const FACE_TEX = Object.fromEntries(FACE_SETS.map((s) => [s, { tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } }]));
+const normFaceSet = (s) => (s && FACE_TEX[s] ? s : LEGACY_TO_FACE_SET[s] || null);
 
 function charMat(q, mode = "", faceSet = null) {
   const m = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
@@ -280,12 +308,14 @@ function loadFaceTex(faceSet = null) {
       const ft = FACE_TEX[s];
       if (!ft || ft._ktx === ktx) continue;
       ft._ktx = ktx;
-      const ka = t[`face_${s}`] ? `face_${s}` : "face", kb = t[`facen_${s}`] ? `facen_${s}` : "facen";
+      const leg = FACE_LEGACY[s] || "young_m";
+      const ka = t[`face_${s}`] ? `face_${s}` : t[`face_${leg}`] ? `face_${leg}` : "face";
+      const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
       Promise.all([get(ka, true), get(kb, false)]).then(([a, b]) => {
         if (!a || !b) { if (ft._ktx === ktx) ft._ktx = null; return; }
         ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
-        if (s === "young_m") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
+        if (s === "young_m_clean") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
         faceIsKtx = ktx;
       });
     }
@@ -297,9 +327,8 @@ function loadFaces() {
     if (!f) return null;
     const g = await glb(f.file), out = new Map();
     for (const o of g.scene.children) if (o.userData.kind === "face") {
-      prep(o.geometry, true);
-      for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
-      out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
+      for (const [n2, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n2;
+      out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary, prepped: false });
     }
     return out;
   })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
@@ -311,7 +340,11 @@ let texMan = null;
 const texLod = () => (texMan ??= E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) texMan = null; return j; }));
 const TEX_KEYS = {
   m: ["skin", "skinn", "fabric", "fabricn", "cloth", "clothn", "hair"],
-  f: ["face_young_m", "facen_young_m", "face_young_f", "facen_young_f", "face_mid_m", "facen_mid_m", "face_mid_f", "facen_mid_f", "face", "facen"],
+  f: [
+    ...FACE_SETS.flatMap((s) => [`face_${s}`, `facen_${s}`]),
+    ...["young_m", "young_f", "mid_m", "mid_f"].flatMap((s) => [`face_${s}`, `facen_${s}`]),
+    "face", "facen",
+  ],
 };
 export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
 
@@ -491,7 +524,7 @@ function ingest(lb, p) {
 }
 
 /** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
-export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "people-lod1j", "vehicles"]; // (lod1*: tools/chars_split.py)
+export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "people-lod1c", "people-lod1d", "people-lod1e", "people-lod1f", "people-lod1g", "people-lod1h", "people-lod1i", "people-lod1j", "people-lod1k", "vehicles"]; // (lod1*: tools/chars_split.py)
 /** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
 export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
 
@@ -501,22 +534,45 @@ export function loadChars() {
   return (lib ??= (async () => {
     const m = await manifest();
     if (!m) throw new Error("no chars.json");
-    const parts = await Promise.all(BASE_FILES.filter((k) => m.files[k]).map((k) => glb(m.files[k].file)));
-    const v = parts.pop();
+    const keys = BASE_FILES.filter((k) => m.files[k]);
+    const raws = await Promise.all(keys.map(async (k) => {
+      const file = m.files[k].file;
+      const r = await E().fetch(url(file));
+      if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
+      return r.arrayBuffer();
+    }));
     const quality = wantQ || autoQuality();
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
-    for (const p of parts) ingest(lb, p);
-    for (const o of v.scene.children) {
-      if (o.userData.kind !== "vehicle") continue;
-      o.traverse((n) => {
-        if (!n.isMesh) return;
-        prep(n.geometry);
-        n.material = /_glass$/.test(n.name) ? wear(vm.glass, quality === "real") : vm.veh;
-        n.castShadow = !/_glass$/.test(n.name);
-      });
-      lb.vehicles.set(o.userData.id, o);
+    const peopleIdx = [];
+    let vIdx = -1;
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i] === "vehicles") vIdx = i;
+      else peopleIdx.push(i);
+    }
+    for (let i = 0; i < peopleIdx.length; i += 2) {
+      const slice = peopleIdx.slice(i, i + 2);
+      const batch = await Promise.all(slice.map((idx) => {
+        const raw = raws[idx]; raws[idx] = null;
+        return parseGlbRaw(raw);
+      }));
+      for (const p of batch) ingest(lb, p);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    if (vIdx >= 0) {
+      const vRaw = raws[vIdx]; raws[vIdx] = null;
+      const v = await parseGlbRaw(vRaw);
+      for (const o of v.scene.children) {
+        if (o.userData.kind !== "vehicle") continue;
+        o.traverse((n) => {
+          if (!n.isMesh) return;
+          prep(n.geometry);
+          n.material = /_glass$/.test(n.name) ? wear(vm.glass, quality === "real") : vm.veh;
+          n.castShadow = !/_glass$/.test(n.name);
+        });
+        lb.vehicles.set(o.userData.id, o);
+      }
     }
     L = lb;
     loadTex("m");
@@ -635,15 +691,30 @@ const live01 = (a) => (a.isRunning() && a.weight > 0 ? a.getEffectiveWeight() / 
 function fadeTo(a, s, to, from = live01(a)) { a._scheduleFading(s, from, to); }
 
 const BUILD = [0.93, 1, 1.07]; // logic.js LOOK.build: slim, medium, broad (width only: the stride stays true)
+const OPEN_CROWN_HATS = new Set(["hat_nonla"]);
+const isGlassesProp = (id) => !!id && /^prop_(glasses|sunglasses)/i.test(id);
+const specGlassesOf = (sp) => (sp?.props || []).find(isGlassesProp) || null;
+const isEnclosingHat = (id) => !!id && !isGlassesProp(id) && !OPEN_CROWN_HATS.has(id);
+const isMaleBody = (b) => b === "m1" || b === "m2" || b === "m_slim" || b === "m_ath" || b === "m_heavy" || b === "el_m";
+const isFemaleBody = (b) => b === "f1" || b === "f2" || b === "f_slim" || b === "f_tall" || b === "el";
+const faceCompatible = (fid, body, charId = "") => {
+  if (!fid || !/^face_[a-z0-9_]+$/i.test(fid)) return false;
+  if (fid === "face_ch") return body === "ch" || charId === "school_boy" || charId === "child";
+  if (body === "ch") return false;
+  if (isMaleBody(body)) return /^face_(m\d+|el_m)$/.test(fid);
+  if (isFemaleBody(body)) return /^face_(f\d+|el)$/.test(fid);
+  return true;
+};
 
 class Character {
-  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, build: 0..2, lod: 0 | 1} */
+  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hairColor: "#hex" | null, hat: prop id | null, glasses: prop id | null, faceId: id | null, faceSet: set | null, build: 0..2, lod: 0 | 1} */
   constructor(id, o = {}) {
     const s = L.m.characters[id];
     this.id = id; this.spec = s; this.lod = o.lod || 0;
     this.object = cloneSkinned(this.tpl().get(id));
     this.object.scale.setScalar(s.scale);
-    if (o.build != null) this.object.scale.x *= BUILD[o.build] || 1;
+    this.build = o.build ?? null;
+    if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
     this.mesh.material = L.mat;
@@ -651,11 +722,23 @@ class Character {
     this.hairMesh = null; this.hairColor = o.hairColor || null;
     if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
     this.hat = o.hat === undefined ? s.hat : o.hat;
+    this.hatVisible = o.hatVisible !== false;
+    this.hatNode = null;
+    const specGlasses = specGlassesOf(s);
+    this.glasses = o.glasses === undefined ? specGlasses : (o.glasses || null);
+    this.faceId = (o.faceId && faceCompatible(o.faceId, s.body, id)) ? o.faceId : (s.face || `face_${s.body}`);
+    this.faceSet = normFaceSet(o.faceSet)
+      || normFaceSet(s.faceSet)
+      || FACE_ID_SET[this.faceId]
+      || FACE_SET[s.body]
+      || "young_m_clean";
     this.skin = o.skin || s.skin;
+    this.cardsAllowed = o.cards !== false;
+    this._crowd = !!o.crowd;
     this.paints(...(o.paints || s.paints));
     this.mixer = new AnimationMixer(this.object);
     this.actions = new Map(); this.current = null; this.name = null; this.propObjs = new Map(); this.forcedProps = new Set();
-    if (this.hat) this.showProps(null);
+    if (this.hat || this.glasses) this.showProps(null);
     live.add(this);
   }
 
@@ -670,19 +753,27 @@ class Character {
     this.layers();
   }
 
-  /** "real" quality, near figures: hair cards for the current style (none under a helmet, cap or hard hat; none in clean). */
+  /** "real" quality, near figures: hair cards for the current style (none under an enclosing hat; visible under nón lá, surgical cap, or glasses; none in clean). */
   layers() {
     const style = this.spec.swap_hair ? this.hairStyle : this.spec.hair;
-    const key = !this.lod && L.quality === "real" && !(this.hat && this.hat !== "hat_nonla") ? `cards_${style}_${this.spec.body}` : null;
+    const hideCards = this.hat && this.hatVisible && isEnclosingHat(this.hat);
+    const key = this.cardsAllowed && !this.lod && L.quality === "real" && !hideCards ? `cards_${style}_${this.spec.body}` : null;
     if (key === this.cardsKey) return;
     this.cards?.removeFromParent(); this.cards = null;
     const g = key && L.cards.get(key);
     if (!g) {
       this.cardsKey = null;
       const part = key && L.m.hair?.[key]?.file;
-      if (part && this._cardsWait !== key) {
+      if (part && this._cardsWait !== key && (!this._crowd || L.parts.has(part) || inFlightCards < 2)) {
         this._cardsWait = key;
-        loadPart(part).then((ok) => { if (this._cardsWait === key) this._cardsWait = null; if (ok && live.has(this)) this.layers(); });
+        const countFlight = this._crowd && !L.parts.has(part);
+        if (countFlight) inFlightCards++;
+        loadPart(part).then((ok) => {
+          if (this._cardsWait === key) this._cardsWait = null;
+          if (ok && live.has(this)) this.layers();
+        }).finally(() => {
+          if (countFlight) inFlightCards = Math.max(0, inFlightCards - 1);
+        });
       }
       return;
     }
@@ -691,6 +782,14 @@ class Character {
     h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     h.frustumCulled = false; h.castShadow = true;
     this.mesh.parent.add(h); this.cards = h;
+  }
+
+  /** Gate close-range hair cards for crowd members (default true for player & standalone characters). */
+  setCardsAllowed(on) {
+    const next = !!on;
+    if (this.cardsAllowed === next) return;
+    this.cardsAllowed = next;
+    this.layers();
   }
 
   /** A hair style from the manifest's `hairs` (the player's bodies only), or null for none. */
@@ -707,8 +806,57 @@ class Character {
     if (this.cardsKey !== undefined) this.layers();
   }
 
+  /** Update hair color tint on swapped hair + cards. */
+  setHairColor(hex) {
+    const next = hex || null;
+    if (this.hairColor === next) return;
+    this.hairColor = next;
+    if (this.spec.swap_hair) this.setHair(this.hairStyle);
+    this.cardsKey = undefined;
+    this.layers();
+  }
+
+  /** Update build width index (0..2) or null. */
+  setBuild(build) {
+    this.build = build ?? null;
+    const k = this.name && L.m.clips[this.name]?.seat ? 1 : this.spec.scale;
+    const bx = this.build != null ? (BUILD[this.build] || 1) : 1;
+    this.object.scale.set(k * bx, k, k);
+  }
+
   /** A hat prop id (manifest `hats` or the character's own) or null. */
   setHat(id) { this.hat = id || null; this.showProps(this.name); this.layers(); }
+
+  /** Toggle visibility of the worn head/hat accessory node without clearing `this.hat` (preserved across clip/look/seat changes). */
+  setHatVisible(visible) {
+    const next = !!visible;
+    const changed = this.hatVisible !== next;
+    this.hatVisible = next;
+    this.showProps(this.name);
+    if (changed && isEnclosingHat(this.hat)) this.layers();
+    return this.hatVisible;
+  }
+
+  /** Set or clear head eyewear prop (`prop_glasses_rect`, `prop_glasses_round`, `prop_sunglasses`, or null). */
+  setGlasses(id) {
+    const next = id || null;
+    if (this.glasses === next) return;
+    this.glasses = next;
+    this.showProps(this.name);
+  }
+
+  /** Override face mesh id and/or face texture set; refreshes active faceMesh if mounted. */
+  setFace(faceId = undefined, faceSet = undefined) {
+    const s = this.spec;
+    const nextId = faceId === undefined ? this.faceId : ((faceId && faceCompatible(faceId, s.body, this.id)) ? faceId : (s.face || `face_${s.body}`));
+    const nextSet = faceSet === undefined
+      ? (faceId !== undefined ? (FACE_ID_SET[nextId] || FACE_SET[s.body] || "young_m_clean") : this.faceSet)
+      : (normFaceSet(faceSet) || FACE_ID_SET[nextId] || FACE_SET[s.body] || "young_m_clean");
+    if (nextId === this.faceId && nextSet === this.faceSet) return;
+    this.faceId = nextId;
+    this.faceSet = nextSet;
+    if (this.faceMesh) { this.face(false); this.face(true); }
+  }
 
   /** Force-show or clear an extra prop id (such as `prop_baton` on active police) over clip props. */
   setForcedProp(id, on) {
@@ -749,7 +897,7 @@ class Character {
     this.current = a;
     if (name !== this.name) { this.name = name; this.showProps(name); }
     // seated clips are made for the vehicles' and the stool's real seats: drawn at the reference size (scale 1)
-    const k = L.m.clips[name].seat ? 1 : this.spec.scale, bx = this.object.scale.x / this.object.scale.y;
+    const k = L.m.clips[name].seat ? 1 : this.spec.scale, bx = this.build != null ? (BUILD[this.build] || 1) : 1;
     this.object.scale.set(k * bx, k, k);
     return a;
   }
@@ -799,14 +947,20 @@ class Character {
   setPhase(p) { this.phase0 = p; if (this.mix) for (const a of this.mix) { const c = a.getClip(); if (L.m.clips[c.name].speed) a.time = p * c.duration; } }
 
   showProps(name) {
-    const c = name ? L.m.clips[name] : {}, want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : []), ...(this.forcedProps || [])]);
+    const c = name ? L.m.clips[name] : {};
+    const specProps = (this.spec.props || []).filter((p) => !isGlassesProp(p));
+    const want = new Set([...(c.props || []), ...(c.keepProps ? specProps : []), ...(this.forcedProps || [])]);
     if (this.hat) want.add(this.hat);
+    if (this.glasses) want.add(this.glasses);
+    const isHatProp = (id) => !!id && !isGlassesProp(id) && (id === this.hat || /^hat_|helmet/i.test(id));
     for (const p of want) {
       if (this.propObjs.has(p)) continue;
       const t = L.props.get(p);
-      if (!t) continue;
-      const bone = this.object.getObjectByName(L.m.props[p].bone), o = t.clone();
-      if (L.m.props[p].bone === "head") { // hats are made for the reference head: fit this body's height, width/depth & skull Z center
+      if (!t || !L.m.props[p]) continue;
+      const bone = this.object.getObjectByName(L.m.props[p].bone);
+      if (!bone) continue;
+      const o = t.clone();
+      if (L.m.props[p].bone === "head") { // hats and eyewear are made for the reference head: fit this body's height, width/depth & skull Z center
         const [dy, hs, dz = 0] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
         const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
         o.scale.multiplyScalar(hs); o.position.multiplyScalar(hs);
@@ -815,7 +969,17 @@ class Character {
       }
       bone.add(o); this.propObjs.set(p, o);
     }
-    for (const [p, o] of this.propObjs) o.visible = want.has(p);
+    for (const [p, o] of this.propObjs) o.visible = want.has(p) && (!isHatProp(p) || this.hatVisible);
+    let hatNode = (this.hat && !isGlassesProp(this.hat) && this.propObjs.get(this.hat)) || null;
+    const headBone = this.object.getObjectByName("head") || this.object.getObjectByName("Head");
+    if (headBone) {
+      for (const child of headBone.children) {
+        if (isGlassesProp(child.name) || !/^hat_|helmet/i.test(child.name)) continue;
+        if (!hatNode) hatNode = child;
+        if (!this.propObjs.has(child.name)) child.visible = this.hatVisible;
+      }
+    }
+    this.hatNode = hatNode;
   }
 
   /** The top of the head above the feet, in metres (the rig's head top at this body's scale): name plates and bubbles sit on it. */
@@ -841,7 +1005,7 @@ class Character {
       const fm = this.faceMesh;
       if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
     }
-    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai"));
+    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, rz: 0, prev: null })).filter((p) => p.a && p.b && (this.id === "aodai" || this.id === "student_aodai" || this.id === "teacher_f"));
     if (this.panels.length && dt > 0) {
       const pos = this.object.getWorldPosition(_v), sp = this.lastPos ? pos.distanceTo(this.lastPos) / dt : 0;
       const tNow = this.mixer.time + (pos.x + pos.z) * 0.25;
@@ -878,13 +1042,14 @@ class Character {
     }
     if (this.faceMesh) return;
     loadFaces().then((F) => {
-      const f = F?.get(`face_${this.spec.body}`);
+      const f = F?.get(this.faceId) || (this.spec.face && F?.get(this.spec.face)) || F?.get(`face_${this.spec.body}`) || F?.get(BODY_FACE_FALLBACK[this.spec.body]) || F?.get("face_m1");
       if (!f || !this.faceOn || this.faceMesh || L.quality !== "real") return;
-      const fset = FACE_SET[this.spec.body] || "young_m";
+      const fset = FACE_TEX[this.faceSet] ? this.faceSet : (FACE_SET[this.spec.body] || "young_m_clean");
       loadFaceTex(fset);
       L.matHide ??= charMat("real", "hide");
       L.matFaces ??= {};
       const mf = (L.matFaces[fset] ??= charMat("real", "face", fset));
+      if (!f.prepped) { prep(f.geo, true); f.prepped = true; }
       const g = painted(f.geo, null, null, this.skin), m = new SkinnedMesh(g, mf);
       m.morphTargetDictionary = f.dict; m.morphTargetInfluences = new Array(Object.keys(f.dict || {}).length).fill(0);
       m.bind(this.mesh.skeleton, this.mesh.bindMatrix);
@@ -920,6 +1085,10 @@ export function character(id, o = {}) {
 
 /** Character and vehicle ids, clip names. */
 export const charIds = () => (L ? Object.keys(L.m.characters) : []);
+export const hasChar = (id) => !!(L && id && L.m.characters?.[id]);
+export const charSpec = (id) => (L && id ? L.m.characters?.[id] || null : null);
+export const hasProp = (id) => !!(L && id && (L.props.has(id) || L.m.props?.[id]));
+export const isCharsLoaded = () => !!L;
 export const vehicleIds = () => (L ? [...L.vehicles.keys()] : []);
 export const clipNames = () => (L ? [...L.clips.keys()] : []);
 /** The rig's numbers (chars.json rig: leg and arm lengths, ankle and hip heights, reference size). */
@@ -1121,6 +1290,12 @@ export function vehicle(id, o = {}) {
   const pedalL = crank ? get("pedal_L") : null, pedalR = crank ? get("pedal_R") : null;
   let crankSpin = 0;
   object.userData.pedals = crank && pedalL && pedalR ? { crank, L: pedalL, R: pedalR } : null;
+  object.userData.controls = {
+    steer: steer || null,
+    steering: steering || null,
+    steerRestQ: steer ? steer.quaternion.clone() : null,
+    steeringRestQ: steering ? steering.quaternion.clone() : null,
+  };
   const wheels = spec.wheels.map((w) => {
     const node = get(w.node);
     node.rotation.order = "YXZ";
@@ -1269,13 +1444,14 @@ export function bakePose(id, name, t = 0, lod = 1) {
 let crowdMat = null, crowdSkinMat = null, crowdDepthMat = null;
 const POSE_W = 256; // 41 bones × 4 RGBA texels = 164 ≤ 256
 let poseTex = null, poseData = null, poseCap = 0, poseCount = 0;
-const poseCache = new Map(), skinGeos = new Map();
+const poseCache = new Map(), bodyPoseCache = new Map(), skinGeos = new Map();
 const dummyPoseTex = new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType);
 dummyPoseTex.magFilter = dummyPoseTex.minFilter = NearestFilter;
 dummyPoseTex.generateMipmaps = false;
 dummyPoseTex.needsUpdate = true;
 const POSE_U = { tPose: { value: dummyPoseTex } };
 const _bm = new Matrix4(), _bmi = new Matrix4(), _pm = new Matrix4();
+const _pPos = new Vector3(), _pSc = new Vector3();
 
 function ensurePoseRow() {
   if (!poseTex) {
@@ -1300,32 +1476,65 @@ function ensurePoseRow() {
   return poseCount++;
 }
 
-/** Pose bone matrices stored once in poseTex + only the ~1-2 active prop bone transforms evaluated on CPU. */
+/** Pose bone matrices stored once in poseTex per (body, clip, t) + prop transforms evaluated from cached bone matrices. */
 function poseOf(id, name, t = 0) {
   name = clipFor(id, name);
   const key = `${id}|${name}|${t.toFixed(3)}`;
   let entry = poseCache.get(key);
   if (entry) return entry;
-  const c = new Character(id, { lod: 1 });
-  c.paints(null, null, null);
-  c.play(name, 0); c.mixer.setTime(t);
-  c.object.scale.setScalar(1);
-  c.object.updateMatrixWorld(true);
-  const m = c.mesh, sk = m.skeleton, row = ensurePoseRow(), base = row * POSE_W * 4;
-  _bmi.copy(m.bindMatrixInverse);
-  for (let j = 0; j < sk.bones.length; j++) {
-    _bm.multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
-    _bm.premultiply(_bmi).multiply(m.bindMatrix);
-    _bm.toArray(poseData, base + j * 16);
+  const s = L.m.characters[id];
+  const bKey = `${s.body}|${name}|${t.toFixed(3)}`;
+  let bp = bodyPoseCache.get(bKey);
+  if (!bp) {
+    const c = new Character(id, { lod: 1 });
+    c.paints(null, null, null);
+    c.play(name, 0); c.mixer.setTime(t);
+    c.object.scale.setScalar(1);
+    c.object.updateMatrixWorld(true);
+    const m = c.mesh, sk = m.skeleton, row = ensurePoseRow(), base = row * POSE_W * 4;
+    _bmi.copy(m.bindMatrixInverse);
+    for (let j = 0; j < sk.bones.length; j++) {
+      _bm.multiplyMatrices(sk.bones[j].matrixWorld, sk.boneInverses[j]);
+      _bm.premultiply(_bmi).multiply(m.bindMatrix);
+      _bm.toArray(poseData, base + j * 16);
+    }
+    poseTex.needsUpdate = true;
+    const bones = new Map();
+    for (const p of Object.values(L.m.props || {})) {
+      if (p?.bone && !bones.has(p.bone)) {
+        const bo = c.object.getObjectByName(p.bone);
+        if (bo) bones.set(p.bone, bo.matrixWorld.clone());
+      }
+    }
+    c.dispose();
+    bp = { row, bones };
+    bodyPoseCache.set(bKey, bp);
   }
-  poseTex.needsUpdate = true;
+  const cSpec = name ? L.m.clips[name] : {};
+  const specProps = (s.props || []).filter((p) => !isGlassesProp(p));
+  const want = new Set([...(cSpec?.props || []), ...(cSpec?.keepProps ? specProps : [])]);
+  if (s.hat) want.add(s.hat);
+  const specGlasses = specGlassesOf(s);
+  if (specGlasses) want.add(specGlasses);
   const props = [];
-  for (const [pid, o] of c.propObjs) {
-    if (!o.visible) continue;
-    props.push([pid, o.matrixWorld.clone(), o.geometry.index.count > 900]);
+  for (const pid of want) {
+    const tObj = L.props.get(pid), pMeta = L.m.props?.[pid];
+    if (!tObj || !pMeta) continue;
+    const boneW = bp.bones.get(pMeta.bone);
+    if (!boneW) continue;
+    _pPos.copy(tObj.position);
+    _pSc.copy(tObj.scale);
+    if (pMeta.bone === "head") {
+      const [dy, hs, dz = 0] = s.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
+      const zref = (L.m.rig.head_z ?? L.m.bones_rest.head[2]) - L.m.bones_rest.head[2];
+      _pSc.multiplyScalar(hs); _pPos.multiplyScalar(hs);
+      _pPos.y += top + dy - top * hs;
+      _pPos.z += zref + dz - zref * hs;
+    }
+    _pm.compose(_pPos, tObj.quaternion, _pSc).premultiply(boneW);
+    props.push([pid, _pm.clone(), tObj.geometry.index.count > 900]);
   }
-  c.dispose();
-  entry = { row, props };
+  entry = { row: bp.row, props };
   poseCache.set(key, entry);
   return entry;
 }
@@ -1337,14 +1546,14 @@ function skinBatchGeo(id, lod) {
   const tpl = (lod === 2 ? L.lod2 : L.lod1).get(id), src = tpl.children.find((n) => n.isSkinnedMesh).geometry;
   g = new BufferGeometry();
   for (const k of ["position", "normal", "color", "skinIndex", "skinWeight", "uv"]) if (src.attributes[k]) g.setAttribute(k, src.attributes[k]);
-  const nv = src.attributes.position.count, tag = new Float32Array(nv * 3);
+  const nv = src.attributes.position.count, tag = new Uint8Array(nv * 3);
   const aT = src.attributes.tint, aM = src.attributes.mat, aF = src.attributes._fab;
   for (let i = 0; i < nv; i++) {
     tag[i * 3] = aT ? aT.getX(i) : 0;
     tag[i * 3 + 1] = aM ? aM.getX(i) : 4;
     tag[i * 3 + 2] = aF ? aF.getX(i) : 0;
   }
-  g.setAttribute("aTag", new BufferAttribute(tag, 3));
+  g.setAttribute("aTag", new BufferAttribute(tag, 3, false));
   g.setIndex(src.index);
   g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
   skinGeos.set(key, g);
@@ -1443,7 +1652,7 @@ const DIRS = 8, IFR = 4; // 8 directions × (4 walk frames + 1 standing) per cha
 export class Impostors {
   constructor(renderer, o = {}) {
     const [cw, ch] = o.cell || [48, 96], cols = 32, rows = 16;
-    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0, queue: [], pending: false });
+    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0, queue: [], pending: false, _lastMs: 0, _started: false });
     const W = cw * cols, H = ch * rows;
     this.rt = new WebGLRenderTarget(W, H); this.mk = new WebGLRenderTarget(W, H);
     this.scene = new Scene();
@@ -1510,17 +1719,34 @@ export class Impostors {
     if (this.pending || !this.queue.length) return;
     this.pending = true;
     const ric = globalThis.requestIdleCallback;
-    const run = (dl) => { this.pending = false; this.pump(dl ? Math.min(4, dl.timeRemaining()) : 4); this.schedule(); };
-    if (ric) ric(run, { timeout: 500 }); else setTimeout(() => run(null), 16);
+    const run = (dl) => {
+      this.pending = false;
+      this.pump(dl ? Math.min(4, dl.timeRemaining()) : 4);
+      this.schedule();
+    };
+    if (!this._started) {
+      this._started = true;
+      setTimeout(() => (ric ? ric(run, { timeout: 500 }) : setTimeout(() => run(null), 16)), 1200);
+    } else if (this._lastMs > 40) {
+      setTimeout(() => { this.pending = false; this.schedule(); }, L?.quality === "clean" ? 250 : 120);
+      this._lastMs = 0;
+    } else if (ric) {
+      ric(run, { timeout: 500 });
+    } else {
+      setTimeout(() => run(null), 16);
+    }
   }
 
   /** Render queued cells (one pose × 8 directions per step) for up to `ms` milliseconds. */
   pump(ms = 4) {
     const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < ms) {
+    while (this.queue.length) {
+      const p0 = performance.now();
       const q = this.queue[0];
       this.renderPose(q.id, q.s, q.f, q.pass);
+      this._lastMs = performance.now() - p0;
       if (++q.f > IFR) { q.f = 0; if (++q.pass > 1) { this.queue.shift(); this.slots.set(q.id, q.s); } }
+      if (performance.now() - t0 >= ms) break;
     }
   }
 
@@ -1539,7 +1765,10 @@ export class Impostors {
         if (!pass && g0.attributes.uv && g0.attributes.mat && g0.attributes._fab) {
           g.setAttribute("uv", g0.attributes.uv); g.setAttribute("mat", g0.attributes.mat); g.setAttribute("_fab", g0.attributes._fab);
         }
-        const t = g0.attributes.tint.array, base = g0.attributes.color.array, c3 = new Float32Array(t.length * 3);
+        const t = g0.attributes.tint.array, base = g0.attributes.color.array, need = t.length * 3;
+        if (!this._c3 || this._c3.length < need) this._c3 = new Float32Array(need);
+        const c3 = this._c3.subarray(0, need);
+        if (pass) c3.fill(0);
         for (let i = 0; i < t.length; i++) {
           if (pass) { if (t[i] > 0.5) c3[i * 3 + Math.round(t[i]) - 1] = 1; }
           else for (let k = 0; k < 3; k++) c3[i * 3 + k] = base[i * 3 + k];
@@ -1617,7 +1846,8 @@ export class Crowd {
   }
 
   add(m) {
-    const h = { char: "man", paints: null, skin: null, hat: undefined, living: null, priority: false, baton: false, pose: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m };
+    const ch = L.m.characters[m?.char] ? m.char : "man";
+    const h = { char: ch, paints: null, skin: null, hat: undefined, glasses: undefined, faceId: undefined, faceSet: undefined, hair: undefined, hairColor: undefined, build: undefined, living: null, priority: false, baton: false, pose: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m, char: ch };
     h.paints ||= L.m.characters[h.char].paints;
     h.skin ||= L.m.characters[h.char].skin;
     this.members.add(h);
@@ -1632,7 +1862,16 @@ export class Crowd {
     h.c.layer = null;
     h.c.setForcedProp("prop_baton", false);
     h.c.object.rotation.set(0, 0, 0);
-    h.c.setHat(L.m.characters[h.char].hat);
+    const sp = L.m.characters[h.char];
+    const specGlasses = specGlassesOf(sp);
+    h.c.setCardsAllowed(false);
+    h.c.setHatVisible(true);
+    h.c.setHat(sp.hat);
+    h.c.setGlasses(specGlasses);
+    h.c.setFace(sp.face || `face_${sp.body}`, sp.faceSet || undefined);
+    h.c.setHairColor(null);
+    h.c.setBuild(null);
+    if (sp.swap_hair) h.c.setHair(sp.hair);
     h.c.face(false);
     h.c.object.removeFromParent();
     (this.pool.get(h.char) || this.pool.set(h.char, []).get(h.char)).push(h.c);
@@ -1724,10 +1963,20 @@ export class Crowd {
     // near: the closest ones (a little stickier for those already animated, so the boundary does not flicker)
     // (a member's LOD0 streams in on approach, loadChar: until it is in, the member stays a LOD1 batch)
     const prio = (x) => (x.priority || x.living ? -100 : 0);
-    const cand = list
-      .filter((h) => h.dEye < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false)))
+    const inRange = list
+      .filter((h) => h.dEye < (h.priority || h.living ? Math.max(nearR, 52) : nearR * (h.c ? 1.1 : 1)))
       .sort((a, b) => (a.dEye + prio(a) - (a.c ? 2 : 0)) - (b.dEye + prio(b) - (b.c ? 2 : 0)));
-    const nearSet = new Set(cand.slice(0, near));
+    const topNear = inRange.slice(0, near);
+    if ((this._ticks = (this._ticks || 0) + 1) > 3) {
+      for (const h of topNear) {
+        if (inFlightChars >= 2) break;
+        if (!L.chars.has(h.char) && !L.parts.has(`people-${h.char}`)) {
+          inFlightChars++;
+          loadChar(h.char).finally(() => { inFlightChars = Math.max(0, inFlightChars - 1); });
+        }
+      }
+    }
+    const nearSet = new Set(inRange.filter((h) => L.chars.has(h.char)).slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;
     if (this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
@@ -1738,9 +1987,34 @@ export class Crowd {
       if (nearSet.has(h)) {
         let fresh = false;
         if (!h.c) {
-          h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {});
-          h.c.paints(...h.paints, h.skin);
-          h.c.setHat(h.hat === undefined ? L.m.characters[h.char].hat : h.hat);
+          const pooled = this.pool.get(h.char)?.pop() || null;
+          const sp = L.m.characters[h.char];
+          const specGlasses = specGlassesOf(sp);
+          const opt = {
+            paints: h.paints,
+            skin: h.skin,
+            hat: h.hat,
+            glasses: h.glasses,
+            faceId: h.faceId,
+            faceSet: h.faceSet,
+            hair: h.hair,
+            hairColor: h.hairColor,
+            build: h.build,
+            cards: h.dEye < 14,
+            crowd: true,
+          };
+          if (pooled) {
+            h.c = pooled;
+            h.c.setBuild(h.build);
+            h.c.setHairColor(h.hairColor);
+            if (sp.swap_hair) h.c.setHair(h.hair === undefined ? sp.hair : h.hair);
+            h.c.setFace(h.faceId, h.faceSet);
+            h.c.setGlasses(h.glasses === undefined ? specGlasses : h.glasses);
+            h.c.paints(...h.paints, h.skin);
+            h.c.setHat(h.hat === undefined ? sp.hat : h.hat);
+          } else {
+            h.c = new Character(h.char, opt);
+          }
           h.c.name = null;
           fresh = true;
         } else if (h.hat !== undefined && h.c.hat !== (h.hat || null)) {
@@ -1750,8 +2024,10 @@ export class Crowd {
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.ry, 0);
         c.face(h.dEye < (this.o.faceR ?? 6));
+        c.setCardsAllowed(h.dEye < 14);
         c.layer = h.living ? (c._npcLay ??= npcLayer(c, rig())) : null;
         if (c.layer) Object.assign(c.layer.st, { living: h.living, pose: h.pose || null, dt });
+        c.setHatVisible(!h.living?.hatOff);
         c.setForcedProp("prop_baton", !!h.baton);
         if (h.clip) {
           const a = c.play(h.name, fresh ? 0 : 0.25);

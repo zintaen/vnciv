@@ -5,7 +5,7 @@ import { createDriveState, specOf } from "../drive/specs.js";
 import { createVehicleHealth, resolveVehicleImpact, stepVehicleHealth, computeBlastEffects, DMG_STAGE } from "../drive/damage.js";
 import { deriveSocialProfile } from "./traits.js";
 import { createStimulusBus, STIMULI } from "./stimulus.js";
-import { pickChatter } from "./chatter.js";
+import { pickChatter, roleChatterKey } from "./chatter.js";
 import { createVitals, applyDamage, startMelee, stepVitals, stepRagdollSlide, healAtStall, reviveAtHospital, createRagdollBody, MELEE_MOVES, BATON_MOVE } from "./combat.js";
 import { createWantedState, clearWanted, addOffense, stepWanted, desiredResponderPlan } from "./wanted.js";
 import { evaluateNpcDecision } from "./brain.js";
@@ -601,7 +601,14 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
           const clear = findClearSpotNear(off.x, off.y, 0.4, env, player, PLAYER_SPAWN_MIN_M, world.npcs.size, 3.0);
           const ox = clear ? clear.x : off.x;
           const oy = clear ? clear.y : off.y;
-          const profile = deriveSocialProfile(off.id, { region: world.region, roleOverride: "cong_an" });
+          const isTruckSecond = pe.role === "police_truck" && pe.officers.indexOf(off) === 1;
+          const offChar = off.char && off.char !== "police"
+            ? off.char
+            : (isTruckSecond ? "csgt" : "police");
+          const isCsgt = offChar === "csgt";
+          const offPaints = off.paints && !isCsgt ? off.paints : (isCsgt ? ["#d6b868", "#d6b868"] : ["#6b7c4f", "#4f5e3a"]);
+          const offHat = off.hat && !isCsgt ? off.hat : (isCsgt ? "hat_csgt" : "hat_police");
+          const profile = deriveSocialProfile(off.id, { region: world.region, roleOverride: isCsgt ? "csgt" : "cong_an" });
           profile.isOfficer = true;
           world.npcs.set(off.id, {
             id: off.id,
@@ -609,9 +616,9 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
             dynamic: true,
             dispatchedOfficer: true,
             pursuitUnitId: pe.unitId,
-            char: off.char || "police",
-            paints: off.paints || ["#6b7c4f", "#4f5e3a"],
-            hat: off.hat || "hat_police",
+            char: offChar,
+            paints: offPaints,
+            hat: offHat,
             x: ox,
             y: oy,
             yaw: off.yaw ?? (Math.atan2(player.y - oy, player.x - ox) + Math.PI / 2),
@@ -647,6 +654,7 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
       const offId = `off_${idx}`;
       if (world.npcs.has(offId)) continue;
       const isGuardFirst = world.wanted.stars === 1 && idx === 0;
+      const isCsgt = !isGuardFirst && (idx % 2 === 1);
       const spawnDist = 22 + (idx % 3) * 3.5;
       let ox = player.x + Math.cos(idx * 1.9 + 0.4) * spawnDist;
       let oy = player.y + Math.sin(idx * 1.9 + 0.4) * spawnDist;
@@ -659,10 +667,10 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         }
         if (!found) continue;
       }
-      const offChar = isGuardFirst ? "guard" : "police";
-      const offPaints = isGuardFirst ? ["#6e849c", "#263244"] : ["#6b7c4f", "#4f5e3a"];
-      const offHat = isGuardFirst ? "hat_cap" : "hat_police";
-      const profile = deriveSocialProfile(offId, { region: world.region, roleOverride: "cong_an" });
+      const offChar = isGuardFirst ? "guard" : (isCsgt ? "csgt" : "police");
+      const offPaints = isGuardFirst ? ["#6e849c", "#263244"] : (isCsgt ? ["#d6b868", "#d6b868"] : ["#6b7c4f", "#4f5e3a"]);
+      const offHat = isGuardFirst ? "hat_cap" : (isCsgt ? "hat_csgt" : "hat_police");
+      const profile = deriveSocialProfile(offId, { region: world.region, roleOverride: isCsgt ? "csgt" : "cong_an" });
       profile.isOfficer = true;
       world.npcs.set(offId, {
         id: offId,
@@ -1034,8 +1042,13 @@ export function stepSocialWorld(world, player, dt = 0.016, now = 0, env = {}) {
         npc.lastAmbientChatterAt = now;
         const isMarket = nearStall?.kind === "market" || nearStall?.kind === "banh_mi"
           || npc.profile?.role === "hang_rong" || peer.profile?.role === "hang_rong";
-        const poolKey = isMarket ? "market_bargain" : "tra_da_chat";
-        const line = pickDialogue(poolKey, npc.profile, Math.floor(now / 1000) + (npc.seed || 0));
+        const seed = Math.floor(now / 1000) + (npc.seed || 0);
+        const roleKey = roleChatterKey(npc.profile?.role);
+        const line = isMarket
+          ? pickDialogue("market_bargain", npc.profile, seed)
+          : (roleKey !== "greet_friendly" && (seed % 2 === 0))
+            ? pickChatter(roleKey, npc.profile, seed)
+            : pickDialogue("tra_da_chat", npc.profile, seed);
         if (line) events.push({ type: "chatter", npcId: npc.id, x: npc.x, y: npc.y, text: line });
       }
       continue;

@@ -34,6 +34,7 @@ export function createVitals({ maxHp = 100, maxStamina = 100, helmet = false } =
     lastHitAt: -Infinity,
     hitDir: "front",
     hatOff: false,
+    hatOffMs: 0,
     sandalOff: false,
     comboStep: 0,
     lastAttackAt: -Infinity,
@@ -88,7 +89,10 @@ export function applyDamage(vitals, hit = {}, now = 0) {
   }
 
   if (hit.sootMs > 0) vitals.sootMs = Math.max(vitals.sootMs, hit.sootMs);
-  if (hit.hatOff || knockback >= 6.0 || hit.forceKnockdown) vitals.hatOff = true;
+  if (hit.hatOff || knockback >= 6.0 || hit.forceKnockdown) {
+    vitals.hatOff = true;
+    vitals.hatOffMs = Math.max(vitals.hatOffMs || 0, 2800);
+  }
   if (hit.sandalOff || knockback >= 6.2) vitals.sandalOff = true;
 
   let dizzyMs = hit.dizzyMs || 0;
@@ -132,6 +136,7 @@ export function reviveAtHospital(vitals, hospitalPos = { x: 0, y: 0 }, now = 0) 
   vitals.hospitalMs = 0;
   vitals.sootMs = 0;
   vitals.hatOff = false;
+  vitals.hatOffMs = 0;
   vitals.sandalOff = false;
   vitals.safeUntil = now + REVIVE_SAFE_MS;
   return {
@@ -162,10 +167,18 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
   const ms = dt * 1000;
   vitals.dizzyMs = Math.max(0, vitals.dizzyMs - ms);
   vitals.sootMs = Math.max(0, vitals.sootMs - ms);
+  if ((vitals.hatOffMs || 0) > 0) vitals.hatOffMs = Math.max(0, vitals.hatOffMs - ms);
 
   if (vitals.state === "stagger" || vitals.state === "getup") {
     vitals.stateMs = Math.max(0, vitals.stateMs - ms);
-    if (vitals.stateMs <= 0) vitals.state = "ok";
+    if (vitals.stateMs <= 0) {
+      if (vitals.state === "getup") {
+        vitals.hatOff = false;
+        vitals.hatOffMs = 0;
+        vitals.sandalOff = false;
+      }
+      vitals.state = "ok";
+    }
   } else if (vitals.state === "knockdown") {
     if (opts?.ragdollActive) {
       // Hold knockdown while sliding/tumbling and preserve >= 900ms dizzy recovery after stopping
@@ -182,6 +195,10 @@ export function stepVitals(vitals, dt = 0.016, opts = {}) {
     if (vitals.hospitalMs <= 0) return { needsHospitalRevive: true };
   } else {
     vitals.stamina = clamp(vitals.stamina + 12.0 * dt, 0, vitals.maxStamina);
+    if (vitals.hatOff && (vitals.hatOffMs || 0) <= 0) {
+      vitals.hatOff = false;
+      vitals.sandalOff = false;
+    }
   }
   return { needsHospitalRevive: false };
 }
@@ -242,15 +259,20 @@ export function stepRagdollSlide(body, dt = 0.016, hitFn = null) {
 
   const speed = Math.hypot(body.vx, body.vy);
   if (body.z === 0 && speed < 1.8) {
-    if (body.targetRoll == null) body.targetRoll = Math.round(body.roll / Math.PI) * Math.PI;
-    body.roll += (body.targetRoll - body.roll) * Math.min(1, 7.5 * dt);
+    if (body.targetRoll == null) {
+      const bias = Math.abs(body.spinRate) > 0.6 ? Math.sign(body.spinRate) * 0.35 : 0;
+      body.targetRoll = Math.round((body.roll + bias) / Math.PI) * Math.PI;
+    }
+    const maxRollStep = 0.30 * (dt / 0.05);
+    const dRoll = (body.targetRoll - body.roll) * Math.min(1, 7.5 * dt);
+    body.roll += Math.max(-maxRollStep, Math.min(maxRollStep, dRoll));
     body.spinRate *= Math.exp(-8 * dt);
   } else {
     body.targetRoll = null;
     body.roll += body.spinRate * dt;
   }
 
-  const rollDone = body.targetRoll == null || Math.abs(body.targetRoll - body.roll) < 0.08;
+  const rollDone = body.targetRoll == null || Math.abs(body.targetRoll - body.roll) < 0.04;
   if (body.z === 0 && speed < 0.25 && body.groundTimer > 0.35 && rollDone) {
     body.vx = 0;
     body.vy = 0;

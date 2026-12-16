@@ -3,482 +3,776 @@
  "source": "tools/blender/chars.py + humans.py: bodies from MakeHuman 1.x (CC0, commit a8bc2d54ff); clothes, hair, props, vehicles and motion made in code (no third-party motion data)",
  "format": "gzip of a GLB (KHR_mesh_quantization); people (tools/chars_split.py: people-base = skeleton, clips, props, LOD2; people-lod1; people-<id> = one LOD0; people-hair-<body>; each with its own copy of the skeleton): one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
  "files": {
-  "people-base": {
-   "file": "people-base.glb.gz",
-   "bytes": 142824,
-   "glb_bytes": 476572
-  },
-  "people-fun": {
-   "file": "people-fun.glb.gz",
-   "bytes": 31304,
-   "glb_bytes": 139476
-  },
-  "people-lod1": {
-   "file": "people-lod1.glb.gz",
-   "bytes": 147886,
-   "glb_bytes": 292740
-  },
-  "people-lod1b": {
-   "file": "people-lod1b.glb.gz",
-   "bytes": 142520,
-   "glb_bytes": 275276
-  },
-  "people-lod1c": {
-   "file": "people-lod1c.glb.gz",
-   "bytes": 135030,
-   "glb_bytes": 265180
-  },
-  "people-lod1d": {
-   "file": "people-lod1d.glb.gz",
-   "bytes": 152529,
-   "glb_bytes": 300852
-  },
-  "people-lod1e": {
-   "file": "people-lod1e.glb.gz",
-   "bytes": 155759,
-   "glb_bytes": 298660
-  },
-  "people-lod1f": {
-   "file": "people-lod1f.glb.gz",
-   "bytes": 158302,
-   "glb_bytes": 309552
-  },
-  "people-lod1g": {
-   "file": "people-lod1g.glb.gz",
-   "bytes": 170109,
-   "glb_bytes": 327900
-  },
-  "people-lod1h": {
-   "file": "people-lod1h.glb.gz",
-   "bytes": 138296,
-   "glb_bytes": 266440
-  },
-  "people-lod1i": {
-   "file": "people-lod1i.glb.gz",
-   "bytes": 137202,
-   "glb_bytes": 271724
-  },
-  "people-lod1j": {
-   "file": "people-lod1j.glb.gz",
-   "bytes": 70295,
-   "glb_bytes": 135244
-  },
-  "people-man": {
-   "file": "people-man.glb.gz",
-   "bytes": 96257,
-   "glb_bytes": 186828
-  },
-  "people-woman": {
-   "file": "people-woman.glb.gz",
-   "bytes": 105640,
-   "glb_bytes": 205876
-  },
-  "people-aodai": {
-   "file": "people-aodai.glb.gz",
-   "bytes": 134868,
-   "glb_bytes": 259708
-  },
-  "people-farmer": {
-   "file": "people-farmer.glb.gz",
-   "bytes": 137913,
-   "glb_bytes": 290592
-  },
-  "people-vendor": {
-   "file": "people-vendor.glb.gz",
-   "bytes": 132422,
-   "glb_bytes": 259244
-  },
-  "people-office": {
-   "file": "people-office.glb.gz",
-   "bytes": 101939,
-   "glb_bytes": 197848
-  },
-  "people-worker": {
-   "file": "people-worker.glb.gz",
-   "bytes": 151517,
-   "glb_bytes": 292024
-  },
-  "people-elder": {
-   "file": "people-elder.glb.gz",
-   "bytes": 133050,
-   "glb_bytes": 260148
-  },
-  "people-farmer_f": {
-   "file": "people-farmer_f.glb.gz",
-   "bytes": 134810,
-   "glb_bytes": 286056
-  },
-  "people-office_f": {
-   "file": "people-office_f.glb.gz",
-   "bytes": 97196,
-   "glb_bytes": 189016
-  },
-  "people-rider": {
-   "file": "people-rider.glb.gz",
-   "bytes": 102738,
-   "glb_bytes": 201196
-  },
-  "people-child": {
-   "file": "people-child.glb.gz",
-   "bytes": 116978,
-   "glb_bytes": 231180
-  },
-  "people-pyjama_f": {
-   "file": "people-pyjama_f.glb.gz",
-   "bytes": 106500,
-   "glb_bytes": 205868
-  },
-  "people-sunjacket_f": {
-   "file": "people-sunjacket_f.glb.gz",
-   "bytes": 134508,
-   "glb_bytes": 259744
-  },
-  "people-shorts_m": {
-   "file": "people-shorts_m.glb.gz",
-   "bytes": 105319,
-   "glb_bytes": 205652
-  },
-  "people-elder_m": {
-   "file": "people-elder_m.glb.gz",
-   "bytes": 118599,
-   "glb_bytes": 234684
-  },
-  "people-winter_m": {
-   "file": "people-winter_m.glb.gz",
-   "bytes": 106799,
-   "glb_bytes": 204412
-  },
-  "people-hmong_f": {
-   "file": "people-hmong_f.glb.gz",
-   "bytes": 141536,
-   "glb_bytes": 278644
-  },
-  "people-thai_f": {
-   "file": "people-thai_f.glb.gz",
-   "bytes": 121057,
-   "glb_bytes": 239344
-  },
-  "people-dao_f": {
-   "file": "people-dao_f.glb.gz",
-   "bytes": 133241,
-   "glb_bytes": 262844
-  },
-  "people-ede_f": {
-   "file": "people-ede_f.glb.gz",
-   "bytes": 135518,
-   "glb_bytes": 266188
-  },
-  "people-vendor_ganh": {
-   "file": "people-vendor_ganh.glb.gz",
-   "bytes": 148602,
-   "glb_bytes": 316124
-  },
-  "people-artisan": {
-   "file": "people-artisan.glb.gz",
-   "bytes": 107423,
-   "glb_bytes": 208288
-  },
-  "people-monk": {
-   "file": "people-monk.glb.gz",
-   "bytes": 133534,
-   "glb_bytes": 255856
-  },
-  "people-monk_khmer": {
-   "file": "people-monk_khmer.glb.gz",
-   "bytes": 129298,
-   "glb_bytes": 248236
-  },
-  "people-tay_f": {
-   "file": "people-tay_f.glb.gz",
-   "bytes": 114087,
-   "glb_bytes": 220572
-  },
-  "people-cham_f": {
-   "file": "people-cham_f.glb.gz",
-   "bytes": 157745,
-   "glb_bytes": 306008
-  },
-  "people-elder_f": {
-   "file": "people-elder_f.glb.gz",
-   "bytes": 135663,
-   "glb_bytes": 265988
-  },
-  "people-student_aodai": {
-   "file": "people-student_aodai.glb.gz",
-   "bytes": 134734,
-   "glb_bytes": 259732
-  },
-  "people-school_boy": {
-   "file": "people-school_boy.glb.gz",
-   "bytes": 108999,
-   "glb_bytes": 214252
-  },
-  "people-xeom_driver": {
-   "file": "people-xeom_driver.glb.gz",
-   "bytes": 121212,
-   "glb_bytes": 235632
-  },
-  "people-hmong_m": {
-   "file": "people-hmong_m.glb.gz",
-   "bytes": 101985,
-   "glb_bytes": 198080
-  },
-  "people-dao_m": {
-   "file": "people-dao_m.glb.gz",
-   "bytes": 108612,
-   "glb_bytes": 210228
-  },
-  "people-fisherman": {
-   "file": "people-fisherman.glb.gz",
-   "bytes": 143044,
-   "glb_bytes": 303248
-  },
-  "people-guard": {
-   "file": "people-guard.glb.gz",
-   "bytes": 99861,
-   "glb_bytes": 195772
-  },
-  "people-porter": {
-   "file": "people-porter.glb.gz",
-   "bytes": 132987,
-   "glb_bytes": 280400
-  },
-  "people-police": {
-   "file": "people-police.glb.gz",
-   "bytes": 115789,
-   "glb_bytes": 226664
-  },
-  "people-doctor": {
-   "file": "people-doctor.glb.gz",
-   "bytes": 121821,
-   "glb_bytes": 236336
-  },
-  "people-hair-m1": {
-   "file": "people-hair-m1.glb.gz",
-   "bytes": 114267,
-   "glb_bytes": 325300
-  },
-  "people-hair-f1": {
-   "file": "people-hair-f1.glb.gz",
-   "bytes": 103628,
-   "glb_bytes": 443316
-  },
-  "people-hair-cards-short-ch": {
-   "file": "people-hair-cards-short-ch.glb.gz",
-   "bytes": 93118,
-   "glb_bytes": 241184
-  },
-  "people-hair-cards-bun-el": {
-   "file": "people-hair-cards-bun-el.glb.gz",
-   "bytes": 150646,
-   "glb_bytes": 381948
-  },
-  "people-hair-cards-bangs-long-f1": {
-   "file": "people-hair-cards-bangs-long-f1.glb.gz",
-   "bytes": 161293,
-   "glb_bytes": 391360
-  },
-  "people-hair-cards-bob-f1": {
-   "file": "people-hair-cards-bob-f1.glb.gz",
-   "bytes": 164369,
-   "glb_bytes": 391468
-  },
-  "people-hair-cards-bun-f1": {
-   "file": "people-hair-cards-bun-f1.glb.gz",
-   "bytes": 122387,
-   "glb_bytes": 309120
-  },
-  "people-hair-cards-curly-f1": {
-   "file": "people-hair-cards-curly-f1.glb.gz",
-   "bytes": 125163,
-   "glb_bytes": 294080
-  },
-  "people-hair-cards-layered-long-f1": {
-   "file": "people-hair-cards-layered-long-f1.glb.gz",
-   "bytes": 163012,
-   "glb_bytes": 391556
-  },
-  "people-hair-cards-long-f1": {
-   "file": "people-hair-cards-long-f1.glb.gz",
-   "bytes": 162350,
-   "glb_bytes": 391476
-  },
-  "people-hair-cards-pixie-f1": {
-   "file": "people-hair-cards-pixie-f1.glb.gz",
-   "bytes": 117031,
-   "glb_bytes": 294768
-  },
-  "people-hair-cards-ponytail-f1": {
-   "file": "people-hair-cards-ponytail-f1.glb.gz",
-   "bytes": 140184,
-   "glb_bytes": 343088
-  },
-  "people-hair-cards-short-f1": {
-   "file": "people-hair-cards-short-f1.glb.gz",
-   "bytes": 116140,
-   "glb_bytes": 294704
-  },
-  "people-hair-cards-side-part-f1": {
-   "file": "people-hair-cards-side-part-f1.glb.gz",
-   "bytes": 111360,
-   "glb_bytes": 294092
-  },
-  "people-hair-cards-slick-back-f1": {
-   "file": "people-hair-cards-slick-back-f1.glb.gz",
-   "bytes": 105061,
-   "glb_bytes": 271096
-  },
-  "people-hair-cards-topknot-f1": {
-   "file": "people-hair-cards-topknot-f1.glb.gz",
-   "bytes": 116907,
-   "glb_bytes": 297484
-  },
-  "people-hair-cards-twin-braids-f1": {
-   "file": "people-hair-cards-twin-braids-f1.glb.gz",
-   "bytes": 142069,
-   "glb_bytes": 343100
-  },
-  "people-hair-cards-undercut-f1": {
-   "file": "people-hair-cards-undercut-f1.glb.gz",
-   "bytes": 116649,
-   "glb_bytes": 293952
-  },
-  "people-hair-cards-wavy-mid-f1": {
-   "file": "people-hair-cards-wavy-mid-f1.glb.gz",
-   "bytes": 168033,
-   "glb_bytes": 391488
-  },
-  "people-hair-cards-bun-f2": {
-   "file": "people-hair-cards-bun-f2.glb.gz",
-   "bytes": 149789,
-   "glb_bytes": 379716
-  },
-  "people-hair-cards-bangs-long-m1": {
-   "file": "people-hair-cards-bangs-long-m1.glb.gz",
-   "bytes": 126997,
-   "glb_bytes": 309744
-  },
-  "people-hair-cards-bob-m1": {
-   "file": "people-hair-cards-bob-m1.glb.gz",
-   "bytes": 159869,
-   "glb_bytes": 378300
-  },
-  "people-hair-cards-bun-m1": {
-   "file": "people-hair-cards-bun-m1.glb.gz",
-   "bytes": 103740,
-   "glb_bytes": 263160
-  },
-  "people-hair-cards-curly-m1": {
-   "file": "people-hair-cards-curly-m1.glb.gz",
-   "bytes": 97164,
-   "glb_bytes": 228656
-  },
-  "people-hair-cards-layered-long-m1": {
-   "file": "people-hair-cards-layered-long-m1.glb.gz",
-   "bytes": 128770,
-   "glb_bytes": 309804
-  },
-  "people-hair-cards-long-m1": {
-   "file": "people-hair-cards-long-m1.glb.gz",
-   "bytes": 128351,
-   "glb_bytes": 309780
-  },
-  "people-hair-cards-pixie-m1": {
-   "file": "people-hair-cards-pixie-m1.glb.gz",
-   "bytes": 90379,
-   "glb_bytes": 228592
-  },
-  "people-hair-cards-ponytail-m1": {
-   "file": "people-hair-cards-ponytail-m1.glb.gz",
-   "bytes": 108456,
-   "glb_bytes": 266520
-  },
-  "people-hair-cards-short-m1": {
-   "file": "people-hair-cards-short-m1.glb.gz",
-   "bytes": 88549,
-   "glb_bytes": 228584
-  },
-  "people-hair-cards-side-part-m1": {
-   "file": "people-hair-cards-side-part-m1.glb.gz",
-   "bytes": 86222,
-   "glb_bytes": 228668
-  },
-  "people-hair-cards-slick-back-m1": {
-   "file": "people-hair-cards-slick-back-m1.glb.gz",
-   "bytes": 86012,
-   "glb_bytes": 221580
-  },
-  "people-hair-cards-topknot-m1": {
-   "file": "people-hair-cards-topknot-m1.glb.gz",
-   "bytes": 96494,
-   "glb_bytes": 246116
-  },
-  "people-hair-cards-twin-braids-m1": {
-   "file": "people-hair-cards-twin-braids-m1.glb.gz",
-   "bytes": 129139,
-   "glb_bytes": 313664
-  },
-  "people-hair-cards-undercut-m1": {
-   "file": "people-hair-cards-undercut-m1.glb.gz",
-   "bytes": 90126,
-   "glb_bytes": 228464
-  },
-  "people-hair-cards-wavy-mid-m1": {
-   "file": "people-hair-cards-wavy-mid-m1.glb.gz",
-   "bytes": 161932,
-   "glb_bytes": 378184
-  },
-  "people-hair-cards-short-m2": {
-   "file": "people-hair-cards-short-m2.glb.gz",
-   "bytes": 105850,
-   "glb_bytes": 273832
-  },
-  "people-hair-cards-side-part-m2": {
-   "file": "people-hair-cards-side-part-m2.glb.gz",
-   "bytes": 102804,
-   "glb_bytes": 273908
-  },
-  "people-hair-cards-undercut-m2": {
-   "file": "people-hair-cards-undercut-m2.glb.gz",
-   "bytes": 106656,
-   "glb_bytes": 273704
-  },
   "vehicles": {
    "file": "vehicles.glb.gz",
    "bytes": 1085808,
    "glb_bytes": 3034188
   },
+  "people-base": {
+   "file": "people-base.glb.gz",
+   "bytes": 185697,
+   "glb_bytes": 600548
+  },
+  "people-fun": {
+   "file": "people-fun.glb.gz",
+   "bytes": 31302,
+   "glb_bytes": 139476
+  },
+  "people-lod1": {
+   "file": "people-lod1.glb.gz",
+   "bytes": 168962,
+   "glb_bytes": 331844
+  },
+  "people-lod1b": {
+   "file": "people-lod1b.glb.gz",
+   "bytes": 181322,
+   "glb_bytes": 351920
+  },
+  "people-lod1c": {
+   "file": "people-lod1c.glb.gz",
+   "bytes": 181227,
+   "glb_bytes": 352548
+  },
+  "people-lod1d": {
+   "file": "people-lod1d.glb.gz",
+   "bytes": 181703,
+   "glb_bytes": 354788
+  },
+  "people-lod1e": {
+   "file": "people-lod1e.glb.gz",
+   "bytes": 195672,
+   "glb_bytes": 378880
+  },
+  "people-lod1f": {
+   "file": "people-lod1f.glb.gz",
+   "bytes": 168920,
+   "glb_bytes": 330692
+  },
+  "people-lod1g": {
+   "file": "people-lod1g.glb.gz",
+   "bytes": 195467,
+   "glb_bytes": 377872
+  },
+  "people-lod1h": {
+   "file": "people-lod1h.glb.gz",
+   "bytes": 185252,
+   "glb_bytes": 361328
+  },
+  "people-lod1i": {
+   "file": "people-lod1i.glb.gz",
+   "bytes": 183584,
+   "glb_bytes": 355992
+  },
+  "people-lod1j": {
+   "file": "people-lod1j.glb.gz",
+   "bytes": 192139,
+   "glb_bytes": 369972
+  },
+  "people-lod1k": {
+   "file": "people-lod1k.glb.gz",
+   "bytes": 135481,
+   "glb_bytes": 262148
+  },
+  "people-man": {
+   "file": "people-man.glb.gz",
+   "bytes": 115136,
+   "glb_bytes": 222368
+  },
+  "people-woman": {
+   "file": "people-woman.glb.gz",
+   "bytes": 108183,
+   "glb_bytes": 207816
+  },
+  "people-aodai": {
+   "file": "people-aodai.glb.gz",
+   "bytes": 130548,
+   "glb_bytes": 252952
+  },
+  "people-farmer": {
+   "file": "people-farmer.glb.gz",
+   "bytes": 136350,
+   "glb_bytes": 286544
+  },
+  "people-vendor": {
+   "file": "people-vendor.glb.gz",
+   "bytes": 130152,
+   "glb_bytes": 251560
+  },
+  "people-office": {
+   "file": "people-office.glb.gz",
+   "bytes": 123014,
+   "glb_bytes": 238784
+  },
+  "people-worker": {
+   "file": "people-worker.glb.gz",
+   "bytes": 192963,
+   "glb_bytes": 376128
+  },
+  "people-elder": {
+   "file": "people-elder.glb.gz",
+   "bytes": 131460,
+   "glb_bytes": 252988
+  },
+  "people-farmer_f": {
+   "file": "people-farmer_f.glb.gz",
+   "bytes": 134687,
+   "glb_bytes": 284876
+  },
+  "people-office_f": {
+   "file": "people-office_f.glb.gz",
+   "bytes": 111472,
+   "glb_bytes": 214080
+  },
+  "people-rider": {
+   "file": "people-rider.glb.gz",
+   "bytes": 115553,
+   "glb_bytes": 223988
+  },
+  "people-child": {
+   "file": "people-child.glb.gz",
+   "bytes": 134513,
+   "glb_bytes": 261136
+  },
+  "people-pyjama_f": {
+   "file": "people-pyjama_f.glb.gz",
+   "bytes": 103645,
+   "glb_bytes": 197024
+  },
+  "people-sunjacket_f": {
+   "file": "people-sunjacket_f.glb.gz",
+   "bytes": 131870,
+   "glb_bytes": 251456
+  },
+  "people-shorts_m": {
+   "file": "people-shorts_m.glb.gz",
+   "bytes": 105297,
+   "glb_bytes": 203608
+  },
+  "people-elder_m": {
+   "file": "people-elder_m.glb.gz",
+   "bytes": 118967,
+   "glb_bytes": 230724
+  },
+  "people-winter_m": {
+   "file": "people-winter_m.glb.gz",
+   "bytes": 117617,
+   "glb_bytes": 225012
+  },
+  "people-hmong_f": {
+   "file": "people-hmong_f.glb.gz",
+   "bytes": 142788,
+   "glb_bytes": 278132
+  },
+  "people-thai_f": {
+   "file": "people-thai_f.glb.gz",
+   "bytes": 118480,
+   "glb_bytes": 230868
+  },
+  "people-dao_f": {
+   "file": "people-dao_f.glb.gz",
+   "bytes": 135546,
+   "glb_bytes": 261952
+  },
+  "people-ede_f": {
+   "file": "people-ede_f.glb.gz",
+   "bytes": 132174,
+   "glb_bytes": 256696
+  },
+  "people-vendor_ganh": {
+   "file": "people-vendor_ganh.glb.gz",
+   "bytes": 146379,
+   "glb_bytes": 308312
+  },
+  "people-artisan": {
+   "file": "people-artisan.glb.gz",
+   "bytes": 124871,
+   "glb_bytes": 241124
+  },
+  "people-monk": {
+   "file": "people-monk.glb.gz",
+   "bytes": 129401,
+   "glb_bytes": 244572
+  },
+  "people-monk_khmer": {
+   "file": "people-monk_khmer.glb.gz",
+   "bytes": 123916,
+   "glb_bytes": 235452
+  },
+  "people-tay_f": {
+   "file": "people-tay_f.glb.gz",
+   "bytes": 115477,
+   "glb_bytes": 220176
+  },
+  "people-cham_f": {
+   "file": "people-cham_f.glb.gz",
+   "bytes": 155828,
+   "glb_bytes": 299396
+  },
+  "people-elder_f": {
+   "file": "people-elder_f.glb.gz",
+   "bytes": 135409,
+   "glb_bytes": 261116
+  },
+  "people-student_aodai": {
+   "file": "people-student_aodai.glb.gz",
+   "bytes": 130418,
+   "glb_bytes": 252976
+  },
+  "people-school_boy": {
+   "file": "people-school_boy.glb.gz",
+   "bytes": 121231,
+   "glb_bytes": 238676
+  },
+  "people-xeom_driver": {
+   "file": "people-xeom_driver.glb.gz",
+   "bytes": 135934,
+   "glb_bytes": 259432
+  },
+  "people-hmong_m": {
+   "file": "people-hmong_m.glb.gz",
+   "bytes": 102769,
+   "glb_bytes": 196116
+  },
+  "people-dao_m": {
+   "file": "people-dao_m.glb.gz",
+   "bytes": 108956,
+   "glb_bytes": 208076
+  },
+  "people-fisherman": {
+   "file": "people-fisherman.glb.gz",
+   "bytes": 143181,
+   "glb_bytes": 300928
+  },
+  "people-guard": {
+   "file": "people-guard.glb.gz",
+   "bytes": 127145,
+   "glb_bytes": 250880
+  },
+  "people-porter": {
+   "file": "people-porter.glb.gz",
+   "bytes": 144700,
+   "glb_bytes": 303972
+  },
+  "people-police": {
+   "file": "people-police.glb.gz",
+   "bytes": 137451,
+   "glb_bytes": 269712
+  },
+  "people-doctor": {
+   "file": "people-doctor.glb.gz",
+   "bytes": 172957,
+   "glb_bytes": 339272
+  },
+  "people-csgt": {
+   "file": "people-csgt.glb.gz",
+   "bytes": 151234,
+   "glb_bytes": 300112
+  },
+  "people-firefighter": {
+   "file": "people-firefighter.glb.gz",
+   "bytes": 192737,
+   "glb_bytes": 379740
+  },
+  "people-soldier": {
+   "file": "people-soldier.glb.gz",
+   "bytes": 156370,
+   "glb_bytes": 311556
+  },
+  "people-militia": {
+   "file": "people-militia.glb.gz",
+   "bytes": 144497,
+   "glb_bytes": 285188
+  },
+  "people-nurse": {
+   "file": "people-nurse.glb.gz",
+   "bytes": 133931,
+   "glb_bytes": 257800
+  },
+  "people-pharmacist": {
+   "file": "people-pharmacist.glb.gz",
+   "bytes": 182217,
+   "glb_bytes": 356720
+  },
+  "people-teacher_f": {
+   "file": "people-teacher_f.glb.gz",
+   "bytes": 131466,
+   "glb_bytes": 255404
+  },
+  "people-teacher_m": {
+   "file": "people-teacher_m.glb.gz",
+   "bytes": 133519,
+   "glb_bytes": 258048
+  },
+  "people-univ_student": {
+   "file": "people-univ_student.glb.gz",
+   "bytes": 171113,
+   "glb_bytes": 338768
+  },
+  "people-businessman": {
+   "file": "people-businessman.glb.gz",
+   "bytes": 172141,
+   "glb_bytes": 339672
+  },
+  "people-engineer": {
+   "file": "people-engineer.glb.gz",
+   "bytes": 172803,
+   "glb_bytes": 334600
+  },
+  "people-tech_dev": {
+   "file": "people-tech_dev.glb.gz",
+   "bytes": 173219,
+   "glb_bytes": 343236
+  },
+  "people-bank_staff": {
+   "file": "people-bank_staff.glb.gz",
+   "bytes": 160098,
+   "glb_bytes": 315796
+  },
+  "people-shipper": {
+   "file": "people-shipper.glb.gz",
+   "bytes": 138347,
+   "glb_bytes": 267088
+  },
+  "people-taxi_driver": {
+   "file": "people-taxi_driver.glb.gz",
+   "bytes": 126336,
+   "glb_bytes": 246320
+  },
+  "people-cyclo_driver": {
+   "file": "people-cyclo_driver.glb.gz",
+   "bytes": 119719,
+   "glb_bytes": 234236
+  },
+  "people-chef": {
+   "file": "people-chef.glb.gz",
+   "bytes": 145514,
+   "glb_bytes": 280940
+  },
+  "people-barista_waiter": {
+   "file": "people-barista_waiter.glb.gz",
+   "bytes": 133784,
+   "glb_bytes": 256956
+  },
+  "people-barber_salon": {
+   "file": "people-barber_salon.glb.gz",
+   "bytes": 135403,
+   "glb_bytes": 263968
+  },
+  "people-tour_guide": {
+   "file": "people-tour_guide.glb.gz",
+   "bytes": 174581,
+   "glb_bytes": 338424
+  },
+  "people-mechanic": {
+   "file": "people-mechanic.glb.gz",
+   "bytes": 181487,
+   "glb_bytes": 361860
+  },
+  "people-electrician": {
+   "file": "people-electrician.glb.gz",
+   "bytes": 144676,
+   "glb_bytes": 283120
+  },
+  "people-sanitation": {
+   "file": "people-sanitation.glb.gz",
+   "bytes": 195286,
+   "glb_bytes": 377152
+  },
+  "people-factory_worker": {
+   "file": "people-factory_worker.glb.gz",
+   "bytes": 140316,
+   "glb_bytes": 269880
+  },
+  "people-artist_photographer": {
+   "file": "people-artist_photographer.glb.gz",
+   "bytes": 174739,
+   "glb_bytes": 344376
+  },
+  "people-athlete_jogger": {
+   "file": "people-athlete_jogger.glb.gz",
+   "bytes": 124571,
+   "glb_bytes": 243644
+  },
+  "people-hair-m1": {
+   "file": "people-hair-m1.glb.gz",
+   "bytes": 144272,
+   "glb_bytes": 359540
+  },
+  "people-hair-f1": {
+   "file": "people-hair-f1.glb.gz",
+   "bytes": 134437,
+   "glb_bytes": 460756
+  },
+  "people-hair-cards-short-m-ath": {
+   "file": "people-hair-cards-short-m-ath.glb.gz",
+   "bytes": 94225,
+   "glb_bytes": 241888
+  },
+  "people-hair-cards-slick-back-m-ath": {
+   "file": "people-hair-cards-slick-back-m-ath.glb.gz",
+   "bytes": 88623,
+   "glb_bytes": 228760
+  },
+  "people-hair-cards-undercut-m-ath": {
+   "file": "people-hair-cards-undercut-m-ath.glb.gz",
+   "bytes": 95093,
+   "glb_bytes": 241736
+  },
+  "people-hair-cards-short-ch": {
+   "file": "people-hair-cards-short-ch.glb.gz",
+   "bytes": 98433,
+   "glb_bytes": 254400
+  },
+  "people-hair-cards-bun-el": {
+   "file": "people-hair-cards-bun-el.glb.gz",
+   "bytes": 152502,
+   "glb_bytes": 387324
+  },
+  "people-hair-cards-bangs-long-f1": {
+   "file": "people-hair-cards-bangs-long-f1.glb.gz",
+   "bytes": 163733,
+   "glb_bytes": 407140
+  },
+  "people-hair-cards-bob-f1": {
+   "file": "people-hair-cards-bob-f1.glb.gz",
+   "bytes": 167321,
+   "glb_bytes": 408528
+  },
+  "people-hair-cards-bun-f1": {
+   "file": "people-hair-cards-bun-f1.glb.gz",
+   "bytes": 129252,
+   "glb_bytes": 326056
+  },
+  "people-hair-cards-curly-f1": {
+   "file": "people-hair-cards-curly-f1.glb.gz",
+   "bytes": 131093,
+   "glb_bytes": 306608
+  },
+  "people-hair-cards-layered-long-f1": {
+   "file": "people-hair-cards-layered-long-f1.glb.gz",
+   "bytes": 164734,
+   "glb_bytes": 408052
+  },
+  "people-hair-cards-long-f1": {
+   "file": "people-hair-cards-long-f1.glb.gz",
+   "bytes": 164653,
+   "glb_bytes": 407964
+  },
+  "people-hair-cards-pixie-f1": {
+   "file": "people-hair-cards-pixie-f1.glb.gz",
+   "bytes": 121674,
+   "glb_bytes": 307112
+  },
+  "people-hair-cards-ponytail-f1": {
+   "file": "people-hair-cards-ponytail-f1.glb.gz",
+   "bytes": 145358,
+   "glb_bytes": 358176
+  },
+  "people-hair-cards-short-f1": {
+   "file": "people-hair-cards-short-f1.glb.gz",
+   "bytes": 120340,
+   "glb_bytes": 307040
+  },
+  "people-hair-cards-side-part-f1": {
+   "file": "people-hair-cards-side-part-f1.glb.gz",
+   "bytes": 116912,
+   "glb_bytes": 306616
+  },
+  "people-hair-cards-slick-back-f1": {
+   "file": "people-hair-cards-slick-back-f1.glb.gz",
+   "bytes": 112244,
+   "glb_bytes": 289856
+  },
+  "people-hair-cards-topknot-f1": {
+   "file": "people-hair-cards-topknot-f1.glb.gz",
+   "bytes": 123488,
+   "glb_bytes": 314964
+  },
+  "people-hair-cards-twin-braids-f1": {
+   "file": "people-hair-cards-twin-braids-f1.glb.gz",
+   "bytes": 147237,
+   "glb_bytes": 358448
+  },
+  "people-hair-cards-undercut-f1": {
+   "file": "people-hair-cards-undercut-f1.glb.gz",
+   "bytes": 121244,
+   "glb_bytes": 306408
+  },
+  "people-hair-cards-wavy-mid-f1": {
+   "file": "people-hair-cards-wavy-mid-f1.glb.gz",
+   "bytes": 169264,
+   "glb_bytes": 407584
+  },
+  "people-hair-cards-bun-f2": {
+   "file": "people-hair-cards-bun-f2.glb.gz",
+   "bytes": 157757,
+   "glb_bytes": 401352
+  },
+  "people-hair-cards-ponytail-f2": {
+   "file": "people-hair-cards-ponytail-f2.glb.gz",
+   "bytes": 163407,
+   "glb_bytes": 406512
+  },
+  "people-hair-cards-short-m-heavy": {
+   "file": "people-hair-cards-short-m-heavy.glb.gz",
+   "bytes": 108041,
+   "glb_bytes": 280112
+  },
+  "people-hair-cards-short-el-m": {
+   "file": "people-hair-cards-short-el-m.glb.gz",
+   "bytes": 110272,
+   "glb_bytes": 283636
+  },
+  "people-hair-cards-bangs-long-m1": {
+   "file": "people-hair-cards-bangs-long-m1.glb.gz",
+   "bytes": 131569,
+   "glb_bytes": 324936
+  },
+  "people-hair-cards-bob-m1": {
+   "file": "people-hair-cards-bob-m1.glb.gz",
+   "bytes": 160457,
+   "glb_bytes": 388380
+  },
+  "people-hair-cards-bun-m1": {
+   "file": "people-hair-cards-bun-m1.glb.gz",
+   "bytes": 105225,
+   "glb_bytes": 267288
+  },
+  "people-hair-cards-curly-m1": {
+   "file": "people-hair-cards-curly-m1.glb.gz",
+   "bytes": 105221,
+   "glb_bytes": 246056
+  },
+  "people-hair-cards-layered-long-m1": {
+   "file": "people-hair-cards-layered-long-m1.glb.gz",
+   "bytes": 132848,
+   "glb_bytes": 326004
+  },
+  "people-hair-cards-long-m1": {
+   "file": "people-hair-cards-long-m1.glb.gz",
+   "bytes": 132733,
+   "glb_bytes": 325796
+  },
+  "people-hair-cards-pixie-m1": {
+   "file": "people-hair-cards-pixie-m1.glb.gz",
+   "bytes": 96653,
+   "glb_bytes": 245984
+  },
+  "people-hair-cards-ponytail-m1": {
+   "file": "people-hair-cards-ponytail-m1.glb.gz",
+   "bytes": 116016,
+   "glb_bytes": 286824
+  },
+  "people-hair-cards-short-m1": {
+   "file": "people-hair-cards-short-m1.glb.gz",
+   "bytes": 95071,
+   "glb_bytes": 245928
+  },
+  "people-hair-cards-side-part-m1": {
+   "file": "people-hair-cards-side-part-m1.glb.gz",
+   "bytes": 93392,
+   "glb_bytes": 246056
+  },
+  "people-hair-cards-slick-back-m1": {
+   "file": "people-hair-cards-slick-back-m1.glb.gz",
+   "bytes": 89503,
+   "glb_bytes": 231956
+  },
+  "people-hair-cards-topknot-m1": {
+   "file": "people-hair-cards-topknot-m1.glb.gz",
+   "bytes": 100290,
+   "glb_bytes": 257644
+  },
+  "people-hair-cards-twin-braids-m1": {
+   "file": "people-hair-cards-twin-braids-m1.glb.gz",
+   "bytes": 134087,
+   "glb_bytes": 327056
+  },
+  "people-hair-cards-undercut-m1": {
+   "file": "people-hair-cards-undercut-m1.glb.gz",
+   "bytes": 96283,
+   "glb_bytes": 245976
+  },
+  "people-hair-cards-wavy-mid-m1": {
+   "file": "people-hair-cards-wavy-mid-m1.glb.gz",
+   "bytes": 162418,
+   "glb_bytes": 388184
+  },
+  "people-hair-cards-short-m2": {
+   "file": "people-hair-cards-short-m2.glb.gz",
+   "bytes": 112076,
+   "glb_bytes": 288384
+  },
+  "people-hair-cards-side-part-m2": {
+   "file": "people-hair-cards-side-part-m2.glb.gz",
+   "bytes": 109457,
+   "glb_bytes": 288516
+  },
+  "people-hair-cards-slick-back-m2": {
+   "file": "people-hair-cards-slick-back-m2.glb.gz",
+   "bytes": 108501,
+   "glb_bytes": 284984
+  },
+  "people-hair-cards-undercut-m2": {
+   "file": "people-hair-cards-undercut-m2.glb.gz",
+   "bytes": 113048,
+   "glb_bytes": 288248
+  },
+  "people-hair-cards-bun-f-slim": {
+   "file": "people-hair-cards-bun-f-slim.glb.gz",
+   "bytes": 126270,
+   "glb_bytes": 319444
+  },
+  "people-hair-cards-ponytail-f-slim": {
+   "file": "people-hair-cards-ponytail-f-slim.glb.gz",
+   "bytes": 135315,
+   "glb_bytes": 332012
+  },
+  "people-hair-cards-curly-m-slim": {
+   "file": "people-hair-cards-curly-m-slim.glb.gz",
+   "bytes": 102252,
+   "glb_bytes": 240484
+  },
+  "people-hair-cards-short-m-slim": {
+   "file": "people-hair-cards-short-m-slim.glb.gz",
+   "bytes": 93430,
+   "glb_bytes": 240500
+  },
+  "people-hair-cards-side-part-m-slim": {
+   "file": "people-hair-cards-side-part-m-slim.glb.gz",
+   "bytes": 91309,
+   "glb_bytes": 240508
+  },
+  "people-hair-cards-undercut-m-slim": {
+   "file": "people-hair-cards-undercut-m-slim.glb.gz",
+   "bytes": 94186,
+   "glb_bytes": 240300
+  },
+  "people-hair-cards-ponytail-f-tall": {
+   "file": "people-hair-cards-ponytail-f-tall.glb.gz",
+   "bytes": 140093,
+   "glb_bytes": 345068
+  },
+  "people-hair-cards-wavy-mid-f-tall": {
+   "file": "people-hair-cards-wavy-mid-f-tall.glb.gz",
+   "bytes": 164103,
+   "glb_bytes": 393572
+  },
   "faces": {
    "file": "faces.glb.gz",
-   "bytes": 236692,
-   "glb_bytes": 431980
+   "bytes": 906163,
+   "glb_bytes": 1690592
   }
  },
- "total_bytes": 11972631,
+ "total_bytes": 18796493,
  "faces": {
   "face_m1": {
-   "verts": 1443,
-   "tris": 2796
-  },
-  "face_f1": {
-   "verts": 1467,
-   "tris": 2841
+   "verts": 1908,
+   "tris": 3740,
+   "body": "m1",
+   "tex": "young_m_clean"
   },
   "face_m2": {
-   "verts": 1446,
-   "tris": 2796
+   "verts": 1898,
+   "tris": 3708,
+   "body": "m2",
+   "tex": "mid_m_weathered"
+  },
+  "face_m3": {
+   "verts": 1896,
+   "tris": 3704,
+   "body": "m_ath",
+   "tex": "young_m_sharp"
+  },
+  "face_m4": {
+   "verts": 1908,
+   "tris": 3738,
+   "body": "m_slim",
+   "tex": "young_m_clean"
+  },
+  "face_m5": {
+   "verts": 1895,
+   "tris": 3708,
+   "body": "m_heavy",
+   "tex": "mid_m_weathered"
+  },
+  "face_m6": {
+   "verts": 1900,
+   "tris": 3720,
+   "body": "m2",
+   "tex": "mid_m_mustache"
+  },
+  "face_m7": {
+   "verts": 1898,
+   "tris": 3716,
+   "body": "m1",
+   "tex": "young_m_sharp"
+  },
+  "face_m8": {
+   "verts": 1893,
+   "tris": 3700,
+   "body": "m_heavy",
+   "tex": "mid_m_mustache"
+  },
+  "face_f1": {
+   "verts": 1937,
+   "tris": 3794,
+   "body": "f1",
+   "tex": "young_f_soft"
   },
   "face_f2": {
-   "verts": 1466,
-   "tris": 2839
+   "verts": 1932,
+   "tris": 3774,
+   "body": "f2",
+   "tex": "mid_f_warm"
+  },
+  "face_f3": {
+   "verts": 1934,
+   "tris": 3788,
+   "body": "f_slim",
+   "tex": "young_f_soft"
+  },
+  "face_f4": {
+   "verts": 1923,
+   "tris": 3768,
+   "body": "f_tall",
+   "tex": "young_f_makeup"
+  },
+  "face_f5": {
+   "verts": 1937,
+   "tris": 3794,
+   "body": "f1",
+   "tex": "young_f_makeup"
+  },
+  "face_f6": {
+   "verts": 1933,
+   "tris": 3784,
+   "body": "f2",
+   "tex": "mid_f_warm"
+  },
+  "face_f7": {
+   "verts": 1933,
+   "tris": 3792,
+   "body": "f_slim",
+   "tex": "young_f_soft"
   },
   "face_el": {
-   "verts": 1460,
-   "tris": 2824
+   "verts": 1922,
+   "tris": 3760,
+   "body": "el",
+   "tex": "elder_f"
+  },
+  "face_el_m": {
+   "verts": 1895,
+   "tris": 3710,
+   "body": "el_m",
+   "tex": "elder_m"
   },
   "face_ch": {
-   "verts": 1458,
-   "tris": 2834
+   "verts": 1918,
+   "tris": 3758,
+   "body": "ch",
+   "tex": "child"
   }
  },
  "bones": [
@@ -780,22 +1074,22 @@
   "hair_short_m1": {
    "body": "m1",
    "style": "short",
-   "tris": 500
+   "tris": 758
   },
   "hair_long_m1": {
    "body": "m1",
    "style": "long",
-   "tris": 619
+   "tris": 822
   },
   "hair_bun_m1": {
    "body": "m1",
    "style": "bun",
-   "tris": 583
+   "tris": 810
   },
   "hair_curly_m1": {
    "body": "m1",
    "style": "curly",
-   "tris": 500
+   "tris": 848
   },
   "hair_shaved_m1": {
    "body": "m1",
@@ -805,77 +1099,77 @@
   "hair_bob_m1": {
    "body": "m1",
    "style": "bob",
-   "tris": 892
+   "tris": 1023
   },
   "hair_ponytail_m1": {
    "body": "m1",
    "style": "ponytail",
-   "tris": 524
+   "tris": 784
   },
   "hair_twin_braids_m1": {
    "body": "m1",
    "style": "twin_braids",
-   "tris": 840
+   "tris": 1062
   },
   "hair_topknot_m1": {
    "body": "m1",
    "style": "topknot",
-   "tris": 562
+   "tris": 810
   },
   "hair_undercut_m1": {
    "body": "m1",
    "style": "undercut",
-   "tris": 500
+   "tris": 552
   },
   "hair_side_part_m1": {
    "body": "m1",
    "style": "side_part",
-   "tris": 500
+   "tris": 744
   },
   "hair_layered_long_m1": {
    "body": "m1",
    "style": "layered_long",
-   "tris": 619
+   "tris": 822
   },
   "hair_pixie_m1": {
    "body": "m1",
    "style": "pixie",
-   "tris": 500
+   "tris": 592
   },
   "hair_slick_back_m1": {
    "body": "m1",
    "style": "slick_back",
-   "tris": 490
+   "tris": 596
   },
   "hair_bangs_long_m1": {
    "body": "m1",
    "style": "bangs_long",
-   "tris": 619
+   "tris": 1014
   },
   "hair_wavy_mid_m1": {
    "body": "m1",
    "style": "wavy_mid",
-   "tris": 892
+   "tris": 1090
   },
   "hair_short_f1": {
    "body": "f1",
    "style": "short",
-   "tris": 863
+   "tris": 1082
   },
   "hair_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 923
+   "tris": 1104
   },
   "hair_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 962
+   "tris": 1134
   },
   "hair_curly_f1": {
    "body": "f1",
    "style": "curly",
-   "tris": 863
+   "tris": 1172
   },
   "hair_shaved_f1": {
    "body": "f1",
@@ -885,273 +1179,363 @@
   "hair_bob_f1": {
    "body": "f1",
    "style": "bob",
-   "tris": 923
+   "tris": 1037
   },
   "hair_ponytail_f1": {
    "body": "f1",
    "style": "ponytail",
-   "tris": 893
+   "tris": 1108
   },
   "hair_twin_braids_f1": {
    "body": "f1",
    "style": "twin_braids",
-   "tris": 893
+   "tris": 1120
   },
   "hair_topknot_f1": {
    "body": "f1",
    "style": "topknot",
-   "tris": 941
+   "tris": 1134
   },
   "hair_undercut_f1": {
    "body": "f1",
    "style": "undercut",
-   "tris": 863
+   "tris": 876
   },
   "hair_side_part_f1": {
    "body": "f1",
    "style": "side_part",
-   "tris": 863
+   "tris": 1068
   },
   "hair_layered_long_f1": {
    "body": "f1",
    "style": "layered_long",
-   "tris": 923
+   "tris": 1104
   },
   "hair_pixie_f1": {
    "body": "f1",
    "style": "pixie",
-   "tris": 863
+   "tris": 916
   },
   "hair_slick_back_f1": {
    "body": "f1",
    "style": "slick_back",
-   "tris": 847
+   "tris": 920
   },
   "hair_bangs_long_f1": {
    "body": "f1",
    "style": "bangs_long",
-   "tris": 923
+   "tris": 1296
   },
   "hair_wavy_mid_f1": {
    "body": "f1",
    "style": "wavy_mid",
-   "tris": 923
+   "tris": 1103
   },
   "cards_short_ch": {
    "body": "ch",
    "style": "short",
-   "tris": 6680,
+   "tris": 7059,
    "file": "people-hair-cards-short-ch"
   },
   "cards_bun_el": {
    "body": "el",
    "style": "bun",
-   "tris": 10676,
+   "tris": 10836,
    "file": "people-hair-cards-bun-el"
+  },
+  "cards_short_el_m": {
+   "body": "el_m",
+   "style": "short",
+   "tris": 7899,
+   "file": "people-hair-cards-short-el-m"
   },
   "cards_bangs_long_f1": {
    "body": "f1",
    "style": "bangs_long",
-   "tris": 11452,
+   "tris": 11969,
    "file": "people-hair-cards-bangs-long-f1"
   },
   "cards_bob_f1": {
    "body": "f1",
    "style": "bob",
-   "tris": 11452,
+   "tris": 12012,
    "file": "people-hair-cards-bob-f1"
   },
   "cards_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 8596,
+   "tris": 9084,
    "file": "people-hair-cards-bun-f1"
   },
   "cards_curly_f1": {
    "body": "f1",
    "style": "curly",
-   "tris": 8200,
+   "tris": 8560,
    "file": "people-hair-cards-curly-f1"
   },
   "cards_layered_long_f1": {
    "body": "f1",
    "style": "layered_long",
-   "tris": 11452,
+   "tris": 12012,
    "file": "people-hair-cards-layered-long-f1"
   },
   "cards_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 11452,
+   "tris": 12012,
    "file": "people-hair-cards-long-f1"
   },
   "cards_pixie_f1": {
    "body": "f1",
    "style": "pixie",
-   "tris": 8220,
+   "tris": 8580,
    "file": "people-hair-cards-pixie-f1"
   },
   "cards_ponytail_f1": {
    "body": "f1",
    "style": "ponytail",
-   "tris": 9840,
+   "tris": 10296,
    "file": "people-hair-cards-ponytail-f1"
   },
   "cards_short_f1": {
    "body": "f1",
    "style": "short",
-   "tris": 8220,
+   "tris": 8578,
    "file": "people-hair-cards-short-f1"
   },
   "cards_side_part_f1": {
    "body": "f1",
    "style": "side_part",
-   "tris": 8200,
+   "tris": 8560,
    "file": "people-hair-cards-side-part-f1"
   },
   "cards_slick_back_f1": {
    "body": "f1",
    "style": "slick_back",
-   "tris": 7536,
+   "tris": 8080,
    "file": "people-hair-cards-slick-back-f1"
   },
   "cards_topknot_f1": {
    "body": "f1",
    "style": "topknot",
-   "tris": 8276,
+   "tris": 8780,
    "file": "people-hair-cards-topknot-f1"
   },
   "cards_twin_braids_f1": {
    "body": "f1",
    "style": "twin_braids",
-   "tris": 9840,
+   "tris": 10296,
    "file": "people-hair-cards-twin-braids-f1"
   },
   "cards_undercut_f1": {
    "body": "f1",
    "style": "undercut",
-   "tris": 8199,
+   "tris": 8557,
    "file": "people-hair-cards-undercut-f1"
   },
   "cards_wavy_mid_f1": {
    "body": "f1",
    "style": "wavy_mid",
-   "tris": 11452,
+   "tris": 12012,
    "file": "people-hair-cards-wavy-mid-f1"
   },
   "cards_bun_f2": {
    "body": "f2",
    "style": "bun",
-   "tris": 10612,
+   "tris": 11230,
    "file": "people-hair-cards-bun-f2"
+  },
+  "cards_ponytail_f2": {
+   "body": "f2",
+   "style": "ponytail",
+   "tris": 11736,
+   "file": "people-hair-cards-ponytail-f2"
+  },
+  "cards_bun_f_slim": {
+   "body": "f_slim",
+   "style": "bun",
+   "tris": 8896,
+   "file": "people-hair-cards-bun-f-slim"
+  },
+  "cards_ponytail_f_slim": {
+   "body": "f_slim",
+   "style": "ponytail",
+   "tris": 9528,
+   "file": "people-hair-cards-ponytail-f-slim"
+  },
+  "cards_ponytail_f_tall": {
+   "body": "f_tall",
+   "style": "ponytail",
+   "tris": 9912,
+   "file": "people-hair-cards-ponytail-f-tall"
+  },
+  "cards_wavy_mid_f_tall": {
+   "body": "f_tall",
+   "style": "wavy_mid",
+   "tris": 11563,
+   "file": "people-hair-cards-wavy-mid-f-tall"
   },
   "cards_bangs_long_m1": {
    "body": "m1",
    "style": "bangs_long",
-   "tris": 9016,
+   "tris": 9480,
    "file": "people-hair-cards-bangs-long-m1"
   },
   "cards_bob_m1": {
    "body": "m1",
    "style": "bob",
-   "tris": 11060,
+   "tris": 11395,
    "file": "people-hair-cards-bob-m1"
   },
   "cards_bun_m1": {
    "body": "m1",
    "style": "bun",
-   "tris": 7272,
+   "tris": 7396,
    "file": "people-hair-cards-bun-m1"
   },
   "cards_curly_m1": {
    "body": "m1",
    "style": "curly",
-   "tris": 6320,
+   "tris": 6819,
    "file": "people-hair-cards-curly-m1"
   },
   "cards_layered_long_m1": {
    "body": "m1",
    "style": "layered_long",
-   "tris": 9016,
+   "tris": 9518,
    "file": "people-hair-cards-layered-long-m1"
   },
   "cards_long_m1": {
    "body": "m1",
    "style": "long",
-   "tris": 9016,
+   "tris": 9518,
    "file": "people-hair-cards-long-m1"
   },
   "cards_pixie_m1": {
    "body": "m1",
    "style": "pixie",
-   "tris": 6320,
+   "tris": 6820,
    "file": "people-hair-cards-pixie-m1"
   },
   "cards_ponytail_m1": {
    "body": "m1",
    "style": "ponytail",
-   "tris": 7584,
+   "tris": 8184,
    "file": "people-hair-cards-ponytail-m1"
   },
   "cards_short_m1": {
    "body": "m1",
    "style": "short",
-   "tris": 6320,
+   "tris": 6819,
    "file": "people-hair-cards-short-m1"
   },
   "cards_side_part_m1": {
    "body": "m1",
    "style": "side_part",
-   "tris": 6320,
+   "tris": 6818,
    "file": "people-hair-cards-side-part-m1"
   },
   "cards_slick_back_m1": {
    "body": "m1",
    "style": "slick_back",
-   "tris": 6119,
+   "tris": 6420,
    "file": "people-hair-cards-slick-back-m1"
   },
   "cards_topknot_m1": {
    "body": "m1",
    "style": "topknot",
-   "tris": 6808,
+   "tris": 7140,
    "file": "people-hair-cards-topknot-m1"
   },
   "cards_twin_braids_m1": {
    "body": "m1",
    "style": "twin_braids",
-   "tris": 8976,
+   "tris": 9384,
    "file": "people-hair-cards-twin-braids-m1"
   },
   "cards_undercut_m1": {
    "body": "m1",
    "style": "undercut",
-   "tris": 6318,
+   "tris": 6816,
    "file": "people-hair-cards-undercut-m1"
   },
   "cards_wavy_mid_m1": {
    "body": "m1",
    "style": "wavy_mid",
-   "tris": 11060,
+   "tris": 11391,
    "file": "people-hair-cards-wavy-mid-m1"
   },
   "cards_short_m2": {
    "body": "m2",
    "style": "short",
-   "tris": 7620,
+   "tris": 8040,
    "file": "people-hair-cards-short-m2"
   },
   "cards_side_part_m2": {
    "body": "m2",
    "style": "side_part",
-   "tris": 7620,
+   "tris": 8039,
    "file": "people-hair-cards-side-part-m2"
+  },
+  "cards_slick_back_m2": {
+   "body": "m2",
+   "style": "slick_back",
+   "tris": 7940,
+   "file": "people-hair-cards-slick-back-m2"
   },
   "cards_undercut_m2": {
    "body": "m2",
    "style": "undercut",
-   "tris": 7620,
+   "tris": 8037,
    "file": "people-hair-cards-undercut-m2"
+  },
+  "cards_short_m_ath": {
+   "body": "m_ath",
+   "style": "short",
+   "tris": 6699,
+   "file": "people-hair-cards-short-m-ath"
+  },
+  "cards_slick_back_m_ath": {
+   "body": "m_ath",
+   "style": "slick_back",
+   "tris": 6322,
+   "file": "people-hair-cards-slick-back-m-ath"
+  },
+  "cards_undercut_m_ath": {
+   "body": "m_ath",
+   "style": "undercut",
+   "tris": 6696,
+   "file": "people-hair-cards-undercut-m-ath"
+  },
+  "cards_short_m_heavy": {
+   "body": "m_heavy",
+   "style": "short",
+   "tris": 7800,
+   "file": "people-hair-cards-short-m-heavy"
+  },
+  "cards_curly_m_slim": {
+   "body": "m_slim",
+   "style": "curly",
+   "tris": 6658,
+   "file": "people-hair-cards-curly-m-slim"
+  },
+  "cards_short_m_slim": {
+   "body": "m_slim",
+   "style": "short",
+   "tris": 6660,
+   "file": "people-hair-cards-short-m-slim"
+  },
+  "cards_side_part_m_slim": {
+   "body": "m_slim",
+   "style": "side_part",
+   "tris": 6660,
+   "file": "people-hair-cards-side-part-m-slim"
+  },
+  "cards_undercut_m_slim": {
+   "body": "m_slim",
+   "style": "undercut",
+   "tris": 6658,
+   "file": "people-hair-cards-undercut-m-slim"
   }
  },
  "layouts": {
@@ -1196,7 +1580,7 @@
  },
  "characters": {
   "man": {
-   "note": "man: T-shirt (paint A), trousers (paint B), shoes",
+   "note": "man: crisp crew-neck tee (paint A), straight chinos (paint B), sneakers",
    "paints": [
     "#3f7cc0",
     "#2b2a33"
@@ -1208,6 +1592,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1229,17 +1615,17 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4043,
-   "tris": 6637,
-   "lod1_tris": 1221,
-   "lod2_tris": 247
+   "verts": 4913,
+   "tris": 8289,
+   "lod1_tris": 1226,
+   "lod2_tris": 293
   },
   "woman": {
-   "note": "woman: blouse (paint A), trousers (paint B), sandals, long hair",
+   "note": "woman: tailored blouse (paint A), straight trousers (paint B), sandals, long hair",
    "paints": [
     "#d9667a",
     "#3b4f74"
@@ -1251,6 +1637,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1272,14 +1660,14 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 4493,
-   "tris": 7231,
-   "lod1_tris": 1809,
-   "lod2_tris": 288
+   "verts": 4553,
+   "tris": 7726,
+   "lod1_tris": 1388,
+   "lod2_tris": 292
   },
   "aodai": {
    "note": "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals",
@@ -1294,6 +1682,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f5",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1316,17 +1706,17 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 5725,
-   "tris": 9635,
-   "lod1_tris": 2162,
-   "lod2_tris": 361
+   "verts": 5570,
+   "tris": 9758,
+   "lod1_tris": 1488,
+   "lod2_tris": 311
   },
   "farmer": {
-   "note": "farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
+   "note": "farmer: áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá",
    "paints": [
     "#4a4038",
     "#2a2622"
@@ -1338,6 +1728,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m7",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -1365,14 +1757,14 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 6769,
-   "tris": 9256,
-   "lod1_tris": 1944,
-   "lod2_tris": 327
+   "verts": 6693,
+   "tris": 9414,
+   "lod1_tris": 1389,
+   "lod2_tris": 305
   },
   "vendor": {
    "note": "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole",
@@ -1387,6 +1779,8 @@
    "alias": {},
    "role": "adult",
    "body": "f2",
+   "face": "face_f2",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1410,17 +1804,17 @@
    "scale": 0.9555,
    "hat_fit": [
     0.0018,
-    1.0247,
+    0.9998,
     0.0031
    ],
    "swap_hair": false,
-   "verts": 5796,
-   "tris": 9132,
-   "lod1_tris": 1847,
-   "lod2_tris": 314
+   "verts": 5588,
+   "tris": 9409,
+   "lod1_tris": 1384,
+   "lod2_tris": 309
   },
   "office": {
-   "note": "office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes",
+   "note": "office worker: tailored long-sleeved collared shirt (paint A) tucked in, tie, belt, straight trousers (paint B), dress shoes",
    "paints": [
     "#f3f1ec",
     "#2f3542"
@@ -1432,6 +1826,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1453,17 +1849,17 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4324,
-   "tris": 7000,
-   "lod1_tris": 1409,
-   "lod2_tris": 250
+   "verts": 5296,
+   "tris": 8947,
+   "lod1_tris": 1334,
+   "lod2_tris": 303
   },
   "worker": {
-   "note": "worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat",
+   "note": "construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat",
    "paints": [
     "#3b5a7a",
     "#3a3d46"
@@ -1475,6 +1871,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m2",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1499,17 +1897,17 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 6542,
-   "tris": 10846,
-   "lod1_tris": 1815,
-   "lod2_tris": 372
+   "verts": 8503,
+   "tris": 14695,
+   "lod1_tris": 1779,
+   "lod2_tris": 446
   },
   "elder": {
-   "note": "elderly woman: raw silk áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
+   "note": "elderly woman: raw silk áo bà ba (paint A), wide trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
    "paints": [
     "#4a3b4f",
     "#2e2a28"
@@ -1528,6 +1926,8 @@
    },
    "role": "elderly",
    "body": "el",
+   "face": "face_el",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1552,17 +1952,17 @@
    "scale": 0.9598,
    "hat_fit": [
     -0.0045,
-    0.9923,
+    0.9682,
     -0.0026
    ],
    "swap_hair": false,
-   "verts": 5797,
-   "tris": 9283,
-   "lod1_tris": 1678,
-   "lod2_tris": 320
+   "verts": 5618,
+   "tris": 9467,
+   "lod1_tris": 1403,
+   "lod2_tris": 310
   },
   "farmer_f": {
-   "note": "farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
+   "note": "farmer (woman): áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá",
    "paints": [
     "#3d4a5c",
     "#2a2622"
@@ -1574,6 +1974,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -1601,17 +2003,17 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 6656,
-   "tris": 9082,
-   "lod1_tris": 2001,
-   "lod2_tris": 341
+   "verts": 6653,
+   "tris": 9330,
+   "lod1_tris": 1453,
+   "lod2_tris": 315
   },
   "office_f": {
-   "note": "office worker (woman): long-sleeved silk blouse (paint A) tucked in, belt, wool trousers (paint B), shoes",
+   "note": "office worker (woman): long-sleeved silk blouse (paint A) tucked in, belt, straight wool trousers (paint B), shoes",
    "paints": [
     "#f1ece4",
     "#2f3542"
@@ -1623,6 +2025,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f5",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1644,17 +2048,17 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 4098,
-   "tris": 6726,
-   "lod1_tris": 1339,
-   "lod2_tris": 260
+   "verts": 4715,
+   "tris": 7902,
+   "lod1_tris": 1310,
+   "lod2_tris": 297
   },
   "rider": {
-   "note": "motorbike rider in a rain poncho (paint A) over trousers (paint B), helmet",
+   "note": "motorbike rider in a rain poncho (paint A) over straight trousers (paint B), helmet",
    "paints": [
     "#3f7cc0",
     "#3a3d46"
@@ -1666,6 +2070,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m2",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1686,17 +2092,17 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 4421,
-   "tris": 6970,
-   "lod1_tris": 1364,
-   "lod2_tris": 227
+   "verts": 4966,
+   "tris": 8217,
+   "lod1_tris": 1257,
+   "lod2_tris": 269
   },
   "child": {
-   "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)",
+   "note": "school child: white collared shirt, navy straight trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)",
    "paints": [
     "#e05a3a",
     "#24304f"
@@ -1712,6 +2118,8 @@
    },
    "role": "child",
    "body": "ch",
+   "face": "face_ch",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1745,14 +2153,14 @@
    "scale": 0.8106,
    "hat_fit": [
     0.0166,
-    1.1433,
+    1.1156,
     -0.0052
    ],
    "swap_hair": false,
-   "verts": 5097,
-   "tris": 8367,
-   "lod1_tris": 1777,
-   "lod2_tris": 248
+   "verts": 5813,
+   "tris": 9879,
+   "lod1_tris": 1535,
+   "lod2_tris": 293
   },
   "pyjama_f": {
    "note": "woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops",
@@ -1767,6 +2175,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1791,13 +2201,13 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 4491,
-   "tris": 7240,
-   "lod1_tris": 1806,
+   "verts": 4307,
+   "tris": 7238,
+   "lod1_tris": 1390,
    "lod2_tris": 287
   },
   "sunjacket_f": {
@@ -1813,6 +2223,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1837,17 +2249,17 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 5706,
-   "tris": 9297,
-   "lod1_tris": 2143,
-   "lod2_tris": 317
+   "verts": 5492,
+   "tris": 9291,
+   "lod1_tris": 1673,
+   "lod2_tris": 298
   },
   "shorts_m": {
-   "note": "man in a T-shirt (paint A) and knee-length shorts (paint B), flip-flops",
+   "note": "man in a T-shirt (paint A) and tailored knee-length shorts (paint B), sandals",
    "paints": [
     "#e4a33a",
     "#4a5a6a"
@@ -1859,6 +2271,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m7",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1889,17 +2303,17 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4498,
-   "tris": 7172,
-   "lod1_tris": 1778,
-   "lod2_tris": 268
+   "verts": 4463,
+   "tris": 7563,
+   "lod1_tris": 1384,
+   "lod2_tris": 275
   },
   "elder_m": {
-   "note": "older man: linen short-sleeved shirt (paint A) with buttons, dark trousers (paint B), cap, sandals",
+   "note": "older man: linen short-sleeved shirt (paint A) with buttons, straight trousers (paint B), cap, sandals",
    "paints": [
     "#f2f0ea",
     "#3a3631"
@@ -1910,7 +2324,9 @@
    "props": [],
    "alias": {},
    "role": "adult",
-   "body": "m2",
+   "body": "el_m",
+   "face": "face_el_m",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -1932,20 +2348,20 @@
     ],
     "share": 0.1
    },
-   "scale": 1.0195,
+   "scale": 0.9974,
    "hat_fit": [
-    -0.0039,
-    1.0902,
-    -0.0071
+    -0.0051,
+    1.0859,
+    -0.0075
    ],
    "swap_hair": false,
-   "verts": 5211,
-   "tris": 8191,
-   "lod1_tris": 1841,
-   "lod2_tris": 270
+   "verts": 5098,
+   "tris": 8604,
+   "lod1_tris": 1388,
+   "lod2_tris": 282
   },
   "winter_m": {
-   "note": "man in a padded winter jacket (paint A, quilted) with a stand collar, trousers (paint B), shoes",
+   "note": "man in a padded winter jacket (paint A, quilted) with a stand collar, straight trousers (paint B), shoes",
    "paints": [
     "#2f4a3a",
     "#2b2a33"
@@ -1957,6 +2373,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -1988,14 +2406,14 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4447,
-   "tris": 7332,
-   "lod1_tris": 1467,
-   "lod2_tris": 254
+   "verts": 4967,
+   "tris": 8396,
+   "lod1_tris": 1170,
+   "lod2_tris": 299
   },
   "hmong_f": {
    "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring",
@@ -2010,6 +2428,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2041,14 +2461,14 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 6182,
-   "tris": 10553,
-   "lod1_tris": 2427,
-   "lod2_tris": 341
+   "verts": 6203,
+   "tris": 10622,
+   "lod1_tris": 2016,
+   "lod2_tris": 370
   },
   "thai_f": {
    "note": "Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals",
@@ -2063,6 +2483,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f5",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2094,14 +2516,14 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 5273,
-   "tris": 8651,
-   "lod1_tris": 2079,
-   "lod2_tris": 295
+   "verts": 5081,
+   "tris": 8684,
+   "lod1_tris": 1469,
+   "lod2_tris": 309
   },
   "dao_f": {
    "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps",
@@ -2116,6 +2538,8 @@
    "alias": {},
    "role": "adult",
    "body": "f2",
+   "face": "face_f6",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2147,14 +2571,14 @@
    "scale": 0.9555,
    "hat_fit": [
     0.0018,
-    1.0247,
+    0.9998,
     0.0031
    ],
    "swap_hair": false,
-   "verts": 5879,
-   "tris": 9493,
-   "lod1_tris": 1921,
-   "lod2_tris": 297
+   "verts": 5858,
+   "tris": 9750,
+   "lod1_tris": 1622,
+   "lod2_tris": 302
   },
   "ede_f": {
    "note": "Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands",
@@ -2169,6 +2593,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2199,14 +2625,14 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 5860,
-   "tris": 9991,
-   "lod1_tris": 2220,
-   "lod2_tris": 386
+   "verts": 5660,
+   "tris": 9964,
+   "lod1_tris": 1557,
+   "lod2_tris": 384
   },
   "vendor_ganh": {
    "note": "gánh hàng rong vendor: linen áo bà ba (paint A), khăn rằn, black trousers (paint B), nón lá, shoulder pole prop (`prop_ganh`)",
@@ -2223,6 +2649,8 @@
    "alias": {},
    "role": "adult",
    "body": "f2",
+   "face": "face_f2",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2247,17 +2675,17 @@
    "scale": 0.9555,
    "hat_fit": [
     0.0018,
-    1.0247,
+    0.9998,
     0.0031
    ],
    "swap_hair": false,
-   "verts": 7420,
-   "tris": 9948,
-   "lod1_tris": 1955,
-   "lod2_tris": 339
+   "verts": 7208,
+   "tris": 10225,
+   "lod1_tris": 1425,
+   "lod2_tris": 309
   },
   "artisan": {
-   "note": "craft artisan (nghệ nhân): linen work shirt (paint A), canvas workshop apron, dark trousers (paint B), shoes",
+   "note": "craft artisan (nghệ nhân): linen work shirt (paint A), tailored canvas workshop apron with pocket, straight trousers (paint B), boots",
    "paints": [
     "#7a5c44",
     "#2b2a30"
@@ -2269,6 +2697,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m6",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2293,14 +2723,14 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 4567,
-   "tris": 7380,
-   "lod1_tris": 1382,
-   "lod2_tris": 245
+   "verts": 5356,
+   "tris": 9043,
+   "lod1_tris": 1394,
+   "lod2_tris": 291
   },
   "monk": {
    "note": "Buddhist monk (sư thầy): shaved head, brown/ochre linen áo tràng tunic (paint A) and long robe skirt (paint B), sandals",
@@ -2315,6 +2745,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2338,14 +2770,14 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 5661,
-   "tris": 9377,
-   "lod1_tris": 2183,
-   "lod2_tris": 317
+   "verts": 5391,
+   "tris": 9356,
+   "lod1_tris": 1446,
+   "lod2_tris": 340
   },
   "monk_khmer": {
    "note": "Khmer Theravada monk (sư Khmer): shaved head, saffron raw-silk draped robe (paint A) and wrap (paint B), sandals",
@@ -2360,6 +2792,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m7",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2385,14 +2819,14 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 5517,
-   "tris": 8946,
-   "lod1_tris": 2293,
-   "lod2_tris": 311
+   "verts": 5221,
+   "tris": 8812,
+   "lod1_tris": 1833,
+   "lod2_tris": 298
   },
   "tay_f": {
    "note": "Tày woman: indigo áo chàm tunic (paint A), brocade waist sash (paint B), silver neck ring, headwrap, black trousers, shoes",
@@ -2407,6 +2841,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f5",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2437,14 +2873,14 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 4840,
-   "tris": 8021,
-   "lod1_tris": 1811,
-   "lod2_tris": 281
+   "verts": 4867,
+   "tris": 8096,
+   "lod1_tris": 1574,
+   "lod2_tris": 288
   },
   "cham_f": {
    "note": "Chăm woman: long satin tunic (paint A), diagonal brocade sash (paint B), brocade-trimmed ankle skirt, traditional white headwrap, sandals",
@@ -2459,6 +2895,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f5",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2486,14 +2924,14 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 6822,
-   "tris": 11523,
-   "lod1_tris": 2615,
-   "lod2_tris": 429
+   "verts": 6676,
+   "tris": 11607,
+   "lod1_tris": 1879,
+   "lod2_tris": 396
   },
   "elder_f": {
    "note": "elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`)",
@@ -2510,6 +2948,8 @@
    "alias": {},
    "role": "elderly",
    "body": "el",
+   "face": "face_el",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2534,14 +2974,14 @@
    "scale": 0.9598,
    "hat_fit": [
     -0.0045,
-    0.9923,
+    0.9682,
     -0.0026
    ],
    "swap_hair": false,
-   "verts": 5941,
-   "tris": 9487,
-   "lod1_tris": 1788,
-   "lod2_tris": 329
+   "verts": 5823,
+   "tris": 9723,
+   "lod1_tris": 1513,
+   "lod2_tris": 319
   },
   "student_aodai": {
    "note": "female high-school student: white silk áo dài (paint A) with articulated panels (`flap_F`/`flap_B`), white trousers (paint B), ponytail, sandals",
@@ -2556,6 +2996,8 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "face": "face_f1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2588,17 +3030,17 @@
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
-    1.0269,
+    1.002,
     0.007
    ],
    "swap_hair": true,
-   "verts": 5725,
-   "tris": 9635,
-   "lod1_tris": 2162,
-   "lod2_tris": 361
+   "verts": 5570,
+   "tris": 9758,
+   "lod1_tris": 1488,
+   "lod2_tris": 311
   },
   "school_boy": {
-   "note": "school boy: crisp white short-sleeved collared shirt (paint A), navy trousers (paint B), canvas backpack, shoes",
+   "note": "school boy: crisp white short-sleeved collared shirt (paint A), navy straight trousers (paint B), canvas backpack, shoes",
    "paints": [
     "#f5f4ee",
     "#232f4f"
@@ -2610,6 +3052,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2643,17 +3087,17 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4686,
-   "tris": 7772,
-   "lod1_tris": 1580,
-   "lod2_tris": 262
+   "verts": 5293,
+   "tris": 8975,
+   "lod1_tris": 1424,
+   "lod2_tris": 296
   },
   "xeom_driver": {
-   "note": "ride-hail / xe ôm driver: waterproof windbreaker (paint A), denim trousers (paint B), motorbike helmet, shoes",
+   "note": "ride-hail / xe ôm driver: waterproof windbreaker (paint A), straight denim trousers (paint B), motorbike helmet, sneakers",
    "paints": [
     "#2f8e4a",
     "#2b2f38"
@@ -2665,6 +3109,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m2",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2689,14 +3135,14 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 5206,
-   "tris": 8545,
-   "lod1_tris": 1565,
-   "lod2_tris": 281
+   "verts": 5776,
+   "tris": 9801,
+   "lod1_tris": 1259,
+   "lod2_tris": 318
   },
   "hmong_m": {
    "note": "H'Mông man: indigo linen jacket (paint A) with embroidered sleeve bands, wide trousers (paint B), red sash, indigo cap, shoes",
@@ -2711,6 +3157,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m7",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2738,14 +3186,14 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4328,
-   "tris": 7022,
-   "lod1_tris": 1437,
-   "lod2_tris": 249
+   "verts": 4324,
+   "tris": 7019,
+   "lod1_tris": 1374,
+   "lod2_tris": 252
   },
   "dao_m": {
    "note": "Dao man: long dark indigo linen tunic (paint A) with red collar/placket, black trousers (paint B), indigo headwrap, shoes",
@@ -2760,6 +3208,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m6",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2787,17 +3237,17 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 4612,
-   "tris": 7525,
-   "lod1_tris": 1458,
-   "lod2_tris": 243
+   "verts": 4597,
+   "tris": 7542,
+   "lod1_tris": 1293,
+   "lod2_tris": 263
   },
   "fisherman": {
-   "note": "fisherman: weathered burlap áo bà ba (paint A), rolled canvas trousers (paint B), khăn rằn, nón lá, sandals",
+   "note": "fisherman: weathered burlap áo bà ba (paint A), rolled calf trousers (paint B), khăn rằn, nón lá, sandals",
    "paints": [
     "#466078",
     "#2d2a26"
@@ -2809,6 +3259,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m6",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": [
@@ -2836,17 +3288,17 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 7095,
-   "tris": 9589,
-   "lod1_tris": 1961,
-   "lod2_tris": 323
+   "verts": 7037,
+   "tris": 9949,
+   "lod1_tris": 1419,
+   "lod2_tris": 305
   },
   "guard": {
-   "note": "security guard (bảo vệ): collared uniform shirt (paint A), belt, khaki trousers (paint B), cap, shoes",
+   "note": "security guard (bảo vệ): collared uniform shirt (paint A), epaulettes, duty belt, straight khaki trousers (paint B), cap, shoes",
    "paints": [
     "#6e849c",
     "#263244"
@@ -2858,6 +3310,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m7",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2881,17 +3335,17 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4271,
-   "tris": 6904,
-   "lod1_tris": 1386,
-   "lod2_tris": 243
+   "verts": 5594,
+   "tris": 9411,
+   "lod1_tris": 1407,
+   "lod2_tris": 294
   },
   "porter": {
-   "note": "dock/market porter (bốc vác): rugged burlap work shirt (paint A), canvas work trousers (paint B), khăn rằn, boots",
+   "note": "dock/market porter (bốc vác): rugged burlap work shirt (paint A), cargo trousers (paint B), khăn rằn, shoulder towel, boots",
    "paints": [
     "#5a5248",
     "#2e2c2a"
@@ -2903,6 +3357,8 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "face": "face_m2",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2927,17 +3383,17 @@
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
-    1.0902,
+    1.0637,
     -0.0071
    ],
    "swap_hair": false,
-   "verts": 6546,
-   "tris": 8847,
-   "lod1_tris": 1491,
-   "lod2_tris": 303
+   "verts": 7114,
+   "tris": 10135,
+   "lod1_tris": 1323,
+   "lod2_tris": 298
   },
   "police": {
-   "note": "urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, chest badge, belt, trousers, boots, kepi cap",
+   "note": "urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, chest badge, duty belt + holster, straight trousers, boots, kepi cap",
    "paints": [
     "#6b7c4f",
     "#4f5e3a"
@@ -2949,6 +3405,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m1",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -2971,17 +3429,17 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 4984,
-   "tris": 8253,
-   "lod1_tris": 1720,
-   "lod2_tris": 276
+   "verts": 6025,
+   "tris": 10238,
+   "lod1_tris": 1446,
+   "lod2_tris": 319
   },
   "doctor": {
-   "note": "bác sĩ 115: white medical coat (paint A), medical scrub trousers (paint B), stethoscope, 115 chest badge, shoes",
+   "note": "bác sĩ 115: open white medical lab coat (paint A) over teal V-neck scrubs (paint B), notched lapels, stethoscope, 115 chest badge, straight trousers, shoes",
    "paints": [
     "#f4f6f8",
     "#2d5a7b"
@@ -2993,6 +3451,8 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "face": "face_m7",
+   "glasses": null,
    "life": {
     "cls": "people",
     "regions": null,
@@ -3015,14 +3475,1224 @@
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
-    1.0595,
+    1.0338,
     -0.0075
    ],
    "swap_hair": true,
-   "verts": 5190,
-   "tris": 8788,
-   "lod1_tris": 1679,
-   "lod2_tris": 300
+   "verts": 7619,
+   "tris": 13343,
+   "lod1_tris": 1379,
+   "lod2_tris": 453
+  },
+  "csgt": {
+   "note": "Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi",
+   "paints": [
+    "#c6a456",
+    "#b29046"
+   ],
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": "hat_csgt",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_ath",
+   "face": "face_m3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "share": 0.02
+   },
+   "scale": 1.1936,
+   "hat_fit": [
+    -0.0192,
+    1.0023,
+    -0.0064
+   ],
+   "swap_hair": false,
+   "verts": 6759,
+   "tris": 11410,
+   "lod1_tris": 1562,
+   "lod2_tris": 322
+  },
+  "firefighter": {
+   "note": "Lính cứu hỏa PCCC: navy flame-resistant turnout coat & cargo trousers with neon-lime & silver reflective bands, knee pads, utility belt w/ radio & pouches, boots, fire helmet",
+   "paints": [
+    "#1e2b42",
+    "#1a2438"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_fire",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_ath",
+   "face": "face_m3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     0,
+     24
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.015
+   },
+   "scale": 1.1936,
+   "hat_fit": [
+    -0.0192,
+    1.0023,
+    -0.0064
+   ],
+   "swap_hair": false,
+   "verts": 8646,
+   "tris": 14559,
+   "lod1_tris": 2031,
+   "lod2_tris": 409
+  },
+  "soldier": {
+   "note": "Bộ đội QĐND: olive drab military jacket & cargo trousers, red-yellow collar tabs & epaulettes, star-buckle belt w/ canteen & pouches, combat boots, pith helmet",
+   "paints": [
+    "#4d5e3a",
+    "#445433"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_military",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_ath",
+   "face": "face_m3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "town",
+     "village",
+     "highland"
+    ],
+    "share": 0.02
+   },
+   "scale": 1.1936,
+   "hat_fit": [
+    -0.0192,
+    1.0023,
+    -0.0064
+   ],
+   "swap_hair": false,
+   "verts": 7011,
+   "tris": 11914,
+   "lod1_tris": 1515,
+   "lod2_tris": 332
+  },
+  "militia": {
+   "note": "Dân quân tự vệ: navy collared uniform shirt & straight trousers, DQTV shoulder boards, chest crest, duty belt, boots, square-star garrison cap",
+   "paints": [
+    "#253759",
+    "#1e2d4a"
+   ],
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": "hat_militia",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_slim",
+   "face": "face_m4",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "share": 0.02
+   },
+   "scale": 1.0116,
+   "hat_fit": [
+    -0.0041,
+    1.0451,
+    -0.0074
+   ],
+   "swap_hair": false,
+   "verts": 6393,
+   "tris": 10817,
+   "lod1_tris": 1419,
+   "lod2_tris": 315
+  },
+  "nurse": {
+   "note": "Y tá / Điều dưỡng: sky-blue clinical scrub tunic (paint A) with white collar trim & lanyard, straight scrub trousers (paint B), clean sneakers, surgical cap",
+   "paints": [
+    "#5ca6c8",
+    "#488cac"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "bun",
+   "hat": "hat_surgical",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f_slim",
+   "face": "face_f3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     0,
+     24
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.04
+   },
+   "scale": 0.9177,
+   "hat_fit": [
+    0.0081,
+    1.0511,
+    0.0012
+   ],
+   "swap_hair": false,
+   "verts": 5736,
+   "tris": 9737,
+   "lod1_tris": 1248,
+   "lod2_tris": 308
+  },
+  "pharmacist": {
+   "note": "Dược sĩ: crisp white open medical coat (paint A) over teal blouse, notched lapels, lanyard, straight trousers (paint B), glasses, dress shoes",
+   "paints": [
+    "#f6f8fa",
+    "#2b4252"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "ponytail",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f_tall",
+   "face": "face_f4",
+   "glasses": "prop_glasses_rect",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.03
+   },
+   "scale": 1.0615,
+   "hat_fit": [
+    -0.0071,
+    0.9759,
+    0.0034
+   ],
+   "swap_hair": false,
+   "verts": 8057,
+   "tris": 13898,
+   "lod1_tris": 1322,
+   "lod2_tris": 462
+  },
+  "teacher_f": {
+   "note": "Cô giáo: graceful silk áo dài (paint A) with articulated panels, white silk trousers (paint B), sandals, round glasses, lesson folder",
+   "paints": [
+    "#d47a8e",
+    "#f7f3ea"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "layered_long",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "face": "face_f5",
+   "glasses": "prop_glasses_round",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "share": 0.04
+   },
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    1.002,
+    0.007
+   ],
+   "swap_hair": true,
+   "verts": 5626,
+   "tris": 9866,
+   "lod1_tris": 1520,
+   "lod2_tris": 311
+  },
+  "teacher_m": {
+   "note": "Thầy giáo: sky-blue collared dress shirt (paint A) tucked in, burgundy tie, belt, straight dark trousers (paint B), glasses, leather folder, dress shoes",
+   "paints": [
+    "#d2e2f2",
+    "#28303e"
+   ],
+   "skin": "#dcae84",
+   "hair": "side_part",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m2",
+   "face": "face_m6",
+   "glasses": "prop_glasses_rect",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "share": 0.04
+   },
+   "scale": 1.0195,
+   "hat_fit": [
+    -0.0039,
+    1.0637,
+    -0.0071
+   ],
+   "swap_hair": false,
+   "verts": 5757,
+   "tris": 9671,
+   "lod1_tris": 1370,
+   "lod2_tris": 299
+  },
+  "univ_student": {
+   "note": "Sinh viên: open plaid/denim overshirt (paint A) over white tee, lanyard, cargo/straight jeans (paint B), backpack, sneakers, glasses",
+   "paints": [
+    "#4d6b8e",
+    "#2d384a"
+   ],
+   "skin": "#dcae84",
+   "hair": "undercut",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_slim",
+   "face": "face_m4",
+   "glasses": "prop_glasses_rect",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.08
+   },
+   "scale": 1.0116,
+   "hat_fit": [
+    -0.0041,
+    1.0451,
+    -0.0074
+   ],
+   "swap_hair": false,
+   "verts": 7641,
+   "tris": 13113,
+   "lod1_tris": 1412,
+   "lod2_tris": 423
+  },
+  "businessman": {
+   "note": "Doanh nhân: tailored open wool suit blazer (paint A) with notched lapels over crisp shirt & silk tie, straight trousers (paint B), briefcase, dress shoes",
+   "paints": [
+    "#253042",
+    "#222938"
+   ],
+   "skin": "#dcae84",
+   "hair": "slick_back",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_ath",
+   "face": "face_m3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city"
+    ],
+    "share": 0.06
+   },
+   "scale": 1.1936,
+   "hat_fit": [
+    -0.0192,
+    1.0023,
+    -0.0064
+   ],
+   "swap_hair": false,
+   "verts": 7688,
+   "tris": 13053,
+   "lod1_tris": 1548,
+   "lod2_tris": 425
+  },
+  "engineer": {
+   "note": "Kỹ sư công trường: light-blue collared shirt (paint A), slate engineering pocket vest, straight trousers (paint B), rolled blueprint, boots, hard hat, glasses",
+   "paints": [
+    "#b8d0e4",
+    "#363c46"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_hard",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m1",
+   "face": "face_m7",
+   "glasses": "prop_glasses_rect",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "port"
+    ],
+    "share": 0.05
+   },
+   "scale": 1.0674,
+   "hat_fit": [
+    -0.0076,
+    1.0338,
+    -0.0075
+   ],
+   "swap_hair": true,
+   "verts": 7515,
+   "tris": 13057,
+   "lod1_tris": 1707,
+   "lod2_tris": 419
+  },
+  "tech_dev": {
+   "note": "Lập trình viên: open casual dark overshirt (paint A) over dark tee, badge lanyard, rolled denim trousers (paint B), backpack, sneakers, glasses",
+   "paints": [
+    "#343c48",
+    "#262b34"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "side_part",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_slim",
+   "face": "face_m4",
+   "glasses": "prop_glasses_rect",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     8,
+     23
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city"
+    ],
+    "share": 0.06
+   },
+   "scale": 1.0116,
+   "hat_fit": [
+    -0.0041,
+    1.0451,
+    -0.0074
+   ],
+   "swap_hair": false,
+   "verts": 7745,
+   "tris": 13305,
+   "lod1_tris": 1412,
+   "lod2_tris": 423
+  },
+  "bank_staff": {
+   "note": "Nhân viên ngân hàng: tailored open waistcoat/blazer (paint A) with gold-piped lapels over crisp blouse, lanyard, straight trousers (paint B), dress shoes",
+   "paints": [
+    "#283654",
+    "#212c44"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "bun",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f_slim",
+   "face": "face_f7",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.04
+   },
+   "scale": 0.9177,
+   "hat_fit": [
+    0.0081,
+    1.0511,
+    0.0012
+   ],
+   "swap_hair": false,
+   "verts": 7107,
+   "tris": 12043,
+   "lod1_tris": 1330,
+   "lod2_tris": 383
+  },
+  "shipper": {
+   "note": "Shipper giao hàng: bright courier windbreaker jacket (paint A) with silver reflective stripe, straight trousers (paint B), insulated thermal delivery box, sneakers, helmet, sunglasses",
+   "paints": [
+    "#e85820",
+    "#252932"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_helmet",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_slim",
+   "face": "face_m4",
+   "glasses": "prop_sunglasses",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "share": 0.08
+   },
+   "scale": 1.0116,
+   "hat_fit": [
+    -0.0041,
+    1.0451,
+    -0.0074
+   ],
+   "swap_hair": false,
+   "verts": 5949,
+   "tris": 10144,
+   "lod1_tris": 1294,
+   "lod2_tris": 319
+  },
+  "taxi_driver": {
+   "note": "Tài xế taxi: crisp collared dress shirt (paint A) with dark tie & chest badge, belt, straight dark wool trousers (paint B), dress shoes",
+   "paints": [
+    "#f2f4f7",
+    "#232834"
+   ],
+   "skin": "#dcae84",
+   "hair": "slick_back",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m2",
+   "face": "face_m2",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     24
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.05
+   },
+   "scale": 1.0195,
+   "hat_fit": [
+    -0.0039,
+    1.0637,
+    -0.0071
+   ],
+   "swap_hair": false,
+   "verts": 5494,
+   "tris": 9171,
+   "lod1_tris": 1385,
+   "lod2_tris": 289
+  },
+  "cyclo_driver": {
+   "note": "Bác xích lô: faded buttoned cotton shirt (paint A), rolled trousers (paint B), checkered shoulder towel, sandals, olive cap",
+   "paints": [
+    "#6c7a5c",
+    "#3a4034"
+   ],
+   "skin": "#8d5a3b",
+   "hair": "short",
+   "hat": "hat_cap",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "el_m",
+   "face": "face_el_m",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "share": 0.04
+   },
+   "scale": 0.9974,
+   "hat_fit": [
+    -0.0051,
+    1.0859,
+    -0.0075
+   ],
+   "swap_hair": false,
+   "verts": 5200,
+   "tris": 8658,
+   "lod1_tris": 1455,
+   "lod2_tris": 281
+  },
+  "chef": {
+   "note": "Đầu bếp: double-breasted white chef tunic (paint A) with mandarin collar, waist bib apron, dark charcoal checked kitchen trousers (paint B), clogs, chef toque",
+   "paints": [
+    "#f6f5f2",
+    "#2c2e34"
+   ],
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": "hat_chef",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_heavy",
+   "face": "face_m5",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "share": 0.03
+   },
+   "scale": 1.0215,
+   "hat_fit": [
+    -0.005,
+    1.0639,
+    -0.0072
+   ],
+   "swap_hair": false,
+   "verts": 6264,
+   "tris": 10767,
+   "lod1_tris": 1388,
+   "lod2_tris": 324
+  },
+  "barista_waiter": {
+   "note": "Nhân viên pha chế / Phục vụ: crisp collared shirt (paint A), full bib coffee apron with pocket, straight dark trousers (paint B), sneakers",
+   "paints": [
+    "#f4f1ea",
+    "#24262c"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "ponytail",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f_slim",
+   "face": "face_f3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     23
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.05
+   },
+   "scale": 0.9177,
+   "hat_fit": [
+    0.0081,
+    1.0511,
+    0.0012
+   ],
+   "swap_hair": false,
+   "verts": 5717,
+   "tris": 9684,
+   "lod1_tris": 1453,
+   "lod2_tris": 308
+  },
+  "barber_salon": {
+   "note": "Thợ cắt tóc: fitted black salon tee (paint A), waist apron with scissor holster belt, straight dark jeans (paint B), sneakers",
+   "paints": [
+    "#22242a",
+    "#262a34"
+   ],
+   "skin": "#dcae84",
+   "hair": "undercut",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_ath",
+   "face": "face_m3",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     8,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.03
+   },
+   "scale": 1.1936,
+   "hat_fit": [
+    -0.0192,
+    1.0023,
+    -0.0064
+   ],
+   "swap_hair": false,
+   "verts": 5914,
+   "tris": 9894,
+   "lod1_tris": 1560,
+   "lod2_tris": 307
+  },
+  "tour_guide": {
+   "note": "Hướng dẫn viên du lịch: polo shirt (paint A), multi-pocket khaki guide vest, lanyard pass, crossbody satchel, straight trousers (paint B), sneakers, sunhat, sunglasses",
+   "paints": [
+    "#e68c2e",
+    "#4b453a"
+   ],
+   "skin": "#dcae84",
+   "hair": "wavy_mid",
+   "hat": "hat_sunhat",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f_tall",
+   "face": "face_f4",
+   "glasses": "prop_sunglasses",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "coast"
+    ],
+    "share": 0.04
+   },
+   "scale": 1.0615,
+   "hat_fit": [
+    -0.0071,
+    0.9759,
+    0.0034
+   ],
+   "swap_hair": false,
+   "verts": 7631,
+   "tris": 13094,
+   "lod1_tris": 1801,
+   "lod2_tris": 399
+  },
+  "mechanic": {
+   "note": "Thợ sửa xe / Cơ khí: oil-weathered navy work jacket (paint A) over grey tee, cargo trousers with knee pads (paint B), tool belt + wiping rag, boots, cap",
+   "paints": [
+    "#2e3e56",
+    "#2a303c"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_cap",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_heavy",
+   "face": "face_m8",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "share": 0.04
+   },
+   "scale": 1.0215,
+   "hat_fit": [
+    -0.005,
+    1.0639,
+    -0.0072
+   ],
+   "swap_hair": false,
+   "verts": 8180,
+   "tris": 14090,
+   "lod1_tris": 1502,
+   "lod2_tris": 434
+  },
+  "electrician": {
+   "note": "Thợ điện lực (EVN): bright EVN orange uniform shirt & trousers (paint A / B) with reflective torso & leg bands, tool pouch belt, insulated boots, hard hat",
+   "paints": [
+    "#eb6b1c",
+    "#2d3d54"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_hard",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m2",
+   "face": "face_m6",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "share": 0.03
+   },
+   "scale": 1.0195,
+   "hat_fit": [
+    -0.0039,
+    1.0637,
+    -0.0071
+   ],
+   "swap_hair": false,
+   "verts": 6342,
+   "tris": 10721,
+   "lod1_tris": 1483,
+   "lod2_tris": 318
+  },
+  "sanitation": {
+   "note": "Công nhân vệ sinh môi trường: emerald uniform shirt & trousers (paint A / B) with bright lime safety vest, protective face mask, boots, nón lá",
+   "paints": [
+    "#246a42",
+    "#1e5636"
+   ],
+   "skin": "#b98460",
+   "hair": "bun",
+   "hat": "hat_nonla",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f2",
+   "face": "face_f6",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     3,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "share": 0.04
+   },
+   "scale": 0.9555,
+   "hat_fit": [
+    0.0018,
+    0.9998,
+    0.0031
+   ],
+   "swap_hair": false,
+   "verts": 8500,
+   "tris": 14203,
+   "lod1_tris": 2064,
+   "lod2_tris": 415
+  },
+  "factory_worker": {
+   "note": "Công nhân khu công nghiệp: sky-blue zip work jacket (paint A) with white collar & lanyard pass, dark straight trousers (paint B), sneakers, cap",
+   "paints": [
+    "#4e82b4",
+    "#242c3c"
+   ],
+   "skin": "#dcae84",
+   "hair": "ponytail",
+   "hat": "hat_cap",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f2",
+   "face": "face_f2",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     22
+    ],
+    "weather": null,
+    "group": [
+     2,
+     4
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "share": 0.06
+   },
+   "scale": 0.9555,
+   "hat_fit": [
+    0.0018,
+    0.9998,
+    0.0031
+   ],
+   "swap_hair": false,
+   "verts": 6025,
+   "tris": 10160,
+   "lod1_tris": 1309,
+   "lod2_tris": 326
+  },
+  "artist_photographer": {
+   "note": "Nhiếp ảnh gia: oatmeal shirt (paint A), olive field vest with 4 pockets, 3D DSLR camera on neck strap, camera satchel, straight trousers (paint B), sneakers, sunhat, round glasses",
+   "paints": [
+    "#dcd2be",
+    "#3c3b36"
+   ],
+   "skin": "#dcae84",
+   "hair": "curly",
+   "hat": "hat_sunhat",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m_slim",
+   "face": "face_m4",
+   "glasses": "prop_glasses_round",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "coast"
+    ],
+    "share": 0.03
+   },
+   "scale": 1.0116,
+   "hat_fit": [
+    -0.0041,
+    1.0451,
+    -0.0074
+   ],
+   "swap_hair": false,
+   "verts": 7754,
+   "tris": 13442,
+   "lod1_tris": 1790,
+   "lod2_tris": 389
+  },
+  "athlete_jogger": {
+   "note": "Người chạy bộ: breathable athletic tech tee (paint A), running shorts (paint B), white-soled sneakers, sports cap",
+   "paints": [
+    "#e8583c",
+    "#242834"
+   ],
+   "skin": "#dcae84",
+   "hair": "ponytail",
+   "hat": "hat_cap",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f_tall",
+   "face": "face_f4",
+   "glasses": null,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "coast"
+    ],
+    "share": 0.06
+   },
+   "scale": 1.0615,
+   "hat_fit": [
+    -0.0071,
+    0.9759,
+    0.0034
+   ],
+   "swap_hair": false,
+   "verts": 5436,
+   "tris": 9079,
+   "lod1_tris": 1301,
+   "lod2_tris": 296
   }
  },
  "clips": {
@@ -3238,39 +4908,99 @@
   },
   "hat_nonla": {
    "bone": "head",
-   "note": "nón lá: smooth conical palm-leaf hat with rolled bamboo rim, leaf ribs, holding rings, and chin ribbon",
-   "verts": 1154,
-   "tris": 1032
+   "note": "nón lá: refined conical palm-leaf hat with inner bamboo headband, leaf ribs, holding rings, and curved chin ribbon",
+   "verts": 958,
+   "tris": 884
   },
   "hat_helmet": {
    "bone": "head",
-   "note": "mũ bảo hiểm: half-shell motorbike helmet with a curved fitted peak visor and chin strap",
-   "verts": 241,
-   "tris": 266
+   "note": "mũ bảo hiểm nửa đầu: compact ABS half-shell motorbike helmet with inner liner, welded peak visor, vents & chin strap",
+   "verts": 750,
+   "tris": 808
+  },
+  "hat_helmet_34": {
+   "bone": "head",
+   "note": "mũ bảo hiểm 3/4: wraparound open-face motorbike helmet with temple ear pads & curved cylindrical brow shield",
+   "verts": 586,
+   "tris": 712
   },
   "hat_cap": {
    "bone": "head",
-   "note": "cap with a peak",
-   "verts": 153,
-   "tris": 210
-  },
-  "prop_baton": {
-   "bone": "hand_R",
-   "note": "black rubberized police patrol baton held forward in the right hand",
-   "verts": 170,
-   "tris": 196
+   "note": "snug baseball cap with anatomical elliptical crown & welded curved peak visor",
+   "verts": 328,
+   "tris": 444
   },
   "hat_police": {
    "bone": "head",
-   "note": "mũ kê-pi công an: olive crown, red cap band, gold chin cord, star emblem, black curved peak visor",
-   "verts": 589,
-   "tris": 614
+   "note": "mũ kê-pi công an: tailored olive crown, red cap band, gold piping & chin cord, star wreath emblem, glossy black peak visor",
+   "verts": 705,
+   "tris": 708
+  },
+  "hat_csgt": {
+   "bone": "head",
+   "note": "mũ kê-pi CSGT: warm goldenrod/tan crown, red cap band, gold piping & chin cord, star wreath emblem, glossy black peak visor",
+   "verts": 705,
+   "tris": 708
+  },
+  "hat_military": {
+   "bone": "head",
+   "note": "mũ cối QĐND: classic olive-drab rounded pith helmet with wraparound brim, leather chin strap, crown rivet, and QĐND red-gold star",
+   "verts": 427,
+   "tris": 508
+  },
+  "hat_militia": {
+   "bone": "head",
+   "note": "mũ sao vuông dân quân tự vệ: navy garrison cap with folded crown & silver/red DQTV square star emblem",
+   "verts": 221,
+   "tris": 302
   },
   "hat_hard": {
    "bone": "head",
-   "note": "hard hat (worker): clean smooth dome, front peak visor, subtle curved crown ridge",
-   "verts": 397,
-   "tris": 434
+   "note": "hard hat (worker / engineer): sleek yellow ABS safety shell, dark inner harness rim, crown ribs & welded peak visor",
+   "verts": 766,
+   "tris": 822
+  },
+  "hat_fire": {
+   "bone": "head",
+   "note": "mũ cứu hỏa PCCC: crimson protective helmet with central crown crest, reflective stripe, rear neck shield & face visor",
+   "verts": 525,
+   "tris": 590
+  },
+  "hat_chef": {
+   "bone": "head",
+   "note": "mũ bếp trưởng: fitted white headband with softly domed puffy pleated chef toque crown",
+   "verts": 141,
+   "tris": 238
+  },
+  "hat_surgical": {
+   "bone": "head",
+   "note": "mũ phẫu thuật: snug teal medical scrub cap sitting cleanly above brow/nape",
+   "verts": 187,
+   "tris": 250
+  },
+  "hat_sunhat": {
+   "bone": "head",
+   "note": "mũ tai bèo / rộng vành: woven khaki sunhat with dark ribbon band & floppy wide brim",
+   "verts": 241,
+   "tris": 274
+  },
+  "prop_glasses_rect": {
+   "bone": "head",
+   "note": "rectangular slate-gunmetal reading glasses seated over eyes and ears",
+   "verts": 356,
+   "tris": 272
+  },
+  "prop_glasses_round": {
+   "bone": "head",
+   "note": "round tortoise/gold scholarly wire glasses seated over eyes and ears",
+   "verts": 460,
+   "tris": 390
+  },
+  "prop_sunglasses": {
+   "bone": "head",
+   "note": "matte-black Wayfarer sunglasses with glossy dark smoked lenses",
+   "verts": 404,
+   "tris": 296
   },
   "glider": {
    "bone": "spine",

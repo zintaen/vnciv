@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { Group, Vector3 } from "../../../vendor/three/three.module.js";
 import { playerLayer, npcLayer, meleeCurve } from "../pose.js";
 import { resolveCityHubs } from "./hubs3d.js";
-import { createLive } from "../live.js";
+import { createLive, charFor, lookOptsFor, paintsFor } from "../live.js";
+import { FACE_SETS } from "../chars.js";
+import { JOBS } from "../npc/persona.js";
 import { VEH } from "../../street/mix.js";
 import { createSound } from "../sound.js";
 import { KINDS, createVehicle, exit as exitParked, stepLivingVehicle } from "../drive/vehicle.js";
@@ -450,4 +452,138 @@ test("living feature blocks vehicle mounting/prompts during knockdown/ko/getup/r
   assert.equal(S.livingData.mountSeq, null, "ragdoll immediately cancels pending mountSeq");
   assert.equal(getOnCalled, 0, "cancelled mountSeq never calls getOn");
   assert.ok(mv && Number.isFinite(mv.z) && mv.z > 0.5, "ragdoll simulation advances cleanly instead of freezing");
+});
+
+test("living feature syncs player setHatVisible(!vitals.hatOff) on knockdown, getup recovery, and revive, and smoothly aligns mountSeq", () => {
+  const livingFeat = registered("feature").find((f) => f.id === "living");
+  assert.ok(livingFeat);
+  const hatStates = [];
+  let charHatVisible = true;
+  const cand = { kind: "parked", vehKind: "scooter", x: 2, y: 0, item: { id: "sc_1", kind: "scooter", x: 2, y: 0, h: Math.PI * 0.5 } };
+  const S = {
+    px: 0, py: 0, ph: 0, face: 0, myId: "me", near: null,
+    me: {
+      userData: {
+        char: {
+          setHatVisible(vis) { charHatVisible = !!vis; hatStates.push(charHatVisible); },
+        },
+      },
+    },
+    world: { surface: () => 0, walkers: () => [], block: { hit: () => false }, solid: () => false },
+    live: {
+      car: null,
+      parked: [cand.item],
+      nearAgents: [],
+      crowd: null,
+      nearAnyVehicle: () => cand,
+      getOn: () => true,
+      cancelHijack: () => {},
+    },
+    checkNear: () => {},
+    toast: () => {},
+    livingData: {
+      region: "north",
+      world: createSocialWorld({ region: "north" }),
+      vitals: createVitals({ maxHp: 100, maxStamina: 100 }),
+      playerRagdoll: null,
+      settledRagdollRoll: 0,
+      hijackSeq: null,
+      mountSeq: null,
+      activeHijack: null,
+      ridingPeerId: null,
+      activeCarId: null,
+      lastChatterAt: new Map(),
+      npcOverrides: new Map(),
+      activeDynIds: new Set(),
+      umbrellaIds: new Set(),
+      remoteBurns: new Map(),
+      lingeringVehs: new Map(),
+    },
+  };
+
+  // Heavy crash launches hat (hatOff=true) -> worn hat hides cleanly without duplicate hat
+  S.livingData.vitals.state = "knockdown";
+  S.livingData.vitals.hatOff = true;
+  S.livingData.vitals.hatOffMs = 2800;
+  livingFeat.livingMove(S, 0.05);
+  assert.equal(charHatVisible, false, "player worn hat hides immediately while vitals.hatOff is active");
+
+  // Revive / recovery clears hatOff and restores worn hat visibility
+  S.livingData.vitals.hatOff = false;
+  S.livingData.vitals.hatOffMs = 0;
+  S.livingData.vitals.state = "ok";
+  livingFeat.livingMove(S, 0.05);
+  assert.equal(charHatVisible, true, "player worn hat restores once hatOff clears");
+
+  // Scooter mountSeq walks cleanly beside saddle first (no mid-air leg swing) then enters mount_bike & aligns to targetYaw
+  doHijackOrBail(S, cand);
+  assert.ok(S.livingData.mountSeq, "scooter candidate enters smooth mountSeq");
+  assert.equal(S.livingData.mountSeq.isBike, true);
+  assert.ok(Number.isFinite(S.livingData.mountSeq.targetYaw), "mountSeq captures targetYaw for aligned seat slide");
+  const walkMv = livingFeat.livingMove(S, 0.05);
+  assert.equal(S.livingData.activeHijack, null, "approach phase walks cleanly without mid-air leg swing");
+  assert.ok(walkMv.speed > 1.5, "approach phase walks toward bike side anchor");
+  S.livingData.mountSeq.startedAt = Date.now() - Math.round(S.livingData.mountSeq.durMs * 0.60);
+  const legMv = livingFeat.livingMove(S, 0.05);
+  assert.equal(S.livingData.activeHijack?.phase, "mount_bike", "bike mount enters mount_bike phase after approach");
+  assert.equal(legMv.speed, 0);
+});
+
+test("Round 3-v2: charFor, lookOptsFor, and paintsFor distribute across all VN professions & 18 faces/10 face sets", () => {
+  // Backward-compatible single-arg callers
+  assert.equal(charFor({ group: "child" }), "child");
+  assert.equal(charFor({ group: "adult", job: "farmer" }), "farmer");
+
+  const charsSeen = new Set();
+  const facesSeen = new Set();
+  const faceSetsSeen = new Set();
+  const glassesSeen = new Set();
+
+  const provinces = ["HN", "HCM", "HUE", "DNA", "LCA", "GLA", "CTH", "KHO"];
+  const hours = [6.2, 10.5, 19.5];
+  for (let i = 0; i < 1800; i++) {
+    const job = JOBS[i % JOBS.length];
+    const group = job === "pupil" ? "child" : job === "retired" ? "elderly" : "working";
+    const age = group === "child" ? 10 + (i % 4) : group === "elderly" ? 68 + (i % 15) : 20 + (i % 40);
+    const province = provinces[i % provinces.length];
+    const hour = hours[(i >>> 2) % hours.length];
+    const p = { id: `${province}:${i}`, key: `w_${i}`, province, age, group, job, look: ((i + 1) * 2654435761) >>> 0 };
+    const ch = charFor(p, { scene: province.toLowerCase(), province, hour });
+    const lo = lookOptsFor(p, ch);
+    charsSeen.add(ch);
+    facesSeen.add(lo.faceId);
+    faceSetsSeen.add(lo.faceSet);
+    if (lo.glasses) glassesSeen.add(lo.glasses);
+
+    // Gender & age matched checks
+    assert.ok(FACE_SETS.includes(lo.faceSet), `valid faceSet ${lo.faceSet}`);
+    if (ch === "child" || ch === "school_boy") {
+      assert.equal(lo.faceId, "face_ch");
+      assert.equal(lo.faceSet, "child");
+    } else if (ch === "elder" || ch === "elder_f") {
+      assert.equal(lo.faceId, "face_el");
+    } else if (ch === "elder_m") {
+      assert.equal(lo.faceId, "face_el_m");
+    } else if (["woman", "aodai", "office_f", "nurse", "teacher_f", "bank_staff", "pharmacist", "barista_waiter", "sanitation"].includes(ch)) {
+      assert.match(lo.faceId, /^face_f\d+$/, `${ch} uses female faceId, got ${lo.faceId}`);
+    } else if (["man", "office", "csgt", "police", "firefighter", "soldier", "engineer", "tech_dev", "businessman", "shipper", "taxi_driver"].includes(ch)) {
+      assert.match(lo.faceId, /^face_m\d+$/, `${ch} uses male faceId, got ${lo.faceId}`);
+    }
+  }
+
+  assert.ok(charsSeen.size >= 60, `expected broad VN profession diversity (>=60 chars), got ${charsSeen.size}: ${[...charsSeen].sort().join(",")}`);
+  for (const keyProf of ["csgt", "firefighter", "soldier", "militia", "nurse", "pharmacist", "teacher_f", "teacher_m", "univ_student", "businessman", "bank_staff", "engineer", "tech_dev", "shipper", "taxi_driver", "cyclo_driver", "chef", "barista_waiter", "barber_salon", "tour_guide", "mechanic", "electrician", "sanitation", "factory_worker", "artist_photographer", "athlete_jogger"]) {
+    assert.ok(charsSeen.has(keyProf), `charFor reaches new profession ${keyProf}`);
+  }
+  assert.equal(facesSeen.size, 18, `expected all 18 faceIds, got ${facesSeen.size}: ${[...facesSeen].sort().join(",")}`);
+  assert.equal(faceSetsSeen.size, 10, `expected all 10 faceSets, got ${faceSetsSeen.size}`);
+  assert.ok(glassesSeen.has("prop_glasses_rect") && glassesSeen.has("prop_glasses_round") && glassesSeen.has("prop_sunglasses"), "covers all 3 eyewear props");
+
+  // Iconic uniforms stay unmodified by paintsFor while civilians get diverse palettes
+  for (const ic of ["police", "csgt", "firefighter", "soldier", "militia", "nurse", "electrician", "sanitation", "xeom_driver", "shipper", "taxi_driver", "student_aodai", "school_boy", "guard", "monk", "monk_khmer"]) {
+    assert.equal(paintsFor({ look: 12345 }, ic), undefined, `iconic uniform ${ic} preserves default palette`);
+  }
+  const ao1 = paintsFor({ look: 111 }, "aodai");
+  const ao2 = paintsFor({ look: 999999 }, "aodai");
+  assert.ok(Array.isArray(ao1) && ao1.length === 2 && Array.isArray(ao2) && ao2.length === 2);
 });

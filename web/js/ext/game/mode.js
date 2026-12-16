@@ -310,6 +310,7 @@ class Session {
     const kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => { lifeMod = L; lifeVm = vm; return L.kindsFor(C, vm, this.hourMs() ?? Date.now()); }).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, canvas: this.canvas, post: initTier !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: idleTurn, lodTier: initTier, onMapillary: this.onMapillary.bind(this) });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
+    const soft = isSoft || (!gpu && isSoftwareGpu(rendererName(this.world.renderer)));
     this._rekind = lifeMod ? (ms) => { if (this.world && this.C) this.world.setLifeKinds?.(lifeMod.kindsFor(this.C, lifeVm, ms ?? Date.now())); } : null;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { pref: gfxGet(), explicit: explicitGfx, store: store(), prev: this.lastLook, onTier: (q) => { kitA.then((A) => A.setAssetTier?.(q)).catch(() => {}); import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}); this.live?.setQuality?.(q); } }); // (the people follow the tier)
@@ -325,14 +326,14 @@ class Session {
     const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.face = this.yaw;
-    this.live.onWorld(this.world, C);
+    const liveWorldP = this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init(this.lookCode()).then((ok) => {
+    const liveInitP = this.live.init(this.lookCode()).then((ok) => {
       if (ok && S === this && this.C === C) {
         if (!finalFigure(this.me)) this.setLook(this.lookCode());
         const w0 = this.world;
         setTimeout(() => {
-          if (S === this && this.C === C && this.world === w0) {
+          if (S === this && this.C === C && this.world === w0 && !soft && (w0.chain?.() || w0.renderer?.extensions?.has?.("KHR_parallel_shader_compile"))) {
             w0?.compilePending?.(() => new Promise((r) => setTimeout(r, 0)), () => S !== this || this.C !== C, 4);
           }
         }, 60);
@@ -361,6 +362,11 @@ class Session {
     try {
       const isClean = gfxGet() === "plain" || gfxGet() === "clean" || this.world.lodTier === "clean" || this.look?.state?.().tier === "clean";
       import("./world/ktx2.js").then((k) => k.prewarmKtx2?.()).catch(() => {});
+      if (!gpu) {
+        await Promise.race([Promise.all([liveInitP, liveWorldP]).catch(() => {}), new Promise((r) => setTimeout(r, 12000))]);
+        if (S !== this || this.C !== C) return false;
+        this.update(0, performance.now() / 1000);
+      }
       if (!isClean) {
         await this.world.prewarmPbr?.(nextTurn);
         if (S !== this || this.C !== C) return false;
@@ -369,11 +375,20 @@ class Session {
         const ch = this.world.chain?.() || this.world.look?.chain?.();
         if (ch?.compileAsync) {
           await ch.compileAsync(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C);
-        } else if (!gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
+        } else if (!gpu && !soft && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           const { compileSliced } = await import("./post.js");
           await compileSliced(this.world.renderer, this.world.scene, this.world.camera, nextTurn, () => S !== this || this.C !== C, 6);
         } else if (gpu && this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) {
           await this.world.renderer.compileAsync(this.world.scene, this.world.camera);
+        }
+        if (!gpu && S === this && this.C === C && this.world) {
+          // Warm-draw frustum-visible scene + crowd + vehicles + labels before hiding .gm-loading
+          // so post-load frames on software / non-parallel WebGL do not stall the main thread.
+          await nextTurn();
+          if (S === this && this.C === C && this.world) {
+            this.clearTop();
+            this.world.draw(this.camD ?? this.dist);
+          }
         }
       } catch { /* compiled on first draw instead */ }
     } finally { this.entering = false; }

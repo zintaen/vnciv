@@ -103,6 +103,12 @@ function doEatPho(S, stallPos = null, isHub = false) {
   S.toast(t("Hot phở & iced tea: energy restored!"));
 }
 
+function syncPlayerHat(S, d) {
+  S.me?.userData?.char?.setHatVisible?.(!d?.vitals?.hatOff);
+}
+
+const wrapYaw = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
 function doClinicHeal(S) {
   const d = S.livingData;
   if (!d || S.live?.car) return;
@@ -111,6 +117,10 @@ function doClinicHeal(S) {
   d.vitals.stamina = d.vitals.maxStamina;
   d.vitals.dizzyMs = 0;
   d.vitals.sootMs = 0;
+  d.vitals.hatOff = false;
+  d.vitals.hatOffMs = 0;
+  d.vitals.sandalOff = false;
+  syncPlayerHat(S, d);
   recordSocialAction(d.world.reputation, "clinic_heal", now);
   S.sound?.cue?.("eat");
   const h = d.hubs?.hospital;
@@ -162,10 +172,17 @@ function doTailorShop(S) {
       if (!item || !S.save?.char) return;
       const lk = decodeLook(S.lookCode());
       if (item.kind === "outfit" && item.lookOutfit != null) lk.outfit = item.lookOutfit;
-      if (item.kind === "hat" && item.lookHat != null) lk.hat = item.lookHat;
+      if (item.kind === "hat" && item.lookHat != null) {
+        lk.hat = item.lookHat;
+        if (S.livingData?.vitals) {
+          S.livingData.vitals.hatOff = false;
+          S.livingData.vitals.hatOffMs = 0;
+        }
+      }
       const nextCode = encodeLook(lk);
       S.gs.dispatch({ t: "char", char: { ...S.save.char, look: nextCode } });
       S.setLook(nextCode);
+      syncPlayerHat(S, S.livingData);
       S.room?.rehello?.();
       if (S.player) net.auth("profile", { name: S.save.char.name, home: S.save.char.home, look: nextCode });
       S.sound?.cue?.("ui");
@@ -360,6 +377,7 @@ function doBailOut(S, bailOut, causeMsg) {
   const g = S.world.surface(S.px, S.py);
   if (res.hatOff) d.fx?.spawnFling("hat", S.px, g, -S.py, (bailOut?.vx || 3) * 0.5, 4.5, -(bailOut?.vy || 0) * 0.5);
   if (res.sandalOff) d.fx?.spawnFling("sandal", S.px, g, -S.py, -(bailOut?.vy || 2) * 0.4, 3.8, (bailOut?.vx || 2) * 0.4);
+  syncPlayerHat(S, d);
 
   d.playerRagdoll = createRagdollBody({
     x: S.px, y: S.py, z: 0.7,
@@ -461,8 +479,9 @@ export function doHijackOrBail(S, explicitCand = null) {
       sy: cand.y + Math.cos(vh) * sideDist,
       x: cand.x,
       y: cand.y,
+      targetYaw: Math.PI / 2 - vh,
       startedAt: now,
-      durMs: isBike ? 420 : 580,
+      durMs: isBike ? 560 : 760,
     };
     return;
   }
@@ -507,7 +526,7 @@ export function doHijackOrBail(S, explicitCand = null) {
     sx,
     sy,
     startedAt: now,
-    durMs: 820,
+    durMs: 860,
     ejected: false,
   };
   addOffense(d.world.wanted, "CARJACK", now, { x: S.px, y: S.py });
@@ -636,6 +655,7 @@ function onEntered(S) {
       return out;
     });
     attachListeners(S);
+    syncPlayerHat(S, S.livingData);
 }
 
 function onKey(S, k) {
@@ -747,6 +767,7 @@ function onDrive(S, driveEv) {
 function onLivingMove(S, dt) {
     const d = S.livingData;
     if (!d) return undefined;
+    syncPlayerHat(S, d);
     const now = Date.now();
     if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
     if (d.playerRagdoll?.active) {
@@ -762,8 +783,9 @@ function onLivingMove(S, dt) {
     }
     if (d.hijackSeq) {
       const h = d.hijackSeq, el = now - h.startedAt;
-      if (el < 380) {
-        const u = Math.max(0, Math.min(1, el / 380));
+      const pullMs = Math.min(380, Math.round(h.durMs * 0.46));
+      if (el < pullMs) {
+        const u = Math.max(0, Math.min(1, el / Math.max(1, pullMs)));
         d.activeHijack = { phase: h.staged.isBike ? "pull_bike" : "pull_car", t: u };
         const px = h.x0 + (h.sx - h.x0) * u, py = h.y0 + (h.sy - h.y0) * u;
         const yaw = Math.atan2(h.staged.x - px, h.staged.y - py);
@@ -795,13 +817,17 @@ function onLivingMove(S, dt) {
         }
       }
       if (el < h.durMs) {
-        const u = Math.max(0, Math.min(1, (el - 380) / Math.max(1, h.durMs - 380)));
+        const u = Math.max(0, Math.min(1, (el - pullMs) / Math.max(1, h.durMs - pullMs)));
         d.activeHijack = { phase: h.staged.isBike ? "mount_bike" : "enter_car", t: u };
-        const px = h.sx + (h.staged.x - h.sx) * u, py = h.sy + (h.staged.y - h.sy) * u;
-        const yaw = Math.atan2(h.staged.x - px, h.staged.y - py);
+        const slideT = h.staged.isBike ? Math.max(0, (u - 0.15) / 0.85) : Math.max(0, (u - 0.42) / 0.58);
+        const slideSm = slideT * slideT * (3 - 2 * slideT);
+        const px = h.sx + (h.staged.x - h.sx) * slideSm, py = h.sy + (h.staged.y - h.sy) * slideSm;
+        const sideYaw = Math.atan2(h.staged.x - h.sx, h.staged.y - h.sy);
+        const targetYaw = Math.PI / 2 - h.staged.h;
+        const yaw = sideYaw + wrapYaw(targetYaw - sideYaw) * slideSm;
         return { x: px, y: py, yaw, speed: 0 };
       }
-      S.live.completeHijackMount(h.staged, S.me, { living: true, mountFade: h.staged.isBike ? 0.06 : 0.04 });
+      S.live.completeHijackMount(h.staged, S.me, { living: true, mountFade: h.staged.isBike ? 0.14 : 0.16 });
       S.px = h.staged.x; S.py = h.staged.y;
       S.ph = S.face = Math.PI / 2 - h.staged.h;
       d.switchedVehicle = true;
@@ -815,26 +841,28 @@ function onLivingMove(S, dt) {
       const m = d.mountSeq, el = now - m.startedAt;
       if (el < m.durMs) {
         const u = Math.max(0, Math.min(1, el / m.durMs));
-        d.activeHijack = { phase: m.isBike ? "mount_bike" : "enter_car", t: u };
-        let px, py;
-        if (!m.isBike && m.sx != null) {
-          if (u < 0.36) {
-            const p = u / 0.36;
-            px = m.x0 + (m.sx - m.x0) * p;
-            py = m.y0 + (m.sy - m.y0) * p;
-          } else {
-            const p = (u - 0.36) / 0.64;
-            px = m.sx + (m.x - m.sx) * p * 0.65;
-            py = m.sy + (m.y - m.sy) * p * 0.65;
-          }
-        } else {
-          px = m.x0 + (m.x - m.x0) * u * 0.7;
-          py = m.y0 + (m.y - m.y0) * u * 0.7;
+        const sx = m.sx ?? m.x, sy = m.sy ?? m.y;
+        const sideYaw = Math.hypot(m.x - sx, m.y - sy) > 1e-4 ? Math.atan2(m.x - sx, m.y - sy) : Math.atan2(m.x - m.x0, m.y - m.y0);
+        const targetYaw = m.targetYaw ?? (m.item?.h != null ? Math.PI / 2 - m.item.h : sideYaw);
+        const appEnd = m.isBike ? 0.38 : 0.34;
+        if (u < appEnd) {
+          const p = u / appEnd;
+          d.activeHijack = null;
+          const px = m.x0 + (sx - m.x0) * p;
+          const py = m.y0 + (sy - m.y0) * p;
+          const yaw = Math.hypot(sx - m.x0, sy - m.y0) > 0.1 ? Math.atan2(sx - m.x0, sy - m.y0) : sideYaw;
+          return { x: px, y: py, yaw, speed: 2.2 };
         }
-        const yaw = Math.atan2(m.x - px, m.y - py);
-        return { x: px, y: py, yaw, speed: (!m.isBike && u < 0.36) ? 2.2 : 0 };
+        const p = (u - appEnd) / (1 - appEnd);
+        d.activeHijack = { phase: m.isBike ? "mount_bike" : "enter_car", t: p };
+        const slideT = m.isBike ? Math.max(0, (p - 0.18) / 0.82) : Math.max(0, (p - 0.42) / 0.58);
+        const slideSm = slideT * slideT * (3 - 2 * slideT);
+        const px = sx + (m.x - sx) * slideSm;
+        const py = sy + (m.y - sy) * slideSm;
+        const yaw = sideYaw + wrapYaw(targetYaw - sideYaw) * slideSm;
+        return { x: px, y: py, yaw, speed: 0 };
       }
-      S.live.getOn(m.item, S.me, { living: true, mountFade: m.isBike ? 0.06 : 0.04 });
+      S.live.getOn(m.item, S.me, { living: true, mountFade: m.isBike ? 0.14 : 0.16 });
       if (S.live.car) {
         S.px = S.live.car.st.x; S.py = S.live.car.st.y;
         S.ph = S.face = Math.PI / 2 - S.live.car.st.h;
@@ -1019,6 +1047,7 @@ function onFrame(S, dt) {
         const pg0 = S.world.surface(S.px, S.py);
         if (ev.hatOff) d.fx?.spawnFling("hat", S.px, pg0, -S.py, (ev.kx || 2) * 0.4, 4.2, -(ev.ky || 0) * 0.4);
         if (ev.sandalOff) d.fx?.spawnFling("sandal", S.px, pg0, -S.py, -(ev.ky || 2) * 0.4, 3.5, (ev.kx || 2) * 0.4);
+        syncPlayerHat(S, d);
         S.hitStop?.(48);
         S.shake?.(0.24, 280);
         S.sound?.cue?.("bonk");
@@ -1070,6 +1099,7 @@ function onFrame(S, dt) {
         S.checkNear?.(0);
         S.minimap?.banner(ev.banner, "med", 3200);
         S.sound?.cue?.("ambulance");
+        syncPlayerHat(S, d);
         if (S.room) S.room.send(net.netRevive(S.px + (S.cellOff?.[0] || 0), S.py + (S.cellOff?.[1] || 0)));
       } else if (ev.type === "busted") {
         cancelPendingSequences(S, d);
@@ -1125,7 +1155,7 @@ function onFrame(S, dt) {
       const isGetup = npc.vitals.state === "getup";
       const getupT = isGetup ? Math.max(0.01, Math.min(0.99, 1 - (npc.vitals.stateMs || 0) / GETUP_MS)) : 0;
       const hitDt = now - (npc.vitals.lastHitAt || -Infinity);
-      const hitT = !isDown && !isGetup && hitDt >= 0 && hitDt < 380 ? hitDt / 380 : 0;
+      const hitT = !isDown && !isGetup && hitDt >= 0 && hitDt < 450 ? hitDt / 450 : 0;
       const punchT = npc.attack ? Math.max(0.01, Math.min(0.99, (now - npc.attack.startedAt) / Math.max(1, npc.attack.durationMs))) : 0;
       const punchStep = npc.attack?.step ?? 0;
       const spd = npc.actualSpeed ?? 0;
@@ -1151,6 +1181,7 @@ function onFrame(S, dt) {
         getupT,
         ragdollRoll: d.world.ragdolls.get(npc.id)?.roll ?? npc.ragdollRoll ?? 0,
         dizzy: (npc.vitals.dizzyMs || 0) > 0,
+        hatOff: !!npc.vitals.hatOff,
         umbrella: wantUmb,
         lookTarget,
         npcAction,
@@ -1179,7 +1210,7 @@ function onFrame(S, dt) {
           living,
         });
       } else {
-        const activeOverride = npc.vitals.state !== "ok" || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
+        const activeOverride = npc.vitals.state !== "ok" || !!npc.vitals.hatOff || (act && act !== "routine") || !!npc.npcAction || npc.attack || hitT > 0 || getupT > 0 || wantUmb;
         if (activeOverride) {
           d.npcOverrides.set(npc.id, {
             x: npc.x, y: npc.y, z: ragZ, yaw: npc.yaw, speed: spd, clip, priority: true, baton, living,
@@ -1237,7 +1268,8 @@ function onFrame(S, dt) {
       }
     }
     const pHitDt = now - (d.vitals.lastHitAt || -Infinity);
-    const pHitT = (d.vitals.state === "ok" || d.vitals.state === "stagger") && pHitDt >= 0 && pHitDt < 380 ? pHitDt / 380 : 0;
+    const pHitT = (d.vitals.state === "ok" || d.vitals.state === "stagger") && pHitDt >= 0 && pHitDt < 450 ? pHitDt / 450 : 0;
+    syncPlayerHat(S, d);
     const pGetupT = d.vitals.state === "getup" ? Math.max(0.01, Math.min(0.99, 1 - (d.vitals.stateMs || 0) / GETUP_MS)) : 0;
     const dyn = car?.st?.dyn;
     const vehKind = car?.st?.kind || null;
@@ -1434,6 +1466,7 @@ function onHurt(S, m) {
         d.playerRagdoll = createRagdollBody({ x: S.px, y: S.py, z: 0.4, vx: m.kx || 0, vy: m.ky || 0, vz: m.blast ? 4.5 : 2.5 });
       }
       if (!canPlayerMountVehicle(d)) cancelPendingSequences(S, d);
+      syncPlayerHat(S, d);
       S.sound?.cue?.(m.blast ? "explode" : "kick");
     } else {
       const peer = S.peers?.get(m.to);
@@ -1489,6 +1522,7 @@ function onExit(S) {
   d.fx?.dispose();
   S.live?.setNpcOverrides?.(null);
   S.live?.setExtraObstacles?.(null);
+  S.me?.userData?.char?.setHatVisible?.(true);
   S.livingData = null;
   S.livingPose = null;
 }

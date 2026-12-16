@@ -184,51 +184,77 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | Chăm | Ninh Thuận, Bình Thuận; An Giang, Tây Ninh | central_coast, mekong | long áo dài sewn closed (no side slits) over a skirt (white for young, black for married women), headscarf (the woven chest / waist belts and earrings belong to the festival set: not modelled) | `walker_cham_f` (dress = paint A) | [Áo dài Chăm hút hồn du khách](https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html) |
 | Khmer (Nam Bộ) | Sóc Trăng, Trà Vinh, An Giang, Kiên Giang, Bạc Liêu | mekong | everyday dress like the Kinh (dark trousers, light shirt); the sampot is festival / wedding dress | not modelled separately: the everyday characters cover it (monks: another kit) | [Khmer costumes](https://english.vov.vn/en/culture/khmer-costumes-313773.vov) |
 
-## Contents (mirrors chars.json; total 11692 kB)
+## Contents (mirrors chars.json; total 18356 kB)
 
 
 ### Characters
 
 | id | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |
 |---|---|---|---|---|---|---|---|---|
-| `man` | m1 | adult | 1.0674 | 6637 / 1221 / 247 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
-| `woman` | f1 | adult | 0.9946 | 7231 / 1809 / 288 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
-| `aodai` | f1 | adult | 0.9946 | 9635 / 2162 / 361 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
-| `farmer` | m1 | adult | 1.0674 | 9256 / 1944 / 327 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `vendor` | f2 | adult | 0.9555 | 9132 / 1847 / 314 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
-| `office` | m1 | adult | 1.0674 | 7000 / 1409 / 250 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
-| `worker` | m2 | adult | 1.0195 | 10846 / 1815 / 372 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
-| `elder` | el | elderly | 0.9598 | 9283 / 1678 / 320 | bun | — | prop_cane | elderly woman: raw silk áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
-| `farmer_f` | f1 | adult | 0.9946 | 9082 / 2001 / 341 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `office_f` | f1 | adult | 0.9946 | 6726 / 1339 / 260 | long (swappable) | — | — | office worker (woman): long-sleeved silk blouse (paint A) tucked in, belt, wool trousers (paint B), shoes |
-| `rider` | m2 | adult | 1.0195 | 6970 / 1364 / 227 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over trousers (paint B), helmet |
-| `child` | ch | child | 0.8106 | 8367 / 1777 / 248 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
-| `pyjama_f` | f1 | adult | 0.9946 | 7240 / 1806 / 287 | long (swappable) | — | — | woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops |
-| `sunjacket_f` | f1 | adult | 0.9946 | 9297 / 2143 / 317 | shaved (swappable) | — | — | woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals |
-| `shorts_m` | m1 | adult | 1.0674 | 7172 / 1778 / 268 | short (swappable) | — | — | man in a T-shirt (paint A) and knee-length shorts (paint B), flip-flops |
-| `elder_m` | m2 | adult | 1.0195 | 8191 / 1841 / 270 | short | hat_cap | — | older man: linen short-sleeved shirt (paint A) with buttons, dark trousers (paint B), cap, sandals |
-| `winter_m` | m1 | adult | 1.0674 | 7332 / 1467 / 254 | short (swappable) | — | — | man in a padded winter jacket (paint A, quilted) with a stand collar, trousers (paint B), shoes |
-| `hmong_f` | f1 | adult | 0.9946 | 10553 / 2427 / 341 | shaved (swappable) | — | — | H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring |
-| `thai_f` | f1 | adult | 0.9946 | 8651 / 2079 / 295 | shaved (swappable) | — | — | Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals |
-| `dao_f` | f2 | adult | 0.9555 | 9493 / 1921 / 297 | bun | — | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps |
-| `ede_f` | f1 | adult | 0.9946 | 9991 / 2220 / 386 | bun (swappable) | — | — | Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands |
-| `vendor_ganh` | f2 | adult | 0.9555 | 9948 / 1955 / 339 | bun | hat_nonla | prop_ganh | gánh hàng rong vendor: linen áo bà ba (paint A), khăn rằn, black trousers (paint B), nón lá, shoulder pole prop (`prop_ganh`) |
-| `artisan` | m2 | adult | 1.0195 | 7380 / 1382 / 245 | side_part | — | — | craft artisan (nghệ nhân): linen work shirt (paint A), canvas workshop apron, dark trousers (paint B), shoes |
-| `monk` | m1 | adult | 1.0674 | 9377 / 2183 / 317 | shaved (swappable) | — | — | Buddhist monk (sư thầy): shaved head, brown/ochre linen áo tràng tunic (paint A) and long robe skirt (paint B), sandals |
-| `monk_khmer` | m1 | adult | 1.0674 | 8946 / 2293 / 311 | shaved (swappable) | — | — | Khmer Theravada monk (sư Khmer): shaved head, saffron raw-silk draped robe (paint A) and wrap (paint B), sandals |
-| `tay_f` | f1 | adult | 0.9946 | 8021 / 1811 / 281 | bun (swappable) | — | — | Tày woman: indigo áo chàm tunic (paint A), brocade waist sash (paint B), silver neck ring, headwrap, black trousers, shoes |
-| `cham_f` | f1 | adult | 0.9946 | 11523 / 2615 / 429 | long (swappable) | — | — | Chăm woman: long satin tunic (paint A), diagonal brocade sash (paint B), brocade-trimmed ankle skirt, traditional white headwrap, sandals |
-| `elder_f` | el | elderly | 0.9598 | 9487 / 1788 / 329 | bun | — | prop_cane | elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`) |
-| `student_aodai` | f1 | adult | 0.9946 | 9635 / 2162 / 361 | ponytail (swappable) | — | — | female high-school student: white silk áo dài (paint A) with articulated panels (`flap_F`/`flap_B`), white trousers (paint B), ponytail, sandals |
-| `school_boy` | m1 | adult | 1.0674 | 7772 / 1580 / 262 | side_part (swappable) | — | — | school boy: crisp white short-sleeved collared shirt (paint A), navy trousers (paint B), canvas backpack, shoes |
-| `xeom_driver` | m2 | adult | 1.0195 | 8545 / 1565 / 281 | short | hat_helmet | — | ride-hail / xe ôm driver: waterproof windbreaker (paint A), denim trousers (paint B), motorbike helmet, shoes |
-| `hmong_m` | m1 | adult | 1.0674 | 7022 / 1437 / 249 | short (swappable) | — | — | H'Mông man: indigo linen jacket (paint A) with embroidered sleeve bands, wide trousers (paint B), red sash, indigo cap, shoes |
-| `dao_m` | m2 | adult | 1.0195 | 7525 / 1458 / 243 | shaved | — | — | Dao man: long dark indigo linen tunic (paint A) with red collar/placket, black trousers (paint B), indigo headwrap, shoes |
-| `fisherman` | m2 | adult | 1.0195 | 9589 / 1961 / 323 | undercut | hat_nonla | — | fisherman: weathered burlap áo bà ba (paint A), rolled canvas trousers (paint B), khăn rằn, nón lá, sandals |
-| `guard` | m1 | adult | 1.0674 | 6904 / 1386 / 243 | slick_back (swappable) | hat_cap | — | security guard (bảo vệ): collared uniform shirt (paint A), belt, khaki trousers (paint B), cap, shoes |
-| `porter` | m2 | adult | 1.0195 | 8847 / 1491 / 303 | short | — | — | dock/market porter (bốc vác): rugged burlap work shirt (paint A), canvas work trousers (paint B), khăn rằn, boots |
-| `police` | m1 | adult | 1.0674 | 8253 / 1720 / 276 | short (swappable) | hat_police | — | urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, chest badge, belt, trousers, boots, kepi cap |
-| `doctor` | m1 | adult | 1.0674 | 8788 / 1679 / 300 | side_part (swappable) | — | — | bác sĩ 115: white medical coat (paint A), medical scrub trousers (paint B), stethoscope, 115 chest badge, shoes |
+| `man` | m1 | adult | 1.0674 | 8289 / 1226 / 293 | short (swappable) | — | — | man: crisp crew-neck tee (paint A), straight chinos (paint B), sneakers |
+| `woman` | f1 | adult | 0.9946 | 7726 / 1388 / 292 | long (swappable) | — | — | woman: tailored blouse (paint A), straight trousers (paint B), sandals, long hair |
+| `aodai` | f1 | adult | 0.9946 | 9758 / 1488 / 311 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
+| `farmer` | m1 | adult | 1.0674 | 9414 / 1389 / 305 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá |
+| `vendor` | f2 | adult | 0.9555 | 9409 / 1384 / 309 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
+| `office` | m1 | adult | 1.0674 | 8947 / 1334 / 303 | short (swappable) | — | — | office worker: tailored long-sleeved collared shirt (paint A) tucked in, tie, belt, straight trousers (paint B), dress shoes |
+| `worker` | m2 | adult | 1.0195 | 14695 / 1779 / 446 | short | hat_hard | — | construction worker: long work shirt (paint A), hi-vis vest, cargo trousers with knee pads (paint B), boots, hard hat |
+| `elder` | el | elderly | 0.9598 | 9467 / 1403 / 310 | bun | — | prop_cane | elderly woman: raw silk áo bà ba (paint A), wide trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
+| `farmer_f` | f1 | adult | 0.9946 | 9330 / 1453 / 315 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, rolled calf trousers (paint B), sandals, nón lá |
+| `office_f` | f1 | adult | 0.9946 | 7902 / 1310 / 297 | long (swappable) | — | — | office worker (woman): long-sleeved silk blouse (paint A) tucked in, belt, straight wool trousers (paint B), shoes |
+| `rider` | m2 | adult | 1.0195 | 8217 / 1257 / 269 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over straight trousers (paint B), helmet |
+| `child` | ch | child | 0.8106 | 9879 / 1535 / 293 | short | — | — | school child: white collared shirt, navy straight trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
+| `pyjama_f` | f1 | adult | 0.9946 | 7238 / 1390 / 287 | long (swappable) | — | — | woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops |
+| `sunjacket_f` | f1 | adult | 0.9946 | 9291 / 1673 / 298 | shaved (swappable) | — | — | woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals |
+| `shorts_m` | m1 | adult | 1.0674 | 7563 / 1384 / 275 | short (swappable) | — | — | man in a T-shirt (paint A) and tailored knee-length shorts (paint B), sandals |
+| `elder_m` | el_m | adult | 0.9974 | 8604 / 1388 / 282 | short | hat_cap | — | older man: linen short-sleeved shirt (paint A) with buttons, straight trousers (paint B), cap, sandals |
+| `winter_m` | m1 | adult | 1.0674 | 8396 / 1170 / 299 | short (swappable) | — | — | man in a padded winter jacket (paint A, quilted) with a stand collar, straight trousers (paint B), shoes |
+| `hmong_f` | f1 | adult | 0.9946 | 10622 / 2016 / 370 | shaved (swappable) | — | — | H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring |
+| `thai_f` | f1 | adult | 0.9946 | 8684 / 1469 / 309 | shaved (swappable) | — | — | Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals |
+| `dao_f` | f2 | adult | 0.9555 | 9750 / 1622 / 302 | bun | — | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps |
+| `ede_f` | f1 | adult | 0.9946 | 9964 / 1557 / 384 | bun (swappable) | — | — | Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands |
+| `vendor_ganh` | f2 | adult | 0.9555 | 10225 / 1425 / 309 | bun | hat_nonla | prop_ganh | gánh hàng rong vendor: linen áo bà ba (paint A), khăn rằn, black trousers (paint B), nón lá, shoulder pole prop (`prop_ganh`) |
+| `artisan` | m2 | adult | 1.0195 | 9043 / 1394 / 291 | side_part | — | — | craft artisan (nghệ nhân): linen work shirt (paint A), tailored canvas workshop apron with pocket, straight trousers (paint B), boots |
+| `monk` | m1 | adult | 1.0674 | 9356 / 1446 / 340 | shaved (swappable) | — | — | Buddhist monk (sư thầy): shaved head, brown/ochre linen áo tràng tunic (paint A) and long robe skirt (paint B), sandals |
+| `monk_khmer` | m1 | adult | 1.0674 | 8812 / 1833 / 298 | shaved (swappable) | — | — | Khmer Theravada monk (sư Khmer): shaved head, saffron raw-silk draped robe (paint A) and wrap (paint B), sandals |
+| `tay_f` | f1 | adult | 0.9946 | 8096 / 1574 / 288 | bun (swappable) | — | — | Tày woman: indigo áo chàm tunic (paint A), brocade waist sash (paint B), silver neck ring, headwrap, black trousers, shoes |
+| `cham_f` | f1 | adult | 0.9946 | 11607 / 1879 / 396 | long (swappable) | — | — | Chăm woman: long satin tunic (paint A), diagonal brocade sash (paint B), brocade-trimmed ankle skirt, traditional white headwrap, sandals |
+| `elder_f` | el | elderly | 0.9598 | 9723 / 1513 / 319 | bun | — | prop_cane | elderly woman (bà cụ): raw silk áo bà ba (paint A), dark silk trousers (paint B), black headwrap, walking stick (`prop_cane`) |
+| `student_aodai` | f1 | adult | 0.9946 | 9758 / 1488 / 311 | ponytail (swappable) | — | — | female high-school student: white silk áo dài (paint A) with articulated panels (`flap_F`/`flap_B`), white trousers (paint B), ponytail, sandals |
+| `school_boy` | m1 | adult | 1.0674 | 8975 / 1424 / 296 | side_part (swappable) | — | — | school boy: crisp white short-sleeved collared shirt (paint A), navy straight trousers (paint B), canvas backpack, shoes |
+| `xeom_driver` | m2 | adult | 1.0195 | 9801 / 1259 / 318 | short | hat_helmet | — | ride-hail / xe ôm driver: waterproof windbreaker (paint A), straight denim trousers (paint B), motorbike helmet, sneakers |
+| `hmong_m` | m1 | adult | 1.0674 | 7019 / 1374 / 252 | short (swappable) | — | — | H'Mông man: indigo linen jacket (paint A) with embroidered sleeve bands, wide trousers (paint B), red sash, indigo cap, shoes |
+| `dao_m` | m2 | adult | 1.0195 | 7542 / 1293 / 263 | shaved | — | — | Dao man: long dark indigo linen tunic (paint A) with red collar/placket, black trousers (paint B), indigo headwrap, shoes |
+| `fisherman` | m2 | adult | 1.0195 | 9949 / 1419 / 305 | undercut | hat_nonla | — | fisherman: weathered burlap áo bà ba (paint A), rolled calf trousers (paint B), khăn rằn, nón lá, sandals |
+| `guard` | m1 | adult | 1.0674 | 9411 / 1407 / 294 | slick_back (swappable) | hat_cap | — | security guard (bảo vệ): collared uniform shirt (paint A), epaulettes, duty belt, straight khaki trousers (paint B), cap, shoes |
+| `porter` | m2 | adult | 1.0195 | 10135 / 1323 / 298 | short | — | — | dock/market porter (bốc vác): rugged burlap work shirt (paint A), cargo trousers (paint B), khăn rằn, shoulder towel, boots |
+| `police` | m1 | adult | 1.0674 | 10238 / 1446 / 319 | short (swappable) | hat_police | — | urban patrol officer (Công an phường): olive collared uniform shirt, epaulettes, red collar tabs, chest badge, duty belt + holster, straight trousers, boots, kepi cap |
+| `doctor` | m1 | adult | 1.0674 | 13343 / 1379 / 453 | side_part (swappable) | — | — | bác sĩ 115: open white medical lab coat (paint A) over teal V-neck scrubs (paint B), notched lapels, stethoscope, 115 chest badge, straight trousers, shoes |
+| `csgt` | m_ath | adult | 1.1936 | 11410 / 1562 / 322 | short | hat_csgt | — | Cảnh sát giao thông (CSGT): goldenrod K07 shirt & trousers, red rank tabs & epaulettes, reflective green Sam Browne cross-sash, duty belt w/ holster & radio, boots, CSGT kepi |
+| `firefighter` | m_ath | adult | 1.1936 | 14559 / 2031 / 409 | short | hat_fire | — | Lính cứu hỏa PCCC: navy flame-resistant turnout coat & cargo trousers with neon-lime & silver reflective bands, knee pads, utility belt w/ radio & pouches, boots, fire helmet |
+| `soldier` | m_ath | adult | 1.1936 | 11914 / 1515 / 332 | short | hat_military | — | Bộ đội QĐND: olive drab military jacket & cargo trousers, red-yellow collar tabs & epaulettes, star-buckle belt w/ canteen & pouches, combat boots, pith helmet |
+| `militia` | m_slim | adult | 1.0116 | 10817 / 1419 / 315 | short | hat_militia | — | Dân quân tự vệ: navy collared uniform shirt & straight trousers, DQTV shoulder boards, chest crest, duty belt, boots, square-star garrison cap |
+| `nurse` | f_slim | adult | 0.9177 | 9737 / 1248 / 308 | bun | hat_surgical | — | Y tá / Điều dưỡng: sky-blue clinical scrub tunic (paint A) with white collar trim & lanyard, straight scrub trousers (paint B), clean sneakers, surgical cap |
+| `pharmacist` | f_tall | adult | 1.0615 | 13898 / 1322 / 462 | ponytail | — | — | Dược sĩ: crisp white open medical coat (paint A) over teal blouse, notched lapels, lanyard, straight trousers (paint B), glasses, dress shoes |
+| `teacher_f` | f1 | adult | 0.9946 | 9866 / 1520 / 311 | layered_long (swappable) | — | — | Cô giáo: graceful silk áo dài (paint A) with articulated panels, white silk trousers (paint B), sandals, round glasses, lesson folder |
+| `teacher_m` | m2 | adult | 1.0195 | 9671 / 1370 / 299 | side_part | — | — | Thầy giáo: sky-blue collared dress shirt (paint A) tucked in, burgundy tie, belt, straight dark trousers (paint B), glasses, leather folder, dress shoes |
+| `univ_student` | m_slim | adult | 1.0116 | 13113 / 1412 / 423 | undercut | — | — | Sinh viên: open plaid/denim overshirt (paint A) over white tee, lanyard, cargo/straight jeans (paint B), backpack, sneakers, glasses |
+| `businessman` | m_ath | adult | 1.1936 | 13053 / 1548 / 425 | slick_back | — | — | Doanh nhân: tailored open wool suit blazer (paint A) with notched lapels over crisp shirt & silk tie, straight trousers (paint B), briefcase, dress shoes |
+| `engineer` | m1 | adult | 1.0674 | 13057 / 1707 / 419 | short (swappable) | hat_hard | — | Kỹ sư công trường: light-blue collared shirt (paint A), slate engineering pocket vest, straight trousers (paint B), rolled blueprint, boots, hard hat, glasses |
+| `tech_dev` | m_slim | adult | 1.0116 | 13305 / 1412 / 423 | side_part | — | — | Lập trình viên: open casual dark overshirt (paint A) over dark tee, badge lanyard, rolled denim trousers (paint B), backpack, sneakers, glasses |
+| `bank_staff` | f_slim | adult | 0.9177 | 12043 / 1330 / 383 | bun | — | — | Nhân viên ngân hàng: tailored open waistcoat/blazer (paint A) with gold-piped lapels over crisp blouse, lanyard, straight trousers (paint B), dress shoes |
+| `shipper` | m_slim | adult | 1.0116 | 10144 / 1294 / 319 | short | hat_helmet | — | Shipper giao hàng: bright courier windbreaker jacket (paint A) with silver reflective stripe, straight trousers (paint B), insulated thermal delivery box, sneakers, helmet, sunglasses |
+| `taxi_driver` | m2 | adult | 1.0195 | 9171 / 1385 / 289 | slick_back | — | — | Tài xế taxi: crisp collared dress shirt (paint A) with dark tie & chest badge, belt, straight dark wool trousers (paint B), dress shoes |
+| `cyclo_driver` | el_m | adult | 0.9974 | 8658 / 1455 / 281 | short | hat_cap | — | Bác xích lô: faded buttoned cotton shirt (paint A), rolled trousers (paint B), checkered shoulder towel, sandals, olive cap |
+| `chef` | m_heavy | adult | 1.0215 | 10767 / 1388 / 324 | short | hat_chef | — | Đầu bếp: double-breasted white chef tunic (paint A) with mandarin collar, waist bib apron, dark charcoal checked kitchen trousers (paint B), clogs, chef toque |
+| `barista_waiter` | f_slim | adult | 0.9177 | 9684 / 1453 / 308 | ponytail | — | — | Nhân viên pha chế / Phục vụ: crisp collared shirt (paint A), full bib coffee apron with pocket, straight dark trousers (paint B), sneakers |
+| `barber_salon` | m_ath | adult | 1.1936 | 9894 / 1560 / 307 | undercut | — | — | Thợ cắt tóc: fitted black salon tee (paint A), waist apron with scissor holster belt, straight dark jeans (paint B), sneakers |
+| `tour_guide` | f_tall | adult | 1.0615 | 13094 / 1801 / 399 | wavy_mid | hat_sunhat | — | Hướng dẫn viên du lịch: polo shirt (paint A), multi-pocket khaki guide vest, lanyard pass, crossbody satchel, straight trousers (paint B), sneakers, sunhat, sunglasses |
+| `mechanic` | m_heavy | adult | 1.0215 | 14090 / 1502 / 434 | short | hat_cap | — | Thợ sửa xe / Cơ khí: oil-weathered navy work jacket (paint A) over grey tee, cargo trousers with knee pads (paint B), tool belt + wiping rag, boots, cap |
+| `electrician` | m2 | adult | 1.0195 | 10721 / 1483 / 318 | short | hat_hard | — | Thợ điện lực (EVN): bright EVN orange uniform shirt & trousers (paint A / B) with reflective torso & leg bands, tool pouch belt, insulated boots, hard hat |
+| `sanitation` | f2 | adult | 0.9555 | 14203 / 2064 / 415 | bun | hat_nonla | — | Công nhân vệ sinh môi trường: emerald uniform shirt & trousers (paint A / B) with bright lime safety vest, protective face mask, boots, nón lá |
+| `factory_worker` | f2 | adult | 0.9555 | 10160 / 1309 / 326 | ponytail | hat_cap | — | Công nhân khu công nghiệp: sky-blue zip work jacket (paint A) with white collar & lanyard pass, dark straight trousers (paint B), sneakers, cap |
+| `artist_photographer` | m_slim | adult | 1.0116 | 13442 / 1790 / 389 | curly | hat_sunhat | — | Nhiếp ảnh gia: oatmeal shirt (paint A), olive field vest with 4 pockets, 3D DSLR camera on neck strap, camera satchel, straight trousers (paint B), sneakers, sunhat, round glasses |
+| `athlete_jogger` | f_tall | adult | 1.0615 | 9079 / 1301 / 296 | ponytail | hat_cap | — | Người chạy bộ: breathable athletic tech tee (paint A), running shorts (paint B), white-soled sneakers, sports cap |
 
 ### Clips
 
@@ -281,74 +307,89 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 
 | id | body | style | tris |
 |---|---|---|---|
-| `hair_short_m1` | m1 | short | 500 |
-| `hair_long_m1` | m1 | long | 619 |
-| `hair_bun_m1` | m1 | bun | 583 |
-| `hair_curly_m1` | m1 | curly | 500 |
+| `hair_short_m1` | m1 | short | 758 |
+| `hair_long_m1` | m1 | long | 822 |
+| `hair_bun_m1` | m1 | bun | 810 |
+| `hair_curly_m1` | m1 | curly | 848 |
 | `hair_shaved_m1` | m1 | shaved | 368 |
-| `hair_bob_m1` | m1 | bob | 892 |
-| `hair_ponytail_m1` | m1 | ponytail | 524 |
-| `hair_twin_braids_m1` | m1 | twin_braids | 840 |
-| `hair_topknot_m1` | m1 | topknot | 562 |
-| `hair_undercut_m1` | m1 | undercut | 500 |
-| `hair_side_part_m1` | m1 | side_part | 500 |
-| `hair_layered_long_m1` | m1 | layered_long | 619 |
-| `hair_pixie_m1` | m1 | pixie | 500 |
-| `hair_slick_back_m1` | m1 | slick_back | 490 |
-| `hair_bangs_long_m1` | m1 | bangs_long | 619 |
-| `hair_wavy_mid_m1` | m1 | wavy_mid | 892 |
-| `hair_short_f1` | f1 | short | 863 |
-| `hair_long_f1` | f1 | long | 923 |
-| `hair_bun_f1` | f1 | bun | 962 |
-| `hair_curly_f1` | f1 | curly | 863 |
+| `hair_bob_m1` | m1 | bob | 1023 |
+| `hair_ponytail_m1` | m1 | ponytail | 784 |
+| `hair_twin_braids_m1` | m1 | twin_braids | 1062 |
+| `hair_topknot_m1` | m1 | topknot | 810 |
+| `hair_undercut_m1` | m1 | undercut | 552 |
+| `hair_side_part_m1` | m1 | side_part | 744 |
+| `hair_layered_long_m1` | m1 | layered_long | 822 |
+| `hair_pixie_m1` | m1 | pixie | 592 |
+| `hair_slick_back_m1` | m1 | slick_back | 596 |
+| `hair_bangs_long_m1` | m1 | bangs_long | 1014 |
+| `hair_wavy_mid_m1` | m1 | wavy_mid | 1090 |
+| `hair_short_f1` | f1 | short | 1082 |
+| `hair_long_f1` | f1 | long | 1104 |
+| `hair_bun_f1` | f1 | bun | 1134 |
+| `hair_curly_f1` | f1 | curly | 1172 |
 | `hair_shaved_f1` | f1 | shaved | 398 |
-| `hair_bob_f1` | f1 | bob | 923 |
-| `hair_ponytail_f1` | f1 | ponytail | 893 |
-| `hair_twin_braids_f1` | f1 | twin_braids | 893 |
-| `hair_topknot_f1` | f1 | topknot | 941 |
-| `hair_undercut_f1` | f1 | undercut | 863 |
-| `hair_side_part_f1` | f1 | side_part | 863 |
-| `hair_layered_long_f1` | f1 | layered_long | 923 |
-| `hair_pixie_f1` | f1 | pixie | 863 |
-| `hair_slick_back_f1` | f1 | slick_back | 847 |
-| `hair_bangs_long_f1` | f1 | bangs_long | 923 |
-| `hair_wavy_mid_f1` | f1 | wavy_mid | 923 |
-| `cards_short_ch` | ch | short | 6680 |
-| `cards_bun_el` | el | bun | 10676 |
-| `cards_bangs_long_f1` | f1 | bangs_long | 11452 |
-| `cards_bob_f1` | f1 | bob | 11452 |
-| `cards_bun_f1` | f1 | bun | 8596 |
-| `cards_curly_f1` | f1 | curly | 8200 |
-| `cards_layered_long_f1` | f1 | layered_long | 11452 |
-| `cards_long_f1` | f1 | long | 11452 |
-| `cards_pixie_f1` | f1 | pixie | 8220 |
-| `cards_ponytail_f1` | f1 | ponytail | 9840 |
-| `cards_short_f1` | f1 | short | 8220 |
-| `cards_side_part_f1` | f1 | side_part | 8200 |
-| `cards_slick_back_f1` | f1 | slick_back | 7536 |
-| `cards_topknot_f1` | f1 | topknot | 8276 |
-| `cards_twin_braids_f1` | f1 | twin_braids | 9840 |
-| `cards_undercut_f1` | f1 | undercut | 8199 |
-| `cards_wavy_mid_f1` | f1 | wavy_mid | 11452 |
-| `cards_bun_f2` | f2 | bun | 10612 |
-| `cards_bangs_long_m1` | m1 | bangs_long | 9016 |
-| `cards_bob_m1` | m1 | bob | 11060 |
-| `cards_bun_m1` | m1 | bun | 7272 |
-| `cards_curly_m1` | m1 | curly | 6320 |
-| `cards_layered_long_m1` | m1 | layered_long | 9016 |
-| `cards_long_m1` | m1 | long | 9016 |
-| `cards_pixie_m1` | m1 | pixie | 6320 |
-| `cards_ponytail_m1` | m1 | ponytail | 7584 |
-| `cards_short_m1` | m1 | short | 6320 |
-| `cards_side_part_m1` | m1 | side_part | 6320 |
-| `cards_slick_back_m1` | m1 | slick_back | 6119 |
-| `cards_topknot_m1` | m1 | topknot | 6808 |
-| `cards_twin_braids_m1` | m1 | twin_braids | 8976 |
-| `cards_undercut_m1` | m1 | undercut | 6318 |
-| `cards_wavy_mid_m1` | m1 | wavy_mid | 11060 |
-| `cards_short_m2` | m2 | short | 7620 |
-| `cards_side_part_m2` | m2 | side_part | 7620 |
-| `cards_undercut_m2` | m2 | undercut | 7620 |
+| `hair_bob_f1` | f1 | bob | 1037 |
+| `hair_ponytail_f1` | f1 | ponytail | 1108 |
+| `hair_twin_braids_f1` | f1 | twin_braids | 1120 |
+| `hair_topknot_f1` | f1 | topknot | 1134 |
+| `hair_undercut_f1` | f1 | undercut | 876 |
+| `hair_side_part_f1` | f1 | side_part | 1068 |
+| `hair_layered_long_f1` | f1 | layered_long | 1104 |
+| `hair_pixie_f1` | f1 | pixie | 916 |
+| `hair_slick_back_f1` | f1 | slick_back | 920 |
+| `hair_bangs_long_f1` | f1 | bangs_long | 1296 |
+| `hair_wavy_mid_f1` | f1 | wavy_mid | 1103 |
+| `cards_short_ch` | ch | short | 7059 |
+| `cards_bun_el` | el | bun | 10836 |
+| `cards_short_el_m` | el_m | short | 7899 |
+| `cards_bangs_long_f1` | f1 | bangs_long | 11969 |
+| `cards_bob_f1` | f1 | bob | 12012 |
+| `cards_bun_f1` | f1 | bun | 9084 |
+| `cards_curly_f1` | f1 | curly | 8560 |
+| `cards_layered_long_f1` | f1 | layered_long | 12012 |
+| `cards_long_f1` | f1 | long | 12012 |
+| `cards_pixie_f1` | f1 | pixie | 8580 |
+| `cards_ponytail_f1` | f1 | ponytail | 10296 |
+| `cards_short_f1` | f1 | short | 8578 |
+| `cards_side_part_f1` | f1 | side_part | 8560 |
+| `cards_slick_back_f1` | f1 | slick_back | 8080 |
+| `cards_topknot_f1` | f1 | topknot | 8780 |
+| `cards_twin_braids_f1` | f1 | twin_braids | 10296 |
+| `cards_undercut_f1` | f1 | undercut | 8557 |
+| `cards_wavy_mid_f1` | f1 | wavy_mid | 12012 |
+| `cards_bun_f2` | f2 | bun | 11230 |
+| `cards_ponytail_f2` | f2 | ponytail | 11736 |
+| `cards_bun_f_slim` | f_slim | bun | 8896 |
+| `cards_ponytail_f_slim` | f_slim | ponytail | 9528 |
+| `cards_ponytail_f_tall` | f_tall | ponytail | 9912 |
+| `cards_wavy_mid_f_tall` | f_tall | wavy_mid | 11563 |
+| `cards_bangs_long_m1` | m1 | bangs_long | 9480 |
+| `cards_bob_m1` | m1 | bob | 11395 |
+| `cards_bun_m1` | m1 | bun | 7396 |
+| `cards_curly_m1` | m1 | curly | 6819 |
+| `cards_layered_long_m1` | m1 | layered_long | 9518 |
+| `cards_long_m1` | m1 | long | 9518 |
+| `cards_pixie_m1` | m1 | pixie | 6820 |
+| `cards_ponytail_m1` | m1 | ponytail | 8184 |
+| `cards_short_m1` | m1 | short | 6819 |
+| `cards_side_part_m1` | m1 | side_part | 6818 |
+| `cards_slick_back_m1` | m1 | slick_back | 6420 |
+| `cards_topknot_m1` | m1 | topknot | 7140 |
+| `cards_twin_braids_m1` | m1 | twin_braids | 9384 |
+| `cards_undercut_m1` | m1 | undercut | 6816 |
+| `cards_wavy_mid_m1` | m1 | wavy_mid | 11391 |
+| `cards_short_m2` | m2 | short | 8040 |
+| `cards_side_part_m2` | m2 | side_part | 8039 |
+| `cards_slick_back_m2` | m2 | slick_back | 7940 |
+| `cards_undercut_m2` | m2 | undercut | 8037 |
+| `cards_short_m_ath` | m_ath | short | 6699 |
+| `cards_slick_back_m_ath` | m_ath | slick_back | 6322 |
+| `cards_undercut_m_ath` | m_ath | undercut | 6696 |
+| `cards_short_m_heavy` | m_heavy | short | 7800 |
+| `cards_curly_m_slim` | m_slim | curly | 6658 |
+| `cards_short_m_slim` | m_slim | short | 6660 |
+| `cards_side_part_m_slim` | m_slim | side_part | 6660 |
+| `cards_undercut_m_slim` | m_slim | undercut | 6658 |
 
 ### Props
 
@@ -357,10 +398,20 @@ festival or wedding sets unless the source gives only those). Used by the role-p
 | `prop_cane` | hand_R | 52 | walking stick held in the right hand; its tip touches the ground when the wrist is 0.875 m up |
 | `prop_hoe` | hand_R | 76 | cuốc (hoe): the handle runs along the hand's +z, the blade hangs at its end |
 | `prop_ganh` | spine | 984 | đòn gánh: a bamboo pole on the right shoulder with two baskets of fruit |
-| `hat_nonla` | head | 1032 | nón lá: smooth conical palm-leaf hat with rolled bamboo rim, leaf ribs, holding rings, and chin ribbon |
-| `hat_helmet` | head | 266 | mũ bảo hiểm: half-shell motorbike helmet with a curved fitted peak visor and chin strap |
-| `hat_cap` | head | 210 | cap with a peak |
-| `prop_baton` | hand_R | 196 | black rubberized police patrol baton held forward in the right hand |
-| `hat_police` | head | 614 | mũ kê-pi công an: olive crown, red cap band, gold chin cord, star emblem, black curved peak visor |
-| `hat_hard` | head | 434 | hard hat (worker): clean smooth dome, front peak visor, subtle curved crown ridge |
+| `hat_nonla` | head | 884 | nón lá: refined conical palm-leaf hat with inner bamboo headband, leaf ribs, holding rings, and curved chin ribbon |
+| `hat_helmet` | head | 808 | mũ bảo hiểm nửa đầu: compact ABS half-shell motorbike helmet with inner liner, welded peak visor, vents & chin strap |
+| `hat_helmet_34` | head | 712 | mũ bảo hiểm 3/4: wraparound open-face motorbike helmet with temple ear pads & curved cylindrical brow shield |
+| `hat_cap` | head | 444 | snug baseball cap with anatomical elliptical crown & welded curved peak visor |
+| `hat_police` | head | 708 | mũ kê-pi công an: tailored olive crown, red cap band, gold piping & chin cord, star wreath emblem, glossy black peak visor |
+| `hat_csgt` | head | 708 | mũ kê-pi CSGT: warm goldenrod/tan crown, red cap band, gold piping & chin cord, star wreath emblem, glossy black peak visor |
+| `hat_military` | head | 508 | mũ cối QĐND: classic olive-drab rounded pith helmet with wraparound brim, leather chin strap, crown rivet, and QĐND red-gold star |
+| `hat_militia` | head | 302 | mũ sao vuông dân quân tự vệ: navy garrison cap with folded crown & silver/red DQTV square star emblem |
+| `hat_hard` | head | 822 | hard hat (worker / engineer): sleek yellow ABS safety shell, dark inner harness rim, crown ribs & welded peak visor |
+| `hat_fire` | head | 590 | mũ cứu hỏa PCCC: crimson protective helmet with central crown crest, reflective stripe, rear neck shield & face visor |
+| `hat_chef` | head | 238 | mũ bếp trưởng: fitted white headband with softly domed puffy pleated chef toque crown |
+| `hat_surgical` | head | 250 | mũ phẫu thuật: snug teal medical scrub cap sitting cleanly above brow/nape |
+| `hat_sunhat` | head | 274 | mũ tai bèo / rộng vành: woven khaki sunhat with dark ribbon band & floppy wide brim |
+| `prop_glasses_rect` | head | 272 | rectangular slate-gunmetal reading glasses seated over eyes and ears |
+| `prop_glasses_round` | head | 390 | round tortoise/gold scholarly wire glasses seated over eyes and ears |
+| `prop_sunglasses` | head | 296 | matte-black Wayfarer sunglasses with glossy dark smoked lenses |
 | `glider` | spine | 474 | fun mode's glider (people-fun): a kite-wing in the colours of the national flag (red, one large yellow five-pointed star on top and under it, its point forward) on bamboo ribs, arched over the head on four cords to a bamboo bar held in both hands |

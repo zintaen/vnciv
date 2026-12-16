@@ -11,7 +11,8 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, hasChar, charSpec, hasProp, isCharsLoaded } from "./chars.js";
+import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
 import * as heads from "./world/heads.js";
@@ -55,36 +56,378 @@ export const ROLL_FADE = 0.06;
 export const STOP = { phase: [0.125, 0], fast: 7, tau: [0.06, 0.09], k: 1 };
 /** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
  *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN (RUN_FUN with fun mode on). */
-export const paceOf = (id, fun = false) => (id === "elder" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
-const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
+export const paceOf = (id, fun = false) => (id === "elder" || id === "elder_f" ? [1.6, 1.6] : [WALK, fun ? RUN_FUN : RUN]);
 const PARKED_PAINTS = ["#f5f4ef", "#c4cbd3", "#1d2026", "#4c5159", "#8e1f24", "#284b7a", "#2f7f8f", "#1d7f46", "#d4a238", "#9a2e22"];
 const BODY_L = 1.7; // m: the ridden bicycle's length (the catalog's xe đạp), nose to tail
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
-/** The rigged figure for a persona (a stated drawing rule: age group, then job; the rest by its look seed). */
-export function charFor(p) {
-  if (!p) return "man";
-  if (p.group === "child") return p.look % 3 === 0 ? "school_boy" : "child";
-  if (p.group === "elderly") return p.look % 2 ? "elder_m" : "elder";
-  const f = p.look % 2; // (the look seed, not a persona attribute)
-  const j = {
-    farmer: f ? "farmer_f" : "farmer",
-    fisher: f ? "farmer_f" : "fisherman",
-    trader: f ? "vendor_ganh" : "vendor",
-    office: f ? "office_f" : "office",
-    teacher: f ? "office_f" : "office",
-    doctor: "doctor",
-    factory: f ? "worker" : "guard",
-    worker: p.look % 3 === 0 ? "porter" : "worker",
-  }[p.job];
-  return j || (p.look % 7 === 0 ? (f ? "student_aodai" : "aodai") : f ? "woman" : "man");
+const CHAR_FALLBACK = {
+  csgt: "police",
+  firefighter: "worker",
+  soldier: "police",
+  militia: "guard",
+  nurse: "doctor",
+  pharmacist: "doctor",
+  teacher_f: "office_f",
+  teacher_m: "office",
+  univ_student: "man",
+  businessman: "office",
+  engineer: "worker",
+  tech_dev: "office",
+  bank_staff: "office_f",
+  shipper: "xeom_driver",
+  taxi_driver: "man",
+  cyclo_driver: "rider",
+  chef: "worker",
+  barista_waiter: "woman",
+  barber_salon: "woman",
+  tour_guide: "man",
+  mechanic: "worker",
+  electrician: "worker",
+  sanitation: "worker",
+  factory_worker: "woman",
+  artist_photographer: "man",
+  athlete_jogger: "woman",
+};
+const ALL_CHARS = new Set([
+  "man", "woman", "aodai", "farmer", "vendor", "office", "worker", "elder", "farmer_f", "office_f",
+  "rider", "child", "pyjama_f", "sunjacket_f", "shorts_m", "elder_m", "winter_m", "hmong_f", "thai_f", "dao_f",
+  "ede_f", "vendor_ganh", "artisan", "monk", "monk_khmer", "tay_f", "cham_f", "elder_f", "student_aodai", "school_boy",
+  "xeom_driver", "hmong_m", "dao_m", "fisherman", "guard", "porter", "police", "doctor",
+  ...Object.keys(CHAR_FALLBACK),
+]);
+const DIRECT_EXPLICIT_CHARS = new Set([...ALL_CHARS].filter((id) => !["farmer", "office", "worker", "doctor"].includes(id)));
+
+const resolveChar = (id, fb = "man") => {
+  if (!isCharsLoaded()) return id;
+  if (hasChar(id)) return id;
+  const f1 = CHAR_FALLBACK[id];
+  if (f1 && hasChar(f1)) return f1;
+  if (fb && hasChar(fb)) return fb;
+  return hasChar("man") ? "man" : id;
+};
+const resolveProp = (id, fb = null) => (!id ? null : (!isCharsLoaded() || hasProp(id)) ? id : fb);
+
+const NORTH_HIGHLAND = new Set(["CBA", "DBI", "LCH", "LSO", "LCA", "SLA", "TQU", "TNG"]);
+const CENTRAL_HIGHLAND = new Set(["GLA", "DLA", "LDO"]);
+const CHAM_PROVINCES = new Set(["KHO", "LDO", "AGI"]);
+const MEKONG_KHMER = new Set(["CTH", "AGI", "VLO", "CMA", "DTH"]);
+const NORTH_WINTER = new Set(["HN", "HPH", "BNI", "HYE", "NBI", "QNI", "THO", "NAN", "HTI", "PTH", "CBA", "DBI", "LCH", "LSO", "LCA", "SLA", "TQU", "TNG", "LDO"]);
+const COASTAL_PROVINCES = new Set(["HPH", "QNI", "DNA", "HUE", "QNG", "KHO", "HCM", "CMA", "AGI", "VLO", "THO", "NAN", "HTI", "QTR"]);
+const TOURIST_SCENES = new Set(["hn", "hcm", "hue", "dn", "hoi-an", "da-lat", "nha-trang", "sa-pa", "ha-long", "phu-quoc", "ninh-binh", "vung-tau", "quy-nhon", "phan-thiet"]);
+
+const hashMix = (seed, salt = 0) => {
+  let x = ((seed | 0) ^ (salt | 0)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+};
+const pickWeighted = (r, pairs) => {
+  let tot = 0;
+  for (let i = 0; i < pairs.length; i++) tot += pairs[i][1];
+  if (tot <= 0) return pairs[0][0];
+  let x = (r % 10000) / 10000 * tot;
+  for (let i = 0; i < pairs.length; i++) {
+    x -= pairs[i][1];
+    if (x < 0) return pairs[i][0];
+  }
+  return pairs[pairs.length - 1][0];
+};
+
+/** The rigged figure for a persona across all 64 VN professions (backward-compatible single-arg `charFor(p)` or `charFor(p, ctx)`). */
+export function charFor(p, ctx = {}) {
+  if (!p) return resolveChar("man");
+  const rawJob = p.job;
+  if (rawJob && DIRECT_EXPLICIT_CHARS.has(rawJob)) return resolveChar(rawJob);
+
+  const hasSeed = p.look != null && Number.isFinite(p.look);
+  const prov = ctx?.province || p.province || "";
+  const scene = String(ctx?.scene || "").toLowerCase();
+  const hour = Number.isFinite(ctx?.hour) ? ((ctx.hour % 24) + 24) % 24 : 10;
+  const early = hour >= 5 && hour < 7.5;
+  const workDay = hour >= 7.5 && hour < 17.5;
+  const evening = hour >= 17.5 || hour < 5;
+
+  if (p.group === "child" || (Number.isFinite(p.age) && p.age < 15)) {
+    if (!hasSeed) return resolveChar("child");
+    const h = hashMix(p.look, 101);
+    const pool = [["child", 50], ["school_boy", 36]];
+    if (!Number.isFinite(p.age) || p.age >= 12) pool.push(["student_aodai", 14]);
+    return resolveChar(pickWeighted(h, pool), "child");
+  }
+  if (p.group === "elderly" || (Number.isFinite(p.age) && p.age >= 65)) {
+    if (!hasSeed) return resolveChar("elder");
+    const h = hashMix(p.look, 203);
+    const pool = [
+      ["elder", early ? 32 : 28],
+      ["elder_m", early ? 34 : 30],
+      ["elder_f", early ? 28 : 26],
+      ["artisan", 7],
+      ["monk", MEKONG_KHMER.has(prov) ? 4 : 7],
+    ];
+    if (MEKONG_KHMER.has(prov)) pool.push(["monk_khmer", 6]);
+    else pool.push(["monk_khmer", 2]);
+    return resolveChar(pickWeighted(h, pool), "elder");
+  }
+
+  if (!hasSeed) {
+    const def = {
+      pupil: "child",
+      student: "univ_student",
+      homemaker: "woman",
+      retired: "elder",
+      factory: "factory_worker",
+      office: "office",
+      trader: "vendor",
+      teacher: "teacher_f",
+      doctor: "doctor",
+      fisher: "fisherman",
+      farmer: "farmer",
+      worker: "worker",
+    }[rawJob];
+    return resolveChar(def || "man");
+  }
+
+  const h = hashMix(p.look, 307);
+  const f = (h & 1) === 1;
+  const tourist = TOURIST_SCENES.has(scene) ? 1.8 : 1.0;
+
+  if (rawJob === "pupil") {
+    return resolveChar(pickWeighted(h, [["child", 45], ["school_boy", 40], ["student_aodai", 15]]), "child");
+  }
+  if (rawJob === "student") {
+    return resolveChar(pickWeighted(h, [
+      ["univ_student", 28],
+      ["student_aodai", workDay ? 22 : 12],
+      ["school_boy", workDay ? 12 : 6],
+      ["tech_dev", 10],
+      ["barista_waiter", evening ? 14 : 8],
+      ["shipper", 8],
+      ["athlete_jogger", early || evening ? 16 : 6],
+      ["artist_photographer", 6],
+    ]), "office");
+  }
+  if (rawJob === "office") {
+    return resolveChar(pickWeighted(h, [
+      ["office", 20],
+      ["office_f", 20],
+      ["businessman", 13],
+      ["bank_staff", 12],
+      ["tech_dev", 14],
+      ["artist_photographer", 6],
+      ["aodai", 5],
+      ["athlete_jogger", early || evening ? 12 : 4],
+      ["csgt", workDay ? 4 : 2],
+      ["police", 3],
+    ]), f ? "office_f" : "office");
+  }
+  if (rawJob === "teacher") {
+    return resolveChar(pickWeighted(h, [
+      ["teacher_f", 42],
+      ["teacher_m", 32],
+      ["office_f", 10],
+      ["office", 8],
+      ["aodai", 8],
+    ]), f ? "office_f" : "office");
+  }
+  if (rawJob === "doctor") {
+    return resolveChar(pickWeighted(h, [
+      ["doctor", 36],
+      ["nurse", 42],
+      ["pharmacist", 22],
+    ]), "doctor");
+  }
+  if (rawJob === "factory") {
+    return resolveChar(pickWeighted(h, [
+      ["factory_worker", 34],
+      ["worker", 20],
+      ["mechanic", 12],
+      ["electrician", 10],
+      ["porter", 10],
+      ["guard", 6],
+      ["sanitation", early ? 10 : 4],
+      ["shipper", 6],
+      ["militia", 3],
+    ]), "worker");
+  }
+  if (rawJob === "worker") {
+    return resolveChar(pickWeighted(h, [
+      ["worker", 12],
+      ["engineer", workDay ? 10 : 5],
+      ["electrician", workDay ? 8 : 4],
+      ["mechanic", 8],
+      ["porter", 7],
+      ["xeom_driver", 11],
+      ["shipper", 10],
+      ["taxi_driver", 7],
+      ["cyclo_driver", Math.round(5 * tourist)],
+      ["sanitation", early ? 14 : evening ? 8 : 5],
+      ["guard", 6],
+      ["police", 5],
+      ["csgt", workDay ? 6 : 3],
+      ["firefighter", 6],
+      ["soldier", 6],
+      ["militia", 6],
+      ["rider", 6],
+      ["shorts_m", evening ? 6 : 3],
+    ]), "worker");
+  }
+  if (rawJob === "trader") {
+    return resolveChar(pickWeighted(h, [
+      ["vendor", early ? 20 : 15],
+      ["vendor_ganh", early ? 18 : 13],
+      ["barista_waiter", early || evening ? 16 : 11],
+      ["chef", 11],
+      ["barber_salon", 9],
+      ["tour_guide", Math.round(9 * tourist)],
+      ["artisan", 7],
+      ["sunjacket_f", 9],
+      ["woman", 8],
+      ["man", 6],
+      ["aodai", 4],
+    ]), f ? "vendor_ganh" : "vendor");
+  }
+  if (rawJob === "homemaker") {
+    return resolveChar(pickWeighted(h, [
+      ["woman", 18],
+      ["man", 14],
+      ["pyjama_f", early || evening ? 14 : 9],
+      ["sunjacket_f", workDay ? 14 : 8],
+      ["shorts_m", evening || early ? 12 : 7],
+      ["winter_m", NORTH_WINTER.has(prov) ? 10 : 4],
+      ["aodai", 8],
+      ["athlete_jogger", early ? 18 : evening ? 12 : 5],
+      ["barista_waiter", 7],
+      ["chef", 6],
+      ["barber_salon", 6],
+      ["rider", 7],
+    ]), f ? "woman" : "man");
+  }
+  if (rawJob === "farmer") {
+    const highN = NORTH_HIGHLAND.has(prov);
+    const highC = CENTRAL_HIGHLAND.has(prov);
+    const cham = CHAM_PROVINCES.has(prov);
+    return resolveChar(pickWeighted(h, [
+      ["farmer", highN || highC ? 22 : 34],
+      ["farmer_f", highN || highC ? 22 : 34],
+      ["artisan", 9],
+      ["sunjacket_f", 9],
+      ["hmong_f", highN ? 9 : 2],
+      ["hmong_m", highN ? 7 : 2],
+      ["dao_f", highN ? 7 : 1],
+      ["dao_m", highN ? 6 : 1],
+      ["tay_f", highN ? 8 : 2],
+      ["thai_f", highN ? 7 : 2],
+      ["ede_f", highC ? 16 : 2],
+      ["cham_f", cham ? 14 : 2],
+    ]), f ? "farmer_f" : "farmer");
+  }
+  if (rawJob === "fisher") {
+    const c = COASTAL_PROVINCES.has(prov) ? 1.4 : 1.0;
+    return resolveChar(pickWeighted(h, [
+      ["fisherman", Math.round(44 * c)],
+      ["farmer_f", 22],
+      ["farmer", 14],
+      ["porter", 12],
+      ["chef", 8],
+    ]), "fisherman");
+  }
+  if (rawJob === "retired") {
+    return resolveChar(pickWeighted(h, [
+      ["elder", 28],
+      ["elder_m", 30],
+      ["elder_f", 26],
+      ["monk", 8],
+      ["monk_khmer", MEKONG_KHMER.has(prov) ? 6 : 2],
+      ["artisan", 6],
+    ]), "elder");
+  }
+
+  return resolveChar(pickWeighted(h, [
+    ["man", 16], ["woman", 16], ["office", 8], ["office_f", 8], ["rider", 8],
+    ["aodai", 6], ["student_aodai", 4], ["univ_student", 6], ["barista_waiter", 6],
+    ["shipper", 6], ["xeom_driver", 6], ["tour_guide", 4], ["athlete_jogger", 6],
+  ]), f ? "woman" : "man");
 }
+
+const ICONIC_UNIFORMS = new Set([
+  "police", "csgt", "firefighter", "soldier", "militia", "guard",
+  "nurse", "pharmacist", "electrician", "sanitation", "xeom_driver",
+  "shipper", "taxi_driver", "chef", "student_aodai", "school_boy",
+  "monk", "monk_khmer", "hmong_f", "hmong_m", "thai_f", "dao_f",
+  "dao_m", "ede_f", "tay_f", "cham_f",
+]);
+const AODAI_PAIRS = [
+  ["#c23b4e", "#f7f3ea"],
+  ["#6cb8b0", "#f7f3ea"],
+  ["#f5f0e6", "#f3ede2"],
+  ["#d97c93", "#f7f3ea"],
+  ["#2d6b8e", "#f3ede2"],
+];
+const OFFICE_PAIRS = [
+  ["#f3f1ec", "#24242a"],
+  ["#d7e4ef", "#2f3a4f"],
+  ["#e3eaf2", "#343942"],
+  ["#262d38", "#24242a"],
+];
+const CASUAL_PAIRS = [
+  ["#3e434c", "#2f3a4f"],
+  ["#5a6b5c", "#24242a"],
+  ["#3f7cc0", "#3b4f74"],
+  ["#d9667a", "#2f3a4f"],
+  ["#e6b422", "#24242a"],
+];
+const WORK_PAIRS = [
+  ["#4a4038", "#2a2622"],
+  ["#3b5a7a", "#2f3a4f"],
+  ["#5f7a58", "#6b5a45"],
+  ["#556e82", "#24242a"],
+];
+const ELDER_PAIRS = [
+  ["#4a3b4f", "#2e2a28"],
+  ["#5a5248", "#3a3631"],
+  ["#e8e3d8", "#262322"],
+];
+const SPORT_PAIRS = [
+  ["#e66552", "#24242a"],
+  ["#2e86c1", "#24242a"],
+  ["#1e8449", "#2a2d34"],
+  ["#e6b422", "#2f3a4f"],
+];
+const DEFAULT_PAIRS = [
+  ["#c0392b", "#2f3a4f"],
+  ["#2e86c1", "#24242a"],
+  ["#1e8449", "#6b5a45"],
+  ["#f5f0e6", "#3b4f74"],
+  ["#e67e22", "#24242a"],
+  ["#6d8f6a", "#2a2622"],
+];
+
 export const paintsFor = (p, ch = null) => {
   if (ch === "doctor") return ["#f4f6f8", "#2d5a7b"];
-  if (ch === "police" || ch === "xeom_driver" || ch === "student_aodai" || ch === "school_boy" || ch === "guard" || ch === "monk" || ch === "monk_khmer") return undefined;
-  return [PAINTS[(p?.look >>> 3) % PAINTS.length], TROU[(p?.look >>> 7) % TROU.length]];
+  if (ICONIC_UNIFORMS.has(ch)) return undefined;
+  const iA = hashMix(p?.look ?? 0, 509) >>> 3;
+  if (ch === "aodai" || ch === "teacher_f") {
+    return AODAI_PAIRS[iA % AODAI_PAIRS.length];
+  }
+  if (ch === "office" || ch === "office_f" || ch === "teacher_m" || ch === "businessman" || ch === "bank_staff") {
+    return OFFICE_PAIRS[iA % OFFICE_PAIRS.length];
+  }
+  if (ch === "tech_dev" || ch === "artist_photographer" || ch === "univ_student" || ch === "barista_waiter" || ch === "barber_salon" || ch === "tour_guide") {
+    return CASUAL_PAIRS[iA % CASUAL_PAIRS.length];
+  }
+  if (ch === "farmer" || ch === "farmer_f" || ch === "vendor" || ch === "vendor_ganh" || ch === "fisherman" || ch === "porter" || ch === "worker" || ch === "mechanic" || ch === "factory_worker" || ch === "engineer" || ch === "cyclo_driver" || ch === "artisan") {
+    return WORK_PAIRS[iA % WORK_PAIRS.length];
+  }
+  if (ch === "elder" || ch === "elder_m" || ch === "elder_f") {
+    return ELDER_PAIRS[iA % ELDER_PAIRS.length];
+  }
+  if (ch === "athlete_jogger") {
+    return SPORT_PAIRS[iA % SPORT_PAIRS.length];
+  }
+  return DEFAULT_PAIRS[iA % DEFAULT_PAIRS.length];
 };
-const NPC_SKINS = [...LOOK.skin, "#ebc095", "#d5ab7c", "#c38e63", "#9b6746"]; // warm / olive / tan Vietnamese undertone variants
+const NPC_SKINS = [...LOOK.skin]; // 4 canonical Vietnamese skin tones keep paintedCache bounded without duplicate allocations
 /** A local's skin tone: one of the warm/olive/tan tones by its look seed (no ethnic or regional rule). */
 export const skinFor = (p) => (p ? NPC_SKINS[(p.look >>> 11) % NPC_SKINS.length] : null);
 const HATS = [null, "hat_nonla", "hat_helmet", "hat_cap"]; // LOOK.hat → chars.js hat props
@@ -94,6 +437,119 @@ const HAIRS = [
   "side_part", "layered_long", "pixie", "slick_back", "bangs_long", "wavy_mid",
 ]; // LOOK.hair → chars.js hair styles
 const FEM_HAIR = new Set([1, 2, 5, 6, 7, 11, 12, 14, 15]);
+const FEMALE_CHARS = new Set([
+  "woman", "aodai", "farmer_f", "office_f", "vendor", "vendor_ganh", "pyjama_f", "sunjacket_f",
+  "hmong_f", "thai_f", "dao_f", "ede_f", "tay_f", "cham_f", "student_aodai",
+  "nurse", "pharmacist", "teacher_f", "bank_staff", "barista_waiter", "sanitation", "factory_worker", "athlete_jogger",
+]);
+const ELDER_F_CHARS = new Set(["elder", "elder_f"]);
+const ELDER_M_CHARS = new Set(["elder_m"]);
+const CHILD_CHARS = new Set(["child", "school_boy"]);
+const MALE_HAIR_OPTS = ["short", "undercut", "side_part", "slick_back", "curly"];
+const FEMALE_HAIR_OPTS = ["long", "bun", "bob", "ponytail", "twin_braids", "layered_long", "pixie", "bangs_long", "wavy_mid"];
+
+/**
+ * Deterministic look diversity options `{ faceId, faceSet, glasses, hair, skin, hairColor, build }`
+ * matched by gender and age for `(p, charId)`.
+ */
+export function lookOptsFor(p, charId = "man") {
+  const seed = p?.look != null && Number.isFinite(p.look) ? p.look : 0;
+  const h1 = hashMix(seed, 719);
+  const h2 = hashMix(seed, 991);
+  const sp = isCharsLoaded() ? charSpec(charId) : null;
+  const body = sp?.body || "";
+  const specGlasses = (sp?.props || []).find((x) => /^prop_(glasses|sunglasses)/i.test(x)) || null;
+  const age = Number.isFinite(p?.age) ? p.age : null;
+
+  const isChild = CHILD_CHARS.has(charId) || body === "ch" || p?.group === "child";
+  const isElderF = ELDER_F_CHARS.has(charId) || body === "el";
+  const isElderM = ELDER_M_CHARS.has(charId) || body === "el_m";
+  const isFem = !isChild && !isElderM && (isElderF || FEMALE_CHARS.has(charId) || body.startsWith("f"));
+
+  let faceId, faceSet, hair = null, hairColor = null, glasses = null;
+  const build = isChild ? 1 : (p ? (h2 >>> 4) % 3 : 1);
+
+  if (isChild) {
+    faceId = "face_ch";
+    faceSet = "child";
+    hair = charId === "school_boy" ? "short" : ["short", "bob", "twin_braids", "side_part"][h1 % 4];
+    if (p && (h2 % 14) === 0) glasses = "prop_glasses_round";
+  } else if (isElderF) {
+    faceId = "face_el";
+    faceSet = (h1 % 4) === 0 ? "mid_f_warm" : "elder_f";
+    hair = ["bun", "bob", "short"][h1 % 3];
+    hairColor = null; // native baked silver-grey avoids extra hairTint clones
+    if (p && (h2 % 5) === 0) glasses = "prop_glasses_round";
+  } else if (isElderM) {
+    faceId = "face_el_m";
+    faceSet = (h1 % 3) === 0 ? "mid_m_mustache" : "elder_m";
+    hair = ["short", "side_part", "shaved"][h1 % 3];
+    hairColor = null; // native baked silver-grey avoids extra hairTint clones
+    if (p && (h2 % 5) === 0) glasses = "prop_glasses_rect";
+  } else if (isFem) {
+    const midAge = (age != null && age >= 38) || ["vendor", "vendor_ganh", "sanitation", "farmer_f", "pyjama_f"].includes(charId);
+    const faces = midAge ? ["face_f2", "face_f6", "face_f1", "face_f5"] : ["face_f1", "face_f3", "face_f4", "face_f5", "face_f7"];
+    faceId = faces[h1 % faces.length];
+    if (charId === "student_aodai") {
+      faceSet = "young_f_soft";
+    } else if (midAge) {
+      faceSet = (h2 % 3) === 0 ? "young_f_soft" : "mid_f_warm";
+    } else if (["bank_staff", "office_f", "aodai", "pharmacist", "athlete_jogger"].includes(charId)) {
+      faceSet = (h2 % 2) === 0 ? "young_f_makeup" : "young_f_soft";
+    } else {
+      faceSet = ["young_f_soft", "young_f_makeup", "mid_f_warm"][h2 % 3];
+    }
+    hair = FEMALE_HAIR_OPTS[h1 % FEMALE_HAIR_OPTS.length];
+    if (p && (!body || body === "f1") && (h2 % 7) === 0) {
+      hairColor = "#3b2a1e";
+    }
+    if (charId === "teacher_f") glasses = (h2 % 4) === 0 ? "prop_glasses_rect" : "prop_glasses_round";
+    else if (charId === "pharmacist") glasses = "prop_glasses_rect";
+    else if (p && ["office_f", "bank_staff", "aodai", "woman", "sunjacket_f"].includes(charId) && (h2 % 5) === 0) {
+      glasses = ["prop_glasses_rect", "prop_glasses_round", "prop_sunglasses"][h1 % 3];
+    } else if (p && (h2 % 13) === 0) {
+      glasses = (h1 % 2) === 0 ? "prop_glasses_round" : "prop_glasses_rect";
+    }
+  } else {
+    const isMonk = charId === "monk" || charId === "monk_khmer";
+    const midAge = (age != null && age >= 36) || [
+      "farmer", "fisherman", "worker", "engineer", "mechanic", "electrician",
+      "guard", "porter", "taxi_driver", "cyclo_driver", "chef", "firefighter",
+      "artisan", "businessman", "doctor", "teacher_m", "shorts_m", "winter_m",
+    ].includes(charId);
+    const faces = midAge ? ["face_m2", "face_m5", "face_m6", "face_m8", "face_m3"] : ["face_m1", "face_m3", "face_m4", "face_m7"];
+    faceId = isMonk ? ["face_m1", "face_m2", "face_m4", "face_m7"][h1 % 4] : faces[h1 % faces.length];
+    if (isMonk) {
+      faceSet = (h2 % 2) === 0 ? "young_m_clean" : "mid_m_weathered";
+    } else if (midAge) {
+      faceSet = ["mid_m_weathered", "mid_m_mustache", "young_m_sharp"][h2 % 3];
+    } else {
+      faceSet = (h2 % 2) === 0 ? "young_m_clean" : "young_m_sharp";
+    }
+    hair = isMonk ? "shaved" : MALE_HAIR_OPTS[h1 % MALE_HAIR_OPTS.length];
+    if (p && !isMonk && (!body || body === "m1") && (h2 % 7) === 0) {
+      hairColor = "#3b2a1e";
+    }
+    if (charId === "teacher_m" || charId === "tech_dev") glasses = "prop_glasses_rect";
+    else if (charId === "tour_guide") glasses = "prop_sunglasses";
+    else if (p && ["office", "businessman", "doctor", "artist_photographer", "univ_student"].includes(charId) && (h2 % 4) === 0) {
+      glasses = (h1 % 2) === 0 ? "prop_glasses_rect" : "prop_glasses_round";
+    } else if (p && ["police", "csgt", "rider", "xeom_driver", "taxi_driver", "cyclo_driver", "man"].includes(charId) && (h2 % 8) === 0) {
+      glasses = charId === "police" || charId === "csgt" ? "prop_sunglasses" : (h1 % 2) === 0 ? "prop_sunglasses" : "prop_glasses_rect";
+    }
+  }
+
+  return {
+    faceId,
+    faceSet,
+    glasses: resolveProp(glasses || specGlasses, null),
+    hair,
+    skin: skinFor(p),
+    hairColor,
+    build,
+  };
+}
+
 /** The player's figure from the look code: outfit (and hair for the plain ones) → character; colour → paint A; hair,
  * hat, skin tone and build → the character's options. */
 export function lookChar(code) {
@@ -110,6 +566,12 @@ export function lookChar(code) {
   ][L.outfit] || "man";
   const iconic = L.outfit >= 3;
   const defaultHat = id === "police" ? "hat_police" : id === "xeom_driver" ? "hat_helmet" : null;
+  const faceId = f
+    ? ["face_f1", "face_f3", "face_f5", "face_f7"][(L.hair + L.skin) % 4]
+    : ["face_m1", "face_m3", "face_m4", "face_m7"][(L.hair + L.skin) % 4];
+  const faceSet = f
+    ? (L.outfit === 0 || L.outfit === 2 ? "young_f_makeup" : "young_f_soft")
+    : (L.outfit >= 4 ? "young_m_sharp" : "young_m_clean");
   return {
     id,
     paints: iconic ? undefined : [LOOK.colour[L.colour], L.bottom ? LOOK.bottom[L.bottom] : id === "aodai" ? "#f7f3ea" : TROU[L.build % TROU.length]],
@@ -118,6 +580,8 @@ export function lookChar(code) {
     skin: LOOK.skin[L.skin],
     build: L.build,
     hairColor: L.hairc ? LOOK.hairc[L.hairc] : null,
+    faceId,
+    faceSet,
   };
 }
 
@@ -359,9 +823,21 @@ export function createLive(S) {
       if (w.x > 9e4) continue;
       let m = members.get(w.i);
       if (!m) {
+        const hour = typeof S?.hour === "number" ? S.hour : vnHour(S?.hourMs?.() ?? clockNow());
         const p = N && S.C?.state_abbr ? makePersona(N, S.C.state_abbr, `${C.id}:${w.i}`) : null;
-        const ch = charFor(p);
-        m = crowd.add({ char: ch, paints: paintsFor(p, ch), skin: skinFor(p) });
+        const ch = charFor(p, { scene: C?.id, province: S.C?.state_abbr, hour });
+        const lo = lookOptsFor(p, ch);
+        m = crowd.add({
+          char: ch,
+          paints: paintsFor(p, ch),
+          skin: lo.skin,
+          faceId: lo.faceId,
+          faceSet: lo.faceSet,
+          glasses: lo.glasses,
+          hair: lo.hair,
+          hairColor: lo.hairColor,
+          build: lo.build,
+        });
         m.persona = p; members.set(w.i, m);
       }
       const ov = npcOverrides?.get(`npc_${w.i}`) || npcOverrides?.get(w.i);
@@ -495,6 +971,16 @@ export function createLive(S) {
     }
     world.setLiveTrafficIds?.(liveTrafficIds.size ? liveTrafficIds : null);
   }
+  function pursuitCrewFor(u) {
+    if (u.role === "police_moto") {
+      return hasChar("csgt")
+        ? { char: "csgt", paints: ["#d6b868", "#d6b868"], hat: resolveProp("hat_csgt", "hat_police") }
+        : { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" };
+    }
+    if (u.role === "police_truck") return { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: null };
+    if (u.variant === "ambulance") return { char: hasChar("nurse") ? "nurse" : "doctor", paints: hasChar("nurse") ? ["#f6f8fa", "#7eaee0"] : ["#f4f6f8", "#2d6a8e"], hat: null };
+    return null;
+  }
   function syncPursuitVehicles(dt) {
     if (!world || !vehicleIds().length) return;
     const sw = S.livingData?.world;
@@ -517,13 +1003,7 @@ export function createLive(S) {
         vehObj.object.rotation.order = "YXZ";
         world.scene.add(vehObj.object);
         let rider = null;
-        const pursuitCrew = u.role === "police_moto"
-          ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" }
-          : u.role === "police_truck"
-            ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: null }
-            : u.variant === "ambulance"
-              ? { char: "doctor", paints: ["#f4f6f8", "#2d6a8e"], hat: null }
-              : null;
+        const pursuitCrew = pursuitCrewFor(u);
         if (!u.dismounted && pursuitCrew) {
           rider = character(pursuitCrew.char, { lod: 1, paints: pursuitCrew.paints, hat: pursuitCrew.hat });
           if (rider) mount(rider, vehObj);
@@ -535,13 +1015,7 @@ export function createLive(S) {
         e.rider.dispose?.();
         e.rider = null;
       } else if (!u.dismounted && !e.rider) {
-        const pursuitCrew = u.role === "police_moto"
-          ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: "hat_police" }
-          : u.role === "police_truck"
-            ? { char: "police", paints: ["#6b7c4f", "#4f5e3a"], hat: null }
-            : u.variant === "ambulance"
-              ? { char: "doctor", paints: ["#f4f6f8", "#2d6a8e"], hat: null }
-              : null;
+        const pursuitCrew = pursuitCrewFor(u);
         if (pursuitCrew) {
           const rider = character(pursuitCrew.char, { lod: 1, paints: pursuitCrew.paints, hat: pursuitCrew.hat });
           if (rider) { mount(rider, e.vehObj); e.rider = rider; }
@@ -607,13 +1081,25 @@ export function createLive(S) {
   }
   function upsertDynamicNpc(id, spec) {
     if (!crowd || !world) return null;
+    const rawChar = spec.char || "man";
+    const resolvedChar = resolveChar(rawChar);
+    const fellBack = resolvedChar !== rawChar;
+    const resolvedHat = fellBack && rawChar === "csgt" ? "hat_police" : resolveProp(spec.hat, spec.hat && /^hat_/.test(spec.hat) ? "hat_cap" : null);
+    const resolvedPaints = fellBack && rawChar === "csgt" ? ["#6b7c4f", "#4f5e3a"] : (spec.paints || null);
+    const lo = lookOptsFor({ look: hash(String(id)) }, resolvedChar);
     let m = dynamicMembers.get(id);
     if (!m) {
       m = crowd.add({
-        char: spec.char || "man",
-        paints: spec.paints || null,
-        skin: spec.skin || null,
-        hat: spec.hat,
+        char: resolvedChar,
+        paints: resolvedPaints,
+        skin: spec.skin || lo.skin,
+        hat: resolvedHat,
+        glasses: spec.glasses !== undefined ? spec.glasses : lo.glasses,
+        faceId: spec.faceId || lo.faceId,
+        faceSet: spec.faceSet || lo.faceSet,
+        hair: spec.hair || lo.hair,
+        hairColor: spec.hairColor !== undefined ? spec.hairColor : lo.hairColor,
+        build: spec.build ?? lo.build,
         priority: true,
         baton: !!spec.baton,
         living: spec.living || null,
@@ -630,7 +1116,7 @@ export function createLive(S) {
       m.x = spec.x; m.y = world.surface(spec.x, spec.y) + (spec.z || 0); m.z = -spec.y;
       m.yaw = spec.yaw ?? m.yaw; m.speed = spec.speed ?? 0; m.clip = spec.clip ?? null;
       m.living = spec.living || null; m.priority = true; m.baton = !!spec.baton; m.pose = spec.pose || null;
-      if (spec.hat !== undefined) m.hat = spec.hat;
+      if (spec.hat !== undefined) m.hat = resolvedHat;
     }
     return m;
   }
@@ -699,20 +1185,32 @@ export function createLive(S) {
     const id = VEH[agKind]?.id || "scooter";
     const [defPaint, defShirt] = agentPaint(agKind, agId);
     const liv = agentLivery(agKind, agId);
-    const carDriver = ["office", "office_f", "man", "woman", "rider"][Math.abs(agId) % 5];
+    const carDriverPool = ["office", "office_f", "businessman", "bank_staff", "tech_dev", "engineer", "doctor", "teacher_f", "man", "woman"];
+    const carDriver = resolveChar(carDriverPool[Math.abs(agId) % carDriverPool.length]);
+    const bikeRiderPool = ["woman", "rider", "man", "office", "office_f", "univ_student", "barista_waiter", "tech_dev", "teacher_f"];
+    const bikeRider = resolveChar(bikeRiderPool[Math.abs(agId) % bikeRiderPool.length]);
     const meta = (kind, variant, paint = defPaint, livery = liv?.key || null) => {
       const modelSpec = resolveVehicleModel({ kind, variant, paint, livery, seed: agId, id: `ai_${agId}` });
       return { kind, variant, paint, livery: modelSpec.livery, modelLabel: modelSpec.hudLabel, modelSpec };
     };
-    if (id === "taxi") return { ...meta("sedan", "taxi", defPaint), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "delivery") return { ...meta("underbone", "delivery", defPaint), riderChar: "xeom_driver", riderShirt: liv?.shirt || "#2f8e4a", riderHat: "hat_helmet", heroOk: true };
-    if (id === "scooter" || id === "escooter") return { ...meta("scooter", id, defPaint, null), riderChar: agId % 2 ? "woman" : "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
-    if (id === "underbone" || id === "sport" || id === "cargo") return { ...meta("underbone", id, defPaint, null), riderChar: "rider", riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
-    if (id === "bicycle") return { ...meta("bicycle", id, defPaint, null), riderChar: agId % 2 ? "woman" : "man", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
-    if (id === "xichlo") return { ...meta("xichlo", id, defPaint, null), riderChar: "rider", riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
+    if (id === "taxi") return { ...meta("sedan", "taxi", defPaint), riderChar: resolveChar("taxi_driver", carDriver), riderShirt: defShirt, riderHat: null, heroOk: true };
+    if (id === "delivery") {
+      const isOrange = liv?.key === "courier_orange";
+      return {
+        ...meta("underbone", "delivery", defPaint),
+        riderChar: isOrange ? resolveChar("shipper", "xeom_driver") : "xeom_driver",
+        riderShirt: liv?.shirt || (isOrange ? "#e05522" : "#2f8e4a"),
+        riderHat: isOrange ? resolveProp("hat_helmet_34", "hat_helmet") : "hat_helmet",
+        heroOk: true,
+      };
+    }
+    if (id === "scooter" || id === "escooter") return { ...meta("scooter", id, defPaint, null), riderChar: bikeRider, riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
+    if (id === "underbone" || id === "sport" || id === "cargo") return { ...meta("underbone", id, defPaint, null), riderChar: bikeRider, riderShirt: defShirt, riderHat: "hat_helmet", heroOk: true };
+    if (id === "bicycle") return { ...meta("bicycle", id, defPaint, null), riderChar: resolveChar(agId % 3 === 0 ? "student_aodai" : agId % 2 ? "woman" : "man"), riderShirt: defShirt, riderHat: "hat_nonla", heroOk: true };
+    if (id === "xichlo") return { ...meta("xichlo", id, defPaint, null), riderChar: resolveChar("cyclo_driver", "rider"), riderShirt: defShirt, riderHat: resolveProp("hat_sunhat", "hat_nonla"), heroOk: true };
     if (id === "sedan" || id === "hatch") return { ...meta("sedan", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
     if (id === "suv" || id === "mpv" || id === "pickup") return { ...meta("suv", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: true };
-    if (id === "bus" || id === "coach") return { ...meta("bus", id, defPaint), riderChar: "man", riderShirt: "#2b5282", riderHat: null, heroOk: true };
+    if (id === "bus" || id === "coach") return { ...meta("bus", id, defPaint), riderChar: resolveChar("taxi_driver", "man"), riderShirt: "#2b5282", riderHat: null, heroOk: true };
     return { ...meta("suv", id, defPaint, null), riderChar: carDriver, riderShirt: defShirt, riderHat: null, heroOk: false };
   }
   const mapTrafficKind = (idx) => mapTrafficVehicle({ kind: idx, id: 0 }).kind;

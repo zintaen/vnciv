@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Group, Vector3 } from "../../vendor/three/three.module.js";
-import { playerLayer, npcLayer } from "./pose.js";
+import { Euler, Group, Quaternion, Vector3 } from "../../vendor/three/three.module.js";
+import { playerLayer, npcLayer, meleeCurve } from "./pose.js";
 
 function makeRig() {
   const root = new Group();
@@ -196,4 +196,136 @@ test("scooter and underbone seated + footDown poses keep right foot on deck and 
     assert.ok(fR.y >= deckMinY, `${vehKind} footDown keeps right foot on deck (y=${fR.y.toFixed(3)})`);
     undo();
   }
+});
+
+test("bicycle pedal IK tracks crank pedals cleanly without ankle twist, and footDown keeps foot_R on pedal_R", () => {
+  const { root, rig, ch, undo } = makeRig();
+  root.getObjectByName("hips").position.y = 0.08;
+  const vehObj = new Group();
+  const seat = new Group();
+  seat.position.set(0, 0.78, -0.18);
+  vehObj.add(seat);
+  seat.add(root);
+  const pL = new Group(), pR = new Group();
+  vehObj.add(pL, pR);
+  vehObj.userData.pedals = { L: pL, R: pR };
+  const pl = playerLayer({ object: root }, rig);
+
+  for (let ph = 0; ph < 8; ph++) {
+    const a = (ph / 8) * Math.PI * 2;
+    pL.position.set(0.18, 0.31 + Math.sin(a) * 0.16, 0.16 + Math.cos(a) * 0.16);
+    pR.position.set(-0.18, 0.31 - Math.sin(a) * 0.16, 0.16 - Math.cos(a) * 0.16);
+    vehObj.updateMatrixWorld(true);
+    for (let k = 0; k < 6; k++) {
+      pl.st.pose = "seat";
+      pl.st.living = { vehKind: "bicycle", footDown: false, pedalPhase: a };
+      pl(ch, 0.05);
+      if (k < 5) undo();
+    }
+    vehObj.updateMatrixWorld(true);
+    const fLw = root.getObjectByName("foot_L").getWorldPosition(new Vector3());
+    const pLw = pL.getWorldPosition(new Vector3());
+    const ftLe = new Euler().setFromQuaternion(root.getObjectByName("foot_L").quaternion, "YXZ");
+    assert.ok(Math.hypot(fLw.x - pLw.x, fLw.z - pLw.z) < 0.03, `pedal phase ${ph}: foot_L tracks pedal_L XZ`);
+    assert.ok(fLw.y > pLw.y && (fLw.y - pLw.y) < 0.12, `pedal phase ${ph}: foot_L ankle sits cleanly above pedal`);
+    assert.ok(Math.abs(ftLe.y) < 0.05, `pedal phase ${ph}: zero local foot yaw twist (${ftLe.y.toFixed(3)})`);
+    undo();
+  }
+
+  // Stopped bicycle footDown plants foot_L on road and foot_R on pedal_R
+  pR.position.set(-0.18, 0.25, 0.16);
+  vehObj.updateMatrixWorld(true);
+  for (let k = 0; k < 12; k++) {
+    pl.st.pose = "seat";
+    pl.st.living = { vehKind: "bicycle", footDown: true };
+    pl(ch, 0.05);
+    if (k < 11) undo();
+  }
+  vehObj.updateMatrixWorld(true);
+  const fL = root.getObjectByName("foot_L").getWorldPosition(new Vector3());
+  const fR = root.getObjectByName("foot_R").getWorldPosition(new Vector3());
+  assert.ok(fL.x >= 0.25 && fL.y < 0.14, `stopped bicycle plants foot_L on road (${fL.x.toFixed(3)}, ${fL.y.toFixed(3)})`);
+  assert.ok(Math.hypot(fR.x - (-0.18), fR.z - 0.16) < 0.03 && fR.y > 0.25, `stopped bicycle rests foot_R on pedal_R`);
+  undo();
+});
+
+test("steering IK moves hands asymmetrically in sync with sedan wheel and scooter fork", () => {
+  for (const [kind, useWheel] of [["sedan", true], ["scooter", false]]) {
+    const { root, rig, ch, undo } = makeRig();
+    rig.grip = 0.075;
+    const vehObj = new Group();
+    const seat = new Group();
+    seat.position.set(0, 0.50, 0);
+    vehObj.add(seat);
+    seat.add(root);
+    const piv = new Group();
+    piv.position.set(0.25, 0.72, 0.45);
+    vehObj.add(piv);
+    const restQ = new Quaternion();
+    vehObj.userData.controls = useWheel
+      ? { steer: null, steering: piv, steerRestQ: null, steeringRestQ: restQ }
+      : { steer: piv, steering: null, steerRestQ: restQ, steeringRestQ: null };
+    const pl = playerLayer({ object: root }, rig);
+    const uaL = root.getObjectByName("upperarm_L"), uaR = root.getObjectByName("upperarm_R");
+
+    const sampleAt = (sa) => {
+      uaL.quaternion.setFromEuler(new Euler(-0.7, 0.1, 0.2, "YXZ"));
+      uaR.quaternion.setFromEuler(new Euler(-0.7, -0.1, -0.2, "YXZ"));
+      if (useWheel) piv.rotation.set(0, 0, -sa * 3);
+      else piv.rotation.set(0, sa, 0);
+      vehObj.updateMatrixWorld(true);
+      for (let k = 0; k < 8; k++) {
+        pl.st.pose = "seat";
+        pl.st.living = { vehKind: kind, vehSteer: sa };
+        pl(ch, 0.05);
+        if (k < 7) undo();
+      }
+      vehObj.updateMatrixWorld(true);
+      const out = {
+        L: root.getObjectByName("hand_L").getWorldPosition(new Vector3()),
+        R: root.getObjectByName("hand_R").getWorldPosition(new Vector3()),
+      };
+      undo();
+      return out;
+    };
+
+    const leftTurn = sampleAt(0.45);
+    const rightTurn = sampleAt(-0.45);
+    assert.ok(leftTurn.L.distanceTo(rightTurn.L) > 0.05, `${kind}: left hand tracks steer reversal`);
+    assert.ok(leftTurn.R.distanceTo(rightTurn.R) > 0.05, `${kind}: right hand tracks steer reversal`);
+  }
+});
+
+test("locomotion fluidity adds counter-rotation and turn bank without mutating hips.y, and is off in air poses", () => {
+  const { root, rig, ch, undo } = makeRig();
+  const pl = playerLayer({ object: root }, rig);
+  const hips = root.getObjectByName("hips");
+  const spine = root.getObjectByName("spine");
+
+  for (let i = 0; i < 20; i++) {
+    pl.st.v = 2.0;
+    pl.st.pose = null;
+    pl.st.wall = 0;
+    pl.st.dt = 1 / 30;
+    root.rotation.y += 0.12;
+    const hBefore = hips.position.y;
+    pl(ch, 1 / 30);
+    assert.ok(Math.abs(hips.position.y - hBefore) < 0.02, "hips.position.y preserves walk/stand height");
+    if (i === 19) {
+      assert.ok(Math.abs(spine.quaternion.y) > 0.02 || Math.abs(spine.quaternion.z) > 0.02, "spine engages yaw/bank counter-rotation");
+    }
+    undo();
+  }
+
+  // Disabled cleanly in posed states (e.g. dive)
+  pl.st.pose = "dive";
+  pl.st.v = 4.0;
+  pl(ch, 1 / 30);
+  const spAfterDive = spine.quaternion.clone();
+  undo();
+  assert.ok(Math.abs(spAfterDive.y) < 0.02, "counter-rotation does not override air pose");
+
+  // Snappy meleeCurve check
+  const w = meleeCurve(0.10), hit = meleeCurve(0.28);
+  assert.ok(w.windup > 0.7 && hit.impact > 0.9, `meleeCurve snappy windup (${w.windup.toFixed(2)}) & full impact (${hit.impact.toFixed(2)})`);
 });

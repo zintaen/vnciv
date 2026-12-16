@@ -57,7 +57,7 @@ const L = await C.loadChars();
 assert.ok(L, "loaded on the next call (not disabled until a reload)");
 // streaming: loadChars fetches only the base files; a character's LOD0 (and its body's hair) comes with loadChar
 {
-  const glbs = got.filter((u) => u.endsWith(".glb.gz")), base = C.BASE_FILES.map((k) => `chars/${man.files[k].file}`);
+  const glbs = got.filter((u) => u.endsWith(".glb.gz")), base = C.BASE_FILES.filter((k) => man.files[k]).map((k) => `chars/${man.files[k].file}`);
   assert.deepEqual([...new Set(glbs)].sort(), base.sort(), "loadChars: the base files only");
   got.length = 0;
   assert.equal(C.character("man"), null, "no LOD0 yet: null (and it starts loading)");
@@ -65,7 +65,12 @@ assert.ok(L, "loaded on the next call (not disabled until a reload)");
   assert.deepEqual(got.sort(), C.charFiles(man, "man").map((k) => `chars/${man.files[k].file}`).sort(), "loadChar: its LOD0 + its body's hair");
   assert.ok(C.character("man", { lod: 1 }), "LOD1 needs no LOD0");
   assert.deepEqual(await C.texFiles("m"), Object.values(lod.tiers.m).map((f) => `chars/tex/${f.file}`));
-  assert.equal((await C.texFiles("f")).length, 8, "4 distinct face sets (albedo + normal)");
+  const fTex = await C.texFiles("f");
+  const lodFKeys = Object.keys(lod.tiers.f);
+  assert.ok(fTex.length >= 8 && fTex.length === lodFKeys.length, `${fTex.length} face tier texture files match lod.tiers.f (${lodFKeys.length})`);
+  if (lodFKeys.length >= 20) {
+    for (const s of C.FACE_SETS) assert.ok(lod.tiers.f[`face_${s}`] && lod.tiers.f[`facen_${s}`], `face texture set ${s} present in lod.tiers.f`);
+  }
   for (const id of C.charIds()) assert.equal(await C.loadChar(id), true, id);
   assert.equal(await C.loadChar("nobody"), false);
 }
@@ -424,5 +429,160 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   C.setCharQuality("real");
   crowdCpu.update(0.016, new Vector3(0, 1.6, 0));
   crowdCpu.dispose();
+}
+
+// Round 3: setHatVisible(false) hides worn hat node (and attached /^hat_|helmet/i node on head) while keeping head/hair visible and preserving state across re-looks/LOD/seat
+{
+  const hatId = man.hats.find((h) => h && h !== "hat_nonla") || "hat_nonla";
+  const c = C.character("woman", { hair: "bun", hat: hatId });
+  assert.ok(c.hatNode, "character exposes active hatNode");
+  assert.equal(c.hatNode.visible, true, "hat visible by default");
+  assert.equal(c.hatVisible, true);
+
+  assert.equal(c.setHatVisible(false), false);
+  assert.equal(c.hatVisible, false);
+  assert.equal(c.hatNode.visible, false, "setHatVisible(false) hides worn hat mesh cleanly");
+  assert.equal(c.mesh.visible, true, "body/head mesh stays visible when hat is hidden");
+  assert.equal(c.hairMesh.visible, true, "hair mesh stays visible when hat is hidden");
+
+  // Preserved across clip / look / quality / seat transitions
+  c.play("ride");
+  assert.equal(c.hatNode.visible, false, "hat stays hidden across seat/ride clip transition");
+  c.setHair("bob");
+  assert.equal(c.hatNode.visible, false, "hat stays hidden across hair re-look");
+  C.setCharQuality("clean");
+  assert.equal(c.hatNode.visible, false, "hat stays hidden across clean quality switch");
+  C.setCharQuality("real");
+  c.play("idle");
+  assert.equal(c.hatNode.visible, false, "hat stays hidden returning to idle/stand");
+
+  assert.equal(c.setHatVisible(true), true);
+  assert.equal(c.hatNode.visible, true, "setHatVisible(true) restores worn hat visibility cleanly");
+  c.dispose();
+}
+
+// Round 3-v2: 10 face texture sets, 18 faceIds (with fallback on older manifests), eyewear glasses persistence across setHatVisible(false), and enclosing vs open-crown hair-card rules
+{
+  assert.equal(C.FACE_SETS.length, 10, "all 10 face texture sets configured");
+  const qPrev = C.charQuality();
+  C.setCharQuality("real");
+
+  // 1. o.faceId & o.faceSet produce distinct materials and fall back cleanly to face_<body> when faces.glb.gz has fewer faces
+  const c1 = C.character("man", { faceId: "face_m3", faceSet: "young_m_sharp" });
+  const c2 = C.character("man", { faceId: "face_m6" }); // infers mid_m_mustache from faceId
+  const c3 = C.character("woman", { faceId: "face_f4", faceSet: "young_f_makeup" });
+  const c4 = C.character("child", { faceId: "face_ch", faceSet: "child" });
+  assert.equal(c1.faceId, "face_m3");
+  assert.equal(c1.faceSet, "young_m_sharp");
+  assert.equal(c2.faceId, "face_m6");
+  assert.equal(c2.faceSet, "mid_m_mustache");
+  assert.equal(c3.faceId, "face_f4");
+  assert.equal(c3.faceSet, "young_f_makeup");
+  assert.equal(c4.faceId, "face_ch");
+  assert.equal(c4.faceSet, "child");
+  c1.face(true); c2.face(true); c3.face(true); c4.face(true);
+  for (let k = 0; k < 50 && (!c1.faceMesh || !c2.faceMesh || !c3.faceMesh || !c4.faceMesh); k++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(c1.faceMesh && c2.faceMesh && c3.faceMesh && c4.faceMesh, "all 4 characters resolve faceMesh even if faces.glb.gz falls back to base body faces");
+  assert.notEqual(c1.faceMesh.material, c2.faceMesh.material, "different faceSets receive distinct face materials");
+  assert.notEqual(c2.faceMesh.material, c3.faceMesh.material, "male vs female faceSets receive distinct materials");
+  if (Object.keys(man.faces).length >= 18) {
+    for (const fid of ["face_m1", "face_m2", "face_m3", "face_m4", "face_m5", "face_m6", "face_m7", "face_m8", "face_f1", "face_f2", "face_f3", "face_f4", "face_f5", "face_f6", "face_f7", "face_el", "face_el_m", "face_ch"]) {
+      assert.ok(man.faces[fid], `18-face manifest includes ${fid}`);
+    }
+  }
+  c1.dispose(); c2.dispose(); c3.dispose(); c4.dispose();
+
+  // 2. Eyewear (prop_glasses_rect) attaches on head using hat_fit, is NOT hidden by setHatVisible(false), and does NOT strip hair-cards
+  const hadRealGlasses = L.props.has("prop_glasses_rect");
+  const { Mesh: ThreeMesh, BoxGeometry: ThreeBox, MeshLambertMaterial: ThreeLambert } = await import("../../vendor/three/three.module.js");
+  if (!hadRealGlasses) {
+    const gm = new ThreeMesh(new ThreeBox(0.12, 0.03, 0.04), new ThreeLambert());
+    gm.name = "prop_glasses_rect";
+    L.props.set("prop_glasses_rect", gm);
+    L.m.props.prop_glasses_rect = { bone: "head" };
+  }
+  try {
+    const cg = C.character("woman", { hair: "bob", hat: "hat_cap", glasses: "prop_glasses_rect" });
+    await L.parts.get(man.hair.cards_bob_f1.file);
+    for (let k = 0; k < 40 && !cg.cards; k++) {
+      if (cg.hatVisible) break;
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    const glassNode = cg.propObjs.get("prop_glasses_rect");
+    assert.ok(glassNode, "glasses attached to character");
+    assert.equal(glassNode.parent, cg.object.getObjectByName("head"), "glasses attached to head bone");
+    assert.equal(glassNode.visible, true, "glasses visible initially");
+    assert.ok(cg.hatNode && cg.hatNode !== glassNode, "hatNode tracks hat, not glasses");
+    assert.equal(cg.cards, null, "enclosing hat_cap strips hair-cards while hat is visible");
+
+    // Knocking hat off hides hatNode, restores hair-cards, and keeps glasses visible!
+    cg.setHatVisible(false);
+    assert.equal(cg.hatNode.visible, false, "hat hidden on setHatVisible(false)");
+    assert.equal(glassNode.visible, true, "glasses stay visible when hat is hidden");
+    for (let k = 0; k < 40 && !cg.cards; k++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(cg.cards?.isSkinnedMesh, "hair-cards stay/restore visible with glasses once enclosing hat is off");
+
+    // Non-enclosing hat (hat_nonla) + glasses keeps hair-cards visible!
+    cg.setHatVisible(true);
+    cg.setHat("hat_nonla");
+    for (let k = 0; k < 40 && !cg.cards; k++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(cg.cards?.isSkinnedMesh, "hat_nonla + glasses keeps hair-cards visible");
+    cg.play("talk");
+    assert.equal(glassNode.visible, true, "glasses stay visible across talk clip");
+    cg.play("ride");
+    assert.equal(glassNode.visible, true, "glasses stay visible across ride clip");
+
+    // Verify enclosing hat_surgical and hat_csgt strip hair-cards while open-crown hat_nonla keeps cards
+    const hadSurg = L.props.has("hat_surgical"), hadCsgt = L.props.has("hat_csgt");
+    if (!hadSurg) { const s = new ThreeMesh(new ThreeBox(0.1, 0.04, 0.1), new ThreeLambert()); s.name = "hat_surgical"; L.props.set("hat_surgical", s); L.m.props.hat_surgical = { bone: "head" }; }
+    if (!hadCsgt) { const s = new ThreeMesh(new ThreeBox(0.1, 0.04, 0.1), new ThreeLambert()); s.name = "hat_csgt"; L.props.set("hat_csgt", s); L.m.props.hat_csgt = { bone: "head" }; }
+    try {
+      cg.setHat("hat_surgical");
+      assert.equal(cg.cards, null, "enclosing hat_surgical hides hair-cards");
+      cg.setHat("hat_nonla");
+      for (let k = 0; k < 40 && !cg.cards; k++) await new Promise((r) => setTimeout(r, 10));
+      assert.ok(cg.cards?.isSkinnedMesh, "open-crown hat_nonla restores hair-cards after hat_surgical");
+      cg.setHat("hat_csgt");
+      assert.equal(cg.cards, null, "enclosing hat_csgt hides hair-cards");
+    } finally {
+      if (!hadSurg) { L.props.delete("hat_surgical"); delete L.m.props.hat_surgical; }
+      if (!hadCsgt) { L.props.delete("hat_csgt"); delete L.m.props.hat_csgt; }
+    }
+    cg.dispose();
+  } finally {
+    if (!hadRealGlasses) {
+      L.props.delete("prop_glasses_rect");
+      delete L.m.props.prop_glasses_rect;
+    }
+  }
+
+  // 3. Defensive fallback when L is loaded: charFor/lookOptsFor never fail even on missing new chars
+  {
+    const { charFor, lookOptsFor } = await import("./live.js");
+    for (const job of ["csgt", "nurse", "shipper", "teacher_f", "barista_waiter", "firefighter", "engineer"]) {
+      const ch = charFor({ job, group: "working", age: 28, look: 42 });
+      assert.ok(man.characters[ch], `resolved char ${ch} for ${job} exists in loaded manifest`);
+      const lo = lookOptsFor({ job, group: "working", age: 28, look: 42 }, ch);
+      const inst = C.character(ch, lo);
+      assert.ok(inst, `C.character(${ch}) instantiated cleanly with lookOptsFor`);
+      inst.dispose();
+    }
+  }
+
+  // 3. Test Crowd reuse with faceId / faceSet / glasses / build / hairColor
+  const crScene = new Group();
+  const cr = new C.Crowd(crScene, { near: 4, nearR: 30, farR: 80 });
+  const m1 = cr.add({ char: "man", x: 0, z: 0, faceId: "face_m7", faceSet: "young_m_sharp", build: 2, hairColor: "#3b2a1e" });
+  cr.update(1 / 30, new Vector3(0, 1.6, 1));
+  assert.ok(m1.c && m1.c.faceId === "face_m7" && m1.c.faceSet === "young_m_sharp" && m1.c.build === 2, "Crowd applies look diversity options on spawn");
+  cr.release(m1);
+  assert.equal(m1.c, null);
+  const m2 = cr.add({ char: "man", x: 0, z: 1 });
+  cr.update(1 / 30, new Vector3(0, 1.6, 1));
+  assert.equal(m2.c.faceSet, "young_m_clean", "Crowd pool resets faceSet cleanly on reuse");
+  assert.equal(m2.c.build, null, "Crowd pool resets build cleanly on reuse");
+  cr.dispose();
+
+  if (qPrev) C.setCharQuality(qPrev);
 }
 console.log(`chars ok: ${C.charIds().length} characters × ${C.clipNames().length} clips (${checked} feet checks), ${C.vehicleIds().length} vehicles, ${total} B`);

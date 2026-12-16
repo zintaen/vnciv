@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  GETUP_MS, createVitals, applyDamage, stepVitals, createRagdollBody, stepRagdollSlide,
+  GETUP_MS, createVitals, applyDamage, stepVitals, reviveAtHospital, createRagdollBody, stepRagdollSlide,
 } from "./combat.js";
 
 test("GETUP_MS is ~1150ms and knockdown holds while ragdoll slides plus >= 900ms dizzy rest", () => {
@@ -43,4 +43,34 @@ test("stepRagdollSlide preserves spin momentum and settles smoothly onto supine/
   assert.ok(distToRest < 0.08, `ragdoll settles onto supine/prone rest (roll=${b.roll.toFixed(3)})`);
   const lastStepDelta = Math.abs(rolls.at(-1) - rolls.at(-2));
   assert.ok(lastStepDelta < 0.05, `no sudden 1-frame roll snap at stop (delta=${lastStepDelta.toFixed(4)})`);
+});
+
+test("vitals.hatOff initializes hatOffMs, clears cleanly after getup -> ok, on timer expiry, and on reviveAtHospital", () => {
+  const v = createVitals({ maxHp: 100 });
+  applyDamage(v, { dmg: 18, knockback: 6.4, forceKnockdown: true }, 1000);
+  assert.equal(v.hatOff, true);
+  assert.ok(v.hatOffMs >= 2800);
+
+  // Advance knockdown -> getup -> ok; hat recovers cleanly as actor finishes standing
+  for (let i = 0; i < 60 && v.state !== "ok"; i++) stepVitals(v, 0.05, { ragdollActive: false });
+  assert.equal(v.state, "ok");
+  assert.equal(v.hatOff, false);
+  assert.equal(v.hatOffMs, 0);
+
+  // Standalone hat knock-off during stagger recovers when hatOffMs timer expires in ok
+  applyDamage(v, { dmg: 6, knockback: 2.2, hatOff: true }, 2000);
+  assert.equal(v.state, "stagger");
+  assert.equal(v.hatOff, true);
+  for (let i = 0; i < 65; i++) stepVitals(v, 0.05);
+  assert.equal(v.state, "ok");
+  assert.equal(v.hatOff, false);
+
+  // KO -> hospital revive immediately restores hat & clears hatOffMs
+  applyDamage(v, { dmg: 200, knockback: 7.0, hatOff: true }, 5000);
+  assert.equal(v.state, "ko");
+  assert.equal(v.hatOff, true);
+  reviveAtHospital(v, { x: 10, y: 20 }, 6000);
+  assert.equal(v.state, "ok");
+  assert.equal(v.hatOff, false);
+  assert.equal(v.hatOffMs, 0);
 });

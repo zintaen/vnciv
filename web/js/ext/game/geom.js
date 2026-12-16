@@ -862,10 +862,9 @@ function pushArrow93(b, cx, cy, ux, uy, turnSide, col, lift, ground) {
   // Main stem (-1.30 .. +0.65 m)
   const p0 = pt(-1.30, 0), p1 = pt(0.65, 0);
   pushSegQuad(b, p0[0], p0[1], p1[0], p1[1], 0.085, col, lift, ground);
-  // Crisp forward arrowhead (2 symmetric chevron quads so index count stays multiple of 6)
-  const tip = pt(1.35, 0), base = pt(0.55, 0), wingL = pt(0.45, 0.30), wingR = pt(0.45, -0.30), midL = pt(0.65, 0.085), midR = pt(0.65, -0.085);
-  pushExactQuad(b, tip[0], tip[1], wingL[0], wingL[1], midL[0], midL[1], base[0], base[1], col, lift, ground);
-  pushExactQuad(b, tip[0], tip[1], base[0], base[1], midR[0], midR[1], wingR[0], wingR[1], col, lift, ground);
+  // Tapered arrowhead (1 convex dart quad so index count stays multiple of 6)
+  const tip = pt(1.35, 0), base = pt(0.55, 0), wingL = pt(0.45, 0.30), wingR = pt(0.45, -0.30);
+  pushExactQuad(b, tip[0], tip[1], wingL[0], wingL[1], base[0], base[1], wingR[0], wingR[1], col, lift, ground);
   if (turnSide !== 0) {
     // Secondary branch turning right (-1 in left-normal o) or left (+1 in left-normal o)
     const sg = -turnSide;
@@ -881,7 +880,7 @@ function pushArrow93(b, cx, cy, ux, uy, turnSide, col, lift, ground) {
  * and black-white painted kerbs (`bó vỉa sơn trắng đen`) along fitted road rows [cls, x0, y0, ...].
  */
 export function markings(rows, lanes, ground = () => 0) {
-  const b = new Buf(false, false, true, Math.max(256, (rows?.length || 0) * 20));
+  const b = new Buf(false, false, true, Math.max(256, (rows?.length || 0) * 18));
   const YEL = hex3("#f3c948"), WHITE = hex3("#f1efe6"), EDGE = hex3("#eae8df");
   const KERB_BLK = hex3("#232629"), KERB_WHT = hex3("#ebe8dd");
   const mLift = PAVE.mark, kLift = PAVE.kerb + 0.004;
@@ -889,6 +888,7 @@ export function markings(rows, lanes, ground = () => 0) {
 
   const emitLineSegs = (lineRow, hw, col, lift, s0, s1) => {
     if (s1 <= s0 + 0.5) return;
+    const pts = [];
     let d = 0;
     for (let i = 1; i + 3 < lineRow.length; i += 2) {
       const x0 = lineRow[i], y0 = lineRow[i + 1], x1 = lineRow[i + 2], y1 = lineRow[i + 3];
@@ -897,9 +897,42 @@ export function markings(rows, lanes, ground = () => 0) {
       const a = Math.max(s0, d), e = Math.min(s1, d + L);
       if (e > a + 0.1) {
         const t0 = (a - d) / L, t1 = (e - d) / L;
-        pushRibbonQuad(b, x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0, x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1, hw, col, lift, ground);
+        const ax = x0 + (x1 - x0) * t0, ay = y0 + (y1 - y0) * t0;
+        const bx = x0 + (x1 - x0) * t1, by = y0 + (y1 - y0) * t1;
+        if (!pts.length || Math.hypot(ax - pts[pts.length - 1][0], ay - pts[pts.length - 1][1]) > 0.05) pts.push([ax, ay]);
+        pts.push([bx, by]);
       }
       d += L;
+    }
+    if (pts.length < 2) return;
+    let prevL = -1, prevR = -1;
+    for (let k = 0; k < pts.length; k++) {
+      const [px, py] = pts[k];
+      let nx0 = 0, ny0 = 0, nx1 = 0, ny1 = 0, c0 = 0, c1 = 0;
+      if (k > 0) {
+        const dx = px - pts[k - 1][0], dy = py - pts[k - 1][1], L = Math.hypot(dx, dy);
+        if (L > 1e-4) { nx0 = -dy / L; ny0 = dx / L; c0 = 1; }
+      }
+      if (k + 1 < pts.length) {
+        const dx = pts[k + 1][0] - px, dy = pts[k + 1][1] - py, L = Math.hypot(dx, dy);
+        if (L > 1e-4) { nx1 = -dy / L; ny1 = dx / L; c1 = 1; }
+      }
+      let nx = nx0 + nx1, ny = ny0 + ny1, nL = Math.hypot(nx, ny), scale = hw;
+      if (nL < 1e-4) {
+        nx = c1 ? nx1 : nx0; ny = c1 ? ny1 : ny0;
+      } else {
+        nx /= nL; ny /= nL;
+        if (c0 && c1) {
+          const dot = nx * nx1 + ny * ny1;
+          scale = dot > 0.35 ? Math.min(hw * 1.6, hw / dot) : hw;
+        }
+      }
+      const lx = px + nx * scale, ly = py + ny * scale;
+      const rx = px - nx * scale, ry = py - ny * scale;
+      const curL = b.v(lx, ground(lx, ly) + lift, -ly, col, lx, ly);
+      const curR = b.v(rx, ground(rx, ry) + lift, -ry, col, rx, ry);
+      if (prevL >= 0) b.i.push(prevL, prevR, curR, prevL, curR, curL);
+      prevL = curL; prevR = curR;
     }
   };
 
@@ -917,12 +950,12 @@ export function markings(rows, lanes, ground = () => 0) {
     if (c > 3 || w < 5) continue;
     const [f, bk] = lanes(row), n = f + bk;
     const p = pathOf(row, 1);
-    const appEnd = c <= 2 && p.len > 36 ? 10 : 0;
+    const appEnd = c <= 1 && p.len > 40 ? 9 : 0;
 
     // 1. Centerlines (Vạch 1.1 dashed, 1.2 solid, 1.3 double yellow) & same-direction lane lines (2.1/2.2)
     for (let k = 1; k < n; k++) {
       const o = w / 2 - (k * w) / n, centre = bk > 0 && f > 0 && k === bk;
-      if (centre && (c <= 1 || n >= 4)) {
+      if (centre && c <= 1 && n >= 4) {
         // Vạch 1.3 double solid yellow centerline
         for (const doff of [-0.13, 0.13]) {
           emitLineSegs(offsetRow(row, o + doff), 0.062, YEL, mLift, 0, p.len);
@@ -932,8 +965,8 @@ export function markings(rows, lanes, ground = () => 0) {
       const line = o ? offsetRow(row, o) : row;
       const hw = centre ? 0.075 : 0.065;
       const col = centre ? YEL : WHITE;
-      const dash = 3, gap = centre ? 4.5 : 5;
-      if (centre && c <= 1) {
+      const dash = 3, gap = centre ? 6 : 6.5;
+      if (centre && (c <= 1 || (c === 2 && n >= 4))) {
         emitLineSegs(line, hw, col, mLift, 0, p.len);
       } else {
         if (appEnd > 0) {
@@ -952,7 +985,7 @@ export function markings(rows, lanes, ground = () => 0) {
     }
 
     // 3. Vạch 9.3 directional arrows & Vạch 7.6 pedestrian-ahead diamonds on major street approaches
-    if (w >= 6.5 && p.len >= 32) {
+    if (c <= 2 && w >= 7.5 && p.len >= 38) {
       const sOff = w * 0.5 + 9.5;
       if (f > 0 && sOff < p.len - 6) {
         along(p, p.len - sOff, tmp);
@@ -962,7 +995,7 @@ export function markings(rows, lanes, ground = () => 0) {
           const turnSide = f >= 2 && li === f - 1 ? 1 : 0;
           pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, ground);
         }
-        if (c <= 2 && w >= 7.5 && p.len >= 44) {
+        if (c <= 1 && w >= 10 && p.len >= 48) {
           const dOff = w * 0.5 + 15.5;
           along(p, p.len - dOff, tmp);
           const dux = Math.cos(tmp[2]), duy = Math.sin(tmp[2]);
@@ -978,7 +1011,7 @@ export function markings(rows, lanes, ground = () => 0) {
           const turnSide = bk >= 2 && li === 0 ? 1 : 0;
           pushArrow93(b, tmp[0] - uy * lo, tmp[1] + ux * lo, ux, uy, turnSide, WHITE, mLift, ground);
         }
-        if (c <= 2 && w >= 7.5 && p.len >= 44) {
+        if (c <= 1 && w >= 10 && p.len >= 48) {
           const dOff = w * 0.5 + 15.5;
           along(p, dOff, tmp);
           const dux = -Math.cos(tmp[2]), duy = -Math.sin(tmp[2]);
@@ -988,10 +1021,10 @@ export function markings(rows, lanes, ground = () => 0) {
       }
     }
 
-    // 4. Black-and-white painted kerbs (`bó vỉa sơn trắng đen`): boulevards (c <= 1) & 9 m junction corners on arterials (c === 2)
+    // 4. Black-and-white painted kerbs (`bó vỉa sơn trắng đen`): boulevard junction approaches (c <= 1)
     const kerbClear = w * 0.5 + 1.5;
-    if (c <= 2 && p.len > kerbClear * 2 + 2) {
-      const kOff = w / 2 + 0.175, blk = c <= 1 ? 2.5 : 2.25;
+    if (c <= 1 && p.len > kerbClear * 2 + 2) {
+      const kOff = w / 2 + 0.175, blk = 5.0;
       const paintKerbSpan = (sA, sB) => {
         let idx = 0;
         for (let d = sA; d + 0.4 < sB; d += blk, idx++) {
@@ -1010,13 +1043,9 @@ export function markings(rows, lanes, ground = () => 0) {
           }
         }
       };
-      if (c <= 1) {
-        paintKerbSpan(kerbClear, p.len - kerbClear);
-      } else {
-        const cornerEnd = Math.min(kerbClear + 9.0, p.len * 0.45);
-        paintKerbSpan(kerbClear, cornerEnd);
-        paintKerbSpan(Math.max(cornerEnd + 1, p.len - cornerEnd), p.len - kerbClear);
-      }
+      const cornerEnd = Math.min(kerbClear + 16.0, p.len * 0.45);
+      paintKerbSpan(kerbClear, cornerEnd);
+      paintKerbSpan(Math.max(cornerEnd + 1, p.len - cornerEnd), p.len - kerbClear);
     }
   }
   return b.out(false, false, true);

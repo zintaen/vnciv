@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, vehicleIds, mount, dismount, Crowd, hasClip, loadPart, DASH_LO, rig, charQuality, setCharQuality, hasChar, charSpec, hasProp, isCharsLoaded, prunePaintedCache, paintedCount } from "./chars.js";
 import { vnHour, now as clockNow } from "../../core/clock.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
@@ -25,6 +25,7 @@ import { angDiff, hashStr as hash } from "../../core/util.js";
 import { VEH, agentPaint, agentLivery } from "../street/mix.js";
 import { VEHICLE_SPECS, resolveVehicleModel } from "./drive/specs.js";
 import { clearPlateTextureCache, makePlateSpec, stateAbbrFromCityId } from "./world/plates.js";
+import { clearBadgeCache } from "./world/veh_badges.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { playerLayer, npcLayer } from "./pose.js";
@@ -594,6 +595,12 @@ export function createLive(S) {
   const heroTraffic = new Map(); // agent id → { id, kind, variant, paint, vehObj, rider, ... }
   const heroVehPool = new Map(); // `${kind}|${variant}|${paint}` → [vehObj]
   const heroRiderPool = new Map(); // `${char}|${hat}` → [Character]
+  const poolSize = (m) => { let n = 0; for (const a of m.values()) n += a.length; return n; };
+  const putPool = (m, k, item, maxCap) => {
+    if (poolSize(m) >= maxCap) { item.dispose?.(); return true; }
+    (m.get(k) || m.set(k, []).get(k)).push(item);
+    return false;
+  };
   const liveTrafficIds = new Set();
   const pursuitEntries = new Map();
   let car = null, jobPassenger = null, world = null, C = null, gen = 0, npcOverrides = null, extraObstaclesFn = null;
@@ -739,6 +746,7 @@ export function createLive(S) {
     shown.clear(); pools.clear();
     if (car) { car.v.dispose(); car = null; }
     clearPlateTextureCache();
+    clearBadgeCache();
     prunePaintedCache();
     sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
@@ -866,25 +874,27 @@ export function createLive(S) {
     crowd.update(dt, eye, _crowdAnchor);
     S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
   }
-  function releaseHeroEntry(e) {
+  function releaseHeroEntry(e, maxPool = 16) {
+    let pruned = false;
     if (e.rider) {
       e.rider.layer = null;
       if (e.rider.undo) { for (const [o, q, y] of e.rider.undo) { o.quaternion.copy(q); if (y != null) o.position.y = y; } e.rider.undo = null; }
       e.rider.object.removeFromParent();
       const rk = `${e.riderChar}|${e.riderHat || ""}`;
-      (heroRiderPool.get(rk) || heroRiderPool.set(rk, []).get(rk)).push(e.rider);
+      if (putPool(heroRiderPool, rk, e.rider, maxPool)) pruned = true;
     }
     if (e.vehObj) {
       e.vehObj.object.scale.setScalar(1);
       e.vehObj.object.removeFromParent();
       const vk = `${e.kind}|${e.variant || ""}|${e.paint || ""}`;
-      (heroVehPool.get(vk) || heroVehPool.set(vk, []).get(vk)).push(e.vehObj);
+      if (putPool(heroVehPool, vk, e.vehObj, maxPool)) pruned = true;
     }
+    return pruned;
   }
   function syncHeroTraffic(dt) {
     if (!world || !vehicleIds().length) return;
     const isClean = world.lodTier === "clean" || charQuality() === "clean";
-    const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 6 : 14;
+    const rEnter = isClean ? 22 : 34, rExit = isClean ? 26 : 38, cap = isClean ? 4 : 14, maxPool = isClean ? 4 : 16;
     const cands = [];
     for (const a of nearAgents) {
       if (hiddenAgents.has(a.id) || (a.alpha ?? 1) <= 0.02 || !Number.isFinite(a.x) || !Number.isFinite(a.y)) continue;
@@ -898,9 +908,10 @@ export function createLive(S) {
     cands.sort((x, y) => x.d - y.d);
     if (cands.length > cap) cands.length = cap;
     const want = new Set(cands.map((c) => c.a.id));
+    let pruned = false;
     for (const [id, e] of heroTraffic) {
       if (!want.has(id)) {
-        releaseHeroEntry(e);
+        if (releaseHeroEntry(e, maxPool)) pruned = true;
         heroTraffic.delete(id);
       }
     }
@@ -909,7 +920,7 @@ export function createLive(S) {
     for (const { a, info } of cands) {
       let e = heroTraffic.get(a.id);
       if (!e || e.kind !== info.kind || e.variant !== info.variant || e.paint !== info.paint) {
-        if (e) { releaseHeroEntry(e); heroTraffic.delete(a.id); }
+        if (e) { if (releaseHeroEntry(e, maxPool)) pruned = true; heroTraffic.delete(a.id); }
         const vk = `${info.kind}|${info.variant || ""}|${info.paint || ""}`;
         const vehIdObj = resolveVehIdentity({
           id: `ai_${a.id}`, kind: info.kind, variant: info.variant, paint: info.paint,
@@ -971,6 +982,7 @@ export function createLive(S) {
       }
       liveTrafficIds.add(a.id);
     }
+    if (pruned || paintedCount() > (isClean ? 96 : 220)) prunePaintedCache();
     world.setLiveTrafficIds?.(liveTrafficIds.size ? liveTrafficIds : null);
   }
   function pursuitCrewFor(u) {
@@ -1130,13 +1142,14 @@ export function createLive(S) {
   }
   function drawParked() {
     const isClean = world.lodTier === "clean" || charQuality() === "clean";
-    const cap = isClean ? 8 : 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
+    const cap = isClean ? 6 : 14, maxPool = isClean ? 4 : 16, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
     const keep = new Set(near.map((a) => a[1].id));
+    let pruned = false;
     for (const [id, s] of shown) {
       if (!keep.has(id)) {
         s.obj.object.removeFromParent();
         const pk = `${s.kind}|${s.variant || ""}|${s.paint || ""}`;
-        (pools.get(pk) || pools.set(pk, []).get(pk)).push(s.obj);
+        if (putPool(pools, pk, s.obj, maxPool)) pruned = true;
         shown.delete(id);
       }
     }
@@ -1155,7 +1168,7 @@ export function createLive(S) {
       if (s && (s.paint !== paint || s.kind !== p.kind || s.variant !== variant)) {
         s.obj.object.removeFromParent();
         const oldPk = `${s.kind}|${s.variant || ""}|${s.paint || ""}`;
-        (pools.get(oldPk) || pools.set(oldPk, []).get(oldPk)).push(s.obj);
+        if (putPool(pools, oldPk, s.obj, maxPool)) pruned = true;
         shown.delete(p.id);
         s = null;
       }
@@ -1176,6 +1189,7 @@ export function createLive(S) {
       s.obj.object.scale.setScalar(1);
       s.obj.object.position.set(p.x, gp.y, -p.y); s.obj.object.rotation.set(-gp.pitch, p.h + Math.PI / 2, gp.roll);
     }
+    if (pruned || paintedCount() > (isClean ? 96 : 220)) prunePaintedCache();
   }
 
   // --- vehicles ---------------------------------------------------------------------------------------------------------

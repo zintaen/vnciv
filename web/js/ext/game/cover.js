@@ -769,7 +769,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
   };
   const MEADOW_CAPS = {
     real: [8400, 1800, 720, 420, 280, 2520],
-    clean: [2400, 480, 180, 140, 80, 660],
+    clean: [900, 180, 70, 60, 40, 250],
   };
   const MEADOW_PALETTES = [GRASS_TINTS, FLOWER_PALETTE, SUNFLOWER_TINTS, REED_TINTS, LOTUS_TINTS, STEM_TINTS];
   const MEADOW_NAMES = ["meadow_grass", "meadow_flower", "meadow_sunflower", "shore_reed", "water_lotus", "meadow_stems"];
@@ -829,7 +829,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
           if (!(wet(x + 3.2, y) || wet(x - 3.2, y) || wet(x, y + 3.2) || wet(x, y - 3.2))) continue;
           isBank = true;
         }
-        if (wet?.(x, y) || hit?.(x, y, 0.55) || occHit?.(x, y, 0.4) || (clearFn && clearFn(x, y) < 0.35)) continue;
+        if (wet?.(x, y) || hit?.(x, y, 0.55) || occHit?.(x, y, 0.4, null, 0.05, true) || (clearFn && clearFn(x, y) < 0.35)) continue;
         const z = surf ? surf(x, y) : (inParkSpot ? pH : 0);
         if (z == null) continue;
         const gProb = inParkSpot ? 0.88 : 0.58;
@@ -901,7 +901,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
         }
         if (h2(i, j, 53) > 0.58) continue;
         if (!park || park(x, y) == null) continue;
-        if (hit?.(x, y, 0.5) || occHit?.(x, y, 0.4)) continue;
+        if (hit?.(x, y, 0.5) || occHit?.(x, y, 0.4, null, 0.05, true)) continue;
         if (gKind && gKind(x, y) === "pave") continue;
         if ((clearFn?.(x, y) ?? 9) <= 1.2) continue;
         if (!(wet(x + 1.6, y) || wet(x - 1.6, y) || wet(x, y + 1.6) || wet(x, y - 1.6))) continue;
@@ -918,7 +918,7 @@ export function createCover(world, stream, { half = () => 0, kick = null, budget
 
   function stepMeadow(px, py, deadline) {
     const tier = world.lodTier === "clean" ? "clean" : "real";
-    const Rm = tier === "clean" ? 18 : 34;
+    const Rm = tier === "clean" ? 14 : 34;
     const evictR = Rm + MEADOW_CHUNK * 1.5;
     for (const [key, ch] of meadowChunks) {
       if (Math.abs((ch.ci + 0.5) * MEADOW_CHUNK - px) > evictR || Math.abs((ch.cj + 0.5) * MEADOW_CHUNK - py) > evictR) {

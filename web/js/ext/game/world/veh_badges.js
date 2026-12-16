@@ -5,6 +5,7 @@ import {
   Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
   Raycaster, RGBAFormat, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
+import { wear } from "../look/shade.js";
 
 export const BADGE_CACHE_CAP = 24;
 export const DECAL_CACHE_CAP = 24;
@@ -425,7 +426,7 @@ export function getLiveryDecalMaterial(key, { emissive = null, emissiveIntensity
   if (hit) {
     decalCache.delete(k);
     decalCache.set(k, hit);
-    return hit.material;
+    return wear(hit.material);
   }
 
   let texture = null;
@@ -457,7 +458,7 @@ export function getLiveryDecalMaterial(key, { emissive = null, emissiveIntensity
   }
   const material = new MeshStandardMaterial(matOpts);
   lruSet(decalCache, DECAL_CACHE_CAP, k, { texture, material });
-  return material;
+  return wear(material);
 }
 
 export function badgeCacheSize() {
@@ -685,7 +686,7 @@ export function attachVehicleBadges(object, id, { modelSpec = null, variant = ""
     holder.position.set(0, py, pz);
     holder.rotation.y = ry;
 
-    const face = new Mesh(plane, material);
+    const face = new Mesh(plane, wear(material));
     face.name = `_veh_badge_${side}`;
     face.scale.set(w, h, 1);
     face.position.set(0, 0, 0.003);

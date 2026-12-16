@@ -267,6 +267,7 @@ class Session {
     // clean graphics tier: the old scene is let go before the new one loads and is built (never two
     // scenes in memory at once), behind the faded-out canvas; real keeps it to the cross-fade
     const isSoft = isSoftwareGpu(rendererName(this.renderer));
+    this.live?.setQuality?.(initTier);
     if ((gfxGet() === "plain" || gfxGet() === "clean" || initTier === "clean" || this.world?.lodTier === "clean" || isSoft) && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)

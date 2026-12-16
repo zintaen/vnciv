@@ -76,16 +76,16 @@ const spotKey = (s) => `${s.model}|${Math.round(s.x * 100)},${Math.round(s.y * 1
  * {relay(x, y, kput), addMapillary, setDrawSignFace, dispose, stats, spots}: the plates and signs near (x, y) into the
  * kit (kput) and their faces as small textured quads keyed stably by spot identity.
  */
-export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null, drawSignFace = null } = {}) {
+export function createSigns(core, sp, surface, scene, again, { half = Infinity, more = null, drawSignFace = null, scale = null } = {}) {
   const spots = core ? signSpots(core, sp).filter((s) => Math.abs(s.x) <= half && Math.abs(s.y) <= half) : [], R = SIGN_R, T = TEXT;
   const tex = new Map(), quadMap = new Map(), idleQuads = [], geos = new Map(), stats = { spots: spots.length, near: 0, faces: 0, tiles: 0, mapillary: 0 };
   const backMat = new MeshLambertMaterial({ color: "#d8dde4" });
   const stackGeo = (w, h) => { const k = `box|${w}x${h}`; let g = geos.get(k); if (!g) geos.set(k, (g = new BoxGeometry(w + 0.06, h + 0.05, 0.03))); return g; };
   let asked = false, instDrawFace = typeof drawSignFace === "function" ? drawSignFace : null, instVer = 0;
   const setInstanceDrawSignFace = (fn) => { instDrawFace = typeof fn === "function" ? fn : null; instVer++; };
-  const renderFaceCanvas = (face, w, h) => {
-    const fn = instDrawFace || customDrawSignFace;
-    const custom = fn ? fn(face, w, h) : null;
+  const scOf = () => (typeof scale === "function" ? (scale() || 1) : (scale || 1));
+  const renderFaceCanvas = (face, w, h, sc = 1) => {
+    const custom = instDrawFace ? instDrawFace(face, w, h) : customDrawSignFace ? customDrawSignFace(face, w, h, null, sc) : null;
     return custom || faceCanvas(face, w, h);
   };
   const texInUse = (t) => {
@@ -99,11 +99,12 @@ export function createSigns(core, sp, surface, scene, again, { half = Infinity, 
     }
   };
   const texOf = (face, w, h) => {
-    const ver = `${drawSignFaceVer}:${instVer}`;
+    const sc = scOf();
+    const ver = sc !== 1 ? `${drawSignFaceVer}:${instVer}:${sc}` : `${drawSignFaceVer}:${instVer}`;
     const key = `${ver}|${face}|${w}x${h}`;
     let t = tex.get(key);
     if (t) { tex.delete(key); tex.set(key, t); return t; } // (most recent last)
-    t = new CanvasTexture(renderFaceCanvas(face, w, h)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
+    t = new CanvasTexture(renderFaceCanvas(face, w, h, sc)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4;
     tex.set(key, t);
     trimTexCache();
     return t;

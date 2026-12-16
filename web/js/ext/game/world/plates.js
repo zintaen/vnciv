@@ -5,6 +5,7 @@ import {
   LinearFilter, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry,
   Quaternion, RGBAFormat, SRGBColorSpace, Vector3,
 } from "../../../vendor/three/three.module.js";
+import { wear } from "../look/shade.js";
 
 /** Official plate prefixes for all 34 provinces/cities in web/data/states.json. */
 export const PROVINCE_PLATES = Object.freeze({
@@ -667,7 +668,7 @@ function buildPlateMeshPair(name, spec, w, h, layout) {
   const holder = new Group();
   holder.name = `${name}_wrap`;
 
-  const face = new Mesh(plane, material);
+  const face = new Mesh(plane, wear(material));
   face.name = name;
   face.scale.set(w, h, 1);
   face.position.set(0, 0, 0.004);
@@ -675,7 +676,7 @@ function buildPlateMeshPair(name, spec, w, h, layout) {
   face.receiveShadow = false;
   holder.add(face);
 
-  const backing = new Mesh(rim, getPlateRimMaterial());
+  const backing = new Mesh(rim, wear(getPlateRimMaterial()));
   backing.name = `${name}_rim`;
   backing.scale.set(w + 0.012, h + 0.012, 0.006);
   backing.position.set(0, 0, 0.0005);

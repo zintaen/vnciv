@@ -52,7 +52,7 @@ const hex3 = (h) => {
 };
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; inFlightChars = 0; inFlightCards = 0; lastVehEnv = null; texMan = null; texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; faceLoaded.clear(); for (const s of FACE_SETS) { const ft = FACE_TEX[s]; ft._ktx = null; ft._hasNorm = false; } texSeq++; facesP = null; paintedCache.clear(); poseCache.clear(); bodyPoseCache.clear(); skinGeos.clear(); poseTex?.dispose(); poseTex = poseData = null; poseCap = poseCount = 0; POSE_U.tPose.value = dummyPoseTex; crowdMat = crowdSkinMat = crowdDepthMat = null; }
 export const paintedCount = () => paintedCache.size;
 /** Dispose and detach cached painted geometry copies not currently referenced by any live Character or Vehicle. */
 export function prunePaintedCache() {
@@ -336,6 +336,7 @@ function loadFaceTex(faceSet = null) {
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     const t = j?.tiers?.f; if (!t) return;
     const ld = new TextureLoader(), ktx = ktxOK();
+    const needNorm = (L?.quality || wantQ || autoQuality()) !== "clean";
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
@@ -343,13 +344,14 @@ function loadFaceTex(faceSet = null) {
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
-      if (!ft || ft._ktx === ktx) continue;
+      if (!ft || (ft._ktx === ktx && (!needNorm || ft._hasNorm))) continue;
       ft._ktx = ktx;
+      ft._hasNorm = needNorm;
       const leg = FACE_LEGACY[s] || "young_m";
       const ka = t[`face_${s}`] ? `face_${s}` : t[`face_${leg}`] ? `face_${leg}` : "face";
       const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
-      Promise.all([get(ka, true), get(kb, false)]).then(([a, b]) => {
-        if (!a || !b) { if (ft._ktx === ktx) ft._ktx = null; return; }
+      Promise.all([get(ka, true), needNorm ? get(kb, false) : Promise.resolve(null)]).then(([a, b]) => {
+        if (!a || (needNorm && !b)) { if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
         ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
         if (s === "young_m_clean") { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; }
@@ -386,17 +388,22 @@ const TEX_KEYS = {
 export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
 
 /** Load the textures of a tier ("m") once, in the background (the people draw without them meanwhile). */
-let texTier = null, texIsKtx = false, texSeq = 0;
+let texTier = null, texIsKtx = false, texHasNorm = false, texPendingKtx = false, texPendingNorm = false, texSeq = 0;
 function loadTex(tier) {
   if (!globalThis.document) return;
-  if (texTier === tier && (texIsKtx || !ktxOK())) return;
+  const wantNorm = tier !== "m" || (L?.quality || wantQ || autoQuality()) !== "clean";
+  const wantKtx = ktxOK();
+  if (texTier === tier && (texIsKtx || texPendingKtx || !wantKtx) && (!wantNorm || texHasNorm || texPendingNorm)) return;
   texTier = tier;
+  texPendingKtx = wantKtx;
+  texPendingNorm = wantNorm;
   const seq = ++texSeq;
   Promise.all([ktxWait(), texLod()]).then(([, j]) => {
     if (!j || texTier !== tier || texSeq !== seq) return;
+    const needNorm = tier !== "m" || (L?.quality || wantQ || autoQuality()) !== "clean";
     const f = j.tiers[tier], ld = new TextureLoader(), ktx = ktxOK();
     const webp = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
-    const get = (k, srgb) => !f[k] ? Promise.resolve(null)
+    const get = (k, srgb) => (!f[k] || (!needNorm && (k === "skinn" || k === "fabricn" || k === "clothn"))) ? Promise.resolve(null)
       : ktx ? loadKTX2(url("tex/" + f[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { x.wrapS = x.wrapT = RepeatWrapping; x.anisotropy = 4; return k !== "hair" ? releaseTexCpu(x, true) : x; }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
@@ -404,9 +411,12 @@ function loadTex(tier) {
       if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) x?.dispose?.(); return; }
       for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
       texIsKtx = ktx;
+      texHasNorm = needNorm;
       TEX.uOn.value = 1;
     });
-  }).catch(() => {});
+  }).catch(() => {}).finally(() => {
+    if (texSeq === seq) { texPendingKtx = false; texPendingNorm = false; }
+  });
 }
 /** Upgrade active WebP character textures to KTX2 once world.js sets the WebGL renderer. */
 export function refreshCharTex() {
@@ -415,7 +425,7 @@ export function refreshCharTex() {
   if (facesP && !faceIsKtx) loadFaceTex();
 }
 onKtxRendererChange(() => {
-  texTier = null; texIsKtx = false; faceIsKtx = false; texSeq++;
+  texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; texSeq++;
   for (const k of ["tSkin", "tSkinN", "tFab", "tFabN", "tCloth", "tClothN", "tHair", "tFace", "tFaceN"]) {
     TEX[k].value?.dispose?.(); TEX[k].value = null;
   }
@@ -423,7 +433,7 @@ onKtxRendererChange(() => {
   for (const s of FACE_SETS) {
     const ft = FACE_TEX[s];
     ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
-    ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null;
+    ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null; ft._hasNorm = false;
   }
 });
 /** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
@@ -581,29 +591,33 @@ export function loadChars() {
       if (!r.ok) throw new Error(`${m.files[k].file}: HTTP ${r.status}`);
       return r.arrayBuffer();
     };
-    const raws = await Promise.all(keys.map(fetchRaw));
-    const vIdx = keys.indexOf("vehicles");
-    const peopleIdx = keys.map((_, i) => i).filter((i) => i !== vIdx);
-    for (const idx of peopleIdx) {
-      const raw = raws[idx]; raws[idx] = null;
-      ingest(lb, await parseGlbRaw(raw));
-    }
-    if (vIdx >= 0) {
-      const vRaw = raws[vIdx]; raws[vIdx] = null;
-      const v = await parseGlbRaw(vRaw);
-      for (const o of v.scene.children) {
-        if (o.userData.kind !== "vehicle") continue;
-        o.traverse((n) => {
-          if (!n.isMesh) return;
-          prep(n.geometry);
-          n.material = /_glass$/.test(n.name) ? wear(vm.glass, quality === "real") : vm.veh;
-          n.castShadow = !/_glass$/.test(n.name);
-        });
-        lb.vehicles.set(o.userData.id, o);
+    const pending = new Map();
+    const startFetch = (idx) => { if (idx < keys.length && !pending.has(idx)) pending.set(idx, fetchRaw(keys[idx]).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }))); };
+    startFetch(0); startFetch(1);
+    for (let i = 0; i < keys.length; i++) {
+      startFetch(i + 1);
+      const res = await pending.get(i);
+      pending.delete(i);
+      if (!res.ok) throw res.e;
+      const g = await parseGlbRaw(res.v);
+      if (keys[i] === "vehicles") {
+        for (const o of g.scene.children) {
+          if (o.userData.kind !== "vehicle") continue;
+          o.traverse((n) => {
+            if (!n.isMesh) return;
+            prep(n.geometry);
+            n.material = /_glass$/.test(n.name) ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
+            n.castShadow = !/_glass$/.test(n.name);
+          });
+          lb.vehicles.set(o.userData.id, o);
+        }
+      } else {
+        ingest(lb, g);
       }
     }
     L = lb;
-    loadTex("m");
+    if (wantQ && wantQ !== lb.quality) setCharQuality(wantQ);
+    else loadTex("m");
     return lb;
   })().catch((e) => { console.warn("game chars:", e.message); lib = null; return null; })); // (a failed load is tried again on the next call)
 }
@@ -644,11 +658,13 @@ export function setCharQuality(q) {
   crowdMat = crowdSkinMat = null;
   L.matHide?.dispose(); if (L.matFaces) for (const m of Object.values(L.matFaces)) m.dispose(); L.matHide = L.matFaces = null;
   loadTex("m");
+  if (q === "real" && facesP) loadFaceTex();
   for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
   const gw = wear(L.glass, q === "real");
   for (const v of L.vehicles.values()) v.traverse((n) => { if (n.isMesh && !isVarMesh(n)) n.material = /_glass$/.test(n.name) ? gw : L.veh; });
   for (const v of liveVehicles) v.object.traverse((n) => {
-    if (!n.isMesh || isDecorMesh(n)) return;
+    if (!n.isMesh) return;
+    if (isDecorMesh(n)) { n.material = wear(n.material, q === "real"); return; }
     n.material = isVarMesh(n) ? wear(n.material, q === "real") : (/_glass$/.test(n.name) ? gw : L.veh);
   });
   for (const cr of crowds) { cr.setShadows?.(q !== "clean"); const cm = cr.gpuSkin ? crowdSkinMaterial() : crowdMaterial(); for (const b of cr.batches.values()) if (b.mesh) b.mesh.material = cm; }

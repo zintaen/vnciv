@@ -9,7 +9,7 @@ register("scene", { id: "signs", order: 970, at: { dispose: 0 }, build(w) {
   // (the street tiles' own around the square: w.far.signs, detail/draw.js)
   if (!occ) Promise.all([import("../world/signs.js"), import("../world/mapillary.js")]).then(([m, mly]) => {
     if (w.disposed) return;
-    w.signs = m.createSigns(C.coreRoads || null, sp, surface, scene, reSign, { half: C.half_m, more: (x, y, R) => w.far?.signs?.(x, y, R) || [] });
+    w.signs = m.createSigns(C.coreRoads || null, sp, surface, scene, reSign, { half: C.half_m, more: (x, y, R) => w.far?.signs?.(x, y, R) || [], scale: () => (w.lodTier === "clean" ? 0.5 : 1) });
     reSign();
     mly.loadMapillarySigns().then(async (layer) => {
       if (w.disposed || !layer) return;

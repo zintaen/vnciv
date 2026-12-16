@@ -155,13 +155,14 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
   function wedgeNow() {
     camera.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1;
     wedge.fx = fwd.x / L; wedge.fz = fwd.z / L;
-    const hh = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + (45 * Math.PI) / 180;
+    const padDeg = w.lodTier === "clean" ? 28 : 45;
+    const hh = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + (padDeg * Math.PI) / 180;
     wedge.cos = hh >= Math.PI ? -1 : Math.cos(hh);
     return Math.atan2(wedge.fx, wedge.fz);
   }
   // the shadow camera's box around the player (view()), as a circle on the ground with room for the sun's slant
   const inShadow = (x, z) => Math.hypot(x - sun.target.position.x, z - sun.target.position.z) < SH * 1.6 + 10;
-  const inWedge = (dx, dz, d) => d < 70 || (dx * wedge.fx + dz * wedge.fz) / d >= wedge.cos;
+  const inWedge = (dx, dz, d) => d < (w.lodTier === "clean" ? 34 : 70) || (dx * wedge.fx + dz * wedge.fz) / d >= wedge.cos;
   const turned = (at) => { const y = wedgeNow(); return Math.abs(Math.atan2(Math.sin(y - at[2]), Math.cos(y - at[2]))) > (4 * Math.PI) / 180; };
   /** relay() → per asset: its instance matrices and paints (the buffers kput filled), then kbucket(). */
   function kflush() {
@@ -243,7 +244,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       const F = w.levelsOn && lodFull(o.name);
       if (F && F.lods.length > (e?.lods.length || 1)) for (const b of lodBands(F, cfg)) {
         if (!b.level || e?.lods.some((l) => l.level === b.level)) continue;
-        const lo = Math.max(0, b.from * 0.88 - ORBIT_PAD), hi = b.to * 1.12 + ORBIT_PAD;
+        const orbitPad = w.lodTier === "clean" ? 8 : ORBIT_PAD, lo = Math.max(0, b.from * 0.88 - orbitPad), hi = b.to * 1.12 + orbitPad;
         for (let i = 0; i < n; i++) {
           const dx = X[i * 16 + 12] - ax, dz = X[i * 16 + 14] - az, d = Math.hypot(dx, dz);
           if (d >= lo && d < hi && inWedge(dx, dz, d)) { needLevel(o.name, b.level); break; }
@@ -252,7 +253,7 @@ register("scene", { id: "kit", order: 600, at: { draw: 100 }, build(w) {
       const cast = !FACADE_KIT.test(o.name); // (facades and roofs: the box casts the shadow)
       for (const b of bands) {
         const key0 = b.level ? `${o.name}@${b.level}` : o.name, fade = e ? lodFade(b) : NOFADE;
-        const lo = Math.max(0, b.from * 0.88 - ORBIT_PAD), hi = b.to * 1.12 + ORBIT_PAD;
+        const orbitPad = w.lodTier === "clean" ? 8 : ORBIT_PAD, lo = Math.max(0, b.from * 0.88 - orbitPad), hi = b.to * 1.12 + orbitPad;
         if (!gpu) {
           const parts = batchParts(key0, getAsset(key0).geometry);
           for (let i = 0; i < n; i++) {

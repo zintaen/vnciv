@@ -559,24 +559,28 @@ function drawMandatoryOrGuide(ctx, S, meta) {
  * @param {HTMLCanvasElement|null} [targetCanvas=null] - Optional canvas instance (for tests)
  * @returns {HTMLCanvasElement}
  */
-export function drawQcvnSignCanvas(face, w = 1, h = 1, targetCanvas = null) {
+export function drawQcvnSignCanvas(face, w = 1, h = 1, targetCanvas = null, scale = 1) {
   const c = targetCanvas || document.createElement("canvas");
   const ctx = c.getContext("2d");
   const meta = qcvnSignMeta(face);
+  const sc = Number.isFinite(scale) && scale > 0 ? scale : 1;
 
   if (meta.kind === "plate") {
     const W = 512;
     const H = Math.max(96, Math.round((W * (h || 0.28)) / (w || 0.9)));
-    c.width = W;
-    c.height = H;
+    c.width = Math.max(1, Math.round(W * sc));
+    c.height = Math.max(1, Math.round(H * sc));
+    if (sc !== 1) { ctx.save(); ctx.scale(sc, sc); }
     drawStreetPlate(ctx, W, H, meta.value);
+    if (sc !== 1) ctx.restore();
     return c;
   }
 
   const S = 256;
-  c.width = S;
-  c.height = S;
-  ctx.clearRect(0, 0, S, S);
+  c.width = Math.max(1, Math.round(S * sc));
+  c.height = Math.max(1, Math.round(S * sc));
+  ctx.clearRect(0, 0, c.width, c.height);
+  if (sc !== 1) { ctx.save(); ctx.scale(sc, sc); }
 
   if (meta.kind === "stop") {
     drawStopSign(ctx, S);
@@ -587,5 +591,6 @@ export function drawQcvnSignCanvas(face, w = 1, h = 1, targetCanvas = null) {
   } else {
     drawMandatoryOrGuide(ctx, S, meta);
   }
+  if (sc !== 1) ctx.restore();
   return c;
 }

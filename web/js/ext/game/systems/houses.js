@@ -51,6 +51,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const tags = lookTags(C.look);
   const alreadyDebiased = !!C.ghslDebiased || (C.rules || []).some((r) => typeof r === "string" && r.includes("unmappedShare"));
   const debiasedB = alreadyDebiased ? allB : debiasGhslRows(allB, tags);
+  if (!alreadyDebiased) w.allB = debiasedB;
   for (const row of debiasedB) { if (lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(debiasedB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { debiasGhslRows, touchingBuildings } from "./heights.js";
 import { effectiveDensity, buildingShareDensity, localDensityAt, crowdTargets, parkCrowdCount, roadLengthM } from "./density.js";
+import { lookTags } from "./logic.js";
 import { crowds } from "./world/place.js";
 
 const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h];
@@ -55,8 +56,19 @@ const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, 
   assert.equal(tOut[1][0], 32);
 }
 
-// 3. Real scene perf + parity check on hcm.json
+// 3. Fast pre-scan, non-mutation copy-on-write, canonical multi-cell dedup, & large-N parity on hcm.json / hn.json
 {
+  const noGhsl = [rect(120, 1, 0, 0, 10, 10), rect(70, 4, 20, 0, 10, 10), rect(0, 3, 40, 0, 10, 10)];
+  const noOut = debiasGhslRows(noGhsl);
+  assert.notEqual(noOut, noGhsl, "fast pre-scan still returns a fresh outer array");
+  noOut.push(rect(32, 1, 60, 0, 5, 5));
+  assert.equal(noGhsl.length, 3, "pushing to fast pre-scan result does not mutate input array");
+
+  // Large multi-cell spanning footprints (cross multiple 40 m grid cells) test canonical cell deduplication
+  const spanA = rect(160, 3, 35, 35, 60, 60);  // spans gx 0..2, gy 0..2
+  const spanB = rect(160, 3, 95.4, 35, 50, 60); // overlaps gx 2 across gy 0..2, within 0.4 m
+  assert.deepEqual(touchingBuildings([spanA, spanB]), [true, true]);
+
   const hcm = JSON.parse(readFileSync(new URL("../../../data/game/hcm.json", import.meta.url)));
   const t0 = performance.now();
   const out = debiasGhslRows(hcm.buildings.slice(0, 6000));
@@ -65,6 +77,31 @@ const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, 
   assert.ok(dt < 500, `debiasGhslRows fast enough on 6k buildings (${dt.toFixed(1)} ms)`);
   const src3 = out.filter((r) => r[1] === 3 && r[0] > 0);
   assert.ok(src3.every((r) => r[0] >= 32), "every positive src=3 row >= 1 floor (32 dm)");
+
+  // Full 15.8k-row hn.json parity + non-mutation + idempotence check
+  const hn = JSON.parse(readFileSync(new URL("../../../data/game/hn.json", import.meta.url)));
+  const hnTags = lookTags(hn.look);
+  const sampleBefore = hn.buildings.slice(0, 50).map((r) => r.slice());
+  const t1 = performance.now();
+  const hnOut = debiasGhslRows(hn.buildings, hnTags);
+  const dtHn = performance.now() - t1;
+  assert.equal(hnOut.length, hn.buildings.length);
+  assert.ok(dtHn < 350, `hn.json full 15.8k de-bias runs quickly (${dtHn.toFixed(1)} ms)`);
+  for (let i = 0; i < 50; i++) assert.deepEqual(hn.buildings[i], sampleBefore[i], "input rows stay unmutated");
+  let changed = 0, unchangedShared = 0;
+  for (let i = 0; i < hnOut.length; i++) {
+    if (hnOut[i][0] !== hn.buildings[i][0]) {
+      changed++;
+      assert.notEqual(hnOut[i], hn.buildings[i], "changed row must be cloned");
+    } else {
+      unchangedShared++;
+      assert.equal(hnOut[i], hn.buildings[i], "unchanged row shares reference cleanly");
+    }
+  }
+  assert.ok(changed > 1000 && unchangedShared > 100, `copy-on-write split (changed=${changed}, shared=${unchangedShared})`);
+  // Repeated deterministic run produces exact same heights across all 15,833 rows
+  const hnOut2 = debiasGhslRows(hn.buildings, hnTags);
+  for (let i = 0; i < hnOut.length; i++) assert.equal(hnOut2[i][0], hnOut[i][0], `deterministic height at row ${i}`);
 }
 
 // 4. density.js checks

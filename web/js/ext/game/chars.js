@@ -30,7 +30,7 @@ import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryU
 import { gunzip } from "../../app/worldbin.js";
 import { preserveGm } from "./detail/mask.js";
 import { angDiff, free, turnTo } from "../../core/util.js";
-import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { ktxOK, ktxWait, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { NIGHT } from "./world/materials.js";
 import { track, wear } from "./look/shade.js";
 import { npcLayer } from "./pose.js";
@@ -360,7 +360,7 @@ function loadFaceTex(faceSet = null) {
     const webp = (k, srgb) => !t[k] ? Promise.resolve(null)
       : new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
     const get = (k, srgb) => !t[k] ? Promise.resolve(null) : ktx
-      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { if (texSeq !== seq) { x?.dispose?.(); return null; } x.anisotropy = 8; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
+      ? loadKTX2(url("tex/" + t[k].file.replace(/\.webp$/, ".ktx2"))).then((x) => { if (texSeq !== seq) { disposeTexCpu(x); return null; } x.anisotropy = 8; return releaseTexCpu(x, true); }).catch(() => webp(k, srgb))
       : webp(k, srgb);
     for (const s of sets) {
       const ft = FACE_TEX[s];
@@ -371,7 +371,7 @@ function loadFaceTex(faceSet = null) {
       const ka = t[`face_${s}`] ? `face_${s}` : t[`face_${leg}`] ? `face_${leg}` : "face";
       const kb = t[`facen_${s}`] ? `facen_${s}` : t[`facen_${leg}`] ? `facen_${leg}` : "facen";
       Promise.all([get(ka, true), needNorm ? get(kb, false) : Promise.resolve(null)]).then(([a, b]) => {
-        if (texSeq !== seq) { a?.dispose?.(); b?.dispose?.(); return; }
+        if (texSeq !== seq) { disposeTexCpu(a); disposeTexCpu(b); return; }
         if (!a || (needNorm && !b)) { if (ft._ktx === ktx) { ft._ktx = null; ft._hasNorm = false; } return; }
         ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
         ft.tFace.value = a; ft.tFaceN.value = b; ft.uFace.value = 1;
@@ -429,7 +429,7 @@ function loadTex(tier) {
       : webp(k, srgb);
     return Promise.all(TEX_KEYS[tier].map((k) => get(k, k === "skin" || k === "fabric" || k === "cloth" || k === "hair"))).then((arr) => {
       const [a, b, c, d, cl, cln, e] = arr;
-      if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) x?.dispose?.(); return; }
+      if (!a || !c || texTier !== tier || texSeq !== seq) { for (const x of arr) disposeTexCpu(x); return; }
       for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tCloth", cl], ["tClothN", cln], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
       texIsKtx = ktx;
       texHasNorm = needNorm;
@@ -448,12 +448,12 @@ export function refreshCharTex() {
 onKtxRendererChange(() => {
   texTier = null; texIsKtx = false; texHasNorm = false; texPendingKtx = false; texPendingNorm = false; faceIsKtx = false; texSeq++;
   for (const k of ["tSkin", "tSkinN", "tFab", "tFabN", "tCloth", "tClothN", "tHair", "tFace", "tFaceN"]) {
-    TEX[k].value?.dispose?.(); TEX[k].value = null;
+    disposeTexCpu(TEX[k].value); TEX[k].value = null;
   }
   TEX.uOn.value = 0; TEX.uFace.value = 0;
   for (const s of FACE_SETS) {
     const ft = FACE_TEX[s];
-    ft.tFace.value?.dispose?.(); ft.tFaceN.value?.dispose?.();
+    disposeTexCpu(ft.tFace.value); disposeTexCpu(ft.tFaceN.value);
     ft.tFace.value = ft.tFaceN.value = null; ft.uFace.value = 0; ft._ktx = null; ft._hasNorm = false;
   }
 });
@@ -2000,7 +2000,7 @@ export class Crowd {
       const cap = Math.max(16, batch.cap * 2), old = batch.mesh;
       const mesh = new InstancedMesh(batch.geo, L.plain, cap);
       mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
-      if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
+      if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); free(old.instanceMatrix?.array); old.removeFromParent(); old.dispose(); }
       this.parent.add(mesh);
       batch.mesh = mesh; batch.cap = cap;
     }

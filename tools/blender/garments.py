@@ -237,13 +237,15 @@ def _add_leg_band(D, col, y_band, h=0.028, fab="plastic", tint=0):
 
 def trousers_tailored(D, style="straight", tint=2, col=W, fab="khaki", off=None, loose=False, ratio=0.40,
                       cargo_pockets=False, knee_pads=False, knee_col="#23252a", leg_stripes=None, waist=None):
-    """Build tailored trousers with true straight/wide/cargo/rolled/checked/shorts 3D leg drape."""
+    """Build tailored trousers with true straight/wide/cargo/rolled/cuffed/checked/shorts 3D leg drape."""
     cuff = None
     if style == "shorts":
         cuff = D.y["knee"] + 0.055
     elif style == "rolled":
         cuff = D.y["knee"] - 0.14
-    straight = style in ("straight", "cargo", "checked")
+    elif style == "cuffed":
+        cuff = ANKLE + 0.068
+    straight = style in ("straight", "cargo", "checked", "cuffed")
     if style == "wide":
         loose = True
     eff_off = off if off is not None else (0.014 if (loose or style == "cargo") else 0.0115)
@@ -268,10 +270,10 @@ def trousers_tailored(D, style="straight", tint=2, col=W, fab="khaki", off=None,
         gz = np.floor(tr_p.V[:, 2] * 48.0).astype(int)
         chk = np.where((gx + gy + gz) % 2 == 0, 1.0, 0.56)
         tr_p.C *= chk[:, None]
-    if style == "rolled" and tr_p is not None:
-        # Turned-up hem roll cuff ring around calves
+    if style in ("rolled", "cuffed") and tr_p is not None:
+        # Turned-up hem roll cuff ring around calves or ankles
         y_r = cuff or (D.y["knee"] - 0.14)
-        _add_leg_band(D, col, y_r + 0.015, h=0.030, fab=fab, tint=tint)
+        _add_leg_band(D, col, y_r + (0.012 if style == "cuffed" else 0.015), h=(0.024 if style == "cuffed" else 0.030), fab=fab, tint=tint)
     if cargo_pockets:
         ym = 0.5 * (D.y["hip"] + D.y["knee"]) + 0.02
         for sx in (1, -1):
@@ -321,7 +323,7 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
         D.add_mesh("badge", Vtb, Ftb, "#d8dde4", "spine", mat=0, ratio=1.0)
     # 3. Outer jacket/coat shell with true open front V/vertical slit (slit_w) so inner layer physically shows
     hem_out = D.y["waist"] - (0.036 if skirt_len > 0.02 else (0.068 if waistcoat else 0.085))
-    out_sl = 9.0 if waistcoat else (D.y["wrist"] + 0.025 if sleeve == "long" else D.y["elbow"] + 0.07)
+    out_sl = 9.0 if waistcoat else (D.y["wrist"] + 0.025 if sleeve == "long" else (D.y["wrist"] + 0.068 if sleeve == "rolled" else D.y["elbow"] + 0.07))
     raw_m = D.top(hem_out, out_sl, neck=(0.042 if waistcoat else neck), front_drop=(0.125 if waistcoat else front_drop))
     cut_w = max(slit_w, 0.056)
     yb_slit = y_open_bot if y_open_bot is not None else hem_out - 0.01
@@ -1096,3 +1098,83 @@ def dress_skirt(D, col=W, tint=2, fab="wool", length="knee"):
     skirt = _HELPERS["skirt"]
     y1 = D.y["knee"] + (0.045 if length == "knee" else -0.06)
     skirt(D, D.y["waist"] - 0.01, y1, col, tint=tint, off=0.016, flare=0.022 if length == "knee" else 0.040, fab=fab, rows=10, cols=22)
+
+
+def sleeve_cuff(D, col=W, tint=1, fab="cotton", y_cuff=None, h=0.024, out=0.0038):
+    """Crisp rolled or rib-knit sleeve cuff rings fitted around both forearms/wrists."""
+    top_p = next((p for p in reversed(D.pieces) if p.name == "top"), None)
+    V_src = top_p.V if top_p is not None else D.V[D.B.body]
+    yc = y_cuff if y_cuff is not None else (D.y["wrist"] + 0.036)
+    for s in ("L", "R"):
+        sx = 1.0 if s == "L" else -1.0
+        sl = V_src[(np.abs(V_src[:, 1] - yc) < 0.026) & (V_src[:, 0] * sx > 0.08)]
+        if len(sl) < 6:
+            Vb = D.V[D.B.body]
+            sl = Vb[(np.abs(Vb[:, 1] - yc) < 0.026) & (Vb[:, 0] * sx > 0.08)]
+        if len(sl) < 6:
+            continue
+        cx, cz = float(sl[:, 0].mean()), float(sl[:, 2].mean())
+        V_c, F_c = [], []
+        n_s = 12
+        for i in range(n_s):
+            a = 2 * pi * i / n_s
+            da = np.abs((np.arctan2(sl[:, 0] - cx, sl[:, 2] - cz) - a + pi) % (2 * pi) - pi)
+            near = da < 0.42
+            r = (float(np.hypot(sl[near, 0] - cx, sl[near, 2] - cz).max()) if near.any() else float(np.hypot(sl[:, 0] - cx, sl[:, 2] - cz).mean())) + out
+            V_c.extend([(cx + r * sin(a), yc - h * 0.5, cz + r * cos(a)),
+                        (cx + r * sin(a), yc + h * 0.5, cz + r * cos(a))])
+        for i in range(n_s):
+            i2 = (i + 1) % n_s
+            F_c.append((2 * i, 2 * i2, 2 * i2 + 1, 2 * i + 1))
+        V_c, F_c = two_sided(V_c, F_c, back=0.002)
+        D.add_mesh("cuff", V_c, F_c, col, f"forearm_{s}", tint=tint, fab=fab, ratio=1.0)
+
+
+def wristwatch(D, side="L", band_col="#23252a", case_col="#c6cad0", dial_col="#eef0f2", smart=False):
+    """Slim wristwatch or smartwatch fitted snugly onto wrist (band + beveled metallic case + dial)."""
+    B = D.B
+    sx = 1.0 if side == "L" else -1.0
+    yc = D.y["wrist"] + 0.022
+    w_arm = B.W18[B.body, HU.BI[f"forearm_{side}"]] + B.W18[B.body, HU.BI[f"hand_{side}"]]
+    sl = D.V[B.body][(w_arm > 0.45) & (np.abs(D.V[B.body, 1] - yc) < 0.018)]
+    if len(sl) < 6:
+        return
+    cx, cz = float(sl[:, 0].mean()), float(sl[:, 2].mean())
+    n_s = 12
+    h_b = 0.011
+    V_w, F_w = [], []
+    rx_out = 0.0
+    for i in range(n_s):
+        a = 2 * pi * i / n_s
+        da = np.abs((np.arctan2(sl[:, 0] - cx, sl[:, 2] - cz) - a + pi) % (2 * pi) - pi)
+        near = da < 0.45
+        r = (float(np.hypot(sl[near, 0] - cx, sl[near, 2] - cz).max()) if near.any() else float(np.hypot(sl[:, 0] - cx, sl[:, 2] - cz).mean())) + 0.0024
+        if abs(sin(a)) > 0.85 and sx * sin(a) > 0:
+            rx_out = max(rx_out, r)
+        V_w.extend([(cx + r * sin(a), yc - h_b * 0.5, cz + r * cos(a)),
+                    (cx + r * sin(a), yc + h_b * 0.5, cz + r * cos(a))])
+    for i in range(n_s):
+        i2 = (i + 1) % n_s
+        F_w.append((2 * i, 2 * i2, 2 * i2 + 1, 2 * i + 1))
+    V_w, F_w = two_sided(V_w, F_w, back=0.0018)
+    D.add_mesh("watch_band", V_w, F_w, band_col, f"forearm_{side}", fab="leather" if not smart else "plastic", ratio=1.0)
+    wx = cx + sx * (max(rx_out, 0.025) + 0.0015)
+    if smart:
+        Vc, Fc = P(bevel(box(0.005, 0.020, 0.018), 0.0014, 1), _m(wx, yc, cz + 0.002))
+        D.add_mesh("watch_case", Vc, Fc, case_col, f"forearm_{side}", mat=0, ratio=1.0)
+        Vd, Fd = P(box(0.002, 0.015, 0.013), _m(wx + sx * 0.0020, yc, cz + 0.002))
+        D.add_mesh("watch_dial", Vd, Fd, dial_col, f"forearm_{side}", mat=0, ratio=1.0)
+    else:
+        Vc, Fc = P(cyl(0.0115, 0.0120, 0.0045, 10), _m(wx, yc, cz + 0.002, 0, 0, sx * pi / 2))
+        D.add_mesh("watch_case", Vc, Fc, case_col, f"forearm_{side}", mat=0, ratio=1.0)
+        Vd, Fd = P(cyl(0.0090, 0.0090, 0.0015, 10), _m(wx + sx * 0.0020, yc, cz + 0.002, 0, 0, sx * pi / 2))
+        D.add_mesh("watch_dial", Vd, Fd, dial_col, f"forearm_{side}", mat=0, ratio=1.0)
+
+
+def zipper_pull(D, pt, col="#c2c7ce", tab_col="#23262c"):
+    """Metallic zipper slider body & dangling pull tab seated cleanly at top of a front jacket zipper."""
+    p = np.asarray(pt, dtype=float)
+    Vs, Fs = P(bevel(box(0.010, 0.012, 0.006), 0.0015, 1), _m(*(p + [0.0, 0.0, 0.0035])))
+    D.add_mesh("zipper_pull", Vs, Fs, col, "spine", mat=0, ratio=1.0)
+    Vt, Ft = P(bevel(box(0.007, 0.018, 0.0035), 0.0008, 1), _m(*(p + [0.0, -0.011, 0.0055]), -0.22, 0, 0))
+    D.add_mesh("zipper_pull", Vt, Ft, tab_col, "spine", mat=0, ratio=1.0)

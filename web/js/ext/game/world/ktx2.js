@@ -66,6 +66,21 @@ export function ktxOK() {
   return ok;
 }
 
+function freeTexCpuData(t) {
+  if (Array.isArray(t.mipmaps) && t.mipmaps.length) {
+    for (const m of t.mipmaps) if (m?.data) { free(m.data); m.data = null; }
+    t.mipmaps = [];
+  }
+  if (t.image?.data) {
+    free(t.image.data);
+    t.image.data = null;
+  } else if (!t.isCompressedTexture && !t.isCompressedArrayTexture && t.image && typeof t.image.close === "function") {
+    const { width, height } = t.image;
+    t.image.close();
+    t.image = { width, height };
+  }
+}
+
 /** Release CPU backing ArrayBuffers or ImageBitmap once a texture uploads to the GPU. */
 export function releaseTexCpu(t, eager = false) {
   if (!t) return t;
@@ -74,24 +89,21 @@ export function releaseTexCpu(t, eager = false) {
     t.onUpdate = () => {
       t.onUpdate = null;
       if (gen !== epoch) return;
-      if (Array.isArray(t.mipmaps) && t.mipmaps.length) {
-        for (const m of t.mipmaps) if (m?.data) { free(m.data); m.data = null; }
-        t.mipmaps = [];
-      }
-      if (t.image?.data) {
-        free(t.image.data);
-        t.image.data = null;
-      } else if (!t.isCompressedTexture && !t.isCompressedArrayTexture && t.image && typeof t.image.close === "function") {
-        const { width, height } = t.image;
-        t.image.close();
-        t.image = { width, height };
-      }
+      freeTexCpuData(t);
     };
   }
   if (eager && R?.isWebGLRenderer && !R.getContext?.()?.isContextLost?.()) {
     try { R.initTexture(t); } catch { /* uploaded on first draw instead */ }
   }
   return t;
+}
+
+/** Release GPU handle plus any un-uploaded CPU mipmaps or ImageBitmap on a discarded texture. */
+export function disposeTexCpu(t) {
+  if (!t) return;
+  t.onUpdate = null;
+  freeTexCpuData(t);
+  t.dispose?.();
 }
 
 function ensureLoader() {

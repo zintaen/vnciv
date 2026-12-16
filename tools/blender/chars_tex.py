@@ -718,8 +718,8 @@ def fabrics(t, baked_n=None, baked_ao=None):
 
 # --- hair strands for cards ------------------------------------------------------------------------------------------
 def hair(n):
-    """Multi-column silky hair lock atlas (4 columns across u): built directly from dense overlapping tapered
-    hair locks so crown/roots are solid without horizontal cut lines and lateral/tip edges taper into soft organic wisps."""
+    """Multi-column silky hair lock atlas (4 columns across u): cohesive feathered mid-shaft (no abrupt cut lines or
+    pinholes) transitioning smoothly into soft multi-length tapered strand wisps at lateral borders and tips."""
     u = np.arange(n) / n
     v = np.arange(n)[:, None] / n
     r = np.random.default_rng(7)
@@ -729,37 +729,37 @@ def hair(n):
         u_lo, u_hi = col_i * 0.25, (col_i + 1) * 0.25
         su = (u[None, :] - u_lo) / 0.25
         in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
-        # Solid inner root anchor (prevents scalp pinholes while outer corners soften organically)
-        root_pad = np.clip((su - 0.06) / 0.14, 0.0, 1.0) * np.clip((0.94 - su) / 0.14, 0.0, 1.0)
-        base_cov = np.clip(1.0 - np.maximum(0.0, v - 0.38) / 0.22, 0.0, 1.0) * root_pad
-        # Overlapping tapered hair locks spanning the full column: outer locks taper earlier for feathered sides
+        # Soft lateral fade & cohesive root-to-mid body so cards blend smoothly without mid-shaft holes or sharp cuts
+        side_fade = np.clip((su - 0.015) / 0.085, 0.0, 1.0) * np.clip((0.985 - su) / 0.085, 0.0, 1.0)
+        base_cov = np.clip(1.0 - np.maximum(0.0, v - 0.58) / 0.28, 0.0, 1.0) * (side_fade ** 0.85)
+        # Fine dense overlapping tapered strands: rich silky sheen without chunky dark striping
         tips = np.zeros((n, n))
-        n_locks = 14
+        n_locks = 26
         for li in range(n_locks):
-            cx = 0.08 + 0.84 * (li / (n_locks - 1)) + r.uniform(-0.014, 0.014)
+            cx = 0.05 + 0.90 * (li / (n_locks - 1)) + r.uniform(-0.009, 0.009)
             ax = abs(cx - 0.5)
             if ax > 0.34:
-                ll = r.uniform(0.46, 0.72) if col_i >= 2 else r.uniform(0.54, 0.78)
-            elif ax > 0.20:
-                ll = r.uniform(0.66, 0.88) if col_i >= 2 else r.uniform(0.72, 0.92)
+                ll = r.uniform(0.58, 0.78) if col_i >= 2 else r.uniform(0.62, 0.82)
+            elif ax > 0.18:
+                ll = r.uniform(0.72, 0.92) if col_i >= 2 else r.uniform(0.76, 0.94)
             else:
-                ll = r.uniform(0.76, 0.98) if col_i >= 2 else r.uniform(0.82, 0.99)
+                ll = r.uniform(0.84, 0.99) if col_i >= 2 else r.uniform(0.88, 0.995)
             t_along = np.clip(v / max(ll, 0.25), 0.0, 1.0)
-            lw = (0.128 if col_i < 2 else 0.118) * (1.0 - 0.18 * (ax / 0.45)) * np.clip(1.0 - (t_along ** 2.2) * 0.82, 0.14, 1.0)
-            wav = 0.016 * np.sin(v * r.uniform(5.0, 8.5) + li * 1.15)
+            lw = (0.115 if col_i < 2 else 0.106) * (1.0 - 0.16 * (ax / 0.45)) * np.clip(1.0 - (t_along ** 2.4) * 0.78, 0.18, 1.0)
+            wav = 0.011 * np.sin(v * r.uniform(5.2, 8.2) + li * 1.15)
             dl = np.abs(su - cx - wav) / np.maximum(lw, 1e-3)
-            lk = np.clip(1.0 - dl * dl, 0.0, 1.0) * np.clip((ll - v) / 0.12, 0.0, 1.0)
+            lk = np.clip(1.0 - dl * dl, 0.0, 1.0) * np.clip((ll - v) / 0.15, 0.0, 1.0)
             tips = np.maximum(tips, lk)
-        c_col = np.maximum(base_cov, tips) * np.clip((su - 0.010) / 0.024, 0.0, 1.0) * np.clip((0.990 - su) / 0.024, 0.0, 1.0) * in_col
-        # Fine anisotropic strand streaks & gentle root tone (kept in RGB only so alphaTest never punches holes)
-        strand_wave = 0.5 + 0.5 * np.sin(su * np.pi * (46 + col_i * 6) + 0.5 * np.sin(v * 8.0 + col_i))
-        strands = 0.88 + 0.12 * strand_wave
-        root_sh = 0.88 + 0.12 * np.clip(v / 0.22, 0.0, 1.0)
-        mid_glint = 0.035 * np.exp(-((v - 0.44) / 0.16) ** 2) * (0.6 + 0.4 * np.cos(su * np.pi * 24))
+        c_col = np.maximum(base_cov, tips) * np.clip((su - 0.012) / 0.040, 0.0, 1.0) * np.clip((0.988 - su) / 0.040, 0.0, 1.0) * in_col
+        # Subtle multi-strand specular flow (luminous neutral luminance prevents checkerboard contrast on silver & black hair)
+        strand_wave = 0.5 + 0.5 * np.sin(su * np.pi * (56 + col_i * 6) + 0.40 * np.sin(v * 7.5 + col_i))
+        strands = 0.94 + 0.06 * strand_wave
+        root_sh = 0.95 + 0.05 * np.clip(v / 0.22, 0.0, 1.0)
+        mid_glint = 0.020 * np.exp(-((v - 0.44) / 0.18) ** 2) * (0.6 + 0.4 * np.cos(su * np.pi * 24))
         sh_col = np.clip(strands * root_sh + mid_glint, 0.0, 1.0) * in_col
         cov = np.maximum(cov, c_col)
         shade = np.maximum(shade, sh_col)
-    col = np.stack([shade, shade, shade], -1) * 0.65 + 0.35
+    col = np.stack([shade, shade, shade], -1) * 0.40 + 0.60
     return np.concatenate([col, cov[..., None]], -1).clip(0.0, 1.0)
 
 

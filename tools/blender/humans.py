@@ -966,7 +966,7 @@ class Dresser:
         ids, F = _sub(mask, B.body_faces)
         P = V[ids]
         ring = border_rings(len(ids), F, 2)
-        taper = np.where(ring == 0, 0.72, np.where(ring == 1, 0.92, 1.0)) if name == "hair" else np.ones(len(ids))
+        taper = np.where(ring == 0, 0.78, np.where(ring == 1, 0.94, 1.0)) if name == "hair" else np.ones(len(ids))
         o = off * taper
         if bump:
             p = P * 90 + seed
@@ -1184,8 +1184,8 @@ class Dresser:
         with head UVs (cylindrical round the head, aligned on the eyes: tex/face_*.webp), lids included."""
         B, V_orig = self.B, self.V
         if base_v is not None:
-            # Keep sculpted face identity below the hairline while conforming the upper cranium to the body's hair/hat cap
-            cr_full, *_ = self.scalp(front=0.008, nape=0.006, sides=0.018)
+            # Keep sculpted face identity below the hairline while conforming the upper cranium & temples to the body's hair/hat cap
+            cr_full, *_ = self.scalp(front=0.000, nape=-0.004, sides=0.006)
             cr_in = erode(cr_full, B.nbr, 1)
             cr_edge = cr_full & ~cr_in
             V = V_orig.copy()
@@ -1200,7 +1200,7 @@ class Dresser:
         r1 = cut | (np.array([any(cut[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody)
         region = r1 | (np.array([any(r1[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody)
         smask, *_ = self.scalp(front=0.014, nape=0.010, sides=0.028)
-        sm_crown_raw, *_ = self.scalp(front=0.003, nape=0.004, sides=0.010)
+        sm_crown_raw, *_ = self.scalp(front=-0.003, nape=-0.004, sides=0.005)
         sm_crown = erode(sm_crown_raw, B.nbr, 1)
         sm_hairline, *_ = self.scalp(front=-0.004, nape=-0.010, sides=0.004)
         region = region & ~erode(smask, B.nbr, 3)
@@ -1215,16 +1215,16 @@ class Dresser:
         P[ov_edge] += N_use[ids][ov_edge] * 0.0010
         P[ov_inner] += N_use[ids][ov_inner] * 0.0012
         P[ov_outer] += N_use[ids][ov_outer] * 0.0004
-        # Tuck covered collar neck skin (-8mm) & scalp/temple hairline (-3mm edge -> -10.5mm interior) beneath collar / hair_cap
+        # Tuck covered collar neck skin (-8mm) & scalp/temple hairline (-5.5mm edge -> -11mm interior) beneath collar / hair_cap
         collar_tuck = erode(self.skin_tuck, B.nbr, 1)[ids] & (P[:, 1] < self.y["neck"] + 0.018)
         if collar_tuck.any():
             P[collar_tuck] -= N_use[ids][collar_tuck] * 0.0080
         crown_in = sm_crown[ids]
         crown_edge = (sm_crown_raw & ~sm_crown)[ids]
         if crown_in.any():
-            P[crown_in] -= N_use[ids][crown_in] * 0.0105
+            P[crown_in] -= N_use[ids][crown_in] * 0.0110
         if crown_edge.any():
-            P[crown_edge] -= N_use[ids][crown_edge] * 0.0032
+            P[crown_edge] -= N_use[ids][crown_edge] * 0.0055
         lip_m = B.lips > 0.5
         if lip_m.any():
             lx = float(np.abs(V[lip_m, 0]).max())

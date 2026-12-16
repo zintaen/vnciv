@@ -18,7 +18,7 @@ import {
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 import { free } from "../../core/util.js";
-import { ktxOK, loadKTX2, releaseTexCpu, onKtxRendererChange } from "./world/ktx2.js";
+import { ktxOK, loadKTX2, releaseTexCpu, disposeTexCpu, onKtxRendererChange } from "./world/ktx2.js";
 import { cloneGm, preserveGm } from "./detail/mask.js";
 import { track } from "./look/shade.js";
 
@@ -106,7 +106,7 @@ function loadGltfTexUri(uri, name = uri, opts = {}) {
     const webp = () => new TextureLoader().loadAsync(href);
     const useKtx = ktxOK() && /\.webp($|\?)/i.test(href);
     p = (useKtx ? loadKTX2(href.replace(/\.webp($|\?)/i, ".ktx2$1")).catch(webp) : webp()).then((t) => {
-      if (assetSeq !== seq) { t?.dispose?.(); return null; }
+      if (assetSeq !== seq) { disposeTexCpu(t); return null; }
       t.name = name;
       t.flipY = false;
       t.colorSpace = texColorSpace(uri || name);
@@ -882,7 +882,7 @@ function loadBarkArrays() {
   if (barkLoadP || !globalThis.document || typeof Image !== "function") return barkLoadP;
   const seq = assetSeq;
   const setArr = (alb, nrm, orm) => {
-    if (assetSeq !== seq) { alb?.dispose?.(); nrm?.dispose?.(); orm?.dispose?.(); return; }
+    if (assetSeq !== seq) { disposeTexCpu(alb); disposeTexCpu(nrm); disposeTexCpu(orm); return; }
     for (const [k, t, srgb] of [["uBarkAlb", alb, true], ["uBarkNrm", nrm, false], ["uBarkOrm", orm, false]]) {
       t.flipY = false; t.wrapS = RepeatWrapping; t.wrapT = RepeatWrapping; t.anisotropy = 4;
       t.colorSpace = srgb ? SRGBColorSpace : LinearSRGBColorSpace;
@@ -930,7 +930,7 @@ function texOf(key) {
     const loadMap = async (rel, linear) => {
       const webp = () => new TextureLoader().loadAsync(url(rel));
       const x = key === "fol" && ktxOK() ? await loadKTX2(url(rel.replace(/\.webp$/, ".ktx2"))).catch(webp) : await webp();
-      if (assetSeq !== seq) { x?.dispose?.(); return null; }
+      if (assetSeq !== seq) { disposeTexCpu(x); return null; }
       x.flipY = false; x.anisotropy = 4;
       if (linear) x.colorSpace = LinearSRGBColorSpace;
       x.userData = { ...x.userData, shared: true };
@@ -944,7 +944,7 @@ function texOf(key) {
       wantPbr && fn ? loadMap(fn, true).catch(() => null) : Promise.resolve(null),
       wantPbr && fo ? loadMap(fo, true).catch(() => null) : Promise.resolve(null),
     ]);
-    if (assetSeq !== seq || !x) { x?.dispose?.(); xn?.dispose?.(); xo?.dispose?.(); return; }
+    if (assetSeq !== seq || !x) { disposeTexCpu(x); disposeTexCpu(xn); disposeTexCpu(xo); return; }
     t.tex = x;
     if (key === "fol" && xn && xo) {
       FOL_PBR.uFolNrm.value = xn; FOL_PBR.uFolOrm.value = xo; FOL_PBR.uFolPbrOn.value = 1;
@@ -963,14 +963,14 @@ onKtxRendererChange(() => {
   packs.clear(); ready.clear(); lods.clear(); levelP.clear();
   for (const m of mats.values()) m.dispose();
   mats.clear(); fol = new WeakMap();
-  for (const p of gltfTexs.values()) p.then((t) => t?.dispose?.()).catch(() => {});
+  for (const p of gltfTexs.values()) p.then((t) => disposeTexCpu(t)).catch(() => {});
   gltfTexs.clear();
   deferredPbr.length = 0; deferredFolPbr = null;
-  for (const t of texs.values()) t.tex?.dispose?.();
+  for (const t of texs.values()) disposeTexCpu(t.tex);
   texs.clear();
   barkLoadP = null;
   for (const [k, dummy] of Object.entries(FOL_DUMMIES)) {
-    if (FOL_PBR[k].value && FOL_PBR[k].value !== dummy) FOL_PBR[k].value.dispose?.();
+    if (FOL_PBR[k].value && FOL_PBR[k].value !== dummy) disposeTexCpu(FOL_PBR[k].value);
     FOL_PBR[k].value = dummy;
   }
   FOL_PBR.uFolPbrOn.value = 0; FOL_PBR.uBarkOn.value = 0;

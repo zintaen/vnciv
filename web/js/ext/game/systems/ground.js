@@ -17,7 +17,7 @@ import { bridgeStructures } from "../world/bridges.js";
 
 function drop() { free(this.array); this.array = null; }
 
-register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
+register("scene", { id: "ground", order: 100, pause: true, at: { draw: 50 }, build(w) {
   const { C, half, relief, ground0, ground, sea, allB, scene, camera, renderer, keep, aniso, zebraW } = w;
   // ground: a warm paved base with a faint grain (marching-squares carved riverbanks + fine relief where present)
   const size = half * 2 + 1200;
@@ -101,7 +101,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     scene.add(qMesh);
     wallGeo = null;
   }
-  if (w.osmBridges?.hasBridges) {
+  if (w.osmBridges?.hasBridges && w.osmBridges.bridges) {
     const sb = bridgeStructures(w.osmBridges.bridges, ground0, C.roads);
     if (sb.index.length) {
       const bMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
@@ -115,6 +115,7 @@ register("scene", { id: "ground", order: 100, at: { draw: 50 }, build(w) {
     } else {
       free(sb.position, sb.color, sb.index);
     }
+    w.osmBridges = { hasBridges: true };
   }
   const wmat = Object.assign(waterMat(), { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half; wmat.uniforms.uOpaque.value = sea ? 1 : 0;

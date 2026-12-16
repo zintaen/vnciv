@@ -88,4 +88,110 @@ assert.deepEqual(sd.nodes, [-430, -20, 450, -20]); assert.deepEqual(sd.edges[0],
 // getTile through a loader
 configure({ load: async (x, y) => (x === 1 && y === 2 ? T : null) });
 assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null);
+
+// detail/draw.js clearStreetTex / clearFrame + world/ktx2.js releaseTexCpu dispose guard
+{
+  const WEB = new URL("../../../../", import.meta.url);
+  const noop = () => {};
+  const gradMock = { addColorStop: noop };
+  const ctx2d = () => new Proxy({
+    fillStyle: "", strokeStyle: "", lineCap: "", lineJoin: "", lineWidth: 1, font: "", textBaseline: "", textAlign: "", globalAlpha: 1, globalCompositeOperation: "source-over",
+    measureText: () => ({ width: 10 }),
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+    getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    createLinearGradient: () => gradMock,
+    createRadialGradient: () => gradMock,
+  }, { get: (t, k) => (k in t ? t[k] : noop) });
+  globalThis.devicePixelRatio ??= 1;
+  globalThis.document = {
+    baseURI: WEB.href,
+    createElement: () => ({ width: 64, height: 64, getContext: ctx2d, addEventListener: noop }),
+  };
+  globalThis.fetch = async (u) => {
+    try {
+      const b = readFileSync(new URL(u, WEB.href));
+      return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
+    } catch {
+      return { ok: false, status: 404 };
+    }
+  };
+
+  const { CompressedArrayTexture, CompressedTexture, DataTexture, Scene, Texture } = await import("../../../vendor/three/three.module.js");
+  const { createDetail } = await import("./draw.js");
+  const { releaseTexCpu } = await import("../world/ktx2.js");
+
+  const streetTexObj = {
+    walk: { map: new Texture(), normalMap: new Texture() },
+    road: { map: new Texture(), normalMap: new Texture() },
+  };
+  configure({ base: WEB.href, fetch: globalThis.fetch, load: async (x, y) => ({ ...T, x, y }) });
+  const root = new Scene();
+  const det = createDetail({
+    root,
+    ground: () => [0, 10],
+    clsAt: async () => 4,
+    frame: () => ({ x: 1, y: 2 }),
+    frameF: () => ({ toL: (x, y) => [x, y], toM: (x, y) => [x, y], angle: 0 }),
+    half: () => 0,
+    ends: () => [],
+    streetTex: () => streetTexObj,
+  });
+  det.update(1.5, 2.5, "walk");
+  for (let i = 0; i < 60 && det.stats.drawn === 0; i++) {
+    await new Promise((r) => setTimeout(r, 20));
+    det.update(1.5, 2.5, "walk");
+  }
+  assert.ok(det.count > 0 && det.stats.drawn > 0, "detail built street tile");
+  const streetMats = new Set();
+  det.root.traverse((o) => {
+    if (o.isMesh && (o.material?.map === streetTexObj.walk.map || o.material?.map === streetTexObj.road.map)) streetMats.add(o.material);
+  });
+  assert.equal(streetMats.size, 2, "walk and road materials bind world streetTex maps");
+
+  det.clearStreetTex();
+  for (const m of streetMats) {
+    assert.equal(m.map, null, "clearStreetTex clears map");
+    assert.equal(m.normalMap, null, "clearStreetTex clears normalMap");
+  }
+
+  det.update(1.5, 2.5, "walk");
+  assert.ok([...streetMats].every((m) => m.map !== null), "update re-binds streetTex");
+  det.clearFrame();
+  assert.equal(det.count, 0, "clearFrame drops all tiles");
+  assert.equal(det.stats.tiles, 0, "clearFrame resets tile count");
+  assert.equal(det.root.children.length, 0, "clearFrame removes all tile groups");
+  for (const m of streetMats) {
+    assert.equal(m.map, null, "clearFrame clears streetTex map");
+    assert.equal(m.normalMap, null, "clearFrame clears streetTex normalMap");
+  }
+  det.dispose();
+
+  // releaseTexCpu dispose guard zeroes version on CPU-released compressed textures
+  const ct = new CompressedTexture([{ data: new Uint8Array(16), width: 4, height: 4 }], 4, 4);
+  ct.needsUpdate = true;
+  assert.ok(ct.version > 0);
+  releaseTexCpu(ct);
+  ct.onUpdate();
+  assert.equal(ct.mipmaps.length, 0, "releaseTexCpu empties compressed mipmaps");
+  assert.ok(ct.version > 0, "version stays > 0 until disposed");
+  ct.dispose();
+  assert.equal(ct.version, 0, "dispose resets version to 0 when compressed mipmaps were released");
+
+  const cat = new CompressedArrayTexture([{ data: new Uint8Array(32), width: 4, height: 4 }], 4, 4, 2);
+  cat.needsUpdate = true;
+  releaseTexCpu(cat);
+  cat.onUpdate();
+  assert.equal(cat.mipmaps.length, 0);
+  cat.dispose();
+  assert.equal(cat.version, 0, "dispose resets version to 0 on CompressedArrayTexture");
+
+  const dt = new DataTexture(new Uint8Array(16), 2, 2);
+  dt.needsUpdate = true;
+  releaseTexCpu(dt);
+  dt.onUpdate();
+  assert.equal(dt.image.data, null, "DataTexture releases CPU pixel buffer on upload");
+  assert.equal(dt.image.width, 2);
+  assert.equal(dt.image.height, 2);
+  dt.dispose();
+}
 console.log("detail tests passed");

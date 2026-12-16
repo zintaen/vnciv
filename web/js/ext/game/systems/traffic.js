@@ -13,7 +13,7 @@ import { tmpM, tmpQ, tmpS, tmpP, UP, out3, tinted } from "../world/materials.js"
 import { vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER } from "../world/meshes.js";
 import { kitDy } from "./houses.js";
 
-register("scene", { id: "traffic", order: 800, build(w) {
+register("scene", { id: "traffic", order: 800, pause: true, build(w) {
   const { C, occ, start, pl, pool, surface, camera } = w;
   const camDir = new Vector3();
   const tStats = w.trafficStats = { culled: 0, drawn: 0 };

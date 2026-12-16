@@ -487,6 +487,14 @@ export function createDetail(o) {
     stats.tiles = n; stats.buildings = 0; stats.km = 0;
     for (const e of tiles.values()) if (e.plan && e.died == null) { stats.buildings += e.plan.stats.buildings + e.plan.stats.ms; stats.km += e.plan.stats.km; }
   }
+  const clearFrame = () => {
+    clearStreetTex();
+    for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); tiles.delete(e.key); }
+    pending.clear();
+    last = null;
+    frameKey = "";
+    rects();
+  };
 
   async function select(mx, my) {
     busy = true;
@@ -515,7 +523,7 @@ export function createDetail(o) {
   function update(mx, my, how) {
     if (dead) return;
     const fr = o.frame(), k = `${fr.x},${fr.y},${o.half()}`, tn = now();
-    if (k !== frameKey) { frameKey = k; clearStreetTex(); for (const e of [...tiles.values()]) { drop(e); e.sim?.close(); tiles.delete(e.key); } last = null; rects(); setMaskFrame(F()); } // (a new scene: its square and frame)
+    if (k !== frameKey) { clearFrame(); frameKey = k; setMaskFrame(F()); } // (a new scene: its square and frame)
     let moved = false;
     for (const e of [...tiles.values()]) {
       if (!e.born) continue;
@@ -752,7 +760,7 @@ export function createDetail(o) {
     Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, foot, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, solid, wet, ray, top, wall, nearRoad, agents, heads, signs, zebras, piece, foot, surface, clearStreetTex, clearFrame, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

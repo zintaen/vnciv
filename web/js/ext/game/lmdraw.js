@@ -49,7 +49,7 @@ export function loadDetail(real = true) {
   texP = Promise.all(["albedo", "normal"].map((k) => (ktx ? loadKTX2(assetURL(`tex/lm_detail_${k}.ktx2`)).catch(() => webp(k)) : webp(k)))).then(([a, n]) => {
     a.anisotropy = n.anisotropy = 8;
     // on the GPU: the CPU copy goes (2 × 7 MB of transcoded mip levels, or the decoded WebP twins)
-    for (const t of [a, n]) releaseTexCpu(t, true);
+    for (const t of [a, n]) { t.userData = { ...t.userData, shared: true }; releaseTexCpu(t, true); }
     TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
   }).catch((e) => console.warn("game: landmark textures", e));
 }

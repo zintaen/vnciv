@@ -254,9 +254,9 @@ export function crowds(C, sp, popRec = null) {
   if (popRec && C.parks?.length) {
     const half = C.half_m || 1500;
     let parkAdded = 0;
-    for (let pi = 0; pi < C.parks.length && parkAdded < 160; pi++) {
+    for (let pi = 0; pi < C.parks.length && parkAdded < 96; pi++) {
       const ring = C.parks[pi];
-      const target = Math.min(48, 160 - parkAdded, parkCrowdCount(popRec, half, ring));
+      const target = Math.min(32, 96 - parkAdded, parkCrowdCount(popRec, half, ring));
       if (target <= 0) continue;
       const m = ringMetrics(ring, 0);
       const r = rng(701 + pi * 97);

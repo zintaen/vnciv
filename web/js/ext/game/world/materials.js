@@ -1007,12 +1007,13 @@ function groundBake(C, rows, half, N) {
   blurLayer(0, Math.max(1, Math.round(2.5 / m)), true);
   blurLayer(1, Math.max(1, Math.round(9 / m)), true);
   blurLayer(2, Math.max(1, Math.round(14 / m)), false, skipWater);
+  free(d);
   for (let i = 3; i < data.length; i += 4) data[i] = 255;
   free(o);
   cv.width = cv.height = 0;
   const tex = new DataTexture(data, N, N);
   tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
-  return tex;
+  return releaseTexCpu(tex);
 }
 const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#559234") } };
 /**

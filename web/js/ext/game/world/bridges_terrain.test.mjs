@@ -503,4 +503,30 @@ const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} !≈ 
   assert.ok(midParaTris > 0, "elevated overpass keeps parapets intact over underpass cross-road");
 }
 
+// 10. Parapet stub suppression: masked stub runs < 3.5 m are skipped while unclipped short segments & >= 3.5 m masked runs stay
+{
+  // 10 m segment (nSteps = 4 -> 2.5 m steps); cross road at x = 3.5 (w = 8 -> rHw = 4) masks x in (-0.95, 7.95),
+  // leaving only the final 2.5 m stub [7.5, 10.0] (< 3.5 m, clipped at tStart = 0.75 > 0) -> skipped!
+  const stubBr = [{ id: 0, segments: [{ ax: 0, ay: 0, bx: 10, by: 0, len: 10, tx: 1, ty: 0, za: 0.5, zb: 0.5, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
+  const maskRoad = Object.assign([3, 3.5, -20, 3.5, 20], { w: 8 });
+  const sbStub = bridgeStructures(stubBr, () => 0, [maskRoad]);
+  let stubParaVerts = 0;
+  for (let i = 1; i < sbStub.position.length; i += 3) if (sbStub.position[i] > 0.65) stubParaVerts++;
+  assert.equal(stubParaVerts, 0, `masked < 3.5 m parapet stub skipped (got ${stubParaVerts} verts)`);
+
+  // Same segment with cross road at x = 1.0 (w = 6 -> rHw = 3, masks x < 4.45) leaves [5.0, 10.0] (5.0 m >= 3.5 m) -> kept!
+  const maskRoadKeep = Object.assign([3, 1.0, -20, 1.0, 20], { w: 6 });
+  const sbKeep = bridgeStructures(stubBr, () => 0, [maskRoadKeep]);
+  let keepParaVerts = 0;
+  for (let i = 1; i < sbKeep.position.length; i += 3) if (sbKeep.position[i] > 0.65) keepParaVerts++;
+  assert.ok(keepParaVerts > 0, ">= 3.5 m unmasked run stays intact");
+
+  // Unclipped short full segment (len = 2.5 m < 3.5 m, tStart === 0 && tEnd === 1) keeps both parapets
+  const shortFullBr = [{ id: 0, segments: [{ ax: 0, ay: 0, bx: 2.5, by: 0, len: 2.5, tx: 1, ty: 0, za: 3, zb: 3, cls: 2, w: 9, fullHw: 7.25 }], ramps: [] }];
+  const sbShortFull = bridgeStructures(shortFullBr, () => 0);
+  let shortFullParaVerts = 0;
+  for (let i = 1; i < sbShortFull.position.length; i += 3) if (sbShortFull.position[i] > 3.15) shortFullParaVerts++;
+  assert.ok(shortFullParaVerts > 0, "unclipped < 3.5 m full segment keeps parapets");
+}
+
 console.log("bridges_terrain.test.mjs ok");

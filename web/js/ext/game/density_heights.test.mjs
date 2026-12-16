@@ -102,6 +102,19 @@ const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, 
   // Repeated deterministic run produces exact same heights across all 15,833 rows
   const hnOut2 = debiasGhslRows(hn.buildings, hnTags);
   for (let i = 0; i < hnOut.length; i++) assert.equal(hnOut2[i][0], hnOut[i][0], `deterministic height at row ${i}`);
+
+  // In-place mode produces identical heights without cloning outer array or rows
+  const hnClone = hn.buildings.map((r) => r.slice());
+  const rowRefs = hnClone.slice();
+  const hnInPlace = debiasGhslRows(hnClone, hnTags, 100, 3.2, true);
+  assert.equal(hnInPlace, hnClone, "inPlace=true returns original outer array");
+  for (let i = 0; i < hnOut.length; i++) {
+    assert.equal(hnInPlace[i], rowRefs[i], `inPlace=true mutates row ${i} without cloning`);
+    assert.equal(hnInPlace[i][0], hnOut[i][0], `inPlace=true height matches non-mutating mode at row ${i}`);
+  }
+  const emptyInPlace = [];
+  assert.equal(debiasGhslRows(emptyInPlace, null, 100, 3.2, true), emptyInPlace);
+  assert.equal(debiasGhslRows(noGhsl, null, 100, 3.2, true), noGhsl);
 }
 
 // 4. density.js checks
@@ -159,7 +172,7 @@ const rect = (hDm, src, x0, y0, w, h) => [hDm, src, x0, y0, x0 + w, y0, x0 + w, 
   const baseOnly = crowds({ half_m: 1500, parks: manyParks }, sp, null);
   assert.equal(baseOnly.length, 0);
   const filled = crowds({ half_m: 1500, parks: manyParks }, sp, hcmPop);
-  assert.ok(filled.length > 0 && filled.length <= 160, `scene park crowd capped <= 160 (got ${filled.length})`);
+  assert.ok(filled.length > 0 && filled.length <= 96, `scene park crowd capped <= 96 (got ${filled.length})`);
 }
 
 console.log("density_heights ok");

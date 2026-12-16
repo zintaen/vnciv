@@ -806,12 +806,14 @@ export function bridgeStructures(bridges = [], ground0 = () => 0, roads = null) 
           if (ok && runStart < 0) runStart = k;
           if (!ok && runStart >= 0) {
             const ts = runStart / nSteps, te = k / nSteps;
-            const rax = ax + (bx - ax) * ts, ray = ay + (by - ay) * ts;
-            const rbx = ax + (bx - ax) * te, rby = ay + (by - ay) * te;
-            const rza = deckTopA + (deckTopB - deckTopA) * ts;
-            const rzb = deckTopA + (deckTopB - deckTopA) * te;
-            pushBoxPrism(rax, ray, rbx, rby, o0, o1, rza - 0.06, rza + midParaH, rzb - 0.06, rzb + midParaH, COL_PARAPET, COL_PARAPET);
-            pushBoxPrism(rax, ray, rbx, rby, o0 - 0.02, o1 + 0.02, rza + midParaH, rza + PARAPET_H, rzb + midParaH, rzb + PARAPET_H, COL_RAIL, COL_RAIL);
+            if (!((ts > 0 || te < 1) && (te - ts) * len < 3.5)) {
+              const rax = ax + (bx - ax) * ts, ray = ay + (by - ay) * ts;
+              const rbx = ax + (bx - ax) * te, rby = ay + (by - ay) * te;
+              const rza = deckTopA + (deckTopB - deckTopA) * ts;
+              const rzb = deckTopA + (deckTopB - deckTopA) * te;
+              pushBoxPrism(rax, ray, rbx, rby, o0, o1, rza - 0.06, rza + midParaH, rzb - 0.06, rzb + midParaH, COL_PARAPET, COL_PARAPET);
+              pushBoxPrism(rax, ray, rbx, rby, o0 - 0.02, o1 + 0.02, rza + midParaH, rza + PARAPET_H, rzb + midParaH, rzb + PARAPET_H, COL_RAIL, COL_RAIL);
+            }
             runStart = -1;
           }
         }

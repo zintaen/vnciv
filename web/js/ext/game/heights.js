@@ -256,19 +256,20 @@ export function touchingBuildings(rows, tags = null, padM = ATTACH_PAD_M, metric
 }
 
 /**
- * Non-mutating copy of building rows [h_dm, src, x0, y0, ...] with src === 3 GHSL rows
- * de-biased per 100 m cell using mapped OSM/MS heights (src in 1, 2, 4) and footprint rules.
+ * De-bias building rows [h_dm, src, x0, y0, ...] with src === 3 GHSL rows
+ * per 100 m cell using mapped OSM/MS heights (src in 1, 2, 4) and footprint rules.
+ * Returns a non-mutating copy by default, or mutates row[0] in place when inPlace === true.
  */
-export function debiasGhslRows(rows, tags = null, cellM = DEFAULT_CELL_M, floorM = FLOOR_M) {
-  if (!Array.isArray(rows) || !rows.length) return [];
+export function debiasGhslRows(rows, tags = null, cellM = DEFAULT_CELL_M, floorM = FLOOR_M, inPlace = false) {
+  if (!Array.isArray(rows) || !rows.length) return inPlace && Array.isArray(rows) ? rows : [];
   const n = rows.length;
   let hasGhsl = false;
   for (let i = 0; i < n; i++) {
     if (rows[i][1] === 3 && rows[i][0] > 0) { hasGhsl = true; break; }
   }
-  if (!hasGhsl) return rows.slice();
+  if (!hasGhsl) return inPlace ? rows : rows.slice();
 
-  const out = rows.slice();
+  const out = inPlace ? rows : rows.slice();
   const areaArr = new Float32Array(n);
   const cxArr = new Float64Array(n);
   const cyArr = new Float64Array(n);
@@ -349,9 +350,13 @@ export function debiasGhslRows(rows, tags = null, cellM = DEFAULT_CELL_M, floorM
       }
 
       if (nextDm !== row[0]) {
-        const copy = row.slice();
-        copy[0] = nextDm;
-        out[i] = copy;
+        if (inPlace) {
+          row[0] = nextDm;
+        } else {
+          const copy = row.slice();
+          copy[0] = nextDm;
+          out[i] = copy;
+        }
       }
     }
 

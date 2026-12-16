@@ -237,7 +237,7 @@ export function freeBuildScratch(s) {
 export function createFarAccum(estBuildings = 0) {
   return {
     b: new Buf(true, true, false, Math.max(256, estBuildings * 20)),
-    idx: Array.from({ length: 8 }, () => new Grow(Uint32Array, Math.max(256, estBuildings * 4))),
+    idx: Array.from({ length: 8 }, (_, m) => new Grow(Uint32Array, m >= 1 && m <= 5 ? Math.max(256, estBuildings * 4) : 16)),
   };
 }
 /** Finalize a createFarAccum() accumulator into packed geometry buffers, freeing scratch arrays immediately. */

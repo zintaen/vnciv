@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { convexHull, orientedBox, clipHalf, makeRoof, polygonArea } from "./roofs.js";
-import { buildings, MAT, kitq, NO_KIT } from "./geom.js";
+import { buildings, MAT, kitq, NO_KIT, inside, heightGrid } from "./geom.js";
 import { buildBuildings } from "./detail/worker.js";
 
 const near = (a, b, e = 1e-5) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
@@ -306,6 +306,34 @@ const vertsOfMat = (mesh, matId) => {
   const seenK = new Set();
   buildings([r0, r1], (_x, _y, idx) => { seenK.add(idx); return (idx + 1) * 5; }, { slopedGround: true, detail: false });
   assert.deepEqual([...seenK].sort((a, b) => a - b), [0, 1]);
+}
+
+// --- 6. Phase 4 optimizations: 1-tri gable fast path, direct 3/4-gon face triangulation, vertex sharing, inside(..., 2) ---
+{
+  // Standard rectangular gabled building emits 1 triangle per gable end (6 MAT.ROOF indices total) and 2-tri convex quads per roof face
+  const rect = [70, 1, 0, 0, 10, 0, 10, 4, 0, 4];
+  const mGab = buildings([rect], () => 0, { roofs: { tube: { ngoi: 1 } }, detail: false });
+  const roofGr = mGab.groups.find((g) => g.mat === MAT.ROOF);
+  assert.equal(roofGr.count, 6, "standard gabled ends emit 1 triangle each (6 MAT.ROOF indices)");
+  const pitchGr = mGab.groups.find((g) => g.mat === MAT.PITCH);
+  assert.equal(pitchGr.count, 12, "two convex 4-gon roof slopes emit 2 triangles each (12 MAT.PITCH indices)");
+
+  // Hipped rectangle emits two 4-gon faces + two 3-gon faces (12 MAT.PITCH indices, 14 shared face verts)
+  const mHip = buildings([rect], () => 0, { roofs: { tube: { hip: 1 } }, detail: false });
+  assert.equal(mHip.groups.find((g) => g.mat === MAT.PITCH).count, 18, "hipped rectangle emits two 4-gons (12) + two 3-gons (6)");
+
+  // 98%-fill slightly dented rectangle falls into non-convex (0.99 threshold) and still preserves total face area
+  const dented = [[0, 0], [10, 0], [10, 10], [5, 9.8], [0, 10]]; // area 99 / hullArea 100 = 0.99 (not > 0.99)
+  const rDent = makeRoof(dented, [], "hipped", 2.5, 0.55);
+  assert.ok(rDent.rise > 0);
+  near(triAreaFaces(rDent.faces), Math.abs(polygonArea(dented)), 1e-4);
+
+  // inside(row, x, y, from=2) avoids row.slice(2) and matches heightGrid()
+  const row = [120, 1, 10, 10, 20, 10, 20, 20, 10, 20];
+  assert.ok(inside(row, 15, 15, 2) && !inside(row, 5, 15, 2));
+  const hg = heightGrid([row], 50, 2);
+  near(hg.at(15, 15), 12);
+  near(hg.at(5, 15), 0);
 }
 
 console.log("roofs tests passed");

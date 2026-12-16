@@ -235,7 +235,7 @@ export function makeRoof(outer, holes = [], shape = "auto", rise = -1, minFill =
   if (rise < 0) rise = Math.min(4, box.W * 0.35);
 
   const area = Math.abs(polygonArea(ring));
-  const convex = area / box.hullArea > 0.97;
+  const convex = area / box.hullArea > 0.99;
   const rectish = area / box.area > minFill;
   if (!convex && !rectish) return flat();
   rise = Math.min(rise, box.W * (maxRise > 12 ? 0.75 : 0.7), maxRise);

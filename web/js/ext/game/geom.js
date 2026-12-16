@@ -166,12 +166,11 @@ export function heightGrid(rows, half, cell = 3) {
     const H = heightOf(row);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0;
     for (let i = 2; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); cx += row[i]; cy += row[i + 1]; }
-    const ring0 = row.slice(2);
     let hit = false;
     for (let j = Math.max(0, ix(y0)); j <= Math.min(n - 1, ix(y1)); j++) for (let i = Math.max(0, ix(x0)); i <= Math.min(n - 1, ix(x1)); i++) {
-      if (inside(ring0, (i + 0.5) * cell - half, (j + 0.5) * cell - half)) { h[j * n + i] = Math.max(h[j * n + i], H); hit = true; }
+      if (inside(row, (i + 0.5) * cell - half, (j + 0.5) * cell - half, 2)) { h[j * n + i] = Math.max(h[j * n + i], H); hit = true; }
     }
-    if (!hit) { const m = ring0.length >> 1, i = ix(cx / m), j = ix(cy / m); if (i >= 0 && j >= 0 && i < n && j < n) h[j * n + i] = Math.max(h[j * n + i], H); }
+    if (!hit) { const m = (row.length - 2) >> 1, i = ix(cx / m), j = ix(cy / m); if (i >= 0 && j >= 0 && i < n && j < n) h[j * n + i] = Math.max(h[j * n + i], H); }
   }
   return { n, cell, half, h, at: (x, y) => { const i = ix(x), j = ix(y); return i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i]; } };
 }
@@ -559,16 +558,41 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const tops = roofObj.wallTop([A.x, A.y], [B.x, B.y]);
         const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
         const wnx = L > 1e-6 ? dy / L : 0, wny = L > 1e-6 ? -dx / L : 0;
+        if (tops.length === 3 && tops[0][1] <= 0.03 && tops[2][1] <= 0.03 && tops[1][1] > 0.03) {
+          const [t1, h1] = tops[1];
+          idx[MAT.ROOF].push(
+            b.v(A.x, top0, -A.y, wallC),
+            b.v(B.x, top0, -B.y, wallC),
+            b.v(A.x + t1 * dx, top0 + h1, -(A.y + t1 * dy), wallC),
+          );
+          continue;
+        }
+        let prevBot = -1, prevTop = -1;
         for (let s = 0; s < tops.length - 1; s++) {
           const [t0, h0] = tops[s], [t1, h1] = tops[s + 1];
           const x0 = A.x + t0 * dx, y0 = A.y + t0 * dy;
           const x1 = A.x + t1 * dx, y1 = A.y + t1 * dy;
-          if (h0 > 1e-4 && h1 > 1e-4) {
-            quad(MAT.ROOF, b.v(x0, top0, -y0, wallC), b.v(x1, top0, -y1, wallC), b.v(x1, top0 + h1, -y1, wallC), b.v(x0, top0 + h0, -y0, wallC));
-          } else if (h0 > 1e-4) {
-            idx[MAT.ROOF].push(b.v(x0, top0, -y0, wallC), b.v(x1, top0, -y1, wallC), b.v(x0, top0 + h0, -y0, wallC));
-          } else if (h1 > 1e-4) {
-            idx[MAT.ROOF].push(b.v(x0, top0, -y0, wallC), b.v(x1, top0, -y1, wallC), b.v(x1, top0 + h1, -y1, wallC));
+          if (h0 > 0.03 && h1 > 0.03) {
+            const a = prevBot >= 0 ? prevBot : b.v(x0, top0, -y0, wallC);
+            const e = prevTop >= 0 ? prevTop : b.v(x0, top0 + h0, -y0, wallC);
+            const c = b.v(x1, top0, -y1, wallC);
+            const d = b.v(x1, top0 + h1, -y1, wallC);
+            quad(MAT.ROOF, a, c, d, e);
+            prevBot = c; prevTop = d;
+          } else if (h0 > 0.03) {
+            const a = prevBot >= 0 ? prevBot : b.v(x0, top0, -y0, wallC);
+            const e = prevTop >= 0 ? prevTop : b.v(x0, top0 + h0, -y0, wallC);
+            const c = b.v(x1, top0, -y1, wallC);
+            idx[MAT.ROOF].push(a, c, e);
+            prevBot = c; prevTop = -1;
+          } else if (h1 > 0.03) {
+            const a = prevBot >= 0 ? prevBot : b.v(x0, top0, -y0, wallC);
+            const c = b.v(x1, top0, -y1, wallC);
+            const d = b.v(x1, top0 + h1, -y1, wallC);
+            idx[MAT.ROOF].push(a, c, d);
+            prevBot = c; prevTop = d;
+          } else {
+            prevBot = -1; prevTop = -1;
           }
           if (detail && h0 <= 0.05 && h1 <= 0.05) {
             const ox0 = x0 + wnx * 0.03, oy0 = y0 + wny * 0.03;
@@ -581,23 +605,41 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       }
       for (const f of roofObj.faces) {
         if (!f.fn) continue;
+        const poly = f.poly, np = poly.length;
+        if (np < 3) continue;
         const gSlope = Math.hypot(f.fn.a, f.fn.b);
         const dx = gSlope > 1e-9 ? f.fn.a / gSlope : 0, dy = gSlope > 1e-9 ? f.fn.b / gSlope : 1;
         const stretch = Math.hypot(1, gSlope);
         const baseV = b.n;
-        const contour = [];
-        for (let i = 0; i < f.poly.length; i++) {
-          const px = f.poly[i][0], py = f.poly[i][1];
+        for (let i = 0; i < np; i++) {
+          const px = poly[i][0], py = poly[i][1];
           const pz = f.fn.a * px + f.fn.b * py + f.fn.c;
           const uAlong = (px - cx) * dy - (py - cy) * dx;
           const upSlope = gSlope > 1e-9 ? (pz / gSlope) * stretch : 0;
           const u = tonU ? 1000 + upSlope : uAlong;
           const v = tonU ? uAlong : upSlope;
           b.v(px, top0 + pz, -py, rc, u, v);
-          contour.push(new Vector2(px, py));
         }
-        for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) {
-          idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
+        if (np === 3) {
+          const cr = (poly[1][0] - poly[0][0]) * (poly[2][1] - poly[0][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[0][0]);
+          if (cr >= 0) idx[MAT.PITCH].push(baseV, baseV + 1, baseV + 2);
+          else idx[MAT.PITCH].push(baseV, baseV + 2, baseV + 1);
+        } else if (np === 4) {
+          const c0 = (poly[1][0] - poly[0][0]) * (poly[2][1] - poly[1][1]) - (poly[1][1] - poly[0][1]) * (poly[2][0] - poly[1][0]);
+          const c1 = (poly[2][0] - poly[1][0]) * (poly[3][1] - poly[2][1]) - (poly[2][1] - poly[1][1]) * (poly[3][0] - poly[2][0]);
+          const c2 = (poly[3][0] - poly[2][0]) * (poly[0][1] - poly[3][1]) - (poly[3][1] - poly[2][1]) * (poly[0][0] - poly[3][0]);
+          const c3 = (poly[0][0] - poly[3][0]) * (poly[1][1] - poly[0][1]) - (poly[0][1] - poly[3][1]) * (poly[1][0] - poly[0][0]);
+          if (c0 > 0 && c1 > 0 && c2 > 0 && c3 > 0) {
+            idx[MAT.PITCH].push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+          } else if (c0 < 0 && c1 < 0 && c2 < 0 && c3 < 0) {
+            idx[MAT.PITCH].push(baseV, baseV + 2, baseV + 1, baseV, baseV + 3, baseV + 2);
+          } else {
+            const contour = poly.map(([px, py]) => new Vector2(px, py));
+            for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
+          }
+        } else {
+          const contour = poly.map(([px, py]) => new Vector2(px, py));
+          for (const [ia, ic, id] of ShapeUtils.triangulateShape(contour, [])) idx[MAT.PITCH].push(baseV + ia, baseV + ic, baseV + id);
         }
       }
     }
@@ -766,11 +808,11 @@ export function scatter(rows, area, cap, r) {
   }
   return out;
 }
-export function inside(row, x, y) {
+export function inside(row, x, y, from = 0) {
   let c = false;
-  const n = row.length >> 1;
+  const n = (row.length - from) >> 1;
   for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = row[i * 2], yi = row[i * 2 + 1], xj = row[j * 2], yj = row[j * 2 + 1];
+    const xi = row[from + i * 2], yi = row[from + i * 2 + 1], xj = row[from + j * 2], yj = row[from + j * 2 + 1];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
   }
   return c;

@@ -24,7 +24,7 @@ import { createVehicle, stepVehicle, stepLivingVehicle, attachLivingState, planP
 import { angDiff, hashStr as hash } from "../../core/util.js";
 import { VEH, agentPaint, agentLivery } from "../street/mix.js";
 import { VEHICLE_SPECS, resolveVehicleModel } from "./drive/specs.js";
-import { makePlateSpec, stateAbbrFromCityId } from "./world/plates.js";
+import { clearPlateTextureCache, makePlateSpec, stateAbbrFromCityId } from "./world/plates.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { playerLayer, npcLayer } from "./pose.js";
@@ -738,6 +738,7 @@ export function createLive(S) {
     for (const list of pools.values()) for (const o of list) o.dispose();
     shown.clear(); pools.clear();
     if (car) { car.v.dispose(); car = null; }
+    clearPlateTextureCache();
     sim?.close(); sim = null; graph = null; parked = []; docked = []; parkedAt = null; mine = null; hiddenAgents.clear(); extraObstaclesFn = null;
     world?.setTraffic?.(null); world?.setRide?.(null);
     world = null; C = null; // (the released scene is not kept alive by these closures: mode.release)

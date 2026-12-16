@@ -528,6 +528,11 @@ export function getPlateAssets(spec, layout = "long") {
 
   if (plateCache.size >= PLATE_CACHE_CAP) {
     const oldestKey = plateCache.keys().next().value;
+    const oldest = plateCache.get(oldestKey);
+    if (oldest) {
+      if (oldest.texture && oldest.texture !== fallbackTex) oldest.texture.dispose?.();
+      oldest.material?.dispose?.();
+    }
     plateCache.delete(oldestKey);
   }
   const entry = { texture, material };

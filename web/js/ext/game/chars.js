@@ -535,33 +535,19 @@ export function loadChars() {
     const m = await manifest();
     if (!m) throw new Error("no chars.json");
     const keys = BASE_FILES.filter((k) => m.files[k]);
-    const raws = await Promise.all(keys.map(async (k) => {
-      const file = m.files[k].file;
-      const r = await E().fetch(url(file));
-      if (!r.ok) throw new Error(`${file}: HTTP ${r.status}`);
-      return r.arrayBuffer();
-    }));
     const quality = wantQ || autoQuality();
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
-    const peopleIdx = [];
-    let vIdx = -1;
-    for (let i = 0; i < keys.length; i++) {
-      if (keys[i] === "vehicles") vIdx = i;
-      else peopleIdx.push(i);
-    }
-    for (let i = 0; i < peopleIdx.length; i += 2) {
-      const slice = peopleIdx.slice(i, i + 2);
-      const batch = await Promise.all(slice.map((idx) => {
-        const raw = raws[idx]; raws[idx] = null;
-        return parseGlbRaw(raw);
-      }));
+    const peopleKeys = keys.filter((k) => k !== "vehicles");
+    for (let i = 0; i < peopleKeys.length; i += 2) {
+      const slice = peopleKeys.slice(i, i + 2);
+      const batch = await Promise.all(slice.map((k) => glb(m.files[k].file)));
       for (const p of batch) ingest(lb, p);
+      await new Promise((r) => setTimeout(r, 0));
     }
-    if (vIdx >= 0) {
-      const vRaw = raws[vIdx]; raws[vIdx] = null;
-      const v = await parseGlbRaw(vRaw);
+    if (keys.includes("vehicles")) {
+      const v = await glb(m.files.vehicles.file);
       for (const o of v.scene.children) {
         if (o.userData.kind !== "vehicle") continue;
         o.traverse((n) => {
@@ -2105,7 +2091,19 @@ export class Crowd {
     crowds.delete(this);
     for (const h of this.members) this.release(h);
     for (const cs of this.pool.values()) for (const c of cs) c.dispose();
-    for (const b of this.batches.values()) { b.mesh?.removeFromParent(); b.mesh?.dispose(); if (!b.skinned) b.geo.dispose(); else { for (const k of ["aPaintPose", "paintB", "paintC"]) b.geo.deleteAttribute(k); } }
+    for (const b of this.batches.values()) {
+      b.mesh?.removeFromParent();
+      b.mesh?.dispose();
+      if (!b.skinned) {
+        b.geo.dispose();
+      } else {
+        for (const k of Object.keys(b.geo.attributes)) {
+          if (k !== "aPaintPose" && k !== "paintB" && k !== "paintC") b.geo.deleteAttribute(k);
+        }
+        b.geo.setIndex(null);
+        b.geo.dispose();
+      }
+    }
     for (const pb of this.propBatches.values()) { pb.mesh?.removeFromParent(); pb.mesh?.dispose(); }
     this.imp?.dispose(); this.imp = null;
     this.members.clear(); this.pool.clear(); this.batches.clear(); this.propBatches.clear();

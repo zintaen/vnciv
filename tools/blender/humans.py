@@ -594,6 +594,7 @@ class Dresser:
         self.inbody[B.body] = True
         self.covered = np.zeros(len(V), bool)
         self.skin_tuck = np.zeros(len(V), bool)
+        self.armhole_keep = np.zeros(len(V), bool)
         self.pieces = []
         R = self.R
         self.y = {k: R[b][1] for k, b in (("neck", "head"), ("shoulder", "upperarm_L"), ("elbow", "forearm_L"), ("wrist", "hand_L"),
@@ -660,6 +661,46 @@ class Dresser:
         neck = (V[ids, 1] > self.y["shoulder"] - 0.14) & (self.arm[ids] < 0.25)
         if name not in ("vest", "band", "belt") and not open_front:
             o = np.where(neck & (ring < 3), np.minimum(o, 0.0105 + 0.0015 * ring), o)
+        is_sleeveless_top = (name == "top") and not (self.arm[ids] >= 0.5).any() and not open_front
+        arm_b0 = np.zeros(len(ids), bool)
+        arm_b1 = np.zeros(len(ids), bool)
+        if is_sleeveless_top:
+            ec = {}
+            for f_ in F:
+                for a_, b_ in zip(f_, f_[1:] + f_[:1]):
+                    ek = (min(a_, b_), max(a_, b_))
+                    ec[ek] = ec.get(ek, 0) + 1
+            badj = {}
+            for (a_, b_), cnt_ in ec.items():
+                if cnt_ == 1:
+                    badj.setdefault(a_, []).append(b_)
+                    badj.setdefault(b_, []).append(a_)
+            seen_lp = set()
+            for v0 in list(badj):
+                if v0 in seen_lp:
+                    continue
+                comp = []
+                stk = [v0]
+                while stk:
+                    u = stk.pop()
+                    if u in seen_lp:
+                        continue
+                    seen_lp.add(u)
+                    comp.append(u)
+                    stk.extend(badj.get(u, ()))
+                pts_lp = V[ids[comp]]
+                if pts_lp[:, 1].min() < self.y["waist"] + 0.02:
+                    continue
+                is_neck_lp = (pts_lp[:, 0].min() < -0.02) and (pts_lp[:, 0].max() > 0.02)
+                if not is_neck_lp:
+                    arm_b0[comp] = True
+            if arm_b0.any():
+                for f_ in F:
+                    if any(arm_b0[vi] for vi in f_):
+                        for vi in f_:
+                            if not arm_b0[vi]:
+                                arm_b1[vi] = True
+                o = np.where(arm_b0, 0.0020, np.where(arm_b1, np.minimum(o, 0.0055), o))
         N = self.N[ids].copy()
         if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
             N[:, 1] *= 0.3
@@ -775,6 +816,8 @@ class Dresser:
         if cloth_sim is None:
             cloth_sim = is_cloth_garment and name not in ("top", "trousers", "vest", "band", "belt", "poncho") and (flare > 0 or smooth >= 5 or off >= 0.012)
         sol = solidify if (is_cloth_garment or name in ("boots", "collar", "band")) else 0.0
+        arm_src0 = set(int(s) for s in ids[arm_b0]) if arm_b0.any() else set()
+        arm_src1 = set(int(s) for s in ids[arm_b1]) if arm_b1.any() else set()
         orig_b0 = P[ring == 0].copy() if (ring == 0).any() else np.zeros((0, 3))
         if "bpy" in sys.modules and (cloth_sim or sol > 0):
             # Pin borders, shoulders/armholes, waistbands, and covered trouser waist/hips so inner layers do not billow
@@ -788,6 +831,19 @@ class Dresser:
             # Enforce minimum normal clearance outside underlying body skin; allow solidify inner rim to stay recessed
             Vb, Nb = self.V[B.body], self.N[B.body]
             post_r0 = (border_rings(len(P), F, 1) == 0) if (sol > 0 and len(P) > len(ids)) else np.zeros(len(P), bool)
+            is_arm0 = np.array([int(s) in arm_src0 for s in src]) if (arm_src0 and src is not None) else np.zeros(len(P), bool)
+            is_arm1 = np.array([int(s) in arm_src1 for s in src]) if (arm_src1 and src is not None) else np.zeros(len(P), bool)
+            if is_arm0.any():
+                # Conform sleeveless armhole edge ring directly onto the deltoid/axilla contour (zero interior gap)
+                for ai in np.nonzero(is_arm0)[0]:
+                    j = int(np.argmin(((Vb - P[ai]) ** 2).sum(1)))
+                    P[ai] = Vb[j] + Nb[j] * (0.0002 if post_r0[ai] else 0.0020)
+            if is_arm1.any():
+                for ai in np.nonzero(is_arm1)[0]:
+                    j = int(np.argmin(((Vb - P[ai]) ** 2).sum(1)))
+                    d = float(((P[ai] - Vb[j]) * Nb[j]).sum())
+                    tgt = float(np.clip(d, 0.0026, 0.0055))
+                    P[ai] += Nb[j] * (tgt - d)
             min_clear = 0.0012 if cov_hem is not None else max(0.0105, off * 0.72)
             for a0 in range(0, len(P), 512):
                 Pa = P[a0:a0 + 512]
@@ -802,6 +858,8 @@ class Dresser:
                     rim_sl = post_r0[a0:a0 + 512]
                     mc = np.where(rim_sl, np.maximum(0.0062, mc - sol - 0.0004), mc)
                 bad = dist < mc
+                if is_arm0.any() or is_arm1.any():
+                    bad &= ~(is_arm0[a0:a0 + 512] | is_arm1[a0:a0 + 512])
                 if bad.any():
                     P[a0:a0 + 512][bad] += Nb[j[bad]] * (mc[bad] - dist[bad])[:, None]
         if clamp_cov:
@@ -894,9 +952,12 @@ class Dresser:
         pin = np.where(b_mask, 0.0, 1.0)
         self.pieces.append(Piece(name, P, F, C, np.full(len(P), tint), W, ratio=ratio, FU=FU, fab=FABRICS.index(fab), src=src, keep=pin))
         if cover:
-            self.covered |= erode(mask, B.nbr, 1)
+            if arm_src0:
+                for vi in arm_src0 | arm_src1:
+                    self.armhole_keep[vi] = True
+            self.covered |= erode(mask, B.nbr, 1) & ~self.armhole_keep
             if name in ("top", "trousers", "vest", "skirt", "poncho", "robe", "tunic"):
-                self.skin_tuck |= mask
+                self.skin_tuck |= mask & ~self.armhole_keep
         return ids
 
     def shell(self, name, mask, col, off, tint=0, cover=True, ratio=None, bump=0.0, seed=1):

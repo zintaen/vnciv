@@ -53,6 +53,7 @@ MAT.setdefault("wood_trim", ("#6a3b22", 0.34, 0.0))
 MAT.setdefault("led_drl", ("#f4f8ff", 0.08, 0.0))
 MAT.setdefault("paint_trim", ("#ffffff", 0.36, 0.25))
 MAT.setdefault("chrome_dark", ("#555a62", 0.22, 0.95))
+MAT.setdefault("brass", ("#c99c38", 0.26, 1.0))
 Asset.LAMP_MAT["led_drl"] = 1
 
 # Ergonomic rider constants kept compatible with tools/blender/chars.py & chars.js clips
@@ -411,6 +412,24 @@ def _add_hub_fasteners_and_medallion(
         A.add(box(0.005, cap_r * 0.14, cap_r * 0.56), stud_col, M(x_cap + s * 0.009, 0, 0), flat=True)
 
 
+def _add_schrader_valve(A, r, ri, x_seat, r_seat, sx, va, tilt_x=0.28, stem_len=None, r_base=None):
+    """Build a crisp black-grommet / brass-shaft / black-cap Schrader valve stem inside the rim barrel."""
+    s = 1.0 if sx >= 0 else -1.0
+    stem_len = stem_len if stem_len is not None else max(0.022, min(0.044, r * 0.092))
+    r_base = r_base if r_base is not None else max(0.0040, min(0.0072, r * 0.0150))
+    u_dir = Vector((s * tilt_x, -sin(va), -cos(va))).normalized()
+    p_base = Vector((x_seat, sin(va) * r_seat, cos(va) * r_seat))
+    q = Vector((0.0, 1.0, 0.0)).rotation_difference(u_dir)
+    rot_m = q.to_matrix().to_4x4()
+    for frac, h_frac, rb, rt, mat_k in (
+        (0.10, 0.28, r_base * 1.55, r_base * 1.32, "rubber"),
+        (0.48, 0.54, r_base * 0.94, r_base * 0.94, "brass"),
+        (0.84, 0.32, r_base * 1.24, r_base * 1.12, "plastic_black"),
+    ):
+        p = p_base + u_dir * (stem_len * frac)
+        A.add(cyl(rt, rb, stem_len * h_frac, 8), mat_k, Matrix.Translation(p) @ rot_m)
+
+
 def wheel_styled(
     A,
     r,
@@ -426,6 +445,7 @@ def wheel_styled(
     whitewall=False,
     seg=24,
     concave=False,
+    valve=True,
 ):
     """Build a detailed wheel at local origin, axle along X, bottom at y = -r."""
     # Ensure ring segment count is divisible by 4 so a tire vertex always sits at exact bottom y = -r
@@ -433,9 +453,12 @@ def wheel_styled(
 
     if dual:
         s_out = 1 if side == 0 else side
-        for d_x, d_side, d_conc in ((0.0, s_out, True), (-s_out * w * 1.06, 0, False)):
+        for d_x, d_side, d_conc, d_valve in ((0.0, s_out, True, valve), (-s_out * w * 1.06, 0, False, False)):
             tw_sub = Asset("_sub", A.pack, ground=False, pbr=True)
-            wheel_styled(tw_sub, r, w * 0.90, style="heavy", rim=rim, spoke_c=spoke_c, ri_ratio=ri_ratio, side=d_side, dual=False, seg=seg, concave=d_conc)
+            wheel_styled(
+                tw_sub, r, w * 0.90, style="heavy", rim=rim, spoke_c=spoke_c,
+                ri_ratio=ri_ratio, side=d_side, dual=False, seg=seg, concave=d_conc, valve=d_valve,
+            )
             V_s, F_s = xf((tw_sub.V, tw_sub.F), M(d_x, 0, 0))
             o = len(A.V)
             A.V.extend(V_s); A.UV.extend([None] * len(V_s)); A.FL.extend([0.0] * len(V_s)); A.NN.extend([None] * len(V_s))
@@ -452,22 +475,44 @@ def wheel_styled(
         nsp = 28 if style == "bicycle_city" else 32
         tire_r = r - w * 0.40
         rim_r = r - w * (0.95 if disc else 1.15)
-        for mat_key, rad, hw, tw in (
-            ("tyre", tire_r, w * (0.52 if disc else 0.46), w * (0.48 if disc else 0.42)),
-            ("chrome" if style == "bicycle_city" else rim, rim_r, w * 0.36, w * 0.34),
-        ):
-            secs = []
-            for k in range(n):
-                a = 2 * pi * k / n
-                cy, cz = sin(a) * rad, cos(a) * rad
-                ny, nz = sin(a), cos(a)
-                secs.append([
-                    (-hw, cy - ny * tw * 0.6, cz - nz * tw * 0.6),
-                    (0.0, cy - ny * tw, cz - nz * tw),
-                    (hw, cy - ny * tw * 0.6, cz - nz * tw * 0.6),
-                    (hw * 0.72, cy + ny * tw, cz + nz * tw),
-                    (-hw * 0.72, cy + ny * tw, cz + nz * tw),
-                ])
+        hw_t, tw_t = w * (0.52 if disc else 0.46), w * (0.48 if disc else 0.42)
+        hw_r, tw_r = w * 0.40, w * 0.36
+        # Rounded bicycle tire cross-section peaking at exact outer radius (tire_r + tw_t)
+        secs_t = []
+        for k in range(n):
+            a = 2 * pi * k / n
+            cy, cz = sin(a) * tire_r, cos(a) * tire_r
+            ny, nz = sin(a), cos(a)
+            secs_t.append([
+                (-hw_t * 0.68, cy - ny * tw_t * 0.85, cz - nz * tw_t * 0.85),
+                (hw_t * 0.68, cy - ny * tw_t * 0.85, cz - nz * tw_t * 0.85),
+                (hw_t * 1.00, cy + ny * tw_t * 0.05, cz + nz * tw_t * 0.05),
+                (hw_t * 0.86, cy + ny * tw_t * 0.66, cz + nz * tw_t * 0.66),
+                (hw_t * 0.44, cy + ny * tw_t * 0.92, cz + nz * tw_t * 0.92),
+                (0.0, cy + ny * tw_t, cz + nz * tw_t),
+                (-hw_t * 0.44, cy + ny * tw_t * 0.92, cz + nz * tw_t * 0.92),
+                (-hw_t * 0.86, cy + ny * tw_t * 0.66, cz + nz * tw_t * 0.66),
+                (-hw_t * 1.00, cy + ny * tw_t * 0.05, cz + nz * tw_t * 0.05),
+            ])
+        # Stepped U-channel bicycle rim flange with recessed spoke bed and raised outer bead hooks
+        secs_r = []
+        for k in range(n):
+            a = 2 * pi * k / n
+            cy, cz = sin(a) * rim_r, cos(a) * rim_r
+            ny, nz = sin(a), cos(a)
+            secs_r.append([
+                (-hw_r * 0.60, cy - ny * tw_r, cz - nz * tw_r),
+                (hw_r * 0.60, cy - ny * tw_r, cz - nz * tw_r),
+                (hw_r * 1.00, cy - ny * tw_r * 0.20, cz - nz * tw_r * 0.20),
+                (hw_r * 1.00, cy + ny * tw_r * 1.02, cz + nz * tw_r * 1.02),
+                (hw_r * 0.72, cy + ny * tw_r * 1.02, cz + nz * tw_r * 1.02),
+                (hw_r * 0.56, cy + ny * tw_r * 0.35, cz + nz * tw_r * 0.35),
+                (-hw_r * 0.56, cy + ny * tw_r * 0.35, cz + nz * tw_r * 0.35),
+                (-hw_r * 0.72, cy + ny * tw_r * 1.02, cz + nz * tw_r * 1.02),
+                (-hw_r * 1.00, cy + ny * tw_r * 1.02, cz + nz * tw_r * 1.02),
+                (-hw_r * 1.00, cy - ny * tw_r * 0.20, cz - nz * tw_r * 0.20),
+            ])
+        for mat_key, secs in (("tyre", secs_t), ("chrome" if style == "bicycle_city" else rim, secs_r)):
             V, F = [], []
             m = len(secs[0])
             for s in secs:
@@ -491,6 +536,8 @@ def wheel_styled(
             p0 = (sx * 0.021, sin(a) * 0.028, cos(a) * 0.028)
             p1 = (0.0, sin(tang) * rim_r, cos(tang) * rim_r)
             A.add(sweep([p0, p1], 0.0020, 4), "chrome")
+        if valve:
+            _add_schrader_valve(A, r, rim_r, 0.0, rim_r - tw_r * 0.92, 1, -1.95, tilt_x=0.14, stem_len=0.024, r_base=0.0032)
         return
 
     # Automobile / Motorcycle / Heavy tire ring
@@ -505,43 +552,75 @@ def wheel_styled(
     hw = w * 0.5
     r_tire = r - 0.006 if style == "offroad" else r
     if w >= 0.14 and style != "offroad":
+        # Smooth rounded convex radial sidewall bulge peaking near mid-sidewall + stepped shoulder crown
         prof = [
-            (ri, -hw * 0.78),
-            (r_tire * 0.84, -hw * 0.98),
-            (r_tire * 0.935, -hw),
-            (r_tire * 0.974, -hw * 0.86),
-            (r_tire * 0.976, -hw * 0.54),
-            (r_tire, -hw * 0.42),
-            (r_tire * 0.982, -hw * 0.26),
+            (ri * 0.975, -hw * 0.76),
+            (ri * 1.005, -hw * 0.86),
+            (ri + (r_tire - ri) * 0.30, -hw * 0.97),
+            (ri + (r_tire - ri) * 0.62, -hw * 1.015),
+            (r_tire * 0.935, -hw * 0.992),
+            (r_tire * 0.968, -hw * 0.91),
+            (r_tire * 0.982, -hw * 0.76),
+            (r_tire * 0.984, -hw * 0.56),
+            (r_tire, -hw * 0.44),
+            (r_tire * 0.980, -hw * 0.27),
             (r_tire, -hw * 0.14),
-            (r_tire * 0.982, 0.0),
+            (r_tire * 0.980, 0.0),
             (r_tire, hw * 0.14),
-            (r_tire * 0.982, hw * 0.26),
-            (r_tire, hw * 0.42),
-            (r_tire * 0.976, hw * 0.54),
-            (r_tire * 0.974, hw * 0.86),
-            (r_tire * 0.935, hw),
-            (r_tire * 0.84, hw * 0.98),
-            (ri, hw * 0.78),
+            (r_tire * 0.980, hw * 0.27),
+            (r_tire, hw * 0.44),
+            (r_tire * 0.984, hw * 0.56),
+            (r_tire * 0.982, hw * 0.76),
+            (r_tire * 0.968, hw * 0.91),
+            (r_tire * 0.935, hw * 0.992),
+            (ri + (r_tire - ri) * 0.62, hw * 1.015),
+            (ri + (r_tire - ri) * 0.30, hw * 0.97),
+            (ri * 1.005, hw * 0.86),
+            (ri * 0.975, hw * 0.76),
+        ]
+    elif style == "offroad":
+        prof = [
+            (ri * 0.975, -hw * 0.76),
+            (ri * 1.005, -hw * 0.86),
+            (ri + (r_tire - ri) * 0.34, -hw * 0.98),
+            (ri + (r_tire - ri) * 0.66, -hw * 1.02),
+            (r_tire * 0.945, -hw * 0.99),
+            (r_tire * 0.980, -hw * 0.86),
+            (r_tire * 0.990, -hw * 0.54),
+            (r_tire, -hw * 0.36),
+            (r_tire * 0.984, -hw * 0.20),
+            (r_tire, -hw * 0.09),
+            (r_tire, hw * 0.09),
+            (r_tire * 0.984, hw * 0.20),
+            (r_tire, hw * 0.36),
+            (r_tire * 0.990, hw * 0.54),
+            (r_tire * 0.980, hw * 0.86),
+            (r_tire * 0.945, hw * 0.99),
+            (ri + (r_tire - ri) * 0.66, hw * 1.02),
+            (ri + (r_tire - ri) * 0.34, hw * 0.98),
+            (ri * 1.005, hw * 0.86),
+            (ri * 0.975, hw * 0.76),
         ]
     else:
+        # Rounded motorcycle/scooter/trike sidewall & parabolic domed tread crown peaking at x=0
         prof = [
-            (ri, -hw * 0.78),
-            (r_tire * 0.84, -hw * 0.98),
-            (r_tire * 0.94, -hw),
-            (r_tire * 0.980, -hw * 0.84),
-            (r_tire * 0.982, -hw * 0.50),
-            (r_tire, -hw * 0.36),
-            (r_tire * 0.984, -hw * 0.22),
-            (r_tire, -hw * 0.10),
-            (r_tire, hw * 0.10),
-            (r_tire * 0.984, hw * 0.22),
-            (r_tire, hw * 0.36),
-            (r_tire * 0.982, hw * 0.50),
-            (r_tire * 0.980, hw * 0.84),
-            (r_tire * 0.94, hw),
-            (r_tire * 0.84, hw * 0.98),
-            (ri, hw * 0.78),
+            (ri * 0.980, -hw * 0.72),
+            (ri * 1.005, -hw * 0.84),
+            (ri + (r_tire - ri) * 0.30, -hw * 0.945),
+            (ri + (r_tire - ri) * 0.62, -hw * 1.005),
+            (r_tire * 0.940, -hw * 0.96),
+            (r_tire * 0.972, -hw * 0.78),
+            (r_tire * 0.988, -hw * 0.52),
+            (r_tire * 0.996, -hw * 0.26),
+            (r_tire, 0.0),
+            (r_tire * 0.996, hw * 0.26),
+            (r_tire * 0.988, hw * 0.52),
+            (r_tire * 0.972, hw * 0.78),
+            (r_tire * 0.940, hw * 0.96),
+            (ri + (r_tire - ri) * 0.62, hw * 1.005),
+            (ri + (r_tire - ri) * 0.30, hw * 0.945),
+            (ri * 1.005, hw * 0.84),
+            (ri * 0.980, hw * 0.72),
         ]
     A.add(_revolve_ring_x(prof, seg), "tyre")
     _add_tire_shoulder_lugs(A, r, hw, w, style, side=side, concave=concave)
@@ -554,7 +633,7 @@ def wheel_styled(
             A.add(box(w * 0.86, lug_c, lug_t), "tyre", M(0, sin(a) * r_lug, cos(a) * r_lug, -a, 0, 0), flat=True)
     if whitewall:
         s_out = 1 if side == 0 else side
-        ww = [(ri * 1.02, s_out * hw * 0.88), (ri * 1.15, s_out * hw * 0.94), (ri * 1.15, s_out * hw * 0.82), (ri * 1.02, s_out * hw * 0.78)]
+        ww = [(ri * 1.045, s_out * hw * 0.90), (ri * 1.17, s_out * hw * 0.96), (ri * 1.17, s_out * hw * 0.82), (ri * 1.045, s_out * hw * 0.78)]
         A.add(_revolve_ring_x(ww, seg), "leather_cream")
 
     rim_mat = "chrome" if style in ("wire", "steel_cap") else "chrome_dark" if style == "offroad" else rim
@@ -563,8 +642,10 @@ def wheel_styled(
 
     if style == "wire":
         rprof = [
-            (ri * 0.90, -hw * 0.74), (ri * 1.02, -hw * 0.84), (ri * 1.02, -hw * 0.72), (ri * 0.91, -hw * 0.62),
-            (ri * 0.86, 0.0), (ri * 0.91, hw * 0.62), (ri * 1.02, hw * 0.72), (ri * 1.02, hw * 0.84), (ri * 0.90, hw * 0.74),
+            (ri * 0.90, -hw * 0.74), (ri * 0.96, -hw * 0.78), (ri * 1.028, -hw * 0.82), (ri * 1.032, -hw * 0.87),
+            (ri * 0.975, -hw * 0.85), (ri * 0.91, -hw * 0.62), (ri * 0.86, 0.0), (ri * 0.91, hw * 0.62),
+            (ri * 0.975, hw * 0.85), (ri * 1.032, hw * 0.87), (ri * 1.028, hw * 0.82), (ri * 0.96, hw * 0.78),
+            (ri * 0.90, hw * 0.74),
         ]
         A.add(_revolve_ring_x(rprof, seg), "chrome")
         A.add(cyl(r * 0.15, r * 0.15, w * 0.80, 14), "alu", M(0, 0, 0, 0, 0, pi / 2))
@@ -581,13 +662,16 @@ def wheel_styled(
             p0 = (sx * hw * 0.54, sin(a) * r * 0.18, cos(a) * r * 0.18)
             p1 = (0.0, sin(tang) * ri * 0.90, cos(tang) * ri * 0.90)
             A.add(sweep([p0, p1], 0.0023, 4), "chrome")
+        if valve:
+            _add_schrader_valve(A, r, ri, 0.0, ri * 0.86, s_out, -1.95, tilt_x=0.24)
         return
 
     if style == "steel_cap":
-        # Pressed slotted steel dish wheel + convex chrome center dog-dish hubcap + lug relief ring
+        # Pressed slotted steel dish wheel + stepped outer bead flange + convex chrome dog-dish hubcap
         rprof = [
-            (ri * 0.88, -hw * 0.72), (ri * 1.02, -hw * 0.82), (ri * 1.02, -hw * 0.68), (ri * 0.88, -hw * 0.56),
-            (ri * 0.88, hw * 0.56), (ri * 1.02, hw * 0.68), (ri * 1.02, hw * 0.82), (ri * 0.88, hw * 0.72),
+            (ri * 0.88, -hw * 0.72), (ri * 0.96, -hw * 0.78), (ri * 1.028, -hw * 0.82), (ri * 1.032, -hw * 0.87),
+            (ri * 0.975, -hw * 0.85), (ri * 0.88, -hw * 0.56), (ri * 0.88, hw * 0.56), (ri * 0.975, hw * 0.85),
+            (ri * 1.032, hw * 0.87), (ri * 1.028, hw * 0.82), (ri * 0.96, hw * 0.78), (ri * 0.88, hw * 0.72),
         ]
         A.add(_revolve_ring_x(rprof, seg), "steel_dark")
         n_sl = 12 if r >= 0.24 else 8
@@ -603,13 +687,18 @@ def wheel_styled(
                     n_lug=5, lug_r=ri * 0.54, cap_r=0.0, nut_r=r * 0.016,
                     lip_col="steel", med_col=med_col, stud_col="chrome", ring_seg=14,
                 )
+            if valve and (side != 0 or sx > 0):
+                _add_schrader_valve(A, r, ri, sx * hw * 0.60, ri * 0.88, sx, -0.393, tilt_x=0.35)
         return
 
     if style == "heavy":
-        # Commercial heavy truck / city bus slotted steel/alu dish wheel + lug-bolt relief ring + axle hub medallion
+        # Commercial heavy truck / city bus slotted dish wheel + stepped outer bead flange + Schrader valve
         rprof = [
-            (ri * 0.88, -hw * 0.76), (ri * 1.02, -hw * 0.86), (ri * 1.02, -hw * 0.72), (ri * 0.88, -hw * 0.62),
-            (ri * 0.88, hw * 0.62), (ri * 1.02, hw * 0.72), (ri * 1.02, hw * 0.86), (ri * 0.88, hw * 0.76),
+            (ri * 0.87, -hw * 0.72), (ri * 0.945, -hw * 0.77), (ri * 0.975, -hw * 0.83),
+            (ri * 1.028, -hw * 0.84), (ri * 1.032, -hw * 0.89), (ri * 0.975, -hw * 0.86),
+            (ri * 0.88, -hw * 0.62), (ri * 0.88, hw * 0.62), (ri * 0.975, hw * 0.86),
+            (ri * 1.032, hw * 0.89), (ri * 1.028, hw * 0.84), (ri * 0.975, hw * 0.83),
+            (ri * 0.945, hw * 0.77), (ri * 0.87, hw * 0.72),
         ]
         A.add(_revolve_ring_x(rprof, seg), rim)
         n_hlug = 10 if r >= 0.45 else 8
@@ -623,22 +712,29 @@ def wheel_styled(
                 n_lug=n_hlug, lug_r=ri * 0.41, cap_r=ri * 0.21, nut_r=r * 0.021,
                 lip_col=rim, med_col="steel_dark", stud_col="chrome", ring_seg=14,
             )
+            if valve and (side != 0 or sx > 0):
+                vx = sx * hw * 0.64
+                vr = ri * (0.82 if concave else 0.90)
+                _add_schrader_valve(A, r, ri, vx, vr, sx, -0.393, tilt_x=0.58 if concave else 0.36)
         return
 
-    # Two-tone rim barrel: outer machined lip + deep dark recessed inner wheel barrel (high-contrast brake well!)
+    # Two-tone rim barrel: stepped machined outer bead lip/flange + deep dark recessed inner wheel barrel
     if side != 0:
         lip_prof = [
             (ri * 0.87, s_out * hw * 0.56),
-            (ri * 0.91, s_out * hw * 0.68),
-            (ri * 1.02, s_out * hw * 0.72),
-            (ri * 1.02, s_out * hw * 0.84),
-            (ri * 0.90, s_out * hw * 0.76),
-            (ri * 0.87, s_out * hw * 0.60),
+            (ri * 0.915, s_out * hw * 0.68),
+            (ri * 0.955, s_out * hw * 0.74),
+            (ri * 0.985, s_out * hw * 0.81),
+            (ri * 1.028, s_out * hw * 0.82),
+            (ri * 1.032, s_out * hw * 0.875),
+            (ri * 0.980, s_out * hw * 0.865),
+            (ri * 0.90, s_out * hw * 0.66),
+            (ri * 0.87, s_out * hw * 0.58),
         ]
         dark_prof = [
             (ri * 0.88, -s_out * hw * 0.74),
-            (ri * 1.02, -s_out * hw * 0.84),
-            (ri * 1.02, -s_out * hw * 0.70),
+            (ri * 1.028, -s_out * hw * 0.85),
+            (ri * 1.028, -s_out * hw * 0.72),
             (ri * 0.88, -s_out * hw * 0.58),
             (ri * 0.83, -s_out * hw * 0.10),
             (ri * 0.86, s_out * hw * 0.56),
@@ -651,8 +747,10 @@ def wheel_styled(
         A.add(cyl(ri * 0.84, ri * 0.84, 0.012, seg), "#15171b", M(-s_out * hw * 0.22, 0, 0, 0, 0, pi / 2))
     else:
         rprof = [
-            (ri * 0.90, -hw * 0.74), (ri * 1.02, -hw * 0.84), (ri * 1.02, -hw * 0.72), (ri * 0.91, -hw * 0.62),
-            (ri * 0.86, 0.0), (ri * 0.91, hw * 0.62), (ri * 1.02, hw * 0.72), (ri * 1.02, hw * 0.84), (ri * 0.90, hw * 0.74),
+            (ri * 0.90, -hw * 0.72), (ri * 0.96, -hw * 0.78), (ri * 1.028, -hw * 0.82), (ri * 1.032, -hw * 0.875),
+            (ri * 0.980, -hw * 0.865), (ri * 0.91, -hw * 0.62), (ri * 0.86, 0.0), (ri * 0.91, hw * 0.62),
+            (ri * 0.980, hw * 0.865), (ri * 1.032, hw * 0.875), (ri * 1.028, hw * 0.82), (ri * 0.96, hw * 0.78),
+            (ri * 0.90, hw * 0.72),
         ]
         A.add(_revolve_ring_x(rprof, seg), rim_mat)
 
@@ -754,7 +852,7 @@ def wheel_styled(
                 A.add(_sculpted_spoke(p0, p1, r * 0.058, r * 0.046, r * 0.046, sx), sp_mat)
             for k in range(12):
                 ba = 2 * pi * k / 12
-                A.add(cyl(r * 0.012, r * 0.012, 0.012, 6), "alu", M(sx * hw * 0.78, sin(ba) * ri * 0.96, cos(ba) * ri * 0.96, 0, 0, pi / 2))
+                A.add(cyl(r * 0.012, r * 0.012, 0.014, 6), "alu", M(sx * hw * 0.81, sin(ba) * ri * 0.96, cos(ba) * ri * 0.96, 0, 0, pi / 2))
         else:
             # alloy5 (5-spoke sporty), alloy6 (6-spoke), alloy10 (10-spoke luxury multi-spoke)
             sp_cfg = {"alloy5": (5, 0.068, 0.048), "alloy6": (6, 0.056, 0.040), "alloy10": (10, 0.034, 0.025)}
@@ -771,6 +869,14 @@ def wheel_styled(
             n_lug=n_lug, lug_r=r * 0.118, cap_r=r * 0.084, nut_r=r * 0.018,
             lip_col=sp_mat, med_col=med_col, stud_col=stud_col, ring_seg=14,
         )
+    if valve:
+        if side != 0:
+            va_map = {"aero": -0.19, "ev_aero": -0.19, "alloy6": -0.524, "offroad": -0.524, "alloy10": -0.314}
+            va = va_map.get(style, -0.628)
+            _add_schrader_valve(A, r, ri, s_out * hw * 0.50, ri * 0.888, s_out, va, tilt_x=0.34)
+        else:
+            va_moto = {"alloy6": -1.571, "alloy10": -2.199}
+            _add_schrader_valve(A, r, ri, 0.0, ri * 0.862, 1, va_moto.get(style, -1.885), tilt_x=0.28)
 
 
 class PivotHandle:

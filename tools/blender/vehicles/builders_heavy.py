@@ -9,6 +9,7 @@ from math import atan2, cos, hypot, pi, sin
 from vehicles.core import (
     CAR,
     M,
+    Asset,
     box,
     cyl,
     hs_bevel,
@@ -19,6 +20,8 @@ from vehicles.core import (
     solid_loft,
     sphere,
     sweep,
+    wheel_styled,
+    xf,
 )
 
 
@@ -308,6 +311,112 @@ def _add_roof_lightbar(b, g, y_base, z_c, width=0.88):
     g.add(hs_bevel(box(width * 0.98, 0.074, 0.172), 0.018, 2), "glass", M(0, y_base + 0.055, z_c))
 
 
+def _add_twin_chrome_air_horns(b, x_off, y_roof, z_pos, scale=1.0, dual_tone=False):
+    """Add twin spun-chrome roof trumpet air-horns with mounting pedestals and recessed dark horn throats."""
+    offsets = ((0.0, 1.0), (-0.068 * scale, 0.78)) if dual_tone else ((0.0, 1.0),)
+    horn_base = [
+        (0.0, -0.15), (0.014, -0.145), (0.015, -0.11),
+        (0.010, -0.10), (0.012, 0.02), (0.024, 0.10),
+        (0.039, 0.165), (0.041, 0.175), (0.034, 0.175), (0.0, 0.16),
+    ]
+    for sx in (1, -1):
+        for dx, hs in offsets:
+            sc = scale * hs
+            hx = sx * (x_off + dx)
+            hy = y_roof + 0.040 * scale
+            hz = z_pos - (0.03 * scale if hs < 1.0 else 0.0)
+            prof = [(r * sc, z * sc) for r, z in horn_base]
+            b.add(lathe(prof, 14), "chrome", M(hx, hy, hz, pi / 2))
+            b.add(cyl(0.024 * sc, 0.010 * sc, 0.048 * sc, 12), "#14161a", M(hx, hy, hz + 0.145 * sc, pi / 2))
+            for pz in (-0.08 * sc, 0.03 * sc):
+                b.add(box(0.022 * sc, 0.048 * scale, 0.026 * sc), "steel_dark", M(hx, y_roof + 0.018 * scale, hz + pz), flat=True)
+                b.add(cyl(0.015 * sc, 0.015 * sc, 0.018 * scale, 8), "chrome", M(hx, hy, hz + pz, pi / 2))
+
+
+def _add_led_marquee_box(b, g, pos, size, rot_x=0.0, side_x=0, route_blocks=4):
+    """Build a recessed dark LED route destination marquee with illuminated amber digits & flush glass cover."""
+    w, h, d = size
+    wm = M(pos[0], pos[1], pos[2], rot_x, 0.0, 0.0)
+    if side_x != 0:
+        # Curb-side (-X) marquee oriented perpendicular to X
+        s = 1.0 if side_x > 0 else -1.0
+        b.add(hs_bevel(box(d, h, w), 0.006, 2), "plastic_black", wm)
+        b.add(box(d + 0.006, 0.010, w + 0.010), "alu", wm @ M(s * 0.004, h * 0.5, 0), flat=True)
+        b.add(box(d + 0.006, 0.010, w + 0.010), "alu", wm @ M(s * 0.004, -h * 0.5, 0), flat=True)
+        # Route badge square + 2-row segmented amber LED text bars inside recess
+        b.add(box(0.014, h * 0.64, w * 0.18), "lens_amber", wm @ M(s * (d * 0.34), 0, w * 0.34), flat=True)
+        for row_y in (h * 0.15, -h * 0.16):
+            for kb in range(route_blocks):
+                bz = w * 0.14 - kb * (w * 0.54 / max(1, route_blocks))
+                b.add(box(0.014, h * 0.22, w * 0.10), "lens_amber", wm @ M(s * (d * 0.34), row_y, bz), flat=True)
+        g.add(hs_bevel(box(0.016, h * 0.90, w * 0.96), 0.005, 2), "glass", wm @ M(s * (d * 0.52 + 0.005), 0, 0))
+    else:
+        # Front / rear marquee facing +Z (side_z=+1) or -Z (side_z=-1 via rot_x or negative w? pass forward=+1/-1 via route_blocks sign or helper)
+        b.add(hs_bevel(box(w, h, d), 0.008, 2), "plastic_black", wm)
+        b.add(box(w + 0.012, 0.012, d + 0.006), "alu", wm @ M(0, h * 0.5, 0), flat=True)
+        b.add(box(w + 0.012, 0.012, d + 0.006), "alu", wm @ M(0, -h * 0.5, 0), flat=True)
+        b.add(box(w * 0.17, h * 0.62, 0.016), "lens_amber", wm @ M(-w * 0.33, 0, d * 0.36), flat=True)
+        for row_y in (h * 0.15, -h * 0.16):
+            for kb in range(route_blocks):
+                bx = -w * 0.12 + kb * (w * 0.56 / max(1, route_blocks))
+                b.add(box(w * 0.095, h * 0.21, 0.016), "lens_amber", wm @ M(bx, row_y, d * 0.36), flat=True)
+        g.add(hs_bevel(box(w * 0.96, h * 0.88, 0.018), 0.006, 2), "glass", wm @ M(0, 0, d * 0.52 + 0.006))
+
+
+def _add_bus_overhead_interior(intr, hw, L, y_floor, y_roof, row_zs, is_ev=False, is_coach=False, is_mobihome=False):
+    """Build interior overhead luggage racks, safety grab poles, and dangling hand-straps visible through glazing."""
+    pole_mat = "sign_yellow" if is_ev else ("chrome" if is_coach else "alu")
+    z_span_0 = max(-L * 0.44, row_zs[-1] - 0.15)
+    z_span_1 = min(L * 0.36, row_zs[0] + 0.45)
+    span_l = max(1.2, z_span_1 - z_span_0)
+    span_zc = 0.5 * (z_span_0 + z_span_1)
+
+    if is_coach and not is_mobihome:
+        # Intercity coach overhead parcel/luggage racks along both upper sidewalls + stowed carry-on bags
+        rack_y = y_roof - 0.34
+        rack_x = hw - 0.24
+        for sx in (1, -1):
+            intr.add(hs_bevel(box(0.32, 0.042, span_l), 0.012, 2), "leather_cream", M(sx * rack_x, rack_y, span_zc))
+            intr.add(cyl(0.014, 0.014, span_l, 8), "chrome", M(sx * (rack_x - 0.15), rack_y + 0.042, span_zc, pi / 2))
+            for k in range(4):
+                bz = z_span_0 + 0.35 + k * (span_l - 0.70) / 3.0
+                intr.add(box(0.024, 0.18, 0.032), "alu", M(sx * (rack_x - 0.12), rack_y + 0.10, bz), flat=True)
+                intr.add(box(0.18, 0.024, 0.08), "plastic_black", M(sx * rack_x, rack_y - 0.026, bz), flat=True)
+                if k % 2 == 0:
+                    bag_col = "#2d4a6e" if (k + (1 if sx > 0 else 0)) % 2 == 0 else "#7c3f2c"
+                    intr.add(hs_bevel(box(0.24, 0.15, 0.42), 0.024, 2), bag_col, M(sx * rack_x, rack_y + 0.095, bz + 0.18))
+        # Front entry safety grab rail stanchions
+        for sx in (1, -1):
+            intr.add(cyl(0.015, 0.015, y_roof - y_floor - 0.22, 8), "chrome", M(sx * 0.44, 0.5 * (y_roof + y_floor) - 0.11, z_span_1 + 0.18))
+        return
+
+    if is_mobihome:
+        # Sleeper coach: high ceiling parcel valance shelves + central chrome grab rails cleanly above upper bunks
+        val_y = y_roof - 0.16
+        for sx in (1, -1):
+            intr.add(hs_bevel(box(0.22, 0.035, span_l), 0.010, 2), "leather_cream", M(sx * (hw - 0.16), val_y, span_zc))
+            intr.add(cyl(0.013, 0.013, span_l, 8), "chrome", M(sx * (hw - 0.27), val_y + 0.02, span_zc, pi / 2))
+            intr.add(cyl(0.014, 0.014, span_l, 8), "chrome", M(sx * 0.38, y_roof - 0.18, span_zc, pi / 2))
+            for rz in (row_zs[0], row_zs[len(row_zs) // 2], row_zs[-1]):
+                intr.add(cyl(0.014, 0.014, y_roof - y_floor - 0.22, 6), "chrome", M(sx * 0.38, 0.5 * (y_roof + y_floor) - 0.11, rz + 0.24))
+        return
+
+    # City buses & Iveco Daily: twin overhead grab poles + dangling loop hand-straps + vertical stanchions + side parcel coves
+    rail_y = y_roof - 0.24
+    rail_x = min(0.44, hw * 0.40)
+    n_straps = max(4, int(round(span_l / 0.72)))
+    for sx in (1, -1):
+        intr.add(cyl(0.015, 0.015, span_l, 8), pole_mat, M(sx * rail_x, rail_y, span_zc, pi / 2, 0, 0))
+        intr.add(box(0.16, 0.028, span_l), "#d4dae2", M(sx * (hw - 0.13), y_roof - 0.14, span_zc), flat=True)
+        for rz in (row_zs[0], row_zs[len(row_zs) // 2], row_zs[-1]):
+            intr.add(cyl(0.015, 0.015, y_roof - y_floor - 0.24, 6), pole_mat, M(sx * rail_x, 0.5 * (y_roof + y_floor) - 0.12, rz + 0.22))
+        for ks in range(n_straps):
+            sz = z_span_0 + 0.32 + ks * (span_l - 0.64) / max(1, n_straps - 1)
+            intr.add(box(0.014, 0.14, 0.022), "plastic_black", M(sx * rail_x, rail_y - 0.08, sz), flat=True)
+            intr.add(box(0.018, 0.082, 0.072), "sign_yellow" if is_ev else "plastic_black", M(sx * rail_x, rail_y - 0.18, sz), flat=True)
+            intr.add(box(0.022, 0.038, 0.038), "#dce2ea", M(sx * rail_x, rail_y - 0.18, sz), flat=True)
+
+
 def _add_bus_stepwell(b, hw, h0, y_floor, z0, z1, depth=0.38):
     """Build enclosed recessed boarding stepwell with safety yellow step nosings and curved grab bars."""
     dw = z1 - z0
@@ -359,8 +468,8 @@ def _add_bus_door(B, name, x_side, y_bot, y_top, z0, z1, tinted=True, slide_z=No
         piv.glass().add(box(0.018, gh, dw * 0.41), "glass", M(x_side, y_bot + 0.29 + gh * 0.5, gz))
 
 
-def _brand_bus_fascia(b, vid, st, Wd, h0, y_belt, y_roof, H, z_f, z_r, z_ws_bot=None, z_ws_top=None, is_double_tier=False):
-    """Add brand-distinctive front/rear grilles, lit LED destination box, dual wipers, rear engine louvers & stacked vertical LED taillights."""
+def _brand_bus_fascia(b, g, vid, st, Wd, h0, y_belt, y_roof, H, z_f, z_r, z_ws_bot=None, z_ws_top=None, is_double_tier=False):
+    """Add brand-distinctive front/rear grilles, glass-covered lit LED destination boxes, wipers & mirrors."""
     is_ev = bool(st.get("ev") or st.get("v_drl"))
     is_coach = bool(st.get("coach"))
     zf_face = z_f + 0.012
@@ -454,24 +563,20 @@ def _brand_bus_fascia(b, vid, st, Wd, h0, y_belt, y_roof, H, z_f, z_r, z_ws_bot=
             b.add(hs_bevel(box(0.30, 0.13, 0.045), 0.012, 2), "glass_lamp", M(sx * (Wd * 0.35), h0 + 0.37, zf_face + 0.005))
             b.add(box(0.08, 0.09, 0.03), "lens_amber", M(sx * (Wd * 0.42), h0 + 0.37, zf_face - 0.01), flat=True)
 
-    # Lit top-windshield LED route destination display box on ALL 10 buses (emissive lens_amber LED matrix!)
+    # Glass-covered illuminated top-windshield LED route destination marquee on ALL 10 buses
     if is_double_tier:
-        led_y = y_belt + 0.88
-        led_z = 0.5 * (z_ws_bot + z_ws_top) + 0.018
+        led_y = y_belt + 0.89
+        led_z = 0.5 * (z_ws_bot + z_ws_top) + 0.038
+        led_rx = 0.04
     else:
         led_y = y_roof - 0.115
         t_led = max(0.0, min(1.0, (led_y - y_belt) / max(0.2, y_roof - y_belt)))
-        led_z = z_ws_bot + (z_ws_top - z_ws_bot) * t_led - 0.030
-    b.add(hs_bevel(box(Wd * 0.72, 0.18, 0.055), 0.010, 2), "plastic_black", M(0, led_y, led_z))
-    b.add(box(Wd * 0.16, 0.095, 0.024), "lens_amber", M(-Wd * 0.22, led_y, led_z + 0.024), flat=True)
-    for kb in range(4):
-        b.add(box(Wd * 0.085, 0.075, 0.024), "lens_amber", M(-Wd * 0.04 + kb * Wd * 0.105, led_y, led_z + 0.024), flat=True)
+        led_z = z_ws_bot + (z_ws_top - z_ws_bot) * t_led - 0.015
+        led_rx = -atan2(z_ws_bot - z_ws_top, max(0.2, y_roof - y_belt)) * 0.45
+    _add_led_marquee_box(b, g, (0.0, led_y, led_z), (Wd * 0.72, 0.175, 0.052), rot_x=led_rx, side_x=0, route_blocks=4)
     if not is_coach:
-        # Compact rear lit amber route number LED display (bus_vinbus_thaco_6view_v2 REAR)
-        b.add(hs_bevel(box(Wd * 0.56, 0.16, 0.045), 0.008, 2), "plastic_black", M(0, y_roof - 0.12, zr_face + 0.048))
-        b.add(box(Wd * 0.15, 0.085, 0.022), "lens_amber", M(-Wd * 0.14, y_roof - 0.12, zr_face + 0.030), flat=True)
-        for kb in range(3):
-            b.add(box(Wd * 0.080, 0.070, 0.022), "lens_amber", M(Wd * 0.02 + kb * Wd * 0.095, y_roof - 0.12, zr_face + 0.030), flat=True)
+        # Compact rear glass-covered lit amber route number LED display
+        _add_led_marquee_box(b, g, (0.0, y_roof - 0.12, zr_face + 0.032), (Wd * 0.56, 0.155, 0.045), rot_x=pi, side_x=0, route_blocks=3)
 
     # Dual windshield wipers hugging the raked front glass + curved tubular "rabbit-ear" coach mirrors & convex pods
     ws_top_y = (y_belt + 0.78) if is_double_tier else (y_roof - 0.02)
@@ -621,11 +726,15 @@ def _build_iveco_van(B, sp):
         if not (df_z0 - 0.06 <= mz <= df_z1 + 0.06):
             b.add(hs_bevel(box(0.042, win_h + 0.04, 0.078), 0.008, 2), "plastic_black", M(-(hw - 0.014), win_yc, mz))
 
-    # Raked curved front windshield + dual wipers
+    # Glass-covered side LED route destination marquee behind sliding passenger door
+    _add_led_marquee_box(b, g, (-(hw - 0.018), y_belt + 0.12, df_z0 - 0.40), (0.44, 0.12, 0.030), side_x=-1, route_blocks=3)
+
+    # Raked curved front windshield + dual wipers + glass-covered front LED route marquee
     ws_grid = [[(wx, y_belt + 0.02, z_ws_bot + 0.01 - 0.02 * wx * wx), (wx * 0.94, y_roof - 0.02, z_ws_top + 0.01 - 0.02 * wx * wx)]
                for wx in (-hw + 0.07, -hw * 0.3, hw * 0.3, hw - 0.07)]
     g.add(solid_loft(ws_grid, 0.016), "glass")
     _add_dual_wipers(b, Wd_body, y_belt + 0.02, z_ws_bot + 0.01, y_roof - 0.02, z_ws_top + 0.01, blade_len=0.48)
+    _add_led_marquee_box(b, g, (0.0, y_roof - 0.135, z_ws_top + 0.055), (Wd_body * 0.56, 0.135, 0.044), rot_x=-0.30, side_x=0, route_blocks=3)
 
     # Rounded sculpted roof shell + sleek low-profile AC pod (top = H)
     roof_secs = [
@@ -646,6 +755,7 @@ def _build_iveco_van(B, sp):
     for kz in (-0.95, -0.45, 0.05):
         _add_hvac_grille_fan(b, 0.0, H, kz, r_fan=0.17)
     _add_roof_hatch(b, y_roof_cap + 0.015, -2.30, w=0.58, l=0.50, mat="#eef0f4", tint=0)
+    _add_twin_chrome_air_horns(b, Wd_body * 0.25, y_roof_cap - 0.01, z_ws_top - 0.16, scale=0.82, dual_tone=False)
     # Side orange marker lamps along lower Iveco skirt
     for sx in (1, -1):
         for mz in (-2.45, -1.10, 0.15):
@@ -737,8 +847,9 @@ def _build_iveco_van(B, sp):
             intr.add(box(0.68, 0.10, 0.40), "#265a8c", M(sx * row_x, seat_y - 0.05, rz), flat=True)
             intr.add(box(0.66, 0.52, 0.08), "#265a8c", M(sx * row_x, seat_y + 0.24, rz - 0.19, -0.10), flat=True)
     B.anchors["seat2"] = (-row_x, seat_y, row_zs[0])
-    B.anchors["seat3"] = (row_x, seat_y, row_zs[1])
-    B.anchors["seat4"] = (-row_x, seat_y, row_zs[2])
+    B.anchors["seat3"] = (row_x, seat_y, row_zs[min(1, len(row_zs) - 1)])
+    B.anchors["seat4"] = (-row_x, seat_y, row_zs[min(2, len(row_zs) - 1)])
+    _add_bus_overhead_interior(intr, hw, L, y_floor, y_roof, row_zs, is_ev=False, is_coach=False, is_mobihome=False)
 
 
 def _build_bus(B, sp):
@@ -930,12 +1041,18 @@ def _build_bus(B, sp):
         b.add(box(0.028, 0.055, seg_l), "plastic_black", M(-(hw - 0.020), y_belt + 0.026, seg_c), flat=True)
         b.add(box(0.028, 0.055, seg_l), "plastic_black", M(-(hw - 0.020), y_roof - 0.026, seg_c), flat=True)
         b.add(box(0.032, 0.038, seg_l), "plastic_black", M(-(hw - 0.017), y_transom, seg_c), flat=True)
-    if not is_coach and door_specs:
-        # Side amber LED route strip behind front boarding door
-        z_side_led = door_specs[0][1] - 0.42
-        if z_side_led > zr + ar + 0.25:
-            b.add(box(0.022, 0.10, 0.42), "plastic_black", M(-(hw - 0.014), y_belt + 0.10, z_side_led), flat=True)
-            b.add(box(0.018, 0.055, 0.34), "lens_amber", M(-(hw - 0.010), y_belt + 0.10, z_side_led), flat=True)
+    # Glass-covered illuminated side LED route destination marquee placed cleanly inside open curb-side window bay
+    if door_specs:
+        df_z0, df_z1 = door_specs[0][1], door_specs[0][2]
+        cand_z = None
+        if z_ws_top - 0.20 > df_z1 + 0.64:
+            cand_z = df_z1 + 0.42
+        else:
+            z_cand = df_z0 - 0.44
+            if z_cand > zr + ar + 0.25 and not any(z0 - 0.34 <= z_cand <= z1 + 0.34 for _, z0, z1 in door_specs):
+                cand_z = z_cand
+        if cand_z is not None:
+            _add_led_marquee_box(b, g, (-(hw - 0.018), y_belt + 0.125, cand_z), (0.56 if L >= 8.0 else 0.44, 0.135, 0.032), side_x=-1, route_blocks=4)
 
     # Front windshield: 2-tier panoramic sleeper windshield on Mobihome vs curved panoramic on all other buses
     if is_mobihome:
@@ -1021,7 +1138,8 @@ def _build_bus(B, sp):
         _add_roof_hatch(b, y_roof_cap + 0.016, 0.45, w=0.68, l=0.58, mat="paint", tint=1)
         _add_roof_hatch(b, y_roof_cap + 0.016, -1.65, w=0.68, l=0.58, mat="paint", tint=1)
 
-    _brand_bus_fascia(b, vid, st, Wd_body, h0, y_belt, y_roof, H, z_front, z_rear, z_ws_bot=z_ws_bot, z_ws_top=z_ws_top, is_double_tier=is_mobihome)
+    _add_twin_chrome_air_horns(b, Wd_body * 0.27, y_roof_cap + 0.014, z_ws_top - 0.44, scale=1.0 if L >= 8.0 else 0.85, dual_tone=is_coach)
+    _brand_bus_fascia(b, g, vid, st, Wd_body, h0, y_belt, y_roof, H, z_front, z_rear, z_ws_bot=z_ws_bot, z_ws_top=z_ws_top, is_double_tier=is_mobihome)
     B.plate("F", (0.0, h0 + 0.12, z_front + 0.048), rot=(0.0, 0.0, 0.0), size=(0.52, 0.11))
     B.plate("R", (0.0, h0 + 0.15, z_rear - 0.048), rot=(0.0, pi, 0.0), size=(0.33, 0.165))
 
@@ -1071,17 +1189,172 @@ def _build_bus(B, sp):
             for sx in (1, -1):
                 intr.add(box(0.72, 0.11, 0.42), row_col, M(sx * row_x, row_y - 0.05, rz), flat=True)
                 intr.add(box(0.70, 0.56, 0.09), row_col, M(sx * row_x, row_y + 0.25, rz - 0.20, -0.10), flat=True)
-    for sx in (1, -1):
-        intr.add(cyl(0.015, 0.015, L * 0.65, 8), "#e8b824" if is_ev else "alu", M(sx * 0.46, y_roof - 0.28, -0.25, pi / 2, 0, 0))
-        for rz in (row_zs[0], row_zs[-1]):
-            intr.add(cyl(0.015, 0.015, y_roof - y_floor - 0.28, 6), "#e8b824" if is_ev else "alu", M(sx * 0.46, 0.5 * (y_roof + y_floor) - 0.14, rz + 0.22))
+    _add_bus_overhead_interior(intr, hw, L, y_floor, y_roof, row_zs, is_ev=is_ev, is_coach=is_coach, is_mobihome=is_mobihome)
 
     B.anchors["seat2"] = (-row_x, row_y, row_zs[0])
     B.anchors["seat3"] = (row_x, row_y, row_zs[min(1, len(row_zs) - 1)])
     B.anchors["seat4"] = (-row_x, row_y, row_zs[min(2, len(row_zs) - 1)])
 
 
-def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", sleeper=False, nose_semi=False, deflector=False, beacon=False, skip_rear_plate=False):
+def _add_leaf_spring_pack(b, x, y_axle, y_rail_bot, z_axle, half_span=0.46, n_leaves=5, inverted=False, rail_x=None):
+    """Build a multi-leaf steel spring pack with arched stacked blades, frame hangers, and axle U-bolts."""
+    # Arch endpoints connect to chassis hanger brackets; center saddles onto axle housing
+    y_hanger = y_rail_bot - 0.03
+    y_center = (y_axle + 0.22) if inverted else (y_axle + 0.06)
+    y_end = (y_axle + 0.06) if inverted else y_hanger
+    n_seg = 6
+    leaf_h = 0.016
+    for li in range(n_leaves):
+        frac = 1.0 - li * (0.58 / max(1, n_leaves))
+        hs = half_span * frac
+        dy_off = li * leaf_h * (-1.0 if inverted else 1.0)
+        pts = []
+        for k in range(n_seg + 1):
+            u = -1.0 + 2.0 * k / n_seg
+            yy = y_center + (y_end - y_center) * (u * u) + dy_off
+            pts.append((x, yy, z_axle + u * hs))
+        secs = []
+        for px, py, pz in pts:
+            secs.append([
+                (px - 0.032, py - leaf_h * 0.45, pz),
+                (px + 0.032, py - leaf_h * 0.45, pz),
+                (px + 0.032, py + leaf_h * 0.45, pz),
+                (px - 0.032, py + leaf_h * 0.45, pz),
+            ])
+        b.add(loft(secs, caps=True), "steel_dark", flat=True)
+    # Front/rear frame hanger brackets & shackle pins (or tandem axle saddle pads when inverted)
+    for sz in (-1, 1):
+        hz = z_axle + sz * half_span
+        if inverted:
+            b.add(box(0.088, 0.065, 0.14), "steel", M(x, y_axle + 0.04, hz), flat=True)
+        else:
+            hh = max(0.06, (y_rail_bot + 0.06) - (y_end - 0.02))
+            b.add(box(0.080, hh, 0.085), "steel_dark", M(x, 0.5 * (y_rail_bot + 0.06 + y_end - 0.02), hz), flat=True)
+            b.add(cyl(0.018, 0.018, 0.10, 8), "galv", M(x, y_end, hz, 0, 0, pi / 2))
+            if rail_x is not None and abs(abs(x) - rail_x) > 0.04:
+                sx_sign = 1.0 if x >= 0 else -1.0
+                bx = sx_sign * 0.5 * (abs(x) + rail_x)
+                b.add(box(abs(rail_x - abs(x)) + 0.06, 0.055, 0.075), "steel_dark", M(bx, y_rail_bot, hz), flat=True)
+    # Center U-bolt clamping saddle & vertical galvanized U-bolt legs (or central tandem trunnion bracket)
+    if inverted:
+        th_h = max(0.08, (y_rail_bot + 0.05) - (y_center - 0.06))
+        b.add(box(0.11, th_h, 0.20), "steel_dark", M(x, 0.5 * (y_rail_bot + 0.05 + y_center - 0.06), z_axle), flat=True)
+        b.add(cyl(0.048, 0.048, 0.16, 10), "steel", M(x, y_center - 0.02, z_axle, 0, 0, pi / 2))
+    else:
+        b.add(box(0.095, 0.036, 0.14), "galv", M(x, y_center + n_leaves * leaf_h + 0.01, z_axle), flat=True)
+        for dz in (-0.045, 0.045):
+            b.add(cyl(0.010, 0.010, n_leaves * leaf_h + 0.09, 6), "galv", M(x, y_center + 0.5 * n_leaves * leaf_h, z_axle + dz))
+
+
+def _add_air_suspension_bellows(b, x, y_bot, y_top, z_pos, r_b=0.105):
+    """Build a double-convoluted rubber air-suspension bellows with steel girdle ring and alu end-plates."""
+    h = max(0.10, y_top - y_bot)
+    yc = 0.5 * (y_bot + y_top)
+    hh = h * 0.5
+    prof = [
+        (0.0, -hh), (r_b * 0.86, -hh), (r_b * 1.02, -hh * 0.62), (r_b * 0.78, -hh * 0.08),
+        (r_b * 0.78, hh * 0.08), (r_b * 1.02, hh * 0.62), (r_b * 0.86, hh), (0.0, hh),
+    ]
+    b.add(lathe(prof, 14), "rubber", M(x, yc, z_pos))
+    b.add(cyl(r_b * 0.82, r_b * 0.82, h * 0.12, 12), "steel", M(x, yc, z_pos))
+    b.add(cyl(r_b * 0.92, r_b * 0.92, 0.022, 12), "alu", M(x, y_top - 0.008, z_pos))
+    b.add(cyl(r_b * 0.86, r_b * 0.86, 0.026, 12), "alu", M(x, y_bot + 0.010, z_pos))
+
+
+def _add_slung_spare_tire_cradle(b, r_w, w_w, x_c, y_c, z_c, rim="alu"):
+    """Build a detailed spare tire slung horizontally inside a welded underbody steel carrier cradle."""
+    sp_sub = Asset("_spare_sub", b.pack, ground=False, pbr=True)
+    wheel_styled(sp_sub, r_w, w_w, style="heavy", rim=rim, side=1, seg=16, concave=False, valve=True)
+    V_s, F_s = xf((sp_sub.V, sp_sub.F), M(x_c, y_c, z_c, 0, 0, -pi / 2))
+    o = len(b.V)
+    b.V.extend(V_s); b.UV.extend([None] * len(V_s)); b.FL.extend([0.0] * len(V_s)); b.NN.extend([None] * len(V_s))
+    for fi, f in enumerate(F_s):
+        b.F.append(tuple(idx + o for idx in f))
+        b.fc.append(sp_sub.fc[fi]); b.ft.append(sp_sub.ft[fi]); b.ff.append(sp_sub.ff[fi])
+        b.fuv.append(None); b.fmat.append(None); b.flamp.append(0)
+    # Welded underbody steel cradle channels, retaining cross-straps, and vertical J-bolt hangers
+    y_bot = y_c - w_w * 0.5 - 0.016
+    y_top = y_c + w_w * 0.5 + 0.14
+    for sx in (1, -1):
+        b.add(box(0.044, 0.032, r_w * 2.16), "steel_dark", M(x_c + sx * r_w * 0.42, y_bot, z_c), flat=True)
+        b.add(box(r_w * 1.96, 0.028, 0.048), "steel_dark", M(x_c, y_bot - 0.012, z_c + sx * r_w * 0.40), flat=True)
+        for sz in (1, -1):
+            b.add(cyl(0.011, 0.011, y_top - y_bot, 6), "galv", M(x_c + sx * r_w * 0.88, 0.5 * (y_bot + y_top), z_c + sz * r_w * 0.40))
+    b.add(box(r_w * 0.72, 0.036, 0.11), "alu", M(x_c, y_bot - 0.014, z_c), flat=True)
+
+
+def _add_serrated_boarding_steps(b, sx, cab_hw, y_cab_floor, z_cab_b, zf, ar_f, z_ws_bot):
+    """Build multi-tier serrated perforated cab boarding steps with open tread slots behind front wheel."""
+    z_max = min(z_ws_bot - 0.16, zf - ar_f * 0.88)
+    z_min = z_cab_b + 0.10
+    step_l = min(0.36, max(0.24, z_max - z_min))
+    step_z = 0.5 * (z_min + z_max)
+    x_step = sx * (cab_hw - 0.015)
+    y_tiers = [y_cab_floor - 0.18]
+    if y_cab_floor >= 0.84:
+        y_tiers.append(y_cab_floor - 0.36)
+    y_top_well = y_cab_floor - 0.02
+    y_bot_well = y_tiers[-1] - 0.02
+    # Recessed dark stepwell backing + side pocket cheek brackets
+    b.add(box(0.030, y_top_well - y_bot_well, step_l + 0.04), "plastic_black",
+          M(sx * (cab_hw - 0.068), 0.5 * (y_top_well + y_bot_well), step_z), flat=True)
+    for sz in (-1, 1):
+        b.add(box(0.11, y_top_well - y_bot_well + 0.02, 0.022), "steel_dark",
+              M(sx * (cab_hw - 0.025), 0.5 * (y_top_well + y_bot_well), step_z + sz * (step_l * 0.5 + 0.01)), flat=True)
+    # Perforated serrated aluminum tread bars separated by real open slots
+    for yt in y_tiers:
+        for sz in (-1, 1):
+            b.add(box(0.115, 0.026, 0.018), "alu", M(x_step, yt, step_z + sz * step_l * 0.46), flat=True)
+        b.add(box(0.020, 0.028, step_l * 0.94), "alu", M(sx * (cab_hw + 0.032), yt, step_z), flat=True)
+        n_bars = 4
+        for kb in range(n_bars):
+            bz = step_z - step_l * 0.30 + kb * (step_l * 0.60 / max(1, n_bars - 1))
+            b.add(box(0.092, 0.014, 0.018), "galv", M(x_step, yt + 0.004, bz), flat=True)
+            for kt in (-1, 0, 1):
+                b.add(box(0.012, 0.010, 0.022), "alu", M(x_step + sx * kt * 0.024, yt + 0.014, bz), flat=True)
+
+
+def _add_hazard_triangle_placard(b, x, y, z, size=0.17, rot_y=0.0):
+    """Build a crisp triangular rear reflective hazard placard facing -Z (black plate + red frame + yellow center)."""
+    h = size * 0.866
+    ym_b = -h * 0.35
+    ym_t = h * 0.65
+    hw_b = size * 0.5
+    wm = M(x, y, z, 0.0, rot_y, 0.0)
+    for sc, dz0, dz1, mat_k in (
+        (1.00, 0.000, -0.006, "plastic_black"),
+        (0.92, -0.005, -0.011, "sign_red"),
+        (0.56, -0.010, -0.016, "sign_yellow"),
+    ):
+        V = [
+            (-hw_b * sc, ym_b * sc, dz0), (hw_b * sc, ym_b * sc, dz0), (0.0, ym_t * sc, dz0),
+            (-hw_b * sc, ym_b * sc, dz1), (hw_b * sc, ym_b * sc, dz1), (0.0, ym_t * sc, dz1),
+        ]
+        F = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]
+        b.add((V, F), mat_k, wm, flat=True)
+
+
+def _add_tucked_chock_blocks(b, sx, x_mount, y_mount, z_mount):
+    """Build twin safety-yellow triangular wheel chock blocks tucked in a steel underbody holder bracket."""
+    b.add(box(0.18, 0.026, 0.38), "steel_dark", M(x_mount, y_mount - 0.01, z_mount), flat=True)
+    b.add(box(0.024, 0.14, 0.38), "steel_dark", M(x_mount - sx * 0.08, y_mount + 0.06, z_mount), flat=True)
+    for dz in (-0.095, 0.095):
+        zc = z_mount + dz
+        V = [
+            (x_mount - 0.07, y_mount + 0.004, zc - 0.075),
+            (x_mount + 0.07, y_mount + 0.004, zc - 0.075),
+            (x_mount + 0.07, y_mount + 0.004, zc + 0.075),
+            (x_mount - 0.07, y_mount + 0.004, zc + 0.075),
+            (x_mount - 0.07, y_mount + 0.125, zc - 0.045),
+            (x_mount + 0.07, y_mount + 0.125, zc - 0.045),
+        ]
+        F = [(0, 3, 2, 1), (0, 1, 5, 4), (1, 2, 5), (3, 0, 4), (2, 3, 4, 5)]
+        b.add((V, F), "sign_yellow", flat=True)
+        b.add(box(0.145, 0.018, 0.14), "rubber", M(x_mount, y_mount + 0.008, zc), flat=True)
+        b.add(box(0.020, 0.024, 0.065), "chrome", M(x_mount + sx * 0.076, y_mount + 0.07, zc - 0.04), flat=True)
+
+
+def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", sleeper=False, nose_semi=False, deflector=False, beacon=False, skip_rear_plate=False, spare_mid=False):
     """Build detailed hollow forward-control truck cab (curved wheelhouse arches, boarding steps,
     stepped-belt door windows, brand grille, tucked mirrors) + ladder frame + axles + rear lights.
     """
@@ -1143,9 +1416,26 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         flap_h = flap_y_top - flap_y_bot
         b.add(box(0.52, flap_h, 0.024), "rubber", M(sx * wx_r, flap_yc, z_mud_r), flat=True)
         b.add(box(0.50, 0.032, 0.028), "sign_white", M(sx * wx_r, flap_y_bot + 0.025, z_mud_r - 0.002), flat=True)
-        # Front-wheel lower splash mudflap behind cab front wheel
-        z_mud_f = zf - rw - 0.10
-        b.add(box(0.32, 0.24, 0.020), "rubber", M(sx * wx_f, max(0.28, rw * 0.68), z_mud_f), flat=True)
+        # Front-wheel lower splash mudflap hugging directly behind front tire (clear of boarding stepwell)
+        z_mud_f = zf - rw - 0.015
+        b.add(box(0.30, 0.22, 0.020), "rubber", M(sx * wx_f, max(0.25, rw * 0.60), z_mud_f, 0.16), flat=True)
+
+    # Under-chassis multi-leaf spring packs & rear air-suspension bellows
+    y_rail_bot = y_frame - 0.15
+    spring_x_f = rail_x - 0.02
+    inner_dual_in = wx_r - 0.26 * 1.06 - 0.26 * 0.45
+    spring_x_r = max(0.155, min(rail_x - 0.02, inner_dual_in - 0.038))
+    f_axles = (zf, zf - 1.38) if ax_cfg == "8x4" else (zf,)
+    for sx in (1, -1):
+        for fax in f_axles:
+            _add_leaf_spring_pack(b, sx * spring_x_f, rw, y_rail_bot, fax, half_span=0.44, n_leaves=4, inverted=False, rail_x=rail_x)
+        if ax_cfg in ("6x4", "8x4"):
+            _add_leaf_spring_pack(b, sx * spring_x_r, rw, y_rail_bot, zr, half_span=0.72, n_leaves=7, inverted=True, rail_x=rail_x)
+            _add_air_suspension_bellows(b, sx * spring_x_r, rw + 0.08, y_rail_bot + 0.02, zr - 0.94, r_b=0.105)
+        else:
+            _add_leaf_spring_pack(b, sx * spring_x_r, rw, y_rail_bot, zr, half_span=0.48, n_leaves=6, inverted=False, rail_x=rail_x)
+            if rw >= 0.40:
+                _add_air_suspension_bellows(b, sx * spring_x_r, rw + 0.06, y_rail_bot + 0.02, zr - 0.34, r_b=0.095)
 
     # Clear inter-axle span (never clips 8x4 second steer axle, 6x4/8x4 tandem drive, or crane outriggers!)
     zf_clear = (zf - 1.38 if ax_cfg == "8x4" else zf) - rw - 0.14
@@ -1154,12 +1444,24 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         zf_clear = min(zf_clear, z_cab_b - 0.72)
     avail_tank = max(0.50, zf_clear - zr_clear)
     tank_z = 0.5 * (zf_clear + zr_clear)
-    tank_len = min(1.00, avail_tank * 0.74)
+    if spare_mid:
+        tank_len = min(0.76, avail_tank * 0.44)
+        tank_z_fuel = zf_clear - tank_len * 0.5 - 0.12
+    else:
+        tank_len = min(1.00, avail_tank * 0.74)
+        tank_z_fuel = tank_z
     # +X side: Aluminum D-section fuel tank + dark steel mounting straps + chrome filler cap
-    b.add(hs_bevel(box(0.34, 0.32, tank_len), 0.052, 2), "alu", M(rail_x + 0.20, y_frame - 0.12, tank_z))
+    b.add(hs_bevel(box(0.34, 0.32, tank_len), 0.052, 2), "alu", M(rail_x + 0.20, y_frame - 0.12, tank_z_fuel))
     for off_z in (-tank_len * 0.28, tank_len * 0.28):
-        b.add(box(0.36, 0.34, 0.032), "steel_dark", M(rail_x + 0.20, y_frame - 0.12, tank_z + off_z), flat=True)
-    b.add(cyl(0.038, 0.038, 0.036, 10), "chrome", M(rail_x + 0.26, y_frame + 0.05, tank_z + tank_len * 0.22))
+        b.add(box(0.36, 0.34, 0.032), "steel_dark", M(rail_x + 0.20, y_frame - 0.12, tank_z_fuel + off_z), flat=True)
+    b.add(cyl(0.038, 0.038, 0.036, 10), "chrome", M(rail_x + 0.26, y_frame + 0.05, tank_z_fuel + tank_len * 0.22))
+    # Slung underbody spare-tire carrier cradle (mid-chassis when rear overhang is occupied, else rear overhang!)
+    if spare_mid:
+        _add_slung_spare_tire_cradle(b, rw, 0.22, rail_x + 0.06, max(0.34 + 0.11, y_frame - 0.20), zr_clear + rw + 0.08)
+    elif not skip_rear_plate:
+        z_spare = 0.5 * ((z_mud_r - 0.04) + (z_rear + 0.10))
+        y_spare = max(0.28 + 0.11, y_frame - 0.20)
+        _add_slung_spare_tire_cradle(b, rw, 0.22, 0.0, y_spare, z_spare)
     # -X side: Twin stacked cylindrical steel compressed air tanks + mounting bands + brass valves + battery box
     air_len = min(0.68, avail_tank * 0.50)
     air_z = tank_z + (avail_tank - air_len) * 0.20
@@ -1194,7 +1496,10 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
 
     b.add(cyl(0.042, 0.042, zf - zr, 8), "steel_dark", M(0, rw + 0.08, 0.5 * (zf + zr), pi / 2))
     b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, zr, 0, 0, pi / 2))
-    b.add(sphere(0.15, 10, 6), "steel_dark", M(0, rw, zr))
+    b.add(sphere(min(0.145, max(0.115, rw * 0.31)), 10, 6), "steel_dark", M(0, rw, zr))
+    if ax_cfg in ("6x4", "8x4"):
+        b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, zr - 0.68, 0, 0, pi / 2))
+        b.add(cyl(0.065, 0.065, Wd * 0.68, 10), "steel_dark", M(0, rw, zr + 0.68, 0, 0, pi / 2))
     if not skip_rear_plate:
         y_bmp_r = max(0.35, y_frame - 0.24)
         y_lit_r = max(0.50, y_frame - 0.07)
@@ -1234,10 +1539,8 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         arch_pts = [(sx * (cab_hw + 0.004), max(y_cab_sill - 0.04, rw + sin(a) * ar_f), zf + cos(a) * ar_f)
                     for a in [0.15 + (pi - 0.30) * k / 8 for k in range(9)]]
         b.add(sweep(arch_pts, 0.024, 6), "plastic_black")
-        # Rear cab boarding step well behind front wheel + cheek vent pocket
-        step_z = min(z_ws_bot - 0.20, zf - ar_f * 0.55)
-        b.add(box(0.12, 0.04, 0.36), "steel_dark", M(sx * (cab_hw - 0.02), y_cab_floor - 0.18, step_z), flat=True)
-        b.add(box(0.03, 0.14, 0.24), "plastic_black", M(sx * (cab_hw - 0.01), y_cab_floor - 0.08, step_z), flat=True)
+        # Multi-tier serrated perforated cab boarding steps behind front wheel + cheek vent pocket
+        _add_serrated_boarding_steps(b, sx, cab_hw, y_cab_floor, z_cab_b, zf, ar_f, z_ws_bot)
         b.add(box(0.03, 0.22, 0.05), "plastic_black", M(sx * (cab_hw - 0.01), y_cab_floor + 0.26, z_nose - 0.08), flat=True)
 
     # Distinct brand grille signatures across all 9 VN heavy truck brands
@@ -1307,9 +1610,15 @@ def _build_truck_cab_and_chassis(B, sp, cab_len, z_front, z_rear, ax_cfg="4x2", 
         gh_y0, gh_y1 = y_belt - 0.18, y_belt + 0.36
         gh_z = z_cab_b + 0.12
         gh_x = sx * (cab_hw + 0.022)
-        b.add(cyl(0.012, 0.012, gh_y1 - gh_y0, 8), "steel_dark" if is_rugged else "chrome", M(gh_x, 0.5 * (gh_y0 + gh_y1), gh_z))
+        b.add(cyl(0.012, 0.012, gh_y1 - gh_y0, 8), "chrome", M(gh_x, 0.5 * (gh_y0 + gh_y1), gh_z))
         for gy in (gh_y0 + 0.03, gh_y1 - 0.03):
             b.add(box(0.030, 0.022, 0.024), "plastic_black", M(sx * (cab_hw + 0.008), gy, gh_z), flat=True)
+        # Chrome A-pillar exterior door boarding grab handles + mounting standoffs
+        ag_p0 = (sx * (cab_hw + 0.008), y_belt + 0.06, z_ws_bot + 0.015)
+        ag_p1 = (sx * (cab_hw - 0.008), cab_roof_y - 0.18, z_ws_top + 0.06)
+        b.add(sweep([ag_p0, ag_p1], 0.011, 8), "chrome")
+        for px, py, pz in (ag_p0, ag_p1):
+            b.add(box(0.028, 0.022, 0.024), "plastic_black", M(px - sx * 0.012, py, pz), flat=True)
         # Twin under-windshield maintenance grab handles on forward-control cabs (`truck_hino_isuzu_6view`)
         if not nose_semi:
             b.add(box(cab_w * 0.16, 0.020, 0.024), "plastic_black", M(sx * cab_hw * 0.44, y_belt - 0.04, z_ws_bot + 0.06), flat=True)
@@ -1418,10 +1727,11 @@ def _add_cargo_barn_doors(B, box_w, y0, y1, z_rear, mat="paint", tint=1, twin_ro
         for rdx in rod_xs:
             tp.add(cyl(0.013, 0.013, dh * 0.90, 8), "galv", M(rdx, ymid, z_rear - 0.038))
             tp.add(box(0.09, 0.030, 0.024), "chrome", M(rdx - sx * 0.04, ymid - dh * 0.22, z_rear - 0.046), flat=True)
-        # 4 heavy door hinge straps on outer door edge
+        # 4 heavy door hinge straps on outer door edge + triangular rear reflective hazard placard
         for kh in range(4):
             hy = y0 + 0.18 + kh * (dh - 0.30) / 3.0
             tp.add(box(0.11, 0.032, 0.022), "galv", M(sx * (hw - 0.06), hy, z_rear - 0.026), flat=True)
+        _add_hazard_triangle_placard(tp, sx * (hw * 0.68), y0 + 0.22, z_rear - 0.026, size=0.16)
 
 
 def _build_box_truck(B, sp):
@@ -1436,11 +1746,13 @@ def _build_box_truck(B, sp):
     cab_len = 1.95 if sleeper else (1.72 if nose_semi else 1.75)
     box_w = Wd * 0.94  # Cargo box slightly narrower than mirror-to-mirror spec Wd
 
-    b, _, _, y_frame, _, _, z_cab_b = _build_truck_cab_and_chassis(
+    b, _, _, y_frame, zf, zr, z_cab_b = _build_truck_cab_and_chassis(
         B, sp, cab_len, L * 0.5 - 0.03, -L * 0.5 + 0.03,
         ax_cfg="4x2", sleeper=sleeper, nose_semi=nose_semi,
         deflector=(btype == "box" and not nose_semi),
     )
+    if is_tarp:
+        _add_tucked_chock_blocks(b, 1, Wd * 0.425, y_frame + 0.02, zr + sp["wheel_r"] + 0.34)
 
     z_b1 = z_cab_b - 0.10
     z_b0 = -L * 0.5 + 0.05
@@ -1527,8 +1839,17 @@ def _build_container_truck(B, sp):
     rw = sp["wheel_r"]
     wx_r = Wd * 0.46 - 0.22
     for i, tz in enumerate((tr_z0 + 1.25, tr_z0 + 2.55, tr_z0 + 3.85), 1):
+        b.add(cyl(0.060, 0.060, box_w * 0.62, 10), "steel_dark", M(0, rw, tz, 0, 0, pi / 2))
         for sx, nm in ((1, "l"), (-1, "r")):
             B.wheel(f"wheel_t{i}{nm}", (sx * wx_r, rw, tz), rw, 0.26, style="heavy", dual=True, side=sx)
+            _add_air_suspension_bellows(b, sx * (box_w * 0.24), rw + 0.06, y_frame + 0.02, tz - 0.18, r_b=0.105)
+            b.add(box(0.065, 0.065, 0.46), "steel_dark", M(sx * (box_w * 0.24), rw + 0.08, tz + 0.14, 0.16), flat=True)
+    t_bar_z0 = tr_z0 + 3.85 + rw + 0.18
+    t_bar_z1 = tr_z1 - 2.48
+    t_bar_zc = 0.5 * (t_bar_z0 + t_bar_z1)
+    t_bar_len = t_bar_z1 - t_bar_z0
+    _add_slung_spare_tire_cradle(b, rw, 0.24, 0.0, max(0.38, y_frame - 0.16), t_bar_zc - 0.45)
+    _add_tucked_chock_blocks(b, 1, box_w * 0.425, y_frame + 0.04, t_bar_z0 + 0.30)
     for sx in (1, -1):
         b.add(box(0.11, 0.24, tr_len), "steel_dark", M(sx * (box_w * 0.24), y_frame + 0.14, tr_zc), flat=True)
         b.add(box(0.12, y_frame - 0.22, 0.12), "steel_dark", M(sx * (box_w * 0.30), 0.5 * (y_frame + 0.28), tr_z1 - 2.30), flat=True)
@@ -1541,10 +1862,6 @@ def _build_container_truck(B, sp):
         b.add(box(0.52, flap_y_top - flap_y_bot, 0.024), "rubber", M(sx * wx_r, 0.5 * (flap_y_bot + flap_y_top), flap_z), flat=True)
         b.add(box(0.50, 0.032, 0.028), "sign_white", M(sx * wx_r, flap_y_bot + 0.025, flap_z - 0.002), flat=True)
         # Twin-rail trailer side aluminum underrun protection bars
-        t_bar_z0 = tr_z0 + 3.85 + rw + 0.18
-        t_bar_z1 = tr_z1 - 2.48
-        t_bar_zc = 0.5 * (t_bar_z0 + t_bar_z1)
-        t_bar_len = t_bar_z1 - t_bar_z0
         for by in (max(0.38, y_frame - 0.28), max(0.54, y_frame - 0.12)):
             b.add(hs_bevel(box(0.034, 0.085, t_bar_len), 0.008, 2), "alu", M(sx * (box_w * 0.46), by, t_bar_zc))
         for sz_b in (t_bar_z0 + t_bar_len * 0.22, t_bar_zc, t_bar_z1 - t_bar_len * 0.22):
@@ -1588,10 +1905,11 @@ def _build_dump_truck(B, sp):
     """Build 8x4 Howo 4 chân Dump Truck with hinged lifting dump_bed & telescoping 2-stage hydraulic ram."""
     L, Wd, H = sp["dims_m"]
     box_w = Wd * 0.94
-    b, _, _, y_frame, _, _, z_cab_b = _build_truck_cab_and_chassis(
+    b, _, _, y_frame, _, zr, z_cab_b = _build_truck_cab_and_chassis(
         B, sp, 2.05, L * 0.5 - 0.03, -L * 0.5 + 0.03,
         ax_cfg="8x4", sleeper=True, nose_semi=False, deflector=False,
     )
+    _add_tucked_chock_blocks(b, 1, Wd * 0.425, y_frame - 0.01, zr + 0.68 + sp["wheel_r"] + 0.38)
     z_b1 = z_cab_b - 0.18
     z_b0 = -L * 0.5 + 0.18
     b_len = z_b1 - z_b0
@@ -1681,6 +1999,7 @@ def _build_dump_truck(B, sp):
         tp.add(box(0.065, 0.13, 0.11), "steel_dark", M(sx * (box_w * 0.5 - 0.07), h_bed + bed_h * 0.92, z_b0 + 0.04), flat=True)
         tp.add(cyl(0.022, 0.022, 0.13, 8), "chrome", M(sx * (box_w * 0.5 - 0.06), h_bed + bed_h * 0.93, z_b0 + 0.04, 0, 0, pi / 2))
         tp.add(cyl(0.014, 0.014, bed_h * 0.72, 8), "galv", M(sx * (box_w * 0.5 - 0.05), h_bed + bed_h * 0.44, z_b0 - 0.018))
+        _add_hazard_triangle_placard(tp, sx * (box_w * 0.36), h_bed + bed_h * 0.22, z_b0 - 0.022, size=0.17)
         dp.add(box(0.075, 0.095, 0.12), "steel_dark", M(sx * (box_w * 0.5 - 0.05), h_bed + 0.05, z_b0 + 0.06), flat=True)
         dp.add(box(0.06, bed_h, b_len), "paint", M(sx * (box_w * 0.5 - 0.04), h_bed + bed_h * 0.5, b_zc), flat=True, tint=1)
         dp.add(box(0.09, 0.08, b_len + 0.04), "paint", M(sx * (box_w * 0.5 - 0.03), y_top - 0.02, b_zc), flat=True, tint=1)
@@ -1701,6 +2020,10 @@ def _build_mixer_truck(B, sp):
         B, sp, 2.00, L * 0.5 - 0.03, -L * 0.5 + 0.06,
         ax_cfg="6x4", sleeper=True, nose_semi=False, deflector=False,
     )
+    _add_tucked_chock_blocks(b, 1, Wd * 0.425, y_frame - 0.01, zr + 0.68 + sp["wheel_r"] + 0.38)
+    for sx in (1, -1):
+        b.add(box(0.17, 0.22, 0.045), "steel_dark", M(sx * (Wd * 0.36), y_frame + 0.04, -L * 0.5 + 0.095), flat=True)
+        _add_hazard_triangle_placard(b, sx * (Wd * 0.36), y_frame + 0.08, -L * 0.5 + 0.070, size=0.16)
     z_m1 = z_cab_b - 0.14
     z_m0 = -L * 0.5 + 0.58
     tilt = 0.18
@@ -1824,7 +2147,7 @@ def _build_garbage_truck(B, sp):
     box_w = Wd * 0.94
     b, _, _, y_frame, _, _, z_cab_b = _build_truck_cab_and_chassis(
         B, sp, 1.80, L * 0.5 - 0.03, -L * 0.5 + 0.03,
-        ax_cfg="4x2", sleeper=False, nose_semi=False, deflector=False, beacon=True,
+        ax_cfg="4x2", sleeper=False, nose_semi=False, deflector=False, beacon=True, spare_mid=True,
     )
     z_b1 = z_cab_b - 0.14
     z_hop_hinge = -L * 0.5 + 1.05
@@ -1855,6 +2178,7 @@ def _build_garbage_truck(B, sp):
     for sx in (1, -1):
         cp.add(box(0.24, 0.04, 0.22), "steel_dark", M(sx * (box_w * 0.36), y0 - 0.04, hop_z0 + 0.14), flat=True)
         cp.add(cyl(0.018, 0.018, 0.75, 8), "chrome", M(sx * (box_w * 0.45), y0 + 0.52, hop_z0 + 0.08))
+        _add_hazard_triangle_placard(cp, sx * (box_w * 0.36), y0 + 0.36, hop_z0 - 0.008, size=0.16)
 
 
 def _build_crane_truck(B, sp):
@@ -1863,10 +2187,11 @@ def _build_crane_truck(B, sp):
     """
     L, Wd, H = sp["dims_m"]
     box_w = Wd * 0.94
-    b, _, _, y_frame, _, _, z_cab_b = _build_truck_cab_and_chassis(
+    b, _, _, y_frame, _, zr, z_cab_b = _build_truck_cab_and_chassis(
         B, sp, 1.85, L * 0.5 - 0.03, -L * 0.5 + 0.03,
         ax_cfg="4x2", sleeper=False, nose_semi=False, deflector=False, beacon=True,
     )
+    _add_tucked_chock_blocks(b, 1, Wd * 0.425, y_frame + 0.02, zr + sp["wheel_r"] + 0.34)
     z_crane = z_cab_b - 0.48
     z_b1 = z_crane - 0.45
     z_b0 = -L * 0.5 + 0.06
@@ -1888,6 +2213,8 @@ def _build_crane_truck(B, sp):
             _add_side_marker_lamp(b, sx, sx * (box_w * 0.5 + 0.004), y_bed + 0.08, lz, w=0.064, h=0.028)
     b.add(box(box_w - 0.04, side_h, 0.05), "paint", M(0, y_bed + side_h * 0.5 + 0.03, z_b1 - 0.025), flat=True, tint=1)
     b.add(box(box_w - 0.04, side_h, 0.05), "paint", M(0, y_bed + side_h * 0.5 + 0.03, z_b0 + 0.025), flat=True, tint=1)
+    for sx in (1, -1):
+        _add_hazard_triangle_placard(b, sx * (box_w * 0.36), y_bed + side_h * 0.50 + 0.03, z_b0 - 0.002, size=0.16)
 
     b.add(hs_bevel(box(box_w * 0.88, 0.30, 0.62), 0.02, 2), "steel_dark", M(0, y_bed + 0.12, z_crane))
 

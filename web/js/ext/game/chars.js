@@ -323,13 +323,13 @@ ${s.fragmentShader.includes("uniform float uLamps;") ? "" : "uniform float uLamp
 let cardMat = null;
 function cardMaterial() {
   if (cardMat) return cardMat;
-  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
+  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0, side: DoubleSide, alphaTest: 0.42 });
   cardMat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\n")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUv2 = uv;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\nuniform sampler2D tHair; uniform float uOn;\n")
-      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.4) discard; }`)
+      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.42) discard; }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         { vec3 p = -vViewPosition; vec3 Traw = dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y;
           float t2 = dot(Traw, Traw);

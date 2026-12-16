@@ -718,8 +718,8 @@ def fabrics(t, baked_n=None, baked_ao=None):
 
 # --- hair strands for cards ------------------------------------------------------------------------------------------
 def hair(n):
-    """Multi-column dense silky hair lock atlas (4 columns across u): solid coverage (>= 0.90) over root & shaft so
-    alphaTest never punches scalp pinholes, tapering cleanly into feathered pointed strand wisps at bottom 38% tips."""
+    """Multi-column silky hair lock atlas (4 columns across u): built directly from dense overlapping tapered
+    hair locks so crown/roots are solid without horizontal cut lines and lateral/tip edges taper into soft organic wisps."""
     u = np.arange(n) / n
     v = np.arange(n)[:, None] / n
     r = np.random.default_rng(7)
@@ -729,31 +729,37 @@ def hair(n):
         u_lo, u_hi = col_i * 0.25, (col_i + 1) * 0.25
         su = (u[None, :] - u_lo) / 0.25
         in_col = (u[None, :] >= u_lo) & (u[None, :] < u_hi)
-        # Continuous solid sheet across ribbon width with smooth tapered side wisps toward tip
-        side_wisp = 0.014 + 0.065 * np.clip((v - 0.64) / 0.36, 0.0, 1.0)
-        edge_soft = np.clip((su - 0.005) / side_wisp, 0.0, 1.0) * np.clip((0.995 - su) / side_wisp, 0.0, 1.0)
-        tip_split = 0.74 if col_i == 3 else 0.78
-        base_cov = np.where(v < tip_split, 0.99, np.clip(1.0 - (v - tip_split) / (0.92 - tip_split), 0.0, 0.99)) * edge_soft
-        # Layered feathered strand locks for organic hairline and fringe tips
+        # Solid inner root anchor (prevents scalp pinholes while outer corners soften organically)
+        root_pad = np.clip((su - 0.06) / 0.14, 0.0, 1.0) * np.clip((0.94 - su) / 0.14, 0.0, 1.0)
+        base_cov = np.clip(1.0 - np.maximum(0.0, v - 0.38) / 0.22, 0.0, 1.0) * root_pad
+        # Overlapping tapered hair locks spanning the full column: outer locks taper earlier for feathered sides
         tips = np.zeros((n, n))
-        n_locks = 8 if col_i < 3 else 7
+        n_locks = 14
         for li in range(n_locks):
-            cx = (li + 0.5) / n_locks + r.uniform(-0.022, 0.022)
-            lw = (0.145 if col_i < 3 else 0.130) * np.clip(1.0 - np.maximum(0.0, v - tip_split) / 0.34, 0.24, 1.0)
-            ll = r.uniform(0.88, 0.995)
-            wav = 0.018 * np.sin(v * r.uniform(6, 10) + li * 1.15)
+            cx = 0.08 + 0.84 * (li / (n_locks - 1)) + r.uniform(-0.014, 0.014)
+            ax = abs(cx - 0.5)
+            if ax > 0.34:
+                ll = r.uniform(0.46, 0.72) if col_i >= 2 else r.uniform(0.54, 0.78)
+            elif ax > 0.20:
+                ll = r.uniform(0.66, 0.88) if col_i >= 2 else r.uniform(0.72, 0.92)
+            else:
+                ll = r.uniform(0.76, 0.98) if col_i >= 2 else r.uniform(0.82, 0.99)
+            t_along = np.clip(v / max(ll, 0.25), 0.0, 1.0)
+            lw = (0.128 if col_i < 2 else 0.118) * (1.0 - 0.18 * (ax / 0.45)) * np.clip(1.0 - (t_along ** 2.2) * 0.82, 0.14, 1.0)
+            wav = 0.016 * np.sin(v * r.uniform(5.0, 8.5) + li * 1.15)
             dl = np.abs(su - cx - wav) / np.maximum(lw, 1e-3)
-            lk = np.clip(1.0 - dl * dl, 0.0, 1.0) * np.clip((ll - v) / 0.10, 0.0, 1.0) * edge_soft
+            lk = np.clip(1.0 - dl * dl, 0.0, 1.0) * np.clip((ll - v) / 0.12, 0.0, 1.0)
             tips = np.maximum(tips, lk)
-        c_col = np.maximum(base_cov, tips) * in_col
-        # Fine anisotropic strand streaks + subtle root depth (RGB populated across whole column to avoid dark alpha halos)
-        strands = 0.88 + 0.12 * np.sin(su * np.pi * (52 + col_i * 6) + 0.5 * np.sin(v * 9.0 + col_i))
-        root_sh = 0.84 + 0.16 * np.clip(v / 0.20, 0.0, 1.0)
+        c_col = np.maximum(base_cov, tips) * np.clip((su - 0.010) / 0.024, 0.0, 1.0) * np.clip((0.990 - su) / 0.024, 0.0, 1.0) * in_col
+        # Fine anisotropic strand streaks & gentle root tone (kept in RGB only so alphaTest never punches holes)
+        strand_wave = 0.5 + 0.5 * np.sin(su * np.pi * (46 + col_i * 6) + 0.5 * np.sin(v * 8.0 + col_i))
+        strands = 0.88 + 0.12 * strand_wave
+        root_sh = 0.88 + 0.12 * np.clip(v / 0.22, 0.0, 1.0)
         mid_glint = 0.035 * np.exp(-((v - 0.44) / 0.16) ** 2) * (0.6 + 0.4 * np.cos(su * np.pi * 24))
         sh_col = np.clip(strands * root_sh + mid_glint, 0.0, 1.0) * in_col
         cov = np.maximum(cov, c_col)
         shade = np.maximum(shade, sh_col)
-    col = np.stack([shade, shade, shade], -1) * 0.72 + 0.28
+    col = np.stack([shade, shade, shade], -1) * 0.65 + 0.35
     return np.concatenate([col, cov[..., None]], -1).clip(0.0, 1.0)
 
 
@@ -1019,12 +1025,29 @@ def main():
     ap.add_argument("--bake-only")
     ap.add_argument("--encoder")
     ap.add_argument("--ktx2-only", action="store_true")
+    ap.add_argument("--hair-only", action="store_true")
     a, _ = ap.parse_known_args(argv)
     if a.bake_only:
         _blender_bake_all(a.bake_only)
         return
 
     lod_path = os.path.join(OUT, "lod.json")
+    if a.hair_only:
+        os.makedirs(OUT, exist_ok=True)
+        lod = json.load(open(lod_path))
+        h = hair(512)
+        h_bytes = save(h, "hair_m.webp", 88)
+        lod["tiers"]["m"]["hair"] = dict(file="hair_m.webp", size=[512, 512], bytes=h_bytes)
+        lod["bytes"]["m"] = sum(v["bytes"] for v in lod["tiers"]["m"].values())
+        if a.encoder and lod.get("ktx2"):
+            hk = _encode_ktx2(a.encoder, ["hair_m"])
+            lod["ktx2"]["files"]["hair_m"] = hk["hair_m"]
+            lod["ktx2"]["bytes"] = sum(v["bytes"] for v in lod["ktx2"]["files"].values())
+        with open(lod_path, "w") as f:
+            json.dump(lod, f, indent=1)
+            f.write("\n")
+        print(json.dumps({"hair_m_webp": h_bytes, "ktx2_bytes": lod["ktx2"]["bytes"] if lod.get("ktx2") else None}))
+        return
     if a.ktx2_only:
         assert a.encoder, "--encoder is required with --ktx2-only"
         lod = json.load(open(lod_path))

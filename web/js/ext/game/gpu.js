@@ -827,7 +827,7 @@ function build(m, one = false) {
         const uOn = live(() => T.uOn.value);
         const ht = texSample(() => T.tHair.value, uv(), "tHair");
         const ha = select(uOn.greaterThan(0.5), ht.a, step(0.5, fract(uv().x.mul(40))));
-        keep.assign(keep.and(ha.greaterThanEqual(0.4)));
+        keep.assign(keep.and(ha.greaterThanEqual(0.42)));
       }
 
       return keep;

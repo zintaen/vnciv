@@ -316,6 +316,9 @@ def shirt_open(D, inner_col=W, outer_col=W, inner_tint=0, outer_tint=1, outer_fa
         D.add_mesh("tie", Vt, Ft, tie_col, D.nearest_w(Vt), ratio=1.0)
         Vk, Fk = P(bevel(box(0.020, 0.020, 0.009), 0.003, 1), _m(*(t_pts[0] + [0.0, 0.005, 0.002])))
         D.add_mesh("tie", Vk, Fk, tie_col, "spine", ratio=1.0)
+        tb_p = 0.55 * t_pts[2] + 0.45 * t_pts[3] + np.array([0.002, 0.0, 0.0024])
+        Vtb, Ftb = P(bevel(box(0.028, 0.0042, 0.0048), 0.0008, 1), _m(*tb_p, -0.06, 0, 0))
+        D.add_mesh("badge", Vtb, Ftb, "#d8dde4", "spine", mat=0, ratio=1.0)
     # 3. Outer jacket/coat shell with true open front V/vertical slit (slit_w) so inner layer physically shows
     hem_out = D.y["waist"] - (0.036 if skirt_len > 0.02 else (0.068 if waistcoat else 0.085))
     out_sl = 9.0 if waistcoat else (D.y["wrist"] + 0.025 if sleeve == "long" else D.y["elbow"] + 0.07)
@@ -787,25 +790,42 @@ def footwear(D, style="sneakers", col="#26282e", sole_col="#e6e4de", boot_h=0.10
         sh = 0.012 if style in ("sneakers", "boots") else (0.014 if style == "clogs" else 0.007)
         y_lo = 0.0005
         y_hi = y_lo + sh
+        y_wlt = y_lo + sh * 0.72
+        y_top = y_hi + 0.0014
         n_p = len(prof)
-        # Closed rounded perimeter around prof
+        # Closed rounded perimeter around prof with stepped outsole welt bevel
         ring_xz = [(cx - w_i, z_i) for z_i, w_i in prof] + [(cx + w_i, z_i) for z_i, w_i in reversed(prof)]
         m_r = len(ring_xz)
-        V_s = [(px, y_lo, pz) for px, pz in ring_xz] + [(px, y_hi, pz) for px, pz in ring_xz]
+        z_mid = 0.5 * (z0 + z1)
+        welt_xz = [(cx + (px - cx) * 1.045, z_mid + (pz - z_mid) * 1.016) for px, pz in ring_xz]
+        seam_xz = [(cx + (px - cx) * 0.94, z_mid + (pz - z_mid) * 0.985) for px, pz in ring_xz]
+        V_s = (
+            [(px, y_lo, pz) for px, pz in ring_xz]
+            + [(px, y_wlt, pz) for px, pz in welt_xz]
+            + [(px, y_top, pz) for px, pz in seam_xz]
+        )
         F_s = []
         for k in range(m_r):
             k2 = (k + 1) % m_r
             F_s.append((k, k2, k2 + m_r, k + m_r))
+            F_s.append((k + m_r, k2 + m_r, k2 + 2 * m_r, k + 2 * m_r))
         # Bottom & top caps (quad strips between left/right pairs)
         for k in range(n_p - 1):
             r0, r1 = k, k + 1
             l0, l1 = m_r - 1 - k, m_r - 2 - k
             F_s.append((r0, l0, l1, r1))
-            F_s.append((r0 + m_r, r1 + m_r, l1 + m_r, l0 + m_r))
+            F_s.append((r0 + 2 * m_r, r1 + 2 * m_r, l1 + 2 * m_r, l0 + 2 * m_r))
         F_s.append((0, 1, m_r - 2, m_r - 1))
-        F_s.append((n_p - 1, n_p, n_p + 1, n_p - 2))
+        F_s.append((n_p - 1 + 2 * m_r, n_p + 2 * m_r, n_p + 1 + 2 * m_r, n_p - 2 + 2 * m_r))
         s_col = sole_col if style == "sneakers" else ("#1a191b" if style in ("boots", "dress") else col)
-        D.add_mesh("sole", V_s, F_s, s_col, f"foot_{s}", fab="plastic", ratio=1.0)
+        sc_rgb = HU.hexc(s_col)
+        wlt_rgb = HU.hexc("#362b23") if style == "dress" else sc_rgb
+        C_s = (
+            [sc_rgb * 0.78] * m_r
+            + [wlt_rgb * (1.02 if style == "sneakers" else 1.08)] * m_r
+            + [sc_rgb * 0.68] * m_r
+        )
+        D.add_mesh("sole", V_s, F_s, s_col, f"foot_{s}", colors=C_s, fab="plastic", ratio=1.0)
         # Heel block on dress shoes / boots for clean profile silhouette
         if style in ("dress", "boots"):
             V_hb, F_hb = P(bevel(box(0.68 * fw, 0.010, 0.24 * fd), 0.002, 1), _m(cx, y_lo + 0.005, z0 + 0.14 * fd))
@@ -1053,7 +1073,9 @@ def neck_scarf(D, col="#c42b38", accent="#e8c85a", chef_style=False):
     pts = snap_on_trunk(D, pts, offset=0.005, piece_names=("collar", "top"))
     V_r, F_r = P(sweep(pts.tolist(), 0.0055, 5), _m())
     D.add_mesh("scarf_red", V_r, F_r, col, D.nearest_w(V_r), fab="silk", ratio=1.0)
-    front = pts[np.argmax(pts[:, 2])]
+    pts_f = pts[pts[:, 2] > D.neck_z]
+    front = pts_f[np.argmin(np.abs(pts_f[:, 0]))].copy() if len(pts_f) else pts[np.argmax(pts[:, 2])].copy()
+    front[0] = 0.0
     Vk, Fk = P(sphere(0.011, 8, 5), _m(front[0], front[1] - 0.006, front[2] + 0.005, 0, 0, 0, 1.1, 0.85, 0.75))
     D.add_mesh("scarf_knot", Vk, Fk, col, "spine", fab="silk", ratio=1.0)
     for sx in (1, -1):

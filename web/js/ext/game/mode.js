@@ -178,7 +178,6 @@ class Session {
     this.hooks("open"); // (features/fun.js)
     // --- G5d: locals, traffic and the bicycle (./live.js) ---
     this.live = createLive(this);
-    this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     this.hooks("live"); // (features/hud.js, bike.js)
     this.app.motion?.pause?.(true, "game");
     this.app.twofive?.releaseSprites?.();
@@ -208,7 +207,7 @@ class Session {
     } else if (S === this && !this.world) {
       this.$(".gm-loading").hidden = true;
       this.el.classList.add("gm-intro");
-      if (!this.save.char) this.charDialog(true); else this.failed();
+      if (!this.save.char) { this.live.init(this.lookCode()); this.charDialog(true); } else this.failed();
     }
     (net.apiHost() ? net.available() : Promise.resolve(null)).then((r) => {
       this.online = !!r;
@@ -327,6 +326,8 @@ class Session {
     const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.camT = null; this.vel = [0, 0]; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.face = this.yaw;
+    await idleTurn();
+    if (S !== this || this.C !== C) return false;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
     this.live.init(this.lookCode()).then((ok) => {

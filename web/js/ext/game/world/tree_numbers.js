@@ -334,7 +334,7 @@ export function createTreeNumbers(w, treeTiles) {
     list.push(idx);
   }
 
-  const cap = Math.min(TREE_NUM_CAP, entries.length);
+  const cap = Math.min(w.lodTier === "clean" ? 96 : TREE_NUM_CAP, entries.length);
   const collarTex = makeLimeCollarTex();
   const collarGeo = makeCollarGeo();
   collarGeo.userData.own = true;

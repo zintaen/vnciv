@@ -812,9 +812,11 @@ export function createLive(S) {
       for (const a of sim.agents) if (!hiddenAgents.has(a.id) && Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
       S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
-      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) {
+      const parkClean = world.lodTier === "clean" || charQuality() === "clean";
+      const parkStep = parkClean ? 90 : 300;
+      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > parkStep) {
         parkedAt = [S.px, S.py];
-        parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: 120, ok: (x, y) => !world.block.hit(x, y, 1.2), space: world.space, size: (k) => life?.trueSize?.(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`) });
+        parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: parkClean ? 110 : 260, cap: parkClean ? 48 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2), space: world.space, size: (k) => life?.trueSize?.(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`) });
         const trikes = parked.filter((p) => KINDS[p.kind]?.bike);
         if (trikes[0]) Object.assign(trikes[0], { kind: "xichlo", rideable: true });
         if (trikes[1]) Object.assign(trikes[1], { kind: "bagac", rideable: true });

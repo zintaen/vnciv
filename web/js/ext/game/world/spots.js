@@ -72,7 +72,7 @@ export function signSpots(core, sp) {
     sp.clear(x, y) >= 0.50
     && !sp.hit(x, y, 0.42)
     && !sp.wet(x, y)
-    && !sp.occ?.hit(x, y, 0.25, (k) => k === "street" || k === "statue")
+    && !sp.occ?.hit(x, y, 0.25, (k) => k === "street" || k === "statue", 0.05, true)
   );
   // Snap centreline point (cx, cy) onto the fitted carriageway when available so post-fit road shifts never land in asphalt.
   const kerb = (cx, cy, dx, dy, s, fallback, kOffs = [KERB, KERB + 0.5, KERB - 0.4]) => {

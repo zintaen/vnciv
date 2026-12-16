@@ -545,8 +545,17 @@ metalnessFactor = clamp(vRm.y, 0.0, 1.0);
   return { veh, glass };
 }
 
-/** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, each figure cloned
- * with this part's own copy of the skeleton (`root`), so its skin binds to bones in the same file. */
+function cloneTpl(entry) {
+  const tmp = new Group();
+  tmp.add(entry.root, entry.mesh);
+  const t = cloneSkinned(tmp);
+  tmp.remove(entry.root, entry.mesh);
+  t.userData.id = entry.mesh.userData.id;
+  return t;
+}
+
+/** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, storing each
+ * figure with this part's own copy of the skeleton (`root`) so cloneTpl() clones on first Character instantiation. */
 function ingest(lb, p) {
   for (const c of p.animations) lb.clips.set(c.name, c);
   const root = p.scene.getObjectByName("root");
@@ -562,11 +571,7 @@ function ingest(lb, p) {
     if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
     prep(o.geometry, true); o.material = lb.mat; o.castShadow = true;
     for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
-    const tmp = new Group();
-    tmp.add(root, o);
-    const t = cloneSkinned(tmp);
-    t.userData.id = o.userData.id;
-    (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, t);
+    (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, { root, mesh: o });
   }
 }
 
@@ -586,33 +591,27 @@ export function loadChars() {
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const vm = vehMaterials(quality);
     const lb = { m, mat, plain, veh: vm.veh, glass: vm.glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
-    const fetchRaw = async (k) => {
-      const r = await E().fetch(url(m.files[k].file));
-      if (!r.ok) throw new Error(`${m.files[k].file}: HTTP ${r.status}`);
-      return r.arrayBuffer();
-    };
-    const pending = new Map();
-    const startFetch = (idx) => { if (idx < keys.length && !pending.has(idx)) pending.set(idx, fetchRaw(keys[idx]).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }))); };
-    startFetch(0); startFetch(1);
-    for (let i = 0; i < keys.length; i++) {
-      startFetch(i + 1);
-      const res = await pending.get(i);
-      pending.delete(i);
-      if (!res.ok) throw res.e;
-      const g = await parseGlbRaw(res.v);
-      if (keys[i] === "vehicles") {
-        for (const o of g.scene.children) {
-          if (o.userData.kind !== "vehicle") continue;
-          o.traverse((n) => {
-            if (!n.isMesh) return;
-            prep(n.geometry);
-            n.material = /_glass$/.test(n.name) ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
-            n.castShadow = !/_glass$/.test(n.name);
-          });
-          lb.vehicles.set(o.userData.id, o);
+    const loadOne = (k) => glb(m.files[k].file).then((g) => ({ ok: true, k, g }), (e) => ({ ok: false, k, e }));
+    const CHUNK = 5;
+    for (let i = 0; i < keys.length; i += CHUNK) {
+      const batch = await Promise.all(keys.slice(i, i + CHUNK).map(loadOne));
+      const bad = batch.find((r) => !r.ok);
+      if (bad) throw bad.e;
+      for (const { k, g } of batch) {
+        if (k === "vehicles") {
+          for (const o of g.scene.children) {
+            if (o.userData.kind !== "vehicle") continue;
+            o.traverse((n) => {
+              if (!n.isMesh) return;
+              prep(n.geometry);
+              n.material = /_glass$/.test(n.name) ? wear(vm.glass, (wantQ || quality) === "real") : vm.veh;
+              n.castShadow = !/_glass$/.test(n.name);
+            });
+            lb.vehicles.set(o.userData.id, o);
+          }
+        } else {
+          ingest(lb, g);
         }
-      } else {
-        ingest(lb, g);
       }
     }
     L = lb;
@@ -755,7 +754,7 @@ class Character {
   constructor(id, o = {}) {
     const s = L.m.characters[id];
     this.id = id; this.spec = s; this.lod = o.lod || 0;
-    this.object = cloneSkinned(this.tpl().get(id));
+    this.object = cloneTpl(this.tpl().get(id));
     this.object.scale.setScalar(s.scale);
     this.build = o.build ?? null;
     if (this.build != null) this.object.scale.x *= BUILD[this.build] || 1;
@@ -791,7 +790,7 @@ class Character {
   /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
-    this.mesh.geometry = painted(this.tpl().get(this.id).children.find((n) => n.isSkinnedMesh).geometry, a, b, skin);
+    this.mesh.geometry = painted(this.tpl().get(this.id).mesh.geometry, a, b, skin);
     if (this.faceMesh && this.faceSkin !== skin) { const on = true; this.face(false); this.face(on); }
     this.faceSkin = skin;
     this.layers();
@@ -1587,7 +1586,7 @@ function skinBatchGeo(id, lod) {
   const key = `${id}|${lod}`;
   let g = skinGeos.get(key);
   if (g) return g;
-  const tpl = (lod === 2 ? L.lod2 : L.lod1).get(id), src = tpl.children.find((n) => n.isSkinnedMesh).geometry;
+  const src = (lod === 2 ? L.lod2 : L.lod1).get(id).mesh.geometry;
   g = new BufferGeometry();
   for (const k of ["position", "normal", "color", "skinIndex", "skinWeight", "uv"]) if (src.attributes[k]) g.setAttribute(k, src.attributes[k]);
   const nv = src.attributes.position.count, tag = new Uint8Array(nv * 3);

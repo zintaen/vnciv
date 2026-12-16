@@ -679,9 +679,10 @@ export function createLive(S) {
     if (!(await init()) || my !== gen) return;
     if (docked.length) drawParked();
     const isClean = w.lodTier === "clean" || charQuality() === "clean";
-    crowd = new Crowd(w.scene, { near: isClean ? 12 : 36, nearR: isClean ? 30 : 48, farR: FAR, frames: isClean ? 4 : 8, lod2R: isClean ? 42 : 70, shadows: !isClean,
+    const far = isClean ? 105 : FAR;
+    crowd = new Crowd(w.scene, { near: isClean ? 12 : 36, nearR: isClean ? 30 : 48, farR: far, frames: isClean ? 4 : 8, lod2R: isClean ? 42 : 70, shadows: !isClean,
       impostors: !isClean, renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: [48, 96] }); // (impostors beyond lod2R on real; clean/WebGPU: LOD2 meshes)
-    w.cutCrowd(FAR);
+    w.cutCrowd(far);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     let L3;
     [vehmix, schools, places, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), places ?? get("life_places.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
@@ -1609,10 +1610,12 @@ export function createLive(S) {
     if (!crowd?.o) return;
     crowd.o.near = q === "clean" ? 12 : 36;
     crowd.o.nearR = q === "clean" ? 30 : 48;
+    crowd.o.farR = q === "clean" ? 105 : FAR;
     crowd.o.frames = q === "clean" ? 4 : 8;
     crowd.o.lod2R = q === "clean" ? 42 : 70;
     crowd.o.impostors = q !== "clean";
     if (q === "clean" && crowd.imp) { crowd.imp.dispose(); crowd.imp = null; }
+    world?.cutCrowd?.(crowd.o.farR);
     crowd.setShadows?.(q !== "clean");
   }
   return {

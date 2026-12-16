@@ -299,8 +299,9 @@ export function createStream(world, o) {
     idle((dl) => {
       pumping = false;
       if (dead) return;
-      // nearest first; up to two tiles per idle slot (two when the slot is long)
-      for (let k = 0; k < 2 && queue.length; k++) { const q = queue.shift(); build(q.key, q.t, q.opts); if (!dl || dl.timeRemaining() < 12) break; }
+      // nearest first; up to two tiles per idle slot (one on clean to pace GC pauses between allocations)
+      const lim = W?.lodTier === "clean" ? 1 : 2;
+      for (let k = 0; k < lim && queue.length; k++) { const q = queue.shift(); build(q.key, q.t, q.opts); if (!dl || dl.timeRemaining() < 12) break; }
       o.kick?.(); // (the new tiles fade in: frames, even when the player stands still)
       if (queue.length) pump();
     });
